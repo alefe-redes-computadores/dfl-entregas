@@ -88,7 +88,7 @@ export default function Preferencias360() {
     { source: 'keeta' as const, label: 'Keeta', tint: 'text-violet-300', choice: 'violet' as const },
   ]), []);
 
-  return <main className="dfl-page mx-auto max-w-3xl space-y-4 pb-[calc(env(safe-area-inset-bottom)+110px)] animate-in fade-in duration-300">
+  return <main className="dfl-page mx-auto max-w-3xl space-y-4 animate-in fade-in duration-300">
     <header className="flex items-center gap-3 px-1 pt-1">
       <button type="button" onClick={() => router.push('/mais')} aria-label="Voltar para Mais" className="grid h-11 w-11 shrink-0 place-items-center rounded-[15px] border border-zinc-800 bg-zinc-900/60 text-zinc-200 active:bg-zinc-800"><ArrowLeft size={18}/></button>
       <div className="min-w-0 flex-1"><p className="text-[9px] font-black uppercase tracking-[.18em] text-emerald-300">Seu jeito de operar</p><h1 className="mt-0.5 font-heading text-[21px] font-black text-zinc-50">Preferências</h1><p className="mt-0.5 text-[11px] text-zinc-400">Ajustes claros. Uma escolha de cada vez.</p></div>
