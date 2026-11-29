@@ -30,12 +30,12 @@ export function CustomerHistory360Panel({deliveries,routes,motoboys}:{
       </div>
     </header>
     <div className="space-y-2">
-      {deliveries.slice(0,5).map((delivery,index)=>{
+      {deliveries.slice(0,5).map((delivery)=>{
         const route=routeById.get(delivery.route_id);
         const motoboy=route?.motoboy_id ? motoboyById.get(route.motoboy_id) : undefined;
         const events=customerOrderTimeline360(delivery,route);
         const code=delivery.order_id || delivery.external_order_id || delivery.ifood_id || delivery.id.slice(0,8);
-        return <details key={delivery.id} open={undefined} className="group rounded-2xl border border-zinc-800 bg-zinc-950/50 p-3" >
+        return <details key={delivery.id} className="group rounded-2xl border border-zinc-800 bg-zinc-950/50 p-3" >
           <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 text-left">
             <Package size={16} className="shrink-0 text-amber-300"/>
             <div className="min-w-0 flex-1"><p className="truncate text-xs font-bold text-zinc-100">Pedido {code}</p>
