@@ -11,9 +11,9 @@ export function recoverableManualNotice(delivery:Delivery|undefined,phone:string
      (delivery.notify_whatsapp===true&&delivery.manual_messaging_opt_in_v1===true))return null;
   const d={...delivery,phone,notify_whatsapp:true,manual_messaging_opt_in_v1:true};
   if(d.fulfillment_mode==='pickup'){
-    const stage=d.pickup_ready_at?'ready':'created';
+    const stage=d.pickup_ready_at?'ready':d.preparation_started_at?'preparing':'created';
     return planManualPickup({delivery:d,reason:stage,now}).eligible
-      ? stage==='ready'?'pickup_ready':'created':null;
+      ? stage==='ready'?'pickup_ready':stage==='preparing'?'preparing':'created':null;
   }
   if(d.fulfillment_mode!=='delivery'||(d.route_id&&route?.id!==d.route_id))return null;
   if(d.preparation_ready_at)return r76KitchenPlan(d,'ready',now,route?{...route}:undefined).eligible?'ready':null;
