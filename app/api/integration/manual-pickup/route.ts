@@ -35,7 +35,7 @@ export async function POST(req:NextRequest){
     if(!parsed||Array.isArray(parsed)||typeof parsed!=='object')throw new Error('invalid');
     body=parsed as Record<string,unknown>;
   }catch{return result(req,{ok:false,error:'Invalid JSON'},400);}
-  if((body.action!=='created'&&body.action!=='ready')||
+  if((body.action!=='created'&&body.action!=='preparing'&&body.action!=='ready'&&body.action!=='completed')||
      typeof body.deliveryId!=='string'||!/^[A-Za-z0-9-]{16,125}$/.test(body.deliveryId))
     return result(req,{ok:false,error:'Invalid action or delivery'},422);
   try{
