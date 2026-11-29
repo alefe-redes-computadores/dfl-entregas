@@ -7,11 +7,12 @@ import { recoverableManualNotice,recoverableNoticeLabel } from '@/lib/integratio
 import { kickSiteContactCorrection,kickR76KitchenStage } from '@/lib/integration/client/r76KitchenKick';
 import { NavigationLinkAssistance } from '@/components/deliveries/NavigationLinkAssistance';
 import { formatBrazilPhone, explicitBrazilPhone } from '@/lib/phone';
+import { manualOrderNoticeEligible } from '@/lib/integration/manualMessagingPolicy';
 
 import {
   useState, useEffect, useMemo, useRef, Suspense, useDeferredValue } from 'react'; import { useRouter, useSearchParams } from 'next/navigation'; import {    ChevronLeft, Store,
   Smartphone, Trash2, Banknote, QrCode, CreditCard, ChevronDown,
-  AlertTriangle, Navigation, CheckCircle2, Link2, MessageCircle, Info,
+  AlertTriangle, Navigation, CheckCircle2, Link2, Info,
   Sparkles, ClipboardPaste, Bike, ShoppingBag, Plus, UsersRound
 } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
@@ -139,6 +140,8 @@ const [routeId, setRouteId] = useState('');
     [deliveries, deliveryId],
   );
 
+  const manualNoticeEligible=currentDelivery?.source_system!=='dfl_site' && manualOrderNoticeEligible({phone,origin,fulfillmentMode});
+  const manualNoticeSelected=manualNoticeEligible && notifyWhatsapp && r74ConsentConfirmed;
   const sitePhoneChanged=currentDelivery?.source_system==='dfl_site'&&Boolean(siteContactBaseline.current)&&contactChanged(siteContactBaseline.current?.phone,phone);
   const recoveryStage=currentDelivery&&origin===currentDelivery.origin&&fulfillmentMode===getFulfillmentMode(currentDelivery)&&
     routeId===(currentDelivery.route_id||'') ? recoverableManualNotice(currentDelivery,phone,routes.find(r=>r.id===currentDelivery.route_id)):null;
@@ -737,13 +740,11 @@ const [routeId, setRouteId] = useState('');
         maps_link: fulfillmentMode === 'pickup' ? '' : (mapsLink.trim() || resolvedMapsLink),
         ...(siteOwned?{}:{phone:rawPhone||undefined}),
          notify_whatsapp: currentDelivery?.source_system==='dfl_site' ? currentDelivery.notify_whatsapp===true :
-           explicitBrazilPhone(phone).length>=10 && notifyWhatsapp && r74ConsentConfirmed,
+           manualNoticeSelected,
          // Um unico consentimento POR pedido, Loja inclusive. Nunca herdar do Site.
          manual_messaging_opt_in_v1: currentDelivery?.source_system==='dfl_site'
            ? currentDelivery.manual_messaging_opt_in_v1===true
-           : explicitBrazilPhone(phone).length>=10 && notifyWhatsapp && r74ConsentConfirmed &&
-             ((origin==='loja' && (fulfillmentMode==='delivery'||fulfillmentMode==='pickup')) ||
-              (['ifood','food99','keeta'].includes(origin) && fulfillmentMode==='delivery')),
+           : manualNoticeSelected,
          manual_order_items: origin === 'loja' ? (manualOrderItems.trim().slice(0,180) || undefined) : currentDelivery?.manual_order_items,
          observation,
         drinks: drinks.trim(),
@@ -869,7 +870,7 @@ const [routeId, setRouteId] = useState('');
           </p>
         </div>
       </header>
-      <DeliveryFormPremiumGuide mode="edit" origin={origin} fulfillmentMode={fulfillmentMode} notifyWhatsapp={notifyWhatsapp} />
+      <DeliveryFormPremiumGuide mode="edit" origin={origin} fulfillmentMode={fulfillmentMode} notifyWhatsapp={manualNoticeSelected || (currentDelivery?.source_system==='dfl_site' && (sitePhoneChanged ? siteContactConsent : currentDelivery.site_contact_consent===true))} />
       <nav aria-label="Ir para uma etapa do formulário" data-dfl-r79-form-nav="true" className="grid grid-cols-4 gap-1.5 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-1.5">
         {([['Rota','dfl-delivery-route'],['Pedido','dfl-delivery-order'],['Endereço','dfl-delivery-address'],['Pagamento','dfl-delivery-value']] as const).map(([label,id])=><button key={id} type="button" onClick={()=>document.getElementById(id)?.scrollIntoView({behavior:'smooth',block:'start'})} className="min-h-10 rounded-lg border border-zinc-800 bg-zinc-950/60 px-1 text-[10px] font-black text-zinc-300 transition active:bg-zinc-800">{label}</button>)}
       </nav>
@@ -1204,32 +1205,32 @@ const [routeId, setRouteId] = useState('');
                 value={phone} onChange={event=>{
                   const next=currentDelivery?.source_system==='dfl_site'?event.target.value:formatPhoneInput(event.target.value);
                   setSiteContactConsent(false);
-                  if(explicitBrazilPhone(next).length>=10 && explicitBrazilPhone(phone).length<10)
-                    setNotifyWhatsapp(true);
+                  const previous=explicitBrazilPhone(phone), candidate=explicitBrazilPhone(next);
+                  if(currentDelivery?.source_system!=='dfl_site' && candidate!==previous){
+                    // A autorização anterior nunca acompanha um destinatário substituído.
+                    const firstContact=!previous && !explicitBrazilPhone(currentDelivery?.phone || getCustomerById(currentDelivery?.customer_id || '')?.phone || '');
+                    const defaultOn=Boolean(candidate && firstContact);
+                    setNotifyWhatsapp(defaultOn);
+                    setR74ConsentKey(defaultOn?`${deliveryId||''}|${origin}|${orderId.trim()}|${candidate}|${customerName.trim().toLocaleLowerCase('pt-BR')}`:'');
+                    setRecoverNoticeKey('');
+                  }
                   setPhone(next);
                 }}
                 className="h-12 min-w-0 flex-1 rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 text-sm text-zinc-100 focus:border-emerald-500 focus:outline-none" />
-              {currentDelivery?.source_system!=='dfl_site' && explicitBrazilPhone(phone).length>=10 &&
-                <button type="button" onClick={()=>{
-                    setNotifyWhatsapp(!notifyWhatsapp);
-                    if(notifyWhatsapp)setR74ConsentKey('');
-                  }} aria-pressed={notifyWhatsapp}
-                  className={`flex h-12 shrink-0 items-center gap-1 rounded-xl border px-3 text-[11px] font-black ${notifyWhatsapp?'border-emerald-500/40 bg-emerald-500/10 text-emerald-300':'border-zinc-700 text-zinc-400'}`}>
-                  <MessageCircle size={14}/> Avisar {notifyWhatsapp?'✓':''}
-                </button>}
             </div>
             {currentDelivery?.source_system==='dfl_site' && <div className="space-y-2 rounded-xl border border-sky-500/20 bg-sky-500/[.05] p-3">
               <p className="text-[11px] text-sky-300">Contato do Site · vinculado ao pedido existente. A alteração só é confirmada após sincronizar os dois aplicativos.</p>
               {sitePhoneChanged&&<><label className="flex items-center gap-2 text-xs font-bold text-zinc-100"><input type="checkbox" checked={siteContactConsent} disabled={!contactE164(phone)} onChange={event=>setSiteContactConsent(event.target.checked)} className="h-5 w-5 accent-emerald-500"/>Cliente autorizou avisos neste novo número</label><p className="text-[10px] text-zinc-400">Sem autorização, o número é corrigido com avisos desativados. Nenhuma mensagem anterior será reenviada automaticamente.</p></>}
             </div>}
-            {currentDelivery?.source_system!=='dfl_site' && explicitBrazilPhone(phone).length>=10 && notifyWhatsapp &&
-              <button type="button" onClick={()=>setR74ConsentKey(r74ConsentConfirmed?'':currentR74ConsentKey)}
-                className={`flex min-h-10 items-center gap-2 rounded-xl border px-3 text-left text-[11px] font-bold ${r74ConsentConfirmed?'border-emerald-500/40 bg-emerald-500/[.08] text-emerald-200':'border-amber-500/30 bg-amber-500/[.06] text-amber-200'}`}>
-                <CheckCircle2 size={15}/>{r74ConsentConfirmed?'Autorização deste pedido confirmada ✓':'Confirmar autorização do cliente para WhatsApp'}
-              </button>}
-            {recoveryStage && notifyWhatsapp && r74ConsentConfirmed && <label className="flex items-start gap-2 rounded-xl border border-sky-500/20 bg-sky-500/[.05] p-3 text-xs text-zinc-200"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-sky-500" checked={recoverNoticeKey===recoverySelectionKey} onChange={event=>setRecoverNoticeKey(event.target.checked?recoverySelectionKey:'')}/><span><strong className="block">Solicitar: {recoverableNoticeLabel[recoveryStage]}</strong><small className="mt-1 block text-zinc-400">Opcional. Somente a etapa atual ainda elegível; o servidor verifica a reserva e impede duplicação. Avisos anteriores não serão refeitos.</small></span></label>}
-            {currentDelivery?.source_system!=='dfl_site' && explicitBrazilPhone(phone).length>=10 && notifyWhatsapp && !r74ConsentConfirmed &&
-              <p className="text-[10px] text-zinc-400">Número informado não significa consentimento. Confirme após autorização do cliente.</p>}
+            {manualNoticeEligible && <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[.05] p-3">
+              <label className="flex min-h-10 items-center gap-2 text-xs font-bold text-zinc-100">
+                <input type="checkbox" className="h-5 w-5 accent-emerald-500" checked={manualNoticeSelected}
+                  onChange={event=>{const checked=event.target.checked;setNotifyWhatsapp(checked);setR74ConsentKey(checked?currentR74ConsentKey:'');setRecoverNoticeKey('');}}/>
+                Avisar pelo WhatsApp
+              </label>
+              <p className="text-[10px] text-zinc-400">{manualNoticeSelected?'Ao salvar marcado, confirmo que o cliente autorizou os avisos neste telefone.':'Avisos desativados para este pedido.'}</p>
+            </div>}
+            {recoveryStage && manualNoticeSelected && <label className="flex items-start gap-2 rounded-xl border border-sky-500/20 bg-sky-500/[.05] p-3 text-xs text-zinc-200"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-sky-500" checked={recoverNoticeKey===recoverySelectionKey} onChange={event=>setRecoverNoticeKey(event.target.checked?recoverySelectionKey:'')}/><span><strong className="block">Solicitar: {recoverableNoticeLabel[recoveryStage]}</strong><small className="mt-1 block text-zinc-400">Opcional. Somente a etapa atual ainda elegível; o servidor verifica a reserva e impede duplicação. Avisos anteriores não serão refeitos.</small></span></label>}
           </div>
         </section>
 
