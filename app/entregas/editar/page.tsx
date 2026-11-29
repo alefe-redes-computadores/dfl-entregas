@@ -417,7 +417,8 @@ const [routeId, setRouteId] = useState('');
       identified.push(parsed.isPaid ? 'Pago no app' : 'Pagamento');
     }
     if (parsed.customerCharge || parsed.value) { const charge=parsed.customerCharge||parsed.value;setValue(formatCurrencyInput(charge.replace(/\D/g, ''))); identified.push(`Valor R$ ${charge}`); }
-    if (parsed.changeFor) { setChangeFor(formatCurrencyInput(parsed.changeFor.replace(/\D/g, ''))); identified.push(`Troco para ${parsed.changeFor}`); }
+    if (parsed.cashChangeReview) { setChangeFor(''); toast.warning('Confira o troco: valor entregue menor que a cobrança.'); }
+    else if (parsed.changeFor) { setChangeFor(formatCurrencyInput(parsed.changeFor.replace(/\D/g, ''))); identified.push(`Troco para ${parsed.changeFor}`); }
     if (parsed.drinks.length) { setDrinks(normalizeBeverageList(parsed.drinks).join(', ')); identified.push('Bebidas'); }
     if (parsed.observations.length) {
       setObservation(current => current ? `${current} - ${parsed.observations.join(' - ')}` : parsed.observations.join(' - '));
