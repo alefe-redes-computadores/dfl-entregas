@@ -1,4 +1,5 @@
 'use client';
+import { ProfileAvatar } from '@/components/customers/ProfileAvatar';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
@@ -61,8 +62,8 @@ export default function HomePage() {
 
   const [globalMotoboy, setGlobalMotoboy] = useState<string | null>(null);
   const [homeFilterReady,setHomeFilterReady]=useState(false);
-  useEffect(()=>{try{const saved=window.sessionStorage.getItem('dfl:r78:home:motoboy');if(saved)setGlobalMotoboy(saved);}catch{}setHomeFilterReady(true);},[]);
-  useEffect(()=>{if(!homeFilterReady)return;try{if(globalMotoboy)window.sessionStorage.setItem('dfl:r78:home:motoboy',globalMotoboy);else window.sessionStorage.removeItem('dfl:r78:home:motoboy');}catch{}},[homeFilterReady,globalMotoboy]);
+  useEffect(()=>{try{const saved=window.sessionStorage.getItem('dfl:r85:home:motoboy-id');if(saved)setGlobalMotoboy(saved);}catch{}setHomeFilterReady(true);},[]);
+  useEffect(()=>{if(!homeFilterReady)return;try{if(globalMotoboy)window.sessionStorage.setItem('dfl:r85:home:motoboy-id',globalMotoboy);else window.sessionStorage.removeItem('dfl:r85:home:motoboy-id');}catch{}},[homeFilterReady,globalMotoboy]);
   const [homeToolsOpen, setHomeToolsOpen] = useState(false);
   // R154_R2_ROUTE_FOCUS: compactacao voluntaria, nenhuma rota fica oculta sem acao explicita.
   const [compactOpenRoutes, setCompactOpenRoutes] = useState(false);
@@ -75,7 +76,8 @@ export default function HomePage() {
   const [completedStoreOrdersVisibleLimit, setCompletedStoreOrdersVisibleLimit] = useState(8);
 
   const selectedDateKey = saoPauloDateKey(selectedDate);
-  const homeVisualScope = `home:${selectedDateKey}:${motoboys.find(item=>item.name===globalMotoboy)?.id || 'all'}`;
+  const homeVisualScope = `home:${selectedDateKey}:${globalMotoboy || 'all'}`;
+  const selectedMotoboy = motoboys.find(item=>item.id===globalMotoboy);
 
   /*
    * Tomografia operacional da Home.
@@ -132,7 +134,7 @@ export default function HomePage() {
     let routesDoDia = globalMotoboy
       ? baseRoutesDoDia.filter(
           (route) =>
-            route.motoboy_name === globalMotoboy,
+            route.motoboy_id ? route.motoboy_id === globalMotoboy : Boolean(selectedMotoboy && motoboys.filter(item=>item.name===selectedMotoboy.name).length===1 && route.motoboy_name===selectedMotoboy.name),
         )
       : [...baseRoutesDoDia];
 
@@ -281,19 +283,11 @@ export default function HomePage() {
       );
     });
 
-    const activeMotoboyNames = new Set(
-      baseRoutesDoDia.flatMap((route) => [
-        route.motoboy_id || '',
-        route.motoboy_name,
-      ]),
-    );
-
-    const activeMotoboysToday =
-      motoboys.filter(
-        (motoboy) =>
-          activeMotoboyNames.has(motoboy.id) ||
-          activeMotoboyNames.has(motoboy.name),
-      );
+    const activeMotoboyIds = new Set(baseRoutesDoDia.map(route=>route.motoboy_id).filter(Boolean));
+    const legacyNames = new Set(baseRoutesDoDia.filter(route=>!route.motoboy_id).map(route=>route.motoboy_name));
+    const nameCounts=new Map<string,number>();
+    for(const person of motoboys)nameCounts.set(person.name,(nameCounts.get(person.name)||0)+1);
+    const activeMotoboysToday=motoboys.filter(person=>activeMotoboyIds.has(person.id)||(legacyNames.has(person.name)&&nameCounts.get(person.name)===1));
 
     return {
       datesWithOperation,
@@ -361,7 +355,7 @@ export default function HomePage() {
 
   // Ao mudar o dia, não manter filtro invisível de motoboy sem operação.
   useEffect(() => {
-    if (globalMotoboy && !activeMotoboysToday.some((motoboy) => motoboy.name === globalMotoboy)) {
+    if (globalMotoboy && !activeMotoboysToday.some((motoboy) => motoboy.id === globalMotoboy)) {
       setGlobalMotoboy(null);
     }
   }, [activeMotoboysToday, globalMotoboy]);
@@ -425,10 +419,10 @@ export default function HomePage() {
           {activeMotoboysToday.map(m => (
             <button
               key={m.id}
-              onClick={() => setGlobalMotoboy(m.name)}
-              className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${globalMotoboy === m.name ? 'bg-emerald-500 text-zinc-950 shadow-[0_0_15px_rgba(16,185,129,0.15)]' : 'bg-zinc-900/60 border border-zinc-800 text-zinc-400 hover:text-emerald-400'}`}
+              onClick={() => setGlobalMotoboy(m.id)}
+              className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${globalMotoboy === m.id ? 'bg-emerald-500 text-zinc-950 shadow-[0_0_15px_rgba(16,185,129,0.15)]' : 'bg-zinc-900/60 border border-zinc-800 text-zinc-400 hover:text-emerald-400'}`}
             >
-              <Users size={14} /> {m.name}
+              <ProfileAvatar value={m.avatar} fallbackIcon="bike" fallbackTone="sky" size={14} className="inline-grid h-5 w-5 shrink-0 place-items-center rounded-md"/> {m.name}
             </button>
           ))}
         </div>
@@ -436,7 +430,7 @@ export default function HomePage() {
 
 
       {globalMotoboy && isOwner && (() => {
-        const selected = motoboys.find((motoboy) => motoboy.name === globalMotoboy);
+        const selected = motoboys.find((motoboy) => motoboy.id === globalMotoboy);
         if (!selected) return null;
         return <nav aria-label="Ações do motoboy filtrado" className="flex flex-wrap items-center gap-2 rounded-[17px] border border-emerald-500/20 bg-emerald-500/[.045] p-2.5">
           <span className="min-w-0 flex-1 text-[11px] font-bold text-zinc-300"><Bike size={14} className="mr-1 inline text-emerald-300"/>{selected.name} <small className="block text-[10px] font-normal text-zinc-500">Filtro mantido · atalhos não alteram a seleção</small></span>
@@ -528,7 +522,7 @@ export default function HomePage() {
       {openRoutes.length > 0 && (
         <section className="flex flex-col gap-3">
           <div className="flex items-end justify-between gap-3 px-1">
-            <div><p className="text-[9px] font-black uppercase tracking-[0.18em] text-zinc-600">Execução</p><h2 className="mt-0.5 font-heading text-base font-black text-zinc-100">Rotas em andamento {globalMotoboy && `· ${globalMotoboy}`}</h2></div>
+            <div><p className="text-[9px] font-black uppercase tracking-[0.18em] text-zinc-600">Execução</p><h2 className="mt-0.5 font-heading text-base font-black text-zinc-100">Rotas em andamento {selectedMotoboy && `· ${selectedMotoboy.name}`}</h2></div>
             <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
               {openRoutes.length > 3 && (
                 <button type="button" onClick={() => {const next=!compactOpenRoutes;setCompactOpenRoutes(next);writeAccordionFlag(`${homeVisualScope}:compact`,next);}} aria-pressed={compactOpenRoutes} aria-label={compactOpenRoutes ? 'Mostrar todas as rotas abertas' : 'Mostrar apenas tres rotas abertas'} className="min-h-9 rounded-xl border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-[10px] font-bold text-zinc-200 transition active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400">
@@ -691,7 +685,7 @@ export default function HomePage() {
           visualScope={homeVisualScope}
           routes={closedRoutes}
           motoboys={motoboys}
-          motoboyFilter={globalMotoboy}
+          motoboyFilter={selectedMotoboy?.name || null}
           hideMotoboyActions={Boolean(globalMotoboy && isOwner)}
         />
       )}
