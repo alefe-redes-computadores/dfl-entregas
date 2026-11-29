@@ -289,6 +289,13 @@ try{
   assert.equal(await opt.isChecked(),false,'operator can turn off all notices');
   await opt.check();
   await page.getByRole('button',{name:'Salvar e autorizar avisos',exact:true}).waitFor();
+  const mode=page.getByRole('group',{name:/Modalidade do pedido ifood/});
+  await mode.getByRole('button',{name:'Retirada',exact:true}).click();
+  await opt.waitFor();assert(await opt.isChecked(),'marketplace pickup has individual consent');
+  await mode.getByRole('button',{name:'Parceira entrega',exact:true}).click();
+  assert.equal(await opt.count(),0,'external delivery cannot obtain manual consent');
+  await mode.getByRole('button',{name:'DFL entrega',exact:true}).click();
+  await opt.waitFor();assert(await opt.isChecked(),'return to own logistics restores draft choice');
   await page.getByRole('button',{name:'Voltar aos pedidos'}).click();
   await page.getByRole('dialog',{name:'Pedido não salvo'}).waitFor();
   await page.getByRole('button',{name:'Continuar editando'}).click();
