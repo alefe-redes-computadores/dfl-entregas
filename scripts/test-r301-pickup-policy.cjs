@@ -43,6 +43,15 @@ for(const [label,input,reason] of [
  ['pronto sem carimbo',{pickup_ready_at:null},'ready'],
  ])ok(!plan(input,reason||'created').eligible,'nega '+label);
 ok(plan({is_paid:true}).eligible,'pedido pago ainda pode receber confirmacao sem marcar entrega');
+for(const origin of ['ifood','food99','keeta']){
+ const record={...base,origin,logistics_provider:'customer'};
+ ok(!policy.planManualPickup({delivery:record,reason:'created',now}).eligible,'marketplace OFF por padrao '+origin);
+ const allowed=policy.planManualPickup({delivery:record,reason:'created',now,allowMarketplacePickup:true});
+ ok(allowed.eligible&&allowed.payload.origin===origin&&allowed.payload.marketplace_pickup_v1===true,'retirada autorizada e identificada '+origin);
+ for(const bad of [{notify_whatsapp:false},{manual_messaging_opt_in_v1:false},{source_system:'dfl_site'},{external_order_id:'external'},{logistics_provider:'dfl'},{developer_test:true}])
+   ok(!policy.planManualPickup({delivery:{...record,...bad},reason:'created',now,allowMarketplacePickup:true}).eligible,'fail closed '+origin+' '+JSON.stringify(bad));
+}
+
 const details=read('app/entregas/details/page.tsx');
 ok(details.includes('await updateDelivery(delivery.id, { pickup_ready_at: new Date().toISOString() });')&&
  details.indexOf('await updateDelivery(delivery.id, { pickup_ready_at')<details.indexOf("void kickManualPickup(delivery.id, 'ready')"),'prontidao antes de tentar mensagem');
