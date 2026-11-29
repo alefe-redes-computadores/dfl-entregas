@@ -8,13 +8,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import { isFutureScheduledDelivery } from "@/lib/scheduled-delivery";
 import { isSyntheticOperationalRoute } from '@/lib/operational-time';
-import { TrendingUp, Package, Eye, EyeOff, Filter, Users, Bike, ShoppingBag, Store, Clock3, CheckCircle2, Search, ChevronDown, UserRound, Wallet, ArrowUpRight } from 'lucide-react';
+import { TrendingUp, Package, Eye, EyeOff, Filter, Users, Bike, ShoppingBag, Store, Clock3, CheckCircle2, Search, ChevronDown, UserRound, Wallet, ArrowUpRight, Banknote, QrCode, CreditCard } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { isSuperadminUid } from '@/lib/access/roles';
 import { RouteAccordion } from '@/components/home/RouteAccordion';
 import { ClosedRoutesSection } from '@/components/home/ClosedRoutesSection';
 import type { Route } from '@/types';
-import { deliveryChannel, deliveryChannelLabel } from '@/lib/delivery-presentation';
+import { deliveryChannel, deliveryChannelLabel, deliveryCustomerDisplayName, externalPlatformDeliveryLabel } from '@/lib/delivery-presentation';
 import { getFulfillmentMode, isDeliveryFulfillment } from '@/lib/delivery-mode';
 import { firstValidTimestamp, saoPauloDateKey } from '@/lib/reports/time';
 import { OperationalAssistant } from '@/components/home/OperationalAssistant';
@@ -355,7 +355,7 @@ export default function HomePage() {
   })).filter(item=>item.count>0);
   const platformNames={ifood:'iFood',food99:'99Food',keeta:'Keeta',site:'Site',store:'Outra plataforma'};
   const channelTone={ifood:'border-red-500/25 bg-red-500/10 text-red-300',food99:'border-yellow-400/25 bg-yellow-400/10 text-yellow-300',keeta:'border-violet-500/25 bg-violet-500/10 text-violet-300',site:'border-sky-500/25 bg-sky-500/10 text-sky-300',store:'border-emerald-500/25 bg-emerald-500/10 text-emerald-300'};
-  const platformDeliveryLabel=(order:(typeof pendingStoreOrders)[number])=>order.origin==='ifood'?'Entrega iFood':order.origin==='food99'?'Entrega 99Food':order.origin==='keeta'?'Entrega Keeta':'Entrega pela plataforma';
+  const platformDeliveryLabel=externalPlatformDeliveryLabel;
 
   // Ao mudar o dia, não manter filtro invisível de motoboy sem operação.
   useEffect(() => {
@@ -486,7 +486,7 @@ export default function HomePage() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <p className="truncate text-sm font-black text-zinc-100">{order.customer_name || `Pedido #${order.order_id || 'sem número'}`}</p>
+                      <p className="truncate text-sm font-black text-zinc-100">{deliveryCustomerDisplayName(order)}</p>
                       <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[8px] font-black uppercase ${channelTone[channel]}`}>
                         {isPlatform ? platformDeliveryLabel(order) : isPickup ? 'Retirada' : 'Balcão'}
                       </span>
@@ -656,13 +656,14 @@ export default function HomePage() {
               {completedStoreOrders.slice(0, completedStoreOrdersVisibleLimit).map((order) => {
                 const mode = getFulfillmentMode(order);
                 const paymentConfirmed = deriveDeliveryPaymentState(order) === 'paid';
+                const PaymentIcon=order.payment_method==='pix'?QrCode:order.payment_method==='dinheiro'?Banknote:CreditCard;
                 return <button type="button" key={order.id}
                   onClick={() => router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(order.id)}&date=${encodeURIComponent(selectedDateKey)}`))}
                   className="flex min-h-[64px] w-full items-center gap-3 rounded-2xl border border-zinc-800 bg-zinc-950/40 p-3 text-left active:bg-zinc-800/60">
                   <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl border ${channelTone[deliveryChannel(order)]}`}><ShoppingBag size={17}/></span>
                   <span className="min-w-0 flex-1">
-                    <strong className="block truncate text-xs text-zinc-100">{order.customer_name || `Pedido #${order.order_id || 'sem número'}`}</strong>
-                    <span className="mt-1 flex flex-wrap items-center gap-1"><span className={`rounded-md border px-1.5 py-0.5 text-[9px] font-black ${channelTone[deliveryChannel(order)]}`}>{deliveryChannelLabel(order)}</span><span className="text-[10px] text-zinc-400">{mode === 'pickup' ? 'Retirada' : mode === 'counter' ? 'Balcão' : platformDeliveryLabel(order)}</span></span><small className="mt-1 block text-[10px] text-zinc-400">{formatOrderTime(order)} · {paymentConfirmed ? 'Pago' : 'Recebimento a conferir'}</small>
+                    <strong className="block truncate text-xs text-zinc-100">{deliveryCustomerDisplayName(order)}</strong>
+                    <span className="mt-1 flex flex-wrap items-center gap-1"><span className={`rounded-md border px-1.5 py-0.5 text-[9px] font-black ${channelTone[deliveryChannel(order)]}`}>{deliveryChannelLabel(order)}</span><span className="text-[10px] text-zinc-400">{mode === 'pickup' ? 'Retirada' : mode === 'counter' ? 'Balcão' : platformDeliveryLabel(order)}</span></span><small className="mt-1 flex flex-wrap items-center gap-1 text-[10px] text-zinc-400"><Clock3 size={10}/>{formatOrderTime(order)} · <PaymentIcon size={12} aria-hidden="true"/>{order.payment_method==='pix'?'Pix':order.payment_method==='dinheiro'?'Dinheiro':'Cartão'} · {paymentConfirmed ? 'Pago' : 'Recebimento a conferir'}</small>
                   </span>
                   <span className="shrink-0 text-right text-xs font-black text-zinc-300">
                     {isPrivacyMode ? 'R$ •••' : `R$ ${(order.value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
