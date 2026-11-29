@@ -57,6 +57,7 @@ export default function RouteDetailsPage() {
     state.routes.find((item) => item.id === id),
   );
   const allDeliveries = useAppStore((state) => state.deliveries);
+  const assemblyMember=useAppStore(s=>s.teamMembers.find(m=>m.id===route?.assembly_member_id));
   const allRoutes = useAppStore((state) => state.routes);
   const ownerUid = useAppStore((state) => state.user?.uid);
   const moveRouteStop = useAppStore((state) => state.moveRouteStop);
@@ -299,6 +300,7 @@ export default function RouteDetailsPage() {
           </div>
         </div>
 
+        <div className="mt-3 border-t border-zinc-800 pt-3 text-xs text-zinc-400">Montagem: {assemblyMember?<button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(`/equipe?id=${encodeURIComponent(assemblyMember.id)}`,true))} className="min-h-10 font-bold text-sky-300">{assemblyMember.name} <ChevronRight size={12} className="inline"/></button>:<span>{route.assembly_member_name||'Não informada'}</span>}</div>
         <div className="mt-5 grid grid-cols-2 gap-3">
           <div className="rounded-2xl border border-zinc-800/80 bg-zinc-950/55 p-3">
             <Package size={15} className="text-sky-400" />
@@ -357,7 +359,7 @@ export default function RouteDetailsPage() {
         <div className="mt-4 divide-y divide-zinc-800/80">
           <TimelineRow
             label="Criada"
-            value={fmt(route.created_at, route.started_at, route.departure_time)}
+            value={fmt(route.created_at)}
           />
           {route.departure_ready_at && <TimelineRow
             label="Rota conferida para saída"
