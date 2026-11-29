@@ -55,3 +55,20 @@ export async function kickSitePickupStage(deliveryId:string,stage:'ready'|'compl
   }catch{return {status:'review_required',reason:'transport_unknown'};}
   finally{clearTimeout(timer);}
 }
+
+/** Correção de contato só é confirmada depois do espelho autoritativo do Site. */
+export async function kickSiteContactCorrection(input:{deliveryId:string;expectedPhone:string;previousRevision:string;phone:string;consent:boolean}):Promise<{ok:boolean;status?:string;reason?:string}>{
+  const user=auth.currentUser;
+  if(!user||!isSiteDeliveryId(input.deliveryId))return {ok:false,reason:'session_unavailable'};
+  const base=(process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim()||'https://dfl-entregas.vercel.app').replace(/\/+$/,'');
+  const url=Capacitor.isNativePlatform()?base+'/api/integration/site-contact-sync':'/api/integration/site-contact-sync';
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),55000);
+  try{
+    const token=await user.getIdToken();
+    const res=await fetch(url,{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},
+      body:JSON.stringify(input),cache:'no-store',credentials:'omit',signal:controller.signal});
+    const data=await res.json().catch(()=>null);
+    return {ok:res.ok&&data?.ok===true,status:typeof data?.status==='string'?data.status:undefined,reason:typeof data?.reason==='string'?data.reason:undefined};
+  }catch{return {ok:false,reason:'contact_confirmation_unknown'};}
+  finally{clearTimeout(timer);}
+}
