@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { MapPin, MessageSquare, Plus, ShoppingBag, Smartphone, Store, Trash2, UserRound, ShieldCheck } from 'lucide-react';
-import { formatBrazilPhone } from '@/lib/phone';
+import { formatBrazilPhone, explicitBrazilPhone } from '@/lib/phone';
 import { AddressAutocomplete } from '@/components/deliveries/AddressAutocomplete';
 import { canonicalizeOperationalAddress } from '@/lib/operational-address';
 import { customerPhones, customerAddresses, customerContactPayload } from '@/lib/customer-contact-book';
@@ -45,8 +45,8 @@ export function CustomerForm({initial,submitLabel,busy,onSubmit}:Props){
   const removePhone=(id:string)=>setPhones(list=>{const next=list.filter(item=>item.id!==id);if(next.length&&!next.some(item=>item.primary))next[0]={...next[0],primary:true};return next;});
   const removeAddress=(id:string)=>setAddresses(list=>{const next=list.filter(item=>item.id!==id);if(next.length&&!next.some(item=>item.primary))next[0]={...next[0],primary:true};return next;});
   const save=async(event:React.FormEvent)=>{event.preventDefault();setInvalid('');
-    const nonblankPhones=phones.filter(item=>item.number.replace(/\D/g,'').length>0);
-    if(nonblankPhones.some(item=>{const n=item.number.replace(/\D/g,'');return n.length!==10&&n.length!==11&&n.length!==12&&n.length!==13;})){setInvalid('Confira o DDD e o número de cada telefone.');return;}
+    const nonblankPhones=phones.filter(item=>item.number.trim().length>0);
+    if(nonblankPhones.some(item=>!explicitBrazilPhone(item.number))){setInvalid('Confira o DDD e o número de cada telefone.');return;}
     const normalizedAddresses=addresses.map(item=>{const parsed=canonicalizeOperationalAddress(item.address,item.neighborhood);return {...item,address:parsed.address||item.address,neighborhood:parsed.neighborhood||item.neighborhood};});
     const fields=customerContactPayload(phones,normalizedAddresses);
     if(nonblankPhones.length!==(fields.phones||[]).length){setInvalid('Há telefones duplicados ou incompletos.');return;}
