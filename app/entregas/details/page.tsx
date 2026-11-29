@@ -304,6 +304,14 @@ function DeliveryDetailsContent() {
         }).catch(()=>toast.warning('Etapa salva. Integração com Site sem confirmação.'));
         return;
       }
+      if(mode==='pickup'&&delivery.origin==='loja'&&step==='preparing'&&delivery.notify_whatsapp===true&&delivery.manual_messaging_opt_in_v1===true){
+        void kickManualPickup(delivery.id,'preparing').then(result=>{
+          if(result.status==='queued')toast.info('Aviso de preparo na fila. Recebimento ainda não confirmado.');
+          else if(result.status==='duplicate')toast.info('Aviso de preparo já reservado.');
+          else toast.info('Preparo registrado; aviso não confirmado.',{description:manualPickupResultDescription(result)});
+        }).catch(()=>toast.warning('Preparo registrado; resposta do aviso incerta.'));
+        return;
+      }
       // R76 P2: falha/indefinição do aviso nunca desfaz a etapa operacional.
       // Apenas entrega DFL consentida, com evidência persistida; servidor revalida.
       if(mode==='delivery' && delivery.notify_whatsapp===true && delivery.manual_messaging_opt_in_v1===true &&
@@ -391,6 +399,13 @@ function DeliveryDetailsContent() {
           if(result.status!=='queued' && result.status!=='duplicate')
             console.warn('[R83 pickup] conclusão salva; Site aguardando confirmação de ACK',result.reason||result.status);
         }).catch(()=>console.warn('[R83 pickup] conclusão salva; ACK do Site incerto'));
+      }
+      if(mode==='pickup'&&delivery.source_system!=='dfl_site'&&delivery.origin==='loja'&&delivery.notify_whatsapp===true&&delivery.manual_messaging_opt_in_v1===true){
+        void kickManualPickup(delivery.id,'completed').then(result=>{
+          if(result.status==='queued')toast.info('Aviso de retirada concluída na fila.');
+          else if(result.status==='duplicate')toast.info('Aviso de conclusão já reservado.');
+          else toast.info('Retirada concluída; aviso não confirmado.',{description:manualPickupResultDescription(result)});
+        }).catch(()=>toast.warning('Retirada concluída; status do aviso indisponível.'));
       }
       router.replace('/');
     } catch {
