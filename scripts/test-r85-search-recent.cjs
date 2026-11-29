@@ -22,7 +22,7 @@ const orders=matches.filter(x=>x.kind==='delivery');
 assert.deepEqual(orders.map(x=>x.id),['delivery:new','delivery:mid','delivery:old'],'mesmo nome lista recentes primeiro');
 assert.equal(matches.filter(x=>x.kind==='customer').length,1,'ficha do cliente como alternativa');
 assert.equal(intel.resolveAssistantEnter('Michele',matches).state,'choose','nome livre nao abre pedido automaticamente');
-assert.equal(intel.resolveAssistantEnter('pedido Michele',intel.searchAssistantSnapshotPremium('pedido Michele',snapshot,20)).state,'match','pedido explicito conserva navegacao');
+assert.equal(intel.resolveAssistantEnter('pedido Michele',intel.searchAssistantSnapshotPremium('pedido Michele',snapshot,20)).state,'choose','varios pedidos com nome igual exigem escolha');
 assert.equal(intel.searchAssistantSnapshotPremium('p-old',snapshot,1)[0].id,'delivery:old','busca por codigo exato mantida');
 assert.equal(JSON.stringify(snapshot),before,'dados de entrada sem mutacoes');
 const home=fs.readFileSync('components/home/OperationalAssistant.tsx','utf8');
