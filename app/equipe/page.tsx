@@ -81,7 +81,7 @@ export default function TeamPage() {
     const term = normalize(query.trim());
     return [...members]
       .filter((member) => !selectedMemberId||member.id===selectedMemberId)
-      .filter((member) => !term || matchesOperationSearch([member.name, member.phone || '', roles.find(([role]) => role === member.role)?.[1] || member.role].join(' '), term))
+      .filter((member) => selectedMemberId || !term || matchesOperationSearch([member.name, member.phone || '', roles.find(([role]) => role === member.role)?.[1] || member.role].join(' '), term))
       .sort(
         (a, b) =>
           Number(b.active) - Number(a.active) ||
