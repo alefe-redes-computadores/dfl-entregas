@@ -84,6 +84,7 @@ const [routeId, setRouteId] = useState('');
   const [customerName, setCustomerName] = useState('');
   const [phone, setPhone] = useState('');
   const [siteContactConsent,setSiteContactConsent]=useState(false);
+  const siteContactBaseline=useRef<{phone:string;revision:string}|null>(null);
   const [notifyWhatsapp, setNotifyWhatsapp] = useState(false);
   const [r74ConsentKey,setR74ConsentKey] = useState('');
   const currentR74ConsentKey = `${deliveryId||''}|${origin}|${orderId.trim()}|${normalizeBrazilPhone(phone)}|${customerName.trim().toLocaleLowerCase('pt-BR')}`;
@@ -136,7 +137,7 @@ const [routeId, setRouteId] = useState('');
     [deliveries, deliveryId],
   );
 
-  const sitePhoneChanged=currentDelivery?.source_system==='dfl_site'&&contactChanged(currentDelivery.phone,phone);
+  const sitePhoneChanged=currentDelivery?.source_system==='dfl_site'&&Boolean(siteContactBaseline.current)&&contactChanged(siteContactBaseline.current?.phone,phone);
   const sameStopDeliveries = useMemo(() => {
     if (!currentDelivery) return [];
     const key = deliveryStopKey(currentDelivery);
@@ -552,6 +553,7 @@ const [routeId, setRouteId] = useState('');
       setCustomerName(existingCustomer?.name || (delivery as any).customer_name || '');
 
       const rawP = delivery.source_system==='dfl_site' ? (delivery.phone||'') : (delivery.phone || existingCustomer?.phone || '');
+      siteContactBaseline.current=delivery.source_system==='dfl_site'?{phone:rawP,revision:delivery.site_contact_revision||''}:null;
       setPhone(delivery.source_system==='dfl_site' ? rawP : formatPhoneInput(rawP));
       setSiteContactConsent(false);
       const verifiedRecipient = existingCustomer?.name || (delivery as any).customer_name || '';
@@ -679,8 +681,8 @@ const [routeId, setRouteId] = useState('');
       const siteOwned=currentDelivery?.source_system==='dfl_site';
       if(siteOwned&&sitePhoneChanged){
         if(!contactE164(phone)){toast.error('Informe um telefone brasileiro completo e válido.');return;}
-        const correction=await kickSiteContactCorrection({deliveryId,expectedPhone:contactDigits(currentDelivery?.phone),
-          previousRevision:currentDelivery?.site_contact_revision||'',phone,consent:siteContactConsent});
+        const correction=await kickSiteContactCorrection({deliveryId,expectedPhone:contactDigits(siteContactBaseline.current?.phone),
+          previousRevision:siteContactBaseline.current?.revision||'',phone,consent:siteContactConsent});
         if(!correction.ok||!['confirmed','unchanged'].includes(correction.status||'')){
           toast.warning(correction.status==='mirror_pending'?'Contato aceito pelo Site; sincronização pendente.':'Correção de contato não confirmada.',
             {description:'Dados do formulário preservados. Confira o pedido e tente salvar novamente; nenhum aviso antigo será reenviado.'});
