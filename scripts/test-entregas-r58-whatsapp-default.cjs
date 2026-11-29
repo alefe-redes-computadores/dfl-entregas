@@ -17,6 +17,8 @@ const {manualOrderNoticeEligible,manualOrderConsentAtSave}=pure(source,'manualMe
 const base={phone:'34999990000',customerName:'Cliente Teste',origin:'loja',orderId:'test',fulfillmentMode:'delivery',extraOrders:0,requested:true,submitted:true};
 const consent=patch=>manualOrderConsentAtSave({...base,...patch});
 ok(Boolean(consent({})),'salvar marcado autoriza somente o destinatário atual');
+ok(consent({phone:'+55 34 99999-0000'})===consent({})&&consent({phone:'5534999990000'})===consent({}),'DDI brasileiro válido e formato nacional identificam o mesmo destinatário');
+ok(Boolean(consent({phone:'553499992756'})),'DDI 55 sem máscara seguido de telefone fixo válido não é DDD excedente');
 for(const patch of [{requested:false},{submitted:false},{phone:''},{phone:'(55) 34999-92756'},{customerName:''},{origin:'ifood',extraOrders:1},{origin:'food99',fulfillmentMode:'external_delivery'},{origin:'loja',fulfillmentMode:'counter'}])ok(consent(patch)===null,'bloqueio: '+JSON.stringify(patch));
 for(const patch of [{phone:'34999990001'},{customerName:'Outro Cliente'},{orderId:'other'},{origin:'keeta'},{fulfillmentMode:'pickup'}])ok(consent(patch)&&consent(patch)!==consent({}),'autorização individual: '+JSON.stringify(patch));
 ok(manualOrderNoticeEligible(base)&&!manualOrderNoticeEligible({...base,phone:''}),'controle visível somente com telefone válido');
