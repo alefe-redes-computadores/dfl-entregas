@@ -457,35 +457,16 @@ export default function LojaPage() {
             </div>
           </div>
 
-          {!showManagement && <nav aria-label="Pessoas e entregadores · acesso imediato" className="grid grid-cols-3 gap-2 rounded-[18px] border border-violet-500/20 bg-violet-500/[.035] p-2">
-            <button type="button" onClick={() => router.push('/clientes')} className="flex min-h-[65px] flex-col items-center justify-center gap-1 rounded-xl border border-zinc-800 bg-zinc-950/65 text-[11px] font-black text-zinc-100"><UserRound size={18} className="text-sky-300"/> Clientes</button>
-            <button type="button" onClick={() => router.push('/motoboys')} className="flex min-h-[65px] flex-col items-center justify-center gap-1 rounded-xl border border-zinc-800 bg-zinc-950/65 text-[11px] font-black text-zinc-100"><Bike size={18} className="text-emerald-300"/> Motoboys</button>
-            <button type="button" onClick={() => router.push('/equipe')} className="flex min-h-[65px] flex-col items-center justify-center gap-1 rounded-xl border border-zinc-800 bg-zinc-950/65 text-[11px] font-black text-zinc-100"><UsersRound size={18} className="text-violet-300"/> Equipe</button>
-          </nav>}
           <div className="space-y-2">
             <button type="button" aria-expanded={showManagement} onClick={toggleManagement} className="flex min-h-[54px] w-full items-center justify-between rounded-[17px] border border-zinc-800 bg-zinc-900/30 px-3.5 text-left active:bg-zinc-800/40">
-              <span className="flex items-center gap-2.5"><Users size={18} className="text-violet-300"/><span><strong className="block text-[12px] font-black text-zinc-100">Pessoas e equipe</strong><small className="mt-0.5 block text-[10px] text-zinc-400">Clientes, colaboradores e motoboys · opções detalhadas</small></span></span>
+              <span className="flex items-center gap-2.5"><Users size={18} className="text-violet-300"/><span><strong className="block text-[12px] font-black text-zinc-100">Pessoas e equipe</strong><small className="mt-0.5 block text-[10px] text-zinc-400">Clientes, motoboys e colaboradores</small></span></span>
               <ChevronDown size={16} className={`shrink-0 text-zinc-500 transition-transform ${showManagement ? 'rotate-180' : ''}`}/>
             </button>
-            {showManagement && (<>
-              <div className="grid grid-cols-3 gap-2">
-                <button type="button" onClick={() => router.push('/clientes')} className="flex min-h-[84px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-[15px] border border-zinc-800 bg-zinc-900/45 px-1.5 py-2.5 text-center transition-colors active:bg-zinc-800/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400" aria-label="Abrir Clientes">
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[11px] bg-sky-500/10 text-sky-300"><UserRound size={18} strokeWidth={2}/></span>
-                  <span className="block text-[11px] font-black leading-tight text-zinc-100">Clientes</span>
-                  <span className="block text-[9px] leading-tight text-zinc-400">Cadastros</span>
-                </button>
-                <button type="button" onClick={() => router.push('/equipe')} className="flex min-h-[84px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-[15px] border border-zinc-800 bg-zinc-900/45 px-1.5 py-2.5 text-center transition-colors active:bg-zinc-800/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400" aria-label="Abrir Equipe">
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[11px] bg-violet-500/10 text-violet-300"><UsersRound size={18} strokeWidth={2}/></span>
-                  <span className="block text-[11px] font-black leading-tight text-zinc-100">Equipe</span>
-                  <span className="block text-[9px] leading-tight text-zinc-400">Colaboradores</span>
-                </button>
-                <button type="button" onClick={() => router.push('/motoboys')} className="flex min-h-[84px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-[15px] border border-zinc-800 bg-zinc-900/45 px-1.5 py-2.5 text-center transition-colors active:bg-zinc-800/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400" aria-label="Abrir Motoboys">
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[11px] bg-emerald-500/10 text-emerald-300"><Bike size={18} strokeWidth={2}/></span>
-                  <span className="block text-[11px] font-black leading-tight text-zinc-100">Motoboys</span>
-                  <span className="block text-[9px] leading-tight text-zinc-400">Entregadores</span>
-                </button>
-              </div>
-            </>)}
+          <nav aria-label="Pessoas e equipe" className="grid grid-cols-3 gap-2 rounded-[18px] border border-violet-500/20 bg-violet-500/[.035] p-2">
+            <button type="button" onClick={() => router.push('/clientes')} className="flex min-h-[65px] flex-col items-center justify-center gap-1 rounded-xl border border-zinc-800 bg-zinc-950/65 text-[11px] font-black text-zinc-100"><UserRound size={18} className="text-sky-300"/><span>Clientes</span>{showManagement&&<small className="text-[9px] font-normal text-zinc-400">Cadastros</small>}</button>
+            <button type="button" onClick={() => router.push('/motoboys')} className="flex min-h-[65px] flex-col items-center justify-center gap-1 rounded-xl border border-zinc-800 bg-zinc-950/65 text-[11px] font-black text-zinc-100"><Bike size={18} className="text-emerald-300"/><span>Motoboys</span>{showManagement&&<small className="text-[9px] font-normal text-zinc-400">Entregadores</small>}</button>
+            <button type="button" onClick={() => router.push('/equipe')} className="flex min-h-[65px] flex-col items-center justify-center gap-1 rounded-xl border border-zinc-800 bg-zinc-950/65 text-[11px] font-black text-zinc-100"><UsersRound size={18} className="text-violet-300"/><span>Equipe</span>{showManagement&&<small className="text-[9px] font-normal text-zinc-400">Colaboradores</small>}</button>
+          </nav>
           </div>
           <details className="group overflow-hidden rounded-[17px] border border-zinc-800 bg-zinc-950/30">
             <summary className="flex min-h-[52px] cursor-pointer list-none items-center gap-2.5 px-3.5 text-left text-[11px] font-bold text-zinc-300"><ShieldCheck size={17} className="text-sky-300"/><span className="flex-1">Confirmações, histórico e apoio</span><ChevronDown size={16} className="text-zinc-500 transition-transform group-open:rotate-180"/></summary>
