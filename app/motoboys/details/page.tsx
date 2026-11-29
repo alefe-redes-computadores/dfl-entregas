@@ -75,7 +75,7 @@ function Content() {
       <div className="py-20 text-center">
         <p className="font-bold">Entregador não encontrado</p>
         <button
-          onClick={() => router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/motoboys')}
+          onClick={() => router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/motoboys',{scroll:false})}
           className="mt-4 text-sm font-bold text-sky-400"
         >
           Voltar
@@ -122,7 +122,7 @@ function Content() {
     <div className="dfl-page">
       <header className="flex items-center gap-3">
         <button
-          onClick={() => router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/motoboys')}
+          onClick={() => router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/motoboys',{scroll:false})}
           className="dfl-icon-button"
           aria-label="Voltar para motoboys"
         >
