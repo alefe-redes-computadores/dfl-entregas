@@ -61,7 +61,15 @@ export function OperationalAssistant({ dayDeliveries, dateKey }: { dayDeliveries
   }, [focused, value]);
   const deferred = useDeferredValue(value.trim());
   const suggestions = useMemo(() => parseAssistantTimeIntent(deferred) ? [] : assistantDestinations(deferred, dateKey), [deferred, dateKey]);
-  const found = useMemo(() => privacy ? [] : searchAssistantSnapshotPremium(deferred, { deliveries, customers, routes, products, motoboys }, 8), [deferred, deliveries, customers, routes, products, motoboys, privacy]);
+  const found = useMemo(() => privacy ? [] : searchAssistantSnapshotPremium(deferred, { deliveries, customers, routes, products, motoboys }, 40), [deferred, deliveries, customers, routes, products, motoboys, privacy]);
+  // Na busca por nome, ficha do cliente é uma opção visível. Os 10 pedidos
+  // mais relevantes são mostrados com desempate por data, sem mudar o histórico.
+  const visibleFound = useMemo(() => {
+    const people = found.filter(item => item.kind === 'customer').slice(0, 3);
+    const orders = found.filter(item => item.kind === 'delivery').slice(0, 10);
+    const other = found.filter(item => item.kind !== 'customer' && item.kind !== 'delivery').slice(0, 5);
+    return [...people, ...orders, ...other];
+  }, [found]);
 
   const unrouted = useMemo(() => dayDeliveries.reduce((total, item) => total + Number(
     !item.completed && !item.route_id && !item.operational_dismissed_at && !item.scheduled_for &&
@@ -135,7 +143,11 @@ export function OperationalAssistant({ dayDeliveries, dateKey }: { dayDeliveries
         </div>}
       </div> : <div className="mt-3 space-y-1.5" aria-live="polite">
         {suggestions.map(item => <button type="button" key={item.id} onClick={() => goTo(item.href)} className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/70 px-3 text-left"><Inbox size={16} className="shrink-0 text-amber-300"/><span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold text-zinc-100">{item.title}</span><span className="block truncate text-[10px] text-zinc-500">{item.subtitle}</span></span><ChevronRight size={15} className="text-zinc-500" /></button>)}
-        {found.map(item => <button type="button" key={item.id} onClick={() => goTo(item.href)} className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-zinc-800/80 px-3 text-left"><PackageSearch size={16} className="shrink-0 text-emerald-400"/><span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold text-zinc-200">{item.title}</span><span className="block truncate text-[10px] text-zinc-500">{item.detail}</span></span><ChevronRight size={15} className="text-zinc-500" /></button>)}
+        {visibleFound.some(item=>item.kind==='customer') && <p className="px-1 pt-1 text-[10px] font-black uppercase tracking-wide text-sky-300">Clientes encontrados · abrir ficha</p>}
+        {visibleFound.filter(item=>item.kind==='customer').map(item => <button type="button" key={item.id} onClick={()=>goTo(item.href)} className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-sky-500/20 bg-sky-500/[.04] px-3 text-left"><Search size={16} className="shrink-0 text-sky-300"/><span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold text-zinc-200">{item.title}</span><span className="block truncate text-[10px] text-zinc-400">Abrir ficha, histórico e contatos</span></span><ChevronRight size={15} className="text-zinc-500"/></button>)}
+        {visibleFound.some(item=>item.kind==='delivery') && <p className="px-1 pt-2 text-[10px] font-black uppercase tracking-wide text-amber-300">Pedidos encontrados · recentes primeiro</p>}
+        {visibleFound.filter(item=>item.kind==='delivery').map(item => <button type="button" key={item.id} onClick={()=>goTo(item.href)} className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-zinc-800/80 px-3 text-left"><PackageSearch size={16} className="shrink-0 text-emerald-400"/><span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold text-zinc-200">{item.title}</span><span className="block truncate text-[10px] text-zinc-500">{item.detail}</span></span><ChevronRight size={15} className="text-zinc-500"/></button>)}
+        {visibleFound.filter(item=>item.kind!=='customer'&&item.kind!=='delivery').map(item => <button type="button" key={item.id} onClick={()=>goTo(item.href)} className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-zinc-800/80 px-3 text-left"><Search size={16} className="shrink-0 text-amber-400"/><span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold text-zinc-200">{item.title}</span><span className="block truncate text-[10px] text-zinc-500">{item.detail}</span></span><ChevronRight size={15} className="text-zinc-500"/></button>)}
         {!suggestions.length && !found.length && <p className="px-1 text-[11px] text-zinc-500">Sem correspondência local. Para horários, só mostramos pedidos com registro confiável; nenhuma data é inventada.</p>}
         {privacy && <p className="text-[10px] text-zinc-500">Modo privacidade: nomes e pedidos ocultos nesta busca.</p>}
       </div>)}
