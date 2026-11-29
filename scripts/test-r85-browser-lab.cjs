@@ -188,7 +188,7 @@ try{
     assert.equal(await editOpt.isChecked(),false,'changing existing phone invalidates old consent');
     await editOpt.check();
     assert(await editOpt.isChecked(),'new recipient can be explicitly authorized once');
-    await editPhone.fill('553499992756');
+    await editPhone.fill('(55) 34999-92756');
     assert.equal(await editOpt.count(),0,'invalid replacement cannot authorize');
   }finally{await editPage.close();}
   await page.goto(base+'/entregas/nova',{waitUntil:'domcontentloaded',timeout:120000});
