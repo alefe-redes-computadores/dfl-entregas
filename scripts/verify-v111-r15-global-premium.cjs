@@ -72,8 +72,8 @@ for(const json of ['null','[]','false','"str"','{erro','{"Dados":0,"Ingredientes
 }
 const closed=read('components/home/ClosedRoutesSection.tsx');
 ok('histórico inicia em duas rotas',closed.includes('useState(2)')&&closed.includes('recentFirst.slice(0, visibleLimit)'));
-ok('histórico avança dez sem montar tudo',closed.includes('setVisibleLimit(limit => limit + 10)'));
-ok('recolher libera cards extras',closed.includes('setVisibleLimit(2)'));
+ok('histórico avança dez sem montar tudo',closed.includes('changeLimit(visibleLimit + 10)')&&closed.includes('setVisibleLimit(next);writeVisualLimit(limitKey,next)'));
+ok('recolher libera cards extras',closed.includes('changeLimit(2)')&&closed.includes('setVisibleLimit(next);writeVisualLimit(limitKey,next)'));
 ok('histórico mantém grupos e vínculo de motoboy',closed.includes('Map<string, Route[]>()')&&closed.includes('motoboyByName.get(name)'));
 ok('histórico preserva ordenação temporal sem mutação',closed.includes('[...routes].sort'));
 const stock=read('app/estoque/page.tsx');
