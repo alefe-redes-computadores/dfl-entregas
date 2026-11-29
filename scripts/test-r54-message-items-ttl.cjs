@@ -8,7 +8,7 @@ const crypto=require('node:crypto');
 const file=s=>fs.readFileSync(s,'utf8');
 const parse=p=>{const src=file(p);const tree=ts.createSourceFile(p,src,ts.ScriptTarget.Latest,true,ts.ScriptKind.TS);assert.equal(tree.parseDiagnostics.length,0,`TS parse: ${p}`);return ts.transpileModule(src,{fileName:p,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true},reportDiagnostics:true}).outputText};
 function load(js,deps){const result={};vm.runInNewContext(js,{exports:result,require:p=>{if(!(p in deps))throw Error('Dependency not authorized: '+p);return deps[p]},Date,Number,Math,Set,Map,RegExp,console,URL,AbortController,fetch:globalThis.fetch,setTimeout,clearTimeout,process},{timeout:4000});return result;}
-const policy=load(parse('lib/integration/manualMessagingPolicy.ts'),{});
+const policy=load(parse('lib/integration/manualMessagingPolicy.ts'),{'../phone':load(parse('lib/phone.ts'),{})});
 const pickup=load(parse('lib/integration/manualPickupPolicy.ts'),{'./manualMessagingPolicy':policy});
 const plan=policy.planManualMessage;
 const now=Date.now();const created=new Date(now-2000).toISOString();
