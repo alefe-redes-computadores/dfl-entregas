@@ -57,3 +57,26 @@ for (const file of ['app/entregas/nova/page.tsx','components/home/DeliveryCard.t
 const pre=read('scripts/pre-apk.cjs');
 ok(pre.includes("'scripts/test-r228-r2-intelligent-routes.cjs'")&&pre.includes("'scripts/test-r228-operation-polish.cjs'"),'PRE-APK inclui R228+R2 sem perder R228');
 console.log('R228-R2:',checks,'contratos aprovados');
+
+// R85: real geometry, stable identity, no write/provider side effects.
+const routeSource=read('lib/route-intelligence.ts');
+const routeJs=ts.transpileModule(routeSource,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+const routeExports={};
+vm.runInNewContext(routeJs,{exports:routeExports,require:name=>{
+ if(name==='@/lib/maps')return{distanceMeters:(a,b)=>Math.hypot(a.lat-b.lat,a.lng-b.lng)*1000,extractLatLngFromMapsUrl:()=>null};
+ if(name==='@/lib/route-stops')return{deliveryStopKey:d=>d.id};
+ throw Error('Unexpected dependency: '+name);
+}});
+const {buildReturnAwareRoutePreview:preview,geometricCircuitMeters:meters}=routeExports;
+const origin={lat:0,lng:0};
+const stop=(id,lat,lng,flags={})=>({delivery:{id,...flags},point:{lat,lng}});
+const initial=[stop('a',1,0),stop('b',8,8),stop('c',0,2),stop('d',8,7)];
+const saved=JSON.stringify(initial);const result=preview(origin,initial);
+ok(meters(origin,result)<meters(origin,initial),'circuito com retorno melhora sequência ruim');
+ok(JSON.stringify(initial)===saved,'prévia não modifica pedidos');
+ok(result.map(x=>x.delivery.id).sort().join()===initial.map(x=>x.delivery.id).sort().join(),'cada parada aparece exatamente uma vez');
+const locked=[stop('a',1,0,{is_urgent:true}),stop('b',8,8,{order_locked:true}),stop('c',0,2),stop('d',8,7)];
+const fixed=preview(origin,locked);
+ok(fixed[0].delivery.id==='a'&&fixed[1].delivery.id==='b'&&meters(origin,fixed)<=meters(origin,locked),'urgência e pin conservados sem piorar circuito');
+const incomplete=[...initial.slice(0,3),{delivery:{id:'missing'},point:null}];
+ok(meters(origin,incomplete)===null&&preview(origin,incomplete).map(x=>x.delivery.id).join()===incomplete.map(x=>x.delivery.id).join(),'coordenada ausente não inventa distância nem muda ordem');
