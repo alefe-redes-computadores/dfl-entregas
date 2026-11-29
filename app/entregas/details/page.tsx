@@ -192,7 +192,6 @@ function DeliveryDetailsContent() {
   const siteKitchenReady = delivery.source_system === 'dfl_site' &&
     /pronto|saiu|finaliz/.test(siteKitchenStatus);
   const canManageKitchen = !cancelled && !delivery.completed &&
-    (delivery.source_system !== 'dfl_site' || mode === 'delivery') &&
     (mode === 'pickup' || mode === 'delivery') && !operationalStartedAt && !delivery.pickup_ready_at &&
     !(delivery.source_system === 'dfl_site' && /cancel|finaliz|saiu/.test(siteKitchenStatus));
   const actionState = detailActionState({
