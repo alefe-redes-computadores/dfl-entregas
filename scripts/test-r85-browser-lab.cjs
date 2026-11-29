@@ -382,6 +382,18 @@ try{
   await teamProfile.getByRole('button',{name:'Azul',exact:true}).click();
   await teamProfile.locator('[data-profile-icon="users"][data-profile-tone="sky"]').waitFor();
   await page.screenshot({path:path.join(artifacts,'team-profile-'+width+'.png'),fullPage:true});
+  await page.goto(base+'/rotas/nova',{waitUntil:'domcontentloaded',timeout:120000});
+  await page.getByRole('heading',{name:'Abrir rota operacional'}).waitFor();
+  const assembler=page.getByRole('button',{name:/Não informado.*Vínculo com a equipe/});
+  await assembler.click();
+  await page.getByRole('heading',{name:'Quem montou esta rota?'}).waitFor();
+  await page.getByRole('button',{name:/Comprador Laboratório/}).click();
+  const selectedAssembler=page.getByRole('button',{name:/Comprador Laboratório.*Vínculo com a equipe/});
+  await selectedAssembler.waitFor();
+  await selectedAssembler.click();
+  await page.getByRole('button',{name:'Sem responsável informado'}).click();
+  await assembler.waitFor();
+  await page.screenshot({path:path.join(artifacts,'route-assembly-'+width+'.png'),fullPage:true});
   await ctx.close();
   console.log('R85_BROWSER_PASS width='+width+' Home commercial labels and return, filtered driver shortcuts, route card and return, stock compact panels, real filter drawer, supplier identity, physical stock, customer relational link, focused form and draft guard');
  }
