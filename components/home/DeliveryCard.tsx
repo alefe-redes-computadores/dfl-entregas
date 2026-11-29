@@ -39,7 +39,7 @@ import { deliveryPaymentStateLabel, deriveDeliveryPaymentState, deliveryCustomer
 import { summarizeStopFinance } from '@/lib/delivery-stop-finance';
 import { orderConfirmationCode } from '@/lib/operation/ifoodOrderCode';
 import { ownerContextLabel } from '@/lib/owner-order-context';
-import { deliveryChannel } from '@/lib/delivery-presentation';
+import { deliveryChannel, deliveryCustomerDisplayName } from '@/lib/delivery-presentation';
 import { verifiedInternalCustomer } from '@/lib/internal-owner-identity';
 
 interface DeliveryCardProps {
@@ -874,9 +874,9 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                     <button type="button" data-no-card-swipe="true" onClick={event=>{event.stopPropagation();impact(ImpactStyle.Light);router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(delivery.id)}${operationalDateQuery}`));}} aria-label="Abrir ficha do pedido" className="max-w-full break-words text-left font-heading text-[13px] font-black leading-snug tracking-tight text-zinc-50 [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-sky-400">
                       {isGroupedStop
                         ? groupedDeliveries.every(item => item.customer_id === delivery.customer_id)
-                          ? `${customer?.name || delivery.customer_name || 'Cliente'} (${groupedDeliveries.length})`
+                          ? `${deliveryCustomerDisplayName(delivery,customer?.name)} (${groupedDeliveries.length})`
                           : `${groupedDeliveries.length} pedidos nesta parada`
-                        : customer?.name || delivery.customer_name || (isIfood ? 'Cliente iFood' : 'Sem Nome')}
+                        : deliveryCustomerDisplayName(delivery,customer?.name)}
                     </button>
                   {/* Linha dos Identificadores com Press & Hold */}
                   {(isGroupedStop || (visualOrigin === 'food99' && Boolean(delivery.order_id)) || isSiteAwaitingConfirmation || Boolean(operationalContextLabel) || (isIfood && Boolean(delivery.order_id || delivery.ifood_id || orderConfirmationCode(delivery.confirmation_code)))) && (
@@ -956,7 +956,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                             <span className={clsx("flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[9px] font-black", item.completed ? "bg-emerald-500/10 text-emerald-400" : "bg-red-500/10 text-red-300")}>{item.completed ? '✓' : index + 1}</span>
                             <div className="min-w-0 flex-1">
                               <p className="truncate text-[10px] font-black text-zinc-200">
-                                {itemCustomer?.name || item.customer_name || `Pedido ${index + 1}`}
+                                {deliveryCustomerDisplayName(item,itemCustomer?.name)}
                               </p>
                               <div className="flex items-center gap-1.5">
                                 <span className="font-mono text-[10px] font-black text-zinc-200">#{item.order_id || '—'}</span>
