@@ -41,7 +41,7 @@ export async function POST(request: NextRequest) {
 
     if(event.event_type==='order.contact_corrected'){
       const result=await consumeSiteContactCorrection(event);
-      return NextResponse.json({ok:true,accepted:true,...result},{status:result.already_processed?200:201,headers:{'cache-control':'private, no-store','x-dfl-event-id':event.event_id}});
+      return NextResponse.json({ok:true,accepted:true,...result,contact_revision:event.causation_id},{status:result.already_processed?200:201,headers:{'cache-control':'private, no-store','x-dfl-event-id':event.event_id}});
     }
     if (event.event_type === 'order.created') {
       const result = await consumeDflSiteOrderCreatedPersisted(event);
