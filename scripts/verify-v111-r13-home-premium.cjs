@@ -56,8 +56,8 @@ check('botão acessível para expansão', /aria-expanded=\{showAllActions\}/.tes
 check('filtros de caixa seguem outros módulos', !/payment_state/.test(component));
 check('histórico reverso sem alterar array da loja', /\[\.\.\.routes\]\.sort/.test(closed));
 check('histórico por padrão limita montagem a duas rotas', /useState\(2\)/.test(closed) && /recentFirst\.slice\(0, visibleLimit\)/.test(closed));
-check('histórico integral acessível progressivamente', /setVisibleLimit\(limit => limit \+ 10\)/.test(closed));
-check('histórico com controle de recolher', /aria-expanded=\{expanded\}/.test(closed) && /setVisibleLimit\(2\)/.test(closed));
+check('histórico integral acessível progressivamente', /changeLimit\(visibleLimit \+ 10\)/.test(closed)&&/setVisibleLimit\(next\);writeVisualLimit\(limitKey,next\)/.test(closed));
+check('histórico com controle de recolher', /aria-expanded=\{expanded\}/.test(closed) && /changeLimit\(2\)/.test(closed)&&/setVisibleLimit\(next\);writeVisualLimit\(limitKey,next\)/.test(closed));
 check('histórico preserva agrupamento por motoboy', /Map<string, Route\[\]>/.test(closed));
 check('histórico no painel principal', /<ClosedRoutesSection/.test(page));
 check('histórico reinicia ao mudar data ou filtro', /key=\{`\$\{selectedDateKey\}:\$\{globalMotoboy/.test(page));
