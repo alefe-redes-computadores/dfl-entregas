@@ -99,10 +99,10 @@ export default function MaisPage() {
       </div>
       <details className="group rounded-2xl border border-zinc-800 bg-zinc-950/35">
         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3.5 text-[11px] font-semibold text-zinc-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400">
-          <Activity size={15} className="text-zinc-500"/><span className="flex-1">Diagnósticos de comunicação</span><ChevronDown size={15} className="transition-transform group-open:rotate-180"/>
+          <Activity size={15} className="text-zinc-500"/><span className="flex-1">Central de Mensageria 360° · diagnósticos</span><ChevronDown size={15} className="transition-transform group-open:rotate-180"/>
         </summary>
         <div className="grid grid-cols-2 gap-2 border-t border-zinc-800 p-2.5">
-          <button type="button" onClick={() => router.push('/mais/mensageria')} className="flex min-h-[55px] min-w-0 items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/70 px-2.5 text-left text-[10px] font-bold text-zinc-300 transition-colors active:bg-zinc-800/60"><MessageSquareText size={17} className="shrink-0 text-amber-300"/><span className="min-w-0 leading-tight">Fila e diagnóstico de mensagens</span></button>
+          <button type="button" onClick={() => router.push('/mais/mensageria')} className="flex min-h-[55px] min-w-0 items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/70 px-2.5 text-left text-[10px] font-bold text-zinc-300 transition-colors active:bg-zinc-800/60"><MessageSquareText size={17} className="shrink-0 text-amber-300"/><span className="min-w-0 leading-tight"><span>Central de Mensageria</span><small className="mt-1 block text-[9px] text-zinc-400">Fila e diagnóstico</small></span></button>
           <button type="button" onClick={() => router.push('/mais/acompanhamento')} className="flex min-h-[55px] min-w-0 items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/70 px-2.5 text-left text-[10px] font-bold text-zinc-300 transition-colors active:bg-zinc-800/60"><ShieldCheck size={17} className="shrink-0 text-sky-300"/><span className="min-w-0 leading-tight">Acompanhamento privado</span></button>
         </div>
       </details>
