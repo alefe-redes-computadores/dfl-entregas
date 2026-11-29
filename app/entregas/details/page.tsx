@@ -39,6 +39,7 @@ import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { useAppStore } from '@/store/useAppStore';
 import {
   fulfillmentLabel,
+  fulfillmentOperationalLabel,
   getFulfillmentMode,
   isDeliveryFulfillment,
 } from '@/lib/delivery-mode';
@@ -661,7 +662,7 @@ function DeliveryDetailsContent() {
             value={
               mode === 'pickup'
                 ? 'Cliente retira o pedido na loja'
-                : 'Atendimento presencial / balcão'
+                : fulfillmentOperationalLabel(delivery)
             }
           />
         )}
