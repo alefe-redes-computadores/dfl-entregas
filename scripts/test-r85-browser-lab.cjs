@@ -62,6 +62,14 @@ try{
   await page.getByRole('heading',{name:'Cadastrar pedido'}).waitFor();
   assert.equal(await page.getByRole('button',{name:'Abrir perfil'}).count(),0);
   const input=page.getByPlaceholder(/WhatsApp/).first();
+  await input.fill('(55) 34999-92756');
+  assert.equal((await input.inputValue()).replace(/\D/g,''),'553499992756','invalid DDD 55 overflow must stay visible');
+  assert.equal(await page.locator('[data-dfl-whatsapp-compact="true"]').count(),0,'invalid phone cannot show authorization');
+  await input.fill('+1 555 999 0000');
+  assert.equal(await input.inputValue(),'+1 555 999 0000','foreign prefix cannot be disguised');
+  assert.equal(await page.locator('[data-dfl-whatsapp-compact="true"]').count(),0);
+  await input.fill('3434999275');
+  assert.equal((await input.inputValue()).replace(/\D/g,''),'3434999275','landline remains 10 digits');
   await input.fill('34999990000');
   const before=(await input.inputValue()).replace(/\D/g,'');
   assert.equal(before,'34999990000','phone must be retained immediately after typing');
