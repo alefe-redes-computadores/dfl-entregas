@@ -173,6 +173,24 @@ try{
   await page.getByRole('heading',{name:'Cliente Laboratório'}).waitFor();
   await page.getByRole('button',{name:/Ver todos os pedidos de Cliente Laboratório/}).click();
   await page.waitForURL(u=>u.pathname==='/entregas'&&u.searchParams.get('customer')==='fixture-customer'&&u.searchParams.get('allDates')==='1');
+  const editPage=await ctx.newPage();
+  try {
+    await editPage.goto(base+'/entregas/editar?id=fixture-stop',{waitUntil:'domcontentloaded',timeout:120000});
+    const editPhone=editPage.getByPlaceholder(/WhatsApp/).first();
+    await editPhone.waitFor();
+    const editOpt=editPage.getByRole('checkbox',{name:'Avisar pelo WhatsApp',exact:true});
+    await editOpt.waitFor();
+    assert.equal(await editOpt.count(),1,'edit has only one opt-in');
+    assert.equal(await editOpt.isChecked(),false,'editing an opted-out order does not silently activate notices');
+    await editOpt.check();
+    assert(await editOpt.isChecked(),'one selection authorizes current recipient on save');
+    await editPhone.fill('34999990001');
+    assert.equal(await editOpt.isChecked(),false,'changing existing phone invalidates old consent');
+    await editOpt.check();
+    assert(await editOpt.isChecked(),'new recipient can be explicitly authorized once');
+    await editPhone.fill('553499992756');
+    assert.equal(await editOpt.count(),0,'invalid replacement cannot authorize');
+  }finally{await editPage.close();}
   await page.goto(base+'/entregas/nova',{waitUntil:'domcontentloaded',timeout:120000});
   await page.getByRole('heading',{name:'Cadastrar pedido'}).waitFor();
   assert.equal(await page.getByRole('button',{name:'Abrir perfil'}).count(),0);
