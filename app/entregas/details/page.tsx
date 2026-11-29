@@ -3,6 +3,7 @@
 
 import { Suspense, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { operationalBackTarget, withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import {
   AlertTriangle,
   Banknote,
@@ -85,7 +86,7 @@ function DeliveryDetailsContent() {
   const searchParams = useSearchParams();
   const id = searchParams.get('id');
   const date = searchParams.get('date') || '';
-  const deliveriesReturn = date ? `/entregas?date=${encodeURIComponent(date)}` : '/entregas';
+  const deliveriesReturn = operationalBackTarget('/entregas/details', searchParams.toString()) || (date ? `/entregas?date=${encodeURIComponent(date)}` : '/entregas');
   const dateSuffix = date ? `&date=${encodeURIComponent(date)}` : '';
   const delivery = useAppStore((state) => state.deliveries.find((item) => item.id === id));
   const route = useAppStore((state) =>
@@ -643,7 +644,7 @@ function DeliveryDetailsContent() {
       )}
 
       <section className="overflow-hidden rounded-[24px] border border-zinc-800 bg-zinc-900/40">
-        <InfoRow icon={UserRound} label="Cliente" value={name} />
+        <InfoRow icon={UserRound} label="Cliente" value={name} onClick={customer ? () => router.push(withCurrentOperationalReturnTo(`/clientes/details?id=${encodeURIComponent(customer.id)}`)) : undefined} />
         <InfoRow icon={Phone} label="Contato" value={phone || 'Não informado'} />
 
         {logistics && (
@@ -870,6 +871,7 @@ function DeliveryDetailsContent() {
             icon={Bike}
             label="Rota"
             value={route ? `${route.name} • ${route.motoboy_name}` : 'Rota não encontrada'}
+            onClick={route ? () => router.push(withCurrentOperationalReturnTo(`/rotas/details?id=${encodeURIComponent(route.id)}${dateSuffix}`)) : undefined}
           />
         )}
 
@@ -994,13 +996,15 @@ function InfoRow({
   icon: Icon,
   label,
   value,
+  onClick,
 }: {
   icon: typeof MapPin;
   label: string;
   value: string;
+  onClick?: () => void;
 }) {
-  return (
-    <div className="flex items-start gap-3 border-b border-zinc-800/80 p-4 last:border-0">
+  const content = (<>
+
       <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zinc-800 text-zinc-400">
         <Icon size={17} />
       </div>
@@ -1010,8 +1014,10 @@ function InfoRow({
           {value}
         </p>
       </div>
-    </div>
-  );
+      {onClick && <ChevronRight size={16} className="ml-auto mt-2 shrink-0 text-sky-300" />}
+    </>);
+  const className = 'flex w-full items-start gap-3 border-b border-zinc-800/80 p-4 text-left last:border-0';
+  return onClick ? <button type="button" onClick={onClick} className={className}>{content}</button> : <div className={className}>{content}</div>;
 }
 
 export default function DeliveryDetailsPage() {
