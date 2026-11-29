@@ -6,6 +6,8 @@ export const INTEGRATION_SCHEMA_VERSION = 1 as const;
 export const INTEGRATION_EVENT_TYPES = [
   'order.created',
   'order.updated',
+  'order.contact_corrected',
+  'delivery.contact_correction_requested',
 
   'delivery.created',
   'delivery.assigned',
