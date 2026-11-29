@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { operationalBackTarget, withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import dynamic from 'next/dynamic';
 import {
   ArrowLeft, BellRing, BookOpenCheck, ChevronRight,
@@ -29,13 +30,13 @@ export default function Comunicacao360Page(){
   const owner=useAppStore(state=>state.user);
   const [section,setSection]=useState<Section>('visao');
   const [ready,setReady]=useState(false);
-  useEffect(()=>{try{const saved=window.sessionStorage.getItem('dfl:r79:comunicacao:aba');if(['visao','mensagens','acompanhamento','materiais'].includes(saved||''))setSection(saved as Section);}catch{}setReady(true);},[]);
+  useEffect(()=>{try{const saved=new URLSearchParams(window.location.search).get('tab')||window.sessionStorage.getItem('dfl:r79:comunicacao:aba');if(['visao','mensagens','acompanhamento','materiais'].includes(saved||''))setSection(saved as Section);}catch{}setReady(true);},[]);
   useEffect(()=>{if(!ready)return;try{window.sessionStorage.setItem('dfl:r79:comunicacao:aba',section);}catch{}},[ready,section]);
   const allowed=isSuperadminUid(owner?.uid);
-  if(!allowed) return <div className="dfl-page mx-auto max-w-3xl pb-28"><div role="alert" className="rounded-[22px] border border-amber-500/25 bg-amber-500/[.05] p-5"><LockKeyhole size={21} className="text-amber-400"/><h1 className="mt-3 font-heading text-lg font-black">Comunicação protegida</h1><p className="mt-2 text-xs leading-relaxed text-zinc-400">A central é exclusiva do proprietário. Nenhuma consulta ou emissão de acesso foi iniciada.</p><button type="button" onClick={()=>router.push('/mais')} className="mt-4 min-h-11 rounded-xl border border-zinc-700 px-4 text-xs font-bold">Voltar para Mais</button></div></div>;
-  return <div className="dfl-page mx-auto max-w-3xl space-y-4 pb-[calc(env(safe-area-inset-bottom)+100px)]">
+  if(!allowed) return <div className="dfl-page mx-auto max-w-3xl"><div role="alert" className="rounded-[22px] border border-amber-500/25 bg-amber-500/[.05] p-5"><LockKeyhole size={21} className="text-amber-400"/><h1 className="mt-3 font-heading text-lg font-black">Comunicação protegida</h1><p className="mt-2 text-xs leading-relaxed text-zinc-400">A central é exclusiva do proprietário. Nenhuma consulta ou emissão de acesso foi iniciada.</p><button type="button" onClick={()=>router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/mais',{scroll:false})} className="mt-4 min-h-11 rounded-xl border border-zinc-700 px-4 text-xs font-bold">Voltar para Mais</button></div></div>;
+  return <div className="dfl-page mx-auto max-w-3xl gap-4">
     <header className="flex items-start gap-3 px-1 pt-1">
-      <button type="button" onClick={()=>router.push('/mais')} aria-label="Voltar para Mais" className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-zinc-800 bg-zinc-900 text-zinc-300"><ArrowLeft size={18}/></button>
+      <button type="button" onClick={()=>router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/mais',{scroll:false})} aria-label="Voltar para Mais" className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-zinc-800 bg-zinc-900 text-zinc-300"><ArrowLeft size={18}/></button>
       <div className="min-w-0 flex-1"><p className="text-[10px] font-black uppercase tracking-[.16em] text-emerald-400">Gestão de comunicação</p><h1 className="font-heading text-2xl font-black text-zinc-50">Comunicação e avisos</h1><p className="mt-1 text-xs leading-relaxed text-zinc-400">Mensagens, acompanhamento privado e materiais reunidos em um só lugar.</p></div>
     </header>
     <nav aria-label="Áreas de comunicação e avisos" className="grid grid-cols-4 gap-1.5 rounded-[19px] border border-zinc-800 bg-zinc-900/65 p-1.5">
@@ -52,9 +53,9 @@ export default function Comunicacao360Page(){
     {section==='acompanhamento'&&<section aria-label="Acompanhamento protegido" className="min-w-0"><AcompanhamentoAdminPage/></section>}
     {section==='materiais'&&<div className="space-y-3">
       <div className="rounded-[20px] border border-zinc-800 bg-zinc-900/45 p-4"><p className="flex items-center gap-2 text-sm font-black text-zinc-100"><BookOpenCheck size={18} className="text-sky-300"/> Materiais da operação</p><p className="mt-2 text-[11px] leading-relaxed text-zinc-400">Os textos e as imagens são preparados na rota ou no acerto correspondente, com os valores atuais daquele registro. Esta central não inventa ou guarda cópias de dados do pedido.</p></div>
-      <HubCard icon={RouteIcon} title="Rotas e checklist de saída" caption="Na rota, escolha texto, imagem ou checklist compacto/guiado. Confira destinatário, códigos e bebidas." onClick={()=>router.push('/rotas')}/>
-      <HubCard icon={FileImage} title="Comprovantes do motoboy" caption="Abra o motoboy e o acerto. Escolha imagem resumida ou detalhada, sem confundir pedidos e paradas." onClick={()=>router.push('/motoboys')}/>
-      <HubCard icon={ClipboardCheck} title="Confirmações iFood" caption="Ficam na Loja e na saída da rota; não são uma terceira central de mensagens." onClick={()=>router.push('/loja/caixa-de-entrada?aba=site')}/>
+      <HubCard icon={RouteIcon} title="Rotas e checklist de saída" caption="Na rota, escolha texto, imagem ou checklist compacto/guiado. Confira destinatário, códigos e bebidas." onClick={()=>router.push(withCurrentOperationalReturnTo('/rotas',true))}/>
+      <HubCard icon={FileImage} title="Comprovantes do motoboy" caption="Abra o motoboy e o acerto. Escolha imagem resumida ou detalhada, sem confundir pedidos e paradas." onClick={()=>router.push(withCurrentOperationalReturnTo('/motoboys',true))}/>
+      <HubCard icon={ClipboardCheck} title="Confirmações iFood" caption="Ficam na Loja e na saída da rota; não são uma terceira central de mensagens." onClick={()=>router.push(withCurrentOperationalReturnTo('/loja/caixa-de-entrada?aba=site',true))}/>
       <div className="rounded-[18px] border border-amber-500/15 bg-amber-500/[.035] p-3 text-[11px] leading-relaxed text-zinc-400"><BellRing size={15} className="mr-1 inline text-amber-300"/> Abrir o seletor do Android não comprova envio ou leitura do WhatsApp. A confirmação depende do canal e da evidência disponível.</div>
     </div>}
   </div>;
