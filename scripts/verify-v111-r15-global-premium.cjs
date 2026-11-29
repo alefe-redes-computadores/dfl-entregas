@@ -82,8 +82,8 @@ ok('busca mantém ranking pré-computado',stock.includes('const rank=new Map(vis
 ok('cobertura comercial calcula status uma única vez por produto',stock.includes('commercialProductStatus(p)')&&!stock.includes('commercialCoverage([p])'));
 ok('preferências recuperadas por leitura validada',stock.includes('parseStockPanelPreferences({collapsed:'));
 ok('fila de revisão memorizada para não serializar por clique',stock.includes('const reviewIds=useMemo(')&&stock.includes("writeStockUiStorage('session','dfl-stock-review-queue',reviewIds)"));
-ok('atenção comercial agora filtra a lista real',stock.includes('setCommercialOnly(true)')&&stock.includes('commercialAttentionIds.has(p.id)'));
-ok('atenção comercial permite limpar sem sair da tela',stock.includes('setCommercialOnly(false)')&& !stock.includes('/estoque?commercial=missing'));
+ok('atenção comercial agora filtra a lista real',stock.includes("applyStockFilter('todos',false,true)")&&stock.includes('setCommercialOnly(commercial)')&&stock.includes('commercialAttentionIds.has(p.id)'));
+ok('atenção comercial permite limpar sem sair da tela',stock.includes("applyStockFilter('todos')")&&stock.includes('commercial=false')&&stock.includes('setCommercialOnly(commercial)')&&!stock.includes('/estoque?commercial=missing'));
 const picker=read('components/stock-supplies/StockProductPicker.tsx');
 ok('picker inicia com trinta produtos',picker.includes('useState(30)'));
 ok('picker não monta lista completa inicialmente',picker.includes('filtered.slice(0, visibleLimit)'));
