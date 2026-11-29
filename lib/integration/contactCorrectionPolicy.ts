@@ -9,7 +9,8 @@ export function contactComparable(v:unknown){
 export function contactE164(v:unknown):string|null{
   const raw=contactText(v);
   if(!/^(?:\+\s*55\s*)?[\d\s().-]+$/.test(raw))return null;
-  const d=contactComparable(raw);
+  const all=contactDigits(raw);
+  const d=/^\s*\+\s*55/.test(raw)?all.slice(2):contactComparable(raw);
   if(!/^[1-9][0-9][2-9][0-9]{7,8}$/.test(d)||/^(\d)\1{7,}$/.test(d.slice(2)))return null;
   return '+55'+d;
 }
