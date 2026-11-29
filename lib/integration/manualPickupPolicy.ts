@@ -93,7 +93,7 @@ export function planManualPickup(input: {
   if (!/^dfl-[A-Za-z0-9-]{12,120}$/.test(d.id)) return {eligible: false, reason: 'invalid_delivery_id'};
   if (d.source_system === 'dfl_site' || text(d.external_order_id) || d.origin !== 'loja')
     return {eligible: false, reason: 'site_or_marketplace'};
-  if (d.fulfillment_mode !== 'pickup' || d.completed === true)
+  if (d.fulfillment_mode !== 'pickup' || d.completed === true || d.operational_dismissed_at!=null || /cancel|reembols|devolv/.test(text(d.site_order_status).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()))
     return {eligible: false, reason: 'not_active_pickup'};
   if (d.notify_whatsapp !== true || d.manual_messaging_opt_in_v1 !== true)
     return {eligible: false, reason: 'no_explicit_consent'};
@@ -111,6 +111,7 @@ export function planManualPickup(input: {
   const ready = text(d.pickup_ready_at);
   const selected = reason === 'created' ? created : ready;
   if (reason === 'created' && ready) return {eligible: false, reason: 'already_ready'};
+  if (reason === 'created' && (text(d.preparation_started_at)||text(d.preparation_ready_at))) return {eligible:false,reason:'already_preparing'};
   if (!recent(selected, now, reason === 'created' ? 15 * 60_000 : 7 * 60_000))
     return {eligible: false, reason: 'stale_event'};
   if (reason === 'ready' && created && Date.parse(ready) < Date.parse(created) - 30_000)
