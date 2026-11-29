@@ -64,12 +64,19 @@ try{
   await completed.getByText('Pedido da loja',{exact:true}).waitFor();
   await completed.getByText(/Pix · Pago/).waitFor();
   await page.screenshot({path:path.join(artifacts,'home-'+width+'.png'),fullPage:true});
-  await completed.getByRole('button',{name:/Cliente Laboratório/}).click();
+  const completedOrder=completed.getByRole('button',{name:/Cliente Laboratório/});
+  await completedOrder.scrollIntoViewIfNeeded();
+  const homeScroll=await page.evaluate(()=>window.scrollY);
+  assert(homeScroll>100,'long Home fixture must actually scroll');
+  // Ensure scroll event was recorded before the route transition.
+  await page.waitForFunction(y=>Math.abs(Number(sessionStorage.getItem('dfl:r78:scroll:/'))-y)<4,homeScroll);
+  await completedOrder.click();
   await page.waitForURL(u=>u.pathname==='/entregas/details'&&u.searchParams.get('id')==='fixture-pickup');
   await page.getByRole('heading',{name:'Cliente Laboratório'}).waitFor();
   await page.getByRole('button',{name:'Voltar',exact:true}).click();
   await page.waitForURL(u=>u.pathname==='/');
   await completed.getByText('Pedido da loja',{exact:true}).waitFor();
+  await page.waitForFunction(y=>Math.abs(window.scrollY-y)<24,homeScroll);
   const route=page.locator('[data-dfl-op-route="true"]');
   const routeHeader=route.getByRole('button',{name:/Rota Laboratório.*detalhes da rota/});
   if(await routeHeader.getAttribute('aria-expanded')!=='true')await routeHeader.click();
@@ -94,6 +101,7 @@ try{
   await page.getByRole('button',{name:'Voltar',exact:true}).click();
   await page.waitForURL(u=>u.pathname==='/');
   await routeHeader.waitFor();
+  await page.waitForFunction(()=>document.querySelector('[data-dfl-op-route="true"]')?.getAttribute('data-dfl-op-route-expanded')==='true');
   assert.equal(await routeHeader.getAttribute('aria-expanded'),'true','route expanded state retained after navigation');
   await page.goto(base+'/estoque',{waitUntil:'domcontentloaded',timeout:120000});
   const operations=page.getByRole('button',{name:/Planejamento e conferência/});
