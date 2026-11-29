@@ -17,7 +17,7 @@ const {manualOrderNoticeEligible,manualOrderConsentAtSave}=pure(source,'manualMe
 const base={phone:'34999990000',customerName:'Cliente Teste',origin:'loja',orderId:'test',fulfillmentMode:'delivery',extraOrders:0,requested:true,submitted:true};
 const consent=patch=>manualOrderConsentAtSave({...base,...patch});
 ok(Boolean(consent({})),'salvar marcado autoriza somente o destinatário atual');
-for(const patch of [{requested:false},{submitted:false},{phone:''},{phone:'553499992756'},{customerName:''},{origin:'ifood',extraOrders:1},{origin:'food99',fulfillmentMode:'external_delivery'},{origin:'loja',fulfillmentMode:'counter'}])ok(consent(patch)===null,'bloqueio: '+JSON.stringify(patch));
+for(const patch of [{requested:false},{submitted:false},{phone:''},{phone:'(55) 34999-92756'},{customerName:''},{origin:'ifood',extraOrders:1},{origin:'food99',fulfillmentMode:'external_delivery'},{origin:'loja',fulfillmentMode:'counter'}])ok(consent(patch)===null,'bloqueio: '+JSON.stringify(patch));
 for(const patch of [{phone:'34999990001'},{customerName:'Outro Cliente'},{orderId:'other'},{origin:'keeta'},{fulfillmentMode:'pickup'}])ok(consent(patch)&&consent(patch)!==consent({}),'autorização individual: '+JSON.stringify(patch));
 ok(manualOrderNoticeEligible(base)&&!manualOrderNoticeEligible({...base,phone:''}),'controle visível somente com telefone válido');
 ok(s.includes('const consentRecipientKey = manualOrderConsentAtSave({phone, customerName, origin, orderId, fulfillmentMode, extraOrders: extraIfoodOrders.length, requested: whatsappNoticeRequested, submitted: true});')&&s.indexOf('const consentRecipientKey =')>s.indexOf('const handleSubmit = async'),'consentimento materializado no envio explícito do formulário');
