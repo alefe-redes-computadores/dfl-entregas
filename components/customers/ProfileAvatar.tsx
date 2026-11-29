@@ -1,12 +1,19 @@
 'use client';
 
-import { Bike, Check, ChevronDown, Package, UserRound, UsersRound } from 'lucide-react';
+import { Beef, Bike, Check, ChevronDown, Flame, Leaf, Package, ShoppingCart, Store, Truck, UserRound, UsersRound, Wheat } from 'lucide-react';
 
 const icons = {
   user: { Icon: UserRound, label: 'Pessoa' },
   users: { Icon: UsersRound, label: 'Grupo' },
   bike: { Icon: Bike, label: 'Moto / bicicleta' },
-  package: { Icon: Package, label: 'Pedido' },
+  package: { Icon: Package, label: 'Pedido / embalagem' },
+  cart: { Icon: ShoppingCart, label: 'Compras' },
+  wheat: { Icon: Wheat, label: 'Padaria' },
+  beef: { Icon: Beef, label: 'Açougue' },
+  flame: { Icon: Flame, label: 'Gás' },
+  leaf: { Icon: Leaf, label: 'Hortifrúti' },
+  truck: { Icon: Truck, label: 'Distribuição' },
+  store: { Icon: Store, label: 'Loja' },
 } as const;
 const tones = {
   sky: { label: 'Azul', className: 'bg-sky-500/10 text-sky-400', dot: 'bg-sky-400' },
