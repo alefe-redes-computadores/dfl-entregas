@@ -5,6 +5,7 @@ import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 
 import { useEffect, useMemo, useState } from 'react';
+import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import { isFutureScheduledDelivery } from "@/lib/scheduled-delivery";
 import { isSyntheticOperationalRoute } from '@/lib/operational-time';
 import { TrendingUp, Package, Eye, EyeOff, Filter, Users, Bike, ShoppingBag, Store, Clock3, CheckCircle2, Search, ChevronDown, UserRound, Wallet, ArrowUpRight } from 'lucide-react';
@@ -401,83 +402,6 @@ export default function HomePage() {
 
       <OperationalCommandCenter routes={routesDoDia} deliveries={deliveriesDoDia} />
       {deliveries.some(isAwaitingRedelivery) && <button type="button" onClick={()=>router.push('/entregas/retornos')} className="mx-1 flex min-h-14 w-[calc(100%-8px)] items-center justify-between gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/[.07] px-4 text-left text-xs font-black text-amber-200"><span>⚠ Retornos aguardando nova tentativa · {deliveries.filter(isAwaitingRedelivery).length}</span><span className="underline">Abrir fila</span></button>}
-      {hasOperationSummary ? (
-      <section className="space-y-3">
-        <div className="flex items-end justify-between gap-3 px-1">
-          <div>
-            <p className="text-[9px] font-black uppercase tracking-[0.18em] text-zinc-600">Operação do período</p>
-            <h2 className="mt-0.5 font-heading text-base font-black text-zinc-100">Visão rápida</h2>
-          </div>
-          <p className="text-[10px] font-bold text-zinc-500">{pendingDeliveries > 0 ? `${pendingDeliveries} pendentes` : 'Entregas em dia'}</p>
-        </div>
-        <div className="grid grid-cols-3 overflow-hidden rounded-[22px] border border-zinc-800 bg-zinc-900/40">
-          <Link
-            href={`/entregas?date=${encodeURIComponent(selectedDateKey)}`}
-            className="min-w-0 p-3.5 transition active:bg-zinc-900"
-          >
-            <Package size={14} className="text-sky-400" />
-            <p className="mt-2 font-heading text-xl font-black leading-none text-zinc-50">
-              {totalEntregas}
-            </p>
-            <p className="mt-1 truncate text-[9px] font-bold text-zinc-500">
-              Pedidos{pendingDeliveries > 0 ? ` · ${pendingDeliveries} pend.` : ''}
-            </p>
-          </Link>
-
-          <Link
-            href={`/rotas?date=${encodeURIComponent(selectedDateKey)}`}
-            className="min-w-0 border-x border-zinc-800 p-3.5 transition active:bg-zinc-900"
-          >
-            <Bike size={14} className="text-emerald-400" />
-            <p className="mt-2 font-heading text-xl font-black leading-none text-zinc-50">
-              {openRoutes.length}
-            </p>
-            <p className="mt-1 truncate text-[9px] font-bold text-zinc-600">
-              Rotas abertas
-            </p>
-          </Link>
-
-          <div className="min-w-0 p-3.5">
-            <div className="flex items-center justify-between gap-1">
-              <TrendingUp size={14} className="text-emerald-400" />
-              <button
-                type="button"
-                onClick={togglePrivacyMode}
-                aria-label={isPrivacyMode ? 'Mostrar valor dos pedidos' : 'Ocultar valor dos pedidos'}
-                className="text-zinc-600 active:scale-90"
-              >
-                {isPrivacyMode ? <EyeOff size={12} /> : <Eye size={12} />}
-              </button>
-            </div>
-            <p className="mt-2 truncate font-heading text-sm font-black leading-none text-zinc-50">
-              {isPrivacyMode
-                ? 'R$ •••'
-                : `R$ ${faturamentoTotal.toLocaleString('pt-BR', {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })}`}
-            </p>
-            <p className="mt-1 truncate text-[9px] font-bold text-zinc-600">
-              Faturamento do período
-            </p>
-          </div>
-        </div>
-      </section>
-      ) : (
-        <section className="rounded-[20px] border border-zinc-800/80 bg-zinc-900/30 px-4 py-3">
-          <div className="flex items-center gap-3">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-zinc-900 text-zinc-600">
-              <Package size={16} />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-black text-zinc-300">Sem movimento neste período</p>
-              <p className="mt-0.5 text-[10px] text-zinc-600">
-                Entregas, rotas e valores aparecem aqui quando houver operação.
-              </p>
-            </div>
-          </div>
-        </section>
-      )}
 
       {activeMotoboysToday.length > 0 && (
         <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
@@ -563,7 +487,7 @@ export default function HomePage() {
                 <button
                   type="button"
                   key={order.id}
-                  onClick={() => router.push(`/entregas/details?id=${order.id}&date=${encodeURIComponent(selectedDateKey)}`)}
+                  onClick={() => router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(order.id)}&date=${encodeURIComponent(selectedDateKey)}`))}
                   className="flex w-full items-center gap-3 rounded-[22px] border border-zinc-800 bg-zinc-900/45 p-3.5 text-left transition-all active:scale-[0.99]"
                 >
                   <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${isKeetaPlatform?'bg-violet-500/10 text-violet-300':isPlatform?'bg-yellow-400/10 text-yellow-300':isPickup ? 'bg-violet-500/10 text-violet-400' : 'bg-amber-500/10 text-amber-400'}`}>
@@ -631,6 +555,84 @@ export default function HomePage() {
         </section>
       )}
 
+      {hasOperationSummary ? (
+      <section className="space-y-3">
+        <div className="flex items-end justify-between gap-3 px-1">
+          <div>
+            <p className="text-[9px] font-black uppercase tracking-[0.18em] text-zinc-600">Operação do período</p>
+            <h2 className="mt-0.5 font-heading text-base font-black text-zinc-100">Visão rápida</h2>
+          </div>
+          <p className="text-[10px] font-bold text-zinc-500">{pendingDeliveries > 0 ? `${pendingDeliveries} pendentes` : 'Entregas em dia'}</p>
+        </div>
+        <div className="grid grid-cols-3 overflow-hidden rounded-[22px] border border-zinc-800 bg-zinc-900/40">
+          <Link
+            href={`/entregas?date=${encodeURIComponent(selectedDateKey)}`}
+            className="min-w-0 p-3.5 transition active:bg-zinc-900"
+          >
+            <Package size={14} className="text-sky-400" />
+            <p className="mt-2 font-heading text-xl font-black leading-none text-zinc-50">
+              {totalEntregas}
+            </p>
+            <p className="mt-1 truncate text-[9px] font-bold text-zinc-500">
+              Pedidos{pendingDeliveries > 0 ? ` · ${pendingDeliveries} pend.` : ''}
+            </p>
+          </Link>
+
+          <Link
+            href={`/rotas?date=${encodeURIComponent(selectedDateKey)}`}
+            className="min-w-0 border-x border-zinc-800 p-3.5 transition active:bg-zinc-900"
+          >
+            <Bike size={14} className="text-emerald-400" />
+            <p className="mt-2 font-heading text-xl font-black leading-none text-zinc-50">
+              {openRoutes.length}
+            </p>
+            <p className="mt-1 truncate text-[9px] font-bold text-zinc-600">
+              Rotas abertas
+            </p>
+          </Link>
+
+          <div className="min-w-0 p-3.5">
+            <div className="flex items-center justify-between gap-1">
+              <TrendingUp size={14} className="text-emerald-400" />
+              <button
+                type="button"
+                onClick={togglePrivacyMode}
+                aria-label={isPrivacyMode ? 'Mostrar valor dos pedidos' : 'Ocultar valor dos pedidos'}
+                className="text-zinc-600 active:scale-90"
+              >
+                {isPrivacyMode ? <EyeOff size={12} /> : <Eye size={12} />}
+              </button>
+            </div>
+            <p className="mt-2 truncate font-heading text-sm font-black leading-none text-zinc-50">
+              {isPrivacyMode
+                ? 'R$ •••'
+                : `R$ ${faturamentoTotal.toLocaleString('pt-BR', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}`}
+            </p>
+            <p className="mt-1 truncate text-[9px] font-bold text-zinc-600">
+              Faturamento do período
+            </p>
+          </div>
+        </div>
+      </section>
+      ) : (
+        <section className="rounded-[20px] border border-zinc-800/80 bg-zinc-900/30 px-4 py-3">
+          <div className="flex items-center gap-3">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-zinc-900 text-zinc-600">
+              <Package size={16} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-black text-zinc-300">Sem movimento neste período</p>
+              <p className="mt-0.5 text-[10px] text-zinc-600">
+                Entregas, rotas e valores aparecem aqui quando houver operação.
+              </p>
+            </div>
+          </div>
+        </section>
+      )}
+
       {completedStoreOrders.length > 0 && !globalMotoboy && (
         <section aria-label="Pedidos da loja concluídos" className="space-y-2 rounded-[20px] border border-zinc-800/80 bg-zinc-900/30 p-3">
           <button type="button" aria-expanded={completedStoreOrdersOpen} aria-controls="dfl-home-store-completed"
@@ -647,7 +649,7 @@ export default function HomePage() {
                 const mode = getFulfillmentMode(order);
                 const paymentConfirmed = deriveDeliveryPaymentState(order) === 'paid';
                 return <button type="button" key={order.id}
-                  onClick={() => router.push(`/entregas/details?id=${order.id}&date=${encodeURIComponent(selectedDateKey)}`)}
+                  onClick={() => router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(order.id)}&date=${encodeURIComponent(selectedDateKey)}`))}
                   className="flex min-h-[64px] w-full items-center gap-3 rounded-2xl border border-zinc-800 bg-zinc-950/40 p-3 text-left active:bg-zinc-800/60">
                   <CheckCircle2 size={18} className="shrink-0 text-emerald-400"/>
                   <span className="min-w-0 flex-1">
