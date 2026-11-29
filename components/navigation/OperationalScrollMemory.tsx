@@ -19,12 +19,17 @@ function OperationalScrollMemoryContent() {
     let cancelled = false;
     let retry: number | undefined;
     let attempts = 0;
+    // Next pode executar a limpeza depois de trocar a URL/rolar a nova tela.
+    // Não gravar a posição da página seguinte sobre o contexto que saiu.
+    const sameLocation = () =>
+      window.location.pathname.replace(/\/+$/, '') === pathname.replace(/\/+$/, '') &&
+      new URLSearchParams(window.location.search).toString() === searchKey;
     const save = () => {
-      if (restoring) return;
+      if (restoring || !sameLocation()) return;
       try { window.sessionStorage.setItem(key, String(Math.round(window.scrollY))); } catch { /* opcional */ }
     };
     const restore = () => {
-      if (cancelled || !restoring) return;
+      if (cancelled || !restoring || !sameLocation()) return;
       const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
       window.scrollTo({ top: Math.min(target, max), behavior: 'auto' });
       attempts++;
