@@ -55,7 +55,7 @@ const r309OwnerPilot = (delivery: Delivery): boolean => {
  */
 export async function notifyManualPickup(deliveryId: string, reason: ManualPickupReason): Promise<ManualPickupResult> {
   if (!gate()) return {status:'off',reason:'manual_pickup_off'};
-  if (!/^dfl-[A-Za-z0-9-]{12,120}$/.test(deliveryId) || !['created','ready'].includes(reason))
+  if (!/^dfl-[A-Za-z0-9-]{12,120}$/.test(deliveryId) || !['created','preparing','ready','completed'].includes(reason))
     return {status:'skipped',reason:'invalid_request'};
   const target = site();
   if (!target) return {status:'failed',reason:'bridge_not_configured'};
