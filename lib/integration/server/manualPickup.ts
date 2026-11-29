@@ -1,7 +1,7 @@
 import 'server-only';
 import { createHash, createHmac } from 'node:crypto';
 import { adminDb } from './admin';
-import { planManualPickup, manualPickupRecipientAccess, type ManualPickupReason } from '../manualPickupPolicy';
+import { planManualPickup, manualPickupRecipientAccess, isManualMarketplacePickup, type ManualPickupReason } from '../manualPickupPolicy';
 import type { Delivery } from '@/types';
 
 export type ManualPickupResult = {
@@ -64,7 +64,9 @@ export async function notifyManualPickup(deliveryId: string, reason: ManualPicku
   if (!snap.exists) return {status:'skipped',reason:'delivery_missing'};
   const delivery = {...snap.data(),id:snap.id} as Delivery;
   if (!oldEnough(delivery.created_at || delivery.createdAt || '')) return {status:'skipped',reason:'predates_rollout'};
-  const plan = planManualPickup({delivery,reason,now:Date.now(),allowOwnerPilot:r309OwnerPilot(delivery)});
+  const allowMarketplacePickup=process.env.DFL_MANUAL_MARKETPLACE_PICKUP_ENABLED==='true';
+  if(isManualMarketplacePickup(delivery)&&!allowMarketplacePickup)return {status:'off',reason:'marketplace_pickup_off'};
+  const plan = planManualPickup({delivery,reason,now:Date.now(),allowOwnerPilot:r309OwnerPilot(delivery),allowMarketplacePickup});
   if (!plan.eligible) return {status:'skipped',reason:plan.reason};
   const recipient = manualPickupRecipientAccess(process.env,plan.phone);
   if (!recipient.allowed) return {status:recipient.status,reason:recipient.reason};
@@ -93,9 +95,9 @@ export async function notifyManualPickup(deliveryId: string, reason: ManualPicku
     const freshSnap = await deliveryRef.get();
     const fresh = freshSnap.exists
       ? planManualPickup({delivery:{...freshSnap.data(),id:freshSnap.id} as Delivery,reason,now:Date.now(),
-          allowOwnerPilot:r309OwnerPilot({...freshSnap.data(),id:freshSnap.id} as Delivery)})
+          allowOwnerPilot:r309OwnerPilot({...freshSnap.data(),id:freshSnap.id} as Delivery),allowMarketplacePickup:process.env.DFL_MANUAL_MARKETPLACE_PICKUP_ENABLED==='true'})
       : null;
-    if (!fresh?.eligible || fresh.occurredAt !== plan.occurredAt || fresh.phone !== plan.phone ||
+    if (!fresh?.eligible || fresh.occurredAt !== plan.occurredAt || fresh.phone !== plan.phone || fresh.payload.origin!==plan.payload.origin || fresh.payload.marketplace_pickup_v1!==plan.payload.marketplace_pickup_v1 ||
         !oldEnough(String((freshSnap.data() || {}).created_at || (freshSnap.data() || {}).createdAt || ''))) {
       await ledgerRef.update({status:'suppressed',reason:'stale_or_changed',updated_at:new Date().toISOString()});
       return {status:'skipped',reason:'stale_or_changed'};
