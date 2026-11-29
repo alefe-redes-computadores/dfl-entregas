@@ -65,15 +65,29 @@ try{
   await completed.getByText(/Pix · Pago/).waitFor();
   await page.screenshot({path:path.join(artifacts,'home-'+width+'.png'),fullPage:true});
   const completedOrder=completed.getByRole('button',{name:/Cliente Laboratório/});
+  // Center the real target so Playwright does not need to recenter a partially
+  // visible button behind a fixed mobile header/footer during its click.
+  await completedOrder.evaluate(el=>el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));
   await completedOrder.scrollIntoViewIfNeeded();
   const homeScroll=await page.evaluate(()=>window.scrollY);
   assert(homeScroll>100,'long Home fixture must actually scroll');
   // Ensure scroll event was recorded before the route transition.
   await page.waitForFunction(y=>Math.abs(Number(sessionStorage.getItem('dfl:r78:scroll:/'))-y)<4,homeScroll);
+  // Independently observe the real trusted click before React navigation runs.
+  // Do not write the app's scroll storage from the test.
+  await completedOrder.evaluate(el=>{
+    delete window.__r85ObservedDeparture;
+    el.addEventListener('click',event=>{
+      if(event.isTrusted)window.__r85ObservedDeparture={y:window.scrollY,path:location.pathname};
+    },{capture:true,once:true});
+  });
   await completedOrder.click();
   await page.waitForURL(u=>u.pathname==='/entregas/details'&&u.searchParams.get('id')==='fixture-pickup');
-  const departureScroll=await page.evaluate(()=>Number(sessionStorage.getItem('dfl:r85:departure-scroll:/')));
+  const {departureScroll,observed}=await page.evaluate(()=>({departureScroll:Number(sessionStorage.getItem('dfl:r85:departure-scroll:/')),observed:window.__r85ObservedDeparture}));
+  console.log('R85_SCROLL_CAPTURE',JSON.stringify({width,homeScroll,departureScroll,observed}));
+  assert(observed&&observed.path==='/'&&observed.y>100,'trusted navigation click must originate from scrolled Home');
   assert(departureScroll>100&&Math.abs(departureScroll-homeScroll)<100,'navigation captures the actual scrolled origin');
+  assert(Math.abs(departureScroll-observed.y)<4,'departure storage must match the independently observed click position');
   await page.getByRole('heading',{name:'Cliente Laboratório'}).waitFor();
   await page.getByRole('button',{name:'Voltar',exact:true}).click();
   await page.waitForURL(u=>u.pathname==='/');
