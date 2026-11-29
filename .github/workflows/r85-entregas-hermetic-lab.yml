@@ -24,6 +24,7 @@ jobs:
       - name: Busca 360 R85 e regressao legado R245
         run: |
           node scripts/test-r85-search-recent.cjs
+          node scripts/test-r85-customer-history360.cjs
           node scripts/test-r245-search360-premium.cjs
       - name: TypeScript
         run: npx tsc --noEmit
