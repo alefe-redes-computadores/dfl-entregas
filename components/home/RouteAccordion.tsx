@@ -68,7 +68,7 @@ import {
 import { dateKey, routeDate, routeStartedAt } from '@/lib/operational-time';
 import { isRouteDepartureReady, routeDepartureNeedsReview } from '@/lib/operation/route-departure-readiness';
 import { firstValidTimestamp } from '@/lib/reports/time';
-import { buildReturnAwareRoutePreview, geometricCircuitMeters, deliveryPoint } from '@/lib/route-intelligence';
+import { buildReturnAwareRoutePreview, geometricCircuitMeters, deliveryPoint, fetchRoadMatrix, buildRoadRoutePreview, roadCircuitMeters, type RoadMatrix } from '@/lib/route-intelligence';
 import { requestDeviceLocation, LocationFailure, type LocationFailureCode } from '@/lib/device-location';
 import { LocationPermissionGuide } from '@/components/location/LocationPermissionGuide';
 import { storedOriginPoint, hasSpecificStoreAddress } from '@/lib/store-origin';
@@ -119,6 +119,10 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
   const [optimizerOrder, setOptimizerOrder] = useState<string[]>([]);
   const [optimizerEdited, setOptimizerEdited] = useState(false);
   const [optimizerPreviousOrder, setOptimizerPreviousOrder] = useState<string[]>([]);
+  const [optimizerRoadMatrix,setOptimizerRoadMatrix]=useState<RoadMatrix|null>(null);
+  const [optimizerSignature,setOptimizerSignature]=useState('');
+  const [acceptWorseCircuit,setAcceptWorseCircuit]=useState(false);
+  const optimizerLock=useRef(false);
   const [optimizerApproximateIds, setOptimizerApproximateIds] = useState<string[]>([]);
   const [optimizerResolvedPoints, setOptimizerResolvedPoints] = useState<Record<string, LatLngPoint>>({});
   const [lastAppliedOrder, setLastAppliedOrder] = useState<string[] | null>(null);
@@ -304,6 +308,9 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
     return { number:stopMeta.get(delivery.id)?.stopNumber ?? index + 1, customer:customer?.name || delivery.customer_name || `Parada ${index + 1}`, place:parts.at(-1) || parts[0] || 'Endereço pendente', grouped:group.deliveries.length };
   }), [getCustomerById, pendingStopGroups, stopMeta]);
 
+  const previewSignature=(groups:typeof pendingStopGroups)=>JSON.stringify(groups.map(g=>[g.key,g.representative.id,g.locked,g.urgent,g.deliveries.map(d=>[d.id,d.address_string,d.maps_link,d.order_locked,d.is_urgent,d.completed])]));
+  const currentOptimizerSignature=previewSignature(pendingStopGroups);
+  const optimizerStale=optimizerSignature!==currentOptimizerSignature;
   const optimizerRows = useMemo(() => {
     const representatives = pendingStopGroups.map((group) => group.representative);
 
@@ -311,16 +318,14 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
       ? optimizerOrder
       : representatives.map((delivery) => delivery.id);
     // Lookup O(1) por ID: mover a rota não deve varrer todas as paradas N vezes.
-    const byId = new Map(representatives.map((delivery) => [delivery.id, delivery] as const));
+    const byId = new Map(pendingStopGroups.map(g=>[g.representative.id,{...g.representative,order_locked:g.locked,is_urgent:g.urgent}] as const));
 
     return orderIds
       .map((id) => byId.get(id))
       .filter(Boolean)
       .map((delivery) => {
         const customer = getCustomerById(delivery!.customer_id);
-        const point = optimizerResolvedPoints[delivery!.id] ||
-          extractLatLngFromMapsUrl(delivery!.maps_link) ||
-          extractLatLngFromMapsUrl(customer?.maps_link);
+        const point = optimizerResolvedPoints[delivery!.id] || null;
 
         return {
           delivery: delivery!,
@@ -335,17 +340,18 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
     optimizerOrder,
     optimizerResolvedPoints,
     pendingDeliveries,
+    pendingStopGroups,
   ]);
 
   const circuitComparison = useMemo(() => {
-    if (!optimizerOrigin || optimizerRows.length !== optimizerPreviousOrder.length) return null;
+    if (!optimizerOrigin || optimizerStale || optimizerRows.length !== optimizerPreviousOrder.length) return null;
     const byId = new Map(optimizerRows.map(row => [row.delivery.id,row] as const));
     const previous = optimizerPreviousOrder.map(id=>byId.get(id));
     if (previous.some(row=>!row) || optimizerRows.some(row=>row.approximate)) return null;
-    const before=geometricCircuitMeters(optimizerOrigin,previous as typeof optimizerRows);
-    const after=geometricCircuitMeters(optimizerOrigin,optimizerRows);
+    const before=optimizerRoadMatrix?roadCircuitMeters(optimizerRoadMatrix,optimizerPreviousOrder):geometricCircuitMeters(optimizerOrigin,previous as typeof optimizerRows);
+    const after=optimizerRoadMatrix?roadCircuitMeters(optimizerRoadMatrix,optimizerRows.map(row=>row.delivery.id)):geometricCircuitMeters(optimizerOrigin,optimizerRows);
     return before===null||after===null?null:{before,after};
-  },[optimizerOrigin,optimizerRows,optimizerPreviousOrder]);
+  },[optimizerOrigin,optimizerRows,optimizerPreviousOrder,optimizerRoadMatrix,optimizerStale]);
 
   // Clientes com telefone para disparo de aviso de saída
   const hasPhysicalCash = useMemo(
@@ -785,19 +791,22 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
   };
 
   const buildOptimizerPreview = async () => {
-    if (optimizerBusy || pendingDeliveries.length < 2) return;
+    if (optimizerLock.current || optimizerBusy || pendingStopGroups.length < 2) return;
+    optimizerLock.current=true;
     setOptimizerBusy(true);
+    setOptimizerRoadMatrix(null);
+    setAcceptWorseCircuit(false);
 
     try {
-      const representatives = pendingStopGroups.map((group) => group.representative);
+      const signature=currentOptimizerSignature;
+      const representatives = pendingStopGroups.map(g=>({...g.representative,order_locked:g.locked,is_urgent:g.urgent}));
       const previousIds = representatives.map((delivery) => delivery.id);
 
       const resolvedStops = await Promise.all(
         representatives.map(async (delivery) => {
           const customer = getCustomerById(delivery.customer_id);
-          const savedPoint =
-            extractLatLngFromMapsUrl(delivery.maps_link) ||
-            extractLatLngFromMapsUrl(customer?.maps_link);
+          // An order snapshot is authoritative: never borrow another saved destination.
+          const savedPoint = extractLatLngFromMapsUrl(delivery.maps_link) || (!delivery.address_string?.trim()?extractLatLngFromMapsUrl(customer?.maps_link):null);
           if (savedPoint) return { delivery, customer, point: savedPoint };
 
           const address = bestOperationalAddress(
@@ -817,7 +826,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
             const point = await geocodeAddress(address);
             return { delivery, customer, point };
           } catch (error) {
-            console.warn(`Endereço não localizado para a entrega ${delivery.id}:`, error);
+            // Provider errors can contain destination text; never log those payloads.
             return { delivery, customer, point: null };
           }
         }),
@@ -832,6 +841,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
       const current = await getCurrentOrigin();
 
       setOptimizerEdited(false);
+      setOptimizerSignature(signature);
       setOptimizerPreviousOrder(previousIds);
       setOptimizerResolvedPoints(resolvedPoints);
       setOptimizerApproximateIds(approximate.map((item) => item.delivery.id));
@@ -848,7 +858,9 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
       }
 
       const smartStops = resolvedStops.map(({ delivery, customer, point }) => ({ delivery, customer, point }));
-      const nextIds = buildReturnAwareRoutePreview(current.point, smartStops).map((item) => item.delivery.id);
+      const matrix=await fetchRoadMatrix(current.point,smartStops);
+      setOptimizerRoadMatrix(matrix);
+      const nextIds = (matrix?buildRoadRoutePreview(matrix,smartStops):buildReturnAwareRoutePreview(current.point,smartStops)).map((item) => item.delivery.id);
 
       setOptimizerOrder(nextIds);
       setOptimizerOpen(true);
@@ -857,11 +869,14 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
         void Haptics.impact({ style: ImpactStyle.Medium }).catch(() => undefined);
       }
     } finally {
+      optimizerLock.current=false;
       setOptimizerBusy(false);
     }
   };
 
   const moveOptimizerItem = (index: number, direction: -1 | 1) => {
+    if(optimizerBusy||optimizerStale||optimizerRows[index]?.delivery.order_locked||optimizerRows[index+direction]?.delivery.order_locked||optimizerRows[index]?.delivery.is_urgent||optimizerRows[index+direction]?.delivery.is_urgent)return;
+    setAcceptWorseCircuit(false);
     const applyMove = () => { setOptimizerOrder((current) => {
       const next = [...current];
       const target = index + direction;
@@ -877,7 +892,11 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
   };
 
   const applyOptimizerOrder = async () => {
-    if (optimizerOrder.length < 2 || !optimizerOrigin) return;
+    if (optimizerLock.current||optimizerBusy||optimizerOrder.length < 2 || !optimizerOrigin||optimizerStale) return;
+    if(circuitComparison&&circuitComparison.after>circuitComparison.before+0.01&&!acceptWorseCircuit)return;
+    const latest=useAppStore.getState().deliveries.filter(d=>d.route_id===route.id&&!d.completed&&!isCancelledSiteDelivery(d));
+    if(previewSignature(groupDeliveriesByStop(latest))!==optimizerSignature){toast.warning('A rota mudou. Refaça a prévia.');return;}
+    optimizerLock.current=true;
     setOptimizerBusy(true);
     const feedbackId = `dfl-optimizer-${route.id}`;
     toast.loading('Salvando nova ordem da rota…', { id: feedbackId, duration: Infinity });
@@ -922,6 +941,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
       console.error('[DFL V60] Falha ao persistir ordem mista:', error);
       toast.error(error instanceof Error ? error.message : 'Não foi possível aplicar a ordem sugerida.');
     } finally {
+      optimizerLock.current=false;
       setOptimizerBusy(false);
     }
   };
@@ -1384,10 +1404,11 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
               )}
 
               <p className="mt-3 rounded-xl border border-zinc-800 bg-zinc-950/40 px-3 py-2 text-[9px] leading-relaxed text-zinc-600">
-                Estimativa em linha reta, considerando saída e retorno à origem. A sugestão automática não aumenta esse percurso e respeita posições fixadas. A navegação viária continua no Google Maps.
+                {optimizerRoadMatrix?'Distância viária estimada pela Geoapify (modo automóvel), considerando ida e retorno. Não é previsão de trânsito nem garantia de trajeto de moto.':'Estimativa em linha reta: matriz viária indisponível ou fora do limite de consulta (10 paradas). Não é distância pelas ruas.'} A sugestão respeita posições fixadas.
               </p>
 
-              {circuitComparison && <div className="mt-3 rounded-xl border border-violet-500/20 bg-violet-500/[.05] p-3 text-[11px] text-zinc-300"><p className="font-black text-violet-300">Circuito aproximado · ida e retorno</p><p className="mt-1">Atual: {formatDistance(circuitComparison.before)} · Prévia: {formatDistance(circuitComparison.after)}</p>{circuitComparison.after>circuitComparison.before+0.01&&<p className="mt-1 font-bold text-amber-300">A alteração manual aumenta a estimativa.</p>}</div>}
+              {circuitComparison && <div className="mt-3 rounded-xl border border-violet-500/20 bg-violet-500/[.05] p-3 text-[11px] text-zinc-300"><p className="font-black text-violet-300">{optimizerRoadMatrix?'Circuito viário estimado':'Circuito aproximado'} · ida e retorno</p><p className="mt-1">Atual: {formatDistance(circuitComparison.before)} · Prévia: {formatDistance(circuitComparison.after)}</p>{circuitComparison.after>circuitComparison.before+0.01&&<label className="mt-2 flex min-h-11 items-center gap-2 font-bold text-amber-300"><input type="checkbox" checked={acceptWorseCircuit} onChange={e=>setAcceptWorseCircuit(e.target.checked)}/> Confirmo que a alteração manual aumenta a estimativa.</label>}</div>}
+              {optimizerStale&&<div role="status" className="mt-3 rounded-xl border border-amber-500/20 p-3 text-xs text-amber-300">A rota mudou desde a consulta. <button type="button" className="ml-2 min-h-10 font-black underline" onClick={buildOptimizerPreview} disabled={optimizerBusy}>Refazer prévia</button></div>}
               <div className="mt-4 space-y-2">
                 {optimizerRows.map((row, index) => {
                   const previousIndex = optimizerPreviousOrder.indexOf(row.delivery.id);
@@ -1398,7 +1419,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
                   if (optimizerOrigin && row.point) {
                     const previousPrecise = optimizerRows.slice(0, index).reverse().find((item) => item.point);
                     const from = previousPrecise?.point || optimizerOrigin;
-                    legDistance = formatDistance(distanceMeters(from, row.point));
+                    legDistance = optimizerRoadMatrix ? formatDistance(optimizerRoadMatrix.distances[previousPrecise?optimizerRoadMatrix.ids.indexOf(previousPrecise.delivery.id)+1:0][optimizerRoadMatrix.ids.indexOf(row.delivery.id)+1]) : formatDistance(distanceMeters(from, row.point));
                     storeDistance = formatDistance(distanceMeters(optimizerOrigin, row.point));
                   }
 
@@ -1441,7 +1462,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
                             <span className="text-[9px] font-black text-amber-400">Aproximado</span>
                           ) : (
                             <>
-                              <span className="block text-[9px] font-black text-emerald-400">{legDistance ? `~${legDistance} do ponto anterior` : 'Ponto localizado'}</span>
+                              <span className="block text-[9px] font-black text-emerald-400">{legDistance ? `~${legDistance} ${optimizerRoadMatrix?'por vias':'em linha reta'} do ponto anterior` : 'Ponto localizado'}</span>
                               {storeDistance && <span className="mt-0.5 block text-[10px] font-bold text-zinc-400">~{storeDistance} em linha reta da loja</span>}
                             </>
                           )}
@@ -1450,9 +1471,9 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
                           )}
                           </div>
                           <div className="flex flex-col gap-1">
-                            <button type="button" disabled={index === 0} onClick={() => moveOptimizerItem(index, -1)}
+                            <button type="button" disabled={optimizerStale||index===0||row.delivery.order_locked||row.delivery.is_urgent||optimizerRows[index-1]?.delivery.order_locked||optimizerRows[index-1]?.delivery.is_urgent} onClick={() => moveOptimizerItem(index, -1)}
                               className="h-7 w-8 rounded-lg border border-zinc-700 bg-zinc-900 text-xs font-black disabled:opacity-20">↑</button>
-                            <button type="button" disabled={index === optimizerRows.length - 1} onClick={() => moveOptimizerItem(index, 1)}
+                            <button type="button" disabled={optimizerStale||index===optimizerRows.length-1||row.delivery.order_locked||row.delivery.is_urgent||optimizerRows[index+1]?.delivery.order_locked||optimizerRows[index+1]?.delivery.is_urgent} onClick={() => moveOptimizerItem(index, 1)}
                               className="h-7 w-8 rounded-lg border border-zinc-700 bg-zinc-900 text-xs font-black disabled:opacity-20">↓</button>
                           </div>
                         </div>
@@ -1466,7 +1487,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
             <div className="shrink-0 border-t border-zinc-800 bg-zinc-950/80 p-4 pb-[calc(12px+env(safe-area-inset-bottom))]">
               <button
                 onClick={applyOptimizerOrder}
-                disabled={optimizerBusy || optimizerOrder.length < 2 || !optimizerOrigin}
+                disabled={optimizerBusy || optimizerOrder.length < 2 || !optimizerOrigin||optimizerStale||Boolean(circuitComparison&&circuitComparison.after>circuitComparison.before+0.01&&!acceptWorseCircuit)}
                 className="flex w-full items-center justify-center gap-2 rounded-2xl bg-violet-500 py-3.5 text-sm font-black text-white disabled:opacity-40"
               >
                 {optimizerBusy ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true" /> : <Navigation size={17} />}
