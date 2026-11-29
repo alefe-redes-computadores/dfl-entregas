@@ -82,16 +82,24 @@ const recent = (date: unknown, now: number, ttlMs: number) => {
   return Number.isFinite(stamp) && stamp <= now + 30_000 && now - stamp <= ttlMs;
 };
 
+/** Marketplace pickups use the same ledger, but have a separate OFF-by-default rollout. */
+export function isManualMarketplacePickup(d: Pick<Delivery,'origin'|'source_system'|'external_order_id'|'fulfillment_mode'|'logistics_provider'>): boolean {
+  return ['ifood','food99','keeta'].includes(String(d.origin)) &&
+    (!d.source_system || d.source_system==='manual' || d.source_system==='dfl_entregas') &&
+    !text(d.external_order_id) && d.fulfillment_mode==='pickup' && d.logistics_provider==='customer';
+}
 export function planManualPickup(input: {
   delivery: Delivery;
   reason: ManualPickupReason;
   now: number;
   /** R309: somente piloto do dono previamente aprovado pelo servidor. OFF por padrao. */
   allowOwnerPilot?: boolean;
+  allowMarketplacePickup?: boolean;
 }): ManualPickupPlan {
   const { delivery: d, reason, now } = input;
   if (!/^dfl-[A-Za-z0-9-]{12,120}$/.test(d.id)) return {eligible: false, reason: 'invalid_delivery_id'};
-  if (d.source_system === 'dfl_site' || text(d.external_order_id) || d.origin !== 'loja')
+  const marketplacePickup=isManualMarketplacePickup(d);
+  if (d.source_system === 'dfl_site' || text(d.external_order_id) || (d.origin !== 'loja' && !(marketplacePickup&&input.allowMarketplacePickup===true)))
     return {eligible: false, reason: 'site_or_marketplace'};
   if (d.fulfillment_mode !== 'pickup' || (reason==='completed' ? d.completed!==true : d.completed===true) || d.operational_dismissed_at!=null || /cancel|reembols|devolv/.test(text(d.site_order_status).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()))
     return {eligible: false, reason: 'not_active_pickup'};
@@ -102,7 +110,7 @@ export function planManualPickup(input: {
   // pedidos internos, marketplaces ou clientes. Mantem opt-in explicito.
   const ownerSelfPilot = input.allowOwnerPilot === true &&
     d.owner_order_context === 'owner_test' && d.developer_test === true;
-  if ((d.developer_test === true || d.exclude_from_reports === true || Boolean(d.owner_order_context)) && !ownerSelfPilot)
+  if ((d.developer_test === true || d.exclude_from_reports === true || Boolean(d.owner_order_context)) && (!ownerSelfPilot || marketplacePickup))
     return {eligible: false, reason: 'internal_or_test'};
   const phone = normalizeManualMessagePhone(d.phone);
   if (!phone) return {eligible: false, reason: 'invalid_phone'};
@@ -129,6 +137,7 @@ export function planManualPickup(input: {
     delivery_id: d.id,
     fulfillment_mode: 'pickup',
     manual_pickup_v1: true,
+    ...(marketplacePickup?{marketplace_pickup_v1:true,origin:d.origin,logistics_provider:'customer'}:{}),
     manual_messaging_opt_in_v1: true,
     notify_whatsapp: true,
     completed: reason==='completed',
