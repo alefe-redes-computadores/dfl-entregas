@@ -287,6 +287,7 @@ export default function TeamPage() {
                 <button
                   type="button"
                   onClick={() => openEdit(member)}
+                  aria-label={`Editar ${member.name}`}
                   className="flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-800 text-zinc-400"
                 >
                   <Edit3 size={14} />
