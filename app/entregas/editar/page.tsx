@@ -766,7 +766,7 @@ const [routeId, setRouteId] = useState('');
         await updateDelivery(deliveryId, selectedData);
       }
       if(newlyAuthorized) {
-        const currentStage=origin===currentDelivery?.origin&&fulfillmentMode===getFulfillmentMode(currentDelivery)&&
+        const currentStage=currentDelivery&&origin===currentDelivery.origin&&fulfillmentMode===getFulfillmentMode(currentDelivery)&&
           routeId===(currentDelivery?.route_id||'')?recoverableManualNotice(currentDelivery,phone,routes.find(r=>r.id===currentDelivery?.route_id)):null;
         if(currentStage && recoverNoticeKey===currentR74ConsentKey+'|'+currentStage) {
           const request=currentStage==='created'?(fulfillmentMode==='pickup'?kickManualPickup(deliveryId,'created'):kickManualCreated(deliveryId)):
