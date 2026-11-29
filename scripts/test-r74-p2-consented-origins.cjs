@@ -71,11 +71,12 @@ for(const n of [1,2,3,8]){
   equal(allowed(drafts,{notifyWhatsapp:false}),false,'R48 disabled recipient remains disabled '+n);
   equal(confirmed(drafts,drafts[0],'external_delivery'),false,'R48 partner courier never inherits consent '+n);
 }
-check(form.includes("(origin !== 'ifood' || extraIfoodOrders.length === 0)"),'R48 multi iFood cannot request WhatsApp');
-check(form.includes('confirmedWhatsappRecipient === consentRecipientKey'),'R48 exact recipient proof retained');
-check(form.includes("onClick={()=>setConfirmedWhatsappRecipient(notifyWhatsapp?'':consentRecipientKey)}"),'R48 consent requires explicit click');
-
-check(form.includes('orderId.trim()') && form.includes('consentRecipientKey'),'new marketplace consent tied to order reference');
+check(form.includes('manualOrderNoticeEligible({phone, origin, fulfillmentMode, extraOrders: extraIfoodOrders.length})'),'R48 multi iFood cannot request WhatsApp');
+const input={phone:'34999990000',customerName:'Cliente',origin:'ifood',orderId:'fixture',fulfillmentMode:'delivery',requested:true,submitted:true,extraOrders:0};
+check(policy.manualOrderConsentAtSave(input)!==null,'R48 exact recipient proof retained');
+check(policy.manualOrderConsentAtSave({...input,submitted:false})===null&&policy.manualOrderConsentAtSave({...input,requested:false})===null&&form.includes('Salvar e autorizar avisos'),'R48 consent requires explicit save of marked choice');
+check(policy.manualOrderConsentAtSave({...input,extraOrders:1})===null,'R48 batch cannot inherit authorization');
+check(policy.manualOrderConsentAtSave({...input,orderId:'another'})!==policy.manualOrderConsentAtSave(input)&&form.includes('manualOrderConsentAtSave({phone, customerName, origin, orderId, fulfillmentMode'),'new marketplace consent tied to order reference');
 check(form.includes('Pedidos iFood em lote:'),'batch restriction visible');
 check(edit.includes('r74ConsentConfirmed'),'edit does not infer consent from phone');
 check(edit.includes('currentR74ConsentKey'),'edit binds consent to current recipient');
