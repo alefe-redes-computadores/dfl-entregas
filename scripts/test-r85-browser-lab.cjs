@@ -188,6 +188,17 @@ try{
   await input.fill('34999990000');
   const before=(await input.inputValue()).replace(/\D/g,'');
   assert.equal(before,'34999990000','phone must be retained immediately after typing');
+  const opt=page.getByRole('checkbox',{name:'Avisar pelo WhatsApp',exact:true});
+  await opt.waitFor();
+  assert.equal(await opt.count(),1,'single opt-in for a valid phone');
+  assert(await opt.isChecked(),'new order defaults to marked consent choice');
+  assert.equal(await page.getByRole('button',{name:'Confirmar autorização',exact:true}).count(),0,'no duplicate confirmation');
+  await page.getByRole('button',{name:'Salvar e autorizar avisos',exact:true}).waitFor();
+  await opt.uncheck();
+  await page.getByRole('button',{name:'Salvar entrega',exact:true}).waitFor();
+  assert.equal(await opt.isChecked(),false,'operator can turn off all notices');
+  await opt.check();
+  await page.getByRole('button',{name:'Salvar e autorizar avisos',exact:true}).waitFor();
   await page.getByRole('button',{name:'Voltar aos pedidos'}).click();
   await page.getByRole('dialog',{name:'Pedido não salvo'}).waitFor();
   await page.getByRole('button',{name:'Continuar editando'}).click();
