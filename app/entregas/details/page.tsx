@@ -55,6 +55,7 @@ import {
   operationalAddressLabel,
   operationalMapsUrl,
   siteStatusLabel,
+  deliveryCustomerDisplayName,
 } from '@/lib/delivery-presentation';
 import { siteIntegrationStages } from '@/lib/site-integration-health';
 import { canMarkSitePickupReady, isCancelledSiteDelivery } from '@/lib/integration/site-order';
@@ -138,7 +139,7 @@ function DeliveryDetailsContent() {
     : [];
 
   const cancelled = isCancelledSiteDelivery(delivery);
-  const name = customer?.name || delivery.customer_name || 'Cliente não informado';
+  const name = deliveryCustomerDisplayName(delivery,customer?.name);
   const phone = formatBrazilianPhone(delivery.phone || customer?.phone);
   const mode = getFulfillmentMode(delivery);
   const paymentConfirmed = deriveDeliveryPaymentState(delivery) === 'paid';
