@@ -16,8 +16,8 @@ export function recoverableManualNotice(delivery:Delivery|undefined,phone:string
       ? stage==='ready'?'pickup_ready':'created':null;
   }
   if(d.fulfillment_mode!=='delivery'||(d.route_id&&route?.id!==d.route_id))return null;
-  if(d.preparation_ready_at)return r76KitchenPlan(d,'ready',now,route).eligible?'ready':null;
-  if(d.preparation_started_at)return r76KitchenPlan(d,'preparing',now,route).eligible?'preparing':null;
+  if(d.preparation_ready_at)return r76KitchenPlan(d,'ready',now,route?{...route}:undefined).eligible?'ready':null;
+  if(d.preparation_started_at)return r76KitchenPlan(d,'preparing',now,route?{...route}:undefined).eligible?'preparing':null;
   return planManualMessage({delivery:d,reason:'created',route,now}).eligible?'created':null;
 }
 export const recoverableNoticeLabel:Record<RecoverableNotice,string>={
