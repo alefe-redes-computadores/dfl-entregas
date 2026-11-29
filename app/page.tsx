@@ -435,21 +435,6 @@ export default function HomePage() {
         </nav>;
       })()}
 
-      <section aria-label="Ferramentas de consulta" className="rounded-[18px] border border-zinc-700/70 bg-zinc-900/50 p-1.5">
-        <button type="button" aria-expanded={homeToolsOpen} aria-controls="dfl-home-tools"
-          onClick={() => setHomeToolsOpen(open => !open)}
-          className="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-2.5 text-left text-xs font-black text-zinc-300 transition-colors active:bg-zinc-800/40">
-          <Search size={17} className="shrink-0 text-amber-400" />
-          <span className="min-w-0 flex-1">Busca 360 e leitura interna</span>
-          <span className="text-[10px] font-medium text-zinc-500">{homeToolsOpen ? 'Recolher' : 'Consultar'}</span>
-          <ChevronDown size={15} className={`shrink-0 transition-transform ${homeToolsOpen ? 'rotate-180' : ''}`} />
-        </button>
-        {homeToolsOpen && <div id="dfl-home-tools" className="mt-2 space-y-3 border-t border-zinc-800/70 pt-3">
-          <OperationalAssistant dayDeliveries={deliveriesDoDia} dateKey={selectedDateKey} />
-          <OperationalDemandCard />
-        </div>}
-      </section>
-
 
       {pendingStoreOrders.length > 0 && !globalMotoboy && (
         <section className="flex flex-col gap-2 rounded-[20px] border border-amber-500/30 bg-amber-500/[.035] p-3">
@@ -632,6 +617,22 @@ export default function HomePage() {
           </div>
         </section>
       )}
+
+      <section aria-label="Ferramentas de consulta" className="rounded-[18px] border border-zinc-700/70 bg-zinc-900/50 p-1.5">
+        <button type="button" aria-expanded={homeToolsOpen} aria-controls="dfl-home-tools"
+          onClick={() => setHomeToolsOpen(open => !open)}
+          className="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-2.5 text-left text-xs font-black text-zinc-300 transition-colors active:bg-zinc-800/40">
+          <Search size={17} className="shrink-0 text-amber-400" />
+          <span className="min-w-0 flex-1">Leitura e inteligência operacional</span>
+          <span className="text-[10px] font-medium text-zinc-500">{homeToolsOpen ? 'Recolher' : 'Consultar'}</span>
+          <ChevronDown size={15} className={`shrink-0 transition-transform ${homeToolsOpen ? 'rotate-180' : ''}`} />
+        </button>
+        {homeToolsOpen && <div id="dfl-home-tools" className="mt-2 space-y-3 border-t border-zinc-800/70 pt-3">
+          <OperationalAssistant dayDeliveries={deliveriesDoDia} dateKey={selectedDateKey} insightsOnly />
+          <OperationalDemandCard />
+        </div>}
+      </section>
+
 
       {completedStoreOrders.length > 0 && !globalMotoboy && (
         <section aria-label="Pedidos da loja concluídos" className="space-y-2 rounded-[20px] border border-zinc-800/80 bg-zinc-900/30 p-3">
