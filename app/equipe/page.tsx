@@ -49,6 +49,7 @@ const normalize = (value: string) =>
 export default function TeamPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const selectedMemberId=searchParams.get('id');
   const members = useAppStore((state) => state.teamMembers);
   const motoboys = useAppStore((state) => state.motoboys);
   const add = useAppStore((state) => state.addTeamMember);
@@ -79,13 +80,14 @@ export default function TeamPage() {
   const filteredMembers = useMemo(() => {
     const term = normalize(query.trim());
     return [...members]
+      .filter((member) => !selectedMemberId||member.id===selectedMemberId)
       .filter((member) => !term || matchesOperationSearch([member.name, member.phone || '', roles.find(([role]) => role === member.role)?.[1] || member.role].join(' '), term))
       .sort(
         (a, b) =>
           Number(b.active) - Number(a.active) ||
           a.name.localeCompare(b.name, 'pt-BR'),
       );
-  }, [members, query]);
+  }, [members, query,selectedMemberId]);
 
   const filteredMotoboys = useMemo(() => {
     const term = normalize(query.trim());
@@ -200,7 +202,7 @@ export default function TeamPage() {
     <div className="dfl-page gap-4">
       <PageHeader
         title="Equipe"
-        subtitle="Pessoas da loja e entregadores"
+        subtitle={selectedMemberId?'Integrante vinculado à operação':'Pessoas da loja e entregadores'}
         to="/loja"
       />
 
