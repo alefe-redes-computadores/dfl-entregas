@@ -79,6 +79,7 @@ import { buildRouteShareCard } from '@/lib/route-share-card';
 import { calculateMotoboyFee } from '@/lib/motoboy-analytics';
 import { deliveryEconomicValue, deriveDeliveryPaymentState } from '@/lib/delivery-finance';
 import { hasPhysicalCashForRoute } from '@/lib/route-cash-flow';
+import { routeCashScopeMessage } from '@/lib/route-change-plan';
 import { readRememberedRouteId, rememberOpenRouteId } from '@/lib/route-ui-storage';
 import { readAccordionFlag, writeAccordionFlag } from '@/lib/operation/visual-session';
 import { isSuperadminUid } from '@/lib/access/roles';
@@ -334,7 +335,7 @@ export function RouteAccordion({ route, defaultOpen = false }: RouteAccordionPro
 
   // Clientes com telefone para disparo de aviso de saída
   const hasPhysicalCash = useMemo(
-    () => hasPhysicalCashForRoute(pendingDeliveries, route.change_money),
+    () => hasPhysicalCashForRoute(sortedDeliveries, route.change_money),
     [route.change_money, pendingDeliveries],
   );
 
@@ -608,6 +609,16 @@ export function RouteAccordion({ route, defaultOpen = false }: RouteAccordionPro
     }
   };
 
+  const copyCashScope=async(scope:'all'|'pending')=>{
+    if(routeCopyLock.current||routeCardBusy)return;
+    routeCopyLock.current=true;setRouteCopyBusy(true);
+    try{
+      await navigator.clipboard.writeText(routeCashScopeMessage(route.name,sortedDeliveries,route.change_money||0,getCustomerById,scope));
+      toast.success('Conferência de dinheiro copiada.',{description:scope==='all'?'Inclui baixadas, sem orientar nova cobrança.':'Somente pedidos pendentes.'});
+      setIsCopyMenuOpen(false);
+    }catch{toast.error('Não foi possível copiar a conferência.');}
+    finally{routeCopyLock.current=false;setRouteCopyBusy(false);}
+  };
   const handleCopyMessage = async (msgType: 1 | 2 | 3) => {
     if (routeCopyLock.current || routeCardBusy) return;
     routeCopyLock.current = true;
@@ -1232,7 +1243,7 @@ export function RouteAccordion({ route, defaultOpen = false }: RouteAccordionPro
                 <p className="text-[11px] text-zinc-400">{departureReady ? 'Conferida; falta despachar o motoboy.' : departureNeedsReview ? 'Os pedidos ou a sequência mudaram. Revise antes de sair.' : 'Confira os pedidos antes da saída. Esta conferência não marca pedidos prontos nem envia WhatsApp.'}</p>
                 <button type="button" disabled={actionBusy} onClick={() => void handleDepartureReady(!departureReady)}
                   className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-amber-500/25 bg-amber-500/10 text-xs font-black text-amber-100 disabled:opacity-40">
-                  <ClipboardCheck size={16}/> {departureReady ? 'Voltar à montagem' : departureNeedsReview ? 'Reconfirmar rota pronta' : 'Marcar rota pronta'}
+                  <ClipboardCheck size={16}/> {departureReady ? 'Voltar à montagem' : departureNeedsReview ? 'Reconferir saída' : 'Conferir saída'}
                 </button>
               </section>
             )}
@@ -1477,10 +1488,7 @@ export function RouteAccordion({ route, defaultOpen = false }: RouteAccordionPro
                  <button type="button" disabled={routeCopyBusy || routeCardBusy} onClick={() => void handleCopyMessage(2)} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border border-zinc-700 bg-zinc-900 px-2 text-[11px] font-bold text-zinc-200 disabled:opacity-50"><Copy size={17}/>Somente texto</button>
                  <button type="button" disabled={routeCopyBusy || routeCardBusy} onClick={() => void shareRouteCard('checklist')} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border border-sky-500/25 bg-sky-500/15 px-2 text-[11px] font-bold text-sky-200 disabled:opacity-50"><Send size={17}/>Checklist com imagem</button>
                </div>}
-               {hasPhysicalCash && <button type="button" disabled={routeCopyBusy || routeCardBusy} onClick={() => void handleCopyMessage(3)} className="flex min-h-[65px] items-center gap-3 rounded-2xl border border-amber-500/20 bg-amber-500/[.05] p-3.5 text-left transition active:scale-[.99] disabled:opacity-50">
-                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-amber-500/10 text-amber-300"><Wallet size={20}/></span>
-                 <span className="min-w-0 flex-1"><b className="block text-sm text-zinc-100">Dinheiro</b><small className="mt-0.5 block text-[11px] text-zinc-400">Recebimentos e troco da rota</small></span><Copy size={16} className="text-amber-300"/>
-               </button>}
+               {hasPhysicalCash && <section aria-label="Dinheiro da rota" className="rounded-2xl border border-amber-500/20 bg-amber-500/[.05] p-3"><div className="flex items-center gap-2 text-sm font-black text-amber-200"><Wallet size={18}/> Dinheiro da rota</div><p className="mt-1 text-[11px] text-zinc-400">Escolha a população. Baixadas entram apenas para conferência.</p><div className="mt-3 grid gap-2"><button type="button" disabled={routeCopyBusy||routeCardBusy} onClick={()=>void copyCashScope('all')} className="flex min-h-11 items-center justify-between rounded-xl border border-amber-500/25 px-3 text-left text-xs font-bold text-amber-200">Todas as entregas da rota<Copy size={15}/></button><button type="button" disabled={routeCopyBusy||routeCardBusy} onClick={()=>void copyCashScope('pending')} className="flex min-h-11 items-center justify-between rounded-xl border border-zinc-700 px-3 text-left text-xs font-bold text-zinc-200">Somente pendentes<Copy size={15}/></button></div></section>}
 
              </div>
           </div>
