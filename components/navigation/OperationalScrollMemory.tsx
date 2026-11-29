@@ -12,8 +12,13 @@ function OperationalScrollMemoryContent() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const key = 'dfl:r78:scroll:' + pathname + (searchKey ? `?${searchKey}` : '');
+    const departureKey='dfl:r85:departure-scroll:'+pathname+(searchKey?`?${searchKey}`:'');
     let value = 0;
-    try { value = Number(window.sessionStorage.getItem(key) || 0); } catch { /* storage opcional */ }
+    try {
+      const departed=window.sessionStorage.getItem(departureKey);
+      value=Number(departed??window.sessionStorage.getItem(key)??0);
+      if(departed!==null)window.sessionStorage.removeItem(departureKey);
+    } catch { /* storage opcional */ }
     const target = Number.isFinite(value) && value > 0 ? Math.min(value, 100000) : 0;
     let restoring = target > 0;
     let cancelled = false;
