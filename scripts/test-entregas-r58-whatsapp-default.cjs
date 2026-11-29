@@ -21,6 +21,10 @@ ok(consent({phone:'+55 34 99999-0000'})===consent({})&&consent({phone:'553499999
 ok(Boolean(consent({phone:'553499992756'})),'DDI 55 sem máscara seguido de telefone fixo válido não é DDD excedente');
 for(const patch of [{requested:false},{submitted:false},{phone:''},{phone:'(55) 34999-92756'},{customerName:''},{origin:'ifood',extraOrders:1},{origin:'food99',fulfillmentMode:'external_delivery'},{origin:'loja',fulfillmentMode:'counter'}])ok(consent(patch)===null,'bloqueio: '+JSON.stringify(patch));
 for(const patch of [{phone:'34999990001'},{customerName:'Outro Cliente'},{orderId:'other'},{origin:'keeta'},{fulfillmentMode:'pickup'}])ok(consent(patch)&&consent(patch)!==consent({}),'autorização individual: '+JSON.stringify(patch));
+for(const origin of ['ifood','food99','keeta']){
+ ok(Boolean(consent({origin,fulfillmentMode:'pickup'})),'consentimento explícito da retirada '+origin);
+ ok(consent({origin,fulfillmentMode:'pickup',extraOrders:1})===null,'lote de retirada não herda opt-in '+origin);
+}
 ok(manualOrderNoticeEligible(base)&&!manualOrderNoticeEligible({...base,phone:''}),'controle visível somente com telefone válido');
 ok(s.includes('const consentRecipientKey = manualOrderConsentAtSave({phone, customerName, origin, orderId, fulfillmentMode, extraOrders: extraIfoodOrders.length, requested: whatsappNoticeRequested, submitted: true});')&&s.indexOf('const consentRecipientKey =')>s.indexOf('const handleSubmit = async'),'consentimento materializado no envio explícito do formulário');
 ok(s.includes('const notifyWhatsapp = Boolean(consentRecipientKey);')&&s.includes('if (noticeSelected && !notifyWhatsapp)'),'sem identidade não salva autorizado');
