@@ -27,7 +27,7 @@ export function AuthGuard({children}:{children:React.ReactNode}){
  const day=saoPauloDateKey(new Date(now));
  const delivery=(id:string,origin:string,mode:string,name:string,completed=false)=>({id,origin,fulfillment_mode:mode,customer_name:name,customer_id:'fixture-customer',route_id:mode==='delivery'?'fixture-route':'',value:50,customer_charge:50,completed,payment_method:'pix',is_paid:completed,address_string:'Rua Laboratório, 1',maps_link:'',created_at:now,operational_date:day,completed_at:completed?now:undefined,order_id:id,order_index:0});
  const product=(id:string,name:string,quantity:number)=>({id,name,category:'Bebidas',unit:'un' as const,current_quantity:quantity,minimum_quantity:3,active:true,created_at:now,updated_at:now});
- useAppStore.setState({authLoaded:true,hasHydrated:true,isSyncing:false,syncError:false,initData:async()=>{},user:{uid:DFL_SUPERADMIN_UID,displayName:'Operador Laboratório'} as any,stockProducts:[product('fixture-zero','Refrigerante Fixture Zero',0),product('fixture-ok','Refrigerante Fixture Normal',12)],stockMovements:[],stockSupplies:[],stockSuppliers:[{id:'fixture-bakery',name:'Padaria Laboratório',type:'padaria',active:true,created_at:now,updated_at:now}],selectedDate:new Date(now),routes:[{id:'fixture-route',name:'Rota Laboratório',status:'aberta',motoboy_name:'Entregador Laboratório',motoboy_id:'fixture-driver',change_money:0,created_at:now,operational_date:day},...Array.from({length:3},(_,i)=>({id:'fixture-closed-'+i,name:'Histórico Laboratório '+i,status:'fechada',motoboy_name:'Entregador Laboratório',motoboy_id:'fixture-driver',change_money:0,created_at:now,operational_date:day,end_time:new Date(Date.parse(now)-(i+1)*60000).toISOString()}))],deliveries:[delivery('fixture-ifood','ifood','external_delivery','p0d130050829'),delivery('fixture-99','food99','external_delivery','Pedido Noventa'),delivery('fixture-keeta','keeta','external_delivery','Pedido Keeta'),delivery('fixture-pickup','loja','pickup','Cliente Laboratório',true),delivery('fixture-stop','loja','delivery','Cliente Laboratório')] as any,customers:[{id:'fixture-customer',name:'Cliente Laboratório',phone:'34999990000',origin:'loja'} as any],motoboys:[{id:'fixture-driver',name:'Entregador Laboratório',active:true}]});
+ useAppStore.setState({authLoaded:true,hasHydrated:true,isSyncing:false,syncError:false,initData:async()=>{},user:{uid:DFL_SUPERADMIN_UID,displayName:'Operador Laboratório'} as any,stockProducts:[product('fixture-zero','Refrigerante Fixture Zero',0),product('fixture-ok','Refrigerante Fixture Normal',12)],stockMovements:[],stockSupplies:[],stockSuppliers:[{id:'fixture-bakery',name:'Padaria Laboratório',type:'padaria',active:true,created_at:now,updated_at:now}],selectedDate:new Date(now),routes:[{id:'fixture-route',name:'Rota Laboratório',status:'aberta',motoboy_name:'Entregador Laboratório',motoboy_id:'fixture-driver',change_money:0,created_at:now,operational_date:day},...Array.from({length:3},(_,i)=>({id:'fixture-closed-'+i,name:'Histórico Laboratório '+i,status:'fechada',motoboy_name:'Entregador Laboratório',motoboy_id:'fixture-driver',change_money:0,created_at:now,operational_date:day,end_time:new Date(Date.parse(now)-(i+1)*60000).toISOString()}))],deliveries:[delivery('fixture-ifood','ifood','external_delivery','p0d130050829'),delivery('fixture-99','food99','external_delivery','Pedido Noventa'),delivery('fixture-keeta','keeta','external_delivery','Pedido Keeta'),delivery('fixture-pickup','loja','pickup','Cliente Laboratório',true),delivery('fixture-stop','loja','delivery','Cliente Laboratório')] as any,customers:[{id:'fixture-customer',name:'Cliente Laboratório',phone:'34999990000',origin:'loja',avatar:'package-violet'} as any],motoboys:[{id:'fixture-driver',name:'Entregador Laboratório',active:true,avatar:'users-amber'}]});
  setReady(true);
  },[]);
  return ready?<>{children}</>:<p>Fixture isolada</p>;
@@ -195,6 +195,27 @@ try{
     await page.screenshot({path:path.join(artifacts,'purchase-failure-'+width+'.png'),fullPage:true});
     console.error('R85_PURCHASE_FAILURE',await page.locator('body').innerText());throw error;
   }
+  await page.goto(base+'/clientes/details?id=fixture-customer',{waitUntil:'domcontentloaded',timeout:120000});
+  await page.getByRole('heading',{name:'Cliente Laboratório'}).waitFor();
+  await page.locator('[data-profile-icon="package"][data-profile-tone="violet"]').waitFor();
+  await page.getByRole('button',{name:'Editar',exact:true}).click();
+  await page.waitForURL(u=>u.pathname==='/clientes/editar');
+  const profilePicker=page.locator('details').filter({hasText:'Ícone e cor do perfil'});
+  await profilePicker.locator('summary').click();
+  await profilePicker.getByRole('button',{name:'Pessoa',exact:true}).click();
+  await profilePicker.getByRole('button',{name:'Verde',exact:true}).click();
+  await profilePicker.locator('[data-profile-icon="user"][data-profile-tone="emerald"]').waitFor();
+  await page.screenshot({path:path.join(artifacts,'customer-profile-'+width+'.png'),fullPage:true});
+  await page.goto(base+'/motoboys/details?id=fixture-driver',{waitUntil:'domcontentloaded',timeout:120000});
+  await page.locator('[data-profile-icon="users"][data-profile-tone="amber"]').waitFor();
+  await page.getByRole('button',{name:'Editar',exact:true}).click();
+  await page.waitForURL(u=>u.pathname==='/motoboys/editar');
+  const driverPicker=page.locator('details').filter({hasText:'Ícone e cor do perfil'});
+  await driverPicker.locator('summary').click();
+  await driverPicker.getByRole('button',{name:'Moto / bicicleta',exact:true}).click();
+  await driverPicker.getByRole('button',{name:'Azul',exact:true}).click();
+  await driverPicker.locator('[data-profile-icon="bike"][data-profile-tone="sky"]').waitFor();
+  await page.screenshot({path:path.join(artifacts,'driver-profile-'+width+'.png'),fullPage:true});
   await page.goto(base+'/clientes/details?id=fixture-customer',{waitUntil:'domcontentloaded',timeout:120000});
   await page.getByRole('heading',{name:'Cliente Laboratório'}).waitFor();
   await page.getByRole('button',{name:/Ver todos os pedidos de Cliente Laboratório/}).click();
