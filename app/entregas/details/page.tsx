@@ -125,7 +125,7 @@ function DeliveryDetailsContent() {
           </p>
         </div>
         <button
-          onClick={() => router.replace(deliveriesReturn)}
+          onClick={() => router.replace(deliveriesReturn,{scroll:false})}
           className="rounded-xl bg-zinc-800 px-4 py-3 text-sm font-bold text-zinc-200"
         >
           Voltar aos pedidos
@@ -499,7 +499,7 @@ function DeliveryDetailsContent() {
     <div className="flex flex-col gap-5 animate-in fade-in duration-300">
       <header className="flex items-center gap-3">
         <button
-          onClick={() => router.replace(deliveriesReturn)}
+          onClick={() => router.replace(deliveriesReturn,{scroll:false})}
           aria-label="Voltar"
           className="flex h-10 w-10 items-center justify-center rounded-full bg-zinc-900 text-zinc-400"
         >
