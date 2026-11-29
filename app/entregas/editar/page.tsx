@@ -3,7 +3,8 @@
 import { useOperationalDraftGuard } from '@/components/navigation/OperationalDraftGuard';
 import { requestOperationalLeave } from '@/lib/native/navigation';
 import { contactE164,contactChanged,contactDigits } from '@/lib/integration/contactCorrectionPolicy';
-import { kickSiteContactCorrection } from '@/lib/integration/client/r76KitchenKick';
+import { recoverableManualNotice,recoverableNoticeLabel } from '@/lib/integration/manualNoticeRecovery';
+import { kickSiteContactCorrection,kickR76KitchenStage } from '@/lib/integration/client/r76KitchenKick';
 import { NavigationLinkAssistance } from '@/components/deliveries/NavigationLinkAssistance';
 import { formatBrazilPhone, explicitBrazilPhone } from '@/lib/phone';
 
@@ -84,7 +85,7 @@ const [routeId, setRouteId] = useState('');
   const [customerName, setCustomerName] = useState('');
   const [phone, setPhone] = useState('');
   const [siteContactConsent,setSiteContactConsent]=useState(false);
-  const [recoverInitialKey,setRecoverInitialKey]=useState('');
+  const [recoverNoticeKey,setRecoverNoticeKey]=useState('');
   const siteContactBaseline=useRef<{phone:string;revision:string}|null>(null);
   const [notifyWhatsapp, setNotifyWhatsapp] = useState(false);
   const [r74ConsentKey,setR74ConsentKey] = useState('');
@@ -139,8 +140,9 @@ const [routeId, setRouteId] = useState('');
   );
 
   const sitePhoneChanged=currentDelivery?.source_system==='dfl_site'&&Boolean(siteContactBaseline.current)&&contactChanged(siteContactBaseline.current?.phone,phone);
-  const recoveryCreatedAt=Date.parse(String(currentDelivery?.created_at || currentDelivery?.createdAt || ''));
-  const initialRecoveryEligible=Boolean(currentDelivery && currentDelivery.source_system!=='dfl_site' && !(currentDelivery.notify_whatsapp===true && currentDelivery.manual_messaging_opt_in_v1===true) && !currentDelivery.completed && !currentDelivery.operational_dismissed_at && !currentDelivery.preparation_started_at && !currentDelivery.preparation_ready_at && !currentDelivery.pickup_ready_at && (fulfillmentMode==='delivery'||(fulfillmentMode==='pickup'&&origin==='loja')) && Number.isFinite(recoveryCreatedAt) && Date.now()-recoveryCreatedAt>=0 && Date.now()-recoveryCreatedAt<=15*60_000);
+  const recoveryStage=currentDelivery&&origin===currentDelivery.origin&&fulfillmentMode===getFulfillmentMode(currentDelivery)&&
+    routeId===(currentDelivery.route_id||'') ? recoverableManualNotice(currentDelivery,phone,routes.find(r=>r.id===currentDelivery.route_id)):null;
+  const recoverySelectionKey=recoveryStage?currentR74ConsentKey+'|'+recoveryStage:'';
   const sameStopDeliveries = useMemo(() => {
     if (!currentDelivery) return [];
     const key = deliveryStopKey(currentDelivery);
@@ -559,7 +561,7 @@ const [routeId, setRouteId] = useState('');
       siteContactBaseline.current=delivery.source_system==='dfl_site'?{phone:rawP,revision:delivery.site_contact_revision||''}:null;
       setPhone(delivery.source_system==='dfl_site' ? rawP : formatPhoneInput(rawP));
       setSiteContactConsent(false);
-      setRecoverInitialKey('');
+      setRecoverNoticeKey('');
       const verifiedRecipient = existingCustomer?.name || (delivery as any).customer_name || '';
       setR74ConsentKey(delivery.manual_messaging_opt_in_v1 === true && delivery.notify_whatsapp===true && delivery.source_system!=='dfl_site'
         ? `${deliveryId||''}|${delivery.origin}|${String(delivery.order_id||'').trim()}|${explicitBrazilPhone(rawP)}|${verifiedRecipient.trim().toLocaleLowerCase('pt-BR')}` : '');
@@ -764,13 +766,15 @@ const [routeId, setRouteId] = useState('');
         await updateDelivery(deliveryId, selectedData);
       }
       if(newlyAuthorized) {
-        const originalAt=Date.parse(String(currentDelivery?.created_at || currentDelivery?.createdAt || ''));
-        const recent=Number.isFinite(originalAt)&&Date.now()-originalAt>=0&&Date.now()-originalAt<=15*60_000;
-        if(recent && initialRecoveryEligible && recoverInitialKey===currentR74ConsentKey) {
-          void (fulfillmentMode==='pickup' ? kickManualPickup(deliveryId,'created') : kickManualCreated(deliveryId)).then(result=>{
-            if(result.status==='queued')toast.info('Aviso inicial reservado; entrega no WhatsApp ainda não confirmada.');
-            else if(result.status==='duplicate')toast.info('Aviso inicial já reservado. Nenhum reenvio.');
-            else toast.info('Autorização salva; aviso inicial não confirmado.',{description:'Consulte a Central antes de tentar novamente.'});
+        const currentStage=origin===currentDelivery?.origin&&fulfillmentMode===getFulfillmentMode(currentDelivery)&&
+          routeId===(currentDelivery?.route_id||'')?recoverableManualNotice(currentDelivery,phone,routes.find(r=>r.id===currentDelivery?.route_id)):null;
+        if(currentStage && recoverNoticeKey===currentR74ConsentKey+'|'+currentStage) {
+          const request=currentStage==='created'?(fulfillmentMode==='pickup'?kickManualPickup(deliveryId,'created'):kickManualCreated(deliveryId)):
+            currentStage==='pickup_ready'?kickManualPickup(deliveryId,'ready'):kickR76KitchenStage(deliveryId,currentStage);
+          void request.then(result=>{
+            if(result.status==='queued')toast.info('Aviso da etapa atual reservado; recebimento ainda não confirmado.');
+            else if(result.status==='duplicate')toast.info('Aviso da etapa já reservado. Nenhum reenvio.');
+            else toast.info('Autorização salva; aviso não confirmado.',{description:'Consulte a Central antes de tentar novamente.'});
           }).catch(()=>toast.warning('Autorização salva; resposta incerta, sem reenvio automático.'));
         } else {
           toast.info('Autorização salva para próximos avisos.',{description:'Nenhum aviso anterior foi selecionado ou ainda está elegível.'});
@@ -1223,7 +1227,7 @@ const [routeId, setRouteId] = useState('');
                 className={`flex min-h-10 items-center gap-2 rounded-xl border px-3 text-left text-[11px] font-bold ${r74ConsentConfirmed?'border-emerald-500/40 bg-emerald-500/[.08] text-emerald-200':'border-amber-500/30 bg-amber-500/[.06] text-amber-200'}`}>
                 <CheckCircle2 size={15}/>{r74ConsentConfirmed?'Autorização deste pedido confirmada ✓':'Confirmar autorização do cliente para WhatsApp'}
               </button>}
-            {initialRecoveryEligible && notifyWhatsapp && r74ConsentConfirmed && <label className="flex items-start gap-2 rounded-xl border border-sky-500/20 bg-sky-500/[.05] p-3 text-xs text-zinc-200"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-sky-500" checked={recoverInitialKey===currentR74ConsentKey} onChange={event=>setRecoverInitialKey(event.target.checked?currentR74ConsentKey:'')}/><span><strong className="block">Solicitar aviso inicial, se ainda não enviado</strong><small className="mt-1 block text-zinc-400">Opcional. Apenas pedido recente sem preparo registrado; o servidor verifica a elegibilidade e impede duplicação.</small></span></label>}
+            {recoveryStage && notifyWhatsapp && r74ConsentConfirmed && <label className="flex items-start gap-2 rounded-xl border border-sky-500/20 bg-sky-500/[.05] p-3 text-xs text-zinc-200"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-sky-500" checked={recoverNoticeKey===recoverySelectionKey} onChange={event=>setRecoverNoticeKey(event.target.checked?recoverySelectionKey:'')}/><span><strong className="block">Solicitar: {recoverableNoticeLabel[recoveryStage]}</strong><small className="mt-1 block text-zinc-400">Opcional. Somente a etapa atual ainda elegível; o servidor verifica a reserva e impede duplicação. Avisos anteriores não serão refeitos.</small></span></label>}
             {currentDelivery?.source_system!=='dfl_site' && explicitBrazilPhone(phone).length>=10 && notifyWhatsapp && !r74ConsentConfirmed &&
               <p className="text-[10px] text-zinc-400">Número informado não significa consentimento. Confirme após autorização do cliente.</p>}
           </div>
