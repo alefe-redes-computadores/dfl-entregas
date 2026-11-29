@@ -291,6 +291,28 @@ try{
   await page.getByRole('button',{name:'Voltar aos pedidos'}).click();
   await page.getByRole('button',{name:'Descartar e sair'}).click();
   await page.waitForURL(u=>u.pathname!=='/entregas/nova');
+  // Cover the other principal R85 destinations at both portrait widths.
+  for(const [url,title,file] of [
+    ['/loja','Minha Loja','store'],
+    ['/mais','Mais','more'],
+    ['/mais/preferencias','Preferências','preferences'],
+    ['/abastecimentos','Compras','purchases'],
+    ['/clientes/inteligencia?cliente=fixture-customer','Inteligência de Clientes','customer-intelligence'],
+    ['/motoboys/acerto?id=fixture-driver','Acerto do motoboy','settlement']
+  ]){
+    await page.goto(base+url,{waitUntil:'domcontentloaded',timeout:120000});
+    await page.getByRole('heading',{name:title,exact:true}).waitFor();
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Horizontal overflow on '+url);
+    await page.screenshot({path:path.join(artifacts,file+'-'+width+'.png'),fullPage:true});
+  }
+  const preview=page.getByRole('region',{name:'Prévia operacional do acerto'});
+  await preview.getByRole('button',{name:'Simular pendentes'}).click();
+  await preview.getByText('SIMULAÇÃO · NÃO RECEBIDO · NÃO QUITADO',{exact:true}).waitFor();
+  assert.equal(await preview.count(),1,'simulation replaces values in the same operational card');
+  assert(await page.getByRole('button',{name:'Desative a simulação para confirmar'}).isDisabled(),'simulated values cannot be settled');
+  await page.screenshot({path:path.join(artifacts,'settlement-simulation-'+width+'.png'),fullPage:true});
+  await preview.getByRole('button',{name:'Ver realizado'}).click();
+  await preview.getByText('Operação confirmada',{exact:true}).waitFor();
   await ctx.close();
   console.log('R85_BROWSER_PASS width='+width+' Home commercial labels and return, filtered driver shortcuts, route card and return, stock compact panels, real filter drawer, supplier identity, physical stock, customer relational link, focused form and draft guard');
  }
