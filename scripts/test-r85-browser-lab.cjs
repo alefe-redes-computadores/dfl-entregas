@@ -79,17 +79,24 @@ try{
     await page.getByRole('heading',{name:'Nova compra'}).waitFor();
     const supplierPicker=page.locator('button').filter({has:page.locator('[data-supplier-icon]')});
     await supplierPicker.click();
+    const supplierDialog=page.getByRole('dialog',{name:'Selecionar fornecedor'});
+    await supplierDialog.getByRole('button',{name:/Padaria Laboratório/}).click();
+    await supplierDialog.waitFor({state:'hidden'});
+    await supplierPicker.locator('[data-supplier-icon="bread"]').waitFor();
+    assert.match(await supplierPicker.innerText(),/Padaria Laboratório/);
+    const productPicker=page.locator('button').filter({hasText:'Selecionar produto'}).first();
+    await productPicker.click();
+    const productDialog=page.getByRole('dialog',{name:'Selecionar produto de estoque'});
+    await productDialog.getByRole('button',{name:/Refrigerante Fixture Normal/}).click();
+    await productDialog.waitFor({state:'hidden'});
+    const physical=page.locator('button').filter({hasText:'Refrigerante Fixture Normal'}).filter({hasText:'em estoque físico'});
+    await physical.waitFor();
+    assert.match(await physical.innerText(),/12\s*un em estoque físico/);
+    await page.screenshot({path:path.join(artifacts,'purchase-'+width+'.png'),fullPage:true});
   } catch(error) {
     await page.screenshot({path:path.join(artifacts,'purchase-failure-'+width+'.png'),fullPage:true});
     console.error('R85_PURCHASE_FAILURE',await page.locator('body').innerText());throw error;
   }
-  await page.getByRole('dialog',{name:'Selecionar fornecedor'}).getByRole('button',{name:/Padaria Laboratório/}).click();
-  const supplier=page.getByRole('button',{name:/Padaria Laboratório/});
-  await supplier.locator('[data-supplier-icon="bread"]').waitFor();
-  await page.getByRole('button',{name:/Selecionar produto/}).first().click();
-  await page.getByRole('dialog',{name:'Selecionar produto de estoque'}).getByRole('button',{name:/Refrigerante Fixture Normal/}).click();
-  await page.getByRole('button',{name:/Refrigerante Fixture Normal.*12 un em estoque físico/}).waitFor();
-  await page.screenshot({path:path.join(artifacts,'purchase-'+width+'.png'),fullPage:true});
   await page.goto(base+'/clientes/details?id=fixture-customer',{waitUntil:'domcontentloaded',timeout:120000});
   await page.getByRole('heading',{name:'Cliente Laboratório'}).waitFor();
   await page.getByRole('button',{name:/Ver todos os pedidos de Cliente Laboratório/}).click();
