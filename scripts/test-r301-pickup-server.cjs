@@ -56,5 +56,13 @@ const verify=(item,kind)=>{const body=item.options.body,data=JSON.parse(body),h=
  }
  records.get(id5).completed=false;records.get(id5).completed=true;records.get(id5).completed_at=iso(now);
  assert.equal((await server.notifyManualPickup(id5,'completed')).status,'duplicate');assert.equal(sends.length,8);c+=2;
+ const id6='dfl-dddddddd-1234-1234-1234-123456789abc';
+ records.set(id6,{...records.get(id),id:id6,origin:'food99',logistics_provider:'customer',pickup_ready_at:undefined});
+ const previousCount=ledger.size;
+ r=await server.notifyManualPickup(id6,'created');assert.equal(r.status,'off');assert.equal(ledger.size,previousCount);assert.equal(sends.length,8);
+ env.DFL_MANUAL_MARKETPLACE_PICKUP_ENABLED='true';
+ r=await server.notifyManualPickup(id6,'created');assert.equal(r.status,'queued');assert.equal(sends.length,9);
+ const marketplace=JSON.parse(sends.at(-1).options.body);assert.equal(marketplace.payload.origin,'food99');assert.equal(marketplace.payload.marketplace_pickup_v1,true);
+ assert.equal((await server.notifyManualPickup(id6,'created')).status,'duplicate');assert.equal(sends.length,9);c+=8;
  console.log(`R301 SERVER: ${c} verificacoes de quatro fases, HMAC, concorrencia, timeout e kill switch OK. Sem rede real.`);
 })().catch(e=>{console.error(e);process.exitCode=1});
