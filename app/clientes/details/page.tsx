@@ -11,6 +11,7 @@ import { normalizeBrazilPhone } from '@/lib/phone';
 import { deliveryCustomerCharge, deliveryEconomicValue, deliveryIfoodSubsidy } from '@/lib/delivery-finance';
 import { CustomerOperationalMemory } from '@/components/intelligence/EntityOperationalMemory';
 import { CustomerRelationshipPanel } from '@/components/customers/CustomerRelationshipPanel';
+import { CustomerHistory360Panel } from '@/components/customers/CustomerHistory360Panel';
 import { CustomerReviewPanel } from '@/components/customers/CustomerReviewPanel';
 import { firstValidTimestamp, saoPauloDateKey } from '@/lib/reports/time';
 import {
@@ -32,6 +33,7 @@ function CustomerDetailsContent(){
   const customer=useAppStore(state=>state.customers.find(item=>item.id===id));
   const deliveries=useAppStore(state=>state.deliveries);
   const routes=useAppStore(state=>state.routes);
+  const motoboys=useAppStore(state=>state.motoboys);
   const routesById=useMemo(()=>new Map(routes.map(route=>[route.id,route])),[routes]);
   const [historyLimit,setHistoryLimit]=useState(8);
   if(!customer)return <div className="py-20 text-center"><p className="font-bold text-zinc-200">Cliente não encontrado</p><button onClick={()=>router.replace(backTo)} className="mt-4 text-sm font-bold text-emerald-400">Voltar aos clientes</button></div>;
@@ -48,6 +50,7 @@ function CustomerDetailsContent(){
     {!isOperationalCustomer(customer)&&<CustomerReviewPanel customer={customer} deliveries={stats.deliveries}/>}
     <button type="button" onClick={()=>router.push(`/clientes/inteligencia?cliente=${encodeURIComponent(customer.id)}&returnTo=${encodeURIComponent(`/clientes/details?id=${customer.id}`)}`)} className="flex min-h-11 items-center justify-center rounded-xl border border-sky-500/25 bg-sky-500/[.07] px-3 text-xs font-black text-sky-200">Abrir Inteligência deste cliente</button>
     <CustomerOperationalMemory customerId={customer.id}/>
+    <CustomerHistory360Panel deliveries={stats.deliveries} routes={routes} motoboys={motoboys}/>
     <section><div className="mb-3 flex items-end justify-between px-1"><div><h2 className="font-heading text-lg font-bold text-zinc-100">Histórico de pedidos</h2><p className="mt-1 text-[11px] text-zinc-500">Exibição progressiva do cadastro, sem consultar o servidor a cada toque.</p><p className="text-xs text-zinc-500">{stats.orderCount} pedidos · {stats.completedCount} concluídos · {stats.pendingCount} pendentes</p></div><button type="button" onClick={() => router.push(`/entregas?customer=${encodeURIComponent(customer.id)}&allDates=1`)} className="min-h-10 shrink-0 rounded-xl border border-indigo-500/25 bg-indigo-500/[.08] px-3 text-[11px] font-black text-indigo-300" aria-label={`Ver todos os pedidos de ${customer.name}`}>Ver todos</button></div><div className="flex flex-col gap-2">{stats.deliveries.slice(0,historyLimit).map(delivery=>{const route=routesById.get(delivery.route_id);const mode=getFulfillmentMode(delivery);const logistics=isDeliveryFulfillment(delivery);const ModeIcon=mode==='pickup'||mode==='external_delivery'?ShoppingBag:mode==='counter'?Store:Bike;const operationalContext=logistics?(route?`${route.name} • ${route.motoboy_name}`:'Entrega sem rota vinculada'):fulfillmentOperationalLabel(delivery);return <button key={delivery.id} onClick={() => {
   const createdAt = firstValidTimestamp(getDeliveryCreatedAt(delivery));
   const dateSuffix = createdAt
