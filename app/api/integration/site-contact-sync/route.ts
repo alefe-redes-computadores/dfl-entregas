@@ -27,6 +27,8 @@ export async function POST(req:NextRequest){
     return reply(req,{ok:false,reason:'invalid_contact'},422);
   try{
     const config=assertReverseRelayConfigured(),target=new URL(config.targetUrl);
+    if(target.pathname==='/'||target.pathname==='')target.pathname='/api/integration/events';
+    target.pathname=target.pathname.replace(/\/+$/,'');
     if(target.protocol!=='https:'||!['dafamilialanches.com.br','www.dafamilialanches.com.br','dafamilialanches.vercel.app'].includes(target.hostname)||target.pathname!=='/api/integration/events'||target.username||target.password||target.search||target.hash)
       return reply(req,{ok:false,reason:'bridge_configuration_invalid'},503);
     const snap=await adminDb.collection('deliveries').doc(id).get(),d=snap.data()||{},orderId=contactText(d.external_order_id);
