@@ -3,6 +3,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useRouter } from 'next/navigation';
+import { nativeBackTarget, OPERATIONAL_LEAVE_REQUEST } from '@/lib/native/navigation';
 import { AlertCircle, Calculator, Clock3, PackagePlus, Plus, Save, Trash2 } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import type {
@@ -196,6 +198,8 @@ export function StockSupplyForm({
   );
   const [observation, setObservation] = useState(initial?.observation || '');
   const [attempted, setAttempted] = useState(false);
+  const router=useRouter();
+  const leaveAction=useRef<(()=>void)|null>(null);
   const [dirty, setDirty] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [draftRestoredAt, setDraftRestoredAt] = useState('');
@@ -330,11 +334,11 @@ export function StockSupplyForm({
   useEffect(() => {
     if (!dirty || typeof window === 'undefined') return;
 
-    window.history.pushState({ dflPurchaseDraftGuard: true }, '', window.location.href);
+    if (!window.history.state?.dflPurchaseDraftGuard) window.history.pushState({ ...window.history.state, dflPurchaseDraftGuard: true }, '', window.location.href);
 
     const onPopState = () => {
       if (allowLeaveRef.current) return;
-      window.history.pushState({ dflPurchaseDraftGuard: true }, '', window.location.href);
+      window.history.pushState({ ...window.history.state, dflPurchaseDraftGuard: true }, '', window.location.href);
       setLeaveOpen(true);
     };
 
@@ -343,14 +347,30 @@ export function StockSupplyForm({
       event.returnValue = '';
     };
 
+    const nativeBack=(event:Event)=>{
+      if(allowLeaveRef.current)return;
+      event.preventDefault();
+      leaveAction.current=()=>router.replace(nativeBackTarget(window.location.pathname,window.location.search)||'/abastecimentos');
+      setLeaveOpen(true);
+    };
+    const onLeave=(event:Event)=>{
+      if(allowLeaveRef.current)return;
+      const proceed=(event as CustomEvent<{proceed?:()=>void}>).detail?.proceed;
+      if(typeof proceed!=='function')return;
+      event.preventDefault();leaveAction.current=proceed;setLeaveOpen(true);
+    };
+    window.addEventListener(OPERATIONAL_LEAVE_REQUEST,onLeave);
+    window.addEventListener('dfl:native-back-request',nativeBack);
     window.addEventListener('popstate', onPopState);
     window.addEventListener('beforeunload', onBeforeUnload);
 
     return () => {
+      window.removeEventListener(OPERATIONAL_LEAVE_REQUEST,onLeave);
+      window.removeEventListener('dfl:native-back-request',nativeBack);
       window.removeEventListener('popstate', onPopState);
       window.removeEventListener('beforeunload', onBeforeUnload);
     };
-  }, [dirty]);
+  }, [dirty, router]);
 
   const leaveForm = (discard: boolean) => {
     if (discard) remotePurchaseSavedRef.current = true;
@@ -366,7 +386,8 @@ export function StockSupplyForm({
     allowLeaveRef.current = true;
     setDirty(false);
     setLeaveOpen(false);
-    window.setTimeout(() => window.history.go(-2), 0);
+    const proceed=leaveAction.current;leaveAction.current=null;
+    if(proceed)proceed();else window.setTimeout(() => window.history.go(-2), 0);
   };
 
   const update = (id: string, data: Partial<Draft>) =>
@@ -1250,7 +1271,7 @@ export function StockSupplyForm({
             <div className="mt-5 grid gap-2">
               <button
                 type="button"
-                onClick={() => setLeaveOpen(false)}
+                onClick={() => {leaveAction.current=null;setLeaveOpen(false);}}
                 className="h-12 rounded-xl bg-zinc-900 text-sm font-bold text-zinc-300"
               >
                 Continuar editando
