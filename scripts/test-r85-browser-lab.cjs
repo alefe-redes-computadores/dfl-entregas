@@ -23,7 +23,7 @@ export function AuthGuard({children}:{children:React.ReactNode}){
  useEffect(()=>{
  const now=new Date().toISOString();
  const product=(id:string,name:string,quantity:number)=>({id,name,category:'Bebidas',unit:'un' as const,current_quantity:quantity,minimum_quantity:3,active:true,created_at:now,updated_at:now});
- useAppStore.setState({authLoaded:true,hasHydrated:true,isSyncing:false,syncError:false,initData:async()=>{},user:{uid:'fixture-user',displayName:'Operador Laboratório'} as any,stockProducts:[product('fixture-zero','Refrigerante Fixture Zero',0),product('fixture-ok','Refrigerante Fixture Normal',12)],stockMovements:[],stockSupplies:[],routes:[],deliveries:[],customers:[{id:'fixture-customer',name:'Cliente Laboratório',phone:'34999990000',origin:'loja'} as any],motoboys:[]});
+ useAppStore.setState({authLoaded:true,hasHydrated:true,isSyncing:false,syncError:false,initData:async()=>{},user:{uid:'fixture-user',displayName:'Operador Laboratório'} as any,stockProducts:[product('fixture-zero','Refrigerante Fixture Zero',0),product('fixture-ok','Refrigerante Fixture Normal',12)],stockMovements:[],stockSupplies:[],stockSuppliers:[{id:'fixture-bakery',name:'Padaria Laboratório',type:'padaria',active:true,created_at:now,updated_at:now}],routes:[],deliveries:[],customers:[{id:'fixture-customer',name:'Cliente Laboratório',phone:'34999990000',origin:'loja'} as any],motoboys:[]});
  setReady(true);
  },[]);
  return ready?<>{children}</>:<p>Fixture isolada</p>;
@@ -47,6 +47,25 @@ try{
   await ctx.route('**/*',route=>{const u=new URL(route.request().url());return u.origin===base?route.continue():route.abort('blockedbyclient')});
   const page=await ctx.newPage();page.setDefaultTimeout(45000);
   await page.goto(base+'/estoque',{waitUntil:'domcontentloaded',timeout:120000});
+  const operations=page.getByRole('button',{name:/Planejamento e conferência/});
+  await operations.waitFor();
+  assert.equal(await operations.getAttribute('aria-expanded'),'false');
+  assert.equal(await page.getByText('Radar de reposição',{exact:true}).count(),0,'no redundant panels by default');
+  await page.screenshot({path:path.join(artifacts,'stock-overview-'+width+'.png'),fullPage:true});
+  await operations.click();
+  await page.getByText('Radar de reposição',{exact:true}).waitFor();
+  await page.getByText('Reposição inteligente',{exact:true}).waitFor();
+  await page.getByText('Planejamento de compra',{exact:true}).waitFor();
+  await operations.click();
+  assert.equal(await page.getByText('Radar de reposição',{exact:true}).count(),0);
+  await page.getByRole('button',{name:'Filtrar estoque'}).click();
+  const filters=page.getByRole('region',{name:'Filtros do estoque'});
+  await filters.waitFor();
+  await filters.getByRole('button',{name:/Zerado/}).click();
+  await filters.getByRole('button',{name:/Ver 1 produtos/}).click();
+  await page.getByText(/Filtro ativo: Zerado · 1 produto/).waitFor();
+  assert.equal(await page.getByText('Radar de reposição',{exact:true}).count(),0);
+  await page.getByRole('region',{name:'Produtos do estoque'}).getByRole('button',{name:'Limpar',exact:true}).click();
   await page.getByRole('button',{name:/Zerados/}).click();
   await page.getByText(/Filtro ativo: Zerado · 1 produto/).waitFor();
   const products=page.getByRole('region',{name:'Produtos do estoque'});
@@ -54,6 +73,15 @@ try{
   assert.equal(await products.getByText('Refrigerante Fixture Normal',{exact:true}).count(),0);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Horizontal overflow in stock');
   await page.screenshot({path:path.join(artifacts,'stock-'+width+'.png'),fullPage:true});
+  await page.goto(base+'/abastecimentos/novo',{waitUntil:'domcontentloaded',timeout:120000});
+  await page.getByRole('button',{name:/Selecionar fornecedor/}).click();
+  await page.getByRole('dialog',{name:'Selecionar fornecedor'}).getByRole('button',{name:/Padaria Laboratório/}).click();
+  const supplier=page.getByRole('button',{name:/Padaria Laboratório/});
+  await supplier.locator('[data-supplier-icon="bread"]').waitFor();
+  await page.getByRole('button',{name:/Selecionar produto/}).first().click();
+  await page.getByRole('dialog',{name:'Selecionar produto de estoque'}).getByRole('button',{name:/Refrigerante Fixture Normal/}).click();
+  await page.getByRole('button',{name:/Refrigerante Fixture Normal.*12 un em estoque físico/}).waitFor();
+  await page.screenshot({path:path.join(artifacts,'purchase-'+width+'.png'),fullPage:true});
   await page.goto(base+'/clientes/details?id=fixture-customer',{waitUntil:'domcontentloaded',timeout:120000});
   await page.getByRole('heading',{name:'Cliente Laboratório'}).waitFor();
   await page.getByRole('button',{name:/Ver todos os pedidos de Cliente Laboratório/}).click();
@@ -83,7 +111,7 @@ try{
   await page.getByRole('button',{name:'Descartar e sair'}).click();
   await page.waitForURL(u=>u.pathname!=='/entregas/nova');
   await ctx.close();
-  console.log('R85_BROWSER_PASS width='+width+' stock, customer relational link, focused form and draft guard');
+  console.log('R85_BROWSER_PASS width='+width+' stock compact panels, real filter drawer, supplier identity, physical stock, customer relational link, focused form and draft guard');
  }
 }finally{if(browser)await browser.close();server.kill('SIGTERM');fs.writeFileSync(path.join(artifacts,'next.log'),log);}
 })().catch(e=>{console.error(e);process.exitCode=1;});
