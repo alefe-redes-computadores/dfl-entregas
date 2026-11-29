@@ -47,12 +47,12 @@ export function manualPickupRecipientAccess(
   return off('pickup_scope_invalid');
 }
 
-export type ManualPickupReason = 'created' | 'ready';
+export type ManualPickupReason = 'created' | 'preparing' | 'ready' | 'completed';
 export type ManualPickupPlan =
   | { eligible: false; reason: string }
   | {
       eligible: true;
-      eventType: 'order.created' | 'order.ready';
+      eventType: 'order.created' | 'order.production' | 'order.ready' | 'order.pickup_completed';
       orderId: string;
       deliveryId: string;
       phone: string;
@@ -93,7 +93,7 @@ export function planManualPickup(input: {
   if (!/^dfl-[A-Za-z0-9-]{12,120}$/.test(d.id)) return {eligible: false, reason: 'invalid_delivery_id'};
   if (d.source_system === 'dfl_site' || text(d.external_order_id) || d.origin !== 'loja')
     return {eligible: false, reason: 'site_or_marketplace'};
-  if (d.fulfillment_mode !== 'pickup' || d.completed === true || d.operational_dismissed_at!=null || /cancel|reembols|devolv/.test(text(d.site_order_status).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()))
+  if (d.fulfillment_mode !== 'pickup' || (reason==='completed' ? d.completed!==true : d.completed===true) || d.operational_dismissed_at!=null || /cancel|reembols|devolv/.test(text(d.site_order_status).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()))
     return {eligible: false, reason: 'not_active_pickup'};
   if (d.notify_whatsapp !== true || d.manual_messaging_opt_in_v1 !== true)
     return {eligible: false, reason: 'no_explicit_consent'};
@@ -108,23 +108,35 @@ export function planManualPickup(input: {
   if (!phone) return {eligible: false, reason: 'invalid_phone'};
 
   const created = text(d.created_at || d.createdAt);
+  const preparing = text(d.preparation_started_at);
   const ready = text(d.pickup_ready_at);
-  const selected = reason === 'created' ? created : ready;
+  const completed = text(d.completed_at);
+  const field = reason==='created'?'created_at':reason==='preparing'?'preparation_started_at':reason==='ready'?'pickup_ready_at':'completed_at';
+  const selected = reason==='created'?created:reason==='preparing'?preparing:reason==='ready'?ready:completed;
   if (reason === 'created' && ready) return {eligible: false, reason: 'already_ready'};
-  if (reason === 'created' && (text(d.preparation_started_at)||text(d.preparation_ready_at))) return {eligible:false,reason:'already_preparing'};
+  if (reason === 'created' && (preparing||text(d.preparation_ready_at))) return {eligible:false,reason:'already_preparing'};
+  if (reason === 'preparing' && ready) return {eligible:false,reason:'already_ready'};
   if (!recent(selected, now, reason === 'created' ? 15 * 60_000 : 7 * 60_000))
     return {eligible: false, reason: 'stale_event'};
-  if (reason === 'ready' && created && Date.parse(ready) < Date.parse(created) - 30_000)
-    return {eligible: false, reason: 'time_order_invalid'};
-  const occurredAt = new Date(Date.parse(selected)).toISOString();
+  const selectedMs=Date.parse(selected),createdMs=Date.parse(created);
+  if(!Number.isFinite(createdMs)||selectedMs<createdMs-30_000)return {eligible:false,reason:'time_order_invalid'};
+  if(reason==='ready'&&preparing&&(!Number.isFinite(Date.parse(preparing))||Date.parse(preparing)>selectedMs))return {eligible:false,reason:'time_order_invalid'};
+  if(reason==='completed'&&(!Number.isFinite(Date.parse(ready))||Date.parse(ready)<createdMs-30_000||Date.parse(ready)>selectedMs||
+    (preparing&&(!Number.isFinite(Date.parse(preparing))||Date.parse(preparing)>Date.parse(ready)))))
+    return {eligible:false,reason:'completion_without_ready'};
+  const occurredAt = new Date(selectedMs).toISOString();
   const payload: Record<string, string | number | boolean | Array<{name: string; quantity: number}>> = {
     delivery_id: d.id,
     fulfillment_mode: 'pickup',
     manual_pickup_v1: true,
     manual_messaging_opt_in_v1: true,
     notify_whatsapp: true,
-    completed: false,
-    [reason === 'created' ? 'created_at' : 'pickup_ready_at']: occurredAt,
+    completed: reason==='completed',
+    // Cada nova etapa carrega evidência comercial, jamais horário inventado.
+    created_at:new Date(createdMs).toISOString(),
+    ...(preparing&&Number.isFinite(Date.parse(preparing))?{preparation_started_at:new Date(Date.parse(preparing)).toISOString()}:{}),
+    ...(ready&&Number.isFinite(Date.parse(ready))?{pickup_ready_at:new Date(Date.parse(ready)).toISOString()}:{}),
+    [field]: occurredAt,
   };
   // Worker 360 ja renderiza payload.items no recibo. Apenas pedidos manuais,
   // sem ecoar dados internos, telefones ou observacoes administrativas.
@@ -141,7 +153,7 @@ export function planManualPickup(input: {
 
   return {
     eligible: true,
-    eventType: reason === 'created' ? 'order.created' : 'order.ready',
+    eventType: reason==='created'?'order.created':reason==='preparing'?'order.production':reason==='ready'?'order.ready':'order.pickup_completed',
     orderId: `entregas:${d.id}`,
     deliveryId: d.id,
     occurredAt,
