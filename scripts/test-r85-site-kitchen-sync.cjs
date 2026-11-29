@@ -36,3 +36,23 @@ for(const [input,charge,tender] of [['50 (troco para 100)','50,00','100,00'],['5
 }
 const invalid=parse('50 (troco pra 10)');assert.equal(invalid.customerCharge,'50,00');assert.equal(invalid.changeFor,'');assert.equal(invalid.cashChangeReview,true);
 console.log('R85 Site kitchen/pickup identity, tracking and cash parser contracts OK; no external services.');
+
+const navSource=ts.transpileModule(read('lib/native/navigation.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+const navModule={exports:{}};
+new Function('module','exports',navSource)(navModule,navModule.exports);
+const {nativeBackTarget,operationalBackTarget,withOperationalReturnTo}=navModule.exports;
+const order=withOperationalReturnTo('/entregas/details?id=pedido1','/');
+assert.equal(nativeBackTarget('/entregas/details',order.split('?')[1]),'/');
+const customer=withOperationalReturnTo('/clientes/details?id=cliente1',order);
+assert.equal(operationalBackTarget('/clientes/details',customer.split('?')[1]),order);
+const metric=withOperationalReturnTo('/entregas?customer=cliente1&allDates=1&customerMetrics=1',customer);
+assert.equal(nativeBackTarget('/entregas',metric.split('?')[1]),customer);
+const filteredOrder=withOperationalReturnTo('/entregas/details?id=pedido2','/entregas?date=2026-11-29&customer=cliente1&customerMetrics=1&q=private');
+assert.equal(nativeBackTarget('/entregas/details',filteredOrder.split('?')[1]),'/entregas?date=2026-11-29&customer=cliente1&customerMetrics=1');
+for(const bad of ['//outside.test','/\\outside.test','https://outside.test','/api/admin','/entregas/details?id=pedido1','/clientes#secret']){
+ assert.equal(operationalBackTarget('/entregas/details',new URLSearchParams({id:'pedido1',returnTo:bad}).toString()),null,bad);
+}
+assert.equal(nativeBackTarget('/entregas/details','id=pedido1&date=2026-11-29'),'/entregas?date=2026-11-29');
+assert.match(read('app/clientes/details/page.tsx'),/customerMetrics=1/);
+assert.match(read('app/entregas/page.tsx'),/getCustomerStats\(selectedCustomer, deliveries\)\.deliveries/);
+console.log('R85 relational navigation and exact metric population OK.');
