@@ -281,7 +281,8 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
   };
 
   // ID e a autoridade; nome so e fallback para rotas legadas. Sem consultas remotas.
-  const motoboyObj = motoboys.find((m) => m.id === route.motoboy_id) || motoboys.find((m) => m.name === route.motoboy_name);
+  const legacyMotoboys=route.motoboy_id?[]:motoboys.filter(m=>m.name===route.motoboy_name);
+  const motoboyObj = route.motoboy_id?motoboys.find(m=>m.id===route.motoboy_id):legacyMotoboys.length===1?legacyMotoboys[0]:undefined;
   const ifoodConfirmationMode = motoboyObj?.ifood_confirmation_mode || 'store';
   const messageDetailMode = motoboyObj?.message_detail_mode === 'guided' ? 'guided' : 'compact';
   // Faturamento comercial, distinto de dinheiro a receber e do custo do motoboy.
