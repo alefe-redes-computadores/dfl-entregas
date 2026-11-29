@@ -10,7 +10,7 @@ import { RouteAccordion } from '@/components/home/RouteAccordion';
  * deliveries ou memória de inteligência. O accordion real só monta por ação
  * explícita e volta a liberar seus recursos quando o usuário recolhe.
  */
-export const LazyClosedRouteCard = memo(function LazyClosedRouteCard({ route }: { route: Route }) {
+export const LazyClosedRouteCard = memo(function LazyClosedRouteCard({ route, hideMotoboyActions=false }: { route: Route; hideMotoboyActions?: boolean }) {
   const [showDetails, setShowDetails] = useState(false);
 
   if (showDetails) {
@@ -24,7 +24,7 @@ export const LazyClosedRouteCard = memo(function LazyClosedRouteCard({ route }: 
         >
           <ChevronDown size={14} className="rotate-180" /> Recolher detalhes da {route.name}
         </button>
-        <RouteAccordion route={route} defaultOpen={true} />
+        <RouteAccordion route={route} defaultOpen={true} hideMotoboyActions={hideMotoboyActions} />
       </div>
     );
   }
