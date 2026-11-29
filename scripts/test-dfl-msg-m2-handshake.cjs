@@ -45,7 +45,7 @@ function load(file, dependencies, globals={}){
   },{filename:path.basename(file),timeout:2000});
   return exports;
 }
-const policy=load(path.join(project,'lib/integration/manualMessagingPolicy.ts'),{});
+const policy=load(path.join(project,'lib/integration/manualMessagingPolicy.ts'),{'../phone':load(path.join(project,'lib/phone.ts'),{})});
 const manual=load(path.join(project,'lib/integration/server/manualMessaging.ts'),{
   'server-only':{},'node:crypto':crypto,'./admin':{adminDb:database},
   '../manualMessagingPolicy':policy,
