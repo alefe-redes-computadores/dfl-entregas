@@ -39,7 +39,7 @@ for(const x of ['const allCandidates = useMemo(', 'const candidates = useMemo(',
 ok(!/\b(?:getDocs|onSnapshot|runTransaction|setDoc)\s*\(/.test(dup),'duplicados nao adicionam acesso remoto direto');
 const detail=read(files[4]);
 ok(detail.includes('const [historyLimit,setHistoryLimit]=useState(8)'), 'ficha inicia com historico compacto');
-ok(detail.includes('stats.deliveries.slice(0,historyLimit)')&&detail.includes('setHistoryLimit(value=>value+24)'), 'ficha preserva navegacao progressiva de pedidos');
+ok(detail.includes('stats.deliveries.slice(0,historyLimit)')&&detail.includes('const next=historyLimit+24;setHistoryLimit(next);writeVisualLimit(historyKey,next)')&&detail.includes('readVisualLimit(historyKey,8)'), 'ficha preserva navegacao progressiva de pedidos');
 ok(detail.includes("customer.origin==='keeta'?'Keeta':'Loja'"), 'ficha preserva identidade Keeta R299 P1');
 const pre=read('scripts/pre-apk.cjs');
 ok(pre.includes("'scripts/test-r299-clientes-p2.cjs'")&&pre.includes("'scripts/test-r299-core-p1.cjs'"),'PRE-APK inclui P1 e P2');
