@@ -10,7 +10,7 @@ permissions:
 jobs:
   search-and-regression:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -44,3 +44,7 @@ jobs:
         run: npx tsc --noEmit
       - name: Diff whitespace
         run: git diff --check origin/main...HEAD
+      - name: PRE-APK integral sem credenciais produtivas
+        env:
+          CI: 'true'
+        run: node scripts/pre-apk.cjs
