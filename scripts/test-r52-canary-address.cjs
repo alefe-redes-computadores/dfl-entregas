@@ -14,7 +14,7 @@ function load(path, env={}, extras='', supplied={}) {
   vm.runInNewContext(code,context,{filename:path});
   return exports;
 }
-const policy=load('lib/integration/manualMessagingPolicy.ts');
+const policy=load('lib/integration/manualMessagingPolicy.ts',{},'',{'../phone':load('lib/phone.ts')});
 const pilot='5534999999999';
 const env={DFL_MANUAL_OWNER_PILOT_ENABLED:'true',DFL_MANUAL_MESSAGING_SCOPE:'canary',DFL_MANUAL_MESSAGING_ENABLED:'true',DFL_MANUAL_MESSAGING_KILL_SWITCH:'false',DFL_MANUAL_NEXT_STOP_ENABLED:'true',DFL_MANUAL_NEXT_STOP_KILL_SWITCH:'false',DFL_MANUAL_NEXT_STOP_SCOPE:'canary',DFL_MESSAGING_PILOT_PHONE_E164:pilot};
 const time=new Date().toISOString();
