@@ -233,6 +233,7 @@ export default function ShoppingList() {
 
   const [busy, setBusy] = useState(false);
   const [leavePrompt, setLeavePrompt] = useState(false);
+  const leaveAction=useRef<(()=>void)|null>(null);
   const purchaseCommitted = useRef(false);
   const purchaseSubmitLock = useRef(false);
   const initializedSuggestions = useRef(new Set<string>());
@@ -470,23 +471,31 @@ export default function ShoppingList() {
     const nativeBack = (event: Event) => {
       if (purchaseCommitted.current || !Object.values(selected).some(Boolean)) return;
       event.preventDefault();
-      setLeavePrompt(true);
+      leaveAction.current=null;setLeavePrompt(true);
     };
     const leaving = (event: BeforeUnloadEvent) => {
       if (purchaseCommitted.current || !Object.values(selected).some(Boolean)) return;
       saveNow(); event.preventDefault(); event.returnValue = '';
     };
+    const onLeave=(event:Event)=>{
+      if(purchaseCommitted.current||(!busy&&!Object.values(selected).some(Boolean)))return;
+      const proceed=(event as CustomEvent<{proceed?:()=>void}>).detail?.proceed;
+      if(typeof proceed!=='function')return;
+      event.preventDefault();leaveAction.current=proceed;setLeavePrompt(true);
+    };
+    window.addEventListener('dfl:operational-leave-request',onLeave);
     window.addEventListener('dfl:native-back-request', nativeBack);
     window.addEventListener('beforeunload', leaving);
     window.addEventListener('pagehide', saveNow);
     document.addEventListener('visibilitychange', visibility);
     return () => {
+      window.removeEventListener('dfl:operational-leave-request',onLeave);
       window.removeEventListener('dfl:native-back-request', nativeBack);
       window.removeEventListener('beforeunload', leaving);
       window.removeEventListener('pagehide', saveNow);
       document.removeEventListener('visibilitychange', visibility);
     };
-  }, [selected, quantities, presentationIds]);
+  }, [selected, quantities, presentationIds, busy]);
 
   const create = async () => {
     if (busy || purchaseSubmitLock.current) return;
@@ -611,7 +620,7 @@ export default function ShoppingList() {
       </div>
       {/* R131_COBERTURA_DE_COMPRAS */}
       <StockPurchaseCoveragePanel products={products} committed={committedMap}/>
-      {leavePrompt && typeof document !== 'undefined' && createPortal(<div role="dialog" aria-modal="true" aria-label="Sair da compra" className="fixed inset-0 z-[170] flex max-h-[100dvh] items-end justify-center overflow-y-auto overscroll-contain bg-black/80 px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur-sm sm:items-center"><section className="w-full max-w-md max-h-[calc(100dvh-28px)] overflow-y-auto overscroll-contain rounded-[24px] border border-amber-500/25 bg-zinc-950 p-4 shadow-2xl"><p className="text-[10px] font-black uppercase tracking-[.14em] text-amber-400">Compra em andamento</p><h2 className="mt-2 font-heading text-lg font-black text-zinc-100">Deseja realmente sair?</h2><p className="mt-2 text-xs leading-relaxed text-zinc-400">Sua seleção, quantidades e embalagens serão preservadas no rascunho deste aparelho. Nenhuma compra será registrada sem sua confirmação.</p><div className="mt-5 grid grid-cols-2 gap-2"><button type="button" onClick={() => setLeavePrompt(false)} className="h-12 rounded-xl bg-emerald-500 font-black text-zinc-950">Continuar compra</button><button type="button" onClick={() => { setLeavePrompt(false); router.replace('/estoque'); }} disabled={busy} className="h-12 rounded-xl border border-zinc-700 bg-zinc-900 text-xs font-bold text-zinc-300 disabled:opacity-50">Sair e salvar</button></div></section></div>, document.body)}
+      {leavePrompt && typeof document !== 'undefined' && createPortal(<div role="dialog" aria-modal="true" aria-label="Sair da compra" className="fixed inset-0 z-[170] flex max-h-[100dvh] items-end justify-center overflow-y-auto overscroll-contain bg-black/80 px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur-sm sm:items-center"><section className="w-full max-w-md max-h-[calc(100dvh-28px)] overflow-y-auto overscroll-contain rounded-[24px] border border-amber-500/25 bg-zinc-950 p-4 shadow-2xl"><p className="text-[10px] font-black uppercase tracking-[.14em] text-amber-400">Compra em andamento</p><h2 className="mt-2 font-heading text-lg font-black text-zinc-100">Deseja realmente sair?</h2><p className="mt-2 text-xs leading-relaxed text-zinc-400">Sua seleção, quantidades e embalagens serão preservadas no rascunho deste aparelho. Nenhuma compra será registrada sem sua confirmação.</p><div className="mt-5 grid grid-cols-2 gap-2"><button type="button" onClick={() => {leaveAction.current=null;setLeavePrompt(false);}} className="h-12 rounded-xl bg-emerald-500 font-black text-zinc-950">Continuar compra</button><button type="button" onClick={() => { setLeavePrompt(false); const proceed=leaveAction.current;leaveAction.current=null;if(proceed)proceed();else router.replace('/estoque'); }} disabled={busy} className="h-12 rounded-xl border border-zinc-700 bg-zinc-900 text-xs font-bold text-zinc-300 disabled:opacity-50">Sair e salvar</button></div></section></div>, document.body)}
 
       <section className="mb-4 rounded-[24px] border border-amber-500/20 bg-amber-500/[.06] p-4">
         <div className="flex gap-3">
