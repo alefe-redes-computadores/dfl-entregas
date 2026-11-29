@@ -1,4 +1,5 @@
 'use client';
+import { operationalBackTarget } from '@/lib/native/navigation';
 
 import { useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -14,8 +15,7 @@ export default function NovaRotaPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const returnDate = searchParams.get('date') || '';
-  const requestedReturn = searchParams.get('returnTo') || '';
-  const safeReturnTo = requestedReturn.startsWith('/') && !requestedReturn.startsWith('//') ? requestedReturn : '';
+  const safeReturnTo = operationalBackTarget('/rotas/nova',searchParams.toString()) || '';
   const todayDateKey = dateKey(new Date());
   const historicalContext = Boolean(returnDate && returnDate !== todayDateKey);
   const routesReturn = historicalContext
