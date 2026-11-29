@@ -825,7 +825,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
           try {
             const point = await geocodeAddress(address);
             return { delivery, customer, point };
-          } catch (error) {
+          } catch {
             // Provider errors can contain destination text; never log those payloads.
             return { delivery, customer, point: null };
           }
@@ -894,8 +894,9 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
   const applyOptimizerOrder = async () => {
     if (optimizerLock.current||optimizerBusy||optimizerOrder.length < 2 || !optimizerOrigin||optimizerStale) return;
     if(circuitComparison&&circuitComparison.after>circuitComparison.before+0.01&&!acceptWorseCircuit)return;
-    const latest=useAppStore.getState().deliveries.filter(d=>d.route_id===route.id&&!d.completed&&!isCancelledSiteDelivery(d));
-    if(previewSignature(groupDeliveriesByStop(latest))!==optimizerSignature){toast.warning('A rota mudou. Refaça a prévia.');return;}
+    const latest=useAppStore.getState().deliveries.filter(d=>d.route_id===route.id&&!isCancelledSiteDelivery(d));
+    const latestGroups=groupDeliveriesByStop(latest).flatMap(g=>g.pending.length?[{...g,representative:g.pending[0],deliveries:g.pending,completed:[]}]:[]);
+    if(previewSignature(latestGroups)!==optimizerSignature){toast.warning('A rota mudou. Refaça a prévia.');return;}
     optimizerLock.current=true;
     setOptimizerBusy(true);
     const feedbackId = `dfl-optimizer-${route.id}`;
@@ -1416,7 +1417,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
 
                   let legDistance: string | null = null;
                   let storeDistance: string | null = null;
-                  if (optimizerOrigin && row.point) {
+                  if (optimizerOrigin && row.point && !optimizerStale) {
                     const previousPrecise = optimizerRows.slice(0, index).reverse().find((item) => item.point);
                     const from = previousPrecise?.point || optimizerOrigin;
                     legDistance = optimizerRoadMatrix ? formatDistance(optimizerRoadMatrix.distances[previousPrecise?optimizerRoadMatrix.ids.indexOf(previousPrecise.delivery.id)+1:0][optimizerRoadMatrix.ids.indexOf(row.delivery.id)+1]) : formatDistance(distanceMeters(from, row.point));
