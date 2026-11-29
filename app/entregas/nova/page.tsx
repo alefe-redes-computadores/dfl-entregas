@@ -865,7 +865,7 @@ const [routeId, setRouteId] = useState('');
       </section>
 
       {/* SELETOR DE ORIGEM COMERCIAL */}
-      <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/40 p-3"><div className="mb-3 px-1"><p className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-600">02 · Origem</p><p className="mt-1 text-sm font-black text-zinc-200">De onde veio o pedido?</p></div><div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-zinc-800 bg-zinc-950/45 p-1 min-[400px]:grid-cols-4">
+      <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/40 p-3"><div className="mb-3 px-1"><p className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-400">02 · Origem</p><p className="mt-1 text-sm font-black text-zinc-200">De onde veio o pedido?</p></div><div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-zinc-800 bg-zinc-950/45 p-1 min-[400px]:grid-cols-4">
         <button
           type="button"
           onClick={() => { marketplaceModeTouched.current = true; setOrigin('ifood'); setIsParserOpen(true); setFulfillmentMode(marketplaceModes?.ifood === 'platform' ? 'external_delivery' : 'delivery'); if (marketplaceModes?.ifood === 'platform') setRouteId(''); setFulfillmentOptionsOpen(false); }}
@@ -1132,7 +1132,7 @@ const [routeId, setRouteId] = useState('');
         )}
         {/* IDENTIFICADORES DO IFOOD */}
         {origin === 'ifood' && (
-          <section id="dfl-delivery-order" className="rounded-[24px] border border-red-500/15 bg-red-500/[.035] p-4 animate-in fade-in"><div className="mb-3"><p className="text-[10px] font-black uppercase tracking-[0.16em] text-red-400">04 · Identificadores iFood</p><p className="mt-1 text-[11px] text-zinc-600">Número do pedido, ID e código de confirmação.</p></div><div className="grid grid-cols-2 gap-3">
+          <section id="dfl-delivery-order" className="rounded-[24px] border border-red-500/15 bg-red-500/[.035] p-4 animate-in fade-in"><div className="mb-3"><p className="text-[10px] font-black uppercase tracking-[0.16em] text-red-400">{String(3 + Number(fulfillmentMode === 'delivery')).padStart(2, '0')} · Identificadores iFood</p><p className="mt-1 text-[11px] text-zinc-600">Número do pedido, ID e código de confirmação.</p></div><div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-1.5">
               <label className="text-xs font-bold text-emerald-400">Nº Pedido*</label>
               <input
@@ -1191,7 +1191,7 @@ const [routeId, setRouteId] = useState('');
 
         {origin === 'keeta' && (
           <section id="dfl-delivery-order" className="rounded-[24px] border border-violet-400/25 bg-violet-500/[.06] p-4 animate-in fade-in">
-            <p className="text-[10px] font-black uppercase tracking-widest text-violet-300">04 · Identificador Keeta</p>
+            <p className="text-[10px] font-black uppercase tracking-widest text-violet-300">{String(3 + Number(fulfillmentMode === 'delivery')).padStart(2, '0')} · Identificador Keeta</p>
             <p className="mt-1 text-[11px] text-zinc-400">Número comercial da Keeta, sem ID nem código de confirmação iFood.</p>
             <label className="mt-3 flex flex-col gap-1.5 text-[11px] font-bold text-zinc-200">Número do pedido*
               <input type="text" inputMode="text" autoCapitalize="characters" maxLength={40} value={orderId} onChange={event=>setOrderId(event.target.value.replace(/[^a-zA-Z0-9-]/g,'').slice(0,40))} placeholder="Ex.: K-12345" className="h-12 w-full rounded-xl border border-violet-400/40 bg-zinc-950/60 px-3 font-mono text-sm font-black text-zinc-100 outline-none focus:border-violet-400" required />
@@ -1205,7 +1205,7 @@ const [routeId, setRouteId] = useState('');
         )}
         {origin === 'food99' && (
           <section id="dfl-delivery-order" className="rounded-[24px] border border-amber-400/25 bg-amber-400/[.055] p-4 animate-in fade-in">
-            <div className="mb-3"><p className="text-[10px] font-black uppercase tracking-[0.16em] text-amber-300">04 · Identificador 99Food</p><p className="mt-1 text-[11px] text-zinc-500">Somente o número comercial de seis dígitos. Não existe código iFood.</p></div>
+            <div className="mb-3"><p className="text-[10px] font-black uppercase tracking-[0.16em] text-amber-300">{String(3 + Number(fulfillmentMode === 'delivery')).padStart(2, '0')} · Identificador 99Food</p><p className="mt-1 text-[11px] text-zinc-500">Somente o número comercial de seis dígitos. Não existe código iFood.</p></div>
             <label className="flex flex-col gap-1.5">
               <span className="text-xs font-bold text-amber-200">Nº do pedido*</span>
               <input type="text" inputMode="numeric" placeholder="Ex: 123456" maxLength={6} value={orderId} onChange={(event)=>setOrderId(event.target.value.replace(/\D/g,'').slice(0,6))} className={`h-12 rounded-xl border-2 bg-zinc-900/80 px-3 text-base font-black tracking-wider text-zinc-50 outline-none ${orderId.length===6?'border-emerald-500/50':'border-amber-400/45 focus:border-amber-300'}`} required />
@@ -1216,7 +1216,7 @@ const [routeId, setRouteId] = useState('');
 
         {/* CLIENTE E WHATSAPP */}
         <section className="flex flex-col gap-3 rounded-[24px] border border-zinc-800 bg-zinc-900/35 p-4">
-          <div><p className="text-[10px] font-black uppercase tracking-[0.16em] text-violet-400">05 · Cliente</p><p className="mt-1 text-sm font-black text-zinc-200">Contato e identificação</p></div>
+          <div><p className="text-[10px] font-black uppercase tracking-[0.16em] text-violet-400">{String(3 + Number(fulfillmentMode === 'delivery') + Number(origin !== 'loja')).padStart(2, '0')} · Cliente</p><p className="mt-1 text-sm font-black text-zinc-200">Contato e identificação</p></div>
           <CustomerAutocomplete
             value={activeCustomerName}
             onChange={(nextName) => {
@@ -1302,7 +1302,7 @@ const [routeId, setRouteId] = useState('');
         {/* ENDEREÇO E LINK MAPS */}
         <section id="dfl-delivery-address" className={`flex flex-col gap-3 rounded-[24px] border bg-zinc-900/35 p-4 transition-colors ${formIssue?.field === 'address' ? 'border-red-500/70 ring-1 ring-red-500/25' : 'border-zinc-800'}`}>
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.16em] text-sky-400">06 · Destino</p>
+            <p className="text-[10px] font-black uppercase tracking-[0.16em] text-sky-400">{String(4 + Number(fulfillmentMode === 'delivery') + Number(origin !== 'loja')).padStart(2, '0')} · Destino</p>
             <p className="mt-1 text-sm font-black text-zinc-200">Endereço da entrega</p>
           </div>
           <AddressAutocomplete
@@ -1361,7 +1361,7 @@ const [routeId, setRouteId] = useState('');
         {/* FINANCEIRO E PRODUTOS */}
         <section className="flex flex-col gap-4 rounded-[24px] border border-zinc-800 bg-zinc-900/35 p-4">
           <div id="dfl-delivery-value">
-            <p className="text-[10px] font-black uppercase tracking-[0.16em] text-emerald-400">07 · Financeiro</p>
+            <p className="text-[10px] font-black uppercase tracking-[0.16em] text-emerald-400">{String(4 + 2 * Number(fulfillmentMode === 'delivery') + Number(origin !== 'loja')).padStart(2, '0')} · Financeiro</p>
             <p className="mt-1 text-sm font-black text-zinc-200">Valor, pagamento e observações</p>
           </div>
           <div className="grid grid-cols-2 gap-3">
