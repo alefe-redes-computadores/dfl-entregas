@@ -50,8 +50,9 @@ ok(
   'cadastro manual também bloqueia pedido 99Food repetido no mesmo dia',
 );
 ok(
-  home.includes("'Entrega 99Food'") &&
-    home.includes('pela plataforma') &&
+  read('lib/delivery-presentation.ts').includes("'Entrega 99Food'") &&
+    read('lib/delivery-presentation.ts').includes('pela plataforma') &&
+    home.includes('platformDeliveryLabel(order)') &&
     !home.includes("isPlatform ? 'Balcão'"),
   'Home distingue entrega da plataforma de balcão e retirada',
 );
