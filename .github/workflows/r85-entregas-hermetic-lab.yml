@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -26,7 +26,14 @@ jobs:
           node scripts/test-r85-search-recent.cjs
           node scripts/test-r85-customer-history360.cjs
           node scripts/test-r245-search360-premium.cjs
+      - name: Cozinha, retirada, tracking e regressões
+        run: |
+          node scripts/test-r85-site-kitchen-sync.cjs
+          node scripts/test-r301-pickup-policy.cjs
+          node scripts/test-r301-pickup-server.cjs
+          node scripts/test-ent-r70-manual-tracking.cjs
+          node scripts/test-r76-p2-kitchen.cjs
       - name: TypeScript
         run: npx tsc --noEmit
       - name: Diff whitespace
-        run: git diff --check HEAD~1 HEAD
+        run: git diff --check origin/main...HEAD
