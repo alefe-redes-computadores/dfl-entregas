@@ -35,11 +35,12 @@ for (const route of ['/clientes','/equipe','/motoboys','/abastecimentos','/estoq
 ok(store.includes('onClick={toggleStore}') && store.includes('saveDayEditor') && store.includes('handleSaveAllSettings'), 'abertura, expediente e gravação intactos');
 ok(store.includes('configuredMarketplaceMode') && store.includes('mergeMarketplacePreference'), 'modos de entrega usam a autoridade já existente');
 ok(store.includes('Alterar aqui não reclassifica entregas, pagamentos ou acertos anteriores.'), 'regra de histórico e modalidades segue explícita');
-const technical = excerpt(more, 'Diagnósticos de comunicação', '      </details>');
-ok(technical.includes("router.push('/mais/mensageria')") && technical.includes('<MessageSquareText size={17}'), 'Mensageria técnica com ícone e destino');
-ok(technical.includes("router.push('/mais/acompanhamento')") && technical.includes('<ShieldCheck size={17}'), 'Acompanhamento técnico com ícone e destino');
+const technical = fs.readFileSync('app/mais/comunicacao/page.tsx','utf8');
+const intelligence = fs.readFileSync('app/mais/inteligencia/page.tsx','utf8');
+ok(more.includes("router.push('/mais/comunicacao')") && technical.includes("id:'mensagens',label:'Mensagens',icon:MessageSquareText") && technical.includes('<MensageriaDiagnosticPage/>'), 'Mensageria técnica com ícone e destino');
+ok(technical.includes("id:'acompanhamento',label:'Acompanhar',icon:ShieldCheck") && technical.includes('<AcompanhamentoAdminPage/>'), 'Acompanhamento técnico com ícone e destino');
 ok(more.includes('isDiagnosticsAdmin && <section') && more.includes('isSuperadminUid'), 'áreas técnicas continuam protegidas por permissão');
-ok(more.includes('legacyRadarOpen && <OperationalRadar />') && more.includes('aria-hidden="true" className="hidden"'), 'radar legado isolado como antes');
+ok(intelligence.includes('legacyRadarOpen && <OperationalRadar />') && intelligence.includes('aria-expanded={legacyRadarOpen}') && !more.includes('<OperationalRadar />'), 'radar legado isolado como antes');
 ok(more.includes("router.push('/mais/atualizacoes')") && more.includes("router.push('/mais/notificacoes')"), 'atualizações e notificações preservadas');
 ok(!/\b(?:onSnapshot|runTransaction|setDoc|updateDoc|sendWhatsapp)\s*\(/.test(support + technical), 'novos atalhos não criam ações de escrita nem envio');
 console.log(`R57_LUCIDE_OK: ${checks} garantias e 2 arquivos TSX sem erro de parse.`);
