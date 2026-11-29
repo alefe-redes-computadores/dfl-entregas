@@ -309,7 +309,7 @@ export function sameAddressPinAnchor(previous: string, next: string): boolean {
   const anchor=(value:string)=>{
     const street=value.split(/\s+-\s+/)[0].trim();
     if(!STREET_PREFIX.test(street)||!hasHouseNumber(street))return '';
-    const match=street.match(/^(.+?)(?:,\s*|\s)(\d{1,5}[A-Za-z]?)(?=\s*(?:$|,))/);
+    const match=street.match(/^([^,]+),\s*(\d{1,5}[A-Za-z]?)(?=\s*(?:$|,))/);
     return match?normalizeToken(match[1])+'|'+match[2].toLowerCase():'';
   };
   const left=anchor(a),right=anchor(b);
