@@ -371,14 +371,14 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
 
     // R82: eventos reais de cozinha independentes da rota e de seus eventos
     // de posicao. Mesmo id do kick dirigido (deduplicacao por event_id).
-    if (str(item.data.fulfillment_mode) === 'delivery' &&
+    if (['delivery','pickup'].includes(str(item.data.fulfillment_mode)) &&
         !bool(item.data.completed) && !routeStarted(route) &&
         !/cancel/i.test(str(item.data.site_order_status))) {
       const prepAt = str(item.data.preparation_started_at);
       const readyAt = str(item.data.preparation_ready_at);
       const kitchenStages: Array<{type:'delivery.kitchen_preparing'|'delivery.kitchen_ready';at:string}> = [];
       if (Number.isFinite(Date.parse(prepAt))) kitchenStages.push({type:'delivery.kitchen_preparing',at:prepAt});
-      if (Number.isFinite(Date.parse(readyAt))) kitchenStages.push({type:'delivery.kitchen_ready',at:readyAt});
+      if (str(item.data.fulfillment_mode) === 'delivery' && Number.isFinite(Date.parse(readyAt))) kitchenStages.push({type:'delivery.kitchen_ready',at:readyAt});
       for (const stage of kitchenStages) {
         const eventId = `evt-v1__${stage.type}__${encodeURIComponent(item.id)}__kitchen-${stableHash(stage.at)}`;
         candidates.push({ eventId, event: buildIntegrationEvent({
