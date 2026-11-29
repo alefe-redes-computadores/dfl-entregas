@@ -2,6 +2,7 @@
 
 import { type FormEvent, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { requestOperationalLeave, withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import { ArrowRight, Bike, Boxes, CheckCircle2, ChevronRight, Clock3, Inbox, PackageSearch, Search, ShieldCheck, Sparkles, Star, X } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { saoPauloDateKey } from '@/lib/reports/time';
@@ -57,7 +58,7 @@ export function GlobalAssistantPalette({ onClose }: { onClose: () => void }) {
       if (known) remember(known.id);
     }
     onClose();
-    router.push(href);
+    requestOperationalLeave(()=>router.push(withCurrentOperationalReturnTo(href)));
   };
   const runShortcut = (id: AssistantShortcutId) => {
     const item = assistantShortcutById(id);
