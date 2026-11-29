@@ -1,4 +1,5 @@
 'use client';
+import { ProfileAvatar } from '@/components/customers/ProfileAvatar';
 
 import { useEffect, useMemo, useState } from 'react';
 import { Bike, CheckCircle2, ChevronDown, UserRound, Users } from 'lucide-react';
@@ -39,14 +40,19 @@ export function ClosedRoutesSection({
   const moreCount = Math.min(10, Math.max(0, routes.length - visibleRoutes.length));
   const groups = useMemo(() => {
     const result = new Map<string, Route[]>();
+    const byName=new Map<string,Motoboy[]>();
+    for(const person of motoboys)byName.set(person.name,[...(byName.get(person.name)||[]),person]);
     for (const route of visibleRoutes) {
-      const current = result.get(route.motoboy_name) || [];
+      const candidates=byName.get(route.motoboy_name)||[];
+      const personId=route.motoboy_id || (candidates.length===1?candidates[0].id:'');
+      const groupKey=personId?'id:'+personId:'legacy:'+route.id;
+      const current = result.get(groupKey) || [];
       current.push(route);
-      result.set(route.motoboy_name, current);
+      result.set(groupKey, current);
     }
-    return Array.from(result.entries()).sort(([a], [b]) => a.localeCompare(b, 'pt-BR'));
-  }, [visibleRoutes]);
-  const motoboyByName = useMemo(() => new Map(motoboys.map(item => [item.name, item])), [motoboys]);
+    return Array.from(result.entries()).sort(([,a],[,b]) => a[0].motoboy_name.localeCompare(b[0].motoboy_name,'pt-BR'));
+  }, [visibleRoutes,motoboys]);
+  const motoboyById = useMemo(() => new Map(motoboys.map(item => [item.id, item])), [motoboys]);
   const showGroups = !motoboyFilter;
 
   return (
@@ -65,12 +71,12 @@ export function ClosedRoutesSection({
           </button>
         )}
       </header>
-      {showGroups ? groups.map(([name, groupedRoutes]) => {
-        const motoboy = motoboyByName.get(name);
-        const Icon = motoboy?.avatar?.includes('woman') ? UserRound : motoboy?.avatar?.includes('bike') ? Bike : Users;
+      {showGroups ? groups.map(([groupKey, groupedRoutes]) => {
+        const motoboy = groupKey.startsWith('id:')?motoboyById.get(groupKey.slice(3)):undefined;
+        const name=motoboy?.name||groupedRoutes[0].motoboy_name;
         return (
-          <div key={name} className="space-y-1.5">
-            <div className="flex items-center gap-1.5 px-1.5 text-zinc-500"><Icon size={13} /><span className="text-[10px] font-bold">{name}</span><span className="ml-auto text-[10px] tabular-nums">{groupedRoutes.length}{expanded ? '' : ' recente(s)'}</span></div>
+          <div key={groupKey} className="space-y-1.5">
+            <div className="flex items-center gap-1.5 px-1.5 text-zinc-500"><ProfileAvatar value={motoboy?.avatar} fallbackIcon="bike" fallbackTone="sky" size={13} className="grid h-5 w-5 shrink-0 place-items-center rounded-md"/><span className="text-[10px] font-bold">{name}</span><span className="ml-auto text-[10px] tabular-nums">{groupedRoutes.length}{expanded ? '' : ' recente(s)'}</span></div>
             {groupedRoutes.map(route => <LazyClosedRouteCard key={route.id} route={route} hideMotoboyActions={hideMotoboyActions} />)}
           </div>
         );
