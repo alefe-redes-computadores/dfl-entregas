@@ -80,3 +80,33 @@ const fixed=preview(origin,locked);
 ok(fixed[0].delivery.id==='a'&&fixed[1].delivery.id==='b'&&meters(origin,fixed)<=meters(origin,locked),'urgência e pin conservados sem piorar circuito');
 const incomplete=[...initial.slice(0,3),{delivery:{id:'missing'},point:null}];
 ok(meters(origin,incomplete)===null&&preview(origin,incomplete).map(x=>x.delivery.id).join()===incomplete.map(x=>x.delivery.id).join(),'coordenada ausente não inventa distância nem muda ordem');
+
+
+// R85 directed road distances: a shorter straight line is not evidence of a shorter road route.
+const {parseRoadMatrix,roadCircuitMeters,buildRoadRoutePreview}=routeExports;
+const roadIds=['a','b','c'];
+const distances=[[0,10,20,2],[2,0,100,2],[2,2,0,100],[100,2,2,0]];
+const payload={distance_units:'meters',sources_to_targets:distances.map((row,i)=>row.map((distance,j)=>({source_index:i,target_index:j,distance})))};
+const matrix=parseRoadMatrix(roadIds,payload);
+ok(matrix!==null,'matriz viária direcional válida');
+const roadStops=initial.slice(0,3);
+const roadBest=buildRoadRoutePreview(matrix,roadStops);
+ok(roadCircuitMeters(matrix,roadBest.map(s=>s.delivery.id))<roadCircuitMeters(matrix,roadIds),'usa malha direcional e inclui volta à origem');
+ok(roadCircuitMeters(matrix,['a','b','c'])===310,'soma ida, pernas e retorno');
+ok(roadCircuitMeters(matrix,['a','a','c'])===null,'não aceita duplicação de parada');
+ok(roadCircuitMeters(matrix,['a','b','unknown'])===null,'não aceita identidade desconhecida');
+const pinned=[roadStops[0],{...roadStops[1],delivery:{...roadStops[1].delivery,order_locked:true}},roadStops[2]];
+const pinnedBest=buildRoadRoutePreview(matrix,pinned);
+ok(pinnedBest[1].delivery.id==='b','pin de grupo não muda de posição');
+ok(roadCircuitMeters(matrix,pinnedBest.map(s=>s.delivery.id))<=roadCircuitMeters(matrix,roadIds),'sugestão com pin não piora o circuito');
+const bad=JSON.parse(JSON.stringify(payload));bad.sources_to_targets[1][2].distance=null;
+ok(parseRoadMatrix(roadIds,bad)===null,'trecho indisponível impede falsa comparação viária');
+bad.sources_to_targets[1][2].distance=10;bad.sources_to_targets[1][2].target_index=1;
+ok(parseRoadMatrix(roadIds,bad)===null,'índice de resposta incorreto é rejeitado');
+ok(parseRoadMatrix(roadIds,{...payload,distance_units:'miles'})===null,'não mistura unidades');
+ok(parseRoadMatrix(['a','a','c'],payload)===null,'não aceita parada duplicada');
+const accordion=read('components/home/RouteAccordion.tsx');
+ok(accordion.includes('fetchRoadMatrix(current.point,smartStops)')&&accordion.includes('optimizerRoadMatrix?roadCircuitMeters'),'UI compara a matriz realmente usada');
+ok(accordion.includes('previewSignature(latestGroups)!==optimizerSignature')&&accordion.includes('!acceptWorseCircuit'),'não aplica prévia desatualizada nem piora sem aceite');
+ok(accordion.includes('order_locked:g.locked,is_urgent:g.urgent'),'grupo físico respeita travas e urgência de todos os pedidos');
+console.log('R85 road matrix: validated directional fixture and preview integration');
