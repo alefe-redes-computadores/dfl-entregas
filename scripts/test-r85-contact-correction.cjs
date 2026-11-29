@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript');
 function load(path,deps={}){const m={exports:{}};const js=ts.transpileModule(fs.readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;new Function('require','module','exports',js)(id=>{if(Object.hasOwn(deps,id))return deps[id];throw Error('unexpected import '+id)},m,m.exports);return m.exports;}
-const policy=load('lib/integration/contactCorrectionPolicy.ts'),identity=load('lib/integration/identity.ts'),contracts=load('lib/integration/contracts.ts');
+const policy=load('lib/integration/contactCorrectionPolicy.ts',{'../phone':load('lib/phone.ts')}),identity=load('lib/integration/identity.ts'),contracts=load('lib/integration/contracts.ts');
 const docs=new Map(),writes=[];
 const db={collection:name=>({doc:id=>({path:name+'/'+id})}),runTransaction:async fn=>{const staged=[];const res=await fn({get:async r=>({exists:docs.has(r.path),data:()=>structuredClone(docs.get(r.path))}),update:(r,v)=>staged.push(['update',r.path,v]),create:(r,v)=>staged.push(['create',r.path,v])});for(const [op,p] of staged){if(op==='create'&&docs.has(p))throw Error('duplicate');}for(const [op,p,v] of staged){docs.set(p,op==='update'?{...docs.get(p),...v}:v);writes.push([op,p]);}return res;}};
 const siteDeliveryId=id=>'site-order-v1__'+encodeURIComponent(id.trim());
