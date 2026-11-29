@@ -54,6 +54,11 @@ for(const patch of [{preparation_started_at:at},{pickup_ready_at:at},{operationa
  assert(!pickup.planManualPickup({delivery:{...p,...patch},reason:'created',now}).eligible,JSON.stringify(patch));
 }
 assert(pickup.planManualPickup({delivery:{...p,pickup_ready_at:at},reason:'ready',now}).eligible,'valid ready unchanged');
+const prep=pickup.planManualPickup({delivery:{...p,preparation_started_at:at},reason:'preparing',now});assert(prep.eligible);assert.equal(prep.eventType,'order.production');
+const final={...p,pickup_ready_at:at,completed:true,completed_at:at};
+const completed=pickup.planManualPickup({delivery:final,reason:'completed',now});assert(completed.eligible);assert.equal(completed.eventType,'order.pickup_completed');assert.equal(completed.payload.completed,true);
+for(const patch of [{completed:false},{pickup_ready_at:undefined},{pickup_ready_at:new Date(now+1000).toISOString()},{site_order_status:'Cancelado'},{origin:'keeta'},{completed_at:new Date(now-8*60000).toISOString()}])assert(!pickup.planManualPickup({delivery:{...final,...patch},reason:'completed',now}).eligible,JSON.stringify(patch));
+assert(!pickup.planManualPickup({delivery:{...p,pickup_ready_at:at,preparation_started_at:at},reason:'preparing',now}).eligible);
 const kitchen=load('lib/integration/r76KitchenPolicy.ts',{'./manualMessagingPolicy':manual});
 const recovery=load('lib/integration/manualNoticeRecovery.ts',{'./manualMessagingPolicy':manual,'./manualPickupPolicy':pickup,'./r76KitchenPolicy':kitchen});
 const pending={...base,notify_whatsapp:false,manual_messaging_opt_in_v1:false,route_id:'fixture-route',created_at:new Date(now-60000).toISOString()};
@@ -64,7 +69,7 @@ assert.equal(recover({preparation_started_at:at}),'preparing');
 assert.equal(recover({preparation_started_at:pending.created_at,preparation_ready_at:at}),'ready');
 assert.equal(recover({fulfillment_mode:'pickup',route_id:'',pickup_ready_at:at}),'pickup_ready');
 assert.equal(recover({fulfillment_mode:'pickup',route_id:''}),'created');
-assert.equal(recover({fulfillment_mode:'pickup',route_id:'',preparation_started_at:at}),null,'no obsolete initial pickup notice');
+assert.equal(recover({fulfillment_mode:'pickup',route_id:'',preparation_started_at:at}),'preparing','current pickup preparation, never obsolete initial notice');
 assert.equal(recover({preparation_ready_at:at}),null,'no fabricated preparation');
 assert.equal(recover({preparation_started_at:new Date(now-8*60000).toISOString(),created_at:new Date(now-9*60000).toISOString()}),null,'stale prep');
 assert.equal(recover({}, {...route,started_at:at}),null,'departed route');
