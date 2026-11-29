@@ -63,10 +63,13 @@ try{
   assert.equal(await page.getByRole('button',{name:'Abrir perfil'}).count(),0);
   const input=page.getByPlaceholder(/WhatsApp/).first();
   await input.fill('34999990000');
+  const before=(await input.inputValue()).replace(/\D/g,'');
+  assert.equal(before,'34999990000','phone must be retained immediately after typing');
   await page.getByRole('button',{name:'Voltar aos pedidos'}).click();
   await page.getByRole('dialog',{name:'Pedido não salvo'}).waitFor();
   await page.getByRole('button',{name:'Continuar editando'}).click();
-  assert((await input.inputValue()).replace(/\D/g,'')==='34999990000');
+  await page.getByRole('dialog',{name:'Pedido não salvo'}).waitFor({state:'hidden'});
+  assert.equal((await input.inputValue()).replace(/\D/g,''),before,'guard cancellation must preserve the phone');
   await page.screenshot({path:path.join(artifacts,'form-'+width+'.png'),fullPage:true});
   await page.getByRole('button',{name:'Voltar aos pedidos'}).click();
   await page.getByRole('button',{name:'Descartar e sair'}).click();
