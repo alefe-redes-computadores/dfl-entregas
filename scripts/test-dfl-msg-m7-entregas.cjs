@@ -7,7 +7,7 @@ const env={DFL_MANUAL_MESSAGING_ENABLED:'true',DFL_MANUAL_MESSAGING_SCOPE:'canar
 let calls=[];
 const db={collection:(name)=>{assert.equal(name,'deliveries');return {doc:(id)=>({get:async()=>({exists:true,id,data:()=>record})})}}};
 function load(name,dependencies){const exports={};vm.runInNewContext(input(name),{exports,require:(n)=>{if(n in dependencies)return dependencies[n];throw Error('Unexpected module '+n)},process:{env},console,Date,URL,AbortController,setTimeout,clearTimeout,fetch:async(url,opts)=>{calls.push({url,opts});return {ok:true,status:200,json:async()=>({ok:true,queued:true})}},Buffer,Math,Number,RegExp,JSON,Set},{timeout:3500});return exports;}
-const policy=load('lib/integration/manualMessagingPolicy.ts',{});
+const policy=load('lib/integration/manualMessagingPolicy.ts',{'../phone':load('lib/phone.ts',{})});
 const bridge=load('lib/integration/server/manualMessaging.ts',{'server-only':{},'node:crypto':crypto,'./admin':{adminDb:db},'../manualMessagingPolicy':policy});
 (async()=>{let n=0,r;
 r=await bridge.notifyNewManualDelivery(record.id);assert.equal(r.status,'queued');assert.equal(calls.length,1);n+=2;
