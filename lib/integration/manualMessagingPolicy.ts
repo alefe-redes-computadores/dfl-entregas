@@ -6,6 +6,7 @@ export type ManualMessageReason = 'created' | 'route_started' | 'delivery_comple
 export type ManualMessageType = 'order.created' | 'delivery.started' | 'delivery.completed';
 export type ManualDeliveryRecord = {
   id: string;
+  route_id?: unknown;
   logistics_provider?: unknown; operational_dismissed_at?: unknown; site_order_status?: unknown;
   source_system?: unknown; external_order_id?: unknown; origin?: unknown; notify_whatsapp?: unknown;
   phone?: unknown; customer_name?: unknown; owner_order_context?: unknown; manual_messaging_opt_in_v1?: unknown;
@@ -49,7 +50,7 @@ export function planManualMessage(input: {
   if (!phone) return { eligible: false, reason: 'phone_missing_or_invalid' };
   const eventType: ManualMessageType = input.reason === 'created' ? 'order.created' : input.reason === 'route_started' ? 'delivery.started' : 'delivery.completed';
   if (input.reason === 'created') {
-    if (d.completed === true || asText(d.preparation_started_at) || asText(d.preparation_ready_at) || asText(d.pickup_ready_at) || !recent(d.created_at || d.createdAt, now, 15 * 60_000)) return {eligible:false,reason:'creation_not_current'};
+    if (d.completed === true || (route && (route.status==='fechada'||asText(route.started_at)||asText(route.departure_time))) || asText(d.preparation_started_at) || asText(d.preparation_ready_at) || asText(d.pickup_ready_at) || !recent(d.created_at || d.createdAt, now, 15 * 60_000)) return {eligible:false,reason:'creation_not_current'};
   } else if (input.reason === 'route_started') {
     if (d.completed === true || !route || route.status === 'fechada' || !recent(route.started_at || route.departure_time,now,20*60_000)) return {eligible:false,reason:'route_not_recently_started'};
   } else if (d.completed !== true || !recent(d.completed_at,now,20*60_000)) {
