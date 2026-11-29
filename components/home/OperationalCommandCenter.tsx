@@ -23,6 +23,7 @@ import { homeActionQueue } from '@/lib/operation/home-action-queue';
 import { RouteCashPulse } from '@/components/home/RouteCashPulse';
 import { OperationReadiness } from '@/components/home/OperationReadiness';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
+import { manualOrderNoticeEligible } from '@/lib/integration/manualMessagingPolicy';
 import { isDeliveryFulfillment } from '@/lib/delivery-mode';
 import { Inbox } from 'lucide-react';
 
@@ -142,6 +143,7 @@ export function OperationalCommandCenter({
   const [showSettlementQueue, setShowSettlementQueue] = useState(false);
   const cashPulseRoutes = useMemo(() => routes.filter((route) => route.status === 'aberta'), [routes]);
 
+  const missingNoticeConsent=deliveries.filter(d=>!d.completed&&!d.operational_dismissed_at&&!isCancelledSiteDelivery(d)&&d.source_system!=='dfl_site'&&!d.external_order_id&&!d.developer_test&&!d.owner_order_context&&!d.exclude_from_reports&&(d.notify_whatsapp!==true||d.manual_messaging_opt_in_v1!==true)&&manualOrderNoticeEligible({phone:d.phone||'',origin:d.origin||'',fulfillmentMode:d.fulfillment_mode||''}));
   const rows = [
     {
       key: 'site-inbox',
@@ -229,6 +231,16 @@ export function OperationalCommandCenter({
       priority: 80,
     },
     {
+      key: 'notice-consent',
+      label: 'Contato existente · avisos desativados',
+      description: 'Opcional. Confira o consentimento individual; nenhum disparo automático.',
+      count: missingNoticeConsent.length,
+      href: deliveryActionHref(missingNoticeConsent[0]),
+      icon: AlertTriangle,
+      tone: 'sky',
+      priority: 20,
+    },
+    {
       key: 'location',
       label: 'Revisar endereço sem número',
       description: `${deliveryHint(addressOnly[0])} · falta número e localização válida`,
@@ -247,6 +259,7 @@ export function OperationalCommandCenter({
     'broken-route-link': corruptLinks,
     'address': noAddress,
     'location': addressOnly,
+    'notice-consent': missingNoticeConsent,
     'ifood-code': pending.filter((item) =>
       item.origin === 'ifood' && Boolean(item.route_id) &&
       !selfConfirmRouteIds.has(String(item.route_id || '')) &&
@@ -269,15 +282,6 @@ export function OperationalCommandCenter({
       <section aria-label="Prontidão e dinheiro nas rotas" className="space-y-2.5">
         <OperationReadiness routes={routes} deliveries={deliveries} pendingSettlements={settlementTasks.length} pendingSiteOrders={siteInbox.total} />
         <RouteCashPulse routes={cashPulseRoutes} deliveries={deliveries} />
-        <div className="rounded-[18px] border border-emerald-500/15 bg-emerald-500/[0.035] px-3.5 py-3">
-          <div className="flex items-center gap-3">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-500/10 text-emerald-400"><CheckCircle2 size={16} /></span>
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-black text-zinc-200">Operação dentro do padrão</p>
-              <p className="mt-0.5 text-[10px] text-zinc-500">Nenhuma ação operacional importante detectada agora.</p>
-            </div>
-          </div>
-        </div>
       </section>
     );
   }
