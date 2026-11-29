@@ -45,8 +45,17 @@ export function withOperationalReturnTo(href: string, origin: string): string {
   return url.pathname + url.search;
 }
 
-export function withCurrentOperationalReturnTo(href: string): string {
-  return typeof window === 'undefined' ? href : withOperationalReturnTo(href, window.location.pathname + window.location.search);
+export function withCurrentOperationalReturnTo(href: string, captureScroll=false): string {
+  if(typeof window==='undefined')return href;
+  const origin=window.location.pathname+window.location.search;
+  const target=withOperationalReturnTo(href,origin);
+  // Só o evento de navegação pode capturar a saída. Uma leitura/renderização
+  // de href não sobrescreve a posição de retorno.
+  if(captureScroll&&target!==href){
+    const key='dfl:r85:departure-scroll:'+window.location.pathname+(window.location.search?('?'+new URLSearchParams(window.location.search).toString()):'');
+    try{window.sessionStorage.setItem(key,String(Math.round(window.scrollY)));}catch{/* opcional */}
+  }
+  return target;
 }
 
 function withParams(
