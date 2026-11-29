@@ -4,6 +4,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminAuth, adminDb } from '@/lib/integration/server/admin';
 import { isSuperadminUid } from '@/lib/access/roles';
+import { isSiteDeliveryId, siteDeliveryId } from '@/lib/integration/site-order';
 import { reconcileReverseTrackingOutbox } from '@/lib/integration/server/reverseReconciler';
 import { drainReverseIntegrationEventIds } from '@/lib/integration/server/reverseRelay';
 
@@ -35,13 +36,13 @@ export async function POST(req:NextRequest){
  let deliveryId='',stage:'ready'|'completed';
  try{
   const raw=await req.text();
-  if(raw.length>256) return result(req,{ok:false,status:'review_required',reason:'too_large'},413);
+  if(raw.length>4096) return result(req,{ok:false,status:'review_required',reason:'too_large'},413);
   const data:unknown=JSON.parse(raw);
   if(!data||typeof data!=='object'||Array.isArray(data))throw Error('body');
   const parsed=data as Record<string,unknown>,keys=Object.keys(parsed);
   if(keys.length!==2||!keys.every(x=>x==='deliveryId'||x==='stage'))throw Error('shape');
   deliveryId=str(parsed.deliveryId);
-  if(!/^dfl-[A-Za-z0-9-]{12,120}$/.test(deliveryId)||
+  if(!isSiteDeliveryId(deliveryId)||
      (parsed.stage!=='ready'&&parsed.stage!=='completed'))throw Error('fields');
   stage=parsed.stage;
  }catch{return result(req,{ok:false,status:'review_required',reason:'invalid_request'},422);}
@@ -52,7 +53,7 @@ export async function POST(req:NextRequest){
   if(!snapshot.exists)return result(req,{ok:false,status:'skipped',reason:'not_found'},404);
   const delivery=snapshot.data()||{};
   if(delivery.source_system!=='dfl_site'||delivery.fulfillment_mode!=='pickup'||
-     !str(delivery.external_order_id)||
+     !str(delivery.external_order_id)||siteDeliveryId(str(delivery.external_order_id))!==deliveryId||
      /cancel/.test(str(delivery.site_order_status).toLowerCase()))
     return result(req,{ok:false,status:'skipped',reason:'not_site_pickup'},409);
   if(stage==='ready' && (!str(delivery.pickup_ready_at)||delivery.completed===true))
