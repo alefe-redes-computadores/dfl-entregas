@@ -1,5 +1,6 @@
 // DFL V111 R51 — cards leves; histórico completo e autoridade de vínculo preservados.
 'use client';
+import { ProfileAvatar } from '@/components/customers/ProfileAvatar';
 
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -56,7 +57,7 @@ export default function MotoboysPage() {
         <div key={motoboy.id} className="overflow-hidden rounded-[20px] border border-zinc-800/90 bg-zinc-900/50">
         <button type="button" onClick={() => router.push(`/motoboys/details?id=${encodeURIComponent(motoboy.id)}`)} className="w-full p-3.5 text-left transition-transform active:scale-[.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400">
           <div className="flex items-center gap-3">
-            <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${motoboy.active ? 'bg-emerald-500/10 text-emerald-400' : 'bg-zinc-800 text-zinc-500'}`}><Bike size={19} /></div>
+            <ProfileAvatar value={motoboy.avatar} fallbackIcon="bike" inactive={!motoboy.active} className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl"/>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5">
                 <p className={`max-w-full truncate text-sm font-bold ${motoboy.active ? 'text-zinc-100' : 'text-zinc-400'}`}>{motoboy.name}</p>
