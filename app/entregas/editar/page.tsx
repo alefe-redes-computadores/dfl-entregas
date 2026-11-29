@@ -671,8 +671,11 @@ const [routeId, setRouteId] = useState('');
           ? currentDelivery.customer_id
           : undefined;
 
-      let customerId: string | undefined = linkedCustomerId;
-      if (customerName.trim()) {
+      const siteOwned=currentDelivery?.source_system==='dfl_site';
+      // A edição logística de um pedido do Site nunca cria, funde ou reassocia
+      // o Customer externo. Contato local fica no pedido até correção auditada no Site.
+      let customerId: string | undefined = siteOwned ? currentDelivery?.customer_id : linkedCustomerId;
+      if (!siteOwned && customerName.trim()) {
         customerId = await findOrCreateCustomer(customerName, {
           address: customerAddress || undefined,
           phone: rawPhone || undefined,
@@ -690,7 +693,7 @@ const [routeId, setRouteId] = useState('');
         fulfillment_mode: fulfillmentMode,
         logistics_provider: fulfillmentMode === 'delivery' ? 'dfl' : fulfillmentMode === 'external_delivery' ? (origin === 'keeta' ? 'keeta' : origin === 'food99' ? 'food99' : origin === 'ifood' ? 'ifood' : 'dfl') : 'customer',
         origin,
-        order_id: origin === 'ifood' || origin === 'food99' || origin === 'keeta' ? (orderId || undefined) : undefined,
+        order_id: siteOwned ? currentDelivery?.order_id : origin === 'ifood' || origin === 'food99' || origin === 'keeta' ? (orderId || undefined) : undefined,
         ifood_id: origin === 'ifood' ? (ifoodId || undefined) : undefined,
         confirmation_code: origin === 'ifood' ? (confirmationCode || undefined) : undefined,
         // Nunca apaga um vínculo existente só porque o nome não foi resolvido.
@@ -1189,7 +1192,7 @@ const [routeId, setRouteId] = useState('');
                 </button>}
             </div>
             {currentDelivery?.source_system==='dfl_site' && normalizeBrazilPhone(phone).length>=10 &&
-              <p className="text-[11px] text-sky-300">Pedido do Site: consentimento e mensagens geridos pelo Site.</p>}
+              <p className="text-[11px] text-sky-300">Pedido do Site: alterações de contato aqui são operacionais. O cadastro vinculado e o destinatário das mensagens continuam sob autoridade do Site.</p>}
             {currentDelivery?.source_system!=='dfl_site' && normalizeBrazilPhone(phone).length>=10 && notifyWhatsapp &&
               <button type="button" onClick={()=>setR74ConsentKey(r74ConsentConfirmed?'':currentR74ConsentKey)}
                 className={`flex min-h-10 items-center gap-2 rounded-xl border px-3 text-left text-[11px] font-bold ${r74ConsentConfirmed?'border-emerald-500/40 bg-emerald-500/[.08] text-emerald-200':'border-amber-500/30 bg-amber-500/[.06] text-amber-200'}`}>
