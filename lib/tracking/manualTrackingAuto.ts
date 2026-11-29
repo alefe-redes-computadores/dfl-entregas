@@ -7,6 +7,8 @@ import 'server-only';
 import { createHash, createHmac } from 'node:crypto';
 import { adminDb } from '@/lib/integration/server/admin';
 import { planManualMessage, type ManualDeliveryRecord } from '@/lib/integration/manualMessagingPolicy';
+import { planManualPickup, manualPickupRecipientAccess } from '@/lib/integration/manualPickupPolicy';
+import type { Delivery } from '@/types';
 import { canonicalOrderKey, mayIssueNewTrackingGrant } from '@/lib/tracking/gate1/core';
 import { capabilities, belongsToTenant, canAccessCustomer, confirmedDelivery,
   confirmInternalDelivery, issueGrant } from '@/lib/tracking/gate1/storage';
@@ -56,8 +58,14 @@ export async function sendManualTrackingInitial(deliveryId:string,ownerUid:strin
   const delivery={...snap.data,id:deliveryId} as ManualDeliveryRecord;
   if(!c.eligible_origins.includes(orderOrigin(delivery.origin)))
     return {status:'off',reason:'origin_capability_not_certified'};
-  const plan=planManualMessage({delivery,reason:'created'});
+  // Retirada uses its own existing eligibility/consent policy, never a fake delivery.
+  const pickup=delivery.fulfillment_mode==='pickup';
+  const plan=pickup
+    ? planManualPickup({delivery:{...snap.data,id:deliveryId} as Delivery,reason:'created',now:Date.now()})
+    : planManualMessage({delivery,reason:'created'});
   if(!plan.eligible)return {status:'skipped',reason:plan.reason};
+  if(pickup && !manualPickupRecipientAccess(process.env,plan.phone).allowed)
+    return {status:'off',reason:'pickup_recipient_not_authorized'};
   const createdAt=Date.parse(String(delivery.created_at||delivery.createdAt||''));
   const activatedAt=Date.parse(process.env.DFL_MANUAL_MESSAGING_ACTIVATED_AT||'');
   if(!Number.isFinite(activatedAt)||!Number.isFinite(createdAt)||createdAt<activatedAt)
