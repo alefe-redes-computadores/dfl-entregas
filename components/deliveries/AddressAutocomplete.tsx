@@ -133,13 +133,12 @@ export function AddressAutocomplete({
       const mapsMatch = text.match(GOOGLE_MAPS_URL);
 
       if (mapsMatch && onMapsLinkDetected) {
-        onMapsLinkDetected(mapsMatch[0]);
-
         const withoutLink = normalizeInput(
           text.replace(mapsMatch[0], ''),
         );
 
         if (withoutLink) onChange(withoutLink);
+        onMapsLinkDetected(mapsMatch[0]);
 
         toast.success('Link do Maps identificado', {
           description: 'A referência foi vinculada à entrega.',
