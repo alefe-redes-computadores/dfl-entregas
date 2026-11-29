@@ -22,7 +22,7 @@ const examples = [
   { id: 'inbox-open' as const, text: 'Caixa de Entrada', icon: Inbox },
 ];
 
-export function OperationalAssistant({ dayDeliveries, dateKey }: { dayDeliveries: readonly Delivery[]; dateKey: string }) {
+export function OperationalAssistant({ dayDeliveries, dateKey, insightsOnly=false }: { dayDeliveries: readonly Delivery[]; dateKey: string; insightsOnly?:boolean }) {
   const router = useRouter();
   const deliveries = useAppStore(s => s.deliveries);
   const customers = useAppStore(s => s.customers);
@@ -42,7 +42,7 @@ export function OperationalAssistant({ dayDeliveries, dateKey }: { dayDeliveries
   const [typedHint, setTypedHint] = useState('Pedido, motoboy, bacon, rota...');
   // O texto só é animado enquanto o campo está vazio, visível e sem foco.
   useEffect(() => {
-    if (focused || value || typeof window === 'undefined') return;
+    if (insightsOnly || focused || value || typeof window === 'undefined') return;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
     if (reduce.matches) { setTypedHint('Pedido, motoboy, bacon, rota...'); return; }
     const hints = ['Buscar um pedido...', 'Mostrar rotas em montagem...', 'Encontrar bacon no estoque...', 'Ver compras pendentes...', 'Consultar um cliente...', 'Localizar um motoboy...'];
@@ -58,7 +58,7 @@ export function OperationalAssistant({ dayDeliveries, dateKey }: { dayDeliveries
       setTypedHint(target.slice(0, length));
     }, 115);
     return () => window.clearInterval(timer);
-  }, [focused, value]);
+  }, [focused, value, insightsOnly]);
   const deferred = useDeferredValue(value.trim());
   const suggestions = useMemo(() => parseAssistantTimeIntent(deferred) ? [] : assistantDestinations(deferred, dateKey), [deferred, dateKey]);
   const found = useMemo(() => privacy ? [] : searchAssistantSnapshotPremium(deferred, { deliveries, customers, routes, products, motoboys }, 40), [deferred, deliveries, customers, routes, products, motoboys, privacy]);
@@ -109,6 +109,12 @@ export function OperationalAssistant({ dayDeliveries, dateKey }: { dayDeliveries
     else if (!parseAssistantTimeIntent(typed)) goTo(`/entregas?date=${encodeURIComponent(dateKey)}&q=${encodeURIComponent(typed)}`);
   };
 
+  // Home conserva os insights; pesquisa e favoritos possuem a entrada única do cabeçalho.
+  if(insightsOnly)return insight ? <section aria-label="Insight operacional" className="flex items-start gap-2 rounded-xl border border-amber-500/15 bg-amber-500/[.045] p-3">
+    <Sparkles size={15} className="mt-0.5 shrink-0 text-amber-300"/>
+    <div className="min-w-0 flex-1"><p className="text-[10px] font-black uppercase tracking-wide text-amber-300">Atenção operacional</p><p className="mt-1 text-[11px] leading-relaxed text-zinc-300">{insight.text}</p><button type="button" onClick={()=>router.push(insight.href)} className="mt-1.5 min-h-9 text-[11px] font-black text-amber-300">{insight.action}</button></div>
+    <button type="button" onClick={()=>hideForToday(insight.id)} aria-label="Dispensar sugestão de hoje" className="grid h-9 w-9 shrink-0 place-items-center text-zinc-500"><X size={15}/></button>
+  </section>:null;
   return (
     <section aria-label="DFL Assistente Operacional" className="dfl-assistant-premium overflow-hidden rounded-[22px] border border-amber-500/15 bg-gradient-to-r from-zinc-900/90 to-zinc-950 p-3 shadow-[0_6px_24px_rgba(0,0,0,0.12)]">
       <div className="mb-2 flex items-center gap-2.5">
