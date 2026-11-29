@@ -45,7 +45,8 @@ try{
  for(const width of [320,390]){
   const ctx=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,serviceWorkers:'block',timezoneId:'America/Sao_Paulo'});
   await ctx.route('**/*',route=>{const u=new URL(route.request().url());return u.origin===base?route.continue():route.abort('blockedbyclient')});
-  const page=await ctx.newPage();page.setDefaultTimeout(45000);
+  const page=await ctx.newPage();page.setDefaultTimeout(25000);
+  page.on('pageerror',error=>console.error('R85_BROWSER_PAGE_ERROR',error.message));
   await page.goto(base+'/estoque',{waitUntil:'domcontentloaded',timeout:120000});
   const operations=page.getByRole('button',{name:/Planejamento e conferência/});
   await operations.waitFor();
@@ -62,10 +63,10 @@ try{
   const filters=page.getByRole('region',{name:'Filtros do estoque'});
   await filters.waitFor();
   await filters.getByRole('button',{name:/Zerado/}).click();
-  await filters.getByRole('button',{name:/Ver 1 produtos/}).click();
+  await filters.getByRole('button',{name:/Ver 1 produto/}).click();
   await page.getByText(/Filtro ativo: Zerado · 1 produto/).waitFor();
   assert.equal(await page.getByText('Radar de reposição',{exact:true}).count(),0);
-  await page.getByRole('region',{name:'Produtos do estoque'}).getByRole('button',{name:'Limpar',exact:true}).click();
+  await page.getByRole('region',{name:'Produtos do estoque'}).getByRole('button',{name:'Limpar filtros',exact:true}).click();
   await page.getByRole('button',{name:/Zerados/}).click();
   await page.getByText(/Filtro ativo: Zerado · 1 produto/).waitFor();
   const products=page.getByRole('region',{name:'Produtos do estoque'});
@@ -74,7 +75,14 @@ try{
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Horizontal overflow in stock');
   await page.screenshot({path:path.join(artifacts,'stock-'+width+'.png'),fullPage:true});
   await page.goto(base+'/abastecimentos/novo',{waitUntil:'domcontentloaded',timeout:120000});
-  await page.getByRole('button',{name:/Selecionar fornecedor/}).click();
+  try {
+    await page.getByRole('heading',{name:'Nova compra'}).waitFor();
+    const supplierPicker=page.locator('button').filter({has:page.locator('[data-supplier-icon]')});
+    await supplierPicker.click();
+  } catch(error) {
+    await page.screenshot({path:path.join(artifacts,'purchase-failure-'+width+'.png'),fullPage:true});
+    console.error('R85_PURCHASE_FAILURE',await page.locator('body').innerText());throw error;
+  }
   await page.getByRole('dialog',{name:'Selecionar fornecedor'}).getByRole('button',{name:/Padaria Laboratório/}).click();
   const supplier=page.getByRole('button',{name:/Padaria Laboratório/});
   await supplier.locator('[data-supplier-icon="bread"]').waitFor();
