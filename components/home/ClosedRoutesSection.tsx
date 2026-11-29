@@ -14,10 +14,12 @@ export function ClosedRoutesSection({
   routes,
   motoboys,
   motoboyFilter,
+  hideMotoboyActions=false,
 }: {
   routes: Route[];
   motoboys: Motoboy[];
   motoboyFilter: string | null;
+  hideMotoboyActions?: boolean;
 }) {
   const [visibleLimit, setVisibleLimit] = useState(2);
   const expanded = visibleLimit > 2;
@@ -63,10 +65,10 @@ export function ClosedRoutesSection({
         return (
           <div key={name} className="space-y-1.5">
             <div className="flex items-center gap-1.5 px-1.5 text-zinc-500"><Icon size={13} /><span className="text-[10px] font-bold">{name}</span><span className="ml-auto text-[10px] tabular-nums">{groupedRoutes.length}{expanded ? '' : ' recente(s)'}</span></div>
-            {groupedRoutes.map(route => <LazyClosedRouteCard key={route.id} route={route} />)}
+            {groupedRoutes.map(route => <LazyClosedRouteCard key={route.id} route={route} hideMotoboyActions={hideMotoboyActions} />)}
           </div>
         );
-      }) : visibleRoutes.map(route => <LazyClosedRouteCard key={route.id} route={route} />)}
+      }) : visibleRoutes.map(route => <LazyClosedRouteCard key={route.id} route={route} hideMotoboyActions={hideMotoboyActions} />)}
       {moreCount > 0 && (
         <button type="button" onClick={() => setVisibleLimit(limit => limit + 10)} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/50 px-3 text-xs font-bold text-zinc-300 active:bg-zinc-800">
           Ver mais {moreCount} rota{moreCount === 1 ? '' : 's'} · {visibleRoutes.length} de {routes.length}
