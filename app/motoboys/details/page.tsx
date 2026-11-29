@@ -2,6 +2,7 @@
 
 import { Suspense, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { operationalBackTarget, withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import {
   Bike,
   Calculator,
@@ -74,7 +75,7 @@ function Content() {
       <div className="py-20 text-center">
         <p className="font-bold">Entregador não encontrado</p>
         <button
-          onClick={() => router.replace('/motoboys')}
+          onClick={() => router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/motoboys')}
           className="mt-4 text-sm font-bold text-sky-400"
         >
           Voltar
@@ -121,7 +122,7 @@ function Content() {
     <div className="dfl-page">
       <header className="flex items-center gap-3">
         <button
-          onClick={() => router.replace('/motoboys')}
+          onClick={() => router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/motoboys')}
           className="dfl-icon-button"
           aria-label="Voltar para motoboys"
         >
@@ -138,7 +139,7 @@ function Content() {
         </div>
 
         <button
-          onClick={() => router.push(`/motoboys/editar?id=${motoboy.id}`)}
+          onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/editar?id=${motoboy.id}`))}
           className="flex h-10 items-center gap-2 rounded-xl bg-amber-500 px-3 text-xs font-black text-zinc-950 active:scale-95"
         >
           <Edit3 size={15} />
@@ -210,7 +211,7 @@ function Content() {
       )}
 
       <button
-        onClick={() => router.push(`/motoboys/acerto?id=${motoboy.id}&date=${encodeURIComponent(operationalDateKey(selectedDate))}`)}
+        onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/acerto?id=${motoboy.id}&date=${encodeURIComponent(operationalDateKey(selectedDate))}`))}
         className="flex h-13 min-h-[52px] items-center justify-center gap-2 rounded-[16px] bg-emerald-500 text-sm font-black text-zinc-950 shadow-lg shadow-emerald-500/10 active:scale-[.98]"
       >
         <Calculator size={18} />
@@ -377,7 +378,7 @@ function Content() {
                         <button
                           type="button"
                           onClick={() =>
-                            router.push(`/motoboys/acerto?id=${motoboy.id}&date=${encodeURIComponent(operationalDateKey(selectedDate))}`)
+                            router.push(withCurrentOperationalReturnTo(`/motoboys/acerto?id=${motoboy.id}&date=${encodeURIComponent(operationalDateKey(selectedDate))}`))
                           }
                           className="rounded-xl border border-emerald-500/15 bg-emerald-500/[.04] p-2.5 text-left"
                         >
