@@ -438,8 +438,8 @@ export default function HomePage() {
         if (!selected) return null;
         return <nav aria-label="Ações do motoboy filtrado" className="flex flex-wrap items-center gap-2 rounded-[17px] border border-emerald-500/20 bg-emerald-500/[.045] p-2.5">
           <span className="min-w-0 flex-1 text-[11px] font-bold text-zinc-300"><Bike size={14} className="mr-1 inline text-emerald-300"/>{selected.name} <small className="block text-[10px] font-normal text-zinc-500">Filtro mantido · atalhos não alteram a seleção</small></span>
-          <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/details?id=${encodeURIComponent(selected.id)}`))} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900 px-3 text-[11px] font-black text-zinc-200"><UserRound size={15}/> Perfil <ArrowUpRight size={13}/></button>
-          <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/acerto?id=${encodeURIComponent(selected.id)}&date=${encodeURIComponent(selectedDateKey)}`))} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-amber-500/25 bg-amber-500/[.08] px-3 text-[11px] font-black text-amber-200"><Wallet size={15}/> Acerto</button>
+          <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/details?id=${encodeURIComponent(selected.id)}`,true))} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900 px-3 text-[11px] font-black text-zinc-200"><UserRound size={15}/> Perfil <ArrowUpRight size={13}/></button>
+          <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/acerto?id=${encodeURIComponent(selected.id)}&date=${encodeURIComponent(selectedDateKey)}`,true))} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-amber-500/25 bg-amber-500/[.08] px-3 text-[11px] font-black text-amber-200"><Wallet size={15}/> Acerto</button>
         </nav>;
       })()}
 
@@ -480,7 +480,7 @@ export default function HomePage() {
                 <button
                   type="button"
                   key={order.id}
-                  onClick={() => router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(order.id)}&date=${encodeURIComponent(selectedDateKey)}`))}
+                  onClick={() => router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(order.id)}&date=${encodeURIComponent(selectedDateKey)}`,true))}
                   className="flex w-full items-center gap-3 rounded-[22px] border border-zinc-800 bg-zinc-900/45 p-3.5 text-left transition-all active:scale-[0.99]"
                 >
                   <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${channelTone[channel]}`}>
@@ -660,7 +660,7 @@ export default function HomePage() {
                 const paymentConfirmed = deriveDeliveryPaymentState(order) === 'paid';
                 const PaymentIcon=order.payment_method==='pix'?QrCode:order.payment_method==='dinheiro'?Banknote:CreditCard;
                 return <button type="button" key={order.id}
-                  onClick={() => router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(order.id)}&date=${encodeURIComponent(selectedDateKey)}`))}
+                  onClick={() => router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(order.id)}&date=${encodeURIComponent(selectedDateKey)}`,true))}
                   className="flex min-h-[64px] w-full items-center gap-3 rounded-2xl border border-zinc-800 bg-zinc-950/40 p-3 text-left active:bg-zinc-800/60">
                   <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl border ${channelTone[deliveryChannel(order)]}`}><ShoppingBag size={17}/></span>
                   <span className="min-w-0 flex-1">
