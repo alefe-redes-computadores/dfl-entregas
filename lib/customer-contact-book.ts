@@ -1,5 +1,5 @@
 import type { Customer, CustomerPhone, CustomerAddress } from '@/types';
-import { normalizeBrazilPhone } from '@/lib/phone';
+import { explicitBrazilPhone } from '@/lib/phone';
 
 
 const digits = (value?: string) => String(value || '').replace(/\D/g, '');
@@ -126,7 +126,7 @@ export function customerPhones(customer: Pick<Customer, 'phone' | 'phones'>): Cu
   const stored = (customer.phones || []).filter(item => !!digits(item.number));
   const source = stored.length ? stored : customer.phone ? [{id:'legacy-phone',number:customer.phone,primary:true,label:'Principal'}] : [];
   const seen = new Set<string>();
-  return source.filter(item => { const key=normalizeBrazilPhone(item.number); if (!key || seen.has(key)) return false; seen.add(key); return true; })
+  return source.filter(item => { const key=explicitBrazilPhone(item.number)||item.number.trim(); if (!key || seen.has(key)) return false; seen.add(key); return true; })
     .map((item,index) => ({...item,primary:source.some(entry=>entry.primary) ? Boolean(item.primary) : index===0}));
 }
 export function customerAddresses(customer: Pick<Customer, 'address' | 'addresses' | 'neighborhood' | 'maps_link'>): CustomerAddress[] {
@@ -155,7 +155,7 @@ export function customerSearchBlob(customer: Customer) {
     .filter(Boolean).join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
 }
 export function customerContactPayload(phonesInput: CustomerPhone[], addressesInput: CustomerAddress[]): Pick<Customer,'phone'|'phones'|'address'|'addresses'|'neighborhood'|'maps_link'> {
-  const phoneRows=phonesInput.map((item,index)=>({...item,id:item.id||`phone-${index}`,number:normalizeBrazilPhone(item.number)})).filter(item=>item.number.length>=10);
+  const phoneRows=phonesInput.map((item,index)=>({...item,id:item.id||`phone-${index}`,number:explicitBrazilPhone(item.number)||item.number.trim()})).filter(item=>item.number.length>0);
   const uniquePhones=new Set<string>();
   const phones=phoneRows.filter(item=>{if(uniquePhones.has(item.number))return false;uniquePhones.add(item.number);return true;});
   const addressRows=addressesInput.map((item,index)=>({...item,id:item.id||`addr-${index}`,address:item.address.trim()})).filter(item=>!!item.address);
