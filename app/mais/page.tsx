@@ -5,10 +5,11 @@ import { useState } from 'react';
 import {
   Activity, BellRing, ChevronDown, ChevronRight, LogOut, MessageSquareText,
   RefreshCw, ShieldCheck, SlidersHorizontal, Sparkles, UserRound,
-  UsersRound, WalletCards, type LucideIcon,
+  UsersRound, WalletCards, Heart, type LucideIcon,
 } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { useAppStore } from '@/store/useAppStore';
+import { UserAvatar } from '@/components/UserAvatar';
 import { OperationalRadar } from '@/components/home/OperationalRadar';
 import { isSuperadminUid } from '@/lib/access/roles';
 
@@ -86,7 +87,7 @@ export default function MaisPage() {
         className="col-span-2 flex min-h-[78px] items-center gap-3 rounded-[18px] border border-amber-500/20 bg-gradient-to-r from-amber-500/[.09] to-zinc-900/70 px-3.5 py-3 text-left active:scale-[.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[14px] bg-amber-500/10 text-amber-300"><MessageSquareText size={19}/></span>
         <span className="min-w-0 flex-1"><strong className="block text-[12px] font-black text-zinc-100">Comunicação 360</strong>
-          <span className="mt-1 block text-[10px] leading-snug text-zinc-400">Central de Mensageria 360° · acompanhamento e imagens</span></span>
+          <span className="mt-1 block text-[10px] leading-snug text-zinc-400">Configuração, acompanhamento e imagens</span></span>
         <ChevronRight size={16} className="shrink-0 text-amber-400"/>
       </button>}
     </section>
@@ -101,7 +102,7 @@ export default function MaisPage() {
           <Activity size={15} className="text-zinc-500"/><span className="flex-1">Diagnósticos de comunicação</span><ChevronDown size={15} className="transition-transform group-open:rotate-180"/>
         </summary>
         <div className="grid grid-cols-2 gap-2 border-t border-zinc-800 p-2.5">
-          <button type="button" onClick={() => router.push('/mais/mensageria')} className="flex min-h-[55px] min-w-0 items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/70 px-2.5 text-left text-[10px] font-bold text-zinc-300 transition-colors active:bg-zinc-800/60"><MessageSquareText size={17} className="shrink-0 text-amber-300"/><span className="min-w-0 leading-tight">Central de Mensageria</span></button>
+          <button type="button" onClick={() => router.push('/mais/mensageria')} className="flex min-h-[55px] min-w-0 items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/70 px-2.5 text-left text-[10px] font-bold text-zinc-300 transition-colors active:bg-zinc-800/60"><MessageSquareText size={17} className="shrink-0 text-amber-300"/><span className="min-w-0 leading-tight">Fila e diagnóstico de mensagens</span></button>
           <button type="button" onClick={() => router.push('/mais/acompanhamento')} className="flex min-h-[55px] min-w-0 items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/70 px-2.5 text-left text-[10px] font-bold text-zinc-300 transition-colors active:bg-zinc-800/60"><ShieldCheck size={17} className="shrink-0 text-sky-300"/><span className="min-w-0 leading-tight">Acompanhamento privado</span></button>
         </div>
       </details>
@@ -127,7 +128,7 @@ export default function MaisPage() {
       <SectionHeading eyebrow="Conta" title="Sua sessão" />
       <details className="group overflow-hidden rounded-[18px] border border-zinc-800 bg-zinc-900/30">
         <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-3.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400">
-          <span className="grid h-9 w-9 place-items-center rounded-xl bg-zinc-800 text-zinc-300"><UserRound size={17}/></span>
+          <span className="grid h-9 w-9 shrink-0 overflow-hidden rounded-xl bg-zinc-800 text-zinc-300"><UserAvatar photoURL={user?.photoURL} name={user?.displayName} className="h-9 w-9" fallbackClassName="text-xs"/></span>
           <span className="min-w-0 flex-1"><strong className="block truncate text-xs font-bold text-zinc-100">Conta conectada</strong><small className="block truncate text-[10px] text-zinc-500">{user?.displayName?.trim() || 'Usuário DFL'}</small></span>
           <ChevronDown size={16} className="text-zinc-500 transition-transform group-open:rotate-180"/>
         </summary>
@@ -136,6 +137,7 @@ export default function MaisPage() {
       <button type="button" disabled={leaving} onClick={() => void handleLogout()}
         className="flex min-h-11 w-full items-center justify-center gap-2 rounded-[15px] border border-rose-500/15 text-xs font-bold text-rose-300 transition active:bg-rose-500/5 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-400"><LogOut size={16}/>{leaving ? 'Encerrando sessão…' : 'Sair da conta'}</button>
     </section>
+    <p className="flex items-center justify-center gap-1.5 text-[10px] text-zinc-500">Desenvolvido por Álefe <Heart size={12} className="text-rose-400"/></p>
     <p className="px-3 text-center text-[10px] leading-relaxed text-zinc-600"><WalletCards size={12} className="mr-1 inline-block align-[-2px]"/>O dia a dia continua no Início e na Loja. Aqui ficam os ajustes.</p>
   </main>;
 }
