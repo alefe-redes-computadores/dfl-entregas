@@ -115,7 +115,7 @@ export function planManualPickup(input: {
   const selected = reason==='created'?created:reason==='preparing'?preparing:reason==='ready'?ready:completed;
   if (reason === 'created' && ready) return {eligible: false, reason: 'already_ready'};
   if (reason === 'created' && (preparing||text(d.preparation_ready_at))) return {eligible:false,reason:'already_preparing'};
-  if (reason === 'preparing' && ready) return {eligible:false,reason:'already_ready'};
+  if (reason === 'preparing' && (ready||text(d.preparation_ready_at))) return {eligible:false,reason:'already_ready'};
   if (!recent(selected, now, reason === 'created' ? 15 * 60_000 : 7 * 60_000))
     return {eligible: false, reason: 'stale_event'};
   const selectedMs=Date.parse(selected),createdMs=Date.parse(created);
