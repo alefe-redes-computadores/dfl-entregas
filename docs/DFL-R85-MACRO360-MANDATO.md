@@ -98,3 +98,32 @@ Mudanças feitas somente nas duas branches de laboratório: telefone do Site e o
 - Worker v53 já envia linkPreview:false nesta chamada; não presumir VPS como causa. Verificar outros emissores.
 - Worker v53 permite fallback de variáveis DFL_EVOLUTION_* para EVOLUTION_* e restringe proteção one-shot a grupos manuais específicos. A marcação sent não verifica receipt para todos os grupos nem erro da atualização final. Revisar separação de instâncias, ACK, retries e recuperação de estados ambíguos no laboratório, preservando entrega válida e sem reprocessar fila real.
 - Auditoria não representa homologação; nenhum banco, função, fila ou serviço produtivo foi modificado.
+
+
+## Adendo de homologação física — dossiê de vídeo 10:19 (29/11/2026)
+
+Fonte: transcrição e análise quadro a quadro fornecidas pelo proprietário; MP4 não pôde ser aberto independentemente neste ambiente. Hipóteses de causa exigem confirmação em código. Todos os itens complementam a mesma R85; nenhuma expansão indiscriminada.
+
+| Tempo | Critério de aceitação |
+|---|---|
+| 00:00–00:58 | Otimizar abertura e carregamento sem sacrificar consistência; uma única Busca 360 no header; indexar estoque e atalhos existentes; consultas por entidade antes de substring incidental de endereço; corrigir título de insight; avaliar refresh explícito versus gesto e conservar diagnóstico de falha; header compacto. |
+| 01:00–01:58 | Loja com papel operacional, status e acesso ao Admin coerentes, pílulas com função clara; toast de expediente confirma estado real sem título/subtítulo contraditórios; Pessoas e equipe em uma única ordem estável, expandida ou recolhida. |
+| 02:00–03:12 | Preferências com contraste/cores semânticas; personalização de lembretes conforme capacidade existente; Mais com conta/foto existente, crédito discreto “Desenvolvido por Álefe” e coração, preferências e sistema; mapear diferenças entre Comunicação 360/Central de mensageria e consolidar acesso sem perder diagnósticos ou permissões. |
+| 03:13–03:45 | Compras: busca com escopo de mês explícito e opção de histórico completo usando consultas existentes/paginação; KPIs acionáveis, chip de filtro e rolagem; cores por categoria. |
+| 03:46–05:43 | Estoque: consolidar os sete blocos sobre reposição; busca + gaveta H01 (status/categoria/pendência), KPIs como atalhos do mesmo estado de filtro, chip e scroll; revisão/conferência/compras preservadas em entradas contextuais; feedback pending imediato e confirmação real de baixa de bebida, bloquear duplo toque, rollback em falha; não remover guard existente. |
+| 05:45–06:38 | Montar compra: fornecedor no topo, listas longas recolhíveis; Registrar compra e Cadastrar pedido: guard de saída não salva, incluindo Android back e navegação por abas; preservar dados no cancelamento e sem diálogo nativo. |
+| 06:40–07:18 | Rotas fechadas: avaliar conferência/copiar e remover redundância visual sem eliminar operação útil; perfil/acerto contextual único; simulação altera o card principal, não o ledger; ícones por ID. |
+| 07:20–08:38 | Retiradas e pedidos concluídos preservam canal, pagamento, modalidade, horário e cliente; chips separados por plataforma, recolher por chevron acessível; ID bruto não vira nome, fallback sem inventar identidade; cliente/motoboy/rota por ID; timeline usa timestamps comprovados; dois horários iguais não provam falha de persistência. Modalidade externa nunca é balcão. |
+| 08:40–10:19 | Nova/Editar: header focado, eliminar banner/pílulas redundantes, numeração dinâmica das seções visíveis e contraste; parser expandido por padrão nas plataformas; 99Food sugere código apenas com padrão verificável e confirmação (nunca prever código de segurança); troco com parênteses e variantes. |
+| Várias telas | Auditar safe-area e altura/padding do wrapper raiz versus páginas; preservar espaço útil para bottom nav/teclado; contrato de navegação global com origem real, estado e guard. |
+
+### Contratos financeiros do parser
+- “50 (troco para 100)” e “50 (troco pra 100)” => venda 50, dinheiro entregue 100, troco a devolver 50.
+- “50 troco 10” => se contrato legado confirma troco a devolver, dinheiro entregue 60. “50 (troco pra 10)” é inconsistente (valor entregue menor que venda); exibir revisão, não confirmar automaticamente nem inventar R$ 60. Preservar input original e possibilidade de correção.
+- Não confundir cartão/Pix pago com dinheiro; proteger descontos, pagamento dividido, pedido e quantidade de bebidas; testar parser efetivamente usado em Nova e Editar, além do helper.
+- Não usar nome/endereço como chave exclusiva de dedupe, nem normalizar telefone truncando entradas inválidas; DDD 55 legítimo preservado.
+- Crédito de conta, lembretes e demais itens dependem de capacidade existente; Rota Zero/coleta somente reaproveitando contratos atuais, sem novo subsistema.
+- Critérios de saída: testes reais de navegação, filtro e guard, estados sem duplicação, mensageria bilateral e link de retirada, PRE-APK e homologação visual; nenhum merge ou deploy produtivo automático.
+
+### Primeira correção do dossiê na branch
+- app/entregas/details/page.tsx e app/entregas/page.tsx: fallback incorreto para balcão substituído pelo helper fulfillmentOperationalLabel já existente, mantendo texto próprio de retirada. Commits f2652265 e 77b560f6. Releitura e testes pendentes de certificação completa.
