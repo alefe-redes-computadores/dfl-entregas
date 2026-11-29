@@ -25,6 +25,17 @@ export function normalizeManualMessagePhone(value: unknown): string | null {
   const digits=typeof value==='string'?explicitBrazilPhone(value):'';
   return digits?'55'+digits:null;
 }
+/** Single visible opt-in: the draft is not authorization until the operator saves. */
+export function manualOrderNoticeEligible(input: { phone: string; origin: string; fulfillmentMode: string; extraOrders?: number }): boolean {
+  return Boolean(explicitBrazilPhone(input.phone)) &&
+    (input.origin === 'loja'
+      ? input.fulfillmentMode === 'delivery' || input.fulfillmentMode === 'pickup'
+      : ['ifood','food99','keeta'].includes(input.origin) && input.fulfillmentMode === 'delivery' && (input.extraOrders || 0) === 0);
+}
+export function manualOrderConsentAtSave(input: { phone: string; origin: string; fulfillmentMode: string; extraOrders?: number; customerName: string; orderId: string; requested: boolean; submitted: boolean }): string | null {
+  if (input.submitted !== true || input.requested !== true || !input.customerName.trim() || !manualOrderNoticeEligible(input)) return null;
+  return JSON.stringify([explicitBrazilPhone(input.phone), input.customerName.trim().toLocaleLowerCase('pt-BR'), input.origin, input.orderId.trim(), input.fulfillmentMode]);
+}
 function recent(value: unknown, now: number, windowMs: number) {
   const stamp = Date.parse(asText(value));
   return Number.isFinite(stamp) && stamp <= now + 30_000 && now - stamp >= -30_000 && now - stamp <= windowMs;
