@@ -24,7 +24,7 @@ export function AuthGuard({children}:{children:React.ReactNode}){
  const [ready,setReady]=useState(false);
  useEffect(()=>{
  const now=new Date().toISOString();
- const day=saoPauloDateKey(now);
+ const day=saoPauloDateKey(new Date(now));
  const delivery=(id:string,origin:string,mode:string,name:string,completed=false)=>({id,origin,fulfillment_mode:mode,customer_name:name,customer_id:'fixture-customer',route_id:mode==='delivery'?'fixture-route':'',value:50,customer_charge:50,completed,payment_method:'pix',is_paid:completed,address_string:'Rua Laboratório, 1',maps_link:'',created_at:now,operational_date:day,completed_at:completed?now:undefined,order_id:id,order_index:0});
  const product=(id:string,name:string,quantity:number)=>({id,name,category:'Bebidas',unit:'un' as const,current_quantity:quantity,minimum_quantity:3,active:true,created_at:now,updated_at:now});
  useAppStore.setState({authLoaded:true,hasHydrated:true,isSyncing:false,syncError:false,initData:async()=>{},user:{uid:DFL_SUPERADMIN_UID,displayName:'Operador Laboratório'} as any,stockProducts:[product('fixture-zero','Refrigerante Fixture Zero',0),product('fixture-ok','Refrigerante Fixture Normal',12)],stockMovements:[],stockSupplies:[],stockSuppliers:[{id:'fixture-bakery',name:'Padaria Laboratório',type:'padaria',active:true,created_at:now,updated_at:now}],selectedDate:new Date(now),routes:[{id:'fixture-route',name:'Rota Laboratório',status:'aberta',motoboy_name:'Entregador Laboratório',motoboy_id:'fixture-driver',change_money:0,created_at:now,operational_date:day}],deliveries:[delivery('fixture-ifood','ifood','external_delivery','p0d130050829'),delivery('fixture-99','food99','external_delivery','Pedido Noventa'),delivery('fixture-keeta','keeta','external_delivery','Pedido Keeta'),delivery('fixture-pickup','loja','pickup','Cliente Laboratório',true),delivery('fixture-stop','loja','delivery','Cliente Laboratório')] as any,customers:[{id:'fixture-customer',name:'Cliente Laboratório',phone:'34999990000',origin:'loja'} as any],motoboys:[{id:'fixture-driver',name:'Entregador Laboratório',active:true}]});
@@ -50,7 +50,7 @@ try{
   const ctx=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,serviceWorkers:'block',timezoneId:'America/Sao_Paulo'});
   await ctx.route('**/*',route=>{const u=new URL(route.request().url());return u.origin===base?route.continue():route.abort('blockedbyclient')});
   const page=await ctx.newPage();page.setDefaultTimeout(25000);
-  page.on('pageerror',error=>console.error('R85_BROWSER_PAGE_ERROR',error.message));
+  page.on('pageerror',error=>console.error('R85_BROWSER_PAGE_ERROR',error.stack||error.message));
   await page.goto(base+'/',{waitUntil:'domcontentloaded',timeout:120000});
   const commercial=page.getByRole('heading',{name:'Pedidos na loja'}).locator('xpath=ancestor::section[1]');
   await commercial.getByText('1 iFood',{exact:true}).waitFor();
