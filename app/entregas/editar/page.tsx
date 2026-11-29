@@ -760,7 +760,7 @@ const [routeId, setRouteId] = useState('');
       const previousOptIn = currentDelivery?.notify_whatsapp===true && currentDelivery?.manual_messaging_opt_in_v1===true;
       const newlyAuthorized = !previousOptIn && selectedData.notify_whatsapp===true && selectedData.manual_messaging_opt_in_v1===true &&
         currentDelivery?.source_system!=='dfl_site' && currentDelivery?.completed!==true &&
-        (fulfillmentMode==='delivery'||(fulfillmentMode==='pickup'&&origin==='loja')) && !currentDelivery?.operational_dismissed_at;
+        (fulfillmentMode==='delivery'||fulfillmentMode==='pickup') && !currentDelivery?.operational_dismissed_at;
       if (routeChanged && moveWholeStop && sameStopDeliveries.length > 1) {
         await moveRouteStop(deliveryId, routeId, sameStopDeliveries.map(item=>item.id), selectedData);
       } else {
