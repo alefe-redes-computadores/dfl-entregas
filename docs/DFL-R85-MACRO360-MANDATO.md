@@ -80,3 +80,21 @@
 ## Estado atual da investigação
 
 Mudanças feitas somente nas duas branches de laboratório: telefone do Site e ordenação/escolha da Busca 360 do Entregas. Restante do escopo permanece na fase de auditoria/implementação, **não concluído nem publicado**.
+
+
+## Adendo aprovado — Organization by Design e contrato global de navegação (29/11)
+
+- R85 é reorganização/correção do existente, não expansão indiscriminada. Novos arquivos, componentes, helpers e testes apenas quando servirem à arquitetura atual; não criar motores ou funcionalidades paralelas. Coleta R0 e demais extensões conceituais ficam condicionadas à reutilização de contratos existentes, sem implantação de subsistema novo nesta fase.
+- Home: rotas e pedidos ativos acima de métricas secundárias; retirar atalho duplicado de Nova rota, pois o botão central inferior já cumpre esse papel. Preservar funcionalidades, filtro de motoboy, ações úteis, cores semânticas e Lucide.
+- BI relacional navegável: contagens e indicadores devem abrir as listagens existentes com IDs, período e filtros que reproduzam exatamente a população usada no cálculo. Ex.: pedidos de um cliente por customer_id; último pedido pelo mesmo ID e data operacional; ticket médio com base e critérios explícitos. Não usar nome como chave. Estado vazio e ausência de dados devem ser explícitos.
+- Contrato de navegação global: cada transição interna preserva origem real, filtros, busca, aba, scroll e acordeões. Voltar retorna à tela imediatamente anterior no fluxo real, não à página pai fixa. Ex.: Home → detalhe de pedido → cliente → voltar ao pedido → voltar à Home no mesmo contexto. Deep links sem origem confiável usam fallback por entidade; Android back, botão de cabeçalho e modal respeitam a mesma hierarquia. Validar rotas internas permitidas, evitar loops e open redirects. Não armazenar PII/tokens em URLs ou histórico auxiliar.
+- Home e demais protótipos são direção visual, não obrigação de implementar atalhos redundantes. Priorizar uso real e validar vídeo/prints adicionais.
+- Sem alteração na Evolution operacional, no bot Finance ou no Futstatus do colega. Não solicitar credenciais root por chat; somente investigar VPS caso evidência demonstre necessidade e acesso seguro de menor privilégio.
+
+### Auditoria produtiva somente leitura — mensageria Supabase
+- Projeto DFL - Finance confirmado; funções operacionais dfl-messaging-worker v53, ingest v37, audit v26, tracking-provider-handoff v33. Bot financeiro whatsapp-webhook separado e fora do escopo.
+- Outbox com 601 registros no momento da leitura. Nos últimos 7 dias houve 9 registros failed e 7 dead_letter (contagens por origem/evento/status); 9 bloqueios de eventos antigos por conclusão e 2 casos de revisão por incerteza de cozinha manual, além de 5 outros dead_letters. Confirmar contagens e causas antes de qualquer alteração.
+- Consulta de duplicidade dos últimos 30 dias não encontrou múltiplas linhas sent do mesmo order_id + event_type nos quatro tipos canônicos consultados. Não exclui duplicação por IDs divergentes, canais distintos ou envio ao provedor sem gravação de recibo.
+- Worker v53 já envia linkPreview:false nesta chamada; não presumir VPS como causa. Verificar outros emissores.
+- Worker v53 permite fallback de variáveis DFL_EVOLUTION_* para EVOLUTION_* e restringe proteção one-shot a grupos manuais específicos. A marcação sent não verifica receipt para todos os grupos nem erro da atualização final. Revisar separação de instâncias, ACK, retries e recuperação de estados ambíguos no laboratório, preservando entrega válida e sem reprocessar fila real.
+- Auditoria não representa homologação; nenhum banco, função, fila ou serviço produtivo foi modificado.
