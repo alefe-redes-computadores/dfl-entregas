@@ -1,0 +1,57 @@
+'use strict';
+const fs=require('node:fs'),assert=require('node:assert/strict'),ts=require('typescript');
+function load(file,deps={}){
+ const m={exports:{}};
+ const js=ts.transpileModule(fs.readFileSync(file,'utf8'),{fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},reportDiagnostics:true});
+ assert(!js.diagnostics.some(x=>x.category===ts.DiagnosticCategory.Error),file);
+ new Function('require','module','exports',js.outputText)(id=>{if(Object.hasOwn(deps,id))return deps[id];throw Error('unexpected '+id)},m,m.exports);
+ return m.exports;
+}
+const phone=load('lib/phone.ts');
+const manual=load('lib/integration/manualMessagingPolicy.ts',{'../phone':phone});
+const pickup=load('lib/integration/manualPickupPolicy.ts',{'./manualMessagingPolicy':manual});
+const contact=load('lib/integration/contactCorrectionPolicy.ts',{'../phone':phone});
+const book=load('lib/customer-contact-book.ts',{'@/lib/phone':phone});
+const valid=[
+ ['(34) 3499-9275','3434999275'],['(34) 99999-9275','34999999275'],
+ ['+55 34 99999-9275','34999999275'],['5534999999275','34999999275'],
+ ['(55) 99999-9275','55999999275'],['+55 55 99999-9275','55999999275'],
+ ['+55 (55) 3499-9275','5534999275']
+];
+for(const [value,local] of valid){
+ assert.equal(phone.explicitBrazilPhone(value),local,value);
+ assert.equal(phone.explicitBrazilPhone(phone.formatBrazilPhone(value)),local,'format round trip '+value);
+ assert.equal(manual.normalizeManualMessagePhone(value),'55'+local,'sender same contact');
+ assert.equal(contact.contactE164(value),'+55'+local,'correction same contact');
+}
+for(const value of ['+1 555 999 0000','34 99999-92756','(55) 34999-92756','(55) 99999-92756','+55 34 99999-92756','+55 34','34 99999-9275 ext','00 99999-9275','34 19999-9275','(34) 9999','+55']){
+ assert.equal(phone.explicitBrazilPhone(value),'',value);
+ assert.equal(manual.normalizeManualMessagePhone(value),null,'sender blocks '+value);
+ assert.equal(contact.contactE164(value),null,'correction blocks '+value);
+ assert.equal(phone.explicitBrazilPhone(phone.formatBrazilPhone(value)),'','mask cannot make invalid input valid '+value);
+}
+assert.equal(phone.normalizeBrazilPhone('3498765432'),'34998765432','historical R75 normalization remains available');
+assert.equal(phone.explicitBrazilPhone('3498765432'),'3498765432','new contact never invents digit');
+for(const n of ['34987654321','55987654321','3434999275']){
+ let shown='';for(let i=0;i<n.length;i++){shown=phone.formatBrazilPhone(shown+n[i]);assert.equal(shown.replace(/\D/g,''),n.slice(0,i+1));}
+}
+const contacts=book.customerContactPayload([{id:'landline',number:'3434999275',primary:true},{id:'mobile',number:'34934999275'},{id:'alias',number:'+55 (34) 3499-9275'}],[]);
+assert.equal(contacts.phone,'3434999275');
+assert.equal(contacts.phones.length,2,'landline and mobile not fused');
+const history={phone:'+1 555 999 0000',phones:[{id:'legacy',number:'+1 555 999 0000',primary:true}]};
+assert.equal(book.customerPhones(history)[0].number,history.phone,'historic raw data preserved for human review');
+const now=Date.now(),at=new Date(now-1000).toISOString();
+const base={id:'dfl-12345678-1234-1234-1234-123456789abc',origin:'loja',fulfillment_mode:'delivery',notify_whatsapp:true,manual_messaging_opt_in_v1:true,phone:'34999999275',created_at:at};
+assert(manual.planManualMessage({delivery:base,reason:'created',now}).eligible);
+for(const patch of [{preparation_started_at:at},{preparation_ready_at:at},{operational_dismissed_at:at},{site_order_status:'Cancelado'},{phone:'(55) 34999-92756'}]){
+ assert(!manual.planManualMessage({delivery:{...base,...patch},reason:'created',now}).eligible,JSON.stringify(patch));
+}
+assert(!manual.planManualMessage({delivery:base,reason:'created',now,route:{status:'aberta',started_at:at}}).eligible,'no stale receipt after departure');
+assert(!manual.planManualMessage({delivery:base,reason:'created',now,route:{status:'fechada'}}).eligible,'closed route');
+const p={...base,fulfillment_mode:'pickup'};
+assert(pickup.planManualPickup({delivery:p,reason:'created',now}).eligible);
+for(const patch of [{preparation_started_at:at},{pickup_ready_at:at},{operational_dismissed_at:at},{site_order_status:'Cancelado'}]){
+ assert(!pickup.planManualPickup({delivery:{...p,...patch},reason:'created',now}).eligible,JSON.stringify(patch));
+}
+assert(pickup.planManualPickup({delivery:{...p,pickup_ready_at:at},reason:'ready',now}).eligible,'valid ready unchanged');
+console.log('R85 GOLD PHONE: canonical UI, sender, correction, preserved legacy data, late notices and route guards passed');
