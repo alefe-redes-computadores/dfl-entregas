@@ -62,7 +62,7 @@ export default function MaisPage() {
     finally { setLeaving(false); }
   };
 
-  return <main className="dfl-page mx-auto max-w-3xl space-y-4 pb-[calc(env(safe-area-inset-bottom)+112px)] animate-in fade-in duration-300">
+  return <main className="dfl-page mx-auto max-w-3xl space-y-4 animate-in fade-in duration-300">
     <header className="px-1 pt-1">
       <div className="mb-1 flex items-center gap-2 text-emerald-300">
         <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
