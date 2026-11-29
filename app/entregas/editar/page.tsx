@@ -2,6 +2,8 @@
 'use client';
 import { useOperationalDraftGuard } from '@/components/navigation/OperationalDraftGuard';
 import { requestOperationalLeave } from '@/lib/native/navigation';
+import { contactE164,contactChanged,contactDigits } from '@/lib/integration/contactCorrectionPolicy';
+import { kickSiteContactCorrection } from '@/lib/integration/client/r76KitchenKick';
 import { NavigationLinkAssistance } from '@/components/deliveries/NavigationLinkAssistance';
 import { formatBrazilPhone, normalizeBrazilPhone } from '@/lib/phone';
 
@@ -81,6 +83,7 @@ const [routeId, setRouteId] = useState('');
   // Bloco 2: Cliente e Contato
   const [customerName, setCustomerName] = useState('');
   const [phone, setPhone] = useState('');
+  const [siteContactConsent,setSiteContactConsent]=useState(false);
   const [notifyWhatsapp, setNotifyWhatsapp] = useState(false);
   const [r74ConsentKey,setR74ConsentKey] = useState('');
   const currentR74ConsentKey = `${deliveryId||''}|${origin}|${orderId.trim()}|${normalizeBrazilPhone(phone)}|${customerName.trim().toLocaleLowerCase('pt-BR')}`;
@@ -133,6 +136,7 @@ const [routeId, setRouteId] = useState('');
     [deliveries, deliveryId],
   );
 
+  const sitePhoneChanged=currentDelivery?.source_system==='dfl_site'&&contactChanged(currentDelivery.phone,phone);
   const sameStopDeliveries = useMemo(() => {
     if (!currentDelivery) return [];
     const key = deliveryStopKey(currentDelivery);
@@ -547,8 +551,9 @@ const [routeId, setRouteId] = useState('');
       const existingCustomer = getCustomerById(delivery.customer_id);
       setCustomerName(existingCustomer?.name || (delivery as any).customer_name || '');
 
-      const rawP = delivery.phone || existingCustomer?.phone || '';
-      if (rawP) setPhone(formatPhoneInput(rawP));
+      const rawP = delivery.source_system==='dfl_site' ? (delivery.phone||'') : (delivery.phone || existingCustomer?.phone || '');
+      setPhone(delivery.source_system==='dfl_site' ? rawP : formatPhoneInput(rawP));
+      setSiteContactConsent(false);
       const verifiedRecipient = existingCustomer?.name || (delivery as any).customer_name || '';
       setR74ConsentKey(delivery.manual_messaging_opt_in_v1 === true && delivery.notify_whatsapp===true && delivery.source_system!=='dfl_site'
         ? `${deliveryId||''}|${delivery.origin}|${String(delivery.order_id||'').trim()}|${normalizeBrazilPhone(rawP)}|${verifiedRecipient.trim().toLocaleLowerCase('pt-BR')}` : '');
@@ -672,8 +677,18 @@ const [routeId, setRouteId] = useState('');
           : undefined;
 
       const siteOwned=currentDelivery?.source_system==='dfl_site';
-      // A edição logística de um pedido do Site nunca cria, funde ou reassocia
-      // o Customer externo. Contato local fica no pedido até correção auditada no Site.
+      if(siteOwned&&sitePhoneChanged){
+        if(!contactE164(phone)){toast.error('Informe um telefone brasileiro completo e válido.');return;}
+        const correction=await kickSiteContactCorrection({deliveryId,expectedPhone:contactDigits(currentDelivery?.phone),
+          previousRevision:currentDelivery?.site_contact_revision||'',phone,consent:siteContactConsent});
+        if(!correction.ok||!['confirmed','unchanged'].includes(correction.status||'')){
+          toast.warning(correction.status==='mirror_pending'?'Contato aceito pelo Site; sincronização pendente.':'Correção de contato não confirmada.',
+            {description:'Dados do formulário preservados. Confira o pedido e tente salvar novamente; nenhum aviso antigo será reenviado.'});
+          return;
+        }
+        toast.success('Contato reconciliado com o Site.',{description:'O vínculo do pedido foi preservado. Não houve reenvio de avisos.'});
+      }
+      // Nunca criar, fundir ou reassociar o Customer externo em edição logística.
       let customerId: string | undefined = siteOwned ? currentDelivery?.customer_id : linkedCustomerId;
       if (!siteOwned && customerName.trim()) {
         customerId = await findOrCreateCustomer(customerName, {
@@ -711,7 +726,7 @@ const [routeId, setRouteId] = useState('');
         change_for: splitEnabled ? undefined : cleanChangeFor,
         address_string: customerAddress,
         maps_link: fulfillmentMode === 'pickup' ? '' : (mapsLink.trim() || resolvedMapsLink),
-        phone: rawPhone || undefined,
+        ...(siteOwned?{}:{phone:rawPhone||undefined}),
          notify_whatsapp: currentDelivery?.source_system==='dfl_site' ? currentDelivery.notify_whatsapp===true :
            normalizeBrazilPhone(phone).length>=10 && notifyWhatsapp && r74ConsentConfirmed,
          // Um unico consentimento POR pedido, Loja inclusive. Nunca herdar do Site.
@@ -1176,7 +1191,8 @@ const [routeId, setRouteId] = useState('');
             <div className="flex items-center gap-2">
               <input type="text" inputMode="tel" placeholder="WhatsApp: (34) 99999-9999"
                 value={phone} onChange={event=>{
-                  const next=formatPhoneInput(event.target.value);
+                  const next=currentDelivery?.source_system==='dfl_site'?event.target.value:formatPhoneInput(event.target.value);
+                  setSiteContactConsent(false);
                   if(normalizeBrazilPhone(next).length>=10 && normalizeBrazilPhone(phone).length<10)
                     setNotifyWhatsapp(true);
                   setPhone(next);
@@ -1191,8 +1207,10 @@ const [routeId, setRouteId] = useState('');
                   <MessageCircle size={14}/> Avisar {notifyWhatsapp?'✓':''}
                 </button>}
             </div>
-            {currentDelivery?.source_system==='dfl_site' && normalizeBrazilPhone(phone).length>=10 &&
-              <p className="text-[11px] text-sky-300">Pedido do Site: alterações de contato aqui são operacionais. O cadastro vinculado e o destinatário das mensagens continuam sob autoridade do Site.</p>}
+            {currentDelivery?.source_system==='dfl_site' && <div className="space-y-2 rounded-xl border border-sky-500/20 bg-sky-500/[.05] p-3">
+              <p className="text-[11px] text-sky-300">Contato do Site · vinculado ao pedido existente. A alteração só é confirmada após sincronizar os dois aplicativos.</p>
+              {sitePhoneChanged&&<><label className="flex items-center gap-2 text-xs font-bold text-zinc-100"><input type="checkbox" checked={siteContactConsent} disabled={!contactE164(phone)} onChange={event=>setSiteContactConsent(event.target.checked)} className="h-5 w-5 accent-emerald-500"/>Cliente autorizou avisos neste novo número</label><p className="text-[10px] text-zinc-400">Sem autorização, o número é corrigido com avisos desativados. Nenhuma mensagem anterior será reenviada automaticamente.</p></>}
+            </div>}
             {currentDelivery?.source_system!=='dfl_site' && normalizeBrazilPhone(phone).length>=10 && notifyWhatsapp &&
               <button type="button" onClick={()=>setR74ConsentKey(r74ConsentConfirmed?'':currentR74ConsentKey)}
                 className={`flex min-h-10 items-center gap-2 rounded-xl border px-3 text-left text-[11px] font-bold ${r74ConsentConfirmed?'border-emerald-500/40 bg-emerald-500/[.08] text-emerald-200':'border-amber-500/30 bg-amber-500/[.06] text-amber-200'}`}>
