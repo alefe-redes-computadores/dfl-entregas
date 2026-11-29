@@ -42,7 +42,7 @@ export function OperationalAssistant({ dayDeliveries, dateKey, insightsOnly=fals
   const [typedHint, setTypedHint] = useState('Pedido, motoboy, bacon, rota...');
   // O texto só é animado enquanto o campo está vazio, visível e sem foco.
   useEffect(() => {
-    if (insightsOnly || focused || value || typeof window === 'undefined') return;
+    if (focused || value || insightsOnly || typeof window === 'undefined') return;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
     if (reduce.matches) { setTypedHint('Pedido, motoboy, bacon, rota...'); return; }
     const hints = ['Buscar um pedido...', 'Mostrar rotas em montagem...', 'Encontrar bacon no estoque...', 'Ver compras pendentes...', 'Consultar um cliente...', 'Localizar um motoboy...'];
