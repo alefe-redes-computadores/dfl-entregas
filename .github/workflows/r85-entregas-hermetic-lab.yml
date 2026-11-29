@@ -33,6 +33,13 @@ jobs:
           node scripts/test-r301-pickup-server.cjs
           node scripts/test-ent-r70-manual-tracking.cjs
           node scripts/test-r76-p2-kitchen.cjs
+      - name: Regressao operacional, estoque e acerto
+        run: |
+          node scripts/test-r299-core-p1.cjs
+          node scripts/test-r299-p14-stock-settlement.cjs
+          node scripts/test-r299-p13-stock-shopping.cjs
+          node scripts/test-v112-r98-dual-units-barcode.cjs
+          node scripts/verify-operation-v3c-final.cjs
       - name: TypeScript
         run: npx tsc --noEmit
       - name: Diff whitespace
