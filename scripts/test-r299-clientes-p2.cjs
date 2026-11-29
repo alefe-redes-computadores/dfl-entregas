@@ -19,7 +19,16 @@ for(const file of files){
  ok(!parsed.parseDiagnostics.length,`AST JSX ${file} (${parsed.parseDiagnostics.map(x=>x.messageText).join(', ')})`);
 }
 const home=read(files[0]);
-for(const x of ["const isKeetaPlatform = isPlatform && order.origin === 'keeta'", "isKeetaPlatform ? 'Entrega Keeta' : 'Entrega 99Food'", "isKeetaPlatform?'bg-violet-500/10 text-violet-300'"])ok(home.includes(x),'Home diferencia Keeta e 99Food: '+x);
+const presentation={exports:{}};
+new Function('require','module','exports',ts.transpileModule(read('lib/delivery-presentation.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(id=>{if(id==='@/lib/operational-address')return {canonicalizeOperationalAddress:v=>({address:v||''})};throw Error(id)},presentation,presentation.exports);
+const {externalPlatformDeliveryLabel,deliveryCustomerDisplayName}=presentation.exports;
+for(const [origin,label] of [['ifood','Entrega iFood'],['food99','Entrega 99Food'],['keeta','Entrega Keeta'],['loja','Entrega pela plataforma']])ok(externalPlatformDeliveryLabel({origin})===label,'canal comercial distinto: '+origin);
+ok(home.includes('const platformDeliveryLabel=externalPlatformDeliveryLabel;')&&home.includes('platformCounts.map')&&home.includes("food99:'border-yellow-400/25 bg-yellow-400/10 text-yellow-300'")&&home.includes("keeta:'border-violet-500/25 bg-violet-500/10 text-violet-300'")&&home.includes("ifood:'border-red-500/25 bg-red-500/10 text-red-300'"),'Home utiliza a função real, contagens e cores distintas');
+ok(deliveryCustomerDisplayName({origin:'ifood',customer_name:'p0d130050829'})==='Cliente iFood','não expõe ID bruto como nome');
+ok(deliveryCustomerDisplayName({origin:'food99',customer_name:'12345',order_id:'12345'},'Nome válido')==='Nome válido','nome vinculado tem precedência');
+ok(deliveryCustomerDisplayName({origin:'keeta',customer_name:'Maria de Teste'})==='Maria de Teste','nome válido é preservado');
+ok(deliveryCustomerDisplayName({origin:'loja',customer_name:'fixture',customer_id:'fixture'})==='Cliente não informado','ID vinculado não vira nome');
+ok(home.includes('deliveryCustomerDisplayName(order)')&&home.includes('deliveryChannelLabel(order)'),'cards ativos e concluídos usam apresentação comercial');
 const form=read(files[1]);
 for(const x of ["['ifood','iFood',Smartphone]","['food99','99Food',ShoppingBag]","['keeta','Keeta',ShoppingBag]","['loja','Loja',Store]","value==='keeta'?'bg-violet-500 text-white'",'setOrigin(value)','exclude_from_rankings:excludeRankings','exclude_from_analytics:excludeAnalytics'])ok(form.includes(x),'formulario preserva '+x);
 ok(!/(?:getDocs|onSnapshot|runTransaction|setDoc)\s*\(/.test(form),'formulario nao adiciona consultas diretas');
