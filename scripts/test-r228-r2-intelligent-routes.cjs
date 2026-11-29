@@ -99,10 +99,10 @@ const pinned=[roadStops[0],{...roadStops[1],delivery:{...roadStops[1].delivery,o
 const pinnedBest=buildRoadRoutePreview(matrix,pinned);
 ok(pinnedBest[1].delivery.id==='b','pin de grupo não muda de posição');
 ok(roadCircuitMeters(matrix,pinnedBest.map(s=>s.delivery.id))<=roadCircuitMeters(matrix,roadIds),'sugestão com pin não piora o circuito');
-const bad=JSON.parse(JSON.stringify(payload));bad.sources_to_targets[1][2].distance=null;
-ok(parseRoadMatrix(roadIds,bad)===null,'trecho indisponível impede falsa comparação viária');
-bad.sources_to_targets[1][2].distance=10;bad.sources_to_targets[1][2].target_index=1;
-ok(parseRoadMatrix(roadIds,bad)===null,'índice de resposta incorreto é rejeitado');
+const malformedMatrix=JSON.parse(JSON.stringify(payload));malformedMatrix.sources_to_targets[1][2].distance=null;
+ok(parseRoadMatrix(roadIds,malformedMatrix)===null,'trecho indisponível impede falsa comparação viária');
+malformedMatrix.sources_to_targets[1][2].distance=10;malformedMatrix.sources_to_targets[1][2].target_index=1;
+ok(parseRoadMatrix(roadIds,malformedMatrix)===null,'índice de resposta incorreto é rejeitado');
 ok(parseRoadMatrix(roadIds,{...payload,distance_units:'miles'})===null,'não mistura unidades');
 ok(parseRoadMatrix(['a','a','c'],payload)===null,'não aceita parada duplicada');
 const accordion=read('components/home/RouteAccordion.tsx');
