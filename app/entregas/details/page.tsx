@@ -513,7 +513,7 @@ function DeliveryDetailsContent() {
 
         <button
           disabled={cancelled}
-          onClick={() => { if (!cancelled) router.push(`/entregas/editar?id=${delivery.id}${dateSuffix}`); }}
+          onClick={() => { if (!cancelled) router.push(withCurrentOperationalReturnTo(`/entregas/editar?id=${delivery.id}${dateSuffix}`)); }}
           className="flex h-10 items-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900 px-3 text-xs font-bold text-zinc-300 disabled:opacity-50"
         >
           <Edit3 size={15} />
@@ -531,7 +531,7 @@ function DeliveryDetailsContent() {
         </section>
       )}
       {isTrackingOwner && (
-        <button type="button" onClick={() => router.push(`/mais/acompanhamento?id=${encodeURIComponent(delivery.id)}`)}
+        <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/mais/acompanhamento?id=${encodeURIComponent(delivery.id)}`))}
           className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl border border-cyan-500/20 bg-cyan-500/[.045] px-4 text-left text-xs font-black text-cyan-200"
         >
           <span className="flex items-center gap-2"><ShieldCheck size={17}/> Acompanhamento · revisão interna</span>
