@@ -1,5 +1,7 @@
 // app/entregas/editar/page.tsx
 'use client';
+import { useOperationalDraftGuard } from '@/components/navigation/OperationalDraftGuard';
+import { requestOperationalLeave } from '@/lib/native/navigation';
 import { NavigationLinkAssistance } from '@/components/deliveries/NavigationLinkAssistance';
 import { formatBrazilPhone, normalizeBrazilPhone } from '@/lib/phone';
 
@@ -115,6 +117,7 @@ const [routeId, setRouteId] = useState('');
   const [observation, setObservation] = useState('');
 
   const [isSaving, setIsSaving] = useState(false);
+  const draftGuard=useOperationalDraftGuard(detailsReturn,isSaving);
   const [formIssue, setFormIssue] = useState<DeliveryFormIssue | null>(null);
   useEffect(() => { setFormIssue(null); }, [fulfillmentMode, origin]);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -815,10 +818,11 @@ const [routeId, setRouteId] = useState('');
   }
 
   return (
-    <div data-dfl-r78-form="edit" className="relative flex flex-col gap-4 pb-28 animate-in fade-in duration-300">
+    <div data-dfl-r78-form="edit" data-dfl-unsaved-form={draftGuard.dirty?'true':undefined} onInputCapture={draftGuard.markDirty} onClickCapture={event=>{const target=event.target as HTMLElement;if(target.closest('button')&&!target.closest('[data-dfl-leave],button[type="submit"]'))draftGuard.markDirty();}} className="relative flex flex-col gap-4 pb-28 animate-in fade-in duration-300">
+      {draftGuard.dialog}
       <header className="flex items-center gap-3">
         <button
-          onClick={() => router.replace(detailsReturn)}
+          data-dfl-leave="true" onClick={() => draftGuard.requestLeave()}
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900 text-zinc-400 active:scale-95"
           aria-label="Voltar ao pedido"
         >
@@ -919,9 +923,9 @@ const [routeId, setRouteId] = useState('');
               <p className="mt-1 text-sm font-black text-zinc-100">{sameStopDeliveries.length} {sameStopDeliveries.length===1?'pedido':'pedidos'} neste endereço</p>
               <p className="mt-1 text-[10px] leading-relaxed text-zinc-500">Cada pedido continua independente para valor, pagamento, ID e confirmação; a rota trata o conjunto como uma única parada física.</p>
             </div>
-            <button type="button" onClick={()=>router.push(`/entregas/nova?sameStop=${encodeURIComponent(currentDelivery.id)}${returnDate?`&date=${encodeURIComponent(returnDate)}`:''}&returnTo=${encodeURIComponent(detailsReturn)}`)} className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-violet-500/30 bg-violet-500/10 px-3 text-[10px] font-black text-violet-300"><Plus size={13}/> Pedido</button>
+            <button type="button" data-dfl-leave="true" onClick={()=>requestOperationalLeave(()=>router.push(`/entregas/nova?sameStop=${encodeURIComponent(currentDelivery.id)}${returnDate?`&date=${encodeURIComponent(returnDate)}`:''}&returnTo=${encodeURIComponent(detailsReturn)}`))} className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-violet-500/30 bg-violet-500/10 px-3 text-[10px] font-black text-violet-300"><Plus size={13}/> Pedido</button>
           </div>
-          {sameStopDeliveries.length>1&&<div className="mt-3 flex flex-wrap gap-1.5">{sameStopDeliveries.map((item,index)=><button key={item.id} type="button" onClick={()=>item.id!==currentDelivery.id&&router.replace(`/entregas/editar?id=${encodeURIComponent(item.id)}${returnDate?`&date=${encodeURIComponent(returnDate)}`:''}`)} className={`rounded-lg border px-2.5 py-1.5 text-[9px] font-black ${item.id===currentDelivery.id?'border-violet-500/35 bg-violet-500/10 text-violet-300':'border-zinc-800 bg-zinc-950 text-zinc-500'}`}>#{item.order_id||index+1}</button>)}</div>}
+          {sameStopDeliveries.length>1&&<div className="mt-3 flex flex-wrap gap-1.5">{sameStopDeliveries.map((item,index)=><button key={item.id} type="button" data-dfl-leave="true" onClick={()=>item.id!==currentDelivery.id&&requestOperationalLeave(()=>router.replace(`/entregas/editar?id=${encodeURIComponent(item.id)}${returnDate?`&date=${encodeURIComponent(returnDate)}`:''}`))} className={`rounded-lg border px-2.5 py-1.5 text-[9px] font-black ${item.id===currentDelivery.id?'border-violet-500/35 bg-violet-500/10 text-violet-300':'border-zinc-800 bg-zinc-950 text-zinc-500'}`}>#{item.order_id||index+1}</button>)}</div>}
         </section>
       )}
 
