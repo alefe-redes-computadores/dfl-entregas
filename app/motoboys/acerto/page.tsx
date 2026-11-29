@@ -18,7 +18,7 @@ import { Share } from '@capacitor/share';
 import { paintDflBrand, paintFittedText } from '@/lib/share-card-brand';
 import { activeRouteDeliveries } from '@/lib/route-closure-eligibility';
 import { deliveryCustomerCharge } from '@/lib/delivery-finance';
-import { settlementVisualLines } from '@/lib/motoboy-settlement-visual';
+import { settlementVisualLines, settlementAdjustmentText } from '@/lib/motoboy-settlement-visual';
 import { settlementImagePolicy } from '@/lib/motoboy-settlement-export';
 import { paginateSettlementRows } from '@/lib/motoboy-settlement-pages';
 
@@ -251,13 +251,13 @@ function Content(){
       lines.push('',`➖ *ABATIMENTOS: - R$ ${money(data.totalVales)}*`);
       const deductions=displayAdjustments.filter(item=>item.direction!=='addition');
       if (!deductions.length) lines.push('↳ Motivo indisponível no registro anterior.');
-      else deductions.forEach(item=>lines.push(`↳ ${adjustmentKindLabel(item)} · ${item.description?.trim()||'Sem descrição registrada'} · - R$ ${money(item.amount)}`));
+      else deductions.forEach(item=>lines.push(`↳ ${settlementAdjustmentText(adjustmentKindLabel(item),item.description)} · - R$ ${money(item.amount)}`));
     }
     if(data.totalAdditions>0){
       lines.push('',`➕ *ACRÉSCIMOS: + R$ ${money(data.totalAdditions)}*`);
       const additions=displayAdjustments.filter(item=>item.direction==='addition');
       if (!additions.length) lines.push('↳ Motivo indisponível no registro anterior.');
-      else additions.forEach(item=>lines.push(`↳ ${adjustmentKindLabel(item)} · ${item.description?.trim()||'Sem descrição registrada'} · + R$ ${money(item.amount)}`));
+      else additions.forEach(item=>lines.push(`↳ ${settlementAdjustmentText(adjustmentKindLabel(item),item.description)} · + R$ ${money(item.amount)}`));
     }
     lines.push(
       '',
