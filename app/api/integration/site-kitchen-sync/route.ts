@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createHash } from 'node:crypto';
 import { adminAuth, adminDb } from '@/lib/integration/server/admin';
 import { isSuperadminUid } from '@/lib/access/roles';
+import { isSiteDeliveryId, siteDeliveryId } from '@/lib/integration/site-order';
 import { buildIntegrationEvent, buildOutboxRecord } from '@/lib/integration/contracts';
 import { drainReverseIntegrationEventIds } from '@/lib/integration/server/reverseRelay';
 
@@ -43,12 +44,12 @@ export async function POST(req:NextRequest) {
   let id='',stage:'preparing'|'ready';
   try {
     const raw=await req.text();
-    if(raw.length>256)return output(req,{ok:false,status:'review_required',reason:'request_too_large'},413);
+    if(raw.length>4096)return output(req,{ok:false,status:'review_required',reason:'request_too_large'},413);
     const parsed=JSON.parse(raw) as Record<string,unknown>;
     if(!parsed||typeof parsed!=='object'||Array.isArray(parsed) ||
        Object.keys(parsed).length!==2 || !Object.keys(parsed).every(key=>key==='deliveryId'||key==='stage'))throw Error();
     id=text(parsed.deliveryId);
-    if(!/^dfl-[A-Za-z0-9-]{12,120}$/.test(id) || (parsed.stage!=='preparing'&&parsed.stage!=='ready'))throw Error();
+    if(!isSiteDeliveryId(id) || (parsed.stage!=='preparing'&&parsed.stage!=='ready'))throw Error();
     stage=parsed.stage;
   }catch{return output(req,{ok:false,status:'review_required',reason:'invalid_request'},422);}
 
@@ -58,7 +59,8 @@ export async function POST(req:NextRequest) {
     const snap=await adminDb.collection('deliveries').doc(id).get();
     if(!snap.exists)return output(req,{ok:false,status:'skipped',reason:'delivery_missing'},404);
     const d=snap.data()||{},externalOrderId=text(d.external_order_id);
-    if(d.source_system!=='dfl_site'||!externalOrderId||d.fulfillment_mode!=='delivery' ||
+    if(d.source_system!=='dfl_site'||!externalOrderId||siteDeliveryId(externalOrderId)!==id||
+       (d.fulfillment_mode!=='delivery' && !(d.fulfillment_mode==='pickup' && stage==='preparing')) ||
        d.completed===true||d.operational_dismissed_at||
        /cancel|finaliz/.test(text(d.site_order_status).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase())) {
       return output(req,{ok:false,status:'skipped',reason:'not_active_site_delivery'},409);
