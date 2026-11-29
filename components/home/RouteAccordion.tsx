@@ -68,7 +68,7 @@ import {
 import { dateKey, routeDate, routeStartedAt } from '@/lib/operational-time';
 import { isRouteDepartureReady, routeDepartureNeedsReview } from '@/lib/operation/route-departure-readiness';
 import { firstValidTimestamp } from '@/lib/reports/time';
-import { buildSmartRouteOrder, deliveryPoint } from '@/lib/route-intelligence';
+import { buildReturnAwareRoutePreview, geometricCircuitMeters, deliveryPoint } from '@/lib/route-intelligence';
 import { requestDeviceLocation, LocationFailure, type LocationFailureCode } from '@/lib/device-location';
 import { LocationPermissionGuide } from '@/components/location/LocationPermissionGuide';
 import { storedOriginPoint, hasSpecificStoreAddress } from '@/lib/store-origin';
@@ -336,6 +336,16 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
     optimizerResolvedPoints,
     pendingDeliveries,
   ]);
+
+  const circuitComparison = useMemo(() => {
+    if (!optimizerOrigin || optimizerRows.length !== optimizerPreviousOrder.length) return null;
+    const byId = new Map(optimizerRows.map(row => [row.delivery.id,row] as const));
+    const previous = optimizerPreviousOrder.map(id=>byId.get(id));
+    if (previous.some(row=>!row) || optimizerRows.some(row=>row.approximate)) return null;
+    const before=geometricCircuitMeters(optimizerOrigin,previous as typeof optimizerRows);
+    const after=geometricCircuitMeters(optimizerOrigin,optimizerRows);
+    return before===null||after===null?null:{before,after};
+  },[optimizerOrigin,optimizerRows,optimizerPreviousOrder]);
 
   // Clientes com telefone para disparo de aviso de saída
   const hasPhysicalCash = useMemo(
@@ -838,7 +848,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
       }
 
       const smartStops = resolvedStops.map(({ delivery, customer, point }) => ({ delivery, customer, point }));
-      const nextIds = buildSmartRouteOrder(current.point, smartStops).map((item) => item.delivery.id);
+      const nextIds = buildReturnAwareRoutePreview(current.point, smartStops).map((item) => item.delivery.id);
 
       setOptimizerOrder(nextIds);
       setOptimizerOpen(true);
@@ -1357,7 +1367,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
                     {optimizerApproximateIds.length} parada{optimizerApproximateIds.length !== 1 ? 's' : ''} não localizada{optimizerApproximateIds.length !== 1 ? 's' : ''}
                   </p>
                   <p className="mt-1 text-[10px] leading-relaxed text-zinc-500">
-                    O endereço foi consultado automaticamente, mas não retornou coordenadas. A ordem relativa é preservada.
+                    A comparação está incompleta. A sugestão automática conserva a sequência atual; ajuste manualmente se necessário.
                   </p>
                 </div>
               )}
@@ -1374,9 +1384,10 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
               )}
 
               <p className="mt-3 rounded-xl border border-zinc-800 bg-zinc-950/40 px-3 py-2 text-[9px] leading-relaxed text-zinc-600">
-                Distâncias da prévia são aproximações em linha reta. A sugestão segue a próxima parada localizada mais próxima; o Google Maps continua responsável pelo trajeto viário final.
+                Estimativa em linha reta, considerando saída e retorno à origem. A sugestão automática não aumenta esse percurso e respeita posições fixadas. A navegação viária continua no Google Maps.
               </p>
 
+              {circuitComparison && <div className="mt-3 rounded-xl border border-violet-500/20 bg-violet-500/[.05] p-3 text-[11px] text-zinc-300"><p className="font-black text-violet-300">Circuito aproximado · ida e retorno</p><p className="mt-1">Atual: {formatDistance(circuitComparison.before)} · Prévia: {formatDistance(circuitComparison.after)}</p>{circuitComparison.after>circuitComparison.before+0.01&&<p className="mt-1 font-bold text-amber-300">A alteração manual aumenta a estimativa.</p>}</div>}
               <div className="mt-4 space-y-2">
                 {optimizerRows.map((row, index) => {
                   const previousIndex = optimizerPreviousOrder.indexOf(row.delivery.id);
