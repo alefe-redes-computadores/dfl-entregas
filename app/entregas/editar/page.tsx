@@ -1,7 +1,7 @@
 // app/entregas/editar/page.tsx
 'use client';
 import { useOperationalDraftGuard } from '@/components/navigation/OperationalDraftGuard';
-import { requestOperationalLeave } from '@/lib/native/navigation';
+import { requestOperationalLeave, operationalBackTarget } from '@/lib/native/navigation';
 import { contactE164,contactChanged,contactDigits } from '@/lib/integration/contactCorrectionPolicy';
 import { recoverableManualNotice,recoverableNoticeLabel } from '@/lib/integration/manualNoticeRecovery';
 import { kickSiteContactCorrection,kickR76KitchenStage } from '@/lib/integration/client/r76KitchenKick';
@@ -50,9 +50,9 @@ function DeliveryDetailsForm() {
   const searchParams = useSearchParams();
   const deliveryId = searchParams.get('id');
   const returnDate = searchParams.get('date') || '';
-  const detailsReturn = deliveryId
+  const detailsReturn = operationalBackTarget('/entregas/editar',searchParams.toString()) || (deliveryId
     ? `/entregas/details?id=${deliveryId}${returnDate ? `&date=${encodeURIComponent(returnDate)}` : ''}`
-    : '/entregas';
+    : '/entregas');
   const deliveriesReturn = returnDate
     ? `/entregas?date=${encodeURIComponent(returnDate)}`
     : '/entregas';
