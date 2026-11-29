@@ -72,11 +72,13 @@ try{
   await page.waitForFunction(y=>Math.abs(Number(sessionStorage.getItem('dfl:r78:scroll:/'))-y)<4,homeScroll);
   await completedOrder.click();
   await page.waitForURL(u=>u.pathname==='/entregas/details'&&u.searchParams.get('id')==='fixture-pickup');
+  const departureScroll=await page.evaluate(()=>Number(sessionStorage.getItem('dfl:r85:departure-scroll:/')));
+  assert(departureScroll>100&&Math.abs(departureScroll-homeScroll)<100,'navigation captures the actual scrolled origin');
   await page.getByRole('heading',{name:'Cliente Laboratório'}).waitFor();
   await page.getByRole('button',{name:'Voltar',exact:true}).click();
   await page.waitForURL(u=>u.pathname==='/');
   await completed.getByText('Pedido da loja',{exact:true}).waitFor();
-  await page.waitForFunction(y=>Math.abs(window.scrollY-y)<24,homeScroll);
+  try{await page.waitForFunction(y=>Math.abs(window.scrollY-y)<24,departureScroll);}catch(error){console.error('R85_SCROLL_RESTORE',await page.evaluate(()=>({actual:window.scrollY,height:document.documentElement.scrollHeight,stored:sessionStorage.getItem('dfl:r78:scroll:/')})),{homeScroll,departureScroll});throw error;}
   const route=page.locator('[data-dfl-op-route="true"]');
   const routeHeader=route.getByRole('button',{name:/Rota Laboratório.*detalhes da rota/});
   if(await routeHeader.getAttribute('aria-expanded')!=='true')await routeHeader.click();
