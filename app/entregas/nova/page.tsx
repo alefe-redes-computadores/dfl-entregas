@@ -38,7 +38,7 @@ import { assessIfoodParseQuality, buildIfoodParseGuide, buildIfoodRecognitionSum
 import { loadInboxDay, markInboxDraft } from '@/lib/delivery-inbox';
 import { deliverySearchMapLink } from '@/lib/operation/delivery-create-fastlane';
 import { deliveryRegistrationBusinessFeedback } from '@/lib/operation/delivery-registration-feedback';
-import { canonicalizeOperationalAddress } from '@/lib/operational-address';
+import { canonicalizeOperationalAddress, sameAddressPinAnchor } from '@/lib/operational-address';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { customerIdentityEvidence, sameCustomerAddress, sameCustomerIdentityAddress, normalizeCustomerName } from '@/lib/customer-identity';
 import {
@@ -229,8 +229,8 @@ const [routeId, setRouteId] = useState('');
   const setActiveAddress = (next: string) => {
     setSelectedAddressNeighborhood('');
     // R52: endereco manual novo nunca herda a localizacao antiga do contato.
-    if (activeExtra) return updateActiveExtra(next === activeAddress ? {address:next} : {address:next,mapsLink:''});
-    if (next !== streetAddress) setMapsLink('');
+    if (activeExtra) return updateActiveExtra(sameAddressPinAnchor(activeAddress,next) ? {address:next} : {address:next,mapsLink:''});
+    if (!sameAddressPinAnchor(streetAddress,next)) setMapsLink('');
     return setStreetAddress(next);
   };
   const setActiveMapsLink = (next: string) => activeExtra ? updateActiveExtra({mapsLink:next}) : setMapsLink(next);
