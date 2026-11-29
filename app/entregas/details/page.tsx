@@ -64,6 +64,7 @@ import { orderConfirmationCode } from '@/lib/operation/ifoodOrderCode';
 import { kickManualPickup, manualPickupResultDescription } from '@/lib/integration/client/manualMessagingKick';
 import { kickR76KitchenStage, kickSiteKitchenStage, kickSitePickupStage } from '@/lib/integration/client/r76KitchenKick';
 import { r76KitchenPlan } from '@/lib/integration/r76KitchenPolicy';
+import { isManualMarketplacePickup } from '@/lib/integration/manualPickupPolicy';
 import { detailActionState } from '@/lib/operation/detail-action-state';
 import { deriveDeliveryPaymentState } from '@/lib/delivery-finance';
 
@@ -305,7 +306,7 @@ function DeliveryDetailsContent() {
         }).catch(()=>toast.warning('Etapa salva. Integração com Site sem confirmação.'));
         return;
       }
-      if(mode==='pickup'&&delivery.origin==='loja'&&step==='preparing'&&delivery.notify_whatsapp===true&&delivery.manual_messaging_opt_in_v1===true){
+      if(mode==='pickup'&&(delivery.origin==='loja'||isManualMarketplacePickup(delivery))&&step==='preparing'&&delivery.notify_whatsapp===true&&delivery.manual_messaging_opt_in_v1===true){
         void kickManualPickup(delivery.id,'preparing').then(result=>{
           if(result.status==='queued')toast.info('Aviso de preparo na fila. Recebimento ainda não confirmado.');
           else if(result.status==='duplicate')toast.info('Aviso de preparo já reservado.');
@@ -334,7 +335,7 @@ function DeliveryDetailsContent() {
     } else if (marketplacePickup) {
       if (isMarkingReady) return;
     } else if (!canMarkManualPickupReady(delivery) || isMarkingReady) return;
-    const manualPickup = canMarkManualPickupReady(delivery);
+    const manualPickup = canMarkManualPickupReady(delivery)||isManualMarketplacePickup(delivery);
     readyLock.current = true;
     setIsMarkingReady(true);
     void vibrate(ImpactStyle.Light);
@@ -401,7 +402,7 @@ function DeliveryDetailsContent() {
             console.warn('[R83 pickup] conclusão salva; Site aguardando confirmação de ACK',result.reason||result.status);
         }).catch(()=>console.warn('[R83 pickup] conclusão salva; ACK do Site incerto'));
       }
-      if(mode==='pickup'&&delivery.source_system!=='dfl_site'&&delivery.origin==='loja'&&delivery.notify_whatsapp===true&&delivery.manual_messaging_opt_in_v1===true){
+      if(mode==='pickup'&&delivery.source_system!=='dfl_site'&&(delivery.origin==='loja'||isManualMarketplacePickup(delivery))&&delivery.notify_whatsapp===true&&delivery.manual_messaging_opt_in_v1===true){
         void kickManualPickup(delivery.id,'completed').then(result=>{
           if(result.status==='queued')toast.info('Aviso de retirada concluída na fila.');
           else if(result.status==='duplicate')toast.info('Aviso de conclusão já reservado.');
