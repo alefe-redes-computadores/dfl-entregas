@@ -310,7 +310,7 @@ export function StockSupplyForm({
   }, [draftKey]);
 
   useEffect(() => {
-    if (!dirty || typeof window === 'undefined') return;
+    if ((!dirty && !submitting && !busy) || typeof window === 'undefined') return;
     const timer = window.setTimeout(() => {
       try { writeStockSupplyDraft(draftKey, formDraft); setDraftStorageFailed(false); }
       catch { setDraftStorageFailed(true); /* edição continua em memória */ }
@@ -339,6 +339,7 @@ export function StockSupplyForm({
     const onPopState = () => {
       if (allowLeaveRef.current) return;
       window.history.pushState({ ...window.history.state, dflPurchaseDraftGuard: true }, '', window.location.href);
+      leaveAction.current=null;
       setLeaveOpen(true);
     };
 
@@ -370,9 +371,10 @@ export function StockSupplyForm({
       window.removeEventListener('popstate', onPopState);
       window.removeEventListener('beforeunload', onBeforeUnload);
     };
-  }, [dirty, router]);
+  }, [dirty, router, submitting, busy]);
 
   const leaveForm = (discard: boolean) => {
+    if (busy || submitting) return;
     if (discard) remotePurchaseSavedRef.current = true;
     try {
       if (discard) removeStockSupplyDraft(draftKey);
@@ -1255,7 +1257,7 @@ export function StockSupplyForm({
         <div
           className="fixed inset-0 z-[180] flex max-h-[100dvh] items-end overflow-y-auto overscroll-contain bg-black/80 px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur-sm sm:items-center sm:justify-center"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setLeaveOpen(false);
+            if (event.target === event.currentTarget) {leaveAction.current=null;setLeaveOpen(false);}
           }}
         >
           <div className="mx-auto max-h-[calc(100dvh-28px)] w-full max-w-md overflow-y-auto overscroll-contain rounded-[24px] border border-zinc-800 bg-zinc-950 p-4 shadow-2xl">
@@ -1278,6 +1280,7 @@ export function StockSupplyForm({
               </button>
               <button
                 type="button"
+                disabled={busy || submitting}
                 onClick={() => leaveForm(false)}
                 className="h-12 rounded-xl bg-amber-500 text-sm font-black text-zinc-950"
               >
@@ -1285,6 +1288,7 @@ export function StockSupplyForm({
               </button>
               <button
                 type="button"
+                disabled={busy || submitting}
                 onClick={() => leaveForm(true)}
                 className="h-11 rounded-xl text-xs font-bold text-red-400"
               >
