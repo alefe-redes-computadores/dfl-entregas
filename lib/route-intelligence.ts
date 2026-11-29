@@ -110,3 +110,45 @@ export function neighborMetadata(stops: RouteStop[], thresholdMeters=250) {
   }
   return result;
 }
+
+/** R85: an explicit preview compares the full geometric circuit (including return).
+ * Unknown locations make the comparison incomplete: keep the current sequence.
+ * No provider matrix is inferred. Urgent and locked stops retain their slots.
+ * Bounded local search, used only on operator request; no network or writes.
+ */
+export function geometricCircuitMeters(origin: LatLngPoint, stops: readonly RouteStop[]): number | null {
+  if(!stops.every(s=>s.point&&Number.isFinite(s.point.lat)&&Number.isFinite(s.point.lng)))return null;
+  let cursor=origin,total=0;
+  for(const s of stops){total+=distanceMeters(cursor,s.point!);cursor=s.point!;}
+  return total+distanceMeters(cursor,origin);
+}
+export function buildReturnAwareRoutePreview(origin: LatLngPoint, stops: RouteStop[]): RouteStop[] {
+  const baseline=geometricCircuitMeters(origin,stops);
+  if(baseline===null||!Number.isFinite(baseline)||stops.length<3||stops.length>80)return [...stops];
+  const fixed=(s:RouteStop)=>Boolean(s.delivery.is_urgent||s.delivery.order_locked);
+  const valid=(candidate:RouteStop[])=>stops.every((s,i)=>!fixed(s)||candidate[i].delivery.id===s.delivery.id);
+  let best=[...stops], score=baseline;
+  const nearestCandidate=buildSmartRouteOrder(origin,stops);
+  const nearestScore=geometricCircuitMeters(origin,nearestCandidate);
+  if(valid(nearestCandidate)&&nearestScore!==null&&nearestScore<score){best=nearestCandidate;score=nearestScore;}
+  // 2-opt on unlocked contiguous ranges, with an iteration cap.
+  for(let pass=0;pass<4;pass++){
+    let changed=false;
+    for(let i=0;i<best.length-1;i++){
+      if(fixed(best[i]))continue;
+      for(let j=i+1;j<best.length;j++){
+        if(fixed(best[j]))break;
+        const left=i===0?origin:best[i-1].point!;
+        const right=j===best.length-1?origin:best[j+1].point!;
+        const a=best[i].point!,b=best[j].point!;
+        const delta=distanceMeters(left,b)+distanceMeters(a,right)-distanceMeters(left,a)-distanceMeters(b,right);
+        if(delta>=-0.01)continue;
+        const candidate=[...best.slice(0,i),...best.slice(i,j+1).reverse(),...best.slice(j+1)];
+        const candidateScore=geometricCircuitMeters(origin,candidate);
+        if(candidateScore!==null&&candidateScore<score-0.01){best=candidate;score=candidateScore;changed=true;}
+      }
+    }
+    if(!changed)break;
+  }
+  return best;
+}
