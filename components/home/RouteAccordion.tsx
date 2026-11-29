@@ -8,6 +8,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { flushSync } from 'react-dom';
 import { useRouter } from 'next/navigation';
+import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import {
   AlertTriangle,
   ArrowRight,
@@ -89,9 +90,10 @@ import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 interface RouteAccordionProps {
   route: Route;
   defaultOpen?: boolean;
+  hideMotoboyActions?: boolean;
 }
 
-export function RouteAccordion({ route, defaultOpen = false }: RouteAccordionProps) {
+export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions = false }: RouteAccordionProps) {
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [sequenceExpanded, setSequenceExpanded] = useState(false);
@@ -1018,9 +1020,9 @@ export function RouteAccordion({ route, defaultOpen = false }: RouteAccordionPro
         </div>
       </button>
 
-      {isOpen && motoboyObj && ownerCanOpenSettlement && <nav aria-label={`Ações do motoboy ${motoboyObj.name}`} className="mx-3 mb-2 flex flex-wrap gap-2">
-        <button type="button" onClick={() => router.push(`/motoboys/details?id=${encodeURIComponent(motoboyObj.id)}`)} className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/[.07] px-3 text-xs font-black text-emerald-200"><UserRound size={15}/> Ver motoboy</button>
-        <button type="button" onClick={() => router.push(`/motoboys/acerto?id=${encodeURIComponent(motoboyObj.id)}&date=${encodeURIComponent(operationalRouteDateKey)}`)} className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-amber-500/25 bg-amber-500/[.06] px-3 text-xs font-black text-amber-200"><Wallet size={15}/> Consultar acerto</button>
+      {isOpen && motoboyObj && ownerCanOpenSettlement && !hideMotoboyActions && <nav aria-label={`Ações do motoboy ${motoboyObj.name}`} className="mx-3 mb-2 flex flex-wrap gap-2">
+        <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/details?id=${encodeURIComponent(motoboyObj.id)}`))} className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/[.07] px-3 text-xs font-black text-emerald-200"><UserRound size={15}/> Ver motoboy</button>
+        <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/acerto?id=${encodeURIComponent(motoboyObj.id)}&date=${encodeURIComponent(operationalRouteDateKey)}`))} className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-amber-500/25 bg-amber-500/[.06] px-3 text-xs font-black text-amber-200"><Wallet size={15}/> Consultar acerto</button>
       </nav>}
       {returnedCount>0 && <div role="status" className="mx-3 mb-2 rounded-xl border border-amber-500/25 bg-amber-500/[.06] px-3 py-2 text-xs text-amber-200">{returnedCount} retorno(s) à loja nesta rota · <button type="button" onClick={()=>router.push('/entregas/retornos')} className="font-black underline">Ver pendências</button></div>}
       {closingRoute && <div role="status" aria-live="polite" className="mx-3 mb-2 rounded-xl border border-sky-500/25 bg-sky-500/10 px-3 py-2 text-[11px] font-semibold text-sky-200">Última entrega salva. Conferindo e fechando a rota no servidor…</div>}
