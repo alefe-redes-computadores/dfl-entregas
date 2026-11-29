@@ -25,7 +25,7 @@ const comm=read(files[2]);
 ok(!comm.includes('Emissão automática de link permanece OFF até Gate'),'texto obsoleto de rollout removido');
 ok(comm.includes('permissões efetivas')&&comm.includes('não comprova o recebimento'),'distingue rollout de entrega real');
 const more=read(files[3]);
-ok(more.includes('>Central de Mensageria</span>')&&more.includes('>Acompanhamento privado</span>'),'acessos nao rotulados legados');
+ok(more.includes("router.push('/mais/comunicacao')")&&comm.includes('<MensageriaDiagnosticPage/>')&&comm.includes('<AcompanhamentoAdminPage/>'),'acessos nao rotulados legados');
 const intelligence=read(files[4]);
 ok(intelligence.includes('r73IntelligencePulse(deliveries,routes)'),'inteligencia usa pulso explicavel');
 ok(intelligence.includes("router.push('/entregas/retornos')"),'navega para retorno existente');
