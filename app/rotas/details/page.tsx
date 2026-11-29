@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import { operationalBackTarget, withOperationalReturnTo, withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import {
   ArrowLeft,
   Bike,
@@ -47,9 +48,9 @@ export default function RouteDetailsPage() {
   const params = useSearchParams();
   const id = params.get('id');
   const date = params.get('date') || '';
-  const routesReturn = date
+  const routesReturn = operationalBackTarget('/rotas/details',params.toString()) || (date
     ? `/rotas?date=${encodeURIComponent(date)}`
-    : '/rotas';
+    : '/rotas');
   const dateSuffix = date ? `&date=${encodeURIComponent(date)}` : '';
 
   const route = useAppStore((state) =>
@@ -97,7 +98,7 @@ export default function RouteDetailsPage() {
           Ela pode ter sido removida ou ainda não sincronizou.
         </p>
         <button
-          onClick={() => router.replace(routesReturn)}
+          onClick={() => router.replace(routesReturn,{scroll:false})}
           className="mt-5 rounded-xl bg-zinc-800 px-4 py-3 text-sm font-black text-zinc-200"
         >
           Voltar às rotas
@@ -219,7 +220,7 @@ export default function RouteDetailsPage() {
     <div className="flex flex-col gap-5 pb-28 animate-in fade-in duration-300">
       <header className="flex items-center gap-3">
         <button
-          onClick={() => router.replace(routesReturn)}
+          onClick={() => router.replace(routesReturn,{scroll:false})}
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900 text-zinc-400 active:scale-95"
           aria-label="Voltar às rotas"
         >
@@ -237,7 +238,7 @@ export default function RouteDetailsPage() {
 
         <button
           onClick={() =>
-            router.push(`/rotas/editar?id=${route.id}${dateSuffix}`)
+            router.push(withCurrentOperationalReturnTo(`/rotas/editar?id=${encodeURIComponent(route.id)}${dateSuffix}`,true))
           }
           className="flex h-10 w-10 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900 text-zinc-400 active:scale-95"
           aria-label="Editar rota"
@@ -409,8 +410,8 @@ export default function RouteDetailsPage() {
                   role={stop.deliveries.length === 1 ? 'link' : undefined}
                   tabIndex={stop.deliveries.length === 1 ? 0 : undefined}
                   aria-label={stop.deliveries.length === 1 ? 'Abrir ficha do pedido desta parada' : undefined}
-                  onClick={() => { if (stop.deliveries.length === 1) router.push(`/entregas/details?id=${encodeURIComponent(main.id)}${dateSuffix}`); }}
-                  onKeyDown={(event) => { if (stop.deliveries.length === 1 && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); router.push(`/entregas/details?id=${encodeURIComponent(main.id)}${dateSuffix}`); } }}
+                  onClick={() => { if (stop.deliveries.length === 1) router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(main.id)}${dateSuffix}`,true)); }}
+                  onKeyDown={(event) => { if (stop.deliveries.length === 1 && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(main.id)}${dateSuffix}`,true)); } }}
                   className={`flex items-center gap-3 px-3 py-3 ${stop.deliveries.length === 1 ? 'cursor-pointer active:bg-zinc-800/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400' : ''}`}
                 >
                   <span
@@ -448,7 +449,8 @@ export default function RouteDetailsPage() {
                   {stop.deliveries.map((delivery) => (
                     <Link
                       key={delivery.id}
-                      href={`/entregas/details?id=${encodeURIComponent(delivery.id)}${dateSuffix}`}
+                      href={withOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(delivery.id)}${dateSuffix}`,`/rotas/details?${params.toString()}`)}
+                      onClick={()=>{withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(delivery.id)}${dateSuffix}`,true);}}
                       className="flex min-h-11 w-full items-center gap-3 rounded-xl px-2 py-2 text-left active:bg-zinc-800/60"
                       aria-label={`Abrir detalhes de ${delivery.customer_name || `pedido ${delivery.order_id || delivery.ifood_id || delivery.external_order_id || delivery.id}`}`}
                     >
