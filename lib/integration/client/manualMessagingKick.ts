@@ -55,7 +55,7 @@ export async function kickManualCreated(deliveryId:string):Promise<ManualKickRes
 }
 
 /** R301: canal dedicado à retirada; não passa pela rota/motoboy ou Site comercial. */
-export async function kickManualPickup(deliveryId:string, action:'created'|'ready'):Promise<ManualKickResult>{
+export async function kickManualPickup(deliveryId:string, action:'created'|'preparing'|'ready'|'completed'):Promise<ManualKickResult>{
   const user=auth.currentUser;
   if(!user) return {ok:false,status:'failed',reason:'session_unavailable'};
   if(!/^dfl-[A-Za-z0-9-]{12,120}$/.test(deliveryId))return {ok:false,status:'failed',reason:'invalid_delivery_id'};
