@@ -515,7 +515,7 @@ function DeliveryDetailsContent() {
 
         <button
           disabled={cancelled}
-          onClick={() => { if (!cancelled) router.push(withCurrentOperationalReturnTo(`/entregas/editar?id=${delivery.id}${dateSuffix}`)); }}
+          onClick={() => { if (!cancelled) router.push(withCurrentOperationalReturnTo(`/entregas/editar?id=${delivery.id}${dateSuffix}`,true)); }}
           className="flex h-10 items-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900 px-3 text-xs font-bold text-zinc-300 disabled:opacity-50"
         >
           <Edit3 size={15} />
@@ -533,7 +533,7 @@ function DeliveryDetailsContent() {
         </section>
       )}
       {isTrackingOwner && (
-        <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/mais/acompanhamento?id=${encodeURIComponent(delivery.id)}`))}
+        <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/mais/acompanhamento?id=${encodeURIComponent(delivery.id)}`,true))}
           className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl border border-cyan-500/20 bg-cyan-500/[.045] px-4 text-left text-xs font-black text-cyan-200"
         >
           <span className="flex items-center gap-2"><ShieldCheck size={17}/> Acompanhamento · revisão interna</span>
@@ -661,7 +661,7 @@ function DeliveryDetailsContent() {
       )}
 
       <section className="overflow-hidden rounded-[24px] border border-zinc-800 bg-zinc-900/40">
-        <InfoRow icon={UserRound} label="Cliente" value={name} onClick={customer ? () => router.push(withCurrentOperationalReturnTo(`/clientes/details?id=${encodeURIComponent(customer.id)}`)) : undefined} />
+        <InfoRow icon={UserRound} label="Cliente" value={name} onClick={customer ? () => router.push(withCurrentOperationalReturnTo(`/clientes/details?id=${encodeURIComponent(customer.id)}`,true)) : undefined} />
         <InfoRow icon={Phone} label="Contato" value={phone || 'Não informado'} />
 
         {logistics && (
@@ -888,7 +888,7 @@ function DeliveryDetailsContent() {
             icon={Bike}
             label="Rota"
             value={route ? `${route.name} • ${route.motoboy_name}` : 'Rota não encontrada'}
-            onClick={route ? () => router.push(withCurrentOperationalReturnTo(`/rotas/details?id=${encodeURIComponent(route.id)}${dateSuffix}`)) : undefined}
+            onClick={route ? () => router.push(withCurrentOperationalReturnTo(`/rotas/details?id=${encodeURIComponent(route.id)}${dateSuffix}`,true)) : undefined}
           />
         )}
 
