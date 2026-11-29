@@ -1,4 +1,5 @@
 'use client';
+import { ProfileAvatar } from '@/components/customers/ProfileAvatar';
 
 import { Suspense, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -149,15 +150,7 @@ function Content() {
 
       <section className="overflow-hidden rounded-[24px] border border-zinc-800 bg-zinc-900/40">
         <div className="flex items-center gap-3 p-4">
-          <span
-            className={`grid h-12 w-12 place-items-center rounded-2xl ${
-              motoboy.active
-                ? 'bg-sky-500/10 text-sky-400'
-                : 'bg-zinc-800 text-zinc-600'
-            }`}
-          >
-            <Bike size={23} />
-          </span>
+          <ProfileAvatar value={motoboy.avatar} fallbackIcon="bike" fallbackTone="sky" inactive={!motoboy.active} size={23} className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl"/>
 
           <div className="min-w-0 flex-1">
             <p className="text-base font-black text-zinc-100">
