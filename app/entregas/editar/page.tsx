@@ -29,7 +29,7 @@ import { AddressAutocomplete } from '@/components/deliveries/AddressAutocomplete
 import { LocationEvidencePreview } from '@/components/deliveries/LocationEvidencePreview';
 import { extractCoordinatesFromUrl } from '@/lib/maps';
 import { normalizeAddressText } from '@/lib/maps';
-import { canonicalizeOperationalAddress } from '@/lib/operational-address';
+import { canonicalizeOperationalAddress, sameAddressPinAnchor } from '@/lib/operational-address';
 import { parseMarketplaceText } from '@/lib/operation/marketplace-text-parser';
 import { normalizeBeverageList } from '@/lib/operation/beverage-normalization';
 import { isKeetaCommercialId } from '@/lib/keeta-order';
@@ -1241,8 +1241,9 @@ const [routeId, setRouteId] = useState('');
           <div><p className="text-[10px] font-black uppercase tracking-[0.16em] text-sky-400">{String(4 + Number(fulfillmentMode === 'delivery') + Number(origin !== 'loja')).padStart(2, '0')} · Destino</p><p className="mt-1 text-sm font-black text-zinc-200">Endereço da entrega</p></div>
           <AddressAutocomplete
             value={streetAddress}
-            onChange={(next) => { setStreetAddress(next); setSelectedAddressNeighborhood(''); if (formIssue?.field === 'address') setFormIssue(null); }}
+            onChange={(next) => { if (!sameAddressPinAnchor(streetAddress,next)) setMapsLink(''); setStreetAddress(next); setSelectedAddressNeighborhood(''); if (formIssue?.field === 'address') setFormIssue(null); }}
             onNeighborhoodResolved={setSelectedAddressNeighborhood}
+            onMapsLinkDetected={setMapsLink}
             placeholder="Ex: Rua Major Gote, 100, Bairro"
             label="Endereço da Entrega*"
           />
