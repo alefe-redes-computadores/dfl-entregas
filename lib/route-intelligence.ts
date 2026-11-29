@@ -152,3 +152,87 @@ export function buildReturnAwareRoutePreview(origin: LatLngPoint, stops: RouteSt
   }
   return best;
 }
+
+
+/** The provider matrix is directional, in meters, with origin at index 0.
+ * Only explicit preview actions call the provider; never use an incomplete matrix.
+ * 10 physical stops + origin bounds a request to 121 cells. */
+export type RoadMatrix = { ids: string[]; distances: number[][] };
+export function parseRoadMatrix(ids: string[], value: unknown): RoadMatrix | null {
+  const n=ids.length+1;
+  if(!ids.length||ids.length>10||new Set(ids).size!==ids.length)return null;
+  const payload=value as {sources_to_targets?: unknown;distance_units?: unknown}|null;
+  if(!payload||!Array.isArray(payload.sources_to_targets)||payload.sources_to_targets.length!==n||(payload.distance_units!==undefined&&payload.distance_units!=='meters'))return null;
+  const distances:number[][]=[];
+  for(let i=0;i<n;i++){
+    const row=payload.sources_to_targets[i];
+    if(!Array.isArray(row)||row.length!==n)return null;
+    const parsed:number[]=[];
+    for(let j=0;j<n;j++){
+      const cell=row[j] as {distance?:unknown;source_index?:unknown;target_index?:unknown}|null;
+      if(!cell||cell.source_index!==i||cell.target_index!==j||typeof cell.distance!=='number'||!Number.isFinite(cell.distance)||cell.distance<0||(i===j&&cell.distance!==0))return null;
+      parsed.push(cell.distance);
+    }
+    distances.push(parsed);
+  }
+  return {ids:[...ids],distances};
+}
+export function roadCircuitMeters(matrix:RoadMatrix, ids:readonly string[]):number|null{
+  if(ids.length!==matrix.ids.length||new Set(ids).size!==ids.length)return null;
+  let previous=0,total=0;
+  for(const id of ids){
+    const index=matrix.ids.indexOf(id)+1;
+    if(index===0)return null;
+    total+=matrix.distances[previous][index];previous=index;
+  }
+  return total+matrix.distances[previous][0];
+}
+export function buildRoadRoutePreview(matrix:RoadMatrix, stops:readonly RouteStop[]):RouteStop[]{
+  let best=[...stops];
+  let score=roadCircuitMeters(matrix,best.map(s=>s.delivery.id));
+  if(score===null)return best;
+  const fixed=(s:RouteStop)=>Boolean(s.delivery.is_urgent||s.delivery.order_locked);
+  // Full directional circuit evaluated for every candidate, including reversed legs.
+  // Fixed stops cannot move; swaps may cross fixed slots without shifting them.
+  for(let pass=0;pass<6;pass++){
+    let changed=false;
+    for(let i=0;i<best.length-1;i++){
+      if(fixed(best[i]))continue;
+      for(let j=i+1;j<best.length;j++){
+        if(fixed(best[j]))continue;
+        const candidate=[...best];[candidate[i],candidate[j]]=[candidate[j],candidate[i]];
+        const cost=roadCircuitMeters(matrix,candidate.map(s=>s.delivery.id));
+        if(cost!==null&&cost<score-0.01){best=candidate;score=cost;changed=true;}
+      }
+    }
+    if(!changed)break;
+  }
+  return best;
+}
+const roadMatrixCache=new Map<string,{matrix:RoadMatrix;until:number}>();
+export async function fetchRoadMatrix(origin:LatLngPoint, stops:readonly RouteStop[]):Promise<RoadMatrix|null>{
+  const key=process.env.NEXT_PUBLIC_GEOAPIFY_API_KEY?.trim();
+  if(!key||stops.length<2||stops.length>10||stops.some(s=>!s.point))return null;
+  const points=[origin,...stops.map(s=>s.point!)];
+  if(points.some(p=>!Number.isFinite(p.lat)||!Number.isFinite(p.lng)||Math.abs(p.lat)>90||Math.abs(p.lng)>180))return null;
+  const ids=stops.map(s=>s.delivery.id);
+  const locations=points.map(p=>({location:[p.lng,p.lat]}));
+  const cacheKey=JSON.stringify([ids,locations]);
+  const cached=roadMatrixCache.get(cacheKey);
+  if(cached&&cached.until>Date.now())return cached.matrix;
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),8000);
+  try{
+    const response=await fetch('https://api.geoapify.com/v1/routematrix?apiKey='+encodeURIComponent(key),{
+      method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},signal:controller.signal,
+      body:JSON.stringify({mode:'drive',sources:locations,targets:locations})
+    });
+    if(!response.ok)return null;
+    const matrix=parseRoadMatrix(ids,await response.json());
+    if(matrix){
+      roadMatrixCache.set(cacheKey,{matrix,until:Date.now()+5*60_000});
+      if(roadMatrixCache.size>10){const oldest=roadMatrixCache.keys().next().value;if(oldest)roadMatrixCache.delete(oldest);}
+    }
+    return matrix;
+  }catch{return null;}finally{clearTimeout(timeout);}
+}
