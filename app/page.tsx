@@ -6,6 +6,7 @@ import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 
 import { useEffect, useMemo, useState } from 'react';
 import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
+import { readAccordionFlag, writeAccordionFlag } from '@/lib/operation/visual-session';
 import { isFutureScheduledDelivery } from "@/lib/scheduled-delivery";
 import { isSyntheticOperationalRoute } from '@/lib/operational-time';
 import { TrendingUp, Package, Eye, EyeOff, Filter, Users, Bike, ShoppingBag, Store, Clock3, CheckCircle2, Search, ChevronDown, UserRound, Wallet, ArrowUpRight, Banknote, QrCode, CreditCard } from 'lucide-react';
@@ -367,7 +368,8 @@ export default function HomePage() {
   useEffect(() => {
     setStoreOrdersVisibleLimit(8);
     setCompletedStoreOrdersVisibleLimit(8);
-    setCompletedStoreOrdersOpen(false);
+    setStoreOrdersOpen(readAccordionFlag(`home:store:${selectedDateKey}`) ?? true);
+    setCompletedStoreOrdersOpen(readAccordionFlag(`home:completed:${selectedDateKey}`) ?? false);
     setCompactOpenRoutes(false);
   }, [selectedDateKey, globalMotoboy]);
 
@@ -453,7 +455,7 @@ export default function HomePage() {
               {pendingPickupCount > 0 && <span className="rounded-full border border-violet-500/20 bg-violet-500/10 px-2.5 py-1 text-violet-400">{pendingPickupCount} retirada{pendingPickupCount === 1 ? '' : 's'}</span>}
               {pendingCounterCount > 0 && <span className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2.5 py-1 text-amber-400">{pendingCounterCount} balcão</span>}
               {platformCounts.map(({channel,count})=><span key={channel} className={`rounded-full border px-2.5 py-1 ${channelTone[channel]}`}>{count} {platformNames[channel]}</span>)}
-              <button type="button" aria-expanded={storeOrdersOpen} aria-controls="dfl-home-store-orders" aria-label={storeOrdersOpen?'Recolher pedidos na loja':'Ver pedidos na loja'} onClick={() => setStoreOrdersOpen((value) => !value)} className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-zinc-700 bg-zinc-950/65 px-2.5 text-[10px] font-black text-zinc-200"><ChevronDown size={17} className={storeOrdersOpen ? 'rotate-180' : ''}/></button>
+              <button type="button" aria-expanded={storeOrdersOpen} aria-controls="dfl-home-store-orders" aria-label={storeOrdersOpen?'Recolher pedidos na loja':'Ver pedidos na loja'} onClick={() => {const next=!storeOrdersOpen;setStoreOrdersOpen(next);writeAccordionFlag(`home:store:${selectedDateKey}`,next);}} className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-zinc-700 bg-zinc-950/65 px-2.5 text-[10px] font-black text-zinc-200"><ChevronDown size={17} className={storeOrdersOpen ? 'rotate-180' : ''}/></button>
             </div>
           </div>
 
@@ -644,7 +646,7 @@ export default function HomePage() {
       {completedStoreOrders.length > 0 && !globalMotoboy && (
         <section aria-label="Pedidos da loja concluídos" className="space-y-2 rounded-[20px] border border-zinc-800/80 bg-zinc-900/30 p-3">
           <button type="button" aria-expanded={completedStoreOrdersOpen} aria-controls="dfl-home-store-completed"
-            onClick={() => setCompletedStoreOrdersOpen((open) => !open)}
+            onClick={() => {const next=!completedStoreOrdersOpen;setCompletedStoreOrdersOpen(next);writeAccordionFlag(`home:completed:${selectedDateKey}`,next);}}
             className="flex min-h-11 w-full items-center gap-2 rounded-xl px-1 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400">
             <CheckCircle2 size={17} className="shrink-0 text-emerald-400"/>
             <span className="min-w-0 flex-1 text-[12px] font-black text-zinc-200">Retiradas e pedidos concluídos</span>
