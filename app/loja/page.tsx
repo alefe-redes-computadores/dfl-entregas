@@ -346,7 +346,7 @@ export default function LojaPage() {
   if (!isMounted || !hasHydrated) return null;
 
   return (
-    <div className="dfl-page dfl-loja-v7 flex flex-col gap-4 pb-32 animate-in fade-in duration-300 relative">
+    <div className="dfl-page dfl-loja-v7 flex flex-col gap-4 animate-in fade-in duration-300 relative">
       <PageHeader title="Minha Loja" subtitle="Pedidos, atendimento e operação" to="/" />
       <nav aria-label="Ir direto à área da Loja" data-dfl-r79-navigation="loja" className="grid grid-cols-3 gap-2 rounded-2xl border border-zinc-800 bg-zinc-900/45 p-2">
         <button type="button" onClick={() => document.getElementById('dfl-loja-acessos')?.scrollIntoView({behavior:'smooth',block:'start'})} className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-zinc-950/65 text-[11px] font-black text-zinc-200"><Inbox size={15} className="text-violet-300"/> Operação</button>
