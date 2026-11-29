@@ -14,6 +14,7 @@ import { isSuperadminUid } from '@/lib/access/roles';
 import { RouteAccordion } from '@/components/home/RouteAccordion';
 import { ClosedRoutesSection } from '@/components/home/ClosedRoutesSection';
 import type { Route } from '@/types';
+import { deliveryChannel, deliveryChannelLabel } from '@/lib/delivery-presentation';
 import { getFulfillmentMode, isDeliveryFulfillment } from '@/lib/delivery-mode';
 import { firstValidTimestamp, saoPauloDateKey } from '@/lib/reports/time';
 import { OperationalAssistant } from '@/components/home/OperationalAssistant';
@@ -349,7 +350,12 @@ export default function HomePage() {
   );
   const pendingPickupCount = pendingStoreOrders.filter((order) => getFulfillmentMode(order) === 'pickup').length;
   const pendingCounterCount = pendingStoreOrders.filter((order) => getFulfillmentMode(order) === 'counter').length;
-  const pendingPlatformCount = pendingStoreOrders.filter((order) => getFulfillmentMode(order) === 'external_delivery').length;
+  const platformCounts = (['ifood','food99','keeta','site','store'] as const).map(channel=>({
+    channel, count:pendingStoreOrders.filter(order=>getFulfillmentMode(order)==='external_delivery'&&deliveryChannel(order)===channel).length
+  })).filter(item=>item.count>0);
+  const platformNames={ifood:'iFood',food99:'99Food',keeta:'Keeta',site:'Site',store:'Outra plataforma'};
+  const channelTone={ifood:'border-red-500/25 bg-red-500/10 text-red-300',food99:'border-yellow-400/25 bg-yellow-400/10 text-yellow-300',keeta:'border-violet-500/25 bg-violet-500/10 text-violet-300',site:'border-sky-500/25 bg-sky-500/10 text-sky-300',store:'border-emerald-500/25 bg-emerald-500/10 text-emerald-300'};
+  const platformDeliveryLabel=(order:(typeof pendingStoreOrders)[number])=>order.origin==='ifood'?'Entrega iFood':order.origin==='food99'?'Entrega 99Food':order.origin==='keeta'?'Entrega Keeta':'Entrega pela plataforma';
 
   // Ao mudar o dia, não manter filtro invisível de motoboy sem operação.
   useEffect(() => {
@@ -430,8 +436,8 @@ export default function HomePage() {
         if (!selected) return null;
         return <nav aria-label="Ações do motoboy filtrado" className="flex flex-wrap items-center gap-2 rounded-[17px] border border-emerald-500/20 bg-emerald-500/[.045] p-2.5">
           <span className="min-w-0 flex-1 text-[11px] font-bold text-zinc-300"><Bike size={14} className="mr-1 inline text-emerald-300"/>{selected.name} <small className="block text-[10px] font-normal text-zinc-500">Filtro mantido · atalhos não alteram a seleção</small></span>
-          <button type="button" onClick={() => router.push(`/motoboys/details?id=${encodeURIComponent(selected.id)}`)} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900 px-3 text-[11px] font-black text-zinc-200"><UserRound size={15}/> Perfil <ArrowUpRight size={13}/></button>
-          <button type="button" onClick={() => router.push(`/motoboys/acerto?id=${encodeURIComponent(selected.id)}&date=${encodeURIComponent(selectedDateKey)}`)} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-amber-500/25 bg-amber-500/[.08] px-3 text-[11px] font-black text-amber-200"><Wallet size={15}/> Acerto</button>
+          <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/details?id=${encodeURIComponent(selected.id)}`))} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900 px-3 text-[11px] font-black text-zinc-200"><UserRound size={15}/> Perfil <ArrowUpRight size={13}/></button>
+          <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/acerto?id=${encodeURIComponent(selected.id)}&date=${encodeURIComponent(selectedDateKey)}`))} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-amber-500/25 bg-amber-500/[.08] px-3 text-[11px] font-black text-amber-200"><Wallet size={15}/> Acerto</button>
         </nav>;
       })()}
 
@@ -446,8 +452,8 @@ export default function HomePage() {
             <div className="flex flex-wrap items-center justify-end gap-1 text-[10px] font-black">
               {pendingPickupCount > 0 && <span className="rounded-full border border-violet-500/20 bg-violet-500/10 px-2.5 py-1 text-violet-400">{pendingPickupCount} retirada{pendingPickupCount === 1 ? '' : 's'}</span>}
               {pendingCounterCount > 0 && <span className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2.5 py-1 text-amber-400">{pendingCounterCount} balcão</span>}
-              {pendingPlatformCount > 0 && <span className="rounded-full border border-yellow-400/20 bg-yellow-400/10 px-2.5 py-1 text-yellow-300">{pendingPlatformCount} pela plataforma</span>}
-              <button type="button" aria-expanded={storeOrdersOpen} aria-controls="dfl-home-store-orders" onClick={() => setStoreOrdersOpen((value) => !value)} className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-zinc-700 bg-zinc-950/65 px-2.5 text-[10px] font-black text-zinc-200">{storeOrdersOpen ? 'Recolher' : 'Ver pedidos'}<ChevronDown size={13} className={storeOrdersOpen ? 'rotate-180' : ''}/></button>
+              {platformCounts.map(({channel,count})=><span key={channel} className={`rounded-full border px-2.5 py-1 ${channelTone[channel]}`}>{count} {platformNames[channel]}</span>)}
+              <button type="button" aria-expanded={storeOrdersOpen} aria-controls="dfl-home-store-orders" aria-label={storeOrdersOpen?'Recolher pedidos na loja':'Ver pedidos na loja'} onClick={() => setStoreOrdersOpen((value) => !value)} className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-zinc-700 bg-zinc-950/65 px-2.5 text-[10px] font-black text-zinc-200"><ChevronDown size={17} className={storeOrdersOpen ? 'rotate-180' : ''}/></button>
             </div>
           </div>
 
@@ -456,7 +462,7 @@ export default function HomePage() {
               const mode = getFulfillmentMode(order);
               const isPickup = mode === 'pickup';
               const isPlatform = mode === 'external_delivery';
-              const isKeetaPlatform = isPlatform && order.origin === 'keeta';
+              const channel=deliveryChannel(order);
               const paidConfirmed = deriveDeliveryPaymentState(order) === 'paid';
               const cardPayment = ['cartao', 'cartao_credito', 'cartao_debito'].includes(order.payment_method);
               // Conclusao fisica nao comprova o recebimento financeiro. O Site pode
@@ -475,16 +481,17 @@ export default function HomePage() {
                   onClick={() => router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(order.id)}&date=${encodeURIComponent(selectedDateKey)}`))}
                   className="flex w-full items-center gap-3 rounded-[22px] border border-zinc-800 bg-zinc-900/45 p-3.5 text-left transition-all active:scale-[0.99]"
                 >
-                  <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${isKeetaPlatform?'bg-violet-500/10 text-violet-300':isPlatform?'bg-yellow-400/10 text-yellow-300':isPickup ? 'bg-violet-500/10 text-violet-400' : 'bg-amber-500/10 text-amber-400'}`}>
+                  <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${channelTone[channel]}`}>
                     <ModeIcon size={19} />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <p className="truncate text-sm font-black text-zinc-100">{order.customer_name || `Pedido #${order.order_id || 'sem número'}`}</p>
-                      <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[8px] font-black uppercase ${isKeetaPlatform?'bg-violet-500/10 text-violet-300':isPlatform?'bg-yellow-400/10 text-yellow-300':isPickup ? 'bg-violet-500/10 text-violet-400' : 'bg-amber-500/10 text-amber-400'}`}>
-                        {isPlatform ? (isKeetaPlatform ? 'Entrega Keeta' : 'Entrega 99Food') : isPickup ? 'Retirada' : 'Balcão'}
+                      <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[8px] font-black uppercase ${channelTone[channel]}`}>
+                        {isPlatform ? platformDeliveryLabel(order) : isPickup ? 'Retirada' : 'Balcão'}
                       </span>
                     </div>
+                    <p className="mt-0.5 text-[10px] font-bold text-zinc-400">{deliveryChannelLabel(order)}</p>
                     <p className="mt-1 flex items-center gap-1.5 text-[11px] text-zinc-500">
                       <Clock3 size={10} className="shrink-0" />{formatOrderTime(order)}<span>•</span><span className="min-w-0 truncate" title={financialCaption}>{financialCaption}</span>
                     </p>
@@ -529,7 +536,7 @@ export default function HomePage() {
           </div>
           {openRoutes.map((route, index) => (
             !compactOpenRoutes || index < 3 ? (
-              <RouteAccordion key={route.id} route={route} defaultOpen={false} />
+              <RouteAccordion key={route.id} route={route} defaultOpen={false} hideMotoboyActions={Boolean(globalMotoboy && isOwner)} />
             ) : null
           ))}
           {compactOpenRoutes && openRoutes.length > 3 && (
@@ -652,10 +659,10 @@ export default function HomePage() {
                 return <button type="button" key={order.id}
                   onClick={() => router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(order.id)}&date=${encodeURIComponent(selectedDateKey)}`))}
                   className="flex min-h-[64px] w-full items-center gap-3 rounded-2xl border border-zinc-800 bg-zinc-950/40 p-3 text-left active:bg-zinc-800/60">
-                  <CheckCircle2 size={18} className="shrink-0 text-emerald-400"/>
+                  <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl border ${channelTone[deliveryChannel(order)]}`}><ShoppingBag size={17}/></span>
                   <span className="min-w-0 flex-1">
                     <strong className="block truncate text-xs text-zinc-100">{order.customer_name || `Pedido #${order.order_id || 'sem número'}`}</strong>
-                    <small className="mt-1 block truncate text-[10px] text-zinc-500">{formatOrderTime(order)} · {mode === 'pickup' ? 'Retirada' : mode === 'counter' ? 'Balcão' : 'Entrega da plataforma'} · {paymentConfirmed ? 'Pago' : 'Recebimento a conferir'}</small>
+                    <span className="mt-1 flex flex-wrap items-center gap-1"><span className={`rounded-md border px-1.5 py-0.5 text-[9px] font-black ${channelTone[deliveryChannel(order)]}`}>{deliveryChannelLabel(order)}</span><span className="text-[10px] text-zinc-400">{mode === 'pickup' ? 'Retirada' : mode === 'counter' ? 'Balcão' : platformDeliveryLabel(order)}</span></span><small className="mt-1 block text-[10px] text-zinc-400">{formatOrderTime(order)} · {paymentConfirmed ? 'Pago' : 'Recebimento a conferir'}</small>
                   </span>
                   <span className="shrink-0 text-right text-xs font-black text-zinc-300">
                     {isPrivacyMode ? 'R$ •••' : `R$ ${(order.value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
@@ -679,6 +686,7 @@ export default function HomePage() {
           routes={closedRoutes}
           motoboys={motoboys}
           motoboyFilter={globalMotoboy}
+          hideMotoboyActions={Boolean(globalMotoboy && isOwner)}
         />
       )}
 
