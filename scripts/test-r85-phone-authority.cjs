@@ -54,4 +54,23 @@ for(const patch of [{preparation_started_at:at},{pickup_ready_at:at},{operationa
  assert(!pickup.planManualPickup({delivery:{...p,...patch},reason:'created',now}).eligible,JSON.stringify(patch));
 }
 assert(pickup.planManualPickup({delivery:{...p,pickup_ready_at:at},reason:'ready',now}).eligible,'valid ready unchanged');
+const kitchen=load('lib/integration/r76KitchenPolicy.ts',{'./manualMessagingPolicy':manual});
+const recovery=load('lib/integration/manualNoticeRecovery.ts',{'./manualMessagingPolicy':manual,'./manualPickupPolicy':pickup,'./r76KitchenPolicy':kitchen});
+const pending={...base,notify_whatsapp:false,manual_messaging_opt_in_v1:false,route_id:'fixture-route',created_at:new Date(now-60000).toISOString()};
+const route={id:'fixture-route',status:'aberta'};
+const recover=(patch={},targetRoute=route,number='34999999275')=>recovery.recoverableManualNotice({...pending,...patch},number,targetRoute,now);
+assert.equal(recover(),'created');
+assert.equal(recover({preparation_started_at:at}),'preparing');
+assert.equal(recover({preparation_started_at:pending.created_at,preparation_ready_at:at}),'ready');
+assert.equal(recover({fulfillment_mode:'pickup',route_id:'',pickup_ready_at:at}),'pickup_ready');
+assert.equal(recover({fulfillment_mode:'pickup',route_id:''}),'created');
+assert.equal(recover({fulfillment_mode:'pickup',route_id:'',preparation_started_at:at}),null,'no obsolete initial pickup notice');
+assert.equal(recover({preparation_ready_at:at}),null,'no fabricated preparation');
+assert.equal(recover({preparation_started_at:new Date(now-8*60000).toISOString(),created_at:new Date(now-9*60000).toISOString()}),null,'stale prep');
+assert.equal(recover({}, {...route,started_at:at}),null,'departed route');
+assert.equal(recover({}, {id:'wrong-route',status:'aberta'}),null,'unknown current link');
+assert.equal(recover({},route,'(55) 34999-92756'),null,'invalid recipient');
+for(const patch of [{source_system:'dfl_site'},{completed:true},{operational_dismissed_at:at},{site_order_status:'Cancelado'},{developer_test:true},{notify_whatsapp:true,manual_messaging_opt_in_v1:true}]){
+ assert.equal(recover(patch),null,JSON.stringify(patch));
+}
 console.log('R85 GOLD PHONE: canonical UI, sender, correction, preserved legacy data, late notices and route guards passed');
