@@ -20,6 +20,7 @@ export interface ParsedIfoodOrder {
   customerCharge: string;
   subsidy: string;
   changeFor: string;
+  cashChangeReview?: boolean;
   drinks: string[];
   observations: string[];
   routeNumber: string;
@@ -480,7 +481,7 @@ function parseFinancial(
   // "troco para 100" = cliente entrega 100.
   // "50 troco 50" = pedido 50 + troco solicitado 50 => entrega 100.
   const explicitChangeFor = line.match(
-    /\btroco\s*(?:para|p\/?|de)\s*:?\s*(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)/i,
+    /\btroco\s*(?:para|pra|pro|p\/?|de)\s*:?\s*(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)/i,
   );
 
   if (explicitChangeFor) {
@@ -494,7 +495,7 @@ function parseFinancial(
 
   const directReturnedChange = !explicitChangeFor
     ? line.match(
-        /(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)[\s\S]{0,32}?\btroco\s*(?:de\s*)?(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)(?!\s*(?:para|p\/?))/i,
+        /(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)[\s\S]{0,32}?\btroco\s*(?:de\s*)?(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)(?!\s*(?:para|pra|pro|p\/?))/i,
       )
     : null;
 
@@ -511,7 +512,7 @@ function parseFinancial(
   }
 
   const explicit = line.match(
-    /(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)\s*(?:[,;|-]\s*)?(?:em\s+)?(?:dinheiro\s*)?(?:com\s+)?troco\s+(?:para|p\/?|de)\s*(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)/i,
+    /(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)\s*(?:[,;|-]\s*)?(?:em\s+)?(?:dinheiro\s*)?(?:com\s+)?troco\s+(?:para|pra|pro|p\/?|de)\s*(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)/i,
   );
 
   if (explicit) {
@@ -563,12 +564,12 @@ function parseFinancial(
     : baseToken?.value;
 
   const tendered = line.match(
-    /\btroco\s+(?:para|p\/?|de)\s*(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)/i,
+    /\btroco\s+(?:para|pra|pro|p\/?|de)\s*(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)/i,
   );
 
   const returned =
     line.match(
-      /\b(?:troco|voltar)\s*(?!para\b|p\/?\b|de\b)(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)/i,
+      /\b(?:troco|voltar)\s*(?!para\b|pra\b|pro\b|p\/?\b|de\b)(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)/i,
     ) ||
     line.match(
       /(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)\s+de\s+troco\b/i,
@@ -648,7 +649,7 @@ function reconcileCashChangeFromWholeText(
   // o valor do pedido está em outra linha. Nunca confundir com troco a devolver.
   // Protege valores explícitos já conciliados e pagamentos não monetários.
   const requestedTender = normalized.match(
-    /\btroco\s*(?:para|p\/?|pro)\s*:?\s*(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)/i,
+    /\btroco\s*(?:para|pra|pro|p\/?)\s*:?\s*(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)/i,
   );
   if (requestedTender && result.paymentMethod !== 'cartao' && result.paymentMethod !== 'pix') {
     const tender = numberValue(requestedTender[1]);
@@ -670,7 +671,7 @@ function reconcileCashChangeFromWholeText(
   // "27 troco para 30" => cliente paga 27 e entrega 30.
   // "27 troco 3"      => cliente paga 27 e precisa receber 3; entrega 30.
   const explicitTendered = normalized.match(
-    /(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)\s*(?:[,;|\-]\s*)?(?:em\s+)?(?:dinheiro\s*)?(?:com\s+)?troco\s*(?:para|p\/?|de)\s*:?\s*(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)/i,
+    /(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)\s*(?:[,;|\-]\s*)?(?:em\s+)?(?:dinheiro\s*)?(?:com\s+)?\(?\s*troco\s*(?:para|pra|pro|p\/?|de)\s*:?\s*(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)/i,
   );
 
   if (explicitTendered) {
@@ -687,7 +688,7 @@ function reconcileCashChangeFromWholeText(
   }
 
   const returnedChange = normalized.match(
-    /(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)\s*(?:[,;|\-]\s*)?(?:em\s+)?(?:dinheiro\s*)?(?:com\s+)?troco\s*(?!para\b|p\/?\b|de\b):?\s*(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)/i,
+    /(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)\s*(?:[,;|\-]\s*)?(?:em\s+)?(?:dinheiro\s*)?(?:com\s+)?\(?\s*troco\s*(?!para\b|pra\b|pro\b|p\/?\b|de\b):?\s*(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)/i,
   );
 
   if (returnedChange) {
@@ -969,6 +970,12 @@ export function parseIfoodOrderText(
 
   if (!result.customerCharge && result.value) {
     result.customerCharge = result.value;
+  }
+  // Explicit tender below the charge is inconsistent; never persist a fictional cash amount.
+  if (result.paymentMethod === 'dinheiro' && result.changeFor && result.customerCharge &&
+      numberValue(result.changeFor) < numberValue(result.customerCharge)) {
+    result.changeFor = '';
+    result.cashChangeReview = true;
   }
 
   if (
