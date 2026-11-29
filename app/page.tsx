@@ -6,7 +6,7 @@ import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 
 import { useEffect, useMemo, useState } from 'react';
 import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
-import { readAccordionFlag, writeAccordionFlag } from '@/lib/operation/visual-session';
+import { readAccordionFlag, writeAccordionFlag, readVisualLimit, writeVisualLimit } from '@/lib/operation/visual-session';
 import { isFutureScheduledDelivery } from "@/lib/scheduled-delivery";
 import { isSyntheticOperationalRoute } from '@/lib/operational-time';
 import { TrendingUp, Package, Eye, EyeOff, Filter, Users, Bike, ShoppingBag, Store, Clock3, CheckCircle2, Search, ChevronDown, UserRound, Wallet, ArrowUpRight, Banknote, QrCode, CreditCard } from 'lucide-react';
@@ -75,6 +75,7 @@ export default function HomePage() {
   const [completedStoreOrdersVisibleLimit, setCompletedStoreOrdersVisibleLimit] = useState(8);
 
   const selectedDateKey = saoPauloDateKey(selectedDate);
+  const homeVisualScope = `home:${selectedDateKey}:${motoboys.find(item=>item.name===globalMotoboy)?.id || 'all'}`;
 
   /*
    * Tomografia operacional da Home.
@@ -366,12 +367,13 @@ export default function HomePage() {
   }, [activeMotoboysToday, globalMotoboy]);
 
   useEffect(() => {
-    setStoreOrdersVisibleLimit(8);
-    setCompletedStoreOrdersVisibleLimit(8);
+    setStoreOrdersVisibleLimit(readVisualLimit(`${homeVisualScope}:store-limit`,8));
+    setCompletedStoreOrdersVisibleLimit(readVisualLimit(`${homeVisualScope}:completed-limit`,8));
+    setHomeToolsOpen(readAccordionFlag(`${homeVisualScope}:tools`) ?? false);
     setStoreOrdersOpen(readAccordionFlag(`home:store:${selectedDateKey}`) ?? true);
     setCompletedStoreOrdersOpen(readAccordionFlag(`home:completed:${selectedDateKey}`) ?? false);
-    setCompactOpenRoutes(false);
-  }, [selectedDateKey, globalMotoboy]);
+    setCompactOpenRoutes(readAccordionFlag(`${homeVisualScope}:compact`) ?? false);
+  }, [selectedDateKey, homeVisualScope]);
 
   const hasOperationSummary =
     totalEntregas > 0 ||
@@ -511,7 +513,7 @@ export default function HomePage() {
           {storeOrdersOpen && pendingStoreOrders.length > storeOrdersVisibleLimit && (
             <button
               type="button"
-              onClick={() => setStoreOrdersVisibleLimit((limit) => limit + 12)}
+              onClick={() => {const next=storeOrdersVisibleLimit+12;setStoreOrdersVisibleLimit(next);writeVisualLimit(`${homeVisualScope}:store-limit`,next);}}
               className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-zinc-700/70 bg-zinc-900/45 px-4 text-xs font-bold text-zinc-300 transition-colors active:bg-zinc-800"
               aria-label={`Mostrar mais pedidos da loja; ${pendingStoreOrders.length - storeOrdersVisibleLimit} restantes`}
             >
@@ -529,7 +531,7 @@ export default function HomePage() {
             <div><p className="text-[9px] font-black uppercase tracking-[0.18em] text-zinc-600">Execução</p><h2 className="mt-0.5 font-heading text-base font-black text-zinc-100">Rotas em andamento {globalMotoboy && `· ${globalMotoboy}`}</h2></div>
             <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
               {openRoutes.length > 3 && (
-                <button type="button" onClick={() => setCompactOpenRoutes((value) => !value)} aria-pressed={compactOpenRoutes} aria-label={compactOpenRoutes ? 'Mostrar todas as rotas abertas' : 'Mostrar apenas tres rotas abertas'} className="min-h-9 rounded-xl border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-[10px] font-bold text-zinc-200 transition active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400">
+                <button type="button" onClick={() => {const next=!compactOpenRoutes;setCompactOpenRoutes(next);writeAccordionFlag(`${homeVisualScope}:compact`,next);}} aria-pressed={compactOpenRoutes} aria-label={compactOpenRoutes ? 'Mostrar todas as rotas abertas' : 'Mostrar apenas tres rotas abertas'} className="min-h-9 rounded-xl border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-[10px] font-bold text-zinc-200 transition active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400">
                   {compactOpenRoutes ? 'Mostrar todas' : 'Focar em 3'}
                 </button>
               )}
@@ -629,7 +631,7 @@ export default function HomePage() {
 
       <section aria-label="Ferramentas de consulta" className="rounded-[18px] border border-zinc-700/70 bg-zinc-900/50 p-1.5">
         <button type="button" aria-expanded={homeToolsOpen} aria-controls="dfl-home-tools"
-          onClick={() => setHomeToolsOpen(open => !open)}
+          onClick={() => {const next=!homeToolsOpen;setHomeToolsOpen(next);writeAccordionFlag(`${homeVisualScope}:tools`,next);}}
           className="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-2.5 text-left text-xs font-black text-zinc-300 transition-colors active:bg-zinc-800/40">
           <Search size={17} className="shrink-0 text-amber-400" />
           <span className="min-w-0 flex-1">Leitura e inteligência operacional</span>
@@ -673,7 +675,7 @@ export default function HomePage() {
                 </button>;
               })}
               {completedStoreOrders.length > completedStoreOrdersVisibleLimit && (
-                <button type="button" onClick={() => setCompletedStoreOrdersVisibleLimit((limit) => limit + 12)}
+                <button type="button" onClick={() => {const next=completedStoreOrdersVisibleLimit+12;setCompletedStoreOrdersVisibleLimit(next);writeVisualLimit(`${homeVisualScope}:completed-limit`,next);}}
                   className="min-h-11 w-full rounded-xl border border-zinc-700 text-[11px] font-bold text-zinc-300">
                   Mostrar mais {Math.min(12, completedStoreOrders.length - completedStoreOrdersVisibleLimit)} concluídos
                 </button>
@@ -686,6 +688,7 @@ export default function HomePage() {
       {closedRoutes.length > 0 && (
         <ClosedRoutesSection
           key={`${selectedDateKey}:${globalMotoboy || 'all'}`}
+          visualScope={homeVisualScope}
           routes={closedRoutes}
           motoboys={motoboys}
           motoboyFilter={globalMotoboy}
