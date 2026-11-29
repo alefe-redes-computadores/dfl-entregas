@@ -1,10 +1,11 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Bike, CheckCircle2, ChevronDown, UserRound, Users } from 'lucide-react';
 import type { Motoboy, Route } from '@/types';
 import { LazyClosedRouteCard } from '@/components/home/LazyClosedRouteCard';
 import { firstValidTimestamp } from '@/lib/reports/time';
+import { readVisualLimit, writeVisualLimit } from '@/lib/operation/visual-session';
 
 /**
  * Histórico fechado é secundário à execução. Renderizar dezenas de accordions
@@ -15,13 +16,18 @@ export function ClosedRoutesSection({
   motoboys,
   motoboyFilter,
   hideMotoboyActions=false,
+  visualScope='closed-routes',
 }: {
   routes: Route[];
   motoboys: Motoboy[];
   motoboyFilter: string | null;
   hideMotoboyActions?: boolean;
+  visualScope?: string;
 }) {
   const [visibleLimit, setVisibleLimit] = useState(2);
+  const limitKey=`${visualScope}:closed-limit`;
+  useEffect(()=>setVisibleLimit(readVisualLimit(limitKey,2)),[limitKey]);
+  const changeLimit=(next:number)=>{setVisibleLimit(next);writeVisualLimit(limitKey,next);};
   const expanded = visibleLimit > 2;
   const recentFirst = useMemo(() => [...routes].sort((a, b) => {
     const aTime = firstValidTimestamp(a.end_time, a.departure_time, a.created_at)?.getTime() || 0;
@@ -54,7 +60,7 @@ export function ClosedRoutesSection({
           </div>
         </div>
         {routes.length > 2 && expanded && (
-          <button type="button" aria-expanded={expanded} onClick={() => setVisibleLimit(2)} className="flex min-h-10 shrink-0 items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 text-[11px] font-bold text-zinc-300 active:bg-zinc-800">
+          <button type="button" aria-expanded={expanded} onClick={() => changeLimit(2)} className="flex min-h-10 shrink-0 items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 text-[11px] font-bold text-zinc-300 active:bg-zinc-800">
             Recolher <ChevronDown size={14} className="rotate-180" />
           </button>
         )}
@@ -70,7 +76,7 @@ export function ClosedRoutesSection({
         );
       }) : visibleRoutes.map(route => <LazyClosedRouteCard key={route.id} route={route} hideMotoboyActions={hideMotoboyActions} />)}
       {moreCount > 0 && (
-        <button type="button" onClick={() => setVisibleLimit(limit => limit + 10)} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/50 px-3 text-xs font-bold text-zinc-300 active:bg-zinc-800">
+        <button type="button" onClick={() => changeLimit(visibleLimit + 10)} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/50 px-3 text-xs font-bold text-zinc-300 active:bg-zinc-800">
           Ver mais {moreCount} rota{moreCount === 1 ? '' : 's'} · {visibleRoutes.length} de {routes.length}
           <ChevronDown size={15} />
         </button>
