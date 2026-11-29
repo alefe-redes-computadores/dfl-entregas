@@ -15,8 +15,9 @@ for(const p of targets){ const src=read(p); const kind=p.endsWith('.tsx')?ts.Scr
 }
 const source=read('lib/customer-contact-book.ts');
 const compiled=ts.transpileModule(source,{fileName:'customer-contact-book.ts',compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+const phone={};vm.runInNewContext(ts.transpileModule(read('lib/phone.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:phone});
 const exp={}; const mod={exports:exp};
-vm.runInNewContext(compiled,{module:mod,exports:exp,require:name=>name==='@/lib/phone'?{normalizeBrazilPhone:v=>String(v||'').replace(/\D/g,'')}: (()=>{throw Error('import nao previsto '+name)})()}, {timeout:2500});
+vm.runInNewContext(compiled,{module:mod,exports:exp,require:name=>name==='@/lib/phone'?phone: (()=>{throw Error('import nao previsto '+name)})()}, {timeout:2500});
 const {customerAddresses,customerContactPayload}=mod.exports;
 const two=customerAddresses({address:'',neighborhood:'',maps_link:'',addresses:[
  {id:'duplicado',address:'Rua Um, 10 - Bairro A',primary:true,label:'Principal'},
