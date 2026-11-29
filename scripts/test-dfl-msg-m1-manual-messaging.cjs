@@ -2,7 +2,8 @@ const fs=require('fs'),vm=require('vm'),ts=require('typescript'),assert=require(
 const source=fs.readFileSync('lib/integration/manualMessagingPolicy.ts','utf8');
 const transpiled=ts.transpileModule(source,{fileName:'manualMessagingPolicy.ts',compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020},reportDiagnostics:true});
 if(transpiled.diagnostics.some(d=>d.category===ts.DiagnosticCategory.Error))throw Error('TypeScript error');
-const moduleExports={};vm.runInNewContext(transpiled.outputText,{exports:moduleExports,require,Date,Number,Set,Math,RegExp});
+const phoneExports={};vm.runInNewContext(ts.transpileModule(fs.readFileSync('lib/phone.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{exports:phoneExports});
+const moduleExports={};vm.runInNewContext(transpiled.outputText,{exports:moduleExports,require:id=>{if(id==='../phone')return phoneExports;throw Error('Unexpected module '+id)},Date,Number,Set,Math,RegExp});
 const {planManualMessage,normalizeManualMessagePhone}=moduleExports;
 const now=Date.now(),iso=t=>new Date(t).toISOString();
 const base={id:'dfl-12345678-1234-1234-1234-123456789abc',origin:'loja',notify_whatsapp:true,manual_messaging_opt_in_v1:true,phone:'(34) 99999-9999',customer_name:'Cliente',created_at:iso(now-5000),fulfillment_mode:'delivery',customer_charge:42.50};
