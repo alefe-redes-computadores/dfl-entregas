@@ -29,6 +29,7 @@ jobs:
       - name: Cozinha, retirada, tracking e regressões
         run: |
           node scripts/test-r85-site-kitchen-sync.cjs
+          node scripts/test-r85-contact-correction.cjs
           node scripts/test-r301-pickup-policy.cjs
           node scripts/test-r301-pickup-server.cjs
           node scripts/test-ent-r70-manual-tracking.cjs
