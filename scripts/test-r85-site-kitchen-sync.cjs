@@ -36,4 +36,3 @@ for(const [input,charge,tender] of [['50 (troco para 100)','50,00','100,00'],['5
 }
 const invalid=parse('50 (troco pra 10)');assert.equal(invalid.customerCharge,'50,00');assert.equal(invalid.changeFor,'');assert.equal(invalid.cashChangeReview,true);
 console.log('R85 Site kitchen/pickup identity, tracking and cash parser contracts OK; no external services.');
-
