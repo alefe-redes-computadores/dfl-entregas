@@ -274,6 +274,9 @@ export interface Route {
   status: RouteStatus;
   motoboy_name: string;
   motoboy_id?: string;
+  assembly_member_id?: string;
+  assembly_member_name?: string;
+  created_by_uid?: string;
   departure_time?: string; // Legado: novas rotas usam started_at como saída real
   started_at?: string;
   started_by_uid?: string;
