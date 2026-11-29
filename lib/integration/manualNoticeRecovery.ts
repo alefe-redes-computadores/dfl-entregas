@@ -12,7 +12,7 @@ export function recoverableManualNotice(delivery:Delivery|undefined,phone:string
   const d={...delivery,phone,notify_whatsapp:true,manual_messaging_opt_in_v1:true};
   if(d.fulfillment_mode==='pickup'){
     const stage=d.pickup_ready_at?'ready':d.preparation_started_at?'preparing':'created';
-    return planManualPickup({delivery:d,reason:stage,now}).eligible
+    return planManualPickup({delivery:d,reason:stage,now,allowMarketplacePickup:true}).eligible
       ? stage==='ready'?'pickup_ready':stage==='preparing'?'preparing':'created':null;
   }
   if(d.fulfillment_mode!=='delivery'||(d.route_id&&route?.id!==d.route_id))return null;
