@@ -140,7 +140,7 @@ function Content() {
         </div>
 
         <button
-          onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/editar?id=${motoboy.id}`))}
+          onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/editar?id=${encodeURIComponent(motoboy.id)}`,true))}
           className="flex h-10 items-center gap-2 rounded-xl bg-amber-500 px-3 text-xs font-black text-zinc-950 active:scale-95"
         >
           <Edit3 size={15} />
@@ -204,7 +204,7 @@ function Content() {
       )}
 
       <button
-        onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/acerto?id=${motoboy.id}&date=${encodeURIComponent(operationalDateKey(selectedDate))}`))}
+        onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/acerto?id=${encodeURIComponent(motoboy.id)}&date=${encodeURIComponent(operationalDateKey(selectedDate))}`,true))}
         className="flex h-13 min-h-[52px] items-center justify-center gap-2 rounded-[16px] bg-emerald-500 text-sm font-black text-zinc-950 shadow-lg shadow-emerald-500/10 active:scale-[.98]"
       >
         <Calculator size={18} />
@@ -371,7 +371,7 @@ function Content() {
                         <button
                           type="button"
                           onClick={() =>
-                            router.push(withCurrentOperationalReturnTo(`/motoboys/acerto?id=${motoboy.id}&date=${encodeURIComponent(operationalDateKey(selectedDate))}`))
+                            router.push(withCurrentOperationalReturnTo(`/motoboys/acerto?id=${encodeURIComponent(motoboy.id)}&date=${encodeURIComponent(operationalDateKey(selectedDate))}`,true))
                           }
                           className="rounded-xl border border-emerald-500/15 bg-emerald-500/[.04] p-2.5 text-left"
                         >
@@ -480,7 +480,7 @@ function Content() {
             <p className="text-[9px] font-black uppercase tracking-[.15em] text-zinc-600">Movimentações financeiras</p>
             <p className="mt-1 text-[11px] text-zinc-500">Acertos e demais lançamentos ligados ao entregador</p>
           </div>
-          <button type="button" onClick={() => router.push(`/despesas?motoboy=${encodeURIComponent(motoboy.id)}`)} className="rounded-xl border border-sky-500/20 bg-sky-500/[.05] px-3 py-2 text-[9px] font-black text-sky-300">Ver movimentações</button>
+          <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/despesas?motoboy=${encodeURIComponent(motoboy.id)}`,true))} className="rounded-xl border border-sky-500/20 bg-sky-500/[.05] px-3 py-2 text-[9px] font-black text-sky-300">Ver movimentações</button>
         </div>
       </section>
 
