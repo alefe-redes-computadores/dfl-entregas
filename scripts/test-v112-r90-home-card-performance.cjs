@@ -37,7 +37,7 @@ ok(home.includes('isPrivacyMode')&&home.includes('Faturamento do período'),'pri
 // Histórico leve, só monta quando necessário e preserva acesso aos detalhes.
 ok(closed.includes('recentFirst.slice(0, visibleLimit)'),'histórico mantém paginação de rotas');
 ok(closed.includes('changeLimit(visibleLimit + 10)')&&closed.includes('setVisibleLimit(next);writeVisualLimit(limitKey,next)'),'histórico completo pode ser alcançado');
-ok(closed.includes('motoboyByName.get(name)'),'agrupamento dos motoboys preservado');
+ok(closed.includes('motoboyById.get(groupKey.slice(3))')&&closed.includes("const groupKey=personId?'id:'+personId:'legacy:'+route.id"),'agrupamento dos motoboys preservado');
 ok(closed.includes('<LazyClosedRouteCard key={route.id} route={route} hideMotoboyActions={hideMotoboyActions} />'),'rotas fechadas usam preview de custo reduzido');
 ok(!closed.includes('<RouteAccordion'),'histórico recolhido não monta accordion pesado');
 ok(lazy.includes('memo(function LazyClosedRouteCard'),'prévia memoizada por rota');
