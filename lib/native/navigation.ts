@@ -182,3 +182,11 @@ export function nativeBackTarget(pathname: string, search = ''): string | null {
   // Página desconhecida: nunca reintroduzir loop de histórico.
   return '/';
 }
+
+/** A mesma saída explícita atende cabeçalho, abas e busca global. */
+export const OPERATIONAL_LEAVE_REQUEST='dfl:operational-leave-request';
+export function requestOperationalLeave(proceed:()=>void):void {
+  if(typeof window==='undefined'){proceed();return;}
+  const event=new CustomEvent(OPERATIONAL_LEAVE_REQUEST,{cancelable:true,detail:{proceed}});
+  if(window.dispatchEvent(event))proceed();
+}
