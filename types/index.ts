@@ -42,6 +42,8 @@ export interface StockSupplier {
   active: boolean;
   phone?: string;
   address?: string;
+  maps_link?: string;
+  avatar?: string;
   observation?: string;
   created_at: string;
   updated_at: string;
@@ -194,6 +196,7 @@ export interface TeamMember {
   role: TeamMemberRole;
   phone?: string;
   photo_url?: string;
+  avatar?: string;
   active: boolean;
   observation?: string;
   created_at: string;
