@@ -7,15 +7,16 @@ import { toast } from '@/lib/operational-toast';
 import { useAppStore } from '@/store/useAppStore';
 import { moneyValueToDraft, parseMoneyDraft } from '@/lib/route-cash-flow';
 import { MoneyDraftInput } from '@/components/routes/MoneyDraftInput';
+import { operationalBackTarget } from '@/lib/native/navigation';
 
 export default function EditRoutePage() {
   const router = useRouter();
   const params = useSearchParams();
   const id = params.get('id');
   const date = params.get('date') || '';
-  const detailsReturn = id
+  const detailsReturn = operationalBackTarget('/rotas/editar',params.toString()) || (id
     ? `/rotas/details?id=${id}${date ? `&date=${encodeURIComponent(date)}` : ''}`
-    : '/rotas';
+    : '/rotas');
 
   const route = useAppStore((state) =>
     state.routes.find((item) => item.id === id),
@@ -52,7 +53,7 @@ export default function EditRoutePage() {
           Rota não encontrada
         </p>
         <button
-          onClick={() => router.replace(detailsReturn)}
+          onClick={() => router.replace(detailsReturn,{scroll:false})}
           className="mt-4 rounded-xl bg-zinc-800 px-4 py-3 text-xs font-black text-zinc-300"
         >
           Voltar
@@ -79,9 +80,7 @@ export default function EditRoutePage() {
         change_money: parseMoneyDraft(change),
       });
       toast.success('Rota atualizada.');
-      router.replace(
-        `/rotas/details?id=${route.id}${date ? `&date=${encodeURIComponent(date)}` : ''}`,
-      );
+      router.replace(detailsReturn,{scroll:false});
     } catch {
       toast.error('Não foi possível atualizar a rota.');
     } finally {
@@ -93,7 +92,7 @@ export default function EditRoutePage() {
     <div className="flex flex-col gap-5 pb-28 animate-in fade-in duration-300">
       <header className="flex items-center gap-3">
         <button
-          onClick={() => router.replace(detailsReturn)}
+          onClick={() => router.replace(detailsReturn,{scroll:false})}
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900 text-zinc-400 active:scale-95"
           aria-label="Voltar à rota"
         >
