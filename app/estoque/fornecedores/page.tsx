@@ -1,10 +1,10 @@
 'use client';
 import { useMemo, useRef, useState } from 'react';
-import { Beef, Edit3, Flame, Leaf, Package, Plus, Save, Search, ShoppingCart, Store, Truck, X, Bike, Wheat } from 'lucide-react';
+import { Edit3, Plus, Save, Search, X } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useAppStore } from '@/store/useAppStore';
-import { STOCK_SUPPLIER_STYLE, STOCK_SUPPLIER_TYPE_LABELS } from '@/lib/stock-suppliers';
+import { STOCK_SUPPLIER_TYPE_LABELS } from '@/lib/stock-suppliers';
 import { StockSupplierIcon,supplierAvatarDefaults } from '@/components/stock-supplies/StockSupplierIcon';
 import { ProfileAvatarPicker } from '@/components/customers/ProfileAvatar';
 import { AddressAutocomplete } from '@/components/deliveries/AddressAutocomplete';
@@ -14,7 +14,6 @@ import { locationEvidence } from '@/lib/location-evidence';
 import { claimSubmission, releaseSubmission } from '@/lib/operation/submissionGate';
 import type { StockSupplier, StockSupplierType } from '@/types';
 
-const icons = { 'shopping-cart': ShoppingCart, package: Package, beef: Beef, flame: Flame, leaf: Leaf, truck: Truck, bread: Wheat, bike: Bike, store: Store };
 const blank = { name: '', type: 'supermercado' as StockSupplierType, phone: '', address: '', mapsLink: '', avatar:'', observation: '' };
 
 export default function SuppliersPage() {
@@ -89,7 +88,7 @@ export default function SuppliersPage() {
     }
   };
 
-  return <div className="pb-28">
+  return <div className="dfl-page gap-3">
     <PageHeader title="Fornecedores" subtitle={`${activeCount} locais ativos`} to="/estoque" />
     <button onClick={openNew} disabled={busy} className="mb-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-amber-500 font-black text-zinc-950 disabled:opacity-50">
       <Plus size={18} />Cadastrar fornecedor
@@ -101,8 +100,6 @@ export default function SuppliersPage() {
     <div className="space-y-2">
       {filtered.length === 0 && <p className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-5 text-sm text-zinc-400">Nenhum fornecedor encontrado.</p>}
       {filtered.map((supplier) => {
-        const style = STOCK_SUPPLIER_STYLE[supplier.type];
-        const Icon = icons[style.icon as keyof typeof icons] || Store;
         const archiving = archivingId === supplier.id;
         return <article key={supplier.id} className={`rounded-2xl border p-3 ${supplier.active ? 'border-zinc-800 bg-zinc-900/60' : 'border-zinc-900 bg-zinc-950/60 opacity-70'}`}>
           <div className="flex items-center gap-3">
