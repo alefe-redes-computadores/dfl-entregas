@@ -120,13 +120,11 @@ const fieldClass = (invalid = false) =>
 
 export function StockSupplyForm({
   initial,
-  defaultBuyerName,
   busy,
   submitLabel,
   onSubmit,
 }: {
   initial?: StockSupply;
-  defaultBuyerName?: string;
   busy?: boolean;
   submitLabel: string;
   onSubmit: (value: StockSupplyFormValue) => Promise<void>;
@@ -182,7 +180,7 @@ export function StockSupplyForm({
   const recommendationFor = (product: (typeof products)[number]) =>
     recommendationsById.get(product.id) ?? buildStockRecommendation(product, []);
   const [purchaserName, setPurchaserName] = useState(
-    initial?.purchaser_name || defaultBuyerName || 'Álefe',
+    initial?.purchaser_name || '',
   );
   const [purchaserId, setPurchaserId] = useState(
     initial?.purchaser_id || '',
@@ -665,8 +663,8 @@ export function StockSupplyForm({
       supplier_id: supplierId || undefined,
       supplier: supplierText.trim() || undefined,
       payment_method: payment || undefined,
-      purchaser_id: purchaserId || undefined,
-      purchaser_name: purchaserName.trim() || undefined,
+      purchaser_id: purchaserId || (initial ? '' : undefined),
+      purchaser_name: purchaserName.trim() || (initial ? '' : undefined),
       observation: observation.trim() || undefined,
       received_at:
         status === 'recebido' || status === 'conferido'
@@ -753,6 +751,9 @@ export function StockSupplyForm({
         </p>
         <TeamMemberPicker
           value={purchaserId}
+          explicitOnly
+          historicalName={purchaserName}
+          onClear={()=>{setPurchaserId('');setPurchaserName('');}}
           onChange={(member) => {
             setPurchaserId(member.id);
             setPurchaserName(member.name);
