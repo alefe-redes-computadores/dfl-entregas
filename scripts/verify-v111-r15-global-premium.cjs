@@ -74,7 +74,7 @@ const closed=read('components/home/ClosedRoutesSection.tsx');
 ok('histórico inicia em duas rotas',closed.includes('useState(2)')&&closed.includes('recentFirst.slice(0, visibleLimit)'));
 ok('histórico avança dez sem montar tudo',closed.includes('changeLimit(visibleLimit + 10)')&&closed.includes('setVisibleLimit(next);writeVisualLimit(limitKey,next)'));
 ok('recolher libera cards extras',closed.includes('changeLimit(2)')&&closed.includes('setVisibleLimit(next);writeVisualLimit(limitKey,next)'));
-ok('histórico mantém grupos e vínculo de motoboy',closed.includes('Map<string, Route[]>()')&&closed.includes('motoboyByName.get(name)'));
+ok('histórico mantém grupos e vínculo de motoboy',closed.includes('Map<string, Route[]>()')&&closed.includes('motoboyById.get(groupKey.slice(3))')&&closed.includes("const groupKey=personId?'id:'+personId:'legacy:'+route.id"));
 ok('histórico preserva ordenação temporal sem mutação',closed.includes('[...routes].sort'));
 const stock=read('app/estoque/page.tsx');
 ok('categoria ordena urgentes antes de itens normais',stock.includes('):prioritySort)'));
