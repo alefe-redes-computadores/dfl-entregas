@@ -1,4 +1,5 @@
 'use client';
+import { operationalBackTarget } from '@/lib/native/navigation';
 import { useOperationalDraftGuard } from '@/components/navigation/OperationalDraftGuard';
 import { NavigationLinkAssistance } from '@/components/deliveries/NavigationLinkAssistance';
 import { readActiveOperationalRouteId, rememberActiveOperationalRouteId } from '@/lib/route-ui-storage';
@@ -59,8 +60,7 @@ export default function NovaEntregaPage() {
   const sameStopDeliveryId = searchParams.get('sameStop') || '';
   const inboxDraftId = searchParams.get('inboxDraft') || '';
   const inboxDay = searchParams.get('inboxDay') || '';
-  const requestedReturn = searchParams.get('returnTo') || '';
-  const safeReturnTo = requestedReturn.startsWith('/') && !requestedReturn.startsWith('//') && !/[\r\n]/.test(requestedReturn) ? requestedReturn : '';
+  const safeReturnTo = operationalBackTarget('/entregas/nova',searchParams.toString()) || '';
   const todayDateKey = dateKey(new Date());
   const historicalContext = Boolean(returnDate && returnDate !== todayDateKey);
   const deliveriesReturn = historicalContext
