@@ -32,8 +32,8 @@ export function GlobalAssistantPalette({ onClose }: { onClose: () => void }) {
   const day = saoPauloDateKey(selectedDate);
   const timeIntent = useMemo(() => parseAssistantTimeIntent(deferred), [deferred]);
   const suggestions = useMemo(() => timeIntent ? [] : assistantDestinations(deferred, day), [deferred, day, timeIntent]);
-  const matches = useMemo(() => privacy ? [] : searchAssistantSnapshotPremium(deferred, { deliveries, customers, routes, products, motoboys }, 24), [deferred, deliveries, customers, routes, products, motoboys, privacy]);
-  const found = useMemo(() => (kindFilter === 'all' ? matches : matches.filter(item => item.kind === kindFilter)).slice(0, 12), [matches, kindFilter]);
+  const matches = useMemo(() => privacy ? [] : searchAssistantSnapshotPremium(deferred, { deliveries, customers, routes, products, motoboys }, 40), [deferred, deliveries, customers, routes, products, motoboys, privacy]);
+  const found = useMemo(() => kindFilter==='all' ? [...matches.filter(item=>item.kind==='customer').slice(0,3), ...matches.filter(item=>item.kind==='delivery').slice(0,10), ...matches.filter(item=>item.kind!=='customer'&&item.kind!=='delivery').slice(0,5)] : matches.filter(item=>item.kind===kindFilter).slice(0,kindFilter==='delivery'?10:12), [matches, kindFilter]);
   const sessionExamples = useMemo(() => assistantSessionExamples(sessionSeed), [sessionSeed]);
 
   useEffect(() => {
@@ -50,6 +50,7 @@ export function GlobalAssistantPalette({ onClose }: { onClose: () => void }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
+  const pushDestination = (href:string) => router.push(href);
   const navigate = (href: string, knownId?: AssistantShortcutId) => {
     if (!href.startsWith('/') || href.startsWith('//')) return;
     if (knownId) remember(knownId);
@@ -58,7 +59,7 @@ export function GlobalAssistantPalette({ onClose }: { onClose: () => void }) {
       if (known) remember(known.id);
     }
     onClose();
-    requestOperationalLeave(()=>router.push(withCurrentOperationalReturnTo(href)));
+    requestOperationalLeave(()=>pushDestination(withCurrentOperationalReturnTo(href)));
   };
   const runShortcut = (id: AssistantShortcutId) => {
     const item = assistantShortcutById(id);
