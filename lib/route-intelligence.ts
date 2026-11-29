@@ -19,7 +19,7 @@ const neighborhoodOf = (stop: RouteStop) => {
 const groupKey = (stop: RouteStop) => normalizeKey(neighborhoodOf(stop)) || `__${stop.delivery.id}`;
 
 export const deliveryPoint = (delivery: Delivery, customer?: Customer) =>
-  extractLatLngFromMapsUrl(delivery.maps_link) || extractLatLngFromMapsUrl(customer?.maps_link);
+  extractLatLngFromMapsUrl(delivery.maps_link) || ((!delivery.address_string?.trim() || normalizeKey(delivery.address_string)===normalizeKey(customer?.address)) ? extractLatLngFromMapsUrl(customer?.maps_link) : null);
 
 const centroid = (items: RouteStop[]): LatLngPoint => {
   const points = items.map(item => item.point!).filter(Boolean);
