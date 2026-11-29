@@ -184,6 +184,8 @@ export function nativeBackTarget(pathname: string, search = ''): string | null {
   if (path === '/confirmacoes') return '/mais';
 
   if (path === '/mais/notificacoes') return '/mais';
+  if (path === '/mais/mensageria') return '/mais/comunicacao?tab=mensagens';
+  if (path === '/mais/acompanhamento') return '/mais/comunicacao?tab=acompanhamento';
 
   // Relatórios e Mais retornam ao comando principal.
   if (path === '/relatorios' || path === '/mais') return '/';
