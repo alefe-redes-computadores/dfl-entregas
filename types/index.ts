@@ -387,6 +387,9 @@ export interface Delivery {
   external_order_schema_version?: number;
   /** Snapshot comercial somente-leitura recebido do DFL Site. */
   site_order_commercial?: SiteOrderCommercialSnapshot;
+  site_contact_revision?: string;
+  site_contact_corrected_at?: string;
+  site_contact_consent?: boolean;
   site_order_status?: string;
   site_order_status_updated_at?: string | null;
   site_order_last_event_at?: string;
