@@ -17,7 +17,7 @@ function OperationalScrollMemoryContent() {
     try {
       const departed=window.sessionStorage.getItem(departureKey);
       value=Number(departed??window.sessionStorage.getItem(key)??0);
-      if(departed!==null)window.sessionStorage.removeItem(departureKey);
+      // Consumir somente depois da restauração: StrictMode pode remontar o efeito.
     } catch { /* storage opcional */ }
     const target = Number.isFinite(value) && value > 0 ? Math.min(value, 100000) : 0;
     let restoring = target > 0;
@@ -33,16 +33,17 @@ function OperationalScrollMemoryContent() {
       if (restoring || !sameLocation()) return;
       try { window.sessionStorage.setItem(key, String(Math.round(window.scrollY))); } catch { /* opcional */ }
     };
+    const clearDeparture=()=>{try{window.sessionStorage.removeItem(departureKey);}catch{/* opcional */}};
     const restore = () => {
       if (cancelled || !restoring || !sameLocation()) return;
       const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
       window.scrollTo({ top: Math.min(target, max), behavior: 'auto' });
       attempts++;
-      if (max >= target - 3 || attempts >= 24) { restoring = false; save(); return; }
+      if (max >= target - 3 || attempts >= 24) { restoring = false; clearDeparture(); save(); return; }
       retry = window.setTimeout(restore, 160);
     };
     if (restoring) retry = window.setTimeout(restore, 80);
-    const interrupted = () => { restoring = false; if (retry !== undefined) window.clearTimeout(retry); };
+    const interrupted = () => { if(restoring&&sameLocation())clearDeparture();restoring = false; if (retry !== undefined) window.clearTimeout(retry); };
     window.addEventListener('scroll', save, { passive: true });
     window.addEventListener('pagehide', save);
     window.addEventListener('touchstart', interrupted, { passive: true });
@@ -50,7 +51,7 @@ function OperationalScrollMemoryContent() {
     return () => {
       cancelled = true;
       if (retry !== undefined) window.clearTimeout(retry);
-      restoring = false;
+      // Não substituir uma posição ainda não restaurada na desmontagem.
       save();
       window.removeEventListener('scroll', save);
       window.removeEventListener('pagehide', save);
