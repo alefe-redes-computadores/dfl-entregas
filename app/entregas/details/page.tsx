@@ -500,6 +500,7 @@ function DeliveryDetailsContent() {
       <header className="flex items-center gap-3">
         <button
           onClick={() => router.replace(deliveriesReturn)}
+          aria-label="Voltar"
           className="flex h-10 w-10 items-center justify-center rounded-full bg-zinc-900 text-zinc-400"
         >
           <ChevronLeft size={21} />
