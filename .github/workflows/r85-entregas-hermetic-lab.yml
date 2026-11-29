@@ -1,0 +1,28 @@
+name: DFL R85 Entregas hermetic lab
+on:
+  push:
+    branches: [lab/r85-entregas-360-20261129]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  search-and-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Busca 360 R85 e regressao legado R245
+        run: |
+          node scripts/test-r85-search-recent.cjs
+          node scripts/test-r245-search360-premium.cjs
+      - name: TypeScript
+        run: npx tsc --noEmit
+      - name: Diff whitespace
+        run: git diff --check HEAD~1 HEAD
