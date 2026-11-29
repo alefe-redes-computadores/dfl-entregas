@@ -42,7 +42,7 @@ ok(closed.includes('<LazyClosedRouteCard key={route.id} route={route} />'),'rota
 ok(!closed.includes('<RouteAccordion'),'histórico recolhido não monta accordion pesado');
 ok(lazy.includes('memo(function LazyClosedRouteCard'),'prévia memoizada por rota');
 ok(lazy.includes('if (showDetails)'),'accordion é montado somente quando usuário solicita');
-ok(lazy.includes('<RouteAccordion route={route} defaultOpen={true} />'),'todos os detalhes antigos continuam acessíveis');
+ok(lazy.includes('<RouteAccordion route={route} defaultOpen={true} hideMotoboyActions={hideMotoboyActions} />')&&closed.includes('hideMotoboyActions={hideMotoboyActions}'),'todos os detalhes antigos continuam acessíveis');
 ok(lazy.includes('setShowDetails(false)'),'recolher desmonta o accordion e libera os recursos');
 ok(!lazy.includes('useAppStore')&&!lazy.includes('onSnapshot')&&!lazy.includes('getDocs('),'prévia não cria listener Firestore/Zustand adicional');
 ok(lazy.includes('aria-expanded={false}')&&lazy.includes('aria-expanded={true}'),'histórico com estado acessível');
