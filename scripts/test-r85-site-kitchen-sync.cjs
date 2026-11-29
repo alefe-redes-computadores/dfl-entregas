@@ -26,4 +26,14 @@ for(const path of ['app/entregas/page.tsx','app/entregas/details/page.tsx'])asse
 const auto=read('lib/tracking/manualTrackingAuto.ts'),pickup=read('app/api/integration/manual-pickup/route.ts');
 assert.match(auto,/planManualPickup\(/);assert.match(auto,/manualPickupRecipientAccess\(process.env,plan.phone\)/);
 assert.match(pickup,/body.action==='created' && output.status==='queued'/);assert.match(pickup,/sendManualTrackingInitial\(body.deliveryId,ownerUid\)/);
-console.log('R85 Site kitchen/pickup identity and tracking contracts OK; no external services.');
+const parserSource=read('lib/ifood-order-parser.ts');
+const parserCode=ts.transpileModule(parserSource,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+const parserModule={exports:{}};
+new Function('require','module','exports',parserCode)(id=>{assert.equal(id,'@/lib/operational-address');return {canonicalizeOperationalAddress:()=>{throw Error('unexpected address in cash fixture')}}},parserModule,parserModule.exports);
+const parse=parserModule.exports.parseIfoodOrderText;
+for(const [input,charge,tender] of [['50 (troco para 100)','50,00','100,00'],['50 (troco pra 100)','50,00','100,00'],['50 troco 10','50,00','60,00'],['27 troco p/ 30','27,00','30,00']]){
+ const result=parse(input);assert.equal(result.customerCharge,charge,input);assert.equal(result.changeFor,tender,input);assert.equal(result.paymentMethod,'dinheiro',input);
+}
+const invalid=parse('50 (troco pra 10)');assert.equal(invalid.customerCharge,'50,00');assert.equal(invalid.changeFor,'');assert.equal(invalid.cashChangeReview,true);
+console.log('R85 Site kitchen/pickup identity, tracking and cash parser contracts OK; no external services.');
+
