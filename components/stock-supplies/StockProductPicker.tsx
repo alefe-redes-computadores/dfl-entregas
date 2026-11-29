@@ -309,10 +309,10 @@ export function StockProductPicker({
           {selected && (
             <small className="mt-0.5 block text-[9px] text-zinc-600">
               {formatStockQuantity(
-                projectedQuantity(selected),
+                selected.current_quantity,
                 selected.unit,
               )}{' '}
-              em estoque · custo médio{' '}
+              em estoque físico · custo médio{' '}
               {(selected.average_cost || 0).toLocaleString(
                 'pt-BR',
                 {
@@ -550,7 +550,7 @@ export function StockProductPicker({
                                                     ),
                                                     product.unit,
                                                   )}{' '}
-                                                  · custo{' '}
+                                                  {draftIncoming[product.id]>0?'projetado nesta compra':'em estoque físico'} · custo{' '}
                                                   {(
                                                     product.average_cost ||
                                                     0
