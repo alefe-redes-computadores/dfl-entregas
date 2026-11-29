@@ -770,7 +770,7 @@ const [routeId, setRouteId] = useState('');
           routeId===(currentDelivery?.route_id||'')?recoverableManualNotice(currentDelivery,phone,routes.find(r=>r.id===currentDelivery?.route_id)):null;
         if(currentStage && recoverNoticeKey===currentR74ConsentKey+'|'+currentStage) {
           const request=currentStage==='created'?(fulfillmentMode==='pickup'?kickManualPickup(deliveryId,'created'):kickManualCreated(deliveryId)):
-            currentStage==='pickup_ready'?kickManualPickup(deliveryId,'ready'):kickR76KitchenStage(deliveryId,currentStage);
+            currentStage==='pickup_ready'?kickManualPickup(deliveryId,'ready'):fulfillmentMode==='pickup'&&currentStage==='preparing'?kickManualPickup(deliveryId,'preparing'):kickR76KitchenStage(deliveryId,currentStage);
           void request.then(result=>{
             if(result.status==='queued')toast.info('Aviso da etapa atual reservado; recebimento ainda não confirmado.');
             else if(result.status==='duplicate')toast.info('Aviso da etapa já reservado. Nenhum reenvio.');
