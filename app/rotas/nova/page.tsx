@@ -9,7 +9,8 @@ import { dateKey } from '@/lib/operational-time';
 import { useAppStore } from '@/store/useAppStore';
 import { parseMoneyDraft } from '@/lib/route-cash-flow';
 import { MoneyDraftInput } from '@/components/routes/MoneyDraftInput';
-import type { Route, Motoboy } from '@/types';
+import { TeamMemberPicker } from '@/components/team/TeamMemberPicker';
+import type { Route, Motoboy, TeamMember } from '@/types';
 
 export default function NovaRotaPage() {
   const router = useRouter();
@@ -31,6 +32,7 @@ export default function NovaRotaPage() {
   const [name, setName] = useState('');
   const [motoboySelection, setMotoboySelection] = useState<string>('');
   const [changeMoney, setChangeMoney] = useState('');
+  const [assemblyMember,setAssemblyMember]=useState<TeamMember|null>(null);
 
   const [isSavingRoute, setIsSavingRoute] = useState(false);
   const routeSubmitLockRef = useRef(false);
@@ -96,6 +98,8 @@ export default function NovaRotaPage() {
         status: 'aberta',
         motoboy_id: selectedMotoboy.id,
         motoboy_name: selectedMotoboy.name,
+        ...(assemblyMember?{assembly_member_id:assemblyMember.id,assembly_member_name:assemblyMember.name}:{}),
+        ...(useAppStore.getState().user?.uid?{created_by_uid:useAppStore.getState().user?.uid}:{}),
         change_money: parseMoneyDraft(changeMoney),
         drinks_summary: '',
         created_at: now,
@@ -122,7 +126,7 @@ export default function NovaRotaPage() {
   };
 
   return (
-    <div className="relative flex flex-col gap-5 pb-28 animate-in fade-in duration-300">
+    <div className="relative flex flex-col gap-5 animate-in fade-in duration-300">
       <header className="flex items-center gap-3">
         <button
           onClick={() => router.replace(safeReturnTo || routesReturn)}
@@ -235,6 +239,7 @@ export default function NovaRotaPage() {
           </button>
         </section>
 
+        <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/45 p-4"><h2 className="mb-2 text-sm font-black text-zinc-200">Montagem da rota · opcional</h2><p className="mb-3 text-xs text-zinc-400">Identifique quem organiza os pedidos, independentemente do motoboy.</p><TeamMemberPicker title="Quem montou esta rota?" explicitOnly value={assemblyMember?.id} onChange={setAssemblyMember} onClear={()=>setAssemblyMember(null)}/></section>
         <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/45 p-4">
           <div className="mb-4">
             <p className="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-400">
