@@ -85,7 +85,7 @@ const recent = (date: unknown, now: number, ttlMs: number) => {
 /** Marketplace pickups use the same ledger, but have a separate OFF-by-default rollout. */
 export function isManualMarketplacePickup(d: Pick<Delivery,'origin'|'source_system'|'external_order_id'|'fulfillment_mode'|'logistics_provider'>): boolean {
   return ['ifood','food99','keeta'].includes(String(d.origin)) &&
-    (!d.source_system || d.source_system==='manual' || d.source_system==='dfl_entregas') &&
+    (!d.source_system || ['manual','dfl_entregas'].includes(String(d.source_system))) &&
     !text(d.external_order_id) && d.fulfillment_mode==='pickup' && d.logistics_provider==='customer';
 }
 export function planManualPickup(input: {
