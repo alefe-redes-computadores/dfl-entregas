@@ -29,7 +29,7 @@ assert.match(card, /Valor do pedido/);
 assert.match(card, /normalizedWhatsappPhone &&/);
 assert.match(card, /Última entrega salva\. Conferindo fechamento seguro no servidor/);
 assert.match(route, /pendingStopGroups\.map\(\(group, index\)/);
-assert.match(route, /const byId = new Map\(representatives/);
+assert.match(route, /const byId = new Map\(pendingStopGroups\.map/);
 assert.match(route, /Resumo operacional da rota/);
 assert.match(route, /isNotStarted && !isVirtualRoute/);
 assert.match(logistics, /Ganho variável da rota/);
