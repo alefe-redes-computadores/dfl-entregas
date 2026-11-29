@@ -4,6 +4,7 @@ import { NavigationLinkAssistance } from '@/components/deliveries/NavigationLink
 import { readActiveOperationalRouteId, rememberActiveOperationalRouteId } from '@/lib/route-ui-storage';
 import { prioritizeOpenRoutesForNewDelivery, recommendRouteForNewDelivery } from '@/lib/operation/intelligent-route-choice';
 import { formatBrazilPhone, explicitBrazilPhone } from '@/lib/phone';
+import { manualOrderNoticeEligible, manualOrderConsentAtSave } from '@/lib/integration/manualMessagingPolicy';
 
 import {
   useEffect, useRef, useState, useMemo, useDeferredValue } from 'react'; import { useRouter, useSearchParams } from 'next/navigation'; import {    ChevronLeft, Store, Smartphone, Banknote, QrCode,
@@ -161,13 +162,9 @@ const [routeId, setRouteId] = useState('');
   const [selectedCustomerLabel, setSelectedCustomerLabel] = useState('');
   const [sameStopIdentityMode, setSameStopIdentityMode] = useState<'new' | 'same'>('new');
   const [phone, setPhone] = useState('');
-  // R310: um unico consentimento por pedido; telefone/preferencia nao substituem autorizacao.
+  // R85: uma opção, marcada por padrão. Salvar marcado é a declaração do operador
+  // para o destinatário do pedido submetido; digitar o telefone não dispara avisos.
   const [whatsappNoticeRequested, setWhatsappNoticeRequested] = useState(true);
-  const [confirmedWhatsappRecipient, setConfirmedWhatsappRecipient] = useState('');
-  const consentPhone = explicitBrazilPhone(phone);
-  const consentRecipientKey = `${consentPhone}|${customerName.trim().toLocaleLowerCase('pt-BR')}${origin==='loja'?'':`|${origin}:${orderId.trim()}`}`;
-  // R74 notification is derived below, after the iFood draft list is initialized.
-  useEffect(() => { setConfirmedWhatsappRecipient(''); }, [origin]);
   const [excludeCustomerMetrics, setExcludeCustomerMetrics] = useState(false);
   const [excludeFromReports, setExcludeFromReports] = useState(false);
   const [ownerOrderContext, setOwnerOrderContext] = useState<OwnerOrderContext | ''>('');
@@ -201,10 +198,8 @@ const [routeId, setRouteId] = useState('');
   const [formIssue, setFormIssue] = useState<DeliveryFormIssue | null>(null);
   useEffect(() => { setFormIssue(null); }, [fulfillmentMode, origin]);
   const [extraIfoodOrders, setExtraIfoodOrders] = useState<ExtraIfoodOrderDraft[]>([]);
-  const notifyWhatsapp = origin === 'loja' && whatsappNoticeRequested && consentPhone.length >= 10 &&
-    confirmedWhatsappRecipient === consentRecipientKey ||
-    (origin !== 'loja' && fulfillmentMode === 'delivery' && whatsappNoticeRequested && consentPhone.length >= 10 &&
-    (origin !== 'ifood' || extraIfoodOrders.length === 0) && confirmedWhatsappRecipient === consentRecipientKey);
+  const noticeEligible = manualOrderNoticeEligible({phone, origin, fulfillmentMode, extraOrders: extraIfoodOrders.length});
+  const noticeSelected = noticeEligible && whatsappNoticeRequested;
   const [activeDraftId, setActiveDraftId] = useState('primary');
   const activeExtra = origin === 'ifood' ? extraIfoodOrders.find((draft) => draft.id === activeDraftId) : undefined;
   const isMarketplace = origin === 'ifood' || origin === 'food99' || origin === 'keeta';
@@ -583,12 +578,12 @@ const [routeId, setRouteId] = useState('');
     // A identidade ainda e revalidada em findOrCreateCustomer antes do Firestore.
     const requiredIssue = firstRequiredDeliveryIssue({ fulfillmentMode, routeId, address: activeAddress, value: activeValue });
     if (requiredIssue) { showFormIssue(requiredIssue.field, requiredIssue.message); return; }
-    // Evita o erro silencioso: preferencia ON sem confirmacao nao salva
-    // um pedido que parece autorizado. Desmarque ou confirme explicitamente.
-    if(consentPhone.length>=10 && whatsappNoticeRequested && !notifyWhatsapp &&
-        ((origin==='loja'&&(fulfillmentMode==='delivery'||fulfillmentMode==='pickup')) ||
-        (fulfillmentMode==='delivery'&&(origin!=='ifood'||extraIfoodOrders.length===0)))) {
-      toast.warning('Confirme a autorização do cliente ou desmarque o WhatsApp antes de salvar.');
+    // Somente a submissão explícita, com a opção visível marcada, autoriza o
+    // destinatário deste snapshot. Nenhuma preferência isolada dispara mensagens.
+    const consentRecipientKey = manualOrderConsentAtSave({phone, customerName, origin, orderId, fulfillmentMode, extraOrders: extraIfoodOrders.length, requested: whatsappNoticeRequested, submitted: true});
+    const notifyWhatsapp = Boolean(consentRecipientKey);
+    if (noticeSelected && !notifyWhatsapp) {
+      toast.warning('Informe o nome do cliente autorizado ou desmarque o WhatsApp.');
       return;
     }
     setFormIssue(null);
@@ -805,7 +800,7 @@ const [routeId, setRouteId] = useState('');
           </p>
         </div>
       </header>
-      <DeliveryFormPremiumGuide mode="new" origin={origin} fulfillmentMode={fulfillmentMode} notifyWhatsapp={notifyWhatsapp} />
+      <DeliveryFormPremiumGuide mode="new" origin={origin} fulfillmentMode={fulfillmentMode} notifyWhatsapp={noticeSelected} />
       <nav aria-label="Ir para uma etapa do formulário" data-dfl-r79-form-nav="true" className="grid grid-cols-4 gap-1.5 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-1.5">
         {([['Rota','dfl-delivery-route'],['Pedido','dfl-delivery-order'],['Endereço','dfl-delivery-address'],['Pagamento','dfl-delivery-value']] as const).map(([label,id])=><button key={id} type="button" onClick={()=>document.getElementById(id)?.scrollIntoView({behavior:'smooth',block:'start'})} className="min-h-10 rounded-lg border border-zinc-800 bg-zinc-950/60 px-1 text-[10px] font-black text-zinc-300 transition active:bg-zinc-800">{label}</button>)}
       </nav>
@@ -1274,29 +1269,19 @@ const [routeId, setRouteId] = useState('');
             </div>
 
           </div>
-          {consentPhone.length >= 10 &&
-            ((origin === 'loja' && (fulfillmentMode==='delivery' || fulfillmentMode==='pickup')) ||
-              (fulfillmentMode==='delivery' && (origin!=='ifood' || extraIfoodOrders.length===0))) && (
+          {noticeEligible && (
             <div data-dfl-whatsapp-compact="true" className="rounded-2xl border border-emerald-500/25 bg-emerald-500/[.05] px-3 py-2.5">
-              <div className="flex min-h-11 items-center gap-2.5">
-                <label className="flex flex-1 cursor-pointer items-center gap-2.5 text-xs font-bold text-zinc-100">
-                  <input type="checkbox" className="h-5 w-5 accent-emerald-500" checked={whatsappNoticeRequested}
-                    onChange={event=>{setWhatsappNoticeRequested(event.target.checked);if(!event.target.checked)setConfirmedWhatsappRecipient('');}} />
-                  <span>Avisar pelo WhatsApp</span>
-                </label>
-                {whatsappNoticeRequested && <button type="button" disabled={!customerName.trim()}
-                    onClick={()=>setConfirmedWhatsappRecipient(notifyWhatsapp?'':consentRecipientKey)}
-                    className={`min-h-9 rounded-xl border px-2.5 text-[10px] font-black ${notifyWhatsapp?'border-emerald-500/40 bg-emerald-500/15 text-emerald-300':'border-amber-500/35 bg-amber-500/10 text-amber-200'}`}>
-                    {notifyWhatsapp?'Autorizado ✓':'Confirmar autorização'}
-                  </button>}
-              </div>
-              {whatsappNoticeRequested && <p className="mt-1 text-[10px] leading-relaxed text-zinc-400">
-                {notifyWhatsapp?'Cliente autorizou avisos deste pedido.':'Confirme apenas se o cliente autorizou. Ter telefone não é consentimento.'}
-              </p>}
+              <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-xs font-bold text-zinc-100">
+                <input type="checkbox" className="h-5 w-5 accent-emerald-500" checked={whatsappNoticeRequested}
+                  onChange={event=>setWhatsappNoticeRequested(event.target.checked)} />
+                <span>Avisar pelo WhatsApp</span>
+              </label>
+              <p className="mt-1 text-[10px] leading-relaxed text-zinc-400">
+                {whatsappNoticeRequested?'Ao salvar marcado, confirmo que o cliente autorizou os avisos neste telefone.':'Avisos desativados para este pedido.'}
+              </p>
             </div>
           )}
           {origin === 'ifood' && extraIfoodOrders.length > 0 && <p className="text-xs text-amber-300">Pedidos iFood em lote: mensagens individuais desativadas para não aproveitar a autorização de outro pedido. Para avisar, cadastre cada pedido separadamente.</p>}
-          {consentPhone.length >= 10 && <p className="text-[10px] leading-relaxed text-zinc-500">WhatsApp somente após autorização confirmada do cliente.</p>}
         </section>
 
         {fulfillmentMode === 'delivery' && (
@@ -1537,7 +1522,7 @@ const [routeId, setRouteId] = useState('');
          </details>
 
          <button type="submit" disabled={isSaving} className="mt-2 h-14 w-full rounded-2xl bg-amber-500 font-bold text-zinc-950 active:scale-[0.98] disabled:opacity-60 shadow-lg shadow-amber-500/20 transition-all">
-          {isSaving ? 'Salvando...' : extraIfoodOrders.length ? `Salvar ${extraIfoodOrders.length + 1} pedidos` : 'Salvar entrega'}
+          {isSaving ? 'Salvando...' : extraIfoodOrders.length ? `Salvar ${extraIfoodOrders.length + 1} pedidos` : noticeSelected ? 'Salvar e autorizar avisos' : 'Salvar entrega'}
         </button>
       </form>
       {pendingContactCustomer&&<CustomerDestinationSheet customer={pendingContactCustomer} addressRequired={fulfillmentMode!=='pickup'} onUseTemporary={origin==='loja'?(chosenPhone,destination)=>{
