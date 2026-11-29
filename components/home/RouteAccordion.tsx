@@ -1,4 +1,5 @@
 'use client';
+import { resolveProfileAvatar } from '@/components/customers/ProfileAvatar';
 
 import { RouteStopBriefing } from '@/components/home/RouteStopBriefing';
 import { PreRouteIntelligence } from '@/components/home/PreRouteIntelligence';
@@ -292,7 +293,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
     ? calculateMotoboyFee(routePaymentRule, totalStops).amount
     : null;
 
-  const MotoIcon = motoboyObj?.avatar?.includes('woman') ? UserRound : motoboyObj?.avatar?.includes('bike') ? Bike : User;
+  const { Icon: MotoIcon } = resolveProfileAvatar(motoboyObj?.avatar,'bike','sky');
 
   const routePreviewStops = useMemo(() => pendingStopGroups.map((group, index) => {
     const delivery = group.representative;
