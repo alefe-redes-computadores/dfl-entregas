@@ -2,6 +2,8 @@ name: DFL R85 Entregas hermetic lab
 on:
   push:
     branches: [lab/r85-entregas-360-20261129]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
