@@ -237,6 +237,8 @@ interface AppState {
     storeMapsLink?: string;
     routeOrderingMode?: 'manual' | 'smart';
     routeReminderEnabled?: boolean;
+    routeReminderLeadMinutes?: 5|10|15|30|60;
+    routeDurationReminderMinutes?: 15|30|60|90|120;
     /** Aviso visual na Caixa de Entrada; não altera janela de despacho. */
     sitePreparationLeadMinutes?: 15 | 30 | 60;
     autoCloseCompletedRoutes?: boolean;
@@ -506,6 +508,8 @@ export const useAppStore = create<AppState>()(
         holidaysOverrides: {},
         routeOrderingMode: 'manual',
         routeReminderEnabled: true,
+        routeReminderLeadMinutes: 15,
+        routeDurationReminderMinutes: 60,
         autoCloseCompletedRoutes: true,
         notificationPreferences: DEFAULT_NOTIFICATION_PREFERENCES,
       },
@@ -1209,7 +1213,7 @@ export const useAppStore = create<AppState>()(
 
           const stops = groupDeliveriesByStop(routeDeliveries).length;
           void notifyRouteStarted(routeId, current.name || 'Rota', current.motoboy_name || '', startedByName, stops, routeDeliveries.length, get().storeSettings.notificationPreferences);
-          void scheduleRouteDurationReminder({ ...current, started_at: now, ...audit }, get().storeSettings.notificationPreferences);
+          void scheduleRouteDurationReminder({ ...current, started_at: now, ...audit }, get().storeSettings.notificationPreferences,get().storeSettings);
         } catch (error) {
           set((state) => ({ routes: rollbackUpdatedEntity(state.routes, current, optimisticRoute) }));
           console.error(error);
