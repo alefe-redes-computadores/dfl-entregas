@@ -26,7 +26,7 @@ import {
 import { useAppStore } from '@/store/useAppStore';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { deliveryCustomerCharge, deliveryPaymentStateLabel, deriveDeliveryPaymentState, deliveryIfoodSubsidy } from '@/lib/delivery-finance';
-import { fulfillmentLabel, getFulfillmentMode, isDeliveryFulfillment } from '@/lib/delivery-mode';
+import { fulfillmentLabel, fulfillmentOperationalLabel, getFulfillmentMode, isDeliveryFulfillment } from '@/lib/delivery-mode';
 import {
   dateKey,
   deliveryDate,
@@ -546,7 +546,7 @@ export default function DeliveriesPage() {
                     <p className="mt-1 text-xs text-zinc-500">
                       {mode === 'pickup'
                         ? 'Cliente retira o pedido na loja'
-                        : 'Atendimento presencial / balcão'}
+                        : fulfillmentOperationalLabel(delivery)}
                     </p>
                   )}
 
