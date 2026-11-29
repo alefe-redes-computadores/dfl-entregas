@@ -62,7 +62,12 @@ assert.doesNotMatch(compact,/Bairro Antigo/,'bairro do cliente não contamina ou
 const card=fs.readFileSync('components/home/DeliveryCard.tsx','utf8');
 assert.match(card,/!delivery\.address_string\?\.trim\(\) \? customer\?\.maps_link : ''/,'Maps padrão apenas sem endereço do pedido');
 const form=fs.readFileSync('app/entregas/nova/page.tsx','utf8');
-assert.match(form,/if \(next !== streetAddress\) setMapsLink\(''\)/,'troca de destino apaga geolocalização anterior');
+assert.match(form,/if \(!sameAddressPinAnchor\(streetAddress,next\)\) setMapsLink\(''\)/,'troca de destino apaga geolocalização anterior');
+assert.equal(a.sameAddressPinAnchor('Rua Plutão, 8 - Jardim Peluzzo','Rua Plutão, 8 - Jardim Andrades'),true,'corrigir bairro mantém pin do mesmo número');
+assert.equal(a.sameAddressPinAnchor('Rua Plutão, 8 - Jardim Peluzzo','Rua Plutão, 18 - Jardim Andrades'),false,'outro número invalida pin');
+assert.equal(a.sameAddressPinAnchor('Rua Plutão, 8','Rua Marte, 8'),false,'outra rua invalida pin');
+assert.equal(a.sameAddressPinAnchor('Rua 15','Rua 15 - Jardim Quebec'),false,'rua sem número não prova destino');
+assert.match(fs.readFileSync('app/entregas/editar/page.tsx','utf8'),/!sameAddressPinAnchor\(streetAddress,next\)/,'editar usa a mesma guarda');
 assert.match(form,/sameStopSource && sameCustomerAddress\(sameStopSource\.address_string,cleanStreet\)/,'não reutiliza parada com outro endereço');
 const kick=fs.readFileSync('lib/integration/client/manualMessagingKick.ts','utf8');
 assert.match(kick,/controller\.abort\(\),16000/,'timeout do cliente acompanha o backend');
