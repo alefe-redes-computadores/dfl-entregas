@@ -1,4 +1,5 @@
 'use client';
+import { useOperationalDraftGuard } from '@/components/navigation/OperationalDraftGuard';
 import { NavigationLinkAssistance } from '@/components/deliveries/NavigationLinkAssistance';
 import { readActiveOperationalRouteId, rememberActiveOperationalRouteId } from '@/lib/route-ui-storage';
 import { prioritizeOpenRoutesForNewDelivery, recommendRouteForNewDelivery } from '@/lib/operation/intelligent-route-choice';
@@ -192,6 +193,7 @@ const [routeId, setRouteId] = useState('');
   const [manualOrderItems, setManualOrderItems] = useState('');
   const [observation, setObservation] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  const draftGuard=useOperationalDraftGuard(safeReturnTo||deliveriesReturn,isSaving);
   const [slowDeliveryConfirmation, setSlowDeliveryConfirmation] = useState(false);
   const deliveryConfirmationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // R175: trava imediata, antes de renderização/haptics/rede.
@@ -778,11 +780,12 @@ const [routeId, setRouteId] = useState('');
   };
 
   return (
-    <div data-dfl-r78-form="new" className="relative flex flex-col gap-4 pb-28 animate-in fade-in duration-300">
+    <div data-dfl-r78-form="new" data-dfl-unsaved-form={draftGuard.dirty?'true':undefined} onInputCapture={draftGuard.markDirty} onClickCapture={event=>{const target=event.target as HTMLElement;if(target.closest('button')&&!target.closest('[data-dfl-leave],button[type="submit"]'))draftGuard.markDirty();}} className="relative flex flex-col gap-4 pb-28 animate-in fade-in duration-300">
+      {draftGuard.dialog}
       {isSaving && slowDeliveryConfirmation && <p role="status" aria-live="polite" className="rounded-xl border border-sky-500/25 bg-sky-500/5 p-3 text-xs font-semibold text-sky-200">Pedido preparado; aguardando confirmação do servidor. Não toque novamente em salvar. Os tempos de cliente e gravação podem ser vistos em Mais · Diagnóstico.</p>}
       <header className="flex items-center gap-3">
         <button
-          onClick={() => router.replace(safeReturnTo || deliveriesReturn)}
+          data-dfl-leave="true" onClick={() => draftGuard.requestLeave()}
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900 text-zinc-400 active:scale-95"
           aria-label="Voltar aos pedidos"
         >
