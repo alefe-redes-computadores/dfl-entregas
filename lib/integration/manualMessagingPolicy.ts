@@ -30,7 +30,7 @@ export function manualOrderNoticeEligible(input: { phone: string; origin: string
   return Boolean(explicitBrazilPhone(input.phone)) &&
     (input.origin === 'loja'
       ? input.fulfillmentMode === 'delivery' || input.fulfillmentMode === 'pickup'
-      : ['ifood','food99','keeta'].includes(input.origin) && input.fulfillmentMode === 'delivery' && (input.extraOrders || 0) === 0);
+      : ['ifood','food99','keeta'].includes(input.origin) && (input.fulfillmentMode === 'delivery' || input.fulfillmentMode === 'pickup') && (input.extraOrders || 0) === 0);
 }
 export function manualOrderConsentAtSave(input: { phone: string; origin: string; fulfillmentMode: string; extraOrders?: number; customerName: string; orderId: string; requested: boolean; submitted: boolean }): string | null {
   if (input.submitted !== true || input.requested !== true || !input.customerName.trim() || !manualOrderNoticeEligible(input)) return null;
