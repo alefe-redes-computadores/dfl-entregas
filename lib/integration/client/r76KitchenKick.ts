@@ -2,6 +2,7 @@
 import { Capacitor } from '@capacitor/core';
 import { auth } from '@/lib/firebase';
 import type { KitchenStage } from '@/lib/integration/r76KitchenPolicy';
+import { isSiteDeliveryId } from '@/lib/integration/site-order';
 export type KitchenKick={ok?:boolean;status?:'off'|'skipped'|'queued'|'duplicate'|'review_required';reason?:string};
 export async function kickR76KitchenStage(deliveryId:string,stage:KitchenStage):Promise<KitchenKick>{
   const user=auth.currentUser;
@@ -23,7 +24,7 @@ export async function kickR76KitchenStage(deliveryId:string,stage:KitchenStage):
 export async function kickSiteKitchenStage(deliveryId:string,stage:KitchenStage):Promise<KitchenKick>{
   const user=auth.currentUser;
   if(!user)return {status:'review_required',reason:'session_unavailable'};
-  if(!/^dfl-[A-Za-z0-9-]{12,120}$/.test(deliveryId))return {status:'skipped',reason:'invalid_id'};
+  if(!isSiteDeliveryId(deliveryId))return {status:'skipped',reason:'invalid_id'};
   const base=(process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim()||'https://dfl-entregas.vercel.app').replace(/\/+$/,'');
   const url=Capacitor.isNativePlatform()?`${base}/api/integration/site-kitchen-sync`:'/api/integration/site-kitchen-sync';
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),18000);
@@ -41,7 +42,7 @@ export async function kickSiteKitchenStage(deliveryId:string,stage:KitchenStage)
 export async function kickSitePickupStage(deliveryId:string,stage:'ready'|'completed'):Promise<KitchenKick>{
   const user=auth.currentUser;
   if(!user)return {status:'review_required',reason:'session_unavailable'};
-  if(!/^dfl-[A-Za-z0-9-]{12,120}$/.test(deliveryId))return {status:'skipped',reason:'invalid_id'};
+  if(!isSiteDeliveryId(deliveryId))return {status:'skipped',reason:'invalid_id'};
   const base=(process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim()||'https://dfl-entregas.vercel.app').replace(/\/+$/,'');
   const url=Capacitor.isNativePlatform()?`${base}/api/integration/site-pickup-sync`:'/api/integration/site-pickup-sync';
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),18000);
