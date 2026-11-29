@@ -15,8 +15,8 @@ for(const name of ['onChange={setActiveAddress}','onMapsLinkDetected={setActiveM
 for(const bad of ['multiOrderReviewOpen','setMultiOrderReviewOpen','confirmationCode:item.confirmationCode||parsed.confirmationCode'])check(!create.includes(bad),'Modal antigo e cópia implícita proibidos: '+bad);
 check(create.includes("confirmationCode:''")&&create.includes("customerCharge:''"),'Novo pedido não herda códigos nem valores');
 check(
-  create.includes('confirmedWhatsappRecipient === consentRecipientKey') &&
-  create.includes("onClick={()=>setConfirmedWhatsappRecipient(notifyWhatsapp?'':consentRecipientKey)}") &&
+  create.includes('manualOrderConsentAtSave({phone, customerName, origin, orderId, fulfillmentMode') &&
+  create.includes('Salvar e autorizar avisos') && create.includes('requested: whatsappNoticeRequested, submitted: true') &&
   create.includes("notifyWhatsapp:false") &&
   create.includes("notify_whatsapp:notifyWhatsapp") &&
   create.includes("notify_whatsapp:drafts.length===1&&draft.notifyWhatsapp") &&
@@ -35,7 +35,7 @@ for(const count of [1,2,3,8]){
   check(batchAllowed(drafts,{notifyWhatsapp:false})===false,'R48 sem consentimento '+count);
   check(batchOptIn(drafts,drafts[0],'external_delivery')===false,'R48 entrega plataforma bloqueada '+count);
 }
-check(create.includes("(origin !== 'ifood' || extraIfoodOrders.length === 0)"),'R48 nenhum WhatsApp no lote');
+check(create.includes('manualOrderNoticeEligible({phone, origin, fulfillmentMode, extraOrders: extraIfoodOrders.length})')&&create.includes('extraOrders: extraIfoodOrders.length, requested: whatsappNoticeRequested'),'R48 nenhum WhatsApp no lote: guarda compartilhada e testes R58');
 check(create.includes('hasOwnerIdentity({name:draftName,phone:draftPhone})'),'Pedido de teste não contamina irmãos');
 check(create.includes('stopSource&&sameCustomerAddress(stopSource.address_string,draftAddress)'),'Agrupamento respeita endereço existente');
 check(create.indexOf('const [drinks, setDrinks]') < create.indexOf('const activeDrinks ='),'Estado criado antes de ler campo ativo');
