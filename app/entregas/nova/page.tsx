@@ -107,7 +107,7 @@ export default function NovaEntregaPage() {
   const isKeeta = origin === 'keeta';
   const [magicText, setMagicText] = useState('');
   const deferredMagicText = useDeferredValue(magicText);
-  const [isParserOpen, setIsParserOpen] = useState(false);  const inboxParsedRef = useRef<ReturnType<typeof parseIfoodOrdersText>[number] | null>(null);
+  const [isParserOpen, setIsParserOpen] = useState(true);  const inboxParsedRef = useRef<ReturnType<typeof parseIfoodOrdersText>[number] | null>(null);
   const liveParsedOrders = useMemo(() => {
     if (deferredMagicText.trim().length < 2) return [];
     if (isKeeta) return parseKeetaOrdersText(deferredMagicText);
@@ -446,7 +446,8 @@ const [routeId, setRouteId] = useState('');
     const charge=parsed.customerCharge||parsed.value;
     if(charge){setValue(formatCurrencyInput(charge.replace(/\D/g,'')));identified.push(`Cobrança R$ ${charge}`)}
     if(parsed.subsidy){setHasIfoodSubsidy(true);setIfoodSubsidy(formatCurrencyInput(parsed.subsidy.replace(/\D/g,'')));identified.push(`Cupom R$ ${parsed.subsidy}`)}else{setHasIfoodSubsidy(false);setIfoodSubsidy('')}
-    if(parsed.changeFor){setChangeFor(formatCurrencyInput(parsed.changeFor.replace(/\D/g,'')));identified.push(`Troco p/ ${parsed.changeFor}`)}
+    if ('cashChangeReview' in parsed && parsed.cashChangeReview) {setChangeFor('');toast.warning('Confira o troco: valor entregue menor que a cobrança.');}
+    else if(parsed.changeFor){setChangeFor(formatCurrencyInput(parsed.changeFor.replace(/\D/g,'')));identified.push(`Troco p/ ${parsed.changeFor}`)}
     if(parsed.drinks.length){setDrinks(normalizeBeverageList(parsed.drinks).join(', '));identified.push('Bebidas')}
     if(parsed.observations.length){setObservation(current=>{const incoming=parsed.observations.join(' - ');return current&&!current.includes(incoming)?`${current} - ${incoming}`:current||incoming});identified.push('Obs')}
     const routeResolution=resolveParsedRoute(parsed.routeNumber,parsed.motoboyHint);if(routeResolution.routeId&&!routeSelectionTouched.current){setRouteId(routeResolution.routeId);identified.push(`Rota ${routeResolution.candidates[0].name}`)}
@@ -473,7 +474,7 @@ const [routeId, setRouteId] = useState('');
         duration:4500
       });
     }
-    if(parseQuality.review===0){setMagicText('');setIsParserOpen(false)}else{setIsParserOpen(true)}
+    if(parseQuality.review===0 && !parsedOrders.some(item=>'cashChangeReview' in item && item.cashChangeReview)){setMagicText('');setIsParserOpen(false)}else{setIsParserOpen(true)}
   };
 
   const handlePasteFromClipboard = async () => {
@@ -864,7 +865,7 @@ const [routeId, setRouteId] = useState('');
       <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/40 p-3"><div className="mb-3 px-1"><p className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-600">02 · Origem</p><p className="mt-1 text-sm font-black text-zinc-200">De onde veio o pedido?</p></div><div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-zinc-800 bg-zinc-950/45 p-1 min-[400px]:grid-cols-4">
         <button
           type="button"
-          onClick={() => { marketplaceModeTouched.current = true; setOrigin('ifood'); setFulfillmentMode(marketplaceModes?.ifood === 'platform' ? 'external_delivery' : 'delivery'); if (marketplaceModes?.ifood === 'platform') setRouteId(''); setFulfillmentOptionsOpen(false); }}
+          onClick={() => { marketplaceModeTouched.current = true; setOrigin('ifood'); setIsParserOpen(true); setFulfillmentMode(marketplaceModes?.ifood === 'platform' ? 'external_delivery' : 'delivery'); if (marketplaceModes?.ifood === 'platform') setRouteId(''); setFulfillmentOptionsOpen(false); }}
           className={`min-w-0 flex-1 flex items-center justify-center gap-1.5 h-12 rounded-xl px-1 text-[11px] min-[390px]:text-xs font-bold transition-all ${origin === 'ifood' ? 'bg-red-500 text-white shadow-md' : 'text-zinc-500 hover:text-zinc-300'}`}
         >
           <Smartphone size={16} className="shrink-0" /> iFood
@@ -872,7 +873,7 @@ const [routeId, setRouteId] = useState('');
         <button
           type="button"
           onClick={() => {
-            marketplaceModeTouched.current = true; setOrigin('food99');
+            marketplaceModeTouched.current = true; setOrigin('food99'); setIsParserOpen(true);
             setFulfillmentOptionsOpen(false);
             setFulfillmentMode(marketplaceModes?.food99 === 'dfl' ? 'delivery' : 'external_delivery');
             if (marketplaceModes?.food99 !== 'dfl') setRouteId('');
