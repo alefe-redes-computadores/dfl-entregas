@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
-import { operationalBackTarget } from '@/lib/native/navigation';
+import { operationalBackTarget, requestOperationalLeave } from '@/lib/native/navigation';
 
 interface PageHeaderProps {
   title: string;
@@ -18,7 +18,7 @@ export function PageHeader({ title, subtitle, to, onBack }: PageHeaderProps) {
     <div className="mb-5 flex items-center gap-3 border-b border-zinc-800/80 pb-4 pt-2">
       <button
         type="button"
-        onClick={() => onBack ? onBack() : router.replace(operationalBackTarget(window.location.pathname, window.location.search) || to)}
+        onClick={() => onBack ? onBack() : requestOperationalLeave(()=>router.replace(operationalBackTarget(window.location.pathname, window.location.search) || to))}
         className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-zinc-800 bg-zinc-900 text-zinc-300 transition active:scale-95"
         aria-label="Voltar"
       >
