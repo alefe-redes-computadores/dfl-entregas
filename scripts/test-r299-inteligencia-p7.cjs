@@ -63,7 +63,7 @@ ok(ui.includes('Histórico de revisões')&&ui.includes('Em observação'),'trilh
 const relation=read('components/customers/CustomerRelationshipPanel.tsx');
 ok(relation.includes('value.completedOrders>0')&&relation.includes('Em formação')&&relation.includes('Como este score é calculado?'),'score vazio sem nota negativa e explicação acessível');
 const customers=read('app/clientes/page.tsx');
-ok(customers.includes("router.push('/clientes/inteligencia')"),'inteligência acessível por Clientes');
+ok(customers.includes("router.push(withCurrentOperationalReturnTo('/clientes/inteligencia',true))"),'inteligência acessível por Clientes');
 const details=read('app/clientes/details/page.tsx');
 ok(details.includes('<CustomerReviewPanel customer={customer} deliveries={stats.deliveries}/>')&&details.includes('CustomerRelationshipPanel'),'ficha integra ambos os eixos');
 const page=read('app/clientes/inteligencia/page.tsx');
