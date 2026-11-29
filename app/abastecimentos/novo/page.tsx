@@ -15,7 +15,6 @@ import type { StockSupply } from '@/types';
 
 export default function NewStockSupplyPage() {
   const router = useRouter();
-  const user = useAppStore((state) => state.user);
   const addStockSupply = useAppStore(
     (state) => state.addStockSupply,
   );
@@ -89,7 +88,6 @@ export default function NewStockSupplyPage() {
       />
 
       <StockSupplyForm
-        defaultBuyerName={user?.displayName || 'Álefe'}
         busy={busy}
         submitLabel="Registrar compra"
         onSubmit={save}
