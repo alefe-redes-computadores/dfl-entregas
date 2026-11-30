@@ -58,7 +58,7 @@ export function assistantSearchCategory(raw: string): Search360Kind | null {
   if (/\b(pedidos?|entregas?)\b/.test(q)) return 'delivery';
   if (/\b(rotas?)\b/.test(q)) return 'route';
   if (/\b(motoboys?|entregadores?)\b/.test(q)) return 'motoboy';
-  if (/\b(estoque|produtos?|itens?)\b/.test(q)) return 'stock';
+  if (/^esto(?:q(?:u(?:es?)?)?)?$/.test(q) || /\b(estoques?|produtos?|itens?)\b/.test(q)) return 'stock';
   if (/\b(clientes?)\b/.test(q)) return 'customer';
   return null;
 }
@@ -102,6 +102,14 @@ function fieldScore(value: unknown, terms: string, id = false): number {
   return matchesOperationSearch(value, terms) ? 290 : -1;
 }
 
+/** Endereços só casam palavras completas ou seus prefixos: Esto não é Modesto. */
+function addressFieldScore(value: unknown, terms: string): number {
+  const words = normalizeOperationSearch(value).split(' ').filter(Boolean);
+  const requested = terms.split(' ').filter(Boolean);
+  if (!requested.length || !requested.every(term => words.some(word => word.startsWith(term)))) return -1;
+  return 450; // endereço nunca vence nome ou código exato
+}
+
 export function searchAssistantSnapshotPremium(
   raw: string, snapshot: Search360Snapshot, limit = 12,
 ): Search360Result[] {
@@ -111,6 +119,8 @@ export function searchAssistantSnapshotPremium(
   const terms = assistantSearchTerms(raw);
   if (!terms && !time) return [];
   const scope = assistantSearchCategory(raw);
+  // A seção Estoque é um destino, não um nome de cliente ou trecho de rua.
+  if (scope === 'stock' && /^esto(?:q(?:u(?:es?)?)?)?$/.test(normalizeOperationSearch(raw))) return [];
   if (time && scope && scope !== 'delivery') return [];
   const results: Search360Result[] = [];
   // Apenas os candidatos encontrados são datados: nenhuma varredura extra no histórico.
@@ -132,17 +142,19 @@ export function searchAssistantSnapshotPremium(
       // Na busca temporal, calcular só quando o filtro realmente exige.
       const timeValue = time ? localOrderClock(delivery.created_at ?? delivery.createdAt) : null;
       if (time && (!timeValue || !matchesClock(timeValue.minuteOfDay, time))) continue;
-      const score = best([
-        delivery.customer_name, customerById.get(delivery.customer_id), delivery.address_string,
+      const identityScore = best([
+        delivery.customer_name, customerById.get(delivery.customer_id),
         delivery.order_id, delivery.ifood_id, delivery.external_order_id,
       ], [delivery.id, delivery.order_id, delivery.ifood_id, delivery.external_order_id]);
+      const addressScore = addressFieldScore(delivery.address_string, terms);
+      const score = Math.max(identityScore, addressScore);
       if (score < 0) continue;
       const code = delivery.order_id || delivery.ifood_id || delivery.external_order_id || delivery.id.slice(0,8);
       // Horário do card é solicitado apenas para resultados candidatos,
       // jamais para milhares de pedidos que não correspondem ao nome digitado.
       const displayClock = timeValue ?? localOrderClock(delivery.created_at ?? delivery.createdAt);
       const customer = delivery.customer_name || customerById.get(delivery.customer_id) || 'Cliente não identificado';
-      const detail = [ `Pedido ${code}`, displayClock?.label, delivery.address_string ].filter(Boolean).join(' · ').slice(0,170);
+      const detail = [ `Pedido ${code}`, displayClock?.label, addressScore > identityScore ? `Endereço: ${delivery.address_string}` : delivery.address_string ].filter(Boolean).join(' · ').slice(0,170);
       const foundId = `delivery:${delivery.id}`;
       const rawAt = delivery.created_at ?? delivery.createdAt;
       const when = typeof rawAt === 'string' ? Date.parse(rawAt) : NaN;
@@ -151,9 +163,11 @@ export function searchAssistantSnapshotPremium(
     }
   }
   if (!time && allowed('customer')) for (const customer of snapshot.customers) {
-    const score = best([customer.name, customer.address, customer.neighborhood, customer.phone], [customer.id]);
+    const identityScore = best([customer.name, customer.phone], [customer.id]);
+    const addressScore = Math.max(addressFieldScore(customer.address, terms), addressFieldScore(customer.neighborhood, terms));
+    const score = Math.max(identityScore, addressScore);
     if (score < 0) continue;
-    add({id:`customer:${customer.id}`,kind:'customer',title:customer.name,detail:'Ficha do cliente · cadastro local',href:`/clientes/details?id=${safeId(customer.id)}`,score});
+    add({id:`customer:${customer.id}`,kind:'customer',title:customer.name,detail:addressScore > identityScore ? `Endereço: ${customer.address || customer.neighborhood || ''}`.slice(0,170) : 'Ficha do cliente · cadastro local',href:`/clientes/details?id=${safeId(customer.id)}`,score});
   }
   if (!time && allowed('route')) for (const route of snapshot.routes) {
     const score = best([route.name, route.motoboy_name], [route.id]);
