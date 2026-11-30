@@ -32,6 +32,8 @@ async function main(){
   const outsider=env.authenticatedContext('staff-test').firestore(),anon=env.unauthenticatedContext().firestore();
   const setup=(database,adjustments=[])=>load(fragment+'\nexport {commitPurchaseFreight,deleteUnpostedStockSupply};\nexport const close='+closure+';',{},{
     ...firestore,...freight,...authority,...guards,db:database,dateKey,sanitizeForFirebase,
+    // Translate cross-realm VM objects into plain SDK objects; all reads/writes/retries remain real Firestore transactions.
+    runTransaction:(db,fn)=>firestore.runTransaction(db,tx=>fn({get:ref=>tx.get(ref),set:(ref,data)=>tx.set(ref,sanitizeForFirebase(data)),update:(ref,data)=>tx.update(ref,sanitizeForFirebase(data)),delete:ref=>tx.delete(ref)})),
     get:()=>({motoboyAdjustments:adjustments,operationalExpenses:[]}),set:()=>{}
   });
   const ownerOps=setup(db),secondOps=setup(db2);
