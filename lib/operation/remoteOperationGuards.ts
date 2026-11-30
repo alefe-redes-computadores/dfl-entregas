@@ -84,6 +84,7 @@ export function assertRemoteSettlementAdjustment(
       (remote.direction || '') !== (local.direction || '') ||
       remote.kind !== local.kind ||
       remote.category_id !== local.category_id ||
+      remote.stock_supply_id !== local.stock_supply_id ||
       remote.description !== local.description ||
       remote.motoboy_id !== local.motoboy_id ||
       remote.operational_date !== local.operational_date) {
