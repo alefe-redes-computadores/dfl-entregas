@@ -56,6 +56,7 @@ export function OperationalCommandCenter({
   const customers = useAppStore((state) => state.customers);
   const motoboys = useAppStore((state) => state.motoboys);
   const operationalExpenses = useAppStore((state) => state.operationalExpenses);
+  const motoboyAdjustments=useAppStore(s=>s.motoboyAdjustments);
 
   // A politica ifood_confirmation_mode do motoboy e indexada uma vez no helper.
   const selfConfirmRouteIds = useMemo(() => ifoodSelfConfirmRouteIds(routes, motoboys), [routes, motoboys]);
@@ -137,7 +138,8 @@ export function OperationalCommandCenter({
     routes,
     deliveries,
     expenses: operationalExpenses,
-  }), [motoboys, routes, deliveries, operationalExpenses]);
+    adjustments:motoboyAdjustments,
+  }), [motoboys, routes, deliveries, operationalExpenses,motoboyAdjustments]);
   const firstSettlementTask = settlementTasks[0];
   const settlementPulse = useMemo(() => settlementQueueSummary(settlementTasks), [settlementTasks]);
   const [showSettlementQueue, setShowSettlementQueue] = useState(false);
