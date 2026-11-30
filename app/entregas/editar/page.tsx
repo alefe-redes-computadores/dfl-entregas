@@ -788,7 +788,7 @@ const [routeId, setRouteId] = useState('');
       } as any;
 
       if(!siteOwned&&currentDelivery){
-        selectedData.manual_contact_revision=revisionForManualContact(currentDelivery,{...currentDelivery,...selectedData},crypto.randomUUID()) || (selectedRecoveryStages.length?'bot-v1-'+crypto.randomUUID():undefined);
+        selectedData.manual_contact_revision=selectedRecoveryStages.length?'bot-v1-'+crypto.randomUUID():revisionForManualContact(currentDelivery,{...currentDelivery,...selectedData},crypto.randomUUID());
       }
       // Troca de opt-in nao pode criar entrega nova nem repetir mensagens antigas.
       const previousOptIn = currentDelivery?.notify_whatsapp===true && currentDelivery?.manual_messaging_opt_in_v1===true;
