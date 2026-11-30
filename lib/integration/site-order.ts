@@ -57,6 +57,8 @@ export interface DflSiteOrderEventPayloadV1 {
   // order.created nasce antes de qualquer transição administrativa de status.
   // Nesse caso o Site envia null; order.updated poderá trazer timestamp.
   statusUpdatedAt: string | null;
+  commercialAcceptedAt?: string;
+  acceptanceOnly?: true;
   scheduledFor?: string | null;
   scheduledLabel?: string | null;
   scheduleWindowMinutes?: number | null;
@@ -209,6 +211,17 @@ export function assertDflSiteOrderCreatedEvent(
   }
 }
 
+/** Strict proof of acceptance from the signed Site envelope, not notification consent. */
+export function commercialAcceptanceProof(payload: DflSiteOrderEventPayloadV1, occurredAt: string): string | null {
+  if (payload.acceptanceOnly === undefined && payload.commercialAcceptedAt === undefined) return null;
+  const stamp = payload.commercialAcceptedAt;
+  if (payload.acceptanceOnly !== true || typeof stamp !== 'string' ||
+      !Number.isFinite(Date.parse(stamp)) || stamp !== occurredAt || stamp !== payload.statusUpdatedAt ||
+      !['pendente','agendado'].includes(normalizeSiteOrderStatus(payload.status)))
+    throw new Error('Prova de aceite comercial inválida.');
+  return stamp;
+}
+
 export function assertDflSiteOrderUpdatedEvent(
   value: unknown,
 ): asserts value is DflSiteOrderUpdatedEvent {
@@ -219,6 +232,7 @@ export function assertDflSiteOrderUpdatedEvent(
   if (value.entity_type !== 'order') throw new Error('entity_type inválido para order.updated.');
   if (!isDflSiteOrderPayloadV1(value.payload)) throw new Error('Payload DFL Site Order V1 inválido.');
   if (value.entity_id.trim() !== value.payload.orderId.trim()) throw new Error('entity_id e payload.orderId divergem.');
+  commercialAcceptanceProof(value.payload,value.occurred_at);
 }
 
 const text = (value?: string | null) => value?.trim() || '';
