@@ -18,6 +18,7 @@ import {
   SUPPLY_STATUS_LABELS,
   SUPPLY_UNIT_LABELS,
   supplyTotal,
+  purchaseWeightPreview,
 } from '@/lib/stock-supply';
 import {
   formatBRLCents,
@@ -510,16 +511,29 @@ export function StockSupplyForm({
       id,
       mode === 'unit'
         ? {
+            unit: 'un',
             purchase_unit: 'un',
+            presentation_id: undefined,
             presentation_label: 'Unidade',
             conversion: '1',
           }
         : {
+            unit: 'un',
             purchase_unit: 'pct',
+            presentation_id: undefined,
             presentation_label: 'Pacote personalizado',
             conversion: '1',
           },
     );
+
+  const chooseWeightedPackage = (id: string) => {
+    const item = items.find(current => current.id === id);
+    if (!item) return;
+    const product = products.find(current => current.id === item.stock_product_id);
+    if (product && product.unit !== 'kg' && product.unit !== 'g') return;
+    const unit = product?.unit === 'g' ? 'g' : 'kg';
+    update(id, {unit,purchase_unit:'pct',presentation_id:undefined,presentation_label:'Pacote por peso',conversion:'',purchaseQty:'1'});
+  };
 
   const normalizeDraftPurchaseQuantity = (id: string) => {
     const item = items.find((current) => current.id === id);
@@ -823,6 +837,8 @@ export function StockSupplyForm({
           const purchaseUnit =
             SUPPLY_UNIT_LABELS[item.purchase_unit || item.unit]
               .toLocaleLowerCase('pt-BR');
+          const weightedPackage = item.purchase_unit === 'pct' && (item.unit === 'kg' || item.unit === 'g') && !item.presentation_id;
+          const weight = purchaseWeightPreview(item.unit, number(item.purchaseQty), number(item.conversion), moneyToNumber(item.purchasePrice));
 
           return (
             <article
@@ -1041,6 +1057,10 @@ export function StockSupplyForm({
                 </div>
               )}
 
+              {(!product || product.unit==='kg' || product.unit==='g') && (
+                <button type="button" aria-pressed={weightedPackage} onClick={()=>chooseWeightedPackage(item.id)} className={`mt-3 min-h-11 w-full rounded-xl border px-3 text-xs font-bold ${weightedPackage?'border-emerald-500/40 bg-emerald-500/10 text-emerald-200':'border-zinc-700 text-zinc-300'}`}>Pacote por peso (g)</button>
+              )}
+
               {product && Boolean(product.presentations?.length) && (
                 <div className="mt-3">
                   <p className="mb-2 text-[10px] font-bold text-zinc-500">
@@ -1130,7 +1150,16 @@ export function StockSupplyForm({
                 </div>;
               })()}
 
-              {(!product || !product.presentations?.length) &&
+              {weightedPackage ? (
+                <label className="mt-2 block text-[10px] font-bold text-zinc-400">
+                  Peso de cada pacote (g)*
+                  <input inputMode="numeric" value={item.conversion ? text(number(item.conversion)*(item.unit==='kg'?1000:1)) : ''} onChange={event=>{
+                    const digits=event.target.value.replace(/\D/g,'');
+                    update(item.id,{conversion:digits?text(Number(digits)/(item.unit==='kg'?1000:1)):''});
+                  }} aria-invalid={Boolean(errors?.conversion)} className={`${fieldClass(Boolean(errors?.conversion))} mt-1`}/>
+                  {errors?.conversion && <ErrorText>{errors.conversion}</ErrorText>}
+                </label>
+              ) : (!product || !product.presentations?.length) &&
                 item.purchase_unit !== 'un' && (
                   <label className="mt-2 block text-[10px] font-bold text-zinc-500">
                     Unidades dentro de cada pacote*
@@ -1170,6 +1199,7 @@ export function StockSupplyForm({
                     'pt-BR',
                   )}
                 </p>
+                {weight && <p className="mt-1 text-xs font-semibold text-emerald-200" role="status">Peso total: {weight.kilograms.toLocaleString('pt-BR',{maximumFractionDigits:4})} kg{weight.total>0?` · ${brl(weight.costPerKg)}/kg`:''}</p>}
                 {line > 0 && base > 0 && (
                   <p className="mt-1 text-[10px] text-zinc-500">
                     Total {brl(line)} · custo real{' '}
