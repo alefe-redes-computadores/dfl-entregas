@@ -46,6 +46,11 @@ equal('Site contabiliza duas bebidas diferentes',siteDrinks([{name:'3 Trem + 1 F
 equal('Site agrega grafias de mesma bebida',siteDrinks([{name:'Fanta 1L',category:'Bebidas',quantity:1},{name:'Fanta 1 litro',category:'bebidas',quantity:1}]),'2x FANTA 1L');
 equal('Site preserva categoria bebida desconhecida',siteDrinks([{name:'Bebida Artesanal 500ml',category:'Bebidas',quantity:1}]),'1x Bebida Artesanal 500ml');
 equal('Site não inventa refrigerante sem evidência',siteDrinks([{name:'3 Trem',quantity:1}]),'');
+equal('Site producer line-total component quantity is not multiplied again',siteDrinks([{name:'Combo especial',quantity:3,components:[{name:'Coca-Cola 2L',category:'Bebidas',quantity:6,origin:'included_in_bundle'}]}]),'6x COCA 2L');
+equal('structured count wins over text for same drink',siteDrinks([{name:'3 Trem + 1 Fanta 1L',quantity:2,components:[{name:'Fanta 1 litro',category:'Bebidas',quantity:4}]}]),'4x FANTA 1L');
+equal('explicit future per-unit quantity',siteDrinks([{name:'Combo',quantity:3,components:[{name:'Coca-Cola Zero 2L',category:'Bebidas',quantity:2,quantityScope:'per_unit'}]}]),'6x COCA ZERO 2L');
+equal('structured quantity not multiplied by name prefix',siteDrinks([{name:'Combo',quantity:2,components:[{name:'2x COCA-COLA 2L',category:'Bebidas',quantity:4}]}]),'4x COCA 2L');
+equal('standalone beverage cannot be duplicated by a component of itself',siteDrinks([{name:'COCA-COLA 2L',category:'Bebidas',quantity:2,components:[{name:'COCA-COLA 2L',category:'Bebidas',quantity:2}]}]),'2x COCA 2L');
 const stubIfood={orderId:'2255',ifoodId:'75400962',confirmationCode:'',customerName:'Joao',drinks:[],value:'',customerCharge:''};
 const m=load('lib/operation/marketplace-text-parser.ts',{
  '@/lib/ifood-order-parser':{parseIfoodOrderText:()=>stubIfood},
