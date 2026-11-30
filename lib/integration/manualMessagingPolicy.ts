@@ -14,7 +14,7 @@ export type ManualDeliveryRecord = {
   completed?: unknown; completed_at?: unknown; created_at?: unknown; createdAt?: unknown;
   preparation_started_at?: unknown; preparation_ready_at?: unknown; pickup_ready_at?: unknown;
   address_string?: unknown; manual_order_items?: unknown; observation?: unknown; customer_charge?: unknown; value?: unknown;
-  payment_method?: unknown; payment_state?: unknown; is_paid?: unknown;
+  payment_method?: unknown; payment_state?: unknown; is_paid?: unknown; order_id?: unknown; change_for?: unknown;
 };
 export type ManualRouteRecord = { started_at?: unknown; departure_time?: unknown; status?: unknown };
 export type ManualMessagePlan =
@@ -71,6 +71,8 @@ export function planManualMessage(input: {
   const payload: Record<string, string | number | boolean> = {
     fulfillment_mode: 'delivery',
     delivery_id: d.id,
+    origin: asText(d.origin),
+    ...(asText(d.order_id)?{order_number:asText(d.order_id).slice(0,80)}:{}),
     ...(asText(d.manual_contact_revision)?{manual_contact_revision:asText(d.manual_contact_revision)}:{}),
   };
   if (Number.isFinite(total) && total >= 0 && total < 100_000) payload.total = Math.round(total*100)/100;
@@ -83,5 +85,7 @@ export function planManualMessage(input: {
   if (asText(d.payment_method)) payload.payment_method = asText(d.payment_method).slice(0,28);
   if (asText(d.payment_state)) payload.payment_state = asText(d.payment_state).slice(0,32);
   if (d.is_paid === true) payload.is_paid = true;
+  const change=Number(d.change_for);
+  if(Number.isFinite(change)&&change>0&&change<100_000)payload.change_for=change;
   return {eligible:true,eventType,orderId:`entregas:${d.id}`,phone,customerName:asText(d.customer_name).slice(0,80),payload};
 }
