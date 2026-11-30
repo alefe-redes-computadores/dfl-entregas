@@ -150,6 +150,7 @@ const [routeId, setRouteId] = useState('');
     routeId===(currentDelivery.route_id||'') ? botRecoveryStages({...currentDelivery,phone},routes.find(r=>r.id===currentDelivery.route_id),deliveries,Date.now(),true):[];
   const recoveryStages=reviewedStages?.key===currentR74ConsentKey?reviewedStages.items.filter(s=>s.eventType==='tracking.initial'||localRecoveryStages.some(x=>x.eventType===s.eventType)):[];
   async function reviewCurrentRecovery(){
+    if(!deliveryId)return;
     setRecoveryReviewBusy(true);setRecoverNoticeKey('');setReviewedStages(null);
     try{const items=await reviewBotRecovery(deliveryId);if(items===null){toast.warning('Não foi possível conferir as etapas no servidor.');return;}
       setReviewedStages({key:currentR74ConsentKey,items});if(!items.length)toast.info('Nenhuma etapa disponível para solicitação.');}
