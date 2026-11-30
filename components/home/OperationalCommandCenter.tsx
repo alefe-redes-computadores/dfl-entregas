@@ -138,8 +138,8 @@ export function OperationalCommandCenter({
     routes,
     deliveries,
     expenses: operationalExpenses,
-    adjustments:motoboyAdjustments,
-  }), [motoboys, routes, deliveries, operationalExpenses,motoboyAdjustments]);
+    adjustments: motoboyAdjustments,
+  }), [motoboys, routes, deliveries, operationalExpenses, motoboyAdjustments]);
   const firstSettlementTask = settlementTasks[0];
   const settlementPulse = useMemo(() => settlementQueueSummary(settlementTasks), [settlementTasks]);
   const [showSettlementQueue, setShowSettlementQueue] = useState(false);
