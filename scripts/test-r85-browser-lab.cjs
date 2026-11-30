@@ -28,6 +28,14 @@ export function AuthGuard({children}:{children:React.ReactNode}){
  const delivery=(id:string,origin:string,mode:string,name:string,completed=false)=>({id,origin,fulfillment_mode:mode,customer_name:name,customer_id:'fixture-customer',route_id:mode==='delivery'?'fixture-route':'',value:50,customer_charge:50,completed,payment_method:'pix',is_paid:completed,address_string:'Rua Laboratório, 1',maps_link:'',created_at:now,operational_date:day,completed_at:completed?now:undefined,order_id:id,order_index:0});
  const product=(id:string,name:string,quantity:number)=>({id,name,category:'Bebidas',unit:'un' as const,current_quantity:quantity,minimum_quantity:3,active:true,created_at:now,updated_at:now});
  useAppStore.setState({authLoaded:true,hasHydrated:true,isSyncing:false,syncError:false,initData:async()=>{},user:{uid:DFL_SUPERADMIN_UID,displayName:'Operador Laboratório'} as any,stockProducts:[product('fixture-zero','Refrigerante Fixture Zero',0),product('fixture-ok','Refrigerante Fixture Normal',12)],stockMovements:[],stockSupplies:[],teamMembers:[{id:'fixture-buyer',name:'Comprador Laboratório',role:'compras',active:true,created_at:now,updated_at:now}],stockSuppliers:[{id:'fixture-bakery',name:'Padaria Laboratório',type:'padaria',active:true,created_at:now,updated_at:now}],selectedDate:new Date(now),routes:[{id:'fixture-route',name:'Rota Laboratório',status:'aberta',motoboy_name:'Entregador Laboratório',motoboy_id:'fixture-driver',assembly_member_id:'fixture-buyer',assembly_member_name:'Comprador Laboratório',change_money:0,created_at:now,operational_date:day},...Array.from({length:3},(_,i)=>({id:'fixture-closed-'+i,name:'Histórico Laboratório '+i,status:'fechada',motoboy_name:'Entregador Laboratório',motoboy_id:'fixture-driver',change_money:0,created_at:now,operational_date:day,end_time:new Date(Date.parse(now)-(i+1)*60000).toISOString()}))],deliveries:[delivery('fixture-ifood','ifood','external_delivery','p0d130050829'),{...delivery('fixture-99','food99','external_delivery','Pedido Noventa'),order_id:'123456'},delivery('fixture-keeta','keeta','external_delivery','Pedido Keeta'),{...delivery('fixture-pickup','loja','pickup','Cliente Laboratório',true),preparation_started_at:new Date(Date.parse(now)-120000).toISOString(),pickup_ready_at:new Date(Date.parse(now)-60000).toISOString(),observation:'Observação sintética do pedido'},delivery('fixture-stop','loja','delivery','Cliente Laboratório')] as any,customers:[{id:'fixture-customer',name:'Cliente Laboratório',phone:'34999990000',origin:'loja',avatar:'package-violet'} as any],motoboys:[{id:'fixture-driver',name:'Entregador Laboratório',active:true,avatar:'users-amber'}]});
+ if(window.sessionStorage.getItem('r85:export-fixture')==='1'){
+   useAppStore.setState({
+     routes:[{id:'export-route',name:'Rota Exportação',status:'fechada',motoboy_id:'export-driver',motoboy_name:'Motoboy Exportação',created_at:now,operational_date:day,started_at:new Date(Date.parse(now)-600000).toISOString(),end_time:now,change_money:0}] as any,
+     deliveries:Array.from({length:35},(_,i)=>({...delivery('EX'+String(i+1).padStart(6,'0'),'loja','delivery','Teste '+String(i+1).padStart(2,'0'),true),route_id:'export-route',customer_id:'export-customer-'+i,address_string:'Rua Sintética, '+(i+1),order_index:i,order_id:'EX'+String(i+1).padStart(6,'0'),payment_method:'dinheiro',is_paid:false,payment_state:'collect_on_delivery',change_for:50})) as any,
+     motoboys:[{id:'export-driver',name:'Motoboy Exportação',active:true,settlement_required:true,payment_rule:{type:'fixed',fixed_amount:100}}],
+     motoboyAdjustments:[],operationalExpenses:[],stockSupplies:[],
+   });
+ }
  if(window.sessionStorage.getItem('r85:collection-fixture')==='1'){
    useAppStore.setState(state=>({
      stockSupplies:[{id:'fixture-collection',supplier_id:'fixture-bakery',supplier:'Padaria Laboratório',status:'solicitado',occurred_at:now,created_at:now,updated_at:now,items:[],products_amount:0,transport_amount:25,total_amount:25,freight_kind:'motoboy',freight_motoboy_id:'fixture-collector',freight_motoboy_name:'Coletor Laboratório'}],
@@ -461,6 +469,97 @@ try{
   await page.waitForURL(u=>u.pathname==='/motoboys/acerto'&&u.searchParams.get('id')==='fixture-collector');
   await page.getByText('Coletas pendentes · 1',{exact:true}).waitFor();
   await page.screenshot({path:path.join(artifacts,'collection-settlement-guard-'+width+'.png'),fullPage:true});
+  // Safe-area regression: inject measured-style nonzero insets, without pretending Chromium is Android hardware.
+  const safePage=await ctx.newPage();
+  try{
+    await safePage.addInitScript(()=>{
+      document.addEventListener('DOMContentLoaded',()=>{
+        document.documentElement.dataset.dflPlatform='android';
+        document.documentElement.style.setProperty('--dfl-native-statusbar-fallback','48px');
+        document.documentElement.style.setProperty('--dfl-safe-bottom','28px');
+      },{once:true});
+    });
+    await safePage.goto(base+'/abastecimentos',{waitUntil:'domcontentloaded',timeout:120000});
+    await safePage.getByRole('heading',{name:'Compras',exact:true}).waitFor();
+    const measure=()=>safePage.evaluate(()=>{
+      const main=document.querySelector('.dfl-main');
+      const nav=document.querySelector('nav[data-dfl-bottom-nav]');
+      const header=document.querySelector('header.safe-top');
+      return {main:parseFloat(getComputedStyle(main).paddingBottom),nav:nav?parseFloat(getComputedStyle(nav).paddingBottom):null,top:header?parseFloat(getComputedStyle(header).paddingTop):null,overflow:document.documentElement.scrollWidth-innerWidth};
+    });
+    const purchases=await measure();
+    assert.equal(purchases.nav,32,'navigation keeps gesture inset plus 4px');
+    assert(purchases.top>=48,'header respects Android fallback');
+    assert(purchases.main>100&&purchases.main<145,'one bottom nav reservation');
+    assert(purchases.overflow<=1);
+    await safePage.screenshot({path:path.join(artifacts,'safe-area-purchases-'+width+'.png')});
+    await safePage.goto(base+'/motoboys/acerto?id=fixture-driver',{waitUntil:'domcontentloaded',timeout:120000});
+    await safePage.getByRole('heading',{name:'Acerto do motoboy'}).waitFor();
+    assert.deepEqual(await measure(),purchases,'same shell spacing on settlement and purchases');
+    assert.equal(await safePage.locator('.dfl-main > div').first().evaluate(el=>getComputedStyle(el).paddingBottom),'0px','settlement does not duplicate global footer');
+    await safePage.goto(base+'/entregas/nova',{waitUntil:'domcontentloaded',timeout:120000});
+    await safePage.getByRole('heading',{name:'Cadastrar pedido'}).waitFor();
+    const focused=await measure();
+    assert.equal(focused.nav,null,'focused form has no global navigation');
+    assert.equal(focused.main,52,'focused form reserves only inset and 24px');
+    assert.equal(await safePage.locator('[data-dfl-r78-form="new"]').evaluate(el=>getComputedStyle(el).paddingBottom),'0px','focused form does not duplicate bottom padding');
+    await safePage.setViewportSize({width,height:480});
+    const submit=safePage.locator('form button[type=submit]').last();
+    await submit.scrollIntoViewIfNeeded();
+    assert(await submit.isVisible(),'save remains visible on reduced viewport');
+    await safePage.screenshot({path:path.join(artifacts,'safe-area-focused-'+width+'.png')});
+    console.log('R85_SAFE_AREA_PASS width='+width+' '+JSON.stringify({purchases,focused,keyboardViewport:480}));
+  }finally{await safePage.close();}
+  // Real browser exports: actual PNG downloads, actual canvas drawing, no share or remote writes.
+  const exportPage=await ctx.newPage();
+  try{
+    await exportPage.addInitScript(()=>{
+      sessionStorage.setItem('r85:export-fixture','1');
+      Object.defineProperty(navigator,'share',{value:undefined,configurable:true});
+      window.__r85CanvasText=[];
+      const original=CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText=function(text,...args){window.__r85CanvasText.push(String(text));return original.call(this,text,...args);};
+    });
+    await exportPage.goto(base+'/motoboys/acerto?id=export-driver',{waitUntil:'domcontentloaded',timeout:120000});
+    await exportPage.getByRole('heading',{name:'Acerto do motoboy'}).waitFor();
+    await exportPage.getByText(/35 pedidos concluídos/).first().waitFor();
+    const pngs=[];
+    const capture=download=>{pngs.push(download);};
+    exportPage.on('download',capture);
+    async function exportMode(label,expected,suffix){
+      pngs.length=0;
+      await exportPage.evaluate(()=>{window.__r85CanvasText=[];});
+      await exportPage.getByRole('button',{name:label,exact:true}).click();
+      await exportPage.getByRole('button',{name:label,exact:true}).waitFor();
+      for(let i=0;i<80&&pngs.length<expected;i++)await new Promise(resolve=>setTimeout(resolve,250));
+      assert.equal(pngs.length,expected,'number of actually downloaded PNGs for '+suffix);
+      for(let i=0;i<pngs.length;i++){
+        const download=pngs[i];
+        const filename=download.suggestedFilename();
+        assert(filename.includes(suffix)&&filename.endsWith('.png'),'file is named for export mode');
+        const destination=path.join(artifacts,'export-'+width+'-'+filename);
+        await download.saveAs(destination);
+        const bytes=fs.readFileSync(destination);
+        assert.equal(bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a','real PNG header');
+        assert.equal(bytes.readUInt32BE(16),1080,'canvas width');
+        const height=bytes.readUInt32BE(20);
+        assert(suffix==='resumido'?height===1490:height>1490&&height<4000,'bounded canvas height');
+        assert(bytes.length>10000,'rendered PNG is not empty');
+      }
+      return exportPage.evaluate(()=>window.__r85CanvasText);
+    }
+    const summary=await exportMode('Imagem resumida',1,'resumido');
+    assert(summary.includes('35')&&summary.includes('R$ 100,00'),'summary draws real totals');
+    const details=await exportMode('Imagem detalhada',2,'detalhado');
+    for(let i=1;i<=35;i++){
+      const id='EX'+String(i).padStart(6,'0');
+      assert(details.some(line=>line.includes(id)),'order '+id+' rendered in detailed pages');
+    }
+    assert(details.some(line=>line.includes('PÁGINA 1 DE 2'))&&details.some(line=>line.includes('PÁGINA 2 DE 2')),'multipage labels');
+    assert(!details.some(line=>line.includes('linhas omitidas')),'no omitted rows');
+    await exportPage.screenshot({path:path.join(artifacts,'settlement-export-ui-'+width+'.png'),fullPage:true});
+    console.log('R85_EXPORT_PASS width='+width+' summary=1 detailed=2 all_35_orders_rendered=true');
+  }finally{await exportPage.close();}
   await ctx.close();
   console.log('R85_BROWSER_PASS width='+width+' Home commercial labels and return, filtered driver shortcuts, route card and return, stock compact panels, real filter drawer, supplier identity, physical stock, customer relational link, focused form and draft guard');
  }
