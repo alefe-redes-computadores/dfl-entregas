@@ -1,5 +1,6 @@
 'use client';
-import { useMemo, useRef, useState } from 'react';
+import { Suspense,useMemo, useRef, useState } from 'react';
+import { useRouter,useSearchParams } from 'next/navigation';
 import { Edit3, Plus, Save, Search, X } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -16,7 +17,10 @@ import type { StockSupplier, StockSupplierType } from '@/types';
 
 const blank = { name: '', type: 'supermercado' as StockSupplierType, phone: '', address: '', mapsLink: '', avatar:'', observation: '' };
 
-export default function SuppliersPage() {
+function SuppliersContent() {
+  const router=useRouter();
+  const params=useSearchParams();
+  const supplierId=params.get('id');
   const suppliers = useAppStore((state) => state.stockSuppliers);
   const add = useAppStore((state) => state.addStockSupplier);
   const update = useAppStore((state) => state.updateStockSupplier);
@@ -29,8 +33,8 @@ export default function SuppliersPage() {
   const archiveLocks = useRef(new Set<string>());
   const normalizedQuery = query.trim().toLocaleLowerCase('pt-BR');
   const filtered = useMemo(() => suppliers.filter((supplier) =>
-    `${supplier.name} ${STOCK_SUPPLIER_TYPE_LABELS[supplier.type] || ''}`.toLocaleLowerCase('pt-BR').includes(normalizedQuery),
-  ), [normalizedQuery, suppliers]);
+    supplierId?supplier.id===supplierId:`${supplier.name} ${STOCK_SUPPLIER_TYPE_LABELS[supplier.type] || ''}`.toLocaleLowerCase('pt-BR').includes(normalizedQuery),
+  ), [normalizedQuery, suppliers,supplierId]);
   const activeCount = useMemo(() => suppliers.reduce((count, supplier) => count + Number(supplier.active), 0), [suppliers]);
   const openNew = () => { if (busy || (saveLock.current && editing !== undefined)) return; releaseSubmission(saveLock.current); setForm({ ...blank }); setEditing(null); };
   const openEdit = (supplier: StockSupplier) => {
@@ -93,10 +97,10 @@ export default function SuppliersPage() {
     <button onClick={openNew} disabled={busy} className="mb-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-amber-500 font-black text-zinc-950 disabled:opacity-50">
       <Plus size={18} />Cadastrar fornecedor
     </button>
-    <div className="relative mb-4">
+    {supplierId?<div className="flex items-center justify-between gap-2 rounded-xl border border-sky-500/20 p-2 text-xs text-sky-300">Fornecedor vinculado à compra <button type="button" onClick={()=>{const next=new URLSearchParams(params.toString());next.delete('id');router.replace('/estoque/fornecedores?'+next.toString(),{scroll:false});}} className="min-h-10 font-bold underline">Ver todos</button></div>:<div className="relative mb-4">
       <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-600" size={18} />
       <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar fornecedor" aria-label="Buscar fornecedor" className="min-h-12 w-full rounded-2xl border border-zinc-800 bg-zinc-900 pl-12 pr-4 text-zinc-100 outline-none focus:border-amber-500" />
-    </div>
+    </div>}
     <div className="space-y-2">
       {filtered.length === 0 && <p className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-5 text-sm text-zinc-400">Nenhum fornecedor encontrado.</p>}
       {filtered.map((supplier) => {
@@ -132,3 +136,5 @@ export default function SuppliersPage() {
     </div>}
   </div>;
 }
+
+export default function SuppliersPage(){return <Suspense fallback={<p className="py-10 text-center text-zinc-400">Carregando fornecedores…</p>}><SuppliersContent/></Suspense>;}
