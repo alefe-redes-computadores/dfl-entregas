@@ -465,10 +465,11 @@ export function siteOrderDrinksFromPayload(value:unknown):string{
         structured.set(key,{name:item.name,qty:(previous?.qty||0)+units});
       }
     });
-    for(const item of structured.values())add(item.name,item.qty);
     fromName.forEach(item=>{
-      if(!structured.has(keyOf(item.name)))add(item.name,item.qty*qty);
+      const key=keyOf(item.name),known=structured.get(key);
+      if(known){add(known.name,known.qty);structured.delete(key);}else add(item.name,item.qty*qty);
     });
+    for(const item of structured.values())add(item.name,item.qty);
     if(isDrink&&!fromName.length&&siteDrinkCategory(i.category))add(name,qty);
   });
   return [...drinks.values()].map(item=>`${item.qty}x ${item.name}`).join(', ');
