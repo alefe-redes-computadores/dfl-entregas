@@ -522,7 +522,14 @@ try{
     });
     await exportPage.goto(base+'/motoboys/acerto?id=export-driver',{waitUntil:'domcontentloaded',timeout:120000});
     await exportPage.getByRole('heading',{name:'Acerto do motoboy'}).waitFor();
-    await exportPage.getByText(/35 pedidos concluídos/).first().waitFor();
+    // The current UI uses a numeric KPI, not the old narrative phrase.
+    // Check the actual realized count and the financial basis before export.
+    const counts=exportPage.getByLabel('Pedidos atendidos e paradas remuneradas',{exact:true});
+    await counts.getByText('Pedidos atendidos',{exact:true}).waitFor();
+    const orderCard=counts.getByText('Pedidos atendidos',{exact:true}).locator('xpath=..');
+    await orderCard.getByText('35',{exact:true}).waitFor();
+    await exportPage.getByText(/1 rotas · \d+ paradas · 35 pedidos/).waitFor();
+    console.log('R85_EXPORT_FIXTURE_PASS width='+width+' '+await counts.innerText());
     const pngs=[];
     const capture=download=>{pngs.push(download);};
     exportPage.on('download',capture);
