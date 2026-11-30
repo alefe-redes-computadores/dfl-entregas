@@ -85,6 +85,63 @@ import { assertSiteRouteAllocation, siteInboxProjection } from '@/lib/operation/
 import { activeRouteDeliveries, canAutoCloseRoute } from '@/lib/route-closure-eligibility';
 import { groupStockSupplyItems, planStockSupplyLedger } from '@/lib/stock-supply-ledger';
 import { planStockMovement, planStockCount, type StockCountInput } from '@/lib/stock-mutation-plan';
+import { assertFreightIncluded,assertPostedFreightUnchanged,freightReceived,planPurchaseFreight,structuredFreight } from '@/lib/operation/stock-freight';
+
+type FreightPendingIndex=Record<string,string[]>;
+const freightPendingIndex=(value:unknown):FreightPendingIndex=>{
+  if(value===undefined)return {};
+  if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Índice de fretes inválido.');
+  const result:FreightPendingIndex={};
+  for(const [date,ids] of Object.entries(value)){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Array.isArray(ids)||!ids.every(id=>typeof id==='string'))throw Error('Índice de fretes inválido.');
+    result[date]=[...new Set(ids)];
+  }
+  return result;
+};
+
+async function commitPurchaseFreight(next:StockSupply,previous:StockSupply|undefined,actor?:{uid?:string;name?:string}){
+  const now=next.updated_at;
+  if(next.freight_kind==='motoboy'&&freightReceived(next)&&!previous?.freight_posted_at){
+    const sourceId=`motoboy:${next.freight_motoboy_id}:${dateKey(next.occurred_at)}`;
+    const historical=await getDocs(query(collection(db,'operational_expenses'),where('source_id','==',sourceId)));
+    if(!historical.empty)throw Error('O acerto da coleta já foi fechado. Não é possível lançar novo frete.');
+  }
+  return runTransaction(db,async transaction=>{
+    const supplyRef=doc(db,'stock_supplies',next.id);
+    const snapshot=await transaction.get(supplyRef);
+    if(Boolean(previous)!==snapshot.exists())throw Error('Compra alterada em outro aparelho. Sincronize antes de repetir.');
+    const remote=snapshot.exists()?{...snapshot.data(),id:snapshot.id} as StockSupply:undefined;
+    if(remote&&remote.updated_at!==previous?.updated_at)throw Error('Compra alterada em outro aparelho. Atualize a tela.');
+    if(remote?.stock_integrated_at)throw Error('Compra já integrada ao estoque.');
+    const candidate={...remote,...next,freight_posted_at:remote?.freight_posted_at,freight_posting_id:remote?.freight_posting_id,freight_operational_date:remote?.freight_operational_date};
+    if(remote)assertPostedFreightUnchanged(remote,candidate);
+    if(remote?.freight_posted_at){transaction.set(supplyRef,sanitizeForFirebase(candidate));return {supply:candidate} as ReturnType<typeof planPurchaseFreight>;}
+    const driverRef=candidate.freight_kind==='motoboy'&&candidate.freight_motoboy_id?doc(db,'motoboys',candidate.freight_motoboy_id):null;
+    const driverSnap=driverRef?await transaction.get(driverRef):null;
+    const driver=driverSnap?.exists()?{...driverSnap.data(),id:driverSnap.id} as Motoboy:undefined;
+    const plan=planPurchaseFreight(candidate,driver,now,actor);
+    if(plan.adjustment){
+      if(!driverRef||!driverSnap?.exists())throw Error('Motoboy não encontrado.');
+      const adjustmentRef=doc(db,'motoboy_adjustments',plan.adjustment.id);
+      const settlementRef=doc(db,'operational_expenses',settlementDocumentId(`motoboy:${plan.adjustment.motoboy_id}:${plan.adjustment.operational_date}`));
+      const existing=await transaction.get(adjustmentRef);
+      const closed=await transaction.get(settlementRef);
+      if(existing.exists()||closed.exists())throw Error('Frete já lançado ou acerto já fechado.');
+      const pending=freightPendingIndex(driverSnap.data()?.freight_pending_by_date);
+      const date=plan.adjustment.operational_date;
+      pending[date]=[...new Set([...(pending[date]||[]),plan.adjustment.id])];
+      transaction.set(adjustmentRef,sanitizeForFirebase(plan.adjustment));
+      transaction.update(driverRef,{freight_pending_by_date:pending,updated_at:now});
+    }else if(plan.expense){
+      const expenseRef=doc(db,'operational_expenses',plan.expense.id);
+      const existing=await transaction.get(expenseRef);
+      if(existing.exists())throw Error('Frete Uber já lançado.');
+      transaction.set(expenseRef,sanitizeForFirebase(plan.expense));
+    }
+    transaction.set(supplyRef,sanitizeForFirebase(plan.supply));
+    return plan;
+  });
+}
 
 const stockWriteConnectionError = (error: unknown) => {
   const code = String((error as { code?: unknown } | null)?.code || '');
