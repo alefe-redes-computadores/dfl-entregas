@@ -64,3 +64,23 @@ assert.equal(stock.purchaseWeightPreview('un',5,300,12),null);
 assert.equal(stock.purchaseWeightPreview('kg',5,0,12),null);
 assert.equal(stock.purchaseWeightPreview('kg',5,.3,-12),null);
 console.log('R85 GOLD: sugestao comercial e conversao fracionada aprovadas; nenhum dado produtivo.');
+
+const parser=load('lib/ifood-order-parser.ts',{'@/lib/operational-address':{canonicalizeOperationalAddress:v=>({address:String(v||''),observations:[]})}});
+const normalize99=load('lib/food99-order.ts');
+const keeta=load('lib/keeta-order.ts');
+const editParser=load('lib/operation/marketplace-text-parser.ts',{'@/lib/ifood-order-parser':parser,'@/lib/food99-order':normalize99,'@/lib/keeta-order':keeta});
+for(const [line,change,review] of [['50 (troco para 100)','100,00',false],['50 (troco pra 10)','',true],['50 troco 10','60,00',false]]){
+  const raw='Pedido: #123456\nCliente: Teste Laboratório\n'+line;
+  const create=parser.parseIfoodOrdersText(raw)[0];
+  const edit=editParser.parseMarketplaceText('ifood',raw);
+  const create99=normalize99.normalizeFood99Order(raw,create);
+  const edit99=editParser.parseMarketplaceText('food99',raw);
+  for(const parsed of [create,edit,create99,edit99]){
+    assert.equal(parsed.customerCharge,'50,00',line+' conserva cobrança');
+    assert.equal(parsed.changeFor,change,line+' distingue valor entregue e troco');
+    assert.equal(Boolean(parsed.cashChangeReview),review,line+' sinaliza inconsistência');
+  }
+}
+const keetaRaw='Keeta\nPedido: LAB-123\nCliente: Teste Laboratório\nTotal: R$ 50,00\nPagamento: pix';
+assert.deepEqual(keeta.parseKeetaOrdersText(keetaRaw)[0],editParser.parseMarketplaceText('keeta',keetaRaw),'mesmo parser Keeta nos dois fluxos');
+console.log('R85 GOLD: paridade de troco e importação real em criação/edição aprovada.');
