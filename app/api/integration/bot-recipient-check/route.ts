@@ -40,6 +40,6 @@ export async function POST(req:NextRequest){
      if(!current||current.completedAt!==txt(p.previousStopCompletedAt)||
         !current.nextDeliveries.some(item=>item.id===deliveryId))reason='NEXT_STOP_CHANGED';
    }
-   return reply({ok:true,allowed:!reason,...(reason?{reason}:{})});
+   return reply({ok:true,allowed:!reason,...(reason?{reason}:{payment_confirmed:delivery.is_paid===true||delivery.payment_state==='paid',payment_method:txt(delivery.payment_method).slice(0,40)})});
  }catch{return reply({ok:false},503);}
 }
