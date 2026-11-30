@@ -31,7 +31,7 @@ export async function POST(req:NextRequest){
      if(!routeSnap.exists)return reply({ok:true,allowed:false,reason:'ROUTE_NOT_FOUND'});
      route=routeSnap.data()||{};
    }
-   let reason=botManualRecipientAuthority({delivery,deliveryId,eventType:type,phone,route});
+   let reason=botManualRecipientAuthority({delivery,deliveryId,eventType:type,phone,contactRevision:txt(p.contactRevision),route});
    if(!reason&&type==='delivery.next_stop'){
      if(!route||!routeId)return reply({ok:true,allowed:false,reason:'ROUTE_NOT_FOUND'});
      const members=await adminDb.collection('deliveries').where('route_id','==',routeId).limit(101).get();
