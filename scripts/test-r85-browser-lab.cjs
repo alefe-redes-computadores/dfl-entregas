@@ -347,7 +347,7 @@ try{
   await mode.getByRole('button',{name:'Retirada',exact:true}).click();
   await opt.waitFor();assert(await opt.isChecked(),'marketplace pickup has individual consent');
   await mode.getByRole('button',{name:'Parceira entrega',exact:true}).click();
-  assert.equal(await opt.count(),0,'external delivery cannot obtain manual consent');
+  await opt.waitFor();assert.equal(await opt.count(),1,'external delivery has a single kitchen-only consent');
   await mode.getByRole('button',{name:'DFL entrega',exact:true}).click();
   await opt.waitFor();assert(await opt.isChecked(),'return to own logistics restores draft choice');
   await page.getByRole('button',{name:'Voltar aos pedidos'}).click();
