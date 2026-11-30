@@ -62,7 +62,7 @@ import { siteIntegrationStages } from '@/lib/site-integration-health';
 import { canMarkSitePickupReady, isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { canMarkManualPickupReady } from '@/lib/integration/site-order';
 import { orderConfirmationCode } from '@/lib/operation/ifoodOrderCode';
-import { kickManualPickup, manualPickupResultDescription } from '@/lib/integration/client/manualMessagingKick';
+import { kickManualPickup, manualPickupResultDescription, kickBotRecovery } from '@/lib/integration/client/manualMessagingKick';
 import { kickR76KitchenStage, kickSiteKitchenStage, kickSitePickupStage } from '@/lib/integration/client/r76KitchenKick';
 import { r76KitchenPlan } from '@/lib/integration/r76KitchenPolicy';
 import { isManualMarketplacePickup } from '@/lib/integration/manualPickupPolicy';
@@ -198,7 +198,7 @@ function DeliveryDetailsContent() {
   const siteKitchenReady = delivery.source_system === 'dfl_site' &&
     /pronto|saiu|finaliz/.test(siteKitchenStatus);
   const canManageKitchen = !cancelled && !delivery.completed &&
-    (mode === 'pickup' || mode === 'delivery') && !operationalStartedAt && !delivery.pickup_ready_at &&
+    (mode === 'pickup' || mode === 'delivery' || (mode==='external_delivery'&&['ifood','food99','keeta'].includes(String(delivery.origin)))) && !operationalStartedAt && !delivery.pickup_ready_at &&
     !(delivery.source_system === 'dfl_site' && /cancel|finaliz|saiu/.test(siteKitchenStatus));
   const actionState = detailActionState({
     pickup: mode === 'pickup', completed: delivery.completed === true, cancelled,
@@ -289,7 +289,7 @@ function DeliveryDetailsContent() {
 
   const markKitchenStage = async (step:'preparing'|'ready') => {
     if(!canManageKitchen || kitchenLock.current || isMarkingKitchen) return;
-    if(step==='ready' && (mode!=='delivery' || !(delivery.preparation_started_at || siteKitchenPreparing))) {
+    if(step==='ready' && ((mode!=='delivery'&&mode!=='external_delivery') || !(delivery.preparation_started_at || siteKitchenPreparing))) {
       toast.info('Registre o início do preparo antes de marcar pronto.');return;
     }
     if ((step==='preparing' && (delivery.preparation_started_at || siteKitchenPreparing)) ||
@@ -307,6 +307,14 @@ function DeliveryDetailsContent() {
           else if(result.status==='duplicate')toast.info('Etapa já reconhecida pela integração.');
           else toast.warning('Etapa salva no Entregas. Sincronização com Site pendente de confirmação.',{description:'Não repita o clique; a reconciliação usa o mesmo identificador.'});
         }).catch(()=>toast.warning('Etapa salva. Integração com Site sem confirmação.'));
+        return;
+      }
+      if(mode==='external_delivery'){
+        if(delivery.notify_whatsapp===true&&delivery.manual_messaging_opt_in_v1===true&&delivery.manual_contact_revision){
+          void kickBotRecovery(delivery.id,delivery.manual_contact_revision,[step==='preparing'?'order.production':'order.ready']).then(result=>{
+            if(!result.ok)toast.warning('Etapa salva; aviso não confirmado. Confira a central.');
+          }).catch(()=>toast.warning('Etapa salva; aviso sem confirmação.'));
+        }
         return;
       }
       if(mode==='pickup'&&(delivery.origin==='loja'||isManualMarketplacePickup(delivery))&&step==='preparing'&&delivery.notify_whatsapp===true&&delivery.manual_messaging_opt_in_v1===true){
@@ -781,7 +789,7 @@ function DeliveryDetailsContent() {
         <p className="mt-1 text-[11px] text-zinc-400">Somente ações registradas aparecem no acompanhamento. A saída da rota não confirma preparo anterior.</p>
         <div className="mt-3 grid grid-cols-2 gap-2">
           <button type="button" onClick={()=>void markKitchenStage('preparing')} disabled={isMarkingKitchen||Boolean(delivery.preparation_started_at)||siteKitchenPreparing} className="min-h-12 rounded-xl border border-amber-500/35 bg-amber-500/10 px-2 text-xs font-black text-amber-200 disabled:opacity-50">{delivery.preparation_started_at||siteKitchenPreparing?'Em preparo confirmado':'Iniciar preparo'}</button>
-          {mode==='delivery' ? <button type="button" onClick={()=>void markKitchenStage('ready')} disabled={isMarkingKitchen||!(delivery.preparation_started_at||siteKitchenPreparing)||Boolean(delivery.preparation_ready_at)||siteKitchenReady} className="min-h-12 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-2 text-xs font-black text-emerald-200 disabled:opacity-50">{delivery.preparation_ready_at||siteKitchenReady?'Pronto confirmado':'Marcar pronto'}</button> : <span className="flex items-center justify-center text-center text-[10px] text-zinc-400">Retirada: marque pronto na ação abaixo</span>}
+          {(mode==='delivery'||mode==='external_delivery') ? <button type="button" onClick={()=>void markKitchenStage('ready')} disabled={isMarkingKitchen||!(delivery.preparation_started_at||siteKitchenPreparing)||Boolean(delivery.preparation_ready_at)||siteKitchenReady} className="min-h-12 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-2 text-xs font-black text-emerald-200 disabled:opacity-50">{delivery.preparation_ready_at||siteKitchenReady?'Pronto confirmado':'Marcar pronto'}</button> : <span className="flex items-center justify-center text-center text-[10px] text-zinc-400">Retirada: marque pronto na ação abaixo</span>}
         </div>
       </section>}
       <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-4" aria-label="Ação operacional do pedido">
