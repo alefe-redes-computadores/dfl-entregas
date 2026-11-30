@@ -405,6 +405,7 @@ export interface Delivery {
   site_contact_consent?: boolean;
   site_order_status?: string;
   site_order_status_updated_at?: string | null;
+  site_order_accepted_at?: string;
   site_order_last_event_at?: string;
   site_order_last_event_id?: string;
   /** Histórico compacto e idempotente dos estados enviados pelo Site. */
