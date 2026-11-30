@@ -135,6 +135,7 @@ export function planManualPickup(input: {
   const occurredAt = new Date(selectedMs).toISOString();
   const payload: Record<string, string | number | boolean | Array<{name: string; quantity: number}>> = {
     delivery_id: d.id,
+    ...(text(d.manual_contact_revision)?{manual_contact_revision:text(d.manual_contact_revision)}:{}),
     fulfillment_mode: 'pickup',
     manual_pickup_v1: true,
     ...(marketplacePickup?{marketplace_pickup_v1:true,origin:d.origin,logistics_provider:'customer'}:{}),
