@@ -189,6 +189,13 @@ try{
     await supplierDialog.waitFor({state:'hidden'});
     await supplierPicker.locator('[data-supplier-icon="bread"]').waitFor();
     assert.match(await supplierPicker.innerText(),/Padaria Laboratório/);
+    await page.getByRole('button',{name:'Motoboy',exact:true}).click();
+    await page.getByText('Motoboy da Rota 0',{exact:true}).waitFor();
+    await page.getByText(/A compra cria uma Rota 0 de coleta/).waitFor();
+    await page.getByRole('button',{name:'Uber',exact:true}).click();
+    await page.getByText(/Uber será lançado em Despesas/).waitFor();
+    await page.getByRole('button',{name:'Outro / sem vínculo',exact:true}).click();
+    await page.getByText(/Frete sem vínculo/).waitFor();
     const productPicker=page.locator('button').filter({hasText:'Selecionar produto'}).first();
     await productPicker.click();
     const productDialog=page.getByRole('dialog',{name:'Selecionar produto de estoque'});
