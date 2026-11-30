@@ -5,6 +5,7 @@ import type { IntegrationEventEnvelope, IntegrationOutboxRecord } from '../contr
 
 const COLLECTION = 'integration_outbox';
 const REVERSE_EVENT_TYPES = new Set([
+  'delivery.payment_confirmed',
   'delivery.assigned',
   'delivery.out_for_delivery',
   'delivery.position_changed',
@@ -90,6 +91,7 @@ function eligible(
 ) {
   if (data.source_system !== 'dfl_entregas') return false;
   if (!REVERSE_EVENT_TYPES.has(String(data.event_type))) return false;
+  if(data.event_type==='delivery.payment_confirmed'&&process.env.DFL_BOT_PIX_SYNC_ENABLED!=='true')return false;
   if (data.status === 'pending') return true;
   if (data.status === 'failed') {
     if (allowFailedBeforeNextAttempt) return true;
