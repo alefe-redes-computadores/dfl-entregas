@@ -91,7 +91,8 @@ export function getMotoboyDayData(
   // responsabilidade física do motoboy é tudo que ele recebeu dos clientes,
   // e não apenas o valor econômico dos pedidos.
   const cashInHand=cashTendered;
-  const fee=calculateMotoboyFee(motoboy.payment_rule,physicalDeliveryCount);
+  const freightOnly=physicalDeliveryCount===0&&vales.some(item=>Boolean(item.stock_supply_id))&&dayRoutes.length===0;
+  const fee=freightOnly?{amount:0,description:'Somente coleta Rota 0 · sem diária de entrega automática'}:calculateMotoboyFee(motoboy.payment_rule,physicalDeliveryCount);
   const deductions=vales.filter(item=>item.direction!=='addition').reduce((sum,item)=>sum+item.amount,0);
   const additions=vales.filter(item=>item.direction==='addition').reduce((sum,item)=>sum+item.amount,0);
   const totalVales=deductions;
