@@ -81,6 +81,12 @@ export interface StockSupply {
   items: StockSupplyItem[];
   products_amount: number;
   transport_amount?: number;
+  freight_kind?: 'legacy' | 'motoboy' | 'uber';
+  freight_motoboy_id?: string;
+  freight_motoboy_name?: string;
+  freight_posting_id?: string;
+  freight_posted_at?: string;
+  freight_operational_date?: string;
   other_costs?: number;
   total_amount: number;
   supplier?: string;
@@ -113,6 +119,7 @@ export interface MotoboySettlementCategory {
 
 export interface MotoboySettlementAdjustment {
   id: string;
+  stock_supply_id?: string;
   kind: 'meal' | 'advance' | 'fuel' | 'consumption' | 'tip' | 'extra_fee' | 'gratification' | 'extra_service' | 'bread_pickup' | 'addition' | 'other' | 'custom';
   direction?: MotoboySettlementAdjustmentDirection;
   category_id?: string;
