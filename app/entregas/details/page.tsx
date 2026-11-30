@@ -1,7 +1,8 @@
 // app/entregas/details/page.tsx
 'use client';
 
-import { Suspense, useRef, useState } from 'react';
+import { Suspense, useRef, useState, type ReactNode } from 'react';
+import { ProfileAvatar } from '@/components/customers/ProfileAvatar';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { operationalBackTarget, withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import {
@@ -97,6 +98,8 @@ function DeliveryDetailsContent() {
   const customer = useAppStore((state) =>
     state.customers.find((item) => item.id === delivery?.customer_id),
   );
+  const driver = useAppStore((state) => state.motoboys.find((item) => item.id === route?.motoboy_id));
+  const assemblyMember = useAppStore((state) => state.teamMembers.find((item) => item.id === route?.assembly_member_id));
   const isTrackingOwner = isSuperadminUid(useAppStore((state) => state.user?.uid));
   const updateDelivery = useAppStore((state) => state.updateDelivery);
   const ifoodPendingConfirmations = useAppStore(
@@ -664,7 +667,7 @@ function DeliveryDetailsContent() {
       )}
 
       <section className="overflow-hidden rounded-[24px] border border-zinc-800 bg-zinc-900/40">
-        <InfoRow icon={UserRound} label="Cliente" value={name} onClick={customer ? () => router.push(withCurrentOperationalReturnTo(`/clientes/details?id=${encodeURIComponent(customer.id)}`,true)) : undefined} />
+        <InfoRow icon={UserRound} label="Cliente" value={name} avatar={customer ? <ProfileAvatar value={customer.avatar} /> : undefined} onClick={customer ? () => router.push(withCurrentOperationalReturnTo(`/clientes/details?id=${encodeURIComponent(customer.id)}`,true)) : undefined} />
         <InfoRow icon={Phone} label="Contato" value={phone || 'Não informado'} />
 
         {logistics && (
@@ -887,8 +890,27 @@ function DeliveryDetailsContent() {
           <InfoRow
             icon={Bike}
             label="Rota"
-            value={route ? `${route.name} • ${route.motoboy_name}` : 'Rota não encontrada'}
+            value={route?.name || 'Rota não encontrada'}
             onClick={route ? () => router.push(withCurrentOperationalReturnTo(`/rotas/details?id=${encodeURIComponent(route.id)}${dateSuffix}`,true)) : undefined}
+          />
+        )}
+
+        {logistics && route && (
+          <InfoRow
+            icon={Bike}
+            label="Motoboy"
+            value={driver?.name || route.motoboy_name || 'Não informado'}
+            avatar={driver ? <ProfileAvatar value={driver.avatar} fallbackIcon="bike" fallbackTone="amber" /> : undefined}
+            onClick={driver ? () => router.push(withCurrentOperationalReturnTo(`/motoboys/details?id=${encodeURIComponent(driver.id)}`,true)) : undefined}
+          />
+        )}
+        {logistics && route && (route.assembly_member_id || route.assembly_member_name) && (
+          <InfoRow
+            icon={UserRound}
+            label="Responsável pela montagem"
+            value={assemblyMember?.name || route.assembly_member_name || 'Cadastro não encontrado'}
+            avatar={assemblyMember ? <ProfileAvatar value={assemblyMember.avatar} fallbackTone="violet" /> : undefined}
+            onClick={assemblyMember ? () => router.push(withCurrentOperationalReturnTo(`/equipe?id=${encodeURIComponent(assemblyMember.id)}`,true)) : undefined}
           />
         )}
 
@@ -1020,18 +1042,20 @@ function InfoRow({
   icon: Icon,
   label,
   value,
+  avatar,
   onClick,
 }: {
   icon: typeof MapPin;
   label: string;
   value: string;
+  avatar?: ReactNode;
   onClick?: () => void;
 }) {
   const content = (<>
 
-      <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zinc-800 text-zinc-400">
+      {avatar || <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zinc-800 text-zinc-400">
         <Icon size={17} />
-      </div>
+      </div>}
       <div className="min-w-0">
         <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">{label}</p>
         <p className="mt-1 break-words text-sm font-semibold leading-relaxed text-zinc-200">
