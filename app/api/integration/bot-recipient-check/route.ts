@@ -3,6 +3,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { adminDb } from '@/lib/integration/server/admin';
 import { botManualEvents,botManualRecipientAuthority } from '@/lib/integration/botManualRecipientAuthority';
 import { planManualNextStopTransition } from '@/lib/integration/manualNextStopPolicy';
+import { botRecoveryStages } from '@/lib/integration/botRecoveryPolicy';
 import type { Delivery,Route } from '@/types';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
@@ -31,7 +32,15 @@ export async function POST(req:NextRequest){
      if(!routeSnap.exists)return reply({ok:true,allowed:false,reason:'ROUTE_NOT_FOUND'});
      route=routeSnap.data()||{};
    }
-   let reason=botManualRecipientAuthority({delivery,deliveryId,eventType:type,phone,contactRevision:txt(p.contactRevision),route});
+   let reason=botManualRecipientAuthority({delivery,deliveryId,eventType:type,phone,contactRevision:txt(p.contactRevision),route,allowExternalKitchen:p.recovery===true&&process.env.DFL_BOT_MARKETPLACE_KITCHEN_ENABLED==='true'});
+   if(!reason&&p.recovery===true){
+     if(process.env.DFL_BOT_RECOVERY_ENABLED!=='true')reason='RECOVERY_DISABLED';
+     else {
+       const members=routeId?await adminDb.collection('deliveries').where('route_id','==',routeId).limit(101).get():null;
+       if(members&&members.size>100)reason='ROUTE_LIMIT';
+       else if(!botRecoveryStages({...delivery,id:deliveryId} as Delivery,route?{...route,id:routeId} as Route:undefined,members?.docs.map(doc=>({...doc.data(),id:doc.id}) as Delivery)||[],Date.now(),process.env.DFL_BOT_MARKETPLACE_KITCHEN_ENABLED==='true').some(stage=>stage.eventType===type&&stage.occurredAt===txt(p.stageOccurredAt)))reason='STAGE_NOT_CURRENT';
+     }
+   }
    if(!reason&&type==='delivery.next_stop'){
      if(!route||!routeId)return reply({ok:true,allowed:false,reason:'ROUTE_NOT_FOUND'});
      const members=await adminDb.collection('deliveries').where('route_id','==',routeId).limit(101).get();
