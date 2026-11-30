@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isIntegrationEventEnvelope } from '@/lib/integration/contracts';
 import { consumeDflSiteOrderCreatedPersisted, consumeDflSiteOrderUpdatedPersisted } from '@/lib/integration/server/siteOrderPersistence';
+import { consumeSitePixConfirmation } from '@/lib/integration/server/sitePixConfirmation';
 import { consumeSiteContactCorrection } from '@/lib/integration/server/contactCorrection';
 import { assertSignedIntegrationRequest } from '@/lib/integration/server/signature';
 
@@ -9,7 +10,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
   return NextResponse.json(
-    { ok: true, service: 'dfl-entregas-integration-events', accepts: ['order.created', 'order.updated', 'order.contact_corrected'] },
+    { ok: true, service: 'dfl-entregas-integration-events', accepts: ['order.created', 'order.updated', 'order.contact_corrected', 'order.payment_confirmed'] },
     { status: 200, headers: { 'cache-control': 'no-store' } },
   );
 }
@@ -39,6 +40,10 @@ export async function POST(request: NextRequest) {
 
     if (event.source_system !== 'dfl_site') return errorResponse(new Error('source_system não permitido neste endpoint.'), 400);
 
+    if(event.event_type==='order.payment_confirmed'){
+      const result=await consumeSitePixConfirmation(event);
+      return NextResponse.json({ok:true,accepted:true,...result},{status:result.already_processed?200:201,headers:{'cache-control':'private, no-store','x-dfl-event-id':event.event_id}});
+    }
     if(event.event_type==='order.contact_corrected'){
       const result=await consumeSiteContactCorrection(event);
       return NextResponse.json({ok:true,accepted:true,...result,contact_revision:event.causation_id},{status:result.already_processed?200:201,headers:{'cache-control':'private, no-store','x-dfl-event-id':event.event_id}});
