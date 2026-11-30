@@ -79,3 +79,26 @@ jobs:
           name: r85-chromium-evidence
           path: r85-browser-evidence/
           retention-days: 7
+  firestore-emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci --ignore-scripts
+      - name: Temporary emulator dependencies
+        run: npm install --no-save --package-lock=false firebase-tools@14 @firebase/rules-unit-testing@3.0.4
+      - name: Owner-only baseline and R85 real transaction race
+        env:
+          FIRESTORE_EMULATOR_HOST: 127.0.0.1:8094
+          GCLOUD_PROJECT: demo-dfl-entregas-r44-owner
+        run: npx firebase emulators:exec --only firestore --project demo-dfl-entregas-r44-owner --config firebase.r44-owner-only-emulator.json 'node scripts/test-v111-r44-owner-only-emulator.cjs && node scripts/test-r85-stock-freight-emulator.cjs'
