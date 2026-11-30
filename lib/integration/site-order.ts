@@ -59,6 +59,7 @@ export interface DflSiteOrderEventPayloadV1 {
   statusUpdatedAt: string | null;
   commercialAcceptedAt?: string;
   acceptanceOnly?: true;
+  paymentConfirmed?: true;
   scheduledFor?: string | null;
   scheduledLabel?: string | null;
   scheduleWindowMinutes?: number | null;
