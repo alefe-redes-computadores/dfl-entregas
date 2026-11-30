@@ -218,7 +218,7 @@ export default function RouteDetailsPage() {
   };
 
   return (
-    <div className="flex flex-col gap-5 pb-28 animate-in fade-in duration-300">
+    <div className="flex flex-col gap-5 animate-in fade-in duration-300">
       <header className="flex items-center gap-3">
         <button
           onClick={() => router.replace(routesReturn,{scroll:false})}
