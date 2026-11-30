@@ -786,6 +786,7 @@ export async function consumeDflSiteOrderUpdatedPersisted(
           site_order_commercial: commercialSnapshotFromSite(event.payload),
           value: event.payload.total,
           customer_charge: event.payload.total,
+          ...(event.payload.paymentConfirmed===true&&normalizeSitePaymentMethod(event.payload.metodoPagamento)==='pix'&&!siteCancelled&&delivery.payment_method==='pix'?{is_paid:true,payment_state:'paid'}:{}),
           // O valor comercial permanece do Site; o meio de cobrança escolhido
           // explicitamente pelo operador para esta entrega é preservado.
           ...((delivery as unknown as Record<string, unknown>).site_operational_payment_override === true
