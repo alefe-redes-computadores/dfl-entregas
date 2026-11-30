@@ -8,6 +8,7 @@ import { kickSiteContactCorrection,kickR76KitchenStage } from '@/lib/integration
 import { NavigationLinkAssistance } from '@/components/deliveries/NavigationLinkAssistance';
 import { formatBrazilPhone, explicitBrazilPhone } from '@/lib/phone';
 import { manualOrderNoticeEligible } from '@/lib/integration/manualMessagingPolicy';
+import { revisionForManualContact } from '@/lib/integration/manualContactRevision';
 
 import {
   useState, useEffect, useMemo, useRef, Suspense, useDeferredValue } from 'react'; import { useRouter, useSearchParams } from 'next/navigation'; import {    ChevronLeft, Store,
@@ -23,7 +24,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { CustomerAutocomplete } from '@/components/deliveries/CustomerAutocomplete';
 import { normalizeCustomerName, sameCustomerIdentityAddress } from '@/lib/customer-identity';
 import { CustomerDestinationSheet } from '@/components/customers/CustomerDestinationSheet';
-import { customerPhones, customerAddresses } from '@/lib/customer-contact-book';
+import { customerPhones, customerAddresses, customerContactPayload } from '@/lib/customer-contact-book';
 import type { CustomerPhone, CustomerAddress } from '@/types';
 import { AddressAutocomplete } from '@/components/deliveries/AddressAutocomplete';
 import { LocationEvidencePreview } from '@/components/deliveries/LocationEvidencePreview';
@@ -702,7 +703,25 @@ const [routeId, setRouteId] = useState('');
       }
       // Nunca criar, fundir ou reassociar o Customer externo em edição logística.
       let customerId: string | undefined = siteOwned ? currentDelivery?.customer_id : linkedCustomerId;
-      if (!siteOwned && customerName.trim()) {
+      if(!siteOwned&&currentDelivery?.customer_id&&!temporaryCustomerId){
+        // Existing order identity is authoritative. A changed phone/address is
+        // not a reason to run customer creation or name-based reassociation.
+        customerId=currentDelivery.customer_id;
+        if(!linkedCustomerId)throw Error('Cadastro vinculado não carregado. Sincronize antes de corrigir o contato.');
+        const linked=getCustomerById(linkedCustomerId);
+        if(linked&&rawPhone&&explicitBrazilPhone(rawPhone)&&contactChanged(currentDelivery.phone,rawPhone)){
+          const phones=customerPhones(linked);
+          const old=explicitBrazilPhone(currentDelivery.phone);
+          const existing=phones.find(row=>explicitBrazilPhone(row.number)===rawPhone);
+          const oldRow=phones.find(row=>old&&explicitBrazilPhone(row.number)===old);
+          // Change only the order-linked phone; preserve unrelated household contacts.
+          const rows=phones.filter(row=>row.id!==oldRow?.id&&row.id!==existing?.id);
+          const primary=Boolean(oldRow?.primary||existing?.primary||!rows.some(row=>row.primary));
+          rows.push({...existing,...oldRow,id:existing?.id||oldRow?.id||'bot-contact-'+crypto.randomUUID(),number:rawPhone,primary,label:existing?.label||oldRow?.label||'Contato corrigido'});
+          const contacts=customerContactPayload(rows,customerAddresses(linked));
+          await updateCustomer(linked.id,{phone:contacts.phone,phones:contacts.phones});
+        }
+      } else if (!siteOwned && customerName.trim()) {
         customerId = await findOrCreateCustomer(customerName, {
           address: customerAddress || undefined,
           phone: rawPhone || undefined,
@@ -756,9 +775,12 @@ const [routeId, setRouteId] = useState('');
           : {}),
       } as any;
 
+      if(!siteOwned&&currentDelivery){
+        selectedData.manual_contact_revision=revisionForManualContact(currentDelivery,{...currentDelivery,...selectedData},crypto.randomUUID());
+      }
       // Troca de opt-in nao pode criar entrega nova nem repetir mensagens antigas.
       const previousOptIn = currentDelivery?.notify_whatsapp===true && currentDelivery?.manual_messaging_opt_in_v1===true;
-      const newlyAuthorized = !previousOptIn && selectedData.notify_whatsapp===true && selectedData.manual_messaging_opt_in_v1===true &&
+      const newlyAuthorized = (!previousOptIn || selectedData.manual_contact_revision!==currentDelivery?.manual_contact_revision) && selectedData.notify_whatsapp===true && selectedData.manual_messaging_opt_in_v1===true &&
         currentDelivery?.source_system!=='dfl_site' && currentDelivery?.completed!==true &&
         (fulfillmentMode==='delivery'||fulfillmentMode==='pickup') && !currentDelivery?.operational_dismissed_at;
       if (routeChanged && moveWholeStop && sameStopDeliveries.length > 1) {
