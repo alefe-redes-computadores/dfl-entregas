@@ -4,10 +4,11 @@ const txt=(x:unknown)=>typeof x==='string'?x.trim():'';
 const terminal=(x:unknown)=>/cancel|reembols|devolv/.test(txt(x).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase());
 const at=(x:unknown)=>Number.isFinite(Date.parse(txt(x)));
 export const botManualEvents=new Set(['order.created','order.production','order.ready','order.pickup_completed','delivery.started','delivery.next_stop','delivery.completed','delivery.failed']);
-export function botManualRecipientAuthority(input:{delivery:Raw;deliveryId:string;eventType:string;phone:string;route?:Raw|null}):string|null{
+export function botManualRecipientAuthority(input:{delivery:Raw;deliveryId:string;eventType:string;phone:string;contactRevision?:string;route?:Raw|null}):string|null{
  const {delivery:d,eventType,route}=input;
  const local=explicitBrazilPhone(txt(d.phone));
  if(!local||explicitBrazilPhone(input.phone)!==local)return 'CONTACT_CHANGED';
+ if(txt(d.manual_contact_revision)!==txt(input.contactRevision))return 'CONTACT_REVISION_CHANGED';
  if(d.source_system==='dfl_site'||txt(d.external_order_id)||!['loja','manual','ifood','food99','keeta'].includes(txt(d.origin)))return 'SOURCE_NOT_MANUAL';
  if(d.notify_whatsapp!==true||d.manual_messaging_opt_in_v1!==true)return 'CONSENT_REVOKED';
  if(d.developer_test===true||d.exclude_from_reports===true||d.owner_order_context||d.operational_dismissed_at!=null||terminal(d.site_order_status))return 'ORDER_BLOCKED';
