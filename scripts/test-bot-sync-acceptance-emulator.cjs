@@ -17,7 +17,8 @@ function load(file){
  const req=id=>{
    if(id==='server-only')return {};
    if(id==='node:crypto')return require(id);
-   if(id==='./admin'&&file.endsWith('/siteOrderPersistence.ts'))return {adminDb:db};
+   if(id==='./admin'&&/\/(?:siteOrderPersistence|sitePixConfirmation|reverseOutboxRepository)\.ts$/.test(file))return {adminDb:db};
+   if(id==='firebase-admin/firestore')return require(id);
    const base=id.startsWith('@/')?path.resolve(id.slice(2)):id.startsWith('.')?path.resolve(path.dirname(file),id):null;
    if(base){for(const p of [base,base+'.ts',path.join(base,'index.ts')])if(fs.existsSync(p)&&fs.statSync(p).isFile())return load(p);}
    throw Error('unexpected dependency '+id+' in '+file);
@@ -56,5 +57,25 @@ function event(id,type,status,at,extra={}){
  assert.equal((await db.collection('customers').where('name','==','Cliente sintético').get()).size,1);
  await assert.rejects(()=>receiver.consumeDflSiteOrderUpdatedPersisted({...accept,event_id:'bot-bad-proof',payload:{...accept.payload,commercialAcceptedAt:stamp(-8000)}}),/Prova de aceite/);
  assert.equal(policy.commercialAcceptanceProof(original.payload,original.occurred_at),null);
+ const {buildAtomicSitePixRecord}=load('lib/integration/atomicPixRecord.ts');
+ const at=stamp(-1000),snapshot={...data,id:first.delivery_id,payment_method:'pix',is_paid:true,payment_state:'paid',site_payment_confirmed_at:at};
+ const record=await buildAtomicSitePixRecord(snapshot,at);
+ const outbox=db.collection('integration_outbox').doc(encodeURIComponent(record.event_id));
+ const commit=()=>db.runTransaction(async tx=>{
+   const [d,o]=await Promise.all([tx.get(ref),tx.get(outbox)]);
+   if(o.exists||d.data().is_paid===true)return false;
+   tx.update(ref,{is_paid:true,payment_state:'paid',site_payment_confirmed_at:at});
+   tx.create(outbox,record);return true;
+ });
+ const outcomes=await Promise.all([commit(),commit()]);assert.equal(outcomes.filter(Boolean).length,1);
+ assert.equal((await ref.get()).data().is_paid,true);assert.equal((await outbox.get()).data().payload.amountCents,5000);
+ const relay=load('lib/integration/server/reverseOutboxRepository.ts');
+ process.env.DFL_BOT_PIX_SYNC_ENABLED='false';
+ assert.equal((await relay.claimReverseOutboxByEventId({eventId:record.event_id,workerId:'off',lockMs:60000})).kind,'not_claimed');
+ process.env.DFL_BOT_PIX_SYNC_ENABLED='true';
+ const claims=await Promise.all(['one','two'].map(workerId=>relay.claimReverseOutboxByEventId({eventId:record.event_id,workerId,lockMs:60000})));
+ assert.equal(claims.filter(x=>x.kind==='claimed').length,1);
+ assert.equal(claims.find(x=>x.kind==='claimed').item.event.event_type,'delivery.payment_confirmed');
+ console.log('BOT PIX FIRESTORE PASS: same-transaction payment/outbox, competing commits, OFF gate and competing actual reverse relay claims.');
  console.log('BOT SYNC-01 FIRESTORE PASS: acceptance creates identity, retry, checkout replay, delayed acceptance without status regression, no duplicate customer.');
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>deleteApp(app));
