@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { DeliveryFormPremiumGuide } from '@/components/deliveries/DeliveryFormPremiumGuide';
+import { suggestFood99CommercialCode } from '@/lib/operation/food99-commercial-suggestion';
 import { firstRequiredDeliveryIssue, focusDeliveryIssue, type DeliveryFormIssue, type DeliveryFormField } from '@/lib/operation/delivery-form-feedback';
 import { dateKey, routeDate, routeStartedAt } from '@/lib/operational-time';
 import { paymentStateForInput } from '@/lib/delivery-finance';
@@ -150,6 +151,7 @@ const [routeId, setRouteId] = useState('');
   const routeSelectionTouched = useRef(false);
   const [isRouteDropdownOpen, setIsRouteDropdownOpen] = useState(false);
   const [orderId, setOrderId] = useState('');
+  const suggestedFood99Code = useMemo(()=>origin==='food99' && hasHydrated ? suggestFood99CommercialCode(deliveries,todayDateKey) : null,[origin,hasHydrated,deliveries,todayDateKey]);
   const [ifoodId, setIfoodId] = useState('');
   const [confirmationCode, setConfirmationCode] = useState('');
 
@@ -783,7 +785,7 @@ const [routeId, setRouteId] = useState('');
   };
 
   return (
-    <div data-dfl-r78-form="new" data-dfl-unsaved-form={draftGuard.dirty?'true':undefined} onChangeCapture={draftGuard.markDirty} onClickCapture={event=>{const target=event.target as HTMLElement;if(target.closest('button')&&!target.closest('[data-dfl-leave],button[type="submit"]'))draftGuard.markDirty();}} className="relative flex flex-col gap-4 pb-28 animate-in fade-in duration-300">
+    <div data-dfl-r78-form="new" data-dfl-unsaved-form={draftGuard.dirty?'true':undefined} onChangeCapture={draftGuard.markDirty} onClickCapture={event=>{const target=event.target as HTMLElement;if(target.closest('button')&&!target.closest('[data-dfl-leave],[data-dfl-section-jump],button[type="submit"]'))draftGuard.markDirty();}} className="relative flex flex-col gap-4 pb-28 animate-in fade-in duration-300">
       {draftGuard.dialog}
       {isSaving && slowDeliveryConfirmation && <p role="status" aria-live="polite" className="rounded-xl border border-sky-500/25 bg-sky-500/5 p-3 text-xs font-semibold text-sky-200">Pedido preparado; aguardando confirmação do servidor. Não toque novamente em salvar. Os tempos de cliente e gravação podem ser vistos em Mais · Diagnóstico.</p>}
       <header className="flex items-center gap-3">
@@ -805,11 +807,12 @@ const [routeId, setRouteId] = useState('');
             Origem, destino e dados da entrega
           </p>
         </div>
+        <DeliveryFormPremiumGuide mode="new" origin={origin} fulfillmentMode={fulfillmentMode} notifyWhatsapp={noticeSelected}>
+          <nav aria-label="Ir para uma etapa do formulário" data-dfl-r79-form-nav="true" className="grid grid-cols-2 gap-1.5">
+            {([['Rota','dfl-delivery-route',fulfillmentMode==='delivery'],['Pedido','dfl-delivery-order',origin!=='loja'],['Endereço','dfl-delivery-address',fulfillmentMode==='delivery'],['Pagamento','dfl-delivery-value',true]] as const).filter(([, , visible])=>visible).map(([label,id])=><button key={id} type="button" data-dfl-section-jump="true" onClick={event=>{event.currentTarget.closest('details')?.removeAttribute('open');document.getElementById(id)?.scrollIntoView({behavior:'smooth',block:'start'});}} className="min-h-10 rounded-lg border border-zinc-800 bg-zinc-950/60 px-2 text-[11px] font-bold text-zinc-300 active:bg-zinc-800">{label}</button>)}
+          </nav>
+        </DeliveryFormPremiumGuide>
       </header>
-      <DeliveryFormPremiumGuide mode="new" origin={origin} fulfillmentMode={fulfillmentMode} notifyWhatsapp={noticeSelected} />
-      <nav aria-label="Ir para uma etapa do formulário" data-dfl-r79-form-nav="true" className="grid grid-cols-4 gap-1.5 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-1.5">
-        {([['Rota','dfl-delivery-route'],['Pedido','dfl-delivery-order'],['Endereço','dfl-delivery-address'],['Pagamento','dfl-delivery-value']] as const).map(([label,id])=><button key={id} type="button" onClick={()=>document.getElementById(id)?.scrollIntoView({behavior:'smooth',block:'start'})} className="min-h-10 rounded-lg border border-zinc-800 bg-zinc-950/60 px-1 text-[10px] font-black text-zinc-300 transition active:bg-zinc-800">{label}</button>)}
-      </nav>
 
 
       {sameStopSource && (
@@ -1213,6 +1216,7 @@ const [routeId, setRouteId] = useState('');
               <span className="text-xs font-bold text-amber-200">Nº do pedido*</span>
               <input type="text" inputMode="numeric" placeholder="Ex: 123456" maxLength={6} value={orderId} onChange={(event)=>setOrderId(event.target.value.replace(/\D/g,'').slice(0,6))} className={`h-12 rounded-xl border-2 bg-zinc-900/80 px-3 text-base font-black tracking-wider text-zinc-50 outline-none ${orderId.length===6?'border-emerald-500/50':'border-amber-400/45 focus:border-amber-300'}`} required />
             </label>
+            {suggestedFood99Code && !orderId && <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-500/25 bg-sky-500/[.05] p-2.5"><p className="min-w-0 flex-1 text-[11px] text-sky-200">Sugestão: <strong>{suggestedFood99Code}</strong><span className="block text-[10px] text-zinc-400">Confira no pedido original. Não é código de confirmação.</span></p><button type="button" onClick={()=>setOrderId(suggestedFood99Code)} className="min-h-10 rounded-lg border border-sky-500/40 px-3 text-[11px] font-bold text-sky-200">Usar sugestão</button></div>}
             <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-400/15 bg-zinc-950/40 p-3 text-[10px] leading-relaxed text-zinc-400"><ShoppingBag size={15} className="mt-0.5 shrink-0 text-amber-300"/><span>Venda e cliente entram nos relatórios. {fulfillmentMode==='delivery'?'A logística e a produtividade ficam com a DFL.':'A logística é da 99Food, sem rota ou acerto DFL.'}</span></div>
           </section>
         )}
