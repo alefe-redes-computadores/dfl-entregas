@@ -41,3 +41,26 @@ assert.ok(addressMatches.every(item=>item.detail.includes('Endereço:')),'origem
 assert.deepEqual(intel.searchAssistantSnapshotPremium('desto',streetSnapshot,20),[],'substring incidental da rua não retorna cliente');
 assert.equal(intel.searchAssistantSnapshotPremium('Bacon no estoque',streetSnapshot,20)[0].id,'stock:stock-1','índice de estoque preservado');
 console.log('R85 BUSCA: recência, identidade, estoque e endereço aprovados; sem dados de clientes reais.');
+
+const reportTime=load('lib/reports/time.ts');
+const food99=load('lib/operation/food99-commercial-suggestion.ts',{'@/lib/reports/time':reportTime});
+const commercial=(id,code,at,extra={})=>({id,origin:'food99',order_id:code,created_at:at,...extra});
+const first=commercial('a','123456','2026-11-29T21:00:00Z');
+const second=commercial('b','123457','2026-11-29T21:10:00Z');
+assert.equal(food99.suggestFood99CommercialCode([],'2026-11-29'),null);
+assert.equal(food99.suggestFood99CommercialCode([first],'2026-11-29'),'123457','sugestao a partir do segundo pedido');
+assert.equal(food99.suggestFood99CommercialCode([second,first],'2026-11-29'),'123458','cronologia real, nao ordem do array');
+assert.equal(food99.suggestFood99CommercialCode([first,{...second,order_id:'123460'}],'2026-11-29'),null,'padrao divergente');
+assert.equal(food99.suggestFood99CommercialCode([first,{...second,order_id:first.order_id}],'2026-11-29'),null,'duplicado sem sugestao');
+assert.equal(food99.suggestFood99CommercialCode([first],'2026-11-30'),null,'nao reutilizar ontem');
+assert.equal(food99.suggestFood99CommercialCode([commercial('z','999999','2026-11-29T21:00:00Z')],'2026-11-29'),null,'sem overflow');
+assert.equal(food99.suggestFood99CommercialCode([commercial('z','000001','2026-11-30T01:10:00Z')],'2026-11-29'),'000002','fuso Sao Paulo e zeros a esquerda');
+assert.equal(food99.suggestFood99CommercialCode([{...first,origin:'ifood'}],'2026-11-29'),null,'nao mistura origem');
+assert.equal(food99.suggestFood99CommercialCode([{...first,developer_test:true}],'2026-11-29'),null,'nao usa pedido de teste');
+const stock=load('lib/stock-supply.ts');
+assert.deepEqual(stock.purchaseWeightPreview('kg',5,.3,12),{kilograms:1.5,total:60,costPerKg:40});
+assert.deepEqual(stock.purchaseWeightPreview('g',5,300,12),{kilograms:1.5,total:60,costPerKg:40});
+assert.equal(stock.purchaseWeightPreview('un',5,300,12),null);
+assert.equal(stock.purchaseWeightPreview('kg',5,0,12),null);
+assert.equal(stock.purchaseWeightPreview('kg',5,.3,-12),null);
+console.log('R85 GOLD: sugestao comercial e conversao fracionada aprovadas; nenhum dado produtivo.');
