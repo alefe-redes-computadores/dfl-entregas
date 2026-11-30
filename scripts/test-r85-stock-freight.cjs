@@ -47,7 +47,7 @@ let docs=new Map([['motoboys/'+driver.id,driver]]);
 let failCommit=false;
 const snap=(id,obj)=>({id:id.split('/').at(-1),exists:()=>obj!==undefined,data:()=>obj});
 const json=value=>JSON.parse(JSON.stringify(value));
-const transactionHelper=load(fragment+'\nexport {commitPurchaseFreight};',{
+const helpers=load(fragment+'\nexport {commitPurchaseFreight,deleteUnpostedStockSupply};',{
  ...freight,dateKey,db:{},doc:(_,collection,id)=>collection+'/'+id,collection:(_,name)=>name,
  where:(_,op,value)=>value,query:(name,value)=>({name,value}),
  getDocs:async q=>({empty:![...docs.entries()].some(([key,value])=>key.startsWith(q.name+'/')&&value.source_id===q.value)}),
@@ -56,13 +56,20 @@ const transactionHelper=load(fragment+'\nexport {commitPurchaseFreight};',{
    const draft=new Map(docs);let wrote=false;
    const tx={get:async key=>{assert(!wrote,'Firestore read after write');return snap(key,draft.get(key));},
      set:(key,value)=>{wrote=true;draft.set(key,json(value));},
-     update:(key,value)=>{wrote=true;assert(draft.has(key));draft.set(key,{...draft.get(key),...json(value)});}};
+     update:(key,value)=>{wrote=true;assert(draft.has(key));draft.set(key,{...draft.get(key),...json(value)});},delete:key=>{wrote=true;draft.delete(key);}};
    const result=await fn(tx);if(failCommit)throw Error('simulated rollback');docs=draft;return result;
  }
-}).commitPurchaseFreight;
+});
+const transactionHelper=helpers.commitPurchaseFreight;
 (async()=>{
  const started=await transactionHelper(base,undefined);
  assert.equal(docs.size,2);
+ assert.equal(docs.get('motoboys/'+driver.id).freight_pending_by_date[day][0],freight.freightPostingId(base.id));
+ assert.throws(()=>assertFreightIncluded(docs.get('motoboys/'+driver.id).freight_pending_by_date[day],new Set()),/coleta/);
+ const cancellable=await transactionHelper({...base,id:'cancel-me'},undefined);
+ await helpers.deleteUnpostedStockSupply(cancellable.supply.id);
+ assert.equal(docs.size,2);
+ assert.deepEqual(docs.get('motoboys/'+driver.id).freight_pending_by_date[day],[freight.freightPostingId(base.id)]);
  failCommit=true;
  await assert.rejects(()=>transactionHelper({...started.supply,status:'recebido'},started.supply),/rollback/);
  assert.equal(docs.size,2);
@@ -75,6 +82,7 @@ const transactionHelper=load(fragment+'\nexport {commitPurchaseFreight};',{
  await assert.rejects(()=>transactionHelper({...final.supply,transport_amount:30,total_amount:130},final.supply),/Frete já lançado/);
  docs.set('operational_expenses/closed',{source_id:'motoboy:'+driver.id+':'+day});
  await assert.rejects(()=>transactionHelper({...base,id:'another',status:'recebido'},undefined),/acerto/);
+ await assert.rejects(()=>transactionHelper({...base,id:'future-closed'},undefined),/acerto/);
  const paid=await transactionHelper({...base,id:'uber-2',freight_kind:'uber',status:'recebido'},undefined);
  assert.equal(docs.get('operational_expenses/'+paid.expense.id).amount,25);
  assert.equal(stockPurchaseAccountingTotal(paid.supply)+paid.expense.amount,125);
