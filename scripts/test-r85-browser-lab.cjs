@@ -190,7 +190,7 @@ try{
     await supplierPicker.locator('[data-supplier-icon="bread"]').waitFor();
     assert.match(await supplierPicker.innerText(),/Padaria Laboratório/);
     await page.getByRole('button',{name:'Motoboy',exact:true}).click();
-    await page.getByText('Motoboy da Rota 0',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'Motoboy da Rota 0',exact:true}).waitFor();
     await page.getByText(/A compra cria uma Rota 0 de coleta/).waitFor();
     await page.getByRole('button',{name:'Uber',exact:true}).click();
     await page.getByText(/Uber será lançado em Despesas/).waitFor();
