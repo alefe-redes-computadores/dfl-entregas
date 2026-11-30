@@ -3401,6 +3401,7 @@ export const useAppStore = create<AppState>()(
       },
 
       addMotoboyAdjustment: async (adjustment) => {
+        if(adjustment.stock_supply_id||adjustment.id.startsWith('purchase-freight-'))throw Error('Taxa de coleta exige registro pela compra de origem.');
         if (!/^\d{4}-\d{2}-\d{2}$/.test(adjustment.operational_date)) {
           throw new Error('Data operacional do ajuste inválida.');
         }
