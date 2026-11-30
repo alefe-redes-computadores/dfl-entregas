@@ -63,3 +63,6 @@ assert.deepEqual(botRecoveryStages({...order,preparation_ready_at:at},undefined,
 assert.deepEqual(botRecoveryStages({...order,origin:'keeta',fulfillment_mode:'external_delivery',preparation_started_at:at},undefined,[],now,true).map(x=>x.eventType),['order.production']);
 assert.deepEqual(botRecoveryStages(order,undefined,[],now+86400000),[]);
 console.log('BOT-03 RECOVERY PASS: contact revision A-B-A, current-day facts, kitchen-only partner stages.');
+
+require('./bot-customer-inventory-readonly.cjs').inventory({scope:'DFL_ENTREGAS_CUSTOMERS',customers:[]});
+require('node:child_process').execFileSync(process.execPath,['scripts/bot-customer-inventory-readonly.cjs','--self-test'],{stdio:'inherit'});
