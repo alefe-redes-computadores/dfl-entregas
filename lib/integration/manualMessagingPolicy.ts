@@ -26,13 +26,13 @@ export function normalizeManualMessagePhone(value: unknown): string | null {
   return digits?'55'+digits:null;
 }
 /** Single visible opt-in: the draft is not authorization until the operator saves. */
-export function manualOrderNoticeEligible(input: { phone: string; origin: string; fulfillmentMode: string; extraOrders?: number }): boolean {
+export function manualOrderNoticeEligible(input: { phone: string; origin: string; fulfillmentMode: string; extraOrders?: number; allowExternalKitchen?: boolean }): boolean {
   return Boolean(explicitBrazilPhone(input.phone)) &&
     (input.origin === 'loja'
       ? input.fulfillmentMode === 'delivery' || input.fulfillmentMode === 'pickup'
-      : ['ifood','food99','keeta'].includes(input.origin) && (input.fulfillmentMode === 'delivery' || input.fulfillmentMode === 'pickup') && (input.extraOrders || 0) === 0);
+      : ['ifood','food99','keeta'].includes(input.origin) && (input.fulfillmentMode === 'delivery' || input.fulfillmentMode === 'pickup' || input.fulfillmentMode === 'external_delivery'&&input.allowExternalKitchen===true) && (input.extraOrders || 0) === 0);
 }
-export function manualOrderConsentAtSave(input: { phone: string; origin: string; fulfillmentMode: string; extraOrders?: number; customerName: string; orderId: string; requested: boolean; submitted: boolean }): string | null {
+export function manualOrderConsentAtSave(input: { phone: string; origin: string; fulfillmentMode: string; extraOrders?: number; allowExternalKitchen?: boolean; customerName: string; orderId: string; requested: boolean; submitted: boolean }): string | null {
   if (input.submitted !== true || input.requested !== true || !input.customerName.trim() || !manualOrderNoticeEligible(input)) return null;
   return JSON.stringify([explicitBrazilPhone(input.phone), input.customerName.trim().toLocaleLowerCase('pt-BR'), input.origin, input.orderId.trim(), input.fulfillmentMode]);
 }
