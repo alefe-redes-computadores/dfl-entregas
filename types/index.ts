@@ -461,6 +461,8 @@ export interface Delivery {
   manual_messaging_opt_in_v1?: boolean;
   /** Revision of the order-scoped contact/consent, not the customer's identity. */
   manual_contact_revision?: string;
+  site_payment_confirmed_at?: string;
+  site_payment_confirmation_event_id?: string;
   customer_name?: string;
   /** Preserva a venda, mas exclui ranking/recorrência de cliente. */
   exclude_customer_metrics?: boolean;
