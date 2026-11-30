@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { DeliveryFormPremiumGuide } from '@/components/deliveries/DeliveryFormPremiumGuide';
-import { kickBotRecovery } from '@/lib/integration/client/manualMessagingKick';
+import { kickBotRecovery, reviewBotRecovery } from '@/lib/integration/client/manualMessagingKick';
 import { firstRequiredDeliveryIssue, focusDeliveryIssue, type DeliveryFormIssue, type DeliveryFormField } from '@/lib/operation/delivery-form-feedback';
 import { useAppStore } from '@/store/useAppStore';
 import { CustomerAutocomplete } from '@/components/deliveries/CustomerAutocomplete';
@@ -88,6 +88,8 @@ const [routeId, setRouteId] = useState('');
   const [phone, setPhone] = useState('');
   const [siteContactConsent,setSiteContactConsent]=useState(false);
   const [recoverNoticeKey,setRecoverNoticeKey]=useState('');
+  const [reviewedStages,setReviewedStages]=useState<{key:string;items:Array<{eventType:string;label:string}>}|null>(null);
+  const [recoveryReviewBusy,setRecoveryReviewBusy]=useState(false);
   const siteContactBaseline=useRef<{phone:string;revision:string}|null>(null);
   const [notifyWhatsapp, setNotifyWhatsapp] = useState(false);
   const [r74ConsentKey,setR74ConsentKey] = useState('');
@@ -144,8 +146,15 @@ const [routeId, setRouteId] = useState('');
   const manualNoticeEligible=currentDelivery?.source_system!=='dfl_site' && manualOrderNoticeEligible({phone,origin,fulfillmentMode,allowExternalKitchen:true});
   const manualNoticeSelected=manualNoticeEligible && notifyWhatsapp && r74ConsentConfirmed;
   const sitePhoneChanged=currentDelivery?.source_system==='dfl_site'&&Boolean(siteContactBaseline.current)&&contactChanged(siteContactBaseline.current?.phone,phone);
-  const recoveryStages=currentDelivery&&origin===currentDelivery.origin&&fulfillmentMode===getFulfillmentMode(currentDelivery)&&
+  const localRecoveryStages=currentDelivery&&origin===currentDelivery.origin&&fulfillmentMode===getFulfillmentMode(currentDelivery)&&
     routeId===(currentDelivery.route_id||'') ? botRecoveryStages({...currentDelivery,phone},routes.find(r=>r.id===currentDelivery.route_id),deliveries,Date.now(),true):[];
+  const recoveryStages=reviewedStages?.key===currentR74ConsentKey?reviewedStages.items.filter(s=>s.eventType==='tracking.initial'||localRecoveryStages.some(x=>x.eventType===s.eventType)):[];
+  async function reviewCurrentRecovery(){
+    setRecoveryReviewBusy(true);setRecoverNoticeKey('');setReviewedStages(null);
+    try{const items=await reviewBotRecovery(deliveryId);if(items===null){toast.warning('Não foi possível conferir as etapas no servidor.');return;}
+      setReviewedStages({key:currentR74ConsentKey,items});if(!items.length)toast.info('Nenhuma etapa disponível para solicitação.');}
+    finally{setRecoveryReviewBusy(false);}
+  }
   const recoveryKeys=recoverNoticeKey.split('\n').filter(Boolean);
   const selectedRecoveryStages=recoveryStages.filter(stage=>recoveryKeys.includes(currentR74ConsentKey+'|'+stage.eventType)).map(stage=>stage.eventType);
   const sameStopDeliveries = useMemo(() => {
@@ -794,7 +803,7 @@ const [routeId, setRouteId] = useState('');
       if(!siteOwned&&manualNoticeSelected&&selectedRecoveryStages.length&&selectedData.manual_contact_revision){
         const response=await kickBotRecovery(deliveryId,selectedData.manual_contact_revision,selectedRecoveryStages);
         if(response.ok&&response.status==='processed'){
-          const queued=(response.results||[]).filter(item=>item.status==='queued').length;
+          const queued=(response.results||[]).filter(item=>item.status==='queued'||item.status==='provider_accepted').length;
           const duplicate=(response.results||[]).filter(item=>item.status==='duplicate').length;
           toast.info(queued?`${queued} aviso(s) reservado(s); recebimento ainda não confirmado.`:duplicate?'Aviso já reservado. Nenhum reenvio.':'Autorização salva; nenhum aviso novo confirmado.');
         }else toast.info('Autorização salva; envio não confirmado.',{description:'Consulte a Central antes de solicitar novamente.'});
@@ -1251,6 +1260,7 @@ const [routeId, setRouteId] = useState('');
               </label>
               <p className="text-[10px] text-zinc-400">{manualNoticeSelected?'Ao salvar marcado, confirmo que o cliente autorizou os avisos neste telefone.':'Avisos desativados para este pedido.'}{fulfillmentMode==='external_delivery'&&' Somente preparo e pronto; sem avisos de rota DFL.'}</p>
             </div>}
+            {manualNoticeSelected&&localRecoveryStages.length>0&&<button type="button" disabled={recoveryReviewBusy} className="rounded-xl border border-sky-500/20 px-3 py-2 text-xs font-bold text-sky-200" onClick={()=>void reviewCurrentRecovery()}>{recoveryReviewBusy?'Conferindo…':'Conferir avisos disponíveis'}</button>}
             {recoveryStages.length>0&&manualNoticeSelected&&<fieldset className="space-y-2 rounded-xl border border-sky-500/20 bg-sky-500/[.05] p-3 text-xs text-zinc-200"><legend className="px-1 font-bold text-sky-200">Solicitar etapas aplicáveis</legend>{recoveryStages.map(stage=>{const key=currentR74ConsentKey+'|'+stage.eventType;return <label key={stage.eventType} className="flex min-h-9 items-center gap-2"><input type="checkbox" className="h-4 w-4 accent-sky-500" checked={recoveryKeys.includes(key)} onChange={event=>setRecoverNoticeKey((event.target.checked?[...recoveryKeys,key]:recoveryKeys.filter(x=>x!==key)).join('\n'))}/><span>{stage.label}</span></label>;})}<p className="text-[10px] text-zinc-400">O servidor confere a etapa atual e a reserva. Avisos já aceitos ou incertos não serão reenviados.</p></fieldset>}
           </div>
         </section>
