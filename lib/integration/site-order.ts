@@ -605,7 +605,8 @@ export function deliveryDraftFromSite(
 
     value: payload.total,
     customer_charge: payload.total,
-    is_paid: false,
+    is_paid: payload.paymentConfirmed===true&&normalizeSitePaymentMethod(payload.metodoPagamento)==='pix',
+    ...(payload.paymentConfirmed===true&&normalizeSitePaymentMethod(payload.metodoPagamento)==='pix'?{payment_state:'paid' as const}:{}) ,
     payment_method: normalizeSitePaymentMethod(payload.metodoPagamento),
     change_for: normalizeSiteChangeFor(payload.trocoPara),
 
