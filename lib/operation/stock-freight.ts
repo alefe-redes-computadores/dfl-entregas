@@ -6,9 +6,13 @@ export const freightPostingId=(supplyId:string)=>`purchase-freight-${supplyId}`;
 export const freightSourceId=(supplyId:string)=>`purchase-freight:${supplyId}`;
 export const structuredFreight=(s:Pick<StockSupply,'freight_kind'>)=>s.freight_kind==='motoboy'||s.freight_kind==='uber';
 export const freightReceived=(s:Pick<StockSupply,'status'>)=>s.status==='recebido'||s.status==='conferido';
-const cents=(n:number|undefined)=>Math.round(Number(n||0)*100);
+const cents=(n:number|undefined)=>Number.isFinite(n)?Math.round(Number(n)*100):0;
+export function assertFreightAmount(s:StockSupply){
+  if(structuredFreight(s)&&(!Number.isFinite(s.total_amount)||cents(s.total_amount)!==cents(s.products_amount)+cents(s.transport_amount)+cents(s.other_costs)))throw Error('Confira o total da compra e os custos do frete.');
+}
 export function validateFreight(s:StockSupply,driver?:Motoboy){
   if(!structuredFreight(s))return;
+  assertFreightAmount(s);
   if(!s.id||!s.supplier_id||!s.supplier?.trim())throw Error('Selecione o fornecedor da coleta/frete.');
   if(!Number.isFinite(s.transport_amount)||cents(s.transport_amount)<=0)throw Error('Informe o valor do frete.');
   if(!Number.isFinite(Date.parse(s.occurred_at)))throw Error('Informe a data válida do frete.');
@@ -16,6 +20,7 @@ export function validateFreight(s:StockSupply,driver?:Motoboy){
 }
 export function assertPostedFreightUnchanged(previous:StockSupply,next:StockSupply){
   if(!previous.freight_posted_at)return;
+  assertFreightAmount(next);
   if(previous.freight_kind!==next.freight_kind||previous.freight_motoboy_id!==next.freight_motoboy_id||previous.supplier_id!==next.supplier_id||previous.occurred_at!==next.occurred_at||cents(previous.transport_amount)!==cents(next.transport_amount)||!freightReceived(next)){
     throw Error('Frete já lançado. Preserve a compra e o lançamento financeiro para correção auditável.');
   }
