@@ -703,6 +703,7 @@ const [routeId, setRouteId] = useState('');
         toast.success('Contato reconciliado com o Site.',{description:'O vínculo do pedido foi preservado. Não houve reenvio de avisos.'});
       }
       // Nunca criar, fundir ou reassociar o Customer externo em edição logística.
+      let linkedContactPatch: {id:string;expected:Pick<Customer,'phone'|'phones'|'updated_at'>;next:Pick<Customer,'phone'|'phones'>}|undefined;
       let customerId: string | undefined = siteOwned ? currentDelivery?.customer_id : linkedCustomerId;
       if(!siteOwned&&currentDelivery?.customer_id&&!temporaryCustomerId){
         // Existing order identity is authoritative. A changed phone/address is
@@ -720,7 +721,7 @@ const [routeId, setRouteId] = useState('');
           const primary=Boolean(oldRow?.primary||existing?.primary||!rows.some(row=>row.primary));
           rows.push({...existing,...oldRow,id:existing?.id||oldRow?.id||'bot-contact-'+crypto.randomUUID(),number:rawPhone,primary,label:existing?.label||oldRow?.label||'Contato corrigido'});
           const contacts=customerContactPayload(rows,customerAddresses(linked));
-          await updateCustomer(linked.id,{phone:contacts.phone,phones:contacts.phones});
+          linkedContactPatch={id:linked.id,expected:{phone:linked.phone,phones:linked.phones,updated_at:linked.updated_at},next:{phone:contacts.phone,phones:contacts.phones}};
         }
       } else if (!siteOwned && customerName.trim()) {
         customerId = await findOrCreateCustomer(customerName, {
@@ -785,9 +786,10 @@ const [routeId, setRouteId] = useState('');
         currentDelivery?.source_system!=='dfl_site' && currentDelivery?.completed!==true &&
         (fulfillmentMode==='delivery'||fulfillmentMode==='pickup') && !currentDelivery?.operational_dismissed_at;
       if (routeChanged && moveWholeStop && sameStopDeliveries.length > 1) {
+        if(linkedContactPatch||selectedData.manual_contact_revision!==currentDelivery?.manual_contact_revision||siteOwned&&isPaid!==currentDelivery?.is_paid)throw Error('Salve primeiro o contato ou pagamento; depois mova a parada inteira.');
         await moveRouteStop(deliveryId, routeId, sameStopDeliveries.map(item=>item.id), selectedData);
       } else {
-        await updateDelivery(deliveryId, selectedData);
+        await updateDelivery(deliveryId, selectedData,linkedContactPatch);
       }
       if(!siteOwned&&manualNoticeSelected&&selectedRecoveryStages.length&&selectedData.manual_contact_revision){
         const response=await kickBotRecovery(deliveryId,selectedData.manual_contact_revision,selectedRecoveryStages);
