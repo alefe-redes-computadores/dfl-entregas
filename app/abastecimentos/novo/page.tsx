@@ -20,6 +20,7 @@ export default function NewStockSupplyPage() {
   );
   const [busy, setBusy] = useState(false);
   const saveInFlight = useRef(false);
+  const purchaseId=useRef(`supply-${Date.now()}-${Math.random().toString(36).slice(2,7)}`);
 
   const save = async (value: StockSupplyFormValue) => {
     if (saveInFlight.current) throw new Error('Compra já está sendo salva.');
@@ -30,9 +31,7 @@ export default function NewStockSupplyPage() {
     let committed = false;
     const now = new Date().toISOString();
     const supply: StockSupply = {
-      id: `supply-${Date.now()}-${Math.random()
-        .toString(36)
-        .slice(2, 7)}`,
+      id: purchaseId.current,
       ...value,
       created_at: now,
       updated_at: now,
@@ -43,7 +42,7 @@ export default function NewStockSupplyPage() {
       // Caso falhe, a store reverte e o formulário preserva o rascunho.
       const operation = addStockSupply(supply);
 
-      toast.loading('Compra registrada. Sincronizando...', {
+      toast.loading('Salvando compra. Sincronizando...', {
         id: 'purchase-save',
       });
 
