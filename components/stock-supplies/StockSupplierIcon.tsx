@@ -1,13 +1,19 @@
 // components/stock-supplies/StockSupplierIcon.tsx
 'use client';
 import { Beef, Flame, Leaf, Package, ShoppingCart, Store, Truck, Bike, Wheat } from 'lucide-react';
+import { resolveProfileAvatar } from '@/components/customers/ProfileAvatar';
 import { STOCK_SUPPLIER_STYLE } from '@/lib/stock-suppliers';
 import type { StockSupplier,StockSupplierType } from '@/types';
 
 const icons={'shopping-cart':ShoppingCart,package:Package,beef:Beef,flame:Flame,leaf:Leaf,truck:Truck,bread:Wheat,bike:Bike,store:Store};
 
-export function StockSupplierIcon({supplier,fallbackType='outro'}:{supplier?:Pick<StockSupplier,'type'>;fallbackType?:StockSupplierType}){
+export const supplierAvatarDefaults=(type:StockSupplierType)=>({
+ supermercado:{icon:'cart',tone:'emerald'},embalagens:{icon:'package',tone:'amber'},acougue:{icon:'beef',tone:'red'},gas:{icon:'flame',tone:'sky'},hortifruti:{icon:'leaf',tone:'emerald'},distribuidor:{icon:'truck',tone:'violet'},padaria:{icon:'wheat',tone:'amber'},motoboy:{icon:'bike',tone:'sky'},outro:{icon:'store',tone:'zinc'},
+} as const)[type]||{icon:'store',tone:'zinc'} as const;
+export function StockSupplierIcon({supplier,fallbackType='outro',size=18}:{supplier?:Pick<StockSupplier,'type'|'avatar'>;fallbackType?:StockSupplierType;size?:number}){
  const style=STOCK_SUPPLIER_STYLE[supplier?.type||fallbackType]||STOCK_SUPPLIER_STYLE.outro;
- const Icon=icons[style.icon as keyof typeof icons]||Store;
- return <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl border ${style.className}`}><Icon size={18}/></span>;
+ const defaults=supplierAvatarDefaults(supplier?.type||fallbackType);
+ const custom=supplier?.avatar?resolveProfileAvatar(supplier.avatar,defaults.icon,defaults.tone):null;
+ const Icon=custom?.Icon||icons[style.icon as keyof typeof icons]||Store;
+ return <span aria-hidden="true" data-supplier-icon={custom?.key||style.icon} className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl border ${custom?custom.className+' border-zinc-700/70':style.className}`}><Icon size={size}/></span>;
 }

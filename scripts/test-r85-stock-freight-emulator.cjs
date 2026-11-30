@@ -1,0 +1,74 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript'),vm=require('node:vm');
+const {initializeTestEnvironment,assertFails}=require('@firebase/rules-unit-testing');
+const firestore=require('firebase/firestore');
+const project='demo-dfl-entregas-r44-owner',host='127.0.0.1:8094';
+assert.equal(process.env.FIRESTORE_EMULATOR_HOST,host);
+assert.equal(process.env.GCLOUD_PROJECT,project);
+for(const name of ['NEXT_PUBLIC_FIREBASE_PROJECT_ID','FIREBASE_PROJECT_ID','GOOGLE_APPLICATION_CREDENTIALS'])assert.equal(process.env[name]||'','');
+const rules=fs.readFileSync('security/firestore.v111-r23-owner-only.rules','utf8');
+const owner=rules.match(/request\.auth\.uid == '([^']+)'/)[1];
+const day='2026-11-29',now=day+'T18:00:00.000Z';
+const dateKey=value=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(value));
+function load(source,bindings={},globals={}){
+ const mod={exports:{}};
+ vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{module:mod,exports:mod.exports,require:name=>{if(!(name in bindings))throw Error('unexpected import '+name);return bindings[name];},...globals});
+ return mod.exports;
+}
+const freight=load(fs.readFileSync('lib/operation/stock-freight.ts','utf8'),{'@/lib/operational-time':{dateKey}});
+const authority=load(fs.readFileSync('lib/motoboy-settlement-authority.ts','utf8'));
+const guards=load(fs.readFileSync('lib/operation/remoteOperationGuards.ts','utf8'),{'@/lib/integration/site-order':{isCancelledSiteDelivery:()=>false}});
+const store=fs.readFileSync('store/useAppStore.ts','utf8');
+const fragment=store.slice(store.indexOf('type FreightPendingIndex='),store.indexOf('const stockWriteConnectionError'));
+const closure=store.slice(store.indexOf('closeMotoboySettlement: async (expense, adjustmentIds) => {')+'closeMotoboySettlement: '.length,store.indexOf('\n\n      addOperationalExpense: async')).trim().replace(/,$/,'');
+assert(closure.startsWith('async (expense, adjustmentIds) => {'));
+const sanitizeForFirebase=value=>JSON.parse(JSON.stringify(value));
+const supply=(id,driverId,extra={})=>({id,supplier_id:'supplier-test',supplier:'Padaria fictícia',occurred_at:now,updated_at:now,products_amount:100,transport_amount:25,other_costs:0,total_amount:125,status:'solicitado',freight_kind:'motoboy',freight_motoboy_id:driverId,...extra});
+const expense=driverId=>({id:'temporary',source_kind:'motoboy_settlement',source_id:authority.settlementSourceId(driverId,day),motoboy_id:driverId,operational_date:day,occurred_at:now,amount:0,type:'motoboy',description:'Acerto fictício',created_at:now,updated_at:now});
+async function main(){
+ const env=await initializeTestEnvironment({projectId:project,firestore:{host:'127.0.0.1',port:8094}});
+ try{
+  const db=env.authenticatedContext(owner).firestore(),db2=env.authenticatedContext(owner).firestore();
+  const outsider=env.authenticatedContext('staff-test').firestore(),anon=env.unauthenticatedContext().firestore();
+  const setup=(database,adjustments=[])=>load(fragment+'\nexport {commitPurchaseFreight,deleteUnpostedStockSupply};\nexport const close='+closure+';',{},{
+    ...firestore,...freight,...authority,...guards,db:database,dateKey,sanitizeForFirebase,
+    // Translate cross-realm VM objects into plain SDK objects; all reads/writes/retries remain real Firestore transactions.
+    runTransaction:(db,fn)=>firestore.runTransaction(db,tx=>fn({get:ref=>tx.get(ref),set:(ref,data)=>tx.set(ref,sanitizeForFirebase(data)),update:(ref,data)=>tx.update(ref,sanitizeForFirebase(data)),delete:ref=>tx.delete(ref)})),
+    get:()=>({motoboyAdjustments:adjustments,operationalExpenses:[]}),set:()=>{}
+  });
+  const ownerOps=setup(db),secondOps=setup(db2);
+  for(const id of ['driver-a','driver-b','driver-race']){
+   await firestore.setDoc(firestore.doc(db,'motoboys',id),{id,name:'Motoboy fictício',active:true,settlement_required:true});
+  }
+  const start=await ownerOps.commitPurchaseFreight(supply('test-collection','driver-a'),undefined);
+  await assert.rejects(()=>secondOps.close(expense('driver-a'),[]),/coleta/);
+  const moved=await ownerOps.commitPurchaseFreight({...start.supply,freight_motoboy_id:'driver-b'},start.supply);
+  const readDriver=async id=>(await firestore.getDocFromServer(firestore.doc(db,'motoboys',id))).data();
+  assert.deepEqual((await readDriver('driver-a')).freight_pending_by_date,{});
+  assert.deepEqual((await readDriver('driver-b')).freight_pending_by_date[day],[freight.freightPostingId(moved.supply.id)]);
+  await assert.rejects(()=>secondOps.close(expense('driver-b'),[]),/coleta/);
+  const received=await ownerOps.commitPurchaseFreight({...moved.supply,status:'recebido'},moved.supply);
+  const closedOps=setup(db2,[received.adjustment]);
+  await closedOps.close({...expense('driver-b'),settlement_adjustments:authority.settlementAdjustmentSnapshot([received.adjustment]),settlement_net_payable:25},[received.adjustment.id]);
+  assert.equal((await firestore.getDocFromServer(firestore.doc(db,'motoboy_adjustments',received.adjustment.id))).data().status,'incorporated');
+  assert.deepEqual((await readDriver('driver-b')).freight_pending_by_date,{});
+  await assert.rejects(()=>ownerOps.commitPurchaseFreight(supply('late-collection','driver-b'),undefined),/acerto/);
+  const cancellable=await ownerOps.commitPurchaseFreight(supply('cancel-collection','driver-a'),undefined);
+  await ownerOps.deleteUnpostedStockSupply(cancellable.supply.id);
+  assert.deepEqual((await readDriver('driver-a')).freight_pending_by_date,{});
+  await assertFails(setup(outsider).commitPurchaseFreight(supply('staff-collection','driver-a'),undefined));
+  await assertFails(setup(anon).commitPurchaseFreight(supply('anon-uber','driver-a',{freight_kind:'uber',status:'recebido'}),undefined));
+  const uber=await ownerOps.commitPurchaseFreight(supply('uber-collection','driver-a',{freight_kind:'uber',status:'recebido'}),undefined);
+  const stored=(await firestore.getDocFromServer(firestore.doc(db,'operational_expenses',uber.expense.id))).data();
+  assert.equal(freight.stockPurchaseAccountingTotal(uber.supply)+stored.amount,125);
+  const race=await Promise.allSettled([ownerOps.commitPurchaseFreight(supply('racing-collection','driver-race'),undefined),secondOps.close(expense('driver-race'),[])]);
+  assert.equal(race.filter(x=>x.status==='fulfilled').length,1,'exactly one concurrent operation may win');
+  const finalDriver=await readDriver('driver-race');
+  const settlement=await firestore.getDocFromServer(firestore.doc(db,'operational_expenses',authority.settlementDocumentId(authority.settlementSourceId('driver-race',day))));
+  const purchase=await firestore.getDocFromServer(firestore.doc(db,'stock_supplies','racing-collection'));
+  assert.notEqual(settlement.exists(),purchase.exists());
+  assert.equal(Boolean(finalDriver.freight_pending_by_date?.[day]?.length),purchase.exists());
+  console.log('R85 FIRESTORE REAL EMULATOR: owner-only, reservation, move, receive, delete, close, Uber, access denial and concurrent settlement passed.');
+ }finally{await env.cleanup();}
+}
+main().catch(error=>{console.error(error);process.exitCode=1;});

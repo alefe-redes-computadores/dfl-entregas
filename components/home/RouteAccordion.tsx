@@ -1,4 +1,5 @@
 'use client';
+import { resolveProfileAvatar } from '@/components/customers/ProfileAvatar';
 
 import { RouteStopBriefing } from '@/components/home/RouteStopBriefing';
 import { PreRouteIntelligence } from '@/components/home/PreRouteIntelligence';
@@ -8,6 +9,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { flushSync } from 'react-dom';
 import { useRouter } from 'next/navigation';
+import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import {
   AlertTriangle,
   ArrowRight,
@@ -66,7 +68,7 @@ import {
 import { dateKey, routeDate, routeStartedAt } from '@/lib/operational-time';
 import { isRouteDepartureReady, routeDepartureNeedsReview } from '@/lib/operation/route-departure-readiness';
 import { firstValidTimestamp } from '@/lib/reports/time';
-import { buildSmartRouteOrder, deliveryPoint } from '@/lib/route-intelligence';
+import { buildReturnAwareRoutePreview, geometricCircuitMeters, deliveryPoint, fetchRoadMatrix, buildRoadRoutePreview, roadCircuitMeters, type RoadMatrix } from '@/lib/route-intelligence';
 import { requestDeviceLocation, LocationFailure, type LocationFailureCode } from '@/lib/device-location';
 import { LocationPermissionGuide } from '@/components/location/LocationPermissionGuide';
 import { storedOriginPoint, hasSpecificStoreAddress } from '@/lib/store-origin';
@@ -79,6 +81,7 @@ import { buildRouteShareCard } from '@/lib/route-share-card';
 import { calculateMotoboyFee } from '@/lib/motoboy-analytics';
 import { deliveryEconomicValue, deriveDeliveryPaymentState } from '@/lib/delivery-finance';
 import { hasPhysicalCashForRoute } from '@/lib/route-cash-flow';
+import { routeCashScopeMessage } from '@/lib/route-change-plan';
 import { readRememberedRouteId, rememberOpenRouteId } from '@/lib/route-ui-storage';
 import { readAccordionFlag, writeAccordionFlag } from '@/lib/operation/visual-session';
 import { isSuperadminUid } from '@/lib/access/roles';
@@ -88,9 +91,10 @@ import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 interface RouteAccordionProps {
   route: Route;
   defaultOpen?: boolean;
+  hideMotoboyActions?: boolean;
 }
 
-export function RouteAccordion({ route, defaultOpen = false }: RouteAccordionProps) {
+export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions = false }: RouteAccordionProps) {
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [sequenceExpanded, setSequenceExpanded] = useState(false);
@@ -115,6 +119,10 @@ export function RouteAccordion({ route, defaultOpen = false }: RouteAccordionPro
   const [optimizerOrder, setOptimizerOrder] = useState<string[]>([]);
   const [optimizerEdited, setOptimizerEdited] = useState(false);
   const [optimizerPreviousOrder, setOptimizerPreviousOrder] = useState<string[]>([]);
+  const [optimizerRoadMatrix,setOptimizerRoadMatrix]=useState<RoadMatrix|null>(null);
+  const [optimizerSignature,setOptimizerSignature]=useState('');
+  const [acceptWorseCircuit,setAcceptWorseCircuit]=useState(false);
+  const optimizerLock=useRef(false);
   const [optimizerApproximateIds, setOptimizerApproximateIds] = useState<string[]>([]);
   const [optimizerResolvedPoints, setOptimizerResolvedPoints] = useState<Record<string, LatLngPoint>>({});
   const [lastAppliedOrder, setLastAppliedOrder] = useState<string[] | null>(null);
@@ -277,7 +285,8 @@ export function RouteAccordion({ route, defaultOpen = false }: RouteAccordionPro
   };
 
   // ID e a autoridade; nome so e fallback para rotas legadas. Sem consultas remotas.
-  const motoboyObj = motoboys.find((m) => m.id === route.motoboy_id) || motoboys.find((m) => m.name === route.motoboy_name);
+  const legacyMotoboys=route.motoboy_id?[]:motoboys.filter(m=>m.name===route.motoboy_name);
+  const motoboyObj = route.motoboy_id?motoboys.find(m=>m.id===route.motoboy_id):legacyMotoboys.length===1?legacyMotoboys[0]:undefined;
   const ifoodConfirmationMode = motoboyObj?.ifood_confirmation_mode || 'store';
   const messageDetailMode = motoboyObj?.message_detail_mode === 'guided' ? 'guided' : 'compact';
   // Faturamento comercial, distinto de dinheiro a receber e do custo do motoboy.
@@ -289,7 +298,7 @@ export function RouteAccordion({ route, defaultOpen = false }: RouteAccordionPro
     ? calculateMotoboyFee(routePaymentRule, totalStops).amount
     : null;
 
-  const MotoIcon = motoboyObj?.avatar?.includes('woman') ? UserRound : motoboyObj?.avatar?.includes('bike') ? Bike : User;
+  const { Icon: MotoIcon } = resolveProfileAvatar(motoboyObj?.avatar,'bike','sky');
 
   const routePreviewStops = useMemo(() => pendingStopGroups.map((group, index) => {
     const delivery = group.representative;
@@ -299,6 +308,9 @@ export function RouteAccordion({ route, defaultOpen = false }: RouteAccordionPro
     return { number:stopMeta.get(delivery.id)?.stopNumber ?? index + 1, customer:customer?.name || delivery.customer_name || `Parada ${index + 1}`, place:parts.at(-1) || parts[0] || 'Endereço pendente', grouped:group.deliveries.length };
   }), [getCustomerById, pendingStopGroups, stopMeta]);
 
+  const previewSignature=(groups:typeof pendingStopGroups)=>JSON.stringify(groups.map(g=>[g.key,g.representative.id,g.locked,g.urgent,g.deliveries.map(d=>[d.id,d.address_string,d.maps_link,d.order_locked,d.is_urgent,d.completed])]));
+  const currentOptimizerSignature=previewSignature(pendingStopGroups);
+  const optimizerStale=optimizerSignature!==currentOptimizerSignature;
   const optimizerRows = useMemo(() => {
     const representatives = pendingStopGroups.map((group) => group.representative);
 
@@ -306,16 +318,14 @@ export function RouteAccordion({ route, defaultOpen = false }: RouteAccordionPro
       ? optimizerOrder
       : representatives.map((delivery) => delivery.id);
     // Lookup O(1) por ID: mover a rota não deve varrer todas as paradas N vezes.
-    const byId = new Map(representatives.map((delivery) => [delivery.id, delivery] as const));
+    const byId = new Map(pendingStopGroups.map(g=>[g.representative.id,{...g.representative,order_locked:g.locked,is_urgent:g.urgent}] as const));
 
     return orderIds
       .map((id) => byId.get(id))
       .filter(Boolean)
       .map((delivery) => {
         const customer = getCustomerById(delivery!.customer_id);
-        const point = optimizerResolvedPoints[delivery!.id] ||
-          extractLatLngFromMapsUrl(delivery!.maps_link) ||
-          extractLatLngFromMapsUrl(customer?.maps_link);
+        const point = optimizerResolvedPoints[delivery!.id] || null;
 
         return {
           delivery: delivery!,
@@ -330,11 +340,22 @@ export function RouteAccordion({ route, defaultOpen = false }: RouteAccordionPro
     optimizerOrder,
     optimizerResolvedPoints,
     pendingDeliveries,
+    pendingStopGroups,
   ]);
+
+  const circuitComparison = useMemo(() => {
+    if (!optimizerOrigin || optimizerStale || optimizerRows.length !== optimizerPreviousOrder.length) return null;
+    const byId = new Map(optimizerRows.map(row => [row.delivery.id,row] as const));
+    const previous = optimizerPreviousOrder.map(id=>byId.get(id));
+    if (previous.some(row=>!row) || optimizerRows.some(row=>row.approximate)) return null;
+    const before=optimizerRoadMatrix?roadCircuitMeters(optimizerRoadMatrix,optimizerPreviousOrder):geometricCircuitMeters(optimizerOrigin,previous as typeof optimizerRows);
+    const after=optimizerRoadMatrix?roadCircuitMeters(optimizerRoadMatrix,optimizerRows.map(row=>row.delivery.id)):geometricCircuitMeters(optimizerOrigin,optimizerRows);
+    return before===null||after===null?null:{before,after};
+  },[optimizerOrigin,optimizerRows,optimizerPreviousOrder,optimizerRoadMatrix,optimizerStale]);
 
   // Clientes com telefone para disparo de aviso de saída
   const hasPhysicalCash = useMemo(
-    () => hasPhysicalCashForRoute(pendingDeliveries, route.change_money),
+    () => hasPhysicalCashForRoute(sortedDeliveries, route.change_money),
     [route.change_money, pendingDeliveries],
   );
 
@@ -608,6 +629,16 @@ export function RouteAccordion({ route, defaultOpen = false }: RouteAccordionPro
     }
   };
 
+  const copyCashScope=async(scope:'all'|'pending')=>{
+    if(routeCopyLock.current||routeCardBusy)return;
+    routeCopyLock.current=true;setRouteCopyBusy(true);
+    try{
+      await navigator.clipboard.writeText(routeCashScopeMessage(route.name,sortedDeliveries,route.change_money||0,getCustomerById,scope));
+      toast.success('Conferência de dinheiro copiada.',{description:scope==='all'?'Inclui baixadas, sem orientar nova cobrança.':'Somente pedidos pendentes.'});
+      setIsCopyMenuOpen(false);
+    }catch{toast.error('Não foi possível copiar a conferência.');}
+    finally{routeCopyLock.current=false;setRouteCopyBusy(false);}
+  };
   const handleCopyMessage = async (msgType: 1 | 2 | 3) => {
     if (routeCopyLock.current || routeCardBusy) return;
     routeCopyLock.current = true;
@@ -760,19 +791,22 @@ export function RouteAccordion({ route, defaultOpen = false }: RouteAccordionPro
   };
 
   const buildOptimizerPreview = async () => {
-    if (optimizerBusy || pendingDeliveries.length < 2) return;
+    if (optimizerLock.current || optimizerBusy || pendingStopGroups.length < 2) return;
+    optimizerLock.current=true;
     setOptimizerBusy(true);
+    setOptimizerRoadMatrix(null);
+    setAcceptWorseCircuit(false);
 
     try {
-      const representatives = pendingStopGroups.map((group) => group.representative);
+      const signature=currentOptimizerSignature;
+      const representatives = pendingStopGroups.map(g=>({...g.representative,order_locked:g.locked,is_urgent:g.urgent}));
       const previousIds = representatives.map((delivery) => delivery.id);
 
       const resolvedStops = await Promise.all(
         representatives.map(async (delivery) => {
           const customer = getCustomerById(delivery.customer_id);
-          const savedPoint =
-            extractLatLngFromMapsUrl(delivery.maps_link) ||
-            extractLatLngFromMapsUrl(customer?.maps_link);
+          // An order snapshot is authoritative: never borrow another saved destination.
+          const savedPoint = extractLatLngFromMapsUrl(delivery.maps_link) || (!delivery.address_string?.trim()?extractLatLngFromMapsUrl(customer?.maps_link):null);
           if (savedPoint) return { delivery, customer, point: savedPoint };
 
           const address = bestOperationalAddress(
@@ -791,8 +825,8 @@ export function RouteAccordion({ route, defaultOpen = false }: RouteAccordionPro
           try {
             const point = await geocodeAddress(address);
             return { delivery, customer, point };
-          } catch (error) {
-            console.warn(`Endereço não localizado para a entrega ${delivery.id}:`, error);
+          } catch {
+            // Provider errors can contain destination text; never log those payloads.
             return { delivery, customer, point: null };
           }
         }),
@@ -807,6 +841,7 @@ export function RouteAccordion({ route, defaultOpen = false }: RouteAccordionPro
       const current = await getCurrentOrigin();
 
       setOptimizerEdited(false);
+      setOptimizerSignature(signature);
       setOptimizerPreviousOrder(previousIds);
       setOptimizerResolvedPoints(resolvedPoints);
       setOptimizerApproximateIds(approximate.map((item) => item.delivery.id));
@@ -823,7 +858,9 @@ export function RouteAccordion({ route, defaultOpen = false }: RouteAccordionPro
       }
 
       const smartStops = resolvedStops.map(({ delivery, customer, point }) => ({ delivery, customer, point }));
-      const nextIds = buildSmartRouteOrder(current.point, smartStops).map((item) => item.delivery.id);
+      const matrix=await fetchRoadMatrix(current.point,smartStops);
+      setOptimizerRoadMatrix(matrix);
+      const nextIds = (matrix?buildRoadRoutePreview(matrix,smartStops):buildReturnAwareRoutePreview(current.point,smartStops)).map((item) => item.delivery.id);
 
       setOptimizerOrder(nextIds);
       setOptimizerOpen(true);
@@ -832,11 +869,14 @@ export function RouteAccordion({ route, defaultOpen = false }: RouteAccordionPro
         void Haptics.impact({ style: ImpactStyle.Medium }).catch(() => undefined);
       }
     } finally {
+      optimizerLock.current=false;
       setOptimizerBusy(false);
     }
   };
 
   const moveOptimizerItem = (index: number, direction: -1 | 1) => {
+    if(optimizerBusy||optimizerStale||optimizerRows[index]?.delivery.order_locked||optimizerRows[index+direction]?.delivery.order_locked||optimizerRows[index]?.delivery.is_urgent||optimizerRows[index+direction]?.delivery.is_urgent)return;
+    setAcceptWorseCircuit(false);
     const applyMove = () => { setOptimizerOrder((current) => {
       const next = [...current];
       const target = index + direction;
@@ -852,7 +892,12 @@ export function RouteAccordion({ route, defaultOpen = false }: RouteAccordionPro
   };
 
   const applyOptimizerOrder = async () => {
-    if (optimizerOrder.length < 2 || !optimizerOrigin) return;
+    if (optimizerLock.current||optimizerBusy||optimizerOrder.length < 2 || !optimizerOrigin||optimizerStale) return;
+    if(circuitComparison&&circuitComparison.after>circuitComparison.before+0.01&&!acceptWorseCircuit)return;
+    const latest=useAppStore.getState().deliveries.filter(d=>d.route_id===route.id&&!isCancelledSiteDelivery(d));
+    const latestGroups=groupDeliveriesByStop(latest).flatMap(g=>g.pending.length?[{...g,representative:g.pending[0],deliveries:g.pending,completed:[]}]:[]);
+    if(previewSignature(latestGroups)!==optimizerSignature){toast.warning('A rota mudou. Refaça a prévia.');return;}
+    optimizerLock.current=true;
     setOptimizerBusy(true);
     const feedbackId = `dfl-optimizer-${route.id}`;
     toast.loading('Salvando nova ordem da rota…', { id: feedbackId, duration: Infinity });
@@ -897,6 +942,7 @@ export function RouteAccordion({ route, defaultOpen = false }: RouteAccordionPro
       console.error('[DFL V60] Falha ao persistir ordem mista:', error);
       toast.error(error instanceof Error ? error.message : 'Não foi possível aplicar a ordem sugerida.');
     } finally {
+      optimizerLock.current=false;
       setOptimizerBusy(false);
     }
   };
@@ -1007,9 +1053,9 @@ export function RouteAccordion({ route, defaultOpen = false }: RouteAccordionPro
         </div>
       </button>
 
-      {isOpen && motoboyObj && ownerCanOpenSettlement && <nav aria-label={`Ações do motoboy ${motoboyObj.name}`} className="mx-3 mb-2 flex flex-wrap gap-2">
-        <button type="button" onClick={() => router.push(`/motoboys/details?id=${encodeURIComponent(motoboyObj.id)}`)} className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/[.07] px-3 text-xs font-black text-emerald-200"><UserRound size={15}/> Ver motoboy</button>
-        <button type="button" onClick={() => router.push(`/motoboys/acerto?id=${encodeURIComponent(motoboyObj.id)}&date=${encodeURIComponent(operationalRouteDateKey)}`)} className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-amber-500/25 bg-amber-500/[.06] px-3 text-xs font-black text-amber-200"><Wallet size={15}/> Consultar acerto</button>
+      {isOpen && motoboyObj && ownerCanOpenSettlement && !hideMotoboyActions && <nav aria-label={`Ações do motoboy ${motoboyObj.name}`} className="mx-3 mb-2 flex flex-wrap gap-2">
+        <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/details?id=${encodeURIComponent(motoboyObj.id)}`,true))} className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/[.07] px-3 text-xs font-black text-emerald-200"><UserRound size={15}/> Ver motoboy</button>
+        <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/acerto?id=${encodeURIComponent(motoboyObj.id)}&date=${encodeURIComponent(operationalRouteDateKey)}`,true))} className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-amber-500/25 bg-amber-500/[.06] px-3 text-xs font-black text-amber-200"><Wallet size={15}/> Consultar acerto</button>
       </nav>}
       {returnedCount>0 && <div role="status" className="mx-3 mb-2 rounded-xl border border-amber-500/25 bg-amber-500/[.06] px-3 py-2 text-xs text-amber-200">{returnedCount} retorno(s) à loja nesta rota · <button type="button" onClick={()=>router.push('/entregas/retornos')} className="font-black underline">Ver pendências</button></div>}
       {closingRoute && <div role="status" aria-live="polite" className="mx-3 mb-2 rounded-xl border border-sky-500/25 bg-sky-500/10 px-3 py-2 text-[11px] font-semibold text-sky-200">Última entrega salva. Conferindo e fechando a rota no servidor…</div>}
@@ -1232,7 +1278,7 @@ export function RouteAccordion({ route, defaultOpen = false }: RouteAccordionPro
                 <p className="text-[11px] text-zinc-400">{departureReady ? 'Conferida; falta despachar o motoboy.' : departureNeedsReview ? 'Os pedidos ou a sequência mudaram. Revise antes de sair.' : 'Confira os pedidos antes da saída. Esta conferência não marca pedidos prontos nem envia WhatsApp.'}</p>
                 <button type="button" disabled={actionBusy} onClick={() => void handleDepartureReady(!departureReady)}
                   className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-amber-500/25 bg-amber-500/10 text-xs font-black text-amber-100 disabled:opacity-40">
-                  <ClipboardCheck size={16}/> {departureReady ? 'Voltar à montagem' : departureNeedsReview ? 'Reconfirmar rota pronta' : 'Marcar rota pronta'}
+                  <ClipboardCheck size={16}/> {departureReady ? 'Voltar à montagem' : departureNeedsReview ? 'Reconferir saída' : 'Conferir saída'}
                 </button>
               </section>
             )}
@@ -1275,7 +1321,7 @@ export function RouteAccordion({ route, defaultOpen = false }: RouteAccordionPro
             )}
             {!isVirtualRoute && (
               <button
-                onClick={() => router.push(routeDetailsHref)}
+                onClick={() => router.push(withCurrentOperationalReturnTo(routeDetailsHref,true))}
                 className="flex w-full items-center justify-center rounded-[18px] border border-zinc-800 py-3 text-xs font-bold text-zinc-400 active:scale-95"
               >
                 Ver detalhes da rota
@@ -1342,7 +1388,7 @@ export function RouteAccordion({ route, defaultOpen = false }: RouteAccordionPro
                     {optimizerApproximateIds.length} parada{optimizerApproximateIds.length !== 1 ? 's' : ''} não localizada{optimizerApproximateIds.length !== 1 ? 's' : ''}
                   </p>
                   <p className="mt-1 text-[10px] leading-relaxed text-zinc-500">
-                    O endereço foi consultado automaticamente, mas não retornou coordenadas. A ordem relativa é preservada.
+                    A comparação está incompleta. A sugestão automática conserva a sequência atual; ajuste manualmente se necessário.
                   </p>
                 </div>
               )}
@@ -1359,9 +1405,11 @@ export function RouteAccordion({ route, defaultOpen = false }: RouteAccordionPro
               )}
 
               <p className="mt-3 rounded-xl border border-zinc-800 bg-zinc-950/40 px-3 py-2 text-[9px] leading-relaxed text-zinc-600">
-                Distâncias da prévia são aproximações em linha reta. A sugestão segue a próxima parada localizada mais próxima; o Google Maps continua responsável pelo trajeto viário final.
+                {optimizerRoadMatrix?'Distância viária estimada pela Geoapify (modo automóvel), considerando ida e retorno. Não é previsão de trânsito nem garantia de trajeto de moto.':'Estimativa em linha reta: matriz viária indisponível ou fora do limite de consulta (10 paradas). Não é distância pelas ruas.'} A sugestão respeita posições fixadas.
               </p>
 
+              {circuitComparison && <div className="mt-3 rounded-xl border border-violet-500/20 bg-violet-500/[.05] p-3 text-[11px] text-zinc-300"><p className="font-black text-violet-300">{optimizerRoadMatrix?'Circuito viário estimado':'Circuito aproximado'} · ida e retorno</p><p className="mt-1">Atual: {formatDistance(circuitComparison.before)} · Prévia: {formatDistance(circuitComparison.after)}</p>{circuitComparison.after>circuitComparison.before+0.01&&<label className="mt-2 flex min-h-11 items-center gap-2 font-bold text-amber-300"><input type="checkbox" checked={acceptWorseCircuit} onChange={e=>setAcceptWorseCircuit(e.target.checked)}/> Confirmo que a alteração manual aumenta a estimativa.</label>}</div>}
+              {optimizerStale&&<div role="status" className="mt-3 rounded-xl border border-amber-500/20 p-3 text-xs text-amber-300">A rota mudou desde a consulta. <button type="button" className="ml-2 min-h-10 font-black underline" onClick={buildOptimizerPreview} disabled={optimizerBusy}>Refazer prévia</button></div>}
               <div className="mt-4 space-y-2">
                 {optimizerRows.map((row, index) => {
                   const previousIndex = optimizerPreviousOrder.indexOf(row.delivery.id);
@@ -1369,10 +1417,10 @@ export function RouteAccordion({ route, defaultOpen = false }: RouteAccordionPro
 
                   let legDistance: string | null = null;
                   let storeDistance: string | null = null;
-                  if (optimizerOrigin && row.point) {
+                  if (optimizerOrigin && row.point && !optimizerStale) {
                     const previousPrecise = optimizerRows.slice(0, index).reverse().find((item) => item.point);
                     const from = previousPrecise?.point || optimizerOrigin;
-                    legDistance = formatDistance(distanceMeters(from, row.point));
+                    legDistance = optimizerRoadMatrix ? formatDistance(optimizerRoadMatrix.distances[previousPrecise?optimizerRoadMatrix.ids.indexOf(previousPrecise.delivery.id)+1:0][optimizerRoadMatrix.ids.indexOf(row.delivery.id)+1]) : formatDistance(distanceMeters(from, row.point));
                     storeDistance = formatDistance(distanceMeters(optimizerOrigin, row.point));
                   }
 
@@ -1415,7 +1463,7 @@ export function RouteAccordion({ route, defaultOpen = false }: RouteAccordionPro
                             <span className="text-[9px] font-black text-amber-400">Aproximado</span>
                           ) : (
                             <>
-                              <span className="block text-[9px] font-black text-emerald-400">{legDistance ? `~${legDistance} do ponto anterior` : 'Ponto localizado'}</span>
+                              <span className="block text-[9px] font-black text-emerald-400">{legDistance ? `~${legDistance} ${optimizerRoadMatrix?'por vias':'em linha reta'} do ponto anterior` : 'Ponto localizado'}</span>
                               {storeDistance && <span className="mt-0.5 block text-[10px] font-bold text-zinc-400">~{storeDistance} em linha reta da loja</span>}
                             </>
                           )}
@@ -1424,9 +1472,9 @@ export function RouteAccordion({ route, defaultOpen = false }: RouteAccordionPro
                           )}
                           </div>
                           <div className="flex flex-col gap-1">
-                            <button type="button" disabled={index === 0} onClick={() => moveOptimizerItem(index, -1)}
+                            <button type="button" disabled={optimizerStale||index===0||row.delivery.order_locked||row.delivery.is_urgent||optimizerRows[index-1]?.delivery.order_locked||optimizerRows[index-1]?.delivery.is_urgent} onClick={() => moveOptimizerItem(index, -1)}
                               className="h-7 w-8 rounded-lg border border-zinc-700 bg-zinc-900 text-xs font-black disabled:opacity-20">↑</button>
-                            <button type="button" disabled={index === optimizerRows.length - 1} onClick={() => moveOptimizerItem(index, 1)}
+                            <button type="button" disabled={optimizerStale||index===optimizerRows.length-1||row.delivery.order_locked||row.delivery.is_urgent||optimizerRows[index+1]?.delivery.order_locked||optimizerRows[index+1]?.delivery.is_urgent} onClick={() => moveOptimizerItem(index, 1)}
                               className="h-7 w-8 rounded-lg border border-zinc-700 bg-zinc-900 text-xs font-black disabled:opacity-20">↓</button>
                           </div>
                         </div>
@@ -1440,7 +1488,7 @@ export function RouteAccordion({ route, defaultOpen = false }: RouteAccordionPro
             <div className="shrink-0 border-t border-zinc-800 bg-zinc-950/80 p-4 pb-[calc(12px+env(safe-area-inset-bottom))]">
               <button
                 onClick={applyOptimizerOrder}
-                disabled={optimizerBusy || optimizerOrder.length < 2 || !optimizerOrigin}
+                disabled={optimizerBusy || optimizerOrder.length < 2 || !optimizerOrigin||optimizerStale||Boolean(circuitComparison&&circuitComparison.after>circuitComparison.before+0.01&&!acceptWorseCircuit)}
                 className="flex w-full items-center justify-center gap-2 rounded-2xl bg-violet-500 py-3.5 text-sm font-black text-white disabled:opacity-40"
               >
                 {optimizerBusy ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true" /> : <Navigation size={17} />}
@@ -1477,10 +1525,7 @@ export function RouteAccordion({ route, defaultOpen = false }: RouteAccordionPro
                  <button type="button" disabled={routeCopyBusy || routeCardBusy} onClick={() => void handleCopyMessage(2)} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border border-zinc-700 bg-zinc-900 px-2 text-[11px] font-bold text-zinc-200 disabled:opacity-50"><Copy size={17}/>Somente texto</button>
                  <button type="button" disabled={routeCopyBusy || routeCardBusy} onClick={() => void shareRouteCard('checklist')} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border border-sky-500/25 bg-sky-500/15 px-2 text-[11px] font-bold text-sky-200 disabled:opacity-50"><Send size={17}/>Checklist com imagem</button>
                </div>}
-               {hasPhysicalCash && <button type="button" disabled={routeCopyBusy || routeCardBusy} onClick={() => void handleCopyMessage(3)} className="flex min-h-[65px] items-center gap-3 rounded-2xl border border-amber-500/20 bg-amber-500/[.05] p-3.5 text-left transition active:scale-[.99] disabled:opacity-50">
-                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-amber-500/10 text-amber-300"><Wallet size={20}/></span>
-                 <span className="min-w-0 flex-1"><b className="block text-sm text-zinc-100">Dinheiro</b><small className="mt-0.5 block text-[11px] text-zinc-400">Recebimentos e troco da rota</small></span><Copy size={16} className="text-amber-300"/>
-               </button>}
+               {hasPhysicalCash && <section aria-label="Dinheiro da rota" className="rounded-2xl border border-amber-500/20 bg-amber-500/[.05] p-3"><div className="flex items-center gap-2 text-sm font-black text-amber-200"><Wallet size={18}/> Dinheiro da rota</div><p className="mt-1 text-[11px] text-zinc-400">Escolha a população. Baixadas entram apenas para conferência.</p><div className="mt-3 grid gap-2"><button type="button" disabled={routeCopyBusy||routeCardBusy} onClick={()=>void copyCashScope('all')} className="flex min-h-11 items-center justify-between rounded-xl border border-amber-500/25 px-3 text-left text-xs font-bold text-amber-200">Todas as entregas da rota<Copy size={15}/></button><button type="button" disabled={routeCopyBusy||routeCardBusy} onClick={()=>void handleCopyMessage(3)} className="flex min-h-11 items-center justify-between rounded-xl border border-zinc-700 px-3 text-left text-xs font-bold text-zinc-200">Somente pendentes<Copy size={15}/></button></div></section>}
 
              </div>
           </div>

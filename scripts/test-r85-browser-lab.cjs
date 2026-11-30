@@ -1,0 +1,574 @@
+// R85: run only inside a disposable, credentials-free copy in GitHub Actions.
+const fs=require('node:fs');
+const path=require('node:path');
+const assert=require('node:assert/strict');
+const {spawn,execFileSync}=require('node:child_process');
+const os=require('node:os');
+if(process.env.CI!=='true'||process.env.R85_BROWSER_LAB!=='1'||!process.env.RUNNER_TEMP)throw Error('Disposable CI lab required');
+const root=process.cwd();
+const temp=fs.mkdtempSync(path.join(process.env.RUNNER_TEMP,'r85-browser-'));
+const app=path.join(temp,'app');
+fs.mkdirSync(app);
+const archive=path.join(temp,'source.tar');
+execFileSync('git',['archive','--format=tar','-o',archive,'HEAD']);
+execFileSync('tar',['-xf',archive,'-C',app]);
+fs.rmSync(archive);
+fs.symlinkSync(path.join(root,'node_modules'),path.join(app,'node_modules'),'dir');
+const patch=(p,s)=>fs.writeFileSync(path.join(app,p),s);
+patch('components/auth/AuthGuard.tsx',`'use client';
+import {useEffect,useState} from 'react';
+import {useAppStore} from '@/store/useAppStore';
+import {DFL_SUPERADMIN_UID} from '@/lib/access/roles';
+import {saoPauloDateKey} from '@/lib/reports/time';
+export function AuthGuard({children}:{children:React.ReactNode}){
+ const [ready,setReady]=useState(false);
+ useEffect(()=>{
+ const now=new Date().toISOString();
+ const day=saoPauloDateKey(new Date(now));
+ const delivery=(id:string,origin:string,mode:string,name:string,completed=false)=>({id,origin,fulfillment_mode:mode,customer_name:name,customer_id:'fixture-customer',route_id:mode==='delivery'?'fixture-route':'',value:50,customer_charge:50,completed,payment_method:'pix',is_paid:completed,address_string:'Rua Laboratório, 1',maps_link:'',created_at:now,operational_date:day,completed_at:completed?now:undefined,order_id:id,order_index:0});
+ const product=(id:string,name:string,quantity:number)=>({id,name,category:'Bebidas',unit:'un' as const,current_quantity:quantity,minimum_quantity:3,active:true,created_at:now,updated_at:now});
+ useAppStore.setState({authLoaded:true,hasHydrated:true,isSyncing:false,syncError:false,initData:async()=>{},user:{uid:DFL_SUPERADMIN_UID,displayName:'Operador Laboratório'} as any,stockProducts:[product('fixture-zero','Refrigerante Fixture Zero',0),product('fixture-ok','Refrigerante Fixture Normal',12)],stockMovements:[],stockSupplies:[],teamMembers:[{id:'fixture-buyer',name:'Comprador Laboratório',role:'compras',active:true,created_at:now,updated_at:now}],stockSuppliers:[{id:'fixture-bakery',name:'Padaria Laboratório',type:'padaria',active:true,created_at:now,updated_at:now}],selectedDate:new Date(now),routes:[{id:'fixture-route',name:'Rota Laboratório',status:'aberta',motoboy_name:'Entregador Laboratório',motoboy_id:'fixture-driver',assembly_member_id:'fixture-buyer',assembly_member_name:'Comprador Laboratório',change_money:0,created_at:now,operational_date:day},...Array.from({length:3},(_,i)=>({id:'fixture-closed-'+i,name:'Histórico Laboratório '+i,status:'fechada',motoboy_name:'Entregador Laboratório',motoboy_id:'fixture-driver',change_money:0,created_at:now,operational_date:day,end_time:new Date(Date.parse(now)-(i+1)*60000).toISOString()}))],deliveries:[delivery('fixture-ifood','ifood','external_delivery','p0d130050829'),{...delivery('fixture-99','food99','external_delivery','Pedido Noventa'),order_id:'123456'},delivery('fixture-keeta','keeta','external_delivery','Pedido Keeta'),{...delivery('fixture-pickup','loja','pickup','Cliente Laboratório',true),preparation_started_at:new Date(Date.parse(now)-120000).toISOString(),pickup_ready_at:new Date(Date.parse(now)-60000).toISOString(),observation:'Observação sintética do pedido'},delivery('fixture-stop','loja','delivery','Cliente Laboratório')] as any,customers:[{id:'fixture-customer',name:'Cliente Laboratório',phone:'34999990000',origin:'loja',avatar:'package-violet'} as any],motoboys:[{id:'fixture-driver',name:'Entregador Laboratório',active:true,avatar:'users-amber'}]});
+ if(window.sessionStorage.getItem('r85:export-fixture')==='1'){
+   useAppStore.setState({
+     routes:[{id:'export-route',name:'Rota Exportação',status:'fechada',motoboy_id:'export-driver',motoboy_name:'Motoboy Exportação',created_at:now,operational_date:day,started_at:new Date(Date.parse(now)-600000).toISOString(),end_time:now,change_money:0}] as any,
+     deliveries:Array.from({length:35},(_,i)=>({...delivery('EX'+String(i+1).padStart(6,'0'),'loja','delivery','Teste '+String(i+1).padStart(2,'0'),true),route_id:'export-route',customer_id:'export-customer-'+i,address_string:'Rua Sintética, '+(i+1),order_index:i,order_id:'EX'+String(i+1).padStart(6,'0'),payment_method:'dinheiro',is_paid:false,payment_state:'collect_on_delivery',change_for:50})) as any,
+     motoboys:[{id:'export-driver',name:'Motoboy Exportação',active:true,settlement_required:true,payment_rule:{type:'fixed',fixed_amount:100}}],
+     motoboyAdjustments:[],operationalExpenses:[],stockSupplies:[],
+   });
+ }
+ if(window.sessionStorage.getItem('r85:collection-fixture')==='1'){
+   useAppStore.setState(state=>({
+     stockSupplies:[{id:'fixture-collection',supplier_id:'fixture-bakery',supplier:'Padaria Laboratório',status:'solicitado',occurred_at:now,created_at:now,updated_at:now,items:[],products_amount:0,transport_amount:25,total_amount:25,freight_kind:'motoboy',freight_motoboy_id:'fixture-collector',freight_motoboy_name:'Coletor Laboratório'}],
+     stockSuppliers:state.stockSuppliers.map(s=>s.id==='fixture-bakery'?{...s,address:'Rua Laboratório, 1 - Bairro Teste',maps_link:'https://www.google.com/maps?q=-18.123,-46.123'}:s),
+     motoboys:[...state.motoboys,{id:'fixture-collector',name:'Coletor Laboratório',active:true,settlement_required:true,payment_rule:{type:'fixed',fixed_amount:100}}]
+   }));
+ }
+ setReady(true);
+ },[]);
+ return ready?<>{children}</>:<p>Fixture isolada</p>;
+}`);
+for(const [file,name,def] of [['components/ClientInit.tsx','ClientInit',true],['components/NativeRuntime.tsx','NativeRuntime',false],['components/pwa/PwaRuntime.tsx','PwaRuntime',false],['components/StoreAutomation.tsx','StoreAutomation',false],['components/RouteOperations.tsx','RouteOperations',false],['components/SiteOrderNotificationWatcher.tsx','SiteOrderNotificationWatcher',false],['components/operation/ConnectivityRecovery.tsx','ConnectivityRecovery',false]]){
+ patch(file,`'use client';\nexport ${def?'default ':''}function ${name}(){return null;}\n`);
+}
+const env={PATH:process.env.PATH,HOME:process.env.HOME,CI:'true',NODE_ENV:'development',NEXT_TELEMETRY_DISABLED:'1',NEXT_PUBLIC_FIREBASE_API_KEY:'fixture-not-a-real-key',NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN:'fixture.invalid',NEXT_PUBLIC_FIREBASE_PROJECT_ID:'demo-r85-fixture',NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET:'fixture.invalid',NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID:'1234567890',NEXT_PUBLIC_FIREBASE_APP_ID:'1:1234567890:web:fixture'};
+const port=31385,base='http://127.0.0.1:'+port;
+const server=spawn(process.execPath,[path.join(root,'node_modules/next/dist/bin/next'),'dev','--hostname','127.0.0.1','--port',String(port)],{cwd:app,env,stdio:['ignore','pipe','pipe']});
+let log='';server.stdout.on('data',d=>{log+=d;process.stdout.write(d)});server.stderr.on('data',d=>{log+=d;process.stderr.write(d)});
+const artifacts=path.join(root,'r85-browser-evidence');fs.mkdirSync(artifacts,{recursive:true});
+(async()=>{
+const {chromium}=require(path.join(process.env.RUNNER_TEMP,'r85-playwright','node_modules','playwright'));
+let browser;
+try{
+ for(let i=0;i<90&&!log.includes('Ready');i++){if(server.exitCode!==null)throw Error('Next exited');await new Promise(r=>setTimeout(r,1000));}
+ browser=await chromium.launch({headless:true});
+ for(const width of [320,390]){
+  const ctx=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,serviceWorkers:'block',timezoneId:'America/Sao_Paulo'});
+  await ctx.route('**/*',route=>{const u=new URL(route.request().url());return u.origin===base?route.continue():route.abort('blockedbyclient')});
+  const page=await ctx.newPage();page.setDefaultTimeout(25000);
+  page.on('pageerror',error=>console.error('R85_BROWSER_PAGE_ERROR',error.stack||error.message));
+  await page.goto(base+'/',{waitUntil:'domcontentloaded',timeout:120000});
+  const commercial=page.getByRole('heading',{name:'Pedidos na loja'}).locator('xpath=ancestor::section[1]');
+  await commercial.getByText('1 iFood',{exact:true}).waitFor();
+  await commercial.getByText('1 99Food',{exact:true}).waitFor();
+  await commercial.getByText('1 Keeta',{exact:true}).waitFor();
+  await commercial.getByText('Cliente iFood',{exact:true}).waitFor();
+  assert.equal(await commercial.getByText('p0d130050829',{exact:true}).count(),0);
+  await commercial.getByText('Entrega iFood',{exact:true}).waitFor();
+  const completed=page.getByRole('region',{name:'Pedidos da loja concluídos'});
+  await completed.getByRole('button',{name:/Retiradas e pedidos concluídos/}).click();
+  await completed.getByText('Pedido da loja',{exact:true}).waitFor();
+  await completed.getByText(/Pix · Pago/).waitFor();
+  await page.screenshot({path:path.join(artifacts,'home-'+width+'.png'),fullPage:true});
+  const completedOrder=completed.getByRole('button',{name:/Cliente Laboratório/});
+  // Center the real target so Playwright does not need to recenter a partially
+  // visible button behind a fixed mobile header/footer during its click.
+  await completedOrder.evaluate(el=>el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));
+  await completedOrder.scrollIntoViewIfNeeded();
+  const homeScroll=await page.evaluate(()=>window.scrollY);
+  assert(homeScroll>100,'long Home fixture must actually scroll');
+  // Ensure scroll event was recorded before the route transition.
+  await page.waitForFunction(y=>Math.abs(Number(sessionStorage.getItem('dfl:r78:scroll:/'))-y)<4,homeScroll);
+  // Independently observe the real trusted click before React navigation runs.
+  // Do not write the app's scroll storage from the test.
+  await completedOrder.evaluate(el=>{
+    delete window.__r85ObservedDeparture;
+    el.addEventListener('click',event=>{
+      if(event.isTrusted)window.__r85ObservedDeparture={y:window.scrollY,path:location.pathname};
+    },{capture:true,once:true});
+  });
+  await completedOrder.click();
+  await page.waitForURL(u=>u.pathname==='/entregas/details'&&u.searchParams.get('id')==='fixture-pickup');
+  const {departureScroll,observed}=await page.evaluate(()=>({departureScroll:Number(sessionStorage.getItem('dfl:r85:departure-scroll:/')),observed:window.__r85ObservedDeparture}));
+  console.log('R85_SCROLL_CAPTURE',JSON.stringify({width,homeScroll,departureScroll,observed}));
+  assert(observed&&observed.path==='/'&&observed.y>100,'trusted navigation click must originate from scrolled Home');
+  assert(departureScroll>100&&Math.abs(departureScroll-homeScroll)<100,'navigation captures the actual scrolled origin');
+  assert(Math.abs(departureScroll-observed.y)<4,'departure storage must match the independently observed click position');
+  await page.getByRole('heading',{name:'Cliente Laboratório'}).waitFor();
+  await page.getByRole('region',{name:'Observações do pedido'}).getByText('Observação sintética do pedido').waitFor();
+  await page.getByText('Início do preparo',{exact:true}).waitFor();
+  await page.getByText('Pronto para retirada',{exact:true}).waitFor();
+  await page.screenshot({path:path.join(artifacts,'pickup-timeline-'+width+'.png'),fullPage:true});
+  await page.getByRole('button',{name:'Voltar',exact:true}).click();
+  await page.waitForURL(u=>u.pathname==='/');
+  await completed.getByText('Pedido da loja',{exact:true}).waitFor();
+  try{await page.waitForFunction(y=>Math.abs(window.scrollY-y)<24,departureScroll);}catch(error){console.error('R85_SCROLL_RESTORE',await page.evaluate(()=>({actual:window.scrollY,height:document.documentElement.scrollHeight,stored:sessionStorage.getItem('dfl:r78:scroll:/')})),{homeScroll,departureScroll});throw error;}
+  const route=page.locator('[data-dfl-op-route="true"]');
+  const routeHeader=route.getByRole('button',{name:/Rota Laboratório.*detalhes da rota/});
+  if(await routeHeader.getAttribute('aria-expanded')!=='true')await routeHeader.click();
+  await route.getByRole('button',{name:'Consultar acerto'}).waitFor();
+  await route.getByRole('button',{name:'Abrir ficha do pedido',exact:true}).waitFor();
+  assert.equal(await route.getByRole('button',{name:'Abrir ficha do pedido',exact:true}).count(),1);
+  await page.getByRole('button',{name:'Entregador Laboratório',exact:true}).click();
+  const driverActions=page.getByRole('navigation',{name:'Ações do motoboy filtrado'});
+  await driverActions.getByRole('button',{name:/Perfil/}).waitFor();
+  assert.equal(await route.getByRole('button',{name:'Consultar acerto'}).count(),0,'no duplicate settlement shortcut when driver filtered');
+  await driverActions.getByRole('button',{name:/Perfil/}).click();
+  await page.waitForURL(u=>u.pathname==='/motoboys/details'&&u.searchParams.get('id')==='fixture-driver');
+  await page.getByRole('button',{name:'Voltar para motoboys'}).click();
+  await page.waitForURL(u=>u.pathname==='/');
+  await driverActions.getByRole('button',{name:/Perfil/}).waitFor();
+  await page.getByRole('button',{name:'Equipe Toda',exact:true}).click();
+  await routeHeader.waitFor();
+  if(await routeHeader.getAttribute('aria-expanded')!=='true')await routeHeader.click();
+  await route.getByRole('button',{name:'Abrir ficha do pedido',exact:true}).click();
+  await page.waitForURL(u=>u.pathname==='/entregas/details'&&u.searchParams.get('id')==='fixture-stop');
+  await page.getByRole('heading',{name:'Cliente Laboratório'}).waitFor();
+  const orderUrl=new URL(page.url());
+  const driverLink=page.getByRole('button',{name:/Motoboy Entregador Laboratório/});
+  await driverLink.waitFor();
+  assert.equal(await driverLink.locator('[data-profile-icon]').getAttribute('data-profile-icon'),'users');
+  await driverLink.click();
+  await page.waitForURL(u=>u.pathname==='/motoboys/details'&&u.searchParams.get('id')==='fixture-driver');
+  await page.getByRole('button',{name:'Voltar para motoboys'}).click();
+  await page.waitForURL(u=>u.pathname===orderUrl.pathname&&u.search===orderUrl.search);
+  await page.getByRole('button',{name:/Responsável pela montagem Comprador Laboratório/}).click();
+  await page.waitForURL(u=>u.pathname==='/equipe'&&u.searchParams.get('id')==='fixture-buyer');
+  await page.getByRole('button',{name:'Voltar',exact:true}).click();
+  await page.waitForURL(u=>u.pathname===orderUrl.pathname&&u.search===orderUrl.search);
+  await page.getByRole('button',{name:'Voltar',exact:true}).click();
+  await page.waitForURL(u=>u.pathname==='/');
+  await routeHeader.waitFor();
+  await page.waitForFunction(()=>document.querySelector('[data-dfl-op-route="true"]')?.getAttribute('data-dfl-op-route-expanded')==='true');
+  assert.equal(await routeHeader.getAttribute('aria-expanded'),'true','route expanded state retained after navigation');
+  // Exercise the actual nested return chain (not a simulated URL-only helper).
+  await route.getByRole('button',{name:'Ver detalhes da rota',exact:true}).click();
+  await page.waitForURL(u=>u.pathname==='/rotas/details'&&u.searchParams.get('id')==='fixture-route'&&u.searchParams.get('returnTo')==='/');
+  const routeUrl=new URL(page.url());
+  await page.getByRole('button',{name:'Editar rota',exact:true}).click();
+  await page.waitForURL(u=>u.pathname==='/rotas/editar');
+  await page.getByRole('button',{name:'Voltar à rota',exact:true}).click();
+  await page.waitForURL(u=>u.pathname===routeUrl.pathname&&u.search===routeUrl.search);
+  await page.getByRole('link',{name:/Abrir detalhes de Cliente Laboratório/}).click();
+  await page.waitForURL(u=>u.pathname==='/entregas/details'&&u.searchParams.get('id')==='fixture-stop');
+  await page.getByRole('button',{name:'Voltar',exact:true}).click();
+  await page.waitForURL(u=>u.pathname===routeUrl.pathname&&u.search===routeUrl.search);
+  await page.getByRole('button',{name:'Voltar às rotas',exact:true}).click();
+  await page.waitForURL(u=>u.pathname==='/');
+  const history=page.getByRole('region',{name:'Histórico de rotas finalizadas'});
+  await history.getByRole('button',{name:/Ver mais 1 rota/}).click();
+  const closed=history.getByRole('button',{name:/Consultar histórico da Histórico Laboratório 2/});
+  await closed.click();
+  await history.getByRole('button',{name:'Recolher detalhes da Histórico Laboratório 2'}).waitFor();
+  await history.getByRole('button',{name:'Ver detalhes da rota',exact:true}).click();
+  await page.waitForURL(u=>u.pathname==='/rotas/details'&&u.searchParams.get('id')==='fixture-closed-2');
+  await page.getByRole('button',{name:'Voltar às rotas',exact:true}).click();
+  await page.waitForURL(u=>u.pathname==='/');
+  await history.getByRole('button',{name:'Recolher detalhes da Histórico Laboratório 2'}).waitFor();
+  await history.getByRole('button',{name:'Recolher',exact:true}).waitFor();
+  await page.screenshot({path:path.join(artifacts,'closed-history-'+width+'.png'),fullPage:true});
+  await page.goto(base+'/estoque',{waitUntil:'domcontentloaded',timeout:120000});
+  const operations=page.getByRole('button',{name:/Planejamento e conferência/});
+  await operations.waitFor();
+  assert.equal(await operations.getAttribute('aria-expanded'),'false');
+  assert.equal(await page.getByText('Radar de reposição',{exact:true}).count(),0,'no redundant panels by default');
+  await page.screenshot({path:path.join(artifacts,'stock-overview-'+width+'.png'),fullPage:true});
+  await operations.click();
+  await page.getByText('Radar de reposição',{exact:true}).waitFor();
+  await page.getByText('Reposição inteligente',{exact:true}).waitFor();
+  await page.getByText('Planejamento de compra',{exact:true}).waitFor();
+  await operations.click();
+  assert.equal(await page.getByText('Radar de reposição',{exact:true}).count(),0);
+  await page.getByRole('button',{name:'Filtrar estoque'}).click();
+  const filters=page.getByRole('region',{name:'Filtros do estoque'});
+  await filters.waitFor();
+  await filters.getByRole('button',{name:/Zerado/}).click();
+  await filters.getByRole('button',{name:/Ver 1 produto/}).click();
+  await page.getByText(/Filtro ativo: Zerado · 1 produto/).waitFor();
+  assert.equal(await page.getByText('Radar de reposição',{exact:true}).count(),0);
+  await page.getByRole('region',{name:'Produtos do estoque'}).getByRole('button',{name:'Limpar filtros',exact:true}).click();
+  await page.getByRole('button',{name:/Zerados/}).click();
+  await page.getByText(/Filtro ativo: Zerado · 1 produto/).waitFor();
+  const products=page.getByRole('region',{name:'Produtos do estoque'});
+  await products.getByText('Refrigerante Fixture Zero',{exact:true}).waitFor();
+  assert.equal(await products.getByText('Refrigerante Fixture Normal',{exact:true}).count(),0);
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Horizontal overflow in stock');
+  await page.screenshot({path:path.join(artifacts,'stock-'+width+'.png'),fullPage:true});
+  await page.goto(base+'/abastecimentos/novo',{waitUntil:'domcontentloaded',timeout:120000});
+  try {
+    await page.getByRole('heading',{name:'Nova compra'}).waitFor();
+    const buyerPicker=page.getByRole('button',{name:/Não informado.*Vínculo com a equipe/});
+    await buyerPicker.waitFor();
+    await buyerPicker.click();
+    await page.getByRole('button',{name:/Comprador Laboratório/}).click();
+    await page.getByRole('button',{name:/Comprador Laboratório.*Vínculo com a equipe/}).click();
+    await page.getByRole('button',{name:'Sem responsável informado'}).click();
+    await buyerPicker.waitFor();
+    const supplierPicker=page.locator('button').filter({has:page.locator('[data-supplier-icon]')});
+    await supplierPicker.click();
+    const supplierDialog=page.getByRole('dialog',{name:'Selecionar fornecedor'});
+    await supplierDialog.getByRole('button',{name:/Padaria Laboratório/}).click();
+    await supplierDialog.waitFor({state:'hidden'});
+    await supplierPicker.locator('[data-supplier-icon="bread"]').waitFor();
+    assert.match(await supplierPicker.innerText(),/Padaria Laboratório/);
+    await page.getByRole('button',{name:'Motoboy',exact:true}).click();
+    await page.getByRole('button',{name:'Motoboy da Rota 0',exact:true}).waitFor();
+    await page.getByText(/A compra cria uma Rota 0 de coleta/).waitFor();
+    await page.getByRole('button',{name:'Uber',exact:true}).click();
+    await page.getByText(/Uber será lançado em Despesas/).waitFor();
+    await page.getByRole('button',{name:'Outro / sem vínculo',exact:true}).click();
+    await page.getByText(/Frete sem vínculo/).waitFor();
+    const productPicker=page.locator('button').filter({hasText:'Selecionar produto'}).first();
+    await productPicker.click();
+    const productDialog=page.getByRole('dialog',{name:'Selecionar produto de estoque'});
+    await productDialog.getByRole('button',{name:/Refrigerante Fixture Normal/}).click();
+    await productDialog.waitFor({state:'hidden'});
+    const physical=page.locator('button').filter({hasText:'Refrigerante Fixture Normal'}).filter({hasText:'em estoque físico'});
+    await physical.waitFor();
+    assert.match(await physical.innerText(),/12\s*un em estoque físico/);
+    await page.screenshot({path:path.join(artifacts,'purchase-'+width+'.png'),fullPage:true});
+  } catch(error) {
+    await page.screenshot({path:path.join(artifacts,'purchase-failure-'+width+'.png'),fullPage:true});
+    console.error('R85_PURCHASE_FAILURE',await page.locator('body').innerText());throw error;
+  }
+  await page.goto(base+'/clientes/details?id=fixture-customer',{waitUntil:'domcontentloaded',timeout:120000});
+  await page.getByRole('heading',{name:'Cliente Laboratório'}).waitFor();
+  await page.locator('[data-profile-icon="package"][data-profile-tone="violet"]').waitFor();
+  await page.getByRole('button',{name:'Editar',exact:true}).click();
+  await page.waitForURL(u=>u.pathname==='/clientes/editar');
+  const profilePicker=page.locator('details').filter({hasText:'Ícone e cor do perfil'});
+  await profilePicker.locator('summary').click();
+  await profilePicker.getByRole('button',{name:'Pessoa',exact:true}).click();
+  await profilePicker.getByRole('button',{name:'Verde',exact:true}).click();
+  await profilePicker.locator('[data-profile-icon="user"][data-profile-tone="emerald"]').waitFor();
+  await page.screenshot({path:path.join(artifacts,'customer-profile-'+width+'.png'),fullPage:true});
+  await page.goto(base+'/motoboys/details?id=fixture-driver',{waitUntil:'domcontentloaded',timeout:120000});
+  await page.locator('[data-profile-icon="users"][data-profile-tone="amber"]').waitFor();
+  await page.getByRole('button',{name:'Editar',exact:true}).click();
+  await page.waitForURL(u=>u.pathname==='/motoboys/editar');
+  const driverPicker=page.locator('details').filter({hasText:'Ícone e cor do perfil'});
+  await driverPicker.locator('summary').click();
+  await driverPicker.getByRole('button',{name:'Moto / bicicleta',exact:true}).click();
+  await driverPicker.getByRole('button',{name:'Azul',exact:true}).click();
+  await driverPicker.locator('[data-profile-icon="bike"][data-profile-tone="sky"]').waitFor();
+  await page.screenshot({path:path.join(artifacts,'driver-profile-'+width+'.png'),fullPage:true});
+  await page.goto(base+'/clientes/details?id=fixture-customer',{waitUntil:'domcontentloaded',timeout:120000});
+  await page.getByRole('heading',{name:'Cliente Laboratório'}).waitFor();
+  const customerUrl=new URL(page.url());
+  const timeline=page.locator('details[data-history-key="client-timeline:fixture-stop"]');
+  await timeline.waitFor();
+  if(await timeline.getAttribute('open')===null)await timeline.locator('summary').click();
+  await timeline.getByRole('button',{name:/Abrir rota/}).click();
+  await page.waitForURL(u=>u.pathname==='/rotas/details'&&u.searchParams.get('id')==='fixture-route');
+  await page.getByRole('button',{name:'Voltar às rotas',exact:true}).click();
+  await page.waitForURL(u=>u.pathname===customerUrl.pathname&&u.search===customerUrl.search);
+  await timeline.getByRole('button',{name:/Abrir ficha detalhada do pedido/}).waitFor();
+  await timeline.getByRole('button',{name:/Abrir ficha detalhada do pedido/}).click();
+  await page.waitForURL(u=>u.pathname==='/entregas/details'&&u.searchParams.get('id')==='fixture-stop');
+  await page.getByRole('button',{name:'Voltar',exact:true}).click();
+  await page.waitForURL(u=>u.pathname===customerUrl.pathname&&u.search===customerUrl.search);
+  await timeline.getByRole('button',{name:/Abrir ficha detalhada do pedido/}).waitFor();
+  await page.getByRole('button',{name:'Abrir Inteligência deste cliente'}).click();
+  await page.waitForURL(u=>u.pathname==='/clientes/inteligencia'&&u.searchParams.get('cliente')==='fixture-customer');
+  await page.getByRole('button',{name:'Voltar aos clientes'}).click();
+  await page.waitForURL(u=>u.pathname===customerUrl.pathname&&u.search===customerUrl.search);
+  await page.getByRole('button',{name:/Ver todos os pedidos de Cliente Laboratório/}).click();
+  await page.waitForURL(u=>u.pathname==='/entregas'&&u.searchParams.get('customer')==='fixture-customer'&&u.searchParams.get('allDates')==='1');
+  const editPage=await ctx.newPage();
+  try {
+    await editPage.goto(base+'/entregas/editar?id=fixture-stop',{waitUntil:'domcontentloaded',timeout:120000});
+    const editPhone=editPage.getByPlaceholder(/WhatsApp/).first();
+    await editPhone.waitFor();
+    const editOpt=editPage.getByRole('checkbox',{name:'Avisar pelo WhatsApp',exact:true});
+    await editOpt.waitFor();
+    assert.equal(await editOpt.count(),1,'edit has only one opt-in');
+    assert.equal(await editOpt.isChecked(),false,'editing an opted-out order does not silently activate notices');
+    await editOpt.check();
+    assert(await editOpt.isChecked(),'one selection authorizes current recipient on save');
+    await editPhone.fill('34999990001');
+    assert.equal(await editOpt.isChecked(),false,'changing existing phone invalidates old consent');
+    await editOpt.check();
+    assert(await editOpt.isChecked(),'new recipient can be explicitly authorized once');
+    await editPhone.fill('(55) 34999-92756');
+    assert.equal(await editOpt.count(),0,'invalid replacement cannot authorize');
+  }finally{await editPage.close();}
+  await page.goto(base+'/entregas/nova',{waitUntil:'domcontentloaded',timeout:120000});
+  await page.getByRole('heading',{name:'Cadastrar pedido'}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Abrir perfil'}).count(),0);
+  assert.equal(await page.locator('[data-dfl-form-compact-guide]').getAttribute('open'),null,'guide is compact by default');
+  assert.equal(await page.getByText('Novo pedido · conferência inteligente',{exact:true}).count(),0,'redundant banner removed');
+  assert.equal(await page.getByRole('navigation',{name:'Ir para uma etapa do formulário'}).isVisible(),false,'section pills not occupying form');
+  await page.locator('[data-dfl-form-compact-guide] summary').click();
+  await page.getByRole('navigation',{name:'Ir para uma etapa do formulário'}).waitFor();
+  await page.locator('[data-dfl-form-compact-guide] summary').click();
+  const ninetyPage=await ctx.newPage();
+  try {
+    await ninetyPage.goto(base+'/entregas/nova',{waitUntil:'domcontentloaded',timeout:120000});
+    await ninetyPage.getByRole('button',{name:'99Food',exact:true}).click();
+    await ninetyPage.getByRole('button',{name:'Usar sugestão',exact:true}).waitFor();
+    assert.equal(await ninetyPage.getByPlaceholder('Ex: 123456').inputValue(),'','suggestion never auto-fills');
+    await ninetyPage.getByRole('button',{name:'Usar sugestão',exact:true}).click();
+    assert.equal(await ninetyPage.getByPlaceholder('Ex: 123456').inputValue(),'123457');
+    await ninetyPage.screenshot({path:path.join(artifacts,'food99-suggestion-'+width+'.png'),fullPage:true});
+  }finally{await ninetyPage.close();}
+  const input=page.getByPlaceholder(/WhatsApp/).first();
+  await input.fill('(55) 34999-92756');
+  assert.equal((await input.inputValue()).replace(/\D/g,''),'553499992756','invalid DDD 55 overflow must stay visible');
+  assert.equal(await page.locator('[data-dfl-whatsapp-compact="true"]').count(),0,'invalid phone cannot show authorization');
+  await input.fill('+1 555 999 0000');
+  assert.equal(await input.inputValue(),'+1 555 999 0000','foreign prefix cannot be disguised');
+  assert.equal(await page.locator('[data-dfl-whatsapp-compact="true"]').count(),0);
+  await input.fill('3434999275');
+  assert.equal((await input.inputValue()).replace(/\D/g,''),'3434999275','landline remains 10 digits');
+  await input.fill('34999990000');
+  const before=(await input.inputValue()).replace(/\D/g,'');
+  assert.equal(before,'34999990000','phone must be retained immediately after typing');
+  const opt=page.getByRole('checkbox',{name:'Avisar pelo WhatsApp',exact:true});
+  await opt.waitFor();
+  assert.equal(await opt.count(),1,'single opt-in for a valid phone');
+  assert(await opt.isChecked(),'new order defaults to marked consent choice');
+  assert.equal(await page.getByRole('button',{name:'Confirmar autorização',exact:true}).count(),0,'no duplicate confirmation');
+  await page.getByRole('button',{name:'Salvar e autorizar avisos',exact:true}).waitFor();
+  await opt.uncheck();
+  await page.getByRole('button',{name:'Salvar entrega',exact:true}).waitFor();
+  assert.equal(await opt.isChecked(),false,'operator can turn off all notices');
+  await opt.check();
+  await page.getByRole('button',{name:'Salvar e autorizar avisos',exact:true}).waitFor();
+  const mode=page.getByRole('group',{name:/Modalidade do pedido ifood/});
+  await mode.getByRole('button',{name:'Retirada',exact:true}).click();
+  await opt.waitFor();assert(await opt.isChecked(),'marketplace pickup has individual consent');
+  await mode.getByRole('button',{name:'Parceira entrega',exact:true}).click();
+  assert.equal(await opt.count(),0,'external delivery cannot obtain manual consent');
+  await mode.getByRole('button',{name:'DFL entrega',exact:true}).click();
+  await opt.waitFor();assert(await opt.isChecked(),'return to own logistics restores draft choice');
+  await page.getByRole('button',{name:'Voltar aos pedidos'}).click();
+  await page.getByRole('dialog',{name:'Pedido não salvo'}).waitFor();
+  await page.getByRole('button',{name:'Continuar editando'}).click();
+  await page.getByRole('dialog',{name:'Pedido não salvo'}).waitFor({state:'hidden'});
+  assert.equal((await input.inputValue()).replace(/\D/g,''),before,'guard cancellation must preserve the phone');
+  await page.screenshot({path:path.join(artifacts,'form-'+width+'.png'),fullPage:true});
+  await page.getByRole('button',{name:'Voltar aos pedidos'}).click();
+  await page.getByRole('button',{name:'Descartar e sair'}).click();
+  await page.waitForURL(u=>u.pathname!=='/entregas/nova');
+  // Cover the other principal R85 destinations at both portrait widths.
+  for(const [url,title,file] of [
+    ['/loja','Minha Loja','store'],
+    ['/mais','Mais','more'],
+    ['/mais/preferencias','Preferências','preferences'],
+    ['/abastecimentos','Compras','purchases'],
+    ['/clientes/inteligencia?cliente=fixture-customer','Inteligência de Clientes','customer-intelligence'],
+    ['/motoboys/acerto?id=fixture-driver','Acerto do motoboy','settlement']
+  ]){
+    await page.goto(base+url,{waitUntil:'domcontentloaded',timeout:120000});
+    await page.getByRole('heading',{name:title,exact:true}).waitFor();
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Horizontal overflow on '+url);
+    await page.screenshot({path:path.join(artifacts,file+'-'+width+'.png'),fullPage:true});
+  }
+  const preview=page.getByRole('region',{name:'Prévia operacional do acerto'});
+  await preview.getByRole('button',{name:'Simular pendentes'}).click();
+  await preview.getByText('SIMULAÇÃO · NÃO RECEBIDO · NÃO QUITADO',{exact:true}).waitFor();
+  assert.equal(await preview.count(),1,'simulation replaces values in the same operational card');
+  assert(await page.getByRole('button',{name:'Desative a simulação para confirmar'}).isDisabled(),'simulated values cannot be settled');
+  await page.screenshot({path:path.join(artifacts,'settlement-simulation-'+width+'.png'),fullPage:true});
+  await preview.getByRole('button',{name:'Ver realizado'}).click();
+  await preview.getByText('Operação confirmada',{exact:true}).waitFor();
+  await page.goto(base+'/mais',{waitUntil:'domcontentloaded',timeout:120000});
+  const more=page.getByRole('main').last();
+  await page.getByRole('heading',{name:'Mais',exact:true}).waitFor();
+  assert.equal(await page.getByRole('button',{name:/Comunicação 360/}).count(),1,'one canonical communication entry');
+  assert.equal(await page.getByRole('button',{name:/Central de Mensageria/}).count(),1,'no duplicate technical destination');
+  await page.getByRole('button',{name:/Comunicação 360/}).click();
+  await page.getByRole('heading',{name:'Comunicação e avisos'}).waitFor();
+  const comm=page.getByRole('navigation',{name:'Áreas de comunicação e avisos'});
+  await comm.getByRole('button',{name:'Mensagens',exact:true}).click();
+  await page.getByRole('heading',{name:'Central de Mensageria',level:2}).waitFor();
+  assert.equal(await page.locator('h1').count(),1,'embedded messaging does not duplicate page title');
+  assert.equal(await page.getByRole('button',{name:'Voltar',exact:true}).count(),0,'one hub navigation header');
+  await page.screenshot({path:path.join(artifacts,'communication-'+width+'.png'),fullPage:true});
+  await comm.getByRole('button',{name:'Acompanhar',exact:true}).click();
+  await page.getByRole('heading',{name:'Acompanhamento',level:2}).waitFor();
+  assert.equal(await page.locator('h1').count(),1,'embedded tracking does not duplicate page title');
+  assert.equal(await page.getByRole('button',{name:'Voltar',exact:true}).count(),0);
+  await page.screenshot({path:path.join(artifacts,'tracking-'+width+'.png'),fullPage:true});
+  await page.getByRole('button',{name:'Voltar para Mais',exact:true}).click();
+  await page.waitForURL(u=>u.pathname==='/mais');
+  await page.getByRole('button',{name:/Inteligência de clientes/}).click();
+  await page.getByRole('heading',{name:'DFL Intelligence'}).waitFor();
+  await page.getByRole('button',{name:'Operação',exact:true}).click();
+  const radar=page.getByRole('button',{name:/Radar operacional · análises avançadas/});
+  await radar.click();
+  assert.equal(await radar.getAttribute('aria-expanded'),'true','legacy radar is accessible, not hidden');
+  await page.screenshot({path:path.join(artifacts,'intelligence-radar-'+width+'.png'),fullPage:true});
+  await page.goto(base+'/estoque/fornecedores',{waitUntil:'domcontentloaded',timeout:120000});
+  await page.getByRole('heading',{name:'Fornecedores'}).waitFor();
+  await page.getByRole('button',{name:'Editar Padaria Laboratório'}).click();
+  const supplierEditor=page.getByRole('dialog',{name:'Editar fornecedor'});
+  const supplierProfile=supplierEditor.locator('details').filter({hasText:'Ícone e cor do perfil'});
+  await supplierProfile.locator('summary').click();
+  await supplierProfile.getByRole('button',{name:'Padaria',exact:true}).click();
+  await supplierProfile.getByRole('button',{name:'Violeta',exact:true}).click();
+  await supplierProfile.locator('[data-profile-icon="wheat"][data-profile-tone="violet"]').waitFor();
+  const addressInput=supplierEditor.getByPlaceholder('Ex: Major Gote, 123');
+  await addressInput.fill('Rua Laboratório, 1 - Bairro Antigo');
+  const mapInput=supplierEditor.getByRole('textbox',{name:'Link do Maps do fornecedor'});
+  await mapInput.fill('https://www.google.com/maps?q=-18.123,-46.123');
+  await addressInput.fill('Rua Laboratório, 1 - Bairro Novo');
+  assert.match(await mapInput.inputValue(),/q=-18.123,-46.123/,'same destination pin survives neighborhood correction');
+  await addressInput.fill('Rua Laboratório, 2 - Bairro Novo');
+  assert.equal(await mapInput.inputValue(),'','different house number clears previous pin');
+  await page.screenshot({path:path.join(artifacts,'supplier-profile-'+width+'.png'),fullPage:true});
+  await supplierEditor.getByRole('button',{name:'Fechar formulário'}).click();
+  await page.goto(base+'/equipe',{waitUntil:'domcontentloaded',timeout:120000});
+  await page.getByRole('heading',{name:'Equipe',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Editar Comprador Laboratório'}).click();
+  const teamProfile=page.locator('details').filter({hasText:'Ícone e cor do perfil'});
+  await teamProfile.locator('summary').click();
+  await teamProfile.getByRole('button',{name:'Grupo',exact:true}).click();
+  await teamProfile.getByRole('button',{name:'Azul',exact:true}).click();
+  await teamProfile.locator('[data-profile-icon="users"][data-profile-tone="sky"]').waitFor();
+  await page.screenshot({path:path.join(artifacts,'team-profile-'+width+'.png'),fullPage:true});
+  await page.goto(base+'/rotas/nova',{waitUntil:'domcontentloaded',timeout:120000});
+  await page.getByRole('heading',{name:'Abrir rota operacional'}).waitFor();
+  const assembler=page.getByRole('button',{name:/Não informado.*Vínculo com a equipe/});
+  await assembler.click();
+  await page.getByRole('heading',{name:'Quem montou esta rota?'}).waitFor();
+  await page.getByRole('button',{name:/Comprador Laboratório/}).click();
+  const selectedAssembler=page.getByRole('button',{name:/Comprador Laboratório.*Vínculo com a equipe/});
+  await selectedAssembler.waitFor();
+  await selectedAssembler.click();
+  await page.getByRole('button',{name:'Sem responsável informado'}).click();
+  await assembler.waitFor();
+  await page.screenshot({path:path.join(artifacts,'route-assembly-'+width+'.png'),fullPage:true});
+  await page.evaluate(()=>sessionStorage.setItem('r85:collection-fixture','1'));
+  await page.goto(base+'/motoboys/acerto?id=fixture-collector',{waitUntil:'domcontentloaded',timeout:120000});
+  await page.getByRole('heading',{name:'Acerto do motoboy'}).waitFor();
+  await page.getByText('Coletas pendentes · 1',{exact:true}).waitFor();
+  assert(await page.getByRole('button',{name:'Confirmar acerto',exact:true}).isDisabled(),'pending collection prevents closing even with a fixed fee');
+  await page.getByRole('button',{name:'Padaria Laboratório',exact:true}).click();
+  await page.waitForURL(u=>u.pathname==='/abastecimentos/detalhes'&&u.searchParams.get('id')==='fixture-collection');
+  await page.getByRole('heading',{name:'Destino da coleta'}).waitFor();
+  const maps=page.getByRole('link',{name:/Conferir no Maps/});
+  assert.match(await maps.getAttribute('href'),/-18\.123/,'navigation uses current supplier location');
+  await page.screenshot({path:path.join(artifacts,'collection-destination-'+width+'.png'),fullPage:true});
+  await page.getByRole('button',{name:'Padaria Laboratório',exact:true}).click();
+  await page.waitForURL(u=>u.pathname==='/estoque/fornecedores'&&u.searchParams.get('id')==='fixture-bakery');
+  await page.getByText('Fornecedor vinculado à compra',{exact:false}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Editar Padaria Laboratório'}).count(),1,'exact supplier selected by ID');
+  await page.getByRole('button',{name:'Voltar',exact:true}).click();
+  await page.waitForURL(u=>u.pathname==='/abastecimentos/detalhes'&&u.searchParams.get('id')==='fixture-collection');
+  await page.getByRole('button',{name:'Voltar',exact:true}).click();
+  await page.waitForURL(u=>u.pathname==='/motoboys/acerto'&&u.searchParams.get('id')==='fixture-collector');
+  await page.getByText('Coletas pendentes · 1',{exact:true}).waitFor();
+  await page.screenshot({path:path.join(artifacts,'collection-settlement-guard-'+width+'.png'),fullPage:true});
+  // Safe-area regression: inject measured-style nonzero insets, without pretending Chromium is Android hardware.
+  const safePage=await ctx.newPage();
+  try{
+    await safePage.addInitScript(()=>{
+      document.addEventListener('DOMContentLoaded',()=>{
+        document.documentElement.dataset.dflPlatform='android';
+        document.documentElement.style.setProperty('--dfl-native-statusbar-fallback','48px');
+        document.documentElement.style.setProperty('--dfl-safe-bottom','28px');
+      },{once:true});
+    });
+    await safePage.goto(base+'/abastecimentos',{waitUntil:'domcontentloaded',timeout:120000});
+    await safePage.getByRole('heading',{name:'Compras',exact:true}).waitFor();
+    const measure=()=>safePage.evaluate(()=>{
+      const main=document.querySelector('.dfl-main');
+      const nav=document.querySelector('nav[data-dfl-bottom-nav]');
+      const header=document.querySelector('header.safe-top');
+      return {main:parseFloat(getComputedStyle(main).paddingBottom),nav:nav?parseFloat(getComputedStyle(nav).paddingBottom):null,top:header?parseFloat(getComputedStyle(header).paddingTop):null,overflow:document.documentElement.scrollWidth-innerWidth};
+    });
+    const purchases=await measure();
+    assert.equal(purchases.nav,32,'navigation keeps gesture inset plus 4px');
+    assert(purchases.top>=48,'header respects Android fallback');
+    assert(purchases.main>100&&purchases.main<145,'one bottom nav reservation');
+    assert(purchases.overflow<=1);
+    await safePage.screenshot({path:path.join(artifacts,'safe-area-purchases-'+width+'.png')});
+    await safePage.goto(base+'/motoboys/acerto?id=fixture-driver',{waitUntil:'domcontentloaded',timeout:120000});
+    await safePage.getByRole('heading',{name:'Acerto do motoboy'}).waitFor();
+    assert.deepEqual(await measure(),purchases,'same shell spacing on settlement and purchases');
+    assert.equal(await safePage.locator('.dfl-main > div').first().evaluate(el=>getComputedStyle(el).paddingBottom),'0px','settlement does not duplicate global footer');
+    await safePage.goto(base+'/entregas/nova',{waitUntil:'domcontentloaded',timeout:120000});
+    await safePage.getByRole('heading',{name:'Cadastrar pedido'}).waitFor();
+    const focused=await measure();
+    assert.equal(focused.nav,null,'focused form has no global navigation');
+    assert.equal(focused.main,52,'focused form reserves only inset and 24px');
+    assert.equal(await safePage.locator('[data-dfl-r78-form="new"]').evaluate(el=>getComputedStyle(el).paddingBottom),'0px','focused form does not duplicate bottom padding');
+    await safePage.setViewportSize({width,height:480});
+    const submit=safePage.locator('form button[type=submit]').last();
+    await submit.scrollIntoViewIfNeeded();
+    assert(await submit.isVisible(),'save remains visible on reduced viewport');
+    await safePage.screenshot({path:path.join(artifacts,'safe-area-focused-'+width+'.png')});
+    console.log('R85_SAFE_AREA_PASS width='+width+' '+JSON.stringify({purchases,focused,keyboardViewport:480}));
+  }finally{await safePage.close();}
+  // Real browser exports: actual PNG downloads, actual canvas drawing, no share or remote writes.
+  const exportPage=await ctx.newPage();
+  try{
+    await exportPage.addInitScript(()=>{
+      sessionStorage.setItem('r85:export-fixture','1');
+      Object.defineProperty(navigator,'share',{value:undefined,configurable:true});
+      window.__r85CanvasText=[];
+      const original=CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText=function(text,...args){window.__r85CanvasText.push(String(text));return original.call(this,text,...args);};
+    });
+    await exportPage.goto(base+'/motoboys/acerto?id=export-driver',{waitUntil:'domcontentloaded',timeout:120000});
+    await exportPage.getByRole('heading',{name:'Acerto do motoboy'}).waitFor();
+    // The current UI uses a numeric KPI, not the old narrative phrase.
+    // Check the actual realized count and the financial basis before export.
+    const counts=exportPage.getByLabel('Pedidos atendidos e paradas remuneradas',{exact:true});
+    await counts.getByText('Pedidos atendidos',{exact:true}).waitFor();
+    const orderCard=counts.getByText('Pedidos atendidos',{exact:true}).locator('xpath=..');
+    await orderCard.getByText('35',{exact:true}).waitFor();
+    await exportPage.getByText(/1 rotas · \d+ paradas · 35 pedidos/).waitFor();
+    console.log('R85_EXPORT_FIXTURE_PASS width='+width+' '+await counts.innerText());
+    const pngs=[];
+    const capture=download=>{pngs.push(download);};
+    exportPage.on('download',capture);
+    async function exportMode(label,expected,suffix){
+      pngs.length=0;
+      await exportPage.evaluate(()=>{window.__r85CanvasText=[];});
+      await exportPage.getByRole('button',{name:label,exact:true}).click();
+      await exportPage.getByRole('button',{name:label,exact:true}).waitFor();
+      for(let i=0;i<80&&pngs.length<expected;i++)await new Promise(resolve=>setTimeout(resolve,250));
+      assert.equal(pngs.length,expected,'number of actually downloaded PNGs for '+suffix);
+      for(let i=0;i<pngs.length;i++){
+        const download=pngs[i];
+        const filename=download.suggestedFilename();
+        assert(filename.includes(suffix)&&filename.endsWith('.png'),'file is named for export mode');
+        const destination=path.join(artifacts,'export-'+width+'-'+filename);
+        await download.saveAs(destination);
+        const bytes=fs.readFileSync(destination);
+        assert.equal(bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a','real PNG header');
+        assert.equal(bytes.readUInt32BE(16),1080,'canvas width');
+        const height=bytes.readUInt32BE(20);
+        assert(suffix==='resumido'?height===1490:height>1490&&height<4000,'bounded canvas height');
+        assert(bytes.length>10000,'rendered PNG is not empty');
+      }
+      return exportPage.evaluate(()=>window.__r85CanvasText);
+    }
+    const summary=await exportMode('Imagem resumida',1,'resumido');
+    assert(summary.includes('35')&&summary.includes('R$ 100,00'),'summary draws real totals');
+    const details=await exportMode('Imagem detalhada',2,'detalhado');
+    for(let i=1;i<=35;i++){
+      const id='EX'+String(i).padStart(6,'0');
+      assert(details.some(line=>line.includes(id)),'order '+id+' rendered in detailed pages');
+    }
+    assert(details.some(line=>line.includes('PÁGINA 1 DE 2'))&&details.some(line=>line.includes('PÁGINA 2 DE 2')),'multipage labels');
+    assert(!details.some(line=>line.includes('linhas omitidas')),'no omitted rows');
+    await exportPage.screenshot({path:path.join(artifacts,'settlement-export-ui-'+width+'.png'),fullPage:true});
+    console.log('R85_EXPORT_PASS width='+width+' summary=1 detailed=2 all_35_orders_rendered=true');
+  }finally{await exportPage.close();}
+  await ctx.close();
+  console.log('R85_BROWSER_PASS width='+width+' Home commercial labels and return, filtered driver shortcuts, route card and return, stock compact panels, real filter drawer, supplier identity, physical stock, customer relational link, focused form and draft guard');
+ }
+}finally{if(browser)await browser.close();server.kill('SIGTERM');fs.writeFileSync(path.join(artifacts,'next.log'),log);}
+})().catch(e=>{console.error(e);process.exitCode=1;});

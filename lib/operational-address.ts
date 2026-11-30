@@ -299,3 +299,19 @@ export function compactAddressForCard(
   // Bairro do cadastro so vale quando nao existe snapshot proprio da entrega.
   return canonicalizeOperationalAddress(best, deliveryAddress?.trim() ? undefined : neighborhood).address;
 }
+
+/** Preserve a verified pin only for a correction after the same explicit street/number.
+ * Ambiguous or incomplete destination changes must invalidate the previous pin. */
+export function sameAddressPinAnchor(previous: string, next: string): boolean {
+  const a=compactWhitespace(previous), b=compactWhitespace(next);
+  if(!a||!b)return false;
+  if(normalizeToken(a)===normalizeToken(b))return true;
+  const anchor=(value:string)=>{
+    const street=value.split(/\s+-\s+/)[0].trim();
+    if(!STREET_PREFIX.test(street)||!hasHouseNumber(street))return '';
+    const match=street.match(/^([^,]+),\s*(\d{1,5}[A-Za-z]?)(?=\s*(?:$|,))/);
+    return match?normalizeToken(match[1])+'|'+match[2].toLowerCase():'';
+  };
+  const left=anchor(a),right=anchor(b);
+  return Boolean(left&&left===right);
+}

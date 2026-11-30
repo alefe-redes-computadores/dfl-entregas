@@ -4,7 +4,7 @@ const c=[
 ['autor da saída',t.includes('started_by_uid?: string')&&t.includes('started_by_name?: string')],
 ['início notifica',n.includes('notifyRouteStarted')&&s.includes('notifyRouteStarted(')],
 ['motoboy != executor',s.includes('startedByName')&&s.includes('current.motoboy_name')],
-['lembrete 60 min',n.includes('60 * 60_000')&&n.includes('Rota aberta há bastante tempo')],
+['lembrete 60 min',n.includes('routeReminderMinutes(settings?.routeDurationReminderMinutes,60)')&&n.includes('minutes*60_000')&&n.includes('Rota aberta há bastante tempo')],
 ['lembrete sobrevive reload',o.includes('scheduleRouteDurationReminder')],
 ['finalizar cancela lembrete',s.includes('cancelRouteDurationReminder(routeId)')],
 ['fim inclui duração',n.includes('routeDurationText(details.startedAt')],

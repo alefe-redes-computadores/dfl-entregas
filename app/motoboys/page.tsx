@@ -1,5 +1,8 @@
 // DFL V111 R51 — cards leves; histórico completo e autoridade de vínculo preservados.
 'use client';
+import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
+
+import { ProfileAvatar } from '@/components/customers/ProfileAvatar';
 
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -54,9 +57,9 @@ export default function MotoboysPage() {
     <div className="flex flex-col gap-2.5">
       {filtered.map(({motoboy, routeCount, completed}) =>
         <div key={motoboy.id} className="overflow-hidden rounded-[20px] border border-zinc-800/90 bg-zinc-900/50">
-        <button type="button" onClick={() => router.push(`/motoboys/details?id=${encodeURIComponent(motoboy.id)}`)} className="w-full p-3.5 text-left transition-transform active:scale-[.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400">
+        <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/details?id=${encodeURIComponent(motoboy.id)}`,true))} className="w-full p-3.5 text-left transition-transform active:scale-[.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400">
           <div className="flex items-center gap-3">
-            <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${motoboy.active ? 'bg-emerald-500/10 text-emerald-400' : 'bg-zinc-800 text-zinc-500'}`}><Bike size={19} /></div>
+            <ProfileAvatar value={motoboy.avatar} fallbackIcon="bike" inactive={!motoboy.active} className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl"/>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5">
                 <p className={`max-w-full truncate text-sm font-bold ${motoboy.active ? 'text-zinc-100' : 'text-zinc-400'}`}>{motoboy.name}</p>
@@ -73,8 +76,8 @@ export default function MotoboysPage() {
           </div>
         </button>
         {isOwner && <nav aria-label={`Ações de ${motoboy.name}`} className="grid grid-cols-2 gap-2 border-t border-zinc-800/75 p-2">
-          <button type="button" onClick={()=>router.push(`/motoboys/details?id=${encodeURIComponent(motoboy.id)}`)} className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-950/65 text-[11px] font-black text-zinc-200"><UserRound size={15}/> Ver perfil</button>
-          <button type="button" onClick={()=>router.push(`/motoboys/acerto?id=${encodeURIComponent(motoboy.id)}&date=${encodeURIComponent(dateKey)}`)} className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-amber-500/25 bg-amber-500/[.06] text-[11px] font-black text-amber-200"><Wallet size={15}/> Simular acerto</button>
+          <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(`/motoboys/details?id=${encodeURIComponent(motoboy.id)}`,true))} className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-950/65 text-[11px] font-black text-zinc-200"><UserRound size={15}/> Ver perfil</button>
+          <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(`/motoboys/acerto?id=${encodeURIComponent(motoboy.id)}&date=${encodeURIComponent(dateKey)}`,true))} className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-amber-500/25 bg-amber-500/[.06] text-[11px] font-black text-amber-200"><Wallet size={15}/> Simular acerto</button>
         </nav>}
         </div>)}
       {filtered.length === 0 && <div className="dfl-empty"><Bike className="mx-auto text-zinc-700" /><p className="mt-3 text-sm text-zinc-500">Nenhum entregador encontrado.</p></div>}

@@ -1,6 +1,8 @@
 // app/rotas/page.tsx
 'use client';
 
+import { StockPickupRoutes } from '@/components/stock-supplies/StockPickupRoutes';
+import { pickupRouteProjection } from '@/lib/operation/stock-freight';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { datedOperationKey, datedOperationHref } from '@/lib/operation/dated-operation-navigation';
@@ -61,6 +63,7 @@ export default function RoutesPage() {
   const [calendarMonth, setCalendarMonth] = useState(() => operationalDateFromKey(initialDateKey));
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [filter, setFilter] = useState<Filter>(() => { const initial = searchParams.get('filter'); return initial === 'montando' || initial === 'pronta-saida' || initial === 'na-rua' || initial === 'prontas' || initial === 'finalizadas' ? initial : 'todas'; });
+  const stockSupplies=useAppStore(state=>state.stockSupplies);
   const [query, setQuery] = useState(() => searchParams.get('q')?.slice(0, 110) || '');
   const [visibleLimit, setVisibleLimit] = useState(OPERATION_FIRST_BATCH);
   useEffect(() => { setVisibleLimit(OPERATION_FIRST_BATCH); }, [selectedDate, filter, query]);
@@ -85,6 +88,8 @@ export default function RoutesPage() {
   }), [routes, selectedDate]);
 
   const searchTerm = useMemo(() => query.trim().toLocaleLowerCase('pt-BR'), [query]);
+
+  const pickupRows=useMemo(()=>stockSupplies.map(pickupRouteProjection).filter((row):row is NonNullable<typeof row>=>Boolean(row&&row.date===selectedDate&&(filter==='todas'||(filter==='montando'&&!row.received)||(filter==='finalizadas'&&row.received))&&(!searchTerm||matchesOperationSearch(`${row.label} ${row.supplier} ${row.motoboyName}`,searchTerm)))),[stockSupplies,selectedDate,filter,searchTerm]);
 
   const searchedDayRoutes = useMemo(() => dayRoutes.filter(route =>
     !searchTerm || `${route.name} ${route.motoboy_name}`.toLocaleLowerCase('pt-BR').includes(searchTerm) || matchesOperationSearch(`${route.name} ${route.motoboy_name || ''}`, searchTerm)
@@ -333,7 +338,8 @@ export default function RoutesPage() {
           Mostrar mais {Math.min(OPERATION_BATCH, rows.length - renderedRows.length)} rotas · {renderedRows.length} de {rows.length}
         </button>
       )}
-      {rows.length === 0 && (
+      <StockPickupRoutes rows={pickupRows}/>
+      {rows.length === 0 && pickupRows.length===0 && (
         <div className="dfl-empty">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-zinc-900 text-zinc-700">
             <MapPin size={22}/>

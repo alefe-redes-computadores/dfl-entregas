@@ -63,7 +63,7 @@ ok(!store.includes('notifyRouteReady'),'no new message trigger');
 ok(ui.includes('Marcar rota pronta para sair'),'details action');
 ok(ui.includes('Reconfirmar rota pronta'),'details recheck');
 ok(ui.includes('Voltar para montagem'),'details undo');
-ok(home.includes('Marcar rota pronta'),'home action');
+ok(home.includes('Conferir saída')&&home.includes('Reconferir saída')&&home.includes('handleDepartureReady(!departureReady)'),'home action: mesmo contrato de conferência, não pronto comercial');
 ok(home.includes('Conferência precisa ser refeita'),'home stale state');
 ok(listing.includes("'pronta-saida'"),'distinct filter for ready-to-depart');
 ok(listing.includes('Para finalizar'),'existing finish-ready status still distinct');

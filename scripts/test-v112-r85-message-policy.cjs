@@ -12,7 +12,7 @@ const wa=read('lib/whatsapp.ts'), route=read('components/home/RouteAccordion.tsx
 ok(wa.includes("export const IFOOD_DRIVER_CONFIRMATION_URL = 'https://confirmacao-entrega-propria.ifood.com.br/'"),'URL oficial unica');
 ok(wa.includes("ifoodConfirmationMode: 'store' | 'motoboy' = 'store'"),'modo legado loja por padrao');
 ok((route.match(/generateRouteMessages\(route, pendingDeliveries, storeAddr, getCustomerById, getPreviousRoute\(\), ifoodConfirmationMode, messageDetailMode\)/g)||[]).length===3,'tres chamadas usam configuracao nova');
-ok(route.includes('motoboys.find((m) => m.id === route.motoboy_id)'),'autoridade pelo ID de motoboy');
+ok(route.includes('route.motoboy_id?motoboys.find(m=>m.id===route.motoboy_id):legacyMotoboys.length===1?legacyMotoboys[0]:undefined'),'autoridade pelo ID de motoboy');
 ok(route.includes('ifoodConfirmationMode={ifoodConfirmationMode}')&&route.includes('stops: stopPoints,\n      }, ifoodConfirmationMode, messageDetailMode)'),'checklist e imagem por motoboy');
 ok(card.includes('delivery.order_index + 1 : undefined, ifoodConfirmationMode, messageDetailMode)'),'copiar cada parada com modo atual');
 ok(check.includes('driverConfirmsIfood')&&check.includes('target="_blank" rel="noopener noreferrer"'),'checklist tela tem portal seguro e condicional');

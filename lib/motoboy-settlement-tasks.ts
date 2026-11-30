@@ -1,4 +1,4 @@
-import type { Delivery, Motoboy, OperationalExpense, Route } from '@/types';
+import type { Delivery, Motoboy, OperationalExpense, Route,MotoboyAdjustment,StockSupply } from '@/types';
 import {
   operationalDateKey,
   routeBelongsToMotoboy,
@@ -13,6 +13,8 @@ export function buildPendingMotoboySettlements(input:{
   deliveries:Delivery[];
   expenses:OperationalExpense[];
   dateKey?:string;
+  adjustments?:MotoboyAdjustment[];
+  stockSupplies?:StockSupply[];
 }){
   const date=input.dateKey||operationalDateKey(new Date());
   // O fechamento operacional e o acerto devem usar a mesma autoridade:
@@ -27,12 +29,14 @@ export function buildPendingMotoboySettlements(input:{
   return input.motoboys
     .filter((motoboy)=>motoboy.active && !isInternalOperationalMotoboy(motoboy) && motoboy.settlement_required !== false)
     .flatMap((motoboy)=>{
+      if(input.stockSupplies?.some(s=>s.freight_kind==='motoboy'&&s.freight_motoboy_id===motoboy.id&&!s.freight_posted_at&&operationalDateKey(s.occurred_at)===date))return [];
       const linkedRoutes=dayRoutes.filter((route)=>routeBelongsToMotoboy(route,motoboy));
-      if(!linkedRoutes.length||linkedRoutes.some((route)=>route.status!=='fechada'))return [];
+      const hasFreight=Boolean(input.adjustments?.some(a=>a.motoboy_id===motoboy.id&&a.operational_date===date&&a.status==='pending'&&a.stock_supply_id));
+      if((!linkedRoutes.length&&!hasFreight)||linkedRoutes.some((route)=>route.status!=='fechada'))return [];
       const dayDeliveries=linkedRoutes.flatMap((route)=>activeByRoute.get(route.id)||[]);
       // Apenas cancelamentos não geram acerto automático. É necessária
       // pelo menos uma entrega real, e todas devem estar concluídas.
-      if(!dayDeliveries.length||dayDeliveries.some((delivery)=>!delivery.completed))return [];
+      if((!dayDeliveries.length&&!hasFreight)||dayDeliveries.some((delivery)=>!delivery.completed))return [];
       const sourceId=`motoboy:${motoboy.id}:${date}`;
       if(settledSources.has(sourceId))return [];
       return [{motoboy,date,routes:linkedRoutes.length,deliveries:dayDeliveries.length,sourceId}];

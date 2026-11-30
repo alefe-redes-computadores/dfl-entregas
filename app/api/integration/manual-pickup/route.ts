@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { adminAuth } from '@/lib/integration/server/admin';
 import { isSuperadminUid } from '@/lib/access/roles';
 import { notifyManualPickup } from '@/lib/integration/server/manualPickup';
+import { sendManualTrackingInitial } from '@/lib/tracking/manualTrackingAuto';
 
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
@@ -20,9 +21,11 @@ export async function OPTIONS(req:NextRequest){
 export async function POST(req:NextRequest){
   const bearer=req.headers.get('authorization')||'';
   if(!bearer.startsWith('Bearer '))return result(req,{ok:false,error:'Unauthorized'},401);
+  let ownerUid='';
   try{
     const user=await adminAuth.verifyIdToken(bearer.slice(7),true);
     if(!isSuperadminUid(user.uid))return result(req,{ok:false,error:'Forbidden'},403);
+    ownerUid=user.uid;
   }catch{return result(req,{ok:false,error:'Unauthorized'},401);}
   if(process.env.DFL_MANUAL_PICKUP_ENABLED!=='true')return result(req,{ok:true,status:'off',reason:'pickup_disabled'});
   let body:Record<string,unknown>;
@@ -32,11 +35,15 @@ export async function POST(req:NextRequest){
     if(!parsed||Array.isArray(parsed)||typeof parsed!=='object')throw new Error('invalid');
     body=parsed as Record<string,unknown>;
   }catch{return result(req,{ok:false,error:'Invalid JSON'},400);}
-  if((body.action!=='created'&&body.action!=='ready')||
+  if((body.action!=='created'&&body.action!=='preparing'&&body.action!=='ready'&&body.action!=='completed')||
      typeof body.deliveryId!=='string'||!/^[A-Za-z0-9-]{16,125}$/.test(body.deliveryId))
     return result(req,{ok:false,error:'Invalid action or delivery'},422);
   try{
     const output=await notifyManualPickup(body.deliveryId,body.action);
-    return result(req,{ok:output.status!=='failed',...output},output.status==='failed'?503:200);
+    // Initial link only after a new accepted creation; never on ready or replay.
+    const tracking=body.action==='created' && output.status==='queued'
+      ? await sendManualTrackingInitial(body.deliveryId,ownerUid).catch(()=>({status:'review_required' as const}))
+      : null;
+    return result(req,{ok:output.status!=='failed',...output,...(tracking?{tracking_status:tracking.status}:{})},output.status==='failed'?503:200);
   }catch{return result(req,{ok:false,status:'failed',reason:'server_error'},503);}
 }

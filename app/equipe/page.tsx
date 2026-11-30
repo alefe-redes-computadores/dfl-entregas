@@ -19,6 +19,8 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { useAppStore } from '@/store/useAppStore';
 import { matchesOperationSearch } from '@/lib/operation/searchR99';
 import type { TeamMember, TeamMemberRole } from '@/types';
+import { ProfileAvatar, ProfileAvatarPicker } from '@/components/customers/ProfileAvatar';
+import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import { PremiumChoicePicker } from '@/components/ui/PremiumChoicePicker';
 
 const roles: Array<[TeamMemberRole, string]> = [
@@ -35,6 +37,7 @@ const empty = {
   phone: '',
   observation: '',
   role: 'compras' as TeamMemberRole,
+  avatar:'',
 };
 
 const normalize = (value: string) =>
@@ -46,6 +49,7 @@ const normalize = (value: string) =>
 export default function TeamPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const selectedMemberId=searchParams.get('id');
   const members = useAppStore((state) => state.teamMembers);
   const motoboys = useAppStore((state) => state.motoboys);
   const add = useAppStore((state) => state.addTeamMember);
@@ -76,13 +80,14 @@ export default function TeamPage() {
   const filteredMembers = useMemo(() => {
     const term = normalize(query.trim());
     return [...members]
-      .filter((member) => !term || matchesOperationSearch([member.name, member.phone || '', roles.find(([role]) => role === member.role)?.[1] || member.role].join(' '), term))
+      .filter((member) => !selectedMemberId||member.id===selectedMemberId)
+      .filter((member) => selectedMemberId || !term || matchesOperationSearch([member.name, member.phone || '', roles.find(([role]) => role === member.role)?.[1] || member.role].join(' '), term))
       .sort(
         (a, b) =>
           Number(b.active) - Number(a.active) ||
           a.name.localeCompare(b.name, 'pt-BR'),
       );
-  }, [members, query]);
+  }, [members, query,selectedMemberId]);
 
   const filteredMotoboys = useMemo(() => {
     const term = normalize(query.trim());
@@ -123,6 +128,7 @@ export default function TeamPage() {
       phone: member.phone || '',
       observation: member.observation || '',
       role: member.role,
+      avatar:member.avatar||'',
     });
     setEditing(member);
   };
@@ -143,6 +149,7 @@ export default function TeamPage() {
           phone: form.phone.trim() || undefined,
           observation: form.observation.trim() || undefined,
           role: form.role,
+          avatar:form.avatar,
         });
         toast.success('Integrante atualizado.');
       } else {
@@ -153,6 +160,7 @@ export default function TeamPage() {
           phone: form.phone.trim() || undefined,
           observation: form.observation.trim() || undefined,
           role: form.role,
+          avatar:form.avatar,
           active: true,
           created_at: now,
           updated_at: now,
@@ -194,7 +202,7 @@ export default function TeamPage() {
     <div className="dfl-page gap-4">
       <PageHeader
         title="Equipe"
-        subtitle="Pessoas da loja e entregadores"
+        subtitle={selectedMemberId?'Integrante vinculado à operação':'Pessoas da loja e entregadores'}
         to="/loja"
       />
 
@@ -252,9 +260,7 @@ export default function TeamPage() {
               }`}
             >
               <div className="flex items-center gap-3">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet-500/10 font-black text-violet-400">
-                  {member.name.charAt(0).toUpperCase()}
-                </span>
+                <ProfileAvatar value={member.avatar} fallbackTone="violet" inactive={!member.active}/>
 
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-black text-zinc-100">
@@ -283,6 +289,7 @@ export default function TeamPage() {
                 <button
                   type="button"
                   onClick={() => openEdit(member)}
+                  aria-label={`Editar ${member.name}`}
                   className="flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-800 text-zinc-400"
                 >
                   <Edit3 size={14} />
@@ -321,19 +328,11 @@ export default function TeamPage() {
               }`}
             >
               <div className="flex items-center gap-3">
-                <div
-                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                    motoboy.active
-                      ? 'bg-sky-500/10 text-sky-400'
-                      : 'bg-zinc-800 text-zinc-600'
-                  }`}
-                >
-                  <Bike size={18} />
-                </div>
+                <ProfileAvatar value={motoboy.avatar} fallbackIcon="bike" fallbackTone="sky" inactive={!motoboy.active}/>
 
                 <button
                   type="button"
-                  onClick={() => router.push(`/motoboys/details?id=${motoboy.id}`)}
+                  onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/details?id=${motoboy.id}`,true))}
                   className="min-w-0 flex-1 text-left"
                 >
                   <div className="flex items-center gap-2">
@@ -365,7 +364,7 @@ export default function TeamPage() {
 
                 <button
                   type="button"
-                  onClick={() => router.push(`/motoboys/details?id=${motoboy.id}`)}
+                  onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/details?id=${motoboy.id}`,true))}
                   className="flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-800 text-zinc-500"
                 >
                   <ChevronRight size={15} />
@@ -411,7 +410,7 @@ export default function TeamPage() {
           onClick={() => !busy && setEditing(undefined)}
         >
           <section
-            className="w-full max-w-md rounded-[30px] border border-zinc-800 bg-zinc-950 p-5"
+            className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-[30px] border border-zinc-800 bg-zinc-950 p-5"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-center justify-between">
@@ -452,6 +451,7 @@ export default function TeamPage() {
                 onChange={value => setForm(previous => ({...previous, role:value as TeamMemberRole}))}
                 options={roles.map(([value,label])=>({value,label}))} />
 
+              <ProfileAvatarPicker value={form.avatar} fallbackTone="violet" onChange={avatar=>setForm(v=>({...v,avatar}))}/>
               <textarea
                 rows={3}
                 value={form.observation}

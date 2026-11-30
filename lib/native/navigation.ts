@@ -6,8 +6,56 @@ function normalizePath(pathname: string) {
 }
 
 function safeInternalPath(value: string | null) {
-  if (!value || !value.startsWith('/') || value.startsWith('//')) return null;
-  return value;
+  if (!value || value.length > 2048 || !value.startsWith('/') || value.startsWith('//') || /[\\\x00-\x1f\x7f]/.test(value)) return null;
+  try {
+    const url = new URL(value, 'https://dfl.invalid');
+    if (url.origin !== 'https://dfl.invalid' || url.hash) return null;
+    if (!/^\/(?:$|(?:loja|entregas|rotas|clientes|motoboys|abastecimentos|estoque|despesas|equipe|mais|relatorios|confirmacoes|confirmar|site-admin)(?:\/|$))/.test(url.pathname)) return null;
+    return url.pathname + url.search;
+  } catch { return null; }
+}
+
+/** Origem explícita e interna; o pai canônico permanece como fallback. */
+export function operationalBackTarget(pathname: string, search = ''): string | null {
+  const params = new URLSearchParams(search);
+  const target = safeInternalPath(params.get('returnTo'));
+  if (!target) return null;
+  const url = new URL(target, 'https://dfl.invalid');
+  if (normalizePath(url.pathname) === normalizePath(pathname) &&
+      url.searchParams.get('id') === params.get('id')) return null;
+  return target;
+}
+
+/** Preserva apenas contexto operacional, sem texto livre ou credenciais. */
+export function withOperationalReturnTo(href: string, origin: string): string {
+  const target = safeInternalPath(href);
+  const source = safeInternalPath(origin);
+  if (!target || !source) return href;
+  const url = new URL(target, 'https://dfl.invalid');
+  const from = new URL(source, 'https://dfl.invalid');
+  const keep = new Set(['id', 'date', 'customer', 'allDates', 'customerMetrics', 'status', 'payment', 'aba', 'tab', 'cliente', 'returnTo']);
+  const clean = new URLSearchParams();
+  from.searchParams.forEach((value, key) => {
+    if (keep.has(key) && (key !== 'returnTo' || safeInternalPath(value))) clean.set(key, value);
+  });
+  const query = clean.toString();
+  const context = from.pathname + (query ? '?' + query : '');
+  if (context.length > 1600 || (url.pathname === from.pathname && url.searchParams.get('id') === from.searchParams.get('id'))) return href;
+  url.searchParams.set('returnTo', context);
+  return url.pathname + url.search;
+}
+
+export function withCurrentOperationalReturnTo(href: string, captureScroll=false): string {
+  if(typeof window==='undefined')return href;
+  const origin=window.location.pathname+window.location.search;
+  const target=withOperationalReturnTo(href,origin);
+  // Só o evento de navegação pode capturar a saída. Uma leitura/renderização
+  // de href não sobrescreve a posição de retorno.
+  if(captureScroll&&target!==href){
+    const key='dfl:r85:departure-scroll:'+window.location.pathname+(window.location.search?('?'+new URLSearchParams(window.location.search).toString()):'');
+    try{window.sessionStorage.setItem(key,String(Math.round(window.scrollY)));}catch{/* opcional */}
+  }
+  return target;
 }
 
 function withParams(
@@ -30,6 +78,9 @@ export function nativeBackTarget(pathname: string, search = ''): string | null {
 
   // Raízes operacionais: botão Android minimiza o app.
   if (path === '/' || path === '/loja') return null;
+
+  const explicit = operationalBackTarget(path, search);
+  if (explicit) return explicit;
 
   // Ponte do Admin comercial: retorno canônico para Minha Loja.
   if (path === '/site-admin') return '/loja';
@@ -133,10 +184,20 @@ export function nativeBackTarget(pathname: string, search = ''): string | null {
   if (path === '/confirmacoes') return '/mais';
 
   if (path === '/mais/notificacoes') return '/mais';
+  if (path === '/mais/mensageria') return '/mais/comunicacao?tab=mensagens';
+  if (path === '/mais/acompanhamento') return '/mais/comunicacao?tab=acompanhamento';
 
   // Relatórios e Mais retornam ao comando principal.
   if (path === '/relatorios' || path === '/mais') return '/';
 
   // Página desconhecida: nunca reintroduzir loop de histórico.
   return '/';
+}
+
+/** A mesma saída explícita atende cabeçalho, abas e busca global. */
+export const OPERATIONAL_LEAVE_REQUEST='dfl:operational-leave-request';
+export function requestOperationalLeave(proceed:()=>void):void {
+  if(typeof window==='undefined'){proceed();return;}
+  const event=new CustomEvent(OPERATIONAL_LEAVE_REQUEST,{cancelable:true,detail:{proceed}});
+  if(window.dispatchEvent(event))proceed();
 }

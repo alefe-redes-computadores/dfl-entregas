@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
+import { operationalBackTarget,withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import {
   ArrowLeft, BellRing, Bike, CheckCircle2, ChevronRight,
   Clock3, MapPin, Search, ShieldCheck, SlidersHorizontal, Store,
@@ -62,6 +63,8 @@ export default function Preferencias360() {
   useEffect(()=>{if(!viewRestored)return;try{window.sessionStorage.setItem('dfl:r78:preferences',JSON.stringify({search,group:activeGroup}));}catch{}},[viewRestored,search,activeGroup]);
   const [busy, setBusy] = useState(false);
   const saveBusyRef = useRef(false);
+  const routeLead=([5,10,15,30,60] as const).find(v=>v===settings.routeReminderLeadMinutes)??15;
+  const routeDuration=([15,30,60,90,120] as const).find(v=>v===settings.routeDurationReminderMinutes)??60;
   const mode = settings.routeOrderingMode === 'smart' ? 'smart' : 'manual';
   const prep = ([15, 30, 60] as const).find(v => v === settings.sitePreparationLeadMinutes) ?? 30;
   const normalize = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -88,9 +91,9 @@ export default function Preferencias360() {
     { source: 'keeta' as const, label: 'Keeta', tint: 'text-violet-300', choice: 'violet' as const },
   ]), []);
 
-  return <main className="dfl-page mx-auto max-w-3xl space-y-4 pb-[calc(env(safe-area-inset-bottom)+110px)] animate-in fade-in duration-300">
+  return <main className="dfl-page mx-auto max-w-3xl gap-4 animate-in fade-in duration-300">
     <header className="flex items-center gap-3 px-1 pt-1">
-      <button type="button" onClick={() => router.push('/mais')} aria-label="Voltar para Mais" className="grid h-11 w-11 shrink-0 place-items-center rounded-[15px] border border-zinc-800 bg-zinc-900/60 text-zinc-200 active:bg-zinc-800"><ArrowLeft size={18}/></button>
+      <button type="button" onClick={() => router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/mais',{scroll:false})} aria-label="Voltar para Mais" className="grid h-11 w-11 shrink-0 place-items-center rounded-[15px] border border-zinc-800 bg-zinc-900/60 text-zinc-200 active:bg-zinc-800"><ArrowLeft size={18}/></button>
       <div className="min-w-0 flex-1"><p className="text-[9px] font-black uppercase tracking-[.18em] text-emerald-300">Seu jeito de operar</p><h1 className="mt-0.5 font-heading text-[21px] font-black text-zinc-50">Preferências</h1><p className="mt-0.5 text-[11px] text-zinc-400">Ajustes claros. Uma escolha de cada vez.</p></div>
     </header>
 
@@ -131,6 +134,18 @@ export default function Preferencias360() {
         <button type="button" role="switch" aria-checked={settings.autoCloseCompletedRoutes !== false} disabled={busy} onClick={() => void save({autoCloseCompletedRoutes: settings.autoCloseCompletedRoutes === false})}
           className="flex min-h-[60px] items-center justify-between gap-2 rounded-[14px] border border-zinc-700/70 bg-zinc-950/35 px-3 text-left disabled:opacity-60"><span className="text-[11px] font-bold text-zinc-200">Fechar rotas concluídas</span><span className={`text-[10px] font-black ${settings.autoCloseCompletedRoutes === false ? 'text-zinc-500' : 'text-emerald-300'}`}>{settings.autoCloseCompletedRoutes === false ? 'Manual' : 'Auto'}</span></button>
       </div>
+      {settings.routeReminderEnabled !== false && <div className="space-y-3 border-t border-zinc-800 pt-3">
+        <p className="text-xs font-bold text-zinc-200">Personalizar lembretes</p>
+        <p className="text-[11px] text-zinc-400">Antecedência ao fechamento</p>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Lembrete antes do fechamento">
+          {([5,10,15,30,60] as const).map(v=><Choice key={v} tint="sky" selected={routeLead===v} disabled={busy} onClick={()=>void save({routeReminderLeadMinutes:v})}>{v} min</Choice>)}
+        </div>
+        <p className="text-[11px] text-zinc-400">Tempo de rota aberta</p>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Lembrete por duração da rota">
+          {([15,30,60,90,120] as const).map(v=><Choice key={v} tint="sky" selected={routeDuration===v} disabled={busy} onClick={()=>void save({routeDurationReminderMinutes:v})}>{v} min</Choice>)}
+        </div>
+        <p className="text-[10px] leading-relaxed text-zinc-400">Usa os avisos nativos existentes e respeita a permissão e os horários de silêncio. Não envia WhatsApp.</p>
+      </div>}
     </section>}
 
     {show('site agendados preparo preparação antecedência caixa', 'site') && <section aria-label="Preparação agendada do Site" className="space-y-3 rounded-[21px] border border-sky-500/20 bg-sky-500/[.045] p-3.5">
@@ -138,7 +153,7 @@ export default function Preferencias360() {
       <div className="grid grid-cols-3 gap-2" role="group" aria-label="Antecedência do lembrete de preparo">
         {([15, 30, 60] as const).map(v => <Choice key={v} tint="sky" selected={prep === v} disabled={busy} onClick={() => void save({sitePreparationLeadMinutes: v})}>{v} min</Choice>)}
       </div>
-      <button type="button" onClick={() => router.push('/loja/caixa-de-entrada?aba=site')} className="flex min-h-11 w-full items-center justify-between rounded-xl border border-sky-500/15 px-3 text-[11px] font-bold text-sky-300">Abrir pedidos do Site <ChevronRight size={16}/></button>
+      <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo('/loja/caixa-de-entrada?aba=site',true))} className="flex min-h-11 w-full items-center justify-between rounded-xl border border-sky-500/15 px-3 text-[11px] font-bold text-sky-300">Abrir pedidos do Site <ChevronRight size={16}/></button>
     </section>}
 
     {show('ifood 99food keeta marketplaces parceiros plataforma modalidade entrega', 'plataformas') && <section aria-label="Modalidades das plataformas" className="space-y-3 rounded-[21px] border border-zinc-800 bg-zinc-900/35 p-3.5">
@@ -156,16 +171,16 @@ export default function Preferencias360() {
     {show('expediente horarios abertura manual pausas feriados origem endereço navegação localização', 'loja') && <section aria-label="Horários, abertura e localização" className="space-y-2.5 rounded-[21px] border border-zinc-800 bg-zinc-900/35 p-3.5">
       <Heading icon={CalendarDays} title="Expediente e localização" subtitle="Abertura manual e horários permanecem sob controle da Loja." tint="violet"/>
       <div className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950/35">
-        <Destination icon={CalendarDays} title="Horários e expediente" subtitle="Dias, turnos, pausas e feriados" onClick={() => router.push('/loja#dfl-loja-expediente')}/>
-        <Destination icon={MapPin} title="Origem das rotas" subtitle="Endereço, ponto de partida e navegação" value={settings.storeAddress || 'Conferir origem'} onClick={() => router.push('/loja#dfl-loja-configuracoes')}/>
-        <Destination icon={Store} title="Abrir ou fechar a Loja" subtitle="Ação manual com confirmação e regras atuais" onClick={() => router.push('/loja#dfl-loja-abertura')}/>
+        <Destination icon={CalendarDays} title="Horários e expediente" subtitle="Dias, turnos, pausas e feriados" onClick={() => router.push(withCurrentOperationalReturnTo('/loja#dfl-loja-expediente',true))}/>
+        <Destination icon={MapPin} title="Origem das rotas" subtitle="Endereço, ponto de partida e navegação" value={settings.storeAddress || 'Conferir origem'} onClick={() => router.push(withCurrentOperationalReturnTo('/loja#dfl-loja-configuracoes',true))}/>
+        <Destination icon={Store} title="Abrir ou fechar a Loja" subtitle="Ação manual com confirmação e regras atuais" onClick={() => router.push(withCurrentOperationalReturnTo('/loja#dfl-loja-abertura',true))}/>
       </div>
     </section>}
 
     {show('notificações alertas categorias android horário sistema atualizações', 'avisos') && <section aria-label="Notificações e sistema" className="overflow-hidden rounded-[21px] border border-zinc-800 bg-zinc-900/35">
       <div className="p-3.5"><Heading icon={BellRing} title="Avisos e sistema" subtitle="Notificações do Android são separadas das mensagens para clientes." /></div>
-      <Destination icon={BellRing} title="Central de Notificações" subtitle="Categorias, prioridade, frequência e privacidade" onClick={() => router.push('/mais/notificacoes')}/>
-      <Destination icon={Settings2} title="Central de Atualizações" subtitle="APK, versões e instalação segura" onClick={() => router.push('/mais/atualizacoes')}/>
+      <Destination icon={BellRing} title="Central de Notificações" subtitle="Categorias, prioridade, frequência e privacidade" onClick={() => router.push(withCurrentOperationalReturnTo('/mais/notificacoes',true))}/>
+      <Destination icon={Settings2} title="Central de Atualizações" subtitle="APK, versões e instalação segura" onClick={() => router.push(withCurrentOperationalReturnTo('/mais/atualizacoes',true))}/>
     </section>}
     {!(['rotas ordem entregas inteligente manual fechamento lembretes','site agendados preparo preparação antecedência caixa','ifood 99food keeta marketplaces parceiros plataforma modalidade entrega','expediente horarios abertura manual pausas feriados origem endereço navegação localização','notificações alertas categorias android horário sistema atualizações'] as const).some(label => q && normalize(label).includes(q)) && Boolean(q) && <p className="rounded-2xl border border-zinc-800 p-4 text-center text-[12px] text-zinc-400">Nenhuma configuração encontrada.</p>}
     {busy && <p role="status" className="text-center text-[11px] font-bold text-sky-300">Salvando configuração…</p>}

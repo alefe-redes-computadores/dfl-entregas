@@ -26,7 +26,7 @@ ok(ui.includes('auth.currentUser'),'usa token da sessao existente');
 ok(ui.includes('Capacitor.isNativePlatform()'),'APK usa endpoint servidor');
 ok(ui.includes('controller.abort()'),'consulta com timeout real');
 ok(ui.includes("router.push('/mais')"),'retorno navegavel');
-ok(mais.includes("router.push('/mais/mensageria')"),'atalho visivel apenas para owner');
+ok(mais.includes("router.push('/mais/comunicacao')")&&mais.includes('isDiagnosticsAdmin')&&read('app/mais/comunicacao/page.tsx').includes('<MensageriaDiagnosticPage/>'),'atalho visivel apenas para owner');
 ok(ui.includes('não confirma entrega no WhatsApp') || ui.includes('não equivale a recebido pelo cliente'),'nao inventa entrega confirmada');
 
 (async()=>{

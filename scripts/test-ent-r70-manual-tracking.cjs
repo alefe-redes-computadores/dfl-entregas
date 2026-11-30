@@ -35,6 +35,7 @@ const mocked={
  'server-only':{}, 'node:crypto':crypto,
  '@/lib/integration/server/admin':{adminDb:db},
  '@/lib/integration/manualMessagingPolicy':{planManualMessage:({delivery})=>delivery.notify_whatsapp===true&&delivery.manual_messaging_opt_in_v1===true&&delivery.origin==='loja'&&delivery.completed!==true?{eligible:true,phone:'5534999999999'}:{eligible:false,reason:'not_eligible'}},
+ '@/lib/integration/manualPickupPolicy':{planManualPickup:({delivery})=>delivery.fulfillment_mode==='pickup'&&delivery.notify_whatsapp===true&&delivery.manual_messaging_opt_in_v1===true?{eligible:true,phone:'5534999999999'}:{eligible:false,reason:'no_consent'},manualPickupRecipientAccess:()=>({allowed:true})},
  '@/lib/tracking/gate1/core':{canonicalOrderKey:d=>`entregas:${d.id}`,mayIssueNewTrackingGrant:d=>d.completed!==true},
  '@/lib/tracking/gate1/storage':{
    capabilities:async()=>({tenant:'tenant',mode:'AUTOMATIC_CERTIFIED',kill_switch:false,public_tracking:true,issue_tracking_link:true,eligible_origins:['manual']}),
@@ -62,6 +63,10 @@ const x=load();const prev=process.env;
   state=await x.sendManualTrackingInitial(deliveryId,'owner');ok(state.status==='duplicate','duplicate blocked');ok(grants===1&&sent===1,'no automatic resend');
   const report=await x.inspectManualTracking(deliveryId);ok(report.status==='provider_accepted','owner read-only status');
   fakeDelivery={...fakeDelivery,notify_whatsapp:false};const noOpt=await x.sendManualTrackingInitial('dfl-ABCD123456789012345678','owner');ok(noOpt.status==='skipped','opt-out denied');ok(sent===1,'opt-out no provider');
+  fakeDelivery={...fakeDelivery,fulfillment_mode:'pickup',notify_whatsapp:true};
+  const pickupId='dfl-PICKUP123456789012345678';
+  state=await x.sendManualTrackingInitial(pickupId,'owner');ok(state.status==='provider_accepted','consented pickup uses same handoff');
+  state=await x.sendManualTrackingInitial(pickupId,'owner');ok(state.status==='duplicate'&&sent===2,'pickup never resends link');
   console.log(`R70 ENTREGAS: ${n} verificações herméticas OK; zero rede real, Firestore e WhatsApp.`);
  }finally{global.fetch=originalFetch;}
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{process.env=prev});

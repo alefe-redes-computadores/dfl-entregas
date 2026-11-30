@@ -1,3 +1,4 @@
+import { explicitBrazilPhone } from '../phone';
 /** MSG-M1 — política pura de avisos para pedidos cadastrados no Entregas.
  * Não envia nada; ausência de confirmação explícita significa OFF.
  */
@@ -5,11 +6,13 @@ export type ManualMessageReason = 'created' | 'route_started' | 'delivery_comple
 export type ManualMessageType = 'order.created' | 'delivery.started' | 'delivery.completed';
 export type ManualDeliveryRecord = {
   id: string;
+  route_id?: unknown;
   logistics_provider?: unknown; operational_dismissed_at?: unknown; site_order_status?: unknown;
   source_system?: unknown; external_order_id?: unknown; origin?: unknown; notify_whatsapp?: unknown;
   phone?: unknown; customer_name?: unknown; owner_order_context?: unknown; manual_messaging_opt_in_v1?: unknown;
   developer_test?: unknown; exclude_from_reports?: unknown; fulfillment_mode?: unknown;
   completed?: unknown; completed_at?: unknown; created_at?: unknown; createdAt?: unknown;
+  preparation_started_at?: unknown; preparation_ready_at?: unknown; pickup_ready_at?: unknown;
   address_string?: unknown; manual_order_items?: unknown; observation?: unknown; customer_charge?: unknown; value?: unknown;
   payment_method?: unknown; payment_state?: unknown; is_paid?: unknown;
 };
@@ -19,10 +22,19 @@ export type ManualMessagePlan =
   | { eligible: true; eventType: ManualMessageType; orderId: string; phone: string; customerName: string; payload: Record<string, string | number | boolean> };
 const asText = (v: unknown) => typeof v === 'string' ? v.trim() : '';
 export function normalizeManualMessagePhone(value: unknown): string | null {
-  const digits = asText(value).replace(/\D/g, '');
-  const withoutCountry = digits.startsWith('55') && (digits.length === 12 || digits.length === 13) ? digits.slice(2) : digits;
-  if (!/^[1-9]\d{9,10}$/.test(withoutCountry)) return null;
-  return `55${withoutCountry}`;
+  const digits=typeof value==='string'?explicitBrazilPhone(value):'';
+  return digits?'55'+digits:null;
+}
+/** Single visible opt-in: the draft is not authorization until the operator saves. */
+export function manualOrderNoticeEligible(input: { phone: string; origin: string; fulfillmentMode: string; extraOrders?: number }): boolean {
+  return Boolean(explicitBrazilPhone(input.phone)) &&
+    (input.origin === 'loja'
+      ? input.fulfillmentMode === 'delivery' || input.fulfillmentMode === 'pickup'
+      : ['ifood','food99','keeta'].includes(input.origin) && (input.fulfillmentMode === 'delivery' || input.fulfillmentMode === 'pickup') && (input.extraOrders || 0) === 0);
+}
+export function manualOrderConsentAtSave(input: { phone: string; origin: string; fulfillmentMode: string; extraOrders?: number; customerName: string; orderId: string; requested: boolean; submitted: boolean }): string | null {
+  if (input.submitted !== true || input.requested !== true || !input.customerName.trim() || !manualOrderNoticeEligible(input)) return null;
+  return JSON.stringify([explicitBrazilPhone(input.phone), input.customerName.trim().toLocaleLowerCase('pt-BR'), input.origin, input.orderId.trim(), input.fulfillmentMode]);
 }
 function recent(value: unknown, now: number, windowMs: number) {
   const stamp = Date.parse(asText(value));
@@ -38,6 +50,7 @@ export function planManualMessage(input: {
   const now = input.now ?? Date.now();
   if (!/^dfl-[A-Za-z0-9-]{12,120}$/.test(d.id)) return { eligible: false, reason: 'delivery_id_invalid' };
   if (d.source_system === 'dfl_site' || asText(d.external_order_id)) return { eligible: false, reason: 'source_not_manual' };
+  if(d.operational_dismissed_at!=null||/cancel|reembols|devolv/.test(asText(d.site_order_status).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()))return {eligible:false,reason:'dismissed_or_cancelled'};
   const platform=['ifood','food99','keeta'].includes(asText(d.origin));
   if (!['manual', 'loja'].includes(asText(d.origin)) && !platform) return { eligible: false, reason: 'source_not_manual' };
   if (platform && !(d.fulfillment_mode==='delivery' && d.logistics_provider==='dfl' && d.notify_whatsapp===true && d.manual_messaging_opt_in_v1===true && (d.source_system===undefined || d.source_system==='manual' || d.source_system==='dfl_entregas') && d.operational_dismissed_at==null && !asText(d.site_order_status).toLowerCase().includes('cancel'))) return { eligible: false, reason: 'source_not_manual' };
@@ -48,7 +61,7 @@ export function planManualMessage(input: {
   if (!phone) return { eligible: false, reason: 'phone_missing_or_invalid' };
   const eventType: ManualMessageType = input.reason === 'created' ? 'order.created' : input.reason === 'route_started' ? 'delivery.started' : 'delivery.completed';
   if (input.reason === 'created') {
-    if (d.completed === true || !recent(d.created_at || d.createdAt, now, 15 * 60_000)) return {eligible:false,reason:'creation_not_current'};
+    if (d.completed === true || (route && (route.status==='fechada'||asText(route.started_at)||asText(route.departure_time))) || asText(d.preparation_started_at) || asText(d.preparation_ready_at) || asText(d.pickup_ready_at) || !recent(d.created_at || d.createdAt, now, 15 * 60_000)) return {eligible:false,reason:'creation_not_current'};
   } else if (input.reason === 'route_started') {
     if (d.completed === true || !route || route.status === 'fechada' || !recent(route.started_at || route.departure_time,now,20*60_000)) return {eligible:false,reason:'route_not_recently_started'};
   } else if (d.completed !== true || !recent(d.completed_at,now,20*60_000)) {

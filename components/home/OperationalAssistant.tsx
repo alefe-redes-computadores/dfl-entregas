@@ -22,7 +22,7 @@ const examples = [
   { id: 'inbox-open' as const, text: 'Caixa de Entrada', icon: Inbox },
 ];
 
-export function OperationalAssistant({ dayDeliveries, dateKey }: { dayDeliveries: readonly Delivery[]; dateKey: string }) {
+export function OperationalAssistant({ dayDeliveries, dateKey, insightsOnly=false }: { dayDeliveries: readonly Delivery[]; dateKey: string; insightsOnly?:boolean }) {
   const router = useRouter();
   const deliveries = useAppStore(s => s.deliveries);
   const customers = useAppStore(s => s.customers);
@@ -42,7 +42,7 @@ export function OperationalAssistant({ dayDeliveries, dateKey }: { dayDeliveries
   const [typedHint, setTypedHint] = useState('Pedido, motoboy, bacon, rota...');
   // O texto só é animado enquanto o campo está vazio, visível e sem foco.
   useEffect(() => {
-    if (focused || value || typeof window === 'undefined') return;
+    if (focused || value || insightsOnly || typeof window === 'undefined') return;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
     if (reduce.matches) { setTypedHint('Pedido, motoboy, bacon, rota...'); return; }
     const hints = ['Buscar um pedido...', 'Mostrar rotas em montagem...', 'Encontrar bacon no estoque...', 'Ver compras pendentes...', 'Consultar um cliente...', 'Localizar um motoboy...'];
@@ -58,10 +58,18 @@ export function OperationalAssistant({ dayDeliveries, dateKey }: { dayDeliveries
       setTypedHint(target.slice(0, length));
     }, 115);
     return () => window.clearInterval(timer);
-  }, [focused, value]);
+  }, [focused, value, insightsOnly]);
   const deferred = useDeferredValue(value.trim());
   const suggestions = useMemo(() => parseAssistantTimeIntent(deferred) ? [] : assistantDestinations(deferred, dateKey), [deferred, dateKey]);
-  const found = useMemo(() => privacy ? [] : searchAssistantSnapshotPremium(deferred, { deliveries, customers, routes, products, motoboys }, 8), [deferred, deliveries, customers, routes, products, motoboys, privacy]);
+  const found = useMemo(() => privacy ? [] : searchAssistantSnapshotPremium(deferred, { deliveries, customers, routes, products, motoboys }, 40), [deferred, deliveries, customers, routes, products, motoboys, privacy]);
+  // Na busca por nome, ficha do cliente é uma opção visível. Os 10 pedidos
+  // mais relevantes são mostrados com desempate por data, sem mudar o histórico.
+  const visibleFound = useMemo(() => {
+    const people = found.filter(item => item.kind === 'customer').slice(0, 3);
+    const orders = found.filter(item => item.kind === 'delivery').slice(0, 10);
+    const other = found.filter(item => item.kind !== 'customer' && item.kind !== 'delivery').slice(0, 5);
+    return [...people, ...orders, ...other];
+  }, [found]);
 
   const unrouted = useMemo(() => dayDeliveries.reduce((total, item) => total + Number(
     !item.completed && !item.route_id && !item.operational_dismissed_at && !item.scheduled_for &&
@@ -101,6 +109,12 @@ export function OperationalAssistant({ dayDeliveries, dateKey }: { dayDeliveries
     else if (!parseAssistantTimeIntent(typed)) goTo(`/entregas?date=${encodeURIComponent(dateKey)}&q=${encodeURIComponent(typed)}`);
   };
 
+  // Home conserva os insights; pesquisa e favoritos possuem a entrada única do cabeçalho.
+  if(insightsOnly)return insight ? <section aria-label="Insight operacional" className="flex items-start gap-2 rounded-xl border border-amber-500/15 bg-amber-500/[.045] p-3">
+    <Sparkles size={15} className="mt-0.5 shrink-0 text-amber-300"/>
+    <div className="min-w-0 flex-1"><p className="text-[10px] font-black uppercase tracking-wide text-amber-300">Atenção operacional</p><p className="mt-1 text-[11px] leading-relaxed text-zinc-300">{insight.text}</p><button type="button" onClick={()=>router.push(insight.href)} className="mt-1.5 min-h-9 text-[11px] font-black text-amber-300">{insight.action}</button></div>
+    <button type="button" onClick={()=>hideForToday(insight.id)} aria-label="Dispensar sugestão de hoje" className="grid h-9 w-9 shrink-0 place-items-center text-zinc-500"><X size={15}/></button>
+  </section>:null;
   return (
     <section aria-label="DFL Assistente Operacional" className="dfl-assistant-premium overflow-hidden rounded-[22px] border border-amber-500/15 bg-gradient-to-r from-zinc-900/90 to-zinc-950 p-3 shadow-[0_6px_24px_rgba(0,0,0,0.12)]">
       <div className="mb-2 flex items-center gap-2.5">
@@ -135,7 +149,11 @@ export function OperationalAssistant({ dayDeliveries, dateKey }: { dayDeliveries
         </div>}
       </div> : <div className="mt-3 space-y-1.5" aria-live="polite">
         {suggestions.map(item => <button type="button" key={item.id} onClick={() => goTo(item.href)} className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/70 px-3 text-left"><Inbox size={16} className="shrink-0 text-amber-300"/><span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold text-zinc-100">{item.title}</span><span className="block truncate text-[10px] text-zinc-500">{item.subtitle}</span></span><ChevronRight size={15} className="text-zinc-500" /></button>)}
-        {found.map(item => <button type="button" key={item.id} onClick={() => goTo(item.href)} className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-zinc-800/80 px-3 text-left"><PackageSearch size={16} className="shrink-0 text-emerald-400"/><span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold text-zinc-200">{item.title}</span><span className="block truncate text-[10px] text-zinc-500">{item.detail}</span></span><ChevronRight size={15} className="text-zinc-500" /></button>)}
+        {visibleFound.some(item=>item.kind==='customer') && <p className="px-1 pt-1 text-[10px] font-black uppercase tracking-wide text-sky-300">Clientes encontrados · abrir ficha</p>}
+        {visibleFound.filter(item=>item.kind==='customer').map(item => <button type="button" key={item.id} onClick={()=>goTo(item.href)} className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-sky-500/20 bg-sky-500/[.04] px-3 text-left"><Search size={16} className="shrink-0 text-sky-300"/><span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold text-zinc-200">{item.title}</span><span className="block truncate text-[10px] text-zinc-400">Abrir ficha, histórico e contatos</span></span><ChevronRight size={15} className="text-zinc-500"/></button>)}
+        {visibleFound.some(item=>item.kind==='delivery') && <p className="px-1 pt-2 text-[10px] font-black uppercase tracking-wide text-amber-300">Pedidos encontrados · recentes primeiro</p>}
+        {visibleFound.filter(item=>item.kind==='delivery').map(item => <button type="button" key={item.id} onClick={()=>goTo(item.href)} className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-zinc-800/80 px-3 text-left"><PackageSearch size={16} className="shrink-0 text-emerald-400"/><span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold text-zinc-200">{item.title}</span><span className="block truncate text-[10px] text-zinc-500">{item.detail}</span></span><ChevronRight size={15} className="text-zinc-500"/></button>)}
+        {visibleFound.filter(item=>item.kind!=='customer'&&item.kind!=='delivery').map(item => <button type="button" key={item.id} onClick={()=>goTo(item.href)} className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-zinc-800/80 px-3 text-left"><Search size={16} className="shrink-0 text-amber-400"/><span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold text-zinc-200">{item.title}</span><span className="block truncate text-[10px] text-zinc-500">{item.detail}</span></span><ChevronRight size={15} className="text-zinc-500"/></button>)}
         {!suggestions.length && !found.length && <p className="px-1 text-[11px] text-zinc-500">Sem correspondência local. Para horários, só mostramos pedidos com registro confiável; nenhuma data é inventada.</p>}
         {privacy && <p className="text-[10px] text-zinc-500">Modo privacidade: nomes e pedidos ocultos nesta busca.</p>}
       </div>)}

@@ -1,8 +1,9 @@
 'use client';
+import { ProfileAvatarPicker } from '@/components/customers/ProfileAvatar';
 
 import { useEffect, useState } from 'react';
 import { MapPin, MessageSquare, Plus, ShoppingBag, Smartphone, Store, Trash2, UserRound, ShieldCheck } from 'lucide-react';
-import { formatBrazilPhone } from '@/lib/phone';
+import { formatBrazilPhone, explicitBrazilPhone } from '@/lib/phone';
 import { AddressAutocomplete } from '@/components/deliveries/AddressAutocomplete';
 import { canonicalizeOperationalAddress } from '@/lib/operational-address';
 import { customerPhones, customerAddresses, customerContactPayload } from '@/lib/customer-contact-book';
@@ -10,7 +11,7 @@ import { verifiedInternalCustomer } from '@/lib/internal-owner-identity';
 import type { Customer, CustomerPhone, CustomerAddress, OrderOrigin } from '@/types';
 
 export interface CustomerFormValue {
-  name: string; origin: OrderOrigin; phone?: string; phones?: CustomerPhone[];
+  name: string; origin: OrderOrigin; phone?: string; phones?: CustomerPhone[]; avatar?: string;
   address?: string; addresses?: CustomerAddress[]; neighborhood?: string; maps_link?: string;
   observation?: string; last_confirmation_code?: string; internal_owner_verified?: boolean;
   exclude_from_rankings?: boolean; exclude_from_analytics?: boolean;
@@ -19,6 +20,7 @@ interface Props {initial?:Customer;submitLabel:string;busy?:boolean;onSubmit:(va
 const token=()=>Math.random().toString(36).slice(2,10);
 export function CustomerForm({initial,submitLabel,busy,onSubmit}:Props){
   const [name,setName]=useState(initial?.name||'');
+  const [avatar,setAvatar]=useState(initial?.avatar);
   const [origin,setOrigin]=useState<OrderOrigin>(initial?.origin||'loja');
   const [phones,setPhones]=useState<CustomerPhone[]>(()=>initial?customerPhones(initial):[]);
   const [addresses,setAddresses]=useState<CustomerAddress[]>(()=>initial?customerAddresses(initial):[]);
@@ -32,7 +34,7 @@ export function CustomerForm({initial,submitLabel,busy,onSubmit}:Props){
   // A abertura inicial acompanha opcoes ja configuradas, mas o usuario pode recolher.
   const [advancedOpen,setAdvancedOpen]=useState(()=>Boolean(initial?.internal_owner_verified||initial?.exclude_from_rankings||initial?.exclude_from_analytics));
   useEffect(()=>{setAdvancedOpen(Boolean(initial?.internal_owner_verified||initial?.exclude_from_rankings||initial?.exclude_from_analytics));},[initial]);
-  useEffect(()=>{if(!initial)return;setName(initial.name);setOrigin(initial.origin||'loja');setPhones(customerPhones(initial));setAddresses(customerAddresses(initial));setObservation(initial.observation||'');setCode(initial.last_confirmation_code||'');setIsInternal(verifiedInternalCustomer(initial));setExcludeRankings(initial.exclude_from_rankings===true);setExcludeAnalytics(initial.exclude_from_analytics===true);},[initial]);
+  useEffect(()=>{if(!initial)return;setName(initial.name);setAvatar(initial.avatar);setOrigin(initial.origin||'loja');setPhones(customerPhones(initial));setAddresses(customerAddresses(initial));setObservation(initial.observation||'');setCode(initial.last_confirmation_code||'');setIsInternal(verifiedInternalCustomer(initial));setExcludeRankings(initial.exclude_from_rankings===true);setExcludeAnalytics(initial.exclude_from_analytics===true);},[initial]);
   const updatePhone=(id:string,patch:Partial<CustomerPhone>)=>setPhones(list=>list.map(item=>item.id===id?{...item,...patch}:item));
   const updateAddress=(id:string,patch:Partial<CustomerAddress>)=>setAddresses(list=>list.map(item=>item.id===id?{...item,...patch}:item));
   const setPrimaryPhone=(id:string)=>setPhones(list=>list.map(item=>({...item,primary:item.id===id})));
@@ -45,17 +47,18 @@ export function CustomerForm({initial,submitLabel,busy,onSubmit}:Props){
   const removePhone=(id:string)=>setPhones(list=>{const next=list.filter(item=>item.id!==id);if(next.length&&!next.some(item=>item.primary))next[0]={...next[0],primary:true};return next;});
   const removeAddress=(id:string)=>setAddresses(list=>{const next=list.filter(item=>item.id!==id);if(next.length&&!next.some(item=>item.primary))next[0]={...next[0],primary:true};return next;});
   const save=async(event:React.FormEvent)=>{event.preventDefault();setInvalid('');
-    const nonblankPhones=phones.filter(item=>item.number.replace(/\D/g,'').length>0);
-    if(nonblankPhones.some(item=>{const n=item.number.replace(/\D/g,'');return n.length!==10&&n.length!==11&&n.length!==12&&n.length!==13;})){setInvalid('Confira o DDD e o número de cada telefone.');return;}
+    const nonblankPhones=phones.filter(item=>item.number.trim().length>0);
+    if(nonblankPhones.some(item=>!explicitBrazilPhone(item.number))){setInvalid('Confira o DDD e o número de cada telefone.');return;}
     const normalizedAddresses=addresses.map(item=>{const parsed=canonicalizeOperationalAddress(item.address,item.neighborhood);return {...item,address:parsed.address||item.address,neighborhood:parsed.neighborhood||item.neighborhood};});
     const fields=customerContactPayload(phones,normalizedAddresses);
     if(nonblankPhones.length!==(fields.phones||[]).length){setInvalid('Há telefones duplicados ou incompletos.');return;}
     if(addresses.filter(item=>item.address.trim()).length!==(fields.addresses||[]).length){setInvalid('Há endereços duplicados.');return;}
-    await onSubmit({name:name.trim(),origin,...fields,observation:observation.trim()||undefined,last_confirmation_code:origin==='ifood'&&code?code:undefined,internal_owner_verified:isInternal,exclude_from_rankings:excludeRankings,exclude_from_analytics:excludeAnalytics});
+    await onSubmit({name:name.trim(),origin,...fields,...(avatar?{avatar}:{}),observation:observation.trim()||undefined,last_confirmation_code:origin==='ifood'&&code?code:undefined,internal_owner_verified:isInternal,exclude_from_rankings:excludeRankings,exclude_from_analytics:excludeAnalytics});
   };
   return <form onSubmit={save} className="flex flex-col gap-4 pb-28">
     <div className="grid grid-cols-4 gap-1.5 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-1">{([['ifood','iFood',Smartphone],['food99','99Food',ShoppingBag],['keeta','Keeta',ShoppingBag],['loja','Loja',Store]] as const).map(([value,label,Icon])=><button key={value} type="button" onClick={()=>setOrigin(value)} className={`flex h-12 items-center justify-center gap-1.5 rounded-xl text-xs font-bold ${origin===value?value==='ifood'?'bg-red-500 text-white':value==='food99'?'bg-yellow-400 text-zinc-950':value==='keeta'?'bg-violet-500 text-white':'bg-emerald-500 text-zinc-950':'text-zinc-400'}`}><Icon size={15}/>{label}</button>)}</div>
     <label className="flex flex-col gap-2"><span className="flex items-center gap-2 text-xs font-bold text-zinc-400"><UserRound size={14}/>Nome do cliente</span><input value={name} onChange={event=>setName(event.target.value)} placeholder="Nome completo" required className="field-input"/></label>
+    <ProfileAvatarPicker value={avatar} onChange={setAvatar} fallbackTone={origin==='ifood'?'red':origin==='food99'?'amber':origin==='keeta'?'violet':'emerald'}/>
     <section className="rounded-[22px] border border-zinc-800 bg-zinc-900/35 p-3.5"><div className="flex items-center justify-between gap-2"><div><p className="text-sm font-black text-zinc-100">Telefones</p><p className="text-[11px] text-zinc-500">Escolha o principal; os demais continuam pesquisáveis.</p></div><button type="button" onClick={()=>setPhones(list=>[...list,{id:`phone-${token()}`,number:'',label:'Outro',primary:list.length===0}])} className="flex min-h-10 shrink-0 items-center gap-1 rounded-xl border border-emerald-500/25 bg-emerald-500/[.08] px-3 text-[11px] font-bold text-emerald-300"><Plus size={13}/>Adicionar</button></div>
       <div className="mt-3 space-y-2">{phones.map((item,index)=><div key={item.id} className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-2.5"><div className="flex items-center gap-2"><input value={formatBrazilPhone(item.number)} onChange={e=>updatePhone(item.id,{number:e.target.value})} inputMode="tel" aria-label={`Telefone ${index+1}`} placeholder="(34) 99999-9999" className="field-input min-w-0 flex-1"/><button type="button" aria-label="Excluir telefone" onClick={()=>removePhone(item.id)} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-red-500/20 text-red-300"><Trash2 size={15}/></button></div><div className="mt-2 flex flex-wrap items-center justify-between gap-2"><input value={item.label||''} onChange={e=>updatePhone(item.id,{label:e.target.value})} placeholder="Ex: WhatsApp, trabalho" className="h-10 min-w-0 flex-1 rounded-lg border border-zinc-800 bg-zinc-900 px-3 text-[11px] text-zinc-200"/><button type="button" onClick={()=>setPrimaryPhone(item.id)} className={`min-h-9 rounded-lg border px-2 text-[10px] font-bold ${item.primary?'border-emerald-500/40 bg-emerald-500/10 text-emerald-300':'border-zinc-700 text-zinc-400'}`}>{item.primary?'✓ Principal':'Definir principal'}</button></div></div>)}</div>
       {!phones.length&&<p className="mt-3 text-xs text-zinc-500">Nenhum telefone cadastrado. Opcional para pedidos de plataforma.</p>}

@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname,useRouter } from 'next/navigation';
+import { operationalBackTarget, withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import { AlertCircle, ArrowLeft, CheckCircle2, Clock3, LockKeyhole, RefreshCw, ShieldCheck, MessageSquareText, Settings2, ChevronDown, Truck, AlertTriangle } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { auth } from '@/lib/firebase';
@@ -45,6 +46,7 @@ function Gate({ title, yes, subtitle }: { title: string; yes: boolean; subtitle:
 }
 export default function MensageriaDiagnosticPage() {
   const router = useRouter();
+  const embedded=usePathname()==='/mais/comunicacao';
   const isOwner = isSuperadminUid(useAppStore(s => s.user?.uid));
   const deliveries = useAppStore(s => s.deliveries);
   const [deliveryId, setDeliveryId] = useState('');
@@ -84,11 +86,11 @@ export default function MensageriaDiagnosticPage() {
   const reverseReady = Boolean(data?.gates.reverseRelayEnabled && data?.gates.reverseRelayConfigured);
   const highPriority = data?.issues.filter(item=>item.status==='failed'||item.status==='dead_letter') ?? [];
 
-  return <div className="dfl-page mx-auto max-w-3xl space-y-3 pb-24 text-zinc-100">
+  return <div className="dfl-page mx-auto max-w-3xl gap-3 text-zinc-100">
     <header className="relative overflow-hidden rounded-[26px] border border-amber-400/20 bg-gradient-to-br from-[#252015] via-[#171a1d] to-zinc-950 px-4 py-5 shadow-[0_18px_40px_rgba(0,0,0,.22)]">
-      <button type="button" onClick={() => router.push('/mais')} className="mb-4 flex min-h-10 items-center gap-2 text-xs text-zinc-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"><ArrowLeft size={16}/> Voltar</button>
+      {!embedded && <button type="button" onClick={() => router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/mais/comunicacao?tab=mensagens',{scroll:false})} className="mb-4 flex min-h-10 items-center gap-2 text-xs text-zinc-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"><ArrowLeft size={16}/> Voltar</button>}
       <div className="mb-2 flex items-center gap-2 text-[10px] font-black uppercase tracking-[.16em] text-amber-300"><MessageSquareText size={16}/> Diagnóstico protegido · operação</div>
-      <h1 className="font-heading text-[24px] font-black leading-tight tracking-tight">Central de Mensageria</h1>
+      {embedded?<h2 className="font-heading text-lg font-black tracking-tight">Central de Mensageria</h2>:<h1 className="font-heading text-[24px] font-black leading-tight tracking-tight">Central de Mensageria</h1>}
       <p className="mt-2 max-w-lg text-xs leading-relaxed text-zinc-400">Acompanhe o fluxo das notificações e identifique falhas na ponte logística, sem abrir várias telas técnicas.</p>
       {isOwner && <div className="mt-4 flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => void consult()} disabled={busy} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 text-xs font-black text-zinc-950 transition-transform active:scale-[.99] disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"><RefreshCw size={16} className={busy?'animate-spin':''}/>{busy ? 'Atualizando…' : data ? 'Atualizar panorama' : 'Consultar panorama'}</button>
@@ -108,7 +110,7 @@ export default function MensageriaDiagnosticPage() {
 
       <section aria-label="Detalhes da jornada da mensagem" className="rounded-2xl border border-zinc-800 bg-zinc-900/30 p-2">
         <button type="button" aria-expanded={journeyOpen} onClick={()=>setJourneyOpen(v=>!v)} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-2.5 text-left text-xs font-black text-zinc-200"><Truck size={16} className="text-sky-300"/><span className="flex-1">Jornada das mensagens</span><small className="text-[10px] font-medium text-zinc-500">{journeyOpen?'Recolher etapas':'Detalhar etapas'}</small><ChevronDown size={15} className={journeyOpen?'rotate-180':''}/></button>
-        {journeyOpen && <div className="mt-2 border-t border-zinc-800/70 pt-3"><MessagingJourneyPanel loaded={Boolean(data)} bridgeReady={reverseReady} manualReady={Boolean(data?.gates.manualEnabled)} pending={pending} failures={failures} onTracking={() => router.push('/mais/acompanhamento')} onReturns={() => router.push('/entregas/retornos')} /></div>}
+        {journeyOpen && <div className="mt-2 border-t border-zinc-800/70 pt-3"><MessagingJourneyPanel loaded={Boolean(data)} bridgeReady={reverseReady} manualReady={Boolean(data?.gates.manualEnabled)} pending={pending} failures={failures} onTracking={() => router.push(withCurrentOperationalReturnTo('/mais/acompanhamento',true))} onReturns={() => router.push(withCurrentOperationalReturnTo('/entregas/retornos',true))} /></div>}
       </section>
       <section className="rounded-[22px] border border-zinc-800 bg-zinc-900/50 p-4">
         <div className="flex items-center justify-between gap-3"><div><h2 className="font-heading text-sm font-black">Saúde da operação</h2><p className="mt-1 text-[11px] text-zinc-500">Visão compacta da fila logística</p></div><span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold ${data&&reverseReady?'border-emerald-500/25 bg-emerald-500/10 text-emerald-300':'border-amber-400/25 bg-amber-400/10 text-amber-200'}`}>{data&&reverseReady?'Ponte configurada':'Conferir'}</span></div>
@@ -153,7 +155,7 @@ export default function MensageriaDiagnosticPage() {
             delivery={deliveries.find(item => item.id === deliveryId)} selectedDeliveryId={deliveryId}
             auditedDeliveryId={auditedDeliveryId} />}
           {data && <details className="rounded-xl border border-zinc-800 bg-zinc-950/70"><summary className="min-h-11 cursor-pointer p-3 text-xs font-bold text-zinc-300">Todos os estados da outbox</summary><div className="grid grid-cols-2 gap-2 px-3 pb-3 text-[10px] text-zinc-400">{['pending','processing','failed','dead_letter'].map(key=><div key={key} className="rounded-lg bg-zinc-900 p-2">{key}: {data.reverseOutbox[key]??0}</div>)}</div></details>}
-          <button type="button" onClick={() => router.push('/mais/mensageria/homologacao')} className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-amber-400/25 bg-amber-400/10 px-3 text-left text-xs font-bold text-amber-200"><span className="flex items-center gap-2"><ShieldCheck size={16}/> Homologação técnica do bot</span><span>›</span></button>
+          <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo('/mais/mensageria/homologacao',true))} className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-amber-400/25 bg-amber-400/10 px-3 text-left text-xs font-bold text-amber-200"><span className="flex items-center gap-2"><ShieldCheck size={16}/> Homologação técnica do bot</span><span>›</span></button>
           <p className="text-[10px] text-zinc-500">Teste protegido, sem envio em massa. Histórico de homologação preservado para auditoria.</p>
         </div>
       </details>

@@ -1,7 +1,7 @@
 // app/abastecimentos/page.tsx
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   CalendarDays,
@@ -79,6 +79,9 @@ export default function StockSuppliesPage() {
 
   const [month, setMonth] = useState(() => new Date());
   const [query, setQuery] = useState('');
+  const [allHistory,setAllHistory]=useState(false);
+  const resultsRef=useRef<HTMLElement>(null);
+  const scrollResults=()=>requestAnimationFrame(()=>resultsRef.current?.scrollIntoView({behavior:'smooth',block:'start'}));
   const [status, setStatus] = useState<StockSupplyStatus | 'todos'>('todos');
   const [buyer, setBuyer] = useState('todos');
   const [supplierFilter, setSupplierFilter] = useState('todos');
@@ -90,11 +93,11 @@ export default function StockSuppliesPage() {
 
   const monthly = useMemo(
     () =>
-      supplies.filter(
+      allHistory ? supplies : supplies.filter(
         (item) =>
           monthKey(supplyDate(item)) === monthKey(month),
       ),
-    [month, supplies],
+    [month, supplies, allHistory],
   );
 
   const normalizedQuery = query
@@ -108,7 +111,7 @@ export default function StockSuppliesPage() {
           // Filtre primeiro pelos campos baratos. A montagem do texto
           // de todos os itens só acontece quando existe busca digitada.
           if (status !== 'todos' && item.status !== status) return false;
-          if (actionOnly && item.status === 'conferido') return false;
+          if (actionOnly && !['solicitado','em_compra','recebido'].includes(item.status)) return false;
           if (buyer !== 'todos' && item.purchaser_name !== buyer) return false;
           if (supplierFilter !== 'todos' && item.supplier !== supplierFilter) return false;
           if (!normalizedQuery) return true;
@@ -144,7 +147,8 @@ export default function StockSuppliesPage() {
     [monthly],
   );
 
-  const moveMonth = (direction: number) =>
+  const moveMonth = (direction: number) => {
+    setAllHistory(false);
     setMonth(
       (value) =>
         new Date(
@@ -153,6 +157,7 @@ export default function StockSuppliesPage() {
           1,
         ),
     );
+  };
 
   const buyers = useMemo(
     () => [...new Set(monthly.map((item) => item.purchaser_name).filter((value): value is string => Boolean(value)))].sort((a,b)=>a.localeCompare(b,'pt-BR')),
@@ -162,7 +167,9 @@ export default function StockSuppliesPage() {
     () => [...new Set(monthly.map((item) => item.supplier).filter((value): value is string => Boolean(value)))].sort((a,b)=>a.localeCompare(b,'pt-BR')),
     [monthly],
   );
+  const selectMetric=(pending:boolean)=>{setActionOnly(pending);setStatus('todos');setBuyer('todos');setSupplierFilter('todos');setQuery('');setExpandedDays({});scrollResults();};
   const activeFilterCount =
+    Number(actionOnly) +
     Number(status !== 'todos') +
     Number(buyer !== 'todos') +
     Number(supplierFilter !== 'todos');
@@ -228,32 +235,24 @@ export default function StockSuppliesPage() {
         </button>
       </section>
 
+      <div className="flex gap-2" role="group" aria-label="Período das compras"><button type="button" aria-pressed={!allHistory} onClick={()=>setAllHistory(false)} className={`min-h-10 flex-1 rounded-xl border text-xs font-bold ${!allHistory?'border-amber-500/35 text-amber-300':'border-zinc-700 text-zinc-400'}`}>Mês selecionado</button><button type="button" aria-pressed={allHistory} onClick={()=>setAllHistory(true)} className={`min-h-10 flex-1 rounded-xl border text-xs font-bold ${allHistory?'border-amber-500/35 text-amber-300':'border-zinc-700 text-zinc-400'}`}>Todo histórico</button></div>
       <section className="grid grid-cols-2 gap-2 rounded-[24px] border border-zinc-800/70 bg-zinc-900/25 p-2">
         <CompactMetric
-          label="Gasto no mês"
+          label={allHistory?'Gasto no histórico':'Gasto no mês'}
           value={money(metrics.totalAmount)}
-          onClick={() => {
-            setActionOnly(false);
-            setStatus('todos');
-          }}
+          onClick={() => selectMetric(false)}
         />
 
         <CompactMetric
           label="Compras"
           value={String(metrics.count)}
-          onClick={() => {
-            setActionOnly(false);
-            setStatus('todos');
-          }}
+          onClick={() => selectMetric(false)}
         />
 
         <CompactMetric
           label="Itens"
           value={String(metrics.itemCount)}
-          onClick={() => {
-            setActionOnly(false);
-            setStatus('todos');
-          }}
+          onClick={() => selectMetric(false)}
         />
 
         <CompactMetric
@@ -268,10 +267,7 @@ export default function StockSuppliesPage() {
             0
           }
           active={actionOnly}
-          onClick={() => {
-            setActionOnly((value) => !value);
-            setStatus('todos');
-          }}
+          onClick={() => selectMetric(!actionOnly)}
         />
       </section>
 
@@ -282,7 +278,7 @@ export default function StockSuppliesPage() {
         />
         <input
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => {setQuery(event.target.value);setExpandedDays({});}}
           placeholder="Buscar produto, fornecedor ou comprador"
           className="dfl-search pl-11 pr-4 focus:border-amber-500/50"
         />
@@ -344,22 +340,19 @@ export default function StockSuppliesPage() {
 
             <div className="mt-5 grid grid-cols-2 gap-2">
               <button type="button" onClick={() => { setStatus('todos'); setBuyer('todos'); setSupplierFilter('todos'); }} className="h-12 rounded-xl border border-zinc-800 text-xs font-black text-zinc-500">Limpar</button>
-              <button type="button" onClick={() => setFiltersOpen(false)} className="h-12 rounded-xl bg-amber-500 text-xs font-black text-zinc-950">Aplicar</button>
+              <button type="button" onClick={() => {setFiltersOpen(false);setExpandedDays({});scrollResults();}} className="h-12 rounded-xl bg-amber-500 text-xs font-black text-zinc-950">Aplicar</button>
             </div>
           </section>
         </div>
       )}
 
-      <section className="space-y-3">
+      <section ref={resultsRef} className="space-y-3 scroll-mt-24">
+        <div role="status" aria-live="polite" className="rounded-xl border border-zinc-800 p-3 text-xs text-zinc-300">{allHistory?'Histórico disponível':'Mês selecionado'} · {filtered.length} compras{actionOnly?' · Aguardando ação':''}{status!=='todos'?` · ${status}`:''}{buyer!=='todos'?' · Comprador filtrado':''}{supplierFilter!=='todos'?' · Fornecedor filtrado':''}{normalizedQuery?' · Busca ativa':''}</div>
         {days.map(([key, items]) => {
           const pending = items.filter(
-            (item) => item.status !== 'conferido',
+            (item) => ['solicitado','em_compra','recebido'].includes(item.status),
           ).length;
-          const open =
-            hasActiveSearch ||
-            expandedDays[key] === true ||
-            (expandedDays[key] === undefined &&
-              key === todayKey());
+          const open = expandedDays[key] ?? (hasActiveSearch || key === todayKey());
           const dayTotal = items.reduce(
             (sum, item) => sum + supplyTotal(item),
             0,

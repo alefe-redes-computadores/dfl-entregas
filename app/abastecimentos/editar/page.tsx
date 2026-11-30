@@ -18,7 +18,6 @@ function Content() {
   const id = useSearchParams().get('id');
 
   const supplies = useAppStore((state) => state.stockSupplies);
-  const user = useAppStore((state) => state.user);
 
   const updateStockSupply = useAppStore(
     (state) => state.updateStockSupply,
@@ -139,7 +138,6 @@ function Content() {
 
       <StockSupplyForm
         initial={supply}
-        defaultBuyerName={user?.displayName || 'Álefe'}
         busy={busy}
         submitLabel="Salvar alterações"
         onSubmit={save}

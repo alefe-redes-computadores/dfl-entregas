@@ -58,7 +58,7 @@ export function assistantSearchCategory(raw: string): Search360Kind | null {
   if (/\b(pedidos?|entregas?)\b/.test(q)) return 'delivery';
   if (/\b(rotas?)\b/.test(q)) return 'route';
   if (/\b(motoboys?|entregadores?)\b/.test(q)) return 'motoboy';
-  if (/\b(estoque|produtos?|itens?)\b/.test(q)) return 'stock';
+  if (/^esto(?:q(?:u(?:es?)?)?)?$/.test(q) || /\b(estoques?|produtos?|itens?)\b/.test(q)) return 'stock';
   if (/\b(clientes?)\b/.test(q)) return 'customer';
   return null;
 }
@@ -102,6 +102,14 @@ function fieldScore(value: unknown, terms: string, id = false): number {
   return matchesOperationSearch(value, terms) ? 290 : -1;
 }
 
+/** Endereços só casam palavras completas ou seus prefixos: Esto não é Modesto. */
+function addressFieldScore(value: unknown, terms: string): number {
+  const words = normalizeOperationSearch(value).split(' ').filter(Boolean);
+  const requested = terms.split(' ').filter(Boolean);
+  if (!requested.length || !requested.every(term => words.some(word => word.startsWith(term)))) return -1;
+  return 450; // endereço nunca vence nome ou código exato
+}
+
 export function searchAssistantSnapshotPremium(
   raw: string, snapshot: Search360Snapshot, limit = 12,
 ): Search360Result[] {
@@ -111,8 +119,12 @@ export function searchAssistantSnapshotPremium(
   const terms = assistantSearchTerms(raw);
   if (!terms && !time) return [];
   const scope = assistantSearchCategory(raw);
+  // A seção Estoque é um destino, não um nome de cliente ou trecho de rua.
+  if (scope === 'stock' && /^esto(?:q(?:u(?:es?)?)?)?$/.test(normalizeOperationSearch(raw))) return [];
   if (time && scope && scope !== 'delivery') return [];
   const results: Search360Result[] = [];
+  // Apenas os candidatos encontrados são datados: nenhuma varredura extra no histórico.
+  const deliveryRecency = new Map<string, number>();
   const allowed = (kind: Search360Kind) => !scope || scope === kind;
   const add = (item: Search360Result) => results.push(item);
   const best = (fields: readonly (string | undefined | null)[], idFields: readonly (string | undefined | null)[] = []) => {
@@ -130,24 +142,32 @@ export function searchAssistantSnapshotPremium(
       // Na busca temporal, calcular só quando o filtro realmente exige.
       const timeValue = time ? localOrderClock(delivery.created_at ?? delivery.createdAt) : null;
       if (time && (!timeValue || !matchesClock(timeValue.minuteOfDay, time))) continue;
-      const score = best([
-        delivery.customer_name, customerById.get(delivery.customer_id), delivery.address_string,
+      const identityScore = best([
+        delivery.customer_name, customerById.get(delivery.customer_id),
         delivery.order_id, delivery.ifood_id, delivery.external_order_id,
       ], [delivery.id, delivery.order_id, delivery.ifood_id, delivery.external_order_id]);
+      const addressScore = addressFieldScore(delivery.address_string, terms);
+      const score = Math.max(identityScore, addressScore);
       if (score < 0) continue;
       const code = delivery.order_id || delivery.ifood_id || delivery.external_order_id || delivery.id.slice(0,8);
       // Horário do card é solicitado apenas para resultados candidatos,
       // jamais para milhares de pedidos que não correspondem ao nome digitado.
       const displayClock = timeValue ?? localOrderClock(delivery.created_at ?? delivery.createdAt);
       const customer = delivery.customer_name || customerById.get(delivery.customer_id) || 'Cliente não identificado';
-      const detail = [ `Pedido ${code}`, displayClock?.label, delivery.address_string ].filter(Boolean).join(' · ').slice(0,170);
-      add({id:`delivery:${delivery.id}`,kind:'delivery',title:customer,detail,href:`/entregas/details?id=${safeId(delivery.id)}`,score:score + (time ? 100 : 0)});
+      const detail = [ `Pedido ${code}`, displayClock?.label, addressScore > identityScore ? `Endereço: ${delivery.address_string}` : delivery.address_string ].filter(Boolean).join(' · ').slice(0,170);
+      const foundId = `delivery:${delivery.id}`;
+      const rawAt = delivery.created_at ?? delivery.createdAt;
+      const when = typeof rawAt === 'string' ? Date.parse(rawAt) : NaN;
+      deliveryRecency.set(foundId, Number.isFinite(when) ? when : 0);
+      add({id:foundId,kind:'delivery',title:customer,detail,href:`/entregas/details?id=${safeId(delivery.id)}`,score:score + (time ? 100 : 0)});
     }
   }
   if (!time && allowed('customer')) for (const customer of snapshot.customers) {
-    const score = best([customer.name, customer.address, customer.neighborhood, customer.phone], [customer.id]);
+    const identityScore = best([customer.name, customer.phone], [customer.id]);
+    const addressScore = Math.max(addressFieldScore(customer.address, terms), addressFieldScore(customer.neighborhood, terms));
+    const score = Math.max(identityScore, addressScore);
     if (score < 0) continue;
-    add({id:`customer:${customer.id}`,kind:'customer',title:customer.name,detail:'Ficha do cliente · cadastro local',href:`/clientes/details?id=${safeId(customer.id)}`,score});
+    add({id:`customer:${customer.id}`,kind:'customer',title:customer.name,detail:addressScore > identityScore ? `Endereço: ${customer.address || customer.neighborhood || ''}`.slice(0,170) : 'Ficha do cliente · cadastro local',href:`/clientes/details?id=${safeId(customer.id)}`,score});
   }
   if (!time && allowed('route')) for (const route of snapshot.routes) {
     const score = best([route.name, route.motoboy_name], [route.id]);
@@ -165,7 +185,17 @@ export function searchAssistantSnapshotPremium(
     if (score < 0) continue;
     add({id:`motoboy:${motoboy.id}`,kind:'motoboy',title:motoboy.name,detail:motoboy.active?'Motoboy cadastrado':'Motoboy inativo',href:`/motoboys/details?id=${safeId(motoboy.id)}`,score});
   }
-  return results.sort((a,b) => b.score-a.score || a.kind.localeCompare(b.kind) || a.title.localeCompare(b.title,'pt-BR') || a.id.localeCompare(b.id)).slice(0,cap);
+  return results.sort((a,b) => {
+    const relevance = b.score - a.score;
+    if (relevance) return relevance;
+    // Mesmo nome, mesma relevância: mostrar pedidos recentes antes dos antigos.
+    // Busca por ID/código mantém relevância prioritária e não se mistura a nomes.
+    if (a.kind === 'delivery' && b.kind === 'delivery') {
+      const newestFirst = (deliveryRecency.get(b.id) ?? 0) - (deliveryRecency.get(a.id) ?? 0);
+      if (newestFirst) return newestFirst;
+    }
+    return a.kind.localeCompare(b.kind) || a.title.localeCompare(b.title,'pt-BR') || a.id.localeCompare(b.id);
+  }).slice(0,cap);
 }
 
 const EXAMPLE_GROUPS = [
@@ -186,6 +216,11 @@ export function resolveAssistantEnter(
 ): Readonly<{ state: 'match' | 'destination' | 'choose' | 'none'; href?: string }> {
   const top = matches[0];
   const time = parseAssistantTimeIntent(raw);
+  // Nome livre, sem categoria expressa: não escolher um pedido antigo no lugar
+  // da ficha do cliente nem entrar no cadastro sem opção de ver pedidos.
+  const explicitKind = assistantSearchCategory(raw);
+  if (!time && !explicitKind && matches.some(item=>item.kind==='customer') &&
+      matches.some(item=>item.kind==='delivery')) return {state:'choose'};
   const specific = Boolean(assistantSearchTerms(raw));
   if (top && (time || (specific && top.score >= 520))) {
     if (matches.some((next,index) => index > 0 && next.score === top.score && next.kind === top.kind))

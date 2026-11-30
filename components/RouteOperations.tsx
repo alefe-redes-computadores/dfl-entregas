@@ -89,6 +89,7 @@ export function RouteOperations() {
 
     void syncOpenRouteReminderNotifications(routes, {
       routeReminderEnabled: settings.routeReminderEnabled,
+      routeReminderLeadMinutes: settings.routeReminderLeadMinutes,
       schedule: settings.schedule,
       pauses: settings.pauses,
       holidaysOverrides: settings.holidaysOverrides,
@@ -99,7 +100,8 @@ export function RouteOperations() {
       .forEach((route) => {
         void scheduleRouteDurationReminder(
           route,
-          useAppStore.getState().storeSettings.notificationPreferences,
+          settings.notificationPreferences,
+          settings,
         ).catch((error) => console.warn('[ROUTE_OPERATIONS] Lembrete não agendado; rota preservada.', error));
       });
   }, [
@@ -109,6 +111,8 @@ export function RouteOperations() {
     settings.notificationPreferences,
     settings.pauses,
     settings.routeReminderEnabled,
+    settings.routeReminderLeadMinutes,
+    settings.routeDurationReminderMinutes,
     settings.schedule,
   ]);
 

@@ -36,8 +36,8 @@ ok(home.includes('href={`/entregas?date=${encodeURIComponent(selectedDateKey)}`}
 ok(home.includes('href={`/rotas?date=${encodeURIComponent(selectedDateKey)}`}'),'card de rotas preserva dia selecionado');
 const mais=read('app/mais/page.tsx');
 ok(mais.includes('Gestão e integrações')&&mais.includes('Central de Mensageria 360°'),'Mais organizado com Mensageria 360');
-ok(mais.includes("router.push('/mais/mensageria')")&&mais.includes('isDiagnosticsAdmin'),'mensageria continua admin-only');
-ok(!mais.includes('Configurar na Minha Loja')&&mais.includes('Radar legado'),'atalho redundante removido sem excluir radar');
+ok(mais.includes("router.push('/mais/comunicacao')")&&mais.includes('isDiagnosticsAdmin')&&read('app/mais/comunicacao/page.tsx').includes('<MensageriaDiagnosticPage/>')&&read('app/mais/comunicacao/page.tsx').includes('isSuperadminUid'),'mensageria continua admin-only');
+ok(!mais.includes('Configurar na Minha Loja')&&read('app/mais/inteligencia/page.tsx').includes('<OperationalRadar />'),'atalho redundante removido sem excluir radar');
 ok(mais.includes('/mais/notificacoes')&&mais.includes('/mais/diagnostico'),'ferramentas preservadas');
 const picker=read('components/ui/PremiumChoicePicker.tsx');
 for(const term of ['useId()', 'aria-haspopup="listbox"','role="option"','aria-selected={option.value === value}','max-h-56','onChange(option.value)','type="button"'])ok(picker.includes(term),'seletor premium '+term);

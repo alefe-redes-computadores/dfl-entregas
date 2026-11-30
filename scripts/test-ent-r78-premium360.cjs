@@ -34,8 +34,8 @@ ok(card.includes('const setStopPinned = useAppStore') && card.includes('await se
 ok(card.includes('data-dfl-op-card-pinned=') && card.includes('Posição fixada'), 'pin tem indicador nos dois modos');
 ok(card.includes('aria-label={orderLocked ? \'Desfixar parada\' : \'Fixar parada nesta posição\'}') && card.includes('PinOff size={16}'), 'pin acessivel no compacto');
 ok(route.includes('writeAccordionFlag(`route:${route.id}`, next)') && route.includes('readAccordionFlag(`route:${route.id}`)'), 'acordeao da rota lembra abertura');
-ok(route.includes('Consultar acerto') && route.includes('/motoboys/details?id=') && route.includes('isSuperadminUid'), 'rota da acesso autorizado ao motoboy');
-ok(home.includes('Ações do motoboy filtrado') && home.includes('setGlobalMotoboy(m.name)') && home.includes('dfl:r78:home:motoboy'), 'home diferencia filtro de perfil/acerto e memoriza filtro');
+ok(route.includes('Consultar acerto') && route.includes('/motoboys/details?id=') && route.includes('isSuperadminUid') && route.includes('ownerCanOpenSettlement && !hideMotoboyActions') && home.includes('hideMotoboyActions={Boolean(globalMotoboy && isOwner)}'), 'rota da acesso autorizado ao motoboy');
+ok(home.includes('Ações do motoboy filtrado') && home.includes('setGlobalMotoboy(m.id)') && home.includes('dfl:r85:home:motoboy-id') && home.includes('if(!homeFilterReady)return') && home.includes('motoboy.id === globalMotoboy'), 'home diferencia filtro de perfil/acerto e memoriza filtro');
 ok(loja.includes('Pessoas e entregadores · acesso imediato') && loja.includes('showManagement'), 'loja mostra pessoas sem funil, preserva acordeao');
 ok(mais.includes('Acessos e segurança') && staff.includes('Homologação e auditorias avançadas'), 'hierarquia de equipe separa operacao e acesso');
 ok(inbox.includes('Pedidos do Site · Ativos') && inbox.includes('dfl:r78:site:history'), 'caixa ativa/historico sem telas duplicadas');

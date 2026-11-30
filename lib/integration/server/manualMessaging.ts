@@ -122,7 +122,16 @@ export async function notifyNewManualDelivery(id:string):Promise<ManualMessageRe
   if (!/^dfl-[a-zA-Z0-9-]{12,120}$/.test(id)) return {status:'skipped',reason:'invalid_delivery_id'};
   const doc = await adminDb.collection('deliveries').doc(id).get();
   if (!doc.exists) return {status:'skipped',reason:'delivery_not_found'};
-  return forward({...doc.data(),id:doc.id} as ManualDeliveryRecord,'created');
+  const delivery={...doc.data(),id:doc.id} as ManualDeliveryRecord;
+  // Recuperacao de aviso inicial nao pode voltar a anunciar recebimento
+  // quando a rota ja saiu. Ler somente o vinculo persistido, nunca o APK.
+  let route:ManualRouteRecord|undefined;
+  if(typeof delivery.route_id==='string'&&delivery.route_id.trim()){
+    const routeDoc=await adminDb.collection('routes').doc(delivery.route_id).get();
+    if(!routeDoc.exists)return {status:'skipped',reason:'route_missing'};
+    route=routeDoc.data() as ManualRouteRecord;
+  }
+  return forward(delivery,'created',route);
 }
 
 export async function notifyManualRoute(input:{routeId:string;reason:string}):Promise<{status:'off'|'skipped'|'processed'|'failed';eligible:number;queued:number;duplicates:number;failed:number;reason?:string}>{

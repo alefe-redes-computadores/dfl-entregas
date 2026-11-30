@@ -278,6 +278,17 @@ export function siteDeliveryId(orderId: string): string {
   return id;
 }
 
+/** Canonical imported Site identity; reject malformed encoding or foreign IDs. */
+export function isSiteDeliveryId(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length > 1400 ||
+      !value.startsWith('site-order-v1__')) return false;
+  try {
+    return siteDeliveryId(decodeURIComponent(value.slice('site-order-v1__'.length))) === value;
+  } catch {
+    return false;
+  }
+}
+
 export function siteGuestCustomerId(orderId: string): string {
   return `site-guest-v1__${safeIdPart(orderId)}`;
 }

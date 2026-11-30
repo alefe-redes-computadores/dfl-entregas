@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { useAppStore } from '@/store/useAppStore';
 import { PwaInstallPrompt } from '@/components/pwa/PwaInstallPrompt';
 import { User, LogOut, RefreshCw, Search } from 'lucide-react';
@@ -27,6 +28,8 @@ function getGreeting(): string {
 }
 
 export function Header() {
+  const pathname = usePathname();
+  const focusedForm = pathname === '/entregas/nova' || pathname === '/entregas/editar';
   const isSyncing = useAppStore((state) => state.isSyncing);
   const syncError = useAppStore((state) => state.syncError);
   const user = useAppStore((state) => state.user);
@@ -155,8 +158,13 @@ export function Header() {
     return () => window.removeEventListener('keydown', onEscape);
   }, [isProfileOpen]);
 
-  // Ctrl/Cmd+K abre a Busca 360 em qualquer tela.
+  // Cadastro e edição possuem cabeçalho próprio: impedir saída acidental via busca.
   useEffect(() => {
+    if (focusedForm) {
+      setAssistantOpen(false);
+      setIsProfileOpen(false);
+      return;
+    }
     const onShortcut = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
@@ -166,7 +174,9 @@ export function Header() {
     };
     window.addEventListener('keydown', onShortcut);
     return () => window.removeEventListener('keydown', onShortcut);
-  }, []);
+  }, [focusedForm]);
+
+  if (focusedForm) return <div aria-hidden="true" style={{ height: 'max(var(--dfl-safe-top), var(--dfl-native-statusbar-fallback))' }} />;
 
   const firstName = user?.displayName?.trim().split(/\s+/)[0] || 'Usuário';
 

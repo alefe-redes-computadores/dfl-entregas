@@ -95,7 +95,7 @@ ok(card.includes('public_projection'),'only public projection copied');
 ok(card.includes('Sem WhatsApp'),'no messaging');
 for(const path of ['app/api/integration/tracking/v1/confirm/route.ts','app/api/integration/tracking/v1/sync/route.ts']){const source=read(path);ok((source.match(/export async function POST/g)||[]).length===1,'single POST route');ok(source.includes('ownerNativeCors'),'CORS on owner-only mutations');ok(source.includes('OPTIONS'),'preflight');}
 const more=read('app/mais/page.tsx'),details=read('app/entregas/details/page.tsx'),preapk=read('scripts/pre-apk.cjs');
-ok(more.includes('/mais/acompanhamento'),'menu integration');
+ok(more.includes('/mais/comunicacao')&&read('app/mais/comunicacao/page.tsx').includes('<AcompanhamentoAdminPage/>'),'menu integration');
 ok(details.includes('/mais/acompanhamento?id='),'detail integration');
 ok(preapk.includes('scripts/test-r250-tracking-control.cjs'),'preapk connected');
 console.log(`R250_GATE1B_APROVADO: ${checks} verificações locais (políticas puras, componentes, API, contrato e regressão estática).`);

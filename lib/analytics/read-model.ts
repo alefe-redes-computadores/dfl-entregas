@@ -1,3 +1,4 @@
+import { stockPurchaseAccountingTotal } from '@/lib/operation/stock-freight';
 import type {
   Delivery,
   Fueling,
@@ -188,9 +189,10 @@ export function stockPurchaseFact(
     ),
     payload: {
       status: supply.status,
-      totalAmount: finite(supply.total_amount),
+      totalAmount: stockPurchaseAccountingTotal(supply),
+      ...(supply.freight_kind&&supply.freight_kind!=='legacy'?{grossTotalAmount:finite(supply.total_amount),freightKind:supply.freight_kind,freightPostingId:supply.freight_posting_id||null}:{}),
       productsAmount: finite(supply.products_amount),
-      transportAmount: finite(supply.transport_amount),
+      transportAmount: supply.freight_kind==='uber'&&supply.freight_posted_at&&supply.freight_posting_id===`purchase-freight-${supply.id}`?0:finite(supply.transport_amount),
       otherCosts: finite(supply.other_costs),
       supplierId: supply.supplier_id || null,
       supplier: supply.supplier || null,

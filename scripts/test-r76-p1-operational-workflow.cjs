@@ -15,8 +15,9 @@ for(const p of targets){ const src=read(p); const kind=p.endsWith('.tsx')?ts.Scr
 }
 const source=read('lib/customer-contact-book.ts');
 const compiled=ts.transpileModule(source,{fileName:'customer-contact-book.ts',compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+const phone={};vm.runInNewContext(ts.transpileModule(read('lib/phone.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:phone});
 const exp={}; const mod={exports:exp};
-vm.runInNewContext(compiled,{module:mod,exports:exp,require:name=>name==='@/lib/phone'?{normalizeBrazilPhone:v=>String(v||'').replace(/\D/g,'')}: (()=>{throw Error('import nao previsto '+name)})()}, {timeout:2500});
+vm.runInNewContext(compiled,{module:mod,exports:exp,require:name=>name==='@/lib/phone'?phone: (()=>{throw Error('import nao previsto '+name)})()}, {timeout:2500});
 const {customerAddresses,customerContactPayload}=mod.exports;
 const two=customerAddresses({address:'',neighborhood:'',maps_link:'',addresses:[
  {id:'duplicado',address:'Rua Um, 10 - Bairro A',primary:true,label:'Principal'},
@@ -60,7 +61,7 @@ ok(core.includes("if (readyAt) return 'ready'") && core.includes("if (iso(d.prep
 ok(detail.includes("markKitchenStage('preparing')")&&detail.includes("markKitchenStage('ready')"),'acoes de cozinha visiveis');
 ok(detail.includes('marketplacePickup')&&detail.includes('canMarkManualPickupReady(delivery) || marketplacePickup'),'pickup marketplace nao trava pronto');
 ok(detail.includes('A plataforma continua responsável por seus próprios avisos'),'nao dispara WhatsApp marketplace sem contrato');
-ok(read('app/motoboys/page.tsx').includes('<Bike size={19} />')&&read('app/motoboys/details/page.tsx').includes('<Bike size={23} />'),'icone Bike padronizado');
+ok(read('app/motoboys/page.tsx').includes('<ProfileAvatar value={motoboy.avatar} fallbackIcon="bike"')&&read('app/motoboys/details/page.tsx').includes('<ProfileAvatar value={motoboy.avatar} fallbackIcon="bike"')&&read('components/customers/ProfileAvatar.tsx').includes('bike: { Icon: Bike,'),'icone Bike padronizado');
 ok(!confirm.includes('new Function('),'sem executar dados externos');
 ok(read('scripts/pre-apk.cjs').includes("'scripts/test-r76-p1-operational-workflow.cjs'"),'PRE-APK insere contrato R76');
 console.log(`R76 P1 CONTRATOS OK | ${checks} garantias; sem rede/Firestore/WhatsApp`);

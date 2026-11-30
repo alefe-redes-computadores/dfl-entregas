@@ -1,8 +1,10 @@
 // app/entregas/details/page.tsx
 'use client';
 
-import { Suspense, useRef, useState } from 'react';
+import { Suspense, useRef, useState, type ReactNode } from 'react';
+import { ProfileAvatar } from '@/components/customers/ProfileAvatar';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { operationalBackTarget, withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import {
   AlertTriangle,
   Banknote,
@@ -39,6 +41,7 @@ import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { useAppStore } from '@/store/useAppStore';
 import {
   fulfillmentLabel,
+  fulfillmentOperationalLabel,
   getFulfillmentMode,
   isDeliveryFulfillment,
 } from '@/lib/delivery-mode';
@@ -53,6 +56,7 @@ import {
   operationalAddressLabel,
   operationalMapsUrl,
   siteStatusLabel,
+  deliveryCustomerDisplayName,
 } from '@/lib/delivery-presentation';
 import { siteIntegrationStages } from '@/lib/site-integration-health';
 import { canMarkSitePickupReady, isCancelledSiteDelivery } from '@/lib/integration/site-order';
@@ -61,6 +65,7 @@ import { orderConfirmationCode } from '@/lib/operation/ifoodOrderCode';
 import { kickManualPickup, manualPickupResultDescription } from '@/lib/integration/client/manualMessagingKick';
 import { kickR76KitchenStage, kickSiteKitchenStage, kickSitePickupStage } from '@/lib/integration/client/r76KitchenKick';
 import { r76KitchenPlan } from '@/lib/integration/r76KitchenPolicy';
+import { isManualMarketplacePickup } from '@/lib/integration/manualPickupPolicy';
 import { detailActionState } from '@/lib/operation/detail-action-state';
 import { deriveDeliveryPaymentState } from '@/lib/delivery-finance';
 
@@ -84,7 +89,7 @@ function DeliveryDetailsContent() {
   const searchParams = useSearchParams();
   const id = searchParams.get('id');
   const date = searchParams.get('date') || '';
-  const deliveriesReturn = date ? `/entregas?date=${encodeURIComponent(date)}` : '/entregas';
+  const deliveriesReturn = operationalBackTarget('/entregas/details', searchParams.toString()) || (date ? `/entregas?date=${encodeURIComponent(date)}` : '/entregas');
   const dateSuffix = date ? `&date=${encodeURIComponent(date)}` : '';
   const delivery = useAppStore((state) => state.deliveries.find((item) => item.id === id));
   const route = useAppStore((state) =>
@@ -93,6 +98,8 @@ function DeliveryDetailsContent() {
   const customer = useAppStore((state) =>
     state.customers.find((item) => item.id === delivery?.customer_id),
   );
+  const driver = useAppStore((state) => state.motoboys.find((item) => item.id === route?.motoboy_id));
+  const assemblyMember = useAppStore((state) => state.teamMembers.find((item) => item.id === route?.assembly_member_id));
   const isTrackingOwner = isSuperadminUid(useAppStore((state) => state.user?.uid));
   const updateDelivery = useAppStore((state) => state.updateDelivery);
   const ifoodPendingConfirmations = useAppStore(
@@ -122,7 +129,7 @@ function DeliveryDetailsContent() {
           </p>
         </div>
         <button
-          onClick={() => router.replace(deliveriesReturn)}
+          onClick={() => router.replace(deliveriesReturn,{scroll:false})}
           className="rounded-xl bg-zinc-800 px-4 py-3 text-sm font-bold text-zinc-200"
         >
           Voltar aos pedidos
@@ -136,7 +143,7 @@ function DeliveryDetailsContent() {
     : [];
 
   const cancelled = isCancelledSiteDelivery(delivery);
-  const name = customer?.name || delivery.customer_name || 'Cliente não informado';
+  const name = deliveryCustomerDisplayName(delivery,customer?.name);
   const phone = formatBrazilianPhone(delivery.phone || customer?.phone);
   const mode = getFulfillmentMode(delivery);
   const paymentConfirmed = deriveDeliveryPaymentState(delivery) === 'paid';
@@ -191,7 +198,6 @@ function DeliveryDetailsContent() {
   const siteKitchenReady = delivery.source_system === 'dfl_site' &&
     /pronto|saiu|finaliz/.test(siteKitchenStatus);
   const canManageKitchen = !cancelled && !delivery.completed &&
-    (delivery.source_system !== 'dfl_site' || mode === 'delivery') &&
     (mode === 'pickup' || mode === 'delivery') && !operationalStartedAt && !delivery.pickup_ready_at &&
     !(delivery.source_system === 'dfl_site' && /cancel|finaliz|saiu/.test(siteKitchenStatus));
   const actionState = detailActionState({
@@ -303,6 +309,14 @@ function DeliveryDetailsContent() {
         }).catch(()=>toast.warning('Etapa salva. Integração com Site sem confirmação.'));
         return;
       }
+      if(mode==='pickup'&&(delivery.origin==='loja'||isManualMarketplacePickup(delivery))&&step==='preparing'&&delivery.notify_whatsapp===true&&delivery.manual_messaging_opt_in_v1===true){
+        void kickManualPickup(delivery.id,'preparing').then(result=>{
+          if(result.status==='queued')toast.info('Aviso de preparo na fila. Recebimento ainda não confirmado.');
+          else if(result.status==='duplicate')toast.info('Aviso de preparo já reservado.');
+          else toast.info('Preparo registrado; aviso não confirmado.',{description:manualPickupResultDescription(result)});
+        }).catch(()=>toast.warning('Preparo registrado; resposta do aviso incerta.'));
+        return;
+      }
       // R76 P2: falha/indefinição do aviso nunca desfaz a etapa operacional.
       // Apenas entrega DFL consentida, com evidência persistida; servidor revalida.
       if(mode==='delivery' && delivery.notify_whatsapp===true && delivery.manual_messaging_opt_in_v1===true &&
@@ -324,7 +338,7 @@ function DeliveryDetailsContent() {
     } else if (marketplacePickup) {
       if (isMarkingReady) return;
     } else if (!canMarkManualPickupReady(delivery) || isMarkingReady) return;
-    const manualPickup = canMarkManualPickupReady(delivery);
+    const manualPickup = canMarkManualPickupReady(delivery)||isManualMarketplacePickup(delivery);
     readyLock.current = true;
     setIsMarkingReady(true);
     void vibrate(ImpactStyle.Light);
@@ -390,6 +404,13 @@ function DeliveryDetailsContent() {
           if(result.status!=='queued' && result.status!=='duplicate')
             console.warn('[R83 pickup] conclusão salva; Site aguardando confirmação de ACK',result.reason||result.status);
         }).catch(()=>console.warn('[R83 pickup] conclusão salva; ACK do Site incerto'));
+      }
+      if(mode==='pickup'&&delivery.source_system!=='dfl_site'&&(delivery.origin==='loja'||isManualMarketplacePickup(delivery))&&delivery.notify_whatsapp===true&&delivery.manual_messaging_opt_in_v1===true){
+        void kickManualPickup(delivery.id,'completed').then(result=>{
+          if(result.status==='queued')toast.info('Aviso de retirada concluída na fila.');
+          else if(result.status==='duplicate')toast.info('Aviso de conclusão já reservado.');
+          else toast.info('Retirada concluída; aviso não confirmado.',{description:manualPickupResultDescription(result)});
+        }).catch(()=>toast.warning('Retirada concluída; status do aviso indisponível.'));
       }
       router.replace('/');
     } catch {
@@ -479,10 +500,11 @@ function DeliveryDetailsContent() {
   };
 
   return (
-    <div className="flex flex-col gap-5 pb-28 animate-in fade-in duration-300">
+    <div className="flex flex-col gap-5 animate-in fade-in duration-300">
       <header className="flex items-center gap-3">
         <button
-          onClick={() => router.replace(deliveriesReturn)}
+          onClick={() => router.replace(deliveriesReturn,{scroll:false})}
+          aria-label="Voltar"
           className="flex h-10 w-10 items-center justify-center rounded-full bg-zinc-900 text-zinc-400"
         >
           <ChevronLeft size={21} />
@@ -497,7 +519,7 @@ function DeliveryDetailsContent() {
 
         <button
           disabled={cancelled}
-          onClick={() => { if (!cancelled) router.push(`/entregas/editar?id=${delivery.id}${dateSuffix}`); }}
+          onClick={() => { if (!cancelled) router.push(withCurrentOperationalReturnTo(`/entregas/editar?id=${delivery.id}${dateSuffix}`,true)); }}
           className="flex h-10 items-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900 px-3 text-xs font-bold text-zinc-300 disabled:opacity-50"
         >
           <Edit3 size={15} />
@@ -515,7 +537,7 @@ function DeliveryDetailsContent() {
         </section>
       )}
       {isTrackingOwner && (
-        <button type="button" onClick={() => router.push(`/mais/acompanhamento?id=${encodeURIComponent(delivery.id)}`)}
+        <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/mais/acompanhamento?id=${encodeURIComponent(delivery.id)}`,true))}
           className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl border border-cyan-500/20 bg-cyan-500/[.045] px-4 text-left text-xs font-black text-cyan-200"
         >
           <span className="flex items-center gap-2"><ShieldCheck size={17}/> Acompanhamento · revisão interna</span>
@@ -614,6 +636,8 @@ function DeliveryDetailsContent() {
         </div>
       </section>
 
+      {delivery.observation?.trim() && <section aria-label="Observações do pedido" className="rounded-2xl border border-amber-500/35 bg-amber-500/[.07] p-3.5"><h2 className="flex items-center gap-2 text-xs font-black text-amber-200"><AlertTriangle size={17}/> Observações do pedido</h2><p className="mt-2 whitespace-pre-wrap break-words text-sm font-semibold text-zinc-100">{delivery.observation}</p></section>}
+
       {isCardPickup && delivery.completed && !paymentConfirmed && !cancelled && (
         <section className="rounded-[22px] border border-amber-500/25 bg-amber-500/[.06] p-4" aria-label="Conferência financeira da retirada">
           <p className="text-sm font-black text-amber-200">Retirada concluída · cartão a conferir</p>
@@ -643,7 +667,7 @@ function DeliveryDetailsContent() {
       )}
 
       <section className="overflow-hidden rounded-[24px] border border-zinc-800 bg-zinc-900/40">
-        <InfoRow icon={UserRound} label="Cliente" value={name} />
+        <InfoRow icon={UserRound} label="Cliente" value={name} avatar={customer ? <ProfileAvatar value={customer.avatar} /> : undefined} onClick={customer ? () => router.push(withCurrentOperationalReturnTo(`/clientes/details?id=${encodeURIComponent(customer.id)}`,true)) : undefined} />
         <InfoRow icon={Phone} label="Contato" value={phone || 'Não informado'} />
 
         {logistics && (
@@ -661,7 +685,7 @@ function DeliveryDetailsContent() {
             value={
               mode === 'pickup'
                 ? 'Cliente retira o pedido na loja'
-                : 'Atendimento presencial / balcão'
+                : fulfillmentOperationalLabel(delivery)
             }
           />
         )}
@@ -673,9 +697,6 @@ function DeliveryDetailsContent() {
           <InfoRow icon={CupSoda} label="Bebidas" value={delivery.drinks} />
         )}
 
-        {delivery.observation && (
-          <InfoRow icon={AlertTriangle} label="Observações" value={delivery.observation} />
-        )}
       </section>
 
       {isIfood && (
@@ -869,7 +890,27 @@ function DeliveryDetailsContent() {
           <InfoRow
             icon={Bike}
             label="Rota"
-            value={route ? `${route.name} • ${route.motoboy_name}` : 'Rota não encontrada'}
+            value={route?.name || 'Rota não encontrada'}
+            onClick={route ? () => router.push(withCurrentOperationalReturnTo(`/rotas/details?id=${encodeURIComponent(route.id)}${dateSuffix}`,true)) : undefined}
+          />
+        )}
+
+        {logistics && route && (
+          <InfoRow
+            icon={Bike}
+            label="Motoboy"
+            value={driver?.name || route.motoboy_name || 'Não informado'}
+            avatar={driver ? <ProfileAvatar value={driver.avatar} fallbackIcon="bike" fallbackTone="amber" /> : undefined}
+            onClick={driver ? () => router.push(withCurrentOperationalReturnTo(`/motoboys/details?id=${encodeURIComponent(driver.id)}`,true)) : undefined}
+          />
+        )}
+        {logistics && route && (route.assembly_member_id || route.assembly_member_name) && (
+          <InfoRow
+            icon={UserRound}
+            label="Responsável pela montagem"
+            value={assemblyMember?.name || route.assembly_member_name || 'Cadastro não encontrado'}
+            avatar={assemblyMember ? <ProfileAvatar value={assemblyMember.avatar} fallbackTone="violet" /> : undefined}
+            onClick={assemblyMember ? () => router.push(withCurrentOperationalReturnTo(`/equipe?id=${encodeURIComponent(assemblyMember.id)}`,true)) : undefined}
           />
         )}
 
@@ -890,6 +931,13 @@ function DeliveryDetailsContent() {
             value={dateTime(delivery.site_order_status_updated_at, delivery.site_order_last_event_at)}
           />
         ) : null}
+
+        {channel !== 'site' && (mode === 'delivery' || mode === 'pickup' || mode === 'external_delivery') && (
+          <>
+            <InfoRow icon={Clock3} label="Início do preparo" value={dateTime(delivery.preparation_started_at)} />
+            <InfoRow icon={CheckCircle2} label={mode === 'pickup' ? 'Pronto para retirada' : 'Pedido pronto'} value={mode === 'pickup' ? dateTime(delivery.pickup_ready_at,delivery.preparation_ready_at) : dateTime(delivery.preparation_ready_at)} />
+          </>
+        )}
 
         {logistics && route && routeStartedAt(route) && (
           <InfoRow icon={Navigation} label="Saiu para entrega" value={dateTime(routeStartedAt(route))} />
@@ -994,24 +1042,30 @@ function InfoRow({
   icon: Icon,
   label,
   value,
+  avatar,
+  onClick,
 }: {
   icon: typeof MapPin;
   label: string;
   value: string;
+  avatar?: ReactNode;
+  onClick?: () => void;
 }) {
-  return (
-    <div className="flex items-start gap-3 border-b border-zinc-800/80 p-4 last:border-0">
-      <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zinc-800 text-zinc-400">
+  const content = (<>
+
+      {avatar || <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zinc-800 text-zinc-400">
         <Icon size={17} />
-      </div>
+      </div>}
       <div className="min-w-0">
         <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">{label}</p>
         <p className="mt-1 break-words text-sm font-semibold leading-relaxed text-zinc-200">
           {value}
         </p>
       </div>
-    </div>
-  );
+      {onClick && <ChevronRight size={16} className="ml-auto mt-2 shrink-0 text-sky-300" />}
+    </>);
+  const className = 'flex w-full items-start gap-3 border-b border-zinc-800/80 p-4 text-left last:border-0';
+  return onClick ? <button type="button" onClick={onClick} className={className}>{content}</button> : <div className={className}>{content}</div>;
 }
 
 export default function DeliveryDetailsPage() {

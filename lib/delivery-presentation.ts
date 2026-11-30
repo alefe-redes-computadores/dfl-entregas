@@ -33,3 +33,18 @@ export function operationalAddressLabel(value?: string, neighborhood?: string) {
 }
 export function operationalMapsUrl(delivery: Pick<Delivery, 'maps_link' | 'address_string'>) { if (delivery.maps_link?.trim()) return delivery.maps_link.trim(); const clean = canonicalizeOperationalAddress(delivery.address_string).address || delivery.address_string; const query = /patos de minas/i.test(clean) ? clean : `${clean}, Patos de Minas - MG`; return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`; }
 export function siteStatusLabel(value?: string) { const normalized = String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); if (!normalized) return 'Recebido'; if (normalized.includes('cancel')) return 'Cancelado'; if (normalized.includes('final') || normalized.includes('conclu')) return 'Finalizado no Site'; if (normalized.includes('entrega') || normalized.includes('saiu')) return 'Saiu para entrega'; if (normalized.includes('pronto')) return 'Pedido pronto'; if (normalized.includes('prepar')) return 'Em preparo'; if (normalized.includes('aceit') || normalized.includes('confirm')) return 'Aceito pela loja'; if (normalized.includes('pend')) return 'Aguardando confirmação'; return value!.trim(); }
+
+/** Não exibe identificador técnico de marketplace como nome de pessoa.
+ * A correção é exclusivamente visual; o registro e os vínculos não mudam. */
+export function deliveryCustomerDisplayName(delivery:Pick<Delivery,'id'|'customer_name'|'customer_id'|'order_id'|'ifood_id'|'external_order_id'|'origin'|'source_system'>, linkedName?:string):string {
+  const identifiers=[delivery.id,delivery.customer_id,delivery.order_id,delivery.ifood_id,delivery.external_order_id].filter(Boolean).map(value=>String(value).trim().toLowerCase());
+  for(const name of [linkedName,delivery.customer_name]){
+    const candidate=String(name||'').trim();
+    if(candidate&&!identifiers.includes(candidate.toLowerCase())&&!/^p0d\d{6,}$/i.test(candidate))return candidate;
+  }
+  const channel=deliveryChannel(delivery);
+  return channel==='ifood'?'Cliente iFood':channel==='food99'?'Cliente 99Food':channel==='keeta'?'Cliente Keeta':channel==='site'?'Cliente do Site':'Cliente não informado';
+}
+export function externalPlatformDeliveryLabel(delivery:Pick<Delivery,'origin'>):string {
+  return delivery.origin==='ifood'?'Entrega iFood':delivery.origin==='food99'?'Entrega 99Food':delivery.origin==='keeta'?'Entrega Keeta':'Entrega pela plataforma';
+}

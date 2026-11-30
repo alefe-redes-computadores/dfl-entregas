@@ -1,8 +1,9 @@
 'use client';
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Capacitor } from '@capacitor/core';
+import { operationalBackTarget } from '@/lib/native/navigation';
 import { Haptics, NotificationType } from '@capacitor/haptics';
 import { AlertTriangle, ArrowLeft, BookOpenCheck, ChevronDown, ClipboardCheck, Copy, Link2, LockKeyhole, RefreshCw, Share2, Search, ShieldCheck, SlidersHorizontal, XCircle } from 'lucide-react';
 import { auth } from '@/lib/firebase';
@@ -45,6 +46,7 @@ const filterVisual:Record<Filter,string>={
 const deliveryOrigin=(d:{source_system?:string;origin?:string})=>d.source_system==='dfl_site'||d.origin==='site'?'site':d.origin==='ifood'?'ifood':d.origin==='food99'?'food99':d.origin==='keeta'?'keeta':'manual';
 function ControlPanel(){
   const router=useRouter();
+  const embedded=usePathname()==='/mais/comunicacao';
   const params=useSearchParams();
   const user=useAppStore(s=>s.user);
   const deliveries=useAppStore(s=>s.deliveries);
@@ -297,7 +299,7 @@ function ControlPanel(){
     }catch(e){toast.error(e instanceof Error?e.message:'Ação indisponível.');}finally{setWorking(false);}
   };
   if(!allowed)return <div className="dfl-page"><LockKeyhole className="text-zinc-500"/><h1 className="mt-3 font-black text-zinc-100">Área administrativa restrita</h1><p className="mt-2 text-xs text-zinc-500">O acesso exige autenticação do proprietário.</p></div>;
-  return <div className="dfl-page space-y-4 pb-28">
+  return <div className="dfl-page gap-4">
     {pendingAction&&<StaffConfirmDialog {...confirmCopy[pendingAction]} busy={working}
       onCancel={()=>setPendingAction(null)}
       onConfirm={()=>{const action=pendingAction;setPendingAction(null);
@@ -307,8 +309,8 @@ function ControlPanel(){
         else if(action==='confirm'||action==='sync')void submit(action,true);
       }}/>}
     <header className="flex items-start gap-3 pb-1">
-      <button type="button" onClick={()=>router.push('/mais')} aria-label="Voltar" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-zinc-800 bg-zinc-900/70"><ArrowLeft size={18}/></button>
-      <div className="min-w-0 flex-1"><p className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-[.13em] text-emerald-300"><ShieldCheck size={13}/> Acesso privado · {inspection ? inspection.gate.mode==='AUTOMATIC_CERTIFIED' ? 'Modo automático certificado' : inspection.gate.mode==='MANUAL' ? 'Modo manual' : 'Acompanhamento restrito' : 'Conferindo modo'}</p><h1 className="mt-0.5 font-heading text-xl font-black text-zinc-100">Acompanhamento</h1><p className="mt-1 text-[11px] leading-relaxed text-zinc-500">Confira pedidos e gerencie links de acesso, um de cada vez.</p></div>
+      {!embedded && <button type="button" onClick={()=>router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/mais/comunicacao?tab=acompanhamento',{scroll:false})} aria-label="Voltar" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-zinc-800 bg-zinc-900/70"><ArrowLeft size={18}/></button>}
+      <div className="min-w-0 flex-1"><p className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-[.13em] text-emerald-300"><ShieldCheck size={13}/> Acesso privado · {inspection ? inspection.gate.mode==='AUTOMATIC_CERTIFIED' ? 'Modo automático certificado' : inspection.gate.mode==='MANUAL' ? 'Modo manual' : 'Acompanhamento restrito' : 'Conferindo modo'}</p>{embedded?<h2 className="mt-0.5 font-heading text-lg font-black text-zinc-100">Acompanhamento</h2>:<h1 className="mt-0.5 font-heading text-xl font-black text-zinc-100">Acompanhamento</h1>}<p className="mt-1 text-[11px] leading-relaxed text-zinc-500">Confira pedidos e gerencie links de acesso, um de cada vez.</p></div>
     </header>
     <section className="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-3"><button type="button" onClick={()=>setListOpen(v=>!v)} className="flex w-full items-center justify-between text-left"><span className="flex items-center gap-2 text-sm font-black text-zinc-100"><Search size={17}/> Selecionar pedido</span><ChevronDown className={`text-zinc-500 transition-transform ${listOpen?'rotate-180':''}`} size={17}/></button>
       {listOpen&&<>

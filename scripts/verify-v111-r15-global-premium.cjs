@@ -72,9 +72,9 @@ for(const json of ['null','[]','false','"str"','{erro','{"Dados":0,"Ingredientes
 }
 const closed=read('components/home/ClosedRoutesSection.tsx');
 ok('histórico inicia em duas rotas',closed.includes('useState(2)')&&closed.includes('recentFirst.slice(0, visibleLimit)'));
-ok('histórico avança dez sem montar tudo',closed.includes('setVisibleLimit(limit => limit + 10)'));
-ok('recolher libera cards extras',closed.includes('setVisibleLimit(2)'));
-ok('histórico mantém grupos e vínculo de motoboy',closed.includes('Map<string, Route[]>()')&&closed.includes('motoboyByName.get(name)'));
+ok('histórico avança dez sem montar tudo',closed.includes('changeLimit(visibleLimit + 10)')&&closed.includes('setVisibleLimit(next);writeVisualLimit(limitKey,next)'));
+ok('recolher libera cards extras',closed.includes('changeLimit(2)')&&closed.includes('setVisibleLimit(next);writeVisualLimit(limitKey,next)'));
+ok('histórico mantém grupos e vínculo de motoboy',closed.includes('Map<string, Route[]>()')&&closed.includes('motoboyById.get(groupKey.slice(3))')&&closed.includes("const groupKey=personId?'id:'+personId:'legacy:'+route.id"));
 ok('histórico preserva ordenação temporal sem mutação',closed.includes('[...routes].sort'));
 const stock=read('app/estoque/page.tsx');
 ok('categoria ordena urgentes antes de itens normais',stock.includes('):prioritySort)'));
@@ -82,8 +82,8 @@ ok('busca mantém ranking pré-computado',stock.includes('const rank=new Map(vis
 ok('cobertura comercial calcula status uma única vez por produto',stock.includes('commercialProductStatus(p)')&&!stock.includes('commercialCoverage([p])'));
 ok('preferências recuperadas por leitura validada',stock.includes('parseStockPanelPreferences({collapsed:'));
 ok('fila de revisão memorizada para não serializar por clique',stock.includes('const reviewIds=useMemo(')&&stock.includes("writeStockUiStorage('session','dfl-stock-review-queue',reviewIds)"));
-ok('atenção comercial agora filtra a lista real',stock.includes('setCommercialOnly(true)')&&stock.includes('commercialAttentionIds.has(p.id)'));
-ok('atenção comercial permite limpar sem sair da tela',stock.includes('setCommercialOnly(false)')&& !stock.includes('/estoque?commercial=missing'));
+ok('atenção comercial agora filtra a lista real',stock.includes("applyStockFilter('todos',false,true)")&&stock.includes('setCommercialOnly(commercial)')&&stock.includes('commercialAttentionIds.has(p.id)'));
+ok('atenção comercial permite limpar sem sair da tela',stock.includes("applyStockFilter('todos')")&&stock.includes('commercial=false')&&stock.includes('setCommercialOnly(commercial)')&&!stock.includes('/estoque?commercial=missing'));
 const picker=read('components/stock-supplies/StockProductPicker.tsx');
 ok('picker inicia com trinta produtos',picker.includes('useState(30)'));
 ok('picker não monta lista completa inicialmente',picker.includes('filtered.slice(0, visibleLimit)'));
@@ -94,7 +94,7 @@ ok('cadastro verifica duplicata por nome canônico',picker.includes('canonicalSt
 ok('cadastro evita reentrada durante gravação',picker.includes('const create = async () => {\n    if (createBusyRef.current) return;')&&picker.includes('createBusyRef.current = true'));
 ok('cadastro mantém operação existente',picker.includes('await addStockProduct(product)')&&picker.includes('onChange(product.id)'));
 const center=read('components/home/OperationalCommandCenter.tsx');
-ok('acerto de motoboy memorizado por snapshot',center.includes('const settlementTasks = useMemo(')&&center.includes('[motoboys, routes, deliveries, operationalExpenses]'));
+ok('acerto de motoboy memorizado por snapshot',center.includes('const settlementTasks = useMemo(')&&center.includes('[motoboys, routes, deliveries, operationalExpenses, motoboyAdjustments, stockSupplies]')&&center.includes('adjustments: motoboyAdjustments'));
 ok('fila externa iFood preservada',center.includes('externalPending.length')&&center.includes('confirmationHref'));
 const pre=read('scripts/pre-apk.cjs');
 ok('regressão R15 registrada no PRE-APK',pre.includes('scripts/verify-v111-r15-global-premium.cjs'));

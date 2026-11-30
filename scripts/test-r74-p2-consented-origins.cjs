@@ -4,17 +4,17 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typ
 let checks=0;const check=(v,desc)=>{assert.ok(v,'R74 P2 '+desc);checks++};
 const equal=(a,b,desc)=>{assert.equal(a,b,'R74 P2 '+desc);checks++};
 const read=p=>fs.readFileSync(p,'utf8');
-function pure(path){
+function pure(path,deps={}){
  const source=read(path);
  const ast=ts.createSourceFile(path,source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TS);
  equal(ast.parseDiagnostics.length,0,`AST ${path}`);
  const compiled=ts.transpileModule(source,{fileName:path,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}});
  const mod={exports:{}};
- new Function('require','module','exports',compiled.outputText)(id=>{throw Error('PURE_IMPORT_FORBIDDEN:'+id)},mod,mod.exports);
+ new Function('require','module','exports',compiled.outputText)(id=>{if(Object.hasOwn(deps,id))return deps[id];throw Error('PURE_IMPORT_FORBIDDEN:'+id)},mod,mod.exports);
  return mod.exports;
 }
 const core=pure('lib/tracking/gate1/core.ts');
-const policy=pure('lib/integration/manualMessagingPolicy.ts');
+const policy=pure('lib/integration/manualMessagingPolicy.ts',{'../phone':pure('lib/phone.ts')});
 const now=Date.now(),time=n=>new Date(now+n).toISOString();
 const raw={id:'dfl-12345678-1234-1234-1234-123456789abc',origin:'loja',source_system:'dfl_entregas',
   phone:'(34) 99999-9999',customer_name:'Cliente de teste',created_at:time(-5000),
@@ -71,11 +71,12 @@ for(const n of [1,2,3,8]){
   equal(allowed(drafts,{notifyWhatsapp:false}),false,'R48 disabled recipient remains disabled '+n);
   equal(confirmed(drafts,drafts[0],'external_delivery'),false,'R48 partner courier never inherits consent '+n);
 }
-check(form.includes("(origin !== 'ifood' || extraIfoodOrders.length === 0)"),'R48 multi iFood cannot request WhatsApp');
-check(form.includes('confirmedWhatsappRecipient === consentRecipientKey'),'R48 exact recipient proof retained');
-check(form.includes("onClick={()=>setConfirmedWhatsappRecipient(notifyWhatsapp?'':consentRecipientKey)}"),'R48 consent requires explicit click');
-
-check(form.includes('orderId.trim()') && form.includes('consentRecipientKey'),'new marketplace consent tied to order reference');
+check(form.includes('manualOrderNoticeEligible({phone, origin, fulfillmentMode, extraOrders: extraIfoodOrders.length})'),'R48 multi iFood cannot request WhatsApp');
+const input={phone:'34999990000',customerName:'Cliente',origin:'ifood',orderId:'fixture',fulfillmentMode:'delivery',requested:true,submitted:true,extraOrders:0};
+check(policy.manualOrderConsentAtSave(input)!==null,'R48 exact recipient proof retained');
+check(policy.manualOrderConsentAtSave({...input,submitted:false})===null&&policy.manualOrderConsentAtSave({...input,requested:false})===null&&form.includes('Salvar e autorizar avisos'),'R48 consent requires explicit save of marked choice');
+check(policy.manualOrderConsentAtSave({...input,extraOrders:1})===null,'R48 batch cannot inherit authorization');
+check(policy.manualOrderConsentAtSave({...input,orderId:'another'})!==policy.manualOrderConsentAtSave(input)&&form.includes('manualOrderConsentAtSave({phone, customerName, origin, orderId, fulfillmentMode'),'new marketplace consent tied to order reference');
 check(form.includes('Pedidos iFood em lote:'),'batch restriction visible');
 check(edit.includes('r74ConsentConfirmed'),'edit does not infer consent from phone');
 check(edit.includes('currentR74ConsentKey'),'edit binds consent to current recipient');

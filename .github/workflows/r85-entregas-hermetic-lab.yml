@@ -1,0 +1,104 @@
+name: DFL R85 Entregas hermetic lab
+on:
+  push:
+    branches: [lab/r85-entregas-360-20261129]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  search-and-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Busca 360 R85 e regressao legado R245
+        run: |
+          node scripts/test-r85-search-recent.cjs
+          node scripts/test-r85-customer-history360.cjs
+          node scripts/test-r245-search360-premium.cjs
+      - name: Cozinha, retirada, tracking e regressões
+        run: |
+          node scripts/test-r85-site-kitchen-sync.cjs
+          node scripts/test-r85-contact-correction.cjs
+          node scripts/test-r85-phone-authority.cjs
+          node scripts/test-entregas-r58-whatsapp-default.cjs
+          node scripts/test-r310-pickup-ux-items.cjs
+          node scripts/test-r301-pickup-policy.cjs
+          node scripts/test-r301-pickup-server.cjs
+          node scripts/test-ent-r70-manual-tracking.cjs
+          node scripts/test-r76-p2-kitchen.cjs
+      - name: Regressao operacional, estoque e acerto
+        run: |
+          node scripts/test-r299-core-p1.cjs
+          node scripts/test-r299-p14-stock-settlement.cjs
+          node scripts/test-r299-p13-stock-shopping.cjs
+          node scripts/test-v112-r98-dual-units-barcode.cjs
+          node scripts/verify-operation-v3c-final.cjs
+      - name: TypeScript
+        run: npx tsc --noEmit
+      - name: Diff whitespace
+        run: git diff --check origin/main...HEAD
+      - name: PRE-APK integral sem credenciais produtivas
+        env:
+          CI: 'true'
+        run: node scripts/pre-apk.cjs
+  chromium:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Install Chromium outside repository
+        run: |
+          npm install --prefix "$RUNNER_TEMP/r85-playwright" --no-save --package-lock=false playwright@1.51.1
+          "$RUNNER_TEMP/r85-playwright/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Real UI in disposable archive with synthetic fixtures only
+        env:
+          R85_BROWSER_LAB: '1'
+          CI: 'true'
+        run: node scripts/test-r85-browser-lab.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r85-chromium-evidence
+          path: r85-browser-evidence/
+          retention-days: 7
+  firestore-emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci --ignore-scripts
+      - name: Temporary emulator dependencies
+        run: npm install --no-save --package-lock=false firebase-tools@14 @firebase/rules-unit-testing@3.0.4
+      - name: Owner-only baseline and R85 real transaction race
+        env:
+          FIRESTORE_EMULATOR_HOST: 127.0.0.1:8094
+          GCLOUD_PROJECT: demo-dfl-entregas-r44-owner
+        run: npx firebase emulators:exec --only firestore --project demo-dfl-entregas-r44-owner --config firebase.r44-owner-only-emulator.json 'node scripts/test-v111-r44-owner-only-emulator.cjs && node scripts/test-r85-stock-freight-emulator.cjs'

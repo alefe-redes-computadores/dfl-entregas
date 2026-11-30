@@ -17,7 +17,8 @@ export const pendingAdjustmentsForSettlement = (
 
 export const settlementAdjustmentSnapshot = (
   adjustments: MotoboyAdjustment[],
-): MotoboySettlementAdjustment[] => adjustments.map(({ id, kind, direction, category_id, category_label, description, amount }) => ({
+): MotoboySettlementAdjustment[] => adjustments.map(({ id, kind, direction, category_id, category_label, description, amount,stock_supply_id }) => ({
+  ...(stock_supply_id?{stock_supply_id}:{}),
   id,
   kind,
   direction,

@@ -3,7 +3,9 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertCircle, Calculator, Clock3, PackagePlus, Plus, Save, Trash2 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { nativeBackTarget, OPERATIONAL_LEAVE_REQUEST } from '@/lib/native/navigation';
+import { AlertCircle, Bike, Car, Calculator, Clock3, PackagePlus, Plus, Save, Trash2 } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import type {
   PaymentMethod,
@@ -16,6 +18,7 @@ import {
   SUPPLY_STATUS_LABELS,
   SUPPLY_UNIT_LABELS,
   supplyTotal,
+  purchaseWeightPreview,
 } from '@/lib/stock-supply';
 import {
   formatBRLCents,
@@ -23,6 +26,8 @@ import {
   numberToBRLInput,
 } from '@/lib/money-input';
 import { feedbackError, feedbackSuccess } from '@/lib/ui-feedback';
+import type { FreightKind } from '@/lib/operation/stock-freight';
+import { PremiumChoicePicker } from '@/components/ui/PremiumChoicePicker';
 import { TeamMemberPicker } from '@/components/team/TeamMemberPicker';
 import { PurchaseDateTimePicker } from './PurchaseDateTimePicker';
 import { StockSupplierPicker } from './StockSupplierPicker';
@@ -71,6 +76,8 @@ type PersistedFormDraft = {
   purchaserName: string;
   purchaserId: string;
   transport: string;
+  freightKind?: FreightKind;
+  freightMotoboyId?: string;
   otherCosts: string;
   payment: PaymentMethod | '';
   observation: string;
@@ -118,18 +125,21 @@ const fieldClass = (invalid = false) =>
 
 export function StockSupplyForm({
   initial,
-  defaultBuyerName,
   busy,
   submitLabel,
   onSubmit,
 }: {
   initial?: StockSupply;
-  defaultBuyerName?: string;
   busy?: boolean;
   submitLabel: string;
   onSubmit: (value: StockSupplyFormValue) => Promise<void>;
 }) {
   const stockProducts = useAppStore((state) => state.stockProducts);
+  const motoboys=useAppStore(s=>s.motoboys);
+  const freightDrivers=useMemo(()=>motoboys.filter(m=>m.active&&m.settlement_required!==false),[motoboys]);
+  const [freightKind,setFreightKind]=useState<FreightKind>(initial?.freight_kind||'legacy');
+  const [freightMotoboyId,setFreightMotoboyId]=useState(initial?.freight_motoboy_id||'');
+  const freightPosted=Boolean(initial?.freight_posted_at);
 
   const products = useMemo(
     () =>
@@ -180,7 +190,7 @@ export function StockSupplyForm({
   const recommendationFor = (product: (typeof products)[number]) =>
     recommendationsById.get(product.id) ?? buildStockRecommendation(product, []);
   const [purchaserName, setPurchaserName] = useState(
-    initial?.purchaser_name || defaultBuyerName || 'Álefe',
+    initial?.purchaser_name || '',
   );
   const [purchaserId, setPurchaserId] = useState(
     initial?.purchaser_id || '',
@@ -196,6 +206,8 @@ export function StockSupplyForm({
   );
   const [observation, setObservation] = useState(initial?.observation || '');
   const [attempted, setAttempted] = useState(false);
+  const router=useRouter();
+  const leaveAction=useRef<(()=>void)|null>(null);
   const [dirty, setDirty] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [draftRestoredAt, setDraftRestoredAt] = useState('');
@@ -248,11 +260,13 @@ export function StockSupplyForm({
     purchaserName,
     purchaserId,
     transport,
+    freightKind,
+    freightMotoboyId,
     otherCosts,
     payment,
     observation,
     items,
-  }), [occurredAt, status, supplierId, supplierText, purchaserName, purchaserId, transport, otherCosts, payment, observation, items]);
+  }), [occurredAt, status, supplierId, supplierText, purchaserName, purchaserId, transport, freightKind, freightMotoboyId, otherCosts, payment, observation, items]);
 
   const currentFormDraftRef = useRef(formDraft);
   currentFormDraftRef.current = formDraft;
@@ -294,6 +308,8 @@ export function StockSupplyForm({
     setPurchaserName(value.purchaserName);
     setPurchaserId(value.purchaserId);
     setTransport(value.transport);
+    setFreightKind(value.freightKind||initial?.freight_kind||'legacy');
+    setFreightMotoboyId(value.freightMotoboyId||initial?.freight_motoboy_id||'');
     setOtherCosts(value.otherCosts);
     setPayment(value.payment);
     setObservation(value.observation);
@@ -306,7 +322,7 @@ export function StockSupplyForm({
   }, [draftKey]);
 
   useEffect(() => {
-    if (!dirty || typeof window === 'undefined') return;
+    if ((!dirty && !submitting && !busy) || typeof window === 'undefined') return;
     const timer = window.setTimeout(() => {
       try { writeStockSupplyDraft(draftKey, formDraft); setDraftStorageFailed(false); }
       catch { setDraftStorageFailed(true); /* edição continua em memória */ }
@@ -330,11 +346,12 @@ export function StockSupplyForm({
   useEffect(() => {
     if (!dirty || typeof window === 'undefined') return;
 
-    window.history.pushState({ dflPurchaseDraftGuard: true }, '', window.location.href);
+    if (!window.history.state?.dflPurchaseDraftGuard) window.history.pushState({ ...window.history.state, dflPurchaseDraftGuard: true }, '', window.location.href);
 
     const onPopState = () => {
       if (allowLeaveRef.current) return;
-      window.history.pushState({ dflPurchaseDraftGuard: true }, '', window.location.href);
+      window.history.pushState({ ...window.history.state, dflPurchaseDraftGuard: true }, '', window.location.href);
+      leaveAction.current=null;
       setLeaveOpen(true);
     };
 
@@ -343,16 +360,33 @@ export function StockSupplyForm({
       event.returnValue = '';
     };
 
+    const nativeBack=(event:Event)=>{
+      if(allowLeaveRef.current)return;
+      event.preventDefault();
+      leaveAction.current=()=>router.replace(nativeBackTarget(window.location.pathname,window.location.search)||'/abastecimentos');
+      setLeaveOpen(true);
+    };
+    const onLeave=(event:Event)=>{
+      if(allowLeaveRef.current)return;
+      const proceed=(event as CustomEvent<{proceed?:()=>void}>).detail?.proceed;
+      if(typeof proceed!=='function')return;
+      event.preventDefault();leaveAction.current=proceed;setLeaveOpen(true);
+    };
+    window.addEventListener(OPERATIONAL_LEAVE_REQUEST,onLeave);
+    window.addEventListener('dfl:native-back-request',nativeBack);
     window.addEventListener('popstate', onPopState);
     window.addEventListener('beforeunload', onBeforeUnload);
 
     return () => {
+      window.removeEventListener(OPERATIONAL_LEAVE_REQUEST,onLeave);
+      window.removeEventListener('dfl:native-back-request',nativeBack);
       window.removeEventListener('popstate', onPopState);
       window.removeEventListener('beforeunload', onBeforeUnload);
     };
-  }, [dirty]);
+  }, [dirty, router, submitting, busy]);
 
   const leaveForm = (discard: boolean) => {
+    if (busy || submitting) return;
     if (discard) remotePurchaseSavedRef.current = true;
     try {
       if (discard) removeStockSupplyDraft(draftKey);
@@ -366,7 +400,8 @@ export function StockSupplyForm({
     allowLeaveRef.current = true;
     setDirty(false);
     setLeaveOpen(false);
-    window.setTimeout(() => window.history.go(-2), 0);
+    const proceed=leaveAction.current;leaveAction.current=null;
+    if(proceed)proceed();else window.setTimeout(() => window.history.go(-2), 0);
   };
 
   const update = (id: string, data: Partial<Draft>) =>
@@ -476,16 +511,29 @@ export function StockSupplyForm({
       id,
       mode === 'unit'
         ? {
+            unit: 'un',
             purchase_unit: 'un',
+            presentation_id: undefined,
             presentation_label: 'Unidade',
             conversion: '1',
           }
         : {
+            unit: 'un',
             purchase_unit: 'pct',
+            presentation_id: undefined,
             presentation_label: 'Pacote personalizado',
             conversion: '1',
           },
     );
+
+  const chooseWeightedPackage = (id: string) => {
+    const item = items.find(current => current.id === id);
+    if (!item) return;
+    const product = products.find(current => current.id === item.stock_product_id);
+    if (product && product.unit !== 'kg' && product.unit !== 'g') return;
+    const unit = product?.unit === 'g' ? 'g' : 'kg';
+    update(id, {unit,purchase_unit:'pct',presentation_id:undefined,presentation_label:'Pacote por peso',conversion:'',purchaseQty:'1'});
+  };
 
   const normalizeDraftPurchaseQuantity = (id: string) => {
     const item = items.find((current) => current.id === id);
@@ -614,6 +662,7 @@ export function StockSupplyForm({
       return;
     }
 
+    if(!freightPosted&&freightKind!=='legacy'&&(!supplierId||!(freight>0)||(freightKind==='motoboy'&&!freightDrivers.some(m=>m.id===freightMotoboyId)))){toast.error('Selecione fornecedor, valor do frete e motoboy ativo quando aplicável.');scrollToError('purchase-freight');return;}
     const firstInvalidItem = items.find(
       (item) => itemErrors[item.id],
     );
@@ -636,14 +685,16 @@ export function StockSupplyForm({
       status,
       items: normalized,
       products_amount: productsAmount,
-      transport_amount: freight || undefined,
+      transport_amount: freight || 0,
+      freight_kind: freightKind,
+      freight_motoboy_id: freightKind==='motoboy'?freightMotoboyId:'',
       other_costs: extras || undefined,
       total_amount: total,
       supplier_id: supplierId || undefined,
       supplier: supplierText.trim() || undefined,
       payment_method: payment || undefined,
-      purchaser_id: purchaserId || undefined,
-      purchaser_name: purchaserName.trim() || undefined,
+      purchaser_id: purchaserId || (initial ? '' : undefined),
+      purchaser_name: purchaserName.trim() || (initial ? '' : undefined),
       observation: observation.trim() || undefined,
       received_at:
         status === 'recebido' || status === 'conferido'
@@ -671,7 +722,7 @@ export function StockSupplyForm({
   };
 
   return (
-    <form data-dfl-unsaved-form={dirty || submitting ? 'true' : undefined} onInputCapture={() => setDirty(true)} onClickCapture={(event) => { const target = event.target as HTMLElement; if (target.closest('button') && !target.closest('button[type="submit"]')) setDirty(true); }} onSubmit={submit} className="flex flex-col gap-3.5 pb-10" noValidate>
+    <form data-dfl-unsaved-form={dirty || submitting ? 'true' : undefined} onChangeCapture={() => setDirty(true)} onClickCapture={(event) => { const target = event.target as HTMLElement; if (target.closest('button') && !target.closest('button[type="submit"]')) setDirty(true); }} onSubmit={submit} className="flex flex-col gap-3.5 pb-10" noValidate>
       {draftStorageFailed && <p role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs font-semibold text-amber-200">Rascunho não salvo neste aparelho. Libere espaço antes de sair ou finalize a compra com internet.</p>}
       <section className="rounded-[20px] border border-amber-500/20 bg-amber-500/[.05] p-3">
         <div className="flex items-center gap-3">
@@ -730,6 +781,9 @@ export function StockSupplyForm({
         </p>
         <TeamMemberPicker
           value={purchaserId}
+          explicitOnly
+          historicalName={purchaserName}
+          onClear={()=>{setPurchaserId('');setPurchaserName('');}}
           onChange={(member) => {
             setPurchaserId(member.id);
             setPurchaserName(member.name);
@@ -783,6 +837,8 @@ export function StockSupplyForm({
           const purchaseUnit =
             SUPPLY_UNIT_LABELS[item.purchase_unit || item.unit]
               .toLocaleLowerCase('pt-BR');
+          const weightedPackage = item.purchase_unit === 'pct' && (item.unit === 'kg' || item.unit === 'g') && !item.presentation_id;
+          const weight = purchaseWeightPreview(item.unit, number(item.purchaseQty), number(item.conversion), moneyToNumber(item.purchasePrice));
 
           return (
             <article
@@ -1001,6 +1057,10 @@ export function StockSupplyForm({
                 </div>
               )}
 
+              {(!product || product.unit==='kg' || product.unit==='g') && (
+                <button type="button" aria-pressed={weightedPackage} onClick={()=>chooseWeightedPackage(item.id)} className={`mt-3 min-h-11 w-full rounded-xl border px-3 text-xs font-bold ${weightedPackage?'border-emerald-500/40 bg-emerald-500/10 text-emerald-200':'border-zinc-700 text-zinc-300'}`}>Pacote por peso (g)</button>
+              )}
+
               {product && Boolean(product.presentations?.length) && (
                 <div className="mt-3">
                   <p className="mb-2 text-[10px] font-bold text-zinc-500">
@@ -1090,7 +1150,16 @@ export function StockSupplyForm({
                 </div>;
               })()}
 
-              {(!product || !product.presentations?.length) &&
+              {weightedPackage ? (
+                <label className="mt-2 block text-[10px] font-bold text-zinc-400">
+                  Peso de cada pacote (g)*
+                  <input inputMode="numeric" value={item.conversion ? text(number(item.conversion)*(item.unit==='kg'?1000:1)) : ''} onChange={event=>{
+                    const digits=event.target.value.replace(/\D/g,'');
+                    update(item.id,{conversion:digits?text(Number(digits)/(item.unit==='kg'?1000:1)):''});
+                  }} aria-invalid={Boolean(errors?.conversion)} className={`${fieldClass(Boolean(errors?.conversion))} mt-1`}/>
+                  {errors?.conversion && <ErrorText>{errors.conversion}</ErrorText>}
+                </label>
+              ) : (!product || !product.presentations?.length) &&
                 item.purchase_unit !== 'un' && (
                   <label className="mt-2 block text-[10px] font-bold text-zinc-500">
                     Unidades dentro de cada pacote*
@@ -1130,6 +1199,7 @@ export function StockSupplyForm({
                     'pt-BR',
                   )}
                 </p>
+                {weight && <p className="mt-1 text-xs font-semibold text-emerald-200" role="status">Peso total: {weight.kilograms.toLocaleString('pt-BR',{maximumFractionDigits:4})} kg{weight.total>0?` · ${brl(weight.costPerKg)}/kg`:''}</p>}
                 {line > 0 && base > 0 && (
                   <p className="mt-1 text-[10px] text-zinc-500">
                     Total {brl(line)} · custo real{' '}
@@ -1145,18 +1215,19 @@ export function StockSupplyForm({
         })}
       </section>
 
-      <div className="grid grid-cols-2 gap-3">
-        <MoneyField
-          label="Uber / frete"
-          value={transport}
-          set={setTransport}
-        />
-        <MoneyField
-          label="Outros custos"
-          value={otherCosts}
-          set={setOtherCosts}
-        />
-      </div>
+      <section id="purchase-freight" className="rounded-2xl border border-zinc-800 bg-zinc-900/35 p-3 space-y-3">
+        <h2 className="text-sm font-black text-zinc-200">Frete e coleta</h2>
+        {freightPosted&&<p className="text-xs text-emerald-300">Frete já lançado e vinculado à compra. O histórico financeiro está protegido.</p>}
+        <fieldset disabled={freightPosted||busy||submitting} className="space-y-3 disabled:opacity-70">
+          <div role="group" aria-label="Tipo de frete" className="grid grid-cols-3 gap-1.5">
+            {([{id:'legacy',label:'Outro / sem vínculo',Icon:PackagePlus},{id:'motoboy',label:'Motoboy',Icon:Bike},{id:'uber',label:'Uber',Icon:Car}] as const).map(({id,label,Icon})=><button type="button" key={id} aria-pressed={freightKind===id} onClick={()=>{setFreightKind(id);if(id!=='motoboy')setFreightMotoboyId('');}} className={'flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border px-1 text-[10px] font-bold '+(freightKind===id?'border-sky-400/40 bg-sky-500/10 text-sky-200':'border-zinc-800 text-zinc-400')}><span className={id==='uber'?'rounded-md bg-black p-1 text-zinc-100':''}><Icon size={17}/></span>{label}</button>)}
+          </div>
+          {freightKind==='motoboy'&&<PremiumChoicePicker label="Motoboy da Rota 0" value={freightMotoboyId} onChange={setFreightMotoboyId} options={[{value:'',label:'Selecionar motoboy'},...freightDrivers.map(m=>({value:m.id,label:m.name})),...(freightPosted&&!freightDrivers.some(m=>m.id===freightMotoboyId)?[{value:freightMotoboyId,label:initial?.freight_motoboy_name||'Motoboy registrado'}]:[])]}/>}
+          <MoneyField label="Valor do frete" value={transport} set={setTransport}/>
+        </fieldset>
+        <p className="text-[11px] leading-relaxed text-zinc-400">{freightKind==='motoboy'?'A compra cria uma Rota 0 de coleta. Após confirmar recebimento, a taxa entra no acerto do motoboy; não conta como venda ou entrega a cliente.':freightKind==='uber'?'Após confirmar recebimento, o Uber será lançado em Despesas com vínculo único à compra, sem dupla contagem no total contábil.':'Frete sem vínculo externo permanece no custo da compra.'}</p>
+        <MoneyField label="Outros custos" value={otherCosts} set={setOtherCosts}/>
+      </section>
 
       <div>
         <p className="mb-2 text-xs font-bold text-zinc-400">
@@ -1234,7 +1305,7 @@ export function StockSupplyForm({
         <div
           className="fixed inset-0 z-[180] flex max-h-[100dvh] items-end overflow-y-auto overscroll-contain bg-black/80 px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur-sm sm:items-center sm:justify-center"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setLeaveOpen(false);
+            if (event.target === event.currentTarget) {leaveAction.current=null;setLeaveOpen(false);}
           }}
         >
           <div className="mx-auto max-h-[calc(100dvh-28px)] w-full max-w-md overflow-y-auto overscroll-contain rounded-[24px] border border-zinc-800 bg-zinc-950 p-4 shadow-2xl">
@@ -1250,13 +1321,14 @@ export function StockSupplyForm({
             <div className="mt-5 grid gap-2">
               <button
                 type="button"
-                onClick={() => setLeaveOpen(false)}
+                onClick={() => {leaveAction.current=null;setLeaveOpen(false);}}
                 className="h-12 rounded-xl bg-zinc-900 text-sm font-bold text-zinc-300"
               >
                 Continuar editando
               </button>
               <button
                 type="button"
+                disabled={busy || submitting}
                 onClick={() => leaveForm(false)}
                 className="h-12 rounded-xl bg-amber-500 text-sm font-black text-zinc-950"
               >
@@ -1264,6 +1336,7 @@ export function StockSupplyForm({
               </button>
               <button
                 type="button"
+                disabled={busy || submitting}
                 onClick={() => leaveForm(true)}
                 className="h-11 rounded-xl text-xs font-bold text-red-400"
               >

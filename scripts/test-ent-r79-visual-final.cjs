@@ -70,7 +70,7 @@ ok(scroll.includes('attempts >= 24') && scroll.includes('touchstart'), 'Restaura
 ok(preapk.includes("'scripts/test-ent-r79-visual-final.cjs'") && preapk.includes("'scripts/test-ent-r78-premium360.cjs'"), 'PRE-APK inclui R79 e R78');
 ok(r54.includes("router.push('/abastecimentos')") && r54.includes("router.push('/estoque')") && r54.includes("router.push('/despesas')") && r54.includes('dfl-loja-acessos'), 'R54 verifica Compras, Estoque e Despesas em vez de titulo historico');
 ok(r56.includes('do consentimento do pedido') && r56.includes('controles do Site e Entregas') && !r56.includes('Emissão automática de link permanece OFF'), 'R56 exige consentimento vigente e nao OFF obsoleto');
-ok(r57.includes('Diagnósticos de comunicação') && r57.includes('router.push'), 'R57 mantem acessos tecnicos premium');
+ok(r57.includes('<MensageriaDiagnosticPage/>') && r57.includes('<AcompanhamentoAdminPage/>') && r57.includes('router.push'), 'R57 mantem acessos tecnicos premium');
 const r299p7=read('scripts/test-r299-inteligencia-p7.cjs');
 ok(r299p7.includes("router.push('/mais/inteligencia')") && r299p7.includes("router.push('/confirmacoes')") && r299p7.includes('isDiagnosticsAdmin && <section') && !r299p7.includes("more.includes('Inteligência de Clientes')"), 'R299 P7 exige acesso real a inteligencia sem duplicar iFood, nao capitalizacao historica');
 ok(!mensageria.includes('fetch("https://wa.me') && !comunicacao.includes('window.localStorage.setItem'), 'Nenhum envio ou guarda de conteudo no hub');

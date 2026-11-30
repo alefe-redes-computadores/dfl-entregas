@@ -27,3 +27,13 @@ export function settlementVisualLines(items: readonly AdjustmentView[]) {
   }
   return { deductions, additions };
 }
+
+/** Text export keeps distinct context but never repeats the same reason twice. */
+export function settlementAdjustmentText(categoryValue: string | undefined, reasonValue: string | undefined): string {
+  const clean=(value:string|undefined)=>(value||'').trim().replace(/\s+/g,' ');
+  const category=clean(categoryValue),reason=clean(reasonValue);
+  const key=(value:string)=>value.normalize('NFC').toLocaleLowerCase('pt-BR');
+  if(!category&&!reason)return 'Motivo não informado';
+  if(!category||!reason||key(category)===key(reason))return reason||category;
+  return category+' · '+reason;
+}

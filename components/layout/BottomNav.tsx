@@ -17,6 +17,7 @@ import {
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import clsx from 'clsx';
+import { requestOperationalLeave } from '@/lib/native/navigation';
 import { siteInboxProjection } from '@/lib/operation/siteInboxPolicy';
 import { useAppStore } from '@/store/useAppStore';
 
@@ -132,7 +133,7 @@ export function BottomNav() {
   const handleAdd = () => {
     if (!addMode) return;
     if (addMode.kind === 'direct') {
-      router.push(addMode.href);
+      requestOperationalLeave(()=>router.push(addMode.href));
       return;
     }
     setShowAddSheet(true);
@@ -150,7 +151,7 @@ export function BottomNav() {
 
   return (
     <>
-      <nav className="dfl-fixed-width safe-bottom pointer-events-none fixed bottom-0 left-1/2 z-40 -translate-x-1/2 px-2 pb-1">
+      <nav data-dfl-bottom-nav="true" aria-label="Navegação principal" className="dfl-fixed-width safe-bottom pointer-events-none fixed bottom-0 left-1/2 z-40 -translate-x-1/2 px-2 pb-1">
         <div className="pointer-events-auto mx-auto flex w-full items-center justify-between rounded-[22px] border border-zinc-800/80 bg-zinc-950/95 px-1.5 py-1.5 shadow-[0_-10px_36px_rgba(0,0,0,.38)] backdrop-blur-xl">
           {NAV_ITEMS.filter((item) => item.href !== '__fab__' || Boolean(addMode)).map((item) => {
             const Icon = item.icon;
@@ -176,7 +177,7 @@ export function BottomNav() {
               <button
                 key={item.label}
                 type="button"
-                onClick={() => router.push(item.href)}
+                onClick={() => requestOperationalLeave(()=>router.push(item.href))}
                 aria-current={isActive ? 'page' : undefined}
                 className={clsx(
                   'mx-0.5 flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-[14px] py-1.5 text-[9px] font-black transition',
@@ -233,7 +234,7 @@ export function BottomNav() {
                     type="button"
                     onClick={() => {
                       setShowAddSheet(false);
-                      router.push(option.href);
+                      requestOperationalLeave(()=>router.push(option.href));
                     }}
                     className={clsx('flex w-full items-center gap-3 rounded-2xl border p-4 text-left transition active:scale-[.985]', tone)}
                   >

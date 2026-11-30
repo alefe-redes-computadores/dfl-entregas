@@ -34,3 +34,13 @@ export function buildStockSupplyMetrics(items: StockSupply[]) {
     uncheckedCount: items.filter((item) => item.status === 'recebido').length,
   };
 }
+
+/** Read-only preview; the existing purchase normalization remains financial authority. */
+export function purchaseWeightPreview(unit: StockSupplyUnit, packages: number, factor: number, packagePrice: number) {
+  if ((unit !== 'kg' && unit !== 'g') || ![packages,factor,packagePrice].every(Number.isFinite) || packages <= 0 || factor <= 0 || packagePrice < 0) return null;
+  const quantity = Number((packages * factor).toFixed(4));
+  const kilograms = unit === 'g' ? quantity / 1000 : quantity;
+  const total = Number((packages * packagePrice).toFixed(2));
+  if (kilograms <= 0 || !Number.isFinite(total)) return null;
+  return { kilograms, total, costPerKg: total / kilograms };
+}

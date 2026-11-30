@@ -1,0 +1,32 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript');
+function load(path,deps={}){const m={exports:{}};const js=ts.transpileModule(fs.readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;new Function('require','module','exports',js)(id=>{if(Object.hasOwn(deps,id))return deps[id];throw Error('unexpected import '+id)},m,m.exports);return m.exports;}
+const policy=load('lib/integration/contactCorrectionPolicy.ts',{'../phone':load('lib/phone.ts')}),identity=load('lib/integration/identity.ts'),contracts=load('lib/integration/contracts.ts');
+const docs=new Map(),writes=[];
+const db={collection:name=>({doc:id=>({path:name+'/'+id})}),runTransaction:async fn=>{const staged=[];const res=await fn({get:async r=>({exists:docs.has(r.path),data:()=>structuredClone(docs.get(r.path))}),update:(r,v)=>staged.push(['update',r.path,v]),create:(r,v)=>staged.push(['create',r.path,v])});for(const [op,p] of staged){if(op==='create'&&docs.has(p))throw Error('duplicate');}for(const [op,p,v] of staged){docs.set(p,op==='update'?{...docs.get(p),...v}:v);writes.push([op,p]);}return res;}};
+const siteDeliveryId=id=>'site-order-v1__'+encodeURIComponent(id.trim());
+const {consumeSiteContactCorrection}=load('lib/integration/server/contactCorrection.ts',{'server-only':{},'./admin':{adminDb:db},'../identity':identity,'../site-order':{siteDeliveryId},'../contactCorrectionPolicy':policy});
+const oid='SITE_SYNTHETIC_01',did=siteDeliveryId(oid),path='deliveries/'+did,rev=n=>'contact-r85-'+String(n).repeat(64);
+const at='2026-11-29T15:00:00.000Z';
+const event=(n,previousRevision,phone,consent)=>contracts.buildIntegrationEvent({event_id:'fixture-mirror-'+n,event_type:'order.contact_corrected',source_system:'dfl_site',entity_type:'order',entity_id:oid,occurred_at:at,causation_id:rev(n),payload:{orderId:oid,deliveryId:did,revision:rev(n),previousRevision,phoneE164:phone,consent,correctedAt:at}});
+docs.set(path,{id:did,source_system:'dfl_site',external_order_id:oid,customer_id:'original-customer',phone:'+5555349999275',site_order_status:'Pronto',value:50});
+const link=identity.buildExternalIdentityLink({source_system:'dfl_site',external_entity_type:'order',external_entity_id:oid,local_entity_type:'delivery',local_entity_id:did});
+const linkPath='integration_external_identities/'+link.id;docs.set(linkPath,link);
+(async()=>{
+ for(const [input,expected] of [['+55 34 99999-9275','+5534999999275'],['(55) 99999-9275','+5555999999275'],['+55 34 99999',null],['+55 349999999999',null],['+1 555 555 5555',null],['34 99999-92756',null]])assert.equal(policy.contactE164(input),expected,input);
+ assert.equal(policy.contactChanged('+5534999999275','(34) 99999-9275'),false);
+ assert.equal(policy.contactChanged('+5555349999275','(34) 99999-9275'),true);
+ const first=event(1,'','+5534999999275',false),second=event(2,rev(1),'+5534999999276',true);
+ await assert.rejects(()=>consumeSiteContactCorrection(second),/anterior/);assert.equal(writes.length,0);
+ const a=await consumeSiteContactCorrection(first);assert.equal(a.already_processed,false);
+ assert.equal(docs.get(path).phone,'+5534999999275');assert.equal(docs.get(path).site_contact_consent,false);assert.equal(docs.get(path).customer_id,'original-customer');assert.equal(docs.get(path).site_order_status,'Pronto');assert.equal(docs.get(path).value,50);
+ assert.equal((await consumeSiteContactCorrection(first)).already_processed,true);assert.equal(writes.length,2);
+ await consumeSiteContactCorrection(second);assert.equal(docs.get(path).site_contact_revision,rev(2));assert.equal(docs.get(path).phone,'+5534999999276');
+ await consumeSiteContactCorrection(first);assert.equal(docs.get(path).phone,'+5534999999276');assert.equal(writes.length,4);
+ assert(!writes.some(x=>x[1].startsWith('customers/')||x[1].startsWith('routes/')));
+ await assert.rejects(()=>consumeSiteContactCorrection({...second,event_id:'different',causation_id:rev(1)}),/inválido/);
+ docs.set(linkPath,{...link,local_entity_id:'other'});
+ await assert.rejects(()=>consumeSiteContactCorrection(event(3,rev(2),'+5534999999277',false)),/inconsistente/);
+ const edit=fs.readFileSync('app/entregas/editar/page.tsx','utf8');assert(edit.includes('siteContactBaseline')&&edit.includes('kickSiteContactCorrection')&&edit.includes('...(siteOwned?{}:{phone:rawPhone||undefined})'));
+ console.log('R85 ENTREGAS CONTACT: receiver real simulado; revisão fora de ordem, replay, vínculo, consentimento e formato OK.');
+})().catch(e=>{console.error(e);process.exitCode=1});

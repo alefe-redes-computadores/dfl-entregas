@@ -1,18 +1,24 @@
 'use client';
+import { StockPickupRoutes } from '@/components/stock-supplies/StockPickupRoutes';
+import { pickupRouteProjection } from '@/lib/operation/stock-freight';
+import { ProfileAvatar } from '@/components/customers/ProfileAvatar';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 
 import { useEffect, useMemo, useState } from 'react';
+import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
+import { readAccordionFlag, writeAccordionFlag, readVisualLimit, writeVisualLimit } from '@/lib/operation/visual-session';
 import { isFutureScheduledDelivery } from "@/lib/scheduled-delivery";
 import { isSyntheticOperationalRoute } from '@/lib/operational-time';
-import { TrendingUp, Package, Eye, EyeOff, Filter, Users, Bike, ShoppingBag, Store, Clock3, CheckCircle2, Search, ChevronDown, UserRound, Wallet, ArrowUpRight } from 'lucide-react';
+import { TrendingUp, Package, Eye, EyeOff, Filter, Users, Bike, ShoppingBag, Store, Clock3, CheckCircle2, Search, ChevronDown, UserRound, Wallet, ArrowUpRight, Banknote, QrCode, CreditCard } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { isSuperadminUid } from '@/lib/access/roles';
 import { RouteAccordion } from '@/components/home/RouteAccordion';
 import { ClosedRoutesSection } from '@/components/home/ClosedRoutesSection';
 import type { Route } from '@/types';
+import { deliveryChannel, deliveryChannelLabel, deliveryCustomerDisplayName, externalPlatformDeliveryLabel } from '@/lib/delivery-presentation';
 import { getFulfillmentMode, isDeliveryFulfillment } from '@/lib/delivery-mode';
 import { firstValidTimestamp, saoPauloDateKey } from '@/lib/reports/time';
 import { OperationalAssistant } from '@/components/home/OperationalAssistant';
@@ -58,8 +64,8 @@ export default function HomePage() {
 
   const [globalMotoboy, setGlobalMotoboy] = useState<string | null>(null);
   const [homeFilterReady,setHomeFilterReady]=useState(false);
-  useEffect(()=>{try{const saved=window.sessionStorage.getItem('dfl:r78:home:motoboy');if(saved)setGlobalMotoboy(saved);}catch{}setHomeFilterReady(true);},[]);
-  useEffect(()=>{if(!homeFilterReady)return;try{if(globalMotoboy)window.sessionStorage.setItem('dfl:r78:home:motoboy',globalMotoboy);else window.sessionStorage.removeItem('dfl:r78:home:motoboy');}catch{}},[homeFilterReady,globalMotoboy]);
+  useEffect(()=>{try{const saved=window.sessionStorage.getItem('dfl:r85:home:motoboy-id');if(saved)setGlobalMotoboy(saved);}catch{}setHomeFilterReady(true);},[]);
+  useEffect(()=>{if(!homeFilterReady)return;try{if(globalMotoboy)window.sessionStorage.setItem('dfl:r85:home:motoboy-id',globalMotoboy);else window.sessionStorage.removeItem('dfl:r85:home:motoboy-id');}catch{}},[homeFilterReady,globalMotoboy]);
   const [homeToolsOpen, setHomeToolsOpen] = useState(false);
   // R154_R2_ROUTE_FOCUS: compactacao voluntaria, nenhuma rota fica oculta sem acao explicita.
   const [compactOpenRoutes, setCompactOpenRoutes] = useState(false);
@@ -72,6 +78,10 @@ export default function HomePage() {
   const [completedStoreOrdersVisibleLimit, setCompletedStoreOrdersVisibleLimit] = useState(8);
 
   const selectedDateKey = saoPauloDateKey(selectedDate);
+  const stockSupplies=useAppStore(state=>state.stockSupplies);
+  const pickupRows=useMemo(()=>stockSupplies.map(pickupRouteProjection).filter((row):row is NonNullable<typeof row>=>Boolean(row&&row.date===selectedDateKey&&(!globalMotoboy||row.motoboyId===globalMotoboy))),[stockSupplies,selectedDateKey,globalMotoboy]);
+  const homeVisualScope = `home:${selectedDateKey}:${globalMotoboy || 'all'}`;
+  const selectedMotoboy = motoboys.find(item=>item.id===globalMotoboy);
 
   /*
    * Tomografia operacional da Home.
@@ -128,7 +138,7 @@ export default function HomePage() {
     let routesDoDia = globalMotoboy
       ? baseRoutesDoDia.filter(
           (route) =>
-            route.motoboy_name === globalMotoboy,
+            route.motoboy_id ? route.motoboy_id === globalMotoboy : Boolean(selectedMotoboy && motoboys.filter(item=>item.name===selectedMotoboy.name).length===1 && route.motoboy_name===selectedMotoboy.name),
         )
       : [...baseRoutesDoDia];
 
@@ -277,19 +287,12 @@ export default function HomePage() {
       );
     });
 
-    const activeMotoboyNames = new Set(
-      baseRoutesDoDia.flatMap((route) => [
-        route.motoboy_id || '',
-        route.motoboy_name,
-      ]),
-    );
-
-    const activeMotoboysToday =
-      motoboys.filter(
-        (motoboy) =>
-          activeMotoboyNames.has(motoboy.id) ||
-          activeMotoboyNames.has(motoboy.name),
-      );
+    const activeMotoboyIds = new Set(baseRoutesDoDia.map(route=>route.motoboy_id).filter(Boolean));
+    for(const supply of stockSupplies){const row=pickupRouteProjection(supply);if(!row)continue;datesWithOperation.add(row.date);if(row.date===selectedDateKey)activeMotoboyIds.add(row.motoboyId);}
+    const legacyNames = new Set(baseRoutesDoDia.filter(route=>!route.motoboy_id).map(route=>route.motoboy_name));
+    const nameCounts=new Map<string,number>();
+    for(const person of motoboys)nameCounts.set(person.name,(nameCounts.get(person.name)||0)+1);
+    const activeMotoboysToday=motoboys.filter(person=>activeMotoboyIds.has(person.id)||(legacyNames.has(person.name)&&nameCounts.get(person.name)===1));
 
     return {
       datesWithOperation,
@@ -316,6 +319,7 @@ export default function HomePage() {
     routes,
     selectedDate,
     selectedDateKey,
+    stockSupplies,
   ]);
 
   const {
@@ -348,21 +352,28 @@ export default function HomePage() {
   );
   const pendingPickupCount = pendingStoreOrders.filter((order) => getFulfillmentMode(order) === 'pickup').length;
   const pendingCounterCount = pendingStoreOrders.filter((order) => getFulfillmentMode(order) === 'counter').length;
-  const pendingPlatformCount = pendingStoreOrders.filter((order) => getFulfillmentMode(order) === 'external_delivery').length;
+  const platformCounts = (['ifood','food99','keeta','site','store'] as const).map(channel=>({
+    channel, count:pendingStoreOrders.filter(order=>getFulfillmentMode(order)==='external_delivery'&&deliveryChannel(order)===channel).length
+  })).filter(item=>item.count>0);
+  const platformNames={ifood:'iFood',food99:'99Food',keeta:'Keeta',site:'Site',store:'Outra plataforma'};
+  const channelTone={ifood:'border-red-500/25 bg-red-500/10 text-red-300',food99:'border-yellow-400/25 bg-yellow-400/10 text-yellow-300',keeta:'border-violet-500/25 bg-violet-500/10 text-violet-300',site:'border-sky-500/25 bg-sky-500/10 text-sky-300',store:'border-emerald-500/25 bg-emerald-500/10 text-emerald-300'};
+  const platformDeliveryLabel=externalPlatformDeliveryLabel;
 
   // Ao mudar o dia, não manter filtro invisível de motoboy sem operação.
   useEffect(() => {
-    if (globalMotoboy && !activeMotoboysToday.some((motoboy) => motoboy.name === globalMotoboy)) {
+    if (globalMotoboy && !activeMotoboysToday.some((motoboy) => motoboy.id === globalMotoboy)) {
       setGlobalMotoboy(null);
     }
   }, [activeMotoboysToday, globalMotoboy]);
 
   useEffect(() => {
-    setStoreOrdersVisibleLimit(8);
-    setCompletedStoreOrdersVisibleLimit(8);
-    setCompletedStoreOrdersOpen(false);
-    setCompactOpenRoutes(false);
-  }, [selectedDateKey, globalMotoboy]);
+    setStoreOrdersVisibleLimit(readVisualLimit(`${homeVisualScope}:store-limit`,8));
+    setCompletedStoreOrdersVisibleLimit(readVisualLimit(`${homeVisualScope}:completed-limit`,8));
+    setHomeToolsOpen(readAccordionFlag(`${homeVisualScope}:tools`) ?? false);
+    setStoreOrdersOpen(readAccordionFlag(`home:store:${selectedDateKey}`) ?? true);
+    setCompletedStoreOrdersOpen(readAccordionFlag(`home:completed:${selectedDateKey}`) ?? false);
+    setCompactOpenRoutes(readAccordionFlag(`${homeVisualScope}:compact`) ?? false);
+  }, [selectedDateKey, homeVisualScope]);
 
   const hasOperationSummary =
     totalEntregas > 0 ||
@@ -401,6 +412,146 @@ export default function HomePage() {
 
       <OperationalCommandCenter routes={routesDoDia} deliveries={deliveriesDoDia} />
       {deliveries.some(isAwaitingRedelivery) && <button type="button" onClick={()=>router.push('/entregas/retornos')} className="mx-1 flex min-h-14 w-[calc(100%-8px)] items-center justify-between gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/[.07] px-4 text-left text-xs font-black text-amber-200"><span>⚠ Retornos aguardando nova tentativa · {deliveries.filter(isAwaitingRedelivery).length}</span><span className="underline">Abrir fila</span></button>}
+
+      {activeMotoboysToday.length > 0 && (
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+          <button
+            onClick={() => setGlobalMotoboy(null)}
+            className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${!globalMotoboy ? 'bg-zinc-200 text-zinc-950' : 'bg-zinc-900/60 border border-zinc-800 text-zinc-400 hover:text-zinc-200'}`}
+          >
+            <Filter size={14} /> Equipe Toda
+          </button>
+
+          {activeMotoboysToday.map(m => (
+            <button
+              key={m.id}
+              onClick={() => setGlobalMotoboy(m.id)}
+              className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${globalMotoboy === m.id ? 'bg-emerald-500 text-zinc-950 shadow-[0_0_15px_rgba(16,185,129,0.15)]' : 'bg-zinc-900/60 border border-zinc-800 text-zinc-400 hover:text-emerald-400'}`}
+            >
+              <ProfileAvatar value={m.avatar} fallbackIcon="bike" fallbackTone="sky" size={14} className="inline-grid h-5 w-5 shrink-0 place-items-center rounded-md"/> {m.name}
+            </button>
+          ))}
+        </div>
+      )}
+
+
+      {globalMotoboy && isOwner && (() => {
+        const selected = motoboys.find((motoboy) => motoboy.id === globalMotoboy);
+        if (!selected) return null;
+        return <nav aria-label="Ações do motoboy filtrado" className="flex flex-wrap items-center gap-2 rounded-[17px] border border-emerald-500/20 bg-emerald-500/[.045] p-2.5">
+          <span className="min-w-0 flex-1 text-[11px] font-bold text-zinc-300"><Bike size={14} className="mr-1 inline text-emerald-300"/>{selected.name} <small className="block text-[10px] font-normal text-zinc-500">Filtro mantido · atalhos não alteram a seleção</small></span>
+          <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/details?id=${encodeURIComponent(selected.id)}`,true))} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900 px-3 text-[11px] font-black text-zinc-200"><UserRound size={15}/> Perfil <ArrowUpRight size={13}/></button>
+          <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/acerto?id=${encodeURIComponent(selected.id)}&date=${encodeURIComponent(selectedDateKey)}`,true))} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-amber-500/25 bg-amber-500/[.08] px-3 text-[11px] font-black text-amber-200"><Wallet size={15}/> Acerto</button>
+        </nav>;
+      })()}
+
+
+      {pendingStoreOrders.length > 0 && !globalMotoboy && (
+        <section className="flex flex-col gap-2 rounded-[20px] border border-amber-500/30 bg-amber-500/[.035] p-3">
+          <div className="flex items-center justify-between px-1">
+            <div>
+              <h2 className="font-heading text-sm font-bold uppercase tracking-wide text-amber-200">Pedidos na loja</h2>
+              <p className="mt-1 text-[11px] text-zinc-600">Fora da logística de rotas</p>
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-1 text-[10px] font-black">
+              {pendingPickupCount > 0 && <span className="rounded-full border border-violet-500/20 bg-violet-500/10 px-2.5 py-1 text-violet-400">{pendingPickupCount} retirada{pendingPickupCount === 1 ? '' : 's'}</span>}
+              {pendingCounterCount > 0 && <span className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2.5 py-1 text-amber-400">{pendingCounterCount} balcão</span>}
+              {platformCounts.map(({channel,count})=><span key={channel} className={`rounded-full border px-2.5 py-1 ${channelTone[channel]}`}>{count} {platformNames[channel]}</span>)}
+              <button type="button" aria-expanded={storeOrdersOpen} aria-controls="dfl-home-store-orders" aria-label={storeOrdersOpen?'Recolher pedidos na loja':'Ver pedidos na loja'} onClick={() => {const next=!storeOrdersOpen;setStoreOrdersOpen(next);writeAccordionFlag(`home:store:${selectedDateKey}`,next);}} className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-zinc-700 bg-zinc-950/65 px-2.5 text-[10px] font-black text-zinc-200"><ChevronDown size={17} className={storeOrdersOpen ? 'rotate-180' : ''}/></button>
+            </div>
+          </div>
+
+          <div id="dfl-home-store-orders" className="space-y-2">
+            {storeOrdersOpen && pendingStoreOrders.slice(0, storeOrdersVisibleLimit).map((order) => {
+              const mode = getFulfillmentMode(order);
+              const isPickup = mode === 'pickup';
+              const isPlatform = mode === 'external_delivery';
+              const channel=deliveryChannel(order);
+              const paidConfirmed = deriveDeliveryPaymentState(order) === 'paid';
+              const cardPayment = ['cartao', 'cartao_credito', 'cartao_debito'].includes(order.payment_method);
+              // Conclusao fisica nao comprova o recebimento financeiro. O Site pode
+              // entregar apenas o metodo de pagamento, sem a confirmacao do terminal.
+              // Status operacional primeiro; pago e concluído não são sinônimos.
+              // Nunca apresentar confirmação financeira só porque ocorreu a entrega.
+              const financialCaption = order.completed
+                ? paidConfirmed ? 'Concluído' : cardPayment ? 'Concluído · cartão a conferir' : 'Concluído · recebimento a conferir'
+                : paidConfirmed ? isPickup ? 'Pago · aguardando retirada' : 'Pago'
+                : cardPayment ? 'Cartão a conferir' : 'Pagamento pendente';
+              const ModeIcon = isPickup || isPlatform ? ShoppingBag : Store;
+              return (
+                <button
+                  type="button"
+                  key={order.id}
+                  onClick={() => router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(order.id)}&date=${encodeURIComponent(selectedDateKey)}`,true))}
+                  className="flex w-full items-center gap-3 rounded-[22px] border border-zinc-800 bg-zinc-900/45 p-3.5 text-left transition-all active:scale-[0.99]"
+                >
+                  <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${channelTone[channel]}`}>
+                    <ModeIcon size={19} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <p className="truncate text-sm font-black text-zinc-100">{deliveryCustomerDisplayName(order)}</p>
+                      <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[8px] font-black uppercase ${channelTone[channel]}`}>
+                        {isPlatform ? platformDeliveryLabel(order) : isPickup ? 'Retirada' : 'Balcão'}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-[10px] font-bold text-zinc-400">{deliveryChannelLabel(order)}</p>
+                    <p className="mt-1 flex items-center gap-1.5 text-[11px] text-zinc-500">
+                      <Clock3 size={10} className="shrink-0" />{formatOrderTime(order)}<span>•</span><span className="min-w-0 truncate" title={financialCaption}>{financialCaption}</span>
+                    </p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="text-sm font-black text-emerald-400">
+                      {isPrivacyMode ? 'R$ •••••' : `R$ ${(order.value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                    </p>
+                    {order.completed ? <CheckCircle2 size={14} className="ml-auto mt-1 text-emerald-500" /> : <Clock3 size={14} className="ml-auto mt-1 text-amber-400" />}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+          {storeOrdersOpen && pendingStoreOrders.length > storeOrdersVisibleLimit && (
+            <button
+              type="button"
+              onClick={() => {const next=storeOrdersVisibleLimit+12;setStoreOrdersVisibleLimit(next);writeVisualLimit(`${homeVisualScope}:store-limit`,next);}}
+              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-zinc-700/70 bg-zinc-900/45 px-4 text-xs font-bold text-zinc-300 transition-colors active:bg-zinc-800"
+              aria-label={`Mostrar mais pedidos da loja; ${pendingStoreOrders.length - storeOrdersVisibleLimit} restantes`}
+            >
+              Ver mais {Math.min(12, pendingStoreOrders.length - storeOrdersVisibleLimit)} pedidos
+              <span className="text-[10px] font-medium text-zinc-500">{Math.min(storeOrdersVisibleLimit, storeOrdersDoDia.length)} de {pendingStoreOrders.length}</span>
+            </button>
+          )}
+        </section>
+      )}
+
+
+      <StockPickupRoutes rows={pickupRows}/>
+      {openRoutes.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <div className="flex items-end justify-between gap-3 px-1">
+            <div><p className="text-[9px] font-black uppercase tracking-[0.18em] text-zinc-600">Execução</p><h2 className="mt-0.5 font-heading text-base font-black text-zinc-100">Rotas em andamento {selectedMotoboy && `· ${selectedMotoboy.name}`}</h2></div>
+            <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+              {openRoutes.length > 3 && (
+                <button type="button" onClick={() => {const next=!compactOpenRoutes;setCompactOpenRoutes(next);writeAccordionFlag(`${homeVisualScope}:compact`,next);}} aria-pressed={compactOpenRoutes} aria-label={compactOpenRoutes ? 'Mostrar todas as rotas abertas' : 'Mostrar apenas tres rotas abertas'} className="min-h-9 rounded-xl border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-[10px] font-bold text-zinc-200 transition active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400">
+                  {compactOpenRoutes ? 'Mostrar todas' : 'Focar em 3'}
+                </button>
+              )}
+              <span className="shrink-0 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[9px] font-black text-emerald-400">{openRoutes.length} {openRoutes.length === 1 ? 'aberta' : 'abertas'}</span>
+            </div>
+          </div>
+          {openRoutes.map((route, index) => (
+            !compactOpenRoutes || index < 3 ? (
+              <RouteAccordion key={route.id} route={route} defaultOpen={false} hideMotoboyActions={Boolean(globalMotoboy && isOwner)} />
+            ) : null
+          ))}
+          {compactOpenRoutes && openRoutes.length > 3 && (
+            <button type="button" onClick={() => setCompactOpenRoutes(false)} className="min-h-11 rounded-2xl border border-zinc-700 bg-zinc-900/70 px-4 text-xs font-bold text-zinc-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400" aria-label={`Exibir todas as ${openRoutes.length} rotas abertas`}>
+              Exibir mais {openRoutes.length - 3} rotas abertas
+            </button>
+          )}
+        </section>
+      )}
+
       {hasOperationSummary ? (
       <section className="space-y-3">
         <div className="flex items-end justify-between gap-3 px-1">
@@ -479,162 +630,26 @@ export default function HomePage() {
         </section>
       )}
 
-      {activeMotoboysToday.length > 0 && (
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-          <button
-            onClick={() => setGlobalMotoboy(null)}
-            className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${!globalMotoboy ? 'bg-zinc-200 text-zinc-950' : 'bg-zinc-900/60 border border-zinc-800 text-zinc-400 hover:text-zinc-200'}`}
-          >
-            <Filter size={14} /> Equipe Toda
-          </button>
-
-          {activeMotoboysToday.map(m => (
-            <button
-              key={m.id}
-              onClick={() => setGlobalMotoboy(m.name)}
-              className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${globalMotoboy === m.name ? 'bg-emerald-500 text-zinc-950 shadow-[0_0_15px_rgba(16,185,129,0.15)]' : 'bg-zinc-900/60 border border-zinc-800 text-zinc-400 hover:text-emerald-400'}`}
-            >
-              <Users size={14} /> {m.name}
-            </button>
-          ))}
-        </div>
-      )}
-
-
-      {globalMotoboy && isOwner && (() => {
-        const selected = motoboys.find((motoboy) => motoboy.name === globalMotoboy);
-        if (!selected) return null;
-        return <nav aria-label="Ações do motoboy filtrado" className="flex flex-wrap items-center gap-2 rounded-[17px] border border-emerald-500/20 bg-emerald-500/[.045] p-2.5">
-          <span className="min-w-0 flex-1 text-[11px] font-bold text-zinc-300"><Bike size={14} className="mr-1 inline text-emerald-300"/>{selected.name} <small className="block text-[10px] font-normal text-zinc-500">Filtro mantido · atalhos não alteram a seleção</small></span>
-          <button type="button" onClick={() => router.push(`/motoboys/details?id=${encodeURIComponent(selected.id)}`)} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900 px-3 text-[11px] font-black text-zinc-200"><UserRound size={15}/> Perfil <ArrowUpRight size={13}/></button>
-          <button type="button" onClick={() => router.push(`/motoboys/acerto?id=${encodeURIComponent(selected.id)}&date=${encodeURIComponent(selectedDateKey)}`)} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-amber-500/25 bg-amber-500/[.08] px-3 text-[11px] font-black text-amber-200"><Wallet size={15}/> Acerto</button>
-        </nav>;
-      })()}
-
       <section aria-label="Ferramentas de consulta" className="rounded-[18px] border border-zinc-700/70 bg-zinc-900/50 p-1.5">
         <button type="button" aria-expanded={homeToolsOpen} aria-controls="dfl-home-tools"
-          onClick={() => setHomeToolsOpen(open => !open)}
+          onClick={() => {const next=!homeToolsOpen;setHomeToolsOpen(next);writeAccordionFlag(`${homeVisualScope}:tools`,next);}}
           className="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-2.5 text-left text-xs font-black text-zinc-300 transition-colors active:bg-zinc-800/40">
           <Search size={17} className="shrink-0 text-amber-400" />
-          <span className="min-w-0 flex-1">Busca 360 e leitura interna</span>
+          <span className="min-w-0 flex-1">Leitura e inteligência operacional</span>
           <span className="text-[10px] font-medium text-zinc-500">{homeToolsOpen ? 'Recolher' : 'Consultar'}</span>
           <ChevronDown size={15} className={`shrink-0 transition-transform ${homeToolsOpen ? 'rotate-180' : ''}`} />
         </button>
         {homeToolsOpen && <div id="dfl-home-tools" className="mt-2 space-y-3 border-t border-zinc-800/70 pt-3">
-          <OperationalAssistant dayDeliveries={deliveriesDoDia} dateKey={selectedDateKey} />
+          <OperationalAssistant dayDeliveries={deliveriesDoDia} dateKey={selectedDateKey} insightsOnly />
           <OperationalDemandCard />
         </div>}
       </section>
 
 
-      {pendingStoreOrders.length > 0 && !globalMotoboy && (
-        <section className="flex flex-col gap-2 rounded-[20px] border border-amber-500/30 bg-amber-500/[.035] p-3">
-          <div className="flex items-center justify-between px-1">
-            <div>
-              <h2 className="font-heading text-sm font-bold uppercase tracking-wide text-amber-200">Pedidos na loja</h2>
-              <p className="mt-1 text-[11px] text-zinc-600">Fora da logística de rotas</p>
-            </div>
-            <div className="flex flex-wrap items-center justify-end gap-1 text-[10px] font-black">
-              {pendingPickupCount > 0 && <span className="rounded-full border border-violet-500/20 bg-violet-500/10 px-2.5 py-1 text-violet-400">{pendingPickupCount} retirada{pendingPickupCount === 1 ? '' : 's'}</span>}
-              {pendingCounterCount > 0 && <span className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2.5 py-1 text-amber-400">{pendingCounterCount} balcão</span>}
-              {pendingPlatformCount > 0 && <span className="rounded-full border border-yellow-400/20 bg-yellow-400/10 px-2.5 py-1 text-yellow-300">{pendingPlatformCount} pela plataforma</span>}
-              <button type="button" aria-expanded={storeOrdersOpen} aria-controls="dfl-home-store-orders" onClick={() => setStoreOrdersOpen((value) => !value)} className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-zinc-700 bg-zinc-950/65 px-2.5 text-[10px] font-black text-zinc-200">{storeOrdersOpen ? 'Recolher' : 'Ver pedidos'}<ChevronDown size={13} className={storeOrdersOpen ? 'rotate-180' : ''}/></button>
-            </div>
-          </div>
-
-          <div id="dfl-home-store-orders" className="space-y-2">
-            {storeOrdersOpen && pendingStoreOrders.slice(0, storeOrdersVisibleLimit).map((order) => {
-              const mode = getFulfillmentMode(order);
-              const isPickup = mode === 'pickup';
-              const isPlatform = mode === 'external_delivery';
-              const isKeetaPlatform = isPlatform && order.origin === 'keeta';
-              const paidConfirmed = deriveDeliveryPaymentState(order) === 'paid';
-              const cardPayment = ['cartao', 'cartao_credito', 'cartao_debito'].includes(order.payment_method);
-              // Conclusao fisica nao comprova o recebimento financeiro. O Site pode
-              // entregar apenas o metodo de pagamento, sem a confirmacao do terminal.
-              // Status operacional primeiro; pago e concluído não são sinônimos.
-              // Nunca apresentar confirmação financeira só porque ocorreu a entrega.
-              const financialCaption = order.completed
-                ? paidConfirmed ? 'Concluído' : cardPayment ? 'Concluído · cartão a conferir' : 'Concluído · recebimento a conferir'
-                : paidConfirmed ? isPickup ? 'Pago · aguardando retirada' : 'Pago'
-                : cardPayment ? 'Cartão a conferir' : 'Pagamento pendente';
-              const ModeIcon = isPickup || isPlatform ? ShoppingBag : Store;
-              return (
-                <button
-                  type="button"
-                  key={order.id}
-                  onClick={() => router.push(`/entregas/details?id=${order.id}&date=${encodeURIComponent(selectedDateKey)}`)}
-                  className="flex w-full items-center gap-3 rounded-[22px] border border-zinc-800 bg-zinc-900/45 p-3.5 text-left transition-all active:scale-[0.99]"
-                >
-                  <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${isKeetaPlatform?'bg-violet-500/10 text-violet-300':isPlatform?'bg-yellow-400/10 text-yellow-300':isPickup ? 'bg-violet-500/10 text-violet-400' : 'bg-amber-500/10 text-amber-400'}`}>
-                    <ModeIcon size={19} />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <p className="truncate text-sm font-black text-zinc-100">{order.customer_name || `Pedido #${order.order_id || 'sem número'}`}</p>
-                      <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[8px] font-black uppercase ${isKeetaPlatform?'bg-violet-500/10 text-violet-300':isPlatform?'bg-yellow-400/10 text-yellow-300':isPickup ? 'bg-violet-500/10 text-violet-400' : 'bg-amber-500/10 text-amber-400'}`}>
-                        {isPlatform ? (isKeetaPlatform ? 'Entrega Keeta' : 'Entrega 99Food') : isPickup ? 'Retirada' : 'Balcão'}
-                      </span>
-                    </div>
-                    <p className="mt-1 flex items-center gap-1.5 text-[11px] text-zinc-500">
-                      <Clock3 size={10} className="shrink-0" />{formatOrderTime(order)}<span>•</span><span className="min-w-0 truncate" title={financialCaption}>{financialCaption}</span>
-                    </p>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <p className="text-sm font-black text-emerald-400">
-                      {isPrivacyMode ? 'R$ •••••' : `R$ ${(order.value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
-                    </p>
-                    {order.completed ? <CheckCircle2 size={14} className="ml-auto mt-1 text-emerald-500" /> : <Clock3 size={14} className="ml-auto mt-1 text-amber-400" />}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-          {storeOrdersOpen && pendingStoreOrders.length > storeOrdersVisibleLimit && (
-            <button
-              type="button"
-              onClick={() => setStoreOrdersVisibleLimit((limit) => limit + 12)}
-              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-zinc-700/70 bg-zinc-900/45 px-4 text-xs font-bold text-zinc-300 transition-colors active:bg-zinc-800"
-              aria-label={`Mostrar mais pedidos da loja; ${pendingStoreOrders.length - storeOrdersVisibleLimit} restantes`}
-            >
-              Ver mais {Math.min(12, pendingStoreOrders.length - storeOrdersVisibleLimit)} pedidos
-              <span className="text-[10px] font-medium text-zinc-500">{Math.min(storeOrdersVisibleLimit, storeOrdersDoDia.length)} de {pendingStoreOrders.length}</span>
-            </button>
-          )}
-        </section>
-      )}
-
-
-      {openRoutes.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <div className="flex items-end justify-between gap-3 px-1">
-            <div><p className="text-[9px] font-black uppercase tracking-[0.18em] text-zinc-600">Execução</p><h2 className="mt-0.5 font-heading text-base font-black text-zinc-100">Rotas em andamento {globalMotoboy && `· ${globalMotoboy}`}</h2></div>
-            <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
-              {openRoutes.length > 3 && (
-                <button type="button" onClick={() => setCompactOpenRoutes((value) => !value)} aria-pressed={compactOpenRoutes} aria-label={compactOpenRoutes ? 'Mostrar todas as rotas abertas' : 'Mostrar apenas tres rotas abertas'} className="min-h-9 rounded-xl border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-[10px] font-bold text-zinc-200 transition active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400">
-                  {compactOpenRoutes ? 'Mostrar todas' : 'Focar em 3'}
-                </button>
-              )}
-              <span className="shrink-0 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[9px] font-black text-emerald-400">{openRoutes.length} {openRoutes.length === 1 ? 'aberta' : 'abertas'}</span>
-            </div>
-          </div>
-          {openRoutes.map((route, index) => (
-            !compactOpenRoutes || index < 3 ? (
-              <RouteAccordion key={route.id} route={route} defaultOpen={false} />
-            ) : null
-          ))}
-          {compactOpenRoutes && openRoutes.length > 3 && (
-            <button type="button" onClick={() => setCompactOpenRoutes(false)} className="min-h-11 rounded-2xl border border-zinc-700 bg-zinc-900/70 px-4 text-xs font-bold text-zinc-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400" aria-label={`Exibir todas as ${openRoutes.length} rotas abertas`}>
-              Exibir mais {openRoutes.length - 3} rotas abertas
-            </button>
-          )}
-        </section>
-      )}
-
       {completedStoreOrders.length > 0 && !globalMotoboy && (
         <section aria-label="Pedidos da loja concluídos" className="space-y-2 rounded-[20px] border border-zinc-800/80 bg-zinc-900/30 p-3">
           <button type="button" aria-expanded={completedStoreOrdersOpen} aria-controls="dfl-home-store-completed"
-            onClick={() => setCompletedStoreOrdersOpen((open) => !open)}
+            onClick={() => {const next=!completedStoreOrdersOpen;setCompletedStoreOrdersOpen(next);writeAccordionFlag(`home:completed:${selectedDateKey}`,next);}}
             className="flex min-h-11 w-full items-center gap-2 rounded-xl px-1 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400">
             <CheckCircle2 size={17} className="shrink-0 text-emerald-400"/>
             <span className="min-w-0 flex-1 text-[12px] font-black text-zinc-200">Retiradas e pedidos concluídos</span>
@@ -646,13 +661,14 @@ export default function HomePage() {
               {completedStoreOrders.slice(0, completedStoreOrdersVisibleLimit).map((order) => {
                 const mode = getFulfillmentMode(order);
                 const paymentConfirmed = deriveDeliveryPaymentState(order) === 'paid';
+                const PaymentIcon=order.payment_method==='pix'?QrCode:order.payment_method==='dinheiro'?Banknote:CreditCard;
                 return <button type="button" key={order.id}
-                  onClick={() => router.push(`/entregas/details?id=${order.id}&date=${encodeURIComponent(selectedDateKey)}`)}
+                  onClick={() => router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(order.id)}&date=${encodeURIComponent(selectedDateKey)}`,true))}
                   className="flex min-h-[64px] w-full items-center gap-3 rounded-2xl border border-zinc-800 bg-zinc-950/40 p-3 text-left active:bg-zinc-800/60">
-                  <CheckCircle2 size={18} className="shrink-0 text-emerald-400"/>
+                  <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl border ${channelTone[deliveryChannel(order)]}`}><ShoppingBag size={17}/></span>
                   <span className="min-w-0 flex-1">
-                    <strong className="block truncate text-xs text-zinc-100">{order.customer_name || `Pedido #${order.order_id || 'sem número'}`}</strong>
-                    <small className="mt-1 block truncate text-[10px] text-zinc-500">{formatOrderTime(order)} · {mode === 'pickup' ? 'Retirada' : mode === 'counter' ? 'Balcão' : 'Entrega da plataforma'} · {paymentConfirmed ? 'Pago' : 'Recebimento a conferir'}</small>
+                    <strong className="block truncate text-xs text-zinc-100">{deliveryCustomerDisplayName(order)}</strong>
+                    <span className="mt-1 flex flex-wrap items-center gap-1"><span className={`rounded-md border px-1.5 py-0.5 text-[9px] font-black ${channelTone[deliveryChannel(order)]}`}>{deliveryChannelLabel(order)}</span><span className="text-[10px] text-zinc-400">{mode === 'pickup' ? 'Retirada' : mode === 'counter' ? 'Balcão' : platformDeliveryLabel(order)}</span></span><small className="mt-1 flex flex-wrap items-center gap-1 text-[10px] text-zinc-400"><Clock3 size={10}/>{formatOrderTime(order)} · <PaymentIcon size={12} aria-hidden="true"/>{order.payment_method==='pix'?'Pix':order.payment_method==='dinheiro'?'Dinheiro':'Cartão'} · {paymentConfirmed ? 'Pago' : 'Recebimento a conferir'}</small>
                   </span>
                   <span className="shrink-0 text-right text-xs font-black text-zinc-300">
                     {isPrivacyMode ? 'R$ •••' : `R$ ${(order.value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
@@ -660,7 +676,7 @@ export default function HomePage() {
                 </button>;
               })}
               {completedStoreOrders.length > completedStoreOrdersVisibleLimit && (
-                <button type="button" onClick={() => setCompletedStoreOrdersVisibleLimit((limit) => limit + 12)}
+                <button type="button" onClick={() => {const next=completedStoreOrdersVisibleLimit+12;setCompletedStoreOrdersVisibleLimit(next);writeVisualLimit(`${homeVisualScope}:completed-limit`,next);}}
                   className="min-h-11 w-full rounded-xl border border-zinc-700 text-[11px] font-bold text-zinc-300">
                   Mostrar mais {Math.min(12, completedStoreOrders.length - completedStoreOrdersVisibleLimit)} concluídos
                 </button>
@@ -673,13 +689,15 @@ export default function HomePage() {
       {closedRoutes.length > 0 && (
         <ClosedRoutesSection
           key={`${selectedDateKey}:${globalMotoboy || 'all'}`}
+          visualScope={homeVisualScope}
           routes={closedRoutes}
           motoboys={motoboys}
-          motoboyFilter={globalMotoboy}
+          motoboyFilter={selectedMotoboy?.name || null}
+          hideMotoboyActions={Boolean(globalMotoboy && isOwner)}
         />
       )}
 
-      {routesDoDia.length === 0 && storeOrdersDoDia.length === 0 && (
+      {routesDoDia.length === 0 && storeOrdersDoDia.length === 0 && pickupRows.length===0 && (
         <div className="flex flex-col items-center gap-2 py-8 text-center">
           <p className="text-sm font-black text-zinc-300">
             Nenhuma rota {globalMotoboy ? 'para este motoboy' : 'neste dia'}.

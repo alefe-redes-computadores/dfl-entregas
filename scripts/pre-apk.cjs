@@ -2,6 +2,7 @@ const {spawnSync}=require('child_process');
 const fs=require('fs');
 
 const tests=[
+  'scripts/test-r85-stock-freight.cjs',
   'scripts/test-ent-r80-fechamento-funcional.cjs',
   'scripts/test-ent-r79-visual-final.cjs',
   'scripts/test-ent-r78-premium360.cjs',

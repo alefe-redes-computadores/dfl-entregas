@@ -42,6 +42,8 @@ export interface StockSupplier {
   active: boolean;
   phone?: string;
   address?: string;
+  maps_link?: string;
+  avatar?: string;
   observation?: string;
   created_at: string;
   updated_at: string;
@@ -79,6 +81,12 @@ export interface StockSupply {
   items: StockSupplyItem[];
   products_amount: number;
   transport_amount?: number;
+  freight_kind?: 'legacy' | 'motoboy' | 'uber';
+  freight_motoboy_id?: string;
+  freight_motoboy_name?: string;
+  freight_posting_id?: string;
+  freight_posted_at?: string;
+  freight_operational_date?: string;
   other_costs?: number;
   total_amount: number;
   supplier?: string;
@@ -111,6 +119,7 @@ export interface MotoboySettlementCategory {
 
 export interface MotoboySettlementAdjustment {
   id: string;
+  stock_supply_id?: string;
   kind: 'meal' | 'advance' | 'fuel' | 'consumption' | 'tip' | 'extra_fee' | 'gratification' | 'extra_service' | 'bread_pickup' | 'addition' | 'other' | 'custom';
   direction?: MotoboySettlementAdjustmentDirection;
   category_id?: string;
@@ -194,6 +203,7 @@ export interface TeamMember {
   role: TeamMemberRole;
   phone?: string;
   photo_url?: string;
+  avatar?: string;
   active: boolean;
   observation?: string;
   created_at: string;
@@ -271,6 +281,9 @@ export interface Route {
   status: RouteStatus;
   motoboy_name: string;
   motoboy_id?: string;
+  assembly_member_id?: string;
+  assembly_member_name?: string;
+  created_by_uid?: string;
   departure_time?: string; // Legado: novas rotas usam started_at como saída real
   started_at?: string;
   started_by_uid?: string;
@@ -387,6 +400,9 @@ export interface Delivery {
   external_order_schema_version?: number;
   /** Snapshot comercial somente-leitura recebido do DFL Site. */
   site_order_commercial?: SiteOrderCommercialSnapshot;
+  site_contact_revision?: string;
+  site_contact_corrected_at?: string;
+  site_contact_consent?: boolean;
   site_order_status?: string;
   site_order_status_updated_at?: string | null;
   site_order_last_event_at?: string;

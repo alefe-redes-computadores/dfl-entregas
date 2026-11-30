@@ -85,6 +85,11 @@ function Content() {
     );
   }
 
+  if (expense.source_id?.startsWith('purchase-freight:')) {
+    const purchaseId=expense.source_id.slice('purchase-freight:'.length);
+    return <div className="dfl-page"><button type="button" onClick={()=>router.replace('/despesas')} className="dfl-icon-button" aria-label="Voltar"><ChevronLeft size={20}/></button><section className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4"><h1 className="text-base font-black text-zinc-100">Frete vinculado à compra</h1><p className="mt-2 text-sm text-zinc-300">{expense.description} · {expense.amount.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</p><p className="mt-2 text-xs text-zinc-400">Lançamento protegido contra alteração isolada e dupla contagem.</p><button type="button" onClick={()=>router.push(`/abastecimentos/detalhes?id=${encodeURIComponent(purchaseId)}`)} className="mt-4 min-h-11 w-full rounded-xl bg-zinc-800 text-xs font-black text-sky-300">Abrir compra de origem</button></section></div>;
+  }
+
   if (expense.source_kind === 'motoboy_settlement') {
     return (
       <div className="dfl-page">

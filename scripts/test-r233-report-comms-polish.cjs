@@ -110,7 +110,7 @@ const image = read('lib/route-share-card.ts');
 ok(image.includes('requiredChecks') && image.includes('Sem códigos ou Pix pendentes'), 'imagem não apresenta falsa pendência de zero códigos');
 const settlement = read('app/motoboys/acerto/page.tsx');
 ok(settlement.includes('const displayAdjustments=existing?.settlement_adjustments||adjustments;'), 'texto/imagem usam snapshot de ajustes do registro de acerto');
-ok(settlement.includes('displayAdjustments.filter(item=>item.direction') && settlement.includes('Sem descrição registrada'), 'motivos de abatimento e acréscimo aparecem após registro');
+ok(settlement.includes('displayAdjustments.filter(item=>item.direction') && (settlement.match(/settlementAdjustmentText\(adjustmentKindLabel\(item\),item\.description\)/g)||[]).length===2 && read('lib/motoboy-settlement-visual.ts').includes('Motivo não informado'), 'motivos de abatimento e acréscimo aparecem após registro');
 ok(settlement.includes('settlementImageRows') && settlement.includes('settlementDetailHeight') && settlement.includes('canvas.height=imageHeight'), 'imagem acerto sem bloco vazio nem corte nas primeiras três rotas');
 ok(settlement.includes('settlementDirection') && settlement.includes('cashHandedOverAmount'), 'autoridade dos saldos e caixa preservada');
 const pre = read('scripts/pre-apk.cjs');

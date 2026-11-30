@@ -37,7 +37,7 @@ const stockProductsInFlight = new Set<string>();
  * um agendamento antigo pode concluir DEPOIS de uma configuração mais nova.
  * Separação por owner evita bloquear alertas imediatos de outras categorias.
  */
-type ScheduleOwner = 'shift' | 'route-reminder';
+type ScheduleOwner = 'shift' | 'route-reminder' | `route-duration:${string}`;
 const scheduleTails = new Map<ScheduleOwner, Promise<void>>();
 const scheduleGenerations = new Map<ScheduleOwner, number>();
 
@@ -129,6 +129,8 @@ function preferenceEnabled(
 type ScheduleSettings = {
   alertsEnabled?: boolean;
   routeReminderEnabled?: boolean;
+  routeReminderLeadMinutes?: number;
+  routeDurationReminderMinutes?: number;
   notificationPreferences?: Partial<NotificationPreferences>;
   schedule?: Record<number, DaySchedule>;
   pauses?: StorePause[];
@@ -535,7 +537,7 @@ export async function syncOpenRouteReminderNotifications(
   if (!closing) return;
 
   const now = new Date();
-  const normalReminder = minusMinutes(closing, SHIFT_NOTICE_MINUTES);
+  const normalReminder = minusMinutes(closing, routeReminderMinutes(settings.routeReminderLeadMinutes,15));
   const at =
     normalReminder.getTime() > now.getTime()
       ? normalReminder
@@ -629,43 +631,48 @@ export const notifyRouteStarted = (
     },
   );
 
+/** Allowed intervals preserve legacy defaults on old/invalid persisted settings. */
+export function routeReminderMinutes(value: unknown, fallback:15|60): number {
+  const allowed=fallback===15?[5,10,15,30,60]:[15,30,60,90,120];
+  return typeof value==='number'&&allowed.includes(value)?value:fallback;
+}
+
 export async function scheduleRouteDurationReminder(
   route: Route,
   preferences?: Partial<NotificationPreferences>,
+  settings?: Pick<ScheduleSettings,'routeReminderEnabled'|'routeDurationReminderMinutes'>,
 ) {
-  if (!isNative() || !preferenceEnabled(preferences, 'routeOpenReminder')) return false;
-  const startedRaw = route.started_at || route.departure_time;
-  if (!startedRaw || route.status === 'fechada' || Boolean(route.end_time)) return false;
-  const started = new Date(startedRaw);
-  if (!Number.isFinite(started.getTime())) return false;
-  const key = `route-duration:${route.id}`;
-  const id = notificationIdFromKey(key);
-  await cancelId(id);
-  if (!(await hasPermission())) return false;
-  const expected = new Date(started.getTime() + 60 * 60_000);
-  const at = expected.getTime() > Date.now() + 5_000 ? expected : new Date(Date.now() + 5_000);
-  if (!notificationPolicyAllows('routeOpenReminder', at, preferences?.deliveryPolicy)) return false;
-  try {
-    await LocalNotifications.schedule({ notifications: [{
-      id,
-      channelId: ANDROID_CHANNEL_ID,
-      title: 'Rota aberta há bastante tempo',
-      body: `${route.name} está aberta há pelo menos ${expected.getTime() > Date.now() ? '1h' : routeDurationText(startedRaw)}. Se a operação já terminou, finalize a rota.`,
-      schedule: { at, allowWhileIdle: true },
-      extra: ownerExtra('route-duration', {
-        href: `/rotas/details?id=${encodeURIComponent(route.id)}`,
-        dflPreferenceKey: 'routeOpenReminder',
-      }),
-    }]});
-    return true;
-  } catch (error) {
-    console.error('[NOTIFICATIONS] Falha no lembrete de duração da rota:', error);
-    return false;
-  }
+  if (!isNative()) return false;
+  let scheduled=false;
+  await queueOwnerSchedule(`route-duration:${route.id}`,async()=>{
+    const id=notificationIdFromKey(`route-duration:${route.id}`);
+    const startedRaw=route.started_at||route.departure_time;
+    const started=startedRaw?new Date(startedRaw):null;
+    if(settings?.routeReminderEnabled===false||!preferenceEnabled(preferences,'routeOpenReminder')||!startedRaw||!started||!Number.isFinite(started.getTime())||route.status==='fechada'||Boolean(route.end_time)){
+      await cancelId(id);return;
+    }
+    const minutes=routeReminderMinutes(settings?.routeDurationReminderMinutes,60);
+    const expected=new Date(started.getTime()+minutes*60_000);
+    // Never reissue an overdue duration alert on every snapshot or app opening.
+    const at=expected.getTime()>Date.now()?expected:null;
+    if(!at||!notificationPolicyAllows('routeOpenReminder',at,preferences?.deliveryPolicy)){await cancelId(id);return;}
+    await cancelId(id);
+    if(!(await hasPermission()))return;
+    try{
+      await LocalNotifications.schedule({notifications:[{
+        id,channelId:ANDROID_CHANNEL_ID,title:'Rota aberta há bastante tempo',
+        body:`${route.name} está aberta há pelo menos ${minutes} min. Se a operação já terminou, finalize a rota.`,
+        schedule:{at,allowWhileIdle:true},
+        extra:ownerExtra('route-duration',{href:`/rotas/details?id=${encodeURIComponent(route.id)}`,dflPreferenceKey:'routeOpenReminder'}),
+      }]});
+      scheduled=true;
+    }catch(error){console.error('[NOTIFICATIONS] Falha no lembrete de duração da rota:',error);}
+  });
+  return scheduled;
 }
 
 export async function cancelRouteDurationReminder(routeId: string) {
-  await cancelId(notificationIdFromKey(`route-duration:${routeId}`));
+  await queueOwnerSchedule(`route-duration:${routeId}`,()=>cancelId(notificationIdFromKey(`route-duration:${routeId}`)));
 }
 
 export const notifyIfoodRoutePending = (

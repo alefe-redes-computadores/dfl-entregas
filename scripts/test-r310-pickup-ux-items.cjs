@@ -11,9 +11,9 @@ for(const [f,s] of [['nova.tsx',form],['manualPickupPolicy.ts',src]]){
 }
 ok(!form.includes('Avisar no Zap'),'botao duplicado retirado no NOVO pedido');
 eq(form.split('data-dfl-whatsapp-compact').length-1,1,'um controle compacto por pedido no NOVO formulario');
-ok(form.includes("onClick={()=>setConfirmedWhatsappRecipient(notifyWhatsapp?'':consentRecipientKey)}"), 'consentimento exige clique explicito');
+ok(form.includes('Salvar e autorizar avisos')&&form.includes('Ao salvar marcado, confirmo que o cliente autorizou')&&form.includes('submitted: true'), 'consentimento exige submissão explícita do formulário marcado');
 ok(!form.includes('setNotifyWhatsappPreference'),'nao existe autorizacao implicita por preferencia');
-ok(form.includes('consentPhone.length >= 10') && form.includes('confirmedWhatsappRecipient === consentRecipientKey'),'telefone e cliente vinculam consentimento');
+ok(form.includes('manualOrderConsentAtSave({phone, customerName, origin, orderId, fulfillmentMode') && form.includes('const notifyWhatsapp = Boolean(consentRecipientKey);'),'telefone e cliente vinculam consentimento no save');
 ok(form.includes("origin === 'loja'"),'nao enviar por origem marketplace');
 ok(form.includes("manual_order_items:origin==='loja'"),'texto comercial ainda e salvo');
 ok(form.includes('Aparece na conferência e no aviso de recebimento'), 'texto orienta corretamente operador');

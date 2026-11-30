@@ -26,7 +26,7 @@ import {
 import { useAppStore } from '@/store/useAppStore';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { deliveryCustomerCharge, deliveryPaymentStateLabel, deriveDeliveryPaymentState, deliveryIfoodSubsidy } from '@/lib/delivery-finance';
-import { fulfillmentLabel, getFulfillmentMode, isDeliveryFulfillment } from '@/lib/delivery-mode';
+import { fulfillmentLabel, fulfillmentOperationalLabel, getFulfillmentMode, isDeliveryFulfillment } from '@/lib/delivery-mode';
 import {
   dateKey,
   deliveryDate,
@@ -35,7 +35,8 @@ import {
   shiftOperationalDateKey,
 } from '@/lib/operational-time';
 import type { FulfillmentMode } from '@/types';
-import { deliveryBelongsToCustomer } from '@/lib/customer-analytics';
+import { deliveryBelongsToCustomer, getCustomerStats } from '@/lib/customer-analytics';
+import { operationalBackTarget, withOperationalReturnTo } from '@/lib/native/navigation';
 import { OPERATION_BATCH, OPERATION_FIRST_BATCH, nextProgressiveCount, progressiveCount } from '@/lib/operation/progressiveWindow';
 
 type StatusFilter = 'todas' | 'pendentes' | 'concluidas' | 'incompletas' | 'canceladas';
@@ -127,15 +128,18 @@ export default function DeliveriesPage() {
   const [visibleLimit, setVisibleLimit] = useState(OPERATION_FIRST_BATCH);
   useEffect(() => { setVisibleLimit(OPERATION_FIRST_BATCH); }, [selectedDate, status, origin, fulfillment, query]);
 
+  const metricScope = searchParams.get('customerMetrics') === '1';
+  const metricIds = useMemo(() => metricScope && selectedCustomer ? new Set(getCustomerStats(selectedCustomer, deliveries).deliveries.map(item => item.id)) : null, [metricScope, selectedCustomer, deliveries]);
   const dayDeliveries = useMemo(
     () =>
       deliveries.filter((delivery) => {
         if (customerFilterId && (!selectedCustomer || !deliveryBelongsToCustomer(delivery, selectedCustomer))) return false;
+        if (metricIds && !metricIds.has(delivery.id)) return false;
         if (allDatesForCustomer) return true;
         const value = deliveryDate(delivery);
         return value ? dateKey(value) === selectedDate : false;
       }),
-    [deliveries, selectedDate, customerFilterId, selectedCustomer, allDatesForCustomer],
+    [deliveries, selectedDate, customerFilterId, selectedCustomer, allDatesForCustomer, metricIds],
   );
 
   // A lista diária pode conter centenas de pedidos. Resolver cliente e rota
@@ -246,7 +250,7 @@ export default function DeliveriesPage() {
       <header className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <button
-            onClick={() => router.replace('/loja')}
+            onClick={() => router.replace(operationalBackTarget('/entregas', searchParams.toString()) || '/loja')}
             aria-label="Voltar para Minha Loja"
             className="dfl-icon-button"
           >
@@ -496,7 +500,7 @@ export default function DeliveriesPage() {
           return (
             <Link
               key={delivery.id}
-              href={`/entregas/details?id=${encodeURIComponent(delivery.id)}&date=${encodeURIComponent(selectedDate)}`}
+              href={withOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(delivery.id)}&date=${encodeURIComponent(selectedDate)}`, `/entregas?${searchParams.toString()}`)}
               className={`w-full rounded-[18px] border p-3 text-left transition-colors hover:border-zinc-700 active:bg-zinc-800/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 ${
                 isCancelledSiteDelivery(delivery)
                   ? 'border-zinc-700/50 bg-zinc-900/25 opacity-70'
@@ -546,7 +550,7 @@ export default function DeliveriesPage() {
                     <p className="mt-1 text-xs text-zinc-500">
                       {mode === 'pickup'
                         ? 'Cliente retira o pedido na loja'
-                        : 'Atendimento presencial / balcão'}
+                        : fulfillmentOperationalLabel(delivery)}
                     </p>
                   )}
 
