@@ -34,3 +34,32 @@ for(const origin of ['ifood','food99','keeta']){
 }
 assert.equal(run('order.ready',{fulfillment_mode:'external_delivery'}),'MODALITY_BLOCKED');
 console.log('BOT-03/05 MANUAL AUTHORITY PASS: current recipient, explicit consent, site separation, pickup stages and no fictitious logistics.');
+
+const {revisionForManualContact}=load('lib/integration/manualContactRevision.ts',{'../phone':phone});
+const revisionA='bot-v1-aaaaaaaaaaaaaaaa';
+const a={...base,manual_contact_revision:revisionA};
+const b={...a,phone:'34987654321'};
+b.manual_contact_revision=revisionForManualContact(a,b,'bbbbbbbbbbbbbbbb');
+const back={...b,phone:a.phone};
+back.manual_contact_revision=revisionForManualContact(b,back,'cccccccccccccccc');
+assert.notEqual(back.manual_contact_revision,revisionA);
+assert.equal(gate({delivery:back,deliveryId:'dfl-synthetic-0001',eventType:'order.created',phone:'5555987654321',contactRevision:revisionA}),'CONTACT_REVISION_CHANGED');
+assert.equal(gate({delivery:back,deliveryId:'dfl-synthetic-0001',eventType:'order.created',phone:'5555987654321',contactRevision:back.manual_contact_revision}),null);
+for(const origin of ['ifood','food99','keeta']){
+ const external={...base,origin,fulfillment_mode:'external_delivery',logistics_provider:origin,preparation_started_at:at};
+ const request={delivery:external,deliveryId:'dfl-synthetic-0001',phone:'5555987654321',allowExternalKitchen:true};
+ assert.equal(gate({...request,eventType:'order.production'}),null);
+ assert.equal(gate({...request,eventType:'order.ready',delivery:{...external,preparation_ready_at:at}}),null);
+ assert.equal(gate({...request,eventType:'delivery.started'}),'MODALITY_BLOCKED');
+ assert.equal(gate({...request,eventType:'order.created'}),'MODALITY_BLOCKED');
+}
+const {botRecoveryStages}=load('lib/integration/botRecoveryPolicy.ts',{'@/lib/phone':phone,'./manualNextStopPolicy':{planManualNextStopTransition:()=>null}});
+const order={...base,id:'dfl-synthetic-0001',created_at:at};
+const now=Date.parse(at)+60000;
+assert.deepEqual(botRecoveryStages(order,undefined,[],now).map(x=>x.eventType),['order.created']);
+assert.deepEqual(botRecoveryStages({...order,preparation_started_at:at},undefined,[],now).map(x=>x.eventType),['order.production']);
+assert.deepEqual(botRecoveryStages({...order,preparation_started_at:at,preparation_ready_at:at},undefined,[],now).map(x=>x.eventType),['order.ready']);
+assert.deepEqual(botRecoveryStages({...order,preparation_ready_at:at},undefined,[],now),[]);
+assert.deepEqual(botRecoveryStages({...order,origin:'keeta',fulfillment_mode:'external_delivery',preparation_started_at:at},undefined,[],now,true).map(x=>x.eventType),['order.production']);
+assert.deepEqual(botRecoveryStages(order,undefined,[],now+86400000),[]);
+console.log('BOT-03 RECOVERY PASS: contact revision A-B-A, current-day facts, kitchen-only partner stages.');
