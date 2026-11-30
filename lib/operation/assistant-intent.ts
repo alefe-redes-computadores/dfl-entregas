@@ -24,7 +24,9 @@ export function assistantDestinations(raw: string, selectedDate = ''): Assistant
   const subject = assistantSearchSubject(raw);
   const results: AssistantDestination[] = [];
   const add = (id: string, title: string, subtitle: string, href: string) => results.push({ id, title, subtitle, href });
-  if (/\b(caixa de entrada|pedidos? (?:do|recebidos? (?:no|pelo)) site|importar pedidos?|rascunhos?)\b/.test(query)) {
+  if (/^esto(?:q(?:u(?:es?)?)?)?$/.test(query)) {
+    add('stock', 'Estoque', 'Consultar produtos e disponibilidade', '/estoque');
+  } else if (/\b(caixa de entrada|pedidos? (?:do|recebidos? (?:no|pelo)) site|importar pedidos?|rascunhos?)\b/.test(query)) {
     add('inbox', 'Caixa de Entrada', 'Pedidos do Site e triagem manual', '/loja/caixa-de-entrada');
   } else if (/\b(compras?|fornecedores?)\b/.test(query)) {
     const item = subject.replace(/\b(?:compras?|fornecedores?|ontem|hoje|semana|mes|m[eê]s|no|na|de|do|da|dos|das|em|com|um|uma|o|a|itens?|produtos?)\b/g, ' ').replace(/\s+/g,' ').trim().slice(0,80);
