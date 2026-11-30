@@ -29,4 +29,15 @@ const home=fs.readFileSync('components/home/OperationalAssistant.tsx','utf8');
 assert.match(home,/\.filter\(item => item\.kind === 'delivery'\)\.slice\(0, 10\)/,'Home mostra no maximo 10 pedidos');
 assert.match(home,/Abrir ficha, historico e contatos|Abrir ficha, histórico e contatos/,'Home diferencia ficha');
 assert.doesNotMatch(home,/onSnapshot\(|runTransaction\(|addDoc\(/,'Busca nao grava no banco');
-console.log('R85 BUSCA: 9 contratos aprovados; sem dados de clientes reais.');
+const intent=load('lib/operation/assistant-intent.ts',{'@/lib/operation/searchR99':searchR99});
+const streetSnapshot={...snapshot,customers:[{id:'street',name:'Gabriel A.',address:'Rua Luís Modesto da Silva'}],deliveries:[{...order('street',28),customer_id:'street',customer_name:'Gabriel A.',address_string:'Rua Luís Modesto da Silva'}],products:[{id:'stock-1',name:'Bacon',category:'Carnes',active:true}]};
+for(const term of ['esto','estoq','estoque','estoques']){
+  assert.deepEqual(intel.searchAssistantSnapshotPremium(term,streetSnapshot,20),[],'atalho de estoque não encontra Modesto');
+  assert.equal(intent.assistantDestinations(term)[0].href,'/estoque','atalho parcial abre estoque');
+}
+const addressMatches=intel.searchAssistantSnapshotPremium('Modesto',streetSnapshot,20);
+assert.equal(addressMatches.length,2,'rua continua encontrável por início da palavra');
+assert.ok(addressMatches.every(item=>item.detail.includes('Endereço:')),'origem do resultado de endereço explícita');
+assert.deepEqual(intel.searchAssistantSnapshotPremium('desto',streetSnapshot,20),[],'substring incidental da rua não retorna cliente');
+assert.equal(intel.searchAssistantSnapshotPremium('Bacon no estoque',streetSnapshot,20)[0].id,'stock:stock-1','índice de estoque preservado');
+console.log('R85 BUSCA: recência, identidade, estoque e endereço aprovados; sem dados de clientes reais.');
