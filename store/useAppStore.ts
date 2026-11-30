@@ -1522,10 +1522,14 @@ export const useAppStore = create<AppState>()(
         }));
 
         const r230PurchaseEditReceipt = beginOperationalWrite('purchase', get().user?.uid);
-        const operation = updateDoc(
-          doc(db, 'stock_supplies', id),
-          sanitizeForFirebase(next),
-        )
+        const operation = runTransaction(db,async transaction=>{
+          const ref=doc(db,'stock_supplies',id);
+          const snapshot=await transaction.get(ref);
+          if(!snapshot.exists())throw Error('Compra não encontrada.');
+          const remote=snapshot.data() as StockSupply;
+          if(structuredFreight(remote)||remote.freight_posted_at||remote.stock_integrated_at||remote.updated_at!==current.updated_at)throw Error('Compra alterada em outro aparelho. Atualize a tela.');
+          transaction.update(ref,sanitizeForFirebase(next));
+        })
           .then(() => {
             if (
               updatedData.status === 'recebido' &&
