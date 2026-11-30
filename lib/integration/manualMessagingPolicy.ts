@@ -10,7 +10,7 @@ export type ManualDeliveryRecord = {
   logistics_provider?: unknown; operational_dismissed_at?: unknown; site_order_status?: unknown;
   source_system?: unknown; external_order_id?: unknown; origin?: unknown; notify_whatsapp?: unknown;
   phone?: unknown; customer_name?: unknown; owner_order_context?: unknown; manual_messaging_opt_in_v1?: unknown;
-  developer_test?: unknown; exclude_from_reports?: unknown; fulfillment_mode?: unknown;
+  developer_test?: unknown; exclude_from_reports?: unknown; fulfillment_mode?: unknown; manual_contact_revision?: unknown;
   completed?: unknown; completed_at?: unknown; created_at?: unknown; createdAt?: unknown;
   preparation_started_at?: unknown; preparation_ready_at?: unknown; pickup_ready_at?: unknown;
   address_string?: unknown; manual_order_items?: unknown; observation?: unknown; customer_charge?: unknown; value?: unknown;
@@ -71,6 +71,7 @@ export function planManualMessage(input: {
   const payload: Record<string, string | number | boolean> = {
     fulfillment_mode: 'delivery',
     delivery_id: d.id,
+    ...(asText(d.manual_contact_revision)?{manual_contact_revision:asText(d.manual_contact_revision)}:{}),
   };
   if (Number.isFinite(total) && total >= 0 && total < 100_000) payload.total = Math.round(total*100)/100;
   if (asText(d.address_string)) payload.address = asText(d.address_string).slice(0,180);
