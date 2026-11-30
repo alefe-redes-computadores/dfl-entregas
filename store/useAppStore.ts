@@ -2455,6 +2455,13 @@ export const useAppStore = create<AppState>()(
         const previousRouteId = deliveryToUpdate.route_id;
 
         const now = new Date().toISOString();
+        const confirmingSitePix=deliveryToUpdate.source_system==='dfl_site'&&updatedData.is_paid===true&&
+          deliveryToUpdate.is_paid!==true&&(updatedData.payment_method??deliveryToUpdate.payment_method)==='pix'&&
+          !(updatedData.payment_splits??deliveryToUpdate.payment_splits)?.length;
+        // Explicit operator confirmation only. Never infer payment from completion.
+        if(deliveryToUpdate.site_payment_confirmed_at&&(updatedData.is_paid===false||
+          (updatedData.payment_method!==undefined&&updatedData.payment_method!=='pix')))
+          throw new Error('Pix confirmado pelo contrato de integração. Reversão exige conciliação financeira.');
         const isCompleting = updatedData.completed === true && deliveryToUpdate.completed !== true;
         const isReopening = updatedData.completed === false && deliveryToUpdate.completed === true;
         const urgencyChanged =
@@ -2518,6 +2525,7 @@ export const useAppStore = create<AppState>()(
         const urgentTopIndex = urgentIndices.length ? Math.min(...urgentIndices) - 1 : -1;
         const dataWithTimestamp: Partial<Delivery> = {
           ...updatedData,
+          ...(confirmingSitePix?{site_payment_confirmed_at:now,payment_state:'paid' as const}:{}),
           ...(routeChanged && isAwaitingRedelivery(deliveryToUpdate) ? {return_to_store:null} : {}),
           ...(routeChanged && nextRouteId
             ? {
@@ -2626,6 +2634,11 @@ export const useAppStore = create<AppState>()(
             await queueDeliveryDocuments(queueEntityWrite, [id], () => batch.commit());
           }
           deliveryCommitCompleted = true;
+          if(confirmingSitePix){
+            void import('@/lib/integration/client/r76KitchenKick').then(({kickSitePixConfirmation})=>kickSitePixConfirmation(id)).then(result=>{
+              if(!result.ok)toast.warning('Pix registrado. Sincronização financeira do Site ainda não confirmada.');
+            }).catch(()=>toast.warning('Pix registrado. Sincronização financeira do Site pendente.'));
+          }
           if (criticalOperation) {
             const total = Date.now() - criticalQueuedAt;
             recordActionLatency('delivery_critical', total, 'confirmed');
