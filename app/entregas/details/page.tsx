@@ -633,6 +633,8 @@ function DeliveryDetailsContent() {
         </div>
       </section>
 
+      {delivery.observation?.trim() && <section aria-label="Observações do pedido" className="rounded-2xl border border-amber-500/35 bg-amber-500/[.07] p-3.5"><h2 className="flex items-center gap-2 text-xs font-black text-amber-200"><AlertTriangle size={17}/> Observações do pedido</h2><p className="mt-2 whitespace-pre-wrap break-words text-sm font-semibold text-zinc-100">{delivery.observation}</p></section>}
+
       {isCardPickup && delivery.completed && !paymentConfirmed && !cancelled && (
         <section className="rounded-[22px] border border-amber-500/25 bg-amber-500/[.06] p-4" aria-label="Conferência financeira da retirada">
           <p className="text-sm font-black text-amber-200">Retirada concluída · cartão a conferir</p>
@@ -692,9 +694,6 @@ function DeliveryDetailsContent() {
           <InfoRow icon={CupSoda} label="Bebidas" value={delivery.drinks} />
         )}
 
-        {delivery.observation && (
-          <InfoRow icon={AlertTriangle} label="Observações" value={delivery.observation} />
-        )}
       </section>
 
       {isIfood && (
@@ -910,6 +909,13 @@ function DeliveryDetailsContent() {
             value={dateTime(delivery.site_order_status_updated_at, delivery.site_order_last_event_at)}
           />
         ) : null}
+
+        {channel !== 'site' && (mode === 'delivery' || mode === 'pickup' || mode === 'external_delivery') && (
+          <>
+            <InfoRow icon={Clock3} label="Início do preparo" value={dateTime(delivery.preparation_started_at)} />
+            <InfoRow icon={CheckCircle2} label={mode === 'pickup' ? 'Pronto para retirada' : 'Pedido pronto'} value={mode === 'pickup' ? dateTime(delivery.pickup_ready_at,delivery.preparation_ready_at) : dateTime(delivery.preparation_ready_at)} />
+          </>
+        )}
 
         {logistics && route && routeStartedAt(route) && (
           <InfoRow icon={Navigation} label="Saiu para entrega" value={dateTime(routeStartedAt(route))} />
