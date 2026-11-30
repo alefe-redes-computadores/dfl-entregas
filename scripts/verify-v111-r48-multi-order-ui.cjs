@@ -34,7 +34,7 @@ for(const count of [1,2,3,8]){
   check(batchOptIn(drafts,drafts[0],'delivery')===(count===1),'R48 optin individual '+count);
   check(batchAllowed(drafts,{notifyWhatsapp:false})===false,'R48 sem consentimento '+count);
   check(batchOptIn(drafts,drafts[0],'pickup')===(count===1),'R48 retirada individual '+count);
-  check(batchOptIn(drafts,drafts[0],'external_delivery')===false,'R48 entrega plataforma bloqueada '+count);
+  check(batchOptIn(drafts,drafts[0],'external_delivery')===(count===1),'R48 autorização individual de cozinha parceira, lote segue bloqueado '+count);
 }
 check(create.includes('manualOrderNoticeEligible({phone, origin, fulfillmentMode, extraOrders: extraIfoodOrders.length,allowExternalKitchen:true})')&&create.includes('extraOrders: extraIfoodOrders.length, requested: whatsappNoticeRequested'),'R48 nenhum WhatsApp no lote: guarda compartilhada e testes R58');
 check(create.includes('hasOwnerIdentity({name:draftName,phone:draftPhone})'),'Pedido de teste não contamina irmãos');
