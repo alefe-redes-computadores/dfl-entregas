@@ -4,7 +4,7 @@ const txt=(x:unknown)=>typeof x==='string'?x.trim():'';
 const terminal=(x:unknown)=>/cancel|reembols|devolv/.test(txt(x).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase());
 const at=(x:unknown)=>Number.isFinite(Date.parse(txt(x)));
 export const botManualEvents=new Set(['order.created','order.production','order.ready','order.pickup_completed','delivery.started','delivery.next_stop','delivery.completed','delivery.failed']);
-export function botManualRecipientAuthority(input:{delivery:Raw;deliveryId:string;eventType:string;phone:string;contactRevision?:string;route?:Raw|null}):string|null{
+export function botManualRecipientAuthority(input:{delivery:Raw;deliveryId:string;eventType:string;phone:string;contactRevision?:string;route?:Raw|null;allowExternalKitchen?:boolean}):string|null{
  const {delivery:d,eventType,route}=input;
  const local=explicitBrazilPhone(txt(d.phone));
  if(!local||explicitBrazilPhone(input.phone)!==local)return 'CONTACT_CHANGED';
@@ -15,7 +15,8 @@ export function botManualRecipientAuthority(input:{delivery:Raw;deliveryId:strin
  const mode=txt(d.fulfillment_mode);
  const logistics=mode==='delivery'&&(!d.logistics_provider||d.logistics_provider==='dfl');
  const pickup=mode==='pickup';
- if(!logistics&&!pickup)return 'MODALITY_BLOCKED';
+ const externalKitchen=mode==='external_delivery'&&input.allowExternalKitchen===true&&['ifood','food99','keeta'].includes(txt(d.origin))&&['order.production','order.ready'].includes(eventType);
+ if(!logistics&&!pickup&&!externalKitchen)return 'MODALITY_BLOCKED';
  if(eventType==='order.pickup_completed')return pickup&&d.completed===true&&at(d.completed_at)&&at(d.pickup_ready_at)?null:'STAGE_NOT_CURRENT';
  if(eventType==='delivery.completed')return logistics&&d.completed===true&&at(d.completed_at)?null:'STAGE_NOT_CURRENT';
  if(d.completed===true)return 'ORDER_COMPLETED';
