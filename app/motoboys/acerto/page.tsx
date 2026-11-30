@@ -40,6 +40,7 @@ function Content(){
   const motoboyAdjustments=useAppStore(state=>state.motoboyAdjustments);
   const user=useAppStore(state=>state.user);
   const operationalExpenses=useAppStore(state=>state.operationalExpenses);
+  const stockSupplies=useAppStore(state=>state.stockSupplies);
 
   const selectedDate=useAppStore(state=>state.selectedDate);
   const paramDate=params.get('date');
@@ -90,6 +91,7 @@ function Content(){
 
   const sourceId=motoboy?settlementSourceId(motoboy.id,date):'';
   const existing=operationalExpenses.find(item=>item.source_id===sourceId);
+  const pendingCollections=useMemo(()=>stockSupplies.filter(s=>s.freight_kind==='motoboy'&&s.freight_motoboy_id===id&&!s.freight_posted_at&&operationalDateKey(s.occurred_at)===date),[stockSupplies,id,date]);
   const priorSettlement=useMemo(()=>motoboy?operationalExpenses
     .filter(item=>item.motoboy_id===motoboy.id&&item.source_kind==='motoboy_settlement'&&operationalDateKey(item.occurred_at)<date)
     .sort((a,b)=>b.occurred_at.localeCompare(a.occurred_at))[0]:undefined,[date,motoboy,operationalExpenses]);
@@ -283,6 +285,7 @@ function Content(){
     if(settlementInFlight.current)return;
     if(simulatePending)return void toast.info('Desative a simulação antes de confirmar o acerto.');
     if(existing)return void toast.info('Este dia já possui acerto registrado.');
+    if(pendingCollections.length)return void toast.error('Confirme ou cancele as coletas pendentes antes do acerto.');
     const freightOnly=sharedAdjustments.some(item=>Boolean(item.stock_supply_id))&&data.liquidFee>0;
     if(data.fee.amount<=0&&!freightOnly)return void toast.error('Não há valor de acerto para registrar.');
     if(!data.routes.length&&!freightOnly)return void toast.error('Não existem rotas deste motoboy nesta data.');
@@ -526,7 +529,8 @@ function Content(){
 
     <section className={`rounded-[22px] border p-4 shadow-[0_12px_32px_rgba(0,0,0,.15)] ${data.settlementDirection==='store_credit'?'border-amber-400/40 bg-amber-500':'border-emerald-400/40 bg-emerald-500'}`}><div className="flex items-center justify-between text-zinc-950"><p className="text-[10px] font-black uppercase tracking-wider">Resultado do acerto</p>{data.settlementDirection==='store_credit'?<ArrowDownLeft/>:<ArrowUpRight/>}</div><p className="mt-1 break-words text-[clamp(1.65rem,8vw,2.25rem)] font-black tabular-nums text-zinc-950">R$ {money(data.balance)}</p><p className="mt-1 text-xs font-black uppercase text-zinc-900">{settlementTitle}</p><p className="mt-2 max-w-[32rem] text-[11px] font-bold leading-relaxed text-zinc-900/80">{settlementExplanation}</p></section>
 
-    <button disabled={saving||Boolean(existing)||simulatePending} onClick={confirm} className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-emerald-500 text-sm font-black text-zinc-950 disabled:opacity-40"><ReceiptText size={17}/>{existing?'Acerto já registrado':saving?'Confirmando...':simulatePending?'Desative a simulação para confirmar':'Confirmar acerto'}</button>
+    {!existing&&pendingCollections.length>0&&<section role="status" className="rounded-2xl border border-amber-500/25 bg-amber-500/[.05] p-3"><p className="text-xs font-black text-amber-300">Coletas pendentes · {pendingCollections.length}</p><p className="mt-1 text-xs text-zinc-400">Confirme o recebimento ou altere a coleta antes de fechar o acerto.</p>{pendingCollections.map(s=><button type="button" key={s.id} onClick={()=>router.push(withCurrentOperationalReturnTo(`/abastecimentos/detalhes?id=${encodeURIComponent(s.id)}`,true))} className="mt-2 flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-zinc-900 px-3 text-left text-xs font-bold text-zinc-200">{s.supplier}<ChevronRight size={16}/></button>)}</section>}
+    <button disabled={saving||Boolean(existing)||simulatePending||pendingCollections.length>0} onClick={confirm} className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-emerald-500 text-sm font-black text-zinc-950 disabled:opacity-40"><ReceiptText size={17}/>{existing?'Acerto já registrado':saving?'Confirmando...':simulatePending?'Desative a simulação para confirmar':'Confirmar acerto'}</button>
     <section className="space-y-2" aria-label="Compartilhamento do acerto">
       <button disabled={copyBusy||simulatePending} aria-busy={copyBusy} onClick={copy} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-800 text-xs font-black text-zinc-300"><Copy size={14}/>{copyBusy?'Copiando...':'Copiar resumo completo em texto'}</button>
       <div className="grid grid-cols-2 gap-2">
