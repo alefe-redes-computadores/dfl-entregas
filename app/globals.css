@@ -117,6 +117,15 @@ h1, h2, h3, h4, h5, h6 {
   );
 }
 
+/* R85: o shell reserva a barra somente quando ela está presente.
+   Formulários sem barra mantêm um único inset e espaço de toque. */
+.dfl-shell:not(:has(> nav[data-dfl-bottom-nav])) > .dfl-main {
+  padding-bottom: calc(var(--dfl-safe-bottom) + 1.5rem);
+}
+nav[data-dfl-bottom-nav] {
+  padding-bottom: calc(4px + var(--dfl-safe-bottom));
+}
+
 .dfl-fixed-footer {
   padding-bottom: calc(1rem + var(--dfl-safe-bottom));
 }
