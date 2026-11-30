@@ -27,7 +27,7 @@ export function AuthGuard({children}:{children:React.ReactNode}){
  const day=saoPauloDateKey(new Date(now));
  const delivery=(id:string,origin:string,mode:string,name:string,completed=false)=>({id,origin,fulfillment_mode:mode,customer_name:name,customer_id:'fixture-customer',route_id:mode==='delivery'?'fixture-route':'',value:50,customer_charge:50,completed,payment_method:'pix',is_paid:completed,address_string:'Rua Laboratório, 1',maps_link:'',created_at:now,operational_date:day,completed_at:completed?now:undefined,order_id:id,order_index:0});
  const product=(id:string,name:string,quantity:number)=>({id,name,category:'Bebidas',unit:'un' as const,current_quantity:quantity,minimum_quantity:3,active:true,created_at:now,updated_at:now});
- useAppStore.setState({authLoaded:true,hasHydrated:true,isSyncing:false,syncError:false,initData:async()=>{},user:{uid:DFL_SUPERADMIN_UID,displayName:'Operador Laboratório'} as any,stockProducts:[product('fixture-zero','Refrigerante Fixture Zero',0),product('fixture-ok','Refrigerante Fixture Normal',12)],stockMovements:[],stockSupplies:[],teamMembers:[{id:'fixture-buyer',name:'Comprador Laboratório',role:'compras',active:true,created_at:now,updated_at:now}],stockSuppliers:[{id:'fixture-bakery',name:'Padaria Laboratório',type:'padaria',active:true,created_at:now,updated_at:now}],selectedDate:new Date(now),routes:[{id:'fixture-route',name:'Rota Laboratório',status:'aberta',motoboy_name:'Entregador Laboratório',motoboy_id:'fixture-driver',change_money:0,created_at:now,operational_date:day},...Array.from({length:3},(_,i)=>({id:'fixture-closed-'+i,name:'Histórico Laboratório '+i,status:'fechada',motoboy_name:'Entregador Laboratório',motoboy_id:'fixture-driver',change_money:0,created_at:now,operational_date:day,end_time:new Date(Date.parse(now)-(i+1)*60000).toISOString()}))],deliveries:[delivery('fixture-ifood','ifood','external_delivery','p0d130050829'),delivery('fixture-99','food99','external_delivery','Pedido Noventa'),delivery('fixture-keeta','keeta','external_delivery','Pedido Keeta'),delivery('fixture-pickup','loja','pickup','Cliente Laboratório',true),delivery('fixture-stop','loja','delivery','Cliente Laboratório')] as any,customers:[{id:'fixture-customer',name:'Cliente Laboratório',phone:'34999990000',origin:'loja',avatar:'package-violet'} as any],motoboys:[{id:'fixture-driver',name:'Entregador Laboratório',active:true,avatar:'users-amber'}]});
+ useAppStore.setState({authLoaded:true,hasHydrated:true,isSyncing:false,syncError:false,initData:async()=>{},user:{uid:DFL_SUPERADMIN_UID,displayName:'Operador Laboratório'} as any,stockProducts:[product('fixture-zero','Refrigerante Fixture Zero',0),product('fixture-ok','Refrigerante Fixture Normal',12)],stockMovements:[],stockSupplies:[],teamMembers:[{id:'fixture-buyer',name:'Comprador Laboratório',role:'compras',active:true,created_at:now,updated_at:now}],stockSuppliers:[{id:'fixture-bakery',name:'Padaria Laboratório',type:'padaria',active:true,created_at:now,updated_at:now}],selectedDate:new Date(now),routes:[{id:'fixture-route',name:'Rota Laboratório',status:'aberta',motoboy_name:'Entregador Laboratório',motoboy_id:'fixture-driver',change_money:0,created_at:now,operational_date:day},...Array.from({length:3},(_,i)=>({id:'fixture-closed-'+i,name:'Histórico Laboratório '+i,status:'fechada',motoboy_name:'Entregador Laboratório',motoboy_id:'fixture-driver',change_money:0,created_at:now,operational_date:day,end_time:new Date(Date.parse(now)-(i+1)*60000).toISOString()}))],deliveries:[delivery('fixture-ifood','ifood','external_delivery','p0d130050829'),{...delivery('fixture-99','food99','external_delivery','Pedido Noventa'),order_id:'123456'},delivery('fixture-keeta','keeta','external_delivery','Pedido Keeta'),{...delivery('fixture-pickup','loja','pickup','Cliente Laboratório',true),preparation_started_at:new Date(Date.parse(now)-120000).toISOString(),pickup_ready_at:new Date(Date.parse(now)-60000).toISOString(),observation:'Observação sintética do pedido'},delivery('fixture-stop','loja','delivery','Cliente Laboratório')] as any,customers:[{id:'fixture-customer',name:'Cliente Laboratório',phone:'34999990000',origin:'loja',avatar:'package-violet'} as any],motoboys:[{id:'fixture-driver',name:'Entregador Laboratório',active:true,avatar:'users-amber'}]});
  if(window.sessionStorage.getItem('r85:collection-fixture')==='1'){
    useAppStore.setState(state=>({
      stockSupplies:[{id:'fixture-collection',supplier_id:'fixture-bakery',supplier:'Padaria Laboratório',status:'solicitado',occurred_at:now,created_at:now,updated_at:now,items:[],products_amount:0,transport_amount:25,total_amount:25,freight_kind:'motoboy',freight_motoboy_id:'fixture-collector',freight_motoboy_name:'Coletor Laboratório'}],
@@ -96,6 +96,10 @@ try{
   assert(departureScroll>100&&Math.abs(departureScroll-homeScroll)<100,'navigation captures the actual scrolled origin');
   assert(Math.abs(departureScroll-observed.y)<4,'departure storage must match the independently observed click position');
   await page.getByRole('heading',{name:'Cliente Laboratório'}).waitFor();
+  await page.getByRole('region',{name:'Observações do pedido'}).getByText('Observação sintética do pedido').waitFor();
+  await page.getByText('Início do preparo',{exact:true}).waitFor();
+  await page.getByText('Pronto para retirada',{exact:true}).waitFor();
+  await page.screenshot({path:path.join(artifacts,'pickup-timeline-'+width+'.png'),fullPage:true});
   await page.getByRole('button',{name:'Voltar',exact:true}).click();
   await page.waitForURL(u=>u.pathname==='/');
   await completed.getByText('Pedido da loja',{exact:true}).waitFor();
@@ -280,6 +284,22 @@ try{
   await page.goto(base+'/entregas/nova',{waitUntil:'domcontentloaded',timeout:120000});
   await page.getByRole('heading',{name:'Cadastrar pedido'}).waitFor();
   assert.equal(await page.getByRole('button',{name:'Abrir perfil'}).count(),0);
+  assert.equal(await page.locator('[data-dfl-form-compact-guide]').getAttribute('open'),null,'guide is compact by default');
+  assert.equal(await page.getByText('Novo pedido · conferência inteligente',{exact:true}).count(),0,'redundant banner removed');
+  assert.equal(await page.getByRole('navigation',{name:'Ir para uma etapa do formulário'}).isVisible(),false,'section pills not occupying form');
+  await page.locator('[data-dfl-form-compact-guide] summary').click();
+  await page.getByRole('navigation',{name:'Ir para uma etapa do formulário'}).waitFor();
+  await page.locator('[data-dfl-form-compact-guide] summary').click();
+  const ninetyPage=await ctx.newPage();
+  try {
+    await ninetyPage.goto(base+'/entregas/nova',{waitUntil:'domcontentloaded',timeout:120000});
+    await ninetyPage.getByRole('button',{name:'99Food',exact:true}).click();
+    await ninetyPage.getByRole('button',{name:'Usar sugestão',exact:true}).waitFor();
+    assert.equal(await ninetyPage.getByPlaceholder('Ex: 123456').inputValue(),'','suggestion never auto-fills');
+    await ninetyPage.getByRole('button',{name:'Usar sugestão',exact:true}).click();
+    assert.equal(await ninetyPage.getByPlaceholder('Ex: 123456').inputValue(),'123457');
+    await ninetyPage.screenshot({path:path.join(artifacts,'food99-suggestion-'+width+'.png'),fullPage:true});
+  }finally{await ninetyPage.close();}
   const input=page.getByPlaceholder(/WhatsApp/).first();
   await input.fill('(55) 34999-92756');
   assert.equal((await input.inputValue()).replace(/\D/g,''),'553499992756','invalid DDD 55 overflow must stay visible');
