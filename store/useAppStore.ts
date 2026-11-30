@@ -1354,7 +1354,7 @@ export const useAppStore = create<AppState>()(
             ),
         );
 
-        if (hasHistoricalRoute) {
+        if (hasHistoricalRoute||get().stockSupplies.some(s=>s.freight_motoboy_id===id)) {
           throw new Error(
             'Não é possível excluir um motoboy que possui rotas. Desative o cadastro para preservar o histórico.',
           );
@@ -1434,6 +1434,18 @@ export const useAppStore = create<AppState>()(
           updated_at: now,
         };
 
+        if(structuredFreight(next)){
+          const receipt=beginOperationalWrite('purchase',get().user?.uid);
+          const user=get().user;
+          const operation=commitPurchaseFreight(next,undefined,{uid:user?.uid,name:user?.displayName||undefined}).then(plan=>{
+            set(state=>({stockSupplies:[plan.supply,...state.stockSupplies.filter(x=>x.id!==next.id)],
+              motoboyAdjustments:plan.adjustment?[plan.adjustment,...state.motoboyAdjustments.filter(x=>x.id!==plan.adjustment!.id)]:state.motoboyAdjustments,
+              operationalExpenses:plan.expense?[plan.expense,...state.operationalExpenses.filter(x=>x.id!==plan.expense!.id)]:state.operationalExpenses}));
+          });
+          try{await trackStockSupplyWrite(next.id,operation);finishOperationalWrite(get().user?.uid,receipt,'confirmed');recordActionLatency('stock_supply',Date.now()-stockSupplyStartedMs,'confirmed');}
+          catch(error){finishOperationalWrite(get().user?.uid,receipt,'failed');recordActionLatency('stock_supply',Date.now()-stockSupplyStartedMs,'failed');throw error;}
+          return;
+        }
         set((state) => ({
           stockSupplies: [next, ...state.stockSupplies],
         }));
@@ -1490,6 +1502,19 @@ export const useAppStore = create<AppState>()(
           updated_at: new Date().toISOString(),
         };
 
+        if(structuredFreight(current)||structuredFreight({...current,...next})||current.freight_posted_at){
+          const receipt=beginOperationalWrite('purchase',get().user?.uid);
+          const user=get().user;
+          const operation=commitPurchaseFreight({...current,...next},current,{uid:user?.uid,name:user?.displayName||undefined}).then(plan=>{
+            set(state=>({stockSupplies:state.stockSupplies.map(x=>x.id===id?plan.supply:x),
+              motoboyAdjustments:plan.adjustment?[plan.adjustment,...state.motoboyAdjustments.filter(x=>x.id!==plan.adjustment!.id)]:state.motoboyAdjustments,
+              operationalExpenses:plan.expense?[plan.expense,...state.operationalExpenses.filter(x=>x.id!==plan.expense!.id)]:state.operationalExpenses}));
+            if(plan.supply.status==='recebido'&&current.status!=='recebido')void scheduleStockSupplyCheckReminder(id,plan.supply.supplier,plan.supply.items.length,get().storeSettings.notificationPreferences);
+          });
+          try{await trackStockSupplyWrite(id,operation);finishOperationalWrite(get().user?.uid,receipt,'confirmed');recordActionLatency('purchase_update',Date.now()-r227SupplyStartedAt,'confirmed');}
+          catch(error){finishOperationalWrite(get().user?.uid,receipt,'failed');recordActionLatency('purchase_update',Date.now()-r227SupplyStartedAt,'failed');throw error;}
+          return;
+        }
         set((state) => ({
           stockSupplies: state.stockSupplies.map((item) =>
             item.id === id ? { ...item, ...next } : item,
@@ -1542,10 +1567,12 @@ export const useAppStore = create<AppState>()(
         const before = get().stockSupplies;
         const current = before.find((item) => item.id === id);
         if (current?.stock_integrated_at) throw new Error('Compra já integrada ao estoque e não pode ser excluída.');
+        if(current?.freight_posted_at)throw Error('Compra com frete lançado não pode ser excluída.');
         const originalIndex = before.findIndex((item) => item.id === id);
         set((state) => ({ stockSupplies: state.stockSupplies.filter((item) => item.id !== id) }));
         try {
-          await deleteDoc(doc(db, 'stock_supplies', id));
+          const ref=doc(db,'stock_supplies',id);
+          await runTransaction(db,async transaction=>{const remote=await transaction.get(ref);if(!remote.exists())throw Error('Compra não encontrada.');if(remote.data().freight_posted_at||remote.data().stock_integrated_at)throw Error('Compra integrada ou frete lançado não pode ser excluído.');transaction.delete(ref);});
         } catch (error) {
           set((state) => ({ stockSupplies: rollbackDeletedEntity(state.stockSupplies, current, originalIndex) }));
           throw error;
@@ -1781,6 +1808,7 @@ export const useAppStore = create<AppState>()(
           if (!supplySnap.exists()) throw new Error('Compra não encontrada.');
           const supply = supplySnap.data() as StockSupply;
           if (supply.stock_integrated_at) return null;
+          if(structuredFreight(supply)&&!supply.freight_posted_at)throw Error('Confirme o frete da compra antes da integração.');
           if (supply.status !== 'recebido') {
             throw new Error(supply.status === 'conferido'
               ? 'Compra legada conferida sem integração. Volte para Recebido antes de lançar no estoque.'
@@ -3393,6 +3421,7 @@ export const useAppStore = create<AppState>()(
           const snapshot = await transaction.get(adjustmentRef);
           if (!snapshot.exists()) throw new Error('Ajuste não encontrado no servidor.');
           const remote = snapshot.data() as MotoboyAdjustment;
+          if(remote.stock_supply_id)throw Error('Ajuste vinculado à coleta. Corrija pela origem da compra.');
           if (remote.status !== 'pending') {
             throw new Error(remote.status === 'incorporated' ? 'Ajuste já incorporado a um acerto.' : 'Ajuste já cancelado.');
           }
@@ -3439,6 +3468,12 @@ export const useAppStore = create<AppState>()(
         await runTransaction(db, async (transaction) => {
           const settlementSnapshot = await transaction.get(settlementRef);
           if (settlementSnapshot.exists()) throw new Error('Acerto já confirmado em outro aparelho. Atualize a tela.');
+          if(!expense.motoboy_id||!expense.operational_date||expense.source_id!==`motoboy:${expense.motoboy_id}:${expense.operational_date}`)throw Error('Identidade do acerto inválida.');
+          const freightDriverRef=doc(db,'motoboys',expense.motoboy_id);
+          const freightDriverSnap=await transaction.get(freightDriverRef);
+          if(!freightDriverSnap.exists())throw Error('Motoboy do acerto não encontrado.');
+          const pendingFreights=freightPendingIndex(freightDriverSnap.data().freight_pending_by_date);
+          assertFreightIncluded(pendingFreights[expense.operational_date]||[],includedIds);
           const adjustmentSnapshots = [];
           for (const adjustmentRef of adjustmentRefs) adjustmentSnapshots.push(await transaction.get(adjustmentRef));
           for (const snapshot of adjustmentSnapshots) {
@@ -3450,6 +3485,7 @@ export const useAppStore = create<AppState>()(
             }
           }
           transaction.set(settlementRef, sanitizeForFirebase({ ...expense, id: settlementRef.id }));
+          if(pendingFreights[expense.operational_date]){delete pendingFreights[expense.operational_date];transaction.update(freightDriverRef,{freight_pending_by_date:pendingFreights,updated_at:now});}
           adjustmentRefs.forEach((adjustmentRef) => transaction.update(adjustmentRef, sanitizeForFirebase({
             status: 'incorporated',
             settlement_source_id: expense.source_id,
@@ -3490,6 +3526,10 @@ export const useAppStore = create<AppState>()(
           await runTransaction(db, async (transaction) => {
             const existing = await transaction.get(settlementRef);
             if (existing.exists()) throw new Error('Acerto já confirmado em outro aparelho. Atualize a tela.');
+            const [,driverId,date]=expense.source_id!.split(':');
+            const driverSnap=await transaction.get(doc(db,'motoboys',driverId));
+            if(!driverSnap.exists())throw Error('Motoboy do acerto não encontrado.');
+            assertFreightIncluded(freightPendingIndex(driverSnap.data().freight_pending_by_date)[date]||[],new Set());
             transaction.set(settlementRef, sanitizeForFirebase({ ...expense, id: settlementRef.id }));
           });
           set((state) => ({ operationalExpenses: [
@@ -3511,6 +3551,7 @@ export const useAppStore = create<AppState>()(
       updateOperationalExpense: async (id, data) => {
         const current = get().operationalExpenses.find((item) => item.id === id);
         if (!current) throw new Error('Despesa não encontrada.');
+        if(current.source_id?.startsWith('purchase-freight:'))throw Error('Despesa vinculada a compra. Corrija pela origem.');
         if (isClosedSettlement(current) || data.source_kind === 'motoboy_settlement') {
           throw new Error('Acerto fechado é imutável. Use uma correção auditável.');
         }
@@ -3520,6 +3561,7 @@ export const useAppStore = create<AppState>()(
           const snapshot = await transaction.get(ref);
           if (!snapshot.exists()) throw new Error('Despesa excluída em outro aparelho. Atualize a tela.');
           const remote = snapshot.data() as OperationalExpense;
+          if(remote.source_id?.startsWith('purchase-freight:'))throw Error('Despesa vinculada a compra. Corrija pela origem.');
           if (isClosedSettlement(remote)) throw new Error('Acerto fechado em outro aparelho não pode ser editado.');
           transaction.update(ref, sanitizeForFirebase(next));
         });
@@ -3536,6 +3578,7 @@ export const useAppStore = create<AppState>()(
           const snapshot = await transaction.get(ref);
           if (!snapshot.exists()) throw new Error('Despesa já excluída em outro aparelho. Atualize a tela.');
           const remote = snapshot.data() as OperationalExpense;
+          if(remote.source_id?.startsWith('purchase-freight:'))throw Error('Despesa vinculada a compra. Corrija pela origem.');
           if (isClosedSettlement(remote)) throw new Error('Acerto fechado em outro aparelho não pode ser excluído.');
           transaction.delete(ref);
         });
