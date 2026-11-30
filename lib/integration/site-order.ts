@@ -448,23 +448,28 @@ export function siteOrderDrinksFromPayload(value:unknown):string{
     const name=siteText(i.name);
     const isDrink=siteDrinkCategory(i.category)||SITE_DRINK_NAME.test(name);
     const fromName=isDrink?parseBeverageTokens(name):[];
-    const fromNameKeys=new Set<string>();
-    fromName.forEach(item=>{add(item.name,item.qty*qty);fromNameKeys.add(item.name)});
-    // Produtos explicitamente da categoria bebida, mas desconhecidos, não somem.
-    if(isDrink&&!fromName.length&&siteDrinkCategory(i.category))add(name,qty);
-    if(Array.isArray(i.components))i.components.forEach(rawComponent=>{
+    const structured=new Map<string,{name:string;qty:number}>();
+    const keyOf=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+    // Site orderEvents.ts emits component.quantity already multiplied by line.quantity.
+    // The structured component is authoritative; text is fallback, never additive
+    // for the same canonical beverage. Explicit per_unit supports future producers.
+    if(!siteDrinkCategory(i.category)&&Array.isArray(i.components))i.components.forEach(rawComponent=>{
       const c=siteRecord(rawComponent),cn=siteText(c.name??c.id);
       if(!(siteDrinkCategory(c.category)||SITE_DRINK_NAME.test(cn)))return;
+      const units=Math.max(1,Math.trunc(siteMoney(c.quantity)||1))*(c.quantityScope==='per_unit'?qty:1);
       const parts=parseBeverageTokens(cn);
-      const componentQty=Math.max(1,Math.trunc(siteMoney(c.quantity)||1))*qty;
-      if(parts.length){
-        parts.forEach(item=>{
-          // Se o nome do combo já incluía essa bebida, o componente é a
-          // representação estruturada do MESMO produto — não cobrar duas vezes.
-          if(!fromNameKeys.has(item.name))add(item.name,item.qty*componentQty);
-        });
-      } else if(siteDrinkCategory(c.category)&&!fromNameKeys.has(cn)) add(cn,componentQty);
+      const entries=parts.length?parts:siteDrinkCategory(c.category)?[{name:cn,qty:1}]:[];
+      for(const item of entries){
+        const key=keyOf(item.name),previous=structured.get(key);
+        // A structured quantity is already the count; a numeric name is not a second multiplier.
+        structured.set(key,{name:item.name,qty:(previous?.qty||0)+units});
+      }
     });
+    for(const item of structured.values())add(item.name,item.qty);
+    fromName.forEach(item=>{
+      if(!structured.has(keyOf(item.name)))add(item.name,item.qty*qty);
+    });
+    if(isDrink&&!fromName.length&&siteDrinkCategory(i.category))add(name,qty);
   });
   return [...drinks.values()].map(item=>`${item.qty}x ${item.name}`).join(', ');
 }
