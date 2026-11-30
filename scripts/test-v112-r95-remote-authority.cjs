@@ -52,8 +52,8 @@ rejects(()=>adjust(a,undefined),'outro aparelho');
 // Conserva o contrato estrutural com a R94: commits normais continuam batch.
 const store=read('store/useAppStore.ts'),pre=read('scripts/pre-apk.cjs');
 for(const [part,label] of [
- ['if (isCompleting || isReopening || routeChanged || isReturning)', 'conclusao, reabertura, mudanca e retorno exigem leitura remota'],
- ['const criticalOperation = isCompleting || isReopening || routeChanged || isReturning;', 'retorno integra fronteira critica transacional'],
+ ['if (criticalOperation)', 'conclusao, reabertura, mudanca e retorno exigem leitura remota'],
+ ['const criticalOperation = isCompleting || isReopening || routeChanged || isReturning || contactChanged || Boolean(linkedContactPatch) || confirmingSitePix;', 'retorno integra fronteira critica transacional'],
  ['assertRemoteDeliveryTransition(deliveryToUpdate, remoteDelivery, dataWithTimestamp, remoteRoute, needsRoute)', 'autoridade remota chamada'],
  ["queueDeliveryDocuments(queueEntityWrite, [id], () => batch.commit())", 'fila R94 para demais edições'],
  ["queueDeliveryDocuments(queueEntityWrite, [id], () =>", 'fila R94 para commits críticos'],
