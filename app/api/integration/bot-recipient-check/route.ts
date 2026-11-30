@@ -2,6 +2,8 @@ import { NextRequest,NextResponse } from 'next/server';
 import { timingSafeEqual } from 'node:crypto';
 import { adminDb } from '@/lib/integration/server/admin';
 import { botManualEvents,botManualRecipientAuthority } from '@/lib/integration/botManualRecipientAuthority';
+import { planManualNextStopTransition } from '@/lib/integration/manualNextStopPolicy';
+import type { Delivery,Route } from '@/types';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 const reply=(v:unknown,status=200)=>NextResponse.json(v,{status,headers:{'cache-control':'private, no-store'}});
@@ -29,7 +31,15 @@ export async function POST(req:NextRequest){
      if(!routeSnap.exists)return reply({ok:true,allowed:false,reason:'ROUTE_NOT_FOUND'});
      route=routeSnap.data()||{};
    }
-   const reason=botManualRecipientAuthority({delivery,deliveryId,eventType:type,phone,route});
+   let reason=botManualRecipientAuthority({delivery,deliveryId,eventType:type,phone,route});
+   if(!reason&&type==='delivery.next_stop'){
+     if(!route||!routeId)return reply({ok:true,allowed:false,reason:'ROUTE_NOT_FOUND'});
+     const members=await adminDb.collection('deliveries').where('route_id','==',routeId).limit(101).get();
+     const current=planManualNextStopTransition({route:{...route,id:routeId} as Route,
+       deliveries:members.docs.map(doc=>({...doc.data(),id:doc.id}) as Delivery),now:Date.now()});
+     if(!current||current.completedAt!==txt(p.previousStopCompletedAt)||
+        !current.nextDeliveries.some(item=>item.id===deliveryId))reason='NEXT_STOP_CHANGED';
+   }
    return reply({ok:true,allowed:!reason,...(reason?{reason}:{})});
  }catch{return reply({ok:false},503);}
 }
