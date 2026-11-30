@@ -495,7 +495,7 @@ function Content(){
     }catch(error){if(error instanceof Error&&/cancel/i.test(error.message))return;console.error('[ACERTO] Falha ao gerar imagem:',error);toast.error('Não foi possível gerar ou compartilhar a imagem.');}finally{setImageBusy(false);}
   };
 
-  return <div className="flex flex-col gap-4 pb-28">
+  return <div className="flex flex-col gap-4">
     <PageHeader title="Acerto do motoboy" subtitle={motoboy.name} to={`/motoboys/details?id=${motoboy.id}`}/>
     <section className="rounded-[22px] border border-zinc-800 bg-gradient-to-br from-zinc-900/70 to-zinc-950/60 px-4 py-3">
       <div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-[10px] font-black uppercase tracking-[.12em] text-emerald-300">Fechamento financeiro</p><p className="mt-1 text-base font-black text-zinc-100">{motoboy.name}</p><p className="mt-1 text-[11px] text-zinc-400">{data.completedRoutes} rotas · {data.physicalDeliveryCount} paradas · {data.orderCount} pedidos</p></div><div className={`shrink-0 rounded-xl border px-3 py-2 text-[10px] font-black ${existing?'border-emerald-500/30 bg-emerald-500/10 text-emerald-300':'border-amber-500/20 bg-amber-500/[.06] text-amber-300'}`}>{existing?'Fechado':'Conferência'}</div></div>
