@@ -28,6 +28,13 @@ export function AuthGuard({children}:{children:React.ReactNode}){
  const delivery=(id:string,origin:string,mode:string,name:string,completed=false)=>({id,origin,fulfillment_mode:mode,customer_name:name,customer_id:'fixture-customer',route_id:mode==='delivery'?'fixture-route':'',value:50,customer_charge:50,completed,payment_method:'pix',is_paid:completed,address_string:'Rua Laboratório, 1',maps_link:'',created_at:now,operational_date:day,completed_at:completed?now:undefined,order_id:id,order_index:0});
  const product=(id:string,name:string,quantity:number)=>({id,name,category:'Bebidas',unit:'un' as const,current_quantity:quantity,minimum_quantity:3,active:true,created_at:now,updated_at:now});
  useAppStore.setState({authLoaded:true,hasHydrated:true,isSyncing:false,syncError:false,initData:async()=>{},user:{uid:DFL_SUPERADMIN_UID,displayName:'Operador Laboratório'} as any,stockProducts:[product('fixture-zero','Refrigerante Fixture Zero',0),product('fixture-ok','Refrigerante Fixture Normal',12)],stockMovements:[],stockSupplies:[],teamMembers:[{id:'fixture-buyer',name:'Comprador Laboratório',role:'compras',active:true,created_at:now,updated_at:now}],stockSuppliers:[{id:'fixture-bakery',name:'Padaria Laboratório',type:'padaria',active:true,created_at:now,updated_at:now}],selectedDate:new Date(now),routes:[{id:'fixture-route',name:'Rota Laboratório',status:'aberta',motoboy_name:'Entregador Laboratório',motoboy_id:'fixture-driver',change_money:0,created_at:now,operational_date:day},...Array.from({length:3},(_,i)=>({id:'fixture-closed-'+i,name:'Histórico Laboratório '+i,status:'fechada',motoboy_name:'Entregador Laboratório',motoboy_id:'fixture-driver',change_money:0,created_at:now,operational_date:day,end_time:new Date(Date.parse(now)-(i+1)*60000).toISOString()}))],deliveries:[delivery('fixture-ifood','ifood','external_delivery','p0d130050829'),delivery('fixture-99','food99','external_delivery','Pedido Noventa'),delivery('fixture-keeta','keeta','external_delivery','Pedido Keeta'),delivery('fixture-pickup','loja','pickup','Cliente Laboratório',true),delivery('fixture-stop','loja','delivery','Cliente Laboratório')] as any,customers:[{id:'fixture-customer',name:'Cliente Laboratório',phone:'34999990000',origin:'loja',avatar:'package-violet'} as any],motoboys:[{id:'fixture-driver',name:'Entregador Laboratório',active:true,avatar:'users-amber'}]});
+ if(window.sessionStorage.getItem('r85:collection-fixture')==='1'){
+   useAppStore.setState(state=>({
+     stockSupplies:[{id:'fixture-collection',supplier_id:'fixture-bakery',supplier:'Padaria Laboratório',status:'solicitado',occurred_at:now,created_at:now,updated_at:now,items:[],products_amount:0,transport_amount:25,total_amount:25,freight_kind:'motoboy',freight_motoboy_id:'fixture-collector',freight_motoboy_name:'Coletor Laboratório'}],
+     stockSuppliers:state.stockSuppliers.map(s=>s.id==='fixture-bakery'?{...s,address:'Rua Laboratório, 1 - Bairro Teste',maps_link:'https://www.google.com/maps?q=-18.123,-46.123'}:s),
+     motoboys:[...state.motoboys,{id:'fixture-collector',name:'Coletor Laboratório',active:true,settlement_required:true,payment_rule:{type:'fixed',fixed_amount:100}}]
+   }));
+ }
  setReady(true);
  },[]);
  return ready?<>{children}</>:<p>Fixture isolada</p>;
@@ -401,6 +408,27 @@ try{
   await page.getByRole('button',{name:'Sem responsável informado'}).click();
   await assembler.waitFor();
   await page.screenshot({path:path.join(artifacts,'route-assembly-'+width+'.png'),fullPage:true});
+  await page.evaluate(()=>sessionStorage.setItem('r85:collection-fixture','1'));
+  await page.goto(base+'/motoboys/acerto?id=fixture-collector',{waitUntil:'domcontentloaded',timeout:120000});
+  await page.getByRole('heading',{name:'Acerto do motoboy'}).waitFor();
+  await page.getByText('Coletas pendentes · 1',{exact:true}).waitFor();
+  assert(await page.getByRole('button',{name:'Confirmar acerto',exact:true}).isDisabled(),'pending collection prevents closing even with a fixed fee');
+  await page.getByRole('button',{name:'Padaria Laboratório',exact:true}).click();
+  await page.waitForURL(u=>u.pathname==='/abastecimentos/detalhes'&&u.searchParams.get('id')==='fixture-collection');
+  await page.getByRole('heading',{name:'Destino da coleta'}).waitFor();
+  const maps=page.getByRole('link',{name:/Conferir no Maps/});
+  assert.match(await maps.getAttribute('href'),/-18\.123/,'navigation uses current supplier location');
+  await page.screenshot({path:path.join(artifacts,'collection-destination-'+width+'.png'),fullPage:true});
+  await page.getByRole('button',{name:'Padaria Laboratório',exact:true}).click();
+  await page.waitForURL(u=>u.pathname==='/estoque/fornecedores'&&u.searchParams.get('id')==='fixture-bakery');
+  await page.getByText('Fornecedor vinculado à compra',{exact:false}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Editar Padaria Laboratório'}).count(),1,'exact supplier selected by ID');
+  await page.getByRole('button',{name:'Voltar',exact:true}).click();
+  await page.waitForURL(u=>u.pathname==='/abastecimentos/detalhes'&&u.searchParams.get('id')==='fixture-collection');
+  await page.getByRole('button',{name:'Voltar',exact:true}).click();
+  await page.waitForURL(u=>u.pathname==='/motoboys/acerto'&&u.searchParams.get('id')==='fixture-collector');
+  await page.getByText('Coletas pendentes · 1',{exact:true}).waitFor();
+  await page.screenshot({path:path.join(artifacts,'collection-settlement-guard-'+width+'.png'),fullPage:true});
   await ctx.close();
   console.log('R85_BROWSER_PASS width='+width+' Home commercial labels and return, filtered driver shortcuts, route card and return, stock compact panels, real filter drawer, supplier identity, physical stock, customer relational link, focused form and draft guard');
  }
