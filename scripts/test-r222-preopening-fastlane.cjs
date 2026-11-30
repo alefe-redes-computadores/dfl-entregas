@@ -17,7 +17,7 @@ for(const path of paths){
   check(ast.parseDiagnostics.length===0,`TS/JSX legivel: ${path}`);
 }
 const store=read(paths[0]);
-check(store.includes('const [currentSnap, routeSnap] = await Promise.all(['),'consultas independentes da baixa correm em paralelo');
+check(store.includes('const [currentSnap, routeSnap,contactSnap,pixSnap] = await Promise.all(['),'consultas independentes da baixa correm em paralelo');
 check(store.includes('transaction.get(deliveryRef)')&&store.includes("transaction.get(doc(db, 'routes', nextRouteId))"),'duas leituras remotas preservadas');
 check(store.includes('assertRemoteDeliveryTransition(deliveryToUpdate, remoteDelivery, dataWithTimestamp, remoteRoute, needsRoute)'),'autoridade remota segue obrigatoria');
 check(store.includes("queueDeliveryDocuments(queueEntityWrite, [id], () =>")&&store.includes("queueEntityWrite('customers', customer.id, commitCritical)"),'FIFO por pedido e cliente mantido');

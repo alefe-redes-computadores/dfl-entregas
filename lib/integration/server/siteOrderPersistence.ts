@@ -18,6 +18,7 @@ import {
   assertDflSiteOrderUpdatedEvent,
   customerDraftFromSite,
   commercialSnapshotFromSite,
+  commercialAcceptanceProof,
   deliveryDraftFromSite,
   dflSiteAddressString,
   normalizeSitePaymentMethod,
@@ -229,6 +230,7 @@ export async function consumeDflSiteOrderCreatedPersisted(
 ): Promise<PersistedSiteOrderResult> {
   assertDflSiteOrderCreatedEvent(rawEvent);
   const event: DflSiteOrderCreatedEvent = rawEvent;
+  const acceptance= commercialAcceptanceProof(event.payload,event.occurred_at);
   const externalCustomerId =
     event.payload.customerSnapshot?.id?.trim() || undefined;
   const deterministicDeliveryId = siteDeliveryId(event.payload.orderId);
@@ -470,10 +472,11 @@ export async function consumeDflSiteOrderCreatedPersisted(
     const now = new Date().toISOString();
     const delivery = {
       ...deliveryDraftFromSite(event.payload, customer.id, now),
+      ...(acceptance?{site_order_accepted_at:acceptance}:{}),
       site_order_timeline: [{
         event_id: event.event_id,
-        status: event.payload.status || 'recebido',
-        occurred_at: event.payload.statusUpdatedAt || event.occurred_at,
+        status: acceptance?'Aceito':event.payload.status || 'recebido',
+        occurred_at: acceptance || event.payload.statusUpdatedAt || event.occurred_at,
       }],
     };
     const inboxReceipt = createdInbox(event, delivery.id, now);
@@ -596,6 +599,14 @@ export async function consumeDflSiteOrderUpdatedPersisted(
 ): Promise<PersistedSiteOrderUpdatedResult> {
   assertDflSiteOrderUpdatedEvent(rawEvent);
   const event: DflSiteOrderUpdatedEvent = rawEvent;
+  const acceptance=commercialAcceptanceProof(event.payload,event.occurred_at);
+  if(acceptance){
+    // The signed acceptance contains the full commercial snapshot. Recover the
+    // deterministic identity if checkout transport has not arrived; existing
+    // deliveries are never overwritten by the bootstrap/retry.
+    await consumeDflSiteOrderCreatedPersisted({...event,event_type:'order.created',
+      event_id:event.event_id+'__acceptance_bootstrap'});
+  }
 
   return adminDb.runTransaction(async (tx: Transaction) => {
     const inboxRef = adminDb
@@ -695,7 +706,22 @@ export async function consumeDflSiteOrderUpdatedPersisted(
     const incomingCancelled = event.payload.status
       .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
       .toLocaleLowerCase('pt-BR').includes('cancel');
-    const applyIncoming = incomingWins(incoming, current) &&
+    const currentTerminal=currentCancelled||delivery.completed===true||
+      /finaliz|conclu|entregue|retirado/.test(String(delivery.site_order_status||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase());
+    // Acceptance is an independent monotone fact. Never roll a prepared,
+    // dispatched or completed order back to Pendente.
+    const applyAcceptance=Boolean(acceptance&&!currentTerminal);
+    if(applyAcceptance && acceptance){
+      if(delivery.site_order_accepted_at && delivery.site_order_accepted_at!==acceptance)
+        throw new Error('Conflito de aceite comercial; preservar prova anterior.');
+      const timeline=delivery.site_order_timeline||[];
+      const already=timeline.some(item=>item.status==='Aceito'&&item.occurred_at===acceptance);
+      tx.update(deliveryRef,firestoreData({site_order_accepted_at:acceptance,
+        site_order_timeline:already?timeline:[...timeline,{event_id:event.event_id,status:'Aceito',occurred_at:acceptance}]
+          .sort((a,b)=>Date.parse(a.occurred_at)-Date.parse(b.occurred_at)).slice(-20),
+        updated_at:now}));
+    }
+    const applyIncoming = !acceptance && incomingWins(incoming, current) &&
       (!currentCancelled || incomingCancelled);
 
     if (applyIncoming) {
@@ -760,6 +786,7 @@ export async function consumeDflSiteOrderUpdatedPersisted(
           site_order_commercial: commercialSnapshotFromSite(event.payload),
           value: event.payload.total,
           customer_charge: event.payload.total,
+          ...(event.payload.paymentConfirmed===true&&normalizeSitePaymentMethod(event.payload.metodoPagamento)==='pix'&&!siteCancelled&&delivery.payment_method==='pix'?{is_paid:true,payment_state:'paid'}:{}),
           // O valor comercial permanece do Site; o meio de cobrança escolhido
           // explicitamente pelo operador para esta entrega é preservado.
           ...((delivery as unknown as Record<string, unknown>).site_operational_payment_override === true
@@ -784,7 +811,7 @@ export async function consumeDflSiteOrderUpdatedPersisted(
       local_entity_type: 'delivery' as const,
       local_entity_id: delivery.id,
       updated_at: now,
-      processing_outcome: applyIncoming ? 'applied' : 'ignored_stale',
+      processing_outcome: applyIncoming || applyAcceptance ? 'applied' : 'ignored_stale',
       incoming_event_at: incoming.timestamp,
       ...(current ? { previous_event_at: current.timestamp } : {}),
       ...(current?.eventId
@@ -796,7 +823,7 @@ export async function consumeDflSiteOrderUpdatedPersisted(
 
     return {
       already_processed: false,
-      stale_ignored: !applyIncoming,
+      stale_ignored: !applyIncoming && !applyAcceptance,
       event_id: event.event_id,
       delivery_id: delivery.id,
       customer_id: delivery.customer_id,

@@ -74,6 +74,7 @@ import { captureOperationalBaseline, operationalDeliverySignature, operationalRo
 import { markUnreadSiteOrders } from '@/lib/site-order-inbox';
 import { buildSmartRouteOrder, deliveryPoint } from '@/lib/route-intelligence';
 import { kickSiteRoute } from '@/lib/integration/client/routeKick';
+import { buildAtomicSitePixRecord } from '@/lib/integration/atomicPixRecord';
 import {
   clampStockExit,
   roundStockQuantity,
@@ -367,7 +368,7 @@ interface AppState {
   deleteRoute: (routeId: string) => Promise<void>;
   addDelivery: (delivery: Delivery) => Promise<void>;
   addDeliveries: (deliveries: Delivery[]) => Promise<void>;
-  updateDelivery: (id: string, updatedData: Partial<Delivery>) => Promise<void>;
+  updateDelivery: (id: string, updatedData: Partial<Delivery>, linkedContactPatch?: {id:string;expected:Pick<Customer,'phone'|'phones'|'updated_at'>;next:Pick<Customer,'phone'|'phones'>}) => Promise<void>;
   /** Reatribuição transacional de parada física; apenas proprietário, sem baixa ou disparo de mensagem de saída. */
   moveRouteStop: (deliveryId: string, destinationId: string, memberIds: string[], selectedPatch?: Partial<Delivery>) => Promise<number>;
   allocateSiteDelivery: (deliveryId: string, target: ({routeId: string} | {newRoute: {name: string; motoboyId: string}}) & {operational?: {address_string?:string;phone?:string;observation?:string;payment_method?:Delivery['payment_method']}; expectedPlannedRouteId?: string}) => Promise<string>;
@@ -2393,7 +2394,7 @@ export const useAppStore = create<AppState>()(
         }
       },
 
-      updateDelivery: async (id, updatedData) => {
+      updateDelivery: async (id, updatedData, linkedContactPatch) => {
         const state = get();
         const deliveryToUpdate = state.deliveries.find((d) => d.id === id);
         if (!deliveryToUpdate) throw new Error('Entrega não encontrada.');
@@ -2455,6 +2456,13 @@ export const useAppStore = create<AppState>()(
         const previousRouteId = deliveryToUpdate.route_id;
 
         const now = new Date().toISOString();
+        const confirmingSitePix=deliveryToUpdate.source_system==='dfl_site'&&updatedData.is_paid===true&&
+          deliveryToUpdate.is_paid!==true&&(updatedData.payment_method??deliveryToUpdate.payment_method)==='pix'&&
+          !(updatedData.payment_splits??deliveryToUpdate.payment_splits)?.length;
+        // Explicit operator confirmation only. Never infer payment from completion.
+        if(deliveryToUpdate.site_payment_confirmed_at&&(updatedData.is_paid===false||
+          (updatedData.payment_method!==undefined&&updatedData.payment_method!=='pix')))
+          throw new Error('Pix confirmado pelo contrato de integração. Reversão exige conciliação financeira.');
         const isCompleting = updatedData.completed === true && deliveryToUpdate.completed !== true;
         const isReopening = updatedData.completed === false && deliveryToUpdate.completed === true;
         const urgencyChanged =
@@ -2518,6 +2526,7 @@ export const useAppStore = create<AppState>()(
         const urgentTopIndex = urgentIndices.length ? Math.min(...urgentIndices) - 1 : -1;
         const dataWithTimestamp: Partial<Delivery> = {
           ...updatedData,
+          ...(confirmingSitePix?{site_payment_confirmed_at:now,payment_state:'paid' as const}:{}),
           ...(routeChanged && isAwaitingRedelivery(deliveryToUpdate) ? {return_to_store:null} : {}),
           ...(routeChanged && nextRouteId
             ? {
@@ -2552,12 +2561,16 @@ export const useAppStore = create<AppState>()(
         const nextDelivery = { ...deliveryToUpdate, ...dataWithTimestamp } as Delivery;
         if (isReopening) delete nextDelivery.completed_at;
 
-        let updatedCustomerData: Partial<Customer> | undefined;
+        if(linkedContactPatch&&(!customer||customer.id!==linkedContactPatch.id||nextDelivery.customer_id!==customer.id))throw Error('Contato não pertence ao cliente vinculado.');
+        const contactChanged=updatedData.manual_contact_revision!==undefined&&updatedData.manual_contact_revision!==deliveryToUpdate.manual_contact_revision;
+        const pixRecord=confirmingSitePix?await buildAtomicSitePixRecord(nextDelivery,now):null;
+        let updatedCustomerData: Partial<Customer> | undefined=linkedContactPatch?{...linkedContactPatch.next,updated_at:now}:undefined;
         if ((isCompleting || isReopening) && customer) {
           const completedForCustomer = state.deliveries
             .map((item) => item.id === id ? nextDelivery : item)
             .filter((item) => item.customer_id === customer.id && item.completed === true);
           updatedCustomerData = {
+            ...updatedCustomerData,
             orderCount: completedForCustomer.length,
             totalSpent: completedForCustomer.reduce(
               (total, item) => total + deliveryCustomerCharge(item),
@@ -2585,7 +2598,7 @@ export const useAppStore = create<AppState>()(
         }));
 
         let deliveryCommitCompleted = false;
-        const criticalOperation = isCompleting || isReopening || routeChanged || isReturning;
+        const criticalOperation = isCompleting || isReopening || routeChanged || isReturning || contactChanged || Boolean(linkedContactPatch) || confirmingSitePix;
         const criticalQueuedAt = Date.now();
         let criticalRemoteStartedAt = 0;
         try {
@@ -2596,23 +2609,35 @@ export const useAppStore = create<AppState>()(
           if (updatedCustomerData && customer) {
             batch.update(doc(db, 'customers', customer.id), sanitizeForFirebase(updatedCustomerData));
           }
-          if (isCompleting || isReopening || routeChanged || isReturning) {
+          if (criticalOperation) {
             // R95: validação REMOTA somente para transições críticas. Edições
             // comuns continuam com batch e SEM leitura Firestore adicional.
             const commitCritical = () => runTransaction(db, async (transaction) => {
               if (!criticalRemoteStartedAt) criticalRemoteStartedAt = Date.now();
               const deliveryRef = doc(db, 'deliveries', id);
-              const needsRoute = Boolean(nextRouteId && (routeChanged || isDeliveryFulfillment(deliveryToUpdate)));
+              const needsRoute = Boolean(nextRouteId && (routeChanged || ((isCompleting||isReopening||isReturning)&&isDeliveryFulfillment(deliveryToUpdate))));
               // Leituras independentes do mesmo snapshot transacional: evitar dois RTTs em serie.
               // Mantem assertRemoteDeliveryTransition e todas as leituras antes das escritas.
-              const [currentSnap, routeSnap] = await Promise.all([
+              const pixRef=pixRecord?doc(db,'integration_outbox',encodeURIComponent(pixRecord.event_id)):null;
+              const [currentSnap, routeSnap,contactSnap,pixSnap] = await Promise.all([
                 transaction.get(deliveryRef),
                 needsRoute ? transaction.get(doc(db, 'routes', nextRouteId)) : Promise.resolve(null),
+                linkedContactPatch?transaction.get(doc(db,'customers',linkedContactPatch.id)):Promise.resolve(null),
+                pixRef?transaction.get(pixRef):Promise.resolve(null),
               ]);
+              if(linkedContactPatch){
+                const remote=contactSnap?.data();
+                const expected=linkedContactPatch.expected;
+                if(!contactSnap?.exists()||JSON.stringify(remote?.phone??null)!==JSON.stringify(expected.phone??null)||
+                  JSON.stringify(remote?.phones??[])!==JSON.stringify(expected.phones??[])||(remote?.updated_at||'')!==(expected.updated_at||''))
+                  throw Error('Contato atualizado em outro aparelho. Sincronize antes de salvar.');
+              }
+              if(pixSnap?.exists())throw Error('Confirmação Pix já registrada. Sincronize antes de salvar.');
               const remoteDelivery = currentSnap.exists() ? { ...currentSnap.data(), id: currentSnap.id } as Delivery : null;
               const remoteRoute = routeSnap?.exists() ? { ...routeSnap.data(), id: nextRouteId } as Route : null;
               assertRemoteDeliveryTransition(deliveryToUpdate, remoteDelivery, dataWithTimestamp, remoteRoute, needsRoute);
               transaction.update(deliveryRef, safeData);
+              if(pixRef&&pixRecord)transaction.set(pixRef,pixRecord);
               if (updatedCustomerData && customer) {
                 transaction.update(doc(db, 'customers', customer.id), sanitizeForFirebase(updatedCustomerData));
               }
@@ -2626,6 +2651,11 @@ export const useAppStore = create<AppState>()(
             await queueDeliveryDocuments(queueEntityWrite, [id], () => batch.commit());
           }
           deliveryCommitCompleted = true;
+          if(confirmingSitePix){
+            void import('@/lib/integration/client/r76KitchenKick').then(({kickSitePixConfirmation})=>kickSitePixConfirmation(id)).then(result=>{
+              if(!result.ok)toast.warning('Pix registrado. Sincronização financeira do Site ainda não confirmada.');
+            }).catch(()=>toast.warning('Pix registrado. Sincronização financeira do Site pendente.'));
+          }
           if (criticalOperation) {
             const total = Date.now() - criticalQueuedAt;
             recordActionLatency('delivery_critical', total, 'confirmed');

@@ -6,7 +6,7 @@
 import 'server-only';
 import { createHash, createHmac } from 'node:crypto';
 import { adminDb } from '@/lib/integration/server/admin';
-import { planManualMessage, type ManualDeliveryRecord } from '@/lib/integration/manualMessagingPolicy';
+import { planManualMessage, normalizeManualMessagePhone, type ManualDeliveryRecord } from '@/lib/integration/manualMessagingPolicy';
 import { planManualPickup, manualPickupRecipientAccess } from '@/lib/integration/manualPickupPolicy';
 import type { Delivery } from '@/types';
 import { canonicalOrderKey, mayIssueNewTrackingGrant } from '@/lib/tracking/gate1/core';
@@ -41,7 +41,7 @@ const siteTarget=()=>{
   }catch{return null;}
 };
 
-export async function sendManualTrackingInitial(deliveryId:string,ownerUid:string):Promise<ManualTrackingResult> {
+export async function sendManualTrackingInitial(deliveryId:string,ownerUid:string,lateRevision?:string):Promise<ManualTrackingResult> {
   if(!authorized())return {status:'off',reason:'rollout_or_tracking_off'};
   if(!validId(deliveryId)||!ownerUid)return {status:'skipped',reason:'invalid_request'};
   const target=siteTarget();
@@ -60,7 +60,12 @@ export async function sendManualTrackingInitial(deliveryId:string,ownerUid:strin
     return {status:'off',reason:'origin_capability_not_certified'};
   // Retirada uses its own existing eligibility/consent policy, never a fake delivery.
   const pickup=delivery.fulfillment_mode==='pickup';
-  const plan=pickup
+  // Late authorization is a separate explicit action; it is never inferred from
+  // a stage retry. A tracking grant describes the persisted state, not departure.
+  const latePhone=lateRevision&&process.env.DFL_BOT_RECOVERY_ENABLED==='true'&&delivery.manual_contact_revision===lateRevision&&
+    delivery.notify_whatsapp===true&&delivery.manual_messaging_opt_in_v1===true&&!delivery.completed&&!delivery.developer_test&&!delivery.exclude_from_reports&&!delivery.owner_order_context&&
+    (pickup||delivery.fulfillment_mode==='delivery'&&(!delivery.logistics_provider||delivery.logistics_provider==='dfl'))?normalizeManualMessagePhone(delivery.phone):null;
+  const plan=lateRevision?(latePhone?{eligible:true as const,phone:latePhone}:{eligible:false as const,reason:'late_contact_not_authorized'}):pickup
     ? planManualPickup({delivery:{...snap.data,id:deliveryId} as Delivery,reason:'created',now:Date.now()})
     : planManualMessage({delivery,reason:'created'});
   if(!plan.eligible)return {status:'skipped',reason:plan.reason};
@@ -68,7 +73,8 @@ export async function sendManualTrackingInitial(deliveryId:string,ownerUid:strin
     return {status:'off',reason:'pickup_recipient_not_authorized'};
   const createdAt=Date.parse(String(delivery.created_at||delivery.createdAt||''));
   const activatedAt=Date.parse(process.env.DFL_MANUAL_MESSAGING_ACTIVATED_AT||'');
-  if(!Number.isFinite(activatedAt)||!Number.isFinite(createdAt)||createdAt<activatedAt)
+  const day=(v:number)=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(v);
+  if(!Number.isFinite(activatedAt)||!Number.isFinite(createdAt)||createdAt<activatedAt||lateRevision&&day(createdAt)!==day(Date.now()))
     return {status:'skipped',reason:'predates_rollout'};
 
   const recordId=hash(`${c.tenant}|entregas:${deliveryId}|manual-tracking-v1`);
@@ -102,6 +108,13 @@ export async function sendManualTrackingInitial(deliveryId:string,ownerUid:strin
     }
     // MUST persist the evidence before attempting provider transport.
     await settle('issued_pending_provider',undefined,{grant_id:issued.grant_id,expires_at:issued.expires_at});
+    const fresh=await confirmedDelivery(deliveryId);
+    if(!fresh||!belongsToTenant(fresh.data,c.tenant)||!mayIssueNewTrackingGrant(fresh.data)||
+       canonicalOrderKey(fresh.data)!==`entregas:${deliveryId}`||fresh.data.notify_whatsapp!==true||fresh.data.manual_messaging_opt_in_v1!==true||
+       fresh.data.manual_contact_revision!==delivery.manual_contact_revision||normalizeManualMessagePhone(fresh.data.phone)!==plan.phone||
+       fresh.data.fulfillment_mode!==delivery.fulfillment_mode){
+      await settle('review_required','contact_or_state_changed');return {status:'review_required',reason:'contact_or_state_changed'};
+    }
     const envelope={contract:'dfl.tracking.manual.handoff.v1',version:1,action:'send_initial',
       event_id:`manual-tracking-initial__${deliveryId}`,delivery_id:deliveryId,
       recipient_e164:`+${plan.phone}`,

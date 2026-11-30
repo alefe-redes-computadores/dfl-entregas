@@ -72,3 +72,17 @@ export async function kickSiteContactCorrection(input:{deliveryId:string;expecte
   }catch{return {ok:false,reason:'contact_confirmation_unknown'};}
   finally{clearTimeout(timer);}
 }
+
+/** No recipient, amount or payment status is accepted from this request. */
+export async function kickSitePixConfirmation(deliveryId:string):Promise<{ok:boolean;status?:string}>{
+ const user=auth.currentUser;
+ if(!user||!isSiteDeliveryId(deliveryId))return {ok:false};
+ const base=(process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim()||'https://dfl-entregas.vercel.app').replace(/\/+$/,'');
+ const url=Capacitor.isNativePlatform()?base+'/api/integration/site-pix-sync':'/api/integration/site-pix-sync';
+ try{
+  const token=await user.getIdToken();
+  const res=await fetch(url,{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({deliveryId}),cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(20000)});
+  const d=await res.json().catch(()=>null);
+  return {ok:res.ok&&d?.ok===true,status:typeof d?.status==='string'?d.status:undefined};
+ }catch{return {ok:false};}
+}

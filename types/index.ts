@@ -405,6 +405,7 @@ export interface Delivery {
   site_contact_consent?: boolean;
   site_order_status?: string;
   site_order_status_updated_at?: string | null;
+  site_order_accepted_at?: string;
   site_order_last_event_at?: string;
   site_order_last_event_id?: string;
   /** Histórico compacto e idempotente dos estados enviados pelo Site. */
@@ -458,6 +459,10 @@ export interface Delivery {
   notify_whatsapp?: boolean;
   /** Autorização explícita pós-MSG-M1 para mensagens automáticas; legado não autoriza. */
   manual_messaging_opt_in_v1?: boolean;
+  /** Revision of the order-scoped contact/consent, not the customer's identity. */
+  manual_contact_revision?: string;
+  site_payment_confirmed_at?: string;
+  site_payment_confirmation_event_id?: string;
   customer_name?: string;
   /** Preserva a venda, mas exclui ranking/recorrência de cliente. */
   exclude_customer_metrics?: boolean;

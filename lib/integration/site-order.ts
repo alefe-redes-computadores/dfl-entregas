@@ -57,6 +57,9 @@ export interface DflSiteOrderEventPayloadV1 {
   // order.created nasce antes de qualquer transição administrativa de status.
   // Nesse caso o Site envia null; order.updated poderá trazer timestamp.
   statusUpdatedAt: string | null;
+  commercialAcceptedAt?: string;
+  acceptanceOnly?: true;
+  paymentConfirmed?: true;
   scheduledFor?: string | null;
   scheduledLabel?: string | null;
   scheduleWindowMinutes?: number | null;
@@ -209,6 +212,17 @@ export function assertDflSiteOrderCreatedEvent(
   }
 }
 
+/** Strict proof of acceptance from the signed Site envelope, not notification consent. */
+export function commercialAcceptanceProof(payload: DflSiteOrderEventPayloadV1, occurredAt: string): string | null {
+  if (payload.acceptanceOnly === undefined && payload.commercialAcceptedAt === undefined) return null;
+  const stamp = payload.commercialAcceptedAt;
+  if (payload.acceptanceOnly !== true || typeof stamp !== 'string' ||
+      !Number.isFinite(Date.parse(stamp)) || stamp !== occurredAt || stamp !== payload.statusUpdatedAt ||
+      !['pendente','agendado'].includes(normalizeSiteOrderStatus(payload.status)))
+    throw new Error('Prova de aceite comercial inválida.');
+  return stamp;
+}
+
 export function assertDflSiteOrderUpdatedEvent(
   value: unknown,
 ): asserts value is DflSiteOrderUpdatedEvent {
@@ -219,6 +233,7 @@ export function assertDflSiteOrderUpdatedEvent(
   if (value.entity_type !== 'order') throw new Error('entity_type inválido para order.updated.');
   if (!isDflSiteOrderPayloadV1(value.payload)) throw new Error('Payload DFL Site Order V1 inválido.');
   if (value.entity_id.trim() !== value.payload.orderId.trim()) throw new Error('entity_id e payload.orderId divergem.');
+  commercialAcceptanceProof(value.payload,value.occurred_at);
 }
 
 const text = (value?: string | null) => value?.trim() || '';
@@ -434,23 +449,29 @@ export function siteOrderDrinksFromPayload(value:unknown):string{
     const name=siteText(i.name);
     const isDrink=siteDrinkCategory(i.category)||SITE_DRINK_NAME.test(name);
     const fromName=isDrink?parseBeverageTokens(name):[];
-    const fromNameKeys=new Set<string>();
-    fromName.forEach(item=>{add(item.name,item.qty*qty);fromNameKeys.add(item.name)});
-    // Produtos explicitamente da categoria bebida, mas desconhecidos, não somem.
-    if(isDrink&&!fromName.length&&siteDrinkCategory(i.category))add(name,qty);
-    if(Array.isArray(i.components))i.components.forEach(rawComponent=>{
+    const structured=new Map<string,{name:string;qty:number}>();
+    const keyOf=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+    // Site orderEvents.ts emits component.quantity already multiplied by line.quantity.
+    // The structured component is authoritative; text is fallback, never additive
+    // for the same canonical beverage. Explicit per_unit supports future producers.
+    if(!siteDrinkCategory(i.category)&&Array.isArray(i.components))i.components.forEach(rawComponent=>{
       const c=siteRecord(rawComponent),cn=siteText(c.name??c.id);
       if(!(siteDrinkCategory(c.category)||SITE_DRINK_NAME.test(cn)))return;
+      const units=Math.max(1,Math.trunc(siteMoney(c.quantity)||1))*(c.quantityScope==='per_unit'?qty:1);
       const parts=parseBeverageTokens(cn);
-      const componentQty=Math.max(1,Math.trunc(siteMoney(c.quantity)||1))*qty;
-      if(parts.length){
-        parts.forEach(item=>{
-          // Se o nome do combo já incluía essa bebida, o componente é a
-          // representação estruturada do MESMO produto — não cobrar duas vezes.
-          if(!fromNameKeys.has(item.name))add(item.name,item.qty*componentQty);
-        });
-      } else if(siteDrinkCategory(c.category)&&!fromNameKeys.has(cn)) add(cn,componentQty);
+      const entries=parts.length?parts:siteDrinkCategory(c.category)?[{name:cn,qty:1}]:[];
+      for(const item of entries){
+        const key=keyOf(item.name),previous=structured.get(key);
+        // A structured quantity is already the count; a numeric name is not a second multiplier.
+        structured.set(key,{name:item.name,qty:(previous?.qty||0)+units});
+      }
     });
+    fromName.forEach(item=>{
+      const key=keyOf(item.name),known=structured.get(key);
+      if(known){add(known.name,known.qty);structured.delete(key);}else add(item.name,item.qty*qty);
+    });
+    for(const item of structured.values())add(item.name,item.qty);
+    if(isDrink&&!fromName.length&&siteDrinkCategory(i.category))add(name,qty);
   });
   return [...drinks.values()].map(item=>`${item.qty}x ${item.name}`).join(', ');
 }
@@ -584,7 +605,8 @@ export function deliveryDraftFromSite(
 
     value: payload.total,
     customer_charge: payload.total,
-    is_paid: false,
+    is_paid: payload.paymentConfirmed===true&&normalizeSitePaymentMethod(payload.metodoPagamento)==='pix',
+    ...(payload.paymentConfirmed===true&&normalizeSitePaymentMethod(payload.metodoPagamento)==='pix'?{payment_state:'paid' as const}:{}) ,
     payment_method: normalizeSitePaymentMethod(payload.metodoPagamento),
     change_for: normalizeSiteChangeFor(payload.trocoPara),
 

@@ -34,7 +34,7 @@ const db={collection:()=>({doc:id=>({
 const mocked={
  'server-only':{}, 'node:crypto':crypto,
  '@/lib/integration/server/admin':{adminDb:db},
- '@/lib/integration/manualMessagingPolicy':{planManualMessage:({delivery})=>delivery.notify_whatsapp===true&&delivery.manual_messaging_opt_in_v1===true&&delivery.origin==='loja'&&delivery.completed!==true?{eligible:true,phone:'5534999999999'}:{eligible:false,reason:'not_eligible'}},
+ '@/lib/integration/manualMessagingPolicy':{normalizeManualMessagePhone:v=>{const d=String(v||'').replace(/\D/g,'');return d.length===11?'55'+d:null;},planManualMessage:({delivery})=>delivery.notify_whatsapp===true&&delivery.manual_messaging_opt_in_v1===true&&delivery.origin==='loja'&&delivery.completed!==true?{eligible:true,phone:'5534999999999'}:{eligible:false,reason:'not_eligible'}},
  '@/lib/integration/manualPickupPolicy':{planManualPickup:({delivery})=>delivery.fulfillment_mode==='pickup'&&delivery.notify_whatsapp===true&&delivery.manual_messaging_opt_in_v1===true?{eligible:true,phone:'5534999999999'}:{eligible:false,reason:'no_consent'},manualPickupRecipientAccess:()=>({allowed:true})},
  '@/lib/tracking/gate1/core':{canonicalOrderKey:d=>`entregas:${d.id}`,mayIssueNewTrackingGrant:d=>d.completed!==true},
  '@/lib/tracking/gate1/storage':{
@@ -67,6 +67,15 @@ const x=load();const prev=process.env;
   const pickupId='dfl-PICKUP123456789012345678';
   state=await x.sendManualTrackingInitial(pickupId,'owner');ok(state.status==='provider_accepted','consented pickup uses same handoff');
   state=await x.sendManualTrackingInitial(pickupId,'owner');ok(state.status==='duplicate'&&sent===2,'pickup never resends link');
+  fakeDelivery={...fakeDelivery,fulfillment_mode:'delivery',manual_contact_revision:'bot-v1-aaaaaaaaaaaaaaaa',phone:'(34) 99999-9999'};
+  process.env.DFL_BOT_RECOVERY_ENABLED='true';
+  const lateId='dfl-LATE123456789012345678';
+  const blocked=await x.sendManualTrackingInitial(lateId,'owner','bot-v1-old-revision');
+  ok(blocked.status==='skipped','old revision cannot authorize tracking');
+  const late=await x.sendManualTrackingInitial(lateId,'owner',fakeDelivery.manual_contact_revision);
+  ok(late.status==='provider_accepted','late explicit authorization issues one link');
+  const repeated=await x.sendManualTrackingInitial(lateId,'owner',fakeDelivery.manual_contact_revision);
+  ok(repeated.status==='duplicate'&&sent===3,'late tracking never replays');
   console.log(`R70 ENTREGAS: ${n} verificações herméticas OK; zero rede real, Firestore e WhatsApp.`);
  }finally{global.fetch=originalFetch;}
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{process.env=prev});

@@ -93,6 +93,7 @@ export async function notifyManualNextStop(routeId:string):Promise<Outcome> {
     const ledgerRef = adminDb.collection('manual_next_stop_transitions_v2').doc(recipientLedgerKey);
     const payload = {
       delivery_id:delivery.id,fulfillment_mode:'delivery',manual_messaging_opt_in_v1:true,
+      ...(delivery.manual_contact_revision?{manual_contact_revision:delivery.manual_contact_revision}:{}),
       notify_whatsapp:true,route_id:routeId,route_started:true,route_closed:false,
       previous_stop_completed:true,previous_stop_group_id:previousId,next_stop_group_id:nextId,
       previous_stop_completed_at:plan.completedAt,planned_stop:plan.plannedStop,
@@ -124,7 +125,7 @@ export async function notifyManualNextStop(routeId:string):Promise<Outcome> {
       const freshSnapshot = fresh ? (parseInt(sha(JSON.stringify(fresh.snapshotParts)).slice(0,7),16) % 1999999999)+1 : -1;
       if (!fresh || fresh.previousGroupKey !== plan.previousGroupKey || fresh.nextGroupKey !== plan.nextGroupKey ||
           fresh.completedAt !== plan.completedAt || freshSnapshot !== snapshotVersion ||
-          !fresh.nextDeliveries.some(d=>d.id===delivery.id && authorizedCandidate(d,pilot))) {
+          !fresh.nextDeliveries.some(d=>d.id===delivery.id && authorizedCandidate(d,pilot)&&d.manual_contact_revision===delivery.manual_contact_revision&&normalizeManualMessagePhone(d.phone)===normalizeManualMessagePhone(delivery.phone))) {
         await ledgerRef.update({status:'suppressed',reason:'stale_transition'});
         continue;
       }

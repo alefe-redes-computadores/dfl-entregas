@@ -71,3 +71,27 @@ export async function kickManualPickup(deliveryId:string, action:'created'|'prep
   }catch{return {ok:false,status:'failed',reason:'response_uncertain'};}
   finally{clearTimeout(timer);}
 }
+
+export async function kickBotRecovery(deliveryId:string,contactRevision:string,stages:readonly string[]):Promise<{ok?:boolean;status?:string;reason?:string;results?:Array<{stage:string;status:string}>}>{
+  const user=auth.currentUser;
+  if(!user)return {ok:false,status:'review_required'};
+  const origin=(process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim()||'https://dfl-entregas.vercel.app').replace(/\/+$/,'');
+  const url=Capacitor.isNativePlatform()?`${origin}/api/integration/bot-recovery`:'/api/integration/bot-recovery';
+  try{
+    const token=await user.getIdToken();
+    const res=await fetch(url,{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({deliveryId,contactRevision,stages}),cache:'no-store',credentials:'omit',keepalive:true,signal:AbortSignal.timeout(35000)});
+    const reply=await res.json().catch(()=>null);
+    return reply&&typeof reply==='object'?{...reply,ok:res.ok&&reply.ok===true}:{ok:false,status:'review_required'};
+  }catch{return {ok:false,status:'review_required'};}
+}
+
+export async function reviewBotRecovery(deliveryId:string):Promise<Array<{eventType:string;label:string}>|null>{
+ const user=auth.currentUser;if(!user)return null;
+ const origin=(process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim()||'https://dfl-entregas.vercel.app').replace(/\/+$/,'');
+ const url=Capacitor.isNativePlatform()?origin+'/api/integration/bot-recovery':'/api/integration/bot-recovery';
+ try{
+  const token=await user.getIdToken();
+  const res=await fetch(url,{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({deliveryId,action:'review'}),cache:'no-store',signal:AbortSignal.timeout(15000)});
+  const data=await res.json();return res.ok&&data?.status==='reviewed'&&Array.isArray(data.stages)?data.stages:null;
+ }catch{return null;}
+}

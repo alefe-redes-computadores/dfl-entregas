@@ -60,7 +60,7 @@ for(const [src,msg] of [[form,'new form'],[edit,'edit form']]){
  check(src.includes('notify_whatsapp'),msg+' actual optin');
 }
 check(form.includes('drafts.length===1&&draft.notifyWhatsapp'),'iFood batch never inherits consent');
-const persisted=/notify_whatsapp:([^,]+),manual_messaging_opt_in_v1:([^,]+),observation:/.exec(form);
+const persisted=/notify_whatsapp:([^,]+),manual_contact_revision:[^,]+,manual_messaging_opt_in_v1:([^,]+),observation:/.exec(form);
 check(Boolean(persisted),'R48 consent flags persist from each draft');
 const allowed=new Function('drafts','draft','return Boolean('+persisted[1]+')');
 const confirmed=new Function('drafts','draft','fulfillmentMode','return Boolean('+persisted[2]+')');
@@ -69,9 +69,9 @@ for(const n of [1,2,3,8]){
   equal(allowed(drafts,drafts[0]),n===1,'R48 batch opt-in isolated '+n);
   equal(confirmed(drafts,drafts[0],'delivery'),n===1,'R48 batch consent isolated '+n);
   equal(allowed(drafts,{notifyWhatsapp:false}),false,'R48 disabled recipient remains disabled '+n);
-  equal(confirmed(drafts,drafts[0],'external_delivery'),false,'R48 partner courier never inherits consent '+n);
+  equal(confirmed(drafts,drafts[0],'external_delivery'),n===1,'R48 partner kitchen-only individual consent '+n);
 }
-check(form.includes('manualOrderNoticeEligible({phone, origin, fulfillmentMode, extraOrders: extraIfoodOrders.length})'),'R48 multi iFood cannot request WhatsApp');
+check(form.includes('manualOrderNoticeEligible({phone, origin, fulfillmentMode, extraOrders: extraIfoodOrders.length,allowExternalKitchen:true})'),'R48 multi iFood cannot request WhatsApp');
 const input={phone:'34999990000',customerName:'Cliente',origin:'ifood',orderId:'fixture',fulfillmentMode:'delivery',requested:true,submitted:true,extraOrders:0};
 check(policy.manualOrderConsentAtSave(input)!==null,'R48 exact recipient proof retained');
 check(policy.manualOrderConsentAtSave({...input,submitted:false})===null&&policy.manualOrderConsentAtSave({...input,requested:false})===null&&form.includes('Salvar e autorizar avisos'),'R48 consent requires explicit save of marked choice');

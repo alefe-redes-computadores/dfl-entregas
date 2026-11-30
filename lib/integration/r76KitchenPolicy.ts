@@ -39,6 +39,7 @@ export function r76KitchenPlan(d:KitchenRecord,stage:KitchenStage,now=Date.now()
   return {eligible:true,stage,eventType:stage==='preparing'?'order.production':'order.ready',at:new Date(at).toISOString(),phone,
     name:txt(d.customer_name).slice(0,80),payload:{delivery_stage_v1:true,delivery_id:id,fulfillment_mode:'delivery',
       logistics_provider:'dfl',origin,source_system:source||'dfl_entregas',notify_whatsapp:true,manual_messaging_opt_in_v1:true,
+      ...(txt(d.manual_contact_revision)?{manual_contact_revision:txt(d.manual_contact_revision)}:{}),
       created_at:new Date(created).toISOString(),preparation_started_at:new Date(prepared!).toISOString(),
       ...(ready!==null?{preparation_ready_at:new Date(ready).toISOString()}:{})}};
 }

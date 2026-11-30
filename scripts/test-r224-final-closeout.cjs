@@ -60,7 +60,7 @@ const store=read('store/useAppStore.ts');
 ok(store.includes("import { recordActionLatency } from '@/lib/operation/action-latency'"),'store utiliza métrica local');
 ok(store.includes("recordActionLatency('delivery_critical', total, 'confirmed')")&&store.includes("recordActionLatency('delivery_queue', Math.max(0, criticalRemoteStartedAt - criticalQueuedAt), 'confirmed')"),'separacao de espera local e commit');
 ok(store.includes("recordActionLatency('delivery_critical', Date.now() - criticalQueuedAt, 'failed')"),'falha transacional também medida');
-ok(store.includes('const [currentSnap, routeSnap] = await Promise.all([')&&store.includes('assertRemoteDeliveryTransition(deliveryToUpdate, remoteDelivery, dataWithTimestamp, remoteRoute, needsRoute)'),'R222 e autoridade remota intactas');
+ok(store.includes('const [currentSnap, routeSnap,contactSnap,pixSnap] = await Promise.all([')&&store.includes('assertRemoteDeliveryTransition(deliveryToUpdate, remoteDelivery, dataWithTimestamp, remoteRoute, needsRoute)'),'R222 e autoridade remota intactas');
 ok(store.includes("queueDeliveryDocuments(queueEntityWrite, [id], () =>")&&store.includes("queueEntityWrite('customers', customer.id, commitCritical)"),'R93/R94 preservam fila dos documentos');
 ok(store.includes('if (deliveryCommitCompleted)')&&store.includes('if (deletionCommitted)'),'sem rollback tardio de escrita confirmada');
 const card=read('components/home/DeliveryCard.tsx');
