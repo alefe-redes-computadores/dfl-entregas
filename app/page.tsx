@@ -1,4 +1,6 @@
 'use client';
+import { StockPickupRoutes } from '@/components/stock-supplies/StockPickupRoutes';
+import { pickupRouteProjection } from '@/lib/operation/stock-freight';
 import { ProfileAvatar } from '@/components/customers/ProfileAvatar';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -76,6 +78,8 @@ export default function HomePage() {
   const [completedStoreOrdersVisibleLimit, setCompletedStoreOrdersVisibleLimit] = useState(8);
 
   const selectedDateKey = saoPauloDateKey(selectedDate);
+  const stockSupplies=useAppStore(state=>state.stockSupplies);
+  const pickupRows=useMemo(()=>stockSupplies.map(pickupRouteProjection).filter((row):row is NonNullable<typeof row>=>Boolean(row&&row.date===selectedDateKey&&(!globalMotoboy||row.motoboyId===globalMotoboy))),[stockSupplies,selectedDateKey,globalMotoboy]);
   const homeVisualScope = `home:${selectedDateKey}:${globalMotoboy || 'all'}`;
   const selectedMotoboy = motoboys.find(item=>item.id===globalMotoboy);
 
@@ -284,6 +288,7 @@ export default function HomePage() {
     });
 
     const activeMotoboyIds = new Set(baseRoutesDoDia.map(route=>route.motoboy_id).filter(Boolean));
+    for(const supply of stockSupplies){const row=pickupRouteProjection(supply);if(!row)continue;datesWithOperation.add(row.date);if(row.date===selectedDateKey)activeMotoboyIds.add(row.motoboyId);}
     const legacyNames = new Set(baseRoutesDoDia.filter(route=>!route.motoboy_id).map(route=>route.motoboy_name));
     const nameCounts=new Map<string,number>();
     for(const person of motoboys)nameCounts.set(person.name,(nameCounts.get(person.name)||0)+1);
@@ -314,6 +319,7 @@ export default function HomePage() {
     routes,
     selectedDate,
     selectedDateKey,
+    stockSupplies,
   ]);
 
   const {
@@ -519,6 +525,7 @@ export default function HomePage() {
       )}
 
 
+      <StockPickupRoutes rows={pickupRows}/>
       {openRoutes.length > 0 && (
         <section className="flex flex-col gap-3">
           <div className="flex items-end justify-between gap-3 px-1">
@@ -690,7 +697,7 @@ export default function HomePage() {
         />
       )}
 
-      {routesDoDia.length === 0 && storeOrdersDoDia.length === 0 && (
+      {routesDoDia.length === 0 && storeOrdersDoDia.length === 0 && pickupRows.length===0 && (
         <div className="flex flex-col items-center gap-2 py-8 text-center">
           <p className="text-sm font-black text-zinc-300">
             Nenhuma rota {globalMotoboy ? 'para este motoboy' : 'neste dia'}.
