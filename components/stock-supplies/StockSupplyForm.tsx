@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { nativeBackTarget, OPERATIONAL_LEAVE_REQUEST } from '@/lib/native/navigation';
-import { AlertCircle, Calculator, Clock3, PackagePlus, Plus, Save, Trash2 } from 'lucide-react';
+import { AlertCircle, Bike, Car, Calculator, Clock3, PackagePlus, Plus, Save, Trash2 } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import type {
   PaymentMethod,
@@ -25,6 +25,8 @@ import {
   numberToBRLInput,
 } from '@/lib/money-input';
 import { feedbackError, feedbackSuccess } from '@/lib/ui-feedback';
+import type { FreightKind } from '@/lib/operation/stock-freight';
+import { PremiumChoicePicker } from '@/components/ui/PremiumChoicePicker';
 import { TeamMemberPicker } from '@/components/team/TeamMemberPicker';
 import { PurchaseDateTimePicker } from './PurchaseDateTimePicker';
 import { StockSupplierPicker } from './StockSupplierPicker';
@@ -73,6 +75,8 @@ type PersistedFormDraft = {
   purchaserName: string;
   purchaserId: string;
   transport: string;
+  freightKind?: FreightKind;
+  freightMotoboyId?: string;
   otherCosts: string;
   payment: PaymentMethod | '';
   observation: string;
@@ -130,6 +134,11 @@ export function StockSupplyForm({
   onSubmit: (value: StockSupplyFormValue) => Promise<void>;
 }) {
   const stockProducts = useAppStore((state) => state.stockProducts);
+  const motoboys=useAppStore(s=>s.motoboys);
+  const freightDrivers=useMemo(()=>motoboys.filter(m=>m.active&&m.settlement_required!==false),[motoboys]);
+  const [freightKind,setFreightKind]=useState<FreightKind>(initial?.freight_kind||'legacy');
+  const [freightMotoboyId,setFreightMotoboyId]=useState(initial?.freight_motoboy_id||'');
+  const freightPosted=Boolean(initial?.freight_posted_at);
 
   const products = useMemo(
     () =>
@@ -250,11 +259,13 @@ export function StockSupplyForm({
     purchaserName,
     purchaserId,
     transport,
+    freightKind,
+    freightMotoboyId,
     otherCosts,
     payment,
     observation,
     items,
-  }), [occurredAt, status, supplierId, supplierText, purchaserName, purchaserId, transport, otherCosts, payment, observation, items]);
+  }), [occurredAt, status, supplierId, supplierText, purchaserName, purchaserId, transport, freightKind, freightMotoboyId, otherCosts, payment, observation, items]);
 
   const currentFormDraftRef = useRef(formDraft);
   currentFormDraftRef.current = formDraft;
@@ -296,6 +307,8 @@ export function StockSupplyForm({
     setPurchaserName(value.purchaserName);
     setPurchaserId(value.purchaserId);
     setTransport(value.transport);
+    setFreightKind(value.freightKind||initial?.freight_kind||'legacy');
+    setFreightMotoboyId(value.freightMotoboyId||initial?.freight_motoboy_id||'');
     setOtherCosts(value.otherCosts);
     setPayment(value.payment);
     setObservation(value.observation);
@@ -635,6 +648,7 @@ export function StockSupplyForm({
       return;
     }
 
+    if(!freightPosted&&freightKind!=='legacy'&&(!supplierId||!(freight>0)||(freightKind==='motoboy'&&!freightDrivers.some(m=>m.id===freightMotoboyId)))){toast.error('Selecione fornecedor, valor do frete e motoboy ativo quando aplicável.');scrollToError('purchase-freight');return;}
     const firstInvalidItem = items.find(
       (item) => itemErrors[item.id],
     );
@@ -657,7 +671,9 @@ export function StockSupplyForm({
       status,
       items: normalized,
       products_amount: productsAmount,
-      transport_amount: freight || undefined,
+      transport_amount: freight || 0,
+      freight_kind: freightKind,
+      freight_motoboy_id: freightKind==='motoboy'?freightMotoboyId:'',
       other_costs: extras || undefined,
       total_amount: total,
       supplier_id: supplierId || undefined,
@@ -1169,18 +1185,19 @@ export function StockSupplyForm({
         })}
       </section>
 
-      <div className="grid grid-cols-2 gap-3">
-        <MoneyField
-          label="Uber / frete"
-          value={transport}
-          set={setTransport}
-        />
-        <MoneyField
-          label="Outros custos"
-          value={otherCosts}
-          set={setOtherCosts}
-        />
-      </div>
+      <section id="purchase-freight" className="rounded-2xl border border-zinc-800 bg-zinc-900/35 p-3 space-y-3">
+        <h2 className="text-sm font-black text-zinc-200">Frete e coleta</h2>
+        {freightPosted&&<p className="text-xs text-emerald-300">Frete já lançado e vinculado à compra. O histórico financeiro está protegido.</p>}
+        <fieldset disabled={freightPosted||busy||submitting} className="space-y-3 disabled:opacity-70">
+          <div role="group" aria-label="Tipo de frete" className="grid grid-cols-3 gap-1.5">
+            {([{id:'legacy',label:'Outro / sem vínculo',Icon:PackagePlus},{id:'motoboy',label:'Motoboy',Icon:Bike},{id:'uber',label:'Uber',Icon:Car}] as const).map(({id,label,Icon})=><button type="button" key={id} aria-pressed={freightKind===id} onClick={()=>{setFreightKind(id);if(id!=='motoboy')setFreightMotoboyId('');}} className={'flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border px-1 text-[10px] font-bold '+(freightKind===id?'border-sky-400/40 bg-sky-500/10 text-sky-200':'border-zinc-800 text-zinc-400')}><span className={id==='uber'?'rounded-md bg-black p-1 text-zinc-100':''}><Icon size={17}/></span>{label}</button>)}
+          </div>
+          {freightKind==='motoboy'&&<PremiumChoicePicker label="Motoboy da Rota 0" value={freightMotoboyId} onChange={setFreightMotoboyId} options={[{value:'',label:'Selecionar motoboy'},...freightDrivers.map(m=>({value:m.id,label:m.name})),...(freightPosted&&!freightDrivers.some(m=>m.id===freightMotoboyId)?[{value:freightMotoboyId,label:initial?.freight_motoboy_name||'Motoboy registrado'}]:[])]}/>}
+          <MoneyField label="Valor do frete" value={transport} set={setTransport}/>
+        </fieldset>
+        <p className="text-[11px] leading-relaxed text-zinc-400">{freightKind==='motoboy'?'A compra cria uma Rota 0 de coleta. Após confirmar recebimento, a taxa entra no acerto do motoboy; não conta como venda ou entrega a cliente.':freightKind==='uber'?'Após confirmar recebimento, o Uber será lançado em Despesas com vínculo único à compra, sem dupla contagem no total contábil.':'Frete sem vínculo externo permanece no custo da compra.'}</p>
+        <MoneyField label="Outros custos" value={otherCosts} set={setOtherCosts}/>
+      </section>
 
       <div>
         <p className="mb-2 text-xs font-bold text-zinc-400">
