@@ -459,6 +459,8 @@ export interface Delivery {
   notify_whatsapp?: boolean;
   /** Autorização explícita pós-MSG-M1 para mensagens automáticas; legado não autoriza. */
   manual_messaging_opt_in_v1?: boolean;
+  /** Revision of the order-scoped contact/consent, not the customer's identity. */
+  manual_contact_revision?: string;
   customer_name?: string;
   /** Preserva a venda, mas exclui ranking/recorrência de cliente. */
   exclude_customer_metrics?: boolean;
