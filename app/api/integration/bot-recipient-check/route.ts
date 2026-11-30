@@ -17,13 +17,23 @@ export async function POST(req:NextRequest){
  let p:Record<string,unknown>;
  try{const raw=await req.text();if(raw.length>2048)throw Error();p=JSON.parse(raw);if(!p||typeof p!=='object'||Array.isArray(p))throw Error();}catch{return reply({ok:false},422);}
  const id=txt(p.orderId),type=txt(p.eventType),phone=txt(p.phone);
- if(p.source!=='manual'||!/^entregas:dfl-[A-Za-z0-9-]{12,120}$/.test(id)||!botManualEvents.has(type)||!/^\+?55[1-9]\d{9,10}$/.test(phone))return reply({ok:false},422);
+ if(p.source!=='manual'||!/^entregas:dfl-[A-Za-z0-9-]{12,120}$/.test(id)||!(botManualEvents.has(type)||type==='tracking.initial')||!/^\+?55[1-9]\d{9,10}$/.test(phone))return reply({ok:false},422);
  try{
    const deliveryId=id.slice('entregas:'.length);
    const snap=await adminDb.collection('deliveries').doc(deliveryId).get();
    if(!snap.exists)return reply({ok:true,allowed:false,reason:'ORDER_NOT_FOUND'});
    const delivery=snap.data()||{};
    if(delivery.id&&delivery.id!==deliveryId)return reply({ok:true,allowed:false,reason:'ORDER_ID_MISMATCH'});
+   if(type==='tracking.initial'){
+     const {explicitBrazilPhone}=await import('@/lib/phone');
+     const {mayIssueNewTrackingGrant,canonicalOrderKey}=await import('@/lib/tracking/gate1/core');
+     const allowed=Boolean(explicitBrazilPhone(txt(delivery.phone)))&&explicitBrazilPhone(txt(delivery.phone))===explicitBrazilPhone(phone)&&
+       delivery.notify_whatsapp===true&&delivery.manual_messaging_opt_in_v1===true&&!delivery.developer_test&&!delivery.exclude_from_reports&&!delivery.owner_order_context&&
+       delivery.source_system!=='dfl_site'&&!delivery.external_order_id&&['loja','manual','ifood','food99','keeta'].includes(txt(delivery.origin))&&
+       ['delivery','pickup'].includes(txt(delivery.fulfillment_mode))&&
+       (delivery.fulfillment_mode==='pickup'||!delivery.logistics_provider||delivery.logistics_provider==='dfl')&&canonicalOrderKey({...delivery,id:deliveryId})===id&&mayIssueNewTrackingGrant(delivery);
+     return reply({ok:true,allowed});
+   }
    const routeId=txt(delivery.route_id);
    let route=null;
    if(routeId){
