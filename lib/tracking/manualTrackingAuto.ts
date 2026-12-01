@@ -4,6 +4,7 @@
  * No raw phone, URL, opaque token or provider request is persisted or logged.
  */
 import 'server-only';
+import {publicTrackingReady} from './publicTrackingReady';
 import { createHash, createHmac } from 'node:crypto';
 import { adminDb } from '@/lib/integration/server/admin';
 import { planManualMessage, normalizeManualMessagePhone, type ManualDeliveryRecord } from '@/lib/integration/manualMessagingPolicy';
@@ -76,6 +77,10 @@ export async function sendManualTrackingInitial(deliveryId:string,ownerUid:strin
   const day=(v:number)=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(v);
   if(!Number.isFinite(activatedAt)||!Number.isFinite(createdAt)||createdAt<activatedAt||lateRevision&&day(createdAt)!==day(Date.now()))
     return {status:'skipped',reason:'predates_rollout'};
+
+  // Domain availability is checked before the one-shot reservation or grant.
+  // Ordinary messaging remains independent. No automatic replay of old orders.
+  if(!await publicTrackingReady())return {status:'off',reason:'public_tracking_domain_unavailable'};
 
   const recordId=hash(`${c.tenant}|entregas:${deliveryId}|manual-tracking-v1`);
   const ref=adminDb.collection('tracking_manual_auto_handoffs_v1').doc(recordId);
