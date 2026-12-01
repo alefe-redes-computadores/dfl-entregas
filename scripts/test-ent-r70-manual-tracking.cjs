@@ -22,6 +22,7 @@ ok(ui.includes('Conferir envio')&&ui.includes('não repita automaticamente'),'sa
 ok(route.includes('inspectManualTracking(id)')&&!route.includes('sendManualTrackingInitial'),'read-only GET');
 const js=ts.transpileModule(src,{fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
 const deliveryId='dfl-12345678-1234-1234-1234-123456789abc';
+let domainReady=false,domainProbes=0;
 let sent=0,grants=0,accepts=0;let fakeDelivery={id:deliveryId,origin:'loja',notify_whatsapp:true,manual_messaging_opt_in_v1:true,phone:'(34) 99999-9999',customer_name:'Ficticio',fulfillment_mode:'delivery',created_at:new Date().toISOString(),completed:false};
 const docs=new Map();let env={...process.env,
  DFL_MANUAL_MESSAGING_ENABLED:'true',DFL_MANUAL_MESSAGING_KILL_SWITCH:'false',DFL_MANUAL_MESSAGING_SCOPE:'consented_customers',DFL_MANUAL_MESSAGING_ROLLOUT_APPROVED:'true',DFL_MANUAL_MESSAGING_ACTIVATED_AT:new Date(Date.now()-60000).toISOString(),
@@ -33,6 +34,7 @@ const db={collection:()=>({doc:id=>({
  })})};
 const mocked={
  'server-only':{}, 'node:crypto':crypto,
+ './publicTrackingReady':{publicTrackingReady:async()=>{domainProbes++;return domainReady;}},
  '@/lib/integration/server/admin':{adminDb:db},
  '@/lib/integration/manualMessagingPolicy':{normalizeManualMessagePhone:v=>{const d=String(v||'').replace(/\D/g,'');return d.length===11?'55'+d:null;},planManualMessage:({delivery})=>delivery.notify_whatsapp===true&&delivery.manual_messaging_opt_in_v1===true&&delivery.origin==='loja'&&delivery.completed!==true?{eligible:true,phone:'5534999999999'}:{eligible:false,reason:'not_eligible'}},
  '@/lib/integration/manualPickupPolicy':{planManualPickup:({delivery})=>delivery.fulfillment_mode==='pickup'&&delivery.notify_whatsapp===true&&delivery.manual_messaging_opt_in_v1===true?{eligible:true,phone:'5534999999999'}:{eligible:false,reason:'no_consent'},manualPickupRecipientAccess:()=>({allowed:true})},
@@ -57,6 +59,10 @@ const x=load();const prev=process.env;
   ok(opts.headers['x-dfl-signature']===crypto.createHmac('sha256',env.DFL_INTEGRATION_SIGNING_SECRET).update(`${opts.headers['x-dfl-timestamp']}.${opts.body}`).digest('hex'),'HMAC');
   return {ok:true,text:async()=>JSON.stringify({contract:'dfl.tracking.manual.handoff.v1',version:1,ok:true,result:'accepted_by_provider',provider_event_id:'provider-123456789',customer_delivery_confirmed:false})};};
  try{
+  ok(domainProbes===0,'OFF does not probe');
+  state=await x.sendManualTrackingInitial(deliveryId,'owner');ok(state.status==='off'&&state.reason==='public_tracking_domain_unavailable','DNS offline before reservation');
+  ok(docs.size===0&&grants===0&&accepts===0&&sent===0,'DNS offline no irreversible side effects');
+  domainReady=true;
   state=await x.sendManualTrackingInitial(deliveryId,'owner');ok(state.status==='provider_accepted','accepted is not delivered');
   ok(grants===1&&accepts===1&&sent===1,'exact one grant, acceptance and provider');
   ok(!JSON.stringify([...docs.values()]).includes('bbbb')&&!JSON.stringify([...docs.values()]).includes('5534'),'no token/phone persisted');
