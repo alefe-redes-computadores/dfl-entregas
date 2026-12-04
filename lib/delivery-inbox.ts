@@ -135,7 +135,7 @@ function missingFieldsFor(source: DeliveryInboxSource, parsed: ParsedIfoodOrder)
   else if (source === 'food99' && !/^\d{6}$/.test(parsed.orderId.trim())) fields.push('pedido 99Food (6 digitos)');
   else if (!parsed.orderId) fields.push('pedido');
   if (source === 'ifood' && !parsed.ifoodId) fields.push('ID iFood');
-  if (!parsed.customerName) fields.push('cliente');
+  if (!parsed.customerName||parsed.identityReview) fields.push('cliente');
   if ((!parsed.customerCharge&&!parsed.value)||parsed.financialReview) fields.push(source==='keeta'?'valor Keeta':'valor');
   if (!parsed.paymentMethod||parsed.paymentReview) fields.push('pagamento');
   if (parsed.cashChangeReview) fields.push('troco');

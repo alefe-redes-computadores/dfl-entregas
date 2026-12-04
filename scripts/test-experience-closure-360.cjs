@@ -10,6 +10,8 @@ const p=parser.parseIfoodOrderText(single);
 assert.equal(p.ifoodId,'75400962');assert.equal(p.orderId,'2255');assert.equal(p.customerName,'Ana P.');assert.equal(p.customerCharge,'47,00');assert.equal(p.isPaid,true);
 assert.equal(parser.parseIfoodOrderText('CEP 38700000').ifoodId,'');
 assert.equal(parser.parseIfoodOrderText('38700000').ifoodId,'');
+assert.equal(parser.parseIfoodOrderText('CEP\n38700000\n1234').ifoodId,'');
+const names=parser.parseIfoodOrderText('2255 75400962\nCliente: Ana\nRua Teste, 12\nCliente: Beatriz');assert.equal(names.identityReview,true);assert.equal(names.customerName,'');assert.equal(names.address,'');
 const multi=single+'\nWhatsApp: (34) 99999-0000\nObs: portão azul\nPedido: #2256\nID iFood: 75400963\nCliente: Beatriz\nDinheiro R$ 35,00';
 const orders=market.parseMarketplaceOrders('ifood',multi);
 assert.equal(orders.length,2);assert.equal(orders[1].orderId,'2256');assert.equal(orders[1].customerName,'Beatriz');assert.equal(orders[1].address,'');assert.equal(orders[1].phone,'');assert.deepEqual(orders[1].observations,[]);assert.equal(orders[1].isPaid,false);assert.equal(market.parseMarketplaceText('ifood',multi),null);

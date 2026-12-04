@@ -432,6 +432,7 @@ const [routeId, setRouteId] = useState('');
     if (!parsed) {toast.warning('Não foi possível identificar este texto com segurança. Confira a origem e cole um pedido por vez.');return;}
     const identified: string[] = [];
     if((orderId.trim()&&parsed.orderId&&orderId.trim()!==parsed.orderId)||(origin==='ifood'&&ifoodId.trim()&&parsed.ifoodId&&ifoodId.trim()!==parsed.ifoodId)){toast.warning('O texto pertence a outro pedido. Confira os números antes de editar.');return;}
+    if(parsed.identityReview){toast.warning('Mais de um cliente no texto. Os dados existentes foram preservados.');return;}
     if(parsed.paymentReview){toast.warning('Pagamento contraditório. Revise o estado manualmente.');}
     if (parsed.orderId) { setOrderId(parsed.orderId); identified.push(`Nº #${parsed.orderId}`); }
     if (origin === 'ifood' && parsed.ifoodId) { setIfoodId(parsed.ifoodId); identified.push(`ID ${parsed.ifoodId}`); }

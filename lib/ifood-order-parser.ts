@@ -23,6 +23,7 @@ export interface ParsedIfoodOrder {
   cashChangeReview?: boolean;
   paymentReview?: boolean;
   financialReview?: boolean;
+  identityReview?: boolean;
   /** Local import only: exact per-order clipboard segment, never persisted in a Delivery. */
   sourceText?: string;
   drinks: string[];
@@ -722,6 +723,7 @@ export function parseIfoodOrderText(
     .filter(Boolean);
 
   let idLine = -1;
+  let authoritativeName='';
 
   /*
    * Memória operacional:
@@ -746,6 +748,8 @@ export function parseIfoodOrderText(
       result.orderId ||= header.orderId;
       result.ifoodId ||= header.ifoodId;
       if ('customerName' in header && typeof header.customerName === 'string') {
+        if(authoritativeName&&normalizedComparable(authoritativeName)!==normalizedComparable(header.customerName))result.identityReview=true;
+        authoritativeName ||= header.customerName;
         result.customerName ||= header.customerName;
       }
       if (idLine < 0) idLine = index;
@@ -758,7 +762,7 @@ export function parseIfoodOrderText(
     if (!result.orderId || !result.ifoodId) {
       const current = line.trim().match(/^#?(\d{4}|\d{8})$/)?.[1];
       const adjacent = lines[index + 1]?.trim().match(/^#?(\d{4}|\d{8})$/)?.[1];
-      if (current && adjacent && current.length !== adjacent.length) {
+      if (current && adjacent && current.length !== adjacent.length && !/^(?:cep|telefone|celular|whats?app|zap|c[oó]digo(?: de confirma[cç][aã]o)?)\s*:?\s*$/i.test(lines[index-1]||'')) {
         result.orderId ||= current.length === 4 ? current : adjacent;
         result.ifoodId ||= current.length === 8 ? current : adjacent;
         if (idLine < 0) idLine = index;
@@ -847,12 +851,9 @@ export function parseIfoodOrderText(
     }
 
     if (/^(?:cliente|nome)\s*:/i.test(line)) {
-      result.customerName = line
-        .replace(
-          /^(?:cliente|nome)\s*:\s*/i,
-          '',
-        )
-        .trim();
+      const name=line.replace(/^(?:cliente|nome)\s*:\s*/i,'').trim();
+      if(authoritativeName&&name&&normalizedComparable(authoritativeName)!==normalizedComparable(name))result.identityReview=true;
+      if(name){authoritativeName ||= name;result.customerName=name;}
       return;
     }
 
@@ -1016,6 +1017,7 @@ export function parseIfoodOrderText(
   }
 
   if(result.financialReview){result.customerCharge='';result.value='';result.changeFor='';}
+  if(result.identityReview){result.customerName='';result.address='';result.phone='';result.mapsLink='';result.observations=[];}
   return result;
 }
 

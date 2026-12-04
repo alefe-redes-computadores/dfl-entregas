@@ -131,7 +131,7 @@ export function assessIfoodParseQuality(orders: ParsedIfoodOrder[]): IfoodParseQ
     const fields:string[]=[];
     if(!order.ifoodId) fields.push('ID iFood');
     if(!order.orderId) fields.push('pedido');
-    if(!order.customerName) fields.push('cliente');
+    if(!order.customerName||order.identityReview) fields.push('cliente');
     if(!order.address && !order.mapsLink) fields.push('endereço');
     if(!order.paymentMethod||order.paymentReview) fields.push('pagamento');
     if((!order.customerCharge&&!order.value)||order.financialReview) fields.push('valor');

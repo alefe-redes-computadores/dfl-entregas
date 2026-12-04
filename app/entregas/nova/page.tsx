@@ -415,6 +415,7 @@ const [routeId, setRouteId] = useState('');
     if(parsed.orderId){setOrderId(parsed.orderId);identified.push(`Nº #${parsed.orderId}`)}
     if(!isFood99 && !isKeeta && parsed.ifoodId){setIfoodId(parsed.ifoodId);identified.push(`ID ${parsed.ifoodId}`)}
     if(!isFood99 && !isKeeta && parsed.confirmationCode){setConfirmationCode(parsed.confirmationCode);identified.push(`Cód. ${parsed.confirmationCode}`)}
+    if(parsed.identityReview){setCustomerName('');setSelectedCustomerId('');setPhone('');setStreetAddress('');setMapsLink('');setObservation('');toast.warning('Mais de uma identidade no texto. Confira cliente e destino antes de salvar.');}
     if(parsed.customerName){
       setCustomerName(parsed.customerName);
       const normalizedParsedName=parsed.customerName.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g,' ').trim();
