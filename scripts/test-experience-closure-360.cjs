@@ -40,3 +40,11 @@ assert.deepEqual(policy.keyboardOcclusion(844,480,0,844,false),{open:false,occlu
 assert(policy.fieldScrollDelta({top:450,bottom:510},{top:0,bottom:480})>0);
 assert.equal(policy.fieldScrollDelta({top:100,bottom:150},{top:0,bottom:480}),0);
 console.log('Experience Closure 360: parser identity, block isolation, payment, input limits and viewport policies OK.');
+
+// P0: no competing pull gesture or accidental scroll container.
+const headerP0=fs.readFileSync('components/layout/Header.tsx','utf8');
+const cssP0=fs.readFileSync('app/globals.css','utf8');
+assert(!headerP0.includes('pullDistance')&&!headerP0.includes("addEventListener('touchmove'"));
+assert(headerP0.includes('refreshNow(true)')&&headerP0.includes('shouldRefreshOnForeground'));
+assert(!cssP0.includes('dfl-pull-home')&&cssP0.includes('overflow-x: clip;'));
+assert(!fs.readFileSync('components/navigation/OperationalKeyboard.tsx','utf8').includes("viewport?.addEventListener('scroll'"));

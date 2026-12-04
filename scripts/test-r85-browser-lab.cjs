@@ -53,6 +53,11 @@ export function AuthGuard({children}:{children:React.ReactNode}){
      ]
    }));
  }
+ if(window.sessionStorage.getItem('r85:p0-first-delivery')==='1'){
+   const route=useAppStore.getState().routes.find(r=>r.id==='fixture-route')!;
+   useAppStore.setState({routes:[route,{...route,id:'fixture-empty-route',name:'Rota Vazia P0'}],deliveries:[]});
+   window.addEventListener('dfl:lab-first-delivery',()=>useAppStore.setState({deliveries:[delivery('fixture-stop','loja','delivery','Cliente Laboratório') as any]}),{once:true});
+ }
  setReady(true);
  },[]);
  return ready?<>{children}</>:<p>Fixture isolada</p>;
@@ -498,6 +503,33 @@ try{
   assert.match(order,/ORDEM DE COLETA/);assert.match(order,/Padaria Laboratório/);assert.match(order,/7,00/);assert.match(order,/-18\.123/);
   await page.screenshot({path:path.join(artifacts,'experience-collection-'+width+'.png'),fullPage:true});
   await page.evaluate(()=>sessionStorage.removeItem('r85:collection-home'));
+  // P0: reproduce empty route -> first delivery in mounted Home, then use
+  // trusted CDP touch gestures (not programmatic window.scrollTo).
+  await page.evaluate(()=>{sessionStorage.setItem('r85:p0-first-delivery','1');sessionStorage.removeItem('dfl:r78:scroll:/');sessionStorage.removeItem('dfl:r85:departure-scroll:/');});
+  await page.goto(base+'/',{waitUntil:'domcontentloaded',timeout:120000});
+  const p0Route=page.locator('[data-dfl-op-route="true"]').filter({has:page.getByRole('button',{name:/Rota Laboratório.*detalhes da rota/})});
+  const p0Head=p0Route.getByRole('button',{name:/Rota Laboratório.*detalhes da rota/});
+  await p0Head.waitFor();
+  await page.evaluate(()=>window.dispatchEvent(new Event('dfl:lab-first-delivery')));
+  if(await p0Head.getAttribute('aria-expanded')!=='true')await p0Head.click();
+  await p0Route.getByRole('button',{name:'Abrir ficha do pedido',exact:true}).waitFor();
+  const cdp=await ctx.newCDPSession(page);
+  const swipe=async(x,y1,y2)=>{await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y:y1}]});for(let n=1;n<=12;n++){await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y1+(y2-y1)*n/12}]});await page.waitForTimeout(16);}await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.waitForTimeout(350);};
+  await page.evaluate(()=>window.scrollTo(0,0));
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('.dfl-shell')).overflowY),'visible');
+  assert.equal(await page.evaluate(()=>document.documentElement.hasAttribute('data-dfl-pull-home')),false);
+  assert(await page.evaluate(()=>document.documentElement.scrollHeight>innerHeight+40),'P0 Home fixture has real scroll range');
+  await swipe(width/2,700,270);
+  await page.waitForFunction(()=>window.scrollY>40);
+  const after=await page.evaluate(()=>window.scrollY);
+  await swipe(width/2,280,700);
+  await page.waitForFunction(y=>window.scrollY<y-20,after);
+  await page.getByRole('button',{name:'Buscar pedidos novos',exact:true}).click();
+  await p0Head.click();await p0Head.click();
+  assert.equal(await p0Head.getAttribute('aria-expanded'),'true');
+  await page.screenshot({path:path.join(artifacts,'p0-home-scroll-'+width+'.png'),fullPage:true});
+  await cdp.detach();
+  await page.evaluate(()=>sessionStorage.removeItem('r85:p0-first-delivery'));
   // Safe-area regression: inject measured-style nonzero insets, without pretending Chromium is Android hardware.
   const safePage=await ctx.newPage();
   try{

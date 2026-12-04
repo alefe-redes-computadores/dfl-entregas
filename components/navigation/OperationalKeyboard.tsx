@@ -1,9 +1,11 @@
 'use client';
 import {useEffect} from 'react';
+import {usePathname} from 'next/navigation';
 import {keyboardOcclusion,fieldScrollDelta} from '@/lib/operation/form-viewport-policy';
 
 /** Single viewport authority. No polling, no delayed focus scroll after navigation. */
 export function OperationalKeyboard(){
+ const pathname=usePathname();
  useEffect(()=>{
    const root=document.documentElement,viewport=window.visualViewport;
    let baseline=viewport?.height??innerHeight,frame=0;
@@ -36,10 +38,12 @@ export function OperationalKeyboard(){
    const schedule=()=>{if(!frame)frame=requestAnimationFrame(update);};
    const reset=()=>{baseline=viewport?.height??innerHeight;schedule();};
    document.addEventListener('focusin',schedule);document.addEventListener('focusout',schedule);
-   viewport?.addEventListener('resize',schedule);viewport?.addEventListener('scroll',schedule);
+   // Native finger scrolling must never trigger a competing programmatic scroll.
+   // Reposition only on actual keyboard resize or focus changes.
+   viewport?.addEventListener('resize',schedule);
    window.addEventListener('resize',schedule);window.addEventListener('orientationchange',reset);
    schedule();
-   return()=>{if(frame)cancelAnimationFrame(frame);document.removeEventListener('focusin',schedule);document.removeEventListener('focusout',schedule);viewport?.removeEventListener('resize',schedule);viewport?.removeEventListener('scroll',schedule);window.removeEventListener('resize',schedule);window.removeEventListener('orientationchange',reset);delete root.dataset.dflKeyboard;root.style.removeProperty('--dfl-keyboard-occlusion');};
- },[]);
+   return()=>{if(frame)cancelAnimationFrame(frame);document.removeEventListener('focusin',schedule);document.removeEventListener('focusout',schedule);viewport?.removeEventListener('resize',schedule);window.removeEventListener('resize',schedule);window.removeEventListener('orientationchange',reset);delete root.dataset.dflKeyboard;root.style.removeProperty('--dfl-keyboard-occlusion');};
+ },[pathname]);
  return null;
 }
