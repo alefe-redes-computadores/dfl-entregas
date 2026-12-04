@@ -31,7 +31,7 @@ check('sem drag de rota',!card.includes('onPointerMove={handleReorderPointerMove
 check('baixa/agrupamento/tentativas presentes',card.includes('groupedCodeDeliveries')&&card.includes('pendingGroupedDeliveries')&&card.includes('Registrar tentativa (sem dar baixa)'));
 check('mapa so expandido',!compact.includes('LocationEvidencePreview')&&card.includes('<LocationEvidencePreview address={delivery.address_string}'));
 check('Inbox canais Site, Importar',inbox.includes('>Site</button>')&&inbox.includes('>Importar</button>'));
-check('Inbox Site e parsers preservados',inbox.includes('SiteInboxPanel')&&inbox.includes('parseIfoodOrdersText')&&inbox.includes('normalizeFood99Order'));
+check('Inbox Site e parsers preservados',inbox.includes('SiteInboxPanel')&&inbox.includes('parseMarketplaceOrders(chosenSource,raw')&&read('lib/operation/marketplace-text-parser.ts').includes('parseIfoodOrdersText(input,context)')&&read('lib/operation/marketplace-text-parser.ts').includes('normalizeFood99Order(input,parsed[0])'));
 check('filtros Inbox',inbox.includes('aria-label="Filtrar rascunhos da Caixa de Entrada"'));
 check('rota evita sequencia e chips em parada simples',route.includes('routePreviewStops.length > 1')&&route.includes('totalDeliveries > 1 && totalStops !== totalDeliveries'));
 check('planejamento disponivel',route.includes('PreRouteIntelligence')&&route.includes('RouteSequenceAdvisor'));

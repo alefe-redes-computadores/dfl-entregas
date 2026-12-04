@@ -53,7 +53,7 @@ equal('structured quantity not multiplied by name prefix',siteDrinks([{name:'Com
 equal('standalone beverage cannot be duplicated by a component of itself',siteDrinks([{name:'COCA-COLA 2L',category:'Bebidas',quantity:2,components:[{name:'COCA-COLA 2L',category:'Bebidas',quantity:2}]}]),'2x COCA 2L');
 const stubIfood={orderId:'2255',ifoodId:'75400962',confirmationCode:'',customerName:'Joao',drinks:[],value:'',customerCharge:''};
 const m=load('lib/operation/marketplace-text-parser.ts',{
- '@/lib/ifood-order-parser':{parseIfoodOrderText:()=>stubIfood},
+ '@/lib/ifood-order-parser':{parseIfoodOrdersText:()=>[stubIfood]},
  '@/lib/keeta-order':{parseKeetaOrdersText:()=>[{orderId:'K-777',ifoodId:'',confirmationCode:'',customerName:'Maria',drinks:[]}]},
  '@/lib/food99-order':{normalizeFood99Order:(_,base)=>({...base,orderId:'123456',ifoodId:'',confirmationCode:''})},
 });

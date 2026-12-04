@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  Bike, BriefcaseBusiness, ChevronLeft, Ellipsis, Package,
+  Bike, BriefcaseBusiness, CarFront, ChevronLeft, Ellipsis, Package,
   ReceiptText, Save, Truck, Utensils, Wrench,
 } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
@@ -44,6 +44,7 @@ export default function NewExpensePage(){
   return <div className="dfl-page">
     <header className="flex items-center gap-3"><button onClick={()=>router.replace('/despesas')} className="dfl-icon-button"><ChevronLeft size={20}/></button><div><p className="text-[10px] font-black uppercase tracking-[.18em] text-rose-400">Novo lançamento</p><h1 className="font-heading text-xl font-black text-zinc-100">Nova despesa</h1></div></header>
 
+    <button type="button" disabled={saving} onClick={()=>{setType('frete');setMotoboyId('');setDescription(current=>current.trim()?current:'Uber · ');}} className="flex min-h-14 items-center gap-3 rounded-2xl border border-violet-500/25 bg-violet-500/[.07] p-3 text-left disabled:opacity-50"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet-500/10 text-violet-300"><CarFront size={20}/></span><span><b className="block text-sm text-zinc-100">Uber / corrida avulsa</b><small className="text-[11px] text-zinc-400">Somente se não estiver lançada em uma compra.</small></span></button>
     <section className="space-y-3"><div><p className="text-[9px] font-black uppercase tracking-[.16em] text-zinc-600">Categoria</p><h2 className="mt-0.5 text-sm font-black text-zinc-200">O que gerou este custo?</h2></div><div className="grid grid-cols-2 gap-2">{OPTIONS.map(({value,label,description:help,Icon})=>{const active=type===value;return <button key={value} onClick={()=>{setType(value);if(value!=='motoboy'&&value!=='frete')setMotoboyId('')}} className={`min-h-[104px] rounded-[20px] border p-3 text-left transition active:scale-[.98] ${active?'border-rose-400/35 bg-rose-500/[.08]':'border-zinc-800 bg-zinc-900/40'}`}><span className={`grid h-9 w-9 place-items-center rounded-xl ${active?'bg-rose-500/15 text-rose-300':'bg-zinc-950/60 text-zinc-500'}`}><Icon size={17}/></span><p className="mt-2 text-xs font-black text-zinc-200">{label}</p><p className="mt-1 line-clamp-2 text-[9px] leading-relaxed text-zinc-600">{help}</p></button>})}</div></section>
 
     <section className="space-y-3 rounded-[24px] border border-zinc-800/80 bg-zinc-900/35 p-4">

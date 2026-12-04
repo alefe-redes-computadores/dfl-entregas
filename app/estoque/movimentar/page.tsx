@@ -40,6 +40,8 @@ import { toast } from '@/lib/operational-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
 
 import { TeamMemberPicker } from '@/components/team/TeamMemberPicker';
+import { safePhotoURL, resolveMemberPhoto, googlePhoto } from '@/lib/operation/owner-profile';
+import { useOwnerProfile } from '@/store/useOwnerProfile';
 
 import {
   formatBRLCents,
@@ -443,7 +445,9 @@ function Content() {
           memberId || undefined,
 
         team_member_name: memberName || useAppStore.getState().user?.displayName || undefined,
-        team_member_photo_url: useAppStore.getState().user?.photoURL || undefined,
+        // Preserve the selected person's identity, never the logged-in owner's photo for someone else.
+        // Do not duplicate private thumbnail data across operational records.
+        team_member_photo_url: safePhotoURL(memberId ? resolveMemberPhoto(useAppStore.getState().teamMembers.find(m=>m.id===memberId),useAppStore.getState().user,useOwnerProfile.getState().profile) : googlePhoto(useAppStore.getState().user)),
         presentation_id: selectedPresentation?.id?.startsWith('__') ? undefined : selectedPresentation?.id,
         presentation_label: selectedPresentation?.label,
         presentation_quantity: typed,

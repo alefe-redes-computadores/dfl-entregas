@@ -12,6 +12,7 @@ import {
   Ellipsis,
   FileDown,
   Pencil,
+  Plus,
   Package,
   PieChart,
   ReceiptText,
@@ -381,6 +382,7 @@ export default function ExpensesPage() {
         </div>
       </header>
 
+      <button type="button" onClick={()=>router.push('/despesas/novo')} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-rose-500 text-sm font-black text-white active:scale-[.98]"><Plus size={18}/>Nova despesa</button>
       <section className="flex items-center justify-between rounded-[20px] border border-zinc-800/80 bg-zinc-900/45 p-2">
         <button onClick={() => moveMonth(-1)} className="dfl-icon-button h-9 w-9">
           <ChevronLeft size={17} />

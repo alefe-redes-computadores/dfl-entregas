@@ -86,7 +86,7 @@ import { assertSiteRouteAllocation, siteInboxProjection } from '@/lib/operation/
 import { activeRouteDeliveries, canAutoCloseRoute } from '@/lib/route-closure-eligibility';
 import { groupStockSupplyItems, planStockSupplyLedger } from '@/lib/stock-supply-ledger';
 import { planStockMovement, planStockCount, type StockCountInput } from '@/lib/stock-mutation-plan';
-import { assertFreightIncluded,assertPostedFreightUnchanged,freightPostingId,planPurchaseFreight,structuredFreight } from '@/lib/operation/stock-freight';
+import { assertFreightIncluded,assertPostedFreightUnchanged,freightPostingId,planPurchaseFreight,planLinkedUberCorrection,structuredFreight } from '@/lib/operation/stock-freight';
 
 type FreightPendingIndex=Record<string,string[]>;
 const freightPendingIndex=(value:unknown):FreightPendingIndex=>{
@@ -156,6 +156,27 @@ async function commitPurchaseFreight(next:StockSupply,previous:StockSupply|undef
     }
     for(const {ref,pending} of driverRecords.values())transaction.update(ref,{freight_pending_by_date:pending,updated_at:now});
     transaction.set(supplyRef,sanitizeForFirebase(plan.supply));
+    return plan;
+  });
+}
+
+async function commitLinkedUberCorrection(id:string,input:{expectedUpdatedAt:string;amount:number;reason:string},actor:{uid:string;name?:string}){
+  return runTransaction(db,async transaction=>{
+    const expenseRef=doc(db,'operational_expenses',id);
+    const expenseSnap=await transaction.get(expenseRef);
+    if(!expenseSnap.exists())throw Error('Despesa não encontrada.');
+    const expense={...expenseSnap.data(),id:expenseSnap.id} as OperationalExpense;
+    const source=expense.source_id||'';
+    if(!source.startsWith('purchase-freight:'))throw Error('Despesa não possui vínculo de frete.');
+    const supplyId=source.slice('purchase-freight:'.length);
+    if(!supplyId||supplyId.includes('/')||id!==freightPostingId(supplyId))throw Error('Identidade do frete inválida.');
+    const supplyRef=doc(db,'stock_supplies',supplyId);
+    const supplySnap=await transaction.get(supplyRef);
+    if(!supplySnap.exists())throw Error('Compra vinculada não encontrada.');
+    const supply={...supplySnap.data(),id:supplySnap.id} as StockSupply;
+    const plan=planLinkedUberCorrection(supply,expense,{...input,actor,now:new Date().toISOString()});
+    transaction.update(supplyRef,sanitizeForFirebase(plan.supplyPatch));
+    transaction.update(expenseRef,sanitizeForFirebase(plan.expensePatch));
     return plan;
   });
 }
@@ -424,6 +445,7 @@ interface AppState {
   cancelMotoboyAdjustment: (id: string) => Promise<void>;
   closeMotoboySettlement: (expense: OperationalExpense, adjustmentIds: string[]) => Promise<void>;
   updateOperationalExpense: (id: string, data: Partial<OperationalExpense>) => Promise<void>;
+  correctLinkedUberExpense: (id:string, input:{expectedUpdatedAt:string;amount:number;reason:string}) => Promise<void>;
   deleteOperationalExpense: (id: string) => Promise<void>;
   addIfoodPendingConfirmations: (items: IfoodPendingConfirmation[]) => Promise<void>;
   updateIfoodPendingConfirmation: (id: string, data: Partial<IfoodPendingConfirmation>) => Promise<void>;
@@ -3647,6 +3669,22 @@ export const useAppStore = create<AppState>()(
         set((state) => ({ operationalExpenses: state.operationalExpenses.map((item) =>
           item.id === id ? { ...item, ...next } : item),
         }));
+      },
+
+      correctLinkedUberExpense: async (id,input) => {
+        const actor=get().user;
+        if(!actor||!isSuperadminUid(actor.uid))throw Error('Somente o proprietário pode corrigir um frete lançado.');
+        const receipt=beginOperationalWrite('purchase',actor.uid);
+        try{
+          const plan=await commitLinkedUberCorrection(id,input,{uid:actor.uid,name:actor.displayName||undefined});
+          if(get().user?.uid===actor.uid){
+            set(state=>({
+              stockSupplies:state.stockSupplies.map(s=>s.id===plan.supply.id&&Date.parse(s.updated_at)<=Date.parse(plan.supply.updated_at)?{...s,...plan.supplyPatch}:s),
+              operationalExpenses:state.operationalExpenses.map(e=>e.id===id&&Date.parse(e.updated_at)<=Date.parse(plan.expense.updated_at)?{...e,...plan.expensePatch}:e)
+            }));
+          }
+          finishOperationalWrite(actor.uid,receipt,'confirmed');
+        }catch(error){finishOperationalWrite(actor.uid,receipt,'failed');throw error;}
       },
 
       deleteOperationalExpense: async (id) => {

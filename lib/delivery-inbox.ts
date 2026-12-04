@@ -135,8 +135,10 @@ function missingFieldsFor(source: DeliveryInboxSource, parsed: ParsedIfoodOrder)
   else if (source === 'food99' && !/^\d{6}$/.test(parsed.orderId.trim())) fields.push('pedido 99Food (6 digitos)');
   else if (!parsed.orderId) fields.push('pedido');
   if (source === 'ifood' && !parsed.ifoodId) fields.push('ID iFood');
-  if (!parsed.customerName) fields.push('cliente');
-  if (source === 'keeta' && !parsed.customerCharge) fields.push('valor Keeta');
+  if (!parsed.customerName||parsed.identityReview) fields.push('cliente');
+  if ((!parsed.customerCharge&&!parsed.value)||parsed.financialReview) fields.push(source==='keeta'?'valor Keeta':'valor');
+  if (!parsed.paymentMethod||parsed.paymentReview) fields.push('pagamento');
+  if (parsed.cashChangeReview) fields.push('troco');
   // A entrega pela 99 não precisa de endereço para uma rota DFL, mas o
   // endereço copiado continua sendo preservado quando existir.
   if (source !== 'food99' && source !== 'keeta' && !parsed.address && !parsed.mapsLink) fields.push('endereço');
@@ -283,6 +285,7 @@ export function createInboxDraft(
   const duplicate = findInboxDuplicate(parsed, deliveries, source);
   const missingFields = missingFieldsFor(source, parsed);
   const now = new Date().toISOString();
+  const {sourceText,...storedParsed}=parsed;
 
   return {
     id: `inbox-${Date.now()}-${index}-${Math.random()
@@ -296,8 +299,8 @@ export function createInboxDraft(
       duplicate || missingFields.length > 0
         ? 'review'
         : 'ready',
-    rawText: inboxSeedText(parsed, raw),
-    parsed,
+    rawText: sourceText || (missingFields.length ? raw : inboxSeedText(parsed, raw)),
+    parsed: storedParsed,
     confidence: source === 'keeta' ? (missingFields.length ? 65 : 96) : confidenceFor(parsed),
     missingFields,
     duplicateDeliveryId: duplicate?.id,

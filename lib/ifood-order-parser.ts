@@ -21,6 +21,11 @@ export interface ParsedIfoodOrder {
   subsidy: string;
   changeFor: string;
   cashChangeReview?: boolean;
+  paymentReview?: boolean;
+  financialReview?: boolean;
+  identityReview?: boolean;
+  /** Local import only: exact per-order clipboard segment, never persisted in a Delivery. */
+  sourceText?: string;
   drinks: string[];
   observations: string[];
   routeNumber: string;
@@ -31,10 +36,10 @@ const STREET =
   /(?:\br\.(?=\s)|\b(?:rua|av\.?|avenida|alameda|travessa|pra[cç]a|rodovia|estrada|beco|viela)\b)/i;
 
 const POSTAL =
-  /\b(?:cep\s*:?\s*)?\d{5}\s*(?:-|–|—|\s)?\s*\d{3}\b/i;
+  /\b(?:cep\s*:?\s*\d{5}\s*(?:-|–|—|\s)?\s*\d{3}|\d{5}\s*(?:-|–|—)\s*\d{3}|\d{5}\s+\d{3})\b/i;
 
 const POSTAL_ONLY =
-  /^\s*(?:cep\s*:?\s*)?\d{5}\s*(?:-|–|—|\s)?\s*\d{3}\s*$/i;
+  /^\s*(?:cep\s*:?\s*\d{5}\s*(?:-|–|—|\s)?\s*\d{3}|\d{5}\s*(?:-|–|—)\s*\d{3}|\d{5}\s+\d{3})\s*$/i;
 
 const stripPostalResidue = (value: string) =>
   spaces(value)
@@ -100,7 +105,7 @@ export function findDetachedIfoodIdentifiers(raw: string) {
   const lines = raw.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
   const blocked = /\b(?:cep|telefone|celular|whats?app|zap|troco|confirma[cç][aã]o|c[oó]digo|pix|total|rua|avenida|travessa|alameda|bairro|valor|r\$)\b/i;
   const candidates = lines.flatMap((line, index) => {
-    if (blocked.test(line) || /https?:\/\//i.test(line)) return [];
+    if (blocked.test(line) || /https?:\/\//i.test(line) || /^(?:cep|telefone|celular|whats?app|zap|c[oó]digo(?: de confirma[cç][aã]o)?)\s*:?\s*$/i.test(lines[index-1]||'')) return [];
     const digits = line.match(/^#?(\d{4}|\d{8})$/)?.[1];
     return digits ? [{ digits, index }] : [];
   });
@@ -213,7 +218,7 @@ function longestKnownMatch(source: string, values: string[] = []) {
 }
 
 function explicitIfoodId(line: string) {
-  if (POSTAL.test(line)) return '';
+  if (/\bcep\b/i.test(line)) return '';
 
   const patterns = [
     /\b(?:id\s*(?:ifood|do\s+ifood|do\s+pedido)?|ifood(?:\s+id)?)\s*[:#-]?\s*(\d{4})[\s.-]?(\d{4})\b/i,
@@ -265,8 +270,9 @@ function safeEightDigitCandidate(line: string) {
     return '';
   }
 
-  const candidates =
-    line.match(/\b\d{8}\b/g) || [];
+  // Bare eight digits are ambiguous (CEP, IDs, fragments). Only labelled
+  // IDs or a recognised pair may establish identity; no loose fallback.
+  const candidates = /^\s*(?:ifood\s*[:#-]?\s*)(\d{8})\s*$/i.exec(line)?.slice(1) || [];
 
   return candidates.length === 1
     ? candidates[0]
@@ -425,6 +431,7 @@ function parsePayment(
   const negative =
     /\b(?:nao\s+pago|nao\s+esta\s+pago|pagamento\s+pendente|pix\s+pendente|pix\s+a\s+pagar|pagar\s+(?:no\s+)?pix\s+na\s+entrega|pagar\s+na\s+entrega|cobrar\s+na\s+entrega)\b/.test(normalized);
 
+  if(/^\s*(?:cupom|subsidio|desconto|ifood\s+paga|ifood\s+subsidia)\b/.test(normalized))return;
   const cash = /\b(?:dinheiro|troco|voltar)\b/.test(normalized);
   const card =
     /\b(?:cartao|credito|debito|maquininha)\b/.test(normalized);
@@ -551,7 +558,7 @@ function parseFinancial(
     !result.customerCharge &&
     /\b(?:valor|pagamento|pago|pix|cart[aã]o|dinheiro|troco|voltar|cobrar|cliente\s+paga)\b/i.test(
       line,
-    ) &&
+    ) && !/^\s*(?:cupom|subs[ií]dio|desconto|ifood\s+paga|ifood\s+subsidia)\b/i.test(line) &&
     baseToken &&
     Number.isFinite(baseToken.value)
   ) {
@@ -716,17 +723,14 @@ export function parseIfoodOrderText(
     .filter(Boolean);
 
   let idLine = -1;
+  let authoritativeName='';
 
   /*
    * Memória operacional:
    * bairros e clientes já cadastrados são evidência, não hardcode.
    * Um cadastro novo passa a ajudar o parser automaticamente.
    */
-  let neighborhood =
-    longestKnownMatch(
-      text,
-      context.knownNeighborhoods,
-    );
+  let neighborhood = ''; // Only infer from address evidence, never notes/another customer.
 
   // Cliente conhecido não é inferido do texto inteiro.
   // O nome só ganha autoridade em linha explícita ou na posição esperada
@@ -744,6 +748,8 @@ export function parseIfoodOrderText(
       result.orderId ||= header.orderId;
       result.ifoodId ||= header.ifoodId;
       if ('customerName' in header && typeof header.customerName === 'string') {
+        if(authoritativeName&&normalizedComparable(authoritativeName)!==normalizedComparable(header.customerName))result.identityReview=true;
+        authoritativeName ||= header.customerName;
         result.customerName ||= header.customerName;
       }
       if (idLine < 0) idLine = index;
@@ -756,7 +762,7 @@ export function parseIfoodOrderText(
     if (!result.orderId || !result.ifoodId) {
       const current = line.trim().match(/^#?(\d{4}|\d{8})$/)?.[1];
       const adjacent = lines[index + 1]?.trim().match(/^#?(\d{4}|\d{8})$/)?.[1];
-      if (current && adjacent && current.length !== adjacent.length) {
+      if (current && adjacent && current.length !== adjacent.length && !/^(?:cep|telefone|celular|whats?app|zap|c[oó]digo(?: de confirma[cç][aã]o)?)\s*:?\s*$/i.test(lines[index-1]||'')) {
         result.orderId ||= current.length === 4 ? current : adjacent;
         result.ifoodId ||= current.length === 8 ? current : adjacent;
         if (idLine < 0) idLine = index;
@@ -832,7 +838,7 @@ export function parseIfoodOrderText(
       original.replace(URL, ' '),
     );
 
-    if (!line || index === idLine) return;
+    if (!line || index === idLine || explicitIfoodHeader(line) || explicitIfoodId(line) || explicitOrderNumber(line) || explicitConfirmationCode(line) || /^#?\d{4,8}$/.test(line)) return;
 
     // CEP isolado nunca é endereço, bairro, bebida ou número da casa.
     if (POSTAL_ONLY.test(line)) return;
@@ -840,27 +846,28 @@ export function parseIfoodOrderText(
     const nb = explicitNeighborhood(line);
 
     if (nb) {
-      neighborhood ||= nb;
+      neighborhood = nb;
       return;
     }
 
     if (/^(?:cliente|nome)\s*:/i.test(line)) {
-      result.customerName = line
-        .replace(
-          /^(?:cliente|nome)\s*:\s*/i,
-          '',
-        )
-        .trim();
+      const name=line.replace(/^(?:cliente|nome)\s*:\s*/i,'').trim();
+      if(authoritativeName&&name&&normalizedComparable(authoritativeName)!==normalizedComparable(name))result.identityReview=true;
+      if(name){authoritativeName ||= name;result.customerName=name;}
       return;
     }
 
+    if (OBS_PREFIX.test(line)) {
+      addUnique(result.observations,line.replace(OBS_PREFIX,''));
+      return;
+    }
     // Endereço vem antes de bebida para impedir que "123 Lote..."
     // ou textos semelhantes sejam classificados como volume.
     if (looksLikeAddress(line)) {
       const parsedAddress = cleanAddress(
         original,
         result.observations,
-        neighborhood || undefined,
+        neighborhood || longestKnownMatch(original,context.knownNeighborhoods) || undefined,
       );
 
       if (parsedAddress) {
@@ -879,8 +886,8 @@ export function parseIfoodOrderText(
     }
 
     const phone = line.match(
-      /(?:\+?55\s*)?(?:\(?\d{2}\)?\s*)?(?:9\s*)?\d{4,5}[-\s]?\d{4}/,
-    )?.[0];
+      /^(?:(?:telefone|celular|whats?app|zap|contato|fone)\s*[:\-]?\s*)?((?:\+?55\s*)?\(?\d{2}\)?\s*\d{4,5}[-\s]?\d{4})\s*$/i,
+    )?.[1];
 
     if (
       phone &&
@@ -902,14 +909,6 @@ export function parseIfoodOrderText(
       if (digits.length >= 10 && digits.length <= 11) {
         result.phone = digits;
       }
-    }
-
-    if (OBS_PREFIX.test(line)) {
-      addUnique(
-        result.observations,
-        line.replace(OBS_PREFIX, ''),
-      );
-      return;
     }
 
     if (
@@ -946,7 +945,11 @@ export function parseIfoodOrderText(
     }
 
     parsePayment(line, result);
-    parseFinancial(line, result);
+    // A standalone currency line is a real amount; do not turn product
+    // quantity, telephone, fee or address into customer charge.
+    const standaloneMoney=line.match(/^r\$\s*(\d+(?:[.,]\d{1,2})?)\s*$/i);
+    if(standaloneMoney&&!result.customerCharge){result.customerCharge=currency(numberValue(standaloneMoney[1]));result.value||=result.customerCharge;}
+    if(!/^(?:taxa|frete|subtotal|entrega)\b/i.test(line))parseFinancial(line, result);
   });
 
   if (result.address && neighborhood) {
@@ -966,8 +969,26 @@ export function parseIfoodOrderText(
 
   // Última reconciliação sobre o texto inteiro. Isso impede que a ordem
   // das linhas ou outro detector apague a semântica explícita do troco.
-  reconcileCashChangeFromWholeText(text, result);
+  // Whole-text cash recovery may join financial lines only, never street
+  // numbers, IDs or another block into a monetary expression.
+  const financialLines=lines.filter(line=>!OBS_PREFIX.test(line)&&!looksLikeAddress(line)&&!explicitIfoodHeader(line)&&!explicitIfoodId(line)&&!explicitOrderNumber(line)&&!explicitConfirmationCode(line)&&(/\b(?:troco|voltar|dinheiro|valor|total|cliente\s+paga|pagamento)\b/i.test(line)||/^r\$\s*\d/i.test(line)));
+  reconcileCashChangeFromWholeText(financialLines.join('\n'), result);
+  const paymentLines=lines.filter(line=>!OBS_PREFIX.test(line)&&!looksLikeAddress(line)&&/\b(?:pagamento|pago|paga|quitado|pix|cart[aã]o|dinheiro|troco|cobrar|a receber)\b/i.test(line));
+  const negative=paymentLines.some(line=>/\b(?:n[aã]o\s+(?:est[aá]\s+)?pag[oa]|pagamento\s+(?:pendente|recusado|n[aã]o\s+aprovado)|pix\s+pendente|a\s+pagar|pagar\s+na\s+entrega|cobrar\s+na\s+entrega)\b/i.test(line));
+  if(negative){if(result.isPaid)result.paymentReview=true;result.isPaid=false;}
 
+  if(result.paymentMethod==='dinheiro'&&!result.isPaid&&result.changeFor&&!result.customerCharge){result.changeFor='';result.cashChangeReview=true;}
+  // Labelled finance has authority independent of line order. A coupon
+  // is not a customer charge. Never silently double-add a subsidy.
+  const amountPattern='((?:\\d{1,3}(?:\\.\\d{3})+|\\d+)(?:[.,]\\d{1,2})?)';
+  const moneyEvidence=(prefix:string)=>{const re=new RegExp('^'+prefix+'\\s*[:\\-]?\\s*(?:R\\$\\s*)?'+amountPattern+'(?:\\s|$)','i');return [...new Set(lines.flatMap(line=>{const m=line.match(re);return m?[currency(numberValue(m[1]))]:[];}))];};
+  const charges=moneyEvidence('(?:cliente\\s+paga|valor\\s+a\\s+(?:cobrar|receber|pagar)|a\\s+cobrar|cobrar|valor\\s+do\\s+cliente)');
+  const subsidies=moneyEvidence('(?:cupom(?:\\s+ifood)?|subs[ií]dio|desconto\\s+ifood|ifood\\s+paga|ifood\\s+subsidia)');
+  const totals=moneyEvidence('(?:valor\\s+total|total(?:\\s+do\\s+pedido)?|valor\\s+bruto)');
+  if(charges.length>1||subsidies.length>1||totals.length>1){result.financialReview=true;result.customerCharge='';result.value='';result.changeFor='';if(subsidies.length>1)result.subsidy='';}
+  else if(charges.length===1){result.customerCharge=charges[0];if(subsidies.length===1)result.subsidy=subsidies[0];result.value=currency(numberValue(result.customerCharge)+numberValue(result.subsidy||'0'));if(totals.length===1&&numberValue(totals[0])!==numberValue(result.value))result.financialReview=true;}
+  else if(subsidies.length===1){result.subsidy=subsidies[0];const direct=lines.filter(line=>!/^\s*(?:cupom|subs[ií]dio|desconto|ifood\s+paga|ifood\s+subsidia|total|valor\s+total)\b/i.test(line)).some(line=>/\b(?:dinheiro|cart[aã]o|pix)\b/i.test(line)&&/r\$\s*\d/i.test(line));if(!direct){result.customerCharge='';result.value='';result.changeFor='';result.financialReview=true;}}
+  else if(totals.length===1){result.customerCharge=totals[0];result.value=totals[0];}
   if (!result.customerCharge && result.value) {
     result.customerCharge = result.value;
   }
@@ -995,6 +1016,8 @@ export function parseIfoodOrderText(
     }
   }
 
+  if(result.financialReview){result.customerCharge='';result.value='';result.changeFor='';}
+  if(result.identityReview){result.customerName='';result.address='';result.phone='';result.mapsLink='';result.observations=[];}
   return result;
 }
 
@@ -1002,6 +1025,7 @@ export function parseIfoodOrdersText(
   text: string,
   context: IfoodParserContext = {},
 ): ParsedIfoodOrder[] {
+  if(!text.trim()||text.length>16000)return [];
   const lines = text.split(/\r?\n/);
 
   /*
@@ -1013,50 +1037,28 @@ export function parseIfoodOrdersText(
    * CEP continua sendo domínio reservado: explicitIfoodId() e
    * safeEightDigitCandidate() já o rejeitam antes daqui.
    */
-  const headers = lines
-    .map((line, index) => {
-      const header = explicitIfoodHeader(line);
-
-      return {
-        index,
-        ifoodId:
-          header?.ifoodId ||
-          explicitIfoodId(line),
-      };
-    })
-    .filter((item) => Boolean(item.ifoodId))
-    .map((item) => item.index);
-
-  if (headers.length <= 1) {
-    return [parseIfoodOrderText(text, context)];
+  const headers: Array<{index:number;id:string}>=[];
+  for(let index=0;index<lines.length;index++){
+    const line=lines[index];
+    const header=explicitIfoodHeader(line);
+    const adjacent=line.trim().match(/^#?(\d{4}|\d{8})$/)?.[1];
+    const following=lines[index+1]?.trim().match(/^#?(\d{4}|\d{8})$/)?.[1];
+    const paired=adjacent&&following&&adjacent.length!==following.length&&!/^(?:cep|telefone|celular|c[oó]digo)\s*:?\s*$/i.test(lines[index-1]?.trim()||'');
+    const id=header?.ifoodId||explicitIfoodId(line)||(paired?(adjacent!.length===8?adjacent:following):'');
+    if(!id)continue;
+    if(headers.at(-1)?.id===id){if(paired)index++;continue;}
+    let start=index;
+    // Labelled order immediately before ID belongs to this block.
+    if(!header&&index>0&&explicitOrderNumber(lines[index-1])&&!explicitIfoodHeader(lines[index-1]))start=index-1;
+    headers.push({index:start,id});
+    if(paired)index++;
   }
-
-  const shared = parseIfoodOrderText(text, context);
-
-  return headers.map((start, position) => {
-    const end =
-      headers[position + 1] ?? lines.length;
-
-    const parsed = parseIfoodOrderText(
-      lines.slice(start, end).join('\n'),
-      context,
-    );
-
-    return {
-      ...parsed,
-      address: parsed.address || shared.address,
-      mapsLink:
-        parsed.mapsLink || shared.mapsLink,
-      phone: parsed.phone || shared.phone,
-      routeNumber:
-        parsed.routeNumber ||
-        shared.routeNumber,
-      motoboyHint:
-        parsed.motoboyHint ||
-        shared.motoboyHint,
-      observations: parsed.observations.length
-        ? parsed.observations
-        : [...shared.observations],
-    };
-  });
+  // Explicit distinct short numbers without a distinct ID boundary are not
+  // safely splittable. Refuse instead of silently dropping another order.
+  const explicitOrders=new Set(lines.map(line=>explicitIfoodHeader(line)?.orderId||(/^\s*(?:pedido|n[º°o.]?\s*(?:do\s+)?pedido|order)\b/i.test(line)?explicitOrderNumber(line):'')).filter(Boolean));
+  if(explicitOrders.size>Math.max(1,headers.length))return [];
+  if(headers.length<=1)return [parseIfoodOrderText(text,context)];
+  // Never borrow customer, phone, map, address, payment or notes from a
+  // different order. Only first block receives its preceding context.
+  return headers.map((header,position)=>{const sourceText=lines.slice(position===0?0:header.index,headers[position+1]?.index??lines.length).join('\n');return {...parseIfoodOrderText(sourceText,context),sourceText};});
 }

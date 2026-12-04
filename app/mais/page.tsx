@@ -10,6 +10,8 @@ import {
 import { toast } from '@/lib/operational-toast';
 import { useAppStore } from '@/store/useAppStore';
 import { UserAvatar } from '@/components/UserAvatar';
+import { useOwnerProfile } from '@/store/useOwnerProfile';
+import { resolveOwnerPhoto } from '@/lib/operation/owner-profile';
 import { isSuperadminUid } from '@/lib/access/roles';
 
 type Tone = 'emerald' | 'amber' | 'sky' | 'violet' | 'neutral';
@@ -49,6 +51,7 @@ function Destination({ icon: Icon, title, description, tone = 'neutral', onClick
 export default function MaisPage() {
   const router = useRouter();
   const user = useAppStore(state => state.user);
+  const profile=useOwnerProfile(s=>s.profile);
   const logout = useAppStore(state => state.logout);
   const isDiagnosticsAdmin = isSuperadminUid(user?.uid);
   const [leaving, setLeaving] = useState(false);
@@ -110,7 +113,7 @@ export default function MaisPage() {
       <SectionHeading eyebrow="Conta" title="Sua sessão" />
       <details className="group overflow-hidden rounded-[18px] border border-zinc-800 bg-zinc-900/30">
         <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-3.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400">
-          <span className="grid h-9 w-9 shrink-0 overflow-hidden rounded-xl bg-zinc-800 text-zinc-300"><UserAvatar photoURL={user?.photoURL} name={user?.displayName} className="h-9 w-9" fallbackClassName="text-xs"/></span>
+          <span className="grid h-9 w-9 shrink-0 overflow-hidden rounded-xl bg-zinc-800 text-zinc-300"><UserAvatar photoURL={resolveOwnerPhoto(user,profile)} name={user?.displayName} className="h-9 w-9" fallbackClassName="text-xs"/></span>
           <span className="min-w-0 flex-1"><strong className="block truncate text-xs font-bold text-zinc-100">Conta conectada</strong><small className="block truncate text-[10px] text-zinc-500">{user?.displayName?.trim() || 'Usuário DFL'}</small></span>
           <ChevronDown size={16} className="text-zinc-500 transition-transform group-open:rotate-180"/>
         </summary>

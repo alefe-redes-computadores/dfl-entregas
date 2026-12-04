@@ -34,6 +34,7 @@ import {
   X,
 } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
+import { confirmOperationalAction, requestOperationalConfirmation } from '@/lib/operation/operational-confirmation';
 import clsx from 'clsx';
 
 import type { Route } from '@/types';
@@ -505,9 +506,9 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
 
   const handleDepartureReady = async (ready: boolean) => {
     if (actionBusy) return;
-    if (!ready && !window.confirm('Desfazer a conferência da rota e voltar à montagem?')) return;
     setActionBusy(true);
     try {
+      if (!ready && !await confirmOperationalAction({title:'Voltar à montagem',description:'Desfazer a conferência da rota? A saída física não será registrada por esta ação.',confirmLabel:'Voltar à montagem',danger:true})) return;
       await setRouteDepartureReady(route.id, ready);
       await safeRouteHaptic(true);
       toast.success(ready ? 'Rota pronta para sair.' : 'Rota voltou à montagem.');

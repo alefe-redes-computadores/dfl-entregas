@@ -131,8 +131,11 @@ export function assessIfoodParseQuality(orders: ParsedIfoodOrder[]): IfoodParseQ
     const fields:string[]=[];
     if(!order.ifoodId) fields.push('ID iFood');
     if(!order.orderId) fields.push('pedido');
-    if(!order.customerName) fields.push('cliente');
+    if(!order.customerName||order.identityReview) fields.push('cliente');
     if(!order.address && !order.mapsLink) fields.push('endereço');
+    if(!order.paymentMethod||order.paymentReview) fields.push('pagamento');
+    if((!order.customerCharge&&!order.value)||order.financialReview) fields.push('valor');
+    if(order.cashChangeReview) fields.push('troco');
     return {index,fields};
   }).filter(item=>item.fields.length>0);
   return {complete:orders.length-issues.length,review:issues.length,issues};

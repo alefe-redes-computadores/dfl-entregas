@@ -13,6 +13,8 @@ import { PwaRuntime } from '@/components/pwa/PwaRuntime';
 import { SiteOrderNotificationWatcher } from '@/components/SiteOrderNotificationWatcher';
 import { ConnectivityRecovery } from '@/components/operation/ConnectivityRecovery';
 import { OperationalScrollMemory } from '@/components/navigation/OperationalScrollMemory';
+import { OperationalKeyboard } from '@/components/navigation/OperationalKeyboard';
+import { OperationalConfirmationHost } from '@/components/navigation/OperationalConfirmationHost';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -77,6 +79,8 @@ export default function RootLayout({
             <SiteOrderNotificationWatcher />
             <div className="dfl-shell relative mx-auto flex w-full flex-col overflow-x-hidden bg-zinc-950/95 text-zinc-100">
               <OperationalScrollMemory />
+              <OperationalKeyboard />
+              <OperationalConfirmationHost />
               <Header />
               <ConnectivityRecovery />
               <main className="dfl-main relative flex-1 px-3.5 pt-3.5 sm:px-4">{children}</main>

@@ -20,6 +20,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
+import { confirmOperationalAction, requestOperationalConfirmation } from '@/lib/operation/operational-confirmation';
 import { useAppStore } from '@/store/useAppStore';
 import { firstValidTimestamp, type TimestampLike } from '@/lib/reports/time';
 import { RouteOperationalMemory } from '@/components/intelligence/EntityOperationalMemory';
@@ -126,9 +127,9 @@ export default function RouteDetailsPage() {
   const departureNeedsReview = routeDepartureNeedsReview(route, deliveries);
   const changeDepartureReady = async (ready: boolean) => {
     if (busy) return;
-    if (!ready && !window.confirm('Voltar esta rota para montagem? A saída real não será alterada.')) return;
     setBusy(true);
     try {
+      if (!ready && !await confirmOperationalAction({title:'Voltar à montagem',description:'A saída real da rota não será alterada.',confirmLabel:'Voltar à montagem',danger:true})) return;
       await setRouteDepartureReady(route.id, ready);
       toast.success(ready ? 'Rota conferida e pronta para sair.' : 'Rota voltou para montagem.');
     } catch (error) {
@@ -143,9 +144,9 @@ export default function RouteDetailsPage() {
     const notice = `${stop.pending.length} pedido(s) da parada ${route.name} → ${destination}.` +
       (routeStartedAt || (target && (target.started_at || target.departure_time))
         ? '\nUma rota já saiu. A posição de entrega poderá mudar. Confirma a reatribuição?' : '\nConfirma a reatribuição?');
-    if (!window.confirm(notice)) return;
     setTransferBusy(true);
     try {
+      if (!await confirmOperationalAction({title:'Reatribuir parada',description:notice,confirmLabel:'Confirmar reatribuição',danger:true})) return;
       const total = await moveRouteStop(stop.representative.id, targetRouteId, stop.deliveries.map(d=>d.id));
       setTransferStopKey(null);
       setTransferTargetId('');
