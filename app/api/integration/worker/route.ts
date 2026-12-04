@@ -166,6 +166,10 @@ async function run(req: NextRequest) {
       })
     : null;
 
+  const terminalEventIds=reconciliation?.ok ? reconciliation.value.terminalEventIds : [];
+  const terminalRelay=terminalEventIds.length
+    ? await stage('terminal-relay',()=>drainReverseIntegrationEventIds(terminalEventIds,{respectBackoff:true,recoverTerminalObligation:true}))
+    : null;
   // Drain global permanece somente como rede de segurança da outbox.
   const relay = await stage('relay', () => drainReverseIntegrationOutbox());
 
@@ -193,6 +197,7 @@ async function run(req: NextRequest) {
     reconciliationOk &&
     statusRecoveryRelayOk &&
     statusRecoveryCheckpointOk &&
+    relayStageSucceeded(terminalRelay) &&
     reportsCheckpointOk &&
     relayDeliveryOk;
   if (relay.ok && !relayDeliveryOk) {
@@ -205,6 +210,7 @@ async function run(req: NextRequest) {
     (scheduleStage !== null && !scheduleStage.ok && scheduleStage.resourceExhausted) ||
     (reconciliation !== null && !reconciliation.ok && reconciliation.resourceExhausted) ||
     (reportsCheckpoint !== null && !reportsCheckpoint.ok && reportsCheckpoint.resourceExhausted) ||
+    (terminalRelay!==null && !terminalRelay.ok && terminalRelay.resourceExhausted) ||
     (!relay.ok && relay.resourceExhausted);
   console.log('[integration/reverse-worker]', { mode, ok, resourceExhausted, schedule, reconcileOptions });
   return NextResponse.json(
@@ -218,6 +224,7 @@ async function run(req: NextRequest) {
       reconciliation,
       statusRecoveryRelay,
       statusRecoveryCheckpoint,
+      terminalRelay,
       reportsCheckpoint,
       reportsNeedsReview: Boolean(mode === 'auto' && schedule?.reports && !reportsCheckpoint?.ok),
       statusRecoveryNeedsReview,

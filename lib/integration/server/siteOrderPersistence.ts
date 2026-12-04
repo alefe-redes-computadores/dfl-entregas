@@ -721,8 +721,32 @@ export async function consumeDflSiteOrderUpdatedPersisted(
           .sort((a,b)=>Date.parse(a.occurred_at)-Date.parse(b.occurred_at)).slice(-20),
         updated_at:now}));
     }
+    // R18: canonical commercial mirrors are transport-only. Never let a
+    // delayed nonterminal update reopen an already completed delivery.
+    const normalizedStatus=(v:unknown)=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+    const previousCommercial=normalizedStatus(delivery.site_order_status);
+    const incomingCommercial=normalizedStatus(event.payload.status);
+    const incomingTerminal=/finaliz|conclu|entregue|retirad/.test(incomingCommercial);
+    const previousTerminal=/finaliz|conclu|entregue|retirad/.test(previousCommercial);
+    const causal=event.causation_id||'';
+    const logisticsMirror=/__reverse-logistics-[a-f0-9]{64}$/.test(event.event_id) &&
+      /^evt-v1__delivery\.(?:out_for_delivery|completed)__/.test(causal);
     const applyIncoming = !acceptance && incomingWins(incoming, current) &&
-      (!currentCancelled || incomingCancelled);
+      (!currentCancelled || incomingCancelled) &&
+      (!(delivery.completed===true || previousTerminal) || incomingTerminal || incomingCancelled);
+    // A late terminal mirror may be older than a subsequent commercial edit.
+    // It advances ONLY status/history; never overwrite newer prices/contact.
+    const statusOnlyMirror=!acceptance && !applyIncoming && !currentCancelled && logisticsMirror &&
+      ((incomingTerminal && delivery.completed===true && !previousTerminal) ||
+       (incomingCommercial==='saiu para entrega' && delivery.completed!==true &&
+        ['agendado','pendente','em producao','pronto'].includes(previousCommercial)));
+    if(statusOnlyMirror){
+      const timeline=[...(delivery.site_order_timeline||[]).filter(item=>item.event_id!==event.event_id),
+        {event_id:event.event_id,status:event.payload.status,occurred_at:incoming.timestamp}]
+        .sort((a,b)=>Date.parse(a.occurred_at)-Date.parse(b.occurred_at)).slice(-20);
+      tx.update(deliveryRef,firestoreData({site_order_status:event.payload.status,site_order_timeline:timeline,
+        updated_at:now}));
+    }
 
     if (applyIncoming) {
       const normalizedIncomingStatus = event.payload.status
@@ -811,7 +835,7 @@ export async function consumeDflSiteOrderUpdatedPersisted(
       local_entity_type: 'delivery' as const,
       local_entity_id: delivery.id,
       updated_at: now,
-      processing_outcome: applyIncoming || applyAcceptance ? 'applied' : 'ignored_stale',
+      processing_outcome: applyIncoming || applyAcceptance || statusOnlyMirror ? 'applied' : 'ignored_stale',
       incoming_event_at: incoming.timestamp,
       ...(current ? { previous_event_at: current.timestamp } : {}),
       ...(current?.eventId
@@ -823,11 +847,11 @@ export async function consumeDflSiteOrderUpdatedPersisted(
 
     return {
       already_processed: false,
-      stale_ignored: !applyIncoming && !applyAcceptance,
+      stale_ignored: !applyIncoming && !applyAcceptance && !statusOnlyMirror,
       event_id: event.event_id,
       delivery_id: delivery.id,
       customer_id: delivery.customer_id,
-      site_order_status: applyIncoming
+      site_order_status: applyIncoming || statusOnlyMirror
         ? event.payload.status
         : delivery.site_order_status || event.payload.status,
     };

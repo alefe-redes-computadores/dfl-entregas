@@ -10,6 +10,9 @@ const REVERSE_EVENT_TYPES = new Set([
   'delivery.out_for_delivery',
   'delivery.position_changed',
   'delivery.next_stop',
+  'delivery.kitchen_preparing',
+  'delivery.kitchen_ready',
+  'delivery.pickup_ready',
   'delivery.completed',
   'delivery.failed',
   'route.started',
@@ -185,6 +188,7 @@ export async function claimReverseOutboxByEventId(input: {
   lockMs: number;
   allowFailedBeforeNextAttempt?: boolean;
   allowDeadLetter?: boolean;
+  recoverTerminalObligation?: boolean;
 }): Promise<ReverseOutboxClaimResult> {
   const ref = adminDb
     .collection(COLLECTION)
@@ -203,13 +207,33 @@ export async function claimReverseOutboxByEventId(input: {
     const data = fresh.data()!;
     const now = Date.now();
 
+    // Only the automatic terminal lane may recover exhausted retries, and
+    // only while the exact physical completion is still owed to Site.
+    // Keep the existing manual dead-letter contract and a one-hour cooldown.
+    let recoverTerminal = false;
+    if (input.recoverTerminalObligation === true && data.status === 'dead_letter' &&
+        data.event_type === 'delivery.completed' && data.source_system === 'dfl_entregas' &&
+        Number.isFinite(Date.parse(String(data.updated_at || ''))) &&
+        Date.parse(String(data.updated_at)) + 60 * 60_000 <= now) {
+      const p = data.payload as Record<string, unknown> | undefined;
+      if (p?.externalOrderSource === 'dfl_site' && p.analyticsNativeDelivery !== true &&
+          p.recoveryReplay !== true && typeof p.deliveryId === 'string' &&
+          p.deliveryId === data.entity_id && typeof p.completedAt === 'string') {
+        const delivery = (await tx.get(adminDb.collection('deliveries').doc(p.deliveryId))).data();
+        recoverTerminal = delivery?.site_completion_sync_pending === true &&
+          delivery.source_system === 'dfl_site' && delivery.external_order_id === p.externalOrderId &&
+          delivery.completed === true && delivery.completed_at === p.completedAt &&
+          delivery.operational_completion_source === 'dfl_entregas' &&
+          !/cancel/i.test(String(delivery.site_order_status || ''));
+      }
+    }
     if (
       !eligible(
         data,
         now,
         input.lockMs,
         input.allowFailedBeforeNextAttempt === true,
-        input.allowDeadLetter === true,
+        input.allowDeadLetter === true || recoverTerminal,
       )
     ) {
       return {
@@ -267,7 +291,21 @@ export async function markReverseOutboxSent(
   return adminDb.runTransaction(async (tx: Transaction) => {
     const current = await tx.get(ref);
     if (!current.exists || !isCurrentLease(current.data()!, lease)) return false;
+    const data=current.data()!;
+    const p=data.payload as Record<string,unknown>|undefined;
+    // The relay requires an explicit terminal ACK from Site before reaching here.
+    // A late ACK for an older completion cannot clear a newer pending obligation.
+    const completionRef=data.event_type==='delivery.completed' && p?.externalOrderSource==='dfl_site' &&
+      p?.analyticsNativeDelivery!==true && typeof p.deliveryId==='string' &&
+      p.deliveryId===data.entity_id && typeof p.completedAt==='string'
+      ? adminDb.collection('deliveries').doc(p.deliveryId) : null;
+    const completionSnap=completionRef ? await tx.get(completionRef) : null;
+    const delivery=completionSnap?.data();
     const now = new Date().toISOString();
+    if(completionRef && delivery?.site_completion_sync_pending===true &&
+       delivery.source_system==='dfl_site' && delivery.external_order_id===p?.externalOrderId &&
+       delivery.completed===true && delivery.completed_at===p?.completedAt)
+      tx.update(completionRef,{site_completion_sync_pending:false,site_completion_synced_at:now});
     tx.update(ref, {
       status: 'sent',
       processed_at: now,

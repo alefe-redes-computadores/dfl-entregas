@@ -41,17 +41,27 @@ async function sendOne(
     }
     // Compatibilidade: respostas antigas 2xx sem corpo seguem válidas.
     // Respostas JSON explícitas de erro, porém, NUNCA podem marcar outbox como sent.
+    const payload=event.payload as Record<string,unknown>|undefined;
+    const requiresTerminalAck=event.event_type==='delivery.completed' &&
+      payload?.externalOrderSource==='dfl_site' && payload?.analyticsNativeDelivery!==true;
     const declaredJson = /\bjson\b/i.test(response.headers.get('content-type') || '');
     if (declaredJson || /^\s*[\[{]/.test(text)) {
       let acknowledgment: unknown;
       try { acknowledgment = JSON.parse(text); }
       catch { throw new Error('Site respondeu JSON inválido no aceite do evento.'); }
+      if(requiresTerminalAck && (!acknowledgment || typeof acknowledgment!=='object' || Array.isArray(acknowledgment) ||
+         (acknowledgment as Record<string,unknown>).terminal_confirmed!==true ||
+         (acknowledgment as Record<string,unknown>).ok!==true ||
+         (acknowledgment as Record<string,unknown>).accepted!==true))
+        throw new Error('R18_TERMINAL_ACK_UNCONFIRMED');
       if (acknowledgment && typeof acknowledgment === 'object' && !Array.isArray(acknowledgment)) {
         const ack = acknowledgment as Record<string, unknown>;
         if (ack.ok === false || ack.success === false || (typeof ack.error === 'string' && ack.error.trim())) {
           throw new Error(`Site recusou o evento: ${JSON.stringify(ack).slice(0, 500)}`);
         }
       }
+    } else if(requiresTerminalAck) {
+      throw new Error('R18_TERMINAL_ACK_UNCONFIRMED');
     }
     return { status: response.status, body: text.slice(0, 1000) };
   } finally {
@@ -108,7 +118,7 @@ export async function drainReverseIntegrationOutbox() {
  */
 export async function drainReverseIntegrationEventIds(
   eventIds: string[],
-  options?: { allowDeadLetter?: boolean },
+  options?: { allowDeadLetter?: boolean; respectBackoff?: boolean; recoverTerminalObligation?: boolean },
 ) {
   const config = assertReverseRelayConfigured();
   const workerId = `reverse-fastlane-${randomUUID()}`;
@@ -142,8 +152,9 @@ export async function drainReverseIntegrationEventIds(
       lockMs: config.lockMs,
       // Uma ação humana/operacional explícita não precisa aguardar o
       // backoff do recovery global para tentar novamente um evento failed.
-      allowFailedBeforeNextAttempt: true,
+      allowFailedBeforeNextAttempt: options?.respectBackoff !== true,
       allowDeadLetter: options?.allowDeadLetter === true,
+      recoverTerminalObligation: options?.recoverTerminalObligation === true,
     });
 
     if (claim.kind === 'not_claimed') {

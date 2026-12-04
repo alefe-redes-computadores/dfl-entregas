@@ -2571,6 +2571,10 @@ export const useAppStore = create<AppState>()(
             ? { order_locked: false, order_updated_at: now }
             : {}),
           ...(isCompleting ? { completed_at: now } : {}),
+          ...(isCompleting && deliveryToUpdate.source_system === 'dfl_site' && deliveryToUpdate.external_order_id
+            ? {operational_completion_source:'dfl_entregas' as const,site_completion_sync_pending:true}
+            : {}),
+          ...(isReopening && deliveryToUpdate.source_system === 'dfl_site' ? {site_completion_sync_pending:false} : {}),
           ...(isCompleting && !isDeliveryFulfillment(deliveryToUpdate) && deliveryToUpdate.source_system !== 'dfl_site'
             ? { analytics_sync_pending: true, analytics_sync_requested_at: now }
             : {}),
@@ -2581,7 +2585,10 @@ export const useAppStore = create<AppState>()(
           : undefined;
 
         const nextDelivery = { ...deliveryToUpdate, ...dataWithTimestamp } as Delivery;
-        if (isReopening) delete nextDelivery.completed_at;
+        if (isReopening) {
+          delete nextDelivery.completed_at;
+          if(nextDelivery.source_system==='dfl_site')delete nextDelivery.operational_completion_source;
+        }
 
         if(linkedContactPatch&&(!customer||customer.id!==linkedContactPatch.id||nextDelivery.customer_id!==customer.id))throw Error('Contato não pertence ao cliente vinculado.');
         const contactChanged=updatedData.manual_contact_revision!==undefined&&updatedData.manual_contact_revision!==deliveryToUpdate.manual_contact_revision;
@@ -2626,7 +2633,10 @@ export const useAppStore = create<AppState>()(
         try {
           const batch = writeBatch(db);
           const safeData: Record<string, unknown> = sanitizeForFirebase(dataWithTimestamp);
-          if (isReopening) safeData.completed_at = deleteField();
+          if (isReopening) {
+            safeData.completed_at = deleteField();
+            if(nextDelivery.source_system==='dfl_site')safeData.operational_completion_source=deleteField();
+          }
           batch.update(doc(db, 'deliveries', id), safeData);
           if (updatedCustomerData && customer) {
             batch.update(doc(db, 'customers', customer.id), sanitizeForFirebase(updatedCustomerData));

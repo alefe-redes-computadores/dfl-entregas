@@ -1,0 +1,136 @@
+'use strict';
+const a=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript');
+const DEL=Symbol('delete'),dbRows=new Map(),reads=[];
+const merge=(old,patch)=>{const result={...old};for(const [k,v] of Object.entries(patch)){if(v===DEL)delete result[k];else result[k]=v;}return result;};
+const snapshot=path=>({id:path.split('/').at(-1),ref:ref(path),exists:dbRows.has(path),data:()=>dbRows.get(path)});
+function ref(path){return {path,id:path.split('/').at(-1),get:async()=>snapshot(path),create:async data=>{if(dbRows.has(path))throw Object.assign(Error('exists'),{code:6});dbRows.set(path,data);},set:async(data,opts)=>dbRows.set(path,opts?.merge?merge(dbRows.get(path),data):data)};}
+function query(path,filters=[],orders=[],limit=Infinity,cursor=[]){
+ const obj={doc:id=>ref(path+'/'+id),where:(k,op,v)=>query(path,[...filters,[k,op,v]],orders,limit,cursor),orderBy:(k,d)=>query(path,filters,[...orders,[k,d]],limit,cursor),limit:n=>query(path,filters,orders,n,cursor),startAfter:(...xs)=>query(path,filters,orders,limit,xs),get:async()=>{
+   reads.push({path,filters,orders,limit,cursor});
+   const value=(row,k)=>k==='__name__'?row.id:row.data()[k];
+   let rows=[...dbRows.keys()].filter(p=>p.startsWith(path+'/')&&p.slice(path.length+1).indexOf('/')===-1).map(snapshot);
+   rows=rows.filter(r=>filters.every(([k,op,v])=>op==='=='?value(r,k)===v:op==='>='?value(r,k)>=v:value(r,k)>v));
+   rows.sort((x,y)=>{for(const [k,d] of orders){const l=value(x,k),r=value(y,k);if(l!==r)return (l<r?-1:1)*(d==='desc'?-1:1);}return x.id.localeCompare(y.id);});
+   if(cursor.length)rows=rows.filter(r=>{for(let i=0;i<cursor.length;i++){const v=value(r,orders[i][0]);if(v!==cursor[i])return v>cursor[i];}return false;});
+   rows=rows.slice(0,limit);return {docs:rows,size:rows.length,empty:!rows.length};
+ }};
+ return obj;
+}
+const db={collection:query,runTransaction:async fn=>{
+ const writes=[];let writing=false;
+ const tx={get:async r=>{a(!writing,'read after write');return snapshot(r.path);},update:(r,d)=>{writing=true;writes.push([r.path,d,true]);},set:(r,d,o)=>{writing=true;writes.push([r.path,d,!!o?.merge]);}};
+ const result=await fn(tx);for(const [p,d,m] of writes)dbRows.set(p,m?merge(dbRows.get(p),d):d);return result;
+}};
+const mods={};
+function load(path,key){
+ const source=fs.readFileSync(path,'utf8'),result=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},reportDiagnostics:true});
+ a.equal(result.diagnostics.filter(d=>d.category===ts.DiagnosticCategory.Error).length,0);
+ const mod={exports:{}},req=n=>{
+  if(n==='server-only')return {};
+  if(n==='firebase-admin/firestore')return {FieldPath:{documentId:()=> '__name__'},FieldValue:{delete:()=>DEL}};
+  if(n==='./admin')return {adminDb:db};
+  if(n==='../contracts')return {buildIntegrationEvent:x=>x,buildOutboxRecord:x=>({...x,status:'pending',attempts:0,created_at:x.occurred_at})};
+  if(n==='./reverseConfig')return {assertReverseRelayConfigured:()=>({targetUrl:'https://invalid.example/api',signingSecret:'fixture',timeoutMs:1000,lockMs:60000,maxAttempts:6,batchSize:20})};
+  if(n==='./reverseOutboxRepository')return mods.outbox;
+  return require(n);
+ };
+ new Function('require','module','exports',result.outputText)(req,mod,mod.exports);mods[key]=mod.exports;return mod.exports;
+}
+const rec=load('lib/integration/server/reverseReconciler.ts','rec');
+const outbox=load('lib/integration/server/reverseOutboxRepository.ts','outbox');
+const relay=load('lib/integration/server/reverseRelay.ts','relay');
+const now=new Date(Date.now()-5000).toISOString(),old=new Date(Date.now()-3*3600000).toISOString();
+const base={source_system:'dfl_site',external_order_id:'site_fixture',fulfillment_mode:'delivery',route_id:'',site_order_status:'Em Produção'};
+const put=(id,data)=>dbRows.set('deliveries/'+id,{...base,...data,external_order_id:'site_'+id});
+const row=id=>dbRows.get('deliveries/'+id);
+const records=()=>[...dbRows.entries()].filter(([k])=>k.startsWith('integration_outbox/')).map(([k,v])=>v);
+(async()=>{
+ put('fresh',{completed:true,completed_at:now,site_completion_sync_pending:true,operational_completion_source:'dfl_entregas',route_id:'not-read-for-terminal'});
+ put('historical',{completed:true,completed_at:old});
+ put('site_origin',{completed:true,completed_at:now,operational_completion_source:'dfl_site'});
+ put('cancelled',{completed:true,completed_at:now,site_order_status:'Cancelado'});
+ put('kitchen',{completed:false,preparation_started_at:old,preparation_ready_at:now});
+ const r=await rec.reconcileReverseTrackingOutbox({tracking:true,recovery:false,analytics:false});
+ a.equal(r.terminalEventIds.length,2);
+ a.equal(r.terminalPendingRead,1);
+ a.equal(r.terminalLegacyRead,4);
+ a.equal(r.routesRead,0);
+ const complete=records().filter(x=>x.event_type==='delivery.completed');
+ a.equal(complete.length,2);
+ const fresh=complete.find(x=>x.entity_id==='fresh'),historical=complete.find(x=>x.entity_id==='historical');
+ a.equal(fresh.payload.recoveryReplay,undefined);
+ a.equal(historical.payload.recoveryReplay,true);
+ a.equal(records().filter(x=>x.event_type==='delivery.kitchen_preparing').length,1);
+ a.equal(records().filter(x=>x.event_type==='delivery.kitchen_ready').length,1);
+ a(dbRows.get('integration_checkpoints/reverse_terminal_r18').completed_at);
+ a.equal(reads.filter(x=>x.path==='deliveries').every(x=>x.limit<=40),true);
+ const r2=await rec.reconcileReverseTrackingOutbox({tracking:true,recovery:false,analytics:false});
+ a.equal(r2.terminalEventIds[0],fresh.event_id);a.equal(r2.terminalLegacyRead,0);
+ const ready=records().find(x=>x.event_type==='delivery.kitchen_ready');
+ a.equal((await outbox.claimReverseOutboxByEventId({eventId:ready.event_id,workerId:'test',lockMs:60000})).kind,'claimed');
+ let allow=false,calls=0;
+ const original=global.fetch;
+ global.fetch=async()=>{calls++;return new Response(JSON.stringify({ok:true,accepted:true,terminal_confirmed:allow}),{status:201,headers:{'content-type':'application/json'}});};
+ try{
+  const bad=await relay.drainReverseIntegrationEventIds([fresh.event_id]);a.equal(bad.ok,false);a.equal(row('fresh').site_completion_sync_pending,true);
+  allow=true;
+  const automatic=await relay.drainReverseIntegrationEventIds([fresh.event_id],{respectBackoff:true,recoverTerminalObligation:true});
+  a.equal(automatic.ok,false);a.equal(calls,1,'automatic lane must respect backoff');
+  a.equal(row('fresh').site_completion_sync_pending,true);
+  const good=await relay.drainReverseIntegrationEventIds([fresh.event_id]);a.equal(good.ok,true);a.equal(row('fresh').site_completion_sync_pending,false);
+  const dup=await relay.drainReverseIntegrationEventIds([fresh.event_id]);a.equal(dup.alreadySent,1);a.equal(calls,2);
+  a.equal((await relay.drainReverseIntegrationEventIds([historical.event_id])).ok,true);
+ }finally{global.fetch=original;}
+ put('newer',{completed:true,completed_at:now,site_completion_sync_pending:true,operational_completion_source:'dfl_entregas'});
+ const direct=await rec.reconcileReverseTrackingOutbox({tracking:true,recovery:false,analytics:false,deliveryId:'newer'});
+ const terminal=direct.eventIds.find(x=>x.includes('delivery.completed'));
+ const claim=await outbox.claimReverseOutboxByEventId({eventId:terminal,workerId:'test-newer',lockMs:60000});
+ a.equal(claim.kind,'claimed');dbRows.set('deliveries/newer',{...row('newer'),completed_at:new Date().toISOString()});
+ a.equal(await outbox.markReverseOutboxSent(claim.item.refId,claim.item),true);
+ a.equal(row('newer').site_completion_sync_pending,true,'old ACK cannot clear new obligation');
+ for(const [id,startedAt,historical] of [['fresh_route',now,false],['old_route',old,true]]){
+  dbRows.set('routes/'+id,{status:'aberta',started_at:startedAt});
+  put(id,{completed:false,route_id:id});
+  const result=await rec.reconcileReverseTrackingOutbox({tracking:true,recovery:false,analytics:false,routeId:id});
+  const dispatch=records().find(x=>x.entity_id===id&&x.event_type==='delivery.out_for_delivery');
+  a(dispatch.event_id.includes('__dispatch-r18-'));a.equal(Boolean(dispatch.payload.recoveryReplay),historical);
+  a(result.eventIds.includes(dispatch.event_id));
+  const again=await rec.reconcileReverseTrackingOutbox({tracking:true,recovery:false,analytics:false,routeId:id});a(again.eventIds.includes(dispatch.event_id));
+ }
+ // Real route movement: the prior stop completion advances next_stop,
+ // not the immutable dispatch timestamp or the next delivery's old clock.
+ dbRows.set('routes/next_clock',{status:'aberta',started_at:old});
+ put('stop_a',{completed:true,completed_at:now,route_id:'next_clock',order_index:1,operational_completion_source:'dfl_entregas'});
+ put('stop_b',{completed:false,route_id:'next_clock',order_index:2,updated_at:old});
+ put('stop_c',{completed:false,route_id:'next_clock',order_index:3,updated_at:old});
+ await rec.reconcileReverseTrackingOutbox({tracking:true,recovery:false,analytics:false,routeId:'next_clock'});
+ const next=records().find(x=>x.entity_id==='stop_b'&&x.event_type==='delivery.next_stop');
+ const position=records().find(x=>x.entity_id==='stop_c'&&x.event_type==='delivery.position_changed');
+ const dispatch=records().find(x=>x.entity_id==='stop_b'&&x.event_type==='delivery.out_for_delivery');
+ a.equal(next.occurred_at,now);a.equal(next.payload.previousStopCompleted,true);
+ a.equal(position.occurred_at,now);a.equal(dispatch.occurred_at,old);
+ // An exhausted terminal obligation is not abandoned, but the worker must
+ // respect cooldown, exact physical proof, and the scope of the recovery.
+ const recoveryOptions={workerId:'terminal-recovery',lockMs:60000,recoverTerminalObligation:true};
+ const exhaustedAt=new Date(Date.now()-61*60000).toISOString();
+ const exhausted={...fresh,status:'dead_letter',attempts:6,updated_at:exhaustedAt};
+ const deadId=fresh.event_id,deadPath='integration_outbox/'+encodeURIComponent(deadId);
+ dbRows.set(deadPath,exhausted);
+ dbRows.set('deliveries/fresh',{...row('fresh'),site_completion_sync_pending:true});
+ a.equal((await outbox.claimReverseOutboxByEventId({...recoveryOptions,eventId:deadId})).kind,'claimed');
+ dbRows.set(deadPath,{...exhausted,updated_at:now});
+ a.equal((await outbox.claimReverseOutboxByEventId({...recoveryOptions,eventId:deadId})).kind,'not_claimed');
+ dbRows.set(deadPath,exhausted);
+ dbRows.set('deliveries/fresh',{...row('fresh'),completed_at:new Date().toISOString()});
+ a.equal((await outbox.claimReverseOutboxByEventId({...recoveryOptions,eventId:deadId})).kind,'not_claimed');
+ dbRows.set('deliveries/fresh',{...row('fresh'),completed_at:now,site_order_status:'Cancelado'});
+ a.equal((await outbox.claimReverseOutboxByEventId({...recoveryOptions,eventId:deadId})).kind,'not_claimed');
+ dbRows.set('deliveries/fresh',{...row('fresh'),site_order_status:'Em Produção',operational_completion_source:'dfl_site'});
+ a.equal((await outbox.claimReverseOutboxByEventId({...recoveryOptions,eventId:deadId})).kind,'not_claimed');
+ dbRows.set(deadPath,{...exhausted,payload:{...exhausted.payload,recoveryReplay:true}});
+ dbRows.set('deliveries/fresh',{...row('fresh'),operational_completion_source:'dfl_entregas'});
+ a.equal((await outbox.claimReverseOutboxByEventId({...recoveryOptions,eventId:deadId})).kind,'not_claimed');
+ dbRows.set(deadPath,{...exhausted,status:'failed',next_attempt_at:new Date(Date.now()+60000).toISOString()});
+ a.equal((await outbox.claimReverseOutboxByEventId({...recoveryOptions,eventId:deadId})).kind,'not_claimed');
+ console.log('R18 ENTREGAS — actual reconciler, stable completion IDs, kitchen allowlist, bounded cursor, strict ACK, durable pending and scoped dead-letter recovery OK');
+})().catch(e=>{console.error(e);process.exitCode=1});

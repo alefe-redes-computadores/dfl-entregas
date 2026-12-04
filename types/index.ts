@@ -492,6 +492,8 @@ export interface Delivery {
   operational_dismissal_source?: 'manual';
   operational_completion_source?: 'dfl_site' | 'dfl_entregas';
   operational_completion_pending_route?: boolean;
+  /** R18: durable obligation, cleared only by authenticated terminal ACK. */
+  site_completion_sync_pending?: boolean;
   /** Reserva de planejamento; nunca indica saida nem vinculo operacional. */
   planned_route_id?: string | null;
   planned_route_at?: string | null;
