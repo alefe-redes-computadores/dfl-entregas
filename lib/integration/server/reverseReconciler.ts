@@ -456,8 +456,13 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
           ? { identity, recoveryProtocol: 'status-v17.4' }
           : identity,
       );
+      // New deterministic dispatch identity repairs a previously acknowledged
+      // but commercially deferred snapshot. Old dispatches are status-only.
+      const dispatchAt=type==='delivery.out_for_delivery' ? eventOccurredAt(type,item.data,route,routeItems) : '';
+      const dispatchHistorical=Boolean(dispatchAt) && Date.now()-Date.parse(dispatchAt)>30*60_000;
       const prefix=isStatusRecoveryEvent?'recovery-v17-4-':type==='delivery.completed'
-        ? recoveryReplay?'terminal-r18-recovery-':'terminal-r18-' : 'snapshot-';
+        ? recoveryReplay?'terminal-r18-recovery-':'terminal-r18-' :
+          type==='delivery.out_for_delivery'?'dispatch-r18-':'snapshot-';
       const eventId =
         `evt-v1__${type}__${encodeURIComponent(item.id)}__${prefix}${fingerprint}`;
       if(type==='delivery.completed' && terminalOnlyIds.has(item.id) && !isStatusRecoveryEvent)terminalEventIds.push(eventId);
@@ -469,9 +474,10 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
       candidates.push({
         eventId,
         event: buildIntegrationEvent({
-          event_id: eventId, event_type: type, occurred_at: eventOccurredAt(type, item.data, route, routeItems),
+          event_id: eventId, event_type: type, occurred_at: dispatchAt || eventOccurredAt(type, item.data, route, routeItems),
           source_system: 'dfl_entregas', entity_type: 'delivery', entity_id: item.id,
-          correlation_id: str(item.data.external_order_id), payload,
+          correlation_id: str(item.data.external_order_id),
+          payload:dispatchHistorical ? {...payload,recoveryReplay:true} : payload,
         }),
       });
     }
