@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useMemo, useState } from 'react';
+import { Suspense, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Bike,
@@ -17,7 +17,8 @@ import {
 import { toast } from '@/lib/operational-toast';
 
 import { useAppStore } from '@/store/useAppStore';
-import type { OperationalExpenseType } from '@/types';
+import type { OperationalExpense, OperationalExpenseType } from '@/types';
+import { isSuperadminUid } from '@/lib/access/roles';
 import { PremiumChoicePicker } from '@/components/ui/PremiumChoicePicker';
 import { PremiumDateTimeField } from '@/components/ui/PremiumTemporalFields';
 
@@ -86,8 +87,7 @@ function Content() {
   }
 
   if (expense.source_id?.startsWith('purchase-freight:')) {
-    const purchaseId=expense.source_id.slice('purchase-freight:'.length);
-    return <div className="dfl-page"><button type="button" onClick={()=>router.replace('/despesas')} className="dfl-icon-button" aria-label="Voltar"><ChevronLeft size={20}/></button><section className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4"><h1 className="text-base font-black text-zinc-100">Frete vinculado à compra</h1><p className="mt-2 text-sm text-zinc-300">{expense.description} · {expense.amount.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</p><p className="mt-2 text-xs text-zinc-400">Lançamento protegido contra alteração isolada e dupla contagem.</p><button type="button" onClick={()=>router.push(`/abastecimentos/detalhes?id=${encodeURIComponent(purchaseId)}`)} className="mt-4 min-h-11 w-full rounded-xl bg-zinc-800 text-xs font-black text-sky-300">Abrir compra de origem</button></section></div>;
+    return <LinkedUberExpenseEditor key={expense.id} expense={expense}/>;
   }
 
   if (expense.source_kind === 'motoboy_settlement') {
@@ -250,6 +250,46 @@ function Content() {
       </button>
     </div>
   );
+}
+
+function LinkedUberExpenseEditor({expense}:{expense:OperationalExpense}){
+  const router=useRouter();
+  const purchaseId=expense.source_id!.slice('purchase-freight:'.length);
+  const supply=useAppStore(state=>state.stockSupplies.find(item=>item.id===purchaseId));
+  const user=useAppStore(state=>state.user);
+  const correct=useAppStore(state=>state.correctLinkedUberExpense);
+  const expected=useRef(expense.updated_at);
+  const lock=useRef(false);
+  const [amount,setAmount]=useState(expense.amount.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:false}));
+  const [reason,setReason]=useState('');
+  const [saving,setSaving]=useState(false);
+  const currency=(n:number)=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+  const numeric=Number(amount.replace(/\./g,'').replace(',','.'));
+  const stale=expected.current!==expense.updated_at;
+  const eligible=Boolean(user&&isSuperadminUid(user.uid)&&supply?.freight_kind==='uber'&&supply.freight_posted_at&&supply.freight_posting_id===expense.id);
+  const submit=async()=>{
+    if(lock.current||!eligible||stale)return;
+    if(!Number.isFinite(numeric)||numeric<=0||Math.abs(numeric-Math.round(numeric*100)/100)>1e-8||reason.trim().length<3){toast.error('Informe o valor e o motivo da correção.');return;}
+    lock.current=true;setSaving(true);
+    try{await correct(expense.id,{expectedUpdatedAt:expected.current,amount:numeric,reason});toast.success('Frete corrigido na compra e na despesa.');router.replace('/despesas');}
+    catch(error){toast.error('Não foi possível corrigir o frete.',{description:error instanceof Error?error.message:undefined});}
+    finally{lock.current=false;setSaving(false);}
+  };
+  return <div className="dfl-page">
+    <header className="flex items-center gap-3"><button type="button" onClick={()=>router.replace('/despesas')} className="dfl-icon-button" aria-label="Voltar"><ChevronLeft size={20}/></button><div><p className="text-[10px] font-black uppercase tracking-[.18em] text-violet-400">Ajuste auditável</p><h1 className="font-heading text-xl font-black text-zinc-100">Frete vinculado à compra</h1></div></header>
+    <section className="rounded-[24px] border border-violet-500/25 bg-zinc-900/55 p-4">
+      <p className="text-sm font-bold text-zinc-200">{expense.description}</p><p className="mt-1 text-2xl font-black text-zinc-100">{currency(expense.amount)}</p><p className="mt-2 text-xs leading-relaxed text-zinc-400">O valor da corrida e o total da compra são corrigidos juntos. Itens, estoque, data e identidade do lançamento permanecem intactos.</p>
+      <button type="button" onClick={()=>router.push(`/abastecimentos/detalhes?id=${encodeURIComponent(purchaseId)}`)} className="mt-3 min-h-11 w-full rounded-xl border border-zinc-800 text-xs font-black text-sky-300">Abrir compra de origem</button>
+    </section>
+    {stale&&<p role="alert" className="rounded-xl border border-amber-500/30 p-3 text-xs text-amber-300">O lançamento mudou em outro aparelho. Volte à lista e reabra para corrigir a versão atual.</p>}
+    {!eligible?<p className="rounded-xl border border-zinc-800 p-3 text-xs text-zinc-400">Correção indisponível: confirme o vínculo da compra e as permissões do proprietário.</p>:<section className="space-y-4 rounded-[24px] border border-zinc-800 bg-zinc-900/35 p-4">
+      <Field label="Novo valor da corrida"><input aria-label="Novo valor da corrida" value={amount} inputMode="decimal" onChange={e=>setAmount(e.target.value.replace(/[^\d.,]/g,''))} className="dfl-search px-3.5"/></Field>
+      <Field label="Motivo da correção"><textarea aria-label="Motivo da correção" value={reason} maxLength={300} onChange={e=>setReason(e.target.value)} rows={3} placeholder="Ex.: valor final do recibo do Uber" className="w-full resize-none rounded-[16px] border border-zinc-800 bg-zinc-950/55 p-3 text-sm text-zinc-100 outline-none focus:border-violet-500/50"/></Field>
+      {supply&&Number.isFinite(numeric)&&numeric>0&&<div className="rounded-xl bg-zinc-950/70 p-3 text-xs text-zinc-300">Total da compra após correção: <b>{currency(supply.total_amount-expense.amount+numeric)}</b></div>}
+      <button type="button" onClick={()=>void submit()} disabled={saving||stale||!Number.isFinite(numeric)||numeric<=0||Math.round(numeric*100)===Math.round(expense.amount*100)||reason.trim().length<3} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-violet-500 text-sm font-black text-white disabled:opacity-40"><Save size={17}/>{saving?'Corrigindo…':'Salvar correção'}</button>
+    </section>}
+    {!!expense.freight_corrections?.length&&<details className="rounded-2xl border border-zinc-800 p-3"><summary className="cursor-pointer text-xs font-black text-zinc-300">Histórico de correções · {expense.freight_corrections.length}</summary><div className="mt-3 space-y-2">{[...expense.freight_corrections].reverse().map((item,i)=><article key={item.at+'-'+i} className="rounded-xl bg-zinc-900/60 p-3 text-xs text-zinc-400"><p className="font-bold text-zinc-200">{currency(item.previous_amount)} → {currency(item.next_amount)}</p><p className="mt-1 break-words">{item.reason}</p><p className="mt-1 text-[10px]">{new Date(item.at).toLocaleString('pt-BR')} · {item.actor_name||'Proprietário'}</p></article>)}</div></details>}
+  </div>;
 }
 
 function Field({

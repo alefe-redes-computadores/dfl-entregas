@@ -614,7 +614,7 @@ export default function HomePage() {
           </div>
         </div>
       </section>
-      ) : (
+      ) : pickupRows.length===0 ? (
         <section className="rounded-[20px] border border-zinc-800/80 bg-zinc-900/30 px-4 py-3">
           <div className="flex items-center gap-3">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-zinc-900 text-zinc-600">
@@ -628,7 +628,7 @@ export default function HomePage() {
             </div>
           </div>
         </section>
-      )}
+      ) : null}
 
       <section aria-label="Ferramentas de consulta" className="rounded-[18px] border border-zinc-700/70 bg-zinc-900/50 p-1.5">
         <button type="button" aria-expanded={homeToolsOpen} aria-controls="dfl-home-tools"

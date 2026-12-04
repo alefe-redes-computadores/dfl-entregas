@@ -31,7 +31,8 @@ const moneyValue = (value: string): string => {
 
 /** Um pedido por texto. Múltiplos IDs comerciais diferentes são recusados. */
 export function parseKeetaOrdersText(raw: string): ParsedIfoodOrder[] {
-  const lines = String(raw || '').slice(0, 16000).split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  if(!raw||raw.length>16000)return [];
+  const lines = String(raw).split(/\r?\n/).map(line => line.trim()).filter(Boolean);
   if (!lines.length) return [];
   const result = emptyKeetaOrder();
   const labelledIds = lines.map(line => line.match(orderLabel)?.[1] || '').filter(Boolean);
@@ -50,7 +51,11 @@ export function parseKeetaOrdersText(raw: string): ParsedIfoodOrder[] {
   if (/\bpix\b/i.test(payment)) result.paymentMethod = 'pix';
   else if (/\bcart[aã]o|cr[eé]dito|d[eé]bito\b/i.test(payment)) result.paymentMethod = 'cartao';
   else if (/\bdinheiro\b/i.test(payment)) result.paymentMethod = 'dinheiro';
-  result.isPaid = lines.some(line => /\b(?:pago\s+no\s+app|pagamento\s+aprovado|pago\s+online|j[aá]\s+pago|pr[eé]-?pago)\b/i.test(line));
+  const paymentEvidence=lines.filter(line=>! /^(?:obs|nota|cliente|nome|endere[cç]o|rua)\b/i.test(line));
+  const negative=paymentEvidence.some(line=>/\b(?:n[aã]o\s+(?:est[aá]\s+)?pag[oa]|pagamento\s+(?:pendente|recusado|n[aã]o\s+aprovado)|a\s+pagar|cobrar\s+na\s+entrega)\b/i.test(line));
+  const positive=paymentEvidence.some(line=>/\b(?:pago\s+no\s+app|pagamento\s+aprovado|pago\s+online|j[aá]\s+pago|pr[eé]-?pago)\b/i.test(line));
+  result.isPaid = positive&&!negative;
+  if(negative&&positive)result.paymentReview=true;
 
   const drinks: string[] = [];
   const observations: string[] = [];

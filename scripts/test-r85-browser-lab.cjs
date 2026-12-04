@@ -43,6 +43,16 @@ export function AuthGuard({children}:{children:React.ReactNode}){
      motoboys:[...state.motoboys,{id:'fixture-collector',name:'Coletor Laboratório',active:true,settlement_required:true,payment_rule:{type:'fixed',fixed_amount:100}}]
    }));
  }
+ if(window.sessionStorage.getItem('r85:collection-home')==='1'){
+   useAppStore.setState(state=>({
+     routes:[],deliveries:[],
+     stockSuppliers:state.stockSuppliers.map(s=>s.id==='fixture-bakery'?{...s,address:'Rua Laboratório, 1',maps_link:'https://www.google.com/maps?q=-18.123,-46.123'}:s),
+     stockSupplies:[
+       {id:'home-collection',supplier_id:'fixture-bakery',supplier:'Padaria Laboratório',status:'solicitado',occurred_at:now,created_at:now,updated_at:now,items:[],products_amount:0,transport_amount:7,total_amount:7,freight_kind:'motoboy',freight_motoboy_id:'fixture-driver',freight_motoboy_name:'Entregador Laboratório'},
+       {id:'home-collection-done',supplier_id:'fixture-bakery',supplier:'Coleta concluída teste',status:'recebido',occurred_at:now,created_at:now,updated_at:now,items:[],products_amount:0,transport_amount:8,total_amount:8,freight_kind:'motoboy',freight_motoboy_id:'fixture-driver',freight_motoboy_name:'Entregador Laboratório',freight_posted_at:now}
+     ]
+   }));
+ }
  setReady(true);
  },[]);
  return ready?<>{children}</>:<p>Fixture isolada</p>;
@@ -469,6 +479,25 @@ try{
   await page.waitForURL(u=>u.pathname==='/motoboys/acerto'&&u.searchParams.get('id')==='fixture-collector');
   await page.getByText('Coletas pendentes · 1',{exact:true}).waitFor();
   await page.screenshot({path:path.join(artifacts,'collection-settlement-guard-'+width+'.png'),fullPage:true});
+  // Collection-only Home: no false commercial empty state, one manual dispatch action,
+  // completed collections collapsed and no second financial write.
+  await page.evaluate(()=>{sessionStorage.removeItem('r85:collection-fixture');sessionStorage.setItem('r85:collection-home','1');});
+  await page.goto(base+'/',{waitUntil:'domcontentloaded',timeout:120000});
+  const collectionRegion=page.getByRole('region',{name:'Rotas de coleta'});
+  await collectionRegion.getByRole('button',{name:'Enviar ao motoboy',exact:true}).waitFor();
+  assert.equal(await page.getByText('Sem movimento neste período',{exact:true}).count(),0);
+  assert.equal(await collectionRegion.getByText('Coleta concluída teste',{exact:true}).isVisible(),false);
+  await collectionRegion.locator('summary').click();
+  await collectionRegion.getByText('Coleta concluída teste',{exact:true}).waitFor();
+  assert.equal(await collectionRegion.getByRole('button',{name:'Enviar ao motoboy',exact:true}).count(),1);
+  await collectionRegion.locator('summary').click();
+  await page.evaluate(()=>{Object.defineProperty(navigator,'share',{configurable:true,value:async data=>{window.__r85CollectionShare=data.text;}});});
+  await collectionRegion.getByRole('button',{name:'Enviar ao motoboy',exact:true}).click();
+  await page.waitForFunction(()=>typeof window.__r85CollectionShare==='string');
+  const order=await page.evaluate(()=>window.__r85CollectionShare);
+  assert.match(order,/ORDEM DE COLETA/);assert.match(order,/Padaria Laboratório/);assert.match(order,/7,00/);assert.match(order,/-18\.123/);
+  await page.screenshot({path:path.join(artifacts,'experience-collection-'+width+'.png'),fullPage:true});
+  await page.evaluate(()=>sessionStorage.removeItem('r85:collection-home'));
   // Safe-area regression: inject measured-style nonzero insets, without pretending Chromium is Android hardware.
   const safePage=await ctx.newPage();
   try{
@@ -503,7 +532,26 @@ try{
     assert.equal(focused.nav,null,'focused form has no global navigation');
     assert.equal(focused.main,52,'focused form reserves only inset and 24px');
     assert.equal(await safePage.locator('[data-dfl-r78-form="new"]').evaluate(el=>getComputedStyle(el).paddingBottom),'0px','focused form does not duplicate bottom padding');
+    await safePage.evaluate(()=>{sessionStorage.setItem('dfl:r78:scroll:/entregas/nova','1800');sessionStorage.setItem('dfl:r85:departure-scroll:/entregas/nova','1800');});
+    await safePage.goto(base+'/entregas/nova',{waitUntil:'domcontentloaded',timeout:120000});
+    await safePage.getByRole('heading',{name:'Cadastrar pedido'}).waitFor();
+    await safePage.waitForFunction(()=>window.scrollY<4&&sessionStorage.getItem('dfl:r78:scroll:/entregas/nova')===null);
+    const parserInput=safePage.locator('[data-dfl-parser-input]');
+    await parserInput.fill('2255 75400962\nCliente: Maria\nRua Teste, 1\nDinheiro R$ 47,00');
+    await parserInput.focus();
     await safePage.setViewportSize({width,height:480});
+    await safePage.waitForFunction(()=>document.documentElement.dataset.dflKeyboard==='open');
+    await safePage.waitForFunction(()=>{const el=document.querySelector('[data-dfl-parser-input]');const r=el.getBoundingClientRect();return r.top>=-2&&r.bottom<=window.innerHeight+2;});
+    await parserInput.blur();
+    await safePage.waitForFunction(()=>document.documentElement.dataset.dflKeyboard==='closed');
+    // Premium host: cancellation and overlapping request must not consent.
+    await safePage.evaluate(()=>{window.__closureConfirm=[];const send=(title)=>window.dispatchEvent(new CustomEvent('dfl:operation-confirmation',{cancelable:true,detail:{title,description:'Confirmação sintética',confirmLabel:'Confirmar teste',resolve:result=>window.__closureConfirm.push([title,result])}}));send('Teste modal');send('Teste sobreposto');});
+    const confirmDialog=safePage.getByRole('alertdialog',{name:'Teste modal'});await confirmDialog.waitFor();
+    await confirmDialog.getByRole('button',{name:'Cancelar',exact:true}).click();
+    assert.deepEqual(await safePage.evaluate(()=>window.__closureConfirm),[['Teste sobreposto',null],['Teste modal',null]]);
+    await safePage.evaluate(()=>window.dispatchEvent(new CustomEvent('dfl:operation-confirmation',{cancelable:true,detail:{title:'Teste aceite',description:'Ação de laboratório',confirmLabel:'Confirmar teste',resolve:result=>window.__closureConfirm.push(['Teste aceite',result])}})));
+    await safePage.getByRole('alertdialog',{name:'Teste aceite'}).getByRole('button',{name:'Confirmar teste'}).click();
+    assert.deepEqual(await safePage.evaluate(()=>window.__closureConfirm.at(-1)),['Teste aceite','confirmed']);
     const submit=safePage.locator('form button[type=submit]').last();
     await submit.scrollIntoViewIfNeeded();
     assert(await submit.isVisible(),'save remains visible on reduced viewport');

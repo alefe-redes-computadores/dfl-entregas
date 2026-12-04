@@ -50,6 +50,10 @@ const expandedActivity = `public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        // Resize the WebView when Android exposes the IME inset; the web
+        // visualViewport policy handles overlay mode without a second owner.
+        getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+
         WindowCompat.setDecorFitsSystemWindows(
             getWindow(),
             false
@@ -87,6 +91,7 @@ const result = fs.readFileSync(activityPath, 'utf8');
 
 const required = [
   'WindowCompat.setDecorFitsSystemWindows',
+  'SOFT_INPUT_ADJUST_RESIZE',
   'setStatusBarColor',
   'Color.TRANSPARENT',
   'setNavigationBarColor',

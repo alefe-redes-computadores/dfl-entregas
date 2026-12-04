@@ -10,6 +10,7 @@ import {
   Smartphone, Store, Globe2, Bike, UtensilsCrossed, Layers3, ArrowUp, ArrowDown, MapPin, ChevronDown, ShieldCheck, X, Maximize2, Minimize2, Navigation, MessageCircle, AlertTriangle, Copy, Crown, Map as MapIcon, CheckSquare, Trash2, LoaderCircle, Pin, PinOff
 } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
+import { confirmOperationalAction, requestOperationalConfirmation } from '@/lib/operation/operational-confirmation';
 import clsx from 'clsx';
 import type { Delivery, Customer, Route } from '@/types';
 import { copyDeliveryToClipboard } from '@/lib/whatsapp';
@@ -329,7 +330,9 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
       toast.info('Confira o pedido: o pagamento já foi registrado ou a entrega ainda está pendente.');
       return;
     }
-    if (!window.confirm(`Você CONFIRMA que recebeu o pagamento de ${current.customer_name || 'este pedido'}?\n\nA entrega já foi concluída. Esta ação registra a quitação financeira.`)) return;
+    if (!await confirmOperationalAction({title:'Confirmar recebimento',description:`Você recebeu o pagamento de ${current.customer_name || 'este pedido'}?\nA entrega já foi concluída. Esta ação registra a quitação financeira.`,confirmLabel:'Confirmar pagamento'})) return;
+    const latest=useAppStore.getState().deliveries.find(item=>item.id===current.id);
+    if(paymentReceiptLock.current||!latest?.completed||latest.updated_at!==current.updated_at||deriveDeliveryPaymentState(latest)==='paid'){toast.warning('O pedido mudou. Confira os dados antes de confirmar.');return;}
     paymentReceiptLock.current = true;
     setPaymentReceiptBusy(true);
     const feedbackId = `dfl-confirmar-pagamento:${delivery.id}`;
@@ -465,17 +468,10 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
   const handleDismissFromOperation = async () => {
     if (!canDismissFromOperation) return;
 
-    const reason = window.prompt(
-      'Motivo para remover este pedido da operação:',
-      'Pedido encerrado fora da operação',
-    )?.trim();
-
+    const reason = await requestOperationalConfirmation({title:'Remover da operação',description:'O histórico comercial será preservado. Este pedido NÃO será marcado como entregue.',confirmLabel:'Remover da fila',danger:true,reason:{label:'Motivo',initial:'Pedido encerrado fora da operação'}});
     if (!reason) return;
-
-    const confirmed = window.confirm(
-      'Remover este pedido da fila operacional? O histórico comercial será preservado e ele NÃO será marcado como entregue.',
-    );
-    if (!confirmed) return;
+    const latest=useAppStore.getState().deliveries.find(item=>item.id===delivery.id);
+    if(!latest||latest.completed||latest.route_id||latest.operational_dismissed_at||latest.updated_at!==delivery.updated_at){toast.warning('O pedido mudou. Confira a fila atual.');return;}
 
     try {
       await updateDelivery(delivery.id, {
@@ -657,7 +653,10 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
     const prior = [...(target.delivery_attempts || [])].sort((a,b)=>b.at.localeCompare(a.at))[0];
     if (!prior) { toast.error('Registre uma tentativa anterior primeiro.'); return; }
     if (target.redelivery_visits?.some(item => item.attempt_id === prior.id)) { toast.info('Este retorno já foi confirmado.'); return; }
-    if (!window.confirm('Houve uma NOVA visita física a este destino após a tentativa? Este registro não gera pagamento automático.')) return;
+    if (!await confirmOperationalAction({title:'Confirmar retorno físico',description:'Houve uma NOVA visita física a este destino após a tentativa? Este registro não gera pagamento automático.',confirmLabel:'Registrar retorno'})) return;
+    const latest=useAppStore.getState().deliveries.find(item=>item.id===target.id);
+    const latestRoute=useAppStore.getState().routes.find(item=>item.id===route.id);
+    if(attemptBusyRef.current||!latest||latest.completed||latest.updated_at!==target.updated_at||latest.route_id!==route.id||!latestRoute||latestRoute.status!=='aberta'||!routeStartedAt(latestRoute)||latest.redelivery_visits?.some(item=>item.attempt_id===prior.id)){toast.warning('A operação mudou. Confira o pedido antes de registrar o retorno.');return;}
     attemptBusyRef.current = true;
     setAttemptBusy(true);
     try {

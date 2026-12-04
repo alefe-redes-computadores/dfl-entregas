@@ -21,12 +21,12 @@ ok(mode.includes("external_delivery") && !mode.includes("getFulfillmentMode(deli
 ok(parser.includes('orderId: labelled') && parser.includes("ifoodId: ''") && parser.includes("confirmationCode: ''"), 'pedido de seis dígitos não herda ID ou código iFood');
 ok(inbox.includes("return 'food99'") && inbox.includes("source !== 'food99'"), 'Caixa reconhece 99Food sem exigir endereço de rota');
 ok(
-  inboxPage.includes("chosenSource === 'food99'") &&
+  read('lib/operation/marketplace-text-parser.ts').includes("origin==='food99'") &&
   inboxPage.includes("importSource === 'auto'") &&
-  inboxPage.includes('parsedBase.map((order) => normalizeFood99Order(raw, order))') &&
+  read('lib/operation/marketplace-text-parser.ts').includes('normalizeFood99Order(input,parsed[0])') &&
   inboxPage.includes("['food99','99Food']") &&
   inboxPage.includes('createInboxDraft(') &&
-  inboxPage.indexOf('normalizeFood99Order(raw, order)') < inboxPage.indexOf('createInboxDraft('),
+  inboxPage.indexOf('parseMarketplaceOrders(chosenSource,raw') < inboxPage.indexOf('createInboxDraft('),
   'Caixa reconhece 99Food, normaliza antes do rascunho e preserva seleção da origem');
 ok(create.includes("marketplaceModes?.food99 === 'dfl'") && create.includes("'external_delivery'") && create.includes("logistics_provider:fulfillmentMode==='delivery'?'dfl'"), 'cadastro não cria rota ou motoboy para entrega 99');
 ok(create.includes("!/^\\d{6}$/.test(orderId)") && edit.includes("!/^\\d{6}$/.test(orderId)"), 'criação e edição validam os seis dígitos');

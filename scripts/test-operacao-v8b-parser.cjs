@@ -53,7 +53,7 @@ ok(
 
 ok(
   'parser textual continua como fallback',
-  nova.includes(': parseIfoodOrdersText')
+  nova.includes(': parseMarketplaceOrders(origin,magicText') && fs.readFileSync('lib/operation/marketplace-text-parser.ts','utf8').includes("if(origin==='ifood')return parseIfoodOrdersText")
 );
 
 if (bad) {

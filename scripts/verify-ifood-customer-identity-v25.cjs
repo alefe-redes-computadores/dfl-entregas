@@ -3,10 +3,10 @@ const fs = require('fs');
 const page = fs.readFileSync('app/entregas/nova/page.tsx', 'utf8');
 
 const checks = [
-  ['rascunho preserva endereço individual', 'address:item.address||parsed.address'],
+  ['rascunho preserva endereço individual', 'address:item.address,phone:item.phone'],
   ['rascunho preserva telefone individual', "phone:item.phone||''"],
   ['rascunho preserva Maps individual', "mapsLink:item.mapsLink||''"],
-  ['salvamento normaliza endereço de cada pedido', "canonicalizeOperationalAddress(draft.address||streetAddress)"],
+  ['salvamento normaliza endereço de cada pedido', "canonicalizeOperationalAddress(draft.address)"],
   ['cliente recebe endereço do próprio pedido', "address:fulfillmentMode==='delivery'?draftAddress:undefined"],
   ['entrega recebe endereço do próprio pedido', "address_string:fulfillmentMode==='delivery'?draftAddress:''"],
   ['endereços diferentes não são agrupados à força', 'const shouldGroupStop = Boolean(stopSource);'],
@@ -23,5 +23,6 @@ for (const [label, needle] of checks) {
   }
 }
 
+if(page.includes('address:item.address||parsed.address')||page.includes('draft.address||streetAddress')||page.includes('draft.customerName.trim()||customerName.trim()')){console.error('Contaminacao de identidade entre pedidos');failed=true;}
 if (failed) process.exit(1);
 console.log('\nV25 IDENTIDADE IFOOD: CONTRATOS OK');

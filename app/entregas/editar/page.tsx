@@ -431,6 +431,9 @@ const [routeId, setRouteId] = useState('');
     const parsed = parseMarketplaceText(origin, magicText);
     if (!parsed) {toast.warning('Não foi possível identificar este texto com segurança. Confira a origem e cole um pedido por vez.');return;}
     const identified: string[] = [];
+    if((orderId.trim()&&parsed.orderId&&orderId.trim()!==parsed.orderId)||(origin==='ifood'&&ifoodId.trim()&&parsed.ifoodId&&ifoodId.trim()!==parsed.ifoodId)){toast.warning('O texto pertence a outro pedido. Confira os números antes de editar.');return;}
+    if(parsed.identityReview){toast.warning('Mais de um cliente no texto. Os dados existentes foram preservados.');return;}
+    if(parsed.paymentReview){toast.warning('Pagamento contraditório. Revise o estado manualmente.');}
     if (parsed.orderId) { setOrderId(parsed.orderId); identified.push(`Nº #${parsed.orderId}`); }
     if (origin === 'ifood' && parsed.ifoodId) { setIfoodId(parsed.ifoodId); identified.push(`ID ${parsed.ifoodId}`); }
     if (origin === 'ifood' && parsed.confirmationCode) { setConfirmationCode(parsed.confirmationCode); identified.push(`Cód. ${parsed.confirmationCode}`); }
@@ -438,18 +441,20 @@ const [routeId, setRouteId] = useState('');
     if (parsed.phone) { setPhone(formatPhoneInput(parsed.phone)); identified.push('Zap'); }
     if (parsed.address) { setStreetAddress(parsed.address); identified.push('Endereço'); }
     if (parsed.mapsLink) { setMapsLink(parsed.mapsLink); identified.push('Link Maps'); }
-    if (parsed.paymentMethod) {
+    if (parsed.paymentMethod&&!parsed.paymentReview) {
       setPaymentMethod(parsed.paymentMethod);
       setIsPaid(parsed.paymentMethod === 'pix' ? parsed.isPaid : false);
       if (parsed.paymentMethod !== 'dinheiro') setChangeFor('');
-      identified.push(parsed.isPaid ? 'Pago no app' : 'Pagamento');
+      identified.push(parsed.isPaid&&parsed.paymentMethod==='pix' ? 'Pago no app' : 'Pagamento');
     }
-    if (parsed.customerCharge || parsed.value) { const charge=parsed.customerCharge||parsed.value;setValue(formatCurrencyInput(charge.replace(/\D/g, ''))); identified.push(`Valor R$ ${charge}`); }
+    if(parsed.subsidy&&!parsed.financialReview&&(origin==='ifood'||origin==='food99')){setHasIfoodSubsidy(true);setIfoodSubsidy(formatCurrencyInput(parsed.subsidy.replace(/\D/g,'')));identified.push('Cupom');}
+    if (!parsed.financialReview&&(parsed.customerCharge || parsed.value)) { const charge=parsed.customerCharge||parsed.value;setValue(formatCurrencyInput(charge.replace(/\D/g, ''))); identified.push(`Valor R$ ${charge}`); }
+    if(parsed.financialReview)toast.warning('Valores contraditórios. A cobrança existente foi preservada para revisão.');
     if (parsed.cashChangeReview) { setChangeFor(''); toast.warning('Confira o troco: valor entregue menor que a cobrança.'); }
     else if (parsed.changeFor) { setChangeFor(formatCurrencyInput(parsed.changeFor.replace(/\D/g, ''))); identified.push(`Troco para ${parsed.changeFor}`); }
     if (parsed.drinks.length) { setDrinks(normalizeBeverageList(parsed.drinks).join(', ')); identified.push('Bebidas'); }
     if (parsed.observations.length) {
-      setObservation(current => current ? `${current} - ${parsed.observations.join(' - ')}` : parsed.observations.join(' - '));
+      setObservation(current => Array.from(new Set([...current.split(' - '),...parsed.observations].map(x=>x.trim()).filter(Boolean))).join(' - '));
       identified.push('Observações');
     }
     if (!identified.length) {
@@ -457,8 +462,9 @@ const [routeId, setRouteId] = useState('');
       return;
     }
     if (Capacitor.isNativePlatform()) void Haptics.impact({ style: ImpactStyle.Heavy }).catch(() => undefined);
-    toast.success('Campos atualizados pelo parser.', { description: `Detectados: ${identified.join(' • ')}`, duration: 4000 });
-    setMagicText('');
+    if(parsed.financialReview||parsed.paymentReview||parsed.cashChangeReview)toast.warning('Dados preenchidos parcialmente. Confira as pendências.',{description:`Detectados: ${identified.join(' • ')}`});
+    else toast.success('Campos atualizados pelo parser.', { description: `Detectados: ${identified.join(' • ')}`, duration: 4000 });
+    if(!parsed.financialReview&&!parsed.paymentReview&&!parsed.cashChangeReview)setMagicText('');
   };
 
   const addressAudit = useMemo(() => {
@@ -1010,7 +1016,7 @@ const [routeId, setRouteId] = useState('');
             rows={3}
             aria-label={origin==='keeta'?'Texto do pedido Keeta':origin==='food99'?'Texto do pedido 99Food':'Texto do pedido iFood'}
             placeholder={origin==='keeta'?'Cole aqui o pedido Keeta...':origin==='food99'?'Cole aqui o pedido 99Food...':'Cole aqui o texto do iFood...'}
-            onFocus={event=>event.currentTarget.scrollIntoView({block:'center',behavior:'smooth'})}
+            data-dfl-parser-input="true"
             value={magicText}
             onChange={(e) => setMagicText(e.target.value)}
             className="w-full rounded-xl border border-zinc-800 bg-zinc-950/80 p-3 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-red-500/50 outline-none resize-none font-mono"

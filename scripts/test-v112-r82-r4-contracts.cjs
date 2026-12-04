@@ -27,7 +27,7 @@ ok('sequência oculta com única parada',route.includes('routePreviewStops.lengt
 ok('planejamento sob demanda',route.includes('{showPlanning && <div')&&route.includes('<PreRouteIntelligence')&&route.includes('<RouteSequenceAdvisor'));
 ok('Inbox com duas abas simples',inbox.includes('>Site</button>')&&inbox.includes('>Importar</button>'));
 ok('contadores só nos filtros',inbox.includes('aria-label="Filtrar rascunhos da Caixa de Entrada"')&&inbox.includes('active.length')&&inbox.includes('review.length')&&inbox.includes('ready.length')&&!inbox.includes('<Stat'));
-ok('nenhuma integração removida',inbox.includes('SiteInboxPanel')&&inbox.includes('parseIfoodOrdersText')&&inbox.includes('normalizeFood99Order'));
+ok('nenhuma integração removida',inbox.includes('SiteInboxPanel')&&inbox.includes('parseMarketplaceOrders(chosenSource,raw')&&read('lib/operation/marketplace-text-parser.ts').includes('parseIfoodOrdersText(input,context)')&&read('lib/operation/marketplace-text-parser.ts').includes('normalizeFood99Order(input,parsed[0])'));
 ok('nenhum listener remoto extra',!/(?:onSnapshot|getDocs|runTransaction)\(/.test([card,route,inbox].join('\n')));
 const suite=read('scripts/test-v112-r82-inbox-mobile.cjs');
 ok('contrato R82 local verifica a caixa sem duplicação',suite.includes('filtros e contadores operacionais preservados')&&suite.includes("ui.includes('>Site</button>')"));

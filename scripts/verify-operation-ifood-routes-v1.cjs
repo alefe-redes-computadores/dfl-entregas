@@ -1,6 +1,6 @@
 const fs=require('fs');
 const checks=[
- ['lib/ifood-order-parser.ts',['IFOOD_HEADER_PATTERNS','editDistance','bestScore >= 0.84','explicitIfoodId(line),']],
+ ['lib/ifood-order-parser.ts',['IFOOD_HEADER_PATTERNS','editDistance','bestScore >= 0.84','header?.ifoodId||explicitIfoodId(line)']],
  ['lib/route-stops.ts',['`order_index` é a autoridade final','return [...activeStops, ...finishedStops]', 'group.pending.length === 0']],
  ['components/home/RouteAccordion.tsx',['readRememberedRouteId','rememberOpenRouteId','toggleRouteOpen']],
  ['lib/route-ui-storage.ts',['dfl-route-last-open-v2','dfl-active-operational-route-v1','localStorage.setItem','try {']],

@@ -7,17 +7,20 @@ import { PwaInstallPrompt } from '@/components/pwa/PwaInstallPrompt';
 import { User, LogOut, RefreshCw, Search } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { UserAvatar } from '@/components/UserAvatar';
+import { OwnerProfileEditor } from '@/components/OwnerProfileEditor';
+import { useOwnerProfile } from '@/store/useOwnerProfile';
+import { resolveOwnerPhoto } from '@/lib/operation/owner-profile';
 import { GlobalAssistantPalette } from '@/components/assistant/GlobalAssistantPalette';
 import { latestSyncDiagnostic, latestSuccessfulSyncDiagnostic, SYNC_DIAGNOSTIC_EVENT } from '@/lib/sync-diagnostics';
 import { shouldRefreshOnForeground } from '@/lib/operation/foreground-sync-policy';
 
 function relativeUpdate(value?: string) {
-  if (!value) return 'Ainda nao atualizado';
+  if (!value) return 'Ainda não atualizado';
   const seconds = Math.max(0, Math.floor((Date.now() - Date.parse(value)) / 1000));
   if (seconds < 45) return 'Atualizado agora';
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `Atualizado ha ${minutes} min`;
-  return `Atualizado as ${new Date(value).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+  if (minutes < 60) return `Atualizado há ${minutes} min`;
+  return `Atualizado às ${new Date(value).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
 }
 
 function getGreeting(): string {
@@ -33,6 +36,10 @@ export function Header() {
   const isSyncing = useAppStore((state) => state.isSyncing);
   const syncError = useAppStore((state) => state.syncError);
   const user = useAppStore((state) => state.user);
+  const ownerProfile=useOwnerProfile(s=>s.profile);
+  const loadOwnerProfile=useOwnerProfile(s=>s.load);
+  const photoURL=resolveOwnerPhoto(user,ownerProfile);
+  useEffect(()=>{void loadOwnerProfile(user?.uid);},[user?.uid,loadOwnerProfile]);
   const logout = useAppStore((state) => state.logout);
   const initData = useAppStore((state) => state.initData);
   const lastForegroundSyncRef = useRef(Date.now());
@@ -44,6 +51,8 @@ export function Header() {
   const [lastUpdate, setLastUpdate] = useState<string | undefined>();
   const [online, setOnline] = useState(true);
   const [, setClock] = useState(0);
+  const pullStart=useRef<{x:number;y:number}|null>(null);
+  const [pullDistance,setPullDistance]=useState(0);
 
   useEffect(() => {
     setGreeting(getGreeting());
@@ -92,6 +101,7 @@ export function Header() {
     const ownerUid = snapshot.user.uid;
     try {
       await initData();
+      if (useAppStore.getState().user?.uid === ownerUid) void loadOwnerProfile(ownerUid);
       const current = useAppStore.getState();
       // Resposta de outra sessão, execução ignorada ou tentativa sem registro
       // não pode produzir o falso feedback de sincronização concluída.
@@ -110,8 +120,19 @@ export function Header() {
     } finally {
       refreshInFlightRef.current = false;
     }
-  }, [initData]);
+  }, [initData,loadOwnerProfile]);
 
+  // Pull-to-refresh only on the operational Home, never while editing or
+  // scrolling a list. Keep the native manual button as accessible fallback.
+  useEffect(()=>{
+    if(pathname!=='/')return;
+    document.documentElement.dataset.dflPullHome='true';
+    const start=(e:TouchEvent)=>{if(window.scrollY>2||e.touches.length!==1||!(e.target instanceof HTMLElement)||e.target.closest('button,input,textarea,select,a,[role=dialog]')){pullStart.current=null;return;}const t=e.touches[0];pullStart.current={x:t.clientX,y:t.clientY};};
+    const move=(e:TouchEvent)=>{const initial=pullStart.current;if(!initial||e.touches.length!==1)return;const t=e.touches[0],dy=t.clientY-initial.y;if(Math.abs(t.clientX-initial.x)>40||dy<0||window.scrollY>2){pullStart.current=null;setPullDistance(0);return;}setPullDistance(Math.min(90,dy/1.6));};
+    const end=(e:TouchEvent)=>{const initial=pullStart.current,t=e.changedTouches[0];pullStart.current=null;setPullDistance(0);if(e.type==='touchend'&&initial&&t&&t.clientY-initial.y>=112&&Math.abs(t.clientX-initial.x)<40&&window.scrollY<=2)void refreshNow(true);};
+    window.addEventListener('touchstart',start,{passive:true});window.addEventListener('touchmove',move,{passive:true});window.addEventListener('touchend',end,{passive:true});window.addEventListener('touchcancel',end,{passive:true});
+    return()=>{window.removeEventListener('touchstart',start);window.removeEventListener('touchmove',move);window.removeEventListener('touchend',end);window.removeEventListener('touchcancel',end);pullStart.current=null;setPullDistance(0);delete document.documentElement.dataset.dflPullHome;};
+  },[pathname,refreshNow]);
   useEffect(() => {
     const refreshOnForeground = () => {
       if (document.visibilityState !== 'visible') return;
@@ -192,7 +213,7 @@ export function Header() {
               onClick={() => setIsProfileOpen(true)}
               className="relative h-11 w-11 shrink-0 overflow-hidden rounded-full bg-gradient-to-br from-emerald-500 to-emerald-700 ring-2 ring-zinc-800 active:scale-95 transition-transform"
             >
-              <UserAvatar photoURL={user?.photoURL} name={user?.displayName} fallbackClassName="text-sm" />
+              <UserAvatar photoURL={photoURL} name={user?.displayName} fallbackClassName="text-sm" />
             </button>
 
             <div className="flex flex-col">
@@ -259,6 +280,7 @@ export function Header() {
           </div>
         </div>
       </header>
+      {pathname==='/'&&pullDistance>8&&<div aria-hidden="true" className="pointer-events-none fixed left-1/2 top-[calc(var(--dfl-safe-top)+85px)] z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border border-emerald-500/25 bg-zinc-900 px-3 py-2 text-[11px] font-bold text-emerald-300 shadow-lg" style={{opacity:Math.min(1,pullDistance/45),transform:'translate(-50%,'+Math.round(pullDistance/3)+'px)'}}><RefreshCw size={15} style={{transform:'rotate('+Math.round(pullDistance*3)+'deg)'}}/>{pullDistance>=70?'Solte para atualizar':'Puxe para atualizar'}</div>}
 
       {assistantOpen && <GlobalAssistantPalette onClose={() => setAssistantOpen(false)} />}
 
@@ -276,12 +298,13 @@ export function Header() {
           <div className="my-auto max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto overscroll-contain rounded-[28px] border border-zinc-800 bg-zinc-900 p-5 shadow-2xl sm:p-6">
             <div className="flex flex-col items-center text-center">
               <div className="relative h-20 w-20 overflow-hidden rounded-full ring-4 ring-emerald-500/20">
-                <UserAvatar photoURL={user?.photoURL} name={user?.displayName} fallbackClassName="text-xl" />
+                <UserAvatar photoURL={photoURL} name={user?.displayName} fallbackClassName="text-xl" />
               </div>
               <h2 className="mt-4 font-heading text-lg font-bold text-zinc-50">{user?.displayName || 'Usuário DFL'}</h2>
               <p className="text-xs text-zinc-400">{user?.email || 'Conectado via Google'}</p>
             </div>
 
+            <OwnerProfileEditor/>
             <div className="mt-6 flex flex-col gap-3">
               <button
                 type="button"

@@ -19,6 +19,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { useAppStore } from '@/store/useAppStore';
 import { matchesOperationSearch } from '@/lib/operation/searchR99';
 import type { TeamMember, TeamMemberRole } from '@/types';
+import { TeamMemberAvatar } from '@/components/team/TeamMemberAvatar';
 import { ProfileAvatar, ProfileAvatarPicker } from '@/components/customers/ProfileAvatar';
 import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import { PremiumChoicePicker } from '@/components/ui/PremiumChoicePicker';
@@ -260,7 +261,7 @@ export default function TeamPage() {
               }`}
             >
               <div className="flex items-center gap-3">
-                <ProfileAvatar value={member.avatar} fallbackTone="violet" inactive={!member.active}/>
+                <TeamMemberAvatar member={member}/>
 
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-black text-zinc-100">

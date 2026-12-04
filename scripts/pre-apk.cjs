@@ -364,6 +364,8 @@ const tests=[
   'scripts/verify-v66-customer-concurrency.cjs',
   'scripts/verify-v66-balcao-haptics.cjs',
   'scripts/test-r76-p2-kitchen.cjs',
+  'scripts/test-owner-profile-identity.cjs',
+  'scripts/test-experience-closure-360.cjs',
 ];
 
 const missing = tests.filter(file => !fs.existsSync(file));
