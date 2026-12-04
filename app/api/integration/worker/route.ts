@@ -168,7 +168,7 @@ async function run(req: NextRequest) {
 
   const terminalEventIds=reconciliation?.ok ? reconciliation.value.terminalEventIds : [];
   const terminalRelay=terminalEventIds.length
-    ? await stage('terminal-relay',()=>drainReverseIntegrationEventIds(terminalEventIds))
+    ? await stage('terminal-relay',()=>drainReverseIntegrationEventIds(terminalEventIds,{respectBackoff:true,recoverTerminalObligation:true}))
     : null;
   // Drain global permanece somente como rede de segurança da outbox.
   const relay = await stage('relay', () => drainReverseIntegrationOutbox());
