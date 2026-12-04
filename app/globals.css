@@ -511,3 +511,9 @@ html[data-dfl-platform="android"] header.safe-top {
 [data-dfl-op-card-pinned="true"] [data-dfl-r79-next-step="true"]{border-left-color:rgba(251,191,36,.85)!important}
 @media(max-width:380px){[data-dfl-r79-rules="active"] .grid{grid-template-columns:repeat(2,minmax(0,1fr))}[data-dfl-r79-form-nav="true"]{gap:4px}}
 @media(prefers-reduced-motion:reduce){[data-dfl-r79-form-nav="true"] button:active{transform:none}}
+
+/* Keyboard viewport: only actual occlusion adds temporary breathing room. */
+html[data-dfl-keyboard=open] .dfl-main{padding-bottom:calc(var(--dfl-keyboard-occlusion,0px) + var(--dfl-safe-bottom) + 24px)!important;}
+html[data-dfl-keyboard=open] nav[data-dfl-bottom-nav]{visibility:hidden;pointer-events:none;}
+html[data-dfl-keyboard=open] .dfl-parser-guide{position:relative;top:auto;max-height:none;overflow:visible;}
+html[data-dfl-keyboard=open] :is(input,textarea,[contenteditable=true]){scroll-margin-block:16px;}

@@ -1010,7 +1010,7 @@ const [routeId, setRouteId] = useState('');
             rows={3}
             aria-label={origin==='keeta'?'Texto do pedido Keeta':origin==='food99'?'Texto do pedido 99Food':'Texto do pedido iFood'}
             placeholder={origin==='keeta'?'Cole aqui o pedido Keeta...':origin==='food99'?'Cole aqui o pedido 99Food...':'Cole aqui o texto do iFood...'}
-            onFocus={event=>event.currentTarget.scrollIntoView({block:'center',behavior:'smooth'})}
+            data-dfl-parser-input="true"
             value={magicText}
             onChange={(e) => setMagicText(e.target.value)}
             className="w-full rounded-xl border border-zinc-800 bg-zinc-950/80 p-3 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-red-500/50 outline-none resize-none font-mono"

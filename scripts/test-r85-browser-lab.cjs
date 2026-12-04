@@ -532,7 +532,18 @@ try{
     assert.equal(focused.nav,null,'focused form has no global navigation');
     assert.equal(focused.main,52,'focused form reserves only inset and 24px');
     assert.equal(await safePage.locator('[data-dfl-r78-form="new"]').evaluate(el=>getComputedStyle(el).paddingBottom),'0px','focused form does not duplicate bottom padding');
+    await safePage.evaluate(()=>{sessionStorage.setItem('dfl:r78:scroll:/entregas/nova','1800');sessionStorage.setItem('dfl:r85:departure-scroll:/entregas/nova','1800');});
+    await safePage.goto(base+'/entregas/nova',{waitUntil:'domcontentloaded',timeout:120000});
+    await safePage.getByRole('heading',{name:'Cadastrar pedido'}).waitFor();
+    await safePage.waitForFunction(()=>window.scrollY<4&&sessionStorage.getItem('dfl:r78:scroll:/entregas/nova')===null);
+    const parserInput=safePage.locator('[data-dfl-parser-input]');
+    await parserInput.fill('2255 75400962\nCliente: Maria\nRua Teste, 1\nDinheiro R$ 47,00');
+    await parserInput.focus();
     await safePage.setViewportSize({width,height:480});
+    await safePage.waitForFunction(()=>document.documentElement.dataset.dflKeyboard==='open');
+    await safePage.waitForFunction(()=>{const el=document.querySelector('[data-dfl-parser-input]');const r=el.getBoundingClientRect();return r.top>=-2&&r.bottom<=window.innerHeight+2;});
+    await parserInput.blur();
+    await safePage.waitForFunction(()=>document.documentElement.dataset.dflKeyboard==='closed');
     const submit=safePage.locator('form button[type=submit]').last();
     await submit.scrollIntoViewIfNeeded();
     assert(await submit.isVisible(),'save remains visible on reduced viewport');

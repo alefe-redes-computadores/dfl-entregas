@@ -11,7 +11,7 @@ const diagnostics = read('app/mais/diagnostico/page.tsx');
 const api = read('app/api/integration/diagnostics/route.ts');
 const outbox = read('lib/integration/server/reverseOutboxRepository.ts');
 
-check('cabecalho exibe atualizacao relativa', header.includes('Atualizado ha ${minutes} min') && header.includes('latestSyncDiagnostic'));
+check('cabecalho exibe atualizacao relativa', header.includes('Atualizado há ${minutes} min') && header.includes('latestSyncDiagnostic'));
 check('badge operacional nasce das entregas sincronizadas; avisos continuam deduplicados', store.includes('markUnreadSiteOrders(newSiteOrders.map') && nav.includes('siteInboxProjection(deliveries).total'));
 check('abrir painel reconhece pedidos do Site', read('components/store/SiteAdminHub.tsx').includes('acknowledgeSiteOrders'));
 check('ficha possui quatro estagios de integracao', details.includes('siteIntegrationStages') && details.includes('Site → Entregas → Site'));

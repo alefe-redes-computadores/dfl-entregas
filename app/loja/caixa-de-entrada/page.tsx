@@ -32,7 +32,7 @@ import { Capacitor } from "@capacitor/core";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
 
 import { useAppStore } from "@/store/useAppStore";
-import { parseIfoodOrdersText } from "@/lib/ifood-order-parser";
+import { parseMarketplaceOrders } from '@/lib/operation/marketplace-text-parser';
 import { isFood99Text, normalizeFood99Order } from '@/lib/food99-order';
 import { isKeetaText, parseKeetaOrdersText } from '@/lib/keeta-order';
 import { knownOperationalNeighborhoods } from "@/lib/address-quality";
@@ -158,12 +158,7 @@ export default function DeliveryInboxPage() {
       const chosenSource = importSource === 'auto'
         ? (isKeetaText(raw) ? 'keeta' : isFood99Text(raw) ? 'food99' : 'ifood')
         : importSource;
-      const parsedBase = chosenSource === 'keeta'
-        ? parseKeetaOrdersText(raw)
-        : parseIfoodOrdersText(raw, { knownNeighborhoods: neighborhoods, knownCustomerNames });
-      const parsed = chosenSource === 'food99'
-        ? parsedBase.map((order) => normalizeFood99Order(raw, order))
-        : parsedBase;
+      const parsed = parseMarketplaceOrders(chosenSource,raw,{knownNeighborhoods:neighborhoods,knownCustomerNames});
 
       if (!parsed.length) {
         toast.error(chosenSource === 'keeta' ? "Keeta: cole um pedido por vez e confira o número." : "Não consegui separar nenhum pedido.", {

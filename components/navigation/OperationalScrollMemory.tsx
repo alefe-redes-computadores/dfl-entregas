@@ -2,6 +2,7 @@
 
 import { useEffect, Suspense } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
+import { isFreshOperationalForm } from '@/lib/operation/form-viewport-policy';
 
 /** R78: restaura o ponto anterior ao voltar de outra pagina, sem historico remoto. */
 function OperationalScrollMemoryContent() {
@@ -13,6 +14,12 @@ function OperationalScrollMemoryContent() {
     if (typeof window === 'undefined') return;
     const key = 'dfl:r78:scroll:' + pathname + (searchKey ? `?${searchKey}` : '');
     const departureKey='dfl:r85:departure-scroll:'+pathname+(searchKey?`?${searchKey}`:'');
+    if(isFreshOperationalForm(pathname)){
+      try{window.sessionStorage.removeItem(key);window.sessionStorage.removeItem(departureKey);}catch{/* storage opcional */}
+      window.scrollTo({top:0,behavior:'instant'});
+      const frame=window.requestAnimationFrame(()=>{if(window.location.pathname.replace(/\/+$/,'')===pathname.replace(/\/+$/,''))window.scrollTo({top:0,behavior:'instant'});});
+      return ()=>window.cancelAnimationFrame(frame);
+    }
     let value = 0;
     try {
       const departed=window.sessionStorage.getItem(departureKey);
