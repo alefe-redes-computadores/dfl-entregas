@@ -7,17 +7,20 @@ import { PwaInstallPrompt } from '@/components/pwa/PwaInstallPrompt';
 import { User, LogOut, RefreshCw, Search } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { UserAvatar } from '@/components/UserAvatar';
+import { OwnerProfileEditor } from '@/components/OwnerProfileEditor';
+import { useOwnerProfile } from '@/store/useOwnerProfile';
+import { resolveOwnerPhoto } from '@/lib/operation/owner-profile';
 import { GlobalAssistantPalette } from '@/components/assistant/GlobalAssistantPalette';
 import { latestSyncDiagnostic, latestSuccessfulSyncDiagnostic, SYNC_DIAGNOSTIC_EVENT } from '@/lib/sync-diagnostics';
 import { shouldRefreshOnForeground } from '@/lib/operation/foreground-sync-policy';
 
 function relativeUpdate(value?: string) {
-  if (!value) return 'Ainda nao atualizado';
+  if (!value) return 'Ainda não atualizado';
   const seconds = Math.max(0, Math.floor((Date.now() - Date.parse(value)) / 1000));
   if (seconds < 45) return 'Atualizado agora';
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `Atualizado ha ${minutes} min`;
-  return `Atualizado as ${new Date(value).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+  if (minutes < 60) return `Atualizado há ${minutes} min`;
+  return `Atualizado às ${new Date(value).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
 }
 
 function getGreeting(): string {
@@ -33,6 +36,10 @@ export function Header() {
   const isSyncing = useAppStore((state) => state.isSyncing);
   const syncError = useAppStore((state) => state.syncError);
   const user = useAppStore((state) => state.user);
+  const ownerProfile=useOwnerProfile(s=>s.profile);
+  const loadOwnerProfile=useOwnerProfile(s=>s.load);
+  const photoURL=resolveOwnerPhoto(user,ownerProfile);
+  useEffect(()=>{void loadOwnerProfile(user?.uid);},[user?.uid,loadOwnerProfile]);
   const logout = useAppStore((state) => state.logout);
   const initData = useAppStore((state) => state.initData);
   const lastForegroundSyncRef = useRef(Date.now());
@@ -92,6 +99,7 @@ export function Header() {
     const ownerUid = snapshot.user.uid;
     try {
       await initData();
+      if (useAppStore.getState().user?.uid === ownerUid) void loadOwnerProfile(ownerUid);
       const current = useAppStore.getState();
       // Resposta de outra sessão, execução ignorada ou tentativa sem registro
       // não pode produzir o falso feedback de sincronização concluída.
@@ -110,7 +118,7 @@ export function Header() {
     } finally {
       refreshInFlightRef.current = false;
     }
-  }, [initData]);
+  }, [initData,loadOwnerProfile]);
 
   useEffect(() => {
     const refreshOnForeground = () => {
@@ -192,7 +200,7 @@ export function Header() {
               onClick={() => setIsProfileOpen(true)}
               className="relative h-11 w-11 shrink-0 overflow-hidden rounded-full bg-gradient-to-br from-emerald-500 to-emerald-700 ring-2 ring-zinc-800 active:scale-95 transition-transform"
             >
-              <UserAvatar photoURL={user?.photoURL} name={user?.displayName} fallbackClassName="text-sm" />
+              <UserAvatar photoURL={photoURL} name={user?.displayName} fallbackClassName="text-sm" />
             </button>
 
             <div className="flex flex-col">
@@ -276,12 +284,13 @@ export function Header() {
           <div className="my-auto max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto overscroll-contain rounded-[28px] border border-zinc-800 bg-zinc-900 p-5 shadow-2xl sm:p-6">
             <div className="flex flex-col items-center text-center">
               <div className="relative h-20 w-20 overflow-hidden rounded-full ring-4 ring-emerald-500/20">
-                <UserAvatar photoURL={user?.photoURL} name={user?.displayName} fallbackClassName="text-xl" />
+                <UserAvatar photoURL={photoURL} name={user?.displayName} fallbackClassName="text-xl" />
               </div>
               <h2 className="mt-4 font-heading text-lg font-bold text-zinc-50">{user?.displayName || 'Usuário DFL'}</h2>
               <p className="text-xs text-zinc-400">{user?.email || 'Conectado via Google'}</p>
             </div>
 
+            <OwnerProfileEditor/>
             <div className="mt-6 flex flex-col gap-3">
               <button
                 type="button"
