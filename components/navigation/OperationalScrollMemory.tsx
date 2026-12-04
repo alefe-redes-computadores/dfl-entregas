@@ -31,6 +31,7 @@ function OperationalScrollMemoryContent() {
     let cancelled = false;
     let retry: number | undefined;
     let attempts = 0;
+    let saveFrame=0;let lastSaved=-1;
     // Next pode executar a limpeza depois de trocar a URL/rolar a nova tela.
     // Não gravar a posição da página seguinte sobre o contexto que saiu.
     const sameLocation = () =>
@@ -38,7 +39,8 @@ function OperationalScrollMemoryContent() {
       new URLSearchParams(window.location.search).toString() === searchKey;
     const save = () => {
       if (restoring || !sameLocation()) return;
-      try { window.sessionStorage.setItem(key, String(Math.round(window.scrollY))); } catch { /* opcional */ }
+      const y=Math.round(window.scrollY);if(y===lastSaved)return;
+      try { window.sessionStorage.setItem(key, String(y));lastSaved=y; } catch { /* opcional */ }
     };
     const clearDeparture=()=>{try{window.sessionStorage.removeItem(departureKey);}catch{/* opcional */}};
     const restore = () => {
@@ -51,7 +53,8 @@ function OperationalScrollMemoryContent() {
     };
     if (restoring) retry = window.setTimeout(restore, 80);
     const interrupted = () => { if(restoring&&sameLocation())clearDeparture();restoring = false; if (retry !== undefined) window.clearTimeout(retry); };
-    window.addEventListener('scroll', save, { passive: true });
+    const scheduleSave=()=>{if(!saveFrame)saveFrame=requestAnimationFrame(()=>{saveFrame=0;save();});};
+    window.addEventListener('scroll', scheduleSave, { passive: true });
     window.addEventListener('pagehide', save);
     window.addEventListener('touchstart', interrupted, { passive: true });
     window.addEventListener('wheel', interrupted, { passive: true });
@@ -60,7 +63,8 @@ function OperationalScrollMemoryContent() {
       if (retry !== undefined) window.clearTimeout(retry);
       // Não substituir uma posição ainda não restaurada na desmontagem.
       save();
-      window.removeEventListener('scroll', save);
+      if(saveFrame)cancelAnimationFrame(saveFrame);
+      window.removeEventListener('scroll', scheduleSave);
       window.removeEventListener('pagehide', save);
       window.removeEventListener('touchstart', interrupted);
       window.removeEventListener('wheel', interrupted);

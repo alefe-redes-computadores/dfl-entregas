@@ -22,6 +22,7 @@ export interface ParsedIfoodOrder {
   changeFor: string;
   cashChangeReview?: boolean;
   paymentReview?: boolean;
+  financialReview?: boolean;
   drinks: string[];
   observations: string[];
   routeNumber: string;
@@ -427,6 +428,7 @@ function parsePayment(
   const negative =
     /\b(?:nao\s+pago|nao\s+esta\s+pago|pagamento\s+pendente|pix\s+pendente|pix\s+a\s+pagar|pagar\s+(?:no\s+)?pix\s+na\s+entrega|pagar\s+na\s+entrega|cobrar\s+na\s+entrega)\b/.test(normalized);
 
+  if(/^\s*(?:cupom|subsidio|desconto|ifood\s+paga|ifood\s+subsidia)\b/.test(normalized))return;
   const cash = /\b(?:dinheiro|troco|voltar)\b/.test(normalized);
   const card =
     /\b(?:cartao|credito|debito|maquininha)\b/.test(normalized);
@@ -553,7 +555,7 @@ function parseFinancial(
     !result.customerCharge &&
     /\b(?:valor|pagamento|pago|pix|cart[aã]o|dinheiro|troco|voltar|cobrar|cliente\s+paga)\b/i.test(
       line,
-    ) &&
+    ) && !/^\s*(?:cupom|subs[ií]dio|desconto|ifood\s+paga|ifood\s+subsidia)\b/i.test(line) &&
     baseToken &&
     Number.isFinite(baseToken.value)
   ) {
@@ -881,8 +883,8 @@ export function parseIfoodOrderText(
     }
 
     const phone = line.match(
-      /(?:\+?55\s*)?(?:\(?\d{2}\)?\s*)?(?:9\s*)?\d{4,5}[-\s]?\d{4}/,
-    )?.[0];
+      /^(?:(?:telefone|celular|whats?app|zap|contato|fone)\s*[:\-]?\s*)?((?:\+?55\s*)?\(?\d{2}\)?\s*\d{4,5}[-\s]?\d{4})\s*$/i,
+    )?.[1];
 
     if (
       phone &&
@@ -973,6 +975,17 @@ export function parseIfoodOrderText(
   if(negative){if(result.isPaid)result.paymentReview=true;result.isPaid=false;}
 
   if(result.paymentMethod==='dinheiro'&&!result.isPaid&&result.changeFor&&!result.customerCharge){result.changeFor='';result.cashChangeReview=true;}
+  // Labelled finance has authority independent of line order. A coupon
+  // is not a customer charge. Never silently double-add a subsidy.
+  const amountPattern='((?:\\d{1,3}(?:\\.\\d{3})+|\\d+)(?:[.,]\\d{1,2})?)';
+  const moneyEvidence=(prefix:string)=>{const re=new RegExp('^'+prefix+'\\s*[:\\-]?\\s*(?:R\\$\\s*)?'+amountPattern+'(?:\\s|$)','i');return [...new Set(lines.flatMap(line=>{const m=line.match(re);return m?[currency(numberValue(m[1]))]:[];}))];};
+  const charges=moneyEvidence('(?:cliente\\s+paga|valor\\s+a\\s+(?:cobrar|receber|pagar)|a\\s+cobrar|cobrar|valor\\s+do\\s+cliente)');
+  const subsidies=moneyEvidence('(?:cupom(?:\\s+ifood)?|subs[ií]dio|desconto\\s+ifood|ifood\\s+paga|ifood\\s+subsidia)');
+  const totals=moneyEvidence('(?:valor\\s+total|total(?:\\s+do\\s+pedido)?|valor\\s+bruto)');
+  if(charges.length>1||subsidies.length>1||totals.length>1){result.financialReview=true;result.customerCharge='';result.value='';result.changeFor='';if(subsidies.length>1)result.subsidy='';}
+  else if(charges.length===1){result.customerCharge=charges[0];if(subsidies.length===1)result.subsidy=subsidies[0];result.value=currency(numberValue(result.customerCharge)+numberValue(result.subsidy||'0'));if(totals.length===1&&numberValue(totals[0])!==numberValue(result.value))result.financialReview=true;}
+  else if(subsidies.length===1){result.subsidy=subsidies[0];const direct=lines.filter(line=>!/^\s*(?:cupom|subs[ií]dio|desconto|ifood\s+paga|ifood\s+subsidia|total|valor\s+total)\b/i.test(line)).some(line=>/\b(?:dinheiro|cart[aã]o|pix)\b/i.test(line)&&/r\$\s*\d/i.test(line));if(!direct){result.customerCharge='';result.value='';result.changeFor='';result.financialReview=true;}}
+  else if(totals.length===1){result.customerCharge=totals[0];result.value=totals[0];}
   if (!result.customerCharge && result.value) {
     result.customerCharge = result.value;
   }

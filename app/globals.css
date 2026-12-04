@@ -517,3 +517,7 @@ html[data-dfl-keyboard=open] .dfl-main{padding-bottom:calc(var(--dfl-keyboard-oc
 html[data-dfl-keyboard=open] nav[data-dfl-bottom-nav]{visibility:hidden;pointer-events:none;}
 html[data-dfl-keyboard=open] .dfl-parser-guide{position:relative;top:auto;max-height:none;overflow:visible;}
 html[data-dfl-keyboard=open] :is(input,textarea,[contenteditable=true]){scroll-margin-block:16px;}
+
+.dfl-confirm-overlay{padding-bottom:max(12px,var(--dfl-safe-bottom));}
+html[data-dfl-keyboard=open] .dfl-confirm-overlay{bottom:var(--dfl-keyboard-occlusion,0px);}
+html[data-dfl-pull-home=true],html[data-dfl-pull-home=true] body{overscroll-behavior-y:contain;}

@@ -136,7 +136,7 @@ function missingFieldsFor(source: DeliveryInboxSource, parsed: ParsedIfoodOrder)
   else if (!parsed.orderId) fields.push('pedido');
   if (source === 'ifood' && !parsed.ifoodId) fields.push('ID iFood');
   if (!parsed.customerName) fields.push('cliente');
-  if (!parsed.customerCharge&&!parsed.value) fields.push(source==='keeta'?'valor Keeta':'valor');
+  if ((!parsed.customerCharge&&!parsed.value)||parsed.financialReview) fields.push(source==='keeta'?'valor Keeta':'valor');
   if (!parsed.paymentMethod||parsed.paymentReview) fields.push('pagamento');
   if (parsed.cashChangeReview) fields.push('troco');
   // A entrega pela 99 não precisa de endereço para uma rota DFL, mas o

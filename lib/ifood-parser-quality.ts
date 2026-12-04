@@ -134,7 +134,7 @@ export function assessIfoodParseQuality(orders: ParsedIfoodOrder[]): IfoodParseQ
     if(!order.customerName) fields.push('cliente');
     if(!order.address && !order.mapsLink) fields.push('endereço');
     if(!order.paymentMethod||order.paymentReview) fields.push('pagamento');
-    if(!order.customerCharge&&!order.value) fields.push('valor');
+    if((!order.customerCharge&&!order.value)||order.financialReview) fields.push('valor');
     if(order.cashChangeReview) fields.push('troco');
     return {index,fields};
   }).filter(item=>item.fields.length>0);

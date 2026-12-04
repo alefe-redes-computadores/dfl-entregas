@@ -37,6 +37,28 @@ async function main(){
     get:()=>({motoboyAdjustments:adjustments,operationalExpenses:[]}),set:()=>{}
   });
   const ownerOps=setup(db),secondOps=setup(db2);
+  // Exercise the real owner-profile store against owner-only emulator rules.
+  const profilePolicy=load(fs.readFileSync('lib/operation/owner-profile.ts','utf8'),{},{URL});
+  const profileStore=database=>load(fs.readFileSync('store/useOwnerProfile.ts','utf8'),{
+    zustand:require('zustand'),
+    'firebase/firestore':{...firestore,runTransaction:(db,fn)=>firestore.runTransaction(db,tx=>fn({get:ref=>tx.get(ref),set:(ref,data)=>tx.set(ref,sanitizeForFirebase(data))}))},
+    '@/lib/firebase':{db:database,auth:{currentUser:{uid:owner}}},
+    '@/lib/access/roles':{isSuperadminUid:uid=>uid===owner},
+    '@/lib/operation/owner-profile':profilePolicy
+  }).useOwnerProfile;
+  await firestore.setDoc(firestore.doc(db,'team_members','profile-test'),{id:'profile-test',active:true,name:'Pessoa fictícia'});
+  const profileA=profileStore(db),profileB=profileStore(db2);
+  await Promise.all([profileA.getState().load(owner),profileB.getState().load(owner)]);
+  assert.equal(profileA.getState().status,'ready');assert.equal(profileB.getState().status,'ready');
+  const raceProfile=await Promise.allSettled([profileA.getState().save({linkedMemberId:'profile-test',photoData:'data:image/jpeg;base64,YWJj'}),profileB.getState().save({linkedMemberId:'profile-test'})]);
+  assert.equal(raceProfile.filter(x=>x.status==='fulfilled').length,1);
+  const savedProfile=(await firestore.getDocFromServer(firestore.doc(db,'store','owner_profile'))).data();
+  assert.equal(savedProfile.revision,1);assert.equal(savedProfile.linkedMemberId,'profile-test');
+  await assertFails(firestore.getDocFromServer(firestore.doc(outsider,'store','owner_profile')));
+  await assertFails(firestore.getDocFromServer(firestore.doc(anon,'store','owner_profile')));
+  await profileB.getState().load(owner);await profileB.getState().save({photoData:null});
+  assert.equal((await firestore.getDocFromServer(firestore.doc(db,'store','owner_profile'))).data().revision,2);
+  console.log('R85 owner profile: transaction race, linked ID, read denial and reset passed.');
   for(const id of ['driver-a','driver-b','driver-race']){
    await firestore.setDoc(firestore.doc(db,'motoboys',id),{id,name:'Motoboy fictício',active:true,settlement_required:true});
   }

@@ -21,6 +21,11 @@ assert.equal(parser.parseIfoodOrderText('Pago no app\nPagamento pendente').isPai
 assert.equal(parser.parseIfoodOrderText('Rua Teste, 123\nTroco para 50').customerCharge,'');
 assert.equal(quality.assessIfoodParseQuality([{...p,paymentMethod:null,customerCharge:'',value:''}]).review,1);
 assert.deepEqual(market.parseMarketplaceOrders('ifood','x'.repeat(16001)),[]);
+const money=parser.parseIfoodOrderText('Cliente paga: R$ 40,00\nCupom iFood: R$ 10,00\nTotal: R$ 50,00\nPagamento: Pix');assert.equal(money.customerCharge,'40,00');assert.equal(money.subsidy,'10,00');assert.equal(money.value,'50,00');
+const ambiguous=parser.parseIfoodOrderText('Total: R$ 50,00\nCupom iFood: R$ 10,00');assert.equal(ambiguous.customerCharge,'');assert.equal(ambiguous.financialReview,true);
+const conflict=parser.parseIfoodOrderText('Cliente paga: R$ 40,00\nCupom iFood: R$ 10,00\nTotal: R$ 80,00');assert.equal(conflict.financialReview,true);
+assert.equal(parser.parseIfoodOrderText('Telefone: +55 (34) 99999-0000').phone,'34999990000');
+assert.equal(parser.parseIfoodOrderText('Telefone: +55 (34) 99999-00000').phone,'');
 const policy=load('lib/operation/form-viewport-policy.ts');
 for(const path of ['/entregas/nova','/entregas/editar/','/despesas/novo','/estoque/movimentar'])assert(policy.isFreshOperationalForm(path));
 for(const path of ['/','/rotas/details','/entregas','/estoque'])assert(!policy.isFreshOperationalForm(path));
