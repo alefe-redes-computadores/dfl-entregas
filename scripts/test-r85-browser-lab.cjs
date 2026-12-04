@@ -45,7 +45,7 @@ export function AuthGuard({children}:{children:React.ReactNode}){
  }
  if(window.sessionStorage.getItem('p0:first-delivery')==='1'){
    useAppStore.setState(state=>({routes:state.routes.filter(r=>r.id==='fixture-route'),deliveries:Array.from({length:3500},(_,i)=>({...delivery('historic-'+i,'loja','delivery','Histórico '+i,true),route_id:'historic-route-'+i,created_at:'2026-01-01T12:00:00.000Z',operational_date:'2026-01-01'})) as any}));
-   window.addEventListener('p0:add-first-delivery',()=>useAppStore.setState(state=>({deliveries:[{...delivery('p0-first','ifood','delivery','Primeira entrega P0'),order_id:'2255',ifood_id:'75400962',order_index:0,completed:false,created_at:now,updated_at:now,notify_whatsapp:false,payment_method:'dinheiro',value:47,customer_charge:47,change_for:50},...state.deliveries] as any})),{once:true});
+   window.addEventListener('p0:add-first-delivery',()=>useAppStore.setState(state=>({deliveries:[{...delivery('p0-first','ifood','delivery','Primeira entrega P0'),customer_id:'p0-new-customer',order_id:'2255',ifood_id:'75400962',order_index:0,completed:false,created_at:now,updated_at:now,notify_whatsapp:false,payment_method:'dinheiro',value:47,customer_charge:47,change_for:50},...state.deliveries] as any})),{once:true});
  }
  if(window.sessionStorage.getItem('r85:collection-home')==='1'){
    useAppStore.setState(state=>({
