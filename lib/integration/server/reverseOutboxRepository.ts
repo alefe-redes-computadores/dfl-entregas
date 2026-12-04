@@ -188,6 +188,7 @@ export async function claimReverseOutboxByEventId(input: {
   lockMs: number;
   allowFailedBeforeNextAttempt?: boolean;
   allowDeadLetter?: boolean;
+  recoverTerminalObligation?: boolean;
 }): Promise<ReverseOutboxClaimResult> {
   const ref = adminDb
     .collection(COLLECTION)
@@ -206,13 +207,33 @@ export async function claimReverseOutboxByEventId(input: {
     const data = fresh.data()!;
     const now = Date.now();
 
+    // Only the automatic terminal lane may recover exhausted retries, and
+    // only while the exact physical completion is still owed to Site.
+    // Keep the existing manual dead-letter contract and a one-hour cooldown.
+    let recoverTerminal = false;
+    if (input.recoverTerminalObligation === true && data.status === 'dead_letter' &&
+        data.event_type === 'delivery.completed' && data.source_system === 'dfl_entregas' &&
+        Number.isFinite(Date.parse(String(data.updated_at || ''))) &&
+        Date.parse(String(data.updated_at)) + 60 * 60_000 <= now) {
+      const p = data.payload as Record<string, unknown> | undefined;
+      if (p?.externalOrderSource === 'dfl_site' && p.analyticsNativeDelivery !== true &&
+          p.recoveryReplay !== true && typeof p.deliveryId === 'string' &&
+          p.deliveryId === data.entity_id && typeof p.completedAt === 'string') {
+        const delivery = (await tx.get(adminDb.collection('deliveries').doc(p.deliveryId))).data();
+        recoverTerminal = delivery?.site_completion_sync_pending === true &&
+          delivery.source_system === 'dfl_site' && delivery.external_order_id === p.externalOrderId &&
+          delivery.completed === true && delivery.completed_at === p.completedAt &&
+          delivery.operational_completion_source === 'dfl_entregas' &&
+          !/cancel/i.test(String(delivery.site_order_status || ''));
+      }
+    }
     if (
       !eligible(
         data,
         now,
         input.lockMs,
         input.allowFailedBeforeNextAttempt === true,
-        input.allowDeadLetter === true,
+        input.allowDeadLetter === true || recoverTerminal,
       )
     ) {
       return {
