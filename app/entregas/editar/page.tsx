@@ -440,19 +440,20 @@ const [routeId, setRouteId] = useState('');
     if (parsed.phone) { setPhone(formatPhoneInput(parsed.phone)); identified.push('Zap'); }
     if (parsed.address) { setStreetAddress(parsed.address); identified.push('Endereço'); }
     if (parsed.mapsLink) { setMapsLink(parsed.mapsLink); identified.push('Link Maps'); }
-    if (parsed.paymentMethod) {
+    if (parsed.paymentMethod&&!parsed.paymentReview) {
       setPaymentMethod(parsed.paymentMethod);
-      setIsPaid(parsed.paymentMethod === 'pix' ? parsed.isPaid&&!parsed.paymentReview : false);
+      setIsPaid(parsed.paymentMethod === 'pix' ? parsed.isPaid : false);
       if (parsed.paymentMethod !== 'dinheiro') setChangeFor('');
-      identified.push(parsed.isPaid ? 'Pago no app' : 'Pagamento');
+      identified.push(parsed.isPaid&&parsed.paymentMethod==='pix' ? 'Pago no app' : 'Pagamento');
     }
+    if(parsed.subsidy&&!parsed.financialReview&&(origin==='ifood'||origin==='food99')){setHasIfoodSubsidy(true);setIfoodSubsidy(formatCurrencyInput(parsed.subsidy.replace(/\D/g,'')));identified.push('Cupom');}
     if (!parsed.financialReview&&(parsed.customerCharge || parsed.value)) { const charge=parsed.customerCharge||parsed.value;setValue(formatCurrencyInput(charge.replace(/\D/g, ''))); identified.push(`Valor R$ ${charge}`); }
     if(parsed.financialReview)toast.warning('Valores contraditórios. A cobrança existente foi preservada para revisão.');
     if (parsed.cashChangeReview) { setChangeFor(''); toast.warning('Confira o troco: valor entregue menor que a cobrança.'); }
     else if (parsed.changeFor) { setChangeFor(formatCurrencyInput(parsed.changeFor.replace(/\D/g, ''))); identified.push(`Troco para ${parsed.changeFor}`); }
     if (parsed.drinks.length) { setDrinks(normalizeBeverageList(parsed.drinks).join(', ')); identified.push('Bebidas'); }
     if (parsed.observations.length) {
-      setObservation(current => current ? `${current} - ${parsed.observations.join(' - ')}` : parsed.observations.join(' - '));
+      setObservation(current => Array.from(new Set([...current.split(' - '),...parsed.observations].map(x=>x.trim()).filter(Boolean))).join(' - '));
       identified.push('Observações');
     }
     if (!identified.length) {
@@ -460,7 +461,8 @@ const [routeId, setRouteId] = useState('');
       return;
     }
     if (Capacitor.isNativePlatform()) void Haptics.impact({ style: ImpactStyle.Heavy }).catch(() => undefined);
-    toast.success('Campos atualizados pelo parser.', { description: `Detectados: ${identified.join(' • ')}`, duration: 4000 });
+    if(parsed.financialReview||parsed.paymentReview||parsed.cashChangeReview)toast.warning('Dados preenchidos parcialmente. Confira as pendências.',{description:`Detectados: ${identified.join(' • ')}`});
+    else toast.success('Campos atualizados pelo parser.', { description: `Detectados: ${identified.join(' • ')}`, duration: 4000 });
     if(!parsed.financialReview&&!parsed.paymentReview&&!parsed.cashChangeReview)setMagicText('');
   };
 

@@ -544,6 +544,14 @@ try{
     await safePage.waitForFunction(()=>{const el=document.querySelector('[data-dfl-parser-input]');const r=el.getBoundingClientRect();return r.top>=-2&&r.bottom<=window.innerHeight+2;});
     await parserInput.blur();
     await safePage.waitForFunction(()=>document.documentElement.dataset.dflKeyboard==='closed');
+    // Premium host: cancellation and overlapping request must not consent.
+    await safePage.evaluate(()=>{window.__closureConfirm=[];const send=(title)=>window.dispatchEvent(new CustomEvent('dfl:operation-confirmation',{cancelable:true,detail:{title,description:'Confirmação sintética',confirmLabel:'Confirmar teste',resolve:result=>window.__closureConfirm.push([title,result])}}));send('Teste modal');send('Teste sobreposto');});
+    const confirmDialog=safePage.getByRole('alertdialog',{name:'Teste modal'});await confirmDialog.waitFor();
+    await confirmDialog.getByRole('button',{name:'Cancelar',exact:true}).click();
+    assert.deepEqual(await safePage.evaluate(()=>window.__closureConfirm),[['Teste sobreposto',null],['Teste modal',null]]);
+    await safePage.evaluate(()=>window.dispatchEvent(new CustomEvent('dfl:operation-confirmation',{cancelable:true,detail:{title:'Teste aceite',description:'Ação de laboratório',confirmLabel:'Confirmar teste',resolve:result=>window.__closureConfirm.push(['Teste aceite',result])}})));
+    await safePage.getByRole('alertdialog',{name:'Teste aceite'}).getByRole('button',{name:'Confirmar teste'}).click();
+    assert.deepEqual(await safePage.evaluate(()=>window.__closureConfirm.at(-1)),['Teste aceite','confirmed']);
     const submit=safePage.locator('form button[type=submit]').last();
     await submit.scrollIntoViewIfNeeded();
     assert(await submit.isVisible(),'save remains visible on reduced viewport');

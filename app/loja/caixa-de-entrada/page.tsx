@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SiteInboxPanel } from "@/components/store/SiteInboxPanel";
 import { siteInboxProjection } from "@/lib/operation/siteInboxPolicy";
@@ -128,7 +128,8 @@ export default function DeliveryInboxPage() {
     () => inboxViewDrafts({ active, ready, review, launched, discarded }, view),
     [active, ready, review, launched, discarded, view],
   );
-  const filteredDrafts = useMemo(() => searchInboxDrafts(viewFilteredDrafts,inboxSearch), [viewFilteredDrafts,inboxSearch]);
+  const deferredInboxSearch=useDeferredValue(inboxSearch);
+  const filteredDrafts = useMemo(() => searchInboxDrafts(viewFilteredDrafts,deferredInboxSearch), [viewFilteredDrafts,deferredInboxSearch]);
   const attentionCounts = useMemo(() => inboxAttentionCounts(active), [active]);
   useEffect(()=>setVisibleLimit(OPERATION_FIRST_BATCH),[inboxSearch]);
   const renderedDrafts = useMemo(

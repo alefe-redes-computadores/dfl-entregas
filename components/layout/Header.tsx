@@ -131,7 +131,7 @@ export function Header() {
     const move=(e:TouchEvent)=>{const initial=pullStart.current;if(!initial||e.touches.length!==1)return;const t=e.touches[0],dy=t.clientY-initial.y;if(Math.abs(t.clientX-initial.x)>40||dy<0||window.scrollY>2){pullStart.current=null;setPullDistance(0);return;}setPullDistance(Math.min(90,dy/1.6));};
     const end=(e:TouchEvent)=>{const initial=pullStart.current,t=e.changedTouches[0];pullStart.current=null;setPullDistance(0);if(e.type==='touchend'&&initial&&t&&t.clientY-initial.y>=112&&Math.abs(t.clientX-initial.x)<40&&window.scrollY<=2)void refreshNow(true);};
     window.addEventListener('touchstart',start,{passive:true});window.addEventListener('touchmove',move,{passive:true});window.addEventListener('touchend',end,{passive:true});window.addEventListener('touchcancel',end,{passive:true});
-    return()=>{window.removeEventListener('touchstart',start);window.removeEventListener('touchmove',move);window.removeEventListener('touchend',end);window.removeEventListener('touchcancel',end);pullStart.current=null;delete document.documentElement.dataset.dflPullHome;};
+    return()=>{window.removeEventListener('touchstart',start);window.removeEventListener('touchmove',move);window.removeEventListener('touchend',end);window.removeEventListener('touchcancel',end);pullStart.current=null;setPullDistance(0);delete document.documentElement.dataset.dflPullHome;};
   },[pathname,refreshNow]);
   useEffect(() => {
     const refreshOnForeground = () => {

@@ -14,9 +14,11 @@ export function OperationalKeyboard(){
    const update=()=>{
      frame=0;
      const el=editable(),height=viewport?.height??innerHeight,offset=viewport?.offsetTop??0;
-     if(!el)baseline=height;
-     else baseline=Math.max(baseline,height);
-     const state=keyboardOcclusion(root.clientHeight,height,offset,baseline,Boolean(el));
+     // Keep the last full mobile viewport across focus hand-offs while the IME is still open.
+     baseline=Math.max(baseline,height);
+     const mobile=document.documentElement.dataset.dflPlatform==='android'||window.matchMedia('(pointer: coarse)').matches;
+     if(!mobile&&!el)baseline=height;
+     const state=keyboardOcclusion(root.clientHeight,height,offset,baseline,Boolean(el)&&mobile);
      root.dataset.dflKeyboard=state.open?'open':'closed';
      root.style.setProperty('--dfl-keyboard-occlusion',state.occlusion+'px');
      if(!el||!state.open||!el.isConnected)return;

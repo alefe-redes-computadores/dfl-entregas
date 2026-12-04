@@ -12,5 +12,5 @@ Base: PR #6. R18 permanece independente até Site READY. Sem envio real, sem alt
 ## Pendências de auditoria transversal (não confundir com implementado)
 - Medição física de teclado/IME, rolagem, captura/compartilhamento e velocidade no Android proprietário.
 - Confirmações próprias implementadas nas ações de card e rota com revalidação e cancelamento seguro; ainda auditar ferramentas administrativas menos frequentes. Otimizar renderização dos cards, persistência local, consultas seletivas; evitar alterações indiscriminadas em autoridades financeiras e sincronização R18.
-- Memória de scroll escreve no máximo uma vez por frame e apenas quando posição muda. Não há benchmark físico ainda.
+- Memória de scroll escreve no máximo uma vez por frame e apenas quando posição muda. Pesquisa Estoque/Caixa usa valor deferido sem alterar o índice ou criar I/O. Texto bruto por pedido mantém evidência de revisão sem duplicar dados de outra pessoa. Não há benchmark físico ainda.
 - Homologar regras privadas reais e edição Uber em operação controlada; não criar pedidos reais no CI.

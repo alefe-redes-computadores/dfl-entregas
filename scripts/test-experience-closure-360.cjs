@@ -23,7 +23,10 @@ assert.equal(quality.assessIfoodParseQuality([{...p,paymentMethod:null,customerC
 assert.deepEqual(market.parseMarketplaceOrders('ifood','x'.repeat(16001)),[]);
 const money=parser.parseIfoodOrderText('Cliente paga: R$ 40,00\nCupom iFood: R$ 10,00\nTotal: R$ 50,00\nPagamento: Pix');assert.equal(money.customerCharge,'40,00');assert.equal(money.subsidy,'10,00');assert.equal(money.value,'50,00');
 const ambiguous=parser.parseIfoodOrderText('Total: R$ 50,00\nCupom iFood: R$ 10,00');assert.equal(ambiguous.customerCharge,'');assert.equal(ambiguous.financialReview,true);
-const conflict=parser.parseIfoodOrderText('Cliente paga: R$ 40,00\nCupom iFood: R$ 10,00\nTotal: R$ 80,00');assert.equal(conflict.financialReview,true);
+const conflict=parser.parseIfoodOrderText('Cliente paga: R$ 40,00\nCupom iFood: R$ 10,00\nTotal: R$ 80,00');assert.equal(conflict.financialReview,true);assert.equal(conflict.customerCharge,'');assert.equal(conflict.value,'');
+const inbox=load('lib/delivery-inbox.ts',{'@/lib/ifood-parser-quality':quality});
+const d=inbox.createInboxDraft(orders[1],multi,'2026-12-04',[],1,'ifood');assert.match(d.rawText,/Beatriz/);assert.doesNotMatch(d.rawText,/Ana P\.|portão azul|99999-0000/);assert.equal(d.parsed.sourceText,undefined);
+const unresolved=inbox.createInboxDraft(conflict,'Cliente paga: R$ 40,00\nTotal: R$ 80,00','2026-12-04',[],0,'ifood');assert.equal(unresolved.status,'review');assert.match(unresolved.rawText,/80,00/);
 assert.equal(parser.parseIfoodOrderText('Telefone: +55 (34) 99999-0000').phone,'34999990000');
 assert.equal(parser.parseIfoodOrderText('Telefone: +55 (34) 99999-00000').phone,'');
 const policy=load('lib/operation/form-viewport-policy.ts');

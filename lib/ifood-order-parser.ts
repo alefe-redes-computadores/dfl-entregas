@@ -23,6 +23,8 @@ export interface ParsedIfoodOrder {
   cashChangeReview?: boolean;
   paymentReview?: boolean;
   financialReview?: boolean;
+  /** Local import only: exact per-order clipboard segment, never persisted in a Delivery. */
+  sourceText?: string;
   drinks: string[];
   observations: string[];
   routeNumber: string;
@@ -1013,6 +1015,7 @@ export function parseIfoodOrderText(
     }
   }
 
+  if(result.financialReview){result.customerCharge='';result.value='';result.changeFor='';}
   return result;
 }
 
@@ -1055,5 +1058,5 @@ export function parseIfoodOrdersText(
   if(headers.length<=1)return [parseIfoodOrderText(text,context)];
   // Never borrow customer, phone, map, address, payment or notes from a
   // different order. Only first block receives its preceding context.
-  return headers.map((header,position)=>parseIfoodOrderText(lines.slice(position===0?0:header.index,headers[position+1]?.index??lines.length).join('\n'),context));
+  return headers.map((header,position)=>{const sourceText=lines.slice(position===0?0:header.index,headers[position+1]?.index??lines.length).join('\n');return {...parseIfoodOrderText(sourceText,context),sourceText};});
 }

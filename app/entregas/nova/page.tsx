@@ -298,13 +298,14 @@ const [routeId, setRouteId] = useState('');
     setPhone(formatPhoneInput(parsed.phone || ''));
     setStreetAddress(parsed.address || '');
     setMapsLink(parsed.mapsLink || '');
-    const price = parsed.customerCharge || parsed.value || '';
+    const price = parsed.financialReview ? '' : parsed.customerCharge || parsed.value || '';
     setValue(price ? formatCurrencyInput(price.replace(/\D/g, '')) : '');
     setHasIfoodSubsidy(Boolean(parsed.subsidy));
     setIfoodSubsidy(parsed.subsidy ? formatCurrencyInput(parsed.subsidy.replace(/\D/g, '')) : '');
     if (parsed.paymentMethod) setPaymentMethod(parsed.paymentMethod);
     setIsPaid(Boolean(parsed.isPaid));
-    setChangeFor(parsed.changeFor ? formatCurrencyInput(parsed.changeFor.replace(/\D/g, '')) : '');
+    if(parsed.paymentReview)setIsPaid(false);
+    setChangeFor(!parsed.financialReview&&!parsed.cashChangeReview&&parsed.changeFor ? formatCurrencyInput(parsed.changeFor.replace(/\D/g, '')) : '');
     setDrinks(normalizeBeverageList(parsed.drinks || []).join(', '));
     setObservation((parsed.observations || []).join(' - '));
 

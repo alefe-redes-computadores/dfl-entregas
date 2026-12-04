@@ -285,6 +285,7 @@ export function createInboxDraft(
   const duplicate = findInboxDuplicate(parsed, deliveries, source);
   const missingFields = missingFieldsFor(source, parsed);
   const now = new Date().toISOString();
+  const {sourceText,...storedParsed}=parsed;
 
   return {
     id: `inbox-${Date.now()}-${index}-${Math.random()
@@ -298,8 +299,8 @@ export function createInboxDraft(
       duplicate || missingFields.length > 0
         ? 'review'
         : 'ready',
-    rawText: inboxSeedText(parsed, raw),
-    parsed,
+    rawText: sourceText || (missingFields.length ? raw : inboxSeedText(parsed, raw)),
+    parsed: storedParsed,
     confidence: source === 'keeta' ? (missingFields.length ? 65 : 96) : confidenceFor(parsed),
     missingFields,
     duplicateDeliveryId: duplicate?.id,
