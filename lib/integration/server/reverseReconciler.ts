@@ -280,13 +280,16 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
   const terminalState=globalTracking ? (await terminalCheckpointRef.get()).data()||{} : {};
   const terminalCutoff=new Date(Date.now()-48*60*60*1000).toISOString();
   const cursorAt=str(terminalState.completed_at),cursorId=str(terminalState.delivery_id);
-  let legacyQuery=adminDb.collection('deliveries')
-    .where('completed_at','>=',terminalCutoff).orderBy('completed_at','asc')
-    .orderBy(FieldPath.documentId(),'asc').limit(40);
-  if(cursorAt>=terminalCutoff && cursorId)legacyQuery=legacyQuery.startAfter(cursorAt,cursorId);
+  const legacyPage=()=>{
+    let query=adminDb.collection('deliveries')
+      .where('completed_at','>=',terminalCutoff).orderBy('completed_at','asc')
+      .orderBy(FieldPath.documentId(),'asc').limit(40);
+    if(cursorAt>=terminalCutoff && cursorId)query=query.startAfter(cursorAt,cursorId);
+    return query.get();
+  };
   const [pendingTerminalSnap,legacyTerminalSnap]=globalTracking ? await Promise.all([
     adminDb.collection('deliveries').where('site_completion_sync_pending','==',true).limit(40).get(),
-    legacyQuery.get(),
+    legacyPage(),
   ]) : [null,null];
   const pendingTerminalDocs=(pendingTerminalSnap?.docs||[]) as QueryDocumentSnapshot[];
   const legacyTerminalDocs=(legacyTerminalSnap?.docs||[]) as QueryDocumentSnapshot[];
@@ -297,7 +300,6 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
     !/cancel/i.test(str(data.site_order_status));
   const terminalDocs=[...pendingTerminalDocs,...legacyTerminalDocs].filter(doc=>isPhysicalSite(doc.data() as Raw));
   const terminalOnlyIds=new Set(terminalDocs.map(doc=>doc.id));
-  const legacyTerminalIds=new Set(legacyTerminalDocs.map(doc=>doc.id));
 
   const byId = new Map<string, Item>();
   for (const doc of [
@@ -379,7 +381,7 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
 
     // Old-client backfill repairs status silently when the action is historical.
     // New durable obligations retain their real notification intent.
-    const legacyHistorical=legacyTerminalIds.has(item.id) &&
+    const legacyHistorical=bool(item.data.completed) &&
       item.data.site_completion_sync_pending!==true &&
       Date.now()-Date.parse(str(item.data.completed_at))>30*60_000;
     const recoveryReplay = statusRecoveryIds.has(item.id) || legacyHistorical;
