@@ -73,7 +73,11 @@ const records=()=>[...dbRows.entries()].filter(([k])=>k.startsWith('integration_
  global.fetch=async()=>{calls++;return new Response(JSON.stringify({ok:true,accepted:true,terminal_confirmed:allow}),{status:201,headers:{'content-type':'application/json'}});};
  try{
   const bad=await relay.drainReverseIntegrationEventIds([fresh.event_id]);a.equal(bad.ok,false);a.equal(row('fresh').site_completion_sync_pending,true);
-  allow=true;const good=await relay.drainReverseIntegrationEventIds([fresh.event_id]);a.equal(good.ok,true);a.equal(row('fresh').site_completion_sync_pending,false);
+  allow=true;
+  const automatic=await relay.drainReverseIntegrationEventIds([fresh.event_id],{respectBackoff:true,recoverTerminalObligation:true});
+  a.equal(automatic.ok,false);a.equal(calls,1,'automatic lane must respect backoff');
+  a.equal(row('fresh').site_completion_sync_pending,true);
+  const good=await relay.drainReverseIntegrationEventIds([fresh.event_id]);a.equal(good.ok,true);a.equal(row('fresh').site_completion_sync_pending,false);
   const dup=await relay.drainReverseIntegrationEventIds([fresh.event_id]);a.equal(dup.alreadySent,1);a.equal(calls,2);
   a.equal((await relay.drainReverseIntegrationEventIds([historical.event_id])).ok,true);
  }finally{global.fetch=original;}
@@ -93,6 +97,18 @@ const records=()=>[...dbRows.entries()].filter(([k])=>k.startsWith('integration_
   a(result.eventIds.includes(dispatch.event_id));
   const again=await rec.reconcileReverseTrackingOutbox({tracking:true,recovery:false,analytics:false,routeId:id});a(again.eventIds.includes(dispatch.event_id));
  }
+ // Real route movement: the prior stop completion advances next_stop,
+ // not the immutable dispatch timestamp or the next delivery's old clock.
+ dbRows.set('routes/next_clock',{status:'aberta',started_at:old});
+ put('stop_a',{completed:true,completed_at:now,route_id:'next_clock',order_index:1,operational_completion_source:'dfl_entregas'});
+ put('stop_b',{completed:false,route_id:'next_clock',order_index:2,updated_at:old});
+ put('stop_c',{completed:false,route_id:'next_clock',order_index:3,updated_at:old});
+ await rec.reconcileReverseTrackingOutbox({tracking:true,recovery:false,analytics:false,routeId:'next_clock'});
+ const next=records().find(x=>x.entity_id==='stop_b'&&x.event_type==='delivery.next_stop');
+ const position=records().find(x=>x.entity_id==='stop_c'&&x.event_type==='delivery.position_changed');
+ const dispatch=records().find(x=>x.entity_id==='stop_b'&&x.event_type==='delivery.out_for_delivery');
+ a.equal(next.occurred_at,now);a.equal(next.payload.previousStopCompleted,true);
+ a.equal(position.occurred_at,now);a.equal(dispatch.occurred_at,old);
  // An exhausted terminal obligation is not abandoned, but the worker must
  // respect cooldown, exact physical proof, and the scope of the recovery.
  const recoveryOptions={workerId:'terminal-recovery',lockMs:60000,recoverTerminalObligation:true};
