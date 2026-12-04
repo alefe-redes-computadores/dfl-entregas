@@ -43,6 +43,16 @@ export function AuthGuard({children}:{children:React.ReactNode}){
      motoboys:[...state.motoboys,{id:'fixture-collector',name:'Coletor Laboratório',active:true,settlement_required:true,payment_rule:{type:'fixed',fixed_amount:100}}]
    }));
  }
+ if(window.sessionStorage.getItem('r85:collection-home')==='1'){
+   useAppStore.setState(state=>({
+     routes:[],deliveries:[],
+     stockSuppliers:state.stockSuppliers.map(s=>s.id==='fixture-bakery'?{...s,address:'Rua Laboratório, 1',maps_link:'https://www.google.com/maps?q=-18.123,-46.123'}:s),
+     stockSupplies:[
+       {id:'home-collection',supplier_id:'fixture-bakery',supplier:'Padaria Laboratório',status:'solicitado',occurred_at:now,created_at:now,updated_at:now,items:[],products_amount:0,transport_amount:7,total_amount:7,freight_kind:'motoboy',freight_motoboy_id:'fixture-driver',freight_motoboy_name:'Entregador Laboratório'},
+       {id:'home-collection-done',supplier_id:'fixture-bakery',supplier:'Coleta concluída teste',status:'recebido',occurred_at:now,created_at:now,updated_at:now,items:[],products_amount:0,transport_amount:8,total_amount:8,freight_kind:'motoboy',freight_motoboy_id:'fixture-driver',freight_motoboy_name:'Entregador Laboratório',freight_posted_at:now}
+     ]
+   }));
+ }
  setReady(true);
  },[]);
  return ready?<>{children}</>:<p>Fixture isolada</p>;
@@ -469,6 +479,25 @@ try{
   await page.waitForURL(u=>u.pathname==='/motoboys/acerto'&&u.searchParams.get('id')==='fixture-collector');
   await page.getByText('Coletas pendentes · 1',{exact:true}).waitFor();
   await page.screenshot({path:path.join(artifacts,'collection-settlement-guard-'+width+'.png'),fullPage:true});
+  // Collection-only Home: no false commercial empty state, one manual dispatch action,
+  // completed collections collapsed and no second financial write.
+  await page.evaluate(()=>{sessionStorage.removeItem('r85:collection-fixture');sessionStorage.setItem('r85:collection-home','1');});
+  await page.goto(base+'/',{waitUntil:'domcontentloaded',timeout:120000});
+  const collectionRegion=page.getByRole('region',{name:'Rotas de coleta'});
+  await collectionRegion.getByRole('button',{name:'Enviar ao motoboy',exact:true}).waitFor();
+  assert.equal(await page.getByText('Sem movimento neste período',{exact:true}).count(),0);
+  assert.equal(await collectionRegion.getByText('Coleta concluída teste',{exact:true}).isVisible(),false);
+  await collectionRegion.locator('summary').click();
+  await collectionRegion.getByText('Coleta concluída teste',{exact:true}).waitFor();
+  assert.equal(await collectionRegion.getByRole('button',{name:'Enviar ao motoboy',exact:true}).count(),1);
+  await collectionRegion.locator('summary').click();
+  await page.evaluate(()=>{Object.defineProperty(navigator,'share',{configurable:true,value:async data=>{window.__r85CollectionShare=data.text;}});});
+  await collectionRegion.getByRole('button',{name:'Enviar ao motoboy',exact:true}).click();
+  await page.waitForFunction(()=>typeof window.__r85CollectionShare==='string');
+  const order=await page.evaluate(()=>window.__r85CollectionShare);
+  assert.match(order,/ORDEM DE COLETA/);assert.match(order,/Padaria Laboratório/);assert.match(order,/7,00/);assert.match(order,/-18\.123/);
+  await page.screenshot({path:path.join(artifacts,'experience-collection-'+width+'.png'),fullPage:true});
+  await page.evaluate(()=>sessionStorage.removeItem('r85:collection-home'));
   // Safe-area regression: inject measured-style nonzero insets, without pretending Chromium is Android hardware.
   const safePage=await ctx.newPage();
   try{
