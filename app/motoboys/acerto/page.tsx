@@ -215,7 +215,7 @@ function Content(){
     const lines=[
       `🧾 *ACERTO · DFL ENTREGAS*`,
       `🏍️ *Entregador:* ${motoboy.name}`,
-      `📅 ${day}/${monthValue}/${year} · ${existing?'Registrado':'Aguardando conferência'}`,
+      `📅 ${day}/${monthValue}/${year} · ${existing?'ACERTO REGISTRADO':'AGUARDANDO CONFERÊNCIA'}`,
       '',
       `*${settlementTitle}: R$ ${money(data.balance)}*`,
       '',
