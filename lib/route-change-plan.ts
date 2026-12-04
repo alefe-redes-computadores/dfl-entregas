@@ -1,5 +1,5 @@
 import type { Customer, Delivery } from '@/types';
-import { routeCashFlow } from '@/lib/route-cash-flow';
+import { routeCashFlow, type RouteCashChangePolicy } from '@/lib/route-cash-flow';
 import { deliveryStopKey, stopNumberMap } from '@/lib/route-stops';
 
 export type RouteChangeLine = {
@@ -17,8 +17,9 @@ export function buildRouteChangePlan(
   deliveries: Delivery[],
   initialCash: number,
   customerById: (id: string) => Customer | undefined,
+  changePolicy?: RouteCashChangePolicy,
 ) {
-  const flow = routeCashFlow(deliveries, initialCash);
+  const flow = routeCashFlow(deliveries, initialCash, changePolicy);
   const numbers = stopNumberMap(deliveries);
   const allocationById = new Map(flow.changeAllocations.map((item) => [item.id, item] as const));
 
