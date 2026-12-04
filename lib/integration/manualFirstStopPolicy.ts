@@ -1,4 +1,4 @@
-/** R72 P2: pure, read-only first physical stop context for an existing route-start event.
+/** Route departure: pure, read-only physical stop context for the existing route-start event.
  * Does not select recipients, send, queue, replay, or create any new event.
  */
 import type { Delivery, Route } from '@/types';
@@ -11,8 +11,9 @@ export type FirstStopContext = {
   stops_ahead: 0;
   total_stops: number;
 };
-export function manualFirstStopContext(route: Route, deliveries: readonly Delivery[]): ReadonlyMap<string,FirstStopContext> {
-  const result = new Map<string,FirstStopContext>();
+export type DepartureStopContext = { first_stop: boolean; planned_stop: number; pending_stop_rank: number; stops_ahead: number; total_stops: number; };
+export function manualDepartureStopContext(route: Route, deliveries: readonly Delivery[]): ReadonlyMap<string,DepartureStopContext> {
+  const result = new Map<string,DepartureStopContext>();
   const started = Date.parse(route.started_at || route.departure_time || '');
   if (route.status !== 'aberta' || !Number.isFinite(started)) return result;
   const rows = deliveries.filter(d => d.route_id === route.id && !d.operational_dismissed_at &&
@@ -29,9 +30,18 @@ export function manualFirstStopContext(route: Route, deliveries: readonly Delive
     else groups.set(key,{index:Number(d.order_index),rows:[d]});
   }
   const ordered=[...groups.entries()].sort((a,b)=>a[1].index-b[1].index||a[0].localeCompare(b[0]));
-  const first=ordered[0]?.[1];
-  if(!first || first.rows.some(d=>d.completed===true)) return result;
-  const context:FirstStopContext={first_stop:true,planned_stop:1,pending_stop_rank:1,stops_ahead:0,total_stops:ordered.length};
-  for(const d of first.rows)result.set(d.id,context);
+  // A departure message must describe the original fresh departure, not a
+  // later snapshot after a stop has been completed. Ambiguous ranks fail closed.
+  if (ordered.some(([,group],index)=>group.rows.some(d=>d.completed===true)|| (index>0&&group.index===ordered[index-1][1].index))) return result;
+  for(const [index,[,group]] of ordered.entries()){
+    const context:DepartureStopContext={first_stop:index===0,planned_stop:index+1,pending_stop_rank:index+1,stops_ahead:index,total_stops:ordered.length};
+    for(const d of group.rows) result.set(d.id,context);
+  }
   return result;
+}
+/** Preserve the original first-stop-only contract for legacy callers. */
+export function manualFirstStopContext(route:Route,deliveries:readonly Delivery[]):ReadonlyMap<string,FirstStopContext>{
+ const result=new Map<string,FirstStopContext>();
+ for(const [id,context] of manualDepartureStopContext(route,deliveries)) if(context.first_stop)result.set(id,{first_stop:true,planned_stop:1,pending_stop_rank:1,stops_ahead:0,total_stops:context.total_stops});
+ return result;
 }

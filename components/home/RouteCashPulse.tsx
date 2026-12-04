@@ -69,9 +69,9 @@ export function RouteCashPulse({ routes, deliveries }: { routes: Route[]; delive
                   <span className="shrink-0 rounded-md bg-amber-500/10 px-1.5 py-1 text-[10px] font-bold text-amber-200">{showAmount(line.change)} troco</span>
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-zinc-400"><span className="flex min-w-0 items-center gap-1 break-all"><Hash size={11} className="shrink-0"/>Pedido {privateMode ? '•••' : orderId}</span>{delivery.ifood_id && <span className="break-all">ID iFood {privateMode ? '•••' : delivery.ifood_id}</span>}</div>
-                <div className="mt-2 grid grid-cols-2 gap-2 rounded-lg bg-zinc-950/60 p-2 text-[11px]"><span className="text-zinc-400">Cobrar <strong className="block tabular-nums text-zinc-200">{showAmount(line.charge)}</strong></span><span className="text-zinc-400">Receber <strong className="block tabular-nums text-emerald-300">{showAmount(line.tendered)}</strong></span></div>
-                {line.pixChange > 0 && <p className="mt-2 flex items-center gap-1.5 text-[11px] font-semibold text-amber-300"><Smartphone size={13}/>Pix previsto: {showAmount(line.pixChange)}</p>}
-                {line.cashChange > 0 && <p className="mt-1 flex items-center gap-1.5 text-[11px] text-zinc-300"><Banknote size={13}/>Espécie prevista: {showAmount(line.cashChange)}</p>}
+                <div className="mt-2 grid grid-cols-2 gap-2 rounded-lg bg-zinc-950/60 p-2 text-[11px]"><span className="text-zinc-400">{delivery.completed ? 'Cobrança cadastrada' : 'Cobrar'} <strong className="block tabular-nums text-zinc-200">{showAmount(line.charge)}</strong></span><span className="text-zinc-400">{delivery.completed ? 'Bruto cadastrado' : 'Receber'} <strong className="block tabular-nums text-emerald-300">{showAmount(line.tendered)}</strong></span></div>
+                {!delivery.completed && line.pixChange > 0 && <p className="mt-2 flex items-center gap-1.5 text-[11px] font-semibold text-amber-300"><Smartphone size={13}/>Pix previsto: {showAmount(line.pixChange)}</p>}
+                {!delivery.completed && line.cashChange > 0 && <p className="mt-1 flex items-center gap-1.5 text-[11px] text-zinc-300"><Banknote size={13}/>Espécie prevista: {showAmount(line.cashChange)}</p>}
               </article>;
             })}
             {!route.lines.length && <p className="text-[11px] text-zinc-400">Somente fundo inicial cadastrado.</p>}

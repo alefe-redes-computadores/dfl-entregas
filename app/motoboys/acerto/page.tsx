@@ -388,7 +388,8 @@ function Content(){
         {type:'route' as const,line:chronological?'Sequência de conclusão registrada':'Ordem cadastrada · horários incompletos',color:'#94a3b8',amount:''},
         ...stops.flatMap((stop,stopIndex)=>stop.deliveries.map(delivery=>({
           type:'detail' as const,
-          line:`${route.label} / P${stopIndex+1} · ${delivery.customer_name||'Cliente'} · #${String(delivery.external_order_id||delivery.order_id||delivery.id).slice(-8)} · ${delivery.payment_splits?.length?'Dividido':delivery.payment_method||'A conferir'}`,
+          line:`P${stopIndex+1} · ${delivery.customer_name||'Cliente'}`,
+          meta:`${route.label} · #${String(delivery.external_order_id||delivery.order_id||delivery.id).slice(-8)}${delivery.ifood_id?' · ID '+delivery.ifood_id:''} · ${delivery.payment_splits?.length?'Dividido':delivery.payment_method||'A conferir'}`,
           color:'#e2e8f0',amount:`R$ ${money(deliveryCustomerCharge(delivery))}`,
         }))),
         ...data.attemptVisits.filter(visit=>visit.routeId===route.routeId).map(visit=>({type:'detail' as const,line:`Tentativa · ${visit.customer} · ${visit.reason} · #${visit.order.slice(-8)}`,color:'#fbbf24',amount:''})),
@@ -402,7 +403,7 @@ function Content(){
     const settlementImageRows=imagePages[pageIndex];
     const visibleImageRows=settlementImageRows.slice(0,72);
     const imageExtraRows=settlementImageRows.length-visibleImageRows.length;
-    const settlementDetailHeight=Math.max(235,100+visibleImageRows.reduce((height,item)=>height+(item.type==='header'?61:53),0)+(imageExtraRows?55:0));
+    const settlementDetailHeight=Math.max(235,100+visibleImageRows.reduce((height,item)=>height+(item.type==='header'?61:'meta' in item?76:53),0)+(imageExtraRows?55:0));
     const imageHeight=exportPolicy.detailed?1340+settlementDetailHeight+84:exportPolicy.summaryCanvasHeight;
     const canvas=document.createElement('canvas');canvas.width=1080;canvas.height=imageHeight;
     const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Canvas indisponível para exportação');
@@ -455,10 +456,11 @@ function Content(){
         detailY+=61;
         return;
       }
-      if(item.type==='detail')round(76,detailY-27,928,43,8,'#20242a');
+      if(item.type==='detail')round(76,detailY-27,928,'meta' in item?67:43,8,'#20242a');
       label(item.line,85,detailY,'700 21px Arial',item.color,item.amount?615:900);
       if(item.amount){ctx.font='800 23px Arial';ctx.fillStyle=item.color;ctx.textAlign='right';ctx.fillText(item.amount,994,detailY);ctx.textAlign='left';}
-      detailY+=53;
+      if('meta' in item && typeof item.meta==='string')label(item.meta,85,detailY+25,'600 19px Arial','#94a3b8',900);
+      detailY+='meta' in item?76:53;
     });
     if(imageExtraRows>0)label(`+ ${imageExtraRows} linhas omitidas na imagem · confira no app`,82,detailY,'700 20px Arial','#fbbf24',890);
     }else{
