@@ -28,10 +28,18 @@ export function AuthGuard({children}:{children:React.ReactNode}){
  const delivery=(id:string,origin:string,mode:string,name:string,completed=false)=>({id,origin,fulfillment_mode:mode,customer_name:name,customer_id:'fixture-customer',route_id:mode==='delivery'?'fixture-route':'',value:50,customer_charge:50,completed,payment_method:'pix',is_paid:completed,address_string:'Rua Laboratório, 1',maps_link:'',created_at:now,operational_date:day,completed_at:completed?now:undefined,order_id:id,order_index:0});
  const product=(id:string,name:string,quantity:number)=>({id,name,category:'Bebidas',unit:'un' as const,current_quantity:quantity,minimum_quantity:3,active:true,created_at:now,updated_at:now});
  useAppStore.setState({authLoaded:true,hasHydrated:true,isSyncing:false,syncError:false,initData:async()=>{},user:{uid:DFL_SUPERADMIN_UID,displayName:'Operador Laboratório'} as any,stockProducts:[product('fixture-zero','Refrigerante Fixture Zero',0),product('fixture-ok','Refrigerante Fixture Normal',12)],stockMovements:[],stockSupplies:[],teamMembers:[{id:'fixture-buyer',name:'Comprador Laboratório',role:'compras',active:true,created_at:now,updated_at:now}],stockSuppliers:[{id:'fixture-bakery',name:'Padaria Laboratório',type:'padaria',active:true,created_at:now,updated_at:now}],selectedDate:new Date(now),routes:[{id:'fixture-route',name:'Rota Laboratório',status:'aberta',motoboy_name:'Entregador Laboratório',motoboy_id:'fixture-driver',assembly_member_id:'fixture-buyer',assembly_member_name:'Comprador Laboratório',change_money:0,created_at:now,operational_date:day},...Array.from({length:3},(_,i)=>({id:'fixture-closed-'+i,name:'Histórico Laboratório '+i,status:'fechada',motoboy_name:'Entregador Laboratório',motoboy_id:'fixture-driver',change_money:0,created_at:now,operational_date:day,end_time:new Date(Date.parse(now)-(i+1)*60000).toISOString()}))],deliveries:[delivery('fixture-ifood','ifood','external_delivery','p0d130050829'),{...delivery('fixture-99','food99','external_delivery','Pedido Noventa'),order_id:'123456'},delivery('fixture-keeta','keeta','external_delivery','Pedido Keeta'),{...delivery('fixture-pickup','loja','pickup','Cliente Laboratório',true),preparation_started_at:new Date(Date.parse(now)-120000).toISOString(),pickup_ready_at:new Date(Date.parse(now)-60000).toISOString(),observation:'Observação sintética do pedido'},delivery('fixture-stop','loja','delivery','Cliente Laboratório')] as any,customers:[{id:'fixture-customer',name:'Cliente Laboratório',phone:'34999990000',origin:'loja',avatar:'package-violet'} as any],motoboys:[{id:'fixture-driver',name:'Entregador Laboratório',active:true,avatar:'users-amber'}]});
+ if(window.sessionStorage.getItem('r85:cash-fixture')==='1'){
+   const rows=[
+     {...delivery('cash-manual','loja','delivery','Cliente Dinheiro A'),customer_id:'cash-a',address_string:'Rua Sintética A, 1',order_index:0,payment_method:'dinheiro',value:63,customer_charge:63,change_for:100,order_id:'CASH001'},
+     {...delivery('cash-ifood','ifood','delivery','Cliente Dinheiro B'),customer_id:'cash-b',address_string:'Rua Sintética B, 2',order_index:1,payment_method:'dinheiro',value:31.9,customer_charge:1.9,change_for:5,order_id:'9202',ifood_id:'12189251'}
+   ] as any;
+   useAppStore.setState(state=>({routes:state.routes.filter(r=>r.id==='fixture-route'),deliveries:rows,isPrivacyMode:false}));
+   window.addEventListener('dfl:lab-cash-complete',()=>useAppStore.setState(state=>({deliveries:state.deliveries.map(d=>d.id==='cash-manual'?{...d,completed:true,completed_at:now}:d)})),{once:true});
+ }
  if(window.sessionStorage.getItem('r85:export-fixture')==='1'){
    useAppStore.setState({
      routes:[{id:'export-route',name:'Rota Exportação',status:'fechada',motoboy_id:'export-driver',motoboy_name:'Motoboy Exportação',created_at:now,operational_date:day,started_at:new Date(Date.parse(now)-600000).toISOString(),end_time:now,change_money:0}] as any,
-     deliveries:Array.from({length:35},(_,i)=>({...delivery('EX'+String(i+1).padStart(6,'0'),'loja','delivery','Teste '+String(i+1).padStart(2,'0'),true),route_id:'export-route',customer_id:'export-customer-'+i,address_string:'Rua Sintética, '+(i+1),order_index:i,order_id:'EX'+String(i+1).padStart(6,'0'),payment_method:'dinheiro',is_paid:false,payment_state:'collect_on_delivery',change_for:50})) as any,
+     deliveries:Array.from({length:35},(_,i)=>({...delivery('EX'+String(i+1).padStart(6,'0'),'loja','delivery','Teste '+String(i+1).padStart(2,'0'),true),route_id:'export-route',customer_id:'export-customer-'+i,address_string:'Rua Sintética, '+(i+1),order_index:34-i,completed_at:new Date(Date.parse(now)-(35-i)*1000).toISOString(),order_id:'EX'+String(i+1).padStart(6,'0'),payment_method:'dinheiro',is_paid:false,payment_state:'collect_on_delivery',change_for:50})) as any,
      motoboys:[{id:'export-driver',name:'Motoboy Exportação',active:true,settlement_required:true,payment_rule:{type:'fixed',fixed_amount:100}}],
      motoboyAdjustments:[],operationalExpenses:[],stockSupplies:[],
    });
@@ -590,6 +598,45 @@ try{
     await safePage.screenshot({path:path.join(artifacts,'safe-area-focused-'+width+'.png')});
     console.log('R85_SAFE_AREA_PASS width='+width+' '+JSON.stringify({purchases,focused,keyboardViewport:480}));
   }finally{await safePage.close();}
+  // Exact incident: live Home, conditional scopes and clipboard text, never a remote write.
+  const cashPage=await ctx.newPage();
+  try{
+    await cashPage.addInitScript(()=>{
+      sessionStorage.setItem('r85:cash-fixture','1');
+      window.__dflCopiedCash='';
+      Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.__dflCopiedCash=text;}},configurable:true});
+    });
+    await cashPage.goto(base+'/',{waitUntil:'domcontentloaded',timeout:120000});
+    const pulse=cashPage.getByLabel('Previsão de dinheiro das rotas abertas');
+    await pulse.getByText(/R\$\s*105,00/).first().waitFor();
+    await pulse.getByText(/R\$\s*40,10/).waitFor();
+    await pulse.getByRole('button',{name:/Dinheiro nas rotas/}).click();
+    await pulse.getByText('Cliente Dinheiro A',{exact:true}).waitFor();
+    await pulse.getByText('Cliente Dinheiro B',{exact:true}).waitFor();
+    await pulse.getByText(/ID iFood 12189251/).waitFor();
+    await pulse.getByText(/Pix previsto: R\$\s*3,10/).waitFor();
+    assert(await pulse.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'cash details fit mobile width');
+    await cashPage.screenshot({path:path.join(artifacts,'route-cash-'+width+'.png'),fullPage:true});
+    const cashRoute=cashPage.locator('[data-dfl-op-route="true"]');
+    const cashHeader=cashRoute.getByRole('button',{name:/Rota Laboratório.*detalhes da rota/});
+    if(await cashHeader.getAttribute('aria-expanded')!=='true')await cashHeader.click();
+    const tools=cashRoute.getByRole('button',{name:/Ferramentas da rota/});
+    const send=cashRoute.getByRole('button',{name:/Enviar rota/});
+    if(!await send.isVisible())await tools.click();
+    await send.click();
+    const scope=cashPage.getByRole('region',{name:'Dinheiro da rota'});
+    await scope.getByRole('button',{name:'Copiar dinheiro da rota'}).waitFor();
+    assert.equal(await scope.getByRole('button').count(),1,'only one scope before completion');
+    await scope.getByRole('button',{name:'Copiar dinheiro da rota'}).click();
+    await cashPage.waitForFunction(()=>window.__dflCopiedCash.includes('40,10')&&window.__dflCopiedCash.includes('12189251'));
+    await cashPage.evaluate(()=>window.dispatchEvent(new Event('dfl:lab-cash-complete')));
+    await send.click();
+    await scope.getByRole('button',{name:'Todas as entregas da rota'}).waitFor();
+    assert.equal(await scope.getByRole('button').count(),2,'both scopes after completion');
+    await scope.getByRole('button',{name:'Todas as entregas da rota'}).click();
+    await cashPage.waitForFunction(()=>window.__dflCopiedCash.includes('BAIXADAS · NÃO COBRAR NOVAMENTE'));
+    console.log('DFL_ROUTE_CASH_BROWSER_PASS width='+width);
+  }finally{await cashPage.close();}
   // Real browser exports: actual PNG downloads, actual canvas drawing, no share or remote writes.
   const exportPage=await ctx.newPage();
   try{
@@ -642,6 +689,8 @@ try{
       const id='EX'+String(i).padStart(6,'0');
       assert(details.some(line=>line.includes(id)),'order '+id+' rendered in detailed pages');
     }
+    const orderIds=details.filter(line=>/EX\d{6}/.test(line)).map(line=>line.match(/EX\d{6}/)[0]);
+    assert.deepEqual(orderIds,Array.from({length:35},(_,i)=>'EX'+String(i+1).padStart(6,'0')),'canvas follows actual chronological sequence despite reversed stored indices');
     assert(details.some(line=>line.includes('PÁGINA 1 DE 2'))&&details.some(line=>line.includes('PÁGINA 2 DE 2')),'multipage labels');
     assert(!details.some(line=>line.includes('linhas omitidas')),'no omitted rows');
     await exportPage.screenshot({path:path.join(artifacts,'settlement-export-ui-'+width+'.png'),fullPage:true});

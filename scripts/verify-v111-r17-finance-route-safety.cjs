@@ -83,7 +83,7 @@ const home=source('components/home/RouteAccordion.tsx');
 check('card usa armazenamento seguro',home.includes('readRememberedRouteId()')&&home.includes('rememberOpenRouteId(route.id)'));
 check('card de dinheiro utiliza motor financeiro único',home.includes('hasPhysicalCashForRoute(sortedDeliveries, route.change_money)'));
 check('checklist ignora troco antigo de pedidos pagos',home.includes("change: deriveDeliveryPaymentState(delivery) === 'collect_on_delivery'"));
-check('modal mantém opção Dinheiro somente com dinheiro físico',home.includes('hasPhysicalCash && <section')&&home.includes("copyCashScope('all')")&&home.includes('handleCopyMessage(3)'));
+check('modal mantém opção Dinheiro somente com dinheiro físico',home.includes('hasPhysicalCash && <section')&&home.includes("copyCashScope('all')")&&home.includes("copyCashScope('pending')")&&home.includes('{hasCompletedForCashCopy && <button')&&home.includes('hasCompletedForCashCopy = sortedDeliveries.some')&&home.includes('delivery.completed === true && !isCancelledSiteDelivery(delivery)'));
 check('liberação da rota não remove confirmação externa iFood',home.includes('confirmation_code'));
 const creation=source('app/entregas/nova/page.tsx');
 check('nova entrega recupera rota sem acessar Storage diretamente',creation.includes('readActiveOperationalRouteId()'));

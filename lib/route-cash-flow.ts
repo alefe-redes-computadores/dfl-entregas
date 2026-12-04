@@ -45,8 +45,11 @@ const safeMoney = (value: unknown) => {
  * O caixa físico esperado na volta NÃO é simplesmente a soma das vendas:
  * bag inicial + dinheiro recebido - troco devolvido em espécie.
  */
-export function routeCashFlow(deliveries: Delivery[], initialCashInput = 0) {
-  const initialCash = safeMoney(initialCashInput);
+export type RouteCashChangePolicy = 'reuse_previous_receipts' | 'initial_fund_only';
+
+export function routeCashFlow(deliveries: Delivery[], initialCashInput = 0, changePolicy: RouteCashChangePolicy = 'reuse_previous_receipts') {
+  const cents = (value: number) => Math.round(value * 100);
+  const initialCash = cents(safeMoney(initialCashInput)) / 100;
 
   const cashOrders = deliveries
     .filter(
@@ -61,7 +64,7 @@ export function routeCashFlow(deliveries: Delivery[], initialCashInput = 0) {
       const informedTender = splitCash ? splitCash.tendered : safeMoney(delivery.change_for);
       const tenderedCash =
         informedTender > customerCharge ? informedTender : customerCharge;
-      const requestedChange = Math.max(0, tenderedCash - customerCharge);
+      const requestedChange = Math.max(0, cents(tenderedCash) - cents(customerCharge)) / 100;
 
       return {
         delivery,
@@ -72,40 +75,46 @@ export function routeCashFlow(deliveries: Delivery[], initialCashInput = 0) {
     });
 
   const customerCharges = cashOrders.reduce(
-    (sum, item) => sum + item.customerCharge,
+    (sum, item) => sum + cents(item.customerCharge),
     0,
-  );
+  ) / 100;
   const tenderedCash = cashOrders.reduce(
-    (sum, item) => sum + item.tenderedCash,
+    (sum, item) => sum + cents(item.tenderedCash),
     0,
-  );
+  ) / 100;
   const requiredChange = cashOrders.reduce(
-    (sum, item) => sum + item.requestedChange,
+    (sum, item) => sum + cents(item.requestedChange),
     0,
-  );
+  ) / 100;
 
   // R299: simulacao cronologica, nao conciliacao de caixa.
   // So o dinheiro de paradas ANTERIORES pode ser reaproveitado.
   // Nao supor denominacoes das cedulas recebidas na parada atual.
-  let cashAvailable = initialCash;
-  let plannedCashChange = 0;
-  let plannedPixChange = 0;
+  // A previsão conservadora da Home não presume que uma nota recebida
+  // possa ser fracionada nem autoriza o uso de dinheiro de outro pedido.
+  let cashAvailable = cents(initialCash);
+  let plannedCashChangeCents = 0;
+  let plannedPixChangeCents = 0;
   const changeAllocations = cashOrders.map((item) => {
-    const cashChange = Math.min(cashAvailable, item.requestedChange);
-    const pixChange = Math.max(0, item.requestedChange - cashChange);
-    plannedCashChange += cashChange;
-    plannedPixChange += pixChange;
-    cashAvailable = Math.max(0, cashAvailable - cashChange) + item.tenderedCash;
-    return { id: item.delivery.id, cashChange, pixChange };
+    const required = cents(item.requestedChange);
+    const cashChange = Math.min(cashAvailable, required);
+    const pixChange = required - cashChange;
+    plannedCashChangeCents += cashChange;
+    plannedPixChangeCents += pixChange;
+    cashAvailable -= cashChange;
+    if (changePolicy === 'reuse_previous_receipts') cashAvailable += cents(item.tenderedCash);
+    return { id: item.delivery.id, cashChange: cashChange / 100, pixChange: pixChange / 100 };
   });
-  const unusedInitialCash = Math.max(0, initialCash - plannedCashChange);
+  const plannedCashChange = plannedCashChangeCents / 100;
+  const plannedPixChange = plannedPixChangeCents / 100;
+  const unusedInitialCash = Math.max(0, cents(initialCash) - plannedCashChangeCents) / 100;
 
   // Ex.: pedido 64, cliente entrega 100, bag sai com 36:
   // 36 + 100 - 36 = 100 voltando fisicamente.
   const expectedPhysicalReturn = Math.max(
     0,
-    initialCash + tenderedCash - plannedCashChange,
-  );
+    cents(initialCash) + cents(tenderedCash) - plannedCashChangeCents,
+  ) / 100;
 
   return {
     cashOrders,

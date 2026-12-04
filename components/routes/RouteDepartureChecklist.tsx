@@ -91,7 +91,7 @@ export function RouteDepartureChecklist({
     (item) => item.missingAddress || item.missingConfirmation,
   );
   const cashFlow = useMemo(
-    () => routeCashFlow(deliveries, route.change_money),
+    () => routeCashFlow(deliveries, route.change_money, 'initial_fund_only'),
     [deliveries, route.change_money],
   );
   const requiredChange = cashFlow.requiredChange;
