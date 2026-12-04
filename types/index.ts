@@ -164,6 +164,8 @@ export interface OperationalExpense {
   closed_by_uid?: string;
   closed_by_name?: string;
   settlement_gross_amount?: number;
+  /** Correções de taxa Uber vinculada; histórico append-only da transação de compra/despesa. */
+  freight_corrections?: Array<{previous_amount:number;next_amount:number;reason:string;at:string;actor_uid:string;actor_name?:string}>;
   /** Valor financeiro do acerto depois de ajustes reais, sem compensar dinheiro das entregas. */
   settlement_net_payable?: number;
   /** Valor efetivamente transferido entre loja e motoboy no fechamento de caixa. */

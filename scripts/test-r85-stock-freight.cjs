@@ -58,7 +58,7 @@ let docs=new Map([['motoboys/'+driver.id,driver]]);
 let failCommit=false;
 const snap=(id,obj)=>({id:id.split('/').at(-1),exists:()=>obj!==undefined,data:()=>obj});
 const json=value=>JSON.parse(JSON.stringify(value));
-const helpers=load(fragment+'\nexport {commitPurchaseFreight,deleteUnpostedStockSupply};',{
+const helpers=load(fragment+'\nexport {commitPurchaseFreight,deleteUnpostedStockSupply,commitLinkedUberCorrection};',{
  ...freight,dateKey,db:{},doc:(_,collection,id)=>collection+'/'+id,collection:(_,name)=>name,
  where:(_,op,value)=>value,query:(name,value)=>({name,value}),
  getDocs:async q=>({empty:![...docs.entries()].some(([key,value])=>key.startsWith(q.name+'/')&&value.source_id===q.value)}),
@@ -97,6 +97,22 @@ const transactionHelper=helpers.commitPurchaseFreight;
  const paid=await transactionHelper({...base,id:'uber-2',freight_kind:'uber',status:'recebido'},undefined);
  assert.equal(docs.get('operational_expenses/'+paid.expense.id).amount,25);
  assert.equal(stockPurchaseAccountingTotal(paid.supply)+paid.expense.amount,125);
+ const correction={expectedUpdatedAt:paid.expense.updated_at,amount:30,reason:'Recibo final'};
+ const actor={uid:'owner-fixture',name:'Operador teste'};
+ failCommit=true;
+ await assert.rejects(()=>helpers.commitLinkedUberCorrection(paid.expense.id,correction,actor),/rollback/);
+ assert.equal(docs.get('operational_expenses/'+paid.expense.id).amount,25);
+ assert.equal(docs.get('stock_supplies/'+paid.supply.id).transport_amount,25);
+ failCommit=false;
+ docs.set('stock_supplies/'+paid.supply.id,{...docs.get('stock_supplies/'+paid.supply.id),stock_integrated_at:now,items:[{id:'item',quantity:2,unit_price:50}]});
+ const corrected=await helpers.commitLinkedUberCorrection(paid.expense.id,correction,actor);
+ assert.equal(corrected.expense.amount,30);assert.equal(corrected.supply.total_amount,130);
+ assert.equal(stockPurchaseAccountingTotal(corrected.supply),100);assert.equal(corrected.supply.stock_integrated_at,now);
+ assert.equal(corrected.supply.items[0].unit_price,50);
+ assert.equal(corrected.expense.freight_corrections[0].previous_amount,25);
+ assert.equal(corrected.expense.freight_corrections[0].reason,'Recibo final');
+ await assert.rejects(()=>helpers.commitLinkedUberCorrection(paid.expense.id,{...correction,amount:35},actor),/alterada/);
+ await assert.rejects(()=>helpers.commitLinkedUberCorrection(paid.expense.id,{...correction,expectedUpdatedAt:corrected.expense.updated_at,amount:35.001},actor),/casas decimais/);
  assert(![...docs.keys()].some(key=>/^(routes|deliveries)\//.test(key)));
  console.log('R85 freight: collection authority, transaction rollback, adjustment, Uber accounting and duplicate protection passed');
 })().catch(error=>{console.error(error);process.exitCode=1;});

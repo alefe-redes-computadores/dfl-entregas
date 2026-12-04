@@ -30,7 +30,7 @@ async function main(){
  try{
   const db=env.authenticatedContext(owner).firestore(),db2=env.authenticatedContext(owner).firestore();
   const outsider=env.authenticatedContext('staff-test').firestore(),anon=env.unauthenticatedContext().firestore();
-  const setup=(database,adjustments=[])=>load(fragment+'\nexport {commitPurchaseFreight,deleteUnpostedStockSupply};\nexport const close='+closure+';',{},{
+  const setup=(database,adjustments=[])=>load(fragment+'\nexport {commitPurchaseFreight,deleteUnpostedStockSupply,commitLinkedUberCorrection};\nexport const close='+closure+';',{},{
     ...firestore,...freight,...authority,...guards,db:database,dateKey,sanitizeForFirebase,
     // Translate cross-realm VM objects into plain SDK objects; all reads/writes/retries remain real Firestore transactions.
     runTransaction:(db,fn)=>firestore.runTransaction(db,tx=>fn({get:ref=>tx.get(ref),set:(ref,data)=>tx.set(ref,sanitizeForFirebase(data)),update:(ref,data)=>tx.update(ref,sanitizeForFirebase(data)),delete:ref=>tx.delete(ref)})),
@@ -61,6 +61,21 @@ async function main(){
   const uber=await ownerOps.commitPurchaseFreight(supply('uber-collection','driver-a',{freight_kind:'uber',status:'recebido'}),undefined);
   const stored=(await firestore.getDocFromServer(firestore.doc(db,'operational_expenses',uber.expense.id))).data();
   assert.equal(freight.stockPurchaseAccountingTotal(uber.supply)+stored.amount,125);
+  const correction={expectedUpdatedAt:stored.updated_at,amount:29,reason:'Recibo real'};
+  const actor={uid:owner,name:'Operador laboratório'};
+  await assertFails(setup(outsider).commitLinkedUberCorrection(uber.expense.id,correction,actor));
+  const correctedRace=await Promise.allSettled([
+    ownerOps.commitLinkedUberCorrection(uber.expense.id,correction,actor),
+    secondOps.commitLinkedUberCorrection(uber.expense.id,{...correction,amount:31},actor)
+  ]);
+  assert.equal(correctedRace.filter(x=>x.status==='fulfilled').length,1);
+  const correctedExpense=(await firestore.getDocFromServer(firestore.doc(db,'operational_expenses',uber.expense.id))).data();
+  const correctedSupply=(await firestore.getDocFromServer(firestore.doc(db,'stock_supplies',uber.supply.id))).data();
+  assert.equal(correctedSupply.transport_amount,correctedExpense.amount);
+  assert.equal(correctedSupply.total_amount,100+correctedExpense.amount);
+  assert.equal(freight.stockPurchaseAccountingTotal(correctedSupply),100);
+  assert.equal(correctedExpense.freight_corrections.length,1);
+  assert.equal(correctedExpense.freight_corrections[0].previous_amount,25);
   const race=await Promise.allSettled([ownerOps.commitPurchaseFreight(supply('racing-collection','driver-race'),undefined),secondOps.close(expense('driver-race'),[])]);
   assert.equal(race.filter(x=>x.status==='fulfilled').length,1,'exactly one concurrent operation may win');
   const finalDriver=await readDriver('driver-race');

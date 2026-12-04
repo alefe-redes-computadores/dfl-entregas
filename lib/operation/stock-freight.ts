@@ -60,6 +60,40 @@ export function pickupDispatchMessage(row:NonNullable<ReturnType<typeof pickupRo
   lines.push('', 'Retirar a compra no fornecedor e levar à Da Família Lanches. Avise a loja ao retornar.');
   return lines.join('\n');
 }
+/** A posted Uber fee is one expense and one component of the gross purchase.
+ * The stock ledger uses product-line unit costs, not transport. Correct only
+ * the transport component and expense together, never quantities, items or IDs. */
+export function planLinkedUberCorrection(supply:StockSupply,expense:OperationalExpense,input:{expectedUpdatedAt:string;amount:number;reason:string;now:string;actor:{uid:string;name?:string}}){
+  const reason=input.reason.trim(),amountCents=cents(input.amount),oldCents=cents(expense.amount);
+  if(!input.actor.uid||!Number.isFinite(Date.parse(input.now)))throw Error('Autor da correção não identificado.');
+  if(!input.expectedUpdatedAt||expense.updated_at!==input.expectedUpdatedAt)throw Error('Despesa alterada em outro aparelho. Atualize antes de corrigir.');
+  if(supply.freight_kind!=='uber'||!freightReceived(supply)||!supply.freight_posted_at||
+     supply.freight_posting_id!==expense.id||expense.id!==freightPostingId(supply.id)||
+     expense.source_id!==freightSourceId(supply.id)||expense.source_kind!=='manual'||expense.type!=='frete'||
+     expense.occurred_at!==supply.occurred_at||expense.motoboy_id||
+     !Number.isFinite(expense.amount)||oldCents<=0||cents(supply.transport_amount)!==oldCents)
+    throw Error('Vínculo financeiro divergente. Não foi feita nenhuma alteração.');
+  assertFreightAmount(supply);
+  if(!Number.isFinite(input.amount)||!Number.isSafeInteger(amountCents)||amountCents<=0||Math.abs(input.amount-amountCents/100)>1e-8)
+    throw Error('Informe um valor positivo com até duas casas decimais.');
+  if(amountCents===oldCents)throw Error('O valor informado é igual ao atual.');
+  if(reason.length<3||reason.length>300)throw Error('Informe o motivo da correção (3 a 300 caracteres).');
+  const history=expense.freight_corrections??[];
+  if(!Array.isArray(history)||history.length>=100)throw Error('Histórico de correções requer revisão administrativa.');
+  const nextTotal=cents(supply.total_amount)-oldCents+amountCents;
+  if(!Number.isSafeInteger(nextTotal)||nextTotal<amountCents)throw Error('Total financeiro inválido.');
+  const amount=amountCents/100;
+  const previousClock=Date.parse(expense.updated_at);
+  const at=new Date(Math.max(Date.parse(input.now),Number.isFinite(previousClock)?previousClock+1:0)).toISOString();
+  const supplyPatch={transport_amount:amount,total_amount:nextTotal/100,updated_at:at};
+  const correction={previous_amount:oldCents/100,next_amount:amount,reason,at,actor_uid:input.actor.uid,...(input.actor.name?{actor_name:input.actor.name}:{})};
+  const expensePatch={amount,updated_at:at,freight_corrections:[...history,correction]};
+  const nextSupply={...supply,...supplyPatch};
+  assertFreightAmount(nextSupply);
+  if(stockPurchaseAccountingTotal(nextSupply)!==stockPurchaseAccountingTotal(supply))
+    throw Error('A correção não preservaria o custo dos produtos.');
+  return {supply:nextSupply,expense:{...expense,...expensePatch},supplyPatch,expensePatch};
+}
 export function assertFreightIncluded(ids:readonly string[],included:ReadonlySet<string>){
   if(ids.some(id=>!included.has(id)))throw Error('Uma coleta foi lançada no acerto. Atualize antes de fechar.');
 }
