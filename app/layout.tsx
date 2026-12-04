@@ -77,7 +77,7 @@ export default function RootLayout({
             <StoreAutomation />
             <RouteOperations />
             <SiteOrderNotificationWatcher />
-            <div className="dfl-shell relative mx-auto flex w-full flex-col overflow-x-hidden bg-zinc-950/95 text-zinc-100">
+            <div className="dfl-shell relative mx-auto flex w-full flex-col bg-zinc-950/95 text-zinc-100">
               <OperationalScrollMemory />
               <OperationalKeyboard />
               <OperationalConfirmationHost />

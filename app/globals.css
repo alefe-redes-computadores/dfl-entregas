@@ -37,9 +37,13 @@ body {
   min-height: 100%;
   width: 100%;
   max-width: 100%;
-  overflow-x: hidden;
   overscroll-behavior-y: auto;
 }
+
+/* P0: only the document scrolls vertically. Clipping horizontally must not
+   create a second scroll container on the body or flex shell in Android WebView. */
+html { overflow-x: hidden; overflow-y: auto; }
+body { overflow-x: clip; overflow-y: visible; }
 
 html {
   -webkit-text-size-adjust: 100%;
@@ -102,6 +106,8 @@ h1, h2, h3, h4, h5, h6 {
 .dfl-shell {
   min-height: 100dvh;
   width: var(--dfl-app-width);
+  overflow-x: clip;
+  overflow-y: visible;
 }
 
 .dfl-fixed-width {
@@ -520,4 +526,4 @@ html[data-dfl-keyboard=open] :is(input,textarea,[contenteditable=true]){scroll-m
 
 .dfl-confirm-overlay{padding-bottom:max(12px,var(--dfl-safe-bottom));}
 html[data-dfl-keyboard=open] .dfl-confirm-overlay{bottom:var(--dfl-keyboard-occlusion,0px);}
-html[data-dfl-pull-home=true],html[data-dfl-pull-home=true] body{overscroll-behavior-y:contain;}
+
