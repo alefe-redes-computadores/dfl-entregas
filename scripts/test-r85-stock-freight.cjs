@@ -16,6 +16,17 @@ const base={id:'purchase-1',supplier_id:'supplier-1',supplier:'Fornecedor teste'
 const pending=planPurchaseFreight(base,driver,now);
 assert(!pending.adjustment&&!pending.expense);
 assert.equal(pickupRouteProjection(pending.supply).received,false);
+const collection=pickupRouteProjection(pending.supply);
+assert.equal(collection.status,'solicitado');
+const orderText=freight.pickupDispatchMessage(collection,{address:'Rua Teste, 123',mapsUrl:'https://www.google.com/maps/search/?api=1&query=Teste'});
+assert.match(orderText,/ORDEM DE COLETA/);assert.match(orderText,/Fornecedor teste/);assert.match(orderText,/Rua Teste, 123/);assert.match(orderText,/25,00/);assert.match(orderText,/29\/11\/2026/);assert(!/cobrar|pedido #|pago/i.test(orderText));
+assert.match(freight.pickupDispatchMessage(collection,{}),/Destino a confirmar/);
+assert(!freight.pickupDispatchMessage(collection,{}).includes('https://'));
+const collectionUI=fs.readFileSync('components/stock-supplies/StockPickupRoutes.tsx','utf8');
+assert(collectionUI.includes('rows.filter(row=>!row.received)')&&collectionUI.includes('rows.filter(row=>row.received)'));
+assert(collectionUI.includes('row.received||row.posted')&&collectionUI.includes('Share.share')&&collectionUI.includes('navigator.clipboard.writeText'));
+assert(!collectionUI.includes('updateStockSupply')&&!collectionUI.includes('addDelivery'));
+assert(fs.readFileSync('app/page.tsx','utf8').includes(') : pickupRows.length===0 ? ('));
 const received=planPurchaseFreight({...pending.supply,status:'recebido'},driver,now);
 assert.equal(received.adjustment.amount,25);
 assert.equal(received.adjustment.direction,'addition');

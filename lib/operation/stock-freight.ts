@@ -48,7 +48,17 @@ export function stockPurchaseAccountingTotal(supply:StockSupply){
 }
 export function pickupRouteProjection(supply:StockSupply){
   if(supply.freight_kind!=='motoboy'||!supply.freight_motoboy_id)return null;
-  return {id:`rota-0:${supply.id}`,supplyId:supply.id,label:'Rota 0 · Coleta',supplierId:supply.supplier_id,supplier:supply.supplier||'Fornecedor',motoboyId:supply.freight_motoboy_id,motoboyName:supply.freight_motoboy_name||'Motoboy',amount:cents(supply.transport_amount)/100,date:dateKey(supply.occurred_at),received:freightReceived(supply),posted:Boolean(supply.freight_posted_at)};
+  return {id:`rota-0:${supply.id}`,supplyId:supply.id,label:'Rota 0 · Coleta',supplierId:supply.supplier_id,supplier:supply.supplier||'Fornecedor',motoboyId:supply.freight_motoboy_id,motoboyName:supply.freight_motoboy_name||'Motoboy',amount:cents(supply.transport_amount)/100,date:dateKey(supply.occurred_at),status:supply.status,received:freightReceived(supply),posted:Boolean(supply.freight_posted_at)};
+}
+/** Manual dispatch only. Never imply a customer order, payment or message delivery. */
+export function pickupDispatchMessage(row:NonNullable<ReturnType<typeof pickupRouteProjection>>, location:{address?:string;mapsUrl?:string|null}){
+  const date=row.date.split('-').reverse().join('/');
+  const lines=['*DFL · ORDEM DE COLETA / ROTA 0*','',`*Fornecedor:* ${row.supplier}`,`*Motoboy:* ${row.motoboyName}`,`*Data:* ${date}`,`*Taxa do serviço:* ${row.amount.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}`];
+  if(location.address?.trim())lines.push(`*Destino:* ${location.address.trim()}`);
+  else lines.push('Destino a confirmar com a loja.');
+  if(location.mapsUrl)lines.push('', '*Mapa (confira o destino):*',location.mapsUrl);
+  lines.push('', 'Retirar a compra no fornecedor e levar à Da Família Lanches. Avise a loja ao retornar.');
+  return lines.join('\n');
 }
 export function assertFreightIncluded(ids:readonly string[],included:ReadonlySet<string>){
   if(ids.some(id=>!included.has(id)))throw Error('Uma coleta foi lançada no acerto. Atualize antes de fechar.');

@@ -1,6 +1,6 @@
 'use client';
 
-import { Beef, Bike, Check, ChevronDown, Flame, Leaf, Package, ShoppingCart, Store, Truck, UserRound, UsersRound, Wheat } from 'lucide-react';
+import { Beef, Bike, CarFront, Check, ChefHat, ChevronDown, Coffee, Flame, Headset, Leaf, Package, ShoppingBasket, ShoppingCart, Store, Truck, UserCog, UserRound, UsersRound, Wheat } from 'lucide-react';
 
 const icons = {
   user: { Icon: UserRound, label: 'Pessoa' },
@@ -14,11 +14,18 @@ const icons = {
   leaf: { Icon: Leaf, label: 'Hortifrúti' },
   truck: { Icon: Truck, label: 'Distribuição' },
   store: { Icon: Store, label: 'Loja' },
+  chef: { Icon: ChefHat, label: 'Cozinha' },
+  headset: { Icon: Headset, label: 'Atendimento' },
+  admin: { Icon: UserCog, label: 'Administração' },
+  basket: { Icon: ShoppingBasket, label: 'Cesta' },
+  car: { Icon: CarFront, label: 'Carro / transporte' },
+  coffee: { Icon: Coffee, label: 'Café / alimentação' },
 } as const;
 const tones = {
   sky: { label: 'Azul', className: 'bg-sky-500/10 text-sky-400', dot: 'bg-sky-400' },
   emerald: { label: 'Verde', className: 'bg-emerald-500/10 text-emerald-400', dot: 'bg-emerald-400' },
   amber: { label: 'Âmbar', className: 'bg-amber-500/10 text-amber-300', dot: 'bg-amber-400' },
+  orange: { label: 'Laranja', className: 'bg-orange-500/10 text-orange-300', dot: 'bg-orange-400' },
   violet: { label: 'Violeta', className: 'bg-violet-500/10 text-violet-300', dot: 'bg-violet-400' },
   red: { label: 'Vermelho', className: 'bg-red-500/10 text-red-400', dot: 'bg-red-400' },
   zinc: { label: 'Neutro', className: 'bg-zinc-800 text-zinc-400', dot: 'bg-zinc-400' },
@@ -55,9 +62,9 @@ export function ProfileAvatarPicker({value,onChange,fallbackIcon='user',fallback
     </summary>
     <div className="mt-3 space-y-3 border-t border-zinc-800 pt-3" aria-label="Personalização visual do perfil">
       <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Ícone">
-        {(Object.keys(icons) as IconKey[]).map(item=>{const {Icon,label}=icons[item];return <button key={item} type="button" aria-label={label} aria-pressed={key===item} onClick={()=>onChange(item+'-'+tone)} className={'grid min-h-12 place-items-center rounded-xl border '+(key===item?'border-sky-400/50 bg-sky-500/10 text-sky-300':'border-zinc-800 text-zinc-400')}><Icon size={20}/></button>;})}
+        {(Object.keys(icons) as IconKey[]).map(item=>{const {Icon,label}=icons[item];return <button key={item} type="button" aria-label={label} title={label} aria-pressed={key===item} onClick={()=>onChange(item+'-'+tone)} className={'grid min-h-12 place-items-center rounded-xl border '+(key===item?'border-sky-400/50 bg-sky-500/10 text-sky-300':'border-zinc-800 text-zinc-400')}><Icon size={20}/></button>;})}
       </div>
-      <div className="grid grid-cols-6 gap-1.5" role="group" aria-label="Cor">
+      <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7" role="group" aria-label="Cor">
         {(Object.keys(tones) as ToneKey[]).map(item=><button key={item} type="button" aria-label={tones[item].label} aria-pressed={tone===item} onClick={()=>onChange(key+'-'+item)} className={'grid min-h-10 place-items-center rounded-xl border '+(tone===item?'border-zinc-300':'border-zinc-800')}><span className={'grid h-5 w-5 place-items-center rounded-full text-zinc-950 '+tones[item].dot}>{tone===item&&<Check size={13}/>}</span></button>)}
       </div>
     </div>
