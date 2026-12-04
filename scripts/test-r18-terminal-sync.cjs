@@ -84,5 +84,14 @@ const records=()=>[...dbRows.entries()].filter(([k])=>k.startsWith('integration_
  a.equal(claim.kind,'claimed');dbRows.set('deliveries/newer',{...row('newer'),completed_at:new Date().toISOString()});
  a.equal(await outbox.markReverseOutboxSent(claim.item.refId,claim.item),true);
  a.equal(row('newer').site_completion_sync_pending,true,'old ACK cannot clear new obligation');
+ for(const [id,startedAt,historical] of [['fresh_route',now,false],['old_route',old,true]]){
+  dbRows.set('routes/'+id,{status:'aberta',started_at:startedAt});
+  put(id,{completed:false,route_id:id});
+  const result=await rec.reconcileReverseTrackingOutbox({tracking:true,recovery:false,analytics:false,routeId:id});
+  const dispatch=records().find(x=>x.entity_id===id&&x.event_type==='delivery.out_for_delivery');
+  a(dispatch.event_id.includes('__dispatch-r18-'));a.equal(Boolean(dispatch.payload.recoveryReplay),historical);
+  a(result.eventIds.includes(dispatch.event_id));
+  const again=await rec.reconcileReverseTrackingOutbox({tracking:true,recovery:false,analytics:false,routeId:id});a(again.eventIds.includes(dispatch.event_id));
+ }
  console.log('R18 ENTREGAS — actual reconciler, stable completion IDs, kitchen allowlist, bounded cursor, strict ACK and durable pending OK');
 })().catch(e=>{console.error(e);process.exitCode=1});
