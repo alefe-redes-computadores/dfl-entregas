@@ -1,5 +1,6 @@
 'use client';
 
+import { Capacitor } from '@capacitor/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { useAppStore } from '@/store/useAppStore';
@@ -125,7 +126,9 @@ export function Header() {
   // Pull-to-refresh only on the operational Home, never while editing or
   // scrolling a list. Keep the native manual button as accessible fallback.
   useEffect(()=>{
-    if(pathname!=='/')return;
+    // P0 Android: native pull gesture is suspended during incident containment.
+    // The explicit refresh button and foreground sync remain available.
+    if(pathname!=='/'||Capacitor.isNativePlatform())return;
     document.documentElement.dataset.dflPullHome='true';
     const start=(e:TouchEvent)=>{if(window.scrollY>2||e.touches.length!==1||!(e.target instanceof HTMLElement)||e.target.closest('button,input,textarea,select,a,[role=dialog]')){pullStart.current=null;return;}const t=e.touches[0];pullStart.current={x:t.clientX,y:t.clientY};};
     const move=(e:TouchEvent)=>{const initial=pullStart.current;if(!initial||e.touches.length!==1)return;const t=e.touches[0],dy=t.clientY-initial.y;if(Math.abs(t.clientX-initial.x)>40||dy<0||window.scrollY>2){pullStart.current=null;setPullDistance(0);return;}setPullDistance(Math.min(90,dy/1.6));};

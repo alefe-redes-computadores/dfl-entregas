@@ -43,6 +43,10 @@ export function AuthGuard({children}:{children:React.ReactNode}){
      motoboys:[...state.motoboys,{id:'fixture-collector',name:'Coletor Laboratório',active:true,settlement_required:true,payment_rule:{type:'fixed',fixed_amount:100}}]
    }));
  }
+ if(window.sessionStorage.getItem('p0:first-delivery')==='1'){
+   useAppStore.setState(state=>({routes:state.routes.filter(r=>r.id==='fixture-route'),deliveries:Array.from({length:3500},(_,i)=>({...delivery('historic-'+i,'loja','delivery','Histórico '+i,true),route_id:'historic-route-'+i,created_at:'2026-01-01T12:00:00.000Z',operational_date:'2026-01-01'})) as any}));
+   window.addEventListener('p0:add-first-delivery',()=>useAppStore.setState(state=>({deliveries:[{...delivery('p0-first','ifood','delivery','Primeira entrega P0'),customer_id:'p0-new-customer',order_id:'2255',ifood_id:'75400962',order_index:0,completed:false,created_at:now,updated_at:now,notify_whatsapp:false,payment_method:'dinheiro',value:47,customer_charge:47,change_for:50},...state.deliveries] as any})),{once:true});
+ }
  if(window.sessionStorage.getItem('r85:collection-home')==='1'){
    useAppStore.setState(state=>({
      routes:[],deliveries:[],
@@ -77,6 +81,30 @@ try{
   const page=await ctx.newPage();page.setDefaultTimeout(25000);
   page.on('pageerror',error=>console.error('R85_BROWSER_PAGE_ERROR',error.stack||error.message));
   await page.goto(base+'/',{waitUntil:'domcontentloaded',timeout:120000});
+  const p0=await ctx.newPage();p0.setDefaultTimeout(25000);
+  const p0Errors=[];p0.on('pageerror',error=>p0Errors.push(error.message));
+  await p0.goto(base+'/',{waitUntil:'domcontentloaded',timeout:120000});
+  await p0.evaluate(()=>sessionStorage.setItem('p0:first-delivery','1'));
+  await p0.reload({waitUntil:'domcontentloaded',timeout:120000});
+  const p0Route=p0.locator('[data-dfl-op-route="true"]').first();
+  await p0Route.waitFor();
+  assert.equal(await p0.locator('[data-dfl-op-card="true"]').count(),0);
+  const p0Header=p0Route.locator('button[aria-expanded]').first();
+  if(await p0Header.getAttribute('aria-expanded')!=='true')await p0Header.click();
+  await p0.evaluate(()=>window.dispatchEvent(new Event('p0:add-first-delivery')));
+  await p0.locator('[data-dfl-op-card="true"]').first().waitFor();
+  await p0.locator('[data-dfl-op-card="true"]').getByText('Primeira entrega P0',{exact:true}).waitFor();
+  await p0.evaluate(()=>{document.documentElement.dataset.dflKeyboard='open';document.documentElement.style.setProperty('--dfl-keyboard-occlusion','350px');});
+  const p0Nav=p0.getByRole('navigation',{name:'Navegação principal'});
+  await p0Nav.getByRole('button',{name:'Loja',exact:true}).click();
+  await p0.waitForURL(u=>u.pathname==='/loja');
+  await p0Nav.getByRole('button',{name:'Início',exact:true}).click();
+  await p0.waitForURL(u=>u.pathname==='/');
+  await p0.waitForFunction(()=>document.documentElement.dataset.dflKeyboard==='closed');
+  assert.deepEqual(p0Errors,[]);
+  console.log('P0_FIRST_DELIVERY_NAV_OK',width);
+  await p0.screenshot({path:path.join(artifacts,'p0-first-delivery-'+width+'.png'),fullPage:true});
+  await p0.close();
   const commercial=page.getByRole('heading',{name:'Pedidos na loja'}).locator('xpath=ancestor::section[1]');
   await commercial.getByText('1 iFood',{exact:true}).waitFor();
   await commercial.getByText('1 99Food',{exact:true}).waitFor();

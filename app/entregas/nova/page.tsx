@@ -758,6 +758,8 @@ const [routeId, setRouteId] = useState('');
         markInboxDraft(inboxDay, inboxDraftId, 'launched');
       }
       recordActionLatency('delivery_form', Date.now() - r227SubmitStartedAt, 'confirmed', origin === 'ifood' ? drafts.length : 1);
+      // The write is confirmed. End the IME session before mounting Home.
+      if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
       router.replace(safeReturnTo||deliveriesReturn);
     }catch(error){
       recordActionLatency('delivery_form', Date.now() - r227SubmitStartedAt, 'failed', origin === 'ifood' ? drafts.length : 1);

@@ -514,7 +514,7 @@ html[data-dfl-platform="android"] header.safe-top {
 
 /* Keyboard viewport: only actual occlusion adds temporary breathing room. */
 html[data-dfl-keyboard=open] .dfl-main{padding-bottom:calc(var(--dfl-keyboard-occlusion,0px) + var(--dfl-safe-bottom) + 24px)!important;}
-html[data-dfl-keyboard=open] nav[data-dfl-bottom-nav]{visibility:hidden;pointer-events:none;}
+/* Navigation must never be made unavailable by a stale IME flag. Forms already own their navigation. */
 html[data-dfl-keyboard=open] .dfl-parser-guide{position:relative;top:auto;max-height:none;overflow:visible;}
 html[data-dfl-keyboard=open] :is(input,textarea,[contenteditable=true]){scroll-margin-block:16px;}
 
