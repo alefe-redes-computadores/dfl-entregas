@@ -26,6 +26,7 @@ import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { manualOrderNoticeEligible } from '@/lib/integration/manualMessagingPolicy';
 import { isDeliveryFulfillment } from '@/lib/delivery-mode';
 import { Inbox } from 'lucide-react';
+import { firstValidTimestamp,saoPauloDateKey } from '@/lib/reports/time';
 
 type ActionRow = {
   key: string;
@@ -147,9 +148,9 @@ export function OperationalCommandCenter({
   const [showSettlementQueue, setShowSettlementQueue] = useState(false);
   const cashPulseRoutes = useMemo(() => routes.filter((route) => route.status === 'aberta'), [routes]);
 
-  const noticeDay=(v:unknown)=>{const n=Date.parse(String(v||''));return Number.isFinite(n)?new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(n):'';};
+  const noticeDay=(v:Delivery['created_at']|Delivery['createdAt'])=>{const date=firstValidTimestamp(v);return date?saoPauloDateKey(date):'';};
   const todayNoticeDay=noticeDay(new Date().toISOString());
-  const missingNoticeConsent=allDeliveries.filter(d=>noticeDay(d.created_at||d.createdAt)===todayNoticeDay&&!d.completed&&!d.operational_dismissed_at&&!isCancelledSiteDelivery(d)&&d.source_system!=='dfl_site'&&!d.external_order_id&&!d.developer_test&&!d.owner_order_context&&!d.exclude_from_reports&&(d.notify_whatsapp!==true||d.manual_messaging_opt_in_v1!==true)&&manualOrderNoticeEligible({phone:d.phone||'',origin:d.origin||'',fulfillmentMode:d.fulfillment_mode||'',allowExternalKitchen:true}));
+  const missingNoticeConsent=useMemo(()=>allDeliveries.filter(d=>!d.completed&&!d.operational_dismissed_at&&!isCancelledSiteDelivery(d)&&d.source_system!=='dfl_site'&&!d.external_order_id&&!d.developer_test&&!d.owner_order_context&&!d.exclude_from_reports&&(d.notify_whatsapp!==true||d.manual_messaging_opt_in_v1!==true)&&noticeDay(d.created_at||d.createdAt)===todayNoticeDay&&manualOrderNoticeEligible({phone:d.phone||'',origin:d.origin||'',fulfillmentMode:d.fulfillment_mode||'',allowExternalKitchen:true})),[allDeliveries,todayNoticeDay]);
   const rows = [
     {
       key: 'site-inbox',

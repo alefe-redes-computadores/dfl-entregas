@@ -8,13 +8,13 @@ import { firstValidTimestamp } from '@/lib/reports/time';
 
 export const OPERATION_TIME_ZONE = 'America/Sao_Paulo';
 
-export const dateKey = (value: Date | string) =>
-  new Intl.DateTimeFormat('en-CA', {
+const operationalDateFormatter = new Intl.DateTimeFormat('en-CA', {
     timeZone: OPERATION_TIME_ZONE,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-  }).format(new Date(value));
+});
+export const dateKey = (value: Date | string) => operationalDateFormatter.format(new Date(value));
 
 export const dateFromKey = (key: string) =>
   new Date(`${key}T12:00:00-03:00`);

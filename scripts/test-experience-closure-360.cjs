@@ -39,4 +39,4 @@ assert.deepEqual(policy.keyboardOcclusion(480,480,0,844,true),{open:true,occlusi
 assert.deepEqual(policy.keyboardOcclusion(844,480,0,844,false),{open:false,occlusion:0});
 assert(policy.fieldScrollDelta({top:450,bottom:510},{top:0,bottom:480})>0);
 assert.equal(policy.fieldScrollDelta({top:100,bottom:150},{top:0,bottom:480}),0);
-console.log('Experience Closure 360: parser identity, block isolation, payment, input limits and viewport policies OK.');
+const keyboard=fs.readFileSync('components/navigation/OperationalKeyboard.tsx','utf8');assert(!keyboard.includes("addEventListener('scroll',schedule)"));assert(keyboard.includes('attempts>=4')&&keyboard.includes('},[pathname])'));assert(!fs.readFileSync('app/globals.css','utf8').includes('nav[data-dfl-bottom-nav]{visibility:hidden'));console.log('Experience Closure 360: parser identity, block isolation, payment, input limits and viewport policies OK.');
