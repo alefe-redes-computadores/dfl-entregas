@@ -384,7 +384,7 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
     const legacyHistorical=bool(item.data.completed) &&
       item.data.site_completion_sync_pending!==true &&
       Date.now()-Date.parse(str(item.data.completed_at))>30*60_000;
-    const recoveryReplay = statusRecoveryIds.has(item.id) || legacyHistorical;
+    const recoveryReplay = (statusRecoveryIds.has(item.id) && item.data.site_completion_sync_pending!==true) || legacyHistorical;
 
     const payload = {
       externalOrderId: str(item.data.external_order_id),
@@ -449,7 +449,7 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
         : { type, payload };
 
       const isStatusRecoveryEvent =
-        statusRecoveryIds.has(item.id) && type === 'delivery.completed';
+        statusRecoveryIds.has(item.id) && item.data.site_completion_sync_pending!==true && type === 'delivery.completed';
 
       const fingerprint = stableHash(
         isStatusRecoveryEvent
