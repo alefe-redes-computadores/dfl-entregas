@@ -62,7 +62,7 @@ export function RouteCashPulse({ routes, deliveries }: { routes: Route[]; delive
             {route.lines.map((line) => {
               const delivery = line.delivery;
               const orderId = delivery.external_order_id || delivery.order_id || delivery.id;
-              const channel = delivery.source_system === 'dfl_site' ? 'Site' : delivery.origin === 'ifood' ? 'iFood' : delivery.origin === 'keeta' ? 'Keeta' : String(delivery.origin) === '99' ? '99' : 'Loja';
+              const channel = delivery.source_system === 'dfl_site' ? 'Site' : delivery.origin === 'ifood' ? 'iFood' : delivery.origin === 'keeta' ? 'Keeta' : delivery.origin === 'food99' ? '99' : 'Loja';
               return <article key={delivery.id} className="rounded-xl border border-zinc-800/90 bg-zinc-900/70 p-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0"><p className="break-words text-xs font-bold text-zinc-100">{line.customer}</p><p className="mt-0.5 text-[10px] text-zinc-400">Parada {line.stop} · {channel}{delivery.completed ? ' · Baixada, conferir' : ''}</p></div>

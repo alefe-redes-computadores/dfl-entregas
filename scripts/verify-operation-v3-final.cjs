@@ -26,7 +26,7 @@ const checks=[
  ['acerto carrega saldo anterior',files.acerto.includes('priorSettlement')],
  ['saldo anterior entra na matemática',files.analytics.includes('retainedCash+priorStoreCredit-liquidFee-priorMotoboyCredit')],
  ['WhatsApp explicita mesma parada',files.whatsapp.includes('pedidos / mesma parada')],
- ['dinheiro usa motor financeiro central V3C',files.whatsapp.includes('routeCashFlow(deliveries, route.change_money)')],
+ ['dinheiro usa motor financeiro central V3C',files.whatsapp.includes("routeCashFlow(deliveries, route.change_money, 'initial_fund_only')")],
  ['Central ordena por completed_at',files.confirmations.includes("deliveryA?.completed_at")],
  ['Central possui código inválido',files.confirmations.includes('markInvalidCode')],
  ['código inválido limpa memória',files.confirmations.includes('last_confirmation_code:undefined')],

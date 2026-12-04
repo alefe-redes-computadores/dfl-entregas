@@ -749,7 +749,7 @@ export async function generateRouteMessages(
     }
 
     // Motor canonico preservado; destacar apenas troco inicial.
-    const cashFlow = routeCashFlow(deliveries, route.change_money);
+    const cashFlow = routeCashFlow(deliveries, route.change_money, 'initial_fund_only');
     if (cashFlow.initialCash > 0) {
       msg2.push('👜 *Troco inicial:* conferir dinheiro da bag antes de sair.');
       msg2.push('──────────────');
@@ -759,12 +759,13 @@ export async function generateRouteMessages(
       deliveries,
       route.change_money,
       getCustomerById,
+      'initial_fund_only',
     );
     const msg3: string[] = [];
     msg3.push(`──────────────`);
     msg3.push(`💰 *DINHEIRO DA ROTA · Rota ${routeNumber}*`);
     msg3.push(`🏍️ ${route.motoboy_name}`);
-    msg3.push(`Valores que o motoboy recebe, devolve e traz para o caixa.`);
+    msg3.push(`Recebimentos previstos · troco em espécie limitado ao fundo inicial.`);
     msg3.push(`──────────────`);
 
     if (!changePlan.lines.length) {
@@ -772,7 +773,8 @@ export async function generateRouteMessages(
     } else {
       changePlan.lines.forEach((line) => {
         msg3.push(`${getNumberEmoji(line.stop)} *${line.customer}*`);
-        msg3.push(`• Pedido: *R$ ${formatMoney(line.charge)}*`);
+        msg3.push(`• Pedido #${line.delivery.external_order_id||line.delivery.order_id||line.delivery.id}${line.delivery.ifood_id?` · ID ${line.delivery.ifood_id}`:''}`);
+        msg3.push(`• Cobrar: *R$ ${formatMoney(line.charge)}*`);
         msg3.push(`• Cliente entrega: *R$ ${formatMoney(line.tendered)} em dinheiro*`);
         if (line.change <= 0) {
           msg3.push(`• ✅ Valor exato · sem troco`);
@@ -781,7 +783,7 @@ export async function generateRouteMessages(
           if (line.cashChange > 0) msg3.push(`  ↳ 💵 Em espécie: *R$ ${formatMoney(line.cashChange)}*`);
           if (line.pixChange > 0) msg3.push(`  ↳ 📱 Via Pix: *R$ ${formatMoney(line.pixChange)}*`);
         }
-        msg3.push(`• Volta desta entrega na bag: *R$ ${formatMoney(line.tendered)}*`);
+        msg3.push(`• Bruto recebido do cliente: *R$ ${formatMoney(line.tendered)}*`);
         msg3.push('');
       });
       msg3.push(`──────────────`);

@@ -50,21 +50,35 @@ export function buildRouteChangePlan(
  */
 export function routeCashScopeMessage(routeName:string,deliveries:Delivery[],initialCash:number,customerById:(id:string)=>Customer|undefined,scope:'all'|'pending') {
   const population=scope==='all'?deliveries:deliveries.filter(item=>!item.completed);
-  const plan=buildRouteChangePlan(population,initialCash,customerById);
+  const plan=buildRouteChangePlan(population,initialCash,customerById,'initial_fund_only');
   const money=(amount:number)=>amount.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
   const pending=plan.lines.filter(line=>!line.delivery.completed);
   const completed=plan.lines.filter(line=>line.delivery.completed);
   const total=(lines:RouteChangeLine[])=>lines.reduce((sum,line)=>sum+Math.round(line.tendered*100),0)/100;
-  const rows=[`💰 *CAIXA · ${routeName}*`,scope==='all'?'Todas as entregas da rota · conferência':'Somente entregas pendentes'];
-  for(const [label,lines] of [['PENDENTES · valores previstos',pending],['BAIXADAS · NÃO COBRAR NOVAMENTE',completed]] as const){
+  const rows=[`💰 *DINHEIRO DA ROTA · ${routeName}*`,scope==='all'?'Conferência integral · inclui baixadas':'Somente pedidos pendentes'];
+  for(const [label,lines] of [['📦 PENDENTES · valores previstos',pending],['✅ BAIXADAS · NÃO COBRAR NOVAMENTE',completed]] as const){
     if(!lines.length)continue;
     rows.push('',`*${label}*`);
-    for(const line of lines)rows.push(`${line.stop}. ${line.customer} · venda ${money(line.charge)} · bruto ${money(line.tendered)} · troco ${money(line.change)}`);
-    rows.push(`Subtotal bruto: ${money(total(lines))}`);
+    for(const line of lines){
+      const d=line.delivery;
+      const order=d.external_order_id||d.order_id||d.id;
+      const channel=d.source_system==='dfl_site'?'Site':d.origin==='ifood'?'iFood':d.origin==='food99'?'99Food':d.origin==='keeta'?'Keeta':'Loja';
+      rows.push('',`📍 *Parada ${line.stop} · ${line.customer}*`,`${channel} · Pedido #${order}${d.ifood_id?' · ID '+d.ifood_id:''}`);
+      rows.push(`• ${d.completed?'Cobrança cadastrada':'Cobrar'}: ${money(line.charge)}`,`• ${d.completed?'Bruto cadastrado':'Cliente entrega'}: *${money(line.tendered)}*`);
+      if(line.change>0){
+        rows.push(`• Troco ${d.completed?'cadastrado':'total'}: *${money(line.change)}*`);
+        if(!d.completed){
+          if(line.pixChange>0)rows.push(`  ↳ Pix previsto: ${money(line.pixChange)}`);
+          if(line.cashChange>0)rows.push(`  ↳ Espécie prevista: ${money(line.cashChange)}`);
+        }
+      }else rows.push('• Sem troco');
+    }
+    rows.push('',`Subtotal bruto: ${money(total(lines))}`);
   }
-  rows.push('',`Bruto de pendentes: ${money(total(pending))}`);
-  if(scope==='all')rows.push(`Bruto cadastrado de baixadas: ${money(total(completed))}`,`Total bruto cadastrado: ${money(total(plan.lines))}`,'Baixa da entrega não comprova recebimento. Conferir valores já recebidos e pagamentos confirmados no acerto; não cobrar novamente.');
-  rows.push(`Fundo inicial cadastrado: ${money(plan.flow.initialCash)}`,'Troco e fundo inicial são tratados separadamente no acerto. Valores previstos não comprovam recebimento físico.');
+  rows.push('','📊 *RESUMO*',`Fundo inicial cadastrado: ${money(plan.flow.initialCash)}`,`Bruto de pendentes: *${money(total(pending))}*`);
+  if(scope==='all')rows.push(`Bruto cadastrado de baixadas: ${money(total(completed))}`,`Total bruto cadastrado: *${money(total(plan.lines))}*`,'Baixa da entrega não comprova recebimento. Conferir valores já recebidos e pagamentos confirmados no acerto; não cobrar novamente.');
+  else rows.push(`Troco em espécie previsto: ${money(plan.flow.plannedCashChange)}`,`Troco via Pix previsto: *${money(plan.flow.plannedPixChange)}*`,`Retorno físico projetado do recorte: ${money(plan.flow.expectedPhysicalReturn)}`,'Não presume reaproveitamento de cédulas. Se a rota já começou, conferir o fundo físico disponível.');
+  rows.push('','Troco e fundo inicial são tratados separadamente no acerto. Valores previstos não comprovam recebimento físico.');
   if(!plan.lines.length)rows.push('Nenhuma cobrança física em dinheiro identificada neste recorte.');
   return rows.join('\n');
 }

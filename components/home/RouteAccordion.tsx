@@ -357,8 +357,10 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
   // Clientes com telefone para disparo de aviso de saída
   const hasPhysicalCash = useMemo(
     () => hasPhysicalCashForRoute(sortedDeliveries, route.change_money),
-    [route.change_money, pendingDeliveries],
+    [route.change_money, sortedDeliveries],
   );
+
+  const hasCompletedForCashCopy = sortedDeliveries.some(delivery => delivery.completed === true && !isCancelledSiteDelivery(delivery));
 
   const departureChecklist = useMemo(() => deliveries.map((delivery) => {
     const customer = getCustomerById(delivery.customer_id);
@@ -1526,7 +1528,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
                  <button type="button" disabled={routeCopyBusy || routeCardBusy} onClick={() => void handleCopyMessage(2)} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border border-zinc-700 bg-zinc-900 px-2 text-[11px] font-bold text-zinc-200 disabled:opacity-50"><Copy size={17}/>Somente texto</button>
                  <button type="button" disabled={routeCopyBusy || routeCardBusy} onClick={() => void shareRouteCard('checklist')} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border border-sky-500/25 bg-sky-500/15 px-2 text-[11px] font-bold text-sky-200 disabled:opacity-50"><Send size={17}/>Checklist com imagem</button>
                </div>}
-               {hasPhysicalCash && <section aria-label="Dinheiro da rota" className="rounded-2xl border border-amber-500/20 bg-amber-500/[.05] p-3"><div className="flex items-center gap-2 text-sm font-black text-amber-200"><Wallet size={18}/> Dinheiro da rota</div><p className="mt-1 text-[11px] text-zinc-400">Escolha a população. Baixadas entram apenas para conferência.</p><div className="mt-3 grid gap-2"><button type="button" disabled={routeCopyBusy||routeCardBusy} onClick={()=>void copyCashScope('all')} className="flex min-h-11 items-center justify-between rounded-xl border border-amber-500/25 px-3 text-left text-xs font-bold text-amber-200">Todas as entregas da rota<Copy size={15}/></button><button type="button" disabled={routeCopyBusy||routeCardBusy} onClick={()=>void handleCopyMessage(3)} className="flex min-h-11 items-center justify-between rounded-xl border border-zinc-700 px-3 text-left text-xs font-bold text-zinc-200">Somente pendentes<Copy size={15}/></button></div></section>}
+               {hasPhysicalCash && <section aria-label="Dinheiro da rota" className="rounded-2xl border border-amber-500/20 bg-amber-500/[.05] p-3"><div className="flex items-center gap-2 text-sm font-black text-amber-200"><Wallet size={18}/> Dinheiro da rota</div><p className="mt-1 text-[11px] text-zinc-400">{hasCompletedForCashCopy ? 'Baixadas entram apenas para conferência.' : 'Recebimentos, trocos e retorno previstos.'}</p><div className="mt-3 grid gap-2">{hasCompletedForCashCopy && <button type="button" disabled={routeCopyBusy||routeCardBusy} onClick={()=>void copyCashScope('all')} className="flex min-h-11 items-center justify-between rounded-xl border border-amber-500/25 px-3 text-left text-xs font-bold text-amber-200">Todas as entregas da rota<Copy size={15}/></button>}<button type="button" disabled={routeCopyBusy||routeCardBusy} onClick={()=>void copyCashScope('pending')} className="flex min-h-11 items-center justify-between rounded-xl border border-zinc-700 px-3 text-left text-xs font-bold text-zinc-200">{hasCompletedForCashCopy ? 'Somente pendentes' : 'Copiar dinheiro da rota'}<Copy size={15}/></button></div></section>}
 
              </div>
           </div>
