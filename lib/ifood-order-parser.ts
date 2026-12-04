@@ -101,7 +101,7 @@ export function findDetachedIfoodIdentifiers(raw: string) {
   const lines = raw.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
   const blocked = /\b(?:cep|telefone|celular|whats?app|zap|troco|confirma[cç][aã]o|c[oó]digo|pix|total|rua|avenida|travessa|alameda|bairro|valor|r\$)\b/i;
   const candidates = lines.flatMap((line, index) => {
-    if (blocked.test(line) || /https?:\/\//i.test(line)) return [];
+    if (blocked.test(line) || /https?:\/\//i.test(line) || /^(?:cep|telefone|celular|whats?app|zap|c[oó]digo(?: de confirma[cç][aã]o)?)\s*:?\s*$/i.test(lines[index-1]||'')) return [];
     const digits = line.match(/^#?(\d{4}|\d{8})$/)?.[1];
     return digits ? [{ digits, index }] : [];
   });
@@ -1023,14 +1023,22 @@ export function parseIfoodOrdersText(
   for(let index=0;index<lines.length;index++){
     const line=lines[index];
     const header=explicitIfoodHeader(line);
-    const id=header?.ifoodId||explicitIfoodId(line);
+    const adjacent=line.trim().match(/^#?(\d{4}|\d{8})$/)?.[1];
+    const following=lines[index+1]?.trim().match(/^#?(\d{4}|\d{8})$/)?.[1];
+    const paired=adjacent&&following&&adjacent.length!==following.length&&!/^(?:cep|telefone|celular|c[oó]digo)\s*:?\s*$/i.test(lines[index-1]?.trim()||'');
+    const id=header?.ifoodId||explicitIfoodId(line)||(paired?(adjacent!.length===8?adjacent:following):'');
     if(!id)continue;
-    if(headers.at(-1)?.id===id)continue;
+    if(headers.at(-1)?.id===id){if(paired)index++;continue;}
     let start=index;
     // Labelled order immediately before ID belongs to this block.
     if(!header&&index>0&&explicitOrderNumber(lines[index-1])&&!explicitIfoodHeader(lines[index-1]))start=index-1;
     headers.push({index:start,id});
+    if(paired)index++;
   }
+  // Explicit distinct short numbers without a distinct ID boundary are not
+  // safely splittable. Refuse instead of silently dropping another order.
+  const explicitOrders=new Set(lines.map(line=>explicitIfoodHeader(line)?.orderId||(/^\s*(?:pedido|n[º°o.]?\s*(?:do\s+)?pedido|order)\b/i.test(line)?explicitOrderNumber(line):'')).filter(Boolean));
+  if(explicitOrders.size>Math.max(1,headers.length))return [];
   if(headers.length<=1)return [parseIfoodOrderText(text,context)];
   // Never borrow customer, phone, map, address, payment or notes from a
   // different order. Only first block receives its preceding context.

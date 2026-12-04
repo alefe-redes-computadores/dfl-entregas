@@ -51,6 +51,8 @@ export function Header() {
   const [lastUpdate, setLastUpdate] = useState<string | undefined>();
   const [online, setOnline] = useState(true);
   const [, setClock] = useState(0);
+  const pullStart=useRef<{x:number;y:number}|null>(null);
+  const [pullDistance,setPullDistance]=useState(0);
 
   useEffect(() => {
     setGreeting(getGreeting());
@@ -120,6 +122,16 @@ export function Header() {
     }
   }, [initData,loadOwnerProfile]);
 
+  // Pull-to-refresh only on the operational Home, never while editing or
+  // scrolling a list. Keep the native manual button as accessible fallback.
+  useEffect(()=>{
+    if(pathname!=='/')return;
+    const start=(e:TouchEvent)=>{if(window.scrollY>2||e.touches.length!==1||!(e.target instanceof HTMLElement)||e.target.closest('button,input,textarea,select,a,[role=dialog]')){pullStart.current=null;return;}const t=e.touches[0];pullStart.current={x:t.clientX,y:t.clientY};};
+    const move=(e:TouchEvent)=>{const initial=pullStart.current;if(!initial||e.touches.length!==1)return;const t=e.touches[0],dy=t.clientY-initial.y;if(Math.abs(t.clientX-initial.x)>40||dy<0||window.scrollY>2){pullStart.current=null;setPullDistance(0);return;}setPullDistance(Math.min(90,dy/1.6));};
+    const end=(e:TouchEvent)=>{const initial=pullStart.current,t=e.changedTouches[0];pullStart.current=null;setPullDistance(0);if(e.type==='touchend'&&initial&&t&&t.clientY-initial.y>=112&&Math.abs(t.clientX-initial.x)<40&&window.scrollY<=2)void refreshNow(true);};
+    window.addEventListener('touchstart',start,{passive:true});window.addEventListener('touchmove',move,{passive:true});window.addEventListener('touchend',end,{passive:true});window.addEventListener('touchcancel',end,{passive:true});
+    return()=>{window.removeEventListener('touchstart',start);window.removeEventListener('touchmove',move);window.removeEventListener('touchend',end);window.removeEventListener('touchcancel',end);pullStart.current=null;};
+  },[pathname,refreshNow]);
   useEffect(() => {
     const refreshOnForeground = () => {
       if (document.visibilityState !== 'visible') return;
@@ -267,6 +279,7 @@ export function Header() {
           </div>
         </div>
       </header>
+      {pathname==='/'&&pullDistance>8&&<div aria-hidden="true" className="pointer-events-none fixed left-1/2 top-[calc(var(--dfl-safe-top)+85px)] z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border border-emerald-500/25 bg-zinc-900 px-3 py-2 text-[11px] font-bold text-emerald-300 shadow-lg" style={{opacity:Math.min(1,pullDistance/45),transform:'translate(-50%,'+Math.round(pullDistance/3)+'px)'}}><RefreshCw size={15} style={{transform:'rotate('+Math.round(pullDistance*3)+'deg)'}}/>{pullDistance>=70?'Solte para atualizar':'Puxe para atualizar'}</div>}
 
       {assistantOpen && <GlobalAssistantPalette onClose={() => setAssistantOpen(false)} />}
 

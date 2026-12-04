@@ -431,6 +431,8 @@ const [routeId, setRouteId] = useState('');
     const parsed = parseMarketplaceText(origin, magicText);
     if (!parsed) {toast.warning('Não foi possível identificar este texto com segurança. Confira a origem e cole um pedido por vez.');return;}
     const identified: string[] = [];
+    if((orderId.trim()&&parsed.orderId&&orderId.trim()!==parsed.orderId)||(origin==='ifood'&&ifoodId.trim()&&parsed.ifoodId&&ifoodId.trim()!==parsed.ifoodId)){toast.warning('O texto pertence a outro pedido. Confira os números antes de editar.');return;}
+    if(parsed.paymentReview){toast.warning('Pagamento contraditório. Revise o estado manualmente.');}
     if (parsed.orderId) { setOrderId(parsed.orderId); identified.push(`Nº #${parsed.orderId}`); }
     if (origin === 'ifood' && parsed.ifoodId) { setIfoodId(parsed.ifoodId); identified.push(`ID ${parsed.ifoodId}`); }
     if (origin === 'ifood' && parsed.confirmationCode) { setConfirmationCode(parsed.confirmationCode); identified.push(`Cód. ${parsed.confirmationCode}`); }
@@ -440,7 +442,7 @@ const [routeId, setRouteId] = useState('');
     if (parsed.mapsLink) { setMapsLink(parsed.mapsLink); identified.push('Link Maps'); }
     if (parsed.paymentMethod) {
       setPaymentMethod(parsed.paymentMethod);
-      setIsPaid(parsed.paymentMethod === 'pix' ? parsed.isPaid : false);
+      setIsPaid(parsed.paymentMethod === 'pix' ? parsed.isPaid&&!parsed.paymentReview : false);
       if (parsed.paymentMethod !== 'dinheiro') setChangeFor('');
       identified.push(parsed.isPaid ? 'Pago no app' : 'Pagamento');
     }

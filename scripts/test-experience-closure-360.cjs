@@ -14,6 +14,8 @@ const multi=single+'\nWhatsApp: (34) 99999-0000\nObs: portão azul\nPedido: #225
 const orders=market.parseMarketplaceOrders('ifood',multi);
 assert.equal(orders.length,2);assert.equal(orders[1].orderId,'2256');assert.equal(orders[1].customerName,'Beatriz');assert.equal(orders[1].address,'');assert.equal(orders[1].phone,'');assert.deepEqual(orders[1].observations,[]);assert.equal(orders[1].isPaid,false);assert.equal(market.parseMarketplaceText('ifood',multi),null);
 assert.equal(market.parseMarketplaceOrders('food99','Pedido: 123456\nPedido: 123457').length,0);
+assert.equal(market.parseMarketplaceOrders('ifood','Pedido: 1234\nPedido: 1235').length,0);
+const split=market.parseMarketplaceOrders('ifood','2255\n75400962\nCliente: Aline\n2256\n75400963\nCliente: Beatriz');assert.equal(split.length,2);assert.equal(split[0].orderId,'2255');assert.equal(split[1].orderId,'2256');
 assert.equal(keeta.parseKeetaOrdersText('Pedido: K-123\nCliente: Teste\nPagamento: Não pago no app')[0].isPaid,false);
 assert.equal(parser.parseIfoodOrderText('Pago no app\nPagamento pendente').isPaid,false);
 assert.equal(parser.parseIfoodOrderText('Rua Teste, 123\nTroco para 50').customerCharge,'');

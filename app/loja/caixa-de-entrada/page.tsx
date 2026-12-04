@@ -33,8 +33,8 @@ import { Haptics, ImpactStyle } from "@capacitor/haptics";
 
 import { useAppStore } from "@/store/useAppStore";
 import { parseMarketplaceOrders } from '@/lib/operation/marketplace-text-parser';
-import { isFood99Text, normalizeFood99Order } from '@/lib/food99-order';
-import { isKeetaText, parseKeetaOrdersText } from '@/lib/keeta-order';
+import { isFood99Text } from '@/lib/food99-order';
+import { isKeetaText } from '@/lib/keeta-order';
 import { knownOperationalNeighborhoods } from "@/lib/address-quality";
 import { dateKey } from "@/lib/operational-time";
 import {
