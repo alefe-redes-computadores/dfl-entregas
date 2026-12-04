@@ -118,7 +118,7 @@ export async function drainReverseIntegrationOutbox() {
  */
 export async function drainReverseIntegrationEventIds(
   eventIds: string[],
-  options?: { allowDeadLetter?: boolean },
+  options?: { allowDeadLetter?: boolean; respectBackoff?: boolean; recoverTerminalObligation?: boolean },
 ) {
   const config = assertReverseRelayConfigured();
   const workerId = `reverse-fastlane-${randomUUID()}`;
@@ -152,8 +152,9 @@ export async function drainReverseIntegrationEventIds(
       lockMs: config.lockMs,
       // Uma ação humana/operacional explícita não precisa aguardar o
       // backoff do recovery global para tentar novamente um evento failed.
-      allowFailedBeforeNextAttempt: true,
+      allowFailedBeforeNextAttempt: options?.respectBackoff !== true,
       allowDeadLetter: options?.allowDeadLetter === true,
+      recoverTerminalObligation: options?.recoverTerminalObligation === true,
     });
 
     if (claim.kind === 'not_claimed') {
