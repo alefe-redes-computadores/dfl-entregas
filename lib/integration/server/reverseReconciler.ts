@@ -1,7 +1,7 @@
 // READ-GUARD V45B: preservar ativos dfl_site + recuperação limitada; nunca reintroduzir scan histórico completo.
 import 'server-only';
 import { createHash } from 'node:crypto';
-import { type QueryDocumentSnapshot } from 'firebase-admin/firestore';
+import { FieldPath, type QueryDocumentSnapshot } from 'firebase-admin/firestore';
 import { adminDb } from './admin';
 import { buildIntegrationEvent, buildOutboxRecord } from '../contracts';
 
@@ -138,6 +138,9 @@ function eventOccurredAt(
 function eventTypes(delivery: Raw, route: Raw | undefined, pendingIndex: number, pendingStops: number, totalStops: number) {
   if (str(delivery.source_system) === 'dfl_site' && /cancel/i.test(str(delivery.site_order_status))) return [] as const;
   if (bool(delivery.completed)) {
+    // A commercial close echoed by Site is not a physical handoff.
+    if(delivery.operational_completion_source==='dfl_site' ||
+       !Number.isFinite(Date.parse(str(delivery.completed_at)))) return [] as const;
     return routeClosed(route)
       ? ['delivery.completed', 'route.completed'] as const
       : ['delivery.completed'] as const;
@@ -269,12 +272,40 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
     }
   }
 
+  // R18: recover physical completions on the existing 15-minute tracking cycle.
+  // New APK writes a durable flag; legacy APKs remain covered by a bounded
+  // completed_at cursor, using the existing single-field index.
+  const globalTracking=trackingEnabled && !targetedRouteId && !targetedDeliveryId;
+  const terminalCheckpointRef=adminDb.collection('integration_checkpoints').doc('reverse_terminal_r18');
+  const terminalState=globalTracking ? (await terminalCheckpointRef.get()).data()||{} : {};
+  const terminalCutoff=new Date(Date.now()-48*60*60*1000).toISOString();
+  const cursorAt=str(terminalState.completed_at),cursorId=str(terminalState.delivery_id);
+  let legacyQuery=adminDb.collection('deliveries')
+    .where('completed_at','>=',terminalCutoff).orderBy('completed_at','asc')
+    .orderBy(FieldPath.documentId(),'asc').limit(40);
+  if(cursorAt>=terminalCutoff && cursorId)legacyQuery=legacyQuery.startAfter(cursorAt,cursorId);
+  const [pendingTerminalSnap,legacyTerminalSnap]=globalTracking ? await Promise.all([
+    adminDb.collection('deliveries').where('site_completion_sync_pending','==',true).limit(40).get(),
+    legacyQuery.get(),
+  ]) : [null,null];
+  const pendingTerminalDocs=(pendingTerminalSnap?.docs||[]) as QueryDocumentSnapshot[];
+  const legacyTerminalDocs=(legacyTerminalSnap?.docs||[]) as QueryDocumentSnapshot[];
+  const isPhysicalSite=(data:Raw)=>data.source_system==='dfl_site' &&
+    Boolean(str(data.external_order_id)) && data.completed===true &&
+    data.operational_completion_source!=='dfl_site' &&
+    Number.isFinite(Date.parse(str(data.completed_at))) &&
+    !/cancel/i.test(str(data.site_order_status));
+  const terminalDocs=[...pendingTerminalDocs,...legacyTerminalDocs].filter(doc=>isPhysicalSite(doc.data() as Raw));
+  const terminalOnlyIds=new Set(terminalDocs.map(doc=>doc.id));
+  const legacyTerminalIds=new Set(legacyTerminalDocs.map(doc=>doc.id));
+
   const byId = new Map<string, Item>();
   for (const doc of [
     ...(directedDeliverySnap?.exists ? [directedDeliverySnap] : []),
     ...((activeSnap?.docs || []) as QueryDocumentSnapshot[]),
     ...recentCompletedDocs,
     ...statusRecoveryDocs,
+    ...terminalDocs,
   ]) {
     const data = doc.data() as Raw;
     if(targetedDeliveryId && doc.id !== targetedDeliveryId)continue;
@@ -292,9 +323,10 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
     byId.set(doc.id, { id: doc.id, data });
   }
   const siteDeliveries: Item[] = [...byId.values()]
-    .filter((item) => str(item.data.external_order_id).trim().length > 0);
+    .filter((item) => item.data.source_system==='dfl_site' && str(item.data.external_order_id).trim().length > 0);
 
-  const routeIds = [...new Set(siteDeliveries.map((item) => str(item.data.route_id).trim()).filter(Boolean))];
+  const routeIds = [...new Set(siteDeliveries.filter(item=>!terminalOnlyIds.has(item.id))
+    .map((item) => str(item.data.route_id).trim()).filter(Boolean))];
   const routeMap = new Map<string, Raw | undefined>();
   const routeItemsMap = new Map<string, Item[]>();
 
@@ -319,6 +351,7 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
 
   const candidates: Array<{ eventId: string; event: ReturnType<typeof buildIntegrationEvent> }> = [];
   const statusRecoveryReplayEventIds: string[] = [];
+  const terminalEventIds: string[] = [];
 
   for(const item of analyticsItems){
     const updatedAt=str(item.data.updated_at).trim(),completedAt=str(item.data.completed_at).trim(),createdAt=str(item.data.created_at||item.data.createdAt).trim();
@@ -341,10 +374,15 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
     const pendingGroups = stopGroups.filter((group) => group.pending.length > 0);
     const pendingIndex = pendingGroups.findIndex((group) => group.key === key);
     const started = routeStarted(route);
-    const types = eventTypes(item.data, route, pendingIndex, pendingGroups.length, stopGroups.length);
-    if (!types.length) continue;
+    const types = eventTypes(item.data, route, pendingIndex, pendingGroups.length, stopGroups.length)
+      .filter(type=>!terminalOnlyIds.has(item.id)||type==='delivery.completed');
 
-    const recoveryReplay = statusRecoveryIds.has(item.id);
+    // Old-client backfill repairs status silently when the action is historical.
+    // New durable obligations retain their real notification intent.
+    const legacyHistorical=legacyTerminalIds.has(item.id) &&
+      item.data.site_completion_sync_pending!==true &&
+      Date.now()-Date.parse(str(item.data.completed_at))>30*60_000;
+    const recoveryReplay = statusRecoveryIds.has(item.id) || legacyHistorical;
 
     const payload = {
       externalOrderId: str(item.data.external_order_id),
@@ -363,6 +401,8 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
       previousStopCompleted: started && stopIndex > 0 &&
         stopGroups[stopIndex - 1]?.pending.length === 0,
       completedAt: str(item.data.completed_at) || null,
+      operationalCompletionSource: item.data.operational_completion_source==='dfl_site' ? 'dfl_site' :
+        item.data.operational_completion_source==='dfl_entregas' ? 'dfl_entregas' : null,
       preparationStartedAt: str(item.data.preparation_started_at) || null,
       preparationReadyAt: str(item.data.preparation_ready_at) || null,
       failedReason: null,
@@ -402,19 +442,23 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
             routeId: routeId || null,
             startedAt: str(route?.started_at) || str(route?.departure_time),
           }
+        : type==='delivery.completed'
+        ? {type,deliveryId:item.id,externalOrderId:payload.externalOrderId,completedAt:payload.completedAt}
         : { type, payload };
 
       const isStatusRecoveryEvent =
-        recoveryReplay && type === 'delivery.completed';
+        statusRecoveryIds.has(item.id) && type === 'delivery.completed';
 
       const fingerprint = stableHash(
         isStatusRecoveryEvent
           ? { identity, recoveryProtocol: 'status-v17.4' }
           : identity,
       );
-
+      const prefix=isStatusRecoveryEvent?'recovery-v17-4-':type==='delivery.completed'
+        ? recoveryReplay?'terminal-r18-recovery-':'terminal-r18-' : 'snapshot-';
       const eventId =
-        `evt-v1__${type}__${encodeURIComponent(item.id)}__${isStatusRecoveryEvent ? 'recovery-v17-4-' : 'snapshot-'}${fingerprint}`;
+        `evt-v1__${type}__${encodeURIComponent(item.id)}__${prefix}${fingerprint}`;
+      if(type==='delivery.completed' && terminalOnlyIds.has(item.id) && !isStatusRecoveryEvent)terminalEventIds.push(eventId);
 
       if (isStatusRecoveryEvent) {
         statusRecoveryReplayEventIds.push(eventId);
@@ -450,6 +494,19 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
       }
       throw error;
     }
+  }
+
+  // Advance the legacy cursor only after its candidates have durable outbox
+  // records. A failure before this commit leaves the same page recoverable.
+  const lastLegacy=legacyTerminalDocs.at(-1);
+  if(lastLegacy){
+    const at=str(lastLegacy.data().completed_at);
+    await adminDb.runTransaction(async tx=>{
+      const current=(await tx.get(terminalCheckpointRef)).data()||{};
+      const prevAt=str(current.completed_at),prevId=str(current.delivery_id);
+      if(at>prevAt || (at===prevAt && lastLegacy.id>prevId))
+        tx.set(terminalCheckpointRef,{completed_at:at,delivery_id:lastLegacy.id,updated_at:new Date().toISOString()},{merge:true});
+    });
   }
 
   // DFL_R249_GATE1_CAPTURE — OFF por padrão, preserva fluxo existente.
@@ -513,6 +570,9 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
     statusRecoveryReplayEnabled,
     statusRecoveryReplayRead: statusRecoveryDocs.length,
     statusRecoveryReplayEventIds,
+    terminalEventIds,
+    terminalPendingRead:pendingTerminalDocs.length,
+    terminalLegacyRead:legacyTerminalDocs.length,
     eventIds: candidates.map((candidate) => candidate.eventId),
   };
 }
