@@ -93,5 +93,28 @@ const records=()=>[...dbRows.entries()].filter(([k])=>k.startsWith('integration_
   a(result.eventIds.includes(dispatch.event_id));
   const again=await rec.reconcileReverseTrackingOutbox({tracking:true,recovery:false,analytics:false,routeId:id});a(again.eventIds.includes(dispatch.event_id));
  }
- console.log('R18 ENTREGAS — actual reconciler, stable completion IDs, kitchen allowlist, bounded cursor, strict ACK and durable pending OK');
+ // An exhausted terminal obligation is not abandoned, but the worker must
+ // respect cooldown, exact physical proof, and the scope of the recovery.
+ const recoveryOptions={workerId:'terminal-recovery',lockMs:60000,recoverTerminalObligation:true};
+ const exhaustedAt=new Date(Date.now()-61*60000).toISOString();
+ const exhausted={...fresh,status:'dead_letter',attempts:6,updated_at:exhaustedAt};
+ const deadId=fresh.event_id,deadPath='integration_outbox/'+encodeURIComponent(deadId);
+ dbRows.set(deadPath,exhausted);
+ dbRows.set('deliveries/fresh',{...row('fresh'),site_completion_sync_pending:true});
+ a.equal((await outbox.claimReverseOutboxByEventId({...recoveryOptions,eventId:deadId})).kind,'claimed');
+ dbRows.set(deadPath,{...exhausted,updated_at:now});
+ a.equal((await outbox.claimReverseOutboxByEventId({...recoveryOptions,eventId:deadId})).kind,'not_claimed');
+ dbRows.set(deadPath,exhausted);
+ dbRows.set('deliveries/fresh',{...row('fresh'),completed_at:new Date().toISOString()});
+ a.equal((await outbox.claimReverseOutboxByEventId({...recoveryOptions,eventId:deadId})).kind,'not_claimed');
+ dbRows.set('deliveries/fresh',{...row('fresh'),completed_at:now,site_order_status:'Cancelado'});
+ a.equal((await outbox.claimReverseOutboxByEventId({...recoveryOptions,eventId:deadId})).kind,'not_claimed');
+ dbRows.set('deliveries/fresh',{...row('fresh'),site_order_status:'Em Produção',operational_completion_source:'dfl_site'});
+ a.equal((await outbox.claimReverseOutboxByEventId({...recoveryOptions,eventId:deadId})).kind,'not_claimed');
+ dbRows.set(deadPath,{...exhausted,payload:{...exhausted.payload,recoveryReplay:true}});
+ dbRows.set('deliveries/fresh',{...row('fresh'),operational_completion_source:'dfl_entregas'});
+ a.equal((await outbox.claimReverseOutboxByEventId({...recoveryOptions,eventId:deadId})).kind,'not_claimed');
+ dbRows.set(deadPath,{...exhausted,status:'failed',next_attempt_at:new Date(Date.now()+60000).toISOString()});
+ a.equal((await outbox.claimReverseOutboxByEventId({...recoveryOptions,eventId:deadId})).kind,'not_claimed');
+ console.log('R18 ENTREGAS — actual reconciler, stable completion IDs, kitchen allowlist, bounded cursor, strict ACK, durable pending and scoped dead-letter recovery OK');
 })().catch(e=>{console.error(e);process.exitCode=1});
