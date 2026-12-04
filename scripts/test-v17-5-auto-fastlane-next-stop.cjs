@@ -22,7 +22,8 @@ ok(
   'claim exato ainda perde o estado real da outbox',
 );
 ok(
-  relay.includes('allowFailedBeforeNextAttempt: true'),
+  relay.includes('allowFailedBeforeNextAttempt: options?.respectBackoff !== true') &&
+    read('app/api/integration/worker/route.ts').includes('respectBackoff:true,recoverTerminalObligation:true'),
   'fast lane ainda obedece cegamente o backoff do recovery',
 );
 ok(
@@ -55,7 +56,7 @@ ok(
 );
 ok(
   reconciler.includes(
-    'occurred_at: eventOccurredAt(type, item.data, route, routeItems)',
+    'occurred_at: dispatchAt || eventOccurredAt(type, item.data, route, routeItems)',
   ),
   'evento reverso ainda usa relógio antigo da própria delivery',
 );
