@@ -10,6 +10,9 @@ const REVERSE_EVENT_TYPES = new Set([
   'delivery.out_for_delivery',
   'delivery.position_changed',
   'delivery.next_stop',
+  'delivery.kitchen_preparing',
+  'delivery.kitchen_ready',
+  'delivery.pickup_ready',
   'delivery.completed',
   'delivery.failed',
   'route.started',
@@ -267,7 +270,21 @@ export async function markReverseOutboxSent(
   return adminDb.runTransaction(async (tx: Transaction) => {
     const current = await tx.get(ref);
     if (!current.exists || !isCurrentLease(current.data()!, lease)) return false;
+    const data=current.data()!;
+    const p=data.payload as Record<string,unknown>|undefined;
+    // The relay requires an explicit terminal ACK from Site before reaching here.
+    // A late ACK for an older completion cannot clear a newer pending obligation.
+    const completionRef=data.event_type==='delivery.completed' && p?.externalOrderSource==='dfl_site' &&
+      p?.analyticsNativeDelivery!==true && typeof p.deliveryId==='string' &&
+      p.deliveryId===data.entity_id && typeof p.completedAt==='string'
+      ? adminDb.collection('deliveries').doc(p.deliveryId) : null;
+    const completionSnap=completionRef ? await tx.get(completionRef) : null;
+    const delivery=completionSnap?.data();
     const now = new Date().toISOString();
+    if(completionRef && delivery?.site_completion_sync_pending===true &&
+       delivery.source_system==='dfl_site' && delivery.external_order_id===p?.externalOrderId &&
+       delivery.completed===true && delivery.completed_at===p?.completedAt)
+      tx.update(completionRef,{site_completion_sync_pending:false,site_completion_synced_at:now});
     tx.update(ref, {
       status: 'sent',
       processed_at: now,
