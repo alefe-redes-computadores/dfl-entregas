@@ -28,3 +28,14 @@ export function resolveMemberPhoto(member: VisualMember, account: VisualAccount,
   if (profile && account?.uid === profile.uid && member.id === profile.linkedMemberId) return resolveOwnerPhoto(account, profile) || safePhotoURL(member.photo_url);
   return safePhotoURL(member.photo_url);
 }
+
+export function ownerPhotoCandidates(account:VisualAccount,profile?:OwnerProfile|null):string[]{
+ const custom=profile&&profile.uid===account?.uid&&validProfilePhoto(profile.photoData)?profile.photoData:undefined;
+ return [...new Set([custom,safePhotoURL(account?.providerData?.find(p=>p.providerId==='google.com')?.photoURL),safePhotoURL(account?.photoURL)].filter((v):v is string=>Boolean(v)))];
+}
+export function memberPhotoCandidates(member:VisualMember,account:VisualAccount,profile?:OwnerProfile|null):string[]{
+ if(!member)return [];
+ const own=profile&&profile.uid===account?.uid&&member.id===profile.linkedMemberId?ownerPhotoCandidates(account,profile):[];
+ const photo=safePhotoURL(member.photo_url);
+ return [...new Set([...own,...(photo?[photo]:[])])];
+}

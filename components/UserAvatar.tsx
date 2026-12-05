@@ -1,8 +1,9 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 interface Props {
   photoURL?: string | null;
+  fallbackPhotoURLs?: readonly string[];
   name?: string | null;
   className?: string;
   fallbackClassName?: string;
@@ -17,15 +18,16 @@ function initials(name?: string | null) {
   return `${first}${last}`.toLocaleUpperCase('pt-BR');
 }
 
-export function UserAvatar({ photoURL, name, className='h-full w-full', fallbackClassName='', alt='Foto do perfil' }: Props) {
-  const [failedURL, setFailedURL] = useState<string | null>(null);
-  useEffect(() => {
-    if (failedURL && failedURL !== photoURL) setFailedURL(null);
-  }, [photoURL, failedURL]);
+export function UserAvatar({ photoURL, fallbackPhotoURLs=[], name, className='h-full w-full', fallbackClassName='', alt='Foto do perfil' }: Props) {
+  const urls=[...new Set([photoURL,...fallbackPhotoURLs].filter((v):v is string=>Boolean(v)))];
+  const signature=JSON.stringify(urls);
+  const [failed,setFailed]=useState<{signature:string;urls:string[]}>({signature,urls:[]});
+  const failedURLs=failed.signature===signature?failed.urls:[];
+  const current=urls.find(url=>!failedURLs.includes(url));
   const fallback = useMemo(() => initials(name), [name]);
 
-  if (photoURL && failedURL !== photoURL) {
-    return <img src={photoURL} alt={alt} referrerPolicy="no-referrer" className={`${className} object-cover`} onError={() => setFailedURL(photoURL)} />;
+  if (current) {
+    return <img key={current} src={current} alt={alt} referrerPolicy="no-referrer" className={`${className} object-cover`} onError={() => setFailed(old=>({signature,urls:[...(old.signature===signature?old.urls:[]),current]}))} />;
   }
 
   return <div aria-label={alt} className={`flex ${className} items-center justify-center bg-gradient-to-br from-emerald-500 to-emerald-700 font-heading font-black text-white ${fallbackClassName}`}>{fallback}</div>;

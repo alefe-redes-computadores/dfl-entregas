@@ -462,11 +462,9 @@ try{
   await page.goto(base+'/rotas/nova',{waitUntil:'domcontentloaded',timeout:120000});
   await page.getByRole('heading',{name:'Abrir rota operacional'}).waitFor();
   const assembler=page.getByRole('button',{name:/Não informado.*Vínculo com a equipe/});
-  await assembler.click();
-  await page.getByRole('heading',{name:'Quem montou esta rota?'}).waitFor();
-  await page.getByRole('button',{name:/Comprador Laboratório/}).click();
   const selectedAssembler=page.getByRole('button',{name:/Comprador Laboratório.*Vínculo com a equipe/});
-  await selectedAssembler.waitFor();
+  await selectedAssembler.waitFor(); // sole active member is selected automatically
+  assert.equal(await assembler.count(),0,'single active member selected on open');
   await selectedAssembler.click();
   await page.getByRole('button',{name:'Sem responsável informado'}).click();
   await assembler.waitFor();

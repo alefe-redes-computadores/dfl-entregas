@@ -19,3 +19,6 @@ Remaining mandatory scope (owner approved):
 
 ## Checkpoint 2
 Editor de conteúdo com equivalência física explícita, sem migração ou alteração de saldo; compras preservam quantidade digitada e mostram entrada; mapa divide itinerários longos em trechos contínuos; expansão do card separada da barra de ações; timeout de logotipo com fallback. Pendentes: laboratório integral, validação física, redesign de Mais/Compras e centralização de alertas, diagnóstico medido de performance e demais itens da matriz original. HOLD MERGE.
+
+## Checkpoint 3
+Corrigidas as expectativas obsoletas do laboratório para seleção automática de integrante, feedback agrupado de rota, toast único e sequência operacional de comprovante; os testes continuam ativos. Mais ganha destinos de gestão apenas para proprietário; alerta central usa projeção existente sob demanda, sem novas consultas; avatares tentam fontes válidas sucessivamente sem inferir vínculo; inteligência de clientes ganha filtro de inativos, busca deferida e deduplicação linear. A Home mantém alertas existentes até validação da nova central. Ainda não há aprovação integral, nem merge.

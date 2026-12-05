@@ -56,7 +56,7 @@ const route=read('components/home/RouteAccordion.tsx');
 ok(route.includes('startViewTransition')&&route.includes('viewTransitionName'),'otimizador tem transição de posição com fallback');
 ok(route.includes('prefers-reduced-motion'),'acessibilidade respeitada');
 const card=read('components/home/DeliveryCard.tsx');
-ok(card.includes('Movendo parada…')&&card.includes('toast.dismiss(feedbackId)'),'movimento de parada mostra progresso e conclusão');
+ok(card.includes('aria-busy={reorderBusy}')&&card.includes('confirmando no servidor…')&&card.indexOf('await moveDeliveryToIndex(route.id, delivery.id, boundedTarget)')<card.indexOf("confirmRouteStopFeedback(route.id, delivery.id, 'move')"),'movimento mantém progresso local e conclusão confirmada');
 const pre=read('scripts/pre-apk.cjs');
 ok(pre.includes("'scripts/test-r228-operation-polish.cjs'")&&pre.includes("'scripts/test-r227-operational-fastlane.cjs'"),'pré-APK R228 acrescentado sem retirar regressão anterior');
 for(const p of ['app/estoque/page.tsx','app/estoque/novo/page.tsx','components/stock-supplies/StockProductPicker.tsx','components/home/RouteAccordion.tsx','components/home/DeliveryCard.tsx','components/SiteOrderNotificationWatcher.tsx','store/useAppStore.ts']){

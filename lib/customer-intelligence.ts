@@ -28,7 +28,8 @@ const valid = (delivery: Delivery): boolean =>
 
 export function buildCustomerIntelligence(customer: Customer, source: readonly Delivery[], now = new Date()): CustomerIntelligence {
   const score = customerRelationshipScore(source, now);
-  const orders = source.filter(valid).filter((d, i, arr) => arr.findIndex(v => v.id === d.id) === i);
+  const seen=new Set<string>();
+  const orders = source.filter(d=>{if(!valid(d)||seen.has(d.id))return false;seen.add(d.id);return true;});
   const totalCharged = orders.reduce((sum, d) => sum + Math.max(0, Number(deliveryCustomerCharge(d)) || 0), 0);
   const payments = new Map<string, number>();
   const hours = new Map<number, number>();
