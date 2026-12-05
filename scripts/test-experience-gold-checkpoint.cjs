@@ -28,3 +28,12 @@ for(const file of ['app/rotas/nova/page.tsx','app/rotas/editar/page.tsx','app/mo
  assert.equal(tree.parseDiagnostics.length,0,file);
 }
 console.log('Experience GOLD checkpoint: toast terminal durations, route aggregation, operational stop order, collection authority, canvas fallback and TSX syntax OK');
+
+const content=load('lib/stock-presentation-content.ts');
+assert.equal(content.contentToBase(500,'pct','un',100),5);
+assert.equal(content.baseToContent(5,'pct','un',100),500);
+assert.equal(content.contentToBase(100,'pct','un',100),1);
+assert.equal(content.contentToBase(500,'un','un'),500);
+assert.ok(Number.isNaN(content.contentToBase(500,'pct','un')));
+assert.equal(content.contentToBase(500,'kg','g'),.5);
+const maps=load('lib/maps.ts');const stops=Array.from({length:9},(_,i)=>'-18.'+(100+i)+',-46.123');const legs=maps.buildGoogleMapsRouteLegs('Loja, 10',stops);assert.equal(legs.length,3);const parsed=legs.map(x=>new URL(x).searchParams);assert.deepEqual(parsed.flatMap(x=>[...(x.get('waypoints')||'').split('|').filter(Boolean),x.get('destination')]),stops);assert.equal(parsed[1].get('origin'),parsed[0].get('destination'));

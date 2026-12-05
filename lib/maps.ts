@@ -159,3 +159,14 @@ export function formatDistance(distance: number): string {
   if (distance < 1000) return `${Math.round(distance)} m`;
   return `${(distance / 1000).toFixed(distance >= 10000 ? 0 : 1).replace('.', ',')} km`;
 }
+
+/** Ordered mobile-compatible map legs. Each leg starts at the preceding destination. */
+export function buildGoogleMapsRouteLegs(origin:string,stops:string[]):string[] {
+ const result:string[]=[]; let start=cleanAddressForMaps(origin);let index=0;
+ while(index<stops.length){
+  let count=Math.min(4,stops.length-index);let url='';
+  for(;;){const leg=stops.slice(index,index+count);const params=new URLSearchParams({api:'1',origin:start,destination:leg[leg.length-1]});if(leg.length>1)params.set('waypoints',leg.slice(0,-1).join('|'));url='https://www.google.com/maps/dir/?'+params.toString();if(url.length<=1800||count===1)break;count--;}
+  result.push(url);index+=count;start=stops[index-1];
+ }
+ return result;
+}

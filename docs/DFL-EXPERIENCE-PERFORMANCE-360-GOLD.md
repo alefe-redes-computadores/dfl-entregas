@@ -16,3 +16,6 @@ Remaining mandatory scope (owner approved):
 - Messaging: consistent shared templates; cash text parity, map link length (no untrusted shorteners, no lost stops), route unified, individual and customer messages; no real sending.
 - Settlement: physically validate detailed image Android, ordering, Route 0, multipage and financial parity. Preserve original snapshots and no duplicate fees.
 - Full TypeScript, PRE-APK, Chromium 320/390, emulator, diff, build, APK/physical limitations explicit. No merge before all approved scope validated. No new production deploy before complete.
+
+## Checkpoint 2
+Editor de conteúdo com equivalência física explícita, sem migração ou alteração de saldo; compras preservam quantidade digitada e mostram entrada; mapa divide itinerários longos em trechos contínuos; expansão do card separada da barra de ações; timeout de logotipo com fallback. Pendentes: laboratório integral, validação física, redesign de Mais/Compras e centralização de alertas, diagnóstico medido de performance e demais itens da matriz original. HOLD MERGE.

@@ -12,8 +12,9 @@ export async function paintDflBrand(ctx: CanvasRenderingContext2D, x: number, y:
   try {
     const logo = new Image();
     const loaded = new Promise<void>((resolve, reject) => {
-      logo.onload = () => resolve();
-      logo.onerror = () => reject(new Error('Logotipo indisponível'));
+      const timer=setTimeout(()=>{logo.onload=null;logo.onerror=null;reject(new Error('Tempo limite do logotipo'));},2500);
+      logo.onload = () => {clearTimeout(timer);resolve();};
+      logo.onerror = () => {clearTimeout(timer);reject(new Error('Logotipo indisponível'));};
     });
     logo.src = '/brand/dfl-entregas.png';
     await loaded;

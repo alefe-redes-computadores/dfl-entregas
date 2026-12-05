@@ -1,6 +1,6 @@
 
 import type { Delivery, Route, Customer } from '@/types';
-import { resolveStopLocation, buildGoogleMapsRouteUrl, cleanAddressForMaps } from '@/lib/maps';
+import { resolveStopLocation, buildGoogleMapsRouteUrl, buildGoogleMapsRouteLegs, cleanAddressForMaps } from '@/lib/maps';
 import { routeStartedAt } from '@/lib/operational-time';
 import { firstValidTimestamp } from '@/lib/reports/time';
 import { canonicalizeOperationalAddress, bestOperationalAddress, hasHouseNumber } from "@/lib/operational-address";
@@ -570,7 +570,8 @@ export async function generateRouteMessages(
 
     if (routeMapAddresses.length > 0) {
       const mapUrl = buildGoogleMapsRouteUrl(storeAddress, routeMapAddresses);
-      msg1.push(mapUrl);
+      if(mapUrl.length<=1800&&routeMapAddresses.length<=4)msg1.push(mapUrl);
+      else {const legs=buildGoogleMapsRouteLegs(storeAddress,routeMapAddresses);legs.forEach((url,index)=>msg1.push(`🗺️ Trecho ${index+1}/${legs.length}:`,url));}
       msg1.push('');
     }
 
