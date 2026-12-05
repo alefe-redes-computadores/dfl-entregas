@@ -1,7 +1,14 @@
+/** Compatibility with older Android WebViews lacking CanvasRenderingContext2D.roundRect. */
+export function roundedCanvasPath(ctx:CanvasRenderingContext2D,x:number,y:number,w:number,h:number,r:number){
+  const radius=Math.max(0,Math.min(r,w/2,h/2));
+  if(typeof ctx.roundRect==='function'){ctx.roundRect(x,y,w,h,radius);return;}
+  ctx.moveTo(x+radius,y);ctx.arcTo(x+w,y,x+w,y+h,radius);ctx.arcTo(x+w,y+h,x,y+h,radius);
+  ctx.arcTo(x,y+h,x,y,radius);ctx.arcTo(x,y,x+w,y,radius);ctx.closePath();
+}
 /** Identidade compartilhada das imagens. Usa o logotipo real do app, com fallback vetorial. */
 export async function paintDflBrand(ctx: CanvasRenderingContext2D, x: number, y: number, size: number): Promise<void> {
   ctx.fillStyle = '#0f302b';
-  ctx.beginPath(); ctx.roundRect(x, y, size, size, Math.round(size * .27)); ctx.fill();
+  ctx.beginPath(); roundedCanvasPath(ctx, x, y, size, size, Math.round(size * .27)); ctx.fill();
   try {
     const logo = new Image();
     const loaded = new Promise<void>((resolve, reject) => {
@@ -10,7 +17,7 @@ export async function paintDflBrand(ctx: CanvasRenderingContext2D, x: number, y:
     });
     logo.src = '/brand/dfl-entregas.png';
     await loaded;
-    ctx.save();ctx.beginPath();ctx.roundRect(x, y, size, size, Math.round(size * .27));ctx.clip();
+    ctx.save();ctx.beginPath();roundedCanvasPath(ctx, x, y, size, size, Math.round(size * .27));ctx.clip();
     ctx.drawImage(logo, x, y, size, size);ctx.restore();
   } catch {
     ctx.fillStyle = '#34d399';ctx.font = `900 ${Math.round(size * .37)}px Arial`;

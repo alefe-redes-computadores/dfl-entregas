@@ -783,7 +783,6 @@ export async function generateRouteMessages(
           if (line.cashChange > 0) msg3.push(`  ↳ 💵 Em espécie: *R$ ${formatMoney(line.cashChange)}*`);
           if (line.pixChange > 0) msg3.push(`  ↳ 📱 Via Pix: *R$ ${formatMoney(line.pixChange)}*`);
         }
-        msg3.push(`• Bruto recebido do cliente: *R$ ${formatMoney(line.tendered)}*`);
         msg3.push('');
       });
       msg3.push(`──────────────`);
@@ -869,8 +868,9 @@ export async function generateRouteMessages(
     } else {
       changePlan.lines.forEach(line => {
         const splits = [line.cashChange > 0 ? `espécie R$ ${formatMoney(line.cashChange)}` : '', line.pixChange > 0 ? `Pix R$ ${formatMoney(line.pixChange)}` : ''].filter(Boolean);
-        compactMoney.push(`${getNumberEmoji(line.stop)} ${line.customer} · cobrar R$ ${formatMoney(line.charge)} · recebe R$ ${formatMoney(line.tendered)}${line.change > 0 ? ` · troco R$ ${formatMoney(line.change)}${splits.length ? ` (${splits.join(' + ')})` : ''}` : ' · sem troco'}`);
+        compactMoney.push('',`${getNumberEmoji(line.stop)} *${line.customer}*`, `Cobrar R$ ${formatMoney(line.charge)} · Receber *R$ ${formatMoney(line.tendered)}*`, line.change > 0 ? `Troco R$ ${formatMoney(line.change)}${splits.length ? ` (${splits.join(' + ')})` : ''}` : '✅ Sem troco');
       });
+      compactMoney.push('', '──────────────', '📊 *RESUMO DO CAIXA*');
       compactMoney.push(`👜 Troco inicial: R$ ${formatMoney(changePlan.flow.initialCash)}`);
       compactMoney.push(`↩️ Troco em espécie: R$ ${formatMoney(changePlan.flow.plannedCashChange)}${changePlan.flow.plannedPixChange > 0 ? ` · via Pix: R$ ${formatMoney(changePlan.flow.plannedPixChange)}` : ''}`);
       compactMoney.push(`🏁 *TOTAL BRUTO A TRAZER PARA A LANCHONETE: R$ ${formatMoney(changePlan.flow.tenderedCash)}*`);

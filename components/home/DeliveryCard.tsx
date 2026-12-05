@@ -9,7 +9,7 @@ import {
   Banknote, CreditCard, QrCode, CupSoda, CheckCircle2, Pencil,
   Smartphone, Store, Globe2, Bike, UtensilsCrossed, Layers3, ArrowUp, ArrowDown, MapPin, ChevronDown, ShieldCheck, X, Maximize2, Minimize2, Navigation, MessageCircle, AlertTriangle, Copy, Crown, Map as MapIcon, CheckSquare, Trash2, LoaderCircle, Pin, PinOff
 } from 'lucide-react';
-import { toast } from '@/lib/operational-toast';
+import { toast, confirmRouteStopFeedback } from '@/lib/operational-toast';
 import { confirmOperationalAction, requestOperationalConfirmation } from '@/lib/operation/operational-confirmation';
 import clsx from 'clsx';
 import type { Delivery, Customer, Route } from '@/types';
@@ -600,16 +600,14 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
   const toggleStopLock = async (event: React.MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
     if (reorderBusyRef.current) return;
-    const feedbackId = `dfl-stop-lock-${delivery.id}`;
     reorderBusyRef.current = true;
     setReorderBusy(true);
     const next = !orderLocked;
-    toast.loading(next ? 'Fixando parada…' : 'Desfixando parada…', { id: feedbackId, duration: Infinity });
     try {
       await setStopPinned(route.id, delivery.id, next);
-      toast.success(next ? 'Parada fixada. A posição está protegida.' : 'Parada desfixada.', { id: feedbackId });
+      confirmRouteStopFeedback(route.id, delivery.id, next ? 'pin' : 'unpin');
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Não foi possível confirmar a fixação.', { id: feedbackId });
+      toast.error(error instanceof Error ? error.message : 'Não foi possível confirmar a fixação.', { id: `dfl-stop-error:${route.id}` });
     } finally {
       reorderBusyRef.current = false;
       setReorderBusy(false);
@@ -627,16 +625,11 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
     }
     reorderBusyRef.current = true;
     setReorderBusy(true);
-    const feedbackId = `dfl-move-stop-${delivery.id}`;
-    toast.loading('Movendo parada… · aguardando confirmação', { id: feedbackId, duration: Infinity });
     try {
       await moveDeliveryToIndex(route.id, delivery.id, boundedTarget);
-      impact(ImpactStyle.Light);
-      toast.dismiss(feedbackId);
-      toast.success('Parada movida.', { duration: 1500 });
+      confirmRouteStopFeedback(route.id, delivery.id, 'move');
     } catch (error) {
-      toast.dismiss(feedbackId);
-      toast.error(error instanceof Error ? error.message : 'Não foi possível salvar a nova posição.');
+      toast.error(error instanceof Error ? error.message : 'Não foi possível salvar a nova posição.', { id: `dfl-stop-error:${route.id}` });
     } finally {
       reorderBusyRef.current = false;
       setReorderBusy(false);

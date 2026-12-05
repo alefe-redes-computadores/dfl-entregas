@@ -91,7 +91,8 @@ export default function RootLayout({
               theme="dark"
               position="top-center"
               closeButton
-              visibleToasts={2}
+              visibleToasts={1}
+              duration={2400}
               gap={10}
               offset="calc(max(env(safe-area-inset-top, 0px), var(--dfl-native-statusbar-fallback, 0px)) + 12px)"
               icons={{

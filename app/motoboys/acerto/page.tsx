@@ -8,7 +8,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { useAppStore } from '@/store/useAppStore';
 import { getMotoboyDayData,operationalDateKey,getMotoboyRoutes } from '@/lib/motoboy-analytics';
 import { previewRedeliveryCompensation } from '@/lib/motoboy-redelivery-policy';
-import { settlementRouteOrder, settlementStopsByRoute } from '@/lib/motoboy-route-order';
+import { settlementRouteOrder, settlementOperationalStopsByRoute, settlementCollectionRows } from '@/lib/motoboy-route-order';
 import { moneyValueToDraft,normalizeMoneyDraft,parseMoneyDraft } from '@/lib/route-cash-flow';
 import type { MotoboySettlementAdjustment } from '@/types';
 import { pendingAdjustmentsForSettlement, settlementAdjustmentSnapshot, settlementSourceId } from '@/lib/motoboy-settlement-authority';
@@ -16,7 +16,7 @@ import { redeliveryAdjustmentDocumentId } from '@/lib/motoboy-redelivery-authori
 import { Capacitor } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
-import { paintDflBrand, paintFittedText } from '@/lib/share-card-brand';
+import { paintDflBrand, paintFittedText, roundedCanvasPath } from '@/lib/share-card-brand';
 import { activeRouteDeliveries } from '@/lib/route-closure-eligibility';
 import { deliveryCustomerCharge } from '@/lib/delivery-finance';
 import { settlementVisualLines, settlementAdjustmentText } from '@/lib/motoboy-settlement-visual';
@@ -109,6 +109,7 @@ function Content(){
   const forecastData=useMemo(()=>simulatePending&&motoboy?getMotoboyDayData(motoboy,date,routes,deliveries,existing?.settlement_adjustments||adjustments,true,priorCarry,true):null,[adjustments,date,deliveries,existing,motoboy,priorCarry,routes,simulatePending]);
   // Usar exatamente o mesmo snapshot dos totais no texto e na imagem, mesmo após fechar o dia.
   const displayAdjustments=existing?.settlement_adjustments||adjustments;
+  const collectionRows=settlementCollectionRows(displayAdjustments);
   // R192: visitas confirmadas são eventos físicos, não novos pedidos ou vendas.
   // A competência da prévia é a DATA da visita e a identidade vem do motoboy da rota.
   // Eventos do mesmo ID são contados uma vez, independentemente do número de pedidos da parada.
@@ -225,6 +226,7 @@ function Content(){
       '',
       `🛣️ *CONTAGEM POR ROTA*`,
       // R88: ordem visual natural; o caixa e a diaria permanecem intactos.
+      ...collectionRows.map(item=>`• *Rota 0 · Coleta* — ${item.description.replace(/^Coleta Rota 0 ·\s*/i,'')} · R$ ${money(item.amount)}`),
       ...settlementRouteOrder(data.routeBreakdown).map((item,index)=>`• *${item.label}* — ${item.orderCount} pedido(s) · ${item.physicalDeliveryCount} visita(s)${item.groupedOrderCount>0?` · ${item.groupedOrderCount} agrupado(s)`:''}`),
       '',
       ...(data.attemptVisitCount>0?[`🔁 *Tentativas físicas remuneráveis: ${data.attemptVisitCount}* · sem baixa de venda`]:[]),
@@ -358,10 +360,9 @@ function Content(){
   // Compartilhamento da imagem é objetivo; o resumo completo continua no botão Copiar.
   const summaryCompact = () => [
     `🧾 *ACERTO DFL · ${motoboy.name}* · ${date.split('-').reverse().join('/')}`,
-    `📦 ${data.orderCount} pedidos · 🏍️ ${data.physicalDeliveryCount} paradas remuneradas · ${data.completedRoutes} rotas`,
-    `Diária bruta R$ ${money(data.fee.amount)} · Abatimentos − R$ ${money(data.totalVales)} · Acréscimos + R$ ${money(data.totalAdditions)}`,
+    `📦 ${data.orderCount} pedidos · ${data.physicalDeliveryCount} paradas · ${data.completedRoutes} rotas`,
     `*Líquido R$ ${money(data.liquidFee)}* · ${settlementTitle}: R$ ${money(data.balance)}`,
-    'Os motivos e rotas ficam na imagem detalhada. O resumo integral continua no botão Copiar.',
+    ...(collectionRows.length?[`📦 Rota 0 · ${collectionRows.length} coleta(s)`]:[]),
   ].join('\n');
   // Compartilhamento unificado: imagem discriminada e legenda curta; copia integral permanece independente.
   const image=async(mode:'summary'|'detailed')=>{
@@ -372,7 +373,7 @@ function Content(){
     // R233: altura sob demanda. A imagem não pode esconder as rotas ou
     // declarar inexistentes ajustes registrados no histórico.
     const settlementRouteRows=settlementRouteOrder(data.routeBreakdown);
-    const orderedStopRoutes=settlementStopsByRoute(settlementRouteRows,data.completedStops);
+    const orderedStopRoutes=settlementOperationalStopsByRoute(settlementRouteRows,data.completedStops);
     const visualAdjustments=settlementVisualLines(displayAdjustments);
     // Os motivos vêm do snapshot autoritativo do acerto, não são recalculados.
     // Canvas Android: dividir em páginas para preservar TODAS as linhas sem uma imagem gigante.
@@ -383,9 +384,10 @@ function Content(){
       {type:'header' as const,line:'ACRÉSCIMOS DISCRIMINADOS',color:'#6ee7b7',amount:`+ R$ ${money(data.totalAdditions)}`},
       ...visualAdjustments.additions.map(item=>({type:'detail' as const,line:item.label,color:'#6ee7b7',amount:`+ R$ ${money(item.amount)}`})),
       {type:'header' as const,line:`ROTAS · ${data.completedRoutes} CONCLUÍDAS`,color:'#93c5fd',amount:''},
-      ...orderedStopRoutes.flatMap(({route,stops,chronological})=>[
+      ...(collectionRows.length?[{type:'header' as const,line:'ROTA 0 · COLETAS',color:'#93c5fd',amount:''},...collectionRows.map(item=>({type:'detail' as const,line:item.description.replace(/^Coleta Rota 0 ·\s*/i,''),color:'#e2e8f0',amount:`R$ ${money(item.amount)}`}))]:[]),
+      ...orderedStopRoutes.flatMap(({route,stops})=>[
         {type:'header' as const,line:`${route.label.toUpperCase()} · ${route.orderCount} PEDIDOS · ${route.physicalDeliveryCount} VISITAS`,color:'#93c5fd',amount:''},
-        {type:'route' as const,line:chronological?'Sequência de conclusão registrada':'Ordem cadastrada · horários incompletos',color:'#94a3b8',amount:''},
+        {type:'route' as const,line:'Sequência operacional registrada',color:'#94a3b8',amount:''},
         ...stops.flatMap((stop,stopIndex)=>stop.deliveries.map(delivery=>({
           type:'detail' as const,
           line:`P${stopIndex+1} · ${delivery.customer_name||'Cliente'}`,
@@ -407,7 +409,7 @@ function Content(){
     const imageHeight=exportPolicy.detailed?1340+settlementDetailHeight+84:exportPolicy.summaryCanvasHeight;
     const canvas=document.createElement('canvas');canvas.width=1080;canvas.height=imageHeight;
     const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Canvas indisponível para exportação');
-    const round=(x:number,y:number,w:number,h:number,r:number,fill:string,stroke?:string)=>{ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=2;ctx.stroke();}};
+    const round=(x:number,y:number,w:number,h:number,r:number,fill:string,stroke?:string)=>{ctx.beginPath();roundedCanvasPath(ctx,x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=2;ctx.stroke();}};
     const gradient=ctx.createLinearGradient(0,0,1080,imageHeight);gradient.addColorStop(0,'#09231f');gradient.addColorStop(.44,'#090e13');gradient.addColorStop(1,'#09090d');ctx.fillStyle=gradient;ctx.fillRect(0,0,1080,1400);if(imageHeight>1400)ctx.fillRect(0,1400,1080,imageHeight-1400);
     ctx.fillStyle='#10b981';ctx.fillRect(0,0,1080,12);
     await paintDflBrand(ctx,64,65,102);
