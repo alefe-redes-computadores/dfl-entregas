@@ -92,11 +92,11 @@ export default function EditRoutePage() {
         motoboy_name: motoboy.name,
         change_money: parseMoneyDraft(change),
         ...(assemblyMember?{assembly_member_id:assemblyMember.id,assembly_member_name:assemblyMember.name}:{}),
-      });
+      },baseline.current??null);
       toast.success('Rota atualizada.');
       router.replace(detailsReturn,{scroll:false});
-    } catch {
-      toast.error('Não foi possível atualizar a rota.');
+    } catch (error) {
+      toast.error(error instanceof Error?error.message:'Não foi possível atualizar a rota.');
     } finally {
       submitLock.current=false;
       setSaving(false);

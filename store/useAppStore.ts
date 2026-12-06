@@ -4,6 +4,7 @@ import { isFutureScheduledDelivery } from "@/lib/scheduled-delivery";
 import { toast } from '@/lib/operational-toast';
 import { persist } from 'zustand/middleware';
 import { collection, doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, writeBatch, deleteField, runTransaction, query, where } from 'firebase/firestore';
+import { assertEntityRevision, guardedEntityUpdate, nextEntityRevision } from '@/lib/store/guardedEntityUpdate';
 import { createSerializedWriteQueue } from '@/lib/store/serializedWriteQueue';
 import { queueDeliveryDocuments } from '@/lib/store/atomicDeliveryWriteQueue';
 import { recordActionLatency } from '@/lib/operation/action-latency';
@@ -382,7 +383,7 @@ interface AppState {
   getDeliveriesByRoute: (routeId: string) => (Delivery & { is_expanded?: boolean })[];
   getCustomerById: (customerId?: string) => Customer | undefined;
   addRoute: (route: Route) => Promise<void>;
-  updateRoute: (routeId: string, data: Partial<Route>) => Promise<void>;
+  updateRoute: (routeId: string, data: Partial<Route>, expectedUpdatedAt?: string|null) => Promise<void>;
   /** Persistência transacional; nunca confirmar prontidão apenas no cache offline. */
   setRouteDepartureReady: (routeId: string, ready: boolean) => Promise<void>;
   startRoute: (routeId: string) => Promise<void>;
@@ -417,10 +418,10 @@ interface AppState {
   ) => Promise<void>;
   toggleDeliveryExpansion: (id: string, isExpanded: boolean) => void;
   addCustomer: (customer: Customer) => Promise<void>;
-  updateCustomer: (id: string, updatedData: Partial<Customer>) => Promise<void>;
+  updateCustomer: (id: string, updatedData: Partial<Customer>, expectedUpdatedAt?: string|null) => Promise<void>;
   mergeCustomers: (sourceId: string, targetId: string) => Promise<{ deliveriesMoved: number }>;
   addMotoboy: (motoboy: Motoboy) => Promise<void>;
-  updateMotoboy: (id: string, updatedData: Partial<Motoboy>) => Promise<void>;
+  updateMotoboy: (id: string, updatedData: Partial<Motoboy>, expectedUpdatedAt?: string|null) => Promise<void>;
   deleteMotoboy: (id: string) => Promise<void>;
   addFueling: (fueling: Fueling) => Promise<void>;
   updateFueling: (id: string, updatedData: Partial<Fueling>) => Promise<void>;
@@ -434,7 +435,7 @@ interface AppState {
   addTeamMember: (member: TeamMember) => Promise<void>;
   updateTeamMember: (id: string, data: Partial<TeamMember>) => Promise<void>;
   addStockProduct: (product: StockProduct) => Promise<void>;
-  updateStockProduct: (id: string, data: Partial<StockProduct>) => Promise<void>;
+  updateStockProduct: (id: string, data: Partial<StockProduct>, expectedUpdatedAt?: string|null) => Promise<void>;
   cleanupDuplicateStockProducts: () => Promise<{ deleted: number; archived: number; groups: number }>;
   addStockMovement: (movement: Omit<StockMovement, 'balance_before' | 'balance_after' | 'created_at'> & { expected_balance?: number }) => Promise<void>;
   integrateStockSupply: (id: string) => Promise<void>;
@@ -444,7 +445,7 @@ interface AppState {
   addMotoboyAdjustment: (adjustment: MotoboyAdjustment) => Promise<void>;
   cancelMotoboyAdjustment: (id: string) => Promise<void>;
   closeMotoboySettlement: (expense: OperationalExpense, adjustmentIds: string[]) => Promise<void>;
-  updateOperationalExpense: (id: string, data: Partial<OperationalExpense>) => Promise<void>;
+  updateOperationalExpense: (id: string, data: Partial<OperationalExpense>, expectedUpdatedAt?: string|null) => Promise<void>;
   correctLinkedUberExpense: (id:string, input:{expectedUpdatedAt:string;amount:number;reason:string}) => Promise<void>;
   deleteOperationalExpense: (id: string) => Promise<void>;
   addIfoodPendingConfirmations: (items: IfoodPendingConfirmation[]) => Promise<void>;
@@ -1184,15 +1185,16 @@ export const useAppStore = create<AppState>()(
         }
       },
 
-      updateRoute: async (routeId, data) => {
+      updateRoute: async (routeId, data, expectedUpdatedAt) => {
         const previousRoute = get().routes.find((route) => route.id === routeId);
         if (!previousRoute) throw new Error('Rota não encontrada.');
-        const now = new Date().toISOString();
+        assertEntityRevision(previousRoute, expectedUpdatedAt);
+        const now = nextEntityRevision(expectedUpdatedAt);
         const nextData: Partial<Route> = { ...data, updated_at: now };
         const optimisticRoute: Route = { ...previousRoute, ...nextData };
         set((state) => ({ routes: state.routes.map((route) => route.id === routeId ? optimisticRoute : route) }));
         try {
-          await queueEntityWrite('routes', routeId, () => updateDoc(doc(db, 'routes', routeId), sanitizeForFirebase(nextData)));
+          await queueEntityWrite('routes', routeId, () => expectedUpdatedAt===undefined ? updateDoc(doc(db, 'routes', routeId), sanitizeForFirebase(nextData)) : guardedEntityUpdate(db,'routes',routeId,sanitizeForFirebase(nextData),expectedUpdatedAt));
         } catch (error) {
           set((state) => ({ routes: rollbackUpdatedEntity(state.routes, previousRoute, optimisticRoute) }));
           console.error('Erro ao atualizar rota:', error);
@@ -1371,17 +1373,18 @@ export const useAppStore = create<AppState>()(
         }
       },
 
-      updateMotoboy: async (id, updatedData) => {
+      updateMotoboy: async (id, updatedData, expectedUpdatedAt) => {
         const previousMotoboy = get().motoboys.find((item) => item.id === id);
         if (!previousMotoboy) throw new Error('Motoboy não encontrado.');
-        const dataWithTimestamp: Partial<Motoboy> = { ...updatedData, updated_at: new Date().toISOString() };
+        assertEntityRevision(previousMotoboy, expectedUpdatedAt);
+        const dataWithTimestamp: Partial<Motoboy> = { ...updatedData, updated_at: nextEntityRevision(expectedUpdatedAt) };
         const optimisticMotoboy: Motoboy = { ...previousMotoboy, ...dataWithTimestamp };
         set((state) => ({
           motoboys: state.motoboys.map((m) => m.id === id ? optimisticMotoboy : m)
         }));
         try {
           const safeData = sanitizeForFirebase(dataWithTimestamp);
-          await queueEntityWrite('motoboys', id, () => updateDoc(doc(db, 'motoboys', id), safeData));
+          await queueEntityWrite('motoboys', id, () => expectedUpdatedAt===undefined ? updateDoc(doc(db, 'motoboys', id), safeData) : guardedEntityUpdate(db,'motoboys',id,safeData,expectedUpdatedAt));
         } catch (error) {
           set((state) => ({ motoboys: rollbackUpdatedEntity(state.motoboys, previousMotoboy, optimisticMotoboy) }));
           console.error(error);
@@ -1721,10 +1724,11 @@ export const useAppStore = create<AppState>()(
         }
       },
 
-      updateStockProduct: async (id, data) => {
+      updateStockProduct: async (id, data, expectedUpdatedAt) => {
         const previous = get().stockProducts;
         const current = previous.find((item) => item.id === id);
         if (!current) throw new Error('Produto de estoque não encontrado.');
+        assertEntityRevision(current, expectedUpdatedAt);
 
         const hasHistory = get().stockMovements.some(
           (movement) => movement.product_id === id,
@@ -1738,10 +1742,10 @@ export const useAppStore = create<AppState>()(
           );
         }
 
-        const next = { ...data, updated_at: new Date().toISOString() };
+        const next = { ...data, updated_at: nextEntityRevision(expectedUpdatedAt) };
         const optimistic = { ...current, ...next };
         set((state) => ({ stockProducts: state.stockProducts.map((item) => item.id === id ? optimistic : item) }));
-        try { await queueEntityWrite('stock_products', id, () => updateDoc(doc(db, 'stock_products', id), sanitizeForFirebase(next))); }
+        try { await queueEntityWrite('stock_products', id, () => expectedUpdatedAt===undefined ? updateDoc(doc(db, 'stock_products', id), sanitizeForFirebase(next)) : guardedEntityUpdate(db,'stock_products',id,sanitizeForFirebase(next),expectedUpdatedAt)); }
         catch (error) { set((state) => ({ stockProducts: rollbackUpdatedEntity(state.stockProducts, current, optimistic) })); throw error; }
       },
 
@@ -3649,19 +3653,21 @@ export const useAppStore = create<AppState>()(
         }
       },
 
-      updateOperationalExpense: async (id, data) => {
+      updateOperationalExpense: async (id, data, expectedUpdatedAt) => {
         const current = get().operationalExpenses.find((item) => item.id === id);
         if (!current) throw new Error('Despesa não encontrada.');
+        assertEntityRevision(current, expectedUpdatedAt);
         if(current.source_id?.startsWith('purchase-freight:'))throw Error('Despesa vinculada a compra. Corrija pela origem.');
         if (isClosedSettlement(current) || data.source_kind === 'motoboy_settlement') {
           throw new Error('Acerto fechado é imutável. Use uma correção auditável.');
         }
         const ref = doc(db, 'operational_expenses', id);
-        const next = { ...data, updated_at: new Date().toISOString() };
+        const next = { ...data, updated_at: nextEntityRevision(expectedUpdatedAt) };
         await runTransaction(db, async (transaction) => {
           const snapshot = await transaction.get(ref);
           if (!snapshot.exists()) throw new Error('Despesa excluída em outro aparelho. Atualize a tela.');
           const remote = snapshot.data() as OperationalExpense;
+          assertEntityRevision(remote,expectedUpdatedAt);
           if(remote.source_id?.startsWith('purchase-freight:'))throw Error('Despesa vinculada a compra. Corrija pela origem.');
           if (isClosedSettlement(remote)) throw new Error('Acerto fechado em outro aparelho não pode ser editado.');
           transaction.update(ref, sanitizeForFirebase(next));
@@ -3959,17 +3965,18 @@ export const useAppStore = create<AppState>()(
         }
       },
 
-      updateCustomer: async (id, updatedData) => {
+      updateCustomer: async (id, updatedData, expectedUpdatedAt) => {
         const previousCustomer = get().customers.find((item) => item.id === id);
         if (!previousCustomer) throw new Error('Cliente não encontrado.');
-        const dataWithTimestamp: Partial<Customer> = { ...updatedData, updated_at: new Date().toISOString() };
+        assertEntityRevision(previousCustomer, expectedUpdatedAt);
+        const dataWithTimestamp: Partial<Customer> = { ...updatedData, updated_at: nextEntityRevision(expectedUpdatedAt) };
         const optimisticCustomer: Customer = { ...previousCustomer, ...dataWithTimestamp };
         set((state) => ({
           customers: state.customers.map((c) => c.id === id ? optimisticCustomer : c)
         }));
         try {
           const safeData = sanitizeForFirebase(dataWithTimestamp);
-          await queueEntityWrite('customers', id, () => updateDoc(doc(db, 'customers', id), safeData));
+          await queueEntityWrite('customers', id, () => expectedUpdatedAt===undefined ? updateDoc(doc(db, 'customers', id), safeData) : guardedEntityUpdate(db,'customers',id,safeData,expectedUpdatedAt));
         } catch (error) {
           set((state) => ({ customers: rollbackUpdatedEntity(state.customers, previousCustomer, optimisticCustomer) }));
           console.error(error);
