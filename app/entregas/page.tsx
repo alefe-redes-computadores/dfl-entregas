@@ -1,5 +1,8 @@
 // app/entregas/page.tsx
 'use client';
+import {CreateAction} from '@/components/layout/CreateAction';
+import {DeliveryOriginBadge} from '@/components/deliveries/DeliveryOriginBadge';
+import {deliveryChannel} from '@/lib/delivery-presentation';
 
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -263,7 +266,7 @@ export default function DeliveriesPage() {
             <h1 className="font-heading text-2xl font-bold text-zinc-50">Pedidos</h1>
           </div>
         </div>
-
+        <CreateAction label="Novo pedido" href="/entregas/nova" tone="amber" kind="order"/>
       </header>
 
       {!allDatesForCustomer && (
@@ -512,19 +515,7 @@ export default function DeliveriesPage() {
               }`}
             >
               <div className="flex items-start gap-3">
-                <div
-                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                    delivery.origin === 'ifood'
-                      ? 'bg-red-500/10 text-red-400'
-                      : delivery.origin === 'food99'
-                        ? 'bg-amber-400/10 text-amber-300'
-                      : delivery.origin === 'keeta'
-                        ? 'bg-violet-400/10 text-violet-300'
-                      : 'bg-emerald-500/10 text-emerald-400'
-                  }`}
-                >
-                  {delivery.origin === 'ifood' ? <Smartphone size={19} /> : delivery.origin === 'food99' || delivery.origin === 'keeta' ? <ShoppingBag size={19} /> : <Store size={19} />}
-                </div>
+                <DeliveryOriginBadge channel={deliveryChannel(delivery)} square/>
 
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">

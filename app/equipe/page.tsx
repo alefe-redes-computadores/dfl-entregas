@@ -1,5 +1,6 @@
 // app/equipe/page.tsx
 'use client';
+import {CreateAction} from '@/components/layout/CreateAction';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -203,6 +204,7 @@ export default function TeamPage() {
     <div className="dfl-page gap-4">
       <PageHeader
         title="Equipe"
+        action={<CreateAction label="Novo integrante" onClick={openNew} tone="violet" kind="team"/>}
         subtitle={selectedMemberId?'Integrante vinculado à operação':'Pessoas da loja e entregadores'}
         to="/loja"
       />

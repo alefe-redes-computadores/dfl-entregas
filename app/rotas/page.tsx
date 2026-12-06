@@ -1,5 +1,6 @@
 // app/rotas/page.tsx
 'use client';
+import {CreateAction} from '@/components/layout/CreateAction';
 
 import { StockPickupRoutes } from '@/components/stock-supplies/StockPickupRoutes';
 import { pickupRouteProjection } from '@/lib/operation/stock-freight';
@@ -188,6 +189,7 @@ export default function RoutesPage() {
   return <div className="dfl-page dfl-v27-routes">
     <header className="flex items-center justify-between">
       <div className="flex min-w-0 items-center gap-3"><button onClick={() => router.replace('/loja')} aria-label="Voltar para Minha Loja" className="dfl-icon-button"><ChevronLeft size={20}/></button><div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wider text-emerald-500">Operação diária</p><h1 className="font-heading text-2xl font-bold text-zinc-50">Rotas</h1></div></div>
+      <CreateAction label="Nova rota" href="/rotas/nova" kind="route"/>
     </header>
 
     <div className="flex items-center gap-2 rounded-[22px] border border-zinc-800 bg-zinc-900/45 p-2">

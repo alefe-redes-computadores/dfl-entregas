@@ -14,21 +14,22 @@ interface PageHeaderProps {
   eyebrow?: string;
   tone?: 'emerald'|'sky'|'amber'|'rose'|'violet';
   backLabel?:string;
+  root?:boolean;
 }
 
-export function PageHeader({ title, subtitle, to, onBack, action, eyebrow, tone='emerald',backLabel='Voltar' }: PageHeaderProps) {
+export function PageHeader({ title, subtitle, to, onBack, action, eyebrow, tone='emerald',backLabel='Voltar',root=false }: PageHeaderProps) {
   const router = useRouter();
 
   return (
     <div className="mb-3 flex items-center gap-3 border-b border-zinc-800/80 pb-3 pt-1">
-      <button
+      {!root&&<button
         type="button"
         onClick={() => onBack ? onBack() : requestOperationalLeave(()=>router.replace(operationalBackTarget(window.location.pathname, window.location.search) || to))}
         className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-zinc-800 bg-zinc-900 text-zinc-300 transition active:scale-95"
         aria-label={backLabel}
       >
         <ChevronLeft size={22} />
-      </button>
+      </button>}
 
       <div className="min-w-0 flex-1">
         {eyebrow&&<p className={`mb-0.5 text-[10px] font-bold uppercase tracking-[.15em] ${{emerald:"text-emerald-400",sky:"text-sky-300",amber:"text-amber-400",rose:"text-rose-400",violet:"text-violet-300"}[tone]}`}>{eyebrow}</p>}

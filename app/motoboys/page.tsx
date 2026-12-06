@@ -1,5 +1,6 @@
 // DFL V111 R51 — cards leves; histórico completo e autoridade de vínculo preservados.
 'use client';
+import {CreateAction} from '@/components/layout/CreateAction';
 import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 
 import { ProfileAvatar } from '@/components/customers/ProfileAvatar';
@@ -39,7 +40,7 @@ export default function MotoboysPage() {
   [filter, items, normalizedQuery]);
 
   return <div className="dfl-page">
-    <PageHeader title="Equipe de motoboys" subtitle="Histórico, regras e acertos" to="/loja" />
+    <PageHeader title="Equipe de motoboys" action={isOwner?<CreateAction label="Novo motoboy" href="/motoboys/novo" kind="bike"/>:undefined} subtitle="Histórico, regras e acertos" to="/loja" />
     <div className="grid grid-cols-3 gap-2">
       <Metric icon={UsersRound} value={motoboys.length} label="Equipe" />
       <Metric icon={UserCheck} value={activeCount} label="Ativos" />

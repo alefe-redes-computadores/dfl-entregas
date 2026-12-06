@@ -1,5 +1,6 @@
 // app/clientes/page.tsx
 'use client';
+import {CreateAction} from '@/components/layout/CreateAction';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { operationalBackTarget, withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 
@@ -66,7 +67,7 @@ export default function CustomersPage(){
   const duplicateCount=useMemo(()=>{const pairs=customerDuplicateCandidates(customers,deliveries);return customerDuplicateGroups(pairs).length+customerUnverifiedNameGroups(customers,pairs).length;},[customers,deliveries]);
 
   return <div className="dfl-page">
-    <PageHeader title="Clientes" eyebrow="Relacionamento" to="/loja" backLabel="Voltar para Minha Loja" onBack={()=>router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/loja',{scroll:false})}/>
+    <PageHeader title="Clientes" action={<CreateAction label="Novo cliente" href="/clientes/novo" tone="sky" kind="user"/>} eyebrow="Relacionamento" to="/loja" backLabel="Voltar para Minha Loja" onBack={()=>router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/loja',{scroll:false})}/>
     <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/clientes/inteligencia',true))} className="flex min-h-14 w-full items-center justify-between rounded-2xl border border-sky-500/25 bg-gradient-to-r from-sky-500/[.08] to-violet-500/[.05] px-4 text-left"><span><strong className="block text-xs font-black text-sky-200">Inteligência de Clientes</strong><small className="mt-1 block text-[10px] text-zinc-400">Fidelidade, histórico e revisão humana</small></span><ChevronRight size={17} className="text-sky-400"/></button>
     <div className="grid grid-cols-3 gap-2"><Metric value={customers.length} label="Clientes"/><Metric value={items.filter(item=>item.stats.orderCount>0).length} label="Com pedidos"/><Metric value={deliveries.length} label="Pedidos registrados"/></div>
     {duplicateCount>0&&<button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/clientes/duplicados',true))} className="flex min-h-12 items-center justify-between rounded-2xl border border-amber-500/20 bg-amber-500/[.06] px-4 text-left active:scale-[.99]"><span className="flex items-center gap-2 text-xs font-black text-amber-400"><GitMerge size={16}/>Revisar grupos de duplicados <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px]">{duplicateCount}</span></span><ChevronRight size={16} className="text-amber-500/60"/></button>}
