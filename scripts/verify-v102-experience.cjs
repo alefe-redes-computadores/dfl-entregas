@@ -25,7 +25,7 @@ assert.match(route, /Conferindo fechamento/);
 assert.match(store, /closingRouteIds: string\[\]/);
 assert.match(store, /closingRouteIds: state\.closingRouteIds\.filter/);
 assert.match(store, /remoteRouteDeliveries = await getDocs/);
-assert.match(store, /const finalEndTime = await runTransaction/);
+assert.match(store, /const closure = await runTransaction/);
 assert.match(image, /paintDflBrand/);
 const driverPolicy = read('lib/operation/driver-message-policy.ts');
 assert.match(image, /driverStopCollectionLabel\(pendingCharges\)/);

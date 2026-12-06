@@ -27,7 +27,7 @@ const close=store.slice(store.indexOf('      closeRoute: async'),store.indexOf('
 ok(close.includes("delivery.origin === 'ifood' && delivery.completed === true && !isCancelledSiteDelivery(delivery) && !motoboyConfirmsIfood"),'pendencias excluem cancelados e motoboy que confirma');
 ok(close.includes('id: `ifood-route-${delivery.id}`'),'fila idempotente por entrega');
 ok(close.includes("item.ifood_confirmation_mode === 'motoboy'"),'politica por entregador');
-ok(close.includes('if (routePendingCount > 0 && !motoboyConfirmsIfood)'),'nenhuma notificacao indevida para motoboy que confirma');
+ok(close.includes('if (closure.firstClosure && routePendingCount > 0 && !motoboyConfirmsIfood)'),'nenhuma notificacao indevida para motoboy que confirma');
 ok(close.includes('orderConfirmationCode(delivery.confirmation_code)'),'codigo por pedido, nunca memoria de cliente');
 ok(!close.includes('customer?.last_confirmation_code'),'historico de cliente nao preenche codigo de outro pedido');
 const driver=read('components/motoboys/MotoboyForm.tsx');

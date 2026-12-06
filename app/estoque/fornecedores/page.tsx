@@ -1,7 +1,7 @@
 'use client';
 import { Suspense,useMemo, useRef, useState } from 'react';
 import { useRouter,useSearchParams } from 'next/navigation';
-import { Edit3, Plus, Save, Search, X } from 'lucide-react';
+import { Edit3, Plus, Save, Search, X, ChevronDown, Archive, ArchiveRestore } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useAppStore } from '@/store/useAppStore';
@@ -15,6 +15,7 @@ import { locationEvidence } from '@/lib/location-evidence';
 import { claimSubmission, releaseSubmission } from '@/lib/operation/submissionGate';
 import type { StockSupplier, StockSupplierType } from '@/types';
 
+const formatSupplierPhone=(value:string)=>{let n=value.replace(/\D/g,'');if(n.length>11&&n.startsWith('55'))n=n.slice(2);n=n.slice(0,11);if(n.length<=2)return n;const rest=n.slice(2),cut=rest.length>8?5:4;return '('+n.slice(0,2)+') '+rest.slice(0,cut)+(rest.length>cut?'-'+rest.slice(cut):'');};
 const blank = { name: '', type: 'supermercado' as StockSupplierType, phone: '', address: '', mapsLink: '', avatar:'', observation: '' };
 
 function SuppliersContent() {
@@ -27,6 +28,7 @@ function SuppliersContent() {
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<StockSupplier | null | undefined>();
   const [form, setForm] = useState(blank);
+  const [categoryOpen,setCategoryOpen]=useState(false);
   const [busy, setBusy] = useState(false);
   const [archivingId, setArchivingId] = useState<string | null>(null);
   const saveLock = useRef({ current: false });
@@ -36,18 +38,22 @@ function SuppliersContent() {
     supplierId?supplier.id===supplierId:`${supplier.name} ${STOCK_SUPPLIER_TYPE_LABELS[supplier.type] || ''}`.toLocaleLowerCase('pt-BR').includes(normalizedQuery),
   ), [normalizedQuery, suppliers,supplierId]);
   const activeCount = useMemo(() => suppliers.reduce((count, supplier) => count + Number(supplier.active), 0), [suppliers]);
-  const openNew = () => { if (busy || (saveLock.current && editing !== undefined)) return; releaseSubmission(saveLock.current); setForm({ ...blank }); setEditing(null); };
+  const openNew = () => { if (busy || (saveLock.current.current && editing !== undefined)) return; releaseSubmission(saveLock.current); setCategoryOpen(false); setForm({ ...blank }); setEditing(null); };
   const openEdit = (supplier: StockSupplier) => {
-    if (busy || (saveLock.current && editing !== undefined)) return;
+    if (busy || (saveLock.current.current && editing !== undefined)) return;
     releaseSubmission(saveLock.current);
-    setForm({ name: supplier.name, type: supplier.type, phone: supplier.phone || '', address: supplier.address || '', mapsLink:supplier.maps_link||'', avatar:supplier.avatar||'', observation: supplier.observation || '' });
+    setCategoryOpen(false);
+    setForm({ name: supplier.name, type: supplier.type, phone: formatSupplierPhone(supplier.phone || ''), address: supplier.address || '', mapsLink:supplier.maps_link||'', avatar:supplier.avatar||'', observation: supplier.observation || '' });
     setEditing(supplier);
   };
-  const closeEditor = () => { if (!saveLock.current) setEditing(undefined); };
+  const closeEditor = () => { if (!saveLock.current.current) {setCategoryOpen(false);setEditing(undefined);} };
 
   const save = async () => {
     if (!form.name.trim() || form.name.trim().length < 2) return toast.error('Informe o nome do fornecedor.');
     if(form.mapsLink.trim()&&!['link','coordinate'].includes(locationEvidence(form.address,form.mapsLink).kind))return toast.error('Informe um link válido do Maps ou Waze.');
+    const norm=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+    const duplicate=suppliers.find(x=>x.id!==editing?.id&&norm(x.name)===norm(form.name)&&(!x.address||!form.address||norm(x.address)===norm(form.address)));
+    if(duplicate&&!editing)return toast.warning('Já existe um fornecedor com esse nome. Confira o cadastro antes de criar outro.');
     if (!claimSubmission(saveLock.current)) return;
     setBusy(true);
     let saved = false;
@@ -116,7 +122,7 @@ function SuppliersContent() {
           </div>
           {(supplier.address || supplier.phone) && <p className="mt-2 break-words text-xs text-zinc-500">{[supplier.phone, supplier.address].filter(Boolean).join(' · ')}</p>}
           {(supplier.address||supplier.maps_link)&&<details className="mt-3 rounded-xl border border-zinc-800 p-2"><summary className="cursor-pointer text-xs text-sky-300">Localização e navegação</summary><div className="mt-2"><NavigationLinkAssistance address={supplier.address||''} mapsLink={supplier.maps_link}/></div></details>}
-          <button onClick={() => void toggleArchived(supplier)} disabled={archiving} className={`mt-3 min-h-10 w-full rounded-xl text-xs font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 disabled:opacity-50 ${supplier.active ? 'bg-zinc-800 text-zinc-300' : 'bg-emerald-500/10 text-emerald-400'}`}>{archiving ? 'Salvando...' : supplier.active ? 'Arquivar fornecedor' : 'Reativar fornecedor'}</button>
+          <button onClick={() => void toggleArchived(supplier)} disabled={archiving} className={`mt-3 inline-flex min-h-9 items-center gap-2 rounded-xl px-3 text-xs font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 disabled:opacity-50 ${supplier.active ? 'bg-zinc-800 text-zinc-300' : 'bg-emerald-500/10 text-emerald-400'}`}>{supplier.active?<Archive size={15}/>:<ArchiveRestore size={15}/>} {archiving ? 'Salvando...' : supplier.active ? 'Arquivar' : 'Reativar'}</button>
         </article>;
       })}
     </div>
@@ -127,8 +133,8 @@ function SuppliersContent() {
           <button onClick={closeEditor} disabled={busy} aria-label="Fechar formulário" className="grid h-10 w-10 place-items-center rounded-full bg-zinc-900 text-zinc-400 disabled:opacity-50"><X size={18} /></button>
         </div>
         <input autoFocus value={form.name} onChange={(event) => setForm((value) => ({ ...value, name: event.target.value }))} placeholder="Nome do fornecedor" aria-label="Nome do fornecedor" className="mt-5 min-h-12 w-full rounded-2xl border border-zinc-800 bg-zinc-900 px-4 text-zinc-100 outline-none focus:border-amber-500" />
-        <div className="mt-3 grid grid-cols-2 gap-2">{Object.entries(STOCK_SUPPLIER_TYPE_LABELS).map(([type, label]) => <button key={type} onClick={() => setForm((value) => ({ ...value, type: type as StockSupplierType }))} aria-pressed={form.type === type} className={`min-h-11 rounded-xl border px-2 text-xs font-bold ${form.type === type ? 'border-amber-500/50 bg-amber-500/10 text-amber-400' : 'border-zinc-800 text-zinc-500'}`}>{label}</button>)}</div>
-        {(['phone', 'observation'] as const).map((key) => <input key={key} value={form[key]} onChange={(event) => setForm((value) => ({ ...value, [key]: event.target.value }))} placeholder={key === 'phone' ? 'Telefone (opcional)' : 'Observação (opcional)'} aria-label={key === 'phone' ? 'Telefone' : 'Observação'} className="mt-3 min-h-12 w-full rounded-2xl border border-zinc-800 bg-zinc-900 px-4 text-zinc-100 outline-none focus:border-amber-500" />)}
+        <button type="button" onClick={()=>setCategoryOpen(v=>!v)} aria-expanded={categoryOpen} className="mt-3 flex min-h-12 w-full items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 px-3 text-sm font-bold text-zinc-200"><StockSupplierIcon fallbackType={form.type} size={16}/><span className="flex-1 text-left">{STOCK_SUPPLIER_TYPE_LABELS[form.type]}</span><ChevronDown size={16}/></button>{categoryOpen&&<div className="mt-2 grid grid-cols-2 gap-2">{Object.entries(STOCK_SUPPLIER_TYPE_LABELS).map(([type, label]) => <button key={type} onClick={() => {setForm((value) => ({ ...value, type: type as StockSupplierType }));setCategoryOpen(false);}} aria-pressed={form.type === type} className={`min-h-11 rounded-xl border px-2 text-xs font-bold ${form.type === type ? 'border-amber-500/50 bg-amber-500/10 text-amber-400' : 'border-zinc-800 text-zinc-500'}`}>{label}</button>)}</div>}
+        {(['phone', 'observation'] as const).map((key) => <input key={key} value={form[key]} inputMode={key==='phone'?'tel':'text'} onChange={(event) => setForm((value) => ({ ...value, [key]: key==='phone'?formatSupplierPhone(event.target.value):event.target.value }))} placeholder={key === 'phone' ? 'Telefone (opcional)' : 'Observação (opcional)'} aria-label={key === 'phone' ? 'Telefone' : 'Observação'} className="mt-3 min-h-12 w-full rounded-2xl border border-zinc-800 bg-zinc-900 px-4 text-zinc-100 outline-none focus:border-amber-500" />)}
         <div className="mt-3"><ProfileAvatarPicker value={form.avatar} fallbackIcon={supplierAvatarDefaults(form.type,form.name).icon} fallbackTone={supplierAvatarDefaults(form.type,form.name).tone} onChange={avatar=>setForm(v=>({...v,avatar}))}/>{form.avatar&&<button type="button" onClick={()=>setForm(v=>({...v,avatar:''}))} className="mt-2 min-h-10 text-xs text-zinc-400">Restaurar ícone sugerido</button>}</div>
         <div className="mt-3 space-y-2"><AddressAutocomplete label="Endereço do fornecedor (opcional)" value={form.address} onChange={address=>setForm(v=>({...v,address,mapsLink:sameAddressPinAnchor(v.address,address)?v.mapsLink:''}))} onMapsLinkDetected={mapsLink=>setForm(v=>({...v,mapsLink}))}/><input aria-label="Link do Maps do fornecedor" placeholder="Link Maps / Waze (opcional)" value={form.mapsLink} onChange={e=>setForm(v=>({...v,mapsLink:e.target.value}))} className="min-h-12 w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 text-xs text-zinc-100"/><NavigationLinkAssistance address={form.address} mapsLink={form.mapsLink}/></div>
         <button onClick={() => void save()} disabled={busy} className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-amber-500 font-black text-zinc-950 disabled:opacity-50"><Save size={18} />{busy ? 'Salvando...' : 'Salvar fornecedor'}</button>

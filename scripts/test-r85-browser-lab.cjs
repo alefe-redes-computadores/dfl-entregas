@@ -516,6 +516,8 @@ try{
   await editor.getByText('1 pacote = 5 pacotes',{exact:true}).waitFor();
   await page.screenshot({path:path.join(artifacts,'stock-presentation-content-'+width+'.png'),fullPage:true});
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no overflow in stock presentation editor');
+  assert.equal(await page.getByRole('button',{name:'Abrir central de alertas',exact:true}).count(),0,'subpage has no global header');
+  await page.goto(base+'/',{waitUntil:'domcontentloaded',timeout:120000});
   const alertBell=page.getByRole('button',{name:'Abrir central de alertas',exact:true});
   const alertCount=alertBell.locator('[data-dfl-alert-count]');await alertCount.waitFor();
   const expectedAlertCount=Number(await alertCount.getAttribute('data-dfl-alert-count'));
@@ -786,8 +788,8 @@ try{
     assert.equal(await timeInput.inputValue(),'14:31');
     await temporalPage.getByRole('button',{name:'Escolher horário · Quando',exact:true}).click();
     const dialog=temporalPage.getByRole('dialog',{name:'Quando',exact:true});
-    await dialog.getByRole('button',{name:'Hora 19',exact:true}).click();
-    await dialog.getByRole('button',{name:'Minuto 58',exact:true}).click();
+    await dialog.getByRole('textbox',{name:'Hora',exact:true}).fill('19');
+    await dialog.getByRole('textbox',{name:'Minuto',exact:true}).fill('58');
     await dialog.getByRole('button',{name:'Confirmar horário',exact:true}).click();
     await dialog.waitFor({state:'hidden'});
     assert.equal(await timeInput.inputValue(),'19:58');

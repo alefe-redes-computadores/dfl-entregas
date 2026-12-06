@@ -27,7 +27,7 @@ ok(store.includes("id: `ifood-route-${delivery.id}`"),
   'pendência pós-rota possui identidade idempotente por entrega');
 ok(store.includes(".filter((delivery) => delivery.origin === 'ifood' && delivery.completed === true && !isCancelledSiteDelivery(delivery) && !motoboyConfirmsIfood)") &&
    store.includes("item.id === routeBeforeClose.motoboy_id && item.ifood_confirmation_mode === 'motoboy'") &&
-   store.includes('if (routePendingCount > 0 && !motoboyConfirmsIfood)') &&
+   store.includes('if (closure.firstClosure && routePendingCount > 0 && !motoboyConfirmsIfood)') &&
    store.includes('addIfoodPendingConfirmations(confirmationItems)'),
   'fila externa idempotente somente para iFood ativo, nao cancelado, sob responsabilidade da loja');
 ok(store.includes("status: 'pending'") && store.includes('addIfoodPendingConfirmations(confirmationItems)'),

@@ -24,7 +24,7 @@ ok(summary.suffix!==detailed.suffix,'arquivos distintos');
 const more=read('app/mais/page.tsx');
 const hub=read('app/mais/comunicacao/page.tsx');
 ok(more.includes("router.push('/mais/comunicacao')"),'entrada unificada em Mais');
-ok(more.includes('Central de Mensageria 360°')&&more.includes('Análises e oportunidades')&&more.includes('isDiagnosticsAdmin && <section'),'hierarquia de comunicação e inteligência preservada sem duplicar gestão');
+ok(more.includes('Comunicação com clientes')&&more.includes('Análises e oportunidades')&&more.includes('isDiagnosticsAdmin && <section'),'hierarquia de comunicação e inteligência preservada sem duplicar gestão');
 ok(hub.includes('<MensageriaDiagnosticPage/>')&&hub.includes('<AcompanhamentoAdminPage/>')&&!more.includes("router.push('/mais/mensageria')")&&!more.includes("router.push('/mais/acompanhamento')"),'rotas diretas de segurança preservadas');
 ok(more.includes('Diagnósticos de comunicação')&&hub.includes('<MensageriaDiagnosticPage/>')&&hub.includes('<AcompanhamentoAdminPage/>')&&!more.includes("router.push('/mais/mensageria')")&&!more.includes("router.push('/mais/acompanhamento')")&&more.includes('isDiagnosticsAdmin && <section')&&!more.includes("router.push('/confirmacoes')"),'sem terceiro portal duplicado no Mais');
 ok(hub.includes("isSuperadminUid(owner?.uid)")&&hub.includes('if(!allowed) return'),'barreira admin antes de carregar telas');
@@ -34,7 +34,7 @@ ok(hub.includes('Materiais da operação')&&hub.includes("router.push(withCurren
 ok(hub.includes('A emissão automática depende das permissões efetivas')&&hub.includes('do consentimento do pedido')&&hub.includes('O código por si só não comprova o recebimento do WhatsApp.'),'regras reais de ativação sem alegar mensagem entregue');
 ok(!/fetch\(|onSnapshot\(|getDocs\(|runTransaction\(/.test(hub),'hub não cria backend ou leituras extras');
 const settlement=read('app/motoboys/acerto/page.tsx');
-ok(settlement.includes("image('summary')")&&settlement.includes("image('detailed')"),'dois botões reais');
+ok(settlement.includes('image(shareFormat)')&&settlement.includes('Imagem resumida')&&settlement.includes('Imagem detalhada'),'dois botões reais');
 ok(settlement.includes('settlementImagePolicy(mode)')&&settlement.includes('exportPolicy.summaryCanvasHeight'),'política integrada à imagem');
 ok(settlement.includes('settlementVisualLines(displayAdjustments)')&&settlement.includes('settlementOperationalStopsByRoute(settlementRouteRows,data.completedStops)')&&settlement.includes('stops.flatMap'),'detalhado com ajustes e pedidos por parada');
 ok(settlement.includes('deliveryCustomerCharge(delivery)')&&settlement.includes('payment_method'),'valores individuais usam origem financeira existente');
