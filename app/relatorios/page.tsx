@@ -1,4 +1,5 @@
 'use client';
+import { PageHeader } from '@/components/layout/PageHeader';
 
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -132,35 +133,7 @@ export default function RelatoriosPage() {
 
   return (
     <div className="relative flex flex-col gap-5 pb-28">
-      <header className="-mx-2 flex items-center justify-between border-b border-zinc-900/80 px-4 pb-3 pt-2">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => router.replace('/')}
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900 text-zinc-400 active:scale-95"
-          >
-            <ChevronLeft size={22} />
-          </button>
-          <div>
-            <h1 className="text-xl font-black tracking-tight text-zinc-50">
-              Relatórios
-            </h1>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-600">
-              dados reais · cobertura explícita
-            </p>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setPeriodOpen(true)}
-          className="flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-300 active:scale-95"
-        >
-          <CalendarDays size={14} />
-          {currentPeriodLabel}
-          <ChevronDown size={14} />
-        </button>
-      </header>
+      <PageHeader title="Relatórios" subtitle="Dados reais · cobertura explícita" to="/" onBack={()=>router.replace('/')} action={<button type="button" onClick={()=>setPeriodOpen(true)} className="flex min-h-10 items-center gap-1.5 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3 text-xs font-bold text-emerald-300"><CalendarDays size={14}/>{currentPeriodLabel}<ChevronDown size={14}/></button>}/>
 
       <section className="mx-2 rounded-[24px] border border-zinc-800/80 bg-zinc-900/50 p-1.5">
         <div className="grid grid-cols-4 gap-1">
@@ -561,7 +534,7 @@ export default function RelatoriosPage() {
                   ['Conferidos', model.stock.metrics.checkedCount],
                 ].map(([label, value]) => (
                   <div key={String(label)} className="rounded-2xl bg-zinc-950/55 p-3">
-                    <p className="text-[9px] font-bold text-zinc-600">{label}</p>
+                    <p className="text-[11px] font-bold text-zinc-600">{label}</p>
                     <p className="mt-1 text-base font-black text-zinc-100">
                       {Number(value)}/{model.stock.metrics.count}
                     </p>
@@ -674,7 +647,7 @@ export default function RelatoriosPage() {
                         </div>
 
                         <div className="shrink-0 text-right">
-                          <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-600">
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-600">
                             Intervalo típico
                           </p>
                           <p className="mt-0.5 text-xs font-black text-violet-300">
@@ -685,7 +658,7 @@ export default function RelatoriosPage() {
                         </div>
                       </div>
 
-                      <div className="mt-2 flex flex-wrap gap-2 text-[9px] font-bold text-zinc-500">
+                      <div className="mt-2 flex flex-wrap gap-2 text-[11px] font-bold text-zinc-500">
                         <span className="rounded-full bg-zinc-900 px-2 py-1">
                           último {customer.lastOrderDateKey || 'sem data'}
                         </span>
@@ -741,7 +714,7 @@ export default function RelatoriosPage() {
                         <p className="text-sm font-black text-sky-300">
                           {item.medianGapMinutes.toFixed(0)} min
                         </p>
-                        <p className="text-[9px] text-zinc-600">
+                        <p className="text-[11px] text-zinc-600">
                           mediana
                         </p>
                       </div>
@@ -791,7 +764,7 @@ export default function RelatoriosPage() {
                         </div>
 
                         <div className="shrink-0 text-right">
-                          <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-600">
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-600">
                             Mediana
                           </p>
                           <p className="mt-0.5 text-xs font-black text-emerald-300">
@@ -813,7 +786,7 @@ export default function RelatoriosPage() {
 
               <div className="mt-4 grid grid-cols-3 gap-2">
                 <div className="rounded-2xl bg-zinc-950/55 p-3">
-                  <p className="text-[9px] font-bold text-zinc-600">
+                  <p className="text-[11px] font-bold text-zinc-600">
                     Pares ordenados
                   </p>
                   <p className="mt-1 text-base font-black text-zinc-100">
@@ -822,7 +795,7 @@ export default function RelatoriosPage() {
                 </div>
 
                 <div className="rounded-2xl bg-zinc-950/55 p-3">
-                  <p className="text-[9px] font-bold text-zinc-600">
+                  <p className="text-[11px] font-bold text-zinc-600">
                     Com tempo
                   </p>
                   <p className="mt-1 text-base font-black text-zinc-100">
@@ -831,7 +804,7 @@ export default function RelatoriosPage() {
                 </div>
 
                 <div className="rounded-2xl bg-zinc-950/55 p-3">
-                  <p className="text-[9px] font-bold text-zinc-600">
+                  <p className="text-[11px] font-bold text-zinc-600">
                     Desvios
                   </p>
                   <p className="mt-1 text-base font-black text-amber-300">

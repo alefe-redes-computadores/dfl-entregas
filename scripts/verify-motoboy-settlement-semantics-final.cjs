@@ -12,7 +12,7 @@ const checks=[
   ['acerto zerado explícito',s.includes('Nenhum valor ficou pendente')],
   ['WhatsApp usa resultado central',s.includes('`${settlementExplanation}`') || s.includes('settlementExplanation')],
   ['canvas usa título central',s.includes("const direction=data.settlementDirection") && s.includes("MOTOBOY DEVOLVE À LOJA")],
-  ['canvas usa explicação central',s.includes("Ainda com o motoboy") && s.includes("Dinheiro da rota conferido no caixa")],
+  ['canvas explicita dinheiro retido e estado real da conferência',s.includes("label:'Retido pelo motoboy',value:data.retainedCash") && s.includes("label:'Devolvido à loja',value:data.cashHandedOverAmount") && s.includes("existing?'ACERTO REGISTRADO':'PRÉVIA · AGUARDANDO CONFERÊNCIA'") && !s.includes("Dinheiro da rota conferido no caixa")],
   ['detalhe sem segundo negativo',s.includes("financeRow('Abatimentos'")],
   ['total abatimentos único',s.includes("financeRow('Abatimentos',`− R$ ${money(data.totalVales)}`")],
   ['prévia explicita total',s.includes('Total dos abatimentos')],

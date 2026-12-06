@@ -67,11 +67,11 @@ ok(count.includes('purchasedStockIdsToday')&&count.includes('stock_reversed_at')
 ok(move.includes('nextStockReviewTarget')&&move.includes('nextReviewProduct(true)'),'fila de movimentação mantém ordem e permite pular categoria');
 ok(move.includes('ordered[index + 1]')&&move.includes('const byId = new Map(activeProducts'),'avanço por ID real segue V21, com índice local e busca estável');
 ok(move.includes('if(quantity.trim())')&&move.includes('Salve ou limpe a quantidade'),'não perde movimento digitado ao pular');
-ok(settlement.includes('paginateSettlementRows(settlementImageRows)'),'acerto tem páginas, sem resumo gigante');
-ok(settlement.includes('preparedImages.push({dataUrl,filename})')&&settlement.includes('files:savedUris'),'APK compartilha TODAS as páginas');
+ok(settlement.includes('receiptImagePages(settlementImageRows)'),'acerto tem páginas, sem resumo gigante');
+ok(settlement.includes('preparedImages.push({dataUrl,filename})')&&settlement.includes('setPreparedShare({uris:savedUris,caption,index:0})')&&settlement.includes('files:[preparedShare.uris[preparedShare.index]]'),'APK compartilha TODAS as páginas');
 ok(settlement.includes('filePage')&&settlement.includes('files:File[]'),'páginas nomeadas e compartilhadas na PWA');
 ok(settlement.includes('visibleImageRows=settlementImageRows.slice(0,72)')&&settlement.includes('imageExtraRows'),'contrato legado de limite preservado');
-ok(!settlement.includes('+ ${imageExtraRows} linhas omitidas na imagem · confira no app') || settlement.includes('paginateSettlementRows'),'nenhuma linha fica sem página');
+ok(!settlement.includes('+ ${imageExtraRows} linhas omitidas na imagem · confira no app') || settlement.includes('receiptImagePages'),'nenhuma linha fica sem página');
 const pre=read('scripts/pre-apk.cjs');
 ok(pre.includes("'scripts/test-r299-p14-stock-settlement.cjs'")&&pre.includes("'scripts/test-r299-p13-stock-shopping.cjs'"),'P13 e P14 registrados no mesmo PRE-APK');
 console.log(`R299 P14: ${checks} contratos de contagem, fila, imagem paginada, TSX e regressão OK.`);
