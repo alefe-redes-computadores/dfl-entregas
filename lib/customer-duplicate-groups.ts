@@ -1,3 +1,5 @@
+import {customerAddresses} from '@/lib/customer-contact-book';
+import {sameCustomerIdentityAddress} from '@/lib/customer-identity';
 import type { Customer } from '@/types';
 import type { CustomerDuplicateCandidate } from '@/lib/customer-duplicates';
 
@@ -108,8 +110,9 @@ export function customerUnverifiedNameGroups(
     names.set(name,list);
   }
   return [...names].flatMap(([key,members]):CustomerNameReviewGroup[]=>{
-    const unverifiedCount=members.filter(row=>!verifiedIds.has(row.id)).length;
-    if(members.length<2||unverifiedCount===0)return [];
-    return [{key,name:members[0].name.replace(/\s*\(\d+\)\s*$/,''),members,unverifiedCount}];
+    const related=members.filter((row,i)=>members.some((other,j)=>i!==j&&customerAddresses(row).some(a=>customerAddresses(other).some(b=>sameCustomerIdentityAddress(a.address,b.address)))));
+    const unverifiedCount=related.filter(row=>!verifiedIds.has(row.id)).length;
+    if(related.length<2||unverifiedCount===0)return [];
+    return [{key,name:related[0].name.replace(/\s*\(\d+\)\s*$/,''),members:related,unverifiedCount}];
   }).sort((a,b)=>b.unverifiedCount-a.unverifiedCount || b.members.length-a.members.length || a.name.localeCompare(b.name,'pt-BR'));
 }

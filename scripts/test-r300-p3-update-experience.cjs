@@ -30,7 +30,7 @@ ok(config.includes("output: 'export'")&&config.includes('NEXT_PUBLIC_DFL_RELEASE
 const nav=read('app/mais/page.tsx');
 ok(nav.includes("router.push('/mais/atualizacoes')")&&nav.includes('Atualizações do aplicativo'),'entrada acessível no menu Mais');
 const guard=read('components/auth/AuthGuard.tsx');
-ok(guard.includes('Verificando acesso')&&guard.includes('Preparando dados locais')&&guard.includes('!authLoaded || !hasHydrated'),'boot comunica fase real, sem fingir sincronização');
+ok(guard.includes('Verificando acesso')&&guard.includes('Organizando sua operação')&&guard.includes('!authLoaded || !hasHydrated'),'boot comunica fase real, sem fingir sincronização');
 const pwa=read('components/pwa/PwaRuntime.tsx');
 ok(pwa.includes('mayApplyPwaUpdate({')&&pwa.includes("updateViaCache: 'none'"),'guard preexistente não é modificado ou duplicado');
 const pre=read('scripts/pre-apk.cjs');

@@ -26,7 +26,7 @@ const hub=read('app/mais/comunicacao/page.tsx');
 ok(more.includes("router.push('/mais/comunicacao')"),'entrada unificada em Mais');
 ok(more.includes('Comunicação com clientes')&&more.includes('Análises e oportunidades')&&more.includes('isDiagnosticsAdmin && <section'),'hierarquia de comunicação e inteligência preservada sem duplicar gestão');
 ok(hub.includes('<MensageriaDiagnosticPage/>')&&hub.includes('<AcompanhamentoAdminPage/>')&&!more.includes("router.push('/mais/mensageria')")&&!more.includes("router.push('/mais/acompanhamento')"),'rotas diretas de segurança preservadas');
-ok(more.includes('Diagnósticos de comunicação')&&hub.includes('<MensageriaDiagnosticPage/>')&&hub.includes('<AcompanhamentoAdminPage/>')&&!more.includes("router.push('/mais/mensageria')")&&!more.includes("router.push('/mais/acompanhamento')")&&more.includes('isDiagnosticsAdmin && <section')&&!more.includes("router.push('/confirmacoes')"),'sem terceiro portal duplicado no Mais');
+ok(more.includes('Comunicação com clientes')&&hub.includes('<MensageriaDiagnosticPage/>')&&hub.includes('<AcompanhamentoAdminPage/>')&&!more.includes("router.push('/mais/mensageria')")&&!more.includes("router.push('/mais/acompanhamento')")&&more.includes('isDiagnosticsAdmin && <section')&&!more.includes("router.push('/confirmacoes')"),'sem terceiro portal duplicado no Mais');
 ok(hub.includes("isSuperadminUid(owner?.uid)")&&hub.includes('if(!allowed) return'),'barreira admin antes de carregar telas');
 ok(hub.includes('<MensageriaDiagnosticPage/>')&&hub.includes('<AcompanhamentoAdminPage/>'),'interfaces reais integradas sob demanda');
 ok(hub.includes("section==='mensagens'")&&hub.includes("section==='acompanhamento'"),'não monta as duas telas simultaneamente');

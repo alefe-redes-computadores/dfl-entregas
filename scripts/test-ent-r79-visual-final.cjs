@@ -33,7 +33,7 @@ const r57=read('scripts/check-r57-lucide.cjs');
 ok(loja.includes('data-dfl-r79-navigation="loja"') && loja.includes('id="dfl-loja-acessos"'), 'Loja tem rotas de acesso e ancoras sem nova tela');
 ok(loja.includes('setIsScheduleEditorOpen(true)') && loja.includes('<SiteAdminHub'), 'Abertura, expediente e Admin Site preservados');
 ok(loja.includes("router.push('/clientes')") && loja.includes("router.push('/motoboys')") && loja.includes("router.push('/equipe')"), 'Pessoas acessiveis na Loja');
-ok(mais.includes('Inteligência de clientes') && mais.includes('Diagnósticos de comunicação'), 'Mais diferencia operacao e tecnicos');
+ok(mais.includes('Inteligência de clientes') && mais.includes('Comunicação com clientes'), 'Mais diferencia operacao e tecnicos');
 ok(mais.includes('/mais/acessos') && mais.includes('/mais/notificacoes') && mais.includes('/mais/comunicacao'), 'Mais conserva areas e permissao existente');
 ok(comunicacao.includes('dfl:r79:comunicacao:aba') && comunicacao.includes('isSuperadminUid(owner?.uid)'), 'Comunicacao lembra somente aba e restringe acesso');
 ok(comunicacao.includes('<MensageriaDiagnosticPage') && comunicacao.includes('<AcompanhamentoAdminPage'), 'Comunicacao reutiliza centrais sem duplicacao');

@@ -2,7 +2,7 @@
 'use client';
 import { confirmOperationalAction } from '@/lib/operation/operational-confirmation';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   ArrowRight,
@@ -28,6 +28,13 @@ export default function CustomerDuplicatesPage() {
   const router = useRouter();
   const customers = useAppStore((state) => state.customers);
   const deliveries = useAppStore((state) => state.deliveries);
+  const uid=useAppStore(s=>s.user?.uid);
+  const [dismissed,setDismissed]=useState<string[]>([]);
+  const [selectedGroups,setSelectedGroups]=useState<string[]>([]);
+  const [reviewOpen,setReviewOpen]=useState<string|null>(null);
+  const storageKey='dfl:duplicate-review:v1:'+(uid||'');
+  useEffect(()=>{try{setDismissed(uid?JSON.parse(localStorage.getItem(storageKey)||'[]'):[]);}catch{setDismissed([]);}setSelectedGroups([]);},[uid,storageKey]);
+  const dismissGroups=async(keys:string[])=>{if(!uid||!keys.length)return;if(!await confirmOperationalAction({title:'Marcar como pessoas diferentes?',description:'As sugestões selecionadas serão ocultadas neste dispositivo. Nenhum cadastro, endereço ou pedido será excluído.',confirmLabel:'Não são duplicados'}))return;const next=Array.from(new Set([...dismissed,...keys]));try{localStorage.setItem(storageKey,JSON.stringify(next));setDismissed(next);setSelectedGroups([]);toast.success('Revisão registrada.');}catch{toast.error('Não foi possível salvar a revisão.');}};
   const mergeCustomers = useAppStore((state) => state.mergeCustomers);
   const [busy, setBusy] = useState<string | null>(null);
   const mergeInFlight = useRef(false);
@@ -62,18 +69,19 @@ export default function CustomerDuplicatesPage() {
   const unverifiedGroups = useMemo(()=>customerUnverifiedNameGroups(customers,allCandidates),[customers,allCandidates]);
   const filteredUnverified = useMemo(()=>{
     const term=search.trim().normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
-    return unverifiedGroups.filter(group=>!term || group.members.some(c=>
-      [c.name,c.phone,c.address].some(value=>String(value||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().includes(term))));
-  },[unverifiedGroups,search]);
+    return unverifiedGroups.filter(group=>!dismissed.includes('address:'+group.key+':'+group.members.map(c=>c.id+':'+(c.updated_at||'')).sort().join('|'))&&(!term || group.members.some(c=>
+      [c.name,c.phone,c.address].some(value=>String(value||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().includes(term)))));
+  },[unverifiedGroups,search,dismissed]);
   const filteredGroups = useMemo(()=>{
     const term=search.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-    if(!term)return allGroups;
-    return allGroups.filter(group=>group.members.some(row=>[
+    const visible=allGroups.filter(group=>!dismissed.includes(group.key+':'+group.members.map(r=>r.customer.updated_at||'').join('|')));
+    if(!term)return visible;
+    return visible.filter(group=>group.members.some(row=>[
       row.customer.name,row.customer.phone,row.customer.address,
       ...customerPhones(row.customer).map(item=>item.number),
       ...customerAddresses(row.customer).map(item=>item.address),
     ].some(value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().includes(term))));
-  },[allGroups,search]);
+  },[allGroups,search,dismissed]);
 
   const requestMerge = (
     source: Customer,
@@ -175,15 +183,18 @@ export default function CustomerDuplicatesPage() {
         <UsersRound size={17} className="text-zinc-600" />
       </div>
 
+      {selectedGroups.length>0&&<button type="button" onClick={()=>void dismissGroups(selectedGroups)} className="min-h-11 w-full rounded-xl border border-sky-500/30 bg-sky-500/10 text-xs font-black text-sky-200">Não são duplicados · {selectedGroups.length} selecionados</button>}
       <div className="space-y-3">
         {filteredGroups.slice(0,visibleGroups).map(group=>{
+          const reviewKey=group.key+':'+group.members.map(r=>r.customer.updated_at||'').join('|');
           const chosen=group.members.find(row=>row.customer.id===primaryByGroup[group.key])||group.members[0];
           return <section key={group.key} className="rounded-[24px] border border-amber-500/20 bg-zinc-900/55 p-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div><p className="text-[10px] font-black uppercase tracking-widest text-amber-400">Grupo para revisão</p><h2 className="mt-1 text-base font-black text-zinc-100">{group.name}</h2><p className="mt-1 text-[11px] text-zinc-500">{group.members.length} cadastros · {group.totalOrders} pedidos vinculados</p></div>
-              <span className="rounded-lg border border-amber-500/20 px-2 py-1 text-[10px] font-bold text-amber-300">Escolha o principal</span>
+              <label className="flex items-center gap-2 text-xs text-zinc-400"><input type="checkbox" checked={selectedGroups.includes(reviewKey)} onChange={e=>setSelectedGroups(old=>e.target.checked?[...old,reviewKey]:old.filter(k=>k!==reviewKey))}/> Selecionar</label>
             </div>
-            <p className="mt-3 text-[11px] leading-relaxed text-zinc-400">Um grupo pode ter vários destinos. Mesclagem em lote somente quando TODOS os pares possuem prova direta de mesmo nome e telefone, com sua confirmação. O cadastro principal mantém seus destinos.</p>
+            <div className="mt-3 flex gap-2"><button type="button" onClick={()=>setReviewOpen(reviewOpen===group.key?null:group.key)} className="min-h-11 flex-1 rounded-xl bg-amber-500/10 text-xs font-black text-amber-200">{reviewOpen===group.key?'Recolher':'Comparar cadastros'}</button><button type="button" onClick={()=>void dismissGroups([reviewKey])} className="min-h-11 rounded-xl border border-zinc-700 px-3 text-xs text-zinc-300">Não são duplicados</button></div>
+            {reviewOpen===group.key&&<><p className="mt-3 text-[11px] leading-relaxed text-zinc-400">Um grupo pode ter vários destinos. Mesclagem em lote somente quando TODOS os pares possuem prova direta de mesmo nome e telefone, com sua confirmação. O cadastro principal mantém seus destinos.</p>
             {group.members.length>2 && group.members.every(row=>row.customer.id===chosen.customer.id || Boolean(directDuplicateEvidence(group,chosen.customer.id,row.customer.id))) && <button type="button" disabled={Boolean(busy)} onClick={()=>void mergeDirectGroup(group,chosen.customer)} className="mt-3 min-h-11 w-full rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 text-xs font-black text-emerald-200 disabled:opacity-40">Consolidar {group.members.length-1} duplicados comprovados</button>}
             <div className="mt-3 space-y-2">
               {group.members.map(row=>{
@@ -200,20 +211,16 @@ export default function CustomerDuplicatesPage() {
                     <p className="mt-2 text-[10px] text-amber-400">Sem prova direta com o principal. Não mesclar por encadeamento: revise o par individualmente.</p>)}
                 </div>;
               })}
-            </div>
+            </div></>}
           </section>;
         })}
         {filteredGroups.length>visibleGroups&&<button type="button" className="min-h-12 w-full rounded-xl border border-zinc-700 bg-zinc-900 text-xs font-bold text-zinc-200" onClick={()=>setVisibleGroups(v=>v+12)}>Mostrar mais grupos · {filteredGroups.length-visibleGroups} restantes</button>}
       </div>
 
       {filteredUnverified.length>0&&<details className="rounded-[22px] border border-sky-500/20 bg-zinc-900/30 p-3">
-        <summary className="min-h-11 cursor-pointer py-3 text-xs font-black text-sky-300">Nomes repetidos sem telefone confirmado · {filteredUnverified.length} grupo(s)</summary>
-        <p className="mb-3 text-[11px] leading-relaxed text-zinc-400">Nome parecido sozinho não prova que é a mesma pessoa. Esses registros são para conferir; primeiro atualize os telefones e endereços no cadastro. Não existe botão de mesclagem nessa lista.</p>
-        {filteredUnverified.slice(0,30).map(group=><div key={group.key} className="mb-3 rounded-xl border border-zinc-800 p-3">
-          <p className="text-xs font-black text-zinc-200">{group.name} · {group.members.length} cadastros</p>
-          <p className="mt-1 text-[10px] text-zinc-500">{group.unverifiedCount} sem prova suficiente</p>
-          {group.members.map(customer=><button key={customer.id} type="button" onClick={()=>router.push(`/clientes/details?id=${customer.id}`)} className="mt-2 flex min-h-10 w-full items-center justify-between gap-2 rounded-lg border border-zinc-800 bg-zinc-950/50 px-2 text-left text-[11px] text-zinc-300"><span className="truncate">{customer.name} · {customer.address||'Sem endereço'}</span><ArrowRight size={13}/></button>)}
-        </div>)}
+        <summary className="min-h-11 cursor-pointer py-3 text-xs font-black text-sky-300">Mesmo nome e endereço · conferir identidade · {filteredUnverified.length} grupo(s)</summary>
+        <p className="mb-3 text-[11px] leading-relaxed text-zinc-400">Estes cadastros compartilham endereço completo, mas ainda precisam de identidade confirmada. Compare os dados; não faremos fusão automática.</p>
+        {filteredUnverified.slice(0,30).map(group=>{const key='address:'+group.key+':'+group.members.map(c=>c.id+':'+(c.updated_at||'')).sort().join('|');return <div key={key} className="mb-3 rounded-xl border border-zinc-800 p-3"><div className="flex items-center gap-2"><p className="flex-1 text-sm font-black text-zinc-200">{group.name} · {group.members.length}</p><label className="text-xs text-zinc-400"><input type="checkbox" checked={selectedGroups.includes(key)} onChange={e=>setSelectedGroups(old=>e.target.checked?[...old,key]:old.filter(k=>k!==key))}/> Selecionar</label></div><div className="mt-2 flex gap-2"><button type="button" onClick={()=>setReviewOpen(reviewOpen===key?null:key)} className="min-h-10 flex-1 rounded-xl bg-sky-500/10 text-xs text-sky-200">Comparar cadastros</button><button type="button" onClick={()=>void dismissGroups([key])} className="min-h-10 rounded-xl border border-zinc-700 px-2 text-xs text-zinc-400">Não são duplicados</button></div>{reviewOpen===key&&group.members.map(customer=><div key={customer.id} className="mt-2 rounded-xl border border-zinc-800 p-3"><p className="font-bold text-zinc-200">{customer.name}</p>{customerAddresses(customer).map(a=><p key={a.id} className="mt-1 text-xs text-zinc-400">{a.address}</p>)}<p className="mt-1 text-xs text-zinc-400">{customerPhones(customer).map(p=>p.number).join(' · ')||'Telefone não confirmado'}</p><button type="button" onClick={()=>router.push('/clientes/editar?id='+encodeURIComponent(customer.id))} className="mt-2 min-h-10 text-xs font-bold text-sky-300">Completar identificação <ArrowRight size={13} className="inline"/></button></div>)}</div>})}
         {filteredUnverified.length>30&&<p className="text-[10px] text-zinc-500">Mostrando 30 grupos. Pesquise pelo nome para localizar os demais.</p>}
       </details>}
 
