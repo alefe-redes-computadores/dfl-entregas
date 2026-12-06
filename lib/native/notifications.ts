@@ -263,6 +263,11 @@ export async function notifyOperational(
     preferenceKey?: NotificationPreferenceKey;
   },
 ) {
+  // Internal history records a real application event, not an Android delivery receipt.
+  // The device toggle, quiet hours and permissions affect only the external alert.
+  if(typeof window!=='undefined'&&!key.startsWith('test:')&&(!options?.preferenceKey||resolveNotificationPreferences(options.preferences)[options.preferenceKey])){
+    window.dispatchEvent(new CustomEvent('dfl:notification-inbox-event',{detail:{key,title,body,category:options?.preferenceKey||'system',extra:options?.extra,cooldownMs:options?.cooldownMs??60000}}));
+  }
   if (!isNative()) return false;
   if (
     options?.preferenceKey &&

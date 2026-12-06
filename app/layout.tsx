@@ -15,6 +15,7 @@ import { ConnectivityRecovery } from '@/components/operation/ConnectivityRecover
 import { OperationalScrollMemory } from '@/components/navigation/OperationalScrollMemory';
 import { OperationalKeyboard } from '@/components/navigation/OperationalKeyboard';
 import { OperationalConfirmationHost } from '@/components/navigation/OperationalConfirmationHost';
+import { NotificationInboxRecorder } from '@/components/operation/NotificationInbox';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -74,6 +75,7 @@ export default function RootLayout({
           <NativeRuntime />
           <PwaRuntime />
           <AuthGuard>
+            <NotificationInboxRecorder />
             <StoreAutomation />
             <RouteOperations />
             <SiteOrderNotificationWatcher />

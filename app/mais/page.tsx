@@ -82,7 +82,7 @@ export default function MaisPage() {
       <button type="button" onClick={() => router.push('/mais/notificacoes')}
         className="flex min-h-[94px] flex-col justify-between rounded-[20px] border border-sky-500/20 bg-gradient-to-br from-sky-500/[.09] to-zinc-900/70 p-3.5 text-left transition active:scale-[.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400">
         <div className="flex w-full items-start justify-between"><BellRing size={21} className="text-sky-300"/><ChevronRight size={15} className="text-sky-500"/></div>
-        <div><strong className="block text-[13px] font-black text-zinc-50">Notificações</strong><span className="mt-1 block text-[10px] leading-snug text-zinc-400">Configurar alertas e horários</span></div>
+        <div><strong className="block text-[13px] font-black text-zinc-50">Notificações e alertas</strong><span className="mt-1 block text-[10px] leading-snug text-zinc-400">Central, preferências e permissões</span></div>
       </button>
       {isDiagnosticsAdmin && <button type="button" onClick={() => router.push('/mais/comunicacao')}
         className="col-span-2 flex min-h-[78px] items-center gap-3 rounded-[18px] border border-amber-500/20 bg-gradient-to-r from-amber-500/[.09] to-zinc-900/70 px-3.5 py-3 text-left active:scale-[.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400">
