@@ -3,7 +3,7 @@
 import { useOperationalDraftGuard } from '@/components/navigation/OperationalDraftGuard';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, Bike, User, Wallet, Plus, X, Sparkles, GripVertical } from 'lucide-react';
+import { ArrowLeft, Bike, User, Wallet, Plus, X, Sparkles, GripVertical, Trash2 } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { useAppStore } from '@/store/useAppStore';
 import { moneyValueToDraft, parseMoneyDraft } from '@/lib/route-cash-flow';
@@ -11,6 +11,8 @@ import { MoneyDraftInput } from '@/components/routes/MoneyDraftInput';
 import { TeamMemberPicker } from '@/components/team/TeamMemberPicker';
 import type { TeamMember } from '@/types';
 import { operationalBackTarget } from '@/lib/native/navigation';
+import {routeStartedAt} from '@/lib/operational-time';
+import {confirmOperationalAction} from '@/lib/operation/operational-confirmation';
 
 export default function EditRoutePage() {
   const router = useRouter();
@@ -34,6 +36,8 @@ export default function EditRoutePage() {
   const driverLock=useRef(false);
   const createDriver=async()=>{const name=newDriverName.trim();if(!name||driverLock.current)return;if(allMotoboys.some(m=>m.name.trim().toLocaleLowerCase('pt-BR')===name.toLocaleLowerCase('pt-BR'))){toast.error('Esse motoboy já está cadastrado.');return;}driverLock.current=true;setNewDriverBusy(true);try{const item={id:Date.now().toString(),name,active:true,createdAt:new Date().toISOString()};await addMotoboy(item);setMotoboyId(item.id);setNewDriverName('');setNewDriverOpen(false);guard.markDirty();toast.success('Motoboy cadastrado.');}catch{toast.error('Não foi possível cadastrar o motoboy.');}finally{driverLock.current=false;setNewDriverBusy(false);}};
   const updateRoute = useAppStore((state) => state.updateRoute);
+  const deleteRoute = useAppStore(s=>s.deleteRoute);
+  const linkedCount = useAppStore(s=>s.deliveries.filter(d=>d.route_id===id).length);
 
   const [name, setName] = useState('');
   const [motoboyId, setMotoboyId] = useState('');
@@ -78,6 +82,21 @@ export default function EditRoutePage() {
       </div>
     );
   }
+
+  const deletionReason = route.status==='fechada'||routeStartedAt(route) ? 'Rotas iniciadas ou concluídas fazem parte do histórico.' : linkedCount>0 ? 'Retire ou reatribua os pedidos antes de excluir a rota.' : '';
+  const remove = async () => {
+    if(submitLock.current||deletionReason)return;
+    submitLock.current=true;setSaving(true);
+    try {
+      if(!await confirmOperationalAction({title:'Excluir rota?',description:'Esta rota vazia será removida permanentemente. Nenhum pedido será excluído. Alterações não salvas serão descartadas.',confirmLabel:'Excluir rota',danger:true}))return;
+      const current=useAppStore.getState().routes.find(r=>r.id===route.id);
+      if(!current||current.updated_at!==baseline.current)throw new Error('A rota mudou. Reabra a ficha antes de excluir.');
+      await deleteRoute(route.id);
+      toast.success('Rota excluída.');
+      router.replace(date?'/rotas?date='+encodeURIComponent(date):'/rotas',{scroll:false});
+    } catch(error){toast.error(error instanceof Error?error.message:'Não foi possível excluir a rota.');}
+    finally{submitLock.current=false;setSaving(false);}
+  };
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -128,7 +147,9 @@ export default function EditRoutePage() {
             Editar {route.name}
           </h1><div className="mt-2 flex items-center gap-1 text-[10px] font-bold text-sky-300">{routeOrderingMode==='smart'?<Sparkles size={13}/>:<GripVertical size={13}/>}Ordenação {routeOrderingMode==='smart'?'inteligente':'manual'} · definida em Loja</div>
         </div>
+        <button type="button" aria-label="Excluir rota" title={deletionReason||'Excluir rota vazia'} disabled={saving||Boolean(deletionReason)} onClick={()=>void remove()} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-rose-500/25 bg-rose-500/[.06] text-rose-300 disabled:opacity-40"><Trash2 size={18}/></button>
       </header>
+      {deletionReason&&<p className="rounded-xl border border-zinc-800 px-3 py-2 text-xs text-zinc-400">{deletionReason}</p>}
 
       <form onChangeCapture={guard.markDirty} onClickCapture={e=>{const t=e.target as HTMLElement;if(t.closest('button[type="button"]'))guard.markDirty();}} onSubmit={save} className="flex flex-col gap-5">
         <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/45 p-4">

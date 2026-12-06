@@ -841,7 +841,8 @@ const [routeId, setRouteId] = useState('');
   };
 
   const handleDelete = async () => {
-    if (!deliveryId || !currentDelivery) return;
+    if (!deliveryId || !currentDelivery || isDeleting || isSaving) return;
+    if(currentDelivery.source_system==='dfl_site'){toast.error('Pedidos do Site devem ser gerenciados pelo histórico comercial.');return;}
     if (isCancelledSiteDelivery(currentDelivery)) {
       toast.error('Pedido cancelado: exclusão bloqueada.');
       return;
@@ -916,7 +917,9 @@ const [routeId, setRouteId] = useState('');
             {([['Rota','dfl-delivery-route',fulfillmentMode==='delivery'],['Pedido','dfl-delivery-order',origin!=='loja'],['Endereço','dfl-delivery-address',fulfillmentMode==='delivery'],['Pagamento','dfl-delivery-value',true]] as const).filter(([, , visible])=>visible).map(([label,id])=><button key={id} type="button" data-dfl-section-jump="true" onClick={event=>{event.currentTarget.closest('details')?.removeAttribute('open');document.getElementById(id)?.scrollIntoView({behavior:'smooth',block:'start'});}} className="min-h-10 rounded-lg border border-zinc-800 bg-zinc-950/60 px-2 text-[11px] font-bold text-zinc-300 active:bg-zinc-800">{label}</button>)}
           </nav>
         </DeliveryFormPremiumGuide>
+        {currentDelivery&&<button type="button" data-dfl-section-jump="true" aria-label="Excluir pedido" title="Excluir pedido" disabled={isSaving||isDeleting||currentDelivery.completed||currentDelivery.source_system==='dfl_site'} onClick={()=>setDeleteConfirmOpen(true)} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-rose-500/25 bg-rose-500/[.06] text-rose-300 disabled:opacity-40"><Trash2 size={17}/></button>}
       </header>
+      {currentDelivery&&(currentDelivery.completed||currentDelivery.source_system==='dfl_site')&&<p className="rounded-xl border border-zinc-800 px-3 py-2 text-xs text-zinc-400">{currentDelivery.source_system==='dfl_site'?'Pedidos do Site preservam o histórico comercial.':'Desfaça a baixa antes de excluir este pedido.'}</p>
 
 
       {/* SELETOR DE ORIGEM */}
@@ -1498,7 +1501,7 @@ const [routeId, setRouteId] = useState('');
             {isSaving ? 'Salvando...' : 'Salvar alterações'}
           </button>
 
-          <button type="button" onClick={() => setDeleteConfirmOpen(true)} disabled={isSaving || isDeleting} className="flex items-center justify-center gap-2 h-14 w-full rounded-2xl border border-red-500/50 text-red-500 font-bold hover:bg-red-500/10 active:scale-[0.98] disabled:opacity-60 transition-colors">
+          <button type="button" onClick={() => setDeleteConfirmOpen(true)} disabled={isSaving || isDeleting || currentDelivery?.completed || currentDelivery?.source_system==='dfl_site'} className="flex items-center justify-center gap-2 h-14 w-full rounded-2xl border border-red-500/50 text-red-500 font-bold hover:bg-red-500/10 active:scale-[0.98] disabled:opacity-60 transition-colors">
             <Trash2 size={18} />
             {isDeleting ? 'Excluindo...' : 'Excluir pedido'}
           </button>
