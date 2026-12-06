@@ -850,8 +850,7 @@ export async function reconcileNotificationPreferences(
       // No attempt to reconstruct details from a previously redacted body.
       if(detailChanged&&extra.dflOwner){
         if(scheduled&&Number.isFinite(when.getTime())&&when.getTime()>Date.now()+1000){
-          const {actionTypeId:oldAction,...rest}=item;
-          refresh.push({...rest,...notificationPresentation(item.title,item.body,afterPolicy,Boolean(extra.href)),schedule:{...item.schedule,at:when}});
+          refresh.push({id:item.id,channelId:ANDROID_CHANNEL_ID,extra:item.extra,...notificationPresentation(item.title,item.body,afterPolicy,Boolean(extra.href)),schedule:{at:when,allowWhileIdle:true}});
         }
         return true;
       }
