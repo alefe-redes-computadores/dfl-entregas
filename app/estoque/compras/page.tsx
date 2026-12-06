@@ -1001,7 +1001,7 @@ export default function ShoppingList() {
         invalid={marketPreview.invalid.length > 0 || invalidSelected.length > 0}
       /></div>
 
-      <section id="dfl-purchase-final" aria-label="Conferência final da compra" className="mt-4 rounded-2xl border border-amber-500/20 bg-amber-500/[.04] p-3"><h2 className="text-sm font-black text-zinc-100">Conferência final</h2><p className="mt-1 text-xs text-zinc-300">{selectedProducts.length} item(ns) escolhido(s) · {invalidSelected.length ? `${invalidSelected.length} quantidade(s) a revisar` : 'quantidades prontas para conferência'}</p><p className="mt-1 text-xs text-zinc-400">Montar compra abre o cadastro para sua confirmação. O checklist não registra entrada no estoque.</p></section>
+      <section id="dfl-purchase-final" aria-label="Conferência final da compra" className="mt-4 rounded-2xl border border-amber-500/20 bg-amber-500/[.04] p-3"><h2 className="text-sm font-black text-zinc-100">Conferência final</h2><p className="mt-1 text-xs text-zinc-300">{selectedProducts.length} item(ns) escolhido(s) · {invalidSelected.length ? `${invalidSelected.length} quantidade(s) a revisar` : 'quantidades prontas para conferência'}</p><p className="mt-1 text-xs text-zinc-400">Montar compra registra uma solicitação. A entrada no estoque depende da confirmação de recebimento; o checklist não movimenta o saldo.</p></section>
       <a href="#dfl-purchase-review" className="mb-2 mt-5 flex min-h-10 items-center justify-center rounded-xl border border-zinc-800 text-[11px] font-bold text-zinc-400">Voltar à busca e revisão</a>
       <button
         type="button"
