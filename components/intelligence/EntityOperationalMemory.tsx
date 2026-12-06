@@ -53,8 +53,7 @@ function MemoryShell({
       <div className="mt-4">{children}</div>
 
       <p className="mt-3 text-[9px] leading-relaxed text-zinc-700">
-        Janela contextual de até 12 meses. A memória descreve padrões do
-        histórico; não atribui causa nem cria ranking.
+        Histórico de até 12 meses, sem ranking de pessoas.
       </p>
     </section>
   );
@@ -112,7 +111,7 @@ export function CustomerOperationalMemory({
 
   return (
     <MemoryShell
-      eyebrow="Memória operacional"
+      eyebrow="Histórico"
       title="Padrão recente deste cliente"
       icon={<UserRound size={18} />}
     >
@@ -160,7 +159,7 @@ export function CustomerOperationalMemory({
           </div>
         </>
       ) : (
-        <FormationState text="Ainda não há amostra mínima de entregas suficientes para formar uma memória individual confiável deste cliente." />
+        <FormationState text="Ainda não há entregas suficientes para identificar um padrão deste cliente." />
       )}
     </MemoryShell>
   );
@@ -188,7 +187,7 @@ export function MotoboyOperationalMemory({
 
   return (
     <MemoryShell
-      eyebrow="Memória operacional"
+      eyebrow="Histórico"
       title="Contexto recente do entregador"
       icon={<Bike size={18} />}
     >
@@ -201,7 +200,7 @@ export function MotoboyOperationalMemory({
               value={String(memory.deliveryCount)}
             />
             <Metric
-              label="Mediana rota"
+              label="Tempo típico"
               value={minutes(memory.medianRouteDurationMinutes)}
             />
           </div>
@@ -259,7 +258,7 @@ export function RouteOperationalMemory({
             />
             <Metric label="Grupo" value={memory.sizeBand} />
             <Metric
-              label="Amostra"
+              label="Rotas comparadas"
               value={String(memory.comparisonSample)}
             />
           </div>
@@ -271,7 +270,7 @@ export function RouteOperationalMemory({
           ) : (
             <div className="mt-3 grid grid-cols-2 gap-2">
               <Metric
-                label="Mediana do grupo"
+                label="Tempo típico"
                 value={minutes(memory.baselineMinutes)}
               />
               <Metric

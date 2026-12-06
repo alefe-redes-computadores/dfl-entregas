@@ -1,5 +1,6 @@
 // DFL V111 R51 — cards leves; histórico completo e autoridade de vínculo preservados.
 'use client';
+import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
 import {CreateAction} from '@/components/layout/CreateAction';
 import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 
@@ -28,6 +29,7 @@ export default function MotoboysPage() {
   const expenses=useAppStore(s=>s.operationalExpenses),adjustments=useAppStore(s=>s.motoboyAdjustments),stockSupplies=useAppStore(s=>s.stockSupplies);
   const pendingIds=useMemo(()=>new Set(buildPendingMotoboySettlements({motoboys,routes,deliveries,expenses,adjustments,stockSupplies,dateKey}).map(t=>t.motoboy.id)),[motoboys,routes,deliveries,expenses,adjustments,stockSupplies,dateKey]);
   const [filter, setFilter] = useState<Filter>('ativos');
+  const [filterOpen,setFilterOpen]=useState(false);
   const [query, setQuery] = useState('');
   const [viewReady,setViewReady]=useState(false);
   useEffect(()=>{try{const raw=window.sessionStorage.getItem('dfl:r79:motoboys:consulta');if(raw){const saved=JSON.parse(raw) as {query?:unknown;filter?:unknown};if(typeof saved.query==='string')setQuery(saved.query.slice(0,100));if(['ativos','inativos','todos'].includes(String(saved.filter)))setFilter(saved.filter as Filter);}}catch{}setViewReady(true);},[]);
@@ -53,10 +55,11 @@ export default function MotoboysPage() {
       <Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500" />
       <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar entregador" aria-label="Buscar entregador" className="dfl-search pl-11 pr-4 focus:border-emerald-500/50" />
     </div>
-    <div className="grid grid-cols-3 gap-2" role="group" aria-label="Filtrar motoboys">
+    <div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-zinc-400">{filter==='ativos'?'Ativos':filter==='inativos'?'Inativos':'Todos'}</span><FilterTrigger count={Number(filter!=='ativos')} onClick={()=>setFilterOpen(true)}/></div>
+    {filterOpen&&<FilterSheet title="Filtrar motoboys" onClose={()=>setFilterOpen(false)}><div className="grid grid-cols-3 gap-2" role="group" aria-label="Filtrar motoboys">
       {([['ativos', 'Ativos'], ['inativos', 'Inativos'], ['todos', 'Todos']] as const).map(([value, label]) =>
         <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)} className={`rounded-xl py-2.5 text-xs font-bold ${filter === value ? 'bg-zinc-100 text-zinc-950' : 'border border-zinc-800 bg-zinc-900/50 text-zinc-400'}`}>{label}</button>)}
-    </div>
+    </div><div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>setFilter('ativos')} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">Limpar</button><button type="button" onClick={()=>setFilterOpen(false)} className="min-h-11 rounded-xl bg-amber-400 text-xs font-black text-zinc-950">Aplicar</button></div></FilterSheet>}
     <p className="px-1 text-[10px] font-medium text-zinc-500" aria-live="polite">{filtered.length} entregador{filtered.length === 1 ? '' : 'es'} encontrado{filtered.length === 1 ? '' : 's'}</p>
     <div className="flex flex-col gap-2.5">
       {filtered.map(({motoboy, routeCount, completed}) =>

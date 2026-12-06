@@ -615,7 +615,7 @@ export default function RelatoriosPage() {
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-[10px] font-black uppercase tracking-[.18em] text-violet-400">
-                    Memória operacional
+                    Histórico de pedidos
                   </p>
                   <h2 className="mt-1 font-black text-zinc-100">
                     Clientes recorrentes
@@ -671,7 +671,7 @@ export default function RelatoriosPage() {
 
                 {intelligence.memory.recurringCustomers.length === 0 && (
                   <div className="rounded-2xl border border-dashed border-zinc-800 px-3 py-8 text-center text-xs text-zinc-600">
-                    Ainda não há clientes com amostra recorrente suficiente neste período.
+                    Ainda não há clientes com pedidos recorrentes suficientes neste período.
                   </div>
                 )}
               </div>
