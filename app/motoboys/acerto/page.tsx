@@ -83,9 +83,9 @@ function Content(){
   const copyInFlight=useRef(false);
   const [copyBusy,setCopyBusy]=useState(false);
   const [imageBusy,setImageBusy]=useState(false);
-  const [shareBusy,setShareBusy]=useState(false);
-  const [preparedShare,setPreparedShare]=useState<{uris:string[];caption:string;index:number}|null>(null);
-  const sharePageLock=useRef(false);
+  const [shareOpen,setShareOpen]=useState(false);
+  const [shareFormat,setShareFormat]=useState<'summary'|'detailed'>('detailed');
+  useEffect(()=>{if(!shareOpen)return;const onKey=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!imageBusy)setShareOpen(false);};window.addEventListener('keydown',onKey);return()=>window.removeEventListener('keydown',onKey);},[shareOpen,imageBusy]);
   const imageInFlight=useRef(false);
   const [simulatePending,setSimulatePending]=useState(false);
   const adjustmentSubmitting=useRef(false);
@@ -365,6 +365,9 @@ function Content(){
     imageInFlight.current=true;
     setImageBusy(true);
     try{
+    const caption=summary();
+    let captionCopied=false;
+    try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(caption);captionCopied=true;}}catch{/* O texto continua no payload. */}
     // R233: altura sob demanda. A imagem não pode esconder as rotas ou
     // declarar inexistentes ajustes registrados no histórico.
     const settlementRouteRows=settlementRouteOrder(data.routeBreakdown);
@@ -483,8 +486,9 @@ function Content(){
         if(!saved.uri||!stat.size||stat.size<100)throw new Error('Arquivo do comprovante indisponível');
         savedUris.push(saved.uri);
       }
-      const caption=summary();
-      setPreparedShare({uris:savedUris,caption,index:0});
+      await Share.share({title:'Acerto DFL',text:caption,files:savedUris,dialogTitle:'Compartilhar acerto'});
+      setShareOpen(false);
+      toast.info(captionCopied?'Imagens e texto oferecidos ao Android. Texto também copiado.':'Imagens e texto oferecidos ao Android. Confira o envio.');
       return;
     }
     const files:File[]=[];
@@ -492,19 +496,26 @@ function Content(){
       const blob=await (await fetch(item.dataUrl)).blob();
       files.push(new File([blob],item.filename,{type:'image/png'}));
     }
-    if(files.length===1&&navigator.share&&navigator.canShare?.({files})){
+    if(navigator.share&&navigator.canShare?.({files,text:caption})){
+      await navigator.share({title:`Acerto · ${motoboy.name}`,text:caption,files});
+      setShareOpen(false);
+      return;
+    }
+    if(captionCopied&&navigator.share&&navigator.canShare?.({files})){
       await navigator.share({title:`Acerto · ${motoboy.name}`,files});
+      setShareOpen(false);
+      toast.info('Imagens compartilhadas. O texto completo está copiado para colar.');
       return;
     }
     for(const item of preparedImages){
       const link=document.createElement('a');link.download=item.filename;link.href=item.dataUrl;link.click();
     }
-    toast.info(`${preparedImages.length} imagem(ns) oferecida(s) para baixar. Confira as permissões de múltiplos downloads do navegador.`);
-    }catch(error){if(error instanceof Error&&/cancel/i.test(error.message))return;console.error('[ACERTO] Falha ao gerar imagem:',error);toast.error('Não foi possível gerar ou compartilhar a imagem.');}finally{imageInFlight.current=false;setImageBusy(false);}
+    setShareOpen(false);
+    toast.info(`${preparedImages.length} imagem(ns) oferecida(s) para baixar. ${captionCopied?'Texto completo copiado.':'Use Copiar texto do acerto se necessário.'}`);
+    }catch(error){if(error instanceof Error&&(error.name==='AbortError'||/cancel/i.test(error.message)))return;console.error('[ACERTO] Falha ao gerar imagem:',error);toast.error('Não foi possível gerar ou compartilhar a imagem.');}finally{imageInFlight.current=false;setImageBusy(false);}
   };
 
-  const shareNext=async()=>{if(!preparedShare||sharePageLock.current)return;sharePageLock.current=true;setShareBusy(true);try{await Share.share({title:'Acerto DFL · página '+(preparedShare.index+1),files:[preparedShare.uris[preparedShare.index]],dialogTitle:'Compartilhar página'});toast.info('Página oferecida ao Android. Confira o envio antes de avançar.');}catch(error){if(!(error instanceof Error&&/cancel/i.test(error.message)))toast.error('Não foi possível compartilhar a página.');}finally{sharePageLock.current=false;setShareBusy(false);}};
-  return <div className="flex flex-col gap-4">{preparedShare&&<div role="dialog" aria-modal="true" aria-label="Compartilhar páginas do acerto" className="fixed inset-0 z-[180] flex items-end justify-center bg-black/75 p-3"><div className="w-full max-w-md space-y-3 rounded-2xl border border-zinc-800 bg-zinc-950 p-4"><h2 className="text-lg font-bold">{preparedShare.uris.length===1?'Comprovante pronto':`Página ${preparedShare.index+1} de ${preparedShare.uris.length}`}</h2><p className="text-xs text-zinc-300">Compartilhe a imagem sem legenda para garantir um arquivo individual. Copie o texto completo, igual para todos os comprovantes, e cole no WhatsApp se desejar.</p><button type="button" onClick={()=>void navigator.clipboard.writeText(preparedShare.caption).then(()=>toast.success('Texto copiado.')).catch(()=>toast.error('Não foi possível copiar.'))} className="min-h-11 w-full rounded-xl border border-zinc-700 text-sm font-bold">Copiar texto do acerto</button><button type="button" disabled={shareBusy} onClick={()=>void shareNext()} className="min-h-11 w-full rounded-xl bg-emerald-700 text-sm font-bold">Compartilhar esta página</button><div className="flex gap-2"><button type="button" disabled={shareBusy} onClick={()=>setPreparedShare(null)} className="min-h-11 flex-1 rounded-xl border border-zinc-700 text-xs">Fechar</button>{preparedShare.index>0&&<button type="button" disabled={shareBusy} onClick={()=>setPreparedShare(old=>old?{...old,index:old.index-1}:null)} className="min-h-11 flex-1 rounded-xl border border-zinc-700 text-xs">Anterior</button>}{preparedShare.index+1<preparedShare.uris.length&&<button type="button" disabled={shareBusy} onClick={()=>setPreparedShare(old=>old?{...old,index:old.index+1}:null)} className="min-h-11 flex-1 rounded-xl border border-sky-500/30 text-xs text-sky-200">Próxima página</button>}</div></div></div>}
+  return <div className="flex flex-col gap-4">{shareOpen&&<div className="fixed inset-0 z-[180] flex items-end justify-center bg-black/75 px-3 pb-[calc(var(--dfl-safe-bottom)+12px)] backdrop-blur-sm" onClick={()=>{if(!imageBusy)setShareOpen(false);}}><div role="dialog" aria-modal="true" aria-label="Compartilhar acerto" className="w-full max-w-md space-y-4 rounded-[26px] border border-zinc-800 bg-zinc-950 p-4" onClick={e=>e.stopPropagation()}><div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-black text-zinc-100">Compartilhar acerto</h2><p className="mt-1 text-xs text-zinc-400">Escolha o formato do comprovante.</p></div><button type="button" aria-label="Fechar" disabled={imageBusy} onClick={()=>setShareOpen(false)} className="grid h-10 w-10 place-items-center rounded-xl bg-zinc-900 text-zinc-300"><X size={18}/></button></div><div className="grid gap-2" role="group" aria-label="Formato da imagem">{(['summary','detailed'] as const).map(mode=><button key={mode} type="button" disabled={imageBusy} aria-pressed={shareFormat===mode} onClick={()=>setShareFormat(mode)} className={`flex min-h-16 items-center gap-3 rounded-2xl border p-3 text-left ${shareFormat===mode?'border-emerald-500/50 bg-emerald-500/10':'border-zinc-800 bg-zinc-900/50'}`}><ImageIcon size={20} className={shareFormat===mode?'text-emerald-300':'text-zinc-400'}/><span className="flex-1"><span className="block text-sm font-black text-zinc-100">{mode==='summary'?'Imagem resumida':'Imagem detalhada'}</span><span className="mt-1 block text-xs text-zinc-400">{mode==='summary'?'Conferência rápida':'Todos os ajustes, rotas e pedidos'}</span></span><span className={`h-4 w-4 rounded-full border-2 ${shareFormat===mode?'border-emerald-400 bg-emerald-400':'border-zinc-600'}`}/></button>)}</div><div className="flex gap-2 rounded-xl border border-emerald-500/15 bg-emerald-500/5 p-3"><Copy size={16} className="shrink-0 text-emerald-300"/><p className="text-xs leading-relaxed text-zinc-300">O texto completo acompanha qualquer formato e será copiado automaticamente quando possível.</p></div><button type="button" disabled={imageBusy||simulatePending} onClick={()=>void image(shareFormat)} className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 text-sm font-black text-zinc-950 disabled:opacity-50"><Send size={17}/>{imageBusy?'Preparando comprovante...':'Compartilhar'}</button></div></div>}
     <PageHeader title="Acerto do motoboy" subtitle={motoboy.name} to={`/motoboys/details?id=${motoboy.id}`}/>
     <section className="rounded-[22px] border border-zinc-800 bg-gradient-to-br from-zinc-900/70 to-zinc-950/60 px-4 py-3">
       <div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-[10px] font-black uppercase tracking-[.12em] text-emerald-300">Fechamento financeiro</p><p className="mt-1 text-base font-black text-zinc-100">{motoboy.name}</p><p className="mt-1 text-[11px] text-zinc-400">{data.completedRoutes} rotas · {data.physicalDeliveryCount} paradas · {data.orderCount} pedidos</p></div><div className={`shrink-0 rounded-xl border px-3 py-2 text-[10px] font-black ${existing?'border-emerald-500/30 bg-emerald-500/10 text-emerald-300':'border-amber-500/20 bg-amber-500/[.06] text-amber-300'}`}>{existing?'Fechado':'Conferência'}</div></div>
@@ -542,11 +553,8 @@ function Content(){
     <button disabled={saving||Boolean(existing)||simulatePending||pendingCollections.length>0} onClick={confirm} className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-emerald-500 text-sm font-black text-zinc-950 disabled:opacity-40"><ReceiptText size={17}/>{existing?'Acerto já registrado':saving?'Confirmando...':simulatePending?'Desative a simulação para confirmar':'Confirmar acerto'}</button>
     <section className="space-y-2" aria-label="Compartilhamento do acerto">
       <button disabled={copyBusy||simulatePending} aria-busy={copyBusy} onClick={copy} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-800 text-xs font-black text-zinc-300"><Copy size={14}/>{copyBusy?'Copiando...':'Copiar texto do acerto'}</button>
-      <div className="grid grid-cols-2 gap-2">
-        <button type="button" disabled={imageBusy||simulatePending} onClick={()=>void image('summary')} className="flex min-h-14 items-center justify-center gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-2 text-[11px] font-black text-emerald-200 disabled:opacity-40"><ImageIcon size={15}/>{imageBusy?'Gerando...':'Imagem resumida'}</button>
-        <button type="button" disabled={imageBusy||simulatePending} onClick={()=>void image('detailed')} className="flex min-h-14 items-center justify-center gap-2 rounded-xl border border-sky-500/30 bg-sky-500/[.07] px-2 text-[11px] font-black text-sky-200 disabled:opacity-40"><ImageIcon size={15}/>{imageBusy?'Gerando...':'Imagem detalhada'}</button>
-      </div>
-      <p className="px-1 text-[10px] leading-relaxed text-zinc-500">Resumida: uma imagem curta. Detalhada: todos os ajustes, rotas e pedidos em imagens paginadas, sem cortar a lista. Confira as páginas e o destinatário. Compartilhar não significa recebido no WhatsApp.</p>
+      <button type="button" disabled={imageBusy||simulatePending} onClick={()=>setShareOpen(true)} className="flex min-h-14 w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 text-xs font-black text-emerald-200 disabled:opacity-40"><Send size={17}/>Compartilhar acerto</button>
+      <p className="px-1 text-[10px] leading-relaxed text-zinc-500">Escolha imagem resumida ou detalhada. O texto completo acompanha ambas. Confira o destinatário; compartilhar não significa recebido no WhatsApp.</p>
     </section>
 
 
