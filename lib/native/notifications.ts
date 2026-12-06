@@ -4,6 +4,7 @@ import { App as CapacitorApp } from '@capacitor/app';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import {
   notificationPolicyAllows,
+  notificationPresentation,
   notificationTopicCooldownMs,
   resolveNotificationDeliveryPolicy,
   type NotificationDeliveryPolicy,
@@ -168,6 +169,7 @@ export async function ensureNotificationChannel() {
       visibility: 1,
       vibration: true,
     });
+    await LocalNotifications.registerActionTypes({types:[{id:'dfl-open-operation-v1',actions:[{id:'open',title:'Abrir no DFL',foreground:true}]}]});
   } catch (error) {
     console.warn('[NOTIFICATIONS] Falha ao garantir canal Android:', error);
   }
@@ -294,8 +296,7 @@ export async function notifyOperational(
       notifications: [
         {
           id: notificationIdFromKey(key),
-          title,
-          body,
+          ...notificationPresentation(title,body,deliveryPolicy,Boolean(options?.extra?.href)),
           channelId: ANDROID_CHANNEL_ID,
           // R228: pedidos do Site usam entrega imediata do plugin, sem alarme agendado
           // que o Android poderia entregar muito depois do evento original.
@@ -396,6 +397,7 @@ export async function syncShiftNotifications(settings: ScheduleSettings) {
     id: number;
     title: string;
     body: string;
+    actionTypeId?:string;
     channelId: string;
     schedule: { at: Date; allowWhileIdle: boolean };
     extra: Record<string, unknown>;
@@ -415,8 +417,7 @@ export async function syncShiftNotifications(settings: ScheduleSettings) {
 
     notifications.push({
       id: notificationIdFromKey(key),
-      title,
-      body,
+      ...notificationPresentation(title,body,preferences.deliveryPolicy),
       channelId: ANDROID_CHANNEL_ID,
       schedule: { at, allowWhileIdle: true },
       extra: ownerExtra('shift', {
@@ -562,11 +563,7 @@ export async function syncOpenRouteReminderNotifications(
         {
           id: notificationIdFromKey(`route-reminder:${closing.toISOString()}`),
           channelId: ANDROID_CHANNEL_ID,
-          title: count === 1 ? 'Rota ainda aberta' : `${count} rotas ainda abertas`,
-          body:
-            count === 1
-              ? `Finalize ${names} antes de encerrar o expediente.`
-              : `Ainda estão abertas: ${names}${remaining}.`,
+          ...notificationPresentation(count===1?'Rota ainda aberta':`${count} rotas ainda abertas`,count===1?`Finalize ${names} antes de encerrar o expediente.`:`Ainda estão abertas: ${names}${remaining}.`,settings.notificationPreferences?.deliveryPolicy),
           schedule: { at, allowWhileIdle: true },
           extra: ownerExtra('route-reminder', {
             href: routeReminderHref(active),
@@ -665,8 +662,7 @@ export async function scheduleRouteDurationReminder(
     if(!(await hasPermission()))return;
     try{
       await LocalNotifications.schedule({notifications:[{
-        id,channelId:ANDROID_CHANNEL_ID,title:'Rota aberta há bastante tempo',
-        body:`${route.name} está aberta há pelo menos ${minutes} min. Se a operação já terminou, finalize a rota.`,
+        id,channelId:ANDROID_CHANNEL_ID,...notificationPresentation('Rota aberta há bastante tempo',`${route.name} está aberta há pelo menos ${minutes} min. Se a operação já terminou, finalize a rota.`,preferences?.deliveryPolicy),
         schedule:{at,allowWhileIdle:true},
         extra:ownerExtra('route-duration',{href:`/rotas/details?id=${encodeURIComponent(route.id)}`,dflPreferenceKey:'routeOpenReminder'}),
       }]});
@@ -780,8 +776,7 @@ export async function scheduleStockSupplyCheckReminder(
         {
           id,
           channelId: ANDROID_CHANNEL_ID,
-          title: 'Compra aguardando conferência',
-          body: `${detail}: ${countText} conferência e lançamento no estoque.`,
+          ...notificationPresentation('Compra aguardando conferência',`${detail}: ${countText} conferência e lançamento no estoque.`,preferences?.deliveryPolicy),
           schedule: {
             at,
             allowWhileIdle: true,

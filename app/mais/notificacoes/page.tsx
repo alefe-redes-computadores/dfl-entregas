@@ -32,6 +32,7 @@ import { Capacitor } from '@capacitor/core';
 import {
   DEFAULT_NOTIFICATION_DELIVERY_POLICY,
   resolveNotificationDeliveryPolicy,
+  notificationPresentation,
   type NotificationDeliveryPolicy,
 } from '@/lib/native/notification-delivery-policy';
 
@@ -415,6 +416,7 @@ export default function NotificationSettingsPage() {
         </div>
       </section>
 
+      <section aria-label="Aparência dos avisos" className="mb-4 space-y-3 rounded-3xl border border-zinc-800 bg-zinc-900/40 p-4"><h2 className="text-sm font-black text-zinc-100">Aparência dos avisos</h2><p className="text-xs text-zinc-400">Escolha o que aparece na tela bloqueada. A Central interna mantém os registros completos.</p><div role="group" aria-label="Detalhamento dos avisos" className="grid grid-cols-3 gap-1">{([["discreet","Discreto"],["contextual","Contextual"],["detailed","Detalhado"]] as const).map(([value,label])=><button key={value} type="button" aria-pressed={(deliveryPolicy.detail??"detailed")===value} disabled={saving} onClick={()=>savePolicy({detail:value})} className={`min-h-11 rounded-xl border px-1 text-[11px] font-bold ${(deliveryPolicy.detail??"detailed")===value?"border-sky-500/40 bg-sky-500/10 text-sky-200":"border-zinc-700 text-zinc-400"}`}>{label}</button>)}</div><div className="rounded-2xl border border-zinc-700 bg-zinc-950/75 p-3"><p className="text-[10px] font-bold text-zinc-500">PRÉVIA · EXEMPLO</p><p className="mt-1 text-sm font-black text-zinc-100">{notificationPresentation("Pedido do Site","Pedido de exemplo aguardando conferência.",deliveryPolicy).title}</p><p className="mt-1 text-xs text-zinc-400">{notificationPresentation("Pedido do Site","Pedido de exemplo aguardando conferência.",deliveryPolicy).body}</p>{deliveryPolicy.quickActions&&<p className="mt-2 text-xs font-black text-sky-300">Abrir no DFL</p>}</div><ToggleRow title="Ação rápida no Android" description="Abrir a operação vinculada ao aviso, quando houver destino disponível." checked={deliveryPolicy.quickActions===true} onChange={()=>savePolicy({quickActions:!deliveryPolicy.quickActions})} disabled={saving}/></section>
       <section aria-label="Ritmo e prioridade" className="mb-4 overflow-hidden rounded-[24px] border border-emerald-500/20 bg-gradient-to-b from-emerald-500/[.07] to-zinc-900/40">
         <div className="flex gap-3 border-b border-zinc-800 p-4"><span className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-500/10 text-emerald-400"><Gauge size={19}/></span><div><h2 className="text-sm font-black text-zinc-100">Ritmo e prioridades</h2><p className="mt-1 text-[11px] text-zinc-400">Controle avisos do APK sem alterar mensagens externas.</p></div></div>
         <div className="space-y-4 p-4">

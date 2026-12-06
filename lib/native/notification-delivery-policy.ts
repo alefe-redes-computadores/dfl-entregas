@@ -10,6 +10,8 @@ export type NotificationDeliveryPolicy = {
   frequency: 'immediate' | 'balanced' | 'minimal';
   priority: 'all' | 'important';
   criticalDuringQuiet: boolean;
+  detail?: 'discreet' | 'contextual' | 'detailed';
+  quickActions?: boolean;
 };
 
 export const DEFAULT_NOTIFICATION_DELIVERY_POLICY: NotificationDeliveryPolicy = {
@@ -47,6 +49,8 @@ export function resolveNotificationDeliveryPolicy(
     frequency: p.frequency === 'balanced' || p.frequency === 'minimal' ? p.frequency : 'immediate',
     priority: p.priority === 'important' ? 'important' : 'all',
     criticalDuringQuiet: p.criticalDuringQuiet !== false,
+    ...(p.detail==='discreet'||p.detail==='contextual'||p.detail==='detailed'?{detail:p.detail}:{}),
+    ...(typeof p.quickActions==='boolean'?{quickActions:p.quickActions}:{}),
   };
 }
 
@@ -84,4 +88,10 @@ export function notificationTopicCooldownMs(
   if (!key || !THROTTLED.has(key) || isCriticalNotification(key)) return 0;
   const frequency = resolveNotificationDeliveryPolicy(raw).frequency;
   return frequency === 'balanced' ? 10 * 60_000 : frequency === 'minimal' ? 45 * 60_000 : 0;
+}
+
+export function notificationPresentation(title:string,body:string,raw?:Partial<NotificationDeliveryPolicy>|null,hasTarget=true){
+  const policy=resolveNotificationDeliveryPolicy(raw);
+  const detail=policy.detail??'detailed';
+  return {title:detail==='discreet'?'DFL Entregas':title,body:detail==='detailed'?body:'Abra o aplicativo para consultar os detalhes.',...(policy.quickActions&&hasTarget?{actionTypeId:'dfl-open-operation-v1'}:{})};
 }
