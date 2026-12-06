@@ -347,7 +347,7 @@ export default function LojaPage() {
 
   return (
     <div className="dfl-page dfl-loja-v7 flex flex-col gap-4 animate-in fade-in duration-300 relative">
-      <PageHeader title="Minha Loja" subtitle="Operação, pessoas e gestão do negócio" to="/" />
+      <PageHeader root title="Minha Loja" subtitle="Operação, pessoas e gestão do negócio" to="/" />
       {dashboardData.selectedDateKey!==new Date().toLocaleDateString("sv-SE",{timeZone:"America/Sao_Paulo"})&&<div className="flex items-center gap-3 rounded-2xl border border-amber-500/25 bg-amber-500/[.07] p-3"><Clock size={19} className="shrink-0 text-amber-300"/><div className="min-w-0 flex-1"><p className="text-xs font-black text-amber-200">Consultando outro dia</p><p className="mt-1 text-xs text-zinc-400">{dashboardData.formattedDateLabel}</p></div><button type="button" onClick={()=>dashboardData.setSelectedDateKey(new Date().toLocaleDateString("sv-SE",{timeZone:"America/Sao_Paulo"}))} className="min-h-10 rounded-xl bg-amber-500/10 px-3 text-xs font-bold text-amber-200">Voltar para hoje</button></div>}
       <nav aria-label="Ir direto à área da Loja" data-dfl-r79-navigation="loja" className="grid grid-cols-3 gap-2 rounded-2xl border border-zinc-800 bg-zinc-900/45 p-2">
         <button type="button" aria-pressed={lojaArea==='operation'} onClick={()=>setLojaArea('operation')} className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl text-[11px] font-black ${lojaArea==='operation'?'bg-emerald-500/15 text-emerald-200 ring-1 ring-emerald-500/35':'bg-zinc-950/65 text-zinc-400'}`}><Inbox size={15} className="text-violet-300"/> Operação</button>
@@ -419,7 +419,7 @@ export default function LojaPage() {
       {lojaArea!=='hours'&&<section className="flex flex-col gap-3">
         {lojaArea==='operation'&&<><div className="flex items-center justify-between px-1">
           <div>
-            <p className="text-[9px] font-black uppercase tracking-[0.2em] text-emerald-400/80">Agora</p>
+            <p className="text-[9px] font-black uppercase tracking-[0.2em] text-emerald-400/80">{dashboardData.formattedDateLabel==='Hoje'?'Agora':'Período selecionado'}</p>
             <h2 className="mt-0.5 font-heading text-[17px] font-black text-zinc-50">Operação do dia</h2>
           </div>
           <span className="rounded-full border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-[10px] font-bold text-zinc-500">
@@ -440,9 +440,9 @@ export default function LojaPage() {
               className="flex min-h-[86px] min-w-0 flex-col items-start justify-center gap-1.5 rounded-[18px] border border-zinc-800 bg-zinc-900/40 p-2.5 text-left active:bg-zinc-800/50">
               <Inbox size={19} className="shrink-0 text-violet-300"/><span className="min-w-0 flex-1"><strong className="block text-[11px] font-black text-zinc-100">Caixa de Entrada</strong><small className="mt-1 block text-[10px] leading-snug text-zinc-500">Triagem e cadastro</small></span>
             </button>
-            <button type="button" onClick={() => router.push(`/entregas?date=${encodeURIComponent(dashboardData.selectedDateKey)}`)} aria-label={`Abrir pedidos: ${dashboardData.totalEntregas} no período · Todos os pedidos`}
+            <button type="button" onClick={() => router.push(`/entregas?date=${encodeURIComponent(dashboardData.selectedDateKey)}`)} aria-label={`Abrir pedidos: ${dashboardData.selectedDateOrders.length} no período · Todos os pedidos`}
               className="flex min-h-[86px] min-w-0 flex-col items-start justify-center gap-1.5 rounded-[18px] border border-zinc-800 bg-zinc-900/40 p-2.5 text-left active:bg-zinc-800/50">
-              <Package size={19} className="shrink-0 text-amber-300"/><span className="min-w-0 flex-1"><strong className="block text-[11px] font-black text-zinc-100">Pedidos <span className="text-amber-300">{dashboardData.totalEntregas}</span></strong><small className="mt-1 block text-[10px] leading-snug text-zinc-500">{dashboardData.pendingDeliveries} pendente(s)</small></span>
+              <Package size={19} className="shrink-0 text-amber-300"/><span className="min-w-0 flex-1"><strong className="block text-[11px] font-black text-zinc-100">Pedidos <span className="text-amber-300">{dashboardData.selectedDateOrders.length}</span></strong><small className="mt-1 block text-[10px] leading-snug text-zinc-500">{dashboardData.selectedDateOrders.filter(d=>!d.completed).length} pendente(s)</small></span>
             </button>
             <button type="button" onClick={() => router.push(`/rotas?date=${encodeURIComponent(dashboardData.selectedDateKey)}`)} aria-label={`Abrir rotas: ${dashboardData.selectedDateRoutes.length} no período · Acompanhar sequência e motoboys`}
               className="flex min-h-[86px] min-w-0 flex-col items-start justify-center gap-1.5 rounded-[18px] border border-sky-500/20 bg-sky-500/[.045] p-2.5 text-left active:bg-sky-500/[.07]">
@@ -450,6 +450,7 @@ export default function LojaPage() {
             </button>
           </div>}
 
+          {lojaArea==='operation'&&<button type="button" onClick={()=>router.push('/abastecimentos')} className="flex min-h-11 items-center gap-2 rounded-xl border border-amber-500/20 px-3 text-xs font-bold text-amber-200"><PackagePlus size={17}/> Compras <ChevronRight size={15} className="ml-auto"/></button>}
           {lojaArea==='management'&&<><div className="space-y-2">
             <div className="flex items-center gap-2 px-1"><span className="text-[10px] font-black uppercase tracking-[.13em] text-zinc-400">Gestão e financeiro</span><span className="h-px flex-1 bg-zinc-800/70"/></div>
             <div id="dfl-loja-gestao" className="grid scroll-mt-24 grid-cols-3 gap-2" aria-label="Gestão e financeiro">
@@ -739,7 +740,7 @@ export default function LojaPage() {
       </section>
 
       }
-      {lojaArea==='management'&&<section id="dfl-loja-configuracoes" className="flex flex-col gap-3">
+      {lojaArea==='hours'&&<section id="dfl-loja-configuracoes" className="flex flex-col gap-3">
         <button
           onClick={() => setIsSettingsOpen((value) => !value)}
           className="flex items-center justify-between rounded-[20px] border border-zinc-800/70 bg-zinc-900/25 px-4 py-3.5 text-left active:scale-[0.99]"
@@ -750,14 +751,14 @@ export default function LojaPage() {
           </div>
           <ChevronDown size={18} className={`text-zinc-600 transition-transform ${isSettingsOpen ? 'rotate-180' : ''}`} />
         </button>
-        <button type="button" onClick={() => router.push('/mais/preferencias')} className="mx-3 flex min-h-12 items-center justify-between gap-2.5 rounded-[14px] border border-emerald-500/20 bg-emerald-500/[.05] px-3 text-left text-[11px] font-bold text-emerald-200 transition-colors active:bg-emerald-500/10"><SlidersHorizontal size={17} className="shrink-0 text-emerald-300"/><span className="min-w-0 flex-1">Central de Preferências 360 · ver tudo</span><ChevronRight size={16} className="shrink-0"/></button>
+        <button type="button" onClick={() => router.push('/mais/preferencias')} className="mx-3 flex min-h-12 items-center justify-between gap-2.5 rounded-[14px] border border-emerald-500/20 bg-emerald-500/[.05] px-3 text-left text-[11px] font-bold text-emerald-200 transition-colors active:bg-emerald-500/10"><SlidersHorizontal size={17} className="shrink-0 text-emerald-300"/><span className="min-w-0 flex-1">Preferências</span><ChevronRight size={16} className="shrink-0"/></button>
         {/* R55: resumo fiel ao store fica disponivel sob demanda. */}
         <details className="group mx-3 overflow-hidden rounded-[16px] border border-zinc-800/75 bg-zinc-900/25">
           <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-[11px] font-bold text-zinc-300">
             <span className="flex min-w-0 flex-1 items-center gap-2"><Info size={16} className="shrink-0 text-sky-300"/>Conferir valores atuais</span><ChevronDown size={15} className="shrink-0 text-zinc-500 transition-transform group-open:rotate-180" />
           </summary>
         <div aria-label="Resumo das preferências operacionais" className="space-y-3 border-t border-zinc-800/70 px-3.5 pb-3.5 pt-3 text-[11px]">
-          <p className="text-[11px] leading-relaxed text-zinc-400">Estas são as escolhas em vigor. Para alterar, abra a Central de Preferências 360.</p>
+          <p className="text-[11px] leading-relaxed text-zinc-400">Estas são as escolhas em vigor. Para alterar, abra a Preferências.</p>
           <div className="grid gap-2 min-[370px]:grid-cols-3">
             <div className="rounded-[14px] border border-zinc-800 bg-zinc-950/40 p-2.5">
               <span className="flex items-center gap-1.5 text-[10px] text-zinc-400"><Bike size={14} className="shrink-0 text-emerald-300"/>Ordem das rotas</span>

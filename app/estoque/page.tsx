@@ -1,5 +1,7 @@
 // app/estoque/page.tsx
 'use client';
+import {operationalBackTarget} from '@/lib/native/navigation';
+import {CreateAction} from '@/components/layout/CreateAction';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { StockOpeningReview } from '@/components/stock/StockOpeningReview';
 
@@ -8,7 +10,7 @@ import { useRouter } from 'next/navigation';
 import { AlertTriangle, Archive, BadgeDollarSign, BarChart3, Boxes, ChevronDown, ChevronLeft, ClipboardCheck, History, ListChecks, PackagePlus, Search, Store, Wallet, WandSparkles, SlidersHorizontal, X, CalendarDays } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { StockCatalogHealth } from '@/components/stock/StockCatalogHealth';
-import { stockLevel, stockProductValue, stockValue } from '@/lib/stock';
+import { stockLevel, stockProductValue, stockValue, stockBelowConfiguredMinimum } from '@/lib/stock';
 import { buildStockRecommendations, stockIntelligenceSummary, type StockRecommendation } from '@/lib/stock-intelligence';
 import { stockOperationLabel, stockOperationPriority, stockOperationTiming } from '@/lib/stock-operation';
 import { SUPPLY_UNIT_LABELS } from '@/lib/stock-supply';
@@ -47,7 +49,7 @@ export default function StockPage() {
   const applyStockFilter=(next:'todos'|'baixo'|'zero',purchase=false,commercial=false)=>{setFilter(next);setPurchaseOnly(purchase);setCommercialOnly(commercial);setCategoryFilter('');setQuery('');setCollapsed({});setFilterOpen(false);scrollResults();};
   const restoredScroll=useRef(false);
   const scrollFrame=useRef<number|null>(null);
-  useEffect(() => { const params = new URLSearchParams(window.location.search); const text = params.get('q'); if (text) setQuery(text.slice(0, 110)); const target = params.get('filter'); if (target === 'baixo' || target === 'zero') setFilter(target); }, []);
+  useEffect(() => { const params = new URLSearchParams(window.location.search); const text = params.get('q'); if (text) setQuery(text.slice(0, 110)); const target = params.get('filter'); if (target === 'baixo' || target === 'zero') {setFilter(target);setQuery(text?text.slice(0,110):'');setPurchaseOnly(false);setCommercialOnly(false);setCategoryFilter('');setCollapsed({});} }, []);
   useEffect(()=>{writeStockUiStorage('local','dfl-stock-filter',filter)},[filter]);
   useEffect(()=>{writeStockUiStorage('session','dfl-stock-query',query)},[query]);
   useEffect(()=>{writeStockUiStorage('local','dfl-stock-collapsed',JSON.stringify(collapsed))},[collapsed]);
@@ -93,14 +95,14 @@ export default function StockPage() {
     };
   },[]);
   const rememberAndPush=(href:string,productId?:string)=>{writeStockUiStorage('session','dfl-stock-scroll',String(window.scrollY));if(productId)writeStockUiStorage('session','dfl-stock-anchor',productId);router.push(href)};
-  const leaveStock=()=>{removeStockUiStorage('session','dfl-stock-scroll');removeStockUiStorage('session','dfl-stock-anchor');removeStockUiStorage('session','dfl-stock-query');router.replace('/loja')};
+  const leaveStock=()=>{removeStockUiStorage('session','dfl-stock-scroll');removeStockUiStorage('session','dfl-stock-anchor');removeStockUiStorage('session','dfl-stock-query');router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/loja')};
   const active=useMemo(()=>products.filter(p=>p.active),[products]);
   const commercialHealth=useMemo(()=>commercialCoverage(active),[active]);
   const estimatedStockValue=useMemo(()=>stockValue(active),[active]);
   const stockCounts=useMemo(()=>active.reduce((counts,p)=>{
     const level=stockLevel(p);
     if(level==='zero')counts.zero+=1;
-    if(level==='baixo')counts.baixo+=1;
+    if(stockBelowConfiguredMinimum(p))counts.baixo+=1;
     return counts;
   },{zero:0,baixo:0}),[active]);
   const movementsByProduct=useMemo(()=>{
@@ -128,7 +130,7 @@ export default function StockPage() {
   const categories=useMemo(()=>[...new Set(active.map(p=>stockProductCategory(p.name,p.category)))].sort((a,b)=>stockCategoryOrder(a)-stockCategoryOrder(b)),[active]);
   const filtering=filter!=='todos'||commercialOnly||purchaseOnly||Boolean(categoryFilter);
   const deferredQuery=useDeferredValue(query);
-  const visible=useMemo(()=>rankStockProducts(active.filter(p=>(filter==='todos'||stockLevel(p)===filter)&&(!commercialOnly||commercialAttentionIds.has(p.id))&&(!purchaseOnly||suggestedIds.has(p.id))&&(!categoryFilter||stockProductCategory(p.name,p.category)===categoryFilter)),deferredQuery).sort(deferredQuery.trim()?()=>0:prioritySort),[active,filter,deferredQuery,commercialOnly,commercialAttentionIds,purchaseOnly,suggestedIds,categoryFilter]);
+  const visible=useMemo(()=>rankStockProducts(active.filter(p=>(filter==='todos'||(filter==='baixo'?stockBelowConfiguredMinimum(p):stockLevel(p)===filter))&&(!commercialOnly||commercialAttentionIds.has(p.id))&&(!purchaseOnly||suggestedIds.has(p.id))&&(!categoryFilter||stockProductCategory(p.name,p.category)===categoryFilter)),deferredQuery).sort(deferredQuery.trim()?()=>0:prioritySort),[active,filter,deferredQuery,commercialOnly,commercialAttentionIds,purchaseOnly,suggestedIds,categoryFilter]);
   const groups=useMemo(()=>{
     const rank=new Map(visible.map((p,i)=>[p.id,i]));
     return Object.entries(visible.reduce<Record<string,StockProduct[]>>((all,p)=>{const key=stockProductCategory(p.name,p.category);(all[key]||=[]).push(p);return all},{}))
@@ -139,7 +141,7 @@ export default function StockPage() {
   const reviewIds=useMemo(()=>JSON.stringify(reviewOrder.map(item=>item.id)),[reviewOrder]);
   const money=(value:number)=>value.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
   return <div className="dfl-page">
-    <PageHeader title="Estoque" eyebrow="Controle físico" to="/loja" onBack={leaveStock}/>
+    <PageHeader title="Estoque" action={<CreateAction label="Novo produto" href="/estoque/novo" kind="stock"/>} eyebrow="Controle físico" to="/loja" onBack={leaveStock}/>
     <section className="sticky top-[calc(var(--dfl-safe-top)+8px)] z-30 rounded-[20px] border border-zinc-800 bg-zinc-950/95 p-2 shadow-xl backdrop-blur-xl"><div className="flex gap-2"><div className="relative min-w-0 flex-1"><Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-600" size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} aria-label="Pesquisar produtos e categorias do estoque" placeholder="Buscar produto ou categoria" className="h-12 w-full rounded-xl border border-zinc-800 bg-zinc-900 pl-10 pr-10 text-sm text-zinc-100 outline-none focus:border-emerald-500/60"/>{query&&<button aria-label="Limpar busca" onClick={()=>setQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500"><X size={16}/></button>}</div><button type="button" aria-label="Filtrar estoque" aria-expanded={filterOpen} aria-pressed={filtering} onClick={()=>setFilterOpen(v=>!v)} className={`grid h-12 w-12 place-items-center rounded-xl border ${filtering?'border-emerald-500/35 bg-emerald-500/10 text-emerald-400':'border-zinc-800 bg-zinc-900 text-zinc-500'}`}><SlidersHorizontal size={17}/></button></div>{query&&<p className="px-1 pt-2 text-[11px] font-bold text-zinc-500">{query!==deferredQuery?'Buscando…':`${visible.length} resultado${visible.length===1?'':'s'}`} · painéis ocultos durante a busca</p>}</section>
     {filterOpen&&<section aria-label="Filtros do estoque" className="space-y-3 rounded-2xl border border-emerald-500/25 bg-zinc-900 p-3">
       <p className="text-xs font-black text-zinc-100">Situação física</p>

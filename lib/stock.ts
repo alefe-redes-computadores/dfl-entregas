@@ -20,3 +20,6 @@ export const purchaseSuggestion=(product:StockProduct)=>
 export const recentMovements=(items:StockMovement[],productId:string)=>
   items.filter(item=>item.product_id===productId)
     .sort((a,b)=>new Date(b.occurred_at).getTime()-new Date(a.occurred_at).getTime());
+
+/** Shared alert and filter predicate; zero balances qualify only when a positive minimum is configured. */
+export const stockBelowConfiguredMinimum=(p:StockProduct)=>p.active&&Number.isFinite(p.minimum_quantity)&&p.minimum_quantity>0&&p.current_quantity<p.minimum_quantity;

@@ -1,5 +1,6 @@
 // app/confirmacoes/page.tsx
 'use client';
+import {CreateAction} from '@/components/layout/CreateAction';
 
 import { useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -709,6 +710,7 @@ export default function ConfirmacoesPage() {
           <ExternalLink size={14} />
           Portal
         </button>
+        <CreateAction label="Nova pendência" onClick={()=>setIsBatchOpen(true)} tone="rose" kind="shield"/>
       </header>
 
       <section className="rounded-[20px] border border-red-500/15 bg-gradient-to-br from-red-500/[0.06] to-zinc-950 px-3.5 py-3">
