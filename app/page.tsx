@@ -1,4 +1,5 @@
 'use client';
+import { DeliveryOriginBadge, deliveryShortChannel } from '@/components/deliveries/DeliveryOriginBadge';
 import { StockPickupRoutes } from '@/components/stock-supplies/StockPickupRoutes';
 import { pickupRouteProjection } from '@/lib/operation/stock-freight';
 import { ProfileAvatar } from '@/components/customers/ProfileAvatar';
@@ -79,6 +80,9 @@ export default function HomePage() {
 
   const selectedDateKey = saoPauloDateKey(selectedDate);
   const stockSupplies=useAppStore(state=>state.stockSupplies);
+  const stockProducts=useAppStore(state=>state.stockProducts);
+  const todaySelected=selectedDateKey===saoPauloDateKey(new Date());
+  const stockBelowMinimum=useMemo(()=>stockProducts.filter(p=>p.active&&Number.isFinite(p.minimum_quantity)&&p.minimum_quantity>0&&p.current_quantity<p.minimum_quantity).length,[stockProducts]);
   const pickupRows=useMemo(()=>stockSupplies.map(pickupRouteProjection).filter((row):row is NonNullable<typeof row>=>Boolean(row&&row.date===selectedDateKey&&(!globalMotoboy||row.motoboyId===globalMotoboy))),[stockSupplies,selectedDateKey,globalMotoboy]);
   const homeVisualScope = `home:${selectedDateKey}:${globalMotoboy || 'all'}`;
   const selectedMotoboy = motoboys.find(item=>item.id===globalMotoboy);
@@ -215,7 +219,7 @@ export default function HomePage() {
 
     const completedDeliveries = deliveriesDoDia.filter(delivery => delivery.completed === true).length;
 
-    const storeOrdersDoDia = ordersDoDia
+    const storeOrdersDoDia = (globalMotoboy ? [] : ordersDoDia)
       .filter(
         (order) =>
           !isCancelledSiteDelivery(order) &&
@@ -630,7 +634,8 @@ export default function HomePage() {
         </section>
       ) : null}
 
-      <section aria-label="Ferramentas de consulta" className="rounded-[18px] border border-zinc-700/70 bg-zinc-900/50 p-1.5">
+      {todaySelected&&!globalMotoboy&&!hasOperationSummary&&stockBelowMinimum>0&&<button type="button" onClick={()=>router.push('/estoque?filter=baixo')} className="flex min-h-16 w-full items-center gap-3 rounded-2xl border border-amber-500/25 bg-amber-500/[.065] p-3 text-left"><Package size={21} className="shrink-0 text-amber-300"/><span className="min-w-0 flex-1"><strong className="block text-sm text-amber-200">{stockBelowMinimum} {stockBelowMinimum===1?'produto abaixo':'produtos abaixo'} do mínimo</strong><small className="mt-1 block text-xs text-zinc-400">Conferir reposição antes de iniciar a operação</small></span><ArrowUpRight size={17} className="text-amber-300"/></button>}
+      {todaySelected&&!globalMotoboy&&<section aria-label="Ferramentas de consulta" className="rounded-[18px] border border-zinc-700/70 bg-zinc-900/50 p-1.5">
         <button type="button" aria-expanded={homeToolsOpen} aria-controls="dfl-home-tools"
           onClick={() => {const next=!homeToolsOpen;setHomeToolsOpen(next);writeAccordionFlag(`${homeVisualScope}:tools`,next);}}
           className="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-2.5 text-left text-xs font-black text-zinc-300 transition-colors active:bg-zinc-800/40">
@@ -643,7 +648,7 @@ export default function HomePage() {
           <OperationalAssistant dayDeliveries={deliveriesDoDia} dateKey={selectedDateKey} insightsOnly />
           <OperationalDemandCard />
         </div>}
-      </section>
+      </section>}
 
 
       {completedStoreOrders.length > 0 && !globalMotoboy && (
@@ -665,10 +670,10 @@ export default function HomePage() {
                 return <button type="button" key={order.id}
                   onClick={() => router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(order.id)}&date=${encodeURIComponent(selectedDateKey)}`,true))}
                   className="flex min-h-[64px] w-full items-center gap-3 rounded-2xl border border-zinc-800 bg-zinc-950/40 p-3 text-left active:bg-zinc-800/60">
-                  <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl border ${channelTone[deliveryChannel(order)]}`}><ShoppingBag size={17}/></span>
+                  <DeliveryOriginBadge channel={deliveryChannel(order)} square/>
                   <span className="min-w-0 flex-1">
                     <strong className="block truncate text-xs text-zinc-100">{deliveryCustomerDisplayName(order)}</strong>
-                    <span className="mt-1 flex flex-wrap items-center gap-1"><span className={`rounded-md border px-1.5 py-0.5 text-[9px] font-black ${channelTone[deliveryChannel(order)]}`}>{deliveryChannelLabel(order)}</span><span className="text-[10px] text-zinc-400">{mode === 'pickup' ? 'Retirada' : mode === 'counter' ? 'Balcão' : platformDeliveryLabel(order)}</span></span><small className="mt-1 flex flex-wrap items-center gap-1 text-[10px] text-zinc-400"><Clock3 size={10}/>{formatOrderTime(order)} · <PaymentIcon size={12} aria-hidden="true"/>{order.payment_method==='pix'?'Pix':order.payment_method==='dinheiro'?'Dinheiro':'Cartão'} · {paymentConfirmed ? 'Pago' : 'Recebimento a conferir'}</small>
+                    <span className="mt-1 flex flex-wrap items-center gap-1"><span className={`rounded-md border px-1.5 py-0.5 text-[9px] font-black ${channelTone[deliveryChannel(order)]}`}>{deliveryShortChannel(deliveryChannel(order))}</span><span className="text-[10px] text-zinc-400">{mode === 'pickup' ? 'Retirada' : mode === 'counter' ? 'Balcão' : platformDeliveryLabel(order)}</span></span><small className="mt-1 flex flex-wrap items-center gap-1 text-[10px] text-zinc-400"><Clock3 size={10}/>{formatOrderTime(order)} · <PaymentIcon size={12} aria-hidden="true"/>{order.payment_method==='pix'?'Pix':order.payment_method==='dinheiro'?'Dinheiro':'Cartão'} · {paymentConfirmed ? 'Pago' : 'Recebimento a conferir'}</small>
                   </span>
                   <span className="shrink-0 text-right text-xs font-black text-zinc-300">
                     {isPrivacyMode ? 'R$ •••' : `R$ ${(order.value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}

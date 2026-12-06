@@ -1,4 +1,5 @@
 'use client';
+import { DeliveryOriginBadge } from '@/components/deliveries/DeliveryOriginBadge';
 
 import { useEffect, useMemo, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
@@ -847,7 +848,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
             <div className="flex items-start gap-2">
               <div className="relative mt-0.5 flex w-9 shrink-0 self-stretch flex-col items-center">
                 <span className={clsx('flex shrink-0 items-center justify-center rounded-lg border', isExpanded ? 'h-9 w-9' : 'h-9 w-9', channelStyle.shell)}>
-                  <ChannelIcon size={19} aria-hidden="true" />
+                  <DeliveryOriginBadge channel={visualOrigin==='loja'?'store':visualOrigin==='site'?'site':visualOrigin==='food99'?'food99':visualOrigin==='keeta'?'keeta':'ifood'} square/>
                 </span>
                 {position !== undefined && (
                   <span className="absolute -left-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full border border-zinc-700 bg-zinc-950 px-1 text-[9px] font-black text-zinc-200 shadow-lg">

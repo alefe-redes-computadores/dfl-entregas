@@ -1,5 +1,6 @@
 // app/entregas/details/page.tsx
 'use client';
+import { DeliveryOriginBadge, deliveryShortChannel } from '@/components/deliveries/DeliveryOriginBadge';
 
 import { Suspense, useRef, useState, type ReactNode } from 'react';
 import { ProfileAvatar } from '@/components/customers/ProfileAvatar';
@@ -545,12 +546,12 @@ function DeliveryDetailsContent() {
         </section>
       )}
       {isTrackingOwner && (
-        <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/mais/acompanhamento?id=${encodeURIComponent(delivery.id)}`,true))}
+        <details className="rounded-xl border border-zinc-800 p-2"><summary className="cursor-pointer px-2 py-1 text-xs text-zinc-500">Acompanhamento e suporte</summary><button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/mais/acompanhamento?id=${encodeURIComponent(delivery.id)}`,true))}
           className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl border border-cyan-500/20 bg-cyan-500/[.045] px-4 text-left text-xs font-black text-cyan-200"
         >
-          <span className="flex items-center gap-2"><ShieldCheck size={17}/> Acompanhamento · revisão interna</span>
+          <span className="flex items-center gap-2"><ShieldCheck size={17}/> Consultar acompanhamento</span>
           <ChevronRight size={16} className="text-cyan-300" />
-        </button>
+        </button></details>
       )}
       {channel === 'site' && delivery.external_order_id && (
         <button type="button" onClick={() => void openDflAdmin()} disabled={openingAdmin} className="flex w-full items-center justify-between gap-3 rounded-[20px] border border-sky-500/20 bg-sky-500/[0.07] px-4 py-3 text-left active:scale-[0.99] disabled:cursor-wait disabled:opacity-70">
@@ -581,12 +582,12 @@ function DeliveryDetailsContent() {
                   : 'bg-emerald-500/15 text-emerald-400'
               }`}
             >
-              {channel === 'ifood' ? <Smartphone /> : channel === 'food99' ? <ShoppingBag /> : channel === 'keeta' ? <ShoppingBag /> : channel === 'site' ? <Globe2 /> : <Store />}
+              <DeliveryOriginBadge channel={channel} square/>
             </div>
 
             <div className="min-w-0">
               <p className="text-xs font-bold uppercase text-zinc-500">
-                {deliveryChannelLabel(delivery)}
+                {deliveryShortChannel(channel)}
               </p>
               <p className="mt-0.5 break-words text-base font-black leading-snug text-zinc-100 sm:text-lg">
                 {visibleOrderReference}
@@ -928,6 +929,7 @@ function DeliveryDetailsContent() {
           value={dateTime(delivery.created_at, delivery.createdAt)}
         />
 
+        {delivery.payment_method==='pix'&&<><InfoRow icon={QrCode} label="Pagamento Pix" value={paymentConfirmed?'Confirmado':'Aguardando conferência'}/>{delivery.site_pix_key_copied_at&&<InfoRow icon={Copy} label="Chave Pix copiada" value={dateTime(delivery.site_pix_key_copied_at)}/>} {(delivery.site_payment_confirmed_at||delivery.manual_pix_confirmed_at)&&<InfoRow icon={CheckCircle2} label="Pix conferido" value={dateTime(delivery.site_payment_confirmed_at,delivery.manual_pix_confirmed_at)}/>}</>}
         {channel === 'site' && delivery.site_order_timeline?.length ? (
           delivery.site_order_timeline.map((entry) => (
             <InfoRow key={entry.event_id} icon={Globe2} label={siteStatusLabel(entry.status)} value={dateTime(entry.occurred_at)} />
