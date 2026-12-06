@@ -89,3 +89,6 @@ Cabeçalho compartilhado com título, subtítulo, cor semântica, ação e retor
 
 ## Checkpoint 3 — fechamento visual e terminal
 Resultado no topo dos comprovantes, conferência explícita de dinheiro bruto/troco/líquido/devolução/retenção, cores semânticas, indicação real de prévia/registro, sem legenda divergente. Worker recupera ACK terminal já enviado sem reenviar, transação de claim valida identidade e revisão no retry dirigido, proteção de merge de cache inclui os campos de sincronização. Teste R18 exerce a implementação real com ACK válido, rejeitado, obsoleto e reparo automático; Chromium captura os onze destinos de gestão em 320/390 px. Compartilhamento físico continua sujeito à homologação.
+
+## Checkpoint 4
+Preservados os rótulos financeiros canônicos de dinheiro recebido e devolvido. A garantia histórica do canvas agora exige valor efetivamente retido e estado real do acerto (prévia/registrado), sem declarar conferência do caixa não comprovada. Inventário estático de todas as páginas e teste de consistência dos onze destinos principais; arquivos nativos têm diretório exclusivo e tamanho verificado antes de compartilhar.

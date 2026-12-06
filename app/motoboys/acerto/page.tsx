@@ -434,8 +434,8 @@ function Content(){
     ctx.fillStyle='#343b42';ctx.fillRect(81,934,913,2);
     financeRow('DIÁRIA LÍQUIDA',`R$ ${money(data.liquidFee)}`,975,'#6ee7b7');
     round(48,1020,984,301,27,'#102229','#234148');
-    label('CONFERÊNCIA DO DINHEIRO',80,1067,'900 26px Arial','#7dd3fc',900);
-    const cashRows=[{label:'Recebido dos clientes',value:data.cashInHand,color:'#7dd3fc'},...(data.cashChange>0?[{label:'Troco cadastrado',value:data.cashChange,color:'#fbbf24'}]:[]),{label:'Líquido em espécie',value:data.cashCollected,color:'#f8fafc'},{label:'Devolvido à loja',value:data.cashHandedOverAmount,color:'#6ee7b7'},...(data.retainedCash>0?[{label:'Retido pelo motoboy',value:data.retainedCash,color:'#fbbf24'}]:[])];
+    label('DINHEIRO RECEBIDO DOS CLIENTES',80,1067,'900 26px Arial','#7dd3fc',900);
+    const cashRows=[{label:'Recebido pelo motoboy',value:data.cashInHand,color:'#7dd3fc'},...(data.cashChange>0?[{label:'Troco cadastrado',value:data.cashChange,color:'#fbbf24'}]:[]),{label:'Líquido em espécie',value:data.cashCollected,color:'#f8fafc'},{label:'Devolvido à loja',value:data.cashHandedOverAmount,color:'#6ee7b7'},...(data.retainedCash>0?[{label:'Retido pelo motoboy',value:data.retainedCash,color:'#fbbf24'}]:[])];
     cashRows.forEach((row,index)=>financeRow(row.label,`R$ ${money(row.value)}`,1114+index*43,row.color));
 
     // R286: a imagem detalhada mantém todos os ajustes e rotas até o limite de memória.
