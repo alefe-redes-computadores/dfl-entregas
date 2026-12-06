@@ -1,7 +1,8 @@
 'use client';
+import { useEntityFormSession } from '@/components/navigation/useEntityFormSession';
 import { ProfileAvatarPicker } from '@/components/customers/ProfileAvatar';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { MapPin, MessageSquare, Plus, ShoppingBag, Smartphone, Store, Trash2, UserRound, ShieldCheck } from 'lucide-react';
 import { formatBrazilPhone, explicitBrazilPhone } from '@/lib/phone';
 import { AddressAutocomplete } from '@/components/deliveries/AddressAutocomplete';
@@ -33,8 +34,7 @@ export function CustomerForm({initial,submitLabel,busy,onSubmit}:Props){
   // R79 FIX3: <details> possui atributo React `open`, nao `defaultOpen`.
   // A abertura inicial acompanha opcoes ja configuradas, mas o usuario pode recolher.
   const [advancedOpen,setAdvancedOpen]=useState(()=>Boolean(initial?.internal_owner_verified||initial?.exclude_from_rankings||initial?.exclude_from_analytics));
-  useEffect(()=>{setAdvancedOpen(Boolean(initial?.internal_owner_verified||initial?.exclude_from_rankings||initial?.exclude_from_analytics));},[initial]);
-  useEffect(()=>{if(!initial)return;setName(initial.name);setAvatar(initial.avatar);setOrigin(initial.origin||'loja');setPhones(customerPhones(initial));setAddresses(customerAddresses(initial));setObservation(initial.observation||'');setCode(initial.last_confirmation_code||'');setIsInternal(verifiedInternalCustomer(initial));setExcludeRankings(initial.exclude_from_rankings===true);setExcludeAnalytics(initial.exclude_from_analytics===true);},[initial]);
+  const session=useEntityFormSession({fallback:initial?`/clientes/details?id=${encodeURIComponent(initial.id)}`:'/clientes',busy,label:'Cadastro de cliente não salvo',record:initial,values:[name,avatar,origin,phones,addresses,observation,code,isInternal,excludeRankings,excludeAnalytics]});
   const updatePhone=(id:string,patch:Partial<CustomerPhone>)=>setPhones(list=>list.map(item=>item.id===id?{...item,...patch}:item));
   const updateAddress=(id:string,patch:Partial<CustomerAddress>)=>setAddresses(list=>list.map(item=>item.id===id?{...item,...patch}:item));
   const setPrimaryPhone=(id:string)=>setPhones(list=>list.map(item=>({...item,primary:item.id===id})));
@@ -53,9 +53,10 @@ export function CustomerForm({initial,submitLabel,busy,onSubmit}:Props){
     const fields=customerContactPayload(phones,normalizedAddresses);
     if(nonblankPhones.length!==(fields.phones||[]).length){setInvalid('Há telefones duplicados ou incompletos.');return;}
     if(addresses.filter(item=>item.address.trim()).length!==(fields.addresses||[]).length){setInvalid('Há endereços duplicados.');return;}
-    await onSubmit({name:name.trim(),origin,...fields,...(avatar?{avatar}:{}),observation:observation.trim()||undefined,last_confirmation_code:origin==='ifood'&&code?code:undefined,internal_owner_verified:isInternal,exclude_from_rankings:excludeRankings,exclude_from_analytics:excludeAnalytics});
+    if(!session.tryBegin())return;
+    try{await onSubmit({name:name.trim(),origin,...fields,...(avatar?{avatar}:{}),observation:observation.trim()||undefined,last_confirmation_code:origin==='ifood'&&code?code:undefined,internal_owner_verified:isInternal,exclude_from_rankings:excludeRankings,exclude_from_analytics:excludeAnalytics});}finally{session.end();}
   };
-  return <form onSubmit={save} className="flex flex-col gap-4 pb-28">
+  return <form data-dfl-unsaved-form={session.guard.dirty?'true':undefined} onSubmit={save} className="flex flex-col gap-4 pb-28">{session.guard.dialog}{session.conflict&&<p role="alert" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">Cadastro alterado durante a edição. Seus dados digitados estão preservados; reabra a ficha antes de salvar.</p>}
     <div className="grid grid-cols-4 gap-1.5 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-1">{([['ifood','iFood',Smartphone],['food99','99Food',ShoppingBag],['keeta','Keeta',ShoppingBag],['loja','Loja',Store]] as const).map(([value,label,Icon])=><button key={value} type="button" onClick={()=>setOrigin(value)} className={`flex h-12 items-center justify-center gap-1.5 rounded-xl text-xs font-bold ${origin===value?value==='ifood'?'bg-red-500 text-white':value==='food99'?'bg-yellow-400 text-zinc-950':value==='keeta'?'bg-violet-500 text-white':'bg-emerald-500 text-zinc-950':'text-zinc-400'}`}><Icon size={15}/>{label}</button>)}</div>
     <label className="flex flex-col gap-2"><span className="flex items-center gap-2 text-xs font-bold text-zinc-400"><UserRound size={14}/>Nome do cliente</span><input value={name} onChange={event=>setName(event.target.value)} placeholder="Nome completo" required className="field-input"/></label>
     <ProfileAvatarPicker value={avatar} onChange={setAvatar} fallbackTone={origin==='ifood'?'red':origin==='food99'?'amber':origin==='keeta'?'violet':'emerald'}/>

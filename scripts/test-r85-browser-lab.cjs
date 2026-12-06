@@ -274,6 +274,12 @@ try{
   await profilePicker.getByRole('button',{name:'Verde',exact:true}).click();
   await profilePicker.locator('[data-profile-icon="user"][data-profile-tone="emerald"]').waitFor();
   await page.screenshot({path:path.join(artifacts,'customer-profile-'+width+'.png'),fullPage:true});
+  await page.getByRole('button',{name:'Voltar',exact:true}).click();
+  const clientDraft=page.getByRole('dialog',{name:'Cadastro de cliente não salvo'});await clientDraft.waitFor();
+  await clientDraft.getByRole('button',{name:'Continuar editando'}).click();
+  await profilePicker.locator('[data-profile-icon="user"][data-profile-tone="emerald"]').waitFor();
+  await page.getByRole('button',{name:'Voltar',exact:true}).click();await clientDraft.getByRole('button',{name:'Descartar e sair'}).click();
+  await page.waitForURL(u=>u.pathname==='/clientes/details');
   await page.goto(base+'/motoboys/details?id=fixture-driver',{waitUntil:'domcontentloaded',timeout:120000});
   await page.locator('[data-profile-icon="users"][data-profile-tone="amber"]').waitFor();
   await page.getByRole('button',{name:'Editar',exact:true}).click();
@@ -532,9 +538,11 @@ try{
   const p0Route=page.locator('[data-dfl-op-route="true"]').filter({has:page.getByRole('button',{name:/Rota Laboratório.*detalhes da rota/})});
   const p0Head=p0Route.getByRole('button',{name:/Rota Laboratório.*detalhes da rota/});
   await p0Head.waitFor();
+  const firstDeliveryStarted=Date.now();
   await page.evaluate(()=>window.dispatchEvent(new Event('dfl:lab-first-delivery')));
   if(await p0Head.getAttribute('aria-expanded')!=='true')await p0Head.click();
   await p0Route.getByRole('button',{name:'Abrir ficha do pedido',exact:true}).waitFor();
+  console.log('GOLD_HOME_FIRST_DELIVERY_MS width='+width+' elapsed='+String(Date.now()-firstDeliveryStarted));
   const cdp=await ctx.newCDPSession(page);
   const swipe=async(x,y1,y2)=>{await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y:y1}]});for(let n=1;n<=12;n++){await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y1+(y2-y1)*n/12}]});await page.waitForTimeout(16);}await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.waitForTimeout(350);};
   await page.evaluate(()=>window.scrollTo(0,0));

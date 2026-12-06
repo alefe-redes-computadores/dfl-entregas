@@ -1,4 +1,5 @@
 'use client';
+import { useOperationalDraftGuard } from '@/components/navigation/OperationalDraftGuard';
 import { operationalBackTarget } from '@/lib/native/navigation';
 
 import { useRef, useState } from 'react';
@@ -44,6 +45,7 @@ export default function NovaRotaPage() {
 
   const [isSavingRoute, setIsSavingRoute] = useState(false);
   const routeSubmitLockRef = useRef(false);
+  const guard=useOperationalDraftGuard(safeReturnTo||routesReturn,isSavingRoute,{label:'Nova rota não salva',dirty:Boolean(name.trim()||motoboySelection||changeMoney||assemblyChoice!==undefined)});
 
   // Estados do Modal de Novo Motoboy
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -134,10 +136,10 @@ export default function NovaRotaPage() {
   };
 
   return (
-    <div className="relative flex flex-col gap-5 animate-in fade-in duration-300">
+    <div data-dfl-unsaved-form={guard.dirty?'true':undefined} className="relative flex flex-col gap-5 animate-in fade-in duration-300">{guard.dialog}
       <header className="flex items-center gap-3">
         <button
-          onClick={() => router.replace(safeReturnTo || routesReturn)}
+          onClick={() => guard.requestLeave()}
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900 text-zinc-400 active:scale-95"
           aria-label="Voltar às rotas"
         >
