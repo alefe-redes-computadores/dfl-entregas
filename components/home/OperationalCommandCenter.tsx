@@ -8,7 +8,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { routeIfoodCodeProgress } from '@/lib/operational-home-actions';
 import type { Delivery, Route } from '@/types';
 import { extractLatLngFromMapsUrl } from '@/lib/maps';
@@ -41,13 +41,17 @@ type ActionRow = {
 
 export function OperationalCommandCenter({
   routes,
-  deliveries,
+  deliveries, alertsOnly=false, onNavigate,
 }: {
   routes: Route[];
   deliveries: Delivery[];
+  alertsOnly?:boolean;
+  onNavigate?:()=>void;
 }) {
   const router = useRouter();
-  const [showAllActions, setShowAllActions] = useState(false);
+  const [showAllActions, setShowAllActions] = useState(alertsOnly);
+  const queueId=useId();
+  const navigate=(href:string)=>{onNavigate?.();router.push(href);};
   const [expandedQueue, setExpandedQueue] = useState<string | null>(null);
   const confirmationBacklog = useAppStore(
     (state) => state.ifoodPendingConfirmations,
@@ -280,6 +284,7 @@ export function OperationalCommandCenter({
   const hiddenActions = visibleActionRows.length - visibleRows.length;
 
   if (visibleRows.length === 0) {
+    if(alertsOnly)return <p className="rounded-xl border border-emerald-500/20 p-4 text-sm text-emerald-300">Nenhuma pendência operacional identificada neste recorte.</p>;
     // R55: sem pendencias o dinheiro nas rotas nao pode sumir.
     // O ramo abaixo e exclusivo: pulso nao aparece duas vezes na tela.
     if (openRoutes.length === 0 && pending.length === 0 && settlementTasks.length === 0) return null;
@@ -308,8 +313,8 @@ export function OperationalCommandCenter({
         </span>
       </div>
 
-      <OperationReadiness routes={routes} deliveries={deliveries} pendingSettlements={settlementTasks.length} pendingSiteOrders={siteInbox.total} />
-      <RouteCashPulse routes={cashPulseRoutes} deliveries={deliveries} />
+      {!alertsOnly&&<><OperationReadiness routes={routes} deliveries={deliveries} pendingSettlements={settlementTasks.length} pendingSiteOrders={siteInbox.total} />
+      <RouteCashPulse routes={cashPulseRoutes} deliveries={deliveries} /></>}
 
       <div className="space-y-1.5">
         {visibleRows.map((item) => {
@@ -327,7 +332,7 @@ export function OperationalCommandCenter({
             <button
               key={item.key}
               type="button"
-              onClick={() => router.push(item.href)}
+              onClick={() => navigate(item.href)}
               aria-label={`${item.label}: ${item.count} pendência${item.count === 1 ? '' : 's'}. ${item.description}`}
               className={`flex min-h-14 w-full items-center gap-3 rounded-[16px] border px-3 py-2.5 text-left transition active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 ${style}`}
             >
@@ -350,7 +355,7 @@ export function OperationalCommandCenter({
             {queue.total > 1 && (
               <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/35 p-1.5">
                 <button type="button" aria-expanded={expandedQueue === item.key}
-                  aria-controls={`dfl-action-queue-${item.key}`}
+                  aria-controls={`dfl-action-queue-${queueId}-${item.key}`}
                   onClick={() => setExpandedQueue((current) => current === item.key ? null : item.key)}
                   className="flex min-h-10 w-full items-center justify-between rounded-lg px-2.5 text-[11px] font-bold text-sky-300 transition active:bg-zinc-900">
                   <span>Escolher entrega específica ({queue.total})</span>
@@ -358,9 +363,9 @@ export function OperationalCommandCenter({
                     className={expandedQueue === item.key ? 'rotate-90 transition-transform' : 'transition-transform'} />
                 </button>
                 {expandedQueue === item.key && (
-                  <div id={`dfl-action-queue-${item.key}`} className="max-h-80 space-y-1 overflow-y-auto px-1 pb-1">
+                  <div id={`dfl-action-queue-${queueId}-${item.key}`} className="max-h-80 space-y-1 overflow-y-auto px-1 pb-1">
                     {queue.entries.map((entry) => (
-                      <button key={entry.id} type="button" onClick={() => router.push(entry.href)}
+                      <button key={entry.id} type="button" onClick={() => navigate(entry.href)}
                         aria-label={`Abrir ${entry.title} para corrigir ${item.label.toLowerCase()}`}
                         className="flex min-h-12 w-full items-center justify-between gap-2 rounded-lg border border-zinc-800/70 bg-zinc-900/50 px-3 py-2 text-left transition active:bg-zinc-800">
                         <span className="min-w-0"><span className="block truncate text-[11px] font-black text-zinc-200">{entry.title}</span>
@@ -394,7 +399,7 @@ export function OperationalCommandCenter({
             <div className="max-h-64 space-y-1 overflow-y-auto">
               {settlementTasks.map((task) => (
                 <button key={task.sourceId} type="button"
-                  onClick={() => router.push(`/motoboys/acerto?id=${encodeURIComponent(task.motoboy.id)}&date=${encodeURIComponent(task.date)}`)}
+                  onClick={() => navigate(`/motoboys/acerto?id=${encodeURIComponent(task.motoboy.id)}&date=${encodeURIComponent(task.date)}`)}
                   className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-2 text-left active:bg-zinc-800">
                   <span className="min-w-0">
                     <span className="block truncate text-xs font-bold text-zinc-100">{task.motoboy.name}</span>

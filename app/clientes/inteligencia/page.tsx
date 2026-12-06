@@ -1,7 +1,7 @@
 'use client';
 import { operationalBackTarget, withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 
-import { Suspense, useMemo, useState } from 'react';
+import { Suspense, useDeferredValue, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, Award, CalendarClock, ChevronRight, Info, Search, ShieldCheck, Sparkles, UsersRound } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
@@ -14,7 +14,7 @@ import { customerPaymentGuidance } from '@/lib/operation/customer-payment-guidan
 import type { Delivery } from '@/types';
 
 const money = (x:number)=>x.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-type Filter = 'todos'|'observacao'|'vip'|'frequente'|'formacao';
+type Filter = 'todos'|'observacao'|'vip'|'frequente'|'formacao'|'inativos';
 function IntelligenceContent() {
   const router = useRouter();
   const params = useSearchParams();
@@ -24,6 +24,7 @@ function IntelligenceContent() {
   const customers = useAppStore(s=>s.customers);
   const deliveries = useAppStore(s=>s.deliveries);
   const [query,setQuery] = useState('');
+  const deferredQuery=useDeferredValue(query);
   const [filter,setFilter] = useState<Filter>('todos');
   const [limit,setLimit] = useState(24);
   const [opened,setOpened] = useState<string|null>(requested);
@@ -43,18 +44,19 @@ function IntelligenceContent() {
     .sort((a,b)=>b.insight.completed-a.insight.completed||a.customer.name.localeCompare(b.customer.name,'pt-BR')),
   [byCustomer,customers]);
   const shown = useMemo(()=>{
-    const q=query.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+    const q=deferredQuery.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
     return rows.filter(({customer,insight})=>{
       if(q&&!customer.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().includes(q))return false;
       if(filter==='observacao')return customer.operational_review?.state==='observacao';
       if(filter==='vip')return insight.tier==='VIP por recorrência';
       if(filter==='frequente')return insight.tier==='Frequente';
       if(filter==='formacao')return insight.score===null;
+      if(filter==='inativos')return insight.tier==='Histórico inativo';
       return true;
     });
-  },[rows,query,filter]);
+  },[rows,deferredQuery,filter]);
   if (!isSuperadminUid(owner?.uid)) return <div className="dfl-page p-5 text-sm text-zinc-400"><ShieldCheck className="mb-3 text-amber-400"/>A Inteligência de Clientes está disponível somente para o proprietário.</div>;
-  const tabs: {id:Filter;label:string}[]=[{id:'todos',label:'Todos'},{id:'observacao',label:'Em observação'},{id:'vip',label:'VIP'},{id:'frequente',label:'Frequentes'},{id:'formacao',label:'Em formação'}];
+  const tabs: {id:Filter;label:string}[]=[{id:'todos',label:'Todos'},{id:'observacao',label:'Em observação'},{id:'vip',label:'VIP'},{id:'frequente',label:'Frequentes'},{id:'formacao',label:'Em formação'},{id:'inativos',label:'Inativos'}];
   const reviewed=rows.filter(x=>x.customer.operational_review?.state==='observacao').length;
   const repeat=rows.filter(x=>x.insight.tier==='Frequente'||x.insight.tier==='VIP por recorrência').length;
   return <div className="dfl-page mx-auto max-w-3xl space-y-4 pb-28">

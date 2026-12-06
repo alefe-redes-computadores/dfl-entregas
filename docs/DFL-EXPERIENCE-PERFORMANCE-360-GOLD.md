@@ -1,0 +1,27 @@
+# DFL EXPERIENCE & PERFORMANCE 360 GOLD — checkpoint 1
+
+Base 4101beee42c211ccaadc94d5a5ff67cbf18fa9b7. Isolated branch; HOLD MERGE until complete scope and lab pass. No production data mutations.
+
+Implemented candidate: global bounded terminal toast durations, aggregated confirmed route stop feedback; route assembler suggestion and edit parity; operational settlement sequence separate from chronological history; Route 0 collection from authoritative adjustment snapshot; compact caption and cash formatting; fallback for Android Canvas roundRect. New tests registered in PRE-APK. Not yet certified.
+
+Remaining mandatory scope (owner approved):
+- P0 stock semantic authority and reversible assisted migration, including historical values, mixed 100/500-unit packages, safe conversions for cost/quantity, all flows and tests. Do not silently reinterpret legacy data.
+- P0 Home stability after first delivery, measurable profile and real Chromium journeys.
+- Forms: complete shared create/edit components, preserve drafts and navigation, conflict handling, all entities.
+- Avatars: prove Google photo loading/fallback and explicit account-member linkage; never grant permissions from visual identity.
+- Purchases/stock: redesign planning, shopping, review, checkout, accessible typography, no overwritten manual quantities.
+- Home: header notification inbox, prioritize routes/orders, preserve critical alerts, unified feedback and native lifecycle.
+- More: navigation hierarchy; customer intelligence, no invented metrics; general intelligence reuse without duplicated authority.
+- Delivery cards: preserve current identity, compact only actions and spacing, retain all capabilities and responsive tests.
+- Messaging: consistent shared templates; cash text parity, map link length (no untrusted shorteners, no lost stops), route unified, individual and customer messages; no real sending.
+- Settlement: physically validate detailed image Android, ordering, Route 0, multipage and financial parity. Preserve original snapshots and no duplicate fees.
+- Full TypeScript, PRE-APK, Chromium 320/390, emulator, diff, build, APK/physical limitations explicit. No merge before all approved scope validated. No new production deploy before complete.
+
+## Checkpoint 2
+Editor de conteúdo com equivalência física explícita, sem migração ou alteração de saldo; compras preservam quantidade digitada e mostram entrada; mapa divide itinerários longos em trechos contínuos; expansão do card separada da barra de ações; timeout de logotipo com fallback. Pendentes: laboratório integral, validação física, redesign de Mais/Compras e centralização de alertas, diagnóstico medido de performance e demais itens da matriz original. HOLD MERGE.
+
+## Checkpoint 3
+Corrigidas as expectativas obsoletas do laboratório para seleção automática de integrante, feedback agrupado de rota, toast único e sequência operacional de comprovante; os testes continuam ativos. Mais ganha destinos de gestão apenas para proprietário; alerta central usa projeção existente sob demanda, sem novas consultas; avatares tentam fontes válidas sucessivamente sem inferir vínculo; inteligência de clientes ganha filtro de inativos, busca deferida e deduplicação linear. A Home mantém alertas existentes até validação da nova central. Ainda não há aprovação integral, nem merge.
+
+## Checkpoint 4
+Ajuste de whitespace identificado pelo laboratório; cadastro novo aceita equivalência física explícita e protege apresentações de troca de base acidental; quantidades manuais preservadas em planejamento e formulário, sugestões não manuais recalculadas; teste Chromium novo cobre pacote-base de 100 com compra de 500 e abertura da central. Nenhum registro produtivo alterado. Ainda não é candidata final.

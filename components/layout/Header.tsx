@@ -2,14 +2,17 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
+import dynamic from 'next/dynamic';
+import { isSuperadminUid } from '@/lib/access/roles';
+const OperationalNotifications=dynamic(()=>import('@/components/operation/OperationalNotifications').then(m=>m.OperationalNotifications),{ssr:false});
 import { useAppStore } from '@/store/useAppStore';
 import { PwaInstallPrompt } from '@/components/pwa/PwaInstallPrompt';
-import { User, LogOut, RefreshCw, Search } from 'lucide-react';
+import { User, LogOut, RefreshCw, Search, Bell } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { UserAvatar } from '@/components/UserAvatar';
 import { OwnerProfileEditor } from '@/components/OwnerProfileEditor';
 import { useOwnerProfile } from '@/store/useOwnerProfile';
-import { resolveOwnerPhoto } from '@/lib/operation/owner-profile';
+import { resolveOwnerPhoto, ownerPhotoCandidates } from '@/lib/operation/owner-profile';
 import { GlobalAssistantPalette } from '@/components/assistant/GlobalAssistantPalette';
 import { latestSyncDiagnostic, latestSuccessfulSyncDiagnostic, SYNC_DIAGNOSTIC_EVENT } from '@/lib/sync-diagnostics';
 import { shouldRefreshOnForeground } from '@/lib/operation/foreground-sync-policy';
@@ -48,6 +51,8 @@ export function Header() {
   const [greeting, setGreeting] = useState('Boa noite');
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
+  const [alertsOpen,setAlertsOpen]=useState(false);
+  useEffect(()=>setAlertsOpen(false),[pathname,user?.uid]);
   const [lastUpdate, setLastUpdate] = useState<string | undefined>();
   const [online, setOnline] = useState(true);
   const [, setClock] = useState(0);
@@ -190,9 +195,9 @@ export function Header() {
 
   return (
     <>
-      <header className="safe-top sticky top-0 z-40 border-b border-zinc-800/80 bg-zinc-950/90 px-5 pb-4 pt-4 backdrop-blur-md">
+      <header className="safe-top sticky top-0 z-40 border-b border-zinc-800/80 bg-zinc-950/90 px-3 sm:px-5 pb-4 pt-4 backdrop-blur-md">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
             {/* Avatar Clicável que abre o modal de perfil */}
             <button
               type="button"
@@ -200,11 +205,11 @@ export function Header() {
               onClick={() => setIsProfileOpen(true)}
               className="relative h-11 w-11 shrink-0 overflow-hidden rounded-full bg-gradient-to-br from-emerald-500 to-emerald-700 ring-2 ring-zinc-800 active:scale-95 transition-transform"
             >
-              <UserAvatar photoURL={photoURL} name={user?.displayName} fallbackClassName="text-sm" />
+              <UserAvatar photoURL={photoURL} fallbackPhotoURLs={ownerPhotoCandidates(user,ownerProfile)} name={user?.displayName} fallbackClassName="text-sm" />
             </button>
 
-            <div className="flex flex-col">
-              <span className="font-heading text-lg font-bold leading-tight text-zinc-50">
+            <div className="flex min-w-0 flex-col">
+              <span className="truncate font-heading text-base sm:text-lg font-bold leading-tight text-zinc-50">
                 {greeting}, {firstName}
               </span>
               <div className="flex items-center gap-1.5 mt-0.5">
@@ -249,7 +254,8 @@ export function Header() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1">
+            {isSuperadminUid(user?.uid)&&<button type="button" aria-label="Abrir central de alertas" aria-haspopup="dialog" onClick={()=>{setIsProfileOpen(false);setAssistantOpen(false);setAlertsOpen(true);}} className="grid h-10 w-10 place-items-center rounded-xl border border-sky-500/25 bg-sky-500/[.08] text-sky-300"><Bell size={18}/></button>}
             <button type="button" aria-label="Abrir Busca 360" title="Busca 360 · Ctrl+K" onClick={() => { setIsProfileOpen(false); setAssistantOpen(true); }} className="grid h-10 w-10 place-items-center rounded-xl border border-amber-500/25 bg-amber-500/[.08] text-amber-300 transition active:scale-95 active:bg-amber-500/15">
               <Search size={18} />
             </button>
@@ -268,6 +274,7 @@ export function Header() {
         </div>
       </header>
 
+      {alertsOpen&&isSuperadminUid(user?.uid)&&<OperationalNotifications onClose={()=>setAlertsOpen(false)}/>}
       {assistantOpen && <GlobalAssistantPalette onClose={() => setAssistantOpen(false)} />}
 
       {/* Modal de Edição / Visualização de Perfil */}
@@ -284,7 +291,7 @@ export function Header() {
           <div className="my-auto max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto overscroll-contain rounded-[28px] border border-zinc-800 bg-zinc-900 p-5 shadow-2xl sm:p-6">
             <div className="flex flex-col items-center text-center">
               <div className="relative h-20 w-20 overflow-hidden rounded-full ring-4 ring-emerald-500/20">
-                <UserAvatar photoURL={photoURL} name={user?.displayName} fallbackClassName="text-xl" />
+                <UserAvatar photoURL={photoURL} fallbackPhotoURLs={ownerPhotoCandidates(user,ownerProfile)} name={user?.displayName} fallbackClassName="text-xl" />
               </div>
               <h2 className="mt-4 font-heading text-lg font-bold text-zinc-50">{user?.displayName || 'Usuário DFL'}</h2>
               <p className="text-xs text-zinc-400">{user?.email || 'Conectado via Google'}</p>

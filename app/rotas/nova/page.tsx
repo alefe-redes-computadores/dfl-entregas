@@ -9,6 +9,7 @@ import { dateKey } from '@/lib/operational-time';
 import { useAppStore } from '@/store/useAppStore';
 import { parseMoneyDraft } from '@/lib/route-cash-flow';
 import { MoneyDraftInput } from '@/components/routes/MoneyDraftInput';
+import { useOwnerProfile } from '@/store/useOwnerProfile';
 import { TeamMemberPicker } from '@/components/team/TeamMemberPicker';
 import type { Route, Motoboy, TeamMember } from '@/types';
 
@@ -32,7 +33,14 @@ export default function NovaRotaPage() {
   const [name, setName] = useState('');
   const [motoboySelection, setMotoboySelection] = useState<string>('');
   const [changeMoney, setChangeMoney] = useState('');
-  const [assemblyMember,setAssemblyMember]=useState<TeamMember|null>(null);
+  const teamMembers=useAppStore(state=>state.teamMembers);
+  const user=useAppStore(state=>state.user);
+  const profile=useOwnerProfile(state=>state.profile);
+  const [assemblyChoice,setAssemblyMember]=useState<TeamMember|null|undefined>(undefined);
+  const activeMembers=teamMembers.filter(member=>member.active);
+  const suggestedMember=activeMembers.length===1?activeMembers[0]:profile?.uid===user?.uid?activeMembers.find(member=>member.id===profile?.linkedMemberId):undefined;
+  const assemblyMember=assemblyChoice===undefined?suggestedMember:assemblyChoice;
+
 
   const [isSavingRoute, setIsSavingRoute] = useState(false);
   const routeSubmitLockRef = useRef(false);
@@ -239,7 +247,7 @@ export default function NovaRotaPage() {
           </button>
         </section>
 
-        <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/45 p-4"><h2 className="mb-2 text-sm font-black text-zinc-200">Montagem da rota · opcional</h2><p className="mb-3 text-xs text-zinc-400">Identifique quem organiza os pedidos, independentemente do motoboy.</p><TeamMemberPicker title="Quem montou esta rota?" explicitOnly value={assemblyMember?.id} onChange={setAssemblyMember} onClear={()=>setAssemblyMember(null)}/></section>
+        <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/45 p-4"><h2 className="mb-2 text-sm font-black text-zinc-200">Montagem da rota · opcional</h2><p className="mb-3 text-xs text-zinc-400">Identifique quem organiza os pedidos, independentemente do motoboy. {activeMembers.length>1?'Você pode trocar o responsável abaixo.':''}</p><TeamMemberPicker title="Quem montou esta rota?" explicitOnly value={assemblyMember?.id} onChange={setAssemblyMember} onClear={()=>setAssemblyMember(null)}/></section>
         <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/45 p-4">
           <div className="mb-4">
             <p className="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-400">

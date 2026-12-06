@@ -26,7 +26,7 @@ ok(
   'APK injeta piso real para Status Bar edge-to-edge'
 );
 ok(layout.includes('CheckCircle2') && layout.includes('AlertTriangle') && layout.includes('LoaderCircle'), 'toast usa iconografia Lucide');
-ok(layout.includes('visibleToasts={2}') && css.includes('.dfl-toast-close'), 'pilha e fechamento compactos');
+ok(layout.includes('visibleToasts={1}') && css.includes('.dfl-toast-close'), 'pilha e fechamento compactos');
 ok(toast.includes('Haptics.notification') && toast.includes('Capacitor.isNativePlatform'), 'feedback tatil somente no APK');
 ok(toast.includes('stableId') && toast.includes('data?.id ??'), 'mensagens repetidas sao deduplicadas');
 ok(store.includes('initDataInFlight') && header.includes('refreshInFlightRef'), 'sincronizacao possui trava central e visual');

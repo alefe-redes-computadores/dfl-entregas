@@ -18,3 +18,16 @@ export function settlementStopsByRoute<R extends {routeId:string;label:string}, 
     return {route,stops:ordered,chronological};
   });
 }
+
+/** Operational sequence for receipts, distinct from chronological visit history.
+ * Never renumber by completion time. Legacy unknown positions stay stable. */
+export function settlementOperationalStopsByRoute<R extends {routeId:string;label:string}, S extends {deliveries:readonly {route_id:string;order_index?:number}[]}>(routes:readonly R[],stops:readonly S[]){
+  const index=(stop:S)=>Math.min(...stop.deliveries.map(d=>d.order_index!=null && Number.isFinite(Number(d.order_index)) ? Number(d.order_index) : Number.MAX_SAFE_INTEGER));
+  return settlementRouteOrder(routes).map(route=>({
+    route, stops: stops.filter(stop=>stop.deliveries.some(d=>d.route_id===route.routeId)).sort((a,b)=>index(a)-index(b)),
+  }));
+}
+/** Only authoritative, already-posted freight adjustments participate in Route 0. */
+export function settlementCollectionRows<T extends {stock_supply_id?:string;direction?:string;description?:string;amount:number}>(adjustments:readonly T[]){
+  return adjustments.filter(row=>Boolean(row.stock_supply_id)&&row.direction==='addition'&&Number.isFinite(row.amount)&&row.amount>0);
+}

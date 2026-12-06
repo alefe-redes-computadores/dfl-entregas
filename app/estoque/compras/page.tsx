@@ -1,5 +1,6 @@
 'use client';
 
+import { physicalPurchaseContent } from '@/lib/stock-presentation-content';
 import {
   useCallback,
   useEffect,
@@ -237,6 +238,7 @@ export default function ShoppingList() {
   const purchaseCommitted = useRef(false);
   const purchaseSubmitLock = useRef(false);
   const initializedSuggestions = useRef(new Set<string>());
+  const manualPurchaseQuantities=useRef(new Set<string>());
   const draftRestored = useRef(false);
   // O Android pode suspender a PWA antes dos 180ms do debounce.
   const purchaseDraftSnapshotRef = useRef({ selected, quantities, presentationIds });
@@ -276,6 +278,7 @@ export default function ShoppingList() {
     // uma sugestão que o operador já havia desmarcado antes de sair.
     products.forEach((item) => initializedSuggestions.current.add(item.id));
     setSelected(restored.selected);
+    Object.keys(restored.quantities).forEach(id=>manualPurchaseQuantities.current.add(id));
     setQuantities(restored.quantities);
     setPresentationIds(restored.presentationIds);
     setShowAll(true);
@@ -670,7 +673,7 @@ export default function ShoppingList() {
             const done = stockMarketChecked(row, marketChecked);
             const group = index === 0 || visible[index - 1]?.category !== row.category;
             return <div key={row.id}>
-              {group && <p className="px-2 pb-1 pt-2 text-[9px] font-black uppercase tracking-widest text-emerald-400/75">{row.category}</p>}
+              {group && <p className="px-2 pb-1 pt-2 text-[11px] font-black uppercase tracking-widest text-emerald-400/75">{row.category}</p>}
               <button type="button" disabled={busy} aria-pressed={done} onClick={() => { setMarketChecked(current => ({ ...current, [row.id]: done ? '' : row.signature })); marketHaptic(); }} className={`flex min-h-12 w-full items-center gap-3 rounded-xl border px-3 py-2 text-left ${done ? 'border-emerald-500/20 bg-emerald-500/[.065]' : 'border-zinc-800/80 bg-zinc-900/55'}`}>
                 <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-md border ${done ? 'border-emerald-500 bg-emerald-500 text-zinc-950' : 'border-zinc-600 text-zinc-600'}`}>{done && <Check size={15} />}</span>
                 <span className="min-w-0 flex-1"><span className={`block text-[11px] font-bold ${done ? 'text-zinc-500 line-through' : 'text-zinc-100'}`}>{row.name}</span><span className="block text-[10px] text-zinc-500">{row.purchaseText}</span></span>
@@ -815,7 +818,7 @@ export default function ShoppingList() {
                   </p>
 
                   <div className="mt-0.5 flex flex-wrap items-center gap-1">
-                    <span className={`rounded-full border px-2 py-0.5 text-[8px] font-black uppercase ${
+                    <span className={`rounded-full border px-2 py-0.5 text-[10px] font-black uppercase ${
                       operationPriority === 'ruptura'
                         ? 'border-red-500/25 bg-red-500/10 text-red-300'
                         : operationPriority === 'comprar_agora'
@@ -828,7 +831,7 @@ export default function ShoppingList() {
                     </span>
                   </div>
 
-                  <p className="text-[9px] text-zinc-600">
+                  <p className="text-[11px] text-zinc-600">
                     Agora{' '}
                     {formatStockQuantity(
                       product.current_quantity,
@@ -850,7 +853,7 @@ export default function ShoppingList() {
                   )}
                   {suggestedQuantity > 0 && (
                     <div className="mt-0.5 flex flex-wrap items-center gap-1">
-                      <p className="text-[9px] font-black text-amber-400">
+                      <p className="text-[11px] font-black text-amber-400">
                         Comprar{' '}
                         {(() => {
                           const plan = purchasePlan;
@@ -880,7 +883,7 @@ export default function ShoppingList() {
                   {purchasePlan &&
                     purchasePlan.rawNet > 0 &&
                     purchasePlan.net > purchasePlan.rawNet + 0.0001 && (
-                      <p className="mt-1 text-[9px] text-zinc-600">
+                      <p className="mt-1 text-[11px] text-zinc-600">
                         Necessidade matemática{' '}
                         {formatStockQuantity(
                           purchasePlan.rawNet,
@@ -891,7 +894,7 @@ export default function ShoppingList() {
                     )}
 
                   {(purchasePlan?.committed || 0) > 0 && (
-                    <p className="mt-1 text-[9px] font-bold text-emerald-400">
+                    <p className="mt-1 text-[11px] font-bold text-emerald-400">
                       {formatStockQuantity(
                         purchasePlan?.committed || 0,
                         product.unit,
@@ -906,16 +909,16 @@ export default function ShoppingList() {
               <div className={`mt-1.5 grid gap-1.5 border-t border-zinc-800/70 pt-1.5 ${(product.presentations || []).filter((item) => item.active && item.conversion_quantity > 0).length > 1 ? "grid-cols-[minmax(0,1fr)_92px]" : "grid-cols-[92px]"}`}>
                 {(product.presentations || []).filter((item) => item.active && item.conversion_quantity > 0).length > 1 && (
                   <div className="min-w-0">
-                    <label className="mb-1 block text-[8px] font-black uppercase tracking-wider text-zinc-600">Forma de compra</label>
+                    <label className="mb-1 block text-[10px] font-black uppercase tracking-wider text-zinc-600">Forma de compra</label>
                     <div className="flex min-w-0 gap-1.5 overflow-x-auto pb-1" role="radiogroup" aria-label={`Forma de compra de ${product.name}`}>
-                      {(product.presentations || []).filter((item)=>item.active&&item.conversion_quantity>0).map((item)=>{const active=(presentationIds[product.id]||purchasePlan?.presentation?.id)===item.id;return <button type="button" role="radio" aria-checked={active} key={item.id} onClick={()=>{const id=item.id;setPresentationIds(value=>({...value,[product.id]:id}));const current=netRecommendationMap.get(product.id);const next=commercialPurchasePlan(product,current?.gross||0,current?.committed||0,id);setQuantities(value=>({...value,[product.id]:String(Number(next.purchaseQuantity.toFixed(3)))}))}} className={`min-h-11 shrink-0 rounded-xl border px-3 py-2 text-left text-[9px] font-bold ${active?'border-amber-500/40 bg-amber-500/10 text-amber-300':'border-zinc-800 bg-zinc-950 text-zinc-500'}`}><span className="block">{item.label}</span><span className="mt-0.5 block text-[8px] opacity-70">contém {item.conversion_quantity.toLocaleString('pt-BR',{maximumFractionDigits:3})} {product.unit}</span></button>})}
+                      {(product.presentations || []).filter((item)=>item.active&&item.conversion_quantity>0).map((item)=>{const active=(presentationIds[product.id]||purchasePlan?.presentation?.id)===item.id;return <button type="button" role="radio" aria-checked={active} key={item.id} onClick={()=>{const id=item.id;setPresentationIds(value=>({...value,[product.id]:id}));const current=netRecommendationMap.get(product.id);const next=commercialPurchasePlan(product,current?.gross||0,current?.committed||0,id);setQuantities(value=>({...value,[product.id]:manualPurchaseQuantities.current.has(product.id)&&value[product.id]!==undefined?value[product.id]:String(Number(next.purchaseQuantity.toFixed(3)))}))}} className={`min-h-11 shrink-0 rounded-xl border px-3 py-2 text-left text-[11px] font-bold ${active?'border-amber-500/40 bg-amber-500/10 text-amber-300':'border-zinc-800 bg-zinc-950 text-zinc-500'}`}><span className="block">{item.label}</span><span className="mt-0.5 block text-[10px] opacity-70">contém {physicalPurchaseContent(item.conversion_quantity,product.unit,product.loose_units_per_package)}</span></button>})}
                     </div>
                   </div>
                 )}
 
                 <div className="w-[92px] shrink-0">
-                  <p className="mb-1 text-[8px] font-black uppercase tracking-wider text-zinc-600">
-                    Qtd. de compra
+                  <p className="mb-1 text-[10px] font-black uppercase tracking-wider text-zinc-600">
+                    Qtd. ({purchasePlan?.presentation?.purchase_unit || product.unit})
                   </p>
                   <input
                   inputMode="decimal"
@@ -929,16 +932,10 @@ export default function ShoppingList() {
                       ),
                     )
                   }
-                  onChange={(event) =>
-                    setQuantities((value) => ({
-                      ...value,
-                      [product.id]:
-                        event.target.value.replace(
-                          /[^0-9.,]/g,
-                          '',
-                        ),
-                    }))
-                  }
+                  onChange={(event) => {
+                    manualPurchaseQuantities.current.add(product.id);
+                    setQuantities((value) => ({...value,[product.id]:event.target.value.replace(/[^0-9.,]/g,'')}));
+                  }}
                   onBlur={(event) => {
                     const parsed = parseStockQuantityInput(event.target.value);
                     const presentation = purchasePlan?.presentation;
@@ -957,14 +954,15 @@ export default function ShoppingList() {
                 />
                 </div>
               </div>
+              <p className="mt-1 text-[11px] text-emerald-300">Entrada prevista: {physicalPurchaseContent(parseStockQuantityInput(quantities[product.id] ?? String(purchasePlan?.purchaseQuantity || 1))*(purchasePlan?.presentation?.conversion_quantity || 1),product.unit,product.loose_units_per_package)}</p>
 
               {recommendation && (
                 <details className="mt-1.5 border-t border-zinc-800/60 pt-1.5">
-                  <summary className="cursor-pointer list-none text-[9px] font-bold text-zinc-500">
+                  <summary className="cursor-pointer list-none text-[11px] font-bold text-zinc-500">
                     Por que esta sugestão?
                   </summary>
-                  <p className="mt-1.5 text-[9px] leading-relaxed text-zinc-500">Até o mínimo <b className="text-zinc-300">{operationTiming.minimum}</b> · até zerar <b className="text-zinc-300">{operationTiming.zero}</b> · reposição <b className="text-zinc-300">{operationTiming.lead}</b></p>
-                  <p className="mt-1.5 text-[9px] leading-relaxed text-zinc-500">
+                  <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-500">Até o mínimo <b className="text-zinc-300">{operationTiming.minimum}</b> · até zerar <b className="text-zinc-300">{operationTiming.zero}</b> · reposição <b className="text-zinc-300">{operationTiming.lead}</b></p>
+                  <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-500">
                     {purchasePlan?.guard.reason}. {recommendation.explanation}
                     {` Prazo de reposição: ${recommendation.leadTimeDays.toLocaleString(
                       'pt-BR',
