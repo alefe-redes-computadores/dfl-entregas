@@ -297,8 +297,8 @@ async function autoOrganizeLoadedRouteAfterInsert(
     .map((id, index) => {
       const current = byDeliveryId.get(id);
       if (!current || current.order_locked === true) return null;
-      if ((current.order_index ?? -1) === index && current.order_source === 'smart') return null;
-      return { id, order_index: index, order_source: 'smart' as const, order_updated_at: now };
+      if ((current.order_index ?? -1) === index && current.order_source === 'smart' && current.order_smart_route_id === routeId) return null;
+      return { id, order_index: index, order_source: 'smart' as const, order_updated_at: now, order_smart_route_id: routeId };
     })
     .filter((item): item is NonNullable<typeof item> => Boolean(item));
   if (!updates.length) return;
@@ -412,6 +412,7 @@ interface AppState {
         order_locked?: boolean;
         order_source?: 'manual' | 'smart';
         order_updated_at?: string;
+        order_smart_route_id?: string;
       };
       manualMoveOverride?: boolean;
     },
@@ -3441,8 +3442,9 @@ export const useAppStore = create<AppState>()(
           order_locked?: boolean;
           order_source?: 'manual' | 'smart';
           order_updated_at?: string;
+        order_smart_route_id?: string;
         } | undefined = options?.metadata
-          ? { order_source: options.metadata.order_source, order_updated_at: options.metadata.order_updated_at }
+          ? { order_source: options.metadata.order_source, order_updated_at: options.metadata.order_updated_at, order_smart_route_id: options.metadata.order_smart_route_id }
           : undefined;
         const orderUpdatedAt =
           metadata?.order_updated_at || now;
@@ -3475,6 +3477,7 @@ export const useAppStore = create<AppState>()(
                         ...(metadata.order_source !== undefined
                           ? { order_source: metadata.order_source }
                           : {}),
+                        ...(metadata.order_smart_route_id && !delivery.completed && !isCancelledSiteDelivery(delivery) ? { order_smart_route_id: metadata.order_smart_route_id } : {}),
                         order_updated_at: orderUpdatedAt,
                       }
                     : {}),
@@ -3498,7 +3501,8 @@ export const useAppStore = create<AppState>()(
                     ...(metadata.order_source !== undefined
                       ? { order_source: metadata.order_source }
                       : {}),
-                    order_updated_at: orderUpdatedAt,
+                    ...(metadata.order_smart_route_id && !delivery.completed && !isCancelledSiteDelivery(delivery) ? { order_smart_route_id: metadata.order_smart_route_id } : {}),
+                        order_updated_at: orderUpdatedAt,
                   }
                 : {}),
               updated_at: now,

@@ -45,6 +45,7 @@ export function rollbackRouteOrderFields<T extends Delivery>(
       order_locked: original.order_locked,
       order_source: original.order_source,
       order_updated_at: original.order_updated_at,
+      order_smart_route_id: original.order_smart_route_id,
       updated_at: original.updated_at,
     };
   });

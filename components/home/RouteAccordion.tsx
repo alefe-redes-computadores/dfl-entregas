@@ -57,6 +57,7 @@ import {
 import {
   generateClientDispatchUrl,
   generateRouteMessages,
+  routeOrganizationLabel,
 } from '@/lib/whatsapp';
 import {
   buildGoogleMapsRouteUrl,
@@ -929,6 +930,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
             // intactas porque setDeliveryOrder só altera os metadados informados aqui.
             order_source: optimizerEdited ? 'manual' : 'smart',
             order_updated_at: now,
+            order_smart_route_id: route.id,
           },
         },
       );
@@ -1019,6 +1021,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
               <MotoIcon size={12} className={isInProgress ? 'text-sky-400' : isCompleted ? 'text-emerald-500' : 'text-zinc-500'} />
               <span className="min-w-0 truncate">{route.motoboy_name}</span>
             </div>
+            {totalStops>0 && <span className="mt-1 text-[10px] font-semibold text-sky-300">{routeOrganizationLabel(pendingDeliveries,route.id)}</span>}
             {totalStops > 0 && (
               <div className="dfl-r196-route-metrics" aria-label={`Paradas da rota: ${totalStops - pendingStopsCount} concluídas de ${totalStops}`}>
                 <span aria-hidden="true" className="dfl-r196-route-dot" />
@@ -1069,7 +1072,6 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
         <div className="mx-3 mb-2 flex flex-wrap items-center gap-1.5" aria-label="Resumo operacional da rota">
           <span className="rounded-lg border border-zinc-800 bg-zinc-950/50 px-2 py-1 text-[10px] font-bold text-zinc-300">{totalDeliveries} pedido{totalDeliveries === 1 ? '' : 's'} · {totalStops} parada{totalStops === 1 ? '' : 's'}</span>
           <span className="rounded-lg border border-zinc-800 bg-zinc-950/50 px-2 py-1 text-[10px] font-bold text-zinc-300">{pendingStopsCount} parada{pendingStopsCount === 1 ? '' : 's'} pendente{pendingStopsCount === 1 ? '' : 's'}</span>
-          {!isCompleted && routeEarnings !== null && <span className="rounded-lg border border-emerald-500/20 bg-emerald-500/[.07] px-2 py-1 text-[10px] font-bold text-emerald-300">{isPrivacyMode ? 'Ganho •••' : `Ganho previsto R$ ${routeEarnings.toFixed(2).replace('.', ',')}`}</span>}
         </div>
       )}
 

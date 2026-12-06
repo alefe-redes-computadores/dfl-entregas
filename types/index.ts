@@ -459,6 +459,8 @@ export interface Delivery {
   order_locked?: boolean;
   order_source?: 'manual' | 'smart';
   order_updated_at?: string;
+  /** Evidence of actual optimization, scoped to this route. */
+  order_smart_route_id?: string;
   is_urgent?: boolean;
   phone?: string;
   notify_whatsapp?: boolean;
