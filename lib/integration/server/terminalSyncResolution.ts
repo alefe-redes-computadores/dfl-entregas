@@ -35,6 +35,8 @@ export async function resolveTerminalSync(id:string,expectedCompletedAt:string){
   return true;
  });
  if(recovered)return {status:'resolved',message:'Confirmação anterior recuperada, sem reenviar o evento.'};
+ const beforeRelay=(await ref.get()).data();
+ if(!beforeRelay||beforeRelay.completed_at!==expectedCompletedAt||beforeRelay.completed!==true||beforeRelay.external_order_id!==initial.external_order_id||beforeRelay.site_completion_sync_pending!==true||/cancel/i.test(String(beforeRelay.site_order_status||'')))return {status:'changed',message:'Pedido mudou durante a conferência. Atualize e revise.'};
  const relay=await drainReverseIntegrationEventIds(ids,{respectBackoff:true,recoverTerminalObligation:true});
  const current=(await ref.get()).data();
  if(current?.completed_at===expectedCompletedAt&&current.site_completion_sync_pending===false)return {status:'resolved',message:'Site confirmou a baixa. Nenhuma entrega foi repetida.'};

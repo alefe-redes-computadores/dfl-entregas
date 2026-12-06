@@ -32,6 +32,8 @@ function load(path,key){
   if(n==='../contracts')return {buildIntegrationEvent:x=>x,buildOutboxRecord:x=>({...x,status:'pending',attempts:0,created_at:x.occurred_at})};
   if(n==='./reverseConfig')return {assertReverseRelayConfigured:()=>({targetUrl:'https://invalid.example/api',signingSecret:'fixture',timeoutMs:1000,lockMs:60000,maxAttempts:6,batchSize:20})};
   if(n==='./reverseOutboxRepository')return mods.outbox;
+  if(n==='./reverseReconciler')return mods.rec;
+  if(n==='./reverseRelay')return mods.relay;
   return require(n);
  };
  new Function('require','module','exports',result.outputText)(req,mod,mod.exports);mods[key]=mod.exports;return mod.exports;
@@ -39,6 +41,7 @@ function load(path,key){
 const rec=load('lib/integration/server/reverseReconciler.ts','rec');
 const outbox=load('lib/integration/server/reverseOutboxRepository.ts','outbox');
 const relay=load('lib/integration/server/reverseRelay.ts','relay');
+const resolution=load('lib/integration/server/terminalSyncResolution.ts','resolution');
 const now=new Date(Date.now()-5000).toISOString(),old=new Date(Date.now()-3*3600000).toISOString();
 const base={source_system:'dfl_site',external_order_id:'site_fixture',fulfillment_mode:'delivery',route_id:'',site_order_status:'Em Produção'};
 const put=(id,data)=>dbRows.set('deliveries/'+id,{...base,...data,external_order_id:'site_'+id});
@@ -78,6 +81,10 @@ const records=()=>[...dbRows.entries()].filter(([k])=>k.startsWith('integration_
   a.equal(automatic.ok,false);a.equal(calls,1,'automatic lane must respect backoff');
   a.equal(row('fresh').site_completion_sync_pending,true);
   const good=await relay.drainReverseIntegrationEventIds([fresh.event_id]);a.equal(good.ok,true);a.equal(row('fresh').site_completion_sync_pending,false);
+  a(Date.parse(row('fresh').updated_at)>Date.parse(now),'ACK advances incremental revision');
+  dbRows.set('deliveries/fresh',{...row('fresh'),site_completion_sync_pending:true});
+  const repaired=await resolution.resolveTerminalSync('fresh',now);a.equal(repaired.status,'resolved');a.equal(row('fresh').site_completion_sync_pending,false);a.equal(calls,2,'recover existing exact ACK without sending');
+  a.equal((await resolution.resolveTerminalSync('fresh',old)).status,'changed');
   const dup=await relay.drainReverseIntegrationEventIds([fresh.event_id]);a.equal(dup.alreadySent,1);a.equal(calls,2);
   a.equal((await relay.drainReverseIntegrationEventIds([historical.event_id])).ok,true);
  }finally{global.fetch=original;}
@@ -132,5 +139,6 @@ const records=()=>[...dbRows.entries()].filter(([k])=>k.startsWith('integration_
  a.equal((await outbox.claimReverseOutboxByEventId({...recoveryOptions,eventId:deadId})).kind,'not_claimed');
  dbRows.set(deadPath,{...exhausted,status:'failed',next_attempt_at:new Date(Date.now()+60000).toISOString()});
  a.equal((await outbox.claimReverseOutboxByEventId({...recoveryOptions,eventId:deadId})).kind,'not_claimed');
+ a.equal(resolution.exactTerminalAck({...fresh,status:'sent',processed_at:now},'fresh',{...row('fresh'),external_order_id:'wrong'},fresh.event_id),false);
  console.log('R18 ENTREGAS — actual reconciler, stable completion IDs, kitchen allowlist, bounded cursor, strict ACK, durable pending and scoped dead-letter recovery OK');
 })().catch(e=>{console.error(e);process.exitCode=1});

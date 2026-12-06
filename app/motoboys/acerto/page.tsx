@@ -21,8 +21,7 @@ import { activeRouteDeliveries } from '@/lib/route-closure-eligibility';
 import { deliveryCustomerCharge } from '@/lib/delivery-finance';
 import { settlementVisualLines, settlementAdjustmentText } from '@/lib/motoboy-settlement-visual';
 import { settlementImagePolicy } from '@/lib/motoboy-settlement-export';
-import { receiptCounts, receiptRouteHeading, RECEIPT_PAGE_ROWS } from '@/lib/settlement-receipt-presentation';
-import { paginateSettlementRows } from '@/lib/motoboy-settlement-pages';
+import { receiptCounts, receiptRouteHeading, receiptImagePages } from '@/lib/settlement-receipt-presentation';
 
 const fromKey=(key:string)=>new Date(`${key}T12:00:00-03:00`);
 const shift=(key:string,days:number)=>{const date=fromKey(key);date.setDate(date.getDate()+days);return operationalDateKey(date);};
@@ -84,6 +83,7 @@ function Content(){
   const copyInFlight=useRef(false);
   const [copyBusy,setCopyBusy]=useState(false);
   const [imageBusy,setImageBusy]=useState(false);
+  const [shareBusy,setShareBusy]=useState(false);
   const [preparedShare,setPreparedShare]=useState<{uris:string[];caption:string;index:number}|null>(null);
   const sharePageLock=useRef(false);
   const imageInFlight=useRef(false);
@@ -395,13 +395,13 @@ function Content(){
     ];
     if(!displayAdjustments.length && data.totalAdditions+data.totalVales>0)settlementImageRows.push({type:'detail',line:'Motivos indisponíveis no registro anterior',color:'#fbbf24',amount:''});
     if(!displayAdjustments.length && data.totalAdditions+data.totalVales===0)settlementImageRows.push({type:'detail',line:'Sem acréscimos ou abatimentos',color:'#cbd5e1',amount:''});
-    const imagePages=exportPolicy.detailed ? paginateSettlementRows(settlementImageRows,RECEIPT_PAGE_ROWS) : [[]];
+    const imagePages=exportPolicy.detailed ? receiptImagePages(settlementImageRows) : [[]];
     const preparedImages:Array<{dataUrl:string;filename:string}>=[];
     for(let pageIndex=0;pageIndex<imagePages.length;pageIndex++){
     const settlementImageRows=imagePages[pageIndex];
     const visibleImageRows=settlementImageRows.slice(0,72);
     const imageExtraRows=settlementImageRows.length-visibleImageRows.length;
-    const settlementDetailHeight=Math.max(235,100+visibleImageRows.reduce((height,item)=>height+(item.type==='header'?61:'meta' in item?76:53),0)+(imageExtraRows?55:0));
+    const settlementDetailHeight=Math.max(235,100+visibleImageRows.reduce((height,item)=>height+(item.type==='header'?46:'meta' in item?52:40),0)+(imageExtraRows?55:0));
     const imageHeight=exportPolicy.detailed?1340+settlementDetailHeight+84:exportPolicy.summaryCanvasHeight;
     const canvas=document.createElement('canvas');canvas.width=1080;canvas.height=imageHeight;
     const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Canvas indisponível para exportação');
@@ -451,14 +451,14 @@ function Content(){
         round(74,detailY-26,932,39,9,'#202d39');
         label(item.line,88,detailY,'900 23px Arial',item.color,item.amount?620:906);
         if(item.amount){ctx.font='900 24px Arial';ctx.fillStyle=item.color;ctx.textAlign='right';ctx.fillText(item.amount,995,detailY);ctx.textAlign='left';}
-        detailY+=61;
+        detailY+=46;
         return;
       }
-      if(item.type==='detail')round(76,detailY-27,928,'meta' in item?67:43,8,'#20242a');
+      if(item.type==='detail')round(76,detailY-27,928,'meta' in item?47:35,8,'#20242a');
       label(item.line,85,detailY,'700 21px Arial',item.color,item.amount?615:900);
       if(item.amount){ctx.font='800 23px Arial';ctx.fillStyle=item.color;ctx.textAlign='right';ctx.fillText(item.amount,994,detailY);ctx.textAlign='left';}
-      if('meta' in item && typeof item.meta==='string')label(item.meta,85,detailY+25,'600 19px Arial','#94a3b8',900);
-      detailY+='meta' in item?76:53;
+      if('meta' in item && typeof item.meta==='string')label(item.meta,85,detailY+20,'600 19px Arial','#94a3b8',900);
+      detailY+='meta' in item?52:40;
     });
     if(imageExtraRows>0)label(`+ ${imageExtraRows} linhas omitidas na imagem · confira no app`,82,detailY,'700 20px Arial','#fbbf24',890);
     }else{
@@ -482,8 +482,7 @@ function Content(){
         savedUris.push(saved.uri);
       }
       const caption=summary();
-      if(savedUris.length===1){await Share.share({title:'Acerto DFL',text:caption,files:[savedUris[0]],dialogTitle:'Compartilhar comprovante'});}
-      else{setPreparedShare({uris:savedUris,caption,index:0});toast.info('Comprovantes prontos. Compartilhe cada página separadamente.');}
+      setPreparedShare({uris:savedUris,caption,index:0});
       return;
     }
     const files:File[]=[];
@@ -492,7 +491,7 @@ function Content(){
       files.push(new File([blob],item.filename,{type:'image/png'}));
     }
     if(files.length===1&&navigator.share&&navigator.canShare?.({files})){
-      await navigator.share({title:`Acerto · ${motoboy.name}`,text:summary(),files});
+      await navigator.share({title:`Acerto · ${motoboy.name}`,files});
       return;
     }
     for(const item of preparedImages){
@@ -502,8 +501,8 @@ function Content(){
     }catch(error){if(error instanceof Error&&/cancel/i.test(error.message))return;console.error('[ACERTO] Falha ao gerar imagem:',error);toast.error('Não foi possível gerar ou compartilhar a imagem.');}finally{imageInFlight.current=false;setImageBusy(false);}
   };
 
-  const shareNext=async()=>{if(!preparedShare||sharePageLock.current)return;sharePageLock.current=true;try{await Share.share({title:'Acerto DFL · página '+(preparedShare.index+1),files:[preparedShare.uris[preparedShare.index]],dialogTitle:'Compartilhar página'});toast.info('Página oferecida ao Android. Confira o envio antes de avançar.');}catch(error){if(!(error instanceof Error&&/cancel/i.test(error.message)))toast.error('Não foi possível compartilhar a página.');}finally{sharePageLock.current=false;}};
-  return <div className="flex flex-col gap-4">{preparedShare&&<div role="dialog" aria-modal="true" aria-label="Compartilhar páginas do acerto" className="fixed inset-0 z-[180] flex items-end justify-center bg-black/75 p-3"><div className="w-full max-w-md space-y-3 rounded-2xl border border-zinc-800 bg-zinc-950 p-4"><h2 className="text-lg font-bold">Página {preparedShare.index+1} de {preparedShare.uris.length}</h2><p className="text-xs text-zinc-300">Envie uma imagem por vez. O texto completo é o mesmo para todos os comprovantes; copie-o uma vez.</p><button type="button" onClick={()=>void navigator.clipboard.writeText(preparedShare.caption).then(()=>toast.success('Texto copiado.')).catch(()=>toast.error('Não foi possível copiar.'))} className="min-h-11 w-full rounded-xl border border-zinc-700 text-sm font-bold">Copiar texto do acerto</button><button type="button" onClick={()=>void shareNext()} className="min-h-11 w-full rounded-xl bg-emerald-700 text-sm font-bold">Compartilhar esta página</button><div className="flex gap-2"><button type="button" onClick={()=>setPreparedShare(null)} className="min-h-11 flex-1 rounded-xl border border-zinc-700 text-xs">Fechar</button>{preparedShare.index+1<preparedShare.uris.length&&<button type="button" onClick={()=>setPreparedShare(old=>old?{...old,index:old.index+1}:null)} className="min-h-11 flex-1 rounded-xl border border-sky-500/30 text-xs text-sky-200">Próxima página</button>}</div></div></div>}
+  const shareNext=async()=>{if(!preparedShare||sharePageLock.current)return;sharePageLock.current=true;setShareBusy(true);try{await Share.share({title:'Acerto DFL · página '+(preparedShare.index+1),files:[preparedShare.uris[preparedShare.index]],dialogTitle:'Compartilhar página'});toast.info('Página oferecida ao Android. Confira o envio antes de avançar.');}catch(error){if(!(error instanceof Error&&/cancel/i.test(error.message)))toast.error('Não foi possível compartilhar a página.');}finally{sharePageLock.current=false;setShareBusy(false);}};
+  return <div className="flex flex-col gap-4">{preparedShare&&<div role="dialog" aria-modal="true" aria-label="Compartilhar páginas do acerto" className="fixed inset-0 z-[180] flex items-end justify-center bg-black/75 p-3"><div className="w-full max-w-md space-y-3 rounded-2xl border border-zinc-800 bg-zinc-950 p-4"><h2 className="text-lg font-bold">{preparedShare.uris.length===1?'Comprovante pronto':`Página ${preparedShare.index+1} de ${preparedShare.uris.length}`}</h2><p className="text-xs text-zinc-300">Compartilhe a imagem sem legenda para garantir um arquivo individual. Copie o texto completo, igual para todos os comprovantes, e cole no WhatsApp se desejar.</p><button type="button" onClick={()=>void navigator.clipboard.writeText(preparedShare.caption).then(()=>toast.success('Texto copiado.')).catch(()=>toast.error('Não foi possível copiar.'))} className="min-h-11 w-full rounded-xl border border-zinc-700 text-sm font-bold">Copiar texto do acerto</button><button type="button" disabled={shareBusy} onClick={()=>void shareNext()} className="min-h-11 w-full rounded-xl bg-emerald-700 text-sm font-bold">Compartilhar esta página</button><div className="flex gap-2"><button type="button" disabled={shareBusy} onClick={()=>setPreparedShare(null)} className="min-h-11 flex-1 rounded-xl border border-zinc-700 text-xs">Fechar</button>{preparedShare.index>0&&<button type="button" disabled={shareBusy} onClick={()=>setPreparedShare(old=>old?{...old,index:old.index-1}:null)} className="min-h-11 flex-1 rounded-xl border border-zinc-700 text-xs">Anterior</button>}{preparedShare.index+1<preparedShare.uris.length&&<button type="button" disabled={shareBusy} onClick={()=>setPreparedShare(old=>old?{...old,index:old.index+1}:null)} className="min-h-11 flex-1 rounded-xl border border-sky-500/30 text-xs text-sky-200">Próxima página</button>}</div></div></div>}
     <PageHeader title="Acerto do motoboy" subtitle={motoboy.name} to={`/motoboys/details?id=${motoboy.id}`}/>
     <section className="rounded-[22px] border border-zinc-800 bg-gradient-to-br from-zinc-900/70 to-zinc-950/60 px-4 py-3">
       <div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-[10px] font-black uppercase tracking-[.12em] text-emerald-300">Fechamento financeiro</p><p className="mt-1 text-base font-black text-zinc-100">{motoboy.name}</p><p className="mt-1 text-[11px] text-zinc-400">{data.completedRoutes} rotas · {data.physicalDeliveryCount} paradas · {data.orderCount} pedidos</p></div><div className={`shrink-0 rounded-xl border px-3 py-2 text-[10px] font-black ${existing?'border-emerald-500/30 bg-emerald-500/10 text-emerald-300':'border-amber-500/20 bg-amber-500/[.06] text-amber-300'}`}>{existing?'Fechado':'Conferência'}</div></div>
