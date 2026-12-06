@@ -604,6 +604,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
     routeActionLock.current = true;
     setActionBusy(true);
     try {
+      if(!await confirmOperationalAction({title:'Excluir rota vazia?',description:'Esta rota ainda não foi iniciada e não possui pedidos. A exclusão é permanente.',confirmLabel:'Excluir rota',danger:true}))return;
       await safeRouteHaptic();
       await deleteRoute(route.id);
       toast.success('Rota excluída.');
@@ -1021,7 +1022,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
               <MotoIcon size={12} className={isInProgress ? 'text-sky-400' : isCompleted ? 'text-emerald-500' : 'text-zinc-500'} />
               <span className="min-w-0 truncate">{route.motoboy_name}</span>
             </div>
-            {totalStops>0 && <span className="mt-1 text-[10px] font-semibold text-sky-300">{routeOrganizationLabel(pendingDeliveries,route.id)}</span>}
+            {totalStops>0 && <span className="mt-1 text-[10px] font-semibold text-sky-300">{routeOrganizationLabel(isCompleted?deliveries:pendingDeliveries,route.id)}</span>}
             {totalStops > 0 && (
               <div className="dfl-r196-route-metrics" aria-label={`Paradas da rota: ${totalStops - pendingStopsCount} concluídas de ${totalStops}`}>
                 <span aria-hidden="true" className="dfl-r196-route-dot" />

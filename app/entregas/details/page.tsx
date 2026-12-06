@@ -4,6 +4,9 @@ import { DeliveryOriginBadge, deliveryShortChannel } from '@/components/deliveri
 
 import { Suspense, useRef, useState, type ReactNode } from 'react';
 import { ProfileAvatar } from '@/components/customers/ProfileAvatar';
+import { CustomerRelationshipPanel } from '@/components/customers/CustomerRelationshipPanel';
+import { CustomerReviewPanel } from '@/components/customers/CustomerReviewPanel';
+import { isOperationalCustomer } from '@/lib/customer-analytics';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { operationalBackTarget, withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import {
@@ -99,6 +102,7 @@ function DeliveryDetailsContent() {
   const customer = useAppStore((state) =>
     state.customers.find((item) => item.id === delivery?.customer_id),
   );
+  const allDeliveries = useAppStore(state=>state.deliveries);
   const driver = useAppStore((state) => state.motoboys.find((item) => item.id === route?.motoboy_id));
   const assemblyMember = useAppStore((state) => state.teamMembers.find((item) => item.id === route?.assembly_member_id));
   const isTrackingOwner = isSuperadminUid(useAppStore((state) => state.user?.uid));
@@ -645,6 +649,7 @@ function DeliveryDetailsContent() {
         </div>
       </section>
 
+      {customer && isTrackingOwner && !isOperationalCustomer(customer) && <section className="space-y-2"><CustomerRelationshipPanel deliveries={allDeliveries.filter(d=>d.customer_id===customer.id)} internal={customer.exclude_from_analytics===true}/><details className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-3"><summary className="min-h-10 cursor-pointer text-sm font-bold text-amber-300">Registrar ocorrência do cliente</summary><div className="mt-2"><CustomerReviewPanel key={delivery.id} customer={customer} deliveries={[delivery]}/></div></details></section>}
       {delivery.observation?.trim() && <section aria-label="Observações do pedido" className="rounded-2xl border border-amber-500/35 bg-amber-500/[.07] p-3.5"><h2 className="flex items-center gap-2 text-xs font-black text-amber-200"><AlertTriangle size={17}/> Observações do pedido</h2><p className="mt-2 whitespace-pre-wrap break-words text-sm font-semibold text-zinc-100">{delivery.observation}</p></section>}
 
       {isCardPickup && delivery.completed && !paymentConfirmed && !cancelled && (
@@ -670,7 +675,7 @@ function DeliveryDetailsContent() {
 
       {channel === 'site' && (
         <section className="rounded-[24px] border border-cyan-500/20 bg-cyan-500/[.035] p-4">
-          <div className="flex items-start justify-between gap-3"><div><p className="text-[9px] font-black uppercase tracking-[.14em] text-cyan-400">Integracao operacional</p><h2 className="mt-1 text-sm font-black text-zinc-100">Site → Entregas → Site</h2></div><span className="rounded-full bg-cyan-500/10 px-2.5 py-1 text-[8px] font-black text-cyan-300">{delivery.completed ? 'CONCLUSAO REGISTRADA' : 'ACOMPANHADO'}</span></div>
+          <div className="flex items-start justify-between gap-3"><div><p className="text-[9px] font-black uppercase tracking-[.14em] text-cyan-400">Histórico do pedido</p><h2 className="mt-1 text-sm font-black text-zinc-100">Andamento e confirmação</h2></div><span className="rounded-full bg-cyan-500/10 px-2.5 py-1 text-[8px] font-black text-cyan-300">{delivery.completed ? 'CONCLUSAO REGISTRADA' : 'ACOMPANHADO'}</span></div>
           <div className="mt-4 space-y-2">{integrationStages.map((stage)=><div key={stage.key} className="flex items-center gap-3"><span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full border ${stage.done ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400' : 'border-zinc-800 bg-zinc-950 text-zinc-700'}`}>{stage.done ? <CheckCircle2 size={14}/> : <Clock3 size={13}/>}</span><span className="min-w-0 flex-1"><b className={`block text-[10px] ${stage.done ? 'text-zinc-200' : 'text-zinc-600'}`}>{stage.label}</b><small className="block text-[8px] text-zinc-600">{stage.at ? dateTime(stage.at) : 'Ainda nao confirmado'}</small></span></div>)}</div>
         </section>
       )}

@@ -556,6 +556,17 @@ export default function HomePage() {
         </section>
       )}
 
+      {globalMotoboy && closedRoutes.length > 0 && (
+        <ClosedRoutesSection
+          key={`${selectedDateKey}:${globalMotoboy || 'all'}`}
+          visualScope={homeVisualScope}
+          routes={closedRoutes}
+          motoboys={motoboys}
+          motoboyFilter={selectedMotoboy?.name || null}
+          hideMotoboyActions={Boolean(globalMotoboy && isOwner)}
+        />
+      )}
+
       {hasOperationSummary ? (
       <section className="space-y-3">
         <div className="flex items-end justify-between gap-3 px-1">
@@ -691,7 +702,7 @@ export default function HomePage() {
         </section>
       )}
 
-      {closedRoutes.length > 0 && (
+      {!globalMotoboy && closedRoutes.length > 0 && (
         <ClosedRoutesSection
           key={`${selectedDateKey}:${globalMotoboy || 'all'}`}
           visualScope={homeVisualScope}
