@@ -85,13 +85,16 @@ const records=()=>[...dbRows.entries()].filter(([k])=>k.startsWith('integration_
   dbRows.set('deliveries/fresh',{...row('fresh'),site_completion_sync_pending:true});
   const repaired=await resolution.resolveTerminalSync('fresh',now);a.equal(repaired.status,'resolved');a.equal(row('fresh').site_completion_sync_pending,false);a.equal(calls,2,'recover existing exact ACK without sending');
   a.equal((await resolution.resolveTerminalSync('fresh',old)).status,'changed');
+  dbRows.set('deliveries/fresh',{...row('fresh'),site_completion_sync_pending:true});
+  const automaticRepair=await relay.drainReverseIntegrationEventIds([fresh.event_id],{respectBackoff:true,recoverTerminalObligation:true});a.equal(automaticRepair.alreadySent,1);a.equal(row('fresh').site_completion_sync_pending,false);a.equal(calls,2,'automatic recovery never replays an acknowledged terminal event');
   const dup=await relay.drainReverseIntegrationEventIds([fresh.event_id]);a.equal(dup.alreadySent,1);a.equal(calls,2);
   a.equal((await relay.drainReverseIntegrationEventIds([historical.event_id])).ok,true);
  }finally{global.fetch=original;}
  put('newer',{completed:true,completed_at:now,site_completion_sync_pending:true,operational_completion_source:'dfl_entregas'});
  const direct=await rec.reconcileReverseTrackingOutbox({tracking:true,recovery:false,analytics:false,deliveryId:'newer'});
  const terminal=direct.eventIds.find(x=>x.includes('delivery.completed'));
- const claim=await outbox.claimReverseOutboxByEventId({eventId:terminal,workerId:'test-newer',lockMs:60000});
+ a.equal((await outbox.claimReverseOutboxByEventId({eventId:terminal,workerId:'wrong-revision',lockMs:60000,expectedTerminal:{deliveryId:'newer',completedAt:old}})).kind,'not_claimed');
+ const claim=await outbox.claimReverseOutboxByEventId({eventId:terminal,workerId:'test-newer',lockMs:60000,expectedTerminal:{deliveryId:'newer',completedAt:now}});
  a.equal(claim.kind,'claimed');dbRows.set('deliveries/newer',{...row('newer'),completed_at:new Date().toISOString()});
  a.equal(await outbox.markReverseOutboxSent(claim.item.refId,claim.item),true);
  a.equal(row('newer').site_completion_sync_pending,true,'old ACK cannot clear new obligation');

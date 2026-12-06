@@ -182,6 +182,17 @@ export async function claimReverseOutboxBatch(input: {
   return claimed;
 }
 
+export function exactTerminalAck(event:Record<string,unknown>,id:string,delivery:Record<string,unknown>,eventId:string){
+ const p=event.payload as Record<string,unknown>|undefined;
+ return event.event_id===eventId && eventId.startsWith('evt-v1__delivery.completed__'+encodeURIComponent(id)+'__terminal-r18-') &&
+ event.status==='sent' && event.source_system==='dfl_entregas' && event.event_type==='delivery.completed' && event.entity_id===id &&
+ typeof event.processed_at==='string' && Number.isFinite(Date.parse(event.processed_at)) &&
+ p?.externalOrderSource==='dfl_site' && p.analyticsNativeDelivery!==true && p.deliveryId===id &&
+ p.externalOrderId===delivery.external_order_id && p.completedAt===delivery.completed_at &&
+ delivery.source_system==='dfl_site' && delivery.completed===true && delivery.site_completion_sync_pending===true &&
+ delivery.operational_completion_source!=='dfl_site' && !/cancel/i.test(String(delivery.site_order_status||''));
+}
+
 export async function claimReverseOutboxByEventId(input: {
   eventId: string;
   workerId: string;
@@ -189,6 +200,7 @@ export async function claimReverseOutboxByEventId(input: {
   allowFailedBeforeNextAttempt?: boolean;
   allowDeadLetter?: boolean;
   recoverTerminalObligation?: boolean;
+  expectedTerminal?: {deliveryId:string;completedAt:string};
 }): Promise<ReverseOutboxClaimResult> {
   const ref = adminDb
     .collection(COLLECTION)
@@ -207,6 +219,20 @@ export async function claimReverseOutboxByEventId(input: {
     const data = fresh.data()!;
     const now = Date.now();
 
+    // A sent terminal identity can have a stale local pending marker after a
+    // previous deployment. Repair only the exact durable ACK; do not send again.
+    if(input.recoverTerminalObligation===true&&data.status==='sent'&&data.event_type==='delivery.completed'&&typeof data.entity_id==='string'&&input.eventId.startsWith('evt-v1__delivery.completed__'+encodeURIComponent(data.entity_id)+'__terminal-r18-')){
+      const deliveryRef=adminDb.collection('deliveries').doc(data.entity_id);
+      const delivery=(await tx.get(deliveryRef)).data();
+      if(delivery&&exactTerminalAck(data,data.entity_id,delivery,input.eventId))tx.update(deliveryRef,{site_completion_sync_pending:false,site_completion_synced_at:data.processed_at,updated_at:new Date(now).toISOString()});
+      return {kind:'not_claimed',state:stateFrom(data)};
+    }
+    if(input.expectedTerminal){
+      const expected=input.expectedTerminal,p=data.payload as Record<string,unknown>|undefined;
+      if(data.source_system!=='dfl_entregas'||data.event_type!=='delivery.completed'||data.entity_id!==expected.deliveryId||p?.deliveryId!==expected.deliveryId||p.externalOrderSource!=='dfl_site'||p.analyticsNativeDelivery===true||p.completedAt!==expected.completedAt)return {kind:'not_claimed',state:stateFrom(data)};
+      const delivery=(await tx.get(adminDb.collection('deliveries').doc(expected.deliveryId))).data();
+      if(!delivery||delivery.source_system!=='dfl_site'||delivery.external_order_id!==p.externalOrderId||delivery.completed!==true||delivery.completed_at!==expected.completedAt||delivery.site_completion_sync_pending!==true||delivery.operational_completion_source==='dfl_site'||/cancel/i.test(String(delivery.site_order_status||'')))return {kind:'not_claimed',state:stateFrom(data)};
+    }
     // Only the automatic terminal lane may recover exhausted retries, and
     // only while the exact physical completion is still owed to Site.
     // Keep the existing manual dead-letter contract and a one-hour cooldown.

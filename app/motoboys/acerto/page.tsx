@@ -256,20 +256,20 @@ function Content(){
       );
     }
     if(data.totalVales>0){
-      lines.push('',`➖ *ABATIMENTOS: - R$ ${money(data.totalVales)}*`);
+      lines.push('',`🔴 *ABATIMENTOS: - R$ ${money(data.totalVales)}*`);
       const deductions=displayAdjustments.filter(item=>item.direction!=='addition');
       if (!deductions.length) lines.push('↳ Motivo indisponível no registro anterior.');
       else deductions.forEach(item=>lines.push(`↳ ${settlementAdjustmentText(adjustmentKindLabel(item),item.description)} · - R$ ${money(item.amount)}`));
     }
     if(data.totalAdditions>0){
-      lines.push('',`➕ *ACRÉSCIMOS: + R$ ${money(data.totalAdditions)}*`);
+      lines.push('',`🟢 *ACRÉSCIMOS: + R$ ${money(data.totalAdditions)}*`);
       const additions=displayAdjustments.filter(item=>item.direction==='addition');
       if (!additions.length) lines.push('↳ Motivo indisponível no registro anterior.');
       else additions.forEach(item=>lines.push(`↳ ${settlementAdjustmentText(adjustmentKindLabel(item),item.description)} · + R$ ${money(item.amount)}`));
     }
     lines.push(
       '',
-      `*Diária líquida: R$ ${money(data.liquidFee)}*`,
+      `🟢 *Diária líquida: R$ ${money(data.liquidFee)}*`,
       '',
       `💵 *DINHEIRO DAS ENTREGAS*`,
       `💵 Recebido dos clientes: *R$ ${money(data.cashInHand)}*`,
@@ -280,8 +280,7 @@ function Content(){
       data.retainedCash>0 ? `↳ Com o motoboy: *R$ ${money(data.retainedCash)}*` : `↳ Sem dinheiro retido no cálculo`,
       '',
       '──────────────────',
-      `🏪 *RESULTADO DO ACERTO*`,
-      `*R$ ${money(data.balance)} · ${settlementTitle}*`,
+      `🏪 *CONFERÊNCIA FINAL*`,
       settlementEquation,
       settlementExplanation
     );
@@ -414,30 +413,30 @@ function Content(){
     label('ACERTO DO MOTOBOY',190,148,'900 41px Arial','#f8fafc',820);
     label(motoboy.name,64,238,'900 50px Arial','#f8fafc',700);
     label(fromKey(date).toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'}),65,283,'600 25px Arial','#94a3b8',860);
-    round(48,321,984,157,27,'#10282b','#1c4141');
-    const metric=(x:number,head:string,value:string)=>{label(head,x,369,'800 23px Arial','#94a3b8',280);label(value,x,427,'900 41px Arial','#f8fafc',280);};
-    metric(78,'PEDIDOS',String(data.orderCount));if(data.physicalDeliveryCount!==data.orderCount)metric(393,'VISITAS',String(data.physicalDeliveryCount));metric(data.physicalDeliveryCount!==data.orderCount?697:570,'ROTAS',String(data.completedRoutes));
-    round(48,505,984,355,30,'#171b20','#2c3339');
-    label('COMPOSIÇÃO DA DIÁRIA',80,565,'900 28px Arial','#d4d4d8',900);
-    const financeRow=(name:string,value:string,y:number,color='#f8fafc')=>{
-      label(name,82,y,'700 28px Arial','#a3abb4',570);
-      ctx.textAlign='right';ctx.font='900 31px Arial';ctx.fillStyle=color;ctx.fillText(value,995,y);ctx.textAlign='left';
-    };
-    financeRow('Valor da diária',`R$ ${money(data.fee.amount)}`,632);
-    financeRow('Acréscimos',`+ R$ ${money(data.totalAdditions)}`,706,'#34d399');
-    financeRow('Abatimentos',`− R$ ${money(data.totalVales)}`,780,'#fb7185');
-    ctx.fillStyle='#343b42';ctx.fillRect(81,815,913,2);
-    label('DIÁRIA LÍQUIDA',82,846,'900 24px Arial','#d4d4d8',550);
-    ctx.textAlign='right';ctx.font='900 36px Arial';ctx.fillStyle='#6ee7b7';ctx.fillText(`R$ ${money(data.liquidFee)}`,994,851);ctx.textAlign='left';
-    round(48,884,984,211,30,'#102229','#234148');
-    label('DINHEIRO RECEBIDO DOS CLIENTES',80,933,'900 26px Arial','#7dd3fc',900);
-    financeRow('Recebido pelo motoboy',`R$ ${money(data.cashInHand)}`,995);
-    financeRow('Devolvido à loja',`R$ ${money(data.cashHandedOverAmount)}`,1053,'#6ee7b7');
-    round(48,1117,984,204,33,data.settlementDirection==='store_credit'?'#9f1239':data.settlementDirection==='settled'?'#243641':'#065f46');
+    // Resultado primeiro: hierarquia visual uniforme, valores preservados.
+    round(48,321,984,204,30,data.settlementDirection==='store_credit'?'#831843':data.settlementDirection==='settled'?'#243641':'#065f46');
     const direction=data.settlementDirection==='store_credit'?'MOTOBOY DEVOLVE À LOJA':data.settlementDirection==='settled'?'ACERTO QUITADO':'LOJA PAGA AO MOTOBOY';
-    label(direction,80,1164,'900 28px Arial','#f8fafc',910);
-    label(`R$ ${money(data.balance)}`,80,1238,'900 65px Arial','#ffffff',850);
-    label(data.retainedCash>0?`Ainda com o motoboy: R$ ${money(data.retainedCash)}`:'Dinheiro da rota conferido no caixa',80,1290,'700 23px Arial','#e2e8f0',910);
+    label(direction,80,369,'900 28px Arial','#f8fafc',910);
+    label(`R$ ${money(data.balance)}`,80,443,'900 65px Arial','#ffffff',850);
+    label(existing?'ACERTO REGISTRADO':'PRÉVIA · AGUARDANDO CONFERÊNCIA',80,492,'700 22px Arial','#e2e8f0',910);
+    round(48,547,984,122,24,'#10282b','#1c4141');
+    const metric=(x:number,head:string,value:string)=>{label(head,x,583,'800 21px Arial','#94a3b8',280);label(value,x,632,'900 37px Arial','#f8fafc',280);};
+    metric(78,'PEDIDOS',String(data.orderCount));if(data.physicalDeliveryCount!==data.orderCount)metric(393,'VISITAS',String(data.physicalDeliveryCount));metric(data.physicalDeliveryCount!==data.orderCount?697:570,'ROTAS',String(data.completedRoutes));
+    round(48,690,984,309,27,'#171b20','#2c3339');
+    label('COMPOSIÇÃO DA DIÁRIA',80,740,'900 27px Arial','#d4d4d8',900);
+    const financeRow=(name:string,value:string,y:number,color='#f8fafc')=>{
+      label(name,82,y,'700 25px Arial','#c1c7ce',570);
+      ctx.textAlign='right';ctx.font='900 28px Arial';ctx.fillStyle=color;ctx.fillText(value,995,y);ctx.textAlign='left';
+    };
+    financeRow('Valor da diária',`R$ ${money(data.fee.amount)}`,793);
+    financeRow('Acréscimos',`+ R$ ${money(data.totalAdditions)}`,851,'#34d399');
+    financeRow('Abatimentos',`− R$ ${money(data.totalVales)}`,909,'#fb7185');
+    ctx.fillStyle='#343b42';ctx.fillRect(81,934,913,2);
+    financeRow('DIÁRIA LÍQUIDA',`R$ ${money(data.liquidFee)}`,975,'#6ee7b7');
+    round(48,1020,984,301,27,'#102229','#234148');
+    label('CONFERÊNCIA DO DINHEIRO',80,1067,'900 26px Arial','#7dd3fc',900);
+    const cashRows=[{label:'Recebido dos clientes',value:data.cashInHand,color:'#7dd3fc'},...(data.cashChange>0?[{label:'Troco cadastrado',value:data.cashChange,color:'#fbbf24'}]:[]),{label:'Líquido em espécie',value:data.cashCollected,color:'#f8fafc'},{label:'Devolvido à loja',value:data.cashHandedOverAmount,color:'#6ee7b7'},...(data.retainedCash>0?[{label:'Retido pelo motoboy',value:data.retainedCash,color:'#fbbf24'}]:[])];
+    cashRows.forEach((row,index)=>financeRow(row.label,`R$ ${money(row.value)}`,1114+index*43,row.color));
 
     // R286: a imagem detalhada mantém todos os ajustes e rotas até o limite de memória.
     if(exportPolicy.detailed){
@@ -532,7 +531,7 @@ function Content(){
     <button type="button" aria-expanded={showAdjustmentForm} onClick={()=>setShowAdjustmentForm(value=>!value)} disabled={Boolean(existing)} className="flex min-h-12 w-full items-center justify-between rounded-2xl border border-amber-500/20 bg-amber-500/[.04] px-4 py-3 text-left text-xs font-black text-amber-200 disabled:opacity-50"><span className="flex items-center gap-2"><Plus size={16}/> {showAdjustmentForm ? 'Recolher novo ajuste' : 'Adicionar acréscimo ou abatimento'}</span><ChevronRight size={16} className={showAdjustmentForm?'rotate-90 transition-transform':'transition-transform'}/></button>
     {showAdjustmentForm && <section className="rounded-[22px] border border-zinc-800 bg-zinc-900/35 p-4"><p className="text-[10px] font-black uppercase tracking-wider text-zinc-400">Novo ajuste</p><p className="mt-1 text-[10px] text-zinc-600">Digite o motivo; ele fica sincronizado e entra uma única vez no fechamento.</p><div className="mt-3 grid grid-cols-2 gap-2"><button type="button" aria-pressed={adjustmentDirection==='deduction'} disabled={adjustmentBusy||Boolean(existing)} onClick={()=>setAdjustmentDirection('deduction')} className={`h-11 rounded-xl border text-xs font-black ${adjustmentDirection==='deduction'?'border-red-500/35 bg-red-500/10 text-red-300':'border-zinc-800 text-zinc-500'}`}>− Abatimento</button><button type="button" aria-pressed={adjustmentDirection==='addition'} disabled={adjustmentBusy||Boolean(existing)} onClick={()=>setAdjustmentDirection('addition')} className={`h-11 rounded-xl border text-xs font-black ${adjustmentDirection==='addition'?'border-emerald-500/35 bg-emerald-500/10 text-emerald-300':'border-zinc-800 text-zinc-500'}`}>+ Acréscimo</button></div><div className="mt-3 grid grid-cols-[minmax(0,1fr)_92px_48px] gap-2"><input aria-label="Motivo do ajuste" disabled={adjustmentBusy||Boolean(existing)} value={adjustmentDescription} onChange={e=>setAdjustmentDescription(e.target.value)} maxLength={60} placeholder="Motivo: lanche, combustível..." className="input"/><input aria-label="Valor do ajuste" disabled={adjustmentBusy||Boolean(existing)} value={adjustmentValue} onChange={e=>setAdjustmentValue(normalizeMoneyDraft(e.target.value))} inputMode="numeric" placeholder="0,00" className="input text-right font-black"/><button disabled={Boolean(existing)||adjustmentBusy} onClick={addAdjustment} aria-label={adjustmentBusy?"Salvando ajuste":"Adicionar ajuste"} aria-busy={adjustmentBusy} className="flex h-12 items-center justify-center rounded-xl bg-amber-400 text-zinc-950 disabled:opacity-40">{adjustmentBusy?<span className="text-[10px] font-black">...</span>:<Plus size={18}/>}</button></div><p role="status" className="mt-2 text-[10px] text-zinc-500">{adjustmentBusy?"Salvando ajuste no sistema…":"Informe o motivo e o valor antes de adicionar."}</p></section>}
 
-    <section className="rounded-[22px] border border-zinc-800 bg-zinc-900/35 p-4"><div className="flex items-center gap-2"><Banknote size={16} className="text-emerald-400"/><p className="text-sm font-black">Como fechar o caixa?</p></div><p className="mt-1 text-[10px] leading-relaxed text-zinc-500">Clientes entregaram R$ {money(data.cashInHand)}. Tirando R$ {money(data.cashChange)} de troco bancado pela loja, as vendas líquidas são R$ {money(data.cashCollected)}.</p><div className="mt-3 grid gap-2"><button type="button" aria-pressed={settlementStrategy==='separate'} disabled={saving||Boolean(existing)} onClick={()=>setSettlementStrategy('separate')} className={`rounded-2xl border p-3 text-left ${settlementStrategy==='separate'?'border-emerald-500/40 bg-emerald-500/10':'border-zinc-800'}`}><span className="block text-xs font-black">Caixa separado</span><span className="mt-1 block text-[9px] text-zinc-500">Devolve R$ {money(data.cashInHand)} e a diária é paga à parte.</span></button><button type="button" aria-pressed={settlementStrategy==='offset'} disabled={saving||Boolean(existing)} onClick={()=>setSettlementStrategy('offset')} className={`rounded-2xl border p-3 text-left ${settlementStrategy==='offset'?'border-sky-500/40 bg-sky-500/10':'border-zinc-800'}`}><span className="block text-xs font-black">Compensar diária nas vendas</span><span className="mt-1 block text-[9px] text-zinc-500">Retém no máximo R$ {money(data.cashCollected)} das vendas; dinheiro do troco nunca entra na diária.</span></button><button type="button" aria-pressed={settlementStrategy==='manual'} disabled={saving||Boolean(existing)} onClick={()=>setSettlementStrategy('manual')} className={`rounded-2xl border p-3 text-left ${settlementStrategy==='manual'?'border-amber-500/40 bg-amber-500/10':'border-zinc-800'}`}><span className="block text-xs font-black">Conferência manual</span><span className="mt-1 block text-[9px] text-zinc-500">Use somente quando o valor físico devolvido for diferente.</span></button></div>{settlementStrategy==='manual'&&<><div className="mt-3 grid grid-cols-3 gap-2">{([['all','Tudo'],['partial','Informar'],['none','Nada']] as const).map(([value,label])=><button key={value} type="button" aria-pressed={cashMode===value} disabled={saving||Boolean(existing)} onClick={()=>{setCashMode(value);if(value==='partial'&&!cashHandedDraft)setCashHandedDraft(moneyValueToDraft(data.cashInHand))}} className={`min-h-11 rounded-xl border px-2 text-[10px] font-black ${cashMode===value?'border-amber-500/35 bg-amber-500/10 text-amber-200':'border-zinc-800 text-zinc-600'}`}>{label}</button>)}</div>{cashMode==='partial'&&<label className="mt-3 block text-[10px] font-bold text-zinc-500">Quanto voltou fisicamente para a loja?<input value={cashHandedDraft} disabled={saving||Boolean(existing)} onChange={e=>setCashHandedDraft(normalizeMoneyDraft(e.target.value))} inputMode="numeric" className="input mt-2 w-full text-right text-sm font-black text-zinc-100" placeholder="0,00"/></label>}</>}<div className="mt-3 grid grid-cols-2 gap-2 rounded-2xl bg-zinc-950/60 p-3"><Line label="Voltou para a loja" value={`R$ ${money(data.cashHandedOverAmount)}`}/><Line label="Retido pelo motoboy" value={`R$ ${money(data.retainedCash)}`}/></div><p className="mt-2 text-[10px] font-bold leading-relaxed text-sky-300">{settlementEquation}</p><p className="mt-2 text-[9px] leading-relaxed text-zinc-600">Pix enviado ao motoboy deve ser lançado como Adiantamento.</p></section>
+    <section className="rounded-[22px] border border-zinc-800 bg-zinc-900/35 p-4"><div className="flex items-center gap-2"><Banknote size={16} className="text-emerald-400"/><p className="text-sm font-black">Como fechar o caixa?</p></div><p className="mt-1 text-[10px] leading-relaxed text-zinc-500">Clientes entregaram R$ {money(data.cashInHand)}. Tirando R$ {money(data.cashChange)} de troco bancado pela loja, as vendas líquidas são R$ {money(data.cashCollected)}.</p><div className="mt-3 grid gap-2"><button type="button" aria-pressed={settlementStrategy==='separate'} disabled={saving||Boolean(existing)} onClick={()=>setSettlementStrategy('separate')} className={`rounded-2xl border p-3 text-left ${settlementStrategy==='separate'?'border-emerald-500/40 bg-emerald-500/10':'border-zinc-800'}`}><span className="block text-xs font-black">Caixa separado</span><span className="mt-1 block text-[9px] text-zinc-500">Devolve R$ {money(data.cashInHand)} e a diária é paga à parte.</span></button><button type="button" aria-pressed={settlementStrategy==='offset'} disabled={saving||Boolean(existing)} onClick={()=>setSettlementStrategy('offset')} className={`rounded-2xl border p-3 text-left ${settlementStrategy==='offset'?'border-sky-500/40 bg-sky-500/10':'border-zinc-800'}`}><span className="block text-xs font-black">Compensar diária nas vendas</span><span className="mt-1 block text-[9px] text-zinc-500">Retém no máximo R$ {money(data.cashCollected)} das vendas; dinheiro do troco nunca entra na diária.</span></button><button type="button" aria-pressed={settlementStrategy==='manual'} disabled={saving||Boolean(existing)} onClick={()=>setSettlementStrategy('manual')} className={`rounded-2xl border p-3 text-left ${settlementStrategy==='manual'?'border-amber-500/40 bg-amber-500/10':'border-zinc-800'}`}><span className="block text-xs font-black">Conferência manual</span><span className="mt-1 block text-[9px] text-zinc-500">Use somente quando o valor físico devolvido for diferente.</span></button></div>{settlementStrategy==='manual'&&<><div className="mt-3 grid grid-cols-3 gap-2">{([['all','Tudo'],['partial','Informar'],['none','Nada']] as const).map(([value,label])=><button key={value} type="button" aria-pressed={cashMode===value} disabled={saving||Boolean(existing)} onClick={()=>{setCashMode(value);if(value==='partial'&&!cashHandedDraft)setCashHandedDraft(moneyValueToDraft(data.cashInHand))}} className={`min-h-11 rounded-xl border px-2 text-[10px] font-black ${cashMode===value?'border-amber-500/35 bg-amber-500/10 text-amber-200':'border-zinc-800 text-zinc-600'}`}>{label}</button>)}</div>{cashMode==='partial'&&<label className="mt-3 block text-[10px] font-bold text-zinc-500">Quanto voltou fisicamente para a loja?<input value={cashHandedDraft} disabled={saving||Boolean(existing)} onChange={e=>setCashHandedDraft(normalizeMoneyDraft(e.target.value))} inputMode="numeric" className="input mt-2 w-full text-right text-sm font-black text-zinc-100" placeholder="0,00"/></label>}</>}<div className="mt-3 grid grid-cols-2 gap-2 rounded-2xl bg-zinc-950/60 p-3"><Line label="Voltou para a loja" value={`R$ ${money(data.cashHandedOverAmount)}`}/><Line label="Retido pelo motoboy" value={`R$ ${money(data.retainedCash)}`}/></div><p className="mt-2 text-[10px] font-bold leading-relaxed text-sky-300">{settlementEquation}</p><p className="mt-2 text-[11px] leading-relaxed text-zinc-400">Pix enviado ao motoboy deve ser lançado como Adiantamento.</p></section>
 
     <section className={`rounded-[22px] border p-4 shadow-[0_12px_32px_rgba(0,0,0,.15)] ${data.settlementDirection==='store_credit'?'border-amber-400/40 bg-amber-500':'border-emerald-400/40 bg-emerald-500'}`}><div className="flex items-center justify-between text-zinc-950"><p className="text-[10px] font-black uppercase tracking-wider">Resultado do acerto</p>{data.settlementDirection==='store_credit'?<ArrowDownLeft/>:<ArrowUpRight/>}</div><p className="mt-1 break-words text-[clamp(1.65rem,8vw,2.25rem)] font-black tabular-nums text-zinc-950">R$ {money(data.balance)}</p><p className="mt-1 text-xs font-black uppercase text-zinc-900">{settlementTitle}</p><p className="mt-2 max-w-[32rem] text-[11px] font-bold leading-relaxed text-zinc-900/80">{settlementExplanation}</p></section>
 

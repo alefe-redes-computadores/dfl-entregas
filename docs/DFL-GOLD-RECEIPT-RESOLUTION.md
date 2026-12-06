@@ -86,3 +86,6 @@
 
 ## Checkpoint 2 — consistência de navegação e comprovante
 Cabeçalho compartilhado com título, subtítulo, cor semântica, ação e retorno preservado em Clientes, Estoque, Compras, Despesas, Preferências, Comunicação, Notificações e Relatórios. Clientes apresenta o título antes do atalho de inteligência. Fornecedores, Equipe e Motoboys já usam PageHeader. Compartilhamento Android oferece arquivo único por vez, texto único copiável, paginação limitada a 4096 px; consulta direta do pedido resolve cache de ACK antigo. Sem aprovação física implícita.
+
+## Checkpoint 3 — fechamento visual e terminal
+Resultado no topo dos comprovantes, conferência explícita de dinheiro bruto/troco/líquido/devolução/retenção, cores semânticas, indicação real de prévia/registro, sem legenda divergente. Worker recupera ACK terminal já enviado sem reenviar, transação de claim valida identidade e revisão no retry dirigido, proteção de merge de cache inclui os campos de sincronização. Teste R18 exerce a implementação real com ACK válido, rejeitado, obsoleto e reparo automático; Chromium captura os onze destinos de gestão em 320/390 px. Compartilhamento físico continua sujeito à homologação.

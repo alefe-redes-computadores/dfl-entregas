@@ -12,12 +12,14 @@ export function operationalDeliverySignature(value: {
   value?: number; customer_charge?: number; address_string?: string;
   maps_link?: string; payment_method?: string; is_urgent?: boolean;
   stop_group_id?: string; delivery_attempts?: unknown[];
+  site_completion_sync_pending?:boolean;site_completion_synced_at?:string;
 }): string {
   return JSON.stringify([
     value.updated_at, value.route_id, value.order_index, value.completed,
     value.confirmation_code, value.is_paid, value.value, value.customer_charge,
     value.address_string, value.maps_link, value.payment_method,
     value.is_urgent, value.stop_group_id, value.delivery_attempts,
+    value.site_completion_sync_pending,value.site_completion_synced_at,
   ]);
 }
 

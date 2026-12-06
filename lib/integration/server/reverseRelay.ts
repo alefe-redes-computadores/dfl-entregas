@@ -118,7 +118,7 @@ export async function drainReverseIntegrationOutbox() {
  */
 export async function drainReverseIntegrationEventIds(
   eventIds: string[],
-  options?: { allowDeadLetter?: boolean; respectBackoff?: boolean; recoverTerminalObligation?: boolean },
+  options?: { allowDeadLetter?: boolean; respectBackoff?: boolean; recoverTerminalObligation?: boolean; expectedTerminal?: {deliveryId:string;completedAt:string} },
 ) {
   const config = assertReverseRelayConfigured();
   const workerId = `reverse-fastlane-${randomUUID()}`;
@@ -155,6 +155,7 @@ export async function drainReverseIntegrationEventIds(
       allowFailedBeforeNextAttempt: options?.respectBackoff !== true,
       allowDeadLetter: options?.allowDeadLetter === true,
       recoverTerminalObligation: options?.recoverTerminalObligation === true,
+      ...(options?.expectedTerminal?{expectedTerminal:options.expectedTerminal}:{}),
     });
 
     if (claim.kind === 'not_claimed') {
