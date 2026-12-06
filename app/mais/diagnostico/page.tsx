@@ -1,4 +1,5 @@
 'use client';
+import { confirmOperationalAction } from '@/lib/operation/operational-confirmation';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -261,8 +262,8 @@ export default function OperationalDiagnosticsPage() {
         <h2 className="text-sm font-bold text-zinc-100">Confirmacões de operações neste aparelho</h2>
         <p className="mt-1 text-xs text-zinc-400">{writeHealth.pending} aguardando · {writeHealth.unverified} não verificadas após reinício · {writeHealth.failed} falhas · {writeHealth.confirmed} confirmadas.</p>
         <p className="mt-2 text-[11px] text-zinc-500">Somente metadados locais: sem cliente, valor ou número de pedido. Não é fila de reenvio. Uma operação não verificada precisa ser conferida no histórico antes de repetir.</p>
-        {writeHealth.unverified > 0 && <button type="button" className="mt-3 rounded-lg border border-amber-500/30 px-3 py-2 text-xs font-semibold text-amber-200" onClick={() => {
-          if (!user?.uid || !window.confirm('Você já conferiu essas operações no histórico? Este botão apenas reconhece os avisos; não envia nem altera pedidos no servidor.')) return;
+        {writeHealth.unverified > 0 && <button type="button" className="mt-3 rounded-lg border border-amber-500/30 px-3 py-2 text-xs font-semibold text-amber-200" onClick={async () => {
+          if (!user?.uid || !(await confirmOperationalAction({title:'Reconhecer avisos?',description:'Confirme que já conferiu essas operações no histórico. Este botão apenas reconhece os avisos; não envia nem altera pedidos no servidor.',confirmLabel:'Reconhecer avisos'}))) return;
           acknowledgeUnverifiedWrites(user.uid);
           setWriteReceipts(readWriteJournal(user.uid));
         }}>Já conferi os registros no servidor</button>}

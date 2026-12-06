@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, ChevronDown, ClipboardCheck, Save, Search, SkipForward, X } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/operational-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { TeamMemberPicker } from '@/components/team/TeamMemberPicker';
 import { PremiumChoicePicker } from '@/components/ui/PremiumChoicePicker';

@@ -92,6 +92,12 @@ try{
   await page.goto(base+'/',{waitUntil:'domcontentloaded',timeout:120000});
   const commercial=page.getByRole('heading',{name:'Pedidos na loja'}).locator('xpath=ancestor::section[1]');
   await commercial.getByText('1 iFood',{exact:true}).waitFor();
+  const calendarTrigger=page.getByRole('button',{name:/toque para escolher a data/i});
+  await calendarTrigger.click();
+  const calendar=page.getByRole('dialog',{name:'Calendário operacional'});
+  await calendar.getByRole('button',{name:'Hoje',exact:true}).click();
+  await calendar.waitFor({state:'hidden'});
+  assert.equal(await page.getByRole('button',{name:/toque para escolher a data/i}).count(),1,'operational calendar retains direct selection');
   await commercial.getByText('1 99Food',{exact:true}).waitFor();
   await commercial.getByText('1 Keeta',{exact:true}).waitFor();
   await commercial.getByText('Cliente iFood',{exact:true}).waitFor();
@@ -229,6 +235,28 @@ try{
   await page.goto(base+'/abastecimentos/novo',{waitUntil:'domcontentloaded',timeout:120000});
   try {
     await page.getByRole('heading',{name:'Nova compra'}).waitFor();
+    // GOLD temporal: real selector, exact minutes, cancel and re-open without stale state.
+    const temporalTrigger=page.getByRole('button',{name:'Selecionar data e hora da compra'});
+    await temporalTrigger.waitFor();
+    const previousTemporal=await temporalTrigger.innerText();
+    await temporalTrigger.click();
+    const temporal=page.getByRole('dialog',{name:'Quando aconteceu a compra?'});
+    await temporal.getByRole('button',{name:'Hora 07',exact:true}).click();
+    await temporal.getByRole('button',{name:'Minuto 37',exact:true}).click();
+    await temporal.getByRole('button',{name:'Fechar',exact:true}).click();
+    await temporal.waitFor({state:'hidden'});
+    assert.equal(await temporalTrigger.innerText(),previousTemporal,'cancel preserves purchase timestamp');
+    await temporalTrigger.click();
+    await temporal.getByRole('button',{name:'Hora 07',exact:true}).click();
+    await temporal.getByRole('button',{name:'Minuto 37',exact:true}).click();
+    await page.screenshot({path:path.join(artifacts,'gold-temporal-purchase-'+width+'.png')});
+    await temporal.getByRole('button',{name:'Confirmar data e horário',exact:true}).click();
+    await temporal.waitFor({state:'hidden'});
+    assert.match(await temporalTrigger.innerText(),/07:37/,'exact minute preserved');
+    await temporalTrigger.click();
+    assert.equal(await temporal.getByRole('button',{name:'Minuto 37',exact:true}).getAttribute('aria-pressed'),'true');
+    await page.keyboard.press('Escape');
+    await temporal.waitFor({state:'hidden'});
     const buyerPicker=page.getByRole('button',{name:/Não informado.*Vínculo com a equipe/});
     await buyerPicker.waitFor();
     await buyerPicker.click();
@@ -745,6 +773,26 @@ try{
     await exportPage.screenshot({path:path.join(artifacts,'settlement-export-ui-'+width+'.png'),fullPage:true});
     console.log('R85_EXPORT_PASS width='+width+' summary=1 detailed=1 all_35_orders_rendered=true');
   }finally{await exportPage.close();}
+  // Actual masked field and picker share one value and a single focus boundary.
+  const temporalPage=await ctx.newPage();
+  try{
+    await temporalPage.goto(base+'/despesas/novo',{waitUntil:'domcontentloaded',timeout:120000});
+    const timeInput=temporalPage.getByRole('textbox',{name:'Quando · hora',exact:true});
+    await timeInput.waitFor();
+    await timeInput.fill('1431');
+    assert.equal(await timeInput.inputValue(),'14:31');
+    await temporalPage.getByRole('button',{name:'Escolher horário · Quando',exact:true}).click();
+    const dialog=temporalPage.getByRole('dialog',{name:'Quando',exact:true});
+    await dialog.getByRole('button',{name:'Hora 19',exact:true}).click();
+    await dialog.getByRole('button',{name:'Minuto 58',exact:true}).click();
+    await dialog.getByRole('button',{name:'Confirmar horário',exact:true}).click();
+    await dialog.waitFor({state:'hidden'});
+    assert.equal(await timeInput.inputValue(),'19:58');
+    await timeInput.focus();
+    assert.equal(await timeInput.evaluate(el=>getComputedStyle(el).outlineStyle),'none','no inner focus rectangle');
+    await temporalPage.screenshot({path:path.join(artifacts,'gold-temporal-expense-'+width+'.png')});
+    assert(await temporalPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'temporal field has no horizontal overflow');
+  }finally{await temporalPage.close();}
   // Visual inventory: all primary management destinations use the same shell.
   for(const [route,title] of [['/clientes','Clientes'],['/motoboys','Equipe de motoboys'],['/equipe','Equipe'],['/estoque','Estoque'],['/estoque/fornecedores','Fornecedores'],['/abastecimentos','Compras'],['/despesas','Despesas'],['/mais/preferencias','Preferências'],['/mais/comunicacao','Comunicação e avisos'],['/mais/notificacoes','Notificações'],['/relatorios','Relatórios']]){
     const auditPage=await ctx.newPage();try{await auditPage.goto(base+route,{waitUntil:'domcontentloaded',timeout:120000});await auditPage.getByRole('heading',{name:title,exact:true}).first().waitFor({timeout:30000});assert(await auditPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no horizontal overflow: '+route);await auditPage.screenshot({path:path.join(artifacts,'gold-consistency-'+width+'-'+route.replaceAll('/','-')+'.png'),fullPage:true});console.log('GOLD_PAGE_AUDIT '+width+' '+route);}finally{await auditPage.close();}

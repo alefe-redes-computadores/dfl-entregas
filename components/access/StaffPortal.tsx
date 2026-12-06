@@ -153,7 +153,7 @@ export function StaffPortal({ uid }: { uid: string }) {
         <button type="button" aria-label="Sair da conta" onClick={signOut} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-zinc-800 bg-zinc-900 text-zinc-400"><LogOut size={18}/></button>
       </div>
     </header>
-    <main className="mx-auto max-w-lg space-y-4 px-4 pb-28 pt-5">
+    <main className="mx-auto max-w-lg space-y-4 px-4 pb-[calc(var(--dfl-safe-bottom)+1.5rem)] pt-5">
       <div className="flex flex-wrap gap-2">{allowed.map((area) => {const Icon=iconMap[area];return <button type="button" key={area} onClick={()=>{setPendingOperation(null);setSection(area);}} aria-pressed={section===area} className={`flex items-center gap-1.5 rounded-xl border px-3 py-2.5 text-[11px] font-black ${section === area ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-400' : 'border-zinc-800 bg-zinc-900/60 text-zinc-400'}`}><Icon size={15}/>{STAFF_SECTION_LABEL[area]}</button>;})}</div>
       <div className="flex items-center justify-between"><div><p className={`text-[10px] font-black uppercase tracking-widest ${colorMap[section]}`}>Minha área</p><h2 className="mt-1 font-heading text-xl font-black">{STAFF_SECTION_LABEL[section]}</h2></div><button type="button" disabled={loading} onClick={()=>setRefreshId((v)=>v+1)} aria-label="Atualizar dados" className="grid h-10 w-10 place-items-center rounded-xl border border-zinc-800 text-zinc-400 disabled:opacity-40"><RefreshCw size={17}/></button></div>
       {sectionLoading && <p className="py-8 text-center text-sm text-zinc-500">Consultando dados autorizados...</p>}

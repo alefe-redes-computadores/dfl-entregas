@@ -233,7 +233,7 @@ nav[data-dfl-bottom-nav] {
    ========================================================== */
 @layer components {
   .dfl-v26-shell {
-    @apply mx-auto w-full max-w-3xl space-y-4 px-3 pb-28 pt-3 sm:px-4;
+    @apply mx-auto w-full max-w-3xl space-y-4 px-3 pt-3 sm:px-4;
   }
 
   .dfl-v26-hero {
@@ -364,7 +364,9 @@ nav[data-dfl-bottom-nav] {
 
 /* DFL V24.5 — TOAST ANDROID: CSS É A AUTORIDADE FINAL */
 html[data-dfl-platform="android"] [data-sonner-toaster].dfl-toaster[data-y-position="top"] {
+  /* Fallback nativo V24.5; max() protege também dispositivos com inset maior. */
   top: calc(var(--dfl-native-statusbar-fallback, 48px) + 10px) !important;
+  top: calc(max(var(--dfl-safe-top), var(--dfl-native-statusbar-fallback, 48px)) + 10px) !important;
 }
 html[data-dfl-platform="android"] [data-sonner-toaster].dfl-toaster[data-y-position="top"] [data-sonner-toast] {
   margin-top: 0 !important;
@@ -526,3 +528,25 @@ html[data-dfl-keyboard=open] :is(input,textarea,[contenteditable=true]){scroll-m
 
 .dfl-confirm-overlay{padding-bottom:max(12px,var(--dfl-safe-bottom));}
 html[data-dfl-keyboard=open] .dfl-confirm-overlay{bottom:var(--dfl-keyboard-occlusion,0px);}
+
+/* GOLD temporal and viewport: only the app shell reserves bottom navigation. */
+.dfl-main > :is(.pb-28,.pb-32,.pb-24,.pb-20,.pb-10),
+.dfl-main > :is(div,main,section) > form:is(.pb-28,.pb-32,.pb-24,.pb-20){padding-bottom:0;}
+.dfl-main > main.min-h-dvh{min-height:0;}
+.dfl-temporal-field input:focus-visible{outline:none;outline-offset:0;box-shadow:none;}
+.dfl-temporal-field:focus-within{border-color:rgba(251,191,36,.7);box-shadow:0 0 0 2px rgba(251,191,36,.18);}
+.dfl-temporal-overlay{padding-bottom:max(12px,var(--dfl-safe-bottom));padding-top:max(12px,var(--dfl-safe-top),var(--dfl-native-statusbar-fallback));}
+.dfl-temporal-sheet{max-height:calc(100dvh - max(12px,var(--dfl-safe-bottom)) - max(12px,var(--dfl-safe-top),var(--dfl-native-statusbar-fallback)));}
+html[data-dfl-keyboard=open] .dfl-temporal-overlay{bottom:var(--dfl-keyboard-occlusion,0px);}
+html[data-dfl-keyboard=open] .dfl-temporal-sheet{max-height:100%;}
+.dfl-toast [data-title]{font-size:13px;line-height:1.35;}
+.dfl-toast [data-description]{font-size:11px!important;line-height:1.45;}
+.dfl-toast[data-type=success]{border-left:3px solid #34d399!important;}
+.dfl-toast[data-type=error]{border-left:3px solid #fb7185!important;}
+.dfl-toast[data-type=warning]{border-left:3px solid #fbbf24!important;}
+.dfl-toast[data-type=info]{border-left:3px solid #38bdf8!important;}
+/* The toaster owns its top offset; individual Android toasts must not repeat it. */
+html[data-dfl-platform="android"] [data-sonner-toaster].dfl-toaster[data-y-position="top"] [data-sonner-toast]{top:0!important;}
+
+.dfl-temporal-time{width:8.5rem;max-width:100%;}
+@media(max-width:359px){.dfl-temporal-time{width:7.5rem;}.dfl-temporal-time input{font-size:13px;}}

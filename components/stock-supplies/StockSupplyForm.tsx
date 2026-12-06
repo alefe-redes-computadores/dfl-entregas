@@ -747,13 +747,13 @@ export function StockSupplyForm({
       {draftRestoredAt && <div className="flex items-center gap-2 rounded-2xl border border-sky-500/20 bg-sky-500/[.05] px-3.5 py-3 text-[10px] font-bold text-sky-300"><Clock3 size={15}/><span>Rascunho recuperado · salvo automaticamente {new Date(draftRestoredAt).toLocaleString('pt-BR')}</span></div>}
 
       <div id="purchase-date">
-        <label className="text-xs font-bold text-zinc-400">
-          Data e hora*
+        <div className="space-y-1.5 text-xs font-bold text-zinc-400">
+          <p>Data e hora*</p>
           <PurchaseDateTimePicker
             value={occurredAt}
             onChange={setOccurredAt}
           />
-        </label>
+        </div>
         {attempted && !occurredAt && (
           <ErrorText>Informe a data e a hora da compra.</ErrorText>
         )}
