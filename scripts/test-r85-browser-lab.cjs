@@ -41,7 +41,7 @@ export function AuthGuard({children}:{children:React.ReactNode}){
      routes:[{id:'export-route',name:'Rota Exportação',status:'fechada',motoboy_id:'export-driver',motoboy_name:'Motoboy Exportação',created_at:now,operational_date:day,started_at:new Date(Date.parse(now)-600000).toISOString(),end_time:now,change_money:0}] as any,
      deliveries:Array.from({length:35},(_,i)=>({...delivery('EX'+String(i+1).padStart(6,'0'),'loja','delivery','Teste '+String(i+1).padStart(2,'0'),true),route_id:'export-route',customer_id:'export-customer-'+i,address_string:'Rua Sintética, '+(i+1),order_index:34-i,completed_at:new Date(Date.parse(now)-(35-i)*1000).toISOString(),order_id:'EX'+String(i+1).padStart(6,'0'),payment_method:'dinheiro',is_paid:false,payment_state:'collect_on_delivery',change_for:50})) as any,
      motoboys:[{id:'export-driver',name:'Motoboy Exportação',active:true,settlement_required:true,payment_rule:{type:'fixed',fixed_amount:100}}],
-     motoboyAdjustments:[],operationalExpenses:[],stockSupplies:[],
+     motoboyAdjustments:[{id:'export-pickup-adjustment',stock_supply_id:'export-pickup',kind:'extra_service',direction:'addition',description:'Coleta Rota 0 · Padaria Exportação',amount:7,motoboy_id:'export-driver',motoboy_name:'Motoboy Exportação',operational_date:day,status:'pending',created_at:now,updated_at:now}],operationalExpenses:[],stockSupplies:[],
    });
  }
  if(window.sessionStorage.getItem('r85:collection-fixture')==='1'){
@@ -658,6 +658,7 @@ try{
       sessionStorage.setItem('r85:export-fixture','1');
       Object.defineProperty(navigator,'share',{value:undefined,configurable:true});
       window.__r85CanvasText=[];
+      Object.defineProperty(CanvasRenderingContext2D.prototype,'roundRect',{value:undefined,configurable:true});
       const original=CanvasRenderingContext2D.prototype.fillText;
       CanvasRenderingContext2D.prototype.fillText=function(text,...args){window.__r85CanvasText.push(String(text));return original.call(this,text,...args);};
     });
@@ -704,7 +705,12 @@ try{
       assert(details.some(line=>line.includes(id)),'order '+id+' rendered in detailed pages');
     }
     const orderIds=details.filter(line=>/EX\d{6}/.test(line)).map(line=>line.match(/EX\d{6}/)[0]);
-    assert.deepEqual(orderIds,Array.from({length:35},(_,i)=>'EX'+String(i+1).padStart(6,'0')),'canvas follows actual chronological sequence despite reversed stored indices');
+    assert.deepEqual(orderIds,Array.from({length:35},(_,i)=>'EX'+String(35-i).padStart(6,'0')),'canvas follows ascending operational indices independently of completion chronology');
+    const stopLabels=details.filter(line=>/^P\d+ · Teste /.test(line));
+    assert.deepEqual(stopLabels,Array.from({length:35},(_,i)=>'P'+(i+1)+' · Teste '+String(35-i).padStart(2,'0')),'stop numbers match the displayed operational sequence');
+    assert(details.indexOf('ROTA 0 · COLETAS')>=0&&details.indexOf('ROTA 0 · COLETAS')<details.findIndex(line=>line.startsWith('ROTA EXPORTAÇÃO ·')),'collection appears before delivery route');
+    assert(details.some(line=>line==='Padaria Exportação'),'collection supplier drawn');
+    assert(details.some(line=>line==='R$ 107,00'),'settlement includes collection fee exactly once');
     assert(details.some(line=>line.includes('PÁGINA 1 DE 2'))&&details.some(line=>line.includes('PÁGINA 2 DE 2')),'multipage labels');
     assert(!details.some(line=>line.includes('linhas omitidas')),'no omitted rows');
     await exportPage.screenshot({path:path.join(artifacts,'settlement-export-ui-'+width+'.png'),fullPage:true});

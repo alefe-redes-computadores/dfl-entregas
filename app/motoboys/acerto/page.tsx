@@ -83,6 +83,7 @@ function Content(){
   const copyInFlight=useRef(false);
   const [copyBusy,setCopyBusy]=useState(false);
   const [imageBusy,setImageBusy]=useState(false);
+  const imageInFlight=useRef(false);
   const [simulatePending,setSimulatePending]=useState(false);
   const adjustmentSubmitting=useRef(false);
   const [adjustmentBusy,setAdjustmentBusy]=useState(false);
@@ -366,8 +367,9 @@ function Content(){
   ].join('\n');
   // Compartilhamento unificado: imagem discriminada e legenda curta; copia integral permanece independente.
   const image=async(mode:'summary'|'detailed')=>{
-    if(imageBusy)return;
+    if(imageInFlight.current)return;
     const exportPolicy=settlementImagePolicy(mode);
+    imageInFlight.current=true;
     setImageBusy(true);
     try{
     // R233: altura sob demanda. A imagem não pode esconder as rotas ou
@@ -502,7 +504,7 @@ function Content(){
       const link=document.createElement('a');link.download=item.filename;link.href=item.dataUrl;link.click();
     }
     toast.info(`${preparedImages.length} imagem(ns) oferecida(s) para baixar. Confira as permissões de múltiplos downloads do navegador.`);
-    }catch(error){if(error instanceof Error&&/cancel/i.test(error.message))return;console.error('[ACERTO] Falha ao gerar imagem:',error);toast.error('Não foi possível gerar ou compartilhar a imagem.');}finally{setImageBusy(false);}
+    }catch(error){if(error instanceof Error&&/cancel/i.test(error.message))return;console.error('[ACERTO] Falha ao gerar imagem:',error);toast.error('Não foi possível gerar ou compartilhar a imagem.');}finally{imageInFlight.current=false;setImageBusy(false);}
   };
 
   return <div className="flex flex-col gap-4">

@@ -41,7 +41,7 @@ const group=ds=>{
   return [...grouped].map(([key,items])=>({key,deliveries:items,representative:items[0]}));
 };
 const dependencies={
- '@/lib/maps':{resolveStopLocation:d=>d.address_string,buildGoogleMapsRouteUrl:()=> 'https://maps.example/',cleanAddressForMaps:s=>s},
+ '@/lib/maps':loadTs('lib/maps.ts'),
  '@/lib/operational-time':{routeStartedAt:r=>r.start_time},
  '@/lib/reports/time':{firstValidTimestamp:v=>{const d=new Date(v||'');return Number.isFinite(d.getTime())?d:null;}},
  '@/lib/operational-address':{canonicalizeOperationalAddress:s=>({address:s||'Rua 10, 1',neighborhood:'Centro'}),bestOperationalAddress:(a,b)=>a||b||'',hasHouseNumber:()=>true},

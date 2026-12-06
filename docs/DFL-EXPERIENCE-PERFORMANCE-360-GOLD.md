@@ -25,3 +25,6 @@ Corrigidas as expectativas obsoletas do laboratório para seleção automática 
 
 ## Checkpoint 4
 Ajuste de whitespace identificado pelo laboratório; cadastro novo aceita equivalência física explícita e protege apresentações de troca de base acidental; quantidades manuais preservadas em planejamento e formulário, sugestões não manuais recalculadas; teste Chromium novo cobre pacote-base de 100 com compra de 500 e abertura da central. Nenhum registro produtivo alterado. Ainda não é candidata final.
+
+## Checkpoint 5 — recuperação dos gates
+Laboratório anterior: Firestore, TypeScript e diff aprovados; seis suítes PRE-APK e Chromium falharam. Restaurado espaçamento responsivo de 6 px; contrato R220 verifica posição do botão de expansão separada sem retirar os atalhos; teste de mensageria usa implementação real e pura de maps, não mock incompleto; seletor mantém base física bloqueada e opções compatíveis. Chromium verifica ordem operacional crescente, todas as 35 entregas, Rota 0 antes de Rota 1, valor de coleta uma única vez e Canvas sem roundRect. Trava síncrona de geração evita duplo toque. Sem merge até validação integral e resolução de resíduos.
