@@ -87,6 +87,9 @@ export interface StockSupply {
   freight_posting_id?: string;
   freight_posted_at?: string;
   freight_operational_date?: string;
+  collection_payment_state?: 'unknown' | 'paid' | 'pay_on_pickup';
+  collection_payment_amount?: number;
+  collection_corrections?: {at:string;actor_uid:string;reason:string;previous_fee:number;next_fee:number;removed?:boolean}[];
   other_costs?: number;
   total_amount: number;
   supplier?: string;

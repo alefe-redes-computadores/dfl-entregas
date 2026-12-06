@@ -429,6 +429,7 @@ interface AppState {
   addStockSupply: (supply: StockSupply) => Promise<void>;
   updateStockSupply: (id: string, updatedData: Partial<StockSupply>) => Promise<void>;
   deleteStockSupply: (id: string) => Promise<void>;
+  reviseStockCollection:(id:string,input:{expectedUpdatedAt:string;amount:number;paymentState:'unknown'|'paid'|'pay_on_pickup';paymentAmount:number;reason:string;remove?:boolean})=>Promise<void>;
   addStockSupplier: (supplier: StockSupplier) => Promise<void>;
   updateStockSupplier: (id: string, data: Partial<StockSupplier>) => Promise<void>;
   seedStockCatalog: () => Promise<{ products: number; suppliers: number }>;
@@ -1626,6 +1627,39 @@ export const useAppStore = create<AppState>()(
           finishOperationalWrite(get().user?.uid, r230PurchaseEditReceipt, 'failed');
           throw error;
         }
+      },
+
+      reviseStockCollection: async(id,input)=>{
+        const user=get().user;
+        if(!user||!isSuperadminUid(user.uid))throw Error('Acesso não autorizado.');
+        const reason=input.reason.trim();
+        if(reason.length<3||reason.length>300)throw Error('Informe o motivo da alteração.');
+        if(!['unknown','paid','pay_on_pickup'].includes(input.paymentState)||!Number.isSafeInteger(Math.round(input.paymentAmount*100))||input.paymentAmount<0||(!input.remove&&input.paymentState==='pay_on_pickup'&&input.paymentAmount<=0))throw Error('Confira o valor a pagar no fornecedor.');
+        if(!input.remove&&(!Number.isFinite(input.amount)||input.amount<=0||!Number.isSafeInteger(Math.round(input.amount*100))))throw Error('Informe uma taxa positiva.');
+        const result=await runTransaction(db,async tx=>{
+          const ref=doc(db,'stock_supplies',id),snap=await tx.get(ref);
+          if(!snap.exists())throw Error('Compra não encontrada.');
+          const current={...snap.data(),id:snap.id} as StockSupply;
+          if(current.updated_at!==input.expectedUpdatedAt||current.freight_kind!=='motoboy'||!current.freight_motoboy_id)throw Error('A coleta mudou em outro aparelho. Atualize antes de corrigir.');
+          const driverRef=doc(db,'motoboys',current.freight_motoboy_id),driver=await tx.get(driverRef);
+          if(!driver.exists())throw Error('Motoboy não encontrado.');
+          const date=current.freight_operational_date||dateKey(current.occurred_at);
+          const closed=await tx.get(doc(db,'operational_expenses',settlementDocumentId('motoboy:'+current.freight_motoboy_id+':'+date)));
+          if(closed.exists())throw Error('Acerto já fechado. Preserve o registro e use a correção financeira do acerto.');
+          const adjustmentRef=doc(db,'motoboy_adjustments',freightPostingId(id));
+          const adjustmentSnap=await tx.get(adjustmentRef);
+          const adjustment=adjustmentSnap.exists()?{...adjustmentSnap.data(),id:adjustmentSnap.id} as MotoboyAdjustment:undefined;
+          if(current.freight_posted_at&&(!adjustment||adjustment.stock_supply_id!==id||adjustment.motoboy_id!==current.freight_motoboy_id||adjustment.status!=='pending'||current.freight_posting_id!==adjustment.id||Math.round(adjustment.amount*100)!==Math.round(Number(current.transport_amount||0)*100)))throw Error('Lançamento financeiro já fechado ou divergente.');
+          if(!current.freight_posted_at&&adjustment)throw Error('Frete possui lançamento inesperado. Confira o acerto.');
+          const now=new Date().toISOString(),previousFee=Math.round(Number(current.transport_amount||0)*100)/100,nextFee=input.remove?0:Math.round(input.amount*100)/100;
+          const history=current.collection_corrections||[];if(!Array.isArray(history)||history.length>=100)throw Error('Histórico requer revisão.');
+          const supply:StockSupply={...current,transport_amount:nextFee,total_amount:Math.round((current.products_amount+(current.other_costs||0)+nextFee)*100)/100,collection_payment_state:input.remove?'unknown':input.paymentState,collection_payment_amount:input.remove||input.paymentState!=='pay_on_pickup'?0:Math.round(input.paymentAmount*100)/100,collection_corrections:[...history,{at:now,actor_uid:user.uid,reason,previous_fee:previousFee,next_fee:nextFee,...(input.remove?{removed:true}:{})}],updated_at:now};
+          if(input.remove){supply.freight_kind='legacy';delete supply.freight_motoboy_id;delete supply.freight_motoboy_name;delete supply.freight_posted_at;delete supply.freight_posting_id;delete supply.freight_operational_date;const index=freightPendingIndex(driver.data().freight_pending_by_date);releaseFreightReservation(index,date,freightPostingId(id));tx.update(driverRef,{freight_pending_by_date:index,updated_at:now});if(adjustment)tx.delete(adjustmentRef);}
+          else if(adjustment&&nextFee!==previousFee)tx.update(adjustmentRef,{amount:nextFee,updated_at:now});
+          tx.set(ref,sanitizeForFirebase(supply));
+          return {supply,adjustment:adjustment&&!input.remove?{...adjustment,amount:nextFee,updated_at:nextFee!==previousFee?now:adjustment.updated_at}:undefined,removedAdjustment:input.remove?adjustment?.id:undefined};
+        });
+        set(state=>({stockSupplies:state.stockSupplies.map(x=>x.id===id?result.supply:x),motoboyAdjustments:result.removedAdjustment?state.motoboyAdjustments.filter(x=>x.id!==result.removedAdjustment):result.adjustment?state.motoboyAdjustments.map(x=>x.id===result.adjustment!.id?result.adjustment!:x):state.motoboyAdjustments}));
       },
 
       deleteStockSupply: async (id) => {

@@ -1214,8 +1214,8 @@ export function StockSupplyForm({
 
       <section id="purchase-freight" className="rounded-2xl border border-zinc-800 bg-zinc-900/35 p-3 space-y-3">
         <h2 className="text-sm font-black text-zinc-200">Frete e coleta</h2>
-        {freightPosted&&<p className="text-xs text-emerald-300">Frete já lançado e vinculado à compra. O histórico financeiro está protegido.</p>}
-        <fieldset disabled={freightPosted||busy||submitting} className="space-y-3 disabled:opacity-70">
+        {freightPosted&&initial?.freight_kind==='motoboy'?<button type="button" onClick={()=>router.push('/abastecimentos/coleta?id='+encodeURIComponent(initial.id))} className="min-h-12 w-full rounded-xl border border-sky-500/25 bg-sky-500/10 text-xs font-bold text-sky-200">Editar coleta vinculada</button>:freightPosted&&<p className="text-xs text-emerald-300">Frete vinculado à compra. Consulte a despesa para corrigir.</p>}
+        <fieldset hidden={freightPosted&&initial?.freight_kind==='motoboy'} disabled={freightPosted||busy||submitting} className="space-y-3 disabled:opacity-70">
           <div role="group" aria-label="Tipo de frete" className="grid grid-cols-3 gap-1.5">
             {([{id:'legacy',label:'Outro / sem vínculo',Icon:PackagePlus},{id:'motoboy',label:'Motoboy',Icon:Bike},{id:'uber',label:'Uber',Icon:Car}] as const).map(({id,label,Icon})=><button type="button" key={id} aria-pressed={freightKind===id} onClick={()=>{setFreightKind(id);if(id!=='motoboy')setFreightMotoboyId('');}} className={'flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border px-1 text-[10px] font-bold '+(freightKind===id?'border-sky-400/40 bg-sky-500/10 text-sky-200':'border-zinc-800 text-zinc-400')}><span className={id==='uber'?'rounded-md bg-black p-1 text-zinc-100':''}><Icon size={17}/></span>{label}</button>)}
           </div>
