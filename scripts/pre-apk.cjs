@@ -42,6 +42,7 @@ const tests=[
   'scripts/test-experience-gold-checkpoint.cjs',
   'scripts/test-gold-operational-closure.cjs',
   'scripts/test-gold-receipt-resolution.cjs',
+  'scripts/test-gold-page-consistency.cjs',
   'scripts/test-r298-final-closeout.cjs',
   'scripts/test-r295-tracking-premium.cjs',
   'scripts/test-r290-auditoria-fechamento.cjs',

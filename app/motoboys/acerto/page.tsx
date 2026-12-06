@@ -476,8 +476,11 @@ function Content(){
     }
     if(Capacitor.isNativePlatform()){
       const savedUris:string[]=[];
+      const shareDirectory=`dfl-acertos/${Date.now()}-${Math.random().toString(36).slice(2,9)}`;
       for(const item of preparedImages){
-        const saved=await Filesystem.writeFile({path:`dfl-acertos/${item.filename}`,data:item.dataUrl.split(',')[1],directory:Directory.Cache,recursive:true});
+        const saved=await Filesystem.writeFile({path:`${shareDirectory}/${item.filename}`,data:item.dataUrl.split(',')[1],directory:Directory.Cache,recursive:true});
+        const stat=await Filesystem.stat({path:`${shareDirectory}/${item.filename}`,directory:Directory.Cache});
+        if(!saved.uri||!stat.size||stat.size<100)throw new Error('Arquivo do comprovante indisponível');
         savedUris.push(saved.uri);
       }
       const caption=summary();

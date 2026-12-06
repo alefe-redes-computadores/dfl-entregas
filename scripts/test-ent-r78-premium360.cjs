@@ -40,7 +40,7 @@ ok(loja.includes('Pessoas e entregadores · acesso imediato') && loja.includes('
 ok(mais.includes('Acessos e segurança') && staff.includes('Homologação e auditorias avançadas'), 'hierarquia de equipe separa operacao e acesso');
 ok(inbox.includes('Pedidos do Site · Ativos') && inbox.includes('dfl:r78:site:history'), 'caixa ativa/historico sem telas duplicadas');
 ok(client.includes('dfl:r78:clientes:filters') && clientDetails.includes('const backTo=') && clientIntelligence.includes('const backTo ='), 'clientes preserva pesquisa e origem');
-ok(prefs.includes('dfl:r78:preferences') && prefs.includes('>Preferências</h1>'), 'preferencias preserva aba sem versao no titulo');
+ok(prefs.includes('dfl:r78:preferences') && prefs.includes('<PageHeader title="Preferências"'), 'preferencias preserva aba sem versao no titulo');
 ok(visual.includes('sessionStorage') && navigation.includes('window.scrollTo') && navigation.includes('touchstart'), 'scroll memoria local com cancelamento no toque');
 ok(read('app/layout.tsx').includes('<OperationalScrollMemory />'), 'memoria ligada no layout raiz');
 ok(read('app/entregas/nova/page.tsx').includes('data-dfl-r78-form="new"') && read('app/entregas/editar/page.tsx').includes('data-dfl-r78-form="edit"'), 'criar e editar com identidade propria');
