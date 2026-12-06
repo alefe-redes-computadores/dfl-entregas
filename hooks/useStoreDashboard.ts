@@ -91,9 +91,9 @@ export function useStoreDashboard(): StoreDashboardData {
         const key = dateKey(value);
         datesWithOperation.add(key);
 
-        if (key === selectedDateKey) {
-          selectedDateOrderCount+=1;
-          if (!isCancelledSiteDelivery(delivery)) selectedDateOrders.push(delivery);
+        if (key === selectedDateKey) selectedDateOrderCount += 1;
+        if (key === selectedDateKey && !isCancelledSiteDelivery(delivery)) {
+          selectedDateOrders.push(delivery);
         }
       }
     }
