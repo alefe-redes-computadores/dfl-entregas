@@ -8,5 +8,6 @@ for(const path of ['app/clientes/duplicados/page.tsx','app/mais/diagnostico/page
 assert(read('app/estoque/contagem/page.tsx').includes('@/lib/operational-toast'));
 const css=read('app/globals.css');assert(css.includes('.dfl-main > :is('));assert(css.includes('.dfl-temporal-field input:focus-visible'));assert(css.includes('.dfl-temporal-field:focus-within'));assert(css.includes('var(--dfl-safe-bottom) + 1.5rem'));assert(css.includes('html[data-dfl-keyboard=open]'));
 assert(read('app/loja/page.tsx').includes('selected?.hour??timePicker.hour'),'store confirmation uses selected value synchronously');
+assert(read('app/loja/page.tsx').includes('grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2'),'pause fields have full width on phones');
 assert(read('lib/operational-toast.ts').includes('lastPulse'),'repeated feedback deduplicated');
 console.log('GOLD TEMPORAL VIEWPORT FEEDBACK: TS syntax, shared controls, confirmation authority and viewport contracts OK');
