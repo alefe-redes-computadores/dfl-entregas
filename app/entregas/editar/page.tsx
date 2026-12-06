@@ -772,7 +772,7 @@ const [routeId, setRouteId] = useState('');
         customer_charge: Math.max(0, customerCharge),
         ifood_subsidy: subsidy > 0 ? subsidy : undefined,
         is_paid: isPaid,
-        ...(currentDelivery?.payment_method==='pix'&&currentDelivery.is_paid!==true&&paymentMethod==='pix'&&isPaid&&!splitEnabled?{pix_confirmation_notify_requested:pixExplicit&&pixNotify&&pixNotifyEnabled&&await canNotifyPixConfirmation()}:{}),
+        ...(currentDelivery?.payment_method==='pix'&&currentDelivery.is_paid!==true&&paymentMethod==='pix'&&isPaid&&!splitEnabled?{pix_confirmation_notify_requested:pixExplicit&&pixNotify&&pixNotifyEnabled}:{}),
         is_urgent: isUrgent,
         exclude_from_reports: excludeFromReports,
         payment_method: splitEnabled ? 'dinheiro' : paymentMethod,

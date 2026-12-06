@@ -1,5 +1,6 @@
 // app/entregas/details/page.tsx
 'use client';
+import {kickManualPixConfirmation} from '@/lib/integration/client/r76KitchenKick';
 import { DeliveryOriginBadge, deliveryShortChannel } from '@/components/deliveries/DeliveryOriginBadge';
 
 import { Suspense, useRef, useState, type ReactNode } from 'react';
@@ -110,6 +111,8 @@ function DeliveryDetailsContent() {
   const ifoodPendingConfirmations = useAppStore(
     (state) => state.ifoodPendingConfirmations,
   );
+  const [pixRecoveryBusy,setPixRecoveryBusy]=useState(false);
+  const [pixRecoveryOpen,setPixRecoveryOpen]=useState(false);
   const [isCompleting, setIsCompleting] = useState(false);
   const [isMarkingReady, setIsMarkingReady] = useState(false);
   const [isMarkingKitchen, setIsMarkingKitchen] = useState(false);
@@ -652,6 +655,11 @@ function DeliveryDetailsContent() {
       {customer && isTrackingOwner && !isOperationalCustomer(customer) && <section className="space-y-2"><CustomerRelationshipPanel deliveries={allDeliveries.filter(d=>d.customer_id===customer.id)} internal={customer.exclude_from_analytics===true}/><details className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-3"><summary className="min-h-10 cursor-pointer text-sm font-bold text-amber-300">Registrar ocorrência do cliente</summary><div className="mt-2"><CustomerReviewPanel key={delivery.id} customer={customer} deliveries={[delivery]} initialDeliveryId={delivery.id}/></div></details></section>}
       {delivery.observation?.trim() && <section aria-label="Observações do pedido" className="rounded-2xl border border-amber-500/35 bg-amber-500/[.07] p-3.5"><h2 className="flex items-center gap-2 text-xs font-black text-amber-200"><AlertTriangle size={17}/> Observações do pedido</h2><p className="mt-2 whitespace-pre-wrap break-words text-sm font-semibold text-zinc-100">{delivery.observation}</p></section>}
 
+      {isTrackingOwner&&delivery.source_system!=='dfl_site'&&!delivery.external_order_id&&!delivery.completed&&!cancelled&&delivery.payment_method==='pix'&&paymentConfirmed&&!delivery.payment_splits?.length&&delivery.notify_whatsapp===true&&delivery.manual_messaging_opt_in_v1===true&&['delivery','pickup'].includes(mode)&&<section className="rounded-2xl border border-emerald-500/20 bg-zinc-900/45 p-3">
+        <p className="text-xs font-black text-emerald-200">Aviso de confirmação Pix</p>
+        <p className="mt-1 text-xs text-zinc-400">Confira o envio sem alterar o pagamento nem repetir avisos anteriores.</p>
+        {!pixRecoveryOpen?<button type="button" onClick={()=>setPixRecoveryOpen(true)} className="mt-2 min-h-11 rounded-xl border border-emerald-500/30 px-3 text-xs font-bold text-emerald-300">Conferir aviso Pix</button>:<><p className="mt-2 text-xs text-zinc-300">O crédito já entrou na conta? Se ainda não houver aviso reservado, será encaminhado ao WhatsApp autorizado deste pedido.</p><div className="mt-2 grid grid-cols-2 gap-2"><button type="button" disabled={pixRecoveryBusy} onClick={()=>setPixRecoveryOpen(false)} className="min-h-11 rounded-xl border border-zinc-700 text-xs">Cancelar</button><button type="button" disabled={pixRecoveryBusy} onClick={async()=>{if(pixRecoveryBusy)return;setPixRecoveryBusy(true);try{const result=await kickManualPixConfirmation(delivery.id,true);if(result.ok){toast.info('Aviso encaminhado ou já reservado.');setPixRecoveryOpen(false);}else toast.warning('Aviso não confirmado. Consulte a auditoria.');}finally{setPixRecoveryBusy(false);}}} className="min-h-11 rounded-xl bg-emerald-500 px-2 text-xs font-black text-zinc-950">{pixRecoveryBusy?'Conferindo…':'Confirmar aviso'}</button></div></>}
+      </section>}
       {isCardPickup && delivery.completed && !paymentConfirmed && !cancelled && (
         <section className="rounded-[22px] border border-amber-500/25 bg-amber-500/[.06] p-4" aria-label="Conferência financeira da retirada">
           <p className="text-sm font-black text-amber-200">Retirada concluída · cartão a conferir</p>

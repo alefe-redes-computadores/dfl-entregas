@@ -2747,6 +2747,14 @@ export const useAppStore = create<AppState>()(
             set(current=>({customers:current.customers.filter(item=>item.id!==customer.id||item!==optimisticCustomer)}));
             toast.warning('Baixa salva. Cadastro vinculado não encontrado no servidor.',{id:'delivery-customer-link:'+id,description:'Confira o vínculo do cliente. A entrega não foi revertida.'});
           }
+          if(confirmingManualPix&&pixRecord){
+            void import('@/lib/integration/client/r76KitchenKick').then(({kickManualPixConfirmation})=>kickManualPixConfirmation(id)).then(result=>{
+              if(result.ok)toast.info('Confirmação Pix encaminhada. Recebimento do WhatsApp ainda não verificado.');
+              else toast.warning('Pix registrado. Aviso pendente de conferência; não repita o pagamento.');
+            }).catch(()=>toast.warning('Pix registrado. Aviso pendente de conferência.'));
+          }else if(confirmingManualPix&&!pixRecord){
+            toast.warning('Pix registrado. Este pedido não é elegível ao aviso automático.');
+          }
           if(confirmingSitePix){
             void import('@/lib/integration/client/r76KitchenKick').then(({kickSitePixConfirmation})=>kickSitePixConfirmation(id)).then(result=>{
               if(!result.ok)toast.warning('Pix registrado. Sincronização financeira do Site ainda não confirmada.');
