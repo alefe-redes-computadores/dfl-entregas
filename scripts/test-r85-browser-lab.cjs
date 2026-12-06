@@ -144,6 +144,7 @@ try{
   const route=page.locator('[data-dfl-op-route="true"]');
   const routeHeader=route.getByRole('button',{name:/Rota Laboratório.*detalhes da rota/});
   if(await routeHeader.getAttribute('aria-expanded')!=='true')await routeHeader.click();
+  await route.getByText('Motoboy e acerto',{exact:true}).click();
   await route.getByRole('button',{name:'Consultar acerto'}).waitFor();
   await route.getByRole('button',{name:'Abrir ficha do pedido',exact:true}).waitFor();
   assert.equal(await route.getByRole('button',{name:'Abrir ficha do pedido',exact:true}).count(),1);

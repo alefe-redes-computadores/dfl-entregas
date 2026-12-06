@@ -919,7 +919,7 @@ const [routeId, setRouteId] = useState('');
         </DeliveryFormPremiumGuide>
         {currentDelivery&&<button type="button" data-dfl-section-jump="true" aria-label="Excluir pedido" title="Excluir pedido" disabled={isSaving||isDeleting||currentDelivery.completed||currentDelivery.source_system==='dfl_site'} onClick={()=>setDeleteConfirmOpen(true)} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-rose-500/25 bg-rose-500/[.06] text-rose-300 disabled:opacity-40"><Trash2 size={17}/></button>}
       </header>
-      {currentDelivery&&(currentDelivery.completed||currentDelivery.source_system==='dfl_site')&&<p className="rounded-xl border border-zinc-800 px-3 py-2 text-xs text-zinc-400">{currentDelivery.source_system==='dfl_site'?'Pedidos do Site preservam o histórico comercial.':'Desfaça a baixa antes de excluir este pedido.'}</p>
+      {currentDelivery&&(currentDelivery.completed||currentDelivery.source_system==='dfl_site')&&<p className="rounded-xl border border-zinc-800 px-3 py-2 text-xs text-zinc-400">{currentDelivery.source_system==='dfl_site'?'Pedidos do Site preservam o histórico comercial.':'Desfaça a baixa antes de excluir este pedido.'}</p>}
 
 
       {/* SELETOR DE ORIGEM */}
