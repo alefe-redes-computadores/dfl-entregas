@@ -92,6 +92,12 @@ try{
   await page.goto(base+'/',{waitUntil:'domcontentloaded',timeout:120000});
   const commercial=page.getByRole('heading',{name:'Pedidos na loja'}).locator('xpath=ancestor::section[1]');
   await commercial.getByText('1 iFood',{exact:true}).waitFor();
+  const calendarTrigger=page.getByRole('button',{name:/toque para escolher a data/i});
+  await calendarTrigger.click();
+  const calendar=page.getByRole('dialog',{name:'Calendário operacional'});
+  await calendar.getByRole('button',{name:'Hoje',exact:true}).click();
+  await calendar.waitFor({state:'hidden'});
+  assert.equal(await page.getByRole('button',{name:/toque para escolher a data/i}).count(),1,'operational calendar retains direct selection');
   await commercial.getByText('1 99Food',{exact:true}).waitFor();
   await commercial.getByText('1 Keeta',{exact:true}).waitFor();
   await commercial.getByText('Cliente iFood',{exact:true}).waitFor();

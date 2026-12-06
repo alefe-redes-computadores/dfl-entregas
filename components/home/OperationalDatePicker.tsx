@@ -72,7 +72,7 @@ export function OperationalDatePicker({
         </button>
       </div>
 
-      {open&&<TemporalSelectionSheet title="Calendário operacional" mode="date" date={selectedDateKey} markedDates={datesWithOperation} todayKey={keyOf(new Date())} onClose={()=>setOpen(false)} onApply={({date})=>{onSelect(fromKey(date));setOpen(false);}}/>}
+      {open&&<TemporalSelectionSheet title="Calendário operacional" mode="date" instantDate date={selectedDateKey} markedDates={datesWithOperation} todayKey={keyOf(new Date())} onClose={()=>setOpen(false)} onApply={({date})=>{onSelect(fromKey(date));setOpen(false);}}/>}
     </>
   );
 }

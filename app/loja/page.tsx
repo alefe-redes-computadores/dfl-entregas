@@ -324,7 +324,6 @@ export default function LojaPage() {
 
   const confirmTimePicker = (selected?:{hour:string;minute:string}) => {
     if (!timePicker) return;
-    if (Capacitor.isNativePlatform()) touchFeedback(ImpactStyle.Medium);
     if (editingDay !== null) {
       setTempDaySchedule(prev => {
         const ns = prev.shifts.map(shift => ({ ...shift }));
