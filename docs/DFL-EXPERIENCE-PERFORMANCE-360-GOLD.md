@@ -22,3 +22,6 @@ Editor de conteúdo com equivalência física explícita, sem migração ou alte
 
 ## Checkpoint 3
 Corrigidas as expectativas obsoletas do laboratório para seleção automática de integrante, feedback agrupado de rota, toast único e sequência operacional de comprovante; os testes continuam ativos. Mais ganha destinos de gestão apenas para proprietário; alerta central usa projeção existente sob demanda, sem novas consultas; avatares tentam fontes válidas sucessivamente sem inferir vínculo; inteligência de clientes ganha filtro de inativos, busca deferida e deduplicação linear. A Home mantém alertas existentes até validação da nova central. Ainda não há aprovação integral, nem merge.
+
+## Checkpoint 4
+Ajuste de whitespace identificado pelo laboratório; cadastro novo aceita equivalência física explícita e protege apresentações de troca de base acidental; quantidades manuais preservadas em planejamento e formulário, sugestões não manuais recalculadas; teste Chromium novo cobre pacote-base de 100 com compra de 500 e abertura da central. Nenhum registro produtivo alterado. Ainda não é candidata final.

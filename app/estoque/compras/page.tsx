@@ -238,6 +238,7 @@ export default function ShoppingList() {
   const purchaseCommitted = useRef(false);
   const purchaseSubmitLock = useRef(false);
   const initializedSuggestions = useRef(new Set<string>());
+  const manualPurchaseQuantities=useRef(new Set<string>());
   const draftRestored = useRef(false);
   // O Android pode suspender a PWA antes dos 180ms do debounce.
   const purchaseDraftSnapshotRef = useRef({ selected, quantities, presentationIds });
@@ -277,6 +278,7 @@ export default function ShoppingList() {
     // uma sugestão que o operador já havia desmarcado antes de sair.
     products.forEach((item) => initializedSuggestions.current.add(item.id));
     setSelected(restored.selected);
+    Object.keys(restored.quantities).forEach(id=>manualPurchaseQuantities.current.add(id));
     setQuantities(restored.quantities);
     setPresentationIds(restored.presentationIds);
     setShowAll(true);
@@ -909,7 +911,7 @@ export default function ShoppingList() {
                   <div className="min-w-0">
                     <label className="mb-1 block text-[10px] font-black uppercase tracking-wider text-zinc-600">Forma de compra</label>
                     <div className="flex min-w-0 gap-1.5 overflow-x-auto pb-1" role="radiogroup" aria-label={`Forma de compra de ${product.name}`}>
-                      {(product.presentations || []).filter((item)=>item.active&&item.conversion_quantity>0).map((item)=>{const active=(presentationIds[product.id]||purchasePlan?.presentation?.id)===item.id;return <button type="button" role="radio" aria-checked={active} key={item.id} onClick={()=>{const id=item.id;setPresentationIds(value=>({...value,[product.id]:id}));const current=netRecommendationMap.get(product.id);const next=commercialPurchasePlan(product,current?.gross||0,current?.committed||0,id);setQuantities(value=>({...value,[product.id]:value[product.id]??String(Number(next.purchaseQuantity.toFixed(3)))}))}} className={`min-h-11 shrink-0 rounded-xl border px-3 py-2 text-left text-[11px] font-bold ${active?'border-amber-500/40 bg-amber-500/10 text-amber-300':'border-zinc-800 bg-zinc-950 text-zinc-500'}`}><span className="block">{item.label}</span><span className="mt-0.5 block text-[10px] opacity-70">contém {physicalPurchaseContent(item.conversion_quantity,product.unit,product.loose_units_per_package)}</span></button>})}
+                      {(product.presentations || []).filter((item)=>item.active&&item.conversion_quantity>0).map((item)=>{const active=(presentationIds[product.id]||purchasePlan?.presentation?.id)===item.id;return <button type="button" role="radio" aria-checked={active} key={item.id} onClick={()=>{const id=item.id;setPresentationIds(value=>({...value,[product.id]:id}));const current=netRecommendationMap.get(product.id);const next=commercialPurchasePlan(product,current?.gross||0,current?.committed||0,id);setQuantities(value=>({...value,[product.id]:manualPurchaseQuantities.current.has(product.id)&&value[product.id]!==undefined?value[product.id]:String(Number(next.purchaseQuantity.toFixed(3)))}))}} className={`min-h-11 shrink-0 rounded-xl border px-3 py-2 text-left text-[11px] font-bold ${active?'border-amber-500/40 bg-amber-500/10 text-amber-300':'border-zinc-800 bg-zinc-950 text-zinc-500'}`}><span className="block">{item.label}</span><span className="mt-0.5 block text-[10px] opacity-70">contém {physicalPurchaseContent(item.conversion_quantity,product.unit,product.loose_units_per_package)}</span></button>})}
                     </div>
                   </div>
                 )}
@@ -930,16 +932,10 @@ export default function ShoppingList() {
                       ),
                     )
                   }
-                  onChange={(event) =>
-                    setQuantities((value) => ({
-                      ...value,
-                      [product.id]:
-                        event.target.value.replace(
-                          /[^0-9.,]/g,
-                          '',
-                        ),
-                    }))
-                  }
+                  onChange={(event) => {
+                    manualPurchaseQuantities.current.add(product.id);
+                    setQuantities((value) => ({...value,[product.id]:event.target.value.replace(/[^0-9.,]/g,'')}));
+                  }}
                   onBlur={(event) => {
                     const parsed = parseStockQuantityInput(event.target.value);
                     const presentation = purchasePlan?.presentation;
