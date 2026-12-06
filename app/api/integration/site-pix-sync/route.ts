@@ -8,9 +8,15 @@ import {drainReverseIntegrationEventIds} from '@/lib/integration/server/reverseR
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 const native=new Set(['https://localhost','http://localhost','capacitor://localhost']);
-const headers=(r:NextRequest):Record<string,string>=>native.has(r.headers.get('origin')||'')?{'access-control-allow-origin':r.headers.get('origin')!,'access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'authorization, content-type','vary':'Origin'}:{};
+const headers=(r:NextRequest):Record<string,string>=>native.has(r.headers.get('origin')||'')?{'access-control-allow-origin':r.headers.get('origin')!,'access-control-allow-methods':'GET, POST, OPTIONS','access-control-allow-headers':'authorization, content-type','vary':'Origin'}:{};
 const reply=(r:NextRequest,v:unknown,status=200)=>NextResponse.json(v,{status,headers:{...headers(r),'cache-control':'private, no-store'}});
 export function OPTIONS(r:NextRequest){return new NextResponse(null,{status:native.has(r.headers.get('origin')||'')?204:403,headers:headers(r)});}
+export async function GET(r:NextRequest){
+ const bearer=r.headers.get('authorization')||'';
+ if(!bearer.startsWith('Bearer '))return reply(r,{ok:false},401);
+ try{const actor=await adminAuth.verifyIdToken(bearer.slice(7),true);if(!isSuperadminUid(actor.uid))return reply(r,{ok:false},403);}catch{return reply(r,{ok:false},401);}
+ return reply(r,{ok:true,notifyEnabled:process.env.DFL_BOT_PIX_CONFIRMATION_V2_ENABLED==='true'});
+}
 export async function POST(r:NextRequest){
  const bearer=r.headers.get('authorization')||'';
  if(!bearer.startsWith('Bearer '))return reply(r,{ok:false},401);
