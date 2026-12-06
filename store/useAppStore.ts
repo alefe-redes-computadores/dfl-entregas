@@ -75,7 +75,7 @@ import { captureOperationalBaseline, operationalDeliverySignature, operationalRo
 import { markUnreadSiteOrders } from '@/lib/site-order-inbox';
 import { buildSmartRouteOrder, deliveryPoint } from '@/lib/route-intelligence';
 import { kickSiteRoute } from '@/lib/integration/client/routeKick';
-import { buildAtomicSitePixRecord } from '@/lib/integration/atomicPixRecord';
+import { buildAtomicManualPixRecord, buildAtomicSitePixRecord } from '@/lib/integration/atomicPixRecord';
 import {
   clampStockExit,
   roundStockQuantity,
@@ -2485,6 +2485,7 @@ export const useAppStore = create<AppState>()(
         const confirmingSitePix=deliveryToUpdate.source_system==='dfl_site'&&updatedData.is_paid===true&&
           deliveryToUpdate.is_paid!==true&&(updatedData.payment_method??deliveryToUpdate.payment_method)==='pix'&&
           !(updatedData.payment_splits??deliveryToUpdate.payment_splits)?.length;
+        const confirmingManualPix=deliveryToUpdate.source_system!=='dfl_site'&&!deliveryToUpdate.external_order_id&&updatedData.pix_confirmation_notify_requested===true&&updatedData.is_paid===true&&deliveryToUpdate.is_paid!==true&&deliveryToUpdate.payment_method==='pix'&&(updatedData.payment_method??deliveryToUpdate.payment_method)==='pix'&&!(updatedData.payment_splits??deliveryToUpdate.payment_splits)?.length;
         // Explicit operator confirmation only. Never infer payment from completion.
         if(deliveryToUpdate.site_payment_confirmed_at&&(updatedData.is_paid===false||
           (updatedData.payment_method!==undefined&&updatedData.payment_method!=='pix')))
@@ -2553,6 +2554,7 @@ export const useAppStore = create<AppState>()(
         const dataWithTimestamp: Partial<Delivery> = {
           ...updatedData,
           ...(confirmingSitePix?{site_payment_confirmed_at:now,payment_state:'paid' as const}:{}),
+          ...(confirmingManualPix?{manual_pix_confirmed_at:now,payment_state:'paid' as const}:{}),
           ...(routeChanged && isAwaitingRedelivery(deliveryToUpdate) ? {return_to_store:null} : {}),
           ...(routeChanged && nextRouteId
             ? {
@@ -2596,7 +2598,7 @@ export const useAppStore = create<AppState>()(
 
         if(linkedContactPatch&&(!customer||customer.id!==linkedContactPatch.id||nextDelivery.customer_id!==customer.id))throw Error('Contato não pertence ao cliente vinculado.');
         const contactChanged=updatedData.manual_contact_revision!==undefined&&updatedData.manual_contact_revision!==deliveryToUpdate.manual_contact_revision;
-        const pixRecord=confirmingSitePix?await buildAtomicSitePixRecord(nextDelivery,now):null;
+        const pixRecord=confirmingSitePix?await buildAtomicSitePixRecord(nextDelivery,now):confirmingManualPix?buildAtomicManualPixRecord(nextDelivery,now):null;
         let updatedCustomerData: Partial<Customer> | undefined=linkedContactPatch?{...linkedContactPatch.next,updated_at:now}:undefined;
         if ((isCompleting || isReopening) && customer) {
           const completedForCustomer = state.deliveries
@@ -2633,7 +2635,7 @@ export const useAppStore = create<AppState>()(
         let deliveryCommitCompleted = false;
         let customerProjectionApplied=true;
         const conflictSnapshot:{delivery?:Delivery}={};
-        const criticalOperation = isCompleting || isReopening || routeChanged || isReturning || contactChanged || Boolean(linkedContactPatch) || confirmingSitePix;
+        const criticalOperation = isCompleting || isReopening || routeChanged || isReturning || contactChanged || Boolean(linkedContactPatch) || confirmingSitePix || confirmingManualPix;
         const criticalQueuedAt = Date.now();
         let criticalRemoteStartedAt = 0;
         try {

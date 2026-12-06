@@ -463,6 +463,8 @@ export interface Delivery {
   manual_messaging_opt_in_v1?: boolean;
   /** Revision of the order-scoped contact/consent, not the customer's identity. */
   manual_contact_revision?: string;
+  pix_confirmation_notify_requested?: boolean;
+  manual_pix_confirmed_at?: string;
   site_pix_key_copied_at?: string;
   site_payment_confirmed_at?: string;
   site_payment_confirmation_event_id?: string;

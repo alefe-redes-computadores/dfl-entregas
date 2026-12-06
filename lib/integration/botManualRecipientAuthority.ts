@@ -3,8 +3,8 @@ type Raw=Record<string,unknown>;
 const txt=(x:unknown)=>typeof x==='string'?x.trim():'';
 const terminal=(x:unknown)=>/cancel|reembols|devolv/.test(txt(x).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase());
 const at=(x:unknown)=>Number.isFinite(Date.parse(txt(x)));
-export const botManualEvents=new Set(['order.created','order.production','order.ready','order.pickup_completed','delivery.started','delivery.next_stop','delivery.completed','delivery.failed']);
-export function botManualRecipientAuthority(input:{delivery:Raw;deliveryId:string;eventType:string;phone:string;contactRevision?:string;route?:Raw|null;allowExternalKitchen?:boolean}):string|null{
+export const botManualEvents=new Set(['order.created','order.production','order.ready','order.pickup_completed','order.payment_confirmed','delivery.started','delivery.next_stop','delivery.completed','delivery.failed']);
+export function botManualRecipientAuthority(input:{delivery:Raw;deliveryId:string;eventType:string;phone:string;contactRevision?:string;route?:Raw|null;allowExternalKitchen?:boolean;pixConfirmedAt?:string}):string|null{
  const {delivery:d,eventType,route}=input;
  const local=explicitBrazilPhone(txt(d.phone));
  if(!local||explicitBrazilPhone(input.phone)!==local)return 'CONTACT_CHANGED';
@@ -20,6 +20,7 @@ export function botManualRecipientAuthority(input:{delivery:Raw;deliveryId:strin
  if(eventType==='order.pickup_completed')return pickup&&d.completed===true&&at(d.completed_at)&&at(d.pickup_ready_at)?null:'STAGE_NOT_CURRENT';
  if(eventType==='delivery.completed')return logistics&&d.completed===true&&at(d.completed_at)?null:'STAGE_NOT_CURRENT';
  if(d.completed===true)return 'ORDER_COMPLETED';
+ if(eventType==='order.payment_confirmed')return d.payment_method==='pix'&&d.is_paid===true&&d.payment_state==='paid'&&d.pix_confirmation_notify_requested===true&&at(d.manual_pix_confirmed_at)&&d.manual_pix_confirmed_at===input.pixConfirmedAt&&!(Array.isArray(d.payment_splits)&&d.payment_splits.length)?null:'PIX_CONFIRMATION_NOT_CURRENT';
  const dispatched=Boolean(route&&(at(route.started_at)||at(route.departure_time)||route.status==='fechada'));
  if(eventType==='order.created')return !dispatched&&!at(d.preparation_started_at)&&!at(d.preparation_ready_at)&&!at(d.pickup_ready_at)&&at(d.created_at||d.createdAt)?null:'STAGE_NOT_CURRENT';
  if(eventType==='order.production')return !dispatched&&at(d.preparation_started_at)&&!at(d.preparation_ready_at)&&!at(d.pickup_ready_at)?null:'STAGE_NOT_CURRENT';

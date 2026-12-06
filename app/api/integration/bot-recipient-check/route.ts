@@ -42,7 +42,8 @@ export async function POST(req:NextRequest){
      if(!routeSnap.exists)return reply({ok:true,allowed:false,reason:'ROUTE_NOT_FOUND'});
      route=routeSnap.data()||{};
    }
-   let reason=botManualRecipientAuthority({delivery,deliveryId,eventType:type,phone,contactRevision:txt(p.contactRevision),route,allowExternalKitchen:p.recovery===true&&process.env.DFL_BOT_MARKETPLACE_KITCHEN_ENABLED==='true'});
+   if(type==='order.payment_confirmed'&&process.env.DFL_BOT_PIX_CONFIRMATION_V2_ENABLED!=='true')return reply({ok:true,allowed:false,reason:'PIX_OFF'});
+   let reason=botManualRecipientAuthority({delivery,deliveryId,eventType:type,phone,contactRevision:txt(p.contactRevision),pixConfirmedAt:txt(p.stageOccurredAt),route,allowExternalKitchen:p.recovery===true&&process.env.DFL_BOT_MARKETPLACE_KITCHEN_ENABLED==='true'});
    if(!reason&&p.recovery===true){
      if(process.env.DFL_BOT_RECOVERY_ENABLED!=='true')reason='RECOVERY_DISABLED';
      else {
@@ -59,6 +60,6 @@ export async function POST(req:NextRequest){
      if(!current||current.completedAt!==txt(p.previousStopCompletedAt)||
         !current.nextDeliveries.some(item=>item.id===deliveryId))reason='NEXT_STOP_CHANGED';
    }
-   return reply({ok:true,allowed:!reason,...(reason?{reason}:{payment_confirmed:delivery.is_paid===true||delivery.payment_state==='paid',payment_method:txt(delivery.payment_method).slice(0,40)})});
+   return reply({ok:true,allowed:!reason,...(reason?{reason}:{payment_confirmed:delivery.is_paid===true||delivery.payment_state==='paid',payment_method:txt(delivery.payment_method).slice(0,40),...(type==='order.payment_confirmed'?{pix_confirmed_at:delivery.manual_pix_confirmed_at,pix_amount_cents:Math.round(Number(delivery.customer_charge??delivery.value)*100),pix_fulfillment:delivery.fulfillment_mode}:{})})});
  }catch{return reply({ok:false},503);}
 }
