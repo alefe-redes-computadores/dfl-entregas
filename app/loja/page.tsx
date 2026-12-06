@@ -120,6 +120,7 @@ export default function LojaPage() {
   });
 
   // Expediente Avançado
+  const [lojaArea, setLojaArea] = useState<'operation'|'management'|'hours'>('operation');
   const [activeTab, setActiveTab] = useState<'horarios' | 'pausas' | 'feriados'>('horarios');
   const [schedule, setSchedule] = useState<Record<number, DaySchedule>>({});
   const activeMotoboys = useMemo(() => motoboys.filter((motoboy) => motoboy.active), [motoboys]);
@@ -349,11 +350,12 @@ export default function LojaPage() {
       <PageHeader title="Minha Loja" subtitle="Operação, pessoas e gestão do negócio" to="/" />
       {dashboardData.selectedDateKey!==new Date().toLocaleDateString("sv-SE",{timeZone:"America/Sao_Paulo"})&&<div className="flex items-center gap-3 rounded-2xl border border-amber-500/25 bg-amber-500/[.07] p-3"><Clock size={19} className="shrink-0 text-amber-300"/><div className="min-w-0 flex-1"><p className="text-xs font-black text-amber-200">Consultando outro dia</p><p className="mt-1 text-xs text-zinc-400">{dashboardData.formattedDateLabel}</p></div><button type="button" onClick={()=>dashboardData.setSelectedDateKey(new Date().toLocaleDateString("sv-SE",{timeZone:"America/Sao_Paulo"}))} className="min-h-10 rounded-xl bg-amber-500/10 px-3 text-xs font-bold text-amber-200">Voltar para hoje</button></div>}
       <nav aria-label="Ir direto à área da Loja" data-dfl-r79-navigation="loja" className="grid grid-cols-3 gap-2 rounded-2xl border border-zinc-800 bg-zinc-900/45 p-2">
-        <button type="button" onClick={() => document.getElementById('dfl-loja-acessos')?.scrollIntoView({behavior:'smooth',block:'start'})} className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-zinc-950/65 text-[11px] font-black text-zinc-200"><Inbox size={15} className="text-violet-300"/> Operação</button>
-        <button type="button" onClick={() => document.getElementById('dfl-loja-gestao')?.scrollIntoView({behavior:'smooth',block:'start'})} className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-zinc-950/65 text-[11px] font-black text-zinc-200"><Boxes size={15} className="text-emerald-300"/> Gestão</button>
-        <button type="button" onClick={() => document.getElementById('dfl-loja-expediente')?.scrollIntoView({behavior:'smooth',block:'start'})} className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-zinc-950/65 text-[11px] font-black text-zinc-200"><Clock size={15} className="text-sky-300"/> Horários</button>
+        <button type="button" aria-pressed={lojaArea==='operation'} onClick={()=>setLojaArea('operation')} className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl text-[11px] font-black ${lojaArea==='operation'?'bg-emerald-500/15 text-emerald-200 ring-1 ring-emerald-500/35':'bg-zinc-950/65 text-zinc-400'}`}><Inbox size={15} className="text-violet-300"/> Operação</button>
+        <button type="button" aria-pressed={lojaArea==='management'} onClick={()=>setLojaArea('management')} className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl text-[11px] font-black ${lojaArea==='management'?'bg-emerald-500/15 text-emerald-200 ring-1 ring-emerald-500/35':'bg-zinc-950/65 text-zinc-400'}`}><Boxes size={15} className="text-emerald-300"/> Gestão</button>
+        <button type="button" aria-pressed={lojaArea==='hours'} onClick={()=>setLojaArea('hours')} className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl text-[11px] font-black ${lojaArea==='hours'?'bg-emerald-500/15 text-emerald-200 ring-1 ring-emerald-500/35':'bg-zinc-950/65 text-zinc-400'}`}><Clock size={15} className="text-sky-300"/> Horários</button>
       </nav>
 
+      {lojaArea==='operation'&&<>
       <SiteAdminHub
         selectedDateOrders={dashboardData.selectedDateOrders}
         selectedDateLabel={dashboardData.formattedDateLabel}
@@ -394,7 +396,7 @@ export default function LojaPage() {
           <span className="min-w-0 flex-1 text-[11px] font-semibold text-zinc-300">
             {activeScheduleDays.length} dia{activeScheduleDays.length === 1 ? '' : 's'} programado{activeScheduleDays.length === 1 ? '' : 's'}
           </span>
-          <button type="button" onClick={() => { setActiveTab('horarios'); setIsScheduleEditorOpen(true); document.getElementById('dfl-loja-expediente')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
+          <button type="button" onClick={() => { setLojaArea('hours'); setActiveTab('horarios'); setIsScheduleEditorOpen(true); }}
             className="min-h-10 shrink-0 rounded-xl border border-emerald-500/25 bg-emerald-500/[.07] px-3 text-[11px] font-black text-emerald-300 active:bg-emerald-500/15">
             Editar expediente
           </button>
@@ -413,8 +415,9 @@ export default function LojaPage() {
         {showOpeningReview && <div id="dfl-loja-opening-review" className="mt-2 border-t border-zinc-800/60 pt-3"><ShiftBriefing /></div>}
       </section></details>}
 
-      <section className="flex flex-col gap-3">
-        <div className="flex items-center justify-between px-1">
+      </>}
+      {lojaArea!=='hours'&&<section className="flex flex-col gap-3">
+        {lojaArea==='operation'&&<><div className="flex items-center justify-between px-1">
           <div>
             <p className="text-[9px] font-black uppercase tracking-[0.2em] text-emerald-400/80">Agora</p>
             <h2 className="mt-0.5 font-heading text-[17px] font-black text-zinc-50">Operação do dia</h2>
@@ -424,15 +427,15 @@ export default function LojaPage() {
           </span>
         </div>
 
-        <OperationalAttentionQueue orders={dashboardData.selectedDateOrders} selectedDateKey={dashboardData.selectedDateKey} onFinance={()=>setIsRevenueModalOpen(true)}/>
+        <OperationalAttentionQueue orders={dashboardData.selectedDateOrders} selectedDateKey={dashboardData.selectedDateKey} onFinance={()=>setIsRevenueModalOpen(true)}/></>}
 
         {/* R54: Loja e autoridade administrativa. Site e operação primeiro; financeiro sempre visível. */}
         <section id="dfl-loja-acessos" aria-label="Centro de acessos da Loja" className="scroll-mt-24 space-y-3">
           <div className="flex items-end justify-between gap-3 px-1">
-            <div><p className="text-[9px] font-black uppercase tracking-[.18em] text-emerald-400">Seu ponto de comando</p><h3 className="mt-1 font-heading text-[15px] font-black text-zinc-100">Operação e gestão</h3></div>
+            <div><p className="text-[9px] font-black uppercase tracking-[.18em] text-emerald-400">Seu ponto de comando</p><h3 className="mt-1 font-heading text-[15px] font-black text-zinc-100">{lojaArea==='operation'?'Operação':'Gestão e pessoas'}</h3></div>
           </div>
 
-          <div className="grid grid-cols-3 gap-2" aria-label="Operação da Loja">
+          {lojaArea==='operation'&&<div className="grid grid-cols-3 gap-2" aria-label="Operação da Loja">
             <button type="button" onClick={() => router.push('/loja/caixa-de-entrada')}
               className="flex min-h-[86px] min-w-0 flex-col items-start justify-center gap-1.5 rounded-[18px] border border-zinc-800 bg-zinc-900/40 p-2.5 text-left active:bg-zinc-800/50">
               <Inbox size={19} className="shrink-0 text-violet-300"/><span className="min-w-0 flex-1"><strong className="block text-[11px] font-black text-zinc-100">Caixa de Entrada</strong><small className="mt-1 block text-[10px] leading-snug text-zinc-500">Triagem e cadastro</small></span>
@@ -445,9 +448,9 @@ export default function LojaPage() {
               className="flex min-h-[86px] min-w-0 flex-col items-start justify-center gap-1.5 rounded-[18px] border border-sky-500/20 bg-sky-500/[.045] p-2.5 text-left active:bg-sky-500/[.07]">
               <Bike size={19} className="shrink-0 text-sky-300"/><span className="min-w-0 flex-1"><strong className="block text-[11px] font-black text-zinc-100">Rotas</strong><small className="mt-0.5 block text-[10px] leading-snug text-zinc-400">{dashboardData.selectedDateRoutes.length} no período</small></span>
             </button>
-          </div>
+          </div>}
 
-          <div className="space-y-2">
+          {lojaArea==='management'&&<><div className="space-y-2">
             <div className="flex items-center gap-2 px-1"><span className="text-[10px] font-black uppercase tracking-[.13em] text-zinc-400">Gestão e financeiro</span><span className="h-px flex-1 bg-zinc-800/70"/></div>
             <div id="dfl-loja-gestao" className="grid scroll-mt-24 grid-cols-3 gap-2" aria-label="Gestão e financeiro">
               <button type="button" onClick={() => router.push('/abastecimentos')} className="flex min-h-[86px] min-w-0 flex-col items-start justify-center gap-1.5 rounded-[17px] border border-amber-500/20 bg-amber-500/[.05] p-2.5 text-left active:bg-amber-500/10"><PackagePlus size={19} className="shrink-0 text-amber-300"/><span className="min-w-0 flex-1"><strong className="block text-[11px] font-black text-zinc-100">Compras</strong><small className="mt-0.5 block text-[10px] text-zinc-400">Fornecedores e custos</small></span></button>
@@ -464,8 +467,8 @@ export default function LojaPage() {
             <button type="button" onClick={() => router.push('/motoboys')} className="flex min-h-[65px] flex-col items-center justify-center gap-1 rounded-xl border border-zinc-800 bg-zinc-950/65 text-[11px] font-black text-zinc-100"><Bike size={18} className="text-emerald-300"/><span>Motoboys</span>{showManagement&&<small className="text-[9px] font-normal text-zinc-400">Entregadores</small>}</button>
             <button type="button" onClick={() => router.push('/equipe')} className="flex min-h-[65px] flex-col items-center justify-center gap-1 rounded-xl border border-zinc-800 bg-zinc-950/65 text-[11px] font-black text-zinc-100"><UsersRound size={18} className="text-violet-300"/><span>Equipe</span>{showManagement&&<small className="text-[9px] font-normal text-zinc-400">Colaboradores</small>}</button>
           </nav>
-          </div>
-          <details className="group overflow-hidden rounded-[17px] border border-zinc-800 bg-zinc-950/30">
+          </div></>}
+          {lojaArea==='operation'&&<details className="group overflow-hidden rounded-[17px] border border-zinc-800 bg-zinc-950/30">
             <summary className="flex min-h-[52px] cursor-pointer list-none items-center gap-2.5 px-3.5 text-left text-[11px] font-bold text-zinc-300"><ShieldCheck size={17} className="text-sky-300"/><span className="flex-1">Confirmações, histórico e apoio</span><ChevronDown size={16} className="text-zinc-500 transition-transform group-open:rotate-180"/></summary>
             <nav aria-label="Acesso rápido a confirmações e histórico" className="grid grid-cols-2 gap-2 border-t border-zinc-800 p-2.5">
               <button type="button" onClick={() => router.push('/confirmacoes')} className="flex min-h-[94px] min-w-0 flex-col items-start justify-between gap-2 rounded-[15px] border border-red-500/20 bg-gradient-to-br from-red-500/[.07] to-zinc-950/50 p-3 text-left transition-colors active:bg-red-500/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-400" aria-label="Confirmar códigos pendentes do iFood">
@@ -477,13 +480,13 @@ export default function LojaPage() {
                 <span className="min-w-0"><strong className="block text-[11px] font-black leading-tight text-zinc-100">Histórico do Site</strong><small className="mt-0.5 block text-[10px] leading-snug text-zinc-400">Pedidos anteriores</small></span>
               </button>
             </nav>
-          </details>
+          </details>}
         </section>
-      </section>
-      <section className="flex flex-col gap-3">
+      </section>}
+      {lojaArea==='operation'&&<><section className="flex flex-col gap-3">
         <div className="flex items-center justify-between px-1">
           <div>
-            <p className="text-[9px] font-black uppercase tracking-[0.2em] text-zinc-600">Hoje em números</p>
+            <p className="text-[9px] font-black uppercase tracking-[0.2em] text-zinc-600">Período em números</p>
             <h2 className="mt-0.5 font-heading text-[16px] font-black text-zinc-100">Resumo operacional</h2>
           </div>
 
@@ -599,7 +602,8 @@ export default function LojaPage() {
         </button>
       </section>
 
-      <section id="dfl-loja-expediente" className="flex flex-col gap-3">
+      </>}
+      {lojaArea==='hours'&&<section id="dfl-loja-expediente" className="flex flex-col gap-3">
         <div className="flex items-center justify-between px-1">
           <div>
             <p className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-600">Automação</p>
@@ -734,7 +738,8 @@ export default function LojaPage() {
         )}
       </section>
 
-      <section id="dfl-loja-configuracoes" className="flex flex-col gap-3">
+      }
+      {lojaArea==='management'&&<section id="dfl-loja-configuracoes" className="flex flex-col gap-3">
         <button
           onClick={() => setIsSettingsOpen((value) => !value)}
           className="flex items-center justify-between rounded-[20px] border border-zinc-800/70 bg-zinc-900/25 px-4 py-3.5 text-left active:scale-[0.99]"
@@ -900,6 +905,7 @@ export default function LojaPage() {
         )}
       </section>
 
+      }
       {editingDay !== null && (
         <div className="fixed inset-0 z-[80] flex flex-col bg-zinc-950 animate-in slide-in-from-bottom duration-300">
            <div className="flex items-center justify-between p-4 border-b border-zinc-800/80 bg-zinc-950 shrink-0"><button onClick={() => setEditingDay(null)} className="p-2 text-zinc-400 active:scale-90 bg-zinc-900 rounded-full"><ChevronLeft size={24}/></button><span className="font-bold text-zinc-50">Editar horários</span><div className="w-10"></div></div>

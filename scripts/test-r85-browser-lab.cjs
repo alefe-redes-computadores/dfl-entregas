@@ -536,6 +536,7 @@ try{
   assert.equal(await page.getByRole('button',{name:/^Clientes Cadastros e relacionamento/}).count(),0,'Mais no longer duplicates Loja customer registry');
   await page.getByRole('button',{name:/Inteligência de clientes/}).waitFor();
   await page.goto(base+'/loja',{waitUntil:'domcontentloaded',timeout:120000});
+  await page.getByRole('button',{name:'Gestão',exact:true}).click();
   await page.getByRole('button',{name:/Planejar reposição e lista de mercado/}).waitFor();
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Loja has no horizontal overflow');
   await page.screenshot({path:path.join(artifacts,'gold-loja-'+width+'.png'),fullPage:true});
