@@ -84,7 +84,7 @@ let browser;
 try{
  for(let i=0;i<90&&!log.includes('Ready');i++){if(server.exitCode!==null)throw Error('Next exited');await new Promise(r=>setTimeout(r,1000));}
  browser=await chromium.launch({headless:true});
- for(const width of [320,390]){
+ for(const width of [320,360,390,430]){
   const ctx=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,serviceWorkers:'block',timezoneId:'America/Sao_Paulo'});
   await ctx.route('**/*',route=>{const u=new URL(route.request().url());return u.origin===base?route.continue():route.abort('blockedbyclient')});
   const page=await ctx.newPage();page.setDefaultTimeout(25000);
@@ -105,7 +105,7 @@ try{
   await commercial.getByText('Entrega iFood',{exact:true}).waitFor();
   const completed=page.getByRole('region',{name:'Pedidos da loja concluídos'});
   await completed.getByRole('button',{name:/Retiradas e pedidos concluídos/}).click();
-  await completed.getByText('Pedido da loja',{exact:true}).waitFor();
+  await completed.getByText('Loja',{exact:true}).waitFor();
   await completed.getByText(/Pix · Pago/).waitFor();
   await page.screenshot({path:path.join(artifacts,'home-'+width+'.png'),fullPage:true});
   const completedOrder=completed.getByRole('button',{name:/Cliente Laboratório/});
@@ -139,7 +139,7 @@ try{
   await page.screenshot({path:path.join(artifacts,'pickup-timeline-'+width+'.png'),fullPage:true});
   await page.getByRole('button',{name:'Voltar',exact:true}).click();
   await page.waitForURL(u=>u.pathname==='/');
-  await completed.getByText('Pedido da loja',{exact:true}).waitFor();
+  await completed.getByText('Loja',{exact:true}).waitFor();
   try{await page.waitForFunction(y=>Math.abs(window.scrollY-y)<24,departureScroll);}catch(error){console.error('R85_SCROLL_RESTORE',await page.evaluate(()=>({actual:window.scrollY,height:document.documentElement.scrollHeight,stored:sessionStorage.getItem('dfl:r78:scroll:/')})),{homeScroll,departureScroll});throw error;}
   const route=page.locator('[data-dfl-op-route="true"]');
   const routeHeader=route.getByRole('button',{name:/Rota Laboratório.*detalhes da rota/});
@@ -400,12 +400,15 @@ try{
   assert.equal(await opt.isChecked(),false,'operator can turn off all notices');
   await opt.check();
   await page.getByRole('button',{name:'Salvar e autorizar avisos',exact:true}).waitFor();
-  const mode=page.getByRole('group',{name:/Modalidade do pedido ifood/});
+  const mode=page.getByRole('group',{name:/Modalidade do pedido/});
+  await page.getByRole('button',{name:'Alterar',exact:true}).click();
   await mode.getByRole('button',{name:'Retirada',exact:true}).click();
   await opt.waitFor();assert(await opt.isChecked(),'marketplace pickup has individual consent');
-  await mode.getByRole('button',{name:'Parceira entrega',exact:true}).click();
+  await page.getByRole('button',{name:'Alterar',exact:true}).click();
+  await mode.getByRole('button',{name:'Entrega parceira',exact:true}).click();
   await opt.waitFor();assert.equal(await opt.count(),1,'external delivery has a single kitchen-only consent');
-  await mode.getByRole('button',{name:'DFL entrega',exact:true}).click();
+  await page.getByRole('button',{name:'Alterar',exact:true}).click();
+  await mode.getByRole('button',{name:'Entrega DFL',exact:true}).click();
   await opt.waitFor();assert(await opt.isChecked(),'return to own logistics restores draft choice');
   await page.getByRole('button',{name:'Voltar aos pedidos'}).click();
   await page.getByRole('dialog',{name:'Pedido não salvo'}).waitFor();
@@ -577,6 +580,7 @@ try{
   await collectionRegion.locator('summary').click();
   await page.evaluate(()=>{Object.defineProperty(navigator,'share',{configurable:true,value:async data=>{window.__r85CollectionShare=data.text;}});});
   await collectionRegion.getByRole('button',{name:'Enviar ao motoboy',exact:true}).click();
+  await page.getByRole('dialog').getByRole('button',{name:'Compartilhar',exact:true}).click();
   await page.waitForFunction(()=>typeof window.__r85CollectionShare==='string');
   const order=await page.evaluate(()=>window.__r85CollectionShare);
   assert.match(order,/ORDEM DE COLETA/);assert.match(order,/Padaria Laboratório/);assert.match(order,/7,00/);assert.match(order,/-18\.123/);

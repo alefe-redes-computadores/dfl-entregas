@@ -401,7 +401,7 @@ export default function NotificationSettingsPage() {
             </p>
             <p className="text-xs font-bold text-zinc-300">
               {permissionLabel}
-            </p>
+            </p><p className="mt-1 text-[11px] text-zinc-400">APK Android: os avisos locais exigem permissão. Mensageria WhatsApp e acompanhamento do Site possuem autorizações separadas.</p>
           </div>
           {permissionState !== 'granted' && isNative && (
             <button
