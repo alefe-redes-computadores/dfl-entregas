@@ -491,6 +491,14 @@ try{
   await page.getByRole('button',{name:'Abrir central de alertas',exact:true}).click();
   const alerts=page.getByRole('dialog',{name:'Central de alertas operacionais'});await alerts.waitFor();
   await alerts.getByRole('button',{name:'Fechar central de alertas'}).click();
+  await page.goto(base+'/mais',{waitUntil:'domcontentloaded',timeout:120000});
+  await page.getByRole('heading',{name:'Mais',exact:true}).waitFor();
+  assert.equal(await page.getByRole('button',{name:/^Clientes Cadastros e relacionamento/}).count(),0,'Mais no longer duplicates Loja customer registry');
+  await page.getByRole('button',{name:/Inteligência de clientes/}).waitFor();
+  await page.goto(base+'/loja',{waitUntil:'domcontentloaded',timeout:120000});
+  await page.getByRole('button',{name:/Planejar reposição e lista de mercado/}).waitFor();
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Loja has no horizontal overflow');
+  await page.screenshot({path:path.join(artifacts,'gold-loja-'+width+'.png'),fullPage:true});
   await page.evaluate(()=>sessionStorage.setItem('r85:collection-fixture','1'));
   await page.goto(base+'/motoboys/acerto?id=fixture-collector',{waitUntil:'domcontentloaded',timeout:120000});
   await page.getByRole('heading',{name:'Acerto do motoboy'}).waitFor();

@@ -410,8 +410,8 @@ export default function HomePage() {
         onSelect={setSelectedDate}
       />
 
-      <OperationalCommandCenter routes={routesDoDia} deliveries={deliveriesDoDia} />
-      {deliveries.some(isAwaitingRedelivery) && <button type="button" onClick={()=>router.push('/entregas/retornos')} className="mx-1 flex min-h-14 w-[calc(100%-8px)] items-center justify-between gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/[.07] px-4 text-left text-xs font-black text-amber-200"><span>⚠ Retornos aguardando nova tentativa · {deliveries.filter(isAwaitingRedelivery).length}</span><span className="underline">Abrir fila</span></button>}
+      <OperationalCommandCenter routes={routesDoDia} deliveries={deliveriesDoDia} summaryOnly={isOwner&&selectedDateKey===saoPauloDateKey(new Date())}/>
+      {(!isOwner||selectedDateKey!==saoPauloDateKey(new Date()))&&deliveries.some(isAwaitingRedelivery) && <button type="button" onClick={()=>router.push('/entregas/retornos')} className="mx-1 flex min-h-14 w-[calc(100%-8px)] items-center justify-between gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/[.07] px-4 text-left text-xs font-black text-amber-200"><span>⚠ Retornos aguardando nova tentativa · {deliveries.filter(isAwaitingRedelivery).length}</span><span className="underline">Abrir fila</span></button>}
 
       {activeMotoboysToday.length > 0 && (
         <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
