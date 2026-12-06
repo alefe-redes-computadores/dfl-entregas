@@ -1,4 +1,7 @@
 'use client';
+import {NotificationInbox,useNotificationInbox} from '@/components/operation/NotificationInbox';
+import {useAlertScope} from '@/components/operation/OperationalNotifications';
+import {OperationalCommandCenterView,useOperationalActionProjection} from '@/components/home/OperationalCommandCenter';
 import { PageHeader } from '@/components/layout/PageHeader';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -29,6 +32,7 @@ import { Capacitor } from '@capacitor/core';
 import {
   DEFAULT_NOTIFICATION_DELIVERY_POLICY,
   resolveNotificationDeliveryPolicy,
+  notificationPresentation,
   type NotificationDeliveryPolicy,
 } from '@/lib/native/notification-delivery-policy';
 
@@ -144,6 +148,11 @@ function Section({
 
 export default function NotificationSettingsPage() {
   const router = useRouter();
+  const uid=useAppStore(s=>s.user?.uid);
+  const inbox=useNotificationInbox(uid);
+  const scope=useAlertScope();
+  const projection=useOperationalActionProjection(scope.routes,scope.deliveries,true);
+  const [tab,setTab]=useState<'actions'|'inbox'|'settings'>('inbox');
   const storeSettings = useAppStore((state) => state.storeSettings);
   const updateStoreSettings = useAppStore((state) => state.updateStoreSettings);
   const [permissionState, setPermissionState] = useState<
@@ -338,25 +347,12 @@ export default function NotificationSettingsPage() {
 
   return (
     <div className="pb-28">
-      <PageHeader title="Notificações" eyebrow="Preferências" subtitle="Escolha o que realmente merece interromper você." to="/mais" onBack={()=>router.replace('/mais')}/>
+      <PageHeader title="Notificações" subtitle="Ações, avisos e preferências" to="/mais" onBack={()=>router.replace('/mais')}/>
 
-      <p className="mb-3 rounded-xl border border-zinc-800 bg-zinc-900/35 px-3 py-2.5 text-[11px] leading-relaxed text-zinc-400">As categorias abaixo já controlam avisos reais. O Android exige autorização explícita. Lembretes de turno/estoque são agendados localmente; ações diretas na notificação ainda não estão disponíveis.</p>
-      <div className="mb-3 rounded-2xl border border-zinc-800 bg-zinc-900/30 p-3">
-        <label htmlFor="dfl-notification-category-search" className="mb-2 flex items-center gap-2 text-xs font-bold text-zinc-300"><Search size={15}/> Encontrar avisos</label>
-        <input id="dfl-notification-category-search" value={categorySearch} onChange={(event)=>setCategorySearch(event.target.value)} placeholder="Expediente, rotas, iFood, estoque, sistema…" className="h-11 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 text-xs text-zinc-100 outline-none focus:border-emerald-400" />
-        <p className="mt-2 text-[10px] text-zinc-500">Filtra os grupos desta página. Preferências salvas não são alteradas pela busca.</p>
-      </div>
-      <div aria-label="Estado das notificações" className="mb-3 grid grid-cols-2 gap-2">
-        <div className="min-w-0 rounded-2xl border border-zinc-800 bg-zinc-900/45 p-3"><p className="text-[10px] font-black uppercase tracking-wide text-zinc-500">Preferências</p><p className="mt-1 text-xs font-black text-zinc-100">{preferences.enabled ? `${enabledNotificationGroups} grupos ativos` : 'Avisos pausados'}</p></div>
-        <div className="min-w-0 rounded-2xl border border-zinc-800 bg-zinc-900/45 p-3"><p className="text-[10px] font-black uppercase tracking-wide text-zinc-500">Permissão do aparelho</p><p className="mt-1 text-[11px] font-bold leading-snug text-zinc-200">{permissionLabel}</p></div>
-      </div>
-      <div className="mb-3 flex items-start justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-900/35 px-3 py-3">
-        <p className="min-w-0 flex-1 text-[11px] leading-relaxed text-zinc-400">
-          {isNative ? 'APK Android: os avisos locais exigem permissão do sistema. Ativar uma categoria não confirma que uma mensagem externa foi entregue.' : 'PWA: estas preferências não comprovam notificações nativas em segundo plano. O teste do Android está disponível apenas no APK.'}
-          {' '}Mensageria WhatsApp e acompanhamento do Site possuem autorizações separadas.
-        </p>
-        {isNative && <button type="button" onClick={() => void notificationPermissionStatus().then(setPermissionState).catch(() => toast.error('Não foi possível consultar a permissão.'))} className="flex min-h-10 shrink-0 items-center gap-1 rounded-xl border border-zinc-700 px-2 text-[10px] font-bold text-zinc-200"><RefreshCcw size={13}/> Atualizar</button>}
-      </div>
+      <nav aria-label="Seções de notificações" className="mb-4 grid grid-cols-3 gap-1 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-1">{([['actions','Ações',projection.visibleActionRows.length],['inbox','Avisos',inbox.unread],['settings','Preferências',0]] as const).map(([key,label,count])=><button key={key} type="button" aria-pressed={tab===key} onClick={()=>setTab(key)} className={`min-h-12 rounded-xl px-1 text-xs font-black ${tab===key?'bg-zinc-700 text-zinc-100':'text-zinc-400'}`}>{label}{count>0&&<span className="ml-1 text-amber-300">{count}</span>}</button>)}</nav>
+      {tab==='actions'?<OperationalCommandCenterView routes={scope.routes} deliveries={scope.deliveries} projection={projection} alertsOnly/>:tab==='inbox'?<NotificationInbox/>:<>
+      <p className="mb-3 text-xs leading-relaxed text-zinc-400">Escolha quais avisos chegam ao dispositivo. Pausar as notificações externas não resolve pendências nem apaga o histórico interno.</p>
+      <div className="mb-3 flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/35 p-3"><Search size={16} className="text-zinc-500"/><input id="dfl-notification-category-search" aria-label="Buscar preferências" value={categorySearch} onChange={e=>setCategorySearch(e.target.value)} placeholder="Buscar preferências" className="min-w-0 flex-1 bg-transparent text-sm text-zinc-100 outline-none"/></div>
       {saving && <p role="status" className="mb-3 rounded-xl border border-sky-500/20 bg-sky-500/10 px-3 py-2 text-xs text-sky-200">Salvando suas preferências…</p>}
       <fieldset disabled={saving} className="min-w-0">
 
@@ -367,11 +363,10 @@ export default function NotificationSettingsPage() {
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-black text-zinc-100">
-              Notificações operacionais
+              Notificações no dispositivo
             </p>
             <p className="mt-1 text-[10px] leading-relaxed text-zinc-500">
-              O interruptor geral pausa todos os avisos do DFL sem alterar
-              sua escala, estoque ou outros dados.
+              Pausa os avisos externos sem apagar a central interna.
             </p>
           </div>
           <button
@@ -403,11 +398,11 @@ export default function NotificationSettingsPage() {
           />
           <div className="min-w-0 flex-1">
             <p className="text-[11px] font-black uppercase text-zinc-500">
-              Permissão do sistema
+              Permissões do Android
             </p>
             <p className="text-xs font-bold text-zinc-300">
               {permissionLabel}
-            </p>
+            </p><p className="mt-1 text-[11px] text-zinc-400">APK Android: os avisos locais exigem permissão. Mensageria WhatsApp e acompanhamento do Site possuem autorizações separadas.</p>
           </div>
           {permissionState !== 'granted' && isNative && (
             <button
@@ -421,6 +416,7 @@ export default function NotificationSettingsPage() {
         </div>
       </section>
 
+      <section aria-label="Aparência dos avisos" className="mb-4 space-y-3 rounded-3xl border border-zinc-800 bg-zinc-900/40 p-4"><h2 className="text-sm font-black text-zinc-100">Aparência dos avisos</h2><p className="text-xs text-zinc-400">Escolha o que aparece na tela bloqueada. A Central interna mantém os registros completos.</p><div role="group" aria-label="Detalhamento dos avisos" className="grid grid-cols-3 gap-1">{([["discreet","Discreto"],["contextual","Contextual"],["detailed","Detalhado"]] as const).map(([value,label])=><button key={value} type="button" aria-pressed={(deliveryPolicy.detail??"detailed")===value} disabled={saving} onClick={()=>savePolicy({detail:value})} className={`min-h-11 rounded-xl border px-1 text-[11px] font-bold ${(deliveryPolicy.detail??"detailed")===value?"border-sky-500/40 bg-sky-500/10 text-sky-200":"border-zinc-700 text-zinc-400"}`}>{label}</button>)}</div><div className="rounded-2xl border border-zinc-700 bg-zinc-950/75 p-3"><p className="text-[10px] font-bold text-zinc-500">PRÉVIA · EXEMPLO</p><p className="mt-1 text-sm font-black text-zinc-100">{notificationPresentation("Pedido do Site","Pedido de exemplo aguardando conferência.",deliveryPolicy).title}</p><p className="mt-1 text-xs text-zinc-400">{notificationPresentation("Pedido do Site","Pedido de exemplo aguardando conferência.",deliveryPolicy).body}</p>{deliveryPolicy.quickActions&&<p className="mt-2 text-xs font-black text-sky-300">Abrir no DFL</p>}</div><ToggleRow title="Ação rápida no Android" description="Abrir a operação vinculada ao aviso, quando houver destino disponível." checked={deliveryPolicy.quickActions===true} onChange={()=>savePolicy({quickActions:!deliveryPolicy.quickActions})} disabled={saving}/></section>
       <section aria-label="Ritmo e prioridade" className="mb-4 overflow-hidden rounded-[24px] border border-emerald-500/20 bg-gradient-to-b from-emerald-500/[.07] to-zinc-900/40">
         <div className="flex gap-3 border-b border-zinc-800 p-4"><span className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-500/10 text-emerald-400"><Gauge size={19}/></span><div><h2 className="text-sm font-black text-zinc-100">Ritmo e prioridades</h2><p className="mt-1 text-[11px] text-zinc-400">Controle avisos do APK sem alterar mensagens externas.</p></div></div>
         <div className="space-y-4 p-4">
@@ -637,6 +633,7 @@ export default function NotificationSettingsPage() {
         </p>
       </div>
       </fieldset>
+    </>}
     </div>
   );
 }

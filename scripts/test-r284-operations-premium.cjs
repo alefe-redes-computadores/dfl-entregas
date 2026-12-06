@@ -48,7 +48,7 @@ const create=read('app/entregas/nova/page.tsx');
 ok(create.includes("defaultMarketplaceFulfillment(marketplaceModes, draftOrigin)") && create.includes("defaultMarketplaceFulfillment(marketplaceModes,'keeta')"),'rascunho e Keeta respeitam preferência');
 ok(create.includes("marketplaceModes?.food99 === 'dfl'")||create.includes("marketplaceModes?.food99 !== 'dfl'"),'padrão R69 99Food preservado');
 ok(create.includes("marketplaceModes?.ifood === 'platform'"),'padrão iFood preservado');
-ok(create.includes("setFulfillmentMode('external_delivery')")&&create.includes("setFulfillmentMode('delivery')"),'alternância manual por pedido');
+ok(create.includes('setFulfillmentMode(mode)')&&create.includes('<DeliveryModalitySelector'),'alternância manual por pedido');
 ok(!create.includes("origin==='keeta'&&fulfillmentMode!=='external_delivery'"),'Keeta não fica presa à parceira');
 ok(create.includes("logistics_provider:fulfillmentMode==='delivery'?'dfl':origin==='keeta'?'keeta':origin==='food99'?'food99':'customer'"),'persistência por modalidade para todos os canais');
 ok(!create.includes("origin==='food99'?'food99':origin==='ifood'"),'sem comparação impossível com iFood no ramo externo de cadastro');

@@ -16,16 +16,21 @@ async function sendOne(
   event: Awaited<ReturnType<typeof claimReverseOutboxBatch>>[number]['event'],
   config: ReturnType<typeof assertReverseRelayConfigured>,
 ) {
-  const body = JSON.stringify(event);
+  const p=event.payload as Record<string,unknown>|undefined;
+  const manualPix=event.event_type==='delivery.payment_confirmed'&&p?.manualPixV1===true;
+  const eventId=manualPix?'manual-msg-v1__order.payment_confirmed__'+event.entity_id:event.event_id;
+  const wire=manualPix?{event_id:eventId,source:'manual',event_type:'order.payment_confirmed',order_id:'entregas:'+event.entity_id,customer_phone:p?.phone,customer_name:p?.customerName,payload:{pix_confirmation_v1:true,pix_confirmed_at:p?.confirmedAt,stage_occurred_at:p?.confirmedAt,source_event_occurred_at:p?.confirmedAt,delivery_id:event.entity_id,fulfillment_mode:p?.fulfillmentMode,manual_contact_revision:p?.contactRevision,manual_messaging_opt_in_v1:true,notify_whatsapp:true,payment_method:'pix',payment_status:'paid',is_paid:true,total:Number(p?.amountCents)/100,order_number:p?.orderNumber}}:event;
+  const target=manualPix?new URL('/api/integration/manual-messaging',config.targetUrl).href:config.targetUrl;
+  const body = JSON.stringify(wire);
   const timestamp = String(Date.now());
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), config.timeoutMs);
   try {
-    const response = await fetch(config.targetUrl, {
+    const response = await fetch(target, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
-        'x-dfl-event-id': event.event_id,
+        'x-dfl-event-id': eventId,
         'x-dfl-timestamp': timestamp,
         'x-dfl-signature': signature(body, timestamp, config.signingSecret),
       },
@@ -34,6 +39,7 @@ async function sendOne(
       signal: controller.signal,
     });
     const text = await response.text();
+    if(manualPix&&response.ok){const ack=JSON.parse(text);if(ack?.ok!==true||(ack.queued!==true&&ack.duplicate!==true))throw Error('PIX_MANUAL_QUEUE_UNCONFIRMED');}
     if (!response.ok) throw new Error(`Site respondeu HTTP ${response.status}: ${text.slice(0, 500)}`);
     // Uma tela de erro com HTTP 200 (proxy/hosting) não é confirmação de ingestão.
     if (/^\s*(?:<!doctype\s+html|<html\b)/i.test(text)) {

@@ -8,6 +8,7 @@ export const INTEGRATION_EVENT_TYPES = [
   'order.updated',
   'order.contact_corrected',
   'order.payment_confirmed',
+  'order.pix_key_copied',
   'delivery.payment_confirmed',
   'delivery.contact_correction_requested',
 

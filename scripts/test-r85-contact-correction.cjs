@@ -28,7 +28,7 @@ const linkPath='integration_external_identities/'+link.id;docs.set(linkPath,link
  docs.set(linkPath,{...link,local_entity_id:'other'});
  await assert.rejects(()=>consumeSiteContactCorrection(event(3,rev(2),'+5534999999277',false)),/inconsistente/);
  const edit=fs.readFileSync('app/entregas/editar/page.tsx','utf8');assert(edit.includes('siteContactBaseline')&&edit.includes('kickSiteContactCorrection')&&edit.includes('...(siteOwned?{}:{phone:rawPhone||undefined})'));
- const pix=load('lib/integration/server/sitePixConfirmation.ts',{'server-only':{},'./admin':{adminDb:db},'../identity':identity,'../site-order':{siteDeliveryId}});
+ const pix=load('lib/integration/server/sitePixConfirmation.ts',{'node:crypto':require('node:crypto'),'server-only':{},'./admin':{adminDb:db},'../identity':identity,'../site-order':{siteDeliveryId}});
  docs.set(linkPath,link);
  docs.set(path,{...docs.get(path),payment_method:'pix',payment_state:'pending',is_paid:false,customer_charge:50});
  const proof=contracts.buildIntegrationEvent({event_id:'pix-site-v1-'+ 'a'.repeat(64),event_type:'order.payment_confirmed',source_system:'dfl_site',entity_type:'order',entity_id:oid,occurred_at:new Date().toISOString(),causation_id:'pix-entregas-v1-'+'b'.repeat(64),payload:{orderId:oid,deliveryId:did,confirmedAt:new Date().toISOString(),amountCents:5000,method:'pix',paid:true}});

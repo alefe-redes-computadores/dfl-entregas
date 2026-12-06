@@ -4,6 +4,7 @@ import { App as CapacitorApp } from '@capacitor/app';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import {
   notificationPolicyAllows,
+  notificationPresentation,
   notificationTopicCooldownMs,
   resolveNotificationDeliveryPolicy,
   type NotificationDeliveryPolicy,
@@ -168,6 +169,7 @@ export async function ensureNotificationChannel() {
       visibility: 1,
       vibration: true,
     });
+    await LocalNotifications.registerActionTypes?.({types:[{id:'dfl-open-operation-v1',actions:[{id:'open',title:'Abrir no DFL',foreground:true}]}]});
   } catch (error) {
     console.warn('[NOTIFICATIONS] Falha ao garantir canal Android:', error);
   }
@@ -263,6 +265,11 @@ export async function notifyOperational(
     preferenceKey?: NotificationPreferenceKey;
   },
 ) {
+  // Internal history records a real application event, not an Android delivery receipt.
+  // The device toggle, quiet hours and permissions affect only the external alert.
+  if(typeof window!=='undefined'&&!key.startsWith('test:')&&(!options?.preferenceKey||resolveNotificationPreferences(options.preferences)[options.preferenceKey])){
+    window.dispatchEvent(new CustomEvent('dfl:notification-inbox-event',{detail:{key,title,body,category:options?.preferenceKey||'system',extra:options?.extra,cooldownMs:options?.cooldownMs??60000}}));
+  }
   if (!isNative()) return false;
   if (
     options?.preferenceKey &&
@@ -289,8 +296,7 @@ export async function notifyOperational(
       notifications: [
         {
           id: notificationIdFromKey(key),
-          title,
-          body,
+          ...notificationPresentation(title,body,deliveryPolicy,Boolean(options?.extra?.href)),
           channelId: ANDROID_CHANNEL_ID,
           // R228: pedidos do Site usam entrega imediata do plugin, sem alarme agendado
           // que o Android poderia entregar muito depois do evento original.
@@ -391,6 +397,7 @@ export async function syncShiftNotifications(settings: ScheduleSettings) {
     id: number;
     title: string;
     body: string;
+    actionTypeId?:string;
     channelId: string;
     schedule: { at: Date; allowWhileIdle: boolean };
     extra: Record<string, unknown>;
@@ -410,8 +417,7 @@ export async function syncShiftNotifications(settings: ScheduleSettings) {
 
     notifications.push({
       id: notificationIdFromKey(key),
-      title,
-      body,
+      ...notificationPresentation(title,body,preferences.deliveryPolicy),
       channelId: ANDROID_CHANNEL_ID,
       schedule: { at, allowWhileIdle: true },
       extra: ownerExtra('shift', {
@@ -557,11 +563,7 @@ export async function syncOpenRouteReminderNotifications(
         {
           id: notificationIdFromKey(`route-reminder:${closing.toISOString()}`),
           channelId: ANDROID_CHANNEL_ID,
-          title: count === 1 ? 'Rota ainda aberta' : `${count} rotas ainda abertas`,
-          body:
-            count === 1
-              ? `Finalize ${names} antes de encerrar o expediente.`
-              : `Ainda estão abertas: ${names}${remaining}.`,
+          ...notificationPresentation(count===1?'Rota ainda aberta':`${count} rotas ainda abertas`,count===1?`Finalize ${names} antes de encerrar o expediente.`:`Ainda estão abertas: ${names}${remaining}.`,settings.notificationPreferences?.deliveryPolicy),
           schedule: { at, allowWhileIdle: true },
           extra: ownerExtra('route-reminder', {
             href: routeReminderHref(active),
@@ -660,8 +662,7 @@ export async function scheduleRouteDurationReminder(
     if(!(await hasPermission()))return;
     try{
       await LocalNotifications.schedule({notifications:[{
-        id,channelId:ANDROID_CHANNEL_ID,title:'Rota aberta há bastante tempo',
-        body:`${route.name} está aberta há pelo menos ${minutes} min. Se a operação já terminou, finalize a rota.`,
+        id,channelId:ANDROID_CHANNEL_ID,...notificationPresentation('Rota aberta há bastante tempo',`${route.name} está aberta há pelo menos ${minutes} min. Se a operação já terminou, finalize a rota.`,preferences?.deliveryPolicy),
         schedule:{at,allowWhileIdle:true},
         extra:ownerExtra('route-duration',{href:`/rotas/details?id=${encodeURIComponent(route.id)}`,dflPreferenceKey:'routeOpenReminder'}),
       }]});
@@ -775,8 +776,7 @@ export async function scheduleStockSupplyCheckReminder(
         {
           id,
           channelId: ANDROID_CHANNEL_ID,
-          title: 'Compra aguardando conferência',
-          body: `${detail}: ${countText} conferência e lançamento no estoque.`,
+          ...notificationPresentation('Compra aguardando conferência',`${detail}: ${countText} conferência e lançamento no estoque.`,preferences?.deliveryPolicy),
           schedule: {
             at,
             allowWhileIdle: true,
@@ -829,23 +829,35 @@ export async function reconcileNotificationPreferences(
   const beforePolicy = resolveNotificationDeliveryPolicy(before.deliveryPolicy);
   const afterPolicy = resolveNotificationDeliveryPolicy(after.deliveryPolicy);
   const policyChanged = JSON.stringify(beforePolicy) !== JSON.stringify(afterPolicy);
+  const detailChanged=(beforePolicy.detail??'detailed')!==(afterPolicy.detail??'detailed')||Boolean(beforePolicy.quickActions)!==Boolean(afterPolicy.quickActions);
   if (!disabled.length && !policyChanged) return;
 
   try {
     const pending = await LocalNotifications.getPending();
     const disabledSet = new Set(disabled);
+    const refresh:Parameters<typeof LocalNotifications.schedule>[0]['notifications']=[];
     const notifications = pending.notifications.filter((item) => {
-      const extra = item.extra as { dflPreferenceKey?: NotificationPreferenceKey; dflOwner?: string } | undefined;
+      const extra = item.extra as { dflPreferenceKey?: NotificationPreferenceKey; dflOwner?: string; href?:string } | undefined;
       if (!extra?.dflPreferenceKey) return false;
       if (disabledSet.has(extra.dflPreferenceKey)) return true;
-      if (!policyChanged || extra.dflOwner === 'immediate') return false;
+      if (!policyChanged) return false;
       const scheduled = (item as { schedule?: { at?: Date | string } }).schedule?.at;
       const when = scheduled ? new Date(scheduled) : new Date();
       // Old pending schedules are canceled if now prohibited; shift/route are
       // reconstructed from the existing store settings after save in the UI.
-      return !notificationPolicyAllows(extra.dflPreferenceKey, when, afterPolicy);
+      if(!notificationPolicyAllows(extra.dflPreferenceKey,when,afterPolicy))return true;
+      // Re-render already queued notifications before exposing a new privacy setting.
+      // No attempt to reconstruct details from a previously redacted body.
+      if(detailChanged&&extra.dflOwner){
+        if(scheduled&&Number.isFinite(when.getTime())&&when.getTime()>Date.now()+1000){
+          refresh.push({id:item.id,channelId:ANDROID_CHANNEL_ID,extra:item.extra,...notificationPresentation(item.title,item.body,afterPolicy,Boolean(extra.href)),schedule:{at:when,allowWhileIdle:true}});
+        }
+        return true;
+      }
+      return false;
     });
     if (notifications.length) await LocalNotifications.cancel({ notifications });
+    if(refresh.length)await LocalNotifications.schedule({notifications:refresh});
   } catch (error) {
     console.warn('[NOTIFICATIONS] Falha ao reconciliar categorias:', error);
   }

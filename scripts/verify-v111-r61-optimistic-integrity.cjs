@@ -18,7 +18,7 @@ for(const name of ['addStockSupplier','updateStockSupplier','addTeamMember','upd
 }
 for(const part of ['item.id === previous.id','item === optimistic','current.some((item) => item.id === previous.id)','item !== optimistic'])ok(helper.includes(part),'guarded operation '+part);
 for(const part of ['useRef','claimSubmission(saveLock.current)','archiveLocks.current.has(supplier.id)','archiveLocks.current.delete(supplier.id)','disabled={busy || archiving}','if (!saved) releaseSubmission(saveLock.current)','aria-modal="true"'])ok(supplier.includes(part),'supplier protection '+part);
-ok(supplier.includes('Arquivar fornecedor')&&supplier.includes('Reativar fornecedor'),'archiving preserved');
+ok(supplier.includes('toggleArchived(supplier)')&&supplier.includes('ArchiveRestore')&&supplier.includes("'Arquivar' : 'Reativar'"),'archiving preserved');
 ok(supplier.includes('Editar fornecedor')&&supplier.includes('Salvar fornecedor'),'editing preserved');
 const suites=[...pre.matchAll(/^  '(scripts\/[^']+\.cjs)'/gm)].map((m)=>m[1]);
 ok(suites.length>=204,'R61 suites '+suites.length);ok(new Set(suites).size===suites.length,'no duplicate suites');

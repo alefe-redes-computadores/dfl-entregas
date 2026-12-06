@@ -94,7 +94,10 @@ function eligible(
 ) {
   if (data.source_system !== 'dfl_entregas') return false;
   if (!REVERSE_EVENT_TYPES.has(String(data.event_type))) return false;
-  if(data.event_type==='delivery.payment_confirmed'&&process.env.DFL_BOT_PIX_SYNC_ENABLED!=='true')return false;
+  if(data.event_type==='delivery.payment_confirmed'){
+    const p=data.payload as Record<string,unknown>|undefined;
+    if(p?.manualPixV1===true?process.env.DFL_BOT_PIX_CONFIRMATION_V2_ENABLED!=='true':process.env.DFL_BOT_PIX_SYNC_ENABLED!=='true')return false;
+  }
   if (data.status === 'pending') return true;
   if (data.status === 'failed') {
     if (allowFailedBeforeNextAttempt) return true;

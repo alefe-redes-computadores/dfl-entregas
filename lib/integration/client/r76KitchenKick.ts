@@ -86,3 +86,11 @@ export async function kickSitePixConfirmation(deliveryId:string):Promise<{ok:boo
   return {ok:res.ok&&d?.ok===true,status:typeof d?.status==='string'?d.status:undefined};
  }catch{return {ok:false};}
 }
+
+/** Fail closed on old servers, offline devices and pre-activation builds. */
+export async function canNotifyPixConfirmation():Promise<boolean>{
+ const user=auth.currentUser;if(!user)return false;
+ const base=(process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim()||'https://dfl-entregas.vercel.app').replace(/\/+$/,'');
+ const url=Capacitor.isNativePlatform()?base+'/api/integration/site-pix-sync':'/api/integration/site-pix-sync';
+ try{const token=await user.getIdToken();const res=await fetch(url,{headers:{authorization:'Bearer '+token},cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(6000)});return res.ok&&(await res.json()).notifyEnabled===true;}catch{return false;}
+}

@@ -368,6 +368,14 @@ function routeAddressParts(
   };
 }
 
+/** Distinguish proven optimization from the legacy default smart marker. */
+export function routeOrganizationLabel(deliveries: readonly Delivery[], routeId: string): string {
+  if (!deliveries.length) return 'Sequência a definir';
+  const proven=deliveries.filter(d=>d.order_smart_route_id===routeId);
+  if (!proven.length) return deliveries.some(d=>d.order_source==='manual')?'Organização manual':'Sequência sem otimização comprovada';
+  return proven.length===deliveries.length && !deliveries.some(d=>d.order_source==='manual')?'Organização automática':'Automática e ajustes manuais';
+}
+
 export async function generateRouteMessages(
   route: Route,
   deliveries: Delivery[],
@@ -564,7 +572,11 @@ export async function generateRouteMessages(
       msg1.push(`──────────────`);
     });
 
-    msg1.push(driverConfirmsIfood && ifoodCount > 0 ? `🗺️ *1. ROTA OTIMIZADA:*` : `🗺️ *ROTA OTIMIZADA:*`);
+    msg1.push(driverConfirmsIfood && ifoodCount > 0 ? `🗺️ *1. ROTEIRO DE ENTREGA:*` : `🗺️ *ROTEIRO DE ENTREGA:*`);
+    msg1.push(`*${routeOrganizationLabel(deliveries,route.id)}*`);
+    if(deliveries.some(d=>d.is_urgent)) msg1.push('🚨 Respeite as paradas urgentes indicadas na sequência.');
+    if(storeAddress.trim()) msg1.push(`📍 Origem do mapa: ${storeAddress}. Se estiver em outro local, ajuste a partida no Maps.`);
+    msg1.push('Confira o trânsito e os endereços; a sequência é uma orientação, não garantia de trajeto ideal.');
     msg1.push(`⚠️ *Sequência pronta com as paradas. Clique no link e inicie a rota:*`);
     msg1.push('');
 
@@ -802,6 +814,8 @@ export async function generateRouteMessages(
     const compactChecklist: string[] = [];
     compactChecklist.push(`🏍️ *Rota ${routeNumber} · ${route.motoboy_name}*`);
     compactChecklist.push(`📦 ${totalDeliveries} pedidos · ${totalStops} paradas`);
+    compactChecklist.push(routeOrganizationLabel(deliveries,route.id));
+    if(deliveries.some(d=>d.is_urgent)) compactChecklist.push('🚨 Conferir as paradas urgentes.');
     compactChecklist.push('✅ *ANTES DE SAIR · AÇÕES PENDENTES*');
     let compactTasks = 0;
     const drinkRows = Object.values(drinksSummary);

@@ -27,7 +27,7 @@ ok(create.includes("() => defaultMarketplaceFulfillment(marketplaceModes, 'ifood
 ok(create.includes('if (!hasHydrated || initialMarketplaceModeHydrated.current) return;'),'hydration aplica modo uma vez');
 ok(create.includes('inboxDraftId || sameStopDeliveryId || marketplaceModeTouched.current || origin !== \'ifood\''),'rascunho, mesma parada e escolha manual nao sao sobrescritos');
 ok(create.includes("if (preferredMode === 'external_delivery') setRouteId('');"),'entrada externa remove rota anterior');
-ok(create.includes("marketplaceModeTouched.current=true;setFulfillmentMode('delivery')")&&create.includes("marketplaceModeTouched.current=true;setFulfillmentMode('external_delivery')"),'dois botoes manuais protegidos');
+ok(create.includes('marketplaceModeTouched.current=true;')&&create.includes('setFulfillmentMode(mode)')&&read('components/deliveries/DeliveryOriginBadge.tsx').includes("id:'external_delivery'")&&read('components/deliveries/DeliveryOriginBadge.tsx').includes("id:'delivery'"),'dois botoes manuais protegidos');
 ok(create.includes("marketplaceModeTouched.current = true; setOrigin('ifood')")&&create.includes("marketplaceModeTouched.current = true; setOrigin('food99')")&&create.includes("marketplaceModeTouched.current = true; setOrigin('keeta')")&&create.includes("marketplaceModeTouched.current = true; setOrigin('loja')"),'quatro origens explicitas protegidas');
 ok(create.includes("defaultMarketplaceFulfillment(marketplaceModes, draftOrigin)"),'Caixa usa modo por origem');
 ok(create.includes("setFulfillmentMode(sameStopSource.fulfillment_mode || 'delivery')"),'mesma parada preserva modalidade historica');

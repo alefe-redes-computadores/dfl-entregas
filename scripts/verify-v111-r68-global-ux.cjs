@@ -24,7 +24,7 @@ const conditions=[
  [panel.includes('aria-label="Filtrar pedidos do Site"'),'filtros continuam acessiveis'],
  [panel.includes('acknowledgeSiteOrders'),'abrir Caixa nao apaga pedido'],
  [panel.includes('allocateSiteDelivery'),'operacao transacional preservada'],
- [route.includes('!isCompleted && routeEarnings !== null'),'ganho da rota concluida so no header'],
+ [!route.includes('Ganho previsto R$')&&route.includes('Rota concluída'),'ganho reservado ao acerto; conclusão legível'],
  [!route.includes('Tempo de rota: {routeDuration}'),'duracao repetida removida'],
  [card.includes('{groupedPending} pendente') && card.includes('pedidos nesta parada'),'resumo agrupado contextual'],
  [!card.includes('groupedDeliveries.length} pedidos · {groupedPending}'),'sem quantidade duplicada no card'],

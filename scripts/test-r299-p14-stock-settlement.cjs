@@ -68,7 +68,7 @@ ok(move.includes('nextStockReviewTarget')&&move.includes('nextReviewProduct(true
 ok(move.includes('ordered[index + 1]')&&move.includes('const byId = new Map(activeProducts'),'avanço por ID real segue V21, com índice local e busca estável');
 ok(move.includes('if(quantity.trim())')&&move.includes('Salve ou limpe a quantidade'),'não perde movimento digitado ao pular');
 ok(settlement.includes('receiptImagePages(settlementImageRows)'),'acerto tem páginas, sem resumo gigante');
-ok(settlement.includes('preparedImages.push({dataUrl,filename})')&&settlement.includes('setPreparedShare({uris:savedUris,caption,index:0})')&&settlement.includes('files:[preparedShare.uris[preparedShare.index]]'),'APK compartilha TODAS as páginas');
+ok(settlement.includes('preparedImages.push({dataUrl,filename})')&&settlement.includes('text:caption,files:savedUris')&&settlement.includes('savedUris.push(saved.uri)'),'APK compartilha TODAS as páginas');
 ok(settlement.includes('filePage')&&settlement.includes('files:File[]'),'páginas nomeadas e compartilhadas na PWA');
 ok(settlement.includes('visibleImageRows=settlementImageRows.slice(0,72)')&&settlement.includes('imageExtraRows'),'contrato legado de limite preservado');
 ok(!settlement.includes('+ ${imageExtraRows} linhas omitidas na imagem · confira no app') || settlement.includes('receiptImagePages'),'nenhuma linha fica sem página');

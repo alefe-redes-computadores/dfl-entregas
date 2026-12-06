@@ -1,6 +1,6 @@
 'use client';
 
-import { Beef, Bike, CarFront, Check, ChefHat, ChevronDown, Coffee, Flame, Headset, Leaf, Package, ShoppingBasket, ShoppingCart, Store, Truck, UserCog, UserRound, UsersRound, Wheat } from 'lucide-react';
+import { Apple, Banana, Beef, Bike, Building2, CarFront, Check, ChefHat, ClipboardList, Cookie, CupSoda, Egg, Fish, HeartHandshake, IceCreamCone, Milk, Pizza, Receipt, Sandwich, ShoppingBag, Wrench, ChevronDown, Coffee, Flame, Headset, Leaf, Package, ShoppingBasket, ShoppingCart, Store, Truck, UserCog, UserRound, UsersRound, Wheat } from 'lucide-react';
 
 const icons = {
   user: { Icon: UserRound, label: 'Pessoa' },
@@ -20,6 +20,7 @@ const icons = {
   basket: { Icon: ShoppingBasket, label: 'Cesta' },
   car: { Icon: CarFront, label: 'Carro / transporte' },
   coffee: { Icon: Coffee, label: 'Café / alimentação' },
+  fruit:{Icon:Apple,label:'Frutas'},banana:{Icon:Banana,label:'Bananas'},egg:{Icon:Egg,label:'Ovos'},fish:{Icon:Fish,label:'Peixaria'},milk:{Icon:Milk,label:'Laticínios'},cookie:{Icon:Cookie,label:'Doces'},drink:{Icon:CupSoda,label:'Bebidas'},icecream:{Icon:IceCreamCone,label:'Sorvetes'},pizza:{Icon:Pizza,label:'Pizzaria'},sandwich:{Icon:Sandwich,label:'Lanchonete'},building:{Icon:Building2,label:'Empresa'},bag:{Icon:ShoppingBag,label:'Sacolas'},receipt:{Icon:Receipt,label:'Financeiro'},clipboard:{Icon:ClipboardList,label:'Conferência'},wrench:{Icon:Wrench,label:'Manutenção'},care:{Icon:HeartHandshake,label:'Relacionamento'},
 } as const;
 const tones = {
   sky: { label: 'Azul', className: 'bg-sky-500/10 text-sky-400', dot: 'bg-sky-400' },
@@ -61,9 +62,9 @@ export function ProfileAvatarPicker({value,onChange,fallbackIcon='user',fallback
       <ChevronDown size={16} className="text-zinc-500 transition-transform group-open:rotate-180"/>
     </summary>
     <div className="mt-3 space-y-3 border-t border-zinc-800 pt-3" aria-label="Personalização visual do perfil">
-      <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Ícone">
-        {(Object.keys(icons) as IconKey[]).map(item=>{const {Icon,label}=icons[item];return <button key={item} type="button" aria-label={label} title={label} aria-pressed={key===item} onClick={()=>onChange(item+'-'+tone)} className={'grid min-h-12 place-items-center rounded-xl border '+(key===item?'border-sky-400/50 bg-sky-500/10 text-sky-300':'border-zinc-800 text-zinc-400')}><Icon size={20}/></button>;})}
-      </div>
+      {([{label:'Pessoas e equipe',keys:['user','users','admin','headset','chef','care']},{label:'Alimentos e bebidas',keys:['wheat','beef','leaf','coffee','fruit','banana','egg','fish','milk','cookie','drink','icecream','pizza','sandwich']},{label:'Compras e operação',keys:['cart','basket','package','bag','store','building','flame','receipt','clipboard','wrench']},{label:'Transporte',keys:['bike','truck','car']}] as {label:string;keys:IconKey[]}[]).map(group=><div key={group.label}><p className="mb-2 text-xs font-bold text-zinc-400">{group.label}</p><div className="grid grid-cols-5 gap-1.5" role="group" aria-label={group.label}>
+        {group.keys.map(item=>{const {Icon,label}=icons[item];return <button key={item} type="button" aria-label={label} title={label} aria-pressed={key===item} onClick={()=>onChange(item+'-'+tone)} className={'grid min-h-12 place-items-center rounded-xl border '+(key===item?'border-sky-400/50 bg-sky-500/10 text-sky-300':'border-zinc-800 text-zinc-400')}><Icon size={20}/></button>;})}
+      </div></div>)}
       <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7" role="group" aria-label="Cor">
         {(Object.keys(tones) as ToneKey[]).map(item=><button key={item} type="button" aria-label={tones[item].label} aria-pressed={tone===item} onClick={()=>onChange(key+'-'+item)} className={'grid min-h-10 place-items-center rounded-xl border '+(tone===item?'border-zinc-300':'border-zinc-800')}><span className={'grid h-5 w-5 place-items-center rounded-full text-zinc-950 '+tones[item].dot}>{tone===item&&<Check size={13}/>}</span></button>)}
       </div>

@@ -77,18 +77,18 @@ export default function MaisPage() {
       <button type="button" onClick={() => router.push('/mais/preferencias')}
         className="flex min-h-[94px] flex-col justify-between rounded-[20px] border border-emerald-500/25 bg-gradient-to-br from-emerald-500/[.14] to-zinc-900/70 p-3.5 text-left transition active:scale-[.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400">
         <div className="flex w-full items-start justify-between"><SlidersHorizontal size={21} className="text-emerald-300"/><ChevronRight size={15} className="text-emerald-500"/></div>
-        <div><strong className="block text-[13px] font-black text-zinc-50">Preferências 360</strong><span className="mt-1 block text-[10px] leading-snug text-zinc-400">Rotas, Site e loja</span></div>
+        <div><strong className="block text-[13px] font-black text-zinc-50">Preferências</strong><span className="mt-1 block text-[10px] leading-snug text-zinc-400">Rotas, Site e loja</span></div>
       </button>
       <button type="button" onClick={() => router.push('/mais/notificacoes')}
         className="flex min-h-[94px] flex-col justify-between rounded-[20px] border border-sky-500/20 bg-gradient-to-br from-sky-500/[.09] to-zinc-900/70 p-3.5 text-left transition active:scale-[.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400">
         <div className="flex w-full items-start justify-between"><BellRing size={21} className="text-sky-300"/><ChevronRight size={15} className="text-sky-500"/></div>
-        <div><strong className="block text-[13px] font-black text-zinc-50">Notificações</strong><span className="mt-1 block text-[10px] leading-snug text-zinc-400">Configurar alertas e horários</span></div>
+        <div><strong className="block text-[13px] font-black text-zinc-50">Notificações e alertas</strong><span className="mt-1 block text-[10px] leading-snug text-zinc-400">Central, preferências e permissões</span></div>
       </button>
       {isDiagnosticsAdmin && <button type="button" onClick={() => router.push('/mais/comunicacao')}
         className="col-span-2 flex min-h-[78px] items-center gap-3 rounded-[18px] border border-amber-500/20 bg-gradient-to-r from-amber-500/[.09] to-zinc-900/70 px-3.5 py-3 text-left active:scale-[.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[14px] bg-amber-500/10 text-amber-300"><MessageSquareText size={19}/></span>
-        <span className="min-w-0 flex-1"><strong className="block text-[12px] font-black text-zinc-100">Comunicação 360</strong>
-          <span className="mt-1 block text-[10px] leading-snug text-zinc-400">Diagnósticos de comunicação · Central de Mensageria 360°</span></span>
+        <span className="min-w-0 flex-1"><strong className="block text-[12px] font-black text-zinc-100">Comunicação com clientes</strong>
+          <span className="mt-1 block text-[10px] leading-snug text-zinc-400">Histórico e acompanhamento de mensagens</span></span>
         <ChevronRight size={16} className="shrink-0 text-amber-400"/>
       </button>}
     </section>
@@ -122,7 +122,7 @@ export default function MaisPage() {
       <button type="button" disabled={leaving} onClick={() => void handleLogout()}
         className="flex min-h-11 w-full items-center justify-center gap-2 rounded-[15px] border border-rose-500/15 text-xs font-bold text-rose-300 transition active:bg-rose-500/5 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-400"><LogOut size={16}/>{leaving ? 'Encerrando sessão…' : 'Sair da conta'}</button>
     </section>
-    <p className="flex items-center justify-center gap-1.5 text-[10px] text-zinc-500">Desenvolvido por Álefe <Heart size={12} className="text-rose-400"/></p>
+    <p className="flex items-center justify-center gap-1.5 text-[10px] text-zinc-500">Desenvolvido com <Heart size={12} className="text-rose-400"/> por Álefe Jôhsefe</p>
     <p className="px-3 text-center text-[10px] leading-relaxed text-zinc-600"><WalletCards size={12} className="mr-1 inline-block align-[-2px]"/>Pedidos, pessoas, compras, estoque e despesas estão reunidos na Loja.</p>
   </main>;
 }

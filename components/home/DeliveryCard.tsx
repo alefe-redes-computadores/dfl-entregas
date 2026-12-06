@@ -1,4 +1,5 @@
 'use client';
+import { DeliveryOriginBadge } from '@/components/deliveries/DeliveryOriginBadge';
 
 import { useEffect, useMemo, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
@@ -843,11 +844,11 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
           style={{ touchAction: 'pan-y' }}
           className={clsx("relative z-10 flex w-full flex-col bg-zinc-900", !isSwiping && "transition-transform duration-200")}
         >
-          <div className={clsx("flex flex-col", isExpanded ? "p-3 sm:p-3.5" : "px-2.5 py-1.5")}>
+          <div className={clsx("flex flex-col", isExpanded ? "p-3 sm:p-3.5" : "min-h-[144px] px-2.5 py-2")}>
             <div className="flex items-start gap-2">
               <div className="relative mt-0.5 flex w-9 shrink-0 self-stretch flex-col items-center">
-                <span className={clsx('flex shrink-0 items-center justify-center rounded-lg border', isExpanded ? 'h-9 w-9' : 'h-9 w-9', channelStyle.shell)}>
-                  <ChannelIcon size={19} aria-hidden="true" />
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg">
+                  <DeliveryOriginBadge channel={visualOrigin} square/>
                 </span>
                 {position !== undefined && (
                   <span className="absolute -left-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full border border-zinc-700 bg-zinc-950 px-1 text-[9px] font-black text-zinc-200 shadow-lg">
@@ -867,7 +868,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                 {orderLocked && <span className="mb-1 inline-flex w-fit items-center gap-1 rounded-md border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-200" aria-label="Parada fixada na ordem"><Pin size={12} aria-hidden="true"/> Posição fixada</span>}
                 <div className="flex justify-between items-start">
                   <div className="flex min-w-0 max-w-[54%] flex-col items-start gap-1">
-                    <button type="button" data-no-card-swipe="true" onClick={event=>{event.stopPropagation();impact(ImpactStyle.Light);router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(delivery.id)}${operationalDateQuery}`));}} aria-label="Abrir ficha do pedido" className="max-w-full break-words text-left font-heading text-[13px] font-black leading-snug tracking-tight text-zinc-50 [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-sky-400">
+                    <button type="button" data-no-card-swipe="true" onClick={event=>{event.stopPropagation();impact(ImpactStyle.Light);router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(delivery.id)}${operationalDateQuery}`));}} aria-label="Abrir ficha do pedido" className="max-w-full line-clamp-2 break-words text-left font-heading text-[13px] font-black leading-snug tracking-tight text-zinc-50 [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-sky-400">
                       {isGroupedStop
                         ? groupedDeliveries.every(item => item.customer_id === delivery.customer_id)
                           ? `${deliveryCustomerDisplayName(delivery,customer?.name)} (${groupedDeliveries.length})`
@@ -1133,7 +1134,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
 
                   <div className="mt-2 flex flex-wrap gap-1.5 text-[10px]">
                     {!delivery.completed && groupedCodeDeliveries.length > 0 && <span className="rounded-lg bg-amber-500/10 px-2 py-1 font-bold text-amber-300">{groupedCodeDeliveries.length} código{groupedCodeDeliveries.length===1?'':'s'} para conferir</span>}
-                    {activePhone && <span className="rounded-lg bg-emerald-500/10 px-2 py-1 text-emerald-300">Contato disponível</span>}
+                    {activePhone && <span className="text-zinc-400">Contato disponível</span>}
                   </div>
                 </div>
                 {(stopCompleted || route.status === 'fechada') && (
@@ -1236,10 +1237,9 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                 <summary className="cursor-pointer font-semibold text-sky-300">Mais sobre a localização</summary>
                 <div className="mt-2"><LocationEvidencePreview address={delivery.address_string} mapsLink={delivery.maps_link} compact /></div>
               </details>
-              {isExpanded && !isGroupedStop && <RecurrenceDetails delivery={delivery} />}
-
                 </div>
               </details>
+              {!isGroupedStop && <div className="mx-3 mb-2"><RecurrenceDetails delivery={delivery}/></div>}
               {delivery.observation && (
                 <div className="mx-3 mb-2 rounded-xl bg-amber-500/5 border border-amber-500/15 px-3 py-2">
                   <p className="text-xs text-zinc-300">

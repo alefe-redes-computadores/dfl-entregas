@@ -57,6 +57,7 @@ import {
 import {
   generateClientDispatchUrl,
   generateRouteMessages,
+  routeOrganizationLabel,
 } from '@/lib/whatsapp';
 import {
   buildGoogleMapsRouteUrl,
@@ -232,6 +233,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
   const departureReady = isRouteDepartureReady(route, deliveries);
   const departureNeedsReview = routeDepartureNeedsReview(route, deliveries);
   const isInProgress = route.status === 'aberta' && !!startedAt;
+  const isReview = route.status === 'aberta' && Boolean(route.end_time && route.reopened_at);
   const isCompleted = route.status === 'fechada';
   const hasSiteDelivery = deliveries.some(
     (delivery) => delivery.source_system === 'dfl_site',
@@ -549,7 +551,9 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
               (item.status || 'pending') === 'pending',
           );
 
-      if (pendingIfood.length > 0) {
+      if (isReview) {
+        toast.success('Conferência concluída.', {description:'Encerramento original preservado.'});
+      } else if (pendingIfood.length > 0) {
         const params = new URLSearchParams();
 
         if (operationalRouteDateKey) {
@@ -600,6 +604,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
     routeActionLock.current = true;
     setActionBusy(true);
     try {
+      if(!await confirmOperationalAction({title:'Excluir rota vazia?',description:'Esta rota ainda não foi iniciada e não possui pedidos. A exclusão é permanente.',confirmLabel:'Excluir rota',danger:true}))return;
       await safeRouteHaptic();
       await deleteRoute(route.id);
       toast.success('Rota excluída.');
@@ -926,6 +931,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
             // intactas porque setDeliveryOrder só altera os metadados informados aqui.
             order_source: optimizerEdited ? 'manual' : 'smart',
             order_updated_at: now,
+            order_smart_route_id: route.id,
           },
         },
       );
@@ -1010,12 +1016,13 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
             <div className="flex min-w-0 items-center gap-1.5">
               <p className={clsx("min-w-0 font-heading text-base font-bold min-[390px]:text-lg", !isAwaitingRoute && "truncate", isCompleted ? "text-emerald-400" : "text-zinc-50")}>{route.name}</p>
               {isNotStarted && <span className="rounded-full bg-zinc-700 px-2 py-0.5 text-[9px] font-bold uppercase text-zinc-300">Montando</span>}
-              {isInProgress && <span className="rounded-full bg-sky-500 px-2 py-0.5 text-[9px] font-bold uppercase text-white shadow-sm shadow-sky-500/30">Na Rua</span>}
+              {isInProgress && <span className="rounded-full bg-sky-500 px-2 py-0.5 text-[9px] font-bold uppercase text-white shadow-sm shadow-sky-500/30">{isReview ? "Em conferência" : "Na rua"}</span>}
             </div>
             <div className="flex items-center gap-1.5 mt-0.5 text-xs font-semibold text-zinc-400">
               <MotoIcon size={12} className={isInProgress ? 'text-sky-400' : isCompleted ? 'text-emerald-500' : 'text-zinc-500'} />
               <span className="min-w-0 truncate">{route.motoboy_name}</span>
             </div>
+            {totalStops>0 && <span className="mt-1 text-[10px] font-semibold text-sky-300">{routeOrganizationLabel(isCompleted?deliveries:pendingDeliveries,route.id)}</span>}
             {totalStops > 0 && (
               <div className="dfl-r196-route-metrics" aria-label={`Paradas da rota: ${totalStops - pendingStopsCount} concluídas de ${totalStops}`}>
                 <span aria-hidden="true" className="dfl-r196-route-dot" />
@@ -1031,7 +1038,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
           {!isCompleted ? (
             <span className={clsx("max-w-[86px] whitespace-normal rounded-xl px-2 py-1 text-center text-[10px] font-black leading-tight min-[390px]:max-w-[125px] min-[390px]:rounded-full min-[390px]:px-2.5", pendingDeliveriesCount === 0 && totalDeliveries > 0 ? "bg-emerald-500 text-white" : isInProgress ? "bg-sky-500/20 text-sky-400" : "bg-zinc-800 text-zinc-400")}>
               {closingRoute ? 'Conferindo fechamento…' : pendingDeliveriesCount === 0 && totalDeliveries > 0
-                ? 'Finalizar rota'
+                ? (isReview?'Concluir conferência':'Finalizar rota')
                 : pendingStopsCount === pendingDeliveriesCount
                   ? `${pendingDeliveriesCount} pendente${pendingDeliveriesCount !== 1 ? 's' : ''}`
                   : `${pendingDeliveriesCount} pedidos · ${pendingStopsCount} parada${pendingStopsCount !== 1 ? 's' : ''}`}
@@ -1047,7 +1054,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
               <div className="flex max-w-[115px] min-[390px]:max-w-[145px] items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-1">
                 <CheckCircle2 size={14} className="text-emerald-400" />
                 <span className="truncate text-emerald-400 font-bold text-[10px]">
-                  {routeEarnings === null ? 'Rota concluída' : isPrivacyMode ? 'R$ •••••' : `Ganho R$ ${routeEarnings.toFixed(2).replace('.', ',')}`}
+                  Rota concluída
                 </span>
               </div>
             </div>
@@ -1066,14 +1073,13 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
         <div className="mx-3 mb-2 flex flex-wrap items-center gap-1.5" aria-label="Resumo operacional da rota">
           <span className="rounded-lg border border-zinc-800 bg-zinc-950/50 px-2 py-1 text-[10px] font-bold text-zinc-300">{totalDeliveries} pedido{totalDeliveries === 1 ? '' : 's'} · {totalStops} parada{totalStops === 1 ? '' : 's'}</span>
           <span className="rounded-lg border border-zinc-800 bg-zinc-950/50 px-2 py-1 text-[10px] font-bold text-zinc-300">{pendingStopsCount} parada{pendingStopsCount === 1 ? '' : 's'} pendente{pendingStopsCount === 1 ? '' : 's'}</span>
-          {!isCompleted && routeEarnings !== null && <span className="rounded-lg border border-emerald-500/20 bg-emerald-500/[.07] px-2 py-1 text-[10px] font-bold text-emerald-300">{isPrivacyMode ? 'Ganho •••' : `Ganho previsto R$ ${routeEarnings.toFixed(2).replace('.', ',')}`}</span>}
         </div>
       )}
 
       {isOpen && !isCompleted && !isVirtualRoute && (totalDeliveries > 0 || returnedCount > 0) && pendingDeliveriesCount === 0 && (
         <div className="mx-3 mb-2 flex min-w-0 items-start gap-2 rounded-xl border border-sky-500/20 bg-sky-500/[.055] px-3 py-2.5 text-[11px] leading-relaxed text-sky-200" role="status" aria-live="polite">
           <span className="mt-0.5 h-2 w-2 shrink-0 rounded-full bg-sky-400" aria-hidden="true" />
-          <span>{storeSettings.autoCloseCompletedRoutes !== false ? 'Sem entregas pendentes na rota; retornos continuam na fila de reentrega. Se necessário, use Finalizar rota.' : 'Sem entregas pendentes na rota. Fechamento automático desligado: finalize a rota manualmente.'}</span>
+          <span>{isReview ? 'Revise os dados e conclua a conferência. O encerramento original será preservado.' : storeSettings.autoCloseCompletedRoutes !== false ? 'Todas as paradas foram atendidas. Retornos, se houver, continuam na fila de reentrega.' : 'Todas as paradas foram atendidas. Finalize a rota quando estiver pronto.'}</span>
         </div>
       )}
       {isOpen && !isCompleted && !isVirtualRoute && routePreviewStops.length > 0 && routePreviewStops.length > 1 && (
@@ -1309,7 +1315,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
                   <CheckCircle2 size={18} />
                   {pendingDeliveriesCount > 0
                     ? `${pendingDeliveriesCount} entrega${pendingDeliveriesCount === 1 ? '' : 's'} pendente${pendingDeliveriesCount === 1 ? '' : 's'}`
-                    : 'Finalizar rota'}
+                    : isReview?'Concluir conferência':'Finalizar rota'}
                 </button>
               )
             ) : null}

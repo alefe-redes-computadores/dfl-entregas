@@ -70,7 +70,7 @@ const sources={
   'lib/delivery-inbox.ts':["source === 'keeta'",'selectedSource?: DeliveryInboxSource'],
   'lib/operation/marketplace-text-parser.ts':['parseKeetaOrdersText(input)'],
   'app/loja/caixa-de-entrada/page.tsx':['parseMarketplaceOrders(chosenSource,raw','setImportSource','sourceMeta[draft.source]'],
-  'app/entregas/nova/page.tsx':["setOrigin('keeta')", "setFulfillmentMode('external_delivery')", "origin==='keeta'", "logistics_provider:fulfillmentMode==='delivery'?'dfl':origin==='keeta'?'keeta'",'isKeetaCommercialId(orderId)'],
+  'app/entregas/nova/page.tsx':["setOrigin('keeta')", "setFulfillmentMode(mode)", "origin==='keeta'", "logistics_provider:fulfillmentMode==='delivery'?'dfl':origin==='keeta'?'keeta'",'isKeetaCommercialId(orderId)'],
   'app/entregas/editar/page.tsx':["origin === 'keeta'", "origin === 'keeta' ? 'keeta'"],
   'lib/delivery-presentation.ts':["delivery.origin === 'keeta'", "'Pedido Keeta'"],
   'components/home/DeliveryCard.tsx':['keeta: { label: \'KEETA\''],

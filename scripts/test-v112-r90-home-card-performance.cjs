@@ -31,7 +31,7 @@ ok(home.includes('const next=storeOrdersVisibleLimit+12;setStoreOrdersVisibleLim
 ok(home.includes('pendingStoreOrders.length > storeOrdersVisibleLimit')&&home.includes('completedStoreOrders.length > completedStoreOrdersVisibleLimit'),'botões só aparecem se houver itens ocultos na respectiva seção');
 ok(home.includes('const next=completedStoreOrdersVisibleLimit+12;setCompletedStoreOrdersVisibleLimit(next);writeVisualLimit('),'concluídos restantes também podem ser acessados progressivamente');
 ok(home.includes("const homeVisualScope = `home:${selectedDateKey}:${globalMotoboy || 'all'}`")&&home.includes('readVisualLimit(`${homeVisualScope}:store-limit`,8)')&&home.includes('readVisualLimit(`${homeVisualScope}:completed-limit`,8)')&&home.includes('[selectedDateKey, homeVisualScope]'),'limites isolados por período e motoboy, com padrão oito em contexto novo');
-ok(home.includes('const faturamentoTotal = ordersDoDia.reduce('),'faturamento inclui a lista total, não a fatia visual');
+ok(home.includes('const faturamentoTotal = (globalMotoboy ? deliveriesDoDia : ordersDoDia).reduce('),'faturamento inclui a lista total, não a fatia visual');
 ok(home.includes('const pickupCount =')&&home.includes('const counterCount =')&&home.includes('const platformCount ='),'contagem de todas as modalidades preservada');
 ok(home.includes('isPrivacyMode')&&home.includes('Faturamento do período'),'privacidade mantida no painel');
 // Histórico leve, só monta quando necessário e preserva acesso aos detalhes.

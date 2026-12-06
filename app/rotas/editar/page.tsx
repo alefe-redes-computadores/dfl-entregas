@@ -3,7 +3,7 @@
 import { useOperationalDraftGuard } from '@/components/navigation/OperationalDraftGuard';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, Bike, User, Wallet } from 'lucide-react';
+import { ArrowLeft, Bike, User, Wallet, Plus, X, Sparkles, GripVertical } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { useAppStore } from '@/store/useAppStore';
 import { moneyValueToDraft, parseMoneyDraft } from '@/lib/route-cash-flow';
@@ -26,6 +26,13 @@ export default function EditRoutePage() {
   );
   const allMotoboys = useAppStore((state) => state.motoboys);
   const motoboys = allMotoboys.filter((item) => item.active);
+  const routeOrderingMode=useAppStore(state=>state.storeSettings.routeOrderingMode==='smart'?'smart':'manual');
+  const addMotoboy=useAppStore(state=>state.addMotoboy);
+  const [newDriverOpen,setNewDriverOpen]=useState(false);
+  const [newDriverName,setNewDriverName]=useState('');
+  const [newDriverBusy,setNewDriverBusy]=useState(false);
+  const driverLock=useRef(false);
+  const createDriver=async()=>{const name=newDriverName.trim();if(!name||driverLock.current)return;if(allMotoboys.some(m=>m.name.trim().toLocaleLowerCase('pt-BR')===name.toLocaleLowerCase('pt-BR'))){toast.error('Esse motoboy já está cadastrado.');return;}driverLock.current=true;setNewDriverBusy(true);try{const item={id:Date.now().toString(),name,active:true,createdAt:new Date().toISOString()};await addMotoboy(item);setMotoboyId(item.id);setNewDriverName('');setNewDriverOpen(false);guard.markDirty();toast.success('Motoboy cadastrado.');}catch{toast.error('Não foi possível cadastrar o motoboy.');}finally{driverLock.current=false;setNewDriverBusy(false);}};
   const updateRoute = useAppStore((state) => state.updateRoute);
 
   const [name, setName] = useState('');
@@ -34,7 +41,7 @@ export default function EditRoutePage() {
   const [saving, setSaving] = useState(false);
   const initializedRoute = useRef<string | null>(null);
   const submitLock=useRef(false);
-  const [assemblyMember,setAssemblyMember]=useState<TeamMember|null>(null);
+  const [assemblyMember,setAssemblyMember]=useState<TeamMember|null|undefined>(undefined);
   const guard=useOperationalDraftGuard(detailsReturn,saving,{label:'Rota não salva'});
   const baseline=useRef<string|undefined>(undefined);
 
@@ -43,7 +50,7 @@ export default function EditRoutePage() {
     if (!route || initializedRoute.current === route.id) return;
     initializedRoute.current=route.id;
     baseline.current=route.updated_at;
-    setAssemblyMember(null);
+    setAssemblyMember(undefined);
     setName(route.name);
     setMotoboyId(
       route.motoboy_id ||
@@ -91,7 +98,7 @@ export default function EditRoutePage() {
         motoboy_id: motoboy.id,
         motoboy_name: motoboy.name,
         change_money: parseMoneyDraft(change),
-        ...(assemblyMember?{assembly_member_id:assemblyMember.id,assembly_member_name:assemblyMember.name}:{}),
+        ...(assemblyMember===undefined?{}:assemblyMember?{assembly_member_id:assemblyMember.id,assembly_member_name:assemblyMember.name}:{assembly_member_id:'',assembly_member_name:''}),
       },baseline.current??null);
       toast.success('Rota atualizada.');
       router.replace(detailsReturn,{scroll:false});
@@ -119,7 +126,7 @@ export default function EditRoutePage() {
           </p>
           <h1 className="truncate font-heading text-xl font-black text-zinc-50">
             Editar {route.name}
-          </h1>
+          </h1><div className="mt-2 flex items-center gap-1 text-[10px] font-bold text-sky-300">{routeOrderingMode==='smart'?<Sparkles size={13}/>:<GripVertical size={13}/>}Ordenação {routeOrderingMode==='smart'?'inteligente':'manual'} · definida em Loja</div>
         </div>
       </header>
 
@@ -167,10 +174,10 @@ export default function EditRoutePage() {
                 <span className="truncate">{motoboy.name}</span>
               </button>
             ))}
-          </div>
+          </div><button type="button" onClick={()=>setNewDriverOpen(true)} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-violet-500/25 text-xs font-bold text-violet-300"><Plus size={16}/>Cadastrar motoboy</button>
         </section>
 
-        <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/45 p-4"><h2 className="mb-2 text-sm font-black text-zinc-200">Montagem da rota · opcional</h2><p className="mb-3 text-xs text-zinc-400">Preserve ou altere quem organizou os pedidos, independentemente do motoboy.</p><TeamMemberPicker title="Quem montou esta rota?" explicitOnly value={assemblyMember?.id||route.assembly_member_id} historicalName={route.assembly_member_name} onChange={setAssemblyMember}/></section>
+        <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/45 p-4"><h2 className="mb-2 text-sm font-black text-zinc-200">Montagem da rota · opcional</h2><p className="mb-3 text-xs text-zinc-400">Preserve ou altere quem organizou os pedidos, independentemente do motoboy.</p><TeamMemberPicker title="Quem montou esta rota?" explicitOnly value={assemblyMember===undefined?route.assembly_member_id:assemblyMember?.id} historicalName={assemblyMember===undefined?route.assembly_member_name:undefined} onChange={setAssemblyMember} onClear={()=>setAssemblyMember(null)}/></section>
         <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/45 p-4">
           <div className="mb-4 flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400">
@@ -196,7 +203,7 @@ export default function EditRoutePage() {
         >
           {saving ? 'Salvando...' : 'Salvar alterações'}
         </button>
-      </form>
+      </form>{newDriverOpen&&<div role="dialog" aria-modal="true" aria-label="Cadastrar motoboy" onClick={()=>{if(!newDriverBusy)setNewDriverOpen(false)}} className="fixed inset-0 z-[180] flex items-end justify-center bg-black/80 p-3 backdrop-blur-sm"><section onClick={e=>e.stopPropagation()} className="w-full max-w-md space-y-4 rounded-3xl border border-zinc-800 bg-zinc-950 p-5"><div className="flex items-center justify-between"><h2 className="text-lg font-black text-zinc-100">Cadastrar motoboy</h2><button type="button" aria-label="Fechar" disabled={newDriverBusy} onClick={()=>setNewDriverOpen(false)} className="grid h-10 w-10 place-items-center rounded-xl bg-zinc-900"><X size={18}/></button></div><label className="block text-xs text-zinc-400">Nome<input autoFocus value={newDriverName} onChange={e=>setNewDriverName(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"/></label><button type="button" disabled={newDriverBusy||!newDriverName.trim()} onClick={()=>void createDriver()} className="min-h-12 w-full rounded-xl bg-violet-500 text-sm font-black text-white disabled:opacity-50">{newDriverBusy?'Salvando…':'Salvar motoboy'}</button></section></div>}
     </div>
   );
 }

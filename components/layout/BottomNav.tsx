@@ -139,13 +139,7 @@ export function BottomNav() {
     setShowAddSheet(true);
   };
 
-  if (
-    pathname.includes('/nova') ||
-    pathname.includes('/novo') ||
-    pathname.includes('/editar') ||
-    pathname.includes('/movimentar') ||
-    pathname.includes('/contagem')
-  ) {
+  if (!['/','/loja','/relatorios','/mais'].includes(pathname.replace(/\/$/,'')||'/')) {
     return null;
   }
 

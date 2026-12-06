@@ -37,7 +37,7 @@ ok((settlement.match(/settlementAdjustmentText\(adjustmentKindLabel\(item\),item
 ok(settlement.includes('Pedidos atendidos')&&settlement.includes('Paradas físicas (diária)')&&settlement.includes('data.groupedOrderCount'),'contagem dupla explícita sem reclassificar pedidos');
 ok(settlement.includes('settlementVisualLines(displayAdjustments)')&&settlement.includes('ABATIMENTOS DISCRIMINADOS')&&settlement.includes('ACRÉSCIMOS DISCRIMINADOS'),'imagem usa snapshot de ajustes com sessões independentes');
 ok(settlement.includes('visibleImageRows=settlementImageRows.slice(0,72)')&&settlement.includes('imageExtraRows'),'imagem suporta mais itens com limite explícito de memória');
-ok(settlement.includes('const caption=summary()')&&settlement.includes('files:[preparedShare.uris[preparedShare.index]]')&&!settlement.includes('summaryCompact')&&settlement.includes('navigator.clipboard.writeText(summary())'),'compartilhamento curto sem perder cópia integral');
+ok(settlement.includes('const caption=summary()')&&settlement.includes('text:caption,files:savedUris')&&!settlement.includes('summaryCompact')&&settlement.includes('navigator.clipboard.writeText(summary())'),'compartilhamento curto sem perder cópia integral');
 ok(settlement.includes('fee.amount')&&settlement.includes('cashHandedOverAmount')&&settlement.includes('settlementDirection'),'cálculos canônicos mantidos');
 const analytics=read('lib/motoboy-analytics.ts');
 ok(analytics.includes('calculateMotoboyFee(motoboy.payment_rule,physicalDeliveryCount)')&&analytics.includes('groupDeliveriesByStop'),'diária permanece pelas paradas físicas');

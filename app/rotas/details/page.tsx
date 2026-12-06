@@ -158,6 +158,7 @@ export default function RouteDetailsPage() {
     } finally { setTransferBusy(false); }
   };
 
+  const isReview = route.status === 'aberta' && Boolean(route.end_time && route.reopened_at);
   const state =
     route.status === 'fechada'
       ? 'finalizada'
@@ -181,7 +182,7 @@ export default function RouteDetailsPage() {
       else await reopenRoute(route.id);
 
       toast.success(
-        kind === 'close' ? 'Rota finalizada.' : 'Rota reaberta.',
+        kind === 'close' ? (isReview?'Conferência concluída.':'Rota finalizada.') : 'Rota reaberta para conferência.',
       );
     } catch (error) {
       toast.error(
@@ -274,7 +275,7 @@ export default function RouteDetailsPage() {
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <p className="font-black text-zinc-100">
-                {state === 'finalizada'
+                {isReview ? 'Em conferência' : state === 'finalizada'
                   ? 'Finalizada'
                   : state === 'pronta'
                     ? 'Pronta para finalizar'
@@ -573,7 +574,7 @@ export default function RouteDetailsPage() {
           <CheckCircle2 size={18} />
           {pending > 0
             ? `${pending} entrega${pending === 1 ? '' : 's'} pendente${pending === 1 ? '' : 's'}`
-            : deliveries.length === 0
+            : isReview ? 'Concluir conferência' : deliveries.length === 0
               ? 'Finalizar rota sem entregas'
               : 'Finalizar rota'}
         </button>

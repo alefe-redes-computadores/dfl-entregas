@@ -1,4 +1,5 @@
 import type { Delivery, Route } from '@/types';
+import { routeOrganizationLabel } from '@/lib/whatsapp';
 import { groupDeliveriesByStop } from '@/lib/route-stops';
 import { deriveDeliveryPaymentState } from '@/lib/delivery-finance';
 import { routeStartedAt } from '@/lib/operational-time';
@@ -83,7 +84,7 @@ export async function buildRouteShareCard(
   const stopsHeight = groups.length * 116;
   const mapHeight = map ? 320 : 0;
   const checklistHeight = 196 + (drinks.length ? 46 + Math.min(drinks.length, 5) * 36 : 0) + (detailedIfoodInstructions ? 128 : 0) + (ifoodPanelHeight ? ifoodPanelHeight + 34 : 0);
-  const requestedHeight = 457 + mapHeight + 25 + stopsHeight + checklistHeight + 105;
+  const requestedHeight = 522 + mapHeight + 25 + stopsHeight + checklistHeight + 105;
   const canvas = document.createElement('canvas');
   canvas.width = 1080;
   canvas.height = Math.min(Math.max(830, requestedHeight), 8500);
@@ -108,7 +109,9 @@ export async function buildRouteShareCard(
   text(`${chargeable.length + pendingPix.length} a receber`, 328, 362, '900 31px Arial', '#fbbf24');
   text(`${pendingCodes} códigos`, 675, 362, '900 31px Arial', '#93c5fd');
   text(`${pendingPix.length} Pix: cobrar via QR/chave  •  ${cashOrders.length} dinheiro  •  ${cardOrders.length} maquininha`, 75, 400, '600 24px Arial', '#cbd5e1');
-  let y = 457;
+  text(routeOrganizationLabel(deliveries,route.id), 54, 463, '800 28px Arial', '#7dd3fc');
+  if(deliveries.some(d=>d.is_urgent)) text('URGÊNCIAS: conferir a sequência indicada',54,495,'700 22px Arial','#fbbf24');
+  let y = 522;
   if (map) {
     ctx.save();ctx.beginPath();ctx.roundRect(48, y, 984, 300, 24);ctx.clip();ctx.drawImage(map, 48, y, 984, 300);ctx.restore();
     y += 321;
@@ -132,9 +135,10 @@ export async function buildRouteShareCard(
     roundBox(ctx, 48, y, 984, 106, 20, '#152028');
     roundBox(ctx, 62, y + 20, 64, 63, 16, '#223342');
     text(String(index + 1).padStart(2, '0'), 74, y + 63, '900 28px Arial', '#7dd3fc');
-    text(neighborhood, 148, y + 41, '800 29px Arial', '#f8fafc', 580);
+    const origins=[...new Set(group.deliveries.map(d=>d.source_system==='dfl_site'?'Site':d.origin==='ifood'?'iFood':d.origin==='food99'?'99Food':d.origin==='keeta'?'Keeta':'Loja'))].join(' · ');
+    text(`${group.deliveries.some(d=>d.is_urgent)?'URGENTE · ':''}${neighborhood}`, 148, y + 41, '800 29px Arial', '#f8fafc', 580);
     text(names[0] || 'Cliente', 756, y + 41, '600 22px Arial', '#cbd5e1', 246);
-    text([status, code ? 'CÓDIGO' : '', drink ? `BEBIDA: ${drink}` : ''].filter(Boolean).join('  ·  '), 148, y + 79, '700 23px Arial', tone, 820);
+    text([origins,status, code ? 'CÓDIGO' : '', drink ? `BEBIDA: ${drink}` : ''].filter(Boolean).join('  ·  '), 148, y + 79, '700 23px Arial', tone, 820);
     y += 116;
   });
   if (skipped) {text(`+ ${skipped} paradas — detalhes no texto enviado`, 54, y + 25, '600 25px Arial', '#94a3b8');y += 43;}

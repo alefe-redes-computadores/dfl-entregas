@@ -87,6 +87,9 @@ export interface StockSupply {
   freight_posting_id?: string;
   freight_posted_at?: string;
   freight_operational_date?: string;
+  collection_payment_state?: 'unknown' | 'paid' | 'pay_on_pickup';
+  collection_payment_amount?: number;
+  collection_corrections?: {at:string;actor_uid:string;reason:string;previous_fee:number;next_fee:number;removed?:boolean}[];
   other_costs?: number;
   total_amount: number;
   supplier?: string;
@@ -456,6 +459,8 @@ export interface Delivery {
   order_locked?: boolean;
   order_source?: 'manual' | 'smart';
   order_updated_at?: string;
+  /** Evidence of actual optimization, scoped to this route. */
+  order_smart_route_id?: string;
   is_urgent?: boolean;
   phone?: string;
   notify_whatsapp?: boolean;
@@ -463,6 +468,9 @@ export interface Delivery {
   manual_messaging_opt_in_v1?: boolean;
   /** Revision of the order-scoped contact/consent, not the customer's identity. */
   manual_contact_revision?: string;
+  pix_confirmation_notify_requested?: boolean;
+  manual_pix_confirmed_at?: string;
+  site_pix_key_copied_at?: string;
   site_payment_confirmed_at?: string;
   site_payment_confirmation_event_id?: string;
   customer_name?: string;

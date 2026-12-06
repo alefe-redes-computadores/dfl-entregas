@@ -1,4 +1,5 @@
 'use client';
+import { DeliveryOriginBadge, DeliveryModalitySelector } from '@/components/deliveries/DeliveryOriginBadge';
 import { operationalBackTarget } from '@/lib/native/navigation';
 import { useOperationalDraftGuard } from '@/components/navigation/OperationalDraftGuard';
 import { NavigationLinkAssistance } from '@/components/deliveries/NavigationLinkAssistance';
@@ -181,7 +182,7 @@ const [routeId, setRouteId] = useState('');
   const [splitOtherMethod, setSplitOtherMethod] = useState<'pix' | 'cartao'>('cartao');
   const [ifoodSubsidy, setIfoodSubsidy] = useState('');
   const [hasIfoodSubsidy, setHasIfoodSubsidy] = useState(false);
-  const [fulfillmentOptionsOpen, setFulfillmentOptionsOpen] = useState(false);
+  const [, setFulfillmentOptionsOpen] = useState(false);
   const [isUrgent, setIsUrgent] = useState(false);
   const [drinks, setDrinks] = useState('');
   const [manualOrderItems, setManualOrderItems] = useState('');
@@ -851,36 +852,14 @@ const [routeId, setRouteId] = useState('');
       )}
 
 
-      {/* MODALIDADE OPERACIONAL — compacta */}
-      <section className="rounded-[22px] border border-zinc-800 bg-zinc-900/40 p-3">
-        <div className="flex items-center justify-between gap-3">
-          <div><p className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-500">01 · Modalidade</p><p className="mt-1 text-sm font-black text-zinc-200">{fulfillmentMode==='delivery'?'Entrega':fulfillmentMode==='external_delivery'?'Entrega pela plataforma':fulfillmentMode==='pickup'?'Retirada na loja':'Balcão / presencial'}</p>{(isFood99||isKeeta)&&<p className="mt-1 text-[10px] text-amber-300">{fulfillmentMode === 'pickup' ? 'Retirada no estabelecimento, sem rota e sem endereço de entrega.' : fulfillmentMode === 'external_delivery' ? 'A plataforma entrega: sem rota e sem acerto de motoboy.' : 'Entrega DFL: endereço e rota serão necessários.'}</p>}</div>
-          {!isMarketplace&&<button type="button" onClick={()=>setFulfillmentOptionsOpen(v=>!v)} className="flex h-10 items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-950/60 px-3 text-[11px] font-black text-zinc-400">Alterar <ChevronDown size={14} className={fulfillmentOptionsOpen?'rotate-180':''}/></button>}
-        </div>
-        {isMarketplace && (
-          <div className="mt-3 grid grid-cols-3 gap-2" role="group" aria-label={`Modalidade do pedido ${origin}`}>
-            <button type="button" aria-pressed={fulfillmentMode==='delivery'}
-              onClick={()=>{marketplaceModeTouched.current=true;setFulfillmentMode('delivery');setIsRouteDropdownOpen(false);setFormIssue(null)}}
-              className={`min-h-12 rounded-xl border px-2 text-[11px] font-black ${fulfillmentMode==='delivery'?'border-emerald-400/45 bg-emerald-500/10 text-emerald-200':'border-zinc-800 text-zinc-400'}`}><Bike size={15} className="mx-auto mb-1"/>DFL entrega</button>
-            <button type="button" aria-pressed={fulfillmentMode==='external_delivery'}
-              onClick={()=>{marketplaceModeTouched.current=true;setFulfillmentMode('external_delivery');setRouteId('');setIsRouteDropdownOpen(false);setFormIssue(null)}}
-              className={`min-h-12 rounded-xl border px-2 text-[11px] font-black ${fulfillmentMode==='external_delivery'?'border-violet-400/45 bg-violet-500/10 text-violet-200':'border-zinc-800 text-zinc-400'}`}><ShoppingBag size={15} className="mx-auto mb-1"/>Parceira entrega</button>
-            <button type="button" aria-pressed={fulfillmentMode==='pickup'}
-              onClick={()=>{marketplaceModeTouched.current=true;setFulfillmentMode('pickup');setRouteId('');setIsRouteDropdownOpen(false);setFormIssue(null)}}
-              className={`min-h-12 rounded-xl border px-2 text-[11px] font-black ${fulfillmentMode==='pickup'?'border-amber-400/45 bg-amber-500/10 text-amber-200':'border-zinc-800 text-zinc-400'}`}><ShoppingBag size={15} className="mx-auto mb-1"/>Retirada</button>
-          </div>
-        )}
-        {fulfillmentOptionsOpen&&(<div className="mt-3 grid grid-cols-3 gap-2">{([['delivery','Entrega',Bike],['pickup','Retirada',ShoppingBag],['counter','Balcão',Store]] as const).map(([mode,label,Icon])=><button key={mode} type="button" onClick={()=>{setFulfillmentMode(mode);setFulfillmentOptionsOpen(false);setIsRouteDropdownOpen(false)}} className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl border px-2 text-[10px] font-black ${fulfillmentMode===mode?'border-amber-500/45 bg-amber-500/10 text-amber-400':'border-zinc-800 bg-zinc-950/30 text-zinc-500'}`}><Icon size={16}/>{label}</button>)}</div>)}
-      </section>
-
       {/* SELETOR DE ORIGEM COMERCIAL */}
-      <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/40 p-3"><div className="mb-3 px-1"><p className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-400">02 · Origem</p><p className="mt-1 text-sm font-black text-zinc-200">De onde veio o pedido?</p></div><div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-zinc-800 bg-zinc-950/45 p-1 min-[400px]:grid-cols-4">
+      <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/40 p-3"><div className="mb-3 px-1"><p className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-400">01 · Origem</p><p className="mt-1 text-sm font-black text-zinc-200">De onde veio o pedido?</p></div><div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-zinc-800 bg-zinc-950/45 p-1 min-[400px]:grid-cols-4">
         <button
           type="button"
           onClick={() => { marketplaceModeTouched.current = true; setOrigin('ifood'); setIsParserOpen(true); setFulfillmentMode(marketplaceModes?.ifood === 'platform' ? 'external_delivery' : 'delivery'); if (marketplaceModes?.ifood === 'platform') setRouteId(''); setFulfillmentOptionsOpen(false); }}
           className={`min-w-0 flex-1 flex items-center justify-center gap-1.5 h-12 rounded-xl px-1 text-[11px] min-[390px]:text-xs font-bold transition-all ${origin === 'ifood' ? 'bg-red-500 text-white shadow-md' : 'text-zinc-500 hover:text-zinc-300'}`}
         >
-          <Smartphone size={16} className="shrink-0" /> iFood
+          <DeliveryOriginBadge channel="ifood"/>
         </button>
         <button
           type="button"
@@ -895,14 +874,14 @@ const [routeId, setRouteId] = useState('');
           }}
           className={`min-w-0 flex-1 flex items-center justify-center gap-1.5 h-12 rounded-xl px-1 text-[11px] min-[390px]:text-xs font-bold transition-all ${origin === 'food99' ? 'bg-amber-400 text-zinc-950 shadow-md' : 'text-zinc-500 hover:text-zinc-300'}`}
         >
-          <ShoppingBag size={16} className="shrink-0" /> 99Food
+          <DeliveryOriginBadge channel="food99"/>
         </button>
         <button type="button" onClick={() => {
             marketplaceModeTouched.current = true; setOrigin('keeta'); setKeetaPaymentReviewed(false); setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'keeta')); setFulfillmentOptionsOpen(false);
             setRouteId(''); setOrderId(''); setIfoodId(''); setConfirmationCode('');
             setExtraIfoodOrders([]); setMagicText(''); setIsParserOpen(true); setHasIfoodSubsidy(false); setIfoodSubsidy('');
-          }} className={`min-w-0 flex-1 flex items-center justify-center gap-1.5 h-12 rounded-xl px-1 text-[11px] font-bold transition-all ${origin === 'keeta' ? 'bg-violet-500 text-white shadow-md' : 'text-zinc-500 hover:text-zinc-300'}`}>
-          <ShoppingBag size={16} className="shrink-0" /> Keeta
+          }} className={`min-w-0 flex-1 flex items-center justify-center gap-1.5 h-12 rounded-xl px-1 text-[11px] font-bold transition-all ${origin === 'keeta' ? 'bg-yellow-400 text-zinc-950 shadow-md' : 'text-zinc-500 hover:text-zinc-300'}`}>
+          <DeliveryOriginBadge channel="keeta"/>
         </button>
         <button
           type="button"
@@ -916,9 +895,11 @@ const [routeId, setRouteId] = useState('');
           }}
           className={`min-w-0 flex-1 flex items-center justify-center gap-1.5 h-12 rounded-xl px-1 text-[11px] min-[390px]:text-xs font-bold transition-all ${origin === 'loja' ? 'bg-emerald-500 text-zinc-950 shadow-md' : 'text-zinc-500 hover:text-zinc-300'}`}
         >
-          <Store size={16} className="shrink-0" /> Loja
+          <DeliveryOriginBadge channel="store"/>
         </button>
       </div></section>
+
+      <DeliveryModalitySelector key={origin} origin={origin} mode={fulfillmentMode} onChange={mode=>{marketplaceModeTouched.current=true;setFormIssue(null);setFulfillmentOptionsOpen(false);setFulfillmentMode(mode);if(mode!=='delivery')setRouteId('');setIsRouteDropdownOpen(false);}}/>
 
       {/* CAIXA DE TEXTO DO PARSER (APENAS QUANDO FOR IFOOD) */}
       {isMarketplace && !isParserOpen && (

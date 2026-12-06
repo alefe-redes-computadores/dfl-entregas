@@ -14,6 +14,6 @@ ok(page.includes("normalizeMoneyDraft(e.target.value)")&&page.includes('inputMod
 ok(page.includes("'all'|'none'|'partial'")&&page.includes("'separate'|'offset'|'manual'")&&page.includes('Quanto voltou fisicamente para a loja?'),'entrega integral parcial ou nenhuma');
 ok(analytics.includes('cashTendered')&&analytics.includes('cashChange')&&analytics.includes('cashHandedOverAmount'),'dinheiro recebido troco e caixa separados');
 ok(types.includes('settlement_cash_tendered?: number')&&types.includes('settlement_cash_change?: number'),'auditoria financeira persistida');
-ok(page.includes('const caption=summary()') && page.includes('navigator.clipboard.writeText(summary())') && page.includes('files:[preparedShare.uris[preparedShare.index]]') && !page.includes('summaryCompact'),'arquivo único independente e texto canônico auditável');
+ok(page.includes('const caption=summary()') && page.includes('navigator.clipboard.writeText(summary())') && page.includes('text:caption,files:savedUris') && !page.includes('summaryCompact'),'arquivo único independente e texto canônico auditável');
 ok(page.includes("financeRow('Acréscimos'")&&page.includes("'#34d399'")&&page.includes("financeRow('Abatimentos'")&&page.includes("'#fb7185'"),'imagem usa semântica verde e vermelha');
 console.log('V72 ACERTO INTELIGENTE: ZERO ERROS');
