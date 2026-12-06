@@ -421,7 +421,7 @@ export default function NotificationSettingsPage() {
             }
           />
           <div className="min-w-0 flex-1">
-            <p className="text-[9px] font-black uppercase text-zinc-500">
+            <p className="text-[11px] font-black uppercase text-zinc-500">
               Permissão do sistema
             </p>
             <p className="text-xs font-bold text-zinc-300">

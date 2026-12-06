@@ -15,7 +15,7 @@ export function PageHeader({ title, subtitle, to, onBack }: PageHeaderProps) {
   const router = useRouter();
 
   return (
-    <div className="mb-5 flex items-center gap-3 border-b border-zinc-800/80 pb-4 pt-2">
+    <div className="mb-3 flex items-center gap-3 border-b border-zinc-800/80 pb-3 pt-1">
       <button
         type="button"
         onClick={() => onBack ? onBack() : requestOperationalLeave(()=>router.replace(operationalBackTarget(window.location.pathname, window.location.search) || to))}
@@ -30,7 +30,7 @@ export function PageHeader({ title, subtitle, to, onBack }: PageHeaderProps) {
           {title}
         </h1>
         {subtitle && (
-          <p className="mt-0.5 truncate text-xs text-zinc-500">{subtitle}</p>
+          <p className="mt-0.5 break-words text-xs text-zinc-400">{subtitle}</p>
         )}
       </div>
     </div>

@@ -721,14 +721,14 @@ try{
         assert.equal(bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a','real PNG header');
         assert.equal(bytes.readUInt32BE(16),1080,'canvas width');
         const height=bytes.readUInt32BE(20);
-        assert(suffix==='resumido'?height===1490:height>1490&&height<4000,'bounded canvas height');
+        assert(suffix==='resumido'?height===1490:height>1490&&height<6000,'bounded canvas height');
         assert(bytes.length>10000,'rendered PNG is not empty');
       }
       return exportPage.evaluate(()=>window.__r85CanvasText);
     }
     const summary=await exportMode('Imagem resumida',1,'resumido');
     assert(summary.includes('35')&&summary.includes('R$ 100,00'),'summary draws real totals');
-    const details=await exportMode('Imagem detalhada',2,'detalhado');
+    const details=await exportMode('Imagem detalhada',1,'detalhado');
     for(let i=1;i<=35;i++){
       const id='EX'+String(i).padStart(6,'0');
       assert(details.some(line=>line.includes(id)),'order '+id+' rendered in detailed pages');
@@ -743,7 +743,7 @@ try{
     assert(details.some(line=>line.includes('PÁGINA 1 DE 2'))&&details.some(line=>line.includes('PÁGINA 2 DE 2')),'multipage labels');
     assert(!details.some(line=>line.includes('linhas omitidas')),'no omitted rows');
     await exportPage.screenshot({path:path.join(artifacts,'settlement-export-ui-'+width+'.png'),fullPage:true});
-    console.log('R85_EXPORT_PASS width='+width+' summary=1 detailed=2 all_35_orders_rendered=true');
+    console.log('R85_EXPORT_PASS width='+width+' summary=1 detailed=1 all_35_orders_rendered=true');
   }finally{await exportPage.close();}
   await ctx.close();
   console.log('R85_BROWSER_PASS width='+width+' Home commercial labels and return, filtered driver shortcuts, route card and return, stock compact panels, real filter drawer, supplier identity, physical stock, customer relational link, focused form and draft guard');

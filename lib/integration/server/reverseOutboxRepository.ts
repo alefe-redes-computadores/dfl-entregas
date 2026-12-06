@@ -305,7 +305,7 @@ export async function markReverseOutboxSent(
     if(completionRef && delivery?.site_completion_sync_pending===true &&
        delivery.source_system==='dfl_site' && delivery.external_order_id===p?.externalOrderId &&
        delivery.completed===true && delivery.completed_at===p?.completedAt)
-      tx.update(completionRef,{site_completion_sync_pending:false,site_completion_synced_at:now});
+      tx.update(completionRef,{site_completion_sync_pending:false,site_completion_synced_at:now,updated_at:now});
     tx.update(ref, {
       status: 'sent',
       processed_at: now,

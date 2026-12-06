@@ -407,7 +407,7 @@ export default function ExpensesPage() {
         <div className="border-b border-zinc-800/70 p-4">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <p className="text-[9px] font-black uppercase tracking-[.16em] text-zinc-600">
+              <p className="text-[11px] font-black uppercase tracking-[.16em] text-zinc-600">
                 Total do período
               </p>
               <p className="mt-1 font-heading text-2xl font-black text-rose-300">
@@ -463,7 +463,7 @@ export default function ExpensesPage() {
                     <span className="text-[10px] font-black text-zinc-300">
                       {money(item.value)}
                     </span>
-                    <span className="w-10 text-right text-[9px] text-zinc-700">
+                    <span className="w-10 text-right text-[11px] text-zinc-700">
                       {item.percent.toFixed(0)}%
                     </span>
                   </div>
@@ -523,14 +523,14 @@ export default function ExpensesPage() {
       <div className="flex items-center gap-2">
         <button type="button" onClick={() => setFiltersOpen(true)} className={`flex h-11 items-center gap-2 rounded-[14px] border px-3.5 text-[10px] font-black ${(type !== 'todas' || source !== 'todas' || motoboyFilter !== 'todos')?'border-rose-400/30 bg-rose-500/10 text-rose-300':'border-zinc-800 bg-zinc-900/45 text-zinc-500'}`}>
           <SlidersHorizontal size={15} />Filtros
-          {(Number(type !== 'todas') + Number(source !== 'todas') + Number(motoboyFilter !== 'todos')) > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-rose-500 px-1 text-[8px] text-white">{Number(type !== 'todas') + Number(source !== 'todas') + Number(motoboyFilter !== 'todos')}</span>}
+          {(Number(type !== 'todas') + Number(source !== 'todas') + Number(motoboyFilter !== 'todos')) > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-rose-500 px-1 text-[10px] text-white">{Number(type !== 'todas') + Number(source !== 'todas') + Number(motoboyFilter !== 'todos')}</span>}
         </button>
         {(type !== 'todas' || source !== 'todas' || motoboyFilter !== 'todos') && <button type="button" onClick={() => {setType('todas');setSource('todas');setMotoboyFilter('todos')}} className="h-11 rounded-[14px] px-3 text-[10px] font-black text-zinc-600">Limpar</button>}
       </div>
 
       {filtersOpen && <div className="fixed inset-0 z-[120] flex items-end bg-black/75 p-3 backdrop-blur-sm" onMouseDown={event=>{if(event.target===event.currentTarget)setFiltersOpen(false)}}>
         <section className="dfl-bottom-sheet mx-auto w-full max-w-md p-5 pb-7">
-          <div className="flex items-center justify-between"><div><p className="text-[9px] font-black uppercase tracking-[.16em] text-rose-400">Despesas</p><h2 className="mt-1 font-heading text-lg font-black text-zinc-100">Filtrar lançamentos</h2></div><button onClick={()=>setFiltersOpen(false)} className="dfl-icon-button"><X size={17}/></button></div>
+          <div className="flex items-center justify-between"><div><p className="text-[11px] font-black uppercase tracking-[.16em] text-rose-400">Despesas</p><h2 className="mt-1 font-heading text-lg font-black text-zinc-100">Filtrar lançamentos</h2></div><button onClick={()=>setFiltersOpen(false)} className="dfl-icon-button"><X size={17}/></button></div>
           <ExpenseFilter label="Categoria" value={type} setValue={value=>setType(value as OperationalExpenseType|'todas')} options={[['todas','Todas'],...(Object.keys(META) as OperationalExpenseType[]).map(key=>[key,META[key].label] as [string,string])]} />
           <ExpenseFilter label="Origem" value={source} setValue={value=>setSource(value as SourceFilter)} options={[['todas','Todas as origens'],['manual','Manuais'],['motoboy_settlement','Acertos']]} />
           <ExpenseFilter label="Motoboy" value={motoboyFilter} setValue={setMotoboyFilter} options={[['todos','Todos'],...motoboys.map(item=>[item.id,item.name] as [string,string])]} />
@@ -545,7 +545,7 @@ export default function ExpensesPage() {
               <p className="text-[10px] font-black capitalize text-zinc-500">
                 {dayLabel(key)}
               </p>
-              <p className="text-[9px] font-bold text-zinc-700">
+              <p className="text-[11px] font-bold text-zinc-700">
                 {money(items.reduce((sum, item) => sum + item.amount, 0))}
               </p>
             </div>
@@ -571,7 +571,7 @@ export default function ExpensesPage() {
                             <p className="truncate text-sm font-black text-zinc-200">
                               {item.description}
                             </p>
-                            <p className="mt-0.5 text-[9px] font-black uppercase tracking-wide text-zinc-600">
+                            <p className="mt-0.5 text-[11px] font-black uppercase tracking-wide text-zinc-600">
                               {meta.label}
                               {item.motoboy_name ? ` · ${item.motoboy_name}` : ''}
                             </p>
@@ -589,13 +589,13 @@ export default function ExpensesPage() {
                         )}
                         {item.source_kind === 'motoboy_settlement' &&
                           typeof item.settlement_gross_amount !== 'number' && (
-                            <p className="mt-2 rounded-xl border border-amber-500/15 bg-amber-500/[.05] px-2.5 py-2 text-[9px] leading-relaxed text-amber-200/70">
+                            <p className="mt-2 rounded-xl border border-amber-500/15 bg-amber-500/[.05] px-2.5 py-2 text-[11px] leading-relaxed text-amber-200/70">
                               Registro legado: este valor foi salvo antes da separação entre custo bruto, abatimentos e caixa. O histórico original foi preservado.
                             </p>
                           )}
 
                         <div className="mt-2 flex items-center justify-between gap-2">
-                          <p className="min-w-0 flex-1 truncate text-[9px] text-zinc-700">
+                          <p className="min-w-0 flex-1 truncate text-[11px] text-zinc-700">
                             {new Date(item.occurred_at).toLocaleTimeString('pt-BR', {
                               hour: '2-digit',
                               minute: '2-digit',
@@ -701,7 +701,7 @@ export default function ExpensesPage() {
 function Mini({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0 px-3 py-3">
-      <p className="truncate text-[8px] font-black uppercase tracking-wide text-zinc-700">
+      <p className="truncate text-[10px] font-black uppercase tracking-wide text-zinc-700">
         {label}
       </p>
       <p className="mt-1 truncate text-[11px] font-black text-zinc-300">
@@ -736,5 +736,5 @@ function Chip({
 }
 
 function ExpenseFilter({label,value,setValue,options}:{label:string;value:string;setValue:(value:string)=>void;options:[string,string][]}) {
-  return <div className="mt-4"><span className="mb-1.5 block text-[9px] font-black uppercase tracking-[.14em] text-zinc-600">{label}</span><PremiumChoicePicker label={label} value={value} onChange={setValue} options={options.map(([key,name])=>({value:key,label:name}))}/></div>;
+  return <div className="mt-4"><span className="mb-1.5 block text-[11px] font-black uppercase tracking-[.14em] text-zinc-600">{label}</span><PremiumChoicePicker label={label} value={value} onChange={setValue} options={options.map(([key,name])=>({value:key,label:name}))}/></div>;
 }

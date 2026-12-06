@@ -29,6 +29,7 @@ import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 import { canAutoCloseRoute } from '@/lib/route-closure-eligibility';
 import { operationalAttentionTasks } from '@/lib/operational-attention';
 import { Inbox } from 'lucide-react';
+import {TerminalSyncQueue} from '@/components/operation/TerminalSyncQueue';
 
 const noticeDateFormatter=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'});
 const noticeDay=(v:unknown)=>{const n=Date.parse(String(v||''));return Number.isFinite(n)?noticeDateFormatter.format(n):'';};
@@ -267,6 +268,7 @@ export function useOperationalActionProjection(routes:Route[],deliveries:Deliver
     'location': addressOnly,
     'notice-consent': missingNoticeConsent,
     'pix-review':pendingPix,
+    'site-completion-sync':pendingSiteSync,
     'ifood-code':missingCodeDeliveries,
   };
   const visibleActionRows = rows
@@ -345,7 +347,7 @@ export function OperationalCommandCenterView({routes,deliveries,projection,alert
             <button
               key={item.key}
               type="button"
-              onClick={() => navigate(item.href)}
+              onClick={() => item.key==='site-completion-sync'?setExpandedQueue(current=>current===item.key?null:item.key):navigate(item.href)}
               aria-label={`${item.label}: ${item.count} pendência${item.count === 1 ? '' : 's'}. ${item.description}`}
               className={`flex min-h-14 w-full items-center gap-3 rounded-[16px] border px-3 py-2.5 text-left transition active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 ${style}`}
             >
@@ -365,7 +367,8 @@ export function OperationalCommandCenterView({routes,deliveries,projection,alert
               <span aria-hidden="true" className="shrink-0 rounded-lg bg-zinc-950/30 px-1.5 py-1 text-xs font-black tabular-nums">{item.badge ?? item.count}</span>
               <ChevronRight size={14} className="shrink-0 opacity-60" />
             </button>
-            {queue.total > 1 && (
+            {item.key==='site-completion-sync'&&expandedQueue===item.key&&<TerminalSyncQueue items={actionQueues[item.key]||[]} navigate={navigate}/>}
+            {item.key!=='site-completion-sync'&&queue.total > 1 && (
               <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/35 p-1.5">
                 <button type="button" aria-expanded={expandedQueue === item.key}
                   aria-controls={`dfl-action-queue-${queueId}-${item.key}`}

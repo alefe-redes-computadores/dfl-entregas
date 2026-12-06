@@ -297,7 +297,7 @@ export default function StockSuppliesPage() {
           <SlidersHorizontal size={15} />
           Filtros
           {activeFilterCount > 0 && (
-            <span className="grid h-5 min-w-5 place-items-center rounded-full bg-amber-500 px-1 text-[8px] text-zinc-950">
+            <span className="grid h-5 min-w-5 place-items-center rounded-full bg-amber-500 px-1 text-[10px] text-zinc-950">
               {activeFilterCount}
             </span>
           )}
@@ -326,7 +326,7 @@ export default function StockSuppliesPage() {
           <section className="dfl-bottom-sheet mx-auto w-full max-w-md p-5 pb-7">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-[9px] font-black uppercase tracking-[.16em] text-amber-400">Compras</p>
+                <p className="text-[11px] font-black uppercase tracking-[.16em] text-amber-400">Compras</p>
                 <h2 className="mt-1 font-heading text-lg font-black text-zinc-100">Filtrar histórico</h2>
               </div>
               <button onClick={() => setFiltersOpen(false)} className="dfl-icon-button"><X size={17} /></button>
@@ -392,12 +392,12 @@ export default function StockSuppliesPage() {
                   }`}>
                     {dayLabel(key)}
                     {isToday && (
-                      <span className="ml-2 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[8px] uppercase tracking-wider text-emerald-400">
+                      <span className="ml-2 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] uppercase tracking-wider text-emerald-400">
                         atual
                       </span>
                     )}
                   </h2>
-                  <p className="mt-1 text-[9px] font-bold text-zinc-600">
+                  <p className="mt-1 text-[11px] font-bold text-zinc-600">
                     {items.length}{' '}
                     {items.length === 1 ? 'compra' : 'compras'} ·{' '}
                     {money(dayTotal)}
@@ -434,7 +434,7 @@ export default function StockSuppliesPage() {
                           <p className="truncate text-sm font-black text-zinc-200">
                             {item.supplier || 'Compra de estoque'}
                           </p>
-                          <span className="shrink-0 rounded-full bg-amber-500/10 px-2 py-0.5 text-[8px] font-black text-amber-400">
+                          <span className="shrink-0 rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-black text-amber-400">
                             {SUPPLY_STATUS_LABELS[item.status]}
                           </span>
                         </div>
@@ -449,7 +449,7 @@ export default function StockSuppliesPage() {
                             : ''}
                         </p>
 
-                        <p className="mt-1 text-[9px] text-zinc-700">
+                        <p className="mt-1 text-[11px] text-zinc-700">
                           {supplyDate(item).toLocaleTimeString(
                             'pt-BR',
                             {
@@ -522,7 +522,7 @@ function CompactMetric({
       }`}
     >
       <p
-        className={`text-[9px] font-bold ${
+        className={`text-[11px] font-bold ${
           alert || active
             ? 'text-amber-400'
             : 'text-zinc-600'
@@ -560,5 +560,5 @@ function Metric({
 }
 
 function PurchaseFilter({label,value,setValue,options}:{label:string;value:string;setValue:(value:string)=>void;options:[string,string][]}) {
-  return <div className="mt-4"><span className="mb-1.5 block text-[9px] font-black uppercase tracking-[.14em] text-zinc-600">{label}</span><PremiumChoicePicker label={label} value={value} onChange={setValue} options={options.map(([key,name])=>({value:key,label:name}))}/></div>;
+  return <div className="mt-4"><span className="mb-1.5 block text-[11px] font-black uppercase tracking-[.14em] text-zinc-600">{label}</span><PremiumChoicePicker label={label} value={value} onChange={setValue} options={options.map(([key,name])=>({value:key,label:name}))}/></div>;
 }

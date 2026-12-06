@@ -1,0 +1,85 @@
+# Fechamento pós-714 — candidata inicial
+
+- Alerta terminal: resolução por ID e revisão de baixa, sem repetir a entrega, sem limpar obrigação sem ACK, sem disparo manual genérico; recuperação de ACK anterior e atualização da revisão incremental. Pendente físico: confirmação do registro real.
+- Acerto: um texto canônico; envio individual, com páginas explícitas para volumes grandes; elimina contagens redundantes; mantém Rota 0, valores e ordem. Sem alteração da matemática financeira. WhatsApp físico ainda não certificado.
+- Auditoria estrutural de páginas e tipografia: [
+  {
+    "path": "app/clientes/page.tsx",
+    "lines": 106,
+    "sharedHeader": false,
+    "pageShell": true,
+    "smallLabels": 3
+  },
+  {
+    "path": "app/motoboys/page.tsx",
+    "lines": 94,
+    "sharedHeader": true,
+    "pageShell": true,
+    "smallLabels": 1
+  },
+  {
+    "path": "app/equipe/page.tsx",
+    "lines": 502,
+    "sharedHeader": true,
+    "pageShell": true,
+    "smallLabels": 4
+  },
+  {
+    "path": "app/estoque/page.tsx",
+    "lines": 238,
+    "sharedHeader": false,
+    "pageShell": true,
+    "smallLabels": 27
+  },
+  {
+    "path": "app/estoque/fornecedores/page.tsx",
+    "lines": 141,
+    "sharedHeader": true,
+    "pageShell": true,
+    "smallLabels": 0
+  },
+  {
+    "path": "app/abastecimentos/page.tsx",
+    "lines": 565,
+    "sharedHeader": false,
+    "pageShell": true,
+    "smallLabels": 8
+  },
+  {
+    "path": "app/despesas/page.tsx",
+    "lines": 741,
+    "sharedHeader": false,
+    "pageShell": true,
+    "smallLabels": 10
+  },
+  {
+    "path": "app/mais/preferencias/page.tsx",
+    "lines": 190,
+    "sharedHeader": false,
+    "pageShell": true,
+    "smallLabels": 1
+  },
+  {
+    "path": "app/mais/comunicacao/page.tsx",
+    "lines": 67,
+    "sharedHeader": false,
+    "pageShell": true,
+    "smallLabels": 0
+  },
+  {
+    "path": "app/mais/notificacoes/page.tsx",
+    "lines": 662,
+    "sharedHeader": false,
+    "pageShell": false,
+    "smallLabels": 1
+  },
+  {
+    "path": "app/relatorios/page.tsx",
+    "lines": 1018,
+    "sharedHeader": false,
+    "pageShell": false,
+    "smallLabels": 8
+  }
+]
+- Alteração conservadora: contraste de subtítulos e legibilidade de microtextos. Não equivale a homologação visual integral; ainda faltam revisão de componentes e jornadas reais das demais páginas.
+- HOLD MERGE até gates completos.

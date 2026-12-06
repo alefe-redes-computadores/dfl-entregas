@@ -561,7 +561,7 @@ export default function RelatoriosPage() {
                   ['Conferidos', model.stock.metrics.checkedCount],
                 ].map(([label, value]) => (
                   <div key={String(label)} className="rounded-2xl bg-zinc-950/55 p-3">
-                    <p className="text-[9px] font-bold text-zinc-600">{label}</p>
+                    <p className="text-[11px] font-bold text-zinc-600">{label}</p>
                     <p className="mt-1 text-base font-black text-zinc-100">
                       {Number(value)}/{model.stock.metrics.count}
                     </p>
@@ -674,7 +674,7 @@ export default function RelatoriosPage() {
                         </div>
 
                         <div className="shrink-0 text-right">
-                          <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-600">
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-600">
                             Intervalo típico
                           </p>
                           <p className="mt-0.5 text-xs font-black text-violet-300">
@@ -685,7 +685,7 @@ export default function RelatoriosPage() {
                         </div>
                       </div>
 
-                      <div className="mt-2 flex flex-wrap gap-2 text-[9px] font-bold text-zinc-500">
+                      <div className="mt-2 flex flex-wrap gap-2 text-[11px] font-bold text-zinc-500">
                         <span className="rounded-full bg-zinc-900 px-2 py-1">
                           último {customer.lastOrderDateKey || 'sem data'}
                         </span>
@@ -741,7 +741,7 @@ export default function RelatoriosPage() {
                         <p className="text-sm font-black text-sky-300">
                           {item.medianGapMinutes.toFixed(0)} min
                         </p>
-                        <p className="text-[9px] text-zinc-600">
+                        <p className="text-[11px] text-zinc-600">
                           mediana
                         </p>
                       </div>
@@ -791,7 +791,7 @@ export default function RelatoriosPage() {
                         </div>
 
                         <div className="shrink-0 text-right">
-                          <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-600">
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-600">
                             Mediana
                           </p>
                           <p className="mt-0.5 text-xs font-black text-emerald-300">
@@ -813,7 +813,7 @@ export default function RelatoriosPage() {
 
               <div className="mt-4 grid grid-cols-3 gap-2">
                 <div className="rounded-2xl bg-zinc-950/55 p-3">
-                  <p className="text-[9px] font-bold text-zinc-600">
+                  <p className="text-[11px] font-bold text-zinc-600">
                     Pares ordenados
                   </p>
                   <p className="mt-1 text-base font-black text-zinc-100">
@@ -822,7 +822,7 @@ export default function RelatoriosPage() {
                 </div>
 
                 <div className="rounded-2xl bg-zinc-950/55 p-3">
-                  <p className="text-[9px] font-bold text-zinc-600">
+                  <p className="text-[11px] font-bold text-zinc-600">
                     Com tempo
                   </p>
                   <p className="mt-1 text-base font-black text-zinc-100">
@@ -831,7 +831,7 @@ export default function RelatoriosPage() {
                 </div>
 
                 <div className="rounded-2xl bg-zinc-950/55 p-3">
-                  <p className="text-[9px] font-bold text-zinc-600">
+                  <p className="text-[11px] font-bold text-zinc-600">
                     Desvios
                   </p>
                   <p className="mt-1 text-base font-black text-amber-300">

@@ -63,7 +63,7 @@ export default function MotoboysPage() {
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5">
                 <p className={`max-w-full truncate text-sm font-bold ${motoboy.active ? 'text-zinc-100' : 'text-zinc-400'}`}>{motoboy.name}</p>
-                <span className={`rounded-md px-1.5 py-0.5 text-[9px] font-black uppercase ${motoboy.type === 'avulso' ? 'bg-amber-500/10 text-amber-400' : 'bg-zinc-800 text-zinc-400'}`}>{motoboy.type || 'fixo'}</span>
+                <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-black uppercase ${motoboy.type === 'avulso' ? 'bg-amber-500/10 text-amber-400' : 'bg-zinc-800 text-zinc-400'}`}>{motoboy.type || 'fixo'}</span>
               </div>
               <p className="mt-0.5 text-[10px] text-zinc-500">{motoboy.payment_rule ? 'Pagamento configurado' : 'Diária ainda não configurada'}</p>
             </div>

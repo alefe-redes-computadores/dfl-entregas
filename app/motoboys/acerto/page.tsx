@@ -21,6 +21,7 @@ import { activeRouteDeliveries } from '@/lib/route-closure-eligibility';
 import { deliveryCustomerCharge } from '@/lib/delivery-finance';
 import { settlementVisualLines, settlementAdjustmentText } from '@/lib/motoboy-settlement-visual';
 import { settlementImagePolicy } from '@/lib/motoboy-settlement-export';
+import { receiptCounts, receiptRouteHeading, RECEIPT_PAGE_ROWS } from '@/lib/settlement-receipt-presentation';
 import { paginateSettlementRows } from '@/lib/motoboy-settlement-pages';
 
 const fromKey=(key:string)=>new Date(`${key}T12:00:00-03:00`);
@@ -83,6 +84,8 @@ function Content(){
   const copyInFlight=useRef(false);
   const [copyBusy,setCopyBusy]=useState(false);
   const [imageBusy,setImageBusy]=useState(false);
+  const [preparedShare,setPreparedShare]=useState<{uris:string[];caption:string;index:number}|null>(null);
+  const sharePageLock=useRef(false);
   const imageInFlight=useRef(false);
   const [simulatePending,setSimulatePending]=useState(false);
   const adjustmentSubmitting=useRef(false);
@@ -221,14 +224,13 @@ function Content(){
       '',
       `*${settlementTitle}: R$ ${money(data.balance)}*`,
       '',
-      `📦 ${data.orderCount} pedidos concluídos`,
-      `🛵 ${data.physicalDeliveryCount} visitas remuneráveis · ${data.completedRoutes} rotas concluídas`,
+      `📦 ${receiptCounts(data.orderCount,data.physicalDeliveryCount,data.completedRoutes)}`,
       ...(data.groupedOrderCount>0?[groupedExplanation]:[]),
       '',
       `🛣️ *CONTAGEM POR ROTA*`,
       // R88: ordem visual natural; o caixa e a diaria permanecem intactos.
       ...collectionRows.map(item=>`• *Rota 0 · Coleta* — ${item.description.replace(/^Coleta Rota 0 ·\s*/i,'')} · R$ ${money(item.amount)}`),
-      ...settlementRouteOrder(data.routeBreakdown).map((item,index)=>`• *${item.label}* — ${item.orderCount} pedido(s) · ${item.physicalDeliveryCount} visita(s)${item.groupedOrderCount>0?` · ${item.groupedOrderCount} agrupado(s)`:''}`),
+      ...settlementRouteOrder(data.routeBreakdown).map((item,index)=>`• *${item.label}* — ${receiptCounts(item.orderCount,item.physicalDeliveryCount)}${item.groupedOrderCount>0?` · ${item.groupedOrderCount} agrupado(s)`:''}`),
       '',
       ...(data.attemptVisitCount>0?[`🔁 *Tentativas físicas remuneráveis: ${data.attemptVisitCount}* · sem baixa de venda`]:[]),
       ...(redeliveryCompensationPreview.visits.length ? [
@@ -270,10 +272,10 @@ function Content(){
       `*Diária líquida: R$ ${money(data.liquidFee)}*`,
       '',
       `💵 *DINHEIRO DAS ENTREGAS*`,
-      `*Recebido em dinheiro:* R$ ${money(data.cashInHand)}`,
+      `💵 Recebido dos clientes: *R$ ${money(data.cashInHand)}*`,
       ...(data.cashChange>0?[`*Troco cadastrado:* R$ ${money(data.cashChange)}`]:[]),
       `*Líquido em espécie:* R$ ${money(data.cashCollected)}`,
-      `*Devolvido ao caixa:* R$ ${money(data.cashHandedOverAmount)}`,
+      `🟢 Devolvido à loja: *R$ ${money(data.cashHandedOverAmount)}*`,
       `*Forma de acerto:* ${settlementStrategy==='separate'?'caixa separado':settlementStrategy==='offset'?'compensado na diária':'ajuste manual'}`,
       data.retainedCash>0 ? `↳ Com o motoboy: *R$ ${money(data.retainedCash)}*` : `↳ Sem dinheiro retido no cálculo`,
       '',
@@ -358,14 +360,6 @@ function Content(){
     }catch{toast.error('Não foi possível copiar o resumo.',{description:'Confira a permissão da área de transferência e tente novamente.'});}
     finally{copyInFlight.current=false;setCopyBusy(false);}
   };
-  // Compartilhamento da imagem é objetivo; o resumo completo continua no botão Copiar.
-  const summaryCompact = () => [
-    `🧾 *ACERTO DFL · ${motoboy.name}* · ${date.split('-').reverse().join('/')}`,
-    `📦 ${data.orderCount} pedidos · ${data.physicalDeliveryCount} paradas · ${data.completedRoutes} rotas`,
-    `*Líquido R$ ${money(data.liquidFee)}* · ${settlementTitle}: R$ ${money(data.balance)}`,
-    ...(collectionRows.length?[`📦 Rota 0 · ${collectionRows.length} coleta(s)`]:[]),
-  ].join('\n');
-  // Compartilhamento unificado: imagem discriminada e legenda curta; copia integral permanece independente.
   const image=async(mode:'summary'|'detailed')=>{
     if(imageInFlight.current)return;
     const exportPolicy=settlementImagePolicy(mode);
@@ -388,7 +382,7 @@ function Content(){
       {type:'header' as const,line:`ROTAS · ${data.completedRoutes} CONCLUÍDAS`,color:'#93c5fd',amount:''},
       ...(collectionRows.length?[{type:'header' as const,line:'ROTA 0 · COLETAS',color:'#93c5fd',amount:''},...collectionRows.map(item=>({type:'detail' as const,line:item.description.replace(/^Coleta Rota 0 ·\s*/i,''),color:'#e2e8f0',amount:`R$ ${money(item.amount)}`}))]:[]),
       ...orderedStopRoutes.flatMap(({route,stops})=>[
-        {type:'header' as const,line:`${route.label.toUpperCase()} · ${route.orderCount} PEDIDOS · ${route.physicalDeliveryCount} VISITAS`,color:'#93c5fd',amount:''},
+        {type:'header' as const,line:receiptRouteHeading(route.label,route.orderCount,route.physicalDeliveryCount),color:'#93c5fd',amount:''},
         {type:'route' as const,line:'Sequência operacional registrada',color:'#94a3b8',amount:''},
         ...stops.flatMap((stop,stopIndex)=>stop.deliveries.map(delivery=>({
           type:'detail' as const,
@@ -401,7 +395,7 @@ function Content(){
     ];
     if(!displayAdjustments.length && data.totalAdditions+data.totalVales>0)settlementImageRows.push({type:'detail',line:'Motivos indisponíveis no registro anterior',color:'#fbbf24',amount:''});
     if(!displayAdjustments.length && data.totalAdditions+data.totalVales===0)settlementImageRows.push({type:'detail',line:'Sem acréscimos ou abatimentos',color:'#cbd5e1',amount:''});
-    const imagePages=exportPolicy.detailed ? paginateSettlementRows(settlementImageRows) : [[]];
+    const imagePages=exportPolicy.detailed ? paginateSettlementRows(settlementImageRows,RECEIPT_PAGE_ROWS) : [[]];
     const preparedImages:Array<{dataUrl:string;filename:string}>=[];
     for(let pageIndex=0;pageIndex<imagePages.length;pageIndex++){
     const settlementImageRows=imagePages[pageIndex];
@@ -422,7 +416,7 @@ function Content(){
     label(fromKey(date).toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'}),65,283,'600 25px Arial','#94a3b8',860);
     round(48,321,984,157,27,'#10282b','#1c4141');
     const metric=(x:number,head:string,value:string)=>{label(head,x,369,'800 23px Arial','#94a3b8',280);label(value,x,427,'900 41px Arial','#f8fafc',280);};
-    metric(78,'PEDIDOS',String(data.orderCount));metric(393,'VISITAS',String(data.physicalDeliveryCount));metric(697,'ROTAS',String(data.completedRoutes));
+    metric(78,'PEDIDOS',String(data.orderCount));if(data.physicalDeliveryCount!==data.orderCount)metric(393,'VISITAS',String(data.physicalDeliveryCount));metric(data.physicalDeliveryCount!==data.orderCount?697:570,'ROTAS',String(data.completedRoutes));
     round(48,505,984,355,30,'#171b20','#2c3339');
     label('COMPOSIÇÃO DA DIÁRIA',80,565,'900 28px Arial','#d4d4d8',900);
     const financeRow=(name:string,value:string,y:number,color='#f8fafc')=>{
@@ -438,8 +432,8 @@ function Content(){
     round(48,884,984,211,30,'#102229','#234148');
     label('DINHEIRO RECEBIDO DOS CLIENTES',80,933,'900 26px Arial','#7dd3fc',900);
     financeRow('Recebido pelo motoboy',`R$ ${money(data.cashInHand)}`,995);
-    financeRow('Devolvido à loja',`R$ ${money(data.cashHandedOverAmount)}`,1053,'#f8fafc');
-    round(48,1117,984,204,33,data.settlementDirection==='store_credit'?'#8c5d12':data.settlementDirection==='settled'?'#243641':'#065f46');
+    financeRow('Devolvido à loja',`R$ ${money(data.cashHandedOverAmount)}`,1053,'#6ee7b7');
+    round(48,1117,984,204,33,data.settlementDirection==='store_credit'?'#9f1239':data.settlementDirection==='settled'?'#243641':'#065f46');
     const direction=data.settlementDirection==='store_credit'?'MOTOBOY DEVOLVE À LOJA':data.settlementDirection==='settled'?'ACERTO QUITADO':'LOJA PAGA AO MOTOBOY';
     label(direction,80,1164,'900 28px Arial','#f8fafc',910);
     label(`R$ ${money(data.balance)}`,80,1238,'900 65px Arial','#ffffff',850);
@@ -448,7 +442,7 @@ function Content(){
     // R286: a imagem detalhada mantém todos os ajustes e rotas até o limite de memória.
     if(exportPolicy.detailed){
     round(48,1340,984,settlementDetailHeight,26,'#171b20','#2c3339');
-    label('CONFERÊNCIA DETALHADA · PEDIDOS ≠ PARADAS',80,1390,'900 25px Arial','#f8fafc',920);
+    label('CONFERÊNCIA DETALHADA POR ROTA',80,1390,'900 25px Arial','#f8fafc',920);
     if(imagePages.length>1)label(`PÁGINA ${pageIndex+1} DE ${imagePages.length} · TODOS OS REGISTROS PRESERVADOS`,80,1425,'700 20px Arial','#93c5fd',910);
     let detailY=1454;
     visibleImageRows.forEach(item=>{
@@ -470,7 +464,7 @@ function Content(){
     }else{
       round(48,1340,984,92,24,'#171b20','#2c3339');
       label('RESUMO PARA CONFERÊNCIA RÁPIDA',80,1377,'900 25px Arial','#f8fafc',914);
-      label('Para ajustes e rotas por linha, utilize a imagem detalhada.',80,1410,'600 21px Arial','#94a3b8',912);
+      label('Texto completo disponível em Copiar texto do acerto.',80,1410,'600 21px Arial','#94a3b8',912);
     }
 
     label('DFL ENTREGAS  •  RESUMO DE CONFERÊNCIA',60,imageHeight-32,'700 21px Arial','#7b919a',930);
@@ -487,8 +481,9 @@ function Content(){
         const saved=await Filesystem.writeFile({path:`dfl-acertos/${item.filename}`,data:item.dataUrl.split(',')[1],directory:Directory.Cache,recursive:true});
         savedUris.push(saved.uri);
       }
-      await Share.share({title:`Acerto · ${motoboy.name}`,text:summaryCompact(),files:savedUris,dialogTitle:'Compartilhar comprovantes'});
-      toast.success(`${savedUris.length} imagem(ns) compartilhada(s) com o Android. Confira o destinatário; o envio não confirma recebimento.`);
+      const caption=summary();
+      if(savedUris.length===1){await Share.share({title:'Acerto DFL',text:caption,files:[savedUris[0]],dialogTitle:'Compartilhar comprovante'});}
+      else{setPreparedShare({uris:savedUris,caption,index:0});toast.info('Comprovantes prontos. Compartilhe cada página separadamente.');}
       return;
     }
     const files:File[]=[];
@@ -496,8 +491,8 @@ function Content(){
       const blob=await (await fetch(item.dataUrl)).blob();
       files.push(new File([blob],item.filename,{type:'image/png'}));
     }
-    if(navigator.share&&navigator.canShare?.({files})){
-      await navigator.share({title:`Acerto · ${motoboy.name}`,text:summaryCompact(),files});
+    if(files.length===1&&navigator.share&&navigator.canShare?.({files})){
+      await navigator.share({title:`Acerto · ${motoboy.name}`,text:summary(),files});
       return;
     }
     for(const item of preparedImages){
@@ -507,7 +502,8 @@ function Content(){
     }catch(error){if(error instanceof Error&&/cancel/i.test(error.message))return;console.error('[ACERTO] Falha ao gerar imagem:',error);toast.error('Não foi possível gerar ou compartilhar a imagem.');}finally{imageInFlight.current=false;setImageBusy(false);}
   };
 
-  return <div className="flex flex-col gap-4">
+  const shareNext=async()=>{if(!preparedShare||sharePageLock.current)return;sharePageLock.current=true;try{await Share.share({title:'Acerto DFL · página '+(preparedShare.index+1),files:[preparedShare.uris[preparedShare.index]],dialogTitle:'Compartilhar página'});toast.info('Página oferecida ao Android. Confira o envio antes de avançar.');}catch(error){if(!(error instanceof Error&&/cancel/i.test(error.message)))toast.error('Não foi possível compartilhar a página.');}finally{sharePageLock.current=false;}};
+  return <div className="flex flex-col gap-4">{preparedShare&&<div role="dialog" aria-modal="true" aria-label="Compartilhar páginas do acerto" className="fixed inset-0 z-[180] flex items-end justify-center bg-black/75 p-3"><div className="w-full max-w-md space-y-3 rounded-2xl border border-zinc-800 bg-zinc-950 p-4"><h2 className="text-lg font-bold">Página {preparedShare.index+1} de {preparedShare.uris.length}</h2><p className="text-xs text-zinc-300">Envie uma imagem por vez. O texto completo é o mesmo para todos os comprovantes; copie-o uma vez.</p><button type="button" onClick={()=>void navigator.clipboard.writeText(preparedShare.caption).then(()=>toast.success('Texto copiado.')).catch(()=>toast.error('Não foi possível copiar.'))} className="min-h-11 w-full rounded-xl border border-zinc-700 text-sm font-bold">Copiar texto do acerto</button><button type="button" onClick={()=>void shareNext()} className="min-h-11 w-full rounded-xl bg-emerald-700 text-sm font-bold">Compartilhar esta página</button><div className="flex gap-2"><button type="button" onClick={()=>setPreparedShare(null)} className="min-h-11 flex-1 rounded-xl border border-zinc-700 text-xs">Fechar</button>{preparedShare.index+1<preparedShare.uris.length&&<button type="button" onClick={()=>setPreparedShare(old=>old?{...old,index:old.index+1}:null)} className="min-h-11 flex-1 rounded-xl border border-sky-500/30 text-xs text-sky-200">Próxima página</button>}</div></div></div>}
     <PageHeader title="Acerto do motoboy" subtitle={motoboy.name} to={`/motoboys/details?id=${motoboy.id}`}/>
     <section className="rounded-[22px] border border-zinc-800 bg-gradient-to-br from-zinc-900/70 to-zinc-950/60 px-4 py-3">
       <div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-[10px] font-black uppercase tracking-[.12em] text-emerald-300">Fechamento financeiro</p><p className="mt-1 text-base font-black text-zinc-100">{motoboy.name}</p><p className="mt-1 text-[11px] text-zinc-400">{data.completedRoutes} rotas · {data.physicalDeliveryCount} paradas · {data.orderCount} pedidos</p></div><div className={`shrink-0 rounded-xl border px-3 py-2 text-[10px] font-black ${existing?'border-emerald-500/30 bg-emerald-500/10 text-emerald-300':'border-amber-500/20 bg-amber-500/[.06] text-amber-300'}`}>{existing?'Fechado':'Conferência'}</div></div>
@@ -544,7 +540,7 @@ function Content(){
     {!existing&&pendingCollections.length>0&&<section role="status" className="rounded-2xl border border-amber-500/25 bg-amber-500/[.05] p-3"><p className="text-xs font-black text-amber-300">Coletas pendentes · {pendingCollections.length}</p><p className="mt-1 text-xs text-zinc-400">Confirme o recebimento ou altere a coleta antes de fechar o acerto.</p>{pendingCollections.map(s=><button type="button" key={s.id} onClick={()=>router.push(withCurrentOperationalReturnTo(`/abastecimentos/detalhes?id=${encodeURIComponent(s.id)}`,true))} className="mt-2 flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-zinc-900 px-3 text-left text-xs font-bold text-zinc-200">{s.supplier}<ChevronRight size={16}/></button>)}</section>}
     <button disabled={saving||Boolean(existing)||simulatePending||pendingCollections.length>0} onClick={confirm} className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-emerald-500 text-sm font-black text-zinc-950 disabled:opacity-40"><ReceiptText size={17}/>{existing?'Acerto já registrado':saving?'Confirmando...':simulatePending?'Desative a simulação para confirmar':'Confirmar acerto'}</button>
     <section className="space-y-2" aria-label="Compartilhamento do acerto">
-      <button disabled={copyBusy||simulatePending} aria-busy={copyBusy} onClick={copy} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-800 text-xs font-black text-zinc-300"><Copy size={14}/>{copyBusy?'Copiando...':'Copiar resumo completo em texto'}</button>
+      <button disabled={copyBusy||simulatePending} aria-busy={copyBusy} onClick={copy} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-800 text-xs font-black text-zinc-300"><Copy size={14}/>{copyBusy?'Copiando...':'Copiar texto do acerto'}</button>
       <div className="grid grid-cols-2 gap-2">
         <button type="button" disabled={imageBusy||simulatePending} onClick={()=>void image('summary')} className="flex min-h-14 items-center justify-center gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-2 text-[11px] font-black text-emerald-200 disabled:opacity-40"><ImageIcon size={15}/>{imageBusy?'Gerando...':'Imagem resumida'}</button>
         <button type="button" disabled={imageBusy||simulatePending} onClick={()=>void image('detailed')} className="flex min-h-14 items-center justify-center gap-2 rounded-xl border border-sky-500/30 bg-sky-500/[.07] px-2 text-[11px] font-black text-sky-200 disabled:opacity-40"><ImageIcon size={15}/>{imageBusy?'Gerando...':'Imagem detalhada'}</button>

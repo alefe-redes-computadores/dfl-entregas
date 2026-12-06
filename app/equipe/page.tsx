@@ -278,7 +278,7 @@ export default function TeamPage() {
                   onClick={() => toggleMember(member)}
                   disabled={activeWrites.has('interno:' + member.id)}
                   aria-label={`Alterar status de ${member.name}`}
-                  className={`rounded-lg px-2.5 py-1.5 text-[9px] font-black ${
+                  className={`rounded-lg px-2.5 py-1.5 text-[11px] font-black ${
                     member.active
                       ? 'bg-emerald-500/10 text-emerald-400'
                       : 'bg-zinc-800 text-zinc-500'
@@ -340,7 +340,7 @@ export default function TeamPage() {
                     <p className="truncate text-sm font-black text-zinc-100">
                       {motoboy.name}
                     </p>
-                    <span className="rounded-md bg-zinc-800 px-1.5 py-0.5 text-[8px] font-black uppercase text-zinc-500">
+                    <span className="rounded-md bg-zinc-800 px-1.5 py-0.5 text-[10px] font-black uppercase text-zinc-500">
                       {motoboy.type || 'fixo'}
                     </span>
                   </div>
@@ -354,7 +354,7 @@ export default function TeamPage() {
                   onClick={() => toggleMotoboy(motoboy.id, motoboy.active)}
                   disabled={activeWrites.has('motoboy:' + motoboy.id)}
                   aria-label={`Alterar escala de ${motoboy.name}`}
-                  className={`rounded-lg px-2.5 py-1.5 text-[9px] font-black ${
+                  className={`rounded-lg px-2.5 py-1.5 text-[11px] font-black ${
                     motoboy.active
                       ? 'bg-amber-500/10 text-amber-400'
                       : 'bg-zinc-800 text-zinc-500'
@@ -484,7 +484,7 @@ function Metric({ value, label }: { value: number; label: string }) {
   return (
     <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 px-3 py-2.5">
       <p className="text-xl font-black text-zinc-100">{value}</p>
-      <p className="mt-0.5 truncate text-[9px] font-bold text-zinc-600">
+      <p className="mt-0.5 truncate text-[11px] font-bold text-zinc-600">
         {label}
       </p>
     </div>

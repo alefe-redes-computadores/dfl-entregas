@@ -16,6 +16,7 @@ export type ReverseReconcileOptions = {
   routeId?: string;
   deliveryId?: string;
   statusRecoveryReplay?: boolean;
+  terminalOnly?: boolean;
 };
 
 const str = (value: unknown) => typeof value === 'string' ? value : '';
@@ -300,6 +301,7 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
     !/cancel/i.test(str(data.site_order_status));
   const terminalDocs=[...pendingTerminalDocs,...legacyTerminalDocs].filter(doc=>isPhysicalSite(doc.data() as Raw));
   const terminalOnlyIds=new Set(terminalDocs.map(doc=>doc.id));
+  if(options.terminalOnly && directedDeliverySnap?.exists && isPhysicalSite(directedDeliverySnap.data() as Raw))terminalOnlyIds.add(directedDeliverySnap.id);
 
   const byId = new Map<string, Item>();
   for (const doc of [
@@ -325,7 +327,7 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
     byId.set(doc.id, { id: doc.id, data });
   }
   const siteDeliveries: Item[] = [...byId.values()]
-    .filter((item) => item.data.source_system==='dfl_site' && str(item.data.external_order_id).trim().length > 0);
+    .filter((item) => item.data.source_system==='dfl_site' && str(item.data.external_order_id).trim().length > 0 && (!options.terminalOnly||terminalOnlyIds.has(item.id)));
 
   const routeIds = [...new Set(siteDeliveries.filter(item=>!terminalOnlyIds.has(item.id))
     .map((item) => str(item.data.route_id).trim()).filter(Boolean))];
@@ -520,7 +522,7 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
   // DFL_R249_GATE1_CAPTURE — OFF por padrão, preserva fluxo existente.
   // Captura no máximo 20 pedidos do Site já lidos por este reconciliador.
   // Falha de auditoria futura NÃO bloqueia o relay logístico.
-  if (process.env.DFL_TRACKING_GATE1_ACTIVE === '1' &&
+  if (!options.terminalOnly && process.env.DFL_TRACKING_GATE1_ACTIVE === '1' &&
       process.env.DFL_TRACKING_BACKGROUND_CAPTURE === '1' && trackingEnabled) {
     try {
       const { capabilities, reconcileConfirmedEvents } = await import('@/lib/tracking/gate1/storage');
