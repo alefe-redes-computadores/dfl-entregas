@@ -34,3 +34,6 @@ Sessão compartilhada de formulário para cliente, motoboy e produto, com finger
 
 ## Checkpoint 7 — concorrência de edição
 Cadastros de cliente, motoboy, rota e produto passam revisão explícita para transação Firestore; despesas manuais conferem revisão dentro da transação que já protege o acerto. Chamadas internas legadas mantêm o contrato anterior. Despesas novas/editadas preservam campos enquanto montadas, com saída protegida e bloqueio de envio concorrente. Corrida real no emulador: exatamente uma edição vence a mesma revisão. Não implica migração de dados nem recuperação de rascunho após encerramento do processo.
+
+## Checkpoint 8 — conferência de unidade e jornada de compra
+R79 agora exige inicialização controlada do acordeão, sem efeitos que sobrescrevam o estado enquanto a ficha está montada. O editor de produto mostra equivalência do saldo/alerta/meta/custo antes da gravação, exige confirmação explícita de uma nova equivalência, preserva os saldos e não remove uma equivalência existente sem revisão. Histórico ambíguo continua protegido; isto não é uma reescrita de movimentos. Montar compra segue revisão de produtos, lista de mercado e conferência final, com os mesmos locks e rascunho. Nenhuma transação produtiva realizada.

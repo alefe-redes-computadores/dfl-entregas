@@ -21,3 +21,12 @@ export function physicalPurchaseContent(value:number,base:StockSupplyUnit,ratio?
  const factor=confirmedLooseRatio(base,ratio);
  return factor===null?`${value.toLocaleString('pt-BR',{maximumFractionDigits:3})} ${base}`:`${(value*factor).toLocaleString('pt-BR',{maximumFractionDigits:3})} un · ${value.toLocaleString('pt-BR',{maximumFractionDigits:3})} ${base} base`;
 }
+
+/** Physical equivalence preview only. Quantities and historical ledger stay in
+ * their original accounting unit; no implied historical package conversion. */
+export function looseEquivalencePreview(base:StockSupplyUnit,ratio:number,quantities:{current:number;minimum:number;ideal:number;cost:number}) {
+ const factor=confirmedLooseRatio(base,ratio);
+ if(factor===null||!Object.values(quantities).every(n=>Number.isFinite(n)&&n>=0))return null;
+ const {current,minimum,ideal,cost}=quantities;
+ return {factor,currentUnits:current*factor,minimumUnits:minimum*factor,idealUnits:ideal*factor,unitCost:cost/factor,valuation:current*cost};
+}
