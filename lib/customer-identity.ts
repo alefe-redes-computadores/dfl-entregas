@@ -399,26 +399,8 @@ export function nextCustomerName(
   customers: Customer[],
   requestedName: string,
 ): string {
-  const base = customerBaseName(requestedName);
-  const wanted = normalizeCustomerName(base);
-
-  const siblings = customers.filter(
-    (customer) =>
-      normalizeCustomerName(customer.name) === wanted,
-  );
-
-  if (!siblings.length) return base;
-
-  const suffixes = siblings
-    .map(
-      (customer) =>
-        customer.name.match(/\((\d+)\)\s*$/)?.[1],
-    )
-    .map((value) => Number(value || 1))
-    .filter(Number.isFinite);
-
-  const next = Math.max(1, ...suffixes) + 1;
-  return `${base} (${next})`;
+  // IDs, não sufixos numéricos, distinguem homônimos.
+  return customerBaseName(requestedName);
 }
 
 export function extractCustomerNeighborhood(value?: string) {

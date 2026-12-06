@@ -1,3 +1,5 @@
+import {findStrongCustomer,activeCustomer} from '@/lib/customer-identity-360';
+import {customerIdentityRequest} from '@/lib/integration/client/customerIdentity';
 import { futureRoutePlan } from '@/lib/operation/future-route-planning';
 import { create } from 'zustand';
 import { isFutureScheduledDelivery } from "@/lib/scheduled-delivery";
@@ -852,7 +854,7 @@ export const useAppStore = create<AppState>()(
              return orderA - orderB;
           });
 
-          const mergedCustomers = mergeCloudFirstById(fbCustomers, get().customers);
+          const mergedCustomers = mergeCloudFirstById(fbCustomers, get().customers).filter(activeCustomer);
           const mergedMotoboys = mergeCloudFirstById(fbMotoboys, get().motoboys);
           const mergedFuelings = mergeCloudFirstById(fbFuelings, get().fuelings);
           mergedFuelings.sort(
@@ -4063,130 +4065,10 @@ export const useAppStore = create<AppState>()(
       },
 
       mergeCustomers: async (sourceId, targetId) => {
-        if (!sourceId || !targetId || sourceId === targetId) {
-          throw new Error('Selecione dois clientes diferentes.');
-        }
-
-        const state = get();
-        const source = state.customers.find((item) => item.id === sourceId);
-        const target = state.customers.find((item) => item.id === targetId);
-
-        if (!source || !target) {
-          throw new Error('Um dos clientes não foi encontrado.');
-        }
-        // R299 P7: não perder histórico de revisão na consolidação de cadastros.
-        if ((source.operational_review?.events?.length||0)>0 || (target.operational_review?.events?.length||0)>0) {
-          throw new Error('Cliente possui revisão operacional: confira a trilha antes de mesclar cadastros.');
-        }
-
-        const linkedDeliveries = state.deliveries.filter(
-          (delivery) => delivery.customer_id === sourceId,
-        );
-
-        // Firestore limita batches. Deixamos margem para cliente + referências.
-        if (linkedDeliveries.length > 450) {
-          throw new Error(
-            'Este cliente possui entregas demais para consolidação segura em um único lote.',
-          );
-        }
-
-        const now = new Date().toISOString();
-        const allAfterMerge = state.deliveries.map((delivery) =>
-          delivery.customer_id === sourceId
-            ? {
-                ...delivery,
-                customer_id: targetId,
-                customer_name: target.name,
-                updated_at: now,
-              }
-            : delivery,
-        );
-
-        const completed = allAfterMerge.filter(
-          (delivery) =>
-            delivery.customer_id === targetId &&
-            delivery.completed === true,
-        );
-
-        const prefer = (primary?: string, fallback?: string) =>
-          primary?.trim() || fallback?.trim() || undefined;
-
-        // Mesclar colecoes sem apagar endereco principal nem telefones antigos.
-        // A normalizacao remove contatos/endereco duplicados mantendo a ordem.
-        const mergedContacts = customerContactPayload(
-          [...customerPhones(target), ...customerPhones(source).map(p => ({ ...p, primary: false }))],
-          [...customerAddresses(target), ...customerAddresses(source).map(a => ({ ...a, primary: false }))],
-        );
-        const mergedTarget: Customer = {
-          ...target,
-          ...mergedContacts,
-          phone: mergedContacts.phone || prefer(target.phone, source.phone) || '',
-          address: mergedContacts.address || prefer(target.address, source.address) || '',
-          neighborhood: mergedContacts.neighborhood || prefer(target.neighborhood, source.neighborhood) || '',
-          maps_link: mergedContacts.maps_link || prefer(target.maps_link, source.maps_link) || '',
-
-          observation: prefer(target.observation, source.observation),
-          last_confirmation_code: prefer(
-            target.last_confirmation_code,
-            source.last_confirmation_code,
-          ),
-          orderCount: completed.length,
-          totalSpent: completed.reduce(
-            (sum, delivery) => sum + deliveryCustomerCharge(delivery),
-            0,
-          ),
-          updated_at: now,
-        };
-
-        const sourceIndex = state.customers.findIndex((customer) => customer.id === sourceId);
-        const linkedDeliveryIds = new Set(linkedDeliveries.map((delivery) => delivery.id));
-        const optimisticLinkedDeliveries = allAfterMerge.filter((delivery) =>
-          linkedDeliveryIds.has(delivery.id),
-        );
-        // Somente as entidades deste lote podem ser revertidas se o batch falhar.
-        set({
-          customers: state.customers
-            .filter((customer) => customer.id !== sourceId)
-            .map((customer) =>
-              customer.id === targetId ? mergedTarget : customer,
-            ),
-          deliveries: allAfterMerge,
-        });
-
-        try {
-          const batch = writeBatch(db);
-
-          linkedDeliveries.forEach((delivery) => {
-            batch.update(
-              doc(db, 'deliveries', delivery.id),
-              sanitizeForFirebase({
-                customer_id: targetId,
-                customer_name: target.name,
-                updated_at: now,
-              }),
-            );
-          });
-
-          batch.set(
-            doc(db, 'customers', targetId),
-            sanitizeForFirebase(mergedTarget),
-            { merge: true },
-          );
-          batch.delete(doc(db, 'customers', sourceId));
-
-          await batch.commit();
-          return { deliveriesMoved: linkedDeliveries.length };
-        } catch (error) {
-          set((current) => ({
-            customers: rollbackDeletedEntity(
-              rollbackUpdatedEntity(current.customers, target, mergedTarget), source, sourceIndex,
-            ),
-            deliveries: rollbackUpdatedEntities(current.deliveries, linkedDeliveries, optimisticLinkedDeliveries),
-            syncError: true,
-          }));
-          console.error('Erro ao consolidar clientes:', error);
-          throw error;
-        }
+        // Nenhuma alteração otimista: o servidor verifica revisões, vínculos e evidência.
+        const result=await customerIdentityRequest({action:'merge',sourceId,targetId,automatic:false});
+        await get().initData();
+        return {deliveriesMoved:result.deliveriesMoved||0};
       },
 
       findOrCreateCustomer: (name, details) => {
@@ -4263,7 +4145,7 @@ export const useAppStore = create<AppState>()(
 
         const existing =
           preferredCustomer ||
-          findExistingCustomer(
+          findStrongCustomer(
             previousCustomers,
             rawName,
             {
@@ -4397,7 +4279,7 @@ export const useAppStore = create<AppState>()(
          * outra criação pode ter inserido o cliente enquanto
          * esta operação ainda preparava os dados.
          */
-        const rechecked = findExistingCustomer(
+        const rechecked = findStrongCustomer(
           get().customers,
           rawName,
           {

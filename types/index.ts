@@ -534,6 +534,9 @@ export interface CustomerOperationalReview {
 
 export interface Customer {
   id: string;
+  /** Alias preservado para auditoria e reversão; não é cadastro ativo. */
+  merged_into?: string;
+  identity_merge_id?: string;
   name: string;
   phone?: string;
   phones?: CustomerPhone[];
