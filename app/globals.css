@@ -119,14 +119,14 @@ h1, h2, h3, h4, h5, h6 {
   padding-bottom: calc(
     var(--dfl-nav-height) +
     var(--dfl-safe-bottom) +
-     0.75rem
+    1.5rem
   );
 }
 
 /* R85: o shell reserva a barra somente quando ela está presente.
    Formulários sem barra mantêm um único inset e espaço de toque. */
 .dfl-shell:not(:has(> nav[data-dfl-bottom-nav])) > .dfl-main {
-  padding-bottom: calc(var(--dfl-safe-bottom) + 0.75rem);
+  padding-bottom: calc(var(--dfl-safe-bottom) + 1.5rem);
 }
 nav[data-dfl-bottom-nav] {
   padding-bottom: calc(4px + var(--dfl-safe-bottom));
@@ -533,8 +533,8 @@ html[data-dfl-keyboard=open] .dfl-confirm-overlay{bottom:var(--dfl-keyboard-occl
 .dfl-main > main.min-h-dvh{min-height:0;}
 .dfl-temporal-field input:focus-visible{outline:none;outline-offset:0;box-shadow:none;}
 .dfl-temporal-field:focus-within{border-color:rgba(251,191,36,.7);box-shadow:0 0 0 2px rgba(251,191,36,.18);}
-.dfl-temporal-overlay{padding-bottom:max(12px,var(--dfl-safe-bottom));padding-top:max(12px,var(--dfl-safe-top));}
-.dfl-temporal-sheet{max-height:calc(100dvh - max(12px,var(--dfl-safe-bottom)) - max(12px,var(--dfl-safe-top)));}
+.dfl-temporal-overlay{padding-bottom:max(12px,var(--dfl-safe-bottom));padding-top:max(12px,var(--dfl-safe-top),var(--dfl-native-statusbar-fallback));}
+.dfl-temporal-sheet{max-height:calc(100dvh - max(12px,var(--dfl-safe-bottom)) - max(12px,var(--dfl-safe-top),var(--dfl-native-statusbar-fallback)));}
 html[data-dfl-keyboard=open] .dfl-temporal-overlay{bottom:var(--dfl-keyboard-occlusion,0px);}
 html[data-dfl-keyboard=open] .dfl-temporal-sheet{max-height:100%;}
 .dfl-toast [data-title]{font-size:13px;line-height:1.35;}
@@ -544,4 +544,7 @@ html[data-dfl-keyboard=open] .dfl-temporal-sheet{max-height:100%;}
 .dfl-toast[data-type=warning]{border-left:3px solid #fbbf24!important;}
 .dfl-toast[data-type=info]{border-left:3px solid #38bdf8!important;}
 /* The toaster owns its top offset; individual Android toasts must not repeat it. */
-html[data-dfl-platform="android"] [data-sonner-toaster].dfl-toaster[data-y-position="top"] [data-sonner-toast]{top:auto!important;}
+html[data-dfl-platform="android"] [data-sonner-toaster].dfl-toaster[data-y-position="top"] [data-sonner-toast]{top:0!important;}
+
+.dfl-temporal-time{width:8.5rem;max-width:100%;}
+@media(max-width:359px){.dfl-temporal-time{width:7.5rem;}.dfl-temporal-time input{font-size:13px;}}

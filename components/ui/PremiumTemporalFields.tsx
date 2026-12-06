@@ -12,7 +12,7 @@ import { TemporalSelectionSheet,temporalTouch } from './TemporalSelectionSheet';
 const shell = 'dfl-temporal-field flex min-h-12 min-w-0 items-center gap-2 rounded-xl border border-zinc-700/80 bg-zinc-950/80 px-3 text-zinc-100 focus-within:border-amber-400/60 focus-within:ring-1 focus-within:ring-amber-400/20';
 const input = 'min-w-0 w-full bg-transparent text-sm font-semibold tabular-nums text-zinc-100 placeholder:text-zinc-600 outline-none disabled:opacity-40';
 
-function PickerButton({label,onClick,disabled}:{label:string;onClick:()=>void;disabled?:boolean}){return <button type="button" disabled={disabled} aria-label={label} onClick={()=>{temporalTouch();onClick();}} className="grid h-10 w-9 shrink-0 place-items-center rounded-lg text-zinc-400 active:bg-zinc-800 disabled:opacity-40"><ChevronDown size={17}/></button>;}
+function PickerButton({label,onClick,disabled}:{label:string;onClick:()=>void;disabled?:boolean}){return <button type="button" disabled={disabled} aria-label={label} onClick={()=>{temporalTouch();onClick();}} className="grid h-10 w-8 shrink-0 place-items-center rounded-lg text-zinc-400 active:bg-zinc-800 disabled:opacity-40"><ChevronDown size={17}/></button>;}
 
 type Props = { value:string; onChange:(value:string)=>void; disabled?:boolean; required?:boolean; label:string };
 
@@ -77,7 +77,7 @@ export function PremiumTimeField({value,onChange,disabled,required,label}:Props)
     const valid=brClockToHHMM(next);
     if(valid && valid!==value) onChange(valid);
   };
-  return <span className={shell}><Clock3 size={16} className="shrink-0 text-emerald-300" aria-hidden="true"/>
+  return <span className={shell+' dfl-temporal-time !gap-1 !px-2'}><Clock3 size={16} className="shrink-0 text-emerald-300" aria-hidden="true"/>
     <input aria-label={label} inputMode="numeric" autoComplete="off" placeholder="hh:mm" maxLength={5}
       value={draft} onChange={e=>change(e.target.value)} onBlur={()=>{if(!brClockToHHMM(draft))setDraft(value);}}
       disabled={disabled} required={required} className={input}/>
