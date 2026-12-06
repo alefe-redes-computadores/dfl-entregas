@@ -5,7 +5,7 @@ import { useState } from 'react';
 import {
   BellRing, ChevronDown, ChevronRight, LogOut, MessageSquareText,
   RefreshCw, ShieldCheck, SlidersHorizontal, Sparkles, UserRound,
-  UsersRound, WalletCards, Heart, Bike, Package, ShoppingCart, Receipt, type LucideIcon,
+  UsersRound, WalletCards, Heart, type LucideIcon,
 } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { useAppStore } from '@/store/useAppStore';
@@ -70,7 +70,7 @@ export default function MaisPage() {
         <p className="text-[9px] font-black uppercase tracking-[0.2em]">Seu centro de controle</p>
       </div>
       <h1 className="font-heading text-[25px] font-black tracking-tight text-zinc-50">Mais</h1>
-      <p className="mt-1 max-w-md text-[12px] leading-relaxed text-zinc-400">Gestão, inteligência e configurações da operação.</p>
+      <p className="mt-1 max-w-md text-[12px] leading-relaxed text-zinc-400">Configurações, inteligência e segurança. A gestão do dia a dia fica na Loja.</p>
     </header>
 
     <section aria-label="Acessos principais" className="grid grid-cols-2 gap-2.5">
@@ -82,7 +82,7 @@ export default function MaisPage() {
       <button type="button" onClick={() => router.push('/mais/notificacoes')}
         className="flex min-h-[94px] flex-col justify-between rounded-[20px] border border-sky-500/20 bg-gradient-to-br from-sky-500/[.09] to-zinc-900/70 p-3.5 text-left transition active:scale-[.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400">
         <div className="flex w-full items-start justify-between"><BellRing size={21} className="text-sky-300"/><ChevronRight size={15} className="text-sky-500"/></div>
-        <div><strong className="block text-[13px] font-black text-zinc-50">Notificações</strong><span className="mt-1 block text-[10px] leading-snug text-zinc-400">Alertas e horários</span></div>
+        <div><strong className="block text-[13px] font-black text-zinc-50">Notificações</strong><span className="mt-1 block text-[10px] leading-snug text-zinc-400">Configurar alertas e horários</span></div>
       </button>
       {isDiagnosticsAdmin && <button type="button" onClick={() => router.push('/mais/comunicacao')}
         className="col-span-2 flex min-h-[78px] items-center gap-3 rounded-[18px] border border-amber-500/20 bg-gradient-to-r from-amber-500/[.09] to-zinc-900/70 px-3.5 py-3 text-left active:scale-[.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400">
@@ -93,9 +93,8 @@ export default function MaisPage() {
       </button>}
     </section>
 
-    {isDiagnosticsAdmin && <section aria-label="Gestão da operação" className="space-y-2.5"><SectionHeading eyebrow="Negócio" title="Gestão"/><div className="overflow-hidden rounded-[20px] border border-zinc-800 bg-zinc-900/35"><Destination first tone="emerald" icon={UsersRound} title="Clientes" description="Cadastros e relacionamento" onClick={()=>router.push("/clientes")}/><Destination tone="violet" icon={UserRound} title="Equipe" description="Pessoas e responsabilidades" onClick={()=>router.push("/equipe")}/><Destination tone="sky" icon={Bike} title="Motoboys" description="Entregas e acertos" onClick={()=>router.push("/motoboys")}/><Destination tone="emerald" icon={Package} title="Estoque" description="Produtos, saldos e movimentações" onClick={()=>router.push("/estoque")}/><Destination tone="amber" icon={ShoppingCart} title="Compras" description="Planejamento e reposição" onClick={()=>router.push("/estoque/compras")}/><Destination tone="neutral" icon={Receipt} title="Despesas" description="Lançamentos operacionais" onClick={()=>router.push("/despesas")}/></div></section>}
     {isDiagnosticsAdmin && <section aria-label="Análises e inteligência" className="space-y-2.5">
-      <SectionHeading eyebrow="Gestão e integrações" title="Análises e inteligência" />
+      <SectionHeading eyebrow="Inteligência" title="Análises e oportunidades" />
       <div className="overflow-hidden rounded-[20px] border border-zinc-800 bg-zinc-900/35">
         <Destination first tone="violet" icon={Sparkles} title="Inteligência de clientes" description="Relacionamento, bairros, histórico e radar operacional" onClick={() => router.push('/mais/inteligencia')}/>
       </div>
@@ -124,6 +123,6 @@ export default function MaisPage() {
         className="flex min-h-11 w-full items-center justify-center gap-2 rounded-[15px] border border-rose-500/15 text-xs font-bold text-rose-300 transition active:bg-rose-500/5 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-400"><LogOut size={16}/>{leaving ? 'Encerrando sessão…' : 'Sair da conta'}</button>
     </section>
     <p className="flex items-center justify-center gap-1.5 text-[10px] text-zinc-500">Desenvolvido por Álefe <Heart size={12} className="text-rose-400"/></p>
-    <p className="px-3 text-center text-[10px] leading-relaxed text-zinc-600"><WalletCards size={12} className="mr-1 inline-block align-[-2px]"/>O dia a dia continua no Início e na Loja. Aqui ficam os ajustes.</p>
+    <p className="px-3 text-center text-[10px] leading-relaxed text-zinc-600"><WalletCards size={12} className="mr-1 inline-block align-[-2px]"/>Pedidos, pessoas, compras, estoque e despesas estão reunidos na Loja.</p>
   </main>;
 }

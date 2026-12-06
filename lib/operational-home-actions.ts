@@ -13,7 +13,7 @@ export function routeIfoodCodeProgress(
   for (const delivery of deliveries) {
     if (delivery.origin !== 'ifood' || !delivery.route_id || !openRouteIds.has(delivery.route_id)) continue;
     active++;
-    if ((delivery.confirmation_code || '').replace(/\D/g, '').length === 4) collected++;
+    if (String(delivery.confirmation_code || '').replace(/\D/g, '').length === 4) collected++;
   }
   return { active, collected, missing: active - collected };
 }

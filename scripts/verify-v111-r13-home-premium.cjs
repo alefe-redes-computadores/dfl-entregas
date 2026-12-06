@@ -45,7 +45,7 @@ const closed = readTs('components/home/ClosedRoutesSection.tsx');
 const page = readTs('app/page.tsx');
 const route = readTs('components/home/RouteAccordion.tsx');
 const pre = read('scripts/pre-apk.cjs');
-check('status iFood usa cálculo centralizado', /routeIfoodCodeProgress\(deliveries, openRouteIds\)/.test(component));
+check('status iFood usa cálculo centralizado', /routeIfoodCodeProgress\(codeDeliveries,\s*openRouteIds\)/.test(component) && /missingCodeDeliveries=useMemo\(\(\)=>codeDeliveries\.filter/.test(component) && component.includes("'ifood-code':missingCodeDeliveries"));
 check('a fila só recebe os códigos faltantes', /count: routeCodes\.missing/.test(component));
 check('código coletado não substitui confirmação externa', component.includes('externalPending.length') && component.includes('confirmationHref'));
 check('backlog global memorizado', /const siteInbox = useMemo\(\(\) => siteInboxProjection\(allDeliveries\)/.test(component) && /siteInboxSummary\(siteInbox\)/.test(component) && !/pendingSiteOrders = useMemo\(/.test(component));

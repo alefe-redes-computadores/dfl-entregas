@@ -4,10 +4,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { isSuperadminUid } from '@/lib/access/roles';
-const OperationalNotifications=dynamic(()=>import('@/components/operation/OperationalNotifications').then(m=>m.OperationalNotifications),{ssr:false});
+const OperationalAlertBell=dynamic(()=>import('@/components/operation/OperationalNotifications').then(m=>m.OperationalAlertBell),{ssr:false});
 import { useAppStore } from '@/store/useAppStore';
 import { PwaInstallPrompt } from '@/components/pwa/PwaInstallPrompt';
-import { User, LogOut, RefreshCw, Search, Bell } from 'lucide-react';
+import { User, LogOut, RefreshCw, Search } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { UserAvatar } from '@/components/UserAvatar';
 import { OwnerProfileEditor } from '@/components/OwnerProfileEditor';
@@ -53,6 +53,7 @@ export function Header() {
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [alertsOpen,setAlertsOpen]=useState(false);
   useEffect(()=>setAlertsOpen(false),[pathname,user?.uid]);
+  useEffect(()=>{if(!isSuperadminUid(user?.uid)||focusedForm)return;const open=()=>{setIsProfileOpen(false);setAssistantOpen(false);setAlertsOpen(true);};window.addEventListener('dfl:open-operational-alerts',open);return()=>window.removeEventListener('dfl:open-operational-alerts',open);},[user?.uid,focusedForm]);
   const [lastUpdate, setLastUpdate] = useState<string | undefined>();
   const [online, setOnline] = useState(true);
   const [, setClock] = useState(0);
@@ -255,7 +256,7 @@ export function Header() {
           </div>
 
           <div className="flex shrink-0 items-center gap-1">
-            {isSuperadminUid(user?.uid)&&<button type="button" aria-label="Abrir central de alertas" aria-haspopup="dialog" onClick={()=>{setIsProfileOpen(false);setAssistantOpen(false);setAlertsOpen(true);}} className="grid h-10 w-10 place-items-center rounded-xl border border-sky-500/25 bg-sky-500/[.08] text-sky-300"><Bell size={18}/></button>}
+            {isSuperadminUid(user?.uid)&&<OperationalAlertBell open={alertsOpen} onOpen={()=>{setIsProfileOpen(false);setAssistantOpen(false);setAlertsOpen(true);}} onClose={()=>setAlertsOpen(false)}/>}
             <button type="button" aria-label="Abrir Busca 360" title="Busca 360 · Ctrl+K" onClick={() => { setIsProfileOpen(false); setAssistantOpen(true); }} className="grid h-10 w-10 place-items-center rounded-xl border border-amber-500/25 bg-amber-500/[.08] text-amber-300 transition active:scale-95 active:bg-amber-500/15">
               <Search size={18} />
             </button>
@@ -274,7 +275,6 @@ export function Header() {
         </div>
       </header>
 
-      {alertsOpen&&isSuperadminUid(user?.uid)&&<OperationalNotifications onClose={()=>setAlertsOpen(false)}/>}
       {assistantOpen && <GlobalAssistantPalette onClose={() => setAssistantOpen(false)} />}
 
       {/* Modal de Edição / Visualização de Perfil */}

@@ -369,6 +369,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
 
     try {
       const failed: Delivery[] = [];
+      const failureReasons=new Map<string,string>();
       const completedIds = new Set<string>();
 
       for (const item of targets) {
@@ -387,6 +388,9 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
         } catch (error) {
           console.error(`Erro ao concluir entrega ${item.id}:`, error);
           failed.push(item);
+          const code=typeof error==='object'&&error&&'code' in error?String(error.code):'';
+          const reason=code==='permission-denied'?'Servidor recusou a gravação. Confira o acesso.':code==='not-found'?'Registro vinculado não encontrado. Sincronize.':code==='unavailable'?'Servidor temporariamente indisponível.':error instanceof Error?error.message:'Não foi possível confirmar a gravação.';
+          failureReasons.set(item.id,reason.slice(0,240));
         }
       }
 
@@ -398,7 +402,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
         });
         impact(ImpactStyle.Heavy);
         toast.error(`${failed.length} entrega${failed.length === 1 ? '' : 's'} ficou${failed.length === 1 ? '' : 'aram'} pendente${failed.length === 1 ? '' : 's'}.`, {
-          description: pendingLabels.join(', '),
+          description: failed.length===1?`${pendingLabels[0]} · ${failureReasons.get(failed[0].id)}`:pendingLabels.map((label,index)=>`${label}: ${failureReasons.get(failed[index].id)}`).join(' · '),
           duration: 4500,
         });
         return;
@@ -839,8 +843,8 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
           style={{ touchAction: 'pan-y' }}
           className={clsx("relative z-10 flex w-full flex-col bg-zinc-900", !isSwiping && "transition-transform duration-200")}
         >
-          <div className={clsx("flex flex-col", isExpanded ? "p-3 sm:p-3.5" : "px-2.5 py-2")}>
-            <div className="flex items-start gap-3">
+          <div className={clsx("flex flex-col", isExpanded ? "p-3 sm:p-3.5" : "px-2.5 py-1.5")}>
+            <div className="flex items-start gap-2">
               <div className="relative mt-0.5 flex w-9 shrink-0 self-stretch flex-col items-center">
                 <span className={clsx('flex shrink-0 items-center justify-center rounded-lg border', isExpanded ? 'h-9 w-9' : 'h-9 w-9', channelStyle.shell)}>
                   <ChannelIcon size={19} aria-hidden="true" />
@@ -1022,7 +1026,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
 
                 {/* VISUALIZAÇÃO COMPACTA — operação em duas linhas, sem iframe/mapa */}
                 {!isExpanded && (
-                  <div className="mt-1.5 flex flex-col gap-1.5 border-t border-zinc-800/50 pt-1.5">
+                  <div className="mt-1 flex flex-col gap-1 border-t border-zinc-800/50 pt-1">
                     <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
                       {isGroupedStop ? (
                         groupedFinance.collectCount > 0

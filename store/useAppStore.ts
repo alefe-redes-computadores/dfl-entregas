@@ -2631,6 +2631,8 @@ export const useAppStore = create<AppState>()(
         }));
 
         let deliveryCommitCompleted = false;
+        let customerProjectionApplied=true;
+        const conflictSnapshot:{delivery?:Delivery}={};
         const criticalOperation = isCompleting || isReopening || routeChanged || isReturning || contactChanged || Boolean(linkedContactPatch) || confirmingSitePix;
         const criticalQueuedAt = Date.now();
         let criticalRemoteStartedAt = 0;
@@ -2655,10 +2657,13 @@ export const useAppStore = create<AppState>()(
               // Leituras independentes do mesmo snapshot transacional: evitar dois RTTs em serie.
               // Mantem assertRemoteDeliveryTransition e todas as leituras antes das escritas.
               const pixRef=pixRecord?doc(db,'integration_outbox',encodeURIComponent(pixRecord.event_id)):null;
+              // Resumo derivado não é autoridade da baixa. Um vínculo antigo pode
+              // apontar para cliente removido/mesclado em outro dispositivo.
+              const customerRef=updatedCustomerData&&customer?doc(db,'customers',customer.id):null;
               const [currentSnap, routeSnap,contactSnap,pixSnap] = await Promise.all([
                 transaction.get(deliveryRef),
                 needsRoute ? transaction.get(doc(db, 'routes', nextRouteId)) : Promise.resolve(null),
-                linkedContactPatch?transaction.get(doc(db,'customers',linkedContactPatch.id)):Promise.resolve(null),
+                customerRef?transaction.get(customerRef):Promise.resolve(null),
                 pixRef?transaction.get(pixRef):Promise.resolve(null),
               ]);
               if(linkedContactPatch){
@@ -2671,13 +2676,23 @@ export const useAppStore = create<AppState>()(
               if(pixSnap?.exists())throw Error('Confirmação Pix já registrada. Sincronize antes de salvar.');
               const remoteDelivery = currentSnap.exists() ? { ...currentSnap.data(), id: currentSnap.id } as Delivery : null;
               const remoteRoute = routeSnap?.exists() ? { ...routeSnap.data(), id: nextRouteId } as Route : null;
-              assertRemoteDeliveryTransition(deliveryToUpdate, remoteDelivery, dataWithTimestamp, remoteRoute, needsRoute);
+              delete conflictSnapshot.delivery;
+              try { assertRemoteDeliveryTransition(deliveryToUpdate, remoteDelivery, dataWithTimestamp, remoteRoute, needsRoute); }
+              catch (error) {
+                // Guard remains strict. Keep the already-read server revision so
+                // an incremental sync gap cannot trap this one order forever.
+                if(remoteDelivery&&remoteDelivery.id===id&&(remoteDelivery.updated_at!==deliveryToUpdate.updated_at||remoteDelivery.route_id!==deliveryToUpdate.route_id||Boolean(remoteDelivery.completed)!==Boolean(deliveryToUpdate.completed)||isCancelledSiteDelivery(remoteDelivery)))conflictSnapshot.delivery=remoteDelivery;
+                throw error;
+              }
               transaction.update(deliveryRef, safeData);
               if(pixRef&&pixRecord)transaction.set(pixRef,pixRecord);
-              if (updatedCustomerData && customer) {
-                transaction.update(doc(db, 'customers', customer.id), sanitizeForFirebase(updatedCustomerData));
+              if (customerRef && updatedCustomerData && contactSnap?.exists()) {
+                transaction.update(customerRef, sanitizeForFirebase(updatedCustomerData));
               }
-            });
+              // Alteração explícita de contato já passou pela guarda acima;
+              // não recriamos cadastros removidos apenas para atualizar métricas.
+              return !customerRef||Boolean(contactSnap?.exists());
+            }).then(applied=>{customerProjectionApplied=applied;});
             await queueDeliveryDocuments(queueEntityWrite, [id], () =>
               updatedCustomerData && customer
                 ? queueEntityWrite('customers', customer.id, commitCritical)
@@ -2687,6 +2702,12 @@ export const useAppStore = create<AppState>()(
             await queueDeliveryDocuments(queueEntityWrite, [id], () => batch.commit());
           }
           deliveryCommitCompleted = true;
+          if(!customerProjectionApplied&&customer&&optimisticCustomer){
+            // The server proved the customer document absent; evict only the
+            // same optimistic cache object, never a newer local edit or remote row.
+            set(current=>({customers:current.customers.filter(item=>item.id!==customer.id||item!==optimisticCustomer)}));
+            toast.warning('Baixa salva. Cadastro vinculado não encontrado no servidor.',{id:'delivery-customer-link:'+id,description:'Confira o vínculo do cliente. A entrega não foi revertida.'});
+          }
           if(confirmingSitePix){
             void import('@/lib/integration/client/r76KitchenKick').then(({kickSitePixConfirmation})=>kickSitePixConfirmation(id)).then(result=>{
               if(!result.ok)toast.warning('Pix registrado. Sincronização financeira do Site ainda não confirmada.');
@@ -2845,14 +2866,20 @@ export const useAppStore = create<AppState>()(
             console.error('Entrega salva, mas não foi possível fechar a rota automaticamente:', error);
             return;
           }
-          set((current) => ({
-            deliveries: rollbackUpdatedEntity(current.deliveries, deliveryToUpdate, nextDelivery),
-            customers: customer && optimisticCustomer
-              ? rollbackUpdatedEntity(current.customers, customer, optimisticCustomer)
-              : current.customers,
-            syncError: true,
-          }));
+          if(!syncOwnerStillCurrent(state.user?.uid,get().user?.uid))throw error;
+          const remoteRecovery=conflictSnapshot.delivery;
+          set((current) => {
+            const rolledBack=rollbackUpdatedEntity(current.deliveries, deliveryToUpdate, nextDelivery);
+            return {
+              deliveries:remoteRecovery?rollbackUpdatedEntity(rolledBack,mergeDeliveriesPreservingExpansion([remoteRecovery],[deliveryToUpdate])[0],deliveryToUpdate):rolledBack,
+              customers: customer && optimisticCustomer
+                ? rollbackUpdatedEntity(current.customers, customer, optimisticCustomer)
+                : current.customers,
+              syncError: true,
+            };
+          });
           console.error(error);
+          if(remoteRecovery&&error instanceof Error)throw new Error(error.message+' A versão do servidor foi recuperada; confira o pedido antes de tentar novamente.');
           throw error;
         }
       },

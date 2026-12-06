@@ -40,6 +40,7 @@ const tests=[
   'scripts/test-r299-core-p1.cjs',
   'scripts/test-route-cash-projection-20261204.cjs',
   'scripts/test-experience-gold-checkpoint.cjs',
+  'scripts/test-gold-operational-closure.cjs',
   'scripts/test-r298-final-closeout.cjs',
   'scripts/test-r295-tracking-premium.cjs',
   'scripts/test-r290-auditoria-fechamento.cjs',

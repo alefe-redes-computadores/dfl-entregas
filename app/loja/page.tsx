@@ -347,10 +347,10 @@ export default function LojaPage() {
 
   return (
     <div className="dfl-page dfl-loja-v7 flex flex-col gap-4 animate-in fade-in duration-300 relative">
-      <PageHeader title="Minha Loja" subtitle="Pedidos, atendimento e operação" to="/" />
+      <PageHeader title="Minha Loja" subtitle="Operação, pessoas e gestão do negócio" to="/" />
       <nav aria-label="Ir direto à área da Loja" data-dfl-r79-navigation="loja" className="grid grid-cols-3 gap-2 rounded-2xl border border-zinc-800 bg-zinc-900/45 p-2">
         <button type="button" onClick={() => document.getElementById('dfl-loja-acessos')?.scrollIntoView({behavior:'smooth',block:'start'})} className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-zinc-950/65 text-[11px] font-black text-zinc-200"><Inbox size={15} className="text-violet-300"/> Operação</button>
-        <button type="button" onClick={() => router.push('/motoboys')} className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-zinc-950/65 text-[11px] font-black text-zinc-200"><Bike size={15} className="text-emerald-300"/> Motoboys</button>
+        <button type="button" onClick={() => document.getElementById('dfl-loja-gestao')?.scrollIntoView({behavior:'smooth',block:'start'})} className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-zinc-950/65 text-[11px] font-black text-zinc-200"><Boxes size={15} className="text-emerald-300"/> Gestão</button>
         <button type="button" onClick={() => document.getElementById('dfl-loja-expediente')?.scrollIntoView({behavior:'smooth',block:'start'})} className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-zinc-950/65 text-[11px] font-black text-zinc-200"><Clock size={15} className="text-sky-300"/> Horários</button>
       </nav>
 
@@ -430,38 +430,35 @@ export default function LojaPage() {
         <section id="dfl-loja-acessos" aria-label="Centro de acessos da Loja" className="scroll-mt-24 space-y-3">
           <div className="flex items-end justify-between gap-3 px-1">
             <div><p className="text-[9px] font-black uppercase tracking-[.18em] text-emerald-400">Seu ponto de comando</p><h3 className="mt-1 font-heading text-[15px] font-black text-zinc-100">Operação e gestão</h3></div>
-            <span className="text-[10px] font-medium text-zinc-500">Operação e gestão</span>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2" aria-label="Operação da Loja">
             <button type="button" onClick={() => router.push('/loja/caixa-de-entrada')}
-              className="flex min-h-[84px] items-center gap-2.5 rounded-[18px] border border-zinc-800 bg-zinc-900/40 px-3 text-left active:bg-zinc-800/50">
-              <Inbox size={19} className="shrink-0 text-violet-300"/><span className="min-w-0 flex-1"><strong className="block text-[12px] font-black text-zinc-100">Caixa de Entrada</strong><small className="mt-1 block text-[10px] leading-snug text-zinc-500">Triagem e cadastro · iFood, texto e balcão</small></span><ChevronRight size={14} className="shrink-0 text-zinc-600"/>
+              className="flex min-h-[86px] min-w-0 flex-col items-start justify-center gap-1.5 rounded-[18px] border border-zinc-800 bg-zinc-900/40 p-2.5 text-left active:bg-zinc-800/50">
+              <Inbox size={19} className="shrink-0 text-violet-300"/><span className="min-w-0 flex-1"><strong className="block text-[11px] font-black text-zinc-100">Caixa de Entrada</strong><small className="mt-1 block text-[10px] leading-snug text-zinc-500">Triagem e cadastro</small></span>
             </button>
-            <button type="button" onClick={() => router.push(`/entregas?date=${encodeURIComponent(dashboardData.selectedDateKey)}`)} aria-label={`Abrir pedidos: ${dashboardData.totalEntregas} no período`}
-              className="flex min-h-[84px] items-center gap-2.5 rounded-[18px] border border-zinc-800 bg-zinc-900/40 px-3 text-left active:bg-zinc-800/50">
-              <Package size={19} className="shrink-0 text-amber-300"/><span className="min-w-0 flex-1"><strong className="block text-[12px] font-black text-zinc-100">Pedidos <span className="text-amber-300">{dashboardData.totalEntregas}</span></strong><small className="mt-1 block text-[10px] leading-snug text-zinc-500">Todos os pedidos · {dashboardData.pendingDeliveries} pendente(s)</small></span><ChevronRight size={14} className="shrink-0 text-zinc-600"/>
+            <button type="button" onClick={() => router.push(`/entregas?date=${encodeURIComponent(dashboardData.selectedDateKey)}`)} aria-label={`Abrir pedidos: ${dashboardData.totalEntregas} no período · Todos os pedidos`}
+              className="flex min-h-[86px] min-w-0 flex-col items-start justify-center gap-1.5 rounded-[18px] border border-zinc-800 bg-zinc-900/40 p-2.5 text-left active:bg-zinc-800/50">
+              <Package size={19} className="shrink-0 text-amber-300"/><span className="min-w-0 flex-1"><strong className="block text-[11px] font-black text-zinc-100">Pedidos <span className="text-amber-300">{dashboardData.totalEntregas}</span></strong><small className="mt-1 block text-[10px] leading-snug text-zinc-500">{dashboardData.pendingDeliveries} pendente(s)</small></span>
             </button>
             <button type="button" onClick={() => router.push(`/rotas?date=${encodeURIComponent(dashboardData.selectedDateKey)}`)} aria-label={`Abrir rotas: ${dashboardData.selectedDateRoutes.length} no período · Acompanhar sequência e motoboys`}
-              className="flex min-h-[84px] items-center gap-3 rounded-[18px] border border-sky-500/20 bg-sky-500/[.045] px-3.5 text-left active:bg-sky-500/[.07]">
-              <Bike size={19} className="shrink-0 text-sky-300"/><span className="min-w-0 flex-1"><strong className="block text-[12px] font-black text-zinc-100">Rotas</strong><small className="mt-0.5 block text-[10px] leading-snug text-zinc-400">Sequência, saídas e motoboys · {dashboardData.selectedDateRoutes.length} no período</small></span><ChevronRight size={15} className="text-sky-300" />
+              className="flex min-h-[86px] min-w-0 flex-col items-start justify-center gap-1.5 rounded-[18px] border border-sky-500/20 bg-sky-500/[.045] p-2.5 text-left active:bg-sky-500/[.07]">
+              <Bike size={19} className="shrink-0 text-sky-300"/><span className="min-w-0 flex-1"><strong className="block text-[11px] font-black text-zinc-100">Rotas</strong><small className="mt-0.5 block text-[10px] leading-snug text-zinc-400">{dashboardData.selectedDateRoutes.length} no período</small></span>
             </button>
           </div>
 
           <div className="space-y-2">
             <div className="flex items-center gap-2 px-1"><span className="text-[10px] font-black uppercase tracking-[.13em] text-zinc-400">Gestão e financeiro</span><span className="h-px flex-1 bg-zinc-800/70"/></div>
-            <div className="grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => router.push('/abastecimentos')} className="flex min-h-[84px] items-center gap-2.5 rounded-[17px] border border-amber-500/20 bg-amber-500/[.05] px-3 text-left active:bg-amber-500/10"><PackagePlus size={19} className="shrink-0 text-amber-300"/><span className="min-w-0 flex-1"><strong className="block text-[12px] font-black text-zinc-100">Compras</strong><small className="mt-0.5 block text-[10px] text-zinc-400">Fornecedores e custos</small></span><ChevronRight size={14} className="shrink-0 text-zinc-600"/></button>
-              <button type="button" onClick={() => router.push('/estoque')} className="flex min-h-[84px] items-center gap-2.5 rounded-[17px] border border-emerald-500/20 bg-emerald-500/[.05] px-3 text-left active:bg-emerald-500/10"><Boxes size={19} className="shrink-0 text-emerald-300"/><span className="min-w-0 flex-1"><strong className="block text-[12px] font-black text-zinc-100">Estoque</strong><small className="mt-0.5 block text-[10px] text-zinc-400">Saldos e contagens</small></span><ChevronRight size={14} className="shrink-0 text-zinc-600"/></button>
-              <button type="button" onClick={() => router.push('/despesas')} className="flex min-h-[84px] items-center gap-2.5 rounded-[17px] border border-zinc-800 bg-zinc-900/45 px-3 text-left active:bg-zinc-800/50"><ReceiptText size={19} className="shrink-0 text-amber-300"/><span className="min-w-0 flex-1"><strong className="block text-[12px] font-black text-zinc-100">Despesas operacionais</strong><small className="mt-0.5 block text-[10px] text-zinc-400">Taxas, fretes, manutenção e diárias</small></span><ChevronRight size={14} className="shrink-0 text-zinc-600"/></button>
+            <div id="dfl-loja-gestao" className="grid scroll-mt-24 grid-cols-3 gap-2" aria-label="Gestão e financeiro">
+              <button type="button" onClick={() => router.push('/abastecimentos')} className="flex min-h-[86px] min-w-0 flex-col items-start justify-center gap-1.5 rounded-[17px] border border-amber-500/20 bg-amber-500/[.05] p-2.5 text-left active:bg-amber-500/10"><PackagePlus size={19} className="shrink-0 text-amber-300"/><span className="min-w-0 flex-1"><strong className="block text-[11px] font-black text-zinc-100">Compras</strong><small className="mt-0.5 block text-[10px] text-zinc-400">Fornecedores e custos</small></span></button>
+              <button type="button" onClick={() => router.push('/estoque')} className="flex min-h-[86px] min-w-0 flex-col items-start justify-center gap-1.5 rounded-[17px] border border-emerald-500/20 bg-emerald-500/[.05] p-2.5 text-left active:bg-emerald-500/10"><Boxes size={19} className="shrink-0 text-emerald-300"/><span className="min-w-0 flex-1"><strong className="block text-[11px] font-black text-zinc-100">Estoque</strong><small className="mt-0.5 block text-[10px] text-zinc-400">Saldos e contagens</small></span></button>
+              <button type="button" onClick={() => router.push('/despesas')} className="flex min-h-[86px] min-w-0 flex-col items-start justify-center gap-1.5 rounded-[17px] border border-zinc-800 bg-zinc-900/45 p-2.5 text-left active:bg-zinc-800/50"><ReceiptText size={19} className="shrink-0 text-amber-300"/><span className="min-w-0 flex-1"><strong className="block text-[11px] font-black text-zinc-100">Despesas operacionais</strong><small className="mt-0.5 block text-[10px] text-zinc-400">Taxas e fretes</small></span></button>
             </div>
+            <button type="button" onClick={()=>router.push('/estoque/compras')} className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/[.04] px-3 text-left text-[11px] font-bold text-amber-200"><PackagePlus size={16}/><span className="min-w-0 flex-1">Planejar reposição e lista de mercado</span><ChevronRight size={15}/></button>
           </div>
 
           <div className="space-y-2">
-            <button type="button" aria-expanded={showManagement} onClick={toggleManagement} className="flex min-h-[54px] w-full items-center justify-between rounded-[17px] border border-zinc-800 bg-zinc-900/30 px-3.5 text-left active:bg-zinc-800/40">
-              <span className="flex items-center gap-2.5"><Users size={18} className="text-violet-300"/><span><strong className="block text-[12px] font-black text-zinc-100">Pessoas e equipe</strong><small className="mt-0.5 block text-[10px] text-zinc-400">Clientes, motoboys e colaboradores</small></span></span>
-              <ChevronDown size={16} className={`shrink-0 text-zinc-500 transition-transform ${showManagement ? 'rotate-180' : ''}`}/>
-            </button>
+            <div className="flex items-center justify-between gap-2 px-1"><span className="flex items-center gap-2 text-xs font-black text-zinc-200"><Users size={16} className="text-violet-300"/>Pessoas e equipe</span><button type="button" aria-expanded={showManagement} onClick={toggleManagement} className="flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-[11px] font-bold text-zinc-400">{showManagement?'Menos detalhes':'Detalhes'}<ChevronDown size={14} className={`transition-transform ${showManagement?'rotate-180':''}`}/></button></div>
           <nav aria-label="Pessoas e entregadores · acesso imediato" className="grid grid-cols-3 gap-2 rounded-[18px] border border-violet-500/20 bg-violet-500/[.035] p-2">
             <button type="button" onClick={() => router.push('/clientes')} className="flex min-h-[65px] flex-col items-center justify-center gap-1 rounded-xl border border-zinc-800 bg-zinc-950/65 text-[11px] font-black text-zinc-100"><UserRound size={18} className="text-sky-300"/><span>Clientes</span>{showManagement&&<small className="text-[9px] font-normal text-zinc-400">Cadastros</small>}</button>
             <button type="button" onClick={() => router.push('/motoboys')} className="flex min-h-[65px] flex-col items-center justify-center gap-1 rounded-xl border border-zinc-800 bg-zinc-950/65 text-[11px] font-black text-zinc-100"><Bike size={18} className="text-emerald-300"/><span>Motoboys</span>{showManagement&&<small className="text-[9px] font-normal text-zinc-400">Entregadores</small>}</button>
@@ -478,11 +475,6 @@ export default function LojaPage() {
               <button type="button" onClick={() => router.push('/loja/caixa-de-entrada?aba=site&historico=1')} className="flex min-h-[94px] min-w-0 flex-col items-start justify-between gap-2 rounded-[15px] border border-sky-500/20 bg-gradient-to-br from-sky-500/[.07] to-zinc-950/50 p-3 text-left transition-colors active:bg-sky-500/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400" aria-label="Consultar histórico dos pedidos do Site">
                 <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[11px] bg-sky-500/10 text-sky-300"><History size={18} strokeWidth={2}/></span>
                 <span className="min-w-0"><strong className="block text-[11px] font-black leading-tight text-zinc-100">Histórico do Site</strong><small className="mt-0.5 block text-[10px] leading-snug text-zinc-400">Pedidos anteriores</small></span>
-              </button>
-              <button type="button" onClick={() => router.push('/mais/preferencias')} className="col-span-2 flex min-h-[68px] w-full items-center gap-3 rounded-[15px] border border-emerald-500/20 bg-emerald-500/[.045] px-3 py-2.5 text-left transition-colors active:bg-emerald-500/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[12px] bg-emerald-500/10 text-emerald-300"><SlidersHorizontal size={19} strokeWidth={2}/></span>
-                <span className="min-w-0 flex-1"><strong className="block text-[12px] font-black text-zinc-100">Preferências 360</strong><small className="mt-0.5 block text-[10px] leading-snug text-zinc-400">Rotas, parceiros e alertas</small></span>
-                <ChevronRight size={16} className="shrink-0 text-emerald-300"/>
               </button>
             </nav>
           </details>
