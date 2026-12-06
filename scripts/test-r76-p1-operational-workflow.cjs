@@ -34,9 +34,10 @@ const sheet=read('components/customers/CustomerDestinationSheet.tsx');
 ok(sheet.includes('aria-pressed={addressId===item.id}') && sheet.includes('setAddressId(item.id)'),'usuario escolhe endereco');
 ok(sheet.includes("item.label?.trim().toLowerCase() === 'principal' ? 'Outro endereço'"),'segunda opcao sem rotulo Principal falso');
 const nova=read('app/entregas/nova/page.tsx'),edit=read('app/entregas/editar/page.tsx');
+const modality=read('components/deliveries/DeliveryOriginBadge.tsx');
 for(const [name,form] of [['nova',nova],['editar',edit]]){
- ok(form.includes("aria-pressed={fulfillmentMode==='pickup'}") && form.includes('Parceira entrega') && form.includes('DFL entrega'),'retirada marketplace disponivel '+name);
- ok(form.includes('grid-cols-3 gap-2'),'3 opcoes marketplace '+name);
+ ok(form.includes('<DeliveryModalitySelector') && modality.includes("id:'pickup'") && modality.includes("id:'external_delivery'") && modality.includes("id:'delivery'") && modality.includes('aria-pressed={mode===id}'),'retirada marketplace disponivel '+name);
+ ok(modality.includes('grid-cols-3 gap-2'),'3 opcoes marketplace '+name);
  ok(form.includes("fulfillmentMode === 'delivery'") || form.includes("fulfillmentMode==='delivery'"),'somente entrega pede rota '+name);
 }
 ok(nova.includes("fulfillmentMode==='pickup'?{logistics_provider:'customer' as const}:{}"),'pickup novo usuario retira');

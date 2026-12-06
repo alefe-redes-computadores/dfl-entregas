@@ -444,9 +444,9 @@ try{
   await page.goto(base+'/mais',{waitUntil:'domcontentloaded',timeout:120000});
   const more=page.getByRole('main').last();
   await page.getByRole('heading',{name:'Mais',exact:true}).waitFor();
-  assert.equal(await page.getByRole('button',{name:/Comunicação 360/}).count(),1,'one canonical communication entry');
-  assert.equal(await page.getByRole('button',{name:/Central de Mensageria/}).count(),1,'no duplicate technical destination');
-  await page.getByRole('button',{name:/Comunicação 360/}).click();
+  assert.equal(await page.getByRole('button',{name:/Comunicação com clientes/}).count(),1,'one canonical communication entry');
+  assert.equal(await page.getByRole('button',{name:/Central de Mensageria/}).count(),0,'no duplicate technical destination');
+  await page.getByRole('button',{name:/Comunicação com clientes/}).click();
   await page.getByRole('heading',{name:'Comunicação e avisos'}).waitFor();
   const comm=page.getByRole('navigation',{name:'Áreas de comunicação e avisos'});
   await comm.getByRole('button',{name:'Mensagens',exact:true}).click();
