@@ -17,7 +17,7 @@ for(let n=0;n<500;n++){
   ok(expected.size===observed.size&&[...expected].every(x=>observed.has(x)),'equivalencia semantica '+n);
 }
 const ui=fs.readFileSync(component,'utf8');
-for(const token of ["useMemo(() => ifoodSelfConfirmRouteIds(routes, motoboys), [routes, motoboys])",'!selfConfirmRouteIds.has(',"routeIfoodCodeProgress(deliveries.filter(item =>",'!selfConfirmRouteIds.has(item.route_id)','const routeCodes = useMemo(']) ok(ui.includes(token),'componente conserva '+token);
+for(const token of ["useMemo(() => ifoodSelfConfirmRouteIds(routes, motoboys), [routes, motoboys])",'!selfConfirmRouteIds.has(','const codeDeliveries=useMemo(()=>deliveries.filter(', '!selfConfirmRouteIds.has(d.route_id)', 'routeIfoodCodeProgress(codeDeliveries,openRouteIds)', 'const missingCodeDeliveries=useMemo(()=>codeDeliveries.filter(', "'ifood-code':missingCodeDeliveries", 'count: routeCodes.missing']) ok(ui.includes(token),'componente conserva '+token);
 ok(!ui.includes('selfConfirmPendingRoutes'),'indice redundante removido');
 ok(!ui.includes('motoboys.some(motoboy => motoboy.id === route.motoboy_id'),'scan repetido removido');
 ok(!/(onSnapshot|addDoc|runTransaction|collection\()/.test(source),'helper sem banco remoto');
