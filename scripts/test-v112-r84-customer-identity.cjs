@@ -70,7 +70,7 @@ ok(parsed2.customerName==='Joao','parser preserva nome explicitamente informado'
 const store=read('store/useAppStore.ts');
 ok(store.includes('const flightKey = normalizedAddress')&&!store.includes('? `phone:${normalizedPhone}`'),'fila nao usa telefone isolado');
 ok(store.includes('customerCreationFlights.get(flightKey)')&&store.includes('customerCreationFlights.delete(flightKey)'),'serializacao e liberacao da fila preservadas');
-ok(store.includes('customerIdentityEvidence(')&&store.includes('findExistingCustomer('),'store revalida identidade antes da escrita');
+ok(store.includes('customerIdentityEvidence(')&&store.includes('findStrongCustomer('),'store revalida identidade antes da escrita');
 const auto=read('components/deliveries/CustomerAutocomplete.tsx');
 ok(auto.includes('const candidates = strictMatch')&&auto.includes('sameCustomerIdentityAddress(entry.address, addressContext)'),'lista iFood usa somente candidatos com endereco completo');
 ok(auto.includes('useDeferredValue(value)')&&auto.includes('.slice(0, 6)'),'autocomplete continua leve e progressivo');

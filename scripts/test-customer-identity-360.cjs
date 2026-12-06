@@ -1,0 +1,23 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
+const cache=new Map();
+function load(file){file=path.resolve(file);if(cache.has(file))return cache.get(file).exports;const m={exports:{}};cache.set(file,m);const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;new Function('require','module','exports',code)(id=>{const base=id.startsWith('@/')?path.resolve(id.slice(2)):path.resolve(path.dirname(file),id);return load(base+'.ts');},m,m.exports);return m.exports;}
+const {identityDecision,findStrongCustomer,strongCustomerPairs,identityDisplayName}=load('lib/customer-identity-360.ts');
+const {nextCustomerName}=load('lib/customer-identity.ts');
+const a={id:'a',name:'Ana P.',phone:'34987654321',address:'Rua Sintética, 10 - Centro'};
+const b={...a,id:'b',name:'Ana P. (2)'};
+assert.equal(identityDecision(a,b),'strong');
+assert.equal(identityDecision(a,{...b,phone:''}),'review');
+assert.equal(identityDecision(a,{...b,address:'Rua Sintética, 11 - Centro',phone:''}),'distinct');
+assert.equal(identityDecision(a,{...b,address:'Rua Sintética, 11 - Centro'}),'review');
+assert.equal(identityDecision(a,{...b,phone:'34977776666'}),'distinct');
+assert.equal(identityDecision(a,{...b,merged_into:'a'}),'distinct');
+assert.equal(identityDecision(a,{...b,phones:[{id:'1',number:a.phone,label:'Mascarado'}]}),'review');
+assert.equal(findStrongCustomer([a],b.name,{address:b.address}),undefined);
+assert.equal(findStrongCustomer([a],b.name,{address:b.address,phone:b.phone}).id,'a');
+assert.equal(findStrongCustomer([a,b],b.name,{address:b.address,phone:b.phone}),undefined);
+assert.equal(findStrongCustomer([a],a.name,{phone:a.phone}).id,'a');
+assert.equal(strongCustomerPairs([a,b]).length,1);
+assert.equal(nextCustomerName([a],'Ana P. (3)'),'Ana P.');
+assert.equal(identityDisplayName(b),'Ana P.');
+console.log('Customer Identity 360: strict phone/address, ambiguous names, no numbering, unique reuse and protected aliases passed.');
