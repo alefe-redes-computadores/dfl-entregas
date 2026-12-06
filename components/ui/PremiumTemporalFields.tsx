@@ -54,13 +54,13 @@ export function PremiumDateTimeField({value,onChange,disabled,required,label}:Pr
   const invalid=(date.length===10&&!brDateToIso(date))||(time.length===5&&!brClockToHHMM(time));
   return <fieldset className="min-w-0 space-y-1.5" disabled={disabled}>
     <legend className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-400">{label}</legend>
-    <div className="grid min-w-0 grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-2">
+    <div className="grid min-w-0 grid-cols-1 gap-2 min-[480px]:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
       <div className={shell}><CalendarDays size={16} className="shrink-0 text-amber-300" aria-hidden="true"/>
         <input aria-label={`${label} · data`} value={date} onChange={e=>changeDate(e.target.value)} inputMode="numeric"
           autoComplete="off" placeholder="dd/mm/aaaa" maxLength={10} required={required} className={input}/><PickerButton label={'Escolher data · '+label} disabled={disabled} onClick={()=>setOpen('date')}/></div>
       <div className={shell}><Clock3 size={16} className="shrink-0 text-sky-300" aria-hidden="true"/>
         <input aria-label={`${label} · hora`} value={time} onChange={e=>changeTime(e.target.value)} inputMode="numeric"
-          autoComplete="off" placeholder="hh:mm" maxLength={5} required={required} className={input}/></label>
+          autoComplete="off" placeholder="hh:mm" maxLength={5} required={required} className={input}/><PickerButton label={'Escolher horário · '+label} disabled={disabled} onClick={()=>setOpen('time')}/></div>
     </div>
     {open&&<TemporalSelectionSheet title={label} mode={open} date={brDateToIso(date)||undefined} time={time} onClose={()=>setOpen(null)} onApply={next=>{if(open==='date')changeDate(isoDateToBr(next.date));else changeTime(next.time);setOpen(null);}}/>}
     {invalid && <small role="alert" className="block text-[10px] text-rose-300">Confira a data e o horário (24 horas).</small>}

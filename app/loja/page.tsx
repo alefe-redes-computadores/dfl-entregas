@@ -322,13 +322,13 @@ export default function LojaPage() {
     setTempDaySchedule(p => ({ ...p, active: true, shifts: s }));
   };
 
-  const confirmTimePicker = () => {
+  const confirmTimePicker = (selected?:{hour:string;minute:string}) => {
     if (!timePicker) return;
     if (Capacitor.isNativePlatform()) touchFeedback(ImpactStyle.Medium);
     if (editingDay !== null) {
       setTempDaySchedule(prev => {
         const ns = prev.shifts.map(shift => ({ ...shift }));
-        const t = `${timePicker.hour}:${timePicker.minute}`;
+        const t = `${selected?.hour??timePicker.hour}:${selected?.minute??timePicker.minute}`;
         if (timePicker.field === 'start') ns[timePicker.shiftIndex].start = t; else ns[timePicker.shiftIndex].end = t;
         return { ...prev, shifts: ns };
       });
@@ -929,7 +929,7 @@ export default function LojaPage() {
         </div>
       )}
 
-      {timePicker && <StoreTimePicker field={timePicker.field} hour={timePicker.hour} minute={timePicker.minute} onClose={() => setTimePicker(null)} onConfirm={confirmTimePicker} onChange={(value) => setTimePicker(current => current ? {...current,...value} : null)} />}
+      {timePicker && <StoreTimePicker field={timePicker.field} hour={timePicker.hour} minute={timePicker.minute} onClose={() => setTimePicker(null)} onConfirm={confirmTimePicker} />}
       {isPauseModalOpen && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/90 px-4 animate-in fade-in">
            <div className="w-full max-w-sm bg-zinc-900 border border-zinc-800 p-6 rounded-3xl flex flex-col gap-5 shadow-2xl">

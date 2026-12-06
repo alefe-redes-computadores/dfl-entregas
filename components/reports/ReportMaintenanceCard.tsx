@@ -1,4 +1,5 @@
 'use client';
+import { confirmOperationalAction } from '@/lib/operation/operational-confirmation';
 
 import { useCallback, useEffect, useState } from 'react';
 import { Activity, CalendarClock, RefreshCw, ShieldCheck, TriangleAlert } from 'lucide-react';
@@ -43,7 +44,7 @@ export function ReportMaintenanceCard() {
   }, [request]);
 
   async function refresh() {
-    if (running || !window.confirm('Atualizar a projeção dos relatórios agora? O botão ficará protegido por 30 minutos.')) return;
+    if (running || !(await confirmOperationalAction({title:'Atualizar relatórios?',description:'A projeção será atualizada agora. O botão ficará protegido por 30 minutos.',confirmLabel:'Atualizar relatórios'}))) return;
     setRunning(true);
     setMessage(null);
     try {

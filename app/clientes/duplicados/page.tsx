@@ -1,5 +1,6 @@
 // app/clientes/duplicados/page.tsx
 'use client';
+import { confirmOperationalAction } from '@/lib/operation/operational-confirmation';
 
 import { useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -86,7 +87,8 @@ export default function CustomerDuplicatesPage() {
     if (mergeInFlight.current) return;
     const sources=group.members.filter(row=>row.customer.id!==target.id && Boolean(directDuplicateEvidence(group,target.id,row.customer.id)));
     if (sources.length < 2 || sources.length!==group.members.length-1) return;
-    if (!window.confirm(`Consolidar ${sources.length} cadastros em ${target.name}? Todas as pessoas possuem prova direta de mesmo nome e telefone. Verifique os endereços antes de confirmar.`))return;
+    if (!(await confirmOperationalAction({title:'Consolidar cadastros?',description:`Consolidar ${sources.length} cadastros em ${target.name}? Todas as pessoas possuem prova direta de mesmo nome e telefone. Verifique os endereços antes de confirmar.`,confirmLabel:'Consolidar cadastros',danger:true})))return;
+    if(mergeInFlight.current)return;
     mergeInFlight.current=true; setBusy(group.key);
     let moved=0,completed=0;
     try {
