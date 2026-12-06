@@ -286,7 +286,7 @@ export default function DeliveriesPage() {
           className="flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-2xl bg-zinc-800/75 px-3"
         >
           <CalendarDays size={17} className="text-amber-400" />
-          <span className="truncate text-sm font-black capitalize text-zinc-100">
+          <span className="truncate text-sm font-black first-letter:uppercase text-zinc-100">
             {operationalDayLabel(selectedDate)}
           </span>
         </button>
@@ -541,7 +541,7 @@ export default function DeliveriesPage() {
                     <p className="mt-1 text-xs text-zinc-500">
                       {mode === 'pickup'
                         ? 'Cliente retira o pedido na loja'
-                        : paymentState==='paid'?'Pagamento confirmado':fulfillmentOperationalLabel(delivery)}
+                        : fulfillmentOperationalLabel(delivery)}
                     </p>
                   )}
 
@@ -667,7 +667,7 @@ export default function DeliveriesPage() {
                 icon={ChevronLeft}
               />
               <div className="text-center">
-                <p className="font-heading text-base font-black capitalize text-zinc-100">
+                <p className="font-heading text-base font-black first-letter:uppercase text-zinc-100">
                   {calendarMonth.toLocaleDateString('pt-BR', {
                     month: 'long',
                     year: 'numeric',

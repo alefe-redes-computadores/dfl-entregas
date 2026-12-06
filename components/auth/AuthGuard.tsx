@@ -49,8 +49,8 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     return (
       <div role="status" aria-live="polite" className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-zinc-950 px-6 text-center text-zinc-100">
         <div className="grid h-28 w-28 place-items-center rounded-[32px] border border-emerald-500/20 bg-emerald-500/[.06] shadow-[0_0_60px_rgba(16,185,129,.12)]"><img src="/brand/dfl-entregas.png?v=2" alt="DFL Entregas" width={96} height={96} className="h-24 w-24 object-contain"/></div><h1 className="font-heading text-2xl font-black tracking-tight">DFL Entregas</h1>
-        <div><p className="text-sm font-black">{!authLoaded ? 'Verificando acesso' : 'Organizando sua operação'}</p><p className="mt-1 text-xs text-zinc-500">{!authLoaded ? 'Conferindo a sessão deste aparelho.' : 'Preservando as operações salvas neste dispositivo.'}</p></div>
-        <div aria-hidden="true" className="h-1 w-28 overflow-hidden rounded-full bg-zinc-800"><div className="h-full w-1/2 rounded-full bg-emerald-400 motion-safe:animate-pulse" /></div>
+        <div key={authLoaded?'hydrate':'auth'} className="dfl-splash-stage"><p className="text-sm font-black">{!authLoaded ? 'Verificando acesso' : 'Organizando sua operação'}</p><p className="mt-1 text-xs text-zinc-500">{!authLoaded ? 'Conferindo a sessão deste aparelho.' : 'Preservando as operações salvas neste dispositivo.'}</p></div>
+        <div aria-hidden="true" className="h-1 w-28 overflow-hidden rounded-full bg-zinc-800"><div className="dfl-splash-progress h-full w-1/3 rounded-full bg-emerald-400" /></div>
       </div>
     );
   }
