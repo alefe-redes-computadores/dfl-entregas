@@ -33,8 +33,8 @@ const actions=card.slice(card.indexOf('aria-label="Ações rápidas da parada"')
 const waPos=actions.indexOf('{normalizedWhatsappPhone && <a href=');
 const pencilPos=actions.indexOf('aria-label="Editar pedido sem expandir o card"');
 const arrowsPos=actions.indexOf('aria-label="Subir ou descer parada"');
-const expandPos=actions.indexOf('aria-label="Expandir detalhes da parada"');
-assert.ok(waPos>=0 && pencilPos>waPos && arrowsPos>pencilPos && expandPos>arrowsPos, 'WhatsApp junto de Copiar; lapis antes de setas e ampliar');
+const expandPos=card.indexOf('aria-label="Expandir detalhes da parada"');
+assert.ok(waPos>=0 && pencilPos>waPos && arrowsPos>pencilPos && expandPos>=0 && expandPos<card.indexOf('aria-label="Ações rápidas da parada"'), 'WhatsApp junto de Copiar; lápis antes de setas; ampliar acessível na linha de resumo');
 assert.ok(card.includes('completionWriteMs.push(') && card.includes('completionLatencyNote'), 'baixa registra tempos sem perder transacao');
 assert.ok(route.includes('Inicio de rota confirmado') && route.includes('const startedMs = Date.now()'), 'inicio cronometra confirmacao real');
 assert.ok(card.includes('const completionIconOnly = canManageStop && Boolean(routeStartedAt(route));'), 'baixa na rua usa icone padronizado em todos os clientes');

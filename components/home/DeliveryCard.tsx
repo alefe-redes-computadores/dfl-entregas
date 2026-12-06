@@ -9,7 +9,7 @@ import {
   Banknote, CreditCard, QrCode, CupSoda, CheckCircle2, Pencil,
   Smartphone, Store, Globe2, Bike, UtensilsCrossed, Layers3, ArrowUp, ArrowDown, MapPin, ChevronDown, ShieldCheck, X, Maximize2, Minimize2, Navigation, MessageCircle, AlertTriangle, Copy, Crown, Map as MapIcon, CheckSquare, Trash2, LoaderCircle, Pin, PinOff
 } from 'lucide-react';
-import { toast } from '@/lib/operational-toast';
+import { toast, confirmRouteStopFeedback } from '@/lib/operational-toast';
 import { confirmOperationalAction, requestOperationalConfirmation } from '@/lib/operation/operational-confirmation';
 import clsx from 'clsx';
 import type { Delivery, Customer, Route } from '@/types';
@@ -600,16 +600,14 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
   const toggleStopLock = async (event: React.MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
     if (reorderBusyRef.current) return;
-    const feedbackId = `dfl-stop-lock-${delivery.id}`;
     reorderBusyRef.current = true;
     setReorderBusy(true);
     const next = !orderLocked;
-    toast.loading(next ? 'Fixando parada…' : 'Desfixando parada…', { id: feedbackId, duration: Infinity });
     try {
       await setStopPinned(route.id, delivery.id, next);
-      toast.success(next ? 'Parada fixada. A posição está protegida.' : 'Parada desfixada.', { id: feedbackId });
+      confirmRouteStopFeedback(route.id, delivery.id, next ? 'pin' : 'unpin');
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Não foi possível confirmar a fixação.', { id: feedbackId });
+      toast.error(error instanceof Error ? error.message : 'Não foi possível confirmar a fixação.', { id: `dfl-stop-error:${route.id}` });
     } finally {
       reorderBusyRef.current = false;
       setReorderBusy(false);
@@ -627,16 +625,11 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
     }
     reorderBusyRef.current = true;
     setReorderBusy(true);
-    const feedbackId = `dfl-move-stop-${delivery.id}`;
-    toast.loading('Movendo parada… · aguardando confirmação', { id: feedbackId, duration: Infinity });
     try {
       await moveDeliveryToIndex(route.id, delivery.id, boundedTarget);
-      impact(ImpactStyle.Light);
-      toast.dismiss(feedbackId);
-      toast.success('Parada movida.', { duration: 1500 });
+      confirmRouteStopFeedback(route.id, delivery.id, 'move');
     } catch (error) {
-      toast.dismiss(feedbackId);
-      toast.error(error instanceof Error ? error.message : 'Não foi possível salvar a nova posição.');
+      toast.error(error instanceof Error ? error.message : 'Não foi possível salvar a nova posição.', { id: `dfl-stop-error:${route.id}` });
     } finally {
       reorderBusyRef.current = false;
       setReorderBusy(false);
@@ -1045,6 +1038,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                       {!isGroupedStop && cashChange > 0 && !isPrivacyMode && <span className="shrink-0 rounded-md border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-black text-amber-200">TROCO R$ {cashChange.toFixed(2).replace('.',',')} · recebe R$ {cashTendered.toFixed(2).replace('.',',')}</span>}
                       {!isGroupedStop && delivery.drinks && <span className="truncate text-[10px] text-sky-300"><CupSoda size={11} className="mr-1 inline"/>{delivery.drinks}</span>}
                       {isNeighbor && <span className="ml-auto shrink-0 text-[9px] font-bold text-sky-400">Próxima {neighborPosition || 1}/{neighborTotal || 2}</span>}
+                      <button type="button" data-no-card-swipe="true" onClick={event=>{event.stopPropagation();toggleDeliveryExpansion(delivery.id,true);}} aria-label="Expandir detalhes da parada" className="grid ml-auto h-9 w-9 shrink-0 place-items-center rounded-xl border border-zinc-800 bg-zinc-950 text-zinc-300"><Maximize2 size={15}/></button>
                     </div>
                     <div className="flex min-w-0 flex-wrap items-stretch gap-1.5" aria-label="Ações rápidas da parada">
                       {canManageStop && <button type="button" data-no-card-swipe="true" aria-pressed={orderLocked} aria-busy={reorderBusy} aria-label={orderLocked ? 'Desfixar parada' : 'Fixar parada nesta posição'} title={orderLocked ? 'Desfixar parada' : 'Fixar parada'} disabled={reorderBusy} onClick={(event) => { void toggleStopLock(event); }} className={`grid h-10 min-w-[40px] flex-1 place-items-center rounded-xl border ${orderLocked ? 'border-amber-400/45 bg-amber-400/15 text-amber-200' : 'border-zinc-700 bg-zinc-950/80 text-zinc-300'} disabled:opacity-50`}>
@@ -1109,7 +1103,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                         <button type="button" aria-label="Mover uma posição para cima" disabled={reorderBusy || (position || 1) <= 1} onClick={event=>{event.stopPropagation();void moveStop(Math.max(0,(position||1)-2));}} className="grid h-10 min-w-[40px] flex-1 place-items-center text-sky-200 disabled:opacity-30"><ArrowUp size={14}/></button>
                         <button type="button" aria-label="Mover uma posição para baixo" disabled={reorderBusy || (position || 1) >= pendingCount} onClick={event=>{event.stopPropagation();void moveStop(position||1);}} className="grid h-10 min-w-[40px] flex-1 place-items-center text-sky-200 disabled:opacity-30"><ArrowDown size={14}/></button>
                       </div>}
-                      <button type="button" data-no-card-swipe="true" onClick={event=>{event.stopPropagation();toggleDeliveryExpansion(delivery.id,true);}} aria-label="Expandir detalhes da parada" className="grid h-10 min-w-[40px] flex-1 place-items-center rounded-xl border border-zinc-800 bg-zinc-950 text-zinc-300"><Maximize2 size={15}/></button>
+
                     </div>
                   </div>
                 )}

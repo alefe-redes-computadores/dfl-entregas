@@ -37,6 +37,15 @@ async function main(){
     get:()=>({motoboyAdjustments:adjustments,operationalExpenses:[]}),set:()=>{}
   });
   const ownerOps=setup(db),secondOps=setup(db2);
+  const guarded=load(fs.readFileSync('lib/store/guardedEntityUpdate.ts','utf8'),{'firebase/firestore':{...firestore,runTransaction:(database,fn)=>firestore.runTransaction(database,tx=>fn({get:ref=>tx.get(ref),update:(ref,patch)=>tx.update(ref,sanitizeForFirebase(patch))}))}});
+  await firestore.setDoc(firestore.doc(db,'customers','gold-revision-test'),{name:'Cliente sintético',updated_at:now});
+  const revisionRace=await Promise.allSettled([guarded.guardedEntityUpdate(db,'customers','gold-revision-test',{name:'A',updated_at:guarded.nextEntityRevision(now)},now),guarded.guardedEntityUpdate(db2,'customers','gold-revision-test',{name:'B',updated_at:guarded.nextEntityRevision(now)},now)]);
+  assert.equal(revisionRace.filter(x=>x.status==='fulfilled').length,1);
+  const finalRevision=(await firestore.getDocFromServer(firestore.doc(db,'customers','gold-revision-test'))).data();
+  assert.notEqual(finalRevision.updated_at,now);
+  await assert.rejects(()=>guarded.guardedEntityUpdate(db,'customers','gold-revision-test',{name:'C'},now),/alterado/);
+  await assertFails(guarded.guardedEntityUpdate(outsider,'customers','gold-revision-test',{name:'D'},finalRevision.updated_at));
+  console.log('GOLD guarded edit: real Firestore race, stale rejection and owner rules passed.');
   // Exercise the real owner-profile store against owner-only emulator rules.
   const profilePolicy=load(fs.readFileSync('lib/operation/owner-profile.ts','utf8'),{},{URL});
   const profileStore=database=>load(fs.readFileSync('store/useOwnerProfile.ts','utf8'),{

@@ -1,5 +1,6 @@
 'use client';
 
+import { physicalPurchaseContent } from '@/lib/stock-presentation-content';
 import {
   useCallback,
   useEffect,
@@ -237,6 +238,7 @@ export default function ShoppingList() {
   const purchaseCommitted = useRef(false);
   const purchaseSubmitLock = useRef(false);
   const initializedSuggestions = useRef(new Set<string>());
+  const manualPurchaseQuantities=useRef(new Set<string>());
   const draftRestored = useRef(false);
   // O Android pode suspender a PWA antes dos 180ms do debounce.
   const purchaseDraftSnapshotRef = useRef({ selected, quantities, presentationIds });
@@ -276,6 +278,7 @@ export default function ShoppingList() {
     // uma sugestão que o operador já havia desmarcado antes de sair.
     products.forEach((item) => initializedSuggestions.current.add(item.id));
     setSelected(restored.selected);
+    Object.keys(restored.quantities).forEach(id=>manualPurchaseQuantities.current.add(id));
     setQuantities(restored.quantities);
     setPresentationIds(restored.presentationIds);
     setShowAll(true);
@@ -610,9 +613,10 @@ export default function ShoppingList() {
         }}
       />
 
-      <nav aria-label="Etapas da compra" className="mb-3 grid grid-cols-2 gap-2 rounded-xl border border-zinc-800 bg-zinc-900/35 p-2">
-        <button type="button" onClick={()=>document.getElementById('dfl-purchase-market')?.scrollIntoView({behavior:'smooth',block:'start'})} className="min-h-11 rounded-lg bg-zinc-950/65 text-[11px] font-bold text-emerald-300">Lista de mercado</button>
+      <nav aria-label="Etapas da compra" className="mb-3 grid grid-cols-3 gap-2 rounded-xl border border-zinc-800 bg-zinc-900/35 p-2">
         <button type="button" onClick={()=>document.getElementById('dfl-purchase-review')?.scrollIntoView({behavior:'smooth',block:'start'})} className="min-h-11 rounded-lg bg-zinc-950/65 text-[11px] font-bold text-amber-300">Revisar produtos</button>
+        <button type="button" onClick={()=>document.getElementById('dfl-purchase-market')?.scrollIntoView({behavior:'smooth',block:'start'})} className="min-h-11 rounded-lg bg-zinc-950/65 text-[11px] font-bold text-emerald-300">Lista de mercado</button>
+        <button type="button" onClick={()=>document.getElementById('dfl-purchase-final')?.scrollIntoView({behavior:'smooth',block:'start'})} className="min-h-11 rounded-lg bg-zinc-950/65 text-[11px] font-bold text-sky-300">Finalizar</button>
       </nav>
       <div className="mb-3 px-3">
         <ContextualAssistantCard scope="compras" signals={purchaseContextSignals({invalid:invalidSelected.length,selected:selectedProducts.length,suggested:suggested.length,checklistRemaining:Math.max(0,marketPreview.rows.length-marketPurchased)})}
@@ -644,49 +648,6 @@ export default function ShoppingList() {
           Não foi possível guardar o rascunho neste aparelho. Confira o espaço de armazenamento antes de sair.
         </p>
       )}
-
-      <section className="mb-4 overflow-hidden rounded-[24px] border border-emerald-500/25 bg-gradient-to-br from-zinc-900/90 via-zinc-900/75 to-emerald-950/15 p-3.5 shadow-[0_18px_38px_rgba(0,0,0,.15)]" id="dfl-purchase-market" aria-label="Lista de mercado">
-        <div className="flex items-start gap-3">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-500/10 text-emerald-400"><ListChecks size={20} /></span>
-          <div className="min-w-0 flex-1">
-            <h2 className="text-sm font-black text-zinc-100">Lista para levar ao mercado</h2>
-            <p className="mt-1 text-[10px] leading-relaxed text-zinc-400">{marketPreview.rows.length} itens selecionados · {marketPurchased} marcados como comprados</p>
-            <p className="mt-0.5 text-[10px] leading-relaxed text-zinc-500">Planejamento local, separado do recebimento real do estoque.</p>
-          </div>
-        </div>
-        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-zinc-800" role="progressbar" aria-label="Progresso da lista" aria-valuemin={0} aria-valuemax={marketPreview.rows.length} aria-valuenow={marketPurchased}>
-          <div className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-emerald-400 transition-[width] duration-150" style={{ width: `${marketPreview.rows.length ? (marketPurchased / marketPreview.rows.length) * 100 : 0}%` }} />
-        </div>
-        {marketStorageWarning && <p role="alert" className="mt-2 flex items-start gap-1.5 rounded-xl border border-amber-500/20 bg-amber-500/10 p-2.5 text-[11px] text-amber-200"><WifiOff size={15} className="mt-0.5 shrink-0" />Não foi possível guardar o checklist neste aparelho. Ele continua disponível enquanto esta tela estiver aberta.</p>}
-        {marketPreview.invalid.length > 0 && <p role="alert" className="mt-3 rounded-lg border border-red-500/25 bg-red-500/10 px-3 py-2 text-[11px] text-red-300">{marketPreview.invalid.length} quantidade(s) inválida(s). Revise antes de exportar: {marketPreview.invalid[0]}.</p>}
-        <div className="mt-3 grid grid-cols-3 gap-2">
-          <button type="button" disabled={!canExportMarket || marketExportBusy} onClick={() => void downloadMarket()} className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-2 text-[11px] font-black text-emerald-300 transition-colors active:bg-emerald-500/20 disabled:opacity-40" aria-label="Gerar ou compartilhar PDF da lista de mercado"><FileText size={14} />{marketExportBusy ? 'Gerando...' : 'PDF'}</button>
-          <button type="button" disabled={!canExportMarket} onClick={() => void shareMarket()} className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900/80 px-2 text-[11px] font-black text-zinc-200 transition-colors active:bg-zinc-800 disabled:opacity-40" aria-label="Compartilhar lista para Samsung Notes"><Share2 size={14} />Enviar</button>
-          <button type="button" disabled={!canExportMarket} onClick={() => void copyMarket()} className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900/80 px-2 text-[11px] font-black text-zinc-200 transition-colors active:bg-zinc-800 disabled:opacity-40" aria-label="Copiar lista de mercado"><ClipboardCopy size={14} />Copiar</button>
-        </div>
-        {marketPreview.rows.length > 0 && <button type="button" aria-expanded={marketExpanded} onClick={() => { setMarketExpanded(value => !value); marketHaptic(); }} className="mt-3 flex min-h-11 w-full items-center justify-between rounded-xl border border-emerald-500/20 bg-emerald-500/[.055] px-3 text-left text-[11px] font-bold text-emerald-200 transition-colors active:bg-emerald-500/10"><span className="flex items-center gap-2"><ShieldCheck size={16} />{marketExpanded ? 'Recolher checklist' : 'Conferir itens no mercado'}</span><ChevronDown size={16} className={marketExpanded ? 'rotate-180 transition-transform' : 'transition-transform'} /></button>}
-        {marketExpanded && marketPreview.rows.length > 0 && <div className="mt-2 max-h-[420px] space-y-1.5 overflow-y-auto rounded-xl border border-zinc-800/70 bg-zinc-950/40 p-2" aria-label="Checklist de produtos do mercado">
-          {marketPreview.rows.slice(0, marketVisibleLimit).map((row, index, visible) => {
-            const done = stockMarketChecked(row, marketChecked);
-            const group = index === 0 || visible[index - 1]?.category !== row.category;
-            return <div key={row.id}>
-              {group && <p className="px-2 pb-1 pt-2 text-[9px] font-black uppercase tracking-widest text-emerald-400/75">{row.category}</p>}
-              <button type="button" disabled={busy} aria-pressed={done} onClick={() => { setMarketChecked(current => ({ ...current, [row.id]: done ? '' : row.signature })); marketHaptic(); }} className={`flex min-h-12 w-full items-center gap-3 rounded-xl border px-3 py-2 text-left ${done ? 'border-emerald-500/20 bg-emerald-500/[.065]' : 'border-zinc-800/80 bg-zinc-900/55'}`}>
-                <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-md border ${done ? 'border-emerald-500 bg-emerald-500 text-zinc-950' : 'border-zinc-600 text-zinc-600'}`}>{done && <Check size={15} />}</span>
-                <span className="min-w-0 flex-1"><span className={`block text-[11px] font-bold ${done ? 'text-zinc-500 line-through' : 'text-zinc-100'}`}>{row.name}</span><span className="block text-[10px] text-zinc-500">{row.purchaseText}</span></span>
-              </button>
-            </div>;
-          })}
-          {marketPreview.rows.length > marketVisibleLimit && <button type="button" onClick={() => setMarketVisibleLimit(value => value + 20)} className="min-h-11 w-full rounded-xl border border-zinc-700 text-[11px] font-bold text-zinc-300">Ver mais {Math.min(20, marketPreview.rows.length - marketVisibleLimit)} itens da lista</button>}
-        </div>}
-        {!marketPreview.rows.length && <p className="mt-3 text-[11px] text-zinc-500">Escolha produtos abaixo para montar a lista do mercado. Não é necessário salvar uma compra antes de exportar.</p>}
-      </section>
-
-      <StockPurchaseIntelligencePanel
-        rows={marketPreview.rows}
-        checked={marketChecked}
-        invalid={marketPreview.invalid.length > 0 || invalidSelected.length > 0}
-      />
 
       <div className="mb-4 grid grid-cols-2 gap-2">
         <button
@@ -815,7 +776,7 @@ export default function ShoppingList() {
                   </p>
 
                   <div className="mt-0.5 flex flex-wrap items-center gap-1">
-                    <span className={`rounded-full border px-2 py-0.5 text-[8px] font-black uppercase ${
+                    <span className={`rounded-full border px-2 py-0.5 text-[10px] font-black uppercase ${
                       operationPriority === 'ruptura'
                         ? 'border-red-500/25 bg-red-500/10 text-red-300'
                         : operationPriority === 'comprar_agora'
@@ -828,7 +789,7 @@ export default function ShoppingList() {
                     </span>
                   </div>
 
-                  <p className="text-[9px] text-zinc-600">
+                  <p className="text-[11px] text-zinc-600">
                     Agora{' '}
                     {formatStockQuantity(
                       product.current_quantity,
@@ -850,7 +811,7 @@ export default function ShoppingList() {
                   )}
                   {suggestedQuantity > 0 && (
                     <div className="mt-0.5 flex flex-wrap items-center gap-1">
-                      <p className="text-[9px] font-black text-amber-400">
+                      <p className="text-[11px] font-black text-amber-400">
                         Comprar{' '}
                         {(() => {
                           const plan = purchasePlan;
@@ -880,7 +841,7 @@ export default function ShoppingList() {
                   {purchasePlan &&
                     purchasePlan.rawNet > 0 &&
                     purchasePlan.net > purchasePlan.rawNet + 0.0001 && (
-                      <p className="mt-1 text-[9px] text-zinc-600">
+                      <p className="mt-1 text-[11px] text-zinc-600">
                         Necessidade matemática{' '}
                         {formatStockQuantity(
                           purchasePlan.rawNet,
@@ -891,7 +852,7 @@ export default function ShoppingList() {
                     )}
 
                   {(purchasePlan?.committed || 0) > 0 && (
-                    <p className="mt-1 text-[9px] font-bold text-emerald-400">
+                    <p className="mt-1 text-[11px] font-bold text-emerald-400">
                       {formatStockQuantity(
                         purchasePlan?.committed || 0,
                         product.unit,
@@ -906,16 +867,16 @@ export default function ShoppingList() {
               <div className={`mt-1.5 grid gap-1.5 border-t border-zinc-800/70 pt-1.5 ${(product.presentations || []).filter((item) => item.active && item.conversion_quantity > 0).length > 1 ? "grid-cols-[minmax(0,1fr)_92px]" : "grid-cols-[92px]"}`}>
                 {(product.presentations || []).filter((item) => item.active && item.conversion_quantity > 0).length > 1 && (
                   <div className="min-w-0">
-                    <label className="mb-1 block text-[8px] font-black uppercase tracking-wider text-zinc-600">Forma de compra</label>
+                    <label className="mb-1 block text-[10px] font-black uppercase tracking-wider text-zinc-600">Forma de compra</label>
                     <div className="flex min-w-0 gap-1.5 overflow-x-auto pb-1" role="radiogroup" aria-label={`Forma de compra de ${product.name}`}>
-                      {(product.presentations || []).filter((item)=>item.active&&item.conversion_quantity>0).map((item)=>{const active=(presentationIds[product.id]||purchasePlan?.presentation?.id)===item.id;return <button type="button" role="radio" aria-checked={active} key={item.id} onClick={()=>{const id=item.id;setPresentationIds(value=>({...value,[product.id]:id}));const current=netRecommendationMap.get(product.id);const next=commercialPurchasePlan(product,current?.gross||0,current?.committed||0,id);setQuantities(value=>({...value,[product.id]:String(Number(next.purchaseQuantity.toFixed(3)))}))}} className={`min-h-11 shrink-0 rounded-xl border px-3 py-2 text-left text-[9px] font-bold ${active?'border-amber-500/40 bg-amber-500/10 text-amber-300':'border-zinc-800 bg-zinc-950 text-zinc-500'}`}><span className="block">{item.label}</span><span className="mt-0.5 block text-[8px] opacity-70">contém {item.conversion_quantity.toLocaleString('pt-BR',{maximumFractionDigits:3})} {product.unit}</span></button>})}
+                      {(product.presentations || []).filter((item)=>item.active&&item.conversion_quantity>0).map((item)=>{const active=(presentationIds[product.id]||purchasePlan?.presentation?.id)===item.id;return <button type="button" role="radio" aria-checked={active} key={item.id} onClick={()=>{const id=item.id;setPresentationIds(value=>({...value,[product.id]:id}));const current=netRecommendationMap.get(product.id);const next=commercialPurchasePlan(product,current?.gross||0,current?.committed||0,id);setQuantities(value=>({...value,[product.id]:manualPurchaseQuantities.current.has(product.id)&&value[product.id]!==undefined?value[product.id]:String(Number(next.purchaseQuantity.toFixed(3)))}))}} className={`min-h-11 shrink-0 rounded-xl border px-3 py-2 text-left text-[11px] font-bold ${active?'border-amber-500/40 bg-amber-500/10 text-amber-300':'border-zinc-800 bg-zinc-950 text-zinc-500'}`}><span className="block">{item.label}</span><span className="mt-0.5 block text-[10px] opacity-70">contém {physicalPurchaseContent(item.conversion_quantity,product.unit,product.loose_units_per_package)}</span></button>})}
                     </div>
                   </div>
                 )}
 
                 <div className="w-[92px] shrink-0">
-                  <p className="mb-1 text-[8px] font-black uppercase tracking-wider text-zinc-600">
-                    Qtd. de compra
+                  <p className="mb-1 text-[10px] font-black uppercase tracking-wider text-zinc-600">
+                    Qtd. ({purchasePlan?.presentation?.purchase_unit || product.unit})
                   </p>
                   <input
                   inputMode="decimal"
@@ -929,16 +890,10 @@ export default function ShoppingList() {
                       ),
                     )
                   }
-                  onChange={(event) =>
-                    setQuantities((value) => ({
-                      ...value,
-                      [product.id]:
-                        event.target.value.replace(
-                          /[^0-9.,]/g,
-                          '',
-                        ),
-                    }))
-                  }
+                  onChange={(event) => {
+                    manualPurchaseQuantities.current.add(product.id);
+                    setQuantities((value) => ({...value,[product.id]:event.target.value.replace(/[^0-9.,]/g,'')}));
+                  }}
                   onBlur={(event) => {
                     const parsed = parseStockQuantityInput(event.target.value);
                     const presentation = purchasePlan?.presentation;
@@ -957,14 +912,15 @@ export default function ShoppingList() {
                 />
                 </div>
               </div>
+              <p className="mt-1 text-[11px] text-emerald-300">Entrada prevista: {physicalPurchaseContent(parseStockQuantityInput(quantities[product.id] ?? String(purchasePlan?.purchaseQuantity || 1))*(purchasePlan?.presentation?.conversion_quantity || 1),product.unit,product.loose_units_per_package)}</p>
 
               {recommendation && (
                 <details className="mt-1.5 border-t border-zinc-800/60 pt-1.5">
-                  <summary className="cursor-pointer list-none text-[9px] font-bold text-zinc-500">
+                  <summary className="cursor-pointer list-none text-[11px] font-bold text-zinc-500">
                     Por que esta sugestão?
                   </summary>
-                  <p className="mt-1.5 text-[9px] leading-relaxed text-zinc-500">Até o mínimo <b className="text-zinc-300">{operationTiming.minimum}</b> · até zerar <b className="text-zinc-300">{operationTiming.zero}</b> · reposição <b className="text-zinc-300">{operationTiming.lead}</b></p>
-                  <p className="mt-1.5 text-[9px] leading-relaxed text-zinc-500">
+                  <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-500">Até o mínimo <b className="text-zinc-300">{operationTiming.minimum}</b> · até zerar <b className="text-zinc-300">{operationTiming.zero}</b> · reposição <b className="text-zinc-300">{operationTiming.lead}</b></p>
+                  <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-500">
                     {purchasePlan?.guard.reason}. {recommendation.explanation}
                     {` Prazo de reposição: ${recommendation.leadTimeDays.toLocaleString(
                       'pt-BR',
@@ -1002,6 +958,50 @@ export default function ShoppingList() {
         )}
       </div>
 
+      <div className="mt-4"><section className="mb-4 overflow-hidden rounded-[24px] border border-emerald-500/25 bg-gradient-to-br from-zinc-900/90 via-zinc-900/75 to-emerald-950/15 p-3.5 shadow-[0_18px_38px_rgba(0,0,0,.15)]" id="dfl-purchase-market" aria-label="Lista de mercado">
+        <div className="flex items-start gap-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-500/10 text-emerald-400"><ListChecks size={20} /></span>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-sm font-black text-zinc-100">Lista para levar ao mercado</h2>
+            <p className="mt-1 text-xs leading-relaxed text-zinc-400">{marketPreview.rows.length} itens selecionados · {marketPurchased} marcados como comprados</p>
+            <p className="mt-0.5 text-xs leading-relaxed text-zinc-500">Planejamento local, separado do recebimento real do estoque.</p>
+          </div>
+        </div>
+        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-zinc-800" role="progressbar" aria-label="Progresso da lista" aria-valuemin={0} aria-valuemax={marketPreview.rows.length} aria-valuenow={marketPurchased}>
+          <div className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-emerald-400 transition-[width] duration-150" style={{ width: `${marketPreview.rows.length ? (marketPurchased / marketPreview.rows.length) * 100 : 0}%` }} />
+        </div>
+        {marketStorageWarning && <p role="alert" className="mt-2 flex items-start gap-1.5 rounded-xl border border-amber-500/20 bg-amber-500/10 p-2.5 text-xs text-amber-200"><WifiOff size={15} className="mt-0.5 shrink-0" />Não foi possível guardar o checklist neste aparelho. Ele continua disponível enquanto esta tela estiver aberta.</p>}
+        {marketPreview.invalid.length > 0 && <p role="alert" className="mt-3 rounded-lg border border-red-500/25 bg-red-500/10 px-3 py-2 text-xs text-red-300">{marketPreview.invalid.length} quantidade(s) inválida(s). Revise antes de exportar: {marketPreview.invalid[0]}.</p>}
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          <button type="button" disabled={!canExportMarket || marketExportBusy} onClick={() => void downloadMarket()} className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-2 text-xs font-black text-emerald-300 transition-colors active:bg-emerald-500/20 disabled:opacity-40" aria-label="Gerar ou compartilhar PDF da lista de mercado"><FileText size={14} />{marketExportBusy ? 'Gerando...' : 'PDF'}</button>
+          <button type="button" disabled={!canExportMarket} onClick={() => void shareMarket()} className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900/80 px-2 text-xs font-black text-zinc-200 transition-colors active:bg-zinc-800 disabled:opacity-40" aria-label="Compartilhar lista para Samsung Notes"><Share2 size={14} />Enviar</button>
+          <button type="button" disabled={!canExportMarket} onClick={() => void copyMarket()} className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900/80 px-2 text-xs font-black text-zinc-200 transition-colors active:bg-zinc-800 disabled:opacity-40" aria-label="Copiar lista de mercado"><ClipboardCopy size={14} />Copiar</button>
+        </div>
+        {marketPreview.rows.length > 0 && <button type="button" aria-expanded={marketExpanded} onClick={() => { setMarketExpanded(value => !value); marketHaptic(); }} className="mt-3 flex min-h-11 w-full items-center justify-between rounded-xl border border-emerald-500/20 bg-emerald-500/[.055] px-3 text-left text-xs font-bold text-emerald-200 transition-colors active:bg-emerald-500/10"><span className="flex items-center gap-2"><ShieldCheck size={16} />{marketExpanded ? 'Recolher checklist' : 'Conferir itens no mercado'}</span><ChevronDown size={16} className={marketExpanded ? 'rotate-180 transition-transform' : 'transition-transform'} /></button>}
+        {marketExpanded && marketPreview.rows.length > 0 && <div className="mt-2 max-h-[420px] space-y-1.5 overflow-y-auto rounded-xl border border-zinc-800/70 bg-zinc-950/40 p-2" aria-label="Checklist de produtos do mercado">
+          {marketPreview.rows.slice(0, marketVisibleLimit).map((row, index, visible) => {
+            const done = stockMarketChecked(row, marketChecked);
+            const group = index === 0 || visible[index - 1]?.category !== row.category;
+            return <div key={row.id}>
+              {group && <p className="px-2 pb-1 pt-2 text-xs font-black uppercase tracking-widest text-emerald-400/75">{row.category}</p>}
+              <button type="button" disabled={busy} aria-pressed={done} onClick={() => { setMarketChecked(current => ({ ...current, [row.id]: done ? '' : row.signature })); marketHaptic(); }} className={`flex min-h-12 w-full items-center gap-3 rounded-xl border px-3 py-2 text-left ${done ? 'border-emerald-500/20 bg-emerald-500/[.065]' : 'border-zinc-800/80 bg-zinc-900/55'}`}>
+                <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-md border ${done ? 'border-emerald-500 bg-emerald-500 text-zinc-950' : 'border-zinc-600 text-zinc-600'}`}>{done && <Check size={15} />}</span>
+                <span className="min-w-0 flex-1"><span className={`block text-xs font-bold ${done ? 'text-zinc-500 line-through' : 'text-zinc-100'}`}>{row.name}</span><span className="block text-xs text-zinc-500">{row.purchaseText}</span></span>
+              </button>
+            </div>;
+          })}
+          {marketPreview.rows.length > marketVisibleLimit && <button type="button" onClick={() => setMarketVisibleLimit(value => value + 20)} className="min-h-11 w-full rounded-xl border border-zinc-700 text-xs font-bold text-zinc-300">Ver mais {Math.min(20, marketPreview.rows.length - marketVisibleLimit)} itens da lista</button>}
+        </div>}
+        {!marketPreview.rows.length && <p className="mt-3 text-xs text-zinc-500">Escolha produtos na revisão para montar a lista do mercado. Não é necessário salvar uma compra antes de exportar.</p>}
+      </section>
+
+      <StockPurchaseIntelligencePanel
+        rows={marketPreview.rows}
+        checked={marketChecked}
+        invalid={marketPreview.invalid.length > 0 || invalidSelected.length > 0}
+      /></div>
+
+      <section id="dfl-purchase-final" aria-label="Conferência final da compra" className="mt-4 rounded-2xl border border-amber-500/20 bg-amber-500/[.04] p-3"><h2 className="text-sm font-black text-zinc-100">Conferência final</h2><p className="mt-1 text-xs text-zinc-300">{selectedProducts.length} item(ns) escolhido(s) · {invalidSelected.length ? `${invalidSelected.length} quantidade(s) a revisar` : 'quantidades prontas para conferência'}</p><p className="mt-1 text-xs text-zinc-400">Montar compra registra uma solicitação. A entrada no estoque depende da confirmação de recebimento; o checklist não movimenta o saldo.</p></section>
       <a href="#dfl-purchase-review" className="mb-2 mt-5 flex min-h-10 items-center justify-center rounded-xl border border-zinc-800 text-[11px] font-bold text-zinc-400">Voltar à busca e revisão</a>
       <button
         type="button"

@@ -7,7 +7,7 @@ const edit=read('app/estoque/editar/page.tsx');
 const intelligence=read('lib/stock-intelligence.ts');
 
 ok(editor.includes('Unidade de conteúdo')&&editor.includes('Unidade de conteúdo bloqueada'),'editor separa embalagem comercial da unidade física');
-ok(editor.includes('PURCHASE.map'),'forma de compra continua selecionável');
+ok(editor.includes('choices=PURCHASE')&&editor.includes('choices.map(unit=>'),'forma de compra continua selecionável');
 ok(!editor.includes('<select\n         value={inputUnit}'),'select genérico da unidade contida foi removido');
 ok(editor.includes('Aceita gramas e converte para kg.')&&editor.includes('Aceita ml e converte para litros.'),'massa e volume preservam conversão humana');
 ok(sem.includes("'migration_candidate'")&&sem.includes('base_em_embalagem_comercial'),'motor classifica base comercial sem migrar automaticamente');

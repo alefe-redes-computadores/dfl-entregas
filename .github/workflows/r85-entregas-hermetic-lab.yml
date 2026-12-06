@@ -104,3 +104,39 @@ jobs:
           FIRESTORE_EMULATOR_HOST: 127.0.0.1:8094
           GCLOUD_PROJECT: demo-dfl-entregas-r44-owner
         run: npx firebase emulators:exec --only firestore --project demo-dfl-entregas-r44-owner --config firebase.r44-owner-only-emulator.json 'node scripts/test-v111-r44-owner-only-emulator.cjs && node scripts/test-r85-stock-freight-emulator.cjs && node scripts/test-bot-sync-acceptance-emulator.cjs'
+  static-export:
+    name: Build estático isolado (sem publicação)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      DFL_STATIC_EXPORT: '1'
+      NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_PUBLIC_FIREBASE_API_KEY: fixture-not-a-real-key
+      NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: fixture.invalid
+      NEXT_PUBLIC_FIREBASE_PROJECT_ID: demo-r85-fixture
+      NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: fixture.invalid
+      NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: '1234567890'
+      NEXT_PUBLIC_FIREBASE_APP_ID: '1:1234567890:web:fixture'
+      NEXT_PUBLIC_GEOAPIFY_API_KEY: fixture-not-a-real-key
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Isolar APIs somente no checkout descartável
+        run: |
+          mkdir -p .dfl-apk-server-only
+          mv app/api .dfl-apk-server-only/api
+          test ! -d app/api
+          test -f .dfl-apk-server-only/api/integration/events/route.ts
+      - name: Compilar export estático com configuração sintética
+        run: |
+          npm run build
+          test -s out/index.html
+          test -s out/motoboys/acerto.html || test -s out/motoboys/acerto/index.html
+          test -s out/estoque/compras.html || test -s out/estoque/compras/index.html
+          echo "GOLD static export passed; no APK signed or production deployment."

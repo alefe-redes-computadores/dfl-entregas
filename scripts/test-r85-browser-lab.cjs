@@ -41,7 +41,7 @@ export function AuthGuard({children}:{children:React.ReactNode}){
      routes:[{id:'export-route',name:'Rota Exportação',status:'fechada',motoboy_id:'export-driver',motoboy_name:'Motoboy Exportação',created_at:now,operational_date:day,started_at:new Date(Date.parse(now)-600000).toISOString(),end_time:now,change_money:0}] as any,
      deliveries:Array.from({length:35},(_,i)=>({...delivery('EX'+String(i+1).padStart(6,'0'),'loja','delivery','Teste '+String(i+1).padStart(2,'0'),true),route_id:'export-route',customer_id:'export-customer-'+i,address_string:'Rua Sintética, '+(i+1),order_index:34-i,completed_at:new Date(Date.parse(now)-(35-i)*1000).toISOString(),order_id:'EX'+String(i+1).padStart(6,'0'),payment_method:'dinheiro',is_paid:false,payment_state:'collect_on_delivery',change_for:50})) as any,
      motoboys:[{id:'export-driver',name:'Motoboy Exportação',active:true,settlement_required:true,payment_rule:{type:'fixed',fixed_amount:100}}],
-     motoboyAdjustments:[],operationalExpenses:[],stockSupplies:[],
+     motoboyAdjustments:[{id:'export-pickup-adjustment',stock_supply_id:'export-pickup',kind:'extra_service',direction:'addition',description:'Coleta Rota 0 · Padaria Exportação',amount:7,motoboy_id:'export-driver',motoboy_name:'Motoboy Exportação',operational_date:day,status:'pending',created_at:now,updated_at:now}],operationalExpenses:[],stockSupplies:[],
    });
  }
  if(window.sessionStorage.getItem('r85:collection-fixture')==='1'){
@@ -274,6 +274,12 @@ try{
   await profilePicker.getByRole('button',{name:'Verde',exact:true}).click();
   await profilePicker.locator('[data-profile-icon="user"][data-profile-tone="emerald"]').waitFor();
   await page.screenshot({path:path.join(artifacts,'customer-profile-'+width+'.png'),fullPage:true});
+  await page.getByRole('button',{name:'Voltar',exact:true}).click();
+  const clientDraft=page.getByRole('dialog',{name:'Cadastro de cliente não salvo'});await clientDraft.waitFor();
+  await clientDraft.getByRole('button',{name:'Continuar editando'}).click();
+  await profilePicker.locator('[data-profile-icon="user"][data-profile-tone="emerald"]').waitFor();
+  await page.getByRole('button',{name:'Voltar',exact:true}).click();await clientDraft.getByRole('button',{name:'Descartar e sair'}).click();
+  await page.waitForURL(u=>u.pathname==='/clientes/details');
   await page.goto(base+'/motoboys/details?id=fixture-driver',{waitUntil:'domcontentloaded',timeout:120000});
   await page.locator('[data-profile-icon="users"][data-profile-tone="amber"]').waitFor();
   await page.getByRole('button',{name:'Editar',exact:true}).click();
@@ -462,15 +468,29 @@ try{
   await page.goto(base+'/rotas/nova',{waitUntil:'domcontentloaded',timeout:120000});
   await page.getByRole('heading',{name:'Abrir rota operacional'}).waitFor();
   const assembler=page.getByRole('button',{name:/Não informado.*Vínculo com a equipe/});
-  await assembler.click();
-  await page.getByRole('heading',{name:'Quem montou esta rota?'}).waitFor();
-  await page.getByRole('button',{name:/Comprador Laboratório/}).click();
   const selectedAssembler=page.getByRole('button',{name:/Comprador Laboratório.*Vínculo com a equipe/});
-  await selectedAssembler.waitFor();
+  await selectedAssembler.waitFor(); // sole active member is selected automatically
+  assert.equal(await assembler.count(),0,'single active member selected on open');
   await selectedAssembler.click();
   await page.getByRole('button',{name:'Sem responsável informado'}).click();
   await assembler.waitFor();
   await page.screenshot({path:path.join(artifacts,'route-assembly-'+width+'.png'),fullPage:true});
+  await page.goto(base+'/estoque/novo',{waitUntil:'domcontentloaded',timeout:120000});
+  await page.getByRole('button',{name:'Pacote',exact:true}).click();
+  await page.getByRole('textbox',{name:/Unidades avulsas por embalagem base/}).fill('100');
+  await page.getByRole('button',{name:'Adicionar',exact:true}).click();
+  await page.getByRole('textbox',{name:/Nome da apresentação/}).fill('Pacote com 500 unidades');
+  const editor=page.locator('section').filter({hasText:'Como você compra este produto?'});
+  const unitPicker=editor.getByRole('button',{name:'Pacote',exact:true}).last();
+  await unitPicker.click();await editor.getByRole('option',{name:'Unidade',exact:true}).click();
+  await page.getByRole('textbox',{name:'Conteúdo da forma de compra 1'}).fill('500');
+  await page.getByRole('textbox',{name:'Conteúdo da forma de compra 1'}).blur();
+  await editor.getByText('1 pacote = 5 pacotes',{exact:true}).waitFor();
+  await page.screenshot({path:path.join(artifacts,'stock-presentation-content-'+width+'.png'),fullPage:true});
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no overflow in stock presentation editor');
+  await page.getByRole('button',{name:'Abrir central de alertas',exact:true}).click();
+  const alerts=page.getByRole('dialog',{name:'Central de alertas operacionais'});await alerts.waitFor();
+  await alerts.getByRole('button',{name:'Fechar central de alertas'}).click();
   await page.evaluate(()=>sessionStorage.setItem('r85:collection-fixture','1'));
   await page.goto(base+'/motoboys/acerto?id=fixture-collector',{waitUntil:'domcontentloaded',timeout:120000});
   await page.getByRole('heading',{name:'Acerto do motoboy'}).waitFor();
@@ -518,9 +538,11 @@ try{
   const p0Route=page.locator('[data-dfl-op-route="true"]').filter({has:page.getByRole('button',{name:/Rota Laboratório.*detalhes da rota/})});
   const p0Head=p0Route.getByRole('button',{name:/Rota Laboratório.*detalhes da rota/});
   await p0Head.waitFor();
+  const firstDeliveryStarted=Date.now();
   await page.evaluate(()=>window.dispatchEvent(new Event('dfl:lab-first-delivery')));
   if(await p0Head.getAttribute('aria-expanded')!=='true')await p0Head.click();
   await p0Route.getByRole('button',{name:'Abrir ficha do pedido',exact:true}).waitFor();
+  console.log('GOLD_HOME_FIRST_DELIVERY_MS width='+width+' elapsed='+String(Date.now()-firstDeliveryStarted));
   const cdp=await ctx.newCDPSession(page);
   const swipe=async(x,y1,y2)=>{await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y:y1}]});for(let n=1;n<=12;n++){await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y1+(y2-y1)*n/12}]});await page.waitForTimeout(16);}await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.waitForTimeout(350);};
   await page.evaluate(()=>window.scrollTo(0,0));
@@ -644,6 +666,7 @@ try{
       sessionStorage.setItem('r85:export-fixture','1');
       Object.defineProperty(navigator,'share',{value:undefined,configurable:true});
       window.__r85CanvasText=[];
+      Object.defineProperty(CanvasRenderingContext2D.prototype,'roundRect',{value:undefined,configurable:true});
       const original=CanvasRenderingContext2D.prototype.fillText;
       CanvasRenderingContext2D.prototype.fillText=function(text,...args){window.__r85CanvasText.push(String(text));return original.call(this,text,...args);};
     });
@@ -690,7 +713,12 @@ try{
       assert(details.some(line=>line.includes(id)),'order '+id+' rendered in detailed pages');
     }
     const orderIds=details.filter(line=>/EX\d{6}/.test(line)).map(line=>line.match(/EX\d{6}/)[0]);
-    assert.deepEqual(orderIds,Array.from({length:35},(_,i)=>'EX'+String(i+1).padStart(6,'0')),'canvas follows actual chronological sequence despite reversed stored indices');
+    assert.deepEqual(orderIds,Array.from({length:35},(_,i)=>'EX'+String(35-i).padStart(6,'0')),'canvas follows ascending operational indices independently of completion chronology');
+    const stopLabels=details.filter(line=>/^P\d+ · Teste /.test(line));
+    assert.deepEqual(stopLabels,Array.from({length:35},(_,i)=>'P'+(i+1)+' · Teste '+String(35-i).padStart(2,'0')),'stop numbers match the displayed operational sequence');
+    assert(details.indexOf('ROTA 0 · COLETAS')>=0&&details.indexOf('ROTA 0 · COLETAS')<details.findIndex(line=>line.startsWith('ROTA EXPORTAÇÃO ·')),'collection appears before delivery route');
+    assert(details.some(line=>line==='Padaria Exportação'),'collection supplier drawn');
+    assert(details.some(line=>line==='R$ 107,00'),'settlement includes collection fee exactly once');
     assert(details.some(line=>line.includes('PÁGINA 1 DE 2'))&&details.some(line=>line.includes('PÁGINA 2 DE 2')),'multipage labels');
     assert(!details.some(line=>line.includes('linhas omitidas')),'no omitted rows');
     await exportPage.screenshot({path:path.join(artifacts,'settlement-export-ui-'+width+'.png'),fullPage:true});

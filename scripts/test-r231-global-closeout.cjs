@@ -72,10 +72,10 @@ check(inbox.includes('siteAllocationPreflight')&&inbox.includes('acknowledgeSite
 check(!/\b(?:onSnapshot|getDocs)\s*\(/.test(inbox),'busca não acrescenta consulta Firebase');
 const card=read('components/home/DeliveryCard.tsx');
 const pinStore=read('store/useAppStore.ts');
-check(card.includes("const feedbackId = `dfl-stop-lock-${delivery.id}`"),'fixação tem aviso independente do movimento');
+check(card.includes("confirmRouteStopFeedback(route.id, delivery.id, next ? 'pin' : 'unpin')")&&card.includes("confirmRouteStopFeedback(route.id, delivery.id, 'move')"),'fixação e movimento mantêm semântica distinta com agrupamento por rota');
 check(card.includes('await setStopPinned(route.id, delivery.id, next)')&&pinStore.includes('const members = candidates.filter((item) => deliveryStopKey(item) === key);'),'parada multipedido fixada como grupo');
 check(pinStore.includes('queueDeliveryDocuments(queueEntityWrite, members.map((item) => item.id)')&&pinStore.includes('refs.forEach((ref) => transaction.update(ref, {')&&pinStore.includes('const snapshots = await Promise.all([transaction.get(routeRef)'),'escrita multipedido usa transacao atomica e lock');
-check(card.includes('toast.success(next ?')&&card.includes('Parada desfixada.')&&card.includes('{ id: feedbackId }'),'feedback termina após confirmação');
+check(card.indexOf('await setStopPinned(route.id, delivery.id, next)')<card.indexOf('confirmRouteStopFeedback(route.id, delivery.id, next')&&card.includes('aria-busy={reorderBusy}')&&read('lib/operational-toast.ts').includes('duration: 1800'),'feedback local termina após confirmação e tem duração finita');
 check(card.includes('toast.error(error instanceof Error')&&pinStore.includes("recordActionLatency('stop_pin_commit'")&&pinStore.includes('throw error;'),'falha de fixacao nao simula sucesso nem parcialidade');
 check(card.includes("if (dx < 0 && swipeCanCompleteOrUndo) void handleTriggerAction('complete')"),'gesto baixa/desfazer R229 preservado');
 const pre=read('scripts/pre-apk.cjs');

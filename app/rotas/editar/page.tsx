@@ -1,12 +1,15 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useOperationalDraftGuard } from '@/components/navigation/OperationalDraftGuard';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, Bike, User, Wallet } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { useAppStore } from '@/store/useAppStore';
 import { moneyValueToDraft, parseMoneyDraft } from '@/lib/route-cash-flow';
 import { MoneyDraftInput } from '@/components/routes/MoneyDraftInput';
+import { TeamMemberPicker } from '@/components/team/TeamMemberPicker';
+import type { TeamMember } from '@/types';
 import { operationalBackTarget } from '@/lib/native/navigation';
 
 export default function EditRoutePage() {
@@ -29,11 +32,18 @@ export default function EditRoutePage() {
   const [motoboyId, setMotoboyId] = useState('');
   const [change, setChange] = useState('');
   const [saving, setSaving] = useState(false);
+  const initializedRoute = useRef<string | null>(null);
+  const submitLock=useRef(false);
+  const [assemblyMember,setAssemblyMember]=useState<TeamMember|null>(null);
+  const guard=useOperationalDraftGuard(detailsReturn,saving,{label:'Rota não salva'});
+  const baseline=useRef<string|undefined>(undefined);
 
 
   useEffect(() => {
-    if (!route) return;
-
+    if (!route || initializedRoute.current === route.id) return;
+    initializedRoute.current=route.id;
+    baseline.current=route.updated_at;
+    setAssemblyMember(null);
     setName(route.name);
     setMotoboyId(
       route.motoboy_id ||
@@ -64,6 +74,8 @@ export default function EditRoutePage() {
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
+    if(submitLock.current)return;
+    if(baseline.current!==route.updated_at)return void toast.error('Rota atualizada durante a edição. Reabra a ficha antes de salvar.');
 
     const motoboy = motoboys.find((item) => item.id === motoboyId);
     if (!name.trim() || !motoboy) {
@@ -71,6 +83,7 @@ export default function EditRoutePage() {
       return;
     }
 
+    submitLock.current=true;
     setSaving(true);
     try {
       await updateRoute(route.id, {
@@ -78,21 +91,23 @@ export default function EditRoutePage() {
         motoboy_id: motoboy.id,
         motoboy_name: motoboy.name,
         change_money: parseMoneyDraft(change),
-      });
+        ...(assemblyMember?{assembly_member_id:assemblyMember.id,assembly_member_name:assemblyMember.name}:{}),
+      },baseline.current??null);
       toast.success('Rota atualizada.');
       router.replace(detailsReturn,{scroll:false});
-    } catch {
-      toast.error('Não foi possível atualizar a rota.');
+    } catch (error) {
+      toast.error(error instanceof Error?error.message:'Não foi possível atualizar a rota.');
     } finally {
+      submitLock.current=false;
       setSaving(false);
     }
   };
 
   return (
-    <div className="flex flex-col gap-5 pb-28 animate-in fade-in duration-300">
+    <div data-dfl-unsaved-form={guard.dirty?'true':undefined} className="flex flex-col gap-5 pb-28 animate-in fade-in duration-300">{guard.dialog}
       <header className="flex items-center gap-3">
         <button
-          onClick={() => router.replace(detailsReturn,{scroll:false})}
+          onClick={() => guard.requestLeave()}
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900 text-zinc-400 active:scale-95"
           aria-label="Voltar à rota"
         >
@@ -108,7 +123,7 @@ export default function EditRoutePage() {
         </div>
       </header>
 
-      <form onSubmit={save} className="flex flex-col gap-5">
+      <form onChangeCapture={guard.markDirty} onClickCapture={e=>{const t=e.target as HTMLElement;if(t.closest('button[type="button"]'))guard.markDirty();}} onSubmit={save} className="flex flex-col gap-5">
         <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/45 p-4">
           <div className="mb-4">
             <p className="text-[10px] font-black uppercase tracking-[0.18em] text-sky-500">
@@ -155,6 +170,7 @@ export default function EditRoutePage() {
           </div>
         </section>
 
+        <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/45 p-4"><h2 className="mb-2 text-sm font-black text-zinc-200">Montagem da rota · opcional</h2><p className="mb-3 text-xs text-zinc-400">Preserve ou altere quem organizou os pedidos, independentemente do motoboy.</p><TeamMemberPicker title="Quem montou esta rota?" explicitOnly value={assemblyMember?.id||route.assembly_member_id} historicalName={route.assembly_member_name} onChange={setAssemblyMember}/></section>
         <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/45 p-4">
           <div className="mb-4 flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400">

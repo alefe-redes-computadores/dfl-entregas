@@ -1,8 +1,9 @@
 // components/motoboys/MotoboyForm.tsx
 'use client';
+import { useEntityFormSession } from '@/components/navigation/useEntityFormSession';
 import { ProfileAvatarPicker } from '@/components/customers/ProfileAvatar';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Bike, Calculator, Check, Package, UserRound } from 'lucide-react';
 import type { Motoboy, MotoboyPaymentRule, MotoboyType, PaymentRuleType } from '@/types';
 
@@ -18,7 +19,7 @@ export function MotoboyForm({initial,busy,submitLabel,onSubmit}:Props){
   const [messageDetailMode,setMessageDetailMode]=useState<'compact' | 'guided'>(initial?.message_detail_mode === 'guided' ? 'guided' : 'compact');
   const [name,setName]=useState(initial?.name||'');const [type,setType]=useState<MotoboyType>(initial?.type||'fixo');const [active,setActive]=useState(initial?.active??true);const [avatar,setAvatar]=useState(initial?.avatar||'bike-sky');
   const [ruleType,setRuleType]=useState<PaymentRuleType|''>(initial?.payment_rule?.type||'');const [fixed,setFixed]=useState(initial?.payment_rule?.fixed_amount?initial.payment_rule.fixed_amount.toLocaleString('pt-BR',{minimumFractionDigits:2}):'');const [rate,setRate]=useState(initial?.payment_rule?.delivery_fee?initial.payment_rule.delivery_fee.toLocaleString('pt-BR',{minimumFractionDigits:2}):'');const [threshold,setThreshold]=useState(initial?.payment_rule?.threshold?.toString()||'');const [extra,setExtra]=useState(initial?.payment_rule?.extra_fee?initial.payment_rule.extra_fee.toLocaleString('pt-BR',{minimumFractionDigits:2}):'');const [redeliveryFee,setRedeliveryFee]=useState(initial?.payment_rule?.redelivery_fee?initial.payment_rule.redelivery_fee.toLocaleString('pt-BR',{minimumFractionDigits:2}):'');
-  useEffect(()=>{if(!initial)return;setIfoodMode(initial.ifood_confirmation_mode || 'store');setMessageDetailMode(initial.message_detail_mode === 'guided' ? 'guided' : 'compact');setInternalOwner(initial.internal_owner_verified===true);setSettlementRequired(initial.settlement_required!==false);setName(initial.name);setType(initial.type||'fixo');setActive(initial.active);setAvatar(initial.avatar||'bike-sky');setRuleType(initial.payment_rule?.type||'');setFixed(initial.payment_rule?.fixed_amount?initial.payment_rule.fixed_amount.toLocaleString('pt-BR',{minimumFractionDigits:2}):'');setRate(initial.payment_rule?.delivery_fee?initial.payment_rule.delivery_fee.toLocaleString('pt-BR',{minimumFractionDigits:2}):'');setThreshold(initial.payment_rule?.threshold?.toString()||'');setExtra(initial.payment_rule?.extra_fee?initial.payment_rule.extra_fee.toLocaleString('pt-BR',{minimumFractionDigits:2}):'');setRedeliveryFee(initial.payment_rule?.redelivery_fee?initial.payment_rule.redelivery_fee.toLocaleString('pt-BR',{minimumFractionDigits:2}):'');},[initial]);
+  const session=useEntityFormSession({fallback:initial?`/motoboys/details?id=${encodeURIComponent(initial.id)}`:'/motoboys',busy,label:'Cadastro de entregador não salvo',record:initial,values:[internalOwner,settlementRequired,ifoodMode,messageDetailMode,name,type,active,avatar,ruleType,fixed,rate,threshold,extra,redeliveryFee]});
   const buildRule = (): MotoboyPaymentRule | undefined => {
     if (!ruleType) return undefined;
     const redelivery = redeliveryFee.trim() ? {redelivery_fee:moneyNumber(redeliveryFee)} : {};
@@ -47,7 +48,7 @@ export function MotoboyForm({initial,busy,submitLabel,onSubmit}:Props){
       ...redelivery,
     };
   };
-  return <form onSubmit={async event=>{event.preventDefault();await onSubmit({name:name.trim(),active,type,avatar,payment_rule:buildRule(),ifood_confirmation_mode:ifoodMode,message_detail_mode:messageDetailMode,internal_owner_verified:internalOwner,settlement_required:settlementRequired});}} className="flex flex-col gap-5 pb-10">
+  return <form data-dfl-unsaved-form={session.guard.dirty?'true':undefined} onSubmit={async event=>{event.preventDefault();if(!session.tryBegin())return;try{await onSubmit({name:name.trim(),active,type,avatar,payment_rule:buildRule(),ifood_confirmation_mode:ifoodMode,message_detail_mode:messageDetailMode,internal_owner_verified:internalOwner,settlement_required:settlementRequired});}finally{session.end();}}} className="flex flex-col gap-5 pb-10">{session.guard.dialog}{session.conflict&&<p role="alert" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">Cadastro alterado durante a edição. Seus dados digitados estão preservados; reabra a ficha antes de salvar.</p>}
     <label className="flex flex-col gap-2"><span className="flex items-center gap-2 text-xs font-bold text-zinc-400"><UserRound size={14}/>Nome do entregador</span><input value={name} onChange={event=>setName(event.target.value)} placeholder="Ex: Bruno" required className="field"/></label>
     <ProfileAvatarPicker value={avatar} onChange={setAvatar} fallbackIcon="bike" fallbackTone="sky"/>
     <div className="grid grid-cols-2 gap-2 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-1"><button type="button" onClick={()=>setType('fixo')} className={`h-12 rounded-xl text-sm font-bold ${type==='fixo'?'bg-sky-500 text-zinc-950':'text-zinc-500'}`}>Fixo</button><button type="button" onClick={()=>setType('avulso')} className={`h-12 rounded-xl text-sm font-bold ${type==='avulso'?'bg-amber-500 text-zinc-950':'text-zinc-500'}`}>Avulso</button></div>
