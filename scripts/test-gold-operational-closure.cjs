@@ -10,3 +10,6 @@ assert.ok(db.includes('customerRef?transaction.get(customerRef):Promise.resolve(
 assert.ok(db.includes("assertRemoteDeliveryTransition(deliveryToUpdate, remoteDelivery, dataWithTimestamp, remoteRoute, needsRoute)")&&db.includes('if(linkedContactPatch)'));
 for(const p of ['app/mais/page.tsx','app/loja/page.tsx','components/home/OperationalCommandCenter.tsx','components/operation/OperationalNotifications.tsx','components/layout/Header.tsx','app/page.tsx','store/useAppStore.ts','components/home/DeliveryCard.tsx']){const ast=ts.createSourceFile(p,read(p),ts.ScriptTarget.Latest,true,p.endsWith('.tsx')?ts.ScriptKind.TSX:ts.ScriptKind.TS);assert.equal(ast.parseDiagnostics.length,0,p);}
 console.log('GOLD operational closure: unique destinations, alert badge projection, Home summary, preserved critical delivery guard and optional customer projection.');
+
+assert.ok(db.includes('conflictSnapshot.delivery=remoteDelivery')&&db.includes('syncOwnerStillCurrent(state.user?.uid,get().user?.uid)'),'strict guard recovers only already-read conflicting record for current account');
+assert.ok(center.includes("'ifood-code':missingCodeDeliveries")&&center.includes('routeIfoodCodeProgress(codeDeliveries,openRouteIds)'),'iFood progress and detail queue share population');

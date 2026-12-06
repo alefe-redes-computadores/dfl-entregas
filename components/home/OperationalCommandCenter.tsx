@@ -91,18 +91,13 @@ export function useOperationalActionProjection(routes:Route[],deliveries:Deliver
   // sua correção, os demais continuam na fila, sem ação fantasma.
   const deliveryActionHref = (item?: Delivery) =>
     item?.id ? `/entregas/editar?id=${encodeURIComponent(item.id)}` : '/entregas';
-  const firstMissingIfoodCode = pending.find((item) =>
-    item.origin === 'ifood' && Boolean(item.route_id) &&
-    !selfConfirmRouteIds.has(String(item.route_id || '')) &&
-    !String(item.confirmation_code || '').replace(/\D/g, '').match(/^\d{4}$/));
-
-  const openRouteIds = new Set(openRoutes.map((route) => route.id));
-  const routeCodes = useMemo(() => {
-    const original = routeIfoodCodeProgress(deliveries, openRouteIds);
-    if (!selfConfirmRouteIds.size) return original;
-    return routeIfoodCodeProgress(deliveries.filter(item =>
-      !item.route_id || !selfConfirmRouteIds.has(item.route_id)), openRouteIds);
-  }, [deliveries, routes, selfConfirmRouteIds]);
+  const openRouteIds = useMemo(()=>new Set(openRoutes.map(route=>route.id)),[openRoutes]);
+  // The progress and detail queue share one population (including completed
+  // orders on an open route which still need a code; never canceled orders).
+  const codeDeliveries=useMemo(()=>deliveries.filter(d=>d.origin==='ifood'&&d.route_id&&openRouteIds.has(d.route_id)&&!isCancelledSiteDelivery(d)&&!d.operational_dismissed_at&&!selfConfirmRouteIds.has(d.route_id)),[deliveries,openRouteIds,selfConfirmRouteIds]);
+  const missingCodeDeliveries=useMemo(()=>codeDeliveries.filter(item=>!String(item.confirmation_code||'').replace(/\D/g,'').match(/^\d{4}$/)),[codeDeliveries]);
+  const firstMissingIfoodCode=missingCodeDeliveries[0];
+  const routeCodes=useMemo(()=>routeIfoodCodeProgress(codeDeliveries,openRouteIds),[codeDeliveries,openRouteIds]);
 
   const externalPending = confirmationBacklog.filter(
     (item) => (item.status || 'pending') === 'pending' && (!item.route_id || !selfConfirmRouteIds.has(item.route_id)),
@@ -272,10 +267,7 @@ export function useOperationalActionProjection(routes:Route[],deliveries:Deliver
     'location': addressOnly,
     'notice-consent': missingNoticeConsent,
     'pix-review':pendingPix,
-    'ifood-code': pending.filter((item) =>
-      item.origin === 'ifood' && Boolean(item.route_id) &&
-      !selfConfirmRouteIds.has(String(item.route_id || '')) &&
-      !String(item.confirmation_code || '').replace(/\D/g, '').match(/^\d{4}$/)),
+    'ifood-code':missingCodeDeliveries,
   };
   const visibleActionRows = rows
     .filter((item) => item.count > 0)
@@ -302,7 +294,7 @@ export function OperationalCommandCenterView({routes,deliveries,projection,alert
 
   if(summaryOnly&&!alertsOnly){
     const hasOperation=openRoutes.length>0||pending.length>0||settlementTasks.length>0||siteInbox.total>0;
-    return <section aria-label="Prontidão e dinheiro nas rotas" className="space-y-2.5">{hasOperation&&<><OperationReadiness routes={routes} deliveries={deliveries} pendingSettlements={settlementTasks.length} pendingSiteOrders={siteInbox.total}/><RouteCashPulse routes={cashPulseRoutes} deliveries={deliveries}/></>}<button type="button" onClick={()=>window.dispatchEvent(new Event('dfl:open-operational-alerts'))} className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-sky-500/15 bg-sky-500/[.035] px-3 text-left text-[11px] font-bold text-sky-200"><ShieldAlert size={16}/><span className="min-w-0 flex-1">Pendências e lembretes na Central de alertas</span><ChevronRight size={14}/></button></section>;
+    return <section aria-label="Prontidão e dinheiro nas rotas" className="space-y-2.5">{hasOperation&&<><OperationReadiness routes={routes} deliveries={deliveries} pendingSettlements={settlementTasks.length} pendingSiteOrders={siteInbox.total} summaryOnly/><RouteCashPulse routes={cashPulseRoutes} deliveries={deliveries}/></>}{!hasOperation&&visibleActionRows.length>0&&<button type="button" onClick={()=>window.dispatchEvent(new Event('dfl:open-operational-alerts'))} className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-sky-500/15 bg-sky-500/[.035] px-3 text-left text-[11px] font-bold text-sky-200"><ShieldAlert size={16}/><span className="min-w-0 flex-1">Pendências e lembretes na Central de alertas</span><ChevronRight size={14}/></button>}</section>;
   }
   if (visibleRows.length === 0) {
     if(alertsOnly)return <p className="rounded-xl border border-emerald-500/20 p-4 text-sm text-emerald-300">Nenhuma pendência operacional identificada neste recorte.</p>;

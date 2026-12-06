@@ -8,9 +8,9 @@ import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { isDeliveryFulfillment } from '@/lib/delivery-mode';
 import { isFutureScheduledDelivery } from '@/lib/scheduled-delivery';
 
-interface Props { routes: Route[]; deliveries: Delivery[]; pendingSettlements: number; pendingSiteOrders: number; }
+interface Props { routes: Route[]; deliveries: Delivery[]; pendingSettlements: number; pendingSiteOrders: number; summaryOnly?:boolean; }
 
-export function OperationReadiness({ routes, deliveries, pendingSettlements, pendingSiteOrders }: Props) {
+export function OperationReadiness({ routes, deliveries, pendingSettlements, pendingSiteOrders, summaryOnly=false }: Props) {
   const router = useRouter();
   const [expanded, setExpanded] = useState(false);
   const active = deliveries.filter((delivery) =>
@@ -31,7 +31,7 @@ export function OperationReadiness({ routes, deliveries, pendingSettlements, pen
   const critical = issues.filter((item) => item.key !== 'settle').length;
   return (
     <section className="mb-2 rounded-[20px] border border-zinc-800 bg-zinc-900/65 p-3" aria-label="Prontidão da operação">
-      <button type="button" onClick={() => setExpanded((value) => !value)} aria-expanded={expanded}
+      <button type="button" onClick={() => summaryOnly?window.dispatchEvent(new Event('dfl:open-operational-alerts')):setExpanded((value) => !value)} aria-expanded={summaryOnly?undefined:expanded} aria-label={summaryOnly?'Ver pendências da operação':undefined}
         className="flex min-h-12 w-full items-center gap-3 text-left">
         <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${critical ? 'bg-amber-500/10 text-amber-400' : 'bg-emerald-500/10 text-emerald-400'}`}>
           {critical ? <ClipboardCheck size={19}/> : <ShieldCheck size={19}/>}
@@ -45,9 +45,9 @@ export function OperationReadiness({ routes, deliveries, pendingSettlements, pen
         <span className={`rounded-full px-2 py-1 text-[10px] font-bold ${critical ? 'bg-amber-500/10 text-amber-300' : 'bg-emerald-500/10 text-emerald-300'}`}>
           {critical ? `${critical} atenção` : 'Sem alerta crítico'}
         </span>
-        <ChevronDown size={16} className={`shrink-0 text-zinc-400 transition-transform ${expanded ? 'rotate-180' : ''}`}/>
+        {summaryOnly?<ChevronRight size={16} className="shrink-0 text-sky-300"/>:<ChevronDown size={16} className={`shrink-0 text-zinc-400 transition-transform ${expanded ? 'rotate-180' : ''}`}/>}
       </button>
-      {expanded && <div className="mt-2 space-y-1.5 border-t border-zinc-800 pt-3">
+      {!summaryOnly&&expanded && <div className="mt-2 space-y-1.5 border-t border-zinc-800 pt-3">
         {issues.length ? issues.map((item) => <button key={item.key} type="button" onClick={() => router.push(item.href)}
           className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-zinc-800/80 bg-zinc-950/45 px-3 text-left text-[11px] text-zinc-300">
           <AlertTriangle size={14} className="shrink-0 text-amber-400"/>

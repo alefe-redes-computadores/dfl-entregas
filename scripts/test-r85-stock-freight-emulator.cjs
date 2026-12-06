@@ -46,6 +46,41 @@ async function main(){
   await assert.rejects(()=>guarded.guardedEntityUpdate(db,'customers','gold-revision-test',{name:'C'},now),/alterado/);
   await assertFails(guarded.guardedEntityUpdate(outsider,'customers','gold-revision-test',{name:'D'},finalRevision.updated_at));
   console.log('GOLD guarded edit: real Firestore race, stale rejection and owner rules passed.');
+  // Exercise the EXACT transaction closure in the store, not a reimplemented mock.
+  const begin=store.indexOf('const commitCritical = () => runTransaction(db, async (transaction) => {',store.indexOf('updateDelivery: async'));
+  const endMarker='}).then(applied=>{customerProjectionApplied=applied;});';
+  const end=store.indexOf(endMarker,begin)+endMarker.length;
+  assert(begin>=0&&end>begin,'critical delivery transaction extracted');
+  const criticalSource=store.slice(begin,end);
+  const critical=load('export async function run(input){const {db,id,nextRouteId,routeChanged,isCompleting,isReopening,isReturning,deliveryToUpdate,pixRecord,linkedContactPatch,updatedCustomerData,customer,dataWithTimestamp,safeData}=input;let criticalRemoteStartedAt=0,customerProjectionApplied=true;const conflictSnapshot={};'+criticalSource+';await commitCritical();return customerProjectionApplied;}',{},{
+    ...firestore,...guards,isDeliveryFulfillment:()=>true,isCancelledSiteDelivery:d=>d.site_order_status==='cancelado',sanitizeForFirebase,
+    runTransaction:(database,fn)=>firestore.runTransaction(database,tx=>fn({get:ref=>tx.get(ref),set:(ref,data)=>tx.set(ref,sanitizeForFirebase(data)),update:(ref,data)=>tx.update(ref,sanitizeForFirebase(data))}))
+  }).run;
+  const routeId='gold-completion-route',customerId='gold-deleted-customer',deliveryId='gold-completion-order';
+  const route={id:routeId,status:'aberta',started_at:now,updated_at:now};
+  const original={id:deliveryId,route_id:routeId,customer_id:customerId,completed:false,updated_at:now,source_system:'dfl_site'};
+  const patch={completed:true,completed_at:now,updated_at:guarded.nextEntityRevision(now),site_completion_sync_pending:true,operational_completion_source:'dfl_entregas'};
+  const input={db,id:deliveryId,nextRouteId:routeId,routeChanged:false,isCompleting:true,isReopening:false,isReturning:false,deliveryToUpdate:original,pixRecord:null,linkedContactPatch:null,updatedCustomerData:{orderCount:1,totalSpent:56,updated_at:now},customer:{id:customerId},dataWithTimestamp:patch,safeData:patch};
+  await firestore.setDoc(firestore.doc(db,'routes',routeId),route);
+  await firestore.setDoc(firestore.doc(db,'deliveries',deliveryId),original);
+  assert.equal(await critical(input),false,'missing derived customer projection cannot block confirmed delivery');
+  assert.equal((await firestore.getDocFromServer(firestore.doc(db,'deliveries',deliveryId))).data().completed,true);
+  assert.equal((await firestore.getDocFromServer(firestore.doc(db,'customers',customerId))).exists(),false,'do not recreate customer');
+  await firestore.setDoc(firestore.doc(db,'deliveries',deliveryId),original);
+  await assert.rejects(()=>critical({...input,linkedContactPatch:{id:customerId,expected:{},next:{phone:'34999990000'}}}),/Contato atualizado/);
+  assert.equal((await firestore.getDocFromServer(firestore.doc(db,'deliveries',deliveryId))).data().completed,false);
+  await firestore.setDoc(firestore.doc(db,'customers',customerId),{id:customerId,name:'Cliente fictício',updated_at:now});
+  await firestore.updateDoc(firestore.doc(db,'deliveries',deliveryId),{updated_at:guarded.nextEntityRevision(now)});
+  await assert.rejects(()=>critical(input),/outro aparelho/);
+  assert.equal((await firestore.getDocFromServer(firestore.doc(db,'deliveries',deliveryId))).data().completed,false);
+  await firestore.setDoc(firestore.doc(db,'deliveries',deliveryId),original);
+  await firestore.updateDoc(firestore.doc(db,'routes',routeId),{status:'fechada'});
+  await assert.rejects(()=>critical(input),/rota/);
+  await firestore.setDoc(firestore.doc(db,'routes',routeId),route);
+  await assertFails(critical({...input,db:outsider}));
+  assert.equal(await critical(input),true,'existing customer summary still commits atomically');
+  assert.equal((await firestore.getDocFromServer(firestore.doc(db,'customers',customerId))).data().orderCount,1);
+  console.log('GOLD completion: missing linked customer, strict contact patch, stale revision, closed route, owner permission and valid atomic customer summary passed.');
   // Exercise the real owner-profile store against owner-only emulator rules.
   const profilePolicy=load(fs.readFileSync('lib/operation/owner-profile.ts','utf8'),{},{URL});
   const profileStore=database=>load(fs.readFileSync('store/useOwnerProfile.ts','utf8'),{
