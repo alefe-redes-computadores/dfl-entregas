@@ -1,5 +1,6 @@
 // app/estoque/page.tsx
 'use client';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { StockOpeningReview } from '@/components/stock/StockOpeningReview';
 
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
@@ -138,7 +139,7 @@ export default function StockPage() {
   const reviewIds=useMemo(()=>JSON.stringify(reviewOrder.map(item=>item.id)),[reviewOrder]);
   const money=(value:number)=>value.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
   return <div className="dfl-page">
-    <header className="flex items-center justify-between"><div className="flex items-center gap-3"><button onClick={leaveStock} className="grid h-12 w-12 place-items-center rounded-full border border-zinc-800 bg-zinc-900 text-zinc-400"><ChevronLeft size={21}/></button><div><p className="text-[10px] font-black uppercase tracking-[.2em] text-emerald-400">Controle físico</p><h1 className="font-heading text-2xl font-black text-zinc-100">Estoque</h1></div></div></header>
+    <PageHeader title="Estoque" eyebrow="Controle físico" to="/loja" onBack={leaveStock}/>
     <section className="sticky top-[calc(var(--dfl-safe-top)+8px)] z-30 rounded-[20px] border border-zinc-800 bg-zinc-950/95 p-2 shadow-xl backdrop-blur-xl"><div className="flex gap-2"><div className="relative min-w-0 flex-1"><Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-600" size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} aria-label="Pesquisar produtos e categorias do estoque" placeholder="Buscar produto ou categoria" className="h-12 w-full rounded-xl border border-zinc-800 bg-zinc-900 pl-10 pr-10 text-sm text-zinc-100 outline-none focus:border-emerald-500/60"/>{query&&<button aria-label="Limpar busca" onClick={()=>setQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500"><X size={16}/></button>}</div><button type="button" aria-label="Filtrar estoque" aria-expanded={filterOpen} aria-pressed={filtering} onClick={()=>setFilterOpen(v=>!v)} className={`grid h-12 w-12 place-items-center rounded-xl border ${filtering?'border-emerald-500/35 bg-emerald-500/10 text-emerald-400':'border-zinc-800 bg-zinc-900 text-zinc-500'}`}><SlidersHorizontal size={17}/></button></div>{query&&<p className="px-1 pt-2 text-[11px] font-bold text-zinc-500">{query!==deferredQuery?'Buscando…':`${visible.length} resultado${visible.length===1?'':'s'}`} · painéis ocultos durante a busca</p>}</section>
     {filterOpen&&<section aria-label="Filtros do estoque" className="space-y-3 rounded-2xl border border-emerald-500/25 bg-zinc-900 p-3">
       <p className="text-xs font-black text-zinc-100">Situação física</p>

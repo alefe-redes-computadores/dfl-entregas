@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
 import { operationalBackTarget, requestOperationalLeave } from '@/lib/native/navigation';
@@ -9,9 +10,13 @@ interface PageHeaderProps {
   subtitle?: string;
   to: string;
   onBack?: () => void;
+  action?: ReactNode;
+  eyebrow?: string;
+  tone?: 'emerald'|'sky'|'amber'|'rose'|'violet';
+  backLabel?:string;
 }
 
-export function PageHeader({ title, subtitle, to, onBack }: PageHeaderProps) {
+export function PageHeader({ title, subtitle, to, onBack, action, eyebrow, tone='emerald',backLabel='Voltar' }: PageHeaderProps) {
   const router = useRouter();
 
   return (
@@ -20,12 +25,13 @@ export function PageHeader({ title, subtitle, to, onBack }: PageHeaderProps) {
         type="button"
         onClick={() => onBack ? onBack() : requestOperationalLeave(()=>router.replace(operationalBackTarget(window.location.pathname, window.location.search) || to))}
         className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-zinc-800 bg-zinc-900 text-zinc-300 transition active:scale-95"
-        aria-label="Voltar"
+        aria-label={backLabel}
       >
         <ChevronLeft size={22} />
       </button>
 
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
+        {eyebrow&&<p className={`mb-0.5 text-[10px] font-bold uppercase tracking-[.15em] ${{emerald:"text-emerald-400",sky:"text-sky-300",amber:"text-amber-400",rose:"text-rose-400",violet:"text-violet-300"}[tone]}`}>{eyebrow}</p>}
         <h1 className="truncate font-heading text-lg font-bold leading-tight text-zinc-50">
           {title}
         </h1>
@@ -33,6 +39,7 @@ export function PageHeader({ title, subtitle, to, onBack }: PageHeaderProps) {
           <p className="mt-0.5 break-words text-xs text-zinc-400">{subtitle}</p>
         )}
       </div>
+      {action&&<div className="shrink-0">{action}</div>}
     </div>
   );
 }

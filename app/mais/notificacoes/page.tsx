@@ -1,4 +1,5 @@
 'use client';
+import { PageHeader } from '@/components/layout/PageHeader';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -337,27 +338,7 @@ export default function NotificationSettingsPage() {
 
   return (
     <div className="pb-28">
-      <header className="mb-5 flex items-center gap-3">
-        <button
-          type="button"
-          onClick={() => router.replace('/mais')}
-          className="grid h-11 w-11 place-items-center rounded-2xl border border-zinc-800 bg-zinc-900 text-zinc-300"
-          aria-label="Voltar"
-        >
-          <ChevronLeft size={20} />
-        </button>
-        <div className="min-w-0">
-          <p className="text-[10px] font-black uppercase tracking-[.16em] text-emerald-400">
-            Preferências
-          </p>
-          <h1 className="font-heading text-xl font-black text-zinc-50">
-            Notificações
-          </h1>
-          <p className="text-[10px] text-zinc-500">
-            Escolha o que realmente merece interromper você.
-          </p>
-        </div>
-      </header>
+      <PageHeader title="Notificações" eyebrow="Preferências" subtitle="Escolha o que realmente merece interromper você." to="/mais" onBack={()=>router.replace('/mais')}/>
 
       <p className="mb-3 rounded-xl border border-zinc-800 bg-zinc-900/35 px-3 py-2.5 text-[11px] leading-relaxed text-zinc-400">As categorias abaixo já controlam avisos reais. O Android exige autorização explícita. Lembretes de turno/estoque são agendados localmente; ações diretas na notificação ainda não estão disponíveis.</p>
       <div className="mb-3 rounded-2xl border border-zinc-800 bg-zinc-900/30 p-3">

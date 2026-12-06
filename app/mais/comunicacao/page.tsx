@@ -1,4 +1,5 @@
 'use client';
+import { PageHeader } from '@/components/layout/PageHeader';
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -35,10 +36,7 @@ export default function Comunicacao360Page(){
   const allowed=isSuperadminUid(owner?.uid);
   if(!allowed) return <div className="dfl-page mx-auto max-w-3xl"><div role="alert" className="rounded-[22px] border border-amber-500/25 bg-amber-500/[.05] p-5"><LockKeyhole size={21} className="text-amber-400"/><h1 className="mt-3 font-heading text-lg font-black">Comunicação protegida</h1><p className="mt-2 text-xs leading-relaxed text-zinc-400">A central é exclusiva do proprietário. Nenhuma consulta ou emissão de acesso foi iniciada.</p><button type="button" onClick={()=>router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/mais',{scroll:false})} className="mt-4 min-h-11 rounded-xl border border-zinc-700 px-4 text-xs font-bold">Voltar para Mais</button></div></div>;
   return <div className="dfl-page mx-auto max-w-3xl gap-4">
-    <header className="flex items-start gap-3 px-1 pt-1">
-      <button type="button" onClick={()=>router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/mais',{scroll:false})} aria-label="Voltar para Mais" className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-zinc-800 bg-zinc-900 text-zinc-300"><ArrowLeft size={18}/></button>
-      <div className="min-w-0 flex-1"><p className="text-[10px] font-black uppercase tracking-[.16em] text-emerald-400">Gestão de comunicação</p><h1 className="font-heading text-2xl font-black text-zinc-50">Comunicação e avisos</h1><p className="mt-1 text-xs leading-relaxed text-zinc-400">Mensagens, acompanhamento privado e materiais reunidos em um só lugar.</p></div>
-    </header>
+    <PageHeader title="Comunicação e avisos" eyebrow="Gestão de comunicação" subtitle="Mensagens, acompanhamento privado e materiais reunidos em um só lugar." to="/mais" backLabel="Voltar para Mais" onBack={()=>router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/mais',{scroll:false})}/>
     <nav aria-label="Áreas de comunicação e avisos" className="grid grid-cols-4 gap-1.5 rounded-[19px] border border-zinc-800 bg-zinc-900/65 p-1.5">
       {sections.map(item=>{const Icon=item.icon;return <button key={item.id} type="button" aria-current={section===item.id?'page':undefined} aria-pressed={section===item.id} onClick={()=>setSection(item.id)} className={`flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-[14px] px-1 py-2 text-center transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400 ${section===item.id?'border border-emerald-500/30 bg-emerald-500/10 text-emerald-200':'border border-transparent text-zinc-400 active:bg-zinc-800'}`}><Icon size={17}/><span className="text-[10px] font-bold leading-tight">{item.label}</span></button>})}
     </nav>

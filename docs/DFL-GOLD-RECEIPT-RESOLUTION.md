@@ -83,3 +83,6 @@
 ]
 - Alteração conservadora: contraste de subtítulos e legibilidade de microtextos. Não equivale a homologação visual integral; ainda faltam revisão de componentes e jornadas reais das demais páginas.
 - HOLD MERGE até gates completos.
+
+## Checkpoint 2 — consistência de navegação e comprovante
+Cabeçalho compartilhado com título, subtítulo, cor semântica, ação e retorno preservado em Clientes, Estoque, Compras, Despesas, Preferências, Comunicação, Notificações e Relatórios. Clientes apresenta o título antes do atalho de inteligência. Fornecedores, Equipe e Motoboys já usam PageHeader. Compartilhamento Android oferece arquivo único por vez, texto único copiável, paginação limitada a 4096 px; consulta direta do pedido resolve cache de ACK antigo. Sem aprovação física implícita.

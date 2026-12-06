@@ -1,4 +1,5 @@
 'use client';
+import { PageHeader } from '@/components/layout/PageHeader';
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
@@ -92,10 +93,7 @@ export default function Preferencias360() {
   ]), []);
 
   return <main className="dfl-page mx-auto max-w-3xl gap-4 animate-in fade-in duration-300">
-    <header className="flex items-center gap-3 px-1 pt-1">
-      <button type="button" onClick={() => router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/mais',{scroll:false})} aria-label="Voltar para Mais" className="grid h-11 w-11 shrink-0 place-items-center rounded-[15px] border border-zinc-800 bg-zinc-900/60 text-zinc-200 active:bg-zinc-800"><ArrowLeft size={18}/></button>
-      <div className="min-w-0 flex-1"><p className="text-[11px] font-black uppercase tracking-[.18em] text-emerald-300">Seu jeito de operar</p><h1 className="mt-0.5 font-heading text-[21px] font-black text-zinc-50">Preferências</h1><p className="mt-0.5 text-[11px] text-zinc-400">Ajustes claros. Uma escolha de cada vez.</p></div>
-    </header>
+    <PageHeader title="Preferências" eyebrow="Seu jeito de operar" subtitle="Ajustes claros. Uma escolha de cada vez." to="/mais" backLabel="Voltar para Mais" onBack={()=>router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/mais',{scroll:false})}/>
 
     <section aria-label="Regras em vigor" data-dfl-r79-rules="active" className="rounded-[20px] border border-emerald-500/20 bg-gradient-to-br from-emerald-500/[.07] to-zinc-900/45 p-3.5">
       <div className="mb-2 flex items-center gap-2"><ShieldCheck size={16} className="text-emerald-300"/><h2 className="text-[12px] font-black text-zinc-100">Regras em vigor</h2></div>

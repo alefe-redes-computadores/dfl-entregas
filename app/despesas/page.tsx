@@ -1,4 +1,5 @@
 'use client';
+import { PageHeader } from '@/components/layout/PageHeader';
 
 import { useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -348,39 +349,7 @@ export default function ExpensesPage() {
 
   return (
     <div className="dfl-page">
-      <header className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <button
-            type="button"
-            onClick={() => router.replace('/loja')}
-            className="dfl-icon-button"
-            aria-label="Voltar para Minha Loja"
-          >
-            <ChevronLeft size={20} />
-          </button>
-
-          <div className="min-w-0">
-            <p className="text-[10px] font-black uppercase tracking-[.18em] text-rose-400">
-              Custos da operação
-            </p>
-            <h1 className="font-heading text-xl font-black text-zinc-100">
-              Despesas
-            </h1>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={exportPdf}
-            className="dfl-icon-button"
-            aria-label="Exportar despesas em PDF"
-          >
-            <FileDown size={18} />
-          </button>
-
-        </div>
-      </header>
+      <PageHeader title="Despesas" eyebrow="Custos da operação" tone="rose" to="/loja" backLabel="Voltar para Minha Loja" onBack={()=>router.replace('/loja')} action={<button type="button" onClick={exportPdf} className="dfl-icon-button" aria-label="Exportar despesas em PDF"><FileDown size={18}/></button>}/>
 
       <button type="button" onClick={()=>router.push('/despesas/novo')} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-rose-500 text-sm font-black text-white active:scale-[.98]"><Plus size={18}/>Nova despesa</button>
       <section className="flex items-center justify-between rounded-[20px] border border-zinc-800/80 bg-zinc-900/45 p-2">

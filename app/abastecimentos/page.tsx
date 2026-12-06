@@ -1,5 +1,6 @@
 // app/abastecimentos/page.tsx
 'use client';
+import { PageHeader } from '@/components/layout/PageHeader';
 
 import { useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -180,33 +181,7 @@ export default function StockSuppliesPage() {
 
   return (
     <div className="dfl-page">
-      <header className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => router.replace('/loja')}
-            className="dfl-icon-button h-11 w-11"
-          >
-            <ChevronLeft size={21} />
-          </button>
-          <div>
-            <p className="text-[10px] font-black uppercase tracking-[.2em] text-amber-400">
-              Histórico de aquisição
-            </p>
-            <h1 className="font-heading text-xl font-black text-zinc-100">
-              Compras
-            </h1>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => router.push('/estoque')}
-          className="flex h-11 items-center gap-2 rounded-2xl border border-emerald-500/20 bg-emerald-500/[.06] px-3 text-xs font-black text-emerald-400 active:scale-95"
-        >
-          <Boxes size={16} />
-          Estoque
-        </button>
-      </header>
+      <PageHeader title="Compras" eyebrow="Histórico de aquisição" tone="amber" to="/loja" onBack={()=>router.replace('/loja')} action={<button type="button" onClick={()=>router.push('/estoque')} className="flex min-h-11 items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[.06] px-3 text-xs font-bold text-emerald-300"><Boxes size={16}/>Estoque</button>}/>
 
       <section className="flex items-center justify-between rounded-[20px] border border-zinc-800 bg-zinc-900/50 px-3 py-2">
         <button
