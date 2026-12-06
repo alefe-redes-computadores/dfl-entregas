@@ -1,5 +1,6 @@
 // app/entregas/page.tsx
 'use client';
+import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
 import {CreateAction} from '@/components/layout/CreateAction';
 import {DeliveryOriginBadge} from '@/components/deliveries/DeliveryOriginBadge';
 import {deliveryChannel} from '@/lib/delivery-presentation';
@@ -43,7 +44,7 @@ import { operationalBackTarget, withOperationalReturnTo } from '@/lib/native/nav
 import { OPERATION_BATCH, OPERATION_FIRST_BATCH, nextProgressiveCount, progressiveCount } from '@/lib/operation/progressiveWindow';
 
 type StatusFilter = 'todas' | 'pendentes' | 'concluidas' | 'incompletas' | 'canceladas';
-type OriginFilter = 'todas' | 'ifood' | 'food99' | 'keeta' | 'loja';
+type OriginFilter = 'todas' | 'ifood' | 'food99' | 'keeta' | 'loja' | 'site';
 type FulfillmentFilter = 'todas' | FulfillmentMode;
 
 const normalize = (value: unknown) =>
@@ -158,7 +159,7 @@ export default function DeliveriesPage() {
         // Os casos "incompletas" ainda usam a validação completa abaixo.
         .filter((delivery) => {
           if (paymentPending && (isCancelledSiteDelivery(delivery) || deriveDeliveryPaymentState(delivery) === 'paid')) return false;
-          if (origin !== 'todas' && delivery.origin !== origin) return false;
+          if (origin !== 'todas' && deliveryChannel(delivery) !== (origin==='loja'?'store':origin)) return false;
           if (fulfillment !== 'todas' && getFulfillmentMode(delivery) !== fulfillment) return false;
           if (status === 'concluidas') return delivery.completed === true;
           if (status === 'pendentes') return !delivery.completed && !isCancelledSiteDelivery(delivery);
@@ -400,7 +401,7 @@ export default function DeliveriesPage() {
         </div>
 
         {advancedFiltersOpen && (
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/35 p-3">
+          <FilterSheet title="Filtrar pedidos" onClose={()=>setAdvancedFiltersOpen(false)}>
             <div className="grid grid-cols-2 gap-2">
               <button
                 onClick={() =>
@@ -434,11 +435,12 @@ export default function DeliveriesPage() {
             <p className="mb-2 mt-3 text-[8px] font-black uppercase tracking-wider text-zinc-600">
               Modalidade
             </p>
-            <div className="grid grid-cols-4 gap-1.5">
+            <div className="grid grid-cols-2 gap-2">
               {(
                 [
                   ['todas', 'Todos'],
-                  ['delivery', 'Entrega'],
+                  ['delivery', 'Entrega DFL'],
+                  ['external_delivery','Parceira'],
                   ['pickup', 'Retirada'],
                   ['counter', 'Balcão'],
                 ] as const
@@ -462,9 +464,9 @@ export default function DeliveriesPage() {
             <p className="mb-2 mt-3 text-[8px] font-black uppercase tracking-wider text-zinc-600">
               Origem
             </p>
-            <div className="grid grid-cols-5 gap-1.5">
+            <div className="grid grid-cols-3 gap-2">
               {(
-                ['todas', 'ifood', 'food99', 'keeta', 'loja'] as OriginFilter[]
+                ['todas', 'ifood', 'food99', 'keeta', 'loja', 'site'] as OriginFilter[]
               ).map((value) => (
                 <button
                   key={value}
@@ -485,11 +487,12 @@ export default function DeliveriesPage() {
                         ? '99Food'
                       : value === 'keeta'
                         ? 'Keeta'
-                      : 'Loja'}
+                      : value==='site'?'SITE':'LOJA'}
                 </button>
               ))}
             </div>
-          </div>
+            <button type="button" onClick={()=>setAdvancedFiltersOpen(false)} className="min-h-12 w-full rounded-xl bg-amber-400 text-xs font-black text-zinc-950">Aplicar filtros</button>
+          </FilterSheet>
         )}
       </section>
 

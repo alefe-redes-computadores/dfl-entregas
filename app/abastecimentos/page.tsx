@@ -1,5 +1,6 @@
 // app/abastecimentos/page.tsx
 'use client';
+import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
 import {CreateAction} from '@/components/layout/CreateAction';
 import { PageHeader } from '@/components/layout/PageHeader';
 
@@ -296,19 +297,7 @@ export default function StockSuppliesPage() {
       </div>
 
       {filtersOpen && (
-        <div
-          className="fixed inset-0 z-[120] flex items-end bg-black/75 p-3 backdrop-blur-sm"
-          onMouseDown={(event) => { if (event.target === event.currentTarget) setFiltersOpen(false); }}
-        >
-          <section className="dfl-bottom-sheet mx-auto w-full max-w-md p-5 pb-7">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-[11px] font-black uppercase tracking-[.16em] text-amber-400">Compras</p>
-                <h2 className="mt-1 font-heading text-lg font-black text-zinc-100">Filtrar histórico</h2>
-              </div>
-              <button onClick={() => setFiltersOpen(false)} className="dfl-icon-button"><X size={17} /></button>
-            </div>
-
+        <FilterSheet title="Filtrar compras" onClose={()=>setFiltersOpen(false)}>
             <PurchaseFilter label="Situação" value={status} setValue={(value)=>setStatus(value as StockSupplyStatus | 'todos')} options={[
               ['todos','Todas'],['solicitado','Solicitado'],['em_compra','Em compra'],['recebido','Recebido'],['conferido','Conferido']
             ]} />
@@ -319,8 +308,7 @@ export default function StockSuppliesPage() {
               <button type="button" onClick={() => { setStatus('todos'); setBuyer('todos'); setSupplierFilter('todos'); }} className="h-12 rounded-xl border border-zinc-800 text-xs font-black text-zinc-500">Limpar</button>
               <button type="button" onClick={() => {setFiltersOpen(false);setExpandedDays({});scrollResults();}} className="h-12 rounded-xl bg-amber-500 text-xs font-black text-zinc-950">Aplicar</button>
             </div>
-          </section>
-        </div>
+        </FilterSheet>
       )}
 
       <section ref={resultsRef} className="space-y-3 scroll-mt-24">
