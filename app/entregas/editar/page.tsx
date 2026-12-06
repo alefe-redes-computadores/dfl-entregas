@@ -924,14 +924,14 @@ const [routeId, setRouteId] = useState('');
         <button
           type="button"
           onClick={() => { if(origin==='ifood')return; setOrigin('ifood'); setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'ifood'));setRouteId('');setOrderId('');setIfoodId('');setConfirmationCode(''); }}
-          className={`flex-1 flex items-center justify-center gap-2 h-12 rounded-xl font-bold transition-all ${origin === 'ifood' ? 'bg-red-500 text-white shadow-md' : 'text-zinc-500 hover:text-zinc-300'}`}
+          className={`flex-1 flex items-center justify-center gap-2 h-12 rounded-xl font-bold transition-all ${origin === 'ifood' ? 'ring-1 ring-red-400/80 bg-red-500/[.05]' : 'text-zinc-500 hover:text-zinc-300'}`}
         >
           <DeliveryOriginBadge channel="ifood"/>
         </button>
         <button type="button" onClick={()=>{if(origin==='food99')return;setOrigin('food99');setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'food99'));setRouteId('');setOrderId('');setIfoodId('');setConfirmationCode('');}}
-          className={`min-w-0 min-h-12 rounded-xl px-1 text-[11px] font-black ${origin==='food99'?'bg-amber-400 text-zinc-950 shadow-md':'text-zinc-500'}`}><DeliveryOriginBadge channel="food99"/></button>
+          className={`min-w-0 min-h-12 rounded-xl px-1 text-[11px] font-black ${origin==='food99'?'ring-1 ring-amber-400/80 bg-amber-400/[.05]':'text-zinc-500'}`}><DeliveryOriginBadge channel="food99"/></button>
         <button type="button" onClick={()=>{if(origin==='keeta')return;setOrigin('keeta');setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'keeta'));setRouteId('');setOrderId('');setIfoodId('');setConfirmationCode('');}}
-          className={`min-w-0 min-h-12 rounded-xl px-1 text-[11px] font-black ${origin==='keeta'?'bg-yellow-400 text-zinc-950 shadow-md':'text-zinc-500'}`}><DeliveryOriginBadge channel="keeta"/></button>
+          className={`min-w-0 min-h-12 rounded-xl px-1 text-[11px] font-black ${origin==='keeta'?'ring-1 ring-violet-400/80 bg-violet-400/[.05]':'text-zinc-500'}`}><DeliveryOriginBadge channel="keeta"/></button>
         <button
           type="button"
           onClick={() => {
@@ -942,7 +942,7 @@ const [routeId, setRouteId] = useState('');
             setConfirmationCode('');
             setMagicText('');
           }}
-          className={`flex-1 flex items-center justify-center gap-2 h-12 rounded-xl font-bold transition-all ${origin === 'loja' ? 'bg-emerald-500 text-zinc-950 shadow-md' : 'text-zinc-500 hover:text-zinc-300'}`}
+          className={`flex-1 flex items-center justify-center gap-2 h-12 rounded-xl font-bold transition-all ${origin === 'loja' ? 'ring-1 ring-emerald-400/80 bg-emerald-500/[.05]' : 'text-zinc-500 hover:text-zinc-300'}`}
         >
           <DeliveryOriginBadge channel="store"/>
         </button>

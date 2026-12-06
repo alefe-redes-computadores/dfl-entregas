@@ -113,7 +113,9 @@ export function ReportChartCard({
                   axisLine={false}
                   tickLine={false}
                   tick={{ fill: '#71717a', fontSize: 10 }}
-                  minTickGap={16}
+                  tickFormatter={(value:string)=>/^\d{2}\/\d{2}\/\d{4}$/.test(value)?value.slice(0,5):value}
+                  interval="preserveStartEnd"
+                  minTickGap={20}
                 />
                 <YAxis
                   axisLine={false}

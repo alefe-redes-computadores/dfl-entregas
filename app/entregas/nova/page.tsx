@@ -857,7 +857,7 @@ const [routeId, setRouteId] = useState('');
         <button
           type="button"
           onClick={() => { marketplaceModeTouched.current = true; setOrigin('ifood'); setIsParserOpen(true); setFulfillmentMode(marketplaceModes?.ifood === 'platform' ? 'external_delivery' : 'delivery'); if (marketplaceModes?.ifood === 'platform') setRouteId(''); setFulfillmentOptionsOpen(false); }}
-          className={`min-w-0 flex-1 flex items-center justify-center gap-1.5 h-12 rounded-xl px-1 text-[11px] min-[390px]:text-xs font-bold transition-all ${origin === 'ifood' ? 'bg-red-500 text-white shadow-md' : 'text-zinc-500 hover:text-zinc-300'}`}
+          className={`min-w-0 flex-1 flex items-center justify-center gap-1.5 h-12 rounded-xl px-1 text-[11px] min-[390px]:text-xs font-bold transition-all ${origin === 'ifood' ? 'ring-1 ring-red-400/80 bg-red-500/[.05]' : 'text-zinc-500 hover:text-zinc-300'}`}
         >
           <DeliveryOriginBadge channel="ifood"/>
         </button>
@@ -872,7 +872,7 @@ const [routeId, setRouteId] = useState('');
             setConfirmationCode('');
             setExtraIfoodOrders([]);
           }}
-          className={`min-w-0 flex-1 flex items-center justify-center gap-1.5 h-12 rounded-xl px-1 text-[11px] min-[390px]:text-xs font-bold transition-all ${origin === 'food99' ? 'bg-amber-400 text-zinc-950 shadow-md' : 'text-zinc-500 hover:text-zinc-300'}`}
+          className={`min-w-0 flex-1 flex items-center justify-center gap-1.5 h-12 rounded-xl px-1 text-[11px] min-[390px]:text-xs font-bold transition-all ${origin === 'food99' ? 'ring-1 ring-amber-400/80 bg-amber-400/[.05]' : 'text-zinc-500 hover:text-zinc-300'}`}
         >
           <DeliveryOriginBadge channel="food99"/>
         </button>
@@ -880,7 +880,7 @@ const [routeId, setRouteId] = useState('');
             marketplaceModeTouched.current = true; setOrigin('keeta'); setKeetaPaymentReviewed(false); setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'keeta')); setFulfillmentOptionsOpen(false);
             setRouteId(''); setOrderId(''); setIfoodId(''); setConfirmationCode('');
             setExtraIfoodOrders([]); setMagicText(''); setIsParserOpen(true); setHasIfoodSubsidy(false); setIfoodSubsidy('');
-          }} className={`min-w-0 flex-1 flex items-center justify-center gap-1.5 h-12 rounded-xl px-1 text-[11px] font-bold transition-all ${origin === 'keeta' ? 'bg-yellow-400 text-zinc-950 shadow-md' : 'text-zinc-500 hover:text-zinc-300'}`}>
+          }} className={`min-w-0 flex-1 flex items-center justify-center gap-1.5 h-12 rounded-xl px-1 text-[11px] font-bold transition-all ${origin === 'keeta' ? 'ring-1 ring-violet-400/80 bg-violet-400/[.05]' : 'text-zinc-500 hover:text-zinc-300'}`}>
           <DeliveryOriginBadge channel="keeta"/>
         </button>
         <button
@@ -893,7 +893,7 @@ const [routeId, setRouteId] = useState('');
             setConfirmationCode('');
             setMagicText('');
           }}
-          className={`min-w-0 flex-1 flex items-center justify-center gap-1.5 h-12 rounded-xl px-1 text-[11px] min-[390px]:text-xs font-bold transition-all ${origin === 'loja' ? 'bg-emerald-500 text-zinc-950 shadow-md' : 'text-zinc-500 hover:text-zinc-300'}`}
+          className={`min-w-0 flex-1 flex items-center justify-center gap-1.5 h-12 rounded-xl px-1 text-[11px] min-[390px]:text-xs font-bold transition-all ${origin === 'loja' ? 'ring-1 ring-emerald-400/80 bg-emerald-500/[.05]' : 'text-zinc-500 hover:text-zinc-300'}`}
         >
           <DeliveryOriginBadge channel="store"/>
         </button>
