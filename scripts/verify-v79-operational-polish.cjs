@@ -55,7 +55,7 @@ assert.ok(page.includes("item.state==='partial'&&item.value"));
 const card = read('components/home/DeliveryCard.tsx');
 assert.ok(!card.includes('await Haptics.impact'));
 assert.ok(card.includes('const copied = await copyDeliveryToClipboard'));
-assert.ok(card.includes('if (copied) toast.success'));
+assert.ok(card.includes('if (copied) confirmClipboardFeedback'));
 assert.ok(card.includes('if (copyBusyRef.current) return'));
 const gate = read('scripts/pre-apk.cjs');
 assert.ok(!gate.includes('.filter(fs.existsSync)'));

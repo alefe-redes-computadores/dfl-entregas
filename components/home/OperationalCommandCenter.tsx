@@ -324,7 +324,7 @@ export function OperationalCommandCenterView({routes,deliveries,projection,alert
           </p>
         </div>
         <span className="rounded-full border border-zinc-700/70 bg-zinc-950/50 px-2.5 py-1 text-[10px] font-black tabular-nums text-zinc-300">
-          {visibleActionRows.length} frente{visibleActionRows.length === 1 ? '' : 's'}
+          {alertsOnly?`${visibleActionRows.length} de pedidos e rotas`:`${visibleActionRows.length} frente${visibleActionRows.length===1?'':'s'}`}
         </span>
       </div>
 

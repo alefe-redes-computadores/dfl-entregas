@@ -47,7 +47,7 @@ check(/selectedProducts\s*=\s*(?:useMemo\(\(\)\s*=>\s*)?products\.filter/.test(s
 check(shopping.includes('displayed.map(product => [product.id,shouldSelect])'), 'Seleção em lote deve considerar TODO filtro');
 check(shopping.includes('addStockSupply(supply)'), 'Fluxo de compra original preservado');
 const store=read('app/loja/page.tsx');
-check(store.includes('pendingDeliveries')&&store.includes('selectedDateRoutes'), 'Resumo operacional da Loja não informa prioridades');
+check(store.includes('selectedDateOrders.filter(d=>!d.completed')&&store.includes('selectedDateRoutes'), 'Resumo operacional da Loja não informa prioridades');
 check(store.includes("router.push('/estoque')")&&store.includes("router.push('/clientes')"), 'Acesso Loja a Estoque e Clientes preservado');
 const preapk=read('scripts/pre-apk.cjs');
 const suite=[...preapk.matchAll(/^  '(scripts\/[^']+)',?$/gm)].map(m=>m[1]);
