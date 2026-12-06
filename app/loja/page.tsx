@@ -437,7 +437,7 @@ export default function LojaPage() {
               className="flex min-h-[86px] min-w-0 flex-col items-start justify-center gap-1.5 rounded-[18px] border border-zinc-800 bg-zinc-900/40 p-2.5 text-left active:bg-zinc-800/50">
               <Inbox size={19} className="shrink-0 text-violet-300"/><span className="min-w-0 flex-1"><strong className="block text-[11px] font-black text-zinc-100">Caixa de Entrada</strong><small className="mt-1 block text-[10px] leading-snug text-zinc-500">Triagem e cadastro</small></span>
             </button>
-            <button type="button" onClick={() => router.push(`/entregas?date=${encodeURIComponent(dashboardData.selectedDateKey)}`)} aria-label={`Abrir pedidos: ${dashboardData.totalEntregas} no período`}
+            <button type="button" onClick={() => router.push(`/entregas?date=${encodeURIComponent(dashboardData.selectedDateKey)}`)} aria-label={`Abrir pedidos: ${dashboardData.totalEntregas} no período · Todos os pedidos`}
               className="flex min-h-[86px] min-w-0 flex-col items-start justify-center gap-1.5 rounded-[18px] border border-zinc-800 bg-zinc-900/40 p-2.5 text-left active:bg-zinc-800/50">
               <Package size={19} className="shrink-0 text-amber-300"/><span className="min-w-0 flex-1"><strong className="block text-[11px] font-black text-zinc-100">Pedidos <span className="text-amber-300">{dashboardData.totalEntregas}</span></strong><small className="mt-1 block text-[10px] leading-snug text-zinc-500">{dashboardData.pendingDeliveries} pendente(s)</small></span>
             </button>

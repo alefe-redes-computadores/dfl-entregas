@@ -35,7 +35,7 @@ const home=read('app/page.tsx');
 ok(home.includes('href={`/entregas?date=${encodeURIComponent(selectedDateKey)}`}'),'card de pedidos preserva dia selecionado');
 ok(home.includes('href={`/rotas?date=${encodeURIComponent(selectedDateKey)}`}'),'card de rotas preserva dia selecionado');
 const mais=read('app/mais/page.tsx');
-ok(mais.includes('Gestão e integrações')&&mais.includes('Central de Mensageria 360°'),'Mais organizado com Mensageria 360');
+ok(mais.includes('Análises e oportunidades')&&mais.includes('Central de Mensageria 360°')&&mais.includes("router.push('/mais/inteligencia')"),'Mais organizado com Mensageria 360');
 ok(mais.includes("router.push('/mais/comunicacao')")&&mais.includes('isDiagnosticsAdmin')&&read('app/mais/comunicacao/page.tsx').includes('<MensageriaDiagnosticPage/>')&&read('app/mais/comunicacao/page.tsx').includes('isSuperadminUid'),'mensageria continua admin-only');
 ok(!mais.includes('Configurar na Minha Loja')&&read('app/mais/inteligencia/page.tsx').includes('<OperationalRadar />'),'atalho redundante removido sem excluir radar');
 ok(mais.includes('/mais/notificacoes')&&mais.includes('/mais/diagnostico'),'ferramentas preservadas');

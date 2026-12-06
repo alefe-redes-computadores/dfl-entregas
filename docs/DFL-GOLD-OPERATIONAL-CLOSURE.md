@@ -5,3 +5,6 @@ Início: painel de prontidão e caixa preservados, ações detalhadas do dia pas
 
 ## Checkpoint 2
 A hipótese de cadastro removido é testada executando o trecho exato da transação do store no Firestore Emulator: documento ausente não bloqueia a baixa, contato explícito continua atômico, revisão divergente/rota fechada/usuário não autorizado continuam bloqueados e métricas existentes são atualizadas. A rejeição de revisão agora conserva o snapshot remoto lido, exclusivamente para o mesmo usuário e a mesma referência otimista, sem repetir a baixa. O card mostra o motivo e o operador reavalia. A prontidão na Home abre a Central sem repetir o detalhamento. Progresso e lista de códigos iFood usam a mesma população, inclusive pedidos baixados sem código em rota aberta, sem cancelados. Chromium verifica badge coerente, ausência da lista duplicada e navegação Loja/Mais nas duas larguras.
+
+## Checkpoint 3 — contratos históricos
+O primeiro laboratório aprovou build, Chromium e Firestore; PRE-APK bloqueou cinco verificações por textos antigos (Gestão e integrações, Todos os pedidos, lista de falhas parciais). Dois contratos de hierarquia passam a verificar acesso de inteligência e mensageria na organização aprovada; os dois contratos de falha parcial exigem nome e motivo por ID; o rótulo acessível Todos os pedidos foi restaurado. Nenhuma suíte desabilitada.

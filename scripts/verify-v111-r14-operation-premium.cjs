@@ -43,7 +43,7 @@ ok(card.includes('const newStatus = pendingGroupedDeliveries.length > 0 || !deli
 ok(card.includes('canSwipeCompleteOrUndo(groupedPending, groupedDeliveries.filter(item => item.completed).length)'),'gesto de baixa e desfazer reconhece parada concluida sem ignorar pendentes');
 ok(card.includes('const stopCompleted = isGroupedStop ? groupedPending === 0 : delivery.completed;'),'card agrupado só fica verde quando todos os pedidos ativos terminam');
 ok(card.includes("await updateDelivery(delivery.id, { completed: false })"),'desfazer baixa individual preservado');
-ok(card.includes('failed.length > 0') && card.includes('pendingLabels.join'),'falhas parciais da baixa são comunicadas');
+ok(card.includes('failed.length > 0') && card.includes('pendingLabels.map((label,index)') && card.includes('failureReasons.set(item.id') && card.includes('failureReasons.get(failed[index].id)'),'falhas parciais da baixa são comunicadas');
 ok(!/\b(onSnapshot|runTransaction|collection\()/.test(card),'cards sem novas operações Firestore');
 const page = read('app/entregas/page.tsx');
 ok(page.includes('const routeById = useMemo(() => new Map('),'rotas indexadas por snapshot na lista');

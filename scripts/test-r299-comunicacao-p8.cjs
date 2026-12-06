@@ -24,7 +24,7 @@ ok(summary.suffix!==detailed.suffix,'arquivos distintos');
 const more=read('app/mais/page.tsx');
 const hub=read('app/mais/comunicacao/page.tsx');
 ok(more.includes("router.push('/mais/comunicacao')"),'entrada unificada em Mais');
-ok(more.includes('Central de Mensageria 360°')&&more.includes('Gestão e integrações'),'contratos históricos de hierarquia');
+ok(more.includes('Central de Mensageria 360°')&&more.includes('Análises e oportunidades')&&more.includes('isDiagnosticsAdmin && <section'),'hierarquia de comunicação e inteligência preservada sem duplicar gestão');
 ok(hub.includes('<MensageriaDiagnosticPage/>')&&hub.includes('<AcompanhamentoAdminPage/>')&&!more.includes("router.push('/mais/mensageria')")&&!more.includes("router.push('/mais/acompanhamento')"),'rotas diretas de segurança preservadas');
 ok(more.includes('Diagnósticos de comunicação')&&hub.includes('<MensageriaDiagnosticPage/>')&&hub.includes('<AcompanhamentoAdminPage/>')&&!more.includes("router.push('/mais/mensageria')")&&!more.includes("router.push('/mais/acompanhamento')")&&more.includes('isDiagnosticsAdmin && <section')&&!more.includes("router.push('/confirmacoes')"),'sem terceiro portal duplicado no Mais');
 ok(hub.includes("isSuperadminUid(owner?.uid)")&&hub.includes('if(!allowed) return'),'barreira admin antes de carregar telas');
