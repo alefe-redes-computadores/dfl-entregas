@@ -105,7 +105,7 @@ try{
   await commercial.getByText('Entrega iFood',{exact:true}).waitFor();
   const completed=page.getByRole('region',{name:'Pedidos da loja concluídos'});
   await completed.getByRole('button',{name:/Retiradas e pedidos concluídos/}).click();
-  await completed.getByText('Loja',{exact:true}).waitFor();
+  await completed.locator('[data-origin-id="store"]').getByText('LOJA',{exact:true}).waitFor();
   await completed.getByText(/Pix · Pago/).waitFor();
   await page.screenshot({path:path.join(artifacts,'home-'+width+'.png'),fullPage:true});
   const completedOrder=completed.getByRole('button',{name:/Cliente Laboratório/});
@@ -139,11 +139,12 @@ try{
   await page.screenshot({path:path.join(artifacts,'pickup-timeline-'+width+'.png'),fullPage:true});
   await page.getByRole('button',{name:'Voltar',exact:true}).click();
   await page.waitForURL(u=>u.pathname==='/');
-  await completed.getByText('Loja',{exact:true}).waitFor();
+  await completed.locator('[data-origin-id="store"]').getByText('LOJA',{exact:true}).waitFor();
   try{await page.waitForFunction(y=>Math.abs(window.scrollY-y)<24,departureScroll);}catch(error){console.error('R85_SCROLL_RESTORE',await page.evaluate(()=>({actual:window.scrollY,height:document.documentElement.scrollHeight,stored:sessionStorage.getItem('dfl:r78:scroll:/')})),{homeScroll,departureScroll});throw error;}
   const route=page.locator('[data-dfl-op-route="true"]');
   const routeHeader=route.getByRole('button',{name:/Rota Laboratório.*detalhes da rota/});
   if(await routeHeader.getAttribute('aria-expanded')!=='true')await routeHeader.click();
+  await route.getByText('Motoboy e acerto',{exact:true}).click();
   await route.getByRole('button',{name:'Consultar acerto'}).waitFor();
   await route.getByRole('button',{name:'Abrir ficha do pedido',exact:true}).waitFor();
   assert.equal(await route.getByRole('button',{name:'Abrir ficha do pedido',exact:true}).count(),1);

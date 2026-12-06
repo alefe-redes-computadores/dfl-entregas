@@ -47,7 +47,7 @@ ok(permissions.includes('dfl:r79:acessos:advanced') && permissions.includes('ope
 ok(permissions.includes('isSuperadminUid') && permissions.includes('saveStaffDraft'), 'Autorizacao e autoridade de permissao intactas');
 ok(equipe.includes('dfl:r79:equipe:consulta') && equipe.includes('activeWritesRef'), 'Busca de equipe sem alterar locks');
 ok(motoboys.includes('dfl:r79:motoboys:consulta') && motoboys.includes('setFilter(value)'), 'Filtro por motoboy preservado e recuperavel');
-ok(motoboys.includes('Ações de ${motoboy.name}') && motoboys.includes('Simular acerto') && motoboys.includes('isOwner'), 'Atalhos de perfil/acerto autorizados e distintos');
+ok(motoboys.includes('/motoboys/details?id=') && motoboys.includes('isOwner&&pendingIds.has(motoboy.id)') && motoboys.includes('/motoboys/acerto?id='), 'Atalhos de perfil/acerto autorizados e distintos');
 ok(motoboys.includes('saoPauloDateKey(state.selectedDate)'), 'Acerto contextual usa data operacional selecionada');
 ok(stock.includes('collapsed[category]===undefined') && stock.includes('Recolher') && stock.includes('Expandir'), 'Estoque reduz rolagem sem esconder categorias');
 ok(stock.includes('dfl-stock-scroll') && stock.includes('dfl-stock-collapsed') && stock.includes('rankStockProducts'), 'Estoque mantem scroll, filtros e ranqueamento original');

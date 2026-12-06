@@ -12,7 +12,7 @@ check(card.includes('disabled={reorderBusy || (position || 1) <= 1}')&&card.incl
 check(card.includes('Mover parada expandida')&&card.includes('Subir parada expandida')&&card.includes('Descer parada expandida'),'card expandido reorganiza sem precisar minimizar');
 check(card.includes('aria-label="Minimizar esta parada"')&&!card.includes('toggleDeliveryExpansion(item.id, false)'),'somente operador minimiza; outros cards permanecem');
 check(card.includes('setMoveSheetOpen(true)')&&card.includes('toggleStopLock')&&card.includes("route.status === 'aberta' && !delivery.completed"),'Mover/Fixar protegem entregas concluídas');
-check(card.includes('channelStyle.badge')&&card.includes('channelStyle.rail'),'origens visuais persistem sem mudar dados');
+check(card.includes('deliveryChannel(delivery)')&&card.includes('<DeliveryOriginBadge channel={visualOrigin} square/>'),'origens visuais persistem sem mudar dados');
 check(!chart.includes('ResponsiveContainer')&&chart.includes('leadingPercent')&&chart.includes('role="progressbar"'),'relatorio de canal leve, compacto e acessivel');
 check(chart.includes("'iFood'")&&chart.includes("'99Food'")&&chart.includes("'Loja'"),'canais comerciais sem WhatsApp inventado');
 check(report.includes('h-[210px]')&&report.includes('min-w-0 w-full overflow-hidden')&&report.includes('sm:h-[250px]')&&report.includes('break-words'),'graficos e textos responsivos sem extravasar');

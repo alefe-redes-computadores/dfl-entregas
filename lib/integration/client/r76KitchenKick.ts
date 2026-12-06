@@ -94,3 +94,17 @@ export async function canNotifyPixConfirmation():Promise<boolean>{
  const url=Capacitor.isNativePlatform()?base+'/api/integration/site-pix-sync':'/api/integration/site-pix-sync';
  try{const token=await user.getIdToken();const res=await fetch(url,{headers:{authorization:'Bearer '+token},cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(6000)});return res.ok&&(await res.json()).notifyEnabled===true;}catch{return false;}
 }
+
+/** Fast lane manual: somente ID, com fatos financeiros relidos pelo servidor. */
+export async function kickManualPixConfirmation(deliveryId:string,recover=false):Promise<{ok:boolean;status?:string}>{
+ const user=auth.currentUser;
+ if(!user||!/^dfl-[A-Za-z0-9-]{12,120}$/.test(deliveryId))return {ok:false};
+ const base=(process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim()||'https://dfl-entregas.vercel.app').replace(/\/+$/,'');
+ const url=Capacitor.isNativePlatform()?base+'/api/integration/site-pix-sync':'/api/integration/site-pix-sync';
+ try{
+  const token=await user.getIdToken();
+  const res=await fetch(url,{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({deliveryId,...(recover?{recover:true}:{})}),cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(20000)});
+  const data=await res.json().catch(()=>null);
+  return {ok:res.ok&&data?.ok===true,status:typeof data?.status==='string'?data.status:undefined};
+ }catch{return {ok:false};}
+}

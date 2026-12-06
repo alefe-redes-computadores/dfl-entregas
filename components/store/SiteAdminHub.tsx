@@ -1,4 +1,7 @@
 'use client';
+import {siteStatusLabel} from '@/lib/delivery-presentation';
+import {withCurrentOperationalReturnTo} from '@/lib/native/navigation';
+import {DeliveryOriginBadge} from '@/components/deliveries/DeliveryOriginBadge';
 
 import {
   Banknote,
@@ -57,11 +60,11 @@ export function SiteAdminHub({
       (delivery) => delivery.source_system === 'dfl_site',
     );
 
-    const awaitingConfirmation = site.filter(
+    const awaitingConfirmation = selectedDateSite.filter(
       isSiteOrderAwaitingConfirmation,
     ).length;
 
-    const awaitingRoute = site.filter(
+    const awaitingRoute = selectedDateSite.filter(
       (delivery) =>
         !delivery.completed &&
         !delivery.operational_dismissed_at &&
@@ -71,7 +74,7 @@ export function SiteAdminHub({
         isSiteOrderReleasedToLogistics(delivery),
     ).length;
 
-    const routed = site.filter(
+    const routed = selectedDateSite.filter(
       (delivery) =>
         !delivery.completed &&
         !isCancelledSiteDelivery(delivery) &&
@@ -138,17 +141,15 @@ export function SiteAdminHub({
         className="flex w-full items-center gap-3 px-3.5 py-3 text-left active:scale-[.99]"
       >
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-amber-400/[.08] text-amber-300">
-          <ShoppingBag size={17} />
+          <DeliveryOriginBadge channel="site" square/>
         </span>
 
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
             <strong className="truncate text-[13px] font-black text-zinc-100">
-              Monitor Pedidos Site
+              Pedidos do Site
             </strong>
-            <span className="shrink-0 rounded-md bg-zinc-800/70 px-1.5 py-0.5 text-[7px] font-black uppercase tracking-wide text-zinc-500">
-              DFL Site
-            </span>
+
           </span>
 
           <span className="mt-0.5 block text-[10px] text-zinc-500">
@@ -187,6 +188,7 @@ export function SiteAdminHub({
         </span>
       </button>
 
+      {selectedDateOrders.filter(d=>d.source_system==='dfl_site'&&!d.completed&&!isCancelledSiteDelivery(d)).length>0&&<div className="space-y-1 border-t border-zinc-800 p-2">{selectedDateOrders.filter(d=>d.source_system==='dfl_site'&&!d.completed&&!isCancelledSiteDelivery(d)).map(d=><button key={d.id} type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/entregas/details?id='+encodeURIComponent(d.id),true))} className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-zinc-950/50 px-3 text-left"><span className="min-w-0 truncate text-xs font-bold text-zinc-200">{d.customer_name||'Pedido do Site'}</span><span className={'shrink-0 text-[10px] font-bold '+(isSiteOrderAwaitingConfirmation(d)?'text-amber-300':'text-sky-300')}>{siteStatusLabel(d.site_order_status)} ›</span></button>)}</div>}
       {expanded && (
         <div className="border-t border-zinc-800/80 px-4 pb-4 pt-3">
           <div className="grid grid-cols-4 gap-1.5">

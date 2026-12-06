@@ -5,7 +5,7 @@ for(const [label,part] of [
  ['serialização de concorrentes','customerCreationFlights.get(flightKey)'],
  ['reavaliação da identidade', 'get().findOrCreateCustomer(name, details)'],
  ['evidência de identidade preservada','customerIdentityEvidence('],
- ['busca existente preservada','findExistingCustomer('],
+ ['busca existente preservada','findStrongCustomer('],
  ['criação persistida','await setDoc('],
  ['liberação da fila','customerCreationFlights.delete(flightKey)'],
  ['erro preservado', 'throw error;'],

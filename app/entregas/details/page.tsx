@@ -1,5 +1,6 @@
 // app/entregas/details/page.tsx
 'use client';
+import {kickManualPixConfirmation} from '@/lib/integration/client/r76KitchenKick';
 import { DeliveryOriginBadge, deliveryShortChannel } from '@/components/deliveries/DeliveryOriginBadge';
 
 import { Suspense, useRef, useState, type ReactNode } from 'react';
@@ -110,6 +111,8 @@ function DeliveryDetailsContent() {
   const ifoodPendingConfirmations = useAppStore(
     (state) => state.ifoodPendingConfirmations,
   );
+  const [pixRecoveryBusy,setPixRecoveryBusy]=useState(false);
+  const [pixRecoveryOpen,setPixRecoveryOpen]=useState(false);
   const [isCompleting, setIsCompleting] = useState(false);
   const [isMarkingReady, setIsMarkingReady] = useState(false);
   const [isMarkingKitchen, setIsMarkingKitchen] = useState(false);
@@ -203,7 +206,7 @@ function DeliveryDetailsContent() {
   const siteKitchenReady = delivery.source_system === 'dfl_site' &&
     /pronto|saiu|finaliz/.test(siteKitchenStatus);
   const canManageKitchen = !cancelled && !delivery.completed &&
-    (mode === 'pickup' || mode === 'delivery' || (mode==='external_delivery'&&['ifood','food99','keeta'].includes(String(delivery.origin)))) && !operationalStartedAt && !delivery.pickup_ready_at &&
+    (mode === 'pickup' || mode === 'counter' || mode === 'delivery' || (mode==='external_delivery'&&['ifood','food99','keeta'].includes(String(delivery.origin)))) && !operationalStartedAt && !delivery.pickup_ready_at &&
     !(delivery.source_system === 'dfl_site' && /cancel|finaliz|saiu/.test(siteKitchenStatus));
   const actionState = detailActionState({
     pickup: mode === 'pickup', completed: delivery.completed === true, cancelled,
@@ -294,7 +297,7 @@ function DeliveryDetailsContent() {
 
   const markKitchenStage = async (step:'preparing'|'ready') => {
     if(!canManageKitchen || kitchenLock.current || isMarkingKitchen) return;
-    if(step==='ready' && ((mode!=='delivery'&&mode!=='external_delivery') || !(delivery.preparation_started_at || siteKitchenPreparing))) {
+    if(step==='ready' && ((mode!=='delivery'&&mode!=='external_delivery'&&mode!=='counter') || !(delivery.preparation_started_at || siteKitchenPreparing))) {
       toast.info('Registre o início do preparo antes de marcar pronto.');return;
     }
     if ((step==='preparing' && (delivery.preparation_started_at || siteKitchenPreparing)) ||
@@ -384,7 +387,7 @@ function DeliveryDetailsContent() {
 
   const executeCompletion = async (codeToSave?: string) => {
     if (cancelled || delivery.completed || isCompleting || completionLock.current) return;
-    if (mode === 'pickup' && !delivery.pickup_ready_at) return;
+    if ((mode === 'pickup' && !delivery.pickup_ready_at)||(mode==='counter'&&!delivery.preparation_ready_at)) return;
     completionLock.current = true;
     setIsCompleting(true);
     const payload = {
@@ -482,8 +485,8 @@ function DeliveryDetailsContent() {
       return;
     }
 
-    if (mode === 'pickup' && !delivery.pickup_ready_at) {
-      toast.info('Marque o pedido como pronto antes de confirmar a retirada.');
+    if ((mode === 'pickup' && !delivery.pickup_ready_at)||(mode==='counter'&&!delivery.preparation_ready_at)) {
+      toast.info('Marque o pedido como pronto antes de concluir.');
       return;
     }
 
@@ -652,6 +655,11 @@ function DeliveryDetailsContent() {
       {customer && isTrackingOwner && !isOperationalCustomer(customer) && <section className="space-y-2"><CustomerRelationshipPanel deliveries={allDeliveries.filter(d=>d.customer_id===customer.id)} internal={customer.exclude_from_analytics===true}/><details className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-3"><summary className="min-h-10 cursor-pointer text-sm font-bold text-amber-300">Registrar ocorrência do cliente</summary><div className="mt-2"><CustomerReviewPanel key={delivery.id} customer={customer} deliveries={[delivery]} initialDeliveryId={delivery.id}/></div></details></section>}
       {delivery.observation?.trim() && <section aria-label="Observações do pedido" className="rounded-2xl border border-amber-500/35 bg-amber-500/[.07] p-3.5"><h2 className="flex items-center gap-2 text-xs font-black text-amber-200"><AlertTriangle size={17}/> Observações do pedido</h2><p className="mt-2 whitespace-pre-wrap break-words text-sm font-semibold text-zinc-100">{delivery.observation}</p></section>}
 
+      {isTrackingOwner&&delivery.source_system!=='dfl_site'&&!delivery.external_order_id&&!delivery.completed&&!cancelled&&delivery.payment_method==='pix'&&paymentConfirmed&&!delivery.payment_splits?.length&&delivery.notify_whatsapp===true&&delivery.manual_messaging_opt_in_v1===true&&['delivery','pickup'].includes(mode)&&<section className="rounded-2xl border border-emerald-500/20 bg-zinc-900/45 p-3">
+        <p className="text-xs font-black text-emerald-200">Aviso de confirmação Pix</p>
+        <p className="mt-1 text-xs text-zinc-400">Confira o envio sem alterar o pagamento nem repetir avisos anteriores.</p>
+        {!pixRecoveryOpen?<button type="button" onClick={()=>setPixRecoveryOpen(true)} className="mt-2 min-h-11 rounded-xl border border-emerald-500/30 px-3 text-xs font-bold text-emerald-300">Conferir aviso Pix</button>:<><p className="mt-2 text-xs text-zinc-300">O crédito já entrou na conta? Se ainda não houver aviso reservado, será encaminhado ao WhatsApp autorizado deste pedido.</p><div className="mt-2 grid grid-cols-2 gap-2"><button type="button" disabled={pixRecoveryBusy} onClick={()=>setPixRecoveryOpen(false)} className="min-h-11 rounded-xl border border-zinc-700 text-xs">Cancelar</button><button type="button" disabled={pixRecoveryBusy} onClick={async()=>{if(pixRecoveryBusy)return;setPixRecoveryBusy(true);try{const result=await kickManualPixConfirmation(delivery.id,true);if(result.ok){toast.info('Aviso encaminhado ou já reservado.');setPixRecoveryOpen(false);}else toast.warning('Aviso não confirmado. Consulte a auditoria.');}finally{setPixRecoveryBusy(false);}}} className="min-h-11 rounded-xl bg-emerald-500 px-2 text-xs font-black text-zinc-950">{pixRecoveryBusy?'Conferindo…':'Confirmar aviso'}</button></div></>}
+      </section>}
       {isCardPickup && delivery.completed && !paymentConfirmed && !cancelled && (
         <section className="rounded-[22px] border border-amber-500/25 bg-amber-500/[.06] p-4" aria-label="Conferência financeira da retirada">
           <p className="text-sm font-black text-amber-200">Retirada concluída · cartão a conferir</p>
@@ -791,11 +799,11 @@ function DeliveryDetailsContent() {
       )}
 
       {canManageKitchen && <section className="rounded-[24px] border border-amber-500/20 bg-amber-500/[.045] p-4" aria-label="Etapas reais de preparo">
-        <h2 className="text-sm font-black text-zinc-100">Cozinha · etapas confirmadas</h2>
-        <p className="mt-1 text-[11px] text-zinc-400">Somente ações registradas aparecem no acompanhamento. A saída da rota não confirma preparo anterior.</p>
+        <h2 className="text-sm font-black text-zinc-100">Preparo do pedido</h2>
+        <p className="mt-1 text-[11px] text-zinc-400">Registre o preparo e a prontidão do pedido.</p>
         <div className="mt-3 grid grid-cols-2 gap-2">
           <button type="button" onClick={()=>void markKitchenStage('preparing')} disabled={isMarkingKitchen||Boolean(delivery.preparation_started_at)||siteKitchenPreparing} className="min-h-12 rounded-xl border border-amber-500/35 bg-amber-500/10 px-2 text-xs font-black text-amber-200 disabled:opacity-50">{delivery.preparation_started_at||siteKitchenPreparing?'Em preparo confirmado':'Iniciar preparo'}</button>
-          {(mode==='delivery'||mode==='external_delivery') ? <button type="button" onClick={()=>void markKitchenStage('ready')} disabled={isMarkingKitchen||!(delivery.preparation_started_at||siteKitchenPreparing)||Boolean(delivery.preparation_ready_at)||siteKitchenReady} className="min-h-12 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-2 text-xs font-black text-emerald-200 disabled:opacity-50">{delivery.preparation_ready_at||siteKitchenReady?'Pronto confirmado':'Marcar pronto'}</button> : <span className="flex items-center justify-center text-center text-[10px] text-zinc-400">Retirada: marque pronto na ação abaixo</span>}
+          {mode==='pickup'? <button type="button" onClick={()=>void markPickupReady()} disabled={!canSetReady||isMarkingReady||isMarkingKitchen||!(delivery.preparation_started_at||siteKitchenPreparing)} className="min-h-12 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-2 text-xs font-black text-emerald-200 disabled:opacity-50">{isMarkingReady?'Registrando…':'Marcar pronto'}</button> : <button type="button" onClick={()=>void markKitchenStage('ready')} disabled={isMarkingKitchen||!(delivery.preparation_started_at||siteKitchenPreparing)||Boolean(delivery.preparation_ready_at)||siteKitchenReady} className="min-h-12 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-2 text-xs font-black text-emerald-200 disabled:opacity-50">{delivery.preparation_ready_at||siteKitchenReady?'Pronto confirmado':'Marcar pronto'}</button>}
         </div>
       </section>}
       <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-4" aria-label="Ação operacional do pedido">
@@ -813,7 +821,7 @@ function DeliveryDetailsContent() {
           )}
         </div>
 
-        {actionState === 'pickup_prepare' && (
+        {actionState === 'pickup_prepare' && !canManageKitchen && (
           <button type="button" onClick={markPickupReady}
             disabled={isMarkingReady || isCompleting} aria-busy={isMarkingReady}
             className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-amber-400 px-4 text-sm font-black text-zinc-950 shadow-sm shadow-amber-900/10 active:scale-[0.99] disabled:opacity-55">
@@ -836,7 +844,7 @@ function DeliveryDetailsContent() {
           </>
         )}
 
-        {(actionState === 'delivery_complete' || actionState === 'service_complete') && (
+        {(actionState === 'delivery_complete' || actionState === 'service_complete') && (mode!=='counter'||Boolean(delivery.preparation_ready_at)) && (
           <button type="button" onClick={handleCompletionAction} disabled={isCompleting || cancelled} aria-busy={isCompleting}
             className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-zinc-100 px-4 text-sm font-black text-zinc-950 active:scale-[0.99] disabled:opacity-55">
             {isCompleting ? <Loader2 size={19} className="animate-spin" /> : <CheckCheck size={19} />}

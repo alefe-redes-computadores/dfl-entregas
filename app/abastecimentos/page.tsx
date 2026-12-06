@@ -1,5 +1,7 @@
 // app/abastecimentos/page.tsx
 'use client';
+import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
+import {CreateAction} from '@/components/layout/CreateAction';
 import { PageHeader } from '@/components/layout/PageHeader';
 
 import { useMemo, useRef, useState } from 'react';
@@ -181,8 +183,9 @@ export default function StockSuppliesPage() {
 
   return (
     <div className="dfl-page">
-      <PageHeader title="Compras" eyebrow="Histórico de aquisição" tone="amber" to="/loja" onBack={()=>router.replace('/loja')} action={<button type="button" onClick={()=>router.push('/estoque')} className="flex min-h-11 items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[.06] px-3 text-xs font-bold text-emerald-300"><Boxes size={16}/>Estoque</button>}/>
+      <PageHeader title="Compras" eyebrow="Histórico de aquisição" tone="amber" to="/loja" onBack={()=>router.replace('/loja')} action={<CreateAction label="Nova compra" href="/abastecimentos/novo" tone="amber" kind="purchase"/>}/>
 
+      <button type="button" onClick={()=>router.push('/estoque')} className="self-end flex min-h-10 items-center gap-2 rounded-xl border border-emerald-500/20 px-3 text-xs font-bold text-emerald-300"><Boxes size={16}/> Estoque</button>
       <section className="flex items-center justify-between rounded-[20px] border border-zinc-800 bg-zinc-900/50 px-3 py-2">
         <button
           onClick={() => moveMonth(-1)}
@@ -195,7 +198,7 @@ export default function StockSuppliesPage() {
             size={16}
             className="mx-auto text-amber-400"
           />
-          <p className="mt-1 font-black capitalize text-zinc-100">
+          <p className="mt-1 font-black first-letter:uppercase text-zinc-100">
             {month.toLocaleDateString('pt-BR', {
               month: 'long',
               year: 'numeric',
@@ -294,19 +297,7 @@ export default function StockSuppliesPage() {
       </div>
 
       {filtersOpen && (
-        <div
-          className="fixed inset-0 z-[120] flex items-end bg-black/75 p-3 backdrop-blur-sm"
-          onMouseDown={(event) => { if (event.target === event.currentTarget) setFiltersOpen(false); }}
-        >
-          <section className="dfl-bottom-sheet mx-auto w-full max-w-md p-5 pb-7">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-[11px] font-black uppercase tracking-[.16em] text-amber-400">Compras</p>
-                <h2 className="mt-1 font-heading text-lg font-black text-zinc-100">Filtrar histórico</h2>
-              </div>
-              <button onClick={() => setFiltersOpen(false)} className="dfl-icon-button"><X size={17} /></button>
-            </div>
-
+        <FilterSheet title="Filtrar compras" onClose={()=>setFiltersOpen(false)}>
             <PurchaseFilter label="Situação" value={status} setValue={(value)=>setStatus(value as StockSupplyStatus | 'todos')} options={[
               ['todos','Todas'],['solicitado','Solicitado'],['em_compra','Em compra'],['recebido','Recebido'],['conferido','Conferido']
             ]} />
@@ -317,8 +308,7 @@ export default function StockSuppliesPage() {
               <button type="button" onClick={() => { setStatus('todos'); setBuyer('todos'); setSupplierFilter('todos'); }} className="h-12 rounded-xl border border-zinc-800 text-xs font-black text-zinc-500">Limpar</button>
               <button type="button" onClick={() => {setFiltersOpen(false);setExpandedDays({});scrollResults();}} className="h-12 rounded-xl bg-amber-500 text-xs font-black text-zinc-950">Aplicar</button>
             </div>
-          </section>
-        </div>
+        </FilterSheet>
       )}
 
       <section ref={resultsRef} className="space-y-3 scroll-mt-24">

@@ -1,0 +1,60 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
+const {initializeApp,deleteApp}=require('firebase-admin/app');
+const {getFirestore}=require('firebase-admin/firestore');
+assert.equal(process.env.FIRESTORE_EMULATOR_HOST,'127.0.0.1:8094');
+assert.equal(process.env.GCLOUD_PROJECT,'demo-dfl-entregas-r44-owner');
+for(const key of ['FIREBASE_PROJECT_ID','NEXT_PUBLIC_FIREBASE_PROJECT_ID','GOOGLE_APPLICATION_CREDENTIALS'])assert.equal(process.env[key]||'','');
+const app=initializeApp({projectId:process.env.GCLOUD_PROJECT},'customer-identity-360-fixture');
+const db=getFirestore(app),cache=new Map();
+function load(file){
+ file=path.resolve(file);
+ if(cache.has(file))return cache.get(file).exports;
+ const m={exports:{}};cache.set(file,m);
+ const source=fs.readFileSync(file,'utf8');
+ const out=ts.transpileModule(source,{fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},reportDiagnostics:true});
+ assert(!(out.diagnostics||[]).some(d=>d.category===ts.DiagnosticCategory.Error),file);
+ const req=id=>{
+   if(id==='server-only')return {};
+   if(id==='node:crypto')return require(id);
+   if(id==='./admin'&&/\/(?:siteOrderPersistence|sitePixConfirmation|reverseOutboxRepository)\.ts$/.test(file))return {adminDb:db};
+   if(id==='firebase-admin/firestore')return require(id);
+   const base=id.startsWith('@/')?path.resolve(id.slice(2)):id.startsWith('.')?path.resolve(path.dirname(file),id):null;
+   if(base){for(const p of [base,base+'.ts',path.join(base,'index.ts')])if(fs.existsSync(p)&&fs.statSync(p).isFile())return load(p);}
+   throw Error('unexpected dependency '+id+' in '+file);
+ };
+ new Function('require','module','exports',out.outputText)(req,m,m.exports);return m.exports;
+}
+
+const {mergeCustomerIdentity,undoCustomerIdentity,customerIdentityHistory,saveIdentityDecisions}=load('lib/integration/server/customerIdentity360.ts');
+const stamp=new Date(Date.now()-60000).toISOString();
+const customer=(id,over={})=>({id,name:'Pessoa Teste',phone:'34987654321',address:'Rua Sintética, 10 - Centro',updated_at:stamp,...over});
+const order=(id,c,over={})=>({id,customer_id:c,customer_name:'Pessoa Teste',origin:'loja',payment_method:'pix',is_paid:true,payment_state:'paid',value:25,completed:true,updated_at:stamp,...over});
+(async()=>{
+ const source='identity360-source',target='identity360-target',other='identity360-other',active='identity360-active',external='identity360-external',conflict='identity360-conflict';
+ const ref=id=>db.collection('customers').doc(id),dref=id=>db.collection('deliveries').doc(id);
+ await Promise.all([ref(source).set(customer(source,{name:'Pessoa Teste (2)',observation:'Nota original'})),ref(target).set(customer(target)),ref(other).set(customer(other,{phone:'34977776666'})),ref(active).set(customer(active)),ref(external).set(customer(external)),ref(conflict).set(customer(conflict)),dref('identity360-order').set(order('identity360-order',source)),dref('identity360-pending').set(order('identity360-pending',active,{completed:false})),dref('identity360-conflict-order').set(order('identity360-conflict-order',conflict)),db.collection('integration_external_identities').doc('identity360-external-link').set({local_entity_type:'customer',local_entity_id:external})]);
+ await assert.rejects(()=>mergeCustomerIdentity(db,'fixture-owner',other,target,true),/evidência/);
+ await assert.rejects(()=>mergeCustomerIdentity(db,'fixture-owner',active,target,true),/pedidos ativos/);
+ await assert.rejects(()=>mergeCustomerIdentity(db,'fixture-owner',external,target,true),/vínculos externos/);
+ await ref(other).set(customer(other,{operational_review:{events:[{id:'protected-review'}]}}));
+ await assert.rejects(()=>mergeCustomerIdentity(db,'fixture-owner',other,target,true),/protegido/);
+ await assert.rejects(()=>mergeCustomerIdentity(db,'fixture-owner',target,other,true),/protegido/);
+ const [one,two]=await Promise.all([mergeCustomerIdentity(db,'fixture-owner',source,target,true),mergeCustomerIdentity(db,'fixture-owner',source,target,true)]);
+ assert.equal(one.id,two.id,'retry and concurrent merge idempotent');
+ assert.equal((await ref(source).get()).data().merged_into,target);
+ assert.equal((await dref('identity360-order').get()).data().customer_id,target);
+ assert.equal((await dref('identity360-order').get()).data().customer_name,'Pessoa Teste');
+ assert.equal((await ref(target).get()).data().observation,'Nota original');
+ await saveIdentityDecisions(db,'fixture-owner',['identity:a|b']);
+ assert((await customerIdentityHistory(db,'fixture-owner')).dismissed.includes('identity:a|b'));
+ await undoCustomerIdentity(db,'fixture-owner',one.id);
+ assert.equal((await ref(source).get()).data().merged_into,undefined);
+ assert.equal((await ref(source).get()).data().name,'Pessoa Teste (2)');
+ assert.equal((await dref('identity360-order').get()).data().customer_id,source);
+ const changed=await mergeCustomerIdentity(db,'fixture-owner',conflict,target,true);
+ await dref('identity360-conflict-order').update({updated_at:new Date(Date.now()+10000).toISOString(),observation:'Alteração posterior'});
+ await assert.rejects(()=>undoCustomerIdentity(db,'fixture-owner',changed.id),/Pedidos alterados/);
+ assert.equal((await dref('identity360-conflict-order').get()).data().observation,'Alteração posterior');
+ console.log('Identity 360: real emulator, distinct people, active orders, external links, concurrency, idempotence, tombstone, audit, undo and stale-write protection passed.');
+})().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>deleteApp(app));

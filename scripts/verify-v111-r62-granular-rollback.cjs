@@ -7,7 +7,7 @@ const read=(f)=>{const src=fs.readFileSync(f,'utf8');const ast=ts.createSourceFi
 const source=read('store/useAppStore.ts');
 const helper=read('lib/operation/optimisticRollback.ts');
 const pre=fs.readFileSync('scripts/pre-apk.cjs','utf8');
-const names=['updateRoute','startRoute','deleteRoute','updateMotoboy','deleteMotoboy','updateFueling','deleteFueling','updateDelivery','deleteDelivery','addDeliveries','addOperationalExpense','deleteIfoodPendingConfirmation','updateCustomer','mergeCustomers'];
+const names=['updateRoute','startRoute','deleteRoute','updateMotoboy','deleteMotoboy','updateFueling','deleteFueling','updateDelivery','deleteDelivery','addDeliveries','addOperationalExpense','deleteIfoodPendingConfirmation','updateCustomer'];
 let count=0;
 const ok=(value,why)=>{assert.ok(value,'R62 '+why);count++};
 for(const name of names){
@@ -20,6 +20,7 @@ for(const name of names){
  ok(part.includes('rollbackUpdatedEntity(')||part.includes('rollbackDeletedEntity(')||part.includes('rollbackAddedEntity(')||part.includes('rollbackAddedEntities(')||part.includes('rollbackUpdatedEntities('),`${name} granular rollback`);
  ok(!/set\(\{\s*(routes|deliveries|customers|motoboys|fuelings|operationalExpenses|ifoodPendingConfirmations):\s*previous/.test(part),`${name} no whole-array rewind`);
 }
+ok(source.includes('await customerIdentityRequest({action:\'merge\'')&&source.includes('await get().initData()'),'merge usa autoridade servidor, sem projeção otimista');
 for(const name of ['addRoute','addMotoboy','addFueling','addDelivery','addCustomer']){
  const a=source.indexOf(`      ${name}: async `),b=source.indexOf('\n      },',a);
  ok(source.slice(a,b).includes('rollbackAddedEntity('),`${name} guarded optimistic add`);

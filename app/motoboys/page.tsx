@@ -1,5 +1,7 @@
 // DFL V111 R51 — cards leves; histórico completo e autoridade de vínculo preservados.
 'use client';
+import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
+import {CreateAction} from '@/components/layout/CreateAction';
 import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 
 import { ProfileAvatar } from '@/components/customers/ProfileAvatar';
@@ -12,6 +14,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { normalizeName } from '@/lib/motoboy-analytics';
 import { isSuperadminUid } from '@/lib/access/roles';
 import { saoPauloDateKey } from '@/lib/reports/time';
+import {buildPendingMotoboySettlements} from '@/lib/motoboy-settlement-tasks';
 import { buildMotoboyOverview } from '@/lib/motoboy-overview';
 
 type Filter = 'ativos' | 'inativos' | 'todos';
@@ -23,7 +26,10 @@ export default function MotoboysPage() {
   const deliveries = useAppStore((state) => state.deliveries);
   const isOwner = useAppStore((state) => isSuperadminUid(state.user?.uid));
   const dateKey = useAppStore((state) => saoPauloDateKey(state.selectedDate));
+  const expenses=useAppStore(s=>s.operationalExpenses),adjustments=useAppStore(s=>s.motoboyAdjustments),stockSupplies=useAppStore(s=>s.stockSupplies);
+  const pendingIds=useMemo(()=>new Set(buildPendingMotoboySettlements({motoboys,routes,deliveries,expenses,adjustments,stockSupplies,dateKey}).map(t=>t.motoboy.id)),[motoboys,routes,deliveries,expenses,adjustments,stockSupplies,dateKey]);
   const [filter, setFilter] = useState<Filter>('ativos');
+  const [filterOpen,setFilterOpen]=useState(false);
   const [query, setQuery] = useState('');
   const [viewReady,setViewReady]=useState(false);
   useEffect(()=>{try{const raw=window.sessionStorage.getItem('dfl:r79:motoboys:consulta');if(raw){const saved=JSON.parse(raw) as {query?:unknown;filter?:unknown};if(typeof saved.query==='string')setQuery(saved.query.slice(0,100));if(['ativos','inativos','todos'].includes(String(saved.filter)))setFilter(saved.filter as Filter);}}catch{}setViewReady(true);},[]);
@@ -39,7 +45,7 @@ export default function MotoboysPage() {
   [filter, items, normalizedQuery]);
 
   return <div className="dfl-page">
-    <PageHeader title="Equipe de motoboys" subtitle="Histórico, regras e acertos" to="/loja" />
+    <PageHeader title="Equipe de motoboys" action={isOwner?<CreateAction label="Novo motoboy" href="/motoboys/novo" kind="bike"/>:undefined} subtitle="Histórico, regras e acertos" to="/loja" />
     <div className="grid grid-cols-3 gap-2">
       <Metric icon={UsersRound} value={motoboys.length} label="Equipe" />
       <Metric icon={UserCheck} value={activeCount} label="Ativos" />
@@ -49,10 +55,11 @@ export default function MotoboysPage() {
       <Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500" />
       <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar entregador" aria-label="Buscar entregador" className="dfl-search pl-11 pr-4 focus:border-emerald-500/50" />
     </div>
-    <div className="grid grid-cols-3 gap-2" role="group" aria-label="Filtrar motoboys">
+    <div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-zinc-400">{filter==='ativos'?'Ativos':filter==='inativos'?'Inativos':'Todos'}</span><FilterTrigger count={Number(filter!=='ativos')} onClick={()=>setFilterOpen(true)}/></div>
+    {filterOpen&&<FilterSheet title="Filtrar motoboys" onClose={()=>setFilterOpen(false)}><div className="grid grid-cols-3 gap-2" role="group" aria-label="Filtrar motoboys">
       {([['ativos', 'Ativos'], ['inativos', 'Inativos'], ['todos', 'Todos']] as const).map(([value, label]) =>
         <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)} className={`rounded-xl py-2.5 text-xs font-bold ${filter === value ? 'bg-zinc-100 text-zinc-950' : 'border border-zinc-800 bg-zinc-900/50 text-zinc-400'}`}>{label}</button>)}
-    </div>
+    </div><div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>setFilter('ativos')} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">Limpar</button><button type="button" onClick={()=>setFilterOpen(false)} className="min-h-11 rounded-xl bg-amber-400 text-xs font-black text-zinc-950">Aplicar</button></div></FilterSheet>}
     <p className="px-1 text-[10px] font-medium text-zinc-500" aria-live="polite">{filtered.length} entregador{filtered.length === 1 ? '' : 'es'} encontrado{filtered.length === 1 ? '' : 's'}</p>
     <div className="flex flex-col gap-2.5">
       {filtered.map(({motoboy, routeCount, completed}) =>
@@ -75,10 +82,7 @@ export default function MotoboysPage() {
             <Small value={motoboy.payment_rule ? 'Pronta' : 'Pendente'} label="Regra diária" />
           </div>
         </button>
-        {isOwner && <nav aria-label={`Ações de ${motoboy.name}`} className="grid grid-cols-2 gap-2 border-t border-zinc-800/75 p-2">
-          <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(`/motoboys/details?id=${encodeURIComponent(motoboy.id)}`,true))} className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-950/65 text-[11px] font-black text-zinc-200"><UserRound size={15}/> Ver perfil</button>
-          <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(`/motoboys/acerto?id=${encodeURIComponent(motoboy.id)}&date=${encodeURIComponent(dateKey)}`,true))} className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-amber-500/25 bg-amber-500/[.06] text-[11px] font-black text-amber-200"><Wallet size={15}/> Simular acerto</button>
-        </nav>}
+        {isOwner&&pendingIds.has(motoboy.id)&&<div className="flex justify-end border-t border-zinc-800/75 px-3 py-2"><button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(`/motoboys/acerto?id=${encodeURIComponent(motoboy.id)}&date=${encodeURIComponent(dateKey)}`,true))} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-amber-500/25 bg-amber-500/[.06] px-3 text-[11px] font-bold text-amber-200"><Wallet size={14}/> Acerto pendente</button></div>}
         </div>)}
       {filtered.length === 0 && <div className="dfl-empty"><Bike className="mx-auto text-zinc-700" /><p className="mt-3 text-sm text-zinc-500">Nenhum entregador encontrado.</p></div>}
     </div>

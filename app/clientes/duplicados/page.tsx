@@ -1,5 +1,7 @@
 // app/clientes/duplicados/page.tsx
 'use client';
+import {strongCustomerPairs} from '@/lib/customer-identity-360';
+import {customerIdentityRequest,type IdentityHistory} from '@/lib/integration/client/customerIdentity';
 import { confirmOperationalAction } from '@/lib/operation/operational-confirmation';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -33,8 +35,12 @@ export default function CustomerDuplicatesPage() {
   const [selectedGroups,setSelectedGroups]=useState<string[]>([]);
   const [reviewOpen,setReviewOpen]=useState<string|null>(null);
   const storageKey='dfl:duplicate-review:v1:'+(uid||'');
+  const [history,setHistory]=useState<IdentityHistory[]>([]);
+  const [historyError,setHistoryError]=useState(false);
+  const refreshHistory=async()=>{try{const result=await customerIdentityRequest({action:'history'});setHistory(result.history||[]);setDismissed(old=>[...new Set([...old,...(result.dismissed||[])])]);setHistoryError(false);}catch{setHistoryError(true);}};
+  useEffect(()=>{if(uid)void refreshHistory();},[uid]);
   useEffect(()=>{try{setDismissed(uid?JSON.parse(localStorage.getItem(storageKey)||'[]'):[]);}catch{setDismissed([]);}setSelectedGroups([]);},[uid,storageKey]);
-  const dismissGroups=async(keys:string[])=>{if(!uid||!keys.length)return;if(!await confirmOperationalAction({title:'Marcar como pessoas diferentes?',description:'As sugestões selecionadas serão ocultadas neste dispositivo. Nenhum cadastro, endereço ou pedido será excluído.',confirmLabel:'Não são duplicados'}))return;const next=Array.from(new Set([...dismissed,...keys]));try{localStorage.setItem(storageKey,JSON.stringify(next));setDismissed(next);setSelectedGroups([]);toast.success('Revisão registrada.');}catch{toast.error('Não foi possível salvar a revisão.');}};
+  const dismissGroups=async(keys:string[])=>{if(!uid||!keys.length)return;if(!await confirmOperationalAction({title:'Marcar como pessoas diferentes?',description:'As sugestões selecionadas serão ocultadas nos seus dispositivos. Nenhum cadastro, endereço ou pedido será excluído.',confirmLabel:'Não são duplicados'}))return;const next=Array.from(new Set([...dismissed,...keys]));try{await customerIdentityRequest({action:'dismiss',keys});localStorage.setItem(storageKey,JSON.stringify(next));setDismissed(next);setSelectedGroups([]);toast.success('Revisão registrada.');}catch{toast.error('Não foi possível salvar a revisão.');}};
   const mergeCustomers = useAppStore((state) => state.mergeCustomers);
   const [busy, setBusy] = useState<string | null>(null);
   const mergeInFlight = useRef(false);
@@ -69,12 +75,12 @@ export default function CustomerDuplicatesPage() {
   const unverifiedGroups = useMemo(()=>customerUnverifiedNameGroups(customers,allCandidates),[customers,allCandidates]);
   const filteredUnverified = useMemo(()=>{
     const term=search.trim().normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
-    return unverifiedGroups.filter(group=>!dismissed.includes('address:'+group.key+':'+group.members.map(c=>c.id+':'+(c.updated_at||'')).sort().join('|'))&&(!term || group.members.some(c=>
+    return unverifiedGroups.filter(group=>!dismissed.includes('address:'+group.members.map(c=>c.id).sort().join('|'))&&(!term || group.members.some(c=>
       [c.name,c.phone,c.address].some(value=>String(value||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().includes(term)))));
   },[unverifiedGroups,search,dismissed]);
   const filteredGroups = useMemo(()=>{
     const term=search.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-    const visible=allGroups.filter(group=>!dismissed.includes(group.key+':'+group.members.map(r=>r.customer.updated_at||'').join('|')));
+    const visible=allGroups.filter(group=>!dismissed.includes('identity:'+group.key));
     if(!term)return visible;
     return visible.filter(group=>group.members.some(row=>[
       row.customer.name,row.customer.phone,row.customer.address,
@@ -83,6 +89,9 @@ export default function CustomerDuplicatesPage() {
     ].some(value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().includes(term))));
   },[allGroups,search,dismissed]);
 
+  const strongPairs=useMemo(()=>strongCustomerPairs(customers).filter(pair=>filteredGroups.some(g=>g.members.some(r=>r.customer.id===pair.source.id)&&g.members.some(r=>r.customer.id===pair.target.id))),[customers,filteredGroups]);
+  const consolidateStrong=async()=>{if(mergeInFlight.current||!strongPairs.length)return;if(!await confirmOperationalAction({title:'Consolidar identidades comprovadas?',description:'Somente nome, telefone completo e endereço concordantes. Pedidos ativos e vínculos externos são bloqueados. O histórico permite desfazer.',confirmLabel:'Consolidar',danger:true}))return;if(mergeInFlight.current)return;mergeInFlight.current=true;setBusy('identity-auto');let done=0,blocked=0;try{for(const pair of strongPairs.slice(0,20)){try{await customerIdentityRequest({action:'merge',sourceId:pair.source.id,targetId:pair.target.id,automatic:true});done++;}catch{blocked++;}}await useAppStore.getState().initData();await refreshHistory();toast.info(done+' cadastro(s) consolidados · '+blocked+' para revisão.');}finally{mergeInFlight.current=false;setBusy(null);}};
+  const undoIdentity=async(id:string)=>{if(mergeInFlight.current)return;if(!await confirmOperationalAction({title:'Desfazer unificação?',description:'Os registros originais serão restaurados somente se não houver alterações posteriores conflitantes.',confirmLabel:'Desfazer',danger:true}))return;if(mergeInFlight.current)return;mergeInFlight.current=true;setBusy(id);try{await customerIdentityRequest({action:'undo',id});await useAppStore.getState().initData();await refreshHistory();toast.success('Cadastros restaurados.');}catch(error){toast.error(error instanceof Error?error.message:'Não foi possível desfazer.');}finally{mergeInFlight.current=false;setBusy(null);}};
   const requestMerge = (
     source: Customer,
     target: Customer,
@@ -104,6 +113,7 @@ export default function CustomerDuplicatesPage() {
         const result=await mergeCustomers(row.customer.id,target.id);
         moved+=result.deliveriesMoved; completed++;
       }
+      await refreshHistory();
       toast.success(`${completed} cadastros unificados.`,{description:`${moved} entrega(s) transferida(s), sem apagar endereços.`});
     }catch(error){toast.error(`Unificação parcial: ${completed}/${sources.length}.`,{description:error instanceof Error?error.message:'Revise o grupo; já unificados permanecem salvos.'});}
     finally { mergeInFlight.current=false; setBusy(null); }
@@ -118,6 +128,7 @@ export default function CustomerDuplicatesPage() {
     try {
       const result = await mergeCustomers(source.id, target.id);
       setPendingMerge(null);
+      await refreshHistory();
       toast.success('Clientes unificados com segurança.', {
         description: `${result.deliveriesMoved} entrega(s) transferida(s).`,
       });
@@ -157,24 +168,24 @@ export default function CustomerDuplicatesPage() {
           <ShieldCheck className="mt-0.5 shrink-0 text-emerald-400" size={20} />
           <div>
             <p className="text-sm font-black text-zinc-100">
-              Nada é apagado automaticamente
+              Identidade segura e reversível
             </p>
             <p className="mt-1 text-xs leading-relaxed text-zinc-500">
-              O app apenas sugere pares. Você escolhe qual cadastro permanece.
-              O nome e o telefone precisam conferir. Endereços diferentes serão preservados como destinos do mesmo cliente.
-              As entregas são repontadas antes da remoção do duplicado. Um telefone igual pode pertencer a pessoas diferentes: confira cada confirmação.
+              Nome, telefone completo e endereço coincidentes permitem consolidar cadastros comprovados. Homônimos são pessoas distintas até confirmação. Pedidos ativos e vínculos externos são protegidos; cada unificação fica no histórico.
             </p>
           </div>
         </div>
       </section>
 
+      {strongPairs.length>0&&<button type="button" disabled={Boolean(busy)} onClick={()=>void consolidateStrong()} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-xs font-black text-emerald-200"><GitMerge size={17}/> Consolidar comprovados · {Math.min(strongPairs.length,20)}</button>}
+      <details className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-3"><summary className="min-h-10 cursor-pointer text-xs font-bold text-zinc-200">Histórico de unificações · {history.length}</summary>{historyError&&<button type="button" className="text-xs text-amber-300" onClick={()=>void refreshHistory()}>Não foi possível consultar. Tentar novamente</button>}{history.map(h=><div key={h.id} className="mt-2 rounded-xl border border-zinc-800 p-3"><p className="text-xs font-bold text-zinc-200">{h.sourceName} → {h.targetName}</p><p className="mt-1 text-[10px] text-zinc-500">{h.deliveriesMoved} pedidos · {new Date(h.at).toLocaleDateString('pt-BR')} · {h.status==='merged'?'Unificado':'Desfeito'}</p>{h.status==='merged'&&<button type="button" disabled={Boolean(busy)} onClick={()=>void undoIdentity(h.id)} className="mt-2 min-h-10 rounded-lg border border-amber-500/25 px-3 text-xs font-bold text-amber-300">Desfazer unificação</button>}</div>)}</details>
       <div className="rounded-[18px] border border-zinc-800 bg-zinc-900/35 p-3">
         <label htmlFor="r299-customer-duplicate-search" className="mb-2 block text-xs font-bold text-zinc-300">Encontrar grupo por nome, telefone ou endereço</label>
         <input id="r299-customer-duplicate-search" type="search" value={search}
           onChange={event => {setSearch(event.target.value);setVisibleCount(30);}}
           placeholder="Ex.: Claudio, rua ou telefone"
           className="h-12 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 text-sm text-zinc-100 outline-none focus:border-amber-400" />
-        <p className="mt-2 text-[11px] text-zinc-500">{groupsCount} nome(s) com pares confirmados · {allGroups.length} grupo(s) verificáveis · {unverifiedGroups.length} grupo(s) pendente(s) de confirmação. A mesclagem continua manual.</p>
+        <p className="mt-2 text-[11px] text-zinc-500">{groupsCount} nome(s) com pares confirmados · {allGroups.length} grupo(s) verificáveis · {unverifiedGroups.length} grupo(s) pendente(s) de confirmação. Revise as evidências antes de confirmar.</p>
       </div>
       <div className="flex items-center justify-between px-1">
         <p className="text-xs font-bold text-zinc-500">
@@ -186,7 +197,7 @@ export default function CustomerDuplicatesPage() {
       {selectedGroups.length>0&&<button type="button" onClick={()=>void dismissGroups(selectedGroups)} className="min-h-11 w-full rounded-xl border border-sky-500/30 bg-sky-500/10 text-xs font-black text-sky-200">Não são duplicados · {selectedGroups.length} selecionados</button>}
       <div className="space-y-3">
         {filteredGroups.slice(0,visibleGroups).map(group=>{
-          const reviewKey=group.key+':'+group.members.map(r=>r.customer.updated_at||'').join('|');
+          const reviewKey='identity:'+group.key;
           const chosen=group.members.find(row=>row.customer.id===primaryByGroup[group.key])||group.members[0];
           return <section key={group.key} className="rounded-[24px] border border-amber-500/20 bg-zinc-900/55 p-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
@@ -220,7 +231,7 @@ export default function CustomerDuplicatesPage() {
       {filteredUnverified.length>0&&<details className="rounded-[22px] border border-sky-500/20 bg-zinc-900/30 p-3">
         <summary className="min-h-11 cursor-pointer py-3 text-xs font-black text-sky-300">Mesmo nome e endereço · conferir identidade · {filteredUnverified.length} grupo(s)</summary>
         <p className="mb-3 text-[11px] leading-relaxed text-zinc-400">Estes cadastros compartilham endereço completo, mas ainda precisam de identidade confirmada. Compare os dados; não faremos fusão automática.</p>
-        {filteredUnverified.slice(0,30).map(group=>{const key='address:'+group.key+':'+group.members.map(c=>c.id+':'+(c.updated_at||'')).sort().join('|');return <div key={key} className="mb-3 rounded-xl border border-zinc-800 p-3"><div className="flex items-center gap-2"><p className="flex-1 text-sm font-black text-zinc-200">{group.name} · {group.members.length}</p><label className="text-xs text-zinc-400"><input type="checkbox" checked={selectedGroups.includes(key)} onChange={e=>setSelectedGroups(old=>e.target.checked?[...old,key]:old.filter(k=>k!==key))}/> Selecionar</label></div><div className="mt-2 flex gap-2"><button type="button" onClick={()=>setReviewOpen(reviewOpen===key?null:key)} className="min-h-10 flex-1 rounded-xl bg-sky-500/10 text-xs text-sky-200">Comparar cadastros</button><button type="button" onClick={()=>void dismissGroups([key])} className="min-h-10 rounded-xl border border-zinc-700 px-2 text-xs text-zinc-400">Não são duplicados</button></div>{reviewOpen===key&&group.members.map(customer=><div key={customer.id} className="mt-2 rounded-xl border border-zinc-800 p-3"><p className="font-bold text-zinc-200">{customer.name}</p>{customerAddresses(customer).map(a=><p key={a.id} className="mt-1 text-xs text-zinc-400">{a.address}</p>)}<p className="mt-1 text-xs text-zinc-400">{customerPhones(customer).map(p=>p.number).join(' · ')||'Telefone não confirmado'}</p><button type="button" onClick={()=>router.push('/clientes/editar?id='+encodeURIComponent(customer.id))} className="mt-2 min-h-10 text-xs font-bold text-sky-300">Completar identificação <ArrowRight size={13} className="inline"/></button></div>)}</div>})}
+        {filteredUnverified.slice(0,30).map(group=>{const key='address:'+group.members.map(c=>c.id).sort().join('|');return <div key={key} className="mb-3 rounded-xl border border-zinc-800 p-3"><div className="flex items-center gap-2"><p className="flex-1 text-sm font-black text-zinc-200">{group.name} · {group.members.length}</p><label className="text-xs text-zinc-400"><input type="checkbox" checked={selectedGroups.includes(key)} onChange={e=>setSelectedGroups(old=>e.target.checked?[...old,key]:old.filter(k=>k!==key))}/> Selecionar</label></div><div className="mt-2 flex gap-2"><button type="button" onClick={()=>setReviewOpen(reviewOpen===key?null:key)} className="min-h-10 flex-1 rounded-xl bg-sky-500/10 text-xs text-sky-200">Comparar cadastros</button><button type="button" onClick={()=>void dismissGroups([key])} className="min-h-10 rounded-xl border border-zinc-700 px-2 text-xs text-zinc-400">Não são duplicados</button></div>{reviewOpen===key&&group.members.map(customer=><div key={customer.id} className="mt-2 rounded-xl border border-zinc-800 p-3"><p className="font-bold text-zinc-200">{customer.name}</p>{customerAddresses(customer).map(a=><p key={a.id} className="mt-1 text-xs text-zinc-400">{a.address}</p>)}<p className="mt-1 text-xs text-zinc-400">{customerPhones(customer).map(p=>p.number).join(' · ')||'Telefone não confirmado'}</p><button type="button" onClick={()=>router.push('/clientes/editar?id='+encodeURIComponent(customer.id))} className="mt-2 min-h-10 text-xs font-bold text-sky-300">Completar identificação <ArrowRight size={13} className="inline"/></button></div>)}</div>})}
         {filteredUnverified.length>30&&<p className="text-[10px] text-zinc-500">Mostrando 30 grupos. Pesquise pelo nome para localizar os demais.</p>}
       </details>}
 

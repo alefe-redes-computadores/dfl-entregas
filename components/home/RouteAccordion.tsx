@@ -1063,10 +1063,10 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
         </div>
       </button>
 
-      {isOpen && motoboyObj && ownerCanOpenSettlement && !hideMotoboyActions && <nav aria-label={`Ações do motoboy ${motoboyObj.name}`} className="mx-3 mb-2 flex flex-wrap gap-2">
+      {isOpen && motoboyObj && ownerCanOpenSettlement && !hideMotoboyActions && <details className="mx-3 mb-2 rounded-xl border border-zinc-800 bg-zinc-950/40"><summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 px-3 text-[11px] font-bold text-zinc-400"><UserRound size={14}/> Motoboy e acerto <ChevronDown size={14} className="ml-auto"/></summary><nav aria-label={`Ações do motoboy ${motoboyObj.name}`} className="flex flex-wrap gap-2 p-2">
         <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/details?id=${encodeURIComponent(motoboyObj.id)}`,true))} className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/[.07] px-3 text-xs font-black text-emerald-200"><UserRound size={15}/> Ver motoboy</button>
         <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/acerto?id=${encodeURIComponent(motoboyObj.id)}&date=${encodeURIComponent(operationalRouteDateKey)}`,true))} className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-amber-500/25 bg-amber-500/[.06] px-3 text-xs font-black text-amber-200"><Wallet size={15}/> Consultar acerto</button>
-      </nav>}
+      </nav></details>}
       {returnedCount>0 && <div role="status" className="mx-3 mb-2 rounded-xl border border-amber-500/25 bg-amber-500/[.06] px-3 py-2 text-xs text-amber-200">{returnedCount} retorno(s) à loja nesta rota · <button type="button" onClick={()=>router.push('/entregas/retornos')} className="font-black underline">Ver pendências</button></div>}
       {closingRoute && <div role="status" aria-live="polite" className="mx-3 mb-2 rounded-xl border border-sky-500/25 bg-sky-500/10 px-3 py-2 text-[11px] font-semibold text-sky-200">Última entrega salva. Conferindo e fechando a rota no servidor…</div>}
       {isOpen && totalDeliveries > 1 && totalStops !== totalDeliveries && (
@@ -1121,7 +1121,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
               </span>
             )}
 
-            {!isVirtualRoute && clientsWithPhone.length > 0 && (
+            {!isCompleted && !isVirtualRoute && clientsWithPhone.length > 0 && (
               <button
                 onClick={() => setIsDispatchModalOpen(true)}
                 className="flex items-center gap-1 bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 px-3 py-1 rounded-full text-xs font-bold active:scale-95 transition-all shadow-sm"

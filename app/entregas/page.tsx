@@ -1,5 +1,9 @@
 // app/entregas/page.tsx
 'use client';
+import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
+import {CreateAction} from '@/components/layout/CreateAction';
+import {DeliveryOriginBadge} from '@/components/deliveries/DeliveryOriginBadge';
+import {deliveryChannel} from '@/lib/delivery-presentation';
 
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -40,7 +44,7 @@ import { operationalBackTarget, withOperationalReturnTo } from '@/lib/native/nav
 import { OPERATION_BATCH, OPERATION_FIRST_BATCH, nextProgressiveCount, progressiveCount } from '@/lib/operation/progressiveWindow';
 
 type StatusFilter = 'todas' | 'pendentes' | 'concluidas' | 'incompletas' | 'canceladas';
-type OriginFilter = 'todas' | 'ifood' | 'food99' | 'keeta' | 'loja';
+type OriginFilter = 'todas' | 'ifood' | 'food99' | 'keeta' | 'loja' | 'site';
 type FulfillmentFilter = 'todas' | FulfillmentMode;
 
 const normalize = (value: unknown) =>
@@ -155,7 +159,7 @@ export default function DeliveriesPage() {
         // Os casos "incompletas" ainda usam a validação completa abaixo.
         .filter((delivery) => {
           if (paymentPending && (isCancelledSiteDelivery(delivery) || deriveDeliveryPaymentState(delivery) === 'paid')) return false;
-          if (origin !== 'todas' && delivery.origin !== origin) return false;
+          if (origin !== 'todas' && deliveryChannel(delivery) !== (origin==='loja'?'store':origin)) return false;
           if (fulfillment !== 'todas' && getFulfillmentMode(delivery) !== fulfillment) return false;
           if (status === 'concluidas') return delivery.completed === true;
           if (status === 'pendentes') return !delivery.completed && !isCancelledSiteDelivery(delivery);
@@ -263,7 +267,7 @@ export default function DeliveriesPage() {
             <h1 className="font-heading text-2xl font-bold text-zinc-50">Pedidos</h1>
           </div>
         </div>
-
+        <CreateAction label="Novo pedido" href="/entregas/nova" tone="amber" kind="order"/>
       </header>
 
       {!allDatesForCustomer && (
@@ -283,7 +287,7 @@ export default function DeliveriesPage() {
           className="flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-2xl bg-zinc-800/75 px-3"
         >
           <CalendarDays size={17} className="text-amber-400" />
-          <span className="truncate text-sm font-black capitalize text-zinc-100">
+          <span className="truncate text-sm font-black first-letter:uppercase text-zinc-100">
             {operationalDayLabel(selectedDate)}
           </span>
         </button>
@@ -397,7 +401,7 @@ export default function DeliveriesPage() {
         </div>
 
         {advancedFiltersOpen && (
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/35 p-3">
+          <FilterSheet title="Filtrar pedidos" onClose={()=>setAdvancedFiltersOpen(false)}>
             <div className="grid grid-cols-2 gap-2">
               <button
                 onClick={() =>
@@ -431,11 +435,12 @@ export default function DeliveriesPage() {
             <p className="mb-2 mt-3 text-[8px] font-black uppercase tracking-wider text-zinc-600">
               Modalidade
             </p>
-            <div className="grid grid-cols-4 gap-1.5">
+            <div className="grid grid-cols-2 gap-2">
               {(
                 [
                   ['todas', 'Todos'],
-                  ['delivery', 'Entrega'],
+                  ['delivery', 'Entrega DFL'],
+                  ['external_delivery','Parceira'],
                   ['pickup', 'Retirada'],
                   ['counter', 'Balcão'],
                 ] as const
@@ -459,9 +464,9 @@ export default function DeliveriesPage() {
             <p className="mb-2 mt-3 text-[8px] font-black uppercase tracking-wider text-zinc-600">
               Origem
             </p>
-            <div className="grid grid-cols-5 gap-1.5">
+            <div className="grid grid-cols-3 gap-2">
               {(
-                ['todas', 'ifood', 'food99', 'keeta', 'loja'] as OriginFilter[]
+                ['todas', 'ifood', 'food99', 'keeta', 'loja', 'site'] as OriginFilter[]
               ).map((value) => (
                 <button
                   key={value}
@@ -482,11 +487,12 @@ export default function DeliveriesPage() {
                         ? '99Food'
                       : value === 'keeta'
                         ? 'Keeta'
-                      : 'Loja'}
+                      : value==='site'?'SITE':'LOJA'}
                 </button>
               ))}
             </div>
-          </div>
+            <button type="button" onClick={()=>setAdvancedFiltersOpen(false)} className="min-h-12 w-full rounded-xl bg-amber-400 text-xs font-black text-zinc-950">Aplicar filtros</button>
+          </FilterSheet>
         )}
       </section>
 
@@ -512,19 +518,7 @@ export default function DeliveriesPage() {
               }`}
             >
               <div className="flex items-start gap-3">
-                <div
-                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                    delivery.origin === 'ifood'
-                      ? 'bg-red-500/10 text-red-400'
-                      : delivery.origin === 'food99'
-                        ? 'bg-amber-400/10 text-amber-300'
-                      : delivery.origin === 'keeta'
-                        ? 'bg-violet-400/10 text-violet-300'
-                      : 'bg-emerald-500/10 text-emerald-400'
-                  }`}
-                >
-                  {delivery.origin === 'ifood' ? <Smartphone size={19} /> : delivery.origin === 'food99' || delivery.origin === 'keeta' ? <ShoppingBag size={19} /> : <Store size={19} />}
-                </div>
+                <DeliveryOriginBadge channel={deliveryChannel(delivery)} square/>
 
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
@@ -676,7 +670,7 @@ export default function DeliveriesPage() {
                 icon={ChevronLeft}
               />
               <div className="text-center">
-                <p className="font-heading text-base font-black capitalize text-zinc-100">
+                <p className="font-heading text-base font-black first-letter:uppercase text-zinc-100">
                   {calendarMonth.toLocaleDateString('pt-BR', {
                     month: 'long',
                     year: 'numeric',

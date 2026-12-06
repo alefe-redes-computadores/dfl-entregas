@@ -4,7 +4,7 @@ import { customerPhones, customerAddresses } from '@/lib/customer-contact-book';
 
 import {
   normalizeCustomerName,
-  sameCustomerAddress,
+  sameCustomerIdentityAddress,
 } from '@/lib/customer-identity';
 
 const phoneDigits = (value?: string) => { const digits=(value || '').replace(/\D/g, ''); return digits.startsWith('55') && digits.length > 11 ? digits.slice(2) : digits; };
@@ -82,7 +82,7 @@ export function customerDuplicateCandidates(
       if (distinctLeft.length && distinctRight.length) continue;
       const leftAddresses = customerAddresses(left);
       const rightAddresses = customerAddresses(right);
-      const sameAddress = leftAddresses.some(a => rightAddresses.some(b => sameCustomerAddress(a.address,b.address)));
+      const sameAddress = leftAddresses.some(a => rightAddresses.some(b => sameCustomerIdentityAddress(a.address,b.address)));
       const samePhone = matchingPhones.length > 0;
       result.push({left,right,score:samePhone && sameAddress ? 99 : 97,
         reasons:[

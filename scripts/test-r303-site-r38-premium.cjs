@@ -88,7 +88,7 @@ ok(details.includes('readyLock.current')&&details.includes('completionLock.curre
 ok(details.includes('aria-busy={isMarkingReady}')&&details.includes('aria-busy={isCompleting}'),'accessible progress');
 ok(details.indexOf('await updateDelivery(delivery.id, { pickup_ready_at:') < details.indexOf("void kickManualPickup(delivery.id, 'ready')"),'ready write before manual notice');
 ok(details.includes("if (!canMarkSitePickupReady(delivery) || isMarkingReady) return;")&&details.includes('sitePickup'), 'Site ready authority unchanged');
-ok(details.includes("if (mode === 'pickup' && !delivery.pickup_ready_at)"),'completion requires readiness');
+ok(details.includes("mode === 'pickup' && !delivery.pickup_ready_at")&&details.includes("mode==='counter'&&!delivery.preparation_ready_at"),'completion requires readiness');
 ok(details.includes("if (logistics) {")&&details.includes("if (!routeStartedAt(route))"),'route still guarded');
 ok(details.includes('setIsIfoodModalOpen(true)')&&details.includes('executeCompletion(inputCode)'),'iFood code preserved');
 ok(details.includes("router.replace('/');")&&details.includes('paymentConfirmed'),'existing completion and finance preserved');

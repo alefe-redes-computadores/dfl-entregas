@@ -75,7 +75,8 @@ ok(more.includes("router.push('/mais/inteligencia')")&&more.includes('Inteligên
 ok(!more.includes('Estado operacional')&&more.includes("router.push('/mais/diagnostico')"),'estado inerte removido, diagnóstico preservado');
 ok(read('app/mais/inteligencia/page.tsx').includes('<OperationalRadar />')&&read('app/mais/inteligencia/page.tsx').includes('legacyRadarOpen &&')&&read('app/mais/inteligencia/page.tsx').includes('aria-expanded={legacyRadarOpen}')&&!more.includes('<OperationalRadar />'),'Radar legado mantido oculto com testes preservados');
 const st=read('store/useAppStore.ts');
-ok(st.includes('source.operational_review?.events?.length')&&st.includes('target.operational_review?.events?.length'),'merge sem perda silenciosa da trilha');
+const identityServer=read('lib/integration/server/customerIdentity360.ts');
+ok(identityServer.includes('c.operational_review?.events?.length')&&identityServer.includes('assertCustomer(source);assertCustomer(target);')&&identityServer.includes('tx.create(auditRef,audit)'),'merge transacional protege a trilha de ambos os cadastros e registra auditoria');
 ok(read('scripts/pre-apk.cjs').includes("'scripts/test-r299-inteligencia-p7.cjs'"),'novo gate PRE-APK');
 ok(read('scripts/pre-apk.cjs').includes("'scripts/test-r299-integridade-site-p6.cjs'")&&read('scripts/pre-apk.cjs').includes("'scripts/test-r299-fechamento-p5.cjs'"),'cirurgias anteriores preservadas');
 console.log(`R299 P7: ${checks} verificações herméticas aprovadas`);

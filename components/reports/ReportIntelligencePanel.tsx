@@ -103,12 +103,10 @@ export function ReportIntelligencePanel({
               </p>
             </div>
             <h2 className="mt-2 font-heading text-lg font-black text-zinc-100">
-              Leitura contextual · {periodLabel}
+              Destaques · {periodLabel}
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-zinc-500">
-              O cérebro usa somente a janela selecionada neste relatório. Sinais
-              são contextuais e explicáveis; não são ranking de pessoas nem
-              prova de causa.
+              Análise dos pedidos, rotas e compras deste período. Os destaques ajudam a identificar oportunidades, sem classificar pessoas.
             </p>
           </div>
 
@@ -142,11 +140,10 @@ export function ReportIntelligencePanel({
         {highlights.length === 0 ? (
           <div className="rounded-2xl border border-zinc-800 bg-zinc-950/45 px-4 py-4">
             <p className="text-sm font-bold text-zinc-300">
-              Sem sinal conclusivo nesta janela
+              Sem destaque relevante neste período
             </p>
             <p className="mt-1 text-xs leading-relaxed text-zinc-600">
-              O app prefere não fabricar uma conclusão quando a amostra ainda é
-              pequena ou não há diferença operacional relevante.
+              Ainda não há registros suficientes ou diferenças relevantes para destacar.
             </p>
           </div>
         ) : (
@@ -184,7 +181,7 @@ export function ReportIntelligencePanel({
                         {confidenceLabel[insight.confidence]}
                       </span>
                       <span className="text-[9px] font-bold text-zinc-600">
-                        amostra {insight.sampleSize}
+                        {insight.sampleSize} registros
                       </span>
                     </div>
 

@@ -373,6 +373,7 @@ const tests=[
   'scripts/test-r76-p2-kitchen.cjs',
   'scripts/test-owner-profile-identity.cjs',
   'scripts/test-experience-closure-360.cjs',
+  'scripts/test-customer-identity-360.cjs',
 ];
 
 const missing = tests.filter(file => !fs.existsSync(file));

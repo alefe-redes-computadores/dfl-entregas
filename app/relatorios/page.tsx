@@ -133,7 +133,7 @@ export default function RelatoriosPage() {
 
   return (
     <div className="relative flex flex-col gap-5 pb-28">
-      <PageHeader title="Relatórios" subtitle="Dados reais · cobertura explícita" to="/" onBack={()=>router.replace('/')} action={<button type="button" onClick={()=>setPeriodOpen(true)} className="flex min-h-10 items-center gap-1.5 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3 text-xs font-bold text-emerald-300"><CalendarDays size={14}/>{currentPeriodLabel}<ChevronDown size={14}/></button>}/>
+      <PageHeader root title="Relatórios" subtitle="Desempenho da operação" to="/" onBack={()=>router.replace('/')} action={<button type="button" onClick={()=>setPeriodOpen(true)} className="flex min-h-10 items-center gap-1.5 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3 text-xs font-bold text-emerald-300"><CalendarDays size={14}/>{currentPeriodLabel}<ChevronDown size={14}/></button>}/>
 
       <section className="mx-2 rounded-[24px] border border-zinc-800/80 bg-zinc-900/50 p-1.5">
         <div className="grid grid-cols-4 gap-1">
@@ -167,7 +167,7 @@ export default function RelatoriosPage() {
       <main className="flex flex-col gap-4 px-2">
         <section className="grid grid-cols-2 gap-3">
           <SummaryCard
-            title="Entregas"
+            title="Entregas em rota"
             value={model.metrics.totalDeliveries}
             subtitle={variationSubtitle(
               model.metrics.deliveryVariation,
@@ -615,7 +615,7 @@ export default function RelatoriosPage() {
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-[10px] font-black uppercase tracking-[.18em] text-violet-400">
-                    Memória operacional
+                    Histórico de pedidos
                   </p>
                   <h2 className="mt-1 font-black text-zinc-100">
                     Clientes recorrentes
@@ -671,7 +671,7 @@ export default function RelatoriosPage() {
 
                 {intelligence.memory.recurringCustomers.length === 0 && (
                   <div className="rounded-2xl border border-dashed border-zinc-800 px-3 py-8 text-center text-xs text-zinc-600">
-                    Ainda não há clientes com amostra recorrente suficiente neste período.
+                    Ainda não há clientes com pedidos recorrentes suficientes neste período.
                   </div>
                 )}
               </div>

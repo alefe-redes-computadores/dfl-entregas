@@ -1,4 +1,5 @@
 'use client';
+import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
 import { PageHeader } from '@/components/layout/PageHeader';
 
 import { useMemo, useState } from 'react';
@@ -497,15 +498,12 @@ export default function ExpensesPage() {
         {(type !== 'todas' || source !== 'todas' || motoboyFilter !== 'todos') && <button type="button" onClick={() => {setType('todas');setSource('todas');setMotoboyFilter('todos')}} className="h-11 rounded-[14px] px-3 text-[10px] font-black text-zinc-600">Limpar</button>}
       </div>
 
-      {filtersOpen && <div className="fixed inset-0 z-[120] flex items-end bg-black/75 p-3 backdrop-blur-sm" onMouseDown={event=>{if(event.target===event.currentTarget)setFiltersOpen(false)}}>
-        <section className="dfl-bottom-sheet mx-auto w-full max-w-md p-5 pb-7">
-          <div className="flex items-center justify-between"><div><p className="text-[11px] font-black uppercase tracking-[.16em] text-rose-400">Despesas</p><h2 className="mt-1 font-heading text-lg font-black text-zinc-100">Filtrar lançamentos</h2></div><button onClick={()=>setFiltersOpen(false)} className="dfl-icon-button"><X size={17}/></button></div>
+      {filtersOpen && <FilterSheet title="Filtrar despesas" onClose={()=>setFiltersOpen(false)}>
           <ExpenseFilter label="Categoria" value={type} setValue={value=>setType(value as OperationalExpenseType|'todas')} options={[['todas','Todas'],...(Object.keys(META) as OperationalExpenseType[]).map(key=>[key,META[key].label] as [string,string])]} />
           <ExpenseFilter label="Origem" value={source} setValue={value=>setSource(value as SourceFilter)} options={[['todas','Todas as origens'],['manual','Manuais'],['motoboy_settlement','Acertos']]} />
           <ExpenseFilter label="Motoboy" value={motoboyFilter} setValue={setMotoboyFilter} options={[['todos','Todos'],...motoboys.map(item=>[item.id,item.name] as [string,string])]} />
           <div className="mt-5 grid grid-cols-2 gap-2"><button type="button" onClick={()=>{setType('todas');setSource('todas');setMotoboyFilter('todos')}} className="h-12 rounded-xl border border-zinc-800 text-xs font-black text-zinc-500">Limpar</button><button type="button" onClick={()=>setFiltersOpen(false)} className="h-12 rounded-xl bg-rose-500 text-xs font-black text-white">Aplicar</button></div>
-        </section>
-      </div>}
+      </FilterSheet>}
 
       <section className="space-y-4">
         {grouped.map(([key, items]) => (
