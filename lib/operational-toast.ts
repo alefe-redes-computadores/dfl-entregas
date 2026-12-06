@@ -13,12 +13,16 @@ const pulse = (type: NotificationType) => {
   void Haptics.notification({ type }).catch(() => undefined);
 };
 
+const lastPulse=new Map<string,number>();
 const feedback = (
   kind: string,
   type: NotificationType,
   method: typeof sonnerToast.success,
 ) => (message: ToastMessage, data?: ToastData) => {
-  pulse(type);
+  const id=stableId(kind,message,data),key=kind+':'+String(id),now=Date.now();
+  for(const [old,at] of lastPulse)if(now-at>1800)lastPulse.delete(old);
+  if(!lastPulse.has(key))pulse(type);
+  lastPulse.set(key,now);
   return method(message, { ...data, duration: kind === 'success' ? (Number.isFinite(data?.duration) ? data!.duration : 2200) : (Number.isFinite(data?.duration) ? data!.duration : 5000), id: stableId(kind, message, data) });
 };
 
