@@ -735,8 +735,11 @@ try{
     async function exportMode(label,expected,suffix){
       pngs.length=0;
       await exportPage.evaluate(()=>{window.__r85CanvasText=[];});
-      await exportPage.getByRole('button',{name:label,exact:true}).click();
-      await exportPage.getByRole('button',{name:label,exact:true}).waitFor();
+      await exportPage.getByRole('button',{name:'Compartilhar acerto',exact:true}).click();
+      const sheet=exportPage.getByRole('dialog',{name:'Compartilhar acerto',exact:true});
+      await sheet.getByRole('button',{name:new RegExp('^'+label)}).click();
+      await sheet.getByRole('button',{name:'Compartilhar',exact:true}).click();
+      await sheet.waitFor({state:'hidden'});
       for(let i=0;i<80&&pngs.length<expected;i++)await new Promise(resolve=>setTimeout(resolve,250));
       assert.equal(pngs.length,expected,'number of actually downloaded PNGs for '+suffix);
       for(let i=0;i<pngs.length;i++){

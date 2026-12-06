@@ -253,7 +253,7 @@ export default function HomePage() {
       (order) => getFulfillmentMode(order) === 'external_delivery',
     ).length;
 
-    const faturamentoTotal = ordersDoDia.reduce(
+    const faturamentoTotal = (globalMotoboy ? deliveriesDoDia : ordersDoDia).reduce(
       (acc, order) => acc + (isCancelledSiteDelivery(order) ? 0 : deliveryEconomicValue(order)),
       0,
     );

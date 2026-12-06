@@ -35,7 +35,7 @@ function getGreeting(): string {
 
 export function Header() {
   const pathname = usePathname();
-  const focusedForm = pathname === '/entregas/nova' || pathname === '/entregas/editar';
+  const focusedForm = !['/','/loja','/relatorios','/mais'].includes(pathname.replace(/\/$/,'')||'/');
   const isSyncing = useAppStore((state) => state.isSyncing);
   const syncError = useAppStore((state) => state.syncError);
   const user = useAppStore((state) => state.user);

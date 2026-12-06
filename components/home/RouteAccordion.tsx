@@ -232,6 +232,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
   const departureReady = isRouteDepartureReady(route, deliveries);
   const departureNeedsReview = routeDepartureNeedsReview(route, deliveries);
   const isInProgress = route.status === 'aberta' && !!startedAt;
+  const isReview = route.status === 'aberta' && Boolean(route.end_time && route.reopened_at);
   const isCompleted = route.status === 'fechada';
   const hasSiteDelivery = deliveries.some(
     (delivery) => delivery.source_system === 'dfl_site',
@@ -549,7 +550,9 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
               (item.status || 'pending') === 'pending',
           );
 
-      if (pendingIfood.length > 0) {
+      if (isReview) {
+        toast.success('Conferência concluída.', {description:'Encerramento original preservado.'});
+      } else if (pendingIfood.length > 0) {
         const params = new URLSearchParams();
 
         if (operationalRouteDateKey) {
@@ -1010,7 +1013,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
             <div className="flex min-w-0 items-center gap-1.5">
               <p className={clsx("min-w-0 font-heading text-base font-bold min-[390px]:text-lg", !isAwaitingRoute && "truncate", isCompleted ? "text-emerald-400" : "text-zinc-50")}>{route.name}</p>
               {isNotStarted && <span className="rounded-full bg-zinc-700 px-2 py-0.5 text-[9px] font-bold uppercase text-zinc-300">Montando</span>}
-              {isInProgress && <span className="rounded-full bg-sky-500 px-2 py-0.5 text-[9px] font-bold uppercase text-white shadow-sm shadow-sky-500/30">Na Rua</span>}
+              {isInProgress && <span className="rounded-full bg-sky-500 px-2 py-0.5 text-[9px] font-bold uppercase text-white shadow-sm shadow-sky-500/30">{isReview ? "Em conferência" : "Na rua"}</span>}
             </div>
             <div className="flex items-center gap-1.5 mt-0.5 text-xs font-semibold text-zinc-400">
               <MotoIcon size={12} className={isInProgress ? 'text-sky-400' : isCompleted ? 'text-emerald-500' : 'text-zinc-500'} />
@@ -1031,7 +1034,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
           {!isCompleted ? (
             <span className={clsx("max-w-[86px] whitespace-normal rounded-xl px-2 py-1 text-center text-[10px] font-black leading-tight min-[390px]:max-w-[125px] min-[390px]:rounded-full min-[390px]:px-2.5", pendingDeliveriesCount === 0 && totalDeliveries > 0 ? "bg-emerald-500 text-white" : isInProgress ? "bg-sky-500/20 text-sky-400" : "bg-zinc-800 text-zinc-400")}>
               {closingRoute ? 'Conferindo fechamento…' : pendingDeliveriesCount === 0 && totalDeliveries > 0
-                ? 'Finalizar rota'
+                ? (isReview?'Concluir conferência':'Finalizar rota')
                 : pendingStopsCount === pendingDeliveriesCount
                   ? `${pendingDeliveriesCount} pendente${pendingDeliveriesCount !== 1 ? 's' : ''}`
                   : `${pendingDeliveriesCount} pedidos · ${pendingStopsCount} parada${pendingStopsCount !== 1 ? 's' : ''}`}
@@ -1047,7 +1050,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
               <div className="flex max-w-[115px] min-[390px]:max-w-[145px] items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-1">
                 <CheckCircle2 size={14} className="text-emerald-400" />
                 <span className="truncate text-emerald-400 font-bold text-[10px]">
-                  {routeEarnings === null ? 'Rota concluída' : isPrivacyMode ? 'R$ •••••' : `Ganho R$ ${routeEarnings.toFixed(2).replace('.', ',')}`}
+                  Rota concluída
                 </span>
               </div>
             </div>
@@ -1073,7 +1076,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
       {isOpen && !isCompleted && !isVirtualRoute && (totalDeliveries > 0 || returnedCount > 0) && pendingDeliveriesCount === 0 && (
         <div className="mx-3 mb-2 flex min-w-0 items-start gap-2 rounded-xl border border-sky-500/20 bg-sky-500/[.055] px-3 py-2.5 text-[11px] leading-relaxed text-sky-200" role="status" aria-live="polite">
           <span className="mt-0.5 h-2 w-2 shrink-0 rounded-full bg-sky-400" aria-hidden="true" />
-          <span>{storeSettings.autoCloseCompletedRoutes !== false ? 'Sem entregas pendentes na rota; retornos continuam na fila de reentrega. Se necessário, use Finalizar rota.' : 'Sem entregas pendentes na rota. Fechamento automático desligado: finalize a rota manualmente.'}</span>
+          <span>{isReview ? 'Revise os dados e conclua a conferência. O encerramento original será preservado.' : storeSettings.autoCloseCompletedRoutes !== false ? 'Todas as paradas foram atendidas. Retornos, se houver, continuam na fila de reentrega.' : 'Todas as paradas foram atendidas. Finalize a rota quando estiver pronto.'}</span>
         </div>
       )}
       {isOpen && !isCompleted && !isVirtualRoute && routePreviewStops.length > 0 && routePreviewStops.length > 1 && (
@@ -1309,7 +1312,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
                   <CheckCircle2 size={18} />
                   {pendingDeliveriesCount > 0
                     ? `${pendingDeliveriesCount} entrega${pendingDeliveriesCount === 1 ? '' : 's'} pendente${pendingDeliveriesCount === 1 ? '' : 's'}`
-                    : 'Finalizar rota'}
+                    : isReview?'Concluir conferência':'Finalizar rota'}
                 </button>
               )
             ) : null}

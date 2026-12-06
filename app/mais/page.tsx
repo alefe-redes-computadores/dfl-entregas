@@ -122,7 +122,7 @@ export default function MaisPage() {
       <button type="button" disabled={leaving} onClick={() => void handleLogout()}
         className="flex min-h-11 w-full items-center justify-center gap-2 rounded-[15px] border border-rose-500/15 text-xs font-bold text-rose-300 transition active:bg-rose-500/5 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-400"><LogOut size={16}/>{leaving ? 'Encerrando sessão…' : 'Sair da conta'}</button>
     </section>
-    <p className="flex items-center justify-center gap-1.5 text-[10px] text-zinc-500">Desenvolvido por Álefe <Heart size={12} className="text-rose-400"/></p>
+    <p className="flex items-center justify-center gap-1.5 text-[10px] text-zinc-500">Desenvolvido com <Heart size={12} className="text-rose-400"/> por Álefe Jôhsefe</p>
     <p className="px-3 text-center text-[10px] leading-relaxed text-zinc-600"><WalletCards size={12} className="mr-1 inline-block align-[-2px]"/>Pedidos, pessoas, compras, estoque e despesas estão reunidos na Loja.</p>
   </main>;
 }

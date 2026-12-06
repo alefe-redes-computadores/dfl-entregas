@@ -3081,12 +3081,12 @@ export const useAppStore = create<AppState>()(
         const endTime = options?.effectiveEndTime || now;
         const routeRef = doc(db, 'routes', routeId);
         const deliveryRefs = routeDeliveries.map((delivery) => doc(db, 'deliveries', delivery.id));
-        const finalEndTime = await runTransaction(db, async (transaction) => {
+        const closure = await runTransaction(db, async (transaction) => {
           // Todas as leituras vêm ANTES das atualizações, conforme contrato do Firestore.
           const persistedRoute = await transaction.get(routeRef);
           if (!persistedRoute.exists()) throw new Error('Rota não encontrada no servidor. Atualize a tela.');
           const remoteRoute = persistedRoute.data() as Route;
-          if (remoteRoute.status === 'fechada') return remoteRoute.end_time || endTime;
+          if (remoteRoute.status === 'fechada') return {closedAt:remoteRoute.end_time || endTime,firstClosure:false};
           if (!routeStartedAt({ ...remoteRoute, id: routeId })) {
             throw new Error('Esta rota ainda não foi iniciada no servidor. Atualize antes de fechar.');
           }
@@ -3121,8 +3121,9 @@ export const useAppStore = create<AppState>()(
               });
             }
           });
-          return closedAt;
+          return {closedAt,firstClosure:!remoteRoute.end_time};
         });
+        const finalEndTime=closure.closedAt;
 
         // UI só anuncia conclusão depois da transação confirmada.
         set((state) => ({
@@ -3181,14 +3182,14 @@ export const useAppStore = create<AppState>()(
             (item) => item.route_id === routeId && item.status === 'pending',
           ).length;
 
-          if (routePendingCount > 0 && !motoboyConfirmsIfood) {
+          if (closure.firstClosure && routePendingCount > 0 && !motoboyConfirmsIfood) {
             void notifyIfoodRoutePending(
               routeId,
               routeBeforeClose.name || 'a rota',
               routePendingCount,
               get().storeSettings.notificationPreferences,
             );
-          } else if (pendingAfter.length >= pendingBefore) {
+          } else if (closure.firstClosure && pendingAfter.length >= pendingBefore) {
             void notifyRouteFinished(
               routeId,
               routeBeforeClose.name || 'Rota',
