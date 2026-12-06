@@ -37,6 +37,9 @@ const order=(id,c,over={})=>({id,customer_id:c,customer_name:'Pessoa Teste',orig
  await assert.rejects(()=>mergeCustomerIdentity(db,'fixture-owner',other,target,true),/evidência/);
  await assert.rejects(()=>mergeCustomerIdentity(db,'fixture-owner',active,target,true),/pedidos ativos/);
  await assert.rejects(()=>mergeCustomerIdentity(db,'fixture-owner',external,target,true),/vínculos externos/);
+ await ref(other).set(customer(other,{operational_review:{events:[{id:'protected-review'}]}}));
+ await assert.rejects(()=>mergeCustomerIdentity(db,'fixture-owner',other,target,true),/protegido/);
+ await assert.rejects(()=>mergeCustomerIdentity(db,'fixture-owner',target,other,true),/protegido/);
  const [one,two]=await Promise.all([mergeCustomerIdentity(db,'fixture-owner',source,target,true),mergeCustomerIdentity(db,'fixture-owner',source,target,true)]);
  assert.equal(one.id,two.id,'retry and concurrent merge idempotent');
  assert.equal((await ref(source).get()).data().merged_into,target);

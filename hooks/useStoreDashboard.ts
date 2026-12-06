@@ -21,6 +21,7 @@ export interface StoreDashboardData {
   goToNextDay: () => void;
   formattedDateLabel: string;
 
+  selectedDateOrderCount: number;
   selectedDateOrders: Delivery[];
   selectedDateDeliveries: Delivery[];
   selectedDateRoutes: Route[];
@@ -66,6 +67,7 @@ export function useStoreDashboard(): StoreDashboardData {
 
   const operation = useMemo(() => {
     const selectedDateOrders: Delivery[] = [];
+    let selectedDateOrderCount=0;
     const selectedDateRoutes: Route[] = [];
     const datesWithOperation = new Set<string>();
 
@@ -89,8 +91,9 @@ export function useStoreDashboard(): StoreDashboardData {
         const key = dateKey(value);
         datesWithOperation.add(key);
 
-        if (key === selectedDateKey && !isCancelledSiteDelivery(delivery)) {
-          selectedDateOrders.push(delivery);
+        if (key === selectedDateKey) {
+          selectedDateOrderCount+=1;
+          if (!isCancelledSiteDelivery(delivery)) selectedDateOrders.push(delivery);
         }
       }
     }
@@ -182,6 +185,7 @@ export function useStoreDashboard(): StoreDashboardData {
       : 0;
 
     return {
+      selectedDateOrderCount,
       selectedDateOrders,
       selectedDateRoutes,
       selectedDateDeliveries,

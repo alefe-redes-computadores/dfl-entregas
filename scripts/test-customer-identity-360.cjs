@@ -20,4 +20,5 @@ assert.equal(findStrongCustomer([a],a.name,{phone:a.phone}).id,'a');
 assert.equal(strongCustomerPairs([a,b]).length,1);
 assert.equal(nextCustomerName([a],'Ana P. (3)'),'Ana P.');
 assert.equal(identityDisplayName(b),'Ana P.');
+assert.equal(identityDisplayName({...b,name:'Ana P. (2) (3)'}),'Ana P.');
 console.log('Customer Identity 360: strict phone/address, ambiguous names, no numbering, unique reuse and protected aliases passed.');

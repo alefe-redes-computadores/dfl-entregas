@@ -17,7 +17,7 @@ const STREET_ALIASES: Array<[RegExp, string]> = [
 
 export const customerBaseName = (value?: string) =>
   String(value || '')
-    .replace(/\s*\(\d+\)\s*$/, '')
+    .replace(/(?:\s*\(\d+\))+\s*$/, '')
     .trim();
 
 export const normalizeCustomerName = (value?: string) =>

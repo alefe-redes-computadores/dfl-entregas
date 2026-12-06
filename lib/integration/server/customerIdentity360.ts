@@ -25,10 +25,10 @@ export async function mergeCustomerIdentity(db:Firestore,uid:string,sourceId:str
   assertOrders(orders);
   const at=new Date().toISOString();
   const contacts=customerContactPayload([...customerPhones(target),...customerPhones(source).map(p=>({...p,primary:false}))],[...customerAddresses(target),...customerAddresses(source).map(a=>({...a,primary:false}))]);
-  const merged=clean({...target,...contacts,name:identityDisplayName(target),observation:[target.observation,source.observation].filter((v,i,a)=>v&&a.indexOf(v)===i).join('\n'),last_confirmation_code:target.last_confirmation_code||source.last_confirmation_code||'',orderCount:orders.length,totalSpent:orders.reduce((sum,d)=>sum+deliveryCustomerCharge(d),0),updated_at:at});
+  const merged=clean({...contacts,name:identityDisplayName(target),observation:[target.observation,source.observation].filter((v,i,a)=>v&&a.indexOf(v)===i).join('\n'),last_confirmation_code:target.last_confirmation_code||source.last_confirmation_code||'',orderCount:orders.length,totalSpent:orders.reduce((sum,d)=>sum+deliveryCustomerCharge(d),0),updated_at:at});
   const audit={sourceId,targetId,sourceName:identityDisplayName(source),targetName:identityDisplayName(target),sourceBefore:ss.data()!,targetBefore:ts.data()!,deliveryIds:sd.docs.map(d=>d.id),targetDeliveryIds:td.docs.map(d=>d.id),deliveriesMoved:sd.size,at,actor_uid:uid,automatic,status:'merged'};
   if(Buffer.byteLength(JSON.stringify(audit),'utf8')>600000)throw Error('Histórico extenso: requer revisão assistida.');
-  tx.create(auditRef,audit);tx.set(targetRef,merged);
+  tx.create(auditRef,audit);tx.set(targetRef,merged,{merge:true});
   // Tombstone mantém o registro original e sincroniza em leitores incrementais.
   tx.update(sourceRef,{merged_into:targetId,identity_merge_id:auditRef.id,updated_at:at});
   for(const d of sd.docs)tx.update(d.ref,{customer_id:targetId,updated_at:at});
