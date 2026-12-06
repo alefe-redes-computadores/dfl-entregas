@@ -58,3 +58,9 @@ export function confirmRouteStopFeedback(routeId: string, stopId: string, action
   if (!previous || previous.action !== action) pulse(NotificationType.Success);
   sonnerToast.success(message, { id: 'dfl-stop-feedback:' + routeId, duration: 1800 });
 }
+
+/** Cada cópia confirmada é uma ação distinta. O toast é reaproveitado, mas o feedback tátil não é suprimido por texto repetido. */
+export function confirmClipboardFeedback(message: string) {
+  pulse(NotificationType.Success);
+  sonnerToast.success(message, {id:'dfl-clipboard-feedback',duration:1800});
+}

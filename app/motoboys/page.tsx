@@ -13,6 +13,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { normalizeName } from '@/lib/motoboy-analytics';
 import { isSuperadminUid } from '@/lib/access/roles';
 import { saoPauloDateKey } from '@/lib/reports/time';
+import {buildPendingMotoboySettlements} from '@/lib/motoboy-settlement-tasks';
 import { buildMotoboyOverview } from '@/lib/motoboy-overview';
 
 type Filter = 'ativos' | 'inativos' | 'todos';
@@ -24,6 +25,8 @@ export default function MotoboysPage() {
   const deliveries = useAppStore((state) => state.deliveries);
   const isOwner = useAppStore((state) => isSuperadminUid(state.user?.uid));
   const dateKey = useAppStore((state) => saoPauloDateKey(state.selectedDate));
+  const expenses=useAppStore(s=>s.operationalExpenses),adjustments=useAppStore(s=>s.motoboyAdjustments),stockSupplies=useAppStore(s=>s.stockSupplies);
+  const pendingIds=useMemo(()=>new Set(buildPendingMotoboySettlements({motoboys,routes,deliveries,expenses,adjustments,stockSupplies,dateKey}).map(t=>t.motoboy.id)),[motoboys,routes,deliveries,expenses,adjustments,stockSupplies,dateKey]);
   const [filter, setFilter] = useState<Filter>('ativos');
   const [query, setQuery] = useState('');
   const [viewReady,setViewReady]=useState(false);
@@ -76,10 +79,7 @@ export default function MotoboysPage() {
             <Small value={motoboy.payment_rule ? 'Pronta' : 'Pendente'} label="Regra diária" />
           </div>
         </button>
-        {isOwner && <nav aria-label={`Ações de ${motoboy.name}`} className="grid grid-cols-2 gap-2 border-t border-zinc-800/75 p-2">
-          <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(`/motoboys/details?id=${encodeURIComponent(motoboy.id)}`,true))} className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-950/65 text-[11px] font-black text-zinc-200"><UserRound size={15}/> Ver perfil</button>
-          <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(`/motoboys/acerto?id=${encodeURIComponent(motoboy.id)}&date=${encodeURIComponent(dateKey)}`,true))} className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-amber-500/25 bg-amber-500/[.06] text-[11px] font-black text-amber-200"><Wallet size={15}/> Simular acerto</button>
-        </nav>}
+        {isOwner&&pendingIds.has(motoboy.id)&&<div className="flex justify-end border-t border-zinc-800/75 px-3 py-2"><button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(`/motoboys/acerto?id=${encodeURIComponent(motoboy.id)}&date=${encodeURIComponent(dateKey)}`,true))} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-amber-500/25 bg-amber-500/[.06] px-3 text-[11px] font-bold text-amber-200"><Wallet size={14}/> Acerto pendente</button></div>}
         </div>)}
       {filtered.length === 0 && <div className="dfl-empty"><Bike className="mx-auto text-zinc-700" /><p className="mt-3 text-sm text-zinc-500">Nenhum entregador encontrado.</p></div>}
     </div>

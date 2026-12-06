@@ -167,7 +167,7 @@ export default function RelatoriosPage() {
       <main className="flex flex-col gap-4 px-2">
         <section className="grid grid-cols-2 gap-3">
           <SummaryCard
-            title="Entregas"
+            title="Entregas em rota"
             value={model.metrics.totalDeliveries}
             subtitle={variationSubtitle(
               model.metrics.deliveryVariation,

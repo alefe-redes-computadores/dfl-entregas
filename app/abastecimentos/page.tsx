@@ -182,9 +182,9 @@ export default function StockSuppliesPage() {
 
   return (
     <div className="dfl-page">
-      <PageHeader title="Compras" eyebrow="Histórico de aquisição" tone="amber" to="/loja" onBack={()=>router.replace('/loja')} action={<button type="button" onClick={()=>router.push('/estoque')} className="flex min-h-11 items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[.06] px-3 text-xs font-bold text-emerald-300"><Boxes size={16}/>Estoque</button>}/>
+      <PageHeader title="Compras" eyebrow="Histórico de aquisição" tone="amber" to="/loja" onBack={()=>router.replace('/loja')} action={<CreateAction label="Nova compra" href="/abastecimentos/novo" tone="amber" kind="purchase"/>}/>
 
-      <CreateAction label="Nova compra" href="/abastecimentos/novo" tone="amber" kind="purchase"/>
+      <button type="button" onClick={()=>router.push('/estoque')} className="self-end flex min-h-10 items-center gap-2 rounded-xl border border-emerald-500/20 px-3 text-xs font-bold text-emerald-300"><Boxes size={16}/> Estoque</button>
       <section className="flex items-center justify-between rounded-[20px] border border-zinc-800 bg-zinc-900/50 px-3 py-2">
         <button
           onClick={() => moveMonth(-1)}
@@ -197,7 +197,7 @@ export default function StockSuppliesPage() {
             size={16}
             className="mx-auto text-amber-400"
           />
-          <p className="mt-1 font-black capitalize text-zinc-100">
+          <p className="mt-1 font-black first-letter:uppercase text-zinc-100">
             {month.toLocaleDateString('pt-BR', {
               month: 'long',
               year: 'numeric',

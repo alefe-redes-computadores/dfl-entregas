@@ -432,7 +432,7 @@ export default function LojaPage() {
         {/* R54: Loja e autoridade administrativa. Site e operação primeiro; financeiro sempre visível. */}
         <section id="dfl-loja-acessos" aria-label="Centro de acessos da Loja" className="scroll-mt-24 space-y-3">
           <div className="flex items-end justify-between gap-3 px-1">
-            <div><p className="text-[9px] font-black uppercase tracking-[.18em] text-emerald-400">Seu ponto de comando</p><h3 className="mt-1 font-heading text-[15px] font-black text-zinc-100">{lojaArea==='operation'?'Operação':'Gestão e pessoas'}</h3></div>
+            <div><p className="text-[9px] font-black uppercase tracking-[.18em] text-emerald-400">Acessos rápidos</p><h3 className="mt-1 font-heading text-[15px] font-black text-zinc-100">{lojaArea==='operation'?'Operação':'Gestão e pessoas'}</h3></div>
           </div>
 
           {lojaArea==='operation'&&<div className="grid grid-cols-3 gap-2" aria-label="Operação da Loja">
@@ -469,8 +469,7 @@ export default function LojaPage() {
             <button type="button" onClick={() => router.push('/equipe')} className="flex min-h-[65px] flex-col items-center justify-center gap-1 rounded-xl border border-zinc-800 bg-zinc-950/65 text-[11px] font-black text-zinc-100"><UsersRound size={18} className="text-violet-300"/><span>Equipe</span>{showManagement&&<small className="text-[9px] font-normal text-zinc-400">Colaboradores</small>}</button>
           </nav>
           </div></>}
-          {lojaArea==='operation'&&<details className="group overflow-hidden rounded-[17px] border border-zinc-800 bg-zinc-950/30">
-            <summary className="flex min-h-[52px] cursor-pointer list-none items-center gap-2.5 px-3.5 text-left text-[11px] font-bold text-zinc-300"><ShieldCheck size={17} className="text-sky-300"/><span className="flex-1">Confirmações, histórico e apoio</span><ChevronDown size={16} className="text-zinc-500 transition-transform group-open:rotate-180"/></summary>
+          {lojaArea==='operation'&&<div className="space-y-1"><h3 className="px-1 text-xs font-bold text-zinc-400">Confirmações e histórico</h3>
             <nav aria-label="Acesso rápido a confirmações e histórico" className="grid grid-cols-2 gap-2 border-t border-zinc-800 p-2.5">
               <button type="button" onClick={() => router.push('/confirmacoes')} className="flex min-h-[94px] min-w-0 flex-col items-start justify-between gap-2 rounded-[15px] border border-red-500/20 bg-gradient-to-br from-red-500/[.07] to-zinc-950/50 p-3 text-left transition-colors active:bg-red-500/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-400" aria-label="Confirmar códigos pendentes do iFood">
                 <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[11px] bg-red-500/10 text-red-300"><ShieldCheck size={18} strokeWidth={2}/></span>
@@ -481,7 +480,7 @@ export default function LojaPage() {
                 <span className="min-w-0"><strong className="block text-[11px] font-black leading-tight text-zinc-100">Histórico do Site</strong><small className="mt-0.5 block text-[10px] leading-snug text-zinc-400">Pedidos anteriores</small></span>
               </button>
             </nav>
-          </details>}
+          </div>}
         </section>
       </section>}
       {lojaArea==='operation'&&<><section className="flex flex-col gap-3">
@@ -592,7 +591,7 @@ export default function LojaPage() {
                 )}
               </div>
               <p className="mt-1 line-clamp-2 text-[11px] font-black leading-snug text-zinc-300">
-                {intelligence.highlights[0]?.title || 'O cérebro ainda está formando uma base confiável'}
+                {intelligence.highlights[0]?.title || 'Ainda não há recomendações para este período'}
               </p>
               <p className="mt-1 text-[9px] text-zinc-600">
                 Toque para abrir evidências e contexto nos Relatórios.

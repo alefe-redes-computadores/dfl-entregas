@@ -10,7 +10,7 @@ import {
   Banknote, CreditCard, QrCode, CupSoda, CheckCircle2, Pencil,
   Smartphone, Store, Globe2, Bike, UtensilsCrossed, Layers3, ArrowUp, ArrowDown, MapPin, ChevronDown, ShieldCheck, X, Maximize2, Minimize2, Navigation, MessageCircle, AlertTriangle, Copy, Crown, Map as MapIcon, CheckSquare, Trash2, LoaderCircle, Pin, PinOff
 } from 'lucide-react';
-import { toast, confirmRouteStopFeedback } from '@/lib/operational-toast';
+import { toast, confirmRouteStopFeedback, confirmClipboardFeedback } from '@/lib/operational-toast';
 import { confirmOperationalAction, requestOperationalConfirmation } from '@/lib/operation/operational-confirmation';
 import clsx from 'clsx';
 import type { Delivery, Customer, Route } from '@/types';
@@ -295,7 +295,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
     setCopyBusy(true);
     try {
       const copied = await copyDeliveryToClipboard(delivery, customer?.name, isIfood ? delivery.confirmation_code : customer?.last_confirmation_code, groupedDeliveries, typeof delivery.order_index === 'number' ? delivery.order_index + 1 : undefined, ifoodConfirmationMode, messageDetailMode);
-      if (copied) toast.success('Entrega copiada!');
+      if (copied) confirmClipboardFeedback('Entrega copiada');
       else toast.error('Não foi possível copiar a entrega.', { description: 'Tente novamente. Nenhum pedido foi alterado.' });
     } finally {
       copyBusyRef.current = false;
@@ -313,7 +313,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
         [item], typeof item.order_index === 'number' ? item.order_index + 1 : undefined,
         ifoodConfirmationMode, messageDetailMode,
       );
-      if (copied) toast.success('Pedido individual copiado!');
+      if (copied) confirmClipboardFeedback('Pedido copiado');
       else toast.error('Não foi possível copiar este pedido.');
     } catch {
       toast.error('Não foi possível copiar este pedido.');
@@ -811,7 +811,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
               : "bg-zinc-900/35 border border-zinc-800/70"
         )}
       >
-        
+
         <div className={clsx(
           "absolute inset-0 flex items-center justify-between px-6 transition-colors duration-150",
           isDraggingRight ? "bg-sky-500/40" : isDraggingLeft ? "bg-emerald-500/50" : "bg-zinc-950"

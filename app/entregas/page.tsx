@@ -541,7 +541,7 @@ export default function DeliveriesPage() {
                     <p className="mt-1 text-xs text-zinc-500">
                       {mode === 'pickup'
                         ? 'Cliente retira o pedido na loja'
-                        : fulfillmentOperationalLabel(delivery)}
+                        : paymentState==='paid'?'Pagamento confirmado':fulfillmentOperationalLabel(delivery)}
                     </p>
                   )}
 
