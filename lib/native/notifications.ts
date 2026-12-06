@@ -829,23 +829,36 @@ export async function reconcileNotificationPreferences(
   const beforePolicy = resolveNotificationDeliveryPolicy(before.deliveryPolicy);
   const afterPolicy = resolveNotificationDeliveryPolicy(after.deliveryPolicy);
   const policyChanged = JSON.stringify(beforePolicy) !== JSON.stringify(afterPolicy);
+  const detailChanged=(beforePolicy.detail??'detailed')!==(afterPolicy.detail??'detailed')||Boolean(beforePolicy.quickActions)!==Boolean(afterPolicy.quickActions);
   if (!disabled.length && !policyChanged) return;
 
   try {
     const pending = await LocalNotifications.getPending();
     const disabledSet = new Set(disabled);
+    const refresh:Parameters<typeof LocalNotifications.schedule>[0]['notifications']=[];
     const notifications = pending.notifications.filter((item) => {
-      const extra = item.extra as { dflPreferenceKey?: NotificationPreferenceKey; dflOwner?: string } | undefined;
+      const extra = item.extra as { dflPreferenceKey?: NotificationPreferenceKey; dflOwner?: string; href?:string } | undefined;
       if (!extra?.dflPreferenceKey) return false;
       if (disabledSet.has(extra.dflPreferenceKey)) return true;
-      if (!policyChanged || extra.dflOwner === 'immediate') return false;
+      if (!policyChanged) return false;
       const scheduled = (item as { schedule?: { at?: Date | string } }).schedule?.at;
       const when = scheduled ? new Date(scheduled) : new Date();
       // Old pending schedules are canceled if now prohibited; shift/route are
       // reconstructed from the existing store settings after save in the UI.
-      return !notificationPolicyAllows(extra.dflPreferenceKey, when, afterPolicy);
+      if(!notificationPolicyAllows(extra.dflPreferenceKey,when,afterPolicy))return true;
+      // Re-render already queued notifications before exposing a new privacy setting.
+      // No attempt to reconstruct details from a previously redacted body.
+      if(detailChanged&&extra.dflOwner){
+        if(scheduled&&Number.isFinite(when.getTime())&&when.getTime()>Date.now()+1000){
+          const {actionTypeId:oldAction,...rest}=item;
+          refresh.push({...rest,...notificationPresentation(item.title,item.body,afterPolicy,Boolean(extra.href)),schedule:{...item.schedule,at:when}});
+        }
+        return true;
+      }
+      return false;
     });
     if (notifications.length) await LocalNotifications.cancel({ notifications });
+    if(refresh.length)await LocalNotifications.schedule({notifications:refresh});
   } catch (error) {
     console.warn('[NOTIFICATIONS] Falha ao reconciliar categorias:', error);
   }

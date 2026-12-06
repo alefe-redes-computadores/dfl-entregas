@@ -1679,6 +1679,8 @@ export const useAppStore = create<AppState>()(
       },
 
       addStockSupplier: async (supplier) => {
+        const normalize=(v:unknown)=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').trim().replace(/\s+/g,' ');
+        if(get().stockSuppliers.some(existing=>existing.id!==supplier.id&&normalize(existing.name)===normalize(supplier.name)&&(!normalize(existing.address)||!normalize(supplier.address)||normalize(existing.address)===normalize(supplier.address))))throw Error('Já existe fornecedor com este nome. Revise o cadastro existente.');
         set((state) => ({ stockSuppliers: [...state.stockSuppliers, supplier].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')) }));
         try { await setDoc(doc(db, 'stock_suppliers', supplier.id), sanitizeForFirebase(supplier)); }
         catch (error) {
