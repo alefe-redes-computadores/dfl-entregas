@@ -24,27 +24,7 @@ const conditions=[
  [panel.includes('aria-label="Filtrar pedidos do Site"'),'filtros continuam acessiveis'],
  [panel.includes('acknowledgeSiteOrders'),'abrir Caixa nao apaga pedido'],
  [panel.includes('allocateSiteDelivery'),'operacao transacional preservada'],
- [!route.includes('Ganho previsto R],
- [!route.includes('Tempo de rota: {routeDuration}'),'duracao repetida removida'],
- [card.includes('{groupedPending} pendente') && card.includes('pedidos nesta parada'),'resumo agrupado contextual'],
- [!card.includes('groupedDeliveries.length} pedidos · {groupedPending}'),'sem quantidade duplicada no card'],
- [card.includes('orderConfirmationCode(suppliedCode || storedConfirmationCode(item))'),'baixa estrita por pedido'],
- [card.includes('storedConfirmationCode = (item: Delivery) => orderConfirmationCode(item.confirmation_code)'),'nenhum codigo de 5 digitos vira codigo falso'],
- [!card.includes("const codeToSave = (suppliedCode || storedConfirmationCode(item)).replace"),'caminho de baixa nao trunca codigo'],
- [buy.includes('Revisão rápida da compra'),'hero objetivo'],
- [buy.includes('Sugeridos ({suggested.length})'),'informacao unica no filtro'],
- [buy.includes('invalidSelected.length'),'bloqueio de quantidade invalida preservado'],
- [buy.includes('toggleVisibleSelection'),'selecao em lote preservada'],
- [!paths.some(p=>read(p).includes('collection(db,')),'UI nao cria queries Firestore novas'],
-];
-for(const [ok,message] of conditions){assert(ok,'R68 '+message);checks++}
-const registry=read('scripts/pre-apk.cjs');
-const suiteNames=[...registry.matchAll(/^  '(scripts\/[^']+\.cjs)'/gm)].map(x=>x[1]);
-assert(suiteNames.length>=220,'R68 deve ter pelo menos 220 suites');checks++;
-assert.equal(new Set(suiteNames).size,suiteNames.length,'PRE-APK duplicado');checks++;
-for(const p of suiteNames){assert(fs.existsSync(p),'Ausente: '+p);checks++}
-console.log('R68 UX + REGRESSOES: '+checks+' garantias OK; '+suiteNames.length+' suites preservadas');
-)&&route.includes('Rota concluída'),'ganho reservado ao acerto; conclusão legível'],
+ [!route.includes('Ganho previsto R$')&&route.includes('Rota concluída'),'ganho reservado ao acerto; conclusão legível'],
  [!route.includes('Tempo de rota: {routeDuration}'),'duracao repetida removida'],
  [card.includes('{groupedPending} pendente') && card.includes('pedidos nesta parada'),'resumo agrupado contextual'],
  [!card.includes('groupedDeliveries.length} pedidos · {groupedPending}'),'sem quantidade duplicada no card'],

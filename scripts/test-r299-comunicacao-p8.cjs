@@ -41,7 +41,7 @@ ok(settlement.includes('deliveryCustomerCharge(delivery)')&&settlement.includes(
 ok(settlement.includes('visibleImageRows=settlementImageRows.slice(0,72)')&&settlement.includes('imageExtraRows'),'limite legado de memória respeitado');
 ok(settlement.includes('const caption=summary()')&&settlement.includes('files:savedUris')&&settlement.includes('text:caption')&&settlement.includes('writeText(caption)')&&!settlement.includes('summaryCompact')&&settlement.includes('navigator.clipboard.writeText(summary())'),'legado: texto curto e cópia integral preservados');
 ok(settlement.includes("exportPolicy.detailed?1340+settlementDetailHeight+84:exportPolicy.summaryCanvasHeight"),'canvas curto separado de detalhado');
-ok(settlement.includes('Compartilhar não significa recebido no WhatsApp.'),'envio por share não confunde entrega');
+ok(settlement.includes('compartilhar não significa recebido no WhatsApp.'),'envio por share não confunde entrega');
 ok(!/\b(setDoc|updateDoc|runTransaction|onSnapshot)\s*\(/.test(settlement),'exportação não grava dados');
 const pre=read('scripts/pre-apk.cjs');
 ok(pre.includes("'scripts/test-r299-comunicacao-p8.cjs'")&&pre.includes("'scripts/test-r299-inteligencia-p7.cjs'")&&pre.includes("'scripts/test-r299-integridade-site-p6.cjs'"),'gates preservados');
