@@ -39,7 +39,7 @@ ok(settlement.includes('settlementImagePolicy(mode)')&&settlement.includes('expo
 ok(settlement.includes('settlementVisualLines(displayAdjustments)')&&settlement.includes('settlementOperationalStopsByRoute(settlementRouteRows,data.completedStops)')&&settlement.includes('stops.flatMap'),'detalhado com ajustes e pedidos por parada');
 ok(settlement.includes('deliveryCustomerCharge(delivery)')&&settlement.includes('payment_method'),'valores individuais usam origem financeira existente');
 ok(settlement.includes('visibleImageRows=settlementImageRows.slice(0,72)')&&settlement.includes('imageExtraRows'),'limite legado de memória respeitado');
-ok(settlement.includes('const caption=summary()')&&settlement.includes('files:[preparedShare.uris[preparedShare.index]]')&&!settlement.includes('summaryCompact')&&settlement.includes('navigator.clipboard.writeText(summary())'),'legado: texto curto e cópia integral preservados');
+ok(settlement.includes('const caption=summary()')&&settlement.includes('files:savedUris')&&settlement.includes('text:caption')&&settlement.includes('writeText(caption)')&&!settlement.includes('summaryCompact')&&settlement.includes('navigator.clipboard.writeText(summary())'),'legado: texto curto e cópia integral preservados');
 ok(settlement.includes("exportPolicy.detailed?1340+settlementDetailHeight+84:exportPolicy.summaryCanvasHeight"),'canvas curto separado de detalhado');
 ok(settlement.includes('Compartilhar não significa recebido no WhatsApp.'),'envio por share não confunde entrega');
 ok(!/\b(setDoc|updateDoc|runTransaction|onSnapshot)\s*\(/.test(settlement),'exportação não grava dados');

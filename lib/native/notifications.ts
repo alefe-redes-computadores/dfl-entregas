@@ -169,7 +169,7 @@ export async function ensureNotificationChannel() {
       visibility: 1,
       vibration: true,
     });
-    await LocalNotifications.registerActionTypes({types:[{id:'dfl-open-operation-v1',actions:[{id:'open',title:'Abrir no DFL',foreground:true}]}]});
+    await LocalNotifications.registerActionTypes?.({types:[{id:'dfl-open-operation-v1',actions:[{id:'open',title:'Abrir no DFL',foreground:true}]}]});
   } catch (error) {
     console.warn('[NOTIFICATIONS] Falha ao garantir canal Android:', error);
   }

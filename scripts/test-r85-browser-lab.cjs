@@ -635,9 +635,9 @@ try{
       return {main:parseFloat(getComputedStyle(main).paddingBottom),nav:nav?parseFloat(getComputedStyle(nav).paddingBottom):null,top:header?parseFloat(getComputedStyle(header).paddingTop):null,overflow:document.documentElement.scrollWidth-innerWidth};
     });
     const purchases=await measure();
-    assert.equal(purchases.nav,32,'navigation keeps gesture inset plus 4px');
-    assert(purchases.top>=48,'header respects Android fallback');
-    assert(purchases.main>100&&purchases.main<145,'one bottom nav reservation');
+    assert.equal(purchases.nav,null,'subpages hide global navigation');
+    assert.equal(purchases.top,null,'subpages hide global header');
+    assert.equal(purchases.main,40,'subpage reserves gesture inset plus 12px');
     assert(purchases.overflow<=1);
     await safePage.screenshot({path:path.join(artifacts,'safe-area-purchases-'+width+'.png')});
     await safePage.goto(base+'/motoboys/acerto?id=fixture-driver',{waitUntil:'domcontentloaded',timeout:120000});
@@ -648,7 +648,7 @@ try{
     await safePage.getByRole('heading',{name:'Cadastrar pedido'}).waitFor();
     const focused=await measure();
     assert.equal(focused.nav,null,'focused form has no global navigation');
-    assert.equal(focused.main,52,'focused form reserves only inset and 24px');
+    assert.equal(focused.main,40,'focused form reserves only inset and 12px');
     assert.equal(await safePage.locator('[data-dfl-r78-form="new"]').evaluate(el=>getComputedStyle(el).paddingBottom),'0px','focused form does not duplicate bottom padding');
     await safePage.evaluate(()=>{sessionStorage.setItem('dfl:r78:scroll:/entregas/nova','1800');sessionStorage.setItem('dfl:r85:departure-scroll:/entregas/nova','1800');});
     await safePage.goto(base+'/entregas/nova',{waitUntil:'domcontentloaded',timeout:120000});
