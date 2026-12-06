@@ -37,3 +37,6 @@ Cadastros de cliente, motoboy, rota e produto passam revisão explícita para tr
 
 ## Checkpoint 8 — conferência de unidade e jornada de compra
 R79 agora exige inicialização controlada do acordeão, sem efeitos que sobrescrevam o estado enquanto a ficha está montada. O editor de produto mostra equivalência do saldo/alerta/meta/custo antes da gravação, exige confirmação explícita de uma nova equivalência, preserva os saldos e não remove uma equivalência existente sem revisão. Histórico ambíguo continua protegido; isto não é uma reescrita de movimentos. Montar compra segue revisão de produtos, lista de mercado e conferência final, com os mesmos locks e rascunho. Nenhuma transação produtiva realizada.
+
+## Checkpoint 9 — build de laboratório
+Adicionado gate de exportação estática Next.js com configuração sintética, sem credenciais produtivas, sem assinatura/publicação e sem remoção de APIs no repositório. Esta validação de compilação não substitui APK assinado nem compartilhamento físico no Android. O merge permanece condicionado à certificação do escopo.
