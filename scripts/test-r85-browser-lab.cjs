@@ -346,6 +346,10 @@ try{
     await editPage.goto(base+'/entregas/editar?id=fixture-stop',{waitUntil:'domcontentloaded',timeout:120000});
     const editPhone=editPage.getByPlaceholder(/WhatsApp/).first();
     await editPhone.waitFor();
+    const editOrigins=editPage.locator('[data-origin-selector]');
+    assert.equal(await editOrigins.locator('[data-origin-choice]').count(),4,'edit has the same four manual origins');
+    assert.equal(await editOrigins.locator('[aria-pressed="true"]').count(),1,'edit has one selected origin');
+    for(const badge of await editOrigins.locator('[data-origin-size="selection"]').all()){const rect=await badge.boundingBox();assert.equal(rect.width,48);assert.equal(rect.height,48);}
     const editOpt=editPage.getByRole('checkbox',{name:'Avisar pelo WhatsApp',exact:true});
     await editOpt.waitFor();
     assert.equal(await editOpt.count(),1,'edit has only one opt-in');
@@ -361,6 +365,12 @@ try{
   }finally{await editPage.close();}
   await page.goto(base+'/entregas/nova',{waitUntil:'domcontentloaded',timeout:120000});
   await page.getByRole('heading',{name:'Cadastrar pedido'}).waitFor();
+  const origins=page.locator('[data-origin-selector]');
+  await origins.waitFor();
+  assert.equal(await origins.locator('[data-origin-choice]').count(),4,'four manual commercial origins');
+  assert.equal(await origins.locator('[aria-pressed="true"]').count(),1,'only one selected origin');
+  const sizes=await origins.locator('[data-origin-size="selection"]').evaluateAll(nodes=>nodes.map(n=>({width:n.getBoundingClientRect().width,height:n.getBoundingClientRect().height,top:n.getBoundingClientRect().top,font:parseFloat(getComputedStyle(n).fontSize)})));
+  assert(sizes.every(s=>s.width===48&&s.height===48&&s.top===sizes[0].top&&s.font>=15),'same row, equal boxes and readable wordmarks');
   assert.equal(await page.getByRole('button',{name:'Abrir perfil'}).count(),0);
   assert.equal(await page.locator('[data-dfl-form-compact-guide]').getAttribute('open'),null,'guide is compact by default');
   assert.equal(await page.getByText('Novo pedido · conferência inteligente',{exact:true}).count(),0,'redundant banner removed');
@@ -403,6 +413,10 @@ try{
   await page.getByRole('button',{name:'Salvar e autorizar avisos',exact:true}).waitFor();
   const mode=page.getByRole('group',{name:/Modalidade do pedido/});
   await page.getByRole('button',{name:'Alterar',exact:true}).click();
+  assert.equal(await mode.locator('[data-origin-id]').count(),0,'no repeated brand in logistics');
+  const modalityIcons=await mode.locator('[data-modality-icon]').evaluateAll(nodes=>nodes.map(n=>({w:n.getBoundingClientRect().width,h:n.getBoundingClientRect().height,y:n.getBoundingClientRect().top})));
+  assert.equal(modalityIcons.length,3);assert(modalityIcons.every(i=>i.w===22&&i.h===22&&i.y===modalityIcons[0].y),'all logistics icons equal and aligned');
+  assert.equal(await mode.locator('[aria-pressed="true"]').count(),1,'only one selected modality');
   await mode.getByRole('button',{name:'Retirada',exact:true}).click();
   await opt.waitFor();assert(await opt.isChecked(),'marketplace pickup has individual consent');
   await page.getByRole('button',{name:'Alterar',exact:true}).click();

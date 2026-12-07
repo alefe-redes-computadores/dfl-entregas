@@ -1,6 +1,6 @@
 // app/entregas/editar/page.tsx
 'use client';
-import { DeliveryOriginBadge, DeliveryModalitySelector } from '@/components/deliveries/DeliveryOriginBadge';
+import { DeliveryOriginChoices, DeliveryOriginChoice, DeliveryModalitySelector } from '@/components/deliveries/DeliveryOriginBadge';
 import { useOperationalDraftGuard } from '@/components/navigation/OperationalDraftGuard';
 import { requestOperationalLeave, operationalBackTarget } from '@/lib/native/navigation';
 import { contactE164,contactChanged,contactDigits } from '@/lib/integration/contactCorrectionPolicy';
@@ -923,33 +923,19 @@ const [routeId, setRouteId] = useState('');
 
 
       {/* SELETOR DE ORIGEM */}
-      <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/40 p-3"><div className="mb-3 px-1"><p className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-400">01 · Origem</p><p className="mt-1 text-sm font-black text-zinc-200">Canal do pedido</p></div><div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-zinc-800 bg-zinc-950/45 p-1 min-[400px]:grid-cols-4">
-        <button
-          type="button"
-          onClick={() => { if(origin==='ifood')return; setOrigin('ifood'); setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'ifood'));setRouteId('');setOrderId('');setIfoodId('');setConfirmationCode(''); }}
-          className={`flex-1 flex items-center justify-center gap-2 h-12 rounded-xl font-bold transition-all ${origin === 'ifood' ? 'ring-1 ring-red-400/80 bg-red-500/[.05]' : 'text-zinc-500 hover:text-zinc-300'}`}
-        >
-          <DeliveryOriginBadge channel="ifood"/>
-        </button>
-        <button type="button" onClick={()=>{if(origin==='food99')return;setOrigin('food99');setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'food99'));setRouteId('');setOrderId('');setIfoodId('');setConfirmationCode('');}}
-          className={`min-w-0 min-h-12 rounded-xl px-1 text-[11px] font-black ${origin==='food99'?'ring-1 ring-amber-400/80 bg-amber-400/[.05]':'text-zinc-500'}`}><DeliveryOriginBadge channel="food99"/></button>
-        <button type="button" onClick={()=>{if(origin==='keeta')return;setOrigin('keeta');setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'keeta'));setRouteId('');setOrderId('');setIfoodId('');setConfirmationCode('');}}
-          className={`min-w-0 min-h-12 rounded-xl px-1 text-[11px] font-black ${origin==='keeta'?'ring-1 ring-violet-400/80 bg-violet-400/[.05]':'text-zinc-500'}`}><DeliveryOriginBadge channel="keeta"/></button>
-        <button
-          type="button"
-          onClick={() => {
+      <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/40 p-3"><div className="mb-3 px-1"><p className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-400">01 · Origem</p><p className="mt-1 text-sm font-black text-zinc-200">Canal do pedido</p></div><DeliveryOriginChoices origin={origin}>
+        <DeliveryOriginChoice channel="ifood" selected={origin==='ifood'} onClick={() => { if(origin==='ifood')return; setOrigin('ifood'); setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'ifood'));setRouteId('');setOrderId('');setIfoodId('');setConfirmationCode(''); }}/>
+        <DeliveryOriginChoice channel="food99" selected={origin==='food99'} onClick={()=>{if(origin==='food99')return;setOrigin('food99');setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'food99'));setRouteId('');setOrderId('');setIfoodId('');setConfirmationCode('');}}/>
+        <DeliveryOriginChoice channel="keeta" selected={origin==='keeta'} onClick={()=>{if(origin==='keeta')return;setOrigin('keeta');setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'keeta'));setRouteId('');setOrderId('');setIfoodId('');setConfirmationCode('');}}/>
+        <DeliveryOriginChoice channel="store" selected={origin==='loja'} onClick={() => {
             setOrigin('loja');
             if (fulfillmentMode === 'external_delivery') setFulfillmentMode('delivery');
             setOrderId('');
             setIfoodId('');
             setConfirmationCode('');
             setMagicText('');
-          }}
-          className={`flex-1 flex items-center justify-center gap-2 h-12 rounded-xl font-bold transition-all ${origin === 'loja' ? 'ring-1 ring-emerald-400/80 bg-emerald-500/[.05]' : 'text-zinc-500 hover:text-zinc-300'}`}
-        >
-          <DeliveryOriginBadge channel="store"/>
-        </button>
-      </div></section>
+          }}/>
+      </DeliveryOriginChoices></section>
 
       <DeliveryModalitySelector key={origin} origin={origin} mode={fulfillmentMode} onChange={mode=>{setFulfillmentMode(mode);if(mode!=='delivery')setRouteId('');setIsRouteDropdownOpen(false);}}/>
 

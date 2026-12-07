@@ -847,9 +847,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
           <div className={clsx("flex flex-col", isExpanded ? "p-3 sm:p-3.5" : "min-h-[144px] px-2.5 py-2")}>
             <div className="flex items-start gap-2">
               <div className="relative mt-0.5 flex w-10 shrink-0 self-stretch flex-col items-center">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg">
-                  <DeliveryOriginBadge channel={visualOrigin} square/>
-                </span>
+                <DeliveryOriginBadge channel={visualOrigin} square/>
                 {position !== undefined && (
                   <span className="absolute -left-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full border border-zinc-700 bg-zinc-950 px-1 text-[9px] font-black text-zinc-200 shadow-lg">
                     {position}

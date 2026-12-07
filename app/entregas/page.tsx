@@ -507,7 +507,7 @@ export default function DeliveriesPage() {
             <Link
               key={delivery.id}
               href={withOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(delivery.id)}&date=${encodeURIComponent(selectedDate)}`, `/entregas?${searchParams.toString()}`)}
-              className={`w-full rounded-[18px] border p-3 text-left transition-colors hover:border-zinc-700 active:bg-zinc-800/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 ${
+              className={`w-full rounded-[18px] border px-3 py-2.5 text-left transition-colors hover:border-zinc-700 active:bg-zinc-800/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 ${
                 isCancelledSiteDelivery(delivery)
                   ? 'border-zinc-700/50 bg-zinc-900/25 opacity-70'
                   : incomplete
@@ -517,7 +517,7 @@ export default function DeliveriesPage() {
                     : 'border-zinc-800 bg-zinc-900/45'
               }`}
             >
-              <div className="flex items-start gap-3">
+              <div className="flex items-start gap-2.5">
                 <DeliveryOriginBadge channel={deliveryChannel(delivery)} square/>
 
                 <div className="min-w-0 flex-1">
