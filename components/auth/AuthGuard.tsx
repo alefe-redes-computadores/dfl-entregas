@@ -40,8 +40,18 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   // que ainda não tinham subido pro Firebase.
   useEffect(() => {
     if (authLoaded && user && isSuperadminUid(user.uid) && hasHydrated && !hasInitializedRef.current && (typeof window === 'undefined' || !isIsolatedStaffOrigin(window.location.origin))) {
-      hasInitializedRef.current = true;
-      useAppStore.getState().initData();
+      // Permite ao shell autorizado pintar antes de iniciar as consultas.
+      // Não altera a barreira de autenticação/hidratação nem impõe espera artificial.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const frame = window.requestAnimationFrame(() => {
+        timer = setTimeout(() => {
+          const latest = useAppStore.getState();
+          if (latest.user?.uid !== user.uid || !latest.authLoaded || !latest.hasHydrated || hasInitializedRef.current) return;
+          hasInitializedRef.current = true;
+          latest.initData();
+        }, 0);
+      });
+      return () => { window.cancelAnimationFrame(frame); if(timer!==undefined)clearTimeout(timer); };
     }
   }, [user, authLoaded, hasHydrated]);
 
@@ -107,7 +117,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     );
   }
 
-  return <>{children}</>;
+  return <>{children}<StartupHandoff/></>;
 }
 
 /** Actual readiness flags, never simulated sync or a forced loading delay. */
@@ -130,4 +140,12 @@ function StartupScreen({authLoaded,hasHydrated}:{authLoaded:boolean;hasHydrated:
   <div key={stage+':'+phrase} data-startup-stage={stage} className="dfl-splash-stage min-h-[48px]"><p className="text-sm font-black">{messages[phrase][0]}</p><p className="mt-1 text-xs text-zinc-500">{messages[phrase][1]}</p></div>
   <div aria-hidden="true" className="h-1 w-28 overflow-hidden rounded-full bg-zinc-800"><div className="dfl-splash-progress h-full w-1/3 rounded-full bg-emerald-400"/></div>
  </div>;
+}
+
+/** Fade visual, sem bloquear os toques ou adiar a montagem da Home. */
+function StartupHandoff(){
+ const [visible,setVisible]=useState(true);
+ useEffect(()=>{const timer=window.setTimeout(()=>setVisible(false),240);return()=>window.clearTimeout(timer);},[]);
+ if(!visible)return null;
+ return <div aria-hidden="true" className="dfl-startup-handoff pointer-events-none fixed inset-0 z-[160] grid place-items-center bg-zinc-950"><img src="/brand/dfl-entregas.png?v=2" alt="" width={112} height={112} className="h-28 w-28 object-contain"/></div>;
 }
