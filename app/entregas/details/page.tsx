@@ -63,7 +63,6 @@ import {
   siteStatusLabel,
   deliveryCustomerDisplayName,
 } from '@/lib/delivery-presentation';
-import { siteIntegrationStages } from '@/lib/site-integration-health';
 import { canMarkSitePickupReady, isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { canMarkManualPickupReady } from '@/lib/integration/site-order';
 import { orderConfirmationCode } from '@/lib/operation/ifoodOrderCode';
@@ -151,9 +150,6 @@ function DeliveryDetailsContent() {
     );
   }
 
-  const integrationStages = delivery.source_system === 'dfl_site'
-    ? siteIntegrationStages(delivery, route)
-    : [];
 
   const cancelled = isCancelledSiteDelivery(delivery);
   const name = deliveryCustomerDisplayName(delivery,customer?.name);
@@ -169,6 +165,33 @@ function DeliveryDetailsContent() {
 
   const customerCharge = delivery.customer_charge ?? delivery.value;
   const subsidy = delivery.ifood_subsidy || 0;
+  // Uma linha por marco semântico, cronologia baseada em datas realmente gravadas.
+  const historyRows = new Map<string,{key:string;label:string;at:Date;Icon:typeof Clock3;tone:string}>();
+  const recordHistory=(key:string,label:string,Icon:typeof Clock3,tone:string,...values:TimestampLike[])=>{
+    const at=firstValidTimestamp(...values);if(!at)return;
+    const old=historyRows.get(key);if(!old||at.getTime()<old.at.getTime())historyRows.set(key,{key,label,at,Icon,tone});
+  };
+  recordHistory('received','Pedido recebido',ShoppingBag,'text-sky-300',delivery.created_at,delivery.createdAt);
+  recordHistory('accepted','Pedido aceito',CheckCheck,'text-sky-300',delivery.site_order_accepted_at);
+  for(const entry of delivery.site_order_timeline||[]){
+    const label=siteStatusLabel(entry.status),key=String(label).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+    if(/pendente|recebido|cadastrado/.test(key))continue;
+    if(/aceit/.test(key))recordHistory('accepted','Pedido aceito',CheckCheck,'text-sky-300',entry.occurred_at);
+    else if(/prepar|produc/.test(key))recordHistory('prep','Em preparo',Clock3,'text-amber-300',entry.occurred_at);
+    else if(/pronto/.test(key))recordHistory('ready','Pedido pronto',PackageCheck,'text-violet-300',entry.occurred_at);
+    else if(/rota|saiu/.test(key))recordHistory('route','Saiu para entrega',Bike,'text-sky-300',entry.occurred_at);
+    else if(/final|conclu|entregue/.test(key))recordHistory('done','Pedido concluído',CheckCircle2,'text-emerald-300',entry.occurred_at);
+    else if(/cancel/.test(key))recordHistory('cancel','Pedido cancelado',X,'text-red-300',entry.occurred_at);
+    else recordHistory('site:'+key,label,Globe2,'text-zinc-300',entry.occurred_at);
+  }
+  recordHistory('prep','Em preparo',Clock3,'text-amber-300',delivery.preparation_started_at);
+  recordHistory('ready','Pedido pronto',PackageCheck,'text-violet-300',delivery.pickup_ready_at,delivery.preparation_ready_at);
+  recordHistory('copy','Chave Pix copiada',Copy,'text-cyan-300',delivery.site_pix_key_copied_at);
+  recordHistory('paid','Pix confirmado',QrCode,'text-emerald-300',delivery.site_payment_confirmed_at,delivery.manual_pix_confirmed_at);
+  if(logistics&&route)recordHistory('route','Saiu para entrega',Bike,'text-sky-300',routeStartedAt(route));
+  if(delivery.completed&&!cancelled)recordHistory('done','Pedido concluído',CheckCircle2,'text-emerald-300',delivery.completed_at);
+  const chronologicalHistory=[...historyRows.values()].sort((a,b)=>a.at.getTime()-b.at.getTime()||a.key.localeCompare(b.key));
+
   const canConfirmPix=isTrackingOwner&&!cancelled&&delivery.payment_method==='pix'&&!paymentConfirmed&&!delivery.payment_splits?.length&&Number.isFinite(customerCharge)&&customerCharge>0&&(delivery.source_system==='dfl_site'||(!delivery.external_order_id&&!delivery.operational_dismissed_at&&!delivery.developer_test&&!delivery.owner_order_context));
   const canRequestPixNotice=delivery.source_system==='dfl_site'||(!delivery.completed&&delivery.notify_whatsapp===true&&delivery.manual_messaging_opt_in_v1===true&&['delivery','pickup'].includes(mode));
   const confirmPixReceipt=async()=>{
@@ -694,12 +717,11 @@ function DeliveryDetailsContent() {
         </div>
       )}
 
-      {channel === 'site' && (
-        <section className="rounded-[24px] border border-cyan-500/20 bg-cyan-500/[.035] p-4">
-          <div className="flex items-start justify-between gap-3"><div><p className="text-[9px] font-black uppercase tracking-[.14em] text-cyan-400">Histórico do pedido</p><h2 className="mt-1 text-sm font-black text-zinc-100">Andamento e confirmação</h2></div><span className="rounded-full bg-cyan-500/10 px-2.5 py-1 text-[8px] font-black text-cyan-300">{delivery.completed ? 'CONCLUSAO REGISTRADA' : 'ACOMPANHADO'}</span></div>
-          <div className="mt-4 space-y-2">{integrationStages.map((stage)=><div key={stage.key} className="flex items-center gap-3"><span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full border ${stage.done ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400' : 'border-zinc-800 bg-zinc-950 text-zinc-700'}`}>{stage.done ? <CheckCircle2 size={14}/> : <Clock3 size={13}/>}</span><span className="min-w-0 flex-1"><b className={`block text-[10px] ${stage.done ? 'text-zinc-200' : 'text-zinc-600'}`}>{stage.label}</b><small className="block text-[8px] text-zinc-600">{stage.at ? dateTime(stage.at) : 'Ainda nao confirmado'}</small></span></div>)}</div>
-        </section>
-      )}
+      {chronologicalHistory.length>0&&<section className="rounded-[24px] border border-zinc-800 bg-zinc-900/40 p-4" aria-label="Linha do tempo do pedido">
+        <div className="flex items-center justify-between gap-3"><h2 className="text-sm font-black text-zinc-100">Histórico do pedido</h2><span className="text-[10px] text-zinc-400">{chronologicalHistory.length} registros</span></div>
+        <ol className="mt-4 space-y-3">{chronologicalHistory.map(({key,label,at,Icon,tone})=><li key={key} className="flex items-center gap-3"><span className={'grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-zinc-700 bg-zinc-950/60 '+tone}><Icon size={17}/></span><span className="min-w-0 flex-1"><b className="block text-xs text-zinc-100">{label}</b><small className="block text-[11px] text-zinc-400">{dateTime(at)}</small></span></li>)}</ol>
+        {!delivery.completed&&!cancelled&&<p className="mt-3 border-t border-zinc-800 pt-3 text-[11px] text-zinc-400">Conclusão ainda pendente.</p>}
+      </section>}
 
       <section className="overflow-hidden rounded-[24px] border border-zinc-800 bg-zinc-900/40">
         <InfoRow icon={UserRound} label="Cliente" value={name} avatar={customer ? <ProfileAvatar value={customer.avatar} /> : undefined} onClick={customer ? () => router.push(withCurrentOperationalReturnTo(`/clientes/details?id=${encodeURIComponent(customer.id)}`,true)) : undefined} />
@@ -948,42 +970,6 @@ function DeliveryDetailsContent() {
             onClick={assemblyMember ? () => router.push(withCurrentOperationalReturnTo(`/equipe?id=${encodeURIComponent(assemblyMember.id)}`,true)) : undefined}
           />
         )}
-
-        <InfoRow
-          icon={Clock3}
-          label={channel === 'site' ? 'Pedido recebido' : 'Criado em'}
-          value={dateTime(delivery.created_at, delivery.createdAt)}
-        />
-
-        {delivery.payment_method==='pix'&&<><InfoRow icon={QrCode} label="Pagamento Pix" value={paymentConfirmed?'Confirmado':'Aguardando conferência'}/>{delivery.site_pix_key_copied_at&&<InfoRow icon={Copy} label="Chave Pix copiada" value={dateTime(delivery.site_pix_key_copied_at)}/>} {(delivery.site_payment_confirmed_at||delivery.manual_pix_confirmed_at)&&<InfoRow icon={CheckCircle2} label="Pix conferido" value={dateTime(delivery.site_payment_confirmed_at,delivery.manual_pix_confirmed_at)}/>}</>}
-        {channel === 'site' && delivery.site_order_timeline?.length ? (
-          delivery.site_order_timeline.map((entry) => (
-            <InfoRow key={entry.event_id} icon={Globe2} label={siteStatusLabel(entry.status)} value={dateTime(entry.occurred_at)} />
-          ))
-        ) : channel === 'site' && delivery.site_order_status ? (
-          <InfoRow
-            icon={Globe2}
-            label={siteStatusLabel(delivery.site_order_status)}
-            value={dateTime(delivery.site_order_status_updated_at, delivery.site_order_last_event_at)}
-          />
-        ) : null}
-
-        {channel !== 'site' && (mode === 'delivery' || mode === 'pickup' || mode === 'external_delivery') && (
-          <>
-            <InfoRow icon={Clock3} label="Início do preparo" value={dateTime(delivery.preparation_started_at)} />
-            <InfoRow icon={CheckCircle2} label={mode === 'pickup' ? 'Pronto para retirada' : 'Pedido pronto'} value={mode === 'pickup' ? dateTime(delivery.pickup_ready_at,delivery.preparation_ready_at) : dateTime(delivery.preparation_ready_at)} />
-          </>
-        )}
-
-        {logistics && route && routeStartedAt(route) && (
-          <InfoRow icon={Navigation} label="Saiu para entrega" value={dateTime(routeStartedAt(route))} />
-        )}
-
-        <InfoRow
-          icon={CheckCircle2}
-          label="Conclusão"
-          value={cancelled ? 'Não aplicável — cancelado' : delivery.completed ? dateTime(delivery.completed_at) : 'Ainda pendente'}
-        />
 
         {delivery.ifood_id && (
           <InfoRow
