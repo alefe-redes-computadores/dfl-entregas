@@ -13,3 +13,13 @@ console.log('GOLD operational closure: unique destinations, alert badge projecti
 
 assert.ok(db.includes('conflictSnapshot.delivery=remoteDelivery')&&db.includes('syncOwnerStillCurrent(state.user?.uid,get().user?.uid)'),'strict guard recovers only already-read conflicting record for current account');
 assert.ok(center.includes("'ifood-code':missingCodeDeliveries")&&center.includes('routeIfoodCodeProgress(codeDeliveries,openRouteIds)'),'iFood progress and detail queue share population');
+
+const pixDetails=read('app/entregas/details/page.tsx'),pixCard=read('components/home/DeliveryCard.tsx');
+assert.equal(ts.createSourceFile('details.tsx',pixDetails,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX).parseDiagnostics.length,0);
+for(const part of ['Chave Pix copiada','Não comprova pagamento','Confirmar recebimento','const requestNotice=canRequestPixNotice','latest.updated_at!==delivery.updated_at','await updateDelivery(delivery.id,{is_paid:true,payment_state:','pixConfirmLock.current','!delivery.payment_splits?.length'])assert.ok(pixDetails.includes(part),part);
+assert.ok(pixCard.includes('Chave Pix copiada · conferir')&&pixCard.includes('Conferir Pix pendente'));
+
+const pixEdit=read('app/entregas/editar/page.tsx');
+assert.ok(pixEdit.includes('pixExplicit&&(siteOwned||manualNoticeSelected)'));
+assert.ok(pixDetails.includes("delivery.notify_whatsapp===true&&delivery.manual_messaging_opt_in_v1===true"));
+for(const ui of [pixEdit,pixDetails]){assert.ok(!ui.includes('setPixNotify')&&!ui.includes('canNotifyPixConfirmation()'),'sem segundo opt-in nem bloqueio da baixa por consulta de mensageria');}

@@ -63,7 +63,14 @@ export type DeliveryStopGroup = {
 export function groupDeliveriesByStop(
   deliveries: Delivery[],
 ): DeliveryStopGroup[] {
-  const sorted = deliveries.filter((item) => !isCancelledSiteDelivery(item)).sort((a, b) => {
+  // A mesma identidade persistida pode aparecer em mais de uma projeção.
+  // A parada deve contar pedidos distintos, nunca instâncias do mesmo documento.
+  const unique = new Map<string, Delivery>();
+  for (const item of deliveries) {
+    const previous = unique.get(item.id);
+    if (!previous || fallbackOrder(item) >= fallbackOrder(previous)) unique.set(item.id, item);
+  }
+  const sorted = [...unique.values()].filter((item) => !isCancelledSiteDelivery(item)).sort((a, b) => {
     // Firestore e integrações antigas podem representar uma entrega pendente
     // tanto com completed=false quanto sem o campo. Comparar false com
     // undefined diretamente viola a antissimetria do Array.sort e separava,

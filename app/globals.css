@@ -570,3 +570,8 @@ html[data-dfl-platform="android"] [data-sonner-toaster].dfl-toaster[data-y-posit
 .dfl-splash-progress{animation:dfl-splash-progress 1.5s ease-in-out infinite;}
 
 @media(prefers-reduced-motion:reduce){.dfl-splash-stage,.dfl-splash-progress{animation:none!important;}}
+
+/* Startup handoff: animate opacity only; the authorized app mounts immediately. */
+@keyframes dfl-startup-handoff{from{opacity:1}to{opacity:0}}
+.dfl-startup-handoff{animation:dfl-startup-handoff 200ms ease-out both;will-change:opacity;}
+@media(prefers-reduced-motion:reduce){.dfl-startup-handoff{display:none!important;animation:none!important;}}

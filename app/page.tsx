@@ -380,8 +380,13 @@ export default function HomePage() {
     setCompactOpenRoutes(readAccordionFlag(`${homeVisualScope}:compact`) ?? false);
   }, [selectedDateKey, homeVisualScope]);
 
+  // A logística continua por data da rota; a visão de pedidos acrescenta as
+  // modalidades da loja da mesma data, sem duplicar uma entrega por canal.
+  const totalPedidos = totalEntregas + pickupCount + counterCount + platformCount;
+  const pendingOrders = pendingDeliveries + pendingStoreOrders.length;
+  const completedOrders = completedDeliveries + completedStoreOrders.length;
   const hasOperationSummary =
-    totalEntregas > 0 ||
+    totalPedidos > 0 ||
     openRoutes.length > 0 ||
     faturamentoTotal > 0;
 
@@ -575,7 +580,7 @@ export default function HomePage() {
             <p className="text-[9px] font-black uppercase tracking-[0.18em] text-zinc-600">Operação do período</p>
             <h2 className="mt-0.5 font-heading text-base font-black text-zinc-100">Visão rápida</h2>
           </div>
-          <p className="text-[10px] font-bold text-zinc-500">{pendingDeliveries > 0 ? `${pendingDeliveries} pendentes` : 'Entregas em dia'}</p>
+          <p className="text-[10px] font-bold text-zinc-500">{pendingOrders > 0 ? `${pendingOrders} pendentes` : 'Pedidos em dia'}</p>
         </div>
         <div className="grid grid-cols-3 overflow-hidden rounded-[22px] border border-zinc-800 bg-zinc-900/40">
           <Link
@@ -584,10 +589,10 @@ export default function HomePage() {
           >
             <Package size={14} className="text-sky-400" />
             <p className="mt-2 font-heading text-xl font-black leading-none text-zinc-50">
-              {totalEntregas}
+              {totalPedidos}
             </p>
-            <p className="mt-1 truncate text-[9px] font-bold text-zinc-500">
-              Pedidos{pendingDeliveries > 0 ? ` · ${pendingDeliveries} pend.` : ''}
+            <p className="mt-1 truncate text-[10px] font-bold text-zinc-400">
+              Pedidos
             </p>
           </Link>
 
@@ -628,6 +633,13 @@ export default function HomePage() {
               Faturamento do período
             </p>
           </div>
+        </div>
+        <div className="rounded-[20px] border border-zinc-800/80 bg-zinc-900/30 p-3" aria-label="Distribuição dos pedidos por modalidade">
+          <div className="flex items-center justify-between gap-2"><span className="text-xs font-black text-zinc-200">Pedidos por modalidade</span><span className="text-[10px] font-bold text-emerald-300">{completedOrders} concluídos</span></div>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {([{label:'Entrega própria',count:totalEntregas,Icon:Bike,tone:'text-sky-300'},{label:'Retirada',count:pickupCount,Icon:ShoppingBag,tone:'text-violet-300'},{label:'Balcão',count:counterCount,Icon:Store,tone:'text-amber-300'},{label:'Pela plataforma',count:platformCount,Icon:Package,tone:'text-rose-300'}]).filter(row=>!globalMotoboy||row.label==='Entrega própria').map(({label,count,Icon,tone})=><div key={label} className="flex min-h-14 items-center gap-2 rounded-xl border border-zinc-800/70 bg-zinc-950/50 px-2.5"><Icon size={17} className={'shrink-0 '+tone}/><span className="min-w-0 flex-1 text-[11px] font-semibold leading-tight text-zinc-300">{label}</span><strong className="font-heading text-lg font-black tabular-nums text-zinc-100">{count}</strong></div>)}
+          </div>
+          {globalMotoboy&&<p className="mt-2 text-[10px] text-zinc-400">Recorte do motoboy selecionado. Retiradas e plataformas não integram esse filtro.</p>}
         </div>
       </section>
       ) : pickupRows.length===0 ? (

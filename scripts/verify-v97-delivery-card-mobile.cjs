@@ -7,5 +7,5 @@ assert(s.includes("whatsappDigits.startsWith('55')"),'não duplicar DDI de telef
 assert(s.includes('https://wa.me/${normalizedWhatsappPhone}'),'WhatsApp deve usar telefone normalizado');
 assert(s.includes('disabled={copyBusy}')&&s.includes('setCopyBusy(false)'),'bloquear cópia repetida e liberar');
 assert(s.includes('deriveDeliveryPaymentState(delivery)'),'estado financeiro canônico preservado');
-assert(s.includes('const groupedDeliveries = stopDeliveries?.length'),'agrupamento preservado');
+assert(s.includes('const groupedDeliveries = useMemo(')&&s.includes('stopDeliveries?.length ? stopDeliveries : [delivery]')&&s.includes('.map(item=>[item.id,item] as const)'),'agrupamento preservado');
 console.log('V97 ENTREGA MOBILE: 8 contratos aprovados');

@@ -28,7 +28,7 @@ ok(home.includes('homeToolsOpen &&')&&home.includes('<OperationalAssistant dayDe
 ok(home.includes('<OperationalCommandCenter')&&!home.includes('<ShiftBriefing />')&&!home.includes('Ver análises avançadas (Radar legado)'),'Home prioriza operação e rotas');
 ok(loja.includes('<ShiftBriefing />')&&loja.includes('showOpeningReview')&&loja.includes('Conferência de abertura'),'conferência preservada na Loja');
 ok(read('app/mais/inteligencia/page.tsx').includes('<OperationalRadar />')&&read('app/mais/inteligencia/page.tsx').includes('legacyRadarOpen &&')&&!mais.includes('<OperationalRadar />'),'Radar legado preservado sem montar na Home');
-ok(home.includes('Pedidos{pendingDeliveries')&&home.includes('Faturamento do período'),'pedidos comerciais sem ambiguidade com paradas');
+ok(home.includes('{totalPedidos}')&&home.includes('const totalPedidos = totalEntregas + pickupCount + counterCount + platformCount')&&home.includes('Pedidos por modalidade')&&home.includes('Faturamento do período'),'pedidos comerciais sem ambiguidade com paradas');
 const demand=read('components/home/OperationalDemandCard.tsx');
 ok(!demand.includes('<select')&&demand.includes('aria-pressed={override===value}')&&demand.includes('setOverride(value)'),'controle premium de demanda sem select nativo');
 for(const s of ['fetch(','onSnapshot(','runTransaction(','setDoc('])ok(!demand.includes(s),'painel de demanda não escreve: '+s);

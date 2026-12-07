@@ -1,6 +1,6 @@
 // app/entregas/details/page.tsx
 'use client';
-import {kickManualPixConfirmation} from '@/lib/integration/client/r76KitchenKick';
+import {kickManualPixConfirmation,kickSitePixConfirmation} from '@/lib/integration/client/r76KitchenKick';
 import { DeliveryOriginBadge, deliveryShortChannel } from '@/components/deliveries/DeliveryOriginBadge';
 
 import { Suspense, useRef, useState, type ReactNode } from 'react';
@@ -63,7 +63,6 @@ import {
   siteStatusLabel,
   deliveryCustomerDisplayName,
 } from '@/lib/delivery-presentation';
-import { siteIntegrationStages } from '@/lib/site-integration-health';
 import { canMarkSitePickupReady, isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { canMarkManualPickupReady } from '@/lib/integration/site-order';
 import { orderConfirmationCode } from '@/lib/operation/ifoodOrderCode';
@@ -111,6 +110,10 @@ function DeliveryDetailsContent() {
   const ifoodPendingConfirmations = useAppStore(
     (state) => state.ifoodPendingConfirmations,
   );
+  const [pixConfirmOpen,setPixConfirmOpen]=useState(false);
+  const [pixConfirmBusy,setPixConfirmBusy]=useState(false);
+  const [pixSiteSyncBusy,setPixSiteSyncBusy]=useState(false);
+  const pixConfirmLock=useRef(false);
   const [pixRecoveryBusy,setPixRecoveryBusy]=useState(false);
   const [pixRecoveryOpen,setPixRecoveryOpen]=useState(false);
   const [isCompleting, setIsCompleting] = useState(false);
@@ -146,9 +149,6 @@ function DeliveryDetailsContent() {
     );
   }
 
-  const integrationStages = delivery.source_system === 'dfl_site'
-    ? siteIntegrationStages(delivery, route)
-    : [];
 
   const cancelled = isCancelledSiteDelivery(delivery);
   const name = deliveryCustomerDisplayName(delivery,customer?.name);
@@ -164,6 +164,47 @@ function DeliveryDetailsContent() {
 
   const customerCharge = delivery.customer_charge ?? delivery.value;
   const subsidy = delivery.ifood_subsidy || 0;
+  // Uma linha por marco semântico, cronologia baseada em datas realmente gravadas.
+  const historyRows = new Map<string,{key:string;label:string;at:Date;Icon:typeof Clock3;tone:string}>();
+  const recordHistory=(key:string,label:string,Icon:typeof Clock3,tone:string,...values:TimestampLike[])=>{
+    const at=firstValidTimestamp(...values);if(!at)return;
+    const old=historyRows.get(key);if(!old||at.getTime()<old.at.getTime())historyRows.set(key,{key,label,at,Icon,tone});
+  };
+  recordHistory('received','Pedido recebido',ShoppingBag,'text-sky-300',delivery.created_at,delivery.createdAt);
+  recordHistory('accepted','Pedido aceito',CheckCheck,'text-sky-300',delivery.site_order_accepted_at);
+  for(const entry of delivery.site_order_timeline||[]){
+    const label=siteStatusLabel(entry.status),key=String(label).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+    if(/pendente|recebido|cadastrado/.test(key))continue;
+    if(/aceit/.test(key))recordHistory('accepted','Pedido aceito',CheckCheck,'text-sky-300',entry.occurred_at);
+    else if(/prepar|produc/.test(key))recordHistory('prep','Início do preparo',Clock3,'text-amber-300',entry.occurred_at);
+    else if(/pronto/.test(key))recordHistory('ready',mode==='pickup'?'Pronto para retirada':'Pedido pronto',PackageCheck,'text-violet-300',entry.occurred_at);
+    else if(/rota|saiu/.test(key))recordHistory('route','Saiu para entrega',Bike,'text-sky-300',entry.occurred_at);
+    else if(/final|conclu|entregue/.test(key))recordHistory('done','Pedido concluído',CheckCircle2,'text-emerald-300',entry.occurred_at);
+    else if(/cancel/.test(key))recordHistory('cancel','Pedido cancelado',X,'text-red-300',entry.occurred_at);
+    else recordHistory('site:'+key,label,Globe2,'text-zinc-300',entry.occurred_at);
+  }
+  recordHistory('prep','Início do preparo',Clock3,'text-amber-300',delivery.preparation_started_at);
+  recordHistory('ready',mode==='pickup'?'Pronto para retirada':'Pedido pronto',PackageCheck,'text-violet-300',delivery.pickup_ready_at,delivery.preparation_ready_at);
+  recordHistory('copy','Chave Pix copiada',Copy,'text-cyan-300',delivery.site_pix_key_copied_at);
+  recordHistory('paid','Pix confirmado',QrCode,'text-emerald-300',delivery.site_payment_confirmed_at,delivery.manual_pix_confirmed_at);
+  if(logistics&&route)recordHistory('route','Saiu para entrega',Bike,'text-sky-300',routeStartedAt(route));
+  if(delivery.completed&&!cancelled)recordHistory('done','Pedido concluído',CheckCircle2,'text-emerald-300',delivery.completed_at);
+  const chronologicalHistory=[...historyRows.values()].sort((a,b)=>a.at.getTime()-b.at.getTime()||a.key.localeCompare(b.key));
+
+  const canConfirmPix=isTrackingOwner&&!cancelled&&delivery.payment_method==='pix'&&!paymentConfirmed&&!delivery.payment_splits?.length&&Number.isFinite(customerCharge)&&customerCharge>0&&(delivery.source_system==='dfl_site'||(!delivery.external_order_id&&!delivery.operational_dismissed_at&&!delivery.developer_test&&!delivery.owner_order_context));
+  const canRequestPixNotice=delivery.source_system==='dfl_site'||(!delivery.completed&&delivery.notify_whatsapp===true&&delivery.manual_messaging_opt_in_v1===true&&['delivery','pickup'].includes(mode));
+  const confirmPixReceipt=async()=>{
+    if(!canConfirmPix||pixConfirmLock.current)return;
+    pixConfirmLock.current=true;setPixConfirmBusy(true);
+    try{
+      const requestNotice=canRequestPixNotice;
+      const latest=useAppStore.getState().deliveries.find(d=>d.id===delivery.id);
+      if(!latest||latest.updated_at!==delivery.updated_at||latest.payment_method!=='pix'||deriveDeliveryPaymentState(latest)==='paid'||isCancelledSiteDelivery(latest)||latest.payment_splits?.length){setPixConfirmOpen(false);toast.warning('O pedido mudou. Confira os dados atualizados antes de confirmar.');return;}
+      await updateDelivery(delivery.id,{is_paid:true,payment_state:'paid',pix_confirmation_notify_requested:requestNotice});
+      setPixConfirmOpen(false);toast.success('Pix registrado. Confira a sincronização e o aviso na auditoria.');
+    }catch(error){toast.error('Não foi possível registrar o Pix.',{description:error instanceof Error?error.message:'Confira o estado do pedido antes de tentar novamente.'});}
+    finally{pixConfirmLock.current=false;setPixConfirmBusy(false);}
+  };
 
   const paymentIcon =
     delivery.payment_method === 'dinheiro'
@@ -638,6 +679,13 @@ function DeliveryDetailsContent() {
         </div>
       </section>
 
+      {!cancelled&&delivery.payment_method==='pix'&&<section aria-label="Conferência Pix" className="rounded-2xl border border-amber-500/25 bg-zinc-900/45 p-3">
+        <p className={'flex items-center gap-2 text-sm font-black '+(paymentConfirmed?'text-emerald-300':'text-amber-200')}><QrCode size={17}/>{paymentConfirmed?'Pix confirmado · não cobrar':'Pix aguardando conferência'}</p>
+        {delivery.site_pix_key_copied_at&&<p className="mt-1 text-xs text-zinc-300">Chave Pix copiada · {dateTime(delivery.site_pix_key_copied_at)}. Não comprova pagamento.</p>}
+        {isTrackingOwner&&delivery.source_system==='dfl_site'&&paymentConfirmed&&delivery.site_payment_confirmed_at&&<><p className="mt-2 text-xs text-zinc-400">Pagamento registrado. Se o Site ainda estiver pendente, sincronize a confirmação já gravada, sem cobrar ou registrar de novo.</p><button type="button" disabled={pixSiteSyncBusy} onClick={async()=>{if(pixSiteSyncBusy)return;setPixSiteSyncBusy(true);try{const result=await kickSitePixConfirmation(delivery.id);if(result.ok&&result.status==='confirmed')toast.success('Confirmação financeira sincronizada com o Site.');else toast.warning('Sincronização ainda não comprovada. O pagamento continua registrado.');}catch{toast.warning('Sincronização indisponível. O pagamento foi preservado.');}finally{setPixSiteSyncBusy(false);}}} className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-sky-500/25 bg-sky-500/[.06] px-3 text-xs font-bold text-sky-200">{pixSiteSyncBusy?<Loader2 size={15} className="animate-spin"/>:<CheckCheck size={15}/>} {pixSiteSyncBusy?'Sincronizando…':'Conferir sincronização com o Site'}</button></>}
+        {canConfirmPix&&(!pixConfirmOpen?<button type="button" onClick={()=>setPixConfirmOpen(true)} className="mt-3 min-h-11 w-full rounded-xl border border-emerald-500/30 px-3 text-xs font-black text-emerald-300">Conferir Pix</button>:<div className="mt-3 space-y-3"><p className="text-xs text-zinc-300">Confirme somente após verificar o crédito de {money(customerCharge)} na conta.</p>{canRequestPixNotice&&<p className="text-xs text-zinc-400">O aviso segue a autorização já registrada no pedido.</p>}<div className="grid grid-cols-2 gap-2"><button type="button" disabled={pixConfirmBusy} onClick={()=>setPixConfirmOpen(false)} className="min-h-11 rounded-xl border border-zinc-700 text-xs">Cancelar</button><button type="button" disabled={pixConfirmBusy} onClick={()=>void confirmPixReceipt()} className="min-h-11 rounded-xl bg-emerald-500 px-2 text-xs font-black text-zinc-950">{pixConfirmBusy?'Registrando…':'Confirmar recebimento'}</button></div></div>)}
+      </section>}
+
       {customer && isTrackingOwner && !isOperationalCustomer(customer) && <section className="space-y-2"><CustomerRelationshipPanel deliveries={allDeliveries.filter(d=>d.customer_id===customer.id)} internal={customer.exclude_from_analytics===true}/><details className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-3"><summary className="min-h-10 cursor-pointer text-sm font-bold text-amber-300">Registrar ocorrência do cliente</summary><div className="mt-2"><CustomerReviewPanel key={delivery.id} customer={customer} deliveries={[delivery]} initialDeliveryId={delivery.id}/></div></details></section>}
       {delivery.observation?.trim() && <section aria-label="Observações do pedido" className="rounded-2xl border border-amber-500/35 bg-amber-500/[.07] p-3.5"><h2 className="flex items-center gap-2 text-xs font-black text-amber-200"><AlertTriangle size={17}/> Observações do pedido</h2><p className="mt-2 whitespace-pre-wrap break-words text-sm font-semibold text-zinc-100">{delivery.observation}</p></section>}
 
@@ -667,12 +715,11 @@ function DeliveryDetailsContent() {
         </div>
       )}
 
-      {channel === 'site' && (
-        <section className="rounded-[24px] border border-cyan-500/20 bg-cyan-500/[.035] p-4">
-          <div className="flex items-start justify-between gap-3"><div><p className="text-[9px] font-black uppercase tracking-[.14em] text-cyan-400">Histórico do pedido</p><h2 className="mt-1 text-sm font-black text-zinc-100">Andamento e confirmação</h2></div><span className="rounded-full bg-cyan-500/10 px-2.5 py-1 text-[8px] font-black text-cyan-300">{delivery.completed ? 'CONCLUSAO REGISTRADA' : 'ACOMPANHADO'}</span></div>
-          <div className="mt-4 space-y-2">{integrationStages.map((stage)=><div key={stage.key} className="flex items-center gap-3"><span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full border ${stage.done ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400' : 'border-zinc-800 bg-zinc-950 text-zinc-700'}`}>{stage.done ? <CheckCircle2 size={14}/> : <Clock3 size={13}/>}</span><span className="min-w-0 flex-1"><b className={`block text-[10px] ${stage.done ? 'text-zinc-200' : 'text-zinc-600'}`}>{stage.label}</b><small className="block text-[8px] text-zinc-600">{stage.at ? dateTime(stage.at) : 'Ainda nao confirmado'}</small></span></div>)}</div>
-        </section>
-      )}
+      {chronologicalHistory.length>0&&<section className="rounded-[24px] border border-zinc-800 bg-zinc-900/40 p-4" aria-label="Linha do tempo do pedido">
+        <div className="flex items-center justify-between gap-3"><h2 className="text-sm font-black text-zinc-100">Histórico do pedido</h2><span className="text-[10px] text-zinc-400">{chronologicalHistory.length} registros</span></div>
+        <ol className="mt-4 space-y-3">{chronologicalHistory.map(({key,label,at,Icon,tone})=><li key={key} className="flex items-center gap-3"><span className={'grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-zinc-700 bg-zinc-950/60 '+tone}><Icon size={17}/></span><span className="min-w-0 flex-1"><b className="block text-xs text-zinc-100">{label}</b><small className="block text-[11px] text-zinc-400">{dateTime(at)}</small></span></li>)}</ol>
+        {!delivery.completed&&!cancelled&&<p className="mt-3 border-t border-zinc-800 pt-3 text-[11px] text-zinc-400">Conclusão ainda pendente.</p>}
+      </section>}
 
       <section className="overflow-hidden rounded-[24px] border border-zinc-800 bg-zinc-900/40">
         <InfoRow icon={UserRound} label="Cliente" value={name} avatar={customer ? <ProfileAvatar value={customer.avatar} /> : undefined} onClick={customer ? () => router.push(withCurrentOperationalReturnTo(`/clientes/details?id=${encodeURIComponent(customer.id)}`,true)) : undefined} />
@@ -921,42 +968,6 @@ function DeliveryDetailsContent() {
             onClick={assemblyMember ? () => router.push(withCurrentOperationalReturnTo(`/equipe?id=${encodeURIComponent(assemblyMember.id)}`,true)) : undefined}
           />
         )}
-
-        <InfoRow
-          icon={Clock3}
-          label={channel === 'site' ? 'Pedido recebido' : 'Criado em'}
-          value={dateTime(delivery.created_at, delivery.createdAt)}
-        />
-
-        {delivery.payment_method==='pix'&&<><InfoRow icon={QrCode} label="Pagamento Pix" value={paymentConfirmed?'Confirmado':'Aguardando conferência'}/>{delivery.site_pix_key_copied_at&&<InfoRow icon={Copy} label="Chave Pix copiada" value={dateTime(delivery.site_pix_key_copied_at)}/>} {(delivery.site_payment_confirmed_at||delivery.manual_pix_confirmed_at)&&<InfoRow icon={CheckCircle2} label="Pix conferido" value={dateTime(delivery.site_payment_confirmed_at,delivery.manual_pix_confirmed_at)}/>}</>}
-        {channel === 'site' && delivery.site_order_timeline?.length ? (
-          delivery.site_order_timeline.map((entry) => (
-            <InfoRow key={entry.event_id} icon={Globe2} label={siteStatusLabel(entry.status)} value={dateTime(entry.occurred_at)} />
-          ))
-        ) : channel === 'site' && delivery.site_order_status ? (
-          <InfoRow
-            icon={Globe2}
-            label={siteStatusLabel(delivery.site_order_status)}
-            value={dateTime(delivery.site_order_status_updated_at, delivery.site_order_last_event_at)}
-          />
-        ) : null}
-
-        {channel !== 'site' && (mode === 'delivery' || mode === 'pickup' || mode === 'external_delivery') && (
-          <>
-            <InfoRow icon={Clock3} label="Início do preparo" value={dateTime(delivery.preparation_started_at)} />
-            <InfoRow icon={CheckCircle2} label={mode === 'pickup' ? 'Pronto para retirada' : 'Pedido pronto'} value={mode === 'pickup' ? dateTime(delivery.pickup_ready_at,delivery.preparation_ready_at) : dateTime(delivery.preparation_ready_at)} />
-          </>
-        )}
-
-        {logistics && route && routeStartedAt(route) && (
-          <InfoRow icon={Navigation} label="Saiu para entrega" value={dateTime(routeStartedAt(route))} />
-        )}
-
-        <InfoRow
-          icon={CheckCircle2}
-          label="Conclusão"
-          value={cancelled ? 'Não aplicável — cancelado' : delivery.completed ? dateTime(delivery.completed_at) : 'Ainda pendente'}
-        />
 
         {delivery.ifood_id && (
           <InfoRow
