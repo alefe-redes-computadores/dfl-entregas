@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript');
+const src=fs.readFileSync('lib/operation/alert-reminders.ts','utf8'),m={exports:{}};
+new Function('module','exports',ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(m,m.exports);
+const {reminderSignature:s,reminderDeferred:d,reminderStateFromJson:p,REMINDER_DELAY_MS:ms}=m.exports;
+const now=1000000,stock=s([['a',1,3],['b',0,4]]),changed=s([['a',2,3],['b',0,4]]),state={'stock-low':{signature:stock,until:now+ms},'notice-consent':{signature:'x',until:now+ms}};
+assert.equal(s([['b',0,4],['a',1,3]]),stock);
+assert(d(state,'stock-low',stock,now));assert(!d(state,'stock-low',changed,now));assert(!d(state,'stock-low',stock,now+ms));
+assert(!d(state,'pix-review',stock,now));assert(!d({'stock-low':{signature:stock,until:now+ms+1}},'stock-low',stock,now));
+assert.deepEqual(p('bad'),{});assert.deepEqual(p(JSON.stringify({...state,'pix-review':state['stock-low']})),state);
+const startup=fs.readFileSync('components/auth/AuthGuard.tsx','utf8'),badge=fs.readFileSync('components/deliveries/DeliveryOriginBadge.tsx','utf8');
+assert(startup.includes('if (!authLoaded || !hasHydrated) return <StartupScreen'));assert(startup.includes('clearInterval(timer)'));assert(!startup.includes('border-emerald-500/20 bg-emerald-500/[.06]'));
+assert(badge.includes('font:[11,14,16]'));assert(badge.includes('px:32')&&badge.includes('px:40')&&badge.includes('px:48'));assert(!badge.includes('modalityBadge'));
+console.log('Alert reminders: reversible, expiry, changed evidence, critical exclusion; startup and wordmark contracts PASS');

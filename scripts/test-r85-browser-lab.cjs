@@ -544,6 +544,14 @@ try{
   const alerts=page.getByRole('dialog',{name:'Central de alertas operacionais'});await alerts.waitFor();
   await alerts.getByText(new RegExp('^'+expectedAlertCount+' frente')).waitFor();
   await alerts.getByRole('button',{name:/Pix aguardando conferência/}).waitFor();
+  const stockAlert=alerts.getByRole('region',{name:'Conferência de estoque'});
+  await stockAlert.waitFor();
+  await stockAlert.getByRole('button',{name:'Adiar 1h'}).click();
+  assert.equal(await stockAlert.count(),0,'defer stock reminder, not physical stock');
+  await alerts.getByText(/Adiados neste aparelho/).click();
+  await alerts.getByRole('button',{name:'Reativar alerta de estoque'}).click();
+  await stockAlert.waitFor();
+  await alerts.getByRole('button',{name:/Pix aguardando conferência/}).waitFor();
   await page.screenshot({path:path.join(artifacts,'gold-alerts-'+width+'.png'),fullPage:true});
   await alerts.getByRole('button',{name:'Fechar central de alertas'}).click();
   await page.goto(base+'/mais',{waitUntil:'domcontentloaded',timeout:120000});
