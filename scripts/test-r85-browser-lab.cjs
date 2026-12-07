@@ -552,6 +552,13 @@ try{
   await alerts.getByRole('button',{name:'Reativar alerta de estoque'}).click();
   await stockAlert.waitFor();
   await alerts.getByRole('button',{name:/Pix aguardando conferência/}).waitFor();
+  await stockAlert.getByRole('button',{name:'Conferir estoque',exact:true}).click();
+  await page.waitForURL(u=>u.pathname==='/estoque'&&u.searchParams.get('review')==='1');
+  await page.getByText('Conferência de estoque',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Reposição',exact:true}).waitFor();
+  await page.goto(base+'/',{waitUntil:'domcontentloaded',timeout:120000});
+  await page.getByRole('button',{name:'Abrir central de alertas',exact:true}).click();
+  await alerts.waitFor();
   await page.screenshot({path:path.join(artifacts,'gold-alerts-'+width+'.png'),fullPage:true});
   await alerts.getByRole('button',{name:'Fechar central de alertas'}).click();
   await page.goto(base+'/mais',{waitUntil:'domcontentloaded',timeout:120000});

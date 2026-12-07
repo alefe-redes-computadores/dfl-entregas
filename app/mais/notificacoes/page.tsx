@@ -1,7 +1,6 @@
 'use client';
 import {NotificationInbox,useNotificationInbox} from '@/components/operation/NotificationInbox';
-import {useAlertScope} from '@/components/operation/OperationalNotifications';
-import {OperationalCommandCenterView,useOperationalActionProjection} from '@/components/home/OperationalCommandCenter';
+import {useOperationalAlerts,OperationalAlertActions} from '@/components/operation/OperationalNotifications';
 import { PageHeader } from '@/components/layout/PageHeader';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -150,9 +149,9 @@ export default function NotificationSettingsPage() {
   const router = useRouter();
   const uid=useAppStore(s=>s.user?.uid);
   const inbox=useNotificationInbox(uid);
-  const scope=useAlertScope();
-  const projection=useOperationalActionProjection(scope.routes,scope.deliveries,true);
+  const {scope,projection,reminders,actionCount}=useOperationalAlerts();
   const [tab,setTab]=useState<'actions'|'inbox'|'settings'>('inbox');
+  useEffect(()=>{if(new URLSearchParams(window.location.search).get('tab')==='actions')setTab('actions');},[]);
   const storeSettings = useAppStore((state) => state.storeSettings);
   const updateStoreSettings = useAppStore((state) => state.updateStoreSettings);
   const [permissionState, setPermissionState] = useState<
@@ -349,8 +348,8 @@ export default function NotificationSettingsPage() {
     <div className="pb-28">
       <PageHeader title="Notificações" subtitle="Ações, avisos e preferências" to="/mais" onBack={()=>router.replace('/mais')}/>
 
-      <nav aria-label="Seções de notificações" className="mb-4 grid grid-cols-3 gap-1 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-1">{([['actions','Ações',projection.visibleActionRows.length],['inbox','Avisos',inbox.unread],['settings','Preferências',0]] as const).map(([key,label,count])=><button key={key} type="button" aria-pressed={tab===key} onClick={()=>setTab(key)} className={`min-h-12 rounded-xl px-1 text-xs font-black ${tab===key?'bg-zinc-700 text-zinc-100':'text-zinc-400'}`}>{label}{count>0&&<span className="ml-1 text-amber-300">{count}</span>}</button>)}</nav>
-      {tab==='actions'?<OperationalCommandCenterView routes={scope.routes} deliveries={scope.deliveries} projection={projection} alertsOnly/>:tab==='inbox'?<NotificationInbox/>:<>
+      <nav aria-label="Seções de notificações" className="mb-4 grid grid-cols-3 gap-1 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-1">{([['actions','Ações',actionCount],['inbox','Avisos',inbox.unread],['settings','Preferências',0]] as const).map(([key,label,count])=><button key={key} type="button" aria-pressed={tab===key} onClick={()=>setTab(key)} className={`min-h-12 rounded-xl px-1 text-xs font-black ${tab===key?'bg-zinc-700 text-zinc-100':'text-zinc-400'}`}>{label}{count>0&&<span className="ml-1 text-amber-300">{count}</span>}</button>)}</nav>
+      {tab==='actions'?<OperationalAlertActions scope={scope} projection={projection} reminders={reminders}/>:tab==='inbox'?<NotificationInbox/>:<>
       <p className="mb-3 text-xs leading-relaxed text-zinc-400">Escolha quais avisos chegam ao dispositivo. Pausar as notificações externas não resolve pendências nem apaga o histórico interno.</p>
       <div className="mb-3 flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/35 p-3"><Search size={16} className="text-zinc-500"/><input id="dfl-notification-category-search" aria-label="Buscar preferências" value={categorySearch} onChange={e=>setCategorySearch(e.target.value)} placeholder="Buscar preferências" className="min-w-0 flex-1 bg-transparent text-sm text-zinc-100 outline-none"/></div>
       {saving && <p role="status" className="mb-3 rounded-xl border border-sky-500/20 bg-sky-500/10 px-3 py-2 text-xs text-sky-200">Salvando suas preferências…</p>}
