@@ -77,7 +77,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
   const ifoodConfirmationMode = useAppStore((state) => (state.motoboys.find(item => item.id === route.motoboy_id) || state.motoboys.find(item => item.name === route.motoboy_name))?.ifood_confirmation_mode || 'store');
   const messageDetailMode = useAppStore((state) => (state.motoboys.find(item => item.id === route.motoboy_id) || state.motoboys.find(item => item.name === route.motoboy_name))?.message_detail_mode === 'guided' ? 'guided' : 'compact');
   const isExpanded = useAppStore((state) => isDeliveryExpanded(state.deliveries, delivery.id));
-  const groupedDeliveries = stopDeliveries?.length ? stopDeliveries : [delivery];
+  const groupedDeliveries = useMemo(() => [...new Map((stopDeliveries?.length ? stopDeliveries : [delivery]).map(item=>[item.id,item] as const)).values()], [stopDeliveries,delivery]);
   const navigationLinks = useMemo(() => buildNavigationLinks(delivery.address_string, delivery.maps_link), [delivery.address_string, delivery.maps_link]);
   const isGroupedStop = groupedDeliveries.length > 1;
   const groupedFinance = useMemo(() => summarizeStopFinance(groupedDeliveries), [stopDeliveries, delivery]);
@@ -926,7 +926,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                 {isGroupedStop && isExpanded && (
                   <div className="mt-2 rounded-xl border border-violet-500/20 bg-violet-500/[.04] p-2">
                     <div className="mb-2 flex items-center justify-between gap-2">
-                      <span className="text-[9px] font-black uppercase tracking-[.12em] text-violet-300">Pedidos desta parada</span>
+                      <span className="text-[11px] font-black text-violet-200">Pedidos desta parada</span>
                       {commonConfirmationCode && (
                         <button type="button" data-no-card-swipe="true" onClick={(event) => { event.stopPropagation(); void triggerCopyAndRedirect(commonConfirmationCode); }} className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-2 py-1 font-mono text-[9px] font-black text-amber-300">
                           Cód. {commonConfirmationCode} <Copy size={8} className="inline" />
@@ -941,21 +941,23 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                         const itemPayment = deriveDeliveryPaymentState(item);
                         const paymentLabel = itemPayment === 'paid' ? 'Pago' : itemPayment === 'pending' ? 'Pix pendente' : item.payment_method === 'dinheiro' ? (item.change_for ? `Cobrar dinheiro · troco p/ ${isPrivacyMode ? 'R$ •••' : `R$ ${item.change_for.toFixed(2).replace('.', ',')}`}` : 'Cobrar dinheiro') : 'Cobrar cartão';
                         return (
-                          <div key={item.id} className="flex items-center gap-2 rounded-lg border border-zinc-800/80 bg-zinc-950/55 px-2.5 py-2">
+                          <div key={item.id} className="flex flex-wrap items-start gap-2 rounded-xl border border-zinc-800/80 bg-zinc-950/55 p-3">
                             <span className={clsx("flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[9px] font-black", item.completed ? "bg-emerald-500/10 text-emerald-400" : "bg-red-500/10 text-red-300")}>{item.completed ? '✓' : index + 1}</span>
                             <div className="min-w-0 flex-1">
-                              <p className="truncate text-[10px] font-black text-zinc-200">
+                              <p className="break-words text-xs font-black text-zinc-100">
                                 {deliveryCustomerDisplayName(item,itemCustomer?.name)}
                               </p>
-                              <div className="flex items-center gap-1.5">
-                                <span className="font-mono text-[10px] font-black text-zinc-200">#{item.order_id || '—'}</span>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-mono text-[11px] font-black text-zinc-200">#{item.order_id || '—'}</span>
                                 {item.ifood_id && <span className="truncate font-mono text-[9px] text-zinc-500">ID {item.ifood_id}</span>}
                                 {itemCode && <span className="font-mono text-[9px] text-amber-400">Cód {itemCode}</span>}
                               </div>
-                              <p className="mt-0.5 truncate text-[9px] font-bold text-zinc-500">
+                              <p className="mt-1 text-[11px] font-bold text-zinc-300">
                                 {paymentLabel}
                                 {item.drinks?.trim() ? ` · ${item.drinks.trim()}` : ''}
                               </p>
+                              {item.site_pix_key_copied_at&&itemPayment==='pending'&&<p className="mt-1 text-[11px] font-bold text-amber-200">Chave Pix copiada · conferir</p>}
+                              <Link href={`/entregas/details?id=${encodeURIComponent(item.id)}${operationalDateQuery}`} onClick={event=>event.stopPropagation()} className="mt-2 inline-flex min-h-9 items-center rounded-lg border border-sky-500/25 px-2 text-[11px] font-bold text-sky-200">Ver pedido</Link>
                             </div>
                             <span className="shrink-0 text-[10px] font-black text-emerald-400">{isPrivacyMode ? 'R$ •••' : `R$ ${charge.toFixed(2).replace('.', ',')}`}</span>
                             <button type="button" data-no-card-swipe="true" disabled={copyBusy} aria-label={`Copiar pedido individual de ${itemCustomer?.name || item.customer_name || 'cliente'}`} title="Copiar somente este pedido" onClick={(event)=>{event.stopPropagation();void copyIndividualOrder(item,itemCustomer?.name || item.customer_name);}} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-emerald-500/25 bg-emerald-500/[.07] text-emerald-300 disabled:opacity-35"><Copy size={13}/></button>
