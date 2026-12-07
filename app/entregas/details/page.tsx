@@ -177,15 +177,15 @@ function DeliveryDetailsContent() {
     const label=siteStatusLabel(entry.status),key=String(label).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
     if(/pendente|recebido|cadastrado/.test(key))continue;
     if(/aceit/.test(key))recordHistory('accepted','Pedido aceito',CheckCheck,'text-sky-300',entry.occurred_at);
-    else if(/prepar|produc/.test(key))recordHistory('prep','Em preparo',Clock3,'text-amber-300',entry.occurred_at);
-    else if(/pronto/.test(key))recordHistory('ready','Pedido pronto',PackageCheck,'text-violet-300',entry.occurred_at);
+    else if(/prepar|produc/.test(key))recordHistory('prep','Início do preparo',Clock3,'text-amber-300',entry.occurred_at);
+    else if(/pronto/.test(key))recordHistory('ready',mode==='pickup'?'Pronto para retirada':'Pedido pronto',PackageCheck,'text-violet-300',entry.occurred_at);
     else if(/rota|saiu/.test(key))recordHistory('route','Saiu para entrega',Bike,'text-sky-300',entry.occurred_at);
     else if(/final|conclu|entregue/.test(key))recordHistory('done','Pedido concluído',CheckCircle2,'text-emerald-300',entry.occurred_at);
     else if(/cancel/.test(key))recordHistory('cancel','Pedido cancelado',X,'text-red-300',entry.occurred_at);
     else recordHistory('site:'+key,label,Globe2,'text-zinc-300',entry.occurred_at);
   }
-  recordHistory('prep','Em preparo',Clock3,'text-amber-300',delivery.preparation_started_at);
-  recordHistory('ready','Pedido pronto',PackageCheck,'text-violet-300',delivery.pickup_ready_at,delivery.preparation_ready_at);
+  recordHistory('prep','Início do preparo',Clock3,'text-amber-300',delivery.preparation_started_at);
+  recordHistory('ready',mode==='pickup'?'Pronto para retirada':'Pedido pronto',PackageCheck,'text-violet-300',delivery.pickup_ready_at,delivery.preparation_ready_at);
   recordHistory('copy','Chave Pix copiada',Copy,'text-cyan-300',delivery.site_pix_key_copied_at);
   recordHistory('paid','Pix confirmado',QrCode,'text-emerald-300',delivery.site_payment_confirmed_at,delivery.manual_pix_confirmed_at);
   if(logistics&&route)recordHistory('route','Saiu para entrega',Bike,'text-sky-300',routeStartedAt(route));
