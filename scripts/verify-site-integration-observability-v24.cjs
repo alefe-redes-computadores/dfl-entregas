@@ -14,7 +14,7 @@ const outbox = read('lib/integration/server/reverseOutboxRepository.ts');
 check('cabecalho exibe atualizacao relativa', header.includes('Atualizado há ${minutes} min') && header.includes('latestSyncDiagnostic'));
 check('badge operacional nasce das entregas sincronizadas; avisos continuam deduplicados', store.includes('markUnreadSiteOrders(newSiteOrders.map') && nav.includes('siteInboxProjection(deliveries).total'));
 check('abrir painel reconhece pedidos do Site', read('components/store/SiteAdminHub.tsx').includes('acknowledgeSiteOrders'));
-check('ficha possui quatro estagios de integracao', details.includes('siteIntegrationStages') && details.includes('Andamento e confirmação'));
+check('ficha preserva os marcos de integração e a cronologia real sem duplicar linhas', ['received','accepted','prep','ready','route','done'].every(stage=>details.includes("recordHistory('"+stage+"'")) && details.includes('chronologicalHistory') && details.includes('Linha do tempo do pedido') && details.includes('a.at.getTime()-b.at.getTime()') && details.includes('delivery.site_order_timeline') && details.includes('delivery.site_payment_confirmed_at'));
 check('divergencia usa somente a fila remota real', !store.includes('siteCompletionDivergences(mergedDeliveries)') && diagnostics.includes('recovery.stats'));
 check('diagnostico remoto exige usuario autorizado', api.includes('verifyIdToken') && api.includes('configured.includes(email)'));
 check('reprocessamento e dirigido por eventId', api.includes('drainReverseIntegrationEventIds([eventId]'));
