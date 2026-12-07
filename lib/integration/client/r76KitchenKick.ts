@@ -83,7 +83,7 @@ export async function kickSitePixConfirmation(deliveryId:string):Promise<{ok:boo
   const token=await user.getIdToken();
   const res=await fetch(url,{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({deliveryId}),cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(20000)});
   const d=await res.json().catch(()=>null);
-  return {ok:res.ok&&d?.ok===true,status:typeof d?.status==='string'?d.status:undefined};
+  return {ok:res.ok&&d?.ok===true&&d?.status==='confirmed',status:typeof d?.status==='string'?d.status:undefined};
  }catch{return {ok:false};}
 }
 
