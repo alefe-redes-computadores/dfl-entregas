@@ -1,6 +1,6 @@
 // app/entregas/details/page.tsx
 'use client';
-import {kickManualPixConfirmation,canNotifyPixConfirmation} from '@/lib/integration/client/r76KitchenKick';
+import {kickManualPixConfirmation,canNotifyPixConfirmation,kickSitePixConfirmation} from '@/lib/integration/client/r76KitchenKick';
 import { DeliveryOriginBadge, deliveryShortChannel } from '@/components/deliveries/DeliveryOriginBadge';
 
 import { Suspense, useRef, useState, type ReactNode } from 'react';
@@ -113,6 +113,7 @@ function DeliveryDetailsContent() {
   );
   const [pixConfirmOpen,setPixConfirmOpen]=useState(false);
   const [pixConfirmBusy,setPixConfirmBusy]=useState(false);
+  const [pixSiteSyncBusy,setPixSiteSyncBusy]=useState(false);
   const [pixNotify,setPixNotify]=useState(true);
   const pixConfirmLock=useRef(false);
   const [pixRecoveryBusy,setPixRecoveryBusy]=useState(false);
@@ -660,6 +661,7 @@ function DeliveryDetailsContent() {
       {!cancelled&&delivery.payment_method==='pix'&&<section aria-label="Conferência Pix" className="rounded-2xl border border-amber-500/25 bg-zinc-900/45 p-3">
         <p className={'flex items-center gap-2 text-sm font-black '+(paymentConfirmed?'text-emerald-300':'text-amber-200')}><QrCode size={17}/>{paymentConfirmed?'Pix confirmado · não cobrar':'Pix aguardando conferência'}</p>
         {delivery.site_pix_key_copied_at&&<p className="mt-1 text-xs text-zinc-300">Chave Pix copiada · {dateTime(delivery.site_pix_key_copied_at)}. Não comprova pagamento.</p>}
+        {isTrackingOwner&&delivery.source_system==='dfl_site'&&paymentConfirmed&&delivery.site_payment_confirmed_at&&<><p className="mt-2 text-xs text-zinc-400">Pagamento registrado. Se o Site ainda estiver pendente, sincronize a confirmação já gravada, sem cobrar ou registrar de novo.</p><button type="button" disabled={pixSiteSyncBusy} onClick={async()=>{if(pixSiteSyncBusy)return;setPixSiteSyncBusy(true);try{const result=await kickSitePixConfirmation(delivery.id);if(result.ok&&result.status==='confirmed')toast.success('Confirmação financeira sincronizada com o Site.');else toast.warning('Sincronização ainda não comprovada. O pagamento continua registrado.');}catch{toast.warning('Sincronização indisponível. O pagamento foi preservado.');}finally{setPixSiteSyncBusy(false);}}} className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-sky-500/25 bg-sky-500/[.06] px-3 text-xs font-bold text-sky-200">{pixSiteSyncBusy?<Loader2 size={15} className="animate-spin"/>:<CheckCheck size={15}/>} {pixSiteSyncBusy?'Sincronizando…':'Conferir sincronização com o Site'}</button></>}
         {canConfirmPix&&(!pixConfirmOpen?<button type="button" onClick={()=>setPixConfirmOpen(true)} className="mt-3 min-h-11 w-full rounded-xl border border-emerald-500/30 px-3 text-xs font-black text-emerald-300">Conferir Pix</button>:<div className="mt-3 space-y-3"><p className="text-xs text-zinc-300">Confirme somente após verificar o crédito de {money(customerCharge)} na conta.</p>{canRequestPixNotice&&<label className="flex items-center gap-2 text-xs text-zinc-200"><input type="checkbox" checked={pixNotify} disabled={pixConfirmBusy} onChange={e=>setPixNotify(e.target.checked)}/> Avisar cliente, se autorizado</label>}<div className="grid grid-cols-2 gap-2"><button type="button" disabled={pixConfirmBusy} onClick={()=>setPixConfirmOpen(false)} className="min-h-11 rounded-xl border border-zinc-700 text-xs">Cancelar</button><button type="button" disabled={pixConfirmBusy} onClick={()=>void confirmPixReceipt()} className="min-h-11 rounded-xl bg-emerald-500 px-2 text-xs font-black text-zinc-950">{pixConfirmBusy?'Registrando…':'Confirmar recebimento'}</button></div></div>)}
       </section>}
 
