@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { auth } from '@/lib/firebase';
 import { onAuthStateChanged } from 'firebase/auth';
@@ -45,15 +45,8 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     }
   }, [user, authLoaded, hasHydrated]);
 
-  if (!authLoaded || !hasHydrated) {
-    return (
-      <div role="status" aria-live="polite" className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-zinc-950 px-6 text-center text-zinc-100">
-        <div className="grid h-28 w-28 place-items-center rounded-[32px] border border-emerald-500/20 bg-emerald-500/[.06] shadow-[0_0_60px_rgba(16,185,129,.12)]"><img src="/brand/dfl-entregas.png?v=2" alt="DFL Entregas" width={96} height={96} className="h-24 w-24 object-contain"/></div><h1 className="font-heading text-2xl font-black tracking-tight">DFL Entregas</h1>
-        <div key={authLoaded?'hydrate':'auth'} className="dfl-splash-stage"><p className="text-sm font-black">{!authLoaded ? 'Verificando acesso' : 'Organizando sua operação'}</p><p className="mt-1 text-xs text-zinc-500">{!authLoaded ? 'Conferindo a sessão deste aparelho.' : 'Preservando as operações salvas neste dispositivo.'}</p></div>
-        <div aria-hidden="true" className="h-1 w-28 overflow-hidden rounded-full bg-zinc-800"><div className="dfl-splash-progress h-full w-1/3 rounded-full bg-emerald-400" /></div>
-      </div>
-    );
-  }
+  if (!authLoaded || !hasHydrated) return <StartupScreen authLoaded={authLoaded} hasHydrated={hasHydrated}/>;
+
 
   if (!user) {
     return (
@@ -115,4 +108,26 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   }
 
   return <>{children}</>;
+}
+
+/** Actual readiness flags, never simulated sync or a forced loading delay. */
+function StartupScreen({authLoaded,hasHydrated}:{authLoaded:boolean;hasHydrated:boolean}){
+ const [phrase,setPhrase]=useState(0);
+ const stage=authLoaded?'hydrate':'auth';
+ useEffect(()=>{setPhrase(0);const timer=window.setInterval(()=>setPhrase(n=>(n+1)%3),2300);return()=>window.clearInterval(timer);},[stage,hasHydrated]);
+ const messages=authLoaded?[
+  ['Organizando sua operação','Aguardando a leitura dos dados neste dispositivo.'],
+  ['Preparando seus registros','Preservando as operações salvas localmente.'],
+  ['Preparando o ambiente','Aguardando a disponibilidade dos dados locais.'],
+ ]:[
+  ['Verificando acesso','Conferindo a sessão deste aparelho.'],
+  ['Validando a sessão','Aguardando a confirmação da identidade.'],
+  ['Preparando o acesso','Aguardando a resposta da autenticação.'],
+ ];
+ return <div role="status" aria-live="polite" className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-zinc-950 px-6 text-center text-zinc-100">
+  <img src="/brand/dfl-entregas.png?v=2" alt="DFL Entregas" width={112} height={112} className="h-28 w-28 object-contain"/>
+  <h1 className="font-heading text-2xl font-black tracking-tight">DFL Entregas</h1>
+  <div key={stage+':'+phrase} data-startup-stage={stage} className="dfl-splash-stage min-h-[48px]"><p className="text-sm font-black">{messages[phrase][0]}</p><p className="mt-1 text-xs text-zinc-500">{messages[phrase][1]}</p></div>
+  <div aria-hidden="true" className="h-1 w-28 overflow-hidden rounded-full bg-zinc-800"><div className="dfl-splash-progress h-full w-1/3 rounded-full bg-emerald-400"/></div>
+ </div>;
 }

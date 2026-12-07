@@ -576,21 +576,7 @@ function DeliveryDetailsContent() {
       >
         <div className="flex min-w-0 items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <div
-              className={`flex h-12 w-12 items-center justify-center rounded-2xl ${
-                channel === 'ifood'
-                  ? 'bg-red-500/15 text-red-400'
-                  : channel === 'food99'
-                    ? 'bg-amber-400/15 text-amber-300'
-                  : channel === 'keeta'
-                    ? 'bg-violet-400/15 text-violet-300'
-                  : channel === 'site'
-                    ? 'bg-sky-500/15 text-sky-400'
-                  : 'bg-emerald-500/15 text-emerald-400'
-              }`}
-            >
-              <DeliveryOriginBadge channel={channel} square/>
-            </div>
+            <DeliveryOriginBadge channel={channel} square/>
 
             <div className="min-w-0">
               <p className="text-xs font-bold uppercase text-zinc-500">

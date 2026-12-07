@@ -140,9 +140,7 @@ export function SiteAdminHub({
         aria-expanded={expanded}
         className="flex w-full items-center gap-3 px-3.5 py-3 text-left active:scale-[.99]"
       >
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-amber-400/[.08] text-amber-300">
-          <DeliveryOriginBadge channel="site" square/>
-        </span>
+        <DeliveryOriginBadge channel="site" size="compact"/>
 
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">

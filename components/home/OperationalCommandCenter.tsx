@@ -282,7 +282,7 @@ export function OperationalCommandCenter({routes,deliveries,alertsOnly=false,sum
   const projection=useOperationalActionProjection(routes,deliveries,alertsOnly);
   return <OperationalCommandCenterView routes={routes} deliveries={deliveries} projection={projection} alertsOnly={alertsOnly} summaryOnly={summaryOnly} onNavigate={onNavigate}/>;
 }
-export function OperationalCommandCenterView({routes,deliveries,projection,alertsOnly=false,summaryOnly=false,onNavigate}:{routes:Route[];deliveries:Delivery[];projection:OperationalActionProjection;alertsOnly?:boolean;summaryOnly?:boolean;onNavigate?:()=>void}) {
+export function OperationalCommandCenterView({routes,deliveries,projection,alertsOnly=false,summaryOnly=false,onNavigate,onDeferOptional}:{routes:Route[];deliveries:Delivery[];projection:OperationalActionProjection;alertsOnly?:boolean;summaryOnly?:boolean;onNavigate?:()=>void;onDeferOptional?:()=>void}) {
   const router=useRouter();
   const [showAllActions,setShowAllActions]=useState(alertsOnly);
   const queueId=useId();
@@ -367,6 +367,7 @@ export function OperationalCommandCenterView({routes,deliveries,projection,alert
               <span aria-hidden="true" className="shrink-0 rounded-lg bg-zinc-950/30 px-1.5 py-1 text-xs font-black tabular-nums">{item.badge ?? item.count}</span>
               <ChevronRight size={14} className="shrink-0 opacity-60" />
             </button>
+            {alertsOnly&&item.key==='notice-consent'&&onDeferOptional&&<button type="button" onClick={onDeferOptional} className="min-h-10 rounded-lg px-3 text-xs font-bold text-sky-300">Adiar lembrete por 1h</button>}
             {item.key==='site-completion-sync'&&expandedQueue===item.key&&<TerminalSyncQueue items={actionQueues[item.key]||[]} navigate={navigate}/>}
             {item.key!=='site-completion-sync'&&queue.total > 1 && (
               <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/35 p-1.5">

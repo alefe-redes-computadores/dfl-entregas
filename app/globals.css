@@ -568,3 +568,5 @@ html[data-dfl-platform="android"] [data-sonner-toaster].dfl-toaster[data-y-posit
 @keyframes dfl-splash-progress{from{transform:translateX(-100%)}to{transform:translateX(300%)}}
 .dfl-splash-stage{animation:dfl-splash-stage .24s ease-out both;}
 .dfl-splash-progress{animation:dfl-splash-progress 1.5s ease-in-out infinite;}
+
+@media(prefers-reduced-motion:reduce){.dfl-splash-stage,.dfl-splash-progress{animation:none!important;}}

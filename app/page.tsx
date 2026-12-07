@@ -681,7 +681,7 @@ export default function HomePage() {
                 const PaymentIcon=order.payment_method==='pix'?QrCode:order.payment_method==='dinheiro'?Banknote:CreditCard;
                 return <button type="button" key={order.id}
                   onClick={() => router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(order.id)}&date=${encodeURIComponent(selectedDateKey)}`,true))}
-                  className="flex min-h-[64px] w-full items-center gap-3 rounded-2xl border border-zinc-800 bg-zinc-950/40 p-3 text-left active:bg-zinc-800/60">
+                  className="flex min-h-[60px] w-full items-center gap-2.5 rounded-2xl border border-zinc-800 bg-zinc-950/40 px-3 py-2.5 text-left active:bg-zinc-800/60">
                   <DeliveryOriginBadge channel={deliveryChannel(order)} square/>
                   <span className="min-w-0 flex-1">
                     <strong className="block truncate text-xs text-zinc-100">{deliveryCustomerDisplayName(order)}</strong>

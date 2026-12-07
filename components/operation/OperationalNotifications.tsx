@@ -1,9 +1,9 @@
 'use client';
 import {stockBelowConfiguredMinimum} from '@/lib/stock';
 import {withCurrentOperationalReturnTo} from '@/lib/native/navigation';
-import {useEffect,useMemo,useRef} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {Bell,X,CheckCircle2,Inbox} from 'lucide-react';
+import {Bell,X,CheckCircle2,Inbox,Clock3,ClipboardCheck} from 'lucide-react';
 import {useRouter} from 'next/navigation';
 import {useAppStore} from '@/store/useAppStore';
 import {OperationalCommandCenterView,useOperationalActionProjection,type OperationalActionProjection} from '@/components/home/OperationalCommandCenter';
@@ -12,30 +12,77 @@ import {isSyntheticOperationalRoute,routeOperationalDateKey} from '@/lib/operati
 import {isSuperadminUid} from '@/lib/access/roles';
 import {NotificationInbox,useNotificationInbox} from './NotificationInbox';
 import type {Delivery,Route} from '@/types';
+import {REMINDER_DELAY_MS,reminderSignature,reminderDeferred,reminderStateFromJson,type ReminderKey,type ReminderState} from '@/lib/operation/alert-reminders';
+import {temporalTouch} from '@/components/ui/TemporalSelectionSheet';
 
 export function useAlertScope(){
  const routes=useAppStore(s=>s.routes);const deliveries=useAppStore(s=>s.deliveries);
  const today=saoPauloDateKey(new Date());
  return useMemo(()=>{const selected=routes.filter(r=>!isSyntheticOperationalRoute(r.id)&&(r.status==='aberta'||routeOperationalDateKey(r)===today));const ids=new Set(selected.map(r=>r.id));const known=new Set(routes.map(r=>r.id));return {routes:selected,deliveries:deliveries.filter(d=>{if(d.route_id&&ids.has(d.route_id))return true;const date=firstValidTimestamp(d.created_at,d.createdAt);return (!d.route_id||!known.has(d.route_id))&&Boolean(date&&saoPauloDateKey(date)===today);})};},[routes,deliveries,today]);
 }
-export function OperationalAlertBell({open,onOpen,onClose}:{open:boolean;onOpen:()=>void;onClose:()=>void}){
+function useDeferredReminders(uid:string|undefined,stockSignature:string,consentSignature:string){
+ const storageKey=uid?'dfl:alert-reminders:v1:'+uid:'';
+ const [saved,setSaved]=useState<{key:string;value:ReminderState}>({key:'',value:{}});
+ const [now,setNow]=useState(()=>Date.now());
+ useEffect(()=>{let value:ReminderState={};try{if(storageKey)value=reminderStateFromJson(localStorage.getItem(storageKey));}catch{}setSaved({key:storageKey,value});setNow(Date.now());},[storageKey]);
+ useEffect(()=>{const timer=window.setInterval(()=>setNow(Date.now()),15000);const wake=()=>setNow(Date.now());window.addEventListener('focus',wake);return()=>{window.clearInterval(timer);window.removeEventListener('focus',wake);};},[]);
+ const state=saved.key===storageKey?saved.value:{};
+ const signature=(key:ReminderKey)=>key==='stock-low'?stockSignature:consentSignature;
+ const change=(key:ReminderKey,defer:boolean)=>{if(!storageKey)return;const next={...state};const at=Date.now();if(defer)next[key]={signature:signature(key),until:at+REMINDER_DELAY_MS};else delete next[key];setSaved({key:storageKey,value:next});setNow(at);try{localStorage.setItem(storageKey,JSON.stringify(next));}catch{}temporalTouch();};
+ return {stock:reminderDeferred(state,'stock-low',stockSignature,now),consent:reminderDeferred(state,'notice-consent',consentSignature,now),defer:(key:ReminderKey)=>change(key,true),restore:(key:ReminderKey)=>change(key,false)};
+}
+type DeferredReminders=ReturnType<typeof useDeferredReminders>;
+
+export function useOperationalAlerts(){
  const uid=useAppStore(s=>s.user?.uid);
  const scope=useAlertScope();
  const projection=useOperationalActionProjection(scope.routes,scope.deliveries,true);
- const notices=useNotificationInbox(uid);
- const lowStock=useAppStore(s=>s.stockProducts.filter(stockBelowConfiguredMinimum).length);
- const actionCount=projection.visibleActionRows.length+Number(lowStock>0);
- const count=actionCount||notices.unread;
+ const products=useAppStore(s=>s.stockProducts);
+ const lowProducts=useMemo(()=>products.filter(stockBelowConfiguredMinimum),[products]);
+ const stockSignature=useMemo(()=>reminderSignature(lowProducts.map(p=>[p.id,p.current_quantity,p.minimum_quantity])),[lowProducts]);
+ const consentSignature=reminderSignature((projection.actionQueues['notice-consent']||[]).map(d=>[d.id,d.updated_at]));
+ const reminders=useDeferredReminders(uid,stockSignature,consentSignature);
+ const visibleProjection={...projection,visibleActionRows:projection.visibleActionRows.filter(row=>row.key!=='notice-consent'||!reminders.consent)};
+ const lowStock=lowProducts.length;
+ const actionCount=visibleProjection.visibleActionRows.length+Number(lowStock>0&&!reminders.stock);
  const critical=projection.visibleActionRows.some(row=>row.tone==='red');
- const attention=lowStock>0||projection.visibleActionRows.some(row=>row.tone==='amber');
- if(!isSuperadminUid(uid))return null;
- return <><button type="button" aria-label="Abrir central de alertas" aria-haspopup="dialog" aria-expanded={open} title={actionCount?actionCount+' frentes de atenção':notices.unread?notices.unread+' avisos não lidos':'Tudo em dia'} onClick={onOpen} className="relative grid h-10 w-10 place-items-center rounded-xl border border-sky-500/25 bg-sky-500/[.08] text-sky-300"><Bell size={18}/>{count>0&&<span data-dfl-alert-count={count} aria-label={count+' frentes de atenção'} className={`absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-zinc-950 px-0.5 text-[10px] font-black tabular-nums ${critical?'bg-red-500 text-white':attention?'bg-amber-400 text-zinc-950':'bg-sky-400 text-zinc-950'}`}>{count>99?'99+':count}</span>}</button>{open&&<OperationalNotifications onClose={onClose} scope={scope} projection={projection}/>}</>;
+ const attention=(lowStock>0&&!reminders.stock)||visibleProjection.visibleActionRows.some(row=>row.tone==='amber');
+ return {scope,projection:visibleProjection,lowStock,reminders,actionCount,critical,attention};
 }
-export function OperationalNotifications({onClose,scope,projection}:{onClose:()=>void;scope:{routes:Route[];deliveries:Delivery[]};projection:OperationalActionProjection}){
+export function OperationalAlertBell({open,onOpen,onClose}:{open:boolean;onOpen:()=>void;onClose:()=>void}){
+ const uid=useAppStore(s=>s.user?.uid);
+ const notices=useNotificationInbox(uid);
+ const {scope,projection:visibleProjection,lowStock,reminders,actionCount,critical,attention}=useOperationalAlerts();
+ const count=actionCount||notices.unread;
+ if(!isSuperadminUid(uid))return null;
+ return <><button type="button" aria-label="Abrir central de alertas" aria-haspopup="dialog" aria-expanded={open} title={actionCount?actionCount+' frentes de atenção':notices.unread?notices.unread+' avisos não lidos':(lowStock>0&&reminders.stock)||reminders.consent?'Lembretes adiados':'Tudo em dia'} onClick={onOpen} className="relative grid h-10 w-10 place-items-center rounded-xl border border-sky-500/25 bg-sky-500/[.08] text-sky-300"><Bell size={18}/>{count>0&&<span data-dfl-alert-count={count} aria-label={count+' frentes de atenção'} className={`absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-zinc-950 px-0.5 text-[10px] font-black tabular-nums ${critical?'bg-red-500 text-white':attention?'bg-amber-400 text-zinc-950':'bg-sky-400 text-zinc-950'}`}>{count>99?'99+':count}</span>}</button>{open&&<OperationalNotifications onClose={onClose} scope={scope} projection={visibleProjection} reminders={reminders}/>}</>;
+}
+export function OperationalNotifications({onClose,scope,projection,reminders}:{onClose:()=>void;scope:{routes:Route[];deliveries:Delivery[]};projection:OperationalActionProjection;reminders:DeferredReminders}){
  const router=useRouter();const uid=useAppStore(s=>s.user?.uid);const notices=useNotificationInbox(uid);const closeRef=useRef<HTMLButtonElement>(null);
  const lowStock=useAppStore(s=>s.stockProducts.filter(stockBelowConfiguredMinimum).length);
+ const visibleStock=lowStock>0&&!reminders.stock;
+ const deferredStock=lowStock>0&&reminders.stock;
+ const deferredConsent=Boolean(projection.actionQueues['notice-consent']?.length)&&reminders.consent;
+ const deferredCount=Number(deferredStock)+Number(deferredConsent);
  const closeRefFn=useRef(onClose);closeRefFn.current=onClose;
  useEffect(()=>{const previous=document.activeElement as HTMLElement|null;closeRef.current?.focus();const handler=(e:KeyboardEvent)=>{if(e.key==='Escape')closeRefFn.current();};window.addEventListener('keydown',handler);return()=>{window.removeEventListener('keydown',handler);previous?.focus();};},[]);
  if(!isSuperadminUid(uid))return null;
- return createPortal(<div role="dialog" aria-modal="true" aria-label="Central de alertas operacionais" className="fixed inset-0 z-[170] flex items-end justify-center bg-black/75 p-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:items-center" onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}><div className="max-h-[85dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-[24px] border border-zinc-800 bg-zinc-950 p-4 shadow-2xl"><header className="mb-4 flex items-center gap-3"><Bell size={22} className="text-sky-300"/><div className="min-w-0 flex-1"><h2 className="text-lg font-black text-zinc-100">Central de alertas</h2><p className="text-xs text-zinc-400">{projection.visibleActionRows.length+Number(lowStock>0)} frente{projection.visibleActionRows.length+Number(lowStock>0)===1?'':'s'} de atenção</p></div><button ref={closeRef} type="button" onClick={onClose} aria-label="Fechar central de alertas" className="grid h-11 w-11 place-items-center rounded-xl border border-zinc-800 text-zinc-300"><X size={20}/></button></header>{lowStock>0&&<button type="button" onClick={()=>{onClose();router.push(withCurrentOperationalReturnTo('/estoque?filter=baixo',true));}} className="mb-3 min-h-14 w-full rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-left text-xs font-bold text-amber-200">{lowStock} {lowStock===1?'produto abaixo':'produtos abaixo'} do mínimo · Conferir estoque</button>}{projection.visibleActionRows.length>0?<OperationalCommandCenterView routes={scope.routes} deliveries={scope.deliveries} projection={projection} alertsOnly onNavigate={onClose}/>:notices.unread>0?<NotificationInbox compact onNavigate={onClose}/>:lowStock>0?null:<div className="flex flex-col items-center gap-2 rounded-2xl bg-emerald-500/[.04] py-8 text-center"><CheckCircle2 size={36} className="text-emerald-400"/><h3 className="text-base font-black text-zinc-100">Tudo em dia!</h3><p className="px-4 text-xs text-zinc-400">Nenhuma ação pendente ou notificação nova.</p></div>}<button type="button" onClick={()=>{onClose();router.push('/mais/notificacoes');}} className="mt-4 min-h-11 w-full rounded-xl border border-zinc-700 text-xs font-bold text-zinc-300"><Inbox size={16} className="mr-2 inline text-sky-300"/> Abrir central completa</button></div></div>,document.body);
+ return createPortal(<div role="dialog" aria-modal="true" aria-label="Central de alertas operacionais" className="fixed inset-0 z-[170] flex items-end justify-center bg-black/75 p-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:items-center" onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}><div className="max-h-[85dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-[24px] border border-zinc-800 bg-zinc-950 p-4 shadow-2xl"><header className="mb-4 flex items-center gap-3"><Bell size={22} className="text-sky-300"/><div className="min-w-0 flex-1"><h2 className="text-lg font-black text-zinc-100">Central de alertas</h2><p className="text-xs text-zinc-400">{projection.visibleActionRows.length+Number(visibleStock)} frente{projection.visibleActionRows.length+Number(visibleStock)===1?'':'s'} de atenção</p></div><button ref={closeRef} type="button" onClick={onClose} aria-label="Fechar central de alertas" className="grid h-11 w-11 place-items-center rounded-xl border border-zinc-800 text-zinc-300"><X size={20}/></button></header>{(visibleStock||projection.visibleActionRows.length>0||deferredCount>0)?<OperationalAlertActions scope={scope} projection={projection} reminders={reminders} onNavigate={onClose}/>:notices.unread>0?<NotificationInbox compact onNavigate={onClose}/>:<div className="flex flex-col items-center gap-2 rounded-2xl bg-emerald-500/[.04] py-8 text-center"><CheckCircle2 size={36} className="text-emerald-400"/><h3 className="text-base font-black text-zinc-100">Tudo em dia!</h3><p className="px-4 text-xs text-zinc-400">Nenhuma ação pendente ou notificação nova.</p></div>}
+ <button type="button" onClick={()=>{onClose();router.push('/mais/notificacoes?tab=actions');}} className="mt-4 min-h-11 w-full rounded-xl border border-zinc-700 text-xs font-bold text-zinc-300"><Inbox size={16} className="mr-2 inline text-sky-300"/> Abrir central completa</button></div></div>,document.body);
+}
+
+export function OperationalAlertActions({scope,projection,reminders,onNavigate}:{scope:{routes:Route[];deliveries:Delivery[]};projection:OperationalActionProjection;reminders:DeferredReminders;onNavigate?:()=>void}){
+ const router=useRouter();
+ const lowStock=useAppStore(s=>s.stockProducts.filter(stockBelowConfiguredMinimum).length);
+ const visibleStock=lowStock>0&&!reminders.stock;
+ const deferredStock=lowStock>0&&reminders.stock;
+ const deferredConsent=Boolean(projection.actionQueues['notice-consent']?.length)&&reminders.consent;
+ const deferredCount=Number(deferredStock)+Number(deferredConsent);
+ return <div className="space-y-3">{visibleStock&&<section aria-label="Conferência de estoque" className="mb-3 space-y-2 rounded-2xl border border-amber-500/25 bg-amber-500/[.05] p-3">
+ <div className="flex items-center gap-2"><ClipboardCheck size={20} className="shrink-0 text-amber-300"/><div><p className="text-xs font-black text-zinc-100">{lowStock} {lowStock===1?'produto abaixo':'produtos abaixo'} do mínimo</p><p className="mt-1 text-[11px] text-zinc-400">Confira as quantidades ou organize a reposição. O alerta some quando o estoque atingir o mínimo.</p></div></div>
+ <div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>{onNavigate?.();router.push(withCurrentOperationalReturnTo('/estoque?filter=baixo&review=1',true));}} className="min-h-11 rounded-xl bg-amber-400 px-2 text-xs font-black text-zinc-950">Conferir estoque</button><button type="button" onClick={()=>reminders.defer('stock-low')} className="min-h-11 rounded-xl border border-zinc-700 px-2 text-xs font-bold text-zinc-300"><Clock3 size={14} className="mr-1 inline"/> Adiar 1h</button></div>
+ </section>}{projection.visibleActionRows.length>0&&<OperationalCommandCenterView routes={scope.routes} deliveries={scope.deliveries} projection={projection} alertsOnly onNavigate={onNavigate} onDeferOptional={()=>reminders.defer('notice-consent')}/>}
+ {deferredCount>0&&<details open={!visibleStock&&!projection.visibleActionRows.length} className="mt-3 rounded-xl border border-zinc-800 p-3"><summary className="cursor-pointer text-xs font-bold text-zinc-300"><Clock3 size={15} className="mr-2 inline text-zinc-400"/>Adiados neste aparelho · {deferredCount}</summary><p className="mt-2 text-[11px] text-zinc-500">Voltam em até 1 hora ou se os dados mudarem. Nenhuma pendência foi concluída.</p>{deferredStock&&<button type="button" onClick={()=>reminders.restore('stock-low')} className="mt-2 min-h-11 w-full rounded-lg border border-zinc-700 px-2 text-left text-xs font-bold text-amber-200">Reativar alerta de estoque</button>}{deferredConsent&&<button type="button" onClick={()=>reminders.restore('notice-consent')} className="mt-2 min-h-11 w-full rounded-lg border border-zinc-700 px-2 text-left text-xs font-bold text-sky-200">Reativar lembrete de avisos</button>}</details>}
+ {!visibleStock&&!projection.visibleActionRows.length&&!deferredCount&&<div className="rounded-2xl border border-emerald-500/20 p-4 text-center text-xs font-bold text-emerald-300">Nenhuma ação pendente.</div>}
+ </div>;
 }
