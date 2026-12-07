@@ -13,3 +13,8 @@ console.log('GOLD operational closure: unique destinations, alert badge projecti
 
 assert.ok(db.includes('conflictSnapshot.delivery=remoteDelivery')&&db.includes('syncOwnerStillCurrent(state.user?.uid,get().user?.uid)'),'strict guard recovers only already-read conflicting record for current account');
 assert.ok(center.includes("'ifood-code':missingCodeDeliveries")&&center.includes('routeIfoodCodeProgress(codeDeliveries,openRouteIds)'),'iFood progress and detail queue share population');
+
+const pixDetails=read('app/entregas/details/page.tsx'),pixCard=read('components/home/DeliveryCard.tsx');
+assert.equal(ts.createSourceFile('details.tsx',pixDetails,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX).parseDiagnostics.length,0);
+for(const part of ['Chave Pix copiada','Não comprova pagamento','Confirmar recebimento','await canNotifyPixConfirmation()','latest.updated_at!==delivery.updated_at','await updateDelivery(delivery.id,{is_paid:true,payment_state:','pixConfirmLock.current','!delivery.payment_splits?.length'])assert.ok(pixDetails.includes(part),part);
+assert.ok(pixCard.includes('Chave Pix copiada · conferir')&&pixCard.includes('Conferir Pix pendente'));
