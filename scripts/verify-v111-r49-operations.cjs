@@ -18,7 +18,7 @@ const purchase=source('app/estoque/compras/page.tsx');for(const part of ['const 
 check(purchase.indexOf('claimSubmission(purchaseSubmitLock)')<purchase.indexOf('await addStockSupply(supply)'),'lock precede persistência');
 check(purchase.indexOf('invalidSelected.length')<purchase.indexOf('claimSubmission(purchaseSubmitLock)'),'validação antes de bloquear');
 const helper=source('lib/operation/submissionGate.ts');check(helper.includes('if (lock.current) return false'),'lock síncrono');check(helper.includes('lock.current = false'),'libera em erro');
-const gate=source('app/mais/acessos/liberacao/page.tsx');check(source('docs/HISTORICO-REVISOES-ACESSOS-R27-R49.md').includes("['R49','Cards de rotas")&&!gate.includes('packages.map'),'inventário até R49 preservado fora da interface');check(gate.includes('assessTechnicalGate(report)'),'gate não autoaprova');
+const gate=source('app/mais/acessos/liberacao/page.tsx');check(fs.readFileSync('docs/HISTORICO-REVISOES-ACESSOS-R27-R49.md','utf8').includes("['R49','Cards de rotas")&&!gate.includes('packages.map'),'inventário até R49 preservado fora da interface');check(gate.includes('assessTechnicalGate(report)'),'gate não autoaprova');
 const pre=source('scripts/pre-apk.cjs');const paths=[...pre.matchAll(/^  '(scripts\/[^']+\.cjs)'/gm)].map(m=>m[1]);check(paths.length>=180,'mínimo 180 suítes R49 preservadas');check(new Set(paths).size===paths.length,'nenhuma suíte duplicada');for(const f of paths)check(fs.existsSync(f),'suíte mantida: '+f);
 check(fs.readFileSync('security/firestore.v111-r23-owner-only.rules','utf8').includes('if superadmin();'),'Rules dono preservadas');
 console.log(`R49 INTEGRIDADE OPERACIONAL: ${n} contratos OK`);
