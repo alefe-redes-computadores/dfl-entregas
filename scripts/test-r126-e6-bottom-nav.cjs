@@ -10,7 +10,8 @@ ok(nav.includes('siteInboxProjection(deliveries).total'),'badge da Inbox preserv
 ok(nav.includes("href: '/loja/caixa-de-entrada'"),'atalho Caixa de Entrada preservado');
 ok(nav.includes("href: '/entregas/nova?returnTo=%2Floja'"),'pedido manual preservado');
 ok(nav.includes('setShowAddSheet(false); }, [pathname]'),'fecha folha ao trocar tela');
-ok(nav.includes("event.key === 'Escape'")&&nav.includes("removeEventListener('keydown', onEscape)"),'Escape com cleanup');
+const dialog=fs.readFileSync('hooks/useOperationalDialog.ts','utf8');
+ok(nav.includes('useOperationalDialog(sheetRef')&&nav.includes('enabled:showAddSheet')&&dialog.includes("event.key==='Escape'")&&dialog.includes("removeEventListener('keydown',key,true)")&&dialog.includes("removeEventListener('dfl:native-back-request',back,true)"),'Escape e Voltar com cleanup pela autoridade compartilhada');
 ok(nav.includes('role="dialog"')&&nav.includes('aria-modal="true"')&&nav.includes('aria-label={addMode.label}'),'folha acessivel');
 ok(nav.includes('aria-label="Fechar opções"'),'botao fechar acessivel');
 ok(nav.includes('max-h-[min(85dvh,720px)]')&&nav.includes('overflow-y-auto'),'folha rolavel em tela Android pequena');

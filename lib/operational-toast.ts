@@ -10,7 +10,7 @@ const stableId = (kind: string, message: ToastMessage, data?: ToastData) =>
 
 const pulse = (type: NotificationType) => {
   if (!Capacitor.isNativePlatform()) return;
-  void Haptics.notification({ type }).catch(() => undefined);
+  try { void Haptics.notification({ type }).catch(() => undefined); } catch { /* feedback tátil não pode alterar o resultado da gravação */ }
 };
 
 const lastPulse=new Map<string,number>();

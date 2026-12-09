@@ -35,6 +35,7 @@ patch('components/auth/AuthGuard.tsx',`'use client';
 import {useEffect,useState} from 'react';
 import {useAppStore} from '@/store/useAppStore';
 import {DFL_SUPERADMIN_UID} from '@/lib/access/roles';
+import {feedbackWithDetails,toast} from '@/lib/operational-toast';
 import {saoPauloDateKey} from '@/lib/reports/time';
 export function AuthGuard({children}:{children:React.ReactNode}){
  const [ready,setReady]=useState(false);
@@ -45,6 +46,8 @@ export function AuthGuard({children}:{children:React.ReactNode}){
  const product=(id:string,name:string,quantity:number)=>({id,name,category:'Bebidas',unit:'un' as const,current_quantity:quantity,minimum_quantity:3,active:true,created_at:now,updated_at:now});
  useAppStore.setState({authLoaded:true,hasHydrated:true,isSyncing:false,syncError:false,initData:async()=>{},user:{uid:DFL_SUPERADMIN_UID,displayName:'Operador Laboratório'} as any,stockProducts:[product('fixture-zero','Refrigerante Fixture Zero',0),product('fixture-ok','Refrigerante Fixture Normal',12)],stockMovements:[],stockSupplies:[],teamMembers:[{id:'fixture-buyer',name:'Comprador Laboratório',role:'compras',active:true,created_at:now,updated_at:now}],stockSuppliers:[{id:'fixture-bakery',name:'Padaria Laboratório',type:'padaria',active:true,created_at:now,updated_at:now}],selectedDate:new Date(now),routes:[{id:'fixture-route',name:'Rota Laboratório',status:'aberta',motoboy_name:'Entregador Laboratório',motoboy_id:'fixture-driver',assembly_member_id:'fixture-buyer',assembly_member_name:'Comprador Laboratório',change_money:0,created_at:now,operational_date:day},...Array.from({length:3},(_,i)=>({id:'fixture-closed-'+i,name:'Histórico Laboratório '+i,status:'fechada',motoboy_name:'Entregador Laboratório',motoboy_id:'fixture-driver',change_money:0,created_at:now,operational_date:day,end_time:new Date(Date.parse(now)-(i+1)*60000).toISOString()}))],deliveries:[delivery('fixture-ifood','ifood','external_delivery','p0d130050829'),{...delivery('fixture-99','food99','external_delivery','Pedido Noventa'),order_id:'123456'},delivery('fixture-keeta','keeta','external_delivery','Pedido Keeta'),{...delivery('fixture-pickup','loja','pickup','Cliente Laboratório',true),preparation_started_at:new Date(Date.parse(now)-120000).toISOString(),pickup_ready_at:new Date(Date.parse(now)-60000).toISOString(),observation:'Observação sintética do pedido'},delivery('fixture-stop','loja','delivery','Cliente Laboratório')] as any,customers:[{id:'fixture-customer',name:'Cliente Laboratório',phone:'34999990000',origin:'loja',avatar:'package-violet'} as any],motoboys:[{id:'fixture-driver',name:'Entregador Laboratório',active:true,avatar:'users-amber'}]});
  if(window.sessionStorage.getItem('r85:lh-fixture')==='1'){
+   window.addEventListener('dfl:lab-feedback',()=>{toast.loading('Salvando teste…',{id:'lab-feedback'});feedbackWithDetails('error','1 confirmada · 1 sem confirmação',{owner:DFL_SUPERADMIN_UID,title:'Resultado do lote',summary:'Confira o registro antes de repetir.',rows:[{label:'Pedido sintético 2',detail:'Confirmação não obtida.'}]},{id:'lab-feedback',duration:15000});},{once:true});
+   window.addEventListener('dfl:lab-feedback-short',()=>toast.success('Salvo.',{id:'lab-short',duration:15000}),{once:true});
    useAppStore.setState(state=>({deliveries:[...state.deliveries,{...delivery('dfl-123456789012-lh','loja','delivery','Cliente Sintético LH'),source_system:'manual',notify_whatsapp:true,manual_messaging_opt_in_v1:true}]}));
  }
  if(window.sessionStorage.getItem('r85:cash-fixture')==='1'){
@@ -883,6 +886,46 @@ try{
   for(const [route,title] of [['/clientes','Clientes'],['/motoboys','Equipe de motoboys'],['/equipe','Equipe'],['/estoque','Estoque'],['/estoque/fornecedores','Fornecedores'],['/abastecimentos','Compras'],['/despesas','Despesas'],['/mais/preferencias','Preferências'],['/mais/comunicacao','Comunicação e avisos'],['/mais/notificacoes','Notificações'],['/relatorios','Relatórios']]){
     const auditPage=await ctx.newPage();try{await auditPage.goto(base+route,{waitUntil:'domcontentloaded',timeout:120000});await auditPage.getByRole('heading',{name:title,exact:true}).first().waitFor({timeout:30000});assert(await auditPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no horizontal overflow: '+route);await auditPage.screenshot({path:path.join(artifacts,'gold-consistency-'+width+'-'+route.replaceAll('/','-')+'.png'),fullPage:true});console.log('GOLD_PAGE_AUDIT '+width+' '+route);}finally{await auditPage.close();}
   }
+  // Shared dialogs: keyboard focus, native back, nested confirmation and real toast action.
+  const modalPage=await ctx.newPage();
+  try{
+    await modalPage.addInitScript(()=>sessionStorage.setItem('r85:lh-fixture','1'));
+    await modalPage.goto(base+'/',{waitUntil:'domcontentloaded',timeout:120000});
+    const trigger=modalPage.getByRole('button',{name:'Adicionar',exact:true});
+    await trigger.click();
+    const add=modalPage.getByRole('dialog',{name:'Adicionar',exact:true});
+    await add.waitFor();
+    assert.equal(await modalPage.evaluate(()=>document.body.style.overflow),'hidden');
+    await modalPage.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Fechar opções');
+    await modalPage.evaluate(()=>{window.__nestedResult=[];window.dispatchEvent(new CustomEvent('dfl:operation-confirmation',{cancelable:true,detail:{title:'Confirmação acima',description:'Somente fixture',confirmLabel:'Confirmar teste',resolve:r=>window.__nestedResult.push(r)}}));});
+    const upper=modalPage.getByRole('alertdialog',{name:'Confirmação acima'});
+    await upper.waitFor();
+    await modalPage.keyboard.press('Escape');
+    await upper.waitFor({state:'hidden'});
+    assert.deepEqual(await modalPage.evaluate(()=>window.__nestedResult),[null]);
+    assert(await add.isVisible(),'Escape closes only upper dialog');
+    assert.equal(await modalPage.evaluate(()=>document.body.style.overflow),'hidden','lower dialog owns scroll lock');
+    await modalPage.evaluate(()=>window.dispatchEvent(new CustomEvent('dfl:native-back-request',{cancelable:true})));
+    await add.waitFor({state:'hidden'});
+    await modalPage.waitForFunction(()=>document.body.style.overflow!=='hidden'&&document.activeElement?.getAttribute('aria-label')==='Adicionar');
+    await modalPage.evaluate(()=>window.dispatchEvent(new Event('dfl:lab-feedback-short')));
+    const short=modalPage.locator('[data-sonner-toast]').filter({hasText:'Salvo.'});
+    await short.waitFor();
+    const bounds=await short.boundingBox();
+    assert(bounds&&bounds.width<Math.min(width-24,420),'compact acknowledgement does not fill available width');
+    await modalPage.screenshot({path:path.join(artifacts,'gold-feedback-short-'+width+'.png')});
+    await modalPage.evaluate(()=>window.dispatchEvent(new Event('dfl:lab-feedback')));
+    const terminal=modalPage.locator('[data-sonner-toast]').filter({hasText:'1 confirmada · 1 sem confirmação'});
+    await terminal.waitFor();
+    assert.equal(await terminal.getByText('Salvando teste…',{exact:true}).count(),0);
+    await terminal.getByRole('button',{name:'Detalhes',exact:true}).click();
+    const details=modalPage.getByRole('dialog',{name:'Detalhes da operação'});
+    await details.getByText('Pedido sintético 2',{exact:true}).waitFor();
+    await modalPage.screenshot({path:path.join(artifacts,'gold-feedback-detail-'+width+'.png')});
+    await details.getByRole('button',{name:'Entendi',exact:true}).click();
+    await details.waitFor({state:'hidden'});
+    console.log('DFL_ONE_SHEET_FEEDBACK_BROWSER_PASS width='+width);
+  }finally{await modalPage.close();}
   // LH projection uses synthetic observations only; no authenticated provider or production traffic.
   const healthPage=await ctx.newPage();
   try{

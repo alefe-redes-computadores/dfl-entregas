@@ -8,7 +8,9 @@ import {useOperationalDialog} from '@/hooks/useOperationalDialog';
 import {FEEDBACK_DETAILS_EVENT,type FeedbackDetail} from '@/lib/operational-toast';
 export function FeedbackDetailsHost(){
  const uid=useAppStore(s=>s.user?.uid),privacy=useAppStore(s=>s.isPrivacyMode),pathname=usePathname();
- const [detail,setDetail]=useState<FeedbackDetail|null>(null);
+ const [entry,setEntry]=useState<{detail:FeedbackDetail;path:string;privacy:boolean}|null>(null);
+ const detail=entry?.path===pathname&&entry.privacy===privacy?entry.detail:null;
+ const setDetail=(value:FeedbackDetail|null)=>setEntry(value?{detail:value,path:pathname,privacy}:null);
  const panel=useRef<HTMLElement>(null),close=useRef<HTMLButtonElement>(null);
  const visible=Boolean(uid&&detail?.owner===uid);
  useEffect(()=>{setDetail(null);const open=(event:Event)=>{const value=(event as CustomEvent<FeedbackDetail>).detail;if(uid&&value?.owner===uid&&useAppStore.getState().user?.uid===uid)setDetail(value);};
