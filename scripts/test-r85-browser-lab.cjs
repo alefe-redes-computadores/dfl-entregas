@@ -619,7 +619,8 @@ try{
   await alerts.waitFor();
   await alerts.getByRole('region',{name:'Histórico de avisos'}).waitFor();
   assert(await alerts.locator('[data-dfl-action-title]').count()>0,'action title projection present');
-  assert(await alerts.locator('[data-dfl-action-title]').evaluateAll(rows=>rows.every(el=>el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1&&getComputedStyle(el).textOverflow!=='ellipsis')),'complete operational action titles at narrow widths');
+  assert(await alerts.locator('[data-dfl-action-description]').count()>0,'action description projection present');
+  assert(await alerts.locator('[data-dfl-action-title],[data-dfl-action-description]').evaluateAll(rows=>rows.every(el=>el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1&&getComputedStyle(el).textOverflow!=='ellipsis'&&!['hidden','clip'].includes(getComputedStyle(el).overflowY))),'complete operational action titles and descriptions at narrow widths');
   await alerts.screenshot({path:path.join(artifacts,'gold-alerts-'+width+'.png'),animations:'disabled'});
   await alerts.getByRole('button',{name:'Fechar central de alertas'}).click();
   await page.goto(base+'/mais',{waitUntil:'domcontentloaded',timeout:120000});
