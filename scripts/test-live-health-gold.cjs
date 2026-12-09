@@ -18,6 +18,19 @@ const h=load('lib/operation/live-health.ts'),m=load('lib/operation/message-histo
  read.setOffline(true);now+=h.HEALTH_RETRY_MS;await read.refresh();assert.equal(calls,before,'no offline reads');
  read.setOffline(false);fail=false;failed=0;await read.refresh();assert(read.getHistory()[0].endedAt!==null);assert.equal(h.healthSummary(h.projectHealth(h.queueEvidence(read.getSnapshot().queue),now)).tone,'neutral');
  const closed=read.getHistory();assert.equal(h.reconcileQueueEpisode(closed,{...read.getSnapshot().queue,observedAt:closed[0].startedAt,failed:3}).length,1,'old evidence cannot reopen a closed episode');
+ // Existing diagnostic can provide the same valid observation with zero extra reads.
+ let nowShared=now,sharedCalls=0,rejectRead;
+ const shared=h.createHealthReader(()=>{sharedCalls++;return new Promise((_resolve,reject)=>{rejectRead=reject;});},()=>nowShared);
+ const sharedRaw=()=>({ok:true,scope:'reverse_queue_only',checkedAt:new Date(nowShared).toISOString(),reverseOutbox:{pending:3,processing:1,failed:0,dead_letter:0}});
+ assert(shared.acceptObservation(sharedRaw()));await shared.refresh();assert.equal(sharedCalls,0);
+ assert.equal(shared.acceptObservation(sharedRaw()),false,'same timestamp does not refresh validity');
+ nowShared+=h.HEALTH_TTL_MS;
+ const pendingRead=shared.refresh();await Promise.resolve();assert.equal(sharedCalls,1);
+ nowShared+=10;assert(shared.acceptObservation(sharedRaw()));rejectRead(Error('older request failed'));await pendingRead;
+ assert.equal(shared.getSnapshot().error,false,'older failure cannot invalidate newer observation');
+ assert.equal(shared.getSnapshot().queue.observedAt,nowShared);assert.equal(shared.getSnapshot().busy,false);
+ assert.equal(shared.acceptObservation({...sharedRaw(),scope:'unrelated'}),false);
+ assert.equal(shared.acceptObservation({...sharedRaw(),checkedAt:new Date(nowShared-100).toISOString()}),false);
  const evidence=h.HEALTH_DIMENSIONS.map(([id])=>({id,state:'operational',observedAt:now,validUntil:now+1000,detail:'Synthetic evidence'}));
  assert.equal(h.healthSummary(h.projectHealth(evidence,now)).tone,'green');
  assert.equal(h.healthSummary(h.projectHealth(evidence.map(e=>({...e,state:'disabled'})),now)).tone,'neutral');

@@ -57,22 +57,43 @@ export function reconcileQueueEpisode(history:readonly QueueEpisode[],q:QueueObs
 /** One flight, freshness cache and bounded backoff per authenticated session.
  * No retry timer/network loop; operator explicitly requests the next observation. */
 export function createHealthReader(read:()=>Promise<unknown>,clock:()=>number=Date.now){
- let state:HealthSnapshot={...EMPTY_HEALTH,now:clock()},flight:Promise<HealthSnapshot>|null=null,nextAllowed=0,failures=0,history:QueueEpisode[]=[];
+ let state:HealthSnapshot={...EMPTY_HEALTH,now:clock()},flight:Promise<HealthSnapshot>|null=null,nextAllowed=0,failures=0,history:QueueEpisode[]=[],acceptedVersion=0;
  const listeners=new Set<()=>void>();
  const emit=(patch:Partial<HealthSnapshot>)=>{state={...state,...patch,now:clock()};for(const l of listeners)l();};
+ // Reuse an observation of the same authority, including the one obtained in
+ // the existing protected diagnostic. Never promote unrelated dimensions.
+ const acceptObservation=(raw:unknown)=>{
+  const q=parseQueueObservation(raw,clock());
+  if(!q||(state.queue&&q.observedAt<=state.queue.observedAt))return false;
+  acceptedVersion++;failures=0;nextAllowed=0;history=reconcileQueueEpisode(history,q);
+  emit({queue:q,error:false});return true;
+ };
  return {
   getSnapshot:()=>state,getHistory:()=>history,subscribe(l:()=>void){listeners.add(l);return()=>{listeners.delete(l);};},
   setOffline(offline:boolean){if(state.offline!==offline)emit({offline});},
   tick(){emit({});},
+  acceptObservation,
   refresh(){
    if(flight)return flight;
    const now=clock();
    if(state.offline||now<nextAllowed||(!state.error&&state.queue&&now-state.queue.observedAt<HEALTH_TTL_MS))return Promise.resolve(state);
-   emit({busy:true,attemptAt:now});
+   const observedVersion=acceptedVersion;
    flight=Promise.resolve().then(read).then(raw=>{
-    const q=parseQueueObservation(raw,clock());if(!q||(state.queue&&q.observedAt<state.queue.observedAt))throw Error('invalid observation');
-    failures=0;nextAllowed=0;history=reconcileQueueEpisode(history,q);emit({queue:q,error:false,busy:false});return state;
-   }).catch(()=>{failures++;nextAllowed=clock()+Math.min(300_000,HEALTH_RETRY_MS*2**Math.min(failures-1,4));emit({error:true,busy:false});return state;}).finally(()=>{flight=null;});
+    const q=parseQueueObservation(raw,clock());
+    if(!q){if(acceptedVersion===observedVersion)throw Error('invalid observation');}
+    else if(!state.queue||q.observedAt>state.queue.observedAt)acceptObservation(raw);
+    else if(acceptedVersion===observedVersion&&q.observedAt<state.queue.observedAt)throw Error('older observation');
+    else if(acceptedVersion===observedVersion&&q.observedAt===state.queue.observedAt){
+     if(q.pending!==state.queue.pending||q.processing!==state.queue.processing||q.failed!==state.queue.failed||q.dead_letter!==state.queue.dead_letter)throw Error('conflicting observation');
+     failures=0;nextAllowed=0;emit({error:false});
+    }
+    emit({busy:false});return state;
+   }).catch(()=>{
+    if(acceptedVersion===observedVersion){failures++;nextAllowed=clock()+Math.min(300_000,HEALTH_RETRY_MS*2**Math.min(failures-1,4));emit({error:true,busy:false});}
+    else emit({busy:false});
+    return state;
+   }).finally(()=>{flight=null;});
+   emit({busy:true,attemptAt:now});
    return flight;
   },
  };

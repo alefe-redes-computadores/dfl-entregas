@@ -5,18 +5,20 @@ import {auth} from '@/lib/firebase';
 import {isSuperadminUid} from '@/lib/access/roles';
 import {useAppStore} from '@/store/useAppStore';
 import {createHealthReader,EMPTY_HEALTH,HEALTH_TTL_MS,projectHealth,queueEvidence,healthSummary} from '@/lib/operation/live-health';
+let sessionEpoch=0;
+export function ownerDiagnosticSession(uid:string|undefined){return uid&&isSuperadminUid(uid)&&auth.currentUser?.uid===uid&&useAppStore.getState().user?.uid===uid?sessionEpoch:null;}
 const origin=(process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim()||'https://dfl-entregas.vercel.app').replace(/\/+$/,'');
 export async function readOwnerDiagnostic(uid:string,path:string){
- const u=auth.currentUser;if(!u||u.uid!==uid||useAppStore.getState().user?.uid!==uid||!isSuperadminUid(uid))throw Error('Unauthorized');
+ const u=auth.currentUser,epoch=ownerDiagnosticSession(uid);if(!u||epoch===null)throw Error('Unauthorized');
  if(!/^\/api\/integration\/(?:messaging-diagnostics\?scope=(?:health|order&deliveryId=[A-Za-z0-9_%.-]+)|diagnostic\/message-trace\?id=[A-Za-z0-9_%.-]+)$/.test(path))throw Error('Invalid scope');
  const controller=new AbortController(),timer=window.setTimeout(()=>controller.abort(),15000);
  try{
   const token=await u.getIdToken();
-  if(auth.currentUser?.uid!==uid||useAppStore.getState().user?.uid!==uid)throw Error('Session changed');
+  if(ownerDiagnosticSession(uid)!==epoch)throw Error('Session changed');
   const res=await fetch((Capacitor.isNativePlatform()?origin:'')+path,{headers:{authorization:'Bearer '+token},cache:'no-store',credentials:'omit',signal:controller.signal,redirect:'error'});
   if(!res.ok)throw Error('Unavailable');
   const data:unknown=await res.json();
-  if(auth.currentUser?.uid!==uid||useAppStore.getState().user?.uid!==uid)throw Error('Session changed');
+  if(ownerDiagnosticSession(uid)!==epoch)throw Error('Session changed');
   return data;
  }finally{window.clearTimeout(timer);}
 }
@@ -26,6 +28,11 @@ const empty=()=>EMPTY_HEALTH,noop=()=>()=>{};
 function readerFor(uid:string):Reader{
  if(current?.uid!==uid)current={uid,reader:createHealthReader(()=>readOwnerDiagnostic(uid,'/api/integration/messaging-diagnostics?scope=health'))};
  return current.reader;
+}
+/** Import only the already-read, sanitized queue counts from the existing admin diagnostic. */
+export function shareQueueDiagnostic(uid:string,epoch:number|null,raw:{ok:boolean;checkedAt:string;reverseOutbox:Record<string,number>}){
+ if(epoch===null||ownerDiagnosticSession(uid)!==epoch)return false;
+ return readerFor(uid).acceptObservation({ok:raw.ok,scope:'reverse_queue_only',checkedAt:raw.checkedAt,reverseOutbox:raw.reverseOutbox});
 }
 // Single browser lifecycle subscription per reader, shared by all consumers.
 const lifecycle=new WeakMap<Reader,{count:number;dispose:()=>void}>();
@@ -44,7 +51,7 @@ function attach(reader:Reader){
  return()=>{if(--entry!.count===0){entry!.dispose();lifecycle.delete(reader);}};
 }
 // Clear cached observations when the authorized account departs, including logout.
-useAppStore.subscribe((state,old)=>{if(state.user?.uid!==old.user?.uid)current=null;});
+useAppStore.subscribe((state,old)=>{if(state.user?.uid!==old.user?.uid){sessionEpoch++;current=null;}});
 export function useLiveHealth(){
  const uid=useAppStore(s=>s.user?.uid),reader=uid&&isSuperadminUid(uid)&&typeof window!=='undefined'?readerFor(uid):null;
  const state=useSyncExternalStore(reader?.subscribe||noop,reader?.getSnapshot||empty,empty);

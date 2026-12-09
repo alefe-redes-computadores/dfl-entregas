@@ -13,6 +13,8 @@ import { R75ProviderAuditCard } from '@/components/messaging/R75ProviderAuditCar
 import { R75RecoveryAssistCard } from '@/components/messaging/R75RecoveryAssistCard';
 import type { R75AuditView } from '@/lib/integration/messagingAuditPolicyR75';
 import {orderAuditKind} from '@/lib/operation/message-history';
+import {ownerDiagnosticSession,shareQueueDiagnostic} from '@/lib/operation/client/live-health-client';
+import {HEALTH_TTL_MS,parseQueueObservation} from '@/lib/operation/live-health';
 
 type Reason = 'delivery_not_found' | string;
 type Diagnostics = {
@@ -64,8 +66,9 @@ export default function MensageriaDiagnosticPage() {
   useEffect(() => { setData(null);setError(''); }, [deliveryId,uid]);
   const consult = async () => {
     if (!isOwner || lock.current) return;
+    const epoch=ownerDiagnosticSession(uid);if(!uid||epoch===null)return;
     lock.current=true;const requestedId=deliveryId.trim(),requestedUid=uid;
-    const current=()=>selection.current.trim()===requestedId&&owner.current===requestedUid&&useAppStore.getState().user?.uid===requestedUid;
+    const current=()=>selection.current.trim()===requestedId&&owner.current===requestedUid&&ownerDiagnosticSession(requestedUid)===epoch;
     setBusy(true); setError('');
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 10000);
@@ -81,8 +84,9 @@ export default function MensageriaDiagnosticPage() {
       const response = await fetch(url, { method: 'GET', cache: 'no-store', credentials: 'omit', redirect:'error', signal: controller.signal,
         headers: { Authorization: `Bearer ${token}` } });
       const body = await response.json().catch(() => null) as Diagnostics | null;
-      if (!response.ok || !body?.ok || !body.gates) throw new Error('Não foi possível consultar os diagnósticos.');
+      if (!response.ok || !body?.ok || !body.gates || !Array.isArray(body.issues) || !parseQueueObservation({ok:body.ok,scope:'reverse_queue_only',checkedAt:body.checkedAt,reverseOutbox:body.reverseOutbox},Date.now())) throw new Error('Não foi possível consultar os diagnósticos.');
       if(!current()||auth.currentUser?.uid!==requestedUid)return;
+      shareQueueDiagnostic(requestedUid,epoch,body);
       setData(body);
       setAuditedDeliveryId(id);
     } catch (cause) {
@@ -92,6 +96,9 @@ export default function MensageriaDiagnosticPage() {
         : 'Falha ao consultar. Confira a conexão e tente novamente.');
     } finally { window.clearTimeout(timer);lock.current=false;setBusy(false); }
   };
+  const [evidenceNow,setEvidenceNow]=useState(()=>Date.now());
+  useEffect(()=>{if(!data)return;const tick=()=>setEvidenceNow(Date.now());tick();const timeout=window.setTimeout(tick,Math.max(0,Date.parse(data.checkedAt)+HEALTH_TTL_MS-Date.now())+5);window.addEventListener('focus',tick);return()=>{window.clearTimeout(timeout);window.removeEventListener('focus',tick);};},[data]);
+  const currentEvidence=Boolean(data&&!error&&evidenceNow<Date.parse(data.checkedAt)+HEALTH_TTL_MS);
   const pending = (data?.reverseOutbox.pending ?? 0)+(data?.reverseOutbox.processing ?? 0);
   const failures = (data?.reverseOutbox.failed ?? 0)+(data?.reverseOutbox.dead_letter ?? 0);
   const reverseReady = Boolean(data?.gates.reverseRelayEnabled && data?.gates.reverseRelayConfigured);
@@ -107,11 +114,12 @@ export default function MensageriaDiagnosticPage() {
         <button type="button" onClick={() => void consult()} disabled={busy} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 text-xs font-black text-zinc-950 transition-transform active:scale-[.99] disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"><RefreshCw size={16} className={busy?'animate-spin':''}/>{busy ? 'Atualizando…' : data ? 'Atualizar panorama' : 'Consultar panorama'}</button>
         <span className="inline-flex min-h-10 items-center gap-2 rounded-full border border-zinc-700 bg-zinc-900/80 px-3 text-[10px] font-bold text-zinc-300"><ShieldCheck size={14} className="text-emerald-400"/> Consulta protegida</span>
       </div>}
-      {data && <p role="status" className="mt-3 flex items-center gap-1.5 text-[10px] text-zinc-500"><Clock3 size={13}/> Evidência anterior: {new Date(data.checkedAt).toLocaleString('pt-BR')}</p>}
+      {data && <p role="status" className="mt-3 flex items-center gap-1.5 text-[10px] text-zinc-500"><Clock3 size={13}/> {currentEvidence?'Evidência da fila':'Evidência anterior · não atual'}: {new Date(data.checkedAt).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})}</p>}
       {error && <p role="alert" className="mt-3 rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-xs text-red-200">{error}</p>}
     </header>
 
     {!isOwner ? <p role="alert" className="rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-xs text-red-200"><LockKeyhole size={17} className="inline"/> Somente o superadministrador pode consultar a mensageria.</p> : <>
+      {data&&!currentEvidence&&<p role="status" className="rounded-xl border border-zinc-700 bg-zinc-900/65 p-3 text-xs text-zinc-300">Panorama anterior preservado para consulta. Não confirma a condição atual da ponte ou das mensagens.</p>}
       <section aria-label="Indicadores da integração" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <div className="min-w-0 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3.5"><Clock3 size={16} className="mb-2 text-amber-300"/><strong className="block text-2xl font-black tabular-nums">{data?pending:'—'}</strong><p className="mt-1 text-[10px] text-zinc-400">Em andamento</p></div>
         <div className="min-w-0 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3.5"><AlertTriangle size={16} className="mb-2 text-rose-300"/><strong className="block text-2xl font-black tabular-nums">{data?failures:'—'}</strong><p className="mt-1 text-[10px] text-zinc-400">Falhas da ponte</p></div>
@@ -163,7 +171,7 @@ export default function MensageriaDiagnosticPage() {
             </>}
           </div>}
           {data?.providerAudit && <R75ProviderAuditCard audit={data.providerAudit} />}
-          {data?.providerAudit && !error && <R75RecoveryAssistCard key={deliveryId} audit={data.providerAudit}
+          {data?.providerAudit && currentEvidence && <R75RecoveryAssistCard key={deliveryId} audit={data.providerAudit}
             delivery={deliveries.find(item => item.id === deliveryId)} selectedDeliveryId={deliveryId}
             auditedDeliveryId={auditedDeliveryId} />}
           {data && <details className="rounded-xl border border-zinc-800 bg-zinc-950/70"><summary className="min-h-11 cursor-pointer p-3 text-xs font-bold text-zinc-300">Todos os estados da outbox</summary><div className="grid grid-cols-2 gap-2 px-3 pb-3 text-[10px] text-zinc-400">{['pending','processing','failed','dead_letter'].map(key=><div key={key} className="rounded-lg bg-zinc-900 p-2">{key}: {data.reverseOutbox[key]??0}</div>)}</div></details>}
