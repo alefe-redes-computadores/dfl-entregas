@@ -1,4 +1,5 @@
 'use client';
+import {useFilterDraft} from '@/hooks/useFilterDraft';
 import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
 import { PageHeader } from '@/components/layout/PageHeader';
 
@@ -143,7 +144,8 @@ export default function ExpensesPage() {
     searchParams.get('source') === 'motoboy_settlement' ? 'motoboy_settlement' : 'todas',
   );
   const [motoboyFilter, setMotoboyFilter] = useState(searchParams.get('motoboy') || 'todos');
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterDraft=useFilterDraft({type,source,motoboyFilter});
+  const filtersOpen=filterDraft.open;
   const [analyticsOpen,setAnalyticsOpen]=useState(false);
   const [pendingDelete, setPendingDelete] = useState<OperationalExpense | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -491,18 +493,18 @@ export default function ExpensesPage() {
       </div>
 
       <div className="flex items-center gap-2">
-        <button type="button" onClick={() => setFiltersOpen(true)} className={`flex h-11 items-center gap-2 rounded-[14px] border px-3.5 text-[10px] font-black ${(type !== 'todas' || source !== 'todas' || motoboyFilter !== 'todos')?'border-rose-400/30 bg-rose-500/10 text-rose-300':'border-zinc-800 bg-zinc-900/45 text-zinc-500'}`}>
+        <button type="button" onClick={filterDraft.begin} className={`flex h-11 items-center gap-2 rounded-[14px] border px-3.5 text-[10px] font-black ${(type !== 'todas' || source !== 'todas' || motoboyFilter !== 'todos')?'border-rose-400/30 bg-rose-500/10 text-rose-300':'border-zinc-800 bg-zinc-900/45 text-zinc-500'}`}>
           <SlidersHorizontal size={15} />Filtros
           {(Number(type !== 'todas') + Number(source !== 'todas') + Number(motoboyFilter !== 'todos')) > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-rose-500 px-1 text-[10px] text-white">{Number(type !== 'todas') + Number(source !== 'todas') + Number(motoboyFilter !== 'todos')}</span>}
         </button>
         {(type !== 'todas' || source !== 'todas' || motoboyFilter !== 'todos') && <button type="button" onClick={() => {setType('todas');setSource('todas');setMotoboyFilter('todos')}} className="h-11 rounded-[14px] px-3 text-[10px] font-black text-zinc-600">Limpar</button>}
       </div>
 
-      {filtersOpen && <FilterSheet title="Filtrar despesas" onClose={()=>setFiltersOpen(false)}>
-          <ExpenseFilter label="Categoria" value={type} setValue={value=>setType(value as OperationalExpenseType|'todas')} options={[['todas','Todas'],...(Object.keys(META) as OperationalExpenseType[]).map(key=>[key,META[key].label] as [string,string])]} />
-          <ExpenseFilter label="Origem" value={source} setValue={value=>setSource(value as SourceFilter)} options={[['todas','Todas as origens'],['manual','Manuais'],['motoboy_settlement','Acertos']]} />
-          <ExpenseFilter label="Motoboy" value={motoboyFilter} setValue={setMotoboyFilter} options={[['todos','Todos'],...motoboys.map(item=>[item.id,item.name] as [string,string])]} />
-          <div className="mt-5 grid grid-cols-2 gap-2"><button type="button" onClick={()=>{setType('todas');setSource('todas');setMotoboyFilter('todos')}} className="h-12 rounded-xl border border-zinc-800 text-xs font-black text-zinc-500">Limpar</button><button type="button" onClick={()=>setFiltersOpen(false)} className="h-12 rounded-xl bg-rose-500 text-xs font-black text-white">Aplicar</button></div>
+      {filtersOpen && <FilterSheet title="Filtrar despesas" onClose={filterDraft.cancel}>
+          <ExpenseFilter label="Categoria" value={filterDraft.value.type} setValue={value=>filterDraft.patch({type:value as OperationalExpenseType|'todas'})} options={[['todas','Todas'],...(Object.keys(META) as OperationalExpenseType[]).map(key=>[key,META[key].label] as [string,string])]} />
+          <ExpenseFilter label="Origem" value={filterDraft.value.source} setValue={value=>filterDraft.patch({source:value as SourceFilter})} options={[['todas','Todas as origens'],['manual','Manuais'],['motoboy_settlement','Acertos']]} />
+          <ExpenseFilter label="Motoboy" value={filterDraft.value.motoboyFilter} setValue={value=>filterDraft.patch({motoboyFilter:value})} options={[['todos','Todos'],...motoboys.map(item=>[item.id,item.name] as [string,string])]} />
+          <div className="mt-5 grid grid-cols-2 gap-2"><button type="button" onClick={()=>filterDraft.patch({type:'todas',source:'todas',motoboyFilter:'todos'})} className="h-12 rounded-xl border border-zinc-800 text-xs font-black text-zinc-500">Limpar</button><button type="button" onClick={()=>filterDraft.apply(next=>{setType(next.type);setSource(next.source);setMotoboyFilter(next.motoboyFilter);})} className="h-12 rounded-xl bg-rose-500 text-xs font-black text-white">Aplicar</button></div>
       </FilterSheet>}
 
       <section className="space-y-4">
