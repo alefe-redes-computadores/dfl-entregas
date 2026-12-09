@@ -68,3 +68,12 @@ assert(!editRev.editDraftStillCurrent(legacyDraft,'a',{id:'legacy',updated_at:'r
 const editSrc=fs.readFileSync('app/entregas/editar/page.tsx','utf8'),editStore=fs.readFileSync('store/useAppStore.ts','utf8');
 assert(editSrc.includes('mutationFlight.current=true')&&editSrc.includes('assertDraftCurrent()')&&editSrc.includes('selectedData,linkedContactPatch,baseline!.revision'));
 assert(editStore.includes('assertEntityRevision(deliveryToUpdate,expectedUpdatedAt)')&&editStore.includes('if(local.id===deliveryId)assertEntityRevision(remote,expectedUpdatedAt)'));
+
+const oldSite={id:'site-a',source_system:'dfl_site',updated_at:'r1',site_contact_revision:'',phone:'34900000000',value:35,observation:'preserve'};
+const newSite={...oldSite,updated_at:'r2',phone:'+5534999990000',site_contact_revision:'contact-r85-'+'a'.repeat(64),site_contact_consent:true,site_contact_corrected_at:'2026-12-09T15:00:00Z'};
+assert(editRev.canRebaseSiteContact(oldSite,newSite,true,true));
+assert(!editRev.canRebaseSiteContact(oldSite,{...newSite,value:36},true,true));
+assert(!editRev.canRebaseSiteContact(oldSite,{...newSite,observation:'new'},true,true));
+assert(!editRev.canRebaseSiteContact(oldSite,newSite,false,true));
+assert(!editRev.canRebaseSiteContact(oldSite,newSite,true,false));
+assert(!editRev.canRebaseSiteContact(oldSite,{...newSite,site_contact_revision:''},true,true));

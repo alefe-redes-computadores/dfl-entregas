@@ -18,7 +18,7 @@ import {
   Sparkles, ClipboardPaste, Bike, ShoppingBag, Plus, UsersRound
 } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
-import {captureEditDraft,editDraftStillCurrent,type EditDraftRevision} from '@/lib/operation/edit-draft-revision';
+import {captureEditDraft,editDraftStillCurrent,canRebaseSiteContact,type EditDraftRevision} from '@/lib/operation/edit-draft-revision';
 import { DeliveryFormPremiumGuide } from '@/components/deliveries/DeliveryFormPremiumGuide';
 import { kickBotRecovery, reviewBotRecovery } from '@/lib/integration/client/manualMessagingKick';
 import { firstRequiredDeliveryIssue, focusDeliveryIssue, type DeliveryFormIssue, type DeliveryFormField } from '@/lib/operation/delivery-form-feedback';
@@ -143,6 +143,8 @@ const [routeId, setRouteId] = useState('');
   const editOwner=useAppStore(s=>s.user?.uid);
   const editBaseline=useRef<EditDraftRevision|null>(null);
   const mutationFlight=useRef(false);
+  const openedDelivery=useRef<Delivery|null>(null);
+  const contactReceipt=useRef<{owner:string;id:string;phone:string;consent:boolean}|null>(null);
 
   const currentDelivery = useMemo(
     () => deliveries.find((delivery) => delivery.id === deliveryId),
@@ -545,6 +547,7 @@ const [routeId, setRouteId] = useState('');
     if (delivery) {
       hydratedDeliveryId.current = editOwner+':'+deliveryId;
       editBaseline.current=captureEditDraft(editOwner,delivery);
+      openedDelivery.current=delivery;contactReceipt.current=null;
       setOrigin(delivery.origin || 'ifood');
       setFulfillmentMode(getFulfillmentMode(delivery));
       const linkedRoute = routes.find((route) => route.id === delivery.route_id);
@@ -607,9 +610,19 @@ const [routeId, setRouteId] = useState('');
     window.requestAnimationFrame(() => focusDeliveryIssue(field));
   };
 
+  const rebaseConfirmedContact=()=>{
+    const receipt=contactReceipt.current,before=openedDelivery.current,state=useAppStore.getState();
+    if(!receipt||!before||receipt.owner!==state.user?.uid||receipt.id!==deliveryId)return false;
+    const next=state.deliveries.find(d=>d.id===receipt.id);
+    if(!next||!canRebaseSiteContact(before,next,Boolean(contactE164(next.phone)&&contactE164(next.phone)===contactE164(receipt.phone)),receipt.consent))return false;
+    editBaseline.current=captureEditDraft(receipt.owner,next);openedDelivery.current=next;
+    siteContactBaseline.current={phone:next.phone||'',revision:next.site_contact_revision||''};contactReceipt.current=null;
+    return true;
+  };
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if(mutationFlight.current)return;
+    rebaseConfirmedContact();
     const baseline=editBaseline.current;
     const assertDraftCurrent=()=>{const state=useAppStore.getState();if(!editDraftStillCurrent(baseline,state.user?.uid,state.deliveries.find(d=>d.id===deliveryId)))throw Error('Revisão do pedido mudou.');};
     try{assertDraftCurrent();}catch{toast.warning('Pedido alterado desde a abertura da ficha.',{description:'Rascunho preservado. Confira o registro atual antes de salvar.'});return;}
@@ -720,7 +733,7 @@ const [routeId, setRouteId] = useState('');
           : undefined;
 
       const siteOwned=currentDelivery?.source_system==='dfl_site';
-      if(siteOwned&&sitePhoneChanged){
+      if(siteOwned&&Boolean(siteContactBaseline.current)&&contactChanged(siteContactBaseline.current?.phone,phone)){
         if(!contactE164(phone)){toast.error('Informe um telefone brasileiro completo e válido.');return;}
         const correction=await kickSiteContactCorrection({deliveryId,expectedPhone:contactDigits(siteContactBaseline.current?.phone),
           previousRevision:siteContactBaseline.current?.revision||'',phone,consent:siteContactConsent});
@@ -732,8 +745,12 @@ const [routeId, setRouteId] = useState('');
         // O espelho altera updated_at por autoridade do Site. Não usar uma revisão
         // antiga para sobrescrever outros campos no mesmo gesto. O readback
         // explícito preserva a confirmação de contato e o restante do rascunho.
-        await useAppStore.getState().initData();
-        toast.info('Contato reconciliado com o Site.',{description:'Confira a revisão atual antes de salvar outras alterações. Rascunho não apagado; nenhum aviso antigo reenviado.'});
+        if(!baseline||useAppStore.getState().user?.uid!==baseline.owner)return;
+        contactReceipt.current={owner:baseline.owner,id:deliveryId,phone,consent:siteContactConsent};
+        try{await useAppStore.getState().initData();}catch{/* A confirmação do contato permanece independente do readback local. */}
+        if(useAppStore.getState().user?.uid!==baseline.owner)return;
+        if(rebaseConfirmedContact())toast.info('Contato reconciliado com o Site.',{description:'Rascunho preservado. Salve as demais alterações quando estiver pronto. Nenhum aviso antigo reenviado.'});
+        else toast.warning('Contato confirmado; revisão local ainda não conciliada.',{description:'O restante do rascunho foi preservado. Confira os dados atuais antes de salvar novamente.'});
         return;
       }
       // Nunca criar, fundir ou reassociar o Customer externo em edição logística.
