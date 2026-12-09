@@ -26,6 +26,7 @@ jobs:
           node scripts/test-r85-search-recent.cjs
           node scripts/test-r85-customer-history360.cjs
           node scripts/test-r245-search360-premium.cjs
+          node scripts/test-systemic-search-gold.cjs --compare
       - name: Cozinha, retirada, tracking e regressões
         run: |
           node scripts/test-r85-site-kitchen-sync.cjs

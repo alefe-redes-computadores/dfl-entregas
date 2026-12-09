@@ -7,7 +7,7 @@ import { ArrowRight, Bike, Boxes, CheckCircle2, ChevronRight, Clock3, Inbox, Pac
 import { useAppStore } from '@/store/useAppStore';
 import { saoPauloDateKey } from '@/lib/reports/time';
 import { assistantDestinations } from '@/lib/operation/assistant-intent';
-import { assistantSessionExamples, parseAssistantTimeIntent, resolveAssistantEnter, searchAssistantSnapshotPremium } from '@/lib/operation/assistant-search-premium';
+import { assistantSessionExamples, parseAssistantTimeIntent, resolveAssistantEnter, searchAssistantSnapshotPremium, relatedAssistantRecords } from '@/lib/operation/assistant-search-premium';
 import { ASSISTANT_SHORTCUTS, assistantShortcutByCommand, assistantShortcutById, type AssistantShortcutId } from '@/lib/operation/assistant-shortcuts';
 import { useAssistantShortcuts } from '@/hooks/useAssistantShortcuts';
 
@@ -15,6 +15,7 @@ import { useAssistantShortcuts } from '@/hooks/useAssistantShortcuts';
 export function GlobalAssistantPalette({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLElement>(null);
   const [query, setQuery] = useState('');
   const [noResults, setNoResults] = useState(false);
   const [kindFilter, setKindFilter] = useState<'all'|'delivery'|'customer'|'route'|'stock'|'motoboy'>('all');
@@ -34,17 +35,26 @@ export function GlobalAssistantPalette({ onClose }: { onClose: () => void }) {
   const suggestions = useMemo(() => timeIntent ? [] : assistantDestinations(deferred, day), [deferred, day, timeIntent]);
   const matches = useMemo(() => privacy ? [] : searchAssistantSnapshotPremium(deferred, { deliveries, customers, routes, products, motoboys }, 40), [deferred, deliveries, customers, routes, products, motoboys, privacy]);
   const found = useMemo(() => kindFilter==='all' ? [...matches.filter(item=>item.kind==='customer').slice(0,3), ...matches.filter(item=>item.kind==='delivery').slice(0,10), ...matches.filter(item=>item.kind!=='customer'&&item.kind!=='delivery').slice(0,5)] : matches.filter(item=>item.kind===kindFilter).slice(0,kindFilter==='delivery'?10:12), [matches, kindFilter]);
+  const related = useMemo(() => privacy ? [] : relatedAssistantRecords(deferred, matches, { deliveries, customers, routes, products, motoboys }).filter(item => kindFilter === 'all' || item.kind === kindFilter), [deferred, matches, deliveries, customers, routes, products, motoboys, privacy, kindFilter]);
+  const pendingResults = query.trim() !== deferred;
   const sessionExamples = useMemo(() => assistantSessionExamples(sessionSeed), [sessionSeed]);
 
   useEffect(() => {
     const previous = document.body.style.overflow;
+    const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     document.body.style.overflow = 'hidden';
     inputRef.current?.focus();
-    return () => { document.body.style.overflow = previous; };
+    return () => { document.body.style.overflow = previous; if (active?.isConnected) active.focus(); };
   }, []);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') { event.preventDefault(); onClose(); }
+      if (event.key === 'Tab') {
+        const focusable = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), [tabindex="0"]') ?? []);
+        const first = focusable[0], last = focusable.at(-1);
+        if (first && last && event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (first && last && !event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -82,7 +92,7 @@ export function GlobalAssistantPalette({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 z-[170] flex items-start justify-center overflow-y-auto overscroll-contain bg-black/75 px-3 pb-[max(16px,env(safe-area-inset-bottom))] pt-[max(12px,env(safe-area-inset-top))] backdrop-blur-sm sm:items-center" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
-      <section role="dialog" aria-modal="true" aria-label="DFL Busca 360 global" className="dfl-r237-command-sheet dfl-assistant-premium relative my-auto w-full max-w-xl overflow-hidden rounded-[26px] border border-amber-500/25 bg-zinc-950 p-3.5 text-zinc-100 shadow-[0_30px_90px_rgba(0,0,0,.75)] sm:p-4" onMouseDown={event => event.stopPropagation()}>
+      <section ref={dialogRef} role="dialog" aria-modal="true" aria-label="DFL Busca 360 global" className="dfl-r237-command-sheet dfl-assistant-premium relative my-auto w-full max-w-xl overflow-hidden rounded-[26px] border border-amber-500/25 bg-zinc-950 p-3.5 text-zinc-100 shadow-[0_30px_90px_rgba(0,0,0,.75)] sm:p-4" onMouseDown={event => event.stopPropagation()}>
         <div className="relative z-10 flex items-center gap-2.5">
           <span className="grid h-10 w-10 place-items-center rounded-xl border border-amber-500/25 bg-amber-500/10 text-amber-300"><Sparkles size={19} /></span>
           <div className="min-w-0 flex-1"><p className="text-[9px] font-black uppercase tracking-[.16em] text-amber-300/85">DFL · Assistente operacional</p><h2 className="text-base font-black">Busca 360 em qualquer tela</h2></div>
@@ -109,9 +119,11 @@ export function GlobalAssistantPalette({ onClose }: { onClose: () => void }) {
           </> : <div aria-live="polite" className="space-y-1.5">
             {timeIntent && <p className="rounded-lg border border-amber-500/15 bg-amber-500/[.05] px-2.5 py-2 text-[10px] text-amber-200">{timeIntent.around ? 'Por volta de ' : 'Horário exato: '}{String(timeIntent.hour).padStart(2,'0')}:{String(timeIntent.minute).padStart(2,'0')} · somente pedidos com horário registrado em São Paulo</p>}
             <div className="flex gap-1.5 overflow-x-auto pb-1" aria-label="Filtrar resultados locais">{([['all','Todos'],['delivery','Pedidos'],['customer','Clientes'],['route','Rotas'],['stock','Estoque'],['motoboy','Motoboys']] as const).map(([key,label]) => <button type="button" key={key} aria-pressed={kindFilter===key} onClick={() => setKindFilter(key)} className={`min-h-9 shrink-0 rounded-xl border px-2.5 text-[10px] font-bold ${kindFilter===key?'border-amber-500/40 bg-amber-500/10 text-amber-200':'border-zinc-800 bg-zinc-900/60 text-zinc-400'}`}>{label}</button>)}</div>
-            {suggestions.map(item => <button key={`d:${item.id}`} type="button" onClick={() => navigate(item.href)} className="flex min-h-12 w-full items-center gap-2.5 rounded-xl border border-amber-500/15 bg-amber-500/[.04] p-2.5 text-left active:bg-amber-500/10"><Sparkles size={16} className="shrink-0 text-amber-300"/><span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold">{item.title}</span><span className="block truncate text-[10px] text-zinc-400">{item.subtitle}</span></span><ChevronRight size={15} className="text-zinc-500"/></button>)}
-            {found.map(item => <button key={`r:${item.id}`} type="button" onClick={() => navigate(item.href)} className="flex min-h-12 w-full items-center gap-2.5 rounded-xl border border-zinc-800 bg-zinc-900/65 p-2.5 text-left active:bg-zinc-800"><Search size={15} className="shrink-0 text-emerald-400"/><span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold">{item.title}<span className="ml-2 text-[9px] font-black uppercase tracking-wide text-emerald-400/80">{item.kind === 'delivery' ? 'Pedido' : item.kind === 'customer' ? 'Cliente' : item.kind === 'route' ? 'Rota' : item.kind === 'motoboy' ? 'Motoboy' : 'Estoque'}</span></span><span className="block truncate text-[10px] text-zinc-400">{item.detail}</span></span><ChevronRight size={15} className="text-zinc-500"/></button>)}
-            {!suggestions.length && !found.length && (noResults || deferred.length >= 2) && <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 px-3 py-3 text-xs text-zinc-400">Nenhuma correspondência nos dados disponíveis neste aparelho. Experimente nome, código ou um dos comandos sugeridos.</div>}
+            {pendingResults && <p role="status" className="px-2 py-3 text-xs text-zinc-400">Atualizando resultados…</p>}
+            {!pendingResults && suggestions.map(item => <button key={`d:${item.id}`} type="button" onClick={() => navigate(item.href)} className="flex min-h-12 w-full items-center gap-2.5 rounded-xl border border-amber-500/15 bg-amber-500/[.04] p-2.5 text-left active:bg-amber-500/10"><Sparkles size={16} className="shrink-0 text-amber-300"/><span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold">{item.title}</span><span className="block truncate text-[10px] text-zinc-400">{item.subtitle}</span></span><ChevronRight size={15} className="text-zinc-500"/></button>)}
+            {!pendingResults && found.map(item => <button key={`r:${item.id}`} type="button" onClick={() => navigate(item.href)} className="flex min-h-12 w-full items-center gap-2.5 rounded-xl border border-zinc-800 bg-zinc-900/65 p-2.5 text-left active:bg-zinc-800"><Search size={15} className="shrink-0 text-emerald-400"/><span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold">{item.title}<span className="ml-2 text-[9px] font-black uppercase tracking-wide text-emerald-400/80">{item.kind === 'delivery' ? 'Pedido' : item.kind === 'customer' ? 'Cliente' : item.kind === 'route' ? 'Rota' : item.kind === 'motoboy' ? 'Motoboy' : 'Estoque'}</span></span><span className="block truncate text-[10px] text-zinc-400">{item.detail}</span></span><ChevronRight size={15} className="text-zinc-500"/></button>)}
+            {!pendingResults && related.length > 0 && <section aria-label="Registros vinculados" className="space-y-1.5 pt-2"><h3 className="px-1 text-[10px] font-black uppercase tracking-wide text-zinc-400">Registros vinculados</h3>{related.map(item => <button key={item.id} type="button" onClick={() => navigate(item.href)} className="flex min-h-12 w-full items-center gap-2.5 rounded-xl border border-emerald-500/15 bg-emerald-500/[.035] p-2.5 text-left"><ShieldCheck size={15} className="shrink-0 text-emerald-400"/><span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold">{item.title}</span><span className="block truncate text-[10px] text-zinc-400">{item.detail}</span></span><ChevronRight size={15} className="text-zinc-500"/></button>)}</section>}
+            {!pendingResults && !suggestions.length && !found.length && !related.length && (noResults || deferred.length >= 2) && <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 px-3 py-3 text-xs text-zinc-400">Nenhuma correspondência nos dados disponíveis neste aparelho. Experimente nome, código ou um dos comandos sugeridos.</div>}
             {privacy && <p className="text-[10px] text-zinc-400">Privacidade ativa: resultados com dados de pessoas estão ocultos.</p>}
           </div>}
         </div>
