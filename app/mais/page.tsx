@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import {
-  BellRing, ChevronDown, ChevronRight, LogOut, MessageSquareText,
+  Activity, BellRing, ChevronDown, ChevronRight, LogOut, MessageSquareText,
   RefreshCw, ShieldCheck, SlidersHorizontal, Sparkles, UserRound,
   UsersRound, WalletCards, Heart, type LucideIcon,
 } from 'lucide-react';
@@ -13,6 +13,8 @@ import { UserAvatar } from '@/components/UserAvatar';
 import { useOwnerProfile } from '@/store/useOwnerProfile';
 import { resolveOwnerPhoto, ownerPhotoCandidates } from '@/lib/operation/owner-profile';
 import { isSuperadminUid } from '@/lib/access/roles';
+import {useLiveHealth} from '@/lib/operation/client/live-health-client';
+import {withCurrentOperationalReturnTo} from '@/lib/native/navigation';
 
 type Tone = 'emerald' | 'amber' | 'sky' | 'violet' | 'neutral';
 const tones: Record<Tone, { icon: string; frame: string; arrow: string }> = {
@@ -54,6 +56,7 @@ export default function MaisPage() {
   const profile=useOwnerProfile(s=>s.profile);
   const logout = useAppStore(state => state.logout);
   const isDiagnosticsAdmin = isSuperadminUid(user?.uid);
+  const health=useLiveHealth();
   const [leaving, setLeaving] = useState(false);
   const handleLogout = async () => {
     if (leaving) return;
@@ -101,9 +104,10 @@ export default function MaisPage() {
     </section>}
 
     <section aria-label="Aplicativo e ferramentas" className="space-y-2.5">
-      <SectionHeading eyebrow="Sistema" title="Aplicativo e ferramentas" />
+      <SectionHeading eyebrow="Sistema" title="Infraestrutura e continuidade" />
       <div className="overflow-hidden rounded-[20px] border border-zinc-800 bg-zinc-900/35">
-        <Destination first tone="sky" icon={RefreshCw} title="Atualizações do aplicativo" description="Versões do APK, instalação e segurança" onClick={() => router.push('/mais/atualizacoes')}/>
+        {isDiagnosticsAdmin&&<Destination first tone={health.summary.tone==='amber'?'amber':'sky'} icon={Activity} title="Saúde dos serviços" description={health.summary.title} onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/saude',true))}/>}
+        <Destination first={!isDiagnosticsAdmin} tone="sky" icon={RefreshCw} title="Atualizações do aplicativo" description="Versões do APK, instalação e segurança" onClick={() => router.push('/mais/atualizacoes')}/>
         {isDiagnosticsAdmin && <Destination tone="neutral" icon={UsersRound} title="Acessos e segurança" description="Permissões, convites e proteção da equipe" onClick={() => router.push('/mais/acessos')}/>}
         {isDiagnosticsAdmin && <Destination tone="neutral" icon={ShieldCheck} title="Diagnóstico local" description="Verificações técnicas e saúde do dispositivo" onClick={() => router.push('/mais/diagnostico')}/>}
       </div>

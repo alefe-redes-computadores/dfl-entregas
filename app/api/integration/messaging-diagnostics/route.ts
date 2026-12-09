@@ -59,6 +59,21 @@ export async function GET(req: NextRequest) {
     return answer(req, { ok: false, error: 'INVALID_DELIVERY_ID' }, 400);
 
   try {
+    const scope=req.nextUrl.searchParams.get('scope');
+    if(scope==='health'){
+      if(rawId)return answer(req,{ok:false,error:'INVALID_SCOPE'},400);
+      const reverseOutbox=await reverseOutboxStats();
+      return answer(req,{ok:true,scope:'reverse_queue_only',checkedAt:new Date().toISOString(),reverseOutbox});
+    }
+    if(scope==='order'){
+      if(!rawId)return answer(req,{ok:false,error:'INVALID_DELIVERY_ID'},400);
+      const snap=await adminDb.collection('deliveries').doc(rawId).get();
+      if(!snap.exists)return answer(req,{ok:false,error:'ORDER_NOT_FOUND'},404);
+      const d=snap.data()||{};
+      const manual=(d.origin==='loja'||d.origin==='manual')&&(d.source_system===undefined||d.source_system==='manual')&&!d.external_order_id;
+      const providerAudit=manual?await readManualProviderAudit(rawId):r75AuditUnavailable('not_applicable');
+      return answer(req,{ok:true,scope:'order_audit_only',deliveryId:rawId,providerAudit});
+    }
     const reverse = reverseRelayConfig();
     const activationRaw = process.env.DFL_MANUAL_MESSAGING_ACTIVATED_AT?.trim() || '';
     const activationMs = Date.parse(activationRaw);

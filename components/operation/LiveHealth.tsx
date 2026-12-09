@@ -1,0 +1,30 @@
+'use client';
+import {Activity,Server,ShoppingBag,MessageCircle,Smartphone,Workflow,RefreshCw,Database,ShieldCheck,ChevronRight,Clock3,AlertTriangle} from 'lucide-react';
+import {useRouter} from 'next/navigation';
+import {useLiveHealth} from '@/lib/operation/client/live-health-client';
+import {withCurrentOperationalReturnTo} from '@/lib/native/navigation';
+import type {HealthRow} from '@/lib/operation/live-health';
+const icons={server:Server,orders:ShoppingBag,whatsapp:MessageCircle,session:Smartphone,workers:Workflow,integration:RefreshCw,data:Database,backup:ShieldCheck};
+const labels:Record<HealthRow['state'],string>={operational:'Operacional',attention:'Atenção',unavailable:'Indisponível',recovering:'Em recuperação',disabled:'Desativado',observed:'Fila consultada',unknown:'Não aferido',stale:'Desatualizado'};
+const colors:Record<HealthRow['state'],string>={operational:'text-emerald-300',attention:'text-amber-300',unavailable:'text-rose-300',recovering:'text-sky-300',disabled:'text-zinc-400',observed:'text-sky-300',unknown:'text-zinc-400',stale:'text-zinc-400'};
+const format=(at:number|null)=>at===null?'Não registrada':new Date(at).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'});
+export function LiveHealthView(){
+ const {state,rows,summary,history,refresh}=useLiveHealth(),router=useRouter();
+ return <div className="space-y-3">
+  <section aria-label="Resumo de saúde" className={'rounded-2xl border p-4 '+(summary.tone==='amber'?'border-amber-500/25 bg-amber-500/[.06]':summary.tone==='green'?'border-emerald-500/25 bg-emerald-500/[.06]':'border-zinc-700 bg-zinc-900/70')}>
+   <div className="flex gap-3"><Activity size={22} className={'shrink-0 '+(summary.tone==='amber'?'text-amber-300':'text-sky-300')}/><div className="min-w-0"><h2 className="text-sm font-black">{summary.title}</h2><p className="mt-1 text-xs leading-relaxed text-zinc-400">{summary.detail}</p></div></div>
+   <button type="button" disabled={state.busy||state.offline} onClick={()=>void refresh()} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-sky-500/25 bg-sky-500/10 px-3 text-xs font-bold text-sky-200 disabled:opacity-50"><RefreshCw size={16} className={state.busy?'animate-spin':''}/>{state.busy?'Consultando…':'Consultar evidências'}</button>
+  </section>
+  <section aria-label="Dimensões independentes" className="divide-y divide-zinc-800 rounded-2xl border border-zinc-800 bg-zinc-900/35 px-3">
+   {rows.map(r=>{const Icon=icons[r.id];return <details key={r.id} className="group py-1"><summary className="flex min-h-12 cursor-pointer list-none items-center gap-2"><Icon size={17} className="shrink-0 text-zinc-400"/><span className="min-w-0 flex-1 text-xs font-bold text-zinc-100">{r.label}</span><span className={'text-right text-[11px] font-bold '+colors[r.state]}>{labels[r.state]}</span><ChevronRight size={13} className="shrink-0 text-zinc-500 group-open:rotate-90"/></summary><p className="pb-2 pl-6 text-xs leading-relaxed text-zinc-400">{r.detail}<span className="mt-1 block text-[11px]">Evidência: {format(r.observedAt)}</span></p></details>;})}
+  </section>
+  <section className="space-y-1 rounded-xl border border-zinc-800 p-3 text-[11px] text-zinc-400"><p>Última evidência da fila: {format(state.queue?.observedAt??null)}</p><p>Última tentativa: {format(state.attemptAt)}</p><p>Validade da observação: 2 min. A consulta não testa VPS, sessão ou entrega de WhatsApp.</p>{state.error&&<p role="status" className="text-amber-200">Consulta indisponível. Novas tentativas respeitam intervalo de recuperação.</p>}</section>
+  <details className="rounded-2xl border border-zinc-800 bg-zinc-900/35 p-3"><summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-xs font-black"><Clock3 size={18} className="text-sky-300"/> Histórico de observações nesta sessão <ChevronRight size={14} className="ml-auto text-zinc-500"/></summary><p className="mb-2 text-[11px] text-zinc-400">Apenas episódios observados na fila reversa; não substitui o histórico da infraestrutura.</p>{!history.length?<p className="text-xs text-zinc-400">Nenhum episódio observado nesta sessão.</p>:history.map(e=><details key={e.id} className="mb-2 rounded-xl border border-zinc-800 p-2"><summary className="min-h-10 cursor-pointer text-xs font-bold">{e.endedAt?'Fila sem falhas na observação posterior':'Falha observada na fila'} · {format(e.startedAt)}</summary>{e.changes.map(c=><p key={c.at} className="text-[11px] text-zinc-400">{format(c.at)} · {c.failures} registros com falha/quarentena</p>)}</details>)}</details>
+  <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/diagnostico',true))} className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-zinc-800 px-3 text-left text-xs font-bold"><ShieldCheck size={18} className="text-violet-300"/> Consultar diagnóstico <ChevronRight size={16} className="ml-auto"/></button>
+ </div>;
+}
+export function LiveHealthContext({onNavigate}:{onNavigate?:()=>void}){
+ const {rows}=useLiveHealth(),router=useRouter();const affected=rows.filter(r=>r.state==='attention'||r.state==='unavailable'||r.state==='recovering');
+ if(!affected.length)return null;
+ return <section aria-label="Saúde dos serviços" className="mb-3 space-y-2"><h3 className="text-[11px] font-bold uppercase tracking-wide text-zinc-400">Saúde dos serviços</h3>{affected.map(r=><div key={r.id} className="rounded-xl border border-amber-500/25 bg-amber-500/[.06] p-3"><div className="flex gap-2"><AlertTriangle size={18} className="shrink-0 text-amber-300"/><div><p className="text-xs font-black">{r.label} · {labels[r.state]}</p><p className="mt-1 text-[11px] text-zinc-400">{r.detail}</p></div></div></div>)}<button type="button" onClick={()=>{onNavigate?.();router.push(withCurrentOperationalReturnTo('/mais/saude',true));}} className="min-h-11 w-full rounded-xl border border-amber-500/25 bg-amber-500/[.06] text-xs font-bold text-amber-200">Consultar situação</button></section>;
+}
