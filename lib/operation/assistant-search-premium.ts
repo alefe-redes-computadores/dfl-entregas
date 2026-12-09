@@ -3,7 +3,7 @@
  * Não altera entidade, não consulta Firebase e não produz status/ETA.
  */
 import type { Customer, Delivery, Motoboy, Route, StockProduct } from '@/types';
-import { matchesOperationSearch, normalizeOperationSearch } from '@/lib/operation/searchR99';
+import { normalizeOperationSearch } from '@/lib/operation/searchR99';
 
 export type Search360Kind = 'delivery' | 'customer' | 'route' | 'stock' | 'motoboy';
 export type Search360Result = Readonly<{
@@ -93,21 +93,47 @@ function matchesClock(value: number, wanted: Search360TimeIntent): boolean {
   return wanted.around ? Math.min(diff, 1440 - diff) <= 15 : diff === 0;
 }
 
-function fieldScore(value: unknown, terms: string, id = false): number {
-  if (!terms || !text(value)) return -1;
-  const norm = normalizeOperationSearch(value);
-  if (norm === terms) return id ? 1800 : 1050;
-  if (norm.startsWith(terms)) return id ? 1450 : 790;
-  if (norm.includes(terms)) return id ? 1100 : 530;
-  return matchesOperationSearch(value, terms) ? 290 : -1;
+type PreparedField={normalized:string;digits?:string;words?:string[]};
+type FieldCache=Map<string,PreparedField>;
+// Cache only derived strings, scoped to the live collection reference. No
+// persistence, network, result cache or cross-account singleton of records.
+const preparedCollections=new WeakMap<readonly unknown[],FieldCache>();
+const clockCollections=new WeakMap<readonly Delivery[],Map<string,ReturnType<typeof localOrderClock>>>();
+const MAX_PREPARED_FIELDS=30000,MAX_CLOCKS=12000;
+function collectionFields(rows:readonly unknown[]):FieldCache{
+ let cache=preparedCollections.get(rows);if(!cache){cache=new Map();preparedCollections.set(rows,cache);}return cache;
 }
-
-/** Endereços só casam palavras completas ou seus prefixos: Esto não é Modesto. */
-function addressFieldScore(value: unknown, terms: string): number {
-  const words = normalizeOperationSearch(value).split(' ').filter(Boolean);
-  const requested = terms.split(' ').filter(Boolean);
-  if (!requested.length || !requested.every(term => words.some(word => word.startsWith(term)))) return -1;
-  return 450; // endereço nunca vence nome ou código exato
+function prepare(value:unknown,cache:FieldCache):PreparedField{
+ const raw=String(value??'');const existing=cache.get(raw);if(existing)return existing;
+ const result={normalized:normalizeOperationSearch(raw)};
+ if(cache.size<MAX_PREPARED_FIELDS)cache.set(raw,result);
+ return result;
+}
+function cachedOrderClock(value:unknown,cache:Map<string,ReturnType<typeof localOrderClock>>){
+ if(typeof value!=='string')return null;
+ if(cache.has(value))return cache.get(value)!;
+ const result=localOrderClock(value);if(cache.size<MAX_CLOCKS)cache.set(value,result);return result;
+}
+/** Preserve R99 ranking and numeric matching; prepare the query once. */
+function fieldMatcher(terms:string){
+ const requested=terms.split(' ').filter(Boolean),digits=terms.replace(/\D/g,''),numeric=digits.length>=3&&/^[\d\s()+.\-]+$/.test(terms);
+ return {
+  score(value:unknown,cache:FieldCache,id=false){
+   if(!terms||!text(value))return -1;
+   const prepared=prepare(value,cache),norm=prepared.normalized;
+   if(norm===terms)return id?1800:1050;
+   if(norm.startsWith(terms))return id?1450:790;
+   if(norm.includes(terms))return id?1100:530;
+   const matches=numeric?(prepared.digits??=(text(value).replace(/\D/g,''))).includes(digits):requested.every(term=>norm.includes(term));
+   return matches?290:-1;
+  },
+  // Address words/prefixes only; never match incidental substrings.
+  address(value:unknown,cache:FieldCache){
+   if(!requested.length)return -1;
+   const prepared=prepare(value,cache),words=prepared.words??=prepared.normalized.split(' ').filter(Boolean);
+   return requested.every(term=>words.some(word=>word.startsWith(term)))?450:-1;
+  },
+ };
 }
 
 export function searchAssistantSnapshotPremium(
@@ -127,12 +153,17 @@ export function searchAssistantSnapshotPremium(
   const deliveryRecency = new Map<string, number>();
   const allowed = (kind: Search360Kind) => !scope || scope === kind;
   const add = (item: Search360Result) => results.push(item);
-  const best = (fields: readonly (string | undefined | null)[], idFields: readonly (string | undefined | null)[] = []) => {
+  const matcher=fieldMatcher(terms);
+  const deliveryFields=collectionFields(snapshot.deliveries),customerFields=collectionFields(snapshot.customers),routeFields=collectionFields(snapshot.routes),productFields=collectionFields(snapshot.products);
+  const driverFields=snapshot.motoboys?collectionFields(snapshot.motoboys):new Map<string,PreparedField>();
+  let clocks=clockCollections.get(snapshot.deliveries);
+  if(!clocks){clocks=new Map();clockCollections.set(snapshot.deliveries,clocks);}
+  const best = (cache:FieldCache,fields: readonly (string | undefined | null)[], idFields: readonly (string | undefined | null)[] = []) => {
     if (!terms) return 1;
-    return Math.max(-1,
-      ...fields.map(value => fieldScore(value, terms)),
-      ...idFields.map(value => fieldScore(value, terms, true)),
-    );
+    let score=-1;
+    for(const value of fields)score=Math.max(score,matcher.score(value,cache));
+    for(const value of idFields)score=Math.max(score,matcher.score(value,cache,true));
+    return score;
   };
 
   if (allowed('delivery')) {
@@ -140,19 +171,19 @@ export function searchAssistantSnapshotPremium(
     for (const delivery of snapshot.deliveries) {
       // Busca por nome/código não precisa formatar horário de todos os pedidos.
       // Na busca temporal, calcular só quando o filtro realmente exige.
-      const timeValue = time ? localOrderClock(delivery.created_at ?? delivery.createdAt) : null;
+      const timeValue = time ? cachedOrderClock(delivery.created_at ?? delivery.createdAt,clocks) : null;
       if (time && (!timeValue || !matchesClock(timeValue.minuteOfDay, time))) continue;
-      const identityScore = best([
+      const identityScore = best(deliveryFields,[
         delivery.customer_name, customerById.get(delivery.customer_id),
         delivery.order_id, delivery.ifood_id, delivery.external_order_id,
       ], [delivery.id, delivery.order_id, delivery.ifood_id, delivery.external_order_id]);
-      const addressScore = addressFieldScore(delivery.address_string, terms);
+      const addressScore = matcher.address(delivery.address_string,deliveryFields);
       const score = Math.max(identityScore, addressScore);
       if (score < 0) continue;
       const code = delivery.order_id || delivery.ifood_id || delivery.external_order_id || delivery.id.slice(0,8);
       // Horário do card é solicitado apenas para resultados candidatos,
       // jamais para milhares de pedidos que não correspondem ao nome digitado.
-      const displayClock = timeValue ?? localOrderClock(delivery.created_at ?? delivery.createdAt);
+      const displayClock = timeValue ?? cachedOrderClock(delivery.created_at ?? delivery.createdAt,clocks);
       const customer = delivery.customer_name || customerById.get(delivery.customer_id) || 'Cliente não identificado';
       const detail = [ `Pedido ${code}`, displayClock?.label, addressScore > identityScore ? `Endereço: ${delivery.address_string}` : delivery.address_string ].filter(Boolean).join(' · ').slice(0,170);
       const foundId = `delivery:${delivery.id}`;
@@ -163,25 +194,25 @@ export function searchAssistantSnapshotPremium(
     }
   }
   if (!time && allowed('customer')) for (const customer of snapshot.customers) {
-    const identityScore = best([customer.name, customer.phone], [customer.id]);
-    const addressScore = Math.max(addressFieldScore(customer.address, terms), addressFieldScore(customer.neighborhood, terms));
+    const identityScore = best(customerFields,[customer.name, customer.phone], [customer.id]);
+    const addressScore = Math.max(matcher.address(customer.address,customerFields), matcher.address(customer.neighborhood,customerFields));
     const score = Math.max(identityScore, addressScore);
     if (score < 0) continue;
     add({id:`customer:${customer.id}`,kind:'customer',title:customer.name,detail:addressScore > identityScore ? `Endereço: ${customer.address || customer.neighborhood || ''}`.slice(0,170) : 'Ficha do cliente · cadastro local',href:`/clientes/details?id=${safeId(customer.id)}`,score});
   }
   if (!time && allowed('route')) for (const route of snapshot.routes) {
-    const score = best([route.name, route.motoboy_name], [route.id]);
+    const score = best(routeFields,[route.name, route.motoboy_name], [route.id]);
     if (score < 0) continue;
     add({id:`route:${route.id}`,kind:'route',title:route.name,detail:`Rota · ${route.motoboy_name || 'Responsável não definido'}`,href:`/rotas/details?id=${safeId(route.id)}`,score});
   }
   if (!time && allowed('stock')) for (const product of snapshot.products) {
     if (!product.active) continue;
-    const score = best([product.name,product.category,product.barcode], [product.id,product.barcode]);
+    const score = best(productFields,[product.name,product.category,product.barcode], [product.id,product.barcode]);
     if (score < 0) continue;
     add({id:`stock:${product.id}`,kind:'stock',title:product.name,detail:'Produto do estoque',href:`/estoque/detalhes?id=${safeId(product.id)}&from=estoque`,score});
   }
   if (!time && allowed('motoboy')) for (const motoboy of snapshot.motoboys ?? []) {
-    const score = best([motoboy.name], [motoboy.id]);
+    const score = best(driverFields,[motoboy.name], [motoboy.id]);
     if (score < 0) continue;
     add({id:`motoboy:${motoboy.id}`,kind:'motoboy',title:motoboy.name,detail:motoboy.active?'Motoboy cadastrado':'Motoboy inativo',href:`/motoboys/details?id=${safeId(motoboy.id)}`,score});
   }
@@ -196,6 +227,31 @@ export function searchAssistantSnapshotPremium(
     }
     return a.kind.localeCompare(b.kind) || a.title.localeCompare(b.title,'pt-BR') || a.id.localeCompare(b.id);
   }).slice(0,cap);
+}
+
+/** Related entities are an additional projection, never ranking candidates.
+ * Only one exact delivery identity may seed the graph; display codes never
+ * join tables and ambiguous marketplace codes never imply a relationship. */
+export function relatedAssistantRecords(raw:string,matches:readonly Search360Result[],snapshot:Search360Snapshot):Search360Result[]{
+ const terms=assistantSearchTerms(raw);
+ if(!terms||parseAssistantTimeIntent(raw))return [];
+ const exact=matches.filter(item=>item.kind==='delivery'&&item.score>=1800);
+ if(exact.length!==1)return [];
+ const delivery=snapshot.deliveries.find(d=>'delivery:'+d.id===exact[0].id);
+ if(!delivery)return [];
+ const identity=[delivery.id,delivery.order_id,delivery.ifood_id,delivery.external_order_id];
+ if(!identity.some(value=>typeof value==='string'&&normalizeOperationSearch(value)===terms))return [];
+ // Independently check ambiguity in the full authorized collection even if
+ // ranking was bounded by its presentation limit.
+ if(snapshot.deliveries.some(other=>other.id!==delivery.id&&[other.id,other.order_id,other.ifood_id,other.external_order_id].some(value=>typeof value==='string'&&normalizeOperationSearch(value)===terms)))return [];
+ const result:Search360Result[]=[];
+ const customer=delivery.customer_id?snapshot.customers.find(c=>c.id===delivery.customer_id):undefined;
+ const route=delivery.route_id?snapshot.routes.find(r=>r.id===delivery.route_id):undefined;
+ const driver=route?.motoboy_id?snapshot.motoboys?.find(m=>m.id===route.motoboy_id):undefined;
+ if(customer)result.push({id:'customer:'+customer.id,kind:'customer',title:customer.name,detail:'Cliente vinculado ao registro',href:'/clientes/details?id='+safeId(customer.id),score:0});
+ if(route)result.push({id:'route:'+route.id,kind:'route',title:route.name,detail:'Rota vinculada à entrega',href:'/rotas/details?id='+safeId(route.id),score:0});
+ if(driver)result.push({id:'motoboy:'+driver.id,kind:'motoboy',title:driver.name,detail:'Motoboy vinculado à rota',href:'/motoboys/details?id='+safeId(driver.id),score:0});
+ return result.filter(item=>!matches.some(match=>match.id===item.id));
 }
 
 const EXAMPLE_GROUPS = [
