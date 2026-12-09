@@ -2,6 +2,7 @@
 
 import { type FormEvent, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import {useOperationalDialog} from '@/hooks/useOperationalDialog';
 import { requestOperationalLeave, withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import { ArrowRight, Bike, Boxes, CheckCircle2, ChevronRight, Clock3, Inbox, PackageSearch, Search, ShieldCheck, Sparkles, Star, X } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
@@ -42,29 +43,12 @@ export function GlobalAssistantPalette({ onClose,initialState,onNavigateState }:
   const pendingResults = query.trim() !== deferred;
   const sessionExamples = useMemo(() => assistantSessionExamples(sessionSeed), [sessionSeed]);
 
-  useEffect(() => {
-    const previous = document.body.style.overflow;
-    const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    document.body.style.overflow = 'hidden';
-    inputRef.current?.focus({preventScroll:true});
+  // Escape and dfl:native-back-request are delegated to the shared focus/scroll authority.
+  useOperationalDialog(dialogRef,onClose,{priority:170,initialFocus:inputRef});
+  useEffect(()=>{
     const frame=requestAnimationFrame(()=>{if(scrollRef.current&&initialState)scrollRef.current.scrollTop=initialState.scroll;});
-    return () => { cancelAnimationFrame(frame); document.body.style.overflow = previous; if (active?.isConnected) active.focus({preventScroll:true}); };
-  }, []);
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') { event.preventDefault(); event.stopImmediatePropagation(); onClose(); return; }
-      if (event.key === 'Tab') {
-        const focusable = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), [tabindex="0"]') ?? []);
-        const first = focusable[0], last = focusable.at(-1);
-        if (first && last && event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-        else if (first && last && !event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-      }
-    };
-    const onBack = (event: Event) => { event.preventDefault(); event.stopImmediatePropagation(); onClose(); };
-    window.addEventListener('keydown', onKey, true);
-    window.addEventListener('dfl:native-back-request', onBack, true);
-    return () => { window.removeEventListener('keydown', onKey, true); window.removeEventListener('dfl:native-back-request', onBack, true); };
-  }, [onClose]);
+    return()=>cancelAnimationFrame(frame);
+  },[]);
 
   const pushDestination = (href:string) => router.push(href);
   const navigate = (href: string, knownId?: AssistantShortcutId) => {

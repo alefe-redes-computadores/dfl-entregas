@@ -15,8 +15,9 @@ import {
   MoreHorizontal,
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import clsx from 'clsx';
+import {useOperationalDialog} from '@/hooks/useOperationalDialog';
 import { requestOperationalLeave } from '@/lib/native/navigation';
 import { siteInboxProjection } from '@/lib/operation/siteInboxPolicy';
 import { useAppStore } from '@/store/useAppStore';
@@ -40,14 +41,8 @@ export function BottomNav() {
   const [showAddSheet, setShowAddSheet] = useState(false);
   // A folha não fica aberta após navegação; Escape fecha sem trocar de tela.
   useEffect(() => { setShowAddSheet(false); }, [pathname]);
-  useEffect(() => {
-    if (!showAddSheet) return;
-    const onEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setShowAddSheet(false);
-    };
-    window.addEventListener('keydown', onEscape);
-    return () => window.removeEventListener('keydown', onEscape);
-  }, [showAddSheet]);
+  const sheetRef=useRef<HTMLDivElement>(null);
+  useOperationalDialog(sheetRef,()=>setShowAddSheet(false),{enabled:showAddSheet,priority:100});
   // Backlog persistido nas Deliveries; badge nao depende de memoria de aviso local.
   const deliveries = useAppStore(state => state.deliveries);
   const siteUnread = useMemo(() => siteInboxProjection(deliveries).total, [deliveries]);
@@ -200,6 +195,7 @@ export function BottomNav() {
           onClick={() => setShowAddSheet(false)}
         >
           <div
+            ref={sheetRef}
             className="dfl-bottom-sheet safe-bottom mx-auto w-full max-w-md max-h-[min(85dvh,720px)] overflow-y-auto overscroll-contain rounded-t-[28px] p-5 pb-7"
             role="dialog"
             aria-modal="true"
