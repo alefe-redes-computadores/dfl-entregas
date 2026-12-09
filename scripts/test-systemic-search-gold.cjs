@@ -26,3 +26,7 @@ const measure=(api)=>{const times=[];for(let round=0;round<3;round++)for(const q
 if(baseline){const old=measure(baseline),next=measure(candidate);
 console.log(JSON.stringify({lab:'DFL_SYSTEMIC_SEARCH',base,records:deliveries.length,unit:'ms',baseline:old,candidate:next}));}
 console.log('ONE SEARCH: authorized IDs, ambiguity, no invented relation PASS');
+
+const display=candidate.visibleAssistantResults([{id:'exact',kind:'delivery',score:1800},{id:'customer',kind:'customer',score:530},{id:'route',kind:'route',score:290}],'all');
+assert.deepEqual(display.map(x=>x.id),['exact','customer','route'],'UI respects relevance before category');
+assert.deepEqual(candidate.visibleAssistantResults(display,'customer').map(x=>x.id),['customer']);

@@ -239,6 +239,8 @@ try{
   await globalSearch.waitFor();
   await globalSearch.getByRole('searchbox').fill('fixture-stop');
   await globalSearch.getByText(/Pedido fixture-stop/).waitFor();
+  await globalSearch.getByRole('region',{name:'Resultados diretos'}).getByText(/Pedido fixture-stop/).waitFor();
+  await page.screenshot({path:path.join(artifacts,'gold-search-relational-'+width+'.png')});
   await globalSearch.getByRole('region',{name:'Registros vinculados'}).getByText('Cliente Laboratório',{exact:true}).waitFor();
   await globalSearch.getByRole('region',{name:'Registros vinculados'}).getByRole('button',{name:/Cliente Laboratório/}).click();
   await page.waitForURL(u=>u.pathname==='/clientes/details'&&u.searchParams.get('id')==='fixture-customer');

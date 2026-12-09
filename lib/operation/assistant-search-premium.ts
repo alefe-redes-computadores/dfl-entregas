@@ -292,3 +292,11 @@ export function resolveAssistantEnter(
   }
   return {state:'none'};
 }
+
+/** Display quota preserves relevance order instead of promoting every customer
+ * above exact order matches. Ranking and navigation authority remain unchanged. */
+export function visibleAssistantResults(matches:readonly Search360Result[],filter:Search360Kind|'all'):Search360Result[]{
+ if(filter!=='all')return matches.filter(item=>item.kind===filter).slice(0,filter==='delivery'?10:12);
+ let customers=0,deliveries=0,other=0;
+ return matches.filter(item=>item.kind==='customer'?customers++<3:item.kind==='delivery'?deliveries++<10:other++<5);
+}
