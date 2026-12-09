@@ -830,7 +830,7 @@ const [routeId, setRouteId] = useState('');
     } catch (error) {
       console.error('Erro ao atualizar entrega:', error);
       toast.error('Não foi possível atualizar a entrega.', {
-        description: 'Nenhuma confirmação falsa foi mantida. Tente novamente.',
+        description: 'A gravação não teve confirmação integral. Confira o pedido antes de repetir.',
       });
     } finally {
       setIsSaving(false);

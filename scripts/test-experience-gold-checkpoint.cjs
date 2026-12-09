@@ -46,3 +46,12 @@ const rev=load('lib/store/guardedEntityUpdate.ts',{'firebase/firestore':{}});ass
 
 const equivalence=content.looseEquivalencePreview('pct',100,{current:3,minimum:1,ideal:5,cost:25});assert.deepEqual(equivalence,{factor:100,currentUnits:300,minimumUnits:100,idealUnits:500,unitCost:.25,valuation:75});assert.equal(content.looseEquivalencePreview('kg',100,{current:3,minimum:1,ideal:5,cost:25}),null);assert.equal(content.looseEquivalencePreview('pct',100,{current:-3,minimum:1,ideal:5,cost:25}),null);
 const shopping=fs.readFileSync('app/estoque/compras/page.tsx','utf8');assert.ok(shopping.indexOf('id="dfl-purchase-review"')<shopping.indexOf('id="dfl-purchase-market"'));assert.ok(shopping.indexOf('id="dfl-purchase-market"')<shopping.indexOf('id="dfl-purchase-final"'));assert.ok(shopping.includes('claimSubmission')&&shopping.includes('releaseSubmission'));
+
+const batch=feedback.batchCompletionFeedback(3,2);
+assert.equal(batch.kind,'error');assert.equal(batch.confirmed,2);assert.equal(batch.unconfirmed,1);
+assert.equal(feedback.batchCompletionFeedback(3,3).kind,'success');
+assert.throws(()=>feedback.batchCompletionFeedback(2,3));
+assert(!feedback.operationalErrorExplanation({code:'unavailable',message:'SECRET'}).includes('SECRET'));
+assert(!feedback.operationalErrorExplanation(new Error('SECRET')).includes('SECRET'));
+feedback.feedbackWithDetails('error','Sem confirmação',{owner:'fixture',title:'Sem confirmação',summary:'Confira o registro.',rows:[{label:'Pedido 1',detail:'Não confirmado.'}]},{id:'batch'});
+assert.equal(events.at(-1).opts.id,'batch');assert.equal(events.at(-1).opts.action.label,'Detalhes');assert.equal(events.at(-1).opts.description,undefined);

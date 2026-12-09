@@ -10,7 +10,7 @@ import {
   Banknote, CreditCard, QrCode, CupSoda, CheckCircle2, Pencil,
   Smartphone, Store, Globe2, Bike, UtensilsCrossed, Layers3, ArrowUp, ArrowDown, MapPin, ChevronDown, ShieldCheck, X, Maximize2, Minimize2, Navigation, MessageCircle, AlertTriangle, Copy, Crown, Map as MapIcon, CheckSquare, Trash2, LoaderCircle, Pin, PinOff
 } from 'lucide-react';
-import { toast, confirmRouteStopFeedback, confirmClipboardFeedback } from '@/lib/operational-toast';
+import { toast, confirmRouteStopFeedback, confirmClipboardFeedback, feedbackWithDetails, operationalErrorExplanation, batchCompletionFeedback } from '@/lib/operational-toast';
 import { confirmOperationalAction, requestOperationalConfirmation } from '@/lib/operation/operational-confirmation';
 import clsx from 'clsx';
 import type { Delivery, Customer, Route } from '@/types';
@@ -340,11 +340,9 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
     toast.loading('Registrando pagamento recebido…', { id: feedbackId, duration: Infinity });
     try {
       await updateDelivery(delivery.id, { is_paid: true, payment_state: 'paid' });
-      toast.dismiss(feedbackId);
-      toast.success('Pagamento recebido e registrado.', { description: 'A quitação foi salva no pedido.', duration: 3500 });
+      toast.success('Pagamento recebido e registrado.', {id:feedbackId,description: 'A quitação foi salva no pedido.', duration: 3500 });
     } catch (error) {
-      toast.dismiss(feedbackId);
-      toast.error('Não foi possível confirmar o pagamento.', { description: error instanceof Error ? error.message : 'Verifique a conexão e tente novamente.' });
+      toast.error('Pagamento sem confirmação.', {id:feedbackId,description:operationalErrorExplanation(error)});
     } finally {
       paymentReceiptLock.current = false;
       setPaymentReceiptBusy(false);
@@ -356,6 +354,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
     if (targets.length === 0 || completionBusyRef.current) return;
     completionBusyRef.current = true;
     setCompletionBusy(true);
+    const completionOwner=useAppStore.getState().user?.uid;
     const completionStartedMs = Date.now();
     const completionWriteMs: number[] = [];
     // Feedback tardio evita poluir operações rápidas e explica as baixas lentas.
@@ -389,9 +388,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
         } catch (error) {
           console.error(`Erro ao concluir entrega ${item.id}:`, error);
           failed.push(item);
-          const code=typeof error==='object'&&error&&'code' in error?String(error.code):'';
-          const reason=code==='permission-denied'?'Servidor recusou a gravação. Confira o acesso.':code==='not-found'?'Registro vinculado não encontrado. Sincronize.':code==='unavailable'?'Servidor temporariamente indisponível.':error instanceof Error?error.message:'Não foi possível confirmar a gravação.';
-          failureReasons.set(item.id,reason.slice(0,240));
+          failureReasons.set(item.id,operationalErrorExplanation(error));
         }
       }
 
@@ -401,11 +398,17 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
           const itemCustomer = getCustomerById(item.customer_id);
           return itemCustomer?.name || item.customer_name || (item.order_id ? `#${item.order_id}` : 'pedido sem nome');
         });
-        impact(ImpactStyle.Heavy);
-        toast.error(`${failed.length} entrega${failed.length === 1 ? '' : 's'} ficou${failed.length === 1 ? '' : 'aram'} pendente${failed.length === 1 ? '' : 's'}.`, {
-          description: failed.length===1?`${pendingLabels[0]} · ${failureReasons.get(failed[0].id)}`:pendingLabels.map((label,index)=>`${label}: ${failureReasons.get(failed[index].id)}`).join(' · '),
-          duration: 4500,
-        });
+        const result=batchCompletionFeedback(targets.length,completedIds.size);
+        window.clearTimeout(completionNotice);
+        // One terminal feedback for the complete batch; keep the individual records recoverable.
+        if(useAppStore.getState().user?.uid===completionOwner){
+          if(completionOwner)feedbackWithDetails('error',result.title,{
+            owner:completionOwner,title:result.title,
+            summary:result.confirmed+' baixa(s) confirmada(s). '+result.unconfirmed+' sem confirmação. Confira os registros antes de repetir.',
+            rows:pendingLabels.map((label,index)=>({label:useAppStore.getState().isPrivacyMode?'Registro '+(index+1):label,detail:failureReasons.get(failed[index].id)||'Não confirmado.'})),
+          },{id:completionToastId,duration:9000});
+          else toast.error(result.title,{id:completionToastId});
+        }
         return;
       }
 
@@ -423,32 +426,26 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
         ? `Confirmação remota em ${(completionTotalMs / 1000).toFixed(1).replace('.', ',')} s.`
         : '';
 
-      impact(ImpactStyle.Medium);
       const financialReviewCount = targets.filter((item) =>
         deriveDeliveryPaymentState(item) !== 'paid' && deliveryCustomerCharge(item) > 0,
       ).length;
-      toast.success(
-        targets.length > 1 ? `${targets.length} entregas concluídas na parada.` : 'Entrega concluída.',
-        financialReviewCount > 0
-          ? { description: `${financialReviewCount} pagamento${financialReviewCount === 1 ? '' : 's'} ainda sem confirmação de recebimento. Confira no financeiro.${completionLatencyNote ? ' ' + completionLatencyNote : ''}`, duration: 5200 }
-          : completionLatencyNote ? { description: completionLatencyNote, duration: 4200 } : { duration: 1800 },
-      );
-
       const routeDeliveries = getDeliveriesByRoute(route.id);
       const remainingPending = routeDeliveries.filter((item) => !isCancelledSiteDelivery(item) && !completedIds.has(item.id) && !item.completed).length;
-      if (remainingPending === 0) {
-        toast.info('Última entrega salva. Conferindo fechamento seguro no servidor.', { duration: 2200 });
+      const result=batchCompletionFeedback(targets.length,completedIds.size);
+      window.clearTimeout(completionNotice);
+      const notes=[financialReviewCount>0?financialReviewCount+' pagamento(s) ainda sem confirmação de recebimento. Confira no financeiro.':'',completionLatencyNote,remainingPending===0?'Última entrega salva. Fechamento da rota depende de confirmação própria.':''].filter(Boolean);
+      if(useAppStore.getState().user?.uid===completionOwner){
+       if(notes.length&&completionOwner)feedbackWithDetails('success',result.title,{owner:completionOwner,title:result.title,summary:notes.join(' '),rows:[]},{id:completionToastId,duration:5200});
+       else toast.success(result.title,{id:completionToastId,duration:2200});
       }
     } catch (error) {
       recordActionLatency('stop_completion', Date.now() - completionStartedMs, 'failed', targets.length);
       console.error('Erro inesperado ao concluir parada:', error);
-      impact(ImpactStyle.Heavy);
-      toast.error('Não foi possível dar baixa na entrega.', {
-        description: 'O estado anterior foi restaurado. Tente novamente.',
-      });
+      window.clearTimeout(completionNotice);
+      if(useAppStore.getState().user?.uid===completionOwner)toast.error('Baixa sem confirmação integral.', {id:completionToastId,description:'Confira os pedidos antes de tentar novamente.'});
     } finally {
       window.clearTimeout(completionNotice);
-      toast.dismiss(completionToastId);
+      if(useAppStore.getState().user?.uid!==completionOwner)toast.dismiss(completionToastId);
       completionBusyRef.current = false;
       setCompletionBusy(false);
     }
