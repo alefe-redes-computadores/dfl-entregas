@@ -64,6 +64,27 @@ const h=load('lib/operation/live-health.ts'),m=load('lib/operation/message-histo
  const policy=load('lib/integration/messagingAuditPolicyR75.ts'),id='dfl-123456789012';
  assert(policy.parseOrderAudit({ok:true,scope:'order_audit_only',deliveryId:id,providerAudit:audit},id));
  assert.equal(policy.parseOrderAudit({ok:true,scope:'order_audit_only',deliveryId:'different',providerAudit:audit},id),null);
+
+ // R2: reverse relay identity is scoped to both real delivery and Site order IDs.
+ const relayId='dfl-delivery-synthetic',siteId='site-order-synthetic';
+ const trace={eventId:'event-1',eventType:'delivery.completed',status:'sent',occurredAt:'2026-12-09T12:00:00Z',processedAt:'2026-12-09T12:01:00Z'};
+ const relay={ok:true,readOnly:true,whatsappVerified:false,diagnosticScope:'entregas_to_site_only',delivery:{id:relayId,siteOrderId:siteId},sample:{incomplete:false},events:[trace,trace,{...trace,eventId:'event-2',status:'pending',processedAt:null}]};
+ const projected=m.parseRelayHistory(relay,relayId,siteId);
+ assert.equal(projected.rows.length,2,'identical event copies do not produce repeated rows');
+ assert.equal(projected.rows[0].state,'Aceite do Site');
+ assert.equal(projected.rows[0].processedAt,trace.processedAt);
+ assert.equal(projected.rows[1].state,'Pendente na ponte');
+ const conflicting=m.parseRelayHistory({...relay,events:[trace,{...trace,status:'pending'},trace]},relayId,siteId);
+ assert.equal(conflicting.rows.length,1);assert.equal(conflicting.rows[0].conflict,true);assert.equal(conflicting.rows[0].state,'Evidências conflitantes');assert.equal(conflicting.rows[0].processedAt,null);
+ const equivalent=m.parseRelayHistory({...relay,events:[trace,{...trace,occurredAt:'2026-12-09T09:00:00-03:00'}]},relayId,siteId);
+ assert.equal(equivalent.rows.length,1);assert.equal(equivalent.rows[0].conflict,false);
+ assert.equal(m.parseRelayHistory(relay,relayId,'other-site-order'),null);
+ assert.equal(m.parseRelayHistory(relay,'other-delivery',siteId),null);
+ assert.equal(m.parseRelayHistory({...relay,whatsappVerified:true},relayId,siteId),null);
+ assert.equal(m.parseRelayHistory({...relay,events:[{...trace,eventId:''}]},relayId,siteId),null);
+ assert.equal(m.parseRelayHistory({...relay,events:[{...trace,occurredAt:'2026-12-09T12:00:00'}]},relayId,siteId).rows[0].at,null);
+ assert.equal(m.parseRelayHistory({...relay,events:[{...trace,eventType:'constructor'}]},relayId,siteId).rows[0].event,'Evento logístico');
+ console.log('LH R2 relay: dual identity, deduplication, conflict and separate chronology PASS');
  console.log('LH: independent evidence, TTL, single-flight, backoff, offline, incident observation and receipt semantics PASS (synthetic)');
 })().catch(e=>{console.error(e);process.exitCode=1;});
 

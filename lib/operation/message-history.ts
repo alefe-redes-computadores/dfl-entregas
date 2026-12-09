@@ -60,3 +60,28 @@ export function orderAuditKind(d:{id:string;origin?:string;source_system?:string
  if((d.origin==='loja'||d.origin==='manual')&&(d.source_system===undefined||d.source_system==='manual')&&!d.external_order_id&&/^dfl-[A-Za-z0-9-]{12,120}$/.test(d.id))return 'manual';
  return 'unsupported';
 }
+
+/** Projection of the existing reverse-relay trace, never a WhatsApp receipt.
+ * Keep the full event identity internally, and reconcile duplicates without
+ * guessing which conflicting copy is authoritative. No new network reads. */
+export type RelayHistoryRow={key:string;event:string;state:string;at:string|null;processedAt:string|null;conflict:boolean};
+export type RelayHistory={kind:'site_relay';rows:RelayHistoryRow[];limited:boolean};
+const RELAY_EVENTS:Record<string,string>={'delivery.out_for_delivery':'Saiu para entrega','delivery.next_stop':'Próxima parada','delivery.completed':'Conclusão da entrega','delivery.failed':'Ocorrência'};
+const relayObj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
+const relayAt=(v:unknown):string|null=>typeof v==='string'&&v.length<=40&&/^\d{4}-\d{2}-\d{2}T/.test(v)&&/(?:Z|[+-]\d{2}:?\d{2})$/i.test(v)&&Number.isFinite(Date.parse(v))?v:null;
+const relayTime=(at:string|null)=>at===null?null:Date.parse(at);
+export function parseRelayHistory(raw:unknown,deliveryId:string,siteOrderId:string|null|undefined):RelayHistory|null{
+ if(!relayObj(raw)||!siteOrderId?.trim()||raw.ok!==true||raw.readOnly!==true||raw.whatsappVerified!==false||raw.diagnosticScope!=='entregas_to_site_only'||!relayObj(raw.delivery)||raw.delivery.id!==deliveryId||raw.delivery.siteOrderId!==siteOrderId.trim()||!relayObj(raw.sample)||typeof raw.sample.incomplete!=='boolean'||!Array.isArray(raw.events)||raw.events.length>50)return null;
+ const seen=new Map<string,{signature:string;row:RelayHistoryRow}>();
+ for(const item of raw.events){
+  if(!relayObj(item)||typeof item.eventId!=='string'||!item.eventId.trim()||item.eventId.length>1500||typeof item.eventType!=='string'||typeof item.status!=='string')return null;
+  const state=item.status==='sent'?'Aceite do Site':item.status==='pending'||item.status==='processing'?'Pendente na ponte':item.status==='failed'||item.status==='dead_letter'?'Falha registrada na ponte':'Estado não aferido';
+  const row:RelayHistoryRow={key:item.eventId,event:Object.hasOwn(RELAY_EVENTS,item.eventType)?RELAY_EVENTS[item.eventType]:'Evento logístico',state,at:relayAt(item.occurredAt),processedAt:relayAt(item.processedAt),conflict:false};
+  const signature=JSON.stringify([item.eventType,item.status,relayTime(row.at),relayTime(row.processedAt)]);
+  const previous=seen.get(row.key);
+  if(!previous)seen.set(row.key,{signature,row});
+  else if(!previous.row.conflict&&previous.signature!==signature)seen.set(row.key,{signature:'',row:{key:row.key,event:'Evento logístico',state:'Evidências conflitantes',at:null,processedAt:null,conflict:true}});
+ }
+ const rows=[...seen.values()].map(item=>item.row).sort((a,b)=>a.at===null?(b.at===null?0:1):b.at===null?-1:Date.parse(b.at)-Date.parse(a.at));
+ return {kind:'site_relay',rows,limited:raw.sample.incomplete};
+}
