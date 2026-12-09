@@ -66,3 +66,13 @@ const h=load('lib/operation/live-health.ts'),m=load('lib/operation/message-histo
  assert.equal(policy.parseOrderAudit({ok:true,scope:'order_audit_only',deliveryId:'different',providerAudit:audit},id),null);
  console.log('LH: independent evidence, TTL, single-flight, backoff, offline, incident observation and receipt semantics PASS (synthetic)');
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+for(const routePath of ['app/api/integration/diagnostics/route.ts','app/api/integration/maintenance/route.ts']){
+ const src=fs.readFileSync(routePath,'utf8');
+ assert(src.includes('export async function OPTIONS')&&src.includes("NATIVE_ORIGINS.has")&&src.includes("'GET, POST, OPTIONS'")&&src.includes("'authorization, content-type'")&&src.includes("'private, no-store, max-age=0'"));
+ assert(!src.includes("'access-control-allow-origin':'*'")&&src.includes('await authorize(req)'));
+}
+const diagnostic=fs.readFileSync('app/mais/diagnostico/page.tsx','utf8');
+assert(!diagnostic.includes('ComboV3CertificationPanel')&&!diagnostic.includes('ComboV3DispatchSimulationPanel'));
+const monitor=fs.readFileSync('components/reports/ReportMaintenanceCard.tsx','utf8');
+assert(monitor.includes("Capacitor.isNativePlatform()?SERVER_ORIGIN:''")&&monitor.includes('!!state?.lastReportsAt'));

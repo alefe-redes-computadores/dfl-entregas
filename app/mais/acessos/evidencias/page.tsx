@@ -102,7 +102,7 @@ export default function StaffEvidencePage(){
       {steps.map(step=><StaffEvidenceItem key={step.id} label={step.label} detail={step.detail} checked={manual[step.id]===true} onChange={checked=>setManual(current=>({...current,[step.id]:checked}))}/>)}
     </section>
     <button type="button" onClick={()=>void copy()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-emerald-500/25 bg-emerald-500/10 px-4 text-xs font-black text-emerald-200"><Copy size={16}/> Copiar relatório sem dados pessoais</button>
-    <StaffNavRow icon={FileCheck2} tone="amber" label="Gate de publicação R37" detail="Revisar CI, Emulator e limites sem liberar equipe" onClick={()=>router.push('/mais/acessos/liberacao')}/>
+    <StaffNavRow icon={FileCheck2} tone="amber" label="Condições de acesso" detail="Verificar condições de segurança sem liberar equipe" onClick={()=>router.push('/mais/acessos/liberacao')}/>
     <StaffNavRow icon={CloudCog} tone="sky" label="Sincronização de projeções" detail="Comparação segura por UID; atualizações bloqueadas por padrão" onClick={()=>router.push('/mais/acessos/sincronizacao')}/>
     <StaffNavRow icon={ClipboardCheck} tone="neutral" label="Voltar à Prontidão" detail="Consultar riscos individuais e auditoria profunda" onClick={()=>router.push('/mais/acessos/prontidao')}/>
     <StaffPanel icon={KeyRound} title="Proteção permanente" tone="rose" subtitle="Regras de produção e autorização dos funcionários dependem de uma operação separada, explícita e validada. Este Centro nunca fornece essa autorização."/>
