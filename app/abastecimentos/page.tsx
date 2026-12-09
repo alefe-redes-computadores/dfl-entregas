@@ -1,5 +1,6 @@
 // app/abastecimentos/page.tsx
 'use client';
+import {OperationEmptyState} from '@/components/operation/OperationEmptyState';
 import {useFilterDraft} from '@/hooks/useFilterDraft';
 import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
 import {CreateAction} from '@/components/layout/CreateAction';
@@ -445,7 +446,7 @@ export default function StockSuppliesPage() {
         })}
 
         {!days.length && (
-          <div className="dfl-empty">
+          <OperationEmptyState sourceCount={supplies.length}><div className="dfl-empty">
             <PackageOpen
               size={34}
               className="mx-auto text-zinc-700"
@@ -453,7 +454,7 @@ export default function StockSuppliesPage() {
             <p className="mt-3 text-sm font-bold text-zinc-400">
               Nenhuma compra encontrada
             </p>
-          </div>
+          </div></OperationEmptyState>
         )}
       </section>
     </div>

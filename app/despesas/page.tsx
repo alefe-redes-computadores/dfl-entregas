@@ -1,4 +1,5 @@
 'use client';
+import {OperationEmptyState} from '@/components/operation/OperationEmptyState';
 import {useFilterDraft} from '@/hooks/useFilterDraft';
 import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -614,7 +615,7 @@ export default function ExpensesPage() {
         ))}
 
         {!grouped.length && (
-          <div className="dfl-empty">
+          <OperationEmptyState sourceCount={expenses.length}><div className="dfl-empty">
             <ReceiptText size={34} className="mx-auto text-zinc-700" />
             <p className="mt-3 text-sm font-black text-zinc-300">
               Nenhuma despesa encontrada
@@ -623,7 +624,7 @@ export default function ExpensesPage() {
               Compras de estoque e abastecimentos continuam nos módulos próprios
               para evitar dupla contagem.
             </p>
-          </div>
+          </div></OperationEmptyState>
         )}
       </section>
 

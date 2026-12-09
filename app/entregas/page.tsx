@@ -1,5 +1,6 @@
 // app/entregas/page.tsx
 'use client';
+import {OperationEmptyState} from '@/components/operation/OperationEmptyState';
 import {useFilterDraft} from '@/hooks/useFilterDraft';
 import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
 import {CreateAction} from '@/components/layout/CreateAction';
@@ -608,7 +609,7 @@ export default function DeliveriesPage() {
           </button>
         )}
         {rows.length === 0 && (
-          <div className="dfl-empty">
+          <OperationEmptyState sourceCount={deliveries.length}><div className="dfl-empty">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-zinc-900 text-zinc-700">
               <Package size={22} />
             </div>
@@ -641,7 +642,7 @@ export default function DeliveriesPage() {
                 </button>
               )}
             </div>
-          </div>
+          </div></OperationEmptyState>
         )}
       </div>
 

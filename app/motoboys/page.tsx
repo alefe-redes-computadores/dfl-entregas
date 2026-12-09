@@ -1,5 +1,6 @@
 // DFL V111 R51 — cards leves; histórico completo e autoridade de vínculo preservados.
 'use client';
+import {OperationEmptyState} from '@/components/operation/OperationEmptyState';
 import {useFilterDraft} from '@/hooks/useFilterDraft';
 import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
 import {CreateAction} from '@/components/layout/CreateAction';
@@ -86,7 +87,7 @@ export default function MotoboysPage() {
         </button>
         {isOwner&&pendingIds.has(motoboy.id)&&<div className="flex justify-end border-t border-zinc-800/75 px-3 py-2"><button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(`/motoboys/acerto?id=${encodeURIComponent(motoboy.id)}&date=${encodeURIComponent(dateKey)}`,true))} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-amber-500/25 bg-amber-500/[.06] px-3 text-[11px] font-bold text-amber-200"><Wallet size={14}/> Acerto pendente</button></div>}
         </div>)}
-      {filtered.length === 0 && <div className="dfl-empty"><Bike className="mx-auto text-zinc-700" /><p className="mt-3 text-sm text-zinc-500">Nenhum entregador encontrado.</p></div>}
+      {filtered.length === 0 && <OperationEmptyState sourceCount={motoboys.length}><div className="dfl-empty"><Bike className="mx-auto text-zinc-700" /><p className="mt-3 text-sm text-zinc-500">Nenhum entregador encontrado.</p></div></OperationEmptyState>}
     </div>
   </div>;
 }
