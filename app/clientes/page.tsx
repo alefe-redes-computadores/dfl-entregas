@@ -1,5 +1,6 @@
 // app/clientes/page.tsx
 'use client';
+import {useFilterDraft} from '@/hooks/useFilterDraft';
 import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
 import {identityDisplayName} from '@/lib/customer-identity-360';
 import {CreateAction} from '@/components/layout/CreateAction';
@@ -27,8 +28,9 @@ export default function CustomersPage(){
   const customers=useAppStore(state=>state.customers);
   const deliveries=useAppStore(state=>state.deliveries);
   const [query,setQuery]=useState('');
-  const [filterSheetOpen,setFilterSheetOpen]=useState(false);
   const [filter,setFilter]=useState<Filter>('todos');
+  const filterDraft=useFilterDraft({filter});
+  const filterSheetOpen=filterDraft.open;
   const [showInternals,setShowInternals]=useState(false);
   const [visibleLimit,setVisibleLimit]=useState(OPERATION_FIRST_BATCH);
   const [compactCards,setCompactCards]=useState(true);
@@ -79,8 +81,8 @@ export default function CustomersPage(){
 
     <div className="relative"><Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500"/><input value={query} onChange={event=>{setQuery(event.target.value);setVisibleLimit(OPERATION_FIRST_BATCH);}} placeholder="Nome, qualquer telefone, rua, número ou bairro" className="dfl-search pl-11 pr-16"/>{query && <button type="button" onClick={()=>{setQuery('');setVisibleLimit(OPERATION_FIRST_BATCH);}} aria-label="Limpar busca de clientes" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2 py-2 text-[10px] font-bold text-emerald-300">Limpar</button>}</div>
     <button type="button" aria-pressed={showInternals} onClick={()=>setShowInternals(value=>!value)} className={`mb-2 min-h-10 rounded-xl border px-3 text-xs font-bold ${showInternals?'border-violet-500/35 bg-violet-500/[.08] text-violet-300':'border-zinc-800 bg-zinc-900/40 text-zinc-400'}`}>{showInternals?'✓ Mostrar internos':'Mostrar internos'}</button>
-    <FilterTrigger label="Filtros" count={Number(filter!=='todos')} onClick={()=>setFilterSheetOpen(true)}/>
-    {filterSheetOpen&&<FilterSheet title="Filtrar clientes" onClose={()=>setFilterSheetOpen(false)}><div className="flex flex-wrap gap-2">{([['todos','Todos'],['com-pedidos','Com pedidos'],['sem-pedidos','Sem pedidos'],['ifood','iFood'],['food99','99Food'],['keeta','Keeta'],['loja','Loja']] as const).map(([value,label])=><button key={value} onClick={()=>{setFilter(value);setVisibleLimit(OPERATION_FIRST_BATCH);}} className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-bold ${filter===value?'bg-zinc-100 text-zinc-950':'border border-zinc-800 bg-zinc-900/50 text-zinc-400'}`}>{label}</button>)}</div><div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>setFilter('todos')} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">Limpar</button><button type="button" onClick={()=>setFilterSheetOpen(false)} className="min-h-11 rounded-xl bg-amber-400 text-xs font-black text-zinc-950">Aplicar</button></div></FilterSheet>}
+    <FilterTrigger label="Filtros" count={Number(filter!=='todos')} onClick={filterDraft.begin}/>
+    {filterSheetOpen&&<FilterSheet title="Filtrar clientes" onClose={filterDraft.cancel}><div className="flex flex-wrap gap-2">{([['todos','Todos'],['com-pedidos','Com pedidos'],['sem-pedidos','Sem pedidos'],['ifood','iFood'],['food99','99Food'],['keeta','Keeta'],['loja','Loja']] as const).map(([value,label])=><button key={value} type="button" aria-pressed={filterDraft.value.filter===value} onClick={()=>filterDraft.patch({filter:value})} className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-bold ${filterDraft.value.filter===value?'bg-zinc-100 text-zinc-950':'border border-zinc-800 bg-zinc-900/50 text-zinc-400'}`}>{label}</button>)}</div><div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>filterDraft.patch({filter:'todos'})} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">Limpar</button><button type="button" onClick={()=>filterDraft.apply(next=>{setFilter(next.filter);setVisibleLimit(OPERATION_FIRST_BATCH);})} className="min-h-11 rounded-xl bg-amber-400 text-xs font-black text-zinc-950">Aplicar</button></div></FilterSheet>}
 
     <div className="flex items-center justify-between gap-2 px-1"><span className="text-[10px] text-zinc-500">Exibição de cadastros</span><button type="button" onClick={()=>setCompactCards(value=>!value)} aria-pressed={compactCards} className="min-h-10 rounded-xl border border-zinc-800 bg-zinc-900/40 px-3 text-[11px] font-bold text-zinc-300">{compactCards?"Ver indicadores em cada card":"Compactar cards"}</button></div>
     <p aria-live="polite" className="px-1 text-[10px] text-zinc-500">{filtered.length} cliente{filtered.length === 1 ? '' : 's'} encontrado{filtered.length === 1 ? '' : 's'} · {renderedCustomers.length} exibido{renderedCustomers.length === 1 ? '' : 's'}</p>
