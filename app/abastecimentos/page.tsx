@@ -5,7 +5,7 @@ import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
 import {CreateAction} from '@/components/layout/CreateAction';
 import { PageHeader } from '@/components/layout/PageHeader';
 
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   CalendarDays,
@@ -109,8 +109,8 @@ export default function StockSuppliesPage() {
     .trim()
     .toLocaleLowerCase('pt-BR');
 
-  const filtered = useMemo(
-    () =>
+  const selectSupplies=useCallback(
+    ({status,buyer,supplierFilter}:typeof filterDraft.value) =>
       monthly
         .filter((item) => {
           // Filtre primeiro pelos campos baratos. A montagem do texto
@@ -124,14 +124,11 @@ export default function StockSuppliesPage() {
             item.purchaser_name || ''
           } ${item.items.map((current) => current.name).join(' ')}`.toLocaleLowerCase('pt-BR');
           return haystack.includes(normalizedQuery);
-        })
-        .sort(
-          (a, b) =>
-            supplyDate(b).getTime() -
-            supplyDate(a).getTime(),
-        ),
-    [actionOnly, buyer, monthly, normalizedQuery, status, supplierFilter],
+        }),
+    [actionOnly, monthly, normalizedQuery],
   );
+  const filtered=useMemo(()=>selectSupplies({status,buyer,supplierFilter}).sort((a,b)=>supplyDate(b).getTime()-supplyDate(a).getTime()),[selectSupplies,status,buyer,supplierFilter]);
+  const draftPreview=useMemo(()=>!filterDraft.open?null:filterDraft.dirty?selectSupplies(filterDraft.value).length:filtered.length,[filterDraft.open,filterDraft.dirty,filterDraft.value,selectSupplies,filtered.length]);
 
   const days = useMemo(
     () =>
@@ -299,7 +296,7 @@ export default function StockSuppliesPage() {
       </div>
 
       {filtersOpen && (
-        <FilterSheet title="Filtrar compras" onClose={filterDraft.cancel}>
+        <FilterSheet title="Filtrar compras" onClose={filterDraft.cancel} preview={draftPreview===null?null:draftPreview+' compra(s)'}>
             <PurchaseFilter label="Situação" value={filterDraft.value.status} setValue={value=>filterDraft.patch({status:value as StockSupplyStatus|'todos'})} options={[
               ['todos','Todas'],['solicitado','Solicitado'],['em_compra','Em compra'],['recebido','Recebido'],['conferido','Conferido']
             ]} />

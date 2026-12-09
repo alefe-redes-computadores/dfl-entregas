@@ -7,7 +7,7 @@ import {GlobalSearchTrigger} from '@/components/layout/GlobalSearchTrigger';
 
 import { StockPickupRoutes } from '@/components/stock-supplies/StockPickupRoutes';
 import { pickupRouteProjection } from '@/lib/operation/stock-freight';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { datedOperationKey, datedOperationHref } from '@/lib/operation/dated-operation-navigation';
 import { Bike, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Clock3, MapPin, Search, User, X } from 'lucide-react';
@@ -95,7 +95,8 @@ export default function RoutesPage() {
 
   const searchTerm = useMemo(() => query.trim().toLocaleLowerCase('pt-BR'), [query]);
 
-  const pickupRows=useMemo(()=>stockSupplies.map(pickupRouteProjection).filter((row):row is NonNullable<typeof row>=>Boolean(row&&row.date===selectedDate&&(filter==='todas'||(filter==='montando'&&!row.received)||(filter==='finalizadas'&&row.received))&&(!searchTerm||matchesOperationSearch(`${row.label} ${row.supplier} ${row.motoboyName}`,searchTerm)))),[stockSupplies,selectedDate,filter,searchTerm]);
+  const selectPickups=useCallback((filter:Filter)=>stockSupplies.map(pickupRouteProjection).filter((row):row is NonNullable<typeof row>=>Boolean(row&&row.date===selectedDate&&(filter==='todas'||(filter==='montando'&&!row.received)||(filter==='finalizadas'&&row.received))&&(!searchTerm||matchesOperationSearch(`${row.label} ${row.supplier} ${row.motoboyName}`,searchTerm)))),[stockSupplies,selectedDate,searchTerm]);
+  const pickupRows=useMemo(()=>selectPickups(filter),[selectPickups,filter]);
 
   const searchedDayRoutes = useMemo(() => dayRoutes.filter(route =>
     !searchTerm || `${route.name} ${route.motoboy_name}`.toLocaleLowerCase('pt-BR').includes(searchTerm) || matchesOperationSearch(`${route.name} ${route.motoboy_name || ''}`, searchTerm)
@@ -104,7 +105,7 @@ export default function RoutesPage() {
   // R49: somente classificar/ordenar o universo completo aqui. A quantidade de
   // paradas e os valores financeiros são calculados APÓS a janela de 40 cards;
   // filtros, totais e a ordem continuam abrangendo todas as rotas.
-  const rows = useMemo(() => searchedDayRoutes.map(route => {
+  const classifiedRows = useMemo(() => searchedDayRoutes.map(route => {
     const linked = deliveriesByRoute.get(route.id) || [];
     let completed = 0;
     for (const delivery of linked) {
@@ -126,13 +127,14 @@ export default function RoutesPage() {
             : isRouteDepartureReady(route, linked) ? 'pronta-saida' : 'montando';
     const sortedAt = new Date(canonicalRouteDate(route) || '').getTime();
     return { route, linked, completed, state, sortedAt };
-  }).filter(({ route, state }) => {
-    return filter === 'todas' || state === filter;
-  }).sort((a, b) => {
+  }), [searchedDayRoutes, deliveriesByRoute]);
+  const selectRows=useCallback((filter:Filter)=>classifiedRows.filter(({state})=>filter==='todas'||state===filter),[classifiedRows]);
+  const rows = useMemo(() => selectRows(filter).sort((a, b) => {
     if (!Number.isFinite(a.sortedAt)) return Number.isFinite(b.sortedAt) ? 1 : 0;
     if (!Number.isFinite(b.sortedAt)) return -1;
     return a.sortedAt - b.sortedAt;
-  }), [searchedDayRoutes, deliveriesByRoute, filter]);
+  }), [selectRows, filter]);
+  const draftPreview=useMemo(()=>!filterDraft.open?null:filterDraft.dirty?{routes:selectRows(filterDraft.value.filter).length,pickups:selectPickups(filterDraft.value.filter).length}:{routes:rows.length,pickups:pickupRows.length},[filterDraft.open,filterDraft.dirty,filterDraft.value.filter,selectRows,selectPickups,rows.length,pickupRows.length]);
 
   const renderedRows = useMemo(() => rows.slice(0, progressiveCount(rows.length, visibleLimit)).map(row => {
     const linked = row.linked;
@@ -218,7 +220,7 @@ export default function RoutesPage() {
       onAction={target => { if(target === 'prontas' || target === 'montando' || target === 'na-rua') { setQuery(''); setFilter(target); } }} />
     <div className="relative"><Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500"/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar rota ou entregador" className="dfl-search pl-11 pr-16"/>{query && <button type="button" onClick={() => setQuery('')} aria-label="Limpar busca de rotas" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2 py-2 text-[10px] font-bold text-emerald-300">Limpar</button>}</div>
     <FilterTrigger label="Filtros" count={Number(filter!=='todas')} onClick={filterDraft.begin}/>
-    {filterSheetOpen&&<FilterSheet title="Filtrar rotas" onClose={filterDraft.cancel}><div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar rotas por situação">{([['todas','Todas'],['montando','Montando'],['pronta-saida','Prontas p/ sair'],['na-rua','Na rua'],['prontas','Para finalizar'],['finalizadas','Finalizadas']] as const).map(([value,label]) => { const count = value === 'todas' ? dayRoutes.length : value === 'na-rua' ? counts.rua : counts[value]; return <button type="button" key={value} aria-pressed={filterDraft.value.filter === value} onClick={() => filterDraft.patch({filter:value})} className={`shrink-0 rounded-xl px-3.5 py-2.5 text-xs font-bold transition-colors ${filterDraft.value.filter === value ? 'bg-zinc-100 text-zinc-950' : 'border border-zinc-800 bg-zinc-900/50 text-zinc-400'}`}>{label} <span className="ml-1 text-[10px] tabular-nums opacity-70">{count}</span></button>; })}</div><div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>filterDraft.patch({filter:'todas'})} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">Limpar</button><button type="button" onClick={()=>filterDraft.apply(next=>setFilter(next.filter))} className="min-h-11 rounded-xl bg-amber-400 text-xs font-black text-zinc-950">Aplicar</button></div></FilterSheet>}
+    {filterSheetOpen&&<FilterSheet title="Filtrar rotas" onClose={filterDraft.cancel} preview={draftPreview===null?null:draftPreview.routes+' rota(s) · '+draftPreview.pickups+' retirada(s) de compras'}><div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar rotas por situação">{([['todas','Todas'],['montando','Montando'],['pronta-saida','Prontas p/ sair'],['na-rua','Na rua'],['prontas','Para finalizar'],['finalizadas','Finalizadas']] as const).map(([value,label]) => { const count = value === 'todas' ? dayRoutes.length : value === 'na-rua' ? counts.rua : counts[value]; return <button type="button" key={value} aria-pressed={filterDraft.value.filter === value} onClick={() => filterDraft.patch({filter:value})} className={`shrink-0 rounded-xl px-3.5 py-2.5 text-xs font-bold transition-colors ${filterDraft.value.filter === value ? 'bg-zinc-100 text-zinc-950' : 'border border-zinc-800 bg-zinc-900/50 text-zinc-400'}`}>{label} <span className="ml-1 text-[10px] tabular-nums opacity-70">{count}</span></button>; })}</div><div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>filterDraft.patch({filter:'todas'})} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">Limpar</button><button type="button" onClick={()=>filterDraft.apply(next=>setFilter(next.filter))} className="min-h-11 rounded-xl bg-amber-400 text-xs font-black text-zinc-950">Aplicar</button></div></FilterSheet>}
 
     <p aria-live="polite" className="px-1 text-[10px] text-zinc-500">{rows.length} rota{rows.length === 1 ? '' : 's'} neste filtro · {renderedRows.length} exibida{renderedRows.length === 1 ? '' : 's'}</p>
     <div className="flex flex-col gap-3">

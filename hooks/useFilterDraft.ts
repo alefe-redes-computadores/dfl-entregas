@@ -6,6 +6,7 @@ export function useFilterDraft<T extends object>(applied:T){
  const [draft,setDraft]=useState<T|null>(null);
  return {
   open:draft!==null,
+  dirty:draft!==null&&(Object.keys(applied) as (keyof T)[]).some(key=>!Object.is(draft[key],applied[key])),
   value:draft??applied,
   begin:()=>setDraft({...applied}),
   cancel:()=>setDraft(null),

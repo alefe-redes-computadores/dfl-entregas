@@ -9,7 +9,7 @@ import { operationalBackTarget, withCurrentOperationalReturnTo } from '@/lib/nat
 
 import { ProfileAvatar } from '@/components/customers/ProfileAvatar';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronLeft, ChevronRight, Crown, GitMerge, MapPin, MessageCircle, PackageOpen, Search, ShoppingBag, Smartphone, Store, Trophy, UserRound } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
@@ -55,7 +55,7 @@ export default function CustomersPage(){
   const customerStats = useMemo(() => buildCustomerStatsIndex(customers, deliveries), [customers, deliveries]);
   const items=useMemo(()=>customers.map(customer=>({customer,stats:customerStats.get(customer.id)!})),[customers,customerStats]);
   const ranked=useMemo(()=>[...items].filter(item=>item.stats.orderCount>0&&!isOperationalCustomer(item.customer)&&item.customer.exclude_from_rankings!==true&&item.customer.exclude_from_analytics!==true).sort((a,b)=>b.stats.orderCount-a.stats.orderCount||b.stats.totalValue-a.stats.totalValue),[items]);
-  const filtered=useMemo(()=>{
+  const selectCustomers=useCallback((filter:Filter)=>{
     const term=normalizeCustomerName(query);
     const searchedDigits=query.replace(/\D/g,'');
     return items.filter(({customer,stats})=>{
@@ -65,8 +65,10 @@ export default function CustomersPage(){
     const matchesText=!term||haystack.includes(term);
     const matchesPhone=Boolean(searchedDigits&&matchesExtraPhone);
     return (showInternals || !isOperationalCustomer(customer)) && (matchesText||matchesPhone)&&(filter==='todos'||filter===origin||(filter==='com-pedidos'&&stats.orderCount>0)||(filter==='sem-pedidos'&&stats.orderCount===0));
-  }).sort((a,b)=>a.customer.name.localeCompare(b.customer.name,'pt-BR'));
-  },[filter,items,query,showInternals]);
+  });
+  },[items,query,showInternals]);
+  const filtered=useMemo(()=>selectCustomers(filter).sort((a,b)=>a.customer.name.localeCompare(b.customer.name,'pt-BR')),[selectCustomers,filter]);
+  const draftPreview=useMemo(()=>!filterDraft.open?null:filterDraft.dirty?selectCustomers(filterDraft.value.filter).length:filtered.length,[filterDraft.open,filterDraft.dirty,filterDraft.value.filter,selectCustomers,filtered.length]);
   const renderedCustomers=useMemo(()=>filtered.slice(0,progressiveCount(filtered.length,visibleLimit)),[filtered,visibleLimit]);
   const maxOrders=ranked[0]?.stats.orderCount||1;
   const duplicateCount=useMemo(()=>{const pairs=customerDuplicateCandidates(customers,deliveries);return customerDuplicateGroups(pairs).length+customerUnverifiedNameGroups(customers,pairs).length;},[customers,deliveries]);
@@ -82,7 +84,7 @@ export default function CustomersPage(){
     <div className="relative"><Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500"/><input value={query} onChange={event=>{setQuery(event.target.value);setVisibleLimit(OPERATION_FIRST_BATCH);}} placeholder="Nome, qualquer telefone, rua, número ou bairro" className="dfl-search pl-11 pr-16"/>{query && <button type="button" onClick={()=>{setQuery('');setVisibleLimit(OPERATION_FIRST_BATCH);}} aria-label="Limpar busca de clientes" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2 py-2 text-[10px] font-bold text-emerald-300">Limpar</button>}</div>
     <button type="button" aria-pressed={showInternals} onClick={()=>setShowInternals(value=>!value)} className={`mb-2 min-h-10 rounded-xl border px-3 text-xs font-bold ${showInternals?'border-violet-500/35 bg-violet-500/[.08] text-violet-300':'border-zinc-800 bg-zinc-900/40 text-zinc-400'}`}>{showInternals?'✓ Mostrar internos':'Mostrar internos'}</button>
     <FilterTrigger label="Filtros" count={Number(filter!=='todos')} onClick={filterDraft.begin}/>
-    {filterSheetOpen&&<FilterSheet title="Filtrar clientes" onClose={filterDraft.cancel}><div className="flex flex-wrap gap-2">{([['todos','Todos'],['com-pedidos','Com pedidos'],['sem-pedidos','Sem pedidos'],['ifood','iFood'],['food99','99Food'],['keeta','Keeta'],['loja','Loja']] as const).map(([value,label])=><button key={value} type="button" aria-pressed={filterDraft.value.filter===value} onClick={()=>filterDraft.patch({filter:value})} className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-bold ${filterDraft.value.filter===value?'bg-zinc-100 text-zinc-950':'border border-zinc-800 bg-zinc-900/50 text-zinc-400'}`}>{label}</button>)}</div><div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>filterDraft.patch({filter:'todos'})} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">Limpar</button><button type="button" onClick={()=>filterDraft.apply(next=>{setFilter(next.filter);setVisibleLimit(OPERATION_FIRST_BATCH);})} className="min-h-11 rounded-xl bg-amber-400 text-xs font-black text-zinc-950">Aplicar</button></div></FilterSheet>}
+    {filterSheetOpen&&<FilterSheet title="Filtrar clientes" onClose={filterDraft.cancel} preview={draftPreview===null?null:draftPreview+' cliente(s)'}><div className="flex flex-wrap gap-2">{([['todos','Todos'],['com-pedidos','Com pedidos'],['sem-pedidos','Sem pedidos'],['ifood','iFood'],['food99','99Food'],['keeta','Keeta'],['loja','Loja']] as const).map(([value,label])=><button key={value} type="button" aria-pressed={filterDraft.value.filter===value} onClick={()=>filterDraft.patch({filter:value})} className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-bold ${filterDraft.value.filter===value?'bg-zinc-100 text-zinc-950':'border border-zinc-800 bg-zinc-900/50 text-zinc-400'}`}>{label}</button>)}</div><div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>filterDraft.patch({filter:'todos'})} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">Limpar</button><button type="button" onClick={()=>filterDraft.apply(next=>{setFilter(next.filter);setVisibleLimit(OPERATION_FIRST_BATCH);})} className="min-h-11 rounded-xl bg-amber-400 text-xs font-black text-zinc-950">Aplicar</button></div></FilterSheet>}
 
     <div className="flex items-center justify-between gap-2 px-1"><span className="text-[10px] text-zinc-500">Exibição de cadastros</span><button type="button" onClick={()=>setCompactCards(value=>!value)} aria-pressed={compactCards} className="min-h-10 rounded-xl border border-zinc-800 bg-zinc-900/40 px-3 text-[11px] font-bold text-zinc-300">{compactCards?"Ver indicadores em cada card":"Compactar cards"}</button></div>
     <p aria-live="polite" className="px-1 text-[10px] text-zinc-500">{filtered.length} cliente{filtered.length === 1 ? '' : 's'} encontrado{filtered.length === 1 ? '' : 's'} · {renderedCustomers.length} exibido{renderedCustomers.length === 1 ? '' : 's'}</p>

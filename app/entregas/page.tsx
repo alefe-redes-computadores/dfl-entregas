@@ -7,7 +7,7 @@ import {GlobalSearchTrigger} from '@/components/layout/GlobalSearchTrigger';
 import {DeliveryOriginBadge} from '@/components/deliveries/DeliveryOriginBadge';
 import {deliveryChannel} from '@/lib/delivery-presentation';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { datedOperationKey, datedOperationHref } from '@/lib/operation/dated-operation-navigation';
@@ -155,8 +155,8 @@ export default function DeliveriesPage() {
   const customerById = useMemo(() => new Map(customers.map((customer) => [customer.id, customer])), [customers]);
   const normalizedQuery = useMemo(() => normalize(query.trim()), [query]);
 
-  const rows = useMemo(
-    () =>
+  const selectRows = useCallback(
+    ({status,origin,fulfillment}:{status:StatusFilter;origin:OriginFilter;fulfillment:FulfillmentFilter}) =>
       dayDeliveries
         // Filtrar critérios baratos antes de criar texto de busca, resolver cliente e rota.
         // Os casos "incompletas" ainda usam a validação completa abaixo.
@@ -204,12 +204,11 @@ export default function DeliveriesPage() {
         .filter(({ incomplete, haystack }) =>
           (status !== 'incompletas' || incomplete) &&
           (!normalizedQuery || haystack.includes(normalizedQuery)),
-        )
-        .sort(
-          (a, b) => allDatesForCustomer ? b.sortAt - a.sortAt : a.sortAt - b.sortAt,
         ),
-    [allDatesForCustomer, customerById, dayDeliveries, fulfillment, origin, normalizedQuery, paymentPending, routeById, status],
+    [customerById, dayDeliveries, normalizedQuery, paymentPending, routeById],
   );
+  const rows=useMemo(()=>selectRows({status,origin,fulfillment}).sort((a,b)=>allDatesForCustomer?b.sortAt-a.sortAt:a.sortAt-b.sortAt),[selectRows,status,origin,fulfillment,allDatesForCustomer]);
+  const draftPreview=useMemo(()=>!filterDraft.open?null:filterDraft.dirty?selectRows(filterDraft.value).length:rows.length,[filterDraft.open,filterDraft.dirty,filterDraft.value,selectRows,rows.length]);
 
   const renderedRows = useMemo(() => rows.slice(0, progressiveCount(rows.length, visibleLimit)), [rows, visibleLimit]);
 
@@ -402,7 +401,7 @@ export default function DeliveriesPage() {
         </div>
 
         {advancedFiltersOpen && (
-          <FilterSheet title="Filtrar pedidos" onClose={filterDraft.cancel}>
+          <FilterSheet title="Filtrar pedidos" onClose={filterDraft.cancel} preview={draftPreview===null?null:draftPreview+' pedido(s)'}>
             <div className="grid grid-cols-2 gap-2">
               <button
                 onClick={() =>

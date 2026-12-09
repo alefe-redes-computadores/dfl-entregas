@@ -7,7 +7,7 @@ import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 
 import { ProfileAvatar } from '@/components/customers/ProfileAvatar';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Bike, ChevronRight, Search, UserCheck, UsersRound, Wallet, UserRound } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -40,11 +40,11 @@ export default function MotoboysPage() {
   const items = useMemo(() => buildMotoboyOverview(motoboys, routes, deliveries), [motoboys, routes, deliveries]);
   const activeCount = useMemo(() => motoboys.reduce((n, item) => n + Number(item.active), 0), [motoboys]);
   const normalizedQuery = useMemo(() => normalizeName(query), [query]);
-  const filtered = useMemo(() => items
+  const selectDrivers=useCallback((filter:Filter)=>items
     .filter(({motoboy}) => (filter === 'todos' || (filter === 'ativos' && motoboy.active) || (filter === 'inativos' && !motoboy.active))
-      && (!normalizedQuery || normalizeName(motoboy.name).includes(normalizedQuery)))
-    .sort((a, b) => a.motoboy.name.localeCompare(b.motoboy.name, 'pt-BR')),
-  [filter, items, normalizedQuery]);
+      && (!normalizedQuery || normalizeName(motoboy.name).includes(normalizedQuery))),[items,normalizedQuery]);
+  const filtered=useMemo(()=>selectDrivers(filter).sort((a,b)=>a.motoboy.name.localeCompare(b.motoboy.name,'pt-BR')),[selectDrivers,filter]);
+  const draftPreview=useMemo(()=>!filterDraft.open?null:filterDraft.dirty?selectDrivers(filterDraft.value.filter).length:filtered.length,[filterDraft.open,filterDraft.dirty,filterDraft.value.filter,selectDrivers,filtered.length]);
 
   return <div className="dfl-page">
     <PageHeader title="Equipe de motoboys" action={isOwner?<CreateAction label="Novo motoboy" href="/motoboys/novo" kind="bike"/>:undefined} subtitle="Histórico, regras e acertos" to="/loja" />
@@ -58,7 +58,7 @@ export default function MotoboysPage() {
       <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar entregador" aria-label="Buscar entregador" className="dfl-search pl-11 pr-4 focus:border-emerald-500/50" />
     </div>
     <div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-zinc-400">{filter==='ativos'?'Ativos':filter==='inativos'?'Inativos':'Todos'}</span><FilterTrigger count={Number(filter!=='ativos')} onClick={filterDraft.begin}/></div>
-    {filterOpen&&<FilterSheet title="Filtrar motoboys" onClose={filterDraft.cancel}><div className="grid grid-cols-3 gap-2" role="group" aria-label="Filtrar motoboys">
+    {filterOpen&&<FilterSheet title="Filtrar motoboys" onClose={filterDraft.cancel} preview={draftPreview===null?null:draftPreview+' entregador(es)'}><div className="grid grid-cols-3 gap-2" role="group" aria-label="Filtrar motoboys">
       {([['ativos', 'Ativos'], ['inativos', 'Inativos'], ['todos', 'Todos']] as const).map(([value, label]) =>
         <button key={value} type="button" aria-pressed={filterDraft.value.filter === value} onClick={() => filterDraft.patch({filter:value})} className={`rounded-xl py-2.5 text-xs font-bold ${filterDraft.value.filter === value ? 'bg-zinc-100 text-zinc-950' : 'border border-zinc-800 bg-zinc-900/50 text-zinc-400'}`}>{label}</button>)}
     </div><div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>filterDraft.patch({filter:'ativos'})} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">Limpar</button><button type="button" onClick={()=>filterDraft.apply(next=>setFilter(next.filter))} className="min-h-11 rounded-xl bg-amber-400 text-xs font-black text-zinc-950">Aplicar</button></div></FilterSheet>}

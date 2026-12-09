@@ -260,6 +260,8 @@ try{
   const filters=page.getByRole('region',{name:'Filtros do estoque'});
   await filters.waitFor();
   await filters.getByRole('button',{name:/Zerado/}).click();
+  await filters.getByRole('status').getByText('1 produto(s)',{exact:true}).waitFor();
+  await page.screenshot({path:path.join(artifacts,'gold-filter-preview-'+width+'.png')});
   await page.keyboard.press('Escape');
   await filters.waitFor({state:'hidden'});
   assert.equal(await page.getByText(/Filtro ativo: Zerado · 1 produto/).count(),0,'cancel does not commit the stock draft');

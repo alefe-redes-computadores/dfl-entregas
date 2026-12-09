@@ -3,7 +3,7 @@ import {useFilterDraft} from '@/hooks/useFilterDraft';
 import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
 import { PageHeader } from '@/components/layout/PageHeader';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Bike,
@@ -155,14 +155,8 @@ export default function ExpensesPage() {
     return expenses.filter((item) => monthKey(new Date(item.occurred_at)) === selectedMonth);
   }, [expenses, month]);
 
-  const filtered = useMemo(() => {
+  const selectExpenses=useCallback(({type,source,motoboyFilter}:typeof filterDraft.value) => {
     const term = query.trim().toLocaleLowerCase('pt-BR');
-
-    const sortedByDate = new WeakMap<OperationalExpense, number>();
-    const timestamp = (item: OperationalExpense) => {
-      if (!sortedByDate.has(item)) sortedByDate.set(item, new Date(item.occurred_at).getTime());
-      return sortedByDate.get(item) || 0;
-    };
     return monthly
       .filter((item) => type === 'todas' || item.type === type)
       .filter(
@@ -183,9 +177,17 @@ export default function ExpensesPage() {
           .join(' ')
           .toLocaleLowerCase('pt-BR')
           .includes(term);
-      })
-      .sort((a, b) => timestamp(b) - timestamp(a));
-  }, [monthly, motoboyFilter, query, source, type]);
+      });
+  }, [monthly, query]);
+  const filtered=useMemo(()=>{
+    const sortedByDate = new WeakMap<OperationalExpense, number>();
+    const timestamp = (item: OperationalExpense) => {
+      if (!sortedByDate.has(item)) sortedByDate.set(item, new Date(item.occurred_at).getTime());
+      return sortedByDate.get(item) || 0;
+    };
+    return selectExpenses({type,source,motoboyFilter}).sort((a,b)=>timestamp(b)-timestamp(a));
+  },[selectExpenses,type,source,motoboyFilter]);
+  const draftPreview=useMemo(()=>!filterDraft.open?null:filterDraft.dirty?selectExpenses(filterDraft.value).length:filtered.length,[filterDraft.open,filterDraft.dirty,filterDraft.value,selectExpenses,filtered.length]);
 
   const grouped = useMemo(
     () =>
@@ -500,7 +502,7 @@ export default function ExpensesPage() {
         {(type !== 'todas' || source !== 'todas' || motoboyFilter !== 'todos') && <button type="button" onClick={() => {setType('todas');setSource('todas');setMotoboyFilter('todos')}} className="h-11 rounded-[14px] px-3 text-[10px] font-black text-zinc-600">Limpar</button>}
       </div>
 
-      {filtersOpen && <FilterSheet title="Filtrar despesas" onClose={filterDraft.cancel}>
+      {filtersOpen && <FilterSheet title="Filtrar despesas" onClose={filterDraft.cancel} preview={draftPreview===null?null:draftPreview+' despesa(s)'}>
           <ExpenseFilter label="Categoria" value={filterDraft.value.type} setValue={value=>filterDraft.patch({type:value as OperationalExpenseType|'todas'})} options={[['todas','Todas'],...(Object.keys(META) as OperationalExpenseType[]).map(key=>[key,META[key].label] as [string,string])]} />
           <ExpenseFilter label="Origem" value={filterDraft.value.source} setValue={value=>filterDraft.patch({source:value as SourceFilter})} options={[['todas','Todas as origens'],['manual','Manuais'],['motoboy_settlement','Acertos']]} />
           <ExpenseFilter label="Motoboy" value={filterDraft.value.motoboyFilter} setValue={value=>filterDraft.patch({motoboyFilter:value})} options={[['todos','Todos'],...motoboys.map(item=>[item.id,item.name] as [string,string])]} />
