@@ -22,7 +22,7 @@ const patch=(p,s)=>fs.writeFileSync(path.join(app,p),s);
  if(a<0||b<0)throw Error('LH transport fixture anchor');
  patch(p,src.slice(0,a)+`export async function readOwnerDiagnostic(uid:string,path:string){
  const now=new Date().toISOString();
- if(path.endsWith('scope=health')){sessionStorage.setItem('lh:health-reads',String(Number(sessionStorage.getItem('lh:health-reads')||0)+1));return {ok:true,scope:'reverse_queue_only',checkedAt:now,reverseOutbox:{pending:2,processing:1,failed:2,dead_letter:0}};}
+ if(path.endsWith('scope=health')){sessionStorage.setItem('lh:health-reads',String(Number(sessionStorage.getItem('lh:health-reads')||0)+1));const queue={ok:true,scope:'reverse_queue_only',checkedAt:now,reverseOutbox:{pending:2,processing:1,failed:2,dead_letter:0}};if(sessionStorage.getItem('lh:shared')!=='1')return queue;const at=Date.parse(now),unknown={state:'unknown',observedAt:null,validUntil:null,failures:0,successes:0,incidentOpen:false,confirmation:'none'},good={state:'operational',observedAt:at,validUntil:at+600000,failures:0,successes:1,incidentOpen:false,confirmation:'none'};return {...queue,sharedHealth:{status:'ok',receipt:{ok:true,contract:'dfl.live-health.read',version:1,source:'dfl-site-materialized',checkedAt:at,snapshot:{contract:'dfl.live-health',version:1,services:{server:good,orders:unknown,whatsapp:good,database:unknown,workers:good,sync:unknown,backups:good}},history:[{scope:'whatsapp',kind:'recovered',at}]}}};}
  if(path.endsWith('deliveryId=dfl-123456789012-lh')){
  const row={eventType:'order.created',state:'sent',fingerprint:'aaaaaaaaaaaaaaaa',createdAt:now,sentAt:now,providerAccepted:true,failureCode:null};
  return {ok:true,scope:'order_audit_only',deliveryId:'dfl-123456789012-lh',providerAudit:{status:'ok',checkedAt:now,sampleLimited:false,customerDeliveryVerified:false,records:[row,{...row,eventType:'order.production',fingerprint:'bbbbbbbbbbbbbbbb',providerAccepted:false},{...row,eventType:'order.ready',fingerprint:'cccccccccccccccc',state:'pending',providerAccepted:false,sentAt:null},{...row,eventType:'order.cancelled',fingerprint:'dddddddddddddddd',state:'suppressed',providerAccepted:false,sentAt:null}]}};
@@ -987,6 +987,14 @@ try{
     await healthPage.getByRole('button',{name:'Consultar evidências',exact:true}).click();
     assert.equal(await healthPage.evaluate(()=>Number(sessionStorage.getItem('lh:health-reads'))),1,'shared TTL prevents duplicate reads');
     await healthPage.screenshot({path:path.join(artifacts,'lh-health-queue-'+width+'.png'),fullPage:true});
+    await healthPage.evaluate(()=>sessionStorage.setItem('lh:shared','1'));
+    await healthPage.reload({waitUntil:'domcontentloaded',timeout:120000});
+    await healthPage.getByRole('button',{name:'Consultar evidências',exact:true}).click();
+    await healthPage.getByText('Conectada',{exact:true}).waitFor();
+    assert.equal(await healthPage.getByRole('region',{name:'Dimensões independentes'}).getByText('Não aferido',{exact:true}).count(),3);
+    await healthPage.locator('summary').filter({hasText:'Histórico compartilhado · Site'}).click();
+    await healthPage.getByText('Recuperação registrada',{exact:false}).waitFor();
+    await healthPage.screenshot({path:path.join(artifacts,'lh-health-shared-'+width+'.png'),fullPage:true});
     await healthPage.goto(base+'/entregas/details?id=dfl-123456789012-lh',{waitUntil:'domcontentloaded',timeout:120000});
     await healthPage.getByRole('button',{name:/Histórico de comunicação/}).click();
     await healthPage.getByRole('button',{name:'Consultar histórico',exact:true}).click();

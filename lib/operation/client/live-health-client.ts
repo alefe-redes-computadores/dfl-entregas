@@ -4,7 +4,7 @@ import {Capacitor} from '@capacitor/core';
 import {auth} from '@/lib/firebase';
 import {isSuperadminUid} from '@/lib/access/roles';
 import {useAppStore} from '@/store/useAppStore';
-import {createHealthReader,EMPTY_HEALTH,HEALTH_TTL_MS,projectHealth,queueEvidence,healthSummary} from '@/lib/operation/live-health';
+import {createHealthReader,EMPTY_HEALTH,HEALTH_TTL_MS,combinedHealthRows,siteHealthEvidence,healthSummary} from '@/lib/operation/live-health';
 let sessionEpoch=0;
 export function ownerDiagnosticSession(uid:string|undefined){return uid&&isSuperadminUid(uid)&&auth.currentUser?.uid===uid&&useAppStore.getState().user?.uid===uid?sessionEpoch:null;}
 const origin=(process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim()||'https://dfl-entregas.vercel.app').replace(/\/+$/,'');
@@ -26,7 +26,7 @@ type Reader=ReturnType<typeof createHealthReader>;
 let current:{uid:string;reader:Reader}|null=null;
 const empty=()=>EMPTY_HEALTH,noop=()=>()=>{};
 function readerFor(uid:string):Reader{
- if(current?.uid!==uid)current={uid,reader:createHealthReader(()=>readOwnerDiagnostic(uid,'/api/integration/messaging-diagnostics?scope=health'))};
+ if(current?.uid!==uid)current={uid,reader:createHealthReader(()=>readOwnerDiagnostic(uid,'/api/integration/messaging-diagnostics?scope=health'),Date.now,true)};
  return current.reader;
 }
 /** Import only the already-read, sanitized queue counts from the existing admin diagnostic. */
@@ -41,7 +41,7 @@ function attach(reader:Reader){
  if(!entry){
   const update=()=>{reader.setOffline(navigator.onLine===false);reader.tick();};
   let timer:number|undefined;
-  const schedule=()=>{window.clearTimeout(timer);const q=reader.getSnapshot().queue;if(q){const delay=q.observedAt+HEALTH_TTL_MS-Date.now();if(delay>0)timer=window.setTimeout(()=>reader.tick(),delay+10);}};
+  const schedule=()=>{window.clearTimeout(timer);const s=reader.getSnapshot(),now=Date.now(),times=[...(s.queue?[s.queue.observedAt+HEALTH_TTL_MS]:[]),...siteHealthEvidence(s.shared).map(e=>e.validUntil),...(s.shared?[s.shared.checkedAt+HEALTH_TTL_MS]:[])].filter(t=>t>now);if(times.length)timer=window.setTimeout(()=>reader.tick(),Math.min(...times)-now+10);};
   const unsubscribe=reader.subscribe(schedule);
   window.addEventListener('online',update);window.addEventListener('offline',update);window.addEventListener('focus',update);document.addEventListener('visibilitychange',update);
   entry={count:0,dispose:()=>{unsubscribe();window.clearTimeout(timer);window.removeEventListener('online',update);window.removeEventListener('offline',update);window.removeEventListener('focus',update);document.removeEventListener('visibilitychange',update);}};
@@ -56,6 +56,6 @@ export function useLiveHealth(){
  const uid=useAppStore(s=>s.user?.uid),reader=uid&&isSuperadminUid(uid)&&typeof window!=='undefined'?readerFor(uid):null;
  const state=useSyncExternalStore(reader?.subscribe||noop,reader?.getSnapshot||empty,empty);
  useEffect(()=>reader?attach(reader):undefined,[reader]);
- const rows=projectHealth(queueEvidence(state.queue),state.now||Date.now(),state.offline,state.error);
- return {state,rows,summary:healthSummary(rows,state.offline,state.error),history:reader?.getHistory()||[],refresh:()=>reader?.refresh()};
+ const rows=combinedHealthRows(state,state.now||Date.now());
+ return {state,rows,summary:healthSummary(rows,state.offline,state.error&&state.sharedStatus!=='ok'),history:reader?.getHistory()||[],refresh:()=>reader?.refresh()};
 }

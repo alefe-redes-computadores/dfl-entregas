@@ -7,6 +7,7 @@ import { reverseOutboxStats, recentReverseOutboxIssues } from '@/lib/integration
 import { planManualMessage, type ManualDeliveryRecord, type ManualRouteRecord } from '@/lib/integration/manualMessagingPolicy';
 import { readManualProviderAudit } from '@/lib/integration/server/r75MessagingAudit';
 import { r75AuditUnavailable, type R75AuditView } from '@/lib/integration/messagingAuditPolicyR75';
+import { readSharedLiveHealth } from '@/lib/integration/server/liveHealthRead';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -62,8 +63,8 @@ export async function GET(req: NextRequest) {
     const scope=req.nextUrl.searchParams.get('scope');
     if(scope==='health'){
       if(rawId)return answer(req,{ok:false,error:'INVALID_SCOPE'},400);
-      const reverseOutbox=await reverseOutboxStats();
-      return answer(req,{ok:true,scope:'reverse_queue_only',checkedAt:new Date().toISOString(),reverseOutbox});
+      const [queue,sharedHealth]=await Promise.all([reverseOutboxStats().then(reverseOutbox=>({reverseOutbox,checkedAt:new Date().toISOString()})).catch(()=>({reverseOutbox:null,checkedAt:null})),readSharedLiveHealth()]);
+      return answer(req,{ok:true,scope:'reverse_queue_only',...queue,sharedHealth});
     }
     if(scope==='order'&&!rawId)return answer(req,{ok:false,error:'INVALID_DELIVERY_ID'},400);
     const reverse = reverseRelayConfig();

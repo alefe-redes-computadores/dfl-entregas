@@ -85,6 +85,35 @@ const h=load('lib/operation/live-health.ts'),m=load('lib/operation/message-histo
  assert.equal(m.parseRelayHistory({...relay,events:[{...trace,occurredAt:'2026-12-09T12:00:00'}]},relayId,siteId).rows[0].at,null);
  assert.equal(m.parseRelayHistory({...relay,events:[{...trace,eventType:'constructor'}]},relayId,siteId).rows[0].event,'Evento logístico');
  console.log('LH R2 relay: dual identity, deduplication, conflict and separate chronology PASS');
+
+ // Shared Site v1: synthetic receipt, strict schema, independent freshness and scope.
+ const evidenceAt=now-1000,unknown={state:'unknown',observedAt:null,validUntil:null,failures:0,successes:0,incidentOpen:false,confirmation:'none'};
+ const good={state:'operational',observedAt:evidenceAt,validUntil:evidenceAt+600000,failures:0,successes:1,incidentOpen:false,confirmation:'none'};
+ const siteReceipt={ok:true,contract:'dfl.live-health.read',version:1,source:'dfl-site-materialized',checkedAt:now,snapshot:{contract:'dfl.live-health',version:1,services:{server:good,orders:unknown,whatsapp:good,database:unknown,workers:good,sync:good,backups:good}},history:[{scope:'whatsapp',kind:'opened',at:evidenceAt},{scope:'whatsapp',kind:'opened',at:evidenceAt},{scope:'whatsapp',kind:'recovered',at:now}]};
+ const parsedSite=h.parseSiteReceipt(siteReceipt,now);assert(parsedSite);assert.equal(parsedSite.history.length,2);
+ assert.equal(h.parseSiteReceipt({...siteReceipt,version:2},now),null);
+ assert.equal(h.parseSiteReceipt({...siteReceipt,secret:'synthetic'},now),null);
+ assert.equal(h.parseSiteReceipt({...siteReceipt,checkedAt:now-120000},now),null);
+ const siteRows=h.projectHealth(h.siteHealthEvidence(parsedSite),now);
+ assert.equal(siteRows.find(r=>r.id==='session').state,'operational');
+ assert.equal(siteRows.find(r=>r.id==='whatsapp').state,'unknown');
+ assert.equal(siteRows.find(r=>r.id==='integration').state,'unknown');
+ assert.equal(siteRows.find(r=>r.id==='orders').state,'unknown');
+ assert.equal(h.projectHealth(h.siteHealthEvidence(parsedSite),now+120000).find(r=>r.id==='session').state,'stale');
+ const bad={...good,state:'unavailable',incidentOpen:false};assert.equal(h.parseSiteReceipt({...siteReceipt,snapshot:{...siteReceipt.snapshot,services:{...siteReceipt.snapshot.services,server:bad}}},now),null);
+ const checking={...good,state:'checking',failures:1,successes:0};
+ const check=h.parseSiteReceipt({...siteReceipt,snapshot:{...siteReceipt.snapshot,services:{...siteReceipt.snapshot.services,whatsapp:checking}}},now);
+ assert.equal(h.projectHealth(h.siteHealthEvidence(check),now).find(r=>r.id==='session').state,'checking');
+ let siteCalls=0,sharedFail=false;
+ const combined=h.createHealthReader(async()=>{siteCalls++;if(sharedFail)throw Error('transport');return {...raw(),sharedHealth:{status:'ok',receipt:siteReceipt}};},()=>now,true);
+ await combined.refresh();await combined.refresh();assert.equal(siteCalls,1);
+ assert.equal(h.combinedHealthRows(combined.getSnapshot(),now).find(r=>r.id==='session').state,'operational');
+ now+=120000;sharedFail=true;await combined.refresh();
+ assert.equal(h.combinedHealthRows(combined.getSnapshot(),now).find(r=>r.id==='session').state,'unknown');
+ await combined.refresh();assert.equal(siteCalls,2);
+ const remoteOnly=h.createHealthReader(async()=>({ok:true,scope:'reverse_queue_only',checkedAt:null,reverseOutbox:null,sharedHealth:{status:'ok',receipt:{...siteReceipt,checkedAt:now}}}),()=>now,true);
+ await remoteOnly.refresh();assert.equal(h.combinedHealthRows(remoteOnly.getSnapshot(),now).find(r=>r.id==='session').state,'operational');assert.equal(h.combinedHealthRows(remoteOnly.getSnapshot(),now).find(r=>r.id==='integration').state,'unknown');
+ console.log('LH cross-app: strict receipt, independent scope/expiry, failure, cache and history PASS');
  console.log('LH: independent evidence, TTL, single-flight, backoff, offline, incident observation and receipt semantics PASS (synthetic)');
 })().catch(e=>{console.error(e);process.exitCode=1;});
 
@@ -97,3 +126,19 @@ const diagnostic=fs.readFileSync('app/mais/diagnostico/page.tsx','utf8');
 assert(!diagnostic.includes('ComboV3CertificationPanel')&&!diagnostic.includes('ComboV3DispatchSimulationPanel'));
 const monitor=fs.readFileSync('components/reports/ReportMaintenanceCard.tsx','utf8');
 assert(monitor.includes("Capacitor.isNativePlatform()?SERVER_ORIGIN:''")&&monitor.includes('!!state?.lastReportsAt'));
+
+;(async()=>{
+ const source=fs.readFileSync('lib/integration/server/liveHealthRead.ts','utf8'),compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ const mod={exports:{}};const synthetic='a'.repeat(64),now=Date.now(),unknown={state:'unknown',observedAt:null,validUntil:null,failures:0,successes:0,incidentOpen:false,confirmation:'none'};
+ const receipt={ok:true,contract:'dfl.live-health.read',version:1,source:'dfl-site-materialized',checkedAt:now,snapshot:{contract:'dfl.live-health',version:1,services:Object.fromEntries(h.SITE_SCOPES.map(s=>[s,unknown]))},history:[]};
+ let calls=0;
+ const mock=async(url,init)=>{calls++;assert.equal(url,'https://dafamilialanches.com.br/api/internal/live-health/read');assert.equal(init.method,'GET');assert.equal(init.headers.authorization,'Bearer '+synthetic);assert.equal(init.redirect,'error');assert.equal(init.cache,'no-store');assert.equal(init.credentials,'omit');return new Response(JSON.stringify(receipt),{headers:{'content-type':'application/json'}});};
+ const loadServer=(secret,fetcher)=>{const m={exports:{}};new Function('module','exports','require','process','fetch',compiled)(m,m.exports,k=>k==='server-only'?{}:k==='../../operation/live-health'?h:assert.fail(k),{env:{DFL_LIVE_HEALTH_ENTREGAS_READ_SECRET:secret}},fetcher);return m.exports;};
+ assert.equal((await loadServer('',mock).readSharedLiveHealth()).status,'not_configured');assert.equal(calls,0);
+ const reader=loadServer(synthetic,mock);const a=await Promise.all([reader.readSharedLiveHealth(),reader.readSharedLiveHealth()]);assert(a.every(x=>x.status==='ok'));await reader.readSharedLiveHealth();assert.equal(calls,1);
+ for(const resp of [()=>new Response('',{status:401}),()=>new Response('',{status:503}),()=>new Response('x'.repeat(33000),{headers:{'content-type':'application/json'}}),()=>new Response(JSON.stringify({...receipt,version:99}),{headers:{'content-type':'application/json'}})])assert.equal((await loadServer(synthetic,async()=>resp()).readSharedLiveHealth()).status,'unavailable');
+ assert.equal((await loadServer(synthetic,async()=>{throw Error('synthetic timeout')}).readSharedLiveHealth()).status,'unavailable');
+ const api=fs.readFileSync('app/api/integration/messaging-diagnostics/route.ts','utf8');assert(api.indexOf('verifyIdToken')<api.indexOf('readSharedLiveHealth()]'));assert(api.includes("if(scope==='health')")&&api.includes('reverseOutbox:null'));
+ for(const file of ['lib/operation/live-health.ts','lib/operation/client/live-health-client.ts','components/operation/LiveHealth.tsx'])assert(!fs.readFileSync(file,'utf8').includes('DFL_LIVE_HEALTH_ENTREGAS_READ_SECRET'));
+ console.log('LH cross-app transport: synthetic credentials, no redirect, bounded response, cache, failures and owner boundary PASS');
+})().catch(e=>{console.error(e);process.exitCode=1;});
