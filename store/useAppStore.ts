@@ -1096,7 +1096,7 @@ export const useAppStore = create<AppState>()(
               0,
             ),
             collections: syncCollections,
-          });
+          },syncOwnerUid??null);
         } catch (error) {
           // Resultado atrasado de outra conta não contamina a sessão atual.
           if (!syncOwnerStillCurrent(syncOwnerUid, get().user?.uid)) {
@@ -1113,7 +1113,7 @@ export const useAppStore = create<AppState>()(
             totalDocuments: 0,
             collections: {},
             message: error instanceof Error ? error.message : 'Falha desconhecida',
-          });
+          },syncOwnerUid??null);
           void notifySyncFailure(
             get().storeSettings.notificationPreferences,
           );

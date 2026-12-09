@@ -357,10 +357,10 @@ export function OperationalCommandCenterView({routes,deliveries,projection,alert
               </span>
 
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[11px] font-black text-zinc-200">
+                <p data-dfl-action-title className="break-words text-[11px] font-black leading-snug text-zinc-200">
                   {item.label}
                 </p>
-                <p className="mt-0.5 line-clamp-2 break-words text-[10px] leading-relaxed text-zinc-400">
+                <p className="mt-0.5 break-words text-[10px] leading-relaxed text-zinc-400">
                   {item.description}
                 </p>
               </div>

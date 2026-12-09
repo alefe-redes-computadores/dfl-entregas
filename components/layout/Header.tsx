@@ -70,22 +70,23 @@ export function Header() {
   const [alertsOpen,setAlertsOpen]=useState(false);
   useEffect(()=>{setAlertsOpen(false);setIsProfileOpen(false);},[pathname,user?.uid]);
   useEffect(()=>{if(!isSuperadminUid(user?.uid)||focusedForm)return;const open=()=>{setIsProfileOpen(false);setAssistantOpen(false);setAlertsOpen(true);};window.addEventListener('dfl:open-operational-alerts',open);return()=>window.removeEventListener('dfl:open-operational-alerts',open);},[user?.uid,focusedForm]);
-  const [lastUpdate, setLastUpdate] = useState<string | undefined>();
+  const syncOwner=user?.uid??null;
+  const [lastUpdate, setLastUpdate] = useState<{owner:string|null;finishedAt?:string}>({owner:null});
   const [online, setOnline] = useState(true);
   const [, setClock] = useState(0);
-  const syncView=syncPresentation({online,syncing:isSyncing,failed:syncError,lastSuccess:lastUpdate,now:Date.now()});
+  const syncView=syncPresentation({online,syncing:isSyncing,failed:syncError,lastSuccess:lastUpdate.owner===syncOwner?lastUpdate.finishedAt:undefined,now:Date.now()});
 
   useEffect(() => {
     setGreeting(getGreeting());
-    setLastUpdate(latestSuccessfulSyncDiagnostic()?.finishedAt);
     setOnline(typeof navigator === 'undefined' ? true : navigator.onLine);
   }, []);
 
   useEffect(() => {
-    const update = (event: Event) => {
-      const diagnostic = (event as CustomEvent<{ finishedAt?: string; status?: string }>).detail;
-      if (diagnostic?.status === 'success') setLastUpdate(diagnostic.finishedAt);
+    const update = () => {
+      if((useAppStore.getState().user?.uid??null)!==syncOwner)return;
+      setLastUpdate({owner:syncOwner,finishedAt:latestSuccessfulSyncDiagnostic(syncOwner)?.finishedAt});
     };
+    update();
     let timer = 0;
     const tick = () => {
       timer = window.setTimeout(() => {
@@ -97,7 +98,7 @@ export function Header() {
     tick();
     window.addEventListener(SYNC_DIAGNOSTIC_EVENT, update);
     return () => { window.clearTimeout(timer); window.removeEventListener(SYNC_DIAGNOSTIC_EVENT, update); };
-  }, []);
+  }, [syncOwner]);
 
   const refreshNow = useCallback(async (showFeedback = true) => {
     // Não iniciar leituras antes da autenticação e hidratação local.
@@ -118,8 +119,8 @@ export function Header() {
     refreshInFlightRef.current = true;
     lastForegroundSyncRef.current = Date.now();
     const toastId = showFeedback ? toast.loading('Buscando pedidos novos...', { id: 'operation-sync' }) : undefined;
-    const previousDiagnosticId = latestSyncDiagnostic()?.id;
     const ownerUid = snapshot.user.uid;
+    const previousDiagnosticId = latestSyncDiagnostic(ownerUid)?.id;
     const sameSession=()=>useAppStore.getState().user===snapshot.user;
     try {
       await initData();
@@ -128,7 +129,7 @@ export function Header() {
       // Resposta de outra sessão, execução ignorada ou tentativa sem registro
       // não pode produzir o falso feedback de sincronização concluída.
       if (!sameSession()||current.user?.uid!==ownerUid){if(toastId!==undefined)toast.dismiss(toastId);return;}
-      const latest = latestSyncDiagnostic();
+      const latest = latestSyncDiagnostic(ownerUid);
       const completed = Boolean(latest && latest.id !== previousDiagnosticId);
       const failed = current.syncError || latest?.status === 'error';
       if (showFeedback && toastId !== undefined) {
@@ -151,11 +152,12 @@ export function Header() {
       // Proteção histórica: o mesmo evento pode chegar pelo WebView e pelo PWA.
       if (Date.now() - lastForegroundSyncRef.current < 120_000) return;
       const state = useAppStore.getState();
-      const latest = latestSyncDiagnostic();
+      const ownerUid=state.user?.uid??null;
+      const latest = latestSyncDiagnostic(ownerUid);
       const eligible = shouldRefreshOnForeground({
         nowMs: Date.now(),
         lastAttemptMs: lastForegroundSyncRef.current,
-        lastSuccessfulSyncMs: latestSuccessfulSyncDiagnostic()?.finishedAt,
+        lastSuccessfulSyncMs: latestSuccessfulSyncDiagnostic(ownerUid)?.finishedAt,
         online: navigator.onLine,
         visible: document.visibilityState === 'visible',
         recovering: state.syncError || latest?.status === 'error',

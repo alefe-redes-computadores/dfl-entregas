@@ -12,7 +12,7 @@ check(lifecycle.includes("removeEventListener('keydown',key,true)")&&lifecycle.i
 check(h.includes('enabled:isProfileOpen&&!focusedForm'),'listener so existe durante perfil aberto');
 check(h.includes('max-h-[calc(100dvh-2rem)]')&&h.includes('overflow-y-auto overscroll-contain'),'perfil cabe na tela compacta');
 check(h.includes('role="dialog"')&&h.includes('aria-modal="true"'),'acessibilidade do modal mantida');
-check(h.includes('latestSuccessfulSyncDiagnostic()?.finishedAt')&&h.includes('shouldRefreshOnForeground('),'sync existente preservado');
+check(h.includes('latestSuccessfulSyncDiagnostic(ownerUid)?.finishedAt')&&h.includes('shouldRefreshOnForeground('),'sync existente preservado');
 check(h.includes("window.addEventListener('dfl:app-foreground', refreshOnForeground)")&&h.includes("window.removeEventListener('dfl:app-foreground', refreshOnForeground)"),'eventos de retorno sem vazamento');
 check(h.includes('120_000')&&h.includes('refreshInFlightRef.current'),'cooldown e trava de concorrencia intactos');
 check(!h.includes('setInterval('),'nenhum polling novo');

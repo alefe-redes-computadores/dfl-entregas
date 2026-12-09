@@ -110,7 +110,7 @@ eq(api.observedDemandLevel('normal','high','offline'),'unknown','manual não fin
 eq(api.observedDemandLevel('unknown','high','fresh'),'unknown','manual não finge dados ausentes');
 for(const prohibited of ['fetch(', 'onSnapshot(', 'addDoc(', 'setDoc(', 'runTransaction(', 'sendWhatsApp', 'service_role']) ok(!source.includes(prohibited), 'núcleo sem efeito: '+prohibited);
 const component=fs.readFileSync('components/home/OperationalDemandCard.tsx','utf8');
-for(const required of ['aria-expanded={expanded}', 'latestSuccessfulSyncDiagnostic()', 'latestSyncDiagnostic()', 'readOnlyMarkerNeverUsed']) { if(required==='readOnlyMarkerNeverUsed') continue;ok(component.includes(required), 'UI '+required); }
+for(const required of ['aria-expanded={expanded}', 'latestSuccessfulSyncDiagnostic(ownerUid)', 'latestSyncDiagnostic(ownerUid)', 'readOnlyMarkerNeverUsed']) { if(required==='readOnlyMarkerNeverUsed') continue;ok(component.includes(required), 'UI '+required); }
 for(const prohibited of ['fetch(', 'runTransaction(', 'getDocs(', 'localStorage.setItem', 'sendWhatsApp']) ok(!component.includes(prohibited),'UI sem mutação '+prohibited);
 const home=fs.readFileSync('app/page.tsx','utf8');
 ok(home.includes('<OperationalDemandCard />'), 'Home integrada');

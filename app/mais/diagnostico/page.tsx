@@ -53,7 +53,10 @@ export default function OperationalDiagnosticsPage() {
   const [syncChecking, setSyncChecking] = useState(false);
   const syncClickLockRef = useRef(false);
   const recoveryClickLockRef = useRef(false);
-  const [entries, setEntries] = useState<SyncDiagnostic[]>([]);
+  const ownerUid=user?.uid??null;
+  const [scopedEntries,setScopedEntries]=useState<{owner:string|null;rows:SyncDiagnostic[]}>({owner:null,rows:[]});
+  const entries=useMemo(()=>scopedEntries.owner===ownerUid?scopedEntries.rows:[],[scopedEntries,ownerUid]);
+  const setEntries=(rows:SyncDiagnostic[])=>setScopedEntries({owner:ownerUid,rows});
   const [latencies, setLatencies] = useState<ActionLatencySample[]>([]);
   const [writeReceipts, setWriteReceipts] = useState<WriteReceipt[]>([]);
   const [pendingNotifications, setPendingNotifications] = useState<number | null>(null);
@@ -80,7 +83,6 @@ export default function OperationalDiagnosticsPage() {
   }, [isAdmin, router, user]);
 
   useEffect(() => {
-    setEntries(readSyncDiagnostics());
     setLatencies(readActionLatencies());
     if (!Capacitor.isNativePlatform()) return;
     void LocalNotifications.getPending()
@@ -124,10 +126,11 @@ export default function OperationalDiagnosticsPage() {
 
   // A tela aberta acompanha novos diagnósticos sem polling nem fetch adicional.
   useEffect(() => {
-    const onRecorded = () => setEntries(readSyncDiagnostics());
+    const onRecorded = () => {if((useAppStore.getState().user?.uid??null)===ownerUid)setEntries(readSyncDiagnostics(ownerUid));};
+    onRecorded();
     window.addEventListener(SYNC_DIAGNOSTIC_EVENT, onRecorded);
     return () => window.removeEventListener(SYNC_DIAGNOSTIC_EVENT, onRecorded);
-  }, []);
+  }, [ownerUid]);
 
   const recoveryUrl = Capacitor.isNativePlatform()
     ? `${SERVER_ORIGIN}/api/integration/diagnostics`
@@ -181,7 +184,7 @@ export default function OperationalDiagnosticsPage() {
       await loadRecovery(true);
       if (auth.currentUser?.uid !== currentUser.uid) return;
       await initData();
-      if (auth.currentUser?.uid === currentUser.uid) setEntries(readSyncDiagnostics());
+      if (auth.currentUser===currentUser&&useAppStore.getState().user?.uid===currentUser.uid&&ownerUid===currentUser.uid) setEntries(readSyncDiagnostics(currentUser.uid));
     } catch (error) {
       if (auth.currentUser?.uid !== currentUser.uid) return;
       toast.error('Reprocessamento nao concluido.', { id: 'recovery-event', description: error instanceof Error ? error.message : undefined });
@@ -201,7 +204,7 @@ export default function OperationalDiagnosticsPage() {
   };
 
   const clear = () => {
-    clearSyncDiagnostics();
+    if(!ownerUid||useAppStore.getState().user?.uid!==ownerUid||!clearSyncDiagnostics(ownerUid)){toast.warning('Não foi possível limpar o histórico desta conta.');return;}
     clearActionLatencies();
     setEntries([]);
     setLatencies([]);
@@ -213,13 +216,17 @@ export default function OperationalDiagnosticsPage() {
       toast.info('A sincronização já está em andamento.', { id: 'sync-toast' });
       return;
     }
+    const currentUser=useAppStore.getState().user;
+    if(!currentUser||currentUser.uid!==ownerUid)return;
+    const sameSession=()=>useAppStore.getState().user===currentUser;
     syncClickLockRef.current = true;
     setSyncChecking(true);
-    const before = readSyncDiagnostics()[0]?.id;
+    const before = readSyncDiagnostics(ownerUid)[0]?.id;
     toast.loading('Sincronizando com a nuvem...', { id: 'sync-toast' });
     try {
       await initData();
-      const updated = readSyncDiagnostics();
+      if(!sameSession()){toast.dismiss('sync-toast');return;}
+      const updated = readSyncDiagnostics(ownerUid);
       const last = updated[0];
       setEntries(updated);
       // initData returns early without running when hydration has not completed.
@@ -232,7 +239,8 @@ export default function OperationalDiagnosticsPage() {
         toast.success('Sincronização concluída', { id: 'sync-toast', description: 'Os dados recebidos foram conciliados com a nuvem.' });
       }
     } catch {
-      toast.error('Não foi possível sincronizar', { id: 'sync-toast' });
+      if(sameSession())toast.error('Não foi possível sincronizar', { id: 'sync-toast' });
+      else toast.dismiss('sync-toast');
     } finally {
       setSyncChecking(false);
       syncClickLockRef.current = false;
@@ -299,7 +307,7 @@ export default function OperationalDiagnosticsPage() {
         {localHealth.latestSuccessAt && (
           <p className="mt-2 text-[10px] text-zinc-500">Último sucesso da amostra: {dateTime(localHealth.latestSuccessAt)}.</p>
         )}
-        <p className="mt-2 text-[10px] text-zinc-500">Amostra do histórico local; sem novas consultas à nuvem. Detalhes privados são omitidos ao copiar.</p>
+        <p className="mt-2 text-[10px] text-zinc-500">Amostra da conta atual neste aparelho; sem novas consultas à nuvem. Histórico legado sem conta identificada preservado separadamente. Detalhes privados são omitidos ao copiar.</p>
       </section>
 
       {collectionHotspots.length > 0 && <section aria-label="Ranking local de coleções" className="mt-3 rounded-2xl border border-zinc-800 bg-zinc-900/45 p-3">

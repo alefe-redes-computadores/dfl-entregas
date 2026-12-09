@@ -35,7 +35,7 @@ ok('cooldown legado de 120s segue assegurado',header.includes('120_000') && head
 ok('sem polling no Header',!header.includes('setInterval('));
 ok('reconexao conecta e desconecta os listeners',header.includes("window.addEventListener('online', onNetworkOnline)") && header.includes("window.removeEventListener('online', onNetworkOnline)"));
 ok('estado de rede diferencia falha de sincronizacao',header.includes('Sem conexão · dados locais') && header.includes('Falha na atualização · Tentar novamente'));
-ok('ultimo sucesso preservado em caso de falha',header.includes('latestSuccessfulSyncDiagnostic()?.finishedAt') && diag.includes("item.status === 'success'"));
+ok('ultimo sucesso preservado em caso de falha',header.includes('latestSuccessfulSyncDiagnostic(ownerUid)?.finishedAt') && diag.includes("item.status === 'success'"));
 ok('acao manual independente com guarda offline',header.includes('refreshNow(true)') && header.includes('!navigator.onLine') && header.includes('Buscar pedidos novos'));
 ok('eventos multiplos nao provocam consultas simultaneas',header.includes('lastForegroundSyncRef.current = Date.now()') && header.includes('refreshInFlightRef.current'));
 ok('notificacao site ignora mutacoes locais ainda nao confirmadas',watch.includes('change.doc.metadata?.hasPendingWrites'));

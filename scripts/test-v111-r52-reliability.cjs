@@ -33,6 +33,19 @@ test(diag.syncDiagnosticText([{...valid, collections:null}]).includes('diagnóst
 test(diag.syncDiagnosticText([{...valid, finishedAt:'invalid'}]).includes('nenhum diagnóstico'), 'Export rejects invalid dates');
 const many = Array.from({length:90},(_,index)=>({...valid,id:'id'+index}));
 test(diag.sanitizeSyncDiagnostics(many).length === 30, 'Storage bound to 30 entries');
+const legacyBytes=storage.get('dfl-sync-diagnostics-v1');
+test(diag.latestSuccessfulSyncDiagnostic('account-a')===null,'Legacy history is not silently assigned to a signed-in account');
+test(diag.latestSuccessfulSyncDiagnostic(null)===null,'No session cannot read legacy evidence');
+const {id:_legacyId,...entry}=valid;
+diag.recordSyncDiagnostic(entry,'account-a');
+diag.recordSyncDiagnostic({...entry,status:'error',finishedAt:'2026-10-21T09:01:00.000Z'},'account-a');
+diag.recordSyncDiagnostic({...entry,finishedAt:'2026-10-21T09:02:00.000Z'},'account-b');
+test(diag.readSyncDiagnostics('account-a').length===2&&diag.readSyncDiagnostics('account-b').length===1,'Attempts isolated by account');
+test(diag.latestSyncDiagnostic('account-a').status==='error'&&diag.latestSuccessfulSyncDiagnostic('account-a').finishedAt===entry.finishedAt,'Failure preserves same-account latest success');
+test(diag.latestSuccessfulSyncDiagnostic('account-b').finishedAt==='2026-10-21T09:02:00.000Z','Other account has separate latest success');
+test(!diag.syncDiagnosticText(diag.readSyncDiagnostics('account-a')).includes('account-a'),'Account IDs not included in diagnostic export');
+test(diag.clearSyncDiagnostics('account-a')&&diag.readSyncDiagnostics('account-a').length===0,'Clear is scoped');
+test(diag.readSyncDiagnostics('account-b').length===1&&storage.get('dfl-sync-diagnostics-v1')===legacyBytes,'Clear preserves other account and unowned legacy bytes');
 
 // Simulate asynchronous Android plugin: older notification scheduling finishes
 // *after* a new disabled configuration has arrived.
