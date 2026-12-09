@@ -16,6 +16,8 @@ import { resolveOwnerPhoto, ownerPhotoCandidates } from '@/lib/operation/owner-p
 const GlobalAssistantPalette=dynamic(()=>import('@/components/assistant/GlobalAssistantPalette').then(m=>m.GlobalAssistantPalette),{ssr:false});
 import { latestSyncDiagnostic, latestSuccessfulSyncDiagnostic, SYNC_DIAGNOSTIC_EVENT } from '@/lib/sync-diagnostics';
 import { shouldRefreshOnForeground } from '@/lib/operation/foreground-sync-policy';
+import {GLOBAL_SEARCH_REQUEST,isGlobalSearchSurface} from '@/lib/operation/search-surface';
+import type {AssistantViewState} from '@/components/assistant/GlobalAssistantPalette';
 
 function relativeUpdate(value?: string) {
   if (!value || !Number.isFinite(Date.parse(value))) return 'Ainda não atualizado';
@@ -51,6 +53,24 @@ export function Header() {
   const [greeting, setGreeting] = useState('Boa noite');
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
+  const [assistantInitial,setAssistantInitial]=useState<AssistantViewState>();
+  const searchReturn=useRef<{uid:string;origin:string;destination:string;departed:boolean;state:AssistantViewState}|null>(null);
+  const privacy=useAppStore(s=>s.isPrivacyMode);
+  const searchAllowed=isSuperadminUid(user?.uid)&&isGlobalSearchSurface(pathname);
+  const closeAssistant=()=>{setAssistantOpen(false);setAssistantInitial(undefined);};
+  const rememberSearch=(state:AssistantViewState,href:string)=>{
+    const destination=new URL(href,window.location.origin).pathname;
+    if(user?.uid&&!privacy&&destination!==pathname)searchReturn.current={uid:user.uid,origin:pathname,destination,departed:false,state};
+  };
+  useEffect(()=>{
+    setAssistantOpen(false);setAssistantInitial(undefined);
+    const pending=searchReturn.current;
+    if(!pending)return;
+    if(privacy||pending.uid!==user?.uid){searchReturn.current=null;return;}
+    if(pathname===pending.destination){pending.departed=true;return;}
+    if(pending.departed&&pathname===pending.origin&&searchAllowed){setAssistantInitial(pending.state);setAssistantOpen(true);searchReturn.current=null;return;}
+    if(pathname!==pending.origin)searchReturn.current=null;
+  },[pathname,user?.uid,privacy,searchAllowed]);
   const [alertsOpen,setAlertsOpen]=useState(false);
   useEffect(()=>setAlertsOpen(false),[pathname,user?.uid]);
   useEffect(()=>{if(!isSuperadminUid(user?.uid)||focusedForm)return;const open=()=>{setIsProfileOpen(false);setAssistantOpen(false);setAlertsOpen(true);};window.addEventListener('dfl:open-operational-alerts',open);return()=>window.removeEventListener('dfl:open-operational-alerts',open);},[user?.uid,focusedForm]);
@@ -172,26 +192,23 @@ export function Header() {
     return () => window.removeEventListener('keydown', onEscape);
   }, [isProfileOpen]);
 
-  // Cadastro e edição possuem cabeçalho próprio: impedir saída acidental via busca.
+  // Allowlisted lists only; never stack the search above another modal/editor.
   useEffect(() => {
-    if (focusedForm) {
-      setAssistantOpen(false);
-      setIsProfileOpen(false);
-      return;
-    }
+    if (focusedForm) setIsProfileOpen(false);
+    if (!searchAllowed) return;
+    const open = () => {
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      setIsProfileOpen(false); setAlertsOpen(false); setAssistantInitial(undefined); searchReturn.current=null; setAssistantOpen(true);
+    };
     const onShortcut = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        setIsProfileOpen(false);
-        setAlertsOpen(false);
-        setAssistantOpen(true);
-      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); open(); }
     };
     window.addEventListener('keydown', onShortcut);
-    return () => window.removeEventListener('keydown', onShortcut);
-  }, [focusedForm]);
-
-  if (focusedForm) return <div aria-hidden="true" style={{ height: 'max(var(--dfl-safe-top), var(--dfl-native-statusbar-fallback))' }} />;
+    window.addEventListener(GLOBAL_SEARCH_REQUEST,open);
+    return () => {window.removeEventListener('keydown', onShortcut);window.removeEventListener(GLOBAL_SEARCH_REQUEST,open);};
+  }, [focusedForm,searchAllowed]);
+  const palette=assistantOpen&&searchAllowed&&<GlobalAssistantPalette initialState={assistantInitial} onNavigateState={rememberSearch} onClose={closeAssistant}/>;
+  if (focusedForm) return <><div aria-hidden="true" style={{ height: 'max(var(--dfl-safe-top), var(--dfl-native-statusbar-fallback))' }} />{palette}</>;
 
   const firstName = user?.displayName?.trim().split(/\s+/)[0] || 'Usuário';
 
@@ -258,7 +275,7 @@ export function Header() {
 
           <div className="flex shrink-0 items-center gap-1">
             {isSuperadminUid(user?.uid)&&<OperationalAlertBell open={alertsOpen} onOpen={()=>{setIsProfileOpen(false);setAssistantOpen(false);setAlertsOpen(true);}} onClose={()=>setAlertsOpen(false)}/>}
-            <button type="button" aria-label="Abrir Busca 360" title="Busca 360 · Ctrl+K" onClick={() => { setIsProfileOpen(false); setAlertsOpen(false); setAssistantOpen(true); }} className="grid h-10 w-10 place-items-center rounded-xl border border-amber-500/25 bg-amber-500/[.08] text-amber-300 transition active:scale-95 active:bg-amber-500/15">
+            <button type="button" aria-label="Abrir Busca 360" title="Busca 360 · Ctrl+K" onClick={() => { setIsProfileOpen(false); setAlertsOpen(false); setAssistantInitial(undefined); searchReturn.current=null; setAssistantOpen(true); }} className="grid h-10 w-10 place-items-center rounded-xl border border-amber-500/25 bg-amber-500/[.08] text-amber-300 transition active:scale-95 active:bg-amber-500/15">
               <Search size={18} />
             </button>
             <button
@@ -276,7 +293,7 @@ export function Header() {
         </div>
       </header>
 
-      {assistantOpen && <GlobalAssistantPalette onClose={() => setAssistantOpen(false)} />}
+      {palette}
 
       {/* Modal de Edição / Visualização de Perfil */}
       {isProfileOpen && (

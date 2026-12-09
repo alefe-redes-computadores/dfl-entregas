@@ -11,14 +11,17 @@ import { assistantSessionExamples, parseAssistantTimeIntent, resolveAssistantEnt
 import { ASSISTANT_SHORTCUTS, assistantShortcutByCommand, assistantShortcutById, type AssistantShortcutId } from '@/lib/operation/assistant-shortcuts';
 import { useAssistantShortcuts } from '@/hooks/useAssistantShortcuts';
 
+type AssistantKindFilter='all'|'delivery'|'customer'|'route'|'stock'|'motoboy';
+export type AssistantViewState={query:string;kind:AssistantKindFilter;scroll:number};
 /** R237: Busca 360 global; só monta assinaturas ao abrir. Não grava nem consulta remotamente. */
-export function GlobalAssistantPalette({ onClose }: { onClose: () => void }) {
+export function GlobalAssistantPalette({ onClose,initialState,onNavigateState }: { onClose: () => void;initialState?:AssistantViewState;onNavigateState?:(state:AssistantViewState,href:string)=>void }) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLElement>(null);
-  const [query, setQuery] = useState('');
+  const scrollRef=useRef<HTMLDivElement>(null);
+  const [query, setQuery] = useState(initialState?.query??'');
   const [noResults, setNoResults] = useState(false);
-  const [kindFilter, setKindFilter] = useState<'all'|'delivery'|'customer'|'route'|'stock'|'motoboy'>('all');
+  const [kindFilter, setKindFilter] = useState<AssistantKindFilter>(initialState?.kind??'all');
   const [sessionSeed, setSessionSeed] = useState(0);
   useEffect(() => { setSessionSeed(Math.floor(Math.random() * 100000)); }, []);
   const deferred = useDeferredValue(query.trim());
@@ -43,8 +46,9 @@ export function GlobalAssistantPalette({ onClose }: { onClose: () => void }) {
     const previous = document.body.style.overflow;
     const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     document.body.style.overflow = 'hidden';
-    inputRef.current?.focus();
-    return () => { document.body.style.overflow = previous; if (active?.isConnected) active.focus({preventScroll:true}); };
+    inputRef.current?.focus({preventScroll:true});
+    const frame=requestAnimationFrame(()=>{if(scrollRef.current&&initialState)scrollRef.current.scrollTop=initialState.scroll;});
+    return () => { cancelAnimationFrame(frame); document.body.style.overflow = previous; if (active?.isConnected) active.focus({preventScroll:true}); };
   }, []);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -70,7 +74,7 @@ export function GlobalAssistantPalette({ onClose }: { onClose: () => void }) {
       const known = assistantShortcutByCommand(query.trim());
       if (known) remember(known.id);
     }
-    requestOperationalLeave(()=>{ onClose(); pushDestination(withCurrentOperationalReturnTo(href,true)); });
+    requestOperationalLeave(()=>{ if(!privacy)onNavigateState?.({query,kind:kindFilter,scroll:scrollRef.current?.scrollTop??0},href); onClose(); pushDestination(withCurrentOperationalReturnTo(href,true)); });
   };
   const runShortcut = (id: AssistantShortcutId) => {
     const item = assistantShortcutById(id);
@@ -105,7 +109,7 @@ export function GlobalAssistantPalette({ onClose }: { onClose: () => void }) {
           {query && <button type="button" onClick={() => { setQuery(''); setNoResults(false); inputRef.current?.focus(); }} aria-label="Limpar busca" className="grid h-9 w-9 place-items-center text-zinc-500"><X size={16}/></button>}
           <button type="submit" disabled={!query.trim()} aria-label="Executar busca" className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-amber-400 text-zinc-950 disabled:opacity-40"><ArrowRight size={17}/></button>
         </form>
-        <div className="relative z-10 mt-3 max-h-[min(52dvh,420px)] space-y-2 overflow-y-auto overscroll-contain pr-0.5 sm:max-h-[min(60dvh,520px)]">
+        <div ref={scrollRef} className="relative z-10 mt-3 max-h-[min(52dvh,420px)] space-y-2 overflow-y-auto overscroll-contain pr-0.5 sm:max-h-[min(60dvh,520px)]">
           {!query.trim() ? <>
             {shortcuts.favorites.length > 0 && <div aria-label="Comandos favoritos"><p className="mb-1.5 flex items-center gap-1 text-[10px] font-bold text-amber-300"><Star size={12}/>Favoritos</p><div className="flex flex-wrap gap-1.5">{shortcuts.favorites.map(id => { const item = assistantShortcutById(id); return item ? <button type="button" key={id} onClick={() => runShortcut(id)} className="min-h-10 rounded-xl border border-amber-500/25 bg-amber-500/[.07] px-3 text-xs font-semibold text-amber-100">{item.title}</button> : null; })}</div></div>}
             {shortcuts.recent.length > 0 && <div aria-label="Comandos recentes"><p className="mb-1.5 flex items-center gap-1 text-[10px] font-bold text-zinc-400"><Clock3 size={12}/>Recentes</p><div className="flex flex-wrap gap-1.5">{shortcuts.recent.slice(0, 4).map(id => { const item = assistantShortcutById(id); return item ? <button type="button" key={id} onClick={() => runShortcut(id)} className="min-h-10 rounded-xl border border-zinc-800 bg-zinc-900/70 px-3 text-xs text-zinc-300">{item.title}</button> : null; })}</div></div>}

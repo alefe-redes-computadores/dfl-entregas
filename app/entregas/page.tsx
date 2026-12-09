@@ -3,6 +3,7 @@
 import {useFilterDraft} from '@/hooks/useFilterDraft';
 import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
 import {CreateAction} from '@/components/layout/CreateAction';
+import {GlobalSearchTrigger} from '@/components/layout/GlobalSearchTrigger';
 import {DeliveryOriginBadge} from '@/components/deliveries/DeliveryOriginBadge';
 import {deliveryChannel} from '@/lib/delivery-presentation';
 
@@ -269,7 +270,7 @@ export default function DeliveriesPage() {
             <h1 className="font-heading text-2xl font-bold text-zinc-50">Pedidos</h1>
           </div>
         </div>
-        <CreateAction label="Novo pedido" href="/entregas/nova" tone="amber" kind="order"/>
+        <div className="flex shrink-0 items-center gap-1.5"><GlobalSearchTrigger/><CreateAction label="Novo pedido" href="/entregas/nova" tone="amber" kind="order"/></div>
       </header>
 
       {!allDatesForCustomer && (
