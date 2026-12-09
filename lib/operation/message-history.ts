@@ -32,3 +32,11 @@ export function orderConsent(delivery:{source_system?:string;site_contact_consen
  if(delivery.notify_whatsapp===false||delivery.manual_messaging_opt_in_v1===false)return 'Não autorizado';
  return delivery.notify_whatsapp===true&&delivery.manual_messaging_opt_in_v1===true?'Autorizado no pedido':'Não aferido';
 }
+
+/** Scope matches the existing R75 server policy. Unsupported marketplace/legacy
+ * IDs do not generate an exploratory audit request. */
+export function orderAuditKind(d:{id:string;origin?:string;source_system?:string;external_order_id?:string|null}):'site_relay'|'manual'|'unsupported'{
+ if(d.source_system==='dfl_site'&&d.external_order_id)return 'site_relay';
+ if((d.origin==='loja'||d.origin==='manual')&&(d.source_system===undefined||d.source_system==='manual')&&!d.external_order_id&&/^dfl-[A-Za-z0-9-]{12,120}$/.test(d.id))return 'manual';
+ return 'unsupported';
+}

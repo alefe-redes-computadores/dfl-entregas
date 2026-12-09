@@ -35,8 +35,22 @@ export function r75ValidAuditEnvelope(x: unknown, deliveryId: string): x is {
 }
 export function r75AuditDisposition(row: R75AuditRecord): { title: string; note: string; requiresReview: boolean } {
   if (row.state === 'dead_letter') return { title: 'Retido para revisão', note: 'Sem reenvio automático. Conferir estado real e contato com o cliente.', requiresReview: true };
-  if (row.state === 'sent') return { title: 'Aceito pelo provedor', note: 'Não comprova entrega no celular nem leitura.', requiresReview: false };
+  if (row.state === 'sent' && row.providerAccepted) return { title: 'Aceito pelo provedor', note: 'Não comprova entrega no celular nem leitura.', requiresReview: false };
+  if (row.state === 'sent') return { title: 'Resultado incerto', note: 'Sem evidência de aceite do provedor. Não reenviar.', requiresReview: true };
+  if (row.state === 'suppressed' && !row.providerAccepted) return { title: 'Suprimida', note: 'A fila registrou supressão. Não criar nova mensagem.', requiresReview: false };
   if (row.state === 'pending') return { title: 'Aguardando processamento', note: 'O worker pode tentar novamente dentro do limite; não duplicar.', requiresReview: false };
   if (row.state === 'processing') return { title: 'Processando', note: 'Resultado ainda não confirmado. Não reenviar.', requiresReview: false };
   return { title: 'Exige conferência', note: 'Estado não suficiente para autorizar reenvio. Verifique a auditoria.', requiresReview: true };
+}
+
+/** Validate the already-authorized, sanitized server response before presenting it. */
+export function parseOrderAudit(raw:unknown,deliveryId:string):R75AuditView|null{
+ if(!isObj(raw)||raw.ok!==true||raw.scope!=='order_audit_only'||raw.deliveryId!==deliveryId||!isObj(raw.providerAudit))return null;
+ const a=raw.providerAudit;
+ if(a.customerDeliveryVerified!==false||typeof a.sampleLimited!=='boolean'||!Array.isArray(a.records))return null;
+ if(a.status==='not_applicable'||a.status==='not_configured'||a.status==='unavailable')return a.checkedAt===null&&a.records.length===0?r75AuditUnavailable(a.status):null;
+ if(a.status!=='ok')return null;
+ const envelope={contract:'dfl.messaging.audit.v1',version:1,ok:true,source:'manual',orderId:'entregas:'+deliveryId,eventType:'all',checkedAt:a.checkedAt,records:a.records,sampleLimited:a.sampleLimited,customerDeliveryVerified:false};
+ if(!r75ValidAuditEnvelope(envelope,deliveryId))return null;
+ return {status:'ok',checkedAt:envelope.checkedAt,records:envelope.records,sampleLimited:envelope.sampleLimited,customerDeliveryVerified:false};
 }

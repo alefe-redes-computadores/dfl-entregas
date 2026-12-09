@@ -72,6 +72,7 @@ import { r76KitchenPlan } from '@/lib/integration/r76KitchenPolicy';
 import { isManualMarketplacePickup } from '@/lib/integration/manualPickupPolicy';
 import { detailActionState } from '@/lib/operation/detail-action-state';
 import { deriveDeliveryPaymentState } from '@/lib/delivery-finance';
+import {OrderCommunicationPanel} from '@/components/messaging/OrderCommunicationPanel';
 
 const money = (value = 0) =>
   value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -593,6 +594,7 @@ function DeliveryDetailsContent() {
           </p>
         </section>
       )}
+      {isTrackingOwner&&<OrderCommunicationPanel key={delivery.id} delivery={delivery}/>}
       {isTrackingOwner && (
         <details className="rounded-xl border border-zinc-800 p-2"><summary className="cursor-pointer px-2 py-1 text-xs text-zinc-500">Acompanhamento e suporte</summary><button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/mais/acompanhamento?id=${encodeURIComponent(delivery.id)}`,true))}
           className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl border border-cyan-500/20 bg-cyan-500/[.045] px-4 text-left text-xs font-black text-cyan-200"
