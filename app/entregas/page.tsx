@@ -207,7 +207,7 @@ export default function DeliveriesPage() {
         ),
     [customerById, dayDeliveries, normalizedQuery, paymentPending, routeById],
   );
-  const rows=useMemo(()=>selectRows({status,origin,fulfillment}).sort((a,b)=>allDatesForCustomer?b.sortAt-a.sortAt:a.sortAt-b.sortAt),[selectRows,status,origin,fulfillment,allDatesForCustomer]);
+  const rows = useMemo(() => selectRows({status,origin,fulfillment}).sort((a,b) => allDatesForCustomer ? b.sortAt - a.sortAt : a.sortAt - b.sortAt), [selectRows,status,origin,fulfillment,allDatesForCustomer]);
   const draftPreview=useMemo(()=>!filterDraft.open?null:filterDraft.dirty?selectRows(filterDraft.value).length:rows.length,[filterDraft.open,filterDraft.dirty,filterDraft.value,selectRows,rows.length]);
 
   const renderedRows = useMemo(() => rows.slice(0, progressiveCount(rows.length, visibleLimit)), [rows, visibleLimit]);

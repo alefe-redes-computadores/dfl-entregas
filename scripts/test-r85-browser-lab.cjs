@@ -612,7 +612,8 @@ try{
   await page.goto(base+'/',{waitUntil:'domcontentloaded',timeout:120000});
   await page.getByRole('button',{name:/^Abrir central de alertas(?:$|:)/}).click();
   await alerts.waitFor();
-  await page.screenshot({path:path.join(artifacts,'gold-alerts-'+width+'.png'),fullPage:true});
+  await alerts.getByRole('region',{name:'Histórico de avisos'}).waitFor();
+  await alerts.screenshot({path:path.join(artifacts,'gold-alerts-'+width+'.png'),animations:'disabled'});
   await alerts.getByRole('button',{name:'Fechar central de alertas'}).click();
   await page.goto(base+'/mais',{waitUntil:'domcontentloaded',timeout:120000});
   await page.getByRole('heading',{name:'Mais',exact:true}).waitFor();
@@ -917,6 +918,7 @@ try{
     await short.waitFor();
     const bounds=await short.boundingBox();
     assert(bounds&&bounds.width<Math.min(width-24,420),'compact acknowledgement does not fill available width');
+    await modalPage.waitForFunction(()=>Array.from(document.querySelectorAll('[data-sonner-toast]')).some(e=>e.textContent.includes('Salvo.')&&Number(getComputedStyle(e).opacity)>0.95));
     await modalPage.screenshot({path:path.join(artifacts,'gold-feedback-short-'+width+'.png')});
     await modalPage.evaluate(()=>window.dispatchEvent(new Event('dfl:lab-feedback')));
     const terminal=modalPage.locator('[data-sonner-toast]').filter({hasText:'1 confirmada · 1 sem confirmação'});
