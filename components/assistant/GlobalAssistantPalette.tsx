@@ -44,11 +44,11 @@ export function GlobalAssistantPalette({ onClose }: { onClose: () => void }) {
     const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     document.body.style.overflow = 'hidden';
     inputRef.current?.focus();
-    return () => { document.body.style.overflow = previous; if (active?.isConnected) active.focus(); };
+    return () => { document.body.style.overflow = previous; if (active?.isConnected) active.focus({preventScroll:true}); };
   }, []);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') { event.preventDefault(); onClose(); }
+      if (event.key === 'Escape') { event.preventDefault(); event.stopImmediatePropagation(); onClose(); return; }
       if (event.key === 'Tab') {
         const focusable = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), [tabindex="0"]') ?? []);
         const first = focusable[0], last = focusable.at(-1);
@@ -56,8 +56,10 @@ export function GlobalAssistantPalette({ onClose }: { onClose: () => void }) {
         else if (first && last && !event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
       }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    const onBack = (event: Event) => { event.preventDefault(); event.stopImmediatePropagation(); onClose(); };
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('dfl:native-back-request', onBack, true);
+    return () => { window.removeEventListener('keydown', onKey, true); window.removeEventListener('dfl:native-back-request', onBack, true); };
   }, [onClose]);
 
   const pushDestination = (href:string) => router.push(href);
@@ -68,8 +70,7 @@ export function GlobalAssistantPalette({ onClose }: { onClose: () => void }) {
       const known = assistantShortcutByCommand(query.trim());
       if (known) remember(known.id);
     }
-    onClose();
-    requestOperationalLeave(()=>pushDestination(withCurrentOperationalReturnTo(href)));
+    requestOperationalLeave(()=>{ onClose(); pushDestination(withCurrentOperationalReturnTo(href,true)); });
   };
   const runShortcut = (id: AssistantShortcutId) => {
     const item = assistantShortcutById(id);

@@ -8,6 +8,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import { useId, useMemo, useState } from 'react';
 import { routeIfoodCodeProgress } from '@/lib/operational-home-actions';
 import type { Delivery, Route } from '@/types';
@@ -288,7 +289,7 @@ export function OperationalCommandCenterView({routes,deliveries,projection,alert
   const queueId=useId();
   const [expandedQueue,setExpandedQueue]=useState<string|null>(null);
   const [showSettlementQueue,setShowSettlementQueue]=useState(false);
-  const navigate=(href:string)=>{onNavigate?.();router.push(href);};
+  const navigate=(href:string)=>{onNavigate?.();router.push(alertsOnly?withCurrentOperationalReturnTo(href,true):href);};
   const {visibleActionRows,actionQueues,openRoutes,pending,settlementTasks,settlementPulse,cashPulseRoutes,siteInbox}=projection;
   // Duas prioridades à primeira vista; as demais são acessíveis sem ficar ocultas.
   const visibleRows = showAllActions ? visibleActionRows : visibleActionRows.slice(0, 2);
