@@ -19,6 +19,17 @@ export function parseQueueObservation(value:unknown,now:number):QueueObservation
  if(!Number.isFinite(at)||at>now+5000||now-at>=HEALTH_TTL_MS||!count(r.pending)||!count(r.processing)||!count(r.failed)||!count(r.dead_letter))return null;
  return {observedAt:at,pending:r.pending,processing:r.processing,failed:r.failed,dead_letter:r.dead_letter};
 }
+/** Older deployed diagnostic ignored the scope query and returned its full
+ * protected panorama. Require the known legacy envelope and exact counts. */
+export function parseHealthResponse(value:unknown,now:number):QueueObservation|null{
+ const current=parseQueueObservation(value,now);
+ if(current)return current;
+ if(!obj(value)||'scope' in value||value.ok!==true||value.delivery!==null||value.providerAudit!==null||!obj(value.gates)||!Array.isArray(value.issues))return null;
+ const gates=value.gates;
+ if(!['manualEnabled','manualActivationValid','manualSiteTargetConfigured','reverseRelayEnabled','reverseRelayConfigured'].every(key=>typeof gates[key]==='boolean'))return null;
+ if(typeof value.note!=='string'||!value.note.includes('Consulta somente leitura')||!value.note.includes('não confirma envio nem entrega no WhatsApp'))return null;
+ return parseQueueObservation({ok:true,scope:'reverse_queue_only',checkedAt:value.checkedAt,reverseOutbox:value.reverseOutbox},now);
+}
 export function queueEvidence(q:QueueObservation|null):HealthEvidence[]{
  if(!q)return [];
  const failures=q.failed+q.dead_letter,pending=q.pending+q.processing;
@@ -79,9 +90,9 @@ export function createHealthReader(read:()=>Promise<unknown>,clock:()=>number=Da
    if(state.offline||now<nextAllowed||(!state.error&&state.queue&&now-state.queue.observedAt<HEALTH_TTL_MS))return Promise.resolve(state);
    const observedVersion=acceptedVersion;
    flight=Promise.resolve().then(read).then(raw=>{
-    const q=parseQueueObservation(raw,clock());
+    const q=parseHealthResponse(raw,clock());
     if(!q){if(acceptedVersion===observedVersion)throw Error('invalid observation');}
-    else if(!state.queue||q.observedAt>state.queue.observedAt)acceptObservation(raw);
+    else if(!state.queue||q.observedAt>state.queue.observedAt)acceptObservation({ok:true,scope:'reverse_queue_only',checkedAt:new Date(q.observedAt).toISOString(),reverseOutbox:q});
     else if(acceptedVersion===observedVersion&&q.observedAt<state.queue.observedAt)throw Error('older observation');
     else if(acceptedVersion===observedVersion&&q.observedAt===state.queue.observedAt){
      if(q.pending!==state.queue.pending||q.processing!==state.queue.processing||q.failed!==state.queue.failed||q.dead_letter!==state.queue.dead_letter)throw Error('conflicting observation');

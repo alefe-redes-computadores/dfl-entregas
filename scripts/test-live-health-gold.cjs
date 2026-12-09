@@ -40,6 +40,11 @@ const h=load('lib/operation/live-health.ts'),m=load('lib/operation/message-histo
  assert(h.projectHealth(evidence,now,true).every(r=>r.state==='unknown'));
  assert.equal(h.parseQueueObservation({...raw(),reverseOutbox:{pending:0,processing:0,failed:-1,dead_letter:0}},now),null);
  assert.equal(h.parseQueueObservation({...raw(),checkedAt:new Date(now-500000).toISOString()},now),null);
+ const legacy={ok:true,checkedAt:new Date(now).toISOString(),gates:{manualEnabled:true,manualActivationValid:true,manualSiteTargetConfigured:true,reverseRelayEnabled:true,reverseRelayConfigured:true},reverseOutbox:{pending:2,processing:1,failed:0,dead_letter:0},issues:[],delivery:null,providerAudit:null,note:'Consulta somente leitura. Um evento sent na ponte não confirma envio nem entrega no WhatsApp.'};
+ assert(h.parseHealthResponse(legacy,now));assert.equal(h.parseQueueObservation(legacy,now),null);
+ for(const invalid of [{...legacy,scope:'wrong'},{...legacy,gates:{}},{...legacy,delivery:{}},{...legacy,reverseOutbox:{pending:0}},{...legacy,checkedAt:new Date(now-500000).toISOString()}])assert.equal(h.parseHealthResponse(invalid,now),null);
+ const legacyReader=h.createHealthReader(async()=>legacy,()=>now);await legacyReader.refresh();assert.equal(legacyReader.getSnapshot().error,false);assert.equal(legacyReader.getSnapshot().queue.pending,2);
+ assert.equal(h.projectHealth(h.queueEvidence(legacyReader.getSnapshot().queue),now).filter(r=>r.state==='unknown').length,7);
  const row={eventType:'order.created',state:'sent',fingerprint:'a'.repeat(16),createdAt:new Date(now).toISOString(),sentAt:new Date(now).toISOString(),providerAccepted:true,failureCode:null};
  const audit={status:'ok',checkedAt:row.createdAt,records:[row,row,{...row,fingerprint:'b'.repeat(16),providerAccepted:false},{...row,fingerprint:'c'.repeat(16),state:'pending',providerAccepted:false}],sampleLimited:false,customerDeliveryVerified:false};
  const messages=m.projectMessageHistory(audit),counts=m.messageCounts(messages);assert.equal(messages.length,3);assert.equal(counts.accepted,1);assert.equal(counts.uncertain,1);assert.equal(counts.queued,1);assert.equal(counts.delivered,0);assert.equal(counts.read,0);

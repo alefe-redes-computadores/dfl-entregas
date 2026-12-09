@@ -6,7 +6,8 @@ import { useRouter } from 'next/navigation';
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { Activity, BellRing, ChevronLeft, Clipboard, Database, RefreshCw, RotateCcw, Send, Trash2 } from 'lucide-react';
-import { toast } from '@/lib/operational-toast';
+import { toast, operationalErrorExplanation } from '@/lib/operational-toast';
+import {operationalBackTarget} from '@/lib/native/navigation';
 import { useAppStore } from '@/store/useAppStore';
 import { ReportMaintenanceCard } from '@/components/reports/ReportMaintenanceCard';
 import {
@@ -23,8 +24,6 @@ import { acknowledgeUnverifiedWrites, readWriteJournal, WRITE_JOURNAL_EVENT, wri
 import { ACTION_LATENCY_EVENT, actionLatencyDiagnosticText, clearActionLatencies, readActionLatencies, summarizeActionLatencies, type ActionLatencySample } from '@/lib/operation/action-latency';
 import { MessageTraceCard } from '@/components/diagnostics/MessageTraceCard';
 import { LegacyImportAuditCard } from '@/components/diagnostics/LegacyImportAuditCard'; // DFL_R202_LEGACY_AUDIT
-import { ComboV3CertificationPanel } from '@/components/integration/ComboV3CertificationPanel';
-import { ComboV3DispatchSimulationPanel } from '@/components/integration/ComboV3DispatchSimulationPanel';
 
 const DIAGNOSTICS_ADMIN_EMAIL = 'alefejohsefe@gmail.com';
 const SERVER_ORIGIN = (process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim() || 'https://dfl-entregas.vercel.app').replace(/\/+$/, '');
@@ -156,7 +155,7 @@ export default function OperationalDiagnosticsPage() {
       setRecovery({ stats: payload.stats || {}, issues: Array.isArray(payload.issues) ? payload.issues : [] });
     } catch (error) {
       if (auth.currentUser?.uid !== currentUser.uid) return;
-      toast.error(error instanceof Error ? error.message : 'Nao foi possivel consultar a recuperacao.');
+      toast.error('Não foi possível consultar a recuperação.',{description:operationalErrorExplanation(error)});
     } finally {
       if (!fromRetry) {
         setRecoveryBusy('');
@@ -187,7 +186,7 @@ export default function OperationalDiagnosticsPage() {
       if (auth.currentUser===currentUser&&useAppStore.getState().user?.uid===currentUser.uid&&ownerUid===currentUser.uid) setEntries(readSyncDiagnostics(currentUser.uid));
     } catch (error) {
       if (auth.currentUser?.uid !== currentUser.uid) return;
-      toast.error('Reprocessamento nao concluido.', { id: 'recovery-event', description: error instanceof Error ? error.message : undefined });
+      toast.error('Reprocessamento não confirmado.', { id: 'recovery-event', description: operationalErrorExplanation(error) });
     } finally {
       setRecoveryBusy('');
       recoveryClickLockRef.current = false;
@@ -252,19 +251,16 @@ export default function OperationalDiagnosticsPage() {
   return (
     <div className="pb-28">
       <header className="mb-5 flex items-center gap-3">
-        <button type="button" onClick={() => router.replace('/mais')} className="grid h-11 w-11 place-items-center rounded-2xl border border-zinc-800 bg-zinc-900 text-zinc-300" aria-label="Voltar">
+        <button type="button" onClick={() => router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/mais',{scroll:false})} className="grid h-11 w-11 place-items-center rounded-2xl border border-zinc-800 bg-zinc-900 text-zinc-300" aria-label="Voltar">
           <ChevronLeft size={20} />
         </button>
         <div>
           <p className="text-[10px] font-black uppercase tracking-[.16em] text-cyan-400">Saúde operacional</p>
           <h1 className="font-heading text-xl font-black text-zinc-50">Diagnóstico local</h1>
-          <p className="text-[10px] text-zinc-500">Não grava nem consulta dados extras no Firestore.</p>
+          <p className="text-[10px] text-zinc-500">Histórico neste aparelho e consultas protegidas sob demanda.</p>
         </div>
       </header>
 
-      <LegacyImportAuditCard />
-      <ComboV3CertificationPanel />
-      <ComboV3DispatchSimulationPanel />
 
       <section aria-label="Diário de confirmação operacional" className="mb-3 rounded-2xl border border-amber-500/20 bg-zinc-900/60 p-4">
         <h2 className="text-sm font-bold text-zinc-100">Confirmacões de operações neste aparelho</h2>
@@ -363,17 +359,18 @@ export default function OperationalDiagnosticsPage() {
 
       <section className="mt-3 rounded-2xl border border-zinc-800 bg-zinc-900/45 p-4">
         <div className="flex items-start justify-between gap-3">
-          <div><div className="flex items-center gap-2"><Send size={17} className="text-violet-400"/><b className="text-sm text-zinc-100">Recuperacao Site</b></div><p className="mt-1 text-[10px] leading-relaxed text-zinc-500">Confirma apenas o relay Entregas → Site. Não prova envio de WhatsApp. Consulta somente ao abrir; sem polling.</p></div>
+          <div><div className="flex items-center gap-2"><Send size={17} className="text-violet-400"/><b className="text-sm text-zinc-100">Recuperação de eventos do Site</b></div><p className="mt-1 text-[10px] leading-relaxed text-zinc-500">Confirma apenas o relay Entregas → Site. Não prova envio de WhatsApp. Consulta somente ao abrir; sem polling.</p></div>
           <button type="button" disabled={Boolean(recoveryBusy)} onClick={() => void loadRecovery()} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-zinc-800 bg-zinc-950 text-zinc-400 disabled:opacity-50" aria-label="Consultar fila"><RefreshCw size={15} className={recoveryBusy === 'loading' ? 'animate-spin' : ''}/></button>
         </div>
         {recovery && <>
-          <div className="mt-3 grid grid-cols-4 gap-1.5">{(['pending','processing','failed','dead_letter'] as const).map((status)=><div key={status} className="rounded-xl border border-zinc-800 bg-zinc-950/50 p-2 text-center"><b className="block text-sm text-zinc-100">{recovery.stats[status] || 0}</b><span className="text-[7px] uppercase text-zinc-600">{status === 'dead_letter' ? 'bloqueado' : status}</span></div>)}</div>
-          <div className="mt-3 space-y-2">{recovery.issues.map((issue)=><article key={issue.eventId} className="rounded-xl border border-zinc-800 bg-black/20 p-3"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><b className="block truncate text-[10px] text-zinc-200">{issue.eventType}</b><span className="block truncate text-[8px] text-zinc-600">{issue.entityId} · tentativa {issue.attempts}</span></div><span className={`rounded-md px-1.5 py-1 text-[7px] font-black uppercase ${issue.status === 'failed' || issue.status === 'dead_letter' ? 'bg-red-500/10 text-red-400' : 'bg-amber-500/10 text-amber-400'}`}>{issue.status}</span></div>{issue.lastError&&<p className="mt-2 line-clamp-2 text-[9px] text-red-300/80">{issue.lastError}</p>}<button type="button" disabled={Boolean(recoveryBusy)} onClick={()=>void retryEvent(issue.eventId)} className="mt-2 flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-violet-500/20 bg-violet-500/[.07] text-[9px] font-black text-violet-300 disabled:opacity-50"><RotateCcw size={13} className={recoveryBusy === issue.eventId ? 'animate-spin' : ''}/>{recoveryBusy === issue.eventId ? 'Reprocessando...' : 'Reprocessar este evento'}</button></article>)}</div>
+          <div className="mt-3 grid grid-cols-4 gap-1.5">{(['pending','processing','failed','dead_letter'] as const).map((status)=><div key={status} className="rounded-xl border border-zinc-800 bg-zinc-950/50 p-2 text-center"><b className="block text-sm text-zinc-100">{Number.isSafeInteger(recovery.stats[status])&&recovery.stats[status]>=0?recovery.stats[status]:'—'}</b><span className="text-[7px] uppercase text-zinc-600">{status === 'dead_letter' ? 'bloqueado' : status}</span></div>)}</div>
+          <div className="mt-3 space-y-2">{recovery.issues.map((issue)=><article key={issue.eventId} className="rounded-xl border border-zinc-800 bg-black/20 p-3"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><b className="block truncate text-[10px] text-zinc-200">{issue.eventType}</b><span className="block truncate text-[8px] text-zinc-600">{issue.entityId} · tentativa {issue.attempts}</span></div><span className={`rounded-md px-1.5 py-1 text-[7px] font-black uppercase ${issue.status === 'failed' || issue.status === 'dead_letter' ? 'bg-red-500/10 text-red-400' : 'bg-amber-500/10 text-amber-400'}`}>{issue.status}</span></div>{issue.lastError&&<p className="mt-2 text-[10px] text-red-300/80">Falha registrada. Confira o pedido antes de repetir.</p>}<button type="button" disabled={Boolean(recoveryBusy)} onClick={()=>void retryEvent(issue.eventId)} className="mt-2 flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-violet-500/20 bg-violet-500/[.07] text-[9px] font-black text-violet-300 disabled:opacity-50"><RotateCcw size={13} className={recoveryBusy === issue.eventId ? 'animate-spin' : ''}/>{recoveryBusy === issue.eventId ? 'Reprocessando...' : 'Reprocessar este evento'}</button></article>)}</div>
           {!recovery.issues.length&&<p className="mt-3 rounded-xl border border-dashed border-zinc-800 p-4 text-center text-[10px] text-emerald-400">Sem pendência no relay Entregas → Site. WhatsApp não verificado.</p>}
         </>}
       </section>
 
       <MessageTraceCard />
+      <details className="mt-3 rounded-2xl border border-zinc-800 p-3"><summary className="min-h-11 cursor-pointer text-xs font-bold text-zinc-200">Integridade dos pedidos importados</summary><LegacyImportAuditCard /></details>
 
       {pendingPreview.length > 0 && (
         <section className="mt-3 rounded-2xl border border-zinc-800 bg-zinc-900/35 p-4">

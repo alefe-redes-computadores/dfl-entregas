@@ -97,7 +97,7 @@ const legacy=read('lib/integration/site-combo-unit-guard.ts');
 ok(legacy.includes('SITE_COMBO_UNIT_PRODUCTION_SUPPORTED = false'),'guarda V3 continua OFF');
 const diagnostics=read('app/mais/diagnostico/page.tsx');
 ok(diagnostics.includes('if (!user || !isAdmin) return null'),'autorizacao admin preservada');
-ok(diagnostics.includes('<ComboV3CertificationPanel />')&&diagnostics.includes('<ComboV3DispatchSimulationPanel />'),'duas areas de laboratorio preservadas');
+ok(!diagnostics.includes('ComboV3CertificationPanel')&&!diagnostics.includes('ComboV3DispatchSimulationPanel'),'duas áreas sintéticas preservadas em código e excluídas da operação');
 const pre=read('scripts/pre-apk.cjs');
 ok(pre.includes("'scripts/test-r243-site-combo-v3-certification.cjs'")&&
   pre.includes("'scripts/test-r244-site-combo-v3-dispatch-simulation.cjs'"),'suites R243 e R244 no pre APK');

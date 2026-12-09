@@ -4,6 +4,9 @@ import { confirmOperationalAction } from '@/lib/operation/operational-confirmati
 import { useCallback, useEffect, useState } from 'react';
 import { Activity, CalendarClock, RefreshCw, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { auth } from '@/lib/firebase';
+import {Capacitor} from '@capacitor/core';
+import {useAppStore} from '@/store/useAppStore';
+const SERVER_ORIGIN=(process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim()||'https://dfl-entregas.vercel.app').replace(/\/+$/,'');
 
 type MonitorState = {
   lastReportsAt: string | null;
@@ -32,8 +35,11 @@ export function ReportMaintenanceCard() {
     const user = auth.currentUser;
     if (!user) throw new Error('Entre novamente para atualizar os relatórios.');
     const token = await user.getIdToken();
-    const response = await fetch('/api/integration/maintenance', { method, headers: { authorization: `Bearer ${token}` }, cache: 'no-store' });
+    if(auth.currentUser!==user||useAppStore.getState().user?.uid!==user.uid)throw new Error('Sessão alterada.');
+    const controller=new AbortController();const timer=window.setTimeout(()=>controller.abort(),15000);
+    const response = await fetch((Capacitor.isNativePlatform()?SERVER_ORIGIN:'')+'/api/integration/maintenance', { method, headers: { authorization: `Bearer ${token}` }, cache: 'no-store',credentials:'omit',redirect:'error',signal:controller.signal }).finally(()=>window.clearTimeout(timer));
     const body = await response.json() as { ok?: boolean; error?: string; processed?: number; state?: MonitorState };
+    if(auth.currentUser!==user||useAppStore.getState().user?.uid!==user.uid)throw new Error('Sessão alterada.');
     if (body.state) setState(body.state);
     if (!response.ok || !body.ok) throw new Error(body.error || 'Não foi possível atualizar.');
     return body;
@@ -57,7 +63,7 @@ export function ReportMaintenanceCard() {
     }
   }
 
-  const healthy = state?.lastManualStatus !== 'error' && state?.lastManualStatus !== 'quota';
+  const healthy = !!state?.lastReportsAt && state?.lastManualStatus !== 'error' && state?.lastManualStatus !== 'quota' && !message?.includes('indisponível');
   return (
     <section className="rounded-[26px] border border-emerald-500/15 bg-gradient-to-br from-emerald-500/10 to-zinc-900/70 p-5">
       <div className="flex items-start justify-between gap-4">
@@ -75,7 +81,7 @@ export function ReportMaintenanceCard() {
       </div>
 
       {message && <p className={`mt-3 rounded-2xl px-3 py-2 text-xs ${message.includes('concluída') ? 'bg-emerald-500/10 text-emerald-300' : 'bg-amber-500/10 text-amber-200'}`}>{message}</p>}
-      {state?.lastManualError && !message && <p className="mt-3 text-xs text-amber-300">{state.lastManualError}</p>}
+      {state?.lastManualError && !message && <p className="mt-3 text-xs text-amber-300">A última atualização registrou uma falha. Os relatórios existentes foram preservados.</p>}
 
       <button type="button" disabled={running || loading} onClick={refresh} className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-400 px-4 py-3.5 text-sm font-black text-zinc-950 transition active:scale-[.98] disabled:opacity-50">
         <RefreshCw size={17} className={running ? 'animate-spin' : ''} />

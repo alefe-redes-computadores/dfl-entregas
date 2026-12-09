@@ -7,6 +7,20 @@ import { reconcileReverseTrackingOutbox } from '@/lib/integration/server/reverse
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+const NATIVE_ORIGINS=new Set(['https://localhost','http://localhost','capacitor://localhost']);
+function headers(req:NextRequest):Record<string,string>{
+ const origin=req.headers.get('origin')||'';
+ return {'cache-control':'private, no-store, max-age=0',vary:'Origin',...(NATIVE_ORIGINS.has(origin)?{
+  'access-control-allow-origin':origin,
+  'access-control-allow-methods':'GET, POST, OPTIONS',
+  'access-control-allow-headers':'authorization, content-type',
+ }: {})};
+}
+const answer=(req:NextRequest,body:unknown,init?:{status?:number})=>NextResponse.json(body,{...init,headers:headers(req)});
+export async function OPTIONS(req:NextRequest){
+ return NATIVE_ORIGINS.has(req.headers.get('origin')||'')?new NextResponse(null,{status:204,headers:headers(req)}):new NextResponse(null,{status:403,headers:headers(req)});
+}
+
 
 const checkpoint = adminDb.collection('integration_checkpoints').doc('worker_schedule_v72');
 const MANUAL_COOLDOWN_MS = 30 * 60 * 1000;
@@ -53,10 +67,10 @@ export async function GET(req: NextRequest) {
   try {
     await authorize(req);
     const snapshot = await checkpoint.get();
-    return NextResponse.json({ ok: true, state: publicState(snapshot.data()) });
+    return answer(req,{ ok: true, state: publicState(snapshot.data()) });
   } catch (error) {
     const unauthorized = messageOf(error) === 'UNAUTHORIZED';
-    return NextResponse.json({ ok: false, error: unauthorized ? 'Não autorizado.' : 'Não foi possível consultar o monitor.' }, { status: unauthorized ? 401 : 500 });
+    return answer(req,{ ok: false, error: unauthorized ? 'Não autorizado.' : 'Não foi possível consultar o monitor.' }, { status: unauthorized ? 401 : 500 });
   }
 }
 
@@ -65,7 +79,7 @@ export async function POST(req: NextRequest) {
   try {
     actor = await authorize(req);
   } catch {
-    return NextResponse.json({ ok: false, error: 'Não autorizado.' }, { status: 401 });
+    return answer(req,{ ok: false, error: 'Não autorizado.' }, { status: 401 });
   }
 
   const now = Date.now();
@@ -86,7 +100,7 @@ export async function POST(req: NextRequest) {
   });
 
   if (!claimed.ok) {
-    return NextResponse.json({ ok: false, reason: claimed.reason, error: claimed.reason === 'running' ? 'A atualização já está em andamento.' : 'Aguarde 30 minutos antes de atualizar novamente.', state: publicState(claimed.state) }, { status: 429 });
+    return answer(req,{ ok: false, reason: claimed.reason, error: claimed.reason === 'running' ? 'A atualização já está em andamento.' : 'Aguarde 30 minutos antes de atualizar novamente.', state: publicState(claimed.state) }, { status: 429 });
   }
 
   const started = Date.now();
@@ -104,7 +118,7 @@ export async function POST(req: NextRequest) {
       manual_running_until: null,
       updated_at: finishedAt,
     }, { merge: true });
-    return NextResponse.json({ ok: true, processed, durationMs: Date.now() - started, state: publicState((await checkpoint.get()).data()) });
+    return answer(req,{ ok: true, processed, durationMs: Date.now() - started, state: publicState((await checkpoint.get()).data()) });
   } catch (error) {
     const message = messageOf(error);
     const exhausted = quota(message);
@@ -118,6 +132,6 @@ export async function POST(req: NextRequest) {
       manual_running_until: null,
       updated_at: finishedAt,
     }, { merge: true });
-    return NextResponse.json({ ok: false, resourceExhausted: exhausted, error: exhausted ? 'O banco pediu uma pausa. Nenhum relatório existente foi apagado.' : 'A atualização falhou, mas os relatórios existentes foram preservados.' }, { status: exhausted ? 429 : 500 });
+    return answer(req,{ ok: false, resourceExhausted: exhausted, error: exhausted ? 'O banco pediu uma pausa. Nenhum relatório existente foi apagado.' : 'A atualização falhou, mas os relatórios existentes foram preservados.' }, { status: exhausted ? 429 : 500 });
   }
 }

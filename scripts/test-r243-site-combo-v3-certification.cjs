@@ -116,7 +116,7 @@ const guard=source('lib/integration/site-combo-unit-guard.ts');
 const store=source('lib/integration/server/siteOrderPersistence.ts');
 const endpoint=source('app/api/integration/events/route.ts');
 ok(screen.includes('simulatedComboV3Receipt')&&screen.includes('Conferir cada unidade'),'prévia individual no Diagnóstico');
-ok(diagnostics.includes('<ComboV3CertificationPanel />'),'laboratório conectado à tela existente');
+ok(!diagnostics.includes('ComboV3CertificationPanel'),'laboratório isolado da tela operacional');
 ok(diagnostics.includes('if (!user || !isAdmin) return null'),'lab preserva auth de admin');
 ok(guard.includes('SITE_COMBO_UNIT_PRODUCTION_SUPPORTED = false'),'v3 segue fail closed');
 ok(receiver.includes('legacySiteOrderCanPreserveContent(value)'),'receptor legado permanece protegido');
