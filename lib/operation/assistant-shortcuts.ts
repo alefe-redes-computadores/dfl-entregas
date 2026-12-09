@@ -68,3 +68,24 @@ export function assistantShortcutByCommand(query: string) {
     item.command.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR') === normal,
   );
 }
+
+/** Single device-scoped authority for fixed shortcut IDs. No free search or remote I/O. */
+export function createAssistantShortcutStore(storage:()=>Pick<Storage,'getItem'|'setItem'>){
+ let snapshot=EMPTY_ASSISTANT_SHORTCUTS,loaded=false,lastRaw:string|null=null;
+ const listeners=new Set<()=>void>();
+ const publish=(next:AssistantShortcutsState)=>{if(serializeAssistantShortcuts(next)===serializeAssistantShortcuts(snapshot))return;snapshot=next;for(const listener of listeners)listener();};
+ const refresh=()=>{
+  try{const raw=storage().getItem(ASSISTANT_SHORTCUTS_STORAGE_KEY);if(!loaded||raw!==lastRaw){lastRaw=raw;loaded=true;publish(parseAssistantShortcuts(raw));}}catch{/* memory remains available */}
+ };
+ return {
+  getSnapshot:()=>snapshot,
+  subscribe(listener:()=>void){listeners.add(listener);if(listeners.size===1)refresh();return ()=>{listeners.delete(listener);};},
+  refresh,
+  change(update:(current:AssistantShortcutsState)=>AssistantShortcutsState){
+   refresh();const next=update(snapshot),raw=serializeAssistantShortcuts(next);
+   if(raw===serializeAssistantShortcuts(snapshot))return;
+   publish(next);
+   try{storage().setItem(ASSISTANT_SHORTCUTS_STORAGE_KEY,raw);lastRaw=raw;loaded=true;}catch{/* no claim of durable storage */}
+  },
+ };
+}

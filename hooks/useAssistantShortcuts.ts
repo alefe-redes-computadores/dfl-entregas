@@ -1,39 +1,29 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 import {
   ASSISTANT_SHORTCUTS_STORAGE_KEY,
   EMPTY_ASSISTANT_SHORTCUTS,
-  parseAssistantShortcuts,
+  createAssistantShortcutStore,
   rememberAssistantShortcut,
-  serializeAssistantShortcuts,
   toggleAssistantFavorite,
   type AssistantShortcutId,
-  type AssistantShortcutsState,
 } from '@/lib/operation/assistant-shortcuts';
 
-/** Preferências de dispositivo, sem dados de clientes nem tráfego remoto. */
-export function useAssistantShortcuts() {
-  const [shortcuts, setShortcuts] = useState<AssistantShortcutsState>(EMPTY_ASSISTANT_SHORTCUTS);
-  const [loaded, setLoaded] = useState(false);
+/** One device preference authority, shared by Home and the global palette. */
+const store=createAssistantShortcutStore(()=>window.localStorage);
+let subscribers=0;
+const onStorage=(event:StorageEvent)=>{if(event.key===null||event.key===ASSISTANT_SHORTCUTS_STORAGE_KEY)store.refresh();};
+const subscribe=(listener:()=>void)=>{
+ if(subscribers++===0)window.addEventListener('storage',onStorage);
+ const release=store.subscribe(listener);
+ return()=>{release();if(--subscribers===0)window.removeEventListener('storage',onStorage);};
+};
+const serverSnapshot=()=>EMPTY_ASSISTANT_SHORTCUTS;
 
-  useEffect(() => {
-    try { setShortcuts(parseAssistantShortcuts(window.localStorage.getItem(ASSISTANT_SHORTCUTS_STORAGE_KEY))); }
-    catch { /* Navegador pode bloquear storage; estado em memória continua funcionando. */ }
-    setLoaded(true);
-  }, []);
-
-  useEffect(() => {
-    if (!loaded) return;
-    try { window.localStorage.setItem(ASSISTANT_SHORTCUTS_STORAGE_KEY, serializeAssistantShortcuts(shortcuts)); }
-    catch { /* O atalho não depende de permissão de armazenamento. */ }
-  }, [shortcuts, loaded]);
-
-  const change = useCallback((updater: (value: AssistantShortcutsState) => AssistantShortcutsState) => {
-    setShortcuts(current => updater(current));
-  }, []);
-
-  const toggleFavorite = useCallback((id: AssistantShortcutId) => change(state => toggleAssistantFavorite(state, id)), [change]);
-  const remember = useCallback((id: AssistantShortcutId) => change(state => rememberAssistantShortcut(state, id)), [change]);
-  return { shortcuts, toggleFavorite, remember };
+export function useAssistantShortcuts(){
+ const shortcuts=useSyncExternalStore(subscribe,store.getSnapshot,serverSnapshot);
+ const toggleFavorite=useCallback((id:AssistantShortcutId)=>store.change(state=>toggleAssistantFavorite(state,id)),[]);
+ const remember=useCallback((id:AssistantShortcutId)=>store.change(state=>rememberAssistantShortcut(state,id)),[]);
+ return {shortcuts,toggleFavorite,remember};
 }
