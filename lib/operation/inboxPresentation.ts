@@ -27,3 +27,11 @@ export function inboxViewDrafts<T extends Pick<DeliveryInboxDraft, 'status'>>(
   if (view === 'prontos') return classified.ready;
   return classified.active;
 }
+
+/** Header only: total of active action fronts and unread notices, not a count of unique orders.
+ * The two sources remain independent; reading a notice never completes an action. */
+export function headerInboxSignal(actionCount:number,unread:number,critical:boolean,attention:boolean){
+  const total=actionCount+unread;
+  const tone=actionCount>0?(critical?'critical':attention?'attention':'neutral'):'notice';
+  return {total,label:total>99?'99+':String(total),tone};
+}

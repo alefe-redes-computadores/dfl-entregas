@@ -17,6 +17,7 @@ import {REMINDER_DELAY_MS,reminderSignature,reminderDeferred,reminderStateFromJs
 import {temporalTouch} from '@/components/ui/TemporalSelectionSheet';
 import {toast} from '@/lib/operational-toast';
 import {LiveHealthContext} from '@/components/operation/LiveHealth';
+import {headerInboxSignal} from '@/lib/operation/inboxPresentation';
 
 export function useAlertScope(){
  const routes=useAppStore(s=>s.routes);const deliveries=useAppStore(s=>s.deliveries);
@@ -81,10 +82,12 @@ export function useOperationalAlerts(){
 export function OperationalAlertBell({open,onOpen,onClose}:{open:boolean;onOpen:()=>void;onClose:()=>void}){
  const uid=useAppStore(s=>s.user?.uid);
  const notices=useNotificationInbox(uid);
- const {scope,projection:visibleProjection,lowStock,reminders,actionCount,critical,attention}=useOperationalAlerts();
- const label=actionCount+' '+(actionCount===1?'frente de atenção':'frentes de atenção')+' · '+(notices.available?notices.unread+' '+(notices.unread===1?'aviso não lido':'avisos não lidos'):'histórico indisponível');
+ const {scope,projection:visibleProjection,reminders,actionCount,critical,attention}=useOperationalAlerts();
+ const signal=headerInboxSignal(actionCount,notices.unread,critical,attention);
+ const label=actionCount+' '+(actionCount===1?'frente de atenção':'frentes de atenção')+' · '+(notices.available?notices.unread+' '+(notices.unread===1?'aviso não lido':'avisos não lidos'):(notices.unread?notices.unread+' avisos não lidos conhecidos · ':'')+'histórico indisponível');
  if(!isSuperadminUid(uid))return null;
- return <><button type="button" aria-label={'Abrir central de alertas: '+label} aria-haspopup="dialog" aria-expanded={open} title={label} onClick={onOpen} className="relative grid h-11 w-11 place-items-center rounded-xl border border-sky-500/25 bg-sky-500/[.08] text-sky-300"><Bell size={18}/>{actionCount>0&&<span data-dfl-alert-count={actionCount} aria-hidden="true" className={`absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-zinc-950 px-0.5 text-[10px] font-black tabular-nums ${critical?'bg-red-500 text-white':attention?'bg-amber-400 text-zinc-950':'bg-zinc-300 text-zinc-950'}`}>{actionCount>99?'99+':actionCount}</span>}{notices.unread>0&&<span data-dfl-unread-count={notices.unread} aria-hidden="true" className="absolute -bottom-1 -right-1 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-zinc-950 bg-sky-400 px-0.5 text-[10px] font-black tabular-nums text-zinc-950">{notices.unread>99?'99+':notices.unread}</span>}</button>{open&&<OperationalNotifications onClose={onClose} scope={scope} projection={visibleProjection} reminders={reminders}/>}</>;
+ const tone=signal.tone==='critical'?'bg-red-500 text-white':signal.tone==='attention'?'bg-amber-400 text-zinc-950':signal.tone==='neutral'?'bg-zinc-300 text-zinc-950':'bg-sky-400 text-zinc-950';
+ return <><button type="button" aria-label={'Abrir central de alertas: '+label} aria-haspopup="dialog" aria-expanded={open} title={label} onClick={onOpen} data-dfl-alert-count={actionCount} data-dfl-unread-count={notices.unread} className="relative grid h-11 w-11 place-items-center rounded-xl border border-sky-500/25 bg-sky-500/[.08] text-sky-300"><Bell size={18}/>{signal.total>0&&<span data-dfl-inbox-badge={signal.total} aria-hidden="true" className={`absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-zinc-950 px-1 text-[10px] font-black tabular-nums ${tone}`}>{signal.label}</span>}</button>{open&&<OperationalNotifications onClose={onClose} scope={scope} projection={visibleProjection} reminders={reminders}/>}</>;
 }
 export function OperationalNotifications({onClose,scope,projection,reminders}:{onClose:()=>void;scope:{routes:Route[];deliveries:Delivery[]};projection:OperationalActionProjection;reminders:DeferredReminders}){
  const router=useRouter();const uid=useAppStore(s=>s.user?.uid);const notices=useNotificationInbox(uid);const closeRef=useRef<HTMLButtonElement>(null),panelRef=useRef<HTMLDivElement>(null);
