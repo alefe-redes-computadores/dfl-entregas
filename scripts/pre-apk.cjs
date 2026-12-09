@@ -375,6 +375,7 @@ const tests=[
   'scripts/test-experience-closure-360.cjs',
   'scripts/test-customer-identity-360.cjs',
   'scripts/test-alert-reminders-visual-a.cjs',
+  'scripts/test-systemic-inbox-gold.cjs',
 ];
 
 const missing = tests.filter(file => !fs.existsSync(file));
