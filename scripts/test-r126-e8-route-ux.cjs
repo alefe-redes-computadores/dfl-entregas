@@ -3,7 +3,7 @@ const fs=require('fs'),assert=require('assert'),ts=require('typescript');
 const src=fs.readFileSync('app/rotas/page.tsx','utf8');let n=0;function ok(v,s){assert(v,s);n++}
 for(const label of ['Dia anterior','Próximo dia','Escolher data das rotas','Voltar para hoje'])ok(src.includes('aria-label="'+label+'"'),label);
 ok(src.includes('selectedDate !== today')&&src.includes('selectDate(today)'),'hoje contextual');
-ok(src.includes('aria-pressed={filter === value}'),'filtro acessivel');
+ok(src.includes('aria-pressed={filterDraft.value.filter === value}')&&src.includes('filterDraft.apply(next=>setFilter(next.filter))')&&src.includes('onClose={filterDraft.cancel}'),'filtro acessivel');
 ok(src.includes('counts.rua')&&src.includes('counts[value]')&&src.includes('dayRoutes.length'),'contagens completas');
 ok(src.includes('progressiveCount(rows.length, visibleLimit)'),'janela progressiva preservada');
 ok(src.includes('routeOutstandingPayment(delivery)'),'financeiro preservado');

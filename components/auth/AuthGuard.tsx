@@ -123,7 +123,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
 /** Actual readiness flags, never simulated sync or a forced loading delay. */
 function StartupScreen({authLoaded,hasHydrated}:{authLoaded:boolean;hasHydrated:boolean}){
  const stage=authLoaded?'hydrate':'auth';
- const message=authLoaded?'Preparando sua operação':'Verificando acesso';
+ const message=authLoaded?'Organizando sua operação':'Verificando acesso';
  const detail=authLoaded?'Aguardando os dados salvos neste dispositivo.':'Aguardando a confirmação da sessão.';
  return <div role="status" aria-live="polite" aria-busy={!authLoaded||!hasHydrated} className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-zinc-950 px-6 text-center text-zinc-100">
   <img src="/brand/dfl-entregas.png?v=2" alt="DFL Entregas" width={112} height={112} className="h-28 w-28 object-contain"/>

@@ -215,7 +215,7 @@ try{
   await page.getByRole('button',{name:'Abrir Busca 360',exact:true}).click();
   const globalSearch=page.getByRole('dialog',{name:/Busca 360/});
   await globalSearch.waitFor();
-  await globalSearch.getByRole('textbox').fill('fixture-stop');
+  await globalSearch.getByRole('searchbox').fill('fixture-stop');
   await globalSearch.getByText(/Pedido fixture-stop/).waitFor();
   await globalSearch.getByRole('region',{name:'Registros vinculados'}).getByText('Cliente Laboratório',{exact:true}).waitFor();
   await globalSearch.getByRole('region',{name:'Registros vinculados'}).getByRole('button',{name:/Cliente Laboratório/}).click();
@@ -223,7 +223,7 @@ try{
   await page.getByRole('button',{name:/Voltar/}).first().click();
   await page.waitForURL(u=>u.pathname==='/estoque');
   await globalSearch.waitFor();
-  assert.equal(await globalSearch.getByRole('textbox').inputValue(),'fixture-stop','return restores the same ephemeral query');
+  assert.equal(await globalSearch.getByRole('searchbox').inputValue(),'fixture-stop','return restores the same ephemeral query');
   await page.keyboard.press('Escape');
   await globalSearch.waitFor({state:'hidden'});
   await operations.click();
