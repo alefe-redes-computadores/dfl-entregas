@@ -16,17 +16,10 @@ import { resolveOwnerPhoto, ownerPhotoCandidates } from '@/lib/operation/owner-p
 const GlobalAssistantPalette=dynamic(()=>import('@/components/assistant/GlobalAssistantPalette').then(m=>m.GlobalAssistantPalette),{ssr:false});
 import { latestSyncDiagnostic, latestSuccessfulSyncDiagnostic, SYNC_DIAGNOSTIC_EVENT } from '@/lib/sync-diagnostics';
 import { shouldRefreshOnForeground } from '@/lib/operation/foreground-sync-policy';
+import {syncPresentation} from '@/lib/operation/sync-presentation';
+import {useOperationalDialog} from '@/hooks/useOperationalDialog';
 import {GLOBAL_SEARCH_REQUEST,isGlobalSearchSurface} from '@/lib/operation/search-surface';
 import type {AssistantViewState} from '@/components/assistant/GlobalAssistantPalette';
-
-function relativeUpdate(value?: string) {
-  if (!value || !Number.isFinite(Date.parse(value))) return 'Ainda não atualizado';
-  const seconds = Math.max(0, Math.floor((Date.now() - Date.parse(value)) / 1000));
-  if (seconds < 45) return 'Atualizado agora';
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `Atualizado há ${minutes} min`;
-  return `Atualizado às ${new Date(value).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone:'America/Sao_Paulo' })}`;
-}
 
 function getGreeting(): string {
   const hour = Number(new Intl.DateTimeFormat('en-GB',{hour:'2-digit',hourCycle:'h23',timeZone:'America/Sao_Paulo'}).format(new Date()));
@@ -52,6 +45,9 @@ export function Header() {
   
   const [greeting, setGreeting] = useState('Boa noite');
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const profileDialog=useRef<HTMLDivElement>(null);
+  const profileClose=useRef<HTMLButtonElement>(null);
+  useOperationalDialog(profileDialog,()=>setIsProfileOpen(false),{enabled:isProfileOpen&&!focusedForm,priority:50,initialFocus:profileClose});
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [assistantInitial,setAssistantInitial]=useState<AssistantViewState>();
   const searchReturn=useRef<{uid:string;origin:string;destination:string;departed:boolean;state:AssistantViewState}|null>(null);
@@ -72,11 +68,12 @@ export function Header() {
     if(pathname!==pending.origin)searchReturn.current=null;
   },[pathname,user?.uid,privacy,searchAllowed]);
   const [alertsOpen,setAlertsOpen]=useState(false);
-  useEffect(()=>setAlertsOpen(false),[pathname,user?.uid]);
+  useEffect(()=>{setAlertsOpen(false);setIsProfileOpen(false);},[pathname,user?.uid]);
   useEffect(()=>{if(!isSuperadminUid(user?.uid)||focusedForm)return;const open=()=>{setIsProfileOpen(false);setAssistantOpen(false);setAlertsOpen(true);};window.addEventListener('dfl:open-operational-alerts',open);return()=>window.removeEventListener('dfl:open-operational-alerts',open);},[user?.uid,focusedForm]);
   const [lastUpdate, setLastUpdate] = useState<string | undefined>();
   const [online, setOnline] = useState(true);
   const [, setClock] = useState(0);
+  const syncView=syncPresentation({online,syncing:isSyncing,failed:syncError,lastSuccess:lastUpdate,now:Date.now()});
 
   useEffect(() => {
     setGreeting(getGreeting());
@@ -123,13 +120,14 @@ export function Header() {
     const toastId = showFeedback ? toast.loading('Buscando pedidos novos...', { id: 'operation-sync' }) : undefined;
     const previousDiagnosticId = latestSyncDiagnostic()?.id;
     const ownerUid = snapshot.user.uid;
+    const sameSession=()=>useAppStore.getState().user===snapshot.user;
     try {
       await initData();
-      if (useAppStore.getState().user?.uid === ownerUid) void loadOwnerProfile(ownerUid);
+      if (sameSession()) void loadOwnerProfile(ownerUid);
       const current = useAppStore.getState();
       // Resposta de outra sessão, execução ignorada ou tentativa sem registro
       // não pode produzir o falso feedback de sincronização concluída.
-      if (current.user?.uid !== ownerUid) return;
+      if (!sameSession()||current.user?.uid!==ownerUid){if(toastId!==undefined)toast.dismiss(toastId);return;}
       const latest = latestSyncDiagnostic();
       const completed = Boolean(latest && latest.id !== previousDiagnosticId);
       const failed = current.syncError || latest?.status === 'error';
@@ -140,7 +138,8 @@ export function Header() {
       }
     } catch (error) {
       console.warn('[DFL SYNC] Atualização interrompida:', error);
-      if (showFeedback) toast.error('Falha na atualização. Tente novamente.', { id: 'operation-sync' });
+      if(showFeedback&&sameSession())toast.error('Falha na atualização. Tente novamente.', { id: 'operation-sync' });
+      else if(toastId!==undefined)toast.dismiss(toastId);
     } finally {
       refreshInFlightRef.current = false;
     }
@@ -183,15 +182,6 @@ export function Header() {
     };
   }, [refreshNow]);
 
-  useEffect(() => {
-    if (!isProfileOpen) return;
-    const onEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setIsProfileOpen(false);
-    };
-    window.addEventListener('keydown', onEscape);
-    return () => window.removeEventListener('keydown', onEscape);
-  }, [isProfileOpen]);
-
   // Allowlisted lists only; never stack the search above another modal/editor.
   useEffect(() => {
     if (focusedForm) setIsProfileOpen(false);
@@ -233,41 +223,16 @@ export function Header() {
               </span>
               <div className="flex items-center gap-1.5 mt-0.5">
                 
-                {/* A Mágica da Bolinha Pulsante (Radar Inteligente) */}
-                <span className="relative flex h-2.5 w-2.5">
-                  {isSyncing ? (
-                    <>
-                      <span className="absolute inline-flex h-full w-full rounded-full opacity-75 animate-ping bg-sky-500" />
-                      <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-sky-500" />
-                    </>
-                  ) : (syncError || !online) ? (
-                    <>
-                      <span className="absolute inline-flex h-full w-full rounded-full opacity-75 animate-pulse bg-red-500" />
-                      <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-500" />
-                    </>
-                  ) : (
-                    <>
-                      <span className="absolute inline-flex h-full w-full rounded-full opacity-75 animate-pulse bg-emerald-500" />
-                      <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
-                    </>
-                  )}
+                <span aria-hidden="true" data-dfl-sync-state={syncView.state} className={'relative flex h-2.5 w-2.5 shrink-0 rounded-full '+(syncView.state==='busy'?'bg-sky-500':syncView.state==='failed'||syncView.state==='offline'?'bg-amber-500':syncView.state==='recent'?'bg-emerald-500':'bg-zinc-500')}>
+                  {syncView.state==='busy'&&<span className="absolute inline-flex h-full w-full rounded-full bg-sky-500 opacity-75 motion-safe:animate-ping"/>}
                 </span>
-                
-                {(syncError || !online) && !isSyncing ? (
-                  <button
-                    type="button"
-                    onClick={() => void refreshNow(true)}
-                    disabled={!online}
-                    aria-label={online ? 'Falha na atualização; tentar novamente' : 'Sem conexão; dados locais preservados'}
-                    className="min-h-8 rounded-lg border border-red-500/25 bg-red-500/[.06] px-2 text-left text-[10px] font-bold text-red-300 active:bg-red-500/15"
-                  >
-                    {online ? 'Falha na atualização · Tentar novamente' : 'Sem conexão · dados locais'}
+                {syncView.state==='offline'||syncView.state==='failed'?(
+                  <button type="button" onClick={()=>void refreshNow(true)} disabled={!online}
+                    aria-label={online?'Falha na atualização; tentar novamente':'Sem conexão; dados locais preservados'}
+                    className="min-h-8 rounded-lg border border-amber-500/25 bg-amber-500/[.06] px-2 text-left text-[10px] font-bold text-amber-300">
+                    {online?'Falha na atualização · Tentar novamente':'Sem conexão · dados locais'}
                   </button>
-                ) : (
-                  <span aria-live="polite" className="text-[11px] font-medium tracking-wide text-zinc-400">
-                    {isSyncing ? 'Sincronizando...' : relativeUpdate(lastUpdate)}
-                  </span>
-                )}
+                ):<span aria-live="polite" className="text-[11px] font-medium tracking-wide text-zinc-400">{syncView.label}</span>}
 
               </div>
             </div>
@@ -298,6 +263,7 @@ export function Header() {
       {/* Modal de Edição / Visualização de Perfil */}
       {isProfileOpen && (
         <div
+          ref={profileDialog}
           className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-black/80 px-4 py-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
@@ -329,6 +295,7 @@ export function Header() {
                 Sair da Conta
               </button>
               <button
+                ref={profileClose}
                 type="button"
                 onClick={() => setIsProfileOpen(false)}
                 className="rounded-2xl bg-zinc-800 py-3.5 font-semibold text-zinc-200 active:scale-95"

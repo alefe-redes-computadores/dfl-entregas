@@ -77,3 +77,18 @@ assert(!editRev.canRebaseSiteContact(oldSite,{...newSite,observation:'new'},true
 assert(!editRev.canRebaseSiteContact(oldSite,newSite,false,true));
 assert(!editRev.canRebaseSiteContact(oldSite,newSite,true,false));
 assert(!editRev.canRebaseSiteContact(oldSite,{...newSite,site_contact_revision:''},true,true));
+
+const syncView=load('lib/operation/sync-presentation.ts');
+const syncNow=Date.parse('2026-12-09T17:00:00Z'),baseView={online:true,syncing:false,failed:false,now:syncNow};
+assert.equal(syncView.syncPresentation(baseView).state,'unknown');
+assert.equal(syncView.syncPresentation({...baseView,lastSuccess:new Date(syncNow+1000).toISOString()}).state,'unknown');
+assert.equal(syncView.syncPresentation({...baseView,lastSuccess:new Date(syncNow-59000).toISOString()}).label,'Atualizado agora');
+assert.equal(syncView.syncPresentation({...baseView,lastSuccess:new Date(syncNow-120000).toISOString()}).state,'recent');
+assert.equal(syncView.syncPresentation({...baseView,lastSuccess:new Date(syncNow-86400000).toISOString()}).state,'previous');
+assert(syncView.syncPresentation({...baseView,lastSuccess:new Date(syncNow-86400000).toISOString()}).label.includes('08/12/2026'));
+assert.equal(syncView.syncPresentation({...baseView,online:false,syncing:true}).state,'offline');
+assert.equal(syncView.syncPresentation({...baseView,failed:true}).state,'failed');
+const terminalClient=fs.readFileSync('lib/integration/client/terminalSync.ts','utf8'),terminalQueue=fs.readFileSync('components/operation/TerminalSyncQueue.tsx','utf8');
+assert(terminalClient.includes("if(!applied)throw")&&terminalClient.includes('auth.currentUser!==user'));
+assert(terminalQueue.indexOf('await refreshTerminalProjection')<terminalQueue.indexOf('toast.success(result.message'));
+assert(!terminalQueue.includes('error instanceof Error?error.message'));
