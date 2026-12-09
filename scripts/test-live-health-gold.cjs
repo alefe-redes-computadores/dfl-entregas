@@ -30,6 +30,13 @@ const h=load('lib/operation/live-health.ts'),m=load('lib/operation/message-histo
  const row={eventType:'order.created',state:'sent',fingerprint:'a'.repeat(16),createdAt:new Date(now).toISOString(),sentAt:new Date(now).toISOString(),providerAccepted:true,failureCode:null};
  const audit={status:'ok',checkedAt:row.createdAt,records:[row,row,{...row,fingerprint:'b'.repeat(16),providerAccepted:false},{...row,fingerprint:'c'.repeat(16),state:'pending',providerAccepted:false}],sampleLimited:false,customerDeliveryVerified:false};
  const messages=m.projectMessageHistory(audit),counts=m.messageCounts(messages);assert.equal(messages.length,3);assert.equal(counts.accepted,1);assert.equal(counts.uncertain,1);assert.equal(counts.queued,1);assert.equal(counts.delivered,0);assert.equal(counts.read,0);
+ const coverage=m.messageCoverageCounts(messages);assert.equal(coverage.accepted,1);assert.equal(coverage.delivered,null);assert.equal(coverage.read,null);assert.equal(coverage.requested,null);assert.equal(coverage.failed,null);
+ const days=[{...messages[0],queuedAt:'2026-12-09T02:59:00Z'},{...messages[1],queuedAt:'2026-12-09T03:00:00Z'},{...messages[2],queuedAt:null}];
+ assert.equal(m.messageDay(days[0].queuedAt),'2026-12-08');assert.equal(m.messageDay(days[1].queuedAt),'2026-12-09');
+ assert.equal(m.filterMessagePeriod(days,'today','2026-12-09').length,1);
+ assert.equal(m.filterMessagePeriod(days,'earlier','2026-12-09').length,1);
+ assert.equal(m.filterMessagePeriod(days,'undated','2026-12-09').length,1);
+ assert.deepEqual(m.groupedMessageHistory(days).map(([day])=>day),['2026-12-09','2026-12-08','undated']);
  const conflict=m.projectMessageHistory({...audit,records:[row,{...row,state:'pending',providerAccepted:false}]});assert.equal(conflict.length,1);assert.equal(conflict[0].state,'uncertain');
  assert.equal(m.messageState({...row,state:'suppressed',providerAccepted:false}),'suppressed');
  assert.equal(m.messageState({...row,state:'dead_letter',providerAccepted:false}),'uncertain');

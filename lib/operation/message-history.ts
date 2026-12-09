@@ -27,6 +27,26 @@ export function messageCounts(rows:readonly HistoryMessage[]){
  for(const row of rows)counts[row.state]++;
  return counts;
 }
+export const AUDITED_MESSAGE_STATES=['queued','accepted','suppressed','uncertain'] as const;
+export type MessageHistoryPeriod='all'|'today'|'earlier'|'undated';
+export function messageDay(at:string|null):string|null{
+ if(!at||!Number.isFinite(Date.parse(at)))return null;
+ const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(at));
+ const get=(type:string)=>parts.find(p=>p.type===type)?.value||'';
+ return get('year')+'-'+get('month')+'-'+get('day');
+}
+export function filterMessagePeriod(rows:readonly HistoryMessage[],period:MessageHistoryPeriod,today:string){
+ return period==='all'?rows:rows.filter(r=>{const day=messageDay(r.queuedAt);return period==='undated'?day===null:period==='today'?day===today:day!==null&&day<today;});
+}
+export function groupedMessageHistory(rows:readonly HistoryMessage[]){
+ const groups=new Map<string,HistoryMessage[]>();
+ for(const row of rows){const day=messageDay(row.queuedAt)||'undated';const list=groups.get(day)||[];list.push(row);groups.set(day,list);}
+ return [...groups].sort(([a],[b])=>a==='undated'?1:b==='undated'?-1:b.localeCompare(a));
+}
+export function messageCoverageCounts(rows:readonly HistoryMessage[]):Record<MessageState,number|null>{
+ const counts=messageCounts(rows);
+ return {...counts,requested:null,delivered:null,read:null,failed:null};
+}
 export function orderConsent(delivery:{source_system?:string;site_contact_consent?:boolean;notify_whatsapp?:boolean;manual_messaging_opt_in_v1?:boolean}){
  if(delivery.source_system==='dfl_site')return delivery.site_contact_consent===true?'Autorizado pelo Site':delivery.site_contact_consent===false?'Não autorizado pelo Site':'Não aferido';
  if(delivery.notify_whatsapp===false||delivery.manual_messaging_opt_in_v1===false)return 'Não autorizado';

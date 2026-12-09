@@ -12,6 +12,7 @@ import { MessagingJourneyPanel } from '@/components/messaging/MessagingJourneyPa
 import { R75ProviderAuditCard } from '@/components/messaging/R75ProviderAuditCard';
 import { R75RecoveryAssistCard } from '@/components/messaging/R75RecoveryAssistCard';
 import type { R75AuditView } from '@/lib/integration/messagingAuditPolicyR75';
+import {orderAuditKind} from '@/lib/operation/message-history';
 
 type Reason = 'delivery_not_found' | string;
 type Diagnostics = {
@@ -51,6 +52,8 @@ export default function MensageriaDiagnosticPage() {
   const isOwner = isSuperadminUid(uid);
   const deliveries = useAppStore(s => s.deliveries);
   const [deliveryId, setDeliveryId] = useState('');
+  const selectedOrder=deliveries.find(d=>d.id===deliveryId);
+  const hasHistory=Boolean(selectedOrder&&orderAuditKind(selectedOrder)!=='unsupported');
   const [busy, setBusy] = useState(false);
   const [journeyOpen,setJourneyOpen]=useState(false);
   const [error, setError] = useState('');
@@ -143,6 +146,7 @@ export default function MensageriaDiagnosticPage() {
         <div className="space-y-3 border-t border-zinc-800 px-4 pb-4 pt-3">
           <p className="text-[11px] leading-relaxed text-zinc-400">A consulta de pedido e os testes de autenticação ficam separados do acompanhamento diário. Nenhuma consulta dispara mensagens.</p>
           <MessagingOrderPicker deliveries={deliveries} selectedId={deliveryId} onSelect={setDeliveryId} />
+          {hasHistory&&<button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/comunicacao/pedido?id='+encodeURIComponent(deliveryId),true))} className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-sky-500/25 bg-sky-500/10 px-3 text-left text-xs font-bold text-sky-200"><span className="flex items-center gap-2"><MessageSquareText size={16}/> Histórico de comunicação do pedido</span><span>›</span></button>}
           {data && <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <Gate title="Avisos manuais" yes={data.gates.manualEnabled} subtitle={data.gates.manualEnabled?'Habilitados pelo servidor':'Desativados. Sem disparo para clientes.'}/>
             <Gate title="Janela de ativação" yes={data.gates.manualActivationValid} subtitle="Pedidos antigos ficam excluídos."/>

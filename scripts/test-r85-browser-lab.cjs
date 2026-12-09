@@ -945,6 +945,11 @@ try{
     await healthPage.getByRole('button',{name:/Histórico de comunicação/}).click();
     await healthPage.getByRole('button',{name:'Consultar histórico',exact:true}).click();
     await healthPage.getByText('4 de 4 registros da amostra',{exact:true}).waitFor();
+    assert.equal(await healthPage.getByRole('region',{name:'Estados sem cobertura de recibos'}).getByText('Não aferido',{exact:true}).count(),4);
+    await healthPage.getByRole('button',{name:'Sem data',exact:true}).click();
+    await healthPage.getByText('0 de 0 registros da amostra',{exact:true}).waitFor();
+    await healthPage.getByRole('button',{name:'Todo o histórico',exact:true}).click();
+    await healthPage.getByText('4 de 4 registros da amostra',{exact:true}).waitFor();
     await healthPage.getByRole('button',{name:/1 Aceita pelo provedor/}).click();
     await healthPage.getByText('1 de 4 registros da amostra',{exact:true}).waitFor();
     await healthPage.locator('summary').filter({hasText:'Aviso de recebimento'}).click();
