@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePathname,useRouter } from 'next/navigation';
 import { operationalBackTarget, withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import { AlertCircle, ArrowLeft, CheckCircle2, Clock3, LockKeyhole, RefreshCw, ShieldCheck, MessageSquareText, Settings2, ChevronDown, Truck, AlertTriangle } from 'lucide-react';
@@ -47,7 +47,8 @@ function Gate({ title, yes, subtitle }: { title: string; yes: boolean; subtitle:
 export default function MensageriaDiagnosticPage() {
   const router = useRouter();
   const embedded=usePathname()==='/mais/comunicacao';
-  const isOwner = isSuperadminUid(useAppStore(s => s.user?.uid));
+  const uid=useAppStore(s=>s.user?.uid);
+  const isOwner = isSuperadminUid(uid);
   const deliveries = useAppStore(s => s.deliveries);
   const [deliveryId, setDeliveryId] = useState('');
   const [busy, setBusy] = useState(false);
@@ -55,31 +56,38 @@ export default function MensageriaDiagnosticPage() {
   const [error, setError] = useState('');
   const [data, setData] = useState<Diagnostics | null>(null);
   const [auditedDeliveryId, setAuditedDeliveryId] = useState('');
-  useEffect(() => { setData(null); }, [deliveryId]);
+  const lock=useRef(false),selection=useRef(deliveryId),owner=useRef(uid);
+  selection.current=deliveryId;owner.current=uid;
+  useEffect(() => { setData(null);setError(''); }, [deliveryId,uid]);
   const consult = async () => {
-    if (!isOwner || busy) return;
+    if (!isOwner || lock.current) return;
+    lock.current=true;const requestedId=deliveryId.trim(),requestedUid=uid;
+    const current=()=>selection.current.trim()===requestedId&&owner.current===requestedUid&&useAppStore.getState().user?.uid===requestedUid;
     setBusy(true); setError('');
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 10000);
     try {
       const user = auth.currentUser;
-      if (!user) throw new Error('Sessão indisponível. Entre novamente.');
+      if (!user||user.uid!==requestedUid) throw new Error('Sessão indisponível. Entre novamente.');
       const token = await user.getIdToken();
       const serverOrigin = (process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim() || 'https://dfl-entregas.vercel.app').replace(/\/+$/, '');
       const origin = Capacitor.isNativePlatform() ? serverOrigin : '';
-      const id = deliveryId.trim();
+      if(!current()||auth.currentUser?.uid!==requestedUid)return;
+      const id = requestedId;
       const url = `${origin}/api/integration/messaging-diagnostics${id ? `?deliveryId=${encodeURIComponent(id)}` : ''}`;
-      const response = await fetch(url, { method: 'GET', cache: 'no-store', credentials: 'omit', signal: controller.signal,
+      const response = await fetch(url, { method: 'GET', cache: 'no-store', credentials: 'omit', redirect:'error', signal: controller.signal,
         headers: { Authorization: `Bearer ${token}` } });
       const body = await response.json().catch(() => null) as Diagnostics | null;
       if (!response.ok || !body?.ok || !body.gates) throw new Error('Não foi possível consultar os diagnósticos.');
+      if(!current()||auth.currentUser?.uid!==requestedUid)return;
       setData(body);
       setAuditedDeliveryId(id);
     } catch (cause) {
+      if(!current())return;
       setError(cause instanceof Error && cause.name === 'AbortError'
         ? 'Tempo esgotado. A consulta anterior foi preservada.'
-        : cause instanceof Error ? cause.message : 'Falha ao consultar.');
-    } finally { window.clearTimeout(timer); setBusy(false); }
+        : 'Falha ao consultar. Confira a conexão e tente novamente.');
+    } finally { window.clearTimeout(timer);lock.current=false;setBusy(false); }
   };
   const pending = (data?.reverseOutbox.pending ?? 0)+(data?.reverseOutbox.processing ?? 0);
   const failures = (data?.reverseOutbox.failed ?? 0)+(data?.reverseOutbox.dead_letter ?? 0);
@@ -96,7 +104,7 @@ export default function MensageriaDiagnosticPage() {
         <button type="button" onClick={() => void consult()} disabled={busy} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 text-xs font-black text-zinc-950 transition-transform active:scale-[.99] disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"><RefreshCw size={16} className={busy?'animate-spin':''}/>{busy ? 'Atualizando…' : data ? 'Atualizar panorama' : 'Consultar panorama'}</button>
         <span className="inline-flex min-h-10 items-center gap-2 rounded-full border border-zinc-700 bg-zinc-900/80 px-3 text-[10px] font-bold text-zinc-300"><ShieldCheck size={14} className="text-emerald-400"/> Consulta protegida</span>
       </div>}
-      {data && <p role="status" className="mt-3 flex items-center gap-1.5 text-[10px] text-zinc-500"><Clock3 size={13}/> Atualizado: {new Date(data.checkedAt).toLocaleString('pt-BR')}</p>}
+      {data && <p role="status" className="mt-3 flex items-center gap-1.5 text-[10px] text-zinc-500"><Clock3 size={13}/> Evidência anterior: {new Date(data.checkedAt).toLocaleString('pt-BR')}</p>}
       {error && <p role="alert" className="mt-3 rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-xs text-red-200">{error}</p>}
     </header>
 
@@ -104,7 +112,7 @@ export default function MensageriaDiagnosticPage() {
       <section aria-label="Indicadores da integração" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <div className="min-w-0 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3.5"><Clock3 size={16} className="mb-2 text-amber-300"/><strong className="block text-2xl font-black tabular-nums">{data?pending:'—'}</strong><p className="mt-1 text-[10px] text-zinc-400">Em andamento</p></div>
         <div className="min-w-0 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3.5"><AlertTriangle size={16} className="mb-2 text-rose-300"/><strong className="block text-2xl font-black tabular-nums">{data?failures:'—'}</strong><p className="mt-1 text-[10px] text-zinc-400">Falhas da ponte</p></div>
-        <div className="min-w-0 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3.5"><Truck size={16} className="mb-2 text-emerald-300"/><strong className="block text-sm font-black">{data?(reverseReady?'Conectada':'Verificar'):'—'}</strong><p className="mt-1 text-[10px] text-zinc-400">Logística → Site</p></div>
+        <div className="min-w-0 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3.5"><Truck size={16} className="mb-2 text-sky-300"/><strong className="block text-sm font-black">{data?(reverseReady?'Configurada':'Verificar'):'—'}</strong><p className="mt-1 text-[10px] text-zinc-400">Logística → Site</p></div>
         <div className="min-w-0 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3.5"><ShieldCheck size={16} className="mb-2 text-sky-300"/><strong className="block text-sm font-black">{data?(data.gates.manualEnabled?'Habilitado':'OFF'):'—'}</strong><p className="mt-1 text-[10px] text-zinc-400">Avisos manuais</p></div>
       </section>
 
@@ -113,7 +121,7 @@ export default function MensageriaDiagnosticPage() {
         {journeyOpen && <div className="mt-2 border-t border-zinc-800/70 pt-3"><MessagingJourneyPanel loaded={Boolean(data)} bridgeReady={reverseReady} manualReady={Boolean(data?.gates.manualEnabled)} pending={pending} failures={failures} onTracking={() => router.push(withCurrentOperationalReturnTo('/mais/acompanhamento',true))} onReturns={() => router.push(withCurrentOperationalReturnTo('/entregas/retornos',true))} /></div>}
       </section>
       <section className="rounded-[22px] border border-zinc-800 bg-zinc-900/50 p-4">
-        <div className="flex items-center justify-between gap-3"><div><h2 className="font-heading text-sm font-black">Saúde da operação</h2><p className="mt-1 text-[11px] text-zinc-500">Visão compacta da fila logística</p></div><span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold ${data&&reverseReady?'border-emerald-500/25 bg-emerald-500/10 text-emerald-300':'border-amber-400/25 bg-amber-400/10 text-amber-200'}`}>{data&&reverseReady?'Ponte configurada':'Conferir'}</span></div>
+        <div className="flex items-center justify-between gap-3"><div><h2 className="font-heading text-sm font-black">Saúde da operação</h2><p className="mt-1 text-[11px] text-zinc-500">Visão compacta da fila logística</p></div><span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold ${data&&reverseReady?'border-sky-500/25 bg-sky-500/10 text-sky-300':'border-amber-400/25 bg-amber-400/10 text-amber-200'}`}>{data&&reverseReady?'Ponte configurada':'Conferir'}</span></div>
         <div className="mt-3 rounded-xl bg-zinc-950/70 p-3 text-[11px] leading-relaxed text-zinc-400">
           {data ? failures>0 ? `Há ${failures} evento(s) com falha na outbox logística. Veja os motivos abaixo antes de reprocessar.` : pending>0 ? `Há ${pending} evento(s) aguardando ou em processamento na ponte.` : 'Nenhuma pendência detectada nas categorias monitoradas da ponte.' : 'Toque em “Consultar panorama” para carregar informações reais do servidor.'}
         </div>
@@ -151,7 +159,7 @@ export default function MensageriaDiagnosticPage() {
             </>}
           </div>}
           {data?.providerAudit && <R75ProviderAuditCard audit={data.providerAudit} />}
-          {data?.providerAudit && <R75RecoveryAssistCard key={deliveryId} audit={data.providerAudit}
+          {data?.providerAudit && !error && <R75RecoveryAssistCard key={deliveryId} audit={data.providerAudit}
             delivery={deliveries.find(item => item.id === deliveryId)} selectedDeliveryId={deliveryId}
             auditedDeliveryId={auditedDeliveryId} />}
           {data && <details className="rounded-xl border border-zinc-800 bg-zinc-950/70"><summary className="min-h-11 cursor-pointer p-3 text-xs font-bold text-zinc-300">Todos os estados da outbox</summary><div className="grid grid-cols-2 gap-2 px-3 pb-3 text-[10px] text-zinc-400">{['pending','processing','failed','dead_letter'].map(key=><div key={key} className="rounded-lg bg-zinc-900 p-2">{key}: {data.reverseOutbox[key]??0}</div>)}</div></details>}

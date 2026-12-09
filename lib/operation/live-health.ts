@@ -42,14 +42,14 @@ export function healthSummary(rows:readonly HealthRow[],offline=false,error=fals
  const bad=rows.filter(r=>r.state==='attention'||r.state==='unavailable'||r.state==='recovering');
  if(bad.length)return {title:bad.some(r=>r.id==='backup')&&bad.every(r=>r.id==='backup')?'Proteção requer atenção':'Serviços requerem atenção',detail:bad.map(r=>r.label).join(' · ')+' — confira a evidência de cada dimensão.',tone:'amber'};
  if(rows.some(r=>r.state==='stale'))return {title:'Evidências desatualizadas',detail:'Atualize a consulta; estados anteriores não permanecem verdes.',tone:'neutral'};
- if(rows.length===HEALTH_DIMENSIONS.length&&rows.every(r=>r.state==='operational'||r.state==='disabled'))return {title:'Serviços verificados',detail:'Dimensões habilitadas com evidência atual.',tone:'green'};
+ if(rows.length===HEALTH_DIMENSIONS.length&&rows.some(r=>r.state==='operational')&&rows.every(r=>r.state==='operational'||r.state==='disabled'))return {title:'Serviços verificados',detail:'Dimensões habilitadas com evidência atual.',tone:'green'};
  return {title:'Verificação parcial',detail:'A fonte compartilhada de saúde ainda não cobre todas as dimensões.',tone:'neutral'};
 }
 /** In-memory observations only. This does not create the authoritative incident ledger. */
 export type QueueEpisode={id:string;startedAt:number;lastAt:number;endedAt:number|null;changes:{at:number;failures:number}[]};
 export function reconcileQueueEpisode(history:readonly QueueEpisode[],q:QueueObservation):QueueEpisode[]{
  const active=history.find(e=>e.endedAt===null),failures=q.failed+q.dead_letter;
- if(active&&q.observedAt<=active.lastAt)return [...history];
+ if(history.some(e=>q.observedAt<=e.lastAt))return [...history];
  if(!active&&!failures)return [...history];
  if(!active)return [{id:'reverse-queue:'+q.observedAt,startedAt:q.observedAt,lastAt:q.observedAt,endedAt:null,changes:[{at:q.observedAt,failures}]},...history];
  return history.map(e=>e.id!==active.id?e:{...e,lastAt:q.observedAt,endedAt:failures===0?q.observedAt:null,changes:e.changes.at(-1)?.failures===failures?e.changes:[...e.changes,{at:q.observedAt,failures}]});
@@ -70,7 +70,7 @@ export function createHealthReader(read:()=>Promise<unknown>,clock:()=>number=Da
    if(state.offline||now<nextAllowed||(!state.error&&state.queue&&now-state.queue.observedAt<HEALTH_TTL_MS))return Promise.resolve(state);
    emit({busy:true,attemptAt:now});
    flight=Promise.resolve().then(read).then(raw=>{
-    const q=parseQueueObservation(raw,clock());if(!q)throw Error('invalid observation');
+    const q=parseQueueObservation(raw,clock());if(!q||(state.queue&&q.observedAt<state.queue.observedAt))throw Error('invalid observation');
     failures=0;nextAllowed=0;history=reconcileQueueEpisode(history,q);emit({queue:q,error:false,busy:false});return state;
    }).catch(()=>{failures++;nextAllowed=clock()+Math.min(300_000,HEALTH_RETRY_MS*2**Math.min(failures-1,4));emit({error:true,busy:false});return state;}).finally(()=>{flight=null;});
    return flight;

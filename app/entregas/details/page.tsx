@@ -594,7 +594,6 @@ function DeliveryDetailsContent() {
           </p>
         </section>
       )}
-      {isTrackingOwner&&<OrderCommunicationPanel key={delivery.id} delivery={delivery}/>}
       {isTrackingOwner && (
         <details className="rounded-xl border border-zinc-800 p-2"><summary className="cursor-pointer px-2 py-1 text-xs text-zinc-500">Acompanhamento e suporte</summary><button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/mais/acompanhamento?id=${encodeURIComponent(delivery.id)}`,true))}
           className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl border border-cyan-500/20 bg-cyan-500/[.045] px-4 text-left text-xs font-black text-cyan-200"
@@ -681,6 +680,7 @@ function DeliveryDetailsContent() {
         </div>
       </section>
 
+      {isTrackingOwner&&<OrderCommunicationPanel key={delivery.id} delivery={delivery}/>}
       {!cancelled&&delivery.payment_method==='pix'&&<section aria-label="Conferência Pix" className="rounded-2xl border border-amber-500/25 bg-zinc-900/45 p-3">
         <p className={'flex items-center gap-2 text-sm font-black '+(paymentConfirmed?'text-emerald-300':'text-amber-200')}><QrCode size={17}/>{paymentConfirmed?'Pix confirmado · não cobrar':'Pix aguardando conferência'}</p>
         {delivery.site_pix_key_copied_at&&<p className="mt-1 text-xs text-zinc-300">Chave Pix copiada · {dateTime(delivery.site_pix_key_copied_at)}. Não comprova pagamento.</p>}

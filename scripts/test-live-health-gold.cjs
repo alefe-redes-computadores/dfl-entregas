@@ -17,8 +17,10 @@ const h=load('lib/operation/live-health.ts'),m=load('lib/operation/message-histo
  assert(h.projectHealth(h.queueEvidence(read.getSnapshot().queue),now,false,true).every(r=>r.state==='unknown'));
  read.setOffline(true);now+=h.HEALTH_RETRY_MS;await read.refresh();assert.equal(calls,before,'no offline reads');
  read.setOffline(false);fail=false;failed=0;await read.refresh();assert(read.getHistory()[0].endedAt!==null);assert.equal(h.healthSummary(h.projectHealth(h.queueEvidence(read.getSnapshot().queue),now)).tone,'neutral');
+ const closed=read.getHistory();assert.equal(h.reconcileQueueEpisode(closed,{...read.getSnapshot().queue,observedAt:closed[0].startedAt,failed:3}).length,1,'old evidence cannot reopen a closed episode');
  const evidence=h.HEALTH_DIMENSIONS.map(([id])=>({id,state:'operational',observedAt:now,validUntil:now+1000,detail:'Synthetic evidence'}));
  assert.equal(h.healthSummary(h.projectHealth(evidence,now)).tone,'green');
+ assert.equal(h.healthSummary(h.projectHealth(evidence.map(e=>({...e,state:'disabled'})),now)).tone,'neutral');
  const backup=evidence.map(e=>e.id==='backup'?{...e,state:'attention'}:e);
  assert.equal(h.healthSummary(h.projectHealth(backup,now)).title,'Proteção requer atenção');
  assert.equal(h.projectHealth(backup,now).find(r=>r.id==='orders').state,'operational');
