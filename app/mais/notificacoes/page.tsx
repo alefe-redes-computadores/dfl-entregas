@@ -151,7 +151,7 @@ export default function NotificationSettingsPage() {
   const inbox=useNotificationInbox(uid);
   const {scope,projection,reminders,actionCount}=useOperationalAlerts();
   const [tab,setTab]=useState<'actions'|'inbox'|'settings'>('inbox');
-  useEffect(()=>{if(new URLSearchParams(window.location.search).get('tab')==='actions')setTab('actions');},[]);
+  useEffect(()=>{const requested=new URLSearchParams(window.location.search).get('tab');if(requested==='actions'||requested==='inbox'||requested==='settings')setTab(requested);},[]);
   const storeSettings = useAppStore((state) => state.storeSettings);
   const updateStoreSettings = useAppStore((state) => state.updateStoreSettings);
   const [permissionState, setPermissionState] = useState<
@@ -346,7 +346,7 @@ export default function NotificationSettingsPage() {
 
   return (
     <div className="pb-28">
-      <PageHeader title="Notificações" subtitle="Ações, avisos e preferências" to="/mais" onBack={()=>router.replace('/mais')}/>
+      <PageHeader title="Notificações" subtitle="Ações, avisos e preferências" to="/mais"/>
 
       <nav aria-label="Seções de notificações" className="mb-4 grid grid-cols-3 gap-1 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-1">{([['actions','Ações',actionCount],['inbox','Avisos',inbox.unread],['settings','Preferências',0]] as const).map(([key,label,count])=><button key={key} type="button" aria-pressed={tab===key} onClick={()=>setTab(key)} className={`min-h-12 rounded-xl px-1 text-xs font-black ${tab===key?'bg-zinc-700 text-zinc-100':'text-zinc-400'}`}>{label}{count>0&&<span className="ml-1 text-amber-300">{count}</span>}</button>)}</nav>
       {tab==='actions'?<OperationalAlertActions scope={scope} projection={projection} reminders={reminders}/>:tab==='inbox'?<NotificationInbox/>:<>

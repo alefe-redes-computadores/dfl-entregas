@@ -9,7 +9,7 @@ type Entry = {raw?:string|null;snapshot:HistorySnapshot;listeners:Set<()=>void>}
 function isNotice(value:unknown):value is Notice {
  if(!value || typeof value!=='object')return false;
  const row=value as Partial<Notice>;
- return typeof row.id==='string'&&typeof row.title==='string'&&typeof row.at==='number'&&Number.isFinite(row.at);
+ return typeof row.id==='string'&&typeof row.title==='string'&&typeof row.at==='number'&&Number.isFinite(new Date(row.at).getTime());
 }
 /** One parsed snapshot per active UID. Storage failures must not overwrite historical data. */
 export function createNotificationHistoryStore(storage:()=>StoragePort){
