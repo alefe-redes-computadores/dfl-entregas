@@ -6,6 +6,7 @@ import type { Customer, Delivery, Motoboy, Route, StockProduct } from '@/types';
 import { normalizeOperationSearch } from '@/lib/operation/searchR99';
 
 export type Search360Kind = 'delivery' | 'customer' | 'route' | 'stock' | 'motoboy';
+export const ASSISTANT_SEARCH_LIMIT=40;
 export type Search360Result = Readonly<{
   id: string; kind: Search360Kind; title: string; detail: string; href: string; score: number;
 }>;
@@ -137,9 +138,9 @@ function fieldMatcher(terms:string){
 }
 
 export function searchAssistantSnapshotPremium(
-  raw: string, snapshot: Search360Snapshot, limit = 12,
+  raw: string, snapshot: Search360Snapshot, limit = 12, kindFilter?: Search360Kind,
 ): Search360Result[] {
-  const cap = Number.isFinite(limit) ? Math.max(0, Math.min(40, Math.trunc(limit))) : 0;
+  const cap = Number.isFinite(limit) ? Math.max(0, Math.min(ASSISTANT_SEARCH_LIMIT, Math.trunc(limit))) : 0;
   if (!cap) return [];
   const time = parseAssistantTimeIntent(raw);
   const terms = assistantSearchTerms(raw);
@@ -151,7 +152,9 @@ export function searchAssistantSnapshotPremium(
   const results: Search360Result[] = [];
   // Apenas os candidatos encontrados são datados: nenhuma varredura extra no histórico.
   const deliveryRecency = new Map<string, number>();
-  const allowed = (kind: Search360Kind) => !scope || scope === kind;
+  // Apply the explicit UI scope before ranking and truncation. Preserve the
+  // semantic scope inferred from the query; linked records stay a separate projection.
+  const allowed = (kind: Search360Kind) => (!scope || scope === kind) && (!kindFilter || kindFilter === kind);
   const add = (item: Search360Result) => results.push(item);
   const matcher=fieldMatcher(terms);
   const deliveryFields=collectionFields(snapshot.deliveries),customerFields=collectionFields(snapshot.customers),routeFields=collectionFields(snapshot.routes),productFields=collectionFields(snapshot.products);
@@ -279,14 +282,14 @@ export function resolveAssistantEnter(
       matches.some(item=>item.kind==='delivery')) return {state:'choose'};
   const specific = Boolean(assistantSearchTerms(raw));
   if (top && (time || (specific && top.score >= 520))) {
-    if (matches.some((next,index) => index > 0 && next.score === top.score && next.kind === top.kind))
+    if (matches.some((next,index) => index > 0 && next.score === top.score))
       return {state:'choose'};
     return {state:'match',href:top.href};
   }
   if (destinationHref?.startsWith('/') && !destinationHref.startsWith('//') && !time)
     return {state:'destination',href:destinationHref};
   if (top) {
-    if (matches.some((next,index)=> index>0 && next.score === top.score && next.kind === top.kind))
+    if (matches.some((next,index)=> index>0 && next.score === top.score))
       return {state:'choose'};
     return {state:'match',href:top.href};
   }

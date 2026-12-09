@@ -30,3 +30,24 @@ console.log('ONE SEARCH: authorized IDs, ambiguity, no invented relation PASS');
 const display=candidate.visibleAssistantResults([{id:'exact',kind:'delivery',score:1800},{id:'customer',kind:'customer',score:530},{id:'route',kind:'route',score:290}],'all');
 assert.deepEqual(display.map(x=>x.id),['exact','customer','route'],'UI respects relevance before category');
 assert.deepEqual(candidate.visibleAssistantResults(display,'customer').map(x=>x.id),['customer']);
+
+// R2: same relevance across entity namespaces must never auto-navigate.
+const tieData={deliveries:[],customers:[],routes:[{id:'same-code',name:'Rota de teste',motoboy_name:'Operador'}],products:[{id:'same-code',name:'Produto de teste',category:'Teste',active:true}],motoboys:[]};
+const ties=candidate.searchAssistantSnapshotPremium('same-code',tieData,40);
+assert.equal(ties.length,2);
+assert.equal(ties[0].score,ties[1].score);
+assert.equal(candidate.resolveAssistantEnter('same-code',ties).state,'choose');
+const routeOnly=candidate.searchAssistantSnapshotPremium('same-code',tieData,40,'route');
+assert.deepEqual(routeOnly.map(row=>row.id),['route:same-code']);
+assert.equal(candidate.resolveAssistantEnter('same-code',routeOnly).href,'/rotas/details?id=same-code');
+// Scope must precede the result cap; otherwise a visible category can be falsely empty.
+const crowded={...tieData,routes:[{id:'route-alpha',name:'Alfa rota',motoboy_name:'Operador'}],products:Array.from({length:45},(_,i)=>({id:'product-'+i,name:'Alfa',category:'Teste',active:true}))};
+assert.equal(candidate.searchAssistantSnapshotPremium('Alfa',crowded,candidate.ASSISTANT_SEARCH_LIMIT).some(row=>row.kind==='route'),false);
+const scoped=candidate.searchAssistantSnapshotPremium('Alfa',crowded,candidate.ASSISTANT_SEARCH_LIMIT,'route');
+assert.deepEqual(scoped.map(row=>row.id),['route:route-alpha']);
+assert.equal(candidate.resolveAssistantEnter('Alfa',scoped).href,'/rotas/details?id=route-alpha');
+assert.deepEqual(candidate.searchAssistantSnapshotPremium('pedido 100033',data,40,'route'),[],'explicit UI scope cannot change semantic query scope');
+const palette=fs.readFileSync('components/assistant/GlobalAssistantPalette.tsx','utf8');
+assert(palette.includes('ASSISTANT_SEARCH_LIMIT, kindFilter === \'all\' ? undefined : kindFilter'));
+assert(palette.includes('!scopedMatches.some(direct => direct.id === item.id)'));
+console.log('ONE SEARCH R2: cross-kind ties, scope-before-cap and navigation consistency PASS');

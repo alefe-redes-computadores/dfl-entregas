@@ -8,7 +8,7 @@ import { ArrowRight, Bike, Boxes, CheckCircle2, ChevronRight, Clock3, Inbox, Pac
 import { useAppStore } from '@/store/useAppStore';
 import { saoPauloDateKey } from '@/lib/reports/time';
 import { assistantDestinations } from '@/lib/operation/assistant-intent';
-import { assistantSessionExamples, parseAssistantTimeIntent, resolveAssistantEnter, searchAssistantSnapshotPremium, relatedAssistantRecords, visibleAssistantResults } from '@/lib/operation/assistant-search-premium';
+import { ASSISTANT_SEARCH_LIMIT, assistantSessionExamples, parseAssistantTimeIntent, resolveAssistantEnter, searchAssistantSnapshotPremium, relatedAssistantRecords, visibleAssistantResults } from '@/lib/operation/assistant-search-premium';
 import { ASSISTANT_SHORTCUTS, assistantShortcutByCommand, assistantShortcutById, type AssistantShortcutId } from '@/lib/operation/assistant-shortcuts';
 import { useAssistantShortcuts } from '@/hooks/useAssistantShortcuts';
 
@@ -38,9 +38,10 @@ export function GlobalAssistantPalette({ onClose,initialState,onNavigateState }:
   const day = saoPauloDateKey(selectedDate);
   const timeIntent = useMemo(() => parseAssistantTimeIntent(deferred), [deferred]);
   const suggestions = useMemo(() => timeIntent ? [] : assistantDestinations(deferred, day), [deferred, day, timeIntent]);
-  const matches = useMemo(() => privacy ? [] : searchAssistantSnapshotPremium(deferred, { deliveries, customers, routes, products, motoboys }, 40), [deferred, deliveries, customers, routes, products, motoboys, privacy]);
-  const found = useMemo(() => visibleAssistantResults(matches,kindFilter), [matches, kindFilter]);
-  const related = useMemo(() => privacy ? [] : relatedAssistantRecords(deferred, matches, { deliveries, customers, routes, products, motoboys }).filter(item => kindFilter === 'all' || item.kind === kindFilter), [deferred, matches, deliveries, customers, routes, products, motoboys, privacy, kindFilter]);
+  const matches = useMemo(() => privacy ? [] : searchAssistantSnapshotPremium(deferred, { deliveries, customers, routes, products, motoboys }, ASSISTANT_SEARCH_LIMIT), [deferred, deliveries, customers, routes, products, motoboys, privacy]);
+  const scopedMatches = useMemo(() => privacy ? [] : kindFilter === 'all' ? matches : searchAssistantSnapshotPremium(deferred, { deliveries, customers, routes, products, motoboys }, ASSISTANT_SEARCH_LIMIT, kindFilter), [matches, kindFilter, deferred, deliveries, customers, routes, products, motoboys, privacy]);
+  const found = useMemo(() => visibleAssistantResults(scopedMatches,kindFilter), [scopedMatches, kindFilter]);
+  const related = useMemo(() => privacy ? [] : relatedAssistantRecords(deferred, matches, { deliveries, customers, routes, products, motoboys }).filter(item => (kindFilter === 'all' || item.kind === kindFilter) && !scopedMatches.some(direct => direct.id === item.id)), [deferred, matches, scopedMatches, deliveries, customers, routes, products, motoboys, privacy, kindFilter]);
   const pendingResults = query.trim() !== deferred;
   const sessionExamples = useMemo(() => assistantSessionExamples(sessionSeed), [sessionSeed]);
 
@@ -73,9 +74,9 @@ export function GlobalAssistantPalette({ onClose,initialState,onNavigateState }:
     if (!typed) return;
     // Cálculo síncrono com o texto atual: nunca navegar para resultado antigo do useDeferredValue.
     const destination = parseAssistantTimeIntent(typed) ? undefined : assistantDestinations(typed, day)[0];
-    const ranked = privacy ? [] : searchAssistantSnapshotPremium(typed, { deliveries, customers, routes, products, motoboys }, 24).filter(item => kindFilter === 'all' || item.kind === kindFilter);
+    const ranked = privacy ? [] : searchAssistantSnapshotPremium(typed, { deliveries, customers, routes, products, motoboys }, ASSISTANT_SEARCH_LIMIT, kindFilter === 'all' ? undefined : kindFilter);
     const decision = resolveAssistantEnter(typed, ranked, destination?.href);
-    if (decision.state === 'choose') return; // Nomes iguais: escolher cartão individual.
+    if (decision.state === 'choose') return; // Empate entre registros: escolher cartão individual.
     if (decision.href) navigate(decision.href);
     else setNoResults(true);
   };
