@@ -55,3 +55,16 @@ assert(!feedback.operationalErrorExplanation({code:'unavailable',message:'SECRET
 assert(!feedback.operationalErrorExplanation(new Error('SECRET')).includes('SECRET'));
 feedback.feedbackWithDetails('error','Sem confirmação',{owner:'fixture',title:'Sem confirmação',summary:'Confira o registro.',rows:[{label:'Pedido 1',detail:'Não confirmado.'}]},{id:'batch'});
 assert.equal(events.at(-1).opts.id,'batch');assert.equal(events.at(-1).opts.action.label,'Detalhes');assert.equal(events.at(-1).opts.description,undefined);
+
+const editRev=load('lib/operation/edit-draft-revision.ts');
+const draft=editRev.captureEditDraft('a',{id:'delivery-a',updated_at:'r1'});
+assert(editRev.editDraftStillCurrent(draft,'a',{id:'delivery-a',updated_at:'r1'}));
+assert(!editRev.editDraftStillCurrent(draft,'b',{id:'delivery-a',updated_at:'r1'}));
+assert(!editRev.editDraftStillCurrent(draft,'a',{id:'delivery-a',updated_at:'r2'}));
+assert(!editRev.editDraftStillCurrent(draft,'a',{id:'delivery-b',updated_at:'r1'}));
+const legacyDraft=editRev.captureEditDraft('a',{id:'legacy'});
+assert(editRev.editDraftStillCurrent(legacyDraft,'a',{id:'legacy'}));
+assert(!editRev.editDraftStillCurrent(legacyDraft,'a',{id:'legacy',updated_at:'r1'}));
+const editSrc=fs.readFileSync('app/entregas/editar/page.tsx','utf8'),editStore=fs.readFileSync('store/useAppStore.ts','utf8');
+assert(editSrc.includes('mutationFlight.current=true')&&editSrc.includes('assertDraftCurrent()')&&editSrc.includes('selectedData,linkedContactPatch,baseline!.revision'));
+assert(editStore.includes('assertEntityRevision(deliveryToUpdate,expectedUpdatedAt)')&&editStore.includes('if(local.id===deliveryId)assertEntityRevision(remote,expectedUpdatedAt)'));

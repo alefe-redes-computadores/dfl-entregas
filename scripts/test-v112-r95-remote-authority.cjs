@@ -53,7 +53,7 @@ rejects(()=>adjust(a,undefined),'outro aparelho');
 const store=read('store/useAppStore.ts'),pre=read('scripts/pre-apk.cjs');
 for(const [part,label] of [
  ['if (criticalOperation)', 'conclusao, reabertura, mudanca e retorno exigem leitura remota'],
- ['const criticalOperation = isCompleting || isReopening || routeChanged || isReturning || contactChanged || Boolean(linkedContactPatch) || confirmingSitePix || confirmingManualPix;', 'retorno integra fronteira critica transacional'],
+ ['const criticalOperation = isCompleting || isReopening || routeChanged || isReturning || contactChanged || Boolean(linkedContactPatch) || confirmingSitePix || confirmingManualPix || expectedUpdatedAt!==undefined;', 'retorno e edição com revisão explícita integram fronteira crítica transacional'],
  ['assertRemoteDeliveryTransition(deliveryToUpdate, remoteDelivery, dataWithTimestamp, remoteRoute, needsRoute)', 'autoridade remota chamada'],
  ["queueDeliveryDocuments(queueEntityWrite, [id], () => batch.commit())", 'fila R94 para demais edições'],
  ["queueDeliveryDocuments(queueEntityWrite, [id], () =>", 'fila R94 para commits críticos'],
@@ -77,3 +77,5 @@ for(let i=0;i<6000;i++){
  n++;
 }
 console.log(`R95: ${n} contratos/casos aprovados. Sem conexão Firebase nem escrita.`);
+
+assert.ok(store.includes('if(remoteDelivery)assertEntityRevision(remoteDelivery,expectedUpdatedAt)'),'CAS explícito inclui revisão legada nula');

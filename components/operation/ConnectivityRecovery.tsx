@@ -17,6 +17,7 @@ export function ConnectivityRecovery() {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    offlineSeen.current=false;lastAttempt.current=0;
     const refresh = () => {
       const isOnline = navigator.onLine !== false;
       setOnline(isOnline);
@@ -40,11 +41,11 @@ export function ConnectivityRecovery() {
         hasSyncError: snapshot.syncError,
         hasUnverifiedWrite: readWriteJournal(owner).some(x => x.status === 'unverified'),
       })) return;
-      if (timer.current) clearTimeout(timer.current);
+      if (timer.current) return;
       timer.current = setTimeout(() => {
+        timer.current=null;
         const current = useAppStore.getState();
-        if (navigator.onLine === false || document.visibilityState === 'hidden' || !current.authLoaded ||
-          !current.hasHydrated || current.user?.uid !== owner || current.isSyncing) return;
+        if(document.visibilityState==='hidden'||!mayReconcileAfterReconnect({wasOffline:offlineSeen.current||readWriteJournal(owner).some(x=>x.status==='unverified'),online:navigator.onLine!==false,authenticated:Boolean(owner&&current.user?.uid===owner&&current.authLoaded),hydrated:current.hasHydrated,syncing:current.isSyncing,elapsedSinceLastAttemptMs:Date.now()-lastAttempt.current,hasSyncError:current.syncError,hasUnverifiedWrite:readWriteJournal(owner).some(x=>x.status==='unverified')}))return;
         // Só consumir cooldown após realmente disparar a leitura.
         lastAttempt.current = Date.now();
         offlineSeen.current = false;
@@ -70,6 +71,7 @@ export function ConnectivityRecovery() {
       window.removeEventListener('offline', refresh);
       window.removeEventListener(WRITE_JOURNAL_EVENT, refresh);
       if (timer.current) clearTimeout(timer.current);
+      timer.current=null;
     };
   }, [owner]);
 
