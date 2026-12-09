@@ -79,7 +79,7 @@ export default function HomologacaoMensageria(){
   return <div className="dfl-page mx-auto max-w-2xl space-y-4 pb-24">
     <header className="space-y-2">
       <button type="button" onClick={()=>router.push('/mais/mensageria')} className="flex min-h-11 items-center gap-2 text-sm text-zinc-300"><ArrowLeft size={17}/> Voltar à mensageria</button>
-      <p className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[.18em] text-amber-400"><ShieldCheck size={17}/> MSG-M6 · Homologação</p>
+      <p className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[.18em] text-amber-400"><ShieldCheck size={17}/> Verificação protegida da mensageria</p>
       <h1 className="font-heading text-2xl font-black text-white">Teste protegido do bot</h1>
       <p className="text-xs leading-relaxed text-zinc-400">Primeiro testamos a ponte assinada sem enviar nada. Depois, com duas configurações independentes, podemos colocar um pedido fictício na fila do WhatsApp, exclusivamente para o número de teste autorizado.</p>
     </header>

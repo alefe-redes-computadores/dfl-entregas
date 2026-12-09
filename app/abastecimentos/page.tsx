@@ -1,10 +1,12 @@
 // app/abastecimentos/page.tsx
 'use client';
+import {OperationEmptyState} from '@/components/operation/OperationEmptyState';
+import {useFilterDraft} from '@/hooks/useFilterDraft';
 import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
 import {CreateAction} from '@/components/layout/CreateAction';
 import { PageHeader } from '@/components/layout/PageHeader';
 
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   CalendarDays,
@@ -88,7 +90,8 @@ export default function StockSuppliesPage() {
   const [status, setStatus] = useState<StockSupplyStatus | 'todos'>('todos');
   const [buyer, setBuyer] = useState('todos');
   const [supplierFilter, setSupplierFilter] = useState('todos');
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterDraft=useFilterDraft({status,buyer,supplierFilter});
+  const filtersOpen=filterDraft.open;
   const [actionOnly, setActionOnly] = useState(false);
   const [expandedDays, setExpandedDays] = useState<
     Record<string, boolean>
@@ -107,8 +110,8 @@ export default function StockSuppliesPage() {
     .trim()
     .toLocaleLowerCase('pt-BR');
 
-  const filtered = useMemo(
-    () =>
+  const selectSupplies=useCallback(
+    ({status,buyer,supplierFilter}:typeof filterDraft.value) =>
       monthly
         .filter((item) => {
           // Filtre primeiro pelos campos baratos. A montagem do texto
@@ -122,14 +125,11 @@ export default function StockSuppliesPage() {
             item.purchaser_name || ''
           } ${item.items.map((current) => current.name).join(' ')}`.toLocaleLowerCase('pt-BR');
           return haystack.includes(normalizedQuery);
-        })
-        .sort(
-          (a, b) =>
-            supplyDate(b).getTime() -
-            supplyDate(a).getTime(),
-        ),
-    [actionOnly, buyer, monthly, normalizedQuery, status, supplierFilter],
+        }),
+    [actionOnly, monthly, normalizedQuery],
   );
+  const filtered=useMemo(()=>selectSupplies({status,buyer,supplierFilter}).sort((a,b)=>supplyDate(b).getTime()-supplyDate(a).getTime()),[selectSupplies,status,buyer,supplierFilter]);
+  const draftPreview=useMemo(()=>!filterDraft.open?null:filterDraft.dirty?selectSupplies(filterDraft.value).length:filtered.length,[filterDraft.open,filterDraft.dirty,filterDraft.value,selectSupplies,filtered.length]);
 
   const days = useMemo(
     () =>
@@ -265,7 +265,7 @@ export default function StockSuppliesPage() {
       <div className="flex items-center gap-2">
         <button
           type="button"
-          onClick={() => setFiltersOpen(true)}
+          onClick={filterDraft.begin}
           className={`flex h-11 items-center gap-2 rounded-[14px] border px-3.5 text-[10px] font-black ${
             activeFilterCount
               ? 'border-amber-500/30 bg-amber-500/10 text-amber-300'
@@ -297,16 +297,16 @@ export default function StockSuppliesPage() {
       </div>
 
       {filtersOpen && (
-        <FilterSheet title="Filtrar compras" onClose={()=>setFiltersOpen(false)}>
-            <PurchaseFilter label="Situação" value={status} setValue={(value)=>setStatus(value as StockSupplyStatus | 'todos')} options={[
+        <FilterSheet title="Filtrar compras" onClose={filterDraft.cancel} preview={draftPreview===null?null:draftPreview+' compra(s)'}>
+            <PurchaseFilter label="Situação" value={filterDraft.value.status} setValue={value=>filterDraft.patch({status:value as StockSupplyStatus|'todos'})} options={[
               ['todos','Todas'],['solicitado','Solicitado'],['em_compra','Em compra'],['recebido','Recebido'],['conferido','Conferido']
             ]} />
-            <PurchaseFilter label="Comprador" value={buyer} setValue={setBuyer} options={[['todos','Todos'],...buyers.map((value)=>[value,value] as [string,string])]} />
-            <PurchaseFilter label="Fornecedor" value={supplierFilter} setValue={setSupplierFilter} options={[['todos','Todos'],...supplierNames.map((value)=>[value,value] as [string,string])]} />
+            <PurchaseFilter label="Comprador" value={filterDraft.value.buyer} setValue={value=>filterDraft.patch({buyer:value})} options={[['todos','Todos'],...buyers.map((value)=>[value,value] as [string,string])]} />
+            <PurchaseFilter label="Fornecedor" value={filterDraft.value.supplierFilter} setValue={value=>filterDraft.patch({supplierFilter:value})} options={[['todos','Todos'],...supplierNames.map((value)=>[value,value] as [string,string])]} />
 
             <div className="mt-5 grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => { setStatus('todos'); setBuyer('todos'); setSupplierFilter('todos'); }} className="h-12 rounded-xl border border-zinc-800 text-xs font-black text-zinc-500">Limpar</button>
-              <button type="button" onClick={() => {setFiltersOpen(false);setExpandedDays({});scrollResults();}} className="h-12 rounded-xl bg-amber-500 text-xs font-black text-zinc-950">Aplicar</button>
+              <button type="button" onClick={()=>filterDraft.patch({status:'todos',buyer:'todos',supplierFilter:'todos'})} className="h-12 rounded-xl border border-zinc-800 text-xs font-black text-zinc-500">Limpar</button>
+              <button type="button" onClick={()=>filterDraft.apply(next=>{setStatus(next.status);setBuyer(next.buyer);setSupplierFilter(next.supplierFilter);setExpandedDays({});scrollResults();})} className="h-12 rounded-xl bg-amber-500 text-xs font-black text-zinc-950">Aplicar</button>
             </div>
         </FilterSheet>
       )}
@@ -446,7 +446,7 @@ export default function StockSuppliesPage() {
         })}
 
         {!days.length && (
-          <div className="dfl-empty">
+          <OperationEmptyState sourceCount={supplies.length}><div className="dfl-empty">
             <PackageOpen
               size={34}
               className="mx-auto text-zinc-700"
@@ -454,7 +454,7 @@ export default function StockSuppliesPage() {
             <p className="mt-3 text-sm font-bold text-zinc-400">
               Nenhuma compra encontrada
             </p>
-          </div>
+          </div></OperationEmptyState>
         )}
       </section>
     </div>

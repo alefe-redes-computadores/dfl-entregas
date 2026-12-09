@@ -46,3 +46,49 @@ const rev=load('lib/store/guardedEntityUpdate.ts',{'firebase/firestore':{}});ass
 
 const equivalence=content.looseEquivalencePreview('pct',100,{current:3,minimum:1,ideal:5,cost:25});assert.deepEqual(equivalence,{factor:100,currentUnits:300,minimumUnits:100,idealUnits:500,unitCost:.25,valuation:75});assert.equal(content.looseEquivalencePreview('kg',100,{current:3,minimum:1,ideal:5,cost:25}),null);assert.equal(content.looseEquivalencePreview('pct',100,{current:-3,minimum:1,ideal:5,cost:25}),null);
 const shopping=fs.readFileSync('app/estoque/compras/page.tsx','utf8');assert.ok(shopping.indexOf('id="dfl-purchase-review"')<shopping.indexOf('id="dfl-purchase-market"'));assert.ok(shopping.indexOf('id="dfl-purchase-market"')<shopping.indexOf('id="dfl-purchase-final"'));assert.ok(shopping.includes('claimSubmission')&&shopping.includes('releaseSubmission'));
+
+const batch=feedback.batchCompletionFeedback(3,2);
+assert.equal(batch.kind,'error');assert.equal(batch.confirmed,2);assert.equal(batch.unconfirmed,1);
+assert.equal(feedback.batchCompletionFeedback(3,3).kind,'success');
+assert.throws(()=>feedback.batchCompletionFeedback(2,3));
+assert(!feedback.operationalErrorExplanation({code:'unavailable',message:'SECRET'}).includes('SECRET'));
+assert(!feedback.operationalErrorExplanation(new Error('SECRET')).includes('SECRET'));
+feedback.feedbackWithDetails('error','Sem confirmação',{owner:'fixture',title:'Sem confirmação',summary:'Confira o registro.',rows:[{label:'Pedido 1',detail:'Não confirmado.'}]},{id:'batch'});
+assert.equal(events.at(-1).opts.id,'batch');assert.equal(events.at(-1).opts.action.label,'Detalhes');assert.equal(events.at(-1).opts.description,undefined);
+
+const editRev=load('lib/operation/edit-draft-revision.ts');
+const draft=editRev.captureEditDraft('a',{id:'delivery-a',updated_at:'r1'});
+assert(editRev.editDraftStillCurrent(draft,'a',{id:'delivery-a',updated_at:'r1'}));
+assert(!editRev.editDraftStillCurrent(draft,'b',{id:'delivery-a',updated_at:'r1'}));
+assert(!editRev.editDraftStillCurrent(draft,'a',{id:'delivery-a',updated_at:'r2'}));
+assert(!editRev.editDraftStillCurrent(draft,'a',{id:'delivery-b',updated_at:'r1'}));
+const legacyDraft=editRev.captureEditDraft('a',{id:'legacy'});
+assert(editRev.editDraftStillCurrent(legacyDraft,'a',{id:'legacy'}));
+assert(!editRev.editDraftStillCurrent(legacyDraft,'a',{id:'legacy',updated_at:'r1'}));
+const editSrc=fs.readFileSync('app/entregas/editar/page.tsx','utf8'),editStore=fs.readFileSync('store/useAppStore.ts','utf8');
+assert(editSrc.includes('mutationFlight.current=true')&&editSrc.includes('assertDraftCurrent()')&&editSrc.includes('selectedData,linkedContactPatch,baseline!.revision'));
+assert(editStore.includes('assertEntityRevision(deliveryToUpdate,expectedUpdatedAt)')&&editStore.includes('if(local.id===deliveryId)assertEntityRevision(remote,expectedUpdatedAt)'));
+
+const oldSite={id:'site-a',source_system:'dfl_site',updated_at:'r1',site_contact_revision:'',phone:'34900000000',value:35,observation:'preserve'};
+const newSite={...oldSite,updated_at:'r2',phone:'+5534999990000',site_contact_revision:'contact-r85-'+'a'.repeat(64),site_contact_consent:true,site_contact_corrected_at:'2026-12-09T15:00:00Z'};
+assert(editRev.canRebaseSiteContact(oldSite,newSite,true,true));
+assert(!editRev.canRebaseSiteContact(oldSite,{...newSite,value:36},true,true));
+assert(!editRev.canRebaseSiteContact(oldSite,{...newSite,observation:'new'},true,true));
+assert(!editRev.canRebaseSiteContact(oldSite,newSite,false,true));
+assert(!editRev.canRebaseSiteContact(oldSite,newSite,true,false));
+assert(!editRev.canRebaseSiteContact(oldSite,{...newSite,site_contact_revision:''},true,true));
+
+const syncView=load('lib/operation/sync-presentation.ts');
+const syncNow=Date.parse('2026-12-09T17:00:00Z'),baseView={online:true,syncing:false,failed:false,now:syncNow};
+assert.equal(syncView.syncPresentation(baseView).state,'unknown');
+assert.equal(syncView.syncPresentation({...baseView,lastSuccess:new Date(syncNow+1000).toISOString()}).state,'unknown');
+assert.equal(syncView.syncPresentation({...baseView,lastSuccess:new Date(syncNow-59000).toISOString()}).label,'Atualizado agora');
+assert.equal(syncView.syncPresentation({...baseView,lastSuccess:new Date(syncNow-120000).toISOString()}).state,'recent');
+assert.equal(syncView.syncPresentation({...baseView,lastSuccess:new Date(syncNow-86400000).toISOString()}).state,'previous');
+assert(syncView.syncPresentation({...baseView,lastSuccess:new Date(syncNow-86400000).toISOString()}).label.includes('08/12/2026'));
+assert.equal(syncView.syncPresentation({...baseView,online:false,syncing:true}).state,'offline');
+assert.equal(syncView.syncPresentation({...baseView,failed:true}).state,'failed');
+const terminalClient=fs.readFileSync('lib/integration/client/terminalSync.ts','utf8'),terminalQueue=fs.readFileSync('components/operation/TerminalSyncQueue.tsx','utf8');
+assert(terminalClient.includes("if(!applied)throw")&&terminalClient.includes('auth.currentUser!==user'));
+assert(terminalQueue.indexOf('await refreshTerminalProjection')<terminalQueue.indexOf('toast.success(result.message'));
+assert(!terminalQueue.includes('error instanceof Error?error.message'));

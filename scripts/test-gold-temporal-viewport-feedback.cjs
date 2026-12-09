@@ -11,3 +11,6 @@ assert(read('app/loja/page.tsx').includes('selected?.hour??timePicker.hour'),'st
 assert(read('app/loja/page.tsx').includes('grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2'),'pause fields have full width on phones');
 assert(read('lib/operational-toast.ts').includes('lastPulse'),'repeated feedback deduplicated');
 console.log('GOLD TEMPORAL VIEWPORT FEEDBACK: TS syntax, shared controls, confirmation authority and viewport contracts OK');
+
+const dialog=read('hooks/useOperationalDialog.ts');for(const token of ['useOperationalDialog','dfl:native-back-request','Escape','document.body.style.overflow','focusable','priority','stopImmediatePropagation'])assert(dialog.includes(token),token);
+for(const p of ['components/ui/FilterSheet.tsx','components/ui/TemporalSelectionSheet.tsx','components/operation/OperationalNotifications.tsx','components/assistant/GlobalAssistantPalette.tsx','components/layout/BottomNav.tsx','components/navigation/OperationalConfirmationHost.tsx'])assert(read(p).includes('useOperationalDialog('),p+' shared lifecycle');

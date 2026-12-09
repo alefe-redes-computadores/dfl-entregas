@@ -183,7 +183,8 @@ export function nativeBackTarget(pathname: string, search = ''): string | null {
   // Central hoje possui retorno canônico para Mais.
   if (path === '/confirmacoes') return '/mais';
 
-  if (path === '/mais/notificacoes') return '/mais';
+  if (path === '/mais/notificacoes' || path === '/mais/saude') return '/mais';
+  if (path === '/mais/comunicacao/pedido') return '/mais/comunicacao';
   if (path === '/mais/mensageria') return '/mais/comunicacao?tab=mensagens';
   if (path === '/mais/acompanhamento') return '/mais/comunicacao?tab=acompanhamento';
 

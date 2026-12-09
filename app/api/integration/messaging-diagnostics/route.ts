@@ -7,6 +7,7 @@ import { reverseOutboxStats, recentReverseOutboxIssues } from '@/lib/integration
 import { planManualMessage, type ManualDeliveryRecord, type ManualRouteRecord } from '@/lib/integration/manualMessagingPolicy';
 import { readManualProviderAudit } from '@/lib/integration/server/r75MessagingAudit';
 import { r75AuditUnavailable, type R75AuditView } from '@/lib/integration/messagingAuditPolicyR75';
+import { readSharedLiveHealth } from '@/lib/integration/server/liveHealthRead';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -59,6 +60,13 @@ export async function GET(req: NextRequest) {
     return answer(req, { ok: false, error: 'INVALID_DELIVERY_ID' }, 400);
 
   try {
+    const scope=req.nextUrl.searchParams.get('scope');
+    if(scope==='health'){
+      if(rawId)return answer(req,{ok:false,error:'INVALID_SCOPE'},400);
+      const [queue,sharedHealth]=await Promise.all([reverseOutboxStats().then(reverseOutbox=>({reverseOutbox,checkedAt:new Date().toISOString()})).catch(()=>({reverseOutbox:null,checkedAt:null})),readSharedLiveHealth()]);
+      return answer(req,{ok:true,scope:'reverse_queue_only',...queue,sharedHealth});
+    }
+    if(scope==='order'&&!rawId)return answer(req,{ok:false,error:'INVALID_DELIVERY_ID'},400);
     const reverse = reverseRelayConfig();
     const activationRaw = process.env.DFL_MANUAL_MESSAGING_ACTIVATED_AT?.trim() || '';
     const activationMs = Date.parse(activationRaw);
@@ -80,6 +88,12 @@ export async function GET(req: NextRequest) {
     if (rawId && diagnostics) {
       const deliverySnap = await adminDb.collection('deliveries').doc(rawId).get();
       if (deliverySnap.exists) {
+        if(scope==='order'){
+          const d=deliverySnap.data()||{};
+          const manual=(d.origin==='loja'||d.origin==='manual')&&(d.source_system===undefined||d.source_system==='manual')&&!d.external_order_id;
+          const providerAudit=manual?await readManualProviderAudit(rawId):r75AuditUnavailable('not_applicable');
+          return answer(req,{ok:true,scope:'order_audit_only',deliveryId:rawId,providerAudit});
+        }
         const delivery = { ...deliverySnap.data(), id: deliverySnap.id } as ManualDeliveryRecord & { route_id?: string };
         let route: ManualRouteRecord | null = null;
         if (typeof delivery.route_id === 'string' && /^[A-Za-z0-9_-]{8,160}$/.test(delivery.route_id)) {
@@ -100,6 +114,8 @@ export async function GET(req: NextRequest) {
         providerAudit = isManual ? await readManualProviderAudit(rawId) : r75AuditUnavailable('not_applicable');
       }
     }
+
+    if(scope==='order')return answer(req,{ok:false,error:'ORDER_NOT_FOUND'},404);
 
     // Aggregate Firestore counts only. Never expose names, phone numbers,
     // raw payloads, tokens, URLs, or per-order reverse outbox identifiers.

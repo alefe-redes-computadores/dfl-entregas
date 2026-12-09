@@ -10,7 +10,7 @@ const stableId = (kind: string, message: ToastMessage, data?: ToastData) =>
 
 const pulse = (type: NotificationType) => {
   if (!Capacitor.isNativePlatform()) return;
-  void Haptics.notification({ type }).catch(() => undefined);
+  try { void Haptics.notification({ type }).catch(() => undefined); } catch { /* feedback tátil não pode alterar o resultado da gravação */ }
 };
 
 const lastPulse=new Map<string,number>();
@@ -63,4 +63,33 @@ export function confirmRouteStopFeedback(routeId: string, stopId: string, action
 export function confirmClipboardFeedback(message: string) {
   pulse(NotificationType.Success);
   sonnerToast.success(message, {id:'dfl-clipboard-feedback',duration:1800});
+}
+
+/** Ephemeral details only: never persist error objects, payloads or customer data. */
+export const FEEDBACK_DETAILS_EVENT='dfl:operational-feedback-details';
+export type FeedbackDetail={owner:string;title:string;summary:string;rows:readonly {label:string;detail:string}[]};
+export function operationalErrorExplanation(error:unknown):string{
+ const code=typeof error==='object'&&error&&'code' in error&&typeof error.code==='string'?error.code.replace(/^firestore\//,''):'';
+ switch(code){
+ case 'permission-denied':return 'O servidor recusou a gravação. Confira o acesso.';
+ case 'unauthenticated':return 'Sessão não autorizada. Confira o acesso e o estado do registro.';
+ case 'not-found':return 'Registro vinculado não encontrado. Atualize os dados antes de repetir.';
+ case 'unavailable':return 'Servidor temporariamente indisponível. Confira o estado antes de repetir.';
+ case 'deadline-exceeded':return 'Tempo de confirmação excedido. Confira se a gravação ocorreu antes de repetir.';
+ case 'aborted':return 'Operação interrompida. Confira o estado atual antes de repetir.';
+ default:return 'A confirmação não foi obtida. Confira o registro antes de repetir.';
+ }
+}
+export function feedbackWithDetails(kind:'error'|'warning'|'success'|'info',title:string,detail:FeedbackDetail,data?:ToastData){
+ const {owner,summary,rows}=detail;
+ const snapshot:FeedbackDetail={owner,title:detail.title,summary,rows:rows.map(r=>({label:r.label,detail:r.detail}))};
+ return toast[kind](title,{...data,action:{label:'Detalhes',onClick:()=>{
+  if(typeof window!=='undefined'&&owner)window.dispatchEvent(new CustomEvent(FEEDBACK_DETAILS_EVENT,{detail:snapshot}));
+ }}});
+}
+/** Count only confirmed writes. A rejected/uncertain promise never proves the remote state. */
+export function batchCompletionFeedback(total:number,confirmed:number){
+ if(!Number.isSafeInteger(total)||!Number.isSafeInteger(confirmed)||total<1||confirmed<0||confirmed>total)throw Error('Invalid batch counts');
+ const unconfirmed=total-confirmed;
+ return {confirmed,unconfirmed,kind:unconfirmed?'error':'success',title:unconfirmed?(confirmed?confirmed+' confirmada(s) · '+unconfirmed+' sem confirmação':unconfirmed+' entrega(s) sem confirmação'):(total===1?'Entrega concluída.':total+' entregas concluídas na parada.')};
 }

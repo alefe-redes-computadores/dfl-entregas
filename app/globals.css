@@ -575,3 +575,11 @@ html[data-dfl-platform="android"] [data-sonner-toaster].dfl-toaster[data-y-posit
 @keyframes dfl-startup-handoff{from{opacity:1}to{opacity:0}}
 .dfl-startup-handoff{animation:dfl-startup-handoff 200ms ease-out both;will-change:opacity;}
 @media(prefers-reduced-motion:reduce){.dfl-startup-handoff{display:none!important;animation:none!important;}}
+
+/* ENT-F01: a short acknowledgement occupies only its own content width.
+   Sonner still owns positioning, stacking and the native top safe-area. */
+[data-sonner-toaster][data-x-position="center"] .dfl-toast[data-sonner-toast]{
+ width:max-content!important;max-width:100%!important;margin-inline:auto;left:0;right:0;
+}
+.dfl-toast [data-content]{min-width:0;overflow-wrap:anywhere;}
+.dfl-toast [data-button]{flex-shrink:0;min-height:32px;}

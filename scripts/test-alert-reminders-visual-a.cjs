@@ -8,6 +8,6 @@ assert(d(state,'stock-low',stock,now));assert(!d(state,'stock-low',changed,now))
 assert(!d(state,'pix-review',stock,now));assert(!d({'stock-low':{signature:stock,until:now+ms+1}},'stock-low',stock,now));
 assert.deepEqual(p('bad'),{});assert.deepEqual(p(JSON.stringify({...state,'pix-review':state['stock-low']})),state);
 const startup=fs.readFileSync('components/auth/AuthGuard.tsx','utf8'),badge=fs.readFileSync('components/deliveries/DeliveryOriginBadge.tsx','utf8');
-assert(startup.includes('if (!authLoaded || !hasHydrated) return <StartupScreen'));assert(startup.includes('clearInterval(timer)'));assert(!startup.includes('border-emerald-500/20 bg-emerald-500/[.06]'));
+assert(startup.includes('if (!authLoaded || !hasHydrated) return <StartupScreen'));assert(!startup.includes('setInterval('),'real readiness must not rotate artificial messages');assert(startup.includes("authLoaded?'hydrate':'auth'")&&startup.includes('data-startup-stage={stage}'));assert(startup.includes('/brand/dfl-entregas.png?v=2'));assert(!startup.includes('StartupHandoff'),'no fixed ready-state overlay');assert(!startup.includes('border-emerald-500/20 bg-emerald-500/[.06]'));
 assert(badge.includes('font:[11,14,16]'));assert(badge.includes('px:32')&&badge.includes('px:40')&&badge.includes('px:48'));assert(!badge.includes('modalityBadge'));
 console.log('Alert reminders: reversible, expiry, changed evidence, critical exclusion; startup and wordmark contracts PASS');

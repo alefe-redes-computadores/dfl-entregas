@@ -52,8 +52,8 @@ async function main(){
   const end=store.indexOf(endMarker,begin)+endMarker.length;
   assert(begin>=0&&end>begin,'critical delivery transaction extracted');
   const criticalSource=store.slice(begin,end);
-  const critical=load('export async function run(input){const {db,id,nextRouteId,routeChanged,isCompleting,isReopening,isReturning,deliveryToUpdate,pixRecord,linkedContactPatch,updatedCustomerData,customer,dataWithTimestamp,safeData}=input;let criticalRemoteStartedAt=0,customerProjectionApplied=true;const conflictSnapshot={};'+criticalSource+';await commitCritical();return customerProjectionApplied;}',{},{
-    ...firestore,...guards,isDeliveryFulfillment:()=>true,isCancelledSiteDelivery:d=>d.site_order_status==='cancelado',sanitizeForFirebase,
+  const critical=load('export async function run(input){const {db,id,nextRouteId,routeChanged,isCompleting,isReopening,isReturning,deliveryToUpdate,pixRecord,linkedContactPatch,updatedCustomerData,customer,dataWithTimestamp,safeData,expectedUpdatedAt}=input;let criticalRemoteStartedAt=0,customerProjectionApplied=true;const conflictSnapshot={};'+criticalSource+';await commitCritical();return customerProjectionApplied;}',{},{
+    ...firestore,...guards,assertEntityRevision:guarded.assertEntityRevision,isDeliveryFulfillment:()=>true,isCancelledSiteDelivery:d=>d.site_order_status==='cancelado',sanitizeForFirebase,
     runTransaction:(database,fn)=>firestore.runTransaction(database,tx=>fn({get:ref=>tx.get(ref),set:(ref,data)=>tx.set(ref,sanitizeForFirebase(data)),update:(ref,data)=>tx.update(ref,sanitizeForFirebase(data))}))
   }).run;
   const routeId='gold-completion-route',customerId='gold-deleted-customer',deliveryId='gold-completion-order';
@@ -81,6 +81,21 @@ async function main(){
   assert.equal(await critical(input),true,'existing customer summary still commits atomically');
   assert.equal((await firestore.getDocFromServer(firestore.doc(db,'customers',customerId))).data().orderCount,1);
   console.log('GOLD completion: missing linked customer, strict contact patch, stale revision, closed route, owner permission and valid atomic customer summary passed.');
+  // Explicit draft CAS is exercised using the very same real store transaction.
+  const editId='gold-form-revision-order',formBase={id:editId,route_id:routeId,completed:false,source_system:'dfl_entregas',observation:'original'};
+  const ref=firestore.doc(db,'deliveries',editId);
+  await firestore.setDoc(ref,formBase);
+  const newRevision=guarded.nextEntityRevision(null);
+  const editPatch={observation:'first edit',updated_at:newRevision};
+  const editInput={...input,id:editId,isCompleting:false,deliveryToUpdate:formBase,customer:null,updatedCustomerData:undefined,expectedUpdatedAt:null,dataWithTimestamp:editPatch,safeData:editPatch};
+  assert.equal(await critical(editInput),true);
+  await assert.rejects(()=>critical({...editInput,safeData:{observation:'stale legacy draft'}}),/alterado/);
+  assert.equal((await firestore.getDocFromServer(ref)).data().observation,'first edit');
+  const opened={...formBase,...editPatch},r1={observation:'winner A',updated_at:guarded.nextEntityRevision(newRevision)},r2={observation:'winner B',updated_at:guarded.nextEntityRevision(newRevision)};
+  const raced=await Promise.allSettled([critical({...editInput,deliveryToUpdate:opened,expectedUpdatedAt:newRevision,dataWithTimestamp:r1,safeData:r1}),critical({...editInput,db:db2,deliveryToUpdate:opened,expectedUpdatedAt:newRevision,dataWithTimestamp:r2,safeData:r2})]);
+  assert.equal(raced.filter(x=>x.status==='fulfilled').length,1,'one explicitly opened revision may commit');
+  const actual=(await firestore.getDocFromServer(ref)).data();assert(['winner A','winner B'].includes(actual.observation));
+  console.log('GOLD FORM real store CAS: legacy null revision, stale rejection, concurrent editors passed.');
   // Exercise the real owner-profile store against owner-only emulator rules.
   const profilePolicy=load(fs.readFileSync('lib/operation/owner-profile.ts','utf8'),{},{URL});
   const profileStore=database=>load(fs.readFileSync('store/useOwnerProfile.ts','utf8'),{

@@ -392,9 +392,9 @@ interface AppState {
   deleteRoute: (routeId: string) => Promise<void>;
   addDelivery: (delivery: Delivery) => Promise<void>;
   addDeliveries: (deliveries: Delivery[]) => Promise<void>;
-  updateDelivery: (id: string, updatedData: Partial<Delivery>, linkedContactPatch?: {id:string;expected:Pick<Customer,'phone'|'phones'|'updated_at'>;next:Pick<Customer,'phone'|'phones'>}) => Promise<void>;
+  updateDelivery: (id: string, updatedData: Partial<Delivery>, linkedContactPatch?: {id:string;expected:Pick<Customer,'phone'|'phones'|'updated_at'>;next:Pick<Customer,'phone'|'phones'>}, expectedUpdatedAt?:string|null) => Promise<void>;
   /** Reatribuição transacional de parada física; apenas proprietário, sem baixa ou disparo de mensagem de saída. */
-  moveRouteStop: (deliveryId: string, destinationId: string, memberIds: string[], selectedPatch?: Partial<Delivery>) => Promise<number>;
+  moveRouteStop: (deliveryId: string, destinationId: string, memberIds: string[], selectedPatch?: Partial<Delivery>,expectedUpdatedAt?:string|null) => Promise<number>;
   allocateSiteDelivery: (deliveryId: string, target: ({routeId: string} | {newRoute: {name: string; motoboyId: string}}) & {operational?: {address_string?:string;phone?:string;observation?:string;payment_method?:Delivery['payment_method']}; expectedPlannedRouteId?: string}) => Promise<string>;
   /** Arquivamento operacional do Site; nao cancela comercialmente nem conclui entrega. */
   archiveSiteDelivery: (id: string, reason: string) => Promise<void>;
@@ -1096,7 +1096,7 @@ export const useAppStore = create<AppState>()(
               0,
             ),
             collections: syncCollections,
-          });
+          },syncOwnerUid??null);
         } catch (error) {
           // Resultado atrasado de outra conta não contamina a sessão atual.
           if (!syncOwnerStillCurrent(syncOwnerUid, get().user?.uid)) {
@@ -1113,7 +1113,7 @@ export const useAppStore = create<AppState>()(
             totalDocuments: 0,
             collections: {},
             message: error instanceof Error ? error.message : 'Falha desconhecida',
-          });
+          },syncOwnerUid??null);
           void notifySyncFailure(
             get().storeSettings.notificationPreferences,
           );
@@ -2345,7 +2345,7 @@ export const useAppStore = create<AppState>()(
       },
 
       // P12 — atômico por parada e documento, sem sucesso otimista e sem alterar pagamentos dos irmãos.
-      moveRouteStop: async (deliveryId, destinationId, memberIds, selectedPatch) => {
+      moveRouteStop: async (deliveryId, destinationId, memberIds, selectedPatch,expectedUpdatedAt) => {
         const actorUid = get().user?.uid;
         if (!isSuperadminUid(actorUid)) throw new Error('Somente o proprietário pode reatribuir paradas entre rotas.');
         const ids = [...new Set(memberIds)].sort();
@@ -2354,6 +2354,7 @@ export const useAppStore = create<AppState>()(
         const locals = ids.map(id => state.deliveries.find(d => d.id === id));
         if (locals.some(d => !d)) throw new Error('Pedidos não carregados. Sincronize e confira a parada.');
         const selected = locals.find(d => d?.id === deliveryId)!;
+        assertEntityRevision(selected,expectedUpdatedAt);
         const sourceId = selected.route_id;
         if (!sourceId || isSyntheticOperationalRoute(sourceId)) throw new Error('Selecione uma rota operacional real.');
         const from = state.routes.find(r => r.id === sourceId);
@@ -2402,6 +2403,7 @@ export const useAppStore = create<AppState>()(
               for (let index = 0; index < ids.length; index++) {
                 const local = locals[index] as Delivery;
                 const remote = remotes[index] as Delivery;
+                if(local.id===deliveryId)assertEntityRevision(remote,expectedUpdatedAt);
                 assertRemoteDeliveryTransition(local, remote, { route_id: destinationId }, remoteTo, Boolean(destinationId));
                 const patch = {
                   ...(remote.id === deliveryId ? selectedPatch : {}),
@@ -2459,10 +2461,11 @@ export const useAppStore = create<AppState>()(
         }
       },
 
-      updateDelivery: async (id, updatedData, linkedContactPatch) => {
+      updateDelivery: async (id, updatedData, linkedContactPatch,expectedUpdatedAt) => {
         const state = get();
         const deliveryToUpdate = state.deliveries.find((d) => d.id === id);
         if (!deliveryToUpdate) throw new Error('Entrega não encontrada.');
+        assertEntityRevision(deliveryToUpdate,expectedUpdatedAt);
 
         if (isCancelledSiteDelivery(deliveryToUpdate)) {
           throw new Error(
@@ -2674,7 +2677,7 @@ export const useAppStore = create<AppState>()(
         let deliveryCommitCompleted = false;
         let customerProjectionApplied=true;
         const conflictSnapshot:{delivery?:Delivery}={};
-        const criticalOperation = isCompleting || isReopening || routeChanged || isReturning || contactChanged || Boolean(linkedContactPatch) || confirmingSitePix || confirmingManualPix;
+        const criticalOperation = isCompleting || isReopening || routeChanged || isReturning || contactChanged || Boolean(linkedContactPatch) || confirmingSitePix || confirmingManualPix || expectedUpdatedAt!==undefined;
         const criticalQueuedAt = Date.now();
         let criticalRemoteStartedAt = 0;
         try {
@@ -2689,8 +2692,8 @@ export const useAppStore = create<AppState>()(
             batch.update(doc(db, 'customers', customer.id), sanitizeForFirebase(updatedCustomerData));
           }
           if (criticalOperation) {
-            // R95: validação REMOTA somente para transições críticas. Edições
-            // comuns continuam com batch e SEM leitura Firestore adicional.
+            // R95 + FORM GOLD: transições críticas e edição com revisão explícita
+            // usam CAS remoto; demais chamadas internas preservam o batch.
             const commitCritical = () => runTransaction(db, async (transaction) => {
               if (!criticalRemoteStartedAt) criticalRemoteStartedAt = Date.now();
               const deliveryRef = doc(db, 'deliveries', id);
@@ -2718,7 +2721,7 @@ export const useAppStore = create<AppState>()(
               const remoteDelivery = currentSnap.exists() ? { ...currentSnap.data(), id: currentSnap.id } as Delivery : null;
               const remoteRoute = routeSnap?.exists() ? { ...routeSnap.data(), id: nextRouteId } as Route : null;
               delete conflictSnapshot.delivery;
-              try { assertRemoteDeliveryTransition(deliveryToUpdate, remoteDelivery, dataWithTimestamp, remoteRoute, needsRoute); }
+              try { assertRemoteDeliveryTransition(deliveryToUpdate, remoteDelivery, dataWithTimestamp, remoteRoute, needsRoute); if(remoteDelivery)assertEntityRevision(remoteDelivery,expectedUpdatedAt); }
               catch (error) {
                 // Guard remains strict. Keep the already-read server revision so
                 // an incremental sync gap cannot trap this one order forever.

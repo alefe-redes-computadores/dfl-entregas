@@ -23,3 +23,6 @@ const pixEdit=read('app/entregas/editar/page.tsx');
 assert.ok(pixEdit.includes('pixExplicit&&(siteOwned||manualNoticeSelected)'));
 assert.ok(pixDetails.includes("delivery.notify_whatsapp===true&&delivery.manual_messaging_opt_in_v1===true"));
 for(const ui of [pixEdit,pixDetails]){assert.ok(!ui.includes('setPixNotify')&&!ui.includes('canNotifyPixConfirmation()'),'sem segundo opt-in nem bloqueio da baixa por consulta de mensageria');}
+
+assert.ok(!home.includes('stockBelowMinimum')&&!home.includes('Conferir reposição antes de iniciar a operação'),'no duplicate stock banner in empty Home');
+assert.ok(alerts.includes('Conferir estoque')&&alerts.includes('Adiar 1h')&&alerts.includes('Reativar alerta de estoque'),'stock actions remain in central');

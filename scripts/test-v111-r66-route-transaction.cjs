@@ -5,7 +5,7 @@ const fs=require('fs');
 const ts=require('typescript');
 const source=fs.readFileSync('store/useAppStore.ts','utf8');
 const a=source.indexOf('      allocateSiteDelivery: async (deliveryId, target) => {');
-const b=source.indexOf('      updateDelivery: async (id, updatedData, linkedContactPatch) => {',a);
+const b=source.indexOf('      updateDelivery: async (id, updatedData, linkedContactPatch,expectedUpdatedAt) => {',a);
 if(a<0||b<0)throw Error('Metodo transacional R66 desapareceu');
 const method=source.slice(a,b).trim().replace(/,\s*$/, '');
 const js=ts.transpileModule('module.exports = {'+method+'};',{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;

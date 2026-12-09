@@ -41,10 +41,11 @@ const event=(operation_id)=>({operation_id,at:'2026-11-08',actor_uid:'user',from
 const audit=api.appendRouteTransferAudit(Array.from({length:22},(_,i)=>event(String(i))),event('22'));
 ok(audit.length===20 && audit.at(-1).operation_id==='22','auditoria limita histórico a vinte ocorrências');
 const store=read('store/useAppStore.ts'),form=read('app/entregas/editar/page.tsx'),route=read('app/rotas/details/page.tsx'),pre=read('scripts/pre-apk.cjs');
-ok(store.includes('moveRouteStop: async (deliveryId, destinationId, memberIds, selectedPatch) =>') && store.includes('runTransaction(db, async transaction =>'), 'transferência real transacional no store');
+ok(store.includes('moveRouteStop: async (deliveryId, destinationId, memberIds, selectedPatch,expectedUpdatedAt) =>') && store.includes('runTransaction(db, async transaction =>'), 'transferência real transacional no store');
 ok(store.includes('assertRemoteDeliveryTransition(local, remote') && store.includes('queueDeliveryDocuments(queueEntityWrite, ids'), 'CAS remoto e serialização preservados');
+ok(store.includes('assertEntityRevision(selected,expectedUpdatedAt)')&&store.includes('if(local.id===deliveryId)assertEntityRevision(remote,expectedUpdatedAt)'), 'Revisão da ficha validada local e remotamente na parada');
 ok(store.includes("kickSiteRoute(routeId, { reason: 'manual_recovery'"),'sincronização do Site é posterior ao commit');
-ok(form.includes('await moveRouteStop(deliveryId, routeId, sameStopDeliveries.map(item=>item.id), selectedData)') && !form.includes('await updateDelivery(sibling.id, {'), 'edição não movimenta siblings sequencialmente');
+ok(form.includes('await moveRouteStop(deliveryId, routeId, sameStopDeliveries.map(item=>item.id), selectedData,baseline!.revision)') && !form.includes('await updateDelivery(sibling.id, {'), 'edição não movimenta siblings sequencialmente');
 ok(route.includes('Reatribuir parada') && route.includes('moveRouteStop(stop.representative.id, targetRouteId'), 'ação por parada nos detalhes da rota');
 ok(pre.includes("'scripts/test-r299-p12-route-atomic.cjs'")&&pre.includes("'scripts/test-r299-p11-intelligence-macro.cjs'")&&pre.includes("'scripts/test-r299-p10a-future-route.cjs'"),'P10/P11/P12 conservadas no pré-APK');
 console.log(`R299 P12: ${checks} contratos direcionados aprovados`);

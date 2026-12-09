@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
+import { GlobalSearchTrigger } from './GlobalSearchTrigger';
 import { operationalBackTarget, requestOperationalLeave } from '@/lib/native/navigation';
 
 interface PageHeaderProps {
@@ -40,6 +41,7 @@ export function PageHeader({ title, subtitle, to, onBack, action, eyebrow, tone=
           <p className="mt-0.5 break-words text-xs text-zinc-400">{subtitle}</p>
         )}
       </div>
+      <GlobalSearchTrigger/>
       {action&&<div className="shrink-0">{action}</div>}
     </div>
   );

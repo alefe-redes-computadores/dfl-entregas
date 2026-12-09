@@ -22,12 +22,12 @@ export function LegacyImportAuditCard() {
     catch { toast.error('Não foi possível copiar a auditoria.'); }
   };
   return (
-    <section aria-label="R202 Auditoria de importações legadas" className="mt-3 overflow-hidden rounded-[24px] border border-amber-500/20 bg-gradient-to-br from-amber-500/[.065] via-zinc-900/50 to-zinc-950/40 p-4">
+    <section aria-label="Auditoria de pedidos importados" className="mt-3 overflow-hidden rounded-[24px] border border-amber-500/20 bg-gradient-to-br from-amber-500/[.065] via-zinc-900/50 to-zinc-950/40 p-4">
       <div className="flex items-start gap-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-amber-500/20 bg-amber-500/10 text-amber-300"><Database size={19}/></span>
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-black uppercase tracking-[.17em] text-amber-400">R202 · Integridade da importação</p>
-          <h2 className="mt-0.5 text-sm font-black text-zinc-100">Radar de pedidos legados</h2>
+          <p className="text-[10px] font-black uppercase tracking-[.17em] text-amber-400">Integridade dos pedidos</p>
+          <h2 className="mt-0.5 text-sm font-black text-zinc-100">Conferência de importações</h2>
           <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">Analisa apenas registros já carregados neste aparelho. Não exclui, funde, altera ou consulta pedidos na nuvem.</p>
         </div>
       </div>
@@ -50,14 +50,14 @@ export function LegacyImportAuditCard() {
         <label className="relative block"><Search size={16} className="absolute left-3 top-3.5 text-zinc-500"/><input value={needle} onChange={event=>setNeedle(event.target.value)} placeholder="Buscar chave ou ID interno" aria-label="Buscar grupos de duplicidade" className="h-11 w-full rounded-xl border border-zinc-700 bg-zinc-950 pl-10 pr-3 text-xs text-zinc-100 outline-none focus:border-amber-500"/></label>
         <button type="button" role="switch" aria-checked={onlyStrong} onClick={()=>setOnlyStrong(value=>!value)} className="min-h-10 rounded-xl border border-zinc-700 px-3 text-[11px] font-bold text-zinc-300">{onlyStrong?'Mostrar também suspeitas':'Mostrar só colisões fortes'}</button>
         {visible.map(group=><div key={group.key} className="rounded-xl border border-zinc-800 bg-zinc-950/55 p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2"><span className={group.kind==='confirmada_por_identidade'?'text-[11px] font-bold text-amber-300':'text-[11px] font-bold text-sky-300'}>{group.kind==='confirmada_por_identidade'?'Mesma identidade comercial':'Número igual · revisão humana'}</span><span className="text-[10px] text-zinc-500">{group.legacyCount} antigo(s) · {group.canonicalCount} R201</span></div>
+          <div className="flex flex-wrap items-center justify-between gap-2"><span className={group.kind==='confirmada_por_identidade'?'text-[11px] font-bold text-amber-300':'text-[11px] font-bold text-sky-300'}>{group.kind==='confirmada_por_identidade'?'Mesma identidade comercial':'Número igual · revisão humana'}</span><span className="text-[10px] text-zinc-500">{group.legacyCount} antigo(s) · {group.canonicalCount} atuais</span></div>
           <p className="mt-1 break-all font-mono text-[10px] text-zinc-400">{group.key}</p>
           <p className="mt-1 break-all text-[10px] text-zinc-500">Documentos: {group.documentIds.slice(0,8).join(' · ')}{group.documentIds.length>8?' · …':''}</p>
         </div>)}
         {!visible.length && <p className="rounded-xl border border-zinc-800 px-3 py-4 text-center text-xs text-zinc-500">Nenhum grupo com esses filtros.</p>}
         {report.groups.length>30 && <p className="text-[10px] text-zinc-500">Exibição limitada a 30 grupos por vez. Use a busca ou copie o relatório.</p>}
       </div>}
-      <p className="mt-3 text-[10px] leading-relaxed text-zinc-500">Próximo passo: comparar registros no Firebase, verificar pagamento/entrega/rota, confirmar regras publicadas e homologar dois aparelhos. Nenhuma aprovação de produção é inferida desta análise.</p>
+      <p className="mt-3 text-[10px] leading-relaxed text-zinc-500">Compare os pedidos, pagamentos e entregas antes de qualquer correção. A análise cobre somente os dados carregados neste aparelho.</p>
     </section>
   );
 }

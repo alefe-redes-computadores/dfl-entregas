@@ -46,7 +46,7 @@ ok(preferences.includes('dfl:r78:preferences') && preferences.includes('routeRem
 ok(permissions.includes('dfl:r79:acessos:advanced') && permissions.includes('open={advancedOpen}'), 'Acordeao administrativo preserva estado');
 ok(permissions.includes('isSuperadminUid') && permissions.includes('saveStaffDraft'), 'Autorizacao e autoridade de permissao intactas');
 ok(equipe.includes('dfl:r79:equipe:consulta') && equipe.includes('activeWritesRef'), 'Busca de equipe sem alterar locks');
-ok(motoboys.includes('dfl:r79:motoboys:consulta') && motoboys.includes('setFilter(value)'), 'Filtro por motoboy preservado e recuperavel');
+ok(motoboys.includes('dfl:r79:motoboys:consulta') && motoboys.includes('filterDraft.patch({filter:value})') && motoboys.includes('filterDraft.apply(next=>setFilter(next.filter))') && motoboys.includes('onClose={filterDraft.cancel}'), 'Filtro por motoboy preservado e recuperavel');
 ok(motoboys.includes('/motoboys/details?id=') && motoboys.includes('isOwner&&pendingIds.has(motoboy.id)') && motoboys.includes('/motoboys/acerto?id='), 'Atalhos de perfil/acerto autorizados e distintos');
 ok(motoboys.includes('saoPauloDateKey(state.selectedDate)'), 'Acerto contextual usa data operacional selecionada');
 ok(stock.includes('collapsed[category]===undefined') && stock.includes('Recolher') && stock.includes('Expandir'), 'Estoque reduz rolagem sem esconder categorias');

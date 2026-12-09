@@ -15,6 +15,7 @@ import { ConnectivityRecovery } from '@/components/operation/ConnectivityRecover
 import { OperationalScrollMemory } from '@/components/navigation/OperationalScrollMemory';
 import { OperationalKeyboard } from '@/components/navigation/OperationalKeyboard';
 import { OperationalConfirmationHost } from '@/components/navigation/OperationalConfirmationHost';
+import { FeedbackDetailsHost } from '@/components/operation/FeedbackDetailsHost';
 import { NotificationInboxRecorder } from '@/components/operation/NotificationInbox';
 import './globals.css';
 
@@ -58,8 +59,6 @@ export const viewport: Viewport = {
   themeColor: '#09090b',
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
 };
 
 export default function RootLayout({
@@ -83,6 +82,7 @@ export default function RootLayout({
               <OperationalScrollMemory />
               <OperationalKeyboard />
               <OperationalConfirmationHost />
+              <FeedbackDetailsHost />
               <Header />
               <ConnectivityRecovery />
               <main className="dfl-main relative flex-1 px-3.5 pt-3.5 sm:px-4">{children}</main>

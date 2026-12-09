@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import {useOperationalDialog} from '@/hooks/useOperationalDialog';
 import { CalendarDays, Check, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Clock3, X } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
@@ -28,25 +29,8 @@ export function TemporalSelectionSheet({title,mode,date,time,markedDates,todayKe
   const adjust=(part:'hour'|'minute',step:number)=>{const max=part==='hour'?24:60;const v=part==='hour'?hour:minute;setPart(part,pad((Number(v||0)+step+max)%max));};
   const exactClock=/^\d{1,2}:\d{1,2}$/.test(clock)&&Number(hour)<24&&Number(minute)<60?pad(Number(hour))+':'+pad(Number(minute)):'';
   const panel=useRef<HTMLElement>(null),closeRef=useRef<HTMLButtonElement>(null);
-  const close=useRef(onClose);close.current=onClose;
-  useEffect(()=>{
-    const previous=document.activeElement instanceof HTMLElement?document.activeElement:null;
-    const overflow=document.body.style.overflow;
-    document.body.style.overflow='hidden';
-    closeRef.current?.focus({preventScroll:true});
-    const back=(e:Event)=>{e.preventDefault();e.stopImmediatePropagation();close.current();};
-    const key=(e:KeyboardEvent)=>{
-      if(e.key==='Escape'){back(e);return;}
-      if(e.key!=='Tab')return;
-      const buttons=Array.from(panel.current?.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled])')||[]);
-      const first=buttons[0],last=buttons[buttons.length-1];
-      if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}
-      else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}
-    };
-    window.addEventListener('keydown',key,true);
-    window.addEventListener('dfl:native-back-request',back,true);
-    return()=>{window.removeEventListener('keydown',key,true);window.removeEventListener('dfl:native-back-request',back,true);document.body.style.overflow=overflow;if(previous?.isConnected)previous.focus({preventScroll:true});};
-  },[]);
+  // Shared lifecycle owns Escape and dfl:native-back-request without applying changes.
+  useOperationalDialog(panel,onClose,{priority:200,initialFocus:closeRef});
   if(typeof document==='undefined')return null;
   const choose=(action:()=>void)=>{temporalTouch();action();};
   const year=month.getFullYear(),m=month.getMonth();

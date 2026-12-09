@@ -31,8 +31,8 @@ export default function SecurityReadinessPage() {
     <StaffPageHeader eyebrow="Proteção operacional" title="Auditoria de acessos" icon={ShieldCheck} onBack={()=>router.push('/mais/acessos')}/>
     <StaffPanel title="Isolamento por identidade" subtitle="Cada funcionário terá projeções mínimas por UID, separadas da sessão administrativa. As regras em produção continuam exclusivas do proprietário." icon={ShieldCheck} tone="green"/>
     <div className="grid grid-cols-3 gap-2"><StaffMetric label="Preparados" value={drafts.length} tone="green" icon={UsersRound}/><StaffMetric label="Rotas abertas" value={openRoutes.length} tone="sky" icon={Bike}/><StaffMetric label="Entregas" value={deliveries.length} tone="neutral" icon={Boxes}/></div>
-    <StaffNavRow label="Gate de publicação R37" detail="Estado técnico separado da autorização de funcionários" icon={ClipboardList} tone="amber" onClick={()=>router.push('/mais/acessos/liberacao')}/>
-    <StaffNavRow label="Orçamento de leituras R39" detail="Concorrência limitada, janela entre auditorias e custo por amostra" icon={BarChart3} tone="green" onClick={()=>router.push('/mais/acessos/leituras')}/>
+    <StaffNavRow label="Condições de acesso" detail="Estado técnico separado da autorização de funcionários" icon={ClipboardList} tone="amber" onClick={()=>router.push('/mais/acessos/liberacao')}/>
+    <StaffNavRow label="Orçamento de leituras" detail="Concorrência limitada, janela entre auditorias e custo por amostra" icon={BarChart3} tone="green" onClick={()=>router.push('/mais/acessos/leituras')}/>
     <StaffNavRow label="Centro de Evidências" detail="Conferência por conta, bloqueios e relatório seguro" icon={FileCheck2} tone="green" onClick={()=>router.push('/mais/acessos/evidencias')}/>
     <StaffNavRow label="Inspecionar projeções e permissões" detail="Amostras, padrões sensíveis e sinais de risco" icon={SearchCheck} tone="sky" onClick={()=>router.push('/mais/acessos/prontidao')}/>
     <StaffNavRow label="Conferir solicitações operacionais" detail="Entradas auditáveis, nenhuma operação é automática" icon={ClipboardList} tone="neutral" onClick={()=>router.push('/mais/acessos/solicitacoes')}/>

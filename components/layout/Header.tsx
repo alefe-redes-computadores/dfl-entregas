@@ -13,21 +13,16 @@ import { UserAvatar } from '@/components/UserAvatar';
 import { OwnerProfileEditor } from '@/components/OwnerProfileEditor';
 import { useOwnerProfile } from '@/store/useOwnerProfile';
 import { resolveOwnerPhoto, ownerPhotoCandidates } from '@/lib/operation/owner-profile';
-import { GlobalAssistantPalette } from '@/components/assistant/GlobalAssistantPalette';
+const GlobalAssistantPalette=dynamic(()=>import('@/components/assistant/GlobalAssistantPalette').then(m=>m.GlobalAssistantPalette),{ssr:false});
 import { latestSyncDiagnostic, latestSuccessfulSyncDiagnostic, SYNC_DIAGNOSTIC_EVENT } from '@/lib/sync-diagnostics';
 import { shouldRefreshOnForeground } from '@/lib/operation/foreground-sync-policy';
-
-function relativeUpdate(value?: string) {
-  if (!value) return 'Ainda não atualizado';
-  const seconds = Math.max(0, Math.floor((Date.now() - Date.parse(value)) / 1000));
-  if (seconds < 45) return 'Atualizado agora';
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `Atualizado há ${minutes} min`;
-  return `Atualizado às ${new Date(value).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
-}
+import {syncPresentation} from '@/lib/operation/sync-presentation';
+import {useOperationalDialog} from '@/hooks/useOperationalDialog';
+import {GLOBAL_SEARCH_REQUEST,isGlobalSearchSurface} from '@/lib/operation/search-surface';
+import type {AssistantViewState} from '@/components/assistant/GlobalAssistantPalette';
 
 function getGreeting(): string {
-  const hour = new Date().getHours();
+  const hour = Number(new Intl.DateTimeFormat('en-GB',{hour:'2-digit',hourCycle:'h23',timeZone:'America/Sao_Paulo'}).format(new Date()));
   if (hour < 12) return 'Bom dia';
   if (hour < 18) return 'Boa tarde';
   return 'Boa noite';
@@ -50,25 +45,48 @@ export function Header() {
   
   const [greeting, setGreeting] = useState('Boa noite');
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const profileDialog=useRef<HTMLDivElement>(null);
+  const profileClose=useRef<HTMLButtonElement>(null);
+  useOperationalDialog(profileDialog,()=>setIsProfileOpen(false),{enabled:isProfileOpen&&!focusedForm,priority:50,initialFocus:profileClose});
   const [assistantOpen, setAssistantOpen] = useState(false);
+  const [assistantInitial,setAssistantInitial]=useState<AssistantViewState>();
+  const searchReturn=useRef<{uid:string;origin:string;destination:string;departed:boolean;state:AssistantViewState}|null>(null);
+  const privacy=useAppStore(s=>s.isPrivacyMode);
+  const searchAllowed=isSuperadminUid(user?.uid)&&isGlobalSearchSurface(pathname);
+  const closeAssistant=()=>{setAssistantOpen(false);setAssistantInitial(undefined);};
+  const rememberSearch=(state:AssistantViewState,href:string)=>{
+    const destination=new URL(href,window.location.origin).pathname;
+    if(user?.uid&&!privacy&&destination!==pathname)searchReturn.current={uid:user.uid,origin:pathname,destination,departed:false,state};
+  };
+  useEffect(()=>{
+    setAssistantOpen(false);setAssistantInitial(undefined);
+    const pending=searchReturn.current;
+    if(!pending)return;
+    if(privacy||pending.uid!==user?.uid){searchReturn.current=null;return;}
+    if(pathname===pending.destination){pending.departed=true;return;}
+    if(pending.departed&&pathname===pending.origin&&searchAllowed){setAssistantInitial(pending.state);setAssistantOpen(true);searchReturn.current=null;return;}
+    if(pathname!==pending.origin)searchReturn.current=null;
+  },[pathname,user?.uid,privacy,searchAllowed]);
   const [alertsOpen,setAlertsOpen]=useState(false);
-  useEffect(()=>setAlertsOpen(false),[pathname,user?.uid]);
+  useEffect(()=>{setAlertsOpen(false);setIsProfileOpen(false);},[pathname,user?.uid]);
   useEffect(()=>{if(!isSuperadminUid(user?.uid)||focusedForm)return;const open=()=>{setIsProfileOpen(false);setAssistantOpen(false);setAlertsOpen(true);};window.addEventListener('dfl:open-operational-alerts',open);return()=>window.removeEventListener('dfl:open-operational-alerts',open);},[user?.uid,focusedForm]);
-  const [lastUpdate, setLastUpdate] = useState<string | undefined>();
+  const syncOwner=user?.uid??null;
+  const [lastUpdate, setLastUpdate] = useState<{owner:string|null;finishedAt?:string}>({owner:null});
   const [online, setOnline] = useState(true);
   const [, setClock] = useState(0);
+  const syncView=syncPresentation({online,syncing:isSyncing,failed:syncError,lastSuccess:lastUpdate.owner===syncOwner?lastUpdate.finishedAt:undefined,now:Date.now()});
 
   useEffect(() => {
     setGreeting(getGreeting());
-    setLastUpdate(latestSuccessfulSyncDiagnostic()?.finishedAt);
     setOnline(typeof navigator === 'undefined' ? true : navigator.onLine);
   }, []);
 
   useEffect(() => {
-    const update = (event: Event) => {
-      const diagnostic = (event as CustomEvent<{ finishedAt?: string; status?: string }>).detail;
-      if (diagnostic?.status === 'success') setLastUpdate(diagnostic.finishedAt);
+    const update = () => {
+      if((useAppStore.getState().user?.uid??null)!==syncOwner)return;
+      setLastUpdate({owner:syncOwner,finishedAt:latestSuccessfulSyncDiagnostic(syncOwner)?.finishedAt});
     };
+    update();
     let timer = 0;
     const tick = () => {
       timer = window.setTimeout(() => {
@@ -80,7 +98,7 @@ export function Header() {
     tick();
     window.addEventListener(SYNC_DIAGNOSTIC_EVENT, update);
     return () => { window.clearTimeout(timer); window.removeEventListener(SYNC_DIAGNOSTIC_EVENT, update); };
-  }, []);
+  }, [syncOwner]);
 
   const refreshNow = useCallback(async (showFeedback = true) => {
     // Não iniciar leituras antes da autenticação e hidratação local.
@@ -101,16 +119,17 @@ export function Header() {
     refreshInFlightRef.current = true;
     lastForegroundSyncRef.current = Date.now();
     const toastId = showFeedback ? toast.loading('Buscando pedidos novos...', { id: 'operation-sync' }) : undefined;
-    const previousDiagnosticId = latestSyncDiagnostic()?.id;
     const ownerUid = snapshot.user.uid;
+    const previousDiagnosticId = latestSyncDiagnostic(ownerUid)?.id;
+    const sameSession=()=>useAppStore.getState().user===snapshot.user;
     try {
       await initData();
-      if (useAppStore.getState().user?.uid === ownerUid) void loadOwnerProfile(ownerUid);
+      if (sameSession()) void loadOwnerProfile(ownerUid);
       const current = useAppStore.getState();
       // Resposta de outra sessão, execução ignorada ou tentativa sem registro
       // não pode produzir o falso feedback de sincronização concluída.
-      if (current.user?.uid !== ownerUid) return;
-      const latest = latestSyncDiagnostic();
+      if (!sameSession()||current.user?.uid!==ownerUid){if(toastId!==undefined)toast.dismiss(toastId);return;}
+      const latest = latestSyncDiagnostic(ownerUid);
       const completed = Boolean(latest && latest.id !== previousDiagnosticId);
       const failed = current.syncError || latest?.status === 'error';
       if (showFeedback && toastId !== undefined) {
@@ -120,7 +139,8 @@ export function Header() {
       }
     } catch (error) {
       console.warn('[DFL SYNC] Atualização interrompida:', error);
-      if (showFeedback) toast.error('Falha na atualização. Tente novamente.', { id: 'operation-sync' });
+      if(showFeedback&&sameSession())toast.error('Falha na atualização. Tente novamente.', { id: 'operation-sync' });
+      else if(toastId!==undefined)toast.dismiss(toastId);
     } finally {
       refreshInFlightRef.current = false;
     }
@@ -132,11 +152,12 @@ export function Header() {
       // Proteção histórica: o mesmo evento pode chegar pelo WebView e pelo PWA.
       if (Date.now() - lastForegroundSyncRef.current < 120_000) return;
       const state = useAppStore.getState();
-      const latest = latestSyncDiagnostic();
+      const ownerUid=state.user?.uid??null;
+      const latest = latestSyncDiagnostic(ownerUid);
       const eligible = shouldRefreshOnForeground({
         nowMs: Date.now(),
         lastAttemptMs: lastForegroundSyncRef.current,
-        lastSuccessfulSyncMs: latestSuccessfulSyncDiagnostic()?.finishedAt,
+        lastSuccessfulSyncMs: latestSuccessfulSyncDiagnostic(ownerUid)?.finishedAt,
         online: navigator.onLine,
         visible: document.visibilityState === 'visible',
         recovering: state.syncError || latest?.status === 'error',
@@ -163,34 +184,23 @@ export function Header() {
     };
   }, [refreshNow]);
 
+  // Allowlisted lists only; never stack the search above another modal/editor.
   useEffect(() => {
-    if (!isProfileOpen) return;
-    const onEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setIsProfileOpen(false);
+    if (focusedForm) setIsProfileOpen(false);
+    if (!searchAllowed) return;
+    const open = () => {
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      setIsProfileOpen(false); setAlertsOpen(false); setAssistantInitial(undefined); searchReturn.current=null; setAssistantOpen(true);
     };
-    window.addEventListener('keydown', onEscape);
-    return () => window.removeEventListener('keydown', onEscape);
-  }, [isProfileOpen]);
-
-  // Cadastro e edição possuem cabeçalho próprio: impedir saída acidental via busca.
-  useEffect(() => {
-    if (focusedForm) {
-      setAssistantOpen(false);
-      setIsProfileOpen(false);
-      return;
-    }
     const onShortcut = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        setIsProfileOpen(false);
-        setAssistantOpen(true);
-      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); open(); }
     };
     window.addEventListener('keydown', onShortcut);
-    return () => window.removeEventListener('keydown', onShortcut);
-  }, [focusedForm]);
-
-  if (focusedForm) return <div aria-hidden="true" style={{ height: 'max(var(--dfl-safe-top), var(--dfl-native-statusbar-fallback))' }} />;
+    window.addEventListener(GLOBAL_SEARCH_REQUEST,open);
+    return () => {window.removeEventListener('keydown', onShortcut);window.removeEventListener(GLOBAL_SEARCH_REQUEST,open);};
+  }, [focusedForm,searchAllowed]);
+  const palette=assistantOpen&&searchAllowed&&<GlobalAssistantPalette initialState={assistantInitial} onNavigateState={rememberSearch} onClose={closeAssistant}/>;
+  if (focusedForm) return <><div aria-hidden="true" style={{ height: 'max(var(--dfl-safe-top), var(--dfl-native-statusbar-fallback))' }} />{palette}</>;
 
   const firstName = user?.displayName?.trim().split(/\s+/)[0] || 'Usuário';
 
@@ -203,7 +213,7 @@ export function Header() {
             <button
               type="button"
               aria-label="Abrir perfil"
-              onClick={() => setIsProfileOpen(true)}
+              onClick={() => {setAssistantOpen(false);setAlertsOpen(false);setIsProfileOpen(true);}}
               className="relative h-11 w-11 shrink-0 overflow-hidden rounded-full bg-gradient-to-br from-emerald-500 to-emerald-700 ring-2 ring-zinc-800 active:scale-95 transition-transform"
             >
               <UserAvatar photoURL={photoURL} fallbackPhotoURLs={ownerPhotoCandidates(user,ownerProfile)} name={user?.displayName} fallbackClassName="text-sm" />
@@ -215,41 +225,16 @@ export function Header() {
               </span>
               <div className="flex items-center gap-1.5 mt-0.5">
                 
-                {/* A Mágica da Bolinha Pulsante (Radar Inteligente) */}
-                <span className="relative flex h-2.5 w-2.5">
-                  {isSyncing ? (
-                    <>
-                      <span className="absolute inline-flex h-full w-full rounded-full opacity-75 animate-ping bg-sky-500" />
-                      <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-sky-500" />
-                    </>
-                  ) : (syncError || !online) ? (
-                    <>
-                      <span className="absolute inline-flex h-full w-full rounded-full opacity-75 animate-pulse bg-red-500" />
-                      <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-500" />
-                    </>
-                  ) : (
-                    <>
-                      <span className="absolute inline-flex h-full w-full rounded-full opacity-75 animate-pulse bg-emerald-500" />
-                      <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
-                    </>
-                  )}
+                <span aria-hidden="true" data-dfl-sync-state={syncView.state} className={'relative flex h-2.5 w-2.5 shrink-0 rounded-full '+(syncView.state==='busy'?'bg-sky-500':syncView.state==='failed'||syncView.state==='offline'?'bg-amber-500':syncView.state==='recent'?'bg-emerald-500':'bg-zinc-500')}>
+                  {syncView.state==='busy'&&<span className="absolute inline-flex h-full w-full rounded-full bg-sky-500 opacity-75 motion-safe:animate-ping"/>}
                 </span>
-                
-                {(syncError || !online) && !isSyncing ? (
-                  <button
-                    type="button"
-                    onClick={() => void refreshNow(true)}
-                    disabled={!online}
-                    aria-label={online ? 'Falha na atualização; tentar novamente' : 'Sem conexão; dados locais preservados'}
-                    className="min-h-8 rounded-lg border border-red-500/25 bg-red-500/[.06] px-2 text-left text-[10px] font-bold text-red-300 active:bg-red-500/15"
-                  >
-                    {online ? 'Falha na atualização · Tentar novamente' : 'Sem conexão · dados locais'}
+                {syncView.state==='offline'||syncView.state==='failed'?(
+                  <button type="button" onClick={()=>void refreshNow(true)} disabled={!online}
+                    aria-label={online?'Falha na atualização; tentar novamente':'Sem conexão; dados locais preservados'}
+                    className="min-h-8 rounded-lg border border-amber-500/25 bg-amber-500/[.06] px-2 text-left text-[10px] font-bold text-amber-300">
+                    {online?'Falha na atualização · Tentar novamente':'Sem conexão · dados locais'}
                   </button>
-                ) : (
-                  <span aria-live="polite" className="text-[11px] font-medium tracking-wide text-zinc-400">
-                    {isSyncing ? 'Sincronizando...' : relativeUpdate(lastUpdate)}
-                  </span>
-                )}
+                ):<span aria-live="polite" className="text-[11px] font-medium tracking-wide text-zinc-400">{syncView.label}</span>}
 
               </div>
             </div>
@@ -257,7 +242,7 @@ export function Header() {
 
           <div className="flex shrink-0 items-center gap-1">
             {isSuperadminUid(user?.uid)&&<OperationalAlertBell open={alertsOpen} onOpen={()=>{setIsProfileOpen(false);setAssistantOpen(false);setAlertsOpen(true);}} onClose={()=>setAlertsOpen(false)}/>}
-            <button type="button" aria-label="Abrir Busca 360" title="Busca 360 · Ctrl+K" onClick={() => { setIsProfileOpen(false); setAssistantOpen(true); }} className="grid h-10 w-10 place-items-center rounded-xl border border-amber-500/25 bg-amber-500/[.08] text-amber-300 transition active:scale-95 active:bg-amber-500/15">
+            <button type="button" aria-label="Abrir Busca 360" title="Busca 360 · Ctrl+K" onClick={() => { setIsProfileOpen(false); setAlertsOpen(false); setAssistantInitial(undefined); searchReturn.current=null; setAssistantOpen(true); }} className="grid h-10 w-10 place-items-center rounded-xl border border-amber-500/25 bg-amber-500/[.08] text-amber-300 transition active:scale-95 active:bg-amber-500/15">
               <Search size={18} />
             </button>
             <button
@@ -275,11 +260,12 @@ export function Header() {
         </div>
       </header>
 
-      {assistantOpen && <GlobalAssistantPalette onClose={() => setAssistantOpen(false)} />}
+      {palette}
 
       {/* Modal de Edição / Visualização de Perfil */}
       {isProfileOpen && (
         <div
+          ref={profileDialog}
           className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-black/80 px-4 py-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
@@ -311,6 +297,7 @@ export function Header() {
                 Sair da Conta
               </button>
               <button
+                ref={profileClose}
                 type="button"
                 onClick={() => setIsProfileOpen(false)}
                 className="rounded-2xl bg-zinc-800 py-3.5 font-semibold text-zinc-200 active:scale-95"

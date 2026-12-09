@@ -19,9 +19,9 @@ export function assessTechnicalGate(readiness:ReadinessSummary|null):TechnicalGa
    readiness.projectionHealth?.unsafe||readiness.projectionHealth?.unknown||
    readiness.requests.pending||readiness.requests.inFlight));
  const checks:TechnicalCheck[]=[
-  {id:'local',label:'TypeScript e PRE-APK',detail:'Exige log local da R37 com todas as suítes preservadas; relatórios antigos não comprovam a instalação atual.',state:'pending'},
-  {id:'diff',label:'Inventário R27–R37',detail:'Exige diff real no Termux, SHA256 e revisão do lote antes de commit seletivo.',state:'pending'},
-  {id:'emulator',label:'Firebase Emulator isolado',detail:'Exige log real da execução R36/R37 no projeto demo. Workflow preparado não é execução aprovada.',state:'pending'},
+  {id:'local',label:'TypeScript e PRE-APK',detail:'Exige certificação da versão instalada; relatórios antigos não comprovam a versão atual.',state:'pending'},
+  {id:'diff',label:'Integridade da versão',detail:'Exige identidade e integridade da versão conferidas externamente.',state:'pending'},
+  {id:'emulator',label:'Firebase Emulator isolado',detail:'Exige evidência de testes isolados. Uma configuração de teste não é uma execução aprovada.',state:'pending'},
   {id:'cloud',label:'CI e Vercel',detail:'Conferir execução da Action e implantação somente após publicação autorizada; não há verificação automática nesta tela.',state:'pending'},
   {id:'rules',label:'Firestore Rules em produção',detail:'Conferir OWNER-ONLY no Console. Não presumir que arquivo local está implantado.',state:'pending'},
   {id:'flags',label:'Portas operacionais de equipe',detail:!checked?'Ainda não consultadas; configuração em produção é desconhecida.':!allFlagsReported?'A quarta flag não foi informada pelo servidor; atualizar e revisar o backend.':flagsEnabled?`${flagsEnabled} porta(s) configurada(s); verificar imediatamente.`:'Quatro portas reportadas desligadas nesta amostra de leitura.',state:!checked||!allFlagsReported||flagsEnabled?'blocked':'observed'},
@@ -32,12 +32,12 @@ export function assessTechnicalGate(readiness:ReadinessSummary|null):TechnicalGa
 }
 export function safeTechnicalGateReport(value:TechnicalGate,at:string):string {
  const timestamp=Number.isFinite(Date.parse(at))?new Date(at).toISOString():'indisponivel';
- return ['DFL ENTREGAS V111 R37 — GATE TECNICO INFORMATIVO',`Gerado: ${timestamp}`,
+ return ['DFL ENTREGAS — VERIFICACAO DE SEGURANCA',`Gerado: ${timestamp}`,
   'PUBLICACAO: AGUARDANDO AUTORIZACAO EXPLICITA DO PROPRIETARIO',
   'ATIVACAO STAFF: BLOQUEADA, INDEPENDENTEMENTE DOS TESTES',
   'O aplicativo nao confirma CI, Emulator nem Rules da producao.',
   `Projecoes amostradas no ultimo diagnostico manual: ${value.sampleDocuments}`,
-  'Consultas Firestore cobradas: NAO MEDIDAS; veja o painel de orçamento R38.',
+  'Consultas Firestore cobradas: NAO MEDIDAS; veja o painel de orçamento.',
   `Portas habilitadas segundo o diagnostico (quando disponivel): ${value.flagsEnabled}`,
   ...value.checks.map(x=>`[${x.state.toUpperCase()}] ${x.label}: ${x.detail}`),
   'Nenhum UID, nome, endereco, telefone, pagamento ou dado de cliente compoe este relatorio.',

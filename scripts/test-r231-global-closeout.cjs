@@ -62,7 +62,13 @@ check(recovery.includes("document.addEventListener('visibilitychange', onForegro
 check(recovery.includes('lastAttempt.current = Date.now();')&&recovery.indexOf('lastAttempt.current = Date.now();') > recovery.indexOf('timer.current = setTimeout('),'cooldown só inicia quando consulta realmente ocorre');
 check(recovery.includes('mayReconcileAfterReconnect({')&&recovery.includes('RECONNECT_DELAY_MS'),'cooldown e política R230 preservados');
 check(!/setInterval\(|onSnapshot\(|getDocs\(/.test(recovery),'nenhum polling ou listener Firestore novo');
-check(recovery.includes('current.user?.uid !== owner')&&recovery.includes('current.isSyncing'),'reconciliação não cruza login ou sync concorrente');
+check(recovery.includes('authenticated:Boolean(owner&&current.user?.uid===owner&&current.authLoaded)')&&recovery.includes('syncing:current.isSyncing')&&recovery.indexOf('mayReconcileAfterReconnect({wasOffline:')>recovery.indexOf('timer.current = setTimeout('),'reconciliação não cruza login ou sync concorrente: validação no despacho');
+const reconnectSource=read('lib/operation/reconnect-policy.ts');
+const reconnectModule={exports:{}};vm.runInNewContext(ts.transpileModule(reconnectSource,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:reconnectModule,exports:reconnectModule.exports});
+const dispatchContext={wasOffline:true,online:true,authenticated:true,hydrated:true,syncing:false,elapsedSinceLastAttemptMs:180000,hasSyncError:true,hasUnverifiedWrite:false};
+check(reconnectModule.exports.mayReconcileAfterReconnect(dispatchContext),'despacho válido');
+check(!reconnectModule.exports.mayReconcileAfterReconnect({...dispatchContext,authenticated:false}),'troca de conta bloqueia despacho');
+check(!reconnectModule.exports.mayReconcileAfterReconnect({...dispatchContext,syncing:true}),'sync concorrente bloqueia despacho');
 const inbox=read('components/store/SiteInboxPanel.tsx');
 check(inbox.includes('useDeferredValue(search)')&&inbox.includes('useDeferredValue(historySearch)'),'buscas da Caixa de Entrada são deferidas');
 check(inbox.includes('projection.rows.filter')&&inbox.includes('searchSiteInboxRows('),'projeção canônica preservada');

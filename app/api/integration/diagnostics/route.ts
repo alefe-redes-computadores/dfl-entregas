@@ -6,6 +6,20 @@ import { recentReverseOutboxIssues, reverseOutboxStats } from '@/lib/integration
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+const NATIVE_ORIGINS=new Set(['https://localhost','http://localhost','capacitor://localhost']);
+function headers(req:NextRequest):Record<string,string>{
+ const origin=req.headers.get('origin')||'';
+ return {'cache-control':'private, no-store, max-age=0',vary:'Origin',...(NATIVE_ORIGINS.has(origin)?{
+  'access-control-allow-origin':origin,
+  'access-control-allow-methods':'GET, POST, OPTIONS',
+  'access-control-allow-headers':'authorization, content-type',
+ }: {})};
+}
+const answer=(req:NextRequest,body:unknown,init?:{status?:number})=>NextResponse.json(body,{...init,headers:headers(req)});
+export async function OPTIONS(req:NextRequest){
+ return NATIVE_ORIGINS.has(req.headers.get('origin')||'')?new NextResponse(null,{status:204,headers:headers(req)}):new NextResponse(null,{status:403,headers:headers(req)});
+}
+
 
 const OWNER_EMAIL = 'alefejohsefe@gmail.com';
 
@@ -20,9 +34,9 @@ async function authorize(req: NextRequest) {
   if (!email || !configured.includes(email)) throw new Error('UNAUTHORIZED');
 }
 
-function failure(error: unknown) {
+function failure(req:NextRequest,error: unknown) {
   const unauthorized = error instanceof Error && error.message === 'UNAUTHORIZED';
-  return NextResponse.json(
+  return answer(req,
     { ok: false, error: unauthorized ? 'Nao autorizado.' : 'Nao foi possivel consultar a recuperacao.' },
     { status: unauthorized ? 401 : 500 },
   );
@@ -32,9 +46,9 @@ export async function GET(req: NextRequest) {
   try {
     await authorize(req);
     const [stats, issues] = await Promise.all([reverseOutboxStats(), recentReverseOutboxIssues()]);
-    return NextResponse.json({ ok: true, stats, issues });
+    return answer(req,{ ok: true, stats, issues });
   } catch (error) {
-    return failure(error);
+    return failure(req,error);
   }
 }
 
@@ -44,11 +58,11 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => ({})) as { eventId?: unknown };
     const eventId = String(body.eventId || '').trim();
     if (!eventId || eventId.length > 240) {
-      return NextResponse.json({ ok: false, error: 'Evento invalido.' }, { status: 400 });
+      return answer(req,{ ok: false, error: 'Evento invalido.' }, { status: 400 });
     }
     const relay = await drainReverseIntegrationEventIds([eventId], { allowDeadLetter: true });
-    return NextResponse.json({ ok: relay.ok, relay }, { status: relay.ok ? 200 : 409 });
+    return answer(req,{ ok: relay.ok, relay }, { status: relay.ok ? 200 : 409 });
   } catch (error) {
-    return failure(error);
+    return failure(req,error);
   }
 }

@@ -26,7 +26,10 @@ const header=read('components/layout/Header.tsx');
 const home=read('components/home/OperationalAssistant.tsx');
 const context=read('components/assistant/ContextualAssistantCard.tsx');
 const css=read('app/globals.css');
-for (const part of ['role="dialog"','aria-modal="true"','role="search"','useDeferredValue','searchAssistantSnapshot','assistantDestinations','assistantShortcutByCommand','onClose();','router.push(href)','privacy ? []','document.body.style.overflow','prefers-reduced-motion']) {
+const dialog=read('hooks/useOperationalDialog.ts');
+assert.ok(global.includes('useOperationalDialog(dialogRef,onClose')&&global.includes('initialFocus:inputRef'),'Busca global delega foco e lifecycle à autoridade compartilhada');
+assert.ok(dialog.includes('document.body.style.overflow')&&dialog.includes('window.removeEventListener(\'keydown\',key,true)')&&dialog.includes('entry.previous.focus'),'autoridade mantém bloqueio, cleanup e retorno de foco');
+for (const part of ['role="dialog"','aria-modal="true"','role="search"','useDeferredValue','searchAssistantSnapshot','assistantDestinations','assistantShortcutByCommand','onClose();','router.push(href)','privacy ? []','prefers-reduced-motion']) {
   assert.ok((global+css).includes(part),`Busca global perdeu ${part}`);
 }
 assert.ok(header.includes('GlobalAssistantPalette') && header.includes('Ctrl+K') && header.includes('Abrir Busca 360'));

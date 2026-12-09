@@ -13,7 +13,9 @@ const row={eventType:'order.created',state:'dead_letter',fingerprint:'d'.repeat(
 const sample={contract:'dfl.messaging.audit.v1',version:1,ok:true,source:'manual',orderId:`entregas:${deliveryId}`,eventType:'all',checkedAt:iso,records:[row],sampleLimited:false,customerDeliveryVerified:false};
 ok(p.r75ValidAuditEnvelope(sample,deliveryId),'valid sanitized record');
 for(const x of [{...sample,customer_phone:'5534999999999'},{...sample,records:[{...row,providerMessageId:'secret'}]},{...sample,records:[{...row,fingerprint:'raw-id'}]},{...sample,source:'site'},{...sample,customerDeliveryVerified:true},{...sample,orderId:'entregas:dfl-other'}, {...sample,records:Array.from({length:25},()=>row)}])ok(!p.r75ValidAuditEnvelope(x,deliveryId),'unsafe or mismatched response rejected');
-const labels=[['sent',false],['pending',false],['processing',false],['dead_letter',true],['failed',true],['unknown',true]];
+const labels=[['sent',true],['pending',false],['processing',false],['dead_letter',true],['failed',true],['unknown',true]];
+ok(p.r75AuditDisposition({...row,state:'sent',providerAccepted:true}).requiresReview===false,'provider receipt flag required for acceptance');
+ok(p.r75AuditDisposition({...row,state:'sent',providerAccepted:false}).title==='Resultado incerto','sent without provider evidence is not acceptance');
 for(const [state,review] of labels)ok(p.r75AuditDisposition({...row,state}).requiresReview===review,'state '+state+' review policy');
 ok(p.r75AuditDisposition(row).note.includes('Sem reenvio automático'),'dead letter no auto replay');
 const bridge=fs.readFileSync(paths[1],'utf8'),api=fs.readFileSync(paths[3],'utf8'),page=fs.readFileSync(paths[4],'utf8'),card=fs.readFileSync(paths[2],'utf8');

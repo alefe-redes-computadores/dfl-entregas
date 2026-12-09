@@ -28,7 +28,7 @@ for(const value of [
   'export function sanitizeSyncDiagnostics(value: unknown)',
   'Number.isFinite(Date.parse(value))',
   'result.length >= MAX_ENTRIES',
-  'return sanitizeSyncDiagnostics(JSON.parse(localStorage.getItem(STORAGE_KEY)',
+  'return sanitizeSyncDiagnostics(JSON.parse(localStorage.getItem(key)',
   'entries = sanitizeSyncDiagnostics(entries);',
   "key !== '__proto__'",
 ]) check(sync.includes(value),'sync diagnostic sanitization: '+value);
@@ -40,7 +40,7 @@ for(const value of [
   'recoveryClickLockRef.current = true;',
   'await loadRecovery(true);',
   'recoveryClickLockRef.current = false;',
-  'const before = readSyncDiagnostics()[0]?.id',
+  'const before = readSyncDiagnostics(ownerUid)[0]?.id',
   'last.id === before',
 ]) check(page.includes(value),'diagnostic page: '+value);
 const suites=[...pre.matchAll(/^  '(scripts\/[^']+\.cjs)'/gm)].map(m=>m[1]);

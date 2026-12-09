@@ -3,6 +3,7 @@ import {stockBelowConfiguredMinimum} from '@/lib/stock';
 import {withCurrentOperationalReturnTo} from '@/lib/native/navigation';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
+import {useOperationalDialog} from '@/hooks/useOperationalDialog';
 import {Bell,X,CheckCircle2,Inbox,Clock3,ClipboardCheck} from 'lucide-react';
 import {useRouter} from 'next/navigation';
 import {useAppStore} from '@/store/useAppStore';
@@ -14,6 +15,8 @@ import {NotificationInbox,useNotificationInbox} from './NotificationInbox';
 import type {Delivery,Route} from '@/types';
 import {REMINDER_DELAY_MS,reminderSignature,reminderDeferred,reminderStateFromJson,type ReminderKey,type ReminderState} from '@/lib/operation/alert-reminders';
 import {temporalTouch} from '@/components/ui/TemporalSelectionSheet';
+import {toast} from '@/lib/operational-toast';
+import {LiveHealthContext} from '@/components/operation/LiveHealth';
 
 export function useAlertScope(){
  const routes=useAppStore(s=>s.routes);const deliveries=useAppStore(s=>s.deliveries);
@@ -23,13 +26,38 @@ export function useAlertScope(){
 function useDeferredReminders(uid:string|undefined,stockSignature:string,consentSignature:string){
  const storageKey=uid?'dfl:alert-reminders:v1:'+uid:'';
  const [saved,setSaved]=useState<{key:string;value:ReminderState}>({key:'',value:{}});
- const [now,setNow]=useState(()=>Date.now());
- useEffect(()=>{let value:ReminderState={};try{if(storageKey)value=reminderStateFromJson(localStorage.getItem(storageKey));}catch{}setSaved({key:storageKey,value});setNow(Date.now());},[storageKey]);
- useEffect(()=>{const timer=window.setInterval(()=>setNow(Date.now()),15000);const wake=()=>setNow(Date.now());window.addEventListener('focus',wake);return()=>{window.clearInterval(timer);window.removeEventListener('focus',wake);};},[]);
+ const [,wake]=useState(0);
  const state=saved.key===storageKey?saved.value:{};
+ const now=Date.now();
  const signature=(key:ReminderKey)=>key==='stock-low'?stockSignature:consentSignature;
- const change=(key:ReminderKey,defer:boolean)=>{if(!storageKey)return;const next={...state};const at=Date.now();if(defer)next[key]={signature:signature(key),until:at+REMINDER_DELAY_MS};else delete next[key];setSaved({key:storageKey,value:next});setNow(at);try{localStorage.setItem(storageKey,JSON.stringify(next));}catch{}temporalTouch();};
- return {stock:reminderDeferred(state,'stock-low',stockSignature,now),consent:reminderDeferred(state,'notice-consent',consentSignature,now),defer:(key:ReminderKey)=>change(key,true),restore:(key:ReminderKey)=>change(key,false)};
+ const stockDeferred=reminderDeferred(state,'stock-low',stockSignature,now),consentDeferred=reminderDeferred(state,'notice-consent',consentSignature,now);
+ const nextExpiry=Math.min(stockDeferred?state['stock-low']!.until:Infinity,consentDeferred?state['notice-consent']!.until:Infinity);
+ useEffect(()=>{
+  const refresh=()=>{let value:ReminderState={};try{if(storageKey)value=reminderStateFromJson(localStorage.getItem(storageKey));}catch{}setSaved({key:storageKey,value});};
+  refresh();
+  const storage=(e:StorageEvent)=>{if(e.key===null||e.key===storageKey)refresh();};
+  window.addEventListener('storage',storage);window.addEventListener('dfl:alert-reminders-change',refresh);
+  return()=>{window.removeEventListener('storage',storage);window.removeEventListener('dfl:alert-reminders-change',refresh);};
+ },[storageKey]);
+ useEffect(()=>{
+  const resume=()=>wake(n=>n+1);
+  const timer=Number.isFinite(nextExpiry)?window.setTimeout(resume,Math.max(0,nextExpiry-Date.now())):undefined;
+  window.addEventListener('focus',resume);document.addEventListener('visibilitychange',resume);
+  return()=>{if(timer!==undefined)window.clearTimeout(timer);window.removeEventListener('focus',resume);document.removeEventListener('visibilitychange',resume);};
+ },[nextExpiry]);
+ const change=(key:ReminderKey,defer:boolean)=>{
+  if(!storageKey||useAppStore.getState().user?.uid!==uid)return;
+  try{
+   const raw=localStorage.getItem(storageKey);
+   // Refuse to replace corrupted JSON and always merge the latest same-UID value.
+   if(raw!==null)JSON.parse(raw);
+   const next=reminderStateFromJson(raw),at=Date.now();
+   if(defer)next[key]={signature:signature(key),until:at+REMINDER_DELAY_MS};else delete next[key];
+   localStorage.setItem(storageKey,JSON.stringify(next));setSaved({key:storageKey,value:next});
+   window.dispatchEvent(new Event('dfl:alert-reminders-change'));temporalTouch();
+  }catch{toast.error('Não foi possível atualizar o lembrete neste dispositivo.');}
+ };
+ return {stock:stockDeferred,consent:consentDeferred,defer:(key:ReminderKey)=>change(key,true),restore:(key:ReminderKey)=>change(key,false)};
 }
 type DeferredReminders=ReturnType<typeof useDeferredReminders>;
 
@@ -40,9 +68,10 @@ export function useOperationalAlerts(){
  const products=useAppStore(s=>s.stockProducts);
  const lowProducts=useMemo(()=>products.filter(stockBelowConfiguredMinimum),[products]);
  const stockSignature=useMemo(()=>reminderSignature(lowProducts.map(p=>[p.id,p.current_quantity,p.minimum_quantity])),[lowProducts]);
- const consentSignature=reminderSignature((projection.actionQueues['notice-consent']||[]).map(d=>[d.id,d.updated_at]));
+ const consentQueue=projection.actionQueues['notice-consent'];
+ const consentSignature=useMemo(()=>reminderSignature((consentQueue||[]).map(d=>[d.id,d.updated_at])),[consentQueue]);
  const reminders=useDeferredReminders(uid,stockSignature,consentSignature);
- const visibleProjection={...projection,visibleActionRows:projection.visibleActionRows.filter(row=>row.key!=='notice-consent'||!reminders.consent)};
+ const visibleProjection=useMemo(()=>({...projection,visibleActionRows:projection.visibleActionRows.filter(row=>row.key!=='notice-consent'||!reminders.consent)}),[projection,reminders.consent]);
  const lowStock=lowProducts.length;
  const actionCount=visibleProjection.visibleActionRows.length+Number(lowStock>0&&!reminders.stock);
  const critical=projection.visibleActionRows.some(row=>row.tone==='red');
@@ -53,22 +82,23 @@ export function OperationalAlertBell({open,onOpen,onClose}:{open:boolean;onOpen:
  const uid=useAppStore(s=>s.user?.uid);
  const notices=useNotificationInbox(uid);
  const {scope,projection:visibleProjection,lowStock,reminders,actionCount,critical,attention}=useOperationalAlerts();
- const count=actionCount||notices.unread;
+ const label=actionCount+' '+(actionCount===1?'frente de atenção':'frentes de atenção')+' · '+(notices.available?notices.unread+' '+(notices.unread===1?'aviso não lido':'avisos não lidos'):'histórico indisponível');
  if(!isSuperadminUid(uid))return null;
- return <><button type="button" aria-label="Abrir central de alertas" aria-haspopup="dialog" aria-expanded={open} title={actionCount?actionCount+' frentes de atenção':notices.unread?notices.unread+' avisos não lidos':(lowStock>0&&reminders.stock)||reminders.consent?'Lembretes adiados':'Tudo em dia'} onClick={onOpen} className="relative grid h-10 w-10 place-items-center rounded-xl border border-sky-500/25 bg-sky-500/[.08] text-sky-300"><Bell size={18}/>{count>0&&<span data-dfl-alert-count={count} aria-label={count+' frentes de atenção'} className={`absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-zinc-950 px-0.5 text-[10px] font-black tabular-nums ${critical?'bg-red-500 text-white':attention?'bg-amber-400 text-zinc-950':'bg-sky-400 text-zinc-950'}`}>{count>99?'99+':count}</span>}</button>{open&&<OperationalNotifications onClose={onClose} scope={scope} projection={visibleProjection} reminders={reminders}/>}</>;
+ return <><button type="button" aria-label={'Abrir central de alertas: '+label} aria-haspopup="dialog" aria-expanded={open} title={label} onClick={onOpen} className="relative grid h-11 w-11 place-items-center rounded-xl border border-sky-500/25 bg-sky-500/[.08] text-sky-300"><Bell size={18}/>{actionCount>0&&<span data-dfl-alert-count={actionCount} aria-hidden="true" className={`absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-zinc-950 px-0.5 text-[10px] font-black tabular-nums ${critical?'bg-red-500 text-white':attention?'bg-amber-400 text-zinc-950':'bg-zinc-300 text-zinc-950'}`}>{actionCount>99?'99+':actionCount}</span>}{notices.unread>0&&<span data-dfl-unread-count={notices.unread} aria-hidden="true" className="absolute -bottom-1 -right-1 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-zinc-950 bg-sky-400 px-0.5 text-[10px] font-black tabular-nums text-zinc-950">{notices.unread>99?'99+':notices.unread}</span>}</button>{open&&<OperationalNotifications onClose={onClose} scope={scope} projection={visibleProjection} reminders={reminders}/>}</>;
 }
 export function OperationalNotifications({onClose,scope,projection,reminders}:{onClose:()=>void;scope:{routes:Route[];deliveries:Delivery[]};projection:OperationalActionProjection;reminders:DeferredReminders}){
- const router=useRouter();const uid=useAppStore(s=>s.user?.uid);const notices=useNotificationInbox(uid);const closeRef=useRef<HTMLButtonElement>(null);
+ const router=useRouter();const uid=useAppStore(s=>s.user?.uid);const notices=useNotificationInbox(uid);const closeRef=useRef<HTMLButtonElement>(null),panelRef=useRef<HTMLDivElement>(null);
  const lowStock=useAppStore(s=>s.stockProducts.filter(stockBelowConfiguredMinimum).length);
  const visibleStock=lowStock>0&&!reminders.stock;
  const deferredStock=lowStock>0&&reminders.stock;
  const deferredConsent=Boolean(projection.actionQueues['notice-consent']?.length)&&reminders.consent;
  const deferredCount=Number(deferredStock)+Number(deferredConsent);
- const closeRefFn=useRef(onClose);closeRefFn.current=onClose;
- useEffect(()=>{const previous=document.activeElement as HTMLElement|null;closeRef.current?.focus();const handler=(e:KeyboardEvent)=>{if(e.key==='Escape')closeRefFn.current();};window.addEventListener('keydown',handler);return()=>{window.removeEventListener('keydown',handler);previous?.focus();};},[]);
+ // Shared dfl:native-back-request and focus/scroll lifecycle.
+ useOperationalDialog(panelRef,onClose,{enabled:isSuperadminUid(uid),priority:170,initialFocus:closeRef});
  if(!isSuperadminUid(uid))return null;
- return createPortal(<div role="dialog" aria-modal="true" aria-label="Central de alertas operacionais" className="fixed inset-0 z-[170] flex items-end justify-center bg-black/75 p-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:items-center" onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}><div className="max-h-[85dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-[24px] border border-zinc-800 bg-zinc-950 p-4 shadow-2xl"><header className="mb-4 flex items-center gap-3"><Bell size={22} className="text-sky-300"/><div className="min-w-0 flex-1"><h2 className="text-lg font-black text-zinc-100">Central de alertas</h2><p className="text-xs text-zinc-400">{projection.visibleActionRows.length+Number(visibleStock)} frente{projection.visibleActionRows.length+Number(visibleStock)===1?'':'s'} de atenção</p></div><button ref={closeRef} type="button" onClick={onClose} aria-label="Fechar central de alertas" className="grid h-11 w-11 place-items-center rounded-xl border border-zinc-800 text-zinc-300"><X size={20}/></button></header>{(visibleStock||projection.visibleActionRows.length>0||deferredCount>0)?<OperationalAlertActions scope={scope} projection={projection} reminders={reminders} onNavigate={onClose}/>:notices.unread>0?<NotificationInbox compact onNavigate={onClose}/>:<div className="flex flex-col items-center gap-2 rounded-2xl bg-emerald-500/[.04] py-8 text-center"><CheckCircle2 size={36} className="text-emerald-400"/><h3 className="text-base font-black text-zinc-100">Tudo em dia!</h3><p className="px-4 text-xs text-zinc-400">Nenhuma ação pendente ou notificação nova.</p></div>}
- <button type="button" onClick={()=>{onClose();router.push('/mais/notificacoes?tab=actions');}} className="mt-4 min-h-11 w-full rounded-xl border border-zinc-700 text-xs font-bold text-zinc-300"><Inbox size={16} className="mr-2 inline text-sky-300"/> Abrir central completa</button></div></div>,document.body);
+ const activeCount=projection.visibleActionRows.length+Number(visibleStock),hasActions=activeCount>0||deferredCount>0,hasNotices=notices.rows.length>0||!notices.available;
+ return createPortal(<div role="presentation" className="fixed inset-0 z-[170] flex items-end justify-center bg-black/75 p-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:items-center" onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}><div ref={panelRef} role="dialog" aria-modal="true" aria-label="Central de alertas operacionais" className="dfl-bottom-sheet max-h-[85dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-[24px] border border-zinc-800 bg-zinc-950 p-4 shadow-2xl"><header className="mb-4 flex items-center gap-3"><Bell size={22} className="text-sky-300"/><div className="min-w-0 flex-1"><h2 className="text-lg font-black text-zinc-100">Central de alertas</h2><p className="text-xs text-zinc-400">{activeCount} {activeCount===1?'frente':'frentes'} de atenção · {!notices.available?'Histórico indisponível':notices.unread?notices.unread+' avisos novos':'Tudo lido'}</p></div><button ref={closeRef} type="button" onClick={onClose} aria-label="Fechar central de alertas" className="grid h-11 w-11 place-items-center rounded-xl border border-zinc-800 text-zinc-300"><X size={20}/></button></header>{hasActions&&<section className="mb-4 space-y-2" aria-label="Ações operacionais"><h3 className="text-[11px] font-bold uppercase tracking-wide text-zinc-400">Ações operacionais</h3><OperationalAlertActions scope={scope} projection={projection} reminders={reminders} onNavigate={onClose}/></section>}<LiveHealthContext onNavigate={onClose}/>{hasNotices&&<NotificationInbox compact onNavigate={onClose}/>} {!hasActions&&!hasNotices&&<div className="flex flex-col items-center gap-2 rounded-2xl bg-emerald-500/[.04] py-8 text-center"><CheckCircle2 size={36} className="text-emerald-400"/><h3 className="text-base font-black text-zinc-100">Nenhuma ação pendente</h3><p className="px-4 text-xs text-zinc-400">Nenhuma ação pendente ou aviso registrado.</p></div>}
+ <button type="button" onClick={()=>{onClose();router.push(withCurrentOperationalReturnTo('/mais/notificacoes?tab='+(hasActions?'actions':'inbox'),true));}} className="mt-4 min-h-11 w-full rounded-xl border border-zinc-700 text-xs font-bold text-zinc-300"><Inbox size={16} className="mr-2 inline text-sky-300"/> Abrir central completa</button></div></div>,document.body);
 }
 
 export function OperationalAlertActions({scope,projection,reminders,onNavigate}:{scope:{routes:Route[];deliveries:Delivery[]};projection:OperationalActionProjection;reminders:DeferredReminders;onNavigate?:()=>void}){

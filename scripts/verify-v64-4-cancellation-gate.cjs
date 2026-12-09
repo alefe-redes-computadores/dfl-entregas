@@ -36,7 +36,7 @@ function has(source, fragment) {
 }
 
 const update = store.split(
-  'updateDelivery: async (id, updatedData, linkedContactPatch) => {'
+  'updateDelivery: async (id, updatedData, linkedContactPatch,expectedUpdatedAt) => {'
 )[1]?.split('deleteDelivery: async (id) => {')[0];
 
 const remove = store.split(

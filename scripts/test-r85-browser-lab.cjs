@@ -15,10 +15,27 @@ execFileSync('tar',['-xf',archive,'-C',app]);
 fs.rmSync(archive);
 fs.symlinkSync(path.join(root,'node_modules'),path.join(app,'node_modules'),'dir');
 const patch=(p,s)=>fs.writeFileSync(path.join(app,p),s);
+// Override only the transport boundary in this disposable archive; production source is untouched.
+{
+ const p='lib/operation/client/live-health-client.ts',src=fs.readFileSync(path.join(app,p),'utf8');
+ const a=src.indexOf('export async function readOwnerDiagnostic'),b=src.indexOf('type Reader=',a);
+ if(a<0||b<0)throw Error('LH transport fixture anchor');
+ patch(p,src.slice(0,a)+`export async function readOwnerDiagnostic(uid:string,path:string){
+ const now=new Date().toISOString();
+ if(path.endsWith('scope=health')){sessionStorage.setItem('lh:health-reads',String(Number(sessionStorage.getItem('lh:health-reads')||0)+1));const queue={ok:true,scope:'reverse_queue_only',checkedAt:now,reverseOutbox:{pending:2,processing:1,failed:2,dead_letter:0}};if(sessionStorage.getItem('lh:shared')!=='1')return queue;const at=Date.parse(now),unknown={state:'unknown',observedAt:null,validUntil:null,failures:0,successes:0,incidentOpen:false,confirmation:'none'},good={state:'operational',observedAt:at,validUntil:at+600000,failures:0,successes:1,incidentOpen:false,confirmation:'none'};return {...queue,sharedHealth:{status:'ok',receipt:{ok:true,contract:'dfl.live-health.read',version:1,source:'dfl-site-materialized',checkedAt:at,snapshot:{contract:'dfl.live-health',version:1,services:{server:good,orders:unknown,whatsapp:good,database:unknown,workers:good,sync:unknown,backups:good}},history:[{scope:'whatsapp',kind:'recovered',at}]}}};}
+ if(path.endsWith('deliveryId=dfl-123456789012-lh')){
+ const row={eventType:'order.created',state:'sent',fingerprint:'aaaaaaaaaaaaaaaa',createdAt:now,sentAt:now,providerAccepted:true,failureCode:null};
+ return {ok:true,scope:'order_audit_only',deliveryId:'dfl-123456789012-lh',providerAudit:{status:'ok',checkedAt:now,sampleLimited:false,customerDeliveryVerified:false,records:[row,{...row,eventType:'order.production',fingerprint:'bbbbbbbbbbbbbbbb',providerAccepted:false},{...row,eventType:'order.ready',fingerprint:'cccccccccccccccc',state:'pending',providerAccepted:false,sentAt:null},{...row,eventType:'order.cancelled',fingerprint:'dddddddddddddddd',state:'suppressed',providerAccepted:false,sentAt:null}]}};
+ }
+ throw Error('Synthetic scope not authorized');
+}
+`+src.slice(b));
+}
 patch('components/auth/AuthGuard.tsx',`'use client';
 import {useEffect,useState} from 'react';
 import {useAppStore} from '@/store/useAppStore';
 import {DFL_SUPERADMIN_UID} from '@/lib/access/roles';
+import {feedbackWithDetails,toast} from '@/lib/operational-toast';
 import {saoPauloDateKey} from '@/lib/reports/time';
 export function AuthGuard({children}:{children:React.ReactNode}){
  const [ready,setReady]=useState(false);
@@ -28,6 +45,19 @@ export function AuthGuard({children}:{children:React.ReactNode}){
  const delivery=(id:string,origin:string,mode:string,name:string,completed=false)=>({id,origin,fulfillment_mode:mode,customer_name:name,customer_id:'fixture-customer',route_id:mode==='delivery'?'fixture-route':'',value:50,customer_charge:50,completed,payment_method:'pix',is_paid:completed,address_string:'Rua Laboratório, 1',maps_link:'',created_at:now,operational_date:day,completed_at:completed?now:undefined,order_id:id,order_index:0});
  const product=(id:string,name:string,quantity:number)=>({id,name,category:'Bebidas',unit:'un' as const,current_quantity:quantity,minimum_quantity:3,active:true,created_at:now,updated_at:now});
  useAppStore.setState({authLoaded:true,hasHydrated:true,isSyncing:false,syncError:false,initData:async()=>{},user:{uid:DFL_SUPERADMIN_UID,displayName:'Operador Laboratório'} as any,stockProducts:[product('fixture-zero','Refrigerante Fixture Zero',0),product('fixture-ok','Refrigerante Fixture Normal',12)],stockMovements:[],stockSupplies:[],teamMembers:[{id:'fixture-buyer',name:'Comprador Laboratório',role:'compras',active:true,created_at:now,updated_at:now}],stockSuppliers:[{id:'fixture-bakery',name:'Padaria Laboratório',type:'padaria',active:true,created_at:now,updated_at:now}],selectedDate:new Date(now),routes:[{id:'fixture-route',name:'Rota Laboratório',status:'aberta',motoboy_name:'Entregador Laboratório',motoboy_id:'fixture-driver',assembly_member_id:'fixture-buyer',assembly_member_name:'Comprador Laboratório',change_money:0,created_at:now,operational_date:day},...Array.from({length:3},(_,i)=>({id:'fixture-closed-'+i,name:'Histórico Laboratório '+i,status:'fechada',motoboy_name:'Entregador Laboratório',motoboy_id:'fixture-driver',change_money:0,created_at:now,operational_date:day,end_time:new Date(Date.parse(now)-(i+1)*60000).toISOString()}))],deliveries:[delivery('fixture-ifood','ifood','external_delivery','p0d130050829'),{...delivery('fixture-99','food99','external_delivery','Pedido Noventa'),order_id:'123456'},delivery('fixture-keeta','keeta','external_delivery','Pedido Keeta'),{...delivery('fixture-pickup','loja','pickup','Cliente Laboratório',true),preparation_started_at:new Date(Date.parse(now)-120000).toISOString(),pickup_ready_at:new Date(Date.parse(now)-60000).toISOString(),observation:'Observação sintética do pedido'},delivery('fixture-stop','loja','delivery','Cliente Laboratório')] as any,customers:[{id:'fixture-customer',name:'Cliente Laboratório',phone:'34999990000',origin:'loja',avatar:'package-violet'} as any],motoboys:[{id:'fixture-driver',name:'Entregador Laboratório',active:true,avatar:'users-amber'}]});
+ if(window.sessionStorage.getItem('r85:empty-home-fixture')==='1'){
+   useAppStore.setState({routes:[],deliveries:[],stockSupplies:[]});
+ }
+ if(window.sessionStorage.getItem('r85:loading-fixture')==='1'){
+   useAppStore.setState({customers:[],isSyncing:true,syncError:false});
+   window.addEventListener('dfl:lab-empty-failed',()=>useAppStore.setState({isSyncing:false,syncError:true}),{once:true});
+   window.addEventListener('dfl:lab-empty-restored',()=>useAppStore.setState({isSyncing:false,syncError:false,customers:[{id:'fixture-customer',name:'Cliente Restaurado',origin:'loja'}]}),{once:true});
+ }
+ if(window.sessionStorage.getItem('r85:lh-fixture')==='1'){
+   window.addEventListener('dfl:lab-feedback',()=>{toast.loading('Salvando teste…',{id:'lab-feedback'});feedbackWithDetails('error','1 confirmada · 1 sem confirmação',{owner:DFL_SUPERADMIN_UID,title:'Resultado do lote',summary:'Confira o registro antes de repetir.',rows:[{label:'Pedido sintético 2',detail:'Confirmação não obtida.'}]},{id:'lab-feedback',duration:15000});},{once:true});
+   window.addEventListener('dfl:lab-feedback-short',()=>toast.success('Salvo.',{id:'lab-short',duration:15000}),{once:true});
+   useAppStore.setState(state=>({deliveries:[...state.deliveries,{...delivery('dfl-123456789012-lh','loja','delivery','Cliente Sintético LH'),source_system:'manual',notify_whatsapp:true,manual_messaging_opt_in_v1:true}]}));
+ }
  if(window.sessionStorage.getItem('r85:cash-fixture')==='1'){
    const rows=[
      {...delivery('cash-manual','loja','delivery','Cliente Dinheiro A'),customer_id:'cash-a',address_string:'Rua Sintética A, 1',order_index:0,payment_method:'dinheiro',value:63,customer_charge:63,change_for:100,order_id:'CASH001'},
@@ -212,6 +242,22 @@ try{
   assert.equal(await operations.getAttribute('aria-expanded'),'false');
   assert.equal(await page.getByText('Radar de reposição',{exact:true}).count(),0,'no redundant panels by default');
   await page.screenshot({path:path.join(artifacts,'stock-overview-'+width+'.png'),fullPage:true});
+  await page.getByRole('button',{name:'Abrir Busca 360',exact:true}).click();
+  const globalSearch=page.getByRole('dialog',{name:/Busca 360/});
+  await globalSearch.waitFor();
+  await globalSearch.getByRole('searchbox').fill('fixture-stop');
+  await globalSearch.getByText(/Pedido fixture-stop/).waitFor();
+  await globalSearch.getByRole('region',{name:'Resultados diretos'}).getByText(/Pedido fixture-stop/).waitFor();
+  await page.screenshot({path:path.join(artifacts,'gold-search-relational-'+width+'.png')});
+  await globalSearch.getByRole('region',{name:'Registros vinculados'}).getByText('Cliente Laboratório',{exact:true}).waitFor();
+  await globalSearch.getByRole('region',{name:'Registros vinculados'}).getByRole('button',{name:/Cliente Laboratório/}).click();
+  await page.waitForURL(u=>u.pathname==='/clientes/details'&&u.searchParams.get('id')==='fixture-customer');
+  await page.getByRole('button',{name:/Voltar/}).first().click();
+  await page.waitForURL(u=>u.pathname==='/estoque');
+  await globalSearch.waitFor();
+  assert.equal(await globalSearch.getByRole('searchbox').inputValue(),'fixture-stop','return restores the same ephemeral query');
+  await page.keyboard.press('Escape');
+  await globalSearch.waitFor({state:'hidden'});
   await operations.click();
   await page.getByText('Radar de reposição',{exact:true}).waitFor();
   await page.getByText('Reposição inteligente',{exact:true}).waitFor();
@@ -222,7 +268,14 @@ try{
   const filters=page.getByRole('region',{name:'Filtros do estoque'});
   await filters.waitFor();
   await filters.getByRole('button',{name:/Zerado/}).click();
-  await filters.getByRole('button',{name:/Ver 1 produto/}).click();
+  await filters.getByRole('status').getByText('1 produto(s)',{exact:true}).waitFor();
+  await page.screenshot({path:path.join(artifacts,'gold-filter-preview-'+width+'.png')});
+  await page.keyboard.press('Escape');
+  await filters.waitFor({state:'hidden'});
+  assert.equal(await page.getByText(/Filtro ativo: Zerado · 1 produto/).count(),0,'cancel does not commit the stock draft');
+  await page.getByRole('button',{name:'Filtrar estoque'}).click();
+  await filters.getByRole('button',{name:/Zerado/}).click();
+  await filters.getByRole('button',{name:'Aplicar filtros',exact:true}).click();
   await page.getByText(/Filtro ativo: Zerado · 1 produto/).waitFor();
   assert.equal(await page.getByText('Radar de reposição',{exact:true}).count(),0);
   await page.getByRole('region',{name:'Produtos do estoque'}).getByRole('button',{name:'Limpar filtros',exact:true}).click();
@@ -534,16 +587,24 @@ try{
   await editor.getByText('1 pacote = 5 pacotes',{exact:true}).waitFor();
   await page.screenshot({path:path.join(artifacts,'stock-presentation-content-'+width+'.png'),fullPage:true});
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no overflow in stock presentation editor');
-  assert.equal(await page.getByRole('button',{name:'Abrir central de alertas',exact:true}).count(),0,'subpage has no global header');
+  assert.equal(await page.getByRole('button',{name:/^Abrir central de alertas(?:$|:)/}).count(),0,'subpage has no global header');
   await page.goto(base+'/',{waitUntil:'domcontentloaded',timeout:120000});
-  const alertBell=page.getByRole('button',{name:'Abrir central de alertas',exact:true});
+  const alertBell=page.getByRole('button',{name:/^Abrir central de alertas(?:$|:)/});
   const alertCount=alertBell.locator('[data-dfl-alert-count]');await alertCount.waitFor();
   const expectedAlertCount=Number(await alertCount.getAttribute('data-dfl-alert-count'));
   assert(expectedAlertCount>0,'badge counts real projected fronts');
+  await page.evaluate(()=>window.dispatchEvent(new CustomEvent('dfl:notification-inbox-event',{detail:{key:'r85-systemic-notice',title:'Aviso sintético de laboratório',body:'Registro exclusivo do fixture',category:'siteOrder'}})));
+  await alertBell.locator('[data-dfl-unread-count]').waitFor();
   await alertBell.click();
   const alerts=page.getByRole('dialog',{name:'Central de alertas operacionais'});await alerts.waitFor();
   await alerts.getByText(new RegExp('^'+expectedAlertCount+' frente')).waitFor();
   await alerts.getByRole('button',{name:/Pix aguardando conferência/}).waitFor();
+  const recentNotices=alerts.getByRole('region',{name:'Histórico de avisos'});
+  await recentNotices.getByText('Aviso sintético de laboratório',{exact:true}).waitFor();
+  await recentNotices.getByRole('button',{name:'Ler todas'}).click();
+  await recentNotices.getByText('Aviso sintético de laboratório',{exact:true}).waitFor();
+  assert.equal(Number(await alertCount.getAttribute('data-dfl-alert-count')),expectedAlertCount,'reading notices does not resolve actions');
+  assert.equal(await alertBell.locator('[data-dfl-unread-count]').count(),0);
   const stockAlert=alerts.getByRole('region',{name:'Conferência de estoque'});
   await stockAlert.waitFor();
   await stockAlert.getByRole('button',{name:'Adiar 1h'}).click();
@@ -557,9 +618,13 @@ try{
   await page.getByText('Conferência de estoque',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Reposição',exact:true}).waitFor();
   await page.goto(base+'/',{waitUntil:'domcontentloaded',timeout:120000});
-  await page.getByRole('button',{name:'Abrir central de alertas',exact:true}).click();
+  await page.getByRole('button',{name:/^Abrir central de alertas(?:$|:)/}).click();
   await alerts.waitFor();
-  await page.screenshot({path:path.join(artifacts,'gold-alerts-'+width+'.png'),fullPage:true});
+  await alerts.getByRole('region',{name:'Histórico de avisos'}).waitFor();
+  assert(await alerts.locator('[data-dfl-action-title]').count()>0,'action title projection present');
+  assert(await alerts.locator('[data-dfl-action-description]').count()>0,'action description projection present');
+  assert(await alerts.locator('[data-dfl-action-title],[data-dfl-action-description]').evaluateAll(rows=>rows.every(el=>el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1&&getComputedStyle(el).textOverflow!=='ellipsis'&&!['hidden','clip'].includes(getComputedStyle(el).overflowY))),'complete operational action titles and descriptions at narrow widths');
+  await alerts.screenshot({path:path.join(artifacts,'gold-alerts-'+width+'.png'),animations:'disabled'});
   await alerts.getByRole('button',{name:'Fechar central de alertas'}).click();
   await page.goto(base+'/mais',{waitUntil:'domcontentloaded',timeout:120000});
   await page.getByRole('heading',{name:'Mais',exact:true}).waitFor();
@@ -837,6 +902,116 @@ try{
   for(const [route,title] of [['/clientes','Clientes'],['/motoboys','Equipe de motoboys'],['/equipe','Equipe'],['/estoque','Estoque'],['/estoque/fornecedores','Fornecedores'],['/abastecimentos','Compras'],['/despesas','Despesas'],['/mais/preferencias','Preferências'],['/mais/comunicacao','Comunicação e avisos'],['/mais/notificacoes','Notificações'],['/relatorios','Relatórios']]){
     const auditPage=await ctx.newPage();try{await auditPage.goto(base+route,{waitUntil:'domcontentloaded',timeout:120000});await auditPage.getByRole('heading',{name:title,exact:true}).first().waitFor({timeout:30000});assert(await auditPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no horizontal overflow: '+route);await auditPage.screenshot({path:path.join(artifacts,'gold-consistency-'+width+'-'+route.replaceAll('/','-')+'.png'),fullPage:true});console.log('GOLD_PAGE_AUDIT '+width+' '+route);}finally{await auditPage.close();}
   }
+  // Physical B721 finding: low stock belongs to the bell even when Home is empty.
+  const emptyHomePage=await ctx.newPage();
+  try{
+    await emptyHomePage.addInitScript(()=>sessionStorage.setItem('r85:empty-home-fixture','1'));
+    await emptyHomePage.goto(base+'/',{waitUntil:'domcontentloaded',timeout:120000});
+    await emptyHomePage.getByText('Sem movimento neste período',{exact:true}).waitFor();
+    assert.equal(await emptyHomePage.getByText(/produto[s]? abaixo do mínimo/).count(),0,'empty Home does not duplicate stock action');
+    const bell=emptyHomePage.getByRole('button',{name:/^Abrir central de alertas(?:$|:)/});
+    await bell.locator('[data-dfl-alert-count]').waitFor();
+    await bell.click();
+    const central=emptyHomePage.getByRole('dialog',{name:'Central de alertas operacionais'});
+    await central.getByRole('region',{name:'Conferência de estoque'}).getByRole('button',{name:'Conferir estoque'}).waitFor();
+    await central.getByRole('button',{name:'Fechar central de alertas'}).click();
+    await emptyHomePage.screenshot({path:path.join(artifacts,'gold-empty-home-'+width+'.png')});
+  }finally{await emptyHomePage.close();}
+  // Actual list readiness: no fake empty result while the first local collection is unavailable.
+  const loadingPage=await ctx.newPage();
+  try{
+    await loadingPage.addInitScript(()=>sessionStorage.setItem('r85:loading-fixture','1'));
+    await loadingPage.goto(base+'/clientes',{waitUntil:'domcontentloaded',timeout:120000});
+    const loading=loadingPage.locator('[data-dfl-list-state="loading"]');await loading.waitFor();
+    assert.equal(await loadingPage.getByText('Nenhum cliente encontrado.',{exact:true}).count(),0);
+    await loading.screenshot({path:path.join(artifacts,'gold-loading-'+width+'.png'),animations:'disabled'});
+    await loadingPage.evaluate(()=>window.dispatchEvent(new Event('dfl:lab-empty-failed')));
+    await loadingPage.locator('[data-dfl-list-state="unconfirmed"]').waitFor();
+    await loadingPage.evaluate(()=>window.dispatchEvent(new Event('dfl:lab-empty-restored')));
+    await loadingPage.getByRole('button',{name:/^Cliente Restaurado \d+ pedido\(s\)$/}).waitFor();
+    assert.equal(await loadingPage.locator('[data-dfl-list-state]').count(),0);
+  }finally{await loadingPage.close();}
+  // Shared dialogs: keyboard focus, native back, nested confirmation and real toast action.
+  const modalPage=await ctx.newPage();
+  try{
+    await modalPage.addInitScript(()=>sessionStorage.setItem('r85:lh-fixture','1'));
+    await modalPage.goto(base+'/',{waitUntil:'domcontentloaded',timeout:120000});
+    const trigger=modalPage.getByRole('button',{name:'Adicionar',exact:true});
+    await trigger.click();
+    const add=modalPage.getByRole('dialog',{name:'Adicionar',exact:true});
+    await add.waitFor();
+    assert.equal(await modalPage.evaluate(()=>document.body.style.overflow),'hidden');
+    await modalPage.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Fechar opções');
+    await modalPage.evaluate(()=>{window.__nestedResult=[];window.dispatchEvent(new CustomEvent('dfl:operation-confirmation',{cancelable:true,detail:{title:'Confirmação acima',description:'Somente fixture',confirmLabel:'Confirmar teste',resolve:r=>window.__nestedResult.push(r)}}));});
+    const upper=modalPage.getByRole('alertdialog',{name:'Confirmação acima'});
+    await upper.waitFor();
+    await modalPage.keyboard.press('Escape');
+    await upper.waitFor({state:'hidden'});
+    assert.deepEqual(await modalPage.evaluate(()=>window.__nestedResult),[null]);
+    assert(await add.isVisible(),'Escape closes only upper dialog');
+    assert.equal(await modalPage.evaluate(()=>document.body.style.overflow),'hidden','lower dialog owns scroll lock');
+    await modalPage.evaluate(()=>window.dispatchEvent(new CustomEvent('dfl:native-back-request',{cancelable:true})));
+    await add.waitFor({state:'hidden'});
+    await modalPage.waitForFunction(()=>document.body.style.overflow!=='hidden'&&document.activeElement?.getAttribute('aria-label')==='Adicionar');
+    await modalPage.evaluate(()=>window.dispatchEvent(new Event('dfl:lab-feedback-short')));
+    const short=modalPage.locator('[data-sonner-toast]').filter({hasText:'Salvo.'});
+    await short.waitFor();
+    const bounds=await short.boundingBox();
+    assert(bounds&&bounds.width<Math.min(width-24,420),'compact acknowledgement does not fill available width');
+    await modalPage.waitForFunction(()=>Array.from(document.querySelectorAll('[data-sonner-toast]')).some(e=>e.textContent.includes('Salvo.')&&Number(getComputedStyle(e).opacity)>0.95));
+    await modalPage.screenshot({path:path.join(artifacts,'gold-feedback-short-'+width+'.png')});
+    await modalPage.evaluate(()=>window.dispatchEvent(new Event('dfl:lab-feedback')));
+    const terminal=modalPage.locator('[data-sonner-toast]').filter({hasText:'1 confirmada · 1 sem confirmação'});
+    await terminal.waitFor();
+    assert.equal(await terminal.getByText('Salvando teste…',{exact:true}).count(),0);
+    await terminal.getByRole('button',{name:'Detalhes',exact:true}).click();
+    const details=modalPage.getByRole('dialog',{name:'Detalhes da operação'});
+    await details.getByText('Pedido sintético 2',{exact:true}).waitFor();
+    await modalPage.screenshot({path:path.join(artifacts,'gold-feedback-detail-'+width+'.png')});
+    await details.getByRole('button',{name:'Entendi',exact:true}).click();
+    await details.waitFor({state:'hidden'});
+    console.log('DFL_ONE_SHEET_FEEDBACK_BROWSER_PASS width='+width);
+  }finally{await modalPage.close();}
+  // LH projection uses synthetic observations only; no authenticated provider or production traffic.
+  const healthPage=await ctx.newPage();
+  try{
+    await healthPage.addInitScript(()=>sessionStorage.setItem('r85:lh-fixture','1'));
+    await healthPage.goto(base+'/mais/saude',{waitUntil:'domcontentloaded',timeout:120000});
+    await healthPage.getByRole('heading',{name:'Saúde dos serviços',exact:true}).waitFor();
+    const dimensions=healthPage.getByRole('region',{name:'Dimensões independentes'});
+    assert.equal(await dimensions.getByText('Não aferido',{exact:true}).count(),8);
+    await healthPage.screenshot({path:path.join(artifacts,'lh-health-unknown-'+width+'.png'),fullPage:true});
+    await healthPage.getByRole('button',{name:'Consultar evidências',exact:true}).click();
+    await dimensions.getByText('Atenção',{exact:true}).waitFor();
+    assert.equal(await dimensions.getByText('Não aferido',{exact:true}).count(),7);
+    await healthPage.getByRole('button',{name:'Consultar evidências',exact:true}).click();
+    assert.equal(await healthPage.evaluate(()=>Number(sessionStorage.getItem('lh:health-reads'))),1,'shared TTL prevents duplicate reads');
+    await healthPage.screenshot({path:path.join(artifacts,'lh-health-queue-'+width+'.png'),fullPage:true});
+    await healthPage.evaluate(()=>sessionStorage.setItem('lh:shared','1'));
+    await healthPage.reload({waitUntil:'domcontentloaded',timeout:120000});
+    await healthPage.getByRole('button',{name:'Consultar evidências',exact:true}).click();
+    await healthPage.getByText('Conectada',{exact:true}).waitFor();
+    assert.equal(await healthPage.getByRole('region',{name:'Dimensões independentes'}).getByText('Não aferido',{exact:true}).count(),3);
+    await healthPage.locator('summary').filter({hasText:'Histórico compartilhado · Site'}).click();
+    await healthPage.getByText('Recuperação registrada',{exact:false}).waitFor();
+    await healthPage.screenshot({path:path.join(artifacts,'lh-health-shared-'+width+'.png'),fullPage:true});
+    await healthPage.goto(base+'/entregas/details?id=dfl-123456789012-lh',{waitUntil:'domcontentloaded',timeout:120000});
+    await healthPage.getByRole('button',{name:/Histórico de comunicação/}).click();
+    await healthPage.getByRole('button',{name:'Consultar histórico',exact:true}).click();
+    await healthPage.getByText('4 de 4 registros da amostra',{exact:true}).waitFor();
+    assert.equal(await healthPage.getByRole('region',{name:'Estados sem cobertura de recibos'}).getByText('Não aferido',{exact:true}).count(),4);
+    await healthPage.getByRole('button',{name:'Sem data',exact:true}).click();
+    await healthPage.getByText('0 de 0 registros da amostra',{exact:true}).waitFor();
+    await healthPage.getByRole('button',{name:'Todo o histórico',exact:true}).click();
+    await healthPage.getByText('4 de 4 registros da amostra',{exact:true}).waitFor();
+    await healthPage.getByRole('button',{name:/1 Aceita pelo provedor/}).click();
+    await healthPage.getByText('1 de 4 registros da amostra',{exact:true}).waitFor();
+    await healthPage.locator('summary').filter({hasText:'Aviso de recebimento'}).click();
+    await healthPage.getByText('Leitura',{exact:true}).waitFor();
+    await healthPage.screenshot({path:path.join(artifacts,'lh-history-'+width+'.png'),fullPage:true});
+    assert(await healthPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'LH no horizontal overflow');
+    console.log('DFL_LH_BROWSER_PASS width='+width);
+  }finally{await healthPage.close();}
   await ctx.close();
   console.log('R85_BROWSER_PASS width='+width+' Home commercial labels and return, filtered driver shortcuts, route card and return, stock compact panels, real filter drawer, supplier identity, physical stock, customer relational link, focused form and draft guard');
  }

@@ -33,7 +33,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { toast } from '@/lib/operational-toast';
+import { toast, operationalErrorExplanation, feedbackWithDetails } from '@/lib/operational-toast';
 import { confirmOperationalAction, requestOperationalConfirmation } from '@/lib/operation/operational-confirmation';
 import clsx from 'clsx';
 
@@ -908,6 +908,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
     optimizerLock.current=true;
     setOptimizerBusy(true);
     const feedbackId = `dfl-optimizer-${route.id}`;
+    const optimizerOwner=useAppStore.getState().user?.uid;
     toast.loading('Salvando nova ordem da rota…', { id: feedbackId, duration: Infinity });
 
     try {
@@ -938,18 +939,18 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
       setLastAppliedOrder(optimizerPreviousOrder);
       setOptimizerOpen(false);
 
-      if (Capacitor.isNativePlatform()) {
-        void Haptics.notification({ type: NotificationType.Success }).catch(() => undefined);
-      }
-
-      toast.dismiss(feedbackId);
-      toast.success(optimizerEdited ? 'Ordem manual aplicada.' : 'Ordem inteligente aplicada.', {
+      if(useAppStore.getState().user?.uid===optimizerOwner)toast.success(optimizerEdited ? 'Ordem manual aplicada.' : 'Ordem inteligente aplicada.', {
+        id:feedbackId,
         description: optimizerEdited ? 'A sequência foi salva sem criar travas automáticas.' : 'A sequência continua livre para encaixar novas paradas.',
       });
+      else toast.dismiss(feedbackId);
     } catch (error) {
-      toast.dismiss(feedbackId);
       console.error('[DFL V60] Falha ao persistir ordem mista:', error);
-      toast.error(error instanceof Error ? error.message : 'Não foi possível aplicar a ordem sugerida.');
+      if(useAppStore.getState().user?.uid===optimizerOwner){
+       const title='Ordem da rota sem confirmação.';
+       if(optimizerOwner)feedbackWithDetails('error',title,{owner:optimizerOwner,title,summary:operationalErrorExplanation(error),rows:[]},{id:feedbackId,duration:9000});
+       else toast.error(title,{id:feedbackId});
+      }else toast.dismiss(feedbackId);
     } finally {
       optimizerLock.current=false;
       setOptimizerBusy(false);

@@ -13,10 +13,12 @@ export function OperationalDemandCard() {
   const motoboys = useAppStore(s => s.motoboys);
   const localOpen = useAppStore(s => s.storeSettings.isOpen);
   const syncError = useAppStore(s => s.syncError);
+  const ownerUid=useAppStore(s=>s.user?.uid??null);
   const [nowMs, setNowMs] = useState(0);
   const [online, setOnline] = useState(true);
-  const [lastSyncMs, setLastSyncMs] = useState<number | null>(null);
-  const [recentFailure, setRecentFailure] = useState(false);
+  const [syncEvidence,setSyncEvidence]=useState<{owner:string|null;at:number|null;failed:boolean}>({owner:null,at:null,failed:false});
+  const lastSyncMs=syncEvidence.owner===ownerUid?syncEvidence.at:null;
+  const recentFailure=syncEvidence.owner===ownerUid&&syncEvidence.failed;
   const [expanded, setExpanded] = useState(false);
   const [override, setOverride] = useState<'automatic' | 'review' | 'high'>('automatic');
   const [stability, setStability] = useState<DemandStability | null>(null);
@@ -25,12 +27,13 @@ export function OperationalDemandCard() {
     const refresh = () => {
       setNowMs(Date.now());
       setOnline(navigator.onLine);
-      const success = latestSuccessfulSyncDiagnostic();
-      const recent = latestSyncDiagnostic();
+      if((useAppStore.getState().user?.uid??null)!==ownerUid)return;
+      const success = latestSuccessfulSyncDiagnostic(ownerUid);
+      const recent = latestSyncDiagnostic(ownerUid);
       const time = success?.finishedAt ? Date.parse(success.finishedAt) : NaN;
-      setLastSyncMs(Number.isFinite(time) ? time : null);
-      setRecentFailure(recent?.status === 'error');
+      setSyncEvidence({owner:ownerUid,at:Number.isFinite(time)?time:null,failed:recent?.status==='error'});
     };
+    setStability(null);setOverride('automatic');
     refresh();
     const interval = window.setInterval(refresh, 30_000);
     window.addEventListener('online', refresh);
@@ -42,7 +45,7 @@ export function OperationalDemandCard() {
       window.removeEventListener('offline', refresh);
       window.removeEventListener(SYNC_DIAGNOSTIC_EVENT, refresh);
     };
-  }, []);
+  }, [ownerUid]);
   const signal = useMemo(() => deriveOperationalDemand({
     nowMs, lastSuccessfulSyncMs: lastSyncMs, online,
     lastSyncFailed: recentFailure || syncError, localOperationOpen: localOpen,

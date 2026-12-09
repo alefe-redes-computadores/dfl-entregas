@@ -18,6 +18,7 @@ import {
   Sparkles, ClipboardPaste, Bike, ShoppingBag, Plus, UsersRound
 } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
+import {captureEditDraft,editDraftStillCurrent,canRebaseSiteContact,type EditDraftRevision} from '@/lib/operation/edit-draft-revision';
 import { DeliveryFormPremiumGuide } from '@/components/deliveries/DeliveryFormPremiumGuide';
 import { kickBotRecovery, reviewBotRecovery } from '@/lib/integration/client/manualMessagingKick';
 import { firstRequiredDeliveryIssue, focusDeliveryIssue, type DeliveryFormIssue, type DeliveryFormField } from '@/lib/operation/delivery-form-feedback';
@@ -139,6 +140,11 @@ const [routeId, setRouteId] = useState('');
   const moveStopApproved=useRef(false);
   const editFormRef=useRef<HTMLFormElement>(null);
   const hydratedDeliveryId = useRef<string | null>(null);
+  const editOwner=useAppStore(s=>s.user?.uid);
+  const editBaseline=useRef<EditDraftRevision|null>(null);
+  const mutationFlight=useRef(false);
+  const openedDelivery=useRef<Delivery|null>(null);
+  const contactReceipt=useRef<{owner:string;id:string;phone:string;consent:boolean}|null>(null);
 
   const currentDelivery = useMemo(
     () => deliveries.find((delivery) => delivery.id === deliveryId),
@@ -535,11 +541,13 @@ const [routeId, setRouteId] = useState('');
   };
 
   useEffect(() => {
-    if (!deliveryId || hydratedDeliveryId.current === deliveryId) return;
+    if (!deliveryId || !editOwner || hydratedDeliveryId.current === editOwner+':'+deliveryId) return;
 
     const delivery = deliveries.find(d => d.id === deliveryId);
     if (delivery) {
-      hydratedDeliveryId.current = deliveryId;
+      hydratedDeliveryId.current = editOwner+':'+deliveryId;
+      editBaseline.current=captureEditDraft(editOwner,delivery);
+      openedDelivery.current=delivery;contactReceipt.current=null;
       setOrigin(delivery.origin || 'ifood');
       setFulfillmentMode(getFulfillmentMode(delivery));
       const linkedRoute = routes.find((route) => route.id === delivery.route_id);
@@ -592,7 +600,7 @@ const [routeId, setRouteId] = useState('');
       toast.error('Entrega não encontrada');
       router.replace(detailsReturn);
     }
-  }, [deliveryId, deliveries, router, getCustomerById, routes]);
+  }, [deliveryId, deliveries, router, getCustomerById, routes, editOwner]);
 
   const showFormIssue = (field: DeliveryFormField, message: string) => {
     setFormIssue({ field, message });
@@ -602,8 +610,22 @@ const [routeId, setRouteId] = useState('');
     window.requestAnimationFrame(() => focusDeliveryIssue(field));
   };
 
+  const rebaseConfirmedContact=()=>{
+    const receipt=contactReceipt.current,before=openedDelivery.current,state=useAppStore.getState();
+    if(!receipt||!before||receipt.owner!==state.user?.uid||receipt.id!==deliveryId)return false;
+    const next=state.deliveries.find(d=>d.id===receipt.id);
+    if(!next||!canRebaseSiteContact(before,next,Boolean(contactE164(next.phone)&&contactE164(next.phone)===contactE164(receipt.phone)),receipt.consent))return false;
+    editBaseline.current=captureEditDraft(receipt.owner,next);openedDelivery.current=next;
+    siteContactBaseline.current={phone:next.phone||'',revision:next.site_contact_revision||''};contactReceipt.current=null;
+    return true;
+  };
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if(mutationFlight.current)return;
+    rebaseConfirmedContact();
+    const baseline=editBaseline.current;
+    const assertDraftCurrent=()=>{const state=useAppStore.getState();if(!editDraftStillCurrent(baseline,state.user?.uid,state.deliveries.find(d=>d.id===deliveryId)))throw Error('Revisão do pedido mudou.');};
+    try{assertDraftCurrent();}catch{toast.warning('Pedido alterado desde a abertura da ficha.',{description:'Rascunho preservado. Confira o registro atual antes de salvar.'});return;}
     // A autorização é de USO ÚNICO, mesmo se validação/salvamento falhar.
     const moveApprovedForSubmission=moveStopApproved.current;
     moveStopApproved.current=false;
@@ -679,6 +701,7 @@ const [routeId, setRouteId] = useState('');
       setConfirmMoveStopOpen(true);return;
     }
     if(currentDelivery?.source_system!=='dfl_site'&&phone.trim()&&!explicitBrazilPhone(phone)&&phone!==formatPhoneInput(currentDelivery?.phone||'')){toast.error('Confira o telefone antes de salvar. O número não será alterado por inferência.');return;}
+    mutationFlight.current=true;
     setIsSaving(true);
     try {
       const customerCharge = parseFloat(value.replace(/\./g, '').replace(',', '.'));
@@ -699,6 +722,7 @@ const [routeId, setRouteId] = useState('');
         }
       }
 
+      assertDraftCurrent();
       // V23.1 — editar a logística de uma Delivery existente não pode trocar
       // sua identidade de cliente. O store já possui preferredCustomerId:
       // usamos o vínculo atual como autoridade e apenas enriquecemos esse cadastro.
@@ -709,7 +733,7 @@ const [routeId, setRouteId] = useState('');
           : undefined;
 
       const siteOwned=currentDelivery?.source_system==='dfl_site';
-      if(siteOwned&&sitePhoneChanged){
+      if(siteOwned&&Boolean(siteContactBaseline.current)&&contactChanged(siteContactBaseline.current?.phone,phone)){
         if(!contactE164(phone)){toast.error('Informe um telefone brasileiro completo e válido.');return;}
         const correction=await kickSiteContactCorrection({deliveryId,expectedPhone:contactDigits(siteContactBaseline.current?.phone),
           previousRevision:siteContactBaseline.current?.revision||'',phone,consent:siteContactConsent});
@@ -718,7 +742,16 @@ const [routeId, setRouteId] = useState('');
             {description:'Dados do formulário preservados. Confira o pedido e tente salvar novamente; nenhum aviso antigo será reenviado.'});
           return;
         }
-        toast.success('Contato reconciliado com o Site.',{description:'O vínculo do pedido foi preservado. Não houve reenvio de avisos.'});
+        // O espelho altera updated_at por autoridade do Site. Não usar uma revisão
+        // antiga para sobrescrever outros campos no mesmo gesto. O readback
+        // explícito preserva a confirmação de contato e o restante do rascunho.
+        if(!baseline||useAppStore.getState().user?.uid!==baseline.owner)return;
+        contactReceipt.current={owner:baseline.owner,id:deliveryId,phone,consent:siteContactConsent};
+        try{await useAppStore.getState().initData();}catch{/* A confirmação do contato permanece independente do readback local. */}
+        if(useAppStore.getState().user?.uid!==baseline.owner)return;
+        if(rebaseConfirmedContact())toast.info('Contato reconciliado com o Site.',{description:'Rascunho preservado. Salve as demais alterações quando estiver pronto. Nenhum aviso antigo reenviado.'});
+        else toast.warning('Contato confirmado; revisão local ainda não conciliada.',{description:'O restante do rascunho foi preservado. Confira os dados atuais antes de salvar novamente.'});
+        return;
       }
       // Nunca criar, fundir ou reassociar o Customer externo em edição logística.
       let linkedContactPatch: {id:string;expected:Pick<Customer,'phone'|'phones'|'updated_at'>;next:Pick<Customer,'phone'|'phones'>}|undefined;
@@ -804,11 +837,12 @@ const [routeId, setRouteId] = useState('');
       const newlyAuthorized = (!previousOptIn || selectedData.manual_contact_revision!==currentDelivery?.manual_contact_revision) && selectedData.notify_whatsapp===true && selectedData.manual_messaging_opt_in_v1===true &&
         currentDelivery?.source_system!=='dfl_site' && currentDelivery?.completed!==true &&
         (fulfillmentMode==='delivery'||fulfillmentMode==='pickup') && !currentDelivery?.operational_dismissed_at;
+      assertDraftCurrent();
       if (routeChanged && moveWholeStop && sameStopDeliveries.length > 1) {
         if(linkedContactPatch||selectedData.manual_contact_revision!==currentDelivery?.manual_contact_revision||siteOwned&&isPaid!==currentDelivery?.is_paid)throw Error('Salve primeiro o contato ou pagamento; depois mova a parada inteira.');
-        await moveRouteStop(deliveryId, routeId, sameStopDeliveries.map(item=>item.id), selectedData);
+        await moveRouteStop(deliveryId, routeId, sameStopDeliveries.map(item=>item.id), selectedData,baseline!.revision);
       } else {
-        await updateDelivery(deliveryId, selectedData,linkedContactPatch);
+        await updateDelivery(deliveryId, selectedData,linkedContactPatch,baseline!.revision);
       }
       if(!siteOwned&&manualNoticeSelected&&selectedRecoveryStages.length&&selectedData.manual_contact_revision){
         const response=await kickBotRecovery(deliveryId,selectedData.manual_contact_revision,selectedRecoveryStages);
@@ -830,15 +864,17 @@ const [routeId, setRouteId] = useState('');
     } catch (error) {
       console.error('Erro ao atualizar entrega:', error);
       toast.error('Não foi possível atualizar a entrega.', {
-        description: 'Nenhuma confirmação falsa foi mantida. Tente novamente.',
+        description: 'A gravação não teve confirmação integral. Confira o pedido antes de repetir.',
       });
     } finally {
+      mutationFlight.current=false;
       setIsSaving(false);
     }
   };
 
   const handleDelete = async () => {
-    if (!deliveryId || !currentDelivery || isDeleting || isSaving) return;
+    if (!deliveryId || !currentDelivery || isDeleting || isSaving || mutationFlight.current) return;
+    if(!editDraftStillCurrent(editBaseline.current,useAppStore.getState().user?.uid,useAppStore.getState().deliveries.find(d=>d.id===deliveryId))){toast.warning('Pedido alterado desde a abertura. Confira o registro antes de excluir.');return;}
     if(currentDelivery.source_system==='dfl_site'){toast.error('Pedidos do Site devem ser gerenciados pelo histórico comercial.');return;}
     if (isCancelledSiteDelivery(currentDelivery)) {
       toast.error('Pedido cancelado: exclusão bloqueada.');
@@ -853,6 +889,7 @@ const [routeId, setRouteId] = useState('');
       return;
     }
 
+    mutationFlight.current=true;
     setIsDeleting(true);
     try {
       await deleteDelivery(deliveryId);
@@ -865,7 +902,7 @@ const [routeId, setRouteId] = useState('');
         description: message,
       });
       setIsDeleting(false);
-    }
+    } finally { mutationFlight.current=false; }
   };
 
   const routeOptions = selectableRoutes;

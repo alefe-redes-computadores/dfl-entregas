@@ -1,12 +1,14 @@
 // DFL V111 R51 — cards leves; histórico completo e autoridade de vínculo preservados.
 'use client';
+import {OperationEmptyState} from '@/components/operation/OperationEmptyState';
+import {useFilterDraft} from '@/hooks/useFilterDraft';
 import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
 import {CreateAction} from '@/components/layout/CreateAction';
 import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 
 import { ProfileAvatar } from '@/components/customers/ProfileAvatar';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Bike, ChevronRight, Search, UserCheck, UsersRound, Wallet, UserRound } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -29,7 +31,8 @@ export default function MotoboysPage() {
   const expenses=useAppStore(s=>s.operationalExpenses),adjustments=useAppStore(s=>s.motoboyAdjustments),stockSupplies=useAppStore(s=>s.stockSupplies);
   const pendingIds=useMemo(()=>new Set(buildPendingMotoboySettlements({motoboys,routes,deliveries,expenses,adjustments,stockSupplies,dateKey}).map(t=>t.motoboy.id)),[motoboys,routes,deliveries,expenses,adjustments,stockSupplies,dateKey]);
   const [filter, setFilter] = useState<Filter>('ativos');
-  const [filterOpen,setFilterOpen]=useState(false);
+  const filterDraft=useFilterDraft({filter});
+  const filterOpen=filterDraft.open;
   const [query, setQuery] = useState('');
   const [viewReady,setViewReady]=useState(false);
   useEffect(()=>{try{const raw=window.sessionStorage.getItem('dfl:r79:motoboys:consulta');if(raw){const saved=JSON.parse(raw) as {query?:unknown;filter?:unknown};if(typeof saved.query==='string')setQuery(saved.query.slice(0,100));if(['ativos','inativos','todos'].includes(String(saved.filter)))setFilter(saved.filter as Filter);}}catch{}setViewReady(true);},[]);
@@ -38,11 +41,11 @@ export default function MotoboysPage() {
   const items = useMemo(() => buildMotoboyOverview(motoboys, routes, deliveries), [motoboys, routes, deliveries]);
   const activeCount = useMemo(() => motoboys.reduce((n, item) => n + Number(item.active), 0), [motoboys]);
   const normalizedQuery = useMemo(() => normalizeName(query), [query]);
-  const filtered = useMemo(() => items
+  const selectDrivers=useCallback((filter:Filter)=>items
     .filter(({motoboy}) => (filter === 'todos' || (filter === 'ativos' && motoboy.active) || (filter === 'inativos' && !motoboy.active))
-      && (!normalizedQuery || normalizeName(motoboy.name).includes(normalizedQuery)))
-    .sort((a, b) => a.motoboy.name.localeCompare(b.motoboy.name, 'pt-BR')),
-  [filter, items, normalizedQuery]);
+      && (!normalizedQuery || normalizeName(motoboy.name).includes(normalizedQuery))),[items,normalizedQuery]);
+  const filtered=useMemo(()=>selectDrivers(filter).sort((a,b)=>a.motoboy.name.localeCompare(b.motoboy.name,'pt-BR')),[selectDrivers,filter]);
+  const draftPreview=useMemo(()=>!filterDraft.open?null:filterDraft.dirty?selectDrivers(filterDraft.value.filter).length:filtered.length,[filterDraft.open,filterDraft.dirty,filterDraft.value.filter,selectDrivers,filtered.length]);
 
   return <div className="dfl-page">
     <PageHeader title="Equipe de motoboys" action={isOwner?<CreateAction label="Novo motoboy" href="/motoboys/novo" kind="bike"/>:undefined} subtitle="Histórico, regras e acertos" to="/loja" />
@@ -55,11 +58,11 @@ export default function MotoboysPage() {
       <Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500" />
       <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar entregador" aria-label="Buscar entregador" className="dfl-search pl-11 pr-4 focus:border-emerald-500/50" />
     </div>
-    <div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-zinc-400">{filter==='ativos'?'Ativos':filter==='inativos'?'Inativos':'Todos'}</span><FilterTrigger count={Number(filter!=='ativos')} onClick={()=>setFilterOpen(true)}/></div>
-    {filterOpen&&<FilterSheet title="Filtrar motoboys" onClose={()=>setFilterOpen(false)}><div className="grid grid-cols-3 gap-2" role="group" aria-label="Filtrar motoboys">
+    <div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-zinc-400">{filter==='ativos'?'Ativos':filter==='inativos'?'Inativos':'Todos'}</span><FilterTrigger count={Number(filter!=='ativos')} onClick={filterDraft.begin}/></div>
+    {filterOpen&&<FilterSheet title="Filtrar motoboys" onClose={filterDraft.cancel} preview={draftPreview===null?null:draftPreview+' entregador(es)'}><div className="grid grid-cols-3 gap-2" role="group" aria-label="Filtrar motoboys">
       {([['ativos', 'Ativos'], ['inativos', 'Inativos'], ['todos', 'Todos']] as const).map(([value, label]) =>
-        <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)} className={`rounded-xl py-2.5 text-xs font-bold ${filter === value ? 'bg-zinc-100 text-zinc-950' : 'border border-zinc-800 bg-zinc-900/50 text-zinc-400'}`}>{label}</button>)}
-    </div><div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>setFilter('ativos')} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">Limpar</button><button type="button" onClick={()=>setFilterOpen(false)} className="min-h-11 rounded-xl bg-amber-400 text-xs font-black text-zinc-950">Aplicar</button></div></FilterSheet>}
+        <button key={value} type="button" aria-pressed={filterDraft.value.filter === value} onClick={() => filterDraft.patch({filter:value})} className={`rounded-xl py-2.5 text-xs font-bold ${filterDraft.value.filter === value ? 'bg-zinc-100 text-zinc-950' : 'border border-zinc-800 bg-zinc-900/50 text-zinc-400'}`}>{label}</button>)}
+    </div><div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>filterDraft.patch({filter:'ativos'})} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">Limpar</button><button type="button" onClick={()=>filterDraft.apply(next=>setFilter(next.filter))} className="min-h-11 rounded-xl bg-amber-400 text-xs font-black text-zinc-950">Aplicar</button></div></FilterSheet>}
     <p className="px-1 text-[10px] font-medium text-zinc-500" aria-live="polite">{filtered.length} entregador{filtered.length === 1 ? '' : 'es'} encontrado{filtered.length === 1 ? '' : 's'}</p>
     <div className="flex flex-col gap-2.5">
       {filtered.map(({motoboy, routeCount, completed}) =>
@@ -84,7 +87,7 @@ export default function MotoboysPage() {
         </button>
         {isOwner&&pendingIds.has(motoboy.id)&&<div className="flex justify-end border-t border-zinc-800/75 px-3 py-2"><button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(`/motoboys/acerto?id=${encodeURIComponent(motoboy.id)}&date=${encodeURIComponent(dateKey)}`,true))} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-amber-500/25 bg-amber-500/[.06] px-3 text-[11px] font-bold text-amber-200"><Wallet size={14}/> Acerto pendente</button></div>}
         </div>)}
-      {filtered.length === 0 && <div className="dfl-empty"><Bike className="mx-auto text-zinc-700" /><p className="mt-3 text-sm text-zinc-500">Nenhum entregador encontrado.</p></div>}
+      {filtered.length === 0 && <OperationEmptyState sourceCount={motoboys.length}><div className="dfl-empty"><Bike className="mx-auto text-zinc-700" /><p className="mt-3 text-sm text-zinc-500">Nenhum entregador encontrado.</p></div></OperationEmptyState>}
     </div>
   </div>;
 }

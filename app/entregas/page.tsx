@@ -1,11 +1,14 @@
 // app/entregas/page.tsx
 'use client';
+import {OperationEmptyState} from '@/components/operation/OperationEmptyState';
+import {useFilterDraft} from '@/hooks/useFilterDraft';
 import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
 import {CreateAction} from '@/components/layout/CreateAction';
+import {GlobalSearchTrigger} from '@/components/layout/GlobalSearchTrigger';
 import {DeliveryOriginBadge} from '@/components/deliveries/DeliveryOriginBadge';
 import {deliveryChannel} from '@/lib/delivery-presentation';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { datedOperationKey, datedOperationHref } from '@/lib/operation/dated-operation-navigation';
@@ -128,7 +131,8 @@ export default function DeliveriesPage() {
   const paymentPending = searchParams.get('payment') === 'pending';
   const [origin, setOrigin] = useState<OriginFilter>('todas');
   const [fulfillment, setFulfillment] = useState<FulfillmentFilter>('todas');
-  const [advancedFiltersOpen, setAdvancedFiltersOpen] = useState(false);
+  const filterDraft=useFilterDraft({status,origin,fulfillment});
+  const advancedFiltersOpen=filterDraft.open;
   const [visibleLimit, setVisibleLimit] = useState(OPERATION_FIRST_BATCH);
   useEffect(() => { setVisibleLimit(OPERATION_FIRST_BATCH); }, [selectedDate, status, origin, fulfillment, query]);
 
@@ -152,8 +156,8 @@ export default function DeliveriesPage() {
   const customerById = useMemo(() => new Map(customers.map((customer) => [customer.id, customer])), [customers]);
   const normalizedQuery = useMemo(() => normalize(query.trim()), [query]);
 
-  const rows = useMemo(
-    () =>
+  const selectRows = useCallback(
+    ({status,origin,fulfillment}:{status:StatusFilter;origin:OriginFilter;fulfillment:FulfillmentFilter}) =>
       dayDeliveries
         // Filtrar critérios baratos antes de criar texto de busca, resolver cliente e rota.
         // Os casos "incompletas" ainda usam a validação completa abaixo.
@@ -201,12 +205,11 @@ export default function DeliveriesPage() {
         .filter(({ incomplete, haystack }) =>
           (status !== 'incompletas' || incomplete) &&
           (!normalizedQuery || haystack.includes(normalizedQuery)),
-        )
-        .sort(
-          (a, b) => allDatesForCustomer ? b.sortAt - a.sortAt : a.sortAt - b.sortAt,
         ),
-    [allDatesForCustomer, customerById, dayDeliveries, fulfillment, origin, normalizedQuery, paymentPending, routeById, status],
+    [customerById, dayDeliveries, normalizedQuery, paymentPending, routeById],
   );
+  const rows = useMemo(() => selectRows({status,origin,fulfillment}).sort((a,b) => allDatesForCustomer ? b.sortAt - a.sortAt : a.sortAt - b.sortAt), [selectRows,status,origin,fulfillment,allDatesForCustomer]);
+  const draftPreview=useMemo(()=>!filterDraft.open?null:filterDraft.dirty?selectRows(filterDraft.value).length:rows.length,[filterDraft.open,filterDraft.dirty,filterDraft.value,selectRows,rows.length]);
 
   const renderedRows = useMemo(() => rows.slice(0, progressiveCount(rows.length, visibleLimit)), [rows, visibleLimit]);
 
@@ -267,7 +270,7 @@ export default function DeliveriesPage() {
             <h1 className="font-heading text-2xl font-bold text-zinc-50">Pedidos</h1>
           </div>
         </div>
-        <CreateAction label="Novo pedido" href="/entregas/nova" tone="amber" kind="order"/>
+        <div className="flex shrink-0 items-center gap-1.5"><GlobalSearchTrigger/><CreateAction label="Novo pedido" href="/entregas/nova" tone="amber" kind="order"/></div>
       </header>
 
       {!allDatesForCustomer && (
@@ -378,9 +381,7 @@ export default function DeliveriesPage() {
           <button
             type="button"
             onClick={() =>
-              setAdvancedFiltersOpen(
-                (value) => !value,
-              )
+              advancedFiltersOpen?filterDraft.cancel():filterDraft.begin()
             }
             className={`shrink-0 rounded-xl border px-3.5 py-2 text-xs font-bold ${
               advancedFiltersOpen ||
@@ -401,18 +402,14 @@ export default function DeliveriesPage() {
         </div>
 
         {advancedFiltersOpen && (
-          <FilterSheet title="Filtrar pedidos" onClose={()=>setAdvancedFiltersOpen(false)}>
+          <FilterSheet title="Filtrar pedidos" onClose={filterDraft.cancel} preview={draftPreview===null?null:draftPreview+' pedido(s)'}>
             <div className="grid grid-cols-2 gap-2">
               <button
                 onClick={() =>
-                  setStatus(
-                    status === 'incompletas'
-                      ? 'todas'
-                      : 'incompletas',
-                  )
+                  filterDraft.patch(current=>({status:current.status==='incompletas'?'todas':'incompletas'}))
                 }
                 className={`rounded-xl border px-2 py-2 text-[10px] font-bold ${
-                  status === 'incompletas'
+                  filterDraft.value.status === 'incompletas'
                     ? 'border-amber-500/40 bg-amber-500/10 text-amber-300'
                     : 'border-zinc-800 text-zinc-600'
                 }`}
@@ -422,9 +419,7 @@ export default function DeliveriesPage() {
 
               <button
                 onClick={() => {
-                  setStatus('todas');
-                  setFulfillment('todas');
-                  setOrigin('todas');
+                  filterDraft.patch({status:'todas',fulfillment:'todas',origin:'todas'});
                 }}
                 className="rounded-xl border border-zinc-800 px-2 py-2 text-[10px] font-bold text-zinc-500"
               >
@@ -448,10 +443,10 @@ export default function DeliveriesPage() {
                 <button
                   key={value}
                   onClick={() =>
-                    setFulfillment(value)
+                    filterDraft.patch({fulfillment:value})
                   }
                   className={`rounded-lg border px-1 py-2 text-[9px] font-bold ${
-                    fulfillment === value
+                    filterDraft.value.fulfillment === value
                       ? 'border-sky-500/40 bg-sky-500/10 text-sky-400'
                       : 'border-zinc-800 text-zinc-600'
                   }`}
@@ -471,10 +466,10 @@ export default function DeliveriesPage() {
                 <button
                   key={value}
                   onClick={() =>
-                    setOrigin(value)
+                    filterDraft.patch({origin:value})
                   }
                   className={`rounded-lg border py-2 text-[9px] font-bold ${
-                    origin === value
+                    filterDraft.value.origin === value
                       ? 'border-amber-500/40 bg-amber-500/10 text-amber-300'
                       : 'border-zinc-800 text-zinc-600'
                   }`}
@@ -491,7 +486,7 @@ export default function DeliveriesPage() {
                 </button>
               ))}
             </div>
-            <button type="button" onClick={()=>setAdvancedFiltersOpen(false)} className="min-h-12 w-full rounded-xl bg-amber-400 text-xs font-black text-zinc-950">Aplicar filtros</button>
+            <button type="button" onClick={()=>filterDraft.apply(next=>{setStatus(next.status);setFulfillment(next.fulfillment);setOrigin(next.origin);})} className="min-h-12 w-full rounded-xl bg-amber-400 text-xs font-black text-zinc-950">Aplicar filtros</button>
           </FilterSheet>
         )}
       </section>
@@ -614,7 +609,7 @@ export default function DeliveriesPage() {
           </button>
         )}
         {rows.length === 0 && (
-          <div className="dfl-empty">
+          <OperationEmptyState sourceCount={deliveries.length}><div className="dfl-empty">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-zinc-900 text-zinc-700">
               <Package size={22} />
             </div>
@@ -647,7 +642,7 @@ export default function DeliveriesPage() {
                 </button>
               )}
             </div>
-          </div>
+          </div></OperationEmptyState>
         )}
       </div>
 

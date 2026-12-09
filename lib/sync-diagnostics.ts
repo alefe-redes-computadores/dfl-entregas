@@ -11,6 +11,11 @@ export type SyncDiagnostic = {
 
 const STORAGE_KEY = 'dfl-sync-diagnostics-v1';
 const MAX_ENTRIES = 30;
+/** Undefined is the unowned legacy archive, never evidence of a signed-in account. */
+function diagnosticStorageKey(ownerUid?:string|null):string|null{
+ if(ownerUid===undefined)return STORAGE_KEY;
+ return typeof ownerUid==='string'&&ownerUid.length>0&&ownerUid.length<=128?STORAGE_KEY+':uid:'+encodeURIComponent(ownerUid):null;
+}
 
 /** Diagnósticos são compartilháveis: nunca registrar URLs, emails, tokens ou IDs pessoais. */
 export function safeSyncErrorMessage(value: unknown): string | undefined {
@@ -100,10 +105,11 @@ export function sanitizeSyncDiagnostics(value: unknown): SyncDiagnostic[] {
   return result;
 }
 
-export function readSyncDiagnostics(): SyncDiagnostic[] {
+export function readSyncDiagnostics(ownerUid?:string|null): SyncDiagnostic[] {
   if (typeof window === 'undefined') return [];
+  const key=diagnosticStorageKey(ownerUid);if(!key)return [];
   try {
-    return sanitizeSyncDiagnostics(JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'));
+    return sanitizeSyncDiagnostics(JSON.parse(localStorage.getItem(key) || '[]'));
   } catch {
     return [];
   }
@@ -111,8 +117,10 @@ export function readSyncDiagnostics(): SyncDiagnostic[] {
 
 export function recordSyncDiagnostic(
   entry: Omit<SyncDiagnostic, 'id'>,
+  ownerUid?:string|null,
 ) {
   if (typeof window === 'undefined') return;
+  const key=diagnosticStorageKey(ownerUid);if(!key)return;
   const next: SyncDiagnostic = {
     ...entry,
     // Nunca manter a mensagem original por spread quando o sanitizador a omite.
@@ -121,8 +129,8 @@ export function recordSyncDiagnostic(
   };
   try {
     localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify([next, ...readSyncDiagnostics()].slice(0, MAX_ENTRIES)),
+      key,
+      JSON.stringify([next, ...readSyncDiagnostics(ownerUid)].slice(0, MAX_ENTRIES)),
     );
     window.dispatchEvent(new CustomEvent(SYNC_DIAGNOSTIC_EVENT, { detail: next }));
   } catch {
@@ -130,21 +138,25 @@ export function recordSyncDiagnostic(
   }
 }
 
-export function latestSyncDiagnostic() {
-  return readSyncDiagnostics()[0] || null;
+export function latestSyncDiagnostic(ownerUid?:string|null) {
+  return readSyncDiagnostics(ownerUid)[0] || null;
 }
 
 /** Falhas recentes nunca devem virar o rótulo 'Atualizado agora'. */
-export function latestSuccessfulSyncDiagnostic() {
-  return readSyncDiagnostics().find((item) => item.status === 'success') || null;
+export function latestSuccessfulSyncDiagnostic(ownerUid?:string|null) {
+  return readSyncDiagnostics(ownerUid).find((item) => item.status === 'success') || null;
 }
 
-export function clearSyncDiagnostics() {
-  if (typeof window === 'undefined') return;
+export function clearSyncDiagnostics(ownerUid?:string|null):boolean {
+  if (typeof window === 'undefined') return false;
+  const key=diagnosticStorageKey(ownerUid);if(!key)return false;
   try {
-    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(key);
+    if(localStorage.getItem(key)!==null)return false;
+    window.dispatchEvent(new CustomEvent(SYNC_DIAGNOSTIC_EVENT));
+    return true;
   } catch {
-    // Sem efeito operacional.
+    return false;
   }
 }
 
