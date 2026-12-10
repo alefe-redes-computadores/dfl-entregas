@@ -2179,6 +2179,7 @@ export const useAppStore = create<AppState>()(
         if (canonicalId) delivery = { ...delivery, id: canonicalId };
         const mutationKey = `delivery:add:${delivery.id}`;
         if (deliveryMutationLocks.has(mutationKey)) throw new Error('Este pedido ja esta sendo registrado. Aguarde a confirmacao.');
+        if(!get().user?.uid)throw Error('Entre na conta antes de registrar o pedido.');
         if (get().deliveries.some((current) => sameExternalDelivery(current, delivery))) {
           throw new Error('Este pedido já foi importado. Abra a entrega existente.');
         }
@@ -2209,7 +2210,8 @@ export const useAppStore = create<AppState>()(
 
         try {
           const safeData = sanitizeForFirebase(deliveryWithTimestamp);
-          if (canonicalId || delivery.customer_id || observedShift) {
+          const realRouteId=isDeliveryFulfillment(deliveryWithTimestamp)&&deliveryWithTimestamp.route_id&&!isSyntheticOperationalRoute(deliveryWithTimestamp.route_id)?deliveryWithTimestamp.route_id:'';
+          if (canonicalId || delivery.customer_id || observedShift || realRouteId) {
             // ID do pedido e vínculo do cliente são conferidos no mesmo commit.
             // A incorporação concorrente do cliente força retry ou rejeição, nunca recriação.
             await queueEntityWrite('deliveries', delivery.id, () => runTransaction(db, async (transaction) => {
@@ -2222,6 +2224,10 @@ export const useAppStore = create<AppState>()(
                 }),
               ]);
               assertFreshRemoteImportIds([delivery.id], prior.exists() ? [prior.id] : []);
+              if(realRouteId){
+                const remoteRoute=await transaction.get(doc(db,'routes',realRouteId));
+                if(!remoteRoute.exists()||remoteRoute.data()?.status!=='aberta')throw Error('A rota não está mais aberta. Atualize e selecione outra rota.');
+              }
               if(observedShift){
                 const settings=await transaction.get(doc(db,'store','store_settings'));
                 assertSameOpenShift(observedShift,settings.data()||{},new Date(now));
@@ -2231,7 +2237,10 @@ export const useAppStore = create<AppState>()(
             }));
           } else {
             // Fluxos historicos da loja e sem identificador forte continuam intactos.
-            await queueEntityWrite('deliveries', delivery.id, () => setDoc(doc(db, 'deliveries', delivery.id), safeData));
+            await queueEntityWrite('deliveries', delivery.id, () => {
+              if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra o pedido.');
+              return setDoc(doc(db, 'deliveries', delivery.id), safeData);
+            });
           }
           recordActionLatency('delivery_write', Date.now() - r227DeliveryStartedAt, 'confirmed');
           finishOperationalWrite(actorUid, r230DeliveryReceipt, 'confirmed');
@@ -2290,6 +2299,7 @@ export const useAppStore = create<AppState>()(
         }
         const now = new Date().toISOString();
         const batchActorUid=get().user?.uid;
+        if(!batchActorUid)throw Error('Entre na conta antes de importar o lote.');
         const shiftSettings=get().storeSettings;
         const batchShift=currentOpenShift(shiftSettings,new Date(now));
         const routeTail = new Map<string, number>();
@@ -2320,7 +2330,8 @@ export const useAppStore = create<AppState>()(
         });
         set((state) => ({ deliveries: [...prepared, ...state.deliveries] }));
         try {
-          if (prepared.some((delivery) => Boolean(deliveryImportDocumentId(delivery) || delivery.customer_id || delivery.operational_shift_opened_at))) {
+          const realRouteIds=[...new Set(prepared.filter(d=>isDeliveryFulfillment(d)&&d.route_id&&!isSyntheticOperationalRoute(d.route_id)).map(d=>d.route_id))];
+          if (realRouteIds.length || prepared.some((delivery) => Boolean(deliveryImportDocumentId(delivery) || delivery.customer_id || delivery.operational_shift_opened_at))) {
             // Nenhum slot pode ser sobrescrito. A verificacao e o commit sao atomicos no Firestore.
             // A transacao le todos os docs ANTES de criar qualquer um.
             if (prepared.length > 250) throw new Error('Lote muito grande; separe em grupos menores.');
@@ -2334,6 +2345,8 @@ export const useAppStore = create<AppState>()(
                 }),
               ]);
               assertFreshRemoteImportIds(prepared.map((item) => item.id), previous.filter((snapshot) => snapshot.exists()).map((snapshot) => snapshot.id));
+              const remoteRoutes=await Promise.all(realRouteIds.map(id=>transaction.get(doc(db,'routes',id))));
+              if(remoteRoutes.some(route=>!route.exists()||route.data()?.status!=='aberta'))throw Error('Uma rota do lote não está mais aberta. Atualize e revise os pedidos.');
               if(batchShift&&prepared.some(d=>d.operational_shift_opened_at===batchShift.openedAt)){
                 const settings=await transaction.get(doc(db,'store','store_settings'));
                 assertSameOpenShift(batchShift,settings.data()||{},new Date(now));
@@ -2348,7 +2361,10 @@ export const useAppStore = create<AppState>()(
               doc(db, 'deliveries', delivery.id),
               sanitizeForFirebase(delivery),
             ));
-            await queueDeliveryDocuments(queueEntityWrite, prepared.map((delivery) => delivery.id), () => batch.commit());
+            await queueDeliveryDocuments(queueEntityWrite, prepared.map((delivery) => delivery.id), () => {
+              if(!syncOwnerStillCurrent(batchActorUid,get().user?.uid))throw Error('A conta mudou. Reabra o lote.');
+              return batch.commit();
+            });
           }
           recordActionLatency('delivery_write', Date.now() - r227BatchStartedAt, 'confirmed', prepared.length);
           const touchedRoutes = syncOwnerStillCurrent(batchActorUid,get().user?.uid)?Array.from(new Set(prepared.map((delivery) => delivery.route_id).filter(Boolean))):[];

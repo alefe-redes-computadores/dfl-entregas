@@ -281,3 +281,15 @@ assert.equal(routeIntel.geometricCircuitMeters({lat:91,lng:0},fixedStops),null);
 assert.equal(routeIntel.geometricCircuitMeters({lat:0,lng:0},[fixedStops[0],fixedStops[0]]),null);
 const neighbors=routeIntel.neighborMetadata([stopFixture('a',0,0),stopFixture('b',0,.001),stopFixture('c',0,.002),stopFixture('d',0,.003)],150);
 assert.deepEqual([...neighbors.entries()].map(([id,v])=>[id,v.position,v.total]),[['a',1,2],['b',2,2],['c',1,2],['d',2,2]]);
+
+// New locally assigned orders read the target route in the same transaction.
+const orderStore=fs.readFileSync('store/useAppStore.ts','utf8');
+const singleWriter=orderStore.slice(orderStore.indexOf('      addDelivery: async'),orderStore.indexOf('      addDeliveries: async'));
+const batchWriter=orderStore.slice(orderStore.indexOf('      addDeliveries: async'),orderStore.indexOf('      allocateSiteDelivery: async'));
+assert(singleWriter.includes("transaction.get(doc(db,'routes',realRouteId))"));
+assert(singleWriter.includes("remoteRoute.data()?.status!=='aberta'"));
+assert(singleWriter.indexOf("transaction.get(doc(db,'routes',realRouteId))")<singleWriter.indexOf('transaction.set(ref, safeData)'));
+assert(batchWriter.includes("realRouteIds.map(id=>transaction.get(doc(db,'routes',id)))"));
+assert(batchWriter.includes("remoteRoutes.some(route=>!route.exists()||route.data()?.status!=='aberta')"));
+assert(batchWriter.indexOf("realRouteIds.map(id=>transaction.get(doc(db,'routes',id)))")<batchWriter.indexOf('prepared.forEach((item, index) => transaction.set'));
+assert(singleWriter.includes("syncOwnerStillCurrent(actorUid,get().user?.uid)")&&batchWriter.includes("syncOwnerStillCurrent(batchActorUid,get().user?.uid)"));
