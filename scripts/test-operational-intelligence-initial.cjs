@@ -93,7 +93,7 @@ assert.equal(reviewBeverageField(adjustDrink('99x COCA 2L','COCA 2L',1)).tokens[
 assert.deepEqual(drinkChoices([{id:'a',name:'Coca 2L',active:true,unit:'un'},{id:'b',name:'Fanta 1L',active:false,unit:'un'},{id:'c',name:'Guaraná 2L',active:true,unit:'cx'}],'Água 500 ml'),['ÁGUA 500ML','COCA 2L']);
 for(const file of ['app/entregas/nova/page.tsx','app/entregas/editar/page.tsx'])assert(fs.readFileSync(file,'utf8').includes('<OrderBeverageField value='),'shared draft editor '+file);
 const field=fs.readFileSync('components/deliveries/OrderBeverageField.tsx','utf8');
-assert(field.includes('editor.base!==value')&&field.includes('onChange(draft);dismiss()')&&!field.includes('addStockMovement'),'draft confirm only; stale input and inventory guard');
+assert(field.includes('editor.base!==value')&&field.includes('onChange(draft);onLinksChange?.(reconcileBeverageCatalogLinks(draft,editor.links));dismiss()')&&!field.includes('addStockMovement'),'draft confirm only; stale input and inventory guard');
 
 const {transitionShift,selectedShiftContext}=load('lib/operation/shift-context.ts');
 const opening=transitionShift({isOpen:false},{isOpen:false},true,'2026-12-10T21:00:00Z','2026-12-10');
@@ -303,3 +303,16 @@ const customerWorkspace=fs.readFileSync('app/clientes/page.tsx','utf8');
 assert(customerWorkspace.includes('customers.filter(activeCustomer)')&&customerWorkspace.includes('row.addresses.map(address=>({customer:row.customer,address}))'));
 assert(customerWorkspace.includes('addressId='+String.fromCharCode(39)+'+encodeURIComponent(address.id)'));
 assert(customerWorkspace.includes("viewRestored!==viewKey")&&customerWorkspace.includes("'dfl:r78:clientes:filters:'+uid"));
+
+const catalogLinks=load('lib/operation/beverage-normalization.ts');
+const soda={id:'catalog-a',name:'Coca 2L',active:true,unit:'un'};
+assert.equal(catalogLinks.beverageCatalogOptions([soda,{...soda,id:'catalog-b'}],'COCA 2L').length,2,'same label is ambiguous');
+assert.deepEqual(catalogLinks.reconcileBeverageCatalogLinks('2 Coca 2L',[]),[],'text alone does not invent an ID');
+const explicit=catalogLinks.selectBeverageCatalogLink('2 Coca 2L; Água 500ml',[],'COCA 2L',soda);
+assert.equal(explicit[0].product_id,'catalog-a');
+assert.equal(explicit[0].qty,2);
+assert.equal(catalogLinks.reconcileBeverageCatalogLinks('3 Coca 2L; Água 500ml',explicit)[0].qty,3);
+assert.deepEqual(catalogLinks.reconcileBeverageCatalogLinks('3 Coca 350ml',explicit),[]);
+assert.deepEqual(catalogLinks.reconcileBeverageCatalogLinks('2 Coca 2L',[...explicit,{...explicit[0],product_id:'catalog-b'}]),[]);
+assert.deepEqual(catalogLinks.selectBeverageCatalogLink('2 Coca 2L',[],'COCA 2L',{...soda,unit:'cx'}),[]);
+assert.deepEqual(catalogLinks.selectBeverageCatalogLink('2 Coca 2L',[],'COCA 2L',{...soda,active:false}),[]);

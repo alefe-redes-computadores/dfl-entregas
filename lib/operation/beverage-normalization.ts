@@ -117,3 +117,34 @@ export function beverageDraftChoices(products:readonly {id:string;name:string;ac
   }
   return [...choices].sort((a,b)=>a.localeCompare(b,'pt-BR'));
 }
+
+/** Explicit operator selection; legacy text remains authoritative for quantity,
+ * sharing and integration. No inventory write or inference of package factors. */
+export type BeverageCatalogLink={
+  name:string;
+  product_id:string;
+  product_name:string;
+  qty:number;
+  unit:'un';
+};
+type CatalogBeverage={id:string;name:string;active:boolean;unit:string;barcode?:string};
+/** Ignore invalid/conflicting links instead of silently choosing one.
+ * Quantity follows the dedicated text token; never a second authority. */
+export function reconcileBeverageCatalogLinks(raw:string,links:readonly BeverageCatalogLink[]|undefined):BeverageCatalogLink[]{
+ const tokens=new Map(reviewBeverageField(raw).tokens.map(t=>[t.name,t.qty]));
+ const candidates=(Array.isArray(links)?links:[]).filter(l=>l&&typeof l.name==='string'&&typeof l.product_id==='string'&&l.product_id.trim()===l.product_id&&l.product_id.length>0&&l.product_id.length<=128&&!l.product_id.includes('/')&&typeof l.product_name==='string'&&l.product_name.trim().length>0&&l.product_name.length<=180&&l.unit==='un'&&tokens.has(l.name));
+ return candidates.filter((l,_,all)=>all.filter(other=>other.name===l.name||other.product_id===l.product_id).length===1).map(l=>({name:l.name,product_id:l.product_id,product_name:l.product_name,qty:tokens.get(l.name)!,unit:'un'}));
+}
+export function beverageCatalogOptions(products:readonly CatalogBeverage[],name:string):CatalogBeverage[]{
+ return products.filter(p=>{
+  if(!p.active||p.unit!=='un'||!p.id||p.id.includes('/'))return false;
+  const parsed=reviewBeverageField(p.name);
+  return parsed.unresolved.length===0&&parsed.tokens.length===1&&parsed.tokens[0].qty===1&&parsed.tokens[0].name===name;
+ });
+}
+export function selectBeverageCatalogLink(raw:string,links:readonly BeverageCatalogLink[]|undefined,name:string,product:CatalogBeverage):BeverageCatalogLink[]{
+ const previous=reconcileBeverageCatalogLinks(raw,links);
+ const token=reviewBeverageField(raw).tokens.find(t=>t.name===name);
+ if(!token||!beverageCatalogOptions([product],name).length)return previous;
+ return reconcileBeverageCatalogLinks(raw,[...previous.filter(l=>l.name!==name&&l.product_id!==product.id),{name,product_id:product.id,product_name:product.name,qty:token.qty,unit:'un'}]);
+}

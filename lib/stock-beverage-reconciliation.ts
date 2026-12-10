@@ -1,6 +1,6 @@
 import type { Delivery, StockMovement, StockProduct } from '@/types';
 import { dateKey, deliveryDate } from '@/lib/operational-time';
-import { reviewBeverageField } from '@/lib/operation/beverage-normalization';
+import { reviewBeverageField,reconcileBeverageCatalogLinks } from '@/lib/operation/beverage-normalization';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 
 export type BeverageEvidenceSource='site'|'human'|'order';
@@ -38,6 +38,7 @@ export function buildBeverageStockReview(deliveries:Delivery[],products:StockPro
  for(const {d,key} of candidates.filter(x=>x.key===previous)){
    if(reviewed.has(d.id))continue;reviewed.add(d.id);
    const source=sourceOf(d),review=reviewBeverageField(d.drinks!);
+   const explicitLinks=d.source_system==='dfl_site'?[]:reconcileBeverageCatalogLinks(d.drinks!,d.drinks_catalog_links);
    const addUnresolved=(label:string)=>{
      const id='beverage-unresolved:'+key+':'+d.id+':'+fold(label);
      if(!dismissedIds.has(id)&&!unresolved.some(x=>x.id===id))unresolved.push({id,date:key,deliveryId:d.id,label,source});
@@ -45,7 +46,9 @@ export function buildBeverageStockReview(deliveries:Delivery[],products:StockPro
    review.unresolved.forEach(addUnresolved);
    for(const token of review.tokens){
      const label=token.qty+'x '+token.name;
-     const matches=catalog.get(catalogKey(token.name))||[];
+     const linked=explicitLinks.find(l=>l.name===token.name);
+     const claimed=d.source_system!=='dfl_site'&&Array.isArray(d.drinks_catalog_links)&&d.drinks_catalog_links.some(l=>l?.name===token.name);
+     const matches=linked?products.filter(p=>p.id===linked.product_id&&p.active&&p.unit==='un'):claimed?[]:(catalog.get(catalogKey(token.name))||[]);
      if(matches.length!==1){addUnresolved(label);continue;}
      const product=matches[0],id='beverage-review:'+key+':'+product.id;
      if(dismissedIds.has(id)||movementIds.has(id))continue;
@@ -54,7 +57,7 @@ export function buildBeverageStockReview(deliveries:Delivery[],products:StockPro
        old.quantity+=token.qty;
        if(!old.deliveryIds.includes(d.id))old.deliveryIds.push(d.id);
        old.labels.push(label);old.evidence.push(evidence);
-     }else grouped.set(id,{id,date:key,product,quantity:token.qty,deliveryIds:[d.id],labels:[label],evidence:[evidence],confidence:'alta',confidenceReason:'Nome e apresentação correspondentes; confirme a saída física.'});
+     }else grouped.set(id,{id,date:key,product,quantity:token.qty,deliveryIds:[d.id],labels:[label],evidence:[evidence],confidence:'alta',confidenceReason:linked?'Produto escolhido no pedido por vínculo de catálogo; confirme a saída física.':'Nome e apresentação correspondentes; confirme a saída física.'});
    }
  }
  return{date:previous,suggestions:[...grouped.values()].sort((a,b)=>b.quantity-a.quantity||a.product.name.localeCompare(b.product.name,'pt-BR')),unresolved:unresolved.sort((a,b)=>a.label.localeCompare(b.label,'pt-BR'))};

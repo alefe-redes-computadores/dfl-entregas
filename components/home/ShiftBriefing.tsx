@@ -124,6 +124,7 @@ export function ShiftBriefing({showOpenAction=true}:{showOpenAction?:boolean}={}
           <span className="text-[10px] font-bold text-amber-200">{addressReview.length} entrega{addressReview.length === 1 ? '' : 's'} de hoje sem endereço · conferir antes da saída</span>
         </button>}
       </div>}
+      {beverageReview.length>0&&<p className="mt-2 text-[11px] leading-relaxed text-zinc-400">A revisão de bebidas continua disponível no Estoque.</p>}
       {rosterOpen&&<ShiftRosterSheet mode="open" onClose={()=>setRosterOpen(false)} onConfirmed={onConfirmed}/>}
     </section>
   );

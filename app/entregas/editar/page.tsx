@@ -34,7 +34,7 @@ import { extractCoordinatesFromUrl } from '@/lib/maps';
 import { normalizeAddressText } from '@/lib/maps';
 import { canonicalizeOperationalAddress, sameAddressPinAnchor } from '@/lib/operational-address';
 import { parseMarketplaceText } from '@/lib/operation/marketplace-text-parser';
-import { normalizeBeverageList } from '@/lib/operation/beverage-normalization';
+import { normalizeBeverageList,reconcileBeverageCatalogLinks,type BeverageCatalogLink } from '@/lib/operation/beverage-normalization';
 import { OrderBeverageField } from '@/components/deliveries/OrderBeverageField';
 import { isKeetaCommercialId } from '@/lib/keeta-order';
 import { geocodeAddress } from '@/lib/store-geocoding';
@@ -127,6 +127,7 @@ const [routeId, setRouteId] = useState('');
   const [isUrgent, setIsUrgent] = useState(false);
   const [excludeFromReports, setExcludeFromReports] = useState(false);
   const [drinks, setDrinks] = useState('');
+  const [beverageLinks,setBeverageLinks]=useState<BeverageCatalogLink[]>([]);
   const [manualOrderItems, setManualOrderItems] = useState('');
   const [observation, setObservation] = useState('');
 
@@ -401,7 +402,7 @@ const [routeId, setRouteId] = useState('');
     if (foundMethod) { setPaymentMethod(foundMethod); }
     if (foundValue) { setValue(formatCurrencyInput(foundValue.replace(/\D/g, ''))); identified.push(`Valor R$ ${foundValue}`); }
     if (foundChangeFor) { setChangeFor(formatCurrencyInput(foundChangeFor.replace(/\D/g, ''))); identified.push(`Troco p/ ${foundChangeFor}`); }
-    if (foundDrinks.length > 0) { setDrinks(foundDrinks.join(', ')); identified.push('Bebidas'); }
+    if (foundDrinks.length > 0) { setDrinks(foundDrinks.join(', '));setBeverageLinks([]); identified.push('Bebidas'); }
     if (foundObs.length > 0) {
       setObservation(prev => prev ? `${prev}, ${foundObs.join(' - ')}` : foundObs.join(' - '));
       identified.push('Obs');
@@ -461,7 +462,7 @@ const [routeId, setRouteId] = useState('');
     if(parsed.financialReview)toast.warning('Valores contraditórios. A cobrança existente foi preservada para revisão.');
     if (parsed.cashChangeReview) { setChangeFor(''); toast.warning('Confira o troco: valor entregue menor que a cobrança.'); }
     else if (parsed.changeFor) { setChangeFor(formatCurrencyInput(parsed.changeFor.replace(/\D/g, ''))); identified.push(`Troco para ${parsed.changeFor}`); }
-    if (parsed.drinks.length) { setDrinks(normalizeBeverageList(parsed.drinks).join(', ')); identified.push('Bebidas'); }
+    if (parsed.drinks.length) { setDrinks(normalizeBeverageList(parsed.drinks).join(', '));setBeverageLinks([]); identified.push('Bebidas'); }
     if (parsed.observations.length) {
       setObservation(current => Array.from(new Set([...current.split(' - '),...parsed.observations].map(x=>x.trim()).filter(Boolean))).join(' - '));
       identified.push('Observações');
@@ -581,6 +582,7 @@ const [routeId, setRouteId] = useState('');
       setExcludeFromReports(delivery.exclude_from_reports === true);
       setChangeFor(delivery.change_for ? delivery.change_for.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '');
       setDrinks(delivery.drinks || '');
+      setBeverageLinks(delivery.source_system==='dfl_site'?[]:reconcileBeverageCatalogLinks(delivery.drinks||'',delivery.drinks_catalog_links));
       setObservation(delivery.observation || '');
       setManualOrderItems(delivery.manual_order_items || '');
       setConfirmationCode(delivery.confirmation_code || '');
@@ -822,6 +824,7 @@ const [routeId, setRouteId] = useState('');
          manual_order_items: origin === 'loja' ? (manualOrderItems.trim().slice(0,180) || undefined) : currentDelivery?.manual_order_items,
          observation,
         drinks: drinks.trim(),
+        ...(siteOwned?{}:{drinks_catalog_links:reconcileBeverageCatalogLinks(drinks,beverageLinks)}),
         ...(drinks.trim() !== (currentDelivery?.drinks || '').trim()
           ? {
               drinks_manual_override: true,
@@ -1339,7 +1342,7 @@ const [routeId, setRouteId] = useState('');
               />
             </div>
 
-            <OrderBeverageField value={drinks} onChange={setDrinks} />
+            <OrderBeverageField value={drinks} onChange={setDrinks} links={beverageLinks} onLinksChange={currentDelivery?.source_system==='dfl_site'?undefined:setBeverageLinks} />
           </div>
 
           {origin === 'ifood' && (

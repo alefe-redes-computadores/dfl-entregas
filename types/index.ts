@@ -499,6 +499,8 @@ export interface Delivery {
   /** Devolvido fisicamente a loja, sem baixa, venda nova ou cancelamento. */
   return_to_store?: import('@/lib/operation/return-to-store').DeliveryReturnToStore | null;
   drinks?: string;
+  /** Explicit local catalog selections; legacy drinks text retains commercial authority. */
+  drinks_catalog_links?: import('@/lib/operation/beverage-normalization').BeverageCatalogLink[];
   /** A edição humana de Bebidas prevalece sobre projeções posteriores do Site. */
   drinks_manual_override?: boolean;
   drinks_manual_override_at?: string;
