@@ -84,3 +84,7 @@ Caderno contextual: 27 páginas; 21 capturas de protótipo e 4 diagnósticos con
 Seleção explícita de IDs na abertura/alteração pelo responsável autorizado, validada na transação existente contra pessoas ativas e revisão do expediente; histórico de mudanças no recibo, sem alterar cadastro, criar pagamentos ou inferir presença legada. Limites defensivos (80 IDs por grupo e 80 revisões por expediente) e armazenamento no documento de configurações existente; capacidade/arquivamento de longo prazo e acertos parciais permanecem a validar. Não houve migração ou escrita produtiva. Testes sintéticos adicionados, não certificados.
 
 Origem comercial contextual: Site e origens explícitas reconhecidas; ausência/valor desconhecido permanece não informado. Não se infere WhatsApp de consentimento de envio. Modalidade legada preserva contrato existente; correção global de dados e emblemas fora destas projeções segue pendente. Valores de pedidos concluídos não equivalem a caixa ou lucro.
+
+### Acerto registrado — correção de autoridade de leitura
+
+Recibo existente em texto, imagem resumida e detalhada e ficha usa apenas campos financeiros e ajustes gravados. A conferência atual de rotas e pedidos fica distinta e recolhida; snapshots antigos não congelaram detalhes individuais. Campos ausentes não são preenchidos por regras atuais. Sem nova escrita financeira; registro parcial antecipado, saldo posterior e conciliação continuam dependentes de contrato financeiro transacional, sem duplicar o documento diário.

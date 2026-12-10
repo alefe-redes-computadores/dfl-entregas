@@ -138,3 +138,14 @@ assert.equal(contextualCommercialOrigin({origin:'ifood'}),'ifood');
 assert.equal(contextualCommercialOrigin({origin:'loja'}),'loja');
 assert.equal(contextualCommercialOrigin({}),'unknown');
 assert.deepEqual(countContextOrigins([{origin:'ifood'},{origin:'ifood',source_system:'dfl_site'},{origin:'loja'},{}]),{ifood:1,food99:0,keeta:0,site:1,loja:1,unknown:1});
+
+const {recordedSettlementRows,recordedSettlementText}=load('lib/operation/recorded-settlement.ts');
+const legacyReceipt={amount:70,motoboy_name:'Entregador sintético'};
+const legacyRows=recordedSettlementRows(legacyReceipt,true);
+assert.equal(legacyRows[0].label,'Valor original registrado');
+assert(!legacyRows.some(r=>r.label==='Líquido registrado'),'missing historic amounts never reconstructed');
+const modernReceipt={...legacyReceipt,settlement_gross_amount:100,settlement_net_payable:70,settlement_cash_balance:0,settlement_carry_forward:true,settlement_store_credit:12,settlement_adjustments:[{description:'Adiantamento',direction:'deduction',amount:30}]};
+assert(recordedSettlementRows(modernReceipt,true).some(r=>r.label==='Diferença calculada no registro'&&r.value.includes('0,00')));
+assert(recordedSettlementRows(modernReceipt,true).some(r=>r.label==='Saldo da loja transportado'&&r.value.includes('12,00')));
+assert(recordedSettlementText(modernReceipt,'Outro nome','2026-12-10').includes('Entregador sintético'));
+assert(!recordedSettlementText(legacyReceipt,'Outro nome','2026-12-10').includes('Líquido registrado'));
