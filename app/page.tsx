@@ -313,11 +313,11 @@ export default function HomePage() {
   );
   const pendingPickupCount = pendingStoreOrders.filter((order) => getFulfillmentMode(order) === 'pickup').length;
   const pendingCounterCount = pendingStoreOrders.filter((order) => getFulfillmentMode(order) === 'counter').length;
-  const platformCounts = (['ifood','food99','keeta','site','store'] as const).map(channel=>({
+  const platformCounts = (['ifood','food99','keeta','site','store','unknown'] as const).map(channel=>({
     channel, count:pendingStoreOrders.filter(order=>getFulfillmentMode(order)==='external_delivery'&&deliveryChannel(order)===channel).length
   })).filter(item=>item.count>0);
-  const platformNames={ifood:'iFood',food99:'99Food',keeta:'Keeta',site:'Site',store:'Outra plataforma'};
-  const channelTone={ifood:'border-red-500/25 bg-red-500/10 text-red-300',food99:'border-yellow-400/25 bg-yellow-400/10 text-yellow-300',keeta:'border-violet-500/25 bg-violet-500/10 text-violet-300',site:'border-sky-500/25 bg-sky-500/10 text-sky-300',store:'border-emerald-500/25 bg-emerald-500/10 text-emerald-300'};
+  const platformNames={ifood:'iFood',food99:'99Food',keeta:'Keeta',site:'Site',store:'Loja',unknown:'Origem não informada'};
+  const channelTone={ifood:'border-red-500/25 bg-red-500/10 text-red-300',food99:'border-yellow-400/25 bg-yellow-400/10 text-yellow-300',keeta:'border-violet-500/25 bg-violet-500/10 text-violet-300',site:'border-sky-500/25 bg-sky-500/10 text-sky-300',store:'border-emerald-500/25 bg-emerald-500/10 text-emerald-300',unknown:'border-zinc-700 bg-zinc-800 text-zinc-300'};
   const platformDeliveryLabel=externalPlatformDeliveryLabel;
 
   // Ao mudar o dia, não manter filtro invisível de motoboy sem operação.

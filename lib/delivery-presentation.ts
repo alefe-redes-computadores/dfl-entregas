@@ -1,13 +1,15 @@
 import type { Delivery } from '@/types';
 import { canonicalizeOperationalAddress } from '@/lib/operational-address';
 
-export type DeliveryChannel = 'ifood' | 'food99' | 'keeta' | 'site' | 'store';
+export type DeliveryChannel = 'ifood' | 'food99' | 'keeta' | 'site' | 'store' | 'unknown';
 export function deliveryChannel(delivery: Pick<Delivery, 'origin' | 'source_system'>): DeliveryChannel {
   if (delivery.source_system === 'dfl_site') return 'site';
   if (delivery.origin === 'food99') return 'food99';
   if (delivery.origin === 'keeta') return 'keeta';
-  if (delivery.origin === 'ifood' || !delivery.origin) return 'ifood';
-  return 'store';
+  if (delivery.origin === 'ifood') return 'ifood';
+  if (delivery.origin === 'loja') return 'store';
+  // O legado sem origem comercial comprovada não deve receber marca por suposição.
+  return 'unknown';
 }
 export function deliveryOrderNumber(delivery: Pick<Delivery, 'source_system' | 'external_order_id' | 'order_id' | 'ifood_id'> & { id?: string }) {
   const externalId = delivery.external_order_id?.trim() || '';
@@ -26,7 +28,7 @@ export function deliveryReferenceLabel(delivery: Pick<Delivery, 'source_system' 
   if (!delivery.order_id?.trim() && delivery.ifood_id?.trim()) return `ID iFood ${value}`;
   return `Pedido #${value}`;
 }
-export function deliveryChannelLabel(delivery: Pick<Delivery, 'origin' | 'source_system'>) { const channel = deliveryChannel(delivery); return channel === 'site' ? 'Pedido do Site' : channel === 'ifood' ? 'Pedido iFood' : channel === 'food99' ? 'Pedido 99Food' : channel === 'keeta' ? 'Pedido Keeta' : 'Pedido da loja'; }
+export function deliveryChannelLabel(delivery: Pick<Delivery, 'origin' | 'source_system'>) { const channel = deliveryChannel(delivery); return channel === 'site' ? 'Pedido do Site' : channel === 'ifood' ? 'Pedido iFood' : channel === 'food99' ? 'Pedido 99Food' : channel === 'keeta' ? 'Pedido Keeta' : channel === 'store' ? 'Pedido da loja' : 'Origem não informada'; }
 export function formatBrazilianPhone(value?: string) { let digits = String(value || '').replace(/\D/g, ''); if (digits.startsWith('55') && digits.length > 11) digits = digits.slice(2); if (digits.length === 11) return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`; if (digits.length === 10) return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`; return value?.trim() || ''; }
 export function operationalAddressLabel(value?: string, neighborhood?: string) {
   return canonicalizeOperationalAddress(value, neighborhood).address || String(value || '').trim();

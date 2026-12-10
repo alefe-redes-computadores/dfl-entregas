@@ -16,7 +16,7 @@ ok(card.includes('setMoveSheetOpen(true)')&&card.includes('toggleStopLock')&&car
 ok(!card.includes('toggleDeliveryExpansion(item.id, false)')&&!card.includes('if (delivery.is_expanded) toggleDeliveryExpansion(delivery.id, false)'), 'abrir um cartão não fecha os demais nem reinicializa ao montar');
 ok(card.includes('toggleDeliveryExpansion(delivery.id, !isExpanded)'),'minimizar continua explícito');
 ok(card.includes('aria-label="Minimizar esta parada"') && card.includes('aria-label="Expandir detalhes da parada"') && card.includes('Toque normal abre o PEDIDO') && card.includes('router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(delivery.id)}${operationalDateQuery}`))'), 'expansao dedicada e toque normal navega a ficha do pedido');
-ok(!card.includes('channelStyle.rail')&&card.includes('<DeliveryOriginBadge channel={visualOrigin} square/>'),'faixa lateral, badge legivel e icon Lucide');
+ok(card.includes('channelStyle.rail')&&card.includes('data-dfl-origin-rail')&&card.includes('w-[3px]')&&card.includes('<DeliveryOriginBadge channel={visualOrigin} square/>'),'RT01-R3: faixa relacional discreta, badge oficial e ícones Lucide');
 for(const label of ["label: 'IFOOD'","label: '99FOOD'","label: 'SITE'","label: 'LOJA'","label: 'MISTO'"])ok(card.includes(label),'origem distinta '+label);
 ok(!card.includes("label: 'WHATSAPP'"),'origem WhatsApp não substitui Loja');
 ok(card.includes('mixedOrigins')&&card.includes('deliveryChannel(item) !== visualOrigin'),'paradas multi-origem nao apresentam bandeira falsa');
@@ -33,5 +33,8 @@ ok(channel({origin:'ifood'})==='ifood','origem iFood vermelha');
 ok(channel({origin:'food99'})==='food99','origem 99Food amarela');
 ok(channel({origin:'loja'})==='store','WhatsApp/Instagram/presencial continuam Loja verde');
 ok(channel({origin:'ifood',source_system:'dfl_site'})==='site','pedido do Site prevalece azul');
+ok(channel({origin:'loja',source_system:'dfl_entregas'})==='store','pedido local da Loja não herda azul do Site');
+ok(channel({origin:'loja',source_system:'dfl_site'})==='site','pedido realmente integrado preserva autoridade Site');
+ok(channel({})==='unknown'&&channel({origin:'unrecognized'})==='unknown','origem ausente ou desconhecida é neutra, sem inferência');
 ok(read('scripts/pre-apk.cjs').includes('scripts/test-v112-r78-route-mobile.cjs'),'R78 integrada no PRE-APK');
 console.log(`R78: ${count} verificacoes reais/estruturais aprovadas`);

@@ -7,13 +7,14 @@ import type {DeliveryChannel} from '@/lib/delivery-presentation';
 import type {FulfillmentMode,OrderOrigin} from '@/types';
 
 /** Commercial identity, keyed only by the canonical channel ID. */
-export const deliveryShortChannel=(channel:DeliveryChannel)=>({ifood:'iFood',food99:'99Food',keeta:'Keeta',site:'Site',store:'Loja'})[channel];
+export const deliveryShortChannel=(channel:DeliveryChannel)=>({ifood:'iFood',food99:'99Food',keeta:'Keeta',site:'Site',store:'Loja',unknown:'Origem não informada'})[channel];
 const brand={
   ifood:{word:'iFood',background:'#ea1535',foreground:'#ffffff',font:[11,14,17],italic:true},
   food99:{word:'99',background:'#ffbf24',foreground:'#151515',font:[16,20,23],italic:false},
   keeta:{word:'Keeta',background:'#7938e8',foreground:'#ffffff',font:[10,13,15],italic:false},
   site:{word:'SITE',background:'#1565b8',foreground:'#ffffff',font:[11,14,16],italic:false},
   store:{word:'LOJA',background:'#087b58',foreground:'#ffffff',font:[11,14,16],italic:false},
+  unknown:{word:'—',background:'#3f3f46',foreground:'#e4e4e7',font:[14,18,20],italic:false},
 } as const;
 const scales={
   compact:{px:32,index:0,shape:'rounded-[9px]'},
