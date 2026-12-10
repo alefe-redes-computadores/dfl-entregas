@@ -33,34 +33,23 @@ export function normalizeAddressText(rawAddress: string): string {
 }
 
 /**
- * Higieniza o endereço focando na entrega em Patos de Minas
- * Prioriza "Rua/Av, Número, Patos de Minas - MG" ignorando ruídos
+ * Gera uma consulta por endereço, nunca uma coordenada confirmada.
+ * Preserva número, CEP, bairro, unidade e referências no texto informado.
+ * Não transforma o primeiro número depois de uma vírgula em número da casa.
  */
 export function cleanAddressForMaps(rawAddress: string): string {
-  if (!rawAddress) return 'Patos de Minas, MG';
-
+  if (!rawAddress?.trim()) return 'Patos de Minas, MG';
   const clean = normalizeAddressText(rawAddress)
-    .replace(/[#&+\|]/g, ' ')
+    .replace(/\|/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-
-  const parts = clean.split(',');
-  const street = parts[0]?.trim() || '';
-  const afterStreet = parts.slice(1).join(',').trim();
-
-  const numberMatch = afterStreet.match(/\d+/);
-  const numberStr = numberMatch ? numberMatch[0] : '';
-
-  let finalQuery = street;
-  if (numberStr) {
-    finalQuery += `, ${numberStr}`;
-  }
-
-  if (!finalQuery.toLowerCase().includes('patos de minas')) {
-    finalQuery += ', Patos de Minas - MG';
-  }
-
-  return finalQuery;
+  if (!clean) return 'Patos de Minas, MG';
+  // Coordenadas já informadas (por exemplo, origem da rota) não são endereços.
+  if (parseCoordinateString(clean)) return clean;
+  const hasLocality = /\bpatos de minas\b/i.test(clean) ||
+    /(?:,\s*|\s[-–—/]\s*)(?:AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)\b/i.test(clean) ||
+    /\bminas gerais\b/i.test(clean);
+  return hasLocality ? clean : clean + ', Patos de Minas - MG';
 }
 
 /**
@@ -69,7 +58,7 @@ export function cleanAddressForMaps(rawAddress: string): string {
 export function resolveStopLocation(delivery: { address_string: string }, mapsLink?: string | null): string {
   if (mapsLink && mapsLink.includes('http')) {
     const coords = extractCoordinatesFromUrl(mapsLink);
-    if (coords) return coords;
+    if (coords && parseCoordinateString(coords)) return coords;
   }
   return cleanAddressForMaps(delivery.address_string);
 }

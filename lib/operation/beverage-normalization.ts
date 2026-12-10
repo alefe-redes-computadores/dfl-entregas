@@ -43,6 +43,29 @@ export function parseBeverageTokens(value: string): BeverageToken[] {
   return [...result.values()];
 }
 
+/** A dedicated beverages field is not a combo description. Unrecognized
+ * fragments must remain available for manual review even when other fragments
+ * were recognized. A decimal comma is part of a presentation, not a separator.
+ */
+export function reviewBeverageField(value: string): { tokens: BeverageToken[]; unresolved: string[] } {
+  const result = new Map<string, BeverageToken>();
+  const unresolved: string[] = [];
+  const raw = String(value || '');
+  if (raw.length > 5000) return { tokens: [], unresolved: [raw] };
+  for (const fragment of raw.split(/\s*\+\s*|\s*;\s*|\r?\n|,(?!\d)|(?<!\d),/)) {
+    const piece = fragment.trim();
+    if (!piece) continue;
+    const token = quantityAndName(piece);
+    if (!token) {
+      unresolved.push(piece);
+      continue;
+    }
+    const current = result.get(token.name);
+    result.set(token.name, { name: token.name, qty: (current?.qty || 0) + token.qty });
+  }
+  return { tokens: [...result.values()], unresolved };
+}
+
 export function normalizeBeverageList(input: readonly string[]): string[] {
   const result = new Map<string, number>();
   for (const value of input) {

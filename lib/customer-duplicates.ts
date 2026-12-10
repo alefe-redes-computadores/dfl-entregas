@@ -7,8 +7,14 @@ import {
   sameCustomerIdentityAddress,
 } from '@/lib/customer-identity';
 
-const phoneDigits = (value?: string) => { const digits=(value || '').replace(/\D/g, ''); return digits.startsWith('55') && digits.length > 11 ? digits.slice(2) : digits; };
-const validPhones = (customer: Customer) => new Set(customerPhones(customer).map(p=>phoneDigits(p.number)).filter(p=>p.length>=10));
+import { explicitBrazilPhone } from '@/lib/phone';
+
+// A syntactically valid number is discovery evidence, not verified ownership.
+const validPhones = (customer: Customer) => new Set(customerPhones(customer)
+  .filter(p=>!/(proxy|mascarad|virtual|intermedi|central|tempor.r|compartilh)/i.test(p.label||''))
+  .map(p=>explicitBrazilPhone(p.number)).filter(Boolean));
+const reviewEligible = (customer: Customer) => !customer.merged_into &&
+  !customer.internal_owner_verified && !customer.exclude_from_analytics && !customer.exclude_from_rankings;
 
 export interface CustomerDuplicateCandidate {
   left: Customer;
@@ -49,14 +55,14 @@ export function customerDuplicateCandidates(
 
   const result: CustomerDuplicateCandidate[] = [];
 
-  // Apenas nome-base igual E telefone confirmado em comum justificam a sugestao.
-  // Endereco diferente e um destino adicional, nao evidencia de outra pessoa.
+  // Nome-base igual e telefone informado em comum são candidatos à revisão.
+  // Não provam titularidade; endereços diferentes precisam de análise humana.
   // Os indexes evitam comparar todos os clientes entre si.
   const names = customers.map(customer => normalizeCustomerName(customer.name));
   const phones = customers.map(validPhones);
   const byPhone = new Map<string, number[]>();
   customers.forEach((_, index) => {
-    if (!names[index]) return;
+    if (!names[index] || !reviewEligible(customers[index])) return;
     for (const phone of phones[index]) {
       const bucket = byPhone.get(phone) || [];
       bucket.push(index);
@@ -73,6 +79,7 @@ export function customerDuplicateCandidates(
       visited.add(key);
       if (!names[i] || names[i] !== names[j]) continue;
       const left = customers[i], right = customers[j];
+      if (left.id === right.id || !reviewEligible(left) || !reviewEligible(right)) continue;
       const matchingPhones = [...phones[i]].filter(phone => phones[j].has(phone));
       if (!matchingPhones.length) continue;
       // Telefones validos conflitantes bloqueiam sugestao: usuario pediu
@@ -87,8 +94,8 @@ export function customerDuplicateCandidates(
       result.push({left,right,score:samePhone && sameAddress ? 99 : 97,
         reasons:[
           'Mesmo nome-base',
-          'Mesmo telefone confirmado',
-          sameAddress?'Endereco compartilhado':'Enderecos diferentes: preservar ambos',
+          'Telefone informado em comum (titularidade não verificada)',
+          sameAddress?'Endereço compartilhado':'Endereços diferentes: conferir identidade e preservar ambos',
         ],
         leftOrders:orderCounts.get(left.id)||0,rightOrders:orderCounts.get(right.id)||0});
     }

@@ -2,7 +2,7 @@
  * Every source order remains visible. Unknown/ambiguous strings go to manual
  * review instead of guessing a quantity or silently dropping a drink.
  */
-import { parseBeverageTokens } from '@/lib/operation/beverage-normalization';
+import { reviewBeverageField } from '@/lib/operation/beverage-normalization';
 
 export type RouteDrinkSource = {
   id: string;
@@ -30,10 +30,9 @@ export function aggregateRouteBeverages(sources: readonly RouteDrinkSource[]): R
     const text = String(source.drinks || '').trim();
     if (!text) continue;
     orderCount += 1;
-    const tokens = parseBeverageTokens(text);
-    if (!tokens.length) {
-      unknown.push({ id: source.id, name: source.name, drinks: text.slice(0, 240) });
-      continue;
+    const { tokens, unresolved } = reviewBeverageField(text);
+    if (unresolved.length) {
+      unknown.push({ id: source.id, name: source.name, drinks: unresolved.join('; ') });
     }
     for (const token of tokens) {
       const previous = grouped.get(token.name);

@@ -379,6 +379,7 @@ const tests=[
   'scripts/test-systemic-filter-gold.cjs',
   'scripts/test-systemic-search-gold.cjs',
   'scripts/test-live-health-gold.cjs',
+  'scripts/test-operational-intelligence-initial.cjs',
 ];
 
 const missing = tests.filter(file => !fs.existsSync(file));
