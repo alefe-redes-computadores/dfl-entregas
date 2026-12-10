@@ -834,6 +834,8 @@ try{
   await collectionRegion.getByText('Coleta concluída teste',{exact:true}).waitFor();
   assert.equal(await collectionRegion.getByRole('button',{name:'Enviar ao motoboy',exact:true}).count(),0);
   assert.equal(await collectionRegion.getByRole('button',{name:'Conferir recebimento',exact:true}).count(),0);
+  assert.equal(await collectionRegion.getByRole('button',{name:'Conferir estoque',exact:true}).count(),0,'fee-only collection must not offer stock action');
+  await collectionRegion.getByText('Sem produtos · nenhuma entrada de estoque',{exact:true}).waitFor();
   await collectionRegion.getByRole('button',{name:'Corrigir coleta',exact:true}).waitFor();
   await collectionRegion.getByRole('button',{name:'Copiar registro',exact:true}).waitFor();
   await page.screenshot({path:path.join(artifacts,'collection-received-'+width+'.png'),fullPage:true});

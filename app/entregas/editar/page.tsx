@@ -591,13 +591,13 @@ const [routeId, setRouteId] = useState('');
       const existingCustomer = getCustomerById(delivery.customer_id);
       setCustomerName(existingCustomer?.name || (delivery as any).customer_name || '');
 
-      const rawP = delivery.source_system==='dfl_site' ? (delivery.phone||'') : (delivery.phone || existingCustomer?.phone || '');
+      const rawP = delivery.phone||'';
       siteContactBaseline.current=delivery.source_system==='dfl_site'?{phone:rawP,revision:delivery.site_contact_revision||''}:null;
       setPhone(delivery.source_system==='dfl_site' ? rawP : formatPhoneInput(rawP));
       setSiteContactConsent(false);
       setRecoverNoticeKey('');
       const verifiedRecipient = existingCustomer?.name || (delivery as any).customer_name || '';
-      setR74ConsentKey(delivery.manual_messaging_opt_in_v1 === true && delivery.notify_whatsapp===true && delivery.source_system!=='dfl_site'
+      setR74ConsentKey(Boolean(contactE164(rawP)) && delivery.manual_messaging_opt_in_v1 === true && delivery.notify_whatsapp===true && delivery.source_system!=='dfl_site'
         ? `${deliveryId||''}|${delivery.origin}|${String(delivery.order_id||'').trim()}|${explicitBrazilPhone(rawP)}|${verifiedRecipient.trim().toLocaleLowerCase('pt-BR')}` : '');
     } else {
       toast.error('Entrega não encontrada');
@@ -757,26 +757,16 @@ const [routeId, setRouteId] = useState('');
         return;
       }
       // Nunca criar, fundir ou reassociar o Customer externo em edição logística.
-      let linkedContactPatch: {id:string;expected:Pick<Customer,'phone'|'phones'|'updated_at'>;next:Pick<Customer,'phone'|'phones'>}|undefined;
+      const linkedContactPatch=undefined;
       let customerId: string | undefined = siteOwned ? currentDelivery?.customer_id : linkedCustomerId;
       if(!siteOwned&&currentDelivery?.customer_id&&!temporaryCustomerId){
         // Existing order identity is authoritative. A changed phone/address is
         // not a reason to run customer creation or name-based reassociation.
         customerId=currentDelivery.customer_id;
         if(!linkedCustomerId)throw Error('Cadastro vinculado não carregado. Sincronize antes de corrigir o contato.');
-        const linked=getCustomerById(linkedCustomerId);
-        if(linked&&rawPhone&&explicitBrazilPhone(rawPhone)&&contactChanged(currentDelivery.phone,rawPhone)){
-          const phones=customerPhones(linked);
-          const old=explicitBrazilPhone(currentDelivery.phone);
-          const existing=phones.find(row=>explicitBrazilPhone(row.number)===rawPhone);
-          const oldRow=phones.find(row=>old&&explicitBrazilPhone(row.number)===old);
-          // Change only the order-linked phone; preserve unrelated household contacts.
-          const rows=phones.filter(row=>row.id!==oldRow?.id&&row.id!==existing?.id);
-          const primary=Boolean(oldRow?.primary||existing?.primary||!rows.some(row=>row.primary));
-          rows.push({...existing,...oldRow,id:existing?.id||oldRow?.id||'bot-contact-'+crypto.randomUUID(),number:rawPhone,primary,label:existing?.label||oldRow?.label||'Contato corrigido'});
-          const contacts=customerContactPayload(rows,customerAddresses(linked));
-          linkedContactPatch={id:linked.id,expected:{phone:linked.phone,phones:linked.phones,updated_at:linked.updated_at},next:{phone:contacts.phone,phones:contacts.phones}};
-        }
+        // A edição geral modifica o pedido. Para corrigir também o cadastro,
+        // use a ação dedicada Corrigir telefone, com escolha explícita e CAS.
+
       } else if (!siteOwned && customerName.trim()) {
         customerId = await findOrCreateCustomer(customerName, {
           address: customerAddress || undefined,
@@ -814,7 +804,7 @@ const [routeId, setRouteId] = useState('');
         change_for: splitEnabled ? undefined : cleanChangeFor,
         address_string: customerAddress,
         maps_link: fulfillmentMode === 'pickup' ? '' : (mapsLink.trim() || resolvedMapsLink),
-        ...(siteOwned?{}:{phone:rawPhone||undefined}),
+        ...(siteOwned?{}:{phone:rawPhone||''}),
          notify_whatsapp: currentDelivery?.source_system==='dfl_site' ? currentDelivery.notify_whatsapp===true :
            manualNoticeSelected,
          // Um unico consentimento POR pedido, Loja inclusive. Nunca herdar do Site.
@@ -1240,10 +1230,8 @@ const [routeId, setRouteId] = useState('');
                   const previous=explicitBrazilPhone(phone), candidate=explicitBrazilPhone(next);
                   if(currentDelivery?.source_system!=='dfl_site' && candidate!==previous){
                     // A autorização anterior nunca acompanha um destinatário substituído.
-                    const firstContact=!previous && !explicitBrazilPhone(currentDelivery?.phone || getCustomerById(currentDelivery?.customer_id || '')?.phone || '');
-                    const defaultOn=Boolean(candidate && firstContact);
-                    setNotifyWhatsapp(defaultOn);
-                    setR74ConsentKey(defaultOn?`${deliveryId||''}|${origin}|${orderId.trim()}|${candidate}|${customerName.trim().toLocaleLowerCase('pt-BR')}`:'');
+                    setNotifyWhatsapp(false);
+                    setR74ConsentKey('');
                     setRecoverNoticeKey('');
                   }
                   setPhone(next);
@@ -1254,6 +1242,7 @@ const [routeId, setRouteId] = useState('');
               <p className="text-[11px] text-sky-300">Contato do Site · vinculado ao pedido existente. A alteração só é confirmada após sincronizar os dois aplicativos.</p>
               {sitePhoneChanged&&<><label className="flex items-center gap-2 text-xs font-bold text-zinc-100"><input type="checkbox" checked={siteContactConsent} disabled={!contactE164(phone)} onChange={event=>setSiteContactConsent(event.target.checked)} className="h-5 w-5 accent-emerald-500"/>Cliente autorizou avisos neste novo número</label><p className="text-[10px] text-zinc-400">Sem autorização, o número é corrigido com avisos desativados. Nenhuma mensagem anterior será reenviada automaticamente.</p></>}
             </div>}
+            {currentDelivery?.source_system!=='dfl_site'&&contactChanged(currentDelivery?.phone,phone)&&<p className="rounded-xl border border-sky-500/20 p-3 text-xs text-zinc-300">O telefone será alterado somente neste pedido. Para atualizar também o cadastro do cliente, use Corrigir telefone na ficha do pedido.</p>}
             {manualNoticeEligible && <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[.05] p-3">
               <label className="flex min-h-10 items-center gap-2 text-xs font-bold text-zinc-100">
                 <input type="checkbox" className="h-5 w-5 accent-emerald-500" checked={manualNoticeSelected}

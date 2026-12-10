@@ -132,3 +132,9 @@ Artefato 16456643682, SHA e8fad74, Chromium aprovado nas quatro larguras; build 
 Estado terminal: 61 referências mapeadas, cotejos parciais documentados, zero homologações integrais. Main e publicação permanecem protegidas.
 
 - CI01 — comparação do original Rev E com `ff7c680`, laboratório 48648288311 (320px): busca, totais, Clientes/Locais/Revisões e destinos independentes aparecem. Nome e cabeçalho truncados e indicador de grupo cortado; intervenção posterior usa ação compacta acessível e texto integral no cartão. Nova captura obrigatória; não homologado.
+
+### Rev. E — inspeção operacional Rota 0 e CI05
+
+- Artefato Chromium 16461532911 do run 48657330969, SHA 2f642841, conferido com as referências adicionais de coleta: abas pendentes/recebidas, taxa, fornecedor/motoboy, ações separadas e conferência física. Ressalva identificada e corrigida na próxima candidata: coleta sem itens e sem valor de produtos não oferece lançamento de estoque. Não equivale à aprovação integral das 61 referências.
+- CI05: correção isolada no painel de comunicação; destinatário do pedido e contato do cadastro distintos, escopo explícito com confirmação de vínculo, consentimento novo não herdado, atualização com revisão e preservação dos contatos anteriores. Site mantém autoridade e confirmação pelo espelho. Não executa envio nem modifica situação financeira ou rota. Edição geral não altera automaticamente cadastro vinculado. Evidência de produção e comparação visual ainda pendentes.
+- CI03: corrigido bootstrap do teste Firestore para Node com global crypto somente leitura; cenário integral deve executar novamente, sem transformar falha em aprovação.

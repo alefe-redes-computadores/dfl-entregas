@@ -57,7 +57,6 @@ import {
   deliveryChannel,
   deliveryChannelLabel,
   deliveryReferenceLabel,
-  formatBrazilianPhone,
   operationalAddressLabel,
   operationalMapsUrl,
   siteStatusLabel,
@@ -73,6 +72,7 @@ import { isManualMarketplacePickup } from '@/lib/integration/manualPickupPolicy'
 import { detailActionState } from '@/lib/operation/detail-action-state';
 import { deriveDeliveryPaymentState } from '@/lib/delivery-finance';
 import {OrderCommunicationPanel} from '@/components/messaging/OrderCommunicationPanel';
+import {orderRecipient,maskContact} from '@/lib/operation/order-contact-scope';
 
 const money = (value = 0) =>
   value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -153,7 +153,7 @@ function DeliveryDetailsContent() {
 
   const cancelled = isCancelledSiteDelivery(delivery);
   const name = deliveryCustomerDisplayName(delivery,customer?.name);
-  const phone = formatBrazilianPhone(delivery.phone || customer?.phone);
+  const phone = orderRecipient(delivery);
   const mode = getFulfillmentMode(delivery);
   const paymentConfirmed = deriveDeliveryPaymentState(delivery) === 'paid';
   const isCardPickup = mode === 'pickup' && ['cartao', 'cartao_credito', 'cartao_debito'].includes(delivery.payment_method);
@@ -293,11 +293,11 @@ function DeliveryDetailsContent() {
 
   const openWhatsApp = () => {
     if (!phone) {
-      toast.error('Este cliente não possui telefone cadastrado.');
+      toast.error('Este pedido não possui destinatário válido. Confira o contato antes de abrir o WhatsApp.');
       return;
     }
 
-    window.open(`https://wa.me/55${phone.replace(/\D/g, '')}`, '_blank');
+    window.open(`https://wa.me/${phone.slice(1)}`, '_blank','noopener,noreferrer');
   };
 
   const copyIfoodValue = async (value: string, label: string) => {
@@ -725,7 +725,7 @@ function DeliveryDetailsContent() {
 
       <section className="overflow-hidden rounded-[24px] border border-zinc-800 bg-zinc-900/40">
         <InfoRow icon={UserRound} label="Cliente" value={name} avatar={customer ? <ProfileAvatar value={customer.avatar} /> : undefined} onClick={customer ? () => router.push(withCurrentOperationalReturnTo(`/clientes/details?id=${encodeURIComponent(customer.id)}`,true)) : undefined} />
-        <InfoRow icon={Phone} label="Contato" value={phone || 'Não informado'} />
+        <InfoRow icon={Phone} label="Contato do pedido" value={maskContact(delivery.phone)} />
 
         {logistics && (
           <InfoRow

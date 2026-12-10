@@ -27,7 +27,7 @@ const linkPath='integration_external_identities/'+link.id;docs.set(linkPath,link
  await assert.rejects(()=>consumeSiteContactCorrection({...second,event_id:'different',causation_id:rev(1)}),/inválido/);
  docs.set(linkPath,{...link,local_entity_id:'other'});
  await assert.rejects(()=>consumeSiteContactCorrection(event(3,rev(2),'+5534999999277',false)),/inconsistente/);
- const edit=fs.readFileSync('app/entregas/editar/page.tsx','utf8');assert(edit.includes('siteContactBaseline')&&edit.includes('kickSiteContactCorrection')&&edit.includes('...(siteOwned?{}:{phone:rawPhone||undefined})'));
+ const edit=fs.readFileSync('app/entregas/editar/page.tsx','utf8');assert(edit.includes('siteContactBaseline')&&edit.includes('kickSiteContactCorrection')&&edit.includes('...(siteOwned?{}:{phone:rawPhone||\'\'})'));
  const pix=load('lib/integration/server/sitePixConfirmation.ts',{'node:crypto':require('node:crypto'),'server-only':{},'./admin':{adminDb:db},'../identity':identity,'../site-order':{siteDeliveryId}});
  docs.set(linkPath,link);
  docs.set(path,{...docs.get(path),payment_method:'pix',payment_state:'pending',is_paid:false,customer_charge:50});
