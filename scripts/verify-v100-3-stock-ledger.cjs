@@ -66,7 +66,7 @@ assert.equal(pricing[0].latest, 10);
 assert.equal(pricing[0].lowest, 5);
 assert.equal(pricing[0].confidence, 'média');
 const store = fs.readFileSync('store/useAppStore.ts', 'utf8');
-const relevant = store.slice(store.indexOf('integrateStockSupply: async (id) => {',store.indexOf('addStockMovement: async')),
+const relevant = store.slice(store.indexOf('integrateStockSupply: async (id,expectedUpdatedAt) => {',store.indexOf('addStockMovement: async')),
   store.indexOf('countStockProducts: async (counts, responsible) => {',store.indexOf('addStockMovement: async')));
 assert.equal((relevant.match(/planStockSupplyLedger\(/g) || []).length, 2, 'mesmo planejador para entrada e estorno');
 assert.equal((relevant.match(/groupStockSupplyItems\(/g) || []).length, 2, 'leituras deduplicadas nos dois sentidos');

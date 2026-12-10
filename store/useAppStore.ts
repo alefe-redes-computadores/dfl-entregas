@@ -456,7 +456,7 @@ interface AppState {
   updateStockProduct: (id: string, data: Partial<StockProduct>, expectedUpdatedAt?: string|null) => Promise<void>;
   cleanupDuplicateStockProducts: () => Promise<{ deleted: number; archived: number; groups: number }>;
   addStockMovement: (movement: Omit<StockMovement, 'balance_before' | 'balance_after' | 'created_at'> & { expected_balance?: number }) => Promise<void>;
-  integrateStockSupply: (id: string) => Promise<void>;
+  integrateStockSupply: (id: string,expectedUpdatedAt?:string|null) => Promise<void>;
   reverseStockSupply: (id: string) => Promise<void>;
   countStockProducts: (counts: StockCountInput[], responsible?: { id?: string; name?: string }) => Promise<void>;
   addOperationalExpense: (expense: OperationalExpense) => Promise<void>;
@@ -1958,9 +1958,12 @@ export const useAppStore = create<AppState>()(
         }
       },
 
-      integrateStockSupply: async (id) => {
+      integrateStockSupply: async (id,expectedUpdatedAt) => {
+        const actorUid=get().user?.uid;
+        if(!actorUid)throw Error('Entre na conta antes de integrar a compra.');
         const r227IntegrateStartedAt = Date.now();
         await waitForStockSupplyWrite(id);
+        if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra a compra.');
         const r230IntegrationReceipt = beginOperationalWrite('stock_integration', get().user?.uid);
         const result = await runTransaction(db, async (transaction) => {
           const supplyRef = doc(db, 'stock_supplies', id);
@@ -1968,6 +1971,8 @@ export const useAppStore = create<AppState>()(
           if (!supplySnap.exists()) throw new Error('Compra não encontrada.');
           const supply = supplySnap.data() as StockSupply;
           if (supply.stock_integrated_at) return null;
+          assertEntityRevision(supply,expectedUpdatedAt);
+          if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra a compra.');
           if(structuredFreight(supply)&&!supply.freight_posted_at)throw Error('Confirme o frete da compra antes da integração.');
           if (supply.status !== 'recebido') {
             throw new Error(supply.status === 'conferido'
@@ -1986,6 +1991,7 @@ export const useAppStore = create<AppState>()(
           });
           const now = new Date().toISOString();
           const plan = planStockSupplyLedger(supply, products, 'integrate', now);
+          if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra a compra.');
           plan.changed.forEach((product) => {
             transaction.update(doc(db, 'stock_products', product.id), sanitizeForFirebase(product));
           });
@@ -1999,14 +2005,14 @@ export const useAppStore = create<AppState>()(
           transaction.update(supplyRef, sanitizeForFirebase(supplyPatch));
           return { ...plan, supplyPatch };
         }).then(value => {
-          finishOperationalWrite(get().user?.uid, r230IntegrationReceipt, 'confirmed');
+          finishOperationalWrite(actorUid, r230IntegrationReceipt, 'confirmed');
           return value;
         }, error => {
-          finishOperationalWrite(get().user?.uid, r230IntegrationReceipt, 'failed');
+          finishOperationalWrite(actorUid, r230IntegrationReceipt, 'failed');
           throw error;
         });
         recordActionLatency('stock_integrate', Date.now() - r227IntegrateStartedAt, 'confirmed');
-        if (!result) return;
+        if (!result||!syncOwnerStillCurrent(actorUid,get().user?.uid)) return;
         const changedMap = new Map(result.changed.map((item) => [item.id, item]));
         const recordIds = new Set(result.records.map((item) => item.id));
         // A transação já confirmou no servidor: não substituir outras mudanças

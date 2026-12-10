@@ -24,7 +24,7 @@ const checks=[
  ['acerto agrupa paradas dentro de cada rota',files.analytics.includes('dayRoutes.flatMap(route=>')&&files.analytics.includes('groupDeliveriesByStop(completedByRoute.get(route.id)||[])')&&files.analytics.includes('completedByRoute.get(delivery.route_id)')],
  ['taxa usa parada física',files.analytics.includes('calculateMotoboyFee(motoboy.payment_rule,physicalDeliveryCount)')],
  ['acerto carrega saldo anterior',files.acerto.includes('priorSettlement')],
- ['saldo anterior entra na matemática',files.analytics.includes('retainedCash+priorStoreCredit-liquidFee-priorMotoboyCredit')],
+ ['saldo anterior entra na matemática',files.analytics.includes('Math.round(retainedCash*100)+Math.round(priorStoreCredit*100)+Math.round(excessDeductions*100)-Math.round(liquidFee*100)-Math.round(priorMotoboyCredit*100)')],
  ['WhatsApp explicita mesma parada',files.whatsapp.includes('pedidos / mesma parada')],
  ['dinheiro usa motor financeiro central V3C',files.whatsapp.includes("routeCashFlow(deliveries, route.change_money, 'initial_fund_only')")],
  ['Central ordena por completed_at',files.confirmations.includes("deliveryA?.completed_at")],

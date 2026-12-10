@@ -8,7 +8,7 @@ const checks=[
   ['loja com motoboy',s.includes('VALOR DA LOJA COM')],
   ['crédito da loja explícito',s.includes('permanece com R$')],
   ['crédito do motoboy explícito',s.includes('A loja permanece devendo R$')],
-  ['quitação explícita',s.includes('Nenhum saldo seguirá para o próximo')],
+  ['quitação explícita',s.includes('Confirme somente se o valor já foi efetivamente pago ou recebido')&&s.includes("balanceDisposition==='carry_forward'")],
   ['acerto zerado explícito',s.includes('Nenhum valor ficou pendente')],
   ['WhatsApp usa resultado central',s.includes('`${settlementExplanation}`') || s.includes('settlementExplanation')],
   ['canvas usa título central',s.includes("const direction=data.settlementDirection") && s.includes("MOTOBOY DEVOLVE À LOJA")],

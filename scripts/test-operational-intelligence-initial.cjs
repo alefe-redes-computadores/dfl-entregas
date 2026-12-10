@@ -210,3 +210,17 @@ const {getMotoboyDayData}=load('lib/motoboy-analytics.ts');
 const paidDriver={id:'driver-synthetic',name:'Teste',payment_rule:{type:'fixed',fixed_amount:100}};
 const overpaid=getMotoboyDayData(paidDriver,'2026-12-10',[],[],[{id:'advance',kind:'advance',direction:'deduction',amount:150,description:'Adiantamento'}],true);
 assert.equal(overpaid.liquidFee,0);assert.equal(overpaid.excessDeductions,50);assert.equal(overpaid.storeCredit,50);
+
+const {reviewPurchaseIntegration}=load('lib/operation/purchase-integration-review.ts');
+const stockReviewProduct={id:'p',name:'Teste',unit:'un',current_quantity:10,active:true};
+const purchaseReady={id:'purch',status:'recebido',items:[{id:'a',name:'Teste',stock_product_id:'p',quantity:2,unit:'un',total_price:10}],products_amount:10,transport_amount:2,other_costs:0,total_amount:12};
+const stockReviewMap=new Map([['p',stockReviewProduct]]);
+assert.equal(reviewPurchaseIntegration(purchaseReady,stockReviewMap).ready,true);
+assert.equal(reviewPurchaseIntegration(purchaseReady,new Map()).ready,false);
+assert.equal(reviewPurchaseIntegration({...purchaseReady,items:[{...purchaseReady.items[0],unit:'kg'}]},stockReviewMap).ready,false);
+assert.equal(reviewPurchaseIntegration({...purchaseReady,items:[purchaseReady.items[0],purchaseReady.items[0]]},stockReviewMap).ready,false);
+assert.equal(reviewPurchaseIntegration({...purchaseReady,freight_kind:'uber'},stockReviewMap).ready,false);
+assert.equal(reviewPurchaseIntegration({...purchaseReady,total_amount:99},stockReviewMap).financialMismatch,true);
+assert.equal(reviewPurchaseIntegration({...purchaseReady,stock_integrated_at:'now'},stockReviewMap).ready,false);
+const {planStockCount:planReviewedStockCount}=load('lib/stock-mutation-plan.ts');
+assert.equal(planReviewedStockCount([{product_id:'p',quantity:9,expected_quantity:10,reason:'Divergência observada'}],stockReviewMap,'synthetic-count','2026-12-10T22:00:00Z').records[0].reason,'Divergência observada');

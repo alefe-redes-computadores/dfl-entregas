@@ -17,5 +17,5 @@ assert.match(page,/if\(copyInFlight.current\)return;/);
 assert.match(page,/finally\{copyInFlight.current=false;setCopyBusy\(false\);\}/);
 assert.match(page,/disabled=\{copyBusy\|\|simulatePending\} aria-busy=\{copyBusy\}/);
 assert.match(page,/if\(simulatePending\)return void toast\.info/);
-assert.match(page,/disabled=\{saving\|\|Boolean\(existing\)\|\|simulatePending\|\|pendingCollections\.length>0\}/);
+assert.match(page,/disabled=\{saving\|\|Boolean\(existing\)\|\|simulatePending\|\|pendingCollections\.length>0\|\|!canConfirmDisposition\|\|Boolean\(fixedShiftOpen\)\}/);
 console.log('V100.2: acerto, autoridade transacional e cópia — 12 contratos OK');
