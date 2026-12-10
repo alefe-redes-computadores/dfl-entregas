@@ -1,0 +1,58 @@
+# Matriz de fidelidade Rev. E — PR #21
+
+Fonte soberana: DFL-ENTREGAS-CADERNO-VISUAL-ORIGINAL-REV-E.pdf (61 páginas), ZIP de capturas originais (58 PNGs verificados contra inventário) e mandato Rev. E. Rev. D é complemento funcional. Páginas 4–61: 48 referências, incluindo variantes. Esta é matriz de trabalho, **não certificação**: 0/48 referências têm comparação visual da implementação com evidência anexada e aceite independente. Os caminhos indicam superfícies a auditar; não implicam equivalência visual, conclusão funcional ou publicação.
+
+| Referência | Página(s) | Estado/cena | Superfície de auditoria | Situação funcional | Evidência visual |
+|---|---:|---|---|---|---|
+| CI01 | 4 | Central de clientes | app/clientes/page.tsx | parcial: candidatos e vínculo ativo; central visual pendente | Não certificada |
+| CI02 | 5 | Revisão de identidade | app/clientes/duplicados/page.tsx | parcial: filtros conservadores; prova e remediação pendentes | Não certificada |
+| CI03 | 6 | Detalhes do local | app/clientes/details/page.tsx | pendente: autoridade de local e relações | Não certificada |
+| CI04 | 7 | Comunicação do pedido | app/entregas/details/page.tsx | pendente: painel e consentimento | Não certificada |
+| CI05 | 8 | Correção de telefone | app/entregas/editar/page.tsx | pendente: proveniência e sincronização | Não certificada |
+| ST01 | 9 | Estoque | app/estoque/page.tsx | pendente: comparação visual e workspace | Não certificada |
+| ST02 | 10 | Fechamento de estoque | app/estoque/contagem/page.tsx | pendente: fluxo completo | Não certificada |
+| ST03 | 11 | Modo mercado | components/stock-supplies/ShoppingSession.tsx | pendente: estados e variantes | Não certificada |
+| ST04 | 12 | Fechamento de compra | components/stock-supplies/StockSupplyForm.tsx | pendente: conciliação e comparação | Não certificada |
+| OP01/A | 13–14 | Preferências da loja | app/loja/page.tsx | parcial: patch e transição confirmada | Não certificada |
+| OP02/A | 15 | Novo pedido parceiro | app/entregas/nova/page.tsx | pendente | Não certificada |
+| OP03/A | 16–17 | Novo pedido próprio | app/entregas/nova/page.tsx | pendente | Não certificada |
+| OP04/A | 18 | Importação inteligente | app/entregas/nova/page.tsx | pendente | Não certificada |
+| OP05/A | 19 | Importação múltipla | app/entregas/nova/page.tsx | pendente | Não certificada |
+| OP06/A | 20 | Sequência adaptativa 99Food | app/entregas/nova/page.tsx | parcial: sugestão observada; unicidade servidor/expediente | Não certificada |
+| OP07/A | 21 | Endereço inteligente | components/deliveries/AddressAutocomplete.tsx | parcial: preservar componentes do endereço | Não certificada |
+| OP08/A | 22 | Prova de localização | components/deliveries/MiniMap.tsx | parcial: validação de coordenadas; origem/prova pendente | Não certificada |
+| OP09/A | 23 | Comparação de caminhos | components/home/RouteSequenceAdvisor.tsx | pendente | Não certificada |
+| OP10/A | 24 | Sequência | components/home/RouteSequenceAdvisor.tsx | pendente | Não certificada |
+| OP11/A | 25–28 | Compartilhar: unificada, dinheiro, compacta, orientada | components/home/RouteAccordion.tsx | parcial: agregação canônica; quatro variantes sem comparação | Não certificada |
+| OP12/A | 29 | Mensagem individual | lib/whatsapp.ts | pendente: validação de apresentação e consentimento | Não certificada |
+| OP13/A | 30 | Checklist | components/routes/RouteDepartureChecklist.tsx | parcial: itens condicionais e confirmação; evidência visual pendente | Não certificada |
+| OP14/A | 31 | Inteligência comercial | components/customers/CustomerRelationshipPanel.tsx | pendente | Não certificada |
+| OP15/A | 32 | Experiência do cliente | components/customers/CustomerHistory360Panel.tsx | pendente | Não certificada |
+| OP16/A | 33 | Central iFood | components/home/OperationalCommandCenter.tsx | pendente | Não certificada |
+| OP17/A | 34 | Confirmação iFood individual | app/entregas/details/page.tsx | pendente | Não certificada |
+| OP18/A | 35–36 | Eficiência operacional | components/store/OperationalIntelligencePanel.tsx | pendente | Não certificada |
+| OP07/B | 37–38 | Origens e modalidades preliminares | components/deliveries/DeliveryOriginBadge.tsx | pendente: OP08/B prevalece nas cores | Não certificada |
+| OP08/B | 39 | Emblemas comerciais definitivos | components/deliveries/DeliveryOriginBadge.tsx | pendente: auditoria de todas as origens | Não certificada |
+| OP09/B | 40–41 | Autocomplete de clientes | components/deliveries/CustomerAutocomplete.tsx | parcial: esconder incorporados; variantes e prova pendentes | Não certificada |
+| OP10/B | 42 | Reutilizar destino | components/customers/CustomerDestinationSheet.tsx | parcial: vínculo ativo; visual pendente | Não certificada |
+| OP11/B | 43 | Seletor de bebidas | app/entregas/nova/page.tsx | parcial: interpretação; seletor estruturado pendente | Não certificada |
+| OP12/B | 44 | Endereço | components/deliveries/AddressAutocomplete.tsx | parcial: componentes preservados | Não certificada |
+| OP13/B | 45 | Assistente de localização | components/deliveries/MiniMap.tsx | parcial: coordenadas válidas; precisão/proveniência | Não certificada |
+| OP14/B | 46 | Otimizador de rota | lib/route-intelligence.ts | pendente | Não certificada |
+| OP15/B | 47 | Compartilhamento | lib/whatsapp.ts | parcial: mesma autoridade de bebidas | Não certificada |
+| OP16/B | 48 | Preparar saída | components/routes/RouteDepartureChecklist.tsx | parcial: conferência sem início | Não certificada |
+| OP17/B | 49 | Central iFood | components/home/OperationalCommandCenter.tsx | pendente | Não certificada |
+| OP18/B | 50 | Inteligência | components/customers/CustomerRelationshipPanel.tsx | pendente | Não certificada |
+| OP19/B | 51–53 | Ocorrências positiva, informativa, atenção | components/customers/CustomerReviewPanel.tsx | pendente: três variantes | Não certificada |
+| OP20/B | 54 | Diagnóstico | app/mais/diagnostico/page.tsx | pendente: rodapé não aparece na captura | Não certificada |
+| RT01/F | 55 | Card da rota | components/home/RouteAccordion.tsx | pendente: comparação integral | Não certificada |
+| RT02/F | 56 | Ferramentas | components/home/RouteAccordion.tsx | pendente: consolidação | Não certificada |
+| RT03/F | 57 | Checklist interativo | components/routes/RouteDepartureChecklist.tsx | parcial: início condicionado; corrida de associação externa pendente | Não certificada |
+| RT04/F | 58 | Rota em andamento | app/rotas/details/page.tsx | parcial: início confirmado; composição visual pendente | Não certificada |
+| RT05/F | 59 | Fechamento | components/RouteOperations.tsx | parcial: fechamento da rota separado do expediente | Não certificada |
+| EX01 | 60 | Equipe na abertura | components/home/ShiftBriefing.tsx | parcial: cadastro e políticas; seleção e abertura completa pendentes | Não certificada |
+| EX02 | 61 | Acertos pendentes | components/home/OperationalCommandCenter.tsx | parcial: modalidade e fechamento; resíduos/valores/virada de data pendentes | Não certificada |
+
+## Gate terminal
+
+Cada variante deve ter captura real em dados sintéticos, comparação em dimensões equivalentes e registro explícito de divergências intencionais, com estados de foco, teclado, scroll, acessibilidade e erro. Não reutilizar screenshots originais como se fossem capturas do produto. Não publicar por existência de arquivo, teste de DOM ou build isolado. Faltam execução integral, prova de paridade, fechamento de todos os contratos e auditoria independente.

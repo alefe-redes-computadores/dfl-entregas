@@ -1215,7 +1215,8 @@ export const useAppStore = create<AppState>()(
         if (current.status !== 'aberta' || routeStartedAt(current)) {
           throw new Error('Só uma rota em montagem pode ser marcada como pronta para sair.');
         }
-        if (!get().user?.uid) throw new Error('Faça login antes de confirmar a rota.');
+        const actorUid=get().user?.uid;
+        if (!actorUid) throw new Error('Faça login antes de confirmar a rota.');
         const items = get().deliveries.filter(d => d.route_id === routeId && !isCancelledSiteDelivery(d));
         const active = routeDepartureActiveDeliveries(current, items);
         if (ready && (!active.length || active.some(d => isSiteOrderAwaitingConfirmation(d) || isFutureScheduledDelivery(d)))) {
@@ -1225,11 +1226,11 @@ export const useAppStore = create<AppState>()(
         if (ready && (!signature||expectedSignature!==signature)) throw new Error('A conferência não corresponde aos pedidos atuais. Confira novamente.');
         const expectedUpdate = current.updated_at || null;
         const now = new Date().toISOString();
-        const actorUid = get().user?.uid || null;
         const ref = doc(db, 'routes', routeId);
         // Firestore executa esta transação contra o servidor. Sem conexão,
         // NÃO aparece confirmação fictícia, evitando divergência PWA x APK.
         const patch = await queueEntityWrite('routes', routeId, async () => {
+          if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra a rota.');
           const memberRefs=ready?(await getDocsFromServer(query(collection(db,'deliveries'),where('route_id','==',routeId)))).docs.map(s=>s.ref):[];
           if(memberRefs.length>250)throw Error('Rota extensa. Revise os pedidos antes de conferir.');
           return runTransaction(db, async tx => {
@@ -1256,6 +1257,7 @@ export const useAppStore = create<AppState>()(
             departure_ready_last_confirmed_at: ready ? now : remote.departure_ready_at || remote.departure_ready_last_confirmed_at || null,
             updated_at: now,
           };
+          if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra a rota.');
           tx.update(ref, sanitizeForFirebase(fields));
           return fields;
           });
@@ -1277,8 +1279,7 @@ export const useAppStore = create<AppState>()(
         if (routeDeliveries.some((delivery) => isFutureScheduledDelivery(delivery))) {
           throw new Error('Há pedido agendado nesta rota que ainda não foi liberado para operação.');
         }
-        // Rotas antigas continuam podendo iniciar diretamente. Se uma rota
-        // passou pela conferência R266, mudanças exigem reconferência antes da saída.
+        // A saída exige a conferência da assinatura atual; recuperação de rota já iniciada é separada.
         if (!routeStartedAt(current) && !expectedSignature && current.departure_ready_at &&
             !isRouteDepartureReady(current, routeDeliveries)) {
           throw new Error('A rota mudou após ser conferida. Marque pronta novamente antes de despachar.');
@@ -1299,7 +1300,6 @@ export const useAppStore = create<AppState>()(
 
         const signature=routeDepartureSignature(current,routeDeliveries);
         if(!signature||signature!==expectedSignature)throw Error('Confira os itens da rota antes de iniciar.');
-        const now = new Date().toISOString();
         const actor = get().user;
         if(!actor?.uid)throw Error('Faça login antes de iniciar a rota.');
         const startedByName = actor?.displayName?.trim() || actor?.email?.split('@')[0] || 'Usuário logado';
@@ -1310,6 +1310,7 @@ export const useAppStore = create<AppState>()(
         };
         try {
           const saved=await queueEntityWrite('routes',routeId,async()=>{
+            if(!syncOwnerStillCurrent(actor.uid,get().user?.uid))throw Error('A conta mudou. Reabra a rota.');
             const ref=doc(db,'routes',routeId);
             const memberRefs=(await getDocsFromServer(query(collection(db,'deliveries'),where('route_id','==',routeId)))).docs.map(s=>s.ref);
             if(memberRefs.length>250)throw Error('Rota extensa. Revise os pedidos antes de iniciar.');
@@ -1321,6 +1322,8 @@ export const useAppStore = create<AppState>()(
               assertEntityRevision(remote,current.updated_at??null);
               const remoteItems=rows.filter(s=>s.exists()).map(s=>({...s.data(),id:s.id} as Delivery));
               if(routeDepartureSignature(remote,remoteItems)!==signature||remoteItems.some(d=>!isCancelledSiteDelivery(d)&&(isSiteOrderAwaitingConfirmation(d)||isFutureScheduledDelivery(d))))throw Error('A rota mudou. Sincronize e confira os pedidos antes da saída.');
+              if(!syncOwnerStillCurrent(actor.uid,get().user?.uid))throw Error('A conta mudou. Reabra a rota.');
+              const now=new Date().toISOString();
               const fields={started_at:now,departure_time:now,updated_at:nextEntityRevision(remote.updated_at??null),...audit,
                 departure_ready_at:now,departure_ready_by_uid:actor.uid,departure_ready_signature:signature,departure_ready_count:routeDepartureActiveDeliveries(remote,remoteItems).length,
                 departure_ready_revision:(remote.departure_ready_revision||0)+1,departure_ready_revoked_at:null,departure_ready_last_confirmed_at:now};
@@ -1364,7 +1367,7 @@ export const useAppStore = create<AppState>()(
 
           const stops = groupDeliveriesByStop(routeDeliveries).length;
           void notifyRouteStarted(routeId, current.name || 'Rota', current.motoboy_name || '', startedByName, stops, routeDeliveries.length, get().storeSettings.notificationPreferences);
-          void scheduleRouteDurationReminder({ ...current, started_at: now, ...audit }, get().storeSettings.notificationPreferences,get().storeSettings);
+          void scheduleRouteDurationReminder(saved, get().storeSettings.notificationPreferences,get().storeSettings);
         } catch (error) {
           // No optimistic departure to roll back: the real start is only projected after ACK.
           console.error(error);

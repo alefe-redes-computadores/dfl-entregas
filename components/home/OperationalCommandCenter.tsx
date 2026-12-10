@@ -130,15 +130,15 @@ export function useOperationalActionProjection(routes:Route[],deliveries:Deliver
 
   const shiftOpen=useAppStore(s=>s.storeSettings.isOpen);
   const settlementShift=useAppStore(s=>s.storeSettings.settlementShift);
+  const settlementToday=noticeDay(new Date().toISOString());
   const settlementTasks = useMemo(() => {
     const closedShiftDate=!shiftOpen&&settlementShift?.closedAt?settlementShift.date:undefined;
-    const today=noticeDay(new Date().toISOString());
-    const days=[...new Set([today,closedShiftDate].filter((d):d is string=>Boolean(d)))];
+    const days=[...new Set([settlementToday,closedShiftDate].filter((d):d is string=>Boolean(d)))];
     return days.flatMap(dateKey=>buildPendingMotoboySettlements({
       motoboys,routes:allRoutes,deliveries:allDeliveries,expenses:operationalExpenses,
       adjustments:motoboyAdjustments,stockSupplies,dateKey,reminder:{closedShiftDate},
     }));
-  }, [motoboys,allRoutes,allDeliveries,operationalExpenses,motoboyAdjustments,stockSupplies,shiftOpen,settlementShift]);
+  }, [motoboys,allRoutes,allDeliveries,operationalExpenses,motoboyAdjustments,stockSupplies,shiftOpen,settlementShift,settlementToday]);
   const firstSettlementTask = settlementTasks[0];
   const settlementPulse = useMemo(() => settlementQueueSummary(settlementTasks), [settlementTasks]);
   const cashPulseRoutes = useMemo(() => routes.filter((route) => route.status === 'aberta'), [routes]);
