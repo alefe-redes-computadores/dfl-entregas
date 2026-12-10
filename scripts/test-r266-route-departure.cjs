@@ -21,7 +21,7 @@ const delivery=(id,more={})=>({id,route_id:'route1',order_index:id==='d1'?0:1,cu
 const route={id:'route1',status:'aberta',motoboy_id:'m1',motoboy_name:'Entregador',updated_at:'2026-11-05T11:00:00Z'};
 const members=[delivery('d1'),delivery('d2')];
 const sig=h.routeDepartureSignature(route,members);
-ok(/^r266-v1-2-[a-f0-9]{16}$/.test(sig),'signature format stable and bounded');
+ok(/^r266-v2-2-[a-f0-9]{16}$/.test(sig),'signature format stable and bounded');
 eq(h.routeDepartureSignature(route,[members[1],members[0]]),sig,'array order does not affect operational order');
 const ready={...route,departure_ready_at:'2026-11-05T11:01:00Z',departure_ready_signature:sig,departure_ready_count:2};
 eq(h.isRouteDepartureReady(ready,members),true,'confirmed route is ready');
@@ -35,7 +35,15 @@ for(const [label,data] of [
  ['changed destination',[{...members[0],customer_id:'novo'},members[1]]],
  ['updated delivery timestamp',[{...members[0],updated_at:'2026-11-05T11:04:00Z'},members[1]]],
  ['urgent changed',[{...members[0],is_urgent:true},members[1]]],
+ ['beverage changed',[{...members[0],drinks:'2 Coca'},members[1]]],
+ ['payment changed',[{...members[0],payment_method:'pix'},members[1]]],
+ ['cash change changed',[{...members[0],change_for:100},members[1]]],
+ ['paid changed',[{...members[0],is_paid:true},members[1]]],
+ ['code changed',[{...members[0],confirmation_code:'1234'},members[1]]],
+ ['pin changed',[{...members[0],maps_link:'https://maps.google.com/?q=-18,-46'},members[1]]],
+ ['split changed',[{...members[0],payment_splits:[{method:'pix',amountCents:1000},{method:'dinheiro',amountCents:1000,tenderedCents:2000}]},members[1]]],
 ]){eq(h.isRouteDepartureReady(ready,data),false,label+' invalidates ready');eq(h.routeDepartureNeedsReview(ready,data),true,label+' forces review')}
+eq(h.isRouteDepartureReady({...ready,departure_ready_signature:sig.replace('r266-v2','r266-v1')},members),false,'legacy readiness must be reconfirmed once');
 eq(h.isRouteDepartureReady({...ready,motoboy_id:'m2'},members),false,'courier change invalidates');
 eq(h.isRouteDepartureReady({...ready,departure_ready_count:1},members),false,'count mismatch invalidates');
 eq(h.isRouteDepartureReady({...ready,started_at:'2026-11-05T11:03:00Z'},members),false,'dispatch supersedes ready');

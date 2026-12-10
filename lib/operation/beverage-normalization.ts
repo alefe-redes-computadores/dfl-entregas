@@ -4,7 +4,7 @@
  */
 export type BeverageToken = { name: string; qty: number };
 
-const BEVERAGE_START = /^(?:coca(?:\s*[- ]\s*cola)?|fanta|guaran[aá]|kuat|sprite|pepsi|schweppes|del\s+valle|suco|[aá]gua|refrigerante|refri|soda|t[oô]nica|cerveja|heineken|energ[eé]tico|red\s*bull)\b/i;
+const BEVERAGE_START = /^(?:coca(?:\s*[- ]\s*cola)?|fanta|guaran[aá]|kuat|sprite|pepsi|schweppes|del\s+valle|suco|[aá]gua|refrigerante|refri|soda|t[oô]nica|cerveja|heineken|energ[eé]tico|red\s*bull)(?![\p{L}\p{N}_])/iu;
 const BEVERAGE_SEPARATOR = /\s*\+\s*|\s*;\s*|\r?\n|,\s+(?=(?:\d{1,3}\s*(?:x|×)?\s*)?(?:coca|fanta|guaran[aá]|kuat|sprite|pepsi|schweppes|suco|[aá]gua|refri|refrigerante|del\s+valle))/i;
 
 function quantityAndName(raw: string): BeverageToken | null {

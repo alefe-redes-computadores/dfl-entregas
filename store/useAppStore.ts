@@ -1,4 +1,4 @@
-import {findStrongCustomer,activeCustomer} from '@/lib/customer-identity-360';
+import {findStrongCustomer,activeCustomer,assertActiveCustomerRecord} from '@/lib/customer-identity-360';
 import {customerIdentityRequest} from '@/lib/integration/client/customerIdentity';
 import { futureRoutePlan } from '@/lib/operation/future-route-planning';
 import { create } from 'zustand';
@@ -4105,13 +4105,21 @@ export const useAppStore = create<AppState>()(
               )
             : undefined;
 
+        if (details?.preferredCustomerId && (!preferredCandidate || !activeCustomer(preferredCandidate))) {
+          throw new Error('Cliente selecionado não está mais disponível. Atualize a lista e selecione novamente.');
+        }
+
         // Um item escolhido anteriormente no autocomplete não é autoridade.
         // Se nome, telefone ou endereço mudaram, a identidade deve ser
         // revalidada antes de reutilizar e enriquecer o cadastro antigo.
         // R195: vínculo explícito para destino temporário. Confere identidade
         // ANTES de qualquer enriquecimento/criação e não modifica customers.
         if (details?.temporaryCustomerId) {
-          const chosen = previousCustomers.find(item => item.id === details.temporaryCustomerId);
+          const selectedId = details.temporaryCustomerId;
+          const chosen = await runTransaction(db, async tx => {
+            const snap = await tx.get(doc(db, 'customers', selectedId));
+            return assertActiveCustomerRecord(snap.exists() ? {...snap.data(), id: snap.id} as Customer : undefined, selectedId);
+          });
           assertTemporaryCustomerBinding({
             origin: details.origin,
             selectedId: details.temporaryCustomerId,
@@ -4163,9 +4171,23 @@ export const useAppStore = create<AppState>()(
           );
 
         const enrichExisting = async (
-          customer: Customer,
+          candidate: Customer,
         ) => {
-          const before = { ...customer };
+          const saved = await queueEntityWrite('customers', candidate.id, () => runTransaction(db, async tx => {
+          const ref = doc(db, 'customers', candidate.id);
+          const snap = await tx.get(ref);
+          const customer = assertActiveCustomerRecord(snap.exists() ? {...snap.data(), id: snap.id} as Customer : undefined, candidate.id);
+          assertEntityRevision(customer, candidate.updated_at ?? null);
+          const currentExplicitSelection = Boolean(
+            explicitPhoneSelection && customer.id === preferredCandidate?.id &&
+            normalizeCustomerName(customer.name) === normalizedName &&
+            customerPhones(customer).some(item => normalizeCustomerPhone(item.number) === normalizedPhone)
+          );
+          const evidence = {address: details?.address, phone: details?.phone};
+          const reusable = (preferredCustomer?.id === customer.id &&
+            (currentExplicitSelection || customerIdentityEvidence(customer, rawName, evidence).reusable)) ||
+            Boolean(findStrongCustomer([customer], rawName, evidence));
+          if (!reusable) throw new Error('Identidade do cliente mudou. Confira o cadastro antes de continuar.');
 
           const updatedFields: Partial<Customer> = {};
 
@@ -4179,7 +4201,7 @@ export const useAppStore = create<AppState>()(
 
           // Destino adicional de cliente escolhido (nunca por telefone isolado).
           // Preserva o primeiro endereco e o principal; evita duplicar o destino.
-          if (explicitPhoneSelection && customer.id === preferredCandidate?.id && details?.address?.trim()) {
+          if (currentExplicitSelection && details?.address?.trim()) {
             const oldAddresses = customerAddresses(customer);
             const candidateAddress = details.address.trim();
             const contacts = customerContactPayload(
@@ -4226,51 +4248,19 @@ export const useAppStore = create<AppState>()(
             updatedFields.phone = normalizedPhone;
           }
 
-          // Se o cliente já estava correto, eliminar o round-trip Firestore inteiro.
-          if (!Object.keys(updatedFields).length) return customer.id;
-          updatedFields.updated_at = now;
-          set((state) => ({
-            customers: state.customers.map(
-              (current) =>
-                current.id === customer.id
-                  ? {
-                      ...current,
-                      ...updatedFields,
-                    }
-                  : current,
-            ),
+          // Revalidar em leitura remota, mas nunca gravar cadastro inalterado.
+          if (!Object.keys(updatedFields).length) return customer;
+          updatedFields.updated_at = nextEntityRevision(customer.updated_at ?? null);
+          tx.update(ref, sanitizeForFirebase(updatedFields));
+          return {...customer, ...updatedFields};
           }));
-
-          try {
-            await updateDoc(
-              doc(db, 'customers', customer.id),
-              sanitizeForFirebase(updatedFields),
-            );
-          } catch (error) {
-            // Cache offline pode apontar para um documento apagado remotamente.
-            // Recria SOMENTE o mesmo ID, com a identidade já revalidada;
-            // nunca cria outro cliente nem faz merge entre pessoas distintas.
-            const code = typeof error === 'object' && error !== null && 'code' in error
-              ? String((error as {code?: unknown}).code || '') : '';
-            if (code === 'not-found' || code === 'firestore/not-found') {
-              try {
-                await setDoc(doc(db, 'customers', customer.id),
-                  sanitizeForFirebase({...before, ...updatedFields}), {merge: true});
-                return customer.id;
-              } catch (recoveryError) {
-                console.error('Falha ao recuperar cadastro ausente no Firestore:', recoveryError);
-              }
-            }
-            set((state) => ({
-              customers: state.customers.map(
-                (current) => current.id === customer.id ? before : current,
-              ),
-            }));
-            console.error('Erro ao atualizar cliente existente:', error);
-            throw error;
-          }
-
-          return customer.id;
+          // Não sobrescrever atualização mais recente recebida por listener.
+          set(state => ({
+            customers: state.customers.map(current =>
+              current.id === candidate.id && current.updated_at === candidate.updated_at && activeCustomer(current)
+                ? saved : current),
+          }));
+          return saved.id;
         };
 
         if (existing) {

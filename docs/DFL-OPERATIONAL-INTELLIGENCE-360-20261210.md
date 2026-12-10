@@ -13,3 +13,10 @@ Base: fc7626df2d4de55f9f41e23c10da17c0a9a56c62, tree 94da4aa1daf10031ca3efd92f1a
 ## Remaining mandatory scope
 
 All 16 authorities and 46 boards remain in scope. Identity/contact/location proof and transactional links, search/autocomplete, parser/create/edit/inbox parity, beverage structure, preference/Keeta, route planning/actions/messages/confirmation, commercial score and occurrences, stock/purchase transaction integrity, diagnostics, visual evidence matrix, comparable performance, cumulative tests, APK signing/versionCode/digest and protected publication. Historical dry-run only after verified access/backup/budget. No production merge until gates and complete visual/functional scope. Physical homologation separate.
+
+## Checkpoint 2 — integridade de reuso e conferência
+
+- Laboratório inicial 48565060011: Chromium, Firestore emulator e exportação estática PASS; PRE-APK FAIL em V77 (asserção textual antiga) e nova suíte (fronteira ASCII em Guaraná). Corrigida a causa Unicode e preservado teste de titularidade não verificada, acrescidos cenários negativos.
+- Reuso de cadastro agora faz leitura transacional, verifica existência, alias, revisão e evidência de identidade antes de escrever. Sem recriação de documento removido, sem escrita se inalterado. Destino temporário revalida cadastro remoto. Custo: uma leitura pontual por reuso/seleção temporária (sem listener ou varredura); medição real pendente. Não resolve corrida entre criação de pedidos e merge de cliente, nem criação concorrente entre aparelhos.
+- Conferência de saída R266 v2 inclui bebidas, cobrança, troco, parcelas, código, destino e modalidade; assinaturas antigas de rotas ainda abertas precisam de uma reconferência. Não altera rotas iniciadas, histórico, mensageria ou estoque.
+- Autoridade visual definitiva em preparação pelo proprietário; trabalho de regras internas autorizado. Nenhuma homologação visual definitiva, saneamento produtivo, publicação ou merge liberado.

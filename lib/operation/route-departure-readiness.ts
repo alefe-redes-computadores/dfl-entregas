@@ -21,7 +21,12 @@ export function routeDepartureSignature(route: Route, deliveries: readonly Deliv
     d.id, d.route_id, d.customer_id, d.address_string, d.order_index,
     d.order_updated_at, d.updated_at, d.is_urgent === true ? 'urgente' : '',
     d.source_system, d.site_order_status, d.scheduled_for, d.observation,
-  ].map(str).join('\u001f')).sort();
+    d.origin, d.order_id, d.ifood_id, d.external_order_id, d.fulfillment_mode,
+    d.maps_link, d.stop_group_id, d.customer_name, d.confirmation_code, d.drinks,
+    d.manual_order_items, d.value, d.customer_charge, d.is_paid, d.payment_method,
+    d.payment_state, d.change_for,
+    JSON.stringify((d.payment_splits || []).map(p => [p.method,p.amountCents,p.tenderedCents ?? null])),
+  ].map(str)).map(row=>JSON.stringify(row)).sort();
   const raw = JSON.stringify([route.id, route.motoboy_id || '', route.motoboy_name || '', rows]);
   // Dois acumuladores independentes: checksum operacional, não prova de segurança.
   let a = 2166136261, b = 5381;
@@ -29,7 +34,7 @@ export function routeDepartureSignature(route: Route, deliveries: readonly Deliv
     a = Math.imul(a ^ raw.charCodeAt(i), 16777619) >>> 0;
     b = (Math.imul(b, 33) ^ raw.charCodeAt(i)) >>> 0;
   }
-  return `r266-v1-${active.length}-${a.toString(16).padStart(8, '0')}${b.toString(16).padStart(8, '0')}`;
+  return `r266-v2-${active.length}-${a.toString(16).padStart(8, '0')}${b.toString(16).padStart(8, '0')}`;
 }
 
 export function isRouteDepartureReady(route: Route, deliveries: readonly Delivery[]): boolean {

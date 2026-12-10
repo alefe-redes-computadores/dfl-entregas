@@ -31,7 +31,11 @@ ok(fastlane.deliverySearchMapLink('', '')==='', 'endereço vazio não cria link 
 ok(!delivery.includes("import { geocodeAddress } from '@/lib/store-geocoding';")&&!delivery.includes('await geocodeAddress(cleanStreet)'), 'cadastro não espera Geoapify/Google');
 ok(delivery.includes('deliverySearchMapLink(cleanStreet, mapsLink)'),'endereço tem link de navegação local');
 ok(delivery.includes('firstRequiredDeliveryIssue')&&delivery.includes('firstMultiOrderIssue')&&delivery.includes('submitFlight.current'), 'validações e bloqueio de duplo toque intactos');
-ok(store.includes('if (!Object.keys(updatedFields).length) return customer.id;'), 'cliente inalterado não sofre gravação de rede');
+const enrichment = store.slice(store.indexOf('const enrichExisting = async'),store.indexOf('if (existing) {',store.indexOf('const enrichExisting = async')));
+ok(enrichment.includes('await tx.get(ref)') && enrichment.includes('assertActiveCustomerRecord') &&
+   enrichment.indexOf('if (!Object.keys(updatedFields).length) return customer;') > enrichment.indexOf('await tx.get(ref)') &&
+   enrichment.indexOf('tx.update(ref,') > enrichment.indexOf('if (!Object.keys(updatedFields).length) return customer;') &&
+   !enrichment.includes('setDoc(') && !enrichment.includes('updateDoc('), 'cliente revalidado no servidor; inalterado não é gravado e ausente não é recriado');
 ok(store.includes('assertTemporaryCustomerBinding')&&store.includes('customerIdentityEvidence')&&store.includes('findExistingCustomer'), 'identidade e evidência conservadoras');
 ok(store.includes("recordActionLatency('customer_upsert'")&&store.includes("recordActionLatency('delivery_write'")&&store.includes("recordActionLatency('purchase_update'"),'cliente, entrega e compra medidos');
 ok(store.includes("recordActionLatency('route_create'")&&store.includes("recordActionLatency('stock_integrate'")&&store.includes("recordActionLatency('route_auto_order'"),'rota, organização e integração medidos');

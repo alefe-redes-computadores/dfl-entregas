@@ -3,7 +3,12 @@ import {customerAddresses,customerPhones} from '@/lib/customer-contact-book';
 import {customerBaseName,normalizeCustomerName,sameCustomerIdentityAddress} from '@/lib/customer-identity';
 import {explicitBrazilPhone} from '@/lib/phone';
 export const activeCustomer=(c:Customer)=>!c.merged_into;
-const phones=(c:Customer)=>new Set(customerPhones(c).filter(p=>!/(proxy|mascarad|virtual|intermedi|central|tempor.r)/i.test(p.label||'')).map(p=>explicitBrazilPhone(p.number)).filter(Boolean));
+/** A cache hit is not evidence that a customer still exists. Never resurrect aliases. */
+export function assertActiveCustomerRecord(customer:Customer|undefined,expectedId:string):Customer {
+ if(!customer||customer.id!==expectedId||!activeCustomer(customer))throw new Error('Cadastro não está mais disponível. Atualize a lista e selecione o cliente novamente.');
+ return customer;
+}
+const phones=(c:Customer)=>new Set(customerPhones(c).filter(p=>!/(proxy|mascarad|virtual|intermedi|central|tempor.r|compartilh)/i.test(p.label||'')).map(p=>explicitBrazilPhone(p.number)).filter(Boolean));
 const addresses=(c:Customer)=>customerAddresses(c).map(a=>a.address).filter(Boolean);
 export function identityDecision(a:Customer,b:Customer):'strong'|'review'|'distinct'{
  if(a.id===b.id||!activeCustomer(a)||!activeCustomer(b)||a.internal_owner_verified||b.internal_owner_verified||a.exclude_from_analytics||b.exclude_from_analytics)return 'distinct';
