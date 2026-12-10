@@ -299,6 +299,17 @@ try{
   await page.goto(base+'/abastecimentos/novo',{waitUntil:'domcontentloaded',timeout:120000});
   try {
     await page.getByRole('heading',{name:'Nova compra'}).waitFor();
+    // Receipt preview is independent of the existing purchase; use a separate context for applying.
+    await page.getByRole('button',{name:/Importar cupom/}).click();
+    const receipt=page.getByRole('dialog',{name:'Importar cupom'});
+    await receipt.getByRole('textbox',{name:'Texto do cupom'}).fill('ARROZ 2 UN X 10,00 20,00\nARROZ 1 UN X 10,00 10,00\nTOMATE 0,500 KG X 8,00 4,00\nTOTAL A PAGAR 34,00');
+    await receipt.getByText('2 itens para revisar',{exact:true}).waitFor();
+    await receipt.getByText(/3 un ×/).waitFor();
+    assert(await receipt.getByRole('button',{name:'Adicionar à compra'}).isDisabled(),'explicit receipt review required');
+    await page.screenshot({path:path.join(artifacts,'receipt-preview-'+width+'.png')});
+    await receipt.getByRole('button',{name:'Fechar importação'}).click();
+    await receipt.waitFor({state:'hidden'});
+    assert.equal(await page.getByText('Importado do cupom',{exact:true}).count(),0,'cancel did not change purchase items');
     // GOLD temporal: real selector, exact minutes, cancel and re-open without stale state.
     const temporalTrigger=page.getByRole('button',{name:'Selecionar data e hora da compra'});
     await temporalTrigger.waitFor();

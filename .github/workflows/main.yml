@@ -138,6 +138,7 @@ jobs:
         run: |
           node scripts/patch-android-apk-updater.mjs
           node scripts/verify-p360-android-generated.mjs
+          node scripts/patch-android-receipt-ocr.mjs
 
       - name: Gerar ícones e splash Android
         run: |

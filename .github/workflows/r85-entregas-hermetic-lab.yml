@@ -141,3 +141,16 @@ jobs:
           test -s out/motoboys/acerto.html || test -s out/motoboys/acerto/index.html
           test -s out/estoque/compras.html || test -s out/estoque/compras/index.html
           echo "GOLD static export passed; no APK signed or production deployment."
+      - name: Configurar Java para validação nativa OCR
+        uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '17'
+      - name: Compilar integração Android OCR sem assinatura ou publicação
+        run: |
+          npx cap add android
+          npx cap sync android
+          node scripts/patch-android-admin-bridge.mjs
+          node scripts/patch-android-receipt-ocr.mjs
+          cd android
+          ./gradlew :app:compileDebugJavaWithJavac

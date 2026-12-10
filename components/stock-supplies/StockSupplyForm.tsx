@@ -33,6 +33,8 @@ import { TeamMemberPicker } from '@/components/team/TeamMemberPicker';
 import { PurchaseDateTimePicker } from './PurchaseDateTimePicker';
 import { StockSupplierPicker } from './StockSupplierPicker';
 import { StockProductPicker } from './StockProductPicker';
+import { ReceiptImportSheet } from './ReceiptImportSheet';
+import { receiptUnitFactor,type ReceiptItem } from '@/lib/operation/purchase-receipt';
 import { useAppStore } from '@/store/useAppStore';
 import { purchaseDraftAccountKey,purchaseRevisionMatches } from '@/lib/operation/purchase-draft-authority';
 import { buildStockRecommendations, buildStockRecommendation } from '@/lib/stock-intelligence';
@@ -62,6 +64,7 @@ type Draft = StockSupplyItem & {
   purchasePrice: string;
   conversion: string;
   bundle?: boolean;
+  receiptSource?: {lines:number[];quantity:number;unit:StockSupplyUnit;totalCents:number};
 };
 
 type ItemErrors = {
@@ -214,6 +217,8 @@ function AccountStockSupplyForm({
   const router=useRouter();
   const leaveAction=useRef<(()=>void)|null>(null);
   const [dirty, setDirty] = useState(false);
+  const [receiptOpen,setReceiptOpen]=useState(false);
+  const receiptApplyLock=useRef(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [draftRestoredAt, setDraftRestoredAt] = useState('');
   const [draftStorageFailed, setDraftStorageFailed] = useState(false);
@@ -419,6 +424,17 @@ function AccountStockSupplyForm({
     );
 
   const chooseProduct = (id: string, value: string) => {
+    const existing=items.find(item=>item.id===id);
+    if(existing?.receiptSource){
+      const product=products.find(item=>item.id===value);
+      if(!product){update(id,{stock_product_id:undefined,presentation_id:undefined,presentation_label:undefined,unit:existing.purchase_unit||existing.unit,conversion:'1'});return;}
+      const purchaseUnit=existing.purchase_unit||existing.unit;
+      const factor=receiptUnitFactor(purchaseUnit,product.unit);
+      if(factor===null){toast.error('A unidade do cupom não corresponde ao estoque. Revise a unidade ou embalagem antes de vincular.');return;}
+      manualQuantityIds.current.add(id);
+      update(id,{stock_product_id:product.id,name:product.name,unit:product.unit,purchase_unit:purchaseUnit,presentation_id:undefined,presentation_label:undefined,conversion:text(factor)});
+      return;
+    }
     manualQuantityIds.current.delete(id);
     const product = products.find((item) => item.id === value);
     const presentation = product?.presentations?.find(
@@ -459,6 +475,16 @@ function AccountStockSupplyForm({
       if (typeof feedbackSuccess === 'function') void feedbackSuccess();
       toast.success(`${product.name} adicionado à compra.`);
     }
+  };
+
+  const importReceipt = (rows:ReceiptItem[])=>{
+    if(initial||busy||submitting||submitInFlight.current||receiptApplyLock.current||useAppStore.getState().user?.uid!==uid||items.some(item=>item.receiptSource))return false;
+    receiptApplyLock.current=true;
+    const incoming:Draft[]=rows.map(row=>({...fresh(),name:row.name,unit:row.unit,quantity:row.quantity,purchase_unit:row.unit,purchaseQty:text(row.quantity),purchasePrice:numberToBRLInput(row.unitCents/100),conversion:'1',receiptSource:{lines:row.lines,quantity:row.quantity,unit:row.unit,totalCents:row.totalCents}}));
+    incoming.forEach(item=>manualQuantityIds.current.add(item.id));
+    setItems(current=>[...current.filter(item=>item.name.trim()||item.stock_product_id||moneyToNumber(item.purchasePrice)>0||item.purchaseQty!=='1'||item.conversion!=='1'),...incoming]);
+    setDirty(true);toast.info('Itens do cupom adicionados. Confira a compra antes de registrar.');
+    return true;
   };
 
   const addItem = () => {
@@ -608,6 +634,7 @@ function AccountStockSupplyForm({
             purchasePrice,
             conversion,
             bundle,
+            receiptSource,
             ...item
           }) => {
             const bought = number(purchaseQty);
@@ -838,6 +865,8 @@ function AccountStockSupplyForm({
           </button>
         </div>
 
+        {!initial&&<button type="button" disabled={busy||submitting||items.some(item=>Boolean(item.receiptSource))} onClick={()=>{receiptApplyLock.current=false;setReceiptOpen(true);}} className="flex min-h-12 w-full items-center justify-between rounded-xl border border-amber-500/25 bg-amber-500/[.06] px-3 text-left text-xs font-bold text-amber-200"><span><b className="block text-sm">Importar cupom</b><small className="font-normal text-zinc-400">Foto no Android ou texto · revisão antes do registro</small></span><PackagePlus size={19}/></button>}
+        {receiptOpen&&<ReceiptImportSheet onClose={()=>setReceiptOpen(false)} onApply={importReceipt}/>}
         {items.map((item, index) => {
           const product = products.find(
             (current) => current.id === item.stock_product_id,
@@ -897,6 +926,7 @@ function AccountStockSupplyForm({
                 )}
               </div>
 
+              {item.receiptSource&&<div className="mt-2 rounded-xl border border-sky-500/20 bg-sky-500/[.05] p-2.5 text-xs text-sky-200"><b>Importado do cupom</b><p className="mt-1 text-zinc-400">{item.receiptSource.quantity.toLocaleString('pt-BR',{maximumFractionDigits:4})} {item.receiptSource.unit} · {brl(item.receiptSource.totalCents/100)} · linhas {item.receiptSource.lines.join(', ')}</p>{Math.round(line*100)!==item.receiptSource.totalCents&&<p className="mt-1 text-amber-300">Valor alterado em relação ao cupom. Confira antes de registrar.</p>}</div>}
               <label className="mt-2 block text-[10px] font-bold text-zinc-500">
                 Produto*
                 <StockProductPicker
@@ -931,7 +961,7 @@ function AccountStockSupplyForm({
                     <ErrorText>{errors.product}</ErrorText>
                   )}
 
-                  <div className="mt-3 grid grid-cols-2 gap-2">
+                  {item.receiptSource?<div className="mt-3"><PremiumChoicePicker label="Unidade do item do cupom" value={item.purchase_unit||item.unit} options={Object.entries(SUPPLY_UNIT_LABELS).map(([value,label])=>({value,label}))} onChange={value=>update(item.id,{unit:value as StockSupplyUnit,purchase_unit:value as StockSupplyUnit,conversion:'1'})}/></div>:<div className="mt-3 grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={() =>
@@ -958,7 +988,7 @@ function AccountStockSupplyForm({
                     >
                       Pacote / caixa
                     </button>
-                  </div>
+                  </div>}
                 </>
               )}
 
