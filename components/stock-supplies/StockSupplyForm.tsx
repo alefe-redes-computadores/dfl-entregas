@@ -13,6 +13,7 @@ import type {
   StockSupply,
   StockSupplyItem,
   StockReceiptEvidence,
+  StockReceiptDocument,
   StockSupplyStatus,
   StockSupplyUnit,
 } from '@/types';
@@ -35,7 +36,7 @@ import { PurchaseDateTimePicker } from './PurchaseDateTimePicker';
 import { StockSupplierPicker } from './StockSupplierPicker';
 import { StockProductPicker } from './StockProductPicker';
 import { ReceiptImportSheet } from './ReceiptImportSheet';
-import { receiptUnitFactor,receiptCatalogSuggestion,distinctReceiptLines,type ReceiptItem } from '@/lib/operation/purchase-receipt';
+import { receiptUnitFactor,receiptCatalogSuggestion,distinctReceiptLines,receiptDocumentMatches,receiptNeedsReason,reconciledReceipt,type ReceiptItem } from '@/lib/operation/purchase-receipt';
 import { useAppStore } from '@/store/useAppStore';
 import { purchaseDraftAccountKey,purchaseRevisionMatches } from '@/lib/operation/purchase-draft-authority';
 import { buildStockRecommendations, buildStockRecommendation } from '@/lib/stock-intelligence';
@@ -91,6 +92,8 @@ type PersistedFormDraft = {
   payment: PaymentMethod | '';
   observation: string;
   items: Draft[];
+  receiptDocument?: StockReceiptDocument;
+  receiptReason?:string;
 };
 
 const number = parseStockQuantityInput;
@@ -223,6 +226,8 @@ function AccountStockSupplyForm({
   const leaveAction=useRef<(()=>void)|null>(null);
   const [dirty, setDirty] = useState(false);
   const [receiptOpen,setReceiptOpen]=useState(false);
+  const [receiptDocument,setReceiptDocument]=useState<StockReceiptDocument|undefined>(initial?.receipt_document);
+  const [receiptReason,setReceiptReason]=useState(initial?.receipt_document?.review_reason||'');
   const receiptApplyLock=useRef(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [draftRestoredAt, setDraftRestoredAt] = useState('');
@@ -286,7 +291,9 @@ function AccountStockSupplyForm({
     payment,
     observation,
     items,
-  }), [baseRevision, occurredAt, status, supplierId, supplierText, purchaserName, purchaserId, transport, freightKind, freightMotoboyId, otherCosts, payment, observation, items]);
+    receiptDocument,
+    receiptReason,
+  }), [baseRevision, occurredAt, status, supplierId, supplierText, purchaserName, purchaserId, transport, freightKind, freightMotoboyId, otherCosts, payment, observation, items,receiptDocument,receiptReason]);
 
   const currentFormDraftRef = useRef(formDraft);
   currentFormDraftRef.current = formDraft;
@@ -331,6 +338,8 @@ function AccountStockSupplyForm({
     setOtherCosts(value.otherCosts);
     setPayment(value.payment);
     setObservation(value.observation);
+    setReceiptDocument(value.receiptDocument??initial?.receipt_document);
+    setReceiptReason(value.receiptReason??initial?.receipt_document?.review_reason??'');
     value.items.forEach(item=>manualQuantityIds.current.add(item.id));
     setItems(value.items.map(item=>item.receiptSource&&item.receiptNet===undefined?{...item,receiptNet:numberToBRLInput(draftAmount(item))}:item));
     setDraftRestoredAt(saved.savedAt);
@@ -487,8 +496,8 @@ function AccountStockSupplyForm({
     }
   };
 
-  const importReceipt = (rows:ReceiptItem[])=>{
-    if(initial||busy||submitting||submitInFlight.current||receiptApplyLock.current||useAppStore.getState().user?.uid!==uid||items.some(item=>item.receiptSource))return false;
+  const importReceipt = (rows:ReceiptItem[],document:StockReceiptDocument)=>{
+    if(initial||busy||submitting||submitInFlight.current||receiptApplyLock.current||useAppStore.getState().user?.uid!==uid||receiptDocument||items.some(item=>item.receiptSource))return false;
     receiptApplyLock.current=true;
     const occupied=new Set(items.map(item=>item.stock_product_id).filter(Boolean));
     const liveProducts=useAppStore.getState().stockProducts;
@@ -500,6 +509,7 @@ function AccountStockSupplyForm({
     });
     incoming.forEach(item=>manualQuantityIds.current.add(item.id));
     setItems(current=>[...current.filter(item=>item.name.trim()||item.stock_product_id||moneyToNumber(item.purchasePrice)>0||item.purchaseQty!=='1'||item.conversion!=='1'||item.purchase_unit!=='un'||item.unit!=='un'||item.bundle||item.observation),...incoming]);
+    setReceiptDocument(document);setReceiptReason('');
     setDirty(true);toast.info('Itens do cupom adicionados. Confira a compra antes de registrar.');
     return true;
   };
@@ -672,7 +682,7 @@ function AccountStockSupplyForm({
                 ...item,
                 name: item.name.trim(),
                 quantity,
-                unit_price: price
+                unit_price: receiptSource||price
                   ? Number((total / quantity).toFixed(4))
                   : undefined,
                 total_price: receiptSource||price ? total : undefined,
@@ -692,6 +702,9 @@ function AccountStockSupplyForm({
     items: normalized,
     total_amount: 0,
   });
+  const receiptMatches=useMemo(()=>receiptDocumentMatches(receiptDocument,historicalSupplies,initial?.id),[receiptDocument,historicalSupplies,initial?.id]);
+  const productsCents=Math.round(productsAmount*100);
+  const reasonRequired=Boolean(receiptDocument&&receiptNeedsReason(receiptDocument,productsCents,receiptMatches.length>0));
   const freight = moneyToNumber(transport);
   const extras = moneyToNumber(otherCosts);
   const total = Number(
@@ -699,7 +712,7 @@ function AccountStockSupplyForm({
   );
 
   const hasErrors =
-    !occurredAt || Object.keys(itemErrors).length > 0;
+    !occurredAt || Object.keys(itemErrors).length > 0 || Boolean(reasonRequired&&!receiptReason.trim());
 
   const scrollToError = (id: string) => {
     requestAnimationFrame(() => {
@@ -733,6 +746,12 @@ function AccountStockSupplyForm({
       return;
     }
 
+    if(receiptDocument){
+      const currentMatches=receiptDocumentMatches(receiptDocument,useAppStore.getState().stockSupplies,initial?.id);
+      if(receiptNeedsReason(receiptDocument,productsCents,currentMatches.length>0)&&!receiptReason.trim()){
+        toast.error('Confira a conciliação do cupom e informe o motivo da diferença ou possível duplicidade.');scrollToError('receipt-reconciliation');return;
+      }
+    }
     const now = new Date().toISOString();
 
     submitInFlight.current = true;
@@ -746,6 +765,7 @@ function AccountStockSupplyForm({
       occurred_at: new Date(occurredAt).toISOString(),
       status,
       items: normalized,
+      ...(receiptDocument?{receipt_document:reconciledReceipt(receiptDocument,productsCents,receiptReason)}:{}),
       products_amount: productsAmount,
       transport_amount: freight || 0,
       freight_kind: freightKind,
@@ -787,7 +807,7 @@ function AccountStockSupplyForm({
     <form data-dfl-unsaved-form={dirty || submitting ? 'true' : undefined} onChangeCapture={() => setDirty(true)} onClickCapture={(event) => { const target = event.target as HTMLElement; if (target.closest('button') && !target.closest('button[type="submit"]')) setDirty(true); }} onSubmit={submit} className="flex flex-col gap-3.5 pb-10" noValidate>
       {revisionConflict&&<p role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">A compra mudou desde a abertura deste rascunho. Os campos foram preservados, mas o salvamento está bloqueado. Revise a ficha atual antes de descartar o rascunho.</p>}
       {draftStorageFailed && <p role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs font-semibold text-amber-200">Rascunho não salvo neste aparelho. Libere espaço antes de sair ou finalize a compra com internet.</p>}
-      {!initial&&<button type="button" disabled={busy||submitting||items.some(item=>Boolean(item.receiptSource))} onClick={()=>{receiptApplyLock.current=false;setReceiptOpen(true);}} className="flex min-h-16 w-full items-center gap-3 rounded-2xl border border-amber-500/20 bg-amber-500/[.07] p-3 text-left text-amber-300 disabled:opacity-50"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-amber-500/10"><ScanLine size={23}/></span><span className="min-w-0 flex-1"><b className="block font-heading text-sm text-zinc-100">{items.some(item=>item.receiptSource)?'Cupom adicionado':'Importar cupom fiscal'}</b><small className="block pt-1 text-xs font-normal text-zinc-400">{items.some(item=>item.receiptSource)?'Confira os itens no formulário':'Reconhecer produtos pela fotografia'}</small></span><ChevronRight size={19}/></button>}
+      {!initial&&<button type="button" disabled={busy||submitting||Boolean(receiptDocument)||items.some(item=>Boolean(item.receiptSource))} onClick={()=>{receiptApplyLock.current=false;setReceiptOpen(true);}} className="flex min-h-16 w-full items-center gap-3 rounded-2xl border border-amber-500/20 bg-amber-500/[.07] p-3 text-left text-amber-300 disabled:opacity-50"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-amber-500/10"><ScanLine size={23}/></span><span className="min-w-0 flex-1"><b className="block font-heading text-sm text-zinc-100">{(receiptDocument||items.some(item=>item.receiptSource))?'Cupom adicionado':'Importar cupom fiscal'}</b><small className="block pt-1 text-xs font-normal text-zinc-400">{(receiptDocument||items.some(item=>item.receiptSource))?'Confira os itens no formulário':'Reconhecer produtos pela fotografia'}</small></span><ChevronRight size={19}/></button>}
       {receiptOpen&&<ReceiptImportSheet products={stockProducts} onClose={()=>setReceiptOpen(false)} onApply={importReceipt}/>}
       <section className="rounded-[20px] border border-amber-500/20 bg-amber-500/[.05] p-3">
         <div className="flex items-center gap-3">
@@ -1279,6 +1299,16 @@ function AccountStockSupplyForm({
         })}
       </section>
 
+      {receiptDocument&&<section id="receipt-reconciliation" className="rounded-2xl border border-amber-500/25 bg-amber-500/[.05] p-3 space-y-2">
+        <h2 className="text-sm font-black text-amber-200">Conciliação do cupom</h2>
+        <div className="grid grid-cols-2 gap-2 text-xs text-zinc-400"><span>Reconhecido originalmente <b className="block text-zinc-200">{brl(receiptDocument.recognized_cents/100)}</b></span><span>Selecionado na importação <b className="block text-zinc-200">{brl(receiptDocument.selected_cents/100)}</b></span><span>Total declarado a pagar <b className="block text-zinc-200">{receiptDocument.declared_total_cents===null?'Não confirmado':brl(receiptDocument.declared_total_cents/100)}</b></span><span>Produtos no formulário <b className="block text-emerald-300">{brl(productsAmount)}</b></span></div>
+        {receiptDocument.document_discount_cents>0&&<p className="text-xs text-zinc-400">Desconto geral declarado: {brl(receiptDocument.document_discount_cents/100)}. Revise os totais líquidos dos itens; não foi alocado automaticamente.</p>}
+        {receiptDocument.document_surcharge_cents>0&&<p className="text-xs text-zinc-400">Acréscimo geral declarado: {brl(receiptDocument.document_surcharge_cents/100)}. Revise sem duplicar frete ou custos.</p>}
+        {receiptDocument.declared_total_cents!==null&&productsCents!==receiptDocument.declared_total_cents&&<p role="status" className="text-xs font-bold text-amber-300">Diferença dos produtos em relação ao cupom: {brl((productsCents-receiptDocument.declared_total_cents)/100)}</p>}
+        {receiptMatches.length>0&&<div role="alert" className="rounded-xl border border-amber-500/30 p-2 text-xs text-amber-200"><b>Possível cupom já registrado</b><p>Identificador coincidente nas compras carregadas. Confira antes de continuar.</p>{receiptMatches.map(supply=><button key={supply.id} type="button" onClick={()=>router.push('/abastecimentos/detalhes?id='+encodeURIComponent(supply.id))} className="block min-h-10 text-left font-bold text-sky-300">{supply.supplier||'Compra'} · {new Date(supply.occurred_at).toLocaleDateString('pt-BR')} · {brl(supply.total_amount)}</button>)}</div>}
+        {receiptDocument.fiscal_key_digest&&receiptMatches.length===0&&<p className="text-xs text-zinc-500">Nenhuma coincidência nas compras carregadas. Isso não garante unicidade entre aparelhos.</p>}
+        {(reasonRequired||receiptReason)&&<label className="block text-xs font-bold text-zinc-300">Motivo da divergência ou revisão<textarea value={receiptReason} onChange={e=>setReceiptReason(e.target.value)} maxLength={500} rows={2} placeholder="Ex.: outro custo, item não adquirido, desconto corrigido" className="mt-1 w-full rounded-xl border border-zinc-700 bg-zinc-950 p-2 text-sm text-zinc-100"/></label>}
+      </section>}
       <section id="purchase-freight" className="rounded-2xl border border-zinc-800 bg-zinc-900/35 p-3 space-y-3">
         <h2 className="text-sm font-black text-zinc-200">Frete e coleta</h2>
         {freightPosted&&initial?.freight_kind==='motoboy'?<button type="button" onClick={()=>router.push('/abastecimentos/coleta?id='+encodeURIComponent(initial.id))} className="min-h-12 w-full rounded-xl border border-sky-500/25 bg-sky-500/10 text-xs font-bold text-sky-200">Editar coleta vinculada</button>:freightPosted&&<p className="text-xs text-emerald-300">Frete vinculado à compra. Consulte a despesa para corrigir.</p>}

@@ -1,4 +1,4 @@
-import type { StockSupplyUnit,StockReceiptLine,StockReceiptCodeKind,StockProduct } from '@/types';
+import type { StockSupplyUnit,StockReceiptLine,StockReceiptCodeKind,StockProduct,StockReceiptDocument,StockSupply } from '@/types';
 export const RECEIPT_TEXT_LIMIT = 24000;
 export const RECEIPT_LINE_LIMIT = 500;
 export const RECEIPT_ITEM_LIMIT = 80;
@@ -109,4 +109,43 @@ export function receiptCatalogSuggestion(item:ReceiptItem,products:readonly Stoc
 }
 export function distinctReceiptLines(a:{lines:number[]}|undefined,b:{lines:number[]}|undefined):boolean{
   return Boolean(a?.lines.length&&b?.lines.length&&a.lines.every(line=>!b!.lines.includes(line)));
+}
+
+/** NFC-e/NF-e access key check; not proof of fiscal authorization or ownership. */
+export function validFiscalAccessKey(key:string):boolean{
+  if(!/^\d{44}$/.test(key)||/^0+$/.test(key)||!['55','65'].includes(key.slice(20,22)))return false;
+  const sum=key.slice(0,-1).split('').reverse().reduce((n,d,i)=>n+Number(d)*(2+i%8),0);
+  const remainder=11-sum%11;
+  return (remainder>=10?0:remainder)===Number(key[43]);
+}
+export function receiptAccessKey(raw:string):string|null{
+  const found=new Set<string>();
+  const rows=raw.split(/\r?\n/);
+  for(let i=0;i<rows.length;i++){
+    const m=rows[i].match(/^\s*CHAVE\s+(?:DE\s+)?ACESSO\s*:?\s*([\d\s]*)$/i);
+    if(!m)continue;
+    const candidate=(m[1].trim()||rows[i+1]||'').replace(/\s/g,'');
+    if(validFiscalAccessKey(candidate))found.add(candidate);
+  }
+  return found.size===1?[...found][0]:null;
+}
+export async function receiptKeyDigest(raw:string):Promise<string|undefined>{
+  const key=receiptAccessKey(raw);
+  if(!key||!globalThis.crypto?.subtle)return undefined;
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key));
+  return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+}
+export function receiptDocumentEvidence(reading:ReceiptReading,rows:readonly ReceiptItem[],digest?:string):StockReceiptDocument{
+  return {recognized_cents:reading.subtotalCents,selected_cents:rows.reduce((sum,r)=>sum+r.totalCents,0),declared_total_cents:reading.declaredTotalCents,declared_gross_cents:reading.declaredGrossCents,document_discount_cents:reading.documentDiscountCents,document_surcharge_cents:reading.documentSurchargeCents,item_discount_cents:reading.itemDiscountCents,item_surcharge_cents:reading.itemSurchargeCents,unrecognized_count:reading.unrecognized.length,...(digest?{fiscal_key_digest:digest}:{})};
+}
+export function receiptDocumentMatches(document:StockReceiptDocument|undefined,supplies:readonly StockSupply[],excludeId?:string):StockSupply[]{
+  const digest=document?.fiscal_key_digest;
+  if(!digest||!/^[a-f0-9]{64}$/.test(digest))return [];
+  return supplies.filter(s=>s.id!==excludeId&&s.receipt_document?.fiscal_key_digest===digest);
+}
+export function receiptNeedsReason(document:StockReceiptDocument,productsCents:number,duplicate:boolean):boolean{
+  return duplicate||document.declared_total_cents===null||productsCents!==document.declared_total_cents;
+}
+export function reconciledReceipt(document:StockReceiptDocument,productsCents:number,reason:string):StockReceiptDocument{
+  return {...document,reviewed_products_cents:productsCents,review_reason:reason.trim().slice(0,500)};
 }

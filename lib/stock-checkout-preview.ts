@@ -24,7 +24,8 @@ export function buildStockCheckoutPreview(
     current.lines += 1;
     current.quantity += quantity;
     const unitCost = Number(item.unit_price);
-    if (!(Number.isFinite(unitCost) && unitCost > 0)) current.validCost = false;
+    if(item.receipt_evidence&&typeof item.total_price==='number'&&Number.isFinite(item.total_price)&&item.total_price>=0)current.costTotal+=item.total_price;
+    else if (!(Number.isFinite(unitCost) && unitCost > 0)) current.validCost = false;
     else current.costTotal += quantity * unitCost;
     totals.set(id, current);
   }

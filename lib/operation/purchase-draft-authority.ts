@@ -61,7 +61,7 @@ const stable=(value:unknown):unknown=>{
 export function samePurchaseCreationIntent(remote:StockSupply,requested:StockSupply):boolean{
  if(remote.stock_integrated_at||remote.stock_reversed_at)return false;
  const projection=(s:StockSupply)=>stable({
-  id:s.id,created_at:s.created_at,occurred_at:s.occurred_at,status:s.status,items:s.items,
+  id:s.id,created_at:s.created_at,occurred_at:s.occurred_at,status:s.status,items:s.items,receipt_document:s.receipt_document,
   products_amount:s.products_amount,transport_amount:s.transport_amount,other_costs:s.other_costs,total_amount:s.total_amount,
   freight_kind:s.freight_kind||'legacy',freight_motoboy_id:s.freight_kind==='motoboy'?s.freight_motoboy_id:undefined,
   supplier:s.supplier,supplier_id:s.supplier_id,purchaser_id:s.purchaser_id,purchaser_name:s.purchaser_name,

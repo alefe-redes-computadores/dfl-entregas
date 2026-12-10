@@ -98,7 +98,24 @@ export interface StockSupplyItem {
   purchase_unit_price?: number;
 }
 
+/** Document evidence, not an independent payment or stock ledger. */
+export interface StockReceiptDocument {
+  recognized_cents: number;
+  selected_cents: number;
+  declared_total_cents: number | null;
+  declared_gross_cents: number | null;
+  document_discount_cents: number;
+  document_surcharge_cents: number;
+  item_discount_cents: number;
+  item_surcharge_cents: number;
+  unrecognized_count: number;
+  /** Digest of a checksum-valid, explicitly labeled access key; never the raw key. */
+  fiscal_key_digest?: string;
+  reviewed_products_cents?: number;
+  review_reason?: string;
+}
 export interface StockSupply {
+  receipt_document?: StockReceiptDocument;
   id: string;
   occurred_at: string;
   status: StockSupplyStatus;

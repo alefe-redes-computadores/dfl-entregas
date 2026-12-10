@@ -2,22 +2,22 @@
 import {useMemo,useRef,useState} from 'react';
 import {ScanLine,Package,AlertTriangle,Pencil,Trash2,Layers,Check} from 'lucide-react';
 import {FilterSheet} from '@/components/ui/FilterSheet';
-import {readPurchaseReceipt,groupReceiptItems,receiptFromSource,receiptCatalogSuggestion,RECEIPT_TEXT_LIMIT,type ReceiptItem} from '@/lib/operation/purchase-receipt';
+import {readPurchaseReceipt,groupReceiptItems,receiptFromSource,receiptCatalogSuggestion,receiptAccessKey,receiptKeyDigest,receiptDocumentEvidence,RECEIPT_TEXT_LIMIT,type ReceiptItem} from '@/lib/operation/purchase-receipt';
 import {hasReceiptOcr,readReceiptPhoto} from '@/lib/native/receipt-ocr';
-import type {StockProduct} from '@/types';
+import type {StockProduct,StockReceiptDocument} from '@/types';
 const money=(n:number)=>(n/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const price=(n:number)=>(n/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:2,maximumFractionDigits:4});
 const qty=(n:number)=>n.toLocaleString('pt-BR',{maximumFractionDigits:4});
 const keyOf=(item:ReceiptItem)=>item.lines.join('-');
-export function ReceiptImportSheet({onClose,onApply,products}:{onClose:()=>void;onApply:(items:ReceiptItem[])=>boolean;products:readonly StockProduct[]}){
-  const [raw,setRaw]=useState(''),[ack,setAck]=useState(false),[reading,setReading]=useState(false),[error,setError]=useState('');
+export function ReceiptImportSheet({onClose,onApply,products}:{onClose:()=>void;onApply:(items:ReceiptItem[],document:StockReceiptDocument)=>boolean;products:readonly StockProduct[]}){
+  const [raw,setRaw]=useState(''),[ack,setAck]=useState(false),[reading,setReading]=useState(false),[error,setError]=useState(''),[verifyKey,setVerifyKey]=useState(false);
   const [advanced,setAdvanced]=useState(false),[split,setSplit]=useState<Record<string,boolean>>({}),[excluded,setExcluded]=useState<Record<string,boolean>>({}),[names,setNames]=useState<Record<string,string>>({}),[linked,setLinked]=useState<Record<string,string>>({}),[editing,setEditing]=useState('');
   const lock=useRef(false),active=useRef(true);
   const parsed=useMemo(()=>readPurchaseReceipt(raw),[raw]);
   const groups=useMemo(()=>groupReceiptItems(parsed.items),[parsed]);
   const rows=useMemo(()=>groups.flatMap(group=>split[keyOf(group)]?group.sources.map(receiptFromSource):[group]).filter(item=>!excluded[keyOf(item)]).map(item=>({...item,name:names[keyOf(item)]??item.name,catalogProductId:linked[keyOf(item)]})),[groups,split,excluded,names,linked]);
   const subtotal=rows.reduce((sum,item)=>sum+item.totalCents,0);
-  const change=(value:string)=>{setRaw(value);setAck(false);setSplit({});setExcluded({});setNames({});setLinked({});setEditing('');setError('');};
+  const change=(value:string)=>{setRaw(value);setAck(false);setVerifyKey(false);setSplit({});setExcluded({});setNames({});setLinked({});setEditing('');setError('');};
   const close=()=>{if(lock.current)return;active.current=false;onClose();};
   const photo=async()=>{
     if(lock.current)return;
@@ -27,6 +27,17 @@ export function ReceiptImportSheet({onClose,onApply,products}:{onClose:()=>void;
     finally{lock.current=false;setReading(false);}
   };
   const invalid=rows.some(row=>!row.name.trim()||row.name.length>160);
+  const key=useMemo(()=>receiptAccessKey(raw),[raw]);
+  const apply=async()=>{
+    if(lock.current||!ack||invalid||!rows.length||parsed.error)return;
+    lock.current=true;setReading(true);setError('');
+    try{
+      const digest=verifyKey?await receiptKeyDigest(raw):undefined;
+      if(verifyKey&&!digest){setError('Não foi possível conferir o identificador. Desmarque a opção para continuar sem detectar duplicidade fiscal.');return;}
+      if(active.current&&onApply(rows,receiptDocumentEvidence(parsed,rows,digest))){active.current=false;onClose();}
+    }catch{setError('Não foi possível preparar os itens. Seus dados foram mantidos.');}
+    finally{lock.current=false;setReading(false);}
+  };
   return <FilterSheet title="Importar cupom" closeLabel="Fechar importação" onClose={close}>
     <p className="text-xs leading-relaxed text-zinc-400">Confira os produtos reconhecidos. A leitura prepara a compra; não movimenta estoque.</p>
     {hasReceiptOcr()?<button type="button" disabled={reading||Boolean(raw.trim())} onClick={()=>void photo()} className="flex min-h-14 w-full items-center gap-3 rounded-2xl border border-amber-500/25 bg-amber-500/[.07] px-3 text-left text-sm font-bold text-amber-200 disabled:opacity-50"><ScanLine size={24}/><span>{reading?'Lendo foto…':'Escolher foto do cupom'}<small className="block font-normal text-zinc-400">Reconhecimento local no aparelho</small></span></button>:<p className="rounded-xl border border-zinc-800 p-3 text-xs text-zinc-400">Cole o texto reconhecido pelo seu aparelho. A leitura direta da foto requer APK compatível.</p>}
@@ -63,7 +74,8 @@ export function ReceiptImportSheet({onClose,onApply,products}:{onClose:()=>void;
       {parsed.documentSurchargeCents>0&&<p>Acréscimo geral declarado (não alocado): {money(parsed.documentSurchargeCents)}</p>}
       {parsed.declaredTotalCents!==null?<><p>Total declarado a pagar: {money(parsed.declaredTotalCents)}</p>{subtotal!==parsed.declaredTotalCents&&<p className="text-amber-300">Diferença entre seleção e cupom: {money(subtotal-parsed.declaredTotalCents)}. Corrija os valores no formulário.</p>}</>:<p className="text-amber-300">Total a pagar não confirmado pela leitura.</p>}
     </div>}
+    {key&&!!rows.length&&<label className="flex gap-2 rounded-xl border border-zinc-800 p-3 text-xs text-zinc-300"><input type="checkbox" checked={verifyKey} onChange={e=>{setVerifyKey(e.target.checked);setAck(false);}} disabled={reading} className="h-5 w-5 shrink-0 accent-emerald-500"/>Conferi a chave fiscal terminada em {key.slice(-4)} com o cupom. Usar identificador protegido para procurar uma compra anterior. Não consulta a SEFAZ.</label>}
     {!!rows.length&&<label className="flex gap-2 rounded-xl border border-zinc-800 p-3 text-xs text-zinc-300"><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)} disabled={reading} className="h-5 w-5 shrink-0 accent-emerald-500"/>Conferi os itens com o cupom original. Vou completar manualmente os itens, descontos ou valores que faltarem.</label>}
-    <button type="button" disabled={reading||!ack||!rows.length||invalid||Boolean(parsed.error)} onClick={()=>{if(lock.current)return;if(onApply(rows)){active.current=false;onClose();}}} className="min-h-12 w-full rounded-2xl bg-emerald-500 text-sm font-black text-zinc-950 disabled:opacity-40">Adicionar produtos à compra</button>
+    <button type="button" disabled={reading||!ack||!rows.length||invalid||Boolean(parsed.error)} onClick={()=>void apply()} className="min-h-12 w-full rounded-2xl bg-emerald-500 text-sm font-black text-zinc-950 disabled:opacity-40">Adicionar produtos à compra</button>
   </FilterSheet>;
 }

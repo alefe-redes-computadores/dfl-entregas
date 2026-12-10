@@ -12,7 +12,7 @@ import { formatBRLCents, moneyToNumber, numberToBRLInput } from '@/lib/money-inp
 import { downloadShoppingListPdf } from '@/lib/shopping-list-pdf';
 import { formatStockQuantity } from '@/lib/stock-quantity';
 import { buildStockCheckoutPreview } from '@/lib/stock-checkout-preview';
-import { reconcileShoppingDraft, shoppingSupplySignature, type ShoppingSessionDraft } from '@/lib/stock-shopping-session-state';
+import { reconcileShoppingDraft, shoppingSupplySignature, receiptShoppingInput,projectReceiptShoppingItem,shoppingPriceKnown,type ShoppingSessionDraft } from '@/lib/stock-shopping-session-state';
 
 type Draft = ShoppingSessionDraft;
 const storageKey = (id: string,uid:string) => purchaseDraftAccountKey(`dfl-shopping-session:${id}`,uid);
@@ -32,7 +32,7 @@ function defaultUnitPrice(item: StockSupplyItem): number {
 
 function emptyDraft(items: StockSupplyItem[]): Draft {
   return reconcileShoppingDraft(items, null,
-    Object.fromEntries(items.map(item => [item.id, numberToBRLInput(defaultUnitPrice(item))])));
+    Object.fromEntries(items.map(item => [item.id, item.receipt_evidence?receiptShoppingInput(item):numberToBRLInput(defaultUnitPrice(item))])));
 }
 
 function readDraft(id: string, items: StockSupplyItem[],uid:string): Draft {
@@ -133,6 +133,7 @@ function AccountShoppingSession({supply,onFinish,busy,uid}:ShoppingSessionProps&
   const productById = useMemo(() => new Map(products.map(product => [product.id, product])), [products]);
   const priceHistoryByProduct = useMemo(() => indexShoppingPriceHistory(supplies), [supplies]);
   const items = useMemo(() => supply.items.map(item => {
+    if(item.receipt_evidence)return projectReceiptShoppingItem(item,draft.prices[item.id]??receiptShoppingInput(item));
     const price = moneyToNumber(draft.prices[item.id] || '');
     const purchaseQty = Number(item.purchase_quantity ?? 1);
     const conversion = Number(item.conversion_quantity || 1);
@@ -147,7 +148,7 @@ function AccountShoppingSession({supply,onFinish,busy,uid}:ShoppingSessionProps&
 
   const previewByProduct = useMemo(() => buildStockCheckoutPreview(items, productById), [items, productById]);
   const count = items.filter(item => draft.checked[item.id]).length;
-  const missingPrices = items.filter(item => draft.checked[item.id] && !(item.total_price && item.total_price > 0)).length;
+  const missingPrices = items.filter(item => draft.checked[item.id] && !shoppingPriceKnown(item)).length;
   const total = items.reduce((sum, item) => sum + (item.total_price || 0), 0);
   const confirmedTotal = items.reduce((sum, item) => sum + (draft.checked[item.id] ? item.total_price || 0 : 0), 0);
   const normalizedQuery = normalized(query);
@@ -167,6 +168,9 @@ function AccountShoppingSession({supply,onFinish,busy,uid}:ShoppingSessionProps&
     if (locked || finishInFlight.current || useAppStore.getState().user?.uid!==uid || finishAck!==finishSignature) return;
     if (!items.length) return void toast.error('A compra está sem produtos.');
     if (count !== items.length) return void toast.error('Ainda existem itens pendentes.');
+    if(supply.receipt_document&&supply.receipt_document.reviewed_products_cents!==Math.round(total*100)){
+      return void toast.error('Os valores do cupom mudaram. Revise a conciliação na edição da compra antes de concluir.');
+    }
     if (missingPrices) return void toast.error('Informe o preço dos itens marcados.', {
       description: 'O total e o custo médio dependem desses valores.',
     });
@@ -226,10 +230,10 @@ function AccountShoppingSession({supply,onFinish,busy,uid}:ShoppingSessionProps&
                 <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl border ${marked ? 'border-emerald-500 bg-emerald-500 text-zinc-950' : 'border-zinc-700 text-zinc-600'}`}><Check size={16}/></span>
                 <span className="min-w-0 flex-1"><strong className={'block truncate text-sm text-zinc-100 '+(marked?'line-through decoration-zinc-500':'')}>{item.name}</strong><small className="text-zinc-500">{item.purchase_quantity && item.presentation_label ? `${item.purchase_quantity} × ${item.presentation_label}` : formatStockQuantity(item.quantity, item.unit)}</small></span>
               </button>
-              {draft.reviewRequired?.[item.id]&&<p role="status" className="mt-2 rounded-lg bg-amber-500/10 p-2 text-[11px] text-amber-200">Item alterado desde a conferência. Seu preço digitado foi preservado. Preço registrado: {currency(defaultUnitPrice(sourceById.get(item.id)||item))}. Confira quantidade, embalagem e valor antes de marcar novamente.</p>}
-              <button type="button" disabled={locked} aria-label={'Editar preço de '+item.name} onClick={()=>setEditingPrice(v=>v===item.id?null:item.id)} className="mt-1 flex min-h-10 w-full items-center justify-end gap-2 text-xs font-black text-zinc-200">{item.total_price?currency(item.total_price):'Informar preço'}<Pencil size={14} className="text-zinc-400"/></button>
-              {(editingPrice===item.id||!item.total_price||draft.reviewRequired?.[item.id])&&<label className="mt-2 block text-[11px] font-bold text-zinc-400">Preço por {item.presentation_label || item.purchase_unit || item.unit}
-                <input inputMode="numeric" disabled={locked} value={draft.prices[item.id] || 'R$ 0,00'} onChange={event => setDraft(previous => ({...previous, prices: {...previous.prices, [item.id]: formatBRLCents(event.target.value)},checked:{...previous.checked,[item.id]:false}}))} className={`mt-1 h-11 w-full rounded-xl border bg-zinc-900 px-3 text-base font-bold text-zinc-100 outline-none disabled:opacity-60 ${marked && !item.total_price ? 'border-red-500/50' : 'border-zinc-800 focus:border-amber-500'}`}/>
+              {draft.reviewRequired?.[item.id]&&<p role="status" className="mt-2 rounded-lg bg-amber-500/10 p-2 text-[11px] text-amber-200">Item alterado desde a conferência. Seu preço digitado foi preservado. Valor registrado: {currency(item.receipt_evidence?(sourceById.get(item.id)?.total_price??0):defaultUnitPrice(sourceById.get(item.id)||item))}. Confira quantidade, embalagem e valor antes de marcar novamente.</p>}
+              <button type="button" disabled={locked} aria-label={'Editar preço de '+item.name} onClick={()=>setEditingPrice(v=>v===item.id?null:item.id)} className="mt-1 flex min-h-10 w-full items-center justify-end gap-2 text-xs font-black text-zinc-200">{shoppingPriceKnown(item)?currency(item.total_price??0):'Informar preço'}<Pencil size={14} className="text-zinc-400"/></button>
+              {(editingPrice===item.id||!shoppingPriceKnown(item)||draft.reviewRequired?.[item.id])&&<label className="mt-2 block text-[11px] font-bold text-zinc-400">{item.receipt_evidence?'Total líquido do item do cupom':'Preço por '+(item.presentation_label || item.purchase_unit || item.unit)}
+                <input inputMode="numeric" disabled={locked} value={draft.prices[item.id] || 'R$ 0,00'} onChange={event => setDraft(previous => ({...previous, prices: {...previous.prices, [item.id]: formatBRLCents(event.target.value)},checked:{...previous.checked,[item.id]:false}}))} className={`mt-1 h-11 w-full rounded-xl border bg-zinc-900 px-3 text-base font-bold text-zinc-100 outline-none disabled:opacity-60 ${marked && !shoppingPriceKnown(item) ? 'border-red-500/50' : 'border-zinc-800 focus:border-amber-500'}`}/>
               </label>}
               {product && <details className="mt-2 rounded-xl border border-zinc-800/80 bg-zinc-900/45 px-3 py-2.5">
                 <summary className="cursor-pointer text-[10px] font-bold text-zinc-400">Estoque estimado e comparação de custos</summary>
@@ -250,6 +254,7 @@ function AccountShoppingSession({supply,onFinish,busy,uid}:ShoppingSessionProps&
         <div className="text-right"><p className="text-[10px] font-bold text-zinc-500">Lista completa · estimativa</p><p className="mt-1 text-base font-black text-zinc-200">{currency(total)}</p></div>
         <p className="col-span-2 border-t border-zinc-800 pt-2 text-[10px] text-zinc-500">Valores informados para a compra; o total da lista inclui itens ainda não conferidos. A entrada física depende de conferir e lançar no estoque.</p>
       </div>
+      {supply.receipt_document&&supply.receipt_document.reviewed_products_cents!==Math.round(total*100)&&<p role="alert" className="mt-2 rounded-xl border border-amber-500/25 bg-amber-500/[.05] p-3 text-xs text-amber-200">Os valores do cupom mudaram. Use Editar na ficha para revisar o total líquido e conciliar antes de concluir.</p>}
       {missingPrices > 0 && <p role="alert" className="mt-2 text-xs font-bold text-red-300">{missingPrices} item(ns) marcado(s) sem preço válido.</p>}
       <div className="mt-3 grid grid-cols-2 gap-2">
         <button type="button" onClick={() => downloadShoppingListPdf({...supply, items, total_amount: total}, draft.checked)} className="flex h-12 items-center justify-center gap-2 rounded-xl border border-zinc-700 text-xs font-bold text-zinc-300"><Download size={16}/>Lista PDF</button>

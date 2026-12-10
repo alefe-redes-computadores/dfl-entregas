@@ -1,4 +1,5 @@
 import type { StockSupplyItem } from '@/types';
+import {moneyToNumber,numberToBRLInput} from '@/lib/money-input';
 
 export type ShoppingSessionDraft = {
   checked: Record<string, boolean>;
@@ -14,6 +15,7 @@ export function shoppingItemSignature(item: StockSupplyItem): string {
     item.quantity, item.unit, item.purchase_quantity ?? null,
     item.conversion_quantity ?? null, item.presentation_id || '',
     item.purchase_unit || '', item.purchase_unit_price??null,item.unit_price??null,item.total_price??null,
+    ...(item.receipt_evidence?['receipt-net-v1',item.receipt_evidence]:[]),
   ]);
 }
 
@@ -36,11 +38,25 @@ export function reconcileShoppingDraft(
     const storedSignature = previous?.signatures?.[id];
     signatures[id] = signature;
     const price = previous?.prices?.[id];
-    const hasDraftPrice=typeof price==='string'&&price.length<=64;
+    const receiptModeChanged=Boolean(item.receipt_evidence&&storedSignature&&!storedSignature.includes('receipt-net-v1'));
+    const hasDraftPrice=typeof price==='string'&&price.length<=64&&!receiptModeChanged;
     // Keep manual entries but invalidate the confirmation when material fields change.
     reviewRequired[id]=Boolean(previous?.reviewRequired?.[id]||((hasDraftPrice||previous?.checked?.[id])&&storedSignature!==signature));
     checked[id] = previous?.checked?.[id] === true && storedSignature === signature && !reviewRequired[id];
     prices[id] = hasDraftPrice ? price : basePrices[id] || 'R$ 0,00';
   }
   return { checked, prices, signatures, reviewRequired };
+}
+
+/** For fiscal rows the persisted input is the net total, not a rounded average price. */
+export function receiptShoppingInput(item:StockSupplyItem):string{
+  return numberToBRLInput(item.total_price);
+}
+export function projectReceiptShoppingItem(item:StockSupplyItem,raw:string):StockSupplyItem{
+  const total=moneyToNumber(raw),quantity=Number(item.quantity),purchaseQty=Number(item.purchase_quantity??item.quantity);
+  const valid=Boolean(raw)&&Number.isSafeInteger(Math.round(total*100))&&total>=0&&Number.isFinite(quantity)&&quantity>0&&Number.isFinite(purchaseQty)&&purchaseQty>0;
+  return {...item,total_price:valid?total:undefined,purchase_unit_price:valid?Number((total/purchaseQty).toFixed(4)):undefined,unit_price:valid?Number((total/quantity).toFixed(4)):undefined};
+}
+export function shoppingPriceKnown(item:StockSupplyItem):boolean{
+  return typeof item.total_price==='number'&&Number.isFinite(item.total_price)&&(item.receipt_evidence?item.total_price>=0:item.total_price>0);
 }

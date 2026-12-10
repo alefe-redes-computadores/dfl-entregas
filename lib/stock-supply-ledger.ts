@@ -35,6 +35,8 @@ export function groupStockSupplyItems(supply: Pick<StockSupply, 'items'>): Map<s
 }
 
 function unitCost(item: StockSupplyItem): number | null {
+  // A fiscal net total is authoritative, including a documented free item.
+  if(item.receipt_evidence&&typeof item.total_price==='number')return item.total_price/item.quantity;
   if (item.unit_price !== undefined && item.unit_price > 0) return item.unit_price;
   if (item.total_price !== undefined && item.total_price > 0) {
     return item.total_price / item.quantity;
