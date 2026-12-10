@@ -12,7 +12,7 @@ ok(types.includes("MotoboySettlementAdjustmentDirection = 'deduction' | 'additio
 ok(settle.includes('Gorjeta')&&settle.includes('Serviço extra')&&settle.includes('Busca de pães'),'gorjeta serviço e busca de pães no acerto');
 ok(settle.includes('data.totalAdditions')&&settle.includes('settlement_adjustments:adjustments'),'acréscimos chegam à prévia e registro');
 ok(!notify.includes("'Fim do expediente',\n        'Horário programado encerrado"),'fim do expediente não dispara cegamente por horário');
-ok(notify.includes('notifyShiftFinished')&&notify.includes('/motoboys/acerto?id=')&&route.includes('previousOpenRoutes'),'última rota finaliza expediente e abre acerto');
+ok(!route.includes('notifyShiftFinished')&&!route.includes('previousOpenRoutes')&&store.includes('settlementShift:shift')&&store.includes('shift = {...shift,closedAt:at}')&&store.includes('await runTransaction(db, async tx =>'),'fim do expediente exige transição remota; última rota não o encerra');
 ok(notify.includes("href: `/loja/caixa-de-entrada?aba=site&pedido=${encodeURIComponent(deliveryId)}`"),'pedido Site abre Caixa e pedido especifico');
 ok(layout.includes('closeButton')&&layout.includes('visibleToasts={1}'),'toasts compactos e fecháveis');
 ok(stock.includes('StockCatalogHealth'),'cadastros inconsistentes ganham ação de correção');

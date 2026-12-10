@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Bike, PackageSearch, Play, Store } from 'lucide-react';
+import { Bike, CheckCircle2, AlertTriangle, PackageSearch, Play, Store } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Capacitor } from '@capacitor/core';
 import { Haptics, NotificationType } from '@capacitor/haptics';
@@ -12,6 +12,7 @@ import { firstValidTimestamp } from '@/lib/reports/time';
 import { buildOperationalReadiness } from '@/lib/operational-readiness';
 import { stockLevel } from '@/lib/stock';
 import { buildBeverageStockSuggestions } from '@/lib/stock-beverage-reconciliation';
+import { settlementReminderMode } from '@/lib/motoboy-settlement-tasks';
 
 export function ShiftBriefing() {
   const router = useRouter();
@@ -27,7 +28,8 @@ export function ShiftBriefing() {
 
   const today = dateKey(new Date());
   const selectedKey = dateKey(selectedDate);
-  const storageKey = 'dfl-shift-started:' + today;
+  const uid=useAppStore(s=>s.user?.uid);
+  const storageKey = 'dfl-shift-started:' + (uid||'unconfirmed') + ':' + today;
   const dismissed = (settings as any).dismissedBeverageStockSuggestions || [];
 
   const [seen, setSeen] = useState(true);
@@ -74,7 +76,7 @@ export function ShiftBriefing() {
     return buildOperationalReadiness({ deliveries: todays, routes, customers }).missingAddress;
   }, [customers, deliveries, routes, today]);
 
-  if (seen || settings.isOpen || selectedKey !== today || !isScheduledToday || pausedToday) return null;
+  if (!uid || seen || settings.isOpen || selectedKey !== today || !isScheduledToday || pausedToday) return null;
 
   const start = async () => {
     if (openLock.current) return;
@@ -117,6 +119,20 @@ export function ShiftBriefing() {
         <button type="button" disabled={busy} onClick={start} className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 text-[11px] font-black text-zinc-950 shadow-lg shadow-emerald-500/10 active:scale-95 disabled:opacity-50">
           <Play size={14} />{busy ? 'Abrindo...' : 'Abrir'}
         </button>
+      </div>
+      <div className="mt-3 space-y-2 border-t border-zinc-800/80 pt-3">
+        <h3 className="text-xs font-bold text-zinc-200">Motoboys disponíveis</h3>
+        {activeMotoboys.length===0&&<p className="text-xs text-zinc-500">Nenhum motoboy ativo no cadastro.</p>}
+        {activeMotoboys.map(m=>{
+          const mode=settlementReminderMode(m);
+          const label=mode==='shift'?'Fixo · acerto no fechamento':mode==='route'?'Avulso · lembrete por rota':mode==='none'?'Sem acerto obrigatório':'Conferir modalidade e remuneração';
+          return <button key={m.id} type="button" onClick={()=>router.push('/motoboys')} className="flex min-h-14 w-full items-center gap-3 rounded-xl bg-zinc-950/55 px-3 py-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400">
+            <Bike size={19} className={mode==='route'||mode==='review'?'text-amber-300':'text-emerald-400'}/>
+            <span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-zinc-100">{m.name}</span><span className="block text-[11px] text-zinc-400">{label}</span></span>
+            {mode==='review'?<AlertTriangle size={16} className="text-amber-300"/>:<CheckCircle2 size={16} className="text-emerald-400"/>}
+          </button>;
+        })}
+        <p className="rounded-xl bg-sky-500/10 px-3 py-2 text-[11px] leading-relaxed text-sky-200">Os lembretes seguem as regras cadastradas. A equipe pode ser alterada no cadastro de motoboys.</p>
       </div>
       {(beverageReview.length > 0 || stockAttention > 0 || addressReview.length > 0) && <div className="mt-3 grid grid-cols-2 gap-2 border-t border-emerald-500/10 pt-3">
         {stockAttention > 0 && <button type="button" onClick={() => router.push('/estoque')} className="flex min-h-11 items-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/[.05] px-3 text-left active:scale-[.98]">

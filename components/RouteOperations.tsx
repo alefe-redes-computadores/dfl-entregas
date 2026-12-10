@@ -8,7 +8,7 @@ import {
   routeDate,
   routeStartedAt,
 } from '@/lib/operational-time';
-import { notifyShiftFinished, scheduleRouteDurationReminder, syncOpenRouteReminderNotifications } from '@/lib/native/notifications';
+import { scheduleRouteDurationReminder, syncOpenRouteReminderNotifications } from '@/lib/native/notifications';
 
 export function RouteOperations() {
   const hydrated = useAppStore((state) => state.hasHydrated);
@@ -16,8 +16,6 @@ export function RouteOperations() {
   const deliveries = useAppStore((state) => state.deliveries);
   const settings = useAppStore((state) => state.storeSettings);
   const closeRoute = useAppStore((state) => state.closeRoute);
-  const previousOpenRoutes = useRef<number | null>(null);
-  const previousRoutes = useRef(routes);
   // Evita múltiplas gravações da mesma rota enquanto o Firestore confirma.
   const autoClosing = useRef(new Set<string>());
   const failedAutoCloseAt = useRef(new Map<string, number>());
@@ -71,18 +69,7 @@ export function RouteOperations() {
   ]);
 
 
-  useEffect(() => {
-    if (!hydrated) return;
-    const open = routes.filter((route) => route.status === 'aberta');
-    const before = previousOpenRoutes.current;
-    if (before !== null && before > 0 && open.length === 0) {
-      const previous = previousRoutes.current;
-      const lastClosed = [...routes].filter((route) => route.status === 'fechada').sort((a,b)=>String(b.end_time||b.updated_at||'').localeCompare(String(a.end_time||a.updated_at||'')))[0] || previous.find((route)=>route.status==='aberta');
-      void notifyShiftFinished(lastClosed?.motoboy_id, lastClosed?.motoboy_name, settings.notificationPreferences);
-    }
-    previousOpenRoutes.current = open.length;
-    previousRoutes.current = routes;
-  }, [hydrated, routes, settings.notificationPreferences]);
+  // Encerrar uma rota não encerra o expediente nem autoriza acerto.
 
   useEffect(() => {
     if (!hydrated) return;

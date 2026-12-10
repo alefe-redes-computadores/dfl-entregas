@@ -344,6 +344,7 @@ interface AppState {
   theme: 'dark' | 'light' | 'system';
   storeSettings: {
     isOpen: boolean;
+    settlementShift?: { date: string; openedAt: string; closedAt: string|null };
     openingTime: string; // Legado
     closingTime: string; // Legado
     activeDays: number[]; // Legado
@@ -640,38 +641,40 @@ export const useAppStore = create<AppState>()(
       setTheme: (theme) => set({ theme }),
 
       updateStoreSettings: async (settings) => {
+        const uid = get().user?.uid;
+        if (!uid) throw Error('Entre na conta antes de alterar a operação.');
         const currentSettings = get().storeSettings;
-        const newSettings = {
-          ...currentSettings,
-          ...settings,
-        };
-
-        // Optimistic UI: a Loja reage imediatamente.
-        set({ storeSettings: newSettings });
-
+        // O recibo do expediente pertence exclusivamente à transição confirmada.
+        const {isOpen,settlementShift: _ignoredShift,...patch} = settings;
+        const ref = doc(db, 'store', 'store_settings');
+        const hasTransition = typeof isOpen === 'boolean';
+        const newSettings = {...currentSettings,...patch};
+        if (!hasTransition) set({storeSettings:newSettings});
         try {
-          const safeData =
-            sanitizeForFirebase(newSettings);
-
-          await queueStoreSettingsWrite(safeData, (snapshot) => setDoc(
-            doc(db, 'store', 'store_settings'),
-            snapshot,
-            { merge: true },
-          ));
+          await queueStoreSettingsWrite(sanitizeForFirebase(patch), async snapshot => {
+            if (!syncOwnerStillCurrent(uid,get().user?.uid)) throw Error('A conta mudou. Reabra a operação.');
+            if (!hasTransition) {
+              await setDoc(ref,snapshot,{merge:true});
+              return;
+            }
+            const saved = await runTransaction(db, async tx => {
+              const remote = await tx.get(ref);
+              const previous = remote.data() as Partial<AppState['storeSettings']>|undefined;
+              const at = new Date().toISOString();
+              let shift = previous?.settlementShift;
+              if (isOpen && previous?.isOpen !== true) {
+                shift = {date:dateKey(new Date(at)),openedAt:at,closedAt:null};
+              } else if (!isOpen && previous?.isOpen === true && shift && !shift.closedAt) {
+                shift = {...shift,closedAt:at};
+              }
+              const confirmed = {...snapshot,isOpen,...(shift?{settlementShift:shift}:{})};
+              tx.set(ref,sanitizeForFirebase(confirmed),{merge:true});
+              return confirmed;
+            });
+            if (syncOwnerStillCurrent(uid,get().user?.uid)) set(state=>({storeSettings:{...state.storeSettings,...saved}}));
+          });
         } catch (error) {
-          console.error(
-            'Erro ao salvar configurações:',
-            error,
-          );
-
-          /*
-           * Rollback apenas se ninguém alterou as configurações depois.
-           * Evita uma gravação antiga apagar uma mudança mais recente.
-           */
-          if (get().storeSettings === newSettings) {
-            set({ storeSettings: currentSettings });
-          }
-
+          if (!hasTransition && get().storeSettings === newSettings && syncOwnerStillCurrent(uid,get().user?.uid)) set({storeSettings:currentSettings});
           throw error;
         }
       },

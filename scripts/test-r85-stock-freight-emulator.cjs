@@ -18,6 +18,19 @@ function load(source,bindings={},globals={}){
 const freight=load(fs.readFileSync('lib/operation/stock-freight.ts','utf8'),{'@/lib/operational-time':{dateKey}});
 const authority=load(fs.readFileSync('lib/motoboy-settlement-authority.ts','utf8'));
 const guards=load(fs.readFileSync('lib/operation/remoteOperationGuards.ts','utf8'),{'@/lib/integration/site-order':{isCancelledSiteDelivery:()=>false}});
+const path=require('node:path');
+const identityCache=new Map();
+function loadIdentity(file){
+ file=path.resolve(file);if(identityCache.has(file))return identityCache.get(file).exports;
+ const m={exports:{}};identityCache.set(file,m);
+ const js=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ new Function('require','module','exports',js)(id=>{
+   if(!id.startsWith('@/')&&!id.startsWith('.'))throw Error('unexpected identity import '+id);
+   const base=id.startsWith('@/')?path.resolve(id.slice(2)):path.resolve(path.dirname(file),id);
+   return loadIdentity(base+'.ts');
+ },m,m.exports);return m.exports;
+}
+const identity=loadIdentity('lib/customer-identity-360.ts');
 const store=fs.readFileSync('store/useAppStore.ts','utf8');
 const fragment=store.slice(store.indexOf('type FreightPendingIndex='),store.indexOf('const stockWriteConnectionError'));
 const closure=store.slice(store.indexOf('closeMotoboySettlement: async (expense, adjustmentIds) => {')+'closeMotoboySettlement: '.length,store.indexOf('\n\n      addOperationalExpense: async')).trim().replace(/,$/,'');
@@ -52,8 +65,8 @@ async function main(){
   const end=store.indexOf(endMarker,begin)+endMarker.length;
   assert(begin>=0&&end>begin,'critical delivery transaction extracted');
   const criticalSource=store.slice(begin,end);
-  const critical=load('export async function run(input){const {db,id,nextRouteId,routeChanged,isCompleting,isReopening,isReturning,deliveryToUpdate,pixRecord,linkedContactPatch,updatedCustomerData,customer,dataWithTimestamp,safeData,expectedUpdatedAt}=input;let criticalRemoteStartedAt=0,customerProjectionApplied=true;const conflictSnapshot={};'+criticalSource+';await commitCritical();return customerProjectionApplied;}',{},{
-    ...firestore,...guards,assertEntityRevision:guarded.assertEntityRevision,isDeliveryFulfillment:()=>true,isCancelledSiteDelivery:d=>d.site_order_status==='cancelado',sanitizeForFirebase,
+  const critical=load('export async function run(input){const {db,id,nextRouteId,routeChanged,isCompleting,isReopening,isReturning,deliveryToUpdate,pixRecord,linkedContactPatch,updatedCustomerData,customer,dataWithTimestamp,safeData,expectedUpdatedAt}=input;const customerLinkChanged=dataWithTimestamp.customer_id!==undefined&&dataWithTimestamp.customer_id!==deliveryToUpdate.customer_id;const nextDelivery={...deliveryToUpdate,...dataWithTimestamp};let criticalRemoteStartedAt=0,customerProjectionApplied=true;const conflictSnapshot={};'+criticalSource+';await commitCritical();return customerProjectionApplied;}',{},{
+    ...firestore,...guards,...identity,assertEntityRevision:guarded.assertEntityRevision,isDeliveryFulfillment:()=>true,isCancelledSiteDelivery:d=>d.site_order_status==='cancelado',sanitizeForFirebase,
     runTransaction:(database,fn)=>firestore.runTransaction(database,tx=>fn({get:ref=>tx.get(ref),set:(ref,data)=>tx.set(ref,sanitizeForFirebase(data)),update:(ref,data)=>tx.update(ref,sanitizeForFirebase(data))}))
   }).run;
   const routeId='gold-completion-route',customerId='gold-deleted-customer',deliveryId='gold-completion-order';
@@ -67,7 +80,7 @@ async function main(){
   assert.equal((await firestore.getDocFromServer(firestore.doc(db,'deliveries',deliveryId))).data().completed,true);
   assert.equal((await firestore.getDocFromServer(firestore.doc(db,'customers',customerId))).exists(),false,'do not recreate customer');
   await firestore.setDoc(firestore.doc(db,'deliveries',deliveryId),original);
-  await assert.rejects(()=>critical({...input,linkedContactPatch:{id:customerId,expected:{},next:{phone:'34999990000'}}}),/Contato atualizado/);
+  await assert.rejects(()=>critical({...input,linkedContactPatch:{id:customerId,expected:{},next:{phone:'34999990000'}}}),/Cadastro não está mais disponível/);
   assert.equal((await firestore.getDocFromServer(firestore.doc(db,'deliveries',deliveryId))).data().completed,false);
   await firestore.setDoc(firestore.doc(db,'customers',customerId),{id:customerId,name:'Cliente fictício',updated_at:now});
   await firestore.updateDoc(firestore.doc(db,'deliveries',deliveryId),{updated_at:guarded.nextEntityRevision(now)});
@@ -80,7 +93,15 @@ async function main(){
   await assertFails(critical({...input,db:outsider}));
   assert.equal(await critical(input),true,'existing customer summary still commits atomically');
   assert.equal((await firestore.getDocFromServer(firestore.doc(db,'customers',customerId))).data().orderCount,1);
-  console.log('GOLD completion: missing linked customer, strict contact patch, stale revision, closed route, owner permission and valid atomic customer summary passed.');
+  await firestore.setDoc(firestore.doc(db,'deliveries',deliveryId),original);
+  await firestore.setDoc(firestore.doc(db,'customers',customerId),{id:customerId,name:'Alias fictício',merged_into:'canonical',updated_at:now});
+  assert.equal(await critical(input),false,'derived metrics never update an alias');
+  assert.equal((await firestore.getDocFromServer(firestore.doc(db,'customers',customerId))).data().orderCount,undefined);
+  await firestore.setDoc(firestore.doc(db,'deliveries',deliveryId),original);
+  const newLink={customer_id:'missing-identity-fixture',updated_at:guarded.nextEntityRevision(now)};
+  await assert.rejects(()=>critical({...input,isCompleting:false,dataWithTimestamp:newLink,safeData:newLink}),/Cadastro não está mais disponível/);
+  assert.equal((await firestore.getDocFromServer(firestore.doc(db,'deliveries',deliveryId))).data().customer_id,customerId);
+  console.log('GOLD completion: missing linked customer, alias protection, invalid new link, strict contact patch, stale revision, closed route, owner permission and valid atomic customer summary passed.');
   // Explicit draft CAS is exercised using the very same real store transaction.
   const editId='gold-form-revision-order',formBase={id:editId,route_id:routeId,completed:false,source_system:'dfl_entregas',observation:'original'};
   const ref=firestore.doc(db,'deliveries',editId);

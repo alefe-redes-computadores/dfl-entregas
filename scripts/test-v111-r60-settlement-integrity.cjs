@@ -10,12 +10,13 @@ const belongs=(r,m)=>r.motoboy_id?r.motoboy_id===m.id:normalize(r.motoboy_name)=
 const dateKey=(r)=>r.operational_date||'2026-10-21';
 const groups=(ds)=>{const map=new Map();for(const item of ds){const key=item.address_string||item.id; if(!map.has(key))map.set(key,[]);map.get(key).push(item);}return [...map.values()];};
 function load(file,bindings){const code=fs.readFileSync(file,'utf8');const compiled=ts.transpileModule(code,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;const mod={exports:{}};const require=(name)=>{if(!Object.prototype.hasOwnProperty.call(bindings,name))throw Error('unknown import '+name);return bindings[name];};vm.runInNewContext(compiled,{module:mod,exports:mod.exports,require,Date,Intl,Number,Math,Set,Map,Array,String},{timeout:8000});return mod.exports;}
-const ready=load('lib/motoboy-settlement-tasks.ts',{
+const settlementTasks=load('lib/motoboy-settlement-tasks.ts',{
  '@/lib/motoboy-analytics':{operationalDateKey:()=> '2026-10-21',routeBelongsToMotoboy:belongs},
  '@/lib/operational-exclusions':{isInternalOperationalMotoboy:()=>false},
  '@/lib/operational-time':{routeOperationalDateKey:dateKey},
  '@/lib/route-closure-eligibility':{activeRouteDeliveries:active},
-}).buildPendingMotoboySettlements;
+});
+const ready=settlementTasks.buildPendingMotoboySettlements;
 const returnRules=load('lib/operation/return-to-store.ts',{});
 const analytics=load('lib/motoboy-analytics.ts',{
  '@/lib/route-cash-flow':{routeCashFlow:(deliveries)=>{const cashOrders=deliveries.filter(d=>d.payment_method==='dinheiro'&&!d.is_paid);const customerCharges=cashOrders.reduce((sum,d)=>sum+Math.max(0,Number(d.customer_charge??d.value)||0),0);const tenderedCash=cashOrders.reduce((sum,d)=>{const charge=Math.max(0,Number(d.customer_charge??d.value)||0);return sum+Math.max(charge,Number(d.change_for)||0)},0);return {cashOrders,customerCharges,tenderedCash}}},
@@ -33,6 +34,18 @@ same(pending([make('x','r1',{completed:false,source_system:'ifood',site_order_st
 same(pending([make('x','r1',{completed:false}),make('y','r1')]).length,0,'active incomplete blocks settlement');
 same(pending([make('x','r1')],[route('r1','m1','aberta')]).length,0,'open route blocks settlement');
 same(pending([make('x','r1')],[route('r1')],[{source_id:'motoboy:m1:2026-10-21'}]).length,0,'existing settlement does not prompt again');
+const reminders=(type,closedShiftDate,routes=[route('r1')],expenses=[],extra={})=>ready({
+ motoboys:[{...m,type,...extra}],routes,deliveries:[make('x','r1'),make('y','r2')],expenses,dateKey:'2026-10-21',reminder:{closedShiftDate}
+});
+same(reminders('fixo',undefined).length,0,'fixed driver no route closure reminder before shift closure');
+same(reminders('fixo','2026-10-21',[route('r1'),route('r2')])[0].routes,2,'fixed shift accumulates routes');
+same(reminders('fixo','2026-10-20').length,0,'wrong shift date does not trigger');
+same(reminders('avulso',undefined,[route('r1'),route('r2','m1','aberta')])[0].routes,1,'casual gets reminder for closed route');
+same(reminders(undefined,'2026-10-21').length,0,'missing modality cannot be inferred');
+same(reminders('fixo','2026-10-21',[route('r1',undefined)],[{source_id:'motoboy:m1:2026-10-21'}]).length,0,'already settled source suppressed');
+same(reminders('avulso',undefined,[{...route('r1'),motoboy_id:undefined,motoboy_name:'Teste'}]).length,0,'legacy name-only route never authorizes reminder');
+same(reminders('fixo','2026-10-21',[route('r1')],[],{payment_rule:undefined}).length,0,'missing compensation rule requires review');
+same(reminders('avulso',undefined,[route('r1')],[],{settlement_required:false}).length,0,'no-settlement policy preserved');
 const setData=(deliveries,routes=[route('r1')])=>analytics.getMotoboyDayData(m,'2026-10-21',routes,deliveries);
 const withCancel=[make('x','r1'),make('c','r1',{source_system:'dfl_site',site_order_status:'cancelado',value:150}),make('z','r1',{completed:false})];
 const got=setData(withCancel);same(got.orderCount,1,'canceled completed ignored for fee');same(got.physicalDeliveryCount,1,'canceled completed ignored for stop');same(got.fee.amount,8,'canceled completed ignored for daily fee');same(got.cashCollected,25,'canceled completed ignored for cash');same(got.cashInHand,30,'canceled completed ignored for cash tendered');

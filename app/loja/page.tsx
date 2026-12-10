@@ -233,7 +233,6 @@ export default function LojaPage() {
 
     try {
       await updateStoreSettings({
-        isOpen: isStoreOpen,
         storeAddress: storeAddress.trim(),
         storeLatitude: storePoint?.lat,
         storeLongitude: storePoint?.lng,
