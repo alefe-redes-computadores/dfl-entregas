@@ -14,8 +14,8 @@ ok(checklist.includes('useMemo('), 'cálculos do checklist memoizados');
 ok(checklist.includes('aria-busy={busy}'), 'estado ocupado acessível');
 ok(checklist.includes('LoaderCircle') && checklist.includes('animate-spin'), 'feedback visual imediato');
 ok(checklist.includes('busySeconds >= 4'), 'espera longa recebe explicação');
-ok(checklist.includes("document.body.style.overflow = 'hidden'"), 'fundo protegido durante o modal');
-ok(route.includes('await safeRouteHaptic();\n      await startRoute(route.id);') && route.includes('catch { /* feedback tátil é opcional */ }'), 'confirmação da saída tem feedback tátil imediato');
+ok(checklist.includes('useOperationalDialog(panelRef')&&fs.readFileSync('hooks/useOperationalDialog.ts','utf8').includes("document.body.style.overflow='hidden'"), 'fundo, foco e back protegidos pelo ciclo compartilhado');
+ok(route.includes('await safeRouteHaptic();\n      await startRoute(route.id,signature);') && route.includes('catch { /* feedback tátil é opcional */ }'), 'confirmação da saída tem feedback tátil imediato');
 if (errors) {
   console.error(`\nV19: ${errors} contrato(s) falharam.`);
   process.exit(1);

@@ -22,12 +22,12 @@ export function routeDepartureSignature(route: Route, deliveries: readonly Deliv
     d.order_updated_at, d.updated_at, d.is_urgent === true ? 'urgente' : '',
     d.source_system, d.site_order_status, d.scheduled_for, d.observation,
     d.origin, d.order_id, d.ifood_id, d.external_order_id, d.fulfillment_mode,
-    d.maps_link, d.stop_group_id, d.customer_name, d.confirmation_code, d.drinks,
+    d.maps_link, d.stop_group_id, d.customer_name,d.phone, d.confirmation_code, d.drinks,
     d.manual_order_items, d.value, d.customer_charge, d.is_paid, d.payment_method,
     d.payment_state, d.change_for,
     JSON.stringify((d.payment_splits || []).map(p => [p.method,p.amountCents,p.tenderedCents ?? null])),
   ].map(str)).map(row=>JSON.stringify(row)).sort();
-  const raw = JSON.stringify([route.id, route.motoboy_id || '', route.motoboy_name || '', rows]);
+  const raw = JSON.stringify([route.id, route.motoboy_id || '', route.motoboy_name || '',str(route.change_money), rows]);
   // Dois acumuladores independentes: checksum operacional, não prova de segurança.
   let a = 2166136261, b = 5381;
   for (let i = 0; i < raw.length; i++) {
@@ -47,4 +47,9 @@ export function isRouteDepartureReady(route: Route, deliveries: readonly Deliver
 export function routeDepartureNeedsReview(route: Route, deliveries: readonly Delivery[]): boolean {
   return Boolean(route.status === 'aberta' && !route.started_at && !route.departure_time &&
     route.departure_ready_at && !isRouteDepartureReady(route, deliveries));
+}
+
+export function departureTaskKeys(input:{orders:number;hasBeverages:boolean;hasCash:boolean;needsCard:boolean}):('packages'|'beverages'|'card'|'cash'|'instructions')[]{
+ if(input.orders<=0)return [];
+ return ['packages',...(input.hasBeverages?['beverages' as const]:[]),...(input.needsCard?['card' as const]:[]),...(input.hasCash?['cash' as const]:[]),'instructions'];
 }

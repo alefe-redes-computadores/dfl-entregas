@@ -5,7 +5,7 @@ import { create } from 'zustand';
 import { isFutureScheduledDelivery } from "@/lib/scheduled-delivery";
 import { toast } from '@/lib/operational-toast';
 import { persist } from 'zustand/middleware';
-import { collection, doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, writeBatch, deleteField, runTransaction, query, where } from 'firebase/firestore';
+import { collection, doc, setDoc, getDoc, getDocs, getDocsFromServer, updateDoc, deleteDoc, writeBatch, deleteField, runTransaction, query, where } from 'firebase/firestore';
 import { assertEntityRevision, guardedEntityUpdate, nextEntityRevision } from '@/lib/store/guardedEntityUpdate';
 import { createSerializedWriteQueue } from '@/lib/store/serializedWriteQueue';
 import { queueDeliveryDocuments } from '@/lib/store/atomicDeliveryWriteQueue';
@@ -388,8 +388,8 @@ interface AppState {
   addRoute: (route: Route) => Promise<void>;
   updateRoute: (routeId: string, data: Partial<Route>, expectedUpdatedAt?: string|null) => Promise<void>;
   /** Persistência transacional; nunca confirmar prontidão apenas no cache offline. */
-  setRouteDepartureReady: (routeId: string, ready: boolean) => Promise<void>;
-  startRoute: (routeId: string) => Promise<void>;
+  setRouteDepartureReady: (routeId: string, ready: boolean, expectedSignature?:string) => Promise<void>;
+  startRoute: (routeId: string, expectedSignature?:string) => Promise<void>;
   deleteRoute: (routeId: string) => Promise<void>;
   addDelivery: (delivery: Delivery) => Promise<void>;
   addDeliveries: (deliveries: Delivery[]) => Promise<void>;
@@ -1209,7 +1209,7 @@ export const useAppStore = create<AppState>()(
         }
       },
 
-      setRouteDepartureReady: async (routeId, ready) => {
+      setRouteDepartureReady: async (routeId, ready, expectedSignature) => {
         const current = get().routes.find(r => r.id === routeId);
         if (!current || isSyntheticOperationalRoute(routeId)) throw new Error('Rota operacional inexistente.');
         if (current.status !== 'aberta' || routeStartedAt(current)) {
@@ -1222,17 +1222,24 @@ export const useAppStore = create<AppState>()(
           throw new Error('A rota precisa ter entregas liberadas e confirmadas para sair.');
         }
         const signature = ready ? routeDepartureSignature(current, items) : null;
-        if (ready && !signature) throw new Error('Não foi possível validar as entregas desta rota.');
+        if (ready && (!signature||expectedSignature!==signature)) throw new Error('A conferência não corresponde aos pedidos atuais. Confira novamente.');
         const expectedUpdate = current.updated_at || null;
         const now = new Date().toISOString();
         const actorUid = get().user?.uid || null;
         const ref = doc(db, 'routes', routeId);
         // Firestore executa esta transação contra o servidor. Sem conexão,
         // NÃO aparece confirmação fictícia, evitando divergência PWA x APK.
-        const patch = await queueEntityWrite('routes', routeId, () => runTransaction(db, async tx => {
-          const snapshot = await tx.get(ref);
+        const patch = await queueEntityWrite('routes', routeId, async () => {
+          const memberRefs=ready?(await getDocsFromServer(query(collection(db,'deliveries'),where('route_id','==',routeId)))).docs.map(s=>s.ref):[];
+          if(memberRefs.length>250)throw Error('Rota extensa. Revise os pedidos antes de conferir.');
+          return runTransaction(db, async tx => {
+          const [snapshot,...remoteRows] = await Promise.all([tx.get(ref),...memberRefs.map(r=>tx.get(r))]);
           if (!snapshot.exists()) throw new Error('Rota removida no servidor. Atualize a tela.');
-          const remote = snapshot.data() as Route;
+          const remote = {...snapshot.data(),id:snapshot.id} as Route;
+          if(ready){
+            const remoteItems=remoteRows.filter(s=>s.exists()).map(s=>({...s.data(),id:s.id} as Delivery));
+            if(routeDepartureSignature(remote,remoteItems)!==signature)throw Error('Pedidos alterados em outro aparelho. Sincronize e confira a rota.');
+          }
           if (remote.status !== 'aberta' || routeStartedAt(remote)) {
             throw new Error('A rota já foi despachada ou encerrada em outro aparelho.');
           }
@@ -1251,11 +1258,12 @@ export const useAppStore = create<AppState>()(
           };
           tx.update(ref, sanitizeForFirebase(fields));
           return fields;
-        }));
-        set(state => ({ routes: state.routes.map(r => r.id === routeId ? { ...r, ...patch } : r) }));
+          });
+        });
+        if(syncOwnerStillCurrent(actorUid,get().user?.uid))set(state => ({ routes: state.routes.map(r => r.id === routeId && (r.updated_at||null)===expectedUpdate ? { ...r, ...patch } : r) }));
       },
 
-      startRoute: async (routeId) => {
+      startRoute: async (routeId, expectedSignature) => {
         const previousRoutes = get().routes;
         const current = previousRoutes.find((route) => route.id === routeId);
         if (!current) throw new Error('Rota não encontrada.');
@@ -1271,7 +1279,7 @@ export const useAppStore = create<AppState>()(
         }
         // Rotas antigas continuam podendo iniciar diretamente. Se uma rota
         // passou pela conferência R266, mudanças exigem reconferência antes da saída.
-        if (!routeStartedAt(current) && current.departure_ready_at &&
+        if (!routeStartedAt(current) && !expectedSignature && current.departure_ready_at &&
             !isRouteDepartureReady(current, routeDeliveries)) {
           throw new Error('A rota mudou após ser conferida. Marque pronta novamente antes de despachar.');
         }
@@ -1289,20 +1297,39 @@ export const useAppStore = create<AppState>()(
           return;
         }
 
+        const signature=routeDepartureSignature(current,routeDeliveries);
+        if(!signature||signature!==expectedSignature)throw Error('Confira os itens da rota antes de iniciar.');
         const now = new Date().toISOString();
         const actor = get().user;
+        if(!actor?.uid)throw Error('Faça login antes de iniciar a rota.');
         const startedByName = actor?.displayName?.trim() || actor?.email?.split('@')[0] || 'Usuário logado';
         const audit = {
           started_by_uid: actor?.uid || undefined,
           started_by_name: startedByName,
           started_by_email: actor?.email || undefined,
         };
-        const optimisticRoute: Route = { ...current, started_at: now, updated_at: now, ...audit };
-        set((state) => ({
-          routes: state.routes.map((r) => r.id === routeId ? optimisticRoute : r),
-        }));
         try {
-          await queueEntityWrite('routes', routeId, () => updateDoc(doc(db, 'routes', routeId), sanitizeForFirebase({ started_at: now, departure_time: now, updated_at: now, ...audit })));
+          const saved=await queueEntityWrite('routes',routeId,async()=>{
+            const ref=doc(db,'routes',routeId);
+            const memberRefs=(await getDocsFromServer(query(collection(db,'deliveries'),where('route_id','==',routeId)))).docs.map(s=>s.ref);
+            if(memberRefs.length>250)throw Error('Rota extensa. Revise os pedidos antes de iniciar.');
+            return runTransaction(db,async tx=>{
+              const [routeSnap,...rows]=await Promise.all([tx.get(ref),...memberRefs.map(r=>tx.get(r))]);
+              if(!routeSnap.exists())throw Error('Rota não encontrada no servidor.');
+              const remote={...routeSnap.data(),id:routeSnap.id} as Route;
+              if(remote.status!=='aberta'||routeStartedAt(remote))throw Error('A rota já foi iniciada ou encerrada em outro aparelho.');
+              assertEntityRevision(remote,current.updated_at??null);
+              const remoteItems=rows.filter(s=>s.exists()).map(s=>({...s.data(),id:s.id} as Delivery));
+              if(routeDepartureSignature(remote,remoteItems)!==signature||remoteItems.some(d=>!isCancelledSiteDelivery(d)&&(isSiteOrderAwaitingConfirmation(d)||isFutureScheduledDelivery(d))))throw Error('A rota mudou. Sincronize e confira os pedidos antes da saída.');
+              const fields={started_at:now,departure_time:now,updated_at:nextEntityRevision(remote.updated_at??null),...audit,
+                departure_ready_at:now,departure_ready_by_uid:actor.uid,departure_ready_signature:signature,departure_ready_count:routeDepartureActiveDeliveries(remote,remoteItems).length,
+                departure_ready_revision:(remote.departure_ready_revision||0)+1,departure_ready_revoked_at:null,departure_ready_last_confirmed_at:now};
+              tx.update(ref,sanitizeForFirebase(fields));
+              return {...remote,...fields};
+            });
+          });
+          if(!syncOwnerStillCurrent(actor.uid,get().user?.uid))return;
+          set(state=>({routes:state.routes.map(r=>r.id===routeId&&r.updated_at===current.updated_at?saved:r)}));
 
           /*
            * Fast lane reverso:
@@ -1339,7 +1366,7 @@ export const useAppStore = create<AppState>()(
           void notifyRouteStarted(routeId, current.name || 'Rota', current.motoboy_name || '', startedByName, stops, routeDeliveries.length, get().storeSettings.notificationPreferences);
           void scheduleRouteDurationReminder({ ...current, started_at: now, ...audit }, get().storeSettings.notificationPreferences,get().storeSettings);
         } catch (error) {
-          set((state) => ({ routes: rollbackUpdatedEntity(state.routes, current, optimisticRoute) }));
+          // No optimistic departure to roll back: the real start is only projected after ACK.
           console.error(error);
           throw error;
         }

@@ -6,7 +6,7 @@ const checks = [
  ['mensagem vazia não gera confirmação falsa',route.includes("if (!message?.trim()) throw new Error('Mensagem sem conteúdo')")],
  ['clipboard só confirma após writeText', /await navigator\.clipboard\.writeText\(message\);[\s\S]{0,550}toast\.success\(feedback\[0\]/.test(route)],
  ['falha de cópia apresenta erro',route.includes("toast.error('Não foi possível copiar.")],
- ['falha do feedback tátil não impede persistência', route.includes('catch { /* feedback tátil é opcional */ }') && route.includes('await safeRouteHaptic();\n      await startRoute(route.id)')],
+ ['falha do feedback tátil não impede persistência', route.includes('catch { /* feedback tátil é opcional */ }') && route.includes('await safeRouteHaptic();\n      await startRoute(route.id,signature)')],
  ['fechar rota mantém fila iFood',route.includes('ifoodPendingConfirmations') && route.includes("params.set('route', route.id)")],
  ['otimização e hotfix de paradas preservados',route.includes('pendingStopGroups } = useOptimizedDeliveries(')],
 ];

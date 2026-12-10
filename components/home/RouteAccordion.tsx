@@ -458,13 +458,13 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
     return candidates[0] || null;
   };
 
-  const confirmStartRoute = async () => {
+  const confirmStartRoute = async (signature:string) => {
     if (actionBusy) return;
     setActionBusy(true);
     const startedMs = Date.now();
     try {
       await safeRouteHaptic();
-      await startRoute(route.id);
+      await startRoute(route.id,signature);
       setDepartureChecklistOpen(false);
       await safeRouteHaptic(true);
       const latencyMs = Date.now() - startedMs;
@@ -508,12 +508,14 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
     }
   };
 
-  const handleDepartureReady = async (ready: boolean) => {
+  const handleDepartureReady = async (ready: boolean,signature?:string) => {
     if (actionBusy) return;
+    if(ready&&!signature){setDepartureChecklistOpen(true);return;}
     setActionBusy(true);
     try {
       if (!ready && !await confirmOperationalAction({title:'Voltar à montagem',description:'Desfazer a conferência da rota? A saída física não será registrada por esta ação.',confirmLabel:'Voltar à montagem',danger:true})) return;
-      await setRouteDepartureReady(route.id, ready);
+      await setRouteDepartureReady(route.id, ready,signature);
+      if(ready)setDepartureChecklistOpen(false);
       await safeRouteHaptic(true);
       toast.success(ready ? 'Rota pronta para sair.' : 'Rota voltou à montagem.');
     } catch (error) {
@@ -1288,7 +1290,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
                 <p className="text-[11px] text-zinc-400">{departureReady ? 'Conferida; falta despachar o motoboy.' : departureNeedsReview ? 'Os pedidos ou a sequência mudaram. Revise antes de sair.' : 'Confira os pedidos antes da saída. Esta conferência não marca pedidos prontos nem envia WhatsApp.'}</p>
                 <button type="button" disabled={actionBusy} onClick={() => void handleDepartureReady(!departureReady)}
                   className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-amber-500/25 bg-amber-500/10 text-xs font-black text-amber-100 disabled:opacity-40">
-                  <ClipboardCheck size={16}/> {departureReady ? 'Voltar à montagem' : departureNeedsReview ? 'Reconferir saída' : 'Conferir saída'}
+                  <ClipboardCheck size={16}/> {departureReady ? 'Voltar à montagem' : departureNeedsReview ? 'Reconferir saída' : 'Preparar saída sem iniciar'}
                 </button>
               </section>
             )}
@@ -1297,9 +1299,9 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
                 <button
                   onClick={handleStartRoute}
                   disabled={actionBusy}
-                  className="flex w-full items-center justify-center gap-2 rounded-[20px] border border-sky-500/20 bg-sky-500/10 py-3.5 text-sm font-bold text-sky-500 active:scale-95 disabled:opacity-50"
+                  className="flex w-full items-center justify-center gap-2 rounded-[20px] bg-emerald-500 py-3.5 text-sm font-black text-zinc-950 active:scale-95 disabled:opacity-50"
                 >
-                  <Timer size={18} /> Iniciar rota
+                  <Timer size={18} /> Conferir e iniciar rota
                 </button>
               ) : (
                 <button
@@ -1351,6 +1353,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
           busy={actionBusy}
           onClose={() => setDepartureChecklistOpen(false)}
           onConfirm={confirmStartRoute}
+          onPrepare={signature=>handleDepartureReady(true,signature)}
         />
       )}
 
