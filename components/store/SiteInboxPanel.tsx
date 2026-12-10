@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import { AlertCircle, CalendarClock, ChevronDown, CheckCircle2, Inbox, MapPin, Plus, Route as RouteIcon, ShieldCheck, ShoppingBag, X, History, Link2, ArrowUpRight } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { dateKey, routeOperationalDateKey } from '@/lib/operational-time';
+import {currentOpenShift} from '@/lib/operation/shift-context';
 import { siteInboxProjection, type SiteInboxState } from '@/lib/operation/siteInboxPolicy';
 import { searchSiteInboxRows, openRouteWorkload, siteAllocationPreflight } from '@/lib/operation/site-inbox-triage';
 import { acknowledgeSiteOrders } from '@/lib/site-order-inbox';
@@ -156,7 +157,8 @@ export function SiteInboxPanel({focusedId,openHistoryOnLoad=false}:{focusedId?:s
     finally{archiveLock.current=false;setArchiveBusy(false);}
   };
 
-  const today=dateKey(new Date());
+  const shiftSettings=useAppStore(s=>s.storeSettings);
+  const today=currentOpenShift(shiftSettings,new Date())?.date||dateKey(new Date());
   const availableRoutes=useMemo(()=>routes.filter(route =>
     route.status==='aberta' && !route.started_at && !route.end_time && routeOperationalDateKey(route)===today),[routes,today]);
   const activeMotoboys=useMemo(()=>motoboys.filter(item=>item.active),[motoboys]);

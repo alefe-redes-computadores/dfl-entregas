@@ -11,7 +11,7 @@ const requireFake=specifier=>{
  if(specifier==='@/lib/route-stops') return {deliveryStopKey:stopKey};
  if(specifier==='@/lib/integration/site-order') return {isCancelledSiteDelivery:d=>d.source_system==='dfl_site' && d.site_order_status==='cancelado',isSiteOrderAwaitingConfirmation:d=>d.source_system==='dfl_site'&&d.site_order_status==='pendente'};
  if(specifier==='@/lib/delivery-mode') return {getFulfillmentMode:d=>d.fulfillment_mode||'delivery'};
- if(specifier==='@/lib/operational-time') return {dateKey:s=>String(s).slice(0,10),deliveryDate:d=>d.created_at,routeDate:r=>r.operational_date};
+ if(specifier==='@/lib/operational-time') return {deliveryOperationalDateKey:d=>d.operational_shift_date||String(d.created_at).slice(0,10),routeOperationalDateKey:r=>r.operational_date};
  throw Error('Dependencia inesperada: '+specifier);
 };
 vm.runInNewContext(output,{module:result,exports:result.exports,require:requireFake,Date,Set,Error});
@@ -31,6 +31,10 @@ mustReject({members:[a,delivery('b',{fulfillment_mode:'pickup'})],allSource:[a,d
 mustReject({members:[a,delivery('b',{source_system:'dfl_site',site_order_status:'pendente'})],allSource:[a,delivery('b',{source_system:'dfl_site',site_order_status:'pendente'})]},'pedido sem aceite comercial bloqueado');
 mustReject({to:{...to,status:'fechada'}},'destino fechado bloqueado');
 mustReject({to:{...to,operational_date:'2026-11-09'}},'outra data bloqueada');
+const night=delivery('b',{created_at:'2026-11-09T01:00:00',operational_shift_date:'2026-11-08',operational_shift_opened_at:'2026-11-08T18:00:00'});
+api.assertRouteStopTransfer({...input,members:[a,night],allSource:[a,night]});
+ok(true,'virada de data com competência explícita preserva parada');
+mustReject({members:[a,{...night,operational_shift_date:undefined}],allSource:[a,{...night,operational_shift_date:undefined}]},'sem competência explícita não presume vínculo histórico');
 mustReject({from:{...from,status:'fechada'}},'origem encerrada bloqueada');
 mustReject({destinationId:'r1'},'mesma rota bloqueada');
 mustReject({selectedPatch:{route_id:'r2',completed:true}},'baixa durante transferência bloqueada');

@@ -41,6 +41,7 @@ import { isDeliveryFulfillment } from '@/lib/delivery-mode';
 import {
   dateKey,
   deliveryDate,
+  deliveryOperationalDateKey,
   isSyntheticOperationalRoute,
   routeDate,
   routeOperationalDateKey,
@@ -2368,7 +2369,7 @@ export const useAppStore = create<AppState>()(
           }
         } catch (error) {
           recordActionLatency('delivery_write', Date.now() - r227BatchStartedAt, 'failed', prepared.length);
-          set((state) => ({ deliveries: rollbackAddedEntities(state.deliveries, prepared), syncError: true }));
+          if(syncOwnerStillCurrent(batchActorUid,get().user?.uid))set((state) => ({ deliveries: rollbackAddedEntities(state.deliveries, prepared), syncError: true }));
           console.error('Erro ao adicionar pedidos em lote:', error);
           throw error;
         }
@@ -2391,6 +2392,8 @@ export const useAppStore = create<AppState>()(
           if ('newRoute' in target && (!chosenMotoboy || !target.newRoute.name.trim())) throw new Error('Informe o nome da rota e um motoboy ativo.');
           const now = new Date();
           const nowIso = now.toISOString();
+          const observedShift=currentOpenShift(initial.storeSettings,now);
+          const operationDay=observedShift?.date||dateKey(now);
           const routeId = 'newRoute' in target
             ? `site-route-${now.getTime()}-${Math.random().toString(36).slice(2, 11)}`
             : target.routeId;
@@ -2400,6 +2403,10 @@ export const useAppStore = create<AppState>()(
           const saved = await runTransaction(db, async (transaction) => {
             const deliverySnap = await transaction.get(deliveryRef);
             const routeSnap = await transaction.get(routeRef);
+            if(observedShift){
+              const settings=await transaction.get(doc(db,'store','store_settings'));
+              assertSameOpenShift(observedShift,settings.data()||{},now);
+            }
             if (!deliverySnap.exists()) throw new Error('Pedido não encontrado no Firestore. Sincronize a Caixa.');
             const remoteDelivery = { ...deliverySnap.data(), id: deliverySnap.id } as Delivery;
             let route: Route;
@@ -2408,7 +2415,7 @@ export const useAppStore = create<AppState>()(
               route = { id: routeId, name: target.newRoute.name.trim(), status: 'aberta',
                 motoboy_id: chosenMotoboy!.id, motoboy_name: chosenMotoboy!.name,
                 change_money: 0, drinks_summary: '', created_at: nowIso,
-                operational_date: dateKey(now), updated_at: nowIso };
+                operational_date: operationDay, updated_at: nowIso };
             } else {
               if (!routeSnap.exists()) throw new Error('A rota selecionada não existe mais.');
               route = { ...routeSnap.data(), id: routeSnap.id } as Route;
@@ -2426,7 +2433,7 @@ export const useAppStore = create<AppState>()(
             assertSiteRouteAllocation({
               ...remoteDelivery,
               address_string: target.operational?.address_string?.trim() || remoteDelivery.address_string,
-            }, route, now.getTime());
+            }, route, now.getTime(),operationDay);
             // Uma única transação conserva o ID, status e autoridade comercial.
             // Alterações operacionais explícitas não criam outro pedido.
             const draft = target.operational;
@@ -2631,11 +2638,11 @@ export const useAppStore = create<AppState>()(
             throw new Error('A rota de destino precisa estar aberta.');
           }
 
-          const deliveryKey = deliveryDate(deliveryToUpdate);
-          const targetRouteKey = routeDate(targetRoute);
+          const deliveryKey = deliveryOperationalDateKey(deliveryToUpdate);
+          const targetRouteKey = routeOperationalDateKey(targetRoute);
           if (
             !targetRouteKey ||
-            (!isAwaitingRedelivery(deliveryToUpdate) && (!deliveryKey || dateKey(deliveryKey) !== dateKey(targetRouteKey)))
+            (!isAwaitingRedelivery(deliveryToUpdate) && (!deliveryKey || deliveryKey !== targetRouteKey))
           ) {
             throw new Error(
               'A rota de destino precisa ser do mesmo dia operacional da entrega.',

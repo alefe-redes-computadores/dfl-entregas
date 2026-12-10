@@ -237,3 +237,18 @@ assert.throws(()=>assertSameOpenShift(opening.settlementShift,closed,overnightNo
 assertSameOpenShift(opening.settlementShift,opening,overnightNow);
 const routeStore=fs.readFileSync('store/useAppStore.ts','utf8');
 assert(routeStore.includes('route.operational_date || routeShift?.date')&&routeStore.includes('assertSameOpenShift(routeShift,settings.data()||{},new Date(now))'));
+
+const stamped={...pickup,operational_shift_date:'2026-12-10',operational_shift_opened_at:opening.settlementShift.openedAt};
+assert.equal(contextual.orderOperationalDate(stamped,idx),'2026-12-10');
+assert.equal(contextual.orderOperationalDate({...stamped,source_system:'dfl_site'},idx),'2026-12-11');
+assert.equal(contextual.orderOperationalDate({...stamped,operational_shift_date:'2026-12-09'},idx),'2026-12-11');
+const afterMidnight=order('overnight-99','500002',3,{created_at:'2026-12-11T03:30:00Z',operational_shift_date:'2026-12-10',operational_shift_opened_at:opening.settlementShift.openedAt});
+assert.equal(suggest([c,afterMidnight],'2026-12-10'),'500003');
+assert.equal(suggest([afterMidnight],'2026-12-11'),null);
+const importIdentity=load('lib/operation/delivery-import-identity.ts');
+assert(importIdentity.deliveryImportDocumentId(afterMidnight).endsWith('-2026-12-11'),'commercial identity retains creation date');
+const sitePolicy=load('lib/operation/siteInboxPolicy.ts');
+const syntheticReady={id:'site-night',source_system:'dfl_site',site_order_status:'pronto',fulfillment_mode:'delivery',route_id:'',address_string:'Rua sintética, 1'};
+const nightRoute={id:'r-night',status:'aberta',operational_date:'2026-12-10'};
+sitePolicy.assertSiteRouteAllocation(syntheticReady,nightRoute,overnightNow.getTime(),'2026-12-10');
+assert.throws(()=>sitePolicy.assertSiteRouteAllocation(syntheticReady,nightRoute,overnightNow.getTime()),/operação/);
