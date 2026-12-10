@@ -584,7 +584,7 @@ export default function HomePage() {
       )}
 
 
-      <StockPickupRoutes rows={pickupRows}/>
+      <StockPickupRoutes rows={pickupRows} scope={homeVisualScope}/>
       {openRoutes.length > 0 && (
         <section className="flex flex-col gap-3">
           <div className="flex items-end justify-between gap-3 px-1">

@@ -33,7 +33,7 @@ export function withOperationalReturnTo(href: string, origin: string): string {
   if (!target || !source) return href;
   const url = new URL(target, 'https://dfl.invalid');
   const from = new URL(source, 'https://dfl.invalid');
-  const keep = new Set(['id', 'date', 'customer', 'allDates', 'customerMetrics', 'status', 'payment', 'aba', 'tab', 'cliente', 'returnTo']);
+  const keep = new Set(['id', 'date', 'customer', 'allDates', 'customerMetrics', 'status', 'payment', 'aba', 'tab', 'cliente', 'collection', 'returnTo']);
   const clean = new URLSearchParams();
   from.searchParams.forEach((value, key) => {
     if (keep.has(key) && (key !== 'returnTo' || safeInternalPath(value))) clean.set(key, value);
@@ -115,7 +115,7 @@ export function nativeBackTarget(pathname: string, search = ''): string | null {
     return id ? `/motoboys/details?id=${encodeURIComponent(id)}` : '/motoboys';
   }
 
-  if (path === '/abastecimentos/editar') {
+  if (path === '/abastecimentos/editar' || path === '/abastecimentos/coleta') {
     const id = params.get('id');
     return id
       ? `/abastecimentos/detalhes?id=${encodeURIComponent(id)}`

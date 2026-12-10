@@ -5,6 +5,7 @@ import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AlertTriangle, Undo2 } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
+import { operationalBackTarget } from '@/lib/native/navigation';
 import { PageHeader } from '@/components/layout/PageHeader';
 import {
   StockSupplyForm,
@@ -103,9 +104,7 @@ function Content() {
       if(useAppStore.getState().user?.uid!==uid)return;
       void feedbackSuccess();
 
-      router.replace(
-        `/abastecimentos/detalhes?id=${supply.id}`,
-      );
+      router.replace(operationalBackTarget(window.location.pathname,window.location.search)||`/abastecimentos/detalhes?id=${encodeURIComponent(supply.id)}`);
 
       toast.success('Compra sincronizada.', {
         id: 'purchase-save',

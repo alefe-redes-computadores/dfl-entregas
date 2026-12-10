@@ -48,10 +48,10 @@ export function stockPurchaseAccountingTotal(supply:StockSupply){
 }
 export function pickupRouteProjection(supply:StockSupply){
   if(supply.freight_kind!=='motoboy'||!supply.freight_motoboy_id)return null;
-  return {id:`rota-0:${supply.id}`,supplyId:supply.id,label:'Rota 0 · Coleta',supplierId:supply.supplier_id,supplier:supply.supplier||'Fornecedor',motoboyId:supply.freight_motoboy_id,motoboyName:supply.freight_motoboy_name||'Motoboy',amount:cents(supply.transport_amount)/100,date:dateKey(supply.occurred_at),status:supply.status,received:freightReceived(supply),posted:Boolean(supply.freight_posted_at),paymentState:supply.collection_payment_state||'unknown',paymentAmount:supply.collection_payment_amount||0};
+  return {id:`rota-0:${supply.id}`,supplyId:supply.id,label:'Rota 0 · Coleta',supplierId:supply.supplier_id,supplier:supply.supplier||'Fornecedor',motoboyId:supply.freight_motoboy_id,motoboyName:supply.freight_motoboy_name||'Motoboy',amount:cents(supply.transport_amount)/100,date:dateKey(supply.occurred_at),status:supply.status,received:freightReceived(supply),posted:Boolean(supply.freight_posted_at),integrated:Boolean(supply.stock_integrated_at&&!supply.stock_reversed_at),reversed:Boolean(supply.stock_reversed_at),paymentState:supply.collection_payment_state||'unknown',paymentAmount:supply.collection_payment_amount||0};
 }
 /** Manual dispatch only. Never imply a customer order, payment or message delivery. */
-export function pickupDispatchMessage(row:NonNullable<ReturnType<typeof pickupRouteProjection>>, location:{address?:string;mapsUrl?:string|null;includeFee?:boolean;driverType?:Motoboy['type'];storeAddress?:string}){
+export function pickupDispatchMessage(row:NonNullable<ReturnType<typeof pickupRouteProjection>>, location:{address?:string;mapsUrl?:string|null;includeFee?:boolean;driverType?:Motoboy['type'];storeAddress?:string;observation?:string;items?:{name:string;quantity:number;unit:string}[]}){
   const date=row.date.split('-').reverse().join('/');
   const lines=['*DFL · ORDEM DE COLETA / ROTA 0*','',`*Fornecedor:* ${row.supplier}`,`*Motoboy:* ${row.motoboyName}`,`*Data:* ${date}`];
   if(location.driverType==='fixo'&&location.includeFee===false)lines.push('Taxa disponível no detalhamento do acerto.');
@@ -62,6 +62,9 @@ export function pickupDispatchMessage(row:NonNullable<ReturnType<typeof pickupRo
   if(location.address?.trim())lines.push(`*Destino:* ${location.address.trim()}`);
   else lines.push('Destino a confirmar com a loja.');
   if(location.mapsUrl)lines.push('', '*Mapa (confira o destino):*',location.mapsUrl);
+  const items=location.items?.filter(item=>item.name.trim()&&Number.isFinite(item.quantity)&&item.quantity>0);
+  if(items?.length)lines.push('','*Itens para retirada:*',...items.map(item=>'- '+item.quantity.toLocaleString('pt-BR')+' '+item.unit+' · '+item.name.trim()));
+  if(location.observation?.trim())lines.push('','*Instruções conferidas:*',location.observation.trim());
   lines.push('', 'Retirar a compra no fornecedor e levar à Da Família Lanches. Avise a loja ao retornar.');
   if(location.driverType==='avulso'&&location.storeAddress?.trim())lines.push('*Destino da entrega:* '+location.storeAddress.trim());
   return lines.join('\n');
@@ -102,4 +105,14 @@ export function planLinkedUberCorrection(supply:StockSupply,expense:OperationalE
 }
 export function assertFreightIncluded(ids:readonly string[],included:ReadonlySet<string>){
   if(ids.some(id=>!included.has(id)))throw Error('Uma coleta foi lançada no acerto. Atualize antes de fechar.');
+}
+
+/** A copy of a completed collection is evidence, never a fresh dispatch instruction.
+ * Do not include settlement values, payment instructions or internal observations. */
+export function pickupHistoryMessage(row:NonNullable<ReturnType<typeof pickupRouteProjection>>,location:{address?:string;mapsUrl?:string|null}){
+ if(!row.received)throw Error('O recebimento ainda não foi registrado.');
+ const lines=['*DFL · REGISTRO DE COLETA / ROTA 0*','Recebimento registrado · não é uma nova ordem de coleta.', '', '*Fornecedor:* '+row.supplier,'*Motoboy:* '+row.motoboyName,'*Data:* '+row.date.split('-').reverse().join('/')];
+ if(location.address?.trim())lines.push('*Endereço atual do fornecedor:* '+location.address.trim());
+ if(location.mapsUrl)lines.push('*Mapa de referência:* '+location.mapsUrl);
+ return lines.join('\n');
 }

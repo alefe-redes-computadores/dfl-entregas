@@ -1729,14 +1729,16 @@ export const useAppStore = create<AppState>()(
           const adjustment=adjustmentSnap.exists()?{...adjustmentSnap.data(),id:adjustmentSnap.id} as MotoboyAdjustment:undefined;
           if(current.freight_posted_at&&(!adjustment||adjustment.stock_supply_id!==id||adjustment.motoboy_id!==current.freight_motoboy_id||adjustment.status!=='pending'||current.freight_posting_id!==adjustment.id||Math.round(adjustment.amount*100)!==Math.round(Number(current.transport_amount||0)*100)))throw Error('Lançamento financeiro já fechado ou divergente.');
           if(!current.freight_posted_at&&adjustment)throw Error('Frete possui lançamento inesperado. Confira o acerto.');
-          const now=new Date().toISOString(),previousFee=Math.round(Number(current.transport_amount||0)*100)/100,nextFee=input.remove?0:Math.round(input.amount*100)/100;
+          const now=nextEntityRevision(current.updated_at??null),previousFee=Math.round(Number(current.transport_amount||0)*100)/100,nextFee=input.remove?0:Math.round(input.amount*100)/100;
           const history=current.collection_corrections||[];if(!Array.isArray(history)||history.length>=100)throw Error('Histórico requer revisão.');
           const supply:StockSupply={...current,transport_amount:nextFee,total_amount:Math.round((current.products_amount+(current.other_costs||0)+nextFee)*100)/100,collection_payment_state:input.remove?'unknown':input.paymentState,collection_payment_amount:input.remove||input.paymentState!=='pay_on_pickup'?0:Math.round(input.paymentAmount*100)/100,collection_corrections:[...history,{at:now,actor_uid:user.uid,reason,previous_fee:previousFee,next_fee:nextFee,...(input.remove?{removed:true}:{})}],updated_at:now};
+          if(!syncOwnerStillCurrent(user.uid,get().user?.uid))throw Error('A conta mudou. Reabra a coleta.');
           if(input.remove){supply.freight_kind='legacy';delete supply.freight_motoboy_id;delete supply.freight_motoboy_name;delete supply.freight_posted_at;delete supply.freight_posting_id;delete supply.freight_operational_date;const index=freightPendingIndex(driver.data().freight_pending_by_date);releaseFreightReservation(index,date,freightPostingId(id));tx.update(driverRef,{freight_pending_by_date:index,updated_at:now});if(adjustment)tx.delete(adjustmentRef);}
           else if(adjustment&&nextFee!==previousFee)tx.update(adjustmentRef,{amount:nextFee,updated_at:now});
           tx.set(ref,sanitizeForFirebase(supply));
           return {supply,adjustment:adjustment&&!input.remove?{...adjustment,amount:nextFee,updated_at:nextFee!==previousFee?now:adjustment.updated_at}:undefined,removedAdjustment:input.remove?adjustment?.id:undefined};
         });
+        if(!syncOwnerStillCurrent(user.uid,get().user?.uid))return;
         set(state=>({stockSupplies:state.stockSupplies.map(x=>x.id===id?result.supply:x),motoboyAdjustments:result.removedAdjustment?state.motoboyAdjustments.filter(x=>x.id!==result.removedAdjustment):result.adjustment?state.motoboyAdjustments.map(x=>x.id===result.adjustment!.id?result.adjustment!:x):state.motoboyAdjustments}));
       },
 

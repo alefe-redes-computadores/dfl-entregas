@@ -798,25 +798,56 @@ try{
   await page.waitForURL(u=>u.pathname==='/motoboys/acerto'&&u.searchParams.get('id')==='fixture-collector');
   await page.getByText('Coletas pendentes · 1',{exact:true}).waitFor();
   await page.screenshot({path:path.join(artifacts,'collection-settlement-guard-'+width+'.png'),fullPage:true});
-  // Collection-only Home: no false commercial empty state, one manual dispatch action,
-  // completed collections collapsed and no second financial write.
+  // Collection-only Home: state tabs, distinct actions and read-only sharing.
   await page.evaluate(()=>{sessionStorage.removeItem('r85:collection-fixture');sessionStorage.setItem('r85:collection-home','1');});
   await page.goto(base+'/',{waitUntil:'domcontentloaded',timeout:120000});
   const collectionRegion=page.getByRole('region',{name:'Rotas de coleta'});
   await collectionRegion.getByRole('button',{name:'Enviar ao motoboy',exact:true}).waitFor();
   assert.equal(await page.getByText('Sem movimento neste período',{exact:true}).count(),0);
-  assert.equal(await collectionRegion.getByText('Coleta concluída teste',{exact:true}).isVisible(),false);
-  await collectionRegion.locator('summary').click();
+  assert.equal(await collectionRegion.getByText('Coleta concluída teste',{exact:true}).count(),0);
+  await collectionRegion.getByRole('button',{name:'Recebidas · 1',exact:true}).click();
   await collectionRegion.getByText('Coleta concluída teste',{exact:true}).waitFor();
-  assert.equal(await collectionRegion.getByRole('button',{name:'Enviar ao motoboy',exact:true}).count(),1);
-  await collectionRegion.locator('summary').click();
+  assert.equal(await collectionRegion.getByRole('button',{name:'Enviar ao motoboy',exact:true}).count(),0);
+  assert.equal(await collectionRegion.getByRole('button',{name:'Conferir recebimento',exact:true}).count(),0);
+  await collectionRegion.getByRole('button',{name:'Corrigir coleta',exact:true}).waitFor();
+  await collectionRegion.getByRole('button',{name:'Copiar registro',exact:true}).waitFor();
+  await page.screenshot({path:path.join(artifacts,'collection-received-'+width+'.png'),fullPage:true});
+  await collectionRegion.getByRole('button',{name:'Pendentes · 1',exact:true}).click();
+  await collectionRegion.getByRole('button',{name:'Editar coleta',exact:true}).waitFor();
   await page.evaluate(()=>{Object.defineProperty(navigator,'share',{configurable:true,value:async data=>{window.__r85CollectionShare=data.text;}});});
   await collectionRegion.getByRole('button',{name:'Enviar ao motoboy',exact:true}).click();
   await page.getByRole('dialog').getByRole('button',{name:'Compartilhar',exact:true}).click();
   await page.waitForFunction(()=>typeof window.__r85CollectionShare==='string');
   const order=await page.evaluate(()=>window.__r85CollectionShare);
   assert.match(order,/ORDEM DE COLETA/);assert.match(order,/Padaria Laboratório/);assert.match(order,/7,00/);assert.match(order,/-18\.123/);
+  await page.evaluate(()=>{Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.__r85CollectionCopy=text;}}});});
+  await collectionRegion.getByRole('button',{name:'Copiar rota',exact:true}).click();
+  await page.getByRole('dialog',{name:'Compartilhar coleta'}).getByRole('button',{name:'Copiar coleta',exact:true}).click();
+  await page.waitForFunction(()=>typeof window.__r85CollectionCopy==='string');
+  assert.match(await page.evaluate(()=>window.__r85CollectionCopy),/Padaria Laboratório/);
   await page.screenshot({path:path.join(artifacts,'experience-collection-'+width+'.png'),fullPage:true});
+  await collectionRegion.getByRole('button',{name:'Abrir coleta Padaria Laboratório',exact:true}).click();
+  await page.waitForURL(u=>u.pathname==='/abastecimentos/detalhes'&&u.searchParams.get('id')==='home-collection');
+  await page.getByRole('heading',{name:'Detalhes da coleta',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Voltar',exact:true}).click();
+  await page.waitForURL(u=>u.pathname==='/');
+  await collectionRegion.getByRole('button',{name:'Editar coleta',exact:true}).click();
+  await page.waitForURL(u=>u.pathname==='/abastecimentos/coleta'&&u.searchParams.get('id')==='home-collection');
+  await page.getByRole('heading',{name:'Editar coleta',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Voltar',exact:true}).click();
+  await page.waitForURL(u=>u.pathname==='/');
+  await collectionRegion.getByRole('button',{name:'Conferir recebimento',exact:true}).click();
+  const receiptCollection=page.getByRole('dialog',{name:'Conferir recebimento da coleta'});
+  await receiptCollection.waitFor();
+  const confirmCollection=receiptCollection.getByRole('button',{name:'Confirmar recebimento da coleta',exact:true});
+  assert(await confirmCollection.isDisabled(),'requires physical acknowledgment');
+  await receiptCollection.getByRole('checkbox').check();
+  assert(await confirmCollection.isEnabled(),'fee-only collection explicitly reviewed; no stock write');
+  await page.screenshot({path:path.join(artifacts,'collection-receipt-'+width+'.png')});
+  await receiptCollection.getByRole('button',{name:'Voltar à coleta',exact:true}).click();
+  await page.getByRole('button',{name:'Voltar',exact:true}).click();
+  await page.waitForURL(u=>u.pathname==='/');
+  await collectionRegion.getByRole('button',{name:'Conferir recebimento',exact:true}).waitFor();
   await page.evaluate(()=>sessionStorage.removeItem('r85:collection-home'));
   // P0: reproduce empty route -> first delivery in mounted Home, then use
   // trusted CDP touch gestures (not programmatic window.scrollTo).
