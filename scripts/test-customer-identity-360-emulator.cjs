@@ -35,6 +35,11 @@ const order=(id,c,over={})=>({id,customer_id:c,customer_name:'Pessoa Teste',orig
  const source='identity360-source',target='identity360-target',other='identity360-other',active='identity360-active',external='identity360-external',conflict='identity360-conflict';
  const ref=id=>db.collection('customers').doc(id),dref=id=>db.collection('deliveries').doc(id);
  await Promise.all([ref(source).set(customer(source,{name:'Pessoa Teste (2)',observation:'Nota original'})),ref(target).set(customer(target)),ref(other).set(customer(other,{phone:'34977776666'})),ref(active).set(customer(active)),ref(external).set(customer(external)),ref(conflict).set(customer(conflict)),dref('identity360-order').set(order('identity360-order',source)),dref('identity360-pending').set(order('identity360-pending',active,{completed:false})),dref('identity360-conflict-order').set(order('identity360-conflict-order',conflict)),db.collection('integration_external_identities').doc('identity360-external-link').set({local_entity_type:'customer',local_entity_id:external})]);
+ await ref('identity360-place-source').set(customer('identity360-place-source'));
+ await ref('identity360-place-target').set(customer('identity360-place-target'));
+ await db.collection('customer_place_destinations').doc('identity360-protected-place').set({customer_id:'identity360-place-source',place_id:'fixture-place'});
+ await assert.rejects(()=>mergeCustomerIdentity(db,'fixture-owner','identity360-place-source','identity360-place-target',true),/vínculos de local/);
+ assert.equal((await ref('identity360-place-source').get()).data().merged_into,undefined);
  await assert.rejects(()=>mergeCustomerIdentity(db,'fixture-owner',other,target,true),/evidência/);
  await assert.rejects(()=>mergeCustomerIdentity(db,'fixture-owner',active,target,true),/pedidos ativos/);
  await assert.rejects(()=>mergeCustomerIdentity(db,'fixture-owner',external,target,true),/vínculos externos/);

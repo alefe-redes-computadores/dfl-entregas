@@ -31,6 +31,31 @@ const patch=(p,s)=>fs.writeFileSync(path.join(app,p),s);
 }
 `+src.slice(b));
 }
+// CI03 fixture only at the transport boundary; the real Firestore tests certify writes.
+patch('lib/customer-places-client.ts',`'use client';
+import type {CustomerPlace,PlaceDetails,PlaceDestinationLink,PlaceOrderLink} from '@/lib/customer-places';
+import {placeUnit,destinationDocumentId,orderDocumentId,placeDocumentId} from '@/lib/customer-places';
+import {useAppStore} from '@/store/useAppStore';
+const id='place-'+ 'a'.repeat(64);
+const snapshot=():PlaceDetails=>{
+ const saved=sessionStorage.getItem('r85:places-data');if(saved)return JSON.parse(saved);
+ const now=new Date().toISOString(),p:CustomerPlace={id,name:'Residencial Laboratório',street:'Rua Laboratório',number:'1',neighborhood:'Bairro Teste',city:'Cidade Teste',uf:'MG',postal_code:'',maps_link:'https://www.google.com/maps?q=-18.123,-46.123',access_reference:'Entrada pela portaria principal.',aliases:['Residencial anterior'],units:[{id:'unit-a',kind:'apartamento',tower:'Torre A',number:'202'},{id:'unit-b',kind:'apartamento',tower:'Torre B',number:'202'}],created_at:now,updated_at:now};
+ return {place:p,destinations:[{id:'destination-fixture-a',place_id:id,unit_id:'unit-a',customer_id:'fixture-customer',address_id:'addr-primary',address_snapshot:'Rua Laboratório, 1',created_at:now,updated_at:now,history:[]},{id:'destination-fixture-b',place_id:id,unit_id:'unit-b',customer_id:'fixture-homonym',address_id:'addr-primary',address_snapshot:'Rua Laboratório, 1',created_at:now,updated_at:now,history:[]}],orders:[]};
+};
+const save=(v:PlaceDetails)=>sessionStorage.setItem('r85:places-data',JSON.stringify(v));
+export function ownerPlaceRepository(uid:string){
+ const assertOwner=()=>{if(useAppStore.getState().user?.uid!==uid)throw Error('Conta mudou');};
+ return {
+  async list(){assertOwner();return [snapshot().place];},
+  async details(placeId:string){assertOwner();const d=snapshot();if(d.place.id!==placeId)throw Error('Local não encontrado.');return d;},
+  async create(fields:any){assertOwner();const now=new Date().toISOString(),place={...fields,id:await placeDocumentId(fields),aliases:[],units:[],created_at:now,updated_at:now};save({place,destinations:[],orders:[]});return {place,existing:false};},
+  async revise(placeId:string,expected:string,fields:any){assertOwner();const d=snapshot();if(d.place.id!==placeId||d.place.updated_at!==expected)throw Error('Revisão divergente');d.place={...d.place,...fields,aliases:[...d.place.aliases,d.place.name],updated_at:new Date(Date.now()+1000).toISOString()};save(d);return d.place;},
+  async binding(customerId:string,addressId:string){assertOwner();return snapshot().destinations.find(l=>l.customer_id===customerId&&l.address_id===addressId)||null;},
+  async bind(input:any){assertOwner();const d=snapshot(),now=new Date().toISOString(),u=input.unit?await placeUnit(input.placeId,input.unit):null;if(u&&!d.place.units.some(v=>v.id===u.id))d.place.units.push(u);const link:PlaceDestinationLink={id:await destinationDocumentId(input.customerId,input.addressId),place_id:input.placeId,unit_id:u?.id||'',customer_id:input.customerId,address_id:input.addressId,address_snapshot:input.addressSnapshot,created_at:now,updated_at:now,history:[]};d.destinations=[...d.destinations.filter(v=>!(v.customer_id===input.customerId&&v.address_id===input.addressId)),link];save(d);return link;},
+  async linkOrder(placeId:string,bindingId:string,deliveryId:string){assertOwner();const d=snapshot(),b=d.destinations.find(v=>v.id===bindingId)!;const link:PlaceOrderLink={id:await orderDocumentId(deliveryId),place_id:placeId,unit_id:b.unit_id,customer_id:b.customer_id,address_id:b.address_id,address_snapshot:b.address_snapshot,delivery_id:deliveryId,created_at:new Date().toISOString()};d.orders=[...d.orders,link];save(d);return link;}
+ };
+}
+`);
 patch('components/auth/AuthGuard.tsx',`'use client';
 import {useEffect,useState} from 'react';
 import {useAppStore} from '@/store/useAppStore';
@@ -1092,6 +1117,34 @@ try{
     await customerPage.getByRole('region',{name:'Destinos cadastrados'}).waitFor();
     assert.equal(await customerPage.getByPlaceholder('Nome, qualquer telefone, rua, número ou bairro').inputValue(),'Cliente Laboratório','search restored after destination detail');
     assert(await customerPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'customer destinations have no horizontal overflow');
+    await search.fill('Residencial anterior');
+    const placeDirectory=customerPage.getByRole('region',{name:'Locais cadastrados'});
+    await placeDirectory.getByRole('button',{name:/Residencial Laboratório/}).click();
+    await customerPage.waitForURL(u=>u.pathname==='/clientes/local'&&u.searchParams.has('id'));
+    await customerPage.getByRole('heading',{name:'Detalhes do local',exact:true}).waitFor();
+    await customerPage.getByRole('heading',{name:'Residencial Laboratório',exact:true}).waitFor();
+    await customerPage.getByText('Torre A · Apartamento 202',{exact:true}).waitFor();
+    await customerPage.getByText('Torre B · Apartamento 202',{exact:true}).waitFor();
+    assert.equal(await customerPage.getByRole('button',{name:'Cliente Laboratório',exact:true}).count(),2,'shared place retains both homonyms and independent units');
+    assert(await customerPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'place detail has no horizontal overflow');
+    await customerPage.screenshot({path:path.join(artifacts,'ci03-place-'+width+'.png'),fullPage:true});
+    await customerPage.getByRole('button',{name:'Vincular pedido',exact:true}).click();
+    const placeOrders=customerPage.getByRole('dialog',{name:'Vincular pedido ao local'});
+    await placeOrders.waitFor();
+    assert(await placeOrders.getByRole('button',{name:'Confirmar vínculo do pedido selecionado'}).isDisabled());
+    await placeOrders.getByRole('button',{name:/Pedido #fixture-stop/}).click();
+    await placeOrders.getByRole('button',{name:'Confirmar vínculo do pedido selecionado'}).click();
+    await customerPage.getByRole('button',{name:'Abrir pedido',exact:true}).waitFor();
+    await customerPage.getByRole('button',{name:'Editar local',exact:true}).click();
+    const placeEdit=customerPage.getByRole('dialog',{name:'Editar local'});
+    await placeEdit.getByLabel('Nome do local',{exact:true}).fill('Residencial Revisado');
+    assert(await placeEdit.getByLabel('Número',{exact:true}).isDisabled(),'rename cannot change physical identity');
+    await placeEdit.getByRole('button',{name:'Salvar alterações',exact:true}).click();
+    await customerPage.getByRole('heading',{name:'Residencial Revisado',exact:true}).waitFor();
+    await customerPage.getByRole('button',{name:'Abrir pedido',exact:true}).waitFor();
+    await customerPage.getByRole('button',{name:'Voltar',exact:true}).click();
+    await customerPage.waitForURL(u=>u.pathname==='/clientes');
+    assert.equal(await customerPage.getByPlaceholder('Nome, qualquer telefone, rua, número ou bairro').inputValue(),'Residencial anterior','place navigation preserves customer search');
   }finally{await customerPage.close();}
   // Physical B721 finding: low stock belongs to the bell even when Home is empty.
   const emptyHomePage=await ctx.newPage();
