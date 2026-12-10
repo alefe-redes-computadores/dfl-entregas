@@ -11,7 +11,7 @@ import {deliveryChannel} from '@/lib/delivery-presentation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { datedOperationKey, datedOperationHref } from '@/lib/operation/dated-operation-navigation';
+import { datedOperationKey, datedOperationHref, validDatedOperationKey } from '@/lib/operation/dated-operation-navigation';
 import {
   AlertTriangle,
   Bike,
@@ -141,6 +141,7 @@ export default function DeliveriesPage() {
   const origin=filterValue(ORIGIN_FILTERS,searchParams.get('origin'));
   const fulfillment=filterValue(MODE_FILTERS,searchParams.get('fulfillment'));
   const commitFilters=(next:{status:StatusFilter;origin:OriginFilter;fulfillment:FulfillmentFilter;date:string})=>{
+    if(!validDatedOperationKey(next.date))return;
     const params=new URLSearchParams(searchParams.toString());
     for(const [k,v] of Object.entries(next)){if(v==='todas')params.delete(k);else params.set(k,v);}
     if(query.trim())params.set('q',query.trim());else params.delete('q');
@@ -229,6 +230,7 @@ export default function DeliveriesPage() {
 
   const renderedRows = useMemo(() => rows.slice(0, progressiveCount(rows.length, visibleLimit)), [rows, visibleLimit]);
 
+  const filteredTotals=useMemo(()=>({all:rows.length,pending:rows.filter(({delivery:d})=>!d.completed&&!isCancelledSiteDelivery(d)).length,completed:rows.filter(({delivery:d})=>d.completed&&!isCancelledSiteDelivery(d)).length}),[rows]);
   const totals = useMemo(() => {
     // Uma passagem por entrega; não recalcular classificação quatro vezes a cada atualização.
     const result = {all: dayDeliveries.length, pending: 0, completed: 0, attention: 0, cancelled: 0};
@@ -324,15 +326,15 @@ export default function DeliveriesPage() {
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-4">
             <div>
-              <p className="text-lg font-black text-zinc-100">{totals.all}</p>
+              <p className="text-lg font-black text-zinc-100">{filteredTotals.all}</p>
               <p className="text-[8px] font-bold uppercase tracking-wide text-zinc-600">Pedidos</p>
             </div>
             <div>
-              <p className="text-lg font-black text-amber-400">{totals.pending}</p>
+              <p className="text-lg font-black text-amber-400">{filteredTotals.pending}</p>
               <p className="text-[8px] font-bold uppercase tracking-wide text-zinc-600">Pendentes</p>
             </div>
             <div>
-              <p className="text-lg font-black text-emerald-400">{totals.completed}</p>
+              <p className="text-lg font-black text-emerald-400">{filteredTotals.completed}</p>
               <p className="text-[8px] font-bold uppercase tracking-wide text-zinc-600">Concluídos</p>
             </div>
           </div>
@@ -352,7 +354,7 @@ export default function DeliveriesPage() {
           <div
             className="h-full rounded-full bg-emerald-500"
             style={{
-              width: `${totals.all ? Math.round((totals.completed / totals.all) * 100) : 0}%`,
+              width: `${filteredTotals.all ? Math.round((filteredTotals.completed / filteredTotals.all) * 100) : 0}%`,
             }}
           />
         </div>
@@ -420,7 +422,7 @@ export default function DeliveriesPage() {
 
         {advancedFiltersOpen && (
           <FilterSheet title="Filtrar pedidos" onClose={filterDraft.cancel} preview={draftPreview===null?null:draftPreview+' pedido(s)'}>
-            {!allDatesForCustomer&&<PremiumDateField label="Data operacional" value={filterDraft.value.date} onChange={date=>filterDraft.patch({date})}/>}
+            {!allDatesForCustomer&&<PremiumDateField label="Data operacional" value={filterDraft.value.date} onChange={date=>{if(validDatedOperationKey(date))filterDraft.patch({date});}}/>}
             <p className="text-[11px] font-bold text-zinc-400">Situação</p><div className="grid grid-cols-3 gap-2">{STATUS_FILTERS.map(value=><button type="button" key={value} onClick={()=>filterDraft.patch({status:value})} aria-pressed={filterDraft.value.status===value} className={'min-h-11 rounded-xl border text-xs font-bold '+(filterDraft.value.status===value?'border-amber-500/40 bg-amber-500/10 text-amber-300':'border-zinc-800 text-zinc-400')}>{{todas:'Todos',validas:'Válidos',pendentes:'Pendentes',concluidas:'Concluídos',incompletas:'Atenção',canceladas:'Cancelados'}[value]}</button>)}</div>
             <div className="grid grid-cols-2 gap-2">
               <button
@@ -642,10 +644,10 @@ export default function DeliveriesPage() {
               {(status !== 'todas' || fulfillment !== 'todas' || origin !== 'todas' || query.trim()) && (
                 <button
                   onClick={() => {
-                    setStatus('todas');
-                    setFulfillment('todas');
-                    setOrigin('todas');
+                    const params=new URLSearchParams(searchParams.toString());
+                    for(const key of ['status','origin','fulfillment','q'])params.delete(key);
                     setQuery('');
+                    router.replace('/entregas?'+params.toString(),{scroll:false});
                   }}
                   className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-[10px] font-black text-zinc-400"
                 >

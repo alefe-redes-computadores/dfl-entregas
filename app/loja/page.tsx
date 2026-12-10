@@ -102,24 +102,12 @@ export default function LojaPage() {
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [isScheduleEditorOpen, setIsScheduleEditorOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [showOpeningReview, setShowOpeningReview] = useState(false);
-  const [showManagement, setShowManagement] = useState(false);
-  useEffect(() => {
-    try { setShowManagement(window.sessionStorage.getItem('dfl:loja:gestao') === 'open'); }
-    catch { /* Private browsing must not block Loja. */ }
-  }, []);
   // R54: links profundos vindos das Preferências abrem o editor canônico.
   useEffect(() => {
     const hash = window.location.hash;
     if (hash === '#dfl-loja-configuracoes') setIsSettingsOpen(true);
     if (hash === '#dfl-loja-expediente') setIsScheduleEditorOpen(true);
   }, []);
-  const toggleManagement = () => setShowManagement(current => {
-    const next = !current;
-    try { window.sessionStorage.setItem('dfl:loja:gestao', next ? 'open' : 'closed'); }
-    catch { /* Layout preference is optional. */ }
-    return next;
-  });
 
   // Expediente Avançado
   const [activeTab, setActiveTab] = useState<'horarios' | 'pausas' | 'feriados'>('horarios');
@@ -370,10 +358,10 @@ export default function LojaPage() {
         {shiftContext.canManage&&<><p className="mt-3 text-[11px] text-zinc-400">{scheduledOpenNow?'Dentro do horário programado.':'Fora do horário programado. O relógio não altera o expediente real.'}</p>{isStoreOpen&&selectedOpenRoutes>0&&<p className="mt-1 text-xs text-amber-300">Há rotas abertas. Conclua as entregas normalmente, mesmo após o horário previsto.</p>}<button type="button" onClick={toggleStore} disabled={storeToggleBusy||storeSettingsBusy} aria-busy={storeToggleBusy} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-500/15 text-xs font-bold text-emerald-200 disabled:opacity-50"><Power size={15}/>{storeToggleBusy?'Confirmando…':isStoreOpen?'Gerenciar expediente · Encerrar':'Abrir expediente'}</button></>}
         <button type="button" onClick={()=>{setIsScheduleEditorOpen(true);setActiveTab('horarios');document.getElementById('dfl-loja-expediente')?.scrollIntoView({block:'start'});}} className="mt-2 flex min-h-10 w-full items-center justify-between text-xs font-bold text-sky-300"><span>Editar expediente · programação semanal</span><ChevronRight size={15}/></button>
       </section>
-      {!historical&&!isStoreOpen&&scheduledOpenNow&&<details className="rounded-xl border border-zinc-800 p-2"><summary className="cursor-pointer px-2 py-2 text-xs font-bold text-zinc-400">Conferência opcional de abertura</summary><ShiftBriefing/></details>}
+      {!historical&&!isStoreOpen&&scheduledOpenNow&&<details className="rounded-xl border border-zinc-800 p-2"><summary className="cursor-pointer px-2 py-2 text-xs font-bold text-zinc-400">Conferência de abertura · opcional</summary><ShiftBriefing/></details>}
       <section id="dfl-loja-acessos" aria-label="Centro de acessos da Loja" className="scroll-mt-24 space-y-3">
         <h2 className="px-1 font-heading text-sm font-black text-zinc-100">Operação do dia</h2>
-        {!historical&&<OperationalAttentionQueue orders={dashboardData.selectedDateOrders} selectedDateKey={dashboardData.selectedDateKey} onFinance={()=>setIsRevenueModalOpen(true)}/>}
+        {(!historical||shiftContext.state==='open')&&<OperationalAttentionQueue orders={dashboardData.selectedDateOrders} selectedDateKey={dashboardData.selectedDateKey} onFinance={()=>setIsRevenueModalOpen(true)}/>}
         <div className="grid grid-cols-3 gap-2" aria-label="Operação da Loja">
           <button type="button" onClick={()=>router.push('/loja/caixa-de-entrada')} className="flex min-h-[76px] flex-col justify-center gap-1.5 rounded-2xl border border-violet-500/20 bg-violet-500/[.055] p-2.5 text-left"><Inbox size={20} className="text-violet-300"/><b className="text-[11px]">Caixa de Entrada</b><small className="text-[10px] text-zinc-400">Triagem e cadastro</small></button>
           <button type="button" onClick={()=>router.push(`/entregas?date=${encodeURIComponent(dashboardData.selectedDateKey)}`)} aria-label={`Abrir pedidos: ${dashboardData.selectedDateOrderCount} no período · Todos os pedidos`} className="flex min-h-[76px] flex-col justify-center gap-1.5 rounded-2xl border border-amber-500/20 bg-amber-500/[.055] p-2.5 text-left"><Package size={20} className="text-amber-300"/><b className="text-[11px]">Pedidos {dashboardData.selectedDateOrderCount}</b><small className="text-[10px] text-zinc-400">No período</small></button>

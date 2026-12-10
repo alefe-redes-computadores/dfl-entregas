@@ -15,6 +15,7 @@ import { isFutureScheduledDelivery } from "@/lib/scheduled-delivery";
 import { isSyntheticOperationalRoute, routeOperationalDateKey } from '@/lib/operational-time';
 import { operationalRouteIndex, orderOperationalDate, ordersForContext } from '@/lib/operation/contextual-orders';
 import { selectedShiftContext } from '@/lib/operation/shift-context';
+import { getMotoboyDayData } from '@/lib/motoboy-analytics';
 import { TrendingUp, Package, Eye, EyeOff, Filter, Users, Bike, ShoppingBag, Store, Clock3, CheckCircle2, Search, ChevronDown, UserRound, Wallet, ArrowUpRight, Banknote, QrCode, CreditCard } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { isSuperadminUid } from '@/lib/access/roles';
@@ -295,6 +296,8 @@ export default function HomePage() {
     activeMotoboysToday,
   } = homeOperation;
 
+  const driverDay=useMemo(()=>selectedMotoboy?getMotoboyDayData(selectedMotoboy,selectedDateKey,routesDoDia.filter(r=>r.motoboy_id===selectedMotoboy.id),deliveries):null,[selectedMotoboy,selectedDateKey,routesDoDia,deliveries]);
+
   // A classificação é exclusivamente visual: o fechamento físico não comprova pagamento.
   const pendingStoreOrders = useMemo(
     () => storeOrdersDoDia.filter((order) => !order.completed),
@@ -402,6 +405,7 @@ export default function HomePage() {
           <span className="min-w-0 flex-1 text-[11px] font-bold text-zinc-300"><Bike size={14} className="mr-1 inline text-emerald-300"/>{selected.name} <small className="block text-[10px] font-normal text-zinc-500">Filtro mantido · atalhos não alteram a seleção</small></span>
           <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/details?id=${encodeURIComponent(selected.id)}`,true))} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900 px-3 text-[11px] font-black text-zinc-200"><UserRound size={15}/> Perfil <ArrowUpRight size={13}/></button>
           <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/acerto?id=${encodeURIComponent(selected.id)}&date=${encodeURIComponent(selectedDateKey)}`,true))} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-amber-500/25 bg-amber-500/[.08] px-3 text-[11px] font-black text-amber-200"><Wallet size={15}/> Acerto</button>
+          {driverDay&&<div className="grid w-full grid-cols-2 gap-2 border-t border-zinc-800 pt-2"><div><p className="text-[10px] text-zinc-400">Paradas confirmadas</p><b className="text-sm text-zinc-100">{driverDay.physicalDeliveryCount} · {driverDay.orderCount} pedido(s)</b></div><div><p className="text-[10px] text-zinc-400">Remuneração bruta estimada</p><b className="text-sm text-zinc-100">{!liveContext?'Consultar histórico':selected.settlement_required===false?'Sem acerto':!selected.payment_rule?'Regra não configurada':isPrivacyMode?'R$ •••':driverDay.fee.amount.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</b></div><p className="col-span-2 text-[10px] text-zinc-500">Estimativa pela regra atual; não comprova pagamento, saldo ou acerto.</p></div>}
         </nav>;
       })()}
 
