@@ -171,6 +171,11 @@ export interface OperationalExpense {
   freight_corrections?: Array<{previous_amount:number;next_amount:number;reason:string;at:string;actor_uid:string;actor_name?:string}>;
   /** Valor financeiro do acerto depois de ajustes reais, sem compensar dinheiro das entregas. */
   settlement_net_payable?: number;
+  settlement_excess_deductions?:number;
+  settlement_prior_store_credit?:number;
+  settlement_prior_motoboy_credit?:number;
+  settlement_balance_disposition?:'zero'|'settled'|'carry_forward';
+  settlement_cash_conference_confirmed?:boolean;
   /** Valor efetivamente transferido entre loja e motoboy no fechamento de caixa. */
   settlement_cash_balance?: number;
   settlement_adjustments?: MotoboySettlementAdjustment[];

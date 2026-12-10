@@ -11,7 +11,7 @@ import { previewRedeliveryCompensation } from '@/lib/motoboy-redelivery-policy';
 import { settlementRouteOrder, settlementOperationalStopsByRoute, settlementCollectionRows } from '@/lib/motoboy-route-order';
 import { moneyValueToDraft,normalizeMoneyDraft,parseMoneyDraft } from '@/lib/route-cash-flow';
 import type { MotoboySettlementAdjustment } from '@/types';
-import { pendingAdjustmentsForSettlement, settlementAdjustmentSnapshot, settlementSourceId } from '@/lib/motoboy-settlement-authority';
+import { pendingAdjustmentsForSettlement, settlementAdjustmentSnapshot, settlementSourceId, settlementReceiptDate } from '@/lib/motoboy-settlement-authority';
 import { redeliveryAdjustmentDocumentId } from '@/lib/motoboy-redelivery-authorization';
 import { Capacitor } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
@@ -42,6 +42,7 @@ function Content(){
   const user=useAppStore(state=>state.user);
   const operationalExpenses=useAppStore(state=>state.operationalExpenses);
   const stockSupplies=useAppStore(state=>state.stockSupplies);
+  const settings=useAppStore(state=>state.storeSettings);
 
   const selectedDate=useAppStore(state=>state.selectedDate);
   const paramDate=params.get('date');
@@ -71,6 +72,11 @@ function Content(){
   },[addMotoboyAdjustment,date,draftKey,motoboy,motoboyAdjustments,user]);
 
   const [adjustmentDirection,setAdjustmentDirection]=useState<'deduction'|'addition'>('deduction');
+  const [isAdvance,setIsAdvance]=useState(false);
+  const [advanceConfirmed,setAdvanceConfirmed]=useState(false);
+  const adjustmentAttempt=useRef<{signature:string;id:string}|null>(null);
+  const [balanceDisposition,setBalanceDisposition]=useState<'settled'|'carry_forward'|null>(null);
+  const [confirmedSnapshot,setConfirmedSnapshot]=useState('');
   const [adjustmentDescription,setAdjustmentDescription]=useState('');
   const [adjustmentValue,setAdjustmentValue]=useState('');
   const [showAdjustmentForm,setShowAdjustmentForm]=useState(false);
@@ -97,22 +103,24 @@ function Content(){
 
   const sourceId=motoboy?settlementSourceId(motoboy.id,date):'';
   const existing=operationalExpenses.find(item=>item.source_id===sourceId);
+  const fixedShiftOpen=motoboy?.type==='fixo'&&settings.isOpen===true&&settings.settlementShift?.date===date&&settings.settlementShift?.closedAt===null;
+  const linkedRoutes=useMemo(()=>routes.filter(r=>Boolean(id)&&r.motoboy_id===id),[routes,id]);
   const pendingCollections=useMemo(()=>stockSupplies.filter(s=>s.freight_kind==='motoboy'&&s.freight_motoboy_id===id&&!s.freight_posted_at&&operationalDateKey(s.occurred_at)===date),[stockSupplies,id,date]);
   const priorSettlement=useMemo(()=>motoboy?operationalExpenses
-    .filter(item=>item.motoboy_id===motoboy.id&&item.source_kind==='motoboy_settlement'&&operationalDateKey(item.occurred_at)<date)
-    .sort((a,b)=>b.occurred_at.localeCompare(a.occurred_at))[0]:undefined,[date,motoboy,operationalExpenses]);
+    .filter(item=>item.motoboy_id===motoboy.id&&item.source_kind==='motoboy_settlement'&&Boolean(settlementReceiptDate(item))&&settlementReceiptDate(item)<date)
+    .sort((a,b)=>settlementReceiptDate(b).localeCompare(settlementReceiptDate(a))||b.created_at.localeCompare(a.created_at))[0]:undefined,[date,motoboy,operationalExpenses]);
   // Somente o último acerto pode carregar saldo, e apenas quando ele foi
   // explicitamente deixado aberto. Registros antigos sem a flag são quitados.
   const priorCarry=useMemo(()=>priorSettlement?.settlement_carry_forward===true?({
     storeCredit:Math.max(0,Number(priorSettlement.settlement_store_credit)||0),
     motoboyCredit:Math.max(0,Number(priorSettlement.settlement_motoboy_credit)||0),
   }):({storeCredit:0,motoboyCredit:0}),[priorSettlement]);
-  const baseData=useMemo(()=>motoboy?getMotoboyDayData(motoboy,date,routes,deliveries,existing?.settlement_adjustments||adjustments,true,priorCarry):null,[adjustments,date,deliveries,existing,motoboy,priorCarry,routes]);
-  const offsetReturn=baseData?Math.max(0,baseData.cashInHand-Math.min(baseData.cashCollected,Math.max(0,baseData.liquidFee+baseData.priorMotoboyCredit-baseData.priorStoreCredit))):0;
+  const baseData=useMemo(()=>motoboy?getMotoboyDayData(motoboy,date,linkedRoutes,deliveries,existing?.settlement_adjustments||adjustments,true,priorCarry):null,[adjustments,date,deliveries,existing,motoboy,priorCarry,linkedRoutes]);
+  const offsetReturn=baseData?Math.max(0,baseData.cashInHand-Math.min(baseData.cashCollected,Math.max(0,baseData.liquidFee+baseData.priorMotoboyCredit-baseData.priorStoreCredit-baseData.excessDeductions))):0;
   const cashSettlementInput=settlementStrategy==='separate'?true:settlementStrategy==='offset'?offsetReturn:manualCashInput;
-  const data=useMemo(()=>motoboy?getMotoboyDayData(motoboy,date,routes,deliveries,existing?.settlement_adjustments||adjustments,cashSettlementInput,priorCarry):null,[adjustments,cashSettlementInput,date,deliveries,existing,motoboy,priorCarry,routes]);
+  const data=useMemo(()=>motoboy?getMotoboyDayData(motoboy,date,linkedRoutes,deliveries,existing?.settlement_adjustments||adjustments,cashSettlementInput,priorCarry):null,[adjustments,cashSettlementInput,date,deliveries,existing,motoboy,priorCarry,linkedRoutes]);
   // Nunca alimentar a confirmação de acerto com forecastData.
-  const forecastData=useMemo(()=>simulatePending&&motoboy?getMotoboyDayData(motoboy,date,routes,deliveries,existing?.settlement_adjustments||adjustments,true,priorCarry,true):null,[adjustments,date,deliveries,existing,motoboy,priorCarry,routes,simulatePending]);
+  const forecastData=useMemo(()=>simulatePending&&motoboy?getMotoboyDayData(motoboy,date,linkedRoutes,deliveries,existing?.settlement_adjustments||adjustments,true,priorCarry,true):null,[adjustments,date,deliveries,existing,motoboy,priorCarry,routes,simulatePending]);
   // Usar exatamente o mesmo snapshot dos totais no texto e na imagem, mesmo após fechar o dia.
   const displayAdjustments=existing?.settlement_adjustments||adjustments;
   const collectionRows=settlementCollectionRows(displayAdjustments);
@@ -121,11 +129,11 @@ function Content(){
   // Eventos do mesmo ID são contados uma vez, independentemente do número de pedidos da parada.
   const redeliveryCompensationPreview = useMemo(()=>{
     if(!motoboy)return {visits:[] as {id:string;returnId:string;attemptId:string;deliveryId:string;order:string;at:string}[],rate:0,amount:0,automaticSettlement:false as const};
-    const linkedRoutes=new Set(getMotoboyRoutes(motoboy,routes).map(route=>route.id));
+    const linkedRouteIds=new Set(linkedRoutes.map(route=>route.id));
     const seen=new Set<string>();
     const visits:{id:string;returnId:string;attemptId:string;deliveryId:string;order:string;at:string}[]=[];
     for(const item of deliveries){
-      if(!linkedRoutes.has(item.route_id))continue;
+      if(!linkedRouteIds.has(item.route_id))continue;
       for(const visit of item.redelivery_visits||[]){
         if(!visit.id||!visit.attempt_id||!Number.isFinite(Date.parse(visit.occurred_at)))continue;
         if(operationalDateKey(visit.occurred_at)!==date)continue;
@@ -138,9 +146,10 @@ function Content(){
     visits.sort((a,b)=>a.at.localeCompare(b.at));
     const quoted=previewRedeliveryCompensation(motoboy.payment_rule,visits.length);
     return {...quoted,visits};
-  },[motoboy,routes,deliveries,date]);
+  },[motoboy,linkedRoutes,deliveries,date]);
   const days=useMemo(()=>{const first=new Date(month.getFullYear(),month.getMonth(),1);const start=new Date(first.getFullYear(),first.getMonth(),1-first.getDay());return Array.from({length:42},(_,index)=>{const day=new Date(start);day.setDate(start.getDate()+index);return day;});},[month]);
 
+  useEffect(()=>{setBalanceDisposition(null);setConfirmedSnapshot('');setIsAdvance(false);setAdvanceConfirmed(false);setAdjustmentDescription('');setAdjustmentValue('');adjustmentAttempt.current=null;},[id,date,user?.uid]);
   if(!motoboy||!data)return <div><PageHeader title="Acerto indisponível" to="/motoboys"/></div>;
   const previewData=forecastData||data;
 
@@ -151,20 +160,24 @@ function Content(){
     return kind==='advance'?'Adiantamento':kind==='fuel'?'Combustível':kind==='consumption'||kind==='meal'?'Consumo / lanche':kind==='tip'?'Gorjeta':kind==='extra_fee'?'Taxa extra':kind==='gratification'?'Gratificação':kind==='extra_service'?'Serviço extra':kind==='bread_pickup'?'Busca de pães':kind==='addition'?'Outro acréscimo':'Outro ajuste';
   };
 
-  // Se o dinheiro já foi entregue ao caixa, confirmar o acerto também quita
-  // a diferença financeira do dia. Saldo só segue aberto quando o motoboy
-  // permanece com o dinheiro das entregas.
+  // Physical cash return does not prove payment of the remaining remuneration.
   const cashHandedOver=data.retainedCash<=0;
-  const carryForward=!cashHandedOver&&data.balance>0;
+  const carryForward=data.balance>0&&balanceDisposition==='carry_forward';
+  const disposition=data.balance===0?'zero':balanceDisposition;
+  const settlementSnapshot=JSON.stringify([user?.uid,motoboy.id,date,settlementStrategy,cashMode,data.cashInHand,data.cashHandedOverAmount,data.retainedCash,data.fee.amount,data.liquidFee,data.excessDeductions,data.priorStoreCredit,data.priorMotoboyCredit,data.balance,data.settlementDirection,disposition,priorSettlement?.id,priorSettlement?.updated_at,data.routes.map(r=>[r.id,r.updated_at]),data.deliveries.map(d=>[d.id,d.updated_at]),sharedAdjustments.map(a=>[a.id,a.updated_at,a.amount,a.direction])]);
+  const physicalConfirmed=confirmedSnapshot===settlementSnapshot;
+  const canConfirmDisposition=Boolean(disposition)&&physicalConfirmed;
 
   const groupedExplanation=data.groupedOrderCount>0
     ? `${data.orderCount} pedidos concluídos geraram ${data.completedStops.length} paradas físicas, pois ${data.groupedOrderCount} ${data.groupedOrderCount===1?'pedido compartilhou':'pedidos compartilharam'} endereço; além delas há ${data.attemptVisitCount} tentativa(s).`
     : `${data.orderCount} pedidos concluídos · ${data.completedStops.length} paradas entregues · ${data.attemptVisitCount} tentativas físicas · ${data.physicalDeliveryCount} visitas remuneráveis.`;
-  const settlementEquation=data.settlementDirection==='motoboy_credit'
-    ? `Diária líquida R$ ${money(data.liquidFee)} − dinheiro retido R$ ${money(data.retainedCash)} = loja paga R$ ${money(data.balance)}.`
-    : data.settlementDirection==='store_credit'
-      ? `Dinheiro retido R$ ${money(data.retainedCash)} − diária líquida R$ ${money(data.liquidFee)} = motoboy devolve R$ ${money(data.balance)}.`
-      : `Dinheiro retido R$ ${money(data.retainedCash)} compensou exatamente a diária líquida.`;
+  const settlementEquation=(data.priorStoreCredit||data.priorMotoboyCredit||data.excessDeductions)
+    ? `Retido R$ ${money(data.retainedCash)} + abatimentos excedentes R$ ${money(data.excessDeductions)} + saldo anterior da loja R$ ${money(data.priorStoreCredit)} − líquido R$ ${money(data.liquidFee)} − saldo anterior do motoboy R$ ${money(data.priorMotoboyCredit)} = ${data.settlementDirection==='store_credit'?'a devolver à loja':data.settlementDirection==='motoboy_credit'?'a pagar ao motoboy':'diferença zero'} R$ ${money(data.balance)}.`
+    : data.settlementDirection==='motoboy_credit'
+      ? `Diária líquida R$ ${money(data.liquidFee)} − dinheiro retido R$ ${money(data.retainedCash)} = loja paga R$ ${money(data.balance)}.`
+      : data.settlementDirection==='store_credit'
+        ? `Dinheiro retido R$ ${money(data.retainedCash)} − diária líquida R$ ${money(data.liquidFee)} = motoboy devolve R$ ${money(data.balance)}.`
+        : 'Dinheiro retido compensou exatamente a diária líquida.';
 
   const settlementTitle=data.settlementDirection==='store_credit'
     ? `VALOR DA LOJA COM ${motoboy.name.toUpperCase()}`
@@ -174,11 +187,11 @@ function Content(){
 
   const settlementExplanation=data.settlementDirection==='settled'
     ? 'Nenhum valor ficou pendente entre a loja e o motoboy.'
-    : carryForward
+    : !disposition?'Escolha se a diferença já foi quitada ou deve seguir em aberto.':carryForward
       ? data.settlementDirection==='store_credit'
         ? `${motoboy.name} permanece com R$ ${money(data.balance)} da loja. O saldo irá para o próximo acerto.`
         : `A loja permanece devendo R$ ${money(data.balance)} a ${motoboy.name}. O saldo irá para o próximo acerto.`
-      : `R$ ${money(data.balance)} serão quitados neste acerto. Nenhum saldo seguirá para o próximo.`;
+      : `Quitação selecionada de R$ ${money(data.balance)}. Confirme somente se o valor já foi efetivamente pago ou recebido.`;
 
   const addAdjustment=async()=>{
     if(adjustmentSubmitting.current||existing)return;
@@ -187,6 +200,7 @@ function Content(){
     const description=adjustmentDescription.trim();
     if(description.length<2)return void toast.error('Informe o motivo do ajuste.');
     if(!Number.isFinite(amount)||amount<=0)return void toast.error('Informe um valor válido.');
+    if(isAdvance&&(!advanceConfirmed||adjustmentDirection!=='deduction'))return void toast.error('Confirme somente adiantamento já pago ao motoboy.');
     // R193: trava de duplicidade para ajustes por retorno. O identificador de evento
     // deve ser informado na descrição, no formato [retorno:<id>] para evitar duplicação
     // inclusive entre dispositivos após a sincronização.
@@ -207,12 +221,15 @@ function Content(){
     if(linkedReturn && (redeliveryCompensationPreview.rate<=0 || Math.round(amount*100)!==Math.round(redeliveryCompensationPreview.rate*100))){
       return void toast.error('Confira o valor: ele deve corresponder à tarifa configurada para o retorno.');
     }
-    const financialId = linkedReturn ? redeliveryAdjustmentDocumentId(linkedReturn.deliveryId,linkedReturn.attemptId) : `adj-${Date.now()}-${Math.random().toString(36).slice(2,7)}`;
+    const signature=JSON.stringify([user?.uid,motoboy.id,date,description,amount,adjustmentDirection,isAdvance,returnToken]);
+    if(!linkedReturn&&adjustmentAttempt.current&&adjustmentAttempt.current.signature!==signature)return void toast.error('Há um ajuste sem confirmação. Reenvie os mesmos dados ou confira o registro antes de alterar.');
+    const financialId = linkedReturn ? redeliveryAdjustmentDocumentId(linkedReturn.deliveryId,linkedReturn.attemptId) : adjustmentAttempt.current?.id||`adj-${crypto.randomUUID()}`;
+    if(!linkedReturn)adjustmentAttempt.current={signature,id:financialId};
     const now=new Date().toISOString();
     adjustmentSubmitting.current=true;setAdjustmentBusy(true);
     try{
-      await addMotoboyAdjustment({id:financialId,...(linkedReturn?{return_delivery_id:linkedReturn.deliveryId,return_visit_id:linkedReturn.returnId,return_attempt_id:linkedReturn.attemptId}:{}),kind:adjustmentDirection==='addition'?'addition':'custom',direction:adjustmentDirection,category_label:description,description,amount,motoboy_id:motoboy.id,motoboy_name:motoboy.name,operational_date:date,status:'pending',author_uid:user?.uid,author_name:user?.displayName||user?.email||undefined,created_at:now,updated_at:now});
-      setAdjustmentDescription('');setAdjustmentValue('');toast.success('Ajuste sincronizado.',{description:'Ele entrará automaticamente neste acerto.'});
+      await addMotoboyAdjustment({id:financialId,...(linkedReturn?{return_delivery_id:linkedReturn.deliveryId,return_visit_id:linkedReturn.returnId,return_attempt_id:linkedReturn.attemptId}:{}),kind:isAdvance?'advance':adjustmentDirection==='addition'?'addition':'custom',direction:adjustmentDirection,category_label:isAdvance?'Adiantamento':description,description,amount,motoboy_id:motoboy.id,motoboy_name:motoboy.name,operational_date:date,status:'pending',author_uid:user?.uid,author_name:user?.displayName||user?.email||undefined,created_at:now,updated_at:now});
+      adjustmentAttempt.current=null;setIsAdvance(false);setAdvanceConfirmed(false);setAdjustmentDescription('');setAdjustmentValue('');toast.success('Ajuste sincronizado.',{description:'Ele entrará automaticamente neste acerto.'});
     }catch(error){toast.error(error instanceof Error?error.message:'Não foi possível salvar o ajuste.');}
     finally{adjustmentSubmitting.current=false;setAdjustmentBusy(false);}
   };
@@ -273,6 +290,7 @@ function Content(){
     lines.push(
       '',
       `🟢 *Diária líquida: R$ ${money(data.liquidFee)}*`,
+      ...(data.excessDeductions>0?[`Abatimentos excedentes: R$ ${money(data.excessDeductions)}`]:[]),
       '',
       `💵 *DINHEIRO DAS ENTREGAS*`,
       `💵 Recebido dos clientes: *R$ ${money(data.cashInHand)}*`,
@@ -294,6 +312,8 @@ function Content(){
     if(settlementInFlight.current)return;
     if(simulatePending)return void toast.info('Desative a simulação antes de confirmar o acerto.');
     if(existing)return void toast.info('Este dia já possui acerto registrado.');
+    if(fixedShiftOpen)return void toast.info('O expediente do motoboy fixo ainda está aberto. Registre pagamentos antecipados como adiantamentos e conclua o acerto após o fechamento.');
+    if(!canConfirmDisposition)return void toast.error('Confirme os valores físicos e a destinação da diferença antes de registrar.');
     if(pendingCollections.length)return void toast.error('Confirme ou cancele as coletas pendentes antes do acerto.');
     const freightOnly=sharedAdjustments.some(item=>Boolean(item.stock_supply_id))&&data.liquidFee>0;
     if(data.fee.amount<=0&&!freightOnly)return void toast.error('Não há valor de acerto para registrar.');
@@ -321,7 +341,12 @@ function Content(){
         source_kind:'motoboy_settlement',
         source_id:sourceId,
         operational_date:date,
-        schema_version:2,
+        schema_version:3,
+        settlement_excess_deductions:data.excessDeductions,
+        settlement_prior_store_credit:data.priorStoreCredit,
+        settlement_prior_motoboy_credit:data.priorMotoboyCredit,
+        settlement_balance_disposition:disposition!,
+        settlement_cash_conference_confirmed:true,
         closed_by_uid:user?.uid,
         closed_by_name:user?.displayName||user?.email||undefined,
         settlement_gross_amount:data.fee.amount,
@@ -458,7 +483,7 @@ function Content(){
     financeRow('Acréscimos',`+ R$ ${money(data.totalAdditions)}`,851,'#34d399');
     financeRow('Abatimentos',`− R$ ${money(data.totalVales)}`,909,'#fb7185');
     ctx.fillStyle='#343b42';ctx.fillRect(81,934,913,2);
-    financeRow('DIÁRIA LÍQUIDA',`R$ ${money(data.liquidFee)}`,975,'#6ee7b7');
+    financeRow(data.excessDeductions>0?'ABATIMENTOS EXCEDENTES':'DIÁRIA LÍQUIDA',`R$ ${money(data.excessDeductions>0?data.excessDeductions:data.liquidFee)}`,975,data.excessDeductions>0?'#fbbf24':'#6ee7b7');
     round(48,1020,984,301,27,'#102229','#234148');
     label('DINHEIRO RECEBIDO DOS CLIENTES',80,1067,'900 26px Arial','#7dd3fc',900);
     const cashRows=[{label:'Recebido pelo motoboy',value:data.cashInHand,color:'#7dd3fc'},...(data.cashChange>0?[{label:'Troco cadastrado',value:data.cashChange,color:'#fbbf24'}]:[]),{label:'Líquido em espécie',value:data.cashCollected,color:'#f8fafc'},{label:'Devolvido à loja',value:data.cashHandedOverAmount,color:'#6ee7b7'},...(data.retainedCash>0?[{label:'Retido pelo motoboy',value:data.retainedCash,color:'#fbbf24'}]:[])];
@@ -565,12 +590,12 @@ function Content(){
       <p className="text-[11px] font-black uppercase tracking-wider text-violet-300">Retornos físicos · conferência</p>
       <p className="mt-2 text-sm font-black text-zinc-100">{redeliveryCompensationPreview.visits.length} visita(s) confirmada(s) · R$ {money(redeliveryCompensationPreview.amount)} sugeridos</p>
       <p className="mt-1 text-[11px] text-zinc-400">Tarifa configurada: R$ {money(redeliveryCompensationPreview.rate)} por retorno. Este valor não entra automaticamente na diária ou no caixa. Se devido, registre como acréscimo explícito, com motivo e conferência.</p>
-      {redeliveryCompensationPreview.visits.length>0&&<div className="mt-3 max-h-48 space-y-1 overflow-y-auto border-t border-violet-500/15 pt-2">{redeliveryCompensationPreview.visits.map(visit=><div key={visit.id} className="flex items-center justify-between gap-2 py-1"><p className="min-w-0 text-[11px] text-zinc-400">Pedido #{visit.order} · {new Date(visit.at).toLocaleString('pt-BR')}</p><button type="button" disabled={Boolean(existing)||redeliveryCompensationPreview.rate<=0||motoboyAdjustments.some(item=>item.id===redeliveryAdjustmentDocumentId(visit.deliveryId,visit.attemptId))} onClick={()=>{setAdjustmentDirection('addition');setAdjustmentDescription(`Retorno [retorno:${visit.returnId}]`);setAdjustmentValue(moneyValueToDraft(redeliveryCompensationPreview.rate));setShowAdjustmentForm(true);toast.info('Confira o acréscimo e toque em adicionar para autorizar.');}} className="shrink-0 rounded-lg border border-violet-500/30 px-2.5 py-2 text-[10px] font-black text-violet-200 disabled:opacity-35">{motoboyAdjustments.some(item=>item.id===redeliveryAdjustmentDocumentId(visit.deliveryId,visit.attemptId))?'Registrado':'Preparar acréscimo'}</button></div>)}</div>}
+      {redeliveryCompensationPreview.visits.length>0&&<div className="mt-3 max-h-48 space-y-1 overflow-y-auto border-t border-violet-500/15 pt-2">{redeliveryCompensationPreview.visits.map(visit=><div key={visit.id} className="flex items-center justify-between gap-2 py-1"><p className="min-w-0 text-[11px] text-zinc-400">Pedido #{visit.order} · {new Date(visit.at).toLocaleString('pt-BR')}</p><button type="button" disabled={Boolean(existing)||redeliveryCompensationPreview.rate<=0||motoboyAdjustments.some(item=>item.id===redeliveryAdjustmentDocumentId(visit.deliveryId,visit.attemptId))} onClick={()=>{setIsAdvance(false);setAdvanceConfirmed(false);setAdjustmentDirection('addition');setAdjustmentDescription(`Retorno [retorno:${visit.returnId}]`);setAdjustmentValue(moneyValueToDraft(redeliveryCompensationPreview.rate));setShowAdjustmentForm(true);toast.info('Confira o acréscimo e toque em adicionar para autorizar.');}} className="shrink-0 rounded-lg border border-violet-500/30 px-2.5 py-2 text-[10px] font-black text-violet-200 disabled:opacity-35">{motoboyAdjustments.some(item=>item.id===redeliveryAdjustmentDocumentId(visit.deliveryId,visit.attemptId))?'Registrado':'Preparar acréscimo'}</button></div>)}</div>}
     </section>
-    <section className="rounded-[22px] border border-sky-500/20 bg-sky-500/[.035] p-4"><div className="flex items-center justify-between gap-3"><p className="text-[11px] font-black uppercase tracking-wider text-sky-300">Prévia do acerto realizado</p><span className="rounded-lg bg-zinc-950/65 px-2.5 py-1 text-[10px] font-bold text-zinc-400">{adjustments.length} ajuste(s)</span></div><div className="mt-4 space-y-3"><Line label="Acerto bruto" value={`R$ ${money(data.fee.amount)}`}/><p className="text-[10px] text-zinc-500">{data.fee.description}</p>{adjustments.map(item=><div key={item.id} className="flex items-center gap-2"><div className="min-w-0 flex-1"><p className="truncate text-xs font-bold text-zinc-300">{item.description}</p><p className="text-[9px] text-zinc-600">{adjustmentKindLabel(item.kind)} · {item.direction==='addition'?'acréscimo':'abatimento'}</p></div><span className={`text-xs font-black ${item.direction==='addition'?'text-emerald-400':'text-red-400'}`}>{item.direction==='addition'?'+':'-'} R$ {money(item.amount)}</span>{item.stock_supply_id?<button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(`/abastecimentos/detalhes?id=${encodeURIComponent(item.stock_supply_id!)}`,true))} aria-label="Abrir compra da coleta" className="grid h-10 w-10 place-items-center rounded-xl text-sky-300"><ArrowUpRight size={15}/></button>:<button disabled={Boolean(existing)} onClick={()=>setPendingRemoval(item)} aria-label={`Excluir ajuste ${item.description}`} className="grid h-8 w-8 place-items-center rounded-xl text-red-500"><Trash2 size={13}/></button>}</div>)}<div className="border-t border-sky-500/10 pt-3"><Line label="Total dos abatimentos" value={`- R$ ${money(data.totalVales)}`}/><Line label="Total dos acréscimos" value={`+ R$ ${money(data.totalAdditions)}`}/><Line label="Líquido do motoboy" value={`R$ ${money(data.liquidFee)}`} strong/></div></div></section>
+    <section className="rounded-[22px] border border-sky-500/20 bg-sky-500/[.035] p-4"><div className="flex items-center justify-between gap-3"><p className="text-[11px] font-black uppercase tracking-wider text-sky-300">Prévia do acerto realizado</p><span className="rounded-lg bg-zinc-950/65 px-2.5 py-1 text-[10px] font-bold text-zinc-400">{adjustments.length} ajuste(s)</span></div><div className="mt-4 space-y-3"><Line label="Acerto bruto" value={`R$ ${money(data.fee.amount)}`}/><p className="text-[10px] text-zinc-500">{data.fee.description}</p>{adjustments.map(item=><div key={item.id} className="flex items-center gap-2"><div className="min-w-0 flex-1"><p className="truncate text-xs font-bold text-zinc-300">{item.description}</p><p className="text-[9px] text-zinc-600">{adjustmentKindLabel(item.kind)} · {item.direction==='addition'?'acréscimo':'abatimento'}</p></div><span className={`text-xs font-black ${item.direction==='addition'?'text-emerald-400':'text-red-400'}`}>{item.direction==='addition'?'+':'-'} R$ {money(item.amount)}</span>{item.stock_supply_id?<button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(`/abastecimentos/detalhes?id=${encodeURIComponent(item.stock_supply_id!)}`,true))} aria-label="Abrir compra da coleta" className="grid h-10 w-10 place-items-center rounded-xl text-sky-300"><ArrowUpRight size={15}/></button>:<button disabled={Boolean(existing)} onClick={()=>setPendingRemoval(item)} aria-label={`Excluir ajuste ${item.description}`} className="grid h-8 w-8 place-items-center rounded-xl text-red-500"><Trash2 size={13}/></button>}</div>)}<div className="border-t border-sky-500/10 pt-3"><Line label="Total dos abatimentos" value={`- R$ ${money(data.totalVales)}`}/><Line label="Total dos acréscimos" value={`+ R$ ${money(data.totalAdditions)}`}/><Line label="Líquido do motoboy" value={`R$ ${money(data.liquidFee)}`} strong/>{data.excessDeductions>0&&<Line label="Abatimentos excedentes · saldo da loja" value={`R$ ${money(data.excessDeductions)}`}/>}</div></div></section>
 
     <button type="button" aria-expanded={showAdjustmentForm} onClick={()=>setShowAdjustmentForm(value=>!value)} disabled={Boolean(existing)} className="flex min-h-12 w-full items-center justify-between rounded-2xl border border-amber-500/20 bg-amber-500/[.04] px-4 py-3 text-left text-xs font-black text-amber-200 disabled:opacity-50"><span className="flex items-center gap-2"><Plus size={16}/> {showAdjustmentForm ? 'Recolher novo ajuste' : 'Adicionar acréscimo ou abatimento'}</span><ChevronRight size={16} className={showAdjustmentForm?'rotate-90 transition-transform':'transition-transform'}/></button>
-    {showAdjustmentForm && <section className="rounded-[22px] border border-zinc-800 bg-zinc-900/35 p-4"><p className="text-[10px] font-black uppercase tracking-wider text-zinc-400">Novo ajuste</p><p className="mt-1 text-[10px] text-zinc-600">Digite o motivo; ele fica sincronizado e entra uma única vez no fechamento.</p><div className="mt-3 grid grid-cols-2 gap-2"><button type="button" aria-pressed={adjustmentDirection==='deduction'} disabled={adjustmentBusy||Boolean(existing)} onClick={()=>setAdjustmentDirection('deduction')} className={`h-11 rounded-xl border text-xs font-black ${adjustmentDirection==='deduction'?'border-red-500/35 bg-red-500/10 text-red-300':'border-zinc-800 text-zinc-500'}`}>− Abatimento</button><button type="button" aria-pressed={adjustmentDirection==='addition'} disabled={adjustmentBusy||Boolean(existing)} onClick={()=>setAdjustmentDirection('addition')} className={`h-11 rounded-xl border text-xs font-black ${adjustmentDirection==='addition'?'border-emerald-500/35 bg-emerald-500/10 text-emerald-300':'border-zinc-800 text-zinc-500'}`}>+ Acréscimo</button></div><div className="mt-3 grid grid-cols-[minmax(0,1fr)_92px_48px] gap-2"><input aria-label="Motivo do ajuste" disabled={adjustmentBusy||Boolean(existing)} value={adjustmentDescription} onChange={e=>setAdjustmentDescription(e.target.value)} maxLength={60} placeholder="Motivo: lanche, combustível..." className="input"/><input aria-label="Valor do ajuste" disabled={adjustmentBusy||Boolean(existing)} value={adjustmentValue} onChange={e=>setAdjustmentValue(normalizeMoneyDraft(e.target.value))} inputMode="numeric" placeholder="0,00" className="input text-right font-black"/><button disabled={Boolean(existing)||adjustmentBusy} onClick={addAdjustment} aria-label={adjustmentBusy?"Salvando ajuste":"Adicionar ajuste"} aria-busy={adjustmentBusy} className="flex h-12 items-center justify-center rounded-xl bg-amber-400 text-zinc-950 disabled:opacity-40">{adjustmentBusy?<span className="text-[10px] font-black">...</span>:<Plus size={18}/>}</button></div><p role="status" className="mt-2 text-[10px] text-zinc-500">{adjustmentBusy?"Salvando ajuste no sistema…":"Informe o motivo e o valor antes de adicionar."}</p></section>}
+    {showAdjustmentForm && <section className="rounded-[22px] border border-zinc-800 bg-zinc-900/35 p-4"><p className="text-[10px] font-black uppercase tracking-wider text-zinc-400">Novo ajuste</p><p className="mt-1 text-[10px] text-zinc-600">Digite o motivo; ele fica sincronizado e entra uma única vez no fechamento.</p><div className="mt-3 grid grid-cols-2 gap-2"><button type="button" aria-pressed={adjustmentDirection==='deduction'} disabled={adjustmentBusy||Boolean(existing)} onClick={()=>{setIsAdvance(false);setAdvanceConfirmed(false);setAdjustmentDirection('deduction');}} className={`h-11 rounded-xl border text-xs font-black ${adjustmentDirection==='deduction'?'border-red-500/35 bg-red-500/10 text-red-300':'border-zinc-800 text-zinc-500'}`}>− Abatimento</button><button type="button" aria-pressed={adjustmentDirection==='addition'} disabled={adjustmentBusy||Boolean(existing)} onClick={()=>{setIsAdvance(false);setAdvanceConfirmed(false);setAdjustmentDirection('addition');}} className={`h-11 rounded-xl border text-xs font-black ${adjustmentDirection==='addition'?'border-emerald-500/35 bg-emerald-500/10 text-emerald-300':'border-zinc-800 text-zinc-500'}`}>+ Acréscimo</button></div><button type="button" aria-pressed={isAdvance} disabled={adjustmentBusy||Boolean(existing)} onClick={()=>{setIsAdvance(true);setAdjustmentDirection('deduction');setAdjustmentDescription('Adiantamento');setAdvanceConfirmed(false);}} className={'mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border text-xs font-bold '+(isAdvance?'border-sky-500/40 bg-sky-500/10 text-sky-200':'border-zinc-800 text-zinc-300')}><Banknote size={16}/>Registrar adiantamento já pago</button>{isAdvance&&<label className="mt-2 flex items-start gap-2 rounded-xl border border-sky-500/20 p-3 text-xs text-zinc-300"><input type="checkbox" checked={advanceConfirmed} onChange={e=>setAdvanceConfirmed(e.target.checked)} className="h-5 w-5 shrink-0 accent-sky-500"/>Confirmo que o valor foi efetivamente entregue ao motoboy. O registro apenas compensa o acerto; não realiza Pix ou transferência.</label>}<div className="mt-3 grid grid-cols-[minmax(0,1fr)_92px_48px] gap-2"><input aria-label="Motivo do ajuste" disabled={adjustmentBusy||Boolean(existing)} value={adjustmentDescription} onChange={e=>setAdjustmentDescription(e.target.value)} maxLength={60} placeholder="Motivo: lanche, combustível..." className="input"/><input aria-label="Valor do ajuste" disabled={adjustmentBusy||Boolean(existing)} value={adjustmentValue} onChange={e=>setAdjustmentValue(normalizeMoneyDraft(e.target.value))} inputMode="numeric" placeholder="0,00" className="input text-right font-black"/><button disabled={Boolean(existing)||adjustmentBusy||(isAdvance&&!advanceConfirmed)} onClick={addAdjustment} aria-label={adjustmentBusy?"Salvando ajuste":"Adicionar ajuste"} aria-busy={adjustmentBusy} className="flex h-12 items-center justify-center rounded-xl bg-amber-400 text-zinc-950 disabled:opacity-40">{adjustmentBusy?<span className="text-[10px] font-black">...</span>:<Plus size={18}/>}</button></div><p role="status" className="mt-2 text-[10px] text-zinc-500">{adjustmentBusy?"Salvando ajuste no sistema…":"Informe o motivo e o valor antes de adicionar."}</p></section>}
 
     <section className="rounded-[22px] border border-zinc-800 bg-zinc-900/35 p-4"><div className="flex items-center gap-2"><Banknote size={16} className="text-emerald-400"/><p className="text-sm font-black">Como fechar o caixa?</p></div><p className="mt-1 text-[10px] leading-relaxed text-zinc-500">Clientes entregaram R$ {money(data.cashInHand)}. Tirando R$ {money(data.cashChange)} de troco bancado pela loja, as vendas líquidas são R$ {money(data.cashCollected)}.</p><div className="mt-3 grid gap-2"><button type="button" aria-pressed={settlementStrategy==='separate'} disabled={saving||Boolean(existing)} onClick={()=>setSettlementStrategy('separate')} className={`rounded-2xl border p-3 text-left ${settlementStrategy==='separate'?'border-emerald-500/40 bg-emerald-500/10':'border-zinc-800'}`}><span className="block text-xs font-black">Caixa separado</span><span className="mt-1 block text-[9px] text-zinc-500">Devolve R$ {money(data.cashInHand)} e a diária é paga à parte.</span></button><button type="button" aria-pressed={settlementStrategy==='offset'} disabled={saving||Boolean(existing)} onClick={()=>setSettlementStrategy('offset')} className={`rounded-2xl border p-3 text-left ${settlementStrategy==='offset'?'border-sky-500/40 bg-sky-500/10':'border-zinc-800'}`}><span className="block text-xs font-black">Compensar diária nas vendas</span><span className="mt-1 block text-[9px] text-zinc-500">Retém no máximo R$ {money(data.cashCollected)} das vendas; dinheiro do troco nunca entra na diária.</span></button><button type="button" aria-pressed={settlementStrategy==='manual'} disabled={saving||Boolean(existing)} onClick={()=>setSettlementStrategy('manual')} className={`rounded-2xl border p-3 text-left ${settlementStrategy==='manual'?'border-amber-500/40 bg-amber-500/10':'border-zinc-800'}`}><span className="block text-xs font-black">Conferência manual</span><span className="mt-1 block text-[9px] text-zinc-500">Use somente quando o valor físico devolvido for diferente.</span></button></div>{settlementStrategy==='manual'&&<><div className="mt-3 grid grid-cols-3 gap-2">{([['all','Tudo'],['partial','Informar'],['none','Nada']] as const).map(([value,label])=><button key={value} type="button" aria-pressed={cashMode===value} disabled={saving||Boolean(existing)} onClick={()=>{setCashMode(value);if(value==='partial'&&!cashHandedDraft)setCashHandedDraft(moneyValueToDraft(data.cashInHand))}} className={`min-h-11 rounded-xl border px-2 text-[10px] font-black ${cashMode===value?'border-amber-500/35 bg-amber-500/10 text-amber-200':'border-zinc-800 text-zinc-600'}`}>{label}</button>)}</div>{cashMode==='partial'&&<label className="mt-3 block text-[10px] font-bold text-zinc-500">Quanto voltou fisicamente para a loja?<input value={cashHandedDraft} disabled={saving||Boolean(existing)} onChange={e=>setCashHandedDraft(normalizeMoneyDraft(e.target.value))} inputMode="numeric" className="input mt-2 w-full text-right text-sm font-black text-zinc-100" placeholder="0,00"/></label>}</>}<div className="mt-3 grid grid-cols-2 gap-2 rounded-2xl bg-zinc-950/60 p-3"><Line label="Voltou para a loja" value={`R$ ${money(data.cashHandedOverAmount)}`}/><Line label="Retido pelo motoboy" value={`R$ ${money(data.retainedCash)}`}/></div><p className="mt-2 text-[10px] font-bold leading-relaxed text-sky-300">{settlementEquation}</p><p className="mt-2 text-[11px] leading-relaxed text-zinc-400">Pix enviado ao motoboy deve ser lançado como Adiantamento.</p></section>
 
@@ -578,7 +603,13 @@ function Content(){
 
     </>}
     {!existing&&pendingCollections.length>0&&<section role="status" className="rounded-2xl border border-amber-500/25 bg-amber-500/[.05] p-3"><p className="text-xs font-black text-amber-300">Coletas pendentes · {pendingCollections.length}</p><p className="mt-1 text-xs text-zinc-400">Confirme o recebimento ou altere a coleta antes de fechar o acerto.</p>{pendingCollections.map(s=><button type="button" key={s.id} onClick={()=>router.push(withCurrentOperationalReturnTo(`/abastecimentos/detalhes?id=${encodeURIComponent(s.id)}`,true))} className="mt-2 flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-zinc-900 px-3 text-left text-xs font-bold text-zinc-200">{s.supplier}<ChevronRight size={16}/></button>)}</section>}
-    <button disabled={saving||Boolean(existing)||simulatePending||pendingCollections.length>0} onClick={confirm} className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-emerald-500 text-sm font-black text-zinc-950 disabled:opacity-40"><ReceiptText size={17}/>{existing?'Acerto já registrado':saving?'Confirmando...':simulatePending?'Desative a simulação para confirmar':'Confirmar acerto'}</button>
+    {!existing&&<section aria-label="Confirmação financeira" className="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-3">
+      <h2 className="text-xs font-black text-zinc-100">Concluir conferência financeira</h2>
+      {fixedShiftOpen&&<p role="status" className="rounded-xl bg-amber-500/10 p-3 text-xs text-amber-200">Expediente em andamento. Registre adiantamentos já pagos acima; o acerto definitivo será liberado após o fechamento real.</p>}
+      {data.balance>0&&<div role="group" aria-label="Destinação da diferença" className="grid grid-cols-2 gap-2">{(['settled','carry_forward'] as const).map(mode=><button type="button" key={mode} disabled={saving} aria-pressed={balanceDisposition===mode} onClick={()=>{setBalanceDisposition(mode);setConfirmedSnapshot('');}} className={'min-h-12 rounded-xl border px-2 text-xs font-bold '+(balanceDisposition===mode?'border-emerald-500/40 bg-emerald-500/10 text-emerald-200':'border-zinc-700 text-zinc-300')}>{mode==='settled'?'Já foi quitada':'Levar saldo em aberto'}</button>)}</div>}
+      <label className="flex gap-3 rounded-xl border border-zinc-800 p-3 text-xs leading-relaxed text-zinc-300"><input type="checkbox" checked={physicalConfirmed} disabled={saving||!disposition||Boolean(fixedShiftOpen)} onChange={e=>setConfirmedSnapshot(e.target.checked?settlementSnapshot:'')} className="h-5 w-5 shrink-0 accent-emerald-500"/>Conferi os valores físicos do caixa{disposition==='settled'?' e a diferença já foi paga ou recebida':disposition==='carry_forward'?' e a diferença permanece pendente':''}. Esta confirmação não realiza pagamento automático.</label>
+    </section>}
+    <button disabled={saving||Boolean(existing)||simulatePending||pendingCollections.length>0||!canConfirmDisposition||Boolean(fixedShiftOpen)} onClick={confirm} className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-emerald-500 text-sm font-black text-zinc-950 disabled:opacity-40"><ReceiptText size={17}/>{existing?'Acerto já registrado':saving?'Confirmando...':simulatePending?'Desative a simulação para confirmar':'Confirmar acerto'}</button>
     <section className="space-y-2" aria-label="Compartilhamento do acerto">
       <button disabled={copyBusy||simulatePending} aria-busy={copyBusy} onClick={copy} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-800 text-xs font-black text-zinc-300"><Copy size={14}/>{copyBusy?'Copiando...':'Copiar texto do acerto'}</button>
       <button type="button" disabled={imageBusy||simulatePending} onClick={()=>setShareOpen(true)} className="flex min-h-14 w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 text-xs font-black text-emerald-200 disabled:opacity-40"><Send size={17}/>Compartilhar acerto</button>

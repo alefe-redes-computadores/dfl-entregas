@@ -97,14 +97,16 @@ export function getMotoboyDayData(
   const additions=vales.filter(item=>item.direction==='addition').reduce((sum,item)=>sum+item.amount,0);
   const totalVales=deductions;
   const totalAdditions=additions;
-  const liquidFee=Math.max(0,fee.amount-deductions+additions);
+  const signedRemuneration=(Math.round(fee.amount*100)-Math.round(deductions*100)+Math.round(additions*100))/100;
+  const liquidFee=Math.max(0,signedRemuneration);
+  const excessDeductions=Math.max(0,-signedRemuneration);
   const cashHandedOverAmount=typeof cashHandedOver==='number'
     ? Math.min(cashInHand,Math.max(0,Number(cashHandedOver)||0))
     : cashHandedOver?cashInHand:0;
   const retainedCash=Math.max(0,cashInHand-cashHandedOverAmount);
   const priorStoreCredit=Math.max(0,Number(carry.storeCredit)||0);
   const priorMotoboyCredit=Math.max(0,Number(carry.motoboyCredit)||0);
-  const difference=retainedCash+priorStoreCredit-liquidFee-priorMotoboyCredit;
+  const difference=(Math.round(retainedCash*100)+Math.round(priorStoreCredit*100)+Math.round(excessDeductions*100)-Math.round(liquidFee*100)-Math.round(priorMotoboyCredit*100))/100;
   const storeCredit=Math.max(0,difference);
   const motoboyCredit=Math.max(0,-difference);
   const settlementDirection:'store_credit'|'motoboy_credit'|'settled'=storeCredit>0?'store_credit':motoboyCredit>0?'motoboy_credit':'settled';
@@ -129,6 +131,7 @@ export function getMotoboyDayData(
     totalVales,
     totalAdditions,
     liquidFee,
+    excessDeductions,
     priorStoreCredit,
     priorMotoboyCredit,
     storeCredit,

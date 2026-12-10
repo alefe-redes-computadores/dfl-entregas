@@ -45,7 +45,7 @@ import {
   routeOperationalDateKey,
   routeStartedAt,
 } from '@/lib/operational-time';
-import { isClosedSettlement, settlementDocumentId } from '@/lib/motoboy-settlement-authority';
+import { isClosedSettlement, settlementDocumentId, assertCompleteSettlementAdjustments, samePendingAdjustmentIntent, assertExplicitSettlementDisposition } from '@/lib/motoboy-settlement-authority';
 import { assertTemporaryCustomerBinding } from '@/lib/operation/temporary-customer-identity';
 import { assertAuthorizedReturnPayment, redeliveryAdjustmentDocumentId } from '@/lib/motoboy-redelivery-authorization';
 import { reconcileIfoodConfirmation } from '@/lib/ifood-confirmation-authority';
@@ -3629,6 +3629,9 @@ export const useAppStore = create<AppState>()(
       },
 
       addMotoboyAdjustment: async (adjustment) => {
+        const actorUid=get().user?.uid;
+        if(!actorUid)throw Error('Entre na conta antes de registrar o ajuste.');
+        if(adjustment.kind==='advance'&&adjustment.direction!=='deduction')throw Error('Adiantamento deve ser um abatimento.');
         if(adjustment.stock_supply_id||adjustment.id.startsWith('purchase-freight-'))throw Error('Taxa de coleta exige registro pela compra de origem.');
         if (!/^\d{4}-\d{2}-\d{2}$/.test(adjustment.operational_date)) {
           throw new Error('Data operacional do ajuste inválida.');
@@ -3650,11 +3653,19 @@ export const useAppStore = create<AppState>()(
         const dailySettlementRef = doc(db, 'operational_expenses', settlementDocumentId(
           `motoboy:${adjustment.motoboy_id}:${adjustment.operational_date}`,
         ));
-        await runTransaction(db, async (transaction) => {
+        const saved=await runTransaction(db, async (transaction) => {
           const closed = await transaction.get(dailySettlementRef);
           const existing = await transaction.get(adjustmentRef);
           if (closed.exists()) throw new Error('O acerto deste dia já foi fechado. Não é possível lançar ajustes.');
-          if (existing.exists()) throw new Error('Este retorno/ajuste já foi registrado, inclusive se cancelado. Revise o histórico.');
+          if(existing.exists()){
+            const recorded={...existing.data(),id:existing.id} as MotoboyAdjustment;
+            if(samePendingAdjustmentIntent(recorded,adjustment))return recorded;
+            throw new Error('Este retorno/ajuste já foi registrado, inclusive se cancelado. Revise o histórico.');
+          }
+          const driverRef=doc(db,'motoboys',adjustment.motoboy_id),driverSnap=await transaction.get(driverRef);
+          if(!driverSnap.exists())throw Error('Motoboy não encontrado.');
+          const pendingIndex=freightPendingIndex(driverSnap.data().settlement_pending_by_date);
+          pendingIndex[adjustment.operational_date]=[...new Set([...(pendingIndex[adjustment.operational_date]||[]),adjustment.id])];
           if (returnLinked) {
             const deliveryRef = doc(db, 'deliveries', adjustment.return_delivery_id!);
             const deliverySnap = await transaction.get(deliveryRef);
@@ -3668,11 +3679,15 @@ export const useAppStore = create<AppState>()(
               route:{...routeSnap.data(),id:routeSnap.id} as Route,
               motoboy:{...motoboySnap.data(),id:motoboySnap.id} as Motoboy});
           }
+          if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra o acerto.');
+          transaction.update(driverRef,{settlement_pending_by_date:pendingIndex});
           transaction.set(adjustmentRef, sanitizeForFirebase(adjustment));
+          return adjustment;
         });
+        if(!syncOwnerStillCurrent(actorUid,get().user?.uid))return;
         set((state) => ({
           motoboyAdjustments: [
-            adjustment,
+            saved,
             ...state.motoboyAdjustments.filter((item) => item.id !== adjustment.id),
           ],
         }));
@@ -3691,6 +3706,12 @@ export const useAppStore = create<AppState>()(
           if(remote.stock_supply_id)throw Error('Ajuste vinculado à coleta. Corrija pela origem da compra.');
           if (remote.status !== 'pending') {
             throw new Error(remote.status === 'incorporated' ? 'Ajuste já incorporado a um acerto.' : 'Ajuste já cancelado.');
+          }
+          const driverRef=doc(db,'motoboys',remote.motoboy_id),driver=await transaction.get(driverRef);
+          if(driver.exists()){
+            const index=freightPendingIndex(driver.data().settlement_pending_by_date);
+            releaseFreightReservation(index,remote.operational_date,id);
+            transaction.update(driverRef,{settlement_pending_by_date:index});
           }
           transaction.update(adjustmentRef, sanitizeForFirebase({
             status: 'cancelled',
@@ -3722,6 +3743,10 @@ export const useAppStore = create<AppState>()(
           where('source_id', '==', expense.source_id),
         ));
         if (!historical.empty) throw new Error('Já existe um acerto para este motoboy e dia.');
+        assertExplicitSettlementDisposition(expense);
+        if(!expense.motoboy_id||!expense.operational_date)throw Error('Identidade do acerto inválida.');
+        const pendingRemote=await getDocsFromServer(query(collection(db,'motoboy_adjustments'),where('motoboy_id','==',expense.motoboy_id),where('operational_date','==',expense.operational_date),where('status','==','pending')));
+        assertCompleteSettlementAdjustments(pendingRemote.docs.map(s=>s.id),new Set(adjustmentIds),true);
         const settlementRef = doc(db, 'operational_expenses', settlementDocumentId(expense.source_id));
         const adjustmentRefs = [...new Set(adjustmentIds)].map((id) => doc(db, 'motoboy_adjustments', id));
         const includedIds = new Set(adjustmentIds);
@@ -3741,6 +3766,8 @@ export const useAppStore = create<AppState>()(
           if(!freightDriverSnap.exists())throw Error('Motoboy do acerto não encontrado.');
           const pendingFreights=freightPendingIndex(freightDriverSnap.data().freight_pending_by_date);
           assertFreightIncluded(pendingFreights[expense.operational_date]||[],includedIds);
+          const pendingAdjustments=freightPendingIndex(freightDriverSnap.data().settlement_pending_by_date);
+          assertCompleteSettlementAdjustments(pendingAdjustments[expense.operational_date]||[],includedIds);
           const adjustmentSnapshots = [];
           for (const adjustmentRef of adjustmentRefs) adjustmentSnapshots.push(await transaction.get(adjustmentRef));
           for (const snapshot of adjustmentSnapshots) {
@@ -3752,7 +3779,7 @@ export const useAppStore = create<AppState>()(
             }
           }
           transaction.set(settlementRef, sanitizeForFirebase({ ...expense, id: settlementRef.id }));
-          if(pendingFreights[expense.operational_date]){delete pendingFreights[expense.operational_date];transaction.update(freightDriverRef,{freight_pending_by_date:pendingFreights,updated_at:now});}
+          if(pendingFreights[expense.operational_date]||pendingAdjustments[expense.operational_date]){delete pendingFreights[expense.operational_date];delete pendingAdjustments[expense.operational_date];transaction.update(freightDriverRef,{freight_pending_by_date:pendingFreights,settlement_pending_by_date:pendingAdjustments,updated_at:now});}
           adjustmentRefs.forEach((adjustmentRef) => transaction.update(adjustmentRef, sanitizeForFirebase({
             status: 'incorporated',
             settlement_source_id: expense.source_id,
@@ -3789,6 +3816,10 @@ export const useAppStore = create<AppState>()(
             where('source_id', '==', expense.source_id),
           ));
           if (!historical.empty) throw new Error('Já existe um acerto para este motoboy e dia.');
+          assertExplicitSettlementDisposition(expense);
+          const [,driverId,date]=expense.source_id.split(':');
+          const pendingRemote=await getDocsFromServer(query(collection(db,'motoboy_adjustments'),where('motoboy_id','==',driverId),where('operational_date','==',date),where('status','==','pending')));
+          assertCompleteSettlementAdjustments(pendingRemote.docs.map(s=>s.id),new Set(),true);
           const settlementRef = doc(db, 'operational_expenses', `settlement-${expense.source_id}`);
           await runTransaction(db, async (transaction) => {
             const existing = await transaction.get(settlementRef);
@@ -3797,6 +3828,7 @@ export const useAppStore = create<AppState>()(
             const driverSnap=await transaction.get(doc(db,'motoboys',driverId));
             if(!driverSnap.exists())throw Error('Motoboy do acerto não encontrado.');
             assertFreightIncluded(freightPendingIndex(driverSnap.data().freight_pending_by_date)[date]||[],new Set());
+            assertCompleteSettlementAdjustments(freightPendingIndex(driverSnap.data().settlement_pending_by_date)[date]||[],new Set());
             transaction.set(settlementRef, sanitizeForFirebase({ ...expense, id: settlementRef.id }));
           });
           set((state) => ({ operationalExpenses: [

@@ -198,3 +198,15 @@ const archived=archiveConfirmedPurchaseAttempt(syntheticStorage,attemptKey,saved
 assert.equal(JSON.parse(syntheticStorage.getItem(archived)).drafts[0].value,'preserve this draft');
 assert.equal(readPurchaseAttempt(syntheticStorage,attemptKey),null);
 assert.equal(syntheticStorage.getItem('draft-pending'),null);
+
+const {assertCompleteSettlementAdjustments,assertExplicitSettlementDisposition,samePendingAdjustmentIntent}=load('lib/motoboy-settlement-authority.ts');
+assert.throws(()=>assertCompleteSettlementAdjustments(['advance-new'],new Set()),/ajustes novos/);
+assert.throws(()=>assertCompleteSettlementAdjustments([],new Set(['cancelled']),true),/ajustes novos/);
+assert.doesNotThrow(()=>assertCompleteSettlementAdjustments(['advance-new'],new Set(['advance-new']),true));
+assert.throws(()=>assertExplicitSettlementDisposition({schema_version:3,settlement_cash_balance:10,settlement_carry_forward:false}),/Confirme/);
+assert.doesNotThrow(()=>assertExplicitSettlementDisposition({schema_version:3,settlement_cash_balance:10,settlement_balance_disposition:'carry_forward',settlement_carry_forward:true,settlement_cash_conference_confirmed:true}));
+assert.throws(()=>assertExplicitSettlementDisposition({schema_version:3,settlement_cash_balance:10,settlement_balance_disposition:'settled',settlement_carry_forward:true,settlement_cash_conference_confirmed:true}),/Confirme/);
+const {getMotoboyDayData}=load('lib/motoboy-analytics.ts');
+const paidDriver={id:'driver-synthetic',name:'Teste',payment_rule:{type:'fixed',fixed_amount:100}};
+const overpaid=getMotoboyDayData(paidDriver,'2026-12-10',[],[],[{id:'advance',kind:'advance',direction:'deduction',amount:150,description:'Adiantamento'}],true);
+assert.equal(overpaid.liquidFee,0);assert.equal(overpaid.excessDeductions,50);assert.equal(overpaid.storeCredit,50);

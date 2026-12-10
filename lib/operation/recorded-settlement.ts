@@ -7,6 +7,9 @@ export function recordedSettlementRows(expense:OperationalExpense,detailed=false
  const count=(label:string,value:unknown)=>{if(typeof value==='number'&&Number.isSafeInteger(value)&&value>=0)rows.push({label,value:String(value)});};
  money(typeof expense.settlement_gross_amount==='number'?'Custo bruto registrado':'Valor original registrado',expense.settlement_gross_amount??expense.amount);
  money('Líquido registrado',expense.settlement_net_payable);
+ money('Abatimentos excedentes',expense.settlement_excess_deductions);
+ money('Saldo anterior da loja',expense.settlement_prior_store_credit);
+ money('Saldo anterior do motoboy',expense.settlement_prior_motoboy_credit);
  count('Rotas registradas',expense.settlement_route_count);
  count('Visitas registradas',expense.settlement_delivery_count);
  money('Recebido em espécie',expense.settlement_cash_in_hand);
@@ -14,7 +17,10 @@ export function recordedSettlementRows(expense:OperationalExpense,detailed=false
  money('Líquido em espécie',expense.settlement_cash_collected);
  money('Devolvido à loja',expense.settlement_cash_handed_over_amount);
  money('Retido pelo motoboy',expense.settlement_cash_retained);
- money('Diferença calculada no registro',expense.settlement_cash_balance);
+ money(expense.settlement_direction==='store_credit'?'Diferença a devolver à loja':expense.settlement_direction==='motoboy_credit'?'Diferença a pagar ao motoboy':'Diferença calculada no registro',expense.settlement_cash_balance);
+ if(expense.settlement_cash_conference_confirmed===true)rows.push({label:'Conferência de caixa',value:'Confirmada pelo operador'});
+ if(expense.settlement_balance_disposition==='settled')rows.push({label:'Quitação da diferença',value:'Declarada pelo operador; sem comprovante bancário automático'});
+ if(expense.settlement_balance_disposition==='zero')rows.push({label:'Diferença',value:'Zero no registro confirmado'});
  if(expense.settlement_carry_forward===true){
   money('Saldo da loja transportado',expense.settlement_store_credit);
   money('Saldo do motoboy transportado',expense.settlement_motoboy_credit);
