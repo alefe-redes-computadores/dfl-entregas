@@ -90,3 +90,17 @@ assert.deepEqual(drinkChoices([{id:'a',name:'Coca 2L',active:true,unit:'un'},{id
 for(const file of ['app/entregas/nova/page.tsx','app/entregas/editar/page.tsx'])assert(fs.readFileSync(file,'utf8').includes('<OrderBeverageField value='),'shared draft editor '+file);
 const field=fs.readFileSync('components/deliveries/OrderBeverageField.tsx','utf8');
 assert(field.includes('editor.base!==value')&&field.includes('onChange(draft);dismiss()')&&!field.includes('addStockMovement'),'draft confirm only; stale input and inventory guard');
+
+const {transitionShift,selectedShiftContext}=load('lib/operation/shift-context.ts');
+const opening=transitionShift({isOpen:false},{isOpen:false},true,'2026-12-10T21:00:00Z','2026-12-10');
+assert.equal(selectedShiftContext(opening,'2026-12-10','2026-12-11').state,'open','overnight remains the opening date');
+assert.equal(selectedShiftContext(opening,'2026-12-09','2026-12-11').canManage,false,'historical controls cannot close current shift');
+const closed=transitionShift(opening,opening,false,'2026-12-11T04:00:00Z','2026-12-11');
+assert.equal(selectedShiftContext(closed,'2026-12-10','2026-12-11').state,'closed');
+assert.equal(closed.settlementShiftHistory[opening.settlementShift.openedAt].closedAt,'2026-12-11T04:00:00Z');
+assert.deepEqual(transitionShift(closed,opening,false,'2026-12-11T05:00:00Z','2026-12-11'),closed,'idempotent close');
+const reopened=transitionShift(closed,closed,true,'2026-12-11T21:00:00Z','2026-12-11');
+assert.throws(()=>transitionShift(reopened,opening,false,'2026-12-11T22:00:00Z','2026-12-11'),/mudou/);
+assert.equal(selectedShiftContext(reopened,'2026-12-10','2026-12-11').state,'closed','previous shift preserved');
+assert.equal(selectedShiftContext(transitionShift({isOpen:true},{isOpen:true},false,'2026-12-11T04:00:00Z','2026-12-11'),'2026-12-10','2026-12-11').state,'unknown','legacy no invented opening');
+assert(!fs.readFileSync('hooks/useStoreAutomation.ts','utf8').includes('updateStoreSettings'),'clock never writes actual shift state');

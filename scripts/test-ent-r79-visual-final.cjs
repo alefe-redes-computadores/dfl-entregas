@@ -30,7 +30,7 @@ const r54=read('scripts/check-r54-premium360.cjs');
 const r56=read('scripts/check-r56-visual.cjs');
 const r57=read('scripts/check-r57-lucide.cjs');
 
-ok(loja.includes('data-dfl-r79-navigation="loja"') && loja.includes('id="dfl-loja-acessos"'), 'Loja tem rotas de acesso e ancoras sem nova tela');
+ok(!loja.includes('data-dfl-r79-navigation="loja"') && loja.includes('id="dfl-loja-acessos"') && loja.indexOf('Operação do dia')<loja.indexOf('Gestão e abastecimento') && loja.indexOf('Gestão e abastecimento')<loja.indexOf('Pessoas e equipe'), 'Loja tem rotas de acesso e ancoras sem nova tela');
 ok(loja.includes('setIsScheduleEditorOpen(true)') && loja.includes('<SiteAdminHub'), 'Abertura, expediente e Admin Site preservados');
 ok(loja.includes("router.push('/clientes')") && loja.includes("router.push('/motoboys')") && loja.includes("router.push('/equipe')"), 'Pessoas acessiveis na Loja');
 ok(mais.includes('Inteligência de clientes') && mais.includes('Comunicação com clientes'), 'Mais diferencia operacao e tecnicos');

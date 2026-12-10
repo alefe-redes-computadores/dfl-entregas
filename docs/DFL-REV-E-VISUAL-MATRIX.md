@@ -56,3 +56,25 @@ Fonte soberana: DFL-ENTREGAS-CADERNO-VISUAL-ORIGINAL-REV-E.pdf (61 páginas), ZI
 ## Gate terminal
 
 Cada variante deve ter captura real em dados sintéticos, comparação em dimensões equivalentes e registro explícito de divergências intencionais, com estados de foco, teclado, scroll, acessibilidade e erro. Não reutilizar screenshots originais como se fossem capturas do produto. Não publicar por existência de arquivo, teste de DOM ou build isolado. Faltam execução integral, prova de paridade, fechamento de todos os contratos e auditoria independente.
+
+## Rev. F — 13 contratos complementares (61 referências documentais no total)
+
+Caderno contextual: 27 páginas; 21 capturas de protótipo e 4 diagnósticos consultados no PDF. ZIP de capturas independentes indisponível nesta sessão. CTX06-R3 substitui p.11, CTX10-R2 e CTX11–13 prevalecem. Não há 61 telas independentes. Nenhuma das novas referências possui ainda cotejo da implementação certificado.
+
+| Referência | Páginas | Superfície | Estado |
+|---|---:|---|---|
+| CTX01 | 3–4 | Home | Pendente: projeção histórica e distribuição |
+| CTX02 | 5–6 | Home/motoboys | Pendente: remuneração contextual |
+| CTX03 | 6–8 | Pedidos | Pendente: filtros relacionais |
+| CTX04 | 8–9 | FilterSheet | Pendente: data e prévia |
+| CTX05 | 10 | ClosedRoutesSection | Pendente: densidade e duração |
+| CTX06-R3 | 19–21 | Minha Loja | Grupos únicos; preservar subfluxos; cotejo pendente |
+| CTX07 | 12–13 | Loja/horários | Edição múltipla e exceções; validação pendente |
+| CTX08 | 14 | Motoboys | Pendente: presença e política |
+| CTX09 | 15 | Equipe | Pendente: resumo contextual |
+| CTX10-R2 | 16–17 | Mais | Grupos reorganizados; dados/recuperação e suporte ainda pendentes |
+| CTX11 | 18 | BottomNav | Barra flutuante e FAB nas raízes; cotejo pendente |
+| CTX12 | 22 | Header/PageHeader | Cabeçalho compartilhado e busca única; cotejo pendente |
+| CTX13 | 23 | Loja/Home | Loja com contexto histórico por recibo; Home pendente |
+
+0/61 referências homologadas visualmente com evidência comparativa. Matriz de trabalho, não recibo de publicação.

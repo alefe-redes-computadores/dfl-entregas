@@ -21,6 +21,7 @@ interface PageHeaderProps {
 export function PageHeader({ title, subtitle, to, onBack, action, eyebrow, tone='emerald',backLabel='Voltar',root=false }: PageHeaderProps) {
   const router = useRouter();
 
+  if(root)return action?<div className="flex justify-end">{action}</div>:null;
   return (
     <div className="mb-3 flex items-center gap-3 border-b border-zinc-800/80 pb-3 pt-1">
       {!root&&<button

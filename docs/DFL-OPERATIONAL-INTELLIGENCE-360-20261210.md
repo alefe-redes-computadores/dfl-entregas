@@ -51,3 +51,10 @@ All 16 authorities and 46 boards remain in scope. Identity/contact/location proo
 ## Rev. E — seletor OP11/B
 
 - Cadastro/edição compartilham editor de rascunho de bebidas com busca em produtos ativos de unidade compatível, quantidades, confirmação, cancelamento, texto manual preservado e proteção contra sobrescrita de alteração externa. Nenhum lançamento de estoque no seletor. Mantém campo legado como autoridade; ID de catálogo persistente e equivalência visual ainda pendentes. Casos sintéticos de quantidade, duplicidade de descrição incerta, decimal, limite e catálogo foram acrescentados ao teste existente.
+
+## Rev. F — checkpoint consolidado 9
+
+- Caderno contextual consultado; autoridade 48+13. ZIP separado não localizado. Matriz ampliada sem certificar fidelidade.
+- Laboratório 48576809124: Chromium, emulador e exportação estática PASS, TypeScript PASS, PRE-APK FAIL R93 (regex de fila que excluía callbacks async) e R15 (espaçamento de propriedade). Mantidos os testes de fila e adicionada verificação da transação de prontidão/saída.
+- Relógio não escreve estado real; notificações programadas preservadas. Recibos de abertura/fechamento arquivados no documento existente, CAS contra expediente observado, reabertura com novo recibo e histórico sem inventar registros legados. Limite defensivo de 3000 recibos: futura migração de arquivo deve preceder limite físico Firestore. Não garante ainda associação financeira/rotas por expediente após meia-noite, nem presença efetiva da equipe.
+- Loja unificada por grupos, editor semanal multi-dia/exceções, estado selecionado separado do atual. Preservadas entradas de Site e editores existentes. Mais reorganizado, tema real, saúde e diagnóstico; preços e acertos apontam a fluxos existentes, não novos cadastros. Cabeçalho único nas raízes e busca sem duplicar, navegação flutuante com criação contextual. Não concluídas as telas CTX01–05, CTX08–09 nem todos os itens CTX10/13. Não houve escrita em banco, merge ou publicação.

@@ -1,3 +1,4 @@
+import {transitionShift} from '@/lib/operation/shift-context';
 import {findStrongCustomer,activeCustomer,assertActiveCustomerRecord,assertActiveCustomerLinks} from '@/lib/customer-identity-360';
 import {customerIdentityRequest} from '@/lib/integration/client/customerIdentity';
 import { futureRoutePlan } from '@/lib/operation/future-route-planning';
@@ -345,6 +346,7 @@ interface AppState {
   storeSettings: {
     isOpen: boolean;
     settlementShift?: { date: string; openedAt: string; closedAt: string|null };
+    settlementShiftHistory?: Record<string,{date:string;openedAt:string;closedAt:string|null}>;
     openingTime: string; // Legado
     closingTime: string; // Legado
     activeDays: number[]; // Legado
@@ -645,7 +647,7 @@ export const useAppStore = create<AppState>()(
         if (!uid) throw Error('Entre na conta antes de alterar a operação.');
         const currentSettings = get().storeSettings;
         // O recibo do expediente pertence exclusivamente à transição confirmada.
-        const {isOpen,settlementShift: _ignoredShift,...patch} = settings;
+        const {isOpen,settlementShift: _ignoredShift,settlementShiftHistory: _ignoredHistory,...patch} = settings;
         const ref = doc(db, 'store', 'store_settings');
         const hasTransition = typeof isOpen === 'boolean';
         const newSettings = {...currentSettings,...patch};
@@ -661,13 +663,9 @@ export const useAppStore = create<AppState>()(
               const remote = await tx.get(ref);
               const previous = remote.data() as Partial<AppState['storeSettings']>|undefined;
               const at = new Date().toISOString();
-              let shift = previous?.settlementShift;
-              if (isOpen && previous?.isOpen !== true) {
-                shift = {date:dateKey(new Date(at)),openedAt:at,closedAt:null};
-              } else if (!isOpen && previous?.isOpen === true && shift && !shift.closedAt) {
-                shift = {...shift,closedAt:at};
-              }
-              const confirmed = {...snapshot,isOpen,...(shift?{settlementShift:shift}:{})};
+              if (!syncOwnerStillCurrent(uid,get().user?.uid)) throw Error('A conta mudou. Reabra a operação.');
+              const transition=transitionShift(previous||{},currentSettings,isOpen!,at,dateKey(new Date(at)));
+              const confirmed = {...snapshot,...transition};
               tx.set(ref,sanitizeForFirebase(confirmed),{merge:true});
               return confirmed;
             });

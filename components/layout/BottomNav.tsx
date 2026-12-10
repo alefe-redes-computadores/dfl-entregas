@@ -89,16 +89,14 @@ export function BottomNav() {
                             },
                           ],
                         }
-                      : pathname === '/'
+                      : ['/','/relatorios','/mais'].includes(pathname)
                         ? {
                             kind: 'sheet',
                             label: 'Adicionar',
                             options: [
                               {
                                 href:
-                                  pathname === '/'
-                                    ? '/rotas/nova?returnTo=%2F'
-                                    : '/rotas/nova?returnTo=%2Floja',
+                                  '/rotas/nova?returnTo='+encodeURIComponent(pathname),
                                 label: 'Adicionar rota',
                                 description: 'Abrir uma nova rota de entrega',
                                 icon: Bike,
@@ -106,9 +104,7 @@ export function BottomNav() {
                               },
                               {
                                 href:
-                                  pathname === '/'
-                                    ? '/entregas/nova?returnTo=%2F'
-                                    : '/entregas/nova?returnTo=%2Floja',
+                                  '/entregas/nova?returnTo='+encodeURIComponent(pathname),
                                 label: 'Adicionar entrega',
                                 description: 'Lançar um pedido em uma rota aberta',
                                 icon: PackagePlus,
@@ -140,8 +136,8 @@ export function BottomNav() {
 
   return (
     <>
-      <nav data-dfl-bottom-nav="true" aria-label="Navegação principal" className="dfl-fixed-width safe-bottom pointer-events-none fixed bottom-0 left-1/2 z-40 -translate-x-1/2 px-2 pb-1">
-        <div className="pointer-events-auto mx-auto flex w-full items-center justify-between rounded-[22px] border border-zinc-800/80 bg-zinc-950/95 px-1.5 py-1.5 shadow-[0_-10px_36px_rgba(0,0,0,.38)] backdrop-blur-xl">
+      <nav data-dfl-bottom-nav="true" aria-label="Navegação principal" className="dfl-fixed-width safe-bottom pointer-events-none fixed bottom-0 left-1/2 z-40 -translate-x-1/2 px-3 pb-1">
+        <div className="pointer-events-auto mx-auto flex w-full items-center justify-between rounded-full border border-zinc-700/70 bg-zinc-950/95 px-2 py-1.5 shadow-[0_-10px_36px_rgba(0,0,0,.38)] backdrop-blur-xl">
           {NAV_ITEMS.filter((item) => item.href !== '__fab__' || Boolean(addMode)).map((item) => {
             const Icon = item.icon;
             const isFab = item.href === '__fab__';
@@ -154,7 +150,7 @@ export function BottomNav() {
                     type="button"
                     onClick={handleAdd}
                     aria-label={addMode?.label || 'Adicionar'}
-                    className="-mt-6 flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-[18px] border border-amber-300/40 bg-gradient-to-br from-amber-300 to-amber-500 text-zinc-950 shadow-[0_10px_26px_rgba(245,158,11,.28)] transition-transform active:scale-90"
+                    className="flex h-[48px] w-[58px] shrink-0 items-center justify-center rounded-full border border-amber-300/40 bg-gradient-to-br from-amber-300 to-amber-500 text-zinc-950 shadow-[0_10px_26px_rgba(245,158,11,.28)] transition-transform active:scale-90"
                   >
                     <Icon size={26} strokeWidth={2.5} />
                   </button>
@@ -169,13 +165,13 @@ export function BottomNav() {
                 onClick={() => requestOperationalLeave(()=>router.push(item.href))}
                 aria-current={isActive ? 'page' : undefined}
                 className={clsx(
-                  'mx-0.5 flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-[14px] py-1.5 text-[9px] font-black transition',
+                  'mx-0.5 flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-full py-1.5 text-[10px] font-black transition',
                   isActive ? 'bg-emerald-500/10 text-emerald-400' : 'text-zinc-600 active:bg-zinc-900',
                 )}
               >
                 <span className="relative">
                   <Icon size={22} strokeWidth={isActive ? 2.5 : 2} />
-                  {siteUnread > 0 && (item.href === '/' || item.href === '/loja') && (
+                  {siteUnread > 0 && item.href === '/loja' && (
                     <b className="absolute -right-3 -top-2 grid min-w-[17px] place-items-center rounded-full border-2 border-zinc-950 bg-amber-400 px-1 text-[7px] leading-[13px] text-zinc-950">
                       {siteUnread > 9 ? '9+' : siteUnread}
                     </b>

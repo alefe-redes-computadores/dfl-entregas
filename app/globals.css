@@ -583,3 +583,7 @@ html[data-dfl-platform="android"] [data-sonner-toaster].dfl-toaster[data-y-posit
 }
 .dfl-toast [data-content]{min-width:0;overflow-wrap:anywhere;}
 .dfl-toast [data-button]{flex-shrink:0;min-height:32px;}
+
+/* Root surfaces own one top inset; deep editors keep their original safe-area. */
+header.dfl-root-header.safe-top { padding-top: calc(max(var(--dfl-safe-top),var(--dfl-native-statusbar-fallback)) + 8px); }
+html[data-dfl-platform="android"] header.dfl-root-header.safe-top { padding-top:calc(max(var(--dfl-safe-top),var(--dfl-native-statusbar-fallback)) + 8px)!important; }

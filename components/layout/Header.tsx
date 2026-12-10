@@ -30,7 +30,9 @@ function getGreeting(): string {
 
 export function Header() {
   const pathname = usePathname();
-  const focusedForm = !['/','/mais'].includes(pathname.replace(/\/$/,'')||'/');
+  const rootPath=pathname.replace(/\/$/,'')||'/';
+  const focusedForm = !['/','/loja','/relatorios','/mais'].includes(rootPath);
+  const rootTitle:Record<string,string>={'/':'Início','/loja':'Minha Loja','/relatorios':'Relatórios','/mais':'Mais'};
   const isSyncing = useAppStore((state) => state.isSyncing);
   const syncError = useAppStore((state) => state.syncError);
   const user = useAppStore((state) => state.user);
@@ -206,23 +208,22 @@ export function Header() {
 
   return (
     <>
-      <header className="safe-top sticky top-0 z-40 border-b border-zinc-800/80 bg-zinc-950/90 px-3 sm:px-5 pb-4 pt-4 backdrop-blur-md">
+      <header className="safe-top dfl-root-header sticky top-0 z-40 border-b border-zinc-800/80 bg-zinc-950/90 px-3 sm:px-5 pb-2 backdrop-blur-md">
         <div className="flex items-center justify-between">
           <div className="flex min-w-0 flex-1 items-center gap-2">
             {/* Avatar Clicável que abre o modal de perfil */}
-            <button
+            {rootPath==='/'&&<button
               type="button"
               aria-label="Abrir perfil"
               onClick={() => {setAssistantOpen(false);setAlertsOpen(false);setIsProfileOpen(true);}}
               className="relative h-11 w-11 shrink-0 overflow-hidden rounded-full bg-gradient-to-br from-emerald-500 to-emerald-700 ring-2 ring-zinc-800 active:scale-95 transition-transform"
             >
               <UserAvatar photoURL={photoURL} fallbackPhotoURLs={ownerPhotoCandidates(user,ownerProfile)} name={user?.displayName} fallbackClassName="text-sm" />
-            </button>
+            </button>}
 
             <div className="flex min-w-0 flex-col">
-              <span className="truncate font-heading text-base sm:text-lg font-bold leading-tight text-zinc-50">
-                {greeting}, {firstName}
-              </span>
+              <h1 className="truncate font-heading text-lg font-bold leading-tight text-zinc-50">{rootTitle[rootPath]}</h1>
+              {rootPath==='/'&&<span className="truncate text-[10px] text-zinc-400">{greeting}, {firstName}</span>}
               <div className="flex items-center gap-1.5 mt-0.5">
                 
                 <span aria-hidden="true" data-dfl-sync-state={syncView.state} className={'relative flex h-2.5 w-2.5 shrink-0 rounded-full '+(syncView.state==='busy'?'bg-sky-500':syncView.state==='failed'||syncView.state==='offline'?'bg-amber-500':syncView.state==='recent'?'bg-emerald-500':'bg-zinc-500')}>
@@ -242,9 +243,9 @@ export function Header() {
 
           <div className="flex shrink-0 items-center gap-1">
             {isSuperadminUid(user?.uid)&&<OperationalAlertBell open={alertsOpen} onOpen={()=>{setIsProfileOpen(false);setAssistantOpen(false);setAlertsOpen(true);}} onClose={()=>setAlertsOpen(false)}/>}
-            <button type="button" aria-label="Abrir Busca 360" title="Busca 360 · Ctrl+K" onClick={() => { setIsProfileOpen(false); setAlertsOpen(false); setAssistantInitial(undefined); searchReturn.current=null; setAssistantOpen(true); }} className="grid h-10 w-10 place-items-center rounded-xl border border-amber-500/25 bg-amber-500/[.08] text-amber-300 transition active:scale-95 active:bg-amber-500/15">
+            {searchAllowed&&<button type="button" aria-label="Abrir Busca 360" title="Busca 360 · Ctrl+K" onClick={() => { setIsProfileOpen(false); setAlertsOpen(false); setAssistantInitial(undefined); searchReturn.current=null; setAssistantOpen(true); }} className="grid h-10 w-10 place-items-center rounded-xl border border-amber-500/25 bg-amber-500/[.08] text-amber-300 transition active:scale-95 active:bg-amber-500/15">
               <Search size={18} />
-            </button>
+            </button>}
             <button
               type="button"
               onClick={() => void refreshNow(true)}
