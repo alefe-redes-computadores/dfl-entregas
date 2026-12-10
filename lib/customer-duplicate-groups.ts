@@ -103,6 +103,7 @@ export function customerUnverifiedNameGroups(
     .replace(/[^a-z0-9]+/g,' ').replace(/\s+/g,' ').trim();
   const names = new Map<string,Customer[]>();
   for(const customer of customers){
+    if(customer.merged_into||customer.internal_owner_verified||customer.exclude_from_analytics||customer.exclude_from_rankings)continue;
     const name=normalize(customer.name);
     if(!name)continue;
     const list=names.get(name)||[];

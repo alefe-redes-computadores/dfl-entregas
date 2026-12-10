@@ -293,3 +293,13 @@ assert(batchWriter.includes("realRouteIds.map(id=>transaction.get(doc(db,'routes
 assert(batchWriter.includes("remoteRoutes.some(route=>!route.exists()||route.data()?.status!=='aberta')"));
 assert(batchWriter.indexOf("realRouteIds.map(id=>transaction.get(doc(db,'routes',id)))")<batchWriter.indexOf('prepared.forEach((item, index) => transaction.set'));
 assert(singleWriter.includes("syncOwnerStillCurrent(actorUid,get().user?.uid)")&&batchWriter.includes("syncOwnerStillCurrent(batchActorUid,get().user?.uid)"));
+
+const duplicateGroups=load('lib/customer-duplicate-groups.ts');
+const unverifiedA={id:'review-a',name:'Pessoa sintética',address:'Rua sintética, 12'};
+assert.equal(duplicateGroups.customerUnverifiedNameGroups([unverifiedA,{...unverifiedA,id:'review-b'}],[]).length,1);
+assert.equal(duplicateGroups.customerUnverifiedNameGroups([unverifiedA,{...unverifiedA,id:'review-b',merged_into:'review-a'}],[]).length,0);
+assert.equal(duplicateGroups.customerUnverifiedNameGroups([unverifiedA,{...unverifiedA,id:'review-b',exclude_from_rankings:true}],[]).length,0);
+const customerWorkspace=fs.readFileSync('app/clientes/page.tsx','utf8');
+assert(customerWorkspace.includes('customers.filter(activeCustomer)')&&customerWorkspace.includes('row.addresses.map(address=>({customer:row.customer,address}))'));
+assert(customerWorkspace.includes('addressId='+String.fromCharCode(39)+'+encodeURIComponent(address.id)'));
+assert(customerWorkspace.includes("viewRestored!==viewKey")&&customerWorkspace.includes("'dfl:r78:clientes:filters:'+uid"));
