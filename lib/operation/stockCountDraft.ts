@@ -9,6 +9,7 @@ export type StockDraftState = Readonly<{
   touched: boolean;
   changed: boolean;
   conflict: boolean;
+  valid: boolean;
 }>;
 
 export function stockCountDraftState(
@@ -18,8 +19,9 @@ export function stockCountDraftState(
 ): StockDraftState {
   const validReference = typeof expected === 'number' && Number.isFinite(expected) && expected >= 0;
   const reference = validReference ? expected! : current;
-  const quantity = raw === undefined ? current : parseStockQuantityInput(raw);
-  const touched = raw !== undefined && quantity !== reference;
+  const valid=raw===undefined||validPhysicalCount(raw);
+  const quantity = raw === undefined||!valid ? current : parseStockQuantityInput(raw);
+  const touched = raw !== undefined && (!valid || quantity !== reference);
   // Entrada nao editada acompanha o saldo mais recente. Nao vira movimento ficticio.
   const expectedQuantity = touched ? reference : current;
   return {
@@ -27,8 +29,9 @@ export function stockCountDraftState(
     expectedQuantity,
     display: touched ? raw! : String(current),
     touched,
-    changed: touched && quantity !== current,
+    changed: valid && touched && quantity !== current,
     conflict: touched && (!validReference || current !== reference),
+    valid,
   };
 }
 
@@ -39,10 +42,30 @@ export function reviewStockCountDraft<T extends CountProduct>(
 ) {
   const changed: T[] = [];
   const conflicts: T[] = [];
+  const invalid:T[]=[];
   for (const product of products) {
     const state = stockCountDraftState(product.current_quantity, values[product.id], baseline[product.id]);
+    if(!state.valid)invalid.push(product);
     if (state.changed) changed.push(product);
     if (state.conflict) conflicts.push(product);
   }
-  return { changed, conflicts };
+  return { changed, conflicts, invalid };
 }
+
+/** Never turn blank, malformed or negative input into a physical zero. */
+export function validPhysicalCount(raw:string):boolean{
+ const v=raw.trim();
+ return /^(?:\d+(?:[.,]\d{1,4})?|[.,]\d{1,4})$/.test(v)&&Number.isFinite(Number(v.replace(',','.')));
+}
+export function validCountReason(value:unknown):boolean{
+ return typeof value==='string'&&value.trim().length>=3&&value.trim().length<=180;
+}
+export function reviewedStockCount<T extends CountProduct>(products:readonly T[],values:Readonly<Record<string,string>>,baseline:Readonly<Record<string,number>>,reviewed:Readonly<Record<string,boolean>>){
+ const result:Record<string,boolean>={};
+ for(const p of products){
+  const state=stockCountDraftState(p.current_quantity,values[p.id],baseline[p.id]);
+  if(reviewed[p.id]&&state.valid&&!state.conflict&&baseline[p.id]===p.current_quantity)result[p.id]=true;
+ }
+ return result;
+}
+export const STOCK_COUNT_SESSION_BASE='dfl-stock-count-session-v2';

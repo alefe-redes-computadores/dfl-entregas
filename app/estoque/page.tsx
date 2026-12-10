@@ -11,6 +11,7 @@ import { StockOpeningReview } from '@/components/stock/StockOpeningReview';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertTriangle, Archive, BadgeDollarSign, BarChart3, Boxes, ChevronDown, ChevronLeft, ClipboardCheck, History, ListChecks, PackagePlus, Search, Store, Wallet, WandSparkles, SlidersHorizontal, X, CalendarDays } from 'lucide-react';
+import {StockCountResume} from '@/components/stock/StockCountResume';
 import { useAppStore } from '@/store/useAppStore';
 import { StockCatalogHealth } from '@/components/stock/StockCatalogHealth';
 import { stockLevel, stockProductValue, stockValue, stockBelowConfiguredMinimum } from '@/lib/stock';
@@ -41,7 +42,8 @@ import { stockContextSignals } from '@/lib/operation/contextual-signals';
 
 export default function StockPage() {
   const router=useRouter(); const products=useAppStore(s=>s.stockProducts); const movements=useAppStore(s=>s.stockMovements);const supplies=useAppStore(s=>s.stockSupplies);const committedMap=useMemo(()=>committedStockQuantityMap(supplies),[supplies]);
-  const replenishmentRadar=useMemo(()=>buildReplenishmentRadar(products,committedMap),[products,committedMap]); const openPurchasesCount=useMemo(()=>supplies.filter(s=>s.status==='solicitado').length,[supplies]);
+  const replenishmentRadar=useMemo(()=>buildReplenishmentRadar(products,committedMap),[products,committedMap]); const openPurchasesCount=useMemo(()=>supplies.filter(s=>['solicitado','em_compra','recebido'].includes(s.status)&&!s.stock_integrated_at&&!s.stock_reversed_at).length,[supplies]);
+  const marketCount=useMemo(()=>supplies.filter(s=>s.status==='em_compra'&&!s.stock_integrated_at&&!s.stock_reversed_at).length,[supplies]);
   const [query,setQuery]=useState(()=>readStockUiStorage('session','dfl-stock-query')||''); const [brainOpen,setBrainOpen]=useState(false); const [radarOpen,setRadarOpen]=useState(false); const [reviewOpen,setReviewOpen]=useState(false); const [operationsOpen,setOperationsOpen]=useState(false); const [moreOpen,setMoreOpen]=useState(false); const [commercialOnly,setCommercialOnly]=useState(false); const [categoryFilter,setCategoryFilter]=useState(''); const [purchaseOnly,setPurchaseOnly]=useState(false);
   const [planningTab,setPlanningTab]=useState<'dia'|'montar'>(()=>typeof window==='undefined'?'dia':parseStockPanelPreferences({planningTab: readStockUiStorage('local','dfl-stock-planning-tab')}).planningTab);
   const [filter,setFilter]=useState<'todos'|'baixo'|'zero'>(()=>typeof window==='undefined'?'todos':parseStockPanelPreferences({filter:readStockUiStorage('local','dfl-stock-filter')}).filter);
@@ -123,7 +125,7 @@ export default function StockPage() {
   const recommendations=useMemo(()=>buildStockRecommendations(active,movements),[active,movements]);
   const stockBrain=useMemo(()=>stockIntelligenceSummary(active,movements,recommendations),[active,movements,recommendations]);
   const recommendationMap=useMemo(()=>new Map(recommendations.map(item=>[item.productId,item])),[recommendations]);
-  const suggested=useMemo(()=>active.filter(p=>{const r=recommendationMap.get(p.id);if(!r)return false;return guardedStockRecommendation(p,r).quantity>0}).sort(prioritySort),[active,recommendationMap]);
+  const suggested=useMemo(()=>active.filter(p=>{const r=recommendationMap.get(p.id);if(!r)return false;return commercialPurchasePlan(p,guardedStockRecommendation(p,r).quantity,committedMap.get(p.id)||0).netNeed>0}).sort(prioritySort),[active,recommendationMap,committedMap]);
   const commercialMissing=useMemo(()=>active.filter(p=>{const status=commercialProductStatus(p);return status==='fractional_without_presentation'||status==='invalid_presentation'}),[active]);
   const purchaseReview=useMemo(()=>suggested.filter(p=>{const rec=recommendationMap.get(p.id);const guarded=guardedStockRecommendation(p,rec);const plan=commercialPurchasePlan(p,guarded.quantity,committedMap.get(p.id)||0);return plan.netNeed>0&&!stockBuyReview(p,plan).autoSelect;}),[suggested,recommendationMap,committedMap]);
   const daily=useMemo(()=>{
@@ -161,15 +163,17 @@ export default function StockPage() {
     </FilterSheet>}
     {!query&&<section className="overflow-hidden rounded-[20px] border border-zinc-800 bg-zinc-900/45" aria-label="Resumo do estoque">
       <div className="grid grid-cols-3 divide-x divide-zinc-800">
-        <CompactMetric label="Ativos" value={String(active.length)} onClick={()=>applyStockFilter("todos")} />
-        <CompactMetric label="Zerados" value={String(stockCounts.zero)} alert={stockCounts.zero>0} onClick={()=>applyStockFilter("zero")} />
-        <CompactMetric label="Comprar" value={String(suggested.length)} alert={suggested.length>0} onClick={()=>applyStockFilter("todos",true)} />
+        <CompactMetric label="Críticos" value={String(stockCounts.baixo)} alert={stockCounts.baixo>0} onClick={()=>applyStockFilter("baixo")} />
+        <CompactMetric label="A comprar" value={String(suggested.length)} alert={suggested.length>0} onClick={()=>applyStockFilter("todos",true)} />
+        <CompactMetric label="Em compra" value={String(marketCount)} onClick={()=>rememberAndPush("/abastecimentos")} />
       </div>
       <div className="flex items-center justify-between gap-3 border-t border-zinc-800 px-3.5 py-2 text-[11px] font-bold text-zinc-500">
-        <span>Valor estimado <b className="text-zinc-300">{money(estimatedStockValue)}</b></span>
+        <span>{active.length} ativos · <b className="text-zinc-300">{money(estimatedStockValue)}</b> estimados</span>
         <span>{openPurchasesCount} {openPurchasesCount===1?'compra aberta':'compras abertas'}</span>
       </div>
     </section>}
+    {!query&&!filtering&&<StockCountResume products={active} onOpen={()=>rememberAndPush('/estoque/contagem')}/>}
+    {!query&&!filtering&&suggested.length>0&&<section aria-label="Reposição prioritária" className="space-y-2"><h2 className="px-1 text-xs font-black text-zinc-100">Reposição prioritária</h2>{suggested.slice(0,3).map(p=>{const rec=recommendationMap.get(p.id);const plan=commercialPurchasePlan(p,rec?guardedStockRecommendation(p,rec).quantity:0,committedMap.get(p.id)||0);return <button key={p.id} type="button" onClick={()=>rememberAndPush('/estoque/detalhes?id='+encodeURIComponent(p.id)+'&from=estoque',p.id)} className="flex min-h-16 w-full items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-900/45 p-3 text-left"><span className="min-w-0"><strong className="block truncate text-xs text-zinc-100">{p.name}</strong><span className="mt-1 block text-[11px] text-zinc-400">{formatStockQuantity(p.current_quantity,p.unit)} disponíveis</span><span className="mt-1 block text-[11px] font-bold text-amber-300">Comprar {humanPurchasePlan({purchaseQuantity:plan.purchaseQuantity,baseQuantity:plan.baseQuantity,baseUnit:p.unit,presentation:plan.presentation})}</span>{plan.committedQuantity>0&&<span className="block text-[10px] text-sky-300">{formatStockQuantity(plan.committedQuantity,p.unit)} em compras pendentes</span>}</span><ChevronLeft size={16} className="shrink-0 rotate-180 text-zinc-500"/></button>;})}</section>}
     {!query&&<section className="grid grid-cols-3 gap-2"><Shortcut icon={ClipboardCheck} label="Contagem" color="text-sky-400" onClick={()=>rememberAndPush('/estoque/contagem')}/><Shortcut icon={ListChecks} label="Comprar" color="text-amber-400" onClick={()=>rememberAndPush('/estoque/compras')}/><Shortcut icon={moreOpen?X:Boxes} label={moreOpen?'Fechar':'Mais'} color="text-emerald-400" onClick={()=>setMoreOpen(v=>!v)}/>{moreOpen&&<><Shortcut icon={BarChart3} label="Relatórios" color="text-emerald-400" onClick={()=>rememberAndPush('/estoque/relatorios')}/><Shortcut icon={Archive} label="Arquivados" color="text-zinc-400" onClick={()=>rememberAndPush('/estoque/arquivados')}/><Shortcut icon={Store} label="Fornecedores" color="text-orange-400" onClick={()=>rememberAndPush('/estoque/fornecedores')}/><Shortcut icon={BadgeDollarSign} label="Preços" color="text-lime-400" onClick={()=>rememberAndPush('/estoque/precos')}/><Shortcut icon={WandSparkles} label="Catálogo" color="text-violet-400" onClick={()=>rememberAndPush('/estoque/catalogo')}/></>}</section>}
       {!query&&<BeverageStockReview />}
     {!query&&!filtering&&<section aria-label="Planejamento e conferência" className="overflow-hidden rounded-[20px] border border-zinc-800 bg-zinc-900/35">

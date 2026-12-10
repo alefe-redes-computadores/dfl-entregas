@@ -90,6 +90,7 @@ import { isRouteDepartureReady, routeDepartureSignature, routeDepartureActiveDel
 import { assertSiteRouteAllocation, siteInboxProjection } from '@/lib/operation/siteInboxPolicy';
 import { activeRouteDeliveries, canAutoCloseRoute } from '@/lib/route-closure-eligibility';
 import { groupStockSupplyItems, planStockSupplyLedger } from '@/lib/stock-supply-ledger';
+import {validCountReason} from '@/lib/operation/stockCountDraft';
 import { planStockMovement, planStockCount, type StockCountInput } from '@/lib/stock-mutation-plan';
 import { assertFreightIncluded,assertPostedFreightUnchanged,freightPostingId,planPurchaseFreight,planLinkedUberCorrection,structuredFreight } from '@/lib/operation/stock-freight';
 
@@ -2069,6 +2070,8 @@ export const useAppStore = create<AppState>()(
 
       countStockProducts: async (counts, responsible) => {
         if (!counts.length) return;
+        const actorUid=get().user?.uid;
+        if(!actorUid)throw Error('Entre na conta antes de salvar a contagem.');
         // 2 escritas por item (produto + movimento); limite conservador
         // para preservar atomicidade e evitar lotes acima do limite Firestore.
         if (counts.length > 200) throw new Error('Confira até 200 produtos por vez. Divida a contagem para manter cada lote atômico.');
@@ -2080,6 +2083,7 @@ export const useAppStore = create<AppState>()(
           if (!Number.isFinite(row.expected_quantity) || row.expected_quantity < 0) {
             throw new Error('Saldo original da contagem ausente. Reabra a conferência para evitar sobrescrever outra movimentação.');
           }
+          if(row.quantity!==row.expected_quantity&&!validCountReason(row.reason))throw Error('Justifique cada divergência da contagem física.');
           ids.add(row.product_id);
         }
         // Identificador único por tentativa, criado FORA do callback que o SDK pode repetir.
@@ -2100,6 +2104,7 @@ export const useAppStore = create<AppState>()(
             });
             const now = new Date().toISOString();
             const plan = planStockCount(counts, products, operationId, now, responsible);
+            if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra a contagem.');
             // Se algum produto mudou desde que a contagem foi iniciada,
             // o planejador lança erro e NENHUMA escrita é feita.
             plan.changed.forEach((product) => {
@@ -2111,7 +2116,7 @@ export const useAppStore = create<AppState>()(
             return plan;
           });
         } catch (error) {
-          if (latestProducts.size && error instanceof Error && /mudou em outro aparelho/.test(error.message)) {
+          if (syncOwnerStillCurrent(actorUid,get().user?.uid)&&latestProducts.size && error instanceof Error && /mudou em outro aparelho/.test(error.message)) {
             set((state) => ({
               stockProducts: state.stockProducts.map((item) => latestProducts.get(item.id) || item),
             }));
@@ -2121,6 +2126,7 @@ export const useAppStore = create<AppState>()(
           }
           throw error;
         }
+        if(!syncOwnerStillCurrent(actorUid,get().user?.uid))return;
         const changed = new Map(result.changed.map((item) => [item.id, item]));
         const records = new Set(result.records.map((item) => item.id));
         set((state) => ({
