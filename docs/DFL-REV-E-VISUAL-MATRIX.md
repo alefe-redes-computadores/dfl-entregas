@@ -63,7 +63,7 @@ Caderno contextual: 27 páginas; 21 capturas de protótipo e 4 diagnósticos con
 
 | Referência | Páginas | Superfície | Estado |
 |---|---:|---|---|
-| CTX01 | 3–4 | Home | Parcial: projeção relacional compartilhada e links com recorte; visual pendente |
+| CTX01 | 3–4 | Home | Parcial: projeção relacional, alternância origem/modalidade, resumo de concluídos no histórico e links com recorte; visual pendente |
 | CTX02 | 5–6 | Home/motoboys | Parcial: estimativa bruta pela regra vigente sobre paradas confirmadas; saldo, ajustes e histórico financeiro pendentes |
 | CTX03 | 6–8 | Pedidos | Parcial: filtros URL, motoboy por ID e competência; visual pendente |
 | CTX04 | 8–9 | FilterSheet | Parcial: data e situação no rascunho, prévia do recorte; visual pendente |
@@ -82,3 +82,5 @@ Caderno contextual: 27 páginas; 21 capturas de protótipo e 4 diagnósticos con
 ### Checkpoint complementar — equipe por expediente
 
 Seleção explícita de IDs na abertura/alteração pelo responsável autorizado, validada na transação existente contra pessoas ativas e revisão do expediente; histórico de mudanças no recibo, sem alterar cadastro, criar pagamentos ou inferir presença legada. Limites defensivos (80 IDs por grupo e 80 revisões por expediente) e armazenamento no documento de configurações existente; capacidade/arquivamento de longo prazo e acertos parciais permanecem a validar. Não houve migração ou escrita produtiva. Testes sintéticos adicionados, não certificados.
+
+Origem comercial contextual: Site e origens explícitas reconhecidas; ausência/valor desconhecido permanece não informado. Não se infere WhatsApp de consentimento de envio. Modalidade legada preserva contrato existente; correção global de dados e emblemas fora destas projeções segue pendente. Valores de pedidos concluídos não equivalem a caixa ou lucro.

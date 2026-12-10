@@ -42,17 +42,17 @@ import {
   shiftOperationalDateKey,
 } from '@/lib/operational-time';
 import type { FulfillmentMode } from '@/types';
-import { operationalRouteIndex, orderOperationalDate, orderMatchesDriver } from '@/lib/operation/contextual-orders';
+import { operationalRouteIndex, orderOperationalDate, orderMatchesDriver, contextualCommercialOrigin, CONTEXT_ORIGINS, CONTEXT_ORIGIN_LABEL, type ContextOrigin } from '@/lib/operation/contextual-orders';
 import { PremiumDateField } from '@/components/ui/PremiumTemporalFields';
 import { deliveryBelongsToCustomer, getCustomerStats } from '@/lib/customer-analytics';
 import { operationalBackTarget, withOperationalReturnTo } from '@/lib/native/navigation';
 import { OPERATION_BATCH, OPERATION_FIRST_BATCH, nextProgressiveCount, progressiveCount } from '@/lib/operation/progressiveWindow';
 
 type StatusFilter = 'todas' | 'validas' | 'pendentes' | 'concluidas' | 'incompletas' | 'canceladas';
-type OriginFilter = 'todas' | 'ifood' | 'food99' | 'keeta' | 'loja' | 'site';
+type OriginFilter = 'todas' | ContextOrigin;
 type FulfillmentFilter = 'todas' | FulfillmentMode;
 const STATUS_FILTERS:StatusFilter[]=['todas','validas','pendentes','concluidas','incompletas','canceladas'];
-const ORIGIN_FILTERS:OriginFilter[]=['todas','ifood','food99','keeta','loja','site'];
+const ORIGIN_FILTERS:OriginFilter[]=['todas',...CONTEXT_ORIGINS];
 const MODE_FILTERS:FulfillmentFilter[]=['todas','delivery','external_delivery','pickup','counter'];
 function filterValue<T extends string>(values:readonly T[],value:string|null):T{return values.find(v=>v===value)??values[0];}
 
@@ -179,7 +179,7 @@ export default function DeliveriesPage() {
         // Os casos "incompletas" ainda usam a validação completa abaixo.
         .filter((delivery) => {
           if (paymentPending && (isCancelledSiteDelivery(delivery) || deriveDeliveryPaymentState(delivery) === 'paid')) return false;
-          if (origin !== 'todas' && deliveryChannel(delivery) !== (origin==='loja'?'store':origin)) return false;
+          if (origin !== 'todas' && contextualCommercialOrigin(delivery) !== origin) return false;
           if (fulfillment !== 'todas' && getFulfillmentMode(delivery) !== fulfillment) return false;
           if (status === 'validas') return !isCancelledSiteDelivery(delivery);
           if (status === 'concluidas') return delivery.completed === true && !isCancelledSiteDelivery(delivery);
@@ -482,7 +482,7 @@ export default function DeliveriesPage() {
             </p>
             <div className="grid grid-cols-3 gap-2">
               {(
-                ['todas', 'ifood', 'food99', 'keeta', 'loja', 'site'] as OriginFilter[]
+                ORIGIN_FILTERS
               ).map((value) => (
                 <button
                   key={value}
@@ -495,15 +495,7 @@ export default function DeliveriesPage() {
                       : 'border-zinc-800 text-zinc-600'
                   }`}
                 >
-                  {value === 'todas'
-                    ? 'Todas'
-                    : value === 'ifood'
-                      ? 'iFood'
-                      : value === 'food99'
-                        ? '99Food'
-                      : value === 'keeta'
-                        ? 'Keeta'
-                      : value==='site'?'SITE':'LOJA'}
+                  {value==='todas'?'Todas':CONTEXT_ORIGIN_LABEL[value]}
                 </button>
               ))}
             </div>
@@ -534,7 +526,7 @@ export default function DeliveriesPage() {
               }`}
             >
               <div className="flex items-start gap-2.5">
-                <DeliveryOriginBadge channel={deliveryChannel(delivery)} square/>
+                {contextualCommercialOrigin(delivery)==='unknown'?<span aria-label="Origem não informada" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-zinc-800 text-zinc-400"><Package size={18}/></span>:<DeliveryOriginBadge channel={deliveryChannel(delivery)} square/>}
 
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">

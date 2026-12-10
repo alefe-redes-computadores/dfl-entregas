@@ -24,3 +24,18 @@ export function ordersForContext(orders: Delivery[], routes: ReadonlyMap<string,
   seen.add(order.id);return true;
  });
 }
+
+/** Commercial grouping for contextual queries: missing origin is not proof of iFood. */
+export const CONTEXT_ORIGINS=['ifood','food99','keeta','site','loja','unknown'] as const;
+export type ContextOrigin=typeof CONTEXT_ORIGINS[number];
+export const CONTEXT_ORIGIN_LABEL:Record<ContextOrigin,string>={ifood:'iFood',food99:'99Food',keeta:'Keeta',site:'Site',loja:'Loja',unknown:'Origem não informada'};
+export function contextualCommercialOrigin(order:Pick<Delivery,'origin'|'source_system'>):ContextOrigin{
+ if(order.source_system==='dfl_site')return 'site';
+ if(order.origin==='ifood'||order.origin==='food99'||order.origin==='keeta'||order.origin==='loja')return order.origin;
+ return 'unknown';
+}
+export function countContextOrigins(orders:readonly Pick<Delivery,'origin'|'source_system'>[]):Record<ContextOrigin,number>{
+ const counts:Record<ContextOrigin,number>={ifood:0,food99:0,keeta:0,site:0,loja:0,unknown:0};
+ for(const order of orders)counts[contextualCommercialOrigin(order)]++;
+ return counts;
+}

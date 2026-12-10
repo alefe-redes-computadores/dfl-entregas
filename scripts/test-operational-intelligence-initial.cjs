@@ -131,3 +131,10 @@ assert.deepEqual(closedTeam.settlementShiftHistory[withTeam.settlementShift.open
 assert.throws(()=>transitionShift({isOpen:true},{isOpen:true},undefined,'2026-12-10T22:00:00Z','2026-12-10',{...selection,expectedRevision:shiftRevision({isOpen:true})}),/identificação/);
 assert.throws(()=>normalizeShiftRoster({motoboyIds:['a/b'],teamMemberIds:[]}),/inválida/);
 assert.equal(selectedShiftContext(opening,'2026-12-10','2026-12-10').receipt.roster,undefined,'legacy presence unknown');
+
+const {contextualCommercialOrigin,countContextOrigins}=load('lib/operation/contextual-orders.ts');
+assert.equal(contextualCommercialOrigin({origin:'ifood',source_system:'dfl_site'}),'site');
+assert.equal(contextualCommercialOrigin({origin:'ifood'}),'ifood');
+assert.equal(contextualCommercialOrigin({origin:'loja'}),'loja');
+assert.equal(contextualCommercialOrigin({}),'unknown');
+assert.deepEqual(countContextOrigins([{origin:'ifood'},{origin:'ifood',source_system:'dfl_site'},{origin:'loja'},{}]),{ifood:1,food99:0,keeta:0,site:1,loja:1,unknown:1});

@@ -17,7 +17,7 @@ export function selectedShiftContext(settings:ShiftSettings,selectedDate:string,
 /** Revision is the identity of the observed transition and roster, not the calendar. */
 export function shiftRevision(settings:ShiftSettings):string {
  const s=settings.settlementShift;
- return JSON.stringify([Boolean(settings.isOpen),s?.openedAt??null,s?.closedAt??null,s?.roster?.updatedAt??null]);
+ return JSON.stringify([Boolean(settings.isOpen),s?.openedAt??null,s?.closedAt??null,s?.roster?.updatedAt??null,s?.roster?.motoboyIds??null,s?.roster?.teamMemberIds??null]);
 }
 export function normalizeShiftRoster(selection:ShiftRosterSelection):ShiftRosterSelection {
  const normalize=(ids:string[])=>{
