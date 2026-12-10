@@ -27,6 +27,14 @@ export function clearPurchaseAttempt(storage:DraftStorage,key:string,id:string){
  const raw=storage.getItem(key);
  if(raw&&JSON.parse(raw)?.id===id)storage.removeItem(key);
 }
+/** Delete draft content before retiring the retry ID. If any deletion fails,
+ * the next attempt remains tied to the original document, not a new purchase. */
+export function finishPurchaseAttempt(storage:DraftStorage,key:string,id:string,draftKeys:readonly string[]){
+ const raw=storage.getItem(key);
+ if(!raw||JSON.parse(raw)?.id!==id)return;
+ for(const draftKey of draftKeys)storage.removeItem(draftKey);
+ clearPurchaseAttempt(storage,key,id);
+}
 const stable=(value:unknown):unknown=>{
  if(Array.isArray(value))return value.map(stable);
  if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).filter(([,v])=>v!==undefined).sort(([a],[b])=>a.localeCompare(b,'en')).map(([k,v])=>[k,stable(v)]));

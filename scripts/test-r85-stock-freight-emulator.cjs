@@ -17,6 +17,8 @@ function load(source,bindings={},globals={}){
 }
 const freight=load(fs.readFileSync('lib/operation/stock-freight.ts','utf8'),{'@/lib/operational-time':{dateKey}});
 const authority=load(fs.readFileSync('lib/motoboy-settlement-authority.ts','utf8'));
+const purchaseAuthority=load(fs.readFileSync('lib/operation/purchase-draft-authority.ts','utf8'));
+const {syncOwnerStillCurrent}=load(fs.readFileSync('lib/operation/snapshot-sync-safety.ts','utf8'));
 const guards=load(fs.readFileSync('lib/operation/remoteOperationGuards.ts','utf8'),{'@/lib/integration/site-order':{isCancelledSiteDelivery:()=>false}});
 const path=require('node:path');
 const identityCache=new Map();
@@ -43,12 +45,12 @@ async function main(){
  try{
   const db=env.authenticatedContext(owner).firestore(),db2=env.authenticatedContext(owner).firestore();
   const outsider=env.authenticatedContext('staff-test').firestore(),anon=env.unauthenticatedContext().firestore();
-  const setup=(database,adjustments=[])=>load(fragment+'\nexport {commitPurchaseFreight,deleteUnpostedStockSupply,commitLinkedUberCorrection};\nexport const close='+closure+';',{},{
-    ...firestore,...freight,...authority,...guards,db:database,dateKey,sanitizeForFirebase,
+  const setup=(database,adjustments=[],uid=owner,currentUid=()=>uid??undefined)=>{const ops=load(fragment+'\nexport {commitPurchaseFreight,deleteUnpostedStockSupply,commitLinkedUberCorrection};\nexport const close='+closure+';',{},{
+    ...firestore,...freight,...authority,...guards,...purchaseAuthority,syncOwnerStillCurrent,useAppStore:{getState:()=>({user:{uid:currentUid()}})},db:database,dateKey,sanitizeForFirebase,
     // Translate cross-realm VM objects into plain SDK objects; all reads/writes/retries remain real Firestore transactions.
     runTransaction:(db,fn)=>firestore.runTransaction(db,tx=>fn({get:ref=>tx.get(ref),set:(ref,data)=>tx.set(ref,sanitizeForFirebase(data)),update:(ref,data)=>tx.update(ref,sanitizeForFirebase(data)),delete:ref=>tx.delete(ref)})),
     get:()=>({motoboyAdjustments:adjustments,operationalExpenses:[]}),set:()=>{}
-  });
+  });return {...ops,commitPurchaseFreight:(next,previous)=>ops.commitPurchaseFreight(next,previous,{uid:uid??undefined})};};
   const ownerOps=setup(db),secondOps=setup(db2);
   const guarded=load(fs.readFileSync('lib/store/guardedEntityUpdate.ts','utf8'),{'firebase/firestore':{...firestore,runTransaction:(database,fn)=>firestore.runTransaction(database,tx=>fn({get:ref=>tx.get(ref),update:(ref,patch)=>tx.update(ref,sanitizeForFirebase(patch))}))}});
   await firestore.setDoc(firestore.doc(db,'customers','gold-revision-test'),{name:'Cliente sintético',updated_at:now});
@@ -143,6 +145,11 @@ async function main(){
    await firestore.setDoc(firestore.doc(db,'motoboys',id),{id,name:'Motoboy fictício',active:true,settlement_required:true});
   }
   const start=await ownerOps.commitPurchaseFreight(supply('test-collection','driver-a'),undefined);
+  const retry=await secondOps.commitPurchaseFreight(supply('test-collection','driver-a'),undefined);
+  assert.equal(retry.supply.id,start.supply.id);
+  await assert.rejects(()=>secondOps.commitPurchaseFreight(supply('test-collection','driver-a',{transport_amount:26,total_amount:126}),undefined),/dados diferentes/);
+  await assert.rejects(()=>setup(db,[],owner,()=> 'switched-test').commitPurchaseFreight(supply('switched-collection','driver-a'),undefined),/conta mudou/);
+  assert.equal((await firestore.getDocFromServer(firestore.doc(db,'stock_supplies','switched-collection'))).exists(),false);
   await assert.rejects(()=>secondOps.close(expense('driver-a'),[]),/coleta/);
   const moved=await ownerOps.commitPurchaseFreight({...start.supply,freight_motoboy_id:'driver-b'},start.supply);
   const readDriver=async id=>(await firestore.getDocFromServer(firestore.doc(db,'motoboys',id))).data();
@@ -158,9 +165,12 @@ async function main(){
   const cancellable=await ownerOps.commitPurchaseFreight(supply('cancel-collection','driver-a'),undefined);
   await ownerOps.deleteUnpostedStockSupply(cancellable.supply.id);
   assert.deepEqual((await readDriver('driver-a')).freight_pending_by_date,{});
-  await assertFails(setup(outsider).commitPurchaseFreight(supply('staff-collection','driver-a'),undefined));
-  await assertFails(setup(anon).commitPurchaseFreight(supply('anon-uber','driver-a',{freight_kind:'uber',status:'recebido'}),undefined));
+  await assertFails(setup(outsider,[],'staff-test').commitPurchaseFreight(supply('staff-collection','driver-a'),undefined));
+  await assert.rejects(()=>setup(anon,[],null).commitPurchaseFreight(supply('anon-uber','driver-a',{freight_kind:'uber',status:'recebido'}),undefined),/conta mudou/);
+  await assertFails(firestore.setDoc(firestore.doc(anon,'stock_supplies','anon-uber'),supply('anon-uber','driver-a',{freight_kind:'uber',status:'recebido'})));
   const uber=await ownerOps.commitPurchaseFreight(supply('uber-collection','driver-a',{freight_kind:'uber',status:'recebido'}),undefined);
+  const replayUber=await secondOps.commitPurchaseFreight(supply('uber-collection','driver-a',{freight_kind:'uber',status:'recebido'}),undefined);
+  assert.equal(replayUber.supply.id,uber.supply.id);assert.equal(replayUber.expense,undefined,'replay never generates a second expense');
   const stored=(await firestore.getDocFromServer(firestore.doc(db,'operational_expenses',uber.expense.id))).data();
   assert.equal(freight.stockPurchaseAccountingTotal(uber.supply)+stored.amount,125);
   const correction={expectedUpdatedAt:stored.updated_at,amount:29,reason:'Recibo real'};

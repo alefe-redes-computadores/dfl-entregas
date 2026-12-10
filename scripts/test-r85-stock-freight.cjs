@@ -10,6 +10,9 @@ function load(source,globals={}){
  return out.exports;
 }
 const freight=load(fs.readFileSync('lib/operation/stock-freight.ts','utf8'));
+const purchaseAuthority=load(fs.readFileSync('lib/operation/purchase-draft-authority.ts','utf8'));
+const {syncOwnerStillCurrent}=load(fs.readFileSync('lib/operation/snapshot-sync-safety.ts','utf8'));
+let currentUid='owner-fixture';
 const {planPurchaseFreight,stockPurchaseAccountingTotal,pickupRouteProjection,assertPostedFreightUnchanged,assertFreightIncluded}=freight;
 const driver={id:'driver-1',name:'Teste',active:true,settlement_required:true};
 const base={id:'purchase-1',supplier_id:'supplier-1',supplier:'Fornecedor teste',occurred_at:now,updated_at:now,products_amount:100,transport_amount:25,other_costs:0,total_amount:125,status:'solicitado',freight_kind:'motoboy',freight_motoboy_id:driver.id};
@@ -59,7 +62,7 @@ let failCommit=false;
 const snap=(id,obj)=>({id:id.split('/').at(-1),exists:()=>obj!==undefined,data:()=>obj});
 const json=value=>JSON.parse(JSON.stringify(value));
 const helpers=load(fragment+'\nexport {commitPurchaseFreight,deleteUnpostedStockSupply,commitLinkedUberCorrection};',{
- ...freight,dateKey,db:{},doc:(_,collection,id)=>collection+'/'+id,collection:(_,name)=>name,
+ ...freight,...purchaseAuthority,syncOwnerStillCurrent,useAppStore:{getState:()=>({user:{uid:currentUid}})},dateKey,db:{},doc:(_,collection,id)=>collection+'/'+id,collection:(_,name)=>name,
  where:(_,op,value)=>value,query:(name,value)=>({name,value}),
  getDocs:async q=>({empty:![...docs.entries()].some(([key,value])=>key.startsWith(q.name+'/')&&value.source_id===q.value)}),
  settlementDocumentId:id=>id,sanitizeForFirebase:json,
@@ -71,10 +74,13 @@ const helpers=load(fragment+'\nexport {commitPurchaseFreight,deleteUnpostedStock
    const result=await fn(tx);if(failCommit)throw Error('simulated rollback');docs=draft;return result;
  }
 });
-const transactionHelper=helpers.commitPurchaseFreight;
+const transactionHelper=(next,previous)=>helpers.commitPurchaseFreight(next,previous,{uid:'owner-fixture'});
 (async()=>{
  const started=await transactionHelper(base,undefined);
  assert.equal(docs.size,2);
+ const replay=await transactionHelper(base,undefined);
+ assert.equal(replay.supply.id,base.id);assert.equal(docs.size,2);
+ currentUid='other-fixture';await assert.rejects(()=>transactionHelper({...base,id:'switched-account'},undefined),/conta mudou/);assert.equal(docs.size,2);currentUid='owner-fixture';
  assert.equal(docs.get('motoboys/'+driver.id).freight_pending_by_date[day][0],freight.freightPostingId(base.id));
  assert.throws(()=>assertFreightIncluded(docs.get('motoboys/'+driver.id).freight_pending_by_date[day],new Set()),/coleta/);
  const cancellable=await transactionHelper({...base,id:'cancel-me'},undefined);
@@ -89,7 +95,7 @@ const transactionHelper=helpers.commitPurchaseFreight;
  assert.equal(docs.size,3);
  assert.equal(docs.get('motoboy_adjustments/'+final.adjustment.id).amount,25);
  assert.equal(docs.get('motoboys/'+driver.id).freight_pending_by_date[day][0],final.adjustment.id);
- await assert.rejects(()=>transactionHelper(base,undefined),/outro aparelho/);
+ await assert.rejects(()=>transactionHelper(base,undefined),/dados diferentes/);
  await assert.rejects(()=>transactionHelper({...final.supply,transport_amount:30,total_amount:130},final.supply),/Frete já lançado/);
  docs.set('operational_expenses/closed',{source_id:'motoboy:'+driver.id+':'+day});
  await assert.rejects(()=>transactionHelper({...base,id:'another',status:'recebido'},undefined),/acerto/);

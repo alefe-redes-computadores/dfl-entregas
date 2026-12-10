@@ -166,7 +166,7 @@ assert.equal(changedPrice.prices['item-a'],'R$ 5,00','manual price preserved for
 assert.equal(changedPrice.reviewRequired['item-a'],true);
 assert.equal(shopState.reconcileShoppingDraft([shoppingItem],{...oldDraft,signatures:{}},{}).checked['item-a'],false);
 
-const {reservePurchaseAttempt,clearPurchaseAttempt,samePurchaseCreationIntent}=load('lib/operation/purchase-draft-authority.ts');
+const {reservePurchaseAttempt,clearPurchaseAttempt,finishPurchaseAttempt,samePurchaseCreationIntent}=load('lib/operation/purchase-draft-authority.ts');
 const localAttempts=new Map();
 const syntheticStorage={getItem:key=>localAttempts.get(key)??null,setItem:(key,value)=>localAttempts.set(key,value),removeItem:key=>localAttempts.delete(key)};
 const attemptKey=purchaseDraftAccountKey('attempt','synthetic-A');
@@ -181,3 +181,11 @@ assert(samePurchaseCreationIntent({...request,updated_at:'2026-12-10T21:00:00Z'}
 assert(!samePurchaseCreationIntent({...request,status:'recebido'},request));
 assert(!samePurchaseCreationIntent({...request,items:[{...shoppingItem,quantity:3}]},request));
 assert(!samePurchaseCreationIntent({...request,stock_integrated_at:'2026-12-10T21:00:00Z'},request));
+
+const cleanupAttempt=reservePurchaseAttempt(syntheticStorage,attemptKey,()=>attempt);
+syntheticStorage.setItem('draft-pending','value');
+const failingStorage={...syntheticStorage,removeItem:key=>{if(key==='draft-pending')throw Error('storage failure');syntheticStorage.removeItem(key);}};
+assert.throws(()=>finishPurchaseAttempt(failingStorage,attemptKey,cleanupAttempt.id,['draft-pending']),/storage failure/);
+assert(localAttempts.has(attemptKey),'keep original ID if clearing draft fails');
+finishPurchaseAttempt(syntheticStorage,attemptKey,cleanupAttempt.id,['draft-pending']);
+assert(!localAttempts.has(attemptKey)&&!localAttempts.has('draft-pending'));

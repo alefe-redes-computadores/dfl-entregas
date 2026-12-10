@@ -35,7 +35,7 @@ import { claimSubmission, releaseSubmission } from '@/lib/operation/submissionGa
 
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useAppStore } from '@/store/useAppStore';
-import { purchaseDraftAccountKey,reservePurchaseAttempt,clearPurchaseAttempt,PurchaseAttemptConflict } from '@/lib/operation/purchase-draft-authority';
+import { purchaseDraftAccountKey,reservePurchaseAttempt,finishPurchaseAttempt,PurchaseAttemptConflict } from '@/lib/operation/purchase-draft-authority';
 import { stockLevel } from '@/lib/stock';
 import { rankStockProducts } from '@/lib/stock-search';
 import { stockOperationLabel, stockOperationPriority, stockOperationRank, stockOperationTiming } from '@/lib/stock-operation';
@@ -581,12 +581,8 @@ function AccountShoppingList({uid}:{uid:string}) {
 
       // Sucesso remoto NAO pode virar falso erro por quota/localStorage.
       purchaseCompletedRef.current = true;
-      try{clearPurchaseAttempt(localStorage,attemptKey,attempt.id);}catch{/* confirmed */}
-      try { window.localStorage.removeItem(STOCK_PURCHASE_DRAFT_KEY); }
-      catch { /* compra criada; nenhum segundo envio por falha de limpeza local */ }
-
-      // Checklist local só é limpo após a persistência da compra.
-      try { localStorage.removeItem(STOCK_MARKET_CHECKLIST_KEY); } catch { /* Compra já salva: cache opcional. */ }
+      try { finishPurchaseAttempt(localStorage,attemptKey,attempt.id,[STOCK_PURCHASE_DRAFT_KEY,STOCK_MARKET_CHECKLIST_KEY]); }
+      catch { /* Compra confirmada. Preservar ID de tentativa se limpeza falhar. */ }
 
       purchaseCommitted.current = true;
       if(useAppStore.getState().user?.uid!==uid)return;

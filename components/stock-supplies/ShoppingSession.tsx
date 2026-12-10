@@ -113,6 +113,7 @@ function AccountShoppingSession({supply,onFinish,busy,uid}:ShoppingSessionProps&
       catch { setLocalDraftSaved(false); }
     };
     saveDraftRef.current = persist;
+    setLocalDraftSaved(null);
     const timer = window.setTimeout(persist, 250);
     return () => { window.clearTimeout(timer); if (saveDraftRef.current === persist) saveDraftRef.current = null; };
   }, [draft, supply.id, hydratedKey, hydrationKey, finishing]);

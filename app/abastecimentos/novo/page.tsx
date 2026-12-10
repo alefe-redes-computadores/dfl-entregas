@@ -12,7 +12,8 @@ import {
 import { feedbackError, feedbackSuccess } from '@/lib/ui-feedback';
 import { useAppStore } from '@/store/useAppStore';
 import type { StockSupply } from '@/types';
-import { purchaseDraftAccountKey,reservePurchaseAttempt,clearPurchaseAttempt,PurchaseAttemptConflict } from '@/lib/operation/purchase-draft-authority';
+import {stockSupplyDraftKey} from '@/lib/stock-supply-draft';
+import { purchaseDraftAccountKey,reservePurchaseAttempt,finishPurchaseAttempt,PurchaseAttemptConflict } from '@/lib/operation/purchase-draft-authority';
 
 export default function NewStockSupplyPage(){
   const uid=useAppStore(s=>s.user?.uid);
@@ -40,8 +41,7 @@ function AccountNewStockSupplyPage({uid}:{uid:string}) {
     try {
       const attempt=reservePurchaseAttempt(localStorage,attemptKey,()=>({id:'supply-'+crypto.randomUUID(),createdAt:new Date().toISOString()}));
       const supply:StockSupply={...value,id:attempt.id,created_at:attempt.createdAt,updated_at:attempt.createdAt};
-      // Zustand atualiza de forma otimista, mas só navegamos após a gravação remota.
-      // Caso falhe, a store reverte e o formulário preserva o rascunho.
+      // Navegação e limpeza somente após confirmação do documento remoto.
       const operation = addStockSupply(supply);
 
       toast.loading('Salvando compra. Sincronizando...', {
@@ -50,7 +50,7 @@ function AccountNewStockSupplyPage({uid}:{uid:string}) {
 
       await operation;
       committed = true;
-      try{clearPurchaseAttempt(localStorage,attemptKey,attempt.id);}catch{/* remote confirmed */}
+      try{finishPurchaseAttempt(localStorage,attemptKey,attempt.id,[purchaseDraftAccountKey(stockSupplyDraftKey(),uid)]);}catch{/* remote confirmed; retain attempt identity */}
       if(useAppStore.getState().user?.uid!==uid)return;
       void feedbackSuccess();
 

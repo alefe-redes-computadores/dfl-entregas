@@ -39,7 +39,7 @@ assert.equal(v2.checked.b,true,'outros itens continuam conferidos');
 assert.equal(v2.prices.a,'R$ 18,00','preço digitado permanece quando quantidade muda');
 assert.equal(Object.keys(shopping.reconcileShoppingDraft([sauce],v1,{}).checked).length,1,'item removido não ressuscita');
 assert.equal(shopping.reconcileShoppingDraft([eggs],{checked:{a:true},prices:{a:'x'.repeat(100)}},{a:'R$ 20,00'}).prices.a,'R$ 20,00','preço externo longo rejeitado');
-assert.equal(shopping.reconcileShoppingDraft([eggs],{checked:{a:true},prices:{}},{a:'R$ 20,00'}).checked.a,true,'rascunho legado recuperável');
+assert.equal(shopping.reconcileShoppingDraft([eggs],{checked:{a:true},prices:{}},{a:'R$ 20,00'}).checked.a,false,'rascunho legado sem assinatura exige reconferência');
 console.log('R11 conferência: 8 contratos de revisão, rascunho, preço e migração');
 assert.equal(search.rankStockProducts([{id:'1',name:'Tomate Italiano',category:'Hortifruti'}],'tomte')[0].id,'1');
 assert.equal(search.stockSearchScore({name:'x'.repeat(2000),category:'Teste'},'compra'),0);
