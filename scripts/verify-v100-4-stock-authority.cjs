@@ -57,9 +57,15 @@ assert.throws(()=>planStockCount([{...countItems[0],expected_quantity:undefined}
 assert.throws(()=>planStockCount([countItems[0]],new Map(),'c',now),/não encontrado/);
 assert.throws(()=>planStockCount(Array(201).fill(countItems[0]),new Map([['x1',original]]),'c',now),/entre 1 e 200/);
 const store=fs.readFileSync('store/useAppStore.ts','utf8');
-const movement=store.slice(store.indexOf('addStockMovement: async (movement) => {'),store.indexOf('integrateStockSupply: async (id) => {'));
-const count=store.slice(store.indexOf('countStockProducts: async (counts, responsible) => {'),store.indexOf('addDelivery: async (delivery) => {'));
-for (const [part,name] of [[movement,'movimentação'],[count,'contagem']]) {
+function actionBody(start,end) {
+  const from=store.indexOf(start),to=store.indexOf(end);
+  assert(from>=0 && to>from, 'fronteira real da ação: '+start);
+  return store.slice(from,to);
+}
+const movement=actionBody('addStockMovement: async (movement) => {','integrateStockSupply: async (id,expectedUpdatedAt) => {');
+const integration=actionBody('integrateStockSupply: async (id,expectedUpdatedAt) => {','reverseStockSupply: async (id) => {');
+const count=actionBody('countStockProducts: async (counts, responsible) => {','addDelivery: async (delivery) => {');
+for (const [part,name] of [[movement,'movimentação'],[integration,'integração'],[count,'contagem']]) {
   assert.match(part,/runTransaction\(db/,`${name} usa transação`);
   assert.match(part,/transaction\.get\(/,`${name} lê servidor`);
   assert.doesNotMatch(part,/writeBatch\(db/,`${name} não usa batch não condicional`);
@@ -72,6 +78,10 @@ assert.match(movement,/priorMovement\.exists\(\)/,'IDs de movimentos deduplicado
 assert.match(movement,/alreadyExisted: true/,'movimento remoto já registrado hidrata a store local');
 assert.match(movement,/if \(result\.alreadyExisted\) return/,'movimento existente não duplica notificação');
 assert.match(count,/planStockCount\(/,'contagem usa planejador canônico');
+assert.match(integration,/assertEntityRevision\(supply,expectedUpdatedAt\)/,'integração verifica a revisão dentro da transação');
+assert(integration.indexOf('assertEntityRevision(supply,expectedUpdatedAt)') < integration.indexOf('transaction.update('),'revisão verificada antes da primeira escrita');
+assert.match(integration,/if \(supply\.stock_integrated_at\) return null/,'integração repetida não lança outro movimento');
+assert.match(integration,/syncOwnerStillCurrent\(actorUid,get\(\)\.user\?\.uid\)/,'integração protege a troca de conta');
 const countUI=fs.readFileSync('app/estoque/contagem/page.tsx','utf8');
 const movementUI=fs.readFileSync('app/estoque/movimentar/page.tsx','utf8');
 assert.match(countUI,/expected_quantity:draft\.expectedQuantity/,'snapshot transacional vem do revisor de contagem');

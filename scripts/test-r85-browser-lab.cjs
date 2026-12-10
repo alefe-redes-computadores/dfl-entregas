@@ -286,6 +286,10 @@ try{
   assert.equal(await products.getByText('Refrigerante Fixture Normal',{exact:true}).count(),0);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Horizontal overflow in stock');
   await page.screenshot({path:path.join(artifacts,'stock-'+width+'.png'),fullPage:true});
+   await page.getByRole('region',{name:'Resumo do estoque'}).getByRole('button',{name:/Ativos/}).click();
+   await products.getByText('Refrigerante Fixture Normal',{exact:true}).waitFor();
+   await products.getByText('Refrigerante Fixture Zero',{exact:true}).waitFor();
+   assert.equal(await page.getByText(/Filtro ativo: Zerado/).count(),0,'Ativos restaura o universo físico');
   await page.goto(base+'/abastecimentos/novo',{waitUntil:'domcontentloaded',timeout:120000});
   try {
     await page.getByRole('heading',{name:'Nova compra'}).waitFor();
