@@ -155,18 +155,18 @@ export default function DeliveriesPage() {
   useEffect(() => { setVisibleLimit(OPERATION_FIRST_BATCH); }, [selectedDate, status, origin, fulfillment, query]);
 
   const metricScope = searchParams.get('customerMetrics') === '1';
-  const metricIds = useMemo(() => metricScope && selectedCustomer ? new Set(getCustomerStats(selectedCustomer, deliveries).deliveries.map(item => item.id)) : null, [metricScope, selectedCustomer, deliveries]);
+  const metricIds = useMemo(() => metricScope && selectedCustomer ? new Set(getCustomerStats(selectedCustomer, deliveries,customers).deliveries.map(item => item.id)) : null, [metricScope, selectedCustomer, deliveries,customers]);
   const routeById=useMemo(()=>operationalRouteIndex(routes),[routes]);
   const scopedDeliveries=useMemo(()=>{
     const seen=new Set<string>();
     return deliveries.filter(delivery=>{
       if(!delivery.id||seen.has(delivery.id))return false;
-      if(customerFilterId&&(!selectedCustomer||!deliveryBelongsToCustomer(delivery,selectedCustomer)))return false;
+      if(customerFilterId&&(!selectedCustomer||!deliveryBelongsToCustomer(delivery,selectedCustomer,customers)))return false;
       if(metricIds&&!metricIds.has(delivery.id))return false;
       if(!orderMatchesDriver(delivery,routeById,driverId))return false;
       seen.add(delivery.id);return true;
     });
-  },[deliveries,customerFilterId,selectedCustomer,metricIds,routeById,driverId]);
+  },[deliveries,customerFilterId,selectedCustomer,metricIds,routeById,driverId,customers]);
   const dayDeliveries=useMemo(()=>scopedDeliveries.filter(d=>allDatesForCustomer||orderOperationalDate(d,routeById)===selectedDate),[scopedDeliveries,allDatesForCustomer,routeById,selectedDate]);
 
   const customerById = useMemo(() => new Map(customers.map((customer) => [customer.id, customer])), [customers]);

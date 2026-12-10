@@ -1075,7 +1075,7 @@ try{
     await loadingPage.evaluate(()=>window.dispatchEvent(new Event('dfl:lab-empty-failed')));
     await loadingPage.locator('[data-dfl-list-state="unconfirmed"]').waitFor();
     await loadingPage.evaluate(()=>window.dispatchEvent(new Event('dfl:lab-empty-restored')));
-    await loadingPage.getByRole('button',{name:/^Cliente Restaurado \d+ pedido\(s\)$/}).waitFor();
+    await loadingPage.getByRole('button',{name:/^Cliente Restaurado \d+ pedido\(s\) \d+ destino\(s\) · Loja$/}).waitFor();
     assert.equal(await loadingPage.locator('[data-dfl-list-state]').count(),0);
   }finally{await loadingPage.close();}
   // Shared dialogs: keyboard focus, native back, nested confirmation and real toast action.

@@ -14,8 +14,8 @@ const {createKeyedWriteQueue}=load('lib/store/keyedWriteQueue.ts');
 const {queueDeliveryDocuments}=load('lib/store/atomicDeliveryWriteQueue.ts');
 const store=read('store/useAppStore.ts');
 for(const [pattern,label] of [
- ["queueEntityWrite('deliveries', delivery.id, () => setDoc",'criação unitária na fila real'],
- ["queueDeliveryDocuments(queueEntityWrite, prepared.map((delivery) => delivery.id), () => batch.commit())",'criação multipedido atomicamente enfileirada'],
+ ["queueEntityWrite('deliveries', delivery.id, () => {",'criação unitária na fila real'],
+ ["queueDeliveryDocuments(queueEntityWrite, prepared.map((delivery) => delivery.id), () => {",'criação multipedido atomicamente enfileirada'],
  ["queueDeliveryDocuments(queueEntityWrite, [id], () => batch.commit())",'baixa e edição na mesma fila'],
  ["queueEntityWrite('deliveries', id, () => deleteDoc",'exclusão respeita baixa anterior'],
  ["queueDeliveryDocuments(queueEntityWrite, normalized.map((delivery) => delivery.id), () => batch.commit())",'ordem da rota na mesma fila'],
@@ -25,6 +25,15 @@ for(const [pattern,label] of [
  ["rollbackRouteOrderFields(",'rollback específico da ordem preservado'],
  ["mergeDeliveriesPreservingExpansion(",'merge remoto e visual preservado'],
 ])ok(store.includes(pattern),label);
+// Verify that account isolation executes BEFORE the actual commit, not merely
+// that a new callback-shaped string exists.
+const individual=store.slice(store.indexOf('      addDelivery: async'),store.indexOf('      addDeliveries: async'));
+const multi=store.slice(store.indexOf('      addDeliveries: async'),store.indexOf('      allocateSiteDelivery: async'));
+const singleNormal=individual.slice(individual.indexOf("queueEntityWrite('deliveries', delivery.id, () => {"));
+const multiNormal=multi.slice(multi.indexOf("queueDeliveryDocuments(queueEntityWrite, prepared.map((delivery) => delivery.id), () => {"));
+ok(singleNormal.includes('return setDoc(doc(db, \'deliveries\', delivery.id), safeData)')&&singleNormal.indexOf('syncOwnerStillCurrent(actorUid,get().user?.uid)')<singleNormal.indexOf('return setDoc'),'criação comum protegida antes da escrita');
+ok(multiNormal.includes('return batch.commit()')&&multiNormal.indexOf('syncOwnerStillCurrent(batchActorUid,get().user?.uid)')<multiNormal.indexOf('return batch.commit()'),'lote comum protegido antes da escrita');
+ok(individual.includes("queueEntityWrite('deliveries', delivery.id, () => runTransaction")&&multi.includes('queueDeliveryDocuments(queueEntityWrite, prepared.map((delivery) => delivery.id), () => runTransaction'),'transações mantêm a mesma fila');
 const pre=read('scripts/pre-apk.cjs');
 ok(pre.includes("'scripts/test-v112-r94-delivery-concurrency.cjs'"),'testes R94 no PRE-APK');
 ok(pre.includes("'scripts/test-v112-r93-write-order.cjs'"),'testes R93 preservados');

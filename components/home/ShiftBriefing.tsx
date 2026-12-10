@@ -1,11 +1,10 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Bike, CheckCircle2, AlertTriangle, PackageSearch, Play, Store } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Capacitor } from '@capacitor/core';
 import { Haptics, NotificationType } from '@capacitor/haptics';
-import { toast } from '@/lib/operational-toast';
 import { useAppStore } from '@/store/useAppStore';
 import { dateKey, operationalDaySchedule } from '@/lib/operational-time';
 import { firstValidTimestamp } from '@/lib/reports/time';
@@ -13,12 +12,12 @@ import { buildOperationalReadiness } from '@/lib/operational-readiness';
 import { stockLevel } from '@/lib/stock';
 import { buildBeverageStockSuggestions } from '@/lib/stock-beverage-reconciliation';
 import { settlementReminderMode } from '@/lib/motoboy-settlement-tasks';
+import {ShiftRosterSheet} from '@/components/store/ShiftRosterSheet';
 
 export function ShiftBriefing({showOpenAction=true}:{showOpenAction?:boolean}={}) {
   const router = useRouter();
   const settings = useAppStore((state) => state.storeSettings);
   const selectedDate = useAppStore((state) => state.selectedDate);
-  const updateStoreSettings = useAppStore((state) => state.updateStoreSettings);
   const motoboys = useAppStore((state) => state.motoboys);
   const deliveries = useAppStore((state) => state.deliveries);
   const products = useAppStore((state) => state.stockProducts);
@@ -33,8 +32,7 @@ export function ShiftBriefing({showOpenAction=true}:{showOpenAction?:boolean}={}
   const dismissed = (settings as any).dismissedBeverageStockSuggestions || [];
 
   const [seen, setSeen] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const openLock = useRef(false);
+  const [rosterOpen,setRosterOpen]=useState(false);
 
   useEffect(() => {
     try { setSeen(localStorage.getItem(storageKey) === '1'); }
@@ -78,28 +76,10 @@ export function ShiftBriefing({showOpenAction=true}:{showOpenAction?:boolean}={}
 
   if (!uid || seen || settings.isOpen || selectedKey !== today || !isScheduledToday || pausedToday) return null;
 
-  const start = async () => {
-    if (openLock.current) return;
-    openLock.current = true;
-    setBusy(true);
-    try {
-      await updateStoreSettings({ isOpen: true });
-      try { localStorage.setItem(storageKey, '1'); } catch { /* Sem storage: abertura ainda foi salva. */ }
-      setSeen(true);
-      if (Capacitor.isNativePlatform()) {
-        try { await Haptics.notification({ type: NotificationType.Success }); } catch {}
-      }
-      toast.success('Operação aberta.', {
-        description: beverageReview.length
-          ? 'A revisão de bebidas continua disponível no Estoque.'
-          : 'Conferência inicial registrada.',
-      });
-    } catch {
-      toast.error('Não foi possível abrir a operação.');
-    } finally {
-      openLock.current = false;
-      setBusy(false);
-    }
+  const onConfirmed=()=>{
+    try{localStorage.setItem(storageKey,'1');}catch{}
+    setSeen(true);
+    if(Capacitor.isNativePlatform())void Haptics.notification({type:NotificationType.Success}).catch(()=>{});
   };
 
   return (
@@ -116,8 +96,8 @@ export function ShiftBriefing({showOpenAction=true}:{showOpenAction?:boolean}={}
               : 'Nenhum entregador ativo'}
           </p>
         </div>
-        {showOpenAction&&<button type="button" disabled={busy} onClick={start} className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 text-[11px] font-black text-zinc-950 shadow-lg shadow-emerald-500/10 active:scale-95 disabled:opacity-50">
-          <Play size={14} />{busy ? 'Abrindo...' : 'Abrir'}
+        {showOpenAction&&<button type="button" onClick={()=>setRosterOpen(true)} className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 text-[11px] font-black text-zinc-950 shadow-lg shadow-emerald-500/10 active:scale-95 disabled:opacity-50">
+          <Play size={14} />Abrir
         </button>}
       </div>
       <div className="mt-3 space-y-2 border-t border-zinc-800/80 pt-3">
@@ -144,6 +124,7 @@ export function ShiftBriefing({showOpenAction=true}:{showOpenAction?:boolean}={}
           <span className="text-[10px] font-bold text-amber-200">{addressReview.length} entrega{addressReview.length === 1 ? '' : 's'} de hoje sem endereço · conferir antes da saída</span>
         </button>}
       </div>}
+      {rosterOpen&&<ShiftRosterSheet mode="open" onClose={()=>setRosterOpen(false)} onConfirmed={onConfirmed}/>}
     </section>
   );
 }

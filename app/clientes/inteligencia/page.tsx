@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, Award, CalendarClock, ChevronRight, Info, Search, ShieldCheck, Sparkles, UsersRound } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { isSuperadminUid } from '@/lib/access/roles';
-import { isOperationalCustomer } from '@/lib/customer-analytics';
+import { isOperationalCustomer,buildCustomerStatsIndex } from '@/lib/customer-analytics';
 import { buildCustomerIntelligence } from '@/lib/customer-intelligence';
 import { deliveryAttemptLabel } from '@/lib/delivery-attempts';
 import { customerReviewLabel } from '@/lib/customer-review';
@@ -28,18 +28,9 @@ function IntelligenceContent() {
   const [filter,setFilter] = useState<Filter>('todos');
   const [limit,setLimit] = useState(24);
   const [opened,setOpened] = useState<string|null>(requested);
-  const byCustomer = useMemo(()=>{
-    const grouped=new Map<string,Delivery[]>();
-    for(const delivery of deliveries) {
-      const key=delivery.customer_id;
-      if(!key)continue;
-      const group=grouped.get(key);
-      if(group)group.push(delivery);else grouped.set(key,[delivery]);
-    }
-    return grouped;
-  },[deliveries]);
+  const byCustomer = useMemo(()=>new Map([...buildCustomerStatsIndex(customers,deliveries)].map(([id,stats])=>[id,stats.deliveries])),[customers,deliveries]);
   const rows = useMemo(()=>customers
-    .filter(c=>!isOperationalCustomer(c) && c.exclude_from_analytics!==true && (!requested||c.id===requested))
+    .filter(c=>!c.merged_into&&!isOperationalCustomer(c) && c.exclude_from_analytics!==true && (!requested||c.id===requested))
     .map(customer=>({customer,insight:buildCustomerIntelligence(customer,byCustomer.get(customer.id)||[])}))
     .sort((a,b)=>b.insight.completed-a.insight.completed||a.customer.name.localeCompare(b.customer.name,'pt-BR')),
   [byCustomer,customers,requested]);

@@ -19,6 +19,7 @@ import { CustomerRelationshipPanel } from '@/components/customers/CustomerRelati
 import { CustomerHistory360Panel } from '@/components/customers/CustomerHistory360Panel';
 import { CustomerReviewPanel } from '@/components/customers/CustomerReviewPanel';
 import { firstValidTimestamp, saoPauloDateKey } from '@/lib/reports/time';
+import { orderOperationalDate,operationalRouteIndex } from '@/lib/operation/contextual-orders';
 import {
   fulfillmentLabel,
   fulfillmentOperationalLabel,
@@ -35,7 +36,8 @@ function CustomerDetailsContent(){
   const id=params.get('id');
   const addressId=params.get('addressId');
   const backTo=operationalBackTarget('/clientes/details',params.toString()) || '/clientes';
-  const customer=useAppStore(state=>state.customers.find(item=>item.id===id));
+  const customers=useAppStore(state=>state.customers);
+  const customer=customers.find(item=>item.id===id);
   const deliveries=useAppStore(state=>state.deliveries);
   const routes=useAppStore(state=>state.routes);
   const motoboys=useAppStore(state=>state.motoboys);
@@ -48,12 +50,12 @@ function CustomerDetailsContent(){
     document.getElementById('customer-destination-'+addressId)?.scrollIntoView({block:'center'});
   },[customer?.id,addressId]);
   if(!customer)return <div className="py-20 text-center"><p className="font-bold text-zinc-200">Cliente não encontrado</p><button onClick={()=>router.replace(backTo,{scroll:false})} className="mt-4 text-sm font-bold text-emerald-400">Voltar aos clientes</button></div>;
-  const stats=getCustomerStats(customer,deliveries);
+  const stats=getCustomerStats(customer,deliveries,customers);
   const metricHref=`/entregas?customer=${encodeURIComponent(customer.id)}&allDates=1&customerMetrics=1`;
   const openMetric=()=>router.push(withCurrentOperationalReturnTo(metricHref,true));
   const openAllOrders=()=>router.push(withCurrentOperationalReturnTo(`/entregas?customer=${encodeURIComponent(customer.id)}&allDates=1`,true));
   const lastOrder=firstValidTimestamp(stats.lastOrderAt);
-  const openLastOrder=()=>{if(lastOrder)router.push(withCurrentOperationalReturnTo(`/entregas?customer=${encodeURIComponent(customer.id)}&date=${encodeURIComponent(saoPauloDateKey(lastOrder))}&customerMetrics=1`,true));};
+  const openLastOrder=()=>{const order=stats.deliveries[0];if(order){const day=orderOperationalDate(order,operationalRouteIndex(routes));if(day)router.push(withCurrentOperationalReturnTo(`/entregas?customer=${encodeURIComponent(customer.id)}&date=${encodeURIComponent(day)}&customerMetrics=1`,true));}};
   const phones=customerPhones(customer), addresses=customerAddresses(customer);
   const mapsUrl=locationEvidence(customer.address||customer.neighborhood||'',customer.maps_link).mapsUrl;
   return <div className="flex flex-col gap-5">

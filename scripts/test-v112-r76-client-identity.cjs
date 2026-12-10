@@ -55,3 +55,14 @@ const orders=[{id:'o1',customer_id:'maria1',value:20,completed:true},{id:'o2',cu
 const byCustomer=customerLib.buildCustomerStatsIndex(twins,orders);
 ok(byCustomer.get('maria1').orderCount===1&&byCustomer.get('maria2').orderCount===1,'homonimos nao herdam pedido sem customer_id');
 console.log('✓ R76: comportamento real (contatos, legado, homonimos, DEV) aprovado');
+
+const legacy={id:'legacy',customer_name:'Maria',phone:old.phone,address_string:old.address,value:12,completed:true};
+ok(customerLib.getCustomerStats(twins[0],[legacy],twins).orderCount===0,'ficha não herda pedido ambíguo da central');
+ok(!customerLib.deliveryBelongsToCustomer(legacy,twins[0],twins),'histórico não herda pedido sem ID de homônimo');
+ok(customerLib.getCustomerStats(twins[0],[legacy,legacy],[twins[0]]).orderCount===1,'pedido com prova única contado uma vez');
+const excluded={...twins[0],exclude_from_analytics:true};
+ok(customerLib.getCustomerStats(excluded,[legacy],[excluded]).orderCount===0,'fallback não reinclui cliente excluído');
+const tombstone={...twins[1],merged_into:twins[0].id};
+ok(customerLib.getCustomerStats(twins[0],[legacy],[twins[0],tombstone]).orderCount===1,'alias não atua como candidato ativo');
+ok(customerLib.getCustomerStats(tombstone,[{...legacy,customer_id:tombstone.id}],[twins[0],tombstone]).orderCount===0,'alias não soma métricas como pessoa ativa');
+ok(customerLib.deliveryBelongsToCustomer({...legacy,customer_id:tombstone.id},tombstone,[twins[0],tombstone]),'vínculo histórico explícito preservado sem relink');

@@ -8,7 +8,7 @@ import {settlementReminderMode} from '@/lib/motoboy-settlement-tasks';
 import {toast} from '@/lib/operational-toast';
 import {ProfileAvatar} from '@/components/customers/ProfileAvatar';
 
-export function ShiftRosterSheet({mode,onClose}:{mode:'open'|'edit';onClose:()=>void}){
+export function ShiftRosterSheet({mode,onClose,onConfirmed}:{mode:'open'|'edit';onClose:()=>void;onConfirmed?:()=>void}){
  const settings=useAppStore(s=>s.storeSettings),motoboys=useAppStore(s=>s.motoboys),members=useAppStore(s=>s.teamMembers),uid=useAppStore(s=>s.user?.uid);
  const update=useAppStore(s=>s.updateStoreSettings);
  const initial=useRef({uid,revision:shiftRevision(settings)});
@@ -26,7 +26,7 @@ export function ShiftRosterSheet({mode,onClose}:{mode:'open'|'edit';onClose:()=>
   try{
    await update(mode==='open'?{isOpen:true}:{},{motoboyIds:drivers,teamMemberIds:team,expectedRevision:initial.current.revision});
    if(useAppStore.getState().user?.uid!==initial.current.uid)return;
-   toast.success(mode==='open'?'Expediente aberto.':'Equipe do expediente atualizada.');onClose();
+   toast.success(mode==='open'?'Expediente aberto.':'Equipe do expediente atualizada.');onConfirmed?.();onClose();
   }catch(error){toast.error(error instanceof Error?error.message:'Não foi possível confirmar a equipe.');}
   finally{lock.current=false;setBusy(false);}
  };

@@ -7,6 +7,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# Only the current candidate consumes a full lab. No release workflow is affected.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   search-and-regression:
     runs-on: ubuntu-latest
@@ -146,6 +150,10 @@ jobs:
         with:
           distribution: zulu
           java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            package-lock.json
+            scripts/patch-android-receipt-ocr.mjs
       - name: Compilar integração Android OCR sem assinatura ou publicação
         run: |
           npx cap add android
@@ -157,4 +165,14 @@ jobs:
           node scripts/verify-p360-android-generated.mjs
           node scripts/patch-android-receipt-ocr.mjs
           cd android
-          ./gradlew :app:compileDebugJavaWithJavac
+          ./gradlew :app:compileDebugJavaWithJavac --no-daemon
+      - name: Compilar Web com APIs restauradas (sem publicação)
+        env:
+          DFL_STATIC_EXPORT: '0'
+        run: |
+          mv .dfl-apk-server-only/api app/api
+          test -f app/api/integration/events/route.ts
+          rm -rf .next
+          npm run build
+          test -s .next/BUILD_ID
+          echo 'GOLD full Web build passed; no production deployment.'
