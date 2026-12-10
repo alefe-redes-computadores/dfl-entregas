@@ -406,6 +406,10 @@ export interface SiteOrderTimelineEntry {
 export interface Delivery {
   id: string;
   route_id: string;
+  /** Local operational competence, recorded from a confirmed opening receipt.
+   * Commercial timestamps and platform identities are unchanged. */
+  operational_shift_date?: string;
+  operational_shift_opened_at?: string;
   /** Reatribuições de rota confirmadas e auditáveis; até 20 eventos por pedido. */
   route_transfer_audit?: import('@/lib/operation/route-stop-transfer-policy').StopTransferAudit[];
   fulfillment_mode?: FulfillmentMode; // legado sem campo = delivery

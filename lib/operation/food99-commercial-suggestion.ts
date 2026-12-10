@@ -3,17 +3,18 @@
  * unobserved range, reuse a reserved number, fill automatically or save.
  */
 import type { Delivery } from '@/types';
-import { firstValidTimestamp, saoPauloDateKey } from '@/lib/reports/time';
+import { firstValidTimestamp } from '@/lib/reports/time';
+import {deliveryOperationalDateKey} from '@/lib/operational-time';
 
 export function suggestFood99CommercialCode(
-  deliveries: readonly Pick<Delivery,'id'|'origin'|'order_id'|'created_at'|'createdAt'|'developer_test'|'exclude_from_reports'|'operational_dismissed_at'>[],
+  deliveries: readonly Pick<Delivery,'id'|'origin'|'order_id'|'created_at'|'createdAt'|'developer_test'|'exclude_from_reports'|'operational_dismissed_at'|'operational_shift_date'|'operational_shift_opened_at'|'source_system'>[],
   day: string,
 ): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
   const orders = deliveries.flatMap(order => {
-    if (order.origin !== 'food99' || order.developer_test || order.exclude_from_reports || !/^\d{6}$/.test(order.order_id || '')) return [];
+    if (order.origin !== 'food99' || order.source_system==='dfl_site' || order.developer_test || order.exclude_from_reports || !/^\d{6}$/.test(order.order_id || '')) return [];
     const at = firstValidTimestamp(order.created_at, order.createdAt);
-    return at && saoPauloDateKey(at) === day
+    return at && deliveryOperationalDateKey(order) === day
       ? [{id: order.id, code: order.order_id!, at: at.getTime(), dismissed: Boolean(order.operational_dismissed_at)}] : [];
   }).sort((a,b)=>a.at-b.at || a.id.localeCompare(b.id));
   // A withdrawn order is not an anchor, but its registered number is reserved.

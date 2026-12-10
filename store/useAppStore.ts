@@ -1,4 +1,4 @@
-import {transitionShift,normalizeShiftRoster,shiftForNewRecord,assertSameOpenShift,type ShiftReceipt,type ShiftRosterChange} from '@/lib/operation/shift-context';
+import {transitionShift,normalizeShiftRoster,currentOpenShift,shiftForNewRecord,assertSameOpenShift,type ShiftReceipt,type ShiftRosterChange} from '@/lib/operation/shift-context';
 import {findStrongCustomer,activeCustomer,assertActiveCustomerRecord,assertActiveCustomerLinks} from '@/lib/customer-identity-360';
 import {customerIdentityRequest} from '@/lib/integration/client/customerIdentity';
 import { futureRoutePlan } from '@/lib/operation/future-route-planning';
@@ -2183,6 +2183,8 @@ export const useAppStore = create<AppState>()(
         }
         deliveryMutationLocks.add(mutationKey);
         const now = new Date().toISOString();
+        const actorUid=get().user?.uid;
+        const observedShift=delivery.source_system!=='dfl_site'?shiftForNewRecord(get().storeSettings,delivery.created_at||delivery.createdAt||now,new Date(now)):undefined;
         const siblings = get().deliveries.filter((item) => item.route_id === delivery.route_id && !item.completed && !isCancelledSiteDelivery(item));
         const siblingIndexes = siblings.map((item) => item.order_index).filter((value): value is number => typeof value === 'number' && Number.isFinite(value));
         const minIndex = siblingIndexes.length ? Math.min(...siblingIndexes) : 0;
@@ -2190,6 +2192,7 @@ export const useAppStore = create<AppState>()(
         const automaticIndex = delivery.is_urgent ? minIndex - 1 : maxIndex + 1;
         const deliveryWithTimestamp = {
           ...delivery,
+          ...(observedShift?{operational_shift_date:observedShift.date,operational_shift_opened_at:observedShift.openedAt}:{}),
           // Urgência entra no topo e fica fixada até destravamento explícito.
           order_index: delivery.is_urgent ? automaticIndex : delivery.order_index ?? automaticIndex,
           order_locked: delivery.order_locked === true && !delivery.is_urgent,
@@ -2201,11 +2204,11 @@ export const useAppStore = create<AppState>()(
         } as Delivery;
 
         set((state) => ({ deliveries: [deliveryWithTimestamp, ...state.deliveries] }));
-        const r230DeliveryReceipt = beginOperationalWrite('delivery', get().user?.uid);
+        const r230DeliveryReceipt = beginOperationalWrite('delivery', actorUid);
 
         try {
           const safeData = sanitizeForFirebase(deliveryWithTimestamp);
-          if (canonicalId || delivery.customer_id) {
+          if (canonicalId || delivery.customer_id || observedShift) {
             // ID do pedido e vínculo do cliente são conferidos no mesmo commit.
             // A incorporação concorrente do cliente força retry ou rejeição, nunca recriação.
             await queueEntityWrite('deliveries', delivery.id, () => runTransaction(db, async (transaction) => {
@@ -2218,6 +2221,11 @@ export const useAppStore = create<AppState>()(
                 }),
               ]);
               assertFreshRemoteImportIds([delivery.id], prior.exists() ? [prior.id] : []);
+              if(observedShift){
+                const settings=await transaction.get(doc(db,'store','store_settings'));
+                assertSameOpenShift(observedShift,settings.data()||{},new Date(now));
+              }
+              if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra o pedido.');
               transaction.set(ref, safeData);
             }));
           } else {
@@ -2225,14 +2233,15 @@ export const useAppStore = create<AppState>()(
             await queueEntityWrite('deliveries', delivery.id, () => setDoc(doc(db, 'deliveries', delivery.id), safeData));
           }
           recordActionLatency('delivery_write', Date.now() - r227DeliveryStartedAt, 'confirmed');
-          finishOperationalWrite(get().user?.uid, r230DeliveryReceipt, 'confirmed');
-          if (deliveryWithTimestamp.route_id && !deliveryWithTimestamp.is_urgent) {
+          finishOperationalWrite(actorUid, r230DeliveryReceipt, 'confirmed');
+          if (syncOwnerStillCurrent(actorUid,get().user?.uid) && deliveryWithTimestamp.route_id && !deliveryWithTimestamp.is_urgent) {
             // R228: a entrega JA foi salva. Reorganizar a rota nao bloqueia
              // a liberacao do formulario; falha continua isolada e registrada.
              void (async () => {
              try {
                const r227ArrangeStartedAt = Date.now();
               try {
+                 if(!syncOwnerStillCurrent(actorUid,get().user?.uid))return;
                  await autoOrganizeLoadedRouteAfterInsert(deliveryWithTimestamp.route_id, get().deliveries, get().customers, get().storeSettings);
                  recordActionLatency('route_auto_order', Date.now() - r227ArrangeStartedAt, 'confirmed');
                } catch (arrangeError) {
@@ -2246,8 +2255,8 @@ export const useAppStore = create<AppState>()(
           }
         } catch (error) {
           recordActionLatency('delivery_write', Date.now() - r227DeliveryStartedAt, 'failed');
-          finishOperationalWrite(get().user?.uid, r230DeliveryReceipt, 'failed');
-          set((state) => ({ deliveries: rollbackAddedEntity(state.deliveries, deliveryWithTimestamp) }));
+          finishOperationalWrite(actorUid, r230DeliveryReceipt, 'failed');
+          if(syncOwnerStillCurrent(actorUid,get().user?.uid))set((state) => ({ deliveries: rollbackAddedEntity(state.deliveries, deliveryWithTimestamp) }));
           console.error(error);
           throw error;
         } finally {
@@ -2279,6 +2288,9 @@ export const useAppStore = create<AppState>()(
           throw new Error('Um dos pedidos deste lote já foi importado. Revise os IDs antes de salvar.');
         }
         const now = new Date().toISOString();
+        const batchActorUid=get().user?.uid;
+        const shiftSettings=get().storeSettings;
+        const batchShift=currentOpenShift(shiftSettings,new Date(now));
         const routeTail = new Map<string, number>();
         const routeHead = new Map<string, number>();
         get().deliveries.filter((item)=>!item.completed && !isCancelledSiteDelivery(item)).forEach((item)=>{
@@ -2292,8 +2304,10 @@ export const useAppStore = create<AppState>()(
           const nextIndex = delivery.is_urgent ? head - 1 : tail + 1;
           if (delivery.is_urgent) routeHead.set(delivery.route_id, nextIndex);
           else routeTail.set(delivery.route_id, nextIndex);
+          const observedShift=delivery.source_system!=='dfl_site'?shiftForNewRecord(shiftSettings,delivery.created_at||delivery.createdAt||now,new Date(now)):undefined;
           return {
             ...delivery,
+            ...(observedShift?{operational_shift_date:observedShift.date,operational_shift_opened_at:observedShift.openedAt}:{}),
             order_index: delivery.is_urgent ? nextIndex : delivery.order_index ?? nextIndex,
             order_locked: delivery.order_locked === true && !delivery.is_urgent,
             order_source: delivery.is_urgent ? 'manual' : delivery.order_source || 'smart',
@@ -2305,7 +2319,7 @@ export const useAppStore = create<AppState>()(
         });
         set((state) => ({ deliveries: [...prepared, ...state.deliveries] }));
         try {
-          if (prepared.some((delivery) => Boolean(deliveryImportDocumentId(delivery) || delivery.customer_id))) {
+          if (prepared.some((delivery) => Boolean(deliveryImportDocumentId(delivery) || delivery.customer_id || delivery.operational_shift_opened_at))) {
             // Nenhum slot pode ser sobrescrito. A verificacao e o commit sao atomicos no Firestore.
             // A transacao le todos os docs ANTES de criar qualquer um.
             if (prepared.length > 250) throw new Error('Lote muito grande; separe em grupos menores.');
@@ -2319,6 +2333,11 @@ export const useAppStore = create<AppState>()(
                 }),
               ]);
               assertFreshRemoteImportIds(prepared.map((item) => item.id), previous.filter((snapshot) => snapshot.exists()).map((snapshot) => snapshot.id));
+              if(batchShift&&prepared.some(d=>d.operational_shift_opened_at===batchShift.openedAt)){
+                const settings=await transaction.get(doc(db,'store','store_settings'));
+                assertSameOpenShift(batchShift,settings.data()||{},new Date(now));
+              }
+              if(!syncOwnerStillCurrent(batchActorUid,get().user?.uid))throw Error('A conta mudou. Reabra o lote.');
               prepared.forEach((item, index) => transaction.set(refs[index], sanitizeForFirebase(item)));
             }));
           } else {
@@ -2331,8 +2350,9 @@ export const useAppStore = create<AppState>()(
             await queueDeliveryDocuments(queueEntityWrite, prepared.map((delivery) => delivery.id), () => batch.commit());
           }
           recordActionLatency('delivery_write', Date.now() - r227BatchStartedAt, 'confirmed', prepared.length);
-          const touchedRoutes = Array.from(new Set(prepared.map((delivery) => delivery.route_id).filter(Boolean)));
+          const touchedRoutes = syncOwnerStillCurrent(batchActorUid,get().user?.uid)?Array.from(new Set(prepared.map((delivery) => delivery.route_id).filter(Boolean))):[];
           for (const touchedRouteId of touchedRoutes) {
+            if(!syncOwnerStillCurrent(batchActorUid,get().user?.uid))break;
             // Não desfazer, no mesmo cadastro, a prioridade fixada de uma urgência.
             if (prepared.some((delivery) => delivery.route_id === touchedRouteId && delivery.is_urgent)) continue;
             try {

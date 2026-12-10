@@ -17,7 +17,8 @@ import { toast } from '@/lib/operational-toast';
 import { DeliveryFormPremiumGuide } from '@/components/deliveries/DeliveryFormPremiumGuide';
 import { suggestFood99CommercialCode } from '@/lib/operation/food99-commercial-suggestion';
 import { firstRequiredDeliveryIssue, focusDeliveryIssue, type DeliveryFormIssue, type DeliveryFormField } from '@/lib/operation/delivery-form-feedback';
-import { dateKey, routeDate, routeStartedAt } from '@/lib/operational-time';
+import { dateKey, routeOperationalDateKey, routeStartedAt } from '@/lib/operational-time';
+import {currentOpenShift} from '@/lib/operation/shift-context';
 import { paymentStateForInput } from '@/lib/delivery-finance';
 import { reviewDeliveryPaymentSplit, toPaymentCents, type DeliveryPaymentPart } from '@/lib/delivery-payment-split';
 import { firstMultiOrderIssue } from '@/lib/operation/multiOrderDraft';
@@ -64,7 +65,8 @@ export default function NovaEntregaPage() {
   const inboxDraftId = searchParams.get('inboxDraft') || '';
   const inboxDay = searchParams.get('inboxDay') || '';
   const safeReturnTo = operationalBackTarget('/entregas/nova',searchParams.toString()) || '';
-  const todayDateKey = dateKey(new Date());
+  const shiftSettings=useAppStore(s=>s.storeSettings);
+  const todayDateKey = currentOpenShift(shiftSettings,new Date())?.date||dateKey(new Date());
   const historicalContext = Boolean(returnDate && returnDate !== todayDateKey);
   const deliveriesReturn = historicalContext
     ? `/entregas?date=${encodeURIComponent(todayDateKey)}`
@@ -87,8 +89,7 @@ export default function NovaEntregaPage() {
     () =>
       routes.filter((route) => {
         if (route.status !== 'aberta') return false;
-        const value = routeDate(route);
-        return Boolean(value) && dateKey(value) === todayDateKey;
+        return routeOperationalDateKey(route) === todayDateKey;
       }),
     [routes, todayDateKey],
   );
