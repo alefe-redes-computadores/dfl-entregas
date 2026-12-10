@@ -12,9 +12,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import { readAccordionFlag, writeAccordionFlag, readVisualLimit, writeVisualLimit } from '@/lib/operation/visual-session';
 import { isFutureScheduledDelivery } from "@/lib/scheduled-delivery";
-import { isSyntheticOperationalRoute, routeOperationalDateKey } from '@/lib/operational-time';
+import { isSyntheticOperationalRoute, routeOperationalDateKey, operationalDateFromKey } from '@/lib/operational-time';
 import { operationalRouteIndex, orderOperationalDate, ordersForContext, CONTEXT_ORIGINS, CONTEXT_ORIGIN_LABEL, countContextOrigins } from '@/lib/operation/contextual-orders';
-import { selectedShiftContext } from '@/lib/operation/shift-context';
+import { selectedShiftContext, currentOpenShift } from '@/lib/operation/shift-context';
 import { getMotoboyDayData } from '@/lib/motoboy-analytics';
 import { TrendingUp, Package, Eye, EyeOff, Filter, Users, Bike, ShoppingBag, Store, Clock3, CheckCircle2, Search, ChevronDown, UserRound, Wallet, ArrowUpRight, Banknote, QrCode, CreditCard } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
@@ -87,8 +87,10 @@ export default function HomePage() {
   const todaySelected=selectedDateKey===todayKey;
   const settings=useAppStore(state=>state.storeSettings);
   const shiftContext=selectedShiftContext(settings,selectedDateKey,todayKey);
-  const liveContext=shiftContext.state==='open'||(todaySelected&&shiftContext.state!=='closed');
-  const canActCurrent=todaySelected||shiftContext.state==='open';
+  const activeShift=currentOpenShift(settings,new Date());
+  const otherShift=Boolean(activeShift&&activeShift.date!==selectedDateKey);
+  const liveContext=shiftContext.state==='open'||(todaySelected&&!otherShift&&shiftContext.state!=='closed');
+  const canActCurrent=(todaySelected&&!otherShift)||shiftContext.state==='open';
   const [distribution,setDistribution]=useState<'modality'|'origin'>('modality');
   const orderHref=(extra:Record<string,string>={})=>withCurrentOperationalReturnTo('/entregas?'+new URLSearchParams({date:selectedDateKey,status:'validas',...(globalMotoboy?{motoboy:globalMotoboy}:{}),...extra}).toString(),true);
   const pickupRows=useMemo(()=>stockSupplies.map(pickupRouteProjection).filter((row):row is NonNullable<typeof row>=>Boolean(row&&row.date===selectedDateKey&&(!globalMotoboy||row.motoboyId===globalMotoboy))),[stockSupplies,selectedDateKey,globalMotoboy]);
@@ -463,6 +465,7 @@ export default function HomePage() {
         onSelect={setSelectedDate}
       />
 
+      {otherShift&&activeShift&&<button type="button" onClick={()=>setSelectedDate(operationalDateFromKey(activeShift.date))} className="flex min-h-12 items-center gap-3 rounded-2xl border border-emerald-500/25 bg-emerald-500/[.07] px-3 text-left text-xs font-bold text-emerald-200"><Clock3 size={18}/><span className="flex-1">Expediente em andamento <small className="block font-normal text-zinc-400">Iniciado em {activeShift.date.split('-').reverse().join('/')}</small></span><span>Consultar</span></button>}
       {!liveContext&&<section className="flex items-center gap-2 rounded-2xl border border-zinc-700 bg-zinc-900/60 p-3"><Clock3 size={17} className="shrink-0 text-amber-300"/><div className="min-w-0 flex-1"><p className="text-xs font-bold text-zinc-100">{todaySelected?'Resumo do expediente':'Consulta histórica'}</p><p className="text-[11px] text-zinc-400">{shiftContext.state==='closed'?'Expediente encerrado':'Sem recibo de encerramento deste período'}</p></div>{!todaySelected&&<button type="button" onClick={()=>setSelectedDate(new Date())} className="min-h-10 rounded-xl bg-zinc-800 px-3 text-xs font-bold">Hoje</button>}</section>}
       {canActCurrent&&!globalMotoboy&&<OperationalCommandCenter routes={routesDoDia} deliveries={deliveriesDoDia} summaryOnly={isOwner}/>}
       {canActCurrent&&!globalMotoboy&&!isOwner&&deliveriesDoDia.some(isAwaitingRedelivery) && <button type="button" onClick={()=>router.push('/entregas/retornos')} className="mx-1 flex min-h-14 w-[calc(100%-8px)] items-center justify-between gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/[.07] px-4 text-left text-xs font-black text-amber-200"><span>⚠ Retornos aguardando nova tentativa · {deliveriesDoDia.filter(isAwaitingRedelivery).length}</span><span className="underline">Abrir fila</span></button>}

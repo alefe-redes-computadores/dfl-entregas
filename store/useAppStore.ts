@@ -1,4 +1,4 @@
-import {transitionShift,normalizeShiftRoster,type ShiftReceipt,type ShiftRosterChange} from '@/lib/operation/shift-context';
+import {transitionShift,normalizeShiftRoster,shiftForNewRecord,assertSameOpenShift,type ShiftReceipt,type ShiftRosterChange} from '@/lib/operation/shift-context';
 import {findStrongCustomer,activeCustomer,assertActiveCustomerRecord,assertActiveCustomerLinks} from '@/lib/customer-identity-360';
 import {customerIdentityRequest} from '@/lib/integration/client/customerIdentity';
 import { futureRoutePlan } from '@/lib/operation/future-route-planning';
@@ -1179,10 +1179,14 @@ export const useAppStore = create<AppState>()(
       addRoute: async (route) => {
         const r227RouteStartedAt = Date.now();
         const now = new Date().toISOString();
+        const actorUid=get().user?.uid;
+        if(!actorUid)throw Error('Entre na conta antes de criar a rota.');
+        const observedShift=shiftForNewRecord(get().storeSettings,route.created_at||now,new Date(now));
+        const routeShift=observedShift&&(!route.operational_date||route.operational_date===observedShift.date)?observedShift:undefined;
         const routeWithTimestamp: Route = {
           ...route,
           created_at: route.created_at || now,
-          operational_date: route.operational_date || dateKey(route.created_at || now),
+          operational_date: route.operational_date || routeShift?.date || dateKey(route.created_at || now),
           updated_at: now,
         };
         const operationKey = routeOperationKey(routeWithTimestamp);
@@ -1196,11 +1200,21 @@ export const useAppStore = create<AppState>()(
         set((state) => ({ routes: [routeWithTimestamp, ...state.routes] }));
         try {
           const safeData = sanitizeForFirebase(routeWithTimestamp);
-          await setDoc(doc(db, 'routes', route.id), safeData);
+          await runTransaction(db,async tx=>{
+            const ref=doc(db,'routes',route.id);
+            const existing=await tx.get(ref);
+            if(existing.exists())throw Error('ROUTE_ID_COLLISION');
+            if(routeShift){
+              const settings=await tx.get(doc(db,'store','store_settings'));
+              assertSameOpenShift(routeShift,settings.data()||{},new Date(now));
+            }
+            if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra a operação.');
+            tx.set(ref,safeData);
+          });
           recordActionLatency('route_create', Date.now() - r227RouteStartedAt, 'confirmed');
         } catch (error) {
           recordActionLatency('route_create', Date.now() - r227RouteStartedAt, 'failed');
-          set((state) => ({ routes: rollbackAddedEntity(state.routes, routeWithTimestamp) }));
+          if(syncOwnerStillCurrent(actorUid,get().user?.uid))set((state) => ({ routes: rollbackAddedEntity(state.routes, routeWithTimestamp) }));
           console.error(error);
           throw error;
         } finally {

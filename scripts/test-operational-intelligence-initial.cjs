@@ -224,3 +224,16 @@ assert.equal(reviewPurchaseIntegration({...purchaseReady,total_amount:99},stockR
 assert.equal(reviewPurchaseIntegration({...purchaseReady,stock_integrated_at:'now'},stockReviewMap).ready,false);
 const {planStockCount:planReviewedStockCount}=load('lib/stock-mutation-plan.ts');
 assert.equal(planReviewedStockCount([{product_id:'p',quantity:9,expected_quantity:10,reason:'Divergência observada'}],stockReviewMap,'synthetic-count','2026-12-10T22:00:00Z').records[0].reason,'Divergência observada');
+
+const {currentOpenShift,shiftForNewRecord,assertSameOpenShift}=load('lib/operation/shift-context.ts');
+const overnightNow=new Date('2026-12-11T04:00:00Z');
+assert.equal(currentOpenShift(opening,overnightNow).date,'2026-12-10');
+assert.equal(currentOpenShift(closed,overnightNow),undefined);
+assert.equal(currentOpenShift({isOpen:true},overnightNow),undefined);
+assert.equal(shiftForNewRecord(opening,'2026-12-11T03:30:00Z',overnightNow).date,'2026-12-10');
+assert.equal(shiftForNewRecord(opening,'2026-12-10T20:59:59Z',overnightNow),undefined);
+assert.equal(shiftForNewRecord(opening,'2026-12-11T04:01:00Z',overnightNow),undefined);
+assert.throws(()=>assertSameOpenShift(opening.settlementShift,closed,overnightNow),/mudou/);
+assertSameOpenShift(opening.settlementShift,opening,overnightNow);
+const routeStore=fs.readFileSync('store/useAppStore.ts','utf8');
+assert(routeStore.includes('route.operational_date || routeShift?.date')&&routeStore.includes('assertSameOpenShift(routeShift,settings.data()||{},new Date(now))'));

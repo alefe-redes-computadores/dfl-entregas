@@ -50,3 +50,18 @@ export function transitionShift(previous:ShiftSettings,expected:ShiftSettings,re
  if(Object.keys(history).length>3000)throw Error('O histórico do expediente precisa ser arquivado antes de continuar.');
  return {isOpen:requested,...(shift?{settlementShift:shift}:{}),settlementShiftHistory:history};
 }
+
+/** A persisted real opening, not the schedule or midnight, defines live competence. */
+export function currentOpenShift(settings:ShiftSettings,now:Date):ShiftReceipt|undefined{
+ const shift=settings.settlementShift;
+ return settings.isOpen===true&&valid(shift)&&shift.closedAt===null&&Number.isFinite(now.getTime())&&Date.parse(shift.openedAt)<=now.getTime()?shift:undefined;
+}
+export function shiftForNewRecord(settings:ShiftSettings,createdAt:string,now:Date):ShiftReceipt|undefined{
+ const shift=currentOpenShift(settings,now);
+ const created=Date.parse(createdAt);
+ return shift&&Number.isFinite(created)&&created>=Date.parse(shift.openedAt)&&created<=now.getTime()?shift:undefined;
+}
+export function assertSameOpenShift(expected:ShiftReceipt,actual:ShiftSettings,now:Date):void{
+ const shift=currentOpenShift(actual,now);
+ if(!shift||shift.date!==expected.date||shift.openedAt!==expected.openedAt)throw Error('O expediente mudou em outro aparelho. Atualize e confira antes de registrar.');
+}
