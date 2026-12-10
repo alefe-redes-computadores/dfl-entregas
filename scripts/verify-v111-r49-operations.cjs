@@ -7,7 +7,7 @@ const route=source('app/rotas/page.tsx');
 const selection=route.slice(route.indexOf('  const classifiedRows = useMemo('),route.indexOf('  const renderedRows = useMemo('));
 const render=route.slice(route.indexOf('  const renderedRows = useMemo('),route.indexOf('  const counts = useMemo('));
 check(selection.includes('searchedDayRoutes.map(route =>'),'filtro textual cedo');
-check(selection.includes("filter==='todas'||state===filter")&&selection.includes('selectRows(filter)')&&selection.includes('selectRows(filterDraft.value.filter).length'),'filtro e prévia compartilham os estados');
+check(selection.includes("filter==='todas'||(filter==='abertas'&&state!=='finalizadas')||state===filter")&&selection.includes('selectRows(filter)')&&selection.includes('selectRows(filterDraft.value.filter).length'),'filtro e prévia compartilham os estados');
 check(selection.includes('for (const delivery of linked)'),'classificação de conclusão mantém todos');
 for(const heavy of ['routeOutstandingPayment(delivery)','groupDeliveriesByStop(linked).length','deliveryEconomicValue(delivery)','deliveryCustomerCharge(delivery)']){check(!selection.includes(heavy),'cálculo pesado fora do universo: '+heavy);check(render.includes(heavy),'cálculo pesado só na janela: '+heavy);}
 check(render.includes('rows.slice(0, progressiveCount(rows.length, visibleLimit)).map('),'janela aplicada antes de agregar');

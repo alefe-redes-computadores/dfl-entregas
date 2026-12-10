@@ -9,7 +9,7 @@ const dates=source('lib/motoboy-analytics.ts');
 const report=source('app/relatorios/page.tsx');
 const loja=source('app/loja/page.tsx');
 const pre=source('scripts/pre-apk.cjs');
-for(const marker of ['buildMotoboyOverview(motoboys, routes, deliveries)','[motoboys, routes, deliveries]','routeCount','completed','normalizedQuery','filter === \'ativos\'','filter === \'inativos\'','/motoboys/details?id=','aria-pressed={filterDraft.value.filter === value}','filterDraft.patch({filter:value})','filterDraft.apply(next=>setFilter(next.filter))','onClose={filterDraft.cancel}','focus-visible:outline'])check(page.includes(marker),'team page '+marker);
+for(const marker of ['buildMotoboyOverview(motoboys,dayRoutes,dayOrders)','[motoboys,routes,deliveries,dateKey]','ordersForContext(deliveries,index,dateKey)','routeOperationalDateKey(r)===dateKey','routeCount','completed','normalizedQuery','filter === \'ativos\'','filter === \'inativos\'','/motoboys/details?id=','aria-pressed={filterDraft.value.filter === value}','filterDraft.patch({filter:value})','filterDraft.apply(next=>setFilter(next.filter))','onClose={filterDraft.cancel}','focus-visible:outline'])check(page.includes(marker),'team page '+marker);
 check(!page.includes('deliveries.filter(delivery => routeIds.has'),'N² delivery scanning removed');
 for(const marker of ['route.motoboy_id','rowsById.get(route.motoboy_id)','rowsByLegacyName.get(normalizeName(route.motoboy_name))','deliveryOwners.get(delivery.route_id)','new Set<number>()','if (delivery.completed)','rows[index].routeCount++','rows[index].deliveryCount++'])check(index.includes(marker),'motoboy index '+marker);
 check(!index.includes('getDocs(') && !index.includes('onSnapshot('),'overview in-memory only');

@@ -57,7 +57,8 @@ for(const product of products){
 const dashboard=fs.readFileSync('hooks/useStoreDashboard.ts','utf8');
 const modal=fs.readFileSync('components/store/PerformanceModals.tsx','utf8');
 const page=fs.readFileSync('app/estoque/page.tsx','utf8');
-assert.match(dashboard,/key === selectedDateKey && !isCancelledSiteDelivery\(delivery\)/);
+assert.match(dashboard,/ordersForContext\(deliveries,index,selectedDateKey\)/);
+assert.match(dashboard,/selectedDateAllOrders\.filter\(d=>!isCancelledSiteDelivery\(d\)\)/);
 assert.match(dashboard,/deliveryEconomicValue\(order\)/);
 assert.match(modal,/if\(isCancelledSiteDelivery\(item\)\)return false/);
 assert.match(modal,/filteredTotals=useMemo/);

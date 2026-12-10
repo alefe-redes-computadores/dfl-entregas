@@ -51,9 +51,9 @@ ok(sheet.includes('Abrir pedido individual')&&sheet.includes('router.push(`/entr
 ok(pulse.includes('onStatus(key)')&&pulse.includes('onOrigin(item.key)'),'cards de relatório são ações reais');
 ok(page.includes('<ReportOrderPulse statuses={model.statuses}'),'painel de relatórios está integrado');
 ok(clients.includes('`/entregas?customer=${encodeURIComponent(customer.id)}&allDates=1`'),'ficha abre todos pedidos do cliente');
-ok(ordersPage.includes('deliveryBelongsToCustomer(delivery, selectedCustomer)'),'consulta do cliente valida vínculo forte');
-ok(ordersPage.includes('if (allDatesForCustomer) return true;'),'histórico não fica preso ao dia atual');
-ok(ordersPage.includes('if (customerFilterId && (!selectedCustomer'),'filtro não mostra pedidos de terceiros');
+ok(ordersPage.includes('deliveryBelongsToCustomer(delivery,selectedCustomer)'),'consulta do cliente valida vínculo forte');
+ok(ordersPage.includes('allDatesForCustomer||orderOperationalDate(d,routeById)===selectedDate'),'histórico não fica preso ao dia atual');
+ok(ordersPage.includes('if(customerFilterId&&(!selectedCustomer'),'filtro não mostra pedidos de terceiros');
 ok(ordersPage.includes('Limpar filtro')&&ordersPage.includes('Todo o período'),'escopo do filtro visível e reversível');
 ok(home.includes('const [storeOrdersOpen, setStoreOrdersOpen] = useState(true);'),'Pendentes começam visíveis com opção de recolher');
 ok(home.includes('storeOrdersOpen && pendingStoreOrders.slice(0, storeOrdersVisibleLimit).map('),'pendentes paginados só montam abertos');
