@@ -8,7 +8,7 @@ export function selectedShiftContext(settings:ShiftSettings,selectedDate:string,
  if(valid(current)&&current.date===selectedDate&&current.closedAt!==null)receipts.push(current);
  const closed=receipts.sort((a,b)=>String(b.closedAt).localeCompare(String(a.closedAt)))[0];
  if(closed&&!(settings.isOpen===true&&selectedDate===today&&!valid(current)))return {state:'closed' as const,receipt:closed,canManage:selectedDate===today&&settings.isOpen!==true};
- if(selectedDate===today&&settings.isOpen===true)return {state:'unknown' as const,receipt:undefined,canManage:true};
+ if(selectedDate===today&&settings.isOpen===true)return {state:'unknown' as const,receipt:undefined,canManage:!valid(current)||current.closedAt!==null};
  return {state:'unknown' as const,receipt:undefined,canManage:selectedDate===today&&settings.isOpen!==true};
 }
 /** Real state transition. No inference from hours or routes, no legacy synthetic opening. */

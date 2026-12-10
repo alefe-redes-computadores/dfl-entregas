@@ -104,3 +104,15 @@ assert.throws(()=>transitionShift(reopened,opening,false,'2026-12-11T22:00:00Z',
 assert.equal(selectedShiftContext(reopened,'2026-12-10','2026-12-11').state,'closed','previous shift preserved');
 assert.equal(selectedShiftContext(transitionShift({isOpen:true},{isOpen:true},false,'2026-12-11T04:00:00Z','2026-12-11'),'2026-12-10','2026-12-11').state,'unknown','legacy no invented opening');
 assert(!fs.readFileSync('hooks/useStoreAutomation.ts','utf8').includes('updateStoreSettings'),'clock never writes actual shift state');
+
+const contextual=load('lib/operation/contextual-orders.ts');
+const idx=contextual.operationalRouteIndex([{id:'real',operational_date:'2026-12-10',motoboy_id:'m1',motoboy_name:'Mesmo nome'},{id:'legacy',operational_date:'2026-12-10',motoboy_name:'Mesmo nome'},{id:'rota-aguardando-vinculo',operational_date:'2026-12-10',motoboy_id:'m1'}]);
+const overnight={id:'order1',route_id:'real',fulfillment_mode:'delivery',created_at:'2026-12-11T04:00:00Z'};
+const pickup={id:'order2',route_id:'real',fulfillment_mode:'pickup',created_at:'2026-12-11T04:00:00Z'};
+const legacy={id:'order3',route_id:'legacy',created_at:'2026-12-11T04:00:00Z'};
+assert.equal(contextual.orderOperationalDate(overnight,idx),'2026-12-10');
+assert.equal(contextual.orderOperationalDate(pickup,idx),'2026-12-11');
+assert.deepEqual(contextual.ordersForContext([overnight,overnight,pickup,legacy],idx,'2026-12-10','m1').map(d=>d.id),['order1']);
+assert.deepEqual(contextual.ordersForContext([overnight,pickup,legacy],idx,'2026-12-11').map(d=>d.id),['order2']);
+assert.equal(contextual.orderMatchesDriver({...overnight,route_id:'rota-aguardando-vinculo'},idx,'m1'),false);
+assert.equal(selectedShiftContext(opening,'2026-12-11','2026-12-11').canManage,false,'current overnight shift may be closed only in its own context');

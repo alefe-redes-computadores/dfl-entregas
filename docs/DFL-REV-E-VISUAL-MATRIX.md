@@ -63,11 +63,11 @@ Caderno contextual: 27 páginas; 21 capturas de protótipo e 4 diagnósticos con
 
 | Referência | Páginas | Superfície | Estado |
 |---|---:|---|---|
-| CTX01 | 3–4 | Home | Pendente: projeção histórica e distribuição |
+| CTX01 | 3–4 | Home | Parcial: projeção relacional compartilhada e links com recorte; visual pendente |
 | CTX02 | 5–6 | Home/motoboys | Pendente: remuneração contextual |
-| CTX03 | 6–8 | Pedidos | Pendente: filtros relacionais |
-| CTX04 | 8–9 | FilterSheet | Pendente: data e prévia |
-| CTX05 | 10 | ClosedRoutesSection | Pendente: densidade e duração |
+| CTX03 | 6–8 | Pedidos | Parcial: filtros URL, motoboy por ID e competência; visual pendente |
+| CTX04 | 8–9 | FilterSheet | Parcial: data e situação no rascunho, prévia do recorte; visual pendente |
+| CTX05 | 10 | ClosedRoutesSection | Parcial: contagem e duração comprovada, sem vínculo por nome; visual pendente |
 | CTX06-R3 | 19–21 | Minha Loja | Grupos únicos; preservar subfluxos; cotejo pendente |
 | CTX07 | 12–13 | Loja/horários | Edição múltipla e exceções; validação pendente |
 | CTX08 | 14 | Motoboys | Pendente: presença e política |
@@ -75,6 +75,6 @@ Caderno contextual: 27 páginas; 21 capturas de protótipo e 4 diagnósticos con
 | CTX10-R2 | 16–17 | Mais | Grupos reorganizados; dados/recuperação e suporte ainda pendentes |
 | CTX11 | 18 | BottomNav | Barra flutuante e FAB nas raízes; cotejo pendente |
 | CTX12 | 22 | Header/PageHeader | Cabeçalho compartilhado e busca única; cotejo pendente |
-| CTX13 | 23 | Loja/Home | Loja com contexto histórico por recibo; Home pendente |
+| CTX13 | 23 | Loja/Home | Loja e Home com contexto histórico por recibo; estados legados e visual ainda pendentes |
 
 0/61 referências homologadas visualmente com evidência comparativa. Matriz de trabalho, não recibo de publicação.

@@ -3,6 +3,7 @@
 import { memo, useEffect, useState } from 'react';
 import { Bike, CheckCircle2, ChevronDown } from 'lucide-react';
 import type { Route } from '@/types';
+import { firstValidTimestamp } from '@/lib/reports/time';
 import { RouteAccordion } from '@/components/home/RouteAccordion';
 import { readAccordionFlag, writeAccordionFlag } from '@/lib/operation/visual-session';
 
@@ -11,7 +12,7 @@ import { readAccordionFlag, writeAccordionFlag } from '@/lib/operation/visual-se
  * deliveries ou memória de inteligência. O accordion real só monta por ação
  * explícita e volta a liberar seus recursos quando o usuário recolhe.
  */
-export const LazyClosedRouteCard = memo(function LazyClosedRouteCard({ route, hideMotoboyActions=false }: { route: Route; hideMotoboyActions?: boolean }) {
+export const LazyClosedRouteCard = memo(function LazyClosedRouteCard({ route, orderCount, hideMotoboyActions=false }: { route: Route; orderCount?:number; hideMotoboyActions?: boolean }) {
   const [showDetails, setShowDetails] = useState(false);
   const visualKey=`closed-route:${route.id}`;
   useEffect(()=>setShowDetails(readAccordionFlag(visualKey) ?? false),[visualKey]);
@@ -37,6 +38,8 @@ export const LazyClosedRouteCard = memo(function LazyClosedRouteCard({ route, hi
     );
   }
 
+  const start=firstValidTimestamp(route.started_at,route.departure_time),end=firstValidTimestamp(route.end_time);
+  const minutes=start&&end&&end>=start?Math.floor((end.getTime()-start.getTime())/60000):null;
   return (
     <button
       type="button"
@@ -53,6 +56,7 @@ export const LazyClosedRouteCard = memo(function LazyClosedRouteCard({ route, hi
         <span className="mt-0.5 flex items-center gap-1 text-[10px] font-medium text-zinc-500">
           <Bike size={11} className="shrink-0" /><span className="truncate">{route.motoboy_name}</span>
         </span>
+        <span className="mt-1 block text-[10px] text-zinc-400">{orderCount===undefined?'':`${orderCount} pedido(s) · `}{minutes===null?'Duração não registrada':minutes>=60?`${Math.floor(minutes/60)}h ${minutes%60}min`:`${minutes}min`}</span>
       </span>
       <span className="shrink-0 text-[10px] font-bold text-emerald-400">Concluída</span>
       <ChevronDown size={15} className="shrink-0 text-zinc-500" />

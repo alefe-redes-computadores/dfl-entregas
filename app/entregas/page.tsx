@@ -42,13 +42,19 @@ import {
   shiftOperationalDateKey,
 } from '@/lib/operational-time';
 import type { FulfillmentMode } from '@/types';
+import { operationalRouteIndex, orderOperationalDate, orderMatchesDriver } from '@/lib/operation/contextual-orders';
+import { PremiumDateField } from '@/components/ui/PremiumTemporalFields';
 import { deliveryBelongsToCustomer, getCustomerStats } from '@/lib/customer-analytics';
 import { operationalBackTarget, withOperationalReturnTo } from '@/lib/native/navigation';
 import { OPERATION_BATCH, OPERATION_FIRST_BATCH, nextProgressiveCount, progressiveCount } from '@/lib/operation/progressiveWindow';
 
-type StatusFilter = 'todas' | 'pendentes' | 'concluidas' | 'incompletas' | 'canceladas';
+type StatusFilter = 'todas' | 'validas' | 'pendentes' | 'concluidas' | 'incompletas' | 'canceladas';
 type OriginFilter = 'todas' | 'ifood' | 'food99' | 'keeta' | 'loja' | 'site';
 type FulfillmentFilter = 'todas' | FulfillmentMode;
+const STATUS_FILTERS:StatusFilter[]=['todas','validas','pendentes','concluidas','incompletas','canceladas'];
+const ORIGIN_FILTERS:OriginFilter[]=['todas','ifood','food99','keeta','loja','site'];
+const MODE_FILTERS:FulfillmentFilter[]=['todas','delivery','external_delivery','pickup','counter'];
+function filterValue<T extends string>(values:readonly T[],value:string|null):T{return values.find(v=>v===value)??values[0];}
 
 const normalize = (value: unknown) =>
   String(value || '')
@@ -100,6 +106,9 @@ export default function DeliveriesPage() {
   const deliveries = useAppStore((state) => state.deliveries);
   const routes = useAppStore((state) => state.routes);
   const customers = useAppStore((state) => state.customers);
+  const motoboys=useAppStore(state=>state.motoboys);
+  const driverId=searchParams.get('motoboy')||'';
+  const driverName=motoboys.find(m=>m.id===driverId)?.name;
   const selectedCustomer = useMemo(() => customers.find((customer) => customer.id === customerFilterId) || null, [customers, customerFilterId]);
 
   const selectedDate = datedOperationKey(initialDate, dateKey(globalSelectedDate));
@@ -127,45 +136,52 @@ export default function DeliveriesPage() {
   const [calendarMonth, setCalendarMonth] = useState(() => operationalDateFromKey(initialDateKey));
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [query, setQuery] = useState(() => searchParams.get('q')?.slice(0, 110) || '');
-  const [status, setStatus] = useState<StatusFilter>(() => { const initial = searchParams.get('status'); return initial === 'pendentes' || initial === 'incompletas' ? initial : 'todas'; });
-  const paymentPending = searchParams.get('payment') === 'pending';
-  const [origin, setOrigin] = useState<OriginFilter>('todas');
-  const [fulfillment, setFulfillment] = useState<FulfillmentFilter>('todas');
-  const filterDraft=useFilterDraft({status,origin,fulfillment});
+  const status=filterValue(STATUS_FILTERS,searchParams.get('status'));
+  const paymentPending=searchParams.get('payment')==='pending';
+  const origin=filterValue(ORIGIN_FILTERS,searchParams.get('origin'));
+  const fulfillment=filterValue(MODE_FILTERS,searchParams.get('fulfillment'));
+  const commitFilters=(next:{status:StatusFilter;origin:OriginFilter;fulfillment:FulfillmentFilter;date:string})=>{
+    const params=new URLSearchParams(searchParams.toString());
+    for(const [k,v] of Object.entries(next)){if(v==='todas')params.delete(k);else params.set(k,v);}
+    if(query.trim())params.set('q',query.trim());else params.delete('q');
+    setGlobalSelectedDate(operationalDateFromKey(next.date));
+    router.replace('/entregas?'+params.toString(),{scroll:false});
+  };
+  const setStatus=(next:StatusFilter)=>commitFilters({status:next,origin,fulfillment,date:selectedDate});
+  const filterDraft=useFilterDraft({status,origin,fulfillment,date:selectedDate});
   const advancedFiltersOpen=filterDraft.open;
   const [visibleLimit, setVisibleLimit] = useState(OPERATION_FIRST_BATCH);
   useEffect(() => { setVisibleLimit(OPERATION_FIRST_BATCH); }, [selectedDate, status, origin, fulfillment, query]);
 
   const metricScope = searchParams.get('customerMetrics') === '1';
   const metricIds = useMemo(() => metricScope && selectedCustomer ? new Set(getCustomerStats(selectedCustomer, deliveries).deliveries.map(item => item.id)) : null, [metricScope, selectedCustomer, deliveries]);
-  const dayDeliveries = useMemo(
-    () =>
-      deliveries.filter((delivery) => {
-        if (customerFilterId && (!selectedCustomer || !deliveryBelongsToCustomer(delivery, selectedCustomer))) return false;
-        if (metricIds && !metricIds.has(delivery.id)) return false;
-        if (allDatesForCustomer) return true;
-        const value = deliveryDate(delivery);
-        return value ? dateKey(value) === selectedDate : false;
-      }),
-    [deliveries, selectedDate, customerFilterId, selectedCustomer, allDatesForCustomer, metricIds],
-  );
+  const routeById=useMemo(()=>operationalRouteIndex(routes),[routes]);
+  const scopedDeliveries=useMemo(()=>{
+    const seen=new Set<string>();
+    return deliveries.filter(delivery=>{
+      if(!delivery.id||seen.has(delivery.id))return false;
+      if(customerFilterId&&(!selectedCustomer||!deliveryBelongsToCustomer(delivery,selectedCustomer)))return false;
+      if(metricIds&&!metricIds.has(delivery.id))return false;
+      if(!orderMatchesDriver(delivery,routeById,driverId))return false;
+      seen.add(delivery.id);return true;
+    });
+  },[deliveries,customerFilterId,selectedCustomer,metricIds,routeById,driverId]);
+  const dayDeliveries=useMemo(()=>scopedDeliveries.filter(d=>allDatesForCustomer||orderOperationalDate(d,routeById)===selectedDate),[scopedDeliveries,allDatesForCustomer,routeById,selectedDate]);
 
-  // A lista diária pode conter centenas de pedidos. Resolver cliente e rota
-  // apenas uma vez por atualização do snapshot evita buscas N×M na renderização.
-  const routeById = useMemo(() => new Map(routes.map((route) => [route.id, route])), [routes]);
   const customerById = useMemo(() => new Map(customers.map((customer) => [customer.id, customer])), [customers]);
   const normalizedQuery = useMemo(() => normalize(query.trim()), [query]);
 
   const selectRows = useCallback(
-    ({status,origin,fulfillment}:{status:StatusFilter;origin:OriginFilter;fulfillment:FulfillmentFilter}) =>
-      dayDeliveries
+    ({status,origin,fulfillment,date}:{status:StatusFilter;origin:OriginFilter;fulfillment:FulfillmentFilter;date:string}) =>
+      (date===selectedDate?dayDeliveries:scopedDeliveries.filter(d=>allDatesForCustomer||orderOperationalDate(d,routeById)===date))
         // Filtrar critérios baratos antes de criar texto de busca, resolver cliente e rota.
         // Os casos "incompletas" ainda usam a validação completa abaixo.
         .filter((delivery) => {
           if (paymentPending && (isCancelledSiteDelivery(delivery) || deriveDeliveryPaymentState(delivery) === 'paid')) return false;
           if (origin !== 'todas' && deliveryChannel(delivery) !== (origin==='loja'?'store':origin)) return false;
           if (fulfillment !== 'todas' && getFulfillmentMode(delivery) !== fulfillment) return false;
-          if (status === 'concluidas') return delivery.completed === true;
+          if (status === 'validas') return !isCancelledSiteDelivery(delivery);
+          if (status === 'concluidas') return delivery.completed === true && !isCancelledSiteDelivery(delivery);
           if (status === 'pendentes') return !delivery.completed && !isCancelledSiteDelivery(delivery);
           if (status === 'canceladas') return isCancelledSiteDelivery(delivery);
           return true;
@@ -206,9 +222,9 @@ export default function DeliveriesPage() {
           (status !== 'incompletas' || incomplete) &&
           (!normalizedQuery || haystack.includes(normalizedQuery)),
         ),
-    [customerById, dayDeliveries, normalizedQuery, paymentPending, routeById],
+    [customerById, dayDeliveries, normalizedQuery, paymentPending, routeById, scopedDeliveries, allDatesForCustomer, selectedDate],
   );
-  const rows = useMemo(() => selectRows({status,origin,fulfillment}).sort((a,b) => allDatesForCustomer ? b.sortAt - a.sortAt : a.sortAt - b.sortAt), [selectRows,status,origin,fulfillment,allDatesForCustomer]);
+  const rows = useMemo(() => selectRows({status,origin,fulfillment,date:selectedDate}).sort((a,b) => allDatesForCustomer ? b.sortAt - a.sortAt : a.sortAt - b.sortAt), [selectRows,status,origin,fulfillment,allDatesForCustomer,selectedDate]);
   const draftPreview=useMemo(()=>!filterDraft.open?null:filterDraft.dirty?selectRows(filterDraft.value).length:rows.length,[filterDraft.open,filterDraft.dirty,filterDraft.value,selectRows,rows.length]);
 
   const renderedRows = useMemo(() => rows.slice(0, progressiveCount(rows.length, visibleLimit)), [rows, visibleLimit]);
@@ -219,7 +235,7 @@ export default function DeliveriesPage() {
     for (const delivery of dayDeliveries) {
       const cancelled = isCancelledSiteDelivery(delivery);
       if (cancelled) result.cancelled++;
-      if (delivery.completed) result.completed++;
+      if (delivery.completed && !cancelled) result.completed++;
       if (!delivery.completed && !cancelled) result.pending++;
       if (cancelled) continue;
       const route = routeById.get(delivery.route_id || '');
@@ -241,13 +257,12 @@ export default function DeliveriesPage() {
   }, [calendarMonth]);
 
   const datesWithDeliveries = useMemo(
-    () => new Set(deliveries.map(deliveryDate).filter(Boolean).map(dateKey)),
-    [deliveries],
+    () => new Set(scopedDeliveries.map(d=>orderOperationalDate(d,routeById)).filter(Boolean)),
+    [scopedDeliveries,routeById],
   );
 
   const selectDate = (key: string) => {
     setSelectedDate(key);
-    setStatus('todas');
     setCalendarOpen(false);
   };
 
@@ -273,6 +288,7 @@ export default function DeliveriesPage() {
         <div className="flex shrink-0 items-center gap-1.5"><GlobalSearchTrigger/><CreateAction label="Novo pedido" href="/entregas/nova" tone="amber" kind="order"/></div>
       </header>
 
+      {driverId&&<section className="flex items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3"><Bike size={16}/><span className="flex-1 text-xs font-bold">{driverName||'Motoboy não localizado'}</span><button type="button" onClick={()=>{const params=new URLSearchParams(searchParams.toString());params.delete('motoboy');router.replace('/entregas?'+params.toString(),{scroll:false});}} className="min-h-10 text-xs text-zinc-400">Remover filtro</button></section>}
       {!allDatesForCustomer && (
       <div className="flex items-center gap-1.5 rounded-[18px] border border-zinc-800 bg-zinc-900/40 p-1.5">
         <button
@@ -360,6 +376,7 @@ export default function DeliveriesPage() {
           {(
             [
               ['todas', 'Todos'],
+              ['validas','Válidos'],
               ['pendentes', 'Pendentes'],
               ['concluidas', 'Concluídos'],
               ['canceladas', `Cancelados (${totals.cancelled})`],
@@ -403,6 +420,8 @@ export default function DeliveriesPage() {
 
         {advancedFiltersOpen && (
           <FilterSheet title="Filtrar pedidos" onClose={filterDraft.cancel} preview={draftPreview===null?null:draftPreview+' pedido(s)'}>
+            {!allDatesForCustomer&&<PremiumDateField label="Data operacional" value={filterDraft.value.date} onChange={date=>filterDraft.patch({date})}/>}
+            <p className="text-[11px] font-bold text-zinc-400">Situação</p><div className="grid grid-cols-3 gap-2">{STATUS_FILTERS.map(value=><button type="button" key={value} onClick={()=>filterDraft.patch({status:value})} aria-pressed={filterDraft.value.status===value} className={'min-h-11 rounded-xl border text-xs font-bold '+(filterDraft.value.status===value?'border-amber-500/40 bg-amber-500/10 text-amber-300':'border-zinc-800 text-zinc-400')}>{{todas:'Todos',validas:'Válidos',pendentes:'Pendentes',concluidas:'Concluídos',incompletas:'Atenção',canceladas:'Cancelados'}[value]}</button>)}</div>
             <div className="grid grid-cols-2 gap-2">
               <button
                 onClick={() =>
@@ -486,7 +505,7 @@ export default function DeliveriesPage() {
                 </button>
               ))}
             </div>
-            <button type="button" onClick={()=>filterDraft.apply(next=>{setStatus(next.status);setFulfillment(next.fulfillment);setOrigin(next.origin);})} className="min-h-12 w-full rounded-xl bg-amber-400 text-xs font-black text-zinc-950">Aplicar filtros</button>
+            <button type="button" onClick={()=>filterDraft.apply(commitFilters)} className="min-h-12 w-full rounded-xl bg-amber-400 text-xs font-black text-zinc-950">Aplicar filtros</button>
           </FilterSheet>
         )}
       </section>
@@ -501,7 +520,7 @@ export default function DeliveriesPage() {
           return (
             <Link
               key={delivery.id}
-              href={withOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(delivery.id)}&date=${encodeURIComponent(selectedDate)}`, `/entregas?${searchParams.toString()}`)}
+              href={withOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(delivery.id)}&date=${encodeURIComponent(selectedDate)}`, `/entregas?${new URLSearchParams({...Object.fromEntries(searchParams.entries()),q:query}).toString()}`)}
               className={`w-full rounded-[18px] border px-3 py-2.5 text-left transition-colors hover:border-zinc-700 active:bg-zinc-800/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 ${
                 isCancelledSiteDelivery(delivery)
                   ? 'border-zinc-700/50 bg-zinc-900/25 opacity-70'

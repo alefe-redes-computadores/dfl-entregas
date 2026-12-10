@@ -10,6 +10,7 @@ import {
 import { toast } from '@/lib/operational-toast';
 import { useAppStore } from '@/store/useAppStore';
 import { UserAvatar } from '@/components/UserAvatar';
+import { OwnerProfileEditor } from '@/components/OwnerProfileEditor';
 import { useOwnerProfile } from '@/store/useOwnerProfile';
 import { resolveOwnerPhoto, ownerPhotoCandidates } from '@/lib/operation/owner-profile';
 import { isSuperadminUid } from '@/lib/access/roles';
@@ -78,6 +79,7 @@ export default function MaisPage() {
           <ChevronDown size={16} className="text-zinc-500 transition-transform group-open:rotate-180"/>
         </summary>
         <div className="break-all border-t border-zinc-800 px-4 py-3 text-[11px] leading-relaxed text-zinc-400">{user?.email || 'Conta operacional'}<p className="mt-1 text-zinc-500">Acesso protegido pelas permissões da operação.</p></div>
+        <div className="px-3 pb-3"><OwnerProfileEditor/></div>
       </details>
 
     </section>

@@ -12,7 +12,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import { readAccordionFlag, writeAccordionFlag, readVisualLimit, writeVisualLimit } from '@/lib/operation/visual-session';
 import { isFutureScheduledDelivery } from "@/lib/scheduled-delivery";
-import { isSyntheticOperationalRoute } from '@/lib/operational-time';
+import { isSyntheticOperationalRoute, routeOperationalDateKey } from '@/lib/operational-time';
+import { operationalRouteIndex, orderOperationalDate, ordersForContext } from '@/lib/operation/contextual-orders';
+import { selectedShiftContext } from '@/lib/operation/shift-context';
 import { TrendingUp, Package, Eye, EyeOff, Filter, Users, Bike, ShoppingBag, Store, Clock3, CheckCircle2, Search, ChevronDown, UserRound, Wallet, ArrowUpRight, Banknote, QrCode, CreditCard } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { isSuperadminUid } from '@/lib/access/roles';
@@ -80,7 +82,12 @@ export default function HomePage() {
 
   const selectedDateKey = saoPauloDateKey(selectedDate);
   const stockSupplies=useAppStore(state=>state.stockSupplies);
-  const todaySelected=selectedDateKey===saoPauloDateKey(new Date());
+  const todayKey=saoPauloDateKey(new Date());
+  const todaySelected=selectedDateKey===todayKey;
+  const settings=useAppStore(state=>state.storeSettings);
+  const shiftContext=selectedShiftContext(settings,selectedDateKey,todayKey);
+  const liveContext=todaySelected||shiftContext.state==='open';
+  const orderHref=(extra:Record<string,string>={})=>withCurrentOperationalReturnTo('/entregas?'+new URLSearchParams({date:selectedDateKey,status:'validas',...(globalMotoboy?{motoboy:globalMotoboy}:{}),...extra}).toString(),true);
   const pickupRows=useMemo(()=>stockSupplies.map(pickupRouteProjection).filter((row):row is NonNullable<typeof row>=>Boolean(row&&row.date===selectedDateKey&&(!globalMotoboy||row.motoboyId===globalMotoboy))),[stockSupplies,selectedDateKey,globalMotoboy]);
   const homeVisualScope = `home:${selectedDateKey}:${globalMotoboy || 'all'}`;
   const selectedMotoboy = motoboys.find(item=>item.id===globalMotoboy);
@@ -92,7 +99,7 @@ export default function HomePage() {
    */
   const homeOperation = useMemo(() => {
     const datesWithOperation = new Set<string>();
-    const allRouteIds = new Set<string>();
+    const routeIndex=operationalRouteIndex(routes);
     const baseRoutesDoDia: Route[] = [];
     // Guarda timestamps por objeto: IDs legados duplicados não colidem.
     const routeTimes = new Map<Route, number>();
@@ -101,48 +108,27 @@ export default function HomePage() {
       // Rotas virtuais de recuperação não são uma operação real na Home.
       // Pedidos órfãos permanecem no store e na Caixa para correção de vínculo.
       if (isSyntheticOperationalRoute(route.id)) continue;
-      allRouteIds.add(route.id);
 
       const routeTimestamp = firstValidTimestamp(
         route.created_at,
         route.started_at,
         route.departure_time,
       );
-      const key = routeTimestamp ? saoPauloDateKey(routeTimestamp) : null;
+      const key = routeOperationalDateKey(route);
 
       if (key) {
         datesWithOperation.add(key);
 
         if (key === selectedDateKey) {
           baseRoutesDoDia.push(route);
-          routeTimes.set(route, routeTimestamp!.getTime());
+          routeTimes.set(route, routeTimestamp?.getTime()??Number.MAX_SAFE_INTEGER);
         }
       }
     }
 
-    const ordersDoDia = [];
-
-    for (const delivery of deliveries) {
-      const key = operationalKey(
-        delivery.created_at,
-        delivery.createdAt,
-      );
-
-      if (key) {
-        datesWithOperation.add(key);
-
-        if (key === selectedDateKey) {
-          ordersDoDia.push(delivery);
-        }
-      }
-    }
-
-    let routesDoDia = globalMotoboy
-      ? baseRoutesDoDia.filter(
-          (route) =>
-            route.motoboy_id ? route.motoboy_id === globalMotoboy : Boolean(selectedMotoboy && motoboys.filter(item=>item.name===selectedMotoboy.name).length===1 && route.motoboy_name===selectedMotoboy.name),
-        )
-      : [...baseRoutesDoDia];
+    for(const delivery of deliveries){const key=orderOperationalDate(delivery,routeIndex);if(key)datesWithOperation.add(key);}
+    const ordersDoDia=ordersForContext(deliveries,routeIndex,selectedDateKey,globalMotoboy);
+    let routesDoDia = globalMotoboy ? baseRoutesDoDia.filter(route=>route.motoboy_id===globalMotoboy) : [...baseRoutesDoDia];
 
     // Já calculamos as datas durante o recorte do dia; não repetir
     // parseTimestamp em cada comparação da ordenação.
@@ -151,38 +137,7 @@ export default function HomePage() {
       (routeTimes.get(b) ?? Number.MAX_SAFE_INTEGER)
     );
 
-    const routeIdsDoDia = new Set(
-      routesDoDia.map((route) => route.id),
-    );
-    const deliveriesCreatedOnDay = new Set(ordersDoDia);
-
-    const deliveriesDoDia = deliveries.filter(
-      (delivery) => {
-        if (isCancelledSiteDelivery(delivery)) return false;
-        if (!isDeliveryFulfillment(delivery)) {
-          return false;
-        }
-
-        if (
-          delivery.route_id &&
-          routeIdsDoDia.has(delivery.route_id)
-        ) {
-          return true;
-        }
-
-        if (globalMotoboy) return false;
-
-        const hasValidRoute = Boolean(
-          delivery.route_id &&
-            allRouteIds.has(delivery.route_id),
-        );
-
-        return (
-          deliveriesCreatedOnDay.has(delivery) &&
-          !hasValidRoute
-        );
-      },
-    );
+    const deliveriesDoDia=ordersDoDia.filter(delivery=>!isCancelledSiteDelivery(delivery)&&isDeliveryFulfillment(delivery));
 
     const operationalDeliveriesDoDia = deliveriesDoDia.filter(
       (delivery) =>
@@ -212,7 +167,7 @@ export default function HomePage() {
     const totalEntregas = deliveriesDoDia.length;
     const pendingDeliveries =
       deliveriesDoDia.filter(
-        (delivery) => !delivery.completed && !isAwaitingRedelivery(delivery),
+        (delivery) => !delivery.completed,
       ).length;
 
     const completedDeliveries = deliveriesDoDia.filter(delivery => delivery.completed === true).length;
@@ -255,7 +210,7 @@ export default function HomePage() {
       (order) => getFulfillmentMode(order) === 'external_delivery',
     ).length;
 
-    const faturamentoTotal = (globalMotoboy ? deliveriesDoDia : ordersDoDia).reduce(
+    const faturamentoTotal = ordersDoDia.reduce(
       (acc, order) => acc + (isCancelledSiteDelivery(order) ? 0 : deliveryEconomicValue(order)),
       0,
     );
@@ -291,10 +246,7 @@ export default function HomePage() {
 
     const activeMotoboyIds = new Set(baseRoutesDoDia.map(route=>route.motoboy_id).filter(Boolean));
     for(const supply of stockSupplies){const row=pickupRouteProjection(supply);if(!row)continue;datesWithOperation.add(row.date);if(row.date===selectedDateKey)activeMotoboyIds.add(row.motoboyId);}
-    const legacyNames = new Set(baseRoutesDoDia.filter(route=>!route.motoboy_id).map(route=>route.motoboy_name));
-    const nameCounts=new Map<string,number>();
-    for(const person of motoboys)nameCounts.set(person.name,(nameCounts.get(person.name)||0)+1);
-    const activeMotoboysToday=motoboys.filter(person=>activeMotoboyIds.has(person.id)||(legacyNames.has(person.name)&&nameCounts.get(person.name)===1));
+    const activeMotoboysToday=motoboys.filter(person=>activeMotoboyIds.has(person.id));
 
     return {
       datesWithOperation,
@@ -417,8 +369,9 @@ export default function HomePage() {
         onSelect={setSelectedDate}
       />
 
-      <OperationalCommandCenter routes={routesDoDia} deliveries={deliveriesDoDia} summaryOnly={isOwner&&selectedDateKey===saoPauloDateKey(new Date())}/>
-      {(!isOwner||selectedDateKey!==saoPauloDateKey(new Date()))&&deliveries.some(isAwaitingRedelivery) && <button type="button" onClick={()=>router.push('/entregas/retornos')} className="mx-1 flex min-h-14 w-[calc(100%-8px)] items-center justify-between gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/[.07] px-4 text-left text-xs font-black text-amber-200"><span>⚠ Retornos aguardando nova tentativa · {deliveries.filter(isAwaitingRedelivery).length}</span><span className="underline">Abrir fila</span></button>}
+      {!liveContext&&<section className="flex items-center gap-2 rounded-2xl border border-zinc-700 bg-zinc-900/60 p-3"><Clock3 size={17} className="shrink-0 text-amber-300"/><div className="min-w-0 flex-1"><p className="text-xs font-bold text-zinc-100">Consulta histórica</p><p className="text-[11px] text-zinc-400">{shiftContext.state==='closed'?'Expediente encerrado':'Sem recibo de encerramento deste período'}</p></div><button type="button" onClick={()=>setSelectedDate(new Date())} className="min-h-10 rounded-xl bg-zinc-800 px-3 text-xs font-bold">Hoje</button></section>}
+      {liveContext&&<OperationalCommandCenter routes={routesDoDia} deliveries={deliveriesDoDia} summaryOnly={isOwner}/>} 
+      {liveContext&&!isOwner&&deliveriesDoDia.some(isAwaitingRedelivery) && <button type="button" onClick={()=>router.push('/entregas/retornos')} className="mx-1 flex min-h-14 w-[calc(100%-8px)] items-center justify-between gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/[.07] px-4 text-left text-xs font-black text-amber-200"><span>⚠ Retornos aguardando nova tentativa · {deliveriesDoDia.filter(isAwaitingRedelivery).length}</span><span className="underline">Abrir fila</span></button>}
 
       {activeMotoboysToday.length > 0 && (
         <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
@@ -565,6 +518,7 @@ export default function HomePage() {
           visualScope={homeVisualScope}
           routes={closedRoutes}
           motoboys={motoboys}
+          deliveries={deliveriesDoDia}
           motoboyFilter={selectedMotoboy?.name || null}
           hideMotoboyActions={Boolean(globalMotoboy && isOwner)}
         />
@@ -581,7 +535,7 @@ export default function HomePage() {
         </div>
         <div className="grid grid-cols-3 overflow-hidden rounded-[22px] border border-zinc-800 bg-zinc-900/40">
           <Link
-            href={`/entregas?date=${encodeURIComponent(selectedDateKey)}`}
+            href={orderHref()}
             className="min-w-0 p-3.5 transition active:bg-zinc-900"
           >
             <Package size={14} className="text-sky-400" />
@@ -589,12 +543,12 @@ export default function HomePage() {
               {totalPedidos}
             </p>
             <p className="mt-1 truncate text-[10px] font-bold text-zinc-400">
-              Pedidos
+              Pedidos válidos
             </p>
           </Link>
 
           <Link
-            href={`/rotas?date=${encodeURIComponent(selectedDateKey)}`}
+            href={withCurrentOperationalReturnTo('/rotas?'+new URLSearchParams({date:selectedDateKey,filter:'abertas',...(globalMotoboy?{motoboy:globalMotoboy}:{})}).toString(),true)}
             className="min-w-0 border-x border-zinc-800 p-3.5 transition active:bg-zinc-900"
           >
             <Bike size={14} className="text-emerald-400" />
@@ -634,7 +588,7 @@ export default function HomePage() {
         <div className="rounded-[20px] border border-zinc-800/80 bg-zinc-900/30 p-3" aria-label="Distribuição dos pedidos por modalidade">
           <div className="flex items-center justify-between gap-2"><span className="text-xs font-black text-zinc-200">Pedidos por modalidade</span><span className="text-[10px] font-bold text-emerald-300">{completedOrders} concluídos</span></div>
           <div className="mt-3 grid grid-cols-2 gap-2">
-            {([{label:'Entrega própria',count:totalEntregas,Icon:Bike,tone:'text-sky-300'},{label:'Retirada',count:pickupCount,Icon:ShoppingBag,tone:'text-violet-300'},{label:'Balcão',count:counterCount,Icon:Store,tone:'text-amber-300'},{label:'Pela plataforma',count:platformCount,Icon:Package,tone:'text-rose-300'}]).filter(row=>!globalMotoboy||row.label==='Entrega própria').map(({label,count,Icon,tone})=><div key={label} className="flex min-h-14 items-center gap-2 rounded-xl border border-zinc-800/70 bg-zinc-950/50 px-2.5"><Icon size={17} className={'shrink-0 '+tone}/><span className="min-w-0 flex-1 text-[11px] font-semibold leading-tight text-zinc-300">{label}</span><strong className="font-heading text-lg font-black tabular-nums text-zinc-100">{count}</strong></div>)}
+            {([{mode:'delivery',label:'Entrega própria',count:totalEntregas,Icon:Bike,tone:'text-sky-300'},{mode:'pickup',label:'Retirada',count:pickupCount,Icon:ShoppingBag,tone:'text-violet-300'},{mode:'counter',label:'Balcão',count:counterCount,Icon:Store,tone:'text-amber-300'},{mode:'external_delivery',label:'Pela plataforma',count:platformCount,Icon:Package,tone:'text-rose-300'}]).filter(row=>!globalMotoboy||row.label==='Entrega própria').map(({mode,label,count,Icon,tone})=><Link href={orderHref({fulfillment:mode})} key={label} className="flex min-h-14 items-center gap-2 rounded-xl border border-zinc-800/70 bg-zinc-950/50 px-2.5"><Icon size={17} className={'shrink-0 '+tone}/><span className="min-w-0 flex-1 text-[11px] font-semibold leading-tight text-zinc-300">{label}</span><strong className="font-heading text-lg font-black tabular-nums text-zinc-100">{count}</strong></Link>)}
           </div>
           {globalMotoboy&&<p className="mt-2 text-[10px] text-zinc-400">Recorte do motoboy selecionado. Retiradas e plataformas não integram esse filtro.</p>}
         </div>
@@ -717,6 +671,7 @@ export default function HomePage() {
           visualScope={homeVisualScope}
           routes={closedRoutes}
           motoboys={motoboys}
+          deliveries={deliveriesDoDia}
           motoboyFilter={selectedMotoboy?.name || null}
           hideMotoboyActions={Boolean(globalMotoboy && isOwner)}
         />

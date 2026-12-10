@@ -36,9 +36,11 @@ const money = (value: number) =>
 export function SiteAdminHub({
   selectedDateOrders,
   selectedDateLabel,
+  liveContext=true,
 }: {
   selectedDateOrders: Delivery[];
   selectedDateLabel: string;
+  liveContext?:boolean;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -84,7 +86,7 @@ export function SiteAdminHub({
     ).length;
 
     const completed = selectedDateSite.filter(
-      (delivery) => delivery.completed,
+      (delivery) => delivery.completed&&!isCancelledSiteDelivery(delivery),
     ).length;
     const active = selectedDateSite.filter(
       (delivery) => !delivery.completed && !isCancelledSiteDelivery(delivery),
@@ -118,13 +120,13 @@ export function SiteAdminHub({
   const pendingTasks = stats.awaitingConfirmation + stats.awaitingRoute;
 
   useEffect(() => {
-    if (!expanded) return;
+    if (!expanded||!liveContext) return;
     acknowledgeSiteOrders(
-      deliveries
+      selectedDateOrders
         .filter((delivery) => delivery.source_system === 'dfl_site')
         .map((delivery) => delivery.id),
     );
-  }, [deliveries, expanded]);
+  }, [selectedDateOrders, expanded,liveContext]);
 
   return (
     <section

@@ -3,7 +3,7 @@ import { ProfileAvatar } from '@/components/customers/ProfileAvatar';
 
 import { useEffect, useMemo, useState } from 'react';
 import { Bike, CheckCircle2, ChevronDown, UserRound, Users } from 'lucide-react';
-import type { Motoboy, Route } from '@/types';
+import type { Delivery, Motoboy, Route } from '@/types';
 import { LazyClosedRouteCard } from '@/components/home/LazyClosedRouteCard';
 import { firstValidTimestamp } from '@/lib/reports/time';
 import { readVisualLimit, writeVisualLimit } from '@/lib/operation/visual-session';
@@ -15,12 +15,14 @@ import { readVisualLimit, writeVisualLimit } from '@/lib/operation/visual-sessio
 export function ClosedRoutesSection({
   routes,
   motoboys,
+  deliveries,
   motoboyFilter,
   hideMotoboyActions=false,
   visualScope='closed-routes',
 }: {
   routes: Route[];
   motoboys: Motoboy[];
+  deliveries?:Delivery[];
   motoboyFilter: string | null;
   hideMotoboyActions?: boolean;
   visualScope?: string;
@@ -40,11 +42,8 @@ export function ClosedRoutesSection({
   const moreCount = Math.min(10, Math.max(0, routes.length - visibleRoutes.length));
   const groups = useMemo(() => {
     const result = new Map<string, Route[]>();
-    const byName=new Map<string,Motoboy[]>();
-    for(const person of motoboys)byName.set(person.name,[...(byName.get(person.name)||[]),person]);
     for (const route of visibleRoutes) {
-      const candidates=byName.get(route.motoboy_name)||[];
-      const personId=route.motoboy_id || (candidates.length===1?candidates[0].id:'');
+      const personId=route.motoboy_id||'';
       const groupKey=personId?'id:'+personId:'legacy:'+route.id;
       const current = result.get(groupKey) || [];
       current.push(route);
@@ -54,6 +53,7 @@ export function ClosedRoutesSection({
   }, [visibleRoutes,motoboys]);
   const motoboyById = useMemo(() => new Map(motoboys.map(item => [item.id, item])), [motoboys]);
   const showGroups = !motoboyFilter;
+  const counts=useMemo(()=>{const map=new Map<string,number>();for(const d of deliveries||[]){if(d.route_id)map.set(d.route_id,(map.get(d.route_id)||0)+1);}return map;},[deliveries]);
 
   return (
     <section className="mt-2 space-y-2" aria-label="Histórico de rotas finalizadas">
@@ -77,10 +77,10 @@ export function ClosedRoutesSection({
         return (
           <div key={groupKey} className="space-y-1.5">
             <div className="flex items-center gap-1.5 px-1.5 text-zinc-500"><ProfileAvatar value={motoboy?.avatar} fallbackIcon="bike" fallbackTone="sky" size={13} className="grid h-5 w-5 shrink-0 place-items-center rounded-md"/><span className="text-[10px] font-bold">{name}</span><span className="ml-auto text-[10px] tabular-nums">{groupedRoutes.length}{expanded ? '' : ' recente(s)'}</span></div>
-            {groupedRoutes.map(route => <LazyClosedRouteCard key={route.id} route={route} hideMotoboyActions={hideMotoboyActions} />)}
+            {groupedRoutes.map(route => <LazyClosedRouteCard key={route.id} route={route} orderCount={deliveries?counts.get(route.id)||0:undefined} hideMotoboyActions={hideMotoboyActions} />)}
           </div>
         );
-      }) : visibleRoutes.map(route => <LazyClosedRouteCard key={route.id} route={route} hideMotoboyActions={hideMotoboyActions} />)}
+      }) : visibleRoutes.map(route => <LazyClosedRouteCard key={route.id} route={route} orderCount={deliveries?counts.get(route.id)||0:undefined} hideMotoboyActions={hideMotoboyActions} />)}
       {moreCount > 0 && (
         <button type="button" onClick={() => changeLimit(visibleLimit + 10)} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/50 px-3 text-xs font-bold text-zinc-300 active:bg-zinc-800">
           Ver mais {moreCount} rota{moreCount === 1 ? '' : 's'} · {visibleRoutes.length} de {routes.length}
