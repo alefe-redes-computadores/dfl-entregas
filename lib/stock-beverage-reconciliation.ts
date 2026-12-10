@@ -1,24 +1,62 @@
 import type { Delivery, StockMovement, StockProduct } from '@/types';
 import { dateKey, deliveryDate } from '@/lib/operational-time';
+import { reviewBeverageField } from '@/lib/operation/beverage-normalization';
+import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 
-export type BeverageEvidenceSource='site'|'human';
+export type BeverageEvidenceSource='site'|'human'|'order';
 export type BeverageEvidence={deliveryId:string;label:string;source:BeverageEvidenceSource};
 export type BeverageStockSuggestion={id:string;date:string;product:StockProduct;quantity:number;deliveryIds:string[];labels:string[];evidence:BeverageEvidence[];confidence:'alta'|'media';confidenceReason:string};
 export type UnresolvedBeverage={id:string;date:string;deliveryId:string;label:string;source:BeverageEvidenceSource};
 export type BeverageStockReviewReport={date:string|null;suggestions:BeverageStockSuggestion[];unresolved:UnresolvedBeverage[]};
 
 const fold=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g,' ').trim();
-const beverageProduct=(p:StockProduct)=>/bebida|refrigerante|agua|suco/.test(fold(p.category||''))||/coca|kuat|guarana|fanta|sprite|pepsi|agua|suco/.test(fold(p.name));
-const sizeTokens=(v:string)=>{const n=fold(v);const out:string[]=[];for(const m of n.matchAll(/(\d+(?:[.,]\d+)?)\s*(l|litro|litros|ml)/g)){let x=m[1].replace(',','.');if(m[2]==='litro'||m[2]==='litros')x+='l';else x+=m[2];out.push(x)}return out};
-const brandTokens=(v:string)=>fold(v).split(' ').filter(x=>x.length>2&&!['refrigerante','bebida','litros','litro','gratis','combo','garrafa','lata'].includes(x));
-function matchProduct(label:string,products:StockProduct[]){const normalized=fold(label);const sizes=sizeTokens(label);const ranked=products.map(product=>{const name=fold(product.name);let score=0;for(const token of brandTokens(product.name))if(normalized.includes(token))score+=3;for(const size of sizes)if(name.replace(/\s/g,'').includes(size))score+=4;return{product,score}}).sort((a,b)=>b.score-a.score);return ranked[0]&&ranked[0].score>=3&&ranked[0].score>(ranked[1]?.score||-1)?{product:ranked[0].product,score:ranked[0].score}:null}
-function quantityFor(label:string){const n=fold(label);const digit=n.match(/(?:^|\s)(\d+)\s*x?(?=\s)/);if(digit)return Math.max(1,Number(digit[1]));if(/(?:^|\s)(um|uma)(?:\s|$)/.test(n))return 1;return 1}
-const sourceOf=(delivery:Delivery):BeverageEvidenceSource=>delivery.drinks_manual_override?'human':'site';
+function catalogKey(name:string){
+ const parsed=reviewBeverageField(name);
+ if(parsed.unresolved.length||parsed.tokens.length!==1||parsed.tokens[0].qty!==1)return '';
+ // A decimal volume must be kept together and compared as milliliters.
+ return parsed.tokens[0].name.normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+   .replace(/(\d+(?:[.,]\d+)?)L\b/gi,(_,v:string)=>String(Number(v.replace(',','.'))*1000)+'ML')
+   .replace(/\s+/g,' ').trim();
+}
+const sourceOf=(d:Delivery):BeverageEvidenceSource=>d.drinks_manual_override?'human':d.source_system==='dfl_site'?'site':'order';
 
 export function buildBeverageStockReview(deliveries:Delivery[],products:StockProduct[],movements:StockMovement[],dismissed:string[]=[],now=new Date()):BeverageStockReviewReport{
- const today=dateKey(now);const candidates=deliveries.filter(d=>d.completed&&d.drinks?.trim()).map(d=>({d,key:deliveryDate(d)?dateKey(deliveryDate(d)!):''})).filter(x=>x.key&&x.key<today);const previous=[...new Set(candidates.map(x=>x.key))].sort().at(-1)||null;if(!previous)return{date:null,suggestions:[],unresolved:[]};
- const stock=products.filter(p=>p.active&&beverageProduct(p));const grouped=new Map<string,BeverageStockSuggestion>();const unresolved:UnresolvedBeverage[]=[];
- for(const {d,key} of candidates.filter(x=>x.key===previous)){for(const raw of d.drinks!.split(/\s*(?:,|;|\+|\n)\s*/).filter(Boolean)){const source=sourceOf(d);const match=matchProduct(raw,stock);if(!match){const id='beverage-unresolved:'+key+':'+d.id+':'+fold(raw);if(!dismissed.includes(id))unresolved.push({id,date:key,deliveryId:d.id,label:raw,source});continue}const product=match.product;const id='beverage-review:'+key+':'+product.id;if(dismissed.includes(id)||movements.some(m=>m.id===id))continue;const evidence={deliveryId:d.id,label:raw,source};const old=grouped.get(id);const quantity=quantityFor(raw);if(old){old.quantity+=quantity;old.deliveryIds.push(d.id);old.labels.push(raw);old.evidence.push(evidence)}else{const sized=sizeTokens(raw).length>0;grouped.set(id,{id,date:key,product,quantity,deliveryIds:[d.id],labels:[raw],evidence:[evidence],confidence:sized&&match.score>=7?'alta':'media',confidenceReason:sized&&match.score>=7?'marca e volume identificados':'correspondência pelo nome; revise antes de aplicar'})}}}
+ const today=dateKey(now);
+ const candidates=deliveries.filter(d=>d.completed&&d.drinks?.trim()&&!isCancelledSiteDelivery(d)&&!d.operational_dismissed_at&&!d.developer_test&&!d.exclude_from_reports)
+   .map(d=>({d,key:deliveryDate(d)?dateKey(deliveryDate(d)!):''})).filter(x=>x.key&&x.key<today);
+ const previous=[...new Set(candidates.map(x=>x.key))].sort().at(-1)||null;
+ if(!previous)return{date:null,suggestions:[],unresolved:[]};
+ const dismissedIds=new Set(dismissed),movementIds=new Set(movements.map(m=>m.id));
+ const catalog=new Map<string,StockProduct[]>();
+ for(const product of products){
+   if(!product.active||product.unit!=='un')continue;
+   const key=catalogKey(product.name);if(!key)continue;
+   const matches=catalog.get(key)||[];matches.push(product);catalog.set(key,matches);
+ }
+ const grouped=new Map<string,BeverageStockSuggestion>(),unresolved:UnresolvedBeverage[]=[];
+ const reviewed=new Set<string>();
+ for(const {d,key} of candidates.filter(x=>x.key===previous)){
+   if(reviewed.has(d.id))continue;reviewed.add(d.id);
+   const source=sourceOf(d),review=reviewBeverageField(d.drinks!);
+   const addUnresolved=(label:string)=>{
+     const id='beverage-unresolved:'+key+':'+d.id+':'+fold(label);
+     if(!dismissedIds.has(id)&&!unresolved.some(x=>x.id===id))unresolved.push({id,date:key,deliveryId:d.id,label,source});
+   };
+   review.unresolved.forEach(addUnresolved);
+   for(const token of review.tokens){
+     const label=token.qty+'x '+token.name;
+     const matches=catalog.get(catalogKey(token.name))||[];
+     if(matches.length!==1){addUnresolved(label);continue;}
+     const product=matches[0],id='beverage-review:'+key+':'+product.id;
+     if(dismissedIds.has(id)||movementIds.has(id))continue;
+     const evidence={deliveryId:d.id,label,source},old=grouped.get(id);
+     if(old){
+       old.quantity+=token.qty;
+       if(!old.deliveryIds.includes(d.id))old.deliveryIds.push(d.id);
+       old.labels.push(label);old.evidence.push(evidence);
+     }else grouped.set(id,{id,date:key,product,quantity:token.qty,deliveryIds:[d.id],labels:[label],evidence:[evidence],confidence:'alta',confidenceReason:'Nome e apresentação correspondentes; confirme a saída física.'});
+   }
+ }
  return{date:previous,suggestions:[...grouped.values()].sort((a,b)=>b.quantity-a.quantity||a.product.name.localeCompare(b.product.name,'pt-BR')),unresolved:unresolved.sort((a,b)=>a.label.localeCompare(b.label,'pt-BR'))};
 }
 export function buildBeverageStockSuggestions(deliveries:Delivery[],products:StockProduct[],movements:StockMovement[],dismissed:string[]=[],now=new Date()){return buildBeverageStockReview(deliveries,products,movements,dismissed,now).suggestions}

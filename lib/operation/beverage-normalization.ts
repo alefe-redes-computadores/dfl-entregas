@@ -69,11 +69,9 @@ export function reviewBeverageField(value: string): { tokens: BeverageToken[]; u
 export function normalizeBeverageList(input: readonly string[]): string[] {
   const result = new Map<string, number>();
   for (const value of input) {
-    const tokens = parseBeverageTokens(value);
-    if (!tokens.length) {
-      // Entrada manual desconhecida: preservar, nunca apagar bebida informada.
-      const original = String(value || "").trim();
-      if (original && !result.has(original)) result.set(original, 1);
+    const {tokens,unresolved}=reviewBeverageField(value);
+    for(const original of unresolved) {
+      if(original && !result.has(original)) result.set(original,1);
     }
     for (const token of tokens) {
       result.set(token.name, (result.get(token.name) || 0) + token.qty);

@@ -74,3 +74,5 @@ assert.equal(duplicates([first,{...second,id:'a'}],[]).length,0);
  await assert.rejects(()=>assertActiveCustomerLinks(['bad/path'],read),/inválido/);
  console.log('Operational intelligence: ranges, beverage fragments, address search, identity and active relational links PASS (synthetic fixtures).');
 })().catch(error=>{console.error(error);process.exitCode=1;});
+
+assert.deepEqual(load('lib/operation/beverage-normalization.ts').normalizeBeverageList(['2 Coca 350ml; Bebida artesanal']),['Bebida artesanal','2x COCA 350ML'],'mixed dedicated field retains unresolved text');
