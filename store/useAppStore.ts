@@ -1,5 +1,6 @@
 import {transitionShift,normalizeShiftRoster,currentOpenShift,shiftForNewRecord,assertSameOpenShift,type ShiftReceipt,type ShiftRosterChange} from '@/lib/operation/shift-context';
 import {findStrongCustomer,activeCustomer,assertActiveCustomerRecord,assertActiveCustomerLinks} from '@/lib/customer-identity-360';
+import {assertBeverageCatalogLinks} from '@/lib/operation/beverage-normalization';
 import {customerIdentityRequest} from '@/lib/integration/client/customerIdentity';
 import { futureRoutePlan } from '@/lib/operation/future-route-planning';
 import { create } from 'zustand';
@@ -2211,7 +2212,7 @@ export const useAppStore = create<AppState>()(
         try {
           const safeData = sanitizeForFirebase(deliveryWithTimestamp);
           const realRouteId=isDeliveryFulfillment(deliveryWithTimestamp)&&deliveryWithTimestamp.route_id&&!isSyntheticOperationalRoute(deliveryWithTimestamp.route_id)?deliveryWithTimestamp.route_id:'';
-          if (canonicalId || delivery.customer_id || observedShift || realRouteId) {
+          if (canonicalId || delivery.customer_id || observedShift || realRouteId || delivery.drinks_catalog_links?.length) {
             // ID do pedido e vínculo do cliente são conferidos no mesmo commit.
             // A incorporação concorrente do cliente força retry ou rejeição, nunca recriação.
             await queueEntityWrite('deliveries', delivery.id, () => runTransaction(db, async (transaction) => {
@@ -2224,6 +2225,9 @@ export const useAppStore = create<AppState>()(
                 }),
               ]);
               assertFreshRemoteImportIds([delivery.id], prior.exists() ? [prior.id] : []);
+              if(delivery.drinks_catalog_links?.length)await assertBeverageCatalogLinks([{raw:delivery.drinks||'',links:delivery.drinks_catalog_links}],async id=>{
+                const snap=await transaction.get(doc(db,'stock_products',id));return snap.exists()?{...snap.data(),id:snap.id} as StockProduct:undefined;
+              });
               if(realRouteId){
                 const remoteRoute=await transaction.get(doc(db,'routes',realRouteId));
                 if(!remoteRoute.exists()||remoteRoute.data()?.status!=='aberta')throw Error('A rota não está mais aberta. Atualize e selecione outra rota.');
@@ -2331,7 +2335,7 @@ export const useAppStore = create<AppState>()(
         set((state) => ({ deliveries: [...prepared, ...state.deliveries] }));
         try {
           const realRouteIds=[...new Set(prepared.filter(d=>isDeliveryFulfillment(d)&&d.route_id&&!isSyntheticOperationalRoute(d.route_id)).map(d=>d.route_id))];
-          if (realRouteIds.length || prepared.some((delivery) => Boolean(deliveryImportDocumentId(delivery) || delivery.customer_id || delivery.operational_shift_opened_at))) {
+          if (realRouteIds.length || prepared.some((delivery) => Boolean(deliveryImportDocumentId(delivery) || delivery.customer_id || delivery.operational_shift_opened_at || delivery.drinks_catalog_links?.length))) {
             // Nenhum slot pode ser sobrescrito. A verificacao e o commit sao atomicos no Firestore.
             // A transacao le todos os docs ANTES de criar qualquer um.
             if (prepared.length > 250) throw new Error('Lote muito grande; separe em grupos menores.');
@@ -2345,6 +2349,9 @@ export const useAppStore = create<AppState>()(
                 }),
               ]);
               assertFreshRemoteImportIds(prepared.map((item) => item.id), previous.filter((snapshot) => snapshot.exists()).map((snapshot) => snapshot.id));
+              if(prepared.some(d=>d.drinks_catalog_links?.length))await assertBeverageCatalogLinks(prepared.filter(d=>d.drinks_catalog_links?.length).map(d=>({raw:d.drinks||'',links:d.drinks_catalog_links!})),async id=>{
+                const snap=await transaction.get(doc(db,'stock_products',id));return snap.exists()?{...snap.data(),id:snap.id} as StockProduct:undefined;
+              });
               const remoteRoutes=await Promise.all(realRouteIds.map(id=>transaction.get(doc(db,'routes',id))));
               if(remoteRoutes.some(route=>!route.exists()||route.data()?.status!=='aberta'))throw Error('Uma rota do lote não está mais aberta. Atualize e revise os pedidos.');
               if(batchShift&&prepared.some(d=>d.operational_shift_opened_at===batchShift.openedAt)){
@@ -2540,6 +2547,10 @@ export const useAppStore = create<AppState>()(
                 selectedId: deliveryId, members: remotes as Delivery[],
                 allSource: remotes as Delivery[], from: remoteFrom, to: remoteTo,
                 destinationId, selectedPatch,
+              });
+              const remoteSelected=remotes.find(d=>d?.id===deliveryId)!;
+              if(selectedPatch?.drinks_catalog_links!==undefined)await assertBeverageCatalogLinks([{raw:selectedPatch.drinks??remoteSelected.drinks??'',links:selectedPatch.drinks_catalog_links,previous:remoteSelected.drinks_catalog_links}],async id=>{
+                const snap=await transaction.get(doc(db,'stock_products',id));return snap.exists()?{...snap.data(),id:snap.id} as StockProduct:undefined;
               });
               const savedById = new Map<string,Delivery>();
               const targetPending = state.deliveries.filter(d => d.route_id === destinationId && !d.completed);
@@ -2823,7 +2834,7 @@ export const useAppStore = create<AppState>()(
         let customerProjectionApplied=true;
         const conflictSnapshot:{delivery?:Delivery}={};
         const customerLinkChanged = updatedData.customer_id !== undefined && updatedData.customer_id !== deliveryToUpdate.customer_id;
-        const criticalOperation = isCompleting || isReopening || routeChanged || isReturning || contactChanged || Boolean(linkedContactPatch) || confirmingSitePix || confirmingManualPix || expectedUpdatedAt!==undefined || customerLinkChanged;
+        const criticalOperation = isCompleting || isReopening || routeChanged || isReturning || contactChanged || Boolean(linkedContactPatch) || confirmingSitePix || confirmingManualPix || expectedUpdatedAt!==undefined || customerLinkChanged || updatedData.drinks_catalog_links!==undefined;
         const criticalQueuedAt = Date.now();
         let criticalRemoteStartedAt = 0;
         try {
@@ -2879,6 +2890,9 @@ export const useAppStore = create<AppState>()(
                 if(remoteDelivery&&remoteDelivery.id===id&&(remoteDelivery.updated_at!==deliveryToUpdate.updated_at||remoteDelivery.route_id!==deliveryToUpdate.route_id||Boolean(remoteDelivery.completed)!==Boolean(deliveryToUpdate.completed)||isCancelledSiteDelivery(remoteDelivery)))conflictSnapshot.delivery=remoteDelivery;
                 throw error;
               }
+              if(dataWithTimestamp.drinks_catalog_links!==undefined&&remoteDelivery)await assertBeverageCatalogLinks([{raw:nextDelivery.drinks||'',links:dataWithTimestamp.drinks_catalog_links,previous:remoteDelivery.drinks_catalog_links}],async id=>{
+                const snap=await transaction.get(doc(db,'stock_products',id));return snap.exists()?{...snap.data(),id:snap.id} as StockProduct:undefined;
+              });
               transaction.update(deliveryRef, safeData);
               if(pixRef&&pixRecord)transaction.set(pixRef,pixRecord);
               const projectionCustomerActive = Boolean(contactSnap?.exists() && !contactSnap.data()?.merged_into && remoteDelivery?.customer_id === customer?.id);

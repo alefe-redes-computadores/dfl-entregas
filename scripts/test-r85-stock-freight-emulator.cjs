@@ -68,8 +68,9 @@ async function main(){
   const end=store.indexOf(endMarker,begin)+endMarker.length;
   assert(begin>=0&&end>begin,'critical delivery transaction extracted');
   const criticalSource=store.slice(begin,end);
+  const beverageCatalog=load(fs.readFileSync('lib/operation/beverage-normalization.ts','utf8'),{});
   const critical=load('export async function run(input){const {db,id,nextRouteId,routeChanged,isCompleting,isReopening,isReturning,deliveryToUpdate,pixRecord,linkedContactPatch,updatedCustomerData,customer,dataWithTimestamp,safeData,expectedUpdatedAt}=input;const customerLinkChanged=dataWithTimestamp.customer_id!==undefined&&dataWithTimestamp.customer_id!==deliveryToUpdate.customer_id;const nextDelivery={...deliveryToUpdate,...dataWithTimestamp};let criticalRemoteStartedAt=0,customerProjectionApplied=true;const conflictSnapshot={};'+criticalSource+';await commitCritical();return customerProjectionApplied;}',{},{
-    ...firestore,...guards,...identity,assertEntityRevision:guarded.assertEntityRevision,isDeliveryFulfillment:()=>true,isCancelledSiteDelivery:d=>d.site_order_status==='cancelado',sanitizeForFirebase,
+    ...firestore,...guards,...identity,...beverageCatalog,assertEntityRevision:guarded.assertEntityRevision,isDeliveryFulfillment:()=>true,isCancelledSiteDelivery:d=>d.site_order_status==='cancelado',sanitizeForFirebase,
     runTransaction:(database,fn)=>firestore.runTransaction(database,tx=>fn({get:ref=>tx.get(ref),set:(ref,data)=>tx.set(ref,sanitizeForFirebase(data)),update:(ref,data)=>tx.update(ref,sanitizeForFirebase(data))}))
   }).run;
   const routeId='gold-completion-route',customerId='gold-deleted-customer',deliveryId='gold-completion-order';
@@ -115,6 +116,24 @@ async function main(){
   assert.equal(await critical(editInput),true);
   await assert.rejects(()=>critical({...editInput,safeData:{observation:'stale legacy draft'}}),/alterado/);
   assert.equal((await firestore.getDocFromServer(ref)).data().observation,'first edit');
+  // New beverage link must resolve to the intended active unit product in the same transaction.
+  const beverageId='gold-beverage-link-order',productId='gold-beverage-product';
+  const beverageBase={...formBase,id:beverageId};
+  const beverageRef=firestore.doc(db,'deliveries',beverageId);
+  const productRef=firestore.doc(db,'stock_products',productId);
+  await firestore.setDoc(beverageRef,beverageBase);
+  const link={name:'COCA 2L',product_id:productId,product_name:'Coca 2L',qty:2,unit:'un'};
+  const beveragePatch={drinks:'2x COCA 2L',drinks_catalog_links:[link],updated_at:guarded.nextEntityRevision(null)};
+  const beverageInput={...editInput,id:beverageId,deliveryToUpdate:beverageBase,dataWithTimestamp:beveragePatch,safeData:beveragePatch};
+  await assert.rejects(()=>critical(beverageInput),/não está mais disponível/);
+  assert.equal((await firestore.getDocFromServer(beverageRef)).data().drinks,undefined);
+  await firestore.setDoc(productRef,{id:productId,name:'Coca 2L',unit:'un',active:false,quantity:12});
+  await assert.rejects(()=>critical(beverageInput),/não está mais disponível/);
+  await firestore.updateDoc(productRef,{active:true});
+  assert.equal(await critical(beverageInput),true);
+  assert.equal((await firestore.getDocFromServer(beverageRef)).data().drinks_catalog_links[0].product_id,productId);
+  assert.equal((await firestore.getDocFromServer(productRef)).data().quantity,12,'ordering a beverage does not deduct stock');
+  console.log('GOLD beverage relation: missing/inactive denied, active persisted, inventory unchanged.');
   const opened={...formBase,...editPatch},r1={observation:'winner A',updated_at:guarded.nextEntityRevision(newRevision)},r2={observation:'winner B',updated_at:guarded.nextEntityRevision(newRevision)};
   const raced=await Promise.allSettled([critical({...editInput,deliveryToUpdate:opened,expectedUpdatedAt:newRevision,dataWithTimestamp:r1,safeData:r1}),critical({...editInput,db:db2,deliveryToUpdate:opened,expectedUpdatedAt:newRevision,dataWithTimestamp:r2,safeData:r2})]);
   assert.equal(raced.filter(x=>x.status==='fulfilled').length,1,'one explicitly opened revision may commit');

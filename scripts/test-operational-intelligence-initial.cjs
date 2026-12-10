@@ -316,3 +316,17 @@ assert.deepEqual(catalogLinks.reconcileBeverageCatalogLinks('3 Coca 350ml',expli
 assert.deepEqual(catalogLinks.reconcileBeverageCatalogLinks('2 Coca 2L',[...explicit,{...explicit[0],product_id:'catalog-b'}]),[]);
 assert.deepEqual(catalogLinks.selectBeverageCatalogLink('2 Coca 2L',[],'COCA 2L',{...soda,unit:'cx'}),[]);
 assert.deepEqual(catalogLinks.selectBeverageCatalogLink('2 Coca 2L',[],'COCA 2L',{...soda,active:false}),[]);
+
+;(async()=>{
+ const row={raw:'2 Coca 2L; Água 500ml',links:explicit};
+ let reads=0;
+ const read=async id=>{reads++;return id===soda.id?soda:undefined;};
+ await catalogLinks.assertBeverageCatalogLinks([row,row],read);
+ assert.equal(reads,1,'one catalog read per selected product in a batch');
+ await assert.rejects(()=>catalogLinks.assertBeverageCatalogLinks([row],async()=>undefined),/não está mais disponível/);
+ await assert.rejects(()=>catalogLinks.assertBeverageCatalogLinks([row],async()=>({...soda,active:false})),/não está mais disponível/);
+ await assert.rejects(()=>catalogLinks.assertBeverageCatalogLinks([row],async()=>({...soda,name:'Coca 350ml'})),/não está mais disponível/);
+ await assert.rejects(()=>catalogLinks.assertBeverageCatalogLinks([{...row,raw:'3 Coca 2L'}],read),/quantidade/);
+ await catalogLinks.assertBeverageCatalogLinks([{...row,previous:explicit}],async()=>{throw Error('Historical identity must not be reassigned');});
+ console.log('GOLD catalog relation guard passed');
+})().catch(error=>{console.error(error);process.exitCode=1;});

@@ -148,3 +148,27 @@ export function selectBeverageCatalogLink(raw:string,links:readonly BeverageCata
  if(!token||!beverageCatalogOptions([product],name).length)return previous;
  return reconcileBeverageCatalogLinks(raw,[...previous.filter(l=>l.name!==name&&l.product_id!==product.id),{name,product_id:product.id,product_name:product.name,qty:token.qty,unit:'un'}]);
 }
+
+/** Validate newly selected catalog relations against the same remote snapshot
+ * as the order write. Archived historical relations may remain unchanged. */
+export async function assertBeverageCatalogLinks(
+ rows:readonly {raw:string;links:BeverageCatalogLink[];previous?:BeverageCatalogLink[]}[],
+ read:(id:string)=>Promise<CatalogBeverage|undefined>,
+):Promise<void>{
+ const pending=new Map<string,BeverageCatalogLink[]>();
+ for(const row of rows){
+  if(!Array.isArray(row.links))throw Error('Vínculo de bebida inválido. Confira o pedido.');
+  const normalized=reconcileBeverageCatalogLinks(row.raw,row.links);
+  if(normalized.length!==row.links.length||normalized.some((l,i)=>l.qty!==row.links[i].qty))
+   throw Error('Descrição ou quantidade de bebida mudou. Confira os vínculos.');
+  for(const link of normalized){
+   if((row.previous||[]).some(p=>p.product_id===link.product_id&&p.name===link.name&&p.product_name===link.product_name&&p.unit===link.unit))continue;
+   pending.set(link.product_id,[...(pending.get(link.product_id)||[]),link]);
+  }
+ }
+ await Promise.all([...pending].map(async ([id,links])=>{
+  const product=await read(id);
+  if(!product||product.id!==id||links.some(link=>product.name!==link.product_name||!beverageCatalogOptions([product],link.name).length))
+   throw Error('Produto vinculado à bebida não está mais disponível com essa apresentação. Confira o catálogo.');
+ }));
+}
