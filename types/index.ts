@@ -57,7 +57,31 @@ export interface StockProductPresentation {
   active: boolean;
 }
 
+/** Product-only source evidence; no receipt photo or complete fiscal text. */
+export type StockReceiptCodeKind = 'gtin' | 'supplier' | 'unverified';
+export interface StockReceiptLine {
+  lines: number[];
+  name: string;
+  code?: string;
+  code_kind?: StockReceiptCodeKind;
+  unit: StockSupplyUnit;
+  quantity: number;
+  unit_price_10000: number;
+  gross_cents: number;
+  discount_cents: number;
+  surcharge_cents: number;
+  total_cents: number;
+}
+export interface StockReceiptEvidence {
+  lines: number[];
+  quantity: number;
+  unit: StockSupplyUnit;
+  totalCents: number;
+  sources?: StockReceiptLine[];
+  supplier_id?: string;
+}
 export interface StockSupplyItem {
+  receipt_evidence?: StockReceiptEvidence;
   id: string;
   name: string;
   quantity: number;

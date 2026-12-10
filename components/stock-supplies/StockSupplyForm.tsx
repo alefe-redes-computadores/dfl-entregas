@@ -6,12 +6,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { nativeBackTarget, OPERATIONAL_LEAVE_REQUEST } from '@/lib/native/navigation';
-import { AlertCircle, Bike, Car, Calculator, Clock3, PackagePlus, Plus, Save, Trash2 } from 'lucide-react';
+import { AlertCircle, Bike, Car, Calculator, Clock3, PackagePlus, Plus, Save, Trash2, ScanLine, ChevronRight } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import type {
   PaymentMethod,
   StockSupply,
   StockSupplyItem,
+  StockReceiptEvidence,
   StockSupplyStatus,
   StockSupplyUnit,
 } from '@/types';
@@ -34,7 +35,7 @@ import { PurchaseDateTimePicker } from './PurchaseDateTimePicker';
 import { StockSupplierPicker } from './StockSupplierPicker';
 import { StockProductPicker } from './StockProductPicker';
 import { ReceiptImportSheet } from './ReceiptImportSheet';
-import { receiptUnitFactor,type ReceiptItem } from '@/lib/operation/purchase-receipt';
+import { receiptUnitFactor,receiptCatalogSuggestion,distinctReceiptLines,type ReceiptItem } from '@/lib/operation/purchase-receipt';
 import { useAppStore } from '@/store/useAppStore';
 import { purchaseDraftAccountKey,purchaseRevisionMatches } from '@/lib/operation/purchase-draft-authority';
 import { buildStockRecommendations, buildStockRecommendation } from '@/lib/stock-intelligence';
@@ -64,13 +65,15 @@ type Draft = StockSupplyItem & {
   purchasePrice: string;
   conversion: string;
   bundle?: boolean;
-  receiptSource?: {lines:number[];quantity:number;unit:StockSupplyUnit;totalCents:number};
+  receiptSource?: StockReceiptEvidence;
+  receiptNet?: string;
 };
 
 type ItemErrors = {
   product?: string;
   quantity?: string;
   conversion?: string;
+  price?: string;
 };
 
 type PersistedFormDraft = {
@@ -106,6 +109,8 @@ const fresh = (): Draft => ({
   purchase_unit: 'un',
 });
 
+const draftAmount=(item:Draft)=>item.receiptSource&&item.receiptNet!==undefined?moneyToNumber(item.receiptNet):Number((number(item.purchaseQty)*moneyToNumber(item.purchasePrice)).toFixed(2));
+const draftUnitPrice=(item:Draft)=>item.receiptSource?(number(item.purchaseQty)>0?draftAmount(item)/number(item.purchaseQty):0):moneyToNumber(item.purchasePrice);
 const local = (value?: string) => {
   const date = value ? new Date(value) : new Date();
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
@@ -256,6 +261,7 @@ function AccountStockSupplyForm({
             purchaseQty: text(purchaseQuantity),
             purchasePrice: numberToBRLInput(price),
             conversion: text(item.conversion_quantity ?? 1),
+            ...(item.receipt_evidence?{receiptSource:item.receipt_evidence,receiptNet:numberToBRLInput(item.total_price??(purchaseQuantity*(price||0)))}:{}),
           };
         })
       : [fresh()],
@@ -326,7 +332,7 @@ function AccountStockSupplyForm({
     setPayment(value.payment);
     setObservation(value.observation);
     value.items.forEach(item=>manualQuantityIds.current.add(item.id));
-    setItems(value.items);
+    setItems(value.items.map(item=>item.receiptSource&&item.receiptNet===undefined?{...item,receiptNet:numberToBRLInput(draftAmount(item))}:item));
     setDraftRestoredAt(saved.savedAt);
     setDirty(true);
     toast.info('Rascunho da compra recuperado.', { id: 'stock-supply-draft' });
@@ -426,14 +432,18 @@ function AccountStockSupplyForm({
   const chooseProduct = (id: string, value: string) => {
     const existing=items.find(item=>item.id===id);
     if(existing?.receiptSource){
-      const product=products.find(item=>item.id===value);
-      if(!product){update(id,{stock_product_id:undefined,presentation_id:undefined,presentation_label:undefined,unit:existing.purchase_unit||existing.unit,conversion:'1'});return;}
+      if(useAppStore.getState().user?.uid!==uid)return false;
+      const product=useAppStore.getState().stockProducts.find(item=>item.id===value&&item.active);
+      if(!value){update(id,{stock_product_id:undefined,presentation_id:undefined,presentation_label:undefined,unit:existing.purchase_unit||existing.unit,conversion:'1'});return true;}
+      if(!product){toast.error('Produto indisponível. Confira o catálogo.');return false;}
+      if(items.some(other=>other.id!==id&&other.stock_product_id===value&&!distinctReceiptLines(existing.receiptSource,other.receiptSource))){toast.error('Este produto já está na compra. Ajuste o item existente.');return false;}
       const purchaseUnit=existing.purchase_unit||existing.unit;
       const factor=receiptUnitFactor(purchaseUnit,product.unit);
-      if(factor===null){toast.error('A unidade do cupom não corresponde ao estoque. Revise a unidade ou embalagem antes de vincular.');return;}
+      if(factor===null&&!product.presentations?.some(p=>p.active&&p.purchase_unit===purchaseUnit&&p.conversion_quantity>0)){toast.error('A unidade do cupom não corresponde ao estoque. Revise a unidade ou embalagem antes de vincular.');return false;}
       manualQuantityIds.current.add(id);
-      update(id,{stock_product_id:product.id,name:product.name,unit:product.unit,purchase_unit:purchaseUnit,presentation_id:undefined,presentation_label:undefined,conversion:text(factor)});
-      return;
+      update(id,{stock_product_id:product.id,name:product.name,unit:product.unit,purchase_unit:purchaseUnit,presentation_id:undefined,presentation_label:undefined,conversion:factor===null?'':text(factor)});
+      if(factor===null)toast.info('Selecione a apresentação comercial antes de registrar.');
+      return true;
     }
     manualQuantityIds.current.delete(id);
     const product = products.find((item) => item.id === value);
@@ -480,9 +490,16 @@ function AccountStockSupplyForm({
   const importReceipt = (rows:ReceiptItem[])=>{
     if(initial||busy||submitting||submitInFlight.current||receiptApplyLock.current||useAppStore.getState().user?.uid!==uid||items.some(item=>item.receiptSource))return false;
     receiptApplyLock.current=true;
-    const incoming:Draft[]=rows.map(row=>({...fresh(),name:row.name,unit:row.unit,quantity:row.quantity,purchase_unit:row.unit,purchaseQty:text(row.quantity),purchasePrice:numberToBRLInput(row.unitCents/100),conversion:'1',receiptSource:{lines:row.lines,quantity:row.quantity,unit:row.unit,totalCents:row.totalCents}}));
+    const occupied=new Set(items.map(item=>item.stock_product_id).filter(Boolean));
+    const liveProducts=useAppStore.getState().stockProducts;
+    const incoming:Draft[]=rows.map(row=>{
+      const suggestion=receiptCatalogSuggestion(row,liveProducts);
+      const product=suggestion&&suggestion.id===row.catalogProductId&&!occupied.has(suggestion.id)?suggestion:null;
+      const factor=product?receiptUnitFactor(row.unit,product.unit):1;
+      return {...fresh(),name:product?.name||row.name,stock_product_id:product?.id,unit:product?.unit||row.unit,quantity:row.quantity,purchase_unit:row.unit,purchaseQty:text(row.quantity),purchasePrice:numberToBRLInput(row.unitCents/100),receiptNet:numberToBRLInput(row.totalCents/100),conversion:text(factor??1),receiptSource:{lines:row.lines,quantity:row.quantity,unit:row.unit,totalCents:row.totalCents,sources:row.sources}};
+    });
     incoming.forEach(item=>manualQuantityIds.current.add(item.id));
-    setItems(current=>[...current.filter(item=>item.name.trim()||item.stock_product_id||moneyToNumber(item.purchasePrice)>0||item.purchaseQty!=='1'||item.conversion!=='1'),...incoming]);
+    setItems(current=>[...current.filter(item=>item.name.trim()||item.stock_product_id||moneyToNumber(item.purchasePrice)>0||item.purchaseQty!=='1'||item.conversion!=='1'||item.purchase_unit!=='un'||item.unit!=='un'||item.bundle||item.observation),...incoming]);
     setDirty(true);toast.info('Itens do cupom adicionados. Confira a compra antes de registrar.');
     return true;
   };
@@ -601,7 +618,8 @@ function AccountStockSupplyForm({
           'Selecione um produto ou informe o nome do item.';
       } else if (
         item.stock_product_id &&
-        (productCounts[item.stock_product_id] || 0) > 1
+        (productCounts[item.stock_product_id] || 0) > 1 &&
+        items.some(other=>other.id!==item.id&&other.stock_product_id===item.stock_product_id&&!distinctReceiptLines(item.receiptSource,other.receiptSource))
       ) {
         current.product =
           'Este produto já foi adicionado nesta compra. Ajuste a quantidade no item existente.';
@@ -614,7 +632,8 @@ function AccountStockSupplyForm({
       ) {
         current.quantity = 'Esta embalagem é comprada inteira. Use 1, 2, 3...';
       }
-      if (!(factor > 0)) {
+      if(item.receiptSource&&(!Number.isSafeInteger(Math.round(draftAmount(item)*100))||draftAmount(item)<0))current.price='Confira o valor total do item.';
+      if (!(factor > 0) || Number((bought*factor).toFixed(4))<=0) {
         current.conversion =
           'Informe quantas unidades entram no estoque.';
       }
@@ -635,12 +654,14 @@ function AccountStockSupplyForm({
             conversion,
             bundle,
             receiptSource,
+            receiptNet,
             ...item
           }) => {
             const bought = number(purchaseQty);
-            const price = moneyToNumber(purchasePrice);
+            const enteredPrice = moneyToNumber(purchasePrice);
             const factor = Math.max(0, number(conversion));
-            const total = Number((bought * price).toFixed(2));
+            const total = receiptSource&&receiptNet!==undefined?moneyToNumber(receiptNet):Number((bought * enteredPrice).toFixed(2));
+            const price=receiptSource&&bought>0?total/bought:enteredPrice;
 
             if (!bought || !factor) return [];
 
@@ -654,16 +675,17 @@ function AccountStockSupplyForm({
                 unit_price: price
                   ? Number((total / quantity).toFixed(4))
                   : undefined,
-                total_price: price ? total : undefined,
+                total_price: receiptSource||price ? total : undefined,
                 purchase_quantity: bought,
-                purchase_unit_price: price || undefined,
+                purchase_unit_price: receiptSource?Number(price.toFixed(4)):price||undefined,
+                ...(receiptSource?{receipt_evidence:{...receiptSource,...(supplierId?{supplier_id:supplierId}:{})}}:{}),
                 conversion_quantity: factor,
               },
             ];
           },
         )
         .filter((item) => item.name && item.quantity > 0),
-    [items],
+    [items,supplierId],
   );
 
   const productsAmount = supplyTotal({
@@ -765,6 +787,8 @@ function AccountStockSupplyForm({
     <form data-dfl-unsaved-form={dirty || submitting ? 'true' : undefined} onChangeCapture={() => setDirty(true)} onClickCapture={(event) => { const target = event.target as HTMLElement; if (target.closest('button') && !target.closest('button[type="submit"]')) setDirty(true); }} onSubmit={submit} className="flex flex-col gap-3.5 pb-10" noValidate>
       {revisionConflict&&<p role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">A compra mudou desde a abertura deste rascunho. Os campos foram preservados, mas o salvamento está bloqueado. Revise a ficha atual antes de descartar o rascunho.</p>}
       {draftStorageFailed && <p role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs font-semibold text-amber-200">Rascunho não salvo neste aparelho. Libere espaço antes de sair ou finalize a compra com internet.</p>}
+      {!initial&&<button type="button" disabled={busy||submitting||items.some(item=>Boolean(item.receiptSource))} onClick={()=>{receiptApplyLock.current=false;setReceiptOpen(true);}} className="flex min-h-16 w-full items-center gap-3 rounded-2xl border border-amber-500/20 bg-amber-500/[.07] p-3 text-left text-amber-300 disabled:opacity-50"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-amber-500/10"><ScanLine size={23}/></span><span className="min-w-0 flex-1"><b className="block font-heading text-sm text-zinc-100">{items.some(item=>item.receiptSource)?'Cupom adicionado':'Importar cupom fiscal'}</b><small className="block pt-1 text-xs font-normal text-zinc-400">{items.some(item=>item.receiptSource)?'Confira os itens no formulário':'Reconhecer produtos pela fotografia'}</small></span><ChevronRight size={19}/></button>}
+      {receiptOpen&&<ReceiptImportSheet products={stockProducts} onClose={()=>setReceiptOpen(false)} onApply={importReceipt}/>}
       <section className="rounded-[20px] border border-amber-500/20 bg-amber-500/[.05] p-3">
         <div className="flex items-center gap-3">
           <span className="grid h-11 w-11 place-items-center rounded-2xl bg-amber-500/10 text-amber-400">
@@ -865,8 +889,6 @@ function AccountStockSupplyForm({
           </button>
         </div>
 
-        {!initial&&<button type="button" disabled={busy||submitting||items.some(item=>Boolean(item.receiptSource))} onClick={()=>{receiptApplyLock.current=false;setReceiptOpen(true);}} className="flex min-h-12 w-full items-center justify-between rounded-xl border border-amber-500/25 bg-amber-500/[.06] px-3 text-left text-xs font-bold text-amber-200"><span><b className="block text-sm">Importar cupom</b><small className="font-normal text-zinc-400">Foto no Android ou texto · revisão antes do registro</small></span><PackagePlus size={19}/></button>}
-        {receiptOpen&&<ReceiptImportSheet onClose={()=>setReceiptOpen(false)} onApply={importReceipt}/>}
         {items.map((item, index) => {
           const product = products.find(
             (current) => current.id === item.stock_product_id,
@@ -874,14 +896,12 @@ function AccountStockSupplyForm({
           const errors = attempted ? itemErrors[item.id] : undefined;
           const base =
             number(item.purchaseQty) * number(item.conversion);
-          const line =
-            number(item.purchaseQty) *
-            moneyToNumber(item.purchasePrice);
+          const line = draftAmount(item);
           const purchaseUnit =
             SUPPLY_UNIT_LABELS[item.purchase_unit || item.unit]
               .toLocaleLowerCase('pt-BR');
           const weightedPackage = item.purchase_unit === 'pct' && (item.unit === 'kg' || item.unit === 'g') && !item.presentation_id;
-          const weight = purchaseWeightPreview(item.unit, number(item.purchaseQty), number(item.conversion), moneyToNumber(item.purchasePrice));
+          const weight = purchaseWeightPreview(item.unit, number(item.purchaseQty), number(item.conversion), draftUnitPrice(item));
 
           return (
             <article
@@ -926,18 +946,20 @@ function AccountStockSupplyForm({
                 )}
               </div>
 
-              {item.receiptSource&&<div className="mt-2 rounded-xl border border-sky-500/20 bg-sky-500/[.05] p-2.5 text-xs text-sky-200"><b>Importado do cupom</b><p className="mt-1 text-zinc-400">{item.receiptSource.quantity.toLocaleString('pt-BR',{maximumFractionDigits:4})} {item.receiptSource.unit} · {brl(item.receiptSource.totalCents/100)} · linhas {item.receiptSource.lines.join(', ')}</p>{Math.round(line*100)!==item.receiptSource.totalCents&&<p className="mt-1 text-amber-300">Valor alterado em relação ao cupom. Confira antes de registrar.</p>}</div>}
+              {item.receiptSource&&<div className="mt-2 rounded-xl border border-sky-500/20 bg-sky-500/[.05] p-2.5 text-xs text-sky-200"><b>Importado do cupom</b>{Boolean(item.receiptSource.sources?.length)&&<details className="mt-1 text-zinc-400"><summary className="cursor-pointer">Valores e linhas originais</summary>{item.receiptSource.sources?.map(source=><p key={source.lines.join('-')} className="mt-1 break-words">{source.name} · {source.quantity.toLocaleString('pt-BR')} {source.unit} · {source.code||'sem código'} · {brl(source.total_cents/100)}</p>)}</details>}<p className="mt-1 text-zinc-400">{item.receiptSource.quantity.toLocaleString('pt-BR',{maximumFractionDigits:4})} {item.receiptSource.unit} · {brl(item.receiptSource.totalCents/100)} · linhas {item.receiptSource.lines.join(', ')}</p>{Math.round(line*100)!==item.receiptSource.totalCents&&<p className="mt-1 text-amber-300">Valor alterado em relação ao cupom. Confira antes de registrar.</p>}</div>}
               <label className="mt-2 block text-[10px] font-bold text-zinc-500">
                 Produto*
                 <StockProductPicker
                   products={products.filter(
                     (candidate) =>
                       candidate.id === item.stock_product_id ||
-                      !assignedProductIds.has(candidate.id),
+                      !assignedProductIds.has(candidate.id)||Boolean(item.receiptSource&&items.filter(other=>other.stock_product_id===candidate.id&&other.id!==item.id).every(other=>distinctReceiptLines(item.receiptSource,other.receiptSource))),
                   )}
                   draftIncoming={draftIncoming}
                   preferredProductIds={preferredProductIds}
                   supplierLabel={supplierText || undefined}
+                  initialQuery={item.receiptSource&&!item.stock_product_id?item.name:undefined}
+                  initialUnit={item.receiptSource?(item.purchase_unit||item.unit):undefined}
                   value={item.stock_product_id}
                   onChange={(value) =>
                     chooseProduct(item.id, value)
@@ -1158,7 +1180,11 @@ function AccountStockSupplyForm({
                   )}
                 </label>
 
-                <label className="min-w-0 text-[10px] font-bold text-zinc-500">
+                {item.receiptSource?<label className="min-w-0 text-[10px] font-bold text-zinc-500">Total líquido do item
+                  <input inputMode="numeric" aria-label={'Total líquido de '+item.name} value={item.receiptNet??numberToBRLInput(draftAmount(item))} onChange={event=>update(item.id,{receiptNet:formatBRLCents(event.target.value)})} aria-invalid={Boolean(errors?.price)} className={`${fieldClass(Boolean(errors?.price))} mt-1`}/>
+                  {errors?.price&&<ErrorText>{errors.price}</ErrorText>}
+                  <small className="mt-1 block text-zinc-400">Preço médio: {draftUnitPrice(item).toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:4})}</small>
+                </label>:<label className="min-w-0 text-[10px] font-bold text-zinc-500">
                   Preço por {purchaseUnit}{' '}
                   <span className="font-normal text-zinc-600">
                     (opcional)
@@ -1175,10 +1201,11 @@ function AccountStockSupplyForm({
                     }
                     className={`${fieldClass()} mt-1`}
                   />
-                </label>
+                </label>}
               </div>
 
               {(() => {
+                if(item.receiptSource)return null;
                 const suggestion = historicalPrice(item);
                 if (!suggestion) return null;
                 const currentPrice = moneyToNumber(item.purchasePrice);

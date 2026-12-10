@@ -108,7 +108,7 @@ jobs:
   static-export:
     name: Build estático isolado (sem publicação)
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     env:
       DFL_STATIC_EXPORT: '1'
       NEXT_TELEMETRY_DISABLED: '1'
@@ -150,7 +150,11 @@ jobs:
         run: |
           npx cap add android
           npx cap sync android
+          node scripts/patch-android-location-permissions.mjs
+          node scripts/patch-android-system-bars.mjs
           node scripts/patch-android-admin-bridge.mjs
+          node scripts/patch-android-apk-updater.mjs
+          node scripts/verify-p360-android-generated.mjs
           node scripts/patch-android-receipt-ocr.mjs
           cd android
           ./gradlew :app:compileDebugJavaWithJavac

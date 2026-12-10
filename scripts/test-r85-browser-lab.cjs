@@ -305,7 +305,7 @@ try{
     await receipt.getByRole('textbox',{name:'Texto do cupom'}).fill('ARROZ 2 UN X 10,00 20,00\nARROZ 1 UN X 10,00 10,00\nTOMATE 0,500 KG X 8,00 4,00\nTOTAL A PAGAR 34,00');
     await receipt.getByText('2 itens para revisar',{exact:true}).waitFor();
     await receipt.getByText(/3 un ×/).waitFor();
-    assert(await receipt.getByRole('button',{name:'Adicionar à compra'}).isDisabled(),'explicit receipt review required');
+    assert(await receipt.getByRole('button',{name:'Adicionar produtos à compra'}).isDisabled(),'explicit receipt review required');
     await page.screenshot({path:path.join(artifacts,'receipt-preview-'+width+'.png')});
     await receipt.getByRole('button',{name:'Fechar importação'}).click();
     await receipt.waitFor({state:'hidden'});
@@ -362,6 +362,28 @@ try{
     await physical.waitFor();
     assert.match(await physical.innerText(),/12\s*un em estoque físico/);
     await page.screenshot({path:path.join(artifacts,'purchase-'+width+'.png'),fullPage:true});
+    await page.getByRole('button',{name:/Importar cupom fiscal/}).click();
+    const review=page.getByRole('dialog',{name:'Importar cupom'});
+    await review.getByRole('textbox',{name:'Texto do cupom'}).fill('COD 123 ARROZ 2 UN X 10,00 20,00\nCOD 123 ARROZ 1 UN X 11,00 11,00\nTOMATE 0,500 KG X 8,00 4,00\nTOTAL A PAGAR 35,00');
+    await review.getByText('2 itens para revisar',{exact:true}).waitFor();
+    await review.getByText('2 linhas agrupadas',{exact:true}).waitFor();
+    await review.getByText('Detalhar valores originais',{exact:true}).click();
+    await review.getByRole('button',{name:'Separar lançamentos'}).click();
+    await review.getByText('3 itens para revisar',{exact:true}).waitFor();
+    await review.getByRole('button',{name:/Agrupar novamente/}).click();
+    await review.getByText('2 itens para revisar',{exact:true}).waitFor();
+    await review.getByRole('checkbox').check();
+    await review.getByRole('button',{name:'Adicionar produtos à compra'}).click();
+    await review.waitFor({state:'hidden'});
+    assert.equal(await page.getByText('Importado do cupom',{exact:true}).count(),2);
+    assert.equal((await page.getByRole('textbox',{name:'Total líquido de ARROZ'}).inputValue()).replace(/\s/g,''),'R$31,00');
+    await physical.waitFor();
+    assert(await page.getByRole('button',{name:/Cupom adicionado/}).isDisabled());
+    await page.screenshot({path:path.join(artifacts,'receipt-applied-'+width+'.png'),fullPage:true});
+    await page.waitForFunction(()=>Object.keys(localStorage).some(k=>k.includes('dfl-stock-supply-draft:new:account:')&&JSON.parse(localStorage.getItem(k)||'{}').value?.items?.filter(x=>x.receiptSource).length===2));
+    await page.reload({waitUntil:'domcontentloaded'});
+    await page.getByRole('textbox',{name:'Total líquido de ARROZ'}).waitFor();
+    assert.equal((await page.getByRole('textbox',{name:'Total líquido de ARROZ'}).inputValue()).replace(/\s/g,''),'R$31,00');
   } catch(error) {
     await page.screenshot({path:path.join(artifacts,'purchase-failure-'+width+'.png'),fullPage:true});
     console.error('R85_PURCHASE_FAILURE',await page.locator('body').innerText());throw error;
