@@ -13,7 +13,7 @@ import { ProfileAvatar } from '@/components/customers/ProfileAvatar';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ChevronLeft, ChevronRight, Crown, GitMerge, MapPin, MessageCircle, PackageOpen, Search, ShoppingBag, Smartphone, Store, Trophy, UserRound } from 'lucide-react';
+import { ChevronRight, Crown, MapPin, MessageCircle, PackageOpen, Search, Trophy } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { buildCustomerStatsIndex, isOperationalCustomer, normalizeCustomerName } from '@/lib/customer-analytics';
 import { customerDuplicateCandidates } from '@/lib/customer-duplicates';

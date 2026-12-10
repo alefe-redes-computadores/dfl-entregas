@@ -45,6 +45,13 @@ export function AuthGuard({children}:{children:React.ReactNode}){
  const delivery=(id:string,origin:string,mode:string,name:string,completed=false)=>({id,origin,fulfillment_mode:mode,customer_name:name,customer_id:'fixture-customer',route_id:mode==='delivery'?'fixture-route':'',value:50,customer_charge:50,completed,payment_method:'pix',is_paid:completed,address_string:'Rua Laboratório, 1',maps_link:'',created_at:now,operational_date:day,completed_at:completed?now:undefined,order_id:id,order_index:0});
  const product=(id:string,name:string,quantity:number)=>({id,name,category:'Bebidas',unit:'un' as const,current_quantity:quantity,minimum_quantity:3,active:true,created_at:now,updated_at:now});
  useAppStore.setState({authLoaded:true,hasHydrated:true,isSyncing:false,syncError:false,initData:async()=>{},user:{uid:DFL_SUPERADMIN_UID,displayName:'Operador Laboratório'} as any,stockProducts:[product('fixture-zero','Refrigerante Fixture Zero',0),product('fixture-ok','Refrigerante Fixture Normal',12)],stockMovements:[],stockSupplies:[],teamMembers:[{id:'fixture-buyer',name:'Comprador Laboratório',role:'compras',active:true,created_at:now,updated_at:now}],stockSuppliers:[{id:'fixture-bakery',name:'Padaria Laboratório',type:'padaria',active:true,created_at:now,updated_at:now}],selectedDate:new Date(now),routes:[{id:'fixture-route',name:'Rota Laboratório',status:'aberta',motoboy_name:'Entregador Laboratório',motoboy_id:'fixture-driver',assembly_member_id:'fixture-buyer',assembly_member_name:'Comprador Laboratório',change_money:0,created_at:now,operational_date:day},...Array.from({length:3},(_,i)=>({id:'fixture-closed-'+i,name:'Histórico Laboratório '+i,status:'fechada',motoboy_name:'Entregador Laboratório',motoboy_id:'fixture-driver',change_money:0,created_at:now,operational_date:day,end_time:new Date(Date.parse(now)-(i+1)*60000).toISOString()}))],deliveries:[delivery('fixture-ifood','ifood','external_delivery','p0d130050829'),{...delivery('fixture-99','food99','external_delivery','Pedido Noventa'),order_id:'123456'},delivery('fixture-keeta','keeta','external_delivery','Pedido Keeta'),{...delivery('fixture-pickup','loja','pickup','Cliente Laboratório',true),preparation_started_at:new Date(Date.parse(now)-120000).toISOString(),pickup_ready_at:new Date(Date.parse(now)-60000).toISOString(),observation:'Observação sintética do pedido'},delivery('fixture-stop','loja','delivery','Cliente Laboratório')] as any,customers:[{id:'fixture-customer',name:'Cliente Laboratório',phone:'34999990000',origin:'loja',avatar:'package-violet'} as any],motoboys:[{id:'fixture-driver',name:'Entregador Laboratório',active:true,avatar:'users-amber'}]});
+ if(window.sessionStorage.getItem('r85:customer-destinations')==='1'){
+   useAppStore.setState({customers:[
+     {id:'fixture-customer',name:'Cliente Laboratório',phone:'34999990000',origin:'loja',addresses:[{id:'addr-primary',address:'Rua Laboratório, 1',primary:true},{id:'addr-secondary',address:'Rua Laboratório, 2',primary:false}]},
+     {id:'fixture-homonym',name:'Cliente Laboratório',phone:'34999990001',origin:'ifood',addresses:[{id:'addr-primary',address:'Rua Laboratório, 1',primary:true}]},
+     {id:'fixture-merged',name:'Cliente Laboratório (2)',merged_into:'fixture-customer',address:'Rua Laboratório, 3'}
+   ] as any});
+ }
  if(window.sessionStorage.getItem('r85:empty-home-fixture')==='1'){
    useAppStore.setState({routes:[],deliveries:[],stockSupplies:[]});
  }
@@ -1013,6 +1020,30 @@ try{
   for(const [route,title] of [['/clientes','Clientes'],['/motoboys','Equipe de motoboys'],['/equipe','Equipe'],['/estoque','Estoque'],['/estoque/fornecedores','Fornecedores'],['/abastecimentos','Compras'],['/despesas','Despesas'],['/mais/preferencias','Preferências'],['/mais/comunicacao','Comunicação e avisos'],['/mais/notificacoes','Notificações'],['/relatorios','Relatórios']]){
     const auditPage=await ctx.newPage();try{await auditPage.goto(base+route,{waitUntil:'domcontentloaded',timeout:120000});await auditPage.getByRole('heading',{name:title,exact:true}).first().waitFor({timeout:30000});assert(await auditPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no horizontal overflow: '+route);await auditPage.screenshot({path:path.join(artifacts,'gold-consistency-'+width+'-'+route.replaceAll('/','-')+'.png'),fullPage:true});console.log('GOLD_PAGE_AUDIT '+width+' '+route);}finally{await auditPage.close();}
   }
+  // CI01: homonyms and shared address stay linked to different customer IDs.
+  const customerPage=await ctx.newPage();
+  try{
+    await customerPage.addInitScript(()=>sessionStorage.setItem('r85:customer-destinations','1'));
+    await customerPage.goto(base+'/clientes',{waitUntil:'domcontentloaded',timeout:120000});
+    const clients=customerPage.getByRole('group',{name:'Central de clientes'});
+    await clients.waitFor();
+    const search=customerPage.getByPlaceholder('Nome, qualquer telefone, rua, número ou bairro');
+    await search.fill('Cliente Laboratório');
+    await clients.getByRole('button',{name:'Locais',exact:true}).click();
+    const destinations=customerPage.getByRole('region',{name:'Destinos cadastrados'});
+    await destinations.getByText('3 destino(s) dos clientes encontrados.',{exact:false}).waitFor();
+    assert.equal(await destinations.getByRole('button',{name:/Rua Laboratório, 1/}).count(),2,'shared address is not merged');
+    assert.equal(await destinations.getByRole('button',{name:/Rua Laboratório, 3/}).count(),0,'merged alias is not a live destination');
+    await customerPage.screenshot({path:path.join(artifacts,'ci01-destinations-'+width+'.png'),fullPage:true});
+    await destinations.getByRole('button',{name:/Rua Laboratório, 2/}).click();
+    await customerPage.waitForURL(u=>u.pathname==='/clientes/details'&&u.searchParams.get('id')==='fixture-customer'&&u.searchParams.get('addressId')==='addr-secondary');
+    await customerPage.locator('[id="customer-destination-addr-secondary"]').waitFor();
+    await customerPage.getByRole('button',{name:'Voltar',exact:true}).click();
+    await customerPage.waitForURL(u=>u.pathname==='/clientes');
+    await customerPage.getByRole('region',{name:'Destinos cadastrados'}).waitFor();
+    assert.equal(await customerPage.getByPlaceholder('Nome, qualquer telefone, rua, número ou bairro').inputValue(),'Cliente Laboratório','search restored after destination detail');
+    assert(await customerPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'customer destinations have no horizontal overflow');
+  }finally{await customerPage.close();}
   // Physical B721 finding: low stock belongs to the bell even when Home is empty.
   const emptyHomePage=await ctx.newPage();
   try{
