@@ -1,22 +1,48 @@
-/**
- * Extrai coordenadas (latitude, longitude) de qualquer link manual do Google Maps
- */
-export function extractCoordinatesFromUrl(url?: string | null): string | null {
-  if (!url) return null;
-
-  // Formato: /@(-18.xxxxxx),(-46.xxxxxx)
-  const atMatch = url.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
-  if (atMatch) return `${atMatch[1]},${atMatch[2]}`;
-
-  // Formato: ?q=(-18.xxxxxx),(-46.xxxxxx) ou ll=(-18.xxxxxx),(-46.xxxxxx)
-  const qMatch = url.match(/[?&](?:q|ll)=(-?\d+\.\d+),(-?\d+\.\d+)/);
-  if (qMatch) return `${qMatch[1]},${qMatch[2]}`;
-
-  // Formato: destination=(-18.xxxxxx),(-46.xxxxxx)
-  const destMatch = url.match(/[?&]destination=(-?\d+\.\d+),(-?\d+\.\d+)/);
-  if (destMatch) return `${destMatch[1]},${destMatch[2]}`;
-
+/** Recognized navigation hosts only. Never use userinfo, arbitrary redirects or
+ * a URL that merely contains a plausible latitude and longitude. */
+export function trustedMapsLink(value?:string|null):URL|null{
+ if(!value)return null;
+ try{
+  const url=new URL(value.trim());
+  if(url.protocol!=='https:'||url.username||url.password||url.port)return null;
+  const host=url.hostname.toLowerCase(),path=url.pathname;
+  if(host==='maps.app.goo.gl'&&path.length>1)return url;
+  if(host==='goo.gl'&&path.startsWith('/maps/'))return url;
+  if((host==='maps.google.com'||host==='maps.google.com.br')&&(path==='/'||/^\/maps(?:\/|$)/.test(path)))return url;
+  if(['www.google.com','google.com','www.google.com.br','google.com.br','www.google.co.uk','google.co.uk'].includes(host)&&/^\/maps(?:\/|$)/.test(path))return url;
+  if((host==='waze.com'||host==='www.waze.com')&&/^\/ul\/?$/.test(path))return url;
   return null;
+ }catch{return null;}
+}
+type MapPointEvidence={point:LatLngPoint;kind:'destination'|'viewport'};
+/** Explicit destination wins over the camera position (@ or Google ll).
+ * Conflicting destination parameters never authorize a precise stop. */
+export function mapPointEvidence(value?:string|null):MapPointEvidence|null{
+ const url=trustedMapsLink(value);if(!url)return null;
+ const explicit:LatLngPoint[]=[];
+ const waze=url.hostname==='waze.com'||url.hostname==='www.waze.com';
+ for(const key of ['destination','query','q',...(waze?['ll']:[])]){
+  for(const raw of url.searchParams.getAll(key)){
+   const p=parseCoordinateString(raw);if(p)explicit.push(p);
+  }
+ }
+ const place=[...url.pathname.matchAll(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/g)];
+ for(const match of place){const p=parseCoordinateString(match[1]+','+match[2]);if(p)explicit.push(p);}
+ if(explicit.length){
+  const first=explicit[0];
+  if(explicit.some(p=>p.lat!==first.lat||p.lng!==first.lng))return null;
+  return {point:first,kind:'destination'};
+ }
+ const camera=url.pathname.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:,|\/|$)/);
+ const point=parseCoordinateString(camera?camera[1]+','+camera[2]:!waze?url.searchParams.get('ll'):null);
+ return point?{point,kind:'viewport'}:null;
+}
+export function navigationDestinationPoint(value?:string|null):LatLngPoint|null{
+ const evidence=mapPointEvidence(value);return evidence?.kind==='destination'?evidence.point:null;
+}
+/** Raw coordinate extraction remains available for an explicit operator review. */
+export function extractCoordinatesFromUrl(url?: string | null): string | null {
+ const evidence=mapPointEvidence(url);return evidence?evidence.point.lat+','+evidence.point.lng:null;
 }
 
 /**
@@ -56,10 +82,8 @@ export function cleanAddressForMaps(rawAddress: string): string {
  * Resolve o ponto da parada com tolerância a falhas
  */
 export function resolveStopLocation(delivery: { address_string: string }, mapsLink?: string | null): string {
-  if (mapsLink && mapsLink.includes('http')) {
-    const coords = extractCoordinatesFromUrl(mapsLink);
-    if (coords && parseCoordinateString(coords)) return coords;
-  }
+  const point=navigationDestinationPoint(mapsLink);
+  if(point)return point.lat+','+point.lng;
   return cleanAddressForMaps(delivery.address_string);
 }
 
@@ -112,7 +136,8 @@ export function distanceMeters(a: LatLngPoint, b: LatLngPoint): number {
   const sinLat = Math.sin(deltaLat / 2);
   const sinLng = Math.sin(deltaLng / 2);
   const h = sinLat * sinLat + Math.cos(lat1) * Math.cos(lat2) * sinLng * sinLng;
-  return radius * (2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h)));
+  const safe=Math.max(0,Math.min(1,h));
+  return radius * (2 * Math.atan2(Math.sqrt(safe), Math.sqrt(1 - safe)));
 }
 
 export function optimizePointsNearestNeighbor<T extends { point: LatLngPoint }>(

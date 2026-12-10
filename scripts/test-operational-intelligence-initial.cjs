@@ -252,3 +252,28 @@ const syntheticReady={id:'site-night',source_system:'dfl_site',site_order_status
 const nightRoute={id:'r-night',status:'aberta',operational_date:'2026-12-10'};
 sitePolicy.assertSiteRouteAllocation(syntheticReady,nightRoute,overnightNow.getTime(),'2026-12-10');
 assert.throws(()=>sitePolicy.assertSiteRouteAllocation(syntheticReady,nightRoute,overnightNow.getTime()),/operação/);
+
+// Explicit navigation destination is not the Google Maps camera center.
+const targetLink='https://www.google.com/maps/place/Teste/@-18.7,-46.7,17z/data=!3d-18.5!4d-46.5';
+assert.deepEqual(maps.navigationDestinationPoint(targetLink),{lat:-18.5,lng:-46.5});
+assert.equal(maps.navigationDestinationPoint('https://www.google.com/maps/@-18.7,-46.7,17z'),null);
+assert.deepEqual(maps.navigationDestinationPoint('https://maps.google.com/?q=-18.5%2C-46.5'),{lat:-18.5,lng:-46.5});
+assert.deepEqual(maps.navigationDestinationPoint('https://www.google.com/maps/search/?api=1&query=-18.5%2C-46.5'),{lat:-18.5,lng:-46.5});
+assert.deepEqual(maps.navigationDestinationPoint('https://waze.com/ul?ll=-18.5%2C-46.5&navigate=yes'),{lat:-18.5,lng:-46.5});
+assert.equal(maps.navigationDestinationPoint('https://www.google.com.evil.invalid/maps?q=-18.5,-46.5'),null);
+assert.equal(maps.navigationDestinationPoint('https://bad@www.google.com/maps?q=-18.5,-46.5'),null);
+assert.equal(maps.navigationDestinationPoint('https://www.google.com/maps?q=-18.5,-46.5&destination=-19,-47'),null);
+assert.equal(maps.resolveStopLocation({address_string:'Rua sintética, 1'},'https://www.google.com/maps/@-18.7,-46.7,17z'),'Rua sintética, 1, Patos de Minas - MG');
+const evidence=load('lib/location-evidence.ts').locationEvidence;
+assert.equal(evidence('Rua A, CEP 38701-884, Apto 202','').kind,'approximate');
+assert.equal(evidence('Rua A, 12','').kind,'numbered');
+assert.equal(evidence('Rua A, 12','https://www.google.com/maps/@-18.7,-46.7,17z').kind,'link');
+assert.equal(evidence('Rua A, 12',targetLink).kind,'coordinate');
+const routeIntel=load('lib/route-intelligence.ts');
+const stopFixture=(id,lat,lng,flags={})=>({delivery:{id,...flags},point:{lat,lng}});
+const fixedStops=[stopFixture('urgent',10,10,{is_urgent:true}),stopFixture('first',0,0),stopFixture('locked',5,5,{order_locked:true}),stopFixture('near-urgent',10,10.001),stopFixture('near-lock',5,5.001)];
+assert.deepEqual(routeIntel.buildSmartRouteOrder({lat:0,lng:0},fixedStops).map(s=>s.delivery.id),['urgent','near-urgent','locked','near-lock','first']);
+assert.equal(routeIntel.geometricCircuitMeters({lat:91,lng:0},fixedStops),null);
+assert.equal(routeIntel.geometricCircuitMeters({lat:0,lng:0},[fixedStops[0],fixedStops[0]]),null);
+const neighbors=routeIntel.neighborMetadata([stopFixture('a',0,0),stopFixture('b',0,.001),stopFixture('c',0,.002),stopFixture('d',0,.003)],150);
+assert.deepEqual([...neighbors.entries()].map(([id,v])=>[id,v.position,v.total]),[['a',1,2],['b',2,2],['c',1,2],['d',2,2]]);

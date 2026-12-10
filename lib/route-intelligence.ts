@@ -1,5 +1,5 @@
 import type { Customer, Delivery } from '@/types';
-import { distanceMeters, extractLatLngFromMapsUrl, type LatLngPoint } from '@/lib/maps';
+import { distanceMeters, navigationDestinationPoint, type LatLngPoint } from '@/lib/maps';
 import { deliveryStopKey } from '@/lib/route-stops';
 
 export type RouteStop = { delivery: Delivery; customer?: Customer; point: LatLngPoint | null };
@@ -18,8 +18,11 @@ const neighborhoodOf = (stop: RouteStop) => {
 };
 const groupKey = (stop: RouteStop) => normalizeKey(neighborhoodOf(stop)) || `__${stop.delivery.id}`;
 
-export const deliveryPoint = (delivery: Delivery, customer?: Customer) =>
-  extractLatLngFromMapsUrl(delivery.maps_link) || ((!delivery.address_string?.trim() || normalizeKey(delivery.address_string)===normalizeKey(customer?.address)) ? extractLatLngFromMapsUrl(customer?.maps_link) : null);
+const validPoint=(point:LatLngPoint|null|undefined):point is LatLngPoint=>Boolean(point&&Number.isFinite(point.lat)&&Number.isFinite(point.lng)&&Math.abs(point.lat)<=90&&Math.abs(point.lng)<=180);
+export const deliveryPoint = (delivery: Delivery, customer?: Customer) => {
+  if(delivery.maps_link?.trim())return navigationDestinationPoint(delivery.maps_link);
+  return (!delivery.address_string?.trim()||normalizeKey(delivery.address_string)===normalizeKey(customer?.address))?navigationDestinationPoint(customer?.maps_link):null;
+};
 
 const centroid = (items: RouteStop[]): LatLngPoint => {
   const points = items.map(item => item.point!).filter(Boolean);
@@ -69,33 +72,22 @@ export function buildSmartRouteOrder(
     (item) => !item.delivery.is_urgent,
   );
 
-  const movable = normal.filter(
-    (item) => !item.delivery.order_locked,
-  );
-
-  const precise = movable.filter(
-    (item): item is RouteStop & { point: LatLngPoint } =>
-      Boolean(item.point),
-  );
-
-  const approximate = movable
-    .filter((item) => !item.point)
-    .sort(
-      (a, b) =>
-        createdTime(a.delivery) - createdTime(b.delivery) ||
-        a.delivery.id.localeCompare(b.delivery.id),
-    );
-
-  const optimized: RouteStop[] = [
-    ...nearest(origin, precise),
-    ...approximate,
-  ];
-
-  const merged = normal.map((item) =>
-    item.delivery.order_locked
-      ? item
-      : optimized.shift()!,
-  );
+  if(!validPoint(origin))return [...urgent,...normal];
+  const movable=normal.filter(item=>!item.delivery.order_locked);
+  const precise=movable.filter((item):item is RouteStop&{point:LatLngPoint}=>validPoint(item.point));
+  const approximate=movable.filter(item=>!validPoint(item.point)).sort((a,b)=>createdTime(a.delivery)-createdTime(b.delivery)||a.delivery.id.localeCompare(b.delivery.id));
+  let cursor=origin;
+  for(const item of urgent)if(validPoint(item.point))cursor=item.point;
+  const merged=normal.map(item=>{
+    if(item.delivery.order_locked){if(validPoint(item.point))cursor=item.point;return item;}
+    if(!precise.length)return approximate.shift()!;
+    let best=0;
+    for(let i=1;i<precise.length;i++){
+      const delta=distanceMeters(cursor,precise[i].point)-distanceMeters(cursor,precise[best].point);
+      if(delta<0||(delta===0&&(createdTime(precise[i].delivery)-createdTime(precise[best].delivery)||precise[i].delivery.id.localeCompare(precise[best].delivery.id))<0))best=i;
+    }
+    const [next]=precise.splice(best,1);cursor=next.point;return next;
+  });
 
   return [...urgent, ...merged];
 }
@@ -104,7 +96,12 @@ export function neighborMetadata(stops: RouteStop[], thresholdMeters=250) {
   const result=new Map<string,{position:number;total:number}>(); const visited=new Set<string>();
   for(const stop of stops){
     if(visited.has(stop.delivery.id)) continue;
-    const group=stops.filter(candidate=>candidate.delivery.id===stop.delivery.id || (!!stop.point && !!candidate.point && distanceMeters(stop.point,candidate.point)<=thresholdMeters));
+    if(!validPoint(stop.point))continue;
+    const group=[stop];
+    for(const candidate of stops){
+      if(candidate.delivery.id===stop.delivery.id||visited.has(candidate.delivery.id)||!validPoint(candidate.point))continue;
+      if(group.every(member=>validPoint(member.point)&&distanceMeters(member.point,candidate.point!)<=thresholdMeters))group.push(candidate);
+    }
     if(group.length<2) continue;
     group.forEach((item,index)=>{visited.add(item.delivery.id);result.set(item.delivery.id,{position:index+1,total:group.length});});
   }
@@ -117,7 +114,7 @@ export function neighborMetadata(stops: RouteStop[], thresholdMeters=250) {
  * Bounded local search, used only on operator request; no network or writes.
  */
 export function geometricCircuitMeters(origin: LatLngPoint, stops: readonly RouteStop[]): number | null {
-  if(!stops.every(s=>s.point&&Number.isFinite(s.point.lat)&&Number.isFinite(s.point.lng)))return null;
+  if(!validPoint(origin)||new Set(stops.map(s=>s.delivery.id)).size!==stops.length||!stops.every(s=>validPoint(s.point)))return null;
   let cursor=origin,total=0;
   for(const s of stops){total+=distanceMeters(cursor,s.point!);cursor=s.point!;}
   return total+distanceMeters(cursor,origin);
@@ -183,9 +180,10 @@ export function roadCircuitMeters(matrix:RoadMatrix, ids:readonly string[]):numb
   for(const id of ids){
     const index=matrix.ids.indexOf(id)+1;
     if(index===0)return null;
-    total+=matrix.distances[previous][index];previous=index;
+    const leg=matrix.distances[previous]?.[index];if(!Number.isFinite(leg)||leg<0)return null;
+    total+=leg;previous=index;
   }
-  return total+matrix.distances[previous][0];
+  const last=matrix.distances[previous]?.[0];return Number.isFinite(last)&&last>=0&&Number.isFinite(total+last)?total+last:null;
 }
 export function buildRoadRoutePreview(matrix:RoadMatrix, stops:readonly RouteStop[]):RouteStop[]{
   let best=[...stops];
