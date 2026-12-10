@@ -17,7 +17,7 @@ export function StockPickupRoutes({rows,scope='routes'}:{rows:Pickup[];scope?:st
  const open=rows.filter(row=>!row.received),completed=rows.filter(row=>row.received);
  const viewKey=uid?'dfl:collections:tab:'+uid+':'+scope:null;
  const [selection,setSelection]=useState<{key:string;tab:'pending'|'received'}|null>(null);
- const tab=selection?.key===viewKey?selection.tab:open.length?'pending':'received';
+ const tab=selection&&selection.key===viewKey?selection.tab:open.length?'pending':'received';
  useEffect(()=>{
   if(!viewKey)return;
   try{const saved=sessionStorage.getItem(viewKey);if(saved==='pending'||saved==='received')setSelection({key:viewKey,tab:saved});}catch{}

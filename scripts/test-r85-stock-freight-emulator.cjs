@@ -161,7 +161,7 @@ async function main(){
   await profileB.getState().load(owner);await profileB.getState().save({photoData:null});
   assert.equal((await firestore.getDocFromServer(firestore.doc(db,'store','owner_profile'))).data().revision,2);
   console.log('R85 owner profile: transaction race, linked ID, read denial and reset passed.');
-  for(const id of ['driver-a','driver-b','driver-race','driver-advance']){
+  for(const id of ['driver-a','driver-b','driver-race','driver-advance','driver-collection-gold']){
    await firestore.setDoc(firestore.doc(db,'motoboys',id),{id,name:'Motoboy fictício',active:true,settlement_required:true});
   }
   const advance={id:'advance-synthetic',kind:'advance',direction:'deduction',description:'Adiantamento fictício',amount:35,motoboy_id:'driver-advance',motoboy_name:'Motoboy fictício',operational_date:day,status:'pending',author_uid:owner,created_at:now,updated_at:now};
@@ -221,6 +221,69 @@ async function main(){
   assert.equal(freight.stockPurchaseAccountingTotal(correctedSupply),100);
   assert.equal(correctedExpense.freight_corrections.length,1);
   assert.equal(correctedExpense.freight_corrections[0].previous_amount,25);
+  // Actual stock receipt/integration and correction closures, with real Firestore races.
+  const integrateStart=store.indexOf('integrateStockSupply: async (id,expectedUpdatedAt) => {')+'integrateStockSupply: '.length;
+  const integrateEnd=store.indexOf('\n\n      reverseStockSupply: async',integrateStart);
+  const reviseStart=store.indexOf('reviseStockCollection: async(id,input)=>{')+'reviseStockCollection: '.length;
+  const reviseEnd=store.indexOf('\n\n      deleteStockSupply: async',reviseStart);
+  assert(integrateEnd>integrateStart&&reviseEnd>reviseStart);
+  const integrationClosure=store.slice(integrateStart,integrateEnd).trim().replace(/,$/,'');
+  const revisionClosure=store.slice(reviseStart,reviseEnd).trim().replace(/,$/,'');
+  const receiptGuard=loadIdentity('lib/operation/purchase-receipt.ts');
+  const ledger=loadIdentity('lib/stock-supply-ledger.ts');
+  const collectionOps=(database,uid=owner,currentUid=()=>uid)=>load(fragment+'\nexport const integrate='+integrationClosure+';\nexport const revise='+revisionClosure+';',{},{
+    ...firestore,...freight,...authority,...purchaseAuthority,...guarded,...receiptGuard,...ledger,syncOwnerStillCurrent,
+    db:database,dateKey,sanitizeForFirebase,useAppStore:{getState:()=>({user:{uid:currentUid()}})},
+    get:()=>({user:{uid:currentUid()},stockSupplies:[],stockProducts:[],stockMovements:[],motoboyAdjustments:[]}),set:()=>{},
+    isSuperadminUid:id=>id===owner,waitForStockSupplyWrite:async()=>{},beginOperationalWrite:()=>null,finishOperationalWrite:()=>{},recordActionLatency:()=>{},cancelStockSupplyCheckReminder:async()=>{},
+    runTransaction:(database,fn)=>firestore.runTransaction(database,tx=>fn({get:ref=>tx.get(ref),set:(ref,data)=>tx.set(ref,sanitizeForFirebase(data)),update:(ref,data)=>tx.update(ref,sanitizeForFirebase(data)),delete:ref=>tx.delete(ref)}))
+  });
+  const collectionId='gold-physical-collection',stockId='gold-physical-product',collectionDriver='driver-collection-gold';
+  const productDoc=firestore.doc(db,'stock_products',stockId),supplyDoc=firestore.doc(db,'stock_supplies',collectionId);
+  const feeDoc=firestore.doc(db,'motoboy_adjustments',freight.freightPostingId(collectionId));
+  const movementDoc=firestore.doc(db,'stock_movements','supply-'+collectionId+'-line-a');
+  const readDoc=async ref=>(await firestore.getDocFromServer(ref)).data();
+  await firestore.setDoc(productDoc,{id:stockId,name:'Pão sintético',unit:'un',current_quantity:5,average_cost:10,active:true});
+  const pendingCollection=await ownerOps.commitPurchaseFreight(supply(collectionId,collectionDriver,{items:[{id:'line-a',name:'Pão sintético',stock_product_id:stockId,quantity:2,unit:'un',unit_price:50,total_price:100}],observation:'Retirar no balcão'}),undefined);
+  await assert.rejects(()=>collectionOps(db).integrate(collectionId,pendingCollection.supply.updated_at),/frete|recebida/);
+  assert.equal((await readDoc(productDoc)).current_quantity,5);
+  const receiptCandidate={...pendingCollection.supply,status:'recebido',received_at:now,updated_at:guarded.nextEntityRevision(pendingCollection.supply.updated_at)};
+  const receiptRace=await Promise.allSettled([ownerOps.commitPurchaseFreight(receiptCandidate,pendingCollection.supply),secondOps.commitPurchaseFreight(receiptCandidate,pendingCollection.supply)]);
+  assert.equal(receiptRace.filter(x=>x.status==='fulfilled').length,1,'one physical receipt and fee commit');
+  const recorded=await readDoc(supplyDoc);
+  assert.equal(recorded.status,'recebido');assert.equal((await readDoc(feeDoc)).amount,25);
+  assert.equal((await readDoc(productDoc)).current_quantity,5,'receipt alone is not stock entry');
+  assert.equal((await firestore.getDocFromServer(movementDoc)).exists(),false);
+  await assert.rejects(()=>collectionOps(db).integrate(collectionId,pendingCollection.supply.updated_at),/alterad/);
+  const integrateRace=await Promise.allSettled([collectionOps(db).integrate(collectionId,recorded.updated_at),collectionOps(db2).integrate(collectionId,recorded.updated_at)]);
+  assert(integrateRace.some(x=>x.status==='fulfilled'));
+  const integratedCollection=await readDoc(supplyDoc);
+  assert.equal(integratedCollection.status,'conferido');assert(integratedCollection.stock_integrated_at);
+  assert.equal((await readDoc(productDoc)).current_quantity,7);
+  assert.equal((await readDoc(movementDoc)).quantity,2);
+  const movementBefore=await readDoc(movementDoc);
+  await collectionOps(db2).integrate(collectionId,integratedCollection.updated_at);
+  assert.equal((await readDoc(productDoc)).current_quantity,7,'replay never adds stock twice');
+  assert.deepEqual(await readDoc(movementDoc),movementBefore);
+  const revisionInput={expectedUpdatedAt:integratedCollection.updated_at,amount:27,paymentState:'paid',paymentAmount:0,reason:'Taxa conferida'};
+  const correctionRace=await Promise.allSettled([collectionOps(db).revise(collectionId,revisionInput),collectionOps(db2).revise(collectionId,{...revisionInput,amount:28})]);
+  assert.equal(correctionRace.filter(x=>x.status==='fulfilled').length,1);
+  const correctedCollection=await readDoc(supplyDoc),correctedFee=await readDoc(feeDoc);
+  assert.equal(correctedCollection.transport_amount,correctedFee.amount);
+  assert.equal(correctedCollection.total_amount,100+correctedFee.amount);
+  assert.equal(correctedCollection.stock_integrated_at,integratedCollection.stock_integrated_at);
+  assert.equal(correctedCollection.collection_corrections.length,1);
+  assert.equal(correctedCollection.observation,'Retirar no balcão');
+  assert.equal((await readDoc(productDoc)).current_quantity,7);
+  assert.deepEqual(await readDoc(movementDoc),movementBefore);
+  await setup(db,[correctedFee]).close({...expense(collectionDriver),settlement_adjustments:authority.settlementAdjustmentSnapshot([correctedFee]),settlement_net_payable:correctedFee.amount},[correctedFee.id]);
+  await assert.rejects(()=>collectionOps(db2).revise(collectionId,{...revisionInput,expectedUpdatedAt:correctedCollection.updated_at,amount:29}),/Acerto já fechado/);
+  assert.equal((await readDoc(feeDoc)).status,'incorporated');
+  assert.equal((await readDoc(supplyDoc)).collection_corrections.length,1);
+  const linkedFees=await firestore.getDocs(firestore.query(firestore.collection(db,'motoboy_adjustments'),firestore.where('stock_supply_id','==',collectionId)));
+  const linkedMovements=await firestore.getDocs(firestore.query(firestore.collection(db,'stock_movements'),firestore.where('supply_id','==',collectionId)));
+  assert.equal(linkedFees.size,1);assert.equal(linkedMovements.size,1);
+  console.log('GOLD Rota 0: receipt race, stock replay, correction race and closed settlement passed.');
   const race=await Promise.allSettled([ownerOps.commitPurchaseFreight(supply('racing-collection','driver-race'),undefined),secondOps.close(expense('driver-race'),[])]);
   assert.equal(race.filter(x=>x.status==='fulfilled').length,1,'exactly one concurrent operation may win');
   const finalDriver=await readDriver('driver-race');

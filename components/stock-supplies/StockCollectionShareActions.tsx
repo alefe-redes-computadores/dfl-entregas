@@ -19,10 +19,10 @@ export function StockCollectionShareActions({row,onEdit}:{row:Pickup;onEdit:()=>
  const address=supplier?.address?.trim()||'';
  const mapsUrl=locationEvidence(address,supplier?.maps_link).mapsUrl;
  const [options,setOptions]=useState<{copyOnly:boolean;signature:string}|null>(null);
- const [includeFee,setIncludeFee]=useState(false),[includeItems,setIncludeItems]=useState(false),[includeObservation,setIncludeObservation]=useState(false);
+ const [includeFee,setIncludeFee]=useState(false),[includeItems,setIncludeItems]=useState(false),[includeObservation,setIncludeObservation]=useState(false),[includeReferences,setIncludeReferences]=useState(false);
  const [busy,setBusy]=useState(false);
  const lock=useRef(false);
- const signature=JSON.stringify([uid,supply,supplier?.id,supplier?.address,supplier?.maps_link,driver?.id,driver?.type,storeAddress]);
+ const signature=JSON.stringify([uid,supply,supplier?.id,supplier?.address,supplier?.maps_link,supplier?.observation,driver?.id,driver?.type,storeAddress]);
  const canDispatch=Boolean(uid&&supply&&!row.received&&!row.posted&&address&&(driver?.type!=='avulso'||storeAddress?.trim()));
  const canCopy=row.received?Boolean(uid&&supply):canDispatch;
  const stale=options?.signature!==signature;
@@ -30,9 +30,10 @@ export function StockCollectionShareActions({row,onEdit}:{row:Pickup;onEdit:()=>
    address,mapsUrl,includeFee,driverType:driver?.type,storeAddress,
    items:includeItems?supply?.items.map(({name,quantity,unit})=>({name,quantity,unit})):undefined,
    observation:includeObservation?supply?.observation:undefined,
+   reference:includeReferences?supplier?.observation:undefined,
  });
  const choose=(copyOnly:boolean)=>{
-  setIncludeFee(driver?.type!=='fixo');setIncludeItems(false);setIncludeObservation(false);
+  setIncludeFee(driver?.type!=='fixo');setIncludeItems(false);setIncludeObservation(false);setIncludeReferences(false);
   setOptions({copyOnly,signature});
  };
  const share=async()=>{
@@ -41,7 +42,7 @@ export function StockCollectionShareActions({row,onEdit}:{row:Pickup;onEdit:()=>
   const fresh=current.stockSupplies.find(v=>v.id===row.supplyId);
   const freshSupplier=current.stockSuppliers.find(v=>v.id===row.supplierId);
   const freshDriver=current.motoboys.find(v=>v.id===row.motoboyId);
-  if(signature!==JSON.stringify([current.user?.uid,fresh,freshSupplier?.id,freshSupplier?.address,freshSupplier?.maps_link,freshDriver?.id,freshDriver?.type,current.storeSettings.storeAddress])){
+  if(signature!==JSON.stringify([current.user?.uid,fresh,freshSupplier?.id,freshSupplier?.address,freshSupplier?.maps_link,freshSupplier?.observation,freshDriver?.id,freshDriver?.type,current.storeSettings.storeAddress])){
    toast.warning('A coleta mudou. Abra a prévia novamente.');setOptions(null);return;
   }
   lock.current=true;setBusy(true);
@@ -69,6 +70,7 @@ export function StockCollectionShareActions({row,onEdit}:{row:Pickup;onEdit:()=>
    {!row.received&&<div className="space-y-2">
     <label className="flex items-center gap-2 rounded-xl border border-zinc-800 p-3 text-xs text-zinc-200"><input type="checkbox" checked={includeFee} disabled={busy||driver?.type==='avulso'} onChange={e=>setIncludeFee(e.target.checked)} className="h-5 w-5 accent-sky-500"/>Incluir valor da taxa</label>
     {!!supply?.items.length&&<label className="flex items-center gap-2 rounded-xl border border-zinc-800 p-3 text-xs text-zinc-200"><input type="checkbox" checked={includeItems} disabled={busy} onChange={e=>setIncludeItems(e.target.checked)} className="h-5 w-5 accent-sky-500"/>Incluir itens e quantidades, sem preços</label>}
+    {supplier?.observation?.trim()&&<label className="flex items-center gap-2 rounded-xl border border-zinc-800 p-3 text-xs text-zinc-200"><input type="checkbox" checked={includeReferences} disabled={busy} onChange={e=>setIncludeReferences(e.target.checked)} className="h-5 w-5 accent-sky-500"/>Incluir referências do fornecedor após conferir o conteúdo</label>}
     {supply?.observation?.trim()&&<label className="flex items-center gap-2 rounded-xl border border-zinc-800 p-3 text-xs text-zinc-200"><input type="checkbox" checked={includeObservation} disabled={busy} onChange={e=>setIncludeObservation(e.target.checked)} className="h-5 w-5 accent-sky-500"/>Incluir observação da compra após conferir se é apropriada ao motoboy</label>}
    </div>}
    <details open className="rounded-xl border border-zinc-800 p-3"><summary className="min-h-10 cursor-pointer text-xs font-bold text-zinc-300">Prévia do texto</summary><p className="whitespace-pre-wrap break-words text-xs leading-relaxed text-zinc-300">{message}</p></details>

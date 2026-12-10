@@ -4,7 +4,7 @@ import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import { dateKey } from '@/lib/operational-time';
 import { NavigationLinkAssistance } from '@/components/deliveries/NavigationLinkAssistance';
 import { StockCollectionShareActions } from '@/components/stock-supplies/StockCollectionShareActions';
-import { structuredFreight,pickupRouteProjection,freightReceived } from '@/lib/operation/stock-freight';
+import { structuredFreight,pickupRouteProjection,freightReceived,collectionReceiptReady } from '@/lib/operation/stock-freight';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { CalendarDays, CheckCircle2, Download, Edit3, Store, Trash2, Undo2, UserRound, Wallet } from 'lucide-react';
@@ -44,7 +44,7 @@ function Content() {
   const collection=pickupRouteProjection(supply);
   const review=reviewPurchaseIntegration(supply,productMap);
   const collectionPending=Boolean(collection&&!collection.received&&!supply.stock_integrated_at&&!supply.stock_reversed_at);
-  const physicalReady=Boolean(collectionPending&&!review.financialMismatch&&!review.receiptMismatch&&(supply.items.length?supply.items.every(item=>item.name.trim()&&Number.isFinite(item.quantity)&&item.quantity>0):supply.products_amount===0));
+  const physicalReady=collectionReceiptReady(supply)&&!review.financialMismatch&&!review.receiptMismatch;
   const collectionSignature=JSON.stringify([uid,supply.id,supply.updated_at,supply.items,supply.total_amount]);
   const editCollection=()=>router.push(withCurrentOperationalReturnTo('/abastecimentos/coleta?id='+encodeURIComponent(supply.id),true));
   const editItems=()=>router.push(withCurrentOperationalReturnTo('/abastecimentos/editar?id='+encodeURIComponent(supply.id),true));

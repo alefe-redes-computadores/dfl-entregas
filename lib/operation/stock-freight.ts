@@ -51,7 +51,7 @@ export function pickupRouteProjection(supply:StockSupply){
   return {id:`rota-0:${supply.id}`,supplyId:supply.id,label:'Rota 0 · Coleta',supplierId:supply.supplier_id,supplier:supply.supplier||'Fornecedor',motoboyId:supply.freight_motoboy_id,motoboyName:supply.freight_motoboy_name||'Motoboy',amount:cents(supply.transport_amount)/100,date:dateKey(supply.occurred_at),status:supply.status,received:freightReceived(supply),posted:Boolean(supply.freight_posted_at),integrated:Boolean(supply.stock_integrated_at&&!supply.stock_reversed_at),reversed:Boolean(supply.stock_reversed_at),paymentState:supply.collection_payment_state||'unknown',paymentAmount:supply.collection_payment_amount||0};
 }
 /** Manual dispatch only. Never imply a customer order, payment or message delivery. */
-export function pickupDispatchMessage(row:NonNullable<ReturnType<typeof pickupRouteProjection>>, location:{address?:string;mapsUrl?:string|null;includeFee?:boolean;driverType?:Motoboy['type'];storeAddress?:string;observation?:string;items?:{name:string;quantity:number;unit:string}[]}){
+export function pickupDispatchMessage(row:NonNullable<ReturnType<typeof pickupRouteProjection>>, location:{address?:string;mapsUrl?:string|null;includeFee?:boolean;driverType?:Motoboy['type'];storeAddress?:string;observation?:string;reference?:string;items?:{name:string;quantity:number;unit:string}[]}){
   const date=row.date.split('-').reverse().join('/');
   const lines=['*DFL · ORDEM DE COLETA / ROTA 0*','',`*Fornecedor:* ${row.supplier}`,`*Motoboy:* ${row.motoboyName}`,`*Data:* ${date}`];
   if(location.driverType==='fixo'&&location.includeFee===false)lines.push('Taxa disponível no detalhamento do acerto.');
@@ -64,6 +64,7 @@ export function pickupDispatchMessage(row:NonNullable<ReturnType<typeof pickupRo
   if(location.mapsUrl)lines.push('', '*Mapa (confira o destino):*',location.mapsUrl);
   const items=location.items?.filter(item=>item.name.trim()&&Number.isFinite(item.quantity)&&item.quantity>0);
   if(items?.length)lines.push('','*Itens para retirada:*',...items.map(item=>'- '+item.quantity.toLocaleString('pt-BR')+' '+item.unit+' · '+item.name.trim()));
+  if(location.reference?.trim())lines.push('','*Referências conferidas:*',location.reference.trim());
   if(location.observation?.trim())lines.push('','*Instruções conferidas:*',location.observation.trim());
   lines.push('', 'Retirar a compra no fornecedor e levar à Da Família Lanches. Avise a loja ao retornar.');
   if(location.driverType==='avulso'&&location.storeAddress?.trim())lines.push('*Destino da entrega:* '+location.storeAddress.trim());
@@ -115,4 +116,22 @@ export function pickupHistoryMessage(row:NonNullable<ReturnType<typeof pickupRou
  if(location.address?.trim())lines.push('*Endereço atual do fornecedor:* '+location.address.trim());
  if(location.mapsUrl)lines.push('*Mapa de referência:* '+location.mapsUrl);
  return lines.join('\n');
+}
+
+/** Eligibility for explicitly acknowledged physical receipt, not stock integration.
+ * Fee-only legacy collections are allowed only when there is no declared product value.
+ * Linked catalog IDs are verified separately by the existing stock ledger. */
+export function collectionReceiptReady(supply:StockSupply):boolean{
+ if(!pickupRouteProjection(supply)||freightReceived(supply)||supply.freight_posted_at||supply.stock_integrated_at||supply.stock_reversed_at)return false;
+ if(!['solicitado','em_compra'].includes(supply.status)||!supply.supplier_id||!supply.supplier?.trim()||!Number.isFinite(Date.parse(supply.occurred_at)))return false;
+ if(!Number.isFinite(supply.transport_amount)||cents(supply.transport_amount)<=0||!Number.isFinite(supply.products_amount)||supply.products_amount<0||!Number.isFinite(supply.other_costs??0)||(supply.other_costs??0)<0)return false;
+ try{assertFreightAmount(supply);}catch{return false;}
+ const ids=new Set<string>();
+ if(!Array.isArray(supply.items))return false;
+ if(!supply.items.length)return supply.products_amount===0;
+ return supply.items.every(item=>{
+  if(!item.id||ids.has(item.id)||!item.name?.trim()||!Number.isFinite(item.quantity)||item.quantity<=0||Number(item.quantity.toFixed(4))<=0)return false;
+  ids.add(item.id);
+  return [item.unit_price,item.total_price].every(n=>n===undefined||(Number.isFinite(n)&&n>=0));
+ });
 }
