@@ -18,7 +18,7 @@ ok(read('components/motoboys/MotoboyForm.tsx').includes('ifood_confirmation_mode
 ok(read('app/loja/page.tsx').includes('marketplaceDeliveryModes')&&read('app/entregas/nova/page.tsx').includes('marketplaceModes?.food99'),'marketplaces seguem configuraveis');
 ok(read('app/loja/page.tsx').includes('routeReminderEnabled:!routeReminderActive')&&read('app/loja/page.tsx').includes('autoCloseCompletedRoutes:!autoCloseActive'),'automacao e lembretes ajustaveis separadamente');
 ok(!/onSnapshot\(|getDocs\(|runTransaction\(/.test([card,preview,radar].join('\n')),'nenhum listener Firestore novo');
-function load(file,mocks={}){const code=ts.transpileModule(read(file),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;const mod={exports:{}};vm.runInNewContext(`(function(require,module,exports){${code}\n})`,{}, {filename:file})(dep=>{if(!(dep in mocks))throw Error('Stub inesperado '+dep);return mocks[dep]},mod,mod.exports);return mod.exports;}
+function load(file,mocks={}){const code=ts.transpileModule(read(file),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;const mod={exports:{}};vm.runInNewContext(`(function(require,module,exports){${code}\n})`,{URL}, {filename:file})(dep=>{if(!(dep in mocks))throw Error('Stub inesperado '+dep);return mocks[dep]},mod,mod.exports);return mod.exports;}
 const maps=load('lib/maps.ts');const evidence=load('lib/location-evidence.ts',{'@/lib/maps':maps});
 ok(evidence.locationEvidence('Rua Z, 123','https://www.google.com/maps?q=-18.590,-46.510').kind==='coordinate','link com coordenadas mas sem percentual inventado');
 ok(evidence.locationEvidence('Rua Z, 123','').kind==='numbered','endereco numerado e busca, nao pin verificado');
