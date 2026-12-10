@@ -46,7 +46,8 @@ const tests=[
 [store.includes('const routeSnap = await transaction.get(routeRef)'),'leitura da rota na transacao'],
 [store.includes('assertSiteRouteAllocation({') &&
   store.includes('...remoteDelivery,') &&
-  store.includes('}, route, now.getTime());') &&
+  store.includes('}, route, now.getTime(),operationDay);') &&
+  store.includes('assertSameOpenShift(observedShift,settings.data()||{},now)') &&
   store.indexOf('const deliverySnap = await transaction.get(deliveryRef)') < store.indexOf('assertSiteRouteAllocation({'),
   'versao remota lida e revalidada dentro da mesma transacao'],
 [store.includes('const patch: Record<string, unknown> = {};') &&

@@ -9,14 +9,17 @@ const b=source.indexOf('      updateDelivery: async (id, updatedData, linkedCont
 if(a<0||b<0)throw Error('Metodo transacional R66 desapareceu');
 const method=source.slice(a,b).trim().replace(/,\s*$/, '');
 const js=ts.transpileModule('module.exports = {'+method+'};',{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+const shiftModule={exports:{}};
+new Function('module','exports',ts.transpileModule(fs.readFileSync('lib/operation/shift-context.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(shiftModule,shiftModule.exports);
+const {currentOpenShift,assertSameOpenShift}=shiftModule.exports;
 const base={id:'site-order-v1__123',source_system:'dfl_site',external_order_id:'123',site_order_status:'confirmado',route_id:'',address_string:'Rua X, 1',fulfillment_mode:'delivery',completed:false};
 const route={id:'route-a',name:'Centro',status:'aberta',operational_date:'2026-10-22',motoboy_name:'Ana'};
 let count=0;
 function ok(a,m){if(!a)throw Error('R66 TRANSACTION: '+m);count++}
 const active=()=>({...base});
-function makeFixture(remoteOverride={},routeOverride={},localDuplicates=false){
- const records=new Map([['deliveries/'+base.id,{...base,...remoteOverride}],['routes/route-a',{...route,...routeOverride}]]);
- let state={deliveries:localDuplicates?[active(),{...active(),id:'dup'}]:[active()],routes:[route],motoboys:[{id:'mb-1',name:'Ana',active:true}]};
+function makeFixture(remoteOverride={},routeOverride={},localDuplicates=false,shiftSettings={},remoteShiftSettings=shiftSettings){
+ const records=new Map([['deliveries/'+base.id,{...base,...remoteOverride}],['routes/route-a',{...route,...routeOverride}],['store/store_settings',remoteShiftSettings]]);
+ let state={storeSettings:shiftSettings,deliveries:localDuplicates?[active(),{...active(),id:'dup'}]:[active()],routes:[route],motoboys:[{id:'mb-1',name:'Ana',active:true}]};
  const locks=new Set();let committed=0,reads=0,failOnce=false;
  const doc=(db,coll,id)=>coll+'/'+id;
  const runTransaction=async(db,fn)=>{
@@ -30,13 +33,13 @@ function makeFixture(remoteOverride={},routeOverride={},localDuplicates=false){
  };
  const get=()=>state;
  const set=fn=>{state={...state,...fn(state)}};
- const assertSiteRouteAllocation=(d,r,now)=>{
+ const assertSiteRouteAllocation=(d,r,now,operationDay)=>{
   if(d.source_system!=='dfl_site'||d.site_order_status!=='confirmado'||d.route_id||d.completed||!d.address_string.trim()||d.fulfillment_mode!=='delivery')throw Error('delivery nao elegivel');
-  if(r && (r.status!=='aberta'||r.started_at||r.operational_date!=='2026-10-22'))throw Error('rota invalida');
+  if(r && (r.status!=='aberta'||r.started_at||r.operational_date!==operationDay))throw Error('rota invalida');
  };
  const siteInboxProjection=(deliveries)=>({rows:deliveries.filter(d=>deliveries.filter(x=>x.external_order_id===d.external_order_id).length===1).map(d=>({delivery:d,state:d.site_order_status==='confirmado'&&!d.route_id?'pronto':'revisar'}))});
  const env={db:{},doc,runTransaction,get,set,siteInboxProjection,deliveryMutationLocks:locks,isSyntheticOperationalRoute:r=>r.startsWith('rota-site-'),
-  dateKey:d=>'2026-10-22',assertSiteRouteAllocation,sanitizeForFirebase:x=>x};
+  dateKey:d=>'2026-10-22',currentOpenShift,assertSameOpenShift,assertSiteRouteAllocation,sanitizeForFirebase:x=>x};
  const out={exports:{}};
  new Function(...Object.keys(env),'module','exports',js)(...Object.values(env),out,out.exports);
  return {action:out.exports.allocateSiteDelivery,records,getState:()=>state,reads:()=>reads,committed:()=>committed,offline:()=>{failOnce=true}};
@@ -57,5 +60,11 @@ function makeFixture(remoteOverride={},routeOverride={},localDuplicates=false){
  const g=makeFixture({route_id:'route-a'});try{await g.action(base.id,{routeId:'route-a'});throw Error('not rejected')}catch(e){ok(e.message!=='not rejected','idempotencia sem duplicar alocacao')}
  ok(g.committed()===0,'pedido ja alocado 0 writes');
  const h=makeFixture({}, {}, true);try{await h.action(base.id,{routeId:'route-a'});throw Error('not rejected')}catch(e){ok(e.message!=='not rejected','ID externo duplicado na Caixa bloqueia')}ok(h.reads()===0 && h.committed()===0,'duplicado local bloqueia antes do Firestore');
+ const open={isOpen:true,settlementShift:{date:'2026-10-21',openedAt:'2026-10-21T21:00:00Z',closedAt:null}};
+ const night=makeFixture({}, {operational_date:'2026-10-21'},false,open);
+ await night.action(base.id,{routeId:'route-a'});ok(night.reads()===3&&night.committed()===1,'expediente real anterior validado na mesma transacao');
+ const changed=makeFixture({}, {operational_date:'2026-10-21'},false,open,{isOpen:false,settlementShift:{...open.settlementShift,closedAt:'2026-10-22T04:00:00Z'}});
+ try{await changed.action(base.id,{routeId:'route-a'});throw Error('not rejected')}catch(e){ok(e.message.includes('expediente mudou'),'mudanca de expediente bloqueia alocacao')}
+ ok(changed.committed()===0,'expediente alterado 0 writes');
  console.log('R66 TRANSACAO SITE/ROTA: '+count+' validacoes OK (mock, nao Emulator)');
 })().catch(e=>{console.error(e);process.exitCode=1});
