@@ -46,7 +46,7 @@ test('Fechamento histórico mantém confirmação Firestore', () => assert.match
 test('Fechamento histórico evita repetição em falha', () => assert.match(route,/failedAutoCloseAt\.current\.set\(route.id/));
 test('Fechamento histórico respeita configuração do operador', () => assert.match(route,/settings\.autoCloseCompletedRoutes === false/));
 const auto = read('hooks/useStoreAutomation.ts');
-test('Automação evita corrida entre foco e timer', () => {assert.match(auto,/disposed \|\| checking/);assert.match(auto,/checking = false;/);assert.match(auto,/finally \{\s*checking = false;/)});
+test('Rev F: relógio não escreve expediente e lembretes usam programação', () => {assert.doesNotMatch(auto,/updateStoreSettings|setInterval|setTimeout/);assert.match(auto,/syncShiftNotifications\(\{/);assert.match(auto,/if \(!hasHydrated\) return;/);assert.match(read('store/useAppStore.ts'),/transitionShift\(/);});
 const inbox = loadPureTs('lib/site-order-inbox.ts', {
   window: {events:[],dispatchEvent(e){this.events.push(e);}},
   localStorage: (() => { const data = new Map();return {getItem: k => data.get(k)||null,setItem:(k,v)=>data.set(k,v)};})(),

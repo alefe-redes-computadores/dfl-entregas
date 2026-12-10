@@ -20,9 +20,9 @@ ok(!card.includes('channelStyle.rail')&&card.includes('<DeliveryOriginBadge chan
 for(const label of ["label: 'IFOOD'","label: '99FOOD'","label: 'SITE'","label: 'LOJA'","label: 'MISTO'"])ok(card.includes(label),'origem distinta '+label);
 ok(!card.includes("label: 'WHATSAPP'"),'origem WhatsApp não substitui Loja');
 ok(card.includes('mixedOrigins')&&card.includes('deliveryChannel(item) !== visualOrigin'),'paradas multi-origem nao apresentam bandeira falsa');
-const compras=store.indexOf("router.push('/abastecimentos')"),estoque=store.indexOf("router.push('/estoque')"),gestao=store.indexOf('aria-expanded={showManagement} onClick={toggleManagement}');
-ok(compras>0&&estoque>compras&&estoque<gestao,'Compras e Estoque sempre visiveis antes da Gestão recolhivel');
-ok(store.includes("router.push('/clientes')")&&store.includes("router.push('/equipe')")&&store.includes('aria-expanded={showManagement} onClick={toggleManagement}')&&store.includes('Pessoas e entregadores · acesso imediato')&&store.includes("router.push('/motoboys')")&&store.includes('showManagement&&<small'),'Gestão e clientes existentes mantidos');
+const compras=store.indexOf("router.push('/abastecimentos')"),estoque=store.indexOf("router.push('/estoque')"),gestao=store.indexOf('id="dfl-loja-gestao"');
+ok(gestao>0&&compras>gestao&&estoque>compras&&!store.includes('showManagement'),'Compras e Estoque diretamente no grupo Gestão, sem funil');
+ok(store.includes("router.push('/clientes')")&&store.includes("router.push('/equipe')")&&store.includes('id="dfl-loja-gestao"')&&store.includes('Pessoas e entregadores · acesso imediato')&&store.includes("router.push('/motoboys')")&&store.includes('Pessoas e equipe'),'Gestão e clientes existentes mantidos');
 // Check real source authority (not hardcoded visual guesses).
 const presentation=read('lib/delivery-presentation.ts');
 const js=ts.transpileModule(presentation,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;

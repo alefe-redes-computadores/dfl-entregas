@@ -26,7 +26,7 @@ eq(adjusted.additions[0].amount,20,'valor do acréscimo intacto');
 const home=read('app/page.tsx'),loja=read('app/loja/page.tsx'),mais=read('app/mais/page.tsx');
 ok(home.includes('homeToolsOpen &&')&&home.includes('<OperationalAssistant dayDeliveries={deliveriesDoDia}')&&home.includes('<OperationalDemandCard />'),'busca 360 e leitura sob demanda');
 ok(home.includes('<OperationalCommandCenter')&&!home.includes('<ShiftBriefing />')&&!home.includes('Ver análises avançadas (Radar legado)'),'Home prioriza operação e rotas');
-ok(loja.includes('<ShiftBriefing />')&&loja.includes('showOpeningReview')&&loja.includes('Conferência de abertura'),'conferência preservada na Loja');
+ok(loja.includes('<ShiftBriefing/>')&&loja.includes('<details className=')&&loja.includes('!historical&&!isStoreOpen&&scheduledOpenNow')&&loja.includes('Conferência de abertura'),'conferência preservada na Loja');
 ok(read('app/mais/inteligencia/page.tsx').includes('<OperationalRadar />')&&read('app/mais/inteligencia/page.tsx').includes('legacyRadarOpen &&')&&!mais.includes('<OperationalRadar />'),'Radar legado preservado sem montar na Home');
 ok(home.includes('{totalPedidos}')&&home.includes('const totalPedidos = totalEntregas + pickupCount + counterCount + platformCount')&&home.includes('Pedidos por modalidade')&&home.includes('Faturamento do período'),'pedidos comerciais sem ambiguidade com paradas');
 const demand=read('components/home/OperationalDemandCard.tsx');
