@@ -88,3 +88,7 @@ Origem comercial contextual: Site e origens explícitas reconhecidas; ausência/
 ### Acerto registrado — correção de autoridade de leitura
 
 Recibo existente em texto, imagem resumida e detalhada e ficha usa apenas campos financeiros e ajustes gravados. A conferência atual de rotas e pedidos fica distinta e recolhida; snapshots antigos não congelaram detalhes individuais. Campos ausentes não são preenchidos por regras atuais. Sem nova escrita financeira; registro parcial antecipado, saldo posterior e conciliação continuam dependentes de contrato financeiro transacional, sem duplicar o documento diário.
+
+### Compras e estoque — fronteira de revisão e rascunho
+
+Rascunhos de montagem, checklist, contagem, formulário e modo mercado passam a ser segregados por UID confirmado, com remontagem na troca de conta. Chaves legadas sem proprietário permanecem intactas; não são atribuídas automaticamente. Formulário de edição conserva a revisão observada, inclusive ao restaurar rascunho, e bloqueia gravação obsoleta. Fechamento de mercado envia revisão exibida; mudanças de preços/quantidades invalidam a conferência de linha e reaplicam o preço do registro. Nenhuma confirmação física, despesa ou pagamento criado nesta intervenção. Recuperação assistida de rascunhos legados sem UID e idempotência de criação após perda de ACK/reabertura ainda pendentes. Cotejo ST01–ST04 pendente. Testes adicionados, sem certificação cumulativa ainda.

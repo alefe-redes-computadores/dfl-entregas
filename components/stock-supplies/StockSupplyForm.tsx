@@ -34,6 +34,7 @@ import { PurchaseDateTimePicker } from './PurchaseDateTimePicker';
 import { StockSupplierPicker } from './StockSupplierPicker';
 import { StockProductPicker } from './StockProductPicker';
 import { useAppStore } from '@/store/useAppStore';
+import { purchaseDraftAccountKey,purchaseRevisionMatches } from '@/lib/operation/purchase-draft-authority';
 import { buildStockRecommendations, buildStockRecommendation } from '@/lib/stock-intelligence';
 import { supplierPriceKey, supplierPurchaseInsights } from '@/lib/stock-supplier-insights';
 import { stockProductValue } from '@/lib/stock';
@@ -70,6 +71,7 @@ type ItemErrors = {
 };
 
 type PersistedFormDraft = {
+  baseRevision?:string|null;
   occurredAt: string;
   status: StockSupplyStatus;
   supplierId: string;
@@ -124,17 +126,19 @@ const fieldClass = (invalid = false) =>
       : 'border-zinc-800 focus:border-amber-500'
   }`;
 
-export function StockSupplyForm({
+type StockSupplyFormProps={initial?:StockSupply;busy?:boolean;submitLabel:string;onSubmit:(value:StockSupplyFormValue,expectedRevision?:string|null)=>Promise<void>};
+export function StockSupplyForm(props:StockSupplyFormProps){
+  const uid=useAppStore(s=>s.user?.uid);
+  if(!uid)return null;
+  return <AccountStockSupplyForm key={purchaseDraftAccountKey(props.initial?.id||'new',uid)} {...props} uid={uid}/>;
+}
+function AccountStockSupplyForm({
+  uid,
   initial,
   busy,
   submitLabel,
   onSubmit,
-}: {
-  initial?: StockSupply;
-  busy?: boolean;
-  submitLabel: string;
-  onSubmit: (value: StockSupplyFormValue) => Promise<void>;
-}) {
+}: StockSupplyFormProps&{uid:string}) {
   const stockProducts = useAppStore((state) => state.stockProducts);
   const motoboys=useAppStore(s=>s.motoboys);
   const freightDrivers=useMemo(()=>motoboys.filter(m=>m.active&&m.settlement_required!==false),[motoboys]);
@@ -226,7 +230,9 @@ export function StockSupplyForm({
   }, [dirty, submitting]);
   const [slowPurchaseConfirmation, setSlowPurchaseConfirmation] = useState(false);
   const purchaseConfirmationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const draftKey = stockSupplyDraftKey(initial?.id);
+  const draftKey = purchaseDraftAccountKey(stockSupplyDraftKey(initial?.id),uid);
+  const [baseRevision,setBaseRevision]=useState<string|null>(()=>initial?.updated_at??null);
+  const revisionConflict=Boolean(initial&&!purchaseRevisionMatches(baseRevision,initial.updated_at));
 
   const manualQuantityIds=useRef(new Set<string>(initial?.items?.map(item=>item.id)||[]));
   const [items, setItems] = useState<Draft[]>(
@@ -255,6 +261,7 @@ export function StockSupplyForm({
   const assignedProductIds = useMemo(() => new Set(items.map((item) => item.stock_product_id).filter(Boolean)), [items]);
 
   const formDraft = useMemo<PersistedFormDraft>(() => ({
+    baseRevision,
     occurredAt,
     status,
     supplierId,
@@ -268,7 +275,7 @@ export function StockSupplyForm({
     payment,
     observation,
     items,
-  }), [occurredAt, status, supplierId, supplierText, purchaserName, purchaserId, transport, freightKind, freightMotoboyId, otherCosts, payment, observation, items]);
+  }), [baseRevision, occurredAt, status, supplierId, supplierText, purchaserName, purchaserId, transport, freightKind, freightMotoboyId, otherCosts, payment, observation, items]);
 
   const currentFormDraftRef = useRef(formDraft);
   currentFormDraftRef.current = formDraft;
@@ -278,7 +285,7 @@ export function StockSupplyForm({
 
   useEffect(() => {
     const flush = () => {
-      if (!isDirtyRef.current || remotePurchaseSavedRef.current) return;
+      if (!isDirtyRef.current || remotePurchaseSavedRef.current || useAppStore.getState().user?.uid!==uid) return;
       try { writeStockSupplyDraft(draftKey, currentFormDraftRef.current); }
       catch { /* a edicao em memoria nao deve ser interrompida */ }
     };
@@ -297,11 +304,9 @@ export function StockSupplyForm({
     if (typeof window === 'undefined') return;
     const saved = readStockSupplyDraft<PersistedFormDraft>(draftKey);
     if (!saved) return;
-    if (initial?.updated_at && Date.parse(saved.savedAt) <= Date.parse(initial.updated_at)) {
-      try { removeStockSupplyDraft(draftKey); } catch { /* sem storage, formulário permanece disponível */ }
-      return;
-    }
     const value = saved.value;
+    // Restore even a stale draft for review, never treat its savedAt as a server revision.
+    if(initial)setBaseRevision(value?.baseRevision??null);
     if (!value?.items?.length) return;
     setOccurredAt(value.occurredAt);
     setStatus(value.status);
@@ -325,8 +330,9 @@ export function StockSupplyForm({
   }, [draftKey]);
 
   useEffect(() => {
-    if ((!dirty && !submitting && !busy) || typeof window === 'undefined') return;
+    if ((!dirty && !submitting && !busy) || typeof window === 'undefined' || remotePurchaseSavedRef.current) return;
     const timer = window.setTimeout(() => {
+      if(remotePurchaseSavedRef.current||useAppStore.getState().user?.uid!==uid)return;
       try { writeStockSupplyDraft(draftKey, formDraft); setDraftStorageFailed(false); }
       catch { setDraftStorageFailed(true); /* edição continua em memória */ }
     }, 600);
@@ -658,6 +664,7 @@ export function StockSupplyForm({
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (busy || submitInFlight.current) return;
+    if(useAppStore.getState().user?.uid!==uid||revisionConflict){toast.error('A compra ou a conta mudou. Preserve o rascunho e reabra a ficha antes de salvar.');return;}
     setAttempted(true);
 
     if (!occurredAt) {
@@ -708,7 +715,7 @@ export function StockSupplyForm({
         status === 'conferido'
           ? initial?.checked_at || now
           : undefined,
-    });
+    },initial?baseRevision:undefined);
       remotePurchaseSavedRef.current = true;
       try { removeStockSupplyDraft(draftKey); } catch { /* gravacao remota ja foi confirmada */ }
       allowLeaveRef.current = true;
@@ -727,6 +734,7 @@ export function StockSupplyForm({
 
   return (
     <form data-dfl-unsaved-form={dirty || submitting ? 'true' : undefined} onChangeCapture={() => setDirty(true)} onClickCapture={(event) => { const target = event.target as HTMLElement; if (target.closest('button') && !target.closest('button[type="submit"]')) setDirty(true); }} onSubmit={submit} className="flex flex-col gap-3.5 pb-10" noValidate>
+      {revisionConflict&&<p role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">A compra mudou desde a abertura deste rascunho. Os campos foram preservados, mas o salvamento está bloqueado. Revise a ficha atual antes de descartar o rascunho.</p>}
       {draftStorageFailed && <p role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs font-semibold text-amber-200">Rascunho não salvo neste aparelho. Libere espaço antes de sair ou finalize a compra com internet.</p>}
       <section className="rounded-[20px] border border-amber-500/20 bg-amber-500/[.05] p-3">
         <div className="flex items-center gap-3">

@@ -5,6 +5,7 @@ import { Check, Download, Save, Search, ShoppingCart, TrendingDown, TrendingUp, 
 import { toast } from '@/lib/operational-toast';
 import type { StockSupply, StockSupplyItem } from '@/types';
 import { useAppStore } from '@/store/useAppStore';
+import { purchaseDraftAccountKey } from '@/lib/operation/purchase-draft-authority';
 import { indexShoppingPriceHistory, shoppingPriceSignal } from '@/lib/stock-shopping';
 import { formatBRLCents, moneyToNumber, numberToBRLInput } from '@/lib/money-input';
 import { downloadShoppingListPdf } from '@/lib/shopping-list-pdf';
@@ -13,7 +14,7 @@ import { buildStockCheckoutPreview } from '@/lib/stock-checkout-preview';
 import { reconcileShoppingDraft, shoppingSupplySignature, type ShoppingSessionDraft } from '@/lib/stock-shopping-session-state';
 
 type Draft = ShoppingSessionDraft;
-const storageKey = (id: string) => `dfl-shopping-session:${id}`;
+const storageKey = (id: string,uid:string) => purchaseDraftAccountKey(`dfl-shopping-session:${id}`,uid);
 const currency = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const normalized = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
 
@@ -33,10 +34,10 @@ function emptyDraft(items: StockSupplyItem[]): Draft {
     Object.fromEntries(items.map(item => [item.id, numberToBRLInput(defaultUnitPrice(item))])));
 }
 
-function readDraft(id: string, items: StockSupplyItem[]): Draft {
+function readDraft(id: string, items: StockSupplyItem[],uid:string): Draft {
   const base = emptyDraft(items);
   try {
-    const stored = JSON.parse(window.localStorage.getItem(storageKey(id)) || 'null') as unknown;
+    const stored = JSON.parse(window.localStorage.getItem(storageKey(id,uid)) || 'null') as unknown;
     if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return base;
     const raw = stored as { checked?: unknown; prices?: unknown; signatures?: unknown };
     const safeRecord = (value: unknown): Record<string, unknown> =>
@@ -54,11 +55,13 @@ function readDraft(id: string, items: StockSupplyItem[]): Draft {
   } catch { return base; }
 }
 
-export function ShoppingSession({ supply, onFinish, busy }: {
-  supply: StockSupply;
-  onFinish: (items: StockSupplyItem[]) => Promise<void>;
-  busy: boolean;
-}) {
+type ShoppingSessionProps={supply:StockSupply;onFinish:(items:StockSupplyItem[],expectedRevision:string|null)=>Promise<void>;busy:boolean};
+export function ShoppingSession(props:ShoppingSessionProps){
+  const uid=useAppStore(s=>s.user?.uid);
+  if(!uid)return null;
+  return <AccountShoppingSession key={purchaseDraftAccountKey(props.supply.id,uid)} {...props} uid={uid}/>;
+}
+function AccountShoppingSession({supply,onFinish,busy,uid}:ShoppingSessionProps&{uid:string}) {
   const products = useAppStore(state => state.stockProducts);
   const supplies = useAppStore(state => state.stockSupplies);
   // O primeiro render deve ser igual no servidor e no Android, antes de ler localStorage.
@@ -79,7 +82,7 @@ export function ShoppingSession({ supply, onFinish, busy }: {
   const completedSessionRef = useRef<string | null>(null);
 
   const supplySignature = useMemo(() => shoppingSupplySignature(supply.items), [supply.items]);
-  const hydrationKey = `${supply.id}:${supplySignature}`;
+  const hydrationKey = JSON.stringify([supply.id,supply.updated_at??null,supplySignature]);
 
   useEffect(() => {
     const sameSupply = activeSupplyIdRef.current === supply.id;
@@ -92,7 +95,7 @@ export function ShoppingSession({ supply, onFinish, busy }: {
     // conferir novamente apenas as linhas fisicamente modificadas.
     setDraft(previous => sameSupply
       ? reconcileShoppingDraft(supply.items, previous, emptyDraft(supply.items).prices)
-      : readDraft(supply.id, supply.items));
+      : readDraft(supply.id, supply.items,uid));
     setHydratedKey(hydrationKey);
     // A assinatura é o contrato das linhas, não a identidade do array React.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -103,8 +106,8 @@ export function ShoppingSession({ supply, onFinish, busy }: {
     // Debounce de escrita síncrona no Android; o flush em pagehide assegura
     // o progresso quando a tela for fechada logo após uma alteração.
     const persist = () => {
-      if (completedSessionRef.current === supply.id) return;
-      try { window.localStorage.setItem(storageKey(supply.id), JSON.stringify(draftSnapshotRef.current)); setLocalDraftSaved(true); }
+      if (completedSessionRef.current === supply.id || useAppStore.getState().user?.uid!==uid) return;
+      try { window.localStorage.setItem(storageKey(supply.id,uid), JSON.stringify(draftSnapshotRef.current)); setLocalDraftSaved(true); }
       catch { setLocalDraftSaved(false); }
     };
     saveDraftRef.current = persist;
@@ -152,7 +155,7 @@ export function ShoppingSession({ supply, onFinish, busy }: {
   const locked = busy || finishing || hydratedKey !== hydrationKey;
 
   const finish = async () => {
-    if (locked || finishInFlight.current) return;
+    if (locked || finishInFlight.current || useAppStore.getState().user?.uid!==uid) return;
     if (!items.length) return void toast.error('A compra está sem produtos.');
     if (count !== items.length) return void toast.error('Ainda existem itens pendentes.');
     if (missingPrices) return void toast.error('Informe o preço dos itens marcados.', {
@@ -161,9 +164,9 @@ export function ShoppingSession({ supply, onFinish, busy }: {
     finishInFlight.current = true;
     setFinishing(true);
     try {
-      await onFinish(items);
+      await onFinish(items,supply.updated_at??null);
       completedSessionRef.current = supply.id;
-      try { window.localStorage.removeItem(storageKey(supply.id)); } catch { /* sucesso remoto preservado */ }
+      try { window.localStorage.removeItem(storageKey(supply.id,uid)); } catch { /* sucesso remoto preservado */ }
     } catch (error) {
       toast.error('Não foi possível finalizar. A conferência foi preservada.', {
         description: error instanceof Error ? error.message : 'Confira a conexão e tente novamente.',

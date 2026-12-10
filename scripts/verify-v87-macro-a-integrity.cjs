@@ -34,6 +34,6 @@ ok(time.includes('routeOperationalDateKey')&&store.includes('operational_date: r
 ok(analytics.includes('route.operational_date?route.operational_date===date'),'analytics prioriza competência persistida');
 ok(page.includes('Rascunho antigo sincronizado')&&page.includes('localStorage.removeItem(draftKey)'),'rascunho local antigo possui reconciliação segura');
 ok(page.includes('closeMotoboySettlement')&&page.includes('sharedAdjustments.map(item=>item.id)'),'tela fecha com IDs compartilhados');
-ok(!page.includes('Excluir lançamento')&&page.includes('Fechado e protegido'),'ação destrutiva saiu do caminho principal');
+ok(!page.includes('Excluir lançamento')&&page.includes('Registro protegido')&&page.includes('recordedSettlementRows(existing,true)'),'ação destrutiva saiu do caminho principal');
 ok(!store.includes("collection(db, 'motoboy_settlement_claims')"),'coleção experimental permanece ausente');
 console.log('\nV87 MACROCIRURGIA A: CONTRATOS OK');

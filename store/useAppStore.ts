@@ -124,6 +124,7 @@ async function commitPurchaseFreight(next:StockSupply,previous:StockSupply|undef
     if(remote&&remote.updated_at!==previous?.updated_at)throw Error('Compra alterada em outro aparelho. Atualize a tela.');
     if(remote?.stock_integrated_at)throw Error('Compra já integrada ao estoque.');
     const candidate={...remote,...next,freight_posted_at:remote?.freight_posted_at,freight_posting_id:remote?.freight_posting_id,freight_operational_date:remote?.freight_operational_date};
+    if(!actor?.uid||!syncOwnerStillCurrent(actor.uid,useAppStore.getState().user?.uid))throw Error('A conta mudou. Reabra a compra.');
     if(remote)assertPostedFreightUnchanged(remote,candidate);
     if(remote?.freight_posted_at){transaction.set(supplyRef,sanitizeForFirebase(candidate));return {supply:candidate} as ReturnType<typeof planPurchaseFreight>;}
     const previousDriverId=remote?.freight_kind==='motoboy'?remote.freight_motoboy_id:undefined;
@@ -147,6 +148,7 @@ async function commitPurchaseFreight(next:StockSupply,previous:StockSupply|undef
       if(closed.exists())throw Error('O acerto da coleta já foi fechado. Não é possível lançar novo frete.');
       nextDriver.pending[date]=[...new Set([...(nextDriver.pending[date]||[]),reservationId])];
     }
+    if(!actor?.uid||!syncOwnerStillCurrent(actor.uid,useAppStore.getState().user?.uid))throw Error('A conta mudou. Reabra a compra.');
     if(plan.adjustment){
       const adjustmentRef=doc(db,'motoboy_adjustments',plan.adjustment.id);
       const existing=await transaction.get(adjustmentRef);
@@ -433,7 +435,7 @@ interface AppState {
   updateFueling: (id: string, updatedData: Partial<Fueling>) => Promise<void>;
   deleteFueling: (id: string) => Promise<void>;
   addStockSupply: (supply: StockSupply) => Promise<void>;
-  updateStockSupply: (id: string, updatedData: Partial<StockSupply>) => Promise<void>;
+  updateStockSupply: (id: string, updatedData: Partial<StockSupply>, expectedUpdatedAt?:string|null) => Promise<void>;
   deleteStockSupply: (id: string) => Promise<void>;
   reviseStockCollection:(id:string,input:{expectedUpdatedAt:string;amount:number;paymentState:'unknown'|'paid'|'pay_on_pickup';paymentAmount:number;reason:string;remove?:boolean})=>Promise<void>;
   addStockSupplier: (supplier: StockSupplier) => Promise<void>;
@@ -1576,7 +1578,9 @@ export const useAppStore = create<AppState>()(
         }
       },
 
-      updateStockSupply: async (id, updatedData) => {
+      updateStockSupply: async (id, updatedData, expectedUpdatedAt) => {
+        const actorUid=get().user?.uid;
+        if(!actorUid)throw Error('Entre na conta antes de atualizar a compra.');
         const r227SupplyStartedAt = Date.now();
         const current = get().stockSupplies.find((item) => item.id === id);
 
@@ -1584,6 +1588,7 @@ export const useAppStore = create<AppState>()(
           throw new Error('Compra não encontrada.');
         }
 
+        assertEntityRevision(current,expectedUpdatedAt);
         if (current.stock_integrated_at) {
           throw new Error(
             'Compra já integrada ao estoque. Estorne a integração antes de alterar itens ou valores.',
@@ -1601,20 +1606,21 @@ export const useAppStore = create<AppState>()(
 
         const next: Partial<StockSupply> = {
           ...updatedData,
-          updated_at: new Date().toISOString(),
+          updated_at: nextEntityRevision(current.updated_at??null),
         };
 
         if(structuredFreight(current)||structuredFreight({...current,...next})||current.freight_posted_at){
           const receipt=beginOperationalWrite('purchase',get().user?.uid);
           const user=get().user;
           const operation=commitPurchaseFreight({...current,...next},current,{uid:user?.uid,name:user?.displayName||undefined}).then(plan=>{
+            if(!syncOwnerStillCurrent(actorUid,get().user?.uid))return;
             set(state=>({stockSupplies:state.stockSupplies.map(x=>x.id===id?plan.supply:x),
               motoboyAdjustments:plan.adjustment?[plan.adjustment,...state.motoboyAdjustments.filter(x=>x.id!==plan.adjustment!.id)]:state.motoboyAdjustments,
               operationalExpenses:plan.expense?[plan.expense,...state.operationalExpenses.filter(x=>x.id!==plan.expense!.id)]:state.operationalExpenses}));
             if(plan.supply.status==='recebido'&&current.status!=='recebido')void scheduleStockSupplyCheckReminder(id,plan.supply.supplier,plan.supply.items.length,get().storeSettings.notificationPreferences);
           });
-          try{await trackStockSupplyWrite(id,operation);finishOperationalWrite(get().user?.uid,receipt,'confirmed');recordActionLatency('purchase_update',Date.now()-r227SupplyStartedAt,'confirmed');}
-          catch(error){finishOperationalWrite(get().user?.uid,receipt,'failed');recordActionLatency('purchase_update',Date.now()-r227SupplyStartedAt,'failed');throw error;}
+          try{await trackStockSupplyWrite(id,operation);finishOperationalWrite(actorUid,receipt,'confirmed');recordActionLatency('purchase_update',Date.now()-r227SupplyStartedAt,'confirmed');}
+          catch(error){finishOperationalWrite(actorUid,receipt,'failed');recordActionLatency('purchase_update',Date.now()-r227SupplyStartedAt,'failed');throw error;}
           return;
         }
         set((state) => ({
@@ -1630,9 +1636,11 @@ export const useAppStore = create<AppState>()(
           if(!snapshot.exists())throw Error('Compra não encontrada.');
           const remote=snapshot.data() as StockSupply;
           if(structuredFreight(remote)||remote.freight_posted_at||remote.stock_integrated_at||remote.updated_at!==current.updated_at)throw Error('Compra alterada em outro aparelho. Atualize a tela.');
+          if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra a compra.');
           transaction.update(ref,sanitizeForFirebase(next));
         })
           .then(() => {
+            if(!syncOwnerStillCurrent(actorUid,get().user?.uid))return;
             if (
               updatedData.status === 'recebido' &&
               current.status !== 'recebido'
@@ -1650,9 +1658,9 @@ export const useAppStore = create<AppState>()(
           .catch((error) => {
             // Rollback localizado: não desfaz outra compra que tenha sido
             // modificada enquanto esta gravação estava em andamento.
-            set((state) => ({
+            if(syncOwnerStillCurrent(actorUid,get().user?.uid))set((state) => ({
               stockSupplies: state.stockSupplies.map((item) =>
-                item.id === id ? current : item,
+                item.id === id && item.updated_at===next.updated_at ? current : item,
               ),
             }));
             throw error;
@@ -1661,10 +1669,10 @@ export const useAppStore = create<AppState>()(
         try {
           await trackStockSupplyWrite(id, operation);
           recordActionLatency('purchase_update', Date.now() - r227SupplyStartedAt, 'confirmed');
-          finishOperationalWrite(get().user?.uid, r230PurchaseEditReceipt, 'confirmed');
+          finishOperationalWrite(actorUid, r230PurchaseEditReceipt, 'confirmed');
         } catch (error) {
           recordActionLatency('purchase_update', Date.now() - r227SupplyStartedAt, 'failed');
-          finishOperationalWrite(get().user?.uid, r230PurchaseEditReceipt, 'failed');
+          finishOperationalWrite(actorUid, r230PurchaseEditReceipt, 'failed');
           throw error;
         }
       },

@@ -80,8 +80,10 @@ function Content() {
     );
   }
 
-  const save = async (value: StockSupplyFormValue) => {
+  const save = async (value: StockSupplyFormValue,expectedRevision?:string|null) => {
     if (busy) throw new Error('Compra já está sendo salva.');
+    if(expectedRevision===undefined)throw Error('Reabra a ficha antes de salvar.');
+    const uid=useAppStore.getState().user?.uid;
 
     setBusy(true);
 
@@ -89,14 +91,16 @@ function Content() {
       const operation = updateStockSupply(
         supply.id,
         value,
+        expectedRevision,
       );
 
       toast.loading(
-        'Alterações aplicadas. Sincronizando...',
+        'Salvando alterações. Aguardando confirmação...',
         { id: 'purchase-save' },
       );
 
       await operation;
+      if(useAppStore.getState().user?.uid!==uid)return;
       void feedbackSuccess();
 
       router.replace(

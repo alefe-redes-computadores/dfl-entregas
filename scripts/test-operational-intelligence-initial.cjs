@@ -149,3 +149,18 @@ assert(recordedSettlementRows(modernReceipt,true).some(r=>r.label==='Diferença 
 assert(recordedSettlementRows(modernReceipt,true).some(r=>r.label==='Saldo da loja transportado'&&r.value.includes('12,00')));
 assert(recordedSettlementText(modernReceipt,'Outro nome','2026-12-10').includes('Entregador sintético'));
 assert(!recordedSettlementText(legacyReceipt,'Outro nome','2026-12-10').includes('Líquido registrado'));
+
+const {purchaseDraftAccountKey,purchaseRevisionMatches}=load('lib/operation/purchase-draft-authority.ts');
+assert.notEqual(purchaseDraftAccountKey('purchase','account-A'),purchaseDraftAccountKey('purchase','account-B'));
+assert.notEqual(purchaseDraftAccountKey('purchase','account-A'),'purchase');
+assert.throws(()=>purchaseDraftAccountKey('purchase',''),/conta/);
+assert.equal(purchaseRevisionMatches('rev1','rev2'),false);
+assert.equal(purchaseRevisionMatches(null,undefined),true);
+const shopState=load('lib/stock-shopping-session-state.ts');
+const shoppingItem={id:'item-a',name:'Produto',unit:'un',quantity:2,purchase_quantity:2,purchase_unit_price:5,total_price:10};
+const oldDraft={checked:{'item-a':true},prices:{'item-a':'R$ 5,00'},signatures:{'item-a':shopState.shoppingItemSignature(shoppingItem)}};
+assert.equal(shopState.reconcileShoppingDraft([shoppingItem],oldDraft,{}).checked['item-a'],true);
+const changedPrice=shopState.reconcileShoppingDraft([{...shoppingItem,purchase_unit_price:6,total_price:12}],oldDraft,{'item-a':'R$ 6,00'});
+assert.equal(changedPrice.checked['item-a'],false);
+assert.equal(changedPrice.prices['item-a'],'R$ 6,00');
+assert.equal(shopState.reconcileShoppingDraft([shoppingItem],{...oldDraft,signatures:{}},{}).checked['item-a'],false);

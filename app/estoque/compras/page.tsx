@@ -35,6 +35,7 @@ import { claimSubmission, releaseSubmission } from '@/lib/operation/submissionGa
 
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useAppStore } from '@/store/useAppStore';
+import { purchaseDraftAccountKey } from '@/lib/operation/purchase-draft-authority';
 import { stockLevel } from '@/lib/stock';
 import { rankStockProducts } from '@/lib/stock-search';
 import { stockOperationLabel, stockOperationPriority, stockOperationRank, stockOperationTiming } from '@/lib/stock-operation';
@@ -47,14 +48,14 @@ import {
   commercialPurchasePlan,
 } from '@/lib/stock-shopping';
 import { humanPurchasePlan } from '@/lib/stock-commercial-display-v2';
-import { buildStockMarketRows, readStockMarketChecks, serializeStockMarketChecks, STOCK_MARKET_CHECKLIST_KEY, stockMarketChecked, stockMarketText } from '@/lib/stock-market-list';
+import { buildStockMarketRows, readStockMarketChecks, serializeStockMarketChecks, STOCK_MARKET_CHECKLIST_KEY as MARKET_CHECKLIST_BASE, stockMarketChecked, stockMarketText } from '@/lib/stock-market-list';
 import { exportStockMarketPdf } from '@/lib/stock-market-pdf';
 import { StockPurchaseIntelligencePanel } from '@/components/stock/StockPurchaseIntelligencePanel';
 import { StockPurchaseCoveragePanel } from '@/components/stock/StockPurchaseCoveragePanel';
 import { ContextualAssistantCard } from '@/components/assistant/ContextualAssistantCard';
 import { purchaseContextSignals } from '@/lib/operation/contextual-signals';
 import { invalidStockPurchaseSelections, validateStockPurchaseQuantity } from '@/lib/stock-purchase-draft';
-import { compactStockPurchaseDraft, parseStockPurchaseDraft, STOCK_PURCHASE_DRAFT_KEY } from '@/lib/stock-purchase-session';
+import { compactStockPurchaseDraft, parseStockPurchaseDraft, STOCK_PURCHASE_DRAFT_KEY as PURCHASE_DRAFT_BASE } from '@/lib/stock-purchase-session';
 import { guardedStockRecommendation } from '@/lib/stock-recommendation-guard';
 import { stockBuyReview } from '@/lib/operation/stock-buy-review';
 import { formatCommercialPlan, isDiscretePurchaseUnit,
@@ -82,7 +83,14 @@ const prioritySort = (
   );
 };
 
-export default function ShoppingList() {
+export default function ShoppingList(){
+  const uid=useAppStore(s=>s.user?.uid);
+  if(!uid)return null;
+  return <AccountShoppingList key={uid} uid={uid}/>;
+}
+function AccountShoppingList({uid}:{uid:string}) {
+  const STOCK_PURCHASE_DRAFT_KEY=purchaseDraftAccountKey(PURCHASE_DRAFT_BASE,uid);
+  const STOCK_MARKET_CHECKLIST_KEY=purchaseDraftAccountKey(MARKET_CHECKLIST_BASE,uid);
   const router = useRouter();
 
   const allProducts = useAppStore((state) => state.stockProducts);
@@ -246,7 +254,7 @@ export default function ShoppingList() {
   const purchaseCompletedRef = useRef(false);
   const [draftStorageFailed, setDraftStorageFailed] = useState(false);
   const persistPurchaseDraft = useCallback((showError: boolean) => {
-    if (!draftRestored.current || purchaseCompletedRef.current) return;
+    if (!draftRestored.current || purchaseCompletedRef.current || useAppStore.getState().user?.uid!==uid) return;
     const snapshot = purchaseDraftSnapshotRef.current;
     try {
       if (!Object.values(snapshot.selected).some(Boolean)) {
@@ -265,12 +273,13 @@ export default function ShoppingList() {
       // Quota cheia / armazenamento desabilitado: nunca alegar rascunho salvo.
       if (showError) setDraftStorageFailed(true);
     }
-  }, []);
+  }, [STOCK_PURCHASE_DRAFT_KEY,uid]);
 
   useEffect(() => {
     if (draftRestored.current || !products.length) return;
     draftRestored.current = true;
-    const stored = parseStockPurchaseDraft(localStorage.getItem(STOCK_PURCHASE_DRAFT_KEY));
+    let stored:ReturnType<typeof parseStockPurchaseDraft>;
+    try{stored=parseStockPurchaseDraft(localStorage.getItem(STOCK_PURCHASE_DRAFT_KEY));}catch{setDraftStorageFailed(true);return;}
     if (!stored) return;
     const restored = compactStockPurchaseDraft(stored, new Set(products.map((item) => item.id)));
     if (!Object.keys(restored.selected).length) return;
@@ -392,6 +401,7 @@ export default function ShoppingList() {
   useEffect(() => {
     if (!marketReady || busy) return;
     const timer = window.setTimeout(() => {
+      if(purchaseCompletedRef.current||useAppStore.getState().user?.uid!==uid)return;
       try { window.localStorage.setItem(STOCK_MARKET_CHECKLIST_KEY, serializeStockMarketChecks(marketPreview.rows, marketChecked)); }
       catch { setMarketStorageWarning(true); }
     }, 250);
@@ -461,7 +471,7 @@ export default function ShoppingList() {
   // R98: salvar imediatamente quando o Android coloca a compra em segundo plano.
   useEffect(() => {
     const saveNow = () => {
-      if (purchaseCommitted.current) return;
+      if (purchaseCommitted.current || !draftRestored.current || useAppStore.getState().user?.uid!==uid) return;
       try {
         if (!Object.values(selected).some(Boolean)) return;
         localStorage.setItem(STOCK_PURCHASE_DRAFT_KEY, JSON.stringify({
@@ -502,6 +512,7 @@ export default function ShoppingList() {
 
   const create = async () => {
     if (busy || purchaseSubmitLock.current) return;
+    if(useAppStore.getState().user?.uid!==uid)return;
     if (invalidSelected.length) {
       toast.error(`Revise a quantidade de ${invalidSelected[0].name}. Nenhum item será omitido silenciosamente.`);
       return;
@@ -574,6 +585,7 @@ export default function ShoppingList() {
       try { localStorage.removeItem(STOCK_MARKET_CHECKLIST_KEY); } catch { /* Compra já salva: cache opcional. */ }
 
       purchaseCommitted.current = true;
+      if(useAppStore.getState().user?.uid!==uid)return;
       toast.success('Compra montada.');
 
       router.replace(

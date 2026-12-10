@@ -7,37 +7,45 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { TeamMemberPicker } from '@/components/team/TeamMemberPicker';
 import { PremiumChoicePicker } from '@/components/ui/PremiumChoicePicker';
 import { useAppStore } from '@/store/useAppStore';
+import { purchaseDraftAccountKey } from '@/lib/operation/purchase-draft-authority';
 import { stockProductCategory, stockCategoryOrder } from '@/lib/stock-categories';
 import { formatStockQuantity, normalizeStockQuantityInput } from '@/lib/stock-quantity';
 import { reviewStockCountDraft, stockCountDraftState } from '@/lib/operation/stockCountDraft';
 import { filterStockCountProducts, purchasedStockIdsToday, type QuickStockFilter } from '@/lib/operation/stock-count-navigation';
 import type { TeamMember } from '@/types';
 
-const SESSION = 'dfl-stock-count-session-v2';
+const SESSION_BASE = 'dfl-stock-count-session-v2';
 const zone = 'America/Sao_Paulo';
 const dayKey = (value:string) => {
   const parsed = new Date(value);
   return Number.isFinite(parsed.getTime()) ? new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(parsed) : '';
 };
 type CountSession = { values?:Record<string,string>; baseline?:Record<string,number>; reviewed?:Record<string,boolean>; category?:string; quickFilter?:QuickStockFilter; onlyPending?:boolean };
-const readSession = ():CountSession => {
+const readSession = (SESSION:string):CountSession => {
   if (typeof window === 'undefined') return {};
   try { const saved = JSON.parse(sessionStorage.getItem(SESSION)||'{}'); return saved && typeof saved === 'object' ? saved : {}; } catch { return {}; }
 };
 
-export default function CountPage() {
+export default function CountPage(){
+  const uid=useAppStore(s=>s.user?.uid);
+  if(!uid)return null;
+  return <AccountCountPage key={uid} uid={uid}/>;
+}
+function AccountCountPage({uid}:{uid:string}) {
+  const SESSION=purchaseDraftAccountKey(SESSION_BASE,uid);
+  const completed=useRef(false);
   const router=useRouter();
   const stockProducts=useAppStore(s=>s.stockProducts);
   const supplies=useAppStore(s=>s.stockSupplies);
   const count=useAppStore(s=>s.countStockProducts);
   const products=useMemo(()=>stockProducts.filter(p=>p.active).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')),[stockProducts]);
-  const [values,setValues]=useState<Record<string,string>>(()=>readSession().values||{});
-  const [baseline,setBaseline]=useState<Record<string,number>>(()=>readSession().baseline||{});
-  const [reviewed,setReviewed]=useState<Record<string,boolean>>(()=>readSession().reviewed||{});
-  const [category,setCategory]=useState(()=>readSession().category||'todas');
-  const [quickFilter,setQuickFilter]=useState<QuickStockFilter>(()=>readSession().quickFilter||'todos');
-  const [onlyPending,setOnlyPending]=useState(()=>Boolean(readSession().onlyPending));
-  const [query,setQuery]=useState(()=>typeof window==='undefined'?'':sessionStorage.getItem(`${SESSION}:query`)||'');
+  const [values,setValues]=useState<Record<string,string>>(()=>readSession(SESSION).values||{});
+  const [baseline,setBaseline]=useState<Record<string,number>>(()=>readSession(SESSION).baseline||{});
+  const [reviewed,setReviewed]=useState<Record<string,boolean>>(()=>readSession(SESSION).reviewed||{});
+  const [category,setCategory]=useState(()=>readSession(SESSION).category||'todas');
+  const [quickFilter,setQuickFilter]=useState<QuickStockFilter>(()=>readSession(SESSION).quickFilter||'todos');
+  const [onlyPending,setOnlyPending]=useState(()=>Boolean(readSession(SESSION).onlyPending));
+  const [query,setQuery]=useState(()=>{try{return typeof window==='undefined'?'':sessionStorage.getItem(`${SESSION}:query`)||'';}catch{return '';}});
   const [member,setMember]=useState<TeamMember>();
   const [busy,setBusy]=useState(false);
   const refs=useRef<Record<string,HTMLInputElement|null>>({});
@@ -47,6 +55,7 @@ export default function CountPage() {
   useEffect(()=>{setValues(v=>({...Object.fromEntries(products.map(p=>[p.id,String(p.current_quantity)])),...v}));},[products]);
   useEffect(()=>{setBaseline(v=>({...Object.fromEntries(products.map(p=>[p.id,p.current_quantity])),...v}));},[products]);
   useEffect(()=>{
+    if(completed.current||useAppStore.getState().user?.uid!==uid)return;
     try {
       // O snapshot original continua explícito; os novos filtros pertencem à mesma sessão.
       const baseSnapshot = JSON.stringify({values,baseline});
@@ -90,7 +99,7 @@ export default function CountPage() {
   };
   const focusNext=(id:string)=>advance(id);
   const save=async()=>{
-    if(savingRef.current)return;
+    if(savingRef.current||useAppStore.getState().user?.uid!==uid)return;
     savingRef.current=true;setBusy(true);
     try{
       const latest=reviewStockCountDraft(products,values,baseline);
@@ -99,7 +108,9 @@ export default function CountPage() {
       if(latest.changed.length){
         await count(latest.changed.map(p=>{const draft=stockCountDraftState(p.current_quantity,values[p.id],baseline[p.id]);return {product_id:p.id,quantity:draft.quantity,expected_quantity:draft.expectedQuantity}}),member?{id:member.id,name:member.name}:undefined);
       }
+      completed.current=true;
       try{sessionStorage.removeItem(SESSION);sessionStorage.removeItem(`${SESSION}:query`);}catch{}
+      if(useAppStore.getState().user?.uid!==uid)return;
       toast.success(latest.changed.length?`${latest.changed.length} saldo(s) confirmado(s) no servidor.`:'Conferência concluída sem movimentações fictícias.');
       router.replace('/estoque');
     }catch(e){toast.error(e instanceof Error?e.message:'Não foi possível salvar a contagem.');}
