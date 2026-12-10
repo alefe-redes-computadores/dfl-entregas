@@ -116,3 +116,18 @@ assert.deepEqual(contextual.ordersForContext([overnight,overnight,pickup,legacy]
 assert.deepEqual(contextual.ordersForContext([overnight,pickup,legacy],idx,'2026-12-11').map(d=>d.id),['order2']);
 assert.equal(contextual.orderMatchesDriver({...overnight,route_id:'rota-aguardando-vinculo'},idx,'m1'),false);
 assert.equal(selectedShiftContext(opening,'2026-12-11','2026-12-11').canManage,false,'current overnight shift may be closed only in its own context');
+
+const {shiftRevision,normalizeShiftRoster}=load('lib/operation/shift-context.ts');
+const emptyShift={isOpen:false};
+const selection={motoboyIds:['m2','m1','m1'],teamMemberIds:['t1'],expectedRevision:shiftRevision(emptyShift)};
+const withTeam=transitionShift(emptyShift,emptyShift,true,'2026-12-10T21:00:00Z','2026-12-10',selection);
+assert.deepEqual(withTeam.settlementShift.roster.motoboyIds,['m1','m2']);
+const editedTeam=transitionShift(withTeam,withTeam,undefined,'2026-12-10T22:00:00Z','2026-12-10',{motoboyIds:['m2'],teamMemberIds:[],expectedRevision:shiftRevision(withTeam)});
+assert.equal(editedTeam.settlementShift.openedAt,withTeam.settlementShift.openedAt);
+assert.deepEqual(editedTeam.settlementShift.rosterHistory[0],withTeam.settlementShift.roster);
+assert.throws(()=>transitionShift(editedTeam,withTeam,undefined,'2026-12-10T22:01:00Z','2026-12-10',{...selection,expectedRevision:shiftRevision(withTeam)}),/mudou/);
+const closedTeam=transitionShift(editedTeam,editedTeam,false,'2026-12-11T03:00:00Z','2026-12-11');
+assert.deepEqual(closedTeam.settlementShiftHistory[withTeam.settlementShift.openedAt].roster,editedTeam.settlementShift.roster);
+assert.throws(()=>transitionShift({isOpen:true},{isOpen:true},undefined,'2026-12-10T22:00:00Z','2026-12-10',{...selection,expectedRevision:shiftRevision({isOpen:true})}),/identificação/);
+assert.throws(()=>normalizeShiftRoster({motoboyIds:['a/b'],teamMemberIds:[]}),/inválida/);
+assert.equal(selectedShiftContext(opening,'2026-12-10','2026-12-10').receipt.roster,undefined,'legacy presence unknown');

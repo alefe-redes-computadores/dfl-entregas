@@ -1,4 +1,4 @@
-import {transitionShift} from '@/lib/operation/shift-context';
+import {transitionShift,normalizeShiftRoster,type ShiftReceipt,type ShiftRosterChange} from '@/lib/operation/shift-context';
 import {findStrongCustomer,activeCustomer,assertActiveCustomerRecord,assertActiveCustomerLinks} from '@/lib/customer-identity-360';
 import {customerIdentityRequest} from '@/lib/integration/client/customerIdentity';
 import { futureRoutePlan } from '@/lib/operation/future-route-planning';
@@ -345,8 +345,8 @@ interface AppState {
   theme: 'dark' | 'light' | 'system';
   storeSettings: {
     isOpen: boolean;
-    settlementShift?: { date: string; openedAt: string; closedAt: string|null };
-    settlementShiftHistory?: Record<string,{date:string;openedAt:string;closedAt:string|null}>;
+    settlementShift?: ShiftReceipt;
+    settlementShiftHistory?: Record<string,ShiftReceipt>;
     openingTime: string; // Legado
     closingTime: string; // Legado
     activeDays: number[]; // Legado
@@ -378,7 +378,7 @@ interface AppState {
   togglePrivacyMode: () => void;
   setRouteAlertsEnabled: (enabled: boolean) => void;
   setTheme: (theme: 'dark' | 'light' | 'system') => void;
-  updateStoreSettings: (settings: Partial<AppState['storeSettings']>) => Promise<void>;
+  updateStoreSettings: (settings: Partial<AppState['storeSettings']>, rosterChange?:ShiftRosterChange) => Promise<void>;
   loginWithGoogle: () => Promise<void>;
   logout: () => Promise<void>;
   initData: () => Promise<void>;
@@ -642,14 +642,16 @@ export const useAppStore = create<AppState>()(
       setRouteAlertsEnabled: (enabled) => set({ routeAlertsEnabled: enabled }),
       setTheme: (theme) => set({ theme }),
 
-      updateStoreSettings: async (settings) => {
+      updateStoreSettings: async (settings,rosterChange) => {
         const uid = get().user?.uid;
         if (!uid) throw Error('Entre na conta antes de alterar a operação.');
+        if(rosterChange&&!isSuperadminUid(uid))throw Error('Apenas o responsável autorizado pode confirmar a equipe.');
+        const roster=rosterChange?{...normalizeShiftRoster(rosterChange),expectedRevision:rosterChange.expectedRevision}:undefined;
         const currentSettings = get().storeSettings;
         // O recibo do expediente pertence exclusivamente à transição confirmada.
         const {isOpen,settlementShift: _ignoredShift,settlementShiftHistory: _ignoredHistory,...patch} = settings;
         const ref = doc(db, 'store', 'store_settings');
-        const hasTransition = typeof isOpen === 'boolean';
+        const hasTransition = typeof isOpen === 'boolean'||Boolean(roster);
         const newSettings = {...currentSettings,...patch};
         if (!hasTransition) set({storeSettings:newSettings});
         try {
@@ -659,12 +661,16 @@ export const useAppStore = create<AppState>()(
               await setDoc(ref,snapshot,{merge:true});
               return;
             }
+            const at = new Date().toISOString();
             const saved = await runTransaction(db, async tx => {
               const remote = await tx.get(ref);
               const previous = remote.data() as Partial<AppState['storeSettings']>|undefined;
-              const at = new Date().toISOString();
+              if(roster){
+                const people=await Promise.all([...roster.motoboyIds.map(id=>doc(db,'motoboys',id)),...roster.teamMemberIds.map(id=>doc(db,'team_members',id))].map(person=>tx.get(person)));
+                if(people.some(person=>!person.exists()||person.data()?.active!==true))throw Error('Um integrante não está mais ativo. Atualize a conferência.');
+              }
               if (!syncOwnerStillCurrent(uid,get().user?.uid)) throw Error('A conta mudou. Reabra a operação.');
-              const transition=transitionShift(previous||{},currentSettings,isOpen!,at,dateKey(new Date(at)));
+              const transition=transitionShift(previous||{},currentSettings,isOpen,at,dateKey(new Date(at)),roster);
               const confirmed = {...snapshot,...transition};
               tx.set(ref,sanitizeForFirebase(confirmed),{merge:true});
               return confirmed;

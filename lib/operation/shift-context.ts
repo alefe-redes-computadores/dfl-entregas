@@ -1,4 +1,7 @@
-export type ShiftReceipt={date:string;openedAt:string;closedAt:string|null};
+export type ShiftRosterSelection={motoboyIds:string[];teamMemberIds:string[]};
+export type ShiftRoster=ShiftRosterSelection&{updatedAt:string};
+export type ShiftRosterChange=ShiftRosterSelection&{expectedRevision:string};
+export type ShiftReceipt={date:string;openedAt:string;closedAt:string|null;roster?:ShiftRoster;rosterHistory?:ShiftRoster[]};
 export type ShiftSettings={isOpen?:boolean;settlementShift?:ShiftReceipt;settlementShiftHistory?:Record<string,ShiftReceipt>};
 const valid=(value:ShiftReceipt|undefined):value is ShiftReceipt=>Boolean(value&&/^\d{4}-\d{2}-\d{2}$/.test(value.date)&&Number.isFinite(Date.parse(value.openedAt))&&(value.closedAt===null||Number.isFinite(Date.parse(value.closedAt))&&Date.parse(value.closedAt)>=Date.parse(value.openedAt)));
 export function selectedShiftContext(settings:ShiftSettings,selectedDate:string,today:string){
@@ -11,14 +14,38 @@ export function selectedShiftContext(settings:ShiftSettings,selectedDate:string,
  if(selectedDate===today&&settings.isOpen===true)return {state:'unknown' as const,receipt:undefined,canManage:!valid(current)||current.closedAt!==null};
  return {state:'unknown' as const,receipt:undefined,canManage:selectedDate===today&&settings.isOpen!==true};
 }
+/** Revision is the identity of the observed transition and roster, not the calendar. */
+export function shiftRevision(settings:ShiftSettings):string {
+ const s=settings.settlementShift;
+ return JSON.stringify([Boolean(settings.isOpen),s?.openedAt??null,s?.closedAt??null,s?.roster?.updatedAt??null]);
+}
+export function normalizeShiftRoster(selection:ShiftRosterSelection):ShiftRosterSelection {
+ const normalize=(ids:string[])=>{
+  if(!Array.isArray(ids)||ids.length>80||ids.some(id=>typeof id!=='string'||!id||id.length>128||id.includes('/')))throw Error('Seleção de equipe inválida.');
+  return [...new Set(ids)].sort();
+ };
+ return {motoboyIds:normalize(selection.motoboyIds),teamMemberIds:normalize(selection.teamMemberIds)};
+}
+function withRoster(shift:ShiftReceipt,change:ShiftRosterSelection,at:string):ShiftReceipt {
+ const next=normalizeShiftRoster(change);
+ if(shift.roster&&JSON.stringify(normalizeShiftRoster(shift.roster))===JSON.stringify(next))return shift;
+ const history=[...(shift.rosterHistory||[]),...(shift.roster?[shift.roster]:[])];
+ if(history.length>80)throw Error('Limite de alterações da equipe neste expediente. Preserve o histórico antes de continuar.');
+ return {...shift,roster:{...next,updatedAt:at},rosterHistory:history};
+}
 /** Real state transition. No inference from hours or routes, no legacy synthetic opening. */
-export function transitionShift(previous:ShiftSettings,expected:ShiftSettings,requested:boolean,at:string,date:string):ShiftSettings{
+export function transitionShift(previous:ShiftSettings,expected:ShiftSettings,requested:boolean|undefined,at:string,date:string,rosterChange?:ShiftRosterChange):ShiftSettings{
+ if(rosterChange&&rosterChange.expectedRevision!==shiftRevision(previous))throw Error('O expediente ou a equipe mudou em outro aparelho. Reabra a conferência.');
+ if(requested===undefined){
+  if(!rosterChange||previous.isOpen!==true||!valid(previous.settlementShift)||previous.settlementShift.closedAt!==null)throw Error('Não há expediente aberto com identificação confirmada.');
+  return {isOpen:true,settlementShift:withRoster(previous.settlementShift,rosterChange,at),...(previous.settlementShiftHistory?{settlementShiftHistory:previous.settlementShiftHistory}:{})};
+ }
  if(previous.isOpen===requested)return {isOpen:requested,...(previous.settlementShift?{settlementShift:previous.settlementShift}:{}),...(previous.settlementShiftHistory?{settlementShiftHistory:previous.settlementShiftHistory}:{})};
  if(Boolean(previous.isOpen)!==Boolean(expected.isOpen)||previous.settlementShift?.openedAt!==expected.settlementShift?.openedAt||previous.settlementShift?.closedAt!==expected.settlementShift?.closedAt)throw Error('O expediente mudou em outro aparelho. Atualize antes de continuar.');
  const history={...previous.settlementShiftHistory};
  let shift=previous.settlementShift;
  if(valid(shift)&&shift.closedAt)history[shift.openedAt]=shift;
- if(requested)shift={date,openedAt:at,closedAt:null};
+ if(requested){shift={date,openedAt:at,closedAt:null};if(rosterChange)shift=withRoster(shift,rosterChange,at);}
  else if(valid(shift)&&shift.closedAt===null){shift={...shift,closedAt:at};if(!valid(shift))throw Error('Horário do aparelho incompatível com a abertura. Confira o relógio.');history[shift.openedAt]=shift;}
  if(Object.keys(history).length>3000)throw Error('O histórico do expediente precisa ser arquivado antes de continuar.');
  return {isOpen:requested,...(shift?{settlementShift:shift}:{}),settlementShiftHistory:history};

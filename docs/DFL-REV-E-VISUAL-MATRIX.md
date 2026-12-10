@@ -50,7 +50,7 @@ Fonte soberana: DFL-ENTREGAS-CADERNO-VISUAL-ORIGINAL-REV-E.pdf (61 páginas), ZI
 | RT03/F | 57 | Checklist interativo | components/routes/RouteDepartureChecklist.tsx | parcial: início condicionado; corrida de associação externa pendente | Não certificada |
 | RT04/F | 58 | Rota em andamento | app/rotas/details/page.tsx | parcial: início confirmado; composição visual pendente | Não certificada |
 | RT05/F | 59 | Fechamento | components/RouteOperations.tsx | parcial: fechamento da rota separado do expediente | Não certificada |
-| EX01 | 60 | Equipe na abertura | components/home/ShiftBriefing.tsx | parcial: cadastro e políticas; seleção e abertura completa pendentes | Não certificada |
+| EX01 | 60 | Equipe na abertura | components/home/ShiftBriefing.tsx | parcial: seleção/alteração confirmada de equipe no recibo, histórico e revisão concorrente; cotejo e integração com acertos pendentes | Não certificada |
 | EX02 | 61 | Acertos pendentes | components/home/OperationalCommandCenter.tsx | parcial: modalidade e fechamento; resíduos/valores/virada de data pendentes | Não certificada |
 
 ## Gate terminal
@@ -64,17 +64,21 @@ Caderno contextual: 27 páginas; 21 capturas de protótipo e 4 diagnósticos con
 | Referência | Páginas | Superfície | Estado |
 |---|---:|---|---|
 | CTX01 | 3–4 | Home | Parcial: projeção relacional compartilhada e links com recorte; visual pendente |
-| CTX02 | 5–6 | Home/motoboys | Pendente: remuneração contextual |
+| CTX02 | 5–6 | Home/motoboys | Parcial: estimativa bruta pela regra vigente sobre paradas confirmadas; saldo, ajustes e histórico financeiro pendentes |
 | CTX03 | 6–8 | Pedidos | Parcial: filtros URL, motoboy por ID e competência; visual pendente |
 | CTX04 | 8–9 | FilterSheet | Parcial: data e situação no rascunho, prévia do recorte; visual pendente |
 | CTX05 | 10 | ClosedRoutesSection | Parcial: contagem e duração comprovada, sem vínculo por nome; visual pendente |
 | CTX06-R3 | 19–21 | Minha Loja | Grupos únicos; preservar subfluxos; cotejo pendente |
 | CTX07 | 12–13 | Loja/horários | Edição múltipla e exceções; validação pendente |
-| CTX08 | 14 | Motoboys | Pendente: presença e política |
-| CTX09 | 15 | Equipe | Pendente: resumo contextual |
+| CTX08 | 14 | Motoboys | Parcial: atividade por ID, equipe confirmada e política explícita; cotejo e ajustes financeiros pendentes |
+| CTX09 | 15 | Equipe | Parcial: contagem de cadastros e equipe confirmada separadas; cotejo pendente |
 | CTX10-R2 | 16–17 | Mais | Grupos reorganizados; dados/recuperação e suporte ainda pendentes |
 | CTX11 | 18 | BottomNav | Barra flutuante e FAB nas raízes; cotejo pendente |
 | CTX12 | 22 | Header/PageHeader | Cabeçalho compartilhado e busca única; cotejo pendente |
 | CTX13 | 23 | Loja/Home | Loja e Home com contexto histórico por recibo; estados legados e visual ainda pendentes |
 
 0/61 referências homologadas visualmente com evidência comparativa. Matriz de trabalho, não recibo de publicação.
+
+### Checkpoint complementar — equipe por expediente
+
+Seleção explícita de IDs na abertura/alteração pelo responsável autorizado, validada na transação existente contra pessoas ativas e revisão do expediente; histórico de mudanças no recibo, sem alterar cadastro, criar pagamentos ou inferir presença legada. Limites defensivos (80 IDs por grupo e 80 revisões por expediente) e armazenamento no documento de configurações existente; capacidade/arquivamento de longo prazo e acertos parciais permanecem a validar. Não houve migração ou escrita produtiva. Testes sintéticos adicionados, não certificados.

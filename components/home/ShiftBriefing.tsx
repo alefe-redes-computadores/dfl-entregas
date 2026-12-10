@@ -14,7 +14,7 @@ import { stockLevel } from '@/lib/stock';
 import { buildBeverageStockSuggestions } from '@/lib/stock-beverage-reconciliation';
 import { settlementReminderMode } from '@/lib/motoboy-settlement-tasks';
 
-export function ShiftBriefing() {
+export function ShiftBriefing({showOpenAction=true}:{showOpenAction?:boolean}={}) {
   const router = useRouter();
   const settings = useAppStore((state) => state.storeSettings);
   const selectedDate = useAppStore((state) => state.selectedDate);
@@ -116,12 +116,12 @@ export function ShiftBriefing() {
               : 'Nenhum entregador ativo'}
           </p>
         </div>
-        <button type="button" disabled={busy} onClick={start} className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 text-[11px] font-black text-zinc-950 shadow-lg shadow-emerald-500/10 active:scale-95 disabled:opacity-50">
+        {showOpenAction&&<button type="button" disabled={busy} onClick={start} className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 text-[11px] font-black text-zinc-950 shadow-lg shadow-emerald-500/10 active:scale-95 disabled:opacity-50">
           <Play size={14} />{busy ? 'Abrindo...' : 'Abrir'}
-        </button>
+        </button>}
       </div>
       <div className="mt-3 space-y-2 border-t border-zinc-800/80 pt-3">
-        <h3 className="text-xs font-bold text-zinc-200">Motoboys disponíveis</h3>
+        <h3 className="text-xs font-bold text-zinc-200">Motoboys ativos no cadastro</h3>
         {activeMotoboys.length===0&&<p className="text-xs text-zinc-500">Nenhum motoboy ativo no cadastro.</p>}
         {activeMotoboys.map(m=>{
           const mode=settlementReminderMode(m);

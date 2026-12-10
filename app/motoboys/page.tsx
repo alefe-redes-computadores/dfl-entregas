@@ -18,6 +18,12 @@ import { isSuperadminUid } from '@/lib/access/roles';
 import { saoPauloDateKey } from '@/lib/reports/time';
 import {buildPendingMotoboySettlements} from '@/lib/motoboy-settlement-tasks';
 import { buildMotoboyOverview } from '@/lib/motoboy-overview';
+import { operationalRouteIndex, ordersForContext } from '@/lib/operation/contextual-orders';
+import { routeOperationalDateKey } from '@/lib/operational-time';
+import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
+import { isDeliveryFulfillment } from '@/lib/delivery-mode';
+import { settlementReminderMode } from '@/lib/motoboy-settlement-tasks';
+import { selectedShiftContext } from '@/lib/operation/shift-context';
 
 type Filter = 'ativos' | 'inativos' | 'todos';
 
@@ -38,7 +44,17 @@ export default function MotoboysPage() {
   useEffect(()=>{try{const raw=window.sessionStorage.getItem('dfl:r79:motoboys:consulta');if(raw){const saved=JSON.parse(raw) as {query?:unknown;filter?:unknown};if(typeof saved.query==='string')setQuery(saved.query.slice(0,100));if(['ativos','inativos','todos'].includes(String(saved.filter)))setFilter(saved.filter as Filter);}}catch{}setViewReady(true);},[]);
   useEffect(()=>{if(!viewReady)return;try{window.sessionStorage.setItem('dfl:r79:motoboys:consulta',JSON.stringify({query,filter}));}catch{}},[viewReady,query,filter]);
 
-  const items = useMemo(() => buildMotoboyOverview(motoboys, routes, deliveries), [motoboys, routes, deliveries]);
+  const settings=useAppStore(s=>s.storeSettings);
+  const shift=selectedShiftContext(settings,dateKey,saoPauloDateKey(new Date()));
+  const roster=shift.receipt?.roster;
+  const context=useMemo(()=>{
+    const index=operationalRouteIndex(routes);
+    const dayRoutes=[...index.values()].filter(r=>r.motoboy_id&&routeOperationalDateKey(r)===dateKey);
+    const dayOrders=ordersForContext(deliveries,index,dateKey).filter(d=>!isCancelledSiteDelivery(d)&&isDeliveryFulfillment(d)&&index.has(d.route_id));
+    return {dayRoutes,items:buildMotoboyOverview(motoboys,dayRoutes,dayOrders)};
+  },[motoboys,routes,deliveries,dateKey]);
+  const items=context.items;
+  const onRouteIds=new Set(context.dayRoutes.filter(r=>r.status==='aberta'&&(r.started_at||r.departure_time)).map(r=>r.motoboy_id));
   const activeCount = useMemo(() => motoboys.reduce((n, item) => n + Number(item.active), 0), [motoboys]);
   const normalizedQuery = useMemo(() => normalizeName(query), [query]);
   const selectDrivers=useCallback((filter:Filter)=>items
@@ -52,8 +68,10 @@ export default function MotoboysPage() {
     <div className="grid grid-cols-3 gap-2">
       <Metric icon={UsersRound} value={motoboys.length} label="Equipe" />
       <Metric icon={UserCheck} value={activeCount} label="Ativos" />
-      <Metric icon={Bike} value={routes.length} label="Rotas" />
+      <Metric icon={Bike} value={context.dayRoutes.length} label="Rotas do período" />
     </div>
+    <div className="grid grid-cols-3 gap-2"><Small value={roster?String(roster.motoboyIds.length):'Sem registro'} label="Equipe confirmada"/><Small value={String(onRouteIds.size)} label="Em rota"/><Small value={String(pendingIds.size)} label="Acertos a conferir"/></div>
+    <p className="px-1 text-[11px] font-medium text-zinc-400">{dateKey.split('-').reverse().join('/')} · cadastro ativo não significa presença.</p>
     <div className="relative">
       <Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500" />
       <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar entregador" aria-label="Buscar entregador" className="dfl-search pl-11 pr-4 focus:border-emerald-500/50" />
@@ -73,16 +91,16 @@ export default function MotoboysPage() {
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5">
                 <p className={`max-w-full truncate text-sm font-bold ${motoboy.active ? 'text-zinc-100' : 'text-zinc-400'}`}>{motoboy.name}</p>
-                <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-black uppercase ${motoboy.type === 'avulso' ? 'bg-amber-500/10 text-amber-400' : 'bg-zinc-800 text-zinc-400'}`}>{motoboy.type || 'fixo'}</span>
+                <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-black uppercase ${motoboy.type === 'avulso' ? 'bg-amber-500/10 text-amber-400' : 'bg-zinc-800 text-zinc-400'}`}>{motoboy.type || 'Não definido'}</span>
               </div>
-              <p className="mt-0.5 text-[10px] text-zinc-500">{motoboy.payment_rule ? 'Pagamento configurado' : 'Diária ainda não configurada'}</p>
+              <p className="mt-0.5 text-[10px] text-zinc-500">{settlementReminderMode(motoboy)==='shift'?'Acerto no fechamento':settlementReminderMode(motoboy)==='route'?'Conferência por rota':settlementReminderMode(motoboy)==='none'?'Sem acerto obrigatório':'Regra a conferir'}</p>
             </div>
             <ChevronRight size={17} className="shrink-0 text-zinc-500" />
           </div>
           <div className="mt-3 grid grid-cols-3 gap-2 border-t border-zinc-800/80 pt-2.5 text-center">
             <Small value={String(routeCount)} label="Rotas" />
             <Small value={String(completed)} label="Concluídas" />
-            <Small value={motoboy.payment_rule ? 'Pronta' : 'Pendente'} label="Regra diária" />
+            <Small value={onRouteIds.has(motoboy.id)?'Em rota':roster?roster.motoboyIds.includes(motoboy.id)?'Confirmada':'Não selecionado':'Sem registro'} label="Presença / atividade" />
           </div>
         </button>
         {isOwner&&pendingIds.has(motoboy.id)&&<div className="flex justify-end border-t border-zinc-800/75 px-3 py-2"><button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(`/motoboys/acerto?id=${encodeURIComponent(motoboy.id)}&date=${encodeURIComponent(dateKey)}`,true))} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-amber-500/25 bg-amber-500/[.06] px-3 text-[11px] font-bold text-amber-200"><Wallet size={14}/> Acerto pendente</button></div>}
