@@ -9,6 +9,7 @@ import { persist } from 'zustand/middleware';
 import { collection, doc, setDoc, getDoc, getDocs, getDocsFromServer, updateDoc, deleteDoc, writeBatch, deleteField, runTransaction, query, where } from 'firebase/firestore';
 import { assertEntityRevision, guardedEntityUpdate, nextEntityRevision } from '@/lib/store/guardedEntityUpdate';
 import {samePurchaseCreationIntent,PurchaseAttemptConflict} from '@/lib/operation/purchase-draft-authority';
+import {assertReceiptDocumentConsistent} from '@/lib/operation/purchase-receipt';
 import { createSerializedWriteQueue } from '@/lib/store/serializedWriteQueue';
 import { queueDeliveryDocuments } from '@/lib/store/atomicDeliveryWriteQueue';
 import { recordActionLatency } from '@/lib/operation/action-latency';
@@ -1549,6 +1550,7 @@ export const useAppStore = create<AppState>()(
           updated_at: now,
         };
 
+        assertReceiptDocumentConsistent(next);
         if(structuredFreight(next)){
           const receipt=beginOperationalWrite('purchase',get().user?.uid);
           const user=get().user;
@@ -1620,6 +1622,7 @@ export const useAppStore = create<AppState>()(
           updated_at: nextEntityRevision(current.updated_at??null),
         };
 
+        assertReceiptDocumentConsistent({...current,...next});
         if(structuredFreight(current)||structuredFreight({...current,...next})||current.freight_posted_at){
           const receipt=beginOperationalWrite('purchase',get().user?.uid);
           const user=get().user;
@@ -1972,6 +1975,7 @@ export const useAppStore = create<AppState>()(
           const supply = supplySnap.data() as StockSupply;
           if (supply.stock_integrated_at) return null;
           assertEntityRevision(supply,expectedUpdatedAt);
+          assertReceiptDocumentConsistent(supply);
           if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra a compra.');
           if(structuredFreight(supply)&&!supply.freight_posted_at)throw Error('Confirme o frete da compra antes da integração.');
           if (supply.status !== 'recebido') {

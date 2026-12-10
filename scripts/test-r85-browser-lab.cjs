@@ -74,6 +74,15 @@ export function AuthGuard({children}:{children:React.ReactNode}){
      motoboyAdjustments:[{id:'export-pickup-adjustment',stock_supply_id:'export-pickup',kind:'extra_service',direction:'addition',description:'Coleta Rota 0 · Padaria Exportação',amount:7,motoboy_id:'export-driver',motoboy_name:'Motoboy Exportação',operational_date:day,status:'pending',created_at:now,updated_at:now}],operationalExpenses:[],stockSupplies:[],
    });
  }
+ if(window.sessionStorage.getItem('r85:fiscal-shopping')==='1'){
+   const items=[
+     {id:'fiscal-a',name:'Refrigerante Normal fiscal',stock_product_id:'fixture-ok',quantity:3,unit:'un',purchase_quantity:3,purchase_unit:'un',conversion_quantity:1,purchase_unit_price:10.3333,unit_price:10.3333,total_price:31,receipt_evidence:{lines:[1,2],quantity:3,unit:'un',totalCents:3100}},
+     {id:'fiscal-b',name:'Refrigerante Zero bonificado',stock_product_id:'fixture-zero',quantity:1,unit:'un',purchase_quantity:1,purchase_unit:'un',conversion_quantity:1,purchase_unit_price:0,unit_price:0,total_price:0,receipt_evidence:{lines:[3],quantity:1,unit:'un',totalCents:0}}
+   ];
+   const doc={recognized_cents:3100,selected_cents:3100,declared_total_cents:3100,declared_gross_cents:3500,document_discount_cents:0,document_surcharge_cents:0,item_discount_cents:400,item_surcharge_cents:0,unrecognized_count:0,reviewed_products_cents:3100,review_reason:''};
+   const common={items,receipt_document:doc,products_amount:31,transport_amount:0,total_amount:31,occurred_at:now,created_at:now,updated_at:now,supplier:'Mercado sintético'};
+   useAppStore.setState({stockSupplies:[{...common,id:'fiscal-market',status:'em_compra'},{...common,id:'fiscal-close',status:'recebido'}] as any});
+ }
  if(window.sessionStorage.getItem('r85:collection-fixture')==='1'){
    useAppStore.setState(state=>({
      stockSupplies:[{id:'fixture-collection',supplier_id:'fixture-bakery',supplier:'Padaria Laboratório',status:'solicitado',occurred_at:now,created_at:now,updated_at:now,items:[],products_amount:0,transport_amount:25,total_amount:25,freight_kind:'motoboy',freight_motoboy_id:'fixture-collector',freight_motoboy_name:'Coletor Laboratório'}],
@@ -305,6 +314,8 @@ try{
     await receipt.getByRole('textbox',{name:'Texto do cupom'}).fill('ARROZ 2 UN X 10,00 20,00\nARROZ 1 UN X 10,00 10,00\nTOMATE 0,500 KG X 8,00 4,00\nTOTAL A PAGAR 34,00');
     await receipt.getByText('2 itens para revisar',{exact:true}).waitFor();
     await receipt.getByText(/3 un ×/).waitFor();
+    await receipt.getByRole('button',{name:'Revisar produtos',exact:true}).click();
+    assert.equal(await receipt.getByRole('textbox',{name:'Texto do cupom'}).count(),0,'structured cards replace the raw text');
     assert(await receipt.getByRole('button',{name:'Adicionar produtos à compra'}).isDisabled(),'explicit receipt review required');
     await page.screenshot({path:path.join(artifacts,'receipt-preview-'+width+'.png')});
     await receipt.getByRole('button',{name:'Fechar importação'}).click();
@@ -384,10 +395,45 @@ try{
     await page.reload({waitUntil:'domcontentloaded'});
     await page.getByRole('textbox',{name:'Total líquido de ARROZ'}).waitFor();
     assert.equal((await page.getByRole('textbox',{name:'Total líquido de ARROZ'}).inputValue()).replace(/\s/g,''),'R$31,00');
+    await page.getByRole('button',{name:'Trocar cupom importado'}).click();
+    await page.getByRole('button',{name:'Cancelar',exact:true}).click();
+    assert.equal(await page.getByText('Importado do cupom',{exact:true}).count(),2);
+    await page.getByRole('button',{name:'Trocar cupom importado'}).click();
+    await page.getByRole('button',{name:'Remover cupom',exact:true}).click();
+    await physical.waitFor();
+    assert.equal(await page.getByText('Importado do cupom',{exact:true}).count(),0);
+    assert(await page.getByRole('button',{name:/Importar cupom fiscal/}).isEnabled());
   } catch(error) {
     await page.screenshot({path:path.join(artifacts,'purchase-failure-'+width+'.png'),fullPage:true});
     console.error('R85_PURCHASE_FAILURE',await page.locator('body').innerText());throw error;
   }
+  await page.evaluate(()=>sessionStorage.setItem('r85:fiscal-shopping','1'));
+  await page.goto(base+'/abastecimentos/detalhes?id=fiscal-market',{waitUntil:'domcontentloaded',timeout:120000});
+  const market=page.getByRole('region',{name:'Conferência no supermercado'});
+  await market.getByRole('heading',{name:'Compra em andamento'}).waitFor();
+  await market.getByRole('button',{name:'Conferir Refrigerante Normal fiscal',exact:true}).click();
+  await market.getByRole('button',{name:'Conferir Refrigerante Zero bonificado',exact:true}).click();
+  assert.equal(await market.getByRole('progressbar').getAttribute('aria-valuenow'),'2');
+  assert(await market.getByRole('button',{name:'Revisar fechamento',exact:true}).isEnabled(),'known zero fiscal item does not block checkout');
+  await page.screenshot({path:path.join(artifacts,'st03-market-'+width+'.png'),fullPage:true});
+  await market.getByRole('button',{name:'Revisar fechamento',exact:true}).click();
+  const fiscalFinish=page.getByRole('dialog',{name:'Revisar fechamento da compra'});
+  await fiscalFinish.getByText('Total da aquisição',{exact:true}).waitFor();
+  assert.match(await fiscalFinish.innerText(),/31,00/);
+  assert(await fiscalFinish.getByRole('button',{name:'Confirmar recebimento'}).isDisabled());
+  await fiscalFinish.getByRole('button',{name:'Voltar ao mercado'}).click();
+  await fiscalFinish.waitFor({state:'hidden'});
+  await page.goto(base+'/abastecimentos/detalhes?id=fiscal-close',{waitUntil:'domcontentloaded',timeout:120000});
+  await page.getByRole('button',{name:'Conferir e lançar no estoque'}).click();
+  const fiscalClose=page.getByRole('dialog',{name:'Fechamento da compra'});
+  await fiscalClose.getByText('Conferência física',{exact:true}).waitFor();
+  assert(await fiscalClose.getByRole('button',{name:'Confirmar e integrar estoque'}).isDisabled());
+  await fiscalClose.getByRole('checkbox').check();
+  assert(await fiscalClose.getByRole('button',{name:'Confirmar e integrar estoque'}).isEnabled());
+  await page.screenshot({path:path.join(artifacts,'st04-checkout-'+width+'.png')});
+  await fiscalClose.getByRole('button',{name:'Voltar à compra'}).click();
+  await fiscalClose.waitFor({state:'hidden'});
+  await page.evaluate(()=>sessionStorage.removeItem('r85:fiscal-shopping'));
   await page.goto(base+'/clientes/details?id=fixture-customer',{waitUntil:'domcontentloaded',timeout:120000});
   await page.getByRole('heading',{name:'Cliente Laboratório'}).waitFor();
   await page.locator('[data-profile-icon="package"][data-profile-tone="violet"]').waitFor();

@@ -149,7 +149,7 @@ function AccountShoppingSession({supply,onFinish,busy,uid}:ShoppingSessionProps&
   const previewByProduct = useMemo(() => buildStockCheckoutPreview(items, productById), [items, productById]);
   const count = items.filter(item => draft.checked[item.id]).length;
   const missingPrices = items.filter(item => draft.checked[item.id] && !shoppingPriceKnown(item)).length;
-  const total = items.reduce((sum, item) => sum + (item.total_price || 0), 0);
+  const total = items.reduce((sum, item) => sum + Math.round((item.total_price || 0)*100), 0)/100;
   const confirmedTotal = items.reduce((sum, item) => sum + (draft.checked[item.id] ? item.total_price || 0 : 0), 0);
   const normalizedQuery = normalized(query);
   const visibleItems = items.filter(item =>
@@ -233,7 +233,7 @@ function AccountShoppingSession({supply,onFinish,busy,uid}:ShoppingSessionProps&
               {draft.reviewRequired?.[item.id]&&<p role="status" className="mt-2 rounded-lg bg-amber-500/10 p-2 text-[11px] text-amber-200">Item alterado desde a conferência. Seu preço digitado foi preservado. Valor registrado: {currency(item.receipt_evidence?(sourceById.get(item.id)?.total_price??0):defaultUnitPrice(sourceById.get(item.id)||item))}. Confira quantidade, embalagem e valor antes de marcar novamente.</p>}
               <button type="button" disabled={locked} aria-label={'Editar preço de '+item.name} onClick={()=>setEditingPrice(v=>v===item.id?null:item.id)} className="mt-1 flex min-h-10 w-full items-center justify-end gap-2 text-xs font-black text-zinc-200">{shoppingPriceKnown(item)?currency(item.total_price??0):'Informar preço'}<Pencil size={14} className="text-zinc-400"/></button>
               {(editingPrice===item.id||!shoppingPriceKnown(item)||draft.reviewRequired?.[item.id])&&<label className="mt-2 block text-[11px] font-bold text-zinc-400">{item.receipt_evidence?'Total líquido do item do cupom':'Preço por '+(item.presentation_label || item.purchase_unit || item.unit)}
-                <input inputMode="numeric" disabled={locked} value={draft.prices[item.id] || 'R$ 0,00'} onChange={event => setDraft(previous => ({...previous, prices: {...previous.prices, [item.id]: formatBRLCents(event.target.value)},checked:{...previous.checked,[item.id]:false}}))} className={`mt-1 h-11 w-full rounded-xl border bg-zinc-900 px-3 text-base font-bold text-zinc-100 outline-none disabled:opacity-60 ${marked && !shoppingPriceKnown(item) ? 'border-red-500/50' : 'border-zinc-800 focus:border-amber-500'}`}/>
+                <input inputMode="numeric" disabled={locked} value={draft.prices[item.id] ?? 'R$ 0,00'} onChange={event => setDraft(previous => ({...previous, prices: {...previous.prices, [item.id]: formatBRLCents(event.target.value)},checked:{...previous.checked,[item.id]:false}}))} className={`mt-1 h-11 w-full rounded-xl border bg-zinc-900 px-3 text-base font-bold text-zinc-100 outline-none disabled:opacity-60 ${marked && !shoppingPriceKnown(item) ? 'border-red-500/50' : 'border-zinc-800 focus:border-amber-500'}`}/>
               </label>}
               {product && <details className="mt-2 rounded-xl border border-zinc-800/80 bg-zinc-900/45 px-3 py-2.5">
                 <summary className="cursor-pointer text-[10px] font-bold text-zinc-400">Estoque estimado e comparação de custos</summary>

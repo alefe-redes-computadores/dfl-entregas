@@ -38,13 +38,13 @@ export function ReceiptImportSheet({onClose,onApply,products}:{onClose:()=>void;
     }catch{setError('Não foi possível preparar os itens. Seus dados foram mantidos.');}
     finally{lock.current=false;setReading(false);}
   };
-  return <FilterSheet title="Importar cupom" closeLabel="Fechar importação" onClose={close}>
+  return <FilterSheet title="Importar cupom" headerIcon={<ScanLine size={22}/>} closeLabel="Fechar importação" onClose={close}>
     <p className="text-xs leading-relaxed text-zinc-400">Confira os produtos reconhecidos. A leitura prepara a compra; não movimenta estoque.</p>
     {hasReceiptOcr()?<button type="button" disabled={reading||Boolean(raw.trim())} onClick={()=>void photo()} className="flex min-h-14 w-full items-center gap-3 rounded-2xl border border-amber-500/25 bg-amber-500/[.07] px-3 text-left text-sm font-bold text-amber-200 disabled:opacity-50"><ScanLine size={24}/><span>{reading?'Lendo foto…':'Escolher foto do cupom'}<small className="block font-normal text-zinc-400">Reconhecimento local no aparelho</small></span></button>:<p className="rounded-xl border border-zinc-800 p-3 text-xs text-zinc-400">Cole o texto reconhecido pelo seu aparelho. A leitura direta da foto requer APK compatível.</p>}
     {(!raw.trim()&&!hasReceiptOcr()||advanced)?<div className="rounded-xl border border-zinc-800 p-3">
       <label className="block text-xs font-bold text-zinc-300">Texto do cupom<textarea aria-label="Texto do cupom" value={raw} onChange={e=>{setAdvanced(true);change(e.target.value);}} disabled={reading} maxLength={RECEIPT_TEXT_LIMIT+1} rows={5} placeholder="Ex.: ARROZ 2 UN X 10,00 20,00" className="mt-2 w-full resize-y rounded-xl border border-zinc-700 bg-zinc-900 p-3 text-sm text-zinc-100 outline-none focus:border-amber-500"/></label>
       {!!raw&&<button type="button" disabled={reading} onClick={()=>change('')} className="min-h-10 text-xs font-bold text-zinc-400">Limpar texto e escolher outra foto</button>}
-      <button type="button" onClick={()=>setAdvanced(false)} className="ml-3 min-h-10 text-xs font-bold text-zinc-300">Recolher texto</button>
+      <button type="button" disabled={reading||!raw.trim()} onClick={()=>setAdvanced(false)} className="ml-3 min-h-10 text-xs font-bold text-emerald-300">{parsed.items.length?'Revisar produtos':'Recolher texto'}</button>
     </div>:<button type="button" onClick={()=>setAdvanced(true)} className="min-h-10 rounded-xl border border-zinc-800 text-xs font-bold text-zinc-300">Texto do cupom · revisão avançada</button>}
     {(error||parsed.error)&&<p role="alert" className="rounded-xl bg-red-500/10 p-3 text-xs text-red-300">{error||parsed.error}</p>}
     {!!parsed.items.length&&<section aria-label="Itens reconhecidos" className="space-y-2.5">

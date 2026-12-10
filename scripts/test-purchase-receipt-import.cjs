@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typ
 const m={exports:{}};
 const output=ts.transpileModule(fs.readFileSync('lib/operation/purchase-receipt.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS}}).outputText;
 new Function('require','module','exports',output)(require,m,m.exports);
-const {readPurchaseReceipt:read,receiptUnitFactor:factor,groupReceiptItems:group,validReceiptGtin:gtin,receiptCatalogSuggestion:suggest,distinctReceiptLines:distinct,validFiscalAccessKey,receiptAccessKey,receiptDocumentEvidence,receiptDocumentMatches,receiptNeedsReason,reconciledReceipt}=m.exports;
+const {readPurchaseReceipt:read,receiptUnitFactor:factor,groupReceiptItems:group,validReceiptGtin:gtin,receiptCatalogSuggestion:suggest,distinctReceiptLines:distinct,validFiscalAccessKey,receiptAccessKey,receiptDocumentEvidence,receiptDocumentMatches,receiptNeedsReason,reconciledReceipt,receiptDocumentConsistent,assertReceiptDocumentConsistent}=m.exports;
 const result=read('001 7890000000001 ARROZ 2 UN X 10,00 20,00\n002 7890000000001 ARROZ 1 UN X 10,00 10,00\nTOMATE 0,500 KG X 8,00 4,00\nTOTAL A PAGAR 34,00');
 assert.equal(result.error,null);assert.equal(result.items.length,2);assert.equal(result.items[0].quantity,3);assert.deepEqual(result.items[0].lines,[1,2]);assert.equal(result.subtotalCents,3400);assert.equal(result.declaredTotalCents,3400);
 assert.equal(read('BANANA\nQtd.: 0,500 UN: KG Vl.Unit.: 8,00 Vl.Total: 4,00').items[0].unit,'kg');
@@ -47,6 +47,12 @@ assert(receiptNeedsReason(doc,1000,false));assert(!receiptNeedsReason(doc,900,fa
 assert.equal(reconciledReceipt(doc,900,' desconto conferido ').review_reason,'desconto conferido');
 assert.deepEqual(receiptDocumentMatches(doc,[{id:'same',receipt_document:doc},{id:'other',receipt_document:{...doc,fiscal_key_digest:'b'.repeat(64)}},{id:'legacy'}]).map(x=>x.id),['same']);
 assert.equal(receiptDocumentMatches(doc,[{id:'same',receipt_document:doc}],'same').length,0);
+const record={items:[{id:'row',receipt_evidence:{lines:[1]},total_price:9}],products_amount:9,transport_amount:2,other_costs:1,total_amount:12,receipt_document:reconciledReceipt(doc,900,'')};
+assert(receiptDocumentConsistent(record));assert(!receiptDocumentConsistent({...record,total_amount:12.01}));assert(!receiptDocumentConsistent({...record,items:[{...record.items[0],total_price:undefined}]}));
+assert(!receiptDocumentConsistent({...record,receipt_document:{...record.receipt_document,reviewed_products_cents:901}}));
+assert(!receiptDocumentConsistent({...record,receipt_document:{...record.receipt_document,declared_total_cents:1000}}));
+assert(receiptDocumentConsistent({...record,receipt_document:{...record.receipt_document,declared_total_cents:1000,review_reason:'Diferença verificada'}}));
+assert.throws(()=>assertReceiptDocumentConsistent({...record,total_amount:12.01}),/Concilie/);
 assert.equal(factor('g','kg'),.001);assert.equal(factor('kg','g'),1000);assert.equal(factor('un','kg'),null);
 const form=fs.readFileSync('components/stock-supplies/StockSupplyForm.tsx','utf8'),sheet=fs.readFileSync('components/stock-supplies/ReceiptImportSheet.tsx','utf8'),native=fs.readFileSync('native/receipt-ocr/DflReceiptOcrPlugin.java','utf8');
 assert(form.includes('items.some(item=>item.receiptSource)')&&form.includes('useAppStore.getState().user?.uid!==uid')&&form.includes('receiptApplyLock.current=true'));
@@ -55,4 +61,5 @@ assert(sheet.includes('!ack||!rows.length||invalid||Boolean(parsed.error)')&&!sh
 assert(native.includes('ACTION_OPEN_DOCUMENT')&&native.includes('InputImage.fromFilePath')&&native.includes('TextRecognizerOptions.DEFAULT_OPTIONS')&&!native.includes('HttpURLConnection'));
 assert(fs.readFileSync('scripts/patch-android-receipt-ocr.mjs','utf8').includes("com.google.mlkit:text-recognition:16.0.1"));
 assert(form.includes('reconciledReceipt(receiptDocument,productsCents,receiptReason)')&&form.includes('receiptDocumentMatches(receiptDocument,useAppStore.getState().stockSupplies,initial?.id)'));
+assert(form.includes('writeStockSupplyDraft(draftKey,nextDraft)')&&form.includes('Remover apenas os itens importados'));
 console.log('Receipt import: exact arithmetic, repeat lines, incompatible units, review and local-only boundaries PASS');

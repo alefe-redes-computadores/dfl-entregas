@@ -226,6 +226,7 @@ function AccountStockSupplyForm({
   const leaveAction=useRef<(()=>void)|null>(null);
   const [dirty, setDirty] = useState(false);
   const [receiptOpen,setReceiptOpen]=useState(false);
+  const [removeReceiptReview,setRemoveReceiptReview]=useState(false);
   const [receiptDocument,setReceiptDocument]=useState<StockReceiptDocument|undefined>(initial?.receipt_document);
   const [receiptReason,setReceiptReason]=useState(initial?.receipt_document?.review_reason||'');
   const receiptApplyLock=useRef(false);
@@ -507,13 +508,29 @@ function AccountStockSupplyForm({
       const factor=product?receiptUnitFactor(row.unit,product.unit):1;
       return {...fresh(),name:product?.name||row.name,stock_product_id:product?.id,unit:product?.unit||row.unit,quantity:row.quantity,purchase_unit:row.unit,purchaseQty:text(row.quantity),purchasePrice:numberToBRLInput(row.unitCents/100),receiptNet:numberToBRLInput(row.totalCents/100),conversion:text(factor??1),receiptSource:{lines:row.lines,quantity:row.quantity,unit:row.unit,totalCents:row.totalCents,sources:row.sources}};
     });
+    const nextItems=[...items.filter(item=>item.name.trim()||item.stock_product_id||moneyToNumber(item.purchasePrice)>0||item.purchaseQty!=='1'||item.conversion!=='1'||item.purchase_unit!=='un'||item.unit!=='un'||item.bundle||item.observation),...incoming];
+    // Persist before acknowledging an import, even if Android closes the process immediately.
+    const nextDraft={...currentFormDraftRef.current,items:nextItems,receiptDocument:document,receiptReason:''};
+    try{writeStockSupplyDraft(draftKey,nextDraft);}
+    catch{receiptApplyLock.current=false;setDraftStorageFailed(true);toast.error('Não foi possível preservar os itens neste aparelho. A revisão do cupom permanece aberta.');return false;}
+    currentFormDraftRef.current=nextDraft;isDirtyRef.current=true;
     incoming.forEach(item=>manualQuantityIds.current.add(item.id));
-    setItems(current=>[...current.filter(item=>item.name.trim()||item.stock_product_id||moneyToNumber(item.purchasePrice)>0||item.purchaseQty!=='1'||item.conversion!=='1'||item.purchase_unit!=='un'||item.unit!=='un'||item.bundle||item.observation),...incoming]);
-    setReceiptDocument(document);setReceiptReason('');
+    setItems(nextItems);
+    setReceiptDocument(document);setReceiptReason('');setDraftStorageFailed(false);
     setDirty(true);toast.info('Itens do cupom adicionados. Confira a compra antes de registrar.');
     return true;
   };
 
+  const removeDraftReceipt=()=>{
+    if(initial||busy||submitting||submitInFlight.current||useAppStore.getState().user?.uid!==uid||!removeReceiptReview)return;
+    const remaining=items.filter(item=>!item.receiptSource);
+    const nextItems=remaining.length?remaining:[fresh()];
+    const nextDraft={...currentFormDraftRef.current,items:nextItems,receiptDocument:undefined,receiptReason:''};
+    try{writeStockSupplyDraft(draftKey,nextDraft);}catch{setDraftStorageFailed(true);toast.error('Não foi possível preservar o rascunho. Nenhum item foi removido.');return;}
+    currentFormDraftRef.current=nextDraft;isDirtyRef.current=true;
+    setItems(nextItems);setReceiptDocument(undefined);setReceiptReason('');setRemoveReceiptReview(false);setDirty(true);setDraftStorageFailed(false);
+    receiptApplyLock.current=false;
+  };
   const addItem = () => {
     const item = fresh();
     setItems((value) => [item, ...value]);
@@ -808,6 +825,9 @@ function AccountStockSupplyForm({
       {revisionConflict&&<p role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">A compra mudou desde a abertura deste rascunho. Os campos foram preservados, mas o salvamento está bloqueado. Revise a ficha atual antes de descartar o rascunho.</p>}
       {draftStorageFailed && <p role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs font-semibold text-amber-200">Rascunho não salvo neste aparelho. Libere espaço antes de sair ou finalize a compra com internet.</p>}
       {!initial&&<button type="button" disabled={busy||submitting||Boolean(receiptDocument)||items.some(item=>Boolean(item.receiptSource))} onClick={()=>{receiptApplyLock.current=false;setReceiptOpen(true);}} className="flex min-h-16 w-full items-center gap-3 rounded-2xl border border-amber-500/20 bg-amber-500/[.07] p-3 text-left text-amber-300 disabled:opacity-50"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-amber-500/10"><ScanLine size={23}/></span><span className="min-w-0 flex-1"><b className="block font-heading text-sm text-zinc-100">{(receiptDocument||items.some(item=>item.receiptSource))?'Cupom adicionado':'Importar cupom fiscal'}</b><small className="block pt-1 text-xs font-normal text-zinc-400">{(receiptDocument||items.some(item=>item.receiptSource))?'Confira os itens no formulário':'Reconhecer produtos pela fotografia'}</small></span><ChevronRight size={19}/></button>}
+      {!initial&&(receiptDocument||items.some(item=>item.receiptSource))&&<div className="rounded-xl border border-zinc-800 bg-zinc-900/30 px-3 py-2">
+        {removeReceiptReview?<><p className="text-xs text-amber-200">Remover apenas os itens importados e a conciliação deste cupom? Os itens preenchidos manualmente serão mantidos.</p><div className="mt-2 grid grid-cols-2 gap-2"><button type="button" onClick={()=>setRemoveReceiptReview(false)} className="min-h-11 rounded-xl bg-zinc-800 text-xs font-bold text-zinc-200">Cancelar</button><button type="button" onClick={removeDraftReceipt} disabled={busy||submitting} className="min-h-11 rounded-xl bg-red-500/15 text-xs font-bold text-red-300">Remover cupom</button></div></>:<button type="button" onClick={()=>setRemoveReceiptReview(true)} disabled={busy||submitting} className="min-h-10 text-xs font-bold text-zinc-400">Trocar cupom importado</button>}
+      </div>}
       {receiptOpen&&<ReceiptImportSheet products={stockProducts} onClose={()=>setReceiptOpen(false)} onApply={importReceipt}/>}
       <section className="rounded-[20px] border border-amber-500/20 bg-amber-500/[.05] p-3">
         <div className="flex items-center gap-3">

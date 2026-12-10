@@ -149,3 +149,20 @@ export function receiptNeedsReason(document:StockReceiptDocument,productsCents:n
 export function reconciledReceipt(document:StockReceiptDocument,productsCents:number,reason:string):StockReceiptDocument{
   return {...document,reviewed_products_cents:productsCents,review_reason:reason.trim().slice(0,500)};
 }
+
+/** New fiscal documents must remain consistent at each write boundary. Legacy purchases
+ * without document evidence retain their established contract. */
+export function receiptDocumentConsistent(supply:StockSupply):boolean{
+  const document=supply.receipt_document;
+  if(!document)return true;
+  const money=(value:number)=>Math.round(value*100);
+  if(!supply.items.length||supply.items.some(item=>item.receipt_evidence&&(typeof item.total_price!=='number'||!Number.isFinite(item.total_price)||item.total_price<0)))return false;
+  const products=supply.items.reduce((sum,item)=>sum+money(item.total_price??0),0);
+  const amounts=[supply.products_amount,supply.transport_amount??0,supply.other_costs??0,supply.total_amount];
+  if(amounts.some(value=>!Number.isFinite(value)||value<0||!Number.isSafeInteger(money(value))))return false;
+  if(products!==money(amounts[0])||money(amounts[0])+money(amounts[1])+money(amounts[2])!==money(amounts[3])||document.reviewed_products_cents!==products)return false;
+  return !receiptNeedsReason(document,products,false)||Boolean(document.review_reason?.trim());
+}
+export function assertReceiptDocumentConsistent(supply:StockSupply){
+  if(!receiptDocumentConsistent(supply))throw Error('Concilie os valores do cupom na compra antes de confirmar.');
+}
