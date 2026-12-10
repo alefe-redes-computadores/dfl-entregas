@@ -15,6 +15,8 @@ import type { Delivery, Route } from '@/types';
 import { extractLatLngFromMapsUrl } from '@/lib/maps';
 import { useAppStore } from '@/store/useAppStore';
 import { buildPendingMotoboySettlements } from '@/lib/motoboy-settlement-tasks';
+import { currentOpenShift } from '@/lib/operation/shift-context';
+import { deliveryOperationalDateKey } from '@/lib/operational-time';
 import { settlementQueueSummary } from '@/lib/operation/settlement-queue-summary';
 import { siteInboxSummary } from '@/lib/operation/siteInboxSummary';
 import { ifoodSelfConfirmRouteIds } from '@/lib/operation/ifood-self-confirm-route';
@@ -133,7 +135,8 @@ export function useOperationalActionProjection(routes:Route[],deliveries:Deliver
   const settlementToday=noticeDay(new Date().toISOString());
   const settlementTasks = useMemo(() => {
     const closedShiftDate=!shiftOpen&&settlementShift?.closedAt?settlementShift.date:undefined;
-    const days=[...new Set([settlementToday,closedShiftDate].filter((d):d is string=>Boolean(d)))];
+    const activeShiftDate=currentOpenShift({isOpen:shiftOpen,settlementShift},new Date())?.date;
+    const days=[...new Set([settlementToday,activeShiftDate,closedShiftDate].filter((d):d is string=>Boolean(d)))];
     return days.flatMap(dateKey=>buildPendingMotoboySettlements({
       motoboys,routes:allRoutes,deliveries:allDeliveries,expenses:operationalExpenses,
       adjustments:motoboyAdjustments,stockSupplies,dateKey,reminder:{closedShiftDate},
@@ -144,7 +147,8 @@ export function useOperationalActionProjection(routes:Route[],deliveries:Deliver
   const cashPulseRoutes = useMemo(() => routes.filter((route) => route.status === 'aberta'), [routes]);
 
   const todayNoticeDay=noticeDay(new Date().toISOString());
-  const missingNoticeConsent=useMemo(()=>allDeliveries.filter(d=>!d.completed&&!d.operational_dismissed_at&&!isCancelledSiteDelivery(d)&&d.source_system!=='dfl_site'&&!d.external_order_id&&!d.developer_test&&!d.owner_order_context&&!d.exclude_from_reports&&(d.notify_whatsapp!==true||d.manual_messaging_opt_in_v1!==true)&&noticeDay(d.created_at||d.createdAt)===todayNoticeDay&&manualOrderNoticeEligible({phone:d.phone||'',origin:d.origin||'',fulfillmentMode:d.fulfillment_mode||'',allowExternalKitchen:true})),[allDeliveries,todayNoticeDay]);
+  const activeNoticeShiftDate=currentOpenShift({isOpen:shiftOpen,settlementShift},new Date())?.date;
+  const missingNoticeConsent=useMemo(()=>allDeliveries.filter(d=>!d.completed&&!d.operational_dismissed_at&&!isCancelledSiteDelivery(d)&&d.source_system!=='dfl_site'&&!d.external_order_id&&!d.developer_test&&!d.owner_order_context&&!d.exclude_from_reports&&(d.notify_whatsapp!==true||d.manual_messaging_opt_in_v1!==true)&&[todayNoticeDay,activeNoticeShiftDate].includes(deliveryOperationalDateKey(d))&&manualOrderNoticeEligible({phone:d.phone||'',origin:d.origin||'',fulfillmentMode:d.fulfillment_mode||'',allowExternalKitchen:true})),[allDeliveries,todayNoticeDay,activeNoticeShiftDate]);
   const returns=useMemo(()=>allDeliveries.filter(d=>isAwaitingRedelivery(d)&&!isCancelledSiteDelivery(d)&&!d.operational_dismissed_at),[allDeliveries]);
   const pendingSiteSync=useMemo(()=>allDeliveries.filter(d=>d.completed&&d.source_system==='dfl_site'&&d.site_completion_sync_pending===true&&!isCancelledSiteDelivery(d)),[allDeliveries]);
   const pendingPix=useMemo(()=>{const ids=new Set(operationalAttentionTasks(deliveries).filter(t=>t.kind==='pix_pending').map(t=>t.deliveryId));return deliveries.filter(d=>ids.has(d.id));},[deliveries]);

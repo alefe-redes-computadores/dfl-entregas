@@ -64,6 +64,10 @@ assert.equal(duplicates([first,{...second,internal_owner_verified:true}],[]).len
 assert.equal(duplicates([first,{...second,phones:[{id:'p',number:first.phone,label:'Proxy mascarado'}]}],[]).length,0);
 assert.equal(duplicates([{...first,phone:'34987xxxx4321'},{...second,phone:'34987xxxx4321'}],[]).length,0);
 assert.equal(duplicates([first,{...second,id:'a'}],[]).length,0);
+const identity360=load('lib/customer-identity-360.ts');
+assert.equal(identity360.identityDecision(first,{...second,exclude_from_rankings:true}),'distinct');
+assert.equal(identity360.findStrongCustomer([{...first,exclude_from_rankings:true}],first.name,{address:first.address,phone:first.phone}),undefined);
+assert.deepEqual(identity360.strongCustomerPairs([first,{...second,exclude_from_rankings:true}]),[]);
 (async()=>{
  const calls=[];
  const read=async id=>{calls.push(id);return id==='active'?{id,name:'Sintético'}:id==='alias'?{id,name:'Sintético',merged_into:'active'}:undefined;};

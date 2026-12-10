@@ -3,6 +3,7 @@ import {customerAddresses,customerPhones} from '@/lib/customer-contact-book';
 import {customerBaseName,normalizeCustomerName,sameCustomerIdentityAddress} from '@/lib/customer-identity';
 import {explicitBrazilPhone} from '@/lib/phone';
 export const activeCustomer=(c:Customer)=>!c.merged_into;
+const identityCandidate=(c:Customer)=>activeCustomer(c)&&!c.internal_owner_verified&&!c.exclude_from_analytics&&!c.exclude_from_rankings;
 /** A cache hit is not evidence that a customer still exists. Never resurrect aliases. */
 export function assertActiveCustomerRecord(customer:Customer|undefined,expectedId:string):Customer {
  if(!customer||customer.id!==expectedId||!activeCustomer(customer))throw new Error('Cadastro não está mais disponível. Atualize a lista e selecione o cliente novamente.');
@@ -18,7 +19,7 @@ export async function assertActiveCustomerLinks(ids:readonly (string|undefined)[
 const phones=(c:Customer)=>new Set(customerPhones(c).filter(p=>!/(proxy|mascarad|virtual|intermedi|central|tempor.r|compartilh)/i.test(p.label||'')).map(p=>explicitBrazilPhone(p.number)).filter(Boolean));
 const addresses=(c:Customer)=>customerAddresses(c).map(a=>a.address).filter(Boolean);
 export function identityDecision(a:Customer,b:Customer):'strong'|'review'|'distinct'{
- if(a.id===b.id||!activeCustomer(a)||!activeCustomer(b)||a.internal_owner_verified||b.internal_owner_verified||a.exclude_from_analytics||b.exclude_from_analytics)return 'distinct';
+ if(a.id===b.id||!identityCandidate(a)||!identityCandidate(b))return 'distinct';
  const n=normalizeCustomerName(a.name),m=normalizeCustomerName(b.name);if(!n||n!==m)return 'distinct';
  const left=phones(a),right=phones(b),same=[...left].some(p=>right.has(p));
  if(left.size&&right.size&&!same)return 'distinct';
@@ -31,13 +32,13 @@ export function identityDecision(a:Customer,b:Customer):'strong'|'review'|'disti
 }
 export function findStrongCustomer(customers:Customer[],name:string,details?:{address?:string;phone?:string}){
  const draft:Customer={id:'__incoming__',name,phone:details?.phone,address:details?.address};
- const exact=customers.filter(c=>activeCustomer(c)&&!c.internal_owner_verified&&!c.exclude_from_analytics&&(
+ const exact=customers.filter(c=>identityCandidate(c)&&(
  identityDecision(c,draft)==='strong'||(!details?.address?.trim()&&normalizeCustomerName(c.name)===normalizeCustomerName(name)&&phones(c).size===1&&phones(c).has(explicitBrazilPhone(details?.phone)))));
  return exact.length===1?exact[0]:undefined;
 }
 export function strongCustomerPairs(customers:Customer[]){
  const buckets=new Map<string,Customer[]>();
- for(const c of customers){if(!activeCustomer(c))continue;for(const p of phones(c)){const key=normalizeCustomerName(c.name)+'|'+p;const rows=buckets.get(key)||[];rows.push(c);buckets.set(key,rows);}}
+ for(const c of customers){if(!identityCandidate(c))continue;for(const p of phones(c)){const key=normalizeCustomerName(c.name)+'|'+p;const rows=buckets.get(key)||[];rows.push(c);buckets.set(key,rows);}}
  const pairs:{source:Customer;target:Customer}[]=[],used=new Set<string>();
  for(const rows of buckets.values()){const ordered=[...rows].sort((a,b)=>(b.orderCount||0)-(a.orderCount||0)||a.id.localeCompare(b.id));for(let i=1;i<ordered.length;i++){const target=ordered[0],source=ordered[i];if(used.has(target.id)||used.has(source.id)||identityDecision(source,target)!=='strong')continue;used.add(source.id);used.add(target.id);pairs.push({source,target});}}
  return pairs;

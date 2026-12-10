@@ -15,7 +15,7 @@ export function MiniMap({ address, mapsLink }: MiniMapProps) {
     const evidence = locationEvidence(address, mapsLink);
     return resolveStopLocation({ address_string: address || '' }, evidence.kind === 'coordinate' ? mapsLink : undefined);
   }, [address, mapsLink]);
-  if (!address && !mapsLink) return null;
+  if (!address?.trim() && locationEvidence(address, mapsLink).kind !== 'coordinate') return null;
 
   const encodedTarget = encodeURIComponent(targetLocation);
   const embedUrl = `https://maps.google.com/maps?q=${encodedTarget}&t=&z=16&ie=UTF8&iwloc=&output=embed`;
