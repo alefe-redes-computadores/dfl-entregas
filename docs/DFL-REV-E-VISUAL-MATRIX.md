@@ -130,3 +130,5 @@ Artefato 16456643682, SHA e8fad74, Chromium aprovado nas quatro larguras; build 
 - Cadastro individual e lote com destino de rota real conferem existência e estado aberto dentro da transação, inclusive registros sem ID comercial; proteção adicional da conta antes da escrita. Não resolve sozinho a janela de associação por escritores externos nem a corrida em que a composição muda entre consulta e transação de saída/fechamento. Sem mudança unilateral de contrato Site ou migração produtiva.
 
 Estado terminal: 61 referências mapeadas, cotejos parciais documentados, zero homologações integrais. Main e publicação permanecem protegidas.
+
+- CI01 — comparação do original Rev E com `ff7c680`, laboratório 48648288311 (320px): busca, totais, Clientes/Locais/Revisões e destinos independentes aparecem. Nome e cabeçalho truncados e indicador de grupo cortado; intervenção posterior usa ação compacta acessível e texto integral no cartão. Nova captura obrigatória; não homologado.

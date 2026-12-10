@@ -1095,6 +1095,8 @@ try{
     await loadingPage.evaluate(()=>window.dispatchEvent(new Event('dfl:lab-empty-restored')));
     const restored=loadingPage.locator('[data-customer-id="fixture-customer"]');
     await restored.getByText('Cliente Restaurado',{exact:true}).waitFor();
+    assert(await loadingPage.getByRole('heading',{name:'Clientes',exact:true}).evaluate(e=>e.scrollWidth<=e.clientWidth+1),'customer heading stays readable');
+    await loadingPage.getByRole('button',{name:'Novo cliente',exact:true}).waitFor();
     assert.equal(await restored.getByText('5 pedido(s)',{exact:true}).count(),1,'recovered card preserves five linked orders');
     assert.equal(await loadingPage.locator('[data-dfl-list-state]').count(),0);
   }finally{await loadingPage.close();}
