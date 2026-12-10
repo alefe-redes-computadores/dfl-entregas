@@ -8,6 +8,7 @@ import { toast } from '@/lib/operational-toast';
 import { persist } from 'zustand/middleware';
 import { collection, doc, setDoc, getDoc, getDocs, getDocsFromServer, updateDoc, deleteDoc, writeBatch, deleteField, runTransaction, query, where } from 'firebase/firestore';
 import { assertEntityRevision, guardedEntityUpdate, nextEntityRevision } from '@/lib/store/guardedEntityUpdate';
+import {samePurchaseCreationIntent,PurchaseAttemptConflict} from '@/lib/operation/purchase-draft-authority';
 import { createSerializedWriteQueue } from '@/lib/store/serializedWriteQueue';
 import { queueDeliveryDocuments } from '@/lib/store/atomicDeliveryWriteQueue';
 import { recordActionLatency } from '@/lib/operation/action-latency';
@@ -119,8 +120,10 @@ async function commitPurchaseFreight(next:StockSupply,previous:StockSupply|undef
   return runTransaction(db,async transaction=>{
     const supplyRef=doc(db,'stock_supplies',next.id);
     const snapshot=await transaction.get(supplyRef);
-    if(Boolean(previous)!==snapshot.exists())throw Error('Compra alterada em outro aparelho. Sincronize antes de repetir.');
     const remote=snapshot.exists()?{...snapshot.data(),id:snapshot.id} as StockSupply:undefined;
+    if(!actor?.uid||!syncOwnerStillCurrent(actor.uid,useAppStore.getState().user?.uid))throw Error('A conta mudou. Reabra a compra.');
+    if(!previous&&remote){if(!samePurchaseCreationIntent(remote,next))throw new PurchaseAttemptConflict(remote.id);return {supply:remote} as ReturnType<typeof planPurchaseFreight>;}
+    if(Boolean(previous)!==snapshot.exists())throw Error('Compra alterada em outro aparelho. Sincronize antes de repetir.');
     if(remote&&remote.updated_at!==previous?.updated_at)throw Error('Compra alterada em outro aparelho. Atualize a tela.');
     if(remote?.stock_integrated_at)throw Error('Compra já integrada ao estoque.');
     const candidate={...remote,...next,freight_posted_at:remote?.freight_posted_at,freight_posting_id:remote?.freight_posting_id,freight_operational_date:remote?.freight_operational_date};
@@ -1530,6 +1533,8 @@ export const useAppStore = create<AppState>()(
       },
 
       addStockSupply: async (supply) => {
+        const actorUid=get().user?.uid;
+        if(!actorUid)throw Error('Entre na conta antes de registrar a compra.');
         const stockSupplyStartedMs = Date.now();
         const now = new Date().toISOString();
         const next: StockSupply = {
@@ -1542,38 +1547,38 @@ export const useAppStore = create<AppState>()(
           const receipt=beginOperationalWrite('purchase',get().user?.uid);
           const user=get().user;
           const operation=commitPurchaseFreight(next,undefined,{uid:user?.uid,name:user?.displayName||undefined}).then(plan=>{
+            if(!syncOwnerStillCurrent(actorUid,get().user?.uid))return;
             set(state=>({stockSupplies:[plan.supply,...state.stockSupplies.filter(x=>x.id!==next.id)],
               motoboyAdjustments:plan.adjustment?[plan.adjustment,...state.motoboyAdjustments.filter(x=>x.id!==plan.adjustment!.id)]:state.motoboyAdjustments,
               operationalExpenses:plan.expense?[plan.expense,...state.operationalExpenses.filter(x=>x.id!==plan.expense!.id)]:state.operationalExpenses}));
           });
-          try{await trackStockSupplyWrite(next.id,operation);finishOperationalWrite(get().user?.uid,receipt,'confirmed');recordActionLatency('stock_supply',Date.now()-stockSupplyStartedMs,'confirmed');}
-          catch(error){finishOperationalWrite(get().user?.uid,receipt,'failed');recordActionLatency('stock_supply',Date.now()-stockSupplyStartedMs,'failed');throw error;}
+          try{await trackStockSupplyWrite(next.id,operation);finishOperationalWrite(actorUid,receipt,'confirmed');recordActionLatency('stock_supply',Date.now()-stockSupplyStartedMs,'confirmed');}
+          catch(error){finishOperationalWrite(actorUid,receipt,'failed');recordActionLatency('stock_supply',Date.now()-stockSupplyStartedMs,'failed');throw error;}
           return;
         }
-        set((state) => ({
-          stockSupplies: [next, ...state.stockSupplies],
-        }));
-
-        const r230PurchaseReceipt = beginOperationalWrite('purchase', get().user?.uid);
-        const operation = setDoc(
-          doc(db, 'stock_supplies', next.id),
-          sanitizeForFirebase(next),
-        ).catch((error) => {
-          set((state) => ({
-            stockSupplies: state.stockSupplies.filter(
-              (item) => item.id !== next.id,
-            ),
-          }));
-          throw error;
+        const r230PurchaseReceipt = beginOperationalWrite('purchase', actorUid);
+        const operation=runTransaction(db,async transaction=>{
+          const ref=doc(db,'stock_supplies',next.id);
+          const snapshot=await transaction.get(ref);
+          if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra a compra.');
+          if(snapshot.exists()){
+            const remote={...snapshot.data(),id:snapshot.id} as StockSupply;
+            if(!samePurchaseCreationIntent(remote,next))throw new PurchaseAttemptConflict(remote.id);
+            return remote;
+          }
+          transaction.set(ref,sanitizeForFirebase(next));
+          return next;
+        }).then(saved=>{
+          if(syncOwnerStillCurrent(actorUid,get().user?.uid))set(state=>({stockSupplies:[saved,...state.stockSupplies.filter(item=>item.id!==saved.id)]}));
         });
 
         try {
           await trackStockSupplyWrite(next.id, operation);
           recordActionLatency('stock_supply', Date.now() - stockSupplyStartedMs, 'confirmed');
-          finishOperationalWrite(get().user?.uid, r230PurchaseReceipt, 'confirmed');
+          finishOperationalWrite(actorUid, r230PurchaseReceipt, 'confirmed');
         } catch (error) {
           recordActionLatency('stock_supply', Date.now() - stockSupplyStartedMs, 'failed');
-          finishOperationalWrite(get().user?.uid, r230PurchaseReceipt, 'failed');
+          finishOperationalWrite(actorUid, r230PurchaseReceipt, 'failed');
           throw error;
         }
       },

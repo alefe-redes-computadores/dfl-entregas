@@ -35,7 +35,7 @@ import { claimSubmission, releaseSubmission } from '@/lib/operation/submissionGa
 
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useAppStore } from '@/store/useAppStore';
-import { purchaseDraftAccountKey } from '@/lib/operation/purchase-draft-authority';
+import { purchaseDraftAccountKey,reservePurchaseAttempt,clearPurchaseAttempt,PurchaseAttemptConflict } from '@/lib/operation/purchase-draft-authority';
 import { stockLevel } from '@/lib/stock';
 import { rankStockProducts } from '@/lib/stock-search';
 import { stockOperationLabel, stockOperationPriority, stockOperationRank, stockOperationTiming } from '@/lib/stock-operation';
@@ -91,6 +91,8 @@ export default function ShoppingList(){
 function AccountShoppingList({uid}:{uid:string}) {
   const STOCK_PURCHASE_DRAFT_KEY=purchaseDraftAccountKey(PURCHASE_DRAFT_BASE,uid);
   const STOCK_MARKET_CHECKLIST_KEY=purchaseDraftAccountKey(MARKET_CHECKLIST_BASE,uid);
+  const attemptKey=purchaseDraftAccountKey('dfl-purchase-attempt:planner',uid);
+  const [conflictId,setConflictId]=useState('');
   const router = useRouter();
 
   const allProducts = useAppStore((state) => state.stockProducts);
@@ -254,7 +256,7 @@ function AccountShoppingList({uid}:{uid:string}) {
   const purchaseCompletedRef = useRef(false);
   const [draftStorageFailed, setDraftStorageFailed] = useState(false);
   const persistPurchaseDraft = useCallback((showError: boolean) => {
-    if (!draftRestored.current || purchaseCompletedRef.current || useAppStore.getState().user?.uid!==uid) return;
+    if (!draftRestored.current || purchaseCompletedRef.current || useAppStore.getState().user?.uid!==uid) return false;
     const snapshot = purchaseDraftSnapshotRef.current;
     try {
       if (!Object.values(snapshot.selected).some(Boolean)) {
@@ -269,9 +271,11 @@ function AccountShoppingList({uid}:{uid:string}) {
         }));
       }
       if (showError) setDraftStorageFailed(false);
+      return true;
     } catch {
       // Quota cheia / armazenamento desabilitado: nunca alegar rascunho salvo.
       if (showError) setDraftStorageFailed(true);
+      return false;
     }
   }, [STOCK_PURCHASE_DRAFT_KEY,uid]);
 
@@ -524,17 +528,16 @@ function AccountShoppingList({uid}:{uid:string}) {
     // O ref fecha a janela entre dois toques antes de o React aplicar setBusy.
     // Guardar a selecao ANTES da requisicao: se o Android fechar no envio,
     // a ultima embalagem/quantidade continua recuperavel.
-    persistPurchaseDraft(true);
+    if(!persistPurchaseDraft(true)){toast.error('Não foi possível preservar a tentativa. Libere espaço antes de montar a compra.');return;}
     if (!claimSubmission(purchaseSubmitLock)) return;
     setBusy(true);
 
     try {
-      const now = new Date().toISOString();
+      const attempt=reservePurchaseAttempt(localStorage,attemptKey,()=>({id:'supply-'+crypto.randomUUID(),createdAt:new Date().toISOString()}));
+      const now=attempt.createdAt;
 
       const supply: StockSupply = {
-        id: `supply-${Date.now()}-${Math.random()
-          .toString(36)
-          .slice(2, 7)}`,
+        id: attempt.id,
         occurred_at: now,
         status: 'solicitado',
         items: chosen.map((product) => {
@@ -578,6 +581,7 @@ function AccountShoppingList({uid}:{uid:string}) {
 
       // Sucesso remoto NAO pode virar falso erro por quota/localStorage.
       purchaseCompletedRef.current = true;
+      try{clearPurchaseAttempt(localStorage,attemptKey,attempt.id);}catch{/* confirmed */}
       try { window.localStorage.removeItem(STOCK_PURCHASE_DRAFT_KEY); }
       catch { /* compra criada; nenhum segundo envio por falha de limpeza local */ }
 
@@ -591,7 +595,8 @@ function AccountShoppingList({uid}:{uid:string}) {
       router.replace(
         `/abastecimentos/detalhes?id=${supply.id}`,
       );
-    } catch {
+    } catch(error) {
+      if(error instanceof PurchaseAttemptConflict)setConflictId(error.supplyId);
       releaseSubmission(purchaseSubmitLock);
       toast.error(
         'Não foi possível criar a compra.',
@@ -655,6 +660,7 @@ function AccountShoppingList({uid}:{uid:string}) {
         </div>
       </section>
 
+      {conflictId&&<button type="button" className="min-h-11 w-full rounded-xl border border-amber-500/30 text-xs font-bold text-amber-200" onClick={()=>router.push('/abastecimentos/detalhes?id='+encodeURIComponent(conflictId))}>Consultar compra da tentativa anterior</button>}
       {draftStorageFailed && (
         <p role="alert" className="mb-3 rounded-xl border border-amber-500/35 bg-amber-500/[.08] px-3 py-2.5 text-[11px] font-semibold text-amber-200">
           Não foi possível guardar o rascunho neste aparelho. Confira o espaço de armazenamento antes de sair.

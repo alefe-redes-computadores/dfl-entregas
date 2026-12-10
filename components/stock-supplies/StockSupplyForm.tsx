@@ -691,6 +691,8 @@ function AccountStockSupplyForm({
     setSlowPurchaseConfirmation(false);
     purchaseConfirmationTimer.current = setTimeout(() => setSlowPurchaseConfirmation(true), 1400);
     try {
+      // Preserve the exact form, including item IDs, before requesting creation.
+      if(!initial){try{writeStockSupplyDraft(draftKey,formDraft);}catch{setDraftStorageFailed(true);toast.error('Não foi possível preservar a tentativa neste aparelho. Libere espaço antes de registrar a compra.');return;}}
       await onSubmit({
       occurred_at: new Date(occurredAt).toISOString(),
       status,
@@ -1297,7 +1299,7 @@ function AccountStockSupplyForm({
 
       <button
         type="submit"
-        disabled={busy || submitting}
+        disabled={busy || submitting || revisionConflict}
         aria-busy={busy || submitting}
         className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-amber-500 font-black text-zinc-950 disabled:opacity-40"
       >

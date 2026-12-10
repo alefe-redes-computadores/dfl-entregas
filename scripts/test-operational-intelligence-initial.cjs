@@ -162,5 +162,22 @@ const oldDraft={checked:{'item-a':true},prices:{'item-a':'R$ 5,00'},signatures:{
 assert.equal(shopState.reconcileShoppingDraft([shoppingItem],oldDraft,{}).checked['item-a'],true);
 const changedPrice=shopState.reconcileShoppingDraft([{...shoppingItem,purchase_unit_price:6,total_price:12}],oldDraft,{'item-a':'R$ 6,00'});
 assert.equal(changedPrice.checked['item-a'],false);
-assert.equal(changedPrice.prices['item-a'],'R$ 6,00');
+assert.equal(changedPrice.prices['item-a'],'R$ 5,00','manual price preserved for review');
+assert.equal(changedPrice.reviewRequired['item-a'],true);
 assert.equal(shopState.reconcileShoppingDraft([shoppingItem],{...oldDraft,signatures:{}},{}).checked['item-a'],false);
+
+const {reservePurchaseAttempt,clearPurchaseAttempt,samePurchaseCreationIntent}=load('lib/operation/purchase-draft-authority.ts');
+const localAttempts=new Map();
+const syntheticStorage={getItem:key=>localAttempts.get(key)??null,setItem:(key,value)=>localAttempts.set(key,value),removeItem:key=>localAttempts.delete(key)};
+const attemptKey=purchaseDraftAccountKey('attempt','synthetic-A');
+const attempt=reservePurchaseAttempt(syntheticStorage,attemptKey,()=>({id:'supply-synthetic-A',createdAt:'2026-12-10T20:00:00Z'}));
+assert.deepEqual(reservePurchaseAttempt(syntheticStorage,attemptKey,()=>{throw Error('must reuse ID');}),attempt);
+clearPurchaseAttempt(syntheticStorage,attemptKey,'other-id');
+assert(localAttempts.has(attemptKey));
+clearPurchaseAttempt(syntheticStorage,attemptKey,attempt.id);
+assert(!localAttempts.has(attemptKey));
+const request={id:attempt.id,created_at:attempt.createdAt,occurred_at:attempt.createdAt,status:'solicitado',items:[shoppingItem],products_amount:10,total_amount:10};
+assert(samePurchaseCreationIntent({...request,updated_at:'2026-12-10T21:00:00Z'},request));
+assert(!samePurchaseCreationIntent({...request,status:'recebido'},request));
+assert(!samePurchaseCreationIntent({...request,items:[{...shoppingItem,quantity:3}]},request));
+assert(!samePurchaseCreationIntent({...request,stock_integrated_at:'2026-12-10T21:00:00Z'},request));

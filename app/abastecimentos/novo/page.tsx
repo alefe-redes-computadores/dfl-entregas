@@ -12,32 +12,34 @@ import {
 import { feedbackError, feedbackSuccess } from '@/lib/ui-feedback';
 import { useAppStore } from '@/store/useAppStore';
 import type { StockSupply } from '@/types';
+import { purchaseDraftAccountKey,reservePurchaseAttempt,clearPurchaseAttempt,PurchaseAttemptConflict } from '@/lib/operation/purchase-draft-authority';
 
-export default function NewStockSupplyPage() {
+export default function NewStockSupplyPage(){
+  const uid=useAppStore(s=>s.user?.uid);
+  if(!uid)return null;
+  return <AccountNewStockSupplyPage key={uid} uid={uid}/>;
+}
+function AccountNewStockSupplyPage({uid}:{uid:string}) {
+  const attemptKey=purchaseDraftAccountKey('dfl-purchase-attempt:form',uid);
+  const [conflictId,setConflictId]=useState('');
   const router = useRouter();
   const addStockSupply = useAppStore(
     (state) => state.addStockSupply,
   );
   const [busy, setBusy] = useState(false);
   const saveInFlight = useRef(false);
-  const purchaseId=useRef(`supply-${Date.now()}-${Math.random().toString(36).slice(2,7)}`);
 
   const save = async (value: StockSupplyFormValue) => {
     if (saveInFlight.current) throw new Error('Compra já está sendo salva.');
+    if(useAppStore.getState().user?.uid!==uid)throw Error('A conta mudou. Reabra o formulário.');
 
     saveInFlight.current = true;
     setBusy(true);
 
     let committed = false;
-    const now = new Date().toISOString();
-    const supply: StockSupply = {
-      id: purchaseId.current,
-      ...value,
-      created_at: now,
-      updated_at: now,
-    };
-
     try {
+      const attempt=reservePurchaseAttempt(localStorage,attemptKey,()=>({id:'supply-'+crypto.randomUUID(),createdAt:new Date().toISOString()}));
+      const supply:StockSupply={...value,id:attempt.id,created_at:attempt.createdAt,updated_at:attempt.createdAt};
       // Zustand atualiza de forma otimista, mas só navegamos após a gravação remota.
       // Caso falhe, a store reverte e o formulário preserva o rascunho.
       const operation = addStockSupply(supply);
@@ -48,6 +50,8 @@ export default function NewStockSupplyPage() {
 
       await operation;
       committed = true;
+      try{clearPurchaseAttempt(localStorage,attemptKey,attempt.id);}catch{/* remote confirmed */}
+      if(useAppStore.getState().user?.uid!==uid)return;
       void feedbackSuccess();
 
       router.replace(
@@ -63,10 +67,11 @@ export default function NewStockSupplyPage() {
         error,
       );
 
+      if(error instanceof PurchaseAttemptConflict)setConflictId(error.supplyId);
       void feedbackError();
 
       toast.error(
-        'Compra não salva. Os dados do formulário foram mantidos.',
+        error instanceof Error?error.message:'Compra não salva. Os dados do formulário foram mantidos.',
         { id: 'purchase-save' },
       );
       throw error;
@@ -86,6 +91,7 @@ export default function NewStockSupplyPage() {
         to="/abastecimentos"
       />
 
+      {conflictId&&<button type="button" className="mb-3 min-h-11 w-full rounded-xl border border-amber-500/30 text-xs font-bold text-amber-200" onClick={()=>router.push('/abastecimentos/detalhes?id='+encodeURIComponent(conflictId))}>Consultar compra da tentativa anterior</button>}
       <StockSupplyForm
         busy={busy}
         submitLabel="Registrar compra"

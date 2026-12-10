@@ -39,15 +39,17 @@ function readDraft(id: string, items: StockSupplyItem[],uid:string): Draft {
   try {
     const stored = JSON.parse(window.localStorage.getItem(storageKey(id,uid)) || 'null') as unknown;
     if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return base;
-    const raw = stored as { checked?: unknown; prices?: unknown; signatures?: unknown };
+    const raw = stored as { checked?: unknown; prices?: unknown; signatures?: unknown; reviewRequired?:unknown };
     const safeRecord = (value: unknown): Record<string, unknown> =>
       value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
     const checked = safeRecord(raw.checked);
     const prices = safeRecord(raw.prices);
     const signatures = safeRecord(raw.signatures);
-    const safe: Draft = { checked: {}, prices: {}, signatures: {} };
+    const reviewRequired=safeRecord(raw.reviewRequired);
+    const safe: Draft = { checked: {}, prices: {}, signatures: {},reviewRequired:{} };
     for (const item of items) {
       safe.checked[item.id] = checked[item.id] === true;
+      safe.reviewRequired![item.id]=reviewRequired[item.id]===true;
       if (typeof prices[item.id] === 'string') safe.prices[item.id] = prices[item.id] as string;
       if (typeof signatures[item.id] === 'string') safe.signatures[item.id] = signatures[item.id] as string;
     }
@@ -76,7 +78,7 @@ function AccountShoppingSession({supply,onFinish,busy,uid}:ShoppingSessionProps&
   const [onlyPending, setOnlyPending] = useState(false);
   const [visibleLimit, setVisibleLimit] = useState(35);
   const [finishing, setFinishing] = useState(false);
-  const [localDraftSaved, setLocalDraftSaved] = useState(true);
+  const [localDraftSaved, setLocalDraftSaved] = useState<boolean|null>(null);
   const finishInFlight = useRef(false);
   // Evita recriar o rascunho após uma finalização confirmada, antes do unmount.
   const completedSessionRef = useRef<string | null>(null);
@@ -153,6 +155,7 @@ function AccountShoppingSession({supply,onFinish,busy,uid}:ShoppingSessionProps&
   const remainingItems = Math.max(0, visibleItems.length - renderedItems.length);
   const pending = items.length - count;
   const locked = busy || finishing || hydratedKey !== hydrationKey;
+  const sourceById=useMemo(()=>new Map(supply.items.map(item=>[item.id,item])),[supply.items]);
 
   const finish = async () => {
     if (locked || finishInFlight.current || useAppStore.getState().user?.uid!==uid) return;
@@ -184,10 +187,10 @@ function AccountShoppingSession({supply,onFinish,busy,uid}:ShoppingSessionProps&
         <div className="min-w-0 flex-1">
           <h2 className="font-heading font-black text-zinc-100">Conferência da compra</h2>
           <p className="mt-1 text-[11px] text-zinc-400">{count} de {items.length} itens conferidos · {pending} pendentes</p>
-          <p className="mt-1 text-[10px] text-zinc-500">Progresso salvo neste aparelho. Se quantidade ou embalagem mudar, o item precisará de nova conferência. O estoque só entra após finalizar.</p>
-          {!localDraftSaved && <p role="alert" className="mt-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2 text-[11px] font-semibold text-amber-200">Não foi possível salvar o progresso local. Evite fechar esta tela antes de finalizar.</p>}
+          <p className="mt-1 text-[10px] text-zinc-500">{localDraftSaved===true?'Progresso salvo neste aparelho.':'Progresso local aguardando confirmação.'} Se quantidade, embalagem ou preço mudar, confira novamente. Finalizar registra o recebimento; a integração física é uma etapa separada.</p>
+          {localDraftSaved===false && <p role="alert" className="mt-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2 text-[11px] font-semibold text-amber-200">Não foi possível salvar o progresso local. Evite fechar esta tela antes de finalizar.</p>}
         </div>
-        <HardDrive size={16} className="shrink-0 text-emerald-400/70" aria-label="Rascunho armazenado neste aparelho"/>
+        <HardDrive size={16} className={localDraftSaved===true?"shrink-0 text-emerald-400/70":"shrink-0 text-zinc-500"} aria-label={localDraftSaved===true?"Rascunho armazenado neste aparelho":"Rascunho local ainda não confirmado"}/>
       </div>
       <div role="progressbar" aria-valuemin={0} aria-valuemax={items.length || 1} aria-valuenow={count} aria-label="Itens conferidos" className="mt-4 h-2 overflow-hidden rounded-full bg-zinc-900">
         <div className="h-full rounded-full bg-emerald-500 transition-all" style={{width:`${items.length ? count / items.length * 100 : 0}%`}} />
@@ -211,12 +214,13 @@ function AccountShoppingSession({supply,onFinish,busy,uid}:ShoppingSessionProps&
           const nextCost = preview?.averageCostAfter ?? null;
           return (
             <article key={item.id} className={`rounded-2xl border p-3 ${marked ? 'border-emerald-500/30 bg-emerald-500/[.05]' : 'border-zinc-800 bg-zinc-950/50'}`}>
-              <button type="button" disabled={locked} aria-pressed={marked} aria-label={`${marked ? 'Desmarcar' : 'Conferir'} ${item.name}`} onClick={() => setDraft(previous => ({...previous, checked: {...previous.checked, [item.id]: !previous.checked[item.id]}}))} className="flex min-h-11 w-full items-center gap-3 text-left disabled:opacity-60">
+              <button type="button" disabled={locked} aria-pressed={marked} aria-label={`${marked ? 'Desmarcar' : 'Conferir'} ${item.name}`} onClick={() => setDraft(previous => ({...previous, checked: {...previous.checked, [item.id]: !previous.checked[item.id]},reviewRequired:{...previous.reviewRequired,[item.id]:false}}))} className="flex min-h-11 w-full items-center gap-3 text-left disabled:opacity-60">
                 <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl border ${marked ? 'border-emerald-500 bg-emerald-500 text-zinc-950' : 'border-zinc-700 text-zinc-600'}`}><Check size={16}/></span>
                 <span className="min-w-0 flex-1"><strong className="block truncate text-sm text-zinc-100">{item.name}</strong><small className="text-zinc-500">{item.purchase_quantity && item.presentation_label ? `${item.purchase_quantity} × ${item.presentation_label}` : formatStockQuantity(item.quantity, item.unit)}</small></span>
               </button>
+              {draft.reviewRequired?.[item.id]&&<p role="status" className="mt-2 rounded-lg bg-amber-500/10 p-2 text-[11px] text-amber-200">Item alterado desde a conferência. Seu preço digitado foi preservado. Preço registrado: {currency(defaultUnitPrice(sourceById.get(item.id)||item))}. Confira quantidade, embalagem e valor antes de marcar novamente.</p>}
               <label className="mt-3 block text-[11px] font-bold text-zinc-400">Preço por {item.presentation_label || item.purchase_unit || item.unit}
-                <input inputMode="numeric" disabled={locked} value={draft.prices[item.id] || 'R$ 0,00'} onChange={event => setDraft(previous => ({...previous, prices: {...previous.prices, [item.id]: formatBRLCents(event.target.value)}}))} className={`mt-1 h-11 w-full rounded-xl border bg-zinc-900 px-3 text-base font-bold text-zinc-100 outline-none disabled:opacity-60 ${marked && !item.total_price ? 'border-red-500/50' : 'border-zinc-800 focus:border-amber-500'}`}/>
+                <input inputMode="numeric" disabled={locked} value={draft.prices[item.id] || 'R$ 0,00'} onChange={event => setDraft(previous => ({...previous, prices: {...previous.prices, [item.id]: formatBRLCents(event.target.value)},checked:{...previous.checked,[item.id]:false}}))} className={`mt-1 h-11 w-full rounded-xl border bg-zinc-900 px-3 text-base font-bold text-zinc-100 outline-none disabled:opacity-60 ${marked && !item.total_price ? 'border-red-500/50' : 'border-zinc-800 focus:border-amber-500'}`}/>
               </label>
               {product && <details className="mt-2 rounded-xl border border-zinc-800/80 bg-zinc-900/45 px-3 py-2.5">
                 <summary className="cursor-pointer text-[10px] font-bold text-zinc-400">Estoque estimado e comparação de custos</summary>
@@ -235,7 +239,7 @@ function AccountShoppingSession({supply,onFinish,busy,uid}:ShoppingSessionProps&
       <div className="mt-4 grid grid-cols-2 gap-2 rounded-2xl border border-zinc-800 bg-zinc-950/60 p-3">
         <div><p className="text-[10px] font-bold text-zinc-500">Itens conferidos</p><p className="mt-1 text-base font-black text-emerald-400">{currency(confirmedTotal)}</p></div>
         <div className="text-right"><p className="text-[10px] font-bold text-zinc-500">Lista completa · estimativa</p><p className="mt-1 text-base font-black text-zinc-200">{currency(total)}</p></div>
-        <p className="col-span-2 border-t border-zinc-800 pt-2 text-[10px] text-zinc-500">Valores informados para a compra; o total da lista inclui itens ainda não conferidos. O estoque só é atualizado após finalizar.</p>
+        <p className="col-span-2 border-t border-zinc-800 pt-2 text-[10px] text-zinc-500">Valores informados para a compra; o total da lista inclui itens ainda não conferidos. A entrada física depende de conferir e lançar no estoque.</p>
       </div>
       {missingPrices > 0 && <p role="alert" className="mt-2 text-xs font-bold text-red-300">{missingPrices} item(ns) marcado(s) sem preço válido.</p>}
       <div className="mt-3 grid grid-cols-2 gap-2">
