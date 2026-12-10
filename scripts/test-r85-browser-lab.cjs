@@ -527,6 +527,24 @@ try{
   await page.locator('[data-dfl-form-compact-guide] summary').click();
   await page.getByRole('navigation',{name:'Ir para uma etapa do formulário'}).waitFor();
   await page.locator('[data-dfl-form-compact-guide] summary').click();
+  const beverageInput=page.getByLabel('Bebidas',{exact:true});
+  const initialBeverageText=await beverageInput.inputValue();
+  await page.getByRole('button',{name:'Selecionar bebidas',exact:true}).click();
+  const beverageDialog=page.getByRole('dialog',{name:'Bebidas do pedido'});
+  await beverageDialog.getByRole('button',{name:'Aumentar REFRIGERANTE FIXTURE NORMAL',exact:true}).click();
+  await beverageDialog.getByRole('button',{name:'Vincular ao estoque · Refrigerante Fixture Normal',exact:true}).click();
+  await beverageDialog.getByText('Vínculo escolhido · Refrigerante Fixture Normal',{exact:true}).waitFor();
+  await beverageDialog.getByRole('button',{name:'Fechar seletor de bebidas',exact:true}).click();
+  assert.equal(await beverageInput.inputValue(),initialBeverageText,'cancel preserves original beverage text');
+  await page.getByRole('button',{name:'Selecionar bebidas',exact:true}).click();
+  await beverageDialog.getByRole('button',{name:'Aumentar REFRIGERANTE FIXTURE NORMAL',exact:true}).click();
+  await beverageDialog.getByRole('button',{name:'Vincular ao estoque · Refrigerante Fixture Normal',exact:true}).click();
+  await beverageDialog.getByRole('button',{name:'Confirmar bebidas',exact:true}).click();
+  assert.match(await beverageInput.inputValue(),/REFRIGERANTE FIXTURE NORMAL/);
+  await page.getByRole('button',{name:'Selecionar bebidas',exact:true}).click();
+  await beverageDialog.getByText('Vínculo escolhido · Refrigerante Fixture Normal',{exact:true}).waitFor();
+  await page.screenshot({path:path.join(artifacts,'order-beverage-link-'+width+'.png')});
+  await beverageDialog.getByRole('button',{name:'Fechar seletor de bebidas',exact:true}).click();
   const ninetyPage=await ctx.newPage();
   try {
     await ninetyPage.goto(base+'/entregas/nova',{waitUntil:'domcontentloaded',timeout:120000});
@@ -1075,7 +1093,9 @@ try{
     await loadingPage.evaluate(()=>window.dispatchEvent(new Event('dfl:lab-empty-failed')));
     await loadingPage.locator('[data-dfl-list-state="unconfirmed"]').waitFor();
     await loadingPage.evaluate(()=>window.dispatchEvent(new Event('dfl:lab-empty-restored')));
-    await loadingPage.getByRole('button',{name:/^Cliente Restaurado \d+ pedido\(s\) \d+ destino\(s\) · Loja$/}).waitFor();
+    const restored=loadingPage.locator('[data-customer-id="fixture-customer"]');
+    await restored.getByText('Cliente Restaurado',{exact:true}).waitFor();
+    assert.equal(await restored.getByText('5 pedido(s)',{exact:true}).count(),1,'recovered card preserves five linked orders');
     assert.equal(await loadingPage.locator('[data-dfl-list-state]').count(),0);
   }finally{await loadingPage.close();}
   // Shared dialogs: keyboard focus, native back, nested confirmation and real toast action.
