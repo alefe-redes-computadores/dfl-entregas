@@ -142,3 +142,5 @@ Estado terminal: 61 referências mapeadas, cotejos parciais documentados, zero h
 ### RT01-R3 — adendo soberano de densidade
 
 Original 1002737976 inspecionado pelo III-R3. Cabeçalho, atalhos agrupados e margem relacional implementados no código com preservação de ações e identidade por fonte real. Laboratório deve gerar `rt01-r3-*` nas quatro larguras e verificar a navegação/ações existentes. Sem certificação visual até comparação das capturas reais; WhatsApp específico permanece dependente de origem comercial estruturada, nunca inferida de consentimento.
+
+- RT01-R3: artefato Chromium 16468570400 (run 48670483844, HEAD 3c2face) recuperado. Cotejo de rt01-r3-390.png constatou margem Loja verde, três atalhos e valor, porém título truncado e dois CTAs duplicados de checklist, além de acesso de ficha fora das ferramentas. Correção candidata posterior preserva preparação sem despacho, revogação, saída, alertas e acesso à ficha; exige nova captura nos quatro viewports. Não certificada.

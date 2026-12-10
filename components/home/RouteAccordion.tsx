@@ -270,6 +270,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
       setSequenceShowAll(false);
       setShowPlanning(false);
       setShowRouteTools(false);
+      setShowMotoboy(false);
     }
     previousRouteStatus.current = route.status;
   }, [route.status]);
@@ -282,6 +283,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
         setSequenceExpanded(false);
         setSequenceShowAll(false);
         setShowPlanning(false);
+        setShowMotoboy(false);
       }
       if (next && !isVirtualRoute) rememberOpenRouteId(route.id);
       if (!isVirtualRoute) writeAccordionFlag(`route:${route.id}`, next);
@@ -1018,14 +1020,14 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
             <Bike size={22} />
           </div>
           <div className="flex min-w-0 flex-col text-left">
-            <div className="flex min-w-0 items-center gap-1.5">
-              <p className={clsx("min-w-0 font-heading text-base font-bold min-[390px]:text-lg", !isAwaitingRoute && "truncate", isCompleted ? "text-emerald-400" : "text-zinc-50")}>{route.name}</p>
+            <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+              <p className={clsx("min-w-0 break-words font-heading text-base font-bold leading-tight min-[390px]:text-lg", isCompleted ? "text-emerald-400" : "text-zinc-50")}>{route.name}</p>
               {isNotStarted && <span className="shrink-0 rounded-full bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-bold text-amber-300">Montando</span>}
               {isInProgress && <span className="rounded-full bg-sky-500 px-2 py-0.5 text-[9px] font-bold uppercase text-white shadow-sm shadow-sky-500/30">{isReview ? "Em conferência" : "Na rua"}</span>}
             </div>
-            <div className="flex items-center gap-1.5 mt-0.5 text-xs font-semibold text-zinc-400">
+            <div className="flex min-w-0 items-start gap-1.5 mt-0.5 text-xs font-semibold text-zinc-400">
               <MotoIcon size={12} className={isInProgress ? 'text-sky-400' : isCompleted ? 'text-emerald-500' : 'text-zinc-500'} />
-              <span className="min-w-0 truncate">{route.motoboy_name}</span>
+              <span className="min-w-0 break-words">{route.motoboy_name}{!isCompleted && pendingDeliveriesCount>0 && <> · {pendingStopsCount === pendingDeliveriesCount ? `${pendingDeliveriesCount} pendente${pendingDeliveriesCount !== 1 ? "s" : ""}` : `${pendingDeliveriesCount} pedidos · ${pendingStopsCount} parada${pendingStopsCount !== 1 ? "s" : ""}`}</>}</span>
             </div>
 
           </div>
@@ -1034,13 +1036,9 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
           <div className="flex min-w-0 flex-col items-end gap-1">
             {totalDeliveries > 0 && <span data-dfl-route-revenue="true" className="text-sm font-black tabular-nums text-zinc-100" aria-label="Vendas da rota">{isPrivacyMode ? 'R$ •••' : routeRevenue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>}
           {!isCompleted ? (
-            <span className={clsx("max-w-[86px] whitespace-normal rounded-xl px-2 py-1 text-center text-[10px] font-black leading-tight min-[390px]:max-w-[125px] min-[390px]:rounded-full min-[390px]:px-2.5", pendingDeliveriesCount === 0 && totalDeliveries > 0 ? "bg-emerald-500 text-white" : isInProgress ? "bg-sky-500/20 text-sky-400" : "bg-zinc-800 text-zinc-400")}>
-              {closingRoute ? 'Conferindo fechamento…' : pendingDeliveriesCount === 0 && totalDeliveries > 0
-                ? (isReview?'Concluir conferência':'Finalizar rota')
-                : pendingStopsCount === pendingDeliveriesCount
-                  ? `${pendingDeliveriesCount} pendente${pendingDeliveriesCount !== 1 ? 's' : ''}`
-                  : `${pendingDeliveriesCount} pedidos · ${pendingStopsCount} parada${pendingStopsCount !== 1 ? 's' : ''}`}
-            </span>
+            closingRoute || (pendingDeliveriesCount === 0 && totalDeliveries > 0) ? (
+              <span className="max-w-[100px] rounded-lg bg-emerald-500/15 px-2 py-1 text-center text-[10px] font-bold leading-tight text-emerald-300">{closingRoute ? 'Conferindo fechamento…' : isReview ? 'Concluir conferência' : 'Finalizar rota'}</span>
+            ) : totalDeliveries > 0 ? <span className="text-[10px] font-medium text-zinc-500">Pedidos</span> : null
           ) : (
             <div className="flex min-w-0 items-center gap-1.5">
               {routeDuration && (
@@ -1063,9 +1061,9 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
       </button>
 
       {isOpen && !isVirtualRoute && ((motoboyObj && ownerCanOpenSettlement && !hideMotoboyActions) || !isCompleted && (isNotStarted || totalStops>0) || sortedDeliveries.length>0 && route.status==='aberta') && <nav data-dfl-route-shortcuts="true" aria-label="Atalhos da rota" className="mx-3 mb-2 flex gap-2 border-t border-zinc-800/80 pt-3">
-        {motoboyObj && ownerCanOpenSettlement && !hideMotoboyActions && <button type="button" aria-label="Motoboy e acerto" aria-expanded={showMotoboy} aria-controls={`route-driver-${route.id}`} onClick={()=>{setShowMotoboy(v=>!v);setShowPlanning(false);setShowRouteTools(false);}} className="flex min-h-[60px] min-w-0 flex-1 flex-col items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950/40 px-1.5 py-2 text-[11px] font-bold text-zinc-300 aria-expanded:border-sky-500/40 aria-expanded:bg-sky-500/10 aria-expanded:text-sky-200 active:scale-[.98]"><UserRound size={20}/>Motoboy</button>}
-        {!isCompleted && (isNotStarted || totalStops>0) && <button type="button" aria-label="Planejamento da rota" aria-expanded={showPlanning} aria-controls={`route-planning-${route.id}`} onClick={()=>{setShowPlanning(v=>!v);setShowMotoboy(false);setShowRouteTools(false);}} className="flex min-h-[60px] min-w-0 flex-1 flex-col items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950/40 px-1.5 py-2 text-[11px] font-bold text-zinc-300 aria-expanded:border-sky-500/40 aria-expanded:bg-sky-500/10 aria-expanded:text-sky-200 active:scale-[.98]"><MapPinned size={20}/>Planejar</button>}
-        {sortedDeliveries.length>0 && route.status==='aberta' && <button type="button" aria-label="Ferramentas da rota" aria-expanded={showRouteTools} aria-controls={`route-tools-${route.id}`} onClick={()=>{setShowRouteTools(v=>!v);setShowMotoboy(false);setShowPlanning(false);}} className="flex min-h-[60px] min-w-0 flex-1 flex-col items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950/40 px-1.5 py-2 text-[11px] font-bold text-zinc-300 aria-expanded:border-sky-500/40 aria-expanded:bg-sky-500/10 aria-expanded:text-sky-200 active:scale-[.98]"><Wrench size={20}/>Ferramentas</button>}
+        {motoboyObj && ownerCanOpenSettlement && !hideMotoboyActions && <button type="button" aria-label="Motoboy e acerto" aria-expanded={showMotoboy} aria-controls={`route-driver-${route.id}`} onClick={()=>{setShowMotoboy(v=>!v);setShowPlanning(false);setShowRouteTools(false);setSequenceExpanded(false);setSequenceShowAll(false);}} className="flex min-h-[60px] min-w-0 flex-1 flex-col items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950/40 px-1.5 py-2 text-[11px] font-bold text-zinc-300 aria-expanded:border-sky-500/40 aria-expanded:bg-sky-500/10 aria-expanded:text-sky-200 active:scale-[.98]"><UserRound size={20}/>Motoboy</button>}
+        {!isCompleted && (isNotStarted || totalStops>0) && <button type="button" aria-label="Planejamento da rota" aria-expanded={showPlanning} aria-controls={`route-planning-${route.id}`} onClick={()=>{setShowPlanning(v=>!v);setShowMotoboy(false);setShowRouteTools(false);setSequenceExpanded(false);setSequenceShowAll(false);}} className="flex min-h-[60px] min-w-0 flex-1 flex-col items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950/40 px-1.5 py-2 text-[11px] font-bold text-zinc-300 aria-expanded:border-sky-500/40 aria-expanded:bg-sky-500/10 aria-expanded:text-sky-200 active:scale-[.98]"><MapPinned size={20}/>Planejar</button>}
+        {sortedDeliveries.length>0 && route.status==='aberta' && <button type="button" aria-label="Ferramentas da rota" aria-expanded={showRouteTools} aria-controls={`route-tools-${route.id}`} onClick={()=>{setShowRouteTools(v=>!v);setShowMotoboy(false);setShowPlanning(false);setSequenceExpanded(false);setSequenceShowAll(false);}} className="flex min-h-[60px] min-w-0 flex-1 flex-col items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950/40 px-1.5 py-2 text-[11px] font-bold text-zinc-300 aria-expanded:border-sky-500/40 aria-expanded:bg-sky-500/10 aria-expanded:text-sky-200 active:scale-[.98]"><Wrench size={20}/>Ferramentas</button>}
       </nav>}
       {isOpen && !isVirtualRoute && showMotoboy && motoboyObj && ownerCanOpenSettlement && !hideMotoboyActions && <nav aria-label={`Ações do motoboy ${motoboyObj.name}`} id={`route-driver-${route.id}`} className="mx-3 mb-2 flex flex-wrap gap-2 rounded-xl border border-zinc-800 bg-zinc-950/40 p-2">
         <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/details?id=${encodeURIComponent(motoboyObj.id)}`,true))} className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/[.07] px-3 text-xs font-black text-emerald-200"><UserRound size={15}/> Ver motoboy</button>
@@ -1098,7 +1096,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
               </div>
             )}
 
-          {routePreviewStops.length > 1 && (
+          {isOpen && !isCompleted && !isVirtualRoute && routePreviewStops.length > 0 && (
         <div className="pb-1" aria-label="Prévia da sequência da rota">
           <div className={`rounded-2xl border px-3 py-2.5 ${isInProgress?'border-amber-500/25 bg-amber-500/[.04]':'border-zinc-800 bg-zinc-950/40'}`}>
             <button type="button" onClick={() => { setSequenceExpanded(value => !value); setSequenceShowAll(false); }} aria-expanded={sequenceExpanded} aria-controls={`sequence-${route.id}`} aria-label={`${sequenceExpanded ? 'Recolher' : 'Expandir'} sequência da ${route.name}`} className="flex min-h-10 w-full items-center justify-between gap-2 text-left">
@@ -1182,6 +1180,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
                   </button>
                 </div>
 
+                <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(routeDetailsHref,true))} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-800 text-xs font-bold text-zinc-300">Ver detalhes da rota <ArrowRight size={14}/></button>
                 {lastAppliedOrder && (
                   <button
                     onClick={undoOptimizerOrder}
@@ -1281,24 +1280,22 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
               </button>
             )}
 
-            {!isVirtualRoute && isNotStarted && totalDeliveries > 0 && (
-              <section className="space-y-2 rounded-[18px] border border-amber-500/20 bg-amber-500/[.035] p-3">
-                <p className="text-xs font-black text-amber-100">{departureReady ? 'Rota pronta para sair' : departureNeedsReview ? 'Conferência precisa ser refeita' : 'Rota em montagem'}</p>
-                <p className="text-[11px] text-zinc-400">{departureReady ? 'Conferida; falta despachar o motoboy.' : departureNeedsReview ? 'Os pedidos ou a sequência mudaram. Revise antes de sair.' : 'Confira os pedidos antes da saída. Esta conferência não marca pedidos prontos nem envia WhatsApp.'}</p>
-                <button type="button" disabled={actionBusy} onClick={() => void handleDepartureReady(!departureReady)}
-                  className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-amber-500/25 bg-amber-500/10 text-xs font-black text-amber-100 disabled:opacity-40">
-                  <ClipboardCheck size={16}/> {departureReady ? 'Voltar à montagem' : departureNeedsReview ? 'Reconferir saída' : 'Preparar saída sem iniciar'}
-                </button>
-              </section>
+            {!isVirtualRoute && isNotStarted && totalDeliveries > 0 && (departureReady || departureNeedsReview) && (
+              <div className="rounded-xl border border-amber-500/20 bg-amber-500/[.035] p-2.5" role="status">
+                <p className="text-xs font-black text-amber-100">{departureReady ? 'Rota pronta para sair' : 'Conferência precisa ser refeita'}</p>
+                <p className="mt-1 text-[11px] text-zinc-400">{departureReady ? 'Conferida; falta despachar o motoboy.' : 'Os pedidos ou a sequência mudaram. Revise antes de sair.'}</p>
+                {departureReady && <button type="button" disabled={actionBusy} onClick={() => void handleDepartureReady(false)} className="mt-1 min-h-10 w-full rounded-lg text-xs font-bold text-amber-300 disabled:opacity-40">Voltar à montagem</button>}
+              </div>
             )}
             {!isVirtualRoute && route.status === 'aberta' && totalDeliveries > 0 ? (
               !startedAt ? (
                 <button
+                  data-dfl-route-departure="true"
                   onClick={handleStartRoute}
                   disabled={actionBusy}
-                  className="flex w-full items-center justify-center gap-2 rounded-[20px] bg-emerald-500 py-3.5 text-sm font-black text-zinc-950 active:scale-95 disabled:opacity-50"
+                  className={clsx("flex w-full items-center justify-center gap-2 rounded-[20px] border py-3.5 text-sm font-black active:scale-95 disabled:opacity-50", departureReady ? "border-emerald-500 bg-emerald-500 text-zinc-950" : "border-amber-500/30 bg-amber-500/10 text-amber-300")}
                 >
-                  <Timer size={18} /> Conferir e iniciar rota
+                  <ClipboardCheck size={18} /> {departureReady ? 'Conferir e iniciar rota' : 'Conferir saída'}
                 </button>
               ) : (
                 <button
@@ -1328,7 +1325,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
                 <RotateCcw size={16} /> Reabrir rota para correções
               </button>
             )}
-            {!isVirtualRoute && (
+            {!isVirtualRoute && !(sortedDeliveries.length>0 && route.status==='aberta') && (
               <button
                 onClick={() => router.push(withCurrentOperationalReturnTo(routeDetailsHref,true))}
                 className="flex w-full items-center justify-center rounded-[18px] border border-zinc-800 py-3 text-xs font-bold text-zinc-400 active:scale-95"
