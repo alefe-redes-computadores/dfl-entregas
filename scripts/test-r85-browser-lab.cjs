@@ -923,7 +923,12 @@ try{
     await emptyHomePage.getByText('Sem movimento neste período',{exact:true}).waitFor();
     assert.equal(await emptyHomePage.getByText(/produto[s]? abaixo do mínimo/).count(),0,'empty Home does not duplicate stock action');
     const bell=emptyHomePage.getByRole('button',{name:/^Abrir central de alertas(?:$|:)/});
-    await bell.locator('[data-dfl-alert-count]').waitFor();
+    const emptyBadge=bell.locator('[data-dfl-inbox-badge]');
+    await emptyBadge.waitFor();
+    const emptyActions=Number(await bell.getAttribute('data-dfl-alert-count'));
+    assert(emptyActions>0,'empty Home retains active stock front');
+    assert.equal(await emptyBadge.count(),1);
+    assert.equal(Number(await emptyBadge.getAttribute('data-dfl-inbox-badge')),emptyActions+Number(await bell.getAttribute('data-dfl-unread-count')));
     await bell.click();
     const central=emptyHomePage.getByRole('dialog',{name:'Central de alertas operacionais'});
     await central.getByRole('region',{name:'Conferência de estoque'}).getByRole('button',{name:'Conferir estoque'}).waitFor();
