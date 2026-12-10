@@ -35,6 +35,7 @@ import { normalizeAddressText } from '@/lib/maps';
 import { canonicalizeOperationalAddress, sameAddressPinAnchor } from '@/lib/operational-address';
 import { parseMarketplaceText } from '@/lib/operation/marketplace-text-parser';
 import { normalizeBeverageList } from '@/lib/operation/beverage-normalization';
+import { OrderBeverageField } from '@/components/deliveries/OrderBeverageField';
 import { isKeetaCommercialId } from '@/lib/keeta-order';
 import { geocodeAddress } from '@/lib/store-geocoding';
 import { getFulfillmentMode } from '@/lib/delivery-mode';
@@ -1338,16 +1339,7 @@ const [routeId, setRouteId] = useState('');
               />
             </div>
 
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-semibold text-zinc-400">Bebidas</label>
-              <input
-                type="text"
-                placeholder="Ex: 1 Coca 2L"
-                value={drinks}
-                onChange={(e) => setDrinks(e.target.value)}
-                className="h-14 rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
-              />
-            </div>
+            <OrderBeverageField value={drinks} onChange={setDrinks} />
           </div>
 
           {origin === 'ifood' && (

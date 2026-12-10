@@ -35,6 +35,7 @@ import { extractCoordinatesFromUrl, normalizeAddressText } from '@/lib/maps';
 import { parseIfoodOrdersText } from '@/lib/ifood-order-parser';
 import { parseMarketplaceOrders } from '@/lib/operation/marketplace-text-parser';
 import { normalizeBeverageList } from '@/lib/operation/beverage-normalization';
+import { OrderBeverageField } from '@/components/deliveries/OrderBeverageField';
 import { isKeetaCommercialId } from '@/lib/keeta-order';
 import { assessIfoodParseQuality, buildIfoodParseGuide, buildIfoodRecognitionSummary } from '@/lib/ifood-parser-quality';
 import { loadInboxDay, markInboxDraft } from '@/lib/delivery-inbox';
@@ -1342,16 +1343,7 @@ const [routeId, setRouteId] = useState('');
               />
             </div>
 
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-semibold text-zinc-400">Bebidas</label>
-              <input
-                type="text"
-                placeholder="Ex: 1 Coca 2L"
-                value={activeDrinks}
-                onChange={(e) => setActiveDrinks(e.target.value)}
-                className="h-14 rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
-              />
-            </div>
+            <OrderBeverageField value={activeDrinks} onChange={setActiveDrinks} />
           </div>
 
           {isMarketplace&&(<div className="rounded-2xl border border-zinc-800 bg-zinc-950/35 p-3"><button type="button" onClick={()=>{activeExtra ? updateActiveExtra({subsidy:activeHasSubsidy?'':'0,00'}) : (setHasIfoodSubsidy(v=>!v), activeHasSubsidy && setIfoodSubsidy(''))}} className="flex w-full items-center justify-between gap-3 text-left"><span className="flex items-center gap-2"><TicketPercent size={15} className={activeHasSubsidy?'text-emerald-400':'text-zinc-600'}/><span><strong className="block text-[11px] text-zinc-300">Cupom / subsídio do {isFood99?'99Food':'iFood'}</strong><span className="text-[9px] text-zinc-600">Registra o valor coberto pela plataforma sem alterar a cobrança do cliente.</span></span></span><span className={`rounded-full px-2 py-1 text-[9px] font-black ${activeHasSubsidy?'bg-emerald-500/10 text-emerald-400':'bg-zinc-800 text-zinc-500'}`}>{activeHasSubsidy?'Ativo':'Adicionar'}</span></button>{activeHasSubsidy&&(

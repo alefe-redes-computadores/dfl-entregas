@@ -47,3 +47,7 @@ All 16 authorities and 46 boards remain in scope. Identity/contact/location proo
 
 - Matriz das 48 referências e 58 páginas de cena registrada em `docs/DFL-REV-E-VISUAL-MATRIX.md`; 0/48 visualmente certificadas. Não confundir mapeamento com homologação.
 - Laboratório 48574450408: emulador e build estático aprovados, PRE-APK reprovado por quatro contratos de implementação (R60/R54/R15 e import real R53); verificações atualizadas para preservar semântica e carregar o agregador real. Laboratório 48575357732: TypeScript falhou por UID nullable no novo fluxo; corrigido com captura de UID autenticado e guardas antes da transação/escrita. Horário real de início agora definido na tentativa transacional e usado no lembrete após ACK. Novo candidato requer reexecução dos gates.
+
+## Rev. E — seletor OP11/B
+
+- Cadastro/edição compartilham editor de rascunho de bebidas com busca em produtos ativos de unidade compatível, quantidades, confirmação, cancelamento, texto manual preservado e proteção contra sobrescrita de alteração externa. Nenhum lançamento de estoque no seletor. Mantém campo legado como autoridade; ID de catálogo persistente e equivalência visual ainda pendentes. Casos sintéticos de quantidade, duplicidade de descrição incerta, decimal, limite e catálogo foram acrescentados ao teste existente.

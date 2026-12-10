@@ -52,7 +52,7 @@ export function reviewBeverageField(value: string): { tokens: BeverageToken[]; u
   const unresolved: string[] = [];
   const raw = String(value || '');
   if (raw.length > 5000) return { tokens: [], unresolved: [raw] };
-  for (const fragment of raw.split(/\s*\+\s*|\s*;\s*|\r?\n|,(?!\d)|(?<!\d),/)) {
+  for (const fragment of splitBeverageField(raw)) {
     const piece = fragment.trim();
     if (!piece) continue;
     const token = quantityAndName(piece);
@@ -78,4 +78,42 @@ export function normalizeBeverageList(input: readonly string[]): string[] {
     }
   }
   return [...result].map(([name,qty])=>qty>1?`${qty}x ${name}`:name);
+}
+
+/** Dedicated field delimiter: decimal commas are not item delimiters. */
+function splitBeverageField(raw:string):string[]{return raw.split(/\s*\+\s*|\s*;\s*|\r?\n|,(?!\d)|(?<!\d),/);}
+
+/** Changes one recognized description in a draft only. Unknown fragments and
+ * other products remain untouched; never creates an inventory transaction. */
+export function changeBeverageDraftQuantity(raw:string,name:string,delta:1|-1):string {
+  const selected=quantityAndName(name);
+  if(!selected||selected.qty!==1||raw.length>5000)return raw;
+  const fragments=splitBeverageField(raw);
+  const target=selected.name;
+  let total=0;
+  for(const fragment of fragments){const token=quantityAndName(fragment);if(token?.name===target)total+=token.qty;}
+  const next=total+delta;
+  if(next<0||next>999||next===total)return raw;
+  const replacement:string[]=[];
+  for(let remaining=next;remaining>0;remaining-=99){const count=Math.min(remaining,99);replacement.push(count===1?target:count+'x '+target);}
+  let inserted=false;
+  const result=fragments.flatMap(fragment=>{
+    const token=quantityAndName(fragment);
+    if(token?.name!==target)return fragment.trim()?[fragment.trim()]:[];
+    if(inserted)return [];
+    inserted=true;return replacement;
+  });
+  if(!inserted)result.push(...replacement);
+  const output=result.join('; ');
+  return output.length<=5000?output:raw;
+}
+
+export function beverageDraftChoices(products:readonly {id:string;name:string;active:boolean;unit:string}[],draft:string):string[]{
+  const choices=new Set(reviewBeverageField(draft).tokens.map(t=>t.name));
+  for(const product of products){
+    if(!product.active||product.unit!=='un')continue;
+    const parsed=reviewBeverageField(product.name);
+    if(parsed.unresolved.length===0&&parsed.tokens.length===1&&parsed.tokens[0].qty===1)choices.add(parsed.tokens[0].name);
+  }
+  return [...choices].sort((a,b)=>a.localeCompare(b,'pt-BR'));
 }

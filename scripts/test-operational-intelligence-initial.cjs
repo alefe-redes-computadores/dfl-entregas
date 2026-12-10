@@ -76,3 +76,17 @@ assert.equal(duplicates([first,{...second,id:'a'}],[]).length,0);
 })().catch(error=>{console.error(error);process.exitCode=1;});
 
 assert.deepEqual(load('lib/operation/beverage-normalization.ts').normalizeBeverageList(['2 Coca 350ml; Bebida artesanal']),['Bebida artesanal','2x COCA 350ML'],'mixed dedicated field retains unresolved text');
+
+const {changeBeverageDraftQuantity:adjustDrink,beverageDraftChoices:drinkChoices}=load('lib/operation/beverage-normalization.ts');
+const rawBeverages='2 Coca 350 ml; Guaraná 1,5 L; Bebida artesanal; Bebida artesanal';
+assert.equal(adjustDrink(rawBeverages,'COCA 350ML',1),'3x COCA 350ML; Guaraná 1,5 L; Bebida artesanal; Bebida artesanal');
+assert.equal(adjustDrink(rawBeverages,'GUARANÁ 1,5L',-1),'2 Coca 350 ml; Bebida artesanal; Bebida artesanal');
+assert.equal(adjustDrink('Coca 2L','Fanta 1L',-1),'Coca 2L');
+assert.equal(adjustDrink('Bebida artesanal','Coca 2L',1),'Bebida artesanal; COCA 2L');
+assert.equal(adjustDrink('Bebida artesanal','Texto desconhecido',1),'Bebida artesanal');
+assert.equal(adjustDrink('x'.repeat(5001),'COCA 2L',1),'x'.repeat(5001));
+assert.equal(reviewBeverageField(adjustDrink('99x COCA 2L','COCA 2L',1)).tokens[0].qty,100);
+assert.deepEqual(drinkChoices([{id:'a',name:'Coca 2L',active:true,unit:'un'},{id:'b',name:'Fanta 1L',active:false,unit:'un'},{id:'c',name:'Guaraná 2L',active:true,unit:'cx'}],'Água 500 ml'),['ÁGUA 500ML','COCA 2L']);
+for(const file of ['app/entregas/nova/page.tsx','app/entregas/editar/page.tsx'])assert(fs.readFileSync(file,'utf8').includes('<OrderBeverageField value='),'shared draft editor '+file);
+const field=fs.readFileSync('components/deliveries/OrderBeverageField.tsx','utf8');
+assert(field.includes('editor.base!==value')&&field.includes('onChange(draft);dismiss()')&&!field.includes('addStockMovement'),'draft confirm only; stale input and inventory guard');

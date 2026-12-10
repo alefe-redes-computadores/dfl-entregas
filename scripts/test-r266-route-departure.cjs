@@ -72,7 +72,7 @@ ok(store.includes("setRouteDepartureReady: async (routeId, ready, expectedSignat
 ok(store.includes("await queueEntityWrite('routes', routeId, async () =>")&&store.includes('getDocsFromServer(query(collection(db,\'deliveries\'),where(\'route_id\',\'==\',routeId)))')&&store.includes('routeDepartureSignature(remote,remoteItems)!==signature'),'server scoped reads and transactional write serialized');
 ok(store.includes("if ((remote.updated_at || null) !== expectedUpdate)"),'stale route guard');
 ok(store.includes("!isRouteDepartureReady(current, routeDeliveries)"),'dispatch guard after ready becomes stale');
-ok(store.includes("if (!get().user?.uid)"),'requires authenticated operator');
+ok(store.includes("const actorUid=get().user?.uid;")&&store.includes("if (!actorUid) throw new Error('Faça login antes de confirmar a rota.');")&&store.includes('syncOwnerStillCurrent(actorUid,get().user?.uid)'),'requires authenticated operator and retains account guard');
 ok(!store.includes('notifyRouteReady'),'no new message trigger');
 ok(ui.includes('Marcar rota pronta para sair'),'details action');
 ok(ui.includes('Reconfirmar rota pronta'),'details recheck');

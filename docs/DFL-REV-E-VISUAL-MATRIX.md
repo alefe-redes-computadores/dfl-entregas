@@ -35,7 +35,7 @@ Fonte soberana: DFL-ENTREGAS-CADERNO-VISUAL-ORIGINAL-REV-E.pdf (61 páginas), ZI
 | OP08/B | 39 | Emblemas comerciais definitivos | components/deliveries/DeliveryOriginBadge.tsx | pendente: auditoria de todas as origens | Não certificada |
 | OP09/B | 40–41 | Autocomplete de clientes | components/deliveries/CustomerAutocomplete.tsx | parcial: esconder incorporados; variantes e prova pendentes | Não certificada |
 | OP10/B | 42 | Reutilizar destino | components/customers/CustomerDestinationSheet.tsx | parcial: vínculo ativo; visual pendente | Não certificada |
-| OP11/B | 43 | Seletor de bebidas | app/entregas/nova/page.tsx | parcial: interpretação; seletor estruturado pendente | Não certificada |
+| OP11/B | 43 | Seletor de bebidas | components/deliveries/OrderBeverageField.tsx | parcial: seletor de rascunho compartilhado; vínculo persistente com ID de catálogo e prova visual pendentes | Não certificada |
 | OP12/B | 44 | Endereço | components/deliveries/AddressAutocomplete.tsx | parcial: componentes preservados | Não certificada |
 | OP13/B | 45 | Assistente de localização | components/deliveries/MiniMap.tsx | parcial: coordenadas válidas; precisão/proveniência | Não certificada |
 | OP14/B | 46 | Otimizador de rota | lib/route-intelligence.ts | pendente | Não certificada |
