@@ -70,6 +70,9 @@ export function AuthGuard({children}:{children:React.ReactNode}){
  const delivery=(id:string,origin:string,mode:string,name:string,completed=false)=>({id,origin,fulfillment_mode:mode,customer_name:name,customer_id:'fixture-customer',route_id:mode==='delivery'?'fixture-route':'',value:50,customer_charge:50,completed,payment_method:'pix',is_paid:completed,address_string:'Rua Laboratório, 1',maps_link:'',created_at:now,operational_date:day,completed_at:completed?now:undefined,order_id:id,order_index:0});
  const product=(id:string,name:string,quantity:number)=>({id,name,category:'Bebidas',unit:'un' as const,current_quantity:quantity,minimum_quantity:3,active:true,created_at:now,updated_at:now});
  useAppStore.setState({authLoaded:true,hasHydrated:true,isSyncing:false,syncError:false,initData:async()=>{},user:{uid:DFL_SUPERADMIN_UID,displayName:'Operador Laboratório'} as any,stockProducts:[product('fixture-zero','Refrigerante Fixture Zero',0),product('fixture-ok','Refrigerante Fixture Normal',12)],stockMovements:[],stockSupplies:[],teamMembers:[{id:'fixture-buyer',name:'Comprador Laboratório',role:'compras',active:true,created_at:now,updated_at:now}],stockSuppliers:[{id:'fixture-bakery',name:'Padaria Laboratório',type:'padaria',active:true,created_at:now,updated_at:now}],selectedDate:new Date(now),routes:[{id:'fixture-route',name:'Rota Laboratório',status:'aberta',motoboy_name:'Entregador Laboratório',motoboy_id:'fixture-driver',assembly_member_id:'fixture-buyer',assembly_member_name:'Comprador Laboratório',change_money:0,created_at:now,operational_date:day},...Array.from({length:3},(_,i)=>({id:'fixture-closed-'+i,name:'Histórico Laboratório '+i,status:'fechada',motoboy_name:'Entregador Laboratório',motoboy_id:'fixture-driver',change_money:0,created_at:now,operational_date:day,end_time:new Date(Date.parse(now)-(i+1)*60000).toISOString()}))],deliveries:[delivery('fixture-ifood','ifood','external_delivery','p0d130050829'),{...delivery('fixture-99','food99','external_delivery','Pedido Noventa'),order_id:'123456'},delivery('fixture-keeta','keeta','external_delivery','Pedido Keeta'),{...delivery('fixture-pickup','loja','pickup','Cliente Laboratório',true),preparation_started_at:new Date(Date.parse(now)-120000).toISOString(),pickup_ready_at:new Date(Date.parse(now)-60000).toISOString(),observation:'Observação sintética do pedido'},delivery('fixture-stop','loja','delivery','Cliente Laboratório')] as any,customers:[{id:'fixture-customer',name:'Cliente Laboratório',phone:'34999990000',origin:'loja',avatar:'package-violet'} as any],motoboys:[{id:'fixture-driver',name:'Entregador Laboratório',active:true,avatar:'users-amber'}]});
+ if(window.sessionStorage.getItem('r85:edit-order-contact')==='1'){
+   useAppStore.setState(state=>({deliveries:state.deliveries.map(d=>d.id==='fixture-stop'?{...d,phone:'34999990000',notify_whatsapp:false,manual_messaging_opt_in_v1:false}:d)}));
+ }
  if(window.sessionStorage.getItem('r85:customer-destinations')==='1'){
    useAppStore.setState({customers:[
      {id:'fixture-customer',name:'Cliente Laboratório',phone:'34999990000',origin:'loja',addresses:[{id:'addr-primary',address:'Rua Laboratório, 1',primary:true},{id:'addr-secondary',address:'Rua Laboratório, 2',primary:false}]},
@@ -517,6 +520,7 @@ try{
   await page.waitForURL(u=>u.pathname==='/entregas'&&u.searchParams.get('customer')==='fixture-customer'&&u.searchParams.get('allDates')==='1');
   const editPage=await ctx.newPage();
   try {
+    await editPage.addInitScript(()=>sessionStorage.setItem('r85:edit-order-contact','1'));
     await editPage.goto(base+'/entregas/editar?id=fixture-stop',{waitUntil:'domcontentloaded',timeout:120000});
     const editPhone=editPage.getByPlaceholder(/WhatsApp/).first();
     await editPhone.waitFor();
@@ -526,6 +530,7 @@ try{
     for(const badge of await editOrigins.locator('[data-origin-size="selection"]').all()){const rect=await badge.boundingBox();assert.equal(rect.width,48);assert.equal(rect.height,48);}
     const editOpt=editPage.getByRole('checkbox',{name:'Avisar pelo WhatsApp',exact:true});
     await editOpt.waitFor();
+    assert.equal((await editPhone.inputValue()).replace(/\D/g,''),'34999990000','edit uses the explicit order recipient');
     assert.equal(await editOpt.count(),1,'edit has only one opt-in');
     assert.equal(await editOpt.isChecked(),false,'editing an opted-out order does not silently activate notices');
     await editOpt.check();
@@ -537,6 +542,20 @@ try{
     await editPhone.fill('(55) 34999-92756');
     assert.equal(await editOpt.count(),0,'invalid replacement cannot authorize');
   }finally{await editPage.close();}
+  const noPhonePage=await ctx.newPage();
+  try {
+    await noPhonePage.goto(base+'/entregas/editar?id=fixture-stop',{waitUntil:'domcontentloaded',timeout:120000});
+    const noPhone=noPhonePage.getByPlaceholder(/WhatsApp/).first();
+    await noPhone.waitFor();
+    assert.equal(await noPhone.inputValue(),'','linked customer phone is not inherited by an order without recipient');
+    assert.equal(await noPhonePage.getByRole('checkbox',{name:'Avisar pelo WhatsApp',exact:true}).count(),0,'no authorization without a valid order recipient');
+    await noPhone.fill('34999990002');
+    const newOpt=noPhonePage.getByRole('checkbox',{name:'Avisar pelo WhatsApp',exact:true});
+    await newOpt.waitFor();
+    assert.equal(await newOpt.isChecked(),false,'new recipient does not inherit consent');
+    await newOpt.check();
+    assert(await newOpt.isChecked(),'new recipient can receive an explicit authorization');
+  }finally{await noPhonePage.close();}
   await page.goto(base+'/entregas/nova',{waitUntil:'domcontentloaded',timeout:120000});
   await page.getByRole('heading',{name:'Cadastrar pedido'}).waitFor();
   const origins=page.locator('[data-origin-selector]');
