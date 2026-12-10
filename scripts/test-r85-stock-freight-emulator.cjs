@@ -161,6 +161,8 @@ async function main(){
   await closedOps.close({...expense('driver-b'),settlement_adjustments:authority.settlementAdjustmentSnapshot([received.adjustment]),settlement_net_payable:25},[received.adjustment.id]);
   assert.equal((await firestore.getDocFromServer(firestore.doc(db,'motoboy_adjustments',received.adjustment.id))).data().status,'incorporated');
   assert.deepEqual((await readDriver('driver-b')).freight_pending_by_date,{});
+  const confirmedReplay=await secondOps.commitPurchaseFreight({...moved.supply,status:'recebido'},undefined);
+  assert.equal(confirmedReplay.supply.id,received.supply.id);assert.equal(confirmedReplay.adjustment,undefined,'same receipt can be read after settlement closure');
   await assert.rejects(()=>ownerOps.commitPurchaseFreight(supply('late-collection','driver-b'),undefined),/acerto/);
   const cancellable=await ownerOps.commitPurchaseFreight(supply('cancel-collection','driver-a'),undefined);
   await ownerOps.deleteUnpostedStockSupply(cancellable.supply.id);

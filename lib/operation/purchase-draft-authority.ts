@@ -10,15 +10,18 @@ export function purchaseRevisionMatches(observed:string|null,actual:string|null|
 
 export type PurchaseAttempt={id:string;createdAt:string};
 type DraftStorage=Pick<Storage,'getItem'|'setItem'|'removeItem'>;
+export function readPurchaseAttempt(storage:DraftStorage,key:string):PurchaseAttempt|null{
+ const raw=storage.getItem(key);
+ if(raw===null)return null;
+ let parsed:PurchaseAttempt;
+ try{parsed=JSON.parse(raw);}catch{throw Error('Tentativa anterior precisa de conferência. Não foi criada outra compra.');}
+ if(!parsed||typeof parsed.id!=='string'||!/^supply-[a-zA-Z0-9-]{1,120}$/.test(parsed.id)||!Number.isFinite(Date.parse(parsed.createdAt)))throw Error('Tentativa anterior inválida. Não foi criada outra compra.');
+ return parsed;
+}
 /** Persist before any network write. A restart reuses the same document ID. */
 export function reservePurchaseAttempt(storage:DraftStorage,key:string,make:()=>PurchaseAttempt):PurchaseAttempt{
- const existing=storage.getItem(key);
- if(existing!==null){
-  let parsed:PurchaseAttempt;
-  try{parsed=JSON.parse(existing);}catch{throw Error('Tentativa anterior precisa de conferência. Não foi criada outra compra.');}
-  if(!parsed||typeof parsed.id!=='string'||!/^supply-[a-zA-Z0-9-]{1,120}$/.test(parsed.id)||!Number.isFinite(Date.parse(parsed.createdAt)))throw Error('Tentativa anterior inválida. Não foi criada outra compra.');
-  return parsed;
- }
+ const existing=readPurchaseAttempt(storage,key);
+ if(existing)return existing;
  const next=make();
  storage.setItem(key,JSON.stringify(next));
  return next;
@@ -34,6 +37,19 @@ export function finishPurchaseAttempt(storage:DraftStorage,key:string,id:string,
  if(!raw||JSON.parse(raw)?.id!==id)return;
  for(const draftKey of draftKeys)storage.removeItem(draftKey);
  clearPurchaseAttempt(storage,key,id);
+}
+/** Recovery is read-only in Firestore. Archive all scoped inputs before
+ * retiring the ID; absence, another ID, or a local storage error never frees it. */
+export function archiveConfirmedPurchaseAttempt(storage:DraftStorage,key:string,confirmedId:string,draftKeys:readonly string[],at:string):string{
+ const current=readPurchaseAttempt(storage,key);
+ if(!current||current.id!==confirmedId)throw Error('A tentativa mudou. Confira novamente.');
+ const archiveKey=key+':recovered:'+encodeURIComponent(confirmedId)+':'+encodeURIComponent(at);
+ const drafts=draftKeys.map(draftKey=>({key:draftKey,value:storage.getItem(draftKey)}));
+ const archive=JSON.stringify({attempt:current,recoveredAt:at,drafts});
+ storage.setItem(archiveKey,archive);
+ if(storage.getItem(archiveKey)!==archive)throw Error('Não foi possível preservar o rascunho anterior.');
+ finishPurchaseAttempt(storage,key,confirmedId,draftKeys);
+ return archiveKey;
 }
 const stable=(value:unknown):unknown=>{
  if(Array.isArray(value))return value.map(stable);

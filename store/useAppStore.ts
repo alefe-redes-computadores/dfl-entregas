@@ -111,11 +111,13 @@ function releaseFreightReservation(index:FreightPendingIndex,date:string,id:stri
 }
 
 async function commitPurchaseFreight(next:StockSupply,previous:StockSupply|undefined,actor?:{uid?:string;name?:string}){
+  if(!actor?.uid||!syncOwnerStillCurrent(actor.uid,useAppStore.getState().user?.uid))throw Error('A conta mudou. Reabra a compra.');
   const now=next.updated_at;
+  let historicalClosed=false;
   if(next.freight_kind==='motoboy'&&!previous?.freight_posted_at){
     const sourceId=`motoboy:${next.freight_motoboy_id}:${dateKey(next.occurred_at)}`;
     const historical=await getDocs(query(collection(db,'operational_expenses'),where('source_id','==',sourceId)));
-    if(!historical.empty)throw Error('O acerto da coleta já foi fechado. Não é possível lançar novo frete.');
+    historicalClosed=!historical.empty;
   }
   return runTransaction(db,async transaction=>{
     const supplyRef=doc(db,'stock_supplies',next.id);
@@ -124,6 +126,7 @@ async function commitPurchaseFreight(next:StockSupply,previous:StockSupply|undef
     if(!actor?.uid||!syncOwnerStillCurrent(actor.uid,useAppStore.getState().user?.uid))throw Error('A conta mudou. Reabra a compra.');
     if(!previous&&remote){if(!samePurchaseCreationIntent(remote,next))throw new PurchaseAttemptConflict(remote.id);return {supply:remote} as ReturnType<typeof planPurchaseFreight>;}
     if(Boolean(previous)!==snapshot.exists())throw Error('Compra alterada em outro aparelho. Sincronize antes de repetir.');
+    if(historicalClosed)throw Error('O acerto da coleta já foi fechado. Não é possível lançar novo frete.');
     if(remote&&remote.updated_at!==previous?.updated_at)throw Error('Compra alterada em outro aparelho. Atualize a tela.');
     if(remote?.stock_integrated_at)throw Error('Compra já integrada ao estoque.');
     const candidate={...remote,...next,freight_posted_at:remote?.freight_posted_at,freight_posting_id:remote?.freight_posting_id,freight_operational_date:remote?.freight_operational_date};
@@ -156,11 +159,13 @@ async function commitPurchaseFreight(next:StockSupply,previous:StockSupply|undef
       const adjustmentRef=doc(db,'motoboy_adjustments',plan.adjustment.id);
       const existing=await transaction.get(adjustmentRef);
       if(existing.exists())throw Error('Frete já lançado.');
+      if(!actor?.uid||!syncOwnerStillCurrent(actor.uid,useAppStore.getState().user?.uid))throw Error('A conta mudou. Reabra a compra.');
       transaction.set(adjustmentRef,sanitizeForFirebase(plan.adjustment));
     }else if(plan.expense){
       const expenseRef=doc(db,'operational_expenses',plan.expense.id);
       const existing=await transaction.get(expenseRef);
       if(existing.exists())throw Error('Frete Uber já lançado.');
+      if(!actor?.uid||!syncOwnerStillCurrent(actor.uid,useAppStore.getState().user?.uid))throw Error('A conta mudou. Reabra a compra.');
       transaction.set(expenseRef,sanitizeForFirebase(plan.expense));
     }
     for(const {ref,pending} of driverRecords.values())transaction.update(ref,{freight_pending_by_date:pending,updated_at:now});

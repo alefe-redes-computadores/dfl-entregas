@@ -44,7 +44,8 @@ const form=fs.readFileSync('components/stock-supplies/StockSupplyForm.tsx','utf8
 assert.match(form,/try \{ writeStockSupplyDraft\(draftKey, formDraft\); \}/);
 assert.match(form,/Não foi possível guardar o rascunho neste aparelho/);
 assert.match(form,/draftStorageFailed && <p role="alert"/);
-assert.match(session,/!localDraftSaved && <p role="alert"/);
+assert.match(session,/localDraftSaved===false && <p role="alert"/);
+assert.match(session,/localDraftSaved===true\?\x27Progresso salvo neste aparelho\.\x27/);
 const notifier=fs.readFileSync('lib/native/notifications.ts','utf8');
 assert.match(notifier,/stockProductsInFlight = new Set<string>/);
 assert.match(notifier,/stockProductsInFlight\.add\(key\)/);

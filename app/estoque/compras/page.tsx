@@ -35,6 +35,7 @@ import { claimSubmission, releaseSubmission } from '@/lib/operation/submissionGa
 
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useAppStore } from '@/store/useAppStore';
+import { PurchaseAttemptRecovery } from '@/components/stock-supplies/PurchaseAttemptRecovery';
 import { purchaseDraftAccountKey,reservePurchaseAttempt,finishPurchaseAttempt,PurchaseAttemptConflict } from '@/lib/operation/purchase-draft-authority';
 import { stockLevel } from '@/lib/stock';
 import { rankStockProducts } from '@/lib/stock-search';
@@ -93,6 +94,7 @@ function AccountShoppingList({uid}:{uid:string}) {
   const STOCK_MARKET_CHECKLIST_KEY=purchaseDraftAccountKey(MARKET_CHECKLIST_BASE,uid);
   const attemptKey=purchaseDraftAccountKey('dfl-purchase-attempt:planner',uid);
   const [conflictId,setConflictId]=useState('');
+  const [recovered,setRecovered]=useState(false);
   const router = useRouter();
 
   const allProducts = useAppStore((state) => state.stockProducts);
@@ -515,7 +517,7 @@ function AccountShoppingList({uid}:{uid:string}) {
   }, [selected, quantities, presentationIds, busy]);
 
   const create = async () => {
-    if (busy || purchaseSubmitLock.current) return;
+    if (busy || purchaseSubmitLock.current || recovered || purchaseCommitted.current) return;
     if(useAppStore.getState().user?.uid!==uid)return;
     if (invalidSelected.length) {
       toast.error(`Revise a quantidade de ${invalidSelected[0].name}. Nenhum item será omitido silenciosamente.`);
@@ -656,7 +658,7 @@ function AccountShoppingList({uid}:{uid:string}) {
         </div>
       </section>
 
-      {conflictId&&<button type="button" className="min-h-11 w-full rounded-xl border border-amber-500/30 text-xs font-bold text-amber-200" onClick={()=>router.push('/abastecimentos/detalhes?id='+encodeURIComponent(conflictId))}>Consultar compra da tentativa anterior</button>}
+      <PurchaseAttemptRecovery uid={uid} attemptKey={attemptKey} draftKeys={[STOCK_PURCHASE_DRAFT_KEY,STOCK_MARKET_CHECKLIST_KEY]} conflictId={conflictId} busy={busy} onRecovered={()=>{purchaseCompletedRef.current=true;purchaseCommitted.current=true;setRecovered(true);}}/>
       {draftStorageFailed && (
         <p role="alert" className="mb-3 rounded-xl border border-amber-500/35 bg-amber-500/[.08] px-3 py-2.5 text-[11px] font-semibold text-amber-200">
           Não foi possível guardar o rascunho neste aparelho. Confira o espaço de armazenamento antes de sair.

@@ -13,6 +13,7 @@ import { feedbackError, feedbackSuccess } from '@/lib/ui-feedback';
 import { useAppStore } from '@/store/useAppStore';
 import type { StockSupply } from '@/types';
 import {stockSupplyDraftKey} from '@/lib/stock-supply-draft';
+import {PurchaseAttemptRecovery} from '@/components/stock-supplies/PurchaseAttemptRecovery';
 import { purchaseDraftAccountKey,reservePurchaseAttempt,finishPurchaseAttempt,PurchaseAttemptConflict } from '@/lib/operation/purchase-draft-authority';
 
 export default function NewStockSupplyPage(){
@@ -23,6 +24,7 @@ export default function NewStockSupplyPage(){
 function AccountNewStockSupplyPage({uid}:{uid:string}) {
   const attemptKey=purchaseDraftAccountKey('dfl-purchase-attempt:form',uid);
   const [conflictId,setConflictId]=useState('');
+  const [recovered,setRecovered]=useState(false);
   const router = useRouter();
   const addStockSupply = useAppStore(
     (state) => state.addStockSupply,
@@ -91,12 +93,12 @@ function AccountNewStockSupplyPage({uid}:{uid:string}) {
         to="/abastecimentos"
       />
 
-      {conflictId&&<button type="button" className="mb-3 min-h-11 w-full rounded-xl border border-amber-500/30 text-xs font-bold text-amber-200" onClick={()=>router.push('/abastecimentos/detalhes?id='+encodeURIComponent(conflictId))}>Consultar compra da tentativa anterior</button>}
+      {!recovered&&<><PurchaseAttemptRecovery uid={uid} attemptKey={attemptKey} draftKeys={[purchaseDraftAccountKey(stockSupplyDraftKey(),uid)]} conflictId={conflictId} busy={busy} onRecovered={()=>setRecovered(true)}/>
       <StockSupplyForm
         busy={busy}
         submitLabel="Registrar compra"
         onSubmit={save}
-      />
+      /></>}
     </div>
   );
 }

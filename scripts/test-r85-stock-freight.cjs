@@ -98,6 +98,8 @@ const transactionHelper=(next,previous)=>helpers.commitPurchaseFreight(next,prev
  await assert.rejects(()=>transactionHelper(base,undefined),/dados diferentes/);
  await assert.rejects(()=>transactionHelper({...final.supply,transport_amount:30,total_amount:130},final.supply),/Frete já lançado/);
  docs.set('operational_expenses/closed',{source_id:'motoboy:'+driver.id+':'+day});
+ const replayClosed=await transactionHelper({...started.supply,status:'recebido'},undefined);
+ assert.equal(replayClosed.supply.id,final.supply.id);assert.equal(replayClosed.adjustment,undefined);
  await assert.rejects(()=>transactionHelper({...base,id:'another',status:'recebido'},undefined),/acerto/);
  await assert.rejects(()=>transactionHelper({...base,id:'future-closed'},undefined),/acerto/);
  const paid=await transactionHelper({...base,id:'uber-2',freight_kind:'uber',status:'recebido'},undefined);

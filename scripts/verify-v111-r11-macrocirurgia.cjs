@@ -49,7 +49,7 @@ const session=read('components/stock-supplies/ShoppingSession.tsx');
 const pricing=read('lib/stock-shopping.ts');
 assert(form.includes('supplierPurchaseInsights(historicalSupplies')&&form.includes('recommendationsById.get(product.id)'),'índice compartilhado evita trabalho N×M');
 assert(session.includes('pagehide')&&session.includes('setTimeout(persist, 250)'),'rascunho protegido em navegação e IO moderado');
-assert(session.includes('finishInFlight.current = true')&&session.includes('await onFinish(items);'),'autoridade transacional e idempotência preservadas');
+assert(session.includes('finishInFlight.current = true')&&session.includes('await onFinish(items,supply.updated_at??null);'),'autoridade transacional e idempotência preservadas');
 assert(session.includes('if (completedSessionRef.current === supply.id) return;'),'finalização não ressuscita o rascunho em atualização do pedido');
 assert(pricing.includes('rows.slice(0,40)')&&pricing.includes('values.reduce('),'sinal de preço bounded, sem spread gigante');
 console.log('R11 integração: 5 contratos de performance, integridade e preço');
