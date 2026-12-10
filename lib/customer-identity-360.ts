@@ -8,6 +8,13 @@ export function assertActiveCustomerRecord(customer:Customer|undefined,expectedI
  if(!customer||customer.id!==expectedId||!activeCustomer(customer))throw new Error('Cadastro não está mais disponível. Atualize a lista e selecione o cliente novamente.');
  return customer;
 }
+/** Read each referenced customer once INSIDE the order transaction.
+ * Blank ID remains valid for an unidentified order; a nonempty ID must exist. */
+export async function assertActiveCustomerLinks(ids:readonly (string|undefined)[],read:(id:string)=>Promise<Customer|undefined>):Promise<void>{
+ const unique=[...new Set(ids.filter((id):id is string=>id!==undefined&&id!==''))];
+ if(unique.some(id=>!id.trim()||id.includes('/')||id!==id.trim()))throw Error('Vínculo de cliente inválido.');
+ await Promise.all(unique.map(async id=>assertActiveCustomerRecord(await read(id),id)));
+}
 const phones=(c:Customer)=>new Set(customerPhones(c).filter(p=>!/(proxy|mascarad|virtual|intermedi|central|tempor.r|compartilh)/i.test(p.label||'')).map(p=>explicitBrazilPhone(p.number)).filter(Boolean));
 const addresses=(c:Customer)=>customerAddresses(c).map(a=>a.address).filter(Boolean);
 export function identityDecision(a:Customer,b:Customer):'strong'|'review'|'distinct'{

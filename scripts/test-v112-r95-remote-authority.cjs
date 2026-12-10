@@ -53,8 +53,13 @@ rejects(()=>adjust(a,undefined),'outro aparelho');
 const store=read('store/useAppStore.ts'),pre=read('scripts/pre-apk.cjs');
 for(const [part,label] of [
  ['if (criticalOperation)', 'conclusao, reabertura, mudanca e retorno exigem leitura remota'],
- ['const criticalOperation = isCompleting || isReopening || routeChanged || isReturning || contactChanged || Boolean(linkedContactPatch) || confirmingSitePix || confirmingManualPix || expectedUpdatedAt!==undefined;', 'retorno e edição com revisão explícita integram fronteira crítica transacional'],
+ ['const criticalOperation = isCompleting || isReopening || routeChanged || isReturning || contactChanged || Boolean(linkedContactPatch) || confirmingSitePix || confirmingManualPix || expectedUpdatedAt!==undefined || customerLinkChanged;', 'retorno, edição com revisão explícita e novo vínculo integram fronteira crítica transacional'],
  ['assertRemoteDeliveryTransition(deliveryToUpdate, remoteDelivery, dataWithTimestamp, remoteRoute, needsRoute)', 'autoridade remota chamada'],
+ ['assertActiveCustomerLinks([customerLinkChanged ? nextDelivery.customer_id : undefined]', 'novo vínculo revalidado na transação'],
+ ['assertActiveCustomerLinks(prepared.map(item => item.customer_id)', 'lote confere todos os vínculos antes de criar pedidos'],
+ ['assertActiveCustomerLinks([delivery.customer_id]', 'cadastro individual valida vínculo antes de criar pedido'],
+ ['assertActiveCustomerLinks([selectedPatch?.customer_id !== selected.customer_id', 'transferência com edição também verifica vínculo'],
+ ['projectionCustomerActive', 'métricas não escrevem em aliases'],
  ["queueDeliveryDocuments(queueEntityWrite, [id], () => batch.commit())", 'fila R94 para demais edições'],
  ["queueDeliveryDocuments(queueEntityWrite, [id], () =>", 'fila R94 para commits críticos'],
  ["queueEntityWrite('customers', customer.id, commitCritical)",'resumo do cliente usa fila existente'],

@@ -41,7 +41,7 @@ assert(r.items.some(x=>x.name==='GUARANÁ 1,5L'&&x.qty===1));
 const {parseBeverageTokens,reviewBeverageField}=load('lib/operation/beverage-normalization.ts');
 assert.deepEqual(reviewBeverageField('Guaraná 1,5 L; Água 500ml').tokens,[{name:'GUARANÁ 1,5L',qty:1},{name:'ÁGUA 500ML',qty:1}]);
 assert.deepEqual(reviewBeverageField('Guaranáx; Cocaína').tokens,[],'prefixos não são produtos');
-const {assertActiveCustomerRecord}=load('lib/customer-identity-360.ts');
+const {assertActiveCustomerRecord,assertActiveCustomerLinks}=load('lib/customer-identity-360.ts');
 const active={id:'test-active',name:'Sintético'};
 assert.equal(assertActiveCustomerRecord(active,active.id),active);
 assert.throws(()=>assertActiveCustomerRecord(undefined,active.id));
@@ -64,4 +64,13 @@ assert.equal(duplicates([first,{...second,internal_owner_verified:true}],[]).len
 assert.equal(duplicates([first,{...second,phones:[{id:'p',number:first.phone,label:'Proxy mascarado'}]}],[]).length,0);
 assert.equal(duplicates([{...first,phone:'34987xxxx4321'},{...second,phone:'34987xxxx4321'}],[]).length,0);
 assert.equal(duplicates([first,{...second,id:'a'}],[]).length,0);
-console.log('Operational intelligence initial: observed ranges, unresolved beverage fragments, address search and conservative review PASS (synthetic fixtures).');
+(async()=>{
+ const calls=[];
+ const read=async id=>{calls.push(id);return id==='active'?{id,name:'Sintético'}:id==='alias'?{id,name:'Sintético',merged_into:'active'}:undefined;};
+ await assertActiveCustomerLinks(['','active','active',undefined],read);
+ assert.deepEqual(calls,['active'],'only distinct nonempty IDs are read');
+ await assert.rejects(()=>assertActiveCustomerLinks(['active','alias'],read),/não está mais disponível/);
+ await assert.rejects(()=>assertActiveCustomerLinks(['missing'],read),/não está mais disponível/);
+ await assert.rejects(()=>assertActiveCustomerLinks(['bad/path'],read),/inválido/);
+ console.log('Operational intelligence: ranges, beverage fragments, address search, identity and active relational links PASS (synthetic fixtures).');
+})().catch(error=>{console.error(error);process.exitCode=1;});

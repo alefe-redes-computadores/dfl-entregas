@@ -1,4 +1,4 @@
-import {findStrongCustomer,activeCustomer,assertActiveCustomerRecord} from '@/lib/customer-identity-360';
+import {findStrongCustomer,activeCustomer,assertActiveCustomerRecord,assertActiveCustomerLinks} from '@/lib/customer-identity-360';
 import {customerIdentityRequest} from '@/lib/integration/client/customerIdentity';
 import { futureRoutePlan } from '@/lib/operation/future-route-planning';
 import { create } from 'zustand';
@@ -2120,11 +2120,18 @@ export const useAppStore = create<AppState>()(
 
         try {
           const safeData = sanitizeForFirebase(deliveryWithTimestamp);
-          if (canonicalId) {
-            // Transacao no mesmo documento de deliveries: segunda criacao falha, nunca sobrescreve.
+          if (canonicalId || delivery.customer_id) {
+            // ID do pedido e vínculo do cliente são conferidos no mesmo commit.
+            // A incorporação concorrente do cliente força retry ou rejeição, nunca recriação.
             await queueEntityWrite('deliveries', delivery.id, () => runTransaction(db, async (transaction) => {
               const ref = doc(db, 'deliveries', delivery.id);
-              const prior = await transaction.get(ref);
+              const [prior] = await Promise.all([
+                transaction.get(ref),
+                assertActiveCustomerLinks([delivery.customer_id], async id => {
+                  const snap = await transaction.get(doc(db, 'customers', id));
+                  return snap.exists() ? {...snap.data(), id: snap.id} as Customer : undefined;
+                }),
+              ]);
               assertFreshRemoteImportIds([delivery.id], prior.exists() ? [prior.id] : []);
               transaction.set(ref, safeData);
             }));
@@ -2213,13 +2220,19 @@ export const useAppStore = create<AppState>()(
         });
         set((state) => ({ deliveries: [...prepared, ...state.deliveries] }));
         try {
-          if (prepared.some((delivery) => Boolean(deliveryImportDocumentId(delivery)))) {
+          if (prepared.some((delivery) => Boolean(deliveryImportDocumentId(delivery) || delivery.customer_id))) {
             // Nenhum slot pode ser sobrescrito. A verificacao e o commit sao atomicos no Firestore.
             // A transacao le todos os docs ANTES de criar qualquer um.
             if (prepared.length > 250) throw new Error('Lote muito grande; separe em grupos menores.');
             await queueDeliveryDocuments(queueEntityWrite, prepared.map((delivery) => delivery.id), () => runTransaction(db, async (transaction) => {
               const refs = prepared.map((item) => doc(db, 'deliveries', item.id));
-              const previous = await Promise.all(refs.map((ref) => transaction.get(ref)));
+              const [previous] = await Promise.all([
+                Promise.all(refs.map((ref) => transaction.get(ref))),
+                assertActiveCustomerLinks(prepared.map(item => item.customer_id), async id => {
+                  const snap = await transaction.get(doc(db, 'customers', id));
+                  return snap.exists() ? {...snap.data(), id: snap.id} as Customer : undefined;
+                }),
+              ]);
               assertFreshRemoteImportIds(prepared.map((item) => item.id), previous.filter((snapshot) => snapshot.exists()).map((snapshot) => snapshot.id));
               prepared.forEach((item, index) => transaction.set(refs[index], sanitizeForFirebase(item)));
             }));
@@ -2384,6 +2397,10 @@ export const useAppStore = create<AppState>()(
               const [[fromSnap, toSnap], snapshots] = await Promise.all([
                 Promise.all([transaction.get(fromRef), toRef ? transaction.get(toRef) : Promise.resolve(null)]),
                 Promise.all(refs.map(ref => transaction.get(ref))),
+                assertActiveCustomerLinks([selectedPatch?.customer_id !== selected.customer_id ? selectedPatch?.customer_id : undefined], async id => {
+                  const snap = await transaction.get(doc(db, 'customers', id));
+                  return snap.exists() ? {...snap.data(), id: snap.id} as Customer : undefined;
+                }),
               ]);
               const remoteFrom = fromSnap.exists() ? { ...fromSnap.data(), id: sourceId } as Route : null;
               const remoteTo = toSnap?.exists() ? { ...toSnap.data(), id: destinationId } as Route : null;
@@ -2677,7 +2694,8 @@ export const useAppStore = create<AppState>()(
         let deliveryCommitCompleted = false;
         let customerProjectionApplied=true;
         const conflictSnapshot:{delivery?:Delivery}={};
-        const criticalOperation = isCompleting || isReopening || routeChanged || isReturning || contactChanged || Boolean(linkedContactPatch) || confirmingSitePix || confirmingManualPix || expectedUpdatedAt!==undefined;
+        const customerLinkChanged = updatedData.customer_id !== undefined && updatedData.customer_id !== deliveryToUpdate.customer_id;
+        const criticalOperation = isCompleting || isReopening || routeChanged || isReturning || contactChanged || Boolean(linkedContactPatch) || confirmingSitePix || confirmingManualPix || expectedUpdatedAt!==undefined || customerLinkChanged;
         const criticalQueuedAt = Date.now();
         let criticalRemoteStartedAt = 0;
         try {
@@ -2709,9 +2727,14 @@ export const useAppStore = create<AppState>()(
                 needsRoute ? transaction.get(doc(db, 'routes', nextRouteId)) : Promise.resolve(null),
                 customerRef?transaction.get(customerRef):Promise.resolve(null),
                 pixRef?transaction.get(pixRef):Promise.resolve(null),
+                assertActiveCustomerLinks([customerLinkChanged ? nextDelivery.customer_id : undefined], async id => {
+                  const snap = await transaction.get(doc(db, 'customers', id));
+                  return snap.exists() ? {...snap.data(), id: snap.id} as Customer : undefined;
+                }),
               ]);
               if(linkedContactPatch){
                 const remote=contactSnap?.data();
+                assertActiveCustomerRecord(contactSnap?.exists() ? {...remote, id: contactSnap.id} as Customer : undefined, linkedContactPatch.id);
                 const expected=linkedContactPatch.expected;
                 if(!contactSnap?.exists()||JSON.stringify(remote?.phone??null)!==JSON.stringify(expected.phone??null)||
                   JSON.stringify(remote?.phones??[])!==JSON.stringify(expected.phones??[])||(remote?.updated_at||'')!==(expected.updated_at||''))
@@ -2730,12 +2753,13 @@ export const useAppStore = create<AppState>()(
               }
               transaction.update(deliveryRef, safeData);
               if(pixRef&&pixRecord)transaction.set(pixRef,pixRecord);
-              if (customerRef && updatedCustomerData && contactSnap?.exists()) {
+              const projectionCustomerActive = Boolean(contactSnap?.exists() && !contactSnap.data()?.merged_into && remoteDelivery?.customer_id === customer?.id);
+              if (customerRef && updatedCustomerData && projectionCustomerActive) {
                 transaction.update(customerRef, sanitizeForFirebase(updatedCustomerData));
               }
-              // Alteração explícita de contato já passou pela guarda acima;
-              // não recriamos cadastros removidos apenas para atualizar métricas.
-              return !customerRef||Boolean(contactSnap?.exists());
+              // Alteração explícita de contato já passou pela guarda acima.
+              // Métricas nunca escrevem em aliases ou recriam cadastros removidos.
+              return !customerRef||projectionCustomerActive;
             }).then(applied=>{customerProjectionApplied=applied;});
             await queueDeliveryDocuments(queueEntityWrite, [id], () =>
               updatedCustomerData && customer
@@ -2750,7 +2774,7 @@ export const useAppStore = create<AppState>()(
             // The server proved the customer document absent; evict only the
             // same optimistic cache object, never a newer local edit or remote row.
             set(current=>({customers:current.customers.filter(item=>item.id!==customer.id||item!==optimisticCustomer)}));
-            toast.warning('Baixa salva. Cadastro vinculado não encontrado no servidor.',{id:'delivery-customer-link:'+id,description:'Confira o vínculo do cliente. A entrega não foi revertida.'});
+            toast.warning('Pedido salvo. Cadastro vinculado indisponível.',{id:'delivery-customer-link:'+id,description:'Confira o vínculo do cliente. A alteração do pedido foi preservada.'});
           }
           if(confirmingManualPix&&pixRecord){
             void import('@/lib/integration/client/r76KitchenKick').then(({kickManualPixConfirmation})=>kickManualPixConfirmation(id)).then(result=>{

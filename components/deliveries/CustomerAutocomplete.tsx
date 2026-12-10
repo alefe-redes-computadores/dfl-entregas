@@ -69,11 +69,12 @@ export function CustomerAutocomplete({
     // comparar nome inteiro e endereco ANTES de ranquear resultados.
     const candidates = strictMatch
       ? customers.filter((customer) =>
+          !customer.merged_into &&
           normalizeCustomerName(customer.name) === nameQuery &&
           Boolean(addressContext) &&
           customerAddresses(customer).some((entry) =>
             sameCustomerIdentityAddress(entry.address, addressContext)))
-      : customers;
+      : customers.filter(customer => !customer.merged_into);
 
     return candidates
       .map((customer) => {
@@ -149,6 +150,10 @@ export function CustomerAutocomplete({
   }, []);
 
   function handleSelect(customer: Customer) {
+    if (customer.merged_into || !customers.some(current => current.id === customer.id && !current.merged_into)) {
+      setShowSuggestions(false);
+      return;
+    }
     const typedQuery = value;
     onChange(customer.name);
     onSelect?.(customer, typedQuery);
