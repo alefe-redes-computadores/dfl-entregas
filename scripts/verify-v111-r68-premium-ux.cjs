@@ -14,14 +14,18 @@ ok(site.includes('Pedidos do Site') && site.includes('projection.total'), 'Caixa
 ok(!site.includes('projection.scheduled+projection.review'), 'Caixa nao repete grades de numeros');
 ok(site.includes('projection.ready') && site.includes('projection.commercial') && site.includes('projection.review'), 'Filtros seguem completos');
 ok(
-  site.includes('Pedido #{delivery.external_order_id') ||
-  (site.includes('Site · #{siteHistoryCompactId(delivery)}') &&
-    site.includes('Mostrar ID completo') &&
+  (site.includes('siteOrderDisplayReference(delivery)') &&
+    site.includes('siteHistoryCompactId(delivery)') &&
+    site.includes('Identificação do pedido') && site.includes('Mostrar ID completo') &&
     site.includes('{delivery.external_order_id||delivery.order_id||delivery.id}') &&
     site.includes('{item.external_order_id||item.order_id||item.id}') &&
     read('lib/operation/site-order-history-r161.ts').includes('raw.slice(-8).toUpperCase()')),
   'Pedido individual identificado: código curto e ID integral acessível'
 );
+const {loadPure}=require('./helpers/load-residual-pure.cjs');
+const {siteOrderDisplayReference}=loadPure('lib/operation/site-order-presentation.ts');
+ok(siteOrderDisplayReference({order_id:'AB123',external_order_id:'uuid-technical',id:'a'})==='Pedido #AB123','código comercial real');
+ok(siteOrderDisplayReference({order_id:'',external_order_id:'uuid-technical',id:'a'})==='Pedido do Site','não inventa número comercial por ID técnico');
 ok(site.includes('allocate(delivery.id'), 'Alocacao transacional preservada');
 ok(command.includes('siteInboxSummary(siteInbox)'), 'Home resume apenas contagens relevantes');
 ok(
@@ -34,7 +38,7 @@ ok(command.includes("key: 'broken-route-link'"), 'Corrompidos mantem acao propri
 ok(!command.includes('pendingSiteOrders = useMemo('), 'Home nao ordena backlog duplicado');
 ok(shift.includes('stockAttention > 0 && <button') && shift.includes("router.push('/estoque')"), 'Estoque abertura acionavel');
 ok(!shift.includes('Bebidas conferidas') && !shift.includes('Saldos sem alerta'), 'Sem placeholders de alertas resolvidos');
-ok(home.includes('Faturamento do período') && home.includes('Pedidos em dia') && home.includes('const pendingOrders = pendingDeliveries + pendingStoreOrders.length'), 'Sem rótulo financeiro ambiguo na Home');
+ok(home.includes('Valor dos pedidos') && home.includes('Valor dos concluídos') && home.includes('Pedidos em dia') && home.includes('const pendingOrders = pendingDeliveries + pendingStoreOrders.length'), 'Sem rótulo financeiro ambiguo na Home');
 ok(cards.includes('pedidos nesta parada') && !cards.includes('pedidos · 1 parada'), 'Sem numero de pedidos duplicado no titulo');
 ok(cards.includes('groupedPending'), 'Pendencias agrupadas visiveis');
 ok(nav.includes('siteInboxProjection(deliveries).total'), 'Badge sincronizado nao regrediu');

@@ -32,9 +32,7 @@ import { Capacitor } from "@capacitor/core";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
 
 import { useAppStore } from "@/store/useAppStore";
-import { parseMarketplaceOrders } from '@/lib/operation/marketplace-text-parser';
-import { isFood99Text } from '@/lib/food99-order';
-import { isKeetaText } from '@/lib/keeta-order';
+import { parseUniversalOrders } from '@/lib/operation/marketplace-text-parser';
 import { knownOperationalNeighborhoods } from "@/lib/address-quality";
 import { dateKey } from "@/lib/operational-time";
 import {
@@ -54,7 +52,8 @@ const sourceMeta = {
   food99: { label: "99Food", icon: ShoppingBag },
   keeta: { label: "Keeta", icon: ShoppingBag },
   whatsapp: { label: "WhatsApp", icon: MessageCircle },
-  texto: { label: "Texto", icon: FileText },
+  loja: {label:'Loja',icon:Inbox},
+  texto: { label: "Origem a confirmar", icon: FileText },
 };
 
 export default function DeliveryInboxPage() {
@@ -103,12 +102,12 @@ export default function DeliveryInboxPage() {
   }, [today]);
 
   const persist = (next: DeliveryInboxDraft[]) => {
-    setDrafts(next);
     saveInboxDay({
       version: 1,
       dayKey: today,
       drafts: next,
     });
+    setDrafts(next);
   };
 
   // R199: sincronizacao de outro dispositivo pode mudar a elegibilidade
@@ -156,13 +155,10 @@ export default function DeliveryInboxPage() {
         void Haptics.impact({ style: ImpactStyle.Medium }).catch(() => undefined);
       }
 
-      const chosenSource = importSource === 'auto'
-        ? (isKeetaText(raw) ? 'keeta' : isFood99Text(raw) ? 'food99' : 'ifood')
-        : importSource;
-      const parsed = parseMarketplaceOrders(chosenSource,raw,{knownNeighborhoods:neighborhoods,knownCustomerNames});
+      const parsed = parseUniversalOrders(raw,importSource,{knownNeighborhoods:neighborhoods,knownCustomerNames});
 
       if (!parsed.length) {
-        toast.error(chosenSource === 'keeta' ? "Keeta: cole um pedido por vez e confira o número." : "Não consegui separar nenhum pedido.", {
+        toast.error("Não consegui separar nenhum pedido.", {
           description:
             "O texto continua aqui para você ajustar sem perder nada.",
         });
@@ -171,12 +167,12 @@ export default function DeliveryInboxPage() {
 
       const incoming = parsed.map((order, index) =>
         createInboxDraft(
-          order,
-          raw,
+          order.parsed,
+          order.raw,
           today,
           deliveries,
           index,
-          importSource === 'auto' ? undefined : importSource,
+          order.source,
         ),
       );
 
@@ -210,6 +206,8 @@ export default function DeliveryInboxPage() {
           description: `${needsReview ? `${needsReview} precisam de revisão. ` : "Todos prontos para lançar. "}${skipped ? `${skipped} repetido(s) ignorado(s).` : ""}`,
         },
       );
+    } catch {
+      toast.error('Não foi possível guardar os rascunhos.', {description:'O texto permanece disponível. Tente novamente antes de sair.'});
     } finally {
       importLock.current = false;
       setProcessing(false);
@@ -242,7 +240,7 @@ export default function DeliveryInboxPage() {
   };
 
   const launch = (draft: DeliveryInboxDraft) => {
-    if (draft.status === 'launching' || draft.status === 'launched' || draft.status === 'discarded') return;
+    if (draft.source==='texto'||draft.status === 'launching' || draft.status === 'launched' || draft.status === 'discarded') return;
     // Ultima verificacao local: o efeito de reconciliacao pode nao ter
     // renderizado ainda quando a entrega chegou da nuvem.
     const freshDuplicate = findInboxDuplicate(draft.parsed, useAppStore.getState().deliveries, draft.source);
@@ -357,13 +355,13 @@ export default function DeliveryInboxPage() {
           <button type="button" onClick={()=>setChannel('site')}
             className="flex min-h-12 w-full items-center gap-3 rounded-2xl border border-emerald-500/35 bg-emerald-500/[.09] px-3 py-2.5 text-left text-emerald-100"
             aria-label={`${siteBacklog.total} pedido(s) do Site aguardando organização. Abrir pedidos do Site.`}>
-            <span className="relative grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-500/15"><Inbox size={18}/><span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-emerald-400 px-1 text-center text-[10px] font-black text-zinc-950">{siteBacklog.total}</span></span>
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-500/15"><Inbox size={18}/></span>
             <span className="min-w-0 flex-1"><strong className="block text-xs">{siteBacklog.total} pedido{siteBacklog.total===1?'':'s'} do Site aguardando</strong><span className="block text-[10px] text-emerald-100/75">Toque para conferir e organizar na Caixa</span></span>
             <ChevronRight size={17}/>
           </button>
         )}
         <nav aria-label="Fontes da Caixa de Entrada" className="grid grid-cols-2 gap-2">
-          <button type="button" onClick={()=>setChannel('site')} aria-pressed={channel==='site'} className={`min-h-12 rounded-xl border text-xs font-black ${channel==='site'?'border-emerald-500/40 bg-emerald-500/10 text-emerald-200':'border-zinc-800 text-zinc-400'}`}>Site</button>
+          <button type="button" onClick={()=>setChannel('site')} aria-pressed={channel==='site'} className={`min-h-12 rounded-xl border text-xs font-black ${channel==='site'?'border-sky-500/40 bg-sky-500/10 text-sky-200':'border-zinc-800 text-zinc-400'}`}>Site</button>
           <button type="button" onClick={()=>setChannel('manual')} aria-pressed={channel==='manual'} className={`min-h-12 rounded-xl border text-xs font-black ${channel==='manual'?'border-violet-500/40 bg-violet-500/10 text-violet-200':'border-zinc-800 text-zinc-400'}`}>Importar</button>
         </nav>
 
@@ -492,6 +490,13 @@ export default function DeliveryInboxPage() {
                 key={draft.id}
                 draft={draft}
                 onLaunch={() => launch(draft)}
+                onSource={(source)=>{
+                   const interpreted=parseUniversalOrders(draft.rawText,source,{knownNeighborhoods:neighborhoods,knownCustomerNames});
+                   if(interpreted.length!==1||interpreted[0].source!==source){toast.warning('Confira a origem e o texto original antes de continuar.');return;}
+                   const revised=createInboxDraft(interpreted[0].parsed,draft.rawText,today,deliveries,0,source);
+                   try{persist(drafts.map(item=>item.id===draft.id?{...revised,id:item.id,createdAt:item.createdAt,rawText:draft.rawText}:item));}
+                   catch{toast.error('Não foi possível guardar a revisão. O rascunho anterior foi preservado.');}
+                 }}
                 onDiscard={() => discard(draft.id)}
               />
             ))}
@@ -537,11 +542,12 @@ export default function DeliveryInboxPage() {
 function DraftCard({
   draft,
   onLaunch,
-  onDiscard,
+  onDiscard,onSource,
 }: {
   draft: DeliveryInboxDraft;
   onLaunch: () => void;
   onDiscard: () => void;
+  onSource:(source:DeliveryInboxDraft['source'])=>void;
 }) {
   const meta = sourceMeta[draft.source];
   const Icon = meta.icon;
@@ -572,10 +578,8 @@ function DraftCard({
               {meta.label}
             </span>
 
-            {draft.confidence < 80 && (
-              <span className="rounded-full bg-zinc-950 px-2 py-0.5 text-[9px] font-bold text-amber-300">
-                Leitura {draft.confidence}% · conferir
-              </span>
+            {needsReview && !duplicate && (
+              <span className="rounded-full bg-zinc-950 px-2 py-0.5 text-[10px] font-bold text-amber-300">{draft.source==='texto'?'Origem a confirmar':'Revisão necessária'}</span>
             )}
 
             {draft.status === 'launching' ? (
@@ -591,14 +595,14 @@ function DraftCard({
             )}
           </div>
 
-          <h3 className="mt-1.5 truncate text-sm font-black">
+          <h3 className="mt-1.5 break-words text-sm font-black">
             {draft.parsed.customerName ||
               "Cliente não identificado"}
           </h3>
 
           <p className="mt-0.5 line-clamp-2 text-[10px] leading-relaxed text-zinc-500">
             {draft.parsed.address ||
-              (draft.source === 'food99' || draft.source === 'keeta' ? 'Entrega pela plataforma · endereço não obrigatório' : 'Endereço ainda não identificado')}
+              'Destino não informado · conforme modalidade'}
           </p>
 
           {(draft.parsed.orderId ||
@@ -660,9 +664,10 @@ function DraftCard({
         </div>
       )}
 
+      {draft.source==='texto'&&<div className="mt-3 space-y-2"><p className="text-xs text-zinc-400">Confirme a origem comercial antes de lançar.</p><div className="grid grid-cols-2 gap-2">{(['ifood','food99','keeta','whatsapp','loja'] as const).map(source=><button key={source} type="button" onClick={()=>onSource(source)} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">{sourceMeta[source].label}</button>)}</div><details className="rounded-xl border border-zinc-800 p-2"><summary className="min-h-8 text-xs text-zinc-300">Texto original</summary><p className="whitespace-pre-wrap break-words text-xs text-zinc-400">{draft.rawText}</p></details></div>}
       <button
         onClick={onLaunch}
-        disabled={duplicate || draft.status === 'launching'}
+        disabled={duplicate || draft.status === 'launching' || draft.source==='texto'}
         className="mt-3 flex h-10 w-full items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950 px-3 text-[10px] font-black text-zinc-300 disabled:opacity-35 active:scale-[.99]"
       >
         <span>

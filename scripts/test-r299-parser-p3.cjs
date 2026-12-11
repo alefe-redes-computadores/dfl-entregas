@@ -73,9 +73,11 @@ for(const marker of [
 for(const marker of [
  'normalizeBeverageList(item.drinks)',"isKeeta ? 'border-violet-400/25",'Configurações avançadas · pedido de teste',
  'Configurações avançadas · métricas do cliente','ownerIdentityAmongDrafts && <section',
- 'if (isKeeta) setKeetaPaymentReviewed(false)',
+ 'if (isKeeta&&parsed.paymentMethod&&!parsed.paymentReview) setKeetaMethodKnown(true)',
 ])check('novo preserva '+marker,novo.includes(marker));
 check('Gate P1 e P2 mantidos',read('scripts/pre-apk.cjs').includes('test-r299-core-p1.cjs')&&read('scripts/pre-apk.cjs').includes('test-r299-clientes-p2.cjs'));
 check('Gate P3 registrado',read('scripts/pre-apk.cjs').includes('test-r299-parser-p3.cjs'));
 check('Sem chamadas remotas novas em utilitários',!/\b(fetch|setDoc|getDocs|onSnapshot|runTransaction)\s*\(/.test(read('lib/operation/beverage-normalization.ts')+read('lib/operation/marketplace-text-parser.ts')));
 console.log(`R299 P3 APROVADA: ${count} verificacoes comportamentais e estruturais, sem rede.`);
+
+check('Keeta sem checkbox redundante',!novo.includes('keetaPaymentReviewed')&&novo.includes('keetaMethodKnown')&&novo.includes('Escolha a forma de pagamento identificada no pedido'));

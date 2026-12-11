@@ -46,7 +46,7 @@ ok(card.includes("await updateDelivery(delivery.id, { completed: false })"),'des
 ok(card.includes('failed.length > 0') && card.includes('pendingLabels.map((label,index)') && card.includes('failureReasons.set(item.id') && card.includes('failureReasons.get(failed[index].id)'),'falhas parciais da baixa são comunicadas');
 ok(!/\b(onSnapshot|runTransaction|collection\()/.test(card),'cards sem novas operações Firestore');
 const page = read('app/entregas/page.tsx');
-ok(page.includes('const routeById = useMemo(() => new Map('),'rotas indexadas por snapshot na lista');
+ok(page.includes('const routeById=useMemo(()=>operationalRouteIndex(routes),[routes])')&&read('lib/operation/contextual-orders.ts').includes('new Map(routes.filter('),'rotas indexadas por snapshot na lista, excluídas as sintéticas');
 ok(page.includes('const customerById = useMemo(() => new Map('),'clientes indexados por snapshot na lista');
 ok(page.includes('routeById.get(delivery.route_id'),'sem busca linear de rota por pedido');
 ok(page.includes('customerById.get(delivery.customer_id'),'sem busca linear de cliente por pedido');

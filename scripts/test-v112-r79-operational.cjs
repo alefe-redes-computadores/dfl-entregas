@@ -7,7 +7,12 @@ for(const f of ['lib/location-evidence.ts','components/deliveries/LocationEviden
 const card=read('components/home/DeliveryCard.tsx'),preview=read('components/deliveries/LocationEvidencePreview.tsx'),radar=read('components/home/OperationalRadar.tsx'),map=read('components/deliveries/MiniMap.tsx'),store=read('store/useAppStore.ts');
 ok(preview.includes('open&&')&&preview.includes('<MiniMap')&&preview.includes('aria-expanded={open}'),'mapa somente carregado sob demanda');
 ok(card.includes('<LocationEvidencePreview address={delivery.address_string}')&&card.includes('locationEvidence(delivery.address_string'),'card compacto e expandido comunicam localizacao');
-ok(map.indexOf('const targetLocation = useMemo')<map.indexOf('if (!address && !mapsLink) return null'),'hooks incondicionais ao preencher mapa');
+const mapAst=ts.createSourceFile('MiniMap.tsx',map,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
+const mapFunction=mapAst.statements.find(node=>ts.isFunctionDeclaration(node)&&node.name?.text==='MiniMap');
+const statements=Array.from(mapFunction.body.statements);
+const memoIndex=statements.findIndex(node=>ts.isVariableStatement(node)&&node.declarationList.declarations.some(d=>d.name.getText(mapAst)==='targetLocation'&&d.initializer&&ts.isCallExpression(d.initializer)&&d.initializer.expression.getText(mapAst)==='useMemo'));
+const guardIndex=statements.findIndex(node=>ts.isIfStatement(node)&&ts.isReturnStatement(node.thenStatement));
+ok(memoIndex>=0&&guardIndex>memoIndex&&statements[guardIndex].expression.getText(mapAst).includes("locationEvidence(address, mapsLink).kind !== 'coordinate'"),'hooks incondicionais e mapa vazio sem destino valido bloqueado');
 ok(read('app/entregas/nova/page.tsx').includes('LocationEvidencePreview address={activeAddress}')&&read('app/entregas/editar/page.tsx').includes('LocationEvidencePreview address={streetAddress}'),'previa em criacao e edicao');
 ok(radar.includes("insight.severity === 'warning' || insight.severity === 'attention'")&&radar.includes('Silenciar radar hoje'),'radar so chama atencao quando relevante');
 ok(read('app/loja/page.tsx').includes("router.push('/mais/notificacoes')")&&read('app/mais/notificacoes/page.tsx').includes('APK Android: os avisos locais exigem permissão'),'configuracoes reais e permissao explicita');
@@ -18,7 +23,7 @@ ok(read('components/motoboys/MotoboyForm.tsx').includes('ifood_confirmation_mode
 ok(read('app/loja/page.tsx').includes('marketplaceDeliveryModes')&&read('app/entregas/nova/page.tsx').includes('marketplaceModes?.food99'),'marketplaces seguem configuraveis');
 ok(read('app/loja/page.tsx').includes('routeReminderEnabled:!routeReminderActive')&&read('app/loja/page.tsx').includes('autoCloseCompletedRoutes:!autoCloseActive'),'automacao e lembretes ajustaveis separadamente');
 ok(!/onSnapshot\(|getDocs\(|runTransaction\(/.test([card,preview,radar].join('\n')),'nenhum listener Firestore novo');
-function load(file,mocks={}){const code=ts.transpileModule(read(file),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;const mod={exports:{}};vm.runInNewContext(`(function(require,module,exports){${code}\n})`,{}, {filename:file})(dep=>{if(!(dep in mocks))throw Error('Stub inesperado '+dep);return mocks[dep]},mod,mod.exports);return mod.exports;}
+function load(file,mocks={}){const code=ts.transpileModule(read(file),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;const mod={exports:{}};vm.runInNewContext(`(function(require,module,exports){${code}\n})`,{URL}, {filename:file})(dep=>{if(!(dep in mocks))throw Error('Stub inesperado '+dep);return mocks[dep]},mod,mod.exports);return mod.exports;}
 const maps=load('lib/maps.ts');const evidence=load('lib/location-evidence.ts',{'@/lib/maps':maps});
 ok(evidence.locationEvidence('Rua Z, 123','https://www.google.com/maps?q=-18.590,-46.510').kind==='coordinate','link com coordenadas mas sem percentual inventado');
 ok(evidence.locationEvidence('Rua Z, 123','').kind==='numbered','endereco numerado e busca, nao pin verificado');

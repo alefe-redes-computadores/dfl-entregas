@@ -4,6 +4,7 @@ import type {
   MotoboyPaymentRule,
   OperationalExpense,
   Route,
+  StockSupply,
 } from '@/types';
 import { activeRouteDeliveries } from '@/lib/route-closure-eligibility';
 import {
@@ -11,6 +12,7 @@ import {
   operationalDateKey,
   routeOperationalDate,
 } from '@/lib/motoboy-analytics';
+import {settlementReceiptDate} from '@/lib/motoboy-settlement-authority';
 
 export function describePaymentRule(
   rule?: MotoboyPaymentRule,
@@ -87,6 +89,7 @@ export function buildMotoboyLedger(input: {
   routes: Route[];
   deliveries: Delivery[];
   expenses: OperationalExpense[];
+  stockSupplies?: StockSupply[];
 }) {
   const linkedRoutes = getMotoboyRoutes(input.motoboy, input.routes);
   const routeIds = new Set(linkedRoutes.map((route) => route.id));
@@ -104,8 +107,8 @@ export function buildMotoboyLedger(input: {
     )
     .sort(
       (a, b) =>
-        new Date(b.occurred_at).getTime() -
-        new Date(a.occurred_at).getTime(),
+        settlementReceiptDate(b).localeCompare(settlementReceiptDate(a)) ||
+        new Date(b.occurred_at).getTime() - new Date(a.occurred_at).getTime(),
     );
 
   const latestSettlement = settlementExpenses[0];
@@ -139,7 +142,8 @@ export function buildMotoboyLedger(input: {
 
   const settlementsByDay = new Map<string, OperationalExpense>();
   settlementExpenses.forEach((expense) => {
-    const key = operationalDateKey(expense.occurred_at);
+    const key = settlementReceiptDate(expense);
+    if (!key) return;
     if (!settlementsByDay.has(key)) settlementsByDay.set(key, expense);
   });
 
@@ -160,6 +164,7 @@ export function buildMotoboyLedger(input: {
       deliveries: Delivery[];
       settlement?: OperationalExpense;
       otherExpenses: number;
+      collections: StockSupply[];
     }
   >();
 
@@ -172,6 +177,7 @@ export function buildMotoboyLedger(input: {
       key,
       routes: [],
       deliveries: [],
+      collections: [],
       settlement: settlementsByDay.get(key),
       otherExpenses: otherExpenseByDay.get(key) || 0,
     };
@@ -193,18 +199,26 @@ export function buildMotoboyLedger(input: {
   });
 
   settlementExpenses.forEach((expense) => {
-    const key = operationalDateKey(expense.occurred_at);
-    if (days.has(key)) return;
+    const key = settlementReceiptDate(expense);
+    if (!key||days.has(key)) return;
 
     days.set(key, {
       key,
       routes: [],
       deliveries: [],
+      collections: [],
       settlement: expense,
       otherExpenses: otherExpenseByDay.get(key) || 0,
     });
   });
 
+  const distinctCollections=new Map((input.stockSupplies||[]).filter(s=>s.freight_kind==='motoboy'&&s.freight_motoboy_id===input.motoboy.id).map(s=>[s.id,s]));
+  for(const supply of distinctCollections.values()){
+    const key=supply.freight_operational_date||(Number.isFinite(Date.parse(supply.occurred_at))?operationalDateKey(supply.occurred_at):'');
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(key))continue;
+    const current=days.get(key)||{key,routes:[],deliveries:[],collections:[],settlement:settlementsByDay.get(key),otherExpenses:otherExpenseByDay.get(key)||0};
+    current.collections.push(supply);days.set(key,current);
+  }
   const sortedDays = [...days.values()].sort((a, b) =>
     b.key.localeCompare(a.key),
   );
@@ -215,6 +229,7 @@ export function buildMotoboyLedger(input: {
     completedDeliveries: activeRouteDeliveries(linkedDeliveries).filter(
       (delivery) => delivery.completed,
     ),
+    receivedCollections:[...distinctCollections.values()].filter(s=>s.status==='recebido'||s.status==='conferido'),
     settlementExpenses,
     otherExpenses,
     days: sortedDays,

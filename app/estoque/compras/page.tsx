@@ -35,6 +35,8 @@ import { claimSubmission, releaseSubmission } from '@/lib/operation/submissionGa
 
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useAppStore } from '@/store/useAppStore';
+import { PurchaseAttemptRecovery } from '@/components/stock-supplies/PurchaseAttemptRecovery';
+import { purchaseDraftAccountKey,reservePurchaseAttempt,finishPurchaseAttempt,PurchaseAttemptConflict } from '@/lib/operation/purchase-draft-authority';
 import { stockLevel } from '@/lib/stock';
 import { rankStockProducts } from '@/lib/stock-search';
 import { stockOperationLabel, stockOperationPriority, stockOperationRank, stockOperationTiming } from '@/lib/stock-operation';
@@ -47,14 +49,14 @@ import {
   commercialPurchasePlan,
 } from '@/lib/stock-shopping';
 import { humanPurchasePlan } from '@/lib/stock-commercial-display-v2';
-import { buildStockMarketRows, readStockMarketChecks, serializeStockMarketChecks, STOCK_MARKET_CHECKLIST_KEY, stockMarketChecked, stockMarketText } from '@/lib/stock-market-list';
+import { buildStockMarketRows, readStockMarketChecks, serializeStockMarketChecks, STOCK_MARKET_CHECKLIST_KEY as MARKET_CHECKLIST_BASE, stockMarketChecked, stockMarketText } from '@/lib/stock-market-list';
 import { exportStockMarketPdf } from '@/lib/stock-market-pdf';
 import { StockPurchaseIntelligencePanel } from '@/components/stock/StockPurchaseIntelligencePanel';
 import { StockPurchaseCoveragePanel } from '@/components/stock/StockPurchaseCoveragePanel';
 import { ContextualAssistantCard } from '@/components/assistant/ContextualAssistantCard';
 import { purchaseContextSignals } from '@/lib/operation/contextual-signals';
 import { invalidStockPurchaseSelections, validateStockPurchaseQuantity } from '@/lib/stock-purchase-draft';
-import { compactStockPurchaseDraft, parseStockPurchaseDraft, STOCK_PURCHASE_DRAFT_KEY } from '@/lib/stock-purchase-session';
+import { compactStockPurchaseDraft, parseStockPurchaseDraft, STOCK_PURCHASE_DRAFT_KEY as PURCHASE_DRAFT_BASE } from '@/lib/stock-purchase-session';
 import { guardedStockRecommendation } from '@/lib/stock-recommendation-guard';
 import { stockBuyReview } from '@/lib/operation/stock-buy-review';
 import { formatCommercialPlan, isDiscretePurchaseUnit,
@@ -82,7 +84,17 @@ const prioritySort = (
   );
 };
 
-export default function ShoppingList() {
+export default function ShoppingList(){
+  const uid=useAppStore(s=>s.user?.uid);
+  if(!uid)return null;
+  return <AccountShoppingList key={uid} uid={uid}/>;
+}
+function AccountShoppingList({uid}:{uid:string}) {
+  const STOCK_PURCHASE_DRAFT_KEY=purchaseDraftAccountKey(PURCHASE_DRAFT_BASE,uid);
+  const STOCK_MARKET_CHECKLIST_KEY=purchaseDraftAccountKey(MARKET_CHECKLIST_BASE,uid);
+  const attemptKey=purchaseDraftAccountKey('dfl-purchase-attempt:planner',uid);
+  const [conflictId,setConflictId]=useState('');
+  const [recovered,setRecovered]=useState(false);
   const router = useRouter();
 
   const allProducts = useAppStore((state) => state.stockProducts);
@@ -246,7 +258,7 @@ export default function ShoppingList() {
   const purchaseCompletedRef = useRef(false);
   const [draftStorageFailed, setDraftStorageFailed] = useState(false);
   const persistPurchaseDraft = useCallback((showError: boolean) => {
-    if (!draftRestored.current || purchaseCompletedRef.current) return;
+    if (!draftRestored.current || purchaseCompletedRef.current || useAppStore.getState().user?.uid!==uid) return false;
     const snapshot = purchaseDraftSnapshotRef.current;
     try {
       if (!Object.values(snapshot.selected).some(Boolean)) {
@@ -261,16 +273,19 @@ export default function ShoppingList() {
         }));
       }
       if (showError) setDraftStorageFailed(false);
+      return true;
     } catch {
       // Quota cheia / armazenamento desabilitado: nunca alegar rascunho salvo.
       if (showError) setDraftStorageFailed(true);
+      return false;
     }
-  }, []);
+  }, [STOCK_PURCHASE_DRAFT_KEY,uid]);
 
   useEffect(() => {
     if (draftRestored.current || !products.length) return;
     draftRestored.current = true;
-    const stored = parseStockPurchaseDraft(localStorage.getItem(STOCK_PURCHASE_DRAFT_KEY));
+    let stored:ReturnType<typeof parseStockPurchaseDraft>;
+    try{stored=parseStockPurchaseDraft(localStorage.getItem(STOCK_PURCHASE_DRAFT_KEY));}catch{setDraftStorageFailed(true);return;}
     if (!stored) return;
     const restored = compactStockPurchaseDraft(stored, new Set(products.map((item) => item.id)));
     if (!Object.keys(restored.selected).length) return;
@@ -392,6 +407,7 @@ export default function ShoppingList() {
   useEffect(() => {
     if (!marketReady || busy) return;
     const timer = window.setTimeout(() => {
+      if(purchaseCompletedRef.current||useAppStore.getState().user?.uid!==uid)return;
       try { window.localStorage.setItem(STOCK_MARKET_CHECKLIST_KEY, serializeStockMarketChecks(marketPreview.rows, marketChecked)); }
       catch { setMarketStorageWarning(true); }
     }, 250);
@@ -461,7 +477,7 @@ export default function ShoppingList() {
   // R98: salvar imediatamente quando o Android coloca a compra em segundo plano.
   useEffect(() => {
     const saveNow = () => {
-      if (purchaseCommitted.current) return;
+      if (purchaseCommitted.current || !draftRestored.current || useAppStore.getState().user?.uid!==uid) return;
       try {
         if (!Object.values(selected).some(Boolean)) return;
         localStorage.setItem(STOCK_PURCHASE_DRAFT_KEY, JSON.stringify({
@@ -501,7 +517,8 @@ export default function ShoppingList() {
   }, [selected, quantities, presentationIds, busy]);
 
   const create = async () => {
-    if (busy || purchaseSubmitLock.current) return;
+    if (busy || purchaseSubmitLock.current || recovered || purchaseCommitted.current) return;
+    if(useAppStore.getState().user?.uid!==uid)return;
     if (invalidSelected.length) {
       toast.error(`Revise a quantidade de ${invalidSelected[0].name}. Nenhum item será omitido silenciosamente.`);
       return;
@@ -513,17 +530,16 @@ export default function ShoppingList() {
     // O ref fecha a janela entre dois toques antes de o React aplicar setBusy.
     // Guardar a selecao ANTES da requisicao: se o Android fechar no envio,
     // a ultima embalagem/quantidade continua recuperavel.
-    persistPurchaseDraft(true);
+    if(!persistPurchaseDraft(true)){toast.error('Não foi possível preservar a tentativa. Libere espaço antes de montar a compra.');return;}
     if (!claimSubmission(purchaseSubmitLock)) return;
     setBusy(true);
 
     try {
-      const now = new Date().toISOString();
+      const attempt=reservePurchaseAttempt(localStorage,attemptKey,()=>({id:'supply-'+crypto.randomUUID(),createdAt:new Date().toISOString()}));
+      const now=attempt.createdAt;
 
       const supply: StockSupply = {
-        id: `supply-${Date.now()}-${Math.random()
-          .toString(36)
-          .slice(2, 7)}`,
+        id: attempt.id,
         occurred_at: now,
         status: 'solicitado',
         items: chosen.map((product) => {
@@ -567,19 +583,18 @@ export default function ShoppingList() {
 
       // Sucesso remoto NAO pode virar falso erro por quota/localStorage.
       purchaseCompletedRef.current = true;
-      try { window.localStorage.removeItem(STOCK_PURCHASE_DRAFT_KEY); }
-      catch { /* compra criada; nenhum segundo envio por falha de limpeza local */ }
-
-      // Checklist local só é limpo após a persistência da compra.
-      try { localStorage.removeItem(STOCK_MARKET_CHECKLIST_KEY); } catch { /* Compra já salva: cache opcional. */ }
+      try { finishPurchaseAttempt(localStorage,attemptKey,attempt.id,[STOCK_PURCHASE_DRAFT_KEY,STOCK_MARKET_CHECKLIST_KEY]); }
+      catch { /* Compra confirmada. Preservar ID de tentativa se limpeza falhar. */ }
 
       purchaseCommitted.current = true;
+      if(useAppStore.getState().user?.uid!==uid)return;
       toast.success('Compra montada.');
 
       router.replace(
         `/abastecimentos/detalhes?id=${supply.id}`,
       );
-    } catch {
+    } catch(error) {
+      if(error instanceof PurchaseAttemptConflict)setConflictId(error.supplyId);
       releaseSubmission(purchaseSubmitLock);
       toast.error(
         'Não foi possível criar a compra.',
@@ -643,6 +658,7 @@ export default function ShoppingList() {
         </div>
       </section>
 
+      <PurchaseAttemptRecovery uid={uid} attemptKey={attemptKey} draftKeys={[STOCK_PURCHASE_DRAFT_KEY,STOCK_MARKET_CHECKLIST_KEY]} conflictId={conflictId} busy={busy} onRecovered={()=>{purchaseCompletedRef.current=true;purchaseCommitted.current=true;setRecovered(true);}}/>
       {draftStorageFailed && (
         <p role="alert" className="mb-3 rounded-xl border border-amber-500/35 bg-amber-500/[.08] px-3 py-2.5 text-[11px] font-semibold text-amber-200">
           Não foi possível guardar o rascunho neste aparelho. Confira o espaço de armazenamento antes de sair.

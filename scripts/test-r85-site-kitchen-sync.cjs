@@ -54,5 +54,5 @@ for(const bad of ['//outside.test','/\\outside.test','https://outside.test','/ap
 }
 assert.equal(nativeBackTarget('/entregas/details','id=pedido1&date=2026-11-29'),'/entregas?date=2026-11-29');
 assert.match(read('app/clientes/details/page.tsx'),/customerMetrics=1/);
-assert.match(read('app/entregas/page.tsx'),/getCustomerStats\(selectedCustomer, deliveries\)\.deliveries/);
+assert.match(read('app/entregas/page.tsx'),/getCustomerStats\(selectedCustomer, deliveries,customers\)\.deliveries/);
 console.log('R85 relational navigation and exact metric population OK.');

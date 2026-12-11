@@ -39,21 +39,27 @@ export function parseKeetaOrdersText(raw: string): ParsedIfoodOrder[] {
   const distinctIds = [...new Set(labelledIds.map(value => value.toUpperCase()))];
   // Fail-closed: jamais ignorar pedidos adicionais de uma colagem múltipla.
   if (distinctIds.length > 1) return [];
-  result.orderId = labelledIds[0] || '';
+  const compactIds=lines.map(line=>line.match(/^#([A-Z0-9][A-Z0-9-]{2,39})$/i)?.[1]||'').filter(Boolean);
+  if(new Set([...labelledIds,...compactIds].map(x=>x.toUpperCase())).size>1)return [];
+  result.orderId = labelledIds[0] || compactIds[0] || '';
 
   const customer = lines.map(line => line.match(/^(?:cliente|nome\s*(?:do\s+)?cliente)\s*[:\-]\s*(.{2,90})$/i)?.[1]?.trim()).find(Boolean);
-  result.customerName = customer || '';
-  const value = lines.map(line => line.match(moneyLabel)?.[1]).find(Boolean);
-  result.customerCharge = moneyValue(value || '');
+  const idIndex=lines.findIndex(line=>/^#[A-Z0-9][A-Z0-9-]{2,39}$/i.test(line));
+  const adjacent=idIndex>0?lines[idIndex-1]:'';
+  result.customerName = customer || (/^[\p{L}][\p{L} .'-]{1,89}$/u.test(adjacent)&&!/^(?:keeta|ifood|whatsapp|pago|dinheiro|pix|cart[aã]o)$/i.test(adjacent)?adjacent:'');
+  const compactMoney=/^(?:R\$\s*)?(\d+(?:[.,]\d{2}))\s+(?:pago|paga|a pagar|pendente|pix|dinheiro|cart[aã]o)(?:\s+.*)?$/i;
+  const amounts=lines.map(line=>moneyValue(line.match(moneyLabel)?.[1]||line.match(compactMoney)?.[1]||'')).filter(Boolean);
+  if(new Set(amounts).size>1)result.financialReview=true;
+  result.customerCharge = result.financialReview?'':(amounts[0]||'');
   result.value = result.customerCharge;
 
-  const payment = lines.find(line => /^forma\s+de\s+pagamento\s*[:\-]|^pagamento\s*[:\-]/i.test(line)) || '';
+  const payment = lines.find(line => /^forma\s+de\s+pagamento\s*[:\-]|^pagamento\s*[:\-]/i.test(line)||compactMoney.test(line)) || '';
   if (/\bpix\b/i.test(payment)) result.paymentMethod = 'pix';
   else if (/\bcart[aã]o|cr[eé]dito|d[eé]bito\b/i.test(payment)) result.paymentMethod = 'cartao';
   else if (/\bdinheiro\b/i.test(payment)) result.paymentMethod = 'dinheiro';
   const paymentEvidence=lines.filter(line=>! /^(?:obs|nota|cliente|nome|endere[cç]o|rua)\b/i.test(line));
   const negative=paymentEvidence.some(line=>/\b(?:n[aã]o\s+(?:est[aá]\s+)?pag[oa]|pagamento\s+(?:pendente|recusado|n[aã]o\s+aprovado)|a\s+pagar|cobrar\s+na\s+entrega)\b/i.test(line));
-  const positive=paymentEvidence.some(line=>/\b(?:pago\s+no\s+app|pagamento\s+aprovado|pago\s+online|j[aá]\s+pago|pr[eé]-?pago)\b/i.test(line));
+  const positive=paymentEvidence.some(line=>/\b(?:pago\s+no\s+app|pagamento\s+aprovado|pago\s+online|j[aá]\s+pago|pr[eé]-?pago)\b/i.test(line)||/^(?:R\$\s*)?\d+[.,]\d{2}\s+pag[oa]$/i.test(line));
   result.isPaid = positive&&!negative;
   if(negative&&positive)result.paymentReview=true;
 
@@ -78,5 +84,6 @@ export function parseKeetaOrdersText(raw: string): ParsedIfoodOrder[] {
   }
   result.drinks = [...new Set(drinks)].slice(0, 16);
   result.observations = [...new Set(observations)].slice(0, 8);
+  result.sourceText=raw;
   return [result];
 }

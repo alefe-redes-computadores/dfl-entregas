@@ -32,16 +32,18 @@ check(!report.includes('deliveries.filter(\n        (delivery) => delivery.route
 check(!report.includes('const validKeys = normalized\n    .map('),'all-time range without nlogn sort');
 for(const marker of [
  'const routeTimes = new Map<Route, number>();',
- 'routeTimes.set(route, routeTimestamp!.getTime())',
+ 'routeTimes.set(route, routeTimestamp?.getTime()??Number.MAX_SAFE_INTEGER)',
  'routesDoDia.sort((a, b) =>',
  'routeTimes.get(a) ?? Number.MAX_SAFE_INTEGER',
- 'const deliveriesCreatedOnDay = new Set(ordersDoDia);',
- 'deliveriesCreatedOnDay.has(delivery) &&',
+ 'const routeIndex=operationalRouteIndex(routes);',
+ 'const ordersDoDia=ordersForContext(deliveries,routeIndex,selectedDateKey,globalMotoboy);',
  'isCancelledSiteDelivery(delivery)',
  'isFutureScheduledDelivery(delivery)',
  'isSiteOrderAwaitingHomeReview(delivery)',
  'deliveryEconomicValue(order)',
 ])check(home.includes(marker),'home '+marker);
+const context=parse('lib/operation/contextual-orders.ts');
+check(context.includes('new Map(routes.filter(')&&context.includes('const seen=new Set<string>()')&&context.includes('routes.get(order.route_id)')&&context.includes('!orderMatchesDriver(order,routes,driverId)'),'context indexed, deduplicated and filtered by driver ID');
 check(!home.includes('const deliveryKey = operationalKey('),'home avoids redundant date conversion');
 check(date.includes('date instanceof Date && Number.isFinite(date.getTime())'),'toDate checked for valid Date');
 check(date.includes('      } catch {\n        return null;'),'toDate failure degraded safely');

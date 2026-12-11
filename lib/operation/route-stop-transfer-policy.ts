@@ -5,7 +5,7 @@ import type { Delivery, Route } from '@/types';
 import { deliveryStopKey } from '@/lib/route-stops';
 import { isCancelledSiteDelivery, isSiteOrderAwaitingConfirmation } from '@/lib/integration/site-order';
 import { getFulfillmentMode } from '@/lib/delivery-mode';
-import { dateKey, deliveryDate, routeDate } from '@/lib/operational-time';
+import { deliveryOperationalDateKey, routeOperationalDateKey } from '@/lib/operational-time';
 
 export interface StopTransferAudit {
   operation_id: string;
@@ -43,12 +43,12 @@ export function assertRouteStopTransfer(input: {
     if (d.completed === true || d.operational_dismissed_at || isCancelledSiteDelivery(d)) throw new Error('Parada com pedido concluído ou cancelado: revise individualmente antes de mover.');
     if (getFulfillmentMode(d) !== 'delivery') throw new Error('Retirada, balcão e entrega parceira não podem ser transferidos como parada do motoboy.');
     if (isSiteOrderAwaitingConfirmation(d)) throw new Error('Pedido aguardando aceite comercial da loja não pode sair na rota.');
-    const when = deliveryDate(d);
-    const sourceDate = routeDate(from);
-    if (!when || !sourceDate || dateKey(when) !== dateKey(sourceDate)) throw new Error('Data operacional da entrega e da rota de origem divergem.');
+    const when = deliveryOperationalDateKey(d);
+    const sourceDate = routeOperationalDateKey(from);
+    if (!when || !sourceDate || when !== sourceDate) throw new Error('Data operacional da entrega e da rota de origem divergem.');
     if (to) {
-      const targetDate = routeDate(to);
-      if (!targetDate || dateKey(when) !== dateKey(targetDate)) throw new Error('A rota de destino pertence a outra data operacional.');
+      const targetDate = routeOperationalDateKey(to);
+      if (!targetDate || when !== targetDate) throw new Error('A rota de destino pertence a outra data operacional.');
     }
   }
   if (selectedPatch) {

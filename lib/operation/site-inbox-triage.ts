@@ -64,3 +64,14 @@ export function siteAllocationPreflight(input: {
   if (!input.existingRouteIds.includes(input.selectedRouteId)) return 'A rota mudou ou já saiu. Escolha outra rota aberta.';
   return null;
 }
+
+export type SiteOperationalFields={address_string?:string;phone?:string;observation?:string;payment_method?:Delivery['payment_method']};
+export function siteOperationalBaseline(d:Delivery):SiteOperationalFields{
+ return {address_string:d.address_string||'',phone:d.phone||'',observation:d.observation||'',payment_method:d.payment_method};
+}
+export function siteOperationalChanges(base:SiteOperationalFields,draft:SiteOperationalFields):SiteOperationalFields{
+ const changes:SiteOperationalFields={};
+ for(const key of ['address_string','phone','observation'] as const){if((draft[key]||'').trim()!==(base[key]||'').trim())changes[key]=(draft[key]||'').trim();}
+ if(draft.payment_method&&draft.payment_method!==base.payment_method)changes.payment_method=draft.payment_method;
+ return changes;
+}

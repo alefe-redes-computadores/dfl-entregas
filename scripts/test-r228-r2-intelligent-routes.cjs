@@ -63,11 +63,11 @@ const routeSource=read('lib/route-intelligence.ts');
 const routeJs=ts.transpileModule(routeSource,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
 const routeExports={};
 vm.runInNewContext(routeJs,{exports:routeExports,require:name=>{
- if(name==='@/lib/maps')return{distanceMeters:(a,b)=>Math.hypot(a.lat-b.lat,a.lng-b.lng)*1000,extractLatLngFromMapsUrl:()=>null};
+ if(name==='@/lib/maps')return{distanceMeters:(a,b)=>Math.hypot(a.lat-b.lat,a.lng-b.lng)*1000,extractLatLngFromMapsUrl:()=>null,navigationDestinationPoint:()=>null};
  if(name==='@/lib/route-stops')return{deliveryStopKey:d=>d.id};
  throw Error('Unexpected dependency: '+name);
 }});
-const {buildReturnAwareRoutePreview:preview,geometricCircuitMeters:meters}=routeExports;
+const {buildReturnAwareRoutePreview:preview,geometricCircuitMeters:meters,buildSmartRouteOrder:smart,neighborMetadata}=routeExports;
 const origin={lat:0,lng:0};
 const stop=(id,lat,lng,flags={})=>({delivery:{id,...flags},point:{lat,lng}});
 const initial=[stop('a',1,0),stop('b',8,8),stop('c',0,2),stop('d',8,7)];

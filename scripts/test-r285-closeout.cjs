@@ -32,7 +32,7 @@ ok(create.includes("marketplaceModeTouched.current = true; setOrigin('ifood')")&
 ok(create.includes("defaultMarketplaceFulfillment(marketplaceModes, draftOrigin)"),'Caixa usa modo por origem');
 ok(create.includes("setFulfillmentMode(sameStopSource.fulfillment_mode || 'delivery')"),'mesma parada preserva modalidade historica');
 ok(create.includes("firstRequiredDeliveryIssue({ fulfillmentMode, routeId")&&create.includes("if(fulfillmentMode==='delivery'&&!openRoutes.some"),'entrega propria exige rota aberta e endereco');
-ok(create.includes("origin==='keeta'&&!keetaPaymentReviewed"),'Keeta exige revisao de pagamento');
+ok(create.includes("origin==='keeta'&&!keetaMethodKnown&&!splitEnabled"),'Keeta exige revisao de pagamento');
 ok(create.includes("logistics_provider:fulfillmentMode==='delivery'?'dfl':origin==='keeta'?'keeta':origin==='food99'?'food99':'customer'"),'persiste logistica por modalidade');
 const edit=read('app/entregas/editar/page.tsx');
 ok(edit.includes('setFulfillmentMode(getFulfillmentMode(delivery))'),'editar preserva modalidade do pedido existente');

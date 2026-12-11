@@ -61,6 +61,7 @@ export default function RouteDetailsPage() {
   const assemblyMember=useAppStore(s=>s.teamMembers.find(m=>m.id===route?.assembly_member_id));
   const allRoutes = useAppStore((state) => state.routes);
   const ownerUid = useAppStore((state) => state.user?.uid);
+  const courier=useAppStore(s=>s.motoboys.find(m=>m.id===route?.motoboy_id));
   const moveRouteStop = useAppStore((state) => state.moveRouteStop);
 
   const deliveries = useMemo(
@@ -125,12 +126,14 @@ export default function RouteDetailsPage() {
   );
   const departureReady = isRouteDepartureReady(route, deliveries);
   const departureNeedsReview = routeDepartureNeedsReview(route, deliveries);
-  const changeDepartureReady = async (ready: boolean) => {
+  const changeDepartureReady = async (ready: boolean,signature?:string) => {
     if (busy) return;
+    if(ready&&!signature){setDepartureChecklistOpen(true);return;}
     setBusy(true);
     try {
       if (!ready && !await confirmOperationalAction({title:'Voltar à montagem',description:'A saída real da rota não será alterada.',confirmLabel:'Voltar à montagem',danger:true})) return;
-      await setRouteDepartureReady(route.id, ready);
+      await setRouteDepartureReady(route.id, ready,signature);
+      if(ready)setDepartureChecklistOpen(false);
       toast.success(ready ? 'Rota conferida e pronta para sair.' : 'Rota voltou para montagem.');
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Não foi possível confirmar a rota.');
@@ -195,13 +198,13 @@ export default function RouteDetailsPage() {
     }
   };
 
-  const confirmStartRoute = async () => {
+  const confirmStartRoute = async (signature:string) => {
     if (busy) return;
 
     setBusy(true);
 
     try {
-      await startRoute(route.id);
+      await startRoute(route.id,signature);
       setDepartureChecklistOpen(false);
 
       toast.success('Rota iniciada.', {
@@ -563,7 +566,7 @@ export default function RouteDetailsPage() {
           className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-sky-500 font-black text-zinc-950 disabled:opacity-40"
         >
           <Play size={18} />
-          {deliveries.length === 0 ? 'Adicione entregas para iniciar' : 'Iniciar rota'}
+          {deliveries.length === 0 ? 'Adicione entregas para iniciar' : 'Conferir e iniciar rota'}
         </button>
       ) : (
         <button
@@ -585,9 +588,11 @@ export default function RouteDetailsPage() {
           deliveries={deliveries}
           getCustomerById={getCustomerById}
           isPrivacyMode={isPrivacyMode}
+          ifoodConfirmationMode={courier?.ifood_confirmation_mode||'store'}
           busy={busy}
           onClose={() => setDepartureChecklistOpen(false)}
           onConfirm={confirmStartRoute}
+          onPrepare={signature=>changeDepartureReady(true,signature)}
         />
       )}
 

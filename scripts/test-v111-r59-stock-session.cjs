@@ -39,3 +39,10 @@ for(let i=0;i<2000;i++){
  check(s.expectedQuantity===(touched?base:current),'random baseline');
 }
 console.log(`R59 STOCK COUNT: ${assertions} cenários aprovados`);
+
+for(const raw of ['','  ','-1','1..2','1,2,3','abc','0,00001']){const invalid=state(10,raw,10);assert.equal(invalid.valid,false);assert.equal(invalid.changed,false);assert.equal(invalid.display,raw);}
+assert.equal(state(10,'0',10).quantity,0);
+assert.equal(state(10,'0',10).valid,true);
+assert.equal(review([{id:'bad',current_quantity:10}],{bad:''},{bad:10}).invalid.length,1);
+assert.deepEqual(Object.keys(mod.exports.reviewedStockCount([{id:'A',current_quantity:11},{id:'B',current_quantity:10}],{A:'10',B:'10'},{A:10,B:10},{A:true,B:true})),['B']);
+assert.equal(mod.exports.validCountReason('  '),false);assert.equal(mod.exports.validCountReason('Diferença conferida'),true);

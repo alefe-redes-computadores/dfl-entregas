@@ -19,6 +19,7 @@ const tint: Record<string, string> = {
   Keeta: 'border-violet-500/20 bg-violet-500/[.07] text-violet-300',
   Site: 'border-sky-500/20 bg-sky-500/[.07] text-sky-300',
   Loja: 'border-emerald-500/20 bg-emerald-500/[.07] text-emerald-300',
+  WhatsApp: 'border-green-500/20 bg-green-500/[.07] text-green-300',
 };
 
 export function ReportOrderPulse({statuses, origins, onStatus, onOrigin}: Props) {
@@ -40,7 +41,7 @@ export function ReportOrderPulse({statuses, origins, onStatus, onOrigin}: Props)
       })}
     </div>
     <button type="button" aria-expanded={showOrigins} onClick={()=>setShowOrigins(value=>!value)} className="mt-3 flex min-h-10 w-full items-center justify-between border-t border-zinc-800/70 pt-2 text-left text-xs font-bold text-zinc-300">
-      <span className="flex items-center gap-2"><Layers3 size={15} className="text-sky-400"/>Filtrar por plataforma / Site / Loja</span><ChevronDown size={15} className={showOrigins?'rotate-180':''}/>
+      <span className="flex items-center gap-2"><Layers3 size={15} className="text-sky-400"/>Filtrar por canal de venda</span><ChevronDown size={15} className={showOrigins?'rotate-180':''}/>
     </button>
     {showOrigins && <div className="grid grid-cols-2 gap-1.5 pt-2 sm:grid-cols-3">
       {origins.map(item => <button key={item.key} type="button" onClick={()=>onOrigin(item.key)} className={`min-h-11 rounded-xl border px-3 text-left text-[11px] font-black ${tint[item.key] || 'border-zinc-700 bg-zinc-900 text-zinc-300'}`}>

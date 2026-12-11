@@ -43,7 +43,8 @@ assert.equal(intel.searchAssistantSnapshotPremium('Bacon no estoque',streetSnaps
 console.log('R85 BUSCA: recência, identidade, estoque e endereço aprovados; sem dados de clientes reais.');
 
 const reportTime=load('lib/reports/time.ts');
-const food99=load('lib/operation/food99-commercial-suggestion.ts',{'@/lib/reports/time':reportTime});
+const operationalTime=load('lib/operational-time.ts',{'@/lib/reports/time':reportTime});
+const food99=load('lib/operation/food99-commercial-suggestion.ts',{'@/lib/reports/time':reportTime,'@/lib/operational-time':operationalTime});
 const commercial=(id,code,at,extra={})=>({id,origin:'food99',order_id:code,created_at:at,...extra});
 const first=commercial('a','123456','2026-11-29T21:00:00Z');
 const second=commercial('b','123457','2026-11-29T21:10:00Z');

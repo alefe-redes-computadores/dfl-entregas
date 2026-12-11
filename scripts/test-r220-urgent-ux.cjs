@@ -10,7 +10,8 @@ assert.ok(card.includes("'Copiar mensagem da parada'") && card.includes("'Copiar
 assert.ok(!card.includes('Editar entrega sem expandir o card'), 'linha de edicao redundante removida');
 assert.ok(card.indexOf('aria-label="Editar pedido sem expandir o card"') > card.indexOf('aria-label="Ações rápidas da parada"'), 'lapis na linha de acoes');
 assert.ok(stock.includes('stockActionLock.current = true'), 'toque duplicado bloqueado imediatamente');
-assert.ok(stock.includes('await integrate(supply.id)'), 'commit transacional preservado');
+assert.ok(stock.includes('await integrate(supply.id,supply.updated_at??null)'), 'commit preservado com revisão observada');
+assert.ok(stock.includes('integrationAck!==reviewSignature') && stock.includes('!review.ready'), 'integração exige conferência material e confirmação da revisão');
 assert.ok(stock.includes("confirmAction !== 'reverse'"), 'estorno exige intencao explicita');
 assert.ok(stock.includes('Ações avançadas do estoque') && stock.includes('<details className='), 'estorno oculto no fluxo normal');
 assert.ok(stock.includes('Conferindo estoque…') && stock.includes('aria-busy={busy}'), 'feedback de conferência imediato');

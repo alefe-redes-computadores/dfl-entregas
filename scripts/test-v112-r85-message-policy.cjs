@@ -31,6 +31,8 @@ function loadTs(file,deps={}){
  return mod.exports;
 }
 const codeApi=loadTs('lib/operation/ifoodOrderCode.ts');
+const beverages=loadTs('lib/operation/beverage-normalization.ts');
+const beverageChecklist=loadTs('lib/operation/route-beverage-checklist.ts',{'@/lib/operation/beverage-normalization':beverages});
 const code=codeApi.orderConfirmationCode;
 const key=d=>d.address_string||d.id;
 const deps={
@@ -44,6 +46,7 @@ const deps={
  '@/lib/delivery-finance':{deriveDeliveryPaymentState:d=>d.is_paid?'paid':'pending'},
  '@/lib/delivery-payment-split':{deliverySplitStatus:d=>{if(d.payment_splits?.length) throw Error('Legacy iFood fixture unexpectedly contains split payments');return null;}},
  '@/lib/operation/ifoodOrderCode':codeApi,
+ '@/lib/operation/route-beverage-checklist':beverageChecklist,
 };
 const msg=loadTs('lib/whatsapp.ts',deps);
 const url='https://confirmacao-entrega-propria.ifood.com.br/';
@@ -63,6 +66,12 @@ const getCustomer=()=>undefined;
  ok(b.messages[1].includes('pedir código e confirmar'),'checklist agrupa sem herdar codigo do vizinho');
  ok(b.messages[0].includes('https://maps.example/rota'),'link de mapa preservado ao adicionar portal');
  ok(b.messages[2]===a.messages[2],'mensagem do dinheiro nao muda com responsavel');
+ const drinkOrders=[{...orders[0],drinks:'2 Guaraná 1,5 L; Bebida especial'},{...orders[1],drinks:'1 Guaraná 1,5 L'}];
+ for(const mode of ['compact','guided']){
+   const drinkMessages=await msg.generateRouteMessages(routeInput,drinkOrders,'Rua Loja, 20',getCustomer,null,'store',mode);
+   ok(drinkMessages.success&&/3(?:x|×) GUARANÁ 1,5L/.test(drinkMessages.messages[1]),'decimal e quantidade idênticos ao checklist em '+mode);
+   ok(drinkMessages.messages[1].includes('Conferir com a loja: Cliente 1 · Bebida especial'),'ambiguidade preservada sem inventar quantidade em '+mode);
+ }
  const direct=await msg.generateRouteMessages(routeInput,[make('4','loja','','Rua C, 3')],'Rua Loja, 20',getCustomer,null,'motoboy');
  ok(!direct.messages.join('\n').includes(url),'rota sem iFood nunca exibe portal');
  let copied='';

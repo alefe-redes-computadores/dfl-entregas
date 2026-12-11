@@ -58,6 +58,23 @@ const tiny = { ...purchase, items: [{ id: 'tiny', stock_product_id: 'kg', name: 
 const fractional = planStockSupplyLedger(tiny, new Map([['kg', { ...product, id: 'kg', unit: 'kg', current_quantity: 1, average_cost: 6 }]]), 'integrate', now);
 assert.equal(fractional.changed[0].current_quantity, 1.5);
 assert.equal(fractional.records[0].unit_cost, 8, 'preço total dividido pela quantidade física');
+const {projectReceiptShoppingItem,receiptShoppingInput,shoppingPriceKnown,reconcileShoppingDraft}=load('lib/stock-shopping-session-state.ts');
+const fiscal={id:'fiscal',name:'Coca 2L',stock_product_id:'p1',unit:'un',quantity:3,purchase_quantity:3,total_price:31,purchase_unit_price:10.3333,unit_price:10.3333,receipt_evidence:{lines:[1,2],quantity:3,unit:'un',totalCents:3100}};
+const projected=projectReceiptShoppingItem(fiscal,receiptShoppingInput(fiscal));
+assert.equal(projected.total_price,31,'modo mercado preserva total líquido exato');
+assert.equal(projected.purchase_unit_price,10.3333);
+assert.equal(projectReceiptShoppingItem(fiscal,'R$ 0,00').total_price,0);
+assert(shoppingPriceKnown({...fiscal,total_price:0}));assert(!shoppingPriceKnown({total_price:0}));
+const stale=reconcileShoppingDraft([fiscal],{checked:{fiscal:true},prices:{fiscal:'R$ 10,33'},signatures:{fiscal:'old-signature'}},{fiscal:receiptShoppingInput(fiscal)});
+assert.equal(stale.checked.fiscal,false);assert.equal(stale.prices.fiscal,receiptShoppingInput(fiscal));
+const gratis={...fiscal,id:'free',quantity:2,purchase_quantity:2,total_price:0,unit_price:0,purchase_unit_price:0};
+const free=planStockSupplyLedger({...purchase,items:[gratis]},new Map([['p1',product]]),'integrate',now);
+assert.equal(free.records[0].unit_cost,0,'desconto integral documentado não equivale a preço desconhecido');
+assert.equal(free.changed[0].average_cost,5.7143);
+const {buildStockCheckoutPreview}=load('lib/stock-checkout-preview.ts');
+const fiscalPreview=buildStockCheckoutPreview([fiscal],new Map([['p1',product]])).get('p1');
+assert.equal(fiscalPreview.purchaseUnitCost,31/3);
+assert.equal(buildStockCheckoutPreview([gratis],new Map([['p1',product]])).get('p1').purchaseUnitCost,0);
 const pricing = buildStockPriceInsights([product], [purchase, { ...purchase, id: 'older', occurred_at: '2026-10-15', items: [{ ...purchase.items[0], unit_price: 5 }] }], []);
 assert.equal(pricing.length, 1);
 assert.equal(pricing[0].samples, 3);
@@ -66,7 +83,7 @@ assert.equal(pricing[0].latest, 10);
 assert.equal(pricing[0].lowest, 5);
 assert.equal(pricing[0].confidence, 'média');
 const store = fs.readFileSync('store/useAppStore.ts', 'utf8');
-const relevant = store.slice(store.indexOf('integrateStockSupply: async (id) => {',store.indexOf('addStockMovement: async')),
+const relevant = store.slice(store.indexOf('integrateStockSupply: async (id,expectedUpdatedAt) => {',store.indexOf('addStockMovement: async')),
   store.indexOf('countStockProducts: async (counts, responsible) => {',store.indexOf('addStockMovement: async')));
 assert.equal((relevant.match(/planStockSupplyLedger\(/g) || []).length, 2, 'mesmo planejador para entrada e estorno');
 assert.equal((relevant.match(/groupStockSupplyItems\(/g) || []).length, 2, 'leituras deduplicadas nos dois sentidos');

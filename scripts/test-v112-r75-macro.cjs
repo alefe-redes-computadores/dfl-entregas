@@ -2,7 +2,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),ts=require('typ
 const read=f=>fs.readFileSync(f,'utf8');let count=0;
 const ok=(v,title)=>{assert.ok(v,title);count++};
 const nav=read('components/layout/BottomNav.tsx');
-ok(nav.includes("pathname === '/'"),'home contextual');
+ok(nav.includes("['/','/relatorios','/mais'].includes(pathname)")&&nav.includes("'/rotas/nova?returnTo='+encodeURIComponent(pathname)"),'home contextual');
 ok(nav.includes("pathname === '/loja'"),'loja contextual');
 ok(nav.includes("label: 'Caixa de entrada'") && nav.includes("label: 'Novo pedido'"),'botao da loja');
 const create=read('app/entregas/nova/page.tsx');

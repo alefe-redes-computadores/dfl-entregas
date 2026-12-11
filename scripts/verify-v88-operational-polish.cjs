@@ -13,5 +13,5 @@ ok(!card.includes('Não é um mapa geográfico.')&&!card.includes('Posições il
 ok(stock.includes('Revisões do estoque')&&stock.includes('reviewOpen')&&stock.includes('<StockCriticalBanner products={active} />'),'conferências ficam em central compacta');
 ok(categories.includes("if (value === 'Frios') return 'indigo'")&&categories.includes("if (value === 'Limpeza e higiene') return 'sky'"),'categorias próximas recebem cores distintas');
 ok(settlement.includes('Motivo: lanche, combustível...')&&!settlement.includes('DEFAULT_CATEGORIES'),'acerto usa motivo livre sem categorias rígidas');
-ok(settlement.includes("description.length<2")&&settlement.includes("kind:adjustmentDirection==='addition'?'addition':'custom'"),'ajuste livre permanece validado e tipado');
+ok(settlement.includes("description.length<2")&&settlement.includes("kind:isAdvance?'advance':adjustmentDirection==='addition'?'addition':'custom'")&&settlement.includes("isAdvance&&(!advanceConfirmed||adjustmentDirection!=='deduction')"),'ajuste livre permanece validado e tipado');
 console.log('\nV88 POLIMENTO OPERACIONAL: CONTRATOS OK');

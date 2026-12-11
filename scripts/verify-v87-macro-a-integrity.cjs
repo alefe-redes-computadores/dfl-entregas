@@ -30,10 +30,10 @@ ok(store.includes("incrementalCollection(\n              'motoboy_adjustments'")
 ok(store.includes('const adjustmentSnapshots = []')&&store.indexOf('transaction.get(settlementRef)')<store.indexOf('transaction.set(settlementRef'),'transação lê conflitos antes de escrever');
 ok(store.includes("status: 'incorporated'")&&store.includes('settlement_source_id: expense.source_id'),'incorporação é atômica e rastreável');
 ok(store.includes('Acerto fechado é imutável') && store.includes('isClosedSettlement(remote)') && store.includes('transaction.delete(ref)'), 'acerto fechado protege edição e exclusão inclusive no servidor');
-ok(time.includes('routeOperationalDateKey')&&store.includes('operational_date: route.operational_date || dateKey'),'competência é canônica desde a criação da rota');
+ok(time.includes('routeOperationalDateKey')&&store.includes('operational_date: route.operational_date || routeShift?.date || dateKey')&&store.includes('assertSameOpenShift'),'competência é canônica desde a criação da rota');
 ok(analytics.includes('route.operational_date?route.operational_date===date'),'analytics prioriza competência persistida');
 ok(page.includes('Rascunho antigo sincronizado')&&page.includes('localStorage.removeItem(draftKey)'),'rascunho local antigo possui reconciliação segura');
 ok(page.includes('closeMotoboySettlement')&&page.includes('sharedAdjustments.map(item=>item.id)'),'tela fecha com IDs compartilhados');
-ok(!page.includes('Excluir lançamento')&&page.includes('Fechado e protegido'),'ação destrutiva saiu do caminho principal');
+ok(!page.includes('Excluir lançamento')&&page.includes('Registro protegido')&&page.includes('recordedSettlementRows(existing,true)'),'ação destrutiva saiu do caminho principal');
 ok(!store.includes("collection(db, 'motoboy_settlement_claims')"),'coleção experimental permanece ausente');
 console.log('\nV87 MACROCIRURGIA A: CONTRATOS OK');

@@ -4,7 +4,7 @@ import {Plus,UserPlus,PackagePlus,Route,ShoppingCart,Boxes,Bike,ShieldCheck,User
 import {withCurrentOperationalReturnTo} from '@/lib/native/navigation';
 const tones={sky:'border-sky-500/30 bg-sky-500/10 text-sky-200',emerald:'border-emerald-500/30 bg-emerald-500/10 text-emerald-200',amber:'border-amber-500/30 bg-amber-500/10 text-amber-200',violet:'border-violet-500/30 bg-violet-500/10 text-violet-200',rose:'border-rose-500/30 bg-rose-500/10 text-rose-200'};
 const icons={user:UserPlus,order:PackagePlus,route:Route,purchase:ShoppingCart,stock:Boxes,bike:Bike,shield:ShieldCheck,team:UsersRound,plus:Plus};
-export function CreateAction({label,href,onClick,tone='emerald',kind='plus'}:{label:string;href?:string;onClick?:()=>void;tone?:keyof typeof tones;kind?:keyof typeof icons}){
+export function CreateAction({label,href,onClick,tone='emerald',kind='plus',compact=false}:{compact?:boolean;label:string;href?:string;onClick?:()=>void;tone?:keyof typeof tones;kind?:keyof typeof icons}){
  const router=useRouter(),Icon=icons[kind];
- return <button type="button" onClick={()=>onClick?onClick():href&&router.push(withCurrentOperationalReturnTo(href,true))} className={'inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-black transition active:scale-95 focus-visible:ring-2 focus-visible:ring-current '+tones[tone]}><Icon size={16}/><span>{label}</span></button>;
+ return <button type="button" aria-label={label} onClick={()=>onClick?onClick():href&&router.push(withCurrentOperationalReturnTo(href,true))} className={'inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-black transition active:scale-95 focus-visible:ring-2 focus-visible:ring-current '+(compact?'max-[399px]:w-11 max-[399px]:px-0 ':'')+tones[tone]}><Icon size={16}/><span className={compact?'max-[399px]:sr-only':undefined}>{label}</span></button>;
 }

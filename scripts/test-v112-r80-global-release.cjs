@@ -27,7 +27,7 @@ ok(card.includes('Navegar com Maps')&&card.includes('Navegar com Waze')&&card.in
 ok(read('components/deliveries/MiniMap.tsx').includes("evidence.kind === 'coordinate' ? mapsLink : undefined"),'iframe nao confia em coordenada de link nao reconhecido');
 ok(!/onSnapshot\(|getDocs\(|runTransaction\(/.test([card,route,preview].join('\n')),'UI nao acrescenta listeners ou leituras Firestore');
 // Real pure-model executions without network, Firebase, or shell mocks of results.
-function load(file,mocks={}){const output=ts.transpileModule(read(file),{fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;const mod={exports:{}};vm.runInNewContext(`(function(require,module,exports){${output}\n})`,{}, {filename:file})(name=>{if(!(name in mocks))throw Error('Unexpected import '+name);return mocks[name]},mod,mod.exports);return mod.exports;}
+function load(file,mocks={}){const output=ts.transpileModule(read(file),{fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;const mod={exports:{}};vm.runInNewContext(`(function(require,module,exports){${output}\n})`,{URL}, {filename:file})(name=>{if(!(name in mocks))throw Error('Unexpected import '+name);return mocks[name]},mod,mod.exports);return mod.exports;}
 const maps=load('lib/maps.ts');const evidence=load('lib/location-evidence.ts',{'@/lib/maps':maps});const nav=load('lib/navigation-links.ts',{'@/lib/maps':maps,'@/lib/location-evidence':evidence});
 const good='https://www.google.com/maps?q=-18.589,-46.518';
 const precise=evidence.locationEvidence('Rua Principal, 100',good);

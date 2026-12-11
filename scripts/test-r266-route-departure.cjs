@@ -21,7 +21,7 @@ const delivery=(id,more={})=>({id,route_id:'route1',order_index:id==='d1'?0:1,cu
 const route={id:'route1',status:'aberta',motoboy_id:'m1',motoboy_name:'Entregador',updated_at:'2026-11-05T11:00:00Z'};
 const members=[delivery('d1'),delivery('d2')];
 const sig=h.routeDepartureSignature(route,members);
-ok(/^r266-v1-2-[a-f0-9]{16}$/.test(sig),'signature format stable and bounded');
+ok(/^r266-v2-2-[a-f0-9]{16}$/.test(sig),'signature format stable and bounded');
 eq(h.routeDepartureSignature(route,[members[1],members[0]]),sig,'array order does not affect operational order');
 const ready={...route,departure_ready_at:'2026-11-05T11:01:00Z',departure_ready_signature:sig,departure_ready_count:2};
 eq(h.isRouteDepartureReady(ready,members),true,'confirmed route is ready');
@@ -35,8 +35,22 @@ for(const [label,data] of [
  ['changed destination',[{...members[0],customer_id:'novo'},members[1]]],
  ['updated delivery timestamp',[{...members[0],updated_at:'2026-11-05T11:04:00Z'},members[1]]],
  ['urgent changed',[{...members[0],is_urgent:true},members[1]]],
+ ['beverage changed',[{...members[0],drinks:'2 Coca'},members[1]]],
+ ['payment changed',[{...members[0],payment_method:'pix'},members[1]]],
+ ['cash change changed',[{...members[0],change_for:100},members[1]]],
+ ['paid changed',[{...members[0],is_paid:true},members[1]]],
+ ['code changed',[{...members[0],confirmation_code:'1234'},members[1]]],
+ ['pin changed',[{...members[0],maps_link:'https://maps.google.com/?q=-18,-46'},members[1]]],
+ ['split changed',[{...members[0],payment_splits:[{method:'pix',amountCents:1000},{method:'dinheiro',amountCents:1000,tenderedCents:2000}]},members[1]]],
 ]){eq(h.isRouteDepartureReady(ready,data),false,label+' invalidates ready');eq(h.routeDepartureNeedsReview(ready,data),true,label+' forces review')}
+eq(h.isRouteDepartureReady({...ready,departure_ready_signature:sig.replace('r266-v2','r266-v1')},members),false,'legacy readiness must be reconfirmed once');
 eq(h.isRouteDepartureReady({...ready,motoboy_id:'m2'},members),false,'courier change invalidates');
+eq(h.isRouteDepartureReady({...ready,change_money:20},members),false,'initial cash change invalidates');
+eq(h.departureTaskKeys({orders:2,hasBeverages:false,hasCash:false,needsCard:false}),['packages','instructions'],'only applicable checklist rows');
+eq(h.departureTaskKeys({orders:2,hasBeverages:true,hasCash:true,needsCard:true}),['packages','beverages','card','cash','instructions'],'complete checklist applicability');
+eq(h.departureTaskKeys({orders:0,hasBeverages:false,hasCash:false,needsCard:false}),[],'empty route cannot be confirmed');
+const departureUi=read('components/routes/RouteDepartureChecklist.tsx');
+ok(departureUi.includes('draft?.signature===signature')&&departureUi.includes('disabled={busy||!complete}')&&departureUi.includes('onConfirm(signature)'),'local draft is bound to material signature and incomplete actions disabled');
 eq(h.isRouteDepartureReady({...ready,departure_ready_count:1},members),false,'count mismatch invalidates');
 eq(h.isRouteDepartureReady({...ready,started_at:'2026-11-05T11:03:00Z'},members),false,'dispatch supersedes ready');
 eq(h.isRouteDepartureReady({...ready,status:'fechada'},members),false,'closed route not ready');
@@ -54,16 +68,19 @@ const contract=read('lib/tracking/gate1/core.ts');
 const pre=read('scripts/pre-apk.cjs');
 const types=read('types/index.ts');
 for(const field of ['departure_ready_at','departure_ready_signature','departure_ready_revision','departure_ready_revoked_at'])ok(types.includes(field),'route model field '+field);
-ok(store.includes("setRouteDepartureReady: async (routeId, ready) =>"),'single store action');
-ok(store.includes("await queueEntityWrite('routes', routeId, () => runTransaction(db"),'server transactional write serialized');
+ok(store.includes("setRouteDepartureReady: async (routeId, ready, expectedSignature) =>"),'single store action with signature from checked draft');
+ok(store.includes("await queueEntityWrite('routes', routeId, async () =>")&&store.includes('getDocsFromServer(query(collection(db,\'deliveries\'),where(\'route_id\',\'==\',routeId)))')&&store.includes('routeDepartureSignature(remote,remoteItems)!==signature'),'server scoped reads and transactional write serialized');
 ok(store.includes("if ((remote.updated_at || null) !== expectedUpdate)"),'stale route guard');
 ok(store.includes("!isRouteDepartureReady(current, routeDeliveries)"),'dispatch guard after ready becomes stale');
-ok(store.includes("if (!get().user?.uid)"),'requires authenticated operator');
+ok(store.includes("const actorUid=get().user?.uid;")&&store.includes("if (!actorUid) throw new Error('Faça login antes de confirmar a rota.');")&&store.includes('syncOwnerStillCurrent(actorUid,get().user?.uid)'),'requires authenticated operator and retains account guard');
 ok(!store.includes('notifyRouteReady'),'no new message trigger');
 ok(ui.includes('Marcar rota pronta para sair'),'details action');
 ok(ui.includes('Reconfirmar rota pronta'),'details recheck');
 ok(ui.includes('Voltar para montagem'),'details undo');
-ok(home.includes('Conferir saída')&&home.includes('Reconferir saída')&&home.includes('handleDepartureReady(!departureReady)'),'home action: mesmo contrato de conferência, não pronto comercial');
+ok(home.includes("departureReady ? 'Conferir e iniciar rota' : 'Conferir saída'")&&home.includes('handleDepartureReady(false)')&&home.includes('onPrepare={signature=>handleDepartureReady(true,signature)}'),'home action: one checklist, explicit readiness revocation, secondary prepare preserved');
+eq(home.split('data-dfl-route-departure="true"').length-1,1,'one primary departure action per route');
+ok(departureUi.includes('Salvar conferência para sair depois')&&departureUi.includes('submit(true)')&&departureUi.includes('submit(false)'),'same checklist preserves independent prepare and dispatch');
+ok(!home.includes('Preparar saída sem iniciar'),'duplicate checklist opener removed from card');
 ok(home.includes('Conferência precisa ser refeita'),'home stale state');
 ok(listing.includes("'pronta-saida'"),'distinct filter for ready-to-depart');
 ok(listing.includes('Para finalizar'),'existing finish-ready status still distinct');
@@ -71,3 +88,6 @@ ok(pre.includes('scripts/test-r265-link-handoff.cjs'),'R265 tests preserved');
 eq(pre.split('scripts/test-r266-route-departure.cjs').length-1,1,'R266 test registered exactly once');
 ok(!contract.includes('route_ready_for_departure'),'no public tracking event before joint certification');
 console.log(`R266: ${n} hermetic checks PASS; no network/Firestore/WhatsApp.`);
+
+const bumped=h.routeMembershipPatch(route,'2026-11-05T11:05:00Z');eq(bumped.updated_at,'2026-11-05T11:05:00Z','membership advances route revision even if never prepared');eq(bumped.departure_ready_at,null,'membership revokes readiness');
+assert.throws(()=>h.assertAssociationStartState(route,{...route,started_at:'2026-11-05T11:01:00Z'}),/situação da rota mudou/);h.assertAssociationStartState({...route,started_at:'2026-11-05T11:01:00Z'},{...route,started_at:'2026-11-05T11:01:00Z'});eq(h.routeMembershipPatch({...route,started_at:'2026-11-05T11:01:00Z'},'new'),{updated_at:'new'},'started route keeps historical departure evidence');

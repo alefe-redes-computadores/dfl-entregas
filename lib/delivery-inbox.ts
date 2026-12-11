@@ -1,8 +1,9 @@
 import type { Delivery } from '@/types';
 import type { ParsedIfoodOrder } from '@/lib/ifood-order-parser';
-import { assessIfoodParseQuality } from '@/lib/ifood-parser-quality';
+import { orderReviewFields } from '@/lib/ifood-parser-quality';
+import {orderTextOrigin} from '@/lib/operation/marketplace-text-parser';
 
-export type DeliveryInboxSource = 'ifood' | 'food99' | 'keeta' | 'whatsapp' | 'texto';
+export type DeliveryInboxSource = 'ifood' | 'food99' | 'keeta' | 'whatsapp' | 'loja' | 'texto';
 export type DeliveryInboxStatus =
   | 'review'
   | 'ready'
@@ -16,6 +17,7 @@ export interface DeliveryInboxDraft {
   createdAt: string;
   updatedAt: string;
   source: DeliveryInboxSource;
+  sourceEvidence?: boolean;
   status: DeliveryInboxStatus;
   rawText: string;
   parsed: ParsedIfoodOrder;
@@ -74,21 +76,7 @@ export function inferInboxSource(
   raw: string,
   parsed: ParsedIfoodOrder,
 ): DeliveryInboxSource {
-  if (/^(?:\s*keeta\b|\s*(?:canal|origem|plataforma)\s*[:\-]\s*keeta\b)/im.test(raw)) return 'keeta';
-  if (/\b(?:99\s*food|food\s*99)\b/i.test(raw)) return 'food99';
-  // Identificador comercial sem marca nao identifica a plataforma: pode ser WhatsApp.
-  if (parsed.ifoodId || /\bifood\b/i.test(raw)) return 'ifood';
-
-  if (
-    /\b(?:whats?app|zap|wpp)\b/i.test(raw) ||
-    /(?:\+?55\s*)?\(?\d{2}\)?\s*9?\d{4}[-\s]?\d{4}/.test(raw)
-  ) {
-    return 'whatsapp';
-  }
-
-  // Compatibilidade com importacoes antigas que trazem apenas numero de pedido.
-  if (parsed.orderId) return 'ifood';
-  return 'texto';
+  return orderTextOrigin(raw);
 }
 
 export function inboxSeedText(
@@ -117,34 +105,7 @@ export function inboxSeedText(
   return lines.length > 0 ? lines.join('\n') : fallback;
 }
 
-function confidenceFor(parsed: ParsedIfoodOrder) {
-  const quality = assessIfoodParseQuality([parsed]);
-  const issueCount = quality.issues[0]?.fields.length || 0;
-
-  let score = 100 - issueCount * 18;
-
-  if (!parsed.phone) score -= 4;
-  if (!parsed.mapsLink) score -= 3;
-
-  return Math.max(20, Math.min(100, score));
-}
-
-function missingFieldsFor(source: DeliveryInboxSource, parsed: ParsedIfoodOrder) {
-  const fields: string[] = [];
-  if (source === 'keeta' && !/^[a-z0-9][a-z0-9-]{2,39}$/i.test(parsed.orderId.trim())) fields.push('número do pedido Keeta');
-  else if (source === 'food99' && !/^\d{6}$/.test(parsed.orderId.trim())) fields.push('pedido 99Food (6 digitos)');
-  else if (!parsed.orderId) fields.push('pedido');
-  if (source === 'ifood' && !parsed.ifoodId) fields.push('ID iFood');
-  if (!parsed.customerName||parsed.identityReview) fields.push('cliente');
-  if ((!parsed.customerCharge&&!parsed.value)||parsed.financialReview) fields.push(source==='keeta'?'valor Keeta':'valor');
-  if (!parsed.paymentMethod||parsed.paymentReview) fields.push('pagamento');
-  if (parsed.cashChangeReview) fields.push('troco');
-  // A entrega pela 99 não precisa de endereço para uma rota DFL, mas o
-  // endereço copiado continua sendo preservado quando existir.
-  if (source !== 'food99' && source !== 'keeta' && !parsed.address && !parsed.mapsLink) fields.push('endereço');
-  return fields;
-}
-
+function missingFieldsFor(source:DeliveryInboxSource,parsed:ParsedIfoodOrder){return orderReviewFields(parsed,source);}
 export function findInboxDuplicate(
   parsed: ParsedIfoodOrder,
   deliveries: readonly Delivery[],
@@ -295,13 +256,14 @@ export function createInboxDraft(
     createdAt: now,
     updatedAt: now,
     source,
+    sourceEvidence:source!=='texto',
     status:
       duplicate || missingFields.length > 0
         ? 'review'
         : 'ready',
-    rawText: sourceText || (missingFields.length ? raw : inboxSeedText(parsed, raw)),
+    rawText: sourceText || raw,
     parsed: storedParsed,
-    confidence: source === 'keeta' ? (missingFields.length ? 65 : 96) : confidenceFor(parsed),
+    confidence: missingFields.length ? 0 : 100, // legacy storage compatibility only; not a probability or UI status
     missingFields,
     duplicateDeliveryId: duplicate?.id,
     duplicateReason: duplicate?.reason,
@@ -466,7 +428,7 @@ export function dedupeInboxImport(
     if (ifoodId) return `ifood:${ifoodId}`;
     const order = (draft.parsed.orderId || '').trim().toLocaleLowerCase('pt-BR');
     // Numeros comerciais podem coincidir entre iFood e 99Food.
-    return order ? `order:${draft.source}:${order}` : null;
+    return order && ['ifood','food99','keeta'].includes(draft.source) ? `order:${draft.source}:${order}` : null;
   };
   const seen = new Set(existing.map(strongKey).filter((key): key is string => Boolean(key)));
   const textKeys = new Set(existing.filter(draft => !strongKey(draft))

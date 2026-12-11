@@ -6,12 +6,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { nativeBackTarget, OPERATIONAL_LEAVE_REQUEST } from '@/lib/native/navigation';
-import { AlertCircle, Bike, Car, Calculator, Clock3, PackagePlus, Plus, Save, Trash2 } from 'lucide-react';
+import { AlertCircle, Bike, Car, Calculator, Clock3, PackagePlus, Plus, Save, Trash2, ScanLine, ChevronRight } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import type {
   PaymentMethod,
   StockSupply,
   StockSupplyItem,
+  StockReceiptEvidence,
+  StockReceiptDocument,
   StockSupplyStatus,
   StockSupplyUnit,
 } from '@/types';
@@ -28,12 +30,16 @@ import {
 } from '@/lib/money-input';
 import { feedbackError, feedbackSuccess } from '@/lib/ui-feedback';
 import type { FreightKind } from '@/lib/operation/stock-freight';
+import {collectionUsesFixedQuota} from '@/lib/motoboy-analytics';
 import { PremiumChoicePicker } from '@/components/ui/PremiumChoicePicker';
 import { TeamMemberPicker } from '@/components/team/TeamMemberPicker';
 import { PurchaseDateTimePicker } from './PurchaseDateTimePicker';
 import { StockSupplierPicker } from './StockSupplierPicker';
 import { StockProductPicker } from './StockProductPicker';
+import { ReceiptImportSheet } from './ReceiptImportSheet';
+import { receiptUnitFactor,receiptCatalogSuggestion,distinctReceiptLines,receiptDocumentMatches,receiptNeedsReason,reconciledReceipt,type ReceiptItem } from '@/lib/operation/purchase-receipt';
 import { useAppStore } from '@/store/useAppStore';
+import { purchaseDraftAccountKey,purchaseRevisionMatches } from '@/lib/operation/purchase-draft-authority';
 import { buildStockRecommendations, buildStockRecommendation } from '@/lib/stock-intelligence';
 import { supplierPriceKey, supplierPurchaseInsights } from '@/lib/stock-supplier-insights';
 import { stockProductValue } from '@/lib/stock';
@@ -61,15 +67,19 @@ type Draft = StockSupplyItem & {
   purchasePrice: string;
   conversion: string;
   bundle?: boolean;
+  receiptSource?: StockReceiptEvidence;
+  receiptNet?: string;
 };
 
 type ItemErrors = {
   product?: string;
   quantity?: string;
   conversion?: string;
+  price?: string;
 };
 
 type PersistedFormDraft = {
+  baseRevision?:string|null;
   occurredAt: string;
   status: StockSupplyStatus;
   supplierId: string;
@@ -83,6 +93,8 @@ type PersistedFormDraft = {
   payment: PaymentMethod | '';
   observation: string;
   items: Draft[];
+  receiptDocument?: StockReceiptDocument;
+  receiptReason?:string;
 };
 
 const number = parseStockQuantityInput;
@@ -101,6 +113,8 @@ const fresh = (): Draft => ({
   purchase_unit: 'un',
 });
 
+const draftAmount=(item:Draft)=>item.receiptSource&&item.receiptNet!==undefined?moneyToNumber(item.receiptNet):Number((number(item.purchaseQty)*moneyToNumber(item.purchasePrice)).toFixed(2));
+const draftUnitPrice=(item:Draft)=>item.receiptSource?(number(item.purchaseQty)>0?draftAmount(item)/number(item.purchaseQty):0):moneyToNumber(item.purchasePrice);
 const local = (value?: string) => {
   const date = value ? new Date(value) : new Date();
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
@@ -124,17 +138,19 @@ const fieldClass = (invalid = false) =>
       : 'border-zinc-800 focus:border-amber-500'
   }`;
 
-export function StockSupplyForm({
+type StockSupplyFormProps={initial?:StockSupply;busy?:boolean;submitLabel:string;onSubmit:(value:StockSupplyFormValue,expectedRevision?:string|null)=>Promise<void>};
+export function StockSupplyForm(props:StockSupplyFormProps){
+  const uid=useAppStore(s=>s.user?.uid);
+  if(!uid)return null;
+  return <AccountStockSupplyForm key={purchaseDraftAccountKey(props.initial?.id||'new',uid)} {...props} uid={uid}/>;
+}
+function AccountStockSupplyForm({
+  uid,
   initial,
   busy,
   submitLabel,
   onSubmit,
-}: {
-  initial?: StockSupply;
-  busy?: boolean;
-  submitLabel: string;
-  onSubmit: (value: StockSupplyFormValue) => Promise<void>;
-}) {
+}: StockSupplyFormProps&{uid:string}) {
   const stockProducts = useAppStore((state) => state.stockProducts);
   const motoboys=useAppStore(s=>s.motoboys);
   const freightDrivers=useMemo(()=>motoboys.filter(m=>m.active&&m.settlement_required!==false),[motoboys]);
@@ -210,6 +226,11 @@ export function StockSupplyForm({
   const router=useRouter();
   const leaveAction=useRef<(()=>void)|null>(null);
   const [dirty, setDirty] = useState(false);
+  const [receiptOpen,setReceiptOpen]=useState(false);
+  const [removeReceiptReview,setRemoveReceiptReview]=useState(false);
+  const [receiptDocument,setReceiptDocument]=useState<StockReceiptDocument|undefined>(initial?.receipt_document);
+  const [receiptReason,setReceiptReason]=useState(initial?.receipt_document?.review_reason||'');
+  const receiptApplyLock=useRef(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [draftRestoredAt, setDraftRestoredAt] = useState('');
   const [draftStorageFailed, setDraftStorageFailed] = useState(false);
@@ -226,7 +247,9 @@ export function StockSupplyForm({
   }, [dirty, submitting]);
   const [slowPurchaseConfirmation, setSlowPurchaseConfirmation] = useState(false);
   const purchaseConfirmationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const draftKey = stockSupplyDraftKey(initial?.id);
+  const draftKey = purchaseDraftAccountKey(stockSupplyDraftKey(initial?.id),uid);
+  const [baseRevision,setBaseRevision]=useState<string|null>(()=>initial?.updated_at??null);
+  const revisionConflict=Boolean(initial&&!purchaseRevisionMatches(baseRevision,initial.updated_at));
 
   const manualQuantityIds=useRef(new Set<string>(initial?.items?.map(item=>item.id)||[]));
   const [items, setItems] = useState<Draft[]>(
@@ -245,6 +268,7 @@ export function StockSupplyForm({
             purchaseQty: text(purchaseQuantity),
             purchasePrice: numberToBRLInput(price),
             conversion: text(item.conversion_quantity ?? 1),
+            ...(item.receipt_evidence?{receiptSource:item.receipt_evidence,receiptNet:numberToBRLInput(item.total_price??(purchaseQuantity*(price||0)))}:{}),
           };
         })
       : [fresh()],
@@ -255,6 +279,7 @@ export function StockSupplyForm({
   const assignedProductIds = useMemo(() => new Set(items.map((item) => item.stock_product_id).filter(Boolean)), [items]);
 
   const formDraft = useMemo<PersistedFormDraft>(() => ({
+    baseRevision,
     occurredAt,
     status,
     supplierId,
@@ -268,7 +293,9 @@ export function StockSupplyForm({
     payment,
     observation,
     items,
-  }), [occurredAt, status, supplierId, supplierText, purchaserName, purchaserId, transport, freightKind, freightMotoboyId, otherCosts, payment, observation, items]);
+    receiptDocument,
+    receiptReason,
+  }), [baseRevision, occurredAt, status, supplierId, supplierText, purchaserName, purchaserId, transport, freightKind, freightMotoboyId, otherCosts, payment, observation, items,receiptDocument,receiptReason]);
 
   const currentFormDraftRef = useRef(formDraft);
   currentFormDraftRef.current = formDraft;
@@ -278,7 +305,7 @@ export function StockSupplyForm({
 
   useEffect(() => {
     const flush = () => {
-      if (!isDirtyRef.current || remotePurchaseSavedRef.current) return;
+      if (!isDirtyRef.current || remotePurchaseSavedRef.current || useAppStore.getState().user?.uid!==uid) return;
       try { writeStockSupplyDraft(draftKey, currentFormDraftRef.current); }
       catch { /* a edicao em memoria nao deve ser interrompida */ }
     };
@@ -297,11 +324,9 @@ export function StockSupplyForm({
     if (typeof window === 'undefined') return;
     const saved = readStockSupplyDraft<PersistedFormDraft>(draftKey);
     if (!saved) return;
-    if (initial?.updated_at && Date.parse(saved.savedAt) <= Date.parse(initial.updated_at)) {
-      try { removeStockSupplyDraft(draftKey); } catch { /* sem storage, formulário permanece disponível */ }
-      return;
-    }
     const value = saved.value;
+    // Restore even a stale draft for review, never treat its savedAt as a server revision.
+    if(initial)setBaseRevision(value?.baseRevision??null);
     if (!value?.items?.length) return;
     setOccurredAt(value.occurredAt);
     setStatus(value.status);
@@ -315,8 +340,10 @@ export function StockSupplyForm({
     setOtherCosts(value.otherCosts);
     setPayment(value.payment);
     setObservation(value.observation);
+    setReceiptDocument(value.receiptDocument??initial?.receipt_document);
+    setReceiptReason(value.receiptReason??initial?.receipt_document?.review_reason??'');
     value.items.forEach(item=>manualQuantityIds.current.add(item.id));
-    setItems(value.items);
+    setItems(value.items.map(item=>item.receiptSource&&item.receiptNet===undefined?{...item,receiptNet:numberToBRLInput(draftAmount(item))}:item));
     setDraftRestoredAt(saved.savedAt);
     setDirty(true);
     toast.info('Rascunho da compra recuperado.', { id: 'stock-supply-draft' });
@@ -325,8 +352,9 @@ export function StockSupplyForm({
   }, [draftKey]);
 
   useEffect(() => {
-    if ((!dirty && !submitting && !busy) || typeof window === 'undefined') return;
+    if ((!dirty && !submitting && !busy) || typeof window === 'undefined' || remotePurchaseSavedRef.current) return;
     const timer = window.setTimeout(() => {
+      if(remotePurchaseSavedRef.current||useAppStore.getState().user?.uid!==uid)return;
       try { writeStockSupplyDraft(draftKey, formDraft); setDraftStorageFailed(false); }
       catch { setDraftStorageFailed(true); /* edição continua em memória */ }
     }, 600);
@@ -413,6 +441,21 @@ export function StockSupplyForm({
     );
 
   const chooseProduct = (id: string, value: string) => {
+    const existing=items.find(item=>item.id===id);
+    if(existing?.receiptSource){
+      if(useAppStore.getState().user?.uid!==uid)return false;
+      const product=useAppStore.getState().stockProducts.find(item=>item.id===value&&item.active);
+      if(!value){update(id,{stock_product_id:undefined,presentation_id:undefined,presentation_label:undefined,unit:existing.purchase_unit||existing.unit,conversion:'1'});return true;}
+      if(!product){toast.error('Produto indisponível. Confira o catálogo.');return false;}
+      if(items.some(other=>other.id!==id&&other.stock_product_id===value&&!distinctReceiptLines(existing.receiptSource,other.receiptSource))){toast.error('Este produto já está na compra. Ajuste o item existente.');return false;}
+      const purchaseUnit=existing.purchase_unit||existing.unit;
+      const factor=receiptUnitFactor(purchaseUnit,product.unit);
+      if(factor===null&&!product.presentations?.some(p=>p.active&&p.purchase_unit===purchaseUnit&&p.conversion_quantity>0)){toast.error('A unidade do cupom não corresponde ao estoque. Revise a unidade ou embalagem antes de vincular.');return false;}
+      manualQuantityIds.current.add(id);
+      update(id,{stock_product_id:product.id,name:product.name,unit:product.unit,purchase_unit:purchaseUnit,presentation_id:undefined,presentation_label:undefined,conversion:factor===null?'':text(factor)});
+      if(factor===null)toast.info('Selecione a apresentação comercial antes de registrar.');
+      return true;
+    }
     manualQuantityIds.current.delete(id);
     const product = products.find((item) => item.id === value);
     const presentation = product?.presentations?.find(
@@ -455,6 +498,40 @@ export function StockSupplyForm({
     }
   };
 
+  const importReceipt = (rows:ReceiptItem[],document:StockReceiptDocument)=>{
+    if(initial||busy||submitting||submitInFlight.current||receiptApplyLock.current||useAppStore.getState().user?.uid!==uid||receiptDocument||items.some(item=>item.receiptSource))return false;
+    receiptApplyLock.current=true;
+    const occupied=new Set(items.map(item=>item.stock_product_id).filter(Boolean));
+    const liveProducts=useAppStore.getState().stockProducts;
+    const incoming:Draft[]=rows.map(row=>{
+      const suggestion=receiptCatalogSuggestion(row,liveProducts);
+      const product=suggestion&&suggestion.id===row.catalogProductId&&!occupied.has(suggestion.id)?suggestion:null;
+      const factor=product?receiptUnitFactor(row.unit,product.unit):1;
+      return {...fresh(),name:product?.name||row.name,stock_product_id:product?.id,unit:product?.unit||row.unit,quantity:row.quantity,purchase_unit:row.unit,purchaseQty:text(row.quantity),purchasePrice:numberToBRLInput(row.unitCents/100),receiptNet:numberToBRLInput(row.totalCents/100),conversion:text(factor??1),receiptSource:{lines:row.lines,quantity:row.quantity,unit:row.unit,totalCents:row.totalCents,sources:row.sources}};
+    });
+    const nextItems=[...items.filter(item=>item.name.trim()||item.stock_product_id||moneyToNumber(item.purchasePrice)>0||item.purchaseQty!=='1'||item.conversion!=='1'||item.purchase_unit!=='un'||item.unit!=='un'||item.bundle||item.observation),...incoming];
+    // Persist before acknowledging an import, even if Android closes the process immediately.
+    const nextDraft={...currentFormDraftRef.current,items:nextItems,receiptDocument:document,receiptReason:''};
+    try{writeStockSupplyDraft(draftKey,nextDraft);}
+    catch{receiptApplyLock.current=false;setDraftStorageFailed(true);toast.error('Não foi possível preservar os itens neste aparelho. A revisão do cupom permanece aberta.');return false;}
+    currentFormDraftRef.current=nextDraft;isDirtyRef.current=true;
+    incoming.forEach(item=>manualQuantityIds.current.add(item.id));
+    setItems(nextItems);
+    setReceiptDocument(document);setReceiptReason('');setDraftStorageFailed(false);
+    setDirty(true);toast.info('Itens do cupom adicionados. Confira a compra antes de registrar.');
+    return true;
+  };
+
+  const removeDraftReceipt=()=>{
+    if(initial||busy||submitting||submitInFlight.current||useAppStore.getState().user?.uid!==uid||!removeReceiptReview)return;
+    const remaining=items.filter(item=>!item.receiptSource);
+    const nextItems=remaining.length?remaining:[fresh()];
+    const nextDraft={...currentFormDraftRef.current,items:nextItems,receiptDocument:undefined,receiptReason:''};
+    try{writeStockSupplyDraft(draftKey,nextDraft);}catch{setDraftStorageFailed(true);toast.error('Não foi possível preservar o rascunho. Nenhum item foi removido.');return;}
+    currentFormDraftRef.current=nextDraft;isDirtyRef.current=true;
+    setItems(nextItems);setReceiptDocument(undefined);setReceiptReason('');setRemoveReceiptReview(false);setDirty(true);setDraftStorageFailed(false);
+    receiptApplyLock.current=false;
+  };
   const addItem = () => {
     const item = fresh();
     setItems((value) => [item, ...value]);
@@ -569,7 +646,8 @@ export function StockSupplyForm({
           'Selecione um produto ou informe o nome do item.';
       } else if (
         item.stock_product_id &&
-        (productCounts[item.stock_product_id] || 0) > 1
+        (productCounts[item.stock_product_id] || 0) > 1 &&
+        items.some(other=>other.id!==item.id&&other.stock_product_id===item.stock_product_id&&!distinctReceiptLines(item.receiptSource,other.receiptSource))
       ) {
         current.product =
           'Este produto já foi adicionado nesta compra. Ajuste a quantidade no item existente.';
@@ -582,7 +660,8 @@ export function StockSupplyForm({
       ) {
         current.quantity = 'Esta embalagem é comprada inteira. Use 1, 2, 3...';
       }
-      if (!(factor > 0)) {
+      if(item.receiptSource&&(!Number.isSafeInteger(Math.round(draftAmount(item)*100))||draftAmount(item)<0))current.price='Confira o valor total do item.';
+      if (!(factor > 0) || Number((bought*factor).toFixed(4))<=0) {
         current.conversion =
           'Informe quantas unidades entram no estoque.';
       }
@@ -602,12 +681,15 @@ export function StockSupplyForm({
             purchasePrice,
             conversion,
             bundle,
+            receiptSource,
+            receiptNet,
             ...item
           }) => {
             const bought = number(purchaseQty);
-            const price = moneyToNumber(purchasePrice);
+            const enteredPrice = moneyToNumber(purchasePrice);
             const factor = Math.max(0, number(conversion));
-            const total = Number((bought * price).toFixed(2));
+            const total = receiptSource&&receiptNet!==undefined?moneyToNumber(receiptNet):Number((bought * enteredPrice).toFixed(2));
+            const price=receiptSource&&bought>0?total/bought:enteredPrice;
 
             if (!bought || !factor) return [];
 
@@ -618,25 +700,31 @@ export function StockSupplyForm({
                 ...item,
                 name: item.name.trim(),
                 quantity,
-                unit_price: price
+                unit_price: receiptSource||price
                   ? Number((total / quantity).toFixed(4))
                   : undefined,
-                total_price: price ? total : undefined,
+                total_price: receiptSource||price ? total : undefined,
                 purchase_quantity: bought,
-                purchase_unit_price: price || undefined,
+                purchase_unit_price: receiptSource?Number(price.toFixed(4)):price||undefined,
+                ...(receiptSource?{receipt_evidence:{...receiptSource,...(supplierId?{supplier_id:supplierId}:{})}}:{}),
                 conversion_quantity: factor,
               },
             ];
           },
         )
         .filter((item) => item.name && item.quantity > 0),
-    [items],
+    [items,supplierId],
   );
 
   const productsAmount = supplyTotal({
     items: normalized,
     total_amount: 0,
   });
+  const receiptMatches=useMemo(()=>receiptDocumentMatches(receiptDocument,historicalSupplies,initial?.id),[receiptDocument,historicalSupplies,initial?.id]);
+  const productsCents=Math.round(productsAmount*100);
+  const reasonRequired=Boolean(receiptDocument&&receiptNeedsReason(receiptDocument,productsCents,receiptMatches.length>0));
+  const selectedFreightDriver=freightDrivers.find(m=>m.id===freightMotoboyId);
+  const freightQuota=freightKind==='motoboy'&&Boolean(selectedFreightDriver&&collectionUsesFixedQuota(selectedFreightDriver));
   const freight = moneyToNumber(transport);
   const extras = moneyToNumber(otherCosts);
   const total = Number(
@@ -644,7 +732,7 @@ export function StockSupplyForm({
   );
 
   const hasErrors =
-    !occurredAt || Object.keys(itemErrors).length > 0;
+    !occurredAt || Object.keys(itemErrors).length > 0 || Boolean(reasonRequired&&!receiptReason.trim());
 
   const scrollToError = (id: string) => {
     requestAnimationFrame(() => {
@@ -658,6 +746,7 @@ export function StockSupplyForm({
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (busy || submitInFlight.current) return;
+    if(useAppStore.getState().user?.uid!==uid||revisionConflict){toast.error('A compra ou a conta mudou. Preserve o rascunho e reabra a ficha antes de salvar.');return;}
     setAttempted(true);
 
     if (!occurredAt) {
@@ -666,7 +755,7 @@ export function StockSupplyForm({
       return;
     }
 
-    if(!freightPosted&&freightKind!=='legacy'&&(!supplierId||!(freight>0)||(freightKind==='motoboy'&&!freightDrivers.some(m=>m.id===freightMotoboyId)))){toast.error('Selecione fornecedor, valor do frete e motoboy ativo quando aplicável.');scrollToError('purchase-freight');return;}
+    if(!freightPosted&&freightKind!=='legacy'&&(!supplierId||!(freight>0||freightQuota&&freight===0)||(freightKind==='motoboy'&&!freightDrivers.some(m=>m.id===freightMotoboyId)))){toast.error('Selecione fornecedor, valor do frete e motoboy ativo quando aplicável.');scrollToError('purchase-freight');return;}
     const firstInvalidItem = items.find(
       (item) => itemErrors[item.id],
     );
@@ -677,6 +766,12 @@ export function StockSupplyForm({
       return;
     }
 
+    if(receiptDocument){
+      const currentMatches=receiptDocumentMatches(receiptDocument,useAppStore.getState().stockSupplies,initial?.id);
+      if(receiptNeedsReason(receiptDocument,productsCents,currentMatches.length>0)&&!receiptReason.trim()){
+        toast.error('Confira a conciliação do cupom e informe o motivo da diferença ou possível duplicidade.');scrollToError('receipt-reconciliation');return;
+      }
+    }
     const now = new Date().toISOString();
 
     submitInFlight.current = true;
@@ -684,10 +779,13 @@ export function StockSupplyForm({
     setSlowPurchaseConfirmation(false);
     purchaseConfirmationTimer.current = setTimeout(() => setSlowPurchaseConfirmation(true), 1400);
     try {
+      // Preserve the exact form, including item IDs, before requesting creation.
+      if(!initial){try{writeStockSupplyDraft(draftKey,formDraft);}catch{setDraftStorageFailed(true);toast.error('Não foi possível preservar a tentativa neste aparelho. Libere espaço antes de registrar a compra.');return;}}
       await onSubmit({
       occurred_at: new Date(occurredAt).toISOString(),
       status,
       items: normalized,
+      ...(receiptDocument?{receipt_document:reconciledReceipt(receiptDocument,productsCents,receiptReason)}:{}),
       products_amount: productsAmount,
       transport_amount: freight || 0,
       freight_kind: freightKind,
@@ -708,7 +806,7 @@ export function StockSupplyForm({
         status === 'conferido'
           ? initial?.checked_at || now
           : undefined,
-    });
+    },initial?baseRevision:undefined);
       remotePurchaseSavedRef.current = true;
       try { removeStockSupplyDraft(draftKey); } catch { /* gravacao remota ja foi confirmada */ }
       allowLeaveRef.current = true;
@@ -727,7 +825,13 @@ export function StockSupplyForm({
 
   return (
     <form data-dfl-unsaved-form={dirty || submitting ? 'true' : undefined} onChangeCapture={() => setDirty(true)} onClickCapture={(event) => { const target = event.target as HTMLElement; if (target.closest('button') && !target.closest('button[type="submit"]')) setDirty(true); }} onSubmit={submit} className="flex flex-col gap-3.5 pb-10" noValidate>
+      {revisionConflict&&<p role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">A compra mudou desde a abertura deste rascunho. Os campos foram preservados, mas o salvamento está bloqueado. Revise a ficha atual antes de descartar o rascunho.</p>}
       {draftStorageFailed && <p role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs font-semibold text-amber-200">Rascunho não salvo neste aparelho. Libere espaço antes de sair ou finalize a compra com internet.</p>}
+      {!initial&&<button type="button" disabled={busy||submitting||Boolean(receiptDocument)||items.some(item=>Boolean(item.receiptSource))} onClick={()=>{receiptApplyLock.current=false;setReceiptOpen(true);}} className="flex min-h-16 w-full items-center gap-3 rounded-2xl border border-amber-500/20 bg-amber-500/[.07] p-3 text-left text-amber-300 disabled:opacity-50"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-amber-500/10"><ScanLine size={23}/></span><span className="min-w-0 flex-1"><b className="block font-heading text-sm text-zinc-100">{(receiptDocument||items.some(item=>item.receiptSource))?'Cupom adicionado':'Importar cupom fiscal'}</b><small className="block pt-1 text-xs font-normal text-zinc-400">{(receiptDocument||items.some(item=>item.receiptSource))?'Confira os itens no formulário':'Reconhecer produtos pela fotografia'}</small></span><ChevronRight size={19}/></button>}
+      {!initial&&(receiptDocument||items.some(item=>item.receiptSource))&&<div className="rounded-xl border border-zinc-800 bg-zinc-900/30 px-3 py-2">
+        {removeReceiptReview?<><p className="text-xs text-amber-200">Remover apenas os itens importados e a conciliação deste cupom? Os itens preenchidos manualmente serão mantidos.</p><div className="mt-2 grid grid-cols-2 gap-2"><button type="button" onClick={()=>setRemoveReceiptReview(false)} className="min-h-11 rounded-xl bg-zinc-800 text-xs font-bold text-zinc-200">Cancelar</button><button type="button" onClick={removeDraftReceipt} disabled={busy||submitting} className="min-h-11 rounded-xl bg-red-500/15 text-xs font-bold text-red-300">Remover cupom</button></div></>:<button type="button" onClick={()=>setRemoveReceiptReview(true)} disabled={busy||submitting} className="min-h-10 text-xs font-bold text-zinc-400">Trocar cupom importado</button>}
+      </div>}
+      {receiptOpen&&<ReceiptImportSheet products={stockProducts} onClose={()=>setReceiptOpen(false)} onApply={importReceipt}/>}
       <section className="rounded-[20px] border border-amber-500/20 bg-amber-500/[.05] p-3">
         <div className="flex items-center gap-3">
           <span className="grid h-11 w-11 place-items-center rounded-2xl bg-amber-500/10 text-amber-400">
@@ -835,14 +939,12 @@ export function StockSupplyForm({
           const errors = attempted ? itemErrors[item.id] : undefined;
           const base =
             number(item.purchaseQty) * number(item.conversion);
-          const line =
-            number(item.purchaseQty) *
-            moneyToNumber(item.purchasePrice);
+          const line = draftAmount(item);
           const purchaseUnit =
             SUPPLY_UNIT_LABELS[item.purchase_unit || item.unit]
               .toLocaleLowerCase('pt-BR');
           const weightedPackage = item.purchase_unit === 'pct' && (item.unit === 'kg' || item.unit === 'g') && !item.presentation_id;
-          const weight = purchaseWeightPreview(item.unit, number(item.purchaseQty), number(item.conversion), moneyToNumber(item.purchasePrice));
+          const weight = purchaseWeightPreview(item.unit, number(item.purchaseQty), number(item.conversion), draftUnitPrice(item));
 
           return (
             <article
@@ -887,17 +989,20 @@ export function StockSupplyForm({
                 )}
               </div>
 
+              {item.receiptSource&&<div className="mt-2 rounded-xl border border-sky-500/20 bg-sky-500/[.05] p-2.5 text-xs text-sky-200"><b>Importado do cupom</b>{Boolean(item.receiptSource.sources?.length)&&<details className="mt-1 text-zinc-400"><summary className="cursor-pointer">Valores e linhas originais</summary>{item.receiptSource.sources?.map(source=><p key={source.lines.join('-')} className="mt-1 break-words">{source.name} · {source.quantity.toLocaleString('pt-BR')} {source.unit} · {source.code||'sem código'} · {brl(source.total_cents/100)}</p>)}</details>}<p className="mt-1 text-zinc-400">{item.receiptSource.quantity.toLocaleString('pt-BR',{maximumFractionDigits:4})} {item.receiptSource.unit} · {brl(item.receiptSource.totalCents/100)} · linhas {item.receiptSource.lines.join(', ')}</p>{Math.round(line*100)!==item.receiptSource.totalCents&&<p className="mt-1 text-amber-300">Valor alterado em relação ao cupom. Confira antes de registrar.</p>}</div>}
               <label className="mt-2 block text-[10px] font-bold text-zinc-500">
                 Produto*
                 <StockProductPicker
                   products={products.filter(
                     (candidate) =>
                       candidate.id === item.stock_product_id ||
-                      !assignedProductIds.has(candidate.id),
+                      !assignedProductIds.has(candidate.id)||Boolean(item.receiptSource&&items.filter(other=>other.stock_product_id===candidate.id&&other.id!==item.id).every(other=>distinctReceiptLines(item.receiptSource,other.receiptSource))),
                   )}
                   draftIncoming={draftIncoming}
                   preferredProductIds={preferredProductIds}
                   supplierLabel={supplierText || undefined}
+                  initialQuery={item.receiptSource&&!item.stock_product_id?item.name:undefined}
+                  initialUnit={item.receiptSource?(item.purchase_unit||item.unit):undefined}
                   value={item.stock_product_id}
                   onChange={(value) =>
                     chooseProduct(item.id, value)
@@ -921,7 +1026,7 @@ export function StockSupplyForm({
                     <ErrorText>{errors.product}</ErrorText>
                   )}
 
-                  <div className="mt-3 grid grid-cols-2 gap-2">
+                  {item.receiptSource?<div className="mt-3"><PremiumChoicePicker label="Unidade do item do cupom" value={item.purchase_unit||item.unit} options={Object.entries(SUPPLY_UNIT_LABELS).map(([value,label])=>({value,label}))} onChange={value=>update(item.id,{unit:value as StockSupplyUnit,purchase_unit:value as StockSupplyUnit,conversion:'1'})}/></div>:<div className="mt-3 grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={() =>
@@ -948,7 +1053,7 @@ export function StockSupplyForm({
                     >
                       Pacote / caixa
                     </button>
-                  </div>
+                  </div>}
                 </>
               )}
 
@@ -1118,7 +1223,11 @@ export function StockSupplyForm({
                   )}
                 </label>
 
-                <label className="min-w-0 text-[10px] font-bold text-zinc-500">
+                {item.receiptSource?<label className="min-w-0 text-[10px] font-bold text-zinc-500">Total líquido do item
+                  <input inputMode="numeric" aria-label={'Total líquido de '+item.name} value={item.receiptNet??numberToBRLInput(draftAmount(item))} onChange={event=>update(item.id,{receiptNet:formatBRLCents(event.target.value)})} aria-invalid={Boolean(errors?.price)} className={`${fieldClass(Boolean(errors?.price))} mt-1`}/>
+                  {errors?.price&&<ErrorText>{errors.price}</ErrorText>}
+                  <small className="mt-1 block text-zinc-400">Preço médio: {draftUnitPrice(item).toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:4})}</small>
+                </label>:<label className="min-w-0 text-[10px] font-bold text-zinc-500">
                   Preço por {purchaseUnit}{' '}
                   <span className="font-normal text-zinc-600">
                     (opcional)
@@ -1135,10 +1244,11 @@ export function StockSupplyForm({
                     }
                     className={`${fieldClass()} mt-1`}
                   />
-                </label>
+                </label>}
               </div>
 
               {(() => {
+                if(item.receiptSource)return null;
                 const suggestion = historicalPrice(item);
                 if (!suggestion) return null;
                 const currentPrice = moneyToNumber(item.purchasePrice);
@@ -1212,6 +1322,16 @@ export function StockSupplyForm({
         })}
       </section>
 
+      {receiptDocument&&<section id="receipt-reconciliation" className="rounded-2xl border border-amber-500/25 bg-amber-500/[.05] p-3 space-y-2">
+        <h2 className="text-sm font-black text-amber-200">Conciliação do cupom</h2>
+        <div className="grid grid-cols-2 gap-2 text-xs text-zinc-400"><span>Reconhecido originalmente <b className="block text-zinc-200">{brl(receiptDocument.recognized_cents/100)}</b></span><span>Selecionado na importação <b className="block text-zinc-200">{brl(receiptDocument.selected_cents/100)}</b></span><span>Total declarado a pagar <b className="block text-zinc-200">{receiptDocument.declared_total_cents===null?'Não confirmado':brl(receiptDocument.declared_total_cents/100)}</b></span><span>Produtos no formulário <b className="block text-emerald-300">{brl(productsAmount)}</b></span></div>
+        {receiptDocument.document_discount_cents>0&&<p className="text-xs text-zinc-400">Desconto geral declarado: {brl(receiptDocument.document_discount_cents/100)}. Revise os totais líquidos dos itens; não foi alocado automaticamente.</p>}
+        {receiptDocument.document_surcharge_cents>0&&<p className="text-xs text-zinc-400">Acréscimo geral declarado: {brl(receiptDocument.document_surcharge_cents/100)}. Revise sem duplicar frete ou custos.</p>}
+        {receiptDocument.declared_total_cents!==null&&productsCents!==receiptDocument.declared_total_cents&&<p role="status" className="text-xs font-bold text-amber-300">Diferença dos produtos em relação ao cupom: {brl((productsCents-receiptDocument.declared_total_cents)/100)}</p>}
+        {receiptMatches.length>0&&<div role="alert" className="rounded-xl border border-amber-500/30 p-2 text-xs text-amber-200"><b>Possível cupom já registrado</b><p>Identificador coincidente nas compras carregadas. Confira antes de continuar.</p>{receiptMatches.map(supply=><button key={supply.id} type="button" onClick={()=>router.push('/abastecimentos/detalhes?id='+encodeURIComponent(supply.id))} className="block min-h-10 text-left font-bold text-sky-300">{supply.supplier||'Compra'} · {new Date(supply.occurred_at).toLocaleDateString('pt-BR')} · {brl(supply.total_amount)}</button>)}</div>}
+        {receiptDocument.fiscal_key_digest&&receiptMatches.length===0&&<p className="text-xs text-zinc-500">Nenhuma coincidência nas compras carregadas. Isso não garante unicidade entre aparelhos.</p>}
+        {(reasonRequired||receiptReason)&&<label className="block text-xs font-bold text-zinc-300">Motivo da divergência ou revisão<textarea value={receiptReason} onChange={e=>setReceiptReason(e.target.value)} maxLength={500} rows={2} placeholder="Ex.: outro custo, item não adquirido, desconto corrigido" className="mt-1 w-full rounded-xl border border-zinc-700 bg-zinc-950 p-2 text-sm text-zinc-100"/></label>}
+      </section>}
       <section id="purchase-freight" className="rounded-2xl border border-zinc-800 bg-zinc-900/35 p-3 space-y-3">
         <h2 className="text-sm font-black text-zinc-200">Frete e coleta</h2>
         {freightPosted&&initial?.freight_kind==='motoboy'?<button type="button" onClick={()=>router.push('/abastecimentos/coleta?id='+encodeURIComponent(initial.id))} className="min-h-12 w-full rounded-xl border border-sky-500/25 bg-sky-500/10 text-xs font-bold text-sky-200">Editar coleta vinculada</button>:freightPosted&&<p className="text-xs text-emerald-300">Frete vinculado à compra. Consulte a despesa para corrigir.</p>}
@@ -1220,9 +1340,9 @@ export function StockSupplyForm({
             {([{id:'legacy',label:'Outro / sem vínculo',Icon:PackagePlus},{id:'motoboy',label:'Motoboy',Icon:Bike},{id:'uber',label:'Uber',Icon:Car}] as const).map(({id,label,Icon})=><button type="button" key={id} aria-pressed={freightKind===id} onClick={()=>{setFreightKind(id);if(id!=='motoboy')setFreightMotoboyId('');}} className={'flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border px-1 text-[10px] font-bold '+(freightKind===id?'border-sky-400/40 bg-sky-500/10 text-sky-200':'border-zinc-800 text-zinc-400')}><span className={id==='uber'?'rounded-md bg-black p-1 text-zinc-100':''}><Icon size={17}/></span>{label}</button>)}
           </div>
           {freightKind==='motoboy'&&<PremiumChoicePicker label="Motoboy da Rota 0" value={freightMotoboyId} onChange={setFreightMotoboyId} options={[{value:'',label:'Selecionar motoboy'},...freightDrivers.map(m=>({value:m.id,label:m.name})),...(freightPosted&&!freightDrivers.some(m=>m.id===freightMotoboyId)?[{value:freightMotoboyId,label:initial?.freight_motoboy_name||'Motoboy registrado'}]:[])]}/>}
-          <MoneyField label="Valor do frete" value={transport} set={setTransport}/>
+          <MoneyField label={freightQuota?"Valor nominal da coleta (opcional)":"Valor do frete"} value={transport} set={setTransport}/>
         </fieldset>
-        <p className="text-[11px] leading-relaxed text-zinc-400">{freightKind==='motoboy'?'A compra cria uma Rota 0 de coleta. Após confirmar recebimento, a taxa entra no acerto do motoboy; não conta como venda ou entrega a cliente.':freightKind==='uber'?'Após confirmar recebimento, o Uber será lançado em Despesas com vínculo único à compra, sem dupla contagem no total contábil.':'Frete sem vínculo externo permanece no custo da compra.'}</p>
+        <p className="text-[11px] leading-relaxed text-zinc-400">{freightKind==='motoboy'?(freightQuota?'A coleta confirmada conta como um serviço na franquia do motoboy fixo. Pode registrar R$ 0,00 quando não há taxa separada. O valor nominal registrado não gera taxa adicional; excedentes seguem a regra cadastrada.':'A compra cria uma Rota 0 de coleta. Após confirmar recebimento, a taxa entra no acerto do motoboy; não conta como venda ou entrega a cliente.'):freightKind==='uber'?'Após confirmar recebimento, o Uber será lançado em Despesas com vínculo único à compra, sem dupla contagem no total contábil.':'Frete sem vínculo externo permanece no custo da compra.'}</p>
         <MoneyField label="Outros custos" value={otherCosts} set={setOtherCosts}/>
       </section>
 
@@ -1289,7 +1409,7 @@ export function StockSupplyForm({
 
       <button
         type="submit"
-        disabled={busy || submitting}
+        disabled={busy || submitting || revisionConflict}
         aria-busy={busy || submitting}
         className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-amber-500 font-black text-zinc-950 disabled:opacity-40"
       >

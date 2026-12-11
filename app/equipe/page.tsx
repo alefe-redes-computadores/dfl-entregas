@@ -24,6 +24,8 @@ import { TeamMemberAvatar } from '@/components/team/TeamMemberAvatar';
 import { ProfileAvatar, ProfileAvatarPicker } from '@/components/customers/ProfileAvatar';
 import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import { PremiumChoicePicker } from '@/components/ui/PremiumChoicePicker';
+import { selectedShiftContext } from '@/lib/operation/shift-context';
+import { saoPauloDateKey } from '@/lib/reports/time';
 
 const roles: Array<[TeamMemberRole, string]> = [
   ['administracao', 'Administração'],
@@ -54,6 +56,8 @@ export default function TeamPage() {
   const selectedMemberId=searchParams.get('id');
   const members = useAppStore((state) => state.teamMembers);
   const motoboys = useAppStore((state) => state.motoboys);
+  const settings=useAppStore(s=>s.storeSettings),selectedDate=useAppStore(s=>s.selectedDate);
+  const roster=selectedShiftContext(settings,saoPauloDateKey(selectedDate),saoPauloDateKey(new Date())).receipt?.roster;
   const add = useAppStore((state) => state.addTeamMember);
   const update = useAppStore((state) => state.updateTeamMember);
   const updateMotoboy = useAppStore((state) => state.updateMotoboy);
@@ -221,10 +225,11 @@ export default function TeamPage() {
         />
         <Metric
           value={activePeople.members + activePeople.couriers}
-          label="Na operação"
+          label="Cadastros ativos"
         />
       </div>
 
+      <p className="rounded-xl border border-zinc-800 p-3 text-[11px] text-zinc-400">{roster?`Equipe confirmada no expediente: ${roster.teamMemberIds.length} internos e ${roster.motoboyIds.length} motoboys.`:'Presença do expediente não registrada.'} Cadastro ativo não equivale a presença.</p>
       <div className="relative">
         <Search
           size={16}

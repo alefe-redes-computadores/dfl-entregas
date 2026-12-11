@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import {
   Power, Users, UsersRound, UserRound, Store, BellRing, Bike, TrendingUp, Package, Wallet, PackagePlus, Boxes,
   AlertTriangle, Check, ChevronRight, X, Calendar, Clock, Trash2, Plus, Info, ChevronDown, ChevronLeft, Crosshair,
-  ReceiptText, ShieldCheck, Inbox, History, SlidersHorizontal
+  ReceiptText, ShieldCheck, Inbox, History, SlidersHorizontal, Truck, ChartNoAxesCombined
 } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { useAppStore } from '@/store/useAppStore';
@@ -30,6 +30,10 @@ import { OperationalAttentionQueue } from '@/components/store/OperationalAttenti
 import { loadHolidayCalendar } from '@/lib/store/holidayCache';
 import { configuredMarketplaceMode, mergeMarketplacePreference } from '@/lib/operation/marketplace-modes';
 import { ShiftBriefing } from '@/components/home/ShiftBriefing';
+import { selectedShiftContext, currentOpenShift } from '@/lib/operation/shift-context';
+import { ShiftRosterSheet } from '@/components/store/ShiftRosterSheet';
+import { isSuperadminUid } from '@/lib/access/roles';
+import { confirmOperationalAction } from '@/lib/operation/operational-confirmation';
 
 const DAYS_OF_WEEK = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
 
@@ -44,6 +48,8 @@ const formatMoney = (val: number) => val.toLocaleString('pt-BR', { minimumFracti
 export default function LojaPage() {
   const router = useRouter();
   const [isMounted, setIsMounted] = useState(false);
+  const isOwner=useAppStore(s=>isSuperadminUid(s.user?.uid));
+  const [rosterMode,setRosterMode]=useState<'open'|'edit'|null>(null);
 
   const motoboys = useAppStore((state) => state.motoboys);
   const isPrivacyMode = useAppStore((state) => state.isPrivacyMode);
@@ -100,27 +106,14 @@ export default function LojaPage() {
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [isScheduleEditorOpen, setIsScheduleEditorOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [showOpeningReview, setShowOpeningReview] = useState(false);
-  const [showManagement, setShowManagement] = useState(false);
-  useEffect(() => {
-    try { setShowManagement(window.sessionStorage.getItem('dfl:loja:gestao') === 'open'); }
-    catch { /* Private browsing must not block Loja. */ }
-  }, []);
   // R54: links profundos vindos das Preferências abrem o editor canônico.
   useEffect(() => {
     const hash = window.location.hash;
     if (hash === '#dfl-loja-configuracoes') setIsSettingsOpen(true);
     if (hash === '#dfl-loja-expediente') setIsScheduleEditorOpen(true);
   }, []);
-  const toggleManagement = () => setShowManagement(current => {
-    const next = !current;
-    try { window.sessionStorage.setItem('dfl:loja:gestao', next ? 'open' : 'closed'); }
-    catch { /* Layout preference is optional. */ }
-    return next;
-  });
 
   // Expediente Avançado
-  const [lojaArea, setLojaArea] = useState<'operation'|'management'|'hours'>('operation');
   const [activeTab, setActiveTab] = useState<'horarios' | 'pausas' | 'feriados'>('horarios');
   const [schedule, setSchedule] = useState<Record<number, DaySchedule>>({});
   const activeMotoboys = useMemo(() => motoboys.filter((motoboy) => motoboy.active), [motoboys]);
@@ -131,6 +124,9 @@ export default function LojaPage() {
 
   // Editores
   const [editingDay, setEditingDay] = useState<number | null>(null);
+  const [editingDays,setEditingDays]=useState<number[]>([]);
+  const [editingHoliday,setEditingHoliday]=useState<string|null>(null);
+  const [exceptionDate,setExceptionDate]=useState('');
   const [tempDaySchedule, setTempDaySchedule] = useState<DaySchedule>({ active: false, shifts: [] });
   const [isPauseModalOpen, setIsPauseModalOpen] = useState(false);
   const [tempPause, setTempPause] = useState<StorePause>({ id: '', start_date: '', end_date: '', reason: '' });
@@ -186,7 +182,7 @@ export default function LojaPage() {
   }, [hasHydrated]);
 
   const toggleStore = async () => {
-    if (toggleInFlight.current || settingsInFlight.current) return;
+    if (toggleInFlight.current || settingsInFlight.current || !shiftContext.canManage) return;
     toggleInFlight.current = true;
     setStoreToggleBusy(true);
     touchFeedback(ImpactStyle.Heavy);
@@ -194,12 +190,10 @@ export default function LojaPage() {
     const previousState = isStoreOpen;
     const newState = !previousState;
 
-    setIsStoreOpen(newState);
-
     try {
-      await updateStoreSettings({
-        isOpen: newState,
-      });
+      if (!newState && !await confirmOperationalAction({title:'Encerrar expediente?',description:'Esta ação encerra o expediente da loja. Não finaliza rotas, confirma pagamentos nem registra acertos automaticamente.',confirmLabel:'Encerrar expediente',danger:true})) return;
+      await updateStoreSettings({isOpen:newState});
+      setIsStoreOpen(useAppStore.getState().storeSettings.isOpen);
 
       toast.success(
         newState
@@ -207,13 +201,13 @@ export default function LojaPage() {
           : 'Operação fechada!',
       );
     } catch (error) {
-      setIsStoreOpen(previousState);
+      setIsStoreOpen(useAppStore.getState().storeSettings.isOpen);
 
       toast.error(
         'Não foi possível alterar a operação.',
         {
           description:
-            'A alteração local foi desfeita.',
+            'A alteração não foi confirmada. Atualize a operação antes de tentar novamente.',
         },
       );
     } finally {
@@ -233,7 +227,6 @@ export default function LojaPage() {
 
     try {
       await updateStoreSettings({
-        isOpen: isStoreOpen,
         storeAddress: storeAddress.trim(),
         storeLatitude: storePoint?.lat,
         storeLongitude: storePoint?.lng,
@@ -286,23 +279,32 @@ export default function LojaPage() {
 
   const openDayEditor = (dayIndex: number) => {
     if (Capacitor.isNativePlatform()) touchFeedback(ImpactStyle.Light);
-    setEditingDay(dayIndex);
-    setTempDaySchedule(schedule[dayIndex] || { active: true, shifts: [{ start: '18:00', end: '23:00' }] });
+    setEditingHoliday(null);setEditingDays([dayIndex]);setEditingDay(dayIndex);
+    const day=schedule[dayIndex]||{active:false,shifts:[]};
+    setTempDaySchedule({...day,shifts:day.shifts.map(s=>({...s}))});
   };
 
+  const openHolidayEditor=(key:string)=>{
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(key))return;
+    const weekday=new Date(key+'T12:00:00Z').getUTCDay();
+    const day=holidaysOverrides[key]||schedule[weekday]||{active:false,shifts:[]};
+    setEditingHoliday(key);setEditingDays([weekday]);setEditingDay(weekday);
+    setTempDaySchedule({active:day.active,shifts:day.shifts.map(s=>({...s}))});
+  };
   const [savingSchedule, setSavingSchedule] = useState(false);
   const saveDayEditor = async () => {
     if (savingSchedule || editingDay === null) return;
     const error = validateSchedule(tempDaySchedule);
     if (error) { toast.error('Confira os horários', { description: error }); return; }
-    const nextSchedule = {
-      ...schedule,
-      [editingDay]: { ...tempDaySchedule, shifts: tempDaySchedule.shifts.map(shift => ({ ...shift })) },
-    };
+    const nextSchedule = {...schedule};
+    for(const day of editingDays.length?editingDays:[editingDay])nextSchedule[day]={...tempDaySchedule,shifts:tempDaySchedule.shifts.map(shift=>({...shift}))};
     setSavingSchedule(true);
     try {
-      await updateStoreSettings({ schedule: nextSchedule });
-      setSchedule(nextSchedule);
+      if(editingHoliday){
+        const next={...holidaysOverrides,[editingHoliday]:{date:editingHoliday,active:tempDaySchedule.active,shifts:tempDaySchedule.shifts.map(shift=>({...shift}))}};
+        await updateStoreSettings({holidaysOverrides:next});setHolidaysOverrides(next);
+      }else{await updateStoreSettings({ schedule: nextSchedule });setSchedule(nextSchedule);}
+      setEditingHoliday(null);
       setEditingDay(null);
       toast.success('Horário salvo na operação.');
       if (Capacitor.isNativePlatform()) touchFeedback(ImpactStyle.Medium);
@@ -343,147 +345,62 @@ export default function LojaPage() {
     holidaysOverrides,
   );
 
+  const todayKey=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});
+  const shiftContext=selectedShiftContext(storeSettings,dashboardData.selectedDateKey,todayKey);
+  const activeShift=currentOpenShift(storeSettings,new Date());
+  const otherShift=Boolean(activeShift&&activeShift.date!==dashboardData.selectedDateKey);
+  const liveContext=shiftContext.state==='open'||(dashboardData.selectedDateKey===todayKey&&!otherShift);
+  const historical=!liveContext;
+  const selectedOpenRoutes=dashboardData.selectedDateRoutes.filter(r=>r.status==='aberta').length;
   if (!isMounted || !hasHydrated) return null;
 
   return (
     <div className="dfl-page dfl-loja-v7 flex flex-col gap-4 animate-in fade-in duration-300 relative">
       <PageHeader root title="Minha Loja" subtitle="Operação, pessoas e gestão do negócio" to="/" />
-      {dashboardData.selectedDateKey!==new Date().toLocaleDateString("sv-SE",{timeZone:"America/Sao_Paulo"})&&<div className="flex items-center gap-3 rounded-2xl border border-amber-500/25 bg-amber-500/[.07] p-3"><Clock size={19} className="shrink-0 text-amber-300"/><div className="min-w-0 flex-1"><p className="text-xs font-black text-amber-200">Consultando outro dia</p><p className="mt-1 text-xs text-zinc-400">{dashboardData.formattedDateLabel}</p></div><button type="button" onClick={()=>dashboardData.setSelectedDateKey(new Date().toLocaleDateString("sv-SE",{timeZone:"America/Sao_Paulo"}))} className="min-h-10 rounded-xl bg-amber-500/10 px-3 text-xs font-bold text-amber-200">Voltar para hoje</button></div>}
-      <nav aria-label="Ir direto à área da Loja" data-dfl-r79-navigation="loja" className="grid grid-cols-3 gap-2 rounded-2xl border border-zinc-800 bg-zinc-900/45 p-2">
-        <button type="button" aria-pressed={lojaArea==='operation'} onClick={()=>setLojaArea('operation')} className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl text-[11px] font-black ${lojaArea==='operation'?'bg-emerald-500/15 text-emerald-200 ring-1 ring-emerald-500/35':'bg-zinc-950/65 text-zinc-400'}`}><Inbox size={15} className="text-violet-300"/> Operação</button>
-        <button type="button" aria-pressed={lojaArea==='management'} onClick={()=>setLojaArea('management')} className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl text-[11px] font-black ${lojaArea==='management'?'bg-emerald-500/15 text-emerald-200 ring-1 ring-emerald-500/35':'bg-zinc-950/65 text-zinc-400'}`}><Boxes size={15} className="text-emerald-300"/> Gestão</button>
-        <button type="button" aria-pressed={lojaArea==='hours'} onClick={()=>setLojaArea('hours')} className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl text-[11px] font-black ${lojaArea==='hours'?'bg-emerald-500/15 text-emerald-200 ring-1 ring-emerald-500/35':'bg-zinc-950/65 text-zinc-400'}`}><Clock size={15} className="text-sky-300"/> Horários</button>
-      </nav>
-
-      {lojaArea==='operation'&&<>
-      <SiteAdminHub
-        selectedDateOrders={dashboardData.selectedDateOrders}
-        selectedDateLabel={dashboardData.formattedDateLabel}
-      />
-
-      <section id="dfl-loja-abertura" className={`overflow-hidden rounded-[24px] border shadow-[0_18px_45px_rgba(0,0,0,.14)] ${isStoreOpen ? 'border-emerald-500/25 bg-gradient-to-br from-emerald-500/[.09] via-zinc-900/55 to-zinc-950/60' : 'border-zinc-800 bg-gradient-to-br from-zinc-900/80 to-zinc-950/60'}`}>
-        <button
-          onClick={toggleStore} disabled={storeToggleBusy || storeSettingsBusy} aria-busy={storeToggleBusy}
-          className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left active:scale-[0.99]"
-        >
-          <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${isStoreOpen ? 'bg-emerald-400 text-zinc-950 shadow-[0_0_24px_rgba(52,211,153,.16)]' : 'bg-zinc-800/90 text-zinc-500'}`}>
-            <Power size={18} strokeWidth={2.5} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <p className={`truncate text-[15px] font-black ${isStoreOpen ? 'text-emerald-300' : 'text-zinc-100'}`}>
-                {isStoreOpen ? (scheduledOpenNow ? 'Aberta no expediente' : 'Aberta manualmente') : 'Fechada agora'}
-              </p>
-              <span className={`h-2 w-2 shrink-0 rounded-full ${isStoreOpen ? 'bg-emerald-400' : 'bg-zinc-700'}`} />
-            </div>
-            <p className="mt-1 line-clamp-2 text-[10px] leading-relaxed text-zinc-500">
-              {isStoreOpen
-                ? scheduledOpenNow
-                  ? `Expediente programado · ${activeMotoboys.length} entregador${activeMotoboys.length === 1 ? '' : 'es'} ativo${activeMotoboys.length === 1 ? '' : 's'}`
-                  : 'Fora do expediente programado · fechamento automático continua protegido'
-                : scheduledOpenNow
-                  ? 'Expediente programado ativo · a automação deve abrir a operação'
-                  : 'Fora do expediente · toque em Abrir agora somente se precisar operar'}
-            </p>
-          </div>
-          <span className="shrink-0 text-[9px] font-black uppercase tracking-wide text-zinc-600">
-            {isStoreOpen ? 'Encerrar' : 'Abrir agora'}
-          </span>
-        </button>
-        {/* R55: expediente ao lado da abertura manual; usa editor existente. */}
-        <div className="flex items-center gap-2 border-t border-zinc-800/60 px-3.5 py-2.5">
-          <Clock size={16} className="shrink-0 text-emerald-300" />
-          <span className="min-w-0 flex-1 text-[11px] font-semibold text-zinc-300">
-            {activeScheduleDays.length} dia{activeScheduleDays.length === 1 ? '' : 's'} programado{activeScheduleDays.length === 1 ? '' : 's'}
-          </span>
-          <button type="button" onClick={() => { setLojaArea('hours'); setActiveTab('horarios'); setIsScheduleEditorOpen(true); }}
-            className="min-h-10 shrink-0 rounded-xl border border-emerald-500/25 bg-emerald-500/[.07] px-3 text-[11px] font-black text-emerald-300 active:bg-emerald-500/15">
-            Editar expediente
-          </button>
-        </div>
+      {historical&&<div className="flex min-h-11 items-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/[.05] px-3 py-2"><Calendar size={16} className="shrink-0 text-amber-300"/><span className="min-w-0 flex-1 text-xs font-bold text-amber-200">{dashboardData.formattedDateLabel} <small className="block text-[10px] font-normal text-zinc-400">Consultando histórico</small></span><button type="button" onClick={()=>dashboardData.setSelectedDateKey(activeShift?.date||todayKey)} className="min-h-10 rounded-lg bg-amber-500/10 px-3 text-xs font-bold text-amber-200">{activeShift?'Expediente':'Hoje'}</button></div>}
+      <section id="dfl-loja-abertura" className={'overflow-hidden rounded-[20px] border p-3 '+(shiftContext.state==='open'?'border-emerald-500/25 bg-emerald-500/[.08]':'border-zinc-800 bg-zinc-900/40')}>
+        <div className="flex items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-500/10 text-emerald-300"><Power size={20}/></span><div className="min-w-0 flex-1"><p className="text-sm font-black text-zinc-100">{shiftContext.state==='open'?'Expediente aberto':shiftContext.state==='closed'?'Expediente encerrado':!historical&&isStoreOpen?'Loja aberta · início não registrado':'Expediente não comprovado'}</p><p className="mt-1 text-[11px] text-zinc-400">{shiftContext.receipt?'Abertura '+new Date(shiftContext.receipt.openedAt).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'})+(shiftContext.receipt.closedAt?' · Encerramento '+new Date(shiftContext.receipt.closedAt).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'}):''):'Sem recibo de abertura e encerramento para este período.'}</p></div></div>
+        <div className="mt-3 grid grid-cols-2 gap-2 border-t border-zinc-800/70 pt-3 text-center"><div><b className="block text-sm text-zinc-100">{selectedOpenRoutes}</b><span className="text-[10px] text-zinc-400">Rotas abertas</span></div><div><b className="block text-sm text-zinc-100">{dashboardData.selectedDateOrderCount}</b><span className="text-[10px] text-zinc-400">Pedidos no período</span></div></div>
+        {activeShift&&otherShift&&<button type="button" onClick={()=>dashboardData.setSelectedDateKey(activeShift.date)} className="mt-3 min-h-11 w-full rounded-xl bg-emerald-500/10 text-xs font-bold text-emerald-300">Consultar expediente em andamento</button>}
+        {shiftContext.canManage&&<><p className="mt-3 text-[11px] text-zinc-400">{scheduledOpenNow?'Dentro do horário programado.':'Fora do horário programado. O relógio não altera o expediente real.'}</p>{isStoreOpen&&selectedOpenRoutes>0&&<p className="mt-1 text-xs text-amber-300">Há rotas abertas. Conclua as entregas normalmente, mesmo após o horário previsto.</p>}<button type="button" onClick={()=>{if(!isStoreOpen&&isOwner)setRosterMode('open');else void toggleStore();}} disabled={storeToggleBusy||storeSettingsBusy} aria-busy={storeToggleBusy} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-500/15 text-xs font-bold text-emerald-200 disabled:opacity-50"><Power size={15}/>{storeToggleBusy?'Confirmando…':isStoreOpen?'Gerenciar expediente · Encerrar':'Abrir expediente'}</button></>}
+        {shiftContext.receipt?.roster&&<p className="mt-2 text-xs text-zinc-400">Equipe confirmada: {shiftContext.receipt.roster.motoboyIds.length} motoboy(s) · {shiftContext.receipt.roster.teamMemberIds.length} interno(s)</p>}
+        {isOwner&&shiftContext.state==='open'&&<button type="button" onClick={()=>setRosterMode('edit')} disabled={storeToggleBusy||storeSettingsBusy} className="mt-2 flex min-h-11 w-full items-center gap-2 rounded-xl border border-violet-500/25 px-3 text-left text-xs font-bold text-violet-200"><Users size={16}/><span className="flex-1">{shiftContext.receipt?.roster?'Alterar equipe do expediente':'Confirmar equipe do expediente'}</span><ChevronRight size={16}/></button>}
+        <button type="button" onClick={()=>{setIsScheduleEditorOpen(true);setActiveTab('horarios');document.getElementById('dfl-loja-expediente')?.scrollIntoView({block:'start'});}} className="mt-2 flex min-h-10 w-full items-center justify-between text-xs font-bold text-sky-300"><span>Editar expediente · programação semanal</span><ChevronRight size={15}/></button>
       </section>
-
-      {!isStoreOpen && scheduledOpenNow && <details className="group rounded-2xl border border-zinc-800/70 bg-zinc-900/20 p-2"><summary className="cursor-pointer list-none px-3 py-2 text-[11px] font-bold text-zinc-500">Conferência de abertura · operação aguardando abertura</summary><section aria-label="Conferência opcional de abertura" className="mt-2 rounded-2xl border border-zinc-800/80 bg-zinc-900/25 p-2">
-        <button type="button" aria-expanded={showOpeningReview} aria-controls="dfl-loja-opening-review"
-          onClick={() => setShowOpeningReview(open => !open)}
-          className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-[11px] font-black text-zinc-300 active:bg-zinc-800/40">
-          <ShieldCheck size={16} className="text-emerald-400" />
-          <span className="min-w-0 flex-1">Conferência de abertura</span>
-          <span className="text-[10px] font-medium text-zinc-500">Opcional</span>
-          <ChevronDown size={15} className={`transition-transform ${showOpeningReview ? 'rotate-180' : ''}`} />
-        </button>
-        {showOpeningReview && <div id="dfl-loja-opening-review" className="mt-2 border-t border-zinc-800/60 pt-3"><ShiftBriefing /></div>}
-      </section></details>}
-
-      </>}
-      {lojaArea!=='hours'&&<section className="flex flex-col gap-3">
-        {lojaArea==='operation'&&<><div className="flex items-center justify-between px-1">
-          <div>
-            <p className="text-[9px] font-black uppercase tracking-[0.2em] text-emerald-400/80">{dashboardData.formattedDateLabel==='Hoje'?'Agora':'Período selecionado'}</p>
-            <h2 className="mt-0.5 font-heading text-[17px] font-black text-zinc-50">Operação do dia</h2>
-          </div>
-          <span className="rounded-full border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-[10px] font-bold text-zinc-500">
-            {dashboardData.formattedDateLabel}
-          </span>
+      {!historical&&!isStoreOpen&&scheduledOpenNow&&<details className="rounded-xl border border-zinc-800 p-2"><summary className="cursor-pointer px-2 py-2 text-xs font-bold text-zinc-400">Conferência de abertura · opcional</summary><ShiftBriefing showOpenAction={false}/></details>}
+      {rosterMode&&<ShiftRosterSheet mode={rosterMode} onClose={()=>setRosterMode(null)}/>}
+      <section id="dfl-loja-acessos" aria-label="Centro de acessos da Loja" className="scroll-mt-24 space-y-3">
+        <h2 className="px-1 font-heading text-sm font-black text-zinc-100">Operação do dia</h2>
+        {liveContext&&<OperationalAttentionQueue orders={dashboardData.selectedDateOrders} selectedDateKey={dashboardData.selectedDateKey} onFinance={()=>setIsRevenueModalOpen(true)}/>}
+        <div className="grid grid-cols-3 gap-2" aria-label="Operação da Loja">
+          <button type="button" onClick={()=>router.push('/loja/caixa-de-entrada')} className="flex min-h-[76px] flex-col justify-center gap-1.5 rounded-2xl border border-violet-500/20 bg-violet-500/[.055] p-2.5 text-left"><Inbox size={20} className="text-violet-300"/><b className="text-[11px]">Caixa de Entrada</b><small className="text-[10px] text-zinc-400">Triagem e cadastro</small></button>
+          <button type="button" onClick={()=>router.push(`/entregas?date=${encodeURIComponent(dashboardData.selectedDateKey)}`)} aria-label={`Abrir pedidos: ${dashboardData.selectedDateOrderCount} no período · Todos os pedidos`} className="flex min-h-[76px] flex-col justify-center gap-1.5 rounded-2xl border border-amber-500/20 bg-amber-500/[.055] p-2.5 text-left"><Package size={20} className="text-amber-300"/><b className="text-[11px]">Pedidos {dashboardData.selectedDateOrderCount}</b><small className="text-[10px] text-zinc-400">No período</small></button>
+          <button type="button" onClick={()=>router.push(`/rotas?date=${encodeURIComponent(dashboardData.selectedDateKey)}`)} aria-label={`Abrir rotas: ${dashboardData.selectedDateRoutes.length} no período · Acompanhar sequência e motoboys`} className="flex min-h-[76px] flex-col justify-center gap-1.5 rounded-2xl border border-sky-500/20 bg-sky-500/[.055] p-2.5 text-left"><Bike size={20} className="text-sky-300"/><b className="text-[11px]">Rotas</b><small className="text-[10px] text-zinc-400">{dashboardData.selectedDateRoutes.length} no período</small></button>
         </div>
-
-        <OperationalAttentionQueue orders={dashboardData.selectedDateOrders} selectedDateKey={dashboardData.selectedDateKey} onFinance={()=>setIsRevenueModalOpen(true)}/></>}
-
-        {/* R54: Loja e autoridade administrativa. Site e operação primeiro; financeiro sempre visível. */}
-        <section id="dfl-loja-acessos" aria-label="Centro de acessos da Loja" className="scroll-mt-24 space-y-3">
-          <div className="flex items-end justify-between gap-3 px-1">
-            <div><p className="text-[9px] font-black uppercase tracking-[.18em] text-emerald-400">Acessos rápidos</p><h3 className="mt-1 font-heading text-[15px] font-black text-zinc-100">{lojaArea==='operation'?'Operação':'Gestão e pessoas'}</h3></div>
-          </div>
-
-          {lojaArea==='operation'&&<div className="grid grid-cols-3 gap-2" aria-label="Operação da Loja">
-            <button type="button" onClick={() => router.push('/loja/caixa-de-entrada')}
-              className="flex min-h-[86px] min-w-0 flex-col items-start justify-center gap-1.5 rounded-[18px] border border-zinc-800 bg-zinc-900/40 p-2.5 text-left active:bg-zinc-800/50">
-              <Inbox size={19} className="shrink-0 text-violet-300"/><span className="min-w-0 flex-1"><strong className="block text-[11px] font-black text-zinc-100">Caixa de Entrada</strong><small className="mt-1 block text-[10px] leading-snug text-zinc-500">Triagem e cadastro</small></span>
-            </button>
-            <button type="button" onClick={() => router.push(`/entregas?date=${encodeURIComponent(dashboardData.selectedDateKey)}`)} aria-label={`Abrir pedidos: ${dashboardData.selectedDateOrderCount} no período · Todos os pedidos`}
-              className="flex min-h-[86px] min-w-0 flex-col items-start justify-center gap-1.5 rounded-[18px] border border-zinc-800 bg-zinc-900/40 p-2.5 text-left active:bg-zinc-800/50">
-              <Package size={19} className="shrink-0 text-amber-300"/><span className="min-w-0 flex-1"><strong className="block text-[11px] font-black text-zinc-100">Pedidos <span className="text-amber-300">{dashboardData.selectedDateOrderCount}</span></strong><small className="mt-1 block text-[10px] leading-snug text-zinc-500">{dashboardData.selectedDateOrders.filter(d=>!d.completed).length} pendente(s)</small></span>
-            </button>
-            <button type="button" onClick={() => router.push(`/rotas?date=${encodeURIComponent(dashboardData.selectedDateKey)}`)} aria-label={`Abrir rotas: ${dashboardData.selectedDateRoutes.length} no período · Acompanhar sequência e motoboys`}
-              className="flex min-h-[86px] min-w-0 flex-col items-start justify-center gap-1.5 rounded-[18px] border border-sky-500/20 bg-sky-500/[.045] p-2.5 text-left active:bg-sky-500/[.07]">
-              <Bike size={19} className="shrink-0 text-sky-300"/><span className="min-w-0 flex-1"><strong className="block text-[11px] font-black text-zinc-100">Rotas</strong><small className="mt-0.5 block text-[10px] leading-snug text-zinc-400">{dashboardData.selectedDateRoutes.length} no período</small></span>
-            </button>
-          </div>}
-
-          {lojaArea==='operation'&&<button type="button" onClick={()=>router.push('/abastecimentos')} className="flex min-h-11 items-center gap-2 rounded-xl border border-amber-500/20 px-3 text-xs font-bold text-amber-200"><PackagePlus size={17}/> Compras <ChevronRight size={15} className="ml-auto"/></button>}
-          {lojaArea==='management'&&<><div className="space-y-2">
-            <div className="flex items-center gap-2 px-1"><span className="text-[10px] font-black uppercase tracking-[.13em] text-zinc-400">Gestão e financeiro</span><span className="h-px flex-1 bg-zinc-800/70"/></div>
-            <div id="dfl-loja-gestao" className="grid scroll-mt-24 grid-cols-3 gap-2" aria-label="Gestão e financeiro">
-              <button type="button" onClick={() => router.push('/abastecimentos')} className="flex min-h-[86px] min-w-0 flex-col items-start justify-center gap-1.5 rounded-[17px] border border-amber-500/20 bg-amber-500/[.05] p-2.5 text-left active:bg-amber-500/10"><PackagePlus size={19} className="shrink-0 text-amber-300"/><span className="min-w-0 flex-1"><strong className="block text-[11px] font-black text-zinc-100">Compras</strong><small className="mt-0.5 block text-[10px] text-zinc-400">Fornecedores e custos</small></span></button>
-              <button type="button" onClick={() => router.push('/estoque')} className="flex min-h-[86px] min-w-0 flex-col items-start justify-center gap-1.5 rounded-[17px] border border-emerald-500/20 bg-emerald-500/[.05] p-2.5 text-left active:bg-emerald-500/10"><Boxes size={19} className="shrink-0 text-emerald-300"/><span className="min-w-0 flex-1"><strong className="block text-[11px] font-black text-zinc-100">Estoque</strong><small className="mt-0.5 block text-[10px] text-zinc-400">Saldos e contagens</small></span></button>
-              <button type="button" onClick={() => router.push('/despesas')} className="flex min-h-[86px] min-w-0 flex-col items-start justify-center gap-1.5 rounded-[17px] border border-zinc-800 bg-zinc-900/45 p-2.5 text-left active:bg-zinc-800/50"><ReceiptText size={19} className="shrink-0 text-amber-300"/><span className="min-w-0 flex-1"><strong className="block text-[11px] font-black text-zinc-100">Despesas operacionais</strong><small className="mt-0.5 block text-[10px] text-zinc-400">Taxas e fretes</small></span></button>
-            </div>
-            <button type="button" onClick={()=>router.push('/estoque/compras')} className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/[.04] px-3 text-left text-[11px] font-bold text-amber-200"><PackagePlus size={16}/><span className="min-w-0 flex-1">Planejar reposição e lista de mercado</span><ChevronRight size={15}/></button>
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2 px-1"><span className="flex items-center gap-2 text-xs font-black text-zinc-200"><Users size={16} className="text-violet-300"/>Pessoas e equipe</span><button type="button" aria-expanded={showManagement} onClick={toggleManagement} className="flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-[11px] font-bold text-zinc-400">{showManagement?'Menos detalhes':'Detalhes'}<ChevronDown size={14} className={`transition-transform ${showManagement?'rotate-180':''}`}/></button></div>
-          <nav aria-label="Pessoas e entregadores · acesso imediato" className="grid grid-cols-3 gap-2 rounded-[18px] border border-violet-500/20 bg-violet-500/[.035] p-2">
-            <button type="button" onClick={() => router.push('/clientes')} className="flex min-h-[65px] flex-col items-center justify-center gap-1 rounded-xl border border-zinc-800 bg-zinc-950/65 text-[11px] font-black text-zinc-100"><UserRound size={18} className="text-sky-300"/><span>Clientes</span>{showManagement&&<small className="text-[9px] font-normal text-zinc-400">Cadastros</small>}</button>
-            <button type="button" onClick={() => router.push('/motoboys')} className="flex min-h-[65px] flex-col items-center justify-center gap-1 rounded-xl border border-zinc-800 bg-zinc-950/65 text-[11px] font-black text-zinc-100"><Bike size={18} className="text-emerald-300"/><span>Motoboys</span>{showManagement&&<small className="text-[9px] font-normal text-zinc-400">Entregadores</small>}</button>
-            <button type="button" onClick={() => router.push('/equipe')} className="flex min-h-[65px] flex-col items-center justify-center gap-1 rounded-xl border border-zinc-800 bg-zinc-950/65 text-[11px] font-black text-zinc-100"><UsersRound size={18} className="text-violet-300"/><span>Equipe</span>{showManagement&&<small className="text-[9px] font-normal text-zinc-400">Colaboradores</small>}</button>
-          </nav>
-          </div></>}
-          {lojaArea==='operation'&&<div className="space-y-1"><h3 className="px-1 text-xs font-bold text-zinc-400">Confirmações e histórico</h3>
-            <nav aria-label="Acesso rápido a confirmações e histórico" className="grid grid-cols-2 gap-2 border-t border-zinc-800 p-2.5">
-              <button type="button" onClick={() => router.push('/confirmacoes')} className="flex min-h-[94px] min-w-0 flex-col items-start justify-between gap-2 rounded-[15px] border border-red-500/20 bg-gradient-to-br from-red-500/[.07] to-zinc-950/50 p-3 text-left transition-colors active:bg-red-500/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-400" aria-label="Confirmar códigos pendentes do iFood">
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[11px] bg-red-500/10 text-red-300"><ShieldCheck size={18} strokeWidth={2}/></span>
-                <span className="min-w-0"><strong className="block text-[11px] font-black leading-tight text-zinc-100">Confirmar iFood</strong><small className="mt-0.5 block text-[10px] leading-snug text-zinc-400">Códigos e pendências</small></span>
-              </button>
-              <button type="button" onClick={() => router.push('/loja/caixa-de-entrada?aba=site&historico=1')} className="flex min-h-[94px] min-w-0 flex-col items-start justify-between gap-2 rounded-[15px] border border-sky-500/20 bg-gradient-to-br from-sky-500/[.07] to-zinc-950/50 p-3 text-left transition-colors active:bg-sky-500/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400" aria-label="Consultar histórico dos pedidos do Site">
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[11px] bg-sky-500/10 text-sky-300"><History size={18} strokeWidth={2}/></span>
-                <span className="min-w-0"><strong className="block text-[11px] font-black leading-tight text-zinc-100">Histórico do Site</strong><small className="mt-0.5 block text-[10px] leading-snug text-zinc-400">Pedidos anteriores</small></span>
-              </button>
-            </nav>
-          </div>}
-        </section>
-      </section>}
-      {lojaArea==='operation'&&<><section className="flex flex-col gap-3">
+        <SiteAdminHub selectedDateOrders={dashboardData.selectedDateAllOrders} selectedDateLabel={dashboardData.formattedDateLabel} liveContext={liveContext}/>
+        <h3 className="px-1 text-xs font-bold text-zinc-300">Confirmações e histórico</h3>
+        <nav aria-label="Acesso rápido a confirmações e histórico" className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={()=>router.push('/confirmacoes')} aria-label="Confirmar códigos pendentes do iFood" className="flex min-h-16 items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/[.055] p-3 text-left"><ShieldCheck size={19} className="shrink-0 text-red-300"/><span className="min-w-0"><b className="block text-[11px]">Confirmar iFood</b><small className="text-[10px] text-zinc-400">Códigos e pendências</small></span></button>
+          <button type="button" onClick={()=>router.push('/loja/caixa-de-entrada?aba=site&historico=1')} aria-label="Consultar histórico dos pedidos do Site" className="flex min-h-16 items-center gap-2 rounded-xl border border-sky-500/20 bg-sky-500/[.055] p-3 text-left"><History size={19} className="shrink-0 text-sky-300"/><span className="min-w-0"><b className="block text-[11px]">Histórico do Site</b><small className="text-[10px] text-zinc-400">Pedidos anteriores</small></span></button>
+        </nav>
+        <h3 className="px-1 text-sm font-black text-zinc-100">Gestão e abastecimento</h3>
+        <div id="dfl-loja-gestao" className="grid grid-cols-3 gap-2" aria-label="Gestão e financeiro">
+          <button type="button" onClick={()=>router.push('/abastecimentos')} className="flex min-h-[75px] flex-col items-start gap-1 rounded-xl border border-amber-500/20 bg-amber-500/[.05] p-2.5 text-left"><PackagePlus size={19} className="text-amber-300"/><b className="text-[11px]">Compras</b><small className="text-[10px] text-zinc-400">Aquisições</small></button>
+          <button type="button" onClick={()=>router.push('/estoque')} className="flex min-h-[75px] flex-col items-start gap-1 rounded-xl border border-emerald-500/20 bg-emerald-500/[.05] p-2.5 text-left"><Boxes size={19} className="text-emerald-300"/><b className="text-[11px]">Estoque</b><small className="text-[10px] text-zinc-400">Contagem</small></button>
+          <button type="button" onClick={()=>router.push('/despesas')} className="flex min-h-[75px] flex-col items-start gap-1 rounded-xl border border-zinc-800 bg-zinc-900/45 p-2.5 text-left"><ReceiptText size={19} className="text-amber-300"/><b className="text-[11px]">Despesas operacionais</b></button>
+          <button type="button" onClick={()=>router.push('/estoque/fornecedores')} className="flex min-h-[75px] flex-col items-start gap-1 rounded-xl border border-sky-500/20 bg-sky-500/[.05] p-2.5 text-left"><Truck size={19} className="text-sky-300"/><b className="text-[11px]">Fornecedores</b><small className="text-[10px] text-zinc-400">Cadastros</small></button>
+          <button type="button" onClick={()=>router.push('/estoque/precos')} className="flex min-h-[75px] flex-col items-start gap-1 rounded-xl border border-violet-500/20 bg-violet-500/[.05] p-2.5 text-left"><ChartNoAxesCombined size={19} className="text-violet-300"/><b className="text-[11px]">Preços e cotações</b><small className="text-[10px] text-zinc-400">Histórico</small></button>
+          <button type="button" onClick={()=>router.push('/motoboys')} className="flex min-h-[75px] flex-col items-start gap-1 rounded-xl border border-emerald-500/20 bg-emerald-500/[.05] p-2.5 text-left"><Wallet size={19} className="text-emerald-300"/><b className="text-[11px]">Acertos</b><small className="text-[10px] text-zinc-400">Por motoboy</small></button>
+        </div>
+        <button type="button" onClick={()=>router.push('/estoque/compras')} className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/[.04] px-3 text-left text-[11px] font-bold text-amber-200"><PackagePlus size={16}/><span className="flex-1">Planejar reposição e lista de mercado</span><ChevronRight size={15}/></button>
+        <h3 className="flex items-center gap-2 px-1 text-sm font-black text-zinc-100"><Users size={16} className="text-violet-300"/>Pessoas e equipe</h3>
+        <nav aria-label="Pessoas e entregadores · acesso imediato" className="grid grid-cols-3 gap-2">
+          <button type="button" onClick={()=>router.push('/clientes')} className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900/40 text-xs font-bold"><UserRound size={18} className="text-sky-300"/>Clientes</button>
+          <button type="button" onClick={()=>router.push('/motoboys')} className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900/40 text-xs font-bold"><Bike size={18} className="text-emerald-300"/>Motoboys</button>
+          <button type="button" onClick={()=>router.push('/equipe')} className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900/40 text-xs font-bold"><UsersRound size={18} className="text-violet-300"/>Equipe</button>
+        </nav>
+      </section>
+      <section className="flex flex-col gap-3">
         <div className="flex items-center justify-between px-1">
           <div>
             <p className="text-[9px] font-black uppercase tracking-[0.2em] text-zinc-600">Período em números</p>
@@ -602,12 +519,12 @@ export default function LojaPage() {
         </button>
       </section>
 
-      </>}
-      {lojaArea==='hours'&&<section id="dfl-loja-expediente" className="flex flex-col gap-3">
+      <h2 className="px-1 text-sm font-black text-zinc-100">Configuração da loja</h2>
+      <section id="dfl-loja-expediente" className="flex flex-col gap-3">
         <div className="flex items-center justify-between px-1">
           <div>
             <p className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-600">Automação</p>
-            <h2 className="font-heading text-base font-black text-zinc-100">Expediente</h2>
+            <h2 className="font-heading text-base font-black text-zinc-100">Horários de funcionamento</h2>
           </div>
           <button
             onClick={() => { setActiveTab('horarios'); setIsScheduleEditorOpen((value) => !value); }}
@@ -619,7 +536,7 @@ export default function LojaPage() {
 
         {isScheduleEditorOpen && (
           <p className="rounded-xl border border-emerald-500/25 bg-emerald-500/[.06] px-3 py-2 text-[11px] font-medium text-emerald-300">
-            Toque no dia, ajuste os horários e use “Salvar horário deste dia”. A alteração será gravada sem precisar abrir Configurações.
+            Toque em um dia, ajuste os horários e confirme. Você também pode aplicar a outros dias. O relógio não encerra o expediente real.
           </p>
         )}
         {!isScheduleEditorOpen && (
@@ -715,13 +632,15 @@ export default function LojaPage() {
                   <div className="rounded-2xl border border-sky-500/15 bg-sky-500/[.06] p-3 text-[10px] leading-relaxed text-sky-400">
                     Feriados podem alterar a operação. Os próximos feriados nacionais aparecem abaixo.
                   </div>
+                  <div className="space-y-2 rounded-xl border border-zinc-800 p-3"><PremiumDateField label="Data excepcional" value={exceptionDate} onChange={setExceptionDate}/><button type="button" disabled={!exceptionDate} onClick={()=>openHolidayEditor(exceptionDate)} className="min-h-11 w-full rounded-xl bg-sky-500/10 text-xs font-bold text-sky-300 disabled:opacity-40">Configurar exceção</button></div>
+                  {Object.values(holidaysOverrides).filter(item=>!apiHolidays.some(h=>h.date===item.date)).map(item=><button key={item.date} type="button" onClick={()=>openHolidayEditor(item.date)} className="flex min-h-12 items-center justify-between rounded-xl border border-zinc-800 px-3 text-xs text-zinc-200"><span>{item.date.split('-').reverse().join('/')} · {item.active?'Horário especial':'Fechada'}</span><ChevronRight size={16}/></button>)}
                   {apiHolidays.length === 0 ? (
                     <p className="py-6 text-center text-xs font-bold text-zinc-600">Nenhum feriado próximo encontrado.</p>
                   ) : (
                     apiHolidays.map((holiday, idx) => {
                       const override = holidaysOverrides[holiday.date];
                       return (
-                        <button key={idx} onClick={() => toast.info('Em breve: Edição de Feriado', { description: holiday.name })} className="flex items-center justify-between rounded-2xl border border-zinc-800 bg-zinc-950/45 p-4 text-left active:scale-[0.99]">
+                        <button key={idx} onClick={()=>openHolidayEditor(holiday.date)} className="flex items-center justify-between rounded-2xl border border-zinc-800 bg-zinc-950/45 p-4 text-left active:scale-[0.99]">
                           <div>
                             <p className="text-xs font-black text-zinc-300">{holiday.name}</p>
                             <p className="mt-1 text-[10px] text-zinc-600">{holiday.date.split('-').reverse().join('/')} · {override ? 'Horário especial' : 'Horário normal'}</p>
@@ -738,8 +657,7 @@ export default function LojaPage() {
         )}
       </section>
 
-      }
-      {lojaArea==='hours'&&<section id="dfl-loja-configuracoes" className="flex flex-col gap-3">
+      <section id="dfl-loja-configuracoes" className="flex flex-col gap-3">
         <button
           onClick={() => setIsSettingsOpen((value) => !value)}
           className="flex items-center justify-between rounded-[20px] border border-zinc-800/70 bg-zinc-900/25 px-4 py-3.5 text-left active:scale-[0.99]"
@@ -905,12 +823,11 @@ export default function LojaPage() {
         )}
       </section>
 
-      }
       {editingDay !== null && (
         <div className="fixed inset-0 z-[80] flex flex-col bg-zinc-950 animate-in slide-in-from-bottom duration-300">
            <div className="flex items-center justify-between p-4 border-b border-zinc-800/80 bg-zinc-950 shrink-0"><button onClick={() => setEditingDay(null)} className="p-2 text-zinc-400 active:scale-90 bg-zinc-900 rounded-full"><ChevronLeft size={24}/></button><span className="font-bold text-zinc-50">Editar horários</span><div className="w-10"></div></div>
            <div className="flex-1 overflow-y-auto pb-32">
-             <div className="p-6 flex items-center justify-between"><span className="text-2xl font-bold text-zinc-100">{DAYS_OF_WEEK[editingDay]}</span><button type="button" onClick={() => { if (Capacitor.isNativePlatform()) touchFeedback(ImpactStyle.Light); setTempDaySchedule(prev => ({ ...prev, active: !prev.active })); }} className={`relative inline-flex h-8 w-14 items-center rounded-full transition-colors duration-300 ${tempDaySchedule.active ? 'bg-indigo-500' : 'bg-zinc-800 border border-zinc-700'}`}><span className={`inline-block h-6 w-6 transform rounded-full bg-white shadow-md transition-transform duration-300 ${tempDaySchedule.active ? 'translate-x-7' : 'translate-x-1'}`} /></button></div>
+             <div className="p-6 flex items-center justify-between"><span className="text-2xl font-bold text-zinc-100">{editingHoliday?editingHoliday.split('-').reverse().join('/'):DAYS_OF_WEEK[editingDay]}</span><button type="button" onClick={() => { if (Capacitor.isNativePlatform()) touchFeedback(ImpactStyle.Light); setTempDaySchedule(prev => ({ ...prev, active: !prev.active })); }} className={`relative inline-flex h-8 w-14 items-center rounded-full transition-colors duration-300 ${tempDaySchedule.active ? 'bg-indigo-500' : 'bg-zinc-800 border border-zinc-700'}`}><span className={`inline-block h-6 w-6 transform rounded-full bg-white shadow-md transition-transform duration-300 ${tempDaySchedule.active ? 'translate-x-7' : 'translate-x-1'}`} /></button></div>
              {tempDaySchedule.active && (
                <div className="px-6 flex flex-col gap-4">
                  {tempDaySchedule.shifts.map((shift, sIdx) => (
@@ -924,6 +841,8 @@ export default function LojaPage() {
                  <button onClick={() => { if (Capacitor.isNativePlatform()) touchFeedback(ImpactStyle.Light); setTempDaySchedule(p => ({...p, shifts: [...p.shifts, { start: '00:00', end: '00:00' }]})); }} className="self-end p-3 bg-zinc-900 border border-zinc-800 rounded-full text-zinc-400 active:scale-90 transition-all mt-2 shadow-sm"><Plus size={20}/></button>
                </div>
              )}
+             {tempDaySchedule.active&&tempDaySchedule.shifts.some(s=>s.end<s.start)&&<p className="mx-6 mt-3 rounded-xl bg-sky-500/10 p-3 text-xs text-sky-200">Fechamento previsto no dia seguinte.</p>}
+             {!editingHoliday&&<div className="mx-6 mt-6 space-y-2"><p className="text-xs font-bold text-zinc-400">Aplicar a outros dias</p><div className="flex flex-wrap gap-2">{DAYS_OF_WEEK.map((name,index)=><button key={name} type="button" aria-pressed={editingDays.includes(index)} disabled={index===editingDay} onClick={()=>setEditingDays(days=>days.includes(index)?days.filter(d=>d!==index):[...days,index])} className={'min-h-11 rounded-xl border px-3 text-xs '+(editingDays.includes(index)?'border-emerald-500/30 bg-emerald-500/10 text-emerald-200':'border-zinc-800 text-zinc-400')}>{name}</button>)}</div></div>}
              <div className="flex flex-col px-6 mt-10">
                 <span className="text-xs font-bold text-zinc-500 uppercase tracking-widest mb-2">Ajustes Rápidos</span>
                 <button onClick={() => applyQuickAdjustment('24h')} className="text-left py-5 border-b border-zinc-800/80 text-zinc-300 text-sm font-semibold active:bg-zinc-900/50 transition-colors">Aberto 24 horas | 00:00 às 23:59h</button>
@@ -931,7 +850,7 @@ export default function LojaPage() {
                 <button onClick={() => applyQuickAdjustment('janta')} className="text-left py-5 border-b border-zinc-800/80 text-zinc-300 text-sm font-semibold active:bg-zinc-900/50 transition-colors">Janta | 18:00 às 23:00h</button>
              </div>
            </div>
-           <div className="dfl-fixed-footer fixed bottom-0 left-1/2 w-full max-w-md -translate-x-1/2 border-t border-zinc-800 bg-zinc-950 p-4 shrink-0"><button onClick={saveDayEditor} disabled={savingSchedule} className="w-full h-14 bg-emerald-500 disabled:opacity-60 text-zinc-950 font-black rounded-xl text-base active:scale-95 transition-all shadow-xl">{savingSchedule ? "Salvando horário…" : "Salvar horário deste dia"}</button></div>
+           <div className="dfl-fixed-footer fixed bottom-0 left-1/2 w-full max-w-md -translate-x-1/2 border-t border-zinc-800 bg-zinc-950 p-4 shrink-0"><button onClick={saveDayEditor} disabled={savingSchedule} className="w-full h-14 bg-emerald-500 disabled:opacity-60 text-zinc-950 font-black rounded-xl text-base active:scale-95 transition-all shadow-xl">{savingSchedule ? "Salvando horário…" : editingHoliday?"Salvar exceção":editingDays.length>1?"Salvar dias selecionados":"Salvar horário deste dia"}</button></div>
         </div>
       )}
 

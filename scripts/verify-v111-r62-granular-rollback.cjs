@@ -17,7 +17,8 @@ for(const name of names){
  const b=source.indexOf('\n      },',a);
  ok(b>a,`${name} bounded`);
  const part=source.slice(a,b);
- ok(part.includes('rollbackUpdatedEntity(')||part.includes('rollbackDeletedEntity(')||part.includes('rollbackAddedEntity(')||part.includes('rollbackAddedEntities(')||part.includes('rollbackUpdatedEntities('),`${name} granular rollback`);
+ if(name==='startRoute')ok(part.includes('const saved=await queueEntityWrite')&&part.includes('return runTransaction(db,async tx=>')&&part.indexOf('set(state=>({routes:')>part.indexOf('tx.update(ref,')&&!part.includes('optimisticRoute'), 'route departure only projected after server ACK');
+ else ok(part.includes('rollbackUpdatedEntity(')||part.includes('rollbackDeletedEntity(')||part.includes('rollbackAddedEntity(')||part.includes('rollbackAddedEntities(')||part.includes('rollbackUpdatedEntities('),`${name} granular rollback`);
  ok(!/set\(\{\s*(routes|deliveries|customers|motoboys|fuelings|operationalExpenses|ifoodPendingConfirmations):\s*previous/.test(part),`${name} no whole-array rewind`);
 }
 ok(source.includes('await customerIdentityRequest({action:\'merge\'')&&source.includes('await get().initData()'),'merge usa autoridade servidor, sem projeção otimista');

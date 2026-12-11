@@ -1,9 +1,9 @@
 // components/routes/RouteDepartureChecklist.tsx
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, CheckCircle2, LoaderCircle, Wallet, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Circle, LoaderCircle, Wallet, X } from 'lucide-react';
 import type { Customer, Delivery, Route } from '@/types';
 import { deliveryCustomerCharge } from '@/lib/delivery-finance';
 import { routeCashFlow } from '@/lib/route-cash-flow';
@@ -11,6 +11,10 @@ import { groupDeliveriesByStop } from '@/lib/route-stops';
 import { orderConfirmationCode } from '@/lib/operation/ifoodOrderCode';
 import { departureStopSummary } from '@/lib/operation/departure-stop-summary';
 import { aggregateRouteBeverages } from '@/lib/operation/route-beverage-checklist';
+import { routeDepartureActiveDeliveries,routeDepartureSignature,isRouteDepartureReady,departureTaskKeys } from '@/lib/operation/route-departure-readiness';
+import { deriveDeliveryPaymentState } from '@/lib/delivery-finance';
+import { deliverySplitStatus } from '@/lib/delivery-payment-split';
+import { useOperationalDialog } from '@/hooks/useOperationalDialog';
 
 type Props = {
   route: Route;
@@ -20,19 +24,27 @@ type Props = {
   ifoodConfirmationMode?: 'store' | 'motoboy';
   busy?: boolean;
   onClose: () => void;
-  onConfirm: () => void | Promise<void>;
+  onConfirm: (signature:string) => void | Promise<void>;
+  onPrepare?: (signature:string) => void | Promise<void>;
 };
 
 export function RouteDepartureChecklist({
   route,
-  deliveries,
+  deliveries:allDeliveries,
   getCustomerById,
   isPrivacyMode = false,
   ifoodConfirmationMode = 'store',
   busy = false,
   onClose,
   onConfirm,
+  onPrepare,
 }: Props) {
+  const deliveries=useMemo(()=>routeDepartureActiveDeliveries(route,allDeliveries),[route.id,allDeliveries]);
+  const signature=routeDepartureSignature(route,allDeliveries);
+  const [draft,setDraft]=useState<{signature:string|null;checked:string[]}|null>(null);
+  const panelRef=useRef<HTMLDivElement>(null),closeRef=useRef<HTMLButtonElement>(null);
+  const submitFlight=useRef(false);
+
   const [busySeconds, setBusySeconds] = useState(0);
   const [portalReady, setPortalReady] = useState(false);
   useEffect(() => { setPortalReady(true); }, []);
@@ -52,11 +64,7 @@ export function RouteDepartureChecklist({
     return () => window.clearInterval(timer);
   }, [busy]);
 
-  useEffect(() => {
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => { document.body.style.overflow = previous; };
-  }, []);
+  useOperationalDialog(panelRef,()=>{if(!busy&&!submitFlight.current)onClose();},{enabled:portalReady,priority:500,initialFocus:closeRef});
 
   const stopSummary = useMemo(
     () => departureStopSummary(groupDeliveriesByStop(deliveries)),
@@ -97,19 +105,39 @@ export function RouteDepartureChecklist({
   const requiredChange = cashFlow.requiredChange;
   const routeCash = cashFlow.initialCash;
   const routeCashShortage = cashFlow.plannedPixChange;
+  const needsCard=deliveries.some(item=>deriveDeliveryPaymentState(item)==='collect_on_delivery'&&
+    (item.payment_splits?.length?Boolean(deliverySplitStatus(item)?.valid&&deliverySplitStatus(item)?.cardCents):item.payment_method?.includes('cartao')));
+  const taskKeys=departureTaskKeys({orders:deliveries.length,hasBeverages:drinks.length>0,hasCash:cashFlow.cashOrders.length>0||routeCash>0,needsCard});
+  const taskRows={
+    packages:{title:'Pedidos e embalagens',detail:deliveries.length+' pedido(s) · '+physicalStops+' parada(s)'},
+    beverages:{title:'Bebidas',detail:beverageReview.totalUnits+' unidade(s) identificada(s)'+(beverageReview.unknown.length?' · conferir itens não identificados':'')},
+    card:{title:'Máquina de cartão',detail:'Conferir equipamento e cobrança'},
+    cash:{title:'Dinheiro e troco',detail:'Conferir os valores e a bag'},
+    instructions:{title:'Destinos e instruções',detail:hasIfoodOrders?'Endereços, referências e códigos iFood':'Endereços e referências'},
+  };
+  const checked=draft?.signature===signature?draft.checked:isRouteDepartureReady(route,allDeliveries)?taskKeys:[];
+  const done=taskKeys.filter(k=>checked.includes(k)).length;
+  const complete=Boolean(signature&&taskKeys.length&&done===taskKeys.length);
+  const submit=async(prepare:boolean)=>{
+    if(busy||submitFlight.current||!complete||!signature)return;
+    submitFlight.current=true;
+    try{if(prepare&&onPrepare)await onPrepare(signature);else if(!prepare)await onConfirm(signature);}
+    finally{submitFlight.current=false;}
+  };
 
   if (!portalReady || typeof document === 'undefined') return null;
   return createPortal(
     <div
       data-dfl-route-departure-dialog="true"
       className="fixed inset-0 z-[500] flex items-end justify-center bg-black/85 backdrop-blur-sm"
-      onClick={() => !busy && onClose()}
+      onClick={() => !busy && !submitFlight.current && onClose()}
       role="dialog"
       aria-modal="true"
       aria-busy={busy}
       aria-labelledby="route-departure-title"
     >
       <div
+        ref={panelRef}
         className="flex max-h-[calc(100dvh-12px)] min-h-0 w-full max-w-xl flex-col overflow-hidden rounded-t-[28px] border-t border-zinc-700 bg-[#151515]"
         onClick={(event) => event.stopPropagation()}
       >
@@ -122,7 +150,7 @@ export function RouteDepartureChecklist({
               Expedição
             </p>
             <h3 id="route-departure-title" className="mt-1 font-heading text-xl font-black text-zinc-50">
-              Checklist de saída
+              Conferir saída
             </h3>
             <p className="mt-1 text-xs leading-relaxed text-zinc-500">
               Confira o que precisa sair da loja antes de colocar {route.name} na rua.
@@ -131,6 +159,7 @@ export function RouteDepartureChecklist({
           <button
             type="button"
             disabled={busy}
+            ref={closeRef}
             onClick={onClose}
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-zinc-400 disabled:opacity-40"
             aria-label="Fechar checklist"
@@ -153,6 +182,21 @@ export function RouteDepartureChecklist({
             <p className="text-[9px] font-bold uppercase text-zinc-500">Trocos</p>
           </div>
         </div>
+
+        <section className="mt-4 space-y-2" aria-label="Conferência da rota">
+          <div className="flex items-center justify-between text-xs font-bold text-zinc-300"><span>Conferência da rota</span><span className="tabular-nums text-sky-300">{done} de {taskKeys.length}</span></div>
+          <div role="progressbar" aria-label="Itens conferidos" aria-valuemin={0} aria-valuemax={taskKeys.length||1} aria-valuenow={done} className="h-1.5 overflow-hidden rounded-full bg-zinc-800"><div className="h-full rounded-full bg-emerald-500 transition-[width]" style={{width:(taskKeys.length?done/taskKeys.length*100:0)+'%'}}/></div>
+          {taskKeys.map(key=>{
+            const row=taskRows[key],marked=checked.includes(key);
+            return <button key={key} type="button" role="checkbox" aria-checked={marked} disabled={busy}
+              onClick={()=>setDraft({signature,checked:marked?checked.filter(k=>k!==key):[...checked,key]})}
+              className={'flex min-h-[58px] w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400 '+(marked?'border-emerald-500/20 bg-emerald-500/[.08]':'border-zinc-800 bg-zinc-900/60')}>
+              {marked?<CheckCircle2 size={22} className="shrink-0 text-emerald-400"/>:<Circle size={22} className="shrink-0 text-zinc-500"/>}
+              <span className="min-w-0"><span className={'block text-xs font-bold '+(marked?'text-zinc-300 line-through':'text-zinc-100')}>{row.title}</span><span className="mt-1 block text-[11px] text-zinc-400">{row.detail}</span></span>
+            </button>;
+          })}
+          {draft&&draft.signature!==signature&&<p role="status" className="text-xs text-amber-300">A rota mudou. Confira os itens novamente.</p>}
+        </section>
 
         {stopSummary.length > 0 && (
           <section className="mt-3 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-3" aria-label="Conferência por parada física">
@@ -209,9 +253,10 @@ export function RouteDepartureChecklist({
           </section>
         )}
 
-        {(change.length > 0 || routeCash > 0) && (
+        {(cashFlow.cashOrders.length > 0 || routeCash > 0) && (
           <section className="mt-3 rounded-2xl border border-amber-500/20 bg-amber-500/[.06] p-4">
             <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-black uppercase tracking-[0.14em] text-amber-400">Caixa da rota</p><p className="mt-1 text-[10px] leading-relaxed text-zinc-500">Necessidade dos pedidos é referência; “na bag” é o dinheiro físico realmente separado.</p></div><Wallet size={17} className="shrink-0 text-amber-400" /></div>
+            <div className="mt-3 space-y-1 text-xs text-zinc-300"><div className="flex justify-between"><span>Cobrar em dinheiro</span><b>{isPrivacyMode?'R$ •••••':cashFlow.customerCharges.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</b></div><div className="flex justify-between"><span>Cliente entrega</span><b>{isPrivacyMode?'R$ •••••':cashFlow.tenderedCash.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</b></div></div>
             <div className="mt-3 grid grid-cols-3 gap-2">
               <div className="rounded-xl bg-zinc-950/50 p-3"><p className="text-[9px] font-bold uppercase text-zinc-600">Troco pedido</p><p className="mt-1 text-sm font-black text-zinc-200">{isPrivacyMode ? 'R$ •••••' : `R$ ${requiredChange.toFixed(2).replace('.', ',')}`}</p></div>
               <div className="rounded-xl bg-zinc-950/50 p-3"><p className="text-[9px] font-bold uppercase text-zinc-600">Dinheiro</p><p className="mt-1 text-sm font-black text-amber-300">{isPrivacyMode ? 'R$ •••••' : `R$ ${cashFlow.plannedCashChange.toFixed(2).replace('.', ',')}`}</p></div>
@@ -266,7 +311,7 @@ export function RouteDepartureChecklist({
           </section>
         )}
 
-        {drinks.length === 0 && change.length === 0 && warnings.length === 0 && (
+        {drinks.length === 0 && cashFlow.cashOrders.length === 0 && routeCash===0 && !needsCard && warnings.length === 0 && (
           <div className="mt-4 rounded-2xl border border-emerald-500/20 bg-emerald-500/[.06] p-4">
             <p className="text-sm font-black text-emerald-300">Saída sem pendências especiais</p>
             <p className="mt-1 text-xs text-zinc-500">
@@ -279,17 +324,18 @@ export function RouteDepartureChecklist({
         <div data-dfl-checklist-footer="true" className="shrink-0 border-t border-zinc-800 bg-[#151515] px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
         <button
           type="button"
-          disabled={busy}
-          onClick={() => void onConfirm()}
-          className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-sky-500 text-sm font-black text-zinc-950 active:scale-[0.98] disabled:opacity-50"
+          disabled={busy||!complete}
+          onClick={() => void submit(false)}
+          className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 text-sm font-black text-zinc-950 active:scale-[0.98] disabled:bg-zinc-800 disabled:text-zinc-500"
         >
           {busy ? <LoaderCircle size={18} className="animate-spin" /> : <CheckCircle2 size={18} />}
           {busy
             ? busySeconds >= 4
               ? 'Conferindo gravação da rota…'
               : 'Registrando saída...'
-            : 'Tudo conferido · Iniciar rota'}
+            : complete?'Tudo conferido · Iniciar rota':'Conferir itens pendentes'}
         </button>
+        {onPrepare&&<button type="button" disabled={busy||!complete} onClick={()=>void submit(true)} className="mt-2 min-h-11 w-full rounded-xl text-xs font-bold text-sky-300 disabled:text-zinc-600">Salvar conferência para sair depois</button>}
         {busy && (
           <div className="mt-3" aria-live="polite">
             <div className="h-1 overflow-hidden rounded-full bg-zinc-900">

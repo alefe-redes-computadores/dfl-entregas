@@ -84,9 +84,10 @@ try {
   ok(pdfSource.includes('Directory.Cache') && pdfSource.includes('Filesystem.writeFile') && pdfSource.includes('files: [saved.uri]'),'PDF nativo via Cache/FileProvider/Share');
   ok(!pdfSource.includes('getDocs(') && !pdfSource.includes('setDoc('),'PDF não toca Firestore');
   ok(page.includes('Share.share({') && page.includes('navigator.clipboard.writeText(text)') && page.includes("document.execCommand('copy')"),'Android share + cópia para notas');
-  ok(page.includes('localStorage.removeItem(STOCK_PURCHASE_DRAFT_KEY)')&&page.includes('localStorage.removeItem(STOCK_MARKET_CHECKLIST_KEY)'),'rascunhos limpos somente depois da compra confirmada');
+  const draftAuthority=fs.readFileSync('lib/operation/purchase-draft-authority.ts','utf8');
+  ok(page.includes('finishPurchaseAttempt(localStorage,attemptKey,attempt.id,[STOCK_PURCHASE_DRAFT_KEY,STOCK_MARKET_CHECKLIST_KEY])')&&draftAuthority.indexOf('for(const draftKey of draftKeys)storage.removeItem(draftKey)')<draftAuthority.indexOf('clearPurchaseAttempt(storage,key,id);'),'rascunhos e identidade limpos somente depois da compra confirmada');
   const savedAt=page.indexOf('await addStockSupply(supply);');
-  const clearedAt=page.indexOf('localStorage.removeItem(STOCK_MARKET_CHECKLIST_KEY)');
+  const clearedAt=page.indexOf('finishPurchaseAttempt(localStorage,attemptKey,attempt.id,[STOCK_PURCHASE_DRAFT_KEY,STOCK_MARKET_CHECKLIST_KEY])',savedAt);
   const successAt=page.indexOf("toast.success('Compra montada.');",savedAt);
   ok(savedAt>=0 && clearedAt>savedAt && successAt>clearedAt,'limpeza acontece após gravação e antes do feedback de sucesso');
   ok(!fs.readFileSync('lib/stock-market-list.ts','utf8').match(/getDocs\(|setDoc\(|updateDoc\(|onSnapshot\(/),'cálculo puro sem nova leitura ou gravação Firestore');

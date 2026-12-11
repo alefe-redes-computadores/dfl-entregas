@@ -176,7 +176,9 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
     keeta: { label: 'KEETA', icon: Bike, rail: 'bg-violet-400', shell: 'border-violet-400/30 bg-violet-400/10 text-violet-300', badge: 'border-violet-400/30 bg-violet-400/[.10] text-violet-200' },
     site: { label: 'SITE', icon: Globe2, rail: 'bg-sky-400', shell: 'border-sky-400/30 bg-sky-400/10 text-sky-300', badge: 'border-sky-400/30 bg-sky-400/[.10] text-sky-200' },
     store: { label: 'LOJA', icon: Store, rail: 'bg-emerald-400', shell: 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300', badge: 'border-emerald-400/30 bg-emerald-400/[.10] text-emerald-200' },
-    mixed: { label: 'MISTO', icon: Layers3, rail: 'bg-violet-400', shell: 'border-violet-400/30 bg-violet-400/10 text-violet-300', badge: 'border-violet-400/30 bg-violet-400/[.10] text-violet-200' },
+    whatsapp: { label:'WHATSAPP',icon:Store,rail:'bg-green-500',shell:'border-green-500/30 bg-green-500/10 text-green-300',badge:'border-green-500/30 bg-green-500/10 text-green-200' },
+    unknown: { label: 'SEM ORIGEM', icon: Layers3, rail: 'bg-zinc-500', shell: 'border-zinc-700 bg-zinc-800 text-zinc-300', badge: 'border-zinc-700 bg-zinc-800 text-zinc-300' },
+    mixed: { label: 'MISTO', icon: Layers3, rail: 'bg-zinc-400', shell: 'border-zinc-700 bg-zinc-800 text-zinc-300', badge: 'border-zinc-700 bg-zinc-800 text-zinc-300' },
   } as const;
   const channelStyle = mixedOrigins ? visualChannels.mixed : visualChannels[visualOrigin];
   const ChannelIcon = channelStyle.icon;
@@ -841,10 +843,11 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
           style={{ touchAction: 'pan-y' }}
           className={clsx("relative z-10 flex w-full flex-col bg-zinc-900", !isSwiping && "transition-transform duration-200")}
         >
+          <span data-dfl-origin-rail={mixedOrigins ? 'mixed' : visualOrigin} aria-hidden="true" className={clsx("pointer-events-none absolute inset-y-0 left-0 z-20 w-[3px]", channelStyle.rail)}/>
           <div className={clsx("flex flex-col", isExpanded ? "p-3 sm:p-3.5" : "min-h-[144px] px-2.5 py-2")}>
             <div className="flex items-start gap-2">
               <div className="relative mt-0.5 flex w-10 shrink-0 self-stretch flex-col items-center">
-                <DeliveryOriginBadge channel={visualOrigin} square/>
+                {mixedOrigins ? <span aria-label="Parada com origens distintas" className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] bg-zinc-800 text-[9px] font-black text-zinc-200">MISTO</span> : <DeliveryOriginBadge channel={visualOrigin} square/>}
                 {position !== undefined && (
                   <span className="absolute -left-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full border border-zinc-700 bg-zinc-950 px-1 text-[9px] font-black text-zinc-200 shadow-lg">
                     {position}

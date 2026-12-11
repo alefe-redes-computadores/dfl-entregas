@@ -80,11 +80,11 @@ export function siteInboxProjection(deliveries: readonly Delivery[], now = Date.
   }
   return {rows, total:rows.length, ready, commercial, scheduled, review, duplicates};
 }
-export function assertSiteRouteAllocation(delivery: Delivery, route: Route | null, now = Date.now()): void {
+export function assertSiteRouteAllocation(delivery: Delivery, route: Route | null, now = Date.now(), operationalDay=dateKey(new Date(now))): void {
   const state = siteInboxState(delivery, now);
   if (state !== 'pronto') throw new Error(state === 'alocado' ? 'Este pedido já foi vinculado a uma rota.' : 'Pedido não liberado comercialmente ou agendado para depois. Confira no Site.');
   if (!delivery.address_string?.trim()) throw new Error('Confirme o endereço do pedido antes de escolher a rota.');
   if (!route) return;
   if (route.status !== 'aberta' || route.started_at || route.end_time) throw new Error('Selecione uma rota aberta que ainda não saiu para entrega.');
-  if (routeOperationalDateKey(route) !== dateKey(new Date(now))) throw new Error('A rota escolhida precisa ser da operação de hoje.');
+  if (routeOperationalDateKey(route) !== operationalDay) throw new Error('A rota escolhida precisa ser da operação de hoje.');
 }

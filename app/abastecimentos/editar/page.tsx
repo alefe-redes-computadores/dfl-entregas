@@ -5,6 +5,7 @@ import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AlertTriangle, Undo2 } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
+import { operationalBackTarget } from '@/lib/native/navigation';
 import { PageHeader } from '@/components/layout/PageHeader';
 import {
   StockSupplyForm,
@@ -80,8 +81,10 @@ function Content() {
     );
   }
 
-  const save = async (value: StockSupplyFormValue) => {
+  const save = async (value: StockSupplyFormValue,expectedRevision?:string|null) => {
     if (busy) throw new Error('Compra já está sendo salva.');
+    if(expectedRevision===undefined)throw Error('Reabra a ficha antes de salvar.');
+    const uid=useAppStore.getState().user?.uid;
 
     setBusy(true);
 
@@ -89,19 +92,19 @@ function Content() {
       const operation = updateStockSupply(
         supply.id,
         value,
+        expectedRevision,
       );
 
       toast.loading(
-        'Alterações aplicadas. Sincronizando...',
+        'Salvando alterações. Aguardando confirmação...',
         { id: 'purchase-save' },
       );
 
       await operation;
+      if(useAppStore.getState().user?.uid!==uid)return;
       void feedbackSuccess();
 
-      router.replace(
-        `/abastecimentos/detalhes?id=${supply.id}`,
-      );
+      router.replace(operationalBackTarget(window.location.pathname,window.location.search)||`/abastecimentos/detalhes?id=${encodeURIComponent(supply.id)}`);
 
       toast.success('Compra sincronizada.', {
         id: 'purchase-save',

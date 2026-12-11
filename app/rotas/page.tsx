@@ -13,6 +13,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { datedOperationKey, datedOperationHref } from '@/lib/operation/dated-operation-navigation';
 import { Bike, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Clock3, MapPin, Search, User, X } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
+import { operationalBackTarget } from '@/lib/native/navigation';
 import { matchesOperationSearch } from '@/lib/operation/searchR99';
 import { ContextualAssistantCard } from '@/components/assistant/ContextualAssistantCard';
 import { routeContextSignals } from '@/lib/operation/contextual-signals';
@@ -28,11 +29,13 @@ import {
   operationalDateFromKey,
   operationalDayLabel,
   routeDate as canonicalRouteDate,
+  routeOperationalDateKey,
+  isSyntheticOperationalRoute,
   routeStartedAt as canonicalRouteStartedAt,
   shiftOperationalDateKey,
 } from '@/lib/operational-time';
 
-type Filter = 'todas' | 'montando' | 'pronta-saida' | 'na-rua' | 'prontas' | 'finalizadas';
+type Filter = 'todas' | 'abertas' | 'montando' | 'pronta-saida' | 'na-rua' | 'prontas' | 'finalizadas';
 export default function RoutesPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -42,6 +45,8 @@ export default function RoutesPage() {
   const today = dateKey(new Date());
   const initialDateKey = datedOperationKey(initialDate, dateKey(globalSelectedDate));
   const routes = useAppStore(state => state.routes);
+  const driverId=searchParams.get('motoboy')||'';
+  const motoboys=useAppStore(state=>state.motoboys);
   const deliveries = useAppStore(state => state.deliveries);
   const selectedDate = datedOperationKey(initialDate, dateKey(globalSelectedDate));
 
@@ -67,7 +72,9 @@ export default function RoutesPage() {
   };
   const [calendarMonth, setCalendarMonth] = useState(() => operationalDateFromKey(initialDateKey));
   const [calendarOpen, setCalendarOpen] = useState(false);
-  const [filter, setFilter] = useState<Filter>(() => { const initial = searchParams.get('filter'); return initial === 'montando' || initial === 'pronta-saida' || initial === 'na-rua' || initial === 'prontas' || initial === 'finalizadas' ? initial : 'todas'; });
+  const initialFilter=searchParams.get('filter');
+  const filter:Filter=initialFilter==='abertas'||initialFilter==='montando'||initialFilter==='pronta-saida'||initialFilter==='na-rua'||initialFilter==='prontas'||initialFilter==='finalizadas'?initialFilter:'todas';
+  const setFilter=(next:Filter)=>{const params=new URLSearchParams(searchParams.toString());if(next==='todas')params.delete('filter');else params.set('filter',next);router.replace('/rotas?'+params.toString(),{scroll:false});};
   const filterDraft=useFilterDraft({filter});
   const filterSheetOpen=filterDraft.open;
   const stockSupplies=useAppStore(state=>state.stockSupplies);
@@ -90,13 +97,12 @@ export default function RoutesPage() {
   }, [deliveries]);
 
   const dayRoutes = useMemo(() => routes.filter(route => {
-    const value = canonicalRouteDate(route);
-    return value ? dateKey(value) === selectedDate : false;
-  }), [routes, selectedDate]);
+    return !isSyntheticOperationalRoute(route.id)&&routeOperationalDateKey(route)===selectedDate&&(!driverId||route.motoboy_id===driverId);
+  }), [routes, selectedDate,driverId]);
 
   const searchTerm = useMemo(() => query.trim().toLocaleLowerCase('pt-BR'), [query]);
 
-  const selectPickups=useCallback((filter:Filter)=>stockSupplies.map(pickupRouteProjection).filter((row):row is NonNullable<typeof row>=>Boolean(row&&row.date===selectedDate&&(filter==='todas'||(filter==='montando'&&!row.received)||(filter==='finalizadas'&&row.received))&&(!searchTerm||matchesOperationSearch(`${row.label} ${row.supplier} ${row.motoboyName}`,searchTerm)))),[stockSupplies,selectedDate,searchTerm]);
+  const selectPickups=useCallback((filter:Filter)=>stockSupplies.map(pickupRouteProjection).filter((row):row is NonNullable<typeof row>=>Boolean(row&&row.date===selectedDate&&!driverId&&(filter==='todas'||(filter==='montando'&&!row.received)||(filter==='finalizadas'&&row.received))&&(!searchTerm||matchesOperationSearch(`${row.label} ${row.supplier} ${row.motoboyName}`,searchTerm)))),[stockSupplies,selectedDate,searchTerm,driverId]);
   const pickupRows=useMemo(()=>selectPickups(filter),[selectPickups,filter]);
 
   const searchedDayRoutes = useMemo(() => dayRoutes.filter(route =>
@@ -118,7 +124,7 @@ export default function RoutesPage() {
       Boolean(startedAt) &&
       linked.length > 0 &&
       completed === linked.length;
-    const state: Exclude<Filter, 'todas'> =
+    const state: Exclude<Filter, 'todas'|'abertas'> =
       route.status === 'fechada'
         ? 'finalizadas'
         : ready
@@ -129,7 +135,7 @@ export default function RoutesPage() {
     const sortedAt = new Date(canonicalRouteDate(route) || '').getTime();
     return { route, linked, completed, state, sortedAt };
   }), [searchedDayRoutes, deliveriesByRoute]);
-  const selectRows=useCallback((filter:Filter)=>classifiedRows.filter(({state})=>filter==='todas'||state===filter),[classifiedRows]);
+  const selectRows=useCallback((filter:Filter)=>classifiedRows.filter(({state})=>filter==='todas'||(filter==='abertas'&&state!=='finalizadas')||state===filter),[classifiedRows]);
   const rows = useMemo(() => selectRows(filter).sort((a, b) => {
     if (!Number.isFinite(a.sortedAt)) return Number.isFinite(b.sortedAt) ? 1 : 0;
     if (!Number.isFinite(b.sortedAt)) return -1;
@@ -186,17 +192,18 @@ export default function RoutesPage() {
     () =>
       new Set(
         routes
-          .map(canonicalRouteDate)
-          .filter((value): value is string => Boolean(value))
-          .map(dateKey),
+          .filter(r=>!isSyntheticOperationalRoute(r.id))
+          .map(routeOperationalDateKey)
+          .filter(Boolean),
       ),
     [routes],
   );
-  const selectDate = (key: string) => { setSelectedDate(key); setFilter('todas'); setCalendarOpen(false); };
+  const selectDate = (key: string) => { setSelectedDate(key); setCalendarOpen(false); };
 
   return <div className="dfl-page dfl-v27-routes">
+    {driverId&&<div className="flex items-center gap-2 rounded-xl border border-emerald-500/20 p-3"><Bike size={16}/><span className="flex-1 text-xs font-bold">{motoboys.find(m=>m.id===driverId)?.name||'Motoboy não localizado'}</span><button type="button" onClick={()=>{const params=new URLSearchParams(searchParams.toString());params.delete('motoboy');router.replace('/rotas?'+params.toString(),{scroll:false});}} className="min-h-10 text-xs text-zinc-400">Remover filtro</button></div>}
     <header className="flex items-center justify-between">
-      <div className="flex min-w-0 items-center gap-3"><button onClick={() => router.replace('/loja')} aria-label="Voltar para Minha Loja" className="dfl-icon-button"><ChevronLeft size={20}/></button><div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wider text-emerald-500">Operação diária</p><h1 className="font-heading text-2xl font-bold text-zinc-50">Rotas</h1></div></div>
+      <div className="flex min-w-0 items-center gap-3"><button onClick={() => router.replace(operationalBackTarget('/rotas',searchParams.toString())||'/loja')} aria-label="Voltar para Minha Loja" className="dfl-icon-button"><ChevronLeft size={20}/></button><div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wider text-emerald-500">Operação diária</p><h1 className="font-heading text-2xl font-bold text-zinc-50">Rotas</h1></div></div>
       <div className="flex shrink-0 items-center gap-1.5"><GlobalSearchTrigger/><CreateAction label="Nova rota" href="/rotas/nova" kind="route"/></div>
     </header>
 
@@ -221,7 +228,7 @@ export default function RoutesPage() {
       onAction={target => { if(target === 'prontas' || target === 'montando' || target === 'na-rua') { setQuery(''); setFilter(target); } }} />
     <div className="relative"><Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500"/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar rota ou entregador" className="dfl-search pl-11 pr-16"/>{query && <button type="button" onClick={() => setQuery('')} aria-label="Limpar busca de rotas" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2 py-2 text-[10px] font-bold text-emerald-300">Limpar</button>}</div>
     <FilterTrigger label="Filtros" count={Number(filter!=='todas')} onClick={filterDraft.begin}/>
-    {filterSheetOpen&&<FilterSheet title="Filtrar rotas" onClose={filterDraft.cancel} preview={draftPreview===null?null:draftPreview.routes+' rota(s) · '+draftPreview.pickups+' retirada(s) de compras'}><div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar rotas por situação">{([['todas','Todas'],['montando','Montando'],['pronta-saida','Prontas p/ sair'],['na-rua','Na rua'],['prontas','Para finalizar'],['finalizadas','Finalizadas']] as const).map(([value,label]) => { const count = value === 'todas' ? dayRoutes.length : value === 'na-rua' ? counts.rua : counts[value]; return <button type="button" key={value} aria-pressed={filterDraft.value.filter === value} onClick={() => filterDraft.patch({filter:value})} className={`shrink-0 rounded-xl px-3.5 py-2.5 text-xs font-bold transition-colors ${filterDraft.value.filter === value ? 'bg-zinc-100 text-zinc-950' : 'border border-zinc-800 bg-zinc-900/50 text-zinc-400'}`}>{label} <span className="ml-1 text-[10px] tabular-nums opacity-70">{count}</span></button>; })}</div><div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>filterDraft.patch({filter:'todas'})} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">Limpar</button><button type="button" onClick={()=>filterDraft.apply(next=>setFilter(next.filter))} className="min-h-11 rounded-xl bg-amber-400 text-xs font-black text-zinc-950">Aplicar</button></div></FilterSheet>}
+    {filterSheetOpen&&<FilterSheet title="Filtrar rotas" onClose={filterDraft.cancel} preview={draftPreview===null?null:draftPreview.routes+' rota(s) · '+draftPreview.pickups+' retirada(s) de compras'}><div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar rotas por situação">{([['todas','Todas'],['abertas','Abertas'],['montando','Montando'],['pronta-saida','Prontas p/ sair'],['na-rua','Na rua'],['prontas','Para finalizar'],['finalizadas','Finalizadas']] as const).map(([value,label]) => { const count = value === 'todas' ? dayRoutes.length : value==='abertas'?dayRoutes.filter(r=>r.status==='aberta').length : value === 'na-rua' ? counts.rua : counts[value]; return <button type="button" key={value} aria-pressed={filterDraft.value.filter === value} onClick={() => filterDraft.patch({filter:value})} className={`shrink-0 rounded-xl px-3.5 py-2.5 text-xs font-bold transition-colors ${filterDraft.value.filter === value ? 'bg-zinc-100 text-zinc-950' : 'border border-zinc-800 bg-zinc-900/50 text-zinc-400'}`}>{label} <span className="ml-1 text-[10px] tabular-nums opacity-70">{count}</span></button>; })}</div><div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>filterDraft.patch({filter:'todas'})} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">Limpar</button><button type="button" onClick={()=>filterDraft.apply(next=>setFilter(next.filter))} className="min-h-11 rounded-xl bg-amber-400 text-xs font-black text-zinc-950">Aplicar</button></div></FilterSheet>}
 
     <p aria-live="polite" className="px-1 text-[10px] text-zinc-500">{rows.length} rota{rows.length === 1 ? '' : 's'} neste filtro · {renderedRows.length} exibida{renderedRows.length === 1 ? '' : 's'}</p>
     <div className="flex flex-col gap-3">

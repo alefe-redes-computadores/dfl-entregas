@@ -27,6 +27,7 @@ function load(file){
 }
 
 const {mergeCustomerIdentity,undoCustomerIdentity,customerIdentityHistory,saveIdentityDecisions}=load('lib/integration/server/customerIdentity360.ts');
+const {assertActiveCustomerLinks}=load('lib/customer-identity-360.ts');
 const stamp=new Date(Date.now()-60000).toISOString();
 const customer=(id,over={})=>({id,name:'Pessoa Teste',phone:'34987654321',address:'Rua Sintética, 10 - Centro',updated_at:stamp,...over});
 const order=(id,c,over={})=>({id,customer_id:c,customer_name:'Pessoa Teste',origin:'loja',payment_method:'pix',is_paid:true,payment_state:'paid',value:25,completed:true,updated_at:stamp,...over});
@@ -34,6 +35,11 @@ const order=(id,c,over={})=>({id,customer_id:c,customer_name:'Pessoa Teste',orig
  const source='identity360-source',target='identity360-target',other='identity360-other',active='identity360-active',external='identity360-external',conflict='identity360-conflict';
  const ref=id=>db.collection('customers').doc(id),dref=id=>db.collection('deliveries').doc(id);
  await Promise.all([ref(source).set(customer(source,{name:'Pessoa Teste (2)',observation:'Nota original'})),ref(target).set(customer(target)),ref(other).set(customer(other,{phone:'34977776666'})),ref(active).set(customer(active)),ref(external).set(customer(external)),ref(conflict).set(customer(conflict)),dref('identity360-order').set(order('identity360-order',source)),dref('identity360-pending').set(order('identity360-pending',active,{completed:false})),dref('identity360-conflict-order').set(order('identity360-conflict-order',conflict)),db.collection('integration_external_identities').doc('identity360-external-link').set({local_entity_type:'customer',local_entity_id:external})]);
+ await ref('identity360-place-source').set(customer('identity360-place-source'));
+ await ref('identity360-place-target').set(customer('identity360-place-target'));
+ await db.collection('customer_place_destinations').doc('identity360-protected-place').set({customer_id:'identity360-place-source',place_id:'fixture-place'});
+ await assert.rejects(()=>mergeCustomerIdentity(db,'fixture-owner','identity360-place-source','identity360-place-target',true),/vínculos de local/);
+ assert.equal((await ref('identity360-place-source').get()).data().merged_into,undefined);
  await assert.rejects(()=>mergeCustomerIdentity(db,'fixture-owner',other,target,true),/evidência/);
  await assert.rejects(()=>mergeCustomerIdentity(db,'fixture-owner',active,target,true),/pedidos ativos/);
  await assert.rejects(()=>mergeCustomerIdentity(db,'fixture-owner',external,target,true),/vínculos externos/);
@@ -56,5 +62,24 @@ const order=(id,c,over={})=>({id,customer_id:c,customer_name:'Pessoa Teste',orig
  await dref('identity360-conflict-order').update({updated_at:new Date(Date.now()+10000).toISOString(),observation:'Alteração posterior'});
  await assert.rejects(()=>undoCustomerIdentity(db,'fixture-owner',changed.id),/Pedidos alterados/);
  assert.equal((await dref('identity360-conflict-order').get()).data().observation,'Alteração posterior');
+ // Same guard used by the app, with real transaction reads in the isolated emulator.
+ const createLinked=(id,c)=>db.runTransaction(async tx=>{
+   const prior=await tx.get(dref(id));
+   assert(!prior.exists);
+   await assertActiveCustomerLinks([c,c],async key=>{
+     const snapshot=await tx.get(ref(key));return snapshot.exists?{...snapshot.data(),id:snapshot.id}:undefined;
+   });
+   tx.create(dref(id),order(id,c,{completed:false}));
+ });
+ await assert.rejects(()=>createLinked('identity360-invalid-alias',conflict),/não está mais disponível/);
+ await assert.rejects(()=>createLinked('identity360-invalid-missing','identity360-missing'),/não está mais disponível/);
+ assert.equal((await dref('identity360-invalid-alias').get()).exists,false);
+ assert.equal((await dref('identity360-invalid-missing').get()).exists,false);
+ const raceSource='identity360-race-source',raceTarget='identity360-race-target',raceOrder='identity360-race-order';
+ await Promise.all([ref(raceSource).set(customer(raceSource)),ref(raceTarget).set(customer(raceTarget))]);
+ const outcomes=await Promise.allSettled([mergeCustomerIdentity(db,'fixture-owner',raceSource,raceTarget,true),createLinked(raceOrder,raceSource)]);
+ assert.equal(outcomes.filter(x=>x.status==='fulfilled').length,1,'merge and active order cannot both commit to the source');
+ const raceDoc=await ref(raceSource).get(),raceDelivery=await dref(raceOrder).get();
+ assert(!(raceDoc.data().merged_into&&raceDelivery.exists),'no active order referencing merged source');
  console.log('Identity 360: real emulator, distinct people, active orders, external links, concurrency, idempotence, tombstone, audit, undo and stale-write protection passed.');
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>deleteApp(app));

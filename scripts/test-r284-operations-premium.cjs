@@ -53,7 +53,7 @@ ok(!create.includes("origin==='keeta'&&fulfillmentMode!=='external_delivery'"),'
 ok(create.includes("logistics_provider:fulfillmentMode==='delivery'?'dfl':origin==='keeta'?'keeta':origin==='food99'?'food99':'customer'"),'persistência por modalidade para todos os canais');
 ok(!create.includes("origin==='food99'?'food99':origin==='ifood'"),'sem comparação impossível com iFood no ramo externo de cadastro');
 ok(create.includes('if(fulfillmentMode===\'delivery\'&&!openRoutes.some')&&create.includes('firstRequiredDeliveryIssue'),'rota própria valida antes da escrita');
-ok(create.includes('keetaPaymentReviewed'),'pagamento Keeta exige revisão explícita');
+ok(create.includes("origin==='keeta'&&!keetaMethodKnown&&!splitEnabled")&&create.includes("if(origin==='keeta')setKeetaMethodKnown(true)")&&create.includes("if(parsed.paymentReview){if(isKeeta)setKeetaMethodKnown(false)"),'Keeta: método conhecido por evidência ou escolha; contradição volta à revisão');
 ok(create.includes('manual_messaging_opt_in_v1: notifyWhatsapp && origin === \'loja\' && fulfillmentMode === \'delivery\''),'mensageria não dispara por plataforma');
 const edit=read('app/entregas/editar/page.tsx');
 ok(edit.includes('setFulfillmentMode(getFulfillmentMode(delivery))'),'edição abre com modo histórico');

@@ -34,7 +34,8 @@ import { extractCoordinatesFromUrl } from '@/lib/maps';
 import { normalizeAddressText } from '@/lib/maps';
 import { canonicalizeOperationalAddress, sameAddressPinAnchor } from '@/lib/operational-address';
 import { parseMarketplaceText } from '@/lib/operation/marketplace-text-parser';
-import { normalizeBeverageList } from '@/lib/operation/beverage-normalization';
+import { normalizeBeverageList,reconcileBeverageCatalogLinks,type BeverageCatalogLink } from '@/lib/operation/beverage-normalization';
+import { OrderBeverageField } from '@/components/deliveries/OrderBeverageField';
 import { isKeetaCommercialId } from '@/lib/keeta-order';
 import { geocodeAddress } from '@/lib/store-geocoding';
 import { getFulfillmentMode } from '@/lib/delivery-mode';
@@ -77,6 +78,7 @@ function DeliveryDetailsForm() {
 
   // Bloco 1: Origem e Rota
   const [origin, setOrigin] = useState<OrderOrigin>('ifood');
+  const [manualCommercialChannel,setManualCommercialChannel]=useState<'whatsapp'|null>(null);
   const marketplacePreview = useMemo(() => parseMarketplaceText(origin, deferredMarketplaceText), [origin, deferredMarketplaceText]);
     const [fulfillmentMode, setFulfillmentMode] = useState<FulfillmentMode>('delivery');
 const [routeId, setRouteId] = useState('');
@@ -126,6 +128,7 @@ const [routeId, setRouteId] = useState('');
   const [isUrgent, setIsUrgent] = useState(false);
   const [excludeFromReports, setExcludeFromReports] = useState(false);
   const [drinks, setDrinks] = useState('');
+  const [beverageLinks,setBeverageLinks]=useState<BeverageCatalogLink[]>([]);
   const [manualOrderItems, setManualOrderItems] = useState('');
   const [observation, setObservation] = useState('');
 
@@ -400,7 +403,7 @@ const [routeId, setRouteId] = useState('');
     if (foundMethod) { setPaymentMethod(foundMethod); }
     if (foundValue) { setValue(formatCurrencyInput(foundValue.replace(/\D/g, ''))); identified.push(`Valor R$ ${foundValue}`); }
     if (foundChangeFor) { setChangeFor(formatCurrencyInput(foundChangeFor.replace(/\D/g, ''))); identified.push(`Troco p/ ${foundChangeFor}`); }
-    if (foundDrinks.length > 0) { setDrinks(foundDrinks.join(', ')); identified.push('Bebidas'); }
+    if (foundDrinks.length > 0) { setDrinks(foundDrinks.join(', '));setBeverageLinks([]); identified.push('Bebidas'); }
     if (foundObs.length > 0) {
       setObservation(prev => prev ? `${prev}, ${foundObs.join(' - ')}` : foundObs.join(' - '));
       identified.push('Obs');
@@ -441,6 +444,7 @@ const [routeId, setRouteId] = useState('');
     const identified: string[] = [];
     if((orderId.trim()&&parsed.orderId&&orderId.trim()!==parsed.orderId)||(origin==='ifood'&&ifoodId.trim()&&parsed.ifoodId&&ifoodId.trim()!==parsed.ifoodId)){toast.warning('O texto pertence a outro pedido. Confira os números antes de editar.');return;}
     if(parsed.identityReview){toast.warning('Mais de um cliente no texto. Os dados existentes foram preservados.');return;}
+    if([[customerName,parsed.customerName],[phone,parsed.phone],[streetAddress,parsed.address],[mapsLink,parsed.mapsLink]].some(([a,b])=>a?.trim()&&b?.trim()&&a.trim().toLocaleLowerCase('pt-BR')!==b.trim().toLocaleLowerCase('pt-BR'))){toast.warning('O texto diverge de dados existentes. Revise os campos manualmente.');return;}
     if(parsed.paymentReview){toast.warning('Pagamento contraditório. Revise o estado manualmente.');}
     if (parsed.orderId) { setOrderId(parsed.orderId); identified.push(`Nº #${parsed.orderId}`); }
     if (origin === 'ifood' && parsed.ifoodId) { setIfoodId(parsed.ifoodId); identified.push(`ID ${parsed.ifoodId}`); }
@@ -451,16 +455,16 @@ const [routeId, setRouteId] = useState('');
     if (parsed.mapsLink) { setMapsLink(parsed.mapsLink); identified.push('Link Maps'); }
     if (parsed.paymentMethod&&!parsed.paymentReview) {
       setPaymentMethod(parsed.paymentMethod);
-      setIsPaid(parsed.paymentMethod === 'pix' ? parsed.isPaid : false);
+      if(parsed.isPaid)setIsPaid(true);
       if (parsed.paymentMethod !== 'dinheiro') setChangeFor('');
       identified.push(parsed.isPaid&&parsed.paymentMethod==='pix' ? 'Pago no app' : 'Pagamento');
     }
     if(parsed.subsidy&&!parsed.financialReview&&(origin==='ifood'||origin==='food99')){setHasIfoodSubsidy(true);setIfoodSubsidy(formatCurrencyInput(parsed.subsidy.replace(/\D/g,'')));identified.push('Cupom');}
     if (!parsed.financialReview&&(parsed.customerCharge || parsed.value)) { const charge=parsed.customerCharge||parsed.value;setValue(formatCurrencyInput(charge.replace(/\D/g, ''))); identified.push(`Valor R$ ${charge}`); }
     if(parsed.financialReview)toast.warning('Valores contraditórios. A cobrança existente foi preservada para revisão.');
-    if (parsed.cashChangeReview) { setChangeFor(''); toast.warning('Confira o troco: valor entregue menor que a cobrança.'); }
+    if (parsed.cashChangeReview) { toast.warning('Confira o troco: valor entregue menor que a cobrança.'); }
     else if (parsed.changeFor) { setChangeFor(formatCurrencyInput(parsed.changeFor.replace(/\D/g, ''))); identified.push(`Troco para ${parsed.changeFor}`); }
-    if (parsed.drinks.length) { setDrinks(normalizeBeverageList(parsed.drinks).join(', ')); identified.push('Bebidas'); }
+    if (parsed.drinks.length) { setDrinks(normalizeBeverageList(parsed.drinks).join(', '));setBeverageLinks([]); identified.push('Bebidas'); }
     if (parsed.observations.length) {
       setObservation(current => Array.from(new Set([...current.split(' - '),...parsed.observations].map(x=>x.trim()).filter(Boolean))).join(' - '));
       identified.push('Observações');
@@ -548,7 +552,7 @@ const [routeId, setRouteId] = useState('');
       hydratedDeliveryId.current = editOwner+':'+deliveryId;
       editBaseline.current=captureEditDraft(editOwner,delivery);
       openedDelivery.current=delivery;contactReceipt.current=null;
-      setOrigin(delivery.origin || 'ifood');
+      setOrigin(delivery.origin || 'ifood');setManualCommercialChannel(delivery.manual_commercial_channel||null);
       setFulfillmentMode(getFulfillmentMode(delivery));
       const linkedRoute = routes.find((route) => route.id === delivery.route_id);
       setRouteId(linkedRoute ? delivery.route_id : '');
@@ -580,6 +584,7 @@ const [routeId, setRouteId] = useState('');
       setExcludeFromReports(delivery.exclude_from_reports === true);
       setChangeFor(delivery.change_for ? delivery.change_for.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '');
       setDrinks(delivery.drinks || '');
+      setBeverageLinks(delivery.source_system==='dfl_site'?[]:reconcileBeverageCatalogLinks(delivery.drinks||'',delivery.drinks_catalog_links));
       setObservation(delivery.observation || '');
       setManualOrderItems(delivery.manual_order_items || '');
       setConfirmationCode(delivery.confirmation_code || '');
@@ -588,13 +593,13 @@ const [routeId, setRouteId] = useState('');
       const existingCustomer = getCustomerById(delivery.customer_id);
       setCustomerName(existingCustomer?.name || (delivery as any).customer_name || '');
 
-      const rawP = delivery.source_system==='dfl_site' ? (delivery.phone||'') : (delivery.phone || existingCustomer?.phone || '');
+      const rawP = delivery.phone||'';
       siteContactBaseline.current=delivery.source_system==='dfl_site'?{phone:rawP,revision:delivery.site_contact_revision||''}:null;
       setPhone(delivery.source_system==='dfl_site' ? rawP : formatPhoneInput(rawP));
       setSiteContactConsent(false);
       setRecoverNoticeKey('');
       const verifiedRecipient = existingCustomer?.name || (delivery as any).customer_name || '';
-      setR74ConsentKey(delivery.manual_messaging_opt_in_v1 === true && delivery.notify_whatsapp===true && delivery.source_system!=='dfl_site'
+      setR74ConsentKey(Boolean(contactE164(rawP)) && delivery.manual_messaging_opt_in_v1 === true && delivery.notify_whatsapp===true && delivery.source_system!=='dfl_site'
         ? `${deliveryId||''}|${delivery.origin}|${String(delivery.order_id||'').trim()}|${explicitBrazilPhone(rawP)}|${verifiedRecipient.trim().toLocaleLowerCase('pt-BR')}` : '');
     } else {
       toast.error('Entrega não encontrada');
@@ -754,26 +759,16 @@ const [routeId, setRouteId] = useState('');
         return;
       }
       // Nunca criar, fundir ou reassociar o Customer externo em edição logística.
-      let linkedContactPatch: {id:string;expected:Pick<Customer,'phone'|'phones'|'updated_at'>;next:Pick<Customer,'phone'|'phones'>}|undefined;
+      const linkedContactPatch=undefined;
       let customerId: string | undefined = siteOwned ? currentDelivery?.customer_id : linkedCustomerId;
       if(!siteOwned&&currentDelivery?.customer_id&&!temporaryCustomerId){
         // Existing order identity is authoritative. A changed phone/address is
         // not a reason to run customer creation or name-based reassociation.
         customerId=currentDelivery.customer_id;
         if(!linkedCustomerId)throw Error('Cadastro vinculado não carregado. Sincronize antes de corrigir o contato.');
-        const linked=getCustomerById(linkedCustomerId);
-        if(linked&&rawPhone&&explicitBrazilPhone(rawPhone)&&contactChanged(currentDelivery.phone,rawPhone)){
-          const phones=customerPhones(linked);
-          const old=explicitBrazilPhone(currentDelivery.phone);
-          const existing=phones.find(row=>explicitBrazilPhone(row.number)===rawPhone);
-          const oldRow=phones.find(row=>old&&explicitBrazilPhone(row.number)===old);
-          // Change only the order-linked phone; preserve unrelated household contacts.
-          const rows=phones.filter(row=>row.id!==oldRow?.id&&row.id!==existing?.id);
-          const primary=Boolean(oldRow?.primary||existing?.primary||!rows.some(row=>row.primary));
-          rows.push({...existing,...oldRow,id:existing?.id||oldRow?.id||'bot-contact-'+crypto.randomUUID(),number:rawPhone,primary,label:existing?.label||oldRow?.label||'Contato corrigido'});
-          const contacts=customerContactPayload(rows,customerAddresses(linked));
-          linkedContactPatch={id:linked.id,expected:{phone:linked.phone,phones:linked.phones,updated_at:linked.updated_at},next:{phone:contacts.phone,phones:contacts.phones}};
-        }
+        // A edição geral modifica o pedido. Para corrigir também o cadastro,
+        // use a ação dedicada Corrigir telefone, com escolha explícita e CAS.
+
       } else if (!siteOwned && customerName.trim()) {
         customerId = await findOrCreateCustomer(customerName, {
           address: customerAddress || undefined,
@@ -792,6 +787,7 @@ const [routeId, setRouteId] = useState('');
         fulfillment_mode: fulfillmentMode,
         logistics_provider: fulfillmentMode === 'delivery' ? 'dfl' : fulfillmentMode === 'external_delivery' ? (origin === 'keeta' ? 'keeta' : origin === 'food99' ? 'food99' : origin === 'ifood' ? 'ifood' : 'dfl') : 'customer',
         origin,
+        ...(origin==='loja'&&manualCommercialChannel==='whatsapp'?{manual_commercial_channel:'whatsapp' as const}:currentDelivery?.manual_commercial_channel?{manual_commercial_channel:null}:{}),
         order_id: siteOwned ? currentDelivery?.order_id : origin === 'ifood' || origin === 'food99' || origin === 'keeta' ? (orderId || undefined) : undefined,
         ifood_id: origin === 'ifood' ? (ifoodId || undefined) : undefined,
         confirmation_code: origin === 'ifood' ? (confirmationCode || undefined) : undefined,
@@ -811,7 +807,7 @@ const [routeId, setRouteId] = useState('');
         change_for: splitEnabled ? undefined : cleanChangeFor,
         address_string: customerAddress,
         maps_link: fulfillmentMode === 'pickup' ? '' : (mapsLink.trim() || resolvedMapsLink),
-        ...(siteOwned?{}:{phone:rawPhone||undefined}),
+        ...(siteOwned?{}:{phone:rawPhone||''}),
          notify_whatsapp: currentDelivery?.source_system==='dfl_site' ? currentDelivery.notify_whatsapp===true :
            manualNoticeSelected,
          // Um unico consentimento POR pedido, Loja inclusive. Nunca herdar do Site.
@@ -821,6 +817,7 @@ const [routeId, setRouteId] = useState('');
          manual_order_items: origin === 'loja' ? (manualOrderItems.trim().slice(0,180) || undefined) : currentDelivery?.manual_order_items,
          observation,
         drinks: drinks.trim(),
+        ...(siteOwned?{}:{drinks_catalog_links:reconcileBeverageCatalogLinks(drinks,beverageLinks)}),
         ...(drinks.trim() !== (currentDelivery?.drinks || '').trim()
           ? {
               drinks_manual_override: true,
@@ -957,18 +954,19 @@ const [routeId, setRouteId] = useState('');
 
 
       {/* SELETOR DE ORIGEM */}
-      <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/40 p-3"><div className="mb-3 px-1"><p className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-400">01 · Origem</p><p className="mt-1 text-sm font-black text-zinc-200">Canal do pedido</p></div><DeliveryOriginChoices origin={origin}>
+      <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/40 p-3"><div className="mb-3 px-1"><p className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-400">01 · Origem</p><p className="mt-1 text-sm font-black text-zinc-200">Canal do pedido</p></div><DeliveryOriginChoices origin={origin} manualChannel={manualCommercialChannel}>
         <DeliveryOriginChoice channel="ifood" selected={origin==='ifood'} onClick={() => { if(origin==='ifood')return; setOrigin('ifood'); setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'ifood'));setRouteId('');setOrderId('');setIfoodId('');setConfirmationCode(''); }}/>
         <DeliveryOriginChoice channel="food99" selected={origin==='food99'} onClick={()=>{if(origin==='food99')return;setOrigin('food99');setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'food99'));setRouteId('');setOrderId('');setIfoodId('');setConfirmationCode('');}}/>
         <DeliveryOriginChoice channel="keeta" selected={origin==='keeta'} onClick={()=>{if(origin==='keeta')return;setOrigin('keeta');setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'keeta'));setRouteId('');setOrderId('');setIfoodId('');setConfirmationCode('');}}/>
-        <DeliveryOriginChoice channel="store" selected={origin==='loja'} onClick={() => {
-            setOrigin('loja');
+        <DeliveryOriginChoice channel="store" selected={origin==='loja'&&manualCommercialChannel!=='whatsapp'} onClick={() => {
+            setOrigin('loja');setManualCommercialChannel(null);
             if (fulfillmentMode === 'external_delivery') setFulfillmentMode('delivery');
             setOrderId('');
             setIfoodId('');
             setConfirmationCode('');
             setMagicText('');
           }}/>
+      <DeliveryOriginChoice channel="whatsapp" selected={origin==='loja'&&manualCommercialChannel==='whatsapp'} onClick={()=>{setOrigin('loja');setManualCommercialChannel('whatsapp');if(fulfillmentMode==='external_delivery')setFulfillmentMode('delivery');setOrderId('');setIfoodId('');setConfirmationCode('');}}/>
       </DeliveryOriginChoices></section>
 
       <DeliveryModalitySelector key={origin} origin={origin} mode={fulfillmentMode} onChange={mode=>{setFulfillmentMode(mode);if(mode!=='delivery')setRouteId('');setIsRouteDropdownOpen(false);}}/>
@@ -1236,10 +1234,8 @@ const [routeId, setRouteId] = useState('');
                   const previous=explicitBrazilPhone(phone), candidate=explicitBrazilPhone(next);
                   if(currentDelivery?.source_system!=='dfl_site' && candidate!==previous){
                     // A autorização anterior nunca acompanha um destinatário substituído.
-                    const firstContact=!previous && !explicitBrazilPhone(currentDelivery?.phone || getCustomerById(currentDelivery?.customer_id || '')?.phone || '');
-                    const defaultOn=Boolean(candidate && firstContact);
-                    setNotifyWhatsapp(defaultOn);
-                    setR74ConsentKey(defaultOn?`${deliveryId||''}|${origin}|${orderId.trim()}|${candidate}|${customerName.trim().toLocaleLowerCase('pt-BR')}`:'');
+                    setNotifyWhatsapp(false);
+                    setR74ConsentKey('');
                     setRecoverNoticeKey('');
                   }
                   setPhone(next);
@@ -1250,6 +1246,7 @@ const [routeId, setRouteId] = useState('');
               <p className="text-[11px] text-sky-300">Contato do Site · vinculado ao pedido existente. A alteração só é confirmada após sincronizar os dois aplicativos.</p>
               {sitePhoneChanged&&<><label className="flex items-center gap-2 text-xs font-bold text-zinc-100"><input type="checkbox" checked={siteContactConsent} disabled={!contactE164(phone)} onChange={event=>setSiteContactConsent(event.target.checked)} className="h-5 w-5 accent-emerald-500"/>Cliente autorizou avisos neste novo número</label><p className="text-[10px] text-zinc-400">Sem autorização, o número é corrigido com avisos desativados. Nenhuma mensagem anterior será reenviada automaticamente.</p></>}
             </div>}
+            {currentDelivery?.source_system!=='dfl_site'&&contactChanged(currentDelivery?.phone,phone)&&<p className="rounded-xl border border-sky-500/20 p-3 text-xs text-zinc-300">O telefone será alterado somente neste pedido. Para atualizar também o cadastro do cliente, use Corrigir telefone na ficha do pedido.</p>}
             {manualNoticeEligible && <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[.05] p-3">
               <label className="flex min-h-10 items-center gap-2 text-xs font-bold text-zinc-100">
                 <input type="checkbox" className="h-5 w-5 accent-emerald-500" checked={manualNoticeSelected}
@@ -1338,16 +1335,7 @@ const [routeId, setRouteId] = useState('');
               />
             </div>
 
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-semibold text-zinc-400">Bebidas</label>
-              <input
-                type="text"
-                placeholder="Ex: 1 Coca 2L"
-                value={drinks}
-                onChange={(e) => setDrinks(e.target.value)}
-                className="h-14 rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
-              />
-            </div>
+            <OrderBeverageField value={drinks} onChange={setDrinks} links={beverageLinks} onLinksChange={currentDelivery?.source_system==='dfl_site'?undefined:setBeverageLinks} />
           </div>
 
           {origin === 'ifood' && (

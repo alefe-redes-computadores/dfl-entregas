@@ -7,13 +7,15 @@ import type {DeliveryChannel} from '@/lib/delivery-presentation';
 import type {FulfillmentMode,OrderOrigin} from '@/types';
 
 /** Commercial identity, keyed only by the canonical channel ID. */
-export const deliveryShortChannel=(channel:DeliveryChannel)=>({ifood:'iFood',food99:'99Food',keeta:'Keeta',site:'Site',store:'Loja'})[channel];
+export const deliveryShortChannel=(channel:DeliveryChannel)=>({ifood:'iFood',food99:'99Food',keeta:'Keeta',site:'Site',store:'Loja',whatsapp:'WhatsApp',unknown:'Origem não informada'})[channel];
 const brand={
   ifood:{word:'iFood',background:'#ea1535',foreground:'#ffffff',font:[11,14,17],italic:true},
   food99:{word:'99',background:'#ffbf24',foreground:'#151515',font:[16,20,23],italic:false},
   keeta:{word:'Keeta',background:'#7938e8',foreground:'#ffffff',font:[10,13,15],italic:false},
   site:{word:'SITE',background:'#1565b8',foreground:'#ffffff',font:[11,14,16],italic:false},
   store:{word:'LOJA',background:'#087b58',foreground:'#ffffff',font:[11,14,16],italic:false},
+  whatsapp:{word:'WPP',background:'#15803d',foreground:'#ffffff',font:[10,13,15],italic:false},
+  unknown:{word:'—',background:'#3f3f46',foreground:'#e4e4e7',font:[14,18,20],italic:false},
 } as const;
 const scales={
   compact:{px:32,index:0,shape:'rounded-[9px]'},
@@ -39,10 +41,10 @@ export function DeliveryOriginChoice({channel,selected,onClick}:{channel:Deliver
     <span aria-hidden="true" className="h-[3px] w-[26px] shrink-0 rounded-full transition-colors" style={{backgroundColor:selected?brand[channel].background:'transparent'}}/>
   </button>;
 }
-export function DeliveryOriginChoices({origin,children}:{origin:OrderOrigin;children:ReactNode}){
-  const channel:DeliveryChannel=origin==='loja'?'store':origin;
+export function DeliveryOriginChoices({origin,children,manualChannel}:{origin:OrderOrigin;children:ReactNode;manualChannel?:'whatsapp'|null}){
+  const channel:DeliveryChannel=origin==='loja'?(manualChannel==='whatsapp'?'whatsapp':'store'):origin;
   return <div data-origin-selector="true">
-    <div role="group" aria-label="Origem do pedido" className="grid grid-cols-4 gap-1">{children}</div>
+    <div role="group" aria-label="Origem do pedido" className="grid grid-cols-5 gap-1">{children}</div>
     <p aria-live="polite" className="mt-1 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-zinc-400"><CheckCircle2 size={13} style={{color:brand[channel].background}} aria-hidden="true"/>{deliveryShortChannel(channel)} selecionado</p>
   </div>;
 }

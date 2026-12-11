@@ -10,11 +10,12 @@ const cents=(n:number|undefined)=>Number.isFinite(n)?Math.round(Number(n)*100):0
 export function assertFreightAmount(s:StockSupply){
   if(structuredFreight(s)&&(!Number.isFinite(s.total_amount)||cents(s.total_amount)!==cents(s.products_amount)+cents(s.transport_amount)+cents(s.other_costs)))throw Error('Confira o total da compra e os custos do frete.');
 }
+export function allowsZeroCollectionFee(driver:Pick<Motoboy,'type'|'payment_rule'>|undefined){return driver?.type==='fixo'&&(driver.payment_rule?.type==='fixed'||driver.payment_rule?.type==='fixed_plus_variable');}
 export function validateFreight(s:StockSupply,driver?:Motoboy){
   if(!structuredFreight(s))return;
   assertFreightAmount(s);
   if(!s.id||!s.supplier_id||!s.supplier?.trim())throw Error('Selecione o fornecedor da coleta/frete.');
-  if(!Number.isFinite(s.transport_amount)||cents(s.transport_amount)<=0)throw Error('Informe o valor do frete.');
+  if(!Number.isFinite(s.transport_amount)||Number(s.transport_amount)<0||(!cents(s.transport_amount)&&!(s.freight_kind==='motoboy'&&allowsZeroCollectionFee(driver))))throw Error('Informe o valor do frete.');
   if(!Number.isFinite(Date.parse(s.occurred_at)))throw Error('Informe a data válida do frete.');
   if(s.freight_kind==='motoboy'&&(!driver||driver.id!==s.freight_motoboy_id||!driver.active||driver.settlement_required===false))throw Error('Escolha um motoboy ativo com acerto habilitado.');
 }
@@ -48,13 +49,14 @@ export function stockPurchaseAccountingTotal(supply:StockSupply){
 }
 export function pickupRouteProjection(supply:StockSupply){
   if(supply.freight_kind!=='motoboy'||!supply.freight_motoboy_id)return null;
-  return {id:`rota-0:${supply.id}`,supplyId:supply.id,label:'Rota 0 · Coleta',supplierId:supply.supplier_id,supplier:supply.supplier||'Fornecedor',motoboyId:supply.freight_motoboy_id,motoboyName:supply.freight_motoboy_name||'Motoboy',amount:cents(supply.transport_amount)/100,date:dateKey(supply.occurred_at),status:supply.status,received:freightReceived(supply),posted:Boolean(supply.freight_posted_at),paymentState:supply.collection_payment_state||'unknown',paymentAmount:supply.collection_payment_amount||0};
+  return {id:`rota-0:${supply.id}`,supplyId:supply.id,label:'Rota 0 · Coleta',supplierId:supply.supplier_id,supplier:supply.supplier||'Fornecedor',motoboyId:supply.freight_motoboy_id,motoboyName:supply.freight_motoboy_name||'Motoboy',amount:cents(supply.transport_amount)/100,date:dateKey(supply.occurred_at),status:supply.status,received:freightReceived(supply),hasItems:Array.isArray(supply.items)&&supply.items.length>0,feeOnly:Array.isArray(supply.items)&&supply.items.length===0&&supply.products_amount===0,posted:Boolean(supply.freight_posted_at),integrated:Boolean(supply.stock_integrated_at&&!supply.stock_reversed_at),reversed:Boolean(supply.stock_reversed_at),paymentState:supply.collection_payment_state||'unknown',paymentAmount:supply.collection_payment_amount||0};
 }
 /** Manual dispatch only. Never imply a customer order, payment or message delivery. */
-export function pickupDispatchMessage(row:NonNullable<ReturnType<typeof pickupRouteProjection>>, location:{address?:string;mapsUrl?:string|null;includeFee?:boolean;driverType?:Motoboy['type'];storeAddress?:string}){
+export function pickupDispatchMessage(row:NonNullable<ReturnType<typeof pickupRouteProjection>>, location:{address?:string;mapsUrl?:string|null;includeFee?:boolean;fixedQuota?:boolean;driverType?:Motoboy['type'];storeAddress?:string;observation?:string;reference?:string;items?:{name:string;quantity:number;unit:string}[]}){
   const date=row.date.split('-').reverse().join('/');
   const lines=['*DFL · ORDEM DE COLETA / ROTA 0*','',`*Fornecedor:* ${row.supplier}`,`*Motoboy:* ${row.motoboyName}`,`*Data:* ${date}`];
-  if(location.driverType==='fixo'&&location.includeFee===false)lines.push('Taxa disponível no detalhamento do acerto.');
+  if(location.fixedQuota===true&&location.driverType==='fixo')lines.push('Remuneração: 1 serviço na diária contratada após recebimento. Excedentes conforme a regra cadastrada.');
+  else if(location.driverType==='fixo'&&location.includeFee===false)lines.push('Taxa disponível no detalhamento do acerto.');
   else if(location.includeFee!==false||location.driverType==='avulso')lines.push('*Taxa do serviço:* '+row.amount.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}));
   if(row.paymentState==='paid')lines.push('Compra já paga. Não pagar novamente no fornecedor.');
   else if(row.paymentState==='pay_on_pickup')lines.push('*Pagar ao fornecedor:* '+row.paymentAmount.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}));
@@ -62,6 +64,10 @@ export function pickupDispatchMessage(row:NonNullable<ReturnType<typeof pickupRo
   if(location.address?.trim())lines.push(`*Destino:* ${location.address.trim()}`);
   else lines.push('Destino a confirmar com a loja.');
   if(location.mapsUrl)lines.push('', '*Mapa (confira o destino):*',location.mapsUrl);
+  const items=location.items?.filter(item=>item.name.trim()&&Number.isFinite(item.quantity)&&item.quantity>0);
+  if(items?.length)lines.push('','*Itens para retirada:*',...items.map(item=>'- '+item.quantity.toLocaleString('pt-BR')+' '+item.unit+' · '+item.name.trim()));
+  if(location.reference?.trim())lines.push('','*Referências conferidas:*',location.reference.trim());
+  if(location.observation?.trim())lines.push('','*Instruções conferidas:*',location.observation.trim());
   lines.push('', 'Retirar a compra no fornecedor e levar à Da Família Lanches. Avise a loja ao retornar.');
   if(location.driverType==='avulso'&&location.storeAddress?.trim())lines.push('*Destino da entrega:* '+location.storeAddress.trim());
   return lines.join('\n');
@@ -102,4 +108,32 @@ export function planLinkedUberCorrection(supply:StockSupply,expense:OperationalE
 }
 export function assertFreightIncluded(ids:readonly string[],included:ReadonlySet<string>){
   if(ids.some(id=>!included.has(id)))throw Error('Uma coleta foi lançada no acerto. Atualize antes de fechar.');
+}
+
+/** A copy of a completed collection is evidence, never a fresh dispatch instruction.
+ * Do not include settlement values, payment instructions or internal observations. */
+export function pickupHistoryMessage(row:NonNullable<ReturnType<typeof pickupRouteProjection>>,location:{address?:string;mapsUrl?:string|null}){
+ if(!row.received)throw Error('O recebimento ainda não foi registrado.');
+ const lines=['*DFL · REGISTRO DE COLETA / ROTA 0*','Recebimento registrado · não é uma nova ordem de coleta.', '', '*Fornecedor:* '+row.supplier,'*Motoboy:* '+row.motoboyName,'*Data:* '+row.date.split('-').reverse().join('/')];
+ if(location.address?.trim())lines.push('*Endereço atual do fornecedor:* '+location.address.trim());
+ if(location.mapsUrl)lines.push('*Mapa de referência:* '+location.mapsUrl);
+ return lines.join('\n');
+}
+
+/** Eligibility for explicitly acknowledged physical receipt, not stock integration.
+ * Fee-only legacy collections are allowed only when there is no declared product value.
+ * Linked catalog IDs are verified separately by the existing stock ledger. */
+export function collectionReceiptReady(supply:StockSupply):boolean{
+ if(!pickupRouteProjection(supply)||freightReceived(supply)||supply.freight_posted_at||supply.stock_integrated_at||supply.stock_reversed_at)return false;
+ if(!['solicitado','em_compra'].includes(supply.status)||!supply.supplier_id||!supply.supplier?.trim()||!Number.isFinite(Date.parse(supply.occurred_at)))return false;
+ if(!Number.isFinite(supply.transport_amount)||Number(supply.transport_amount)<0||!Number.isFinite(supply.products_amount)||supply.products_amount<0||!Number.isFinite(supply.other_costs??0)||(supply.other_costs??0)<0)return false;
+ try{assertFreightAmount(supply);}catch{return false;}
+ const ids=new Set<string>();
+ if(!Array.isArray(supply.items))return false;
+ if(!supply.items.length)return supply.products_amount===0;
+ return supply.items.every(item=>{
+  if(!item.id||ids.has(item.id)||!item.name?.trim()||!Number.isFinite(item.quantity)||item.quantity<=0||Number(item.quantity.toFixed(4))<=0)return false;
+  ids.add(item.id);
+  return [item.unit_price,item.total_price].every(n=>n===undefined||(Number.isFinite(n)&&n>=0));
+ });
 }

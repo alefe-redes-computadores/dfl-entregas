@@ -81,13 +81,15 @@ async function run(){
    ['stock_suppliers','id',1],['team_members','id',1],['stock_products','id',1],['fuelings','id',2],
   ];
   for(const [collection,id,count] of targets){
-    const re=new RegExp('queueEntityWrite\\(\\\''+collection+'\\\',\\s*'+id+'\\s*,\\s*\\(\\)\\s*=>','g');
+    const re=new RegExp('queueEntityWrite\\(\\\''+collection+'\\\',\\s*'+id+'\\s*,\\s*(?:async\\s*)?\\(\\)\\s*=>','g');
     check((store.match(re)||[]).length===count,collection+' com '+count+' gravações serializadas');
   }
-  check(store.includes("setRouteDepartureReady: async (routeId, ready) =>"),
+  check(store.includes("setRouteDepartureReady: async (routeId, ready, expectedSignature) =>"),
     'R266: prontidão presente no store');
-  check(store.includes("await queueEntityWrite('routes', routeId, () => runTransaction(db, async tx => {"),
-    'R266: quinta escrita é transacional e serializada');
+  const prepare=store.slice(store.indexOf('setRouteDepartureReady: async'),store.indexOf('startRoute: async'));
+  const dispatch=store.slice(store.indexOf('startRoute: async'),store.indexOf('deleteRoute: async'));
+  check(prepare.includes("await queueEntityWrite('routes', routeId, async () =>")&&prepare.includes('return runTransaction(db, async tx =>')&&prepare.includes('routeDepartureSignature(remote,remoteItems)!==signature'),'R266: conferência serializada, transacional e validada');
+  check(dispatch.includes("await queueEntityWrite('routes',routeId,async()=>")&&dispatch.includes('return runTransaction(db,async tx=>')&&dispatch.includes('assertEntityRevision(remote,current.updated_at??null)'),'saída serializada e protegida por revisão');
   // R95-R3: contrato reforçado de reabertura, exatamente uma vez.
   const reopenStart=store.indexOf('      reopenRoute: async (routeId) => {');
   const reopenEnd=store.indexOf('      reorderDelivery: async',reopenStart);

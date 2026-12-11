@@ -11,6 +11,8 @@ export type StockCountInput = {
   quantity: number;
   /** Saldo visto ao começar a contagem — obrigatório para não perder alterações de outro aparelho. */
   expected_quantity: number;
+  /** Human observation; not an inferred sale, waste or consumption. */
+  reason?:string;
 };
 export type StockMutationPlan = {
   before: StockProduct;
@@ -133,7 +135,7 @@ export function planStockCount(
       quantity,
       balance_before: oldBalance,
       balance_after: quantity,
-      reason: 'Contagem física em lote',
+      reason: count.reason?.trim()||'Contagem física em lote',
       team_member_id: responsible?.id,
       team_member_name: responsible?.name,
       occurred_at: now,

@@ -24,6 +24,8 @@ ok(customers.includes('customerPhoneMatches(customer,query)') &&
    contactBook.includes('digits(item.number).includes(sought)') &&
    contactBook.includes('sought.length>=3'),
    'busca de cliente aceita digitos formatados em todos os telefones cadastrados');
-ok(duplicates.includes('Mesmo telefone')&&duplicates.includes('samePhone && sameAddress ? 99'), 'duplicados ganham evidência conservadora por telefone');
+ok(duplicates.includes('Telefone informado em comum (titularidade não verificada)')&&
+   duplicates.includes('samePhone && sameAddress ? 99')&&duplicates.includes('explicitBrazilPhone')&&
+   duplicates.includes('reviewEligible')&&duplicates.includes('compartilh'), 'duplicados preservam evidência telefônica conservadora sem alegar titularidade');
 ok(card.includes('suppressCardClick')&&card.includes("handleTriggerAction('expand')"), 'card expande por toque sem clique fantasma após arrasto');
 console.log('\nV77 IDENTIDADE + PARSER + CLIENTES + UX: CONTRATOS OK');

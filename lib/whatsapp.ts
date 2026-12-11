@@ -10,6 +10,7 @@ import { buildRouteChangePlan } from '@/lib/route-change-plan';
 import { deriveDeliveryPaymentState } from '@/lib/delivery-finance';
 import { orderConfirmationCode } from '@/lib/operation/ifoodOrderCode';
 import { deliverySplitStatus } from '@/lib/delivery-payment-split';
+import { aggregateRouteBeverages } from '@/lib/operation/route-beverage-checklist';
 
 /** Endereco publico unico do iFood; abrir o link nunca confirma pedido no DFL. */
 export const IFOOD_DRIVER_CONFIRMATION_URL = 'https://confirmacao-entrega-propria.ifood.com.br/';
@@ -45,47 +46,6 @@ const ifoodPortalLines = (items: readonly Delivery[], alreadyListed = false): st
   return lines;
 };
 
-
-type ParsedDrinkItem = {
-  qty: number;
-  name: string;
-};
-
-/** R300 P3: local normalization so VM-isolated R85 message contracts stay compatible.
- * Keep unknown input untouched. Do not infer quantities or add external imports.
- */
-const canonicalizeRouteDrinkName = (raw: string): string => {
-  const name = String(raw || '').trim();
-  if (!/^(?:coca|fanta|guaran[aá]|kuat|sprite|pepsi|schweppes|del\s+valle|suco|[aá]gua|refrigerante|refri|soda|t[oô]nica|cerveja|heineken|energ[eé]tico|red\s*bull)\b/i.test(name)) return name;
-  return name
-    .replace(/^coca\s*[- ]\s*cola\b/i, 'COCA')
-    .replace(/\b(\d+(?:[.,]\d+)?)\s*(?:litros?|l)\b/gi, (_, amount: string) => `${amount}L`)
-    .replace(/\b(\d{2,4})\s*ml\b/gi, (_, amount: string) => `${amount}ML`)
-    .replace(/\s+/g, ' ')
-    .toLocaleUpperCase('pt-BR')
-    .trim();
-};
-
-const parseDrinkItems = (raw?: string): ParsedDrinkItem[] => {
-  if (!raw?.trim()) return [];
-
-  return raw
-    .split(/\s*(?:,|;|\+|\n)\s*/)
-    .map((part) => part.trim())
-    .filter(Boolean)
-    .map((part) => {
-      const match = part.match(/^(?:(\d+)\s*[xX]?\s+|([0-9]+)[xX]\s*)(.+)$/);
-      if (!match) return { qty: 1, name: canonicalizeRouteDrinkName(part) };
-
-      const qty = Number(match[1] || match[2] || 1);
-      const name = canonicalizeRouteDrinkName((match[3] || part).trim());
-
-      return {
-        qty: Number.isFinite(qty) && qty > 0 ? qty : 1,
-        name,
-      };
-    });
-};
 
 const getOriginLabel = (delivery: Delivery): string => {
   if (delivery.origin === 'ifood') return 'iFood';
@@ -403,7 +363,11 @@ export async function generateRouteMessages(
     }
     const totalStops = deliveriesByStop.size;
     const physicalStopNumbers = stopNumberMap(deliveries);
-    const drinksSummary: Record<string, { qty: number; name: string }> = {};
+    const beverageReview=aggregateRouteBeverages(deliveries.map(item=>({
+      id:item.id,name:getCustomerById(item.customer_id)?.name||item.customer_name||'Cliente',drinks:item.drinks||'',
+    })));
+    const drinksSummary=beverageReview.items;
+    const unresolvedDrinks=beverageReview.unknown;
     const stopsNeedingCode: { num: number; neighborhood: string; street: string; client: string }[] = [];
     const stopsNeedingCall: { num: number; name: string; phone: string }[] = [];
     const stopsNeedingPosMachine: { num: number; name: string; neighborhood: string; amount: number }[] = [];
@@ -556,7 +520,7 @@ export async function generateRouteMessages(
         msg1.push(`• ${customerText}${reference}${codeText}${paymentAction}`);
 
         if (item.manual_order_items?.trim() && item.origin === 'loja') msg1.push(`   🛍️ *Pedido:* ${item.manual_order_items.trim()}`);
-        if (item.drinks?.trim()) parseDrinkItems(item.drinks.trim()).forEach(({ qty, name }) => { const key=name.toLowerCase(); if(!drinksSummary[key]) drinksSummary[key]={qty:0,name}; drinksSummary[key].qty+=qty; });
+        // O resumo usa a mesma interpretação e evidência do checklist da rota.
       });
 
       Array.from(new Set(stopGroup.deliveries.map((item) => item.observation?.trim()).filter(Boolean))).forEach((observation) => msg1.push(`⚠️ *ATENÇÃO:* ${observation}`));
@@ -709,14 +673,12 @@ export async function generateRouteMessages(
 
     msg2.push(`──────────────`);
 
-    const drinkKeys = Object.keys(drinksSummary);
-    if (drinkKeys.length > 0) {
+    if (drinksSummary.length > 0 || unresolvedDrinks.length > 0) {
       msg2.push(`🥤 *Bebidas desta rota*`);
       msg2.push(`⚠️ *Conferir antes de sair:*`);
       msg2.push('');
-      drinkKeys.forEach(key => {
-        msg2.push(`  • *${drinksSummary[key].qty}x ${drinksSummary[key].name}*`);
-      });
+      drinksSummary.forEach(item => msg2.push(`  • *${item.qty}x ${item.name}*`));
+      unresolvedDrinks.forEach(item=>msg2.push(`  • Conferir com a loja: ${item.name} · ${item.drinks}`));
       msg2.push(`──────────────`);
     }
 
@@ -818,10 +780,11 @@ export async function generateRouteMessages(
     if(deliveries.some(d=>d.is_urgent)) compactChecklist.push('🚨 Conferir as paradas urgentes.');
     compactChecklist.push('✅ *ANTES DE SAIR · AÇÕES PENDENTES*');
     let compactTasks = 0;
-    const drinkRows = Object.values(drinksSummary);
-    if (drinkRows.length) {
+    const drinkRows = drinksSummary;
+    if (drinkRows.length || unresolvedDrinks.length) {
       compactChecklist.push('🥤 *PEGAR BEBIDAS*');
       drinkRows.forEach(item => compactChecklist.push(`  • *${item.qty}× ${item.name}*`));
+      unresolvedDrinks.forEach(item=>compactChecklist.push(`  • Conferir com a loja: ${item.name} · ${item.drinks}`));
       compactTasks++;
     }
     const compactStops = groupDeliveriesByStop(deliveries);

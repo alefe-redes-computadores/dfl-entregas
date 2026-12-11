@@ -9,6 +9,8 @@ import {
   routeDate,
 } from '@/lib/operational-time';
 import type { Delivery, Route } from '@/types';
+import { operationalRouteIndex, orderOperationalDate, ordersForContext } from '@/lib/operation/contextual-orders';
+import { routeOperationalDateKey } from '@/lib/operational-time';
 import { isDeliveryFulfillment } from '@/lib/delivery-mode';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { deriveDeliveryPaymentState, deliveryEconomicValue } from '@/lib/delivery-finance';
@@ -23,6 +25,7 @@ export interface StoreDashboardData {
 
   selectedDateOrderCount: number;
   selectedDateOrders: Delivery[];
+  selectedDateAllOrders: Delivery[];
   selectedDateDeliveries: Delivery[];
   selectedDateRoutes: Route[];
   datesWithOperation: Set<string>;
@@ -66,62 +69,14 @@ export function useStoreDashboard(): StoreDashboardData {
   const selectedDateKey = dateKey(selectedDate);
 
   const operation = useMemo(() => {
-    const selectedDateOrders: Delivery[] = [];
-    let selectedDateOrderCount=0;
-    const selectedDateRoutes: Route[] = [];
-    const datesWithOperation = new Set<string>();
-
-    for (const route of routes) {
-      const value = routeDate(route);
-
-      if (value) {
-        const key = dateKey(value);
-        datesWithOperation.add(key);
-
-        if (key === selectedDateKey) {
-          selectedDateRoutes.push(route);
-        }
-      }
-    }
-
-    for (const delivery of deliveries) {
-      const value = deliveryDate(delivery);
-
-      if (value) {
-        const key = dateKey(value);
-        datesWithOperation.add(key);
-
-        if (key === selectedDateKey) selectedDateOrderCount += 1;
-        if (key === selectedDateKey && !isCancelledSiteDelivery(delivery)) {
-          selectedDateOrders.push(delivery);
-        }
-      }
-    }
-
-    const selectedRouteIds = new Set(
-      selectedDateRoutes.map((route) => route.id),
-    );
-
-    /*
-     * Mantém entregas vinculadas a uma rota do dia mesmo quando o registro
-     * individual perdeu timestamp. Esse comportamento já existia.
-     */
-    const selectedDateDeliveries = deliveries.filter((delivery) => {
-      if (!isDeliveryFulfillment(delivery) || isCancelledSiteDelivery(delivery)) return false;
-
-      if (
-        delivery.route_id &&
-        selectedRouteIds.has(delivery.route_id)
-      ) {
-        return true;
-      }
-
-      const value = deliveryDate(delivery);
-
-      return Boolean(
-        value && dateKey(value) === selectedDateKey,
-      );
-    });
+    const index=operationalRouteIndex(routes);
+    const selectedDateRoutes=[...index.values()].filter(r=>routeOperationalDateKey(r)===selectedDateKey);
+    const datesWithOperation=new Set([...index.values()].map(routeOperationalDateKey).filter(Boolean));
+    for(const delivery of deliveries){const key=orderOperationalDate(delivery,index);if(key)datesWithOperation.add(key);}
+    const selectedDateAllOrders=ordersForContext(deliveries,index,selectedDateKey);
+    const selectedDateOrderCount=selectedDateAllOrders.length;
+    const selectedDateOrders=selectedDateAllOrders.filter(d=>!isCancelledSiteDelivery(d));
+    const selectedDateDeliveries=selectedDateOrders.filter(isDeliveryFulfillment);
 
     let completedDeliveries = 0;
     let faturamentoTotal = 0;
@@ -187,6 +142,7 @@ export function useStoreDashboard(): StoreDashboardData {
     return {
       selectedDateOrderCount,
       selectedDateOrders,
+      selectedDateAllOrders,
       selectedDateRoutes,
       selectedDateDeliveries,
       datesWithOperation,

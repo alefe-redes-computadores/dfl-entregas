@@ -90,7 +90,7 @@ export default function CustomerDuplicatesPage() {
   },[allGroups,search,dismissed]);
 
   const strongPairs=useMemo(()=>strongCustomerPairs(customers).filter(pair=>filteredGroups.some(g=>g.members.some(r=>r.customer.id===pair.source.id)&&g.members.some(r=>r.customer.id===pair.target.id))),[customers,filteredGroups]);
-  const consolidateStrong=async()=>{if(mergeInFlight.current||!strongPairs.length)return;if(!await confirmOperationalAction({title:'Consolidar identidades comprovadas?',description:'Somente nome, telefone completo e endereço concordantes. Pedidos ativos e vínculos externos são bloqueados. O histórico permite desfazer.',confirmLabel:'Consolidar',danger:true}))return;if(mergeInFlight.current)return;mergeInFlight.current=true;setBusy('identity-auto');let done=0,blocked=0;try{for(const pair of strongPairs.slice(0,20)){try{await customerIdentityRequest({action:'merge',sourceId:pair.source.id,targetId:pair.target.id,automatic:true});done++;}catch{blocked++;}}await useAppStore.getState().initData();await refreshHistory();toast.info(done+' cadastro(s) consolidados · '+blocked+' para revisão.');}finally{mergeInFlight.current=false;setBusy(null);}};
+  const consolidateStrong=async()=>{if(mergeInFlight.current||!strongPairs.length)return;if(!await confirmOperationalAction({title:'Confirmar correspondências de identidade?',description:'Nome, telefone informado e endereço concordantes. Confirme que são as mesmas pessoas; telefone válido não comprova titularidade. Pedidos ativos e vínculos externos são bloqueados. O histórico permite desfazer.',confirmLabel:'Consolidar',danger:true}))return;if(mergeInFlight.current)return;mergeInFlight.current=true;setBusy('identity-auto');let done=0,blocked=0;try{for(const pair of strongPairs.slice(0,20)){try{await customerIdentityRequest({action:'merge',sourceId:pair.source.id,targetId:pair.target.id,automatic:true});done++;}catch{blocked++;}}await useAppStore.getState().initData();await refreshHistory();toast.info(done+' cadastro(s) consolidados · '+blocked+' para revisão.');}finally{mergeInFlight.current=false;setBusy(null);}};
   const undoIdentity=async(id:string)=>{if(mergeInFlight.current)return;if(!await confirmOperationalAction({title:'Desfazer unificação?',description:'Os registros originais serão restaurados somente se não houver alterações posteriores conflitantes.',confirmLabel:'Desfazer',danger:true}))return;if(mergeInFlight.current)return;mergeInFlight.current=true;setBusy(id);try{await customerIdentityRequest({action:'undo',id});await useAppStore.getState().initData();await refreshHistory();toast.success('Cadastros restaurados.');}catch(error){toast.error(error instanceof Error?error.message:'Não foi possível desfazer.');}finally{mergeInFlight.current=false;setBusy(null);}};
   const requestMerge = (
     source: Customer,
@@ -104,7 +104,7 @@ export default function CustomerDuplicatesPage() {
     if (mergeInFlight.current) return;
     const sources=group.members.filter(row=>row.customer.id!==target.id && Boolean(directDuplicateEvidence(group,target.id,row.customer.id)));
     if (sources.length < 2 || sources.length!==group.members.length-1) return;
-    if (!(await confirmOperationalAction({title:'Consolidar cadastros?',description:`Consolidar ${sources.length} cadastros em ${target.name}? Todas as pessoas possuem prova direta de mesmo nome e telefone. Verifique os endereços antes de confirmar.`,confirmLabel:'Consolidar cadastros',danger:true})))return;
+    if (!(await confirmOperationalAction({title:'Consolidar cadastros?',description:`Consolidar ${sources.length} cadastros em ${target.name}? Os cadastros têm nome e telefone informado em comum. Confirme a identidade de cada pessoa e verifique os endereços.`,confirmLabel:'Consolidar cadastros',danger:true})))return;
     if(mergeInFlight.current)return;
     mergeInFlight.current=true; setBusy(group.key);
     let moved=0,completed=0;
@@ -171,13 +171,13 @@ export default function CustomerDuplicatesPage() {
               Identidade segura e reversível
             </p>
             <p className="mt-1 text-xs leading-relaxed text-zinc-500">
-              Nome, telefone completo e endereço coincidentes permitem consolidar cadastros comprovados. Homônimos são pessoas distintas até confirmação. Pedidos ativos e vínculos externos são protegidos; cada unificação fica no histórico.
+              Nome, telefone informado e endereço coincidentes são evidências para revisão, não confirmação de titularidade. Homônimos são pessoas distintas até confirmação. Pedidos ativos e vínculos externos são protegidos; cada unificação fica no histórico.
             </p>
           </div>
         </div>
       </section>
 
-      {strongPairs.length>0&&<button type="button" disabled={Boolean(busy)} onClick={()=>void consolidateStrong()} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-xs font-black text-emerald-200"><GitMerge size={17}/> Consolidar comprovados · {Math.min(strongPairs.length,20)}</button>}
+      {strongPairs.length>0&&<button type="button" disabled={Boolean(busy)} onClick={()=>void consolidateStrong()} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-xs font-black text-emerald-200"><GitMerge size={17}/> Revisar correspondências · {Math.min(strongPairs.length,20)}</button>}
       <details className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-3"><summary className="min-h-10 cursor-pointer text-xs font-bold text-zinc-200">Histórico de unificações · {history.length}</summary>{historyError&&<button type="button" className="text-xs text-amber-300" onClick={()=>void refreshHistory()}>Não foi possível consultar. Tentar novamente</button>}{history.map(h=><div key={h.id} className="mt-2 rounded-xl border border-zinc-800 p-3"><p className="text-xs font-bold text-zinc-200">{h.sourceName} → {h.targetName}</p><p className="mt-1 text-[10px] text-zinc-500">{h.deliveriesMoved} pedidos · {new Date(h.at).toLocaleDateString('pt-BR')} · {h.status==='merged'?'Unificado':'Desfeito'}</p>{h.status==='merged'&&<button type="button" disabled={Boolean(busy)} onClick={()=>void undoIdentity(h.id)} className="mt-2 min-h-10 rounded-lg border border-amber-500/25 px-3 text-xs font-bold text-amber-300">Desfazer unificação</button>}</div>)}</details>
       <div className="rounded-[18px] border border-zinc-800 bg-zinc-900/35 p-3">
         <label htmlFor="r299-customer-duplicate-search" className="mb-2 block text-xs font-bold text-zinc-300">Encontrar grupo por nome, telefone ou endereço</label>
@@ -205,8 +205,8 @@ export default function CustomerDuplicatesPage() {
               <label className="flex items-center gap-2 text-xs text-zinc-400"><input type="checkbox" checked={selectedGroups.includes(reviewKey)} onChange={e=>setSelectedGroups(old=>e.target.checked?[...old,reviewKey]:old.filter(k=>k!==reviewKey))}/> Selecionar</label>
             </div>
             <div className="mt-3 flex gap-2"><button type="button" onClick={()=>setReviewOpen(reviewOpen===group.key?null:group.key)} className="min-h-11 flex-1 rounded-xl bg-amber-500/10 text-xs font-black text-amber-200">{reviewOpen===group.key?'Recolher':'Comparar cadastros'}</button><button type="button" onClick={()=>void dismissGroups([reviewKey])} className="min-h-11 rounded-xl border border-zinc-700 px-3 text-xs text-zinc-300">Não são duplicados</button></div>
-            {reviewOpen===group.key&&<><p className="mt-3 text-[11px] leading-relaxed text-zinc-400">Um grupo pode ter vários destinos. Mesclagem em lote somente quando TODOS os pares possuem prova direta de mesmo nome e telefone, com sua confirmação. O cadastro principal mantém seus destinos.</p>
-            {group.members.length>2 && group.members.every(row=>row.customer.id===chosen.customer.id || Boolean(directDuplicateEvidence(group,chosen.customer.id,row.customer.id))) && <button type="button" disabled={Boolean(busy)} onClick={()=>void mergeDirectGroup(group,chosen.customer)} className="mt-3 min-h-11 w-full rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 text-xs font-black text-emerald-200 disabled:opacity-40">Consolidar {group.members.length-1} duplicados comprovados</button>}
+            {reviewOpen===group.key&&<><p className="mt-3 text-[11px] leading-relaxed text-zinc-400">Um grupo pode ter vários destinos. Mesclagem em lote somente com correspondência direta de nome e telefone informado para cada par e confirmação de identidade. O cadastro principal mantém seus destinos.</p>
+            {group.members.length>2 && group.members.every(row=>row.customer.id===chosen.customer.id || Boolean(directDuplicateEvidence(group,chosen.customer.id,row.customer.id))) && <button type="button" disabled={Boolean(busy)} onClick={()=>void mergeDirectGroup(group,chosen.customer)} className="mt-3 min-h-11 w-full rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 text-xs font-black text-emerald-200 disabled:opacity-40">Revisar {group.members.length-1} correspondências</button>}
             <div className="mt-3 space-y-2">
               {group.members.map(row=>{
                 const selected=row.customer.id===chosen.customer.id;
@@ -250,7 +250,7 @@ export default function CustomerDuplicatesPage() {
                   <div className="flex items-center gap-3 text-left">
                     <GitMerge size={17} className="shrink-0 text-amber-400" />
                     <span className="min-w-0 flex-1"><strong className="block truncate text-xs text-zinc-100">{candidate.left.name} · {candidate.right.name}</strong>
-                      <span className="mt-1 block text-[10px] text-zinc-500">{candidate.score}% de semelhança · Toque para comparar</span></span>
+                      <span className="mt-1 block text-[10px] text-zinc-500">Evidências para revisão · Toque para comparar</span></span>
                     <ChevronLeft size={16} className="shrink-0 -rotate-90 text-zinc-500 transition-transform group-open:rotate-90" />
                   </div>
                 </summary>
@@ -258,7 +258,7 @@ export default function CustomerDuplicatesPage() {
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <p className="text-[10px] font-black uppercase tracking-wider text-amber-400">
-                    {candidate.score}% de semelhança
+                    Correspondência cadastral
                   </p>
                   <p className="mt-1 text-[11px] text-zinc-600">
                     {candidate.reasons.join(' · ')}

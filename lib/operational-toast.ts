@@ -13,6 +13,40 @@ const pulse = (type: NotificationType) => {
   try { void Haptics.notification({ type }).catch(() => undefined); } catch { /* feedback tátil não pode alterar o resultado da gravação */ }
 };
 
+// Terminal acknowledgements must not remain stuck under a touch-generated hover.
+const terminalTimers=new Map<string|number,ReturnType<typeof setTimeout>>();
+function clearTerminalTimer(id:string|number){
+ const timer=terminalTimers.get(id);
+ if(timer!==undefined)clearTimeout(timer);
+ terminalTimers.delete(id);
+}
+function present(kind:string,method:typeof sonnerToast.success,message:ToastMessage,data?:ToastData){
+ const id=stableId(kind,message,data);
+ clearTerminalTimer(id);
+ if(kind==='loading')return method(message,{...data,id});
+ // Preserve complete textual feedback outside the fixed toast envelope.
+ const description=typeof data?.description==='string'?data.description:'';
+ if(feedbackOwner&&typeof message==='string'&&(message.length>42||description.length>55)){
+  const snapshot:FeedbackDetail={owner:feedbackOwner,title:message,summary:description,rows:[]};
+  rememberFeedback(snapshot);
+  if(!data?.action&&!data?.cancel)data={...data,description:undefined,action:{label:'Detalhes',onClick:()=>openFeedbackDetail(snapshot)}};
+ }
+ const actionable=Boolean(data?.action||data?.cancel);
+ const defaultMs=kind==='success'?2200:kind==='info'||kind==='message'?2800:kind==='warning'?4200:5000;
+ const requested=typeof data?.duration==='number'&&Number.isFinite(data.duration)?data.duration:defaultMs;
+ // Every terminal acknowledgement is bounded, even if a caller passes Infinity.
+ // Preserve explicit short confirmations (copy / pin) and a usable action window.
+ const duration=Math.min(actionable?12000:kind==='success'||kind==='info'||kind==='message'?4000:8000,Math.max(actionable?6500:1800,requested));
+ const result=method(message,{...data,id,duration,
+  onDismiss:(item)=>{clearTerminalTimer(id);data?.onDismiss?.(item);},
+  onAutoClose:(item)=>{clearTerminalTimer(id);data?.onAutoClose?.(item);}
+ });
+ if(Number.isFinite(duration)&&typeof window!=='undefined'){
+  const timer=setTimeout(()=>{if(terminalTimers.get(id)!==timer)return;terminalTimers.delete(id);sonnerToast.dismiss(id);},duration+150);
+  terminalTimers.set(id,timer);
+ }
+ return result;
+}
 const lastPulse=new Map<string,number>();
 const feedback = (
   kind: string,
@@ -23,14 +57,14 @@ const feedback = (
   for(const [old,at] of lastPulse)if(now-at>1800)lastPulse.delete(old);
   if(!lastPulse.has(key))pulse(type);
   lastPulse.set(key,now);
-  return method(message, { ...data, duration: kind === 'success' ? (Number.isFinite(data?.duration) ? data!.duration : 2200) : (Number.isFinite(data?.duration) ? data!.duration : 5000), id: stableId(kind, message, data) });
+  return present(kind,method,message,data);
 };
 
 const quiet = (
   kind: string,
   method: typeof sonnerToast.success,
 ) => (message: ToastMessage, data?: ToastData) =>
-  method(message, { ...data, ...(kind === 'loading' ? {} : { duration: Number.isFinite(data?.duration) ? data!.duration : 2800 }), id: stableId(kind, message, data) });
+  present(kind,method,message,data);
 
 export const toast = {
   success: feedback('success', NotificationType.Success, sonnerToast.success),
@@ -39,7 +73,7 @@ export const toast = {
   info: quiet('info', sonnerToast.info),
   message: quiet('message', sonnerToast.message),
   loading: quiet('loading', sonnerToast.loading),
-  dismiss: sonnerToast.dismiss,
+  dismiss: (id?:string|number)=>{if(id===undefined){for(const key of terminalTimers.keys())clearTerminalTimer(key);}else clearTerminalTimer(id);return sonnerToast.dismiss(id);},
 };
 
 /** A single short-lived confirmation per route, counting only server-confirmed stops. */
@@ -56,18 +90,33 @@ export function confirmRouteStopFeedback(routeId: string, stopId: string, action
     : action === 'pin' ? (count === 1 ? 'Parada fixada.' : count + ' paradas fixadas.')
     : (count === 1 ? 'Parada desfixada.' : count + ' paradas desfixadas.');
   if (!previous || previous.action !== action) pulse(NotificationType.Success);
-  sonnerToast.success(message, { id: 'dfl-stop-feedback:' + routeId, duration: 1800 });
+  present('success',sonnerToast.success,message,{id:'dfl-stop-feedback:'+routeId,duration: 1800});
 }
 
 /** Cada cópia confirmada é uma ação distinta. O toast é reaproveitado, mas o feedback tátil não é suprimido por texto repetido. */
 export function confirmClipboardFeedback(message: string) {
   pulse(NotificationType.Success);
-  sonnerToast.success(message, {id:'dfl-clipboard-feedback',duration:1800});
+  present('success',sonnerToast.success,message,{id:'dfl-clipboard-feedback',duration: 1800});
 }
 
 /** Ephemeral details only: never persist error objects, payloads or customer data. */
 export const FEEDBACK_DETAILS_EVENT='dfl:operational-feedback-details';
 export type FeedbackDetail={owner:string;title:string;summary:string;rows:readonly {label:string;detail:string}[]};
+export const FEEDBACK_HISTORY_EVENT='dfl:operational-feedback-history';
+let feedbackOwner:string|null=null;
+let recentFeedback:readonly FeedbackDetail[]=[];
+function notifyFeedbackHistory(){if(typeof window!=='undefined')window.dispatchEvent(new Event(FEEDBACK_HISTORY_EVENT));}
+export function setFeedbackOwner(owner:string|null){if(owner!==feedbackOwner){feedbackOwner=owner;recentFeedback=[];notifyFeedbackHistory();}}
+export function readFeedbackDetails(owner:string|null|undefined):readonly FeedbackDetail[]{return owner&&owner===feedbackOwner?recentFeedback:[];}
+function rememberFeedback(detail:FeedbackDetail){
+ if(!feedbackOwner||detail.owner!==feedbackOwner)return;
+ const key=JSON.stringify([detail.title,detail.summary,detail.rows]);
+ recentFeedback=[detail,...recentFeedback.filter(item=>JSON.stringify([item.title,item.summary,item.rows])!==key)].slice(0,20);
+ notifyFeedbackHistory();
+}
+export function openFeedbackDetail(detail:FeedbackDetail){
+ if(typeof window!=='undefined'&&feedbackOwner&&detail.owner===feedbackOwner)window.dispatchEvent(new CustomEvent(FEEDBACK_DETAILS_EVENT,{detail}));
+}
 export function operationalErrorExplanation(error:unknown):string{
  const code=typeof error==='object'&&error&&'code' in error&&typeof error.code==='string'?error.code.replace(/^firestore\//,''):'';
  switch(code){
@@ -83,9 +132,8 @@ export function operationalErrorExplanation(error:unknown):string{
 export function feedbackWithDetails(kind:'error'|'warning'|'success'|'info',title:string,detail:FeedbackDetail,data?:ToastData){
  const {owner,summary,rows}=detail;
  const snapshot:FeedbackDetail={owner,title:detail.title,summary,rows:rows.map(r=>({label:r.label,detail:r.detail}))};
- return toast[kind](title,{...data,action:{label:'Detalhes',onClick:()=>{
-  if(typeof window!=='undefined'&&owner)window.dispatchEvent(new CustomEvent(FEEDBACK_DETAILS_EVENT,{detail:snapshot}));
- }}});
+ rememberFeedback(snapshot);
+ return toast[kind](title,{...data,action:{label:'Detalhes',onClick:()=>openFeedbackDetail(snapshot)}});
 }
 /** Count only confirmed writes. A rejected/uncertain promise never proves the remote state. */
 export function batchCompletionFeedback(total:number,confirmed:number){

@@ -6,8 +6,9 @@ import { createPortal } from 'react-dom';
 import { AlertCircle, CalendarClock, ChevronDown, CheckCircle2, Inbox, MapPin, Plus, Route as RouteIcon, ShieldCheck, ShoppingBag, X, History, Link2, ArrowUpRight } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { dateKey, routeOperationalDateKey } from '@/lib/operational-time';
+import {currentOpenShift} from '@/lib/operation/shift-context';
 import { siteInboxProjection, type SiteInboxState } from '@/lib/operation/siteInboxPolicy';
-import { searchSiteInboxRows, openRouteWorkload, siteAllocationPreflight } from '@/lib/operation/site-inbox-triage';
+import { searchSiteInboxRows, openRouteWorkload, siteAllocationPreflight,siteOperationalBaseline,siteOperationalChanges,type SiteOperationalFields } from '@/lib/operation/site-inbox-triage';
 import { acknowledgeSiteOrders } from '@/lib/site-order-inbox';
 import { toast } from '@/lib/operational-toast';
 import { OPERATION_FIRST_BATCH, nextProgressiveCount } from '@/lib/operation/progressiveWindow';
@@ -15,6 +16,9 @@ import { siteHistoryRows, siteHistoryLabel, siteHistoryDetail, siteHistoryKind, 
 import { siteManualReviewCandidates, siteManualArchiveReason } from '@/lib/operation/site-manual-review-r280';
 import { siteOrderDisplayReference } from '@/lib/operation/site-order-presentation';
 import { siteReviewHints, sitePreparationReminder } from '@/lib/operation/site-review-hints';
+import {FilterSheet} from '@/components/ui/FilterSheet';
+import {DeliveryOriginBadge} from '@/components/deliveries/DeliveryOriginBadge';
+import {isRouteDepartureReady} from '@/lib/operation/route-departure-readiness';
 import { SiteFutureRoutePlanner } from '@/components/store/SiteFutureRoutePlanner';
 import type { Delivery } from '@/types';
 
@@ -119,7 +123,8 @@ export function SiteInboxPanel({focusedId,openHistoryOnLoad=false}:{focusedId?:s
   const [reviewAddress,setReviewAddress]=useState('');
   const [reviewPhone,setReviewPhone]=useState('');
   const [reviewObservation,setReviewObservation]=useState('');
-  const [reviewPayment,setReviewPayment]=useState<Delivery['payment_method']>('dinheiro');
+  const [reviewPayment,setReviewPayment]=useState<Delivery['payment_method']|undefined>(undefined);
+  const baseline=useRef<{id:string;fields:SiteOperationalFields;revision:string|null}|null>(null);
   const lock=useRef(false);
   // R165_SITE_ARCHIVE: confirmação explícita; arquivamento não equivale a cancelamento comercial.
   const [archiveId,setArchiveId]=useState<string|null>(null);
@@ -156,7 +161,8 @@ export function SiteInboxPanel({focusedId,openHistoryOnLoad=false}:{focusedId?:s
     finally{archiveLock.current=false;setArchiveBusy(false);}
   };
 
-  const today=dateKey(new Date());
+  const shiftSettings=useAppStore(s=>s.storeSettings);
+  const today=currentOpenShift(shiftSettings,new Date())?.date||dateKey(new Date());
   const availableRoutes=useMemo(()=>routes.filter(route =>
     route.status==='aberta' && !route.started_at && !route.end_time && routeOperationalDateKey(route)===today),[routes,today]);
   const activeMotoboys=useMemo(()=>motoboys.filter(item=>item.active),[motoboys]);
@@ -175,7 +181,7 @@ export function SiteInboxPanel({focusedId,openHistoryOnLoad=false}:{focusedId?:s
     const focusedRow=projection.rows.find(row=>row.delivery.id===focusedId||row.delivery.external_order_id===focusedId);
     if (focusedRow) {
       focusedOnce.current=focusedId;
-      setSearch('');setFilter('all');setEditing(focusedRow.delivery.id);
+      setSearch('');setFilter('all');if(focusedRow.state==='pronto'&&!focusedRow.duplicate)begin(focusedRow.delivery);
     }
   },[focusedId,projection.rows]);
   // Revalidacoes de horario nao disparam escritas locais repetidas para os mesmos IDs.
@@ -185,19 +191,23 @@ export function SiteInboxPanel({focusedId,openHistoryOnLoad=false}:{focusedId?:s
     if (acknowledgmentKey) acknowledgeSiteOrders(projection.rows.map(row=>row.delivery.id));
   },[acknowledgmentKey]);
   const begin=(delivery:Delivery)=>{
-    setEditing(current=>current===delivery.id?null:delivery.id);
+    if(lock.current)return;
+    setEditing(delivery.id);
+    baseline.current={id:delivery.id,fields:siteOperationalBaseline(delivery),revision:delivery.updated_at||null};
     setSelection(delivery.planned_route_id?.trim() || '');setNewMode(false);setRouteName('');setMotoboyId('');
     setReviewOpen(false);setSaveError('');
     setReviewAddress(delivery.address_string || '');setReviewPhone(delivery.phone || '');
-    setReviewObservation(delivery.observation || '');setReviewPayment(delivery.payment_method || 'dinheiro');
+    setReviewObservation(delivery.observation || '');setReviewPayment(delivery.payment_method);
   };
+  const cancelAllocation=()=>{if(lock.current)return;setEditing(null);baseline.current=null;setReviewOpen(false);setSaveError('');};
   const submit=async(delivery:Delivery)=>{
     if(lock.current)return;
+    if(baseline.current?.id!==delivery.id){setSaveError('Reabra a revisão do pedido.');return;}
     const issue=siteAllocationPreflight({
       row:projection.rows.find(row=>row.delivery.id===delivery.id),
       selectedRouteId:selection,existingRouteIds:availableRouteIds,
       newMode,routeName,motoboyId,activeMotoboyIds,
-      address:reviewOpen?reviewAddress:(delivery.address_string || ''),
+      address:reviewAddress,
     });
     if(issue){setSaveError(issue);toast.warning(issue);return;}
     const reservedRoute = delivery.planned_route_id?.trim();
@@ -207,13 +217,12 @@ export function SiteInboxPanel({focusedId,openHistoryOnLoad=false}:{focusedId?:s
     }
     lock.current=true;setSaving(true);setSaveError('');
     try{
-      const operational = reviewOpen ? {address_string:reviewAddress,phone:reviewPhone,observation:reviewObservation,payment_method:reviewPayment} : undefined;
-      const routeId=await allocate(delivery.id,newMode?{newRoute:{name:routeName.trim(),motoboyId},operational}:{routeId:selection,operational,...(reservedRoute?{expectedPlannedRouteId:reservedRoute}:{})});
-      toast.success('Pedido vinculado à rota.',{description:'A saída para entrega só acontece ao iniciar a rota.'});
-      setEditing(null);
-      // R175: permanecer na Caixa para processar outros pedidos; a rota segue acessível pelo feedback.
+      const operational = siteOperationalChanges(baseline.current.fields,{address_string:reviewAddress,phone:reviewPhone,observation:reviewObservation,payment_method:reviewPayment});
+      const expectedUpdatedAt=baseline.current.revision;
+      const routeId=await allocate(delivery.id,newMode?{newRoute:{name:routeName.trim(),motoboyId},operational,expectedUpdatedAt}:{routeId:selection,operational,expectedUpdatedAt,...(reservedRoute?{expectedPlannedRouteId:reservedRoute}:{})});
+      setEditing(null);baseline.current=null;
       const remaining=siteInboxProjection(useAppStore.getState().deliveries).rows.length;
-      toast.info(remaining>0?`${remaining} pedido(s) ainda na Caixa.`:'Caixa organizada.',{description:'Abra a rota quando terminar a triagem.'});
+      toast.success('Pedido vinculado à rota.',{description:remaining>0?remaining+' pedido(s) ainda na Caixa.':'Caixa organizada.',action:{label:'Ver rota',onClick:()=>router.push('/rotas/details?id='+encodeURIComponent(routeId))}});
     }catch(error){
       const message=error instanceof Error?error.message:'Não foi possível vincular o pedido.';
       setSaveError(message);
@@ -310,11 +319,15 @@ export function SiteInboxPanel({focusedId,openHistoryOnLoad=false}:{focusedId?:s
       const requiresManualReview=!duplicate&&possibleManual.length>0&&!independentOrders.includes(delivery.id);
       const reviewHints=siteReviewHints(delivery);
       const scheduleNotice=sitePreparationReminder(delivery,clock,sitePreparationLeadMinutes);
-      return <article key={delivery.id} className={`scroll-mt-28 rounded-[20px] border p-3.5 ${tones[state]}`}>
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0 flex-1"><p className="text-[10px] font-black uppercase tracking-wide">{duplicate?'Possível pedido duplicado · revisar origem':captions[state]}</p><h3 className="mt-1 truncate text-sm font-black text-zinc-100">{delivery.customer_name||'Cliente do Site'}</h3><p className="mt-0.5 text-[11px] font-semibold text-sky-300">{siteOrderDisplayReference(delivery)}</p><details className="mt-1 text-[10px] text-zinc-400"><summary className="w-fit cursor-pointer font-semibold text-sky-300">Detalhes técnicos do Site</summary><p className="mt-1">Site · #{siteHistoryCompactId(delivery)}</p></details><details className="mt-1 text-[10px] text-zinc-400"><summary className="w-fit cursor-pointer font-semibold text-sky-300">Mostrar ID completo</summary><code className="mt-1 block break-all select-text font-mono text-zinc-300">{delivery.external_order_id||delivery.order_id||delivery.id}</code></details></div>
-          <span className="shrink-0 text-sm font-black text-zinc-100">{amount(Number(delivery.customer_charge??delivery.value))}</span>
-        </div>
+      return <article key={delivery.id} className="relative scroll-mt-28 overflow-hidden rounded-[20px] border border-zinc-800 bg-zinc-900/55 p-3.5 pl-4 before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-sky-400">
+        <button type="button" aria-label={'Abrir pedido '+siteOrderDisplayReference(delivery)} onClick={()=>router.push('/entregas/details?id='+encodeURIComponent(delivery.id))} className="block w-full text-left">
+          <div className="flex items-start gap-2.5"><DeliveryOriginBadge channel="site"/><div className="min-w-0 flex-1"><p className="text-[10px] font-semibold text-sky-300">{siteOrderDisplayReference(delivery)}</p><p className="mt-0.5 text-[10px] text-zinc-400">Referência operacional · {siteHistoryCompactId(delivery)}</p><h3 className="mt-1 break-words text-sm font-black text-zinc-100">{delivery.customer_name||'Cliente do Site'}</h3><p className={'mt-1 text-[10px] font-bold '+(state==='pronto'?'text-emerald-300':'text-amber-200')}>{duplicate?'Possível pedido duplicado':captions[state]}</p></div><div className="shrink-0 text-right"><p className="text-sm font-black text-zinc-100">{Number.isFinite(delivery.customer_charge??delivery.value)?amount(Number(delivery.customer_charge??delivery.value)):'Valor a conferir'}</p><p className={'mt-1 text-[10px] '+(delivery.is_paid===true?'text-emerald-300':'text-zinc-400')}>{delivery.is_paid===true?'Pago':delivery.is_paid===false?'Não confirmado como pago':'Pagamento a conferir'}</p></div></div>
+          <p className="mt-3 flex items-start gap-2 break-words text-xs text-zinc-300"><MapPin size={15} className="mt-0.5 shrink-0 text-zinc-400"/>{delivery.address_string||'Endereço não informado'}</p>
+          <p className="mt-1 pl-6 text-[10px] text-zinc-500">Entrega própria</p>
+          {delivery.observation&&<p className="mt-2 whitespace-pre-wrap break-words rounded-xl bg-zinc-950/60 p-2.5 text-xs text-amber-100">{delivery.observation}</p>}
+          {delivery.drinks&&<p className="mt-2 break-words text-xs text-sky-200">Bebidas · {delivery.drinks}</p>}
+          {delivery.change_for&&<p className="mt-2 text-xs text-amber-200">Troco para {amount(delivery.change_for)}</p>}
+        </button>
         {duplicate&&<p className="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-[11px] text-amber-200">Foram encontrados registros com o mesmo ID externo. Confira e concilie os pedidos antes de alocar uma rota.</p>}
         {requiresManualReview&&<div className="mt-2 space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/[.07] p-3">
           <p className="text-[11px] font-bold text-amber-200">Possível lançamento manual encontrado</p>
@@ -322,15 +335,15 @@ export function SiteInboxPanel({focusedId,openHistoryOnLoad=false}:{focusedId?:s
           <button type="button" onClick={()=>requestArchive(delivery,'manual')} className="flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-amber-500/30 bg-zinc-950/45 text-[11px] font-bold text-amber-200"><Link2 size={14}/> Já cadastrei este pedido</button>
           <button type="button" onClick={()=>setIndependentOrders(items=>items.includes(delivery.id)?items:[...items,delivery.id])} className="min-h-10 w-full rounded-xl border border-zinc-700 text-[11px] font-bold text-zinc-300">Conferi: é outro pedido · liberar rota</button>
         </div>}
-        <p className="mt-2 flex items-start gap-1 text-[11px] text-zinc-400"><MapPin size={13} className="mt-0.5 shrink-0"/>{delivery.address_string||'Endereço não informado'}</p>
         {delivery.is_urgent === true && <p className="mt-1 inline-flex rounded-lg border border-amber-500/25 bg-amber-500/10 px-2 py-1 text-[10px] font-black text-amber-200">Urgente · priorizado na triagem, sujeito à aprovação comercial</p>}
         {delivery.scheduled_for&&<p className="mt-1 flex items-center gap-1 text-[10px] text-sky-300"><CalendarClock size={13}/> Agendado: {delivery.scheduled_label||new Date(delivery.scheduled_for).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'})}</p>}
         {scheduleNotice&&<div role="status" className="mt-2 rounded-xl border border-sky-500/25 bg-sky-500/[.065] px-3 py-2 text-[11px] font-bold text-sky-200"><CalendarClock size={13} className="mr-1 inline"/>{scheduleNotice.label}. Sem liberação automática.</div>}
         {delivery.planned_route_id?.trim() && <p role="status" className="mt-2 rounded-xl border border-sky-500/20 bg-sky-500/[.06] px-3 py-2 text-[10px] font-bold text-sky-200">Planejamento registrado: {routes.find(route=>route.id===delivery.planned_route_id)?.name||'rota indisponível'}. A reserva não despacha o pedido nem altera o preparo. Quando liberado, confirme a alocação na rota reservada.</p>}
+        <details className="mt-2 rounded-xl border border-zinc-800 p-2 text-[11px] text-zinc-400"><summary className="min-h-8 cursor-pointer">Identificação do pedido</summary><p className="break-all select-text">{delivery.external_order_id||delivery.order_id||delivery.id}</p></details>
         {reviewHints.length>0&&<details className="mt-2 rounded-xl border border-amber-500/20 bg-amber-500/[.045] px-3 py-2 text-xs text-amber-200"><summary className="cursor-pointer font-bold">Conferir dados · {reviewHints.length} ponto{reviewHints.length===1?'':'s'}</summary><ul className="mt-2 space-y-1 text-[11px] font-normal leading-relaxed text-amber-100/80">{reviewHints.map(hint=><li key={hint.key}>• {hint.label}</li>)}</ul><p className="mt-2 text-[10px] text-zinc-400">Sugestão de revisão humana, não é acusação nem bloqueio automático.</p></details>}
         {Boolean(delivery.site_order_timeline?.length)&&<details className="mt-2 rounded-xl border border-zinc-800 bg-zinc-950/25 px-3 py-2"><summary className="cursor-pointer text-[10px] font-bold text-zinc-400">Histórico do status do Site · {delivery.site_order_timeline?.length} evento(s)</summary><div className="mt-2 space-y-1">{(delivery.site_order_timeline||[]).slice(-8).map(event=><p key={event.event_id} className="text-[10px] text-zinc-500">{event.status} · {(Number.isFinite(Date.parse(event.occurred_at)) ? new Date(event.occurred_at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}) : 'Sem data confiável')}</p>)}</div></details>}
-        <p className="mt-2 text-[10px] leading-relaxed text-zinc-400" role="status"><span className="font-bold text-zinc-200">{step.title}.</span> {step.hint}</p>
-        {state==='pronto'?<button type="button" disabled={requiresManualReview} onClick={()=>begin(delivery)} aria-expanded={expanded} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-xs font-black text-emerald-200 disabled:opacity-35"><RouteIcon size={16}/>{expanded?'Fechar escolha de rota':'Escolher rota'}<ChevronDown size={15}/></button>:
+        {state!=='pronto'&&<p className="mt-2 text-[10px] leading-relaxed text-zinc-400" role="status">{step.hint}</p>}
+        {state==='pronto'?<button type="button" disabled={requiresManualReview} onClick={()=>begin(delivery)} aria-expanded={expanded} className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-sky-500/30 bg-sky-500/10 text-xs font-black text-sky-200 disabled:opacity-35"><RouteIcon size={16}/>Vincular rota<ChevronDown size={15}/></button>:
         <button type="button" onClick={()=>router.push('/loja?site=pending')} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900/50 text-xs font-bold text-zinc-200"><ShoppingBag size={15}/>{step.action}</button>}
         {!duplicate && !delivery.route_id?.trim() && !delivery.completed && !delivery.operational_dismissed_at && <details className="group mt-2 rounded-xl border border-zinc-800/70 bg-zinc-950/30 p-2"><summary className="min-h-10 cursor-pointer px-2 py-2 text-[11px] font-semibold text-zinc-400">Outras ações · conciliar ou arquivar</summary>
         {!duplicate && !requiresManualReview && manualRows.length>0 && !delivery.route_id?.trim() && !delivery.completed && !delivery.operational_dismissed_at && <button type="button" onClick={()=>requestArchive(delivery,'manual')} className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-amber-500/25 bg-amber-500/[.05] px-3 text-[11px] font-bold text-amber-200"><Link2 size={14}/> Já cadastrei manualmente · conciliar</button>}
@@ -338,25 +351,25 @@ export function SiteInboxPanel({focusedId,openHistoryOnLoad=false}:{focusedId?:s
           Arquivar da operação · preservar histórico
         </button>}
         </details>}
-        {expanded&&state==='pronto'&&<div className="mt-3 space-y-3 rounded-2xl border border-zinc-700/60 bg-zinc-950/75 p-3">
+        {expanded&&state==='pronto'&&<FilterSheet title="Vincular rota" onClose={cancelAllocation} closeLabel="Cancelar vinculação" headerIcon={<RouteIcon size={20}/>}>
           <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/[.045] px-3 py-2.5 text-[11px] leading-relaxed text-zinc-300">
-            <span className="font-bold text-emerald-200">Pedido conferido?</span> Escolha uma rota ainda não iniciada. A confirmação é transacional e não avisa saída ao cliente.
+            <strong className="block break-words text-zinc-100">{delivery.customer_name||'Cliente do Site'} · {siteOrderDisplayReference(delivery)}</strong><p className="mt-1 break-words text-zinc-400">{reviewAddress||'Endereço a conferir'}</p><p className="mt-1">A vinculação não inicia a rota.</p>
           </div>
-          <button type="button" aria-expanded={reviewOpen} onClick={()=>setReviewOpen(v=>!v)} className="w-full rounded-xl border border-sky-500/25 bg-sky-500/[.06] px-3 py-3 text-left text-xs font-bold text-sky-200">{reviewOpen?'Fechar revisão':'Revisar pedido · endereço, contato e cobrança'}</button>
+          <button type="button" aria-expanded={reviewOpen} onClick={()=>setReviewOpen(v=>!v)} className="w-full rounded-xl border border-sky-500/25 bg-sky-500/[.06] px-3 py-3 text-left text-xs font-bold text-sky-200">{reviewOpen?'Recolher revisão':'Revisar pedido · endereço, contato e cobrança'}</button>
           {reviewOpen&&<div className="grid gap-2 rounded-xl border border-zinc-800 bg-zinc-900/40 p-3">
             <p className="text-[10px] leading-relaxed text-zinc-400">Dados operacionais desta entrega. Valores e status comerciais permanecem sob autoridade do Site.</p>
             <label className="text-[11px] font-bold text-zinc-300">Endereço<input value={reviewAddress} onChange={event=>setReviewAddress(event.target.value)} className="mt-1 h-11 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 text-xs"/></label>
             <label className="text-[11px] font-bold text-zinc-300">Telefone / WhatsApp<input value={reviewPhone} onChange={event=>setReviewPhone(event.target.value)} className="mt-1 h-11 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 text-xs"/></label>
             <label className="text-[11px] font-bold text-zinc-300">Observação<input value={reviewObservation} onChange={event=>setReviewObservation(event.target.value)} className="mt-1 h-11 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 text-xs"/></label>
-            <p className="text-[11px] font-bold text-zinc-300">Cobrança operacional</p>
+            <p className="text-[11px] font-bold text-zinc-300">Cobrança operacional · {reviewPayment?'forma registrada':'forma não informada'}</p>
             <div className="grid grid-cols-3 gap-2">{([['dinheiro','Dinheiro'],['pix','Pix'],['cartao','Cartão']] as const).map(([method,label])=><button key={method} type="button" onClick={()=>setReviewPayment(method)} className={`min-h-11 rounded-xl border text-[11px] font-bold ${reviewPayment===method?'border-emerald-400/50 bg-emerald-500/10 text-emerald-200':'border-zinc-700 text-zinc-400'}`}>{label}</button>)}</div>
           </div>}
           <div className="flex gap-2"><button type="button" aria-pressed={!newMode} onClick={()=>setNewMode(false)} className={`min-h-10 flex-1 rounded-xl border text-[11px] font-bold ${!newMode?'border-emerald-500/40 bg-emerald-500/10':'border-zinc-800 text-zinc-400'}`}>Rota existente</button><button type="button" aria-pressed={newMode} onClick={()=>setNewMode(true)} className={`min-h-10 flex-1 rounded-xl border text-[11px] font-bold ${newMode?'border-emerald-500/40 bg-emerald-500/10':'border-zinc-800 text-zinc-400'}`}><Plus size={13} className="inline"/> Nova rota</button></div>
-          {!newMode?<div className="max-h-48 space-y-1.5 overflow-y-auto">{availableRoutes.length?availableRoutes.map(route=><button type="button" key={route.id} onClick={()=>setSelection(route.id)} aria-pressed={selection===route.id} className={`flex min-h-11 w-full items-center gap-2 rounded-xl border px-3 text-left text-xs ${selection===route.id?'border-emerald-400 bg-emerald-400/10 text-emerald-200':'border-zinc-800 bg-zinc-900/60 text-zinc-300'}`}><RouteIcon size={14}/><span className="min-w-0 flex-1 truncate">{route.name} · {route.motoboy_name} · {routeLoads.get(route.id)||0} pendente{(routeLoads.get(route.id)||0)===1?'':'s'}</span>{selection===route.id&&<CheckCircle2 size={14}/>}</button>):<p className="rounded-xl bg-zinc-900 p-3 text-[11px] text-zinc-400">Nenhuma rota aberta de hoje sem saída. Use Nova rota.</p>}</div>:<div className="space-y-2"><label className="block text-[11px] font-semibold text-zinc-300">Nome da rota<input value={routeName} onChange={event=>setRouteName(event.target.value)} placeholder="Ex.: Centro 2" maxLength={80} className="mt-1 h-11 w-full rounded-xl border border-zinc-700 bg-zinc-900 px-3 text-sm outline-none focus:border-emerald-500"/></label><p className="text-[11px] font-semibold text-zinc-300">Motoboy responsável</p><div className="grid grid-cols-2 gap-1.5">{activeMotoboys.map(motoboy=><button type="button" key={motoboy.id} onClick={()=>setMotoboyId(motoboy.id)} aria-pressed={motoboyId===motoboy.id} className={`min-h-11 rounded-xl border px-2 text-[11px] font-bold ${motoboyId===motoboy.id?'border-emerald-500/40 bg-emerald-500/10':'border-zinc-800 text-zinc-400'}`}>{motoboy.name}</button>)}</div>{!activeMotoboys.length&&<p className="text-[10px] text-amber-300">Cadastre um motoboy ativo antes de criar uma rota.</p>}</div>}
+          {!newMode?<div className="max-h-48 space-y-1.5 overflow-y-auto">{availableRoutes.length?availableRoutes.map(route=><button type="button" key={route.id} onClick={()=>setSelection(route.id)} aria-pressed={selection===route.id} className={`flex min-h-11 w-full items-center gap-2 rounded-xl border px-3 text-left text-xs ${selection===route.id?'border-emerald-400 bg-emerald-400/10 text-emerald-200':'border-zinc-800 bg-zinc-900/60 text-zinc-300'}`}><RouteIcon size={14}/><span className="min-w-0 flex-1 break-words py-2"><strong className="block">{route.name} · {route.motoboy_name}</strong><small className="block text-zinc-400">{routeLoads.get(route.id)||0} pendente(s) · {isRouteDepartureReady(route,deliveries)?'Conferida':'Em montagem'}{delivery.planned_route_id===route.id?' · Reserva registrada':''}</small></span>{selection===route.id&&<CheckCircle2 size={14}/>}</button>):<p className="rounded-xl bg-zinc-900 p-3 text-[11px] text-zinc-400">Nenhuma rota aberta de hoje sem saída. Use Nova rota.</p>}</div>:<div className="space-y-2"><label className="block text-[11px] font-semibold text-zinc-300">Nome da rota<input value={routeName} onChange={event=>setRouteName(event.target.value)} placeholder="Ex.: Centro 2" maxLength={80} className="mt-1 h-11 w-full rounded-xl border border-zinc-700 bg-zinc-900 px-3 text-sm outline-none focus:border-emerald-500"/></label><p className="text-[11px] font-semibold text-zinc-300">Motoboy responsável</p><div className="grid grid-cols-2 gap-1.5">{activeMotoboys.map(motoboy=><button type="button" key={motoboy.id} onClick={()=>setMotoboyId(motoboy.id)} aria-pressed={motoboyId===motoboy.id} className={`min-h-11 rounded-xl border px-2 text-[11px] font-bold ${motoboyId===motoboy.id?'border-emerald-500/40 bg-emerald-500/10':'border-zinc-800 text-zinc-400'}`}>{motoboy.name}</button>)}</div>{!activeMotoboys.length&&<p className="text-[10px] text-amber-300">Cadastre um motoboy ativo antes de criar uma rota.</p>}</div>}
           {saveError&&<p role="alert" className="rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-[11px] font-semibold text-amber-200">{saveError}</p>}
           <p className="flex items-start gap-2 text-[10px] leading-relaxed text-zinc-400"><ShieldCheck size={15} className="shrink-0 text-emerald-400"/>O Firestore revalida o pedido e a rota antes de salvar. Nenhuma mensagem de saída será enviada apenas pela alocação.</p>
-          <button type="button" disabled={saving||Boolean(siteAllocationPreflight({row:{state,duplicate},selectedRouteId:selection,existingRouteIds:availableRouteIds,newMode,routeName,motoboyId,activeMotoboyIds,address:reviewOpen?reviewAddress:(delivery.address_string||'')}))} onClick={()=>void submit(delivery)} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-xs font-black text-white disabled:opacity-40">{saving?'Salvando...':'Confirmar vínculo à rota'}<CheckCircle2 size={15}/></button>
-        </div>}
+          <button type="button" disabled={saving||Boolean(siteAllocationPreflight({row:{state,duplicate},selectedRouteId:selection,existingRouteIds:availableRouteIds,newMode,routeName,motoboyId,activeMotoboyIds,address:reviewAddress}))} onClick={()=>void submit(delivery)} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-xs font-black text-white disabled:opacity-40">{saving?'Salvando...':'Confirmar vínculo à rota'}<CheckCircle2 size={15}/></button>
+        </FilterSheet>}
       </article>;
     })}
     {displayed.length>shown.length&&<button type="button" onClick={()=>setLimit(v=>nextProgressiveCount(displayed.length,v))} className="min-h-11 w-full rounded-xl border border-zinc-700 bg-zinc-900/50 text-xs font-bold text-zinc-300">Mostrar mais · {shown.length} de {displayed.length}</button>}

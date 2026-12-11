@@ -11,7 +11,7 @@ const load = (filename, mocks={}) => {
 };
 const search=load('lib/stock-search.ts');
 const suppliers=load('lib/stock-supplier-insights.ts',{'@/lib/stock-search':search});
-const shopping=load('lib/stock-shopping-session-state.ts');
+const shopping=load('lib/stock-shopping-session-state.ts',{'@/lib/money-input':load('lib/money-input.ts')});
 const supply=(id,date,status,name,items,supplierId)=>({id,occurred_at:date,status,items,supplier:name,supplier_id:supplierId});
 const item=(product='ovo',quantity=10,presentation='cartela',price=12)=>({id:'a',name:'Ovo',stock_product_id:product,presentation_id:presentation,purchase_unit:'cx',unit:'un',purchase_quantity:quantity,conversion_quantity:30,quantity:quantity*30,purchase_unit_price:price,total_price:price*quantity});
 const history=[
@@ -39,7 +39,7 @@ assert.equal(v2.checked.b,true,'outros itens continuam conferidos');
 assert.equal(v2.prices.a,'R$ 18,00','preço digitado permanece quando quantidade muda');
 assert.equal(Object.keys(shopping.reconcileShoppingDraft([sauce],v1,{}).checked).length,1,'item removido não ressuscita');
 assert.equal(shopping.reconcileShoppingDraft([eggs],{checked:{a:true},prices:{a:'x'.repeat(100)}},{a:'R$ 20,00'}).prices.a,'R$ 20,00','preço externo longo rejeitado');
-assert.equal(shopping.reconcileShoppingDraft([eggs],{checked:{a:true},prices:{}},{a:'R$ 20,00'}).checked.a,true,'rascunho legado recuperável');
+assert.equal(shopping.reconcileShoppingDraft([eggs],{checked:{a:true},prices:{}},{a:'R$ 20,00'}).checked.a,false,'rascunho legado sem assinatura exige reconferência');
 console.log('R11 conferência: 8 contratos de revisão, rascunho, preço e migração');
 assert.equal(search.rankStockProducts([{id:'1',name:'Tomate Italiano',category:'Hortifruti'}],'tomte')[0].id,'1');
 assert.equal(search.stockSearchScore({name:'x'.repeat(2000),category:'Teste'},'compra'),0);
@@ -49,7 +49,7 @@ const session=read('components/stock-supplies/ShoppingSession.tsx');
 const pricing=read('lib/stock-shopping.ts');
 assert(form.includes('supplierPurchaseInsights(historicalSupplies')&&form.includes('recommendationsById.get(product.id)'),'índice compartilhado evita trabalho N×M');
 assert(session.includes('pagehide')&&session.includes('setTimeout(persist, 250)'),'rascunho protegido em navegação e IO moderado');
-assert(session.includes('finishInFlight.current = true')&&session.includes('await onFinish(items);'),'autoridade transacional e idempotência preservadas');
+assert(session.includes('finishInFlight.current = true')&&session.includes('await onFinish(items,supply.updated_at??null);'),'autoridade transacional e idempotência preservadas');
 assert(session.includes('if (completedSessionRef.current === supply.id) return;'),'finalização não ressuscita o rascunho em atualização do pedido');
 assert(pricing.includes('rows.slice(0,40)')&&pricing.includes('values.reduce('),'sinal de preço bounded, sem spread gigante');
 console.log('R11 integração: 5 contratos de performance, integridade e preço');

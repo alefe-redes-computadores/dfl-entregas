@@ -9,7 +9,7 @@ export type ReportDelivery = Delivery & {
   route: Route | null;
   customer: Customer | null;
   neighborhood: string | null;
-  originLabel: 'iFood' | '99Food' | 'Keeta' | 'Site' | 'Loja' | 'Origem não registrada';
+  originLabel: 'iFood' | '99Food' | 'Keeta' | 'Site' | 'Loja' | 'WhatsApp' | 'Origem não registrada';
   paymentLabel: string;
 };
 

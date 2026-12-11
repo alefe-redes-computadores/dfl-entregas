@@ -37,14 +37,18 @@ export function StockProductPicker({
   draftIncoming = {},
   preferredProductIds = [],
   supplierLabel,
+  initialQuery,
+  initialUnit,
 }: {
   products: StockProduct[];
   value?: string;
-  onChange: (value: string) => void;
+  onChange: (value: string) => void | boolean;
   invalid?: boolean;
   draftIncoming?: Record<string, number>;
   preferredProductIds?: string[];
   supplierLabel?: string;
+  initialQuery?:string;
+  initialUnit?:StockSupplyUnit;
 }) {
   const addStockProduct = useAppStore(
     (state) => state.addStockProduct,
@@ -251,7 +255,7 @@ export function StockProductPicker({
       };
 
       await addStockProduct(product);
-      onChange(product.id);
+      const linked=onChange(product.id)!==false;
 
       setOpen(false);
       setCreating(false);
@@ -259,7 +263,7 @@ export function StockProductPicker({
       setName('');
 
       toast.success(
-        'Produto cadastrado e vinculado à compra.',
+        linked?'Produto cadastrado e vinculado à compra.':'Produto cadastrado. Revise a unidade para vincular à compra.',
       );
     } catch (error) {
       toast.error(
@@ -280,6 +284,8 @@ export function StockProductPicker({
         onClick={() => {
           setShowOtherProducts(false);
           setVisibleLimit(30);
+          if(initialQuery)setQuery(initialQuery);
+          if(initialUnit)setUnit(initialUnit);
           setOpen(true);
         }}
         data-invalid={invalid ? 'true' : undefined}

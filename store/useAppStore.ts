@@ -1,12 +1,16 @@
-import {findStrongCustomer,activeCustomer} from '@/lib/customer-identity-360';
+import {transitionShift,normalizeShiftRoster,currentOpenShift,shiftForNewRecord,assertSameOpenShift,type ShiftReceipt,type ShiftRosterChange} from '@/lib/operation/shift-context';
+import {findStrongCustomer,activeCustomer,assertActiveCustomerRecord,assertActiveCustomerLinks} from '@/lib/customer-identity-360';
+import {assertBeverageCatalogLinks} from '@/lib/operation/beverage-normalization';
 import {customerIdentityRequest} from '@/lib/integration/client/customerIdentity';
 import { futureRoutePlan } from '@/lib/operation/future-route-planning';
 import { create } from 'zustand';
 import { isFutureScheduledDelivery } from "@/lib/scheduled-delivery";
 import { toast } from '@/lib/operational-toast';
 import { persist } from 'zustand/middleware';
-import { collection, doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, writeBatch, deleteField, runTransaction, query, where } from 'firebase/firestore';
+import { collection, doc, setDoc, getDoc, getDocs, getDocsFromServer, updateDoc, deleteDoc, writeBatch, deleteField, runTransaction, query, where } from 'firebase/firestore';
 import { assertEntityRevision, guardedEntityUpdate, nextEntityRevision } from '@/lib/store/guardedEntityUpdate';
+import {samePurchaseCreationIntent,PurchaseAttemptConflict} from '@/lib/operation/purchase-draft-authority';
+import {assertReceiptDocumentConsistent} from '@/lib/operation/purchase-receipt';
 import { createSerializedWriteQueue } from '@/lib/store/serializedWriteQueue';
 import { queueDeliveryDocuments } from '@/lib/store/atomicDeliveryWriteQueue';
 import { recordActionLatency } from '@/lib/operation/action-latency';
@@ -38,12 +42,13 @@ import { isDeliveryFulfillment } from '@/lib/delivery-mode';
 import {
   dateKey,
   deliveryDate,
+  deliveryOperationalDateKey,
   isSyntheticOperationalRoute,
   routeDate,
   routeOperationalDateKey,
   routeStartedAt,
 } from '@/lib/operational-time';
-import { isClosedSettlement, settlementDocumentId } from '@/lib/motoboy-settlement-authority';
+import { isClosedSettlement, settlementDocumentId, assertCompleteSettlementAdjustments, samePendingAdjustmentIntent, assertExplicitSettlementDisposition, assertSettlementQuotaSnapshot } from '@/lib/motoboy-settlement-authority';
 import { assertTemporaryCustomerBinding } from '@/lib/operation/temporary-customer-identity';
 import { assertAuthorizedReturnPayment, redeliveryAdjustmentDocumentId } from '@/lib/motoboy-redelivery-authorization';
 import { reconcileIfoodConfirmation } from '@/lib/ifood-confirmation-authority';
@@ -84,12 +89,13 @@ import {
   stockExitExceeds,
 } from '@/lib/stock-precision';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
-import { isRouteDepartureReady, routeDepartureSignature, routeDepartureActiveDeliveries } from '@/lib/operation/route-departure-readiness';
+import { isRouteDepartureReady, routeDepartureSignature, routeDepartureActiveDeliveries,assertAssociationStartState,routeMembershipPatch } from '@/lib/operation/route-departure-readiness';
 import { assertSiteRouteAllocation, siteInboxProjection } from '@/lib/operation/siteInboxPolicy';
 import { activeRouteDeliveries, canAutoCloseRoute } from '@/lib/route-closure-eligibility';
 import { groupStockSupplyItems, planStockSupplyLedger } from '@/lib/stock-supply-ledger';
+import {validCountReason} from '@/lib/operation/stockCountDraft';
 import { planStockMovement, planStockCount, type StockCountInput } from '@/lib/stock-mutation-plan';
-import { assertFreightIncluded,assertPostedFreightUnchanged,freightPostingId,planPurchaseFreight,planLinkedUberCorrection,structuredFreight } from '@/lib/operation/stock-freight';
+import { assertFreightIncluded,assertPostedFreightUnchanged,freightPostingId,planPurchaseFreight,planLinkedUberCorrection,structuredFreight,allowsZeroCollectionFee } from '@/lib/operation/stock-freight';
 
 type FreightPendingIndex=Record<string,string[]>;
 const freightPendingIndex=(value:unknown):FreightPendingIndex=>{
@@ -109,20 +115,26 @@ function releaseFreightReservation(index:FreightPendingIndex,date:string,id:stri
 }
 
 async function commitPurchaseFreight(next:StockSupply,previous:StockSupply|undefined,actor?:{uid?:string;name?:string}){
+  if(!actor?.uid||!syncOwnerStillCurrent(actor.uid,useAppStore.getState().user?.uid))throw Error('A conta mudou. Reabra a compra.');
   const now=next.updated_at;
+  let historicalClosed=false;
   if(next.freight_kind==='motoboy'&&!previous?.freight_posted_at){
     const sourceId=`motoboy:${next.freight_motoboy_id}:${dateKey(next.occurred_at)}`;
     const historical=await getDocs(query(collection(db,'operational_expenses'),where('source_id','==',sourceId)));
-    if(!historical.empty)throw Error('O acerto da coleta já foi fechado. Não é possível lançar novo frete.');
+    historicalClosed=!historical.empty;
   }
   return runTransaction(db,async transaction=>{
     const supplyRef=doc(db,'stock_supplies',next.id);
     const snapshot=await transaction.get(supplyRef);
-    if(Boolean(previous)!==snapshot.exists())throw Error('Compra alterada em outro aparelho. Sincronize antes de repetir.');
     const remote=snapshot.exists()?{...snapshot.data(),id:snapshot.id} as StockSupply:undefined;
+    if(!actor?.uid||!syncOwnerStillCurrent(actor.uid,useAppStore.getState().user?.uid))throw Error('A conta mudou. Reabra a compra.');
+    if(!previous&&remote){if(!samePurchaseCreationIntent(remote,next))throw new PurchaseAttemptConflict(remote.id);return {supply:remote} as ReturnType<typeof planPurchaseFreight>;}
+    if(Boolean(previous)!==snapshot.exists())throw Error('Compra alterada em outro aparelho. Sincronize antes de repetir.');
+    if(historicalClosed)throw Error('O acerto da coleta já foi fechado. Não é possível lançar novo frete.');
     if(remote&&remote.updated_at!==previous?.updated_at)throw Error('Compra alterada em outro aparelho. Atualize a tela.');
     if(remote?.stock_integrated_at)throw Error('Compra já integrada ao estoque.');
     const candidate={...remote,...next,freight_posted_at:remote?.freight_posted_at,freight_posting_id:remote?.freight_posting_id,freight_operational_date:remote?.freight_operational_date};
+    if(!actor?.uid||!syncOwnerStillCurrent(actor.uid,useAppStore.getState().user?.uid))throw Error('A conta mudou. Reabra a compra.');
     if(remote)assertPostedFreightUnchanged(remote,candidate);
     if(remote?.freight_posted_at){transaction.set(supplyRef,sanitizeForFirebase(candidate));return {supply:candidate} as ReturnType<typeof planPurchaseFreight>;}
     const previousDriverId=remote?.freight_kind==='motoboy'?remote.freight_motoboy_id:undefined;
@@ -146,15 +158,18 @@ async function commitPurchaseFreight(next:StockSupply,previous:StockSupply|undef
       if(closed.exists())throw Error('O acerto da coleta já foi fechado. Não é possível lançar novo frete.');
       nextDriver.pending[date]=[...new Set([...(nextDriver.pending[date]||[]),reservationId])];
     }
+    if(!actor?.uid||!syncOwnerStillCurrent(actor.uid,useAppStore.getState().user?.uid))throw Error('A conta mudou. Reabra a compra.');
     if(plan.adjustment){
       const adjustmentRef=doc(db,'motoboy_adjustments',plan.adjustment.id);
       const existing=await transaction.get(adjustmentRef);
       if(existing.exists())throw Error('Frete já lançado.');
+      if(!actor?.uid||!syncOwnerStillCurrent(actor.uid,useAppStore.getState().user?.uid))throw Error('A conta mudou. Reabra a compra.');
       transaction.set(adjustmentRef,sanitizeForFirebase(plan.adjustment));
     }else if(plan.expense){
       const expenseRef=doc(db,'operational_expenses',plan.expense.id);
       const existing=await transaction.get(expenseRef);
       if(existing.exists())throw Error('Frete Uber já lançado.');
+      if(!actor?.uid||!syncOwnerStillCurrent(actor.uid,useAppStore.getState().user?.uid))throw Error('A conta mudou. Reabra a compra.');
       transaction.set(expenseRef,sanitizeForFirebase(plan.expense));
     }
     for(const {ref,pending} of driverRecords.values())transaction.update(ref,{freight_pending_by_date:pending,updated_at:now});
@@ -344,6 +359,8 @@ interface AppState {
   theme: 'dark' | 'light' | 'system';
   storeSettings: {
     isOpen: boolean;
+    settlementShift?: ShiftReceipt;
+    settlementShiftHistory?: Record<string,ShiftReceipt>;
     openingTime: string; // Legado
     closingTime: string; // Legado
     activeDays: number[]; // Legado
@@ -375,7 +392,7 @@ interface AppState {
   togglePrivacyMode: () => void;
   setRouteAlertsEnabled: (enabled: boolean) => void;
   setTheme: (theme: 'dark' | 'light' | 'system') => void;
-  updateStoreSettings: (settings: Partial<AppState['storeSettings']>) => Promise<void>;
+  updateStoreSettings: (settings: Partial<AppState['storeSettings']>, rosterChange?:ShiftRosterChange) => Promise<void>;
   loginWithGoogle: () => Promise<void>;
   logout: () => Promise<void>;
   initData: () => Promise<void>;
@@ -387,15 +404,15 @@ interface AppState {
   addRoute: (route: Route) => Promise<void>;
   updateRoute: (routeId: string, data: Partial<Route>, expectedUpdatedAt?: string|null) => Promise<void>;
   /** Persistência transacional; nunca confirmar prontidão apenas no cache offline. */
-  setRouteDepartureReady: (routeId: string, ready: boolean) => Promise<void>;
-  startRoute: (routeId: string) => Promise<void>;
+  setRouteDepartureReady: (routeId: string, ready: boolean, expectedSignature?:string) => Promise<void>;
+  startRoute: (routeId: string, expectedSignature?:string) => Promise<void>;
   deleteRoute: (routeId: string) => Promise<void>;
   addDelivery: (delivery: Delivery) => Promise<void>;
   addDeliveries: (deliveries: Delivery[]) => Promise<void>;
   updateDelivery: (id: string, updatedData: Partial<Delivery>, linkedContactPatch?: {id:string;expected:Pick<Customer,'phone'|'phones'|'updated_at'>;next:Pick<Customer,'phone'|'phones'>}, expectedUpdatedAt?:string|null) => Promise<void>;
   /** Reatribuição transacional de parada física; apenas proprietário, sem baixa ou disparo de mensagem de saída. */
   moveRouteStop: (deliveryId: string, destinationId: string, memberIds: string[], selectedPatch?: Partial<Delivery>,expectedUpdatedAt?:string|null) => Promise<number>;
-  allocateSiteDelivery: (deliveryId: string, target: ({routeId: string} | {newRoute: {name: string; motoboyId: string}}) & {operational?: {address_string?:string;phone?:string;observation?:string;payment_method?:Delivery['payment_method']}; expectedPlannedRouteId?: string}) => Promise<string>;
+  allocateSiteDelivery: (deliveryId: string, target: ({routeId: string} | {newRoute: {name: string; motoboyId: string}}) & {operational?: {address_string?:string;phone?:string;observation?:string;payment_method?:Delivery['payment_method']}; expectedPlannedRouteId?: string;expectedUpdatedAt?:string|null}) => Promise<string>;
   /** Arquivamento operacional do Site; nao cancela comercialmente nem conclui entrega. */
   archiveSiteDelivery: (id: string, reason: string) => Promise<void>;
   reserveFutureSiteRoute: (deliveryId: string, routeId: string | null) => Promise<void>;
@@ -430,7 +447,7 @@ interface AppState {
   updateFueling: (id: string, updatedData: Partial<Fueling>) => Promise<void>;
   deleteFueling: (id: string) => Promise<void>;
   addStockSupply: (supply: StockSupply) => Promise<void>;
-  updateStockSupply: (id: string, updatedData: Partial<StockSupply>) => Promise<void>;
+  updateStockSupply: (id: string, updatedData: Partial<StockSupply>, expectedUpdatedAt?:string|null) => Promise<void>;
   deleteStockSupply: (id: string) => Promise<void>;
   reviseStockCollection:(id:string,input:{expectedUpdatedAt:string;amount:number;paymentState:'unknown'|'paid'|'pay_on_pickup';paymentAmount:number;reason:string;remove?:boolean})=>Promise<void>;
   addStockSupplier: (supplier: StockSupplier) => Promise<void>;
@@ -442,7 +459,7 @@ interface AppState {
   updateStockProduct: (id: string, data: Partial<StockProduct>, expectedUpdatedAt?: string|null) => Promise<void>;
   cleanupDuplicateStockProducts: () => Promise<{ deleted: number; archived: number; groups: number }>;
   addStockMovement: (movement: Omit<StockMovement, 'balance_before' | 'balance_after' | 'created_at'> & { expected_balance?: number }) => Promise<void>;
-  integrateStockSupply: (id: string) => Promise<void>;
+  integrateStockSupply: (id: string,expectedUpdatedAt?:string|null) => Promise<void>;
   reverseStockSupply: (id: string) => Promise<void>;
   countStockProducts: (counts: StockCountInput[], responsible?: { id?: string; name?: string }) => Promise<void>;
   addOperationalExpense: (expense: OperationalExpense) => Promise<void>;
@@ -639,39 +656,43 @@ export const useAppStore = create<AppState>()(
       setRouteAlertsEnabled: (enabled) => set({ routeAlertsEnabled: enabled }),
       setTheme: (theme) => set({ theme }),
 
-      updateStoreSettings: async (settings) => {
+      updateStoreSettings: async (settings,rosterChange) => {
+        const uid = get().user?.uid;
+        if (!uid) throw Error('Entre na conta antes de alterar a operação.');
+        if(rosterChange&&!isSuperadminUid(uid))throw Error('Apenas o responsável autorizado pode confirmar a equipe.');
+        const roster=rosterChange?{...normalizeShiftRoster(rosterChange),expectedRevision:rosterChange.expectedRevision}:undefined;
         const currentSettings = get().storeSettings;
-        const newSettings = {
-          ...currentSettings,
-          ...settings,
-        };
-
-        // Optimistic UI: a Loja reage imediatamente.
-        set({ storeSettings: newSettings });
-
+        // O recibo do expediente pertence exclusivamente à transição confirmada.
+        const {isOpen,settlementShift: _ignoredShift,settlementShiftHistory: _ignoredHistory,...patch} = settings;
+        const ref = doc(db, 'store', 'store_settings');
+        const hasTransition = typeof isOpen === 'boolean'||Boolean(roster);
+        const newSettings = {...currentSettings,...patch};
+        if (!hasTransition) set({storeSettings:newSettings});
         try {
-          const safeData =
-            sanitizeForFirebase(newSettings);
-
-          await queueStoreSettingsWrite(safeData, (snapshot) => setDoc(
-            doc(db, 'store', 'store_settings'),
-            snapshot,
-            { merge: true },
-          ));
+          await queueStoreSettingsWrite(sanitizeForFirebase(patch), async snapshot => {
+            if (!syncOwnerStillCurrent(uid,get().user?.uid)) throw Error('A conta mudou. Reabra a operação.');
+            if (!hasTransition) {
+              await setDoc(ref,snapshot,{merge:true});
+              return;
+            }
+            const at = new Date().toISOString();
+            const saved = await runTransaction(db, async tx => {
+              const remote = await tx.get(ref);
+              const previous = remote.data() as Partial<AppState['storeSettings']>|undefined;
+              if(roster){
+                const people=await Promise.all([...roster.motoboyIds.map(id=>doc(db,'motoboys',id)),...roster.teamMemberIds.map(id=>doc(db,'team_members',id))].map(person=>tx.get(person)));
+                if(people.some(person=>!person.exists()||person.data()?.active!==true))throw Error('Um integrante não está mais ativo. Atualize a conferência.');
+              }
+              if (!syncOwnerStillCurrent(uid,get().user?.uid)) throw Error('A conta mudou. Reabra a operação.');
+              const transition=transitionShift(previous||{},currentSettings,isOpen,at,dateKey(new Date(at)),roster);
+              const confirmed = {...snapshot,...transition};
+              tx.set(ref,sanitizeForFirebase(confirmed),{merge:true});
+              return confirmed;
+            });
+            if (syncOwnerStillCurrent(uid,get().user?.uid)) set(state=>({storeSettings:{...state.storeSettings,...saved}}));
+          });
         } catch (error) {
-          console.error(
-            'Erro ao salvar configurações:',
-            error,
-          );
-
-          /*
-           * Rollback apenas se ninguém alterou as configurações depois.
-           * Evita uma gravação antiga apagar uma mudança mais recente.
-           */
-          if (get().storeSettings === newSettings) {
-            set({ storeSettings: currentSettings });
-          }
-
+          if (!hasTransition && get().storeSettings === newSettings && syncOwnerStillCurrent(uid,get().user?.uid)) set({storeSettings:currentSettings});
           throw error;
         }
       },
@@ -1160,10 +1181,14 @@ export const useAppStore = create<AppState>()(
       addRoute: async (route) => {
         const r227RouteStartedAt = Date.now();
         const now = new Date().toISOString();
+        const actorUid=get().user?.uid;
+        if(!actorUid)throw Error('Entre na conta antes de criar a rota.');
+        const observedShift=shiftForNewRecord(get().storeSettings,route.created_at||now,new Date(now));
+        const routeShift=observedShift&&(!route.operational_date||route.operational_date===observedShift.date)?observedShift:undefined;
         const routeWithTimestamp: Route = {
           ...route,
           created_at: route.created_at || now,
-          operational_date: route.operational_date || dateKey(route.created_at || now),
+          operational_date: route.operational_date || routeShift?.date || dateKey(route.created_at || now),
           updated_at: now,
         };
         const operationKey = routeOperationKey(routeWithTimestamp);
@@ -1177,11 +1202,21 @@ export const useAppStore = create<AppState>()(
         set((state) => ({ routes: [routeWithTimestamp, ...state.routes] }));
         try {
           const safeData = sanitizeForFirebase(routeWithTimestamp);
-          await setDoc(doc(db, 'routes', route.id), safeData);
+          await runTransaction(db,async tx=>{
+            const ref=doc(db,'routes',route.id);
+            const existing=await tx.get(ref);
+            if(existing.exists())throw Error('ROUTE_ID_COLLISION');
+            if(routeShift){
+              const settings=await tx.get(doc(db,'store','store_settings'));
+              assertSameOpenShift(routeShift,settings.data()||{},new Date(now));
+            }
+            if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra a operação.');
+            tx.set(ref,safeData);
+          });
           recordActionLatency('route_create', Date.now() - r227RouteStartedAt, 'confirmed');
         } catch (error) {
           recordActionLatency('route_create', Date.now() - r227RouteStartedAt, 'failed');
-          set((state) => ({ routes: rollbackAddedEntity(state.routes, routeWithTimestamp) }));
+          if(syncOwnerStillCurrent(actorUid,get().user?.uid))set((state) => ({ routes: rollbackAddedEntity(state.routes, routeWithTimestamp) }));
           console.error(error);
           throw error;
         } finally {
@@ -1206,30 +1241,38 @@ export const useAppStore = create<AppState>()(
         }
       },
 
-      setRouteDepartureReady: async (routeId, ready) => {
+      setRouteDepartureReady: async (routeId, ready, expectedSignature) => {
         const current = get().routes.find(r => r.id === routeId);
         if (!current || isSyntheticOperationalRoute(routeId)) throw new Error('Rota operacional inexistente.');
         if (current.status !== 'aberta' || routeStartedAt(current)) {
           throw new Error('Só uma rota em montagem pode ser marcada como pronta para sair.');
         }
-        if (!get().user?.uid) throw new Error('Faça login antes de confirmar a rota.');
+        const actorUid=get().user?.uid;
+        if (!actorUid) throw new Error('Faça login antes de confirmar a rota.');
         const items = get().deliveries.filter(d => d.route_id === routeId && !isCancelledSiteDelivery(d));
         const active = routeDepartureActiveDeliveries(current, items);
         if (ready && (!active.length || active.some(d => isSiteOrderAwaitingConfirmation(d) || isFutureScheduledDelivery(d)))) {
           throw new Error('A rota precisa ter entregas liberadas e confirmadas para sair.');
         }
         const signature = ready ? routeDepartureSignature(current, items) : null;
-        if (ready && !signature) throw new Error('Não foi possível validar as entregas desta rota.');
+        if (ready && (!signature||expectedSignature!==signature)) throw new Error('A conferência não corresponde aos pedidos atuais. Confira novamente.');
         const expectedUpdate = current.updated_at || null;
         const now = new Date().toISOString();
-        const actorUid = get().user?.uid || null;
         const ref = doc(db, 'routes', routeId);
         // Firestore executa esta transação contra o servidor. Sem conexão,
         // NÃO aparece confirmação fictícia, evitando divergência PWA x APK.
-        const patch = await queueEntityWrite('routes', routeId, () => runTransaction(db, async tx => {
-          const snapshot = await tx.get(ref);
+        const patch = await queueEntityWrite('routes', routeId, async () => {
+          if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra a rota.');
+          const memberRefs=ready?(await getDocsFromServer(query(collection(db,'deliveries'),where('route_id','==',routeId)))).docs.map(s=>s.ref):[];
+          if(memberRefs.length>250)throw Error('Rota extensa. Revise os pedidos antes de conferir.');
+          return runTransaction(db, async tx => {
+          const [snapshot,...remoteRows] = await Promise.all([tx.get(ref),...memberRefs.map(r=>tx.get(r))]);
           if (!snapshot.exists()) throw new Error('Rota removida no servidor. Atualize a tela.');
-          const remote = snapshot.data() as Route;
+          const remote = {...snapshot.data(),id:snapshot.id} as Route;
+          if(ready){
+            const remoteItems=remoteRows.filter(s=>s.exists()).map(s=>({...s.data(),id:s.id} as Delivery));
+            if(routeDepartureSignature(remote,remoteItems)!==signature)throw Error('Pedidos alterados em outro aparelho. Sincronize e confira a rota.');
+          }
           if (remote.status !== 'aberta' || routeStartedAt(remote)) {
             throw new Error('A rota já foi despachada ou encerrada em outro aparelho.');
           }
@@ -1246,13 +1289,15 @@ export const useAppStore = create<AppState>()(
             departure_ready_last_confirmed_at: ready ? now : remote.departure_ready_at || remote.departure_ready_last_confirmed_at || null,
             updated_at: now,
           };
+          if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra a rota.');
           tx.update(ref, sanitizeForFirebase(fields));
           return fields;
-        }));
-        set(state => ({ routes: state.routes.map(r => r.id === routeId ? { ...r, ...patch } : r) }));
+          });
+        });
+        if(syncOwnerStillCurrent(actorUid,get().user?.uid))set(state => ({ routes: state.routes.map(r => r.id === routeId && (r.updated_at||null)===expectedUpdate ? { ...r, ...patch } : r) }));
       },
 
-      startRoute: async (routeId) => {
+      startRoute: async (routeId, expectedSignature) => {
         const previousRoutes = get().routes;
         const current = previousRoutes.find((route) => route.id === routeId);
         if (!current) throw new Error('Rota não encontrada.');
@@ -1266,9 +1311,8 @@ export const useAppStore = create<AppState>()(
         if (routeDeliveries.some((delivery) => isFutureScheduledDelivery(delivery))) {
           throw new Error('Há pedido agendado nesta rota que ainda não foi liberado para operação.');
         }
-        // Rotas antigas continuam podendo iniciar diretamente. Se uma rota
-        // passou pela conferência R266, mudanças exigem reconferência antes da saída.
-        if (!routeStartedAt(current) && current.departure_ready_at &&
+        // A saída exige a conferência da assinatura atual; recuperação de rota já iniciada é separada.
+        if (!routeStartedAt(current) && !expectedSignature && current.departure_ready_at &&
             !isRouteDepartureReady(current, routeDeliveries)) {
           throw new Error('A rota mudou após ser conferida. Marque pronta novamente antes de despachar.');
         }
@@ -1286,20 +1330,41 @@ export const useAppStore = create<AppState>()(
           return;
         }
 
-        const now = new Date().toISOString();
+        const signature=routeDepartureSignature(current,routeDeliveries);
+        if(!signature||signature!==expectedSignature)throw Error('Confira os itens da rota antes de iniciar.');
         const actor = get().user;
+        if(!actor?.uid)throw Error('Faça login antes de iniciar a rota.');
         const startedByName = actor?.displayName?.trim() || actor?.email?.split('@')[0] || 'Usuário logado';
         const audit = {
           started_by_uid: actor?.uid || undefined,
           started_by_name: startedByName,
           started_by_email: actor?.email || undefined,
         };
-        const optimisticRoute: Route = { ...current, started_at: now, updated_at: now, ...audit };
-        set((state) => ({
-          routes: state.routes.map((r) => r.id === routeId ? optimisticRoute : r),
-        }));
         try {
-          await queueEntityWrite('routes', routeId, () => updateDoc(doc(db, 'routes', routeId), sanitizeForFirebase({ started_at: now, departure_time: now, updated_at: now, ...audit })));
+          const saved=await queueEntityWrite('routes',routeId,async()=>{
+            if(!syncOwnerStillCurrent(actor.uid,get().user?.uid))throw Error('A conta mudou. Reabra a rota.');
+            const ref=doc(db,'routes',routeId);
+            const memberRefs=(await getDocsFromServer(query(collection(db,'deliveries'),where('route_id','==',routeId)))).docs.map(s=>s.ref);
+            if(memberRefs.length>250)throw Error('Rota extensa. Revise os pedidos antes de iniciar.');
+            return runTransaction(db,async tx=>{
+              const [routeSnap,...rows]=await Promise.all([tx.get(ref),...memberRefs.map(r=>tx.get(r))]);
+              if(!routeSnap.exists())throw Error('Rota não encontrada no servidor.');
+              const remote={...routeSnap.data(),id:routeSnap.id} as Route;
+              if(remote.status!=='aberta'||routeStartedAt(remote))throw Error('A rota já foi iniciada ou encerrada em outro aparelho.');
+              assertEntityRevision(remote,current.updated_at??null);
+              const remoteItems=rows.filter(s=>s.exists()).map(s=>({...s.data(),id:s.id} as Delivery));
+              if(routeDepartureSignature(remote,remoteItems)!==signature||remoteItems.some(d=>!isCancelledSiteDelivery(d)&&(isSiteOrderAwaitingConfirmation(d)||isFutureScheduledDelivery(d))))throw Error('A rota mudou. Sincronize e confira os pedidos antes da saída.');
+              if(!syncOwnerStillCurrent(actor.uid,get().user?.uid))throw Error('A conta mudou. Reabra a rota.');
+              const now=new Date().toISOString();
+              const fields={started_at:now,departure_time:now,updated_at:nextEntityRevision(remote.updated_at??null),...audit,
+                departure_ready_at:now,departure_ready_by_uid:actor.uid,departure_ready_signature:signature,departure_ready_count:routeDepartureActiveDeliveries(remote,remoteItems).length,
+                departure_ready_revision:(remote.departure_ready_revision||0)+1,departure_ready_revoked_at:null,departure_ready_last_confirmed_at:now};
+              tx.update(ref,sanitizeForFirebase(fields));
+              return {...remote,...fields};
+            });
+          });
+          if(!syncOwnerStillCurrent(actor.uid,get().user?.uid))return;
+          set(state=>({routes:state.routes.map(r=>r.id===routeId&&r.updated_at===current.updated_at?saved:r)}));
 
           /*
            * Fast lane reverso:
@@ -1334,9 +1399,9 @@ export const useAppStore = create<AppState>()(
 
           const stops = groupDeliveriesByStop(routeDeliveries).length;
           void notifyRouteStarted(routeId, current.name || 'Rota', current.motoboy_name || '', startedByName, stops, routeDeliveries.length, get().storeSettings.notificationPreferences);
-          void scheduleRouteDurationReminder({ ...current, started_at: now, ...audit }, get().storeSettings.notificationPreferences,get().storeSettings);
+          void scheduleRouteDurationReminder(saved, get().storeSettings.notificationPreferences,get().storeSettings);
         } catch (error) {
-          set((state) => ({ routes: rollbackUpdatedEntity(state.routes, current, optimisticRoute) }));
+          // No optimistic departure to roll back: the real start is only projected after ACK.
           console.error(error);
           throw error;
         }
@@ -1491,6 +1556,8 @@ export const useAppStore = create<AppState>()(
       },
 
       addStockSupply: async (supply) => {
+        const actorUid=get().user?.uid;
+        if(!actorUid)throw Error('Entre na conta antes de registrar a compra.');
         const stockSupplyStartedMs = Date.now();
         const now = new Date().toISOString();
         const next: StockSupply = {
@@ -1499,47 +1566,50 @@ export const useAppStore = create<AppState>()(
           updated_at: now,
         };
 
+        assertReceiptDocumentConsistent(next);
         if(structuredFreight(next)){
           const receipt=beginOperationalWrite('purchase',get().user?.uid);
           const user=get().user;
           const operation=commitPurchaseFreight(next,undefined,{uid:user?.uid,name:user?.displayName||undefined}).then(plan=>{
+            if(!syncOwnerStillCurrent(actorUid,get().user?.uid))return;
             set(state=>({stockSupplies:[plan.supply,...state.stockSupplies.filter(x=>x.id!==next.id)],
               motoboyAdjustments:plan.adjustment?[plan.adjustment,...state.motoboyAdjustments.filter(x=>x.id!==plan.adjustment!.id)]:state.motoboyAdjustments,
               operationalExpenses:plan.expense?[plan.expense,...state.operationalExpenses.filter(x=>x.id!==plan.expense!.id)]:state.operationalExpenses}));
           });
-          try{await trackStockSupplyWrite(next.id,operation);finishOperationalWrite(get().user?.uid,receipt,'confirmed');recordActionLatency('stock_supply',Date.now()-stockSupplyStartedMs,'confirmed');}
-          catch(error){finishOperationalWrite(get().user?.uid,receipt,'failed');recordActionLatency('stock_supply',Date.now()-stockSupplyStartedMs,'failed');throw error;}
+          try{await trackStockSupplyWrite(next.id,operation);finishOperationalWrite(actorUid,receipt,'confirmed');recordActionLatency('stock_supply',Date.now()-stockSupplyStartedMs,'confirmed');}
+          catch(error){finishOperationalWrite(actorUid,receipt,'failed');recordActionLatency('stock_supply',Date.now()-stockSupplyStartedMs,'failed');throw error;}
           return;
         }
-        set((state) => ({
-          stockSupplies: [next, ...state.stockSupplies],
-        }));
-
-        const r230PurchaseReceipt = beginOperationalWrite('purchase', get().user?.uid);
-        const operation = setDoc(
-          doc(db, 'stock_supplies', next.id),
-          sanitizeForFirebase(next),
-        ).catch((error) => {
-          set((state) => ({
-            stockSupplies: state.stockSupplies.filter(
-              (item) => item.id !== next.id,
-            ),
-          }));
-          throw error;
+        const r230PurchaseReceipt = beginOperationalWrite('purchase', actorUid);
+        const operation=runTransaction(db,async transaction=>{
+          const ref=doc(db,'stock_supplies',next.id);
+          const snapshot=await transaction.get(ref);
+          if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra a compra.');
+          if(snapshot.exists()){
+            const remote={...snapshot.data(),id:snapshot.id} as StockSupply;
+            if(!samePurchaseCreationIntent(remote,next))throw new PurchaseAttemptConflict(remote.id);
+            return remote;
+          }
+          transaction.set(ref,sanitizeForFirebase(next));
+          return next;
+        }).then(saved=>{
+          if(syncOwnerStillCurrent(actorUid,get().user?.uid))set(state=>({stockSupplies:[saved,...state.stockSupplies.filter(item=>item.id!==saved.id)]}));
         });
 
         try {
           await trackStockSupplyWrite(next.id, operation);
           recordActionLatency('stock_supply', Date.now() - stockSupplyStartedMs, 'confirmed');
-          finishOperationalWrite(get().user?.uid, r230PurchaseReceipt, 'confirmed');
+          finishOperationalWrite(actorUid, r230PurchaseReceipt, 'confirmed');
         } catch (error) {
           recordActionLatency('stock_supply', Date.now() - stockSupplyStartedMs, 'failed');
-          finishOperationalWrite(get().user?.uid, r230PurchaseReceipt, 'failed');
+          finishOperationalWrite(actorUid, r230PurchaseReceipt, 'failed');
           throw error;
         }
       },
 
-      updateStockSupply: async (id, updatedData) => {
+      updateStockSupply: async (id, updatedData, expectedUpdatedAt) => {
+        const actorUid=get().user?.uid;
+        if(!actorUid)throw Error('Entre na conta antes de atualizar a compra.');
         const r227SupplyStartedAt = Date.now();
         const current = get().stockSupplies.find((item) => item.id === id);
 
@@ -1547,6 +1617,7 @@ export const useAppStore = create<AppState>()(
           throw new Error('Compra não encontrada.');
         }
 
+        assertEntityRevision(current,expectedUpdatedAt);
         if (current.stock_integrated_at) {
           throw new Error(
             'Compra já integrada ao estoque. Estorne a integração antes de alterar itens ou valores.',
@@ -1564,20 +1635,22 @@ export const useAppStore = create<AppState>()(
 
         const next: Partial<StockSupply> = {
           ...updatedData,
-          updated_at: new Date().toISOString(),
+          updated_at: nextEntityRevision(current.updated_at??null),
         };
 
+        assertReceiptDocumentConsistent({...current,...next});
         if(structuredFreight(current)||structuredFreight({...current,...next})||current.freight_posted_at){
           const receipt=beginOperationalWrite('purchase',get().user?.uid);
           const user=get().user;
           const operation=commitPurchaseFreight({...current,...next},current,{uid:user?.uid,name:user?.displayName||undefined}).then(plan=>{
+            if(!syncOwnerStillCurrent(actorUid,get().user?.uid))return;
             set(state=>({stockSupplies:state.stockSupplies.map(x=>x.id===id?plan.supply:x),
               motoboyAdjustments:plan.adjustment?[plan.adjustment,...state.motoboyAdjustments.filter(x=>x.id!==plan.adjustment!.id)]:state.motoboyAdjustments,
               operationalExpenses:plan.expense?[plan.expense,...state.operationalExpenses.filter(x=>x.id!==plan.expense!.id)]:state.operationalExpenses}));
             if(plan.supply.status==='recebido'&&current.status!=='recebido')void scheduleStockSupplyCheckReminder(id,plan.supply.supplier,plan.supply.items.length,get().storeSettings.notificationPreferences);
           });
-          try{await trackStockSupplyWrite(id,operation);finishOperationalWrite(get().user?.uid,receipt,'confirmed');recordActionLatency('purchase_update',Date.now()-r227SupplyStartedAt,'confirmed');}
-          catch(error){finishOperationalWrite(get().user?.uid,receipt,'failed');recordActionLatency('purchase_update',Date.now()-r227SupplyStartedAt,'failed');throw error;}
+          try{await trackStockSupplyWrite(id,operation);finishOperationalWrite(actorUid,receipt,'confirmed');recordActionLatency('purchase_update',Date.now()-r227SupplyStartedAt,'confirmed');}
+          catch(error){finishOperationalWrite(actorUid,receipt,'failed');recordActionLatency('purchase_update',Date.now()-r227SupplyStartedAt,'failed');throw error;}
           return;
         }
         set((state) => ({
@@ -1593,9 +1666,11 @@ export const useAppStore = create<AppState>()(
           if(!snapshot.exists())throw Error('Compra não encontrada.');
           const remote=snapshot.data() as StockSupply;
           if(structuredFreight(remote)||remote.freight_posted_at||remote.stock_integrated_at||remote.updated_at!==current.updated_at)throw Error('Compra alterada em outro aparelho. Atualize a tela.');
+          if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra a compra.');
           transaction.update(ref,sanitizeForFirebase(next));
         })
           .then(() => {
+            if(!syncOwnerStillCurrent(actorUid,get().user?.uid))return;
             if (
               updatedData.status === 'recebido' &&
               current.status !== 'recebido'
@@ -1613,9 +1688,9 @@ export const useAppStore = create<AppState>()(
           .catch((error) => {
             // Rollback localizado: não desfaz outra compra que tenha sido
             // modificada enquanto esta gravação estava em andamento.
-            set((state) => ({
+            if(syncOwnerStillCurrent(actorUid,get().user?.uid))set((state) => ({
               stockSupplies: state.stockSupplies.map((item) =>
-                item.id === id ? current : item,
+                item.id === id && item.updated_at===next.updated_at ? current : item,
               ),
             }));
             throw error;
@@ -1624,10 +1699,10 @@ export const useAppStore = create<AppState>()(
         try {
           await trackStockSupplyWrite(id, operation);
           recordActionLatency('purchase_update', Date.now() - r227SupplyStartedAt, 'confirmed');
-          finishOperationalWrite(get().user?.uid, r230PurchaseEditReceipt, 'confirmed');
+          finishOperationalWrite(actorUid, r230PurchaseEditReceipt, 'confirmed');
         } catch (error) {
           recordActionLatency('purchase_update', Date.now() - r227SupplyStartedAt, 'failed');
-          finishOperationalWrite(get().user?.uid, r230PurchaseEditReceipt, 'failed');
+          finishOperationalWrite(actorUid, r230PurchaseEditReceipt, 'failed');
           throw error;
         }
       },
@@ -1638,7 +1713,7 @@ export const useAppStore = create<AppState>()(
         const reason=input.reason.trim();
         if(reason.length<3||reason.length>300)throw Error('Informe o motivo da alteração.');
         if(!['unknown','paid','pay_on_pickup'].includes(input.paymentState)||!Number.isSafeInteger(Math.round(input.paymentAmount*100))||input.paymentAmount<0||(!input.remove&&input.paymentState==='pay_on_pickup'&&input.paymentAmount<=0))throw Error('Confira o valor a pagar no fornecedor.');
-        if(!input.remove&&(!Number.isFinite(input.amount)||input.amount<=0||!Number.isSafeInteger(Math.round(input.amount*100))))throw Error('Informe uma taxa positiva.');
+        if(!input.remove&&(!Number.isFinite(input.amount)||input.amount<0||!Number.isSafeInteger(Math.round(input.amount*100))))throw Error('Informe uma taxa válida.');
         const result=await runTransaction(db,async tx=>{
           const ref=doc(db,'stock_supplies',id),snap=await tx.get(ref);
           if(!snap.exists())throw Error('Compra não encontrada.');
@@ -1646,6 +1721,7 @@ export const useAppStore = create<AppState>()(
           if(current.updated_at!==input.expectedUpdatedAt||current.freight_kind!=='motoboy'||!current.freight_motoboy_id)throw Error('A coleta mudou em outro aparelho. Atualize antes de corrigir.');
           const driverRef=doc(db,'motoboys',current.freight_motoboy_id),driver=await tx.get(driverRef);
           if(!driver.exists())throw Error('Motoboy não encontrado.');
+          if(!input.remove&&Math.round(input.amount*100)===0&&!allowsZeroCollectionFee({...driver.data(),id:driver.id} as Motoboy))throw Error('Taxa zero exige motoboy com diária fixa.');
           const date=current.freight_operational_date||dateKey(current.occurred_at);
           const closed=await tx.get(doc(db,'operational_expenses',settlementDocumentId('motoboy:'+current.freight_motoboy_id+':'+date)));
           if(closed.exists())throw Error('Acerto já fechado. Preserve o registro e use a correção financeira do acerto.');
@@ -1654,14 +1730,16 @@ export const useAppStore = create<AppState>()(
           const adjustment=adjustmentSnap.exists()?{...adjustmentSnap.data(),id:adjustmentSnap.id} as MotoboyAdjustment:undefined;
           if(current.freight_posted_at&&(!adjustment||adjustment.stock_supply_id!==id||adjustment.motoboy_id!==current.freight_motoboy_id||adjustment.status!=='pending'||current.freight_posting_id!==adjustment.id||Math.round(adjustment.amount*100)!==Math.round(Number(current.transport_amount||0)*100)))throw Error('Lançamento financeiro já fechado ou divergente.');
           if(!current.freight_posted_at&&adjustment)throw Error('Frete possui lançamento inesperado. Confira o acerto.');
-          const now=new Date().toISOString(),previousFee=Math.round(Number(current.transport_amount||0)*100)/100,nextFee=input.remove?0:Math.round(input.amount*100)/100;
+          const now=nextEntityRevision(current.updated_at??null),previousFee=Math.round(Number(current.transport_amount||0)*100)/100,nextFee=input.remove?0:Math.round(input.amount*100)/100;
           const history=current.collection_corrections||[];if(!Array.isArray(history)||history.length>=100)throw Error('Histórico requer revisão.');
           const supply:StockSupply={...current,transport_amount:nextFee,total_amount:Math.round((current.products_amount+(current.other_costs||0)+nextFee)*100)/100,collection_payment_state:input.remove?'unknown':input.paymentState,collection_payment_amount:input.remove||input.paymentState!=='pay_on_pickup'?0:Math.round(input.paymentAmount*100)/100,collection_corrections:[...history,{at:now,actor_uid:user.uid,reason,previous_fee:previousFee,next_fee:nextFee,...(input.remove?{removed:true}:{})}],updated_at:now};
+          if(!syncOwnerStillCurrent(user.uid,get().user?.uid))throw Error('A conta mudou. Reabra a coleta.');
           if(input.remove){supply.freight_kind='legacy';delete supply.freight_motoboy_id;delete supply.freight_motoboy_name;delete supply.freight_posted_at;delete supply.freight_posting_id;delete supply.freight_operational_date;const index=freightPendingIndex(driver.data().freight_pending_by_date);releaseFreightReservation(index,date,freightPostingId(id));tx.update(driverRef,{freight_pending_by_date:index,updated_at:now});if(adjustment)tx.delete(adjustmentRef);}
           else if(adjustment&&nextFee!==previousFee)tx.update(adjustmentRef,{amount:nextFee,updated_at:now});
           tx.set(ref,sanitizeForFirebase(supply));
           return {supply,adjustment:adjustment&&!input.remove?{...adjustment,amount:nextFee,updated_at:nextFee!==previousFee?now:adjustment.updated_at}:undefined,removedAdjustment:input.remove?adjustment?.id:undefined};
         });
+        if(!syncOwnerStillCurrent(user.uid,get().user?.uid))return;
         set(state=>({stockSupplies:state.stockSupplies.map(x=>x.id===id?result.supply:x),motoboyAdjustments:result.removedAdjustment?state.motoboyAdjustments.filter(x=>x.id!==result.removedAdjustment):result.adjustment?state.motoboyAdjustments.map(x=>x.id===result.adjustment!.id?result.adjustment!:x):state.motoboyAdjustments}));
       },
 
@@ -1902,9 +1980,12 @@ export const useAppStore = create<AppState>()(
         }
       },
 
-      integrateStockSupply: async (id) => {
+      integrateStockSupply: async (id,expectedUpdatedAt) => {
+        const actorUid=get().user?.uid;
+        if(!actorUid)throw Error('Entre na conta antes de integrar a compra.');
         const r227IntegrateStartedAt = Date.now();
         await waitForStockSupplyWrite(id);
+        if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra a compra.');
         const r230IntegrationReceipt = beginOperationalWrite('stock_integration', get().user?.uid);
         const result = await runTransaction(db, async (transaction) => {
           const supplyRef = doc(db, 'stock_supplies', id);
@@ -1912,6 +1993,9 @@ export const useAppStore = create<AppState>()(
           if (!supplySnap.exists()) throw new Error('Compra não encontrada.');
           const supply = supplySnap.data() as StockSupply;
           if (supply.stock_integrated_at) return null;
+          assertEntityRevision(supply,expectedUpdatedAt);
+          assertReceiptDocumentConsistent(supply);
+          if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra a compra.');
           if(structuredFreight(supply)&&!supply.freight_posted_at)throw Error('Confirme o frete da compra antes da integração.');
           if (supply.status !== 'recebido') {
             throw new Error(supply.status === 'conferido'
@@ -1930,6 +2014,7 @@ export const useAppStore = create<AppState>()(
           });
           const now = new Date().toISOString();
           const plan = planStockSupplyLedger(supply, products, 'integrate', now);
+          if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra a compra.');
           plan.changed.forEach((product) => {
             transaction.update(doc(db, 'stock_products', product.id), sanitizeForFirebase(product));
           });
@@ -1943,14 +2028,14 @@ export const useAppStore = create<AppState>()(
           transaction.update(supplyRef, sanitizeForFirebase(supplyPatch));
           return { ...plan, supplyPatch };
         }).then(value => {
-          finishOperationalWrite(get().user?.uid, r230IntegrationReceipt, 'confirmed');
+          finishOperationalWrite(actorUid, r230IntegrationReceipt, 'confirmed');
           return value;
         }, error => {
-          finishOperationalWrite(get().user?.uid, r230IntegrationReceipt, 'failed');
+          finishOperationalWrite(actorUid, r230IntegrationReceipt, 'failed');
           throw error;
         });
         recordActionLatency('stock_integrate', Date.now() - r227IntegrateStartedAt, 'confirmed');
-        if (!result) return;
+        if (!result||!syncOwnerStillCurrent(actorUid,get().user?.uid)) return;
         const changedMap = new Map(result.changed.map((item) => [item.id, item]));
         const recordIds = new Set(result.records.map((item) => item.id));
         // A transação já confirmou no servidor: não substituir outras mudanças
@@ -2014,6 +2099,8 @@ export const useAppStore = create<AppState>()(
 
       countStockProducts: async (counts, responsible) => {
         if (!counts.length) return;
+        const actorUid=get().user?.uid;
+        if(!actorUid)throw Error('Entre na conta antes de salvar a contagem.');
         // 2 escritas por item (produto + movimento); limite conservador
         // para preservar atomicidade e evitar lotes acima do limite Firestore.
         if (counts.length > 200) throw new Error('Confira até 200 produtos por vez. Divida a contagem para manter cada lote atômico.');
@@ -2025,6 +2112,7 @@ export const useAppStore = create<AppState>()(
           if (!Number.isFinite(row.expected_quantity) || row.expected_quantity < 0) {
             throw new Error('Saldo original da contagem ausente. Reabra a conferência para evitar sobrescrever outra movimentação.');
           }
+          if(row.quantity!==row.expected_quantity&&!validCountReason(row.reason))throw Error('Justifique cada divergência da contagem física.');
           ids.add(row.product_id);
         }
         // Identificador único por tentativa, criado FORA do callback que o SDK pode repetir.
@@ -2045,6 +2133,7 @@ export const useAppStore = create<AppState>()(
             });
             const now = new Date().toISOString();
             const plan = planStockCount(counts, products, operationId, now, responsible);
+            if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra a contagem.');
             // Se algum produto mudou desde que a contagem foi iniciada,
             // o planejador lança erro e NENHUMA escrita é feita.
             plan.changed.forEach((product) => {
@@ -2056,7 +2145,7 @@ export const useAppStore = create<AppState>()(
             return plan;
           });
         } catch (error) {
-          if (latestProducts.size && error instanceof Error && /mudou em outro aparelho/.test(error.message)) {
+          if (syncOwnerStillCurrent(actorUid,get().user?.uid)&&latestProducts.size && error instanceof Error && /mudou em outro aparelho/.test(error.message)) {
             set((state) => ({
               stockProducts: state.stockProducts.map((item) => latestProducts.get(item.id) || item),
             }));
@@ -2066,6 +2155,7 @@ export const useAppStore = create<AppState>()(
           }
           throw error;
         }
+        if(!syncOwnerStillCurrent(actorUid,get().user?.uid))return;
         const changed = new Map(result.changed.map((item) => [item.id, item]));
         const records = new Set(result.records.map((item) => item.id));
         set((state) => ({
@@ -2093,11 +2183,14 @@ export const useAppStore = create<AppState>()(
         if (canonicalId) delivery = { ...delivery, id: canonicalId };
         const mutationKey = `delivery:add:${delivery.id}`;
         if (deliveryMutationLocks.has(mutationKey)) throw new Error('Este pedido ja esta sendo registrado. Aguarde a confirmacao.');
+        if(!get().user?.uid)throw Error('Entre na conta antes de registrar o pedido.');
         if (get().deliveries.some((current) => sameExternalDelivery(current, delivery))) {
           throw new Error('Este pedido já foi importado. Abra a entrega existente.');
         }
         deliveryMutationLocks.add(mutationKey);
         const now = new Date().toISOString();
+        const actorUid=get().user?.uid;
+        const observedShift=delivery.source_system!=='dfl_site'?shiftForNewRecord(get().storeSettings,delivery.created_at||delivery.createdAt||now,new Date(now)):undefined;
         const siblings = get().deliveries.filter((item) => item.route_id === delivery.route_id && !item.completed && !isCancelledSiteDelivery(item));
         const siblingIndexes = siblings.map((item) => item.order_index).filter((value): value is number => typeof value === 'number' && Number.isFinite(value));
         const minIndex = siblingIndexes.length ? Math.min(...siblingIndexes) : 0;
@@ -2105,6 +2198,7 @@ export const useAppStore = create<AppState>()(
         const automaticIndex = delivery.is_urgent ? minIndex - 1 : maxIndex + 1;
         const deliveryWithTimestamp = {
           ...delivery,
+          ...(observedShift?{operational_shift_date:observedShift.date,operational_shift_opened_at:observedShift.openedAt}:{}),
           // Urgência entra no topo e fica fixada até destravamento explícito.
           order_index: delivery.is_urgent ? automaticIndex : delivery.order_index ?? automaticIndex,
           order_locked: delivery.order_locked === true && !delivery.is_urgent,
@@ -2116,31 +2210,58 @@ export const useAppStore = create<AppState>()(
         } as Delivery;
 
         set((state) => ({ deliveries: [deliveryWithTimestamp, ...state.deliveries] }));
-        const r230DeliveryReceipt = beginOperationalWrite('delivery', get().user?.uid);
+        const r230DeliveryReceipt = beginOperationalWrite('delivery', actorUid);
 
         try {
           const safeData = sanitizeForFirebase(deliveryWithTimestamp);
-          if (canonicalId) {
-            // Transacao no mesmo documento de deliveries: segunda criacao falha, nunca sobrescreve.
+          const realRouteId=isDeliveryFulfillment(deliveryWithTimestamp)&&deliveryWithTimestamp.route_id&&!isSyntheticOperationalRoute(deliveryWithTimestamp.route_id)?deliveryWithTimestamp.route_id:'';
+          const observedRoute=get().routes.find(r=>r.id===realRouteId);
+          if (canonicalId || delivery.customer_id || observedShift || realRouteId || delivery.drinks_catalog_links?.length) {
+            // ID do pedido e vínculo do cliente são conferidos no mesmo commit.
+            // A incorporação concorrente do cliente força retry ou rejeição, nunca recriação.
             await queueEntityWrite('deliveries', delivery.id, () => runTransaction(db, async (transaction) => {
               const ref = doc(db, 'deliveries', delivery.id);
-              const prior = await transaction.get(ref);
+              const [prior] = await Promise.all([
+                transaction.get(ref),
+                assertActiveCustomerLinks([delivery.customer_id], async id => {
+                  const snap = await transaction.get(doc(db, 'customers', id));
+                  return snap.exists() ? {...snap.data(), id: snap.id} as Customer : undefined;
+                }),
+              ]);
               assertFreshRemoteImportIds([delivery.id], prior.exists() ? [prior.id] : []);
+              if(delivery.drinks_catalog_links?.length)await assertBeverageCatalogLinks([{raw:delivery.drinks||'',links:delivery.drinks_catalog_links}],async id=>{
+                const snap=await transaction.get(doc(db,'stock_products',id));return snap.exists()?{...snap.data(),id:snap.id} as StockProduct:undefined;
+              });
+              const routeRef=realRouteId?doc(db,'routes',realRouteId):null;
+              const remoteRoute=routeRef?await transaction.get(routeRef):null;
+              if(routeRef&&(!remoteRoute?.exists()||remoteRoute.data()?.status!=='aberta'))throw Error('A rota não está mais aberta. Atualize e selecione outra rota.');
+              const route=remoteRoute?.exists()?{...remoteRoute.data(),id:remoteRoute.id} as Route:null;
+              if(route)assertAssociationStartState(observedRoute,route);
+              if(observedShift){
+                const settings=await transaction.get(doc(db,'store','store_settings'));
+                assertSameOpenShift(observedShift,settings.data()||{},new Date(now));
+              }
+              if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra o pedido.');
+              if(routeRef&&route)transaction.update(routeRef,sanitizeForFirebase(routeMembershipPatch(route,nextEntityRevision(route.updated_at??null))));
               transaction.set(ref, safeData);
             }));
           } else {
             // Fluxos historicos da loja e sem identificador forte continuam intactos.
-            await queueEntityWrite('deliveries', delivery.id, () => setDoc(doc(db, 'deliveries', delivery.id), safeData));
+            await queueEntityWrite('deliveries', delivery.id, () => {
+              if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra o pedido.');
+              return setDoc(doc(db, 'deliveries', delivery.id), safeData);
+            });
           }
           recordActionLatency('delivery_write', Date.now() - r227DeliveryStartedAt, 'confirmed');
-          finishOperationalWrite(get().user?.uid, r230DeliveryReceipt, 'confirmed');
-          if (deliveryWithTimestamp.route_id && !deliveryWithTimestamp.is_urgent) {
+          finishOperationalWrite(actorUid, r230DeliveryReceipt, 'confirmed');
+          if (syncOwnerStillCurrent(actorUid,get().user?.uid) && deliveryWithTimestamp.route_id && !deliveryWithTimestamp.is_urgent) {
             // R228: a entrega JA foi salva. Reorganizar a rota nao bloqueia
              // a liberacao do formulario; falha continua isolada e registrada.
              void (async () => {
              try {
                const r227ArrangeStartedAt = Date.now();
               try {
+                 if(!syncOwnerStillCurrent(actorUid,get().user?.uid))return;
                  await autoOrganizeLoadedRouteAfterInsert(deliveryWithTimestamp.route_id, get().deliveries, get().customers, get().storeSettings);
                  recordActionLatency('route_auto_order', Date.now() - r227ArrangeStartedAt, 'confirmed');
                } catch (arrangeError) {
@@ -2154,8 +2275,8 @@ export const useAppStore = create<AppState>()(
           }
         } catch (error) {
           recordActionLatency('delivery_write', Date.now() - r227DeliveryStartedAt, 'failed');
-          finishOperationalWrite(get().user?.uid, r230DeliveryReceipt, 'failed');
-          set((state) => ({ deliveries: rollbackAddedEntity(state.deliveries, deliveryWithTimestamp) }));
+          finishOperationalWrite(actorUid, r230DeliveryReceipt, 'failed');
+          if(syncOwnerStillCurrent(actorUid,get().user?.uid))set((state) => ({ deliveries: rollbackAddedEntity(state.deliveries, deliveryWithTimestamp) }));
           console.error(error);
           throw error;
         } finally {
@@ -2187,6 +2308,10 @@ export const useAppStore = create<AppState>()(
           throw new Error('Um dos pedidos deste lote já foi importado. Revise os IDs antes de salvar.');
         }
         const now = new Date().toISOString();
+        const batchActorUid=get().user?.uid;
+        if(!batchActorUid)throw Error('Entre na conta antes de importar o lote.');
+        const shiftSettings=get().storeSettings;
+        const batchShift=currentOpenShift(shiftSettings,new Date(now));
         const routeTail = new Map<string, number>();
         const routeHead = new Map<string, number>();
         get().deliveries.filter((item)=>!item.completed && !isCancelledSiteDelivery(item)).forEach((item)=>{
@@ -2200,8 +2325,10 @@ export const useAppStore = create<AppState>()(
           const nextIndex = delivery.is_urgent ? head - 1 : tail + 1;
           if (delivery.is_urgent) routeHead.set(delivery.route_id, nextIndex);
           else routeTail.set(delivery.route_id, nextIndex);
+          const observedShift=delivery.source_system!=='dfl_site'?shiftForNewRecord(shiftSettings,delivery.created_at||delivery.createdAt||now,new Date(now)):undefined;
           return {
             ...delivery,
+            ...(observedShift?{operational_shift_date:observedShift.date,operational_shift_opened_at:observedShift.openedAt}:{}),
             order_index: delivery.is_urgent ? nextIndex : delivery.order_index ?? nextIndex,
             order_locked: delivery.order_locked === true && !delivery.is_urgent,
             order_source: delivery.is_urgent ? 'manual' : delivery.order_source || 'smart',
@@ -2213,14 +2340,35 @@ export const useAppStore = create<AppState>()(
         });
         set((state) => ({ deliveries: [...prepared, ...state.deliveries] }));
         try {
-          if (prepared.some((delivery) => Boolean(deliveryImportDocumentId(delivery)))) {
+          const realRouteIds=[...new Set(prepared.filter(d=>isDeliveryFulfillment(d)&&d.route_id&&!isSyntheticOperationalRoute(d.route_id)).map(d=>d.route_id))];
+          const observedRoutes=new Map(get().routes.map(r=>[r.id,r]));
+          if (realRouteIds.length || prepared.some((delivery) => Boolean(deliveryImportDocumentId(delivery) || delivery.customer_id || delivery.operational_shift_opened_at || delivery.drinks_catalog_links?.length))) {
             // Nenhum slot pode ser sobrescrito. A verificacao e o commit sao atomicos no Firestore.
             // A transacao le todos os docs ANTES de criar qualquer um.
             if (prepared.length > 250) throw new Error('Lote muito grande; separe em grupos menores.');
             await queueDeliveryDocuments(queueEntityWrite, prepared.map((delivery) => delivery.id), () => runTransaction(db, async (transaction) => {
               const refs = prepared.map((item) => doc(db, 'deliveries', item.id));
-              const previous = await Promise.all(refs.map((ref) => transaction.get(ref)));
+              const [previous] = await Promise.all([
+                Promise.all(refs.map((ref) => transaction.get(ref))),
+                assertActiveCustomerLinks(prepared.map(item => item.customer_id), async id => {
+                  const snap = await transaction.get(doc(db, 'customers', id));
+                  return snap.exists() ? {...snap.data(), id: snap.id} as Customer : undefined;
+                }),
+              ]);
               assertFreshRemoteImportIds(prepared.map((item) => item.id), previous.filter((snapshot) => snapshot.exists()).map((snapshot) => snapshot.id));
+              if(prepared.some(d=>d.drinks_catalog_links?.length))await assertBeverageCatalogLinks(prepared.filter(d=>d.drinks_catalog_links?.length).map(d=>({raw:d.drinks||'',links:d.drinks_catalog_links!})),async id=>{
+                const snap=await transaction.get(doc(db,'stock_products',id));return snap.exists()?{...snap.data(),id:snap.id} as StockProduct:undefined;
+              });
+              const remoteRoutes=await Promise.all(realRouteIds.map(id=>transaction.get(doc(db,'routes',id))));
+              if(remoteRoutes.some(route=>!route.exists()||route.data()?.status!=='aberta'))throw Error('Uma rota do lote não está mais aberta. Atualize e revise os pedidos.');
+              const memberRoutes=remoteRoutes.map(snap=>({...snap.data(),id:snap.id}) as Route);
+              for(const route of memberRoutes)assertAssociationStartState(observedRoutes.get(route.id),route);
+              if(batchShift&&prepared.some(d=>d.operational_shift_opened_at===batchShift.openedAt)){
+                const settings=await transaction.get(doc(db,'store','store_settings'));
+                assertSameOpenShift(batchShift,settings.data()||{},new Date(now));
+              }
+              if(!syncOwnerStillCurrent(batchActorUid,get().user?.uid))throw Error('A conta mudou. Reabra o lote.');
+              for(const route of memberRoutes)transaction.update(doc(db,'routes',route.id),sanitizeForFirebase(routeMembershipPatch(route,nextEntityRevision(route.updated_at??null))));
               prepared.forEach((item, index) => transaction.set(refs[index], sanitizeForFirebase(item)));
             }));
           } else {
@@ -2230,11 +2378,15 @@ export const useAppStore = create<AppState>()(
               doc(db, 'deliveries', delivery.id),
               sanitizeForFirebase(delivery),
             ));
-            await queueDeliveryDocuments(queueEntityWrite, prepared.map((delivery) => delivery.id), () => batch.commit());
+            await queueDeliveryDocuments(queueEntityWrite, prepared.map((delivery) => delivery.id), () => {
+              if(!syncOwnerStillCurrent(batchActorUid,get().user?.uid))throw Error('A conta mudou. Reabra o lote.');
+              return batch.commit();
+            });
           }
           recordActionLatency('delivery_write', Date.now() - r227BatchStartedAt, 'confirmed', prepared.length);
-          const touchedRoutes = Array.from(new Set(prepared.map((delivery) => delivery.route_id).filter(Boolean)));
+          const touchedRoutes = syncOwnerStillCurrent(batchActorUid,get().user?.uid)?Array.from(new Set(prepared.map((delivery) => delivery.route_id).filter(Boolean))):[];
           for (const touchedRouteId of touchedRoutes) {
+            if(!syncOwnerStillCurrent(batchActorUid,get().user?.uid))break;
             // Não desfazer, no mesmo cadastro, a prioridade fixada de uma urgência.
             if (prepared.some((delivery) => delivery.route_id === touchedRouteId && delivery.is_urgent)) continue;
             try {
@@ -2250,7 +2402,7 @@ export const useAppStore = create<AppState>()(
           }
         } catch (error) {
           recordActionLatency('delivery_write', Date.now() - r227BatchStartedAt, 'failed', prepared.length);
-          set((state) => ({ deliveries: rollbackAddedEntities(state.deliveries, prepared), syncError: true }));
+          if(syncOwnerStillCurrent(batchActorUid,get().user?.uid))set((state) => ({ deliveries: rollbackAddedEntities(state.deliveries, prepared), syncError: true }));
           console.error('Erro ao adicionar pedidos em lote:', error);
           throw error;
         }
@@ -2273,6 +2425,8 @@ export const useAppStore = create<AppState>()(
           if ('newRoute' in target && (!chosenMotoboy || !target.newRoute.name.trim())) throw new Error('Informe o nome da rota e um motoboy ativo.');
           const now = new Date();
           const nowIso = now.toISOString();
+          const observedShift=currentOpenShift(initial.storeSettings,now);
+          const operationDay=observedShift?.date||dateKey(now);
           const routeId = 'newRoute' in target
             ? `site-route-${now.getTime()}-${Math.random().toString(36).slice(2, 11)}`
             : target.routeId;
@@ -2282,15 +2436,20 @@ export const useAppStore = create<AppState>()(
           const saved = await runTransaction(db, async (transaction) => {
             const deliverySnap = await transaction.get(deliveryRef);
             const routeSnap = await transaction.get(routeRef);
+            if(observedShift){
+              const settings=await transaction.get(doc(db,'store','store_settings'));
+              assertSameOpenShift(observedShift,settings.data()||{},now);
+            }
             if (!deliverySnap.exists()) throw new Error('Pedido não encontrado no Firestore. Sincronize a Caixa.');
             const remoteDelivery = { ...deliverySnap.data(), id: deliverySnap.id } as Delivery;
+            if(target.expectedUpdatedAt!==undefined)assertEntityRevision(remoteDelivery,target.expectedUpdatedAt);
             let route: Route;
             if ('newRoute' in target) {
               if (routeSnap.exists()) throw new Error('Identificador de rota já utilizado. Tente novamente.');
               route = { id: routeId, name: target.newRoute.name.trim(), status: 'aberta',
                 motoboy_id: chosenMotoboy!.id, motoboy_name: chosenMotoboy!.name,
                 change_money: 0, drinks_summary: '', created_at: nowIso,
-                operational_date: dateKey(now), updated_at: nowIso };
+                operational_date: operationDay, updated_at: nowIso };
             } else {
               if (!routeSnap.exists()) throw new Error('A rota selecionada não existe mais.');
               route = { ...routeSnap.data(), id: routeSnap.id } as Route;
@@ -2308,7 +2467,7 @@ export const useAppStore = create<AppState>()(
             assertSiteRouteAllocation({
               ...remoteDelivery,
               address_string: target.operational?.address_string?.trim() || remoteDelivery.address_string,
-            }, route, now.getTime());
+            }, route, now.getTime(),operationDay);
             // Uma única transação conserva o ID, status e autoridade comercial.
             // Alterações operacionais explícitas não criam outro pedido.
             const draft = target.operational;
@@ -2321,6 +2480,7 @@ export const useAppStore = create<AppState>()(
               if (typeof draft.phone === 'string') patch.phone = draft.phone.trim();
               if (typeof draft.observation === 'string') patch.observation = draft.observation.trim();
               if (draft.payment_method !== undefined) {
+                if(remoteDelivery.site_payment_confirmed_at&&draft.payment_method!==remoteDelivery.payment_method)throw Error('Pagamento confirmado no Site. Confira a conciliação antes de alterar.');
                 if (!['dinheiro','pix','cartao','cartao_credito','cartao_debito'].includes(draft.payment_method)) throw new Error('Pagamento operacional inválido.');
                 patch.payment_method = draft.payment_method;
                 patch.payment_state = paymentStateForInput(draft.payment_method, Boolean(remoteDelivery.is_paid));
@@ -2330,6 +2490,7 @@ export const useAppStore = create<AppState>()(
             if (target.expectedPlannedRouteId !== undefined) Object.assign(patch, { planned_route_id: null, planned_route_at: null });
             transaction.update(deliveryRef, { route_id: routeId, ...patch, updated_at: nowIso });
             if ('newRoute' in target) transaction.set(routeRef, sanitizeForFirebase(route));
+            else transaction.update(routeRef,sanitizeForFirebase(routeMembershipPatch(route,nextEntityRevision(route.updated_at??null))));
             return { remoteDelivery, route, operational: patch };
           });
           set(state => ({
@@ -2384,17 +2545,26 @@ export const useAppStore = create<AppState>()(
               const [[fromSnap, toSnap], snapshots] = await Promise.all([
                 Promise.all([transaction.get(fromRef), toRef ? transaction.get(toRef) : Promise.resolve(null)]),
                 Promise.all(refs.map(ref => transaction.get(ref))),
+                assertActiveCustomerLinks([selectedPatch?.customer_id !== selected.customer_id ? selectedPatch?.customer_id : undefined], async id => {
+                  const snap = await transaction.get(doc(db, 'customers', id));
+                  return snap.exists() ? {...snap.data(), id: snap.id} as Customer : undefined;
+                }),
               ]);
               const remoteFrom = fromSnap.exists() ? { ...fromSnap.data(), id: sourceId } as Route : null;
               const remoteTo = toSnap?.exists() ? { ...toSnap.data(), id: destinationId } as Route : null;
               if (!remoteFrom) throw new Error('A rota de origem foi removida. Sincronize.');
               if (destinationId && !remoteTo) throw new Error('Rota de destino removida. Sincronize.');
+              assertAssociationStartState(from,remoteFrom);if(remoteTo)assertAssociationStartState(to,remoteTo);
               const remotes = snapshots.map(s => s.exists() ? { ...s.data(), id: s.id } as Delivery : null);
               if (remotes.some(d => !d)) throw new Error('Um pedido desapareceu do servidor. Sincronize.');
               assertRouteStopTransfer({
                 selectedId: deliveryId, members: remotes as Delivery[],
                 allSource: remotes as Delivery[], from: remoteFrom, to: remoteTo,
                 destinationId, selectedPatch,
+              });
+              const remoteSelected=remotes.find(d=>d?.id===deliveryId)!;
+              if(selectedPatch?.drinks_catalog_links!==undefined)await assertBeverageCatalogLinks([{raw:selectedPatch.drinks??remoteSelected.drinks??'',links:selectedPatch.drinks_catalog_links,previous:remoteSelected.drinks_catalog_links}],async id=>{
+                const snap=await transaction.get(doc(db,'stock_products',id));return snap.exists()?{...snap.data(),id:snap.id} as StockProduct:undefined;
               });
               const savedById = new Map<string,Delivery>();
               const targetPending = state.deliveries.filter(d => d.route_id === destinationId && !d.completed);
@@ -2419,15 +2589,10 @@ export const useAppStore = create<AppState>()(
                 transaction.update(refs[index], sanitizeForFirebase(patch));
                 savedById.set(remote.id, { ...remote, ...patch } as Delivery);
               }
-              // Se rota conferida mudou, exigir nova conferência antes do despacho.
+              // Every membership change contends on the route, even before readiness exists.
               for (const [ref, route] of ([[fromRef, remoteFrom],[toRef, remoteTo]] as const)) {
-                if (!ref || !route || route.started_at || route.departure_time || !route.departure_ready_at) continue;
-                transaction.update(ref, sanitizeForFirebase({
-                  departure_ready_at: null, departure_ready_signature: null,
-                  departure_ready_revoked_at: nowIso,
-                  departure_ready_revision: (route.departure_ready_revision || 0) + 1,
-                  updated_at: nowIso,
-                }));
+                if (!ref || !route) continue;
+                transaction.update(ref,sanitizeForFirebase(routeMembershipPatch(route,nextEntityRevision(route.updated_at??null))));
               }
               return savedById;
             }));
@@ -2509,11 +2674,11 @@ export const useAppStore = create<AppState>()(
             throw new Error('A rota de destino precisa estar aberta.');
           }
 
-          const deliveryKey = deliveryDate(deliveryToUpdate);
-          const targetRouteKey = routeDate(targetRoute);
+          const deliveryKey = deliveryOperationalDateKey(deliveryToUpdate);
+          const targetRouteKey = routeOperationalDateKey(targetRoute);
           if (
             !targetRouteKey ||
-            (!isAwaitingRedelivery(deliveryToUpdate) && (!deliveryKey || dateKey(deliveryKey) !== dateKey(targetRouteKey)))
+            (!isAwaitingRedelivery(deliveryToUpdate) && (!deliveryKey || deliveryKey !== targetRouteKey))
           ) {
             throw new Error(
               'A rota de destino precisa ser do mesmo dia operacional da entrega.',
@@ -2677,7 +2842,8 @@ export const useAppStore = create<AppState>()(
         let deliveryCommitCompleted = false;
         let customerProjectionApplied=true;
         const conflictSnapshot:{delivery?:Delivery}={};
-        const criticalOperation = isCompleting || isReopening || routeChanged || isReturning || contactChanged || Boolean(linkedContactPatch) || confirmingSitePix || confirmingManualPix || expectedUpdatedAt!==undefined;
+        const customerLinkChanged = updatedData.customer_id !== undefined && updatedData.customer_id !== deliveryToUpdate.customer_id;
+        const criticalOperation = isCompleting || isReopening || routeChanged || isReturning || contactChanged || Boolean(linkedContactPatch) || confirmingSitePix || confirmingManualPix || expectedUpdatedAt!==undefined || customerLinkChanged || updatedData.drinks_catalog_links!==undefined;
         const criticalQueuedAt = Date.now();
         let criticalRemoteStartedAt = 0;
         try {
@@ -2709,9 +2875,14 @@ export const useAppStore = create<AppState>()(
                 needsRoute ? transaction.get(doc(db, 'routes', nextRouteId)) : Promise.resolve(null),
                 customerRef?transaction.get(customerRef):Promise.resolve(null),
                 pixRef?transaction.get(pixRef):Promise.resolve(null),
+                assertActiveCustomerLinks([customerLinkChanged ? nextDelivery.customer_id : undefined], async id => {
+                  const snap = await transaction.get(doc(db, 'customers', id));
+                  return snap.exists() ? {...snap.data(), id: snap.id} as Customer : undefined;
+                }),
               ]);
               if(linkedContactPatch){
                 const remote=contactSnap?.data();
+                assertActiveCustomerRecord(contactSnap?.exists() ? {...remote, id: contactSnap.id} as Customer : undefined, linkedContactPatch.id);
                 const expected=linkedContactPatch.expected;
                 if(!contactSnap?.exists()||JSON.stringify(remote?.phone??null)!==JSON.stringify(expected.phone??null)||
                   JSON.stringify(remote?.phones??[])!==JSON.stringify(expected.phones??[])||(remote?.updated_at||'')!==(expected.updated_at||''))
@@ -2720,6 +2891,11 @@ export const useAppStore = create<AppState>()(
               if(pixSnap?.exists())throw Error('Confirmação Pix já registrada. Sincronize antes de salvar.');
               const remoteDelivery = currentSnap.exists() ? { ...currentSnap.data(), id: currentSnap.id } as Delivery : null;
               const remoteRoute = routeSnap?.exists() ? { ...routeSnap.data(), id: nextRouteId } as Route : null;
+              const previousRef=routeChanged&&previousRouteId&&!isSyntheticOperationalRoute(previousRouteId)?doc(db,'routes',previousRouteId):null;
+              const previousSnap=previousRef?await transaction.get(previousRef):null;
+              const previousRemote=previousSnap?.exists()?{...previousSnap.data(),id:previousSnap.id} as Route:null;
+              if(routeChanged&&remoteRoute)assertAssociationStartState(state.routes.find(r=>r.id===nextRouteId),remoteRoute);
+              if(previousRemote)assertAssociationStartState(state.routes.find(r=>r.id===previousRouteId),previousRemote);
               delete conflictSnapshot.delivery;
               try { assertRemoteDeliveryTransition(deliveryToUpdate, remoteDelivery, dataWithTimestamp, remoteRoute, needsRoute); if(remoteDelivery)assertEntityRevision(remoteDelivery,expectedUpdatedAt); }
               catch (error) {
@@ -2728,14 +2904,20 @@ export const useAppStore = create<AppState>()(
                 if(remoteDelivery&&remoteDelivery.id===id&&(remoteDelivery.updated_at!==deliveryToUpdate.updated_at||remoteDelivery.route_id!==deliveryToUpdate.route_id||Boolean(remoteDelivery.completed)!==Boolean(deliveryToUpdate.completed)||isCancelledSiteDelivery(remoteDelivery)))conflictSnapshot.delivery=remoteDelivery;
                 throw error;
               }
+              if(dataWithTimestamp.drinks_catalog_links!==undefined&&remoteDelivery)await assertBeverageCatalogLinks([{raw:nextDelivery.drinks||'',links:dataWithTimestamp.drinks_catalog_links,previous:remoteDelivery.drinks_catalog_links}],async id=>{
+                const snap=await transaction.get(doc(db,'stock_products',id));return snap.exists()?{...snap.data(),id:snap.id} as StockProduct:undefined;
+              });
+              if(routeChanged&&remoteRoute)transaction.update(doc(db,'routes',remoteRoute.id),sanitizeForFirebase(routeMembershipPatch(remoteRoute,nextEntityRevision(remoteRoute.updated_at??null))));
+              if(previousRef&&previousRemote)transaction.update(previousRef,sanitizeForFirebase(routeMembershipPatch(previousRemote,nextEntityRevision(previousRemote.updated_at??null))));
               transaction.update(deliveryRef, safeData);
               if(pixRef&&pixRecord)transaction.set(pixRef,pixRecord);
-              if (customerRef && updatedCustomerData && contactSnap?.exists()) {
+              const projectionCustomerActive = Boolean(contactSnap?.exists() && !contactSnap.data()?.merged_into && remoteDelivery?.customer_id === customer?.id);
+              if (customerRef && updatedCustomerData && projectionCustomerActive) {
                 transaction.update(customerRef, sanitizeForFirebase(updatedCustomerData));
               }
-              // Alteração explícita de contato já passou pela guarda acima;
-              // não recriamos cadastros removidos apenas para atualizar métricas.
-              return !customerRef||Boolean(contactSnap?.exists());
+              // Alteração explícita de contato já passou pela guarda acima.
+              // Métricas nunca escrevem em aliases ou recriam cadastros removidos.
+              return !customerRef||projectionCustomerActive;
             }).then(applied=>{customerProjectionApplied=applied;});
             await queueDeliveryDocuments(queueEntityWrite, [id], () =>
               updatedCustomerData && customer
@@ -2750,7 +2932,7 @@ export const useAppStore = create<AppState>()(
             // The server proved the customer document absent; evict only the
             // same optimistic cache object, never a newer local edit or remote row.
             set(current=>({customers:current.customers.filter(item=>item.id!==customer.id||item!==optimisticCustomer)}));
-            toast.warning('Baixa salva. Cadastro vinculado não encontrado no servidor.',{id:'delivery-customer-link:'+id,description:'Confira o vínculo do cliente. A entrega não foi revertida.'});
+            toast.warning('Pedido salvo. Cadastro vinculado indisponível.',{id:'delivery-customer-link:'+id,description:'Confira o vínculo do cliente. A alteração do pedido foi preservada.'});
           }
           if(confirmingManualPix&&pixRecord){
             void import('@/lib/integration/client/r76KitchenKick').then(({kickManualPixConfirmation})=>kickManualPixConfirmation(id)).then(result=>{
@@ -3550,6 +3732,9 @@ export const useAppStore = create<AppState>()(
       },
 
       addMotoboyAdjustment: async (adjustment) => {
+        const actorUid=get().user?.uid;
+        if(!actorUid)throw Error('Entre na conta antes de registrar o ajuste.');
+        if(adjustment.kind==='advance'&&adjustment.direction!=='deduction')throw Error('Adiantamento deve ser um abatimento.');
         if(adjustment.stock_supply_id||adjustment.id.startsWith('purchase-freight-'))throw Error('Taxa de coleta exige registro pela compra de origem.');
         if (!/^\d{4}-\d{2}-\d{2}$/.test(adjustment.operational_date)) {
           throw new Error('Data operacional do ajuste inválida.');
@@ -3571,11 +3756,19 @@ export const useAppStore = create<AppState>()(
         const dailySettlementRef = doc(db, 'operational_expenses', settlementDocumentId(
           `motoboy:${adjustment.motoboy_id}:${adjustment.operational_date}`,
         ));
-        await runTransaction(db, async (transaction) => {
+        const saved=await runTransaction(db, async (transaction) => {
           const closed = await transaction.get(dailySettlementRef);
           const existing = await transaction.get(adjustmentRef);
           if (closed.exists()) throw new Error('O acerto deste dia já foi fechado. Não é possível lançar ajustes.');
-          if (existing.exists()) throw new Error('Este retorno/ajuste já foi registrado, inclusive se cancelado. Revise o histórico.');
+          if(existing.exists()){
+            const recorded={...existing.data(),id:existing.id} as MotoboyAdjustment;
+            if(samePendingAdjustmentIntent(recorded,adjustment))return recorded;
+            throw new Error('Este retorno/ajuste já foi registrado, inclusive se cancelado. Revise o histórico.');
+          }
+          const driverRef=doc(db,'motoboys',adjustment.motoboy_id),driverSnap=await transaction.get(driverRef);
+          if(!driverSnap.exists())throw Error('Motoboy não encontrado.');
+          const pendingIndex=freightPendingIndex(driverSnap.data().settlement_pending_by_date);
+          pendingIndex[adjustment.operational_date]=[...new Set([...(pendingIndex[adjustment.operational_date]||[]),adjustment.id])];
           if (returnLinked) {
             const deliveryRef = doc(db, 'deliveries', adjustment.return_delivery_id!);
             const deliverySnap = await transaction.get(deliveryRef);
@@ -3589,11 +3782,15 @@ export const useAppStore = create<AppState>()(
               route:{...routeSnap.data(),id:routeSnap.id} as Route,
               motoboy:{...motoboySnap.data(),id:motoboySnap.id} as Motoboy});
           }
+          if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra o acerto.');
+          transaction.update(driverRef,{settlement_pending_by_date:pendingIndex});
           transaction.set(adjustmentRef, sanitizeForFirebase(adjustment));
+          return adjustment;
         });
+        if(!syncOwnerStillCurrent(actorUid,get().user?.uid))return;
         set((state) => ({
           motoboyAdjustments: [
-            adjustment,
+            saved,
             ...state.motoboyAdjustments.filter((item) => item.id !== adjustment.id),
           ],
         }));
@@ -3612,6 +3809,12 @@ export const useAppStore = create<AppState>()(
           if(remote.stock_supply_id)throw Error('Ajuste vinculado à coleta. Corrija pela origem da compra.');
           if (remote.status !== 'pending') {
             throw new Error(remote.status === 'incorporated' ? 'Ajuste já incorporado a um acerto.' : 'Ajuste já cancelado.');
+          }
+          const driverRef=doc(db,'motoboys',remote.motoboy_id),driver=await transaction.get(driverRef);
+          if(driver.exists()){
+            const index=freightPendingIndex(driver.data().settlement_pending_by_date);
+            releaseFreightReservation(index,remote.operational_date,id);
+            transaction.update(driverRef,{settlement_pending_by_date:index});
           }
           transaction.update(adjustmentRef, sanitizeForFirebase({
             status: 'cancelled',
@@ -3643,6 +3846,10 @@ export const useAppStore = create<AppState>()(
           where('source_id', '==', expense.source_id),
         ));
         if (!historical.empty) throw new Error('Já existe um acerto para este motoboy e dia.');
+        assertExplicitSettlementDisposition(expense);
+        if(!expense.motoboy_id||!expense.operational_date)throw Error('Identidade do acerto inválida.');
+        const pendingRemote=await getDocsFromServer(query(collection(db,'motoboy_adjustments'),where('motoboy_id','==',expense.motoboy_id),where('operational_date','==',expense.operational_date),where('status','==','pending')));
+        assertCompleteSettlementAdjustments(pendingRemote.docs.map(s=>s.id),new Set(adjustmentIds),true);
         const settlementRef = doc(db, 'operational_expenses', settlementDocumentId(expense.source_id));
         const adjustmentRefs = [...new Set(adjustmentIds)].map((id) => doc(db, 'motoboy_adjustments', id));
         const includedIds = new Set(adjustmentIds);
@@ -3662,18 +3869,23 @@ export const useAppStore = create<AppState>()(
           if(!freightDriverSnap.exists())throw Error('Motoboy do acerto não encontrado.');
           const pendingFreights=freightPendingIndex(freightDriverSnap.data().freight_pending_by_date);
           assertFreightIncluded(pendingFreights[expense.operational_date]||[],includedIds);
+          const pendingAdjustments=freightPendingIndex(freightDriverSnap.data().settlement_pending_by_date);
+          assertCompleteSettlementAdjustments(pendingAdjustments[expense.operational_date]||[],includedIds);
           const adjustmentSnapshots = [];
           for (const adjustmentRef of adjustmentRefs) adjustmentSnapshots.push(await transaction.get(adjustmentRef));
+          const remoteAdjustmentRows:MotoboyAdjustment[]=[];
           for (const snapshot of adjustmentSnapshots) {
             if (!snapshot.exists()) throw new Error('Um ajuste pendente não existe mais. Atualize a tela.');
             const adjustment = { ...snapshot.data(), id: snapshot.id } as MotoboyAdjustment;
             assertRemoteSettlementAdjustment(adjustment, localAdjustmentsAtStart.get(snapshot.id));
+            remoteAdjustmentRows.push(adjustment);
             if (adjustment.status !== 'pending' || adjustment.motoboy_id !== expense.motoboy_id || adjustment.operational_date !== expense.operational_date) {
               throw new Error('Um ajuste foi alterado em outro aparelho. Atualize antes de fechar.');
             }
           }
+          assertSettlementQuotaSnapshot(expense,{...freightDriverSnap.data(),id:freightDriverSnap.id} as Motoboy,remoteAdjustmentRows);
           transaction.set(settlementRef, sanitizeForFirebase({ ...expense, id: settlementRef.id }));
-          if(pendingFreights[expense.operational_date]){delete pendingFreights[expense.operational_date];transaction.update(freightDriverRef,{freight_pending_by_date:pendingFreights,updated_at:now});}
+          if(pendingFreights[expense.operational_date]||pendingAdjustments[expense.operational_date]){delete pendingFreights[expense.operational_date];delete pendingAdjustments[expense.operational_date];transaction.update(freightDriverRef,{freight_pending_by_date:pendingFreights,settlement_pending_by_date:pendingAdjustments,updated_at:now});}
           adjustmentRefs.forEach((adjustmentRef) => transaction.update(adjustmentRef, sanitizeForFirebase({
             status: 'incorporated',
             settlement_source_id: expense.source_id,
@@ -3710,6 +3922,10 @@ export const useAppStore = create<AppState>()(
             where('source_id', '==', expense.source_id),
           ));
           if (!historical.empty) throw new Error('Já existe um acerto para este motoboy e dia.');
+          assertExplicitSettlementDisposition(expense);
+          const [,driverId,date]=expense.source_id.split(':');
+          const pendingRemote=await getDocsFromServer(query(collection(db,'motoboy_adjustments'),where('motoboy_id','==',driverId),where('operational_date','==',date),where('status','==','pending')));
+          assertCompleteSettlementAdjustments(pendingRemote.docs.map(s=>s.id),new Set(),true);
           const settlementRef = doc(db, 'operational_expenses', `settlement-${expense.source_id}`);
           await runTransaction(db, async (transaction) => {
             const existing = await transaction.get(settlementRef);
@@ -3718,6 +3934,7 @@ export const useAppStore = create<AppState>()(
             const driverSnap=await transaction.get(doc(db,'motoboys',driverId));
             if(!driverSnap.exists())throw Error('Motoboy do acerto não encontrado.');
             assertFreightIncluded(freightPendingIndex(driverSnap.data().freight_pending_by_date)[date]||[],new Set());
+            assertCompleteSettlementAdjustments(freightPendingIndex(driverSnap.data().settlement_pending_by_date)[date]||[],new Set());
             transaction.set(settlementRef, sanitizeForFirebase({ ...expense, id: settlementRef.id }));
           });
           set((state) => ({ operationalExpenses: [
@@ -4105,13 +4322,21 @@ export const useAppStore = create<AppState>()(
               )
             : undefined;
 
+        if (details?.preferredCustomerId && (!preferredCandidate || !activeCustomer(preferredCandidate))) {
+          throw new Error('Cliente selecionado não está mais disponível. Atualize a lista e selecione novamente.');
+        }
+
         // Um item escolhido anteriormente no autocomplete não é autoridade.
         // Se nome, telefone ou endereço mudaram, a identidade deve ser
         // revalidada antes de reutilizar e enriquecer o cadastro antigo.
         // R195: vínculo explícito para destino temporário. Confere identidade
         // ANTES de qualquer enriquecimento/criação e não modifica customers.
         if (details?.temporaryCustomerId) {
-          const chosen = previousCustomers.find(item => item.id === details.temporaryCustomerId);
+          const selectedId = details.temporaryCustomerId;
+          const chosen = await runTransaction(db, async tx => {
+            const snap = await tx.get(doc(db, 'customers', selectedId));
+            return assertActiveCustomerRecord(snap.exists() ? {...snap.data(), id: snap.id} as Customer : undefined, selectedId);
+          });
           assertTemporaryCustomerBinding({
             origin: details.origin,
             selectedId: details.temporaryCustomerId,
@@ -4163,9 +4388,23 @@ export const useAppStore = create<AppState>()(
           );
 
         const enrichExisting = async (
-          customer: Customer,
+          candidate: Customer,
         ) => {
-          const before = { ...customer };
+          const saved = await queueEntityWrite('customers', candidate.id, () => runTransaction(db, async tx => {
+          const ref = doc(db, 'customers', candidate.id);
+          const snap = await tx.get(ref);
+          const customer = assertActiveCustomerRecord(snap.exists() ? {...snap.data(), id: snap.id} as Customer : undefined, candidate.id);
+          assertEntityRevision(customer, candidate.updated_at ?? null);
+          const currentExplicitSelection = Boolean(
+            explicitPhoneSelection && customer.id === preferredCandidate?.id &&
+            normalizeCustomerName(customer.name) === normalizedName &&
+            customerPhones(customer).some(item => normalizeCustomerPhone(item.number) === normalizedPhone)
+          );
+          const evidence = {address: details?.address, phone: details?.phone};
+          const reusable = (preferredCustomer?.id === customer.id &&
+            (currentExplicitSelection || customerIdentityEvidence(customer, rawName, evidence).reusable)) ||
+            Boolean(findStrongCustomer([customer], rawName, evidence));
+          if (!reusable) throw new Error('Identidade do cliente mudou. Confira o cadastro antes de continuar.');
 
           const updatedFields: Partial<Customer> = {};
 
@@ -4179,7 +4418,7 @@ export const useAppStore = create<AppState>()(
 
           // Destino adicional de cliente escolhido (nunca por telefone isolado).
           // Preserva o primeiro endereco e o principal; evita duplicar o destino.
-          if (explicitPhoneSelection && customer.id === preferredCandidate?.id && details?.address?.trim()) {
+          if (currentExplicitSelection && details?.address?.trim()) {
             const oldAddresses = customerAddresses(customer);
             const candidateAddress = details.address.trim();
             const contacts = customerContactPayload(
@@ -4226,51 +4465,19 @@ export const useAppStore = create<AppState>()(
             updatedFields.phone = normalizedPhone;
           }
 
-          // Se o cliente já estava correto, eliminar o round-trip Firestore inteiro.
-          if (!Object.keys(updatedFields).length) return customer.id;
-          updatedFields.updated_at = now;
-          set((state) => ({
-            customers: state.customers.map(
-              (current) =>
-                current.id === customer.id
-                  ? {
-                      ...current,
-                      ...updatedFields,
-                    }
-                  : current,
-            ),
+          // Revalidar em leitura remota, mas nunca gravar cadastro inalterado.
+          if (!Object.keys(updatedFields).length) return customer;
+          updatedFields.updated_at = nextEntityRevision(customer.updated_at ?? null);
+          tx.update(ref, sanitizeForFirebase(updatedFields));
+          return {...customer, ...updatedFields};
           }));
-
-          try {
-            await updateDoc(
-              doc(db, 'customers', customer.id),
-              sanitizeForFirebase(updatedFields),
-            );
-          } catch (error) {
-            // Cache offline pode apontar para um documento apagado remotamente.
-            // Recria SOMENTE o mesmo ID, com a identidade já revalidada;
-            // nunca cria outro cliente nem faz merge entre pessoas distintas.
-            const code = typeof error === 'object' && error !== null && 'code' in error
-              ? String((error as {code?: unknown}).code || '') : '';
-            if (code === 'not-found' || code === 'firestore/not-found') {
-              try {
-                await setDoc(doc(db, 'customers', customer.id),
-                  sanitizeForFirebase({...before, ...updatedFields}), {merge: true});
-                return customer.id;
-              } catch (recoveryError) {
-                console.error('Falha ao recuperar cadastro ausente no Firestore:', recoveryError);
-              }
-            }
-            set((state) => ({
-              customers: state.customers.map(
-                (current) => current.id === customer.id ? before : current,
-              ),
-            }));
-            console.error('Erro ao atualizar cliente existente:', error);
-            throw error;
-          }
-
-          return customer.id;
+          // Não sobrescrever atualização mais recente recebida por listener.
+          set(state => ({
+            customers: state.customers.map(current =>
+              current.id === candidate.id && current.updated_at === candidate.updated_at && activeCustomer(current)
+                ? saved : current),
+          }));
+          return saved.id;
         };
 
         if (existing) {

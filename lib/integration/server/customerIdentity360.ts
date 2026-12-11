@@ -1,9 +1,14 @@
-import type {Firestore,DocumentData} from 'firebase-admin/firestore';
+import type {Firestore,DocumentData,Transaction} from 'firebase-admin/firestore';
 import type {Customer,Delivery} from '@/types';
 import {identityDecision,identityDisplayName} from '@/lib/customer-identity-360';
 import {customerContactPayload,customerPhones,customerAddresses} from '@/lib/customer-contact-book';
 import {deliveryCustomerCharge} from '@/lib/delivery-finance';
 const AUDIT='customer_identity_audit',IDENTITIES='integration_external_identities';
+/** Never tombstone or undo identities that now own confirmed place relations. */
+async function assertNoPlaceRelations(db:Firestore,tx:Transaction,ids:string[]){
+ const rows=await Promise.all(ids.flatMap(id=>['customer_place_destinations','customer_place_orders'].map(name=>tx.get(db.collection(name).where('customer_id','==',id).limit(1)))));
+ if(rows.some(r=>!r.empty))throw Error('Cliente possui vínculos de local ou pedidos históricos. Revise essas relações antes da unificação ou reversão.');
+}
 const clean=<T>(v:T):T=>JSON.parse(JSON.stringify(v));
 const validId=(v:string)=>typeof v==='string'&&v.length>0&&v.length<=180&&!v.includes('/');
 function assertCustomer(c:Customer){if(c.merged_into||c.internal_owner_verified||c.exclude_from_rankings||c.exclude_from_analytics||c.operational_review?.events?.length)throw Error('Cadastro protegido ou já incorporado.');}
@@ -20,6 +25,7 @@ export async function mergeCustomerIdentity(db:Firestore,uid:string,sourceId:str
   const decision=identityDecision(source,target);
   if(decision==='distinct'||(automatic&&decision!=='strong'))throw Error('Não há evidência suficiente de que sejam a mesma pessoa.');
   if(!si.empty||!ti.empty)throw Error('Cadastro integrado: preservar os vínculos externos.');
+  await assertNoPlaceRelations(db,tx,[sourceId,targetId]);
   if(sd.size+td.size>180)throw Error('Histórico extenso: requer revisão assistida.');
   const orders=[...sd.docs,...td.docs].map(d=>({...d.data(),id:d.id}) as Delivery);
   assertOrders(orders);
@@ -43,6 +49,7 @@ export async function undoCustomerIdentity(db:Firestore,uid:string,id:string){
   const sr=db.collection('customers').doc(a.sourceId),tr=db.collection('customers').doc(a.targetId);
   const [s,t,sourceRows,targetRows,si,ti]=await Promise.all([tx.get(sr),tx.get(tr),tx.get(db.collection('deliveries').where('customer_id','==',a.sourceId).limit(1)),tx.get(db.collection('deliveries').where('customer_id','==',a.targetId).limit(181)),tx.get(db.collection(IDENTITIES).where('local_entity_type','==','customer').where('local_entity_id','==',a.sourceId).limit(1)),tx.get(db.collection(IDENTITIES).where('local_entity_type','==','customer').where('local_entity_id','==',a.targetId).limit(1))]);
   if(!s.exists||!t.exists||s.data()?.identity_merge_id!==id||s.data()?.updated_at!==a.at||t.data()?.updated_at!==a.at||!sourceRows.empty||!si.empty||!ti.empty)throw Error('O cadastro recebeu alterações posteriores. Nada foi sobrescrito.');
+  await assertNoPlaceRelations(db,tx,[a.sourceId,a.targetId]);
   const expected=new Set<string>([...a.deliveryIds,...a.targetDeliveryIds]),moved=new Set<string>(a.deliveryIds);
   if(targetRows.size!==expected.size||targetRows.docs.some(d=>!expected.has(d.id)||(moved.has(d.id)&&d.data().updated_at!==a.at)))throw Error('Pedidos alterados após a unificação. Revise antes de desfazer.');
   const at=new Date().toISOString();

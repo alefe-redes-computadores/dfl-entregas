@@ -59,7 +59,7 @@ const store=read('store/useAppStore.ts');
 check(store.includes('site_operational_payment_override')&&store.includes('transaction.update(deliveryRef, { route_id: routeId, ...patch'),'alocacao conserva documento e atualiza dados transacionalmente');
 check(store.includes('keepPinnedStopPositions'),'paradas fixadas continuam protegidas');
 const panel=read('components/store/SiteInboxPanel.tsx');
-check(panel.includes('Revisar pedido')&&panel.includes('operational = reviewOpen'),'caixa permite revisar e escolher rota');
+check(panel.includes('Revisar pedido')&&panel.includes('siteOperationalChanges(baseline.current.fields')&&panel.includes('expectedUpdatedAt=baseline.current.revision')&&panel.includes('onClick={()=>setSelection(route.id)}')&&panel.includes('<FilterSheet title="Vincular rota"'),'caixa permite revisar e escolher rota');
 const persistence=read('lib/integration/server/siteOrderPersistence.ts');
 check(persistence.includes('site_operational_payment_override'),'sincronizacao Site preserva ajuste operacional explicito');
 const page=read('app/entregas/nova/page.tsx');

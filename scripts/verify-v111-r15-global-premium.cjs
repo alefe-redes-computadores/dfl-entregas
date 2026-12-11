@@ -94,7 +94,7 @@ ok('cadastro verifica duplicata por nome canônico',picker.includes('canonicalSt
 ok('cadastro evita reentrada durante gravação',picker.includes('const create = async () => {\n    if (createBusyRef.current) return;')&&picker.includes('createBusyRef.current = true'));
 ok('cadastro mantém operação existente',picker.includes('await addStockProduct(product)')&&picker.includes('onChange(product.id)'));
 const center=read('components/home/OperationalCommandCenter.tsx');
-ok('acerto de motoboy memorizado por snapshot',center.includes('const settlementTasks = useMemo(')&&center.includes('[motoboys, routes, deliveries, operationalExpenses, motoboyAdjustments, stockSupplies]')&&center.includes('adjustments: motoboyAdjustments'));
+ok('acerto de motoboy memorizado por snapshot',center.includes('const settlementTasks = useMemo(')&&center.includes('[motoboys,allRoutes,allDeliveries,operationalExpenses,motoboyAdjustments,stockSupplies,shiftOpen,settlementShift,settlementToday]')&&center.includes('adjustments:motoboyAdjustments'));
 ok('fila externa iFood preservada',center.includes('externalPending.length')&&center.includes('confirmationHref'));
 const pre=read('scripts/pre-apk.cjs');
 ok('regressão R15 registrada no PRE-APK',pre.includes('scripts/verify-v111-r15-global-premium.cjs'));

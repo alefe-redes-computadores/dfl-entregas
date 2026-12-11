@@ -57,7 +57,31 @@ export interface StockProductPresentation {
   active: boolean;
 }
 
+/** Product-only source evidence; no receipt photo or complete fiscal text. */
+export type StockReceiptCodeKind = 'gtin' | 'supplier' | 'unverified';
+export interface StockReceiptLine {
+  lines: number[];
+  name: string;
+  code?: string;
+  code_kind?: StockReceiptCodeKind;
+  unit: StockSupplyUnit;
+  quantity: number;
+  unit_price_10000: number;
+  gross_cents: number;
+  discount_cents: number;
+  surcharge_cents: number;
+  total_cents: number;
+}
+export interface StockReceiptEvidence {
+  lines: number[];
+  quantity: number;
+  unit: StockSupplyUnit;
+  totalCents: number;
+  sources?: StockReceiptLine[];
+  supplier_id?: string;
+}
 export interface StockSupplyItem {
+  receipt_evidence?: StockReceiptEvidence;
   id: string;
   name: string;
   quantity: number;
@@ -74,7 +98,24 @@ export interface StockSupplyItem {
   purchase_unit_price?: number;
 }
 
+/** Document evidence, not an independent payment or stock ledger. */
+export interface StockReceiptDocument {
+  recognized_cents: number;
+  selected_cents: number;
+  declared_total_cents: number | null;
+  declared_gross_cents: number | null;
+  document_discount_cents: number;
+  document_surcharge_cents: number;
+  item_discount_cents: number;
+  item_surcharge_cents: number;
+  unrecognized_count: number;
+  /** Digest of a checksum-valid, explicitly labeled access key; never the raw key. */
+  fiscal_key_digest?: string;
+  reviewed_products_cents?: number;
+  review_reason?: string;
+}
 export interface StockSupply {
+  receipt_document?: StockReceiptDocument;
   id: string;
   occurred_at: string;
   status: StockSupplyStatus;
@@ -171,10 +212,19 @@ export interface OperationalExpense {
   freight_corrections?: Array<{previous_amount:number;next_amount:number;reason:string;at:string;actor_uid:string;actor_name?:string}>;
   /** Valor financeiro do acerto depois de ajustes reais, sem compensar dinheiro das entregas. */
   settlement_net_payable?: number;
+  settlement_excess_deductions?:number;
+  settlement_prior_store_credit?:number;
+  settlement_prior_motoboy_credit?:number;
+  settlement_balance_disposition?:'zero'|'settled'|'carry_forward';
+  settlement_cash_conference_confirmed?:boolean;
   /** Valor efetivamente transferido entre loja e motoboy no fechamento de caixa. */
   settlement_cash_balance?: number;
   settlement_adjustments?: MotoboySettlementAdjustment[];
   settlement_delivery_count?: number;
+  /** Snapshot of Rota 0 services counted by fixed contract, without extra freight addition. */
+  settlement_included_collection_ids?: string[];
+  settlement_remunerable_count?: number;
+  settlement_driver_rule?: {type?:MotoboyType; payment_rule?:MotoboyPaymentRule};
   settlement_route_count?: number;
   /** Valor líquido das vendas em dinheiro que pertence à loja. */
   settlement_cash_collected?: number;
@@ -360,6 +410,10 @@ export interface SiteOrderTimelineEntry {
 export interface Delivery {
   id: string;
   route_id: string;
+  /** Local operational competence, recorded from a confirmed opening receipt.
+   * Commercial timestamps and platform identities are unchanged. */
+  operational_shift_date?: string;
+  operational_shift_opened_at?: string;
   /** Reatribuições de rota confirmadas e auditáveis; até 20 eventos por pedido. */
   route_transfer_audit?: import('@/lib/operation/route-stop-transfer-policy').StopTransferAudit[];
   fulfillment_mode?: FulfillmentMode; // legado sem campo = delivery
@@ -423,6 +477,8 @@ export interface Delivery {
   site_order_reward_id?: string | null;
 
   origin: OrderOrigin;
+  /** Explicit operator-confirmed commercial channel; external origin remains loja. */
+  manual_commercial_channel?: 'whatsapp' | null;
   confirmation_code?: string;
   customer_id: string;
   value: number;
@@ -449,6 +505,8 @@ export interface Delivery {
   /** Devolvido fisicamente a loja, sem baixa, venda nova ou cancelamento. */
   return_to_store?: import('@/lib/operation/return-to-store').DeliveryReturnToStore | null;
   drinks?: string;
+  /** Explicit local catalog selections; legacy drinks text retains commercial authority. */
+  drinks_catalog_links?: import('@/lib/operation/beverage-normalization').BeverageCatalogLink[];
   /** A edição humana de Bebidas prevalece sobre projeções posteriores do Site. */
   drinks_manual_override?: boolean;
   drinks_manual_override_at?: string;

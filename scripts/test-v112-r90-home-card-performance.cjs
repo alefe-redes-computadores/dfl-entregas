@@ -31,14 +31,14 @@ ok(home.includes('const next=storeOrdersVisibleLimit+12;setStoreOrdersVisibleLim
 ok(home.includes('pendingStoreOrders.length > storeOrdersVisibleLimit')&&home.includes('completedStoreOrders.length > completedStoreOrdersVisibleLimit'),'botões só aparecem se houver itens ocultos na respectiva seção');
 ok(home.includes('const next=completedStoreOrdersVisibleLimit+12;setCompletedStoreOrdersVisibleLimit(next);writeVisualLimit('),'concluídos restantes também podem ser acessados progressivamente');
 ok(home.includes("const homeVisualScope = `home:${selectedDateKey}:${globalMotoboy || 'all'}`")&&home.includes('readVisualLimit(`${homeVisualScope}:store-limit`,8)')&&home.includes('readVisualLimit(`${homeVisualScope}:completed-limit`,8)')&&home.includes('[selectedDateKey, homeVisualScope]'),'limites isolados por período e motoboy, com padrão oito em contexto novo');
-ok(home.includes('const faturamentoTotal = (globalMotoboy ? deliveriesDoDia : ordersDoDia).reduce('),'faturamento inclui a lista total, não a fatia visual');
+ok(home.includes('const ordersDoDia=ordersForContext(deliveries,routeIndex,selectedDateKey,globalMotoboy)')&&home.includes('const faturamentoTotal = ordersDoDia.reduce(')&&home.includes('summaryValue=liveContext?faturamentoTotal:distributionOrders.reduce('),'faturamento inclui a lista total, não a fatia visual');
 ok(home.includes('const pickupCount =')&&home.includes('const counterCount =')&&home.includes('const platformCount ='),'contagem de todas as modalidades preservada');
-ok(home.includes('isPrivacyMode')&&home.includes('Faturamento do período'),'privacidade mantida no painel');
+ok(home.includes('isPrivacyMode')&&home.includes('Valor dos pedidos')&&home.includes('Valor dos concluídos'),'privacidade mantida no painel');
 // Histórico leve, só monta quando necessário e preserva acesso aos detalhes.
 ok(closed.includes('recentFirst.slice(0, visibleLimit)'),'histórico mantém paginação de rotas');
 ok(closed.includes('changeLimit(visibleLimit + 10)')&&closed.includes('setVisibleLimit(next);writeVisualLimit(limitKey,next)'),'histórico completo pode ser alcançado');
 ok(closed.includes('motoboyById.get(groupKey.slice(3))')&&closed.includes("const groupKey=personId?'id:'+personId:'legacy:'+route.id"),'agrupamento dos motoboys preservado');
-ok(closed.includes('<LazyClosedRouteCard key={route.id} route={route} hideMotoboyActions={hideMotoboyActions} />'),'rotas fechadas usam preview de custo reduzido');
+ok(closed.includes('<LazyClosedRouteCard key={route.id} route={route} orderCount={deliveries?counts.get(route.id)||0:undefined} hideMotoboyActions={hideMotoboyActions} />'),'rotas fechadas usam preview de custo reduzido');
 ok(!closed.includes('<RouteAccordion'),'histórico recolhido não monta accordion pesado');
 ok(lazy.includes('memo(function LazyClosedRouteCard'),'prévia memoizada por rota');
 ok(lazy.includes('if (showDetails)'),'accordion é montado somente quando usuário solicita');

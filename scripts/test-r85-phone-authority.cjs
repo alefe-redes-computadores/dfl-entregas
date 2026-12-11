@@ -78,4 +78,21 @@ assert.equal(recover({},route,'(55) 34999-92756'),null,'invalid recipient');
 for(const patch of [{source_system:'dfl_site'},{completed:true},{operational_dismissed_at:at},{site_order_status:'Cancelado'},{developer_test:true},{notify_whatsapp:true,manual_messaging_opt_in_v1:true}]){
  assert.equal(recover(patch),null,JSON.stringify(patch));
 }
+const scope=load('lib/operation/order-contact-scope.ts',{'@/lib/integration/contactCorrectionPolicy':contact,'@/lib/integration/manualContactRevision':load('lib/integration/manualContactRevision.ts',{'../phone':phone}),'@/lib/integration/manualMessagingPolicy':manual,'@/lib/delivery-mode':load('lib/delivery-mode.ts')});
+const recipient={...base,customer_id:'customer-1',updated_at:at};
+const registry={id:'customer-1',name:'Pessoa de teste',phone:recipient.phone,phones:[{id:'old',number:recipient.phone,primary:true},{id:'other',number:'3434999275',label:'Compartilhado'}],updated_at:at};
+const correction={delivery:recipient,customer:registry,phone:'34999999276',scope:'order',consent:false,confirmedIdentity:false,nonce:'synthetic-unique-revision-001'};
+assert.equal(scope.orderRecipient({phone:''}),null,'registry cannot substitute an absent recipient');
+assert.equal(scope.maskContact(recipient.phone),'•••• 9275');
+const planned=scope.planOrderContactCorrection(correction);
+assert.equal(planned.linked,undefined);
+assert.deepEqual(Object.keys(planned.patch).sort(),['manual_contact_revision','manual_messaging_opt_in_v1','notify_whatsapp','phone']);
+assert.equal(planned.patch.phone,'34999999276');assert.equal(planned.patch.notify_whatsapp,false);
+assert.throws(()=>scope.planOrderContactCorrection({...correction,scope:'customer'}),/identidade/);
+const both=scope.planOrderContactCorrection({...correction,scope:'customer',confirmedIdentity:true,consent:true});
+assert.equal(both.linked.id,registry.id);assert.equal(both.linked.next.phones.length,3);assert.equal(both.linked.next.phone,registry.phone);assert.equal(both.patch.notify_whatsapp,true);
+assert.deepEqual(both.linked.next.phones.slice(0,2).map(x=>x.number),registry.phones.map(x=>x.number));
+assert.throws(()=>scope.planOrderContactCorrection({...correction,scope:'customer',confirmedIdentity:true,customer:{...registry,id:'other'}}),/vínculo/);
+assert.throws(()=>scope.planOrderContactCorrection({...correction,delivery:{...recipient,source_system:'dfl_site'}}),/autoridade/);
+assert.throws(()=>scope.planOrderContactCorrection({...correction,phone:recipient.phone}),/diferente/);
 console.log('R85 GOLD PHONE: canonical UI, sender, correction, preserved legacy data, late notices and route guards passed');

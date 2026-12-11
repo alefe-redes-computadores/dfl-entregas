@@ -52,6 +52,16 @@ export const deliveryDate = (delivery: {
   firstValidTimestamp(delivery.created_at, delivery.createdAt)?.toISOString() ||
   '';
 
+/** Only a consistent, explicit operational receipt stamp overrides the civil day.
+ * Integrated Site orders retain their creation time; a linked route is projected separately. */
+export function deliveryOperationalDateKey(delivery:{created_at?:string;createdAt?:string;source_system?:string;operational_shift_date?:string;operational_shift_opened_at?:string}):string{
+ const created=firstValidTimestamp(delivery.created_at,delivery.createdAt);
+ if(!created)return '';
+ const opened=firstValidTimestamp(delivery.operational_shift_opened_at);
+ if(delivery.source_system!=='dfl_site'&&opened&&validOperationalDateKey(delivery.operational_shift_date)&&dateKey(opened)===delivery.operational_shift_date&&opened.getTime()<=created.getTime())return delivery.operational_shift_date!;
+ return dateKey(created);
+}
+
 export const routeDate = (route: {
   created_at?: string;
   started_at?: string;

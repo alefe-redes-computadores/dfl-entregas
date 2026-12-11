@@ -10,7 +10,8 @@ const expense=read('app/despesas/novo/page.tsx'),supply=read('app/abastecimentos
 const health=read('lib/site-integration-health.ts');
 const pre=read('scripts/pre-apk.cjs');
 for(const v of ['export function createSerializedWriteQueue()',"tail.then(async () => {",'await persist(snapshot);','tail = operation.catch(() => undefined);'])ok(queue.includes(v),'serialization: '+v);
-for(const v of ["import { createSerializedWriteQueue }",'const queueStoreSettingsWrite = createSerializedWriteQueue();','await queueStoreSettingsWrite(safeData, (snapshot) => setDoc(','if (get().storeSettings === newSettings)'])ok(store.includes(v),'store: '+v);
+for(const v of ["import { createSerializedWriteQueue }",'const queueStoreSettingsWrite = createSerializedWriteQueue();','await queueStoreSettingsWrite(sanitizeForFirebase(patch), async snapshot =>','await setDoc(ref,snapshot,{merge:true})','if (!hasTransition && get().storeSettings === newSettings && syncOwnerStillCurrent(uid,get().user?.uid))'])ok(store.includes(v),'store: '+v);
+ok(store.includes('if (!syncOwnerStillCurrent(uid,get().user?.uid))')&&store.includes('const saved = await runTransaction(db, async tx =>')&&store.includes('tx.set(ref,sanitizeForFirebase(confirmed),{merge:true})'),'shift transition must use remote transaction and patch receipt');
 for(const [name,source] of [['expense',expense],['supply',supply]]){
  for(const v of ['useRef','saveInFlight.current=true'.replace('=true','=true')]){} // exact spacing differs
  ok(source.includes('saveInFlight.current'),'form guarded: '+name);

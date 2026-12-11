@@ -5,11 +5,12 @@ import { useState } from 'react';
 import {
   Activity, BellRing, ChevronDown, ChevronRight, LogOut, MessageSquareText,
   RefreshCw, ShieldCheck, SlidersHorizontal, Sparkles, UserRound,
-  UsersRound, WalletCards, Heart, type LucideIcon,
+  UsersRound, WalletCards, Heart, Palette, type LucideIcon,
 } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { useAppStore } from '@/store/useAppStore';
 import { UserAvatar } from '@/components/UserAvatar';
+import { OwnerProfileEditor } from '@/components/OwnerProfileEditor';
 import { useOwnerProfile } from '@/store/useOwnerProfile';
 import { resolveOwnerPhoto, ownerPhotoCandidates } from '@/lib/operation/owner-profile';
 import { isSuperadminUid } from '@/lib/access/roles';
@@ -40,7 +41,7 @@ function Destination({ icon: Icon, title, description, tone = 'neutral', onClick
 }) {
   const style = tones[tone];
   return <button type="button" onClick={onClick}
-    className={`group flex min-h-[70px] w-full items-center gap-3 px-3.5 py-3 text-left transition-colors active:bg-white/[.04] focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400 ${first ? '' : 'border-t border-zinc-800/75'}`}>
+    className={`group flex min-h-[58px] w-full items-center gap-3 px-3.5 py-3 text-left transition-colors active:bg-white/[.04] focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400 ${first ? '' : 'border-t border-zinc-800/75'}`}>
     <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-[13px] ${style.icon}`}><Icon size={19} strokeWidth={2}/></span>
     <span className="min-w-0 flex-1">
       <strong className="block text-[13px] font-black text-zinc-100">{title}</strong>
@@ -58,6 +59,8 @@ export default function MaisPage() {
   const isDiagnosticsAdmin = isSuperadminUid(user?.uid);
   const health=useLiveHealth();
   const [leaving, setLeaving] = useState(false);
+  const theme=useAppStore(s=>s.theme);const setTheme=useAppStore(s=>s.setTheme);
+  const syncing=useAppStore(s=>s.isSyncing);const syncError=useAppStore(s=>s.syncError);
   const handleLogout = async () => {
     if (leaving) return;
     setLeaving(true);
@@ -67,54 +70,8 @@ export default function MaisPage() {
   };
 
   return <main className="dfl-page mx-auto max-w-3xl gap-4 animate-in fade-in duration-300">
-    <header className="px-1 pt-1">
-      <div className="mb-1 flex items-center gap-2 text-emerald-300">
-        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-        <p className="text-[9px] font-black uppercase tracking-[0.2em]">Seu centro de controle</p>
-      </div>
-      <h1 className="font-heading text-[25px] font-black tracking-tight text-zinc-50">Mais</h1>
-      <p className="mt-1 max-w-md text-[12px] leading-relaxed text-zinc-400">Configurações, inteligência e segurança. A gestão do dia a dia fica na Loja.</p>
-    </header>
-
-    <section aria-label="Acessos principais" className="grid grid-cols-2 gap-2.5">
-      <button type="button" onClick={() => router.push('/mais/preferencias')}
-        className="flex min-h-[94px] flex-col justify-between rounded-[20px] border border-emerald-500/25 bg-gradient-to-br from-emerald-500/[.14] to-zinc-900/70 p-3.5 text-left transition active:scale-[.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400">
-        <div className="flex w-full items-start justify-between"><SlidersHorizontal size={21} className="text-emerald-300"/><ChevronRight size={15} className="text-emerald-500"/></div>
-        <div><strong className="block text-[13px] font-black text-zinc-50">Preferências</strong><span className="mt-1 block text-[10px] leading-snug text-zinc-400">Rotas, Site e loja</span></div>
-      </button>
-      <button type="button" onClick={() => router.push('/mais/notificacoes')}
-        className="flex min-h-[94px] flex-col justify-between rounded-[20px] border border-sky-500/20 bg-gradient-to-br from-sky-500/[.09] to-zinc-900/70 p-3.5 text-left transition active:scale-[.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400">
-        <div className="flex w-full items-start justify-between"><BellRing size={21} className="text-sky-300"/><ChevronRight size={15} className="text-sky-500"/></div>
-        <div><strong className="block text-[13px] font-black text-zinc-50">Notificações e alertas</strong><span className="mt-1 block text-[10px] leading-snug text-zinc-400">Central, preferências e permissões</span></div>
-      </button>
-      {isDiagnosticsAdmin && <button type="button" onClick={() => router.push('/mais/comunicacao')}
-        className="col-span-2 flex min-h-[78px] items-center gap-3 rounded-[18px] border border-amber-500/20 bg-gradient-to-r from-amber-500/[.09] to-zinc-900/70 px-3.5 py-3 text-left active:scale-[.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[14px] bg-amber-500/10 text-amber-300"><MessageSquareText size={19}/></span>
-        <span className="min-w-0 flex-1"><strong className="block text-[12px] font-black text-zinc-100">Comunicação com clientes</strong>
-          <span className="mt-1 block text-[10px] leading-snug text-zinc-400">Histórico e acompanhamento de mensagens</span></span>
-        <ChevronRight size={16} className="shrink-0 text-amber-400"/>
-      </button>}
-    </section>
-
-    {isDiagnosticsAdmin && <section aria-label="Análises e inteligência" className="space-y-2.5">
-      <SectionHeading eyebrow="Inteligência" title="Análises e oportunidades" />
-      <div className="overflow-hidden rounded-[20px] border border-zinc-800 bg-zinc-900/35">
-        <Destination first tone="violet" icon={Sparkles} title="Inteligência de clientes" description="Relacionamento, bairros, histórico e radar operacional" onClick={() => router.push('/mais/inteligencia')}/>
-      </div>
-    </section>}
-
-    <section aria-label="Aplicativo e ferramentas" className="space-y-2.5">
-      <SectionHeading eyebrow="Sistema" title="Infraestrutura e continuidade" />
-      <div className="overflow-hidden rounded-[20px] border border-zinc-800 bg-zinc-900/35">
-        {isDiagnosticsAdmin&&<Destination first tone={health.summary.tone==='amber'?'amber':'sky'} icon={Activity} title="Saúde dos serviços" description={health.summary.title} onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/saude',true))}/>}
-        <Destination first={!isDiagnosticsAdmin} tone="sky" icon={RefreshCw} title="Atualizações do aplicativo" description="Versões do APK, instalação e segurança" onClick={() => router.push('/mais/atualizacoes')}/>
-        {isDiagnosticsAdmin && <Destination tone="neutral" icon={UsersRound} title="Acessos e segurança" description="Permissões, convites e proteção da equipe" onClick={() => router.push('/mais/acessos')}/>}
-        {isDiagnosticsAdmin && <Destination tone="neutral" icon={ShieldCheck} title="Diagnóstico local" description="Verificações técnicas e saúde do dispositivo" onClick={() => router.push('/mais/diagnostico')}/>}
-      </div>
-    </section>
-
-    <section aria-label="Conta e segurança" className="space-y-2.5">
-      <SectionHeading eyebrow="Conta" title="Sua sessão" />
+    <section aria-label="Minha conta" className="space-y-2">
+      <SectionHeading eyebrow="Conta" title="Minha conta"/>
       <details className="group overflow-hidden rounded-[18px] border border-zinc-800 bg-zinc-900/30">
         <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-3.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400">
           <span className="grid h-9 w-9 shrink-0 overflow-hidden rounded-xl bg-zinc-800 text-zinc-300"><UserAvatar photoURL={resolveOwnerPhoto(user,profile)} fallbackPhotoURLs={ownerPhotoCandidates(user,profile)} name={user?.displayName} className="h-9 w-9" fallbackClassName="text-xs"/></span>
@@ -122,9 +79,38 @@ export default function MaisPage() {
           <ChevronDown size={16} className="text-zinc-500 transition-transform group-open:rotate-180"/>
         </summary>
         <div className="break-all border-t border-zinc-800 px-4 py-3 text-[11px] leading-relaxed text-zinc-400">{user?.email || 'Conta operacional'}<p className="mt-1 text-zinc-500">Acesso protegido pelas permissões da operação.</p></div>
+        <div className="px-3 pb-3"><OwnerProfileEditor/></div>
       </details>
+
+    </section>
+    <section aria-label="Experiência do aplicativo" className="space-y-2">
+      <SectionHeading eyebrow="Aplicativo" title="Experiência do aplicativo"/>
+      <div className="overflow-hidden rounded-[18px] border border-zinc-800 bg-zinc-900/35">
+        <details className="group"><summary className="flex min-h-14 cursor-pointer items-center gap-3 px-3.5 text-sm font-bold"><Palette size={19} className="text-violet-300"/><span className="flex-1">Aparência</span><ChevronDown size={16}/></summary><div className="grid grid-cols-3 gap-2 p-3">{(['dark','light','system'] as const).map(value=><button key={value} type="button" aria-pressed={theme===value} onClick={()=>setTheme(value)} className={'min-h-11 rounded-xl border text-xs font-bold '+(theme===value?'border-violet-500/40 bg-violet-500/10 text-violet-200':'border-zinc-800 text-zinc-400')}>{{dark:'Escuro',light:'Claro',system:'Sistema'}[value]}</button>)}</div></details>
+        <Destination tone="sky" icon={BellRing} title="Notificações e ações" description="Central, preferências e permissões" onClick={()=>router.push('/mais/notificacoes')}/>
+        {isDiagnosticsAdmin&&<Destination tone="emerald" icon={MessageSquareText} title="Comunicação com clientes" description="Canais, histórico e acompanhamento" onClick={()=>router.push('/mais/comunicacao')}/>}
+      </div>
+    </section>
+    {isDiagnosticsAdmin && <section aria-label="Inteligência e integridade" className="space-y-2">
+      <SectionHeading eyebrow="Operação" title="Inteligência e integridade"/>
+      <div className="overflow-hidden rounded-[18px] border border-zinc-800 bg-zinc-900/35">
+        <Destination first tone="sky" icon={ShieldCheck} title="Diagnóstico local" description="Desempenho, integridade e dispositivo" onClick={()=>router.push('/mais/diagnostico')}/>
+        <Destination tone={health.summary.tone==='amber'?'amber':'emerald'} icon={Activity} title="Saúde dos serviços" description={health.summary.title} onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/saude',true))}/>
+        <Destination tone="sky" icon={RefreshCw} title="Sincronização" description={syncing?'Atualização em andamento':syncError?'Confira a falha e tente novamente':'Diagnóstico e atualização da nuvem'} onClick={()=>router.push('/mais/diagnostico')}/>
+        <Destination tone="violet" icon={Sparkles} title="Inteligência de clientes" description="Relacionamento, histórico e radar operacional" onClick={()=>router.push('/mais/inteligencia')}/>
+      </div>
+    </section>}
+    {isDiagnosticsAdmin&&<section aria-label="Dados e recuperação" className="space-y-2"><SectionHeading eyebrow="Dados" title="Dados e recuperação"/><div className="overflow-hidden rounded-[18px] border border-zinc-800 bg-zinc-900/35"><Destination first tone="sky" icon={RefreshCw} title="Recuperação de eventos e dados" description="Consultar eventos do Site, confirmação e diagnóstico" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/diagnostico',true))}/><Destination tone="violet" icon={ShieldCheck} title="Auditoria e integridade" description="Evidências e verificações operacionais" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/acompanhamento/auditoria',true))}/></div></section>}
+    <section aria-label="Aplicativo e segurança" className="space-y-2">
+      <SectionHeading eyebrow="Proteção" title="Aplicativo e segurança"/>
+      <div className="overflow-hidden rounded-[18px] border border-zinc-800 bg-zinc-900/35">
+        {isDiagnosticsAdmin&&<Destination first tone="violet" icon={UsersRound} title="Segurança e privacidade" description="Acessos, permissões e proteção da equipe" onClick={()=>router.push('/mais/acessos')}/>}
+        <Destination first={!isDiagnosticsAdmin} tone="emerald" icon={RefreshCw} title="Versão e atualizações" description="APK, instalação e segurança" onClick={()=>router.push('/mais/atualizacoes')}/>
+        <Destination tone="neutral" icon={SlidersHorizontal} title="Preferências da operação" description="Rotas, Site e configurações existentes" onClick={()=>router.push('/mais/preferencias')}/>
+      </div>
       <button type="button" disabled={leaving} onClick={() => void handleLogout()}
         className="flex min-h-11 w-full items-center justify-center gap-2 rounded-[15px] border border-rose-500/15 text-xs font-bold text-rose-300 transition active:bg-rose-500/5 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-400"><LogOut size={16}/>{leaving ? 'Encerrando sessão…' : 'Sair da conta'}</button>
+
     </section>
     <p className="flex items-center justify-center gap-1.5 text-[10px] text-zinc-500">Desenvolvido com <Heart size={12} className="text-rose-400"/> por Álefe Jôhsefe</p>
     <p className="px-3 text-center text-[10px] leading-relaxed text-zinc-600"><WalletCards size={12} className="mr-1 inline-block align-[-2px]"/>Pedidos, pessoas, compras, estoque e despesas estão reunidos na Loja.</p>

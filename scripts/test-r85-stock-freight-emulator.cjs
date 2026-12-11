@@ -17,11 +17,27 @@ function load(source,bindings={},globals={}){
 }
 const freight=load(fs.readFileSync('lib/operation/stock-freight.ts','utf8'),{'@/lib/operational-time':{dateKey}});
 const authority=load(fs.readFileSync('lib/motoboy-settlement-authority.ts','utf8'));
+const purchaseAuthority=load(fs.readFileSync('lib/operation/purchase-draft-authority.ts','utf8'));
+const {syncOwnerStillCurrent}=load(fs.readFileSync('lib/operation/snapshot-sync-safety.ts','utf8'));
 const guards=load(fs.readFileSync('lib/operation/remoteOperationGuards.ts','utf8'),{'@/lib/integration/site-order':{isCancelledSiteDelivery:()=>false}});
+const path=require('node:path');
+const identityCache=new Map();
+function loadIdentity(file){
+ file=path.resolve(file);if(identityCache.has(file))return identityCache.get(file).exports;
+ const m={exports:{}};identityCache.set(file,m);
+ const js=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ new Function('require','module','exports',js)(id=>{
+   if(!id.startsWith('@/')&&!id.startsWith('.'))throw Error('unexpected identity import '+id);
+   const base=id.startsWith('@/')?path.resolve(id.slice(2)):path.resolve(path.dirname(file),id);
+   return loadIdentity(base+'.ts');
+ },m,m.exports);return m.exports;
+}
+const identity=loadIdentity('lib/customer-identity-360.ts');
 const store=fs.readFileSync('store/useAppStore.ts','utf8');
 const fragment=store.slice(store.indexOf('type FreightPendingIndex='),store.indexOf('const stockWriteConnectionError'));
 const closure=store.slice(store.indexOf('closeMotoboySettlement: async (expense, adjustmentIds) => {')+'closeMotoboySettlement: '.length,store.indexOf('\n\n      addOperationalExpense: async')).trim().replace(/,$/,'');
 assert(closure.startsWith('async (expense, adjustmentIds) => {'));
+const adjustmentClosure=store.slice(store.indexOf('addMotoboyAdjustment: async (adjustment) => {')+'addMotoboyAdjustment: '.length,store.indexOf('\n\n      cancelMotoboyAdjustment: async')).trim().replace(/,$/,'');
 const sanitizeForFirebase=value=>JSON.parse(JSON.stringify(value));
 const supply=(id,driverId,extra={})=>({id,supplier_id:'supplier-test',supplier:'Padaria fictícia',occurred_at:now,updated_at:now,products_amount:100,transport_amount:25,other_costs:0,total_amount:125,status:'solicitado',freight_kind:'motoboy',freight_motoboy_id:driverId,...extra});
 const expense=driverId=>({id:'temporary',source_kind:'motoboy_settlement',source_id:authority.settlementSourceId(driverId,day),motoboy_id:driverId,operational_date:day,occurred_at:now,amount:0,type:'motoboy',description:'Acerto fictício',created_at:now,updated_at:now});
@@ -30,13 +46,61 @@ async function main(){
  try{
   const db=env.authenticatedContext(owner).firestore(),db2=env.authenticatedContext(owner).firestore();
   const outsider=env.authenticatedContext('staff-test').firestore(),anon=env.unauthenticatedContext().firestore();
-  const setup=(database,adjustments=[])=>load(fragment+'\nexport {commitPurchaseFreight,deleteUnpostedStockSupply,commitLinkedUberCorrection};\nexport const close='+closure+';',{},{
-    ...firestore,...freight,...authority,...guards,db:database,dateKey,sanitizeForFirebase,
+  const setup=(database,adjustments=[],uid=owner,currentUid=()=>uid??undefined)=>{const ops=load(fragment+'\nexport {commitPurchaseFreight,deleteUnpostedStockSupply,commitLinkedUberCorrection};\nexport const close='+closure+';\nexport const addAdjustment='+adjustmentClosure+';',{},{
+    ...firestore,...freight,...authority,...guards,...purchaseAuthority,syncOwnerStillCurrent,useAppStore:{getState:()=>({user:{uid:currentUid()}})},db:database,dateKey,sanitizeForFirebase,
     // Translate cross-realm VM objects into plain SDK objects; all reads/writes/retries remain real Firestore transactions.
     runTransaction:(db,fn)=>firestore.runTransaction(db,tx=>fn({get:ref=>tx.get(ref),set:(ref,data)=>tx.set(ref,sanitizeForFirebase(data)),update:(ref,data)=>tx.update(ref,sanitizeForFirebase(data)),delete:ref=>tx.delete(ref)})),
-    get:()=>({motoboyAdjustments:adjustments,operationalExpenses:[]}),set:()=>{}
-  });
+    get:()=>({user:{uid:currentUid()},motoboyAdjustments:adjustments,operationalExpenses:[]}),set:()=>{}
+  });return {...ops,commitPurchaseFreight:(next,previous)=>ops.commitPurchaseFreight(next,previous,{uid:uid??undefined})};};
   const ownerOps=setup(db),secondOps=setup(db2);
+  // Two devices: a membership write between prequery and departure must invalidate the observed revision.
+  // This exercises the shared membership protocol against the real Firestore emulator.
+  const membership=loadIdentity('lib/operation/route-departure-readiness.ts');
+  const routeA=firestore.doc(db,'routes','residual-route-race'),routeB=firestore.doc(db2,'routes','residual-route-race');
+  await firestore.setDoc(routeA,{id:'residual-route-race',status:'aberta',updated_at:now});
+  const observed=(await firestore.getDocFromServer(routeA)).data();
+  const staleMembers=await firestore.getDocs(firestore.query(firestore.collection(db,'deliveries'),firestore.where('route_id','==','residual-route-race')));
+  assert.equal(staleMembers.size,0);
+  const newer=new Date(Date.parse(now)+1).toISOString();
+  await firestore.runTransaction(db2,async tx=>{
+    const current=(await tx.get(routeB)).data();
+    membership.assertAssociationStartState(observed,current);
+    tx.update(routeB,sanitizeForFirebase(membership.routeMembershipPatch(current,newer)));
+    tx.set(firestore.doc(db2,'deliveries','residual-route-member'),{id:'residual-route-member',route_id:'residual-route-race',origin:'loja'});
+  });
+  await assert.rejects(()=>firestore.runTransaction(db,async tx=>{
+    const current=(await tx.get(routeA)).data();
+    if(current.updated_at!==observed.updated_at)throw Error('Revisão de rota alterada');
+    tx.update(routeA,{started_at:now});
+  }),/Revisão de rota alterada/);
+  assert.equal((await firestore.getDocFromServer(routeA)).data().started_at,undefined);
+  assert.equal((await firestore.getDocFromServer(firestore.doc(db,'deliveries','residual-route-member'))).data().route_id,'residual-route-race');
+
+  // Actual transaction: one confirmed collection in the fixed driver's quota;
+  // mismatched tariff, duplicate fee and malformed snapshot must write nothing.
+  const quotaDriver='driver-fixed-quota';
+  const quotaRule={type:'fixed_plus_variable',fixed_amount:100,threshold:15,extra_fee:7};
+  await firestore.setDoc(firestore.doc(db,'motoboys',quotaDriver),{id:quotaDriver,name:'Fixo sintético',type:'fixo',active:true,settlement_required:true,payment_rule:quotaRule});
+  const quotaPending=await ownerOps.commitPurchaseFreight(supply('quota-collection',quotaDriver),undefined);
+  const quotaReceived=await ownerOps.commitPurchaseFreight({...quotaPending.supply,status:'recebido'},quotaPending.supply);
+  const quotaAdjustment=quotaReceived.adjustment;
+  assert(quotaAdjustment);
+  const quotaOps=setup(db,[quotaAdjustment]);
+  const quotaReceipt={...expense(quotaDriver),schema_version:4,amount:100,settlement_gross_amount:100,settlement_net_payable:100,settlement_excess_deductions:0,settlement_delivery_count:14,settlement_remunerable_count:15,settlement_included_collection_ids:[quotaAdjustment.id],settlement_driver_rule:{type:'fixo',payment_rule:quotaRule},settlement_adjustments:authority.settlementAdjustmentSnapshot([quotaAdjustment]),settlement_cash_balance:0,settlement_balance_disposition:'zero',settlement_cash_conference_confirmed:true,settlement_carry_forward:false};
+  await assert.rejects(()=>quotaOps.close({...quotaReceipt,settlement_net_payable:125},[quotaAdjustment.id]),/Líquido/);
+  await assert.rejects(()=>quotaOps.close({...quotaReceipt,settlement_included_collection_ids:[]},[quotaAdjustment.id]),/Coletas/);
+  await firestore.updateDoc(firestore.doc(db,'motoboys',quotaDriver),{payment_rule:{...quotaRule,extra_fee:8}});
+  await assert.rejects(()=>quotaOps.close(quotaReceipt,[quotaAdjustment.id]),/Regra de pagamento/);
+  const quotaRef=firestore.doc(db,'operational_expenses',authority.settlementDocumentId(authority.settlementSourceId(quotaDriver,day)));
+  assert.equal((await firestore.getDocFromServer(quotaRef)).exists(),false);
+  assert.equal((await firestore.getDocFromServer(firestore.doc(db,'motoboy_adjustments',quotaAdjustment.id))).data().status,'pending');
+  await firestore.updateDoc(firestore.doc(db,'motoboys',quotaDriver),{payment_rule:quotaRule});
+  await quotaOps.close(quotaReceipt,[quotaAdjustment.id]);
+  const quotaSaved=(await firestore.getDocFromServer(quotaRef)).data();
+  assert.equal(quotaSaved.settlement_net_payable,100);
+  assert.deepEqual(quotaSaved.settlement_included_collection_ids,[quotaAdjustment.id]);
+  assert.equal((await firestore.getDocFromServer(firestore.doc(db,'motoboy_adjustments',quotaAdjustment.id))).data().status,'incorporated');
+  console.log('Rota 0 quota: real emulator rejects duplicate payment and stale rule; atomic receipt confirmed.');
   const guarded=load(fs.readFileSync('lib/store/guardedEntityUpdate.ts','utf8'),{'firebase/firestore':{...firestore,runTransaction:(database,fn)=>firestore.runTransaction(database,tx=>fn({get:ref=>tx.get(ref),update:(ref,patch)=>tx.update(ref,sanitizeForFirebase(patch))}))}});
   await firestore.setDoc(firestore.doc(db,'customers','gold-revision-test'),{name:'Cliente sintético',updated_at:now});
   const revisionRace=await Promise.allSettled([guarded.guardedEntityUpdate(db,'customers','gold-revision-test',{name:'A',updated_at:guarded.nextEntityRevision(now)},now),guarded.guardedEntityUpdate(db2,'customers','gold-revision-test',{name:'B',updated_at:guarded.nextEntityRevision(now)},now)]);
@@ -52,8 +116,9 @@ async function main(){
   const end=store.indexOf(endMarker,begin)+endMarker.length;
   assert(begin>=0&&end>begin,'critical delivery transaction extracted');
   const criticalSource=store.slice(begin,end);
-  const critical=load('export async function run(input){const {db,id,nextRouteId,routeChanged,isCompleting,isReopening,isReturning,deliveryToUpdate,pixRecord,linkedContactPatch,updatedCustomerData,customer,dataWithTimestamp,safeData,expectedUpdatedAt}=input;let criticalRemoteStartedAt=0,customerProjectionApplied=true;const conflictSnapshot={};'+criticalSource+';await commitCritical();return customerProjectionApplied;}',{},{
-    ...firestore,...guards,assertEntityRevision:guarded.assertEntityRevision,isDeliveryFulfillment:()=>true,isCancelledSiteDelivery:d=>d.site_order_status==='cancelado',sanitizeForFirebase,
+  const beverageCatalog=load(fs.readFileSync('lib/operation/beverage-normalization.ts','utf8'),{});
+  const critical=load('export async function run(input){const {db,id,nextRouteId,routeChanged,isCompleting,isReopening,isReturning,deliveryToUpdate,pixRecord,linkedContactPatch,updatedCustomerData,customer,dataWithTimestamp,safeData,expectedUpdatedAt}=input;const customerLinkChanged=dataWithTimestamp.customer_id!==undefined&&dataWithTimestamp.customer_id!==deliveryToUpdate.customer_id;const nextDelivery={...deliveryToUpdate,...dataWithTimestamp};let criticalRemoteStartedAt=0,customerProjectionApplied=true;const conflictSnapshot={};'+criticalSource+';await commitCritical();return customerProjectionApplied;}',{},{
+    ...firestore,...guards,...identity,...beverageCatalog,assertEntityRevision:guarded.assertEntityRevision,isDeliveryFulfillment:()=>true,isCancelledSiteDelivery:d=>d.site_order_status==='cancelado',sanitizeForFirebase,
     runTransaction:(database,fn)=>firestore.runTransaction(database,tx=>fn({get:ref=>tx.get(ref),set:(ref,data)=>tx.set(ref,sanitizeForFirebase(data)),update:(ref,data)=>tx.update(ref,sanitizeForFirebase(data))}))
   }).run;
   const routeId='gold-completion-route',customerId='gold-deleted-customer',deliveryId='gold-completion-order';
@@ -67,7 +132,7 @@ async function main(){
   assert.equal((await firestore.getDocFromServer(firestore.doc(db,'deliveries',deliveryId))).data().completed,true);
   assert.equal((await firestore.getDocFromServer(firestore.doc(db,'customers',customerId))).exists(),false,'do not recreate customer');
   await firestore.setDoc(firestore.doc(db,'deliveries',deliveryId),original);
-  await assert.rejects(()=>critical({...input,linkedContactPatch:{id:customerId,expected:{},next:{phone:'34999990000'}}}),/Contato atualizado/);
+  await assert.rejects(()=>critical({...input,linkedContactPatch:{id:customerId,expected:{},next:{phone:'34999990000'}}}),/Cadastro não está mais disponível/);
   assert.equal((await firestore.getDocFromServer(firestore.doc(db,'deliveries',deliveryId))).data().completed,false);
   await firestore.setDoc(firestore.doc(db,'customers',customerId),{id:customerId,name:'Cliente fictício',updated_at:now});
   await firestore.updateDoc(firestore.doc(db,'deliveries',deliveryId),{updated_at:guarded.nextEntityRevision(now)});
@@ -80,7 +145,15 @@ async function main(){
   await assertFails(critical({...input,db:outsider}));
   assert.equal(await critical(input),true,'existing customer summary still commits atomically');
   assert.equal((await firestore.getDocFromServer(firestore.doc(db,'customers',customerId))).data().orderCount,1);
-  console.log('GOLD completion: missing linked customer, strict contact patch, stale revision, closed route, owner permission and valid atomic customer summary passed.');
+  await firestore.setDoc(firestore.doc(db,'deliveries',deliveryId),original);
+  await firestore.setDoc(firestore.doc(db,'customers',customerId),{id:customerId,name:'Alias fictício',merged_into:'canonical',updated_at:now});
+  assert.equal(await critical(input),false,'derived metrics never update an alias');
+  assert.equal((await firestore.getDocFromServer(firestore.doc(db,'customers',customerId))).data().orderCount,undefined);
+  await firestore.setDoc(firestore.doc(db,'deliveries',deliveryId),original);
+  const newLink={customer_id:'missing-identity-fixture',updated_at:guarded.nextEntityRevision(now)};
+  await assert.rejects(()=>critical({...input,isCompleting:false,dataWithTimestamp:newLink,safeData:newLink}),/Cadastro não está mais disponível/);
+  assert.equal((await firestore.getDocFromServer(firestore.doc(db,'deliveries',deliveryId))).data().customer_id,customerId);
+  console.log('GOLD completion: missing linked customer, alias protection, invalid new link, strict contact patch, stale revision, closed route, owner permission and valid atomic customer summary passed.');
   // Explicit draft CAS is exercised using the very same real store transaction.
   const editId='gold-form-revision-order',formBase={id:editId,route_id:routeId,completed:false,source_system:'dfl_entregas',observation:'original'};
   const ref=firestore.doc(db,'deliveries',editId);
@@ -91,6 +164,24 @@ async function main(){
   assert.equal(await critical(editInput),true);
   await assert.rejects(()=>critical({...editInput,safeData:{observation:'stale legacy draft'}}),/alterado/);
   assert.equal((await firestore.getDocFromServer(ref)).data().observation,'first edit');
+  // New beverage link must resolve to the intended active unit product in the same transaction.
+  const beverageId='gold-beverage-link-order',productId='gold-beverage-product';
+  const beverageBase={...formBase,id:beverageId};
+  const beverageRef=firestore.doc(db,'deliveries',beverageId);
+  const productRef=firestore.doc(db,'stock_products',productId);
+  await firestore.setDoc(beverageRef,beverageBase);
+  const link={name:'COCA 2L',product_id:productId,product_name:'Coca 2L',qty:2,unit:'un'};
+  const beveragePatch={drinks:'2x COCA 2L',drinks_catalog_links:[link],updated_at:guarded.nextEntityRevision(null)};
+  const beverageInput={...editInput,id:beverageId,deliveryToUpdate:beverageBase,dataWithTimestamp:beveragePatch,safeData:beveragePatch};
+  await assert.rejects(()=>critical(beverageInput),/não está mais disponível/);
+  assert.equal((await firestore.getDocFromServer(beverageRef)).data().drinks,undefined);
+  await firestore.setDoc(productRef,{id:productId,name:'Coca 2L',unit:'un',active:false,quantity:12});
+  await assert.rejects(()=>critical(beverageInput),/não está mais disponível/);
+  await firestore.updateDoc(productRef,{active:true});
+  assert.equal(await critical(beverageInput),true);
+  assert.equal((await firestore.getDocFromServer(beverageRef)).data().drinks_catalog_links[0].product_id,productId);
+  assert.equal((await firestore.getDocFromServer(productRef)).data().quantity,12,'ordering a beverage does not deduct stock');
+  console.log('GOLD beverage relation: missing/inactive denied, active persisted, inventory unchanged.');
   const opened={...formBase,...editPatch},r1={observation:'winner A',updated_at:guarded.nextEntityRevision(newRevision)},r2={observation:'winner B',updated_at:guarded.nextEntityRevision(newRevision)};
   const raced=await Promise.allSettled([critical({...editInput,deliveryToUpdate:opened,expectedUpdatedAt:newRevision,dataWithTimestamp:r1,safeData:r1}),critical({...editInput,db:db2,deliveryToUpdate:opened,expectedUpdatedAt:newRevision,dataWithTimestamp:r2,safeData:r2})]);
   assert.equal(raced.filter(x=>x.status==='fulfilled').length,1,'one explicitly opened revision may commit');
@@ -118,10 +209,26 @@ async function main(){
   await profileB.getState().load(owner);await profileB.getState().save({photoData:null});
   assert.equal((await firestore.getDocFromServer(firestore.doc(db,'store','owner_profile'))).data().revision,2);
   console.log('R85 owner profile: transaction race, linked ID, read denial and reset passed.');
-  for(const id of ['driver-a','driver-b','driver-race']){
+  for(const id of ['driver-a','driver-b','driver-race','driver-advance','driver-collection-gold']){
    await firestore.setDoc(firestore.doc(db,'motoboys',id),{id,name:'Motoboy fictício',active:true,settlement_required:true});
   }
+  const advance={id:'advance-synthetic',kind:'advance',direction:'deduction',description:'Adiantamento fictício',amount:35,motoboy_id:'driver-advance',motoboy_name:'Motoboy fictício',operational_date:day,status:'pending',author_uid:owner,created_at:now,updated_at:now};
+  await ownerOps.addAdjustment(advance);
+  await secondOps.addAdjustment(advance);
+  await assert.rejects(()=>secondOps.addAdjustment({...advance,amount:36}),/já foi registrado/);
+  await assert.rejects(()=>secondOps.close(expense('driver-advance'),[]),/ajustes novos/);
+  const indexedDriver=(await firestore.getDocFromServer(firestore.doc(db,'motoboys','driver-advance'))).data();
+  assert.deepEqual(indexedDriver.settlement_pending_by_date[day],[advance.id]);
+  await setup(db,[advance]).close({...expense('driver-advance'),settlement_adjustments:authority.settlementAdjustmentSnapshot([advance]),settlement_net_payable:0},[advance.id]);
+  assert.equal((await firestore.getDocFromServer(firestore.doc(db,'motoboy_adjustments',advance.id))).data().status,'incorporated');
+  assert.deepEqual((await firestore.getDocFromServer(firestore.doc(db,'motoboys','driver-advance'))).data().settlement_pending_by_date,{});
+  console.log('Advance: replay, conflicting amount, stale closure and atomic incorporation passed.');
   const start=await ownerOps.commitPurchaseFreight(supply('test-collection','driver-a'),undefined);
+  const retry=await secondOps.commitPurchaseFreight(supply('test-collection','driver-a'),undefined);
+  assert.equal(retry.supply.id,start.supply.id);
+  await assert.rejects(()=>secondOps.commitPurchaseFreight(supply('test-collection','driver-a',{transport_amount:26,total_amount:126}),undefined),/dados diferentes/);
+  await assert.rejects(()=>setup(db,[],owner,()=> 'switched-test').commitPurchaseFreight(supply('switched-collection','driver-a'),undefined),/conta mudou/);
+  assert.equal((await firestore.getDocFromServer(firestore.doc(db,'stock_supplies','switched-collection'))).exists(),false);
   await assert.rejects(()=>secondOps.close(expense('driver-a'),[]),/coleta/);
   const moved=await ownerOps.commitPurchaseFreight({...start.supply,freight_motoboy_id:'driver-b'},start.supply);
   const readDriver=async id=>(await firestore.getDocFromServer(firestore.doc(db,'motoboys',id))).data();
@@ -133,13 +240,18 @@ async function main(){
   await closedOps.close({...expense('driver-b'),settlement_adjustments:authority.settlementAdjustmentSnapshot([received.adjustment]),settlement_net_payable:25},[received.adjustment.id]);
   assert.equal((await firestore.getDocFromServer(firestore.doc(db,'motoboy_adjustments',received.adjustment.id))).data().status,'incorporated');
   assert.deepEqual((await readDriver('driver-b')).freight_pending_by_date,{});
+  const confirmedReplay=await secondOps.commitPurchaseFreight({...moved.supply,status:'recebido'},undefined);
+  assert.equal(confirmedReplay.supply.id,received.supply.id);assert.equal(confirmedReplay.adjustment,undefined,'same receipt can be read after settlement closure');
   await assert.rejects(()=>ownerOps.commitPurchaseFreight(supply('late-collection','driver-b'),undefined),/acerto/);
   const cancellable=await ownerOps.commitPurchaseFreight(supply('cancel-collection','driver-a'),undefined);
   await ownerOps.deleteUnpostedStockSupply(cancellable.supply.id);
   assert.deepEqual((await readDriver('driver-a')).freight_pending_by_date,{});
-  await assertFails(setup(outsider).commitPurchaseFreight(supply('staff-collection','driver-a'),undefined));
-  await assertFails(setup(anon).commitPurchaseFreight(supply('anon-uber','driver-a',{freight_kind:'uber',status:'recebido'}),undefined));
+  await assertFails(setup(outsider,[],'staff-test').commitPurchaseFreight(supply('staff-collection','driver-a'),undefined));
+  await assert.rejects(()=>setup(anon,[],null).commitPurchaseFreight(supply('anon-uber','driver-a',{freight_kind:'uber',status:'recebido'}),undefined),/conta mudou/);
+  await assertFails(firestore.setDoc(firestore.doc(anon,'stock_supplies','anon-uber'),supply('anon-uber','driver-a',{freight_kind:'uber',status:'recebido'})));
   const uber=await ownerOps.commitPurchaseFreight(supply('uber-collection','driver-a',{freight_kind:'uber',status:'recebido'}),undefined);
+  const replayUber=await secondOps.commitPurchaseFreight(supply('uber-collection','driver-a',{freight_kind:'uber',status:'recebido'}),undefined);
+  assert.equal(replayUber.supply.id,uber.supply.id);assert.equal(replayUber.expense,undefined,'replay never generates a second expense');
   const stored=(await firestore.getDocFromServer(firestore.doc(db,'operational_expenses',uber.expense.id))).data();
   assert.equal(freight.stockPurchaseAccountingTotal(uber.supply)+stored.amount,125);
   const correction={expectedUpdatedAt:stored.updated_at,amount:29,reason:'Recibo real'};
@@ -157,6 +269,69 @@ async function main(){
   assert.equal(freight.stockPurchaseAccountingTotal(correctedSupply),100);
   assert.equal(correctedExpense.freight_corrections.length,1);
   assert.equal(correctedExpense.freight_corrections[0].previous_amount,25);
+  // Actual stock receipt/integration and correction closures, with real Firestore races.
+  const integrateStart=store.indexOf('integrateStockSupply: async (id,expectedUpdatedAt) => {')+'integrateStockSupply: '.length;
+  const integrateEnd=store.indexOf('\n\n      reverseStockSupply: async',integrateStart);
+  const reviseStart=store.indexOf('reviseStockCollection: async(id,input)=>{')+'reviseStockCollection: '.length;
+  const reviseEnd=store.indexOf('\n\n      deleteStockSupply: async',reviseStart);
+  assert(integrateEnd>integrateStart&&reviseEnd>reviseStart);
+  const integrationClosure=store.slice(integrateStart,integrateEnd).trim().replace(/,$/,'');
+  const revisionClosure=store.slice(reviseStart,reviseEnd).trim().replace(/,$/,'');
+  const receiptGuard=loadIdentity('lib/operation/purchase-receipt.ts');
+  const ledger=loadIdentity('lib/stock-supply-ledger.ts');
+  const collectionOps=(database,uid=owner,currentUid=()=>uid)=>load(fragment+'\nexport const integrate='+integrationClosure+';\nexport const revise='+revisionClosure+';',{},{
+    ...firestore,...freight,...authority,...purchaseAuthority,...guarded,...receiptGuard,...ledger,syncOwnerStillCurrent,
+    db:database,dateKey,sanitizeForFirebase,useAppStore:{getState:()=>({user:{uid:currentUid()}})},
+    get:()=>({user:{uid:currentUid()},stockSupplies:[],stockProducts:[],stockMovements:[],motoboyAdjustments:[]}),set:()=>{},
+    isSuperadminUid:id=>id===owner,waitForStockSupplyWrite:async()=>{},beginOperationalWrite:()=>null,finishOperationalWrite:()=>{},recordActionLatency:()=>{},cancelStockSupplyCheckReminder:async()=>{},
+    runTransaction:(database,fn)=>firestore.runTransaction(database,tx=>fn({get:ref=>tx.get(ref),set:(ref,data)=>tx.set(ref,sanitizeForFirebase(data)),update:(ref,data)=>tx.update(ref,sanitizeForFirebase(data)),delete:ref=>tx.delete(ref)}))
+  });
+  const collectionId='gold-physical-collection',stockId='gold-physical-product',collectionDriver='driver-collection-gold';
+  const productDoc=firestore.doc(db,'stock_products',stockId),supplyDoc=firestore.doc(db,'stock_supplies',collectionId);
+  const feeDoc=firestore.doc(db,'motoboy_adjustments',freight.freightPostingId(collectionId));
+  const movementDoc=firestore.doc(db,'stock_movements','supply-'+collectionId+'-line-a');
+  const readDoc=async ref=>(await firestore.getDocFromServer(ref)).data();
+  await firestore.setDoc(productDoc,{id:stockId,name:'Pão sintético',unit:'un',current_quantity:5,average_cost:10,active:true});
+  const pendingCollection=await ownerOps.commitPurchaseFreight(supply(collectionId,collectionDriver,{items:[{id:'line-a',name:'Pão sintético',stock_product_id:stockId,quantity:2,unit:'un',unit_price:50,total_price:100}],observation:'Retirar no balcão'}),undefined);
+  await assert.rejects(()=>collectionOps(db).integrate(collectionId,pendingCollection.supply.updated_at),/frete|recebida/);
+  assert.equal((await readDoc(productDoc)).current_quantity,5);
+  const receiptCandidate={...pendingCollection.supply,status:'recebido',received_at:now,updated_at:guarded.nextEntityRevision(pendingCollection.supply.updated_at)};
+  const receiptRace=await Promise.allSettled([ownerOps.commitPurchaseFreight(receiptCandidate,pendingCollection.supply),secondOps.commitPurchaseFreight(receiptCandidate,pendingCollection.supply)]);
+  assert.equal(receiptRace.filter(x=>x.status==='fulfilled').length,1,'one physical receipt and fee commit');
+  const recorded=await readDoc(supplyDoc);
+  assert.equal(recorded.status,'recebido');assert.equal((await readDoc(feeDoc)).amount,25);
+  assert.equal((await readDoc(productDoc)).current_quantity,5,'receipt alone is not stock entry');
+  assert.equal((await firestore.getDocFromServer(movementDoc)).exists(),false);
+  await assert.rejects(()=>collectionOps(db).integrate(collectionId,pendingCollection.supply.updated_at),/alterad/);
+  const integrateRace=await Promise.allSettled([collectionOps(db).integrate(collectionId,recorded.updated_at),collectionOps(db2).integrate(collectionId,recorded.updated_at)]);
+  assert(integrateRace.some(x=>x.status==='fulfilled'));
+  const integratedCollection=await readDoc(supplyDoc);
+  assert.equal(integratedCollection.status,'conferido');assert(integratedCollection.stock_integrated_at);
+  assert.equal((await readDoc(productDoc)).current_quantity,7);
+  assert.equal((await readDoc(movementDoc)).quantity,2);
+  const movementBefore=await readDoc(movementDoc);
+  await collectionOps(db2).integrate(collectionId,integratedCollection.updated_at);
+  assert.equal((await readDoc(productDoc)).current_quantity,7,'replay never adds stock twice');
+  assert.deepEqual(await readDoc(movementDoc),movementBefore);
+  const revisionInput={expectedUpdatedAt:integratedCollection.updated_at,amount:27,paymentState:'paid',paymentAmount:0,reason:'Taxa conferida'};
+  const correctionRace=await Promise.allSettled([collectionOps(db).revise(collectionId,revisionInput),collectionOps(db2).revise(collectionId,{...revisionInput,amount:28})]);
+  assert.equal(correctionRace.filter(x=>x.status==='fulfilled').length,1);
+  const correctedCollection=await readDoc(supplyDoc),correctedFee=await readDoc(feeDoc);
+  assert.equal(correctedCollection.transport_amount,correctedFee.amount);
+  assert.equal(correctedCollection.total_amount,100+correctedFee.amount);
+  assert.equal(correctedCollection.stock_integrated_at,integratedCollection.stock_integrated_at);
+  assert.equal(correctedCollection.collection_corrections.length,1);
+  assert.equal(correctedCollection.observation,'Retirar no balcão');
+  assert.equal((await readDoc(productDoc)).current_quantity,7);
+  assert.deepEqual(await readDoc(movementDoc),movementBefore);
+  await setup(db,[correctedFee]).close({...expense(collectionDriver),settlement_adjustments:authority.settlementAdjustmentSnapshot([correctedFee]),settlement_net_payable:correctedFee.amount},[correctedFee.id]);
+  await assert.rejects(()=>collectionOps(db2).revise(collectionId,{...revisionInput,expectedUpdatedAt:correctedCollection.updated_at,amount:29}),/Acerto já fechado/);
+  assert.equal((await readDoc(feeDoc)).status,'incorporated');
+  assert.equal((await readDoc(supplyDoc)).collection_corrections.length,1);
+  const linkedFees=await firestore.getDocs(firestore.query(firestore.collection(db,'motoboy_adjustments'),firestore.where('stock_supply_id','==',collectionId)));
+  const linkedMovements=await firestore.getDocs(firestore.query(firestore.collection(db,'stock_movements'),firestore.where('supply_id','==',collectionId)));
+  assert.equal(linkedFees.size,1);assert.equal(linkedMovements.size,1);
+  console.log('GOLD Rota 0: receipt race, stock replay, correction race and closed settlement passed.');
   const race=await Promise.allSettled([ownerOps.commitPurchaseFreight(supply('racing-collection','driver-race'),undefined),secondOps.close(expense('driver-race'),[])]);
   assert.equal(race.filter(x=>x.status==='fulfilled').length,1,'exactly one concurrent operation may win');
   const finalDriver=await readDriver('driver-race');

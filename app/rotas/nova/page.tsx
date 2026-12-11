@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { ChevronLeft, User, Plus, X, Sparkles, GripVertical } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { dateKey } from '@/lib/operational-time';
+import {currentOpenShift} from '@/lib/operation/shift-context';
 import { useAppStore } from '@/store/useAppStore';
 import { parseMoneyDraft } from '@/lib/route-cash-flow';
 import { MoneyDraftInput } from '@/components/routes/MoneyDraftInput';
@@ -19,7 +20,8 @@ export default function NovaRotaPage() {
   const searchParams = useSearchParams();
   const returnDate = searchParams.get('date') || '';
   const safeReturnTo = operationalBackTarget('/rotas/nova',searchParams.toString()) || '';
-  const todayDateKey = dateKey(new Date());
+  const shiftSettings=useAppStore(s=>s.storeSettings);
+  const todayDateKey = currentOpenShift(shiftSettings,new Date())?.date||dateKey(new Date());
   const historicalContext = Boolean(returnDate && returnDate !== todayDateKey);
   const routesReturn = historicalContext
     ? `/rotas?date=${encodeURIComponent(todayDateKey)}`
@@ -117,7 +119,7 @@ export default function NovaRotaPage() {
       };
       await addRoute(novaRota);
       toast.success('Rota criada e pronta para receber entregas.');
-      const detailsDate = historicalContext ? todayDateKey : returnDate || todayDateKey;
+      const detailsDate = useAppStore.getState().routes.find(r=>r.id===novaRota.id)?.operational_date||todayDateKey;
       router.replace(
         `/rotas/details?id=${novaRota.id}&date=${encodeURIComponent(detailsDate)}`,
       );

@@ -109,7 +109,7 @@ export function projectedAverageCost(product: StockProduct, addedQuantity: numbe
   const oldQuantity=Math.max(0,product.current_quantity);
   const knownCost=typeof product.average_cost==='number' && Number.isFinite(product.average_cost) && product.average_cost>=0;
   const oldCost=knownCost?product.average_cost!:0;
-  if(!(addedQuantity>0&&newUnitCost>0)) return oldCost;
+  if(!(addedQuantity>0&&Number.isFinite(newUnitCost)&&newUnitCost>=0)) return oldCost;
   if(oldQuantity<=0 || !knownCost) return newUnitCost;
   return (oldQuantity*oldCost+addedQuantity*newUnitCost)/(oldQuantity+addedQuantity);
 }
