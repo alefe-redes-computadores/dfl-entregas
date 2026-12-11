@@ -8,7 +8,7 @@ const ast=ts.createSourceFile('BottomNav.tsx',nav,ts.ScriptTarget.Latest,true,ts
 ok(ast.parseDiagnostics.length===0,'TSX valido');
 ok(nav.includes('siteInboxProjection(deliveries).total'),'badge da Inbox preservado');
 ok(nav.includes("href: '/loja/caixa-de-entrada'"),'atalho Caixa de Entrada preservado');
-ok(nav.includes("href: '/entregas/nova?returnTo=%2Floja'"),'pedido manual preservado');
+ok(nav.includes("href: '/entregas/nova'")&&nav.includes('withCurrentOperationalReturnTo(option.href,true)')&&nav.includes('withCurrentOperationalReturnTo(addMode.href,true)'),'pedido manual preservado com origem capturada em vez de fixa');
 ok(nav.includes('setShowAddSheet(false); }, [pathname]'),'fecha folha ao trocar tela');
 const dialog=fs.readFileSync('hooks/useOperationalDialog.ts','utf8');
 ok(nav.includes('useOperationalDialog(sheetRef')&&nav.includes('enabled:showAddSheet')&&dialog.includes("event.key==='Escape'")&&dialog.includes("removeEventListener('keydown',key,true)")&&dialog.includes("removeEventListener('dfl:native-back-request',back,true)"),'Escape e Voltar com cleanup pela autoridade compartilhada');
