@@ -75,6 +75,9 @@ export function AuthGuard({children}:{children:React.ReactNode}){
  const delivery=(id:string,origin:string,mode:string,name:string,completed=false)=>({id,origin,fulfillment_mode:mode,customer_name:name,customer_id:'fixture-customer',route_id:mode==='delivery'?'fixture-route':'',value:50,customer_charge:50,completed,payment_method:'pix',is_paid:completed,address_string:'Rua Laboratório, 1',maps_link:'',created_at:now,operational_date:day,completed_at:completed?now:undefined,order_id:id,order_index:0});
  const product=(id:string,name:string,quantity:number)=>({id,name,category:'Bebidas',unit:'un' as const,current_quantity:quantity,minimum_quantity:3,active:true,created_at:now,updated_at:now});
  useAppStore.setState({authLoaded:true,hasHydrated:true,isSyncing:false,syncError:false,initData:async()=>{},user:{uid:DFL_SUPERADMIN_UID,displayName:'Operador Laboratório'} as any,stockProducts:[product('fixture-zero','Refrigerante Fixture Zero',0),product('fixture-ok','Refrigerante Fixture Normal',12)],stockMovements:[],stockSupplies:[],teamMembers:[{id:'fixture-buyer',name:'Comprador Laboratório',role:'compras',active:true,created_at:now,updated_at:now}],stockSuppliers:[{id:'fixture-bakery',name:'Padaria Laboratório',type:'padaria',active:true,created_at:now,updated_at:now}],selectedDate:new Date(now),routes:[{id:'fixture-route',name:'Rota Laboratório',status:'aberta',motoboy_name:'Entregador Laboratório',motoboy_id:'fixture-driver',assembly_member_id:'fixture-buyer',assembly_member_name:'Comprador Laboratório',change_money:0,created_at:now,operational_date:day},...Array.from({length:3},(_,i)=>({id:'fixture-closed-'+i,name:'Histórico Laboratório '+i,status:'fechada',motoboy_name:'Entregador Laboratório',motoboy_id:'fixture-driver',change_money:0,created_at:now,operational_date:day,end_time:new Date(Date.parse(now)-(i+1)*60000).toISOString()}))],deliveries:[delivery('fixture-ifood','ifood','external_delivery','p0d130050829'),{...delivery('fixture-99','food99','external_delivery','Pedido Noventa'),order_id:'123456'},delivery('fixture-keeta','keeta','external_delivery','Pedido Keeta'),{...delivery('fixture-pickup','loja','pickup','Cliente Laboratório',true),preparation_started_at:new Date(Date.parse(now)-120000).toISOString(),pickup_ready_at:new Date(Date.parse(now)-60000).toISOString(),observation:'Observação sintética do pedido'},delivery('fixture-stop','loja','delivery','Cliente Laboratório')] as any,customers:[{id:'fixture-customer',name:'Cliente Laboratório',phone:'34999990000',origin:'loja',avatar:'package-violet'} as any],motoboys:[{id:'fixture-driver',name:'Entregador Laboratório',active:true,avatar:'users-amber'}]});
+ if(window.sessionStorage.getItem('r85:site-edit-identity')==='1'){
+   useAppStore.setState(state=>({deliveries:state.deliveries.map(d=>d.id==='fixture-stop'?{...d,source_system:'dfl_site',external_order_id:'site-fixture-20261211'}:d)}));
+ }
  if(window.sessionStorage.getItem('r85:edit-order-contact')==='1'){
    useAppStore.setState(state=>({deliveries:state.deliveries.map(d=>d.id==='fixture-stop'?{...d,phone:'34999990000',notify_whatsapp:false,manual_messaging_opt_in_v1:false}:d)}));
  }
@@ -606,6 +609,50 @@ try{
     await editPhone.fill('(55) 34999-92756');
     assert.equal(await editOpt.count(),0,'invalid replacement cannot authorize');
   }finally{await editScenario.close();}
+  const siteEditScenario=await isolatedFormPage(),siteEditPage=siteEditScenario.fixture;
+  try{
+    await siteEditPage.addInitScript(()=>sessionStorage.setItem('r85:site-edit-identity','1'));
+    await siteEditPage.goto(base+'/entregas/editar?id=fixture-stop',{waitUntil:'domcontentloaded',timeout:120000});
+    const selector=siteEditPage.locator('[data-origin-selector]');
+    await selector.locator('[data-direct-channel="site"]').waitFor();
+    assert.equal(await selector.locator('[data-origin-choice="dfl"]').getAttribute('aria-pressed'),'true','Site visually grouped inside DFL');
+    assert.equal(await selector.locator('[data-direct-channel="site"]').getAttribute('aria-pressed'),'true','verified Site channel selected');
+    assert.equal(await selector.locator('[data-direct-channel="store"]').getAttribute('aria-pressed'),'false','not reclassified as store');
+    assert.equal(await selector.locator('[data-direct-channel="whatsapp"]').getAttribute('aria-pressed'),'false');
+    assert(await selector.locator('[data-direct-channel="store"]').isDisabled(),'integrated origin cannot be rewritten manually');
+    await siteEditPage.screenshot({path:path.join(artifacts,'site-commercial-identity-'+width+'.png')});
+  }finally{await siteEditScenario.close();}
+  const discoveryScenario=await isolatedFormPage(),discovery=discoveryScenario.fixture;
+  try{
+    await discovery.addInitScript(()=>sessionStorage.setItem('r85:customer-destinations','1'));
+    await discovery.goto(base+'/entregas/nova',{waitUntil:'domcontentloaded',timeout:120000});
+    await discovery.locator('[data-origin-choice="dfl"]').click();
+    const input=discovery.getByPlaceholder('Nome, telefone, endereço ou pedido');
+    await input.fill('Cliente Laboratório');
+    await discovery.locator('[data-customer-result="fixture-customer"]').waitFor();
+    await discovery.locator('[data-customer-result="fixture-homonym"]').waitFor();
+    assert.equal(await discovery.locator('[data-customer-result="fixture-merged"]').count(),0,'merged alias absent from selectable results');
+    assert(await discovery.locator('[data-customer-result="fixture-customer"] [data-origin-id]').count()>0,'history displays proven commercial channels');
+    await discovery.screenshot({path:path.join(artifacts,'op09b-customer-discovery-'+width+'.png'),fullPage:true});
+    await discovery.locator('[data-customer-result="fixture-customer"]').click();
+    const sheet=discovery.getByRole('dialog',{name:'Contatos e endereços de Cliente Laboratório'});
+    await sheet.waitFor();
+    const confirm=sheet.getByRole('button',{name:'Usar nesta entrega',exact:true});
+    assert(await confirm.isDisabled(),'multiple destinations require explicit selection');
+    await sheet.getByRole('button',{name:/Rua Laboratório, 2/}).click();
+    await discovery.screenshot({path:path.join(artifacts,'op10b-customer-destination-'+width+'.png')});
+    await confirm.click();
+    await sheet.waitFor({state:'hidden'});
+    await input.fill('Residencial Laboratório');
+    await discovery.getByRole('button',{name:'Consultar condomínios, torres e unidades'}).click();
+    const places=discovery.getByRole('region',{name:'Busca de locais vinculados'});
+    await places.getByRole('textbox',{name:'Buscar condomínio ou unidade'}).fill('Torre B');
+    await places.getByRole('button',{name:/Residencial Laboratório/}).click();
+    await places.getByText('Torre B · Apartamento 202',{exact:true}).waitFor();
+    assert.equal(await places.getByText('Torre A · Apartamento 202',{exact:true}).count(),0,'explicit tower filter preserves separate unit');
+    await discovery.screenshot({path:path.join(artifacts,'op09b-linked-place-'+width+'.png'),fullPage:true});
+    assert(await discovery.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'discovery has no horizontal overflow');
+  }finally{await discoveryScenario.close();}
   const noPhoneScenario=await isolatedFormPage(),noPhonePage=noPhoneScenario.fixture;
   try {
     await noPhonePage.goto(base+'/entregas/editar?id=fixture-stop',{waitUntil:'domcontentloaded',timeout:120000});

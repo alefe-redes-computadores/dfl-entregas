@@ -104,6 +104,10 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
   const [sequenceExpanded, setSequenceExpanded] = useState(false);
   const [sequenceShowAll, setSequenceShowAll] = useState(false);
   const [showRouteTools, setShowRouteTools] = useState(false);
+  const routeToolsOwner=useAppStore(s=>s.user?.uid);
+  const routeToolsKey=routeToolsOwner?`route-tools:${routeToolsOwner}:${route.id}`:'';
+  const setRouteToolsOpen=(open:boolean)=>{setShowRouteTools(open);if(routeToolsKey)writeAccordionFlag(routeToolsKey,open);};
+  useEffect(()=>{setShowRouteTools(routeToolsKey?readAccordionFlag(routeToolsKey)===true:false);},[routeToolsKey]);
   const [fuzzyModalOpen, setFuzzyModalOpen] = useState(false);
   const [isReopenModalOpen, setIsReopenModalOpen] = useState(false);
   const [isCopyMenuOpen, setIsCopyMenuOpen] = useState(false);
@@ -269,7 +273,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
       writeAccordionFlag(`route:${route.id}`, false);
       setSequenceExpanded(false);
       setSequenceShowAll(false);
-      setShowRouteTools(false);
+      setRouteToolsOpen(false);
     }
     previousRouteStatus.current = route.status;
   }, [route.status]);
@@ -278,7 +282,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
     setIsOpen((previous) => {
       const next = !previous;
       if (!next) {
-        setShowRouteTools(false);
+        setRouteToolsOpen(false);
         setSequenceExpanded(false);
         setSequenceShowAll(false);
         }
@@ -1093,7 +1097,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
         <div className="flex flex-col gap-2.5 border-t border-zinc-800/80 p-3.5 pt-3 pb-4">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <span className="text-xs font-black text-zinc-200">Paradas · {totalStops}</span>
-            {!isVirtualRoute&&!isCompleted&&attentionCount>0&&<button type="button" onClick={()=>{setShowRouteTools(true);}} className="min-h-9 text-[11px] font-bold text-amber-300">{attentionCount} com atenção</button>}
+            {!isVirtualRoute&&!isCompleted&&attentionCount>0&&<button type="button" onClick={()=>{setRouteToolsOpen(true);}} className="min-h-9 text-[11px] font-bold text-amber-300">{attentionCount} com atenção</button>}
             {route.change_money > 0 && (
               <span className="flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-bold text-amber-500">
                 <Wallet size={13} /> Troco na bag: {isPrivacyMode ? 'R$ •••••' : `R$ ${route.change_money.toFixed(2).replace('.', ',')}`}
@@ -1170,7 +1174,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
           )}
 
           {!isVirtualRoute && !isCompleted && sortedDeliveries.length>0 && route.status==='aberta'&&<section data-dfl-route-tools-r4="true" className="rounded-2xl border border-zinc-800 bg-zinc-950/35">
-            <button type="button" aria-label="Ferramentas da rota" aria-expanded={showRouteTools} aria-controls={`route-toolbar-${route.id}`} onClick={()=>{void safeRouteHaptic();setShowRouteTools(v=>!v);setSequenceExpanded(false);setSequenceShowAll(false);}} className="flex min-h-14 w-full items-center gap-3 p-3 text-left"><Wrench size={19} className="shrink-0 text-zinc-400"/><span className="min-w-0 flex-1"><strong className="block text-xs font-black text-zinc-100">Ferramentas da rota</strong><small className="mt-1 block text-[10px] text-zinc-400">Sequência, compartilhamento e trajeto</small></span><ChevronDown size={16} className={clsx('shrink-0 text-zinc-500',showRouteTools&&'rotate-180')}/></button>
+            <button type="button" aria-label="Ferramentas da rota" aria-expanded={showRouteTools} aria-controls={`route-toolbar-${route.id}`} onClick={()=>{void safeRouteHaptic();setRouteToolsOpen(!showRouteTools);setSequenceExpanded(false);setSequenceShowAll(false);}} className="flex min-h-14 w-full items-center gap-3 p-3 text-left"><Wrench size={19} className="shrink-0 text-zinc-400"/><span className="min-w-0 flex-1"><strong className="block text-xs font-black text-zinc-100">Ferramentas da rota</strong><small className="mt-1 block text-[10px] text-zinc-400">Sequência, compartilhamento e trajeto</small></span><ChevronDown size={16} className={clsx('shrink-0 text-zinc-500',showRouteTools&&'rotate-180')}/></button>
             {showRouteTools&&<div id={`route-toolbar-${route.id}`} className="space-y-2 border-t border-zinc-800 p-2">
       {showRouteTools && !isCompleted && !isVirtualRoute && totalStops>0 && (
         <section id={`route-planning-${route.id}`} aria-label="Planejamento e sequência" className="space-y-2 rounded-2xl border border-zinc-800 bg-zinc-950/40 p-2.5">
