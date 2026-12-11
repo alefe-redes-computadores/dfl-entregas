@@ -561,12 +561,12 @@ export default function HomePage() {
               const isPlatform = mode === 'external_delivery';
               const channel=deliveryChannel(order);
               const paidConfirmed = deriveDeliveryPaymentState(order) === 'paid';
-              const cardPayment = ['cartao', 'cartao_credito', 'cartao_debito'].includes(order.payment_method);
+              const cardPayment = ['cartao', 'cartao_credito', 'cartao_debito'].includes(order.payment_method||'');
               // Conclusao fisica nao comprova o recebimento financeiro. O Site pode
               // entregar apenas o metodo de pagamento, sem a confirmacao do terminal.
               // Status operacional primeiro; pago e concluído não são sinônimos.
               // Nunca apresentar confirmação financeira só porque ocorreu a entrega.
-              const financialCaption = order.completed
+              const financialCaption = isPlatform?'Recebimento pela plataforma':order.completed
                 ? paidConfirmed ? 'Concluído' : cardPayment ? 'Concluído · cartão a conferir' : 'Concluído · recebimento a conferir'
                 : paidConfirmed ? isPickup ? 'Pago · aguardando retirada' : 'Pago'
                 : cardPayment ? 'Cartão a conferir' : 'Pagamento pendente';
@@ -676,14 +676,14 @@ export default function HomePage() {
               {completedStoreOrders.slice(0, completedStoreOrdersVisibleLimit).map((order) => {
                 const mode = getFulfillmentMode(order);
                 const paymentConfirmed = deriveDeliveryPaymentState(order) === 'paid';
-                const PaymentIcon=order.payment_method==='pix'?QrCode:order.payment_method==='dinheiro'?Banknote:CreditCard;
+                const PaymentIcon=mode==='external_delivery'?ShoppingBag:order.payment_method==='pix'?QrCode:order.payment_method==='dinheiro'?Banknote:CreditCard;
                 return <button type="button" key={order.id}
                   onClick={() => router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(order.id)}&date=${encodeURIComponent(selectedDateKey)}`,true))}
                   className="flex min-h-[60px] w-full items-center gap-2.5 rounded-2xl border border-zinc-800 bg-zinc-950/40 px-3 py-2.5 text-left active:bg-zinc-800/60">
                   <DeliveryOriginBadge channel={deliveryChannel(order)} square/>
                   <span className="min-w-0 flex-1">
                     <strong className="block truncate text-xs text-zinc-100">{deliveryCustomerDisplayName(order)}</strong>
-                    <span className="mt-1 flex flex-wrap items-center gap-1"><span className="text-[10px] text-zinc-400">{mode === 'pickup' ? 'Retirada' : mode === 'counter' ? 'Balcão' : 'Entrega'}</span></span><small className="mt-1 flex flex-wrap items-center gap-1 text-[10px] text-zinc-400"><Clock3 size={10}/>{formatOrderTime(order)} · <PaymentIcon size={12} aria-hidden="true"/>{order.payment_method==='pix'?'Pix':order.payment_method==='dinheiro'?'Dinheiro':'Cartão'} · {paymentConfirmed ? 'Pago' : 'Recebimento a conferir'}</small>{order.drinks?.trim()&&<small className="mt-1 block truncate text-[10px] text-zinc-400">{order.drinks}</small>}
+                    <span className="mt-1 flex flex-wrap items-center gap-1"><span className="text-[10px] text-zinc-400">{mode === 'pickup' ? 'Retirada' : mode === 'counter' ? 'Balcão' : 'Entrega'}</span></span><small className="mt-1 flex flex-wrap items-center gap-1 text-[10px] text-zinc-400"><Clock3 size={10}/>{formatOrderTime(order)} · <PaymentIcon size={12} aria-hidden="true"/>{mode==='external_delivery'?'Recebimento pela plataforma':(order.payment_method==='pix'?'Pix':order.payment_method==='dinheiro'?'Dinheiro':'Cartão')+' · '+(paymentConfirmed?'Pago':'Recebimento a conferir')}</small>{order.drinks?.trim()&&<small className="mt-1 block truncate text-[10px] text-zinc-400">{order.drinks}</small>}
                   </span>
                   <span className="shrink-0 text-right text-xs font-black text-zinc-300">
                     {isPrivacyMode ? 'R$ •••' : `R$ ${(order.value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}

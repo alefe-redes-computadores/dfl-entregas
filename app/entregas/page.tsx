@@ -32,7 +32,7 @@ import {
 } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
-import { deliveryCustomerCharge, deliveryPaymentStateLabel, deriveDeliveryPaymentState, deliveryIfoodSubsidy } from '@/lib/delivery-finance';
+import { deliveryCustomerCharge, deliveryPaymentStateLabel, deriveDeliveryPaymentState, deliveryIfoodSubsidy, hasDirectPaymentPending } from '@/lib/delivery-finance';
 import { fulfillmentLabel, fulfillmentOperationalLabel, getFulfillmentMode, isDeliveryFulfillment } from '@/lib/delivery-mode';
 import {
   dateKey,
@@ -180,7 +180,7 @@ export default function DeliveriesPage() {
         // Filtrar critérios baratos antes de criar texto de busca, resolver cliente e rota.
         // Os casos "incompletas" ainda usam a validação completa abaixo.
         .filter((delivery) => {
-          if (paymentPending && (isCancelledSiteDelivery(delivery) || deriveDeliveryPaymentState(delivery) === 'paid')) return false;
+          if (paymentPending && (isCancelledSiteDelivery(delivery) || !hasDirectPaymentPending(delivery))) return false;
           if (origin !== 'todas' && contextualCommercialOrigin(delivery) !== origin) return false;
           if (fulfillment !== 'todas' && getFulfillmentMode(delivery) !== fulfillment) return false;
           if (status === 'validas') return !isCancelledSiteDelivery(delivery);
@@ -610,7 +610,7 @@ export default function DeliveriesPage() {
                       : `R$ ${operationalCharge.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`}
                   </p>
                   {!isCancelledSiteDelivery(delivery) && <p className={`mt-0.5 text-[9px] font-bold ${paymentState === 'paid' ? 'text-emerald-500/80' : 'text-amber-400/80'}`}>
-                    {paymentState === 'paid' ? 'Recebido' : 'A receber'}
+                    {paymentState==='platform_managed'?'Pela plataforma':paymentState === 'paid' ? 'Recebido' : 'A receber'}
                   </p>}
                   <ChevronRight size={16} className="ml-auto mt-3 text-zinc-600" />
                 </div>
