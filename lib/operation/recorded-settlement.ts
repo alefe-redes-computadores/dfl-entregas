@@ -1,5 +1,5 @@
-import type { OperationalExpense, MotoboyAdjustment, Motoboy } from '@/types';
-import {fixedQuotaCollectionIds} from '@/lib/motoboy-analytics';
+import type { OperationalExpense, MotoboyAdjustment, Motoboy, StockSupply } from '@/types';
+import {collectionUsesFixedQuota,fixedQuotaCollectionIds,operationalDateKey} from '@/lib/motoboy-analytics';
 import { pendingAdjustmentsForSettlement, settlementSourceId } from '@/lib/motoboy-settlement-authority';
 export type RecordedSettlementRow={label:string;value:string};
 /** A receipt is not a calculation with today's rules. Missing fields remain unknown. */
@@ -73,4 +73,28 @@ export function driverSettlementContext(expenses:readonly OperationalExpense[],a
  const carryAmount=carried&&receipt?.settlement_direction==='store_credit'?valid(receipt.settlement_store_credit):carried&&receipt?.settlement_direction==='motoboy_credit'?valid(receipt.settlement_motoboy_credit):null;
  const state=conflict?'conflict':!receipt?'unconfirmed':carried?'carried':disposition==='settled'&&receipt.settlement_cash_conference_confirmed===true?'declared_settled':disposition==='zero'&&receipt.settlement_cash_conference_confirmed===true&&receipt.settlement_cash_balance===0?'zero':'recorded';
  return {state,receipt,net:valid(receipt?.settlement_net_payable),gross:valid(receipt?.settlement_gross_amount??receipt?.amount),advances,deductions,additions,carryAmount,carryDirection:carried?receipt?.settlement_direction:undefined,recordedStops:valid(receipt?.settlement_delivery_count),recordedRoutes:valid(receipt?.settlement_route_count)};
+}
+
+/** One collection presentation authority. A closed receipt takes precedence over
+ * the current driver's tariff; a missing/conflicting link is never a payment. */
+export function collectionCompensationContext(supply:StockSupply,driver:Motoboy|undefined,expenses:readonly OperationalExpense[]){
+ const id=supply.freight_posting_id||'purchase-freight-'+supply.id;
+ const date=supply.freight_operational_date||(Number.isFinite(Date.parse(supply.occurred_at))?operationalDateKey(supply.occurred_at):'');
+ const exact=expenses.filter(e=>e.source_kind==='motoboy_settlement'&&e.source_id===settlementSourceId(supply.freight_motoboy_id||'',date));
+ const quota=Boolean(driver&&driver.id===supply.freight_motoboy_id&&collectionUsesFixedQuota(driver));
+ const amount=typeof supply.transport_amount==='number'&&Number.isFinite(supply.transport_amount)&&supply.transport_amount>=0?supply.transport_amount:null;
+ const money=(v:number|null)=>v===null?'Valor não confirmado':v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+ const unknown={mode:'unknown' as const,label:'Conferir remuneração',value:'Não confirmada',detail:'Vínculo do acerto não comprovado; consulte o registro original.',closed:exact.length>0,quota:false};
+ if(!date||!supply.freight_motoboy_id||supply.freight_kind!=='motoboy')return unknown;
+ if(exact.length){
+  if(exact.length!==1||exact[0].motoboy_id!==supply.freight_motoboy_id||(exact[0].operational_date&&exact[0].operational_date!==date)||!supply.freight_posted_at||id!=='purchase-freight-'+supply.id)return unknown;
+  const receipt=exact[0],matches=receipt.settlement_adjustments?.filter(a=>a.id===id&&a.stock_supply_id===supply.id&&a.direction==='addition');
+  if(matches?.length!==1)return unknown;
+  if(receipt.settlement_included_collection_ids?.includes(id))return {mode:'quota' as const,label:'Remuneração registrada',value:'1 serviço na diária',detail:'Incluída na franquia no recibo original, sem taxa separada. Não comprova pagamento.',closed:true,quota:true};
+  const saved=matches[0].amount;
+  return {mode:'separate' as const,label:'Taxa no recibo original',value:money(Number.isFinite(saved)&&saved>=0?saved:null),detail:'Acréscimo registrado no acerto original. Não comprova pagamento.',closed:true,quota:false};
+ }
+ if(!driver||driver.id!==supply.freight_motoboy_id)return {...unknown,closed:false};
+ if(quota)return {mode:'quota' as const,label:'Regra de remuneração',value:'1 serviço na diária',detail:supply.freight_posted_at?'Coleta registrada para conferência da franquia; não é pagamento.':'Entra na franquia após recebimento. Excedente pela regra individual.',closed:false,quota:true};
+ return {mode:'separate' as const,label:'Taxa de coleta',value:money(amount),detail:supply.freight_posted_at?'Taxa registrada para o acerto; não comprova pagamento.':'Taxa separada após confirmação do recebimento.',closed:false,quota:false};
 }

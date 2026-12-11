@@ -28,6 +28,7 @@ import {
   buildMotoboyLedger,
   describePaymentRule,
 } from '@/lib/motoboy-ledger';
+import {collectionCompensationContext} from '@/lib/operation/recorded-settlement';
 import { MotoboyOperationalMemory } from '@/components/intelligence/EntityOperationalMemory';
 
 const money = (value: number) =>
@@ -53,6 +54,7 @@ function Content() {
   const routes = useAppStore((state) => state.routes);
   const deliveries = useAppStore((state) => state.deliveries);
   const expenses = useAppStore((state) => state.operationalExpenses);
+  const stockSupplies=useAppStore(s=>s.stockSupplies);
 
   const [month, setMonth] = useState(() => new Date());
   const [expandedDays, setExpandedDays] = useState<Record<string, boolean>>({});
@@ -66,9 +68,10 @@ function Content() {
             routes,
             deliveries,
             expenses,
+            stockSupplies,
           })
         : null,
-    [deliveries, expenses, motoboy, routes],
+    [deliveries, expenses, motoboy, routes,stockSupplies],
   );
 
   if (!motoboy || !ledger) {
@@ -100,7 +103,7 @@ function Content() {
   const monthAdjustments = monthDays.reduce(
     (sum, day) =>
       sum +
-      (day.settlement?.settlement_adjustments || []).reduce(
+      (day.settlement?.settlement_adjustments || []).filter(a=>!day.settlement?.settlement_included_collection_ids?.includes(a.id)).reduce(
         (current, adjustment) => current + adjustment.amount,
         0,
       ),
@@ -275,13 +278,13 @@ function Content() {
           />
           <MonthMetric
             icon={CircleDollarSign}
-            label="Recebido"
+            label="Bruto registrado"
             value={money(monthSettlement)}
             tone="green"
           />
           <MonthMetric
             icon={ReceiptText}
-            label="Ajustes"
+            label="Ajustes registrados"
             value={money(monthAdjustments)}
             tone="amber"
           />
@@ -327,7 +330,7 @@ function Content() {
                       </p>
                       <p className="mt-1 text-[9px] font-bold text-zinc-600">
                         {day.routes.length} rota{day.routes.length === 1 ? '' : 's'} ·{' '}
-                        {completed} entrega{completed === 1 ? '' : 's'}
+                        {completed} entrega{completed === 1 ? '' : 's'}{day.collections.length>0?' · '+day.collections.length+' coleta(s)':''}
                       </p>
                     </div>
 
@@ -361,17 +364,17 @@ function Content() {
                       <div className="mb-2 grid grid-cols-2 gap-2">
                         <div className="rounded-xl bg-zinc-950/35 p-2.5">
                           <p className="text-[8px] font-black uppercase text-zinc-700">
-                            Recebido pelo entregador
+                            Bruto do acerto registrado
                           </p>
                           <p className="mt-1 text-[11px] font-black text-emerald-300">
-                            {money(day.settlement?.amount || 0)}
+                            {day.settlement?money(day.settlement.amount):'Não registrado'}
                           </p>
                         </div>
 
                         <button
                           type="button"
                           onClick={() =>
-                            router.push(withCurrentOperationalReturnTo(`/motoboys/acerto?id=${encodeURIComponent(motoboy.id)}&date=${encodeURIComponent(operationalDateKey(selectedDate))}`,true))
+                            router.push(withCurrentOperationalReturnTo(`/motoboys/acerto?id=${encodeURIComponent(motoboy.id)}&date=${encodeURIComponent(day.key)}`,true))
                           }
                           className="rounded-xl border border-emerald-500/15 bg-emerald-500/[.04] p-2.5 text-left"
                         >
@@ -384,6 +387,7 @@ function Content() {
                         </button>
                       </div>
 
+                      {day.collections.length>0&&<section aria-label="Coletas do dia" className="mb-2 space-y-2 rounded-xl border border-sky-500/20 p-2.5"><h3 className="text-xs font-black text-sky-300">Rota 0 · Coletas</h3>{day.collections.map(supply=>{const compensation=collectionCompensationContext(supply,motoboy,expenses);return <button key={supply.id} type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/abastecimentos/detalhes?id='+encodeURIComponent(supply.id)+'&collection=1',true))} className="flex min-h-11 w-full items-center gap-2 rounded-xl bg-zinc-950/40 p-2 text-left"><PackageOpen size={16} className="shrink-0 text-sky-300"/><span className="min-w-0 flex-1"><strong className="block break-words text-xs">{supply.supplier}</strong><span className="block text-[10px] text-zinc-400">{supply.freight_posted_at?'Registrada':'Pendente'} · {compensation.value}</span></span><ChevronRight size={15}/></button>})}</section>}
                       <div className="space-y-1.5">
                         {day.routes
                           .sort(

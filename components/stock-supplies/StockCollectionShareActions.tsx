@@ -29,7 +29,7 @@ export function StockCollectionShareActions({row,onEdit}:{row:Pickup;onEdit:()=>
  const canCopy=row.received?Boolean(uid&&supply):canDispatch;
  const stale=options?.signature!==signature;
  const message=row.received?pickupHistoryMessage(row,{address,mapsUrl}):pickupDispatchMessage(row,{
-   address,mapsUrl,includeFee:quota?false:includeFee,driverType:driver?.type,storeAddress,
+   address,mapsUrl,includeFee:quota?false:includeFee,fixedQuota:quota,driverType:driver?.type,storeAddress,
    items:includeItems?supply?.items.map(({name,quantity,unit})=>({name,quantity,unit})):undefined,
    observation:includeObservation?supply?.observation:undefined,
    reference:includeReferences?supplier?.observation:undefined,

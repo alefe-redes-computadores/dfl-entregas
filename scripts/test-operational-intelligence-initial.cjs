@@ -383,3 +383,19 @@ assert.equal(qBase.remunerableCount,15);assert.equal(qBase.fee.amount,100);asser
 const qTwo=fixedQuota.getMotoboyDayData(fixedCollector,day,quotaRoutes,quotaOrders,[fixedCollection,{...fixedCollection,id:'purchase-freight-collection-b',stock_supply_id:'collection-b'}]);
 assert.equal(qTwo.orderCount,15);assert.equal(qTwo.physicalDeliveryCount,15);assert.equal(qTwo.remunerableCount,17);assert.equal(qTwo.liquidFee,114);assert.equal(qTwo.totalAdditions,0);
 assert.equal(qTwo.cashInHand,qBase.cashInHand,'collection does not synthesize customer cash');
+
+const {collectionCompensationContext}=load('lib/operation/recorded-settlement.ts');
+const supplyFixture={id:'collection-a',freight_kind:'motoboy',freight_motoboy_id:fixedCollector.id,freight_posting_id:fixedCollection.id,freight_posted_at:day+'T20:00:00Z',freight_operational_date:day,occurred_at:day+'T19:00:00Z',transport_amount:7,supplier:'Fornecedor sintético'};
+const originalReceipt={...frozenQuotaReceipt,source_id:'motoboy:'+fixedCollector.id+':'+day,motoboy_id:fixedCollector.id};
+assert.equal(collectionCompensationContext(supplyFixture,fixedCollector,[]).mode,'quota');
+assert.equal(collectionCompensationContext(supplyFixture,{...fixedCollector,type:'avulso'},[originalReceipt]).value,'1 serviço na diária','historical receipt wins over new tariff');
+assert.equal(collectionCompensationContext(supplyFixture,fixedCollector,[{...originalReceipt,settlement_included_collection_ids:undefined}]).mode,'separate','legacy receipt keeps original addition');
+assert.equal(collectionCompensationContext(supplyFixture,fixedCollector,[originalReceipt,{...originalReceipt,id:'duplicate'}]).mode,'unknown');
+assert.equal(collectionCompensationContext(supplyFixture,fixedCollector,[{...originalReceipt,settlement_adjustments:[]}]).mode,'unknown');
+const ledgerQuota=load('lib/motoboy-ledger.ts').buildMotoboyLedger({motoboy:fixedCollector,routes:[],deliveries:[],expenses:[],stockSupplies:[supplyFixture,supplyFixture,{...supplyFixture,id:'other-driver',freight_motoboy_id:'other'}]});
+assert.equal(ledgerQuota.days.length,1);assert.equal(ledgerQuota.days[0].collections.length,1);assert.equal(ledgerQuota.days[0].deliveries.length,0);assert.equal(ledgerQuota.days[0].routes.length,0);
+const quotaDispatch=load('lib/operation/stock-freight.ts').pickupDispatchMessage({date:day,supplier:'Fornecedor',motoboyName:'Fixo',amount:7},{driverType:'fixo',fixedQuota:true,includeFee:false});
+assert(quotaDispatch.includes('1 serviço na diária contratada'));assert(!quotaDispatch.includes('7,00'));
+console.log('Rota 0 cross-surface: historical authority, profile collection-only day, dispatch contract PASS');
+
+assert.equal(collectionCompensationContext({...supplyFixture,occurred_at:'invalid',freight_operational_date:undefined},fixedCollector,[]).mode,'unknown');

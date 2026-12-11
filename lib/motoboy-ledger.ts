@@ -4,6 +4,7 @@ import type {
   MotoboyPaymentRule,
   OperationalExpense,
   Route,
+  StockSupply,
 } from '@/types';
 import { activeRouteDeliveries } from '@/lib/route-closure-eligibility';
 import {
@@ -87,6 +88,7 @@ export function buildMotoboyLedger(input: {
   routes: Route[];
   deliveries: Delivery[];
   expenses: OperationalExpense[];
+  stockSupplies?: StockSupply[];
 }) {
   const linkedRoutes = getMotoboyRoutes(input.motoboy, input.routes);
   const routeIds = new Set(linkedRoutes.map((route) => route.id));
@@ -160,6 +162,7 @@ export function buildMotoboyLedger(input: {
       deliveries: Delivery[];
       settlement?: OperationalExpense;
       otherExpenses: number;
+      collections: StockSupply[];
     }
   >();
 
@@ -172,6 +175,7 @@ export function buildMotoboyLedger(input: {
       key,
       routes: [],
       deliveries: [],
+      collections: [],
       settlement: settlementsByDay.get(key),
       otherExpenses: otherExpenseByDay.get(key) || 0,
     };
@@ -200,11 +204,19 @@ export function buildMotoboyLedger(input: {
       key,
       routes: [],
       deliveries: [],
+      collections: [],
       settlement: expense,
       otherExpenses: otherExpenseByDay.get(key) || 0,
     });
   });
 
+  const distinctCollections=new Map((input.stockSupplies||[]).filter(s=>s.freight_kind==='motoboy'&&s.freight_motoboy_id===input.motoboy.id).map(s=>[s.id,s]));
+  for(const supply of distinctCollections.values()){
+    const key=supply.freight_operational_date||(Number.isFinite(Date.parse(supply.occurred_at))?operationalDateKey(supply.occurred_at):'');
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(key))continue;
+    const current=days.get(key)||{key,routes:[],deliveries:[],collections:[],settlement:settlementsByDay.get(key),otherExpenses:otherExpenseByDay.get(key)||0};
+    current.collections.push(supply);days.set(key,current);
+  }
   const sortedDays = [...days.values()].sort((a, b) =>
     b.key.localeCompare(a.key),
   );

@@ -30,6 +30,7 @@ import {
 } from '@/lib/money-input';
 import { feedbackError, feedbackSuccess } from '@/lib/ui-feedback';
 import type { FreightKind } from '@/lib/operation/stock-freight';
+import {collectionUsesFixedQuota} from '@/lib/motoboy-analytics';
 import { PremiumChoicePicker } from '@/components/ui/PremiumChoicePicker';
 import { TeamMemberPicker } from '@/components/team/TeamMemberPicker';
 import { PurchaseDateTimePicker } from './PurchaseDateTimePicker';
@@ -722,6 +723,8 @@ function AccountStockSupplyForm({
   const receiptMatches=useMemo(()=>receiptDocumentMatches(receiptDocument,historicalSupplies,initial?.id),[receiptDocument,historicalSupplies,initial?.id]);
   const productsCents=Math.round(productsAmount*100);
   const reasonRequired=Boolean(receiptDocument&&receiptNeedsReason(receiptDocument,productsCents,receiptMatches.length>0));
+  const selectedFreightDriver=freightDrivers.find(m=>m.id===freightMotoboyId);
+  const freightQuota=freightKind==='motoboy'&&Boolean(selectedFreightDriver&&collectionUsesFixedQuota(selectedFreightDriver));
   const freight = moneyToNumber(transport);
   const extras = moneyToNumber(otherCosts);
   const total = Number(
@@ -1337,9 +1340,9 @@ function AccountStockSupplyForm({
             {([{id:'legacy',label:'Outro / sem vínculo',Icon:PackagePlus},{id:'motoboy',label:'Motoboy',Icon:Bike},{id:'uber',label:'Uber',Icon:Car}] as const).map(({id,label,Icon})=><button type="button" key={id} aria-pressed={freightKind===id} onClick={()=>{setFreightKind(id);if(id!=='motoboy')setFreightMotoboyId('');}} className={'flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border px-1 text-[10px] font-bold '+(freightKind===id?'border-sky-400/40 bg-sky-500/10 text-sky-200':'border-zinc-800 text-zinc-400')}><span className={id==='uber'?'rounded-md bg-black p-1 text-zinc-100':''}><Icon size={17}/></span>{label}</button>)}
           </div>
           {freightKind==='motoboy'&&<PremiumChoicePicker label="Motoboy da Rota 0" value={freightMotoboyId} onChange={setFreightMotoboyId} options={[{value:'',label:'Selecionar motoboy'},...freightDrivers.map(m=>({value:m.id,label:m.name})),...(freightPosted&&!freightDrivers.some(m=>m.id===freightMotoboyId)?[{value:freightMotoboyId,label:initial?.freight_motoboy_name||'Motoboy registrado'}]:[])]}/>}
-          <MoneyField label="Valor do frete" value={transport} set={setTransport}/>
+          <MoneyField label={freightQuota?"Valor nominal da coleta":"Valor do frete"} value={transport} set={setTransport}/>
         </fieldset>
-        <p className="text-[11px] leading-relaxed text-zinc-400">{freightKind==='motoboy'?'A compra cria uma Rota 0 de coleta. Após confirmar recebimento, a taxa entra no acerto do motoboy; não conta como venda ou entrega a cliente.':freightKind==='uber'?'Após confirmar recebimento, o Uber será lançado em Despesas com vínculo único à compra, sem dupla contagem no total contábil.':'Frete sem vínculo externo permanece no custo da compra.'}</p>
+        <p className="text-[11px] leading-relaxed text-zinc-400">{freightKind==='motoboy'?(freightQuota?'A coleta confirmada conta como um serviço na franquia do motoboy fixo. O valor nominal registrado não gera taxa adicional; excedentes seguem a regra cadastrada.':'A compra cria uma Rota 0 de coleta. Após confirmar recebimento, a taxa entra no acerto do motoboy; não conta como venda ou entrega a cliente.'):freightKind==='uber'?'Após confirmar recebimento, o Uber será lançado em Despesas com vínculo único à compra, sem dupla contagem no total contábil.':'Frete sem vínculo externo permanece no custo da compra.'}</p>
         <MoneyField label="Outros custos" value={otherCosts} set={setOtherCosts}/>
       </section>
 

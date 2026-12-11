@@ -125,6 +125,11 @@ export function AuthGuard({children}:{children:React.ReactNode}){
      motoboys:[...state.motoboys,{id:'fixture-collector',name:'Coletor Laboratório',active:true,settlement_required:true,payment_rule:{type:'fixed',fixed_amount:100}}]
    }));
  }
+ if(window.sessionStorage.getItem('r85:quota-profile')==='1'){
+   const supply={id:'quota-profile-pickup',supplier_id:'fixture-bakery',supplier:'Fornecedor Fixo Laboratório',status:'recebido',occurred_at:now,created_at:now,updated_at:now,items:[],products_amount:0,transport_amount:7,total_amount:7,freight_kind:'motoboy',freight_motoboy_id:'quota-profile-driver',freight_motoboy_name:'Motoboy Fixo Laboratório',freight_posted_at:now,freight_posting_id:'purchase-freight-quota-profile-pickup',freight_operational_date:day};
+   const adjustment={id:supply.freight_posting_id,stock_supply_id:supply.id,kind:'extra_service',direction:'addition',description:'Coleta Rota 0 · '+supply.supplier,amount:7,motoboy_id:supply.freight_motoboy_id,motoboy_name:supply.freight_motoboy_name,operational_date:day,status:'pending',created_at:now,updated_at:now};
+   useAppStore.setState({routes:[],deliveries:[],stockSupplies:[supply],motoboyAdjustments:[adjustment],operationalExpenses:[],motoboys:[{id:supply.freight_motoboy_id,name:supply.freight_motoboy_name,type:'fixo',active:true,settlement_required:true,payment_rule:{type:'fixed_plus_variable',fixed_amount:100,threshold:15,extra_fee:7}}],stockSuppliers:[{id:'fixture-bakery',name:'Fornecedor Fixo Laboratório',type:'padaria',active:true,address:'Rua Laboratório, 1',created_at:now,updated_at:now}]} as any);
+ }
  if(window.sessionStorage.getItem('r85:collection-home')==='1'){
    useAppStore.setState(state=>({
      routes:[],deliveries:[],
@@ -937,6 +942,28 @@ try{
   await page.waitForURL(u=>u.pathname==='/');
   await collectionRegion.getByRole('button',{name:'Conferir recebimento',exact:true}).waitFor();
   await page.evaluate(()=>sessionStorage.removeItem('r85:collection-home'));
+  const quotaProfile=await ctx.newPage();
+  try{
+    await quotaProfile.addInitScript(()=>sessionStorage.setItem('r85:quota-profile','1'));
+    await quotaProfile.goto(base+'/motoboys/details?id=quota-profile-driver',{waitUntil:'domcontentloaded',timeout:120000});
+    const quotaDay=quotaProfile.getByRole('button').filter({hasText:/0 rotas? · 0 entregas? · 1 coleta/});
+    await quotaDay.waitFor();
+    await quotaDay.click();
+    const quotaSection=quotaProfile.getByRole('region',{name:'Coletas do dia'});
+    await quotaSection.getByRole('button',{name:/Fornecedor Fixo Laboratório/}).waitFor();
+    await quotaSection.getByText(/1 serviço na diária/).waitFor();
+    await quotaProfile.screenshot({path:path.join(artifacts,'gold-quota-profile-'+width+'.png'),fullPage:true});
+    await quotaSection.getByRole('button',{name:/Fornecedor Fixo Laboratório/}).click();
+    await quotaProfile.waitForURL(u=>u.pathname==='/abastecimentos/detalhes'&&u.searchParams.get('id')==='quota-profile-pickup');
+    await quotaProfile.getByText('1 serviço na diária',{exact:true}).waitFor();
+    await quotaProfile.getByRole('button',{name:'Abrir acerto vinculado',exact:true}).waitFor();
+    await quotaProfile.screenshot({path:path.join(artifacts,'gold-quota-collection-'+width+'.png'),fullPage:true});
+    await quotaProfile.getByRole('button',{name:'Abrir acerto vinculado',exact:true}).click();
+    await quotaProfile.waitForURL(u=>u.pathname==='/motoboys/acerto'&&u.searchParams.get('id')==='quota-profile-driver');
+    await quotaProfile.getByRole('region',{name:'Coletas no acerto'}).getByText(/1 serviço na diária/).waitFor();
+    await quotaProfile.screenshot({path:path.join(artifacts,'gold-quota-settlement-'+width+'.png'),fullPage:true});
+    console.log('DFL_QUOTA_CROSS_SURFACE_PASS width='+width);
+  }finally{await quotaProfile.close();}
   // P0: reproduce empty route -> first delivery in mounted Home, then use
   // trusted CDP touch gestures (not programmatic window.scrollTo).
   await page.evaluate(()=>{sessionStorage.setItem('r85:p0-first-delivery','1');sessionStorage.removeItem('dfl:r78:scroll:/');sessionStorage.removeItem('dfl:r85:departure-scroll:/');});

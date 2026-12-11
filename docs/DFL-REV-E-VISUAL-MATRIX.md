@@ -156,3 +156,5 @@ Artefato 16470996865 (a9cb6ca), 360px: CI03 confirma ficha, referência comparti
 - ENT-F01 / ONE TOAST: correção solicitada pelo proprietário para que Detalhes não duplique a altura. Referências VAULT e Finance verificadas por código fonte (inline + drawer). Novo candidato com envelope uniforme 60px, largura responsiva, ação e X alinhados, sem segunda linha. Teste Chromium compara geometria após entrada e abre a gaveta com conteúdo original. Não homologado; resultado anterior 48691782795 falhou em geometria e duração terminal.
 
 - ONE TOAST: run 48692852362 constatou falha de alvo acessível Detalhes; mantido requisito mínimo 44px nas duas dimensões, candidato reserva 46px verticalmente. Igualdade de envelope e alinhamento passaram até essa asserção na primeira largura; não certifica as quatro.
+
+- Checkpoint técnico 98886c8 aprovado 4/4 (48780485881); não equivale à homologação visual integral. Rota 0 transversal acrescenta três capturas reais esperadas por largura (perfil, ficha, acerto), com coleta isolada de fixo; preserva estado do recibo histórico. Novo HEAD requer recertificação.

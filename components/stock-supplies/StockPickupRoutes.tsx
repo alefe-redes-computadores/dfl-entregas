@@ -4,8 +4,7 @@ import {useEffect,useMemo,useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {withCurrentOperationalReturnTo} from '@/lib/native/navigation';
 import {pickupRouteProjection} from '@/lib/operation/stock-freight';
-import {money} from '@/lib/stock-supply';
-import {collectionUsesFixedQuota} from '@/lib/motoboy-analytics';
+import {collectionCompensationContext} from '@/lib/operation/recorded-settlement';
 import {useAppStore} from '@/store/useAppStore';
 import {StockCollectionShareActions} from '@/components/stock-supplies/StockCollectionShareActions';
 
@@ -15,6 +14,9 @@ export function StockPickupRoutes({rows,scope='routes'}:{rows:Pickup[];scope?:st
  const uid=useAppStore(s=>s.user?.uid);
  const suppliers=useAppStore(s=>s.stockSuppliers);
  const drivers=useAppStore(s=>s.motoboys);
+ const supplies=useAppStore(s=>s.stockSupplies);
+ const expenses=useAppStore(s=>s.operationalExpenses);
+ const supplyById=useMemo(()=>new Map(supplies.map(s=>[s.id,s])),[supplies]);
  const supplierById=useMemo(()=>new Map(suppliers.map(s=>[s.id,s])),[suppliers]);
  const open=rows.filter(row=>!row.received),completed=rows.filter(row=>row.received);
  const viewKey=uid?'dfl:collections:tab:'+uid+':'+scope:null;
@@ -39,7 +41,8 @@ export function StockPickupRoutes({rows,scope='routes'}:{rows:Pickup[];scope?:st
   </div>
   {(tab==='pending'?open:completed).map(row=>{
    const driver=drivers.find(d=>d.id===row.motoboyId);
-   const quota=Boolean(driver&&collectionUsesFixedQuota(driver));
+   const supply=supplyById.get(row.supplyId);
+   const compensation=supply?collectionCompensationContext(supply,driver,expenses):null;
    const address=row.supplierId?supplierById.get(row.supplierId)?.address?.trim():undefined;
    return <article key={row.id} className={'rounded-[22px] border bg-zinc-900/55 p-3.5 space-y-3 '+(row.received?'border-zinc-800':'border-sky-500/20')}>
     <button type="button" aria-label={'Abrir coleta '+row.supplier} onClick={()=>detail(row)} className="flex min-h-14 w-full items-center gap-3 text-left">
@@ -47,7 +50,7 @@ export function StockPickupRoutes({rows,scope='routes'}:{rows:Pickup[];scope?:st
      <span className="min-w-0 flex-1"><span className="block text-[10px] font-bold text-sky-300">COLETA · ROTA 0</span><span className="mt-1 block break-words font-heading text-base font-black text-zinc-100">{row.supplier}</span><span className="mt-1 block text-xs text-zinc-400">{row.motoboyName}</span></span>
      <span className={'text-[10px] font-bold '+(row.received?'text-emerald-300':'text-amber-300')}>{row.received?'Recebida':'Pendente'}</span>
     </button>
-    <div className="space-y-1.5 border-t border-zinc-800 pt-3"><div className="flex items-center justify-between gap-2"><span className="flex items-center gap-2 text-sm font-black text-emerald-300"><Wallet size={17}/>{quota?'1 serviço na regra atual':money(row.amount)}</span><span className="flex items-center gap-1 text-[11px] text-zinc-400"><CalendarDays size={13}/>{row.date.split('-').reverse().join('/')}</span></div><p className="text-[11px] text-zinc-400">{quota?(row.posted?'Regra atual de conferência · consulte o recibo original se já fechado':'Conta na franquia após recebimento; excedente pela regra do motoboy'):(row.posted?'Taxa registrada no acerto · pagamento não confirmado':'Taxa de coleta · lançamento após recebimento')}</p>{row.received&&<p className="text-[11px] text-zinc-400">{row.reversed?'Integração estornada':row.integrated?'Estoque integrado':row.feeOnly?'Sem produtos · nenhuma entrada de estoque':row.hasItems?'Integração de estoque não confirmada':'Itens pendentes de conferência'}</p>}</div>
+    <div className="space-y-1.5 border-t border-zinc-800 pt-3"><div className="flex items-center justify-between gap-2"><span className="flex items-center gap-2 text-sm font-black text-emerald-300"><Wallet size={17}/>{compensation?.value||'Conferir registro'}</span><span className="flex items-center gap-1 text-[11px] text-zinc-400"><CalendarDays size={13}/>{row.date.split('-').reverse().join('/')}</span></div><p className="text-[11px] text-zinc-400">{compensation?.detail||'Dados da coleta não carregados.'}</p>{row.received&&<p className="text-[11px] text-zinc-400">{row.reversed?'Integração estornada':row.integrated?'Estoque integrado':row.feeOnly?'Sem produtos · nenhuma entrada de estoque':row.hasItems?'Integração de estoque não confirmada':'Itens pendentes de conferência'}</p>}</div>
     {address&&<p className="flex items-start gap-1.5 text-[11px] text-zinc-400"><MapPin size={14} className="mt-0.5 shrink-0 text-sky-300"/><span className="break-words">{address}</span></p>}
     <button type="button" onClick={()=>detail(row)} className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-zinc-700 px-3 text-left text-xs font-bold text-zinc-100"><FileText size={17} className="text-sky-300"/><span className="flex-1">Ver detalhes da coleta</span><ChevronRight size={17}/></button>
     <StockCollectionShareActions row={row} onEdit={()=>edit(row)}/>

@@ -51,10 +51,11 @@ export function pickupRouteProjection(supply:StockSupply){
   return {id:`rota-0:${supply.id}`,supplyId:supply.id,label:'Rota 0 · Coleta',supplierId:supply.supplier_id,supplier:supply.supplier||'Fornecedor',motoboyId:supply.freight_motoboy_id,motoboyName:supply.freight_motoboy_name||'Motoboy',amount:cents(supply.transport_amount)/100,date:dateKey(supply.occurred_at),status:supply.status,received:freightReceived(supply),hasItems:Array.isArray(supply.items)&&supply.items.length>0,feeOnly:Array.isArray(supply.items)&&supply.items.length===0&&supply.products_amount===0,posted:Boolean(supply.freight_posted_at),integrated:Boolean(supply.stock_integrated_at&&!supply.stock_reversed_at),reversed:Boolean(supply.stock_reversed_at),paymentState:supply.collection_payment_state||'unknown',paymentAmount:supply.collection_payment_amount||0};
 }
 /** Manual dispatch only. Never imply a customer order, payment or message delivery. */
-export function pickupDispatchMessage(row:NonNullable<ReturnType<typeof pickupRouteProjection>>, location:{address?:string;mapsUrl?:string|null;includeFee?:boolean;driverType?:Motoboy['type'];storeAddress?:string;observation?:string;reference?:string;items?:{name:string;quantity:number;unit:string}[]}){
+export function pickupDispatchMessage(row:NonNullable<ReturnType<typeof pickupRouteProjection>>, location:{address?:string;mapsUrl?:string|null;includeFee?:boolean;fixedQuota?:boolean;driverType?:Motoboy['type'];storeAddress?:string;observation?:string;reference?:string;items?:{name:string;quantity:number;unit:string}[]}){
   const date=row.date.split('-').reverse().join('/');
   const lines=['*DFL · ORDEM DE COLETA / ROTA 0*','',`*Fornecedor:* ${row.supplier}`,`*Motoboy:* ${row.motoboyName}`,`*Data:* ${date}`];
-  if(location.driverType==='fixo'&&location.includeFee===false)lines.push('Taxa disponível no detalhamento do acerto.');
+  if(location.fixedQuota===true&&location.driverType==='fixo')lines.push('Remuneração: 1 serviço na diária contratada após recebimento. Excedentes conforme a regra cadastrada.');
+  else if(location.driverType==='fixo'&&location.includeFee===false)lines.push('Taxa disponível no detalhamento do acerto.');
   else if(location.includeFee!==false||location.driverType==='avulso')lines.push('*Taxa do serviço:* '+row.amount.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}));
   if(row.paymentState==='paid')lines.push('Compra já paga. Não pagar novamente no fornecedor.');
   else if(row.paymentState==='pay_on_pickup')lines.push('*Pagar ao fornecedor:* '+row.paymentAmount.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}));
