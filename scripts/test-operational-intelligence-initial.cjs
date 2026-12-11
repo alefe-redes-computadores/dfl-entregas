@@ -303,6 +303,7 @@ const customerWorkspace=fs.readFileSync('app/clientes/page.tsx','utf8');
 assert(customerWorkspace.includes('customers.filter(activeCustomer)')&&customerWorkspace.includes('row.addresses.map(address=>({customer:row.customer,address}))'));
 assert(customerWorkspace.includes('addressId='+String.fromCharCode(39)+'+encodeURIComponent(address.id)'));
 assert(customerWorkspace.includes("viewRestored!==viewKey")&&customerWorkspace.includes("'dfl:r78:clientes:filters:'+uid"));
+assert(customerWorkspace.indexOf('if(!viewKey||viewRestored!==viewKey)return')<customerWorkspace.indexOf('data-dfl-customer-context-ready="true"'),'customer context guard precedes interactive workspace');
 
 const catalogLinks=load('lib/operation/beverage-normalization.ts');
 const soda={id:'catalog-a',name:'Coca 2L',active:true,unit:'un'};

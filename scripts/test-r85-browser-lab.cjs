@@ -1169,6 +1169,7 @@ try{
     assert.equal(await customerPage.getByPlaceholder('Nome, qualquer telefone, rua, número ou bairro').inputValue(),'Cliente Laboratório','search restored after destination detail');
     assert(await customerPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'customer destinations have no horizontal overflow');
     await search.fill('Residencial anterior');
+    await customerPage.waitForFunction(()=>Object.entries(sessionStorage).some(([key,raw])=>key.startsWith('dfl:r78:clientes:filters:')&&JSON.parse(raw).query==='Residencial anterior'&&JSON.parse(raw).view==='locais'));
     const placeDirectory=customerPage.getByRole('region',{name:'Locais cadastrados'});
     await placeDirectory.getByRole('button',{name:/Residencial Laboratório/}).click();
     await customerPage.waitForURL(u=>u.pathname==='/clientes/local'&&u.searchParams.has('id'));
@@ -1195,7 +1196,10 @@ try{
     await customerPage.getByRole('button',{name:'Abrir pedido',exact:true}).waitFor();
     await customerPage.getByRole('button',{name:'Voltar',exact:true}).click();
     await customerPage.waitForURL(u=>u.pathname==='/clientes');
+    await customerPage.locator('[data-dfl-customer-context-ready="true"]').waitFor();
     assert.equal(await customerPage.getByPlaceholder('Nome, qualquer telefone, rua, número ou bairro').inputValue(),'Residencial anterior','place navigation preserves customer search');
+    await customerPage.getByRole('region',{name:'Locais cadastrados'}).getByRole('button',{name:/Residencial Revisado/}).waitFor();
+    assert.equal(await customerPage.getByRole('group',{name:'Central de clientes'}).getByRole('button',{name:'Locais',exact:true}).getAttribute('aria-pressed'),'true','place tab restored with search');
   }finally{await customerPage.close();}
   // Physical B721 finding: low stock belongs to the bell even when Home is empty.
   const emptyHomePage=await ctx.newPage();

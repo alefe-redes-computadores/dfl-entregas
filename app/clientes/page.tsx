@@ -92,7 +92,10 @@ export default function CustomersPage(){
   const maxOrders=ranked[0]?.stats.orderCount||1;
   const duplicateCount=useMemo(()=>{const pairs=customerDuplicateCandidates(customers,deliveries);return customerDuplicateGroups(pairs).length+customerUnverifiedNameGroups(customers.filter(activeCustomer),pairs).length;},[customers,deliveries]);
 
-  return <div className="dfl-page">
+  // During hydration or account switch do not expose empty/stale filters or allow
+  // navigation before this UID's saved view has been restored.
+  if(!viewKey||viewRestored!==viewKey)return <div className="dfl-page" aria-busy="true"><PageHeader title="Clientes" to="/loja" backLabel="Voltar para Minha Loja"/><div role="status" className="rounded-2xl border border-zinc-800 bg-zinc-900/45 p-4 text-xs text-zinc-400">Restaurando contexto de clientes…</div><div aria-hidden="true" className="space-y-3">{[0,1,2].map(i=><div key={i} className="h-20 animate-pulse rounded-2xl border border-zinc-800 bg-zinc-900/50"/>)}</div></div>;
+  return <div className="dfl-page" data-dfl-customer-context-ready="true">
     <PageHeader title="Clientes" action={<CreateAction compact label="Novo cliente" href="/clientes/novo" tone="sky" kind="user"/>} eyebrow="Relacionamento" to="/loja" backLabel="Voltar para Minha Loja" onBack={()=>router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/loja',{scroll:false})}/>
     <div className="relative"><Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500"/><input value={query} onChange={event=>{setQuery(event.target.value);setVisibleLimit(OPERATION_FIRST_BATCH);}} placeholder="Nome, qualquer telefone, rua, número ou bairro" className="dfl-search pl-11 pr-16"/>{query && <button type="button" onClick={()=>{setQuery('');setVisibleLimit(OPERATION_FIRST_BATCH);}} aria-label="Limpar busca de clientes" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2 py-2 text-[10px] font-bold text-emerald-300">Limpar</button>}</div>
     <div className="grid grid-cols-3 gap-2"><Metric value={visibleUniverse.length} label="Clientes"/><Metric value={duplicateCount} label="Grupos detectados"/><Metric value={destinationCount} label="Destinos"/></div>
