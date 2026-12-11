@@ -92,6 +92,7 @@ export function collectionCompensationContext(supply:StockSupply,driver:Motoboy|
   if(matches?.length!==1)return unknown;
   if(receipt.settlement_included_collection_ids?.includes(id))return {mode:'quota' as const,label:'Remuneração registrada',value:'1 serviço na diária',detail:'Incluída na franquia no recibo original, sem taxa separada. Não comprova pagamento.',closed:true,quota:true};
   const saved=matches[0].amount;
+  if(!Number.isFinite(saved)||saved<=0)return unknown;
   return {mode:'separate' as const,label:'Taxa no recibo original',value:money(Number.isFinite(saved)&&saved>=0?saved:null),detail:'Acréscimo registrado no acerto original. Não comprova pagamento.',closed:true,quota:false};
  }
  if(!driver||driver.id!==supply.freight_motoboy_id)return {...unknown,closed:false};

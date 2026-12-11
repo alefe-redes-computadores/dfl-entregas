@@ -12,6 +12,7 @@ import {
   operationalDateKey,
   routeOperationalDate,
 } from '@/lib/motoboy-analytics';
+import {settlementReceiptDate} from '@/lib/motoboy-settlement-authority';
 
 export function describePaymentRule(
   rule?: MotoboyPaymentRule,
@@ -106,8 +107,8 @@ export function buildMotoboyLedger(input: {
     )
     .sort(
       (a, b) =>
-        new Date(b.occurred_at).getTime() -
-        new Date(a.occurred_at).getTime(),
+        settlementReceiptDate(b).localeCompare(settlementReceiptDate(a)) ||
+        new Date(b.occurred_at).getTime() - new Date(a.occurred_at).getTime(),
     );
 
   const latestSettlement = settlementExpenses[0];
@@ -141,7 +142,8 @@ export function buildMotoboyLedger(input: {
 
   const settlementsByDay = new Map<string, OperationalExpense>();
   settlementExpenses.forEach((expense) => {
-    const key = operationalDateKey(expense.occurred_at);
+    const key = settlementReceiptDate(expense);
+    if (!key) return;
     if (!settlementsByDay.has(key)) settlementsByDay.set(key, expense);
   });
 
@@ -197,8 +199,8 @@ export function buildMotoboyLedger(input: {
   });
 
   settlementExpenses.forEach((expense) => {
-    const key = operationalDateKey(expense.occurred_at);
-    if (days.has(key)) return;
+    const key = settlementReceiptDate(expense);
+    if (!key||days.has(key)) return;
 
     days.set(key, {
       key,
@@ -227,6 +229,7 @@ export function buildMotoboyLedger(input: {
     completedDeliveries: activeRouteDeliveries(linkedDeliveries).filter(
       (delivery) => delivery.completed,
     ),
+    receivedCollections:[...distinctCollections.values()].filter(s=>s.status==='recebido'||s.status==='conferido'),
     settlementExpenses,
     otherExpenses,
     days: sortedDays,

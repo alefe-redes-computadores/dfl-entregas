@@ -948,6 +948,9 @@ try{
     await quotaProfile.goto(base+'/motoboys/details?id=quota-profile-driver',{waitUntil:'domcontentloaded',timeout:120000});
     const quotaDay=quotaProfile.getByRole('button').filter({hasText:/0 rotas? · 0 entregas? · 1 coleta/});
     await quotaDay.waitFor();
+    await quotaProfile.getByRole('heading',{name:'Motoboy Fixo Laboratório',exact:true}).waitFor();
+    await quotaProfile.getByText('Dias com registros',{exact:true}).waitFor();
+    await quotaProfile.getByText('Coletas recebidas',{exact:true}).first().waitFor();
     await quotaDay.click();
     const quotaSection=quotaProfile.getByRole('region',{name:'Coletas do dia'});
     await quotaSection.getByRole('button',{name:/Fornecedor Fixo Laboratório/}).waitFor();
@@ -956,6 +959,7 @@ try{
     await quotaSection.getByRole('button',{name:/Fornecedor Fixo Laboratório/}).click();
     await quotaProfile.waitForURL(u=>u.pathname==='/abastecimentos/detalhes'&&u.searchParams.get('id')==='quota-profile-pickup');
     await quotaProfile.getByText('1 serviço na diária',{exact:true}).waitFor();
+    await quotaProfile.getByText('Total nominal da compra',{exact:true}).waitFor();
     await quotaProfile.getByRole('button',{name:'Abrir acerto vinculado',exact:true}).waitFor();
     await quotaProfile.screenshot({path:path.join(artifacts,'gold-quota-collection-'+width+'.png'),fullPage:true});
     await quotaProfile.getByRole('button',{name:'Abrir acerto vinculado',exact:true}).click();

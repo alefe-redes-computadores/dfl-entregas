@@ -137,7 +137,7 @@ function Content() {
           <p className="text-[10px] font-black uppercase tracking-[.18em] text-sky-400">
             Ficha do entregador
           </p>
-          <h1 className="truncate font-heading text-xl font-black text-zinc-100">
+          <h1 className="break-words font-heading text-lg leading-tight font-black text-zinc-100">
             {motoboy.name}
           </h1>
         </div>
@@ -160,7 +160,7 @@ function Content() {
               {motoboy.active ? 'Ativo' : 'Inativo'}
             </p>
             <p className="mt-0.5 text-[10px] font-black uppercase tracking-wider text-zinc-600">
-              {motoboy.type || 'fixo'}
+              {motoboy.type || 'Tipo não informado'}
             </p>
           </div>
 
@@ -181,7 +181,7 @@ function Content() {
           )}
         </div>
 
-        <div className="grid grid-cols-3 divide-x divide-zinc-800 border-t border-zinc-800">
+        <div className="grid grid-cols-2 sm:grid-cols-4 border-t border-zinc-800 [&>div:nth-child(even)]:border-l [&>div:nth-child(even)]:border-zinc-800 [&>div:nth-child(n+3)]:border-t sm:[&>div:nth-child(n+3)]:border-t-0">
           <Stat value={String(ledger.linkedRoutes.length)} label="Rotas" />
           <Stat
             value={String(ledger.completedDeliveries.length)}
@@ -189,8 +189,9 @@ function Content() {
           />
           <Stat
             value={String(ledger.days.length)}
-            label="Dias rodados"
+            label="Dias com registros"
           />
+          <Stat value={String(ledger.receivedCollections.length)} label="Coletas recebidas"/>
         </div>
       </section>
 
@@ -276,6 +277,8 @@ function Content() {
             label="Entregas"
             value={String(monthCompleted.length)}
           />
+          <MonthMetric icon={PackageOpen} label="Coletas recebidas" value={String(monthDays.reduce((sum,day)=>sum+day.collections.filter(s=>s.status==='recebido'||s.status==='conferido').length,0))}/>
+          <MonthMetric icon={CalendarDays} label="Coletas pendentes" value={String(monthDays.reduce((sum,day)=>sum+day.collections.filter(s=>s.status!=='recebido'&&s.status!=='conferido').length,0))}/>
           <MonthMetric
             icon={CircleDollarSign}
             label="Bruto registrado"

@@ -399,3 +399,6 @@ assert(quotaDispatch.includes('1 serviço na diária contratada'));assert(!quota
 console.log('Rota 0 cross-surface: historical authority, profile collection-only day, dispatch contract PASS');
 
 assert.equal(collectionCompensationContext({...supplyFixture,occurred_at:'invalid',freight_operational_date:undefined},fixedCollector,[]).mode,'unknown');
+
+const historicalLedger=load('lib/motoboy-ledger.ts').buildMotoboyLedger({motoboy:fixedCollector,routes:[],deliveries:[],expenses:[{...originalReceipt,occurred_at:'2026-12-11T12:00:00Z',operational_date:day}],stockSupplies:[{...supplyFixture,status:'recebido'},{...supplyFixture,id:'pending-collection',status:'solicitado'}]});
+assert.equal(historicalLedger.days.length,1,'receipt remains on its operational competence');assert.equal(historicalLedger.days[0].key,day);assert.equal(historicalLedger.receivedCollections.length,1);assert.equal(historicalLedger.days[0].collections.length,2);
