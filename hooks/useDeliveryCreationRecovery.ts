@@ -1,12 +1,13 @@
 'use client';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {doc,getDocFromServer} from 'firebase/firestore';
-import {auth,db} from '@/lib/firebase';
+import {db} from '@/lib/firebase';
+import {firebaseAuthenticatedUid} from '@/lib/operation/authenticated-owner';
 import {useAppStore} from '@/store/useAppStore';
 import {dateKey} from '@/lib/operational-time';
 import {currentOpenShift} from '@/lib/operation/shift-context';
 import {toast} from '@/lib/operational-toast';
-import {assertDeliveryAttemptCurrent,classifyDeliveryAttempt,finishDeliveryAttempt,listDeliveryAttempts,reserveDeliveryAttempt,sameDeliveryAttemptContext,type StoredDeliveryAttempt} from '@/lib/operation/delivery-creation-recovery';
+import {assertDeliveryAttemptCurrent,classifyDeliveryAttempt,deliveryAttemptWriter,finishDeliveryAttempt,listDeliveryAttempts,reserveDeliveryAttempt,sameDeliveryAttemptContext,type StoredDeliveryAttempt} from '@/lib/operation/delivery-creation-recovery';
 import type {Delivery} from '@/types';
 import type {DeliveryFormDraftLink} from '@/lib/operation/delivery-form-draft';
 
@@ -24,7 +25,7 @@ export function useDeliveryCreationRecovery(owner:string|undefined,onRecovered:(
  const [proof,setProof]=useState<{raw:string;state:'confirmed'|'absent'|'uncertain'|'conflict'}|null>(null);
  const lock=useRef(false);
  const mounted=useRef(false);
- const sameAccount=()=>Boolean(owner&&auth.currentUser?.uid===owner&&useAppStore.getState().user?.uid===owner);
+ const sameAccount=()=>Boolean(owner&&firebaseAuthenticatedUid()===owner&&useAppStore.getState().user?.uid===owner);
  const refresh=useCallback(()=>{
   setProof(null);
   if(!owner){setEntries([]);setReady(false);return;}
@@ -43,7 +44,8 @@ export function useDeliveryCreationRecovery(owner:string|undefined,onRecovered:(
  }
  function reserve(orders:Delivery[],formDraft:DeliveryFormDraftLink|null):StoredDeliveryAttempt{
   assertAvailable();
-  const entry=reserveDeliveryAttempt(localStorage,owner!,{version:1,...context(),orders,formDraft});
+  const attempt={version:1 as const,...context(),orders,formDraft};
+  const entry=reserveDeliveryAttempt(localStorage,owner!,{...attempt,writer:deliveryAttemptWriter(attempt)});
   refresh();return entry;
  }
  function confirm(entry:StoredDeliveryAttempt){
@@ -85,7 +87,7 @@ export function useDeliveryCreationRecovery(owner:string|undefined,onRecovered:(
     // A store revalida cada documento/cliente/rota/expediente em transação.
     const orders=entry.attempt.orders;
     const store=useAppStore.getState();
-    if(orders.length===1)await store.addDelivery(orders[0]);
+    if(deliveryAttemptWriter(entry.attempt)==='single')await store.addDelivery(orders[0]);
     else await store.addDeliveries(orders);
     if(!mounted.current||!sameAccount())return;
     onRecovered();completedRef.current=true;setCompleted(true);

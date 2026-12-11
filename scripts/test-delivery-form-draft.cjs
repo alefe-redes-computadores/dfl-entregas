@@ -32,4 +32,7 @@ assert(edit.includes('revision:()=>editBaseline.current?.revision??null'));
 assert(hook.includes('stored.current.draft.revision===options.revision()')&&hook.includes("document.visibilityState==='hidden'")&&hook.includes("window.addEventListener('pagehide',flush)"));
 assert(nova.includes('localDraft.persist(true)')&&edit.includes('localDraft.persist(true)'));
 assert(!hook.includes('getDocs')&&!hook.includes('setDoc')&&!hook.includes('kickManual'));
+assert(hook.includes("window.addEventListener('dfl:app-background',flush)")&&hook.includes("window.removeEventListener('dfl:app-background',flush)"));
+assert(hook.includes('firebaseAuthenticatedUid()!==o.owner')&&hook.includes('useAppStore.getState().user?.uid!==o.owner'));
+assert(fs.readFileSync('lib/operation/authenticated-owner.ts','utf8').includes('return auth.currentUser?.uid;'));
 console.log('DELIVERY FORM DRAFT: account/context keys, CAS, linked cleanup, shape validation, lifecycle and consent reset PASS');

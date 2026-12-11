@@ -8,6 +8,7 @@ export type DeliveryCreationAttempt = {
   day: string;
   shiftOpenedAt: string | null;
   orders: Delivery[];
+  writer?:'single'|'batch';
   formDraft?:DeliveryFormDraftLink|null;
 };
 export type StoredDeliveryAttempt = { owner:string; key:string; raw:string; attempt:DeliveryCreationAttempt };
@@ -44,6 +45,7 @@ function parse(raw:string):DeliveryCreationAttempt{
  if(!a||a.version!==1||! /^\d{4}-\d{2}-\d{2}$/.test(a.day)||!(a.shiftOpenedAt===null||isDate(a.shiftOpenedAt))||
     !(a.formDraft===undefined||a.formDraft===null||validDeliveryFormDraftLink(a.formDraft))||
     !Array.isArray(a.orders)||a.orders.length<1||a.orders.length>250||!a.orders.every(validateOrder)||
+    !(a.writer===undefined||a.writer==='batch'||(a.writer==='single'&&a.orders.length===1))||
     new Set(a.orders.map(d=>d.id)).size!==a.orders.length||
     a.orders.some(d=>d.created_at!==a.orders[0].created_at)||
     new Set(a.orders.map(d=>d.manual_contact_revision)).size!==a.orders.length)
@@ -100,4 +102,23 @@ export function classifyDeliveryAttempt(attempt:DeliveryCreationAttempt,evidence
 }
 export function sameDeliveryAttemptContext(a:DeliveryCreationAttempt,day:string,shiftOpenedAt:string|null):boolean{
  return a.day===day&&a.shiftOpenedAt===shiftOpenedAt;
+}
+
+/** The original iFood form always uses the batch authority, even for one item.
+ * Older local receipts have no writer field; preserve their original form contract.
+ */
+export function deliveryAttemptWriter(attempt:DeliveryCreationAttempt):'single'|'batch'{
+ return attempt.writer??(attempt.orders.length>1||attempt.orders[0]?.origin==='ifood'?'batch':'single');
+}
+export function requiresConfirmedCreation(order:Pick<Delivery,'source_system'|'manual_contact_revision'>):boolean{
+ return order.source_system!=='dfl_site'&&Boolean(order.manual_contact_revision);
+}
+/** A server snapshot may already have arrived during the write. Never replace
+ * that version (or duplicate it) with the prepared creation payload.
+ */
+export function appendConfirmedCreations<T extends {id:string}>(current:T[],confirmed:readonly T[]):T[]{
+ const known=new Set(current.map(row=>row.id));
+ const missing:T[]=[];
+ for(const row of confirmed){if(!known.has(row.id)){known.add(row.id);missing.push(row);}}
+ return missing.length?[...missing,...current]:current;
 }

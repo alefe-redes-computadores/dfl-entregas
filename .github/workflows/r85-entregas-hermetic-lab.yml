@@ -117,7 +117,7 @@ jobs:
         env:
           FIRESTORE_EMULATOR_HOST: 127.0.0.1:8094
           GCLOUD_PROJECT: demo-dfl-entregas-r44-owner
-        run: npx firebase emulators:exec --only firestore --project demo-dfl-entregas-r44-owner --config firebase.r44-owner-only-emulator.json 'node scripts/test-v111-r44-owner-only-emulator.cjs && node scripts/test-r85-stock-freight-emulator.cjs && node scripts/test-bot-sync-acceptance-emulator.cjs && node scripts/test-customer-identity-360-emulator.cjs && node scripts/test-customer-places-emulator.cjs'
+        run: npx firebase emulators:exec --only firestore --project demo-dfl-entregas-r44-owner --config firebase.r44-owner-only-emulator.json 'node scripts/test-v111-r44-owner-only-emulator.cjs && node scripts/test-r85-stock-freight-emulator.cjs && node scripts/test-bot-sync-acceptance-emulator.cjs && node scripts/test-customer-identity-360-emulator.cjs && node scripts/test-customer-places-emulator.cjs && node scripts/test-delivery-creation-emulator.cjs'
   static-export:
     name: Build estático isolado (sem publicação)
     runs-on: ubuntu-latest

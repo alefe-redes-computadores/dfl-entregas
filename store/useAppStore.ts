@@ -18,6 +18,7 @@ import { recordActionLatency } from '@/lib/operation/action-latency';
 import { beginOperationalWrite, finishOperationalWrite } from '@/lib/operation/operational-write-journal';
 import { changedRouteOrderDocuments } from '@/lib/operation/route-sparse-order';
 import { deliveryImportDocumentId, assertFreshRemoteImportIds } from '@/lib/operation/delivery-import-identity'; // DFL_R201_ATOMIC_IMPORT
+import {requiresConfirmedCreation,appendConfirmedCreations} from '@/lib/operation/delivery-creation-recovery';
 import { createKeyedWriteQueue } from '@/lib/store/keyedWriteQueue';
 import { rollbackAddedEntity, rollbackUpdatedEntity, rollbackDeletedEntity, rollbackAddedEntities, rollbackUpdatedEntities } from '@/lib/operation/optimisticRollback';
 import { signInWithPopup, signOut, signInWithCredential, GoogleAuthProvider, User as FirebaseUser } from 'firebase/auth';
@@ -2221,14 +2222,17 @@ export const useAppStore = create<AppState>()(
           updated_at: now
         } as Delivery;
 
-        set((state) => ({ deliveries: [deliveryWithTimestamp, ...state.deliveries] }));
+        // O recibo de tentativa durável é a autoridade local até o ACK. Não
+        // colocar uma venda não confirmada no cache operacional persistente.
+        const confirmOnly=requiresConfirmedCreation(delivery);
+        if(!confirmOnly)set((state) => ({ deliveries: [deliveryWithTimestamp, ...state.deliveries] }));
         const r230DeliveryReceipt = beginOperationalWrite('delivery', actorUid);
 
         try {
           const safeData = sanitizeForFirebase(deliveryWithTimestamp);
           const realRouteId=isDeliveryFulfillment(deliveryWithTimestamp)&&deliveryWithTimestamp.route_id&&!isSyntheticOperationalRoute(deliveryWithTimestamp.route_id)?deliveryWithTimestamp.route_id:'';
           const observedRoute=get().routes.find(r=>r.id===realRouteId);
-          if (canonicalId || delivery.customer_id || observedShift || realRouteId || delivery.drinks_catalog_links?.length || (delivery.source_system!=='dfl_site'&&delivery.manual_contact_revision)) {
+          if (canonicalId || delivery.customer_id || observedShift || realRouteId || delivery.drinks_catalog_links?.length || confirmOnly) {
             // ID do pedido e vínculo do cliente são conferidos no mesmo commit.
             // A incorporação concorrente do cliente força retry ou rejeição, nunca recriação.
             await queueEntityWrite('deliveries', delivery.id, () => runTransaction(db, async (transaction) => {
@@ -2266,6 +2270,14 @@ export const useAppStore = create<AppState>()(
           }
           recordActionLatency('delivery_write', Date.now() - r227DeliveryStartedAt, 'confirmed');
           finishOperationalWrite(actorUid, r230DeliveryReceipt, 'confirmed');
+          if(confirmOnly&&syncOwnerStillCurrent(actorUid,get().user?.uid)){
+            const current=get().deliveries;
+            const confirmed=appendConfirmedCreations(current,[deliveryWithTimestamp]);
+            // Zustand pode falhar ao persistir o cache depois do ACK. O documento
+            // remoto continua confirmado; jamais reclassificar como escrita falha.
+            try{if(confirmed!==current)set({deliveries:confirmed});}
+            catch{toast.warning('Pedido confirmado no servidor; confira o cache deste aparelho.');}
+          }
           if (syncOwnerStillCurrent(actorUid,get().user?.uid) && deliveryWithTimestamp.route_id && !deliveryWithTimestamp.is_urgent) {
             // R228: a entrega JA foi salva. Reorganizar a rota nao bloqueia
              // a liberacao do formulario; falha continua isolada e registrada.
@@ -2288,7 +2300,7 @@ export const useAppStore = create<AppState>()(
         } catch (error) {
           recordActionLatency('delivery_write', Date.now() - r227DeliveryStartedAt, 'failed');
           finishOperationalWrite(actorUid, r230DeliveryReceipt, 'failed');
-          if(syncOwnerStillCurrent(actorUid,get().user?.uid))set((state) => ({ deliveries: rollbackAddedEntity(state.deliveries, deliveryWithTimestamp) }));
+          if(!confirmOnly&&syncOwnerStillCurrent(actorUid,get().user?.uid))set((state) => ({ deliveries: rollbackAddedEntity(state.deliveries, deliveryWithTimestamp) }));
           console.error(error);
           throw error;
         } finally {
@@ -2350,12 +2362,13 @@ export const useAppStore = create<AppState>()(
             updated_at: now,
           } as Delivery;
         });
-        set((state) => ({ deliveries: [...prepared, ...state.deliveries] }));
+        const confirmOnly=prepared.some(requiresConfirmedCreation);
+        if(!confirmOnly)set((state) => ({ deliveries: [...prepared, ...state.deliveries] }));
         const batchReceipt = beginOperationalWrite('delivery', batchActorUid);
         try {
           const realRouteIds=[...new Set(prepared.filter(d=>isDeliveryFulfillment(d)&&d.route_id&&!isSyntheticOperationalRoute(d.route_id)).map(d=>d.route_id))];
           const observedRoutes=new Map(get().routes.map(r=>[r.id,r]));
-          if (realRouteIds.length || prepared.some((delivery) => Boolean(deliveryImportDocumentId(delivery) || delivery.customer_id || delivery.operational_shift_opened_at || delivery.drinks_catalog_links?.length || (delivery.source_system!=='dfl_site'&&delivery.manual_contact_revision)))) {
+          if (confirmOnly || realRouteIds.length || prepared.some((delivery) => Boolean(deliveryImportDocumentId(delivery) || delivery.customer_id || delivery.operational_shift_opened_at || delivery.drinks_catalog_links?.length))) {
             // Nenhum slot pode ser sobrescrito. A verificacao e o commit sao atomicos no Firestore.
             // A transacao le todos os docs ANTES de criar qualquer um.
             if (prepared.length > 250) throw new Error('Lote muito grande; separe em grupos menores.');
@@ -2398,6 +2411,14 @@ export const useAppStore = create<AppState>()(
           }
           finishOperationalWrite(batchActorUid, batchReceipt, 'confirmed');
           recordActionLatency('delivery_write', Date.now() - r227BatchStartedAt, 'confirmed', prepared.length);
+          if(confirmOnly&&syncOwnerStillCurrent(batchActorUid,get().user?.uid)){
+            const current=get().deliveries;
+            const confirmed=appendConfirmedCreations(current,prepared);
+            // Zustand pode falhar ao persistir o cache depois do ACK. O documento
+            // remoto continua confirmado; jamais reclassificar como escrita falha.
+            try{if(confirmed!==current)set({deliveries:confirmed});}
+            catch{toast.warning('Pedido confirmado no servidor; confira o cache deste aparelho.');}
+          }
           const touchedRoutes = syncOwnerStillCurrent(batchActorUid,get().user?.uid)?Array.from(new Set(prepared.map((delivery) => delivery.route_id).filter(Boolean))):[];
           for (const touchedRouteId of touchedRoutes) {
             if(!syncOwnerStillCurrent(batchActorUid,get().user?.uid))break;
@@ -2417,7 +2438,7 @@ export const useAppStore = create<AppState>()(
         } catch (error) {
           finishOperationalWrite(batchActorUid, batchReceipt, 'failed');
           recordActionLatency('delivery_write', Date.now() - r227BatchStartedAt, 'failed', prepared.length);
-          if(syncOwnerStillCurrent(batchActorUid,get().user?.uid))set((state) => ({ deliveries: rollbackAddedEntities(state.deliveries, prepared), syncError: true }));
+          if(syncOwnerStillCurrent(batchActorUid,get().user?.uid))set((state) => ({ deliveries: confirmOnly?state.deliveries:rollbackAddedEntities(state.deliveries, prepared), syncError: true }));
           console.error('Erro ao adicionar pedidos em lote:', error);
           throw error;
         }

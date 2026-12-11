@@ -31,6 +31,11 @@ const patch=(p,s)=>fs.writeFileSync(path.join(app,p),s);
 }
 `+src.slice(b));
 }
+// Only the principal read boundary is substituted in the disposable archive.
+// The real SDK stays untouched and unauthenticated; external requests remain blocked.
+patch('lib/operation/authenticated-owner.ts',`import {useAppStore} from '@/store/useAppStore';
+export function firebaseAuthenticatedUid(){return useAppStore.getState().user?.uid;}
+`);
 // CI03 fixture only at the transport boundary; the real Firestore tests certify writes.
 patch('lib/customer-places-client.ts',`'use client';
 import type {CustomerPlace,PlaceDetails,PlaceDestinationLink,PlaceOrderLink} from '@/lib/customer-places';
@@ -60,15 +65,11 @@ patch('components/auth/AuthGuard.tsx',`'use client';
 import {useEffect,useState} from 'react';
 import {useAppStore} from '@/store/useAppStore';
 import {DFL_SUPERADMIN_UID} from '@/lib/access/roles';
-import {auth} from '@/lib/firebase';
 import {feedbackWithDetails,toast} from '@/lib/operational-toast';
 import {saoPauloDateKey} from '@/lib/reports/time';
 export function AuthGuard({children}:{children:React.ReactNode}){
  const [ready,setReady]=useState(false);
  useEffect(()=>{
- // Synthetic authenticated identity, only inside this disposable archive.
- // Keep both UID checks in real draft hooks. No usable token or external transport.
- Object.defineProperty(auth,'currentUser',{configurable:true,get:()=>useAppStore.getState().user?{uid:useAppStore.getState().user!.uid,getIdToken:async()=>{throw Error('Synthetic fixture has no remote token');}}:null});
  const now=new Date().toISOString();
  const day=saoPauloDateKey(new Date(now));
  const delivery=(id:string,origin:string,mode:string,name:string,completed=false)=>({id,origin,fulfillment_mode:mode,customer_name:name,customer_id:'fixture-customer',route_id:mode==='delivery'?'fixture-route':'',value:50,customer_charge:50,completed,payment_method:'pix',is_paid:completed,address_string:'Rua Laboratório, 1',maps_link:'',created_at:now,operational_date:day,completed_at:completed?now:undefined,order_id:id,order_index:0});
@@ -720,6 +721,8 @@ try{
   await page.getByRole('dialog',{name:'Pedido não salvo'}).waitFor({state:'hidden'});
   assert.equal((await input.inputValue()).replace(/\D/g,''),before,'guard cancellation must preserve the phone');
   await page.screenshot({path:path.join(artifacts,'form-'+width+'.png'),fullPage:true});
+  await page.evaluate(()=>window.dispatchEvent(new Event('dfl:app-background')));
+  assert.equal(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('dfl:delivery-form:v1:')).length),1,'native pause flush preserves one current local draft');
   // Save a real form draft through the guard and verify a fresh page recovers it.
   await page.getByRole('button',{name:'Voltar aos pedidos'}).click();
   await page.getByRole('button',{name:'Salvar rascunho e sair',exact:true}).click();

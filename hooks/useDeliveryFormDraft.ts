@@ -1,7 +1,7 @@
 'use client';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {useAppStore} from '@/store/useAppStore';
-import {auth} from '@/lib/firebase';
+import {firebaseAuthenticatedUid} from '@/lib/operation/authenticated-owner';
 import {toast} from '@/lib/operational-toast';
 import {deliveryFormDraftKey,readDeliveryFormDraft,removeDeliveryFormDraft,writeDeliveryFormDraft,type DeliveryFormDraftLink,type ReadDeliveryFormDraft} from '@/lib/operation/delivery-form-draft';
 
@@ -18,7 +18,7 @@ export function useDeliveryFormDraft<T>(options:Options<T>){
  const stopped=useRef(false);
  const key=options.owner?deliveryFormDraftKey(options.owner,options.scope):null;
  const change=(next:Phase)=>{phaseRef.current=next;setPhase(next);};
- const ownerCurrent=()=>Boolean(options.owner&&auth.currentUser?.uid===options.owner&&useAppStore.getState().user?.uid===options.owner);
+ const ownerCurrent=()=>Boolean(options.owner&&firebaseAuthenticatedUid()===options.owner&&useAppStore.getState().user?.uid===options.owner);
  useEffect(()=>{
   stopped.current=false;stored.current=null;expected.current=null;setIssue('');setSavedAt('');change('loading');
   if(!key||!options.enabled)return;
@@ -32,7 +32,7 @@ export function useDeliveryFormDraft<T>(options:Options<T>){
  const persist=useCallback((force=false):DeliveryFormDraftLink|null=>{
   const o=latest.current;
   if(phaseRef.current==='detached')return null;
-  if(!key||!o.enabled||stopped.current||phaseRef.current!=='ready'||!o.owner||auth.currentUser?.uid!==o.owner||useAppStore.getState().user?.uid!==o.owner){
+  if(!key||!o.enabled||stopped.current||phaseRef.current!=='ready'||!o.owner||firebaseAuthenticatedUid()!==o.owner||useAppStore.getState().user?.uid!==o.owner){
    if(force)throw Error('O rascunho ainda não está pronto ou a conta mudou.');
    return null;
   }
@@ -55,8 +55,8 @@ export function useDeliveryFormDraft<T>(options:Options<T>){
  useEffect(()=>{
   const flush=()=>{persist();};
   const hidden=()=>{if(document.visibilityState==='hidden')flush();};
-  window.addEventListener('pagehide',flush);document.addEventListener('visibilitychange',hidden);
-  return()=>{window.removeEventListener('pagehide',flush);document.removeEventListener('visibilitychange',hidden);};
+  window.addEventListener('pagehide',flush);window.addEventListener('dfl:app-background',flush);document.addEventListener('visibilitychange',hidden);
+  return()=>{window.removeEventListener('pagehide',flush);window.removeEventListener('dfl:app-background',flush);document.removeEventListener('visibilitychange',hidden);};
  },[persist]);
  const canRestore=phase==='recover'&&Boolean(stored.current&&stored.current.draft.revision===options.revision());
  function restore(){

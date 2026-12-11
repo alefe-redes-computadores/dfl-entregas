@@ -110,7 +110,8 @@ export function NativeRuntime() {
 
       try {
         const stateListener = await App.addListener('appStateChange', ({ isActive }) => {
-          if (!isActive || disposed) return;
+          if(disposed)return;
+          if(!isActive){window.dispatchEvent(new Event('dfl:app-background'));return;}
           window.dispatchEvent(new Event('dfl:app-foreground'));
           void checkAndNotifyApkUpdate();
           window.setTimeout(() => {
