@@ -973,7 +973,7 @@ const [routeId, setRouteId] = useState('');
     );
   }
 
-  if(currentDelivery&&localDraft.phase!=='ready'&&localDraft.phase!=='detached')return <DeliveryFormDraftPanel phase={localDraft.phase} savedAt={localDraft.savedAt} issue={localDraft.issue} canRestore={localDraft.canRestore} onRestore={localDraft.restore} onDiscard={localDraft.discardSaved} onDetach={localDraft.detach} onBack={()=>{localDraft.stop();router.replace(detailsReturn);}}}/>;
+  if(currentDelivery&&localDraft.phase!=='ready'&&localDraft.phase!=='detached')return <DeliveryFormDraftPanel phase={localDraft.phase} savedAt={localDraft.savedAt} issue={localDraft.issue} canRestore={localDraft.canRestore} onRestore={localDraft.restore} onDiscard={localDraft.discardSaved} onDetach={localDraft.detach} onBack={()=>{localDraft.stop();router.replace(detailsReturn);}}/>;
   return (
     <div data-dfl-r78-form="edit" data-dfl-unsaved-form={draftGuard.dirty?'true':undefined} onChangeCapture={draftGuard.markDirty} onClickCapture={event=>{const target=event.target as HTMLElement;if(target.closest('button')&&!target.closest('[data-dfl-leave],[data-dfl-section-jump],button[type="submit"]'))draftGuard.markDirty();}} className="relative flex flex-col gap-4 animate-in fade-in duration-300">
       {draftGuard.dialog}
@@ -1008,19 +1008,16 @@ const [routeId, setRouteId] = useState('');
 
 
       {/* SELETOR DE ORIGEM */}
-      <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/40 p-3"><div className="mb-3 px-1"><p className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-400">01 · Origem</p><p className="mt-1 text-sm font-black text-zinc-200">Canal do pedido</p></div><DeliveryOriginChoices origin={origin} manualChannel={manualCommercialChannel}>
+      <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/40 p-3"><div className="mb-3 px-1"><p className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-400">01 · Origem</p><p className="mt-1 text-sm font-black text-zinc-200">Canal do pedido</p></div><DeliveryOriginChoices origin={origin} manualChannel={manualCommercialChannel} onDirectChannel={channel=>setManualCommercialChannel(channel==='whatsapp'?'whatsapp':null)}>
         <DeliveryOriginChoice channel="ifood" selected={origin==='ifood'} onClick={() => { if(origin==='ifood')return; setOrigin('ifood'); setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'ifood'));setRouteId('');setOrderId('');setIfoodId('');setConfirmationCode(''); }}/>
         <DeliveryOriginChoice channel="food99" selected={origin==='food99'} onClick={()=>{if(origin==='food99')return;setOrigin('food99');setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'food99'));setRouteId('');setOrderId('');setIfoodId('');setConfirmationCode('');}}/>
         <DeliveryOriginChoice channel="keeta" selected={origin==='keeta'} onClick={()=>{if(origin==='keeta')return;setOrigin('keeta');setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'keeta'));setRouteId('');setOrderId('');setIfoodId('');setConfirmationCode('');}}/>
-        <DeliveryOriginChoice channel="store" selected={origin==='loja'&&manualCommercialChannel!=='whatsapp'} onClick={() => {
-            setOrigin('loja');setManualCommercialChannel(null);
+        <DeliveryOriginChoice channel="dfl" selected={origin==='loja'} onClick={() => {
+            setOrigin('loja');
+
             if (fulfillmentMode === 'external_delivery') setFulfillmentMode('delivery');
-            setOrderId('');
-            setIfoodId('');
-            setConfirmationCode('');
-            setMagicText('');
+            setOrderId('');setIfoodId('');setConfirmationCode('');setMagicText('');
           }}/>
-      <DeliveryOriginChoice channel="whatsapp" selected={origin==='loja'&&manualCommercialChannel==='whatsapp'} onClick={()=>{setOrigin('loja');setManualCommercialChannel('whatsapp');if(fulfillmentMode==='external_delivery')setFulfillmentMode('delivery');setOrderId('');setIfoodId('');setConfirmationCode('');}}/>
       </DeliveryOriginChoices></section>
 
       <DeliveryModalitySelector key={origin} origin={origin} mode={fulfillmentMode} onChange={mode=>{setFulfillmentMode(mode);if(mode!=='delivery')setRouteId('');setIsRouteDropdownOpen(false);}}/>

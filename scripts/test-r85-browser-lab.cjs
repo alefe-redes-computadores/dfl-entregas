@@ -564,8 +564,10 @@ try{
     const editPhone=editPage.getByPlaceholder(/WhatsApp/).first();
     await editPhone.waitFor();
     const editOrigins=editPage.locator('[data-origin-selector]');
-    assert.deepEqual(await editOrigins.locator('[data-origin-choice]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-origin-choice')).sort()),['food99','ifood','keeta','store','whatsapp'],'edit has all five explicit commercial channels');
-    assert.equal(await editOrigins.locator('[aria-pressed="true"]').count(),1,'edit has one selected origin');
+    assert.deepEqual(await editOrigins.locator('[data-origin-choice]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-origin-choice')).sort()),['dfl','food99','ifood','keeta'],'edit has four primary origins');
+    assert.equal(await editOrigins.locator('[data-origin-choice][aria-pressed="true"]').count(),1,'edit has one selected origin');
+    assert.deepEqual(await editOrigins.locator('[data-direct-channel]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-direct-channel')).sort()),['store','whatsapp'],'edit preserves two DFL channels');
+    assert.equal(await editOrigins.locator('[data-direct-channel="store"]').getAttribute('aria-pressed'),'true','historic store channel retained');
     for(const badge of await editOrigins.locator('[data-origin-size="selection"]').all()){const rect=await badge.boundingBox();assert.equal(rect.width,48);assert.equal(rect.height,48);}
     const editOpt=editPage.getByRole('checkbox',{name:'Avisar pelo WhatsApp',exact:true});
     await editOpt.waitFor();
@@ -599,16 +601,22 @@ try{
   await page.getByRole('heading',{name:'Cadastrar pedido'}).waitFor();
   const origins=page.locator('[data-origin-selector]');
   await origins.waitFor();
-  assert.deepEqual(await origins.locator('[data-origin-choice]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-origin-choice')).sort()),['food99','ifood','keeta','store','whatsapp'],'all five explicit commercial channels');
+  assert.deepEqual(await origins.locator('[data-origin-choice]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-origin-choice')).sort()),['dfl','food99','ifood','keeta'],'four explicit primary origins');
   assert.equal(await origins.locator('[aria-pressed="true"]').count(),1,'only one selected origin');
-  await origins.locator('[data-origin-choice="whatsapp"]').click();
-  assert.equal(await origins.locator('[data-origin-choice="whatsapp"]').getAttribute('aria-pressed'),'true');
-  assert.equal(await origins.locator('[data-origin-choice="store"]').getAttribute('aria-pressed'),'false');
-  await origins.locator('[data-origin-choice="store"]').click();
-  assert.equal(await origins.locator('[data-origin-choice="store"]').getAttribute('aria-pressed'),'true');
+  assert.equal(await origins.locator('[data-direct-channel]').count(),0,'direct channel hidden for marketplaces');
+  await origins.locator('[data-origin-choice="dfl"]').click();
+  assert.equal(await origins.locator('[data-origin-choice="dfl"]').getAttribute('aria-pressed'),'true');
+  assert.deepEqual(await origins.locator('[data-direct-channel]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-direct-channel')).sort()),['store','whatsapp'],'DFL exposes both actual channels');
+  await origins.locator('[data-direct-channel="whatsapp"]').click();
+  assert.equal(await origins.locator('[data-direct-channel="whatsapp"]').getAttribute('aria-pressed'),'true');
+  assert.equal(await origins.locator('[data-direct-channel="store"]').getAttribute('aria-pressed'),'false');
+  await page.screenshot({path:path.join(artifacts,'commercial-direct-'+width+'.png')});
+  await origins.locator('[data-direct-channel="store"]').click();
+  assert.equal(await origins.locator('[data-direct-channel="store"]').getAttribute('aria-pressed'),'true');
   // Keep marketplace-specific fulfillment scenarios on a marketplace order.
   await origins.locator('[data-origin-choice="ifood"]').click();
   assert.equal(await origins.locator('[data-origin-choice="ifood"]').getAttribute('aria-pressed'),'true');
+  assert.equal(await origins.locator('[data-direct-channel]').count(),0,'no DFL subchannel in marketplace');
   const sizes=await origins.locator('[data-origin-size="selection"]').evaluateAll(nodes=>nodes.map(n=>({width:n.getBoundingClientRect().width,height:n.getBoundingClientRect().height,top:n.getBoundingClientRect().top,font:parseFloat(getComputedStyle(n).fontSize)})));
   assert(sizes.every(s=>s.width===48&&s.height===48&&s.top===sizes[0].top&&s.font>=15),'same row, equal boxes and readable wordmarks');
   assert.equal(await page.getByRole('button',{name:'Abrir perfil'}).count(),0);

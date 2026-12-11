@@ -122,6 +122,8 @@ function NovaEntregaForm() {
 
   const [origin, setOrigin] = useState<OrderOrigin>('ifood');
   const [manualCommercialChannel,setManualCommercialChannel]=useState<'whatsapp'|null>(null);
+  const directChannelTouched=useRef(false);
+  const directChannelDefault=shiftSettings.directCommercialChannelDefault;
   const [keetaMethodKnown,setKeetaMethodKnown] = useState(false);
   const isFood99 = origin === 'food99';
   const isKeeta = origin === 'keeta';
@@ -305,6 +307,7 @@ const [routeId, setRouteId] = useState('');
     const parsed = draft.parsed;
     const draftOrigin: OrderOrigin = draft.source === 'ifood' ? 'ifood' : draft.source === 'food99' ? 'food99' : draft.source === 'keeta' ? 'keeta' : 'loja';
     setOrigin(draftOrigin);setManualCommercialChannel(draft.source==='whatsapp'&&draft.sourceEvidence?'whatsapp':null);
+    if(draftOrigin==='loja')directChannelTouched.current=true;
     setKeetaMethodKnown(Boolean(parsed.paymentMethod&&!parsed.paymentReview));
     const defaultMode = defaultMarketplaceFulfillment(marketplaceModes, draftOrigin);
     setFulfillmentMode(defaultMode);
@@ -375,7 +378,7 @@ const [routeId, setRouteId] = useState('');
   const localDraft=useDeliveryFormDraft({owner:creationOwner,scope:JSON.stringify(['new',inboxDay,inboxDraftId,sameStopDeliveryId]),enabled:Boolean(creationOwner),value:formSnapshot,revision:()=>null,dirty:draftGuard.dirty,suspended:isSaving||recovery.entries.length>0||recovery.completed,validate:(v):v is typeof formSnapshot=>validateDeliveryFormFields('new',v),restore:saved=>{
       setMagicText(saved.magicText);
       setOrigin(saved.origin);
-      setManualCommercialChannel(saved.manualCommercialChannel);
+      setManualCommercialChannel(saved.manualCommercialChannel);directChannelTouched.current=true;
       setFulfillmentMode(saved.fulfillmentMode);
       setRouteId(saved.routeId);
       setOrderId(saved.orderId);
@@ -860,7 +863,7 @@ const [routeId, setRouteId] = useState('');
   };
 
   if(!isSaving&&(recovery.entries.length>0||recovery.completed||!recovery.ready))return <section className="space-y-3"><DeliveryCreationRecovery recovery={recovery} busy={false}/>{!recovery.ready&&!recovery.issue&&<p role="status" className="text-xs text-zinc-400">Conferindo tentativas locais…</p>}<button type="button" disabled={recovery.checking} onClick={()=>{localDraft.stop();router.replace(safeReturnTo||deliveriesReturn);}} className="min-h-12 w-full rounded-xl border border-zinc-700 text-sm font-bold disabled:opacity-40">Voltar aos pedidos</button></section>;
-  if(localDraft.phase!=='ready'&&localDraft.phase!=='detached')return <DeliveryFormDraftPanel phase={localDraft.phase} savedAt={localDraft.savedAt} issue={localDraft.issue} canRestore={localDraft.canRestore} onRestore={localDraft.restore} onDiscard={localDraft.discardSaved} onDetach={localDraft.detach} onBack={()=>{localDraft.stop();router.replace(safeReturnTo||deliveriesReturn);}}}/>;
+  if(localDraft.phase!=='ready'&&localDraft.phase!=='detached')return <DeliveryFormDraftPanel phase={localDraft.phase} savedAt={localDraft.savedAt} issue={localDraft.issue} canRestore={localDraft.canRestore} onRestore={localDraft.restore} onDiscard={localDraft.discardSaved} onDetach={localDraft.detach} onBack={()=>{localDraft.stop();router.replace(safeReturnTo||deliveriesReturn);}}/>;
   return (
     <div data-dfl-r78-form="new" data-dfl-unsaved-form={draftGuard.dirty?'true':undefined} onChangeCapture={draftGuard.markDirty} onClickCapture={event=>{const target=event.target as HTMLElement;if(target.closest('button')&&!target.closest('[data-dfl-leave],[data-dfl-section-jump],button[type="submit"]'))draftGuard.markDirty();}} className="relative flex flex-col gap-4 animate-in fade-in duration-300">
       {draftGuard.dialog}
@@ -928,7 +931,7 @@ const [routeId, setRouteId] = useState('');
 
 
       {/* SELETOR DE ORIGEM COMERCIAL */}
-      <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/40 p-3"><div className="mb-3 px-1"><p className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-400">01 · Origem</p><p className="mt-1 text-sm font-black text-zinc-200">De onde veio o pedido?</p></div><DeliveryOriginChoices origin={origin} manualChannel={manualCommercialChannel}>
+      <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/40 p-3"><div className="mb-3 px-1"><p className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-400">01 · Origem</p><p className="mt-1 text-sm font-black text-zinc-200">De onde veio o pedido?</p></div><DeliveryOriginChoices origin={origin} manualChannel={manualCommercialChannel} onDirectChannel={channel=>{directChannelTouched.current=true;setManualCommercialChannel(channel==='whatsapp'?'whatsapp':null);}}>
         <DeliveryOriginChoice channel="ifood" selected={origin==='ifood'} onClick={() => { marketplaceModeTouched.current = true; setOrigin('ifood'); setIsParserOpen(true); setFulfillmentMode(marketplaceModes?.ifood === 'platform' ? 'external_delivery' : 'delivery'); if (marketplaceModes?.ifood === 'platform') setRouteId(''); setFulfillmentOptionsOpen(false); }}/>
         <DeliveryOriginChoice channel="food99" selected={origin==='food99'} onClick={() => {
             marketplaceModeTouched.current = true; setOrigin('food99'); setIsParserOpen(true);
@@ -944,15 +947,12 @@ const [routeId, setRouteId] = useState('');
             setRouteId(''); setOrderId(''); setIfoodId(''); setConfirmationCode('');
             setExtraIfoodOrders([]); setMagicText(''); setIsParserOpen(true); setHasIfoodSubsidy(false); setIfoodSubsidy('');
           }}/>
-        <DeliveryOriginChoice channel="store" selected={origin==='loja'&&manualCommercialChannel!=='whatsapp'} onClick={() => {
-            marketplaceModeTouched.current = true; setOrigin('loja');setManualCommercialChannel(null);
+        <DeliveryOriginChoice channel="dfl" selected={origin==='loja'} onClick={() => {
+            marketplaceModeTouched.current=true;setOrigin('loja');
+            if(!directChannelTouched.current){setManualCommercialChannel(directChannelDefault==='whatsapp'?'whatsapp':null);directChannelTouched.current=true;}
             if (fulfillmentMode === 'external_delivery') setFulfillmentMode('delivery');
-            setOrderId('');
-            setIfoodId('');
-            setConfirmationCode('');
-            setMagicText('');
+            setOrderId('');setIfoodId('');setConfirmationCode('');setMagicText('');
           }}/>
-      <DeliveryOriginChoice channel="whatsapp" selected={origin==='loja'&&manualCommercialChannel==='whatsapp'} onClick={()=>{marketplaceModeTouched.current=true;setOrigin('loja');setManualCommercialChannel('whatsapp');if(fulfillmentMode==='external_delivery')setFulfillmentMode('delivery');setOrderId('');setIfoodId('');setConfirmationCode('');}}/>
       </DeliveryOriginChoices></section>
 
       <DeliveryModalitySelector key={origin} origin={origin} mode={fulfillmentMode} onChange={mode=>{marketplaceModeTouched.current=true;setFormIssue(null);setFulfillmentOptionsOpen(false);setFulfillmentMode(mode);if(mode!=='delivery')setRouteId('');setIsRouteDropdownOpen(false);}}/>

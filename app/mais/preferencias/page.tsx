@@ -154,6 +154,13 @@ export default function Preferencias360() {
       <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo('/loja/caixa-de-entrada?aba=site',true))} className="flex min-h-11 w-full items-center justify-between rounded-xl border border-sky-500/15 px-3 text-[11px] font-bold text-sky-300">Abrir pedidos do Site <ChevronRight size={16}/></button>
     </section>}
 
+    {show('vendas diretas dfl loja whatsapp canal padrão origem', 'plataformas') && <section aria-label="Canal direto padrão" className="space-y-3 rounded-[21px] border border-zinc-800 bg-zinc-900/35 p-3.5">
+      <Heading icon={Store} title="Venda direta DFL" subtitle="Canal sugerido ao selecionar DFL em um novo pedido. Não altera históricos nem autoriza mensagens."/>
+      <div role="group" aria-label="Canal direto padrão" className="grid grid-cols-2 gap-2">
+        <Choice selected={settings.directCommercialChannelDefault!=='whatsapp'} disabled={busy} onClick={()=>void save({directCommercialChannelDefault:'store'})}>Loja</Choice>
+        <Choice selected={settings.directCommercialChannelDefault==='whatsapp'} disabled={busy} onClick={()=>void save({directCommercialChannelDefault:'whatsapp'})}>WhatsApp</Choice>
+      </div>
+    </section>}
     {show('ifood 99food keeta marketplaces parceiros plataforma modalidade entrega', 'plataformas') && <section aria-label="Modalidades das plataformas" className="space-y-3 rounded-[21px] border border-zinc-800 bg-zinc-900/35 p-3.5">
       <Heading icon={Store} title="Plataformas parceiras" subtitle="Escolha quem entrega cada pedido novo. Histórico, pagamentos e acertos não mudam." tint="amber"/>
       {platforms.map(row => { const current = configuredMarketplaceMode(settings.marketplaceDeliveryModes, row.source); return <div key={row.source} className="space-y-2 rounded-[15px] border border-zinc-800/80 bg-zinc-950/35 p-3">
@@ -180,7 +187,7 @@ export default function Preferencias360() {
       <Destination icon={BellRing} title="Central de Notificações" subtitle="Categorias, prioridade, frequência e privacidade" onClick={() => router.push(withCurrentOperationalReturnTo('/mais/notificacoes',true))}/>
       <Destination icon={Settings2} title="Central de Atualizações" subtitle="APK, versões e instalação segura" onClick={() => router.push(withCurrentOperationalReturnTo('/mais/atualizacoes',true))}/>
     </section>}
-    {!(['rotas ordem entregas inteligente manual fechamento lembretes','site agendados preparo preparação antecedência caixa','ifood 99food keeta marketplaces parceiros plataforma modalidade entrega','expediente horarios abertura manual pausas feriados origem endereço navegação localização','notificações alertas categorias android horário sistema atualizações'] as const).some(label => q && normalize(label).includes(q)) && Boolean(q) && <p className="rounded-2xl border border-zinc-800 p-4 text-center text-[12px] text-zinc-400">Nenhuma configuração encontrada.</p>}
+    {!(['rotas ordem entregas inteligente manual fechamento lembretes','site agendados preparo preparação antecedência caixa','vendas diretas dfl loja whatsapp canal padrão origem','ifood 99food keeta marketplaces parceiros plataforma modalidade entrega','expediente horarios abertura manual pausas feriados origem endereço navegação localização','notificações alertas categorias android horário sistema atualizações'] as const).some(label => q && normalize(label).includes(q)) && Boolean(q) && <p className="rounded-2xl border border-zinc-800 p-4 text-center text-[12px] text-zinc-400">Nenhuma configuração encontrada.</p>}
     {busy && <p role="status" className="text-center text-[11px] font-bold text-sky-300">Salvando configuração…</p>}
     <p className="flex items-start gap-2 rounded-xl border border-emerald-500/15 bg-emerald-500/[.035] p-3 text-[10px] leading-relaxed text-zinc-400"><ShieldCheck size={17} className="mt-0.5 shrink-0 text-emerald-300"/>As escolhas rápidas são gravadas individualmente no mesmo registro da operação. Não alteram entregas passadas nem ativam mensagens externas.</p>
   </main>;
