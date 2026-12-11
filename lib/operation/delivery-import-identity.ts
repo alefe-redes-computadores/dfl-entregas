@@ -1,6 +1,10 @@
 /** DFL_R201_ATOMIC_IMPORT — Identidade comercial estável, sem coleção nova. */
 import type { Delivery } from '@/types';
 
+const importDateFormatter = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit',
+});
+
 /** Apenas entradas manuais com identificador forte participam da trava remota. */
 export function deliveryImportDocumentId(
   item: Pick<Delivery, 'origin' | 'source_system' | 'ifood_id' | 'order_id' | 'created_at' | 'createdAt'>,
@@ -17,9 +21,7 @@ export function deliveryImportDocumentId(
   if (!rawDate) return null;
   const stamp = new Date(rawDate);
   if (!Number.isFinite(stamp.getTime())) return null;
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).formatToParts(stamp);
+  const parts = importDateFormatter.formatToParts(stamp);
   const get = (type: string) => parts.find(part => part.type === type)?.value;
   const day = `${get('year')}-${get('month')}-${get('day')}`;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;

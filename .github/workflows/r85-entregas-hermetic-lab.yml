@@ -52,7 +52,9 @@ jobs:
           node scripts/test-v112-r98-dual-units-barcode.cjs
           node scripts/verify-operation-v3c-final.cjs
       - name: Guardian IV — baseline pareada e diagnóstico de resiliência
-        run: node scripts/benchmark-performance-360.cjs
+        run: |
+          node scripts/benchmark-performance-360.cjs
+          node --expose-gc scripts/benchmark-calendar-360.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: guardian-iv-paired-performance

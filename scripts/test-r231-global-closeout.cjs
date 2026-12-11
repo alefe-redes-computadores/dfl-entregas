@@ -56,7 +56,14 @@ check(supply.includes('await onSubmit({')&&supply.includes('submitInFlight.curre
 check(/finally\s*\{\s*submitInFlight\.current = false;/.test(supply),'compra libera lock no finally (V100.2)');
 check(supply.includes('writeStockSupplyDraft(draftKey, formDraft)'),'rascunho preservado quando confirmação falha');
 const recovery=read('components/operation/ConnectivityRecovery.tsx');
-check(recovery.includes("const hasUnverified = readWriteJournal(owner).some(x => x.status === 'unverified')"),'recuperação distingue operação de reinício');
+// A leitura já realizada por refresh retorna o resumo do mesmo diário.
+check(recovery.includes('const summary = writeJournalSummary(readWriteJournal(owner));')&&recovery.includes('return summary;')&&recovery.includes('const hasUnverified = refresh().unverified > 0'),'recuperação distingue operação de reinício sem segunda leitura do diário');
+const journalModule={exports:{}};
+vm.runInNewContext(ts.transpileModule(read('lib/operation/operational-write-journal.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:journalModule,exports:journalModule.exports});
+const summarize=journalModule.exports.writeJournalSummary;
+check(summarize([{status:'pending'}]).unverified===0,'operação viva não equivale a reinício incerto');
+check(summarize([{status:'unverified'}]).unverified===1,'operação de reinício exige reconciliação');
+check(summarize([{status:'failed'},{status:'confirmed'},{status:'reviewed'}]).unverified===0,'recibos resolvidos não simulam pendência incerta');
 check(recovery.includes('const wasOffline = offlineSeen.current || hasUnverified'),'retomada permite reconsultar histórico incerto');
 check(recovery.includes("document.addEventListener('visibilitychange', onForeground)")&&recovery.includes("window.addEventListener('dfl:app-foreground', onForeground)"),'retomada PWA e APK tratada');
 check(recovery.includes('lastAttempt.current = Date.now();')&&recovery.indexOf('lastAttempt.current = Date.now();') > recovery.indexOf('timer.current = setTimeout('),'cooldown só inicia quando consulta realmente ocorre');

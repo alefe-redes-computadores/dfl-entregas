@@ -8,13 +8,16 @@ import { firstValidTimestamp } from '@/lib/reports/time';
 
 export const OPERATION_TIME_ZONE = 'America/Sao_Paulo';
 
+// Fixed locale/timezone/options: reusing Intl formatters preserves exact date semantics.
+// Do not allocate an ICU formatter per delivery, route or inventory movement.
+const operationalDateFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: OPERATION_TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
 export const dateKey = (value: Date | string) =>
-  new Intl.DateTimeFormat('en-CA', {
-    timeZone: OPERATION_TIME_ZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date(value));
+  operationalDateFormatter.format(new Date(value));
 
 export const dateFromKey = (key: string) =>
   new Date(`${key}T12:00:00-03:00`);
@@ -184,14 +187,15 @@ export function operationalDaySchedule(
   return schedule[weekdayFromKey(key)];
 }
 
+const operationalClockFormatter = new Intl.DateTimeFormat('en-US', {
+  timeZone: OPERATION_TIME_ZONE,
+  weekday: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
 function localParts(now: Date) {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: OPERATION_TIME_ZONE,
-    weekday: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(now);
+  const parts = operationalClockFormatter.formatToParts(now);
 
   return {
     weekday: parts.find((part) => part.type === 'weekday')?.value || 'Sun',

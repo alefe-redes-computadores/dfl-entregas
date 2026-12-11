@@ -16,13 +16,13 @@ export const isOperationalStockConsumption = (movement: StockMovement) => {
   );
 };
 
-export const stockDayKey = (date: Date) =>
-  new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Sao_Paulo',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(date);
+const stockDateFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Sao_Paulo',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+export const stockDayKey = (date: Date) => stockDateFormatter.format(date);
 
 export const stockObservedDays = (first: Date, now: Date, windowDays: number) =>
   Math.max(1, Math.min(windowDays, Math.ceil((now.getTime() - first.getTime()) / DAY) + 1));
