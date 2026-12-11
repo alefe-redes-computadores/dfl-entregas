@@ -34,7 +34,7 @@ export function DeliveryOriginBadge({channel,size='card',selected=false}:{channe
   return <span aria-label={deliveryShortChannel(channel)} data-origin-id={channel} data-origin-size={size}
     className={'inline-flex shrink-0 items-center justify-center overflow-hidden font-black leading-none tracking-tight '+scale.shape+(selected?' ring-2 ring-white ring-offset-2 ring-offset-zinc-950':'')}
     style={{width:scale.px,height:scale.px,backgroundColor:strong?token.background:token.background+'20',color:strong?token.foreground:muted[channel],fontSize:token.font[scale.index]}}>
-    {OwnIcon?<span className="flex flex-col items-center justify-center gap-0.5"><OwnIcon size={size==='compact'?13:size==='card'?17:21} strokeWidth={2.5} aria-hidden="true"/><span className="text-[8px] font-black leading-none">{token.word}</span></span>:channel==='food99'?<svg viewBox="0 0 48 30" width={scale.px-7} height={scale.px-7} fill="none" aria-hidden="true"><path d="M16.8 15.8C10 19 3.5 14.8 3.5 9.8a8 8 0 0 1 16 0c0 6.1-4.1 12.1-10.1 17M40.8 15.8C34 19 27.5 14.8 27.5 9.8a8 8 0 0 1 16 0c0 6.1-4.1 12.1-10.1 17" stroke="currentColor" strokeWidth="5.4" strokeLinecap="round" strokeLinejoin="round"/></svg>:<span className={token.italic?'italic':''}>{token.word}</span>}
+    {OwnIcon?<span className="flex flex-col items-center justify-center gap-0.5"><OwnIcon size={size==='compact'?13:size==='card'?17:21} strokeWidth={2.5} aria-hidden="true"/><span className="text-[8px] font-black leading-none">{token.word}</span></span>:channel==='food99'?<svg viewBox="0 0 80 80" width={scale.px} height={scale.px} aria-hidden="true"><text x="40" y="41" dominantBaseline="central" textAnchor="middle" fill="currentColor" fontFamily="system-ui, sans-serif" fontWeight="900" fontSize="48" letterSpacing="-4">99</text></svg>:<span className={token.italic?'italic':''}>{token.word}</span>}
   </span>;
 }
 export function DeliveryOriginChoice({channel,selected,onClick}:{channel:VisualChannel;selected:boolean;onClick:()=>void}){
@@ -65,7 +65,7 @@ const modality={
   delivery:{label:'Entrega DFL',Icon:Bike,tone:'text-emerald-300',surface:'bg-emerald-500/10',selection:'border-emerald-400/60 bg-emerald-500/[.07] text-emerald-300'},
   pickup:{label:'Retirada',Icon:ShoppingBag,tone:'text-violet-300',surface:'bg-violet-500/10',selection:'border-violet-400/60 bg-violet-500/[.07] text-violet-300'},
   counter:{label:'Balcão',Icon:Store,tone:'text-violet-300',surface:'bg-violet-500/10',selection:'border-violet-400/60 bg-violet-500/[.07] text-violet-300'},
-  external_delivery:{label:'Entrega parceira',Icon:Truck,tone:'text-sky-300',surface:'bg-sky-500/10',selection:'border-sky-400/60 bg-sky-500/[.07] text-sky-300'},
+  external_delivery:{label:'Entrega da plataforma',Icon:Truck,tone:'text-sky-300',surface:'bg-sky-500/10',selection:'border-sky-400/60 bg-sky-500/[.07] text-sky-300'},
 } as const;
 export function DeliveryModalitySelector({origin,mode,onChange}:{origin:OrderOrigin;mode:FulfillmentMode;onChange:(mode:FulfillmentMode)=>void}){
   const [open,setOpen]=useState(false);

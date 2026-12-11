@@ -147,18 +147,16 @@ function NovaEntregaForm() {
 const [routeId, setRouteId] = useState('');
   const liveParseQuality=useMemo(()=>assessContextualParseQuality(liveParsedOrders,origin,fulfillmentMode),[liveParsedOrders,origin,fulfillmentMode]);
   const liveGuide=useMemo(()=>origin==='ifood'?buildIfoodParseGuide(deferredMagicText,liveParsedOrders[0]).filter(item=>item.key!=='address'||fulfillmentMode==='delivery'):[],[origin,fulfillmentMode,deferredMagicText,liveParsedOrders]);
-  // A configuracao pode chegar depois da primeira renderizacao (hydration Firestore).
-  // Nao reverter escolhas manuais e nem sobrescrever dados da Caixa / mesma parada.
-  const initialMarketplaceModeHydrated = useRef(false);
+  // Local hydration is not the remote settings ACK. Keep following the
+  // origin's default until the operator explicitly chooses a modality.
+  // A restored draft or same-stop order owns its own historical modality.
   const marketplaceModeTouched = useRef(false);
+  const preferredMarketplaceMode = defaultMarketplaceFulfillment(marketplaceModes, origin);
   useEffect(() => {
-    if (!hasHydrated || initialMarketplaceModeHydrated.current) return;
-    initialMarketplaceModeHydrated.current = true;
-    if (inboxDraftId || sameStopDeliveryId || marketplaceModeTouched.current || origin !== 'ifood') return;
-    const preferredMode = defaultMarketplaceFulfillment(marketplaceModes, 'ifood');
-    setFulfillmentMode(preferredMode);
-    if (preferredMode === 'external_delivery') setRouteId('');
-  }, [hasHydrated, marketplaceModes, inboxDraftId, sameStopDeliveryId, origin]);
+    if (!hasHydrated || sameStopDeliveryId || marketplaceModeTouched.current || origin === 'loja') return;
+    setFulfillmentMode(preferredMarketplaceMode);
+    if (preferredMarketplaceMode === 'external_delivery') setRouteId('');
+  }, [hasHydrated, preferredMarketplaceMode, sameStopDeliveryId, origin]);
   const routeSelectionTouched = useRef(false);
   const [isRouteDropdownOpen, setIsRouteDropdownOpen] = useState(false);
   const [orderId, setOrderId] = useState('');
@@ -931,18 +929,19 @@ const [routeId, setRouteId] = useState('');
 
       {/* SELETOR DE ORIGEM COMERCIAL */}
       <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/40 p-3"><div className="mb-3 px-1"><p className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-400">01 · Origem</p><p className="mt-1 text-sm font-black text-zinc-200">De onde veio o pedido?</p></div><DeliveryOriginChoices origin={origin} manualChannel={manualCommercialChannel} onDirectChannel={channel=>{directChannelTouched.current=true;setManualCommercialChannel(channel==='whatsapp'?'whatsapp':null);}}>
-        <DeliveryOriginChoice channel="ifood" selected={origin==='ifood'} onClick={() => { marketplaceModeTouched.current = true; setOrigin('ifood'); setIsParserOpen(true); setFulfillmentMode(marketplaceModes?.ifood === 'platform' ? 'external_delivery' : 'delivery'); if (marketplaceModes?.ifood === 'platform') setRouteId(''); setFulfillmentOptionsOpen(false); }}/>
+        <DeliveryOriginChoice channel="ifood" selected={origin==='ifood'} onClick={() => { marketplaceModeTouched.current = false; setOrigin('ifood'); setIsParserOpen(true); const mode=defaultMarketplaceFulfillment(marketplaceModes,'ifood'); setFulfillmentMode(mode); if (mode === 'external_delivery') setRouteId(''); setFulfillmentOptionsOpen(false); }}/>
         <DeliveryOriginChoice channel="food99" selected={origin==='food99'} onClick={() => {
-            marketplaceModeTouched.current = true; setOrigin('food99'); setIsParserOpen(true);
+            marketplaceModeTouched.current = false; setOrigin('food99'); setIsParserOpen(true);
             setFulfillmentOptionsOpen(false);
-            setFulfillmentMode(marketplaceModes?.food99 === 'dfl' ? 'delivery' : 'external_delivery');
-            if (marketplaceModes?.food99 !== 'dfl') setRouteId('');
+            const mode=defaultMarketplaceFulfillment(marketplaceModes,'food99');
+            setFulfillmentMode(mode);
+            if (mode === 'external_delivery') setRouteId('');
             setIfoodId('');
             setConfirmationCode('');
             setExtraIfoodOrders([]);
           }}/>
         <DeliveryOriginChoice channel="keeta" selected={origin==='keeta'} onClick={() => {
-            marketplaceModeTouched.current = true; setOrigin('keeta'); setKeetaMethodKnown(false); setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'keeta')); setFulfillmentOptionsOpen(false);
+            marketplaceModeTouched.current = false; setOrigin('keeta'); setKeetaMethodKnown(false); setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'keeta')); setFulfillmentOptionsOpen(false);
             setRouteId(''); setOrderId(''); setIfoodId(''); setConfirmationCode('');
             setExtraIfoodOrders([]); setMagicText(''); setIsParserOpen(true); setHasIfoodSubsidy(false); setIfoodSubsidy('');
           }}/>
