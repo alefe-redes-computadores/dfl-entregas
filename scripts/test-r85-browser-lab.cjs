@@ -168,9 +168,13 @@ try{
   await ctx.route('**/*',route=>{const u=new URL(route.request().url());return u.origin===base?route.continue():route.abort('blockedbyclient')});
   const page=await ctx.newPage();page.setDefaultTimeout(25000);
   page.on('pageerror',error=>console.error('R85_BROWSER_PAGE_ERROR',error.stack||error.message));
+  const perfStart=process.hrtime.bigint();
   await page.goto(base+'/',{waitUntil:'domcontentloaded',timeout:120000});
   const commercial=page.getByRole('heading',{name:'Pedidos na loja'}).locator('xpath=ancestor::section[1]');
   await commercial.getByText('1 iFood',{exact:true}).waitFor();
+  const fixtureReadyMs=Number(process.hrtime.bigint()-perfStart)/1e6;
+  const browserMetrics=await page.evaluate(()=>{const nav=performance.getEntriesByType('navigation')[0];const resources=performance.getEntriesByType('resource');return {domContentLoadedMs:nav?.domContentLoadedEventEnd??null,responseEndMs:nav?.responseEnd??null,resources:resources.length,transferBytes:resources.reduce((s,r)=>s+r.transferSize,0),decodedBytes:resources.reduce((s,r)=>s+r.decodedBodySize,0)};});
+  fs.writeFileSync(path.join(artifacts,'guardian-iv-home-'+width+'.json'),JSON.stringify({width,fixtureReadyMs,browserMetrics,scope:'R85 Next dev synthetic fixture; includes dev compilation; auth/sync/native lifecycle stubbed; one observation per width, not production startup'},null,2));
   const calendarTrigger=page.getByRole('button',{name:/toque para escolher a data/i});
   await calendarTrigger.click();
   const calendar=page.getByRole('dialog',{name:'Calendário operacional'});

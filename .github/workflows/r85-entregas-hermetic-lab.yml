@@ -51,6 +51,13 @@ jobs:
           node scripts/test-r299-p13-stock-shopping.cjs
           node scripts/test-v112-r98-dual-units-barcode.cjs
           node scripts/verify-operation-v3c-final.cjs
+      - name: Guardian IV — baseline pareada e diagnóstico de resiliência
+        run: node scripts/benchmark-performance-360.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: guardian-iv-paired-performance
+          path: performance-360-evidence/
+          retention-days: 7
       - name: TypeScript
         run: npx tsc --noEmit
       - name: Diff whitespace
@@ -145,6 +152,12 @@ jobs:
           test -s out/motoboys/acerto.html || test -s out/motoboys/acerto/index.html
           test -s out/estoque/compras.html || test -s out/estoque/compras/index.html
           echo "GOLD static export passed; no APK signed or production deployment."
+          node scripts/benchmark-performance-360.cjs --assets
+      - uses: actions/upload-artifact@v4
+        with:
+          name: guardian-iv-static-assets
+          path: performance-360-evidence/static-assets.json
+          retention-days: 7
       - name: Configurar Java para validação nativa OCR
         uses: actions/setup-java@v4
         with:
