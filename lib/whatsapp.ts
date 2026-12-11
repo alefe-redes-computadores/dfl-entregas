@@ -7,7 +7,7 @@ import { canonicalizeOperationalAddress, bestOperationalAddress, hasHouseNumber 
 import { deliveryStopKey, stopNumberMap, groupDeliveriesByStop } from '@/lib/route-stops';
 import { routeCashFlow } from '@/lib/route-cash-flow';
 import { buildRouteChangePlan } from '@/lib/route-change-plan';
-import { deriveDeliveryPaymentState } from '@/lib/delivery-finance';
+import { deriveDeliveryPaymentState, hasDirectPaymentPending, isPlatformManagedPayment } from '@/lib/delivery-finance';
 import { orderConfirmationCode } from '@/lib/operation/ifoodOrderCode';
 import { deliverySplitStatus } from '@/lib/delivery-payment-split';
 import { aggregateRouteBeverages } from '@/lib/operation/route-beverage-checklist';
@@ -69,6 +69,7 @@ const deliveryOrigin = (item: Delivery) => item.source_system === 'dfl_site' ? '
 
 /** R288: acao financeira, nunca usar metodo de pagamento como prova de quitacao. */
 function driverCollectionInstruction(item: Delivery): string {
+  if(isPlatformManagedPayment(item))return 'Recebimento pela plataforma';
   if (deliveryPaid(item)) return 'Pago ✅';
   const value = `R$ ${formatMoney(deliveryCharge(item))}`;
   const split = deliverySplitStatus(item);
@@ -115,7 +116,7 @@ export async function copyDeliveryToClipboard(
       new Map(relatedDeliveries.map((item) => [item.id, item])).values(),
     );
     if (groupedOrders.length > 1) {
-      const groupedPending = groupedOrders.filter(item => !deliveryPaid(item));
+      const groupedPending = groupedOrders.filter(item => hasDirectPaymentPending(item));
       const groupedTotal = groupedPending.reduce((sum, item) => sum + deliveryCharge(item), 0);
       parts.push(`📦 *${groupedOrders.length} PEDIDOS · 1 PARADA*`);
       parts.push(groupedPending.length===0?'✅ *Todos os pedidos estão pagos*':groupedPending.length===groupedOrders.length?`💵 *Cobrar na parada: R$ ${formatMoney(groupedTotal)}*`:`⚠️ *Alguns pedidos pagos · cobrar R$ ${formatMoney(groupedTotal)} dos pendentes*`);
@@ -134,7 +135,7 @@ export async function copyDeliveryToClipboard(
           : itemCode ? `   🔑 Código: *${itemCode}*` : '   🔑 *Pedir código de 4 dígitos*');
         if (driverConfirmsIfood && item.origin === 'ifood' && !item.ifood_id) parts.push('   ⚠️ *ID iFood ausente — solicitar à loja*');
         parts.push(`   ${payment}`);
-        if (itemSplit?.valid && !deliveryPaid(item)) {
+        if (itemSplit?.valid && hasDirectPaymentPending(item)) {
           if (itemSplit.cashCents) parts.push(`   💵 Dinheiro: R$ ${formatMoney(itemSplit.cashCents / 100)}`);
           if (itemSplit.cardCents) parts.push(`   💳 Cartão: R$ ${formatMoney(itemSplit.cardCents / 100)} · levar maquininha`);
           if (itemSplit.pixCents) parts.push(`   📱 Pix: R$ ${formatMoney(itemSplit.pixCents / 100)} · conferir recebimento`);
@@ -179,7 +180,8 @@ export async function copyDeliveryToClipboard(
       parts.push(`📲 *Contato:* *${clientPhone}*`);
     }
 
-    if (deliveryPaid(delivery)) {
+    if (isPlatformManagedPayment(delivery)) {parts.push('Recebimento pela plataforma · sem cobrança DFL');}
+    else if (deliveryPaid(delivery)) {
       parts.push(`✅ *Pagamento:* Pago`);
     } else if (paymentSplit?.valid) {
       parts.push(`💰 *Pagamento dividido · cobrar R$ ${valueStr}*`);
@@ -480,7 +482,7 @@ export async function generateRouteMessages(
       const stopTotal = stopGroup.deliveries.reduce((sum, item) => sum + deliveryCharge(item), 0);
       msg1.push(`*${emojiNum} ${clientName}*`);
       msg1.push(`📍 *${neighborhood}* · ${addressParts.streetWithNumber}`);
-      const stopToCollect = stopGroup.deliveries.filter((item) => !deliveryPaid(item)).reduce((sum, item) => sum + deliveryCharge(item), 0);
+      const stopToCollect = stopGroup.deliveries.filter((item) => hasDirectPaymentPending(item)).reduce((sum, item) => sum + deliveryCharge(item), 0);
       if (stopGroup.deliveries.length > 1) {
         const paidCount=stopGroup.deliveries.filter(deliveryPaid).length;
         const paymentSummary=stopToCollect>0
@@ -507,7 +509,7 @@ export async function generateRouteMessages(
           : item.order_id ? `pedido *#${item.order_id}*` : 'sem identificador';
         const specificCode = orderConfirmationCode(item.confirmation_code);
         const paymentText = driverCollectionInstruction(item);
-        if (!deliveryPaid(item) && item.payment_method?.includes('cartao')) {
+        if (hasDirectPaymentPending(item) && item.payment_method?.includes('cartao')) {
           stopsNeedingPosMachine.push({ num: stopNumber, name: firstName(itemCustomerName || clientName), neighborhood, amount: deliveryCharge(item) });
         }
         const customerText = stopGroup.deliveries.length > 1 && itemCustomerName ? `*${itemCustomerName}* · ` : '';
@@ -620,7 +622,7 @@ export async function generateRouteMessages(
         return !orderConfirmationCode(candidate.confirmation_code);
       });
       const needsCashChange = groupedDeliveries.some((candidate) =>
-        !deliveryPaid(candidate) &&
+        hasDirectPaymentPending(candidate) &&
         candidate.payment_method === 'dinheiro' &&
         Boolean(candidate.change_for && candidate.change_for > deliveryCharge(candidate))
       );
@@ -647,7 +649,7 @@ export async function generateRouteMessages(
           // Não transferir instruções de um cliente para outro no agrupamento.
           if (candidate.observation?.trim()) msg2.push(`      ⚠️ *Obs. ${candidateName}:* ${candidate.observation.trim()}`);
         });
-        const groupedTotal=groupedDeliveries.filter(item=>!deliveryPaid(item)).reduce((sum,item)=>sum+deliveryCharge(item),0);
+        const groupedTotal=groupedDeliveries.filter(item=>hasDirectPaymentPending(item)).reduce((sum,item)=>sum+deliveryCharge(item),0);
         if(groupedTotal>0)msg2.push(`   💰 Total da parada a cobrar: *R$ ${formatMoney(groupedTotal)}*`);
         if (driverConfirmsIfood && groupedDeliveries.some(item => item.origin === 'ifood')) {
           // A confirmação iFood aparece uma única vez no rodapé do checklist.
@@ -789,8 +791,8 @@ export async function generateRouteMessages(
     }
     const compactStops = groupDeliveriesByStop(deliveries);
     const customerFor = (item: Delivery) => getCustomerById(item.customer_id)?.name || item.customer_name || 'Cliente';
-    const pendingCardOrders = deliveries.filter(item => !deliveryPaid(item) && (deliverySplitStatus(item)?.valid ? Boolean(deliverySplitStatus(item)?.cardCents) : item.payment_method?.includes('cartao')));
-    const cashChangeOrders = deliveries.filter(item => !deliveryPaid(item) && (deliverySplitStatus(item)?.valid ? Boolean(deliverySplitStatus(item)?.changeCents) : item.payment_method === 'dinheiro' && Number(item.change_for) > deliveryCharge(item)));
+    const pendingCardOrders = deliveries.filter(item => hasDirectPaymentPending(item) && (deliverySplitStatus(item)?.valid ? Boolean(deliverySplitStatus(item)?.cardCents) : item.payment_method?.includes('cartao')));
+    const cashChangeOrders = deliveries.filter(item => hasDirectPaymentPending(item) && (deliverySplitStatus(item)?.valid ? Boolean(deliverySplitStatus(item)?.changeCents) : item.payment_method === 'dinheiro' && Number(item.change_for) > deliveryCharge(item)));
     if (pendingCardOrders.length || cashChangeOrders.length) {
       compactChecklist.push('💳 *EQUIPAMENTOS E TROCO*');
       if (pendingCardOrders.length) compactChecklist.push(`  • Levar maquininha · ${pendingCardOrders.length} pedido(s)`);
@@ -814,14 +816,14 @@ export async function generateRouteMessages(
       compactChecklist.push(IFOOD_DRIVER_CONFIRMATION_URL);
       compactTasks++;
     }
-    const pendingPixOrders = deliveries.filter(item => !deliveryPaid(item) && (deliverySplitStatus(item)?.valid ? Boolean(deliverySplitStatus(item)?.pixCents) : item.payment_method === 'pix'));
+    const pendingPixOrders = deliveries.filter(item => hasDirectPaymentPending(item) && (deliverySplitStatus(item)?.valid ? Boolean(deliverySplitStatus(item)?.pixCents) : item.payment_method === 'pix'));
     const pendingCollections = [...pendingPixOrders, ...pendingCardOrders, ...cashChangeOrders];
     if (pendingCollections.length) {
       compactChecklist.push('', '💰 *COBRANÇAS POR PARADA E CLIENTE*');
       compactStops.forEach((stop, index) => {
         const collected: string[] = [];
         stop.deliveries.forEach(item => {
-          if (deliveryPaid(item)) return;
+          if (!hasDirectPaymentPending(item)) return;
           const split = deliverySplitStatus(item);
           const pix = split?.valid ? split.pixCents/100 : item.payment_method === 'pix' ? deliveryCharge(item) : 0;
           const card = split?.valid ? split.cardCents/100 : item.payment_method?.includes('cartao') ? deliveryCharge(item) : 0;

@@ -71,7 +71,7 @@ export function deliveryFact(delivery: Delivery): CanonicalAnalyticsFact {
         delivery.source_system === 'dfl_site'
           ? null
           : finite(delivery.customer_charge),
-      paymentMethod: delivery.payment_method || null,
+      paymentMethod: delivery.fulfillment_mode==='external_delivery'?null:delivery.payment_method || null,
     },
   });
 }
