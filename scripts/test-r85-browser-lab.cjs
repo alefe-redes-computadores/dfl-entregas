@@ -60,11 +60,15 @@ patch('components/auth/AuthGuard.tsx',`'use client';
 import {useEffect,useState} from 'react';
 import {useAppStore} from '@/store/useAppStore';
 import {DFL_SUPERADMIN_UID} from '@/lib/access/roles';
+import {auth} from '@/lib/firebase';
 import {feedbackWithDetails,toast} from '@/lib/operational-toast';
 import {saoPauloDateKey} from '@/lib/reports/time';
 export function AuthGuard({children}:{children:React.ReactNode}){
  const [ready,setReady]=useState(false);
  useEffect(()=>{
+ // Synthetic authenticated identity, only inside this disposable archive.
+ // Keep both UID checks in real draft hooks. No usable token or external transport.
+ Object.defineProperty(auth,'currentUser',{configurable:true,get:()=>useAppStore.getState().user?{uid:useAppStore.getState().user!.uid,getIdToken:async()=>{throw Error('Synthetic fixture has no remote token');}}:null});
  const now=new Date().toISOString();
  const day=saoPauloDateKey(new Date(now));
  const delivery=(id:string,origin:string,mode:string,name:string,completed=false)=>({id,origin,fulfillment_mode:mode,customer_name:name,customer_id:'fixture-customer',route_id:mode==='delivery'?'fixture-route':'',value:50,customer_charge:50,completed,payment_method:'pix',is_paid:completed,address_string:'Rua Laboratório, 1',maps_link:'',created_at:now,operational_date:day,completed_at:completed?now:undefined,order_id:id,order_index:0});
@@ -167,6 +171,13 @@ try{
   const ctx=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,serviceWorkers:'block',timezoneId:'America/Sao_Paulo'});
   await ctx.route('**/*',route=>{const u=new URL(route.request().url());return u.origin===base?route.continue():route.abort('blockedbyclient')});
   const page=await ctx.newPage();page.setDefaultTimeout(25000);
+  // Independent scenarios must not overwrite the real shared local draft key.
+  async function isolatedFormPage(){
+    const isolated=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,serviceWorkers:'block',timezoneId:'America/Sao_Paulo'});
+    await isolated.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort('blockedbyclient'));
+    const fixture=await isolated.newPage();fixture.setDefaultTimeout(25000);
+    return {fixture,close:()=>isolated.close()};
+  }
   page.on('pageerror',error=>console.error('R85_BROWSER_PAGE_ERROR',error.stack||error.message));
   const perfStart=process.hrtime.bigint();
   await page.goto(base+'/',{waitUntil:'domcontentloaded',timeout:120000});
@@ -557,7 +568,7 @@ try{
   await page.waitForURL(u=>u.pathname===customerUrl.pathname&&u.search===customerUrl.search);
   await page.getByRole('button',{name:/Ver todos os pedidos de Cliente Laboratório/}).click();
   await page.waitForURL(u=>u.pathname==='/entregas'&&u.searchParams.get('customer')==='fixture-customer'&&u.searchParams.get('allDates')==='1');
-  const editPage=await ctx.newPage();
+  const editScenario=await isolatedFormPage(),editPage=editScenario.fixture;
   try {
     await editPage.addInitScript(()=>sessionStorage.setItem('r85:edit-order-contact','1'));
     await editPage.goto(base+'/entregas/editar?id=fixture-stop',{waitUntil:'domcontentloaded',timeout:120000});
@@ -582,8 +593,8 @@ try{
     assert(await editOpt.isChecked(),'new recipient can be explicitly authorized once');
     await editPhone.fill('(55) 34999-92756');
     assert.equal(await editOpt.count(),0,'invalid replacement cannot authorize');
-  }finally{await editPage.close();}
-  const noPhonePage=await ctx.newPage();
+  }finally{await editScenario.close();}
+  const noPhoneScenario=await isolatedFormPage(),noPhonePage=noPhoneScenario.fixture;
   try {
     await noPhonePage.goto(base+'/entregas/editar?id=fixture-stop',{waitUntil:'domcontentloaded',timeout:120000});
     const noPhone=noPhonePage.getByPlaceholder(/WhatsApp/).first();
@@ -596,7 +607,7 @@ try{
     assert.equal(await newOpt.isChecked(),false,'new recipient does not inherit consent');
     await newOpt.check();
     assert(await newOpt.isChecked(),'new recipient can receive an explicit authorization');
-  }finally{await noPhonePage.close();}
+  }finally{await noPhoneScenario.close();}
   await page.goto(base+'/entregas/nova',{waitUntil:'domcontentloaded',timeout:120000});
   await page.getByRole('heading',{name:'Cadastrar pedido'}).waitFor();
   const origins=page.locator('[data-origin-selector]');
@@ -649,7 +660,7 @@ try{
   await manualBeverages.fill('REFRIGERANTE FIXTURE NORMAL; Bebida artesanal');
   await beverageDialog.getByRole('region',{name:'Prévia do resumo operacional'}).getByText('Bebida artesanal · conferir manualmente',{exact:true}).waitFor();
   await beverageDialog.getByRole('button',{name:'Fechar seletor de bebidas',exact:true}).click();
-  const ninetyPage=await ctx.newPage();
+  const ninetyScenario=await isolatedFormPage(),ninetyPage=ninetyScenario.fixture;
   try {
     await ninetyPage.goto(base+'/entregas/nova',{waitUntil:'domcontentloaded',timeout:120000});
     await ninetyPage.getByRole('button',{name:'99Food',exact:true}).click();
@@ -665,7 +676,7 @@ try{
     await ninetyPage.getByRole('button',{name:'Usar sugestão',exact:true}).click();
     assert.equal(await ninetyPage.getByPlaceholder('Ex: 123456').inputValue(),'123457');
     await ninetyPage.screenshot({path:path.join(artifacts,'food99-suggestion-'+width+'.png'),fullPage:true});
-  }finally{await ninetyPage.close();}
+  }finally{await ninetyScenario.close();}
   const input=page.getByPlaceholder(/WhatsApp/).first();
   await input.fill('(55) 34999-92756');
   assert.equal((await input.inputValue()).replace(/\D/g,''),'553499992756','invalid DDD 55 overflow must stay visible');
@@ -709,9 +720,21 @@ try{
   await page.getByRole('dialog',{name:'Pedido não salvo'}).waitFor({state:'hidden'});
   assert.equal((await input.inputValue()).replace(/\D/g,''),before,'guard cancellation must preserve the phone');
   await page.screenshot({path:path.join(artifacts,'form-'+width+'.png'),fullPage:true});
+  // Save a real form draft through the guard and verify a fresh page recovers it.
+  await page.getByRole('button',{name:'Voltar aos pedidos'}).click();
+  await page.getByRole('button',{name:'Salvar rascunho e sair',exact:true}).click();
+  await page.waitForURL(u=>u.pathname!=='/entregas/nova');
+  await page.goto(base+'/entregas/nova',{waitUntil:'domcontentloaded',timeout:120000});
+  await page.getByRole('button',{name:'Recuperar campos',exact:true}).click();
+  await input.waitFor();
+  assert.equal((await input.inputValue()).replace(/\D/g,''),before,'restored phone is exact');
+  assert.equal(await opt.isChecked(),false,'restored draft does not restore a one-use consent');
+  await page.screenshot({path:path.join(artifacts,'draft-recovered-'+width+'.png'),fullPage:true});
+  await opt.check();
   await page.getByRole('button',{name:'Voltar aos pedidos'}).click();
   await page.getByRole('button',{name:'Descartar e sair'}).click();
   await page.waitForURL(u=>u.pathname!=='/entregas/nova');
+  assert.equal(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('dfl:delivery-form:v1:')).length),0,'explicit discard removes only the current draft');
   // Cover the other principal R85 destinations at both portrait widths.
   for(const [url,title,file] of [
     ['/loja','Minha Loja','store'],
