@@ -9,7 +9,8 @@ export type WriteStatus = 'pending' | 'confirmed' | 'failed' | 'unverified' | 'r
 export type WriteReceipt = { token: string; kind: WriteKind; status: WriteStatus; at: string; finishedAt?: string };
 export const WRITE_JOURNAL_EVENT = 'dfl:operational-write-journal';
 const PREFIX = 'dfl-write-journal-v230:';
-const MAX_ENTRIES = 40;
+// Limite somente para recibos encerrados/revisados. Pendências não expiram.
+const MAX_RESOLVED_ENTRIES = 40;
 const MAX_AGE_MS = 7 * 86400_000;
 const KINDS: readonly WriteKind[] = ['delivery','route_order','purchase','stock_movement','stock_integration'];
 const STATUSES: readonly WriteStatus[] = ['pending','confirmed','failed','unverified','reviewed'];
@@ -30,14 +31,19 @@ export function sanitizeWriteJournal(raw: unknown, now = Date.now()): WriteRecei
   if (!Array.isArray(raw)) return [];
   const seen = new Set<string>();
   const result: WriteReceipt[] = [];
-  for (const candidate of raw.slice(0, MAX_ENTRIES * 3)) {
+  let resolvedCount = 0;
+  // Não truncar a entrada: uma pendência pode estar atrás de recibos resolvidos.
+  for (const candidate of raw) {
     if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) continue;
     const x = candidate as Record<string, unknown>;
     if (typeof x.token !== 'string' || !/^w[0-9a-z-]{5,65}$/.test(x.token) || seen.has(x.token)) continue;
     if (!KINDS.includes(x.kind as WriteKind) || !STATUSES.includes(x.status as WriteStatus) || !validTime(x.at)) continue;
     const age = now - Date.parse(x.at as string);
-    if (age < -60_000 || age > MAX_AGE_MS) continue;
     const pending = x.status === 'pending';
+    const unresolved = pending || x.status === 'unverified';
+    // Relógio corrigido, suspensão longa e retenção não resolvem uma tentativa.
+    const finishedAge = validTime(x.finishedAt) ? now - Date.parse(x.finishedAt as string) : age;
+    if (!unresolved && (finishedAge < -60_000 || finishedAge > MAX_AGE_MS || resolvedCount >= MAX_RESOLVED_ENTRIES)) continue;
     const entry: WriteReceipt = {
       token: x.token,
       kind: x.kind as WriteKind,
@@ -47,7 +53,7 @@ export function sanitizeWriteJournal(raw: unknown, now = Date.now()): WriteRecei
     if (validTime(x.finishedAt)) entry.finishedAt = x.finishedAt as string;
     result.push(entry);
     seen.add(entry.token);
-    if (result.length === MAX_ENTRIES) break;
+    if (!unresolved) resolvedCount++;
   }
   return result;
 }
@@ -64,7 +70,7 @@ function save(owner: string | undefined, entries: WriteReceipt[]): void {
   if (!key || typeof window === 'undefined') return;
   try {
     // Não persistir o estado interpretado da sessão anterior sem preservá-lo.
-    window.localStorage.setItem(key, JSON.stringify(entries.slice(0, MAX_ENTRIES)));
+    window.localStorage.setItem(key, JSON.stringify(sanitizeWriteJournal(entries)));
     window.dispatchEvent(new Event(WRITE_JOURNAL_EVENT));
   } catch { /* Diagnóstico nunca interrompe uma gravação operacional. */ }
 }
@@ -113,6 +119,6 @@ export function writeJournalSummary(entries: readonly WriteReceipt[]) {
 export function acknowledgeUnverifiedWrites(owner: string | undefined): number {
   const entries = readWriteJournal(owner);
   const affected = entries.filter(entry => entry.status === 'unverified').length;
-  if (affected) save(owner, entries.map(entry => entry.status === 'unverified' ? { ...entry, status: 'reviewed' } : entry));
+  if (affected) save(owner, entries.map(entry => entry.status === 'unverified' ? { ...entry, status: 'reviewed', finishedAt: nowIso() } : entry));
   return affected;
 }

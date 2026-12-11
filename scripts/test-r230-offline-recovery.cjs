@@ -42,6 +42,27 @@ ok(stale[0].status==='pending'&&unverified[0].status==='unverified','não confun
 journal.finishOperationalWrite(owner,token2,'failed');
 ok(journal.writeJournalSummary(journal.readWriteJournal(owner)).failed===1,'erro preservado sem falso sucesso');
 ok(journal.sanitizeWriteJournal([{token:'wabcdef-12345',kind:'delivery',status:'confirmed',at:'invalid'}]).length===0,'storage inválido não contamina UI');
+
+ // Guardian IV RES01: retention must never resolve unknown writes by age or volume.
+ const now=Date.now(), make=(i,status,age=1000)=>({token:'wretention-'+String(i).padStart(5,'0'),kind:'delivery',status,at:new Date(now-age).toISOString()});
+ const many=Array.from({length:150},(_,i)=>make(i,'confirmed'));
+ const pending=Array.from({length:55},(_,i)=>make(200+i,'pending',8*86400000));
+ const kept=journal.sanitizeWriteJournal([...many,...pending,make(300,'unverified',30*86400000),make(301,'pending',-86400000)],now);
+ ok(kept.filter(x=>x.status==='confirmed').length===40,'retencao dos recibos encerrados permanece limitada');
+ ok(kept.filter(x=>x.status==='unverified').length===57,'pendencias antigas, futuras e apos 120 registros preservadas');
+ ok(journal.sanitizeWriteJournal([make(400,'confirmed',8*86400000)],now).length===0,'recibos encerrados antigos expiram');
+ ok(journal.sanitizeWriteJournal([make(401,'unverified'),make(401,'unverified')],now).length===1,'identidade da tentativa deduplicada');
+ const volumeOwner='volume-test';
+ const tokens=Array.from({length:55},()=>journal.beginOperationalWrite('delivery',volumeOwner));
+ ok(journal.readWriteJournal(volumeOwner).length===55,'persistencia real conserva 55 tentativas vivas');
+ journal.finishOperationalWrite(volumeOwner,tokens[0],'confirmed');
+ ok(journal.writeJournalSummary(journal.readWriteJournal(volumeOwner)).confirmed===1,'ACK da primeira tentativa nao desaparece por volume');
+ const reopened=load('lib/operation/operational-write-journal.ts',{window:win,Event:class Event{constructor(type){this.type=type}}});
+ ok(reopened.writeJournalSummary(reopened.readWriteJournal(volumeOwner)).unverified===54,'reinicio conserva 54 tentativas incertas');
+ ok(reopened.acknowledgeUnverifiedWrites(volumeOwner)===54,'revisao explicita sem reenvio');
+ ok(reopened.writeJournalSummary(reopened.readWriteJournal(volumeOwner)).unverified===0,'somente revisao encerra alerta incerto');
+ ok(reopened.readWriteJournal(volumeOwner).length===40,'historico revisado volta ao limite');
+
 let calls=0;
 journal.observeOperationalWrite('stock_movement',owner,async()=>{calls++;return 4}).then(async value=>{
  ok(value===4&&calls===1,'envoltório preserva valor e executa uma vez');
