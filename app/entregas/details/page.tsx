@@ -673,7 +673,7 @@ function DeliveryDetailsContent() {
           <div>
             <p className="text-[10px] uppercase text-zinc-500">Pagamento</p>
             <p className="mt-1 flex items-center gap-1.5 text-sm font-bold capitalize text-zinc-200">
-              {mode==='external_delivery'?<ShoppingBag size={15}/>:<PaymentIcon size={15}/>} 
+              {mode==='external_delivery'?<ShoppingBag size={15}/>:<PaymentIcon size={15}/>}
               {mode==='external_delivery'?'Recebimento pela plataforma':paymentConfirmed ? 'Pagamento confirmado' : isCardPickup && delivery.completed ? 'Cartão · recebimento a conferir' : delivery.payment_method}
             </p>
           </div>
