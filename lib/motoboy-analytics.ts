@@ -37,7 +37,7 @@ export function collectionUsesFixedQuota(driver:Pick<Motoboy,'type'|'payment_rul
 }
 export function fixedQuotaCollectionIds(driver:Pick<Motoboy,'type'|'payment_rule'>,adjustments:readonly ValeInput[]){
   if(!collectionUsesFixedQuota(driver))return [];
-  return [...new Set(adjustments.filter(item=>item.stock_supply_id&&item.id==='purchase-freight-'+item.stock_supply_id&&item.kind==='extra_service'&&item.direction==='addition'&&Number.isFinite(item.amount)&&item.amount>0).map(item=>item.id))].sort();
+  return [...new Set(adjustments.filter(item=>item.stock_supply_id&&item.id==='purchase-freight-'+item.stock_supply_id&&item.kind==='extra_service'&&item.direction==='addition'&&Number.isFinite(item.amount)&&item.amount>=0).map(item=>item.id))].sort();
 }
 export function deliveryCashCollected(delivery:Delivery){
   if(delivery.is_paid)return 0;

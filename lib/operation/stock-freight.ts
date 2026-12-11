@@ -10,11 +10,12 @@ const cents=(n:number|undefined)=>Number.isFinite(n)?Math.round(Number(n)*100):0
 export function assertFreightAmount(s:StockSupply){
   if(structuredFreight(s)&&(!Number.isFinite(s.total_amount)||cents(s.total_amount)!==cents(s.products_amount)+cents(s.transport_amount)+cents(s.other_costs)))throw Error('Confira o total da compra e os custos do frete.');
 }
+export function allowsZeroCollectionFee(driver:Pick<Motoboy,'type'|'payment_rule'>|undefined){return driver?.type==='fixo'&&(driver.payment_rule?.type==='fixed'||driver.payment_rule?.type==='fixed_plus_variable');}
 export function validateFreight(s:StockSupply,driver?:Motoboy){
   if(!structuredFreight(s))return;
   assertFreightAmount(s);
   if(!s.id||!s.supplier_id||!s.supplier?.trim())throw Error('Selecione o fornecedor da coleta/frete.');
-  if(!Number.isFinite(s.transport_amount)||cents(s.transport_amount)<=0)throw Error('Informe o valor do frete.');
+  if(!Number.isFinite(s.transport_amount)||Number(s.transport_amount)<0||(!cents(s.transport_amount)&&!(s.freight_kind==='motoboy'&&allowsZeroCollectionFee(driver))))throw Error('Informe o valor do frete.');
   if(!Number.isFinite(Date.parse(s.occurred_at)))throw Error('Informe a data válida do frete.');
   if(s.freight_kind==='motoboy'&&(!driver||driver.id!==s.freight_motoboy_id||!driver.active||driver.settlement_required===false))throw Error('Escolha um motoboy ativo com acerto habilitado.');
 }
@@ -125,7 +126,7 @@ export function pickupHistoryMessage(row:NonNullable<ReturnType<typeof pickupRou
 export function collectionReceiptReady(supply:StockSupply):boolean{
  if(!pickupRouteProjection(supply)||freightReceived(supply)||supply.freight_posted_at||supply.stock_integrated_at||supply.stock_reversed_at)return false;
  if(!['solicitado','em_compra'].includes(supply.status)||!supply.supplier_id||!supply.supplier?.trim()||!Number.isFinite(Date.parse(supply.occurred_at)))return false;
- if(!Number.isFinite(supply.transport_amount)||cents(supply.transport_amount)<=0||!Number.isFinite(supply.products_amount)||supply.products_amount<0||!Number.isFinite(supply.other_costs??0)||(supply.other_costs??0)<0)return false;
+ if(!Number.isFinite(supply.transport_amount)||Number(supply.transport_amount)<0||!Number.isFinite(supply.products_amount)||supply.products_amount<0||!Number.isFinite(supply.other_costs??0)||(supply.other_costs??0)<0)return false;
  try{assertFreightAmount(supply);}catch{return false;}
  const ids=new Set<string>();
  if(!Array.isArray(supply.items))return false;

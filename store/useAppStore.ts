@@ -95,7 +95,7 @@ import { activeRouteDeliveries, canAutoCloseRoute } from '@/lib/route-closure-el
 import { groupStockSupplyItems, planStockSupplyLedger } from '@/lib/stock-supply-ledger';
 import {validCountReason} from '@/lib/operation/stockCountDraft';
 import { planStockMovement, planStockCount, type StockCountInput } from '@/lib/stock-mutation-plan';
-import { assertFreightIncluded,assertPostedFreightUnchanged,freightPostingId,planPurchaseFreight,planLinkedUberCorrection,structuredFreight } from '@/lib/operation/stock-freight';
+import { assertFreightIncluded,assertPostedFreightUnchanged,freightPostingId,planPurchaseFreight,planLinkedUberCorrection,structuredFreight,allowsZeroCollectionFee } from '@/lib/operation/stock-freight';
 
 type FreightPendingIndex=Record<string,string[]>;
 const freightPendingIndex=(value:unknown):FreightPendingIndex=>{
@@ -1713,7 +1713,7 @@ export const useAppStore = create<AppState>()(
         const reason=input.reason.trim();
         if(reason.length<3||reason.length>300)throw Error('Informe o motivo da alteração.');
         if(!['unknown','paid','pay_on_pickup'].includes(input.paymentState)||!Number.isSafeInteger(Math.round(input.paymentAmount*100))||input.paymentAmount<0||(!input.remove&&input.paymentState==='pay_on_pickup'&&input.paymentAmount<=0))throw Error('Confira o valor a pagar no fornecedor.');
-        if(!input.remove&&(!Number.isFinite(input.amount)||input.amount<=0||!Number.isSafeInteger(Math.round(input.amount*100))))throw Error('Informe uma taxa positiva.');
+        if(!input.remove&&(!Number.isFinite(input.amount)||input.amount<0||!Number.isSafeInteger(Math.round(input.amount*100))))throw Error('Informe uma taxa válida.');
         const result=await runTransaction(db,async tx=>{
           const ref=doc(db,'stock_supplies',id),snap=await tx.get(ref);
           if(!snap.exists())throw Error('Compra não encontrada.');
@@ -1721,6 +1721,7 @@ export const useAppStore = create<AppState>()(
           if(current.updated_at!==input.expectedUpdatedAt||current.freight_kind!=='motoboy'||!current.freight_motoboy_id)throw Error('A coleta mudou em outro aparelho. Atualize antes de corrigir.');
           const driverRef=doc(db,'motoboys',current.freight_motoboy_id),driver=await tx.get(driverRef);
           if(!driver.exists())throw Error('Motoboy não encontrado.');
+          if(!input.remove&&Math.round(input.amount*100)===0&&!allowsZeroCollectionFee({...driver.data(),id:driver.id} as Motoboy))throw Error('Taxa zero exige motoboy com diária fixa.');
           const date=current.freight_operational_date||dateKey(current.occurred_at);
           const closed=await tx.get(doc(db,'operational_expenses',settlementDocumentId('motoboy:'+current.freight_motoboy_id+':'+date)));
           if(closed.exists())throw Error('Acerto já fechado. Preserve o registro e use a correção financeira do acerto.');

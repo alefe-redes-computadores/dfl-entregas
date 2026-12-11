@@ -57,6 +57,8 @@ export function assertExplicitSettlementDisposition(expense:OperationalExpense){
  * This guard runs inside the existing transaction, before any receipt/adjustment write.
  * Older receipts are immutable and not reinterpreted. */
 export function assertSettlementQuotaSnapshot(expense:OperationalExpense,driver:Motoboy,remoteAdjustments:readonly MotoboyAdjustment[]){
+ const zeroCollections=remoteAdjustments.filter(r=>r.stock_supply_id&&r.id==='purchase-freight-'+r.stock_supply_id&&r.kind==='extra_service'&&r.direction==='addition'&&r.amount===0);
+ if(zeroCollections.length&&(!(driver.type==='fixo'&&(driver.payment_rule?.type==='fixed'||driver.payment_rule?.type==='fixed_plus_variable'))||(expense.schema_version??0)<4))throw Error('Coleta sem taxa separada exige regra fixa e acerto compatível.');
  if((expense.schema_version??0)<4)return;
  const snapshot=expense.settlement_driver_rule;
  const keys=['type','fixed_amount','threshold','extra_fee','delivery_fee','redelivery_fee'] as const;
@@ -64,7 +66,7 @@ export function assertSettlementQuotaSnapshot(expense:OperationalExpense,driver:
  const rows=expense.settlement_adjustments;
  if(!Array.isArray(rows)||rows.length!==remoteAdjustments.length||new Set(rows.map(r=>r.id)).size!==rows.length||remoteAdjustments.some(r=>!rows.some(s=>s.id===r.id&&s.stock_supply_id===r.stock_supply_id&&s.amount===r.amount&&s.kind===r.kind&&(s.direction||'')===(r.direction||''))))throw Error('Ajustes do recibo não correspondem à confirmação remota.');
  const quota=driver.type==='fixo'&&(driver.payment_rule?.type==='fixed'||driver.payment_rule?.type==='fixed_plus_variable');
- const expected=quota?[...new Set(remoteAdjustments.filter(r=>r.stock_supply_id&&r.id==='purchase-freight-'+r.stock_supply_id&&r.kind==='extra_service'&&r.direction==='addition'&&Number.isFinite(r.amount)&&r.amount>0).map(r=>r.id))].sort():[];
+ const expected=quota?[...new Set(remoteAdjustments.filter(r=>r.stock_supply_id&&r.id==='purchase-freight-'+r.stock_supply_id&&r.kind==='extra_service'&&r.direction==='addition'&&Number.isFinite(r.amount)&&r.amount>=0).map(r=>r.id))].sort():[];
  const included=expense.settlement_included_collection_ids;
  const visits=expense.settlement_delivery_count;
  if(!Array.isArray(included)||JSON.stringify([...included].sort())!==JSON.stringify(expected)||typeof visits!=='number'||!Number.isSafeInteger(visits)||visits<0||expense.settlement_remunerable_count!==visits+expected.length)throw Error('Coletas e serviços remuneráveis divergentes. Atualize o acerto.');

@@ -73,7 +73,7 @@ for(const marker of [
 for(const marker of [
  'normalizeBeverageList(item.drinks)',"isKeeta ? 'border-violet-400/25",'Configurações avançadas · pedido de teste',
  'Configurações avançadas · métricas do cliente','ownerIdentityAmongDrafts && <section',
- 'if (isKeeta) setKeetaMethodKnown(Boolean(parsed.paymentMethod&&!parsed.paymentReview))',
+ 'if (isKeeta&&parsed.paymentMethod&&!parsed.paymentReview) setKeetaMethodKnown(true)',
 ])check('novo preserva '+marker,novo.includes(marker));
 check('Gate P1 e P2 mantidos',read('scripts/pre-apk.cjs').includes('test-r299-core-p1.cjs')&&read('scripts/pre-apk.cjs').includes('test-r299-clientes-p2.cjs'));
 check('Gate P3 registrado',read('scripts/pre-apk.cjs').includes('test-r299-parser-p3.cjs'));

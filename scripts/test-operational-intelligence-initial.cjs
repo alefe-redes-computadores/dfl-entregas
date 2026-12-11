@@ -420,3 +420,6 @@ const siteDraftAuthority=load('lib/operation/site-inbox-triage.ts');
 const siteBaseline=siteDraftAuthority.siteOperationalBaseline({address_string:'Rua A',phone:'',observation:'Portaria'});
 assert.deepEqual(siteDraftAuthority.siteOperationalChanges(siteBaseline,{...siteBaseline,address_string:'Rua B'}),{address_string:'Rua B'});assert.deepEqual(siteDraftAuthority.siteOperationalChanges(siteBaseline,siteBaseline),{});assert.equal(siteBaseline.payment_method,undefined);
 assert.deepEqual(siteDraftAuthority.siteOperationalChanges(siteBaseline,{...siteBaseline,payment_method:'pix'}),{payment_method:'pix'});
+
+assert.deepEqual(fixedQuota.fixedQuotaCollectionIds(fixedCollector,[{...fixedCollection,amount:0}]),[fixedCollection.id]);
+assert.equal(fixedQuota.getMotoboyDayData(fixedCollector,day,quotaRoutes,quotaOrders,[{...fixedCollection,amount:0}]).fee.amount,fixedQuota.getMotoboyDayData(fixedCollector,day,quotaRoutes,quotaOrders,[fixedCollection]).fee.amount);

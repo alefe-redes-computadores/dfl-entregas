@@ -61,6 +61,12 @@ assert.throws(()=>planPurchaseFreight({...base,total_amount:124},driver,now),/to
 assert.throws(()=>planPurchaseFreight(base,{...driver,active:false},now),/ativo/);
 assert.throws(()=>planPurchaseFreight({...base,supplier_id:''},driver,now),/fornecedor/);
 assert.throws(()=>planPurchaseFreight({...base,transport_amount:0,total_amount:100},driver,now),/valor/);
+const fixedDriver={...driver,type:'fixo',payment_rule:{type:'fixed_plus_variable',fixed_amount:100,threshold:15,extra_fee:7}};
+const zeroPending=planPurchaseFreight({...base,transport_amount:0,total_amount:100},fixedDriver,now);
+assert(freight.collectionReceiptReady({...zeroPending.supply,items:[{id:'line',name:'Pão',quantity:2,unit:'un',total_price:100}]}));
+const zeroReceived=planPurchaseFreight({...zeroPending.supply,status:'recebido'},fixedDriver,now);
+assert.equal(zeroReceived.adjustment.amount,0);assert.equal(zeroReceived.adjustment.stock_supply_id,base.id);assert.equal(stockPurchaseAccountingTotal(zeroReceived.supply),100);
+assert.throws(()=>planPurchaseFreight({...base,freight_kind:'uber',transport_amount:0,total_amount:100},undefined,now),/valor/);
 assert.throws(()=>assertFreightIncluded([received.adjustment.id],new Set()),/coleta/);
 assertFreightIncluded([received.adjustment.id],new Set([received.adjustment.id]));
 const uber=planPurchaseFreight({...base,freight_kind:'uber',status:'recebido'},undefined,now);
