@@ -37,25 +37,25 @@ export function DeliveryOriginBadge({channel,size='card',selected=false}:{channe
     {OwnIcon?<span className="flex flex-col items-center justify-center gap-0.5"><OwnIcon size={size==='compact'?13:size==='card'?17:21} strokeWidth={2.5} aria-hidden="true"/><span className="text-[8px] font-black leading-none">{token.word}</span></span>:channel==='food99'?<svg viewBox="0 0 80 80" width={scale.px} height={scale.px} aria-hidden="true"><text x="40" y="41" dominantBaseline="central" textAnchor="middle" fill="currentColor" fontFamily="system-ui, sans-serif" fontWeight="900" fontSize="48" letterSpacing="-4">99</text></svg>:<span className={token.italic?'italic':''}>{token.word}</span>}
   </span>;
 }
-export function DeliveryOriginChoice({channel,selected,onClick}:{channel:VisualChannel;selected:boolean;onClick:()=>void}){
-  return <button type="button" aria-label={deliveryShortChannel(channel)} aria-pressed={selected} data-origin-choice={channel}
-    onClick={()=>{if(selected)return;temporalTouch();onClick();}}
+export function DeliveryOriginChoice({channel,selected,onClick,disabled=false}:{channel:VisualChannel;selected:boolean;onClick:()=>void;disabled?:boolean}){
+  return <button type="button" aria-label={deliveryShortChannel(channel)} aria-pressed={selected} disabled={disabled} data-origin-choice={channel}
+    onClick={()=>{if(selected||disabled)return;temporalTouch();onClick();}}
     className="flex min-w-0 min-h-[68px] flex-col items-center justify-center gap-2 rounded-xl px-1 py-1 transition active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-300">
     <DeliveryOriginBadge channel={channel} size="selection" selected={selected}/>
     <span aria-hidden="true" className="h-[3px] w-[26px] shrink-0 rounded-full transition-colors" style={{backgroundColor:selected?brand[channel].background:'transparent'}}/>
   </button>;
 }
-export function DeliveryOriginChoices({origin,children,manualChannel,onDirectChannel}:{origin:OrderOrigin;children:ReactNode;manualChannel?:'whatsapp'|null;onDirectChannel:(channel:'store'|'whatsapp')=>void}){
-  const channel:DeliveryChannel=origin==='loja'?(manualChannel==='whatsapp'?'whatsapp':'store'):origin;
+export function DeliveryOriginChoices({origin,children,manualChannel,onDirectChannel,siteOwned=false}:{origin:OrderOrigin;children:ReactNode;manualChannel?:'whatsapp'|null;onDirectChannel:(channel:'store'|'whatsapp')=>void;siteOwned?:boolean}){
+  const channel:DeliveryChannel=siteOwned?'site':origin==='loja'?(manualChannel==='whatsapp'?'whatsapp':'store'):origin;
   return <div data-origin-selector="true">
     <div role="group" aria-label="Origem do pedido" className="grid grid-cols-4 gap-1">{children}</div>
     <p aria-live="polite" className="mt-1 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-zinc-400"><CheckCircle2 size={13} style={{color:brand[channel].background}} aria-hidden="true"/>{deliveryShortChannel(channel)} selecionado</p>
-    {origin==='loja'&&<section className="mt-3 rounded-2xl border border-zinc-800 bg-zinc-950/40 p-3">
+    {(origin==='loja'||siteOwned)&&<section className="mt-3 rounded-2xl border border-zinc-800 bg-zinc-950/40 p-3">
       <p className="text-[10px] font-black uppercase tracking-wider text-zinc-400">Venda direta DFL</p>
-      <div role="group" aria-label="Canal de venda direta" className="mt-2 grid grid-cols-2 gap-2">
-        {(['store','whatsapp'] as const).map(id=>{const Icon=id==='store'?Store:MessageCircle;const active=channel===id;return <button key={id} type="button" data-direct-channel={id} aria-pressed={active} onClick={()=>{if(!active){temporalTouch();onDirectChannel(id);}}} className={active?'flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-emerald-400/60 bg-emerald-500/10 px-1 text-xs font-bold text-emerald-200':'flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900 px-1 text-xs font-bold text-zinc-300'}><Icon size={17} strokeWidth={2.2} className="shrink-0" aria-hidden="true"/>{deliveryShortChannel(id)}{active&&<CheckCircle2 size={13} className="shrink-0" aria-hidden="true"/>}</button>})}
+      <div role="group" aria-label="Canal de venda direta" className={'mt-2 grid gap-2 '+(siteOwned?'grid-cols-3':'grid-cols-2')}>
+        {(siteOwned?(['store','whatsapp','site'] as const):(['store','whatsapp'] as const)).map(id=>{const Icon=id==='store'?Store:id==='whatsapp'?MessageCircle:Globe;const active=channel===id;const tone=id==='site'?'border-sky-400/60 bg-sky-500/10 text-sky-200':id==='whatsapp'?'border-green-400/60 bg-green-500/10 text-green-200':'border-emerald-400/60 bg-emerald-500/10 text-emerald-200';return <button key={id} type="button" data-direct-channel={id} aria-pressed={active} disabled={siteOwned} onClick={()=>{if(!siteOwned&&!active&&id!=='site'){temporalTouch();onDirectChannel(id);}}} className={'flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl border px-1 py-2 text-xs font-bold '+(active?tone:'border-zinc-700 bg-zinc-900 text-zinc-400')}><Icon size={17} strokeWidth={2.2} className="shrink-0" aria-hidden="true"/>{deliveryShortChannel(id)}{active&&<CheckCircle2 size={13} className="shrink-0" aria-hidden="true"/>}</button>})}
       </div>
-      <p className="mt-2 text-[10px] text-zinc-500">O canal é preservado nos pedidos e relatórios.</p>
+      <p className="mt-2 text-[10px] text-zinc-500">{siteOwned?'Origem confirmada pelo Site. Identidade comercial protegida.':'O canal é preservado nos pedidos e relatórios.'}</p>
     </section>}
   </div>;
 }

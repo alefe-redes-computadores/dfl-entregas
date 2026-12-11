@@ -2517,7 +2517,7 @@ export const useAppStore = create<AppState>()(
               if (typeof draft.observation === 'string') patch.observation = draft.observation.trim();
               if (draft.payment_method !== undefined) {
                 if(remoteDelivery.site_payment_confirmed_at&&draft.payment_method!==remoteDelivery.payment_method)throw Error('Pagamento confirmado no Site. Confira a conciliação antes de alterar.');
-                if (!['dinheiro','pix','cartao','cartao_credito','cartao_debito'].includes(draft.payment_method)) throw new Error('Pagamento operacional inválido.');
+                if (!['dinheiro','pix','cartao','cartao_credito','cartao_debito'].includes(draft.payment_method||'')) throw new Error('Pagamento operacional inválido.');
                 patch.payment_method = draft.payment_method;
                 patch.payment_state = paymentStateForInput(draft.payment_method, Boolean(remoteDelivery.is_paid));
                 patch.site_operational_payment_override = true;

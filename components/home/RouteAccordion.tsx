@@ -2,6 +2,7 @@
 import { resolveProfileAvatar } from '@/components/customers/ProfileAvatar';
 
 import { RouteStopBriefing } from '@/components/home/RouteStopBriefing';
+import { routeStopBriefing } from '@/lib/operation/route-stop-briefing';
 import { PreRouteIntelligence } from '@/components/home/PreRouteIntelligence';
 import { RouteSequenceAdvisor } from '@/components/home/RouteSequenceAdvisor';
 
@@ -102,7 +103,6 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [sequenceExpanded, setSequenceExpanded] = useState(false);
   const [sequenceShowAll, setSequenceShowAll] = useState(false);
-  const [showPlanning, setShowPlanning] = useState(false);
   const [showRouteTools, setShowRouteTools] = useState(false);
   const [fuzzyModalOpen, setFuzzyModalOpen] = useState(false);
   const [isReopenModalOpen, setIsReopenModalOpen] = useState(false);
@@ -1062,10 +1062,6 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
         <button type="button" onClick={()=>{void safeRouteHaptic();router.push(withCurrentOperationalReturnTo('/entregas/nova?route='+encodeURIComponent(route.id),true));}} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 text-xs font-black text-emerald-300"><Plus size={18}/> Adicionar pedido</button>
         <div className="flex items-center gap-2"><button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(routeDetailsHref,true))} className="flex min-h-11 flex-1 items-center justify-center gap-1 text-xs font-bold text-zinc-400">Ver detalhes da rota <ArrowRight size={14}/></button><button type="button" disabled={actionBusy} onClick={handleDeleteEmptyRoute} aria-label="Excluir Rota Vazia" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-red-500/20 text-red-400 disabled:opacity-40"><Trash2 size={17}/></button></div>
       </section>}
-      {isOpen && !isVirtualRoute && sortedDeliveries.length>0 && !isCompleted && <nav data-dfl-route-shortcuts="true" aria-label="Atalhos da rota" className="mx-3 mb-2 flex gap-2 border-t border-zinc-800/80 pt-3">
-        {!isCompleted && totalStops>0 && <button type="button" aria-label="Planejamento da rota" aria-expanded={showPlanning} aria-controls={`route-planning-${route.id}`} onClick={()=>{setShowPlanning(v=>!v);setShowRouteTools(false);setSequenceExpanded(false);setSequenceShowAll(false);}} className="flex min-h-[60px] min-w-0 flex-1 flex-col items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950/40 px-1.5 py-2 text-[11px] font-bold text-zinc-300 aria-expanded:border-sky-500/40 aria-expanded:bg-sky-500/10 aria-expanded:text-sky-200 active:scale-[.98]"><MapPinned size={20}/>Planejar</button>}
-        {sortedDeliveries.length>0 && route.status==='aberta' && <button type="button" aria-label="Ferramentas da rota" aria-expanded={showRouteTools} aria-controls={`route-tools-${route.id}`} onClick={()=>{setShowRouteTools(v=>!v);setShowPlanning(false);setSequenceExpanded(false);setSequenceShowAll(false);}} className="flex min-h-[60px] min-w-0 flex-1 flex-col items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950/40 px-1.5 py-2 text-[11px] font-bold text-zinc-300 aria-expanded:border-sky-500/40 aria-expanded:bg-sky-500/10 aria-expanded:text-sky-200 active:scale-[.98]"><Wrench size={20}/>Ferramentas</button>}
-      </nav>}
       {returnedCount>0 && <div role="status" className="mx-3 mb-2 rounded-xl border border-amber-500/25 bg-amber-500/[.06] px-3 py-2 text-xs text-amber-200">{returnedCount} retorno(s) à loja nesta rota · <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/entregas/retornos',true))} className="font-black underline">Ver pendências</button></div>}
       {closingRoute && <div role="status" aria-live="polite" className="mx-3 mb-2 rounded-xl border border-sky-500/25 bg-sky-500/10 px-3 py-2 text-[11px] font-semibold text-sky-200">Última entrega salva. Conferindo e fechando a rota no servidor…</div>}
       {isOpen && totalDeliveries > 1 && totalStops !== totalDeliveries && (
@@ -1081,40 +1077,6 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
           <span>{isReview ? 'Revise os dados e conclua a conferência. O encerramento original será preservado.' : storeSettings.autoCloseCompletedRoutes !== false ? 'Todas as paradas foram atendidas. Retornos, se houver, continuam na fila de reentrega.' : 'Todas as paradas foram atendidas. Finalize a rota quando estiver pronto.'}</span>
         </div>
       )}
-      {isOpen && showPlanning && !isCompleted && !isVirtualRoute && totalStops>0 && (
-        <section id={`route-planning-${route.id}`} aria-label="Planejamento e sequência" className="mx-3 mb-2 space-y-2 rounded-2xl border border-zinc-800 bg-zinc-950/40 p-2.5">
-            {totalStops>0 && <span className="mt-1 text-[10px] font-semibold text-sky-300">{routeOrganizationLabel(isCompleted?deliveries:pendingDeliveries,route.id)}</span>}
-            {totalStops > 0 && (
-              <div className="dfl-r196-route-metrics" aria-label={`Paradas da rota: ${totalStops - pendingStopsCount} concluídas de ${totalStops}`}>
-                <span aria-hidden="true" className="dfl-r196-route-dot" />
-                <strong>{totalStops - pendingStopsCount}/{totalStops}</strong>
-                <span>paradas concluídas</span>
-                <span className="dfl-r196-route-percent" aria-hidden="true">{!isNotStarted && `· ${Math.round(progressPercent)}%`}</span>
-              </div>
-            )}
-
-          {isOpen && !isCompleted && !isVirtualRoute && routePreviewStops.length > 0 && (
-        <div className="pb-1" aria-label="Prévia da sequência da rota">
-          <div className={`rounded-2xl border px-3 py-2.5 ${isInProgress?'border-amber-500/25 bg-amber-500/[.04]':'border-zinc-800 bg-zinc-950/40'}`}>
-            <button type="button" onClick={() => { setSequenceExpanded(value => !value); setSequenceShowAll(false); }} aria-expanded={sequenceExpanded} aria-controls={`sequence-${route.id}`} aria-label={`${sequenceExpanded ? 'Recolher' : 'Expandir'} sequência da ${route.name}`} className="flex min-h-10 w-full items-center justify-between gap-2 text-left">
-              <span className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[.10em] text-sky-300"><MapPinned size={13}/> Sequência da rota</span>
-              <span className="flex items-center gap-1 text-[10px] font-bold text-zinc-400">{routePreviewStops.length} parada{routePreviewStops.length===1?'':'s'}<ChevronDown size={14} className={`transition-transform ${sequenceExpanded?'rotate-180':''}`}/></span>
-            </button>
-            {sequenceExpanded && (
-              <div id={`sequence-${route.id}`}>
-                <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">{routePreviewStops.slice(0, sequenceShowAll ? undefined : 3).map((stop,index)=><div key={`${stop.number}-${stop.customer}`} className={`flex min-w-0 items-center gap-2 rounded-xl border px-2.5 py-2 ${index===0&&isInProgress?'border-amber-500/35 bg-amber-500/[.08]':'border-zinc-800 bg-zinc-950/45'}`}><span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg text-[11px] font-black ${index===0&&isInProgress?'bg-amber-400 text-zinc-950':'bg-zinc-800 text-zinc-200'}`}>{stop.number}</span><div className="min-w-0 flex-1"><p className="truncate text-[11px] font-bold text-zinc-200">{stop.customer}</p><p className="truncate text-[9px] text-zinc-500">{stop.place}{stop.grouped>1?` · ${stop.grouped} pedidos`:''}</p></div>{index===0&&isInProgress&&<span className="shrink-0 text-[8px] font-black uppercase text-amber-300">Próxima</span>}</div>)}</div>
-                {routePreviewStops.length>3&&<button type="button" onClick={()=>setSequenceShowAll(value=>!value)} aria-expanded={sequenceShowAll} className="mt-2 min-h-10 w-full rounded-lg border border-zinc-800/80 text-[10px] font-black text-sky-300 active:bg-sky-500/5">{sequenceShowAll?'Mostrar apenas 3 paradas':`Ver todas · mais ${routePreviewStops.length-3}`}</button>}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-          {isNotStarted && <div className="space-y-2">
-            <PreRouteIntelligence route={route} deliveries={sortedDeliveries} customers={customers} />
-            <RouteSequenceAdvisor route={route} deliveries={sortedDeliveries} customers={customers} />
-          </div>}
-        </section>
-      )}
       {isOpen && (isCompleted || isVirtualRoute) && totalStops>0 && <div className="mx-3 mb-2 rounded-xl border border-zinc-800 px-3 py-2">
             {totalStops>0 && <span className="mt-1 text-[10px] font-semibold text-sky-300">{routeOrganizationLabel(isCompleted?deliveries:pendingDeliveries,route.id)}</span>}
             {totalStops > 0 && (
@@ -1128,73 +1090,11 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
 
       </div>}
 
-      {isOpen && showRouteTools && sortedDeliveries.length>0 && route.status==='aberta' && !isVirtualRoute && (
-        <div id={`route-tools-${route.id}`} role="region" aria-label="Ferramentas e compartilhamento" className="mx-3 mb-2 flex flex-col gap-2 rounded-[18px] border border-zinc-800 bg-zinc-950/55 p-2">
-                {isInProgress && hasSiteDelivery && (
-                  <button
-                    type="button"
-                    disabled={actionBusy}
-                    onClick={handleSyncSiteRoute}
-                    className="flex w-full items-center justify-between rounded-xl border border-sky-500/20 bg-sky-500/[.06] px-3 py-2.5 text-left active:scale-[0.99] disabled:opacity-50"
-                  >
-                    <span className="flex items-center gap-3">
-                      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-500/15 text-sky-300">
-                        <RotateCcw size={18} />
-                      </span>
-                      <span>
-                        <b className="block text-[11px] text-sky-200">Reprocessar integração do Site</b>
-                        <small className="mt-0.5 block text-[9px] text-zinc-600">Use somente se uma atualização da rota não chegar automaticamente.</small>
-                      </span>
-                    </span>
-                    <ArrowRight size={15} className="text-sky-400" />
-                  </button>
-                )}
-                <button
-                  onClick={buildOptimizerPreview}
-                  disabled={optimizerBusy || pendingDeliveries.length < 2}
-                  className="flex w-full items-center justify-between rounded-xl border border-violet-500/20 bg-violet-500/[.07] px-3 py-2.5 text-left active:scale-[0.99] disabled:opacity-40"
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-500/15 text-violet-300">
-                      <Sparkles size={18} />
-                    </span>
-                    <div>
-                      <p className="text-xs font-black text-zinc-100">Otimizar sequência</p>
-                      <p className="mt-0.5 text-[10px] text-zinc-500">Sugere a melhor sequência sem alterar suas travas manuais</p>
-                    </div>
-                  </div>
-                  <ArrowRight size={16} className="text-violet-300" />
-                </button>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <button onClick={() => setIsCopyMenuOpen(true)} className="flex min-h-12 items-center gap-2 rounded-xl border border-emerald-500/15 bg-emerald-500/[.05] p-2.5 text-left active:scale-[.98]">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-emerald-400"><MessageCircle size={16}/></span>
-                    <span><b className="block text-[11px] text-zinc-100">Enviar rota</b><small className="mt-0.5 block text-[9px] text-zinc-500">WhatsApp</small></span>
-                  </button>
-                  <button onClick={handleOpenMaps} className="flex min-h-12 items-center gap-2 rounded-xl border border-sky-500/15 bg-sky-500/[.05] p-2.5 text-left active:scale-[.98]">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-sky-500/15 text-sky-400"><Navigation size={16}/></span>
-                    <span><b className="block text-[11px] text-zinc-100">Abrir trajeto</b><small className="mt-0.5 block text-[9px] text-zinc-500">Google Maps</small></span>
-                  </button>
-                </div>
-
-                <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(routeDetailsHref,true))} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-800 text-xs font-bold text-zinc-300">Ver detalhes da rota <ArrowRight size={14}/></button>
-                {lastAppliedOrder && (
-                  <button
-                    onClick={undoOptimizerOrder}
-                    className="flex h-10 items-center justify-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/10 text-[11px] font-black text-amber-300 active:scale-95"
-                  >
-                    <Undo2 size={14} />
-                    Desfazer organização
-                  </button>
-                )}
-                </div>
-      )}
-
-      {isOpen && !isVirtualRoute && sortedDeliveries.length>0 && <div className="px-3 pt-2"><RouteStopBriefing deliveries={sortedDeliveries} routeName={route.name} /></div>}
       {isOpen && !emptyAssembly && (
         <div className="flex flex-col gap-2.5 border-t border-zinc-800/80 p-3.5 pt-3 pb-4">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <span className="text-xs font-black text-zinc-200">Paradas · {totalStops}</span>
+            {!isVirtualRoute&&!isCompleted&&sortedDeliveries.length>0&&(()=>{const attention=routeStopBriefing(sortedDeliveries).filter(stop=>stop.pending>0&&(stop.needsAddress||stop.missingIfoodCode>0)).length;return attention>0?<button type="button" onClick={()=>{setShowRouteTools(true);}} className="min-h-9 text-[11px] font-bold text-amber-300">{attention} com atenção</button>:null;})()}
             {route.change_money > 0 && (
               <span className="flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-bold text-amber-500">
                 <Wallet size={13} /> Troco na bag: {isPrivacyMode ? 'R$ •••••' : `R$ ${route.change_money.toFixed(2).replace('.', ',')}`}
@@ -1270,6 +1170,110 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
             })
           )}
 
+          {!isVirtualRoute && !isCompleted && sortedDeliveries.length>0 && route.status==='aberta'&&<section data-dfl-route-tools-r4="true" className="rounded-2xl border border-zinc-800 bg-zinc-950/35">
+            <button type="button" aria-label="Ferramentas da rota" aria-expanded={showRouteTools} aria-controls={`route-toolbar-${route.id}`} onClick={()=>{void safeRouteHaptic();setShowRouteTools(v=>!v);setSequenceExpanded(false);setSequenceShowAll(false);}} className="flex min-h-14 w-full items-center gap-3 p-3 text-left"><Wrench size={19} className="shrink-0 text-zinc-400"/><span className="min-w-0 flex-1"><strong className="block text-xs font-black text-zinc-100">Ferramentas da rota</strong><small className="mt-1 block text-[10px] text-zinc-400">Sequência, compartilhamento e trajeto</small></span><ChevronDown size={16} className={clsx('shrink-0 text-zinc-500',showRouteTools&&'rotate-180')}/></button>
+            {showRouteTools&&<div id={`route-toolbar-${route.id}`} className="space-y-2 border-t border-zinc-800 p-2">
+      {showRouteTools && !isCompleted && !isVirtualRoute && totalStops>0 && (
+        <section id={`route-planning-${route.id}`} aria-label="Planejamento e sequência" className="space-y-2 rounded-2xl border border-zinc-800 bg-zinc-950/40 p-2.5">
+            {totalStops>0 && <span className="mt-1 text-[10px] font-semibold text-sky-300">{routeOrganizationLabel(isCompleted?deliveries:pendingDeliveries,route.id)}</span>}
+            {totalStops > 0 && (
+              <div className="dfl-r196-route-metrics" aria-label={`Paradas da rota: ${totalStops - pendingStopsCount} concluídas de ${totalStops}`}>
+                <span aria-hidden="true" className="dfl-r196-route-dot" />
+                <strong>{totalStops - pendingStopsCount}/{totalStops}</strong>
+                <span>paradas concluídas</span>
+                <span className="dfl-r196-route-percent" aria-hidden="true">{!isNotStarted && `· ${Math.round(progressPercent)}%`}</span>
+              </div>
+            )}
+
+          {isOpen && !isCompleted && !isVirtualRoute && routePreviewStops.length > 0 && (
+        <div className="pb-1" aria-label="Prévia da sequência da rota">
+          <div className={`rounded-2xl border px-3 py-2.5 ${isInProgress?'border-amber-500/25 bg-amber-500/[.04]':'border-zinc-800 bg-zinc-950/40'}`}>
+            <button type="button" onClick={() => { setSequenceExpanded(value => !value); setSequenceShowAll(false); }} aria-expanded={sequenceExpanded} aria-controls={`sequence-${route.id}`} aria-label={`${sequenceExpanded ? 'Recolher' : 'Expandir'} sequência da ${route.name}`} className="flex min-h-10 w-full items-center justify-between gap-2 text-left">
+              <span className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[.10em] text-sky-300"><MapPinned size={13}/> Sequência da rota</span>
+              <span className="flex items-center gap-1 text-[10px] font-bold text-zinc-400">{routePreviewStops.length} parada{routePreviewStops.length===1?'':'s'}<ChevronDown size={14} className={`transition-transform ${sequenceExpanded?'rotate-180':''}`}/></span>
+            </button>
+            {sequenceExpanded && (
+              <div id={`sequence-${route.id}`}>
+                <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">{routePreviewStops.slice(0, sequenceShowAll ? undefined : 3).map((stop,index)=><div key={`${stop.number}-${stop.customer}`} className={`flex min-w-0 items-center gap-2 rounded-xl border px-2.5 py-2 ${index===0&&isInProgress?'border-amber-500/35 bg-amber-500/[.08]':'border-zinc-800 bg-zinc-950/45'}`}><span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg text-[11px] font-black ${index===0&&isInProgress?'bg-amber-400 text-zinc-950':'bg-zinc-800 text-zinc-200'}`}>{stop.number}</span><div className="min-w-0 flex-1"><p className="truncate text-[11px] font-bold text-zinc-200">{stop.customer}</p><p className="truncate text-[9px] text-zinc-500">{stop.place}{stop.grouped>1?` · ${stop.grouped} pedidos`:''}</p></div>{index===0&&isInProgress&&<span className="shrink-0 text-[8px] font-black uppercase text-amber-300">Próxima</span>}</div>)}</div>
+                {routePreviewStops.length>3&&<button type="button" onClick={()=>setSequenceShowAll(value=>!value)} aria-expanded={sequenceShowAll} className="mt-2 min-h-10 w-full rounded-lg border border-zinc-800/80 text-[10px] font-black text-sky-300 active:bg-sky-500/5">{sequenceShowAll?'Mostrar apenas 3 paradas':`Ver todas · mais ${routePreviewStops.length-3}`}</button>}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+          {isNotStarted && <div className="space-y-2">
+            <PreRouteIntelligence route={route} deliveries={sortedDeliveries} customers={customers} />
+            <RouteSequenceAdvisor route={route} deliveries={sortedDeliveries} customers={customers} />
+          </div>}
+        </section>
+      )}
+
+      {showRouteTools && sortedDeliveries.length>0 && route.status==='aberta' && !isVirtualRoute && (
+        <div id={`route-tools-${route.id}`} role="region" aria-label="Ferramentas e compartilhamento" className="flex flex-col gap-2 rounded-[18px] border border-zinc-800 bg-zinc-950/55 p-2">
+                {isInProgress && hasSiteDelivery && (
+                  <button
+                    type="button"
+                    disabled={actionBusy}
+                    onClick={handleSyncSiteRoute}
+                    className="flex w-full items-center justify-between rounded-xl border border-sky-500/20 bg-sky-500/[.06] px-3 py-2.5 text-left active:scale-[0.99] disabled:opacity-50"
+                  >
+                    <span className="flex items-center gap-3">
+                      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-500/15 text-sky-300">
+                        <RotateCcw size={18} />
+                      </span>
+                      <span>
+                        <b className="block text-[11px] text-sky-200">Reprocessar integração do Site</b>
+                        <small className="mt-0.5 block text-[9px] text-zinc-600">Use somente se uma atualização da rota não chegar automaticamente.</small>
+                      </span>
+                    </span>
+                    <ArrowRight size={15} className="text-sky-400" />
+                  </button>
+                )}
+                <button
+                  onClick={buildOptimizerPreview}
+                  disabled={optimizerBusy || pendingDeliveries.length < 2}
+                  className="flex w-full items-center justify-between rounded-xl border border-violet-500/20 bg-violet-500/[.07] px-3 py-2.5 text-left active:scale-[0.99] disabled:opacity-40"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-500/15 text-violet-300">
+                      <Sparkles size={18} />
+                    </span>
+                    <div>
+                      <p className="text-xs font-black text-zinc-100">Otimizar sequência</p>
+                      <p className="mt-0.5 text-[10px] text-zinc-500">Sugere a melhor sequência sem alterar suas travas manuais</p>
+                    </div>
+                  </div>
+                  <ArrowRight size={16} className="text-violet-300" />
+                </button>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button onClick={() => setIsCopyMenuOpen(true)} className="flex min-h-12 items-center gap-2 rounded-xl border border-emerald-500/15 bg-emerald-500/[.05] p-2.5 text-left active:scale-[.98]">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-emerald-400"><MessageCircle size={16}/></span>
+                    <span><b className="block text-[11px] text-zinc-100">Enviar rota</b><small className="mt-0.5 block text-[9px] text-zinc-500">WhatsApp</small></span>
+                  </button>
+                  <button onClick={handleOpenMaps} className="flex min-h-12 items-center gap-2 rounded-xl border border-sky-500/15 bg-sky-500/[.05] p-2.5 text-left active:scale-[.98]">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-sky-500/15 text-sky-400"><Navigation size={16}/></span>
+                    <span><b className="block text-[11px] text-zinc-100">Abrir trajeto</b><small className="mt-0.5 block text-[9px] text-zinc-500">Google Maps</small></span>
+                  </button>
+                </div>
+
+                <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(routeDetailsHref,true))} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-800 text-xs font-bold text-zinc-300">Ver detalhes da rota <ArrowRight size={14}/></button>
+                {lastAppliedOrder && (
+                  <button
+                    onClick={undoOptimizerOrder}
+                    className="flex h-10 items-center justify-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/10 text-[11px] font-black text-amber-300 active:scale-95"
+                  >
+                    <Undo2 size={14} />
+                    Desfazer organização
+                  </button>
+                )}
+                </div>
+      )}
+
+
+              <RouteStopBriefing deliveries={sortedDeliveries} routeName={route.name}/>
+            </div>}
+          </section>}
           <div className="mt-2 flex flex-col gap-2">
 
 

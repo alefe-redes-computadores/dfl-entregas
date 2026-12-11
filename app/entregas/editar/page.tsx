@@ -841,8 +841,8 @@ const [routeId, setRouteId] = useState('');
         route_id: fulfillmentMode === 'delivery' ? routeId : '',
         fulfillment_mode: fulfillmentMode,
         logistics_provider: fulfillmentMode === 'delivery' ? 'dfl' : fulfillmentMode === 'external_delivery' ? (origin === 'keeta' ? 'keeta' : origin === 'food99' ? 'food99' : origin === 'ifood' ? 'ifood' : 'dfl') : 'customer',
-        origin,
-        ...(origin==='loja'&&manualCommercialChannel==='whatsapp'?{manual_commercial_channel:'whatsapp' as const}:currentDelivery?.manual_commercial_channel?{manual_commercial_channel:null}:{}),
+        origin:siteOwned?(currentDelivery?.origin||origin):origin,
+        ...(!siteOwned&&origin==='loja'&&manualCommercialChannel==='whatsapp'?{manual_commercial_channel:'whatsapp' as const}:!siteOwned&&currentDelivery?.manual_commercial_channel?{manual_commercial_channel:null}:{}),
         order_id: siteOwned ? currentDelivery?.order_id : origin === 'ifood' || origin === 'food99' || origin === 'keeta' ? (orderId || undefined) : undefined,
         ifood_id: origin === 'ifood' ? (ifoodId || undefined) : undefined,
         confirmation_code: origin === 'ifood' ? (confirmationCode || undefined) : undefined,
@@ -1016,11 +1016,11 @@ const [routeId, setRouteId] = useState('');
 
 
       {/* SELETOR DE ORIGEM */}
-      <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/40 p-3"><div className="mb-3 px-1"><p className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-400">01 · Origem</p><p className="mt-1 text-sm font-black text-zinc-200">Canal do pedido</p></div><DeliveryOriginChoices origin={origin} manualChannel={manualCommercialChannel} onDirectChannel={channel=>setManualCommercialChannel(channel==='whatsapp'?'whatsapp':null)}>
-        <DeliveryOriginChoice channel="ifood" selected={origin==='ifood'} onClick={() => { if(origin==='ifood')return; setOrigin('ifood'); setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'ifood'));setRouteId('');setOrderId('');setIfoodId('');setConfirmationCode(''); }}/>
-        <DeliveryOriginChoice channel="food99" selected={origin==='food99'} onClick={()=>{if(origin==='food99')return;setOrigin('food99');setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'food99'));setRouteId('');setOrderId('');setIfoodId('');setConfirmationCode('');}}/>
-        <DeliveryOriginChoice channel="keeta" selected={origin==='keeta'} onClick={()=>{if(origin==='keeta')return;setOrigin('keeta');setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'keeta'));setRouteId('');setOrderId('');setIfoodId('');setConfirmationCode('');}}/>
-        <DeliveryOriginChoice channel="dfl" selected={origin==='loja'} onClick={() => {
+      <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/40 p-3"><div className="mb-3 px-1"><p className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-400">01 · Origem</p><p className="mt-1 text-sm font-black text-zinc-200">Canal do pedido</p></div><DeliveryOriginChoices origin={origin} siteOwned={currentDelivery?.source_system==='dfl_site'} manualChannel={manualCommercialChannel} onDirectChannel={channel=>setManualCommercialChannel(channel==='whatsapp'?'whatsapp':null)}>
+        <DeliveryOriginChoice channel="ifood" disabled={currentDelivery?.source_system==='dfl_site'} selected={currentDelivery?.source_system!=='dfl_site'&&origin==='ifood'} onClick={() => { if(origin==='ifood')return; setOrigin('ifood'); setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'ifood'));setRouteId('');setOrderId('');setIfoodId('');setConfirmationCode(''); }}/>
+        <DeliveryOriginChoice channel="food99" disabled={currentDelivery?.source_system==='dfl_site'} selected={currentDelivery?.source_system!=='dfl_site'&&origin==='food99'} onClick={()=>{if(origin==='food99')return;setOrigin('food99');setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'food99'));setRouteId('');setOrderId('');setIfoodId('');setConfirmationCode('');}}/>
+        <DeliveryOriginChoice channel="keeta" disabled={currentDelivery?.source_system==='dfl_site'} selected={currentDelivery?.source_system!=='dfl_site'&&origin==='keeta'} onClick={()=>{if(origin==='keeta')return;setOrigin('keeta');setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'keeta'));setRouteId('');setOrderId('');setIfoodId('');setConfirmationCode('');}}/>
+        <DeliveryOriginChoice channel="dfl" disabled={currentDelivery?.source_system==='dfl_site'} selected={origin==='loja'||currentDelivery?.source_system==='dfl_site'} onClick={() => {
             setOrigin('loja');
 
             if (fulfillmentMode === 'external_delivery') setFulfillmentMode('delivery');
