@@ -613,7 +613,7 @@ html[data-dfl-platform="android"] [data-sonner-toaster].dfl-toaster[data-y-posit
 .dfl-toast[data-sonner-toast] [data-button]{
   order:2;display:inline-flex!important;align-items:center!important;justify-content:center!important;
   flex:0 0 auto;align-self:center;
-  max-width:76px;height:44px!important;min-height:44px!important;
+  box-sizing:border-box!important;min-width:44px!important;max-width:76px;height:46px!important;min-height:46px!important;max-height:46px!important;transform:none!important;
   white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis;
   margin:0!important;padding:0 5px!important;border-radius:10px!important;
   font-size:11px!important;font-weight:700!important;

@@ -1297,7 +1297,7 @@ try{
     assert(Math.abs(terminalBounds.width-bounds.width)<1&&Math.abs(terminalBounds.height-bounds.height)<1,'same toast width and height with or without Details');
     assert(Math.abs(cy(actionBounds)-cy(terminalBounds))<2&&Math.abs(cy(terminalClose)-cy(terminalBounds))<2,'Details and X share the center line');
     assert(textBounds.x+textBounds.width<=actionBounds.x+1&&actionBounds.x+actionBounds.width<=terminalClose.x+1&&terminalClose.x+terminalClose.width<=terminalBounds.x+terminalBounds.width+1,'inline action does not overlap text or close');
-    assert(actionBounds.height>=44,'Details target remains accessible');
+    assert(actionBounds.height>=44&&actionBounds.width>=44,'Details target remains accessible: '+JSON.stringify(detailGeometry));
     await modalPage.screenshot({path:path.join(artifacts,'gold-feedback-action-'+width+'.png')});
     await detailAction.click();
     const details=modalPage.getByRole('dialog',{name:'Detalhes da operação'});
