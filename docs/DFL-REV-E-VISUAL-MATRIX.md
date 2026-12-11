@@ -172,3 +172,7 @@ Comparação direta com recortes do inventário original Rev. E. Resultado parci
 - ST04: total e composição, conferência física, registro financeiro e CTA verde presentes; confirmação explícita e sheet são diferenças intencionais de proteção. Captura com valores sintéticos sem frete/outros; divergências e teclado ainda não cotejados.
 - OP14/A: métricas e pontuação comercial presentes em diretório, não no perfil individual ilustrado. Não considerar equivalência com a ficha de relacionamento; evidência correspondente ainda necessária.
 Nenhuma promoção para homologado. O Chromium PASS deste artefato não substitui a prova de fidelidade de cada estado; o HEAD b1807df posterior falhou por sintaxe e exige novo laboratório.
+
+### III-R4 — auditoria residual A08, A12 e A13
+
+O gráfico compacto de participação excluía WhatsApp apesar do modelo reconhecer o canal; a projeção agora inclui WhatsApp e origem não registrada, sem alterar origem externa, registros, valores ou consentimentos. Teste de conservação das contagens e da ligação entre modelo e gráfico. A12: o procedimento R203 de GET autenticado continua sendo a autoridade; regra de produção não verificada nesta sessão. A13: matriz preservada, sem promoção de cotejo parcial para homologação. Novo laboratório integral obrigatório no HEAD resultante. HOLD MERGE / HOLD PUBLICAÇÃO.

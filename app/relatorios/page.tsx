@@ -25,6 +25,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { SummaryCard } from '@/components/reports/SummaryCard';
 import { ReportChartCard } from '@/components/reports/ReportChartCard';
 import { OriginChart } from '@/components/reports/Charts/OriginChart';
+import { commercialOriginChartRows } from '@/lib/reports/commercial-origin-chart';
 import { ReportOrderPulse } from '@/components/reports/ReportOrderPulse';
 import { DataQualityCard } from '@/components/reports/DataQualityCard';
 import { NeighborhoodAuditPanel } from '@/components/reports/NeighborhoodAuditPanel';
@@ -408,10 +409,7 @@ export default function RelatoriosPage() {
             />
 
             <p className="px-1 text-[11px] leading-relaxed text-zinc-500">99Food entregue pela plataforma entra nas vendas, não na produtividade dos motoboys DFL. A Keeta com entrega parceira segue a mesma regra.</p>
-            <OriginChart data={model.origins.filter(bucket => ['iFood','99Food','Keeta','Site','Loja'].includes(bucket.label)).map(bucket => ({
-              origin: bucket.label === '99Food' ? 'food99' : bucket.label === 'Keeta' ? 'keeta' : bucket.label === 'Site' ? 'site' : bucket.label === 'iFood' ? 'ifood' : 'loja',
-              count: bucket.count, total: bucket.revenue,
-            }))}/>
+            <OriginChart data={commercialOriginChartRows(model.origins)}/>
             <ReportChartCard
               title="Responsável pela entrega"
               description="Separa quem realizou a entrega: DFL ou plataforma. Vendas Keeta e 99Food permanecem na origem comercial mesmo sem rota DFL."

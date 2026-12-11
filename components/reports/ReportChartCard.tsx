@@ -52,7 +52,7 @@ export function ReportChartCard({
     chartValue: item[dataKey] ?? 0,
   }));
 
-  const originColors: Record<string,string> = { 'iFood':'#ef4444', '99Food':'#facc15', Keeta:'#8b5cf6', Loja:'#10b981' };
+  const originColors: Record<string,string> = { 'iFood':'#ef4444', '99Food':'#facc15', Keeta:'#8b5cf6', Loja:'#10b981', Site:'#0ea5e9', WhatsApp:'#22c55e' };
   const mobileCategoryBars = chartType === 'bar' && (chartData.length >= 6 || chartData.some(item => item.label.length > 15));
   const visibleBars = mobileCategoryBars ? chartData.slice(0, 8) : chartData;
 

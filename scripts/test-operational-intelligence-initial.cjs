@@ -425,3 +425,11 @@ assert.deepEqual(siteDraftAuthority.siteOperationalChanges(siteBaseline,{...site
 
 assert.deepEqual(fixedQuota.fixedQuotaCollectionIds(fixedCollector,[{...fixedCollection,amount:0}]),[fixedCollection.id]);
 assert.equal(fixedQuota.getMotoboyDayData(fixedCollector,day,quotaRoutes,quotaOrders,[{...fixedCollection,amount:0}]).fee.amount,fixedQuota.getMotoboyDayData(fixedCollector,day,quotaRoutes,quotaOrders,[fixedCollection]).fee.amount);
+
+// A08: commercial participation includes explicit WhatsApp and unknown origin; no denominator loss.
+const {commercialOriginChartRows}=load('lib/reports/commercial-origin-chart.ts');
+const originRows= commercialOriginChartRows([{label:'Loja',count:2,revenue:30},{label:'WhatsApp',count:3,revenue:45},{label:'Origem não registrada',count:1,revenue:10}]);
+assert.deepEqual(originRows,[{origin:'loja',count:2,total:30},{origin:'whatsapp',count:3,total:45},{origin:'unknown',count:1,total:10}]);
+assert.equal(originRows.reduce((sum,row)=>sum+row.count,0),6);
+assert(fs.readFileSync('app/relatorios/page.tsx','utf8').includes('commercialOriginChartRows(model.origins)'));
+assert(fs.readFileSync('components/reports/Charts/OriginChart.tsx','utf8').includes("whatsapp: { name:'WhatsApp'"));
