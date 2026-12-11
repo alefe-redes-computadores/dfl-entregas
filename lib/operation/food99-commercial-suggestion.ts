@@ -40,4 +40,3 @@ export function suggestFood99CommercialCode(
 ): string | null {
   return food99CommercialSuggestion(deliveries,day)?.code??null;
 }
-

@@ -14,3 +14,6 @@ console.log('GOLD TEMPORAL VIEWPORT FEEDBACK: TS syntax, shared controls, confir
 
 const dialog=read('hooks/useOperationalDialog.ts');for(const token of ['useOperationalDialog','dfl:native-back-request','Escape','document.body.style.overflow','focusable','priority','stopImmediatePropagation'])assert(dialog.includes(token),token);
 for(const p of ['components/ui/FilterSheet.tsx','components/ui/TemporalSelectionSheet.tsx','components/operation/OperationalNotifications.tsx','components/assistant/GlobalAssistantPalette.tsx','components/layout/BottomNav.tsx','components/navigation/OperationalConfirmationHost.tsx'])assert(read(p).includes('useOperationalDialog('),p+' shared lifecycle');
+
+assert(read('lib/operational-toast.ts').includes('terminalTimers')&&read('lib/operational-toast.ts').includes("if(kind==='loading')"),'bounded terminal feedback does not timeout loading');
+assert(css.includes('grid-template-columns:30px minmax(0,1fr) 40px')&&css.includes('transform: none !important;'),'explicit toast slots and reset close transform');

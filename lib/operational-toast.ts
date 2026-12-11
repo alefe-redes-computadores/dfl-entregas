@@ -13,6 +13,33 @@ const pulse = (type: NotificationType) => {
   try { void Haptics.notification({ type }).catch(() => undefined); } catch { /* feedback tátil não pode alterar o resultado da gravação */ }
 };
 
+// Terminal acknowledgements must not remain stuck under a touch-generated hover.
+const terminalTimers=new Map<string|number,ReturnType<typeof setTimeout>>();
+function clearTerminalTimer(id:string|number){
+ const timer=terminalTimers.get(id);
+ if(timer!==undefined)clearTimeout(timer);
+ terminalTimers.delete(id);
+}
+function present(kind:string,method:typeof sonnerToast.success,message:ToastMessage,data?:ToastData){
+ const id=stableId(kind,message,data);
+ clearTerminalTimer(id);
+ if(kind==='loading')return method(message,{...data,id});
+ const actionable=Boolean(data?.action||data?.cancel);
+ const defaultMs=kind==='success'?2200:kind==='info'||kind==='message'?2800:kind==='warning'?4200:5500;
+ const requested=typeof data?.duration==='number'&&Number.isFinite(data.duration)?data.duration:defaultMs;
+ // Explicit critical persistence is allowed; normal success/info is always bounded.
+ const persistent=data?.duration===Infinity&&(kind==='error'||kind==='warning');
+ const duration=persistent?Infinity:Math.min(actionable?12000:kind==='success'||kind==='info'||kind==='message'?4000:8000,Math.max(actionable?6500:defaultMs,requested));
+ const result=method(message,{...data,id,duration,
+  onDismiss:(item)=>{clearTerminalTimer(id);data?.onDismiss?.(item);},
+  onAutoClose:(item)=>{clearTerminalTimer(id);data?.onAutoClose?.(item);}
+ });
+ if(Number.isFinite(duration)&&typeof window!=='undefined'){
+  const timer=setTimeout(()=>{if(terminalTimers.get(id)!==timer)return;terminalTimers.delete(id);sonnerToast.dismiss(id);},duration+150);
+  terminalTimers.set(id,timer);
+ }
+ return result;
+}
 const lastPulse=new Map<string,number>();
 const feedback = (
   kind: string,
@@ -23,14 +50,14 @@ const feedback = (
   for(const [old,at] of lastPulse)if(now-at>1800)lastPulse.delete(old);
   if(!lastPulse.has(key))pulse(type);
   lastPulse.set(key,now);
-  return method(message, { ...data, duration: kind === 'success' ? (Number.isFinite(data?.duration) ? data!.duration : 2200) : (Number.isFinite(data?.duration) ? data!.duration : 5000), id: stableId(kind, message, data) });
+  return present(kind,method,message,data);
 };
 
 const quiet = (
   kind: string,
   method: typeof sonnerToast.success,
 ) => (message: ToastMessage, data?: ToastData) =>
-  method(message, { ...data, ...(kind === 'loading' ? {} : { duration: Number.isFinite(data?.duration) ? data!.duration : 2800 }), id: stableId(kind, message, data) });
+  present(kind,method,message,data);
 
 export const toast = {
   success: feedback('success', NotificationType.Success, sonnerToast.success),
@@ -39,7 +66,7 @@ export const toast = {
   info: quiet('info', sonnerToast.info),
   message: quiet('message', sonnerToast.message),
   loading: quiet('loading', sonnerToast.loading),
-  dismiss: sonnerToast.dismiss,
+  dismiss: (id?:string|number)=>{if(id===undefined){for(const key of terminalTimers.keys())clearTerminalTimer(key);}else clearTerminalTimer(id);return sonnerToast.dismiss(id);},
 };
 
 /** A single short-lived confirmation per route, counting only server-confirmed stops. */
@@ -56,13 +83,13 @@ export function confirmRouteStopFeedback(routeId: string, stopId: string, action
     : action === 'pin' ? (count === 1 ? 'Parada fixada.' : count + ' paradas fixadas.')
     : (count === 1 ? 'Parada desfixada.' : count + ' paradas desfixadas.');
   if (!previous || previous.action !== action) pulse(NotificationType.Success);
-  sonnerToast.success(message, { id: 'dfl-stop-feedback:' + routeId, duration: 1800 });
+  present('success',sonnerToast.success,message,{id:'dfl-stop-feedback:'+routeId,duration:1800});
 }
 
 /** Cada cópia confirmada é uma ação distinta. O toast é reaproveitado, mas o feedback tátil não é suprimido por texto repetido. */
 export function confirmClipboardFeedback(message: string) {
   pulse(NotificationType.Success);
-  sonnerToast.success(message, {id:'dfl-clipboard-feedback',duration:1800});
+  present('success',sonnerToast.success,message,{id:'dfl-clipboard-feedback',duration:1800});
 }
 
 /** Ephemeral details only: never persist error objects, payloads or customer data. */

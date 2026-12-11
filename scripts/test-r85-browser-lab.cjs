@@ -90,7 +90,7 @@ export function AuthGuard({children}:{children:React.ReactNode}){
  }
  if(window.sessionStorage.getItem('r85:lh-fixture')==='1'){
    window.addEventListener('dfl:lab-feedback',()=>{toast.loading('Salvando teste…',{id:'lab-feedback'});feedbackWithDetails('error','1 confirmada · 1 sem confirmação',{owner:DFL_SUPERADMIN_UID,title:'Resultado do lote',summary:'Confira o registro antes de repetir.',rows:[{label:'Pedido sintético 2',detail:'Confirmação não obtida.'}]},{id:'lab-feedback',duration:15000});},{once:true});
-   window.addEventListener('dfl:lab-feedback-short',()=>toast.success('Salvo.',{id:'lab-short',duration:15000}),{once:true});
+   window.addEventListener('dfl:lab-feedback-short',()=>toast.success('Salvo.',{id:'lab-short'}),{once:true});
    useAppStore.setState(state=>({deliveries:[...state.deliveries,{...delivery('dfl-123456789012-lh','loja','delivery','Cliente Sintético LH'),source_system:'manual',notify_whatsapp:true,manual_messaging_opt_in_v1:true}]}));
  }
  if(window.sessionStorage.getItem('r85:cash-fixture')==='1'){
@@ -631,8 +631,10 @@ try{
     await ninetyPage.getByRole('button',{name:'Usar sugestão',exact:true}).waitFor();
     assert.equal(await ninetyPage.getByPlaceholder('Ex: 123456').inputValue(),'','suggestion never auto-fills');
     const sequence99=ninetyPage.getByRole('region',{name:'Sugestão de sequência 99Food'});
-    await sequence99.getByText('123456',{exact:true}).waitFor();
-    await sequence99.getByText('123457',{exact:true}).waitFor();
+    const anchor=sequence99.locator('[data-dfl-food99-anchor]');
+    await anchor.waitFor();
+    assert.equal(await anchor.textContent(),'123456','observed anchor');
+    assert.equal(await sequence99.locator('[data-dfl-food99-next]').textContent(),'123457','suggestion matches anchor');
     await sequence99.getByText('Últimos pedidos observados',{exact:true}).click();
     await ninetyPage.screenshot({path:path.join(artifacts,'food99-sequence-'+width+'.png'),fullPage:true});
     await ninetyPage.getByRole('button',{name:'Usar sugestão',exact:true}).click();
@@ -1277,12 +1279,21 @@ try{
     const bounds=await short.boundingBox();
     assert(bounds&&bounds.width<Math.min(width-24,420),'compact acknowledgement does not fill available width');
     await modalPage.waitForFunction(()=>Array.from(document.querySelectorAll('[data-sonner-toast]')).some(e=>e.textContent.includes('Salvo.')&&Number(getComputedStyle(e).opacity)>0.95));
+    const closeBounds=await short.locator('[data-close-button]').boundingBox();
+    assert(closeBounds&&Math.abs((closeBounds.y+closeBounds.height/2)-(bounds.y+bounds.height/2))<3,'close centered vertically inside compact toast');
+    assert(closeBounds.x>=bounds.x&&closeBounds.x+closeBounds.width<=bounds.x+bounds.width+1,'close contained in toast');
     await modalPage.screenshot({path:path.join(artifacts,'gold-feedback-short-'+width+'.png')});
+    await short.hover();
+    await short.waitFor({state:'hidden',timeout:6000});
     await modalPage.evaluate(()=>window.dispatchEvent(new Event('dfl:lab-feedback')));
     const terminal=modalPage.locator('[data-sonner-toast]').filter({hasText:'1 confirmada · 1 sem confirmação'});
     await terminal.waitFor();
     assert.equal(await terminal.getByText('Salvando teste…',{exact:true}).count(),0);
-    await terminal.getByRole('button',{name:'Detalhes',exact:true}).click();
+    const detailAction=terminal.getByRole('button',{name:'Detalhes',exact:true});
+    const terminalBounds=await terminal.boundingBox(),actionBounds=await detailAction.boundingBox(),textBounds=await terminal.locator('[data-content]').boundingBox();
+    assert(terminalBounds&&actionBounds&&textBounds&&actionBounds.y>=textBounds.y+textBounds.height-1&&actionBounds.x+actionBounds.width<=terminalBounds.x+terminalBounds.width+1,'details in own row without overlap');
+    await modalPage.screenshot({path:path.join(artifacts,'gold-feedback-action-'+width+'.png')});
+    await detailAction.click();
     const details=modalPage.getByRole('dialog',{name:'Detalhes da operação'});
     await details.getByText('Pedido sintético 2',{exact:true}).waitFor();
     await modalPage.screenshot({path:path.join(artifacts,'gold-feedback-detail-'+width+'.png')});
