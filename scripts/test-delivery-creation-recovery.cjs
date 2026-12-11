@@ -93,3 +93,11 @@ assert(hook.includes("deliveryAttemptWriter(entry.attempt)==='single'"));
 assert(hook.includes('getDocFromServer')&&!hook.includes('kickManual')&&!hook.includes('findOrCreateCustomer'));
 assert(hook.indexOf('sameDeliveryAttemptContext(entry.attempt')<hook.indexOf('await store.addDelivery('));
 console.log('DELIVERY CREATION RECOVERY: durable per-account receipt, exact ACK, conflicts, retry identity, quota, no messaging replay PASS');
+
+const external={...order(91),origin:'ifood',fulfillment_mode:'external_delivery',payment_method:null,payment_state:'platform_managed',is_paid:false};
+const externalStorage=new Memory();
+assert.equal(api.reserveDeliveryAttempt(externalStorage,'platform-owner',attempt([external])).attempt.orders[0].payment_method,null);
+assert.throws(()=>api.reserveDeliveryAttempt(new Memory(),'owner-null',attempt([{...external,origin:'loja',fulfillment_mode:'counter'}])),/inválida/);
+assert.throws(()=>api.reserveDeliveryAttempt(new Memory(),'owner-paid',attempt([{...external,is_paid:true}])),/inválida/);
+assert.throws(()=>api.reserveDeliveryAttempt(new Memory(),'owner-change',attempt([{...external,change_for:100}])),/inválida/);
+console.log('External marketplace creation receipt: explicit responsibility without fake method or settlement PASS');

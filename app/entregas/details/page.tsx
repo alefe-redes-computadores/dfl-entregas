@@ -470,7 +470,7 @@ function DeliveryDetailsContent() {
           else toast.info('Retirada concluída; aviso não confirmado.',{description:manualPickupResultDescription(result)});
         }).catch(()=>toast.warning('Retirada concluída; status do aviso indisponível.'));
       }
-      router.replace('/');
+      router.replace(operationalBackTarget('/entregas/details',searchParams.toString())||'/');
     } catch {
       void vibrate(ImpactStyle.Heavy);
       toast.error('Não foi possível concluir o pedido.', {
@@ -547,7 +547,7 @@ function DeliveryDetailsContent() {
       }
     }
 
-    const skipsIfoodCode = delivery.payment_method === 'dinheiro' || delivery.payment_method?.includes('cartao');
+    const skipsIfoodCode = (mode==='external_delivery'&&delivery.payment_method===null)||delivery.payment_method === 'dinheiro' || delivery.payment_method?.includes('cartao');
     if (isIfood && !skipsIfoodCode && !savedConfirmationCode) {
       setInputCode('');
       setIsIfoodModalOpen(true);

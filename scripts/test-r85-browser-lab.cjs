@@ -244,7 +244,8 @@ try{
   assert.equal(await compactHeader.locator('[data-dfl-route-revenue]').count(),1,'RT01-R3 keeps commercial value');
   assert.equal(await route.getByRole('progressbar',{name:/Progresso da rota/}).count(),0,'mounting route does not show artificial zero progress');
   const shortcuts=route.getByRole('navigation',{name:'Atalhos da rota'});
-  assert.equal(await shortcuts.getByRole('button').count(),3,'three real route shortcuts');
+  assert.equal(await shortcuts.getByRole('button').count(),2,'two contextual tools; driver is direct relational access');
+  assert.equal(await route.getByRole('button',{name:'Motoboy Entregador Laboratório',exact:true}).count(),1,'one driver profile by real ID');
   const rail=route.locator('[data-dfl-origin-rail="store"]');
   await rail.waitFor();
   assert.equal(Math.round((await rail.boundingBox()).width),3,'local Loja has a three-pixel commercial rail');
@@ -714,6 +715,9 @@ try{
   await opt.waitFor();assert(await opt.isChecked(),'marketplace pickup has individual consent');
   await page.getByRole('button',{name:'Alterar',exact:true}).click();
   await mode.getByRole('button',{name:'Entrega da plataforma',exact:true}).click();
+  await page.getByText('Recebimento pela plataforma',{exact:true}).waitFor();
+  assert.equal(await page.getByText('Forma de Pagamento',{exact:true}).count(),0,'external marketplace has no direct payment controls');
+  assert.equal(await page.getByText('Troco para (R$)',{exact:true}).count(),0,'external marketplace has no DFL change');
   await opt.waitFor();assert.equal(await opt.count(),1,'external delivery has a single kitchen-only consent');
   await page.getByRole('button',{name:'Alterar',exact:true}).click();
   await mode.getByRole('button',{name:'Entrega DFL',exact:true}).click();

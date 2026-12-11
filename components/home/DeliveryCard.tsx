@@ -37,7 +37,7 @@ import { customerRecurrence } from '@/lib/customer-recurrence';
 import { isDeliveryExpanded } from '@/lib/delivery-expansion-index';
 import { recordActionLatency } from '@/lib/operation/action-latency';
 import { pendingOperationalStopDeliveries } from '@/lib/delivery-stop-pending';
-import { deliveryPaymentStateLabel, deriveDeliveryPaymentState, deliveryCustomerCharge, deliveryEconomicValue } from '@/lib/delivery-finance';
+import { deliveryPaymentStateLabel, deriveDeliveryPaymentState, deliveryCustomerCharge, deliveryEconomicValue, hasDirectPaymentPending } from '@/lib/delivery-finance';
 import { summarizeStopFinance } from '@/lib/delivery-stop-finance';
 import { orderConfirmationCode } from '@/lib/operation/ifoodOrderCode';
 import { ownerContextLabel } from '@/lib/owner-order-context';
@@ -329,13 +329,13 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
   const confirmReceivedPayment = async () => {
     if (paymentReceiptLock.current) return;
     const current = useAppStore.getState().deliveries.find(item => item.id === delivery.id);
-    if (!current?.completed || deriveDeliveryPaymentState(current) === 'paid') {
+    if (!current?.completed || !hasDirectPaymentPending(current)) {
       toast.info('Confira o pedido: o pagamento já foi registrado ou a entrega ainda está pendente.');
       return;
     }
     if (!await confirmOperationalAction({title:'Confirmar recebimento',description:`Você recebeu o pagamento de ${current.customer_name || 'este pedido'}?\nA entrega já foi concluída. Esta ação registra a quitação financeira.`,confirmLabel:'Confirmar pagamento'})) return;
     const latest=useAppStore.getState().deliveries.find(item=>item.id===current.id);
-    if(paymentReceiptLock.current||!latest?.completed||latest.updated_at!==current.updated_at||deriveDeliveryPaymentState(latest)==='paid'){toast.warning('O pedido mudou. Confira os dados antes de confirmar.');return;}
+    if(paymentReceiptLock.current||!latest?.completed||latest.updated_at!==current.updated_at||!hasDirectPaymentPending(latest)){toast.warning('O pedido mudou. Confira os dados antes de confirmar.');return;}
     paymentReceiptLock.current = true;
     setPaymentReceiptBusy(true);
     const feedbackId = `dfl-confirmar-pagamento:${delivery.id}`;
@@ -429,7 +429,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
         : '';
 
       const financialReviewCount = targets.filter((item) =>
-        deriveDeliveryPaymentState(item) !== 'paid' && deliveryCustomerCharge(item) > 0,
+        hasDirectPaymentPending(item) && deliveryCustomerCharge(item) > 0,
       ).length;
       const routeDeliveries = getDeliveriesByRoute(route.id);
       const remainingPending = routeDeliveries.filter((item) => !isCancelledSiteDelivery(item) && !completedIds.has(item.id) && !item.completed).length;
@@ -1271,7 +1271,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                 </div>
 
                 {delivery.payment_method==='pix'&&paymentState==='pending'&&<button type="button" data-no-card-swipe="true" onClick={event=>{event.stopPropagation();router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(delivery.id)}${operationalDateQuery}`,true));}} className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-amber-500/25 bg-amber-500/[.06] px-3 text-xs font-bold text-amber-200"><QrCode size={15}/>{delivery.site_pix_key_copied_at?'Chave Pix copiada · conferir':'Conferir Pix pendente'}</button>}
-                {delivery.completed && delivery.payment_method!=='pix' && paymentState !== 'paid' && deliveryCustomerCharge(delivery) > 0 && (
+                {delivery.completed && delivery.payment_method!=='pix' && hasDirectPaymentPending(delivery) && deliveryCustomerCharge(delivery) > 0 && (
                   <button
                     type="button"
                     data-no-card-swipe="true"

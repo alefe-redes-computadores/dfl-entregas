@@ -2667,6 +2667,20 @@ export const useAppStore = create<AppState>()(
         const deliveryToUpdate = state.deliveries.find((d) => d.id === id);
         if (!deliveryToUpdate) throw new Error('Entrega não encontrada.');
         assertEntityRevision(deliveryToUpdate,expectedUpdatedAt);
+        // External logistics do not authorize direct receipts. Preserve historical evidence
+        // when editing an already external order, including old imports.
+        const wasExternal=deliveryToUpdate.fulfillment_mode==='external_delivery';
+        const nextExternal=(updatedData.fulfillment_mode??deliveryToUpdate.fulfillment_mode)==='external_delivery';
+        if(nextExternal){
+          if(wasExternal){
+            for(const field of ['is_paid','payment_method','payment_state','payment_splits','change_for','pix_confirmation_notify_requested'] as const){
+              if(updatedData[field]!==undefined&&JSON.stringify(updatedData[field])!==JSON.stringify(deliveryToUpdate[field]))throw Error('O recebimento deste pedido pertence à plataforma.');
+            }
+          }else if(updatedData.payment_method!==null||updatedData.payment_state!=='platform_managed'||updatedData.is_paid!==false||updatedData.payment_splits?.length||Number(updatedData.change_for)>0||
+            deliveryToUpdate.is_paid||deliveryToUpdate.payment_state==='paid'||deliveryToUpdate.payment_splits?.length||Number(deliveryToUpdate.change_for)>0||deliveryToUpdate.site_payment_confirmed_at||deliveryToUpdate.manual_pix_confirmed_at)throw Error('Concilie os dados financeiros antes de alterar a responsabilidade.');
+        }else if(wasExternal&&(updatedData.payment_method==null||updatedData.payment_state==='platform_managed')){
+          throw Error('Informe uma forma de pagamento real para a operação DFL.');
+        }
 
         if (isCancelledSiteDelivery(deliveryToUpdate)) {
           throw new Error(

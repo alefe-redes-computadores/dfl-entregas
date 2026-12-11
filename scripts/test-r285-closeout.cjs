@@ -69,3 +69,23 @@ const pre=read('scripts/pre-apk.cjs');
 ok(pre.includes("'scripts/test-r285-closeout.cjs'")&&pre.includes("'scripts/test-r284-operations-premium.cjs'")&&pre.includes("'scripts/test-r283-keeta.cjs'"),'R285 nao desativa gates historicos');
 ok(!create.includes('onSnapshot(')&&!report.includes('onSnapshot('),'sem novas assinaturas de rede na cirugia');
 console.log(`R285_AUDITORIA_LOCAL_APROVADA: ${checked} verificacoes hermeticas. Nenhuma gravacao real.`);
+
+const finance=loadPure('lib/delivery-finance.ts');
+for(const origin of ['ifood','food99','keeta']){
+  for(const method of ['pix','dinheiro','cartao',null]){
+    for(const paid of [true,false]){
+      const old={origin,fulfillment_mode:'external_delivery',payment_method:method,is_paid:paid,value:50,payment_state:paid?'paid':'collect_on_delivery'};
+      eq(finance.deriveDeliveryPaymentState(old),'platform_managed','external legacy never fabricates DFL receipt '+origin);
+      eq(finance.hasDirectPaymentPending(old),false,'external legacy never demands collection');
+      eq(finance.deliveryEconomicValue(old),50,'commercial value retained');
+    }
+  }
+}
+const external=finance.platformPaymentRecord();
+eq(external.payment_method,null,'no fabricated payment method');eq(external.is_paid,false,'no false receipt');eq(external.payment_state,'platform_managed','explicit external responsibility');
+eq(finance.deriveDeliveryPaymentState({fulfillment_mode:'delivery',payment_method:'dinheiro',is_paid:false}),'collect_on_delivery','own-route cash preserved');
+eq(finance.deriveDeliveryPaymentState({fulfillment_mode:'pickup',payment_method:'pix',is_paid:false}),'pending','pickup Pix preserved');
+eq(finance.deriveDeliveryPaymentState({fulfillment_mode:'counter',payment_method:'pix',is_paid:true}),'paid','counter receipt preserved');
+assert.throws(()=>finance.paymentStateForInput(null,false),/forma de pagamento/);
+for(const file of ['app/entregas/nova/page.tsx','app/entregas/editar/page.tsx']){const s=read(file);ok(s.includes('Recebimento pela plataforma')&&s.includes('platformManaged?')&&s.includes('platformPaymentRecord()'),'external form and canonical write '+file);}
+ok(read('hooks/useStoreDashboard.ts').includes('faturamentoTotal - receivedTotal - platformTotal'),'three independent financial projections');
