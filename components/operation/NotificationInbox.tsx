@@ -6,7 +6,7 @@ import {RecentFeedbackDetails} from '@/components/operation/FeedbackDetailsHost'
 import {useAppStore} from '@/store/useAppStore';
 import {isSuperadminUid} from '@/lib/access/roles';
 import {notificationTargetHref,safeNotificationHref} from '@/lib/native/notification-target';
-import {createNotificationHistoryStore,EMPTY_HISTORY,appendNotice,markNotices,type Notice} from '@/lib/operation/notification-history';
+import {createNotificationHistoryStore,EMPTY_HISTORY,appendNotice,markNotices,changeNotices,noticePage,type Notice,type NoticeAction} from '@/lib/operation/notification-history';
 import {toast} from '@/lib/operational-toast';
 import {withCurrentOperationalReturnTo} from '@/lib/native/navigation';
 import {saoPauloDateKey} from '@/lib/reports/time';
@@ -50,7 +50,13 @@ export function useNotificationInbox(uid?:string|null){
   if(!saved)toast.error('Não foi possível atualizar o histórico neste dispositivo.');
   return saved;
  },[uid]);
- return {...state,setRead};
+ const change=useCallback((ids:readonly string[],action:NoticeAction)=>{
+  if(!validUid(uid)||useAppStore.getState().user?.uid!==uid)return false;
+  const saved=history.update(uid,rows=>changeNotices(rows,ids,action));
+  if(!saved)toast.error('Não foi possível atualizar o histórico neste dispositivo.');
+  return saved;
+ },[uid]);
+ return {...state,setRead,change};
 }
 const noticeCategory=(n:Notice)=>typeof n.category==='string'?n.category:'';
 const category=(n:Notice)=>/siteOrder/i.test(noticeCategory(n))?'Pedidos':/route|ifood/i.test(noticeCategory(n))?'Rotas':/stock|supply|purchase/i.test(noticeCategory(n))?'Estoque':/shift|closing/i.test(noticeCategory(n))?'Expediente':/pix|payment/i.test(noticeCategory(n))?'Pagamentos':'Sistema';

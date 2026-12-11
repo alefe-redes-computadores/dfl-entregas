@@ -41,3 +41,15 @@ assert(!bell.includes('<span data-dfl-alert-count')&&!bell.includes('<span data-
 console.log('ONE INBOX HEADER: consolidated badge, independent counts, severity and overflow PASS');
 assert(!alerts.includes('setInterval(')&&alerts.includes('nextExpiry')&&alerts.includes('dfl:native-back-request'));
 console.log('ONE INBOX: stable per-UID snapshot, isolation, retention, dedup, no false read, independent projections PASS');
+
+const {changeNotices,noticePage}=m.exports;
+const entry=notice('site-order:archived');let modified=changeNotices([entry],[entry.id],'archive');
+assert.equal(modified[0].archived,true);assert.equal(modified[0].read,false);
+modified=changeNotices(modified,[entry.id],'restore');assert.equal(modified[0].archived,false);
+modified=changeNotices(modified,[entry.id],'delete');assert.equal(modified[0].body,'');assert.equal(modified[0].href,null);
+assert.strictEqual(appendNotice(modified,notice(entry.key,999999),0),modified);
+assert.strictEqual(changeNotices(modified,[entry.id],'restore'),modified);
+assert.equal(noticePage(Array.from({length:31},(_,i)=>i),3).rows[0],30);
+assert.equal(noticePage([1],99).page,1);
+assert(store.update('c',()=>[entry]));assert(store.update('c',r=>changeNotices(r,[entry.id],'archive')));assert.equal(store.getSnapshot('c').unread,0);
+console.log('ONE INBOX archive/restore/delete identity and pagination contracts PASS');
