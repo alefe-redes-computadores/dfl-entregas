@@ -33,7 +33,7 @@ export function withOperationalReturnTo(href: string, origin: string): string {
   if (!target || !source) return href;
   const url = new URL(target, 'https://dfl.invalid');
   const from = new URL(source, 'https://dfl.invalid');
-  const keep = new Set(['id', 'date', 'customer', 'allDates', 'customerMetrics', 'status', 'payment', 'aba', 'tab', 'cliente', 'collection', 'addressId', 'create', 'returnTo']);
+  const keep = new Set(['id', 'date', 'customer', 'allDates', 'customerMetrics', 'status', 'payment', 'aba', 'tab', 'cliente', 'collection', 'addressId', 'create', 'motoboy', 'origin', 'fulfillment', 'filter', 'competencia', 'historico', 'returnTo']);
   const clean = new URLSearchParams();
   from.searchParams.forEach((value, key) => {
     if (keep.has(key) && (key !== 'returnTo' || safeInternalPath(value))) clean.set(key, value);

@@ -121,7 +121,7 @@ export default function NovaRotaPage() {
       toast.success('Rota criada e pronta para receber entregas.');
       const detailsDate = useAppStore.getState().routes.find(r=>r.id===novaRota.id)?.operational_date||todayDateKey;
       router.replace(
-        `/rotas/details?id=${novaRota.id}&date=${encodeURIComponent(detailsDate)}`,
+        safeReturnTo || `/rotas/details?id=${novaRota.id}&date=${encodeURIComponent(detailsDate)}`,
       );
     } catch (error) {
       console.error('Erro ao criar rota:', error);
