@@ -30,6 +30,8 @@ export function CustomerAutocomplete({value,onChange,onSelect,customers,deliveri
  const selectPlace=async(place:CustomerPlace)=>{if(!uid||!isSuperadminUid(uid))return;const request=++placeRequest.current;setPlaceDetails(null);setPlaceStatus('loading');try{const result=await ownerPlaceRepository(uid).details(place.id);if(request===placeRequest.current&&useAppStore.getState().user?.uid===uid){setPlaceDetails(result);setPlaceStatus('ready');}}catch{if(request===placeRequest.current)setPlaceStatus('error');}};
  const closePlaces=()=>{placeRequest.current++;setPlacesOpen(false);setPlaceDetails(null);setPlaceStatus('idle');};
  const deferredQuery=useDeferredValue(value);
+ const openSuggestions = () => setShowSuggestions(true);
+ const closeSuggestions = () => {setShowSuggestions(false);closePlaces();};
  // History is indexed once per local snapshot, not by query and never by name.
  const history=useMemo(()=>{
   const map=new Map<string,{count:number;last:number;channels:Set<DeliveryChannel>;references:Set<string>;destinations:Set<string>}>();
@@ -54,7 +56,7 @@ export function CustomerAutocomplete({value,onChange,onSelect,customers,deliveri
   return customers.filter(customer=>!customer.merged_into).map(customer=>{
    const name=normalizeCustomerName(customer.name),data=history.get(customer.id),addresses=customerAddresses(customer);
    const exact=name===nameQuery,partial=name.startsWith(nameQuery)||name.includes(nameQuery);
-   const phone=phoneQuery.length>=3&&customerPhoneMatches(customer,deferredQuery);
+   const phone=phoneQuery.length>=3&&customerPhoneMatches(customer, deferredQuery);
    const address=addressQuery.length>=4&&[...addresses.map(item=>[item.address,item.label,item.reference,item.neighborhood].filter(Boolean).join(' ')),...(data?.destinations||[])].some(item=>normalizeCustomerAddress(item).includes(addressQuery));
    const reference=nameQuery.length>=3&&[...(data?.references||[])].some(id=>id===deferredQuery.trim().toLowerCase()||id.endsWith(deferredQuery.trim().toLowerCase()));
    const blob=nameQuery.length>=3&&customerSearchBlob(customer).includes(nameQuery);
@@ -63,7 +65,7 @@ export function CustomerAutocomplete({value,onChange,onSelect,customers,deliveri
    const incompatible=Boolean(linkedCustomerId&&customer.id!==linkedCustomerId)||Boolean(strictMatch&&(!exact||!addressProof));
    const reason=reference?'Referência comercial vinculada':phone?'Contato correspondente':address?'Destino correspondente':exact?(addressProof?'Nome e destino correspondentes':'Mesmo nome · identidade a conferir'):partial?'Correspondência parcial do nome':'Dados relacionados';
    return {customer,data,score,reason,incompatible};
-  }).filter(item=>item.score>0).sort((a,b)=>Number(a.incompatible)-Number(b.incompatible)||b.score-a.score||a.customer.name.localeCompare(b.customer.name,'pt-BR')).slice(0,8);
+  }).filter(item=>item.score>0).sort((a,b)=>Number(a.incompatible)-Number(b.incompatible)||b.score-a.score||a.customer.name.localeCompare(b.customer.name,'pt-BR')).slice(0, 6);
  },[customers,history,deferredQuery,addressContext,strictMatch,linkedCustomerId]);
  useEffect(()=>{const close=(event:MouseEvent)=>{if(wrapperRef.current&&!wrapperRef.current.contains(event.target as Node))setShowSuggestions(false);};document.addEventListener('mousedown',close);return()=>document.removeEventListener('mousedown',close);},[]);
  function handleSelect(customer:Customer){
@@ -79,7 +81,7 @@ export function CustomerAutocomplete({value,onChange,onSelect,customers,deliveri
  return <div ref={wrapperRef} className="relative flex flex-col gap-2">
   <label className="text-sm font-semibold text-zinc-400">Nome do Cliente</label>
   <div className="relative"><Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500"/>
-   <input type="text" placeholder="Nome, telefone, endereço ou pedido" value={value} onChange={event=>{onChange(event.target.value);setShowSuggestions(true);}} onFocus={()=>setShowSuggestions(true)} onKeyDown={event=>{if(event.key==='Escape')setShowSuggestions(false);}} className="h-14 w-full rounded-2xl border border-zinc-800 bg-zinc-900/50 pl-11 pr-4 text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none" autoComplete="off"/>
+   <input type="text" placeholder="Nome, telefone, endereço ou pedido" value={value} onChange={event=>{onChange(event.target.value);openSuggestions();}} onFocus={openSuggestions} onKeyDown={event=>{if(event.key==='Escape')setShowSuggestions(false);}} className="h-14 w-full rounded-2xl border border-zinc-800 bg-zinc-900/50 pl-11 pr-4 text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none" autoComplete="off"/>
   </div>
   {strictMatch&&!!value.trim()&&<p role="status" className="text-[10px] text-zinc-500">iFood: vínculo exige nome e destino completos correspondentes.</p>}
   {showSuggestions&&enablePlaces&&!strictMatch&&isSuperadminUid(uid)&&!placesOpen&&<button type="button" onClick={()=>{temporalTouch();setPlaceQuery(value);setPlacesOpen(true);}} className="flex min-h-11 items-center gap-2 rounded-xl border border-sky-500/20 bg-sky-500/[.04] px-3 text-left text-xs font-bold text-sky-300"><Building2 size={17}/>Consultar condomínios, torres e unidades</button>}
@@ -93,7 +95,7 @@ export function CustomerAutocomplete({value,onChange,onSelect,customers,deliveri
     {(()=>{const current=placeDetails.destinations.flatMap(link=>{const customer=customers.find(c=>c.id===link.customer_id&&!c.merged_into);if(!customer||!currentPlaceBinding(link,customer))return [];const unit=unitLabel(placeDetails.place.units.find(u=>u.id===link.unit_id));return [{link,customer,unit}];});const term=placeSearchKey(placeQuery);const specific=current.filter(row=>!term||placeSearchKey([row.unit,row.customer.name,row.link.address_snapshot].join(' ')).includes(term));const rows=specific.length?specific:current;return <>{rows.slice(0,30).map(({link,customer,unit})=><button key={link.id} type="button" disabled={Boolean(linkedCustomerId&&linkedCustomerId!==customer.id)} onClick={()=>{if(strictMatch||linkedCustomerId&&linkedCustomerId!==customer.id)return;temporalTouch();if(onSelect)onSelect(customer,value);else onChange(customer.name);closePlaces();setShowSuggestions(false);}} className="flex min-h-14 w-full flex-col justify-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900 p-3 text-left disabled:opacity-50"><span className="text-[10px] font-bold text-sky-300">{unit}</span><strong className="text-sm text-zinc-100">{customer.name}</strong><small className="text-zinc-400">{link.address_snapshot}</small></button>)}{!rows.length&&<p className="text-xs text-zinc-500">Nenhum cliente com vínculo atual confirmado neste local.</p>}{rows.length>30&&<p className="text-xs text-zinc-500">Refine a unidade para consultar outros clientes.</p>}</>;})()}
    </>}
   </section>}
-  {showSuggestions&&(!placesOpen||strictMatch)&&deferredQuery===value&&value.trim().length>=2&&<div aria-label="Clientes encontrados" className="rounded-2xl border border-zinc-800 bg-zinc-950/60 p-2">
+  {showSuggestions&&(!placesOpen||strictMatch)&&deferredQuery === value&&value.trim().length>=2&&<div aria-label="Clientes encontrados" className="rounded-2xl border border-zinc-800 bg-zinc-950/60 p-2">
    <div className="flex items-center justify-between px-2 pb-2 text-[10px] font-bold text-zinc-500"><span>Clientes encontrados</span><span>{suggestions.length} resultados</span></div>
    <div className="max-h-[min(54dvh,420px)] space-y-1.5 overflow-y-auto overscroll-contain">
    {suggestions.map(({customer,data,reason,incompatible})=>{
@@ -113,7 +115,7 @@ export function CustomerAutocomplete({value,onChange,onSelect,customers,deliveri
    })}
    {!suggestions.length&&<p className="px-2 py-2 text-xs text-zinc-500">Nenhum cadastro correspondente.</p>}
    </div>
-   {!linkedCustomerId&&<button type="button" onClick={()=>setShowSuggestions(false)} className="mt-2 flex min-h-11 w-full items-center gap-2 rounded-xl border border-zinc-700 px-3 text-xs font-bold text-violet-300"><UserPlus size={16}/>Continuar com um novo cliente</button>}
+   {!linkedCustomerId&&<button type="button" onClick={closeSuggestions} className="mt-2 flex min-h-11 w-full items-center gap-2 rounded-xl border border-zinc-700 px-3 text-xs font-bold text-violet-300"><UserPlus size={16}/>Continuar com um novo cliente</button>}
   </div>}
  </div>;
 }

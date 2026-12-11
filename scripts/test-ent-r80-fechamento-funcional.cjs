@@ -50,7 +50,7 @@ ok(autocomplete.includes('if(onSelect)onSelect(customer,typedQuery)')&&autocompl
 for(const path of [targets[2],targets[3]]){
  const src=read(path);
  const label=path.includes('nova')?'Nova':'Editar';
- ok(src.includes('CustomerDestinationSheet customer={pendingContactCustomer} addressRequired={fulfillmentMode!==\'pickup\'}'),label+' distingue entrega e retirada');
+ ok(src.includes('CustomerDestinationSheet customer={pendingContactCustomer} addressRequired={fulfillmentMode===\'delivery\'}'),label+' distingue entrega e retirada');
  ok(src.includes('if(!applyCustomerSelection(pendingContactCustomer,phone,address))return;'),label+' seletor nao fecha ao rejeitar identidade iFood');
  ok(src.includes("toast.success('Cliente carregado.');\n    return true;"),label+' confirma selecao valida');
  ok(src.includes("toast.warning('Cliente diferente do pedido iFood.")&&src.includes('return false;'),label+' impede contato iFood incompatível');
