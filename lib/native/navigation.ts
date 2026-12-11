@@ -45,7 +45,7 @@ export function withOperationalReturnTo(href: string, origin: string): string {
   return url.pathname + url.search;
 }
 
-export function rememberOperationalDeparture(href:string,query?:string):void {
+export function rememberOperationalDeparture(href:string,query?:string,owner?:string):void {
  if(typeof window==='undefined')return;
  const origin=window.location.pathname+window.location.search;
  const destination=withOperationalReturnTo(href,origin);
@@ -53,14 +53,14 @@ export function rememberOperationalDeparture(href:string,query?:string):void {
  if(!context)return;
  try{
   window.sessionStorage.setItem('dfl:r85:departure-scroll:'+context,String(Math.round(window.scrollY)));
-  if(query!==undefined)window.sessionStorage.setItem('dfl:context:search:'+context,query.slice(0,110));
+  if(query!==undefined&&owner)window.sessionStorage.setItem('dfl:context:search:'+encodeURIComponent(owner)+':'+context,query.slice(0,110));
  }catch{/* optional storage */}
 }
 /** Search stays in the current device session, never in nested returnTo URLs. */
-export function consumeOperationalSearch(origin:string):string|null{
+export function consumeOperationalSearch(origin:string,owner?:string):string|null{
  if(typeof window==='undefined')return null;
- const safe=safeInternalPath(origin);if(!safe)return null;
- try{const key='dfl:context:search:'+safe;const value=window.sessionStorage.getItem(key);window.sessionStorage.removeItem(key);return value;}catch{return null;}
+ const safe=safeInternalPath(origin);if(!safe||!owner)return null;
+ try{const key='dfl:context:search:'+encodeURIComponent(owner)+':'+safe;const value=window.sessionStorage.getItem(key);window.sessionStorage.removeItem(key);return value;}catch{return null;}
 }
 export function withCurrentOperationalReturnTo(href: string, captureScroll=false): string {
   if(typeof window==='undefined')return href;

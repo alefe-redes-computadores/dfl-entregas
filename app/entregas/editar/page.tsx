@@ -44,7 +44,7 @@ import { geocodeAddress } from '@/lib/store-geocoding';
 import { getFulfillmentMode } from '@/lib/delivery-mode';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { dateKey, deliveryDate, routeDate } from '@/lib/operational-time';
-import { paymentStateForInput } from '@/lib/delivery-finance';
+import { paymentStateForInput, platformPaymentRecord } from '@/lib/delivery-finance';
 import { reviewDeliveryPaymentSplit, toPaymentCents, type DeliveryPaymentPart } from '@/lib/delivery-payment-split';
 import { deliveryStopKey } from '@/lib/route-stops';
 import { Capacitor } from '@capacitor/core';
@@ -90,6 +90,7 @@ function AccountDeliveryDetailsForm() {
   const marketplacePreview = useMemo(() => parseMarketplaceText(origin, deferredMarketplaceText), [origin, deferredMarketplaceText]);
     const [fulfillmentMode, setFulfillmentMode] = useState<FulfillmentMode>('delivery');
 const [routeId, setRouteId] = useState('');
+  const platformManaged=fulfillmentMode==='external_delivery';
   const [isRouteDropdownOpen, setIsRouteDropdownOpen] = useState(false);
   const [orderId, setOrderId] = useState('');
   const [ifoodId, setIfoodId] = useState('');
@@ -576,10 +577,11 @@ const [routeId, setRouteId] = useState('');
 
       let method = delivery.payment_method as string;
       if (method && method.includes('cartao')) method = 'cartao';
-      setPaymentMethod(method as any);
+      const external=getFulfillmentMode(delivery)==='external_delivery';
+      setPaymentMethod(external?null:method as Delivery['payment_method']);
 
-      setIsPaid(delivery.is_paid);
-      const savedParts = delivery.payment_splits || [];
+      setIsPaid(external?false:delivery.is_paid);
+      const savedParts = external?[]:delivery.payment_splits || [];
       const cashPart = savedParts.find(part => part.method === 'dinheiro');
       const otherPart = savedParts.find(part => part.method !== 'dinheiro');
       // A UI suporta duas parcelas com dinheiro; outras combinacoes sao preservadas
@@ -691,10 +693,13 @@ const [routeId, setRouteId] = useState('');
     const requiredIssue = firstRequiredDeliveryIssue({ fulfillmentMode, routeId, address: streetAddress, value });
     if (requiredIssue) { showFormIssue(requiredIssue.field, requiredIssue.message); return; }
     setFormIssue(null);
-    if (currentDelivery?.payment_splits?.length && !splitEnabled) {
+    const originalPlatform=currentDelivery?.fulfillment_mode==='external_delivery';
+    if(currentDelivery&&originalPlatform!==platformManaged&&(currentDelivery.is_paid||currentDelivery.payment_state==='paid'||currentDelivery.payment_splits?.length||Number(currentDelivery.change_for)>0||currentDelivery.site_payment_confirmed_at||currentDelivery.manual_pix_confirmed_at)){toast.error('A modalidade possui registro financeiro anterior. Confira a conciliação antes de alterar a responsabilidade.');return;}
+    if(!platformManaged&&!paymentMethod&&!splitEnabled){toast.error('Escolha a forma de pagamento sob responsabilidade DFL.');return;}
+    if (!platformManaged && currentDelivery?.payment_splits?.length && !splitEnabled) {
       toast.error('Pagamento dividido registrado: mantenha as parcelas habilitadas para editar.'); return;
     }
-    if (splitEnabled) {
+    if (splitEnabled && !platformManaged) {
       if (isPaid || currentDelivery?.is_paid || currentDelivery?.completed) {
         toast.error('Pagamento dividido quitado ou entrega concluida: edicao financeira bloqueada.'); return;
       }
@@ -847,14 +852,17 @@ const [routeId, setRouteId] = useState('');
         value: cleanValue,
         customer_charge: Math.max(0, customerCharge),
         ifood_subsidy: subsidy > 0 ? subsidy : undefined,
-        is_paid: isPaid,
-        ...(currentDelivery?.payment_method==='pix'&&currentDelivery.is_paid!==true&&paymentMethod==='pix'&&isPaid&&!splitEnabled?{pix_confirmation_notify_requested:pixExplicit&&(siteOwned||manualNoticeSelected)}:{}),
-        is_urgent: isUrgent,
+        is_urgent: fulfillmentMode==='delivery'&&isUrgent,
         exclude_from_reports: excludeFromReports,
-        payment_method: splitEnabled ? 'dinheiro' : paymentMethod,
-        payment_state: paymentStateForInput(paymentMethod, isPaid),
-        ...(splitEnabled ? { payment_splits: splitParts() } : { payment_splits: undefined }),
-        change_for: splitEnabled ? undefined : cleanChangeFor,
+        // Editing a legacy external order must not rewrite its historical payment evidence.
+        ...(platformManaged?(originalPlatform?{}:platformPaymentRecord()):{
+          is_paid:isPaid,
+          ...(currentDelivery?.payment_method==='pix'&&currentDelivery.is_paid!==true&&paymentMethod==='pix'&&isPaid&&!splitEnabled?{pix_confirmation_notify_requested:pixExplicit&&(siteOwned||manualNoticeSelected)}:{}),
+          payment_method:splitEnabled?'dinheiro' as const:paymentMethod,
+          payment_state:splitEnabled?'collect_on_delivery' as const:paymentStateForInput(paymentMethod,isPaid),
+          ...(splitEnabled?{payment_splits:splitParts()}:{payment_splits:undefined}),
+          change_for:splitEnabled?undefined:paymentMethod==='dinheiro'&&!isPaid?cleanChangeFor:undefined,
+        }),
         address_string: customerAddress,
         maps_link: fulfillmentMode === 'pickup' ? '' : (mapsLink.trim() || resolvedMapsLink),
         ...(siteOwned?{}:{phone:rawPhone||''}),
@@ -1449,6 +1457,7 @@ const [routeId, setRouteId] = useState('');
             </div>
           )}
 
+          {platformManaged?<div className="rounded-2xl border border-sky-500/20 bg-sky-500/[.05] p-3"><p className="text-xs font-black text-sky-200">Recebimento pela plataforma</p><p className="mt-1 text-[11px] leading-relaxed text-zinc-400">O pagamento é administrado pela plataforma. Não há cobrança ou troco sob responsabilidade do motoboy DFL.</p></div>:<>
           <div className={`flex flex-col gap-2 transition-all duration-300 ${isPaid || splitEnabled ? 'opacity-40 grayscale pointer-events-none' : ''}`}>
             <label className="text-xs font-semibold text-zinc-400">Forma de Pagamento</label>
             <div className="grid grid-cols-3 gap-2">
@@ -1529,6 +1538,7 @@ const [routeId, setRouteId] = useState('');
             </div>
           )}
 
+          </>}
            {origin === 'loja' && <label className="flex flex-col gap-1.5"><span className="text-xs font-semibold text-zinc-400">O que é o pedido? (opcional)</span><input type="text" maxLength={180} value={manualOrderItems} onChange={e=>setManualOrderItems(e.target.value)} placeholder="Ex.: 2 Armaria e 1 Fanta 1 L" className="h-12 rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 text-sm text-zinc-100 outline-none focus:border-emerald-500"/></label>}
           <div className="flex flex-col gap-1.5">
             <label className="text-xs font-semibold text-zinc-400">Observação / Portão / Complemento</label>

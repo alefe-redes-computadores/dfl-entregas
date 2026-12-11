@@ -136,7 +136,8 @@ export default function DeliveriesPage() {
   const [calendarMonth, setCalendarMonth] = useState(() => operationalDateFromKey(initialDateKey));
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [query, setQuery] = useState(() => searchParams.get('q')?.slice(0, 110) || '');
-  useEffect(()=>{const restored=consumeOperationalSearch(window.location.pathname+window.location.search);if(restored!==null)setQuery(restored);},[]);
+  const contextOwner=useAppStore(s=>s.user?.uid);
+  useEffect(()=>{if(!contextOwner)return;const restored=consumeOperationalSearch(window.location.pathname+window.location.search,contextOwner);if(restored!==null)setQuery(restored);},[contextOwner]);
   const status=filterValue(STATUS_FILTERS,searchParams.get('status'));
   const paymentPending=searchParams.get('payment')==='pending';
   const origin=filterValue(ORIGIN_FILTERS,searchParams.get('origin'));
@@ -516,7 +517,7 @@ export default function DeliveriesPage() {
             <Link
               key={delivery.id}
               href={withOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(delivery.id)}&date=${encodeURIComponent(selectedDate)}`, `/entregas?${searchParams.toString()}`)}
-              onClick={()=>rememberOperationalDeparture(`/entregas/details?id=${encodeURIComponent(delivery.id)}&date=${encodeURIComponent(selectedDate)}`,query)}
+              onClick={()=>rememberOperationalDeparture(`/entregas/details?id=${encodeURIComponent(delivery.id)}&date=${encodeURIComponent(selectedDate)}`,query,contextOwner)}
               className={`w-full rounded-[18px] border px-3 py-2.5 text-left transition-colors hover:border-zinc-700 active:bg-zinc-800/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 ${
                 isCancelledSiteDelivery(delivery)
                   ? 'border-zinc-700/50 bg-zinc-900/25 opacity-70'

@@ -3,7 +3,8 @@ export type PaymentMethod = 'dinheiro' | 'pix' | 'cartao_credito' | 'cartao_debi
 export type DeliveryPaymentState =
   | 'paid'
   | 'collect_on_delivery'
-  | 'pending';
+  | 'pending'
+  | 'platform_managed';
 export type RouteStatus = 'aberta' | 'fechada';
 export type OrderOrigin = 'ifood' | 'food99' | 'keeta' | 'loja';
 export type IntegrationSourceSystem = 'dfl_site' | 'dfl_entregas';
@@ -483,7 +484,8 @@ export interface Delivery {
   customer_id: string;
   value: number;
   is_paid: boolean;
-  payment_method: PaymentMethod;
+  /** Null means no DFL collection method applies; legacy records remain unchanged. */
+  payment_method: PaymentMethod | null;
   /** Partes de pagamento validadas em centavos. Ausente nos pedidos legados. */
   payment_splits?: import('@/lib/delivery-payment-split').DeliveryPaymentPart[];
   /**

@@ -11,14 +11,20 @@ import type { Delivery, DeliveryPaymentState, PaymentMethod } from '@/types';
  * Registros históricos não possuem customer_charge; nesses casos,
  * value continua sendo o fallback compatível.
  */
+export const isPlatformManagedPayment = (input: Pick<Delivery,'fulfillment_mode'>): boolean => input.fulfillment_mode === 'external_delivery';
+export const platformPaymentRecord = () => ({payment_method:null,payment_state:'platform_managed' as const,is_paid:false});
+export const hasDirectPaymentPending = (input: Pick<Delivery,'fulfillment_mode'|'is_paid'|'payment_method'|'payment_state'>):boolean => {
+ const state=deriveDeliveryPaymentState(input);return state==='pending'||state==='collect_on_delivery';
+};
 export const deriveDeliveryPaymentState = (
-  input: Pick<Delivery, 'is_paid' | 'payment_method' | 'payment_state'>,
+  input: Pick<Delivery, 'is_paid' | 'payment_method' | 'payment_state' | 'fulfillment_mode'>,
 ): DeliveryPaymentState => {
   // O campo booleano também é gravado por fluxos e importadores legados.
   // Uma atualização parcial pode deixar payment_state antigo após a quitação.
   // Nunca solicitar uma segunda cobrança quando a baixa is_paid já foi registrada.
+  if (isPlatformManagedPayment(input)) return 'platform_managed';
   if (input.is_paid === true) return 'paid';
-  if (input.payment_state) return input.payment_state;
+  if (input.payment_state && input.payment_state !== 'platform_managed') return input.payment_state;
 
   // Dinheiro/cartão são cobrados fisicamente na entrega.
   if (
@@ -35,9 +41,10 @@ export const deriveDeliveryPaymentState = (
 };
 
 export const paymentStateForInput = (
-  paymentMethod: PaymentMethod,
+  paymentMethod: PaymentMethod | null,
   isPaid: boolean,
 ): DeliveryPaymentState => {
+  if (!paymentMethod) throw Error('Informe a forma de pagamento sob responsabilidade DFL.');
   if (isPaid) return 'paid';
   if (
     paymentMethod === 'dinheiro' ||
@@ -52,6 +59,7 @@ export const paymentStateForInput = (
 
 export const deliveryPaymentStateLabel = (delivery: Delivery) => {
   const state = deriveDeliveryPaymentState(delivery);
+  if (state === 'platform_managed') return 'Recebimento pela plataforma';
   if (state === 'paid') return 'Pago';
   if (delivery.completed) return 'Entregue · recebimento não confirmado';
   if (state === 'pending') return delivery.payment_method === 'pix' ? 'Pix pendente' : 'Pagamento pendente';

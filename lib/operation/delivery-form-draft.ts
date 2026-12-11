@@ -70,7 +70,7 @@ export function validateDeliveryFormFields(variant:'new'|'edit',v:unknown):boole
  const booleans=['isPaid','splitEnabled','hasIfoodSubsidy','isUrgent','excludeFromReports'];
  if(!strings.every(k=>str(v[k]))||!booleans.every(k=>bool(v[k]))||
    !inValues(v.origin,['ifood','food99','keeta','loja'])||!(v.manualCommercialChannel===null||v.manualCommercialChannel==='whatsapp')||
-   !inValues(v.fulfillmentMode,['delivery','external_delivery','pickup','counter'])||!inValues(v.paymentMethod,payments)||
+   !inValues(v.fulfillmentMode,['delivery','external_delivery','pickup','counter'])||!(inValues(v.paymentMethod,payments)||(variant==='edit'&&v.paymentMethod===null))||
    !inValues(v.splitOtherMethod,variant==='new'?['pix','cartao']:['pix','cartao','cartao_credito','cartao_debito'])||
    !(v.temporaryCustomerId===null||str(v.temporaryCustomerId))||!beverageLinks(v.beverageLinks))return false;
  if(variant==='edit')return bool(v.notifyWhatsapp)&&bool(v.moveWholeStop);

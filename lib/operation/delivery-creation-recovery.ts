@@ -28,7 +28,7 @@ function validateOrder(value:unknown):value is Delivery{
  if(!value||typeof value!=='object'||Array.isArray(value))return false;
  const d=value as Delivery;
  if(!idOk(d.id)||!revisionOk(d.manual_contact_revision)||!isDate(d.created_at)||d.createdAt!==d.created_at||d.updated_at!==d.created_at||
-    d.source_system!==undefined||!originOk(d.origin)||!modeOk(d.fulfillment_mode)||!paymentOk(d.payment_method)||
+    d.source_system!==undefined||!originOk(d.origin)||!modeOk(d.fulfillment_mode)||!(paymentOk(d.payment_method)||(d.fulfillment_mode==='external_delivery'&&d.payment_method===null&&d.payment_state==='platform_managed'&&d.is_paid===false&&!d.payment_splits?.length&&!d.change_for))||
     typeof d.value!=='number'||!Number.isFinite(d.value)||d.value<0||typeof d.is_paid!=='boolean'||
     typeof d.customer_id!=='string'||typeof d.route_id!=='string'||typeof d.address_string!=='string'||typeof d.maps_link!=='string'||
     typeof d.notify_whatsapp!=='boolean'||typeof d.manual_messaging_opt_in_v1!=='boolean')return false;
