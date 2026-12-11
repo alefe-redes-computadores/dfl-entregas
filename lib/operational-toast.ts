@@ -25,11 +25,11 @@ function present(kind:string,method:typeof sonnerToast.success,message:ToastMess
  clearTerminalTimer(id);
  if(kind==='loading')return method(message,{...data,id});
  const actionable=Boolean(data?.action||data?.cancel);
- const defaultMs=kind==='success'?2200:kind==='info'||kind==='message'?2800:kind==='warning'?4200:5500;
+ const defaultMs=kind==='success'?2200:kind==='info'||kind==='message'?2800:kind==='warning'?4200:5000;
  const requested=typeof data?.duration==='number'&&Number.isFinite(data.duration)?data.duration:defaultMs;
- // Explicit critical persistence is allowed; normal success/info is always bounded.
- const persistent=data?.duration===Infinity&&(kind==='error'||kind==='warning');
- const duration=persistent?Infinity:Math.min(actionable?12000:kind==='success'||kind==='info'||kind==='message'?4000:8000,Math.max(actionable?6500:defaultMs,requested));
+ // Every terminal acknowledgement is bounded, even if a caller passes Infinity.
+ // Preserve explicit short confirmations (copy / pin) and a usable action window.
+ const duration=Math.min(actionable?12000:kind==='success'||kind==='info'||kind==='message'?4000:8000,Math.max(actionable?6500:1800,requested));
  const result=method(message,{...data,id,duration,
   onDismiss:(item)=>{clearTerminalTimer(id);data?.onDismiss?.(item);},
   onAutoClose:(item)=>{clearTerminalTimer(id);data?.onAutoClose?.(item);}
@@ -83,13 +83,13 @@ export function confirmRouteStopFeedback(routeId: string, stopId: string, action
     : action === 'pin' ? (count === 1 ? 'Parada fixada.' : count + ' paradas fixadas.')
     : (count === 1 ? 'Parada desfixada.' : count + ' paradas desfixadas.');
   if (!previous || previous.action !== action) pulse(NotificationType.Success);
-  present('success',sonnerToast.success,message,{id:'dfl-stop-feedback:'+routeId,duration:1800});
+  present('success',sonnerToast.success,message,{id:'dfl-stop-feedback:'+routeId,duration: 1800});
 }
 
 /** Cada cópia confirmada é uma ação distinta. O toast é reaproveitado, mas o feedback tátil não é suprimido por texto repetido. */
 export function confirmClipboardFeedback(message: string) {
   pulse(NotificationType.Success);
-  present('success',sonnerToast.success,message,{id:'dfl-clipboard-feedback',duration:1800});
+  present('success',sonnerToast.success,message,{id:'dfl-clipboard-feedback',duration: 1800});
 }
 
 /** Ephemeral details only: never persist error objects, payloads or customer data. */

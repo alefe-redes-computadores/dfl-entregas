@@ -54,7 +54,9 @@ assert.throws(()=>feedback.batchCompletionFeedback(2,3));
 assert(!feedback.operationalErrorExplanation({code:'unavailable',message:'SECRET'}).includes('SECRET'));
 assert(!feedback.operationalErrorExplanation(new Error('SECRET')).includes('SECRET'));
 feedback.feedbackWithDetails('error','Sem confirmação',{owner:'fixture',title:'Sem confirmação',summary:'Confira o registro.',rows:[{label:'Pedido 1',detail:'Não confirmado.'}]},{id:'batch'});
-assert.equal(events.at(-1).opts.id,'batch');assert.equal(events.at(-1).opts.action.label,'Detalhes');assert.equal(events.at(-1).opts.description,undefined);
+assert.equal(events.at(-1).opts.id,'batch');assert.equal(events.at(-1).opts.action.label,'Detalhes');assert.equal(events.at(-1).opts.description,undefined);assert.equal(events.at(-1).opts.duration,6500);
+feedback.toast.warning('Attention',{duration:Infinity});assert.equal(events.at(-1).opts.duration,4200);
+feedback.toast.info('Information',{duration:Infinity});assert.equal(events.at(-1).opts.duration,2800);
 
 const editRev=load('lib/operation/edit-draft-revision.ts');
 const draft=editRev.captureEditDraft('a',{id:'delivery-a',updated_at:'r1'});
