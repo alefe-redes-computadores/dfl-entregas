@@ -373,3 +373,13 @@ const recordedRows=load('lib/operation/recorded-settlement.ts').recordedSettleme
 assert(recordedRows.some(row=>row.label==='Serviços na regra registrada'&&row.value==='15'));
 assert(recordedRows.some(row=>row.label===fixedCollection.description&&row.value.includes('sem acréscimo separado')));
 assert.equal(driverSettlementContext([frozenQuotaReceipt],[],'driver',day).additions,0);
+
+// Independent regression boundary: no collection must preserve historical daily fee;
+// two distinct posted services cross the configured threshold exactly once.
+const quotaRoutes=Array.from({length:15},(_,i)=>({id:'q-route-'+i,name:'Rota '+i,motoboy_id:fixedCollector.id,motoboy_name:fixedCollector.name,status:'fechada',operational_date:day}));
+const quotaOrders=quotaRoutes.map((route,i)=>({id:'q-order-'+i,route_id:route.id,name:'Cliente '+i,address_string:'Rua '+i,completed:true,origin:'loja',fulfillment_mode:'delivery',value:30,is_paid:true}));
+const qBase=fixedQuota.getMotoboyDayData(fixedCollector,day,quotaRoutes,quotaOrders,[]);
+assert.equal(qBase.remunerableCount,15);assert.equal(qBase.fee.amount,100);assert.equal(qBase.totalAdditions,0);
+const qTwo=fixedQuota.getMotoboyDayData(fixedCollector,day,quotaRoutes,quotaOrders,[fixedCollection,{...fixedCollection,id:'purchase-freight-collection-b',stock_supply_id:'collection-b'}]);
+assert.equal(qTwo.orderCount,15);assert.equal(qTwo.physicalDeliveryCount,15);assert.equal(qTwo.remunerableCount,17);assert.equal(qTwo.liquidFee,114);assert.equal(qTwo.totalAdditions,0);
+assert.equal(qTwo.cashInHand,qBase.cashInHand,'collection does not synthesize customer cash');

@@ -622,8 +622,9 @@ html[data-dfl-platform="android"] [data-sonner-toaster].dfl-toaster[data-y-posit
 .dfl-toast[data-sonner-toast] [data-cancel]{order:3;color:#d4d4d8!important;}
 .dfl-toast[data-sonner-toast] [data-close-button]{
   order:4;position:static!important;inset:auto!important;transform:none!important;
-  flex:0 0 44px;align-self:center;display:grid!important;place-items:center!important;
-  width:44px!important;height:44px!important;margin:0!important;
+  flex:0 0 46px;align-self:center;display:grid!important;place-items:center!important;
+  box-sizing:border-box!important;width:46px!important;min-width:46px!important;max-width:46px!important;
+  height:46px!important;min-height:46px!important;max-height:46px!important;margin:0!important;
   border:0!important;background:transparent!important;color:#a1a1aa!important;
 }
 .dfl-toast[data-sonner-toast] [data-close-button] svg{display:block;width:17px!important;height:17px!important;margin:0!important;}

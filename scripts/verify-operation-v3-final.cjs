@@ -22,7 +22,7 @@ const checks=[
  ['nova entrega recupera rota ativa',files.nova.includes('readActiveOperationalRouteId()')],
  ['seleção manual persiste rota com proteção',files.nova.includes('rememberActiveOperationalRouteId(r.id)')],
  ['acerto agrupa paradas dentro de cada rota',files.analytics.includes('dayRoutes.flatMap(route=>')&&files.analytics.includes('groupDeliveriesByStop(completedByRoute.get(route.id)||[])')&&files.analytics.includes('completedByRoute.get(delivery.route_id)')],
- ['taxa usa parada física',files.analytics.includes('calculateMotoboyFee(motoboy.payment_rule,physicalDeliveryCount)')],
+ ['taxa usa parada física e coleta confirmada na franquia sem duplicar adicional',files.analytics.includes('calculateMotoboyFee(motoboy.payment_rule,remunerableCount)')&&files.analytics.includes('const remunerableCount=physicalDeliveryCount+includedCollectionIds.length')&&files.analytics.includes('fixedQuotaCollectionIds(motoboy,vales)')&&files.analytics.includes("item.direction==='addition'&&!includedCollectionSet.has(item.id)")],
  ['acerto carrega saldo anterior',files.acerto.includes('priorSettlement')],
  ['saldo anterior entra na matemática',files.analytics.includes('Math.round(retainedCash*100)+Math.round(priorStoreCredit*100)+Math.round(excessDeductions*100)-Math.round(liquidFee*100)-Math.round(priorMotoboyCredit*100)')],
  ['WhatsApp explicita mesma parada',files.whatsapp.includes('pedidos / mesma parada')],

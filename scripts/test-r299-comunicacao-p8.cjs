@@ -36,7 +36,7 @@ ok(!/fetch\(|onSnapshot\(|getDocs\(|runTransaction\(/.test(hub),'hub não cria b
 const settlement=read('app/motoboys/acerto/page.tsx');
 ok(settlement.includes('image(shareFormat)')&&settlement.includes('Imagem resumida')&&settlement.includes('Imagem detalhada'),'dois botões reais');
 ok(settlement.includes('settlementImagePolicy(mode)')&&settlement.includes('exportPolicy.summaryCanvasHeight'),'política integrada à imagem');
-ok(settlement.includes('settlementVisualLines(displayAdjustments)')&&settlement.includes('settlementOperationalStopsByRoute(settlementRouteRows,data.completedStops)')&&settlement.includes('stops.flatMap'),'detalhado com ajustes e pedidos por parada');
+ok(settlement.includes('settlementVisualLines(payableAdjustments)')&&settlement.includes('const payableAdjustments=displayAdjustments.filter(item=>!includedCollectionIds.has(item.id))')&&settlement.includes('collectionLabel(item)')&&settlement.includes('settlementOperationalStopsByRoute(settlementRouteRows,data.completedStops)')&&settlement.includes('stops.flatMap'),'detalhado com ajustes e pedidos por parada');
 ok(settlement.includes('deliveryCustomerCharge(delivery)')&&settlement.includes('payment_method'),'valores individuais usam origem financeira existente');
 ok(settlement.includes('visibleImageRows=settlementImageRows.slice(0,72)')&&settlement.includes('imageExtraRows'),'limite legado de memória respeitado');
 ok(settlement.includes('const caption=summary()')&&settlement.includes('files:savedUris')&&settlement.includes('text:caption')&&settlement.includes('writeText(caption)')&&!settlement.includes('summaryCompact')&&settlement.includes('navigator.clipboard.writeText(summary())'),'legado: texto curto e cópia integral preservados');

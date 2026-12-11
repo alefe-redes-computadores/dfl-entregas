@@ -1277,11 +1277,12 @@ try{
     const short=modalPage.locator('[data-sonner-toast]').filter({hasText:'Salvo.'});
     await short.waitFor();
     await modalPage.waitForFunction(()=>Array.from(document.querySelectorAll('[data-sonner-toast]')).some(e=>e.textContent.includes('Salvo.')&&Number(getComputedStyle(e).opacity)>0.95));
+    await short.evaluate(async e=>{await Promise.allSettled(e.getAnimations().map(a=>a.finished));});
     const shortGeometry=await short.evaluate(e=>{const rect=n=>{const r=n.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};};return {toast:rect(e),close:rect(e.querySelector('[data-close-button]'))};});
     const bounds=shortGeometry.toast,closeBounds=shortGeometry.close;
     assert(bounds.width<Math.min(width-24,420)&&Math.abs(bounds.height-60)<1,'uniform compact envelope');
     assert(Math.abs((closeBounds.y+closeBounds.height/2)-(bounds.y+bounds.height/2))<2,'close centered vertically inside compact toast');
-    assert(closeBounds.x>=bounds.x&&closeBounds.x+closeBounds.width<=bounds.x+bounds.width+1&&closeBounds.width>=44&&closeBounds.height>=44,'close contained with accessible target');
+    assert(closeBounds.x>=bounds.x&&closeBounds.x+closeBounds.width<=bounds.x+bounds.width+1&&closeBounds.width>=44&&closeBounds.height>=44,'close contained with accessible target: '+JSON.stringify(shortGeometry));
     await modalPage.screenshot({path:path.join(artifacts,'gold-feedback-short-'+width+'.png')});
     await short.hover();
     await short.waitFor({state:'hidden',timeout:6000});
@@ -1291,6 +1292,7 @@ try{
     assert.equal(await terminal.getByText('Salvando teste…',{exact:true}).count(),0);
     const detailAction=terminal.getByRole('button',{name:'Detalhes',exact:true});
     await modalPage.waitForFunction(()=>Array.from(document.querySelectorAll('[data-sonner-toast]')).some(e=>e.textContent.includes('1 confirmada · 1 sem confirmação')&&Number(getComputedStyle(e).opacity)>0.95));
+    await terminal.evaluate(async e=>{await Promise.allSettled(e.getAnimations().map(a=>a.finished));});
     const detailGeometry=await terminal.evaluate(e=>{const rect=n=>{const r=n.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};};return {toast:rect(e),action:rect(e.querySelector('[data-button][data-action]')||e.querySelector('[data-button]')),content:rect(e.querySelector('[data-content]')),close:rect(e.querySelector('[data-close-button]'))};});
     const {toast:terminalBounds,action:actionBounds,content:textBounds,close:terminalClose}=detailGeometry;
     const cy=r=>r.y+r.height/2;
