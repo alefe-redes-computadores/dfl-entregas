@@ -221,6 +221,10 @@ export interface OperationalExpense {
   settlement_cash_balance?: number;
   settlement_adjustments?: MotoboySettlementAdjustment[];
   settlement_delivery_count?: number;
+  /** Snapshot of Rota 0 services counted by fixed contract, without extra freight addition. */
+  settlement_included_collection_ids?: string[];
+  settlement_remunerable_count?: number;
+  settlement_driver_rule?: {type?:MotoboyType; payment_rule?:MotoboyPaymentRule};
   settlement_route_count?: number;
   /** Valor líquido das vendas em dinheiro que pertence à loja. */
   settlement_cash_collected?: number;

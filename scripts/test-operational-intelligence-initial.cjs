@@ -349,3 +349,27 @@ assert.equal(driverSettlementContext([{...receiptFixture,settlement_adjustments:
 assert.equal(driverSettlementContext([{...receiptFixture,settlement_carry_forward:false,settlement_balance_disposition:'settled',settlement_cash_conference_confirmed:false}],[],'driver',day).state,'recorded');
 assert.equal(driverSettlementContext([{...receiptFixture,settlement_carry_forward:false,settlement_balance_disposition:'settled'}],[],'driver',day).state,'declared_settled');
 console.log('CTX02 recorded settlement authority: exact identity, conflict, advances, legacy gaps and disposition PASS');
+
+const fixedQuota=load('lib/motoboy-analytics.ts');
+const fixedCollector={id:'fixed-collector',name:'Fixo sintético',type:'fixo',active:true,payment_rule:{type:'fixed_plus_variable',fixed_amount:100,threshold:15,extra_fee:7}};
+const fixedCollection={id:'purchase-freight-collection-a',stock_supply_id:'collection-a',kind:'extra_service',direction:'addition',description:'Coleta Rota 0 · fornecedor sintético',amount:7};
+for(const [visits,expected] of [[0,100],[13,100],[14,100],[15,107],[16,114]]){
+ const ids=Array.from({length:visits},(_,i)=>({id:'route-'+i,name:'Rota '+i,motoboy_id:fixedCollector.id,motoboy_name:fixedCollector.name,status:'fechada',operational_date:day}));
+ const orders=ids.map((route,i)=>({id:'order-'+i,route_id:route.id,name:'Cliente '+i,address_string:'Rua '+i,completed:true,origin:'loja',fulfillment_mode:'delivery',value:30,is_paid:true}));
+ const result=fixedQuota.getMotoboyDayData(fixedCollector,day,ids,orders,[fixedCollection]);
+ assert.equal(result.physicalDeliveryCount,visits);assert.equal(result.orderCount,visits);assert.equal(result.remunerableCount,visits+1);assert.equal(result.fee.amount,expected);assert.equal(result.totalAdditions,0);assert.equal(result.liquidFee,expected);
+}
+assert.deepEqual(fixedQuota.fixedQuotaCollectionIds(fixedCollector,[fixedCollection,fixedCollection]),[fixedCollection.id]);
+assert.deepEqual(fixedQuota.fixedQuotaCollectionIds(fixedCollector,[{...fixedCollection,id:'noncanonical'}]),[]);
+assert.deepEqual(fixedQuota.fixedQuotaCollectionIds({...fixedCollector,type:'avulso'},[fixedCollection]),[]);
+assert.equal(fixedQuota.getMotoboyDayData({...fixedCollector,type:'avulso'},day,[],[],[fixedCollection]).liquidFee,7);
+assert.equal(fixedQuota.getMotoboyDayData(fixedCollector,day,[],[],[fixedCollection,{id:'tip',kind:'tip',direction:'addition',description:'Gorjeta',amount:5}]).liquidFee,105);
+console.log('Rota 0 quota: confirmed collections count once, no duplicate addition; avulso preserved');
+
+const currentQuota=driverSettlementContext([], [{...fixedCollection,motoboy_id:fixedCollector.id,operational_date:day,status:'pending'}],fixedCollector.id,day,fixedCollector);
+assert.equal(currentQuota.additions,0,'Home does not show quota collection as addition');
+const frozenQuotaReceipt={...receiptFixture,settlement_included_collection_ids:[fixedCollection.id],settlement_remunerable_count:15,settlement_delivery_count:14,settlement_adjustments:[fixedCollection],settlement_gross_amount:100,settlement_net_payable:100};
+const recordedRows=load('lib/operation/recorded-settlement.ts').recordedSettlementRows(frozenQuotaReceipt,true);
+assert(recordedRows.some(row=>row.label==='Serviços na regra registrada'&&row.value==='15'));
+assert(recordedRows.some(row=>row.label===fixedCollection.description&&row.value.includes('sem acréscimo separado')));
+assert.equal(driverSettlementContext([frozenQuotaReceipt],[],'driver',day).additions,0);

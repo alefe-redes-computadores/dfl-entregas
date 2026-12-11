@@ -48,7 +48,7 @@ import {
   routeOperationalDateKey,
   routeStartedAt,
 } from '@/lib/operational-time';
-import { isClosedSettlement, settlementDocumentId, assertCompleteSettlementAdjustments, samePendingAdjustmentIntent, assertExplicitSettlementDisposition } from '@/lib/motoboy-settlement-authority';
+import { isClosedSettlement, settlementDocumentId, assertCompleteSettlementAdjustments, samePendingAdjustmentIntent, assertExplicitSettlementDisposition, assertSettlementQuotaSnapshot } from '@/lib/motoboy-settlement-authority';
 import { assertTemporaryCustomerBinding } from '@/lib/operation/temporary-customer-identity';
 import { assertAuthorizedReturnPayment, redeliveryAdjustmentDocumentId } from '@/lib/motoboy-redelivery-authorization';
 import { reconcileIfoodConfirmation } from '@/lib/ifood-confirmation-authority';
@@ -3859,14 +3859,17 @@ export const useAppStore = create<AppState>()(
           assertCompleteSettlementAdjustments(pendingAdjustments[expense.operational_date]||[],includedIds);
           const adjustmentSnapshots = [];
           for (const adjustmentRef of adjustmentRefs) adjustmentSnapshots.push(await transaction.get(adjustmentRef));
+          const remoteAdjustmentRows:MotoboyAdjustment[]=[];
           for (const snapshot of adjustmentSnapshots) {
             if (!snapshot.exists()) throw new Error('Um ajuste pendente não existe mais. Atualize a tela.');
             const adjustment = { ...snapshot.data(), id: snapshot.id } as MotoboyAdjustment;
             assertRemoteSettlementAdjustment(adjustment, localAdjustmentsAtStart.get(snapshot.id));
+            remoteAdjustmentRows.push(adjustment);
             if (adjustment.status !== 'pending' || adjustment.motoboy_id !== expense.motoboy_id || adjustment.operational_date !== expense.operational_date) {
               throw new Error('Um ajuste foi alterado em outro aparelho. Atualize antes de fechar.');
             }
           }
+          assertSettlementQuotaSnapshot(expense,{...freightDriverSnap.data(),id:freightDriverSnap.id} as Motoboy,remoteAdjustmentRows);
           transaction.set(settlementRef, sanitizeForFirebase({ ...expense, id: settlementRef.id }));
           if(pendingFreights[expense.operational_date]||pendingAdjustments[expense.operational_date]){delete pendingFreights[expense.operational_date];delete pendingAdjustments[expense.operational_date];transaction.update(freightDriverRef,{freight_pending_by_date:pendingFreights,settlement_pending_by_date:pendingAdjustments,updated_at:now});}
           adjustmentRefs.forEach((adjustmentRef) => transaction.update(adjustmentRef, sanitizeForFirebase({

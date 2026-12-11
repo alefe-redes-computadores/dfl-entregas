@@ -30,6 +30,15 @@ export function calculateMotoboyFee(rule:MotoboyPaymentRule|undefined,deliveryCo
   return {amount:fixed+(extras*extraFee),description:extras?`Base R$ ${fixed.toFixed(2).replace('.',',')} + ${extras} extras × R$ ${extraFee.toFixed(2).replace('.',',')}`:`Base até ${threshold} entregas: R$ ${fixed.toFixed(2).replace('.',',')}`};
 }
 
+/** Only a posted, relational collection can consume a fixed driver's contracted quota.
+ * No order or route is synthesized. The original freight amount stays as source evidence. */
+export function collectionUsesFixedQuota(driver:Pick<Motoboy,'type'|'payment_rule'>){
+  return driver.type==='fixo'&&(driver.payment_rule?.type==='fixed_plus_variable'||driver.payment_rule?.type==='fixed');
+}
+export function fixedQuotaCollectionIds(driver:Pick<Motoboy,'type'|'payment_rule'>,adjustments:readonly ValeInput[]){
+  if(!collectionUsesFixedQuota(driver))return [];
+  return [...new Set(adjustments.filter(item=>item.stock_supply_id&&item.id==='purchase-freight-'+item.stock_supply_id&&item.kind==='extra_service'&&item.direction==='addition'&&Number.isFinite(item.amount)&&item.amount>0).map(item=>item.id))].sort();
+}
 export function deliveryCashCollected(delivery:Delivery){
   if(delivery.is_paid)return 0;
   // Para pagamento dividido, o valor economico nao equivale ao dinheiro fisico.
@@ -92,9 +101,13 @@ export function getMotoboyDayData(
   // e não apenas o valor econômico dos pedidos.
   const cashInHand=cashTendered;
   const freightOnly=physicalDeliveryCount===0&&vales.some(item=>Boolean(item.stock_supply_id))&&dayRoutes.length===0;
-  const fee=freightOnly?{amount:0,description:'Somente coleta Rota 0 · sem diária de entrega automática'}:calculateMotoboyFee(motoboy.payment_rule,physicalDeliveryCount);
+  const includedCollectionIds=fixedQuotaCollectionIds(motoboy,vales);
+  const includedCollectionSet=new Set(includedCollectionIds);
+  const remunerableCount=physicalDeliveryCount+includedCollectionIds.length;
+  const fee=freightOnly&&!includedCollectionIds.length?{amount:0,description:'Somente coleta Rota 0 · sem diária de entrega automática'}:calculateMotoboyFee(motoboy.payment_rule,remunerableCount);
+  if(includedCollectionIds.length)fee.description+=' · '+physicalDeliveryCount+' visitas + '+includedCollectionIds.length+' coleta(s) Rota 0 na regra contratada';
   const deductions=vales.filter(item=>item.direction!=='addition').reduce((sum,item)=>sum+item.amount,0);
-  const additions=vales.filter(item=>item.direction==='addition').reduce((sum,item)=>sum+item.amount,0);
+  const additions=vales.filter(item=>item.direction==='addition'&&!includedCollectionSet.has(item.id)).reduce((sum,item)=>sum+item.amount,0);
   const totalVales=deductions;
   const totalAdditions=additions;
   const signedRemuneration=(Math.round(fee.amount*100)-Math.round(deductions*100)+Math.round(additions*100))/100;
@@ -118,6 +131,8 @@ export function getMotoboyDayData(
     attemptVisits,
     attemptVisitCount,
     physicalDeliveryCount,
+    remunerableCount,
+    includedCollectionIds,
     orderCount,
     groupedOrderCount,
     routeBreakdown,

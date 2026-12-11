@@ -53,6 +53,31 @@ async function main(){
     get:()=>({user:{uid:currentUid()},motoboyAdjustments:adjustments,operationalExpenses:[]}),set:()=>{}
   });return {...ops,commitPurchaseFreight:(next,previous)=>ops.commitPurchaseFreight(next,previous,{uid:uid??undefined})};};
   const ownerOps=setup(db),secondOps=setup(db2);
+  // Actual transaction: one confirmed collection in the fixed driver's quota;
+  // mismatched tariff, duplicate fee and malformed snapshot must write nothing.
+  const quotaDriver='driver-fixed-quota';
+  const quotaRule={type:'fixed_plus_variable',fixed_amount:100,threshold:15,extra_fee:7};
+  await firestore.setDoc(firestore.doc(db,'motoboys',quotaDriver),{id:quotaDriver,name:'Fixo sintético',type:'fixo',active:true,settlement_required:true,payment_rule:quotaRule});
+  const quotaPending=await ownerOps.commitPurchaseFreight(supply('quota-collection',quotaDriver),undefined);
+  const quotaReceived=await ownerOps.commitPurchaseFreight({...quotaPending.supply,status:'recebido'},quotaPending.supply);
+  const quotaAdjustment=quotaReceived.adjustment;
+  assert(quotaAdjustment);
+  const quotaOps=setup(db,[quotaAdjustment]);
+  const quotaReceipt={...expense(quotaDriver),schema_version:4,amount:100,settlement_gross_amount:100,settlement_net_payable:100,settlement_excess_deductions:0,settlement_delivery_count:14,settlement_remunerable_count:15,settlement_included_collection_ids:[quotaAdjustment.id],settlement_driver_rule:{type:'fixo',payment_rule:quotaRule},settlement_adjustments:authority.settlementAdjustmentSnapshot([quotaAdjustment]),settlement_cash_balance:0,settlement_balance_disposition:'zero',settlement_cash_conference_confirmed:true,settlement_carry_forward:false};
+  await assert.rejects(()=>quotaOps.close({...quotaReceipt,settlement_net_payable:125},[quotaAdjustment.id]),/Líquido/);
+  await assert.rejects(()=>quotaOps.close({...quotaReceipt,settlement_included_collection_ids:[]},[quotaAdjustment.id]),/Coletas/);
+  await firestore.updateDoc(firestore.doc(db,'motoboys',quotaDriver),{payment_rule:{...quotaRule,extra_fee:8}});
+  await assert.rejects(()=>quotaOps.close(quotaReceipt,[quotaAdjustment.id]),/Regra de pagamento/);
+  const quotaRef=firestore.doc(db,'operational_expenses',authority.settlementDocumentId(authority.settlementSourceId(quotaDriver,day)));
+  assert.equal((await firestore.getDocFromServer(quotaRef)).exists(),false);
+  assert.equal((await firestore.getDocFromServer(firestore.doc(db,'motoboy_adjustments',quotaAdjustment.id))).data().status,'pending');
+  await firestore.updateDoc(firestore.doc(db,'motoboys',quotaDriver),{payment_rule:quotaRule});
+  await quotaOps.close(quotaReceipt,[quotaAdjustment.id]);
+  const quotaSaved=(await firestore.getDocFromServer(quotaRef)).data();
+  assert.equal(quotaSaved.settlement_net_payable,100);
+  assert.deepEqual(quotaSaved.settlement_included_collection_ids,[quotaAdjustment.id]);
+  assert.equal((await firestore.getDocFromServer(firestore.doc(db,'motoboy_adjustments',quotaAdjustment.id))).data().status,'incorporated');
+  console.log('Rota 0 quota: real emulator rejects duplicate payment and stale rule; atomic receipt confirmed.');
   const guarded=load(fs.readFileSync('lib/store/guardedEntityUpdate.ts','utf8'),{'firebase/firestore':{...firestore,runTransaction:(database,fn)=>firestore.runTransaction(database,tx=>fn({get:ref=>tx.get(ref),update:(ref,patch)=>tx.update(ref,sanitizeForFirebase(patch))}))}});
   await firestore.setDoc(firestore.doc(db,'customers','gold-revision-test'),{name:'Cliente sintético',updated_at:now});
   const revisionRace=await Promise.allSettled([guarded.guardedEntityUpdate(db,'customers','gold-revision-test',{name:'A',updated_at:guarded.nextEntityRevision(now)},now),guarded.guardedEntityUpdate(db2,'customers','gold-revision-test',{name:'B',updated_at:guarded.nextEntityRevision(now)},now)]);

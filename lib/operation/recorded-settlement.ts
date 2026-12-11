@@ -1,4 +1,5 @@
-import type { OperationalExpense, MotoboyAdjustment } from '@/types';
+import type { OperationalExpense, MotoboyAdjustment, Motoboy } from '@/types';
+import {fixedQuotaCollectionIds} from '@/lib/motoboy-analytics';
 import { pendingAdjustmentsForSettlement, settlementSourceId } from '@/lib/motoboy-settlement-authority';
 export type RecordedSettlementRow={label:string;value:string};
 /** A receipt is not a calculation with today's rules. Missing fields remain unknown. */
@@ -13,6 +14,8 @@ export function recordedSettlementRows(expense:OperationalExpense,detailed=false
  money('Saldo anterior do motoboy',expense.settlement_prior_motoboy_credit);
  count('Rotas registradas',expense.settlement_route_count);
  count('Visitas registradas',expense.settlement_delivery_count);
+ if(Array.isArray(expense.settlement_included_collection_ids))count('Coletas incluídas na diária',expense.settlement_included_collection_ids.length);
+ count('Serviços na regra registrada',expense.settlement_remunerable_count);
  money('Recebido em espécie',expense.settlement_cash_in_hand);
  money('Troco registrado',expense.settlement_cash_change);
  money('Líquido em espécie',expense.settlement_cash_collected);
@@ -30,7 +33,11 @@ export function recordedSettlementRows(expense:OperationalExpense,detailed=false
  else rows.push({label:'Condição original',value:'Transporte de saldo não informado'});
  if(detailed){
   if(Array.isArray(expense.settlement_adjustments)){
-   for(const item of expense.settlement_adjustments)money((item.direction==='addition'?'Acréscimo · ':'Abatimento · ')+(item.description||'Motivo não informado'),item.amount);
+   const included=new Set(expense.settlement_included_collection_ids||[]);
+   for(const item of expense.settlement_adjustments){
+     if(included.has(item.id))rows.push({label:item.description||'Coleta Rota 0',value:'1 serviço na diária · sem acréscimo separado'});
+     else money((item.direction==='addition'?'Acréscimo · ':'Abatimento · ')+(item.description||'Motivo não informado'),item.amount);
+   }
    if(!expense.settlement_adjustments.length)rows.push({label:'Ajustes',value:'Nenhum no registro'});
   }else rows.push({label:'Ajustes',value:'Discriminação não registrada'});
  }
@@ -43,7 +50,7 @@ export function recordedSettlementText(expense:OperationalExpense,name:string,da
 
 /** Read-only projection for CTX02. Never use the current tariff to reconstruct a receipt,
  * and never treat an outstanding calculated difference as an executed payment. */
-export function driverSettlementContext(expenses:readonly OperationalExpense[],adjustments:MotoboyAdjustment[],driverId:string,date:string){
+export function driverSettlementContext(expenses:readonly OperationalExpense[],adjustments:MotoboyAdjustment[],driverId:string,date:string,driver?:Motoboy){
  const sourceId=settlementSourceId(driverId,date);
  const candidates=expenses.filter(e=>e.source_kind==='motoboy_settlement'&&e.source_id===sourceId);
  const valid=(value:unknown)=>typeof value==='number'&&Number.isFinite(value)&&value>=0?value:null;
@@ -59,7 +66,8 @@ export function driverSettlementContext(expenses:readonly OperationalExpense[],a
  const unique=Array.isArray(rows)&&new Set(rows.map(r=>r.id)).size===rows.length;
  const advances=unique?sum(rows!.filter(r=>r.kind==='advance'&&r.direction==='deduction')):null;
  const deductions=unique?sum(rows!.filter(r=>r.direction!=='addition')):null;
- const additions=unique?sum(rows!.filter(r=>r.direction==='addition')):null;
+ const included=new Set(receipt?(receipt.settlement_included_collection_ids||[]):driver?fixedQuotaCollectionIds(driver,pending):[]);
+ const additions=unique?sum(rows!.filter(r=>r.direction==='addition'&&!included.has(r.id))):null;
  const carried=receipt?.settlement_carry_forward===true;
  const disposition=receipt?.settlement_balance_disposition;
  const carryAmount=carried&&receipt?.settlement_direction==='store_credit'?valid(receipt.settlement_store_credit):carried&&receipt?.settlement_direction==='motoboy_credit'?valid(receipt.settlement_motoboy_credit):null;

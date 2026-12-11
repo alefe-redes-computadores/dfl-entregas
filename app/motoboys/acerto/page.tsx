@@ -124,6 +124,9 @@ function Content(){
   // Usar exatamente o mesmo snapshot dos totais no texto e na imagem, mesmo após fechar o dia.
   const displayAdjustments=existing?.settlement_adjustments||adjustments;
   const collectionRows=settlementCollectionRows(displayAdjustments);
+  const includedCollectionIds=new Set(data?.includedCollectionIds??[]);
+  const payableAdjustments=displayAdjustments.filter(item=>!includedCollectionIds.has(item.id));
+  const collectionLabel=(item:MotoboySettlementAdjustment)=>includedCollectionIds.has(item.id)?'1 serviço na diária':'R$ '+money(item.amount);
   // R192: visitas confirmadas são eventos físicos, não novos pedidos ou vendas.
   // A competência da prévia é a DATA da visita e a identidade vem do motoboy da rota.
   // Eventos do mesmo ID são contados uma vez, independentemente do número de pedidos da parada.
@@ -249,7 +252,7 @@ function Content(){
       '',
       `🛣️ *CONTAGEM POR ROTA*`,
       // R88: ordem visual natural; o caixa e a diaria permanecem intactos.
-      ...collectionRows.map(item=>`• *Rota 0 · Coleta* — ${item.description.replace(/^Coleta Rota 0 ·\s*/i,'')} · R$ ${money(item.amount)}`),
+      ...collectionRows.map(item=>`• *Rota 0 · Coleta* — ${item.description.replace(/^Coleta Rota 0 ·\s*/i,'')} · ${collectionLabel(item)}`),
       ...settlementRouteOrder(data.routeBreakdown).map((item,index)=>`• *${item.label}* — ${receiptCounts(item.orderCount,item.physicalDeliveryCount)}${item.groupedOrderCount>0?` · ${item.groupedOrderCount} agrupado(s)`:''}`),
       '',
       ...(data.attemptVisitCount>0?[`🔁 *Tentativas físicas remuneráveis: ${data.attemptVisitCount}* · sem baixa de venda`]:[]),
@@ -263,6 +266,7 @@ function Content(){
       '',
       `💰 *DIÁRIA*`,
       data.fee.description,
+      ...(data.includedCollectionIds.length?[`Serviços na regra: ${data.remunerableCount} (${data.physicalDeliveryCount} visitas + ${data.includedCollectionIds.length} coletas); sem taxa duplicada.`]:[]),
       `Diária bruta: *R$ ${money(data.fee.amount)}*`,
     ];
     if(data.priorStoreCredit>0||data.priorMotoboyCredit>0){
@@ -283,7 +287,7 @@ function Content(){
     }
     if(data.totalAdditions>0){
       lines.push('',`🟢 *ACRÉSCIMOS: + R$ ${money(data.totalAdditions)}*`);
-      const additions=displayAdjustments.filter(item=>item.direction==='addition');
+      const additions=payableAdjustments.filter(item=>item.direction==='addition');
       if (!additions.length) lines.push('↳ Motivo indisponível no registro anterior.');
       else additions.forEach(item=>lines.push(`↳ ${settlementAdjustmentText(adjustmentKindLabel(item),item.description)} · + R$ ${money(item.amount)}`));
     }
@@ -315,7 +319,7 @@ function Content(){
     if(fixedShiftOpen)return void toast.info('O expediente do motoboy fixo ainda está aberto. Registre pagamentos antecipados como adiantamentos e conclua o acerto após o fechamento.');
     if(!canConfirmDisposition)return void toast.error('Confirme os valores físicos e a destinação da diferença antes de registrar.');
     if(pendingCollections.length)return void toast.error('Confirme ou cancele as coletas pendentes antes do acerto.');
-    const freightOnly=sharedAdjustments.some(item=>Boolean(item.stock_supply_id))&&data.liquidFee>0;
+    const freightOnly=sharedAdjustments.some(item=>Boolean(item.stock_supply_id))&&(data.fee.amount>0||data.liquidFee>0);
     if(data.fee.amount<=0&&!freightOnly)return void toast.error('Não há valor de acerto para registrar.');
     if(!data.routes.length&&!freightOnly)return void toast.error('Não existem rotas deste motoboy nesta data.');
 
@@ -341,7 +345,7 @@ function Content(){
         source_kind:'motoboy_settlement',
         source_id:sourceId,
         operational_date:date,
-        schema_version:3,
+        schema_version:4,
         settlement_excess_deductions:data.excessDeductions,
         settlement_prior_store_credit:data.priorStoreCredit,
         settlement_prior_motoboy_credit:data.priorMotoboyCredit,
@@ -354,6 +358,9 @@ function Content(){
         settlement_cash_balance:data.balance,
         settlement_adjustments:adjustments,
         settlement_delivery_count:data.physicalDeliveryCount,
+        settlement_included_collection_ids:data.includedCollectionIds,
+        settlement_remunerable_count:data.remunerableCount,
+        settlement_driver_rule:{type:motoboy.type,payment_rule:motoboy.payment_rule},
         settlement_route_count:data.completedRoutes,
         settlement_cash_collected:data.cashCollected,
         settlement_cash_tendered:data.cashTendered,
@@ -367,7 +374,7 @@ function Content(){
         settlement_direction:data.settlementDirection,
         settlement_cash_handed_over:cashHandedOver,
         settlement_strategy:settlementStrategy,
-        observation:`${data.physicalDeliveryCount} entregas físicas · ${data.orderCount} pedidos · ${data.completedRoutes} rotas · custo bruto R$ ${money(data.fee.amount)} · abatimentos R$ ${money(data.totalVales)} · líquido do motoboy R$ ${money(data.liquidFee)} · caixa R$ ${money(data.balance)} · saldo futuro ${carryForward?'sim':'não'}`,
+        observation:`${data.physicalDeliveryCount} visitas físicas · ${data.includedCollectionIds.length} coletas na diária · ${data.remunerableCount} serviços na regra · ${data.orderCount} pedidos · ${data.completedRoutes} rotas · custo bruto R$ ${money(data.fee.amount)} · abatimentos R$ ${money(data.totalVales)} · líquido do motoboy R$ ${money(data.liquidFee)} · caixa R$ ${money(data.balance)} · saldo futuro ${carryForward?'sim':'não'}`,
         created_at:now,
         updated_at:now,
       },sharedAdjustments.map(item=>item.id));
@@ -421,7 +428,7 @@ function Content(){
     // declarar inexistentes ajustes registrados no histórico.
     const settlementRouteRows=settlementRouteOrder(data.routeBreakdown);
     const orderedStopRoutes=settlementOperationalStopsByRoute(settlementRouteRows,data.completedStops);
-    const visualAdjustments=settlementVisualLines(displayAdjustments);
+    const visualAdjustments=settlementVisualLines(payableAdjustments);
     // Os motivos vêm do snapshot autoritativo do acerto, não são recalculados.
     // Canvas Android: dividir em páginas para preservar TODAS as linhas sem uma imagem gigante.
     const settlementImageRows = [
@@ -431,7 +438,7 @@ function Content(){
       {type:'header' as const,line:'ACRÉSCIMOS DISCRIMINADOS',color:'#6ee7b7',amount:`+ R$ ${money(data.totalAdditions)}`},
       ...visualAdjustments.additions.map(item=>({type:'detail' as const,line:item.label,color:'#6ee7b7',amount:`+ R$ ${money(item.amount)}`})),
       {type:'header' as const,line:`ROTAS · ${data.completedRoutes} CONCLUÍDAS`,color:'#93c5fd',amount:''},
-      ...(collectionRows.length?[{type:'header' as const,line:'ROTA 0 · COLETAS',color:'#93c5fd',amount:''},...collectionRows.map(item=>({type:'detail' as const,line:item.description.replace(/^Coleta Rota 0 ·\s*/i,''),color:'#e2e8f0',amount:`R$ ${money(item.amount)}`}))]:[]),
+      ...(collectionRows.length?[{type:'header' as const,line:'ROTA 0 · COLETAS',color:'#93c5fd',amount:''},...collectionRows.map(item=>({type:'detail' as const,line:item.description.replace(/^Coleta Rota 0 ·\s*/i,''),color:'#e2e8f0',amount:collectionLabel(item)}))]:[]),
       ...orderedStopRoutes.flatMap(({route,stops})=>[
         {type:'header' as const,line:receiptRouteHeading(route.label,route.orderCount,route.physicalDeliveryCount),color:'#93c5fd',amount:''},
         {type:'route' as const,line:'Sequência operacional registrada',color:'#94a3b8',amount:''},
@@ -582,6 +589,7 @@ function Content(){
       <div className="mt-3 grid grid-cols-2 gap-2" aria-label="Pedidos atendidos e paradas remuneradas"><Card icon={Package} label={forecastData?'Pedidos previstos':'Pedidos atendidos'} value={String(previewData.orderCount)} tone="sky"/><Card icon={Bike} label={forecastData?'Paradas previstas':'Paradas físicas (diária)'} value={String(previewData.physicalDeliveryCount)} tone="amber"/></div>
       <div className="mt-3 space-y-2 border-t border-zinc-800 pt-3"><Line label={forecastData?'Diária projetada':'Diária bruta'} value={`R$ ${money(previewData.fee.amount)}`}/><Line label={forecastData?'Dinheiro bruto previsto':'Dinheiro bruto das baixadas'} value={`R$ ${money(previewData.cashTendered)}`}/>{forecastData&&<p className="text-[10px] text-amber-200">Base realizada: {data.orderCount} pedidos · R$ {money(data.fee.amount)} de diária · R$ {money(data.cashTendered)} bruto cadastrado. O fechamento abaixo conserva exclusivamente a base realizada.</p>}</div>
     </section>
+    {collectionRows.length>0&&<section aria-label="Coletas no acerto" className="space-y-3 rounded-[22px] border border-sky-500/20 bg-sky-500/[.035] p-3.5"><div className="flex items-center gap-2"><Package size={19} className="shrink-0 text-sky-300"/><div className="min-w-0 flex-1"><h2 className="text-sm font-black text-zinc-100">Rota 0 · Coletas confirmadas</h2><p className="text-[10px] text-zinc-400">{collectionRows.length} serviço(s) · não são pedidos de clientes</p></div></div>{data.includedCollectionIds.length>0&&<div className="rounded-xl border border-emerald-500/20 bg-emerald-500/[.06] p-3"><p className="text-xs font-bold text-emerald-200">{data.physicalDeliveryCount} visitas + {data.includedCollectionIds.length} coletas = {data.remunerableCount} serviços na diária</p><p className="mt-1 text-[11px] text-zinc-400">A coleta usa a regra contratada; não recebe taxa em duplicidade.</p>{motoboy.payment_rule?.type==='fixed_plus_variable'&&<p className="mt-2 text-xs font-black text-emerald-300">{Math.max(0,data.remunerableCount-(motoboy.payment_rule.threshold||0))} excedente(s) · R$ {money(data.fee.amount)} de diária bruta</p>}</div>}{collectionRows.map(item=><button type="button" key={item.id} onClick={()=>router.push(withCurrentOperationalReturnTo('/abastecimentos/detalhes?id='+encodeURIComponent(item.stock_supply_id!)+'&collection=1',true))} className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/50 p-3 text-left"><span className="min-w-0 flex-1"><strong className="block break-words text-xs text-zinc-100">{item.description.replace(/^Coleta Rota 0 ·\s*/i,'')}</strong><small className="mt-1 block text-[10px] text-sky-300">{collectionLabel(item)}</small></span><ChevronRight size={16} className="shrink-0 text-zinc-400"/></button>)}</section>}
     {data.groupedOrderCount>0 && <p className="-mt-2 rounded-xl border border-sky-500/15 bg-sky-500/[.04] px-3 py-2 text-[11px] leading-relaxed text-sky-200">{data.groupedOrderCount} pedido(s) compartilham parada. A remuneração usa {data.physicalDeliveryCount} paradas; pedidos e valores de venda continuam individuais.</p>}
 
     {(data.priorStoreCredit>0||data.priorMotoboyCredit>0)&&<section className="rounded-[22px] border border-amber-500/20 bg-amber-500/[.055] p-4"><p className="text-[9px] font-black uppercase tracking-[.15em] text-amber-400">Saldo trazido do acerto anterior</p><p className="mt-2 text-lg font-black text-amber-200">R$ {money(data.priorStoreCredit||data.priorMotoboyCredit)}</p><p className="mt-1 text-[10px] leading-relaxed text-zinc-500">{data.priorStoreCredit>0?`${motoboy.name} estava com este valor da loja. Ele será compensado automaticamente hoje.`:`A loja devia este valor a ${motoboy.name}. Ele será somado automaticamente ao acerto de hoje.`}</p></section>}
@@ -592,7 +600,7 @@ function Content(){
       <p className="mt-1 text-[11px] text-zinc-400">Tarifa configurada: R$ {money(redeliveryCompensationPreview.rate)} por retorno. Este valor não entra automaticamente na diária ou no caixa. Se devido, registre como acréscimo explícito, com motivo e conferência.</p>
       {redeliveryCompensationPreview.visits.length>0&&<div className="mt-3 max-h-48 space-y-1 overflow-y-auto border-t border-violet-500/15 pt-2">{redeliveryCompensationPreview.visits.map(visit=><div key={visit.id} className="flex items-center justify-between gap-2 py-1"><p className="min-w-0 text-[11px] text-zinc-400">Pedido #{visit.order} · {new Date(visit.at).toLocaleString('pt-BR')}</p><button type="button" disabled={Boolean(existing)||redeliveryCompensationPreview.rate<=0||motoboyAdjustments.some(item=>item.id===redeliveryAdjustmentDocumentId(visit.deliveryId,visit.attemptId))} onClick={()=>{setIsAdvance(false);setAdvanceConfirmed(false);setAdjustmentDirection('addition');setAdjustmentDescription(`Retorno [retorno:${visit.returnId}]`);setAdjustmentValue(moneyValueToDraft(redeliveryCompensationPreview.rate));setShowAdjustmentForm(true);toast.info('Confira o acréscimo e toque em adicionar para autorizar.');}} className="shrink-0 rounded-lg border border-violet-500/30 px-2.5 py-2 text-[10px] font-black text-violet-200 disabled:opacity-35">{motoboyAdjustments.some(item=>item.id===redeliveryAdjustmentDocumentId(visit.deliveryId,visit.attemptId))?'Registrado':'Preparar acréscimo'}</button></div>)}</div>}
     </section>
-    <section className="rounded-[22px] border border-sky-500/20 bg-sky-500/[.035] p-4"><div className="flex items-center justify-between gap-3"><p className="text-[11px] font-black uppercase tracking-wider text-sky-300">Prévia do acerto realizado</p><span className="rounded-lg bg-zinc-950/65 px-2.5 py-1 text-[10px] font-bold text-zinc-400">{adjustments.length} ajuste(s)</span></div><div className="mt-4 space-y-3"><Line label="Acerto bruto" value={`R$ ${money(data.fee.amount)}`}/><p className="text-[10px] text-zinc-500">{data.fee.description}</p>{adjustments.map(item=><div key={item.id} className="flex items-center gap-2"><div className="min-w-0 flex-1"><p className="truncate text-xs font-bold text-zinc-300">{item.description}</p><p className="text-[9px] text-zinc-600">{adjustmentKindLabel(item.kind)} · {item.direction==='addition'?'acréscimo':'abatimento'}</p></div><span className={`text-xs font-black ${item.direction==='addition'?'text-emerald-400':'text-red-400'}`}>{item.direction==='addition'?'+':'-'} R$ {money(item.amount)}</span>{item.stock_supply_id?<button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(`/abastecimentos/detalhes?id=${encodeURIComponent(item.stock_supply_id!)}`,true))} aria-label="Abrir compra da coleta" className="grid h-10 w-10 place-items-center rounded-xl text-sky-300"><ArrowUpRight size={15}/></button>:<button disabled={Boolean(existing)} onClick={()=>setPendingRemoval(item)} aria-label={`Excluir ajuste ${item.description}`} className="grid h-8 w-8 place-items-center rounded-xl text-red-500"><Trash2 size={13}/></button>}</div>)}<div className="border-t border-sky-500/10 pt-3"><Line label="Total dos abatimentos" value={`- R$ ${money(data.totalVales)}`}/><Line label="Total dos acréscimos" value={`+ R$ ${money(data.totalAdditions)}`}/><Line label="Líquido do motoboy" value={`R$ ${money(data.liquidFee)}`} strong/>{data.excessDeductions>0&&<Line label="Abatimentos excedentes · saldo da loja" value={`R$ ${money(data.excessDeductions)}`}/>}</div></div></section>
+    <section className="rounded-[22px] border border-sky-500/20 bg-sky-500/[.035] p-4"><div className="flex items-center justify-between gap-3"><p className="text-[11px] font-black uppercase tracking-wider text-sky-300">Prévia do acerto realizado</p><span className="rounded-lg bg-zinc-950/65 px-2.5 py-1 text-[10px] font-bold text-zinc-400">{adjustments.length} ajuste(s)</span></div><div className="mt-4 space-y-3"><Line label="Acerto bruto" value={`R$ ${money(data.fee.amount)}`}/><p className="text-[10px] text-zinc-500">{data.fee.description}</p>{adjustments.filter(item=>!includedCollectionIds.has(item.id)).map(item=><div key={item.id} className="flex items-center gap-2"><div className="min-w-0 flex-1"><p className="truncate text-xs font-bold text-zinc-300">{item.description}</p><p className="text-[9px] text-zinc-600">{adjustmentKindLabel(item.kind)} · {item.direction==='addition'?'acréscimo':'abatimento'}</p></div><span className={`text-xs font-black ${item.direction==='addition'?'text-emerald-400':'text-red-400'}`}>{item.direction==='addition'?'+':'-'} R$ {money(item.amount)}</span>{item.stock_supply_id?<button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(`/abastecimentos/detalhes?id=${encodeURIComponent(item.stock_supply_id!)}`,true))} aria-label="Abrir compra da coleta" className="grid h-10 w-10 place-items-center rounded-xl text-sky-300"><ArrowUpRight size={15}/></button>:<button disabled={Boolean(existing)} onClick={()=>setPendingRemoval(item)} aria-label={`Excluir ajuste ${item.description}`} className="grid h-8 w-8 place-items-center rounded-xl text-red-500"><Trash2 size={13}/></button>}</div>)}<div className="border-t border-sky-500/10 pt-3"><Line label="Total dos abatimentos" value={`- R$ ${money(data.totalVales)}`}/><Line label="Total dos acréscimos" value={`+ R$ ${money(data.totalAdditions)}`}/><Line label="Líquido do motoboy" value={`R$ ${money(data.liquidFee)}`} strong/>{data.excessDeductions>0&&<Line label="Abatimentos excedentes · saldo da loja" value={`R$ ${money(data.excessDeductions)}`}/>}</div></div></section>
 
     <button type="button" aria-expanded={showAdjustmentForm} onClick={()=>setShowAdjustmentForm(value=>!value)} disabled={Boolean(existing)} className="flex min-h-12 w-full items-center justify-between rounded-2xl border border-amber-500/20 bg-amber-500/[.04] px-4 py-3 text-left text-xs font-black text-amber-200 disabled:opacity-50"><span className="flex items-center gap-2"><Plus size={16}/> {showAdjustmentForm ? 'Recolher novo ajuste' : 'Adicionar acréscimo ou abatimento'}</span><ChevronRight size={16} className={showAdjustmentForm?'rotate-90 transition-transform':'transition-transform'}/></button>
     {showAdjustmentForm && <section className="rounded-[22px] border border-zinc-800 bg-zinc-900/35 p-4"><p className="text-[10px] font-black uppercase tracking-wider text-zinc-400">Novo ajuste</p><p className="mt-1 text-[10px] text-zinc-600">Digite o motivo; ele fica sincronizado e entra uma única vez no fechamento.</p><div className="mt-3 grid grid-cols-2 gap-2"><button type="button" aria-pressed={adjustmentDirection==='deduction'} disabled={adjustmentBusy||Boolean(existing)} onClick={()=>{setIsAdvance(false);setAdvanceConfirmed(false);setAdjustmentDirection('deduction');}} className={`h-11 rounded-xl border text-xs font-black ${adjustmentDirection==='deduction'?'border-red-500/35 bg-red-500/10 text-red-300':'border-zinc-800 text-zinc-500'}`}>− Abatimento</button><button type="button" aria-pressed={adjustmentDirection==='addition'} disabled={adjustmentBusy||Boolean(existing)} onClick={()=>{setIsAdvance(false);setAdvanceConfirmed(false);setAdjustmentDirection('addition');}} className={`h-11 rounded-xl border text-xs font-black ${adjustmentDirection==='addition'?'border-emerald-500/35 bg-emerald-500/10 text-emerald-300':'border-zinc-800 text-zinc-500'}`}>+ Acréscimo</button></div><button type="button" aria-pressed={isAdvance} disabled={adjustmentBusy||Boolean(existing)} onClick={()=>{setIsAdvance(true);setAdjustmentDirection('deduction');setAdjustmentDescription('Adiantamento');setAdvanceConfirmed(false);}} className={'mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border text-xs font-bold '+(isAdvance?'border-sky-500/40 bg-sky-500/10 text-sky-200':'border-zinc-800 text-zinc-300')}><Banknote size={16}/>Registrar adiantamento já pago</button>{isAdvance&&<label className="mt-2 flex items-start gap-2 rounded-xl border border-sky-500/20 p-3 text-xs text-zinc-300"><input type="checkbox" checked={advanceConfirmed} onChange={e=>setAdvanceConfirmed(e.target.checked)} className="h-5 w-5 shrink-0 accent-sky-500"/>Confirmo que o valor foi efetivamente entregue ao motoboy. O registro apenas compensa o acerto; não realiza Pix ou transferência.</label>}<div className="mt-3 grid grid-cols-[minmax(0,1fr)_92px_48px] gap-2"><input aria-label="Motivo do ajuste" disabled={adjustmentBusy||Boolean(existing)} value={adjustmentDescription} onChange={e=>setAdjustmentDescription(e.target.value)} maxLength={60} placeholder="Motivo: lanche, combustível..." className="input"/><input aria-label="Valor do ajuste" disabled={adjustmentBusy||Boolean(existing)} value={adjustmentValue} onChange={e=>setAdjustmentValue(normalizeMoneyDraft(e.target.value))} inputMode="numeric" placeholder="0,00" className="input text-right font-black"/><button disabled={Boolean(existing)||adjustmentBusy||(isAdvance&&!advanceConfirmed)} onClick={addAdjustment} aria-label={adjustmentBusy?"Salvando ajuste":"Adicionar ajuste"} aria-busy={adjustmentBusy} className="flex h-12 items-center justify-center rounded-xl bg-amber-400 text-zinc-950 disabled:opacity-40">{adjustmentBusy?<span className="text-[10px] font-black">...</span>:<Plus size={18}/>}</button></div><p role="status" className="mt-2 text-[10px] text-zinc-500">{adjustmentBusy?"Salvando ajuste no sistema…":"Informe o motivo e o valor antes de adicionar."}</p></section>}
