@@ -23,8 +23,8 @@ ok('histórico de cliente só na expansão',card.includes('function RecurrenceDe
 ok('recorrência memoizada em um único ponto',(card.match(/customerRecurrence\(/g)||[]).length===1&&card.includes('const recurrence = useMemo('));
 ok('expandido inclui conferência de localização',expanded.includes('LocationEvidencePreview'));
 ok('perfis comerciais mantidos',['IFOOD','99FOOD','SITE','LOJA','MISTO'].every(v=>card.includes(`label: '${v}'`)));
-ok('sequência oculta com única parada',route.includes('routePreviewStops.length > 0 && routePreviewStops.length > 1'));
-ok('planejamento sob demanda',route.includes('{showPlanning && <div')&&route.includes('<PreRouteIntelligence')&&route.includes('<RouteSequenceAdvisor'));
+ok('sequência acessível inclusive com uma parada, sob demanda',route.includes('routePreviewStops.length > 0')&&route.includes('sequenceExpanded &&'));
+ok('planejamento sob demanda',route.includes('showRouteTools && !isCompleted')&&route.includes('data-dfl-route-tools-r4')&&route.includes('<PreRouteIntelligence')&&route.includes('<RouteSequenceAdvisor'));
 ok('Inbox com duas abas simples',inbox.includes('>Site</button>')&&inbox.includes('>Importar</button>'));
 ok('contadores só nos filtros',inbox.includes('aria-label="Filtrar rascunhos da Caixa de Entrada"')&&inbox.includes('active.length')&&inbox.includes('review.length')&&inbox.includes('ready.length')&&!inbox.includes('<Stat'));
 ok('nenhuma integração removida',inbox.includes('SiteInboxPanel')&&inbox.includes('parseMarketplaceOrders(chosenSource,raw')&&read('lib/operation/marketplace-text-parser.ts').includes('parseIfoodOrdersText(input,context)')&&read('lib/operation/marketplace-text-parser.ts').includes('normalizeFood99Order(input,parsed[0])'));

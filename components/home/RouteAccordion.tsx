@@ -223,6 +223,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
     const metrics = routeCardMetrics(deliveries, totalStops, pendingStopsCount);
     return metrics;
   }, [deliveries, allStopGroups, pendingStopGroups]);
+  const attentionCount=useMemo(()=>routeStopBriefing(sortedDeliveries).filter(stop=>stop.pending>0&&(stop.needsAddress||stop.missingIfoodCode>0)).length,[sortedDeliveries]);
   const operationalRouteDate = routeDate(route);
   const operationalRouteDateKey = operationalRouteDate ? dateKey(operationalRouteDate) : '';
   const routeDetailsHref = operationalRouteDateKey
@@ -268,7 +269,6 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
       writeAccordionFlag(`route:${route.id}`, false);
       setSequenceExpanded(false);
       setSequenceShowAll(false);
-      setShowPlanning(false);
       setShowRouteTools(false);
     }
     previousRouteStatus.current = route.status;
@@ -281,7 +281,6 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
         setShowRouteTools(false);
         setSequenceExpanded(false);
         setSequenceShowAll(false);
-        setShowPlanning(false);
         }
       if (next && !isVirtualRoute) rememberOpenRouteId(route.id);
       if (!isVirtualRoute) writeAccordionFlag(`route:${route.id}`, next);
@@ -1094,7 +1093,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
         <div className="flex flex-col gap-2.5 border-t border-zinc-800/80 p-3.5 pt-3 pb-4">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <span className="text-xs font-black text-zinc-200">Paradas · {totalStops}</span>
-            {!isVirtualRoute&&!isCompleted&&sortedDeliveries.length>0&&(()=>{const attention=routeStopBriefing(sortedDeliveries).filter(stop=>stop.pending>0&&(stop.needsAddress||stop.missingIfoodCode>0)).length;return attention>0?<button type="button" onClick={()=>{setShowRouteTools(true);}} className="min-h-9 text-[11px] font-bold text-amber-300">{attention} com atenção</button>:null;})()}
+            {!isVirtualRoute&&!isCompleted&&attentionCount>0&&<button type="button" onClick={()=>{setShowRouteTools(true);}} className="min-h-9 text-[11px] font-bold text-amber-300">{attentionCount} com atenção</button>}
             {route.change_money > 0 && (
               <span className="flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-bold text-amber-500">
                 <Wallet size={13} /> Troco na bag: {isPrivacyMode ? 'R$ •••••' : `R$ ${route.change_money.toFixed(2).replace('.', ',')}`}

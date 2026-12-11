@@ -35,13 +35,13 @@ for(const path of ['app/entregas/nova/page.tsx','app/entregas/editar/page.tsx'])
  eq(JSON.stringify([...form.matchAll(/<DeliveryOriginChoice channel="([^"]+)"/g)].map(x=>x[1]).sort()),JSON.stringify(['dfl','food99','ifood','keeta']),'quatro escolhas principais '+path);
  ok(form.includes("onDirectChannel=")&&form.includes("manual_commercial_channel:'whatsapp'"),'canal contextual continua persistido '+path);
 }
-ok(selector.includes("origin==='loja'&&<section")&&selector.includes("(['store','whatsapp'] as const)")&&selector.includes('data-direct-channel={id}'),'dois canais diretos apenas na DFL');
+ok(selector.includes("(origin==='loja'||siteOwned)&&<section")&&selector.includes("(['store','whatsapp','site'] as const)")&&selector.includes("(['store','whatsapp'] as const)")&&selector.includes('disabled={siteOwned}')&&selector.includes('data-direct-channel={id}'),'dois canais manuais e Site comprovado protegido');
 ok(create.includes("directChannelDefault==='whatsapp'?'whatsapp':null")&&create.includes("if(!directChannelTouched.current)")&&create.includes("draft.source==='whatsapp'&&draft.sourceEvidence"),'preferência não reclassifica Caixa nem escolhas anteriores');
 ok(read('app/mais/preferencias/page.tsx').includes("save({directCommercialChannelDefault:'whatsapp'})")&&read('store/useAppStore.ts').includes("directCommercialChannelDefault?: 'store' | 'whatsapp'"),'preferência usa configuração existente');
 ok(create.includes("defaultMarketplaceFulfillment(marketplaceModes, draftOrigin)"),'Caixa usa modo por origem');
 ok(create.includes("setFulfillmentMode(sameStopSource.fulfillment_mode || 'delivery')"),'mesma parada preserva modalidade historica');
 ok(create.includes("firstRequiredDeliveryIssue({ fulfillmentMode, routeId")&&create.includes("if(fulfillmentMode==='delivery'&&!openRoutes.some"),'entrega propria exige rota aberta e endereco');
-ok(create.includes("origin==='keeta'&&!keetaMethodKnown&&!splitEnabled"),'Keeta exige revisao de pagamento');
+ok(create.includes("origin==='keeta'&&!keetaMethodKnown&&!splitEnabled&&!platformManaged"),'Keeta exige revisão de cobrança apenas se aplicável');
 ok(create.includes("logistics_provider:fulfillmentMode==='delivery'?'dfl':origin==='keeta'?'keeta':origin==='food99'?'food99':'customer'"),'persiste logistica por modalidade');
 const edit=read('app/entregas/editar/page.tsx');
 ok(edit.includes('setFulfillmentMode(getFulfillmentMode(delivery))'),'editar preserva modalidade do pedido existente');

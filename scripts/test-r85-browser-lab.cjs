@@ -243,8 +243,11 @@ try{
   assert.equal(await compactHeader.getByText(/paradas concluídas/).count(),0,'RT01-R3 permanent header does not duplicate completion metrics');
   assert.equal(await compactHeader.locator('[data-dfl-route-revenue]').count(),1,'RT01-R3 keeps commercial value');
   assert.equal(await route.getByRole('progressbar',{name:/Progresso da rota/}).count(),0,'mounting route does not show artificial zero progress');
-  const shortcuts=route.getByRole('navigation',{name:'Atalhos da rota'});
-  assert.equal(await shortcuts.getByRole('button').count(),2,'two contextual tools; driver is direct relational access');
+  const shortcuts=route.locator('[data-dfl-route-tools-r4]');
+  const toolbar=shortcuts.getByRole('button',{name:'Ferramentas da rota',exact:true});
+  assert.equal(await toolbar.count(),1,'one consolidated toolbar');
+  assert.equal(await toolbar.getAttribute('aria-expanded'),'false','toolbar initially collapsed');
+  assert.equal(await route.getByRole('navigation',{name:'Atalhos da rota'}).count(),0,'no redundant upper toolbar');
   assert.equal(await route.getByRole('button',{name:'Motoboy Entregador Laboratório',exact:true}).count(),1,'one driver profile by real ID');
   const rail=route.locator('[data-dfl-origin-rail="store"]');
   await rail.waitFor();
@@ -254,16 +257,20 @@ try{
   await route.getByRole('button',{name:'Conferir saída',exact:true}).waitFor();
   assert.equal(await route.getByRole('button',{name:'Ver detalhes da rota',exact:true}).count(),0,'route details are contextual, not another permanent CTA');
   await page.screenshot({path:path.join(artifacts,'rt01-r3-'+width+'.png'),fullPage:true});
-  await shortcuts.getByRole('button',{name:'Planejamento da rota'}).click();
+  const cardBox=await rail.boundingBox(),toolBox=await toolbar.boundingBox(),departureBox=await route.locator('[data-dfl-route-departure="true"]').boundingBox();
+  assert(cardBox.y+cardBox.height<=toolBox.y&&toolBox.y+toolBox.height<=departureBox.y,'RT01-R4 tools between order list and primary departure');
+  await toolbar.click();
   await route.getByRole('region',{name:'Planejamento e sequência'}).waitFor();
   const sequence=route.getByRole('button',{name:/Expandir sequência da/});
   await sequence.waitFor();
   await sequence.click();
   assert.equal(await route.getByRole('button',{name:/Recolher sequência da/}).getAttribute('aria-expanded'),'true','single stop still has accessible sequence');
-  await shortcuts.getByRole('button',{name:'Ferramentas da rota'}).click();
   await route.getByRole('region',{name:'Ferramentas e compartilhamento'}).getByRole('button',{name:/Enviar rota/}).waitFor();
   await route.getByRole('region',{name:'Ferramentas e compartilhamento'}).getByRole('button',{name:'Ver detalhes da rota',exact:true}).waitFor();
-  assert.equal(await route.getByRole('region',{name:'Planejamento e sequência'}).count(),0,'one contextual tools panel at a time');
+  assert.equal(await route.getByRole('region',{name:'Planejamento e sequência'}).count(),1,'planning and sharing coexist in same accordion');
+  await toolbar.click();
+  assert.equal(await route.getByRole('region',{name:'Planejamento e sequência'}).count(),0,'planning hidden when collapsed');
+  assert.equal(await route.getByRole('region',{name:'Ferramentas e compartilhamento'}).count(),0,'sharing hidden when collapsed');
   assert.equal(await shortcuts.getByRole('button',{name:'Motoboy e acerto'}).count(),0,'no intermediate driver panel');
   await route.getByRole('button',{name:'Motoboy Entregador Laboratório',exact:true}).click();
   await page.waitForURL(u=>u.pathname==='/motoboys/details'&&u.searchParams.get('id')==='fixture-driver');
@@ -1343,7 +1350,7 @@ try{
   try{
     await modalPage.addInitScript(()=>sessionStorage.setItem('r85:lh-fixture','1'));
     await modalPage.goto(base+'/',{waitUntil:'domcontentloaded',timeout:120000});
-    const trigger=modalPage.getByRole('button',{name:'Adicionar',exact:true});
+    const trigger=modalPage.locator('[data-dfl-bottom-nav]').getByRole('button',{name:'Adicionar',exact:true});
     await trigger.click();
     const add=modalPage.getByRole('dialog',{name:'Adicionar',exact:true});
     await add.waitFor();
