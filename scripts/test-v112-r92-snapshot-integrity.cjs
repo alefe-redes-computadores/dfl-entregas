@@ -68,3 +68,12 @@ ok(pre.includes("'scripts/test-v112-r92-snapshot-integrity.cjs'"),'testes R92 re
 for(const f of ['scripts/test-v112-r91-sync-resilience.cjs','scripts/test-v112-r90-home-card-performance.cjs','scripts/test-v112-r89-performance.cjs','scripts/test-v112-r85-message-policy.cjs'])ok(pre.includes(f),'versão anterior preservada '+f);
 ok(!source.includes('firebase/firestore')&&!source.includes('getDocs(')&&!source.includes('setDoc('),'helper não executa rede');
 console.log('V112 R92 SNAPSHOT INTEGRITY: '+count+' contratos aprovados');
+
+// Guardian IV: actual metadata required before merge or migration.
+const assertRemote=mod.exports.assertRemoteSyncSnapshots;
+const serverSnapshot={metadata:{fromCache:false,hasPendingWrites:false}};
+assert.doesNotThrow(()=>assertRemote(Array(14).fill(serverSnapshot)));
+for(const bad of [{metadata:{fromCache:true,hasPendingWrites:false}},{metadata:{fromCache:false,hasPendingWrites:true}},{}])assert.throws(()=>assertRemote([...Array(13).fill(serverSnapshot),bad]),/unavailable/);
+assert.throws(()=>assertRemote([]),/unavailable/);
+assert(store.indexOf('assertRemoteSyncSnapshots([routesSnap')<store.indexOf('const syncCollections: Record<string, number>'));
+console.log('GUARDIAN_IV_REMOTE_PROVENANCE: 14/14 required; cache, overlays, missing metadata rejected');

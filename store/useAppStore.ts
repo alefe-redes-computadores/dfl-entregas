@@ -73,6 +73,8 @@ import { validOriginPoint } from '@/lib/store-origin';
 import { deliveryCustomerCharge, paymentStateForInput } from '@/lib/delivery-finance';
 import { isSiteOrderAwaitingConfirmation, isSiteOrderAwaitingHomeReview } from '@/lib/integration/site-order';
 import { recordSyncDiagnostic } from '@/lib/sync-diagnostics';
+import { noteOperationalSyncAttempt } from '@/lib/operation/operational-sync-attempt';
+import { assertRemoteSyncSnapshots } from '@/lib/operation/snapshot-sync-safety';
 import { mergeCloudFirstById, mergeDeliveriesPreservingExpansion } from '@/lib/operation/snapshotMerge';
 import { deliveriesForRouteIndexed, findByIdIndexed } from '@/lib/operation/collection-lookup-index';
 import { assertRemoteDeliveryTransition, assertRouteClosureStable, assertRemoteSettlementAdjustment } from '@/lib/operation/remoteOperationGuards';
@@ -756,6 +758,9 @@ export const useAppStore = create<AppState>()(
         const syncStartedAt = new Date().toISOString();
         // A consulta assíncrona não pode reaplicar dados de uma conta anterior.
         const syncOwnerUid = get().user?.uid;
+        const syncStartedMs = Date.now();
+        noteOperationalSyncAttempt(syncOwnerUid, syncStartedMs);
+        try {
         // Captura somente campos operacionais; gestos visuais não concorrem com Firestore.
         const deliveryBaseline = captureOperationalBaseline(get().deliveries, operationalDeliverySignature);
         const routeBaseline = captureOperationalBaseline(get().routes, operationalRouteSignature);
@@ -766,9 +771,7 @@ export const useAppStore = create<AppState>()(
         } catch {
           siteOrderWatchReady = false;
         }
-        const syncStartedMs = Date.now();
         set({ isSyncing: true, syncError: false });
-        try {
           const [routesSnap, deliveriesSnap, customersSnap, motoboysSnap, fuelingsSnap, stockSuppliesSnap, stockSuppliersSnap, teamMembersSnap, stockProductsSnap, stockMovementsSnap, pendingConfirmationsSnap, operationalExpensesSnap, motoboyAdjustmentsSnap, storeSnap] = await Promise.all([
             getDocs(incrementalCollection('routes', get().routes, 'updated_at', (item) => item.updated_at || item.created_at)),
             getDocs(incrementalCollection(
@@ -828,6 +831,9 @@ export const useAppStore = create<AppState>()(
             return;
           }
 
+          // getDocs/getDoc podem retornar cache. Não tratar cache ou overlays
+          // locais como snapshot confirmado, nem executar migrações sobre eles.
+          assertRemoteSyncSnapshots([routesSnap, deliveriesSnap, customersSnap, motoboysSnap, fuelingsSnap, stockSuppliesSnap, stockSuppliersSnap, teamMembersSnap, stockProductsSnap, stockMovementsSnap, pendingConfirmationsSnap, operationalExpensesSnap, motoboyAdjustmentsSnap, storeSnap]);
           const syncCollections: Record<string, number> = {
             routes: routesSnap.size,
             deliveries: deliveriesSnap.size,

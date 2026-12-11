@@ -5,6 +5,7 @@ import { AlertTriangle, CloudOff, RotateCw } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { readWriteJournal, WRITE_JOURNAL_EVENT, writeJournalSummary } from '@/lib/operation/operational-write-journal';
 import { mayReconcileAfterReconnect, RECONNECT_DELAY_MS } from '@/lib/operation/reconnect-policy';
+import { supersededRecovery } from '@/lib/operation/operational-sync-attempt';
 
 /** Nenhum listener Firestore nem polling. Banner não afirma que dados foram enviados. */
 export function ConnectivityRecovery() {
@@ -25,13 +26,13 @@ export function ConnectivityRecovery() {
       const summary = writeJournalSummary(readWriteJournal(owner));
       setPending(summary.pending);
       setUnverified(summary.unverified);
+      return summary;
     };
     const onOnline = () => {
       // Se o app reiniciou com escrita incerta, a retomada em primeiro plano
       // também pode solicitar UMA leitura de reconciliação (sem replay).
-      const hasUnverified = readWriteJournal(owner).some(x => x.status === 'unverified');
+      const hasUnverified = refresh().unverified > 0;
       const wasOffline = offlineSeen.current || hasUnverified;
-      refresh();
       const snapshot = useAppStore.getState();
       if (!mayReconcileAfterReconnect({
         wasOffline, online: navigator.onLine !== false,
@@ -39,13 +40,16 @@ export function ConnectivityRecovery() {
         hydrated: snapshot.hasHydrated, syncing: snapshot.isSyncing,
         elapsedSinceLastAttemptMs: Date.now() - lastAttempt.current,
         hasSyncError: snapshot.syncError,
-        hasUnverifiedWrite: readWriteJournal(owner).some(x => x.status === 'unverified'),
+        hasUnverifiedWrite: hasUnverified,
       })) return;
       if (timer.current) return;
+      const requestedAt = Date.now();
       timer.current = setTimeout(() => {
         timer.current=null;
         const current = useAppStore.getState();
-        if(document.visibilityState==='hidden'||!mayReconcileAfterReconnect({wasOffline:offlineSeen.current||readWriteJournal(owner).some(x=>x.status==='unverified'),online:navigator.onLine!==false,authenticated:Boolean(owner&&current.user?.uid===owner&&current.authLoaded),hydrated:current.hasHydrated,syncing:current.isSyncing,elapsedSinceLastAttemptMs:Date.now()-lastAttempt.current,hasSyncError:current.syncError,hasUnverifiedWrite:readWriteJournal(owner).some(x=>x.status==='unverified')}))return;
+        if (supersededRecovery(owner, requestedAt)) return;
+        const stillUnverified = readWriteJournal(owner).some(x => x.status === 'unverified');
+        if(document.visibilityState==='hidden'||!mayReconcileAfterReconnect({wasOffline:offlineSeen.current||stillUnverified,online:navigator.onLine!==false,authenticated:Boolean(owner&&current.user?.uid===owner&&current.authLoaded),hydrated:current.hasHydrated,syncing:current.isSyncing,elapsedSinceLastAttemptMs:Date.now()-lastAttempt.current,hasSyncError:current.syncError,hasUnverifiedWrite:stillUnverified}))return;
         // Só consumir cooldown após realmente disparar a leitura.
         lastAttempt.current = Date.now();
         offlineSeen.current = false;
