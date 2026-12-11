@@ -610,7 +610,7 @@ export default function HomePage() {
       )}
 
 
-      <StockPickupRoutes rows={pickupRows} scope={homeVisualScope}/>
+      <StockPickupRoutes rows={pickupRows} scope={homeVisualScope} section="active" canCreate={canActCurrent&&isOwner} driverId={globalMotoboy}/>
       {openRoutes.length > 0 && (
         <section className="flex flex-col gap-3">
           <div className="flex items-end justify-between gap-3 px-1">
@@ -719,6 +719,7 @@ export default function HomePage() {
         />
       )}
 
+      <StockPickupRoutes rows={pickupRows} scope={homeVisualScope} section="history"/>
       {routesDoDia.length === 0 && storeOrdersDoDia.length === 0 && pickupRows.length===0 && (
         <div className="flex flex-col items-center gap-2 py-8 text-center">
           <p className="text-sm font-black text-zinc-300">

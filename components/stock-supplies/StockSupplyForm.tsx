@@ -138,7 +138,7 @@ const fieldClass = (invalid = false) =>
       : 'border-zinc-800 focus:border-amber-500'
   }`;
 
-type StockSupplyFormProps={initial?:StockSupply;busy?:boolean;submitLabel:string;onSubmit:(value:StockSupplyFormValue,expectedRevision?:string|null)=>Promise<void>};
+type StockSupplyFormProps={initial?:StockSupply;busy?:boolean;defaultFreightKind?:FreightKind;defaultFreightMotoboyId?:string;submitLabel:string;onSubmit:(value:StockSupplyFormValue,expectedRevision?:string|null)=>Promise<void>};
 export function StockSupplyForm(props:StockSupplyFormProps){
   const uid=useAppStore(s=>s.user?.uid);
   if(!uid)return null;
@@ -148,14 +148,16 @@ function AccountStockSupplyForm({
   uid,
   initial,
   busy,
+  defaultFreightKind,
+  defaultFreightMotoboyId,
   submitLabel,
   onSubmit,
 }: StockSupplyFormProps&{uid:string}) {
   const stockProducts = useAppStore((state) => state.stockProducts);
   const motoboys=useAppStore(s=>s.motoboys);
   const freightDrivers=useMemo(()=>motoboys.filter(m=>m.active&&m.settlement_required!==false),[motoboys]);
-  const [freightKind,setFreightKind]=useState<FreightKind>(initial?.freight_kind||'legacy');
-  const [freightMotoboyId,setFreightMotoboyId]=useState(initial?.freight_motoboy_id||'');
+  const [freightKind,setFreightKind]=useState<FreightKind>(initial?.freight_kind||defaultFreightKind||'legacy');
+  const [freightMotoboyId,setFreightMotoboyId]=useState(initial?.freight_motoboy_id||freightDrivers.find(d=>d.id===defaultFreightMotoboyId)?.id||'');
   const freightPosted=Boolean(initial?.freight_posted_at);
 
   const products = useMemo(
