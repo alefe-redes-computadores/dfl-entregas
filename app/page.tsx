@@ -16,6 +16,7 @@ import { isSyntheticOperationalRoute, routeOperationalDateKey, operationalDateFr
 import { operationalRouteIndex, orderOperationalDate, ordersForContext, CONTEXT_ORIGINS, CONTEXT_ORIGIN_LABEL, countContextOrigins } from '@/lib/operation/contextual-orders';
 import { selectedShiftContext, currentOpenShift } from '@/lib/operation/shift-context';
 import { getMotoboyDayData } from '@/lib/motoboy-analytics';
+import { driverSettlementContext } from '@/lib/operation/recorded-settlement';
 import { TrendingUp, Package, Eye, EyeOff, Filter, Users, Bike, ShoppingBag, Store, Clock3, CheckCircle2, Search, ChevronDown, UserRound, Wallet, ArrowUpRight, Banknote, QrCode, CreditCard } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { isSuperadminUid } from '@/lib/access/roles';
@@ -96,6 +97,9 @@ export default function HomePage() {
   const pickupRows=useMemo(()=>stockSupplies.map(pickupRouteProjection).filter((row):row is NonNullable<typeof row>=>Boolean(row&&row.date===selectedDateKey&&(!globalMotoboy||row.motoboyId===globalMotoboy))),[stockSupplies,selectedDateKey,globalMotoboy]);
   const homeVisualScope = `home:${selectedDateKey}:${globalMotoboy || 'all'}`;
   const selectedMotoboy = motoboys.find(item=>item.id===globalMotoboy);
+  const operationalExpenses=useAppStore(state=>state.operationalExpenses);
+  const motoboyAdjustments=useAppStore(state=>state.motoboyAdjustments);
+  const driverSettlement=useMemo(()=>isOwner&&selectedMotoboy?driverSettlementContext(operationalExpenses,motoboyAdjustments,selectedMotoboy.id,selectedDateKey):null,[isOwner,selectedMotoboy,selectedDateKey,operationalExpenses,motoboyAdjustments]);
 
   /*
    * Tomografia operacional da Home.
@@ -424,7 +428,7 @@ export default function HomePage() {
                   })}`}
             </p>
             <p className="mt-1 truncate text-[9px] font-bold text-zinc-600">
-              {liveContext?'Valor dos pedidos':'Valor dos concluídos'}
+              {globalMotoboy?'Valor transportado':liveContext?'Valor dos pedidos':'Valor dos concluídos'}
             </p>
           </div>
         </div>
@@ -495,16 +499,36 @@ export default function HomePage() {
       {globalMotoboy && isOwner && (() => {
         const selected = motoboys.find((motoboy) => motoboy.id === globalMotoboy);
         if (!selected) return null;
-        return <nav aria-label="Ações do motoboy filtrado" className="flex flex-wrap items-center gap-2 rounded-[17px] border border-emerald-500/20 bg-emerald-500/[.045] p-2.5">
-          <span className="min-w-0 flex-1 text-[11px] font-bold text-zinc-300"><Bike size={14} className="mr-1 inline text-emerald-300"/>{selected.name} <small className="block text-[10px] font-normal text-zinc-500">Filtro mantido · atalhos não alteram a seleção</small></span>
-          <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/details?id=${encodeURIComponent(selected.id)}`,true))} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900 px-3 text-[11px] font-black text-zinc-200"><UserRound size={15}/> Perfil <ArrowUpRight size={13}/></button>
-          <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/acerto?id=${encodeURIComponent(selected.id)}&date=${encodeURIComponent(selectedDateKey)}`,true))} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-amber-500/25 bg-amber-500/[.08] px-3 text-[11px] font-black text-amber-200"><Wallet size={15}/> Acerto</button>
-          {driverDay&&<div className="grid w-full grid-cols-2 gap-2 border-t border-zinc-800 pt-2"><div><p className="text-[10px] text-zinc-400">Paradas confirmadas</p><b className="text-sm text-zinc-100">{driverDay.physicalDeliveryCount} · {driverDay.orderCount} pedido(s)</b></div><div><p className="text-[10px] text-zinc-400">Remuneração bruta estimada</p><b className="text-sm text-zinc-100">{!liveContext||!driverDay.routes.length?'Consultar acerto':selected.settlement_required===false?'Sem acerto':!selected.payment_rule?'Regra não configurada':isPrivacyMode?'R$ •••':driverDay.fee.amount.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</b></div><p className="col-span-2 text-[10px] text-zinc-500">Estimativa pela regra atual; não comprova pagamento, saldo ou acerto.</p></div>}
+        const money=(amount:number|null|undefined)=>amount==null?'Não registrado':isPrivacyMode?'R$ •••':amount.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+        const receipt=driverSettlement?.receipt;
+        const status=driverSettlement?.state==='conflict'?'Registros divergentes':driverSettlement?.state==='carried'?'Saldo transportado':driverSettlement?.state==='declared_settled'?'Quitação declarada':driverSettlement?.state==='zero'?'Diferença zero registrada':receipt?'Acerto registrado':selected.settlement_required===false?'Sem acerto exigido':'Sem recibo carregado';
+        const estimate=Boolean(!receipt&&driverSettlement?.state!=='conflict'&&liveContext&&driverDay?.routes.length&&selected.settlement_required!==false&&selected.payment_rule);
+        return <nav aria-label="Ações do motoboy filtrado" className="space-y-3 rounded-[20px] border border-emerald-500/20 bg-zinc-900/45 p-3">
+          <div className="flex items-center gap-2.5"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-500/10 text-emerald-300"><Bike size={22}/></span><div className="min-w-0 flex-1"><p className="break-words text-sm font-black text-zinc-100">{selected.name}</p><p className="text-[10px] text-zinc-500">Atividade no período selecionado</p></div></div>
+          {driverDay&&<div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1fr)] gap-1.5 text-center">
+            <div className="min-w-0 rounded-xl bg-zinc-950/40 px-1 py-2.5"><b className="text-lg font-black text-zinc-100">{driverDay.physicalDeliveryCount}</b><p className="text-[10px] leading-tight text-zinc-400">Paradas confirmadas</p></div>
+            <div className="min-w-0 rounded-xl border border-emerald-500/15 bg-emerald-500/[.07] px-1 py-2.5"><b className="break-words text-sm font-black text-emerald-300">{receipt?money(driverSettlement?.net):estimate?money(driverDay.fee.amount):'Consultar'}</b><p className="mt-0.5 text-[10px] leading-tight text-zinc-400">{receipt?'Líquido registrado':estimate?'Bruto estimado':'Remuneração'}</p></div>
+            <div className="min-w-0 rounded-xl bg-zinc-950/40 px-1 py-2.5"><b className="text-lg font-black text-zinc-100">{driverDay.completedRoutes}</b><p className="text-[10px] leading-tight text-zinc-400">Rotas realizadas</p></div>
+          </div>}
+          <div aria-label="Estado do acerto" className="space-y-2 border-t border-zinc-800 pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-1"><span className="text-[11px] font-bold text-zinc-400">Acerto do período</span><span className="text-[11px] font-bold text-amber-200">{status}</span></div>
+            {driverSettlement?.state!=='conflict'&&driverSettlement&&(receipt||driverSettlement.advances!==0||driverSettlement.deductions!==0||driverSettlement.additions!==0)&&<div className="grid grid-cols-2 gap-2 text-[10px] text-zinc-400">
+              <div>Adiantamentos {receipt?'registrados':'nos ajustes pendentes'}<b className="block break-words text-xs text-zinc-200">{money(driverSettlement.advances)}</b></div>
+              <div>Abatimentos (incl. adiant.)<b className="block break-words text-xs text-zinc-200">{money(driverSettlement.deductions)}</b></div>
+              <div>Acréscimos<b className="block break-words text-xs text-zinc-200">{money(driverSettlement.additions)}</b></div>
+              {driverSettlement.state==='carried'&&<div>{driverSettlement.carryDirection==='store_credit'?'Saldo original da loja':driverSettlement.carryDirection==='motoboy_credit'?'Saldo original do motoboy':'Saldo original'}<b className="block break-words text-xs text-amber-300">{money(driverSettlement.carryAmount)}</b></div>}
+            </div>}
+            <p className="text-[10px] leading-relaxed text-zinc-500">{driverSettlement?.state==='conflict'?'Consulte o acerto para verificar a divergência.':receipt?'Valores do recibo original; não comprovam pagamento bancário ou conciliação posterior.':estimate?'Estimativa pela regra atual; não comprova pagamento, saldo ou acerto.':'Sem confirmação financeira neste recorte; consulte o acerto.'}</p>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/details?id=${encodeURIComponent(selected.id)}`,true))} className="inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900 px-2 text-[11px] font-black text-zinc-200"><UserRound size={15}/> Perfil <ArrowUpRight size={13}/></button>
+            <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/acerto?id=${encodeURIComponent(selected.id)}&date=${encodeURIComponent(selectedDateKey)}`,true))} className="inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-amber-500/25 bg-amber-500/[.08] px-2 text-[11px] font-black text-amber-200"><Wallet size={15}/> Conferir acerto</button>
+          </div>
         </nav>;
       })()}
 
 
-      {!liveContext&&operationSummary}
+      {!liveContext&&!globalMotoboy&&operationSummary}
       {pendingStoreOrders.length > 0 && !globalMotoboy && (
         <section className="flex flex-col gap-2 rounded-[20px] border border-amber-500/30 bg-amber-500/[.035] p-3">
           <div className="flex items-center justify-between px-1">
@@ -623,7 +647,7 @@ export default function HomePage() {
         />
       )}
 
-      {liveContext&&operationSummary}
+      {(liveContext||globalMotoboy)&&operationSummary}
 
       {todaySelected&&!globalMotoboy&&<section aria-label="Ferramentas de consulta" className="rounded-[18px] border border-zinc-700/70 bg-zinc-900/50 p-1.5">
         <button type="button" aria-expanded={homeToolsOpen} aria-controls="dfl-home-tools"

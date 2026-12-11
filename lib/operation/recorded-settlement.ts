@@ -1,4 +1,5 @@
-import type { OperationalExpense } from '@/types';
+import type { OperationalExpense, MotoboyAdjustment } from '@/types';
+import { pendingAdjustmentsForSettlement, settlementSourceId } from '@/lib/motoboy-settlement-authority';
 export type RecordedSettlementRow={label:string;value:string};
 /** A receipt is not a calculation with today's rules. Missing fields remain unknown. */
 export function recordedSettlementRows(expense:OperationalExpense,detailed=false):RecordedSettlementRow[]{
@@ -38,4 +39,30 @@ export function recordedSettlementRows(expense:OperationalExpense,detailed=false
 export function recordedSettlementText(expense:OperationalExpense,name:string,date:string):string{
  const label=expense.motoboy_name?.trim()||name;
  return ['*ACERTO REGISTRADO · DFL ENTREGAS*',label,date.split('-').reverse().join('/'),...recordedSettlementRows(expense,true).map(r=>r.label+': '+r.value),'Valores do registro original. Não comprovam transferência posterior. Detalhes de rota e pedidos não foram congelados neste recibo.'].join('\n');
+}
+
+/** Read-only projection for CTX02. Never use the current tariff to reconstruct a receipt,
+ * and never treat an outstanding calculated difference as an executed payment. */
+export function driverSettlementContext(expenses:readonly OperationalExpense[],adjustments:MotoboyAdjustment[],driverId:string,date:string){
+ const sourceId=settlementSourceId(driverId,date);
+ const candidates=expenses.filter(e=>e.source_kind==='motoboy_settlement'&&e.source_id===sourceId);
+ const valid=(value:unknown)=>typeof value==='number'&&Number.isFinite(value)&&value>=0?value:null;
+ const sum=(rows:readonly {amount:number}[])=>{
+  if(rows.some(r=>valid(r.amount)===null))return null;
+  const cents=rows.reduce((total,r)=>total+Math.round(r.amount*100),0);
+  return Number.isSafeInteger(cents)?cents/100:null;
+ };
+ const conflict=candidates.length>1||candidates.some(e=>e.motoboy_id!==driverId||(e.operational_date!=null&&e.operational_date!==date));
+ const receipt=!conflict&&candidates.length===1?candidates[0]:undefined;
+ const pending=pendingAdjustmentsForSettlement(adjustments,driverId,date);
+ const rows=receipt?receipt.settlement_adjustments:pending;
+ const unique=Array.isArray(rows)&&new Set(rows.map(r=>r.id)).size===rows.length;
+ const advances=unique?sum(rows!.filter(r=>r.kind==='advance'&&r.direction==='deduction')):null;
+ const deductions=unique?sum(rows!.filter(r=>r.direction!=='addition')):null;
+ const additions=unique?sum(rows!.filter(r=>r.direction==='addition')):null;
+ const carried=receipt?.settlement_carry_forward===true;
+ const disposition=receipt?.settlement_balance_disposition;
+ const carryAmount=carried&&receipt?.settlement_direction==='store_credit'?valid(receipt.settlement_store_credit):carried&&receipt?.settlement_direction==='motoboy_credit'?valid(receipt.settlement_motoboy_credit):null;
+ const state=conflict?'conflict':!receipt?'unconfirmed':carried?'carried':disposition==='settled'&&receipt.settlement_cash_conference_confirmed===true?'declared_settled':disposition==='zero'&&receipt.settlement_cash_conference_confirmed===true&&receipt.settlement_cash_balance===0?'zero':'recorded';
+ return {state,receipt,net:valid(receipt?.settlement_net_payable),gross:valid(receipt?.settlement_gross_amount??receipt?.amount),advances,deductions,additions,carryAmount,carryDirection:carried?receipt?.settlement_direction:undefined,recordedStops:valid(receipt?.settlement_delivery_count),recordedRoutes:valid(receipt?.settlement_route_count)};
 }

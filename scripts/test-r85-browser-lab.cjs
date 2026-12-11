@@ -249,6 +249,10 @@ try{
   await page.getByRole('button',{name:'Entregador Laboratório',exact:true}).click();
   const driverActions=page.getByRole('navigation',{name:'Ações do motoboy filtrado'});
   await driverActions.getByRole('button',{name:/Perfil/}).waitFor();
+  await driverActions.getByText('Sem recibo carregado',{exact:true}).waitFor();
+  await driverActions.getByText('Rotas realizadas',{exact:true}).waitFor();
+  await driverActions.getByRole('button',{name:'Conferir acerto',exact:true}).waitFor();
+  await page.screenshot({path:path.join(artifacts,'ctx02-driver-'+width+'.png'),fullPage:true});
   assert.equal(await route.getByRole('button',{name:'Consultar acerto'}).count(),0,'no duplicate settlement shortcut when driver filtered');
   await driverActions.getByRole('button',{name:/Perfil/}).click();
   await page.waitForURL(u=>u.pathname==='/motoboys/details'&&u.searchParams.get('id')==='fixture-driver');
@@ -278,8 +282,10 @@ try{
   await routeHeader.waitFor();
   await page.waitForFunction(()=>document.querySelector('[data-dfl-op-route="true"]')?.getAttribute('data-dfl-op-route-expanded')==='true');
   assert.equal(await routeHeader.getAttribute('aria-expanded'),'true','route expanded state retained after navigation');
-  // Exercise the actual nested return chain (not a simulated URL-only helper).
-  await route.getByRole('button',{name:'Ver detalhes da rota',exact:true}).click();
+  // Exercise the actual nested return chain through the contextual tools panel.
+  const returnTools=route.getByRole('button',{name:'Ferramentas da rota'});
+  if(await returnTools.getAttribute('aria-expanded')!=='true')await returnTools.click();
+  await route.getByRole('region',{name:'Ferramentas e compartilhamento'}).getByRole('button',{name:'Ver detalhes da rota',exact:true}).click();
   await page.waitForURL(u=>u.pathname==='/rotas/details'&&u.searchParams.get('id')==='fixture-route'&&u.searchParams.get('returnTo')==='/');
   const routeUrl=new URL(page.url());
   await page.getByRole('button',{name:'Editar rota',exact:true}).click();

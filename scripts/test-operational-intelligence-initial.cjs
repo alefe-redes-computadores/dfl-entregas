@@ -330,3 +330,20 @@ assert.deepEqual(catalogLinks.selectBeverageCatalogLink('2 Coca 2L',[],'COCA 2L'
  await catalogLinks.assertBeverageCatalogLinks([{...row,previous:explicit}],async()=>{throw Error('Historical identity must not be reassigned');});
  console.log('GOLD catalog relation guard passed');
 })().catch(error=>{console.error(error);process.exitCode=1;});
+
+const {driverSettlementContext}=load('lib/operation/recorded-settlement.ts');
+const receiptFixture={id:'rec',source_kind:'motoboy_settlement',source_id:'motoboy:driver:2026-12-10',motoboy_id:'driver',operational_date:day,amount:108,settlement_net_payable:88,settlement_adjustments:[{id:'advance',kind:'advance',direction:'deduction',amount:20}],settlement_cash_conference_confirmed:true,settlement_balance_disposition:'carry_forward',settlement_carry_forward:true,settlement_direction:'motoboy_credit',settlement_motoboy_credit:88};
+const pendingFixture={id:'next',motoboy_id:'driver',operational_date:day,status:'pending',kind:'advance',direction:'deduction',amount:5};
+const ctx=driverSettlementContext([receiptFixture],[pendingFixture],'driver',day);
+assert.equal(ctx.state,'carried');assert.equal(ctx.net,88);assert.equal(ctx.advances,20);assert.equal(ctx.carryAmount,88);
+assert.equal(driverSettlementContext([receiptFixture],[pendingFixture],'other',day).state,'unconfirmed');
+assert.equal(driverSettlementContext([receiptFixture],[pendingFixture],'driver','2026-12-09').net,null);
+assert.equal(driverSettlementContext([receiptFixture,{...receiptFixture,id:'dup'}],[],'driver',day).state,'conflict');
+assert.equal(driverSettlementContext([{...receiptFixture,motoboy_id:'other'}],[],'driver',day).state,'conflict');
+assert.equal(driverSettlementContext([], [pendingFixture], 'driver',day).advances,5);
+assert.equal(driverSettlementContext([], [{...pendingFixture,status:'cancelled'}], 'driver',day).advances,0);
+assert.equal(driverSettlementContext([{...receiptFixture,settlement_adjustments:undefined,settlement_net_payable:undefined}],[],'driver',day).net,null);
+assert.equal(driverSettlementContext([{...receiptFixture,settlement_adjustments:undefined}],[],'driver',day).advances,null);
+assert.equal(driverSettlementContext([{...receiptFixture,settlement_carry_forward:false,settlement_balance_disposition:'settled',settlement_cash_conference_confirmed:false}],[],'driver',day).state,'recorded');
+assert.equal(driverSettlementContext([{...receiptFixture,settlement_carry_forward:false,settlement_balance_disposition:'settled'}],[],'driver',day).state,'declared_settled');
+console.log('CTX02 recorded settlement authority: exact identity, conflict, advances, legacy gaps and disposition PASS');
