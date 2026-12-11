@@ -3,6 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const ts=require('typescript');
+const {loadPure}=require('./helpers/load-residual-pure.cjs');
 const file='lib/delivery-inbox.ts';
 const source=fs.readFileSync(file,'utf8');
 const output=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
@@ -15,7 +16,8 @@ const localStorage={
  removeItem(k){storage.delete(k)}
 };
 const sandbox={exports:{},module:{exports:{}},require(name){
- if(name==='@/lib/ifood-parser-quality')return{assessIfoodParseQuality:()=>({issues:[]})};
+ if(name==='@/lib/ifood-parser-quality')return loadPure('lib/ifood-parser-quality.ts');
+ if(name==='@/lib/operation/marketplace-text-parser')return loadPure('lib/operation/marketplace-text-parser.ts');
  throw Error('Import inesperado no contrato R218: '+name);
 },localStorage,window:{},console,Date,Intl,Math,Number,String,JSON,Set,Map};
 vm.runInNewContext(output,sandbox,{timeout:3000,filename:file});

@@ -49,7 +49,7 @@ assert.equal(parsed.ifoodId, '12345678');
 assert.equal(buildIfoodParseGuide(sample, parsed).find(item => item.key === 'ifood').state, 'complete');
 const read = file => fs.readFileSync(file, 'utf8');
 const page = read('app/entregas/nova/page.tsx');
-assert.ok(page.includes('buildIfoodParseGuide(deferredMagicText, liveParsedOrders[0])'));
+assert.ok(page.includes('buildIfoodParseGuide(deferredMagicText,liveParsedOrders[0]).filter(item=>item.key!==\'address\'||fulfillmentMode===\'delivery\')'));
 assert.ok(page.includes('aria-busy={parserUpdating}'));
 assert.ok(page.includes("item.state==='partial'&&item.value"));
 const card = read('components/home/DeliveryCard.tsx');

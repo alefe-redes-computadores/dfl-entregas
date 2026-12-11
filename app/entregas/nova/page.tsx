@@ -440,7 +440,7 @@ const [routeId, setRouteId] = useState('');
     if(parsed.phone){setPhone(formatPhoneInput(parsed.phone));identified.push('Zap')}
     if(parsed.address){setStreetAddress(parsed.address);identified.push('Endereço')}
     if(parsed.mapsLink){setMapsLink(parsed.mapsLink);identified.push('Link Maps')}
-    if(parsed.paymentReview){toast.warning('Pagamento contraditório. Confira o estado antes de salvar.');}
+    if(parsed.paymentReview){if(isKeeta)setKeetaMethodKnown(false);toast.warning('Pagamento contraditório. Confira o estado antes de salvar.');}
     if(parsed.paymentMethod&&!parsed.paymentReview){setPaymentMethod(parsed.paymentMethod);setIsPaid(parsed.isPaid&&!parsed.paymentReview);if(parsed.paymentMethod!=='dinheiro'||parsed.isPaid)setChangeFor('');identified.push(parsed.isPaid&&!parsed.paymentReview?'Pago no app':'Pagamento')}
     else if (isKeeta&&!parsed.paymentReview&&parsed.isPaid) setIsPaid(true);
     if (isKeeta&&parsed.paymentMethod&&!parsed.paymentReview) setKeetaMethodKnown(true);

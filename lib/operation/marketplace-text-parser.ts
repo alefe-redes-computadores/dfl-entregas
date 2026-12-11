@@ -10,6 +10,9 @@ function collectOrderOriginEvidence(raw:string){
   const clean=line.trim().replace(/^[•*]+\s*/,'');
   const heading=clean.match(/^(?:(?:origem|canal|plataforma)\s*[:\-]\s*)?(ifood|99\s*food|food\s*99|keeta|whatsapp|loja)\s*[:\-]?\s*$/i)?.[1]?.toLowerCase().replace(/\s/g,'');
   if(heading)evidence.add(heading==='99food'||heading==='food99'?'food99':heading as TextOrderSource);
+  // Explicit legacy order heading only; a phone, note or number alone is not provenance.
+  const namedOrder=clean.match(/^pedido\s+(?:via\s+)?(ifood|99\s*food|food\s*99|keeta|whatsapp|loja)(?:\s*[:#-]?\s*[a-z0-9][a-z0-9-]{2,39})?$/i)?.[1]?.toLowerCase().replace(/\s/g,'');
+  if(namedOrder)evidence.add(namedOrder==='99food'||namedOrder==='food99'?'food99':namedOrder as TextOrderSource);
   if(/^\s*(?:id\s*ifood|ifood\s*id)\s*[:#-]?\s*\d{8}\s*$/i.test(clean))evidence.add('ifood');
  }
  return evidence;

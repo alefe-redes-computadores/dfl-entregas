@@ -287,10 +287,12 @@ assert.deepEqual([...neighbors.entries()].map(([id,v])=>[id,v.position,v.total])
 const orderStore=fs.readFileSync('store/useAppStore.ts','utf8');
 const singleWriter=orderStore.slice(orderStore.indexOf('      addDelivery: async'),orderStore.indexOf('      addDeliveries: async'));
 const batchWriter=orderStore.slice(orderStore.indexOf('      addDeliveries: async'),orderStore.indexOf('      allocateSiteDelivery: async'));
-assert(singleWriter.includes("transaction.get(doc(db,'routes',realRouteId))"));
+assert(singleWriter.includes("const routeRef=realRouteId?doc(db,'routes',realRouteId):null;")&&singleWriter.includes('transaction.get(routeRef)'));
 assert(singleWriter.includes("remoteRoute.data()?.status!=='aberta'"));
-assert(singleWriter.indexOf("transaction.get(doc(db,'routes',realRouteId))")<singleWriter.indexOf('transaction.set(ref, safeData)'));
+assert(singleWriter.indexOf("transaction.get(routeRef)")<singleWriter.indexOf('transaction.set(ref, safeData)'));
 assert(batchWriter.includes("realRouteIds.map(id=>transaction.get(doc(db,'routes',id)))"));
+assert(singleWriter.includes('assertAssociationStartState(observedRoute,route)')&&singleWriter.includes('transaction.update(routeRef,sanitizeForFirebase(routeMembershipPatch('));
+assert(batchWriter.includes('routeMembershipPatch(route,nextEntityRevision('));
 assert(batchWriter.includes("remoteRoutes.some(route=>!route.exists()||route.data()?.status!=='aberta')"));
 assert(batchWriter.indexOf("realRouteIds.map(id=>transaction.get(doc(db,'routes',id)))")<batchWriter.indexOf('prepared.forEach((item, index) => transaction.set'));
 assert(singleWriter.includes("syncOwnerStillCurrent(actorUid,get().user?.uid)")&&batchWriter.includes("syncOwnerStillCurrent(batchActorUid,get().user?.uid)"));

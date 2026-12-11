@@ -4,6 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const ts=require('typescript');
+const {loadPure}=require('./helpers/load-residual-pure.cjs');
 let checks=0;
 function verify(value,message){assert.ok(value,message);checks++}
 const date=(delivery)=>delivery.created_at||delivery.createdAt||undefined;
@@ -38,7 +39,8 @@ for(let seed=0;seed<12;seed++){
  }
 }
 const inbox=readModule('lib/delivery-inbox.ts',{
- '@/lib/ifood-parser-quality':{assessIfoodParseQuality:()=>({issues:[]})},
+ '@/lib/ifood-parser-quality':loadPure('lib/ifood-parser-quality.ts'),
+ '@/lib/operation/marketplace-text-parser':loadPure('lib/operation/marketplace-text-parser.ts'),
 });
 const mk=(id,ifoodId,orderId,source='ifood')=>({id,source,rawText:'texto',parsed:{ifoodId,orderId,customerName:'M',address:'Rua A'}});
 let x=inbox.dedupeInboxImport([mk('1','123','321'),mk('2','123','321'),mk('3','124','322')],[]);

@@ -3,6 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const ts=require('typescript');
+const {loadPure}=require('./helpers/load-residual-pure.cjs');
 const source=fs.readFileSync('lib/delivery-inbox.ts','utf8');
 const output=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
 const store=new Map();
@@ -14,7 +15,8 @@ const localStorage={
  removeItem(k){store.delete(k)},
 };
 const sandbox={exports:{},module:{exports:{}},require(name){
- if(name==='@/lib/ifood-parser-quality')return{assessIfoodParseQuality:()=>({issues:[]})};
+ if(name==='@/lib/ifood-parser-quality')return loadPure('lib/ifood-parser-quality.ts');
+ if(name==='@/lib/operation/marketplace-text-parser')return loadPure('lib/operation/marketplace-text-parser.ts');
  throw Error('Dependencia nao permitida: '+name);
 },window:{},localStorage,Date,Intl,Math,Number,String,JSON,Map,Set};
 vm.runInNewContext(output,sandbox,{timeout:3000});
@@ -23,8 +25,10 @@ const parsed={ifoodId:'',orderId:'123456',customerName:'Cliente',address:'Rua X'
 assert.equal(api.inferInboxSource('Pedido via WhatsApp 123456',parsed),'whatsapp');
 assert.equal(api.inferInboxSource('Pedido 99 Food 123456',parsed),'food99');
 assert.equal(api.inferInboxSource('Pedido iFood 123456',parsed),'ifood');
-assert.equal(api.inferInboxSource('Pedido legado 123456',parsed),'ifood');
-assert.equal(api.inferInboxSource('Pedido', {...parsed,ifoodId:'765432'}),'ifood');
+assert.equal(api.inferInboxSource('Pedido legado 123456',parsed),'texto');
+assert.equal(api.inferInboxSource('Pedido', {...parsed,ifoodId:'765432'}),'texto');
+assert.equal(api.inferInboxSource('WhatsApp: 34999990000',parsed),'texto','contact is not channel');
+assert.equal(api.inferInboxSource('Keeta\niFood',parsed),'texto','conflicting explicit sources require review');
 const prefix='dfl-delivery-inbox-v1:';
 const invalid=prefix+'2026-02-30';
 const resolved=prefix+'2020-01-01';

@@ -3,6 +3,7 @@
 const fs=require('node:fs');
 const assert=require('node:assert/strict');
 const ts=require('typescript');
+const {loadPure}=require('./helpers/load-residual-pure.cjs');
 const read=(path)=>fs.readFileSync(path,'utf8');
 const load=(file,stubs={})=>{
   const output=ts.transpileModule(read(file),{fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
@@ -37,7 +38,7 @@ ok(p.isKeetaCommercialId('K-12345'),'formato ID não assume seis dígitos');
 ok(!p.isKeetaCommercialId(''),'sem ID bloqueia gravação');
 ok(!p.isKeetaCommercialId('123/456'),'sem barras em ID comercial');
 
-const inbox=load('lib/delivery-inbox.ts',{'@/lib/ifood-parser-quality':{assessIfoodParseQuality:()=>({issues:[]})}});
+const inbox=load('lib/delivery-inbox.ts',{'@/lib/ifood-parser-quality':loadPure('lib/ifood-parser-quality.ts'),'@/lib/operation/marketplace-text-parser':loadPure('lib/operation/marketplace-text-parser.ts')});
 ok(!read('lib/delivery-inbox.ts').includes("from '@/lib/keeta-order'"),'Caixa independente de import Keeta em contratos legados offline');
 equal(inbox.inferInboxSource(raw,item),'keeta','inferência explícita Keeta');
 equal(inbox.inferInboxSource('Pedido 123456',noGuess),'texto','texto não vira Keeta por palpite');
@@ -48,7 +49,7 @@ const incomplete=inbox.createInboxDraft(noGuess,'Keeta\nCliente: Ana','2026-11-0
 equal(incomplete.status,'review','sem ID exige revisão');
 ok(incomplete.missingFields.some(x=>x.includes('Keeta')),'indica o campo que falta');
 const withoutAmount=inbox.createInboxDraft(noMoney,'Keeta\nPedido: Q7788','2026-11-06',[],2,'keeta');
-ok(withoutAmount.missingFields.some(x=>x.includes('valor Keeta')),'valor ausente não vira zero silencioso');
+ok(withoutAmount.missingFields.some(x=>x==='valor'),'valor ausente não vira zero silencioso');
 const existing={id:'already-keeta',origin:'keeta',order_id:'K-12345',created_at:new Date().toISOString()};
 ok(Boolean(inbox.findInboxDuplicate(item,[existing],'keeta')),'reimportação Keeta mesmo dia bloqueada');
 equal(inbox.findInboxDuplicate(item,[{...existing,origin:'food99'}],'keeta'),null,'número igual em 99Food não colide');
@@ -69,13 +70,13 @@ const sources={
   'store/useAppStore.ts':['leftKeeta','rightKeeta',"delivery.origin === 'keeta'",'deliveryImportDocumentId'],
   'lib/delivery-inbox.ts':["source === 'keeta'",'selectedSource?: DeliveryInboxSource'],
   'lib/operation/marketplace-text-parser.ts':['parseKeetaOrdersText(input)'],
-  'app/loja/caixa-de-entrada/page.tsx':['parseMarketplaceOrders(chosenSource,raw','setImportSource','sourceMeta[draft.source]'],
+  'app/loja/caixa-de-entrada/page.tsx':['parseUniversalOrders(raw,importSource','setImportSource','sourceMeta[draft.source]'],
   'app/entregas/nova/page.tsx':["setOrigin('keeta')", "setFulfillmentMode(mode)", "origin==='keeta'", "logistics_provider:fulfillmentMode==='delivery'?'dfl':origin==='keeta'?'keeta'",'isKeetaCommercialId(orderId)'],
   'app/entregas/editar/page.tsx':["origin === 'keeta'", "origin === 'keeta' ? 'keeta'"],
   'lib/delivery-presentation.ts':["delivery.origin === 'keeta'", "'Pedido Keeta'"],
   'components/home/DeliveryCard.tsx':['keeta: { label: \'KEETA\''],
   'app/entregas/page.tsx':['...CONTEXT_ORIGINS','contextualCommercialOrigin'],
-  'lib/operation/contextual-orders.ts':["'ifood','food99','keeta','site','loja','unknown'","order.origin==='keeta'","keeta:'Keeta'"],
+  'lib/operation/contextual-orders.ts':["'ifood','food99','keeta','site','loja','whatsapp','unknown'","order.origin==='keeta'","keeta:'Keeta'"],
   'app/entregas/details/page.tsx':['<DeliveryOriginBadge channel={channel}'],
   'components/deliveries/DeliveryOriginBadge.tsx':["keeta:{word:'Keeta',background:'#7938e8'"],
   'lib/reports/buildReportModel.ts':["raw === 'keeta'", "logistics_provider === 'keeta'"],
