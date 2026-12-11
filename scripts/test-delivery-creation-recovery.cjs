@@ -6,7 +6,8 @@ const load=(file,req=()=>{throw Error('unexpected dependency')})=>{
  new Function('module','exports','require',t.outputText)(m,m.exports,req);return m.exports;
 };
 const identity=load('lib/operation/delivery-import-identity.ts');
-const api=load('lib/operation/delivery-creation-recovery.ts',name=>{assert.equal(name,'./delivery-import-identity');return identity;});
+const draftApi=load('lib/operation/delivery-form-draft.ts');
+const api=load('lib/operation/delivery-creation-recovery.ts',name=>{if(name==='./delivery-import-identity')return identity;if(name==='./delivery-form-draft')return draftApi;throw Error('unexpected dependency '+name);});
 class Memory{
  constructor(){this.map=new Map();}
  get length(){return this.map.size;}
@@ -47,8 +48,10 @@ const failure=new Memory();failure.setItem=()=>{throw Error('quota')};assert.thr
 assert.equal(failure.length,0);
 const page=fs.readFileSync('app/entregas/nova/page.tsx','utf8'),store=fs.readFileSync('store/useAppStore.ts','utf8'),hook=fs.readFileSync('hooks/useDeliveryCreationRecovery.ts','utf8');
 assert(page.indexOf('recovery.assertAvailable()')<page.indexOf('await findOrCreateCustomer('));
-assert(page.includes('const attempt=recovery.reserve(deliveriesToCreate);\n          await addDeliveries(deliveriesToCreate);\n          recovery.confirm(attempt);'));
-assert(page.includes('const attempt=recovery.reserve([deliveryToCreate]);await addDelivery(deliveryToCreate);recovery.confirm(attempt);'));
+assert(page.includes('pendingAttempt=recovery.reserve(deliveriesToCreate,submittedDraftLink);\n          await addDeliveries(deliveriesToCreate);\n          if(!recovery.accountCurrent())return;'));
+assert(page.includes('pendingAttempt=recovery.reserve([deliveryToCreate],submittedDraftLink);await addDelivery(deliveryToCreate);if(!recovery.accountCurrent())return;'));
+assert(page.indexOf('localDraft.stop();\n      if(pendingAttempt)recovery.confirm(pendingAttempt);')>page.indexOf("markInboxDraft(inboxDay, inboxDraftId, 'launched')"));
+assert(hook.includes('completedRef.current||lock.current')&&hook.includes('onRecovered();completedRef.current=true;setCompleted(true)'));
 assert.equal((store.match(/delivery.source_system!=='dfl_site'&&delivery.manual_contact_revision/g)||[]).length,2);
 assert(hook.includes('getDocFromServer')&&!hook.includes('kickManual')&&!hook.includes('findOrCreateCustomer'));
 assert(hook.indexOf('sameDeliveryAttemptContext(entry.attempt')<hook.indexOf('await store.addDelivery('));

@@ -2,6 +2,9 @@
 'use client';
 import { DeliveryOriginChoices, DeliveryOriginChoice, DeliveryModalitySelector } from '@/components/deliveries/DeliveryOriginBadge';
 import { useOperationalDraftGuard } from '@/components/navigation/OperationalDraftGuard';
+import { useDeliveryFormDraft } from '@/hooks/useDeliveryFormDraft';
+import { validateDeliveryFormFields } from '@/lib/operation/delivery-form-draft';
+import { DeliveryFormDraftPanel } from '@/components/deliveries/DeliveryFormDraftPanel';
 import { requestOperationalLeave, operationalBackTarget } from '@/lib/native/navigation';
 import { contactE164,contactChanged,contactDigits } from '@/lib/integration/contactCorrectionPolicy';
 import { botRecoveryStages } from '@/lib/integration/botRecoveryPolicy';
@@ -49,7 +52,12 @@ import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import type { Delivery, OrderOrigin, Customer, FulfillmentMode } from '@/types';
 import { defaultMarketplaceFulfillment } from '@/lib/operation/marketplace-modes';
 
-function DeliveryDetailsForm() {
+function DeliveryDetailsForm(){
+  const owner=useAppStore(s=>s.user?.uid);const params=useSearchParams();
+  if(!owner)return null;
+  return <AccountDeliveryDetailsForm key={JSON.stringify([owner,params.get('id')])}/>;
+}
+function AccountDeliveryDetailsForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const deliveryId = searchParams.get('id');
@@ -133,7 +141,8 @@ const [routeId, setRouteId] = useState('');
   const [observation, setObservation] = useState('');
 
   const [isSaving, setIsSaving] = useState(false);
-  const draftGuard=useOperationalDraftGuard(detailsReturn,isSaving);
+  const formDraftActions=useRef<{discard:()=>boolean;save:()=>boolean;stop:()=>void}|null>(null);
+  const draftGuard=useOperationalDraftGuard(detailsReturn,isSaving,{onDiscard:()=>formDraftActions.current?.discard()??true,onSaveDraft:()=>formDraftActions.current?.save()??false});
   const [formIssue, setFormIssue] = useState<DeliveryFormIssue | null>(null);
   useEffect(() => { setFormIssue(null); }, [fulfillmentMode, origin]);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -607,6 +616,46 @@ const [routeId, setRouteId] = useState('');
     }
   }, [deliveryId, deliveries, router, getCustomerById, routes, editOwner]);
 
+  const formSnapshot=useMemo(()=>({magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,streetAddress,mapsLink,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,isUrgent,excludeFromReports,drinks,beverageLinks,manualOrderItems,observation,notifyWhatsapp,moveWholeStop}),[magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,streetAddress,mapsLink,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,isUrgent,excludeFromReports,drinks,beverageLinks,manualOrderItems,observation,notifyWhatsapp,moveWholeStop]);
+  const localDraft=useDeliveryFormDraft({owner:editOwner,scope:JSON.stringify(['edit',deliveryId]),enabled:Boolean(editOwner&&currentDelivery),value:formSnapshot,revision:()=>editBaseline.current?.revision??null,dirty:draftGuard.dirty,suspended:isSaving||isDeleting,validate:(v):v is typeof formSnapshot=>validateDeliveryFormFields('edit',v),restore:saved=>{
+      setMagicText(saved.magicText);
+      setOrigin(saved.origin);
+      setManualCommercialChannel(saved.manualCommercialChannel);
+      setFulfillmentMode(saved.fulfillmentMode);
+      setRouteId(saved.routeId);
+      setOrderId(saved.orderId);
+      setIfoodId(saved.ifoodId);
+      setConfirmationCode(saved.confirmationCode);
+      setCustomerName(saved.customerName);
+      setPhone(saved.phone);
+      setTemporaryCustomerId(saved.temporaryCustomerId);
+      setStreetAddress(saved.streetAddress);
+      setMapsLink(saved.mapsLink);
+      setSelectedAddressNeighborhood(saved.selectedAddressNeighborhood);
+      setValue(saved.value);
+      setPaymentMethod(saved.paymentMethod);
+      setIsPaid(saved.isPaid);
+      setChangeFor(saved.changeFor);
+      setSplitEnabled(saved.splitEnabled);
+      setSplitCash(saved.splitCash);
+      setSplitOther(saved.splitOther);
+      setSplitOtherMethod(saved.splitOtherMethod);
+      setIfoodSubsidy(saved.ifoodSubsidy);
+      setHasIfoodSubsidy(saved.hasIfoodSubsidy);
+      setIsUrgent(saved.isUrgent);
+      setExcludeFromReports(saved.excludeFromReports);
+      setDrinks(saved.drinks);
+      setBeverageLinks(saved.beverageLinks);
+      setManualOrderItems(saved.manualOrderItems);
+      setObservation(saved.observation);
+      setMoveWholeStop(saved.moveWholeStop);
+      // A chave de consentimento existente foi hidratada da ficha; não restaurar autorização nova.
+      setNotifyWhatsapp(saved.notifyWhatsapp&&currentDelivery?.notify_whatsapp===true&&currentDelivery.manual_messaging_opt_in_v1===true);
+      setSiteContactConsent(false);setPixExplicit(false);setRecoverNoticeKey('');setReviewedStages(null);moveStopApproved.current=false;
+      draftGuard.markDirty();
+  }});
+  formDraftActions.current={discard:localDraft.discardOnLeave,save:localDraft.saveAndLeave,stop:localDraft.stop};
+
   const showFormIssue = (field: DeliveryFormField, message: string) => {
     setFormIssue({ field, message });
     if (field === 'route') setIsRouteDropdownOpen(true);
@@ -706,6 +755,7 @@ const [routeId, setRouteId] = useState('');
       setConfirmMoveStopOpen(true);return;
     }
     if(currentDelivery?.source_system!=='dfl_site'&&phone.trim()&&!explicitBrazilPhone(phone)&&phone!==formatPhoneInput(currentDelivery?.phone||'')){toast.error('Confira o telefone antes de salvar. O número não será alterado por inferência.');return;}
+    try{localDraft.persist(true);}catch{toast.warning('Não foi possível guardar a edição neste aparelho. Os campos continuam na tela.');return;}
     mutationFlight.current=true;
     setIsSaving(true);
     try {
@@ -852,6 +902,7 @@ const [routeId, setRouteId] = useState('');
         toast.info('Autorização salva para próximos avisos.',{description:'Nenhuma etapa anterior foi solicitada.'});
       }
 
+      localDraft.finish();
       toast.success(
         routeChanged && moveWholeStop && sameStopDeliveries.length > 1
           ? `${sameStopDeliveries.length} pedidos movidos com esta parada.`
@@ -890,6 +941,7 @@ const [routeId, setRouteId] = useState('');
     setIsDeleting(true);
     try {
       await deleteDelivery(deliveryId);
+      localDraft.finish();
       toast.success('Entrega excluída com sucesso!');
       router.replace(deliveriesReturn);
     } catch (error) {
@@ -921,9 +973,11 @@ const [routeId, setRouteId] = useState('');
     );
   }
 
+  if(currentDelivery&&localDraft.phase!=='ready'&&localDraft.phase!=='detached')return <DeliveryFormDraftPanel phase={localDraft.phase} savedAt={localDraft.savedAt} issue={localDraft.issue} canRestore={localDraft.canRestore} onRestore={localDraft.restore} onDiscard={localDraft.discardSaved} onDetach={localDraft.detach} onBack={()=>{localDraft.stop();router.replace(detailsReturn);}}}/>;
   return (
     <div data-dfl-r78-form="edit" data-dfl-unsaved-form={draftGuard.dirty?'true':undefined} onChangeCapture={draftGuard.markDirty} onClickCapture={event=>{const target=event.target as HTMLElement;if(target.closest('button')&&!target.closest('[data-dfl-leave],[data-dfl-section-jump],button[type="submit"]'))draftGuard.markDirty();}} className="relative flex flex-col gap-4 animate-in fade-in duration-300">
       {draftGuard.dialog}
+      {localDraft.issue&&<p role="alert" className="rounded-xl border border-amber-500/25 p-3 text-xs text-amber-200">{localDraft.issue}</p>}
       <header className="flex items-center gap-3">
         <button
           data-dfl-leave="true" onClick={() => draftGuard.requestLeave()}

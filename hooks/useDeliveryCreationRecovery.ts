@@ -8,12 +8,15 @@ import {currentOpenShift} from '@/lib/operation/shift-context';
 import {toast} from '@/lib/operational-toast';
 import {assertDeliveryAttemptCurrent,classifyDeliveryAttempt,finishDeliveryAttempt,listDeliveryAttempts,reserveDeliveryAttempt,sameDeliveryAttemptContext,type StoredDeliveryAttempt} from '@/lib/operation/delivery-creation-recovery';
 import type {Delivery} from '@/types';
+import type {DeliveryFormDraftLink} from '@/lib/operation/delivery-form-draft';
 
 function context(){
  const now=new Date(),shift=currentOpenShift(useAppStore.getState().storeSettings,now);
  return {day:shift?.date||dateKey(now),shiftOpenedAt:shift?.openedAt??null};
 }
-export function useDeliveryCreationRecovery(owner:string|undefined){
+export function useDeliveryCreationRecovery(owner:string|undefined,onRecovered:()=>void){
+ const completedRef=useRef(false);
+ const [completed,setCompleted]=useState(false);
  const [entries,setEntries]=useState<StoredDeliveryAttempt[]>([]);
  const [issue,setIssue]=useState('');
  const [ready,setReady]=useState(false);
@@ -36,15 +39,16 @@ export function useDeliveryCreationRecovery(owner:string|undefined){
  },[refresh]);
  function assertAvailable(){
   if(!owner||!sameAccount())throw Error('A conta mudou. Reabra o cadastro.');
-  if(lock.current||listDeliveryAttempts(localStorage,owner).length)throw Error('Confira a tentativa anterior antes de salvar outro pedido.');
+  if(completedRef.current||lock.current||listDeliveryAttempts(localStorage,owner).length)throw Error('Confira a tentativa anterior antes de salvar outro pedido.');
  }
- function reserve(orders:Delivery[]):StoredDeliveryAttempt{
+ function reserve(orders:Delivery[],formDraft:DeliveryFormDraftLink|null):StoredDeliveryAttempt{
   assertAvailable();
-  const entry=reserveDeliveryAttempt(localStorage,owner!,{version:1,...context(),orders});
+  const entry=reserveDeliveryAttempt(localStorage,owner!,{version:1,...context(),orders,formDraft});
   refresh();return entry;
  }
  function confirm(entry:StoredDeliveryAttempt){
   // A falha local posterior ao ACK nunca converte o pedido salvo em erro.
+  if(!sameAccount())return;
   try{finishDeliveryAttempt(localStorage,entry);}
   catch{toast.warning('Pedido confirmado; a tentativa local ainda precisa de conferência.');}
   if(mounted.current&&sameAccount())refresh();
@@ -69,6 +73,7 @@ export function useDeliveryCreationRecovery(owner:string|undefined){
    setProof({raw:entry.raw,state});
    if(action==='acknowledge'){
     if(state!=='confirmed')throw Error('A confirmação anterior mudou. Confira o estado atual.');
+    onRecovered();completedRef.current=true;setCompleted(true);
     confirm(entry);
     toast.success('Pedido anterior localizado. Nenhuma nova gravação ou mensagem foi solicitada.');
    }else if(action==='retry'){
@@ -82,6 +87,8 @@ export function useDeliveryCreationRecovery(owner:string|undefined){
     const store=useAppStore.getState();
     if(orders.length===1)await store.addDelivery(orders[0]);
     else await store.addDeliveries(orders);
+    if(!mounted.current||!sameAccount())return;
+    onRecovered();completedRef.current=true;setCompleted(true);
     confirm(entry);
     if(mounted.current&&sameAccount())toast.success('Tentativa original confirmada. Confira a Caixa de Entrada e os avisos na ficha do pedido.');
    }
@@ -89,5 +96,5 @@ export function useDeliveryCreationRecovery(owner:string|undefined){
    if(mounted.current&&sameAccount()){setIssue(error instanceof Error?error.message:'Não foi possível confirmar a tentativa.');}
   }finally{lock.current=false;if(mounted.current&&sameAccount())setChecking(false);}
  }
- return {entries,issue,ready,checking,proof,assertAvailable,reserve,confirm,run};
+ return {entries,issue,ready,checking,completed,proof,assertAvailable,reserve,confirm,run,accountCurrent:sameAccount};
 }

@@ -1,5 +1,6 @@
 import type { Delivery } from '@/types';
 import { deliveryImportDocumentId } from './delivery-import-identity';
+import {finishLinkedDeliveryFormDraft,validDeliveryFormDraftLink,type DeliveryFormDraftLink} from './delivery-form-draft';
 
 type LocalStorage = Pick<Storage,'length'|'key'|'getItem'|'setItem'|'removeItem'>;
 export type DeliveryCreationAttempt = {
@@ -7,8 +8,9 @@ export type DeliveryCreationAttempt = {
   day: string;
   shiftOpenedAt: string | null;
   orders: Delivery[];
+  formDraft?:DeliveryFormDraftLink|null;
 };
-export type StoredDeliveryAttempt = { key:string; raw:string; attempt:DeliveryCreationAttempt };
+export type StoredDeliveryAttempt = { owner:string; key:string; raw:string; attempt:DeliveryCreationAttempt };
 const prefix=(owner:string)=>{
   if(!owner.trim()||owner.length>256)throw Error('Entre na conta antes de recuperar pedidos.');
   return 'dfl:delivery-creation:v1:'+encodeURIComponent(owner)+':';
@@ -40,6 +42,7 @@ function parse(raw:string):DeliveryCreationAttempt{
  let a:DeliveryCreationAttempt;
  try{a=JSON.parse(raw);}catch{throw Error('Tentativa de pedido ilegível. Preserve os dados deste aparelho.');}
  if(!a||a.version!==1||! /^\d{4}-\d{2}-\d{2}$/.test(a.day)||!(a.shiftOpenedAt===null||isDate(a.shiftOpenedAt))||
+    !(a.formDraft===undefined||a.formDraft===null||validDeliveryFormDraftLink(a.formDraft))||
     !Array.isArray(a.orders)||a.orders.length<1||a.orders.length>250||!a.orders.every(validateOrder)||
     new Set(a.orders.map(d=>d.id)).size!==a.orders.length||
     a.orders.some(d=>d.created_at!==a.orders[0].created_at)||
@@ -56,7 +59,7 @@ export function listDeliveryAttempts(storage:LocalStorage,owner:string):StoredDe
   if(raw===null)continue;
   const attempt=parse(raw);
   if(key!==base+attempt.orders[0].manual_contact_revision)throw Error('Identidade da tentativa inválida.');
-  result.push({key,raw,attempt});
+  result.push({owner,key,raw,attempt});
  }
  return result.sort((a,b)=>a.attempt.orders[0].created_at!.localeCompare(b.attempt.orders[0].created_at!));
 }
@@ -70,13 +73,14 @@ export function reserveDeliveryAttempt(storage:LocalStorage,owner:string,attempt
  if(storage.getItem(key)!==null)throw Error('Identidade de tentativa já reservada.');
  storage.setItem(key,raw);
  if(storage.getItem(key)!==raw)throw Error('Não foi possível preservar a tentativa neste aparelho.');
- return {key,raw,attempt:checked};
+ return {owner,key,raw,attempt:checked};
 }
 export function assertDeliveryAttemptCurrent(storage:LocalStorage,entry:StoredDeliveryAttempt):void{
  if(storage.getItem(entry.key)!==entry.raw)throw Error('A tentativa mudou em outra tela. Confira novamente.');
 }
 export function finishDeliveryAttempt(storage:LocalStorage,entry:StoredDeliveryAttempt):void{
  assertDeliveryAttemptCurrent(storage,entry);
+ if(entry.attempt.formDraft)finishLinkedDeliveryFormDraft(storage,entry.owner,entry.attempt.formDraft);
  storage.removeItem(entry.key);
  if(storage.getItem(entry.key)!==null)throw Error('Não foi possível encerrar a tentativa local.');
 }

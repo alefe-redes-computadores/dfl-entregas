@@ -3,6 +3,7 @@ import {AlertCircle,RefreshCw,FileCheck2} from 'lucide-react';
 import type {useDeliveryCreationRecovery} from '@/hooks/useDeliveryCreationRecovery';
 export function DeliveryCreationRecovery({recovery,busy}:{recovery:ReturnType<typeof useDeliveryCreationRecovery>;busy:boolean}){
  const entry=recovery.entries[0];
+ if(recovery.completed&&!entry)return <section role="status" className="rounded-2xl border border-emerald-500/25 bg-emerald-500/[.06] p-4 text-sm text-emerald-200"><FileCheck2 size={20} className="mb-2"/>Tentativa conferida. Volte aos pedidos para consultar o registro; esta ficha não criará outro pedido.</section>;
  if(!entry&&!recovery.issue)return null;
  const state=entry&&recovery.proof?.raw===entry.raw?recovery.proof.state:null;
  const blocked=busy||recovery.checking;

@@ -1,0 +1,83 @@
+/** Account-scoped input snapshots. Never a remote writer or an authorization. */
+type DraftStorage=Pick<Storage,'getItem'|'setItem'|'removeItem'>;
+export type DeliveryFormDraftLink={scope:string;stamp:string};
+export type StoredDeliveryFormDraft<T>={version:1;stamp:string;savedAt:string;revision:string|null;value:T};
+export type ReadDeliveryFormDraft<T>={raw:string;draft:StoredDeliveryFormDraft<T>};
+const validStamp=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9-]{36}$/i.test(v);
+export function deliveryFormDraftKey(owner:string,scope:string){
+ if(!owner.trim()||owner.length>256||!scope||scope.length>800)throw Error('Contexto do rascunho inválido.');
+ return 'dfl:delivery-form:v1:'+encodeURIComponent(owner)+':'+encodeURIComponent(scope);
+}
+export function validDeliveryFormDraftLink(v:unknown):v is DeliveryFormDraftLink{
+ if(!v||typeof v!=='object')return false;
+ const x=v as DeliveryFormDraftLink;return typeof x.scope==='string'&&x.scope.length>0&&x.scope.length<=800&&validStamp(x.stamp);
+}
+export function parseDeliveryFormDraft<T>(raw:string,validate:(v:unknown)=>v is T):ReadDeliveryFormDraft<T>{
+ let d:StoredDeliveryFormDraft<T>;
+ try{d=JSON.parse(raw);}catch{throw Error('Rascunho ilegível. A cópia anterior foi preservada.');}
+ if(!d||d.version!==1||!validStamp(d.stamp)||typeof d.savedAt!=='string'||!Number.isFinite(Date.parse(d.savedAt))||
+   !(d.revision===null||typeof d.revision==='string')||!validate(d.value))throw Error('Rascunho incompatível. A cópia anterior foi preservada.');
+ return {raw,draft:d};
+}
+export function readDeliveryFormDraft<T>(storage:DraftStorage,key:string,validate:(v:unknown)=>v is T):ReadDeliveryFormDraft<T>|null{
+ const raw=storage.getItem(key);return raw===null?null:parseDeliveryFormDraft(raw,validate);
+}
+export function writeDeliveryFormDraft<T>(storage:DraftStorage,key:string,expected:string|null,revision:string|null,value:T,validate:(v:unknown)=>v is T,stamp:()=>string,now:()=>string):ReadDeliveryFormDraft<T>{
+ if(storage.getItem(key)!==expected)throw Error('O rascunho mudou em outra tela. Nenhuma versão foi sobrescrita.');
+ if(expected!==null){
+  const previous=parseDeliveryFormDraft(expected,validate);
+  if(previous.draft.revision===revision&&JSON.stringify(previous.draft.value)===JSON.stringify(value))return previous;
+ }
+ const raw=JSON.stringify({version:1,stamp:stamp(),savedAt:now(),revision,value});
+ const result=parseDeliveryFormDraft(raw,validate);
+ storage.setItem(key,raw);
+ if(storage.getItem(key)!==raw)throw Error('Não foi possível conferir a cópia local.');
+ return result;
+}
+export function removeDeliveryFormDraft(storage:DraftStorage,key:string,expected:string|null){
+ const current=storage.getItem(key);
+ if(current===null)return;
+ if(current!==expected)throw Error('Outra versão do rascunho foi preservada.');
+ storage.removeItem(key);
+ if(storage.getItem(key)!==null)throw Error('Não foi possível remover a cópia local.');
+}
+/** Retire only the exact input revision of the confirmed creation. Newer drafts
+ * are never deleted; a corrupt copy remains for explicit review. */
+export function finishLinkedDeliveryFormDraft(storage:DraftStorage,owner:string,link:DeliveryFormDraftLink){
+ const key=deliveryFormDraftKey(owner,link.scope),raw=storage.getItem(key);
+ if(raw===null)return;
+ const parsed=JSON.parse(raw);
+ if(!parsed||parsed.version!==1||!validStamp(parsed.stamp))throw Error('Rascunho anterior precisa de conferência.');
+ if(parsed.stamp===link.stamp)removeDeliveryFormDraft(storage,key,raw);
+}
+const str=(v:unknown):v is string=>typeof v==='string';
+const bool=(v:unknown):v is boolean=>typeof v==='boolean';
+const isObject=(v:unknown):v is Record<string,unknown>=>Boolean(v&&typeof v==='object'&&!Array.isArray(v));
+const inValues=(v:unknown,values:readonly string[])=>str(v)&&values.includes(v);
+const payments=['dinheiro','pix','cartao','cartao_credito','cartao_debito'];
+function beverageLinks(v:unknown):boolean{
+ return Array.isArray(v)&&v.every(x=>isObject(x)&&str(x.name)&&str(x.product_id)&&str(x.product_name)&&typeof x.qty==='number'&&Number.isFinite(x.qty)&&x.qty>0&&x.unit==='un');
+}
+function extraOrder(v:unknown):boolean{
+ if(!isObject(v))return false;
+ return ['id','orderId','ifoodId','confirmationCode','customerName','customerCharge','subsidy','changeFor','address','phone','mapsLink','drinks','observation'].every(k=>str(v[k]))&&inValues(v.paymentMethod,payments)&&bool(v.isPaid)&&bool(v.notifyWhatsapp)&&(v.beverageLinks===undefined||beverageLinks(v.beverageLinks));
+}
+/** Validate actual controlled fields. No general DOM scraping, no credentials,
+ * no persisted single-use consent tokens, and no unknown object merging. */
+export function validateDeliveryFormFields(variant:'new'|'edit',v:unknown):boolean{
+ if(!isObject(v))return false;
+ const strings=['magicText','routeId','orderId','ifoodId','confirmationCode','customerName','phone','streetAddress','mapsLink','selectedAddressNeighborhood','value','changeFor','splitCash','splitOther','ifoodSubsidy','drinks','manualOrderItems','observation'];
+ const booleans=['isPaid','splitEnabled','hasIfoodSubsidy','isUrgent','excludeFromReports'];
+ if(!strings.every(k=>str(v[k]))||!booleans.every(k=>bool(v[k]))||
+   !inValues(v.origin,['ifood','food99','keeta','loja'])||!(v.manualCommercialChannel===null||v.manualCommercialChannel==='whatsapp')||
+   !inValues(v.fulfillmentMode,['delivery','external_delivery','pickup','counter'])||!inValues(v.paymentMethod,payments)||
+   !inValues(v.splitOtherMethod,variant==='new'?['pix','cartao']:['pix','cartao','cartao_credito','cartao_debito'])||
+   !(v.temporaryCustomerId===null||str(v.temporaryCustomerId))||!beverageLinks(v.beverageLinks))return false;
+ if(variant==='edit')return bool(v.notifyWhatsapp)&&bool(v.moveWholeStop);
+ if(!['selectedCustomerId','selectedCustomerLabel','activeDraftId'].every(k=>str(v[k]))||
+    !['keetaMethodKnown','isParserOpen','whatsappNoticeRequested','excludeCustomerMetrics'].every(k=>bool(v[k]))||
+    !inValues(v.sameStopIdentityMode,['new','same'])||!inValues(v.ownerOrderContext,['','customer','owner_test','owner_provisional','store_pickup'])||
+    !Array.isArray(v.extraIfoodOrders)||v.extraIfoodOrders.length>249||!v.extraIfoodOrders.every(extraOrder))return false;
+ const ids=v.extraIfoodOrders.map(x=>x.id);
+ return new Set(ids).size===ids.length&&!ids.includes('primary')&&(v.activeDraftId==='primary'||ids.includes(v.activeDraftId));
+}
