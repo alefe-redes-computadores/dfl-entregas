@@ -73,7 +73,7 @@ export function validateDeliveryFormFields(variant:'new'|'edit',v:unknown):boole
    !inValues(v.fulfillmentMode,['delivery','external_delivery','pickup','counter'])||!(inValues(v.paymentMethod,payments)||(variant==='edit'&&v.paymentMethod===null))||
    !inValues(v.splitOtherMethod,variant==='new'?['pix','cartao']:['pix','cartao','cartao_credito','cartao_debito'])||
    !(v.temporaryCustomerId===null||str(v.temporaryCustomerId))||!beverageLinks(v.beverageLinks))return false;
- if(variant==='edit')return bool(v.notifyWhatsapp)&&bool(v.moveWholeStop);
+ if(variant==='edit')return bool(v.notifyWhatsapp)&&bool(v.moveWholeStop)&&(v.selectedCustomerId===undefined||str(v.selectedCustomerId));
  if(!['selectedCustomerId','selectedCustomerLabel','activeDraftId'].every(k=>str(v[k]))||
     !['keetaMethodKnown','isParserOpen','whatsappNoticeRequested','excludeCustomerMetrics'].every(k=>bool(v[k]))||
     !inValues(v.sameStopIdentityMode,['new','same'])||!inValues(v.ownerOrderContext,['','customer','owner_test','owner_provisional','store_pickup'])||

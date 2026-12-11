@@ -4421,6 +4421,20 @@ export const useAppStore = create<AppState>()(
             ? preferredCandidate
             : undefined;
 
+        // Explicit selection must never silently fall through to a homonym or
+        // create another customer. A marketplace-only record with no contact
+        // can be reused without enrichment when its own origin and name agree.
+        if(preferredCandidate&&!preferredCustomer){
+          const marketplaceOnly=(details?.origin==='food99'||details?.origin==='keeta')&&preferredCandidate.origin===details.origin&&!normalizedPhone&&!normalizedAddress;
+          if(!marketplaceOnly)throw Error('Os dados não comprovam o vínculo selecionado. Confira o cliente e o destino.');
+          const selectedId=preferredCandidate.id,owner=get().user?.uid;
+          return runTransaction(db,async tx=>{
+            const snap=await tx.get(doc(db,'customers',selectedId));
+            const chosen=assertActiveCustomerRecord(snap.exists()?{...snap.data(),id:snap.id} as Customer:undefined,selectedId);
+            if(get().user?.uid!==owner||!owner||chosen.origin!==details?.origin||normalizeCustomerName(chosen.name)!==normalizedName)throw Error('Identidade ou sessão alterada. Selecione novamente.');
+            return chosen.id;
+          });
+        }
         const existing =
           preferredCustomer ||
           findStrongCustomer(
