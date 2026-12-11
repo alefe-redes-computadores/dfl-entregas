@@ -160,3 +160,15 @@ Artefato 16470996865 (a9cb6ca), 360px: CI03 confirma ficha, referência comparti
 - Checkpoint técnico 98886c8 aprovado 4/4 (48780485881); não equivale à homologação visual integral. Rota 0 transversal acrescenta três capturas reais esperadas por largura (perfil, ficha, acerto), com coleta isolada de fixo; preserva estado do recibo histórico. Novo HEAD requer recertificação.
 
 - Artefato 16522367992 do HEAD 9ca37a6 (48782679612): 305 arquivos, Chromium PASS em quatro larguras, incluindo DFL_QUOTA_CROSS_SURFACE_PASS e DFL_ONE_SHEET_FEEDBACK_BROWSER_PASS. Inspeção direta de gold-quota-profile/collection/settlement-390 e gold-feedback-short/action-390: coleta isolada fixa computada na diária de R$100 sem acréscimo, ficha e histórico vinculados, Detalhes e X inline sem ampliar envelope. Divergências observadas de título truncado, rótulo de dias e nominal da compra corrigidas na candidata. TypeScript/build ainda falharam nesse SHA; não constitui homologação integral.
+
+### Cotejo de oito referências — evidência 16522367992 (9ca37a6, 390px)
+Comparação direta com recortes do inventário original Rev. E. Resultado parcial, não homologação:
+- CI01: estrutura pesquisa/métricas/abas e ações presente; captura é aba Locais, original Clientes. Contagem Destinos não equivale a Locais; falta comparação da aba Clientes e revisão.
+- CI03: cabeçalho de local, localização, três indicadores, referência de acesso e clientes por unidade presentes; ações de vínculo e alias adicionais, cards mais densos. Mantida distinção cliente/unidade; não equivalência de todos os estados.
+- OP06/A: base observada, próximo código e uso explícito presentes no formulário. Histórico recolhível em vez de painel independente; imagem da tela inteira dificulta inspeção de densidade, não aprovada como equivalência.
+- OP11/B: seleção por quantidade, inclusão manual, prévia e CTA azul presentes; busca de catálogo e vínculo explícito adicionais. Bottom sheet em vez de página; ausência de captura de variantes manuais e múltiplas.
+- ST01: indicadores, conferência e reposição presentes; busca, atalhos e planejamento adicionais. Comparação parcial; cenário de conferência em andamento não comprovado nessa captura.
+- ST03: progresso, total, itens, edição e revisão presentes; tela mantém ficha da compra abaixo da sessão, diferente do workspace isolado do original. Requer avaliação da densidade.
+- ST04: total e composição, conferência física, registro financeiro e CTA verde presentes; confirmação explícita e sheet são diferenças intencionais de proteção. Captura com valores sintéticos sem frete/outros; divergências e teclado ainda não cotejados.
+- OP14/A: métricas e pontuação comercial presentes em diretório, não no perfil individual ilustrado. Não considerar equivalência com a ficha de relacionamento; evidência correspondente ainda necessária.
+Nenhuma promoção para homologado. O Chromium PASS deste artefato não substitui a prova de fidelidade de cada estado; o HEAD b1807df posterior falhou por sintaxe e exige novo laboratório.
