@@ -551,10 +551,6 @@ html[data-dfl-keyboard=open] .dfl-temporal-overlay{bottom:var(--dfl-keyboard-occ
 html[data-dfl-keyboard=open] .dfl-temporal-sheet{max-height:100%;}
 .dfl-toast [data-title]{font-size:13px;line-height:1.35;}
 .dfl-toast [data-description]{font-size:11px!important;line-height:1.45;}
-.dfl-toast[data-type=success]{border-left:3px solid #34d399!important;}
-.dfl-toast[data-type=error]{border-left:3px solid #fb7185!important;}
-.dfl-toast[data-type=warning]{border-left:3px solid #fbbf24!important;}
-.dfl-toast[data-type=info]{border-left:3px solid #38bdf8!important;}
 /* The toaster owns its top offset; individual Android toasts must not repeat it. */
 html[data-dfl-platform="android"] [data-sonner-toaster].dfl-toaster[data-y-position="top"] [data-sonner-toast]{top:0!important;}
 
@@ -586,29 +582,30 @@ html[data-dfl-platform="android"] [data-sonner-toaster].dfl-toaster[data-y-posit
 .dfl-startup-handoff{animation:dfl-startup-handoff 200ms ease-out both;will-change:opacity;}
 @media(prefers-reduced-motion:reduce){.dfl-startup-handoff{display:none!important;animation:none!important;}}
 
-/* ONE TOAST — VAULT / Finance inline action contract.
-   Uniform envelope within each viewport; Details never adds another row.
-   Sonner owns stacking and native safe-area, not internal control geometry. */
+/* ONE TOAST — approved content-adaptive envelope.
+   Preserve Sonner stacking and native safe-area; center on the actual viewport. */
+[data-sonner-toaster].dfl-toaster[data-x-position="center"]{
+  left:50%!important;right:auto!important;transform:translateX(-50%)!important;
+  width:min(420px,calc(100vw - 24px))!important;
+}
 [data-sonner-toaster][data-x-position="center"] .dfl-toast[data-sonner-toast]{
   box-sizing:border-box!important;
-  width:min(352px,calc(100vw - 40px))!important;
-  max-width:100%!important;
-  height:60px!important;min-height:60px!important;max-height:60px!important;
-  margin-inline:auto;left:0;right:0;
+  width:max-content!important;
+  max-width:min(392px,100%)!important;
+  height:auto!important;min-height:60px!important;max-height:none!important;
+  margin-inline:auto!important;left:0!important;right:0!important;
+  border:1px solid rgba(63,63,70,.78)!important;
   display:flex!important;flex-wrap:nowrap!important;align-items:center!important;
   justify-content:flex-start!important;gap:6px!important;
   padding:7px 7px 7px 10px!important;
 }
 .dfl-toast[data-sonner-toast] [data-icon]{order:0;flex:0 0 30px;align-self:center;}
-.dfl-toast[data-sonner-toast] [data-content]{order:1;flex:1 1 0;min-width:0;max-height:44px;overflow:hidden;overflow-wrap:anywhere;}
+.dfl-toast[data-sonner-toast] [data-content]{order:1;flex:0 1 auto;min-width:0;overflow-wrap:anywhere;}
 .dfl-toast[data-sonner-toast] [data-title]{
-  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
-  overflow:hidden;line-height:17px!important;
+  white-space:normal;overflow-wrap:anywhere;line-height:17px!important;
 }
-.dfl-toast[data-sonner-toast]:has([data-description]) [data-title]{-webkit-line-clamp:1;}
 .dfl-toast[data-sonner-toast] [data-description]{
-  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
-  overflow:hidden;margin-top:1px!important;line-height:12px!important;
+  white-space:normal;overflow-wrap:anywhere;margin-top:1px!important;line-height:14px!important;
 }
 .dfl-toast[data-sonner-toast] [data-button]{
   order:2;display:inline-flex!important;align-items:center!important;justify-content:center!important;

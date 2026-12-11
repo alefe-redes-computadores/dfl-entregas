@@ -1357,7 +1357,8 @@ try{
     await short.evaluate(async e=>{await Promise.allSettled(e.getAnimations().map(a=>a.finished));});
     const shortGeometry=await short.evaluate(e=>{const rect=n=>{const r=n.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};};return {toast:rect(e),close:rect(e.querySelector('[data-close-button]'))};});
     const bounds=shortGeometry.toast,closeBounds=shortGeometry.close;
-    assert(bounds.width<Math.min(width-24,420)&&Math.abs(bounds.height-60)<1,'uniform compact envelope');
+    assert(bounds.width<Math.min(width-40,260)&&bounds.height>=59&&bounds.height<=70,'short toast hugs its content');
+    assert(Math.abs(bounds.x+bounds.width/2-width/2)<3,'short toast centered in viewport');
     assert(Math.abs((closeBounds.y+closeBounds.height/2)-(bounds.y+bounds.height/2))<2,'close centered vertically inside compact toast');
     assert(closeBounds.x>=bounds.x&&closeBounds.x+closeBounds.width<=bounds.x+bounds.width+1&&closeBounds.width>=44&&closeBounds.height>=44,'close contained with accessible target: '+JSON.stringify(shortGeometry));
     await modalPage.screenshot({path:path.join(artifacts,'gold-feedback-short-'+width+'.png')});
@@ -1373,7 +1374,8 @@ try{
     const detailGeometry=await terminal.evaluate(e=>{const rect=n=>{const r=n.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};};return {toast:rect(e),action:rect(e.querySelector('[data-button][data-action]')||e.querySelector('[data-button]')),content:rect(e.querySelector('[data-content]')),close:rect(e.querySelector('[data-close-button]'))};});
     const {toast:terminalBounds,action:actionBounds,content:textBounds,close:terminalClose}=detailGeometry;
     const cy=r=>r.y+r.height/2;
-    assert(Math.abs(terminalBounds.width-bounds.width)<1&&Math.abs(terminalBounds.height-bounds.height)<1,'same toast width and height with or without Details');
+    assert(terminalBounds.width>bounds.width&&terminalBounds.width<=width-24+1&&terminalBounds.height>=59,'long toast expands within safe viewport');
+    assert(Math.abs(terminalBounds.x+terminalBounds.width/2-width/2)<3,'terminal toast centered in viewport');
     assert(Math.abs(cy(actionBounds)-cy(terminalBounds))<2&&Math.abs(cy(terminalClose)-cy(terminalBounds))<2,'Details and X share the center line');
     assert(textBounds.x+textBounds.width<=actionBounds.x+1&&actionBounds.x+actionBounds.width<=terminalClose.x+1&&terminalClose.x+terminalClose.width<=terminalBounds.x+terminalBounds.width+1,'inline action does not overlap text or close');
     assert(actionBounds.height>=44&&actionBounds.width>=44,'Details target remains accessible: '+JSON.stringify(detailGeometry));
