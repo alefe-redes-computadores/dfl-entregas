@@ -150,6 +150,8 @@ export function searchAssistantSnapshotPremium(
   if (scope === 'stock' && /^esto(?:q(?:u(?:es?)?)?)?$/.test(normalizeOperationSearch(raw))) return [];
   if (time && scope && scope !== 'delivery') return [];
   const results: Search360Result[] = [];
+  // Detail formatting cannot affect rank. Materialize only the visible cap.
+  const deliveryDetails = new Map<Search360Result, () => string>();
   // Apenas os candidatos encontrados são datados: nenhuma varredura extra no histórico.
   const deliveryRecency = new Map<string, number>();
   // Apply the explicit UI scope before ranking and truncation. Preserve the
@@ -178,7 +180,6 @@ export function searchAssistantSnapshotPremium(
       if (time && (!timeValue || !matchesClock(timeValue.minuteOfDay, time))) continue;
       const identityScore = best(deliveryFields,[
         delivery.customer_name, customerById.get(delivery.customer_id),
-        delivery.order_id, delivery.ifood_id, delivery.external_order_id,
       ], [delivery.id, delivery.order_id, delivery.ifood_id, delivery.external_order_id]);
       const addressScore = matcher.address(delivery.address_string,deliveryFields);
       const score = Math.max(identityScore, addressScore);
@@ -186,14 +187,17 @@ export function searchAssistantSnapshotPremium(
       const code = delivery.order_id || delivery.ifood_id || delivery.external_order_id || delivery.id.slice(0,8);
       // Horário do card é solicitado apenas para resultados candidatos,
       // jamais para milhares de pedidos que não correspondem ao nome digitado.
-      const displayClock = timeValue ?? cachedOrderClock(delivery.created_at ?? delivery.createdAt,clocks);
       const customer = delivery.customer_name || customerById.get(delivery.customer_id) || 'Cliente não identificado';
-      const detail = [ `Pedido ${code}`, displayClock?.label, addressScore > identityScore ? `Endereço: ${delivery.address_string}` : delivery.address_string ].filter(Boolean).join(' · ').slice(0,170);
       const foundId = `delivery:${delivery.id}`;
       const rawAt = delivery.created_at ?? delivery.createdAt;
       const when = typeof rawAt === 'string' ? Date.parse(rawAt) : NaN;
       deliveryRecency.set(foundId, Number.isFinite(when) ? when : 0);
-      add({id:foundId,kind:'delivery',title:customer,detail,href:`/entregas/details?id=${safeId(delivery.id)}`,score:score + (time ? 100 : 0)});
+      const item: Search360Result = {id:foundId,kind:'delivery',title:customer,detail:'',href:`/entregas/details?id=${safeId(delivery.id)}`,score:score + (time ? 100 : 0)};
+      deliveryDetails.set(item, () => {
+        const displayClock = timeValue ?? cachedOrderClock(delivery.created_at ?? delivery.createdAt,clocks);
+        return [ `Pedido ${code}`, displayClock?.label, addressScore > identityScore ? `Endereço: ${delivery.address_string}` : delivery.address_string ].filter(Boolean).join(' · ').slice(0,170);
+      });
+      add(item);
     }
   }
   if (!time && allowed('customer')) for (const customer of snapshot.customers) {
@@ -229,7 +233,10 @@ export function searchAssistantSnapshotPremium(
       if (newestFirst) return newestFirst;
     }
     return a.kind.localeCompare(b.kind) || a.title.localeCompare(b.title,'pt-BR') || a.id.localeCompare(b.id);
-  }).slice(0,cap);
+  }).slice(0,cap).map(item => {
+    const detail = deliveryDetails.get(item);
+    return detail ? {...item, detail:detail()} : item;
+  });
 }
 
 /** Related entities are an additional projection, never ranking candidates.

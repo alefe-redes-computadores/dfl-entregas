@@ -51,6 +51,15 @@ jobs:
           node scripts/test-r299-p13-stock-shopping.cjs
           node scripts/test-v112-r98-dual-units-barcode.cjs
           node scripts/verify-operation-v3c-final.cjs
+      - name: Guardian IV — baseline pareada e diagnóstico de resiliência
+        run: |
+          node scripts/benchmark-performance-360.cjs
+          node --expose-gc scripts/benchmark-calendar-360.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: guardian-iv-paired-performance
+          path: performance-360-evidence/
+          retention-days: 7
       - name: TypeScript
         run: npx tsc --noEmit
       - name: Diff whitespace
@@ -108,7 +117,7 @@ jobs:
         env:
           FIRESTORE_EMULATOR_HOST: 127.0.0.1:8094
           GCLOUD_PROJECT: demo-dfl-entregas-r44-owner
-        run: npx firebase emulators:exec --only firestore --project demo-dfl-entregas-r44-owner --config firebase.r44-owner-only-emulator.json 'node scripts/test-v111-r44-owner-only-emulator.cjs && node scripts/test-r85-stock-freight-emulator.cjs && node scripts/test-bot-sync-acceptance-emulator.cjs && node scripts/test-customer-identity-360-emulator.cjs && node scripts/test-customer-places-emulator.cjs'
+        run: npx firebase emulators:exec --only firestore --project demo-dfl-entregas-r44-owner --config firebase.r44-owner-only-emulator.json 'node scripts/test-v111-r44-owner-only-emulator.cjs && node scripts/test-r85-stock-freight-emulator.cjs && node scripts/test-bot-sync-acceptance-emulator.cjs && node scripts/test-customer-identity-360-emulator.cjs && node scripts/test-customer-places-emulator.cjs && node scripts/test-delivery-creation-emulator.cjs'
   static-export:
     name: Build estático isolado (sem publicação)
     runs-on: ubuntu-latest
@@ -145,6 +154,12 @@ jobs:
           test -s out/motoboys/acerto.html || test -s out/motoboys/acerto/index.html
           test -s out/estoque/compras.html || test -s out/estoque/compras/index.html
           echo "GOLD static export passed; no APK signed or production deployment."
+          node scripts/benchmark-performance-360.cjs --assets
+      - uses: actions/upload-artifact@v4
+        with:
+          name: guardian-iv-static-assets
+          path: performance-360-evidence/static-assets.json
+          retention-days: 7
       - name: Configurar Java para validação nativa OCR
         uses: actions/setup-java@v4
         with:
@@ -165,7 +180,30 @@ jobs:
           node scripts/verify-p360-android-generated.mjs
           node scripts/patch-android-receipt-ocr.mjs
           cd android
-          ./gradlew :app:compileDebugJavaWithJavac --no-daemon
+          ./gradlew :app:compileDebugJavaWithJavac :app:assembleDebug --no-daemon
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          test -n "$SDK"
+          APKSIGNER="$(find "$SDK/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          AAPT="$(find "$SDK/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -x "$APKSIGNER" && test -x "$AAPT"
+          "$APKSIGNER" verify "$APK"
+          python3 - "$APK" "$AAPT" <<'PY'
+          import hashlib,json,pathlib,subprocess,sys,zipfile
+          apk=pathlib.Path(sys.argv[1])
+          identity=subprocess.check_output([sys.argv[2],'dump','badging',str(apk)],text=True).splitlines()[0]
+          with zipfile.ZipFile(apk) as z:
+              assert z.testzip() is None
+          report={'kind':'isolated-debug-not-for-distribution','commit':subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(),'bytes':apk.stat().st_size,'sha256':hashlib.sha256(apk.read_bytes()).hexdigest(),'manifest':identity,'debugSignatureVerified':True}
+          pathlib.Path('../performance-360-evidence/android-debug.json').write_text(json.dumps(report,indent=2)+'\n')
+          print('GUARDIAN_IV_ANDROID_DEBUG '+json.dumps(report))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: guardian-iv-android-debug-metadata
+          path: performance-360-evidence/android-debug.json
+          retention-days: 7
       - name: Compilar Web com APIs restauradas (sem publicação)
         env:
           DFL_STATIC_EXPORT: '0'

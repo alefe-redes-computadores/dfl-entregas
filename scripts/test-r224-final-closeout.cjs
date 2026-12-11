@@ -54,6 +54,13 @@ ok(safe.length===1&&Object.keys(safe[0]).sort().join(',')==='at,durationMs,itemC
 const summary=latency.summarizeActionLatencies(latency.readActionLatencies());
 ok(summary.length>0&&summary[0].kind==='route_start'&&summary[0].p90Ms>0,'resumo inclui tempos e P90');
 ok(latency.actionLatencyDiagnosticText(latency.readActionLatencies()).includes('sem IDs'),'copia nao contem identidade');
+const fixture=Array.from({length:20},(_,i)=>({kind:'delivery_write',durationMs:(i+1)*100,status:'confirmed',itemCount:1,at:new Date().toISOString()}));
+const stats=latency.summarizeActionLatencies(fixture)[0];
+ok(stats.p50Ms===1000&&stats.p95Ms===1900,'percentis nearest rank com amostra suficiente');
+ok(latency.summarizeActionLatencies(fixture.slice(0,19))[0].p95Ms===null,'P95 exige pelo menos 20 amostras');
+const failure={...fixture[0],status:'failed'};
+ok(latency.summarizeActionLatencies([failure])[0].p50Ms===null,'sem confirmacoes nao inventar P50 zero');
+ok(latency.actionLatencyDiagnosticText([failure]).includes('sem confirmação medida'),'diagnostico não apresenta falsa latencia zero');
 latency.clearActionLatencies();
 ok(latency.readActionLatencies().length===0,'limpar historico operacional funciona');
 const store=read('store/useAppStore.ts');

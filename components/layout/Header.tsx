@@ -16,6 +16,7 @@ import { resolveOwnerPhoto, ownerPhotoCandidates } from '@/lib/operation/owner-p
 const GlobalAssistantPalette=dynamic(()=>import('@/components/assistant/GlobalAssistantPalette').then(m=>m.GlobalAssistantPalette),{ssr:false});
 import { latestSyncDiagnostic, latestSuccessfulSyncDiagnostic, SYNC_DIAGNOSTIC_EVENT } from '@/lib/sync-diagnostics';
 import { shouldRefreshOnForeground } from '@/lib/operation/foreground-sync-policy';
+import { lastOperationalSyncAttempt } from '@/lib/operation/operational-sync-attempt';
 import {syncPresentation} from '@/lib/operation/sync-presentation';
 import {useOperationalDialog} from '@/hooks/useOperationalDialog';
 import {GLOBAL_SEARCH_REQUEST,isGlobalSearchSurface} from '@/lib/operation/search-surface';
@@ -158,7 +159,7 @@ export function Header() {
       const latest = latestSyncDiagnostic(ownerUid);
       const eligible = shouldRefreshOnForeground({
         nowMs: Date.now(),
-        lastAttemptMs: lastForegroundSyncRef.current,
+        lastAttemptMs: Math.max(lastForegroundSyncRef.current, lastOperationalSyncAttempt(ownerUid)),
         lastSuccessfulSyncMs: latestSuccessfulSyncDiagnostic(ownerUid)?.finishedAt,
         online: navigator.onLine,
         visible: document.visibilityState === 'visible',

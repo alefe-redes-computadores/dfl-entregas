@@ -66,4 +66,38 @@ for(const file of ['store/useAppStore.ts','components/home/DeliveryCard.tsx','co
  if(syntax.parseDiagnostics.length)for(const d of syntax.parseDiagnostics.slice(0,2))console.error(file,ts.flattenDiagnosticMessageText(d.messageText,' '));
  ok(syntax.parseDiagnostics.length===0,'AST TypeScript/JSX '+file);
 }
+
+// Guardian IV: actual Zustand persistence middleware with identical-byte suppression.
+{
+ const {createStore}=require('zustand/vanilla');
+ const {persist,createJSONStorage}=require('zustand/middleware');
+ const mod={exports:{}};
+ new Function('module','exports',ts.transpileModule(read('lib/store/exactWriteStorage.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(mod,mod.exports);
+ const {exactWriteStorage}=mod.exports;
+ function trial(optimized){
+  const data=new Map();let writes=0,reads=0;
+  const raw={getItem:k=>{reads++;return data.get(k)??null;},setItem:(k,v)=>{writes++;data.set(k,v);},removeItem:k=>data.delete(k)};
+  const mk=()=>createStore(persist(()=>({rows:[{id:'synthetic',value:0}],selectedDate:0}),{name:'cofre',storage:createJSONStorage(()=>optimized?exactWriteStorage(raw):raw),partialize:s=>({rows:s.rows})}));
+  const st=mk();st.setState({selectedDate:0});const start=writes;
+  for(let i=1;i<=100;i++)st.setState({selectedDate:i});
+  const transientWrites=writes-start;
+  st.setState({rows:[{id:'synthetic',value:1}]});
+  ok(mk().getState().rows[0].value===1,'Zustand reidrata alteracao imediatamente');
+  const original=data.get('cofre');
+  data.set('cofre',JSON.stringify({state:{rows:[{id:'synthetic',value:9}]},version:0}));
+  st.setState({selectedDate:101});
+  ok(data.get('cofre')===original,'alteracao externa nao fica oculta por memo de bytes');
+  raw.removeItem('cofre');st.setState({selectedDate:102});
+  ok(data.get('cofre')===original,'chave removida volta a persistir conforme middleware original');
+  return {transientWrites,writes,reads};
+ }
+ const baseline=trial(false),candidate=trial(true);
+ ok(baseline.transientWrites===100&&candidate.transientWrites===0,'100 atualizacoes efemeras sem nova escrita de bytes identicos');
+ let wrote=0;
+ exactWriteStorage({getItem(){throw Error('read');},setItem(){wrote++;},removeItem(){}}).setItem('x','y');
+ ok(wrote===1,'falha de leitura nao impede escrita original');
+ assert.throws(()=>exactWriteStorage({getItem:()=>null,setItem(){throw Error('quota');},removeItem(){}}).setItem('x','y'),/quota/);
+ console.log('GUARDIAN_IV_STORAGE_COUNTS '+JSON.stringify({baseline,candidate,scope:'Zustand real, storage memory instrumentado; nao mede latencia WebView'}));
+}
+
 console.log(`R229: ${checks} contratos e cenários estruturais aprovados.`);

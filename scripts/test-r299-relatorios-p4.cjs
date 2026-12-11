@@ -41,7 +41,7 @@ ok(origins.includes("site: { name:'Site'"),'gráfico contém Site distinto');
 const projectionFile='lib/reports/commercial-origin-chart.ts';
 const projectionModule={exports:{}};
 vm.runInNewContext(ts.transpileModule(read(projectionFile),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:projectionModule,exports:projectionModule.exports},{filename:projectionFile,timeout:1000});
-const {commercialOriginChartRows}=projectionModule.exports;
+const {commercialOriginChartRows,groupCommercialOriginRows}=projectionModule.exports;
 const sourceLabels=['iFood','99Food','Keeta','Site','Loja','WhatsApp','Origem não registrada'];
 const expectedKeys=['ifood','food99','keeta','site','loja','whatsapp','unknown'];
 const sourceBuckets=sourceLabels.map((label,i)=>({key:label,label,count:i+1,revenue:(i+1)*13.5}));
@@ -54,6 +54,14 @@ for(let i=0;i<sourceBuckets.length;i++){
  ok(origins.includes(expectedKeys[i]+': { name:'),'legenda própria: '+sourceLabels[i]);
 }
 eq(projected.reduce((sum,row)=>sum+row.count,0),28,'denominador integral');
+const grouped=groupCommercialOriginRows(projected);
+eq(grouped.direct.length,3,'três canais diretos separados');
+eq(grouped.directCount,15,'soma DFL exclusivamente dos filhos');
+eq(grouped.totalOrders,28,'agrupamento não duplica denominador');
+eq(grouped.directTotal,202.5,'receita direta integral');
+eq(grouped.others.reduce((n,row)=>n+row.count,0)+grouped.directCount,28,'marketplaces e desconhecido preservados');
+ok(grouped.others.some(row=>row.origin==='unknown'),'origem desconhecida fora de DFL');
+ok(origins.includes('aria-label="Participação vendas diretas DFL"')&&origins.includes('direct.map(row=>')&&origins.includes('others.map(row=>'),'grupo expansível preserva canais individuais');
 ok(page.includes('<OriginChart data={commercialOriginChartRows(model.origins)}/>'),'relatório usa projeção integral do modelo');
 ok(model.includes('statuses = aggregate(current') && model.includes('reportOrderStatus(delivery)'),'cada pedido classificado uma só vez');
 ok(model.includes('statuses,\n    hours,'),'status inclui resultado do modelo');

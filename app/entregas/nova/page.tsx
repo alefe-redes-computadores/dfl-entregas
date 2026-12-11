@@ -2,6 +2,10 @@
 import { DeliveryOriginChoices, DeliveryOriginChoice, DeliveryModalitySelector } from '@/components/deliveries/DeliveryOriginBadge';
 import { operationalBackTarget } from '@/lib/native/navigation';
 import { useOperationalDraftGuard } from '@/components/navigation/OperationalDraftGuard';
+import { useDeliveryFormDraft } from '@/hooks/useDeliveryFormDraft';
+import { validateDeliveryFormFields } from '@/lib/operation/delivery-form-draft';
+import { DeliveryFormDraftPanel } from '@/components/deliveries/DeliveryFormDraftPanel';
+import type {StoredDeliveryAttempt,DeliveryInboxLink} from '@/lib/operation/delivery-creation-recovery';
 import { NavigationLinkAssistance } from '@/components/deliveries/NavigationLinkAssistance';
 import { readActiveOperationalRouteId, rememberActiveOperationalRouteId } from '@/lib/route-ui-storage';
 import { prioritizeOpenRoutesForNewDelivery, recommendRouteForNewDelivery } from '@/lib/operation/intelligent-route-choice';
@@ -25,6 +29,9 @@ import { firstMultiOrderIssue } from '@/lib/operation/multiOrderDraft';
 import { useAppStore } from '@/store/useAppStore';
 import { recordActionLatency } from '@/lib/operation/action-latency';
 import { createManualDeliveryId } from '@/lib/operation/manual-delivery-id';
+import { deliveryImportDocumentId } from '@/lib/operation/delivery-import-identity';
+import { useDeliveryCreationRecovery } from '@/hooks/useDeliveryCreationRecovery';
+import { DeliveryCreationRecovery } from '@/components/deliveries/DeliveryCreationRecovery';
 import { kickManualCreated, kickManualPickup, manualPickupResultDescription } from '@/lib/integration/client/manualMessagingKick';
 import { CustomerAutocomplete } from '@/components/deliveries/CustomerAutocomplete';
 import { CustomerDestinationSheet } from '@/components/customers/CustomerDestinationSheet';
@@ -39,7 +46,7 @@ import { normalizeBeverageList,reconcileBeverageCatalogLinks,type BeverageCatalo
 import { OrderBeverageField } from '@/components/deliveries/OrderBeverageField';
 import { isKeetaCommercialId } from '@/lib/keeta-order';
 import { assessContextualParseQuality, buildIfoodParseGuide, buildIfoodRecognitionSummary } from '@/lib/ifood-parser-quality';
-import { loadInboxDay, markInboxDraft } from '@/lib/delivery-inbox';
+import { loadInboxDay } from '@/lib/delivery-inbox';
 import { deliverySearchMapLink } from '@/lib/operation/delivery-create-fastlane';
 import { deliveryRegistrationBusinessFeedback } from '@/lib/operation/delivery-registration-feedback';
 import { canonicalizeOperationalAddress, sameAddressPinAnchor } from '@/lib/operational-address';
@@ -57,7 +64,13 @@ import { hasOwnerIdentity, ownerContextFlags, type OwnerOrderContext } from '@/l
 
 type ExtraIfoodOrderDraft = { id:string; orderId:string; ifoodId:string; confirmationCode:string; customerName:string; customerCharge:string; subsidy:string; paymentMethod:Delivery['payment_method']; isPaid:boolean; changeFor:string; address:string; phone:string; mapsLink:string; drinks:string; beverageLinks?:BeverageCatalogLink[]; observation:string; notifyWhatsapp:boolean; };
 
-export default function NovaEntregaPage() {
+export default function NovaEntregaPage(){
+  const owner=useAppStore(s=>s.user?.uid);
+  const params=useSearchParams();
+  if(!owner)return null;
+  return <NovaEntregaForm key={JSON.stringify([owner,params.get('inboxDay'),params.get('inboxDraft'),params.get('sameStop')])}/>;
+}
+function NovaEntregaForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const returnDate = searchParams.get('date') || '';
@@ -109,6 +122,8 @@ export default function NovaEntregaPage() {
 
   const [origin, setOrigin] = useState<OrderOrigin>('ifood');
   const [manualCommercialChannel,setManualCommercialChannel]=useState<'whatsapp'|null>(null);
+  const directChannelTouched=useRef(false);
+  const directChannelDefault=shiftSettings.directCommercialChannelDefault;
   const [keetaMethodKnown,setKeetaMethodKnown] = useState(false);
   const isFood99 = origin === 'food99';
   const isKeeta = origin === 'keeta';
@@ -189,7 +204,10 @@ const [routeId, setRouteId] = useState('');
   const [manualOrderItems, setManualOrderItems] = useState('');
   const [observation, setObservation] = useState('');
   const [isSaving, setIsSaving] = useState(false);
-  const draftGuard=useOperationalDraftGuard(safeReturnTo||deliveriesReturn,isSaving);
+  const creationOwner=useAppStore(s=>s.user?.uid);
+  const formDraftActions=useRef<{discard:()=>boolean;save:()=>boolean;stop:()=>void}|null>(null);
+  const recovery=useDeliveryCreationRecovery(creationOwner,()=>formDraftActions.current?.stop());
+  const draftGuard=useOperationalDraftGuard(safeReturnTo||deliveriesReturn,isSaving||recovery.checking,{onDiscard:()=>formDraftActions.current?.discard()??true,onSaveDraft:()=>formDraftActions.current?.save()??false});
   const [slowDeliveryConfirmation, setSlowDeliveryConfirmation] = useState(false);
   const deliveryConfirmationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // R175: trava imediata, antes de renderização/haptics/rede.
@@ -247,6 +265,7 @@ const [routeId, setRouteId] = useState('');
 
   const sameStopSeeded = useRef(false);
   const inboxSeeded = useRef(false);
+  const originalInboxLink=useRef<DeliveryInboxLink|null>(null);
   const sameStopSource = useMemo(
     () => deliveries.find((delivery) => delivery.id === sameStopDeliveryId),
     [deliveries, sameStopDeliveryId],
@@ -281,6 +300,7 @@ const [routeId, setRouteId] = useState('');
     }
 
     inboxSeeded.current = true;
+    originalInboxLink.current={dayKey:draft.dayKey,id:draft.id,createdAt:draft.createdAt,source:draft.source};
     setMagicText(draft.rawText);
     // Caixa ja fez o parse; reler exige um segundo toque e pode alterar os dados.
     // O texto bruto continua no leitor recolhido para revisao opcional.
@@ -289,6 +309,7 @@ const [routeId, setRouteId] = useState('');
     const parsed = draft.parsed;
     const draftOrigin: OrderOrigin = draft.source === 'ifood' ? 'ifood' : draft.source === 'food99' ? 'food99' : draft.source === 'keeta' ? 'keeta' : 'loja';
     setOrigin(draftOrigin);setManualCommercialChannel(draft.source==='whatsapp'&&draft.sourceEvidence?'whatsapp':null);
+    if(draftOrigin==='loja')directChannelTouched.current=true;
     setKeetaMethodKnown(Boolean(parsed.paymentMethod&&!parsed.paymentReview));
     const defaultMode = defaultMarketplaceFulfillment(marketplaceModes, draftOrigin);
     setFulfillmentMode(defaultMode);
@@ -354,6 +375,52 @@ const [routeId, setRouteId] = useState('');
     }
     if (routeId !== recommended.routeId) setRouteId(recommended.routeId);
   }, [fulfillmentMode, openRoutes, routeId, hasHydrated]);
+
+  const formSnapshot=useMemo(()=>({magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,streetAddress,mapsLink,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,isUrgent,excludeFromReports,drinks,beverageLinks,manualOrderItems,observation,keetaMethodKnown,isParserOpen,selectedCustomerId,selectedCustomerLabel,sameStopIdentityMode,whatsappNoticeRequested,excludeCustomerMetrics,ownerOrderContext,extraIfoodOrders,activeDraftId}),[magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,streetAddress,mapsLink,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,isUrgent,excludeFromReports,drinks,beverageLinks,manualOrderItems,observation,keetaMethodKnown,isParserOpen,selectedCustomerId,selectedCustomerLabel,sameStopIdentityMode,whatsappNoticeRequested,excludeCustomerMetrics,ownerOrderContext,extraIfoodOrders,activeDraftId]);
+  const localDraft=useDeliveryFormDraft({owner:creationOwner,scope:JSON.stringify(['new',inboxDay,inboxDraftId,sameStopDeliveryId]),enabled:Boolean(creationOwner),value:formSnapshot,revision:()=>null,dirty:draftGuard.dirty,suspended:isSaving||recovery.entries.length>0||recovery.completed,validate:(v):v is typeof formSnapshot=>validateDeliveryFormFields('new',v),restore:saved=>{
+      setMagicText(saved.magicText);
+      setOrigin(saved.origin);
+      setManualCommercialChannel(saved.manualCommercialChannel);directChannelTouched.current=true;
+      setFulfillmentMode(saved.fulfillmentMode);
+      setRouteId(saved.routeId);
+      setOrderId(saved.orderId);
+      setIfoodId(saved.ifoodId);
+      setConfirmationCode(saved.confirmationCode);
+      setCustomerName(saved.customerName);
+      setPhone(saved.phone);
+      setTemporaryCustomerId(saved.temporaryCustomerId);
+      setStreetAddress(saved.streetAddress);
+      setMapsLink(saved.mapsLink);
+      setSelectedAddressNeighborhood(saved.selectedAddressNeighborhood);
+      setValue(saved.value);
+      setPaymentMethod(saved.paymentMethod);
+      setIsPaid(saved.isPaid);
+      setChangeFor(saved.changeFor);
+      setSplitEnabled(saved.splitEnabled);
+      setSplitCash(saved.splitCash);
+      setSplitOther(saved.splitOther);
+      setSplitOtherMethod(saved.splitOtherMethod);
+      setIfoodSubsidy(saved.ifoodSubsidy);
+      setHasIfoodSubsidy(saved.hasIfoodSubsidy);
+      setIsUrgent(saved.isUrgent);
+      setExcludeFromReports(saved.excludeFromReports);
+      setDrinks(saved.drinks);
+      setBeverageLinks(saved.beverageLinks);
+      setManualOrderItems(saved.manualOrderItems);
+      setObservation(saved.observation);
+      setKeetaMethodKnown(saved.keetaMethodKnown);
+      setIsParserOpen(saved.isParserOpen);
+      setSelectedCustomerId(saved.selectedCustomerId);
+      setSelectedCustomerLabel(saved.selectedCustomerLabel);
+      setSameStopIdentityMode(saved.sameStopIdentityMode);
+      setExcludeCustomerMetrics(saved.excludeCustomerMetrics);
+      setOwnerOrderContext(saved.ownerOrderContext);
+      setActiveDraftId(saved.activeDraftId);
+      setWhatsappNoticeRequested(false);setExtraIfoodOrders(saved.extraIfoodOrders.map(item=>({...item,notifyWhatsapp:false})));
+      marketplaceModeTouched.current=true;routeSelectionTouched.current=true;inboxSeeded.current=true;sameStopSeeded.current=true;
+      draftGuard.markDirty();
+  }});
+  formDraftActions.current={discard:localDraft.discardOnLeave,save:localDraft.saveAndLeave,stop:localDraft.stop};
 
   const formatCurrencyInput = (inputValue: string) => {
     const onlyDigits = inputValue.replace(/\D/g, '');
@@ -638,6 +705,8 @@ const [routeId, setRouteId] = useState('');
     }
     if(ownerIdentityAmongDrafts&&!ownerOrderContext){toast.error('Classifique este pedido no seu nome.',{description:'Informe se é teste, pedido real provisório ou retirada real na loja.'});return}
     if (submitFlight.current) return;
+    let submittedDraftLink: ReturnType<typeof localDraft.persist>;
+    try { recovery.assertAvailable(); submittedDraftLink=localDraft.persist(true); } catch { toast.warning('Confira a tentativa anterior e o armazenamento deste aparelho antes de salvar.'); return; }
     submitFlight.current = true;
     setIsSaving(true);
     setSlowDeliveryConfirmation(false);
@@ -645,6 +714,7 @@ const [routeId, setRouteId] = useState('');
     const r227SubmitStartedAt = Date.now();
     // R305: a etapa precisa sobreviver ao catch sem incluir dados do cliente.
     let registrationStage: 'preparacao' | 'cliente' | 'pedido' | 'finalizacao' = 'preparacao';
+    let pendingAttempt:StoredDeliveryAttempt|undefined;
     try{
       const normalizedAddress=fulfillmentMode==='delivery'?(selectedAddressNeighborhood ? canonicalizeOperationalAddress(streetAddress,selectedAddressNeighborhood) : canonicalizeOperationalAddress(streetAddress)):{address:'',neighborhood:undefined,phone:undefined,observations:[] as string[]};
       const cleanStreet=fulfillmentMode==='delivery'?normalizedAddress.address:'';
@@ -688,13 +758,16 @@ const [routeId, setRouteId] = useState('');
         const deliveriesToCreate:Delivery[]=[];
         const stopGroups=new Map<string,string>();
         for(let index=0;index<drafts.length;index+=1){const draft=drafts[index];const draftName=draft.customerName.trim();const charge=Math.max(0,parseMoney(draft.customerCharge||'0'));const subsidy=Math.max(0,parseMoney(draft.subsidy||''));const draftNormalized=fulfillmentMode==='delivery'?canonicalizeOperationalAddress(draft.address):{address:'',phone:undefined};const draftAddress=index===0?cleanStreet:draftNormalized.address;const draftPhone=explicitBrazilPhone(draft.phone)||explicitBrazilPhone(draftNormalized.phone)||'';const draftMaps=(draft.mapsLink||'').trim()||(index===0?resolvedMapsLink:'');const addressKey=canonicalizeOperationalAddress(draftAddress).address.toLocaleLowerCase('pt-BR');let draftStopGroupId=stopSource&&sameCustomerAddress(stopSource.address_string,draftAddress)?stopGroupId:undefined;if(fulfillmentMode==='delivery'&&drafts.length>1){const sameAddressCount=drafts.filter(item=>sameCustomerAddress(item.address,draftAddress)).length;if(sameAddressCount>1){draftStopGroupId=stopGroups.get(addressKey)||draftStopGroupId||`stop-${Date.now()}-${stopGroups.size}-${Math.random().toString(36).slice(2,7)}`;stopGroups.set(addressKey,draftStopGroupId)}}let customerId='';if(draftName){const r228r3CustomerAt = Date.now(); try {customerId=await findOrCreateCustomer(draftName,{address:fulfillmentMode==='delivery'?draftAddress:undefined,phone:draftPhone||undefined,mapsLink:fulfillmentMode==='delivery'?draftMaps:undefined,confirmationCode:draft.confirmationCode||undefined,observation:(index===0?cleanObservation:draft.observation.trim())||undefined,origin,preferredCustomerId:index===0?selectedCustomerId||undefined:undefined,temporaryCustomerId:index===0&&temporaryCustomerId&&temporaryCustomerId===selectedCustomerId?temporaryCustomerId:undefined}); recordActionLatency('delivery_form_customer',Date.now()-r228r3CustomerAt,'confirmed'); } catch(customerError) {recordActionLatency('delivery_form_customer',Date.now()-r228r3CustomerAt,'failed');throw customerError;}}
-          deliveriesToCreate.push({id:createManualDeliveryId(),route_id:fulfillmentMode==='delivery'?routeId:'',fulfillment_mode:fulfillmentMode,logistics_provider:fulfillmentMode==='external_delivery'?'ifood':'dfl',...(fulfillmentMode==='pickup'?{logistics_provider:'customer' as const}:{}),stop_group_id:draftStopGroupId,origin,order_id:draft.orderId||undefined,ifood_id:draft.ifoodId||undefined,confirmation_code:draft.confirmationCode||undefined,customer_id:customerId,customer_name:draftName||undefined,exclude_from_reports:excludeFromReports,exclude_customer_metrics:excludeCustomerMetrics||fulfillmentMode==='counter'||(fulfillmentMode==='pickup'&&!draftName),value:charge+subsidy,customer_charge:charge,ifood_subsidy:subsidy>0?subsidy:undefined,is_paid:draft.isPaid,is_urgent:isUrgent,payment_method:splitEnabled?'dinheiro':draft.paymentMethod,payment_splits:splitEnabled?splitParts():undefined,payment_state:paymentStateForInput(draft.paymentMethod,draft.isPaid),...(splitEnabled?{payment_state:'collect_on_delivery' as const}:{}),change_for:splitEnabled?undefined:draft.paymentMethod==='dinheiro'&&!draft.isPaid&&draft.changeFor?parseMoney(draft.changeFor):undefined,address_string:fulfillmentMode==='delivery'?draftAddress:'',maps_link:fulfillmentMode==='delivery'?draftMaps:'',phone:draftPhone||undefined,notify_whatsapp:drafts.length===1&&draft.notifyWhatsapp,manual_contact_revision:'bot-v1-'+crypto.randomUUID(),manual_messaging_opt_in_v1:drafts.length===1&&draft.notifyWhatsapp&&(fulfillmentMode==='delivery'||fulfillmentMode==='pickup'||fulfillmentMode==='external_delivery'),observation:(index===0?cleanObservation:draft.observation.trim())||undefined,drinks:draft.drinks,drinks_catalog_links:reconcileBeverageCatalogLinks(draft.drinks,draft.beverageLinks),createdAt:now,created_at:now,updated_at:now});
+          // Use the same R201 identity that the store confirms; messaging must address that document.
+          deliveriesToCreate.push({id:deliveryImportDocumentId({origin,order_id:draft.orderId||undefined,ifood_id:draft.ifoodId||undefined,created_at:now}) ?? createManualDeliveryId(),route_id:fulfillmentMode==='delivery'?routeId:'',fulfillment_mode:fulfillmentMode,logistics_provider:fulfillmentMode==='external_delivery'?'ifood':'dfl',...(fulfillmentMode==='pickup'?{logistics_provider:'customer' as const}:{}),stop_group_id:draftStopGroupId,origin,order_id:draft.orderId||undefined,ifood_id:draft.ifoodId||undefined,confirmation_code:draft.confirmationCode||undefined,customer_id:customerId,customer_name:draftName||undefined,exclude_from_reports:excludeFromReports,exclude_customer_metrics:excludeCustomerMetrics||fulfillmentMode==='counter'||(fulfillmentMode==='pickup'&&!draftName),value:charge+subsidy,customer_charge:charge,ifood_subsidy:subsidy>0?subsidy:undefined,is_paid:draft.isPaid,is_urgent:isUrgent,payment_method:splitEnabled?'dinheiro':draft.paymentMethod,payment_splits:splitEnabled?splitParts():undefined,payment_state:paymentStateForInput(draft.paymentMethod,draft.isPaid),...(splitEnabled?{payment_state:'collect_on_delivery' as const}:{}),change_for:splitEnabled?undefined:draft.paymentMethod==='dinheiro'&&!draft.isPaid&&draft.changeFor?parseMoney(draft.changeFor):undefined,address_string:fulfillmentMode==='delivery'?draftAddress:'',maps_link:fulfillmentMode==='delivery'?draftMaps:'',phone:draftPhone||undefined,notify_whatsapp:drafts.length===1&&draft.notifyWhatsapp,manual_contact_revision:'bot-v1-'+crypto.randomUUID(),manual_messaging_opt_in_v1:drafts.length===1&&draft.notifyWhatsapp&&(fulfillmentMode==='delivery'||fulfillmentMode==='pickup'||fulfillmentMode==='external_delivery'),observation:(index===0?cleanObservation:draft.observation.trim())||undefined,drinks:draft.drinks,drinks_catalog_links:reconcileBeverageCatalogLinks(draft.drinks,draft.beverageLinks),createdAt:now,created_at:now,updated_at:now});
           if(ownerOrderContext && hasOwnerIdentity({name:draftName,phone:draftPhone})) Object.assign(deliveriesToCreate[deliveriesToCreate.length-1],ownerContextFlags(ownerOrderContext));
         }
         const r228r3ConfirmAt = Date.now();
         registrationStage='pedido';
         try {
+          pendingAttempt=recovery.reserve(deliveriesToCreate,submittedDraftLink,originalInboxLink.current);
           await addDeliveries(deliveriesToCreate);
+          if(!recovery.accountCurrent())return;
           recordActionLatency('delivery_form_confirm', Date.now() - r228r3ConfirmAt, 'confirmed', deliveriesToCreate.length);
         } catch (confirmError) {
           recordActionLatency('delivery_form_confirm', Date.now() - r228r3ConfirmAt, 'failed', deliveriesToCreate.length);
@@ -714,7 +787,7 @@ const [routeId, setRouteId] = useState('');
       }else{
         const customerAddress=fulfillmentMode==='pickup'?'':fulfillmentMode==='delivery'?cleanStreet:streetAddress.trim();
         let customerId='';if(customerName.trim()){registrationStage='cliente';const r228r3CustomerAt=Date.now();try {customerId=await findOrCreateCustomer(customerName,{address:customerAddress||undefined,phone:rawPhone||undefined,mapsLink:fulfillmentMode==='pickup'?undefined:mapsLink.trim()||undefined,observation:cleanObservation||undefined,origin,preferredCustomerId:selectedCustomerId||undefined});recordActionLatency('delivery_form_customer',Date.now()-r228r3CustomerAt,'confirmed');}catch(customerError){recordActionLatency('delivery_form_customer',Date.now()-r228r3CustomerAt,'failed');throw customerError;}}
-        const cleanValue=parseMoney(value);const subsidy=origin==='food99'&&hasIfoodSubsidy?Math.max(0,parseMoney(ifoodSubsidy)):0;const r228r3ConfirmAt = Date.now();const manualDeliveryId = createManualDeliveryId();registrationStage='pedido';try {await addDelivery({id:manualDeliveryId,route_id:fulfillmentMode==='delivery'?routeId:'',fulfillment_mode:fulfillmentMode,logistics_provider:fulfillmentMode==='delivery'?'dfl':origin==='keeta'?'keeta':origin==='food99'?'food99':'customer',...(fulfillmentMode==='pickup'?{logistics_provider:'customer' as const}:{}),stop_group_id:stopGroupId,origin,...(origin==='loja'&&manualCommercialChannel==='whatsapp'?{manual_commercial_channel:'whatsapp' as const}:{}),order_id:(origin==='food99'||origin==='keeta')?orderId:undefined,customer_id:customerId,customer_name:customerName.trim()||undefined,exclude_from_reports:excludeFromReports,exclude_customer_metrics:excludeCustomerMetrics||fulfillmentMode==='counter'||(fulfillmentMode==='pickup'&&!customerName.trim()),...(ownerOrderContext?ownerContextFlags(ownerOrderContext):{}),value:cleanValue+subsidy,customer_charge:cleanValue,ifood_subsidy:subsidy||undefined,is_paid:isPaid,is_urgent:fulfillmentMode==='delivery'?isUrgent:false,payment_method:splitEnabled?'dinheiro':paymentMethod,payment_splits:splitEnabled?splitParts():undefined,payment_state:paymentStateForInput(paymentMethod,isPaid),...(splitEnabled?{payment_state:'collect_on_delivery' as const}:{}),change_for:splitEnabled?undefined:changeFor?parseMoney(changeFor):undefined,address_string:customerAddress,maps_link:fulfillmentMode==='pickup'?'':mapsLink.trim()||resolvedMapsLink,phone:rawPhone||undefined,notify_whatsapp:notifyWhatsapp,manual_order_items:origin==='loja'?(manualOrderItems.trim().slice(0,180)||undefined):undefined,manual_contact_revision:'bot-v1-'+crypto.randomUUID(),manual_messaging_opt_in_v1: notifyWhatsapp && origin === 'loja' && fulfillmentMode === 'delivery' || (notifyWhatsapp && origin === 'loja' && fulfillmentMode === 'pickup') || (notifyWhatsapp && origin !== 'loja' && (fulfillmentMode === 'delivery' || fulfillmentMode === 'pickup'||fulfillmentMode==='external_delivery')),observation:cleanObservation||undefined,drinks,drinks_catalog_links:reconcileBeverageCatalogLinks(drinks,beverageLinks),createdAt:now,created_at:now,updated_at:now});recordActionLatency('delivery_form_confirm',Date.now()-r228r3ConfirmAt,'confirmed');}catch(confirmError){recordActionLatency('delivery_form_confirm',Date.now()-r228r3ConfirmAt,'failed');throw confirmError;}registrationStage='finalizacao';toast.success(origin==='keeta'?`Pedido Keeta cadastrado ${fulfillmentMode==='delivery'?'na rota DFL.':'com entrega parceira.'}`:origin==='food99'?`Pedido 99Food cadastrado ${fulfillmentMode==='delivery'?'na rota DFL.':'com entrega parceira.'}`:stopGroupId?'Entrega adicionada à parada existente.':'Entrega cadastrada com sucesso!');
+        const cleanValue=parseMoney(value);const subsidy=origin==='food99'&&hasIfoodSubsidy?Math.max(0,parseMoney(ifoodSubsidy)):0;const r228r3ConfirmAt = Date.now();const manualDeliveryId = deliveryImportDocumentId({origin,order_id:(origin==='food99'||origin==='keeta')?orderId:undefined,created_at:now}) ?? createManualDeliveryId();registrationStage='pedido';try {const deliveryToCreate:Delivery={id:manualDeliveryId,route_id:fulfillmentMode==='delivery'?routeId:'',fulfillment_mode:fulfillmentMode,logistics_provider:fulfillmentMode==='delivery'?'dfl':origin==='keeta'?'keeta':origin==='food99'?'food99':'customer',...(fulfillmentMode==='pickup'?{logistics_provider:'customer' as const}:{}),stop_group_id:stopGroupId,origin,...(origin==='loja'&&manualCommercialChannel==='whatsapp'?{manual_commercial_channel:'whatsapp' as const}:{}),order_id:(origin==='food99'||origin==='keeta')?orderId:undefined,customer_id:customerId,customer_name:customerName.trim()||undefined,exclude_from_reports:excludeFromReports,exclude_customer_metrics:excludeCustomerMetrics||fulfillmentMode==='counter'||(fulfillmentMode==='pickup'&&!customerName.trim()),...(ownerOrderContext?ownerContextFlags(ownerOrderContext):{}),value:cleanValue+subsidy,customer_charge:cleanValue,ifood_subsidy:subsidy||undefined,is_paid:isPaid,is_urgent:fulfillmentMode==='delivery'?isUrgent:false,payment_method:splitEnabled?'dinheiro':paymentMethod,payment_splits:splitEnabled?splitParts():undefined,payment_state:paymentStateForInput(paymentMethod,isPaid),...(splitEnabled?{payment_state:'collect_on_delivery' as const}:{}),change_for:splitEnabled?undefined:changeFor?parseMoney(changeFor):undefined,address_string:customerAddress,maps_link:fulfillmentMode==='pickup'?'':mapsLink.trim()||resolvedMapsLink,phone:rawPhone||undefined,notify_whatsapp:notifyWhatsapp,manual_order_items:origin==='loja'?(manualOrderItems.trim().slice(0,180)||undefined):undefined,manual_contact_revision:'bot-v1-'+crypto.randomUUID(),manual_messaging_opt_in_v1: notifyWhatsapp && origin === 'loja' && fulfillmentMode === 'delivery' || (notifyWhatsapp && origin === 'loja' && fulfillmentMode === 'pickup') || (notifyWhatsapp && origin !== 'loja' && (fulfillmentMode === 'delivery' || fulfillmentMode === 'pickup'||fulfillmentMode==='external_delivery')),observation:cleanObservation||undefined,drinks,drinks_catalog_links:reconcileBeverageCatalogLinks(drinks,beverageLinks),createdAt:now,created_at:now,updated_at:now};pendingAttempt=recovery.reserve([deliveryToCreate],submittedDraftLink,originalInboxLink.current);await addDelivery(deliveryToCreate);if(!recovery.accountCurrent())return;recordActionLatency('delivery_form_confirm',Date.now()-r228r3ConfirmAt,'confirmed');}catch(confirmError){recordActionLatency('delivery_form_confirm',Date.now()-r228r3ConfirmAt,'failed');throw confirmError;}registrationStage='finalizacao';toast.success(origin==='keeta'?`Pedido Keeta cadastrado ${fulfillmentMode==='delivery'?'na rota DFL.':'com entrega parceira.'}`:origin==='food99'?`Pedido 99Food cadastrado ${fulfillmentMode==='delivery'?'na rota DFL.':'com entrega parceira.'}`:stopGroupId?'Entrega adicionada à parada existente.':'Entrega cadastrada com sucesso!');
         // MSG-M1: o pedido foi confirmado antes de chamar a ponte. Nunca desfazer a venda por falha de WhatsApp.
         if (notifyWhatsapp && fulfillmentMode === 'pickup') {
           // R301: pedido já salvo. Aviso v2 da retirada possui gate canário independente.
@@ -755,9 +828,9 @@ const [routeId, setRouteId] = useState('');
           toast.warning('Entrega salva. Confira o agrupamento da parada na rota.');
         });
       }
-      if (inboxDraftId && inboxDay) {
-        markInboxDraft(inboxDay, inboxDraftId, 'launched');
-      }
+      // The recovery receipt closes its exact inbox source only after the ACK.
+      localDraft.stop();
+      if(pendingAttempt)recovery.confirm(pendingAttempt);
       recordActionLatency('delivery_form', Date.now() - r227SubmitStartedAt, 'confirmed', origin === 'ifood' ? drafts.length : 1);
       router.replace(safeReturnTo||deliveriesReturn);
     }catch(error){
@@ -788,9 +861,13 @@ const [routeId, setRouteId] = useState('');
     }finally{if(deliveryConfirmationTimer.current)clearTimeout(deliveryConfirmationTimer.current);deliveryConfirmationTimer.current=null;setSlowDeliveryConfirmation(false);submitFlight.current=false;setIsSaving(false)}
   };
 
+  if(!isSaving&&(recovery.entries.length>0||recovery.completed||!recovery.ready))return <section className="space-y-3"><DeliveryCreationRecovery recovery={recovery} busy={false}/>{!recovery.ready&&!recovery.issue&&<p role="status" className="text-xs text-zinc-400">Conferindo tentativas locais…</p>}<button type="button" disabled={recovery.checking} onClick={()=>{localDraft.stop();router.replace(safeReturnTo||deliveriesReturn);}} className="min-h-12 w-full rounded-xl border border-zinc-700 text-sm font-bold disabled:opacity-40">Voltar aos pedidos</button></section>;
+  if(localDraft.phase!=='ready'&&localDraft.phase!=='detached')return <DeliveryFormDraftPanel phase={localDraft.phase} savedAt={localDraft.savedAt} issue={localDraft.issue} canRestore={localDraft.canRestore} onRestore={localDraft.restore} onDiscard={localDraft.discardSaved} onDetach={localDraft.detach} onBack={()=>{localDraft.stop();router.replace(safeReturnTo||deliveriesReturn);}}/>;
   return (
     <div data-dfl-r78-form="new" data-dfl-unsaved-form={draftGuard.dirty?'true':undefined} onChangeCapture={draftGuard.markDirty} onClickCapture={event=>{const target=event.target as HTMLElement;if(target.closest('button')&&!target.closest('[data-dfl-leave],[data-dfl-section-jump],button[type="submit"]'))draftGuard.markDirty();}} className="relative flex flex-col gap-4 animate-in fade-in duration-300">
       {draftGuard.dialog}
+      {localDraft.issue&&<p role="alert" className="rounded-xl border border-amber-500/25 p-3 text-xs text-amber-200">{localDraft.issue}</p>}
+      <DeliveryCreationRecovery recovery={recovery} busy={isSaving}/>
       {isSaving && slowDeliveryConfirmation && <p role="status" aria-live="polite" className="rounded-xl border border-sky-500/25 bg-sky-500/5 p-3 text-xs font-semibold text-sky-200">Pedido preparado; aguardando confirmação do servidor. Não toque novamente em salvar. Os tempos de cliente e gravação podem ser vistos em Mais · Diagnóstico.</p>}
       <header className="flex items-center gap-3">
         <button
@@ -853,7 +930,7 @@ const [routeId, setRouteId] = useState('');
 
 
       {/* SELETOR DE ORIGEM COMERCIAL */}
-      <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/40 p-3"><div className="mb-3 px-1"><p className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-400">01 · Origem</p><p className="mt-1 text-sm font-black text-zinc-200">De onde veio o pedido?</p></div><DeliveryOriginChoices origin={origin} manualChannel={manualCommercialChannel}>
+      <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/40 p-3"><div className="mb-3 px-1"><p className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-400">01 · Origem</p><p className="mt-1 text-sm font-black text-zinc-200">De onde veio o pedido?</p></div><DeliveryOriginChoices origin={origin} manualChannel={manualCommercialChannel} onDirectChannel={channel=>{directChannelTouched.current=true;setManualCommercialChannel(channel==='whatsapp'?'whatsapp':null);}}>
         <DeliveryOriginChoice channel="ifood" selected={origin==='ifood'} onClick={() => { marketplaceModeTouched.current = true; setOrigin('ifood'); setIsParserOpen(true); setFulfillmentMode(marketplaceModes?.ifood === 'platform' ? 'external_delivery' : 'delivery'); if (marketplaceModes?.ifood === 'platform') setRouteId(''); setFulfillmentOptionsOpen(false); }}/>
         <DeliveryOriginChoice channel="food99" selected={origin==='food99'} onClick={() => {
             marketplaceModeTouched.current = true; setOrigin('food99'); setIsParserOpen(true);
@@ -869,15 +946,12 @@ const [routeId, setRouteId] = useState('');
             setRouteId(''); setOrderId(''); setIfoodId(''); setConfirmationCode('');
             setExtraIfoodOrders([]); setMagicText(''); setIsParserOpen(true); setHasIfoodSubsidy(false); setIfoodSubsidy('');
           }}/>
-        <DeliveryOriginChoice channel="store" selected={origin==='loja'&&manualCommercialChannel!=='whatsapp'} onClick={() => {
-            marketplaceModeTouched.current = true; setOrigin('loja');setManualCommercialChannel(null);
+        <DeliveryOriginChoice channel="dfl" selected={origin==='loja'} onClick={() => {
+            marketplaceModeTouched.current=true;setOrigin('loja');
+            if(!directChannelTouched.current){setManualCommercialChannel(directChannelDefault==='whatsapp'?'whatsapp':null);directChannelTouched.current=true;}
             if (fulfillmentMode === 'external_delivery') setFulfillmentMode('delivery');
-            setOrderId('');
-            setIfoodId('');
-            setConfirmationCode('');
-            setMagicText('');
+            setOrderId('');setIfoodId('');setConfirmationCode('');setMagicText('');
           }}/>
-      <DeliveryOriginChoice channel="whatsapp" selected={origin==='loja'&&manualCommercialChannel==='whatsapp'} onClick={()=>{marketplaceModeTouched.current=true;setOrigin('loja');setManualCommercialChannel('whatsapp');if(fulfillmentMode==='external_delivery')setFulfillmentMode('delivery');setOrderId('');setIfoodId('');setConfirmationCode('');}}/>
       </DeliveryOriginChoices></section>
 
       <DeliveryModalitySelector key={origin} origin={origin} mode={fulfillmentMode} onChange={mode=>{marketplaceModeTouched.current=true;setFormIssue(null);setFulfillmentOptionsOpen(false);setFulfillmentMode(mode);if(mode!=='delivery')setRouteId('');setIsRouteDropdownOpen(false);}}/>
@@ -1486,7 +1560,7 @@ const [routeId, setRouteId] = useState('');
          </button>
          </details>
 
-         <button type="submit" disabled={isSaving} className="mt-2 h-14 w-full rounded-2xl bg-amber-500 font-bold text-zinc-950 active:scale-[0.98] disabled:opacity-60 shadow-lg shadow-amber-500/20 transition-all">
+         <button type="submit" disabled={isSaving||!recovery.ready||recovery.entries.length>0||recovery.checking||recovery.completed} className="mt-2 h-14 w-full rounded-2xl bg-amber-500 font-bold text-zinc-950 active:scale-[0.98] disabled:opacity-60 shadow-lg shadow-amber-500/20 transition-all">
           {isSaving ? 'Salvando...' : extraIfoodOrders.length ? `Salvar ${extraIfoodOrders.length + 1} pedidos` : noticeSelected ? 'Salvar e autorizar avisos' : 'Salvar entrega'}
         </button>
       </form>

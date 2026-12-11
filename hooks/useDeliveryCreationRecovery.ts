@@ -1,0 +1,107 @@
+'use client';
+import {useCallback,useEffect,useRef,useState} from 'react';
+import {doc,getDocFromServer} from 'firebase/firestore';
+import {db} from '@/lib/firebase';
+import {firebaseAuthenticatedUid} from '@/lib/operation/authenticated-owner';
+import {useAppStore} from '@/store/useAppStore';
+import {dateKey} from '@/lib/operational-time';
+import {currentOpenShift} from '@/lib/operation/shift-context';
+import {toast} from '@/lib/operational-toast';
+import {assertDeliveryAttemptCurrent,classifyDeliveryAttempt,deliveryAttemptWriter,finishDeliveryAttempt,listDeliveryAttempts,reserveDeliveryAttempt,sameDeliveryAttemptContext,type StoredDeliveryAttempt,type DeliveryInboxLink} from '@/lib/operation/delivery-creation-recovery';
+import {finishLinkedInboxDraft} from '@/lib/delivery-inbox';
+import type {Delivery} from '@/types';
+import type {DeliveryFormDraftLink} from '@/lib/operation/delivery-form-draft';
+
+function context(){
+ const now=new Date(),shift=currentOpenShift(useAppStore.getState().storeSettings,now);
+ return {day:shift?.date||dateKey(now),shiftOpenedAt:shift?.openedAt??null};
+}
+export function useDeliveryCreationRecovery(owner:string|undefined,onRecovered:()=>void){
+ const completedRef=useRef(false);
+ const [completed,setCompleted]=useState(false);
+ const [entries,setEntries]=useState<StoredDeliveryAttempt[]>([]);
+ const [issue,setIssue]=useState('');
+ const [ready,setReady]=useState(false);
+ const [checking,setChecking]=useState(false);
+ const [proof,setProof]=useState<{raw:string;state:'confirmed'|'absent'|'uncertain'|'conflict'}|null>(null);
+ const lock=useRef(false);
+ const mounted=useRef(false);
+ const sameAccount=()=>Boolean(owner&&firebaseAuthenticatedUid()===owner&&useAppStore.getState().user?.uid===owner);
+ const refresh=useCallback(()=>{
+  setProof(null);
+  if(!owner){setEntries([]);setReady(false);return;}
+  try{setEntries(listDeliveryAttempts(localStorage,owner));setIssue('');setReady(true);}
+  catch{setIssue('Não foi possível ler as tentativas locais. Preserve os dados do aparelho antes de continuar.');setReady(false);}
+ },[owner]);
+ useEffect(()=>{
+  mounted.current=true;refresh();
+  const changed=()=>refresh();
+  window.addEventListener('storage',changed);
+  return()=>{mounted.current=false;window.removeEventListener('storage',changed);};
+ },[refresh]);
+ function assertAvailable(){
+  if(!owner||!sameAccount())throw Error('A conta mudou. Reabra o cadastro.');
+  if(completedRef.current||lock.current||listDeliveryAttempts(localStorage,owner).length)throw Error('Confira a tentativa anterior antes de salvar outro pedido.');
+ }
+ function reserve(orders:Delivery[],formDraft:DeliveryFormDraftLink|null,inbox:DeliveryInboxLink|null):StoredDeliveryAttempt{
+  assertAvailable();
+  const attempt={version:1 as const,...context(),orders,formDraft,inbox};
+  const entry=reserveDeliveryAttempt(localStorage,owner!,{...attempt,writer:deliveryAttemptWriter(attempt)});
+  refresh();return entry;
+ }
+ function confirm(entry:StoredDeliveryAttempt){
+  // A falha local posterior ao ACK nunca converte o pedido salvo em erro.
+  if(!sameAccount())return;
+  try{
+   assertDeliveryAttemptCurrent(localStorage,entry);
+   if(entry.attempt.inbox)finishLinkedInboxDraft(localStorage,entry.attempt.inbox,entry.attempt.orders.map(d=>d.id));
+   finishDeliveryAttempt(localStorage,entry);
+  }
+  catch{toast.warning('Pedido confirmado; a tentativa local ainda precisa de conferência.');}
+  if(mounted.current&&sameAccount())refresh();
+ }
+ async function inspect(entry:StoredDeliveryAttempt){
+  if(!sameAccount())throw Error('A conta mudou.');
+  assertDeliveryAttemptCurrent(localStorage,entry);
+  const evidence=await Promise.all(entry.attempt.orders.map(async order=>{
+   const snap=await getDocFromServer(doc(db,'deliveries',order.id));
+   return {id:snap.id,exists:snap.exists(),fromCache:snap.metadata.fromCache,hasPendingWrites:snap.metadata.hasPendingWrites,data:snap.exists()?snap.data() as Partial<Delivery>:undefined};
+  }));
+  if(!sameAccount()||!mounted.current)throw Error('A conta ou a tela mudou.');
+  assertDeliveryAttemptCurrent(localStorage,entry);
+  return classifyDeliveryAttempt(entry.attempt,evidence);
+ }
+ async function run(entry:StoredDeliveryAttempt,action:'inspect'|'acknowledge'|'retry'){
+  if(lock.current||!sameAccount())return;
+  if(action!=='inspect'&&proof?.raw!==entry.raw)return;
+  lock.current=true;setChecking(true);setIssue('');
+  try{
+   const state=await inspect(entry);
+   setProof({raw:entry.raw,state});
+   if(action==='acknowledge'){
+    if(state!=='confirmed')throw Error('A confirmação anterior mudou. Confira o estado atual.');
+    onRecovered();completedRef.current=true;setCompleted(true);
+    confirm(entry);
+    toast.success('Pedido anterior localizado. Nenhuma nova gravação ou mensagem foi solicitada.');
+   }else if(action==='retry'){
+    if(state!=='absent')throw Error('A tentativa não está integralmente ausente do servidor. Confira novamente.');
+    const current=context();
+    if(!sameDeliveryAttemptContext(entry.attempt,current.day,current.shiftOpenedAt))throw Error('O expediente mudou. Preserve a tentativa e confira a operação antes de registrar.');
+    if(!sameAccount())throw Error('A conta mudou.');
+    // Não refazer cadastro de cliente, gerar IDs ou emitir WhatsApp.
+    // A store revalida cada documento/cliente/rota/expediente em transação.
+    const orders=entry.attempt.orders;
+    const store=useAppStore.getState();
+    if(deliveryAttemptWriter(entry.attempt)==='single')await store.addDelivery(orders[0]);
+    else await store.addDeliveries(orders);
+    if(!mounted.current||!sameAccount())return;
+    onRecovered();completedRef.current=true;setCompleted(true);
+    confirm(entry);
+    if(mounted.current&&sameAccount())toast.success('Tentativa original confirmada. Confira a Caixa de Entrada e os avisos na ficha do pedido.');
+   }
+  }catch(error){
+   if(mounted.current&&sameAccount()){setIssue(error instanceof Error?error.message:'Não foi possível confirmar a tentativa.');}
+  }finally{lock.current=false;if(mounted.current&&sameAccount())setChecking(false);}
+ }
+ return {entries,issue,ready,checking,completed,proof,assertAvailable,reserve,confirm,run,accountCurrent:sameAccount};
+}

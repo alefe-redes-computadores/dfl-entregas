@@ -24,13 +24,14 @@ export const numberPt = (value = 0, digits = 2) =>
     maximumFractionDigits: digits,
   });
 
+const operationalMonthFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: SAO_PAULO_TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+});
 export function operationalMonthKey(value: Date | string): string {
   const date = firstValidTimestamp(value) ?? new Date(0);
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: SAO_PAULO_TIME_ZONE,
-    year: 'numeric',
-    month: '2-digit',
-  }).formatToParts(date);
+  const parts = operationalMonthFormatter.formatToParts(date);
 
   const year = parts.find((part) => part.type === 'year')?.value || '';
   const month = parts.find((part) => part.type === 'month')?.value || '';

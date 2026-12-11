@@ -31,6 +31,11 @@ const patch=(p,s)=>fs.writeFileSync(path.join(app,p),s);
 }
 `+src.slice(b));
 }
+// Only the principal read boundary is substituted in the disposable archive.
+// The real SDK stays untouched and unauthenticated; external requests remain blocked.
+patch('lib/operation/authenticated-owner.ts',`import {useAppStore} from '@/store/useAppStore';
+export function firebaseAuthenticatedUid(){return useAppStore.getState().user?.uid;}
+`);
 // CI03 fixture only at the transport boundary; the real Firestore tests certify writes.
 patch('lib/customer-places-client.ts',`'use client';
 import type {CustomerPlace,PlaceDetails,PlaceDestinationLink,PlaceOrderLink} from '@/lib/customer-places';
@@ -167,10 +172,21 @@ try{
   const ctx=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,serviceWorkers:'block',timezoneId:'America/Sao_Paulo'});
   await ctx.route('**/*',route=>{const u=new URL(route.request().url());return u.origin===base?route.continue():route.abort('blockedbyclient')});
   const page=await ctx.newPage();page.setDefaultTimeout(25000);
+  // Independent scenarios must not overwrite the real shared local draft key.
+  async function isolatedFormPage(){
+    const isolated=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,serviceWorkers:'block',timezoneId:'America/Sao_Paulo'});
+    await isolated.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort('blockedbyclient'));
+    const fixture=await isolated.newPage();fixture.setDefaultTimeout(25000);
+    return {fixture,close:()=>isolated.close()};
+  }
   page.on('pageerror',error=>console.error('R85_BROWSER_PAGE_ERROR',error.stack||error.message));
+  const perfStart=process.hrtime.bigint();
   await page.goto(base+'/',{waitUntil:'domcontentloaded',timeout:120000});
   const commercial=page.getByRole('heading',{name:'Pedidos na loja'}).locator('xpath=ancestor::section[1]');
   await commercial.getByText('1 iFood',{exact:true}).waitFor();
+  const fixtureReadyMs=Number(process.hrtime.bigint()-perfStart)/1e6;
+  const browserMetrics=await page.evaluate(()=>{const nav=performance.getEntriesByType('navigation')[0];const resources=performance.getEntriesByType('resource');return {domContentLoadedMs:nav?.domContentLoadedEventEnd??null,responseEndMs:nav?.responseEnd??null,resources:resources.length,transferBytes:resources.reduce((s,r)=>s+r.transferSize,0),decodedBytes:resources.reduce((s,r)=>s+r.decodedBodySize,0)};});
+  fs.writeFileSync(path.join(artifacts,'guardian-iv-home-'+width+'.json'),JSON.stringify({width,fixtureReadyMs,browserMetrics,scope:'R85 Next dev synthetic fixture; includes dev compilation; auth/sync/native lifecycle stubbed; one observation per width, not production startup'},null,2));
   const calendarTrigger=page.getByRole('button',{name:/toque para escolher a data/i});
   await calendarTrigger.click();
   const calendar=page.getByRole('dialog',{name:'Calendário operacional'});
@@ -553,15 +569,17 @@ try{
   await page.waitForURL(u=>u.pathname===customerUrl.pathname&&u.search===customerUrl.search);
   await page.getByRole('button',{name:/Ver todos os pedidos de Cliente Laboratório/}).click();
   await page.waitForURL(u=>u.pathname==='/entregas'&&u.searchParams.get('customer')==='fixture-customer'&&u.searchParams.get('allDates')==='1');
-  const editPage=await ctx.newPage();
+  const editScenario=await isolatedFormPage(),editPage=editScenario.fixture;
   try {
     await editPage.addInitScript(()=>sessionStorage.setItem('r85:edit-order-contact','1'));
     await editPage.goto(base+'/entregas/editar?id=fixture-stop',{waitUntil:'domcontentloaded',timeout:120000});
     const editPhone=editPage.getByPlaceholder(/WhatsApp/).first();
     await editPhone.waitFor();
     const editOrigins=editPage.locator('[data-origin-selector]');
-    assert.deepEqual(await editOrigins.locator('[data-origin-choice]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-origin-choice')).sort()),['food99','ifood','keeta','store','whatsapp'],'edit has all five explicit commercial channels');
-    assert.equal(await editOrigins.locator('[aria-pressed="true"]').count(),1,'edit has one selected origin');
+    assert.deepEqual(await editOrigins.locator('[data-origin-choice]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-origin-choice')).sort()),['dfl','food99','ifood','keeta'],'edit has four primary origins');
+    assert.equal(await editOrigins.locator('[data-origin-choice][aria-pressed="true"]').count(),1,'edit has one selected origin');
+    assert.deepEqual(await editOrigins.locator('[data-direct-channel]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-direct-channel')).sort()),['store','whatsapp'],'edit preserves two DFL channels');
+    assert.equal(await editOrigins.locator('[data-direct-channel="store"]').getAttribute('aria-pressed'),'true','historic store channel retained');
     for(const badge of await editOrigins.locator('[data-origin-size="selection"]').all()){const rect=await badge.boundingBox();assert.equal(rect.width,48);assert.equal(rect.height,48);}
     const editOpt=editPage.getByRole('checkbox',{name:'Avisar pelo WhatsApp',exact:true});
     await editOpt.waitFor();
@@ -576,8 +594,8 @@ try{
     assert(await editOpt.isChecked(),'new recipient can be explicitly authorized once');
     await editPhone.fill('(55) 34999-92756');
     assert.equal(await editOpt.count(),0,'invalid replacement cannot authorize');
-  }finally{await editPage.close();}
-  const noPhonePage=await ctx.newPage();
+  }finally{await editScenario.close();}
+  const noPhoneScenario=await isolatedFormPage(),noPhonePage=noPhoneScenario.fixture;
   try {
     await noPhonePage.goto(base+'/entregas/editar?id=fixture-stop',{waitUntil:'domcontentloaded',timeout:120000});
     const noPhone=noPhonePage.getByPlaceholder(/WhatsApp/).first();
@@ -590,21 +608,27 @@ try{
     assert.equal(await newOpt.isChecked(),false,'new recipient does not inherit consent');
     await newOpt.check();
     assert(await newOpt.isChecked(),'new recipient can receive an explicit authorization');
-  }finally{await noPhonePage.close();}
+  }finally{await noPhoneScenario.close();}
   await page.goto(base+'/entregas/nova',{waitUntil:'domcontentloaded',timeout:120000});
   await page.getByRole('heading',{name:'Cadastrar pedido'}).waitFor();
   const origins=page.locator('[data-origin-selector]');
   await origins.waitFor();
-  assert.deepEqual(await origins.locator('[data-origin-choice]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-origin-choice')).sort()),['food99','ifood','keeta','store','whatsapp'],'all five explicit commercial channels');
+  assert.deepEqual(await origins.locator('[data-origin-choice]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-origin-choice')).sort()),['dfl','food99','ifood','keeta'],'four explicit primary origins');
   assert.equal(await origins.locator('[aria-pressed="true"]').count(),1,'only one selected origin');
-  await origins.locator('[data-origin-choice="whatsapp"]').click();
-  assert.equal(await origins.locator('[data-origin-choice="whatsapp"]').getAttribute('aria-pressed'),'true');
-  assert.equal(await origins.locator('[data-origin-choice="store"]').getAttribute('aria-pressed'),'false');
-  await origins.locator('[data-origin-choice="store"]').click();
-  assert.equal(await origins.locator('[data-origin-choice="store"]').getAttribute('aria-pressed'),'true');
+  assert.equal(await origins.locator('[data-direct-channel]').count(),0,'direct channel hidden for marketplaces');
+  await origins.locator('[data-origin-choice="dfl"]').click();
+  assert.equal(await origins.locator('[data-origin-choice="dfl"]').getAttribute('aria-pressed'),'true');
+  assert.deepEqual(await origins.locator('[data-direct-channel]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-direct-channel')).sort()),['store','whatsapp'],'DFL exposes both actual channels');
+  await origins.locator('[data-direct-channel="whatsapp"]').click();
+  assert.equal(await origins.locator('[data-direct-channel="whatsapp"]').getAttribute('aria-pressed'),'true');
+  assert.equal(await origins.locator('[data-direct-channel="store"]').getAttribute('aria-pressed'),'false');
+  await page.screenshot({path:path.join(artifacts,'commercial-direct-'+width+'.png')});
+  await origins.locator('[data-direct-channel="store"]').click();
+  assert.equal(await origins.locator('[data-direct-channel="store"]').getAttribute('aria-pressed'),'true');
   // Keep marketplace-specific fulfillment scenarios on a marketplace order.
   await origins.locator('[data-origin-choice="ifood"]').click();
   assert.equal(await origins.locator('[data-origin-choice="ifood"]').getAttribute('aria-pressed'),'true');
+  assert.equal(await origins.locator('[data-direct-channel]').count(),0,'no DFL subchannel in marketplace');
   const sizes=await origins.locator('[data-origin-size="selection"]').evaluateAll(nodes=>nodes.map(n=>({width:n.getBoundingClientRect().width,height:n.getBoundingClientRect().height,top:n.getBoundingClientRect().top,font:parseFloat(getComputedStyle(n).fontSize)})));
   assert(sizes.every(s=>s.width===48&&s.height===48&&s.top===sizes[0].top&&s.font>=15),'same row, equal boxes and readable wordmarks');
   assert.equal(await page.getByRole('button',{name:'Abrir perfil'}).count(),0);
@@ -637,7 +661,7 @@ try{
   await manualBeverages.fill('REFRIGERANTE FIXTURE NORMAL; Bebida artesanal');
   await beverageDialog.getByRole('region',{name:'Prévia do resumo operacional'}).getByText('Bebida artesanal · conferir manualmente',{exact:true}).waitFor();
   await beverageDialog.getByRole('button',{name:'Fechar seletor de bebidas',exact:true}).click();
-  const ninetyPage=await ctx.newPage();
+  const ninetyScenario=await isolatedFormPage(),ninetyPage=ninetyScenario.fixture;
   try {
     await ninetyPage.goto(base+'/entregas/nova',{waitUntil:'domcontentloaded',timeout:120000});
     await ninetyPage.getByRole('button',{name:'99Food',exact:true}).click();
@@ -653,7 +677,7 @@ try{
     await ninetyPage.getByRole('button',{name:'Usar sugestão',exact:true}).click();
     assert.equal(await ninetyPage.getByPlaceholder('Ex: 123456').inputValue(),'123457');
     await ninetyPage.screenshot({path:path.join(artifacts,'food99-suggestion-'+width+'.png'),fullPage:true});
-  }finally{await ninetyPage.close();}
+  }finally{await ninetyScenario.close();}
   const input=page.getByPlaceholder(/WhatsApp/).first();
   await input.fill('(55) 34999-92756');
   assert.equal((await input.inputValue()).replace(/\D/g,''),'553499992756','invalid DDD 55 overflow must stay visible');
@@ -697,9 +721,23 @@ try{
   await page.getByRole('dialog',{name:'Pedido não salvo'}).waitFor({state:'hidden'});
   assert.equal((await input.inputValue()).replace(/\D/g,''),before,'guard cancellation must preserve the phone');
   await page.screenshot({path:path.join(artifacts,'form-'+width+'.png'),fullPage:true});
+  await page.evaluate(()=>window.dispatchEvent(new Event('dfl:app-background')));
+  assert.equal(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('dfl:delivery-form:v1:')).length),1,'native pause flush preserves one current local draft');
+  // Save a real form draft through the guard and verify a fresh page recovers it.
+  await page.getByRole('button',{name:'Voltar aos pedidos'}).click();
+  await page.getByRole('button',{name:'Salvar rascunho e sair',exact:true}).click();
+  await page.waitForURL(u=>u.pathname!=='/entregas/nova');
+  await page.goto(base+'/entregas/nova',{waitUntil:'domcontentloaded',timeout:120000});
+  await page.getByRole('button',{name:'Recuperar campos',exact:true}).click();
+  await input.waitFor();
+  assert.equal((await input.inputValue()).replace(/\D/g,''),before,'restored phone is exact');
+  assert.equal(await opt.isChecked(),false,'restored draft does not restore a one-use consent');
+  await page.screenshot({path:path.join(artifacts,'draft-recovered-'+width+'.png'),fullPage:true});
+  await opt.check();
   await page.getByRole('button',{name:'Voltar aos pedidos'}).click();
   await page.getByRole('button',{name:'Descartar e sair'}).click();
   await page.waitForURL(u=>u.pathname!=='/entregas/nova');
+  assert.equal(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('dfl:delivery-form:v1:')).length),0,'explicit discard removes only the current draft');
   // Cover the other principal R85 destinations at both portrait widths.
   for(const [url,title,file] of [
     ['/loja','Minha Loja','store'],

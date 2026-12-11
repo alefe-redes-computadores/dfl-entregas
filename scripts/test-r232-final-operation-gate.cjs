@@ -36,19 +36,40 @@ const withFallback=evaluate(undefined,()=>50);
 ok(new Set(Array.from({length:900},()=>withFallback())).size===900,'WebView antigo: contador evita colisão no mesmo relógio');
 const page=read('app/entregas/nova/page.tsx');
 ok(page.includes("import { createManualDeliveryId } from '@/lib/operation/manual-delivery-id';"),'cadastro usa fonte única de IDs');
-ok(page.includes('deliveriesToCreate.push({id:createManualDeliveryId()'),'multi-pedido gera ID próprio por linha');
-const inlineManualId=page.includes('try {await addDelivery({id:createManualDeliveryId()');
-// R305 introduziu registrationStage entre a criacao do ID e a escrita.
-// Validar invariantes reais em vez de exigir tokens adjacentes no source.
-const reusedManualId =
-  page.includes('const manualDeliveryId = createManualDeliveryId();') &&
-  /try\s*\{\s*await\s+addDelivery\(\{\s*id\s*:\s*manualDeliveryId\s*,/.test(page) &&
-  page.includes('kickManualCreated(manualDeliveryId).then(');
-ok(inlineManualId || reusedManualId,'cadastro individual usa ID sem colisão de relógio');
+// R201 is the sole commercial identity authority. Exercise the actual expressions
+// used by both form paths, not an independently duplicated normalization.
+const identityModule={exports:{}};
+vm.runInNewContext(ts.transpileModule(read('lib/operation/delivery-import-identity.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{module:identityModule,exports:identityModule.exports});
+const identity=identityModule.exports.deliveryImportDocumentId;
+const singleExpression=page.match(/const manualDeliveryId = ([^;]+);/)?.[1];
+const multiExpression=page.match(/deliveriesToCreate\.push\(\{id:(.*?)(?=,route_id:)/)?.[1];
+ok(Boolean(singleExpression&&multiExpression),'expressões de identidade individual e multipedido localizadas');
+function formId(expression,scope){
+  let fallbackCalls=0;
+  const id=vm.runInNewContext(expression,{...scope,deliveryImportDocumentId:identity,createManualDeliveryId:()=>{fallbackCalls++;return 'dfl-test-fallback';}});
+  return {id,fallbackCalls};
+}
+const now='2026-12-12T01:00:00.000Z';
+for(const [origin,orderId] of [['food99','123456'],['keeta','ABC-123'],['loja','123456']]){
+  const result=formId(singleExpression,{origin,orderId,now});
+  const canonical=identity({origin,order_id:origin==='loja'?undefined:orderId,created_at:now});
+  ok(result.id===(canonical??'dfl-test-fallback')&&result.fallbackCalls===(canonical?0:1),'identidade individual antes da gravação: '+origin);
+}
+for(const draft of [{orderId:'1234',ifoodId:'987654321'},{orderId:'4321',ifoodId:''},{orderId:'',ifoodId:''}]){
+  const result=formId(multiExpression,{origin:'ifood',draft,now});
+  const canonical=identity({origin:'ifood',order_id:draft.orderId||undefined,ifood_id:draft.ifoodId||undefined,created_at:now});
+  ok(result.id===(canonical??'dfl-test-fallback')&&result.fallbackCalls===(canonical?0:1),'multipedido usa documento canônico ou fallback forte');
+}
+ok(/const deliveryToCreate:Delivery=\{\s*id\s*:\s*manualDeliveryId\s*,/.test(page)&&page.includes('await addDelivery(deliveryToCreate)')&&page.includes('kickManualCreated(manualDeliveryId)')&&page.includes("kickManualPickup(manualDeliveryId, 'created')"),'gravação individual e mensagens usam o mesmo ID');
+ok(page.includes('await addDeliveries(deliveriesToCreate)')&&page.includes('kickManualCreated(deliveriesToCreate[0].id)')&&page.includes("kickManualPickup(deliveriesToCreate[0].id,'created')"),'lote e mensageria compartilham o ID canônico da linha');
 ok(!page.includes('id:Date.now().toString()') && !page.includes('id:index===0?Date.now().toString()'),'caminhos antigos de ID temporal excluídos');
 const store=read('store/useAppStore.ts');
 ok(store.includes('const canonicalId = deliveryImportDocumentId(delivery);')&&store.includes('if (canonicalId) delivery = { ...delivery, id: canonicalId };'),'iFood/99Food permanecem sob identidade comercial canônica');
 ok(store.includes('assertFreshRemoteImportIds(') && store.includes('runTransaction(db, async (transaction)'),'importação de plataforma continua idempotente e transacional');
+const batchSource=store.slice(store.indexOf('      addDeliveries: async'),store.indexOf('      // R66:',store.indexOf('      addDeliveries: async')));
+ok(batchSource.includes("beginOperationalWrite('delivery', batchActorUid)")&&batchSource.includes("finishOperationalWrite(batchActorUid, batchReceipt, 'failed')"),'lote possui recibo de confirmação e falha');
+const batchAck=batchSource.indexOf("finishOperationalWrite(batchActorUid, batchReceipt, 'confirmed')");
+ok(batchAck>batchSource.indexOf('return batch.commit();')&&batchAck>batchSource.indexOf('await queueDeliveryDocuments(')&&batchAck<batchSource.indexOf('const touchedRoutes'),'recibo do lote confirmado após escrita remota, antes da organização auxiliar');
 ok(store.includes('isCancelledSiteDelivery('),'cancelamento do Site permanece bloqueado');
 ok(store.includes('changedRouteOrderDocuments(routeDeliveries, normalized, metadata)') && store.includes('withRouteOrderWriteLock(routeId'),'performance de rota e lock preservados');
 ok(store.includes("beginOperationalWrite('route_order'")&&store.includes("beginOperationalWrite('stock_integration'"),'diário R230 ainda observa operações críticas');

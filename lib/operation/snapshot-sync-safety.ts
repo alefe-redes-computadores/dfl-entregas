@@ -103,3 +103,13 @@ export function trustedIncrementalCheckpoint<T>(
 export function syncOwnerStillCurrent(startedUid: string | undefined, currentUid: string | undefined): boolean {
   return Boolean(startedUid && startedUid === currentUid);
 }
+
+/** Require remote-backed results for the complete refresh. A cache-only result
+ * or local overlay cannot become a confirmed sync or trigger migrations.
+ * Keep the existing hydrated state; this is not an individual write ACK.
+ */
+export function assertRemoteSyncSnapshots(snapshots: readonly { metadata?: { fromCache: boolean; hasPendingWrites: boolean } }[]): void {
+  if (!snapshots.length || snapshots.some(s => s.metadata?.fromCache !== false || s.metadata?.hasPendingWrites !== false)) {
+    throw new Error('unavailable: atualização sem snapshot integral confirmado pelo servidor');
+  }
+}

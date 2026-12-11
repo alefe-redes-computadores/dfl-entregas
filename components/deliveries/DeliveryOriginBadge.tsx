@@ -1,13 +1,14 @@
 'use client';
 
 import {useState,type ReactNode} from 'react';
-import {Bike,CheckCircle2,ChevronDown,Circle,ShoppingBag,Store,Truck} from 'lucide-react';
+import {Bike,CheckCircle2,ChevronDown,Circle,Globe,MessageCircle,ShoppingBag,Store,Truck} from 'lucide-react';
 import {temporalTouch} from '@/components/ui/TemporalSelectionSheet';
 import type {DeliveryChannel} from '@/lib/delivery-presentation';
 import type {FulfillmentMode,OrderOrigin} from '@/types';
 
 /** Commercial identity, keyed only by the canonical channel ID. */
-export const deliveryShortChannel=(channel:DeliveryChannel)=>({ifood:'iFood',food99:'99Food',keeta:'Keeta',site:'Site',store:'Loja',whatsapp:'WhatsApp',unknown:'Origem não informada'})[channel];
+type VisualChannel=DeliveryChannel|'dfl';
+export const deliveryShortChannel=(channel:VisualChannel)=>({ifood:'iFood',food99:'99Food',keeta:'Keeta',site:'Site',store:'Loja',whatsapp:'WhatsApp',unknown:'Origem não informada',dfl:'DFL'})[channel];
 const brand={
   ifood:{word:'iFood',background:'#ea1535',foreground:'#ffffff',font:[11,14,17],italic:true},
   food99:{word:'99',background:'#ffbf24',foreground:'#151515',font:[16,20,23],italic:false},
@@ -15,6 +16,7 @@ const brand={
   site:{word:'SITE',background:'#1565b8',foreground:'#ffffff',font:[11,14,16],italic:false},
   store:{word:'LOJA',background:'#087b58',foreground:'#ffffff',font:[11,14,16],italic:false},
   whatsapp:{word:'WPP',background:'#15803d',foreground:'#ffffff',font:[10,13,15],italic:false},
+  dfl:{word:'DFL',background:'#087b58',foreground:'#ffffff',font:[12,15,17],italic:false},
   unknown:{word:'—',background:'#3f3f46',foreground:'#e4e4e7',font:[14,18,20],italic:false},
 } as const;
 const scales={
@@ -24,16 +26,18 @@ const scales={
 } as const;
 export type DeliveryOriginSize=keyof typeof scales;
 
-/** Same wordmark on all surfaces. square remains compatible with existing consumers. */
-export function DeliveryOriginBadge({channel,size='card',selected=false}:{channel:DeliveryChannel;size?:DeliveryOriginSize;square?:boolean;selected?:boolean}){
-  const token=brand[channel],scale=scales[size];
+/** Same local commercial identity across surfaces. DFL is selection-only. */
+const muted:Record<VisualChannel,string>={ifood:'#fb7185',food99:'#fcd34d',keeta:'#c4b5fd',site:'#7dd3fc',store:'#6ee7b7',whatsapp:'#86efac',unknown:'#d4d4d8',dfl:'#6ee7b7'};
+export function DeliveryOriginBadge({channel,size='card',selected=false}:{channel:VisualChannel;size?:DeliveryOriginSize;square?:boolean;selected?:boolean}){
+  const token=brand[channel],scale=scales[size],strong=size==='selection';
+  const OwnIcon=channel==='store'||channel==='dfl'?Store:channel==='whatsapp'?MessageCircle:channel==='site'?Globe:null;
   return <span aria-label={deliveryShortChannel(channel)} data-origin-id={channel} data-origin-size={size}
-    className={`inline-flex shrink-0 items-center justify-center overflow-hidden font-black leading-none tracking-tight ${scale.shape} ${selected?'ring-2 ring-white ring-offset-2 ring-offset-zinc-950':''}`}
-    style={{width:scale.px,height:scale.px,backgroundColor:token.background,color:token.foreground,fontSize:token.font[scale.index]}}>
-    <span className={token.italic?'italic':''}>{token.word}</span>
+    className={'inline-flex shrink-0 items-center justify-center overflow-hidden font-black leading-none tracking-tight '+scale.shape+(selected?' ring-2 ring-white ring-offset-2 ring-offset-zinc-950':'')}
+    style={{width:scale.px,height:scale.px,backgroundColor:strong?token.background:token.background+'20',color:strong?token.foreground:muted[channel],fontSize:token.font[scale.index]}}>
+    {OwnIcon?<span className="flex flex-col items-center justify-center gap-0.5"><OwnIcon size={size==='compact'?13:size==='card'?17:21} strokeWidth={2.5} aria-hidden="true"/><span className="text-[8px] font-black leading-none">{token.word}</span></span>:channel==='food99'?<svg viewBox="0 0 48 30" width={scale.px-7} height={scale.px-7} fill="none" aria-hidden="true"><path d="M16.8 15.8C10 19 3.5 14.8 3.5 9.8a8 8 0 0 1 16 0c0 6.1-4.1 12.1-10.1 17M40.8 15.8C34 19 27.5 14.8 27.5 9.8a8 8 0 0 1 16 0c0 6.1-4.1 12.1-10.1 17" stroke="currentColor" strokeWidth="5.4" strokeLinecap="round" strokeLinejoin="round"/></svg>:<span className={token.italic?'italic':''}>{token.word}</span>}
   </span>;
 }
-export function DeliveryOriginChoice({channel,selected,onClick}:{channel:DeliveryChannel;selected:boolean;onClick:()=>void}){
+export function DeliveryOriginChoice({channel,selected,onClick}:{channel:VisualChannel;selected:boolean;onClick:()=>void}){
   return <button type="button" aria-label={deliveryShortChannel(channel)} aria-pressed={selected} data-origin-choice={channel}
     onClick={()=>{if(selected)return;temporalTouch();onClick();}}
     className="flex min-w-0 min-h-[68px] flex-col items-center justify-center gap-2 rounded-xl px-1 py-1 transition active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-300">
@@ -41,11 +45,18 @@ export function DeliveryOriginChoice({channel,selected,onClick}:{channel:Deliver
     <span aria-hidden="true" className="h-[3px] w-[26px] shrink-0 rounded-full transition-colors" style={{backgroundColor:selected?brand[channel].background:'transparent'}}/>
   </button>;
 }
-export function DeliveryOriginChoices({origin,children,manualChannel}:{origin:OrderOrigin;children:ReactNode;manualChannel?:'whatsapp'|null}){
+export function DeliveryOriginChoices({origin,children,manualChannel,onDirectChannel}:{origin:OrderOrigin;children:ReactNode;manualChannel?:'whatsapp'|null;onDirectChannel:(channel:'store'|'whatsapp')=>void}){
   const channel:DeliveryChannel=origin==='loja'?(manualChannel==='whatsapp'?'whatsapp':'store'):origin;
   return <div data-origin-selector="true">
-    <div role="group" aria-label="Origem do pedido" className="grid grid-cols-5 gap-1">{children}</div>
+    <div role="group" aria-label="Origem do pedido" className="grid grid-cols-4 gap-1">{children}</div>
     <p aria-live="polite" className="mt-1 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-zinc-400"><CheckCircle2 size={13} style={{color:brand[channel].background}} aria-hidden="true"/>{deliveryShortChannel(channel)} selecionado</p>
+    {origin==='loja'&&<section className="mt-3 rounded-2xl border border-zinc-800 bg-zinc-950/40 p-3">
+      <p className="text-[10px] font-black uppercase tracking-wider text-zinc-400">Venda direta DFL</p>
+      <div role="group" aria-label="Canal de venda direta" className="mt-2 grid grid-cols-2 gap-2">
+        {(['store','whatsapp'] as const).map(id=>{const Icon=id==='store'?Store:MessageCircle;const active=channel===id;return <button key={id} type="button" data-direct-channel={id} aria-pressed={active} onClick={()=>{if(!active){temporalTouch();onDirectChannel(id);}}} className={active?'flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-emerald-400/60 bg-emerald-500/10 px-1 text-xs font-bold text-emerald-200':'flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900 px-1 text-xs font-bold text-zinc-300'}><Icon size={17} strokeWidth={2.2} className="shrink-0" aria-hidden="true"/>{deliveryShortChannel(id)}{active&&<CheckCircle2 size={13} className="shrink-0" aria-hidden="true"/>}</button>})}
+      </div>
+      <p className="mt-2 text-[10px] text-zinc-500">O canal é preservado nos pedidos e relatórios.</p>
+    </section>}
   </div>;
 }
 

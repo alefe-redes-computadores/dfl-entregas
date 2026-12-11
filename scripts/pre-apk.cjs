@@ -76,6 +76,8 @@ const tests=[
   'scripts/test-r234-assistant-navigation.cjs',
   'scripts/test-r233-report-comms-polish.cjs',
   'scripts/test-r232-final-operation-gate.cjs',
+  'scripts/test-delivery-creation-recovery.cjs',
+  'scripts/test-delivery-form-draft.cjs',
   'scripts/test-r231-global-closeout.cjs',
   'scripts/test-r230-offline-recovery.cjs',
   'scripts/test-r229-r3-swipe-undo.cjs',

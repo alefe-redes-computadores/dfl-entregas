@@ -47,3 +47,22 @@ ok('nao modifica query firestore / mutacoes de dados',!header.includes('getDocs(
 ok('R91 integrada ao gate global',pre.includes('scripts/test-v112-r91-sync-resilience.cjs'));
 for(const f of ['scripts/test-v112-r85-message-policy.cjs','scripts/test-v112-r86-form-feedback.cjs','scripts/test-v112-r87-operational-cards.cjs','scripts/test-v112-r88-home-settlement.cjs','scripts/test-v112-r89-performance.cjs','scripts/test-v112-r90-home-card-performance.cjs']) ok('cirurgia anterior preservada '+f,fs.existsSync(f) && pre.includes(f));
 console.log(`=== V112 R91: ${total} contratos aprovados ===`);
+
+// Guardian IV: a foreground and delayed recovery share the real admission clock.
+const admission={exports:{},Number};
+vm.runInNewContext(ts.transpileModule(read('lib/operation/operational-sync-attempt.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,admission);
+const a=admission.exports;
+assert.equal(a.lastOperationalSyncAttempt('a'),0);
+a.noteOperationalSyncAttempt('a',clock);
+assert.equal(a.lastOperationalSyncAttempt('a'),clock);
+assert.equal(a.lastOperationalSyncAttempt('b'),0);
+assert.equal(a.supersededRecovery('a',clock-100),true);
+assert.equal(a.supersededRecovery('a',clock+100),false);
+assert.equal(a.supersededRecovery('b',clock-100),false);
+a.noteOperationalSyncAttempt('a',NaN);
+assert.equal(a.lastOperationalSyncAttempt('a'),clock);
+assert.equal(should({...base,lastAttemptMs:a.lastOperationalSyncAttempt('a'),nowMs:clock+1000}),false);
+assert(header.includes('lastOperationalSyncAttempt(ownerUid)'));
+assert(read('components/operation/ConnectivityRecovery.tsx').includes('supersededRecovery(owner, requestedAt)'));
+assert(read('store/useAppStore.ts').includes('noteOperationalSyncAttempt(syncOwnerUid, syncStartedMs)'));
+console.log('GUARDIAN_IV_SYNC_ADMISSION: shared actual attempt; delayed duplicate suppressed; fresh reconnect eligible');

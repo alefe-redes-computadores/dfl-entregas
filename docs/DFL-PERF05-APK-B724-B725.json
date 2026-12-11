@@ -1,0 +1,35 @@
+{
+  "method": "GitHub workflow artifacts independently hashed, ZIP integrity and binary AndroidManifest inspection. Signature cryptographic verification remains pipeline evidence; no independent apksigner available.",
+  "builds": [
+    {
+      "build": 724,
+      "artifact": 16369357113,
+      "bytes": 13546793,
+      "sha256": "ca6f581be26da6458856ca8767fc0b550ebb155f1591a57e52c235e25061e27d",
+      "package": "com.dfl.entregas",
+      "versionCode": 724,
+      "versionName": "1.0",
+      "ocrNativeCompressedBytesByAbi": {},
+      "ocrModelsCompressedBytes": 0,
+      "zipIntegrity": true
+    },
+    {
+      "build": 725,
+      "artifact": 16544697378,
+      "bytes": 33782839,
+      "sha256": "23e70d8151745bd03668b8c91519bfe37ef063e78691ca512c7fbf1cbe9900c7",
+      "package": "com.dfl.entregas",
+      "versionCode": 725,
+      "versionName": "1.0",
+      "ocrNativeCompressedBytesByAbi": {
+        "arm64-v8a": 4689888,
+        "armeabi-v7a": 3671947,
+        "x86": 5085276,
+        "x86_64": 4889192
+      },
+      "ocrModelsCompressedBytes": 1284049,
+      "zipIntegrity": true
+    }
+  ],
+  "decision": "Preserve universal APK and offline OCR; no ABI removed, no on-demand model, no updater change. Split APKs require distribution/device compatibility design and physical certification."
+}

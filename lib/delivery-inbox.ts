@@ -1,4 +1,5 @@
 import type { Delivery } from '@/types';
+import type { DeliveryInboxLink } from '@/lib/operation/delivery-creation-recovery';
 import type { ParsedIfoodOrder } from '@/lib/ifood-order-parser';
 import { orderReviewFields } from '@/lib/ifood-parser-quality';
 import {orderTextOrigin} from '@/lib/operation/marketplace-text-parser';
@@ -25,6 +26,7 @@ export interface DeliveryInboxDraft {
   missingFields: string[];
   duplicateDeliveryId?: string;
   duplicateReason?: string;
+  launchedDeliveryIds?: string[];
 }
 
 export interface DeliveryInboxDay {
@@ -418,6 +420,31 @@ export function markInboxDraft(
   });
 }
 
+
+/** Finalize the exact source of an ACK-confirmed creation; never create a second order. */
+export function finishLinkedInboxDraft(storage:Pick<Storage,'getItem'|'setItem'>,link:DeliveryInboxLink,confirmedIds:readonly string[]):void{
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(link.dayKey)||!confirmedIds.length||new Set(confirmedIds).size!==confirmedIds.length)throw Error('Vínculo da Caixa inválido.');
+  const key=DELIVERY_INBOX_PREFIX+link.dayKey;
+  const raw=storage.getItem(key);
+  if(raw===null)return;
+  const day=JSON.parse(raw) as DeliveryInboxDay;
+  if(!day||day.version!==1||day.dayKey!==link.dayKey||!Array.isArray(day.drafts))throw Error('Caixa anterior precisa de conferência.');
+  const matches=day.drafts.filter(d=>d.id===link.id);
+  if(!matches.length)return;
+  if(matches.length!==1)throw Error('Identidade duplicada na Caixa.');
+  const draft=matches[0];
+  if(draft.createdAt!==link.createdAt||draft.source!==link.source)throw Error('O rascunho de origem mudou. Preserve a tentativa e confira a Caixa.');
+  if(draft.status==='discarded')return;
+  if(draft.duplicateDeliveryId&&!confirmedIds.includes(draft.duplicateDeliveryId))throw Error('A Caixa aponta para outro pedido. Confira antes de encerrar.');
+  if(draft.launchedDeliveryIds?.length){
+    if(draft.status==='launched'&&draft.launchedDeliveryIds.length===confirmedIds.length&&confirmedIds.every(id=>draft.launchedDeliveryIds!.includes(id)))return;
+    throw Error('A Caixa já possui outro vínculo de lançamento.');
+  }
+  const next={...day,drafts:day.drafts.map(d=>d.id===link.id?{...d,status:'launched',updatedAt:new Date().toISOString(),launchedDeliveryIds:[...confirmedIds]}:d)};
+  if(storage.getItem(key)!==raw)throw Error('A Caixa mudou em outra tela. Confira novamente.');
+  const encoded=JSON.stringify(next);storage.setItem(key,encoded);
+  if(storage.getItem(key)!==encoded)throw Error('O vínculo local não foi conferido.');
+}
 
 /** Não descarta dois pedidos de texto livre apenas pelo mesmo cliente/endereço. */
 export function dedupeInboxImport(

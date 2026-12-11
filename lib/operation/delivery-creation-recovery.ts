@@ -1,0 +1,132 @@
+import type { Delivery } from '@/types';
+import { deliveryImportDocumentId } from './delivery-import-identity';
+import {finishLinkedDeliveryFormDraft,validDeliveryFormDraftLink,type DeliveryFormDraftLink} from './delivery-form-draft';
+
+type LocalStorage = Pick<Storage,'length'|'key'|'getItem'|'setItem'|'removeItem'>;
+export type DeliveryInboxLink={dayKey:string;id:string;createdAt:string;source:'ifood'|'food99'|'keeta'|'whatsapp'|'loja'|'texto'};
+export type DeliveryCreationAttempt = {
+  version: 1;
+  day: string;
+  shiftOpenedAt: string | null;
+  orders: Delivery[];
+  writer?:'single'|'batch';
+  inbox?:DeliveryInboxLink|null;
+  formDraft?:DeliveryFormDraftLink|null;
+};
+export type StoredDeliveryAttempt = { owner:string; key:string; raw:string; attempt:DeliveryCreationAttempt };
+const prefix=(owner:string)=>{
+  if(!owner.trim()||owner.length>256)throw Error('Entre na conta antes de recuperar pedidos.');
+  return 'dfl:delivery-creation:v1:'+encodeURIComponent(owner)+':';
+};
+const isDate=(s:unknown):s is string=>typeof s==='string'&&s.length<=40&&Number.isFinite(Date.parse(s));
+const idOk=(s:unknown):s is string=>typeof s==='string'&&/^dfl-[A-Za-z0-9-]{12,160}$/.test(s);
+const revisionOk=(s:unknown):s is string=>typeof s==='string'&&/^bot-v1-[a-f0-9-]{36}$/i.test(s);
+const originOk=(s:unknown)=>['ifood','food99','keeta','loja'].includes(String(s));
+const modeOk=(s:unknown)=>['delivery','external_delivery','pickup','counter'].includes(String(s));
+const paymentOk=(s:unknown)=>['dinheiro','pix','cartao','cartao_credito','cartao_debito'].includes(String(s));
+function validateOrder(value:unknown):value is Delivery{
+ if(!value||typeof value!=='object'||Array.isArray(value))return false;
+ const d=value as Delivery;
+ if(!idOk(d.id)||!revisionOk(d.manual_contact_revision)||!isDate(d.created_at)||d.createdAt!==d.created_at||d.updated_at!==d.created_at||
+    d.source_system!==undefined||!originOk(d.origin)||!modeOk(d.fulfillment_mode)||!paymentOk(d.payment_method)||
+    typeof d.value!=='number'||!Number.isFinite(d.value)||d.value<0||typeof d.is_paid!=='boolean'||
+    typeof d.customer_id!=='string'||typeof d.route_id!=='string'||typeof d.address_string!=='string'||typeof d.maps_link!=='string'||
+    typeof d.notify_whatsapp!=='boolean'||typeof d.manual_messaging_opt_in_v1!=='boolean')return false;
+ if(d.fulfillment_mode==='delivery'?!d.route_id:Boolean(d.route_id))return false;
+ const canonical=deliveryImportDocumentId(d);
+ if((d.origin==='food99'||d.origin==='keeta')&&!canonical)return false;
+ if(canonical&&canonical!==d.id)return false;
+ // A criação não pode conter campos de conclusão, cancelamento, integração
+ // externa ou histórico. Um rascunho não é uma atualização de documento.
+ const allowed=new Set(['id','route_id','fulfillment_mode','logistics_provider','stop_group_id','origin','manual_commercial_channel','order_id','ifood_id','confirmation_code','customer_id','customer_name','exclude_from_reports','exclude_customer_metrics','developer_test','owner_order_context','value','customer_charge','ifood_subsidy','is_paid','is_urgent','payment_method','payment_splits','payment_state','change_for','address_string','maps_link','phone','notify_whatsapp','manual_order_items','manual_contact_revision','manual_messaging_opt_in_v1','observation','drinks','drinks_catalog_links','createdAt','created_at','updated_at']);
+ return Object.keys(d).every(k=>allowed.has(k));
+}
+function validInboxLink(value:unknown):value is DeliveryInboxLink{
+ if(!value||typeof value!=='object')return false;
+ const v=value as DeliveryInboxLink;
+ return /^\d{4}-\d{2}-\d{2}$/.test(v.dayKey)&&typeof v.id==='string'&&v.id.startsWith('inbox-')&&v.id.length<=180&&isDate(v.createdAt)&&['ifood','food99','keeta','whatsapp','loja','texto'].includes(v.source);
+}
+function parse(raw:string):DeliveryCreationAttempt{
+ let a:DeliveryCreationAttempt;
+ try{a=JSON.parse(raw);}catch{throw Error('Tentativa de pedido ilegível. Preserve os dados deste aparelho.');}
+ if(!a||a.version!==1||! /^\d{4}-\d{2}-\d{2}$/.test(a.day)||!(a.shiftOpenedAt===null||isDate(a.shiftOpenedAt))||
+    !(a.formDraft===undefined||a.formDraft===null||validDeliveryFormDraftLink(a.formDraft))||
+    !(a.inbox===undefined||a.inbox===null||validInboxLink(a.inbox))||
+    !Array.isArray(a.orders)||a.orders.length<1||a.orders.length>250||!a.orders.every(validateOrder)||
+    !(a.writer===undefined||a.writer==='batch'||(a.writer==='single'&&a.orders.length===1))||
+    new Set(a.orders.map(d=>d.id)).size!==a.orders.length||
+    a.orders.some(d=>d.created_at!==a.orders[0].created_at)||
+    new Set(a.orders.map(d=>d.manual_contact_revision)).size!==a.orders.length)
+   throw Error('Tentativa de pedido inválida. Nenhuma nova gravação foi iniciada.');
+ return a;
+}
+export function listDeliveryAttempts(storage:LocalStorage,owner:string):StoredDeliveryAttempt[]{
+ const base=prefix(owner), result:StoredDeliveryAttempt[]=[];
+ for(let i=0;i<storage.length;i++){
+  const key=storage.key(i);
+  if(!key?.startsWith(base))continue;
+  const raw=storage.getItem(key);
+  if(raw===null)continue;
+  const attempt=parse(raw);
+  if(key!==base+attempt.orders[0].manual_contact_revision)throw Error('Identidade da tentativa inválida.');
+  result.push({owner,key,raw,attempt});
+ }
+ return result.sort((a,b)=>a.attempt.orders[0].created_at!.localeCompare(b.attempt.orders[0].created_at!));
+}
+export function reserveDeliveryAttempt(storage:LocalStorage,owner:string,attempt:DeliveryCreationAttempt):StoredDeliveryAttempt{
+ if(listDeliveryAttempts(storage,owner).length)throw Error('Confira a tentativa anterior antes de registrar outro pedido.');
+ const raw=JSON.stringify(attempt);
+ const checked=parse(raw);
+ // Cada tentativa tem uma chave própria. Abas concorrentes jamais sobrescrevem
+ // uma tentativa distinta; a leitura seguinte encontrará ambas.
+ const key=prefix(owner)+checked.orders[0].manual_contact_revision;
+ if(storage.getItem(key)!==null)throw Error('Identidade de tentativa já reservada.');
+ storage.setItem(key,raw);
+ if(storage.getItem(key)!==raw)throw Error('Não foi possível preservar a tentativa neste aparelho.');
+ return {owner,key,raw,attempt:checked};
+}
+export function assertDeliveryAttemptCurrent(storage:LocalStorage,entry:StoredDeliveryAttempt):void{
+ if(storage.getItem(entry.key)!==entry.raw)throw Error('A tentativa mudou em outra tela. Confira novamente.');
+}
+export function finishDeliveryAttempt(storage:LocalStorage,entry:StoredDeliveryAttempt):void{
+ assertDeliveryAttemptCurrent(storage,entry);
+ if(entry.attempt.formDraft)finishLinkedDeliveryFormDraft(storage,entry.owner,entry.attempt.formDraft);
+ storage.removeItem(entry.key);
+ if(storage.getItem(entry.key)!==null)throw Error('Não foi possível encerrar a tentativa local.');
+}
+export type DeliveryAttemptEvidence={id:string;exists:boolean;fromCache:boolean;hasPendingWrites:boolean;data?:Partial<Delivery>};
+export function classifyDeliveryAttempt(attempt:DeliveryCreationAttempt,evidence:readonly DeliveryAttemptEvidence[]):'confirmed'|'absent'|'uncertain'|'conflict'{
+ if(evidence.length!==attempt.orders.length||new Set(evidence.map(e=>e.id)).size!==evidence.length)return 'uncertain';
+ let found=0;
+ for(const order of attempt.orders){
+  const e=evidence.find(item=>item.id===order.id);
+  if(!e||e.fromCache!==false||e.hasPendingWrites!==false)return 'uncertain';
+  if(!e.exists)continue;
+  // Same actual creation receipt, not just an occupied commercial ID.
+  if(!e.data||e.data.id!==order.id||e.data.created_at!==order.created_at||e.data.manual_contact_revision!==order.manual_contact_revision)return 'conflict';
+  found++;
+ }
+ return found===attempt.orders.length?'confirmed':found===0?'absent':'conflict';
+}
+export function sameDeliveryAttemptContext(a:DeliveryCreationAttempt,day:string,shiftOpenedAt:string|null):boolean{
+ return a.day===day&&a.shiftOpenedAt===shiftOpenedAt;
+}
+
+/** The original iFood form always uses the batch authority, even for one item.
+ * Older local receipts have no writer field; preserve their original form contract.
+ */
+export function deliveryAttemptWriter(attempt:DeliveryCreationAttempt):'single'|'batch'{
+ return attempt.writer??(attempt.orders.length>1||attempt.orders[0]?.origin==='ifood'?'batch':'single');
+}
+export function requiresConfirmedCreation(order:Pick<Delivery,'source_system'|'manual_contact_revision'>):boolean{
+ return order.source_system!=='dfl_site'&&Boolean(order.manual_contact_revision);
+}
+/** A server snapshot may already have arrived during the write. Never replace
+ * that version (or duplicate it) with the prepared creation payload.
+ */
+export function appendConfirmedCreations<T extends {id:string}>(current:T[],confirmed:readonly T[]):T[]{
+ const known=new Set(current.map(row=>row.id));
+ const missing:T[]=[];
+ for(const row of confirmed){if(!known.has(row.id)){known.add(row.id);missing.push(row);}}
+ return missing.length?[...missing,...current]:current;
+}
