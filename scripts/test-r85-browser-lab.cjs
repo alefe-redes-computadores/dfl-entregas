@@ -263,8 +263,11 @@ try{
   await route.getByRole('region',{name:'Ferramentas e compartilhamento'}).getByRole('button',{name:/Enviar rota/}).waitFor();
   await route.getByRole('region',{name:'Ferramentas e compartilhamento'}).getByRole('button',{name:'Ver detalhes da rota',exact:true}).waitFor();
   assert.equal(await route.getByRole('region',{name:'Planejamento e sequência'}).count(),0,'one contextual tools panel at a time');
-  await shortcuts.getByRole('button',{name:'Motoboy e acerto'}).click();
-  await route.getByRole('button',{name:'Consultar acerto'}).waitFor();
+  assert.equal(await shortcuts.getByRole('button',{name:'Motoboy e acerto'}).count(),0,'no intermediate driver panel');
+  await route.getByRole('button',{name:'Motoboy Entregador Laboratório',exact:true}).click();
+  await page.waitForURL(u=>u.pathname==='/motoboys/details'&&u.searchParams.get('id')==='fixture-driver');
+  await page.getByRole('button',{name:'Voltar para motoboys'}).click();
+  await page.waitForURL(u=>u.pathname==='/');
   await route.getByRole('button',{name:'Abrir ficha do pedido',exact:true}).waitFor();
   assert.equal(await route.getByRole('button',{name:'Abrir ficha do pedido',exact:true}).count(),1);
   await page.getByRole('button',{name:'Entregador Laboratório',exact:true}).click();

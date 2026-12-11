@@ -23,12 +23,12 @@ const oldPrefs={ifood:'platform',food99:'dfl',keeta:'platform'};
 const changed=modes.mergeMarketplacePreference(oldPrefs,'keeta','dfl');
 eq(changed.ifood,'platform','mudar Keeta preserva iFood');eq(changed.food99,'dfl','mudar Keeta preserva 99Food');
 const create=read('app/entregas/nova/page.tsx');
-ok(create.includes("() => defaultMarketplaceFulfillment(marketplaceModes, 'ifood')"),'iFood nasce com padrao salvo, sem toque no seletor');
+ok(create.includes("() => requestedRouteId?'delivery':defaultMarketplaceFulfillment(marketplaceModes, 'ifood')"),'iFood nasce com padrao salvo, sem toque no seletor');
 ok(create.includes('if (!hasHydrated || sameStopDeliveryId || marketplaceModeTouched.current')&&create.includes('[hasHydrated, preferredMarketplaceMode, sameStopDeliveryId, origin]'),'hydration local e configuração tardia seguem modo padrão enquanto não há escolha explícita');
 ok(create.includes('sameStopDeliveryId || marketplaceModeTouched.current')&&create.includes('marketplaceModeTouched.current=true;routeSelectionTouched.current=true;inboxSeeded.current=true;sameStopSeeded.current=true;'),'rascunho recuperado, mesma parada e escolha manual nao sao sobrescritos');
 ok(create.includes("if (preferredMarketplaceMode === 'external_delivery') setRouteId('');"),'entrada externa remove rota anterior');
 ok(create.includes('marketplaceModeTouched.current=true;')&&create.includes('setFulfillmentMode(mode)')&&read('components/deliveries/DeliveryOriginBadge.tsx').includes("id:'external_delivery'")&&read('components/deliveries/DeliveryOriginBadge.tsx').includes("id:'delivery'"),'dois botoes manuais protegidos');
-ok(create.includes("marketplaceModeTouched.current = false; setOrigin('ifood')")&&create.includes("marketplaceModeTouched.current = false; setOrigin('food99')")&&create.includes("marketplaceModeTouched.current = false; setOrigin('keeta')")&&/marketplaceModeTouched\.current\s*=\s*true;\s*setOrigin\('loja'\)/.test(create),'troca explícita de marketplace reaplica sua preferência; DFL não herda modalidade externa');
+ok(create.includes("marketplaceModeTouched.current = Boolean(requestedRouteId&&fulfillmentMode==='delivery'); setOrigin('ifood')")&&create.includes("marketplaceModeTouched.current = Boolean(requestedRouteId&&fulfillmentMode==='delivery'); setOrigin('food99')")&&create.includes("marketplaceModeTouched.current = Boolean(requestedRouteId&&fulfillmentMode==='delivery'); setOrigin('keeta')")&&/marketplaceModeTouched\.current\s*=\s*true;\s*setOrigin\('loja'\)/.test(create),'troca explícita de marketplace reaplica sua preferência; DFL não herda modalidade externa');
 const selector=read('components/deliveries/DeliveryOriginBadge.tsx');
 for(const path of ['app/entregas/nova/page.tsx','app/entregas/editar/page.tsx']){
  const form=read(path);
