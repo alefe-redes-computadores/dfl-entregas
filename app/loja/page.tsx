@@ -30,6 +30,9 @@ import { OperationalAttentionQueue } from '@/components/store/OperationalAttenti
 import { loadHolidayCalendar } from '@/lib/store/holidayCache';
 import { configuredMarketplaceMode, mergeMarketplacePreference } from '@/lib/operation/marketplace-modes';
 import { ShiftBriefing } from '@/components/home/ShiftBriefing';
+import { OperationalAssistant } from '@/components/home/OperationalAssistant';
+import { OperationalDemandCard } from '@/components/home/OperationalDemandCard';
+import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import { selectedShiftContext, currentOpenShift } from '@/lib/operation/shift-context';
 import { ShiftRosterSheet } from '@/components/store/ShiftRosterSheet';
 import { isSuperadminUid } from '@/lib/access/roles';
@@ -48,6 +51,7 @@ const formatMoney = (val: number) => val.toLocaleString('pt-BR', { minimumFracti
 export default function LojaPage() {
   const router = useRouter();
   const [isMounted, setIsMounted] = useState(false);
+  const [consultationOpen,setConsultationOpen]=useState(false);
   const isOwner=useAppStore(s=>isSuperadminUid(s.user?.uid));
   const [rosterMode,setRosterMode]=useState<'open'|'edit'|null>(null);
 
@@ -378,6 +382,7 @@ export default function LojaPage() {
           <button type="button" onClick={()=>router.push(`/rotas?date=${encodeURIComponent(dashboardData.selectedDateKey)}`)} aria-label={`Abrir rotas: ${dashboardData.selectedDateRoutes.length} no período · Acompanhar sequência e motoboys`} className="flex min-h-[76px] flex-col justify-center gap-1.5 rounded-2xl border border-sky-500/20 bg-sky-500/[.055] p-2.5 text-left"><Bike size={20} className="text-sky-300"/><b className="text-[11px]">Rotas</b><small className="text-[10px] text-zinc-400">{dashboardData.selectedDateRoutes.length} no período</small></button>
         </div>
         <SiteAdminHub selectedDateOrders={dashboardData.selectedDateAllOrders} selectedDateLabel={dashboardData.formattedDateLabel} liveContext={liveContext}/>
+        <section className="rounded-[18px] border border-zinc-800 bg-zinc-900/35 p-2" aria-label="Ferramentas de consulta"><button type="button" aria-expanded={consultationOpen} onClick={()=>setConsultationOpen(v=>!v)} className="flex min-h-11 w-full items-center gap-2 px-2 text-left text-xs font-bold text-zinc-300"><ChartNoAxesCombined size={17} className="text-amber-300"/><span className="flex-1">Leitura e inteligência operacional</span><ChevronDown size={15} className={consultationOpen?'rotate-180':''}/></button>{consultationOpen&&<div className="space-y-2 pt-2"><OperationalAssistant dayDeliveries={dashboardData.selectedDateOrders} dateKey={dashboardData.selectedDateKey} insightsOnly/><OperationalDemandCard /><button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/inteligencia',true))} className="flex min-h-11 w-full items-center gap-2 px-2 text-left text-xs font-bold text-sky-300"><span className="flex-1">Abrir inteligência avançada</span><ChevronRight size={16}/></button></div>}</section>
         <h3 className="px-1 text-xs font-bold text-zinc-300">Confirmações e histórico</h3>
         <nav aria-label="Acesso rápido a confirmações e histórico" className="grid grid-cols-2 gap-2">
           <button type="button" onClick={()=>router.push('/confirmacoes')} aria-label="Confirmar códigos pendentes do iFood" className="flex min-h-16 items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/[.055] p-3 text-left"><ShieldCheck size={19} className="shrink-0 text-red-300"/><span className="min-w-0"><b className="block text-[11px]">Confirmar iFood</b><small className="text-[10px] text-zinc-400">Códigos e pendências</small></span></button>
