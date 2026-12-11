@@ -6,7 +6,8 @@ import { futureRoutePlan } from '@/lib/operation/future-route-planning';
 import { create } from 'zustand';
 import { isFutureScheduledDelivery } from "@/lib/scheduled-delivery";
 import { toast } from '@/lib/operational-toast';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { exactWriteStorage } from '@/lib/store/exactWriteStorage';
 import { collection, doc, setDoc, getDoc, getDocs, getDocsFromServer, updateDoc, deleteDoc, writeBatch, deleteField, runTransaction, query, where } from 'firebase/firestore';
 import { assertEntityRevision, guardedEntityUpdate, nextEntityRevision } from '@/lib/store/guardedEntityUpdate';
 import {samePurchaseCreationIntent,PurchaseAttemptConflict} from '@/lib/operation/purchase-draft-authority';
@@ -4590,6 +4591,7 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'dfl-entregas-cofre-offline',
+      storage: createJSONStorage(() => exactWriteStorage(window.localStorage)),
       partialize: (state) => ({
         routes: state.routes,
         deliveries: state.deliveries,
