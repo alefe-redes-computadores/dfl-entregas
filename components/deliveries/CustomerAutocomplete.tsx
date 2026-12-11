@@ -1,27 +1,42 @@
 'use client';
 import {useDeferredValue,useEffect,useMemo,useRef,useState} from 'react';
-import {MapPin,Phone,User,ChevronRight,UserPlus,Search} from 'lucide-react';
+import {MapPin,Phone,User,ChevronRight,UserPlus,Search,Building2} from 'lucide-react';
 import type {Customer,Delivery} from '@/types';
 import {customerPhones,customerAddresses,customerPhoneMatches,customerSearchBlob} from '@/lib/customer-contact-book';
 import {normalizeCustomerAddress,normalizeCustomerName,normalizeCustomerPhone,sameCustomerIdentityAddress} from '@/lib/customer-identity';
 import {deliveryChannel,type DeliveryChannel} from '@/lib/delivery-presentation';
 import {DeliveryOriginBadge} from '@/components/deliveries/DeliveryOriginBadge';
 import {temporalTouch} from '@/components/ui/TemporalSelectionSheet';
+import {RegisteredPlaces} from '@/components/customers/RegisteredPlaces';
+import {ownerPlaceRepository} from '@/lib/customer-places-client';
+import {currentPlaceBinding,placeSearchKey,unitLabel,type CustomerPlace,type PlaceDetails} from '@/lib/customer-places';
+import {useAppStore} from '@/store/useAppStore';
+import {isSuperadminUid} from '@/lib/access/roles';
+import {isCancelledSiteDelivery} from '@/lib/integration/site-order';
 
 interface CustomerAutocompleteProps {
  value:string; onChange:(value:string)=>void; onSelect?:(customer:Customer,typedQuery?:string)=>void;
- customers:Customer[]; deliveries?:readonly Delivery[]; addressContext?:string; strictMatch?:boolean; linkedCustomerId?:string;
+ customers:Customer[]; deliveries?:readonly Delivery[]; addressContext?:string; strictMatch?:boolean; linkedCustomerId?:string; enablePlaces?:boolean;
 }
 const EMPTY:readonly Delivery[]=[];
-export function CustomerAutocomplete({value,onChange,onSelect,customers,deliveries=EMPTY,addressContext,strictMatch=false,linkedCustomerId}:CustomerAutocompleteProps){
+export function CustomerAutocomplete({value,onChange,onSelect,customers,deliveries=EMPTY,addressContext,strictMatch=false,linkedCustomerId,enablePlaces=false}:CustomerAutocompleteProps){
  const [showSuggestions,setShowSuggestions]=useState(false);
  const wrapperRef=useRef<HTMLDivElement>(null);
+ const uid=useAppStore(s=>s.user?.uid);
+ const [placesOpen,setPlacesOpen]=useState(false),[placeQuery,setPlaceQuery]=useState('');
+ const [placeDetails,setPlaceDetails]=useState<PlaceDetails|null>(null),[placeStatus,setPlaceStatus]=useState<'idle'|'loading'|'error'|'ready'>('idle');
+ const placeRequest=useRef(0);
+ useEffect(()=>{placeRequest.current++;setPlacesOpen(false);setPlaceDetails(null);setPlaceStatus('idle');},[uid]);
+ const selectPlace=async(place:CustomerPlace)=>{if(!uid||!isSuperadminUid(uid))return;const request=++placeRequest.current;setPlaceDetails(null);setPlaceStatus('loading');try{const result=await ownerPlaceRepository(uid).details(place.id);if(request===placeRequest.current&&useAppStore.getState().user?.uid===uid){setPlaceDetails(result);setPlaceStatus('ready');}}catch{if(request===placeRequest.current)setPlaceStatus('error');}};
+ const closePlaces=()=>{placeRequest.current++;setPlacesOpen(false);setPlaceDetails(null);setPlaceStatus('idle');};
  const deferredQuery=useDeferredValue(value);
  // History is indexed once per local snapshot, not by query and never by name.
  const history=useMemo(()=>{
   const map=new Map<string,{count:number;last:number;channels:Set<DeliveryChannel>;references:Set<string>;destinations:Set<string>}>();
+  const seen=new Set<string>();
   for(const d of deliveries){
-   if(!d.customer_id||d.operational_dismissed_at||/cancel/i.test(d.site_order_status||'')||d.exclude_customer_metrics||d.developer_test)continue;
+   if(!d.id||seen.has(d.id)||!d.customer_id||d.operational_dismissed_at||isCancelledSiteDelivery(d)||d.exclude_customer_metrics||d.developer_test||d.exclude_from_reports||d.owner_order_context==='owner_test'||d.owner_order_context==='owner_provisional')continue;
+   seen.add(d.id);
    let row=map.get(d.customer_id);
    if(!row){row={count:0,last:0,channels:new Set(),references:new Set(),destinations:new Set()};map.set(d.customer_id,row);}
    row.count++;const at=Date.parse(d.created_at||d.createdAt||'');if(Number.isFinite(at))row.last=Math.max(at,row.last);
@@ -59,7 +74,7 @@ export function CustomerAutocomplete({value,onChange,onSelect,customers,deliveri
   // Existing form handlers retain authority over selected name, destination and ID.
   // Do not replace a typed query before they validate the selection.
   if(onSelect)onSelect(customer,typedQuery);else onChange(customer.name);
-  setShowSuggestions(false);
+  setShowSuggestions(false);closePlaces();
  }
  return <div ref={wrapperRef} className="relative flex flex-col gap-2">
   <label className="text-sm font-semibold text-zinc-400">Nome do Cliente</label>
@@ -67,7 +82,18 @@ export function CustomerAutocomplete({value,onChange,onSelect,customers,deliveri
    <input type="text" placeholder="Nome, telefone, endereço ou pedido" value={value} onChange={event=>{onChange(event.target.value);setShowSuggestions(true);}} onFocus={()=>setShowSuggestions(true)} onKeyDown={event=>{if(event.key==='Escape')setShowSuggestions(false);}} className="h-14 w-full rounded-2xl border border-zinc-800 bg-zinc-900/50 pl-11 pr-4 text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none" autoComplete="off"/>
   </div>
   {strictMatch&&!!value.trim()&&<p role="status" className="text-[10px] text-zinc-500">iFood: vínculo exige nome e destino completos correspondentes.</p>}
-  {showSuggestions&&deferredQuery===value&&value.trim().length>=2&&<div aria-label="Clientes encontrados" className="rounded-2xl border border-zinc-800 bg-zinc-950/60 p-2">
+  {showSuggestions&&enablePlaces&&!strictMatch&&isSuperadminUid(uid)&&!placesOpen&&<button type="button" onClick={()=>{temporalTouch();setPlaceQuery(value);setPlacesOpen(true);}} className="flex min-h-11 items-center gap-2 rounded-xl border border-sky-500/20 bg-sky-500/[.04] px-3 text-left text-xs font-bold text-sky-300"><Building2 size={17}/>Consultar condomínios, torres e unidades</button>}
+  {placesOpen&&isSuperadminUid(uid)&&<section aria-label="Busca de locais vinculados" className="space-y-2 rounded-2xl border border-sky-500/20 bg-zinc-950 p-3">
+   <div className="flex items-center justify-between gap-2"><strong className="text-xs text-sky-200">Destinos cadastrados</strong><button type="button" onClick={closePlaces} className="min-h-11 text-xs font-bold text-zinc-400">Fechar locais</button></div>
+   <input value={placeQuery} onChange={event=>setPlaceQuery(event.target.value)} aria-label="Buscar condomínio ou unidade" placeholder="Nome, torre, apartamento" className="min-h-11 w-full rounded-xl border border-zinc-700 bg-zinc-900 px-3 text-sm"/>
+   {!placeDetails&&<RegisteredPlaces query={placeQuery} onSelectPlace={place=>void selectPlace(place)}/>}
+   {placeStatus==='loading'&&<p role="status" className="text-xs text-zinc-400">Consultando vínculos do local…</p>}
+   {placeStatus==='error'&&<p role="alert" className="text-xs text-amber-300">Não foi possível confirmar os vínculos. Selecione o local novamente.</p>}
+   {placeDetails&&<><button type="button" onClick={()=>{placeRequest.current++;setPlaceDetails(null);setPlaceStatus('idle');}} className="min-h-11 text-xs font-bold text-sky-300">Voltar aos locais</button><h3 className="text-sm font-black text-zinc-100">{placeDetails.place.name}</h3>
+    {(()=>{const current=placeDetails.destinations.flatMap(link=>{const customer=customers.find(c=>c.id===link.customer_id&&!c.merged_into);if(!customer||!currentPlaceBinding(link,customer))return [];const unit=unitLabel(placeDetails.place.units.find(u=>u.id===link.unit_id));return [{link,customer,unit}];});const term=placeSearchKey(placeQuery);const specific=current.filter(row=>!term||placeSearchKey([row.unit,row.customer.name,row.link.address_snapshot].join(' ')).includes(term));const rows=specific.length?specific:current;return <>{rows.slice(0,30).map(({link,customer,unit})=><button key={link.id} type="button" disabled={Boolean(linkedCustomerId&&linkedCustomerId!==customer.id)} onClick={()=>{if(linkedCustomerId&&linkedCustomerId!==customer.id)return;temporalTouch();if(onSelect)onSelect(customer,value);else onChange(customer.name);closePlaces();setShowSuggestions(false);}} className="flex min-h-14 w-full flex-col justify-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900 p-3 text-left disabled:opacity-50"><span className="text-[10px] font-bold text-sky-300">{unit}</span><strong className="text-sm text-zinc-100">{customer.name}</strong><small className="text-zinc-400">{link.address_snapshot}</small></button>)}{!rows.length&&<p className="text-xs text-zinc-500">Nenhum cliente com vínculo atual confirmado neste local.</p>}{rows.length>30&&<p className="text-xs text-zinc-500">Refine a unidade para consultar outros clientes.</p>}</>;})()}
+   </>}
+  </section>}
+  {showSuggestions&&!placesOpen&&deferredQuery===value&&value.trim().length>=2&&<div aria-label="Clientes encontrados" className="rounded-2xl border border-zinc-800 bg-zinc-950/60 p-2">
    <div className="flex items-center justify-between px-2 pb-2 text-[10px] font-bold text-zinc-500"><span>Clientes encontrados</span><span>{suggestions.length} resultados</span></div>
    <div className="max-h-[min(54dvh,420px)] space-y-1.5 overflow-y-auto overscroll-contain">
    {suggestions.map(({customer,data,reason,incompatible})=>{

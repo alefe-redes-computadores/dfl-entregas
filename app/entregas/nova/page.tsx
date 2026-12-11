@@ -586,7 +586,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
   }, [activeAddress, activeMapsLink, knownNeighborhoods]);
 
   const handleCustomerSelect = (c: Customer, typedQuery?: string) => {
-    if (customerPhones(c).length > 1 || customerAddresses(c).length > 1) { setPendingContactCustomer(c); return; }
+    if (customerPhones(c).length > 0 || customerAddresses(c).length > 0) { setPendingContactCustomer(c); return; }
     applyCustomerSelection(c,undefined,undefined,typedQuery);
   };
   const applyCustomerSelection = (c:Customer, chosenPhone?:CustomerPhone, chosenAddress?:CustomerAddress, typedQuery?:string) => {
@@ -1276,6 +1276,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
             onSelect={handleCustomerSelect}
             customers={customers}
             deliveries={deliveries}
+            enablePlaces
             addressContext={activeAddress}
             strictMatch={origin === 'ifood'}
           />

@@ -518,7 +518,7 @@ const [routeId, setRouteId] = useState('');
   }, [streetAddress, mapsLink]);
 
   const handleCustomerSelect = (c: Customer) => {
-    if (origin==='loja' || customerPhones(c).length>1 || customerAddresses(c).length>1){setPendingContactCustomer(c);return;}
+    if (origin==='loja' || customerPhones(c).length>0 || customerAddresses(c).length>0){setPendingContactCustomer(c);return;}
     applyCustomerSelection(c);
   };
   const applyCustomerSelection = (c:Customer,chosenPhone?:CustomerPhone,chosenAddress?:CustomerAddress) => {
@@ -1286,7 +1286,7 @@ const [routeId, setRouteId] = useState('');
         {/* CLIENTE E WHATSAPP */}
         <section className="flex flex-col gap-3 rounded-[24px] border border-zinc-800 bg-zinc-900/35 p-4">
           <div><p className="text-[10px] font-black uppercase tracking-[0.16em] text-violet-400">{String(3 + Number(fulfillmentMode === 'delivery') + Number(origin !== 'loja')).padStart(2, '0')} · Cliente</p><p className="mt-1 text-sm font-black text-zinc-200">Contato e identificação</p></div>
-          <CustomerAutocomplete value={customerName} onChange={name=>{setCustomerName(name);setSelectedCustomerId('');setTemporaryCustomerId(null);}} onSelect={handleCustomerSelect} customers={customers} deliveries={deliveries} addressContext={streetAddress} linkedCustomerId={currentDelivery?.customer_id||undefined} strictMatch={origin === 'ifood'} />
+          <CustomerAutocomplete value={customerName} onChange={name=>{setCustomerName(name);setSelectedCustomerId('');setTemporaryCustomerId(null);}} onSelect={handleCustomerSelect} customers={customers} deliveries={deliveries} enablePlaces addressContext={streetAddress} linkedCustomerId={currentDelivery?.customer_id||undefined} strictMatch={origin === 'ifood'} />
 
           <div className="flex flex-col gap-2" data-dfl-whatsapp-compact="true">
             <div className="flex items-center gap-2">
