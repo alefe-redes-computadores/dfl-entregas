@@ -24,6 +24,13 @@ function present(kind:string,method:typeof sonnerToast.success,message:ToastMess
  const id=stableId(kind,message,data);
  clearTerminalTimer(id);
  if(kind==='loading')return method(message,{...data,id});
+ // Preserve complete textual feedback outside the fixed toast envelope.
+ const description=typeof data?.description==='string'?data.description:'';
+ if(feedbackOwner&&typeof message==='string'&&(message.length>42||description.length>55)){
+  const snapshot:FeedbackDetail={owner:feedbackOwner,title:message,summary:description,rows:[]};
+  rememberFeedback(snapshot);
+  if(!data?.action&&!data?.cancel)data={...data,description:undefined,action:{label:'Detalhes',onClick:()=>openFeedbackDetail(snapshot)}};
+ }
  const actionable=Boolean(data?.action||data?.cancel);
  const defaultMs=kind==='success'?2200:kind==='info'||kind==='message'?2800:kind==='warning'?4200:5000;
  const requested=typeof data?.duration==='number'&&Number.isFinite(data.duration)?data.duration:defaultMs;
@@ -95,6 +102,21 @@ export function confirmClipboardFeedback(message: string) {
 /** Ephemeral details only: never persist error objects, payloads or customer data. */
 export const FEEDBACK_DETAILS_EVENT='dfl:operational-feedback-details';
 export type FeedbackDetail={owner:string;title:string;summary:string;rows:readonly {label:string;detail:string}[]};
+export const FEEDBACK_HISTORY_EVENT='dfl:operational-feedback-history';
+let feedbackOwner:string|null=null;
+let recentFeedback:readonly FeedbackDetail[]=[];
+function notifyFeedbackHistory(){if(typeof window!=='undefined')window.dispatchEvent(new Event(FEEDBACK_HISTORY_EVENT));}
+export function setFeedbackOwner(owner:string|null){if(owner!==feedbackOwner){feedbackOwner=owner;recentFeedback=[];notifyFeedbackHistory();}}
+export function readFeedbackDetails(owner:string|null|undefined):readonly FeedbackDetail[]{return owner&&owner===feedbackOwner?recentFeedback:[];}
+function rememberFeedback(detail:FeedbackDetail){
+ if(!feedbackOwner||detail.owner!==feedbackOwner)return;
+ const key=JSON.stringify([detail.title,detail.summary,detail.rows]);
+ recentFeedback=[detail,...recentFeedback.filter(item=>JSON.stringify([item.title,item.summary,item.rows])!==key)].slice(0,20);
+ notifyFeedbackHistory();
+}
+export function openFeedbackDetail(detail:FeedbackDetail){
+ if(typeof window!=='undefined'&&feedbackOwner&&detail.owner===feedbackOwner)window.dispatchEvent(new CustomEvent(FEEDBACK_DETAILS_EVENT,{detail}));
+}
 export function operationalErrorExplanation(error:unknown):string{
  const code=typeof error==='object'&&error&&'code' in error&&typeof error.code==='string'?error.code.replace(/^firestore\//,''):'';
  switch(code){
@@ -110,9 +132,8 @@ export function operationalErrorExplanation(error:unknown):string{
 export function feedbackWithDetails(kind:'error'|'warning'|'success'|'info',title:string,detail:FeedbackDetail,data?:ToastData){
  const {owner,summary,rows}=detail;
  const snapshot:FeedbackDetail={owner,title:detail.title,summary,rows:rows.map(r=>({label:r.label,detail:r.detail}))};
- return toast[kind](title,{...data,action:{label:'Detalhes',onClick:()=>{
-  if(typeof window!=='undefined'&&owner)window.dispatchEvent(new CustomEvent(FEEDBACK_DETAILS_EVENT,{detail:snapshot}));
- }}});
+ rememberFeedback(snapshot);
+ return toast[kind](title,{...data,action:{label:'Detalhes',onClick:()=>openFeedbackDetail(snapshot)}});
 }
 /** Count only confirmed writes. A rejected/uncertain promise never proves the remote state. */
 export function batchCompletionFeedback(total:number,confirmed:number){

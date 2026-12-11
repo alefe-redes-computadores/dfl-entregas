@@ -58,6 +58,16 @@ assert.equal(events.at(-1).opts.id,'batch');assert.equal(events.at(-1).opts.acti
 feedback.toast.warning('Attention',{duration:Infinity});assert.equal(events.at(-1).opts.duration,4200);
 feedback.toast.info('Information',{duration:Infinity});assert.equal(events.at(-1).opts.duration,2800);
 
+feedback.setFeedbackOwner('fixture');
+const longTitle='Confirmação operacional extensa sem perda de informação no envelope fixo';
+const longDescription='Descrição integral para revisar depois que o toast desaparecer. '.repeat(5);
+feedback.toast.warning(longTitle,{description:longDescription});
+assert.equal(events.at(-1).opts.action.label,'Detalhes');
+assert.equal(events.at(-1).opts.duration,6500);
+assert.equal(feedback.readFeedbackDetails('fixture')[0].summary,longDescription);
+assert.equal(feedback.readFeedbackDetails('other').length,0);
+feedback.setFeedbackOwner('other');assert.equal(feedback.readFeedbackDetails('fixture').length,0);
+feedback.setFeedbackOwner(null);
 const editRev=load('lib/operation/edit-draft-revision.ts');
 const draft=editRev.captureEditDraft('a',{id:'delivery-a',updated_at:'r1'});
 assert(editRev.editDraftStillCurrent(draft,'a',{id:'delivery-a',updated_at:'r1'}));

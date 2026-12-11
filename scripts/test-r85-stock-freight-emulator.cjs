@@ -53,6 +53,29 @@ async function main(){
     get:()=>({user:{uid:currentUid()},motoboyAdjustments:adjustments,operationalExpenses:[]}),set:()=>{}
   });return {...ops,commitPurchaseFreight:(next,previous)=>ops.commitPurchaseFreight(next,previous,{uid:uid??undefined})};};
   const ownerOps=setup(db),secondOps=setup(db2);
+  // Two devices: a membership write between prequery and departure must invalidate the observed revision.
+  // This exercises the shared membership protocol against the real Firestore emulator.
+  const membership=loadIdentity('lib/operation/route-departure-readiness.ts');
+  const routeA=firestore.doc(db,'routes','residual-route-race'),routeB=firestore.doc(db2,'routes','residual-route-race');
+  await firestore.setDoc(routeA,{id:'residual-route-race',status:'aberta',updated_at:now});
+  const observed=(await firestore.getDocFromServer(routeA)).data();
+  const staleMembers=await firestore.getDocs(firestore.query(firestore.collection(db,'deliveries'),firestore.where('route_id','==','residual-route-race')));
+  assert.equal(staleMembers.size,0);
+  const newer=new Date(Date.parse(now)+1).toISOString();
+  await firestore.runTransaction(db2,async tx=>{
+    const current=(await tx.get(routeB)).data();
+    membership.assertAssociationStartState(observed,current);
+    tx.update(routeB,sanitizeForFirebase(membership.routeMembershipPatch(current,newer)));
+    tx.set(firestore.doc(db2,'deliveries','residual-route-member'),{id:'residual-route-member',route_id:'residual-route-race',origin:'loja'});
+  });
+  await assert.rejects(()=>firestore.runTransaction(db,async tx=>{
+    const current=(await tx.get(routeA)).data();
+    if(current.updated_at!==observed.updated_at)throw Error('Revisão de rota alterada');
+    tx.update(routeA,{started_at:now});
+  }),/Revisão de rota alterada/);
+  assert.equal((await firestore.getDocFromServer(routeA)).data().started_at,undefined);
+  assert.equal((await firestore.getDocFromServer(firestore.doc(db,'deliveries','residual-route-member'))).data().route_id,'residual-route-race');
+
   // Actual transaction: one confirmed collection in the fixed driver's quota;
   // mismatched tariff, duplicate fee and malformed snapshot must write nothing.
   const quotaDriver='driver-fixed-quota';

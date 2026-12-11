@@ -160,3 +160,10 @@ Por determinação do proprietário, a auditoria independente pode começar ante
 
 ### FINAL RESIDUAL CLOSURE GOLD — A01–A13
 Base 85c8a7e, run 48788775714 SUCCESS 4/4. Mandato terminal de Álefe (11/12): HOLD MERGE / PUBLICAÇÃO; não ampliar escopo. Lote em implementação: A01–A05 autoridade contextual de parser, reconhecimento compacto Keeta sem inferir método, neutralidade de origem e segmentação explícita, revisão sem percentuais; A06 Site card relacional e sheet, rascunho separado de expansão, patch somente campos alterados + revisão remota e um feedback; A07 atualização da revisão da rota na alocação Site (demais escritores e teste concorrente ainda precisam revisão); A11 acesso contextual a recuperação e auditoria existentes. A08 identidade WhatsApp persistida, A09 compatibilidade financeira, A10 mensagem extensa, A12 Rules produtivas e A13 cotejo integral ainda não encerrados. Não homologar nem publicar com estas ressalvas.
+
+### Complemento terminal — rastreabilidade
+- A08: refinamento aditivo `manual_commercial_channel` para WhatsApp explicitamente confirmado, mantendo `origin=loja` no contrato externo; sem migração histórica. Compatibilidade de demais consumidores ainda exige validação.
+- A10: detalhes textuais extensos acessíveis na gaveta e no histórico recente da sessão autenticada; envelope preservado, sem nova persistência de payloads. Não promete retenção entre reinícios.
+- A07: protocolo de revisão compartilhado entre associação e saída; cenário de dois clientes adicionado ao emulador. Versões antigas que não atualizam revisão de rota continuam risco de compatibilidade a verificar.
+- A09: valor nominal da coleta e efeito em relatórios de custo não encerrados. Nenhum recibo foi recalculado e nenhum contrato financeiro compartilhado foi alterado sem confirmação.
+- A12/A13: verificar Rules efetivamente implantadas, compatibilidade e evidência visual final; não confundir emulador com produção, nem cotejo com homologação física.
