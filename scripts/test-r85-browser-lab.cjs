@@ -628,6 +628,17 @@ try{
     await discovery.goto(base+'/entregas/nova',{waitUntil:'domcontentloaded',timeout:120000});
     await discovery.locator('[data-origin-choice="dfl"]').click();
     const input=discovery.getByPlaceholder('Nome, telefone, endereço ou pedido');
+    await input.fill('(34) 99999-0001');
+    const homonym=discovery.locator('[data-customer-result="fixture-homonym"]');
+    await homonym.getByText('Contato correspondente',{exact:true}).waitFor();
+    assert.equal(await discovery.locator('[data-customer-result="fixture-customer"]').count(),0,'specific contact does not match a different homonym');
+    await input.fill('Rua Laboratório, 2');
+    const selected=discovery.locator('[data-customer-result="fixture-customer"]');
+    await selected.getByText('Destino correspondente',{exact:true}).waitFor();
+    await selected.getByText('Rua Laboratório, 2',{exact:true}).waitFor();
+    assert.equal(await homonym.count(),0,'secondary address is not attributed to another customer');
+    await input.fill('fixture-stop');
+    await selected.getByText('Referência comercial vinculada',{exact:true}).waitFor();
     await input.fill('Cliente Laboratório');
     await discovery.locator('[data-customer-result="fixture-customer"]').waitFor();
     await discovery.locator('[data-customer-result="fixture-homonym"]').waitFor();
