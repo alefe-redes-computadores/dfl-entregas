@@ -13,6 +13,8 @@ export function OrderBeverageField({value,onChange,links,onLinksChange}:Props){
  const id=useId(),panel=useRef<HTMLElement>(null),close=useRef<HTMLButtonElement>(null);
  const [editor,setEditor]=useState<{base:string;baseLinks:string;draft:string;links:BeverageCatalogLink[]}|null>(null);
  const [search,setSearch]=useState('');
+ const [showDescription,setShowDescription]=useState(false);
+
  const products=useAppStore(s=>s.stockProducts);
  const draft=editor?.draft??value;
  const preview=useMemo(()=>reviewBeverageField(draft),[draft]);
@@ -33,7 +35,7 @@ export function OrderBeverageField({value,onChange,links,onLinksChange}:Props){
    <label htmlFor={id} className="text-xs font-semibold text-zinc-400">Bebidas</label>
    <div className="flex min-w-0 gap-1.5">
      <input id={id} type="text" placeholder="Ex: 1 Coca 2L" value={value} onChange={e=>{onChange(e.target.value);onLinksChange?.(reconcileBeverageCatalogLinks(e.target.value,links));}} className="h-14 min-w-0 flex-1 rounded-xl border border-zinc-800 bg-zinc-900/50 px-3 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"/>
-     <button type="button" aria-label="Selecionar bebidas" aria-haspopup="dialog" aria-expanded={editor!==null} onClick={()=>{setSearch('');setLimit(24);setEditor({base:value,baseLinks:JSON.stringify(links||[]),draft:value,links:reconcileBeverageCatalogLinks(value,links)});}} className="grid h-14 w-12 shrink-0 place-items-center rounded-xl border border-sky-500/25 bg-sky-500/[.06] text-sky-300"><span className="flex items-center gap-0.5"><GlassWater size={18}/><ChevronDown size={12}/></span></button>
+     <button type="button" aria-label="Selecionar bebidas" aria-haspopup="dialog" aria-expanded={editor!==null} onClick={()=>{setSearch('');setLimit(24);setShowDescription(false);setEditor({base:value,baseLinks:JSON.stringify(links||[]),draft:value,links:reconcileBeverageCatalogLinks(value,links)});}} className="grid h-14 w-12 shrink-0 place-items-center rounded-xl border border-sky-500/25 bg-sky-500/[.06] text-sky-300"><span className="flex items-center gap-0.5"><GlassWater size={18}/><ChevronDown size={12}/></span></button>
    </div>
    {editor!==null&&typeof document!=='undefined'&&createPortal(
    <div className="fixed inset-0 z-[360] flex items-end justify-center overflow-hidden bg-black/75 backdrop-blur-sm" onClick={dismiss}>
@@ -53,14 +55,17 @@ export function OrderBeverageField({value,onChange,links,onLinksChange}:Props){
           {onLinksChange&&count>0&&!link&&!options.length&&<p className="mt-1 text-[10px] text-zinc-500">Sem vínculo com estoque · descrição preservada</p>}
         </div>;})}
         {displayed.length>limit&&<button type="button" onClick={()=>setLimit(n=>n+24)} className="min-h-11 w-full rounded-xl border border-zinc-800 text-xs font-bold text-sky-300">Mostrar mais bebidas</button>}
-        <label className="block pt-3 text-xs font-bold text-zinc-300" htmlFor={id+'-draft'}>Descrição completa do pedido</label>
-        <textarea id={id+'-draft'} rows={3} value={draft} onChange={e=>setEditor(previous=>previous?{...previous,draft:e.target.value,links:reconcileBeverageCatalogLinks(e.target.value,previous.links)}:previous)} className="w-full resize-y rounded-xl border border-zinc-800 bg-zinc-900/60 p-3 text-sm text-zinc-100 outline-none focus:border-sky-400" placeholder="Adicione outra bebida ou revise o texto original"/>
+        <button type="button" aria-expanded={showDescription} aria-controls={id+'-description-panel'} onClick={()=>setShowDescription(v=>!v)} className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-sky-500/20 px-3 text-left text-xs font-bold text-sky-300"><Plus size={16}/><span className="flex-1">Adicionar bebida não cadastrada / editar descrição</span><ChevronDown size={15} className={showDescription?'rotate-180':''}/></button>
+        {showDescription&&<div id={id+'-description-panel'} className="space-y-2">
+        <label className="block text-xs font-bold text-zinc-300" htmlFor={id+'-draft'}>Descrição completa do pedido</label>
+        <textarea id={id+'-draft'} rows={3} value={draft} onChange={e=>setEditor(previous=>previous?{...previous,draft:e.target.value,links:reconcileBeverageCatalogLinks(e.target.value,previous.links)}:previous)} className="w-full resize-y rounded-xl border border-zinc-800 bg-zinc-900/60 p-3 text-sm text-zinc-100 outline-none focus:border-sky-400" placeholder="Adicione outra bebida ou revise o texto original"/></div>}
+        <section aria-label="Prévia do resumo operacional" className="space-y-2 rounded-xl border border-zinc-800 bg-zinc-900/35 p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-zinc-400">Prévia do resumo operacional</p>{preview.tokens.length?preview.tokens.map(token=><p key={token.name} className="flex items-start gap-2 break-words text-xs text-zinc-200"><Check size={15} className="shrink-0 text-emerald-300"/><span>{token.qty} × {token.name}</span></p>):<p className="text-xs text-zinc-400">Nenhuma unidade identificada.</p>}{preview.unresolved.map((piece,i)=><p key={i} className="flex items-start gap-2 break-words text-xs text-amber-200"><AlertTriangle size={15} className="shrink-0"/><span>{piece} · conferir manualmente</span></p>)}</section>
         {preview.unresolved.length>0&&<div className="flex gap-2 rounded-xl border border-amber-500/20 bg-amber-500/[.06] p-3 text-xs text-amber-200"><AlertTriangle size={16} className="shrink-0"/><span>{preview.unresolved.length} descrição(ões) para conferir. O texto informado será preservado.</span></div>}
         {stale&&<p role="alert" className="rounded-xl border border-amber-500/25 p-3 text-xs text-amber-200">O pedido mudou enquanto o seletor estava aberto. Feche e abra novamente para não sobrescrever as alterações.</p>}
       </div>
       <div className="shrink-0 border-t border-zinc-800 p-4 pb-[max(16px,env(safe-area-inset-bottom))]">
         <p className="mb-3 flex justify-between text-xs text-zinc-400"><span>Unidades identificadas</span><strong className="text-zinc-100 tabular-nums">{preview.tokens.reduce((sum,t)=>sum+t.qty,0)}</strong></p>
-        <button type="button" disabled={stale||draft.length>5000} onClick={()=>{if(stale||draft.length>5000)return;onChange(draft);onLinksChange?.(reconcileBeverageCatalogLinks(draft,editor.links));dismiss();}} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 text-sm font-black text-zinc-950 disabled:opacity-40"><Check size={18}/>Confirmar bebidas</button>
+        <button type="button" disabled={stale||draft.length>5000} onClick={()=>{if(stale||draft.length>5000)return;onChange(draft);onLinksChange?.(reconcileBeverageCatalogLinks(draft,editor.links));dismiss();}} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-sky-600 text-sm font-black text-white disabled:opacity-40"><Check size={18}/>Confirmar bebidas</button>
       </div>
     </section>
    </div>,document.body)}

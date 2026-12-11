@@ -617,7 +617,12 @@ try{
   assert.match(await beverageInput.inputValue(),/REFRIGERANTE FIXTURE NORMAL/);
   await page.getByRole('button',{name:'Selecionar bebidas',exact:true}).click();
   await beverageDialog.getByText('Vínculo escolhido · Refrigerante Fixture Normal',{exact:true}).waitFor();
+  await beverageDialog.getByRole('region',{name:'Prévia do resumo operacional'}).getByText('1 × REFRIGERANTE FIXTURE NORMAL',{exact:true}).waitFor();
   await page.screenshot({path:path.join(artifacts,'order-beverage-link-'+width+'.png')});
+  await beverageDialog.getByRole('button',{name:/Adicionar bebida não cadastrada/}).click();
+  const manualBeverages=beverageDialog.getByLabel('Descrição completa do pedido',{exact:true});
+  await manualBeverages.fill('REFRIGERANTE FIXTURE NORMAL; Bebida artesanal');
+  await beverageDialog.getByRole('region',{name:'Prévia do resumo operacional'}).getByText('Bebida artesanal · conferir manualmente',{exact:true}).waitFor();
   await beverageDialog.getByRole('button',{name:'Fechar seletor de bebidas',exact:true}).click();
   const ninetyPage=await ctx.newPage();
   try {
@@ -625,6 +630,11 @@ try{
     await ninetyPage.getByRole('button',{name:'99Food',exact:true}).click();
     await ninetyPage.getByRole('button',{name:'Usar sugestão',exact:true}).waitFor();
     assert.equal(await ninetyPage.getByPlaceholder('Ex: 123456').inputValue(),'','suggestion never auto-fills');
+    const sequence99=ninetyPage.getByRole('region',{name:'Sugestão de sequência 99Food'});
+    await sequence99.getByText('123456',{exact:true}).waitFor();
+    await sequence99.getByText('123457',{exact:true}).waitFor();
+    await sequence99.getByText('Últimos pedidos observados',{exact:true}).click();
+    await ninetyPage.screenshot({path:path.join(artifacts,'food99-sequence-'+width+'.png'),fullPage:true});
     await ninetyPage.getByRole('button',{name:'Usar sugestão',exact:true}).click();
     assert.equal(await ninetyPage.getByPlaceholder('Ex: 123456').inputValue(),'123457');
     await ninetyPage.screenshot({path:path.join(artifacts,'food99-suggestion-'+width+'.png'),fullPage:true});

@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { DeliveryFormPremiumGuide } from '@/components/deliveries/DeliveryFormPremiumGuide';
-import { suggestFood99CommercialCode } from '@/lib/operation/food99-commercial-suggestion';
+import { food99CommercialSuggestion } from '@/lib/operation/food99-commercial-suggestion';
 import { firstRequiredDeliveryIssue, focusDeliveryIssue, type DeliveryFormIssue, type DeliveryFormField } from '@/lib/operation/delivery-form-feedback';
 import { dateKey, routeOperationalDateKey, routeStartedAt } from '@/lib/operational-time';
 import {currentOpenShift} from '@/lib/operation/shift-context';
@@ -149,7 +149,7 @@ const [routeId, setRouteId] = useState('');
   const routeSelectionTouched = useRef(false);
   const [isRouteDropdownOpen, setIsRouteDropdownOpen] = useState(false);
   const [orderId, setOrderId] = useState('');
-  const suggestedFood99Code = useMemo(()=>origin==='food99' && hasHydrated ? suggestFood99CommercialCode(deliveries,todayDateKey) : null,[origin,hasHydrated,deliveries,todayDateKey]);
+  const suggestedFood99 = useMemo(()=>origin==='food99' && hasHydrated ? food99CommercialSuggestion(deliveries,todayDateKey) : null,[origin,hasHydrated,deliveries,todayDateKey]);
   const [ifoodId, setIfoodId] = useState('');
   const [confirmationCode, setConfirmationCode] = useState('');
 
@@ -1187,7 +1187,7 @@ const [routeId, setRouteId] = useState('');
               <span className="text-xs font-bold text-amber-200">Nº do pedido*</span>
               <input type="text" inputMode="numeric" placeholder="Ex: 123456" maxLength={6} value={orderId} onChange={(event)=>setOrderId(event.target.value.replace(/\D/g,'').slice(0,6))} className={`h-12 rounded-xl border-2 bg-zinc-900/80 px-3 text-base font-black tracking-wider text-zinc-50 outline-none ${orderId.length===6?'border-emerald-500/50':'border-amber-400/45 focus:border-amber-300'}`} required />
             </label>
-            {suggestedFood99Code && !orderId && <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-500/25 bg-sky-500/[.05] p-2.5"><p className="min-w-0 flex-1 text-[11px] text-sky-200">Sugestão: <strong>{suggestedFood99Code}</strong><span className="block text-[10px] text-zinc-400">Confira no pedido original. Não é código de confirmação.</span></p><button type="button" onClick={()=>setOrderId(suggestedFood99Code)} className="min-h-10 rounded-lg border border-sky-500/40 px-3 text-[11px] font-bold text-sky-200">Usar sugestão</button></div>}
+            {suggestedFood99 && !orderId && <section aria-label="Sugestão de sequência 99Food" className="mt-2 space-y-2 rounded-xl border border-sky-500/25 bg-sky-500/[.05] p-3"><p className="text-[10px] font-bold text-zinc-400">Último número observado no expediente <strong className="ml-1 font-mono text-zinc-200">{suggestedFood99.anchor}</strong></p><div className="flex flex-wrap items-center justify-between gap-2"><div className="min-w-0 flex-1"><p className="text-[10px] text-sky-300">Próximo número sugerido</p><strong className="font-mono text-xl text-sky-200">{suggestedFood99.code}</strong></div><button type="button" onClick={()=>setOrderId(suggestedFood99.code)} className="min-h-11 rounded-lg border border-sky-500/40 px-3 text-[11px] font-bold text-sky-200">Usar sugestão</button></div><p className="text-[10px] text-zinc-400">Confira no pedido original. Não é código de confirmação nem reserva de número.</p><details className="rounded-lg border border-zinc-800 p-2"><summary className="cursor-pointer text-[10px] font-bold text-zinc-400">Últimos pedidos observados</summary><ul className="mt-1 space-y-1">{suggestedFood99.recent.map(item=><li key={item.id} className="flex items-center justify-between text-xs text-zinc-300"><span className="font-mono">{item.code}</span><span className="text-[10px] text-zinc-500">Registrado</span></li>)}</ul></details></section>}
             <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-400/15 bg-zinc-950/40 p-3 text-[10px] leading-relaxed text-zinc-400"><ShoppingBag size={15} className="mt-0.5 shrink-0 text-amber-300"/><span>Venda e cliente entram nos relatórios. {fulfillmentMode==='delivery'?'A logística e a produtividade ficam com a DFL.':'A logística é da 99Food, sem rota ou acerto DFL.'}</span></div>
           </section>
         )}

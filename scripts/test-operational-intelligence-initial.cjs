@@ -14,12 +14,13 @@ function load(file){
   },mod,mod.exports);
   return mod.exports;
 }
-const {suggestFood99CommercialCode:suggest}=load('lib/operation/food99-commercial-suggestion.ts');
+const {suggestFood99CommercialCode:suggest,food99CommercialSuggestion}=load('lib/operation/food99-commercial-suggestion.ts');
 const day='2026-12-10';
 const order=(id,code,minute,extra={})=>({id,origin:'food99',order_id:code,created_at:new Date(Date.UTC(2026,11,10,21,minute)).toISOString(),...extra});
 const a=order('a','200001',0),b=order('b','200002',1),c=order('c','500001',2);
 assert.equal(suggest([a,b],day),'200003');
 assert.equal(suggest([c,a,b],day),'500002');
+assert.deepEqual(food99CommercialSuggestion([c,a,b],day),{code:'500002',anchor:'500001',anchorId:'c',recent:[{id:'a',code:'200001'},{id:'b',code:'200002'},{id:'c',code:'500001'}]});
 assert.equal(suggest([a,b,{...c,order_id:'200010'}],day),null,'same-range divergence remains guarded');
 assert.equal(suggest([a,b,{...c,created_at:b.created_at}],day),null,'ambiguous chronology');
 assert.equal(suggest([order('last','599999',0)],day),null,'no unobserved prefix');
