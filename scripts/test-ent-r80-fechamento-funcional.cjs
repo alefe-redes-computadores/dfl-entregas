@@ -46,7 +46,7 @@ ok(sheet.includes("setAddressId(addresses.length>1?'':addresses[0]?.id||'')")&&s
 ok(sheet.includes('onAddAddress')&&sheet.includes('onUseTemporary')&&sheet.includes('setAddressId(saved.id)'),'endereco permanente e temporario preservados');
 ok(sheet.includes('disabled={adding||temporaryAddress.trim().length<8||phoneChoiceRequired}'),'destino temporario nao deduz telefone');
 const autocomplete=read(targets[4]);
-ok(autocomplete.includes('onSelect?.(customer, typedQuery)')&&autocomplete.includes('sameCustomerIdentityAddress'),'cliente exige escolha e identidade compatível');
+ok(autocomplete.includes('if(onSelect)onSelect(customer,typedQuery)')&&autocomplete.includes('if(!candidate||candidate.incompatible)return')&&autocomplete.includes('sameCustomerIdentityAddress'),'cliente exige escolha e identidade compatível');
 for(const path of [targets[2],targets[3]]){
  const src=read(path);
  const label=path.includes('nova')?'Nova':'Editar';

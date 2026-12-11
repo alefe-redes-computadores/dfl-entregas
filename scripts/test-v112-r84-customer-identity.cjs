@@ -72,7 +72,7 @@ ok(store.includes('const flightKey = normalizedAddress')&&!store.includes('? `ph
 ok(store.includes('customerCreationFlights.get(flightKey)')&&store.includes('customerCreationFlights.delete(flightKey)'),'serializacao e liberacao da fila preservadas');
 ok(store.includes('customerIdentityEvidence(')&&store.includes('findStrongCustomer('),'store revalida identidade antes da escrita');
 const auto=read('components/deliveries/CustomerAutocomplete.tsx');
-ok(auto.includes('const candidates = strictMatch')&&auto.includes('sameCustomerIdentityAddress(entry.address, addressContext)'),'lista iFood usa somente candidatos com endereco completo');
+ok(auto.includes('strictMatch&&(!exact||!addressProof)')&&auto.includes('sameCustomerIdentityAddress(entry.address,addressContext!)')&&auto.includes('disabled={incompatible}')&&auto.includes('if(!candidate||candidate.incompatible)return'),'iFood pode mostrar candidatos mas só aplica identidade comprovada');
 ok(auto.includes('useDeferredValue(value)')&&auto.includes('.slice(0, 6)'),'autocomplete continua leve e progressivo');
 for(const page of ['app/entregas/nova/page.tsx','app/entregas/editar/page.tsx']){
  const source=read(page);

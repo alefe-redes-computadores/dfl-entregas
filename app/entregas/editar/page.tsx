@@ -522,7 +522,7 @@ const [routeId, setRouteId] = useState('');
   };
   const applyCustomerSelection = (c:Customer,chosenPhone?:CustomerPhone,chosenAddress?:CustomerAddress) => {
     if(currentDelivery?.customer_id&&currentDelivery.customer_id!==c.id){toast.warning('O pedido já possui cliente vinculado. Corrija a identidade pelo fluxo dedicado.');return false;}
-    if (origin === 'ifood' && fulfillmentMode==='delivery' && (
+    if (origin === 'ifood' && (
       normalizeCustomerName(c.name) !== normalizeCustomerName(customerName) ||
       !sameCustomerIdentityAddress(chosenAddress?.address || c.address, streetAddress)
     )) {
@@ -1284,7 +1284,7 @@ const [routeId, setRouteId] = useState('');
         {/* CLIENTE E WHATSAPP */}
         <section className="flex flex-col gap-3 rounded-[24px] border border-zinc-800 bg-zinc-900/35 p-4">
           <div><p className="text-[10px] font-black uppercase tracking-[0.16em] text-violet-400">{String(3 + Number(fulfillmentMode === 'delivery') + Number(origin !== 'loja')).padStart(2, '0')} · Cliente</p><p className="mt-1 text-sm font-black text-zinc-200">Contato e identificação</p></div>
-          <CustomerAutocomplete value={customerName} onChange={setCustomerName} onSelect={handleCustomerSelect} customers={customers} deliveries={deliveries} addressContext={streetAddress} linkedCustomerId={currentDelivery?.customer_id||undefined} strictMatch={origin === 'ifood'&&fulfillmentMode==='delivery'} />
+          <CustomerAutocomplete value={customerName} onChange={setCustomerName} onSelect={handleCustomerSelect} customers={customers} deliveries={deliveries} addressContext={streetAddress} linkedCustomerId={currentDelivery?.customer_id||undefined} strictMatch={origin === 'ifood'} />
 
           <div className="flex flex-col gap-2" data-dfl-whatsapp-compact="true">
             <div className="flex items-center gap-2">

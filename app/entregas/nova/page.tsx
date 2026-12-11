@@ -591,7 +591,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
   };
   const applyCustomerSelection = (c:Customer, chosenPhone?:CustomerPhone, chosenAddress?:CustomerAddress, typedQuery?:string) => {
     // Escolha no autocomplete nao autoriza sobrescrever rua, telefone ou nome copiados do iFood.
-    if (origin === 'ifood' && fulfillmentMode==='delivery' && (
+    if (origin === 'ifood' && (
       normalizeCustomerName(c.name) !== normalizeCustomerName(activeCustomerName) ||
       !sameCustomerIdentityAddress(chosenAddress?.address || c.address, activeAddress)
     )) {
@@ -1277,7 +1277,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
             customers={customers}
             deliveries={deliveries}
             addressContext={activeAddress}
-            strictMatch={origin === 'ifood' && fulfillmentMode==='delivery'}
+            strictMatch={origin === 'ifood'}
           />
           {selectedCustomerLabel && !activeExtra && (
             <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-500/25 bg-amber-500/[.06] px-3 py-2">
