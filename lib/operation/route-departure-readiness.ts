@@ -53,3 +53,11 @@ export function departureTaskKeys(input:{orders:number;hasBeverages:boolean;hasC
  if(input.orders<=0)return [];
  return ['packages',...(input.hasBeverages?['beverages' as const]:[]),...(input.needsCard?['card' as const]:[]),...(input.hasCash?['cash' as const]:[]),'instructions'];
 }
+
+export function assertAssociationStartState(observed:Route|undefined|null,remote:Route){
+ if(!observed||observed.id!==remote.id||Boolean(observed.started_at||observed.departure_time)!==Boolean(remote.started_at||remote.departure_time))throw Error('A situação da rota mudou. Confira os pedidos antes de vincular.');
+}
+export function routeMembershipPatch(route:Route,revision:string):Partial<Route>{
+ if(route.started_at||route.departure_time)return {updated_at:revision};
+ return {updated_at:revision,departure_ready_at:null,departure_ready_signature:null,departure_ready_count:0,departure_ready_revoked_at:revision,departure_ready_revision:(route.departure_ready_revision||0)+1};
+}

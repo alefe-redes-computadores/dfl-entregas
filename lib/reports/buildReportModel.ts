@@ -60,7 +60,7 @@ function normalizeOrigin(delivery: Delivery): ReportDelivery['originLabel'] {
   if (raw === 'ifood') return 'iFood';
   if (raw === 'food99') return '99Food';
   if (raw === 'keeta') return 'Keeta';
-  if (raw === 'loja') return 'Loja';
+  if (raw === 'loja') return delivery.manual_commercial_channel==='whatsapp'?'WhatsApp':'Loja';
   return 'Origem não registrada';
 }
 

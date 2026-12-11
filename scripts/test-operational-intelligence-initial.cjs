@@ -142,7 +142,7 @@ assert.equal(contextualCommercialOrigin({origin:'ifood',source_system:'dfl_site'
 assert.equal(contextualCommercialOrigin({origin:'ifood'}),'ifood');
 assert.equal(contextualCommercialOrigin({origin:'loja'}),'loja');
 assert.equal(contextualCommercialOrigin({}),'unknown');
-assert.deepEqual(countContextOrigins([{origin:'ifood'},{origin:'ifood',source_system:'dfl_site'},{origin:'loja'},{}]),{ifood:1,food99:0,keeta:0,site:1,loja:1,unknown:1});
+assert.deepEqual(countContextOrigins([{origin:'ifood'},{origin:'ifood',source_system:'dfl_site'},{origin:'loja'},{}]),{ifood:1,food99:0,keeta:0,site:1,loja:1,whatsapp:0,unknown:1});
 
 const {recordedSettlementRows,recordedSettlementText}=load('lib/operation/recorded-settlement.ts');
 const legacyReceipt={amount:70,motoboy_name:'Entregador sintético'};
@@ -402,3 +402,21 @@ assert.equal(collectionCompensationContext({...supplyFixture,occurred_at:'invali
 
 const historicalLedger=load('lib/motoboy-ledger.ts').buildMotoboyLedger({motoboy:fixedCollector,routes:[],deliveries:[],expenses:[{...originalReceipt,occurred_at:'2026-12-11T12:00:00Z',operational_date:day}],stockSupplies:[{...supplyFixture,status:'recebido'},{...supplyFixture,id:'pending-collection',status:'solicitado'}]});
 assert.equal(historicalLedger.days.length,1,'receipt remains on its operational competence');assert.equal(historicalLedger.days[0].key,day);assert.equal(historicalLedger.receivedCollections.length,1);assert.equal(historicalLedger.days[0].collections.length,2);
+
+const oneParser=load('lib/operation/marketplace-text-parser.ts');
+const compactKeeta='Naila\n#2281\n60.00 pago';
+const compactResult=oneParser.parseMarketplaceOrders('keeta',compactKeeta)[0];
+assert.equal(compactResult.customerName,'Naila');assert.equal(compactResult.orderId,'2281');assert.equal(compactResult.customerCharge,'60,00');assert.equal(compactResult.isPaid,true);assert.equal(compactResult.paymentMethod,null);
+const unknownCompact=oneParser.parseUniversalOrders(compactKeeta)[0];assert.equal(unknownCompact.source,'texto');assert.equal(unknownCompact.parsed.customerCharge,'60,00');assert.equal(unknownCompact.parsed.isPaid,true);
+assert.equal(oneParser.orderTextOrigin('Pedido: 1234\nTelefone: (34) 99999-9999'),'texto');
+assert.equal(oneParser.orderTextOrigin('WhatsApp: (34) 99999-9999'),'texto');
+assert.equal(oneParser.orderTextOrigin('2255 75400962'),'ifood');
+assert.equal(oneParser.parseMarketplaceOrders('keeta','iFood\n2255 75400962').length,0);
+const mixedImport=oneParser.parseUniversalOrders('Keeta\n'+compactKeeta+'\n99Food\nPedido: 123456\nCliente: Maria\nTotal: R$ 55,00');assert.equal(mixedImport.length,2);assert.deepEqual(mixedImport.map(x=>x.source),['keeta','food99']);
+const contextualQuality=load('lib/ifood-parser-quality.ts');assert.deepEqual(contextualQuality.orderReviewFields(compactResult,'keeta','external_delivery'),['forma de pagamento']);assert(contextualQuality.orderReviewFields(compactResult,'keeta','delivery').includes('endereço'));
+console.log('ONE PARSER compact Keeta, neutral evidence, mixed segments and contextual review PASS');
+
+const siteDraftAuthority=load('lib/operation/site-inbox-triage.ts');
+const siteBaseline=siteDraftAuthority.siteOperationalBaseline({address_string:'Rua A',phone:'',observation:'Portaria'});
+assert.deepEqual(siteDraftAuthority.siteOperationalChanges(siteBaseline,{...siteBaseline,address_string:'Rua B'}),{address_string:'Rua B'});assert.deepEqual(siteDraftAuthority.siteOperationalChanges(siteBaseline,siteBaseline),{});assert.equal(siteBaseline.payment_method,undefined);
+assert.deepEqual(siteDraftAuthority.siteOperationalChanges(siteBaseline,{...siteBaseline,payment_method:'pix'}),{payment_method:'pix'});

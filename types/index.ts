@@ -477,6 +477,8 @@ export interface Delivery {
   site_order_reward_id?: string | null;
 
   origin: OrderOrigin;
+  /** Explicit operator-confirmed commercial channel; external origin remains loja. */
+  manual_commercial_channel?: 'whatsapp' | null;
   confirmation_code?: string;
   customer_id: string;
   value: number;

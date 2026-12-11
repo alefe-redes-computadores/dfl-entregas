@@ -88,3 +88,6 @@ ok(pre.includes('scripts/test-r265-link-handoff.cjs'),'R265 tests preserved');
 eq(pre.split('scripts/test-r266-route-departure.cjs').length-1,1,'R266 test registered exactly once');
 ok(!contract.includes('route_ready_for_departure'),'no public tracking event before joint certification');
 console.log(`R266: ${n} hermetic checks PASS; no network/Firestore/WhatsApp.`);
+
+const bumped=h.routeMembershipPatch(route,'2026-11-05T11:05:00Z');eq(bumped.updated_at,'2026-11-05T11:05:00Z','membership advances route revision even if never prepared');eq(bumped.departure_ready_at,null,'membership revokes readiness');
+assert.throws(()=>h.assertAssociationStartState(route,{...route,started_at:'2026-11-05T11:01:00Z'}),/situação da rota mudou/);h.assertAssociationStartState({...route,started_at:'2026-11-05T11:01:00Z'},{...route,started_at:'2026-11-05T11:01:00Z'});eq(h.routeMembershipPatch({...route,started_at:'2026-11-05T11:01:00Z'},'new'),{updated_at:'new'},'started route keeps historical departure evidence');

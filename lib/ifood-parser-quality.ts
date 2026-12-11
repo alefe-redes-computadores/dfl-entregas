@@ -140,3 +140,24 @@ export function assessIfoodParseQuality(orders: ParsedIfoodOrder[]): IfoodParseQ
   }).filter(item=>item.fields.length>0);
   return {complete:orders.length-issues.length,review:issues.length,issues};
 }
+
+/** Contextual review: fields are applicable only in the selected modality. */
+export function orderReviewFields(order:ParsedIfoodOrder,source:string,mode?:string):string[]{
+ const fields:string[]=[];
+ if(source==='texto')fields.push('origem a confirmar');
+ if(source==='keeta'&&!/^[a-z0-9][a-z0-9-]{2,39}$/i.test(order.orderId))fields.push('número Keeta');
+ else if(source==='food99'&&!/^\d{6}$/.test(order.orderId))fields.push('pedido 99Food');
+ else if(source==='ifood'&&!order.orderId)fields.push('pedido');
+ if(source==='ifood'&&!/^\d{8}$/.test(order.ifoodId))fields.push('ID iFood');
+ if((mode!=='counter'&&!order.customerName)||order.identityReview)fields.push('cliente');
+ if((!order.customerCharge&&!order.value)||order.financialReview)fields.push('valor');
+ if(!order.paymentMethod||order.paymentReview)fields.push('forma de pagamento');
+ if(order.cashChangeReview)fields.push('troco');
+ if(mode==='delivery'&&!order.address&&!order.mapsLink)fields.push('endereço');
+ if(!order.orderId&&!order.customerName&&!order.customerCharge&&!order.value&&!order.phone&&!order.address&&!order.mapsLink)fields.push('texto não interpretado');
+ return fields;
+}
+export function assessContextualParseQuality(orders:ParsedIfoodOrder[],source:string,mode?:string):IfoodParseQuality{
+ const issues=orders.map((order,index)=>({index,fields:orderReviewFields(order,source,mode)})).filter(row=>row.fields.length);
+ return {complete:orders.length-issues.length,review:issues.length,issues};
+}

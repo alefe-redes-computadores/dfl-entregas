@@ -89,7 +89,7 @@ import {
   stockExitExceeds,
 } from '@/lib/stock-precision';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
-import { isRouteDepartureReady, routeDepartureSignature, routeDepartureActiveDeliveries } from '@/lib/operation/route-departure-readiness';
+import { isRouteDepartureReady, routeDepartureSignature, routeDepartureActiveDeliveries,assertAssociationStartState,routeMembershipPatch } from '@/lib/operation/route-departure-readiness';
 import { assertSiteRouteAllocation, siteInboxProjection } from '@/lib/operation/siteInboxPolicy';
 import { activeRouteDeliveries, canAutoCloseRoute } from '@/lib/route-closure-eligibility';
 import { groupStockSupplyItems, planStockSupplyLedger } from '@/lib/stock-supply-ledger';
@@ -412,7 +412,7 @@ interface AppState {
   updateDelivery: (id: string, updatedData: Partial<Delivery>, linkedContactPatch?: {id:string;expected:Pick<Customer,'phone'|'phones'|'updated_at'>;next:Pick<Customer,'phone'|'phones'>}, expectedUpdatedAt?:string|null) => Promise<void>;
   /** Reatribuição transacional de parada física; apenas proprietário, sem baixa ou disparo de mensagem de saída. */
   moveRouteStop: (deliveryId: string, destinationId: string, memberIds: string[], selectedPatch?: Partial<Delivery>,expectedUpdatedAt?:string|null) => Promise<number>;
-  allocateSiteDelivery: (deliveryId: string, target: ({routeId: string} | {newRoute: {name: string; motoboyId: string}}) & {operational?: {address_string?:string;phone?:string;observation?:string;payment_method?:Delivery['payment_method']}; expectedPlannedRouteId?: string}) => Promise<string>;
+  allocateSiteDelivery: (deliveryId: string, target: ({routeId: string} | {newRoute: {name: string; motoboyId: string}}) & {operational?: {address_string?:string;phone?:string;observation?:string;payment_method?:Delivery['payment_method']}; expectedPlannedRouteId?: string;expectedUpdatedAt?:string|null}) => Promise<string>;
   /** Arquivamento operacional do Site; nao cancela comercialmente nem conclui entrega. */
   archiveSiteDelivery: (id: string, reason: string) => Promise<void>;
   reserveFutureSiteRoute: (deliveryId: string, routeId: string | null) => Promise<void>;
@@ -2214,6 +2214,7 @@ export const useAppStore = create<AppState>()(
         try {
           const safeData = sanitizeForFirebase(deliveryWithTimestamp);
           const realRouteId=isDeliveryFulfillment(deliveryWithTimestamp)&&deliveryWithTimestamp.route_id&&!isSyntheticOperationalRoute(deliveryWithTimestamp.route_id)?deliveryWithTimestamp.route_id:'';
+          const observedRoute=get().routes.find(r=>r.id===realRouteId);
           if (canonicalId || delivery.customer_id || observedShift || realRouteId || delivery.drinks_catalog_links?.length) {
             // ID do pedido e vínculo do cliente são conferidos no mesmo commit.
             // A incorporação concorrente do cliente força retry ou rejeição, nunca recriação.
@@ -2230,15 +2231,17 @@ export const useAppStore = create<AppState>()(
               if(delivery.drinks_catalog_links?.length)await assertBeverageCatalogLinks([{raw:delivery.drinks||'',links:delivery.drinks_catalog_links}],async id=>{
                 const snap=await transaction.get(doc(db,'stock_products',id));return snap.exists()?{...snap.data(),id:snap.id} as StockProduct:undefined;
               });
-              if(realRouteId){
-                const remoteRoute=await transaction.get(doc(db,'routes',realRouteId));
-                if(!remoteRoute.exists()||remoteRoute.data()?.status!=='aberta')throw Error('A rota não está mais aberta. Atualize e selecione outra rota.');
-              }
+              const routeRef=realRouteId?doc(db,'routes',realRouteId):null;
+              const remoteRoute=routeRef?await transaction.get(routeRef):null;
+              if(routeRef&&(!remoteRoute?.exists()||remoteRoute.data()?.status!=='aberta'))throw Error('A rota não está mais aberta. Atualize e selecione outra rota.');
+              const route=remoteRoute?.exists()?{...remoteRoute.data(),id:remoteRoute.id} as Route:null;
+              if(route)assertAssociationStartState(observedRoute,route);
               if(observedShift){
                 const settings=await transaction.get(doc(db,'store','store_settings'));
                 assertSameOpenShift(observedShift,settings.data()||{},new Date(now));
               }
               if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra o pedido.');
+              if(routeRef&&route)transaction.update(routeRef,sanitizeForFirebase(routeMembershipPatch(route,nextEntityRevision(route.updated_at??null))));
               transaction.set(ref, safeData);
             }));
           } else {
@@ -2337,6 +2340,7 @@ export const useAppStore = create<AppState>()(
         set((state) => ({ deliveries: [...prepared, ...state.deliveries] }));
         try {
           const realRouteIds=[...new Set(prepared.filter(d=>isDeliveryFulfillment(d)&&d.route_id&&!isSyntheticOperationalRoute(d.route_id)).map(d=>d.route_id))];
+          const observedRoutes=new Map(get().routes.map(r=>[r.id,r]));
           if (realRouteIds.length || prepared.some((delivery) => Boolean(deliveryImportDocumentId(delivery) || delivery.customer_id || delivery.operational_shift_opened_at || delivery.drinks_catalog_links?.length))) {
             // Nenhum slot pode ser sobrescrito. A verificacao e o commit sao atomicos no Firestore.
             // A transacao le todos os docs ANTES de criar qualquer um.
@@ -2356,11 +2360,14 @@ export const useAppStore = create<AppState>()(
               });
               const remoteRoutes=await Promise.all(realRouteIds.map(id=>transaction.get(doc(db,'routes',id))));
               if(remoteRoutes.some(route=>!route.exists()||route.data()?.status!=='aberta'))throw Error('Uma rota do lote não está mais aberta. Atualize e revise os pedidos.');
+              const memberRoutes=remoteRoutes.map(snap=>({...snap.data(),id:snap.id}) as Route);
+              for(const route of memberRoutes)assertAssociationStartState(observedRoutes.get(route.id),route);
               if(batchShift&&prepared.some(d=>d.operational_shift_opened_at===batchShift.openedAt)){
                 const settings=await transaction.get(doc(db,'store','store_settings'));
                 assertSameOpenShift(batchShift,settings.data()||{},new Date(now));
               }
               if(!syncOwnerStillCurrent(batchActorUid,get().user?.uid))throw Error('A conta mudou. Reabra o lote.');
+              for(const route of memberRoutes)transaction.update(doc(db,'routes',route.id),sanitizeForFirebase(routeMembershipPatch(route,nextEntityRevision(route.updated_at??null))));
               prepared.forEach((item, index) => transaction.set(refs[index], sanitizeForFirebase(item)));
             }));
           } else {
@@ -2434,6 +2441,7 @@ export const useAppStore = create<AppState>()(
             }
             if (!deliverySnap.exists()) throw new Error('Pedido não encontrado no Firestore. Sincronize a Caixa.');
             const remoteDelivery = { ...deliverySnap.data(), id: deliverySnap.id } as Delivery;
+            if(target.expectedUpdatedAt!==undefined)assertEntityRevision(remoteDelivery,target.expectedUpdatedAt);
             let route: Route;
             if ('newRoute' in target) {
               if (routeSnap.exists()) throw new Error('Identificador de rota já utilizado. Tente novamente.');
@@ -2471,6 +2479,7 @@ export const useAppStore = create<AppState>()(
               if (typeof draft.phone === 'string') patch.phone = draft.phone.trim();
               if (typeof draft.observation === 'string') patch.observation = draft.observation.trim();
               if (draft.payment_method !== undefined) {
+                if(remoteDelivery.site_payment_confirmed_at&&draft.payment_method!==remoteDelivery.payment_method)throw Error('Pagamento confirmado no Site. Confira a conciliação antes de alterar.');
                 if (!['dinheiro','pix','cartao','cartao_credito','cartao_debito'].includes(draft.payment_method)) throw new Error('Pagamento operacional inválido.');
                 patch.payment_method = draft.payment_method;
                 patch.payment_state = paymentStateForInput(draft.payment_method, Boolean(remoteDelivery.is_paid));
@@ -2480,6 +2489,7 @@ export const useAppStore = create<AppState>()(
             if (target.expectedPlannedRouteId !== undefined) Object.assign(patch, { planned_route_id: null, planned_route_at: null });
             transaction.update(deliveryRef, { route_id: routeId, ...patch, updated_at: nowIso });
             if ('newRoute' in target) transaction.set(routeRef, sanitizeForFirebase(route));
+            else transaction.update(routeRef,sanitizeForFirebase(routeMembershipPatch(route,nextEntityRevision(route.updated_at??null))));
             return { remoteDelivery, route, operational: patch };
           });
           set(state => ({
@@ -2543,6 +2553,7 @@ export const useAppStore = create<AppState>()(
               const remoteTo = toSnap?.exists() ? { ...toSnap.data(), id: destinationId } as Route : null;
               if (!remoteFrom) throw new Error('A rota de origem foi removida. Sincronize.');
               if (destinationId && !remoteTo) throw new Error('Rota de destino removida. Sincronize.');
+              assertAssociationStartState(from,remoteFrom);if(remoteTo)assertAssociationStartState(to,remoteTo);
               const remotes = snapshots.map(s => s.exists() ? { ...s.data(), id: s.id } as Delivery : null);
               if (remotes.some(d => !d)) throw new Error('Um pedido desapareceu do servidor. Sincronize.');
               assertRouteStopTransfer({
@@ -2577,15 +2588,10 @@ export const useAppStore = create<AppState>()(
                 transaction.update(refs[index], sanitizeForFirebase(patch));
                 savedById.set(remote.id, { ...remote, ...patch } as Delivery);
               }
-              // Se rota conferida mudou, exigir nova conferência antes do despacho.
+              // Every membership change contends on the route, even before readiness exists.
               for (const [ref, route] of ([[fromRef, remoteFrom],[toRef, remoteTo]] as const)) {
-                if (!ref || !route || route.started_at || route.departure_time || !route.departure_ready_at) continue;
-                transaction.update(ref, sanitizeForFirebase({
-                  departure_ready_at: null, departure_ready_signature: null,
-                  departure_ready_revoked_at: nowIso,
-                  departure_ready_revision: (route.departure_ready_revision || 0) + 1,
-                  updated_at: nowIso,
-                }));
+                if (!ref || !route) continue;
+                transaction.update(ref,sanitizeForFirebase(routeMembershipPatch(route,nextEntityRevision(route.updated_at??null))));
               }
               return savedById;
             }));
@@ -2884,6 +2890,11 @@ export const useAppStore = create<AppState>()(
               if(pixSnap?.exists())throw Error('Confirmação Pix já registrada. Sincronize antes de salvar.');
               const remoteDelivery = currentSnap.exists() ? { ...currentSnap.data(), id: currentSnap.id } as Delivery : null;
               const remoteRoute = routeSnap?.exists() ? { ...routeSnap.data(), id: nextRouteId } as Route : null;
+              const previousRef=routeChanged&&previousRouteId&&!isSyntheticOperationalRoute(previousRouteId)?doc(db,'routes',previousRouteId):null;
+              const previousSnap=previousRef?await transaction.get(previousRef):null;
+              const previousRemote=previousSnap?.exists()?{...previousSnap.data(),id:previousSnap.id} as Route:null;
+              if(routeChanged&&remoteRoute)assertAssociationStartState(state.routes.find(r=>r.id===nextRouteId),remoteRoute);
+              if(previousRemote)assertAssociationStartState(state.routes.find(r=>r.id===previousRouteId),previousRemote);
               delete conflictSnapshot.delivery;
               try { assertRemoteDeliveryTransition(deliveryToUpdate, remoteDelivery, dataWithTimestamp, remoteRoute, needsRoute); if(remoteDelivery)assertEntityRevision(remoteDelivery,expectedUpdatedAt); }
               catch (error) {
@@ -2895,6 +2906,8 @@ export const useAppStore = create<AppState>()(
               if(dataWithTimestamp.drinks_catalog_links!==undefined&&remoteDelivery)await assertBeverageCatalogLinks([{raw:nextDelivery.drinks||'',links:dataWithTimestamp.drinks_catalog_links,previous:remoteDelivery.drinks_catalog_links}],async id=>{
                 const snap=await transaction.get(doc(db,'stock_products',id));return snap.exists()?{...snap.data(),id:snap.id} as StockProduct:undefined;
               });
+              if(routeChanged&&remoteRoute)transaction.update(doc(db,'routes',remoteRoute.id),sanitizeForFirebase(routeMembershipPatch(remoteRoute,nextEntityRevision(remoteRoute.updated_at??null))));
+              if(previousRef&&previousRemote)transaction.update(previousRef,sanitizeForFirebase(routeMembershipPatch(previousRemote,nextEntityRevision(previousRemote.updated_at??null))));
               transaction.update(deliveryRef, safeData);
               if(pixRef&&pixRecord)transaction.set(pixRef,pixRecord);
               const projectionCustomerActive = Boolean(contactSnap?.exists() && !contactSnap.data()?.merged_into && remoteDelivery?.customer_id === customer?.id);

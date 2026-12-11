@@ -100,6 +100,7 @@ export default function MaisPage() {
         <Destination tone="violet" icon={Sparkles} title="Inteligência de clientes" description="Relacionamento, histórico e radar operacional" onClick={()=>router.push('/mais/inteligencia')}/>
       </div>
     </section>}
+    {isDiagnosticsAdmin&&<section aria-label="Dados e recuperação" className="space-y-2"><SectionHeading eyebrow="Dados" title="Dados e recuperação"/><div className="overflow-hidden rounded-[18px] border border-zinc-800 bg-zinc-900/35"><Destination first tone="sky" icon={RefreshCw} title="Recuperação de eventos e dados" description="Consultar eventos do Site, confirmação e diagnóstico" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/diagnostico',true))}/><Destination tone="violet" icon={ShieldCheck} title="Auditoria e integridade" description="Evidências e verificações operacionais" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/acompanhamento/auditoria',true))}/></div></section>}
     <section aria-label="Aplicativo e segurança" className="space-y-2">
       <SectionHeading eyebrow="Proteção" title="Aplicativo e segurança"/>
       <div className="overflow-hidden rounded-[18px] border border-zinc-800 bg-zinc-900/35">

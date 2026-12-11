@@ -176,6 +176,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
     keeta: { label: 'KEETA', icon: Bike, rail: 'bg-violet-400', shell: 'border-violet-400/30 bg-violet-400/10 text-violet-300', badge: 'border-violet-400/30 bg-violet-400/[.10] text-violet-200' },
     site: { label: 'SITE', icon: Globe2, rail: 'bg-sky-400', shell: 'border-sky-400/30 bg-sky-400/10 text-sky-300', badge: 'border-sky-400/30 bg-sky-400/[.10] text-sky-200' },
     store: { label: 'LOJA', icon: Store, rail: 'bg-emerald-400', shell: 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300', badge: 'border-emerald-400/30 bg-emerald-400/[.10] text-emerald-200' },
+    whatsapp: { label:'WHATSAPP',icon:Store,rail:'bg-green-500',shell:'border-green-500/30 bg-green-500/10 text-green-300',badge:'border-green-500/30 bg-green-500/10 text-green-200' },
     unknown: { label: 'SEM ORIGEM', icon: Layers3, rail: 'bg-zinc-500', shell: 'border-zinc-700 bg-zinc-800 text-zinc-300', badge: 'border-zinc-700 bg-zinc-800 text-zinc-300' },
     mixed: { label: 'MISTO', icon: Layers3, rail: 'bg-zinc-400', shell: 'border-zinc-700 bg-zinc-800 text-zinc-300', badge: 'border-zinc-700 bg-zinc-800 text-zinc-300' },
   } as const;
