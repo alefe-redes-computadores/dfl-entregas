@@ -71,7 +71,9 @@ const largeRoutes=Array.from({length:260},(_,i)=>route('r'+i));
 const largeDeliveries=Array.from({length:13000},(_,i)=>make('d'+i,'r'+(i%260),{completed:i%6!==0,source_system:i%17===0?'dfl_site':'ifood',site_order_status:i%17===0?'cancelado':'confirmado'}));
 const large=ready({motoboys:[m],routes:largeRoutes,deliveries:largeDeliveries,expenses:[],dateKey:'2026-10-21'});
 same(large.length,0,'unfinished valid orders prevent settlement across large history');
+const settlementAuthority=load('lib/motoboy-settlement-authority.ts',{});
 const ledger=load('lib/motoboy-ledger.ts',{
+ '@/lib/motoboy-settlement-authority':settlementAuthority,
  '@/lib/route-closure-eligibility':{activeRouteDeliveries:active},
  '@/lib/motoboy-analytics':{getMotoboyRoutes:(motoboy,routes)=>routes.filter(r=>belongs(r,motoboy)),operationalDateKey:()=> '2026-10-21',routeOperationalDate:r=>r.created_at||'2026-10-21T12:00:00-03:00'},
 }).buildMotoboyLedger;
@@ -82,4 +84,9 @@ same(ledgerData.linkedDeliveries.length,1800,'ledger retains cancelled records f
 same(ledgerData.completedDeliveries.length,ledgerDeliveries.filter(d=>!canceled(d)).length,'ledger completed deliveries exclude commercial cancellations');
 same(ledgerData.days[0].deliveries.length,1800,'ledger historical day preserves all records');
 const ledgerSrc=fs.readFileSync('lib/motoboy-ledger.ts','utf8');check(ledgerSrc.includes('routesById.get(delivery.route_id)'),'ledger uses id index');
+const receipt={id:'receipt-competence',motoboy_id:m.id,source_kind:'motoboy_settlement',source_id:'motoboy:m1:2026-10-20',operational_date:'2026-10-20',occurred_at:'2026-10-21T12:00:00Z',amount:100};
+const historic=ledger({motoboy:m,routes:[],deliveries:[],expenses:[receipt]});
+same(historic.days.length,1,'receipt appears once');
+same(historic.days[0].key,'2026-10-20','receipt retains original operational competence');
+same(historic.days[0].settlement.id,receipt.id,'receipt identity preserved');
 console.log(`R60 SETTLEMENT BEHAVIOR: ${checks} comparisons OK`);
