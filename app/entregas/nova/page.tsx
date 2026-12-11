@@ -591,7 +591,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
   };
   const applyCustomerSelection = (c:Customer, chosenPhone?:CustomerPhone, chosenAddress?:CustomerAddress, typedQuery?:string) => {
     // Escolha no autocomplete nao autoriza sobrescrever rua, telefone ou nome copiados do iFood.
-    if (origin === 'ifood' && (
+    if (origin === 'ifood' && fulfillmentMode==='delivery' && (
       normalizeCustomerName(c.name) !== normalizeCustomerName(activeCustomerName) ||
       !sameCustomerIdentityAddress(chosenAddress?.address || c.address, activeAddress)
     )) {
@@ -610,7 +610,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
     if (address) setActiveAddress(address);
     const phone=chosenPhone?.number||c.phone;
     if (phone) setActivePhone(formatPhoneInput(phone));
-    if (c.observation) setActiveObservation(c.observation);
+    if (c.observation&&!activeObservation.trim()) setActiveObservation(c.observation);
     // A escolha de outro destino nunca herda coordenadas do endereco padrao.
     const mapsLink=chosenAddress ? (chosenAddress.maps_link || '') : (c.maps_link || '');
     setActiveMapsLink(mapsLink || '');
@@ -1275,8 +1275,9 @@ const [routeId, setRouteId] = useState(requestedRouteId);
             }}
             onSelect={handleCustomerSelect}
             customers={customers}
+            deliveries={deliveries}
             addressContext={activeAddress}
-            strictMatch={origin === 'ifood'}
+            strictMatch={origin === 'ifood' && fulfillmentMode==='delivery'}
           />
           {selectedCustomerLabel && !activeExtra && (
             <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-500/25 bg-amber-500/[.06] px-3 py-2">
@@ -1567,7 +1568,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
           {isSaving ? 'Salvando...' : extraIfoodOrders.length ? `Salvar ${extraIfoodOrders.length + 1} pedidos` : noticeSelected ? 'Salvar e autorizar avisos' : 'Salvar entrega'}
         </button>
       </form>
-      {pendingContactCustomer&&<CustomerDestinationSheet customer={pendingContactCustomer} addressRequired={fulfillmentMode!=='pickup'} onUseTemporary={origin==='loja'?(chosenPhone,destination)=>{
+      {pendingContactCustomer&&<CustomerDestinationSheet customer={pendingContactCustomer} addressRequired={fulfillmentMode==='delivery'} onUseTemporary={origin==='loja'?(chosenPhone,destination)=>{
         const selected=pendingContactCustomer;
         if(!selected)return;
         applyCustomerSelection(selected,chosenPhone,{id:'temporary-delivery',address:destination,maps_link:''});

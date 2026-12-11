@@ -521,7 +521,8 @@ const [routeId, setRouteId] = useState('');
     applyCustomerSelection(c);
   };
   const applyCustomerSelection = (c:Customer,chosenPhone?:CustomerPhone,chosenAddress?:CustomerAddress) => {
-    if (origin === 'ifood' && (
+    if(currentDelivery?.customer_id&&currentDelivery.customer_id!==c.id){toast.warning('O pedido já possui cliente vinculado. Corrija a identidade pelo fluxo dedicado.');return false;}
+    if (origin === 'ifood' && fulfillmentMode==='delivery' && (
       normalizeCustomerName(c.name) !== normalizeCustomerName(customerName) ||
       !sameCustomerIdentityAddress(chosenAddress?.address || c.address, streetAddress)
     )) {
@@ -529,11 +530,12 @@ const [routeId, setRouteId] = useState('');
       return false;
     }
     setCustomerName(c.name);
+    if(!currentDelivery?.customer_id)setTemporaryCustomerId(c.id);
     const address=chosenAddress?.address||c.address;
     if (address) setStreetAddress(address);
     const phone=chosenPhone?.number||c.phone;
     if (phone) setPhone(formatPhoneInput(phone));
-    if (c.observation) setObservation(c.observation);
+    if (c.observation&&!observation.trim()) setObservation(c.observation);
     // A escolha de outro destino nunca herda coordenadas do endereco padrao.
     const mapsLink=chosenAddress ? (chosenAddress.maps_link || '') : (c.maps_link || '');
     setMapsLink(mapsLink);
@@ -1282,7 +1284,7 @@ const [routeId, setRouteId] = useState('');
         {/* CLIENTE E WHATSAPP */}
         <section className="flex flex-col gap-3 rounded-[24px] border border-zinc-800 bg-zinc-900/35 p-4">
           <div><p className="text-[10px] font-black uppercase tracking-[0.16em] text-violet-400">{String(3 + Number(fulfillmentMode === 'delivery') + Number(origin !== 'loja')).padStart(2, '0')} · Cliente</p><p className="mt-1 text-sm font-black text-zinc-200">Contato e identificação</p></div>
-          <CustomerAutocomplete value={customerName} onChange={setCustomerName} onSelect={handleCustomerSelect} customers={customers} addressContext={streetAddress} strictMatch={origin === 'ifood'} />
+          <CustomerAutocomplete value={customerName} onChange={setCustomerName} onSelect={handleCustomerSelect} customers={customers} deliveries={deliveries} addressContext={streetAddress} linkedCustomerId={currentDelivery?.customer_id||undefined} strictMatch={origin === 'ifood'&&fulfillmentMode==='delivery'} />
 
           <div className="flex flex-col gap-2" data-dfl-whatsapp-compact="true">
             <div className="flex items-center gap-2">
@@ -1631,7 +1633,7 @@ const [routeId, setRouteId] = useState('');
           </section>
         </div>
       )}
-      {pendingContactCustomer&&<CustomerDestinationSheet customer={pendingContactCustomer} addressRequired={fulfillmentMode!=='pickup'} onUseTemporary={origin==='loja'?(chosenPhone,destination)=>{
+      {pendingContactCustomer&&<CustomerDestinationSheet customer={pendingContactCustomer} addressRequired={fulfillmentMode==='delivery'} onUseTemporary={origin==='loja'?(chosenPhone,destination)=>{
         const selected=pendingContactCustomer;
         if(!selected)return;
         applyCustomerSelection(selected,chosenPhone,{id:'temporary-delivery',address:destination,maps_link:''});
@@ -1639,7 +1641,7 @@ const [routeId, setRouteId] = useState('');
         setTemporaryCustomerId(selected.id);
         setPendingContactCustomer(null);
         toast.info('Destino temporário selecionado, sem alterar o cadastro.');
-      }:undefined} onClose={()=>setPendingContactCustomer(null)} onConfirm={(phone,address)=>{if(!applyCustomerSelection(pendingContactCustomer,phone,address))return;setTemporaryCustomerId(null);setPendingContactCustomer(null);}} onAddAddress={origin==='ifood'?undefined:async(address,makePrimary)=>{
+      }:undefined} onClose={()=>setPendingContactCustomer(null)} onConfirm={(phone,address)=>{if(!applyCustomerSelection(pendingContactCustomer,phone,address))return;if(currentDelivery?.customer_id)setTemporaryCustomerId(null);setPendingContactCustomer(null);}} onAddAddress={origin==='ifood'?undefined:async(address,makePrimary)=>{
         const customer=pendingContactCustomer;
         if(!customer)return undefined;
         const existing=customerAddresses(customer);
