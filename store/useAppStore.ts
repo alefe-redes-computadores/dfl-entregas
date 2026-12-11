@@ -2350,6 +2350,7 @@ export const useAppStore = create<AppState>()(
           } as Delivery;
         });
         set((state) => ({ deliveries: [...prepared, ...state.deliveries] }));
+        const batchReceipt = beginOperationalWrite('delivery', batchActorUid);
         try {
           const realRouteIds=[...new Set(prepared.filter(d=>isDeliveryFulfillment(d)&&d.route_id&&!isSyntheticOperationalRoute(d.route_id)).map(d=>d.route_id))];
           const observedRoutes=new Map(get().routes.map(r=>[r.id,r]));
@@ -2394,6 +2395,7 @@ export const useAppStore = create<AppState>()(
               return batch.commit();
             });
           }
+          finishOperationalWrite(batchActorUid, batchReceipt, 'confirmed');
           recordActionLatency('delivery_write', Date.now() - r227BatchStartedAt, 'confirmed', prepared.length);
           const touchedRoutes = syncOwnerStillCurrent(batchActorUid,get().user?.uid)?Array.from(new Set(prepared.map((delivery) => delivery.route_id).filter(Boolean))):[];
           for (const touchedRouteId of touchedRoutes) {
@@ -2412,6 +2414,7 @@ export const useAppStore = create<AppState>()(
             }
           }
         } catch (error) {
+          finishOperationalWrite(batchActorUid, batchReceipt, 'failed');
           recordActionLatency('delivery_write', Date.now() - r227BatchStartedAt, 'failed', prepared.length);
           if(syncOwnerStillCurrent(batchActorUid,get().user?.uid))set((state) => ({ deliveries: rollbackAddedEntities(state.deliveries, prepared), syncError: true }));
           console.error('Erro ao adicionar pedidos em lote:', error);
