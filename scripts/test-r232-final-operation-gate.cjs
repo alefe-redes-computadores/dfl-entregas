@@ -60,7 +60,7 @@ for(const draft of [{orderId:'1234',ifoodId:'987654321'},{orderId:'4321',ifoodId
   const canonical=identity({origin:'ifood',order_id:draft.orderId||undefined,ifood_id:draft.ifoodId||undefined,created_at:now});
   ok(result.id===(canonical??'dfl-test-fallback')&&result.fallbackCalls===(canonical?0:1),'multipedido usa documento canônico ou fallback forte');
 }
-ok(/await\s+addDelivery\(\{\s*id\s*:\s*manualDeliveryId\s*,/.test(page)&&page.includes('kickManualCreated(manualDeliveryId)')&&page.includes("kickManualPickup(manualDeliveryId, 'created')"),'gravação individual e mensagens usam o mesmo ID');
+ok(/const deliveryToCreate:Delivery=\{\s*id\s*:\s*manualDeliveryId\s*,/.test(page)&&page.includes('await addDelivery(deliveryToCreate)')&&page.includes('kickManualCreated(manualDeliveryId)')&&page.includes("kickManualPickup(manualDeliveryId, 'created')"),'gravação individual e mensagens usam o mesmo ID');
 ok(page.includes('await addDeliveries(deliveriesToCreate)')&&page.includes('kickManualCreated(deliveriesToCreate[0].id)')&&page.includes("kickManualPickup(deliveriesToCreate[0].id,'created')"),'lote e mensageria compartilham o ID canônico da linha');
 ok(!page.includes('id:Date.now().toString()') && !page.includes('id:index===0?Date.now().toString()'),'caminhos antigos de ID temporal excluídos');
 const store=read('store/useAppStore.ts');
