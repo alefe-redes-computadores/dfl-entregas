@@ -602,6 +602,9 @@ try{
   assert.equal(await origins.locator('[data-origin-choice="store"]').getAttribute('aria-pressed'),'false');
   await origins.locator('[data-origin-choice="store"]').click();
   assert.equal(await origins.locator('[data-origin-choice="store"]').getAttribute('aria-pressed'),'true');
+  // Keep marketplace-specific fulfillment scenarios on a marketplace order.
+  await origins.locator('[data-origin-choice="ifood"]').click();
+  assert.equal(await origins.locator('[data-origin-choice="ifood"]').getAttribute('aria-pressed'),'true');
   const sizes=await origins.locator('[data-origin-size="selection"]').evaluateAll(nodes=>nodes.map(n=>({width:n.getBoundingClientRect().width,height:n.getBoundingClientRect().height,top:n.getBoundingClientRect().top,font:parseFloat(getComputedStyle(n).fontSize)})));
   assert(sizes.every(s=>s.width===48&&s.height===48&&s.top===sizes[0].top&&s.font>=15),'same row, equal boxes and readable wordmarks');
   assert.equal(await page.getByRole('button',{name:'Abrir perfil'}).count(),0);
