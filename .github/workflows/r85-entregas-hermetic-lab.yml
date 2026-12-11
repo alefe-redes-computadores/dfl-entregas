@@ -180,7 +180,30 @@ jobs:
           node scripts/verify-p360-android-generated.mjs
           node scripts/patch-android-receipt-ocr.mjs
           cd android
-          ./gradlew :app:compileDebugJavaWithJavac --no-daemon
+          ./gradlew :app:compileDebugJavaWithJavac :app:assembleDebug --no-daemon
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          test -n "$SDK"
+          APKSIGNER="$(find "$SDK/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          AAPT="$(find "$SDK/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -x "$APKSIGNER" && test -x "$AAPT"
+          "$APKSIGNER" verify "$APK"
+          python3 - "$APK" "$AAPT" <<'PY'
+          import hashlib,json,pathlib,subprocess,sys,zipfile
+          apk=pathlib.Path(sys.argv[1])
+          identity=subprocess.check_output([sys.argv[2],'dump','badging',str(apk)],text=True).splitlines()[0]
+          with zipfile.ZipFile(apk) as z:
+              assert z.testzip() is None
+          report={'kind':'isolated-debug-not-for-distribution','commit':subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(),'bytes':apk.stat().st_size,'sha256':hashlib.sha256(apk.read_bytes()).hexdigest(),'manifest':identity,'debugSignatureVerified':True}
+          pathlib.Path('../performance-360-evidence/android-debug.json').write_text(json.dumps(report,indent=2)+'\n')
+          print('GUARDIAN_IV_ANDROID_DEBUG '+json.dumps(report))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: guardian-iv-android-debug-metadata
+          path: performance-360-evidence/android-debug.json
+          retention-days: 7
       - name: Compilar Web com APIs restauradas (sem publicação)
         env:
           DFL_STATIC_EXPORT: '0'

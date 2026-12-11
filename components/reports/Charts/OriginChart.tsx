@@ -37,7 +37,15 @@ export function OriginChart({ data }: OriginChartProps) {
       <button type="button" aria-expanded={directOpen} onClick={()=>setDirectOpen(v=>!v)} className="flex min-h-10 w-full items-center gap-2 text-left text-xs font-black text-emerald-200"><Store size={18} className="shrink-0"/><span className="min-w-0 flex-1">Vendas diretas DFL</span><span className="shrink-0 tabular-nums">{directCount} · {directPct}%</span><ChevronDown size={15} className={directOpen?'rotate-180':''}/></button>
       <div className="h-2 overflow-hidden rounded-full bg-zinc-800" role="progressbar" aria-label="Participação vendas diretas DFL" aria-valuenow={directPct} aria-valuemin={0} aria-valuemax={100}><div className="h-full rounded-full bg-emerald-500" style={{width:Math.min(100,Math.max(0,directPct))+'%'}}/></div>
       {showValues&&<p className="mt-1 text-right text-[11px] font-bold text-emerald-200">{currency(directTotal)} · Ticket médio {currency(directCount?directTotal/directCount:0)}</p>}
-      {directOpen&&<div className="mt-2 divide-y divide-zinc-800/60">{direct.map(row=>{const style=channels[row.origin as keyof typeof channels];return <div key={row.origin} className="flex min-h-10 items-center gap-2 text-xs"><span className={'flex-1 font-bold '+style.text}>{style.name}</span>{showValues&&<span className="text-[10px] text-zinc-400">{currency(row.total)}</span>}<span className="font-black tabular-nums">{row.count}</span></div>})}</div>}
+      {directOpen&&<div className="mt-2 divide-y divide-zinc-800/60">{direct.map(row=>{
+        const style=channels[row.origin as keyof typeof channels];
+        const pct=totalOrders?Math.round(Math.max(0,row.count)/totalOrders*100):0;
+        return <div key={row.origin} data-direct-report-channel={row.origin} className="min-w-0 py-2">
+          <div className="flex min-w-0 items-center gap-2 text-xs"><span className={'min-w-0 flex-1 font-bold '+style.text}>{style.name}</span><span className="shrink-0 font-black tabular-nums text-zinc-200">{row.count} · {pct}%</span></div>
+          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-zinc-800" role="progressbar" aria-label={'Participação '+style.name} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><div className={'h-full rounded-full '+style.color} style={{width:Math.min(100,Math.max(0,pct))+'%'}}/></div>
+          {showValues&&<p className="mt-1 break-words text-right text-[10px] font-bold text-zinc-300">{currency(Math.max(0,row.total))} <span className="font-medium text-zinc-500">· Ticket médio {currency(row.count?Math.max(0,row.total)/row.count:0)}</span></p>}
+        </div>;
+      })}</div>}
     </div>}
     {others.map(row=>{
       const style=channels[row.origin as keyof typeof channels] || {name:'Canal',color:'bg-zinc-500',text:'text-zinc-300'};

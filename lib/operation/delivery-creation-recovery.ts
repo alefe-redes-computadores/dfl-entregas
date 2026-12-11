@@ -3,12 +3,14 @@ import { deliveryImportDocumentId } from './delivery-import-identity';
 import {finishLinkedDeliveryFormDraft,validDeliveryFormDraftLink,type DeliveryFormDraftLink} from './delivery-form-draft';
 
 type LocalStorage = Pick<Storage,'length'|'key'|'getItem'|'setItem'|'removeItem'>;
+export type DeliveryInboxLink={dayKey:string;id:string;createdAt:string;source:'ifood'|'food99'|'keeta'|'whatsapp'|'loja'|'texto'};
 export type DeliveryCreationAttempt = {
   version: 1;
   day: string;
   shiftOpenedAt: string | null;
   orders: Delivery[];
   writer?:'single'|'batch';
+  inbox?:DeliveryInboxLink|null;
   formDraft?:DeliveryFormDraftLink|null;
 };
 export type StoredDeliveryAttempt = { owner:string; key:string; raw:string; attempt:DeliveryCreationAttempt };
@@ -39,11 +41,17 @@ function validateOrder(value:unknown):value is Delivery{
  const allowed=new Set(['id','route_id','fulfillment_mode','logistics_provider','stop_group_id','origin','manual_commercial_channel','order_id','ifood_id','confirmation_code','customer_id','customer_name','exclude_from_reports','exclude_customer_metrics','developer_test','owner_order_context','value','customer_charge','ifood_subsidy','is_paid','is_urgent','payment_method','payment_splits','payment_state','change_for','address_string','maps_link','phone','notify_whatsapp','manual_order_items','manual_contact_revision','manual_messaging_opt_in_v1','observation','drinks','drinks_catalog_links','createdAt','created_at','updated_at']);
  return Object.keys(d).every(k=>allowed.has(k));
 }
+function validInboxLink(value:unknown):value is DeliveryInboxLink{
+ if(!value||typeof value!=='object')return false;
+ const v=value as DeliveryInboxLink;
+ return /^\d{4}-\d{2}-\d{2}$/.test(v.dayKey)&&typeof v.id==='string'&&v.id.startsWith('inbox-')&&v.id.length<=180&&isDate(v.createdAt)&&['ifood','food99','keeta','whatsapp','loja','texto'].includes(v.source);
+}
 function parse(raw:string):DeliveryCreationAttempt{
  let a:DeliveryCreationAttempt;
  try{a=JSON.parse(raw);}catch{throw Error('Tentativa de pedido ilegível. Preserve os dados deste aparelho.');}
  if(!a||a.version!==1||! /^\d{4}-\d{2}-\d{2}$/.test(a.day)||!(a.shiftOpenedAt===null||isDate(a.shiftOpenedAt))||
     !(a.formDraft===undefined||a.formDraft===null||validDeliveryFormDraftLink(a.formDraft))||
+    !(a.inbox===undefined||a.inbox===null||validInboxLink(a.inbox))||
     !Array.isArray(a.orders)||a.orders.length<1||a.orders.length>250||!a.orders.every(validateOrder)||
     !(a.writer===undefined||a.writer==='batch'||(a.writer==='single'&&a.orders.length===1))||
     new Set(a.orders.map(d=>d.id)).size!==a.orders.length||

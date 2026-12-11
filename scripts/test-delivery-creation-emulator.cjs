@@ -15,6 +15,7 @@ function load(file){
  const source=fs.readFileSync(file,'utf8');
  const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  new Function('require','module','exports',js)(id=>{
+  if(id==='firebase/firestore')return firestore;
   if(!id.startsWith('@/')&&!id.startsWith('.'))throw Error('unexpected dependency '+id);
   const next=id.startsWith('@/')?path.resolve(id.slice(2)):path.resolve(path.dirname(file),id);
   return load(next+'.ts');

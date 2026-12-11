@@ -23,8 +23,8 @@ const checks = [
     'app/entregas/nova/page.tsx',
     [
       'inboxDraftId',
-      'markInboxDraft',
-      "'launched'",
+      'originalInboxLink.current',
+      'recovery.confirm(pendingAttempt)',
     ],
   ],
   [

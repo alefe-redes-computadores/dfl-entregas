@@ -7,7 +7,8 @@ import {useAppStore} from '@/store/useAppStore';
 import {dateKey} from '@/lib/operational-time';
 import {currentOpenShift} from '@/lib/operation/shift-context';
 import {toast} from '@/lib/operational-toast';
-import {assertDeliveryAttemptCurrent,classifyDeliveryAttempt,deliveryAttemptWriter,finishDeliveryAttempt,listDeliveryAttempts,reserveDeliveryAttempt,sameDeliveryAttemptContext,type StoredDeliveryAttempt} from '@/lib/operation/delivery-creation-recovery';
+import {assertDeliveryAttemptCurrent,classifyDeliveryAttempt,deliveryAttemptWriter,finishDeliveryAttempt,listDeliveryAttempts,reserveDeliveryAttempt,sameDeliveryAttemptContext,type StoredDeliveryAttempt,type DeliveryInboxLink} from '@/lib/operation/delivery-creation-recovery';
+import {finishLinkedInboxDraft} from '@/lib/delivery-inbox';
 import type {Delivery} from '@/types';
 import type {DeliveryFormDraftLink} from '@/lib/operation/delivery-form-draft';
 
@@ -42,16 +43,20 @@ export function useDeliveryCreationRecovery(owner:string|undefined,onRecovered:(
   if(!owner||!sameAccount())throw Error('A conta mudou. Reabra o cadastro.');
   if(completedRef.current||lock.current||listDeliveryAttempts(localStorage,owner).length)throw Error('Confira a tentativa anterior antes de salvar outro pedido.');
  }
- function reserve(orders:Delivery[],formDraft:DeliveryFormDraftLink|null):StoredDeliveryAttempt{
+ function reserve(orders:Delivery[],formDraft:DeliveryFormDraftLink|null,inbox:DeliveryInboxLink|null):StoredDeliveryAttempt{
   assertAvailable();
-  const attempt={version:1 as const,...context(),orders,formDraft};
+  const attempt={version:1 as const,...context(),orders,formDraft,inbox};
   const entry=reserveDeliveryAttempt(localStorage,owner!,{...attempt,writer:deliveryAttemptWriter(attempt)});
   refresh();return entry;
  }
  function confirm(entry:StoredDeliveryAttempt){
   // A falha local posterior ao ACK nunca converte o pedido salvo em erro.
   if(!sameAccount())return;
-  try{finishDeliveryAttempt(localStorage,entry);}
+  try{
+   assertDeliveryAttemptCurrent(localStorage,entry);
+   if(entry.attempt.inbox)finishLinkedInboxDraft(localStorage,entry.attempt.inbox,entry.attempt.orders.map(d=>d.id));
+   finishDeliveryAttempt(localStorage,entry);
+  }
   catch{toast.warning('Pedido confirmado; a tentativa local ainda precisa de conferência.');}
   if(mounted.current&&sameAccount())refresh();
  }
