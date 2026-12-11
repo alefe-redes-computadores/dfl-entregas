@@ -3,7 +3,7 @@
 import {OperationEmptyState} from '@/components/operation/OperationEmptyState';
 import {useFilterDraft} from '@/hooks/useFilterDraft';
 import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
-import {operationalBackTarget} from '@/lib/native/navigation';
+import {operationalBackTarget,withCurrentOperationalReturnTo} from '@/lib/native/navigation';
 import {CreateAction} from '@/components/layout/CreateAction';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { StockOpeningReview } from '@/components/stock/StockOpeningReview';
@@ -103,7 +103,7 @@ export default function StockPage() {
       writeStockUiStorage('session','dfl-stock-scroll',String(window.scrollY));
     };
   },[]);
-  const rememberAndPush=(href:string,productId?:string)=>{writeStockUiStorage('session','dfl-stock-scroll',String(window.scrollY));if(productId)writeStockUiStorage('session','dfl-stock-anchor',productId);router.push(href)};
+  const rememberAndPush=(href:string,productId?:string)=>{writeStockUiStorage('session','dfl-stock-scroll',String(window.scrollY));if(productId)writeStockUiStorage('session','dfl-stock-anchor',productId);router.push(withCurrentOperationalReturnTo(href,true))};
   const leaveStock=()=>{removeStockUiStorage('session','dfl-stock-scroll');removeStockUiStorage('session','dfl-stock-anchor');removeStockUiStorage('session','dfl-stock-query');router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/loja')};
   const active=useMemo(()=>products.filter(p=>p.active),[products]);
   const commercialHealth=useMemo(()=>commercialCoverage(active),[active]);

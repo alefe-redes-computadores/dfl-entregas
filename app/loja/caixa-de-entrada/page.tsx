@@ -28,6 +28,7 @@ import {
   BrainCircuit,
 } from "lucide-react";
 import { toast } from '@/lib/operational-toast';
+import {withCurrentOperationalReturnTo,operationalBackTarget} from '@/lib/native/navigation';
 import { Capacitor } from "@capacitor/core";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
 
@@ -276,13 +277,7 @@ export default function DeliveryInboxPage() {
     }
 
     router.push(
-      `/entregas/nova?inboxDraft=${encodeURIComponent(
-        draft.id,
-      )}&inboxDay=${encodeURIComponent(
-        today,
-      )}&returnTo=${encodeURIComponent(
-        "/loja/caixa-de-entrada",
-      )}`,
+      withCurrentOperationalReturnTo(`/entregas/nova?inboxDraft=${encodeURIComponent(draft.id)}&inboxDay=${encodeURIComponent(today)}`,true),
     );
   };
 
@@ -331,7 +326,7 @@ export default function DeliveryInboxPage() {
       <header className="sticky top-0 z-30 border-b border-zinc-900 bg-zinc-950/92 px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))] backdrop-blur-xl">
         <div className="mx-auto flex max-w-2xl items-center gap-3">
           <button
-            onClick={() => router.replace("/loja")}
+            onClick={() => router.replace(operationalBackTarget(window.location.pathname,window.location.search)||"/loja")}
             className="grid h-10 w-10 place-items-center rounded-xl border border-zinc-800 bg-zinc-900 text-zinc-400 active:scale-95"
           >
             <ArrowLeft size={18} />

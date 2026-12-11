@@ -45,7 +45,7 @@ import type { FulfillmentMode } from '@/types';
 import { operationalRouteIndex, orderOperationalDate, orderMatchesDriver, contextualCommercialOrigin, CONTEXT_ORIGINS, CONTEXT_ORIGIN_LABEL, type ContextOrigin } from '@/lib/operation/contextual-orders';
 import { PremiumDateField } from '@/components/ui/PremiumTemporalFields';
 import { deliveryBelongsToCustomer, getCustomerStats } from '@/lib/customer-analytics';
-import { operationalBackTarget, withOperationalReturnTo } from '@/lib/native/navigation';
+import { operationalBackTarget, withOperationalReturnTo, rememberOperationalDeparture, consumeOperationalSearch } from '@/lib/native/navigation';
 import { OPERATION_BATCH, OPERATION_FIRST_BATCH, nextProgressiveCount, progressiveCount } from '@/lib/operation/progressiveWindow';
 
 type StatusFilter = 'todas' | 'validas' | 'pendentes' | 'concluidas' | 'incompletas' | 'canceladas';
@@ -136,6 +136,7 @@ export default function DeliveriesPage() {
   const [calendarMonth, setCalendarMonth] = useState(() => operationalDateFromKey(initialDateKey));
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [query, setQuery] = useState(() => searchParams.get('q')?.slice(0, 110) || '');
+  useEffect(()=>{const restored=consumeOperationalSearch(window.location.pathname+window.location.search);if(restored!==null)setQuery(restored);},[]);
   const status=filterValue(STATUS_FILTERS,searchParams.get('status'));
   const paymentPending=searchParams.get('payment')==='pending';
   const origin=filterValue(ORIGIN_FILTERS,searchParams.get('origin'));
@@ -514,7 +515,8 @@ export default function DeliveriesPage() {
           return (
             <Link
               key={delivery.id}
-              href={withOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(delivery.id)}&date=${encodeURIComponent(selectedDate)}`, `/entregas?${new URLSearchParams({...Object.fromEntries(searchParams.entries()),q:query}).toString()}`)}
+              href={withOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(delivery.id)}&date=${encodeURIComponent(selectedDate)}`, `/entregas?${searchParams.toString()}`)}
+              onClick={()=>rememberOperationalDeparture(`/entregas/details?id=${encodeURIComponent(delivery.id)}&date=${encodeURIComponent(selectedDate)}`,query)}
               className={`w-full rounded-[18px] border px-3 py-2.5 text-left transition-colors hover:border-zinc-700 active:bg-zinc-800/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 ${
                 isCancelledSiteDelivery(delivery)
                   ? 'border-zinc-700/50 bg-zinc-900/25 opacity-70'

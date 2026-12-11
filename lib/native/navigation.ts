@@ -45,6 +45,23 @@ export function withOperationalReturnTo(href: string, origin: string): string {
   return url.pathname + url.search;
 }
 
+export function rememberOperationalDeparture(href:string,query?:string):void {
+ if(typeof window==='undefined')return;
+ const origin=window.location.pathname+window.location.search;
+ const destination=withOperationalReturnTo(href,origin);
+ const context=new URL(destination,'https://dfl.invalid').searchParams.get('returnTo');
+ if(!context)return;
+ try{
+  window.sessionStorage.setItem('dfl:r85:departure-scroll:'+context,String(Math.round(window.scrollY)));
+  if(query!==undefined)window.sessionStorage.setItem('dfl:context:search:'+context,query.slice(0,110));
+ }catch{/* optional storage */}
+}
+/** Search stays in the current device session, never in nested returnTo URLs. */
+export function consumeOperationalSearch(origin:string):string|null{
+ if(typeof window==='undefined')return null;
+ const safe=safeInternalPath(origin);if(!safe)return null;
+ try{const key='dfl:context:search:'+safe;const value=window.sessionStorage.getItem(key);window.sessionStorage.removeItem(key);return value;}catch{return null;}
+}
 export function withCurrentOperationalReturnTo(href: string, captureScroll=false): string {
   if(typeof window==='undefined')return href;
   const origin=window.location.pathname+window.location.search;
@@ -52,8 +69,7 @@ export function withCurrentOperationalReturnTo(href: string, captureScroll=false
   // Só o evento de navegação pode capturar a saída. Uma leitura/renderização
   // de href não sobrescreve a posição de retorno.
   if(captureScroll&&target!==href){
-    const key='dfl:r85:departure-scroll:'+window.location.pathname+(window.location.search?('?'+new URLSearchParams(window.location.search).toString()):'');
-    try{window.sessionStorage.setItem(key,String(Math.round(window.scrollY)));}catch{/* opcional */}
+    rememberOperationalDeparture(href);
   }
   return target;
 }
