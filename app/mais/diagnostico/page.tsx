@@ -322,7 +322,7 @@ export default function OperationalDiagnosticsPage() {
         <div className="flex items-center gap-2"><Activity size={16} className="text-cyan-400"/><h2 className="text-xs font-black text-zinc-100">Tempo de confirmação</h2></div>
         <p className="mt-1 text-[10px] leading-relaxed text-zinc-500">Últimas 60 medições neste aparelho. Nenhum nome, ID, valor ou endereço. Os tempos não provam a origem exata da lentidão.</p>
         {actionLatencyGroups.length > 0 ? <div className="mt-3 space-y-2">{actionLatencyGroups.map((item) => <div key={item.kind} className="rounded-xl border border-zinc-800 bg-zinc-950/50 p-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-[11px] text-zinc-200">{item.label}</b><span className="text-[10px] font-black tabular-nums text-cyan-300">média {(item.averageMs / 1000).toFixed(1)}s · P90 {(item.p90Ms / 1000).toFixed(1)}s</span></div>
+          <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-[11px] text-zinc-200">{item.label}</b><span className="text-[10px] font-black tabular-nums text-cyan-300">{item.confirmed ? <>P50 {((item.p50Ms ?? 0) / 1000).toFixed(2)}s · P90 {(item.p90Ms / 1000).toFixed(2)}s{item.p95Ms !== null && ` · P95 ${(item.p95Ms / 1000).toFixed(2)}s`}</> : 'Sem confirmação medida'}</span></div>
           <p className="mt-1 text-[9px] text-zinc-500">{item.confirmed} confirmados · {item.failures} falhas/parciais · {item.slow} acima de 4s</p>
         </div>)}</div> : <p className="mt-3 text-[11px] text-zinc-500">Sem medições. Inicie uma rota ou conclua uma entrega para começar.</p>}
       </section>

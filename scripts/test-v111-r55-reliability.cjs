@@ -37,14 +37,14 @@ check('replay sem relay é incompleto',()=>assert.equal(recoveryCheckpointEligib
 check('replay página completa é incompleto',()=>assert.equal(recoveryCheckpointEligible(recovery(Array(40).fill('a')),payload(0,0),40),false));
 const siteAlertPolicy=compile('lib/operation/site-order-alert-policy.ts');
 const watcherSource='components/SiteOrderNotificationWatcher.tsx';
-function watcherScenario({initialUnread=[],source='dfl_site',status='pendente',user=true,repeat=false,ageMs=0,fromCache=false,invalidTimestamp=false}={}) {
+function watcherScenario({initialUnread=[],source='dfl_site',status='pendente',user=true,repeat=false,ageMs=0,fromCache=false,invalidTimestamp=false,confirmCache=false,readBeforeConfirm=false,pendingBeforeConfirm=false}={}) {
  const unread=new Set(initialUnread),marked=[],notified=[];
  let receive=()=>{};let subscriptions=0;
  const useStore=(select)=>select({user:user?{uid:'owner'}:null,authLoaded:true,hasHydrated:true});
  useStore.getState=()=>({user:user?{uid:'owner'}:null,authLoaded:true,hasHydrated:true,customers:[{id:'c',name:'Cliente'}],storeSettings:{notificationPreferences:{}}});
  const React={useEffect:(callback)=>{const clean=callback();if(typeof clean==='function'){} }};
  const exports=compile(watcherSource,{
-  react:React,'firebase/firestore':{collection:()=>({}),query:()=>({}),where:()=>({}),onSnapshot:(q,cb)=>{subscriptions++;receive=cb;return ()=>{};}},
+  react:React,'firebase/firestore':{collection:()=>({}),query:()=>({}),where:()=>({}),onSnapshot:(q,options,cb)=>{assert.equal(options.includeMetadataChanges,true);subscriptions++;receive=cb;return ()=>{};}},
   '@/lib/firebase':{db:{}},'@/store/useAppStore':{useAppStore:useStore},
   '@/lib/site-order-inbox':{readUnreadSiteOrderIds:()=>[...unread],markUnreadSiteOrders:ids=>{marked.push(...ids);ids.forEach(id=>unread.add(id));}},
   '@/lib/native/notifications':{notifyNewSiteOrder:(id)=>{notified.push(id);return Promise.resolve(true);}},
@@ -52,7 +52,13 @@ function watcherScenario({initialUnread=[],source='dfl_site',status='pendente',u
  });
  exports.SiteOrderNotificationWatcher();
  const item={type:'added',doc:{id:'doc-1',metadata:{hasPendingWrites:false},data:()=>({id:'pedido-1',customer_id:'c',source_system:source,site_order_status:status,created_at:invalidTimestamp?'invalid':new Date(Date.now()-ageMs).toISOString()})}};
- if(user) {receive({metadata:{fromCache},docChanges:()=>[item]});if(repeat)receive({metadata:{fromCache},docChanges:()=>[item]});}
+ if(user) {
+  if(pendingBeforeConfirm)item.doc.metadata.hasPendingWrites=true;
+  receive({metadata:{fromCache},docs:[item.doc],docChanges:()=>[item]});
+  if(readBeforeConfirm)unread.clear();
+  if(confirmCache||pendingBeforeConfirm){item.doc.metadata.hasPendingWrites=false;receive({metadata:{fromCache:false},docs:[item.doc],docChanges:()=>pendingBeforeConfirm?[item]:[]});}
+  if(repeat)receive({metadata:{fromCache:confirmCache?false:fromCache},docs:[item.doc],docChanges:()=>[item]});
+ }
  return {unread:[...unread],marked,notified,subscriptions};
 }
 check('pedido novo gera badge e uma notificação',()=>{const r=watcherScenario();assert.deepEqual(r.notified,['pedido-1']);assert.deepEqual(r.unread,['pedido-1']);assert.equal(r.subscriptions,1);});
@@ -64,4 +70,9 @@ check('sem usuário não instala listener',()=>{const r=watcherScenario({user:fa
 check('pedido antigo alimenta Inbox mas não alerta novamente',()=>{const r=watcherScenario({ageMs:11*60_000});assert.deepEqual(r.notified,[]);assert.deepEqual(r.unread,['pedido-1']);});
 check('snapshot do cache alimenta Inbox sem alerta novo',()=>{const r=watcherScenario({fromCache:true});assert.deepEqual(r.notified,[]);assert.deepEqual(r.unread,['pedido-1']);});
 check('timestamp inválido alimenta Inbox sem alarme fantasma',()=>{const r=watcherScenario({invalidTimestamp:true});assert.deepEqual(r.notified,[]);assert.deepEqual(r.unread,['pedido-1']);});
+check('cache seguido de confirmação somente metadata alerta uma vez',()=>{const r=watcherScenario({fromCache:true,confirmCache:true,repeat:true});assert.deepEqual(r.notified,['pedido-1']);assert.deepEqual(r.marked,['pedido-1']);});
+check('cache já lido não alerta novamente',()=>assert.deepEqual(watcherScenario({fromCache:true,confirmCache:true,readBeforeConfirm:true}).notified,[]));
+check('cache anterior já conhecido não alerta novamente',()=>assert.deepEqual(watcherScenario({fromCache:true,confirmCache:true,initialUnread:['pedido-1']}).notified,[]));
+check('backlog confirmado não alerta',()=>assert.deepEqual(watcherScenario({fromCache:true,confirmCache:true,ageMs:11*60_000}).notified,[]));
+check('overlay local só é avaliado após ACK de leitura',()=>assert.deepEqual(watcherScenario({pendingBeforeConfirm:true}).notified,['pedido-1']));
 console.log(`R55 RELIABILITY BEHAVIOR: ${checks} verificações aprovadas.`);

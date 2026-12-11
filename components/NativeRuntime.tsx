@@ -62,7 +62,7 @@ export function NativeRuntime() {
       const now = Date.now();
       if (lastNavigation.href === href && now - lastNavigation.at < 900) return;
       lastNavigation = { href, at: now };
-      console.info('[NATIVE] Navegação', { reason, from: current, to: href });
+      console.info('[NATIVE] Navegação contextual', { reason });
       router.replace(href);
     };
 
@@ -72,7 +72,7 @@ export function NativeRuntime() {
       void checkAndNotifyApkUpdate();
 
       try {
-        const recordScheduled=(n:{id:number;title:string;body:string;extra?:Record<string,unknown>})=>{if(!n.extra?.dflOwner||n.extra.dflOwner==='immediate')return;window.dispatchEvent(new CustomEvent('dfl:notification-inbox-event',{detail:{key:`scheduled:${n.id}`,title:n.title,body:n.body,category:n.extra.dflPreferenceKey||'system',extra:n.extra,cooldownMs:86400000}}));};
+        const recordScheduled=(n:{id:number;title:string;body:string;extra?:Record<string,unknown>})=>{if(disposed||!n.extra?.dflOwner||n.extra.dflOwner==='immediate')return;window.dispatchEvent(new CustomEvent('dfl:notification-inbox-event',{detail:{key:`scheduled:${n.id}`,title:n.title,body:n.body,category:n.extra.dflPreferenceKey||'system',extra:n.extra,cooldownMs:86400000}}));};
         const receipt=await LocalNotifications.addListener('localNotificationReceived',recordScheduled);
         registerRemoval(()=>receipt.remove());
         const notificationListener = await LocalNotifications.addListener(

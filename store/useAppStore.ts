@@ -82,7 +82,8 @@ import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 import { assertRouteStopTransfer, appendRouteTransferAudit, type StopTransferAudit } from '@/lib/operation/route-stop-transfer-policy';
 import { isSuperadminUid } from '@/lib/access/roles';
 import { captureOperationalBaseline, operationalDeliverySignature, operationalRouteSignature, preserveInFlightLocalEdits, trustedIncrementalCheckpoint, syncOwnerStillCurrent } from '@/lib/operation/snapshot-sync-safety';
-import { markUnreadSiteOrders } from '@/lib/site-order-inbox';
+import { markUnreadSiteOrders, readUnreadSiteOrderIds } from '@/lib/site-order-inbox';
+import { shouldAlertSiteOrderNow } from '@/lib/operation/site-order-alert-policy';
 import { buildSmartRouteOrder, deliveryPoint } from '@/lib/route-intelligence';
 import { kickSiteRoute } from '@/lib/integration/client/routeKick';
 import { buildAtomicManualPixRecord, buildAtomicSitePixRecord } from '@/lib/integration/atomicPixRecord';
@@ -1077,9 +1078,12 @@ export const useAppStore = create<AppState>()(
               delivery.source_system === 'dfl_site' &&
               (delivery.site_order_status || '').trim().toLocaleLowerCase('pt-BR') === 'pendente'
             );
+            const alreadyUnread = new Set(readUnreadSiteOrderIds());
             markUnreadSiteOrders(newSiteOrders.map((delivery) => delivery.id));
             const customerById = new Map(mergedCustomers.map((item) => [item.id, item] as const));
-            newSiteOrders.slice(0, 3).forEach((delivery) => {
+            // Backlog continua no Inbox; somente eventos recentes e ainda não
+            // observados pelo listener recebem alerta. O limite legado permanece.
+            newSiteOrders.filter(delivery => !alreadyUnread.has(delivery.id) && shouldAlertSiteOrderNow(delivery, Date.now())).slice(0, 3).forEach((delivery) => {
               const customer = customerById.get(delivery.customer_id || '');
               void notifyNewSiteOrder(
                 delivery.id,

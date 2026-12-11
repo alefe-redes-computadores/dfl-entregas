@@ -130,17 +130,19 @@ export function summarizeActionLatencies(samples: readonly ActionLatencySample[]
     const averageMs = durations.length
       ? Math.round(durations.reduce((sum, value) => sum + value, 0) / durations.length) : 0;
     const p90Ms = durations.length ? durations[Math.ceil(durations.length * 0.9) - 1] : 0;
+    const p50Ms = durations.length ? durations[Math.ceil(durations.length * 0.5) - 1] : null;
+    const p95Ms = durations.length >= 20 ? durations[Math.ceil(durations.length * 0.95) - 1] : null;
     return { kind, label: ACTION_LATENCY_LABEL[kind], total: matches.length,
       confirmed: durations.length,
       failures: matches.filter((sample) => sample.status !== 'confirmed').length,
-      averageMs, p90Ms, slow: durations.filter((ms) => ms >= 4000).length };
+      averageMs, p90Ms, p50Ms, p95Ms, slow: durations.filter((ms) => ms >= 4000).length };
   }).filter((group) => group.total > 0);
 }
 
 export function actionLatencyDiagnosticText(samples: readonly ActionLatencySample[]): string {
   const rows = summarizeActionLatencies(sanitizeActionLatencies(samples));
   return ['DFL Entregas · tempos locais (últimas 60 ações, sem IDs)',
-    ...rows.map((row) => `${row.label}: ${row.total} registros; ${row.confirmed} confirmados; ${row.failures} falhas/parciais; média ${row.averageMs}ms; P90 ${row.p90Ms}ms; lentos ${row.slow}`),
+    ...rows.map((row) => `${row.label}: ${row.total} registros; ${row.confirmed} confirmados; ${row.failures} falhas/parciais; ${row.confirmed ? `média ${row.averageMs}ms; P50 ${row.p50Ms}ms; P90 ${row.p90Ms}ms; P95 ${row.p95Ms === null ? 'amostra insuficiente' : row.p95Ms+'ms'}` : 'sem confirmação medida'}; lentos ${row.slow}`),
     rows.length ? 'Medição do cliente, não diagnóstico completo de rede/servidor.' : 'Sem amostras nesta instalação.',
   ].join('\n');
 }

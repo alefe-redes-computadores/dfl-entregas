@@ -158,8 +158,11 @@ function isNative() {
   return Capacitor.isNativePlatform();
 }
 
+let channelFlight: Promise<void> | undefined;
 export async function ensureNotificationChannel() {
   if (!isNative() || Capacitor.getPlatform() !== 'android') return;
+  if (channelFlight) return channelFlight;
+  const task = (async () => {
   try {
     await LocalNotifications.createChannel({
       id: ANDROID_CHANNEL_ID,
@@ -173,6 +176,9 @@ export async function ensureNotificationChannel() {
   } catch (error) {
     console.warn('[NOTIFICATIONS] Falha ao garantir canal Android:', error);
   }
+  })();
+  channelFlight = task;
+  try { await task; } finally { if (channelFlight === task) channelFlight = undefined; }
 }
 
 async function hasPermission() {
