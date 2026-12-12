@@ -33,13 +33,22 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
       const apply=(allowed:boolean)=>{
         if(!active||current!==sequence||auth.currentUser!==currentUser)return;
         const operationalUser=allowed?currentUser:null;
+        // Reset before publishing a different principal or an unauthorized session.
+        if (!operationalUser || initializedUidRef.current !== operationalUser.uid) {
+          hasInitializedRef.current = false;
+          initializedUidRef.current = operationalUser?.uid || null;
+        }
         setEnrollmentUser(!allowed?currentUser:null);
         useAppStore.setState({user:operationalUser,authLoaded:true});
-        if(!operationalUser||initializedUidRef.current!==operationalUser.uid){
-          hasInitializedRef.current=false;initializedUidRef.current=operationalUser?.uid||null;
-        }
       };
       if(financialEpochBuild&&currentUser&&isSuperadminUid(currentUser.uid)){
+        // Never leave a previous account operational while checking a new UID.
+        const previous=useAppStore.getState().user;
+        if(previous&&previous.uid!==currentUser.uid){
+          hasInitializedRef.current = false;
+          initializedUidRef.current=null;
+          useAppStore.setState({user:null,authLoaded:false});
+        }
         void currentUser.getIdTokenResult().then(result=>apply(compatibleFinancialClaims(result.claims)),()=>apply(false));
       }else apply(true);
     });

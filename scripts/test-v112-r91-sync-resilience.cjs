@@ -42,7 +42,7 @@ ok('notificacao site ignora mutacoes locais ainda nao confirmadas',watch.include
 ok('listener site segue unico e filtro estreito', (watch.match(/onSnapshot\(/g)||[]).length===1 && watch.includes("where('updated_at', '>', mountedAt)"));
 ok('badge so grava quando ha novidades',watch.includes('if (newUnreadIds.length) markUnreadSiteOrders(newUnreadIds)'));
 ok('notificacao site continua por documento',watch.includes('void notifyNewSiteOrder(') && watch.includes('const id = delivery.id || change.doc.id'));
-ok('nova conta nunca herda trava de inicializacao',auth.includes('initializedUidRef.current !== currentUser.uid') && auth.includes('hasInitializedRef.current = false'));
+ok('nova conta nunca herda trava de inicializacao',auth.includes('!operationalUser || initializedUidRef.current !== operationalUser.uid') && auth.includes('hasInitializedRef.current = false') && auth.indexOf('initializedUidRef.current = operationalUser?.uid || null')<auth.indexOf('useAppStore.setState({user:operationalUser,authLoaded:true})'));
 ok('nao modifica query firestore / mutacoes de dados',!header.includes('getDocs(')&&!watch.includes('updateDoc(')&&!watch.includes('setDoc('));
 ok('R91 integrada ao gate global',pre.includes('scripts/test-v112-r91-sync-resilience.cjs'));
 for(const f of ['scripts/test-v112-r85-message-policy.cjs','scripts/test-v112-r86-form-feedback.cjs','scripts/test-v112-r87-operational-cards.cjs','scripts/test-v112-r88-home-settlement.cjs','scripts/test-v112-r89-performance.cjs','scripts/test-v112-r90-home-card-performance.cjs']) ok('cirurgia anterior preservada '+f,fs.existsSync(f) && pre.includes(f));
@@ -66,3 +66,8 @@ assert(header.includes('lastOperationalSyncAttempt(ownerUid)'));
 assert(read('components/operation/ConnectivityRecovery.tsx').includes('supersededRecovery(owner, requestedAt)'));
 assert(read('store/useAppStore.ts').includes('noteOperationalSyncAttempt(syncOwnerUid, syncStartedMs)'));
 console.log('GUARDIAN_IV_SYNC_ADMISSION: shared actual attempt; delayed duplicate suppressed; fresh reconnect eligible');
+
+// Epoch authorization must not reopen the shell for a stale asynchronous token callback.
+assert(auth.includes('current!==sequence||auth.currentUser!==currentUser'));
+assert(auth.includes('previous&&previous.uid!==currentUser.uid')&&auth.includes('useAppStore.setState({user:null,authLoaded:false})'));
+assert(auth.includes('apply(compatibleFinancialClaims(result.claims)),()=>apply(false)'));
