@@ -1,8 +1,8 @@
 type Sequence={family:'number'|'letter';value:number;prefix:string};
 export function parseRouteSequence(name:string):Sequence|null{
- const raw=name.trim();const n=/^(Rota\\s*|R\\s*)?(\\d{1,6})$/i.exec(raw);
+ const raw=name.trim();const n=/^(Rota\s*|R\s*)?(\d{1,9})$/i.exec(raw);
  if(n)return {family:'number',value:Number(n[2]),prefix:n[1]||''};
- const a=/^(Rota\\s+)?([A-Z])$/i.exec(raw);
+ const a=/^(Rota\s+)?([A-Z])$/i.exec(raw);
  return a?{family:'letter',value:a[2].toUpperCase().charCodeAt(0)-64,prefix:a[1]||''}:null;
 }
 export function suggestNextRouteName(names:readonly string[]):string{
