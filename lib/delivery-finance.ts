@@ -118,3 +118,21 @@ export const sumDeliveryFinance = (deliveries: Delivery[]) =>
       subsidy: 0,
     },
   );
+
+/** Existing manual Pix event, extended to a genuinely unpaid cash order.
+ * The operator must explicitly request notice; recipient/consent validation
+ * remains in buildAtomicManualPixRecord and the server handoff. */
+export function isManualPixConfirmationTransition(previous:Delivery, patch:Partial<Delivery>):boolean {
+  return previous.source_system!=='dfl_site'&&!previous.external_order_id&&previous.fulfillment_mode!=='external_delivery'&&
+    patch.pix_confirmation_notify_requested===true&&patch.is_paid===true&&previous.is_paid!==true&&previous.payment_state!=='paid'&&
+    !previous.manual_pix_confirmed_at&&!previous.site_payment_confirmed_at&&
+    (previous.payment_method==='pix'||previous.payment_method==='dinheiro')&&(patch.payment_method??previous.payment_method)==='pix'&&
+    !previous.payment_splits?.length&&!patch.payment_splits?.length;
+}
+/** The current Site receiver accepts only orders originally registered as Pix.
+ * An operational override is not commercial confirmation. Never fabricate it. */
+export function sitePixCommerciallyCompatible(previous:Delivery):boolean {
+  if(previous.source_system!=='dfl_site')return false;
+  const raw=previous.site_order_commercial?.payment_method_raw;
+  return typeof raw==='string'&&raw.trim()?raw.toLowerCase().includes('pix'):previous.payment_method==='pix'&&!(previous as Delivery&{site_operational_payment_override?:boolean}).site_operational_payment_override;
+}

@@ -16,7 +16,7 @@ import { createSerializedWriteQueue } from '@/lib/store/serializedWriteQueue';
 import { queueDeliveryDocuments } from '@/lib/store/atomicDeliveryWriteQueue';
 import { recordActionLatency } from '@/lib/operation/action-latency';
 import { beginOperationalWrite, finishOperationalWrite } from '@/lib/operation/operational-write-journal';
-import { changedRouteOrderDocuments } from '@/lib/operation/route-sparse-order';
+import { changedRouteOrderDocuments, routeSequenceValue, nextRouteInsertionIndex, routeHasProtectedOrder } from '@/lib/operation/route-sparse-order';
 import { deliveryImportDocumentId, assertFreshRemoteImportIds } from '@/lib/operation/delivery-import-identity'; // DFL_R201_ATOMIC_IMPORT
 import {requiresConfirmedCreation,appendConfirmedCreations} from '@/lib/operation/delivery-creation-recovery';
 import { createKeyedWriteQueue } from '@/lib/store/keyedWriteQueue';
@@ -71,7 +71,7 @@ import { stockProductCategory, suggestStockCategory } from '@/lib/stock-categori
 import { deliveryStopKey, expandStopOrder, groupDeliveriesByStop, keepPinnedStopPositions, moveStopToIndex, stopDeliveryIds } from '@/lib/route-stops';
 import { rollbackRouteOrderFields, withRouteOrderWriteLock } from '@/lib/route-order-write-guard';
 import { validOriginPoint } from '@/lib/store-origin';
-import { deliveryCustomerCharge, paymentStateForInput } from '@/lib/delivery-finance';
+import { deliveryCustomerCharge, paymentStateForInput, isManualPixConfirmationTransition, sitePixCommerciallyCompatible } from '@/lib/delivery-finance';
 import { isSiteOrderAwaitingConfirmation, isSiteOrderAwaitingHomeReview } from '@/lib/integration/site-order';
 import { recordSyncDiagnostic } from '@/lib/sync-diagnostics';
 import { noteOperationalSyncAttempt } from '@/lib/operation/operational-sync-attempt';
@@ -276,7 +276,7 @@ async function autoOrganizeLoadedRouteAfterInsert(
   // incremental gravava ordem 'smart' no Firestore sem conciliar o snapshot
   // local; reiniciar o app parecia embaralhar uma rota ja organizada.
   // A nova entrega nao autoriza recalcular uma rota manualmente ordenada.
-  if (items.some((item) => item.order_source === 'manual' && item.order_updated_at)) return;
+  if (routeHasProtectedOrder(items)) return;
 
   const origin = validOriginPoint(settings.storeLatitude, settings.storeLongitude);
   if (!origin) return;
@@ -330,11 +330,26 @@ async function autoOrganizeLoadedRouteAfterInsert(
   const latestRouteItems = useAppStore.getState().deliveries.filter(
     (item) => item.route_id === routeId && !item.completed && !isCancelledSiteDelivery(item),
   );
-  if (latestRouteItems.some((item) => item.order_source === 'manual' && item.order_updated_at)) return;
-
-  const batch = writeBatch(db);
-  updates.forEach((update) => batch.update(doc(db, 'deliveries', update.id), sanitizeForFirebase(update)));
-  await batch.commit();
+  if (routeHasProtectedOrder(latestRouteItems)) return;
+  const actorUid=useAppStore.getState().user?.uid;
+  if(!actorUid)return;
+  // A pin saved while automatic sorting is in flight must win. Read every
+  // observed member in the transaction before writing any ordering metadata.
+  const applied=await queueDeliveryDocuments(queueEntityWrite,items.map(d=>d.id),()=>runTransaction(db,async tx=>{
+    const snaps=await Promise.all(items.map(d=>tx.get(doc(db,'deliveries',d.id))));
+    const remote=snaps.map(s=>s.exists()?{...s.data(),id:s.id} as Delivery:null);
+    if(!syncOwnerStillCurrent(actorUid,useAppStore.getState().user?.uid)||remote.some((d,i)=>!d||d.route_id!==routeId||d.completed||isCancelledSiteDelivery(d)||d.updated_at!==items[i].updated_at||d.order_index!==items[i].order_index||d.order_locked!==items[i].order_locked)||routeHasProtectedOrder(remote.filter((d):d is Delivery=>Boolean(d))))return false;
+    updates.forEach(update=>tx.update(doc(db,'deliveries',update.id),sanitizeForFirebase({...update,updated_at:now})));
+    return true;
+  }));
+  if(applied&&syncOwnerStillCurrent(actorUid,useAppStore.getState().user?.uid)){
+    const patches=new Map(updates.map(d=>[d.id,d]));
+    const originals=new Map(items.map(d=>[d.id,d]));
+    useAppStore.setState(state=>({deliveries:state.deliveries.map(d=>{
+      const patch=patches.get(d.id),before=originals.get(d.id);
+      return patch&&before&&d.route_id===routeId&&d.updated_at===before.updated_at&&d.order_locked===before.order_locked&&d.order_index===before.order_index?{...d,...patch,updated_at:now}:d;
+    })}));
+  }
 }
 
 interface AppState {
@@ -2206,15 +2221,15 @@ export const useAppStore = create<AppState>()(
         const actorUid=get().user?.uid;
         const observedShift=delivery.source_system!=='dfl_site'?shiftForNewRecord(get().storeSettings,delivery.created_at||delivery.createdAt||now,new Date(now)):undefined;
         const siblings = get().deliveries.filter((item) => item.route_id === delivery.route_id && !item.completed && !isCancelledSiteDelivery(item));
-        const siblingIndexes = siblings.map((item) => item.order_index).filter((value): value is number => typeof value === 'number' && Number.isFinite(value));
+        const siblingIndexes = siblings.map(routeSequenceValue);
         const minIndex = siblingIndexes.length ? Math.min(...siblingIndexes) : 0;
         const maxIndex = siblingIndexes.length ? Math.max(...siblingIndexes) : -1;
-        const automaticIndex = delivery.is_urgent ? minIndex - 1 : maxIndex + 1;
+        const automaticIndex = nextRouteInsertionIndex(delivery.is_urgent?minIndex:maxIndex,Boolean(delivery.is_urgent));
         const deliveryWithTimestamp = {
           ...delivery,
           ...(observedShift?{operational_shift_date:observedShift.date,operational_shift_opened_at:observedShift.openedAt}:{}),
           // Urgência entra no topo e fica fixada até destravamento explícito.
-          order_index: delivery.is_urgent ? automaticIndex : delivery.order_index ?? automaticIndex,
+          order_index: delivery.route_id||delivery.is_urgent ? automaticIndex : delivery.order_index ?? automaticIndex,
           order_locked: delivery.order_locked === true && !delivery.is_urgent,
           order_source: delivery.is_urgent ? 'manual' : delivery.order_source || 'smart',
           order_updated_at: delivery.order_updated_at || now,
@@ -2340,21 +2355,21 @@ export const useAppStore = create<AppState>()(
         const routeTail = new Map<string, number>();
         const routeHead = new Map<string, number>();
         get().deliveries.filter((item)=>!item.completed && !isCancelledSiteDelivery(item)).forEach((item)=>{
-          const index = typeof item.order_index === 'number' && Number.isFinite(item.order_index) ? item.order_index : 0;
+          const index = routeSequenceValue(item);
           routeTail.set(item.route_id, Math.max(routeTail.get(item.route_id) ?? -1, index));
           routeHead.set(item.route_id, Math.min(routeHead.get(item.route_id) ?? 0, index));
         });
         const prepared = items.map((delivery) => {
           const tail = routeTail.get(delivery.route_id) ?? -1;
           const head = routeHead.get(delivery.route_id) ?? 0;
-          const nextIndex = delivery.is_urgent ? head - 1 : tail + 1;
+          const nextIndex = nextRouteInsertionIndex(delivery.is_urgent?head:tail,Boolean(delivery.is_urgent));
           if (delivery.is_urgent) routeHead.set(delivery.route_id, nextIndex);
           else routeTail.set(delivery.route_id, nextIndex);
           const observedShift=delivery.source_system!=='dfl_site'?shiftForNewRecord(shiftSettings,delivery.created_at||delivery.createdAt||now,new Date(now)):undefined;
           return {
             ...delivery,
             ...(observedShift?{operational_shift_date:observedShift.date,operational_shift_opened_at:observedShift.openedAt}:{}),
-            order_index: delivery.is_urgent ? nextIndex : delivery.order_index ?? nextIndex,
+            order_index: delivery.route_id||delivery.is_urgent ? nextIndex : delivery.order_index ?? nextIndex,
             order_locked: delivery.order_locked === true && !delivery.is_urgent,
             order_source: delivery.is_urgent ? 'manual' : delivery.order_source || 'smart',
             order_updated_at: delivery.order_updated_at || now,
@@ -2508,7 +2523,10 @@ export const useAppStore = create<AppState>()(
             // Uma única transação conserva o ID, status e autoridade comercial.
             // Alterações operacionais explícitas não criam outro pedido.
             const draft = target.operational;
+            const targetPending=initial.deliveries.filter(d=>d.route_id===routeId&&d.id!==deliveryId&&!d.completed&&!isCancelledSiteDelivery(d));
+            const targetTail=targetPending.reduce((tail,d)=>Math.max(tail,routeSequenceValue(d)),-1);
             const patch: Record<string, unknown> = {};
+            Object.assign(patch,{order_index:nextRouteInsertionIndex(targetTail),order_locked:false,order_source:'smart',order_updated_at:nowIso});
             if (draft) {
               if (typeof draft.address_string === 'string') {
                 if (!draft.address_string.trim()) throw new Error('Informe o endereço antes da alocação.');
@@ -2604,9 +2622,9 @@ export const useAppStore = create<AppState>()(
                 const snap=await transaction.get(doc(db,'stock_products',id));return snap.exists()?{...snap.data(),id:snap.id} as StockProduct:undefined;
               });
               const savedById = new Map<string,Delivery>();
-              const targetPending = state.deliveries.filter(d => d.route_id === destinationId && !d.completed);
-              const indices = targetPending.map(d => Number(d.order_index)).filter(Number.isFinite);
-              const baseIndex = (indices.length ? Math.max(...indices) : -1) + 1;
+              const targetPending = state.deliveries.filter(d => d.route_id === destinationId && !d.completed&&!isCancelledSiteDelivery(d));
+              const indices = targetPending.map(routeSequenceValue);
+              const baseIndex = nextRouteInsertionIndex(indices.length?Math.max(...indices):-1);
               for (let index = 0; index < ids.length; index++) {
                 const local = locals[index] as Delivery;
                 const remote = remotes[index] as Delivery;
@@ -2743,7 +2761,10 @@ export const useAppStore = create<AppState>()(
         const confirmingSitePix=deliveryToUpdate.source_system==='dfl_site'&&updatedData.is_paid===true&&
           deliveryToUpdate.is_paid!==true&&(updatedData.payment_method??deliveryToUpdate.payment_method)==='pix'&&
           !(updatedData.payment_splits??deliveryToUpdate.payment_splits)?.length;
-        const confirmingManualPix=deliveryToUpdate.source_system!=='dfl_site'&&!deliveryToUpdate.external_order_id&&updatedData.pix_confirmation_notify_requested===true&&updatedData.is_paid===true&&deliveryToUpdate.is_paid!==true&&deliveryToUpdate.payment_method==='pix'&&(updatedData.payment_method??deliveryToUpdate.payment_method)==='pix'&&!(updatedData.payment_splits??deliveryToUpdate.payment_splits)?.length;
+        const confirmingManualPix=isManualPixConfirmationTransition(deliveryToUpdate,updatedData);
+        if(confirmingSitePix&&!sitePixCommerciallyCompatible(deliveryToUpdate))throw Error('O pedido do Site precisa ter a mudança para Pix conciliada na origem antes da confirmação.');
+        const convertingCashToPix=deliveryToUpdate.payment_method==='dinheiro'&&updatedData.payment_method==='pix'&&updatedData.is_paid===true;
+        if(convertingCashToPix&&(deliveryToUpdate.is_paid===true||deliveryToUpdate.payment_state==='paid'||deliveryToUpdate.payment_splits?.length||deliveryToUpdate.manual_pix_confirmed_at||deliveryToUpdate.site_payment_confirmed_at))throw Error('Pagamento anterior registrado. Concilie antes de alterar a forma.');
         // Explicit operator confirmation only. Never infer payment from completion.
         if(deliveryToUpdate.site_payment_confirmed_at&&(updatedData.is_paid===false||
           (updatedData.payment_method!==undefined&&updatedData.payment_method!=='pix')))
@@ -2757,12 +2778,11 @@ export const useAppStore = create<AppState>()(
           ? state.deliveries.filter((item) => item.id !== id && item.route_id === nextRouteId && !item.completed)
           : [];
         const targetIndexes = targetRoutePending
-          .map((item) => item.order_index)
-          .filter((value): value is number => typeof value === 'number' && Number.isFinite(value));
+           .filter(item=>!isCancelledSiteDelivery(item)).map(routeSequenceValue);
         const movedOrderIndex = routeChanged && nextRouteId
           ? updatedData.is_urgent
-            ? (targetIndexes.length ? Math.min(...targetIndexes) : 0) - 1
-            : (targetIndexes.length ? Math.max(...targetIndexes) : -1) + 1
+            ? nextRouteInsertionIndex(targetIndexes.length?Math.min(...targetIndexes):0,true)
+            : nextRouteInsertionIndex(targetIndexes.length?Math.max(...targetIndexes):-1)
           : undefined;
 
         if (isCompleting && isDeliveryFulfillment(deliveryToUpdate)) {
@@ -2813,6 +2833,7 @@ export const useAppStore = create<AppState>()(
           ...updatedData,
           ...(confirmingSitePix?{site_payment_confirmed_at:now,payment_state:'paid' as const}:{}),
           ...(confirmingManualPix?{manual_pix_confirmed_at:now,payment_state:'paid' as const}:{}),
+          ...(convertingCashToPix?{change_for:undefined}:{}),
           ...(routeChanged && isAwaitingRedelivery(deliveryToUpdate) ? {return_to_store:null} : {}),
           ...(routeChanged && nextRouteId
             ? {
@@ -2900,6 +2921,7 @@ export const useAppStore = create<AppState>()(
         try {
           const batch = writeBatch(db);
           const safeData: Record<string, unknown> = sanitizeForFirebase(dataWithTimestamp);
+          if(convertingCashToPix)safeData.change_for=deleteField();
           if (isReopening) {
             safeData.completed_at = deleteField();
             if(nextDelivery.source_system==='dfl_site')safeData.operational_completion_source=deleteField();
