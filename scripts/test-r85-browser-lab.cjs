@@ -993,6 +993,12 @@ try{
   await page.waitForURL(u=>u.pathname==='/estoque');
   await page.getByRole('button',{name:'Comprar',exact:true}).click();
   await page.waitForURL(u=>u.pathname==='/estoque/compras');
+  await page.getByRole('heading',{name:'Montar compra',exact:true}).waitFor();
+  assert.equal(await page.getByRole('dialog',{name:'Sair da compra'}).count(),0,'opening purchase must not trigger the leave confirmation');
+  await page.getByRole('button',{name:'Voltar',exact:true}).click();
+  const leavePurchase=page.getByRole('dialog',{name:'Sair da compra'});
+  if(await leavePurchase.count())await leavePurchase.getByRole('button',{name:'Sair e salvar',exact:true}).click();
+  await page.waitForURL(u=>u.pathname==='/estoque');
   await page.goto(base+'/loja',{waitUntil:'domcontentloaded',timeout:120000});
   await page.getByRole('button',{name:/Preços e cotações/}).waitFor();
   await page.getByRole('button',{name:'Abrir Busca 360',exact:true}).click();

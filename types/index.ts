@@ -578,9 +578,12 @@ export interface CustomerPhone { id: string; number: string; label?: string; pri
 export interface CustomerAddress { id: string; address: string; neighborhood?: string; maps_link?: string; reference?: string; label?: string; primary?: boolean; }
 
 export type CustomerReviewState = 'normal' | 'observacao' | 'revisado';
+export type CustomerReviewCategory = 'positive' | 'informative' | 'attention';
 export interface CustomerOperationalReviewEvent {
   id: string;
   state: CustomerReviewState;
+  /** Categoria factual independente do estado da revisão. Ausente nos registros legados. */
+  category?: CustomerReviewCategory;
   reason: string;
   actor_uid: string;
   occurred_at: string;

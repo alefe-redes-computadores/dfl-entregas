@@ -846,7 +846,7 @@ function AccountShoppingList({uid}:{uid:string}) {
                                 product.unit,
                               );
                         })()}{' '}
-                       
+
                       </p>
                     </div>
                   )}
