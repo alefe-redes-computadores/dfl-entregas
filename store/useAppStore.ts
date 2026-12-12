@@ -2217,6 +2217,7 @@ export const useAppStore = create<AppState>()(
         const mutationKey = `delivery:add:${delivery.id}`;
         if (deliveryMutationLocks.has(mutationKey)) throw new Error('Este pedido ja esta sendo registrado. Aguarde a confirmacao.');
         if(!get().user?.uid)throw Error('Entre na conta antes de registrar o pedido.');
+        if(delivery.selected_place&&!isSuperadminUid(get().user?.uid))throw Error('Acesso ao vínculo de local não autorizado.');
         if (get().deliveries.some((current) => sameExternalDelivery(current, delivery))) {
           throw new Error('Este pedido já foi importado. Abra a entrega existente.');
         }
@@ -2244,7 +2245,7 @@ export const useAppStore = create<AppState>()(
 
         // O recibo de tentativa durável é a autoridade local até o ACK. Não
         // colocar uma venda não confirmada no cache operacional persistente.
-        const confirmOnly=requiresConfirmedCreation(delivery)||Boolean(delivery.selected_place);
+        const confirmOnly=requiresConfirmedCreation(delivery);
         if(!confirmOnly)set((state) => ({ deliveries: [deliveryWithTimestamp, ...state.deliveries] }));
         const r230DeliveryReceipt = beginOperationalWrite('delivery', actorUid);
 
@@ -2357,6 +2358,7 @@ export const useAppStore = create<AppState>()(
         const now = new Date().toISOString();
         const batchActorUid=get().user?.uid;
         if(!batchActorUid)throw Error('Entre na conta antes de importar o lote.');
+        if(items.some(item=>item.selected_place)&&!isSuperadminUid(batchActorUid))throw Error('Acesso ao vínculo de local não autorizado.');
         const shiftSettings=get().storeSettings;
         const batchShift=currentOpenShift(shiftSettings,new Date(now));
         const routeTail = new Map<string, number>();
@@ -2385,7 +2387,7 @@ export const useAppStore = create<AppState>()(
             updated_at: now,
           } as Delivery;
         });
-        const confirmOnly=prepared.some(d=>requiresConfirmedCreation(d)||Boolean(d.selected_place));
+        const confirmOnly=prepared.some(requiresConfirmedCreation);
         if(!confirmOnly)set((state) => ({ deliveries: [...prepared, ...state.deliveries] }));
         const batchReceipt = beginOperationalWrite('delivery', batchActorUid);
         try {
@@ -2394,7 +2396,7 @@ export const useAppStore = create<AppState>()(
           if (confirmOnly || realRouteIds.length || prepared.some((delivery) => Boolean(deliveryImportDocumentId(delivery) || delivery.customer_id || delivery.operational_shift_opened_at || delivery.drinks_catalog_links?.length))) {
             // Nenhum slot pode ser sobrescrito. A verificacao e o commit sao atomicos no Firestore.
             // A transacao le todos os docs ANTES de criar qualquer um.
-            if (prepared.length > 250) throw new Error('Lote muito grande; separe em grupos menores.');
+            if (prepared.length > 250||prepared.length+prepared.filter(d=>d.selected_place).length+realRouteIds.length>500) throw new Error('Lote muito grande; separe em grupos menores.');
             await queueDeliveryDocuments(queueEntityWrite, prepared.map((delivery) => delivery.id), () => runTransaction(db, async (transaction) => {
               const refs = prepared.map((item) => doc(db, 'deliveries', item.id));
               const [previous] = await Promise.all([
@@ -2990,6 +2992,7 @@ export const useAppStore = create<AppState>()(
               if(dataWithTimestamp.drinks_catalog_links!==undefined&&remoteDelivery)await assertBeverageCatalogLinks([{raw:nextDelivery.drinks||'',links:dataWithTimestamp.drinks_catalog_links,previous:remoteDelivery.drinks_catalog_links}],async id=>{
                 const snap=await transaction.get(doc(db,'stock_products',id));return snap.exists()?{...snap.data(),id:snap.id} as StockProduct:undefined;
               });
+              if(updatedData.selected_place&&!isSuperadminUid(state.user?.uid))throw Error('Acesso ao vínculo de local não autorizado.');
               const selectedPlace=updatedData.selected_place?await prepareSelectedPlaceOrder(db,transaction,nextDelivery):null;
               if(!syncOwnerStillCurrent(state.user?.uid,get().user?.uid))throw Error('A conta mudou. Reabra o pedido.');
               if(selectedPlace)transaction.set(selectedPlace.ref,selectedPlace.link);

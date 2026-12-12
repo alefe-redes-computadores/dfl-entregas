@@ -676,7 +676,7 @@ try{
     await linkedSheet.getByRole('button',{name:'Usar nesta entrega',exact:true}).click();
     await linkedSheet.waitFor({state:'hidden'});
     assert.equal(await input.inputValue(),'Cliente Laboratório');
-    await discovery.getByText('Destino vinculado · Torre B · Apartamento 202',{exact:true}).waitFor();
+    await discovery.getByText('Destino selecionado · Torre B · Apartamento 202',{exact:true}).waitFor();
     assert(await discovery.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'discovery has no horizontal overflow');
   }finally{await discoveryScenario.close();}
   const noPhoneScenario=await isolatedFormPage(),noPhonePage=noPhoneScenario.fixture;

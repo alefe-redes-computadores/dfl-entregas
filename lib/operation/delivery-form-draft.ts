@@ -67,6 +67,11 @@ export function validDeliveryPlaceSelection(v:unknown):v is DeliveryPlaceSelecti
 export function sameDeliveryPlaceSelection(a:unknown,b:DeliveryPlaceSelection):boolean{
  return validDeliveryPlaceSelection(a)&&a.placeId===b.placeId&&a.bindingId===b.bindingId&&a.unitId===b.unitId&&a.customerId===b.customerId&&a.addressId===b.addressId&&a.addressSnapshot===b.addressSnapshot&&a.unitLabel===b.unitLabel;
 }
+/** Multiple destinations stay unselected unless the operator explicitly selected a valid ID. */
+export function initialDeliveryAddressId(addresses:readonly {id:string}[],explicitId?:string):string{
+ if(explicitId&&addresses.filter(item=>item.id===explicitId).length===1)return explicitId;
+ return addresses.length===1?addresses[0].id:'';
+}
 const payments=['dinheiro','pix','cartao','cartao_credito','cartao_debito'];
 function beverageLinks(v:unknown):boolean{
  return Array.isArray(v)&&v.every(x=>isObject(x)&&str(x.name)&&str(x.product_id)&&str(x.product_name)&&typeof x.qty==='number'&&Number.isFinite(x.qty)&&x.qty>0&&x.unit==='un');

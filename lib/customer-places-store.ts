@@ -17,7 +17,9 @@ export async function prepareSelectedPlaceOrder(db:Firestore,tx:Transaction,deli
  if(!place||place.id!==selection.placeId||!Array.isArray(place.units)||!binding||binding.id!==selection.bindingId||binding.place_id!==selection.placeId||binding.unit_id!==selection.unitId||binding.customer_id!==selection.customerId||binding.address_id!==selection.addressId||binding.address_snapshot!==selection.addressSnapshot)throw Error('O vínculo do local mudou. Selecione novamente a unidade.');
  const unit=place.units.find(item=>item.id===selection.unitId);
  if((selection.unitId&&!unit)||unitLabel(unit)!==selection.unitLabel)throw Error('A unidade mudou. Confira o destino.');
- confirmedPlaceAddress(c.exists()?{...c.data(),id:c.id} as Customer:undefined,selection.addressId,selection.addressSnapshot);
+ const customer=c.exists()?{...c.data(),id:c.id} as Customer:undefined;
+ confirmedPlaceAddress(customer,selection.addressId,selection.addressSnapshot);
+ if(delivery.customer_name?.trim()&&delivery.customer_name.trim()!==customer?.name.trim())throw Error('O nome do cliente mudou. Confirme o cadastro selecionado novamente.');
  if(!eligiblePlaceOrder(delivery,binding))throw Error('Pedido ou destino não elegível para o vínculo confirmado.');
  if(previous.exists()){
   const old=previous.data() as PlaceOrderLink;

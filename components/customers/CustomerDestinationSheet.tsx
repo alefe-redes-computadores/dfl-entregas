@@ -8,6 +8,7 @@ import { formatBrazilPhone } from '@/lib/phone';
 
 import type {CustomerDestinationChoice} from '@/components/deliveries/CustomerAutocomplete';
 import {confirmedPlaceAddress} from '@/lib/customer-places';
+import {initialDeliveryAddressId} from '@/lib/operation/delivery-form-draft';
 interface Props { customer:Customer; initialDestination?:CustomerDestinationChoice; onClose:()=>void; onConfirm:(phone:CustomerPhone|undefined,address:CustomerAddress|undefined)=>void; onAddAddress?:(address:string,makePrimary:boolean)=>Promise<CustomerAddress|undefined>; onUseTemporary?:(phone:CustomerPhone|undefined,address:string)=>void; addressRequired?:boolean; }
 export function CustomerDestinationSheet({customer,initialDestination,onClose,onConfirm,onAddAddress,onUseTemporary,addressRequired=true}:Props){
   const phones=customerPhones(customer),catalogAddresses=customerAddresses(customer);
@@ -15,7 +16,7 @@ export function CustomerDestinationSheet({customer,initialDestination,onClose,on
   if(initialDestination){try{selectedPlaceAddress=confirmedPlaceAddress(customer,initialDestination.address.id,initialDestination.address.address);}catch{/* stale binding cannot be applied */}}
   const addresses=selectedPlaceAddress?[selectedPlaceAddress,...catalogAddresses.filter(item=>item.id!==selectedPlaceAddress!.id)]:catalogAddresses;
   const [phoneId,setPhoneId]=useState(phones.length>1?'':phones[0]?.id||'');
-  const [addressId,setAddressId]=useState(selectedPlaceAddress?.id||(addresses.length>1?'':addresses[0]?.id||''));
+  const [addressId,setAddressId]=useState(initialDeliveryAddressId(addresses,selectedPlaceAddress?.id));
   const [newAddress,setNewAddress]=useState('');
   const [temporaryAddress,setTemporaryAddress]=useState('');
   const [adding,setAdding]=useState(false);
@@ -38,7 +39,7 @@ export function CustomerDestinationSheet({customer,initialDestination,onClose,on
   };
   useEffect(() => {
     setPhoneId(phones.length>1?'':phones[0]?.id||'');
-    setAddressId(selectedPlaceAddress?.id||(addresses.length>1?'':addresses[0]?.id||''));
+    setAddressId(initialDeliveryAddressId(addresses,selectedPlaceAddress?.id));
     setAddedAddress(undefined);setShowAdd(false);
   }, [customer.id,initialDestination?.bindingId]);
   useEffect(()=>{const esc=(e:KeyboardEvent)=>{if(e.key==='Escape')onClose()};document.addEventListener('keydown',esc);return()=>document.removeEventListener('keydown',esc);},[onClose]);
@@ -48,7 +49,7 @@ export function CustomerDestinationSheet({customer,initialDestination,onClose,on
     <section role="dialog" aria-modal="true" aria-label={`Contatos e endereços de ${customer.name}`} onClick={e=>e.stopPropagation()} className="dfl-bottom-sheet safe-bottom max-h-[calc(100dvh-12px)] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-[28px] border border-zinc-700 bg-zinc-950 p-4 pb-[max(34px,env(safe-area-inset-bottom))] shadow-2xl">
       <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-zinc-700"/>
       <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-[10px] font-black uppercase tracking-[.15em] text-emerald-400">Dados do pedido</p><h2 className="mt-1 truncate text-lg font-black text-zinc-100">{customer.name}</h2><p className="mt-1 text-xs leading-relaxed text-zinc-400">Cliente existente identificado. Escolha os dados deste pedido; o cadastro padrão só muda mediante ação explícita.</p></div><button onClick={onClose} aria-label="Fechar" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-zinc-800 text-zinc-400"><X size={19}/></button></div>
-      {initialDestination&&<p role="status" className="mt-3 rounded-xl border border-sky-500/25 bg-sky-500/[.06] p-3 text-xs text-sky-200">{selectedPlaceAddress?'Destino selecionado: '+initialDestination.unitLabel:'O vínculo deste destino mudou. Feche e consulte o local novamente.'}</p>}
+      {initialDestination&&<p role="status" className="mt-3 rounded-xl border border-sky-500/25 bg-sky-500/[.06] p-3 text-xs text-sky-200">{selectedPlaceAddress?(addressId===selectedPlaceAddress.id?'Destino selecionado: '+initialDestination.unitLabel:'Outro endereço selecionado; a unidade anterior não será vinculada.'):'O vínculo deste destino mudou. Feche e consulte o local novamente.'}</p>}
       {(phoneChoiceRequired||addressChoiceRequired)&&<p role="status" className="mt-4 rounded-xl border border-amber-400/30 bg-amber-500/[.07] px-3 py-2 text-xs font-bold text-amber-200">{phoneChoiceRequired&&addressChoiceRequired?'Escolha um telefone e um endereço para continuar.':phoneChoiceRequired?'Escolha explicitamente um telefone.':'Escolha explicitamente o endereço desta entrega.'}</p>}
       {phones.length>0&&<div className="mt-5"><h3 className="mb-2 flex items-center gap-2 text-xs font-black text-zinc-300"><Phone size={15} className="text-emerald-400"/>Qual telefone?</h3><div className="space-y-2">{phones.map(item=><button key={item.id} type="button" onClick={()=>setPhoneId(item.id)} aria-pressed={phoneId===item.id} className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border px-3 text-left text-xs ${item.id===phoneId?'border-emerald-400/50 bg-emerald-500/10 text-zinc-100':'border-zinc-800 bg-zinc-900/50 text-zinc-400'}`}><span className="min-w-0 break-all">{formatBrazilPhone(item.number)} <small className="text-zinc-500">{item.primary ? (item.label?.trim().toLowerCase() === 'principal' ? 'Principal' : `${item.label || 'Telefone'} · principal`) : (item.label || '')}</small></span>{phoneId===item.id&&<Check size={15} className="shrink-0 text-emerald-400"/>}</button>)}</div></div>}
       {addresses.length>0&&<div className="mt-5"><h3 className="mb-2 flex items-center gap-2 text-xs font-black text-zinc-300"><MapPin size={15} className="text-sky-400"/>Qual endereço?</h3><div className="space-y-2">{addresses.map(item=><button key={item.id} type="button" onClick={()=>setAddressId(item.id)} aria-pressed={addressId===item.id} className={`flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left text-xs ${item.id===addressId?'border-sky-400/50 bg-sky-500/10 text-zinc-100':'border-zinc-800 bg-zinc-900/50 text-zinc-400'}`}><span className="min-w-0"><strong className="block font-bold">{item.primary ? (item.label?.trim().toLowerCase() === 'principal' ? 'Principal' : `${item.label || 'Endereço'} · principal`) : (item.label?.trim().toLowerCase() === 'principal' ? 'Outro endereço' : (item.label || 'Outro endereço'))}</strong><span className="mt-1 block break-words text-zinc-400">{item.address}</span>{item.reference&&<span className="mt-1 block text-zinc-500">{item.reference}</span>}{item.maps_link&&<span className="mt-1 block text-[10px] text-sky-300">Localização do Maps vinculada</span>}</span>{addressId===item.id&&<Check size={15} className="shrink-0 text-sky-400"/>}</button>)}</div></div>}

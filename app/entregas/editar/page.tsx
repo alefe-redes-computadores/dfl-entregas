@@ -784,7 +784,7 @@ const [routeId, setRouteId] = useState('');
       const cleanValue = Math.max(0, customerCharge) + Math.max(0, subsidy);
       const cleanChangeFor = changeFor ? parseFloat(changeFor.replace(/\./g, '').replace(',', '.')) : undefined;
       const cleanStreet = fulfillmentMode === 'delivery' ? normalizeAddressText(streetAddress) : '';
-      const placeSelection=fulfillmentMode==='delivery'?selectedPlace:null;
+      const placeSelection=fulfillmentMode==='delivery'&&origin!=='ifood'?selectedPlace:null;
       if(placeSelection&&placeSelection.addressSnapshot!==streetAddress)throw Error('Confira o destino selecionado novamente antes de salvar.');
       const customerAddress = fulfillmentMode === 'pickup' ? '' : fulfillmentMode === 'delivery' ? (placeSelection?.addressSnapshot||canonicalizeOperationalAddress(cleanStreet,selectedAddressNeighborhood).address) : streetAddress.trim();
       const rawPhone = explicitBrazilPhone(phone) || (phone.trim()&&phone===formatPhoneInput(currentDelivery?.phone||'') ? currentDelivery?.phone||'' : '');
@@ -842,6 +842,8 @@ const [routeId, setRouteId] = useState('');
         // A edição geral modifica o pedido. Para corrigir também o cadastro,
         // use a ação dedicada Corrigir telefone, com escolha explícita e CAS.
 
+      } else if (!siteOwned && placeSelection) {
+        customerId=placeSelection.customerId;
       } else if (!siteOwned && customerName.trim()) {
         customerId = await findOrCreateCustomer(customerName, {
           address: customerAddress || undefined,
@@ -855,6 +857,7 @@ const [routeId, setRouteId] = useState('');
         });
       }
 
+      if(placeSelection&&placeSelection.customerId!==customerId)throw Error('O cliente do destino diverge do pedido vinculado.');
       const selectedData: Partial<Delivery> = {
         route_id: fulfillmentMode === 'delivery' ? routeId : '',
         fulfillment_mode: fulfillmentMode,
@@ -1302,6 +1305,7 @@ const [routeId, setRouteId] = useState('');
         <section className="flex flex-col gap-3 rounded-[24px] border border-zinc-800 bg-zinc-900/35 p-4">
           <div><p className="text-[10px] font-black uppercase tracking-[0.16em] text-violet-400">{String(3 + Number(fulfillmentMode === 'delivery') + Number(origin !== 'loja')).padStart(2, '0')} · Cliente</p><p className="mt-1 text-sm font-black text-zinc-200">Contato e identificação</p></div>
           <CustomerAutocomplete value={customerName} onChange={name=>{setCustomerName(name);setSelectedCustomerId('');setTemporaryCustomerId(null);setSelectedPlace(null);}} onSelect={handleCustomerSelect} customers={customers} deliveries={deliveries} enablePlaces={currentDelivery?.source_system!=='dfl_site'} addressContext={streetAddress} linkedCustomerId={currentDelivery?.customer_id||undefined} strictMatch={origin === 'ifood'} />
+          {selectedPlace&&fulfillmentMode==='delivery'&&origin!=='ifood'&&<div className="flex items-center justify-between gap-2 rounded-xl border border-sky-500/25 bg-sky-500/[.05] p-3 text-xs text-sky-200"><span>Destino selecionado · {selectedPlace.unitLabel}</span><button type="button" className="min-h-11 font-bold" onClick={()=>setSelectedPlace(null)}>Remover seleção</button></div>}
 
           <div className="flex flex-col gap-2" data-dfl-whatsapp-compact="true">
             <div className="flex items-center gap-2">

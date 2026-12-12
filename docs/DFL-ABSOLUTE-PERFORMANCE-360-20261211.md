@@ -105,3 +105,5 @@ Reverse audit OP09/B: acesso aos resultados além dos seis iniciais implementado
 
 ### IV-R3 — lote relacional OP10/B
 Seleção explícita local em Nova/Editar preservada no rascunho e recibo de tentativa, sem inventar vínculo por texto. A transação existente valida o destino/unidade e grava o histórico da relação no mesmo commit do pedido; recuperação consulta também o vínculo. Proteção de recibos históricos e contratos Site mantida. Testes acrescentados para criação real em emulador, escolha de destino não primário, unidade obsoleta sem escrita, e recuperação. Não afirmar aprovação antes do laboratório. Sem ativação produtiva.
+
+Consolidação OP10/B: R80/R77/R84 do run 48970415305 falharam em literais anteriores (sem preseleção explícita / limite fixo); preservados requisitos com comportamento de múltiplos destinos, identificação inequívoca, expansão progressiva e reinício por contexto. Evitado enriquecimento separado do cliente antes do commit de destino. Recuperação rejeita relação órfã, owner-only e limite de escritas explícitos. Novo HEAD exige laboratório. Nenhum green artificial ou alteração produtiva.

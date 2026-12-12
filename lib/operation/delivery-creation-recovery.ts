@@ -102,7 +102,7 @@ export function classifyDeliveryAttempt(attempt:DeliveryCreationAttempt,evidence
  for(const order of attempt.orders){
   const e=evidence.find(item=>item.id===order.id);
   if(!e||e.fromCache!==false||e.hasPendingWrites!==false)return 'uncertain';
-  if(!e.exists)continue;
+  if(!e.exists){if(e.placeLink)return 'conflict';continue;}
   // Same actual creation receipt, not just an occupied commercial ID.
   if(!e.data||e.data.id!==order.id||e.data.created_at!==order.created_at||e.data.manual_contact_revision!==order.manual_contact_revision)return 'conflict';
   if(order.selected_place){const choice=order.selected_place,link=e.placeLink;if(!sameDeliveryPlaceSelection(e.data.selected_place,choice)||!link||link.delivery_id!==order.id||link.place_id!==choice.placeId||link.unit_id!==choice.unitId||link.customer_id!==choice.customerId||link.address_id!==choice.addressId||link.address_snapshot!==choice.addressSnapshot)return 'conflict';}
@@ -120,8 +120,8 @@ export function sameDeliveryAttemptContext(a:DeliveryCreationAttempt,day:string,
 export function deliveryAttemptWriter(attempt:DeliveryCreationAttempt):'single'|'batch'{
  return attempt.writer??(attempt.orders.length>1||attempt.orders[0]?.origin==='ifood'?'batch':'single');
 }
-export function requiresConfirmedCreation(order:Pick<Delivery,'source_system'|'manual_contact_revision'>):boolean{
- return order.source_system!=='dfl_site'&&Boolean(order.manual_contact_revision);
+export function requiresConfirmedCreation(order:Pick<Delivery,'source_system'|'manual_contact_revision'|'selected_place'>):boolean{
+ return order.source_system!=='dfl_site'&&Boolean(order.manual_contact_revision||order.selected_place);
 }
 /** A server snapshot may already have arrived during the write. Never replace
  * that version (or duplicate it) with the prepared creation payload.

@@ -49,6 +49,7 @@ const placeLink={id:'order-fixture',delivery_id:placeOrder.id,place_id:placeChoi
 assert.equal(api.classifyDeliveryAttempt(placeAttempt.attempt,[evidence(placeOrder,{placeLink})]),'confirmed');
 assert.equal(api.classifyDeliveryAttempt(placeAttempt.attempt,[evidence(placeOrder,{placeLink:{...placeLink,unit_id:'wrong'}})]),'conflict');
 assert.equal(api.classifyDeliveryAttempt(placeAttempt.attempt,[evidence(placeOrder)]),'conflict');
+assert.equal(api.classifyDeliveryAttempt(placeAttempt.attempt,[evidence(placeOrder,{exists:false,data:undefined,placeLink})]),'conflict');
 assert.throws(()=>api.reserveDeliveryAttempt(s,'owner-invalid',attempt([{...placeOrder,customer_id:'other'}])));
 const platform={...order(),origin:'food99',order_id:'123456'};assert.throws(()=>api.reserveDeliveryAttempt(s,'owner-a',attempt([platform])));
 platform.id=identity.deliveryImportDocumentId(platform);const c=api.reserveDeliveryAttempt(s,'owner-a',attempt([platform]));api.finishDeliveryAttempt(s,c);
