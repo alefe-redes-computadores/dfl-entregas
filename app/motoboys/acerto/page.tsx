@@ -22,7 +22,7 @@ import { deliveryCustomerCharge } from '@/lib/delivery-finance';
 import { settlementVisualLines, settlementAdjustmentText } from '@/lib/motoboy-settlement-visual';
 import { settlementImagePolicy } from '@/lib/motoboy-settlement-export';
 import { recordedSettlementRows, recordedSettlementText } from '@/lib/operation/recorded-settlement';
-import { receiptCounts, receiptRouteHeading, receiptImagePages, RECEIPT_DETAIL_SCALE, validatedReceiptPng, receiptPngByteLength } from '@/lib/settlement-receipt-presentation';
+import { receiptCounts, receiptRouteHeading, receiptImagePages, receiptDetailHeight, RECEIPT_DETAIL_SCALE, validatedReceiptPng, receiptPngByteLength } from '@/lib/settlement-receipt-presentation';
 
 const fromKey=(key:string)=>new Date(`${key}T12:00:00-03:00`);
 const shift=(key:string,days:number)=>{const date=fromKey(key);date.setDate(date.getDate()+days);return operationalDateKey(date);};
@@ -455,9 +455,8 @@ function Content(){
     const imagePages=exportPolicy.detailed ? receiptImagePages(settlementImageRows) : [[]];
     for(let pageIndex=0;pageIndex<imagePages.length;pageIndex++){
     const settlementImageRows=imagePages[pageIndex];
-    const visibleImageRows=settlementImageRows.slice(0,72);
-    const imageExtraRows=settlementImageRows.length-visibleImageRows.length;
-    const settlementDetailHeight=Math.max(235,100+visibleImageRows.reduce((height,item)=>height+(item.type==='header'?46:'meta' in item?52:40),0)+(imageExtraRows?55:0));
+    const visibleImageRows=settlementImageRows;
+    const settlementDetailHeight=receiptDetailHeight(visibleImageRows);
     const imageHeight=exportPolicy.detailed?1340+settlementDetailHeight+84:exportPolicy.summaryCanvasHeight;
     const scale=exportPolicy.detailed?RECEIPT_DETAIL_SCALE:1;
     const canvas=document.createElement('canvas');canvas.width=Math.ceil(1080*scale);canvas.height=Math.ceil(imageHeight*scale);
@@ -468,7 +467,7 @@ function Content(){
     await paintDflBrand(ctx,64,65,102);
     const label=(value:string,x:number,y:number,font:string,color:string,maxWidth:number)=>{ctx.textAlign='left';ctx.font=font;ctx.fillStyle=color;ctx.fillText(paintFittedText(ctx,value,maxWidth),x,y);};
     label('DFL ENTREGAS',190,103,'900 30px Arial','#34d399',790);
-    label('ACERTO DO MOTOBOY',190,148,'900 41px Arial','#f8fafc',820);
+    label(exportPolicy.detailed?'ACERTO DETALHADO':'ACERTO RESUMIDO',190,148,'900 41px Arial','#f8fafc',820);
     label(motoboy.name,64,238,'900 50px Arial','#f8fafc',700);
     label(fromKey(date).toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'}),65,283,'600 25px Arial','#94a3b8',860);
     // Resultado primeiro: hierarquia visual uniforme, valores preservados.
@@ -517,14 +516,14 @@ function Content(){
       if('meta' in item && typeof item.meta==='string')label(item.meta,85,detailY+20,'600 19px Arial','#94a3b8',900);
       detailY+='meta' in item?52:40;
     });
-    if(imageExtraRows>0)label(`+ ${imageExtraRows} linhas omitidas na imagem · confira no app`,82,detailY,'700 20px Arial','#fbbf24',890);
+    if(detailY>1340+settlementDetailHeight+22)throw Error('Detalhamento excedeu a área de renderização');
     }else{
       round(48,1340,984,92,24,'#171b20','#2c3339');
       label('RESUMO PARA CONFERÊNCIA RÁPIDA',80,1377,'900 25px Arial','#f8fafc',914);
       label('Texto completo disponível em Copiar texto do acerto.',80,1410,'600 21px Arial','#94a3b8',912);
     }
 
-    label('DFL ENTREGAS  •  RESUMO DE CONFERÊNCIA',60,imageHeight-32,'700 21px Arial','#7b919a',930);
+    label(exportPolicy.detailed?`DFL ENTREGAS · DETALHAMENTO ${pageIndex+1}/${imagePages.length}`:'DFL ENTREGAS · RESUMO DE CONFERÊNCIA',60,imageHeight-32,'700 21px Arial','#a1a1aa',930);
     const dataUrl=validatedReceiptPng(canvas); // validar pixels e liberar buffer antes da próxima página
     const filePage=imagePages.length>1?`-parte-${String(pageIndex+1).padStart(2,'0')}-de-${String(imagePages.length).padStart(2,'0')}`:'';
     const filename=`acerto-${motoboy.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')}-${date}-${exportPolicy.suffix}${filePage}.png`;

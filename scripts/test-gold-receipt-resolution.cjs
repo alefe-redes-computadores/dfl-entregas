@@ -15,3 +15,8 @@ const valid='data:image/png;base64,'+'A'.repeat(240);const mock=(blank=false)=>(
 const sample=mock();assert.equal(validatedReceiptPng(sample),valid);assert.equal(sample.width,0);assert.throws(()=>validatedReceiptPng(mock(true)),/conteúdo visual/);assert.equal(receiptPngByteLength('data:image/png;base64,YQ=='),1);
 assert(acerto.includes("if(mode==='detailed')await Share.share({title:'Acerto DFL',files:savedUris"));assert(acerto.includes('stat.size!==receiptPngByteLength(item.dataUrl)'));
 console.log('IV-R3: bounded canvas, blank image rejection, file-only detailed share and route sequence suggestions');
+
+const rp=load('lib/settlement-receipt-presentation.ts');
+assert.throws(()=>rp.receiptDetailHeight(Array.from({length:19},()=>({type:'detail',meta:'x'}))),/limite seguro/);
+for(const page of pages)assert(Math.ceil((1340+rp.receiptDetailHeight(page)+84)*rp.RECEIPT_DETAIL_SCALE)<=2000);
+assert(!acerto.includes('linhas omitidas na imagem'),'renderer rejects overflow rather than silently omitting records');

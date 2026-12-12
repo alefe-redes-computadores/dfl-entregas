@@ -10,9 +10,15 @@ export function receiptRouteHeading(label:string,orders:number,visits:number){re
 export const RECEIPT_PAGE_ROWS=72;
 export const RECEIPT_DETAIL_BUDGET=950;
 export const RECEIPT_DETAIL_SCALE=.8;
+export function receiptRowHeight(row:{type:string}):number{return row.type==='header'?46:'meta' in row?52:40;}
+export function receiptDetailHeight(rows:readonly {type:string}[]):number{
+ const sum=rows.reduce((height,row)=>height+receiptRowHeight(row),0);
+ if(rows.length>RECEIPT_PAGE_ROWS||sum>RECEIPT_DETAIL_BUDGET)throw Error('Página do comprovante excede limite seguro');
+ return Math.max(235,100+sum);
+}
 export function receiptImagePages<T extends {type:string}>(rows:readonly T[]):T[][]{
  const pages:T[][]=[];let page:T[]=[],height=0;
- for(const row of rows){const cost=row.type==='header'?46:'meta' in row?52:40;
+ for(const row of rows){const cost=receiptRowHeight(row);
   if(page.length&&(height+cost>RECEIPT_DETAIL_BUDGET||page.length>=RECEIPT_PAGE_ROWS)){pages.push(page);page=[];height=0;}
   page.push(row);height+=cost;
  }

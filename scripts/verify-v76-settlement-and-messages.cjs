@@ -21,7 +21,7 @@ ok(repeatedAcrossRoutes.physicalDeliveryCount===2,'mesmo endereço em rotas dife
 const page=fs.readFileSync('app/motoboys/acerto/page.tsx','utf8');
 const whatsapp=fs.readFileSync('lib/whatsapp.ts','utf8');
 ok(page.includes('Caixa separado')&&page.includes('Compensar diária nas vendas')&&page.includes('Conferência manual'),'três estratégias explícitas');
-ok(page.includes('CONTAGEM POR ROTA')&&page.includes('groupedExplanation'),'comprovante explica pedidos paradas e agrupamentos');
+ok(page.includes('*Rotas e serviços*')&&page.includes('groupedExplanation')&&page.includes('receiptCounts(item.orderCount,item.physicalDeliveryCount)'),'comprovante explica pedidos paradas e agrupamentos');
 ok(page.includes('settlementEquation')&&page.includes('settlement_strategy:settlementStrategy'),'equação visível e estratégia auditável');
 ok(whatsapp.includes("groupedPending.length===0?'✅ *Todos os pedidos estão pagos*'")&&whatsapp.includes('const paymentAction ='),'pago não desaparece em grupos');
 ok(whatsapp.includes("parts.push('', '🗺️ *Abrir no mapa:*', mapLink)"),'mensagem agrupada individual preserva mapa');

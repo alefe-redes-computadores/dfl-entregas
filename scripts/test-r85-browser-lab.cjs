@@ -1224,6 +1224,9 @@ try{
       sessionStorage.setItem('r85:export-fixture','1');
       Object.defineProperty(navigator,'share',{value:undefined,configurable:true});
       window.__r85CanvasText=[];
+      window.__r85ReceiptPng=[];
+      const encode=HTMLCanvasElement.prototype.toDataURL;
+      HTMLCanvasElement.prototype.toDataURL=function(...args){const data=encode.apply(this,args);if(this.width===1080||this.width===864)window.__r85ReceiptPng.push({data,width:this.width,height:this.height});return data;};
       Object.defineProperty(CanvasRenderingContext2D.prototype,'roundRect',{value:undefined,configurable:true});
       const original=CanvasRenderingContext2D.prototype.fillText;
       CanvasRenderingContext2D.prototype.fillText=function(text,...args){window.__r85CanvasText.push(String(text));return original.call(this,text,...args);};
@@ -1243,7 +1246,7 @@ try{
     exportPage.on('download',capture);
     async function exportMode(label,expected,suffix){
       pngs.length=0;
-      await exportPage.evaluate(()=>{window.__r85CanvasText=[];});
+      await exportPage.evaluate(()=>{window.__r85CanvasText=[];window.__r85ReceiptPng=[];});
       await exportPage.getByRole('button',{name:'Compartilhar acerto',exact:true}).click();
       const sheet=exportPage.getByRole('dialog',{name:'Compartilhar acerto',exact:true});
       await sheet.getByRole('button',{name:new RegExp('^'+label)}).click();
@@ -1251,6 +1254,8 @@ try{
       await sheet.waitFor({state:'hidden'});
       for(let i=0;i<80&&pngs.length<expected;i++)await new Promise(resolve=>setTimeout(resolve,250));
       assert.equal(pngs.length,expected,'number of actually downloaded PNGs for '+suffix);
+      const rendered=await exportPage.evaluate(()=>window.__r85ReceiptPng);
+      assert.equal(rendered.length,expected,'one encoded bitmap per expected page');
       for(let i=0;i<pngs.length;i++){
         const download=pngs[i];
         const filename=download.suggestedFilename();
@@ -1259,16 +1264,22 @@ try{
         await download.saveAs(destination);
         const bytes=fs.readFileSync(destination);
         assert.equal(bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a','real PNG header');
-        assert.equal(bytes.readUInt32BE(16),1080,'canvas width');
+        const pageIndex=expected===1?0:Number(/-parte-(\d+)-de-\d+\.png$/.exec(filename)?.[1])-1;
+        assert(Number.isInteger(pageIndex)&&pageIndex>=0&&pageIndex<expected,'valid page index');
+        if(expected>1)assert(filename.endsWith('-de-'+String(expected).padStart(2,'0')+'.png'),'file declares total pages');
+        assert.equal(bytes.readUInt32BE(16),suffix==='resumido'?1080:864,'canvas width');
         const height=bytes.readUInt32BE(20);
-        assert(suffix==='resumido'?height===1490:height>1490&&height<=4096,'bounded canvas height');
+        assert(suffix==='resumido'?height===1490:height>=1200&&height<=2000,'bounded canvas height');
+        assert(bytes.equals(Buffer.from(rendered[pageIndex].data.split(',')[1],'base64')),'download is the actual rendered bitmap without truncation');
         assert(bytes.length>10000,'rendered PNG is not empty');
       }
       return exportPage.evaluate(()=>window.__r85CanvasText);
     }
     const summary=await exportMode('Imagem resumida',1,'resumido');
     assert(summary.includes('35')&&summary.includes('R$ 100,00'),'summary draws real totals');
-    const details=await exportMode('Imagem detalhada',1,'detalhado');
+    // Fixture: 35 rows of 52px plus route, adjustment and collection headings; three bounded pages.
+    const details=await exportMode('Imagem detalhada',3,'detalhado');
+    for(let i=1;i<=3;i++)assert(details.includes(`DFL ENTREGAS · DETALHAMENTO ${i}/3`),'each page identifies its position');
     for(let i=1;i<=35;i++){
       const id='EX'+String(i).padStart(6,'0');
       assert(details.some(line=>line.includes(id)),'order '+id+' rendered in detailed pages');
@@ -1283,7 +1294,7 @@ try{
     assert(!details.some(line=>line.includes('VISITAS')),'equal order and visit counts are not repeated');
     assert(!details.some(line=>line.includes('linhas omitidas')),'no omitted rows');
     await exportPage.screenshot({path:path.join(artifacts,'settlement-export-ui-'+width+'.png'),fullPage:true});
-    console.log('R85_EXPORT_PASS width='+width+' summary=1 detailed=1 all_35_orders_rendered=true');
+    console.log('R85_EXPORT_PASS width='+width+' summary=1 detailed=3 all_35_orders_rendered=true');
   }finally{await exportPage.close();}
   // Actual masked field and picker share one value and a single focus boundary.
   const temporalPage=await ctx.newPage();
