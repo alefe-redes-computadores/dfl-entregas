@@ -13,6 +13,7 @@ import { createPortal } from 'react-dom';
 import {
   BrainCircuit,
   Check,
+  Minus,
   PackagePlus,
   Plus,
   Save,
@@ -806,7 +807,7 @@ function AccountShoppingList({uid}:{uid:string}) {
                   </div>
 
                   <p className="text-[11px] text-zinc-600">
-                    Agora{' '}
+                    Atual{' '}
                     {formatStockQuantity(
                       product.current_quantity,
                       product.unit,
@@ -845,27 +846,10 @@ function AccountShoppingList({uid}:{uid:string}) {
                                 product.unit,
                               );
                         })()}{' '}
-                        · {purchasePlan?.guard.mode === 'configured'
-                          ? 'baseado na meta'
-                          : purchasePlan?.guard.mode === 'history'
-                            ? 'histórico confiável'
-                            : 'histórico parcial'}
+                       
                       </p>
                     </div>
                   )}
-
-                  {purchasePlan &&
-                    purchasePlan.rawNet > 0 &&
-                    purchasePlan.net > purchasePlan.rawNet + 0.0001 && (
-                      <p className="mt-1 text-[11px] text-zinc-600">
-                        Necessidade matemática{' '}
-                        {formatStockQuantity(
-                          purchasePlan.rawNet,
-                          product.unit,
-                        )}{' '}
-                        · arredondada para a forma real de compra
-                      </p>
-                    )}
 
                   {(purchasePlan?.committed || 0) > 0 && (
                     <p className="mt-1 text-[11px] font-bold text-emerald-400">
@@ -880,7 +864,7 @@ function AccountShoppingList({uid}:{uid:string}) {
 
               </div>
 
-              <div className={`mt-1.5 grid gap-1.5 border-t border-zinc-800/70 pt-1.5 ${(product.presentations || []).filter((item) => item.active && item.conversion_quantity > 0).length > 1 ? "grid-cols-[minmax(0,1fr)_92px]" : "grid-cols-[92px]"}`}>
+              <div className={`mt-1.5 grid gap-1.5 border-t border-zinc-800/70 pt-1.5 ${(product.presentations || []).filter((item) => item.active && item.conversion_quantity > 0).length > 1 ? "grid-cols-1 min-[400px]:grid-cols-[minmax(0,1fr)_140px]" : "grid-cols-[minmax(0,160px)]"}`}>
                 {(product.presentations || []).filter((item) => item.active && item.conversion_quantity > 0).length > 1 && (
                   <div className="min-w-0">
                     <label className="mb-1 block text-[10px] font-black uppercase tracking-wider text-zinc-600">Forma de compra</label>
@@ -890,11 +874,11 @@ function AccountShoppingList({uid}:{uid:string}) {
                   </div>
                 )}
 
-                <div className="w-[92px] shrink-0">
+                <div className="min-w-0">
                   <p className="mb-1 text-[10px] font-black uppercase tracking-wider text-zinc-600">
                     Qtd. ({purchasePlan?.presentation?.purchase_unit || product.unit})
                   </p>
-                  <input
+                  <div className="flex items-center gap-1"><button type="button" aria-label={`Diminuir quantidade de ${product.name}`} onClick={()=>{manualPurchaseQuantities.current.add(product.id);setQuantities(value=>({...value,[product.id]:String(Number(Math.max(0,parseStockQuantityInput(value[product.id]??String(purchasePlan?.purchaseQuantity||1))-1).toFixed(3)))}));marketHaptic();}} className="grid h-11 w-10 shrink-0 place-items-center rounded-xl border border-zinc-700 text-zinc-300"><Minus size={16}/></button><input
                   inputMode="decimal"
                   value={
                     quantities[product.id] ??
@@ -924,11 +908,11 @@ function AccountShoppingList({uid}:{uid:string}) {
                   }}
                   aria-label={`Quantidade de compra de ${product.name}`}
                   aria-invalid={!!selected[product.id] && !validateStockPurchaseQuantity(quantities[product.id] ?? String(purchasePlan?.purchaseQuantity || 1), purchasePlan?.presentation?.purchase_unit || product.unit).valid}
-                  className="h-11 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-2 text-right font-black text-zinc-100 outline-none aria-invalid:border-red-500/60"
-                />
+                  className="h-11 min-w-0 flex-1 rounded-xl border border-zinc-700 bg-zinc-950 px-1 text-center font-black text-zinc-100 outline-none aria-invalid:border-red-500/60"
+                /><button type="button" aria-label={`Aumentar quantidade de ${product.name}`} onClick={()=>{manualPurchaseQuantities.current.add(product.id);setQuantities(value=>({...value,[product.id]:String(Number((Math.max(0,parseStockQuantityInput(value[product.id]??String(purchasePlan?.purchaseQuantity||1)))+1).toFixed(3)))}));marketHaptic();}} className="grid h-11 w-10 shrink-0 place-items-center rounded-xl border border-amber-500/25 text-amber-300"><Plus size={16}/></button></div>
                 </div>
               </div>
-              <p className="mt-1 text-[11px] text-emerald-300">Entrada prevista: {physicalPurchaseContent(parseStockQuantityInput(quantities[product.id] ?? String(purchasePlan?.purchaseQuantity || 1))*(purchasePlan?.presentation?.conversion_quantity || 1),product.unit,product.loose_units_per_package)}</p>
+              <p className="mt-1 text-[11px] text-emerald-300">Entrada prevista: {physicalPurchaseContent(parseStockQuantityInput(quantities[product.id] ?? String(purchasePlan?.purchaseQuantity || 1))*(purchasePlan?.presentation?.conversion_quantity || 1),product.unit,product.loose_units_per_package)}</p><p className="mt-1 text-[11px] font-bold text-emerald-300">Estoque após esta reposição: {formatStockQuantity(product.current_quantity+parseStockQuantityInput(quantities[product.id] ?? String(purchasePlan?.purchaseQuantity || 1))*(purchasePlan?.presentation?.conversion_quantity || 1),product.unit)}</p>
 
               {recommendation && (
                 <details className="mt-1.5 border-t border-zinc-800/60 pt-1.5">
@@ -936,6 +920,19 @@ function AccountShoppingList({uid}:{uid:string}) {
                     Por que esta sugestão?
                   </summary>
                   <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-500">Até o mínimo <b className="text-zinc-300">{operationTiming.minimum}</b> · até zerar <b className="text-zinc-300">{operationTiming.zero}</b> · reposição <b className="text-zinc-300">{operationTiming.lead}</b></p>
+                  {purchasePlan &&
+                    purchasePlan.rawNet > 0 &&
+                    purchasePlan.net > purchasePlan.rawNet + 0.0001 && (
+                      <p className="mt-1 text-[11px] text-zinc-600">
+                        Necessidade matemática{' '}
+                        {formatStockQuantity(
+                          purchasePlan.rawNet,
+                          product.unit,
+                        )}{' '}
+                        · arredondada para a forma real de compra
+                      </p>
+                    )}
+
                   <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-500">
                     {purchasePlan?.guard.reason}. {recommendation.explanation}
                     {` Prazo de reposição: ${recommendation.leadTimeDays.toLocaleString(
