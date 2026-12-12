@@ -54,6 +54,19 @@ const str=(v:unknown):v is string=>typeof v==='string';
 const bool=(v:unknown):v is boolean=>typeof v==='boolean';
 const isObject=(v:unknown):v is Record<string,unknown>=>Boolean(v&&typeof v==='object'&&!Array.isArray(v));
 const inValues=(v:unknown,values:readonly string[])=>str(v)&&values.includes(v);
+export type DeliveryPlaceSelection={placeId:string;bindingId:string;unitId:string;customerId:string;addressId:string;addressSnapshot:string;unitLabel:string};
+export function validDeliveryPlaceSelection(v:unknown):v is DeliveryPlaceSelection{
+ if(!isObject(v))return false;
+ const keys=['placeId','bindingId','unitId','customerId','addressId','addressSnapshot','unitLabel'];
+ if(Object.keys(v).length!==keys.length||!keys.every(k=>str(v[k])))return false;
+ const id=(s:unknown)=>str(s)&&s.length>0&&s.length<=256&&s.trim()===s&&!/[\/\x00-\x1f\x7f]/.test(s);
+ return /^place-[a-f0-9]{64}$/.test(String(v.placeId))&&/^destination-[a-f0-9]{64}$/.test(String(v.bindingId))&&
+ (v.unitId===''||/^unit-[a-f0-9]{64}$/.test(String(v.unitId)))&&id(v.customerId)&&id(v.addressId)&&
+ String(v.addressSnapshot).trim().length>0&&String(v.addressSnapshot).length<=2000&&String(v.unitLabel).length<=240;
+}
+export function sameDeliveryPlaceSelection(a:unknown,b:DeliveryPlaceSelection):boolean{
+ return validDeliveryPlaceSelection(a)&&a.placeId===b.placeId&&a.bindingId===b.bindingId&&a.unitId===b.unitId&&a.customerId===b.customerId&&a.addressId===b.addressId&&a.addressSnapshot===b.addressSnapshot&&a.unitLabel===b.unitLabel;
+}
 const payments=['dinheiro','pix','cartao','cartao_credito','cartao_debito'];
 function beverageLinks(v:unknown):boolean{
  return Array.isArray(v)&&v.every(x=>isObject(x)&&str(x.name)&&str(x.product_id)&&str(x.product_name)&&typeof x.qty==='number'&&Number.isFinite(x.qty)&&x.qty>0&&x.unit==='un');
@@ -73,6 +86,7 @@ export function validateDeliveryFormFields(variant:'new'|'edit',v:unknown):boole
    !inValues(v.fulfillmentMode,['delivery','external_delivery','pickup','counter'])||!(inValues(v.paymentMethod,payments)||(variant==='edit'&&v.paymentMethod===null))||
    !inValues(v.splitOtherMethod,variant==='new'?['pix','cartao']:['pix','cartao','cartao_credito','cartao_debito'])||
    !(v.temporaryCustomerId===null||str(v.temporaryCustomerId))||!beverageLinks(v.beverageLinks))return false;
+ if(v.selectedPlace!==undefined&&v.selectedPlace!==null&&!validDeliveryPlaceSelection(v.selectedPlace))return false;
  if(variant==='edit')return bool(v.notifyWhatsapp)&&bool(v.moveWholeStop)&&(v.selectedCustomerId===undefined||str(v.selectedCustomerId));
  if(!['selectedCustomerId','selectedCustomerLabel','activeDraftId'].every(k=>str(v[k]))||
     !['keetaMethodKnown','isParserOpen','whatsappNoticeRequested','excludeCustomerMetrics'].every(k=>bool(v[k]))||

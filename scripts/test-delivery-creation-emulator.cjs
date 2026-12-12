@@ -18,7 +18,8 @@ function load(file){
   if(id==='firebase/firestore')return firestore;
   if(!id.startsWith('@/')&&!id.startsWith('.'))throw Error('unexpected dependency '+id);
   const next=id.startsWith('@/')?path.resolve(id.slice(2)):path.resolve(path.dirname(file),id);
-  return load(next+'.ts');
+  for(const candidate of [next+'.ts',path.join(next,'index.ts')])if(fs.existsSync(candidate))return load(candidate);
+  throw Error('missing dependency '+id);
  },m,m.exports);return m.exports;
 }
 const api=load('lib/operation/delivery-creation-recovery.ts'),identity=load('lib/operation/delivery-import-identity.ts');
@@ -33,8 +34,8 @@ const same=source.slice(source.indexOf('const sameExternalDelivery = '),source.i
 const stamp='2026-12-11T20:00:00.000Z';
 const order=n=>({id:'dfl-guardian-iv-emulator-'+String(n).padStart(12,'0'),manual_contact_revision:'bot-v1-00000000-0000-4000-8000-'+String(n).padStart(12,'0'),origin:'loja',fulfillment_mode:'counter',route_id:'',customer_id:'',address_string:'',maps_link:'',value:30,is_paid:true,payment_method:'pix',notify_whatsapp:false,manual_messaging_opt_in_v1:false,created_at:stamp,createdAt:stamp,updated_at:stamp});
 const sanitize=value=>JSON.parse(JSON.stringify(value));
-function setup(db,{gate=Promise.resolve(),loseAck=false,failCache=false}={}){
- let state={user:{uid:owner},deliveries:[],customers:[],routes:[],storeSettings:{isOpen:false},syncError:false};
+function setup(db,{gate=Promise.resolve(),loseAck=false,failCache=false,routes=[]}={}){
+ let state={user:{uid:owner},deliveries:[],customers:[],routes,storeSettings:{isOpen:false},syncError:false};
  const receipts=[];
  const queue=load('lib/store/keyedWriteQueue.ts').createKeyedWriteQueue();
  const transaction=async(database,fn)=>{
@@ -47,6 +48,7 @@ function setup(db,{gate=Promise.resolve(),loseAck=false,failCache=false}={}){
   db,runTransaction:transaction,queueEntityWrite:queue,deliveryMutationLocks:new Set(),sanitizeForFirebase:sanitize,isCancelledSiteDelivery:()=>false,
   get:()=>state,set:patch=>{const value=typeof patch==='function'?patch(state):patch;state={...state,...value};if(failCache&&value.deliveries?.length)throw Error('synthetic cache quota');},
   beginOperationalWrite:()=>('receipt-'+receipts.length),finishOperationalWrite:(_uid,_token,status)=>receipts.push(status),
+  prepareSelectedPlaceOrder:load('lib/customer-places-store.ts').prepareSelectedPlaceOrder,
   newFinancialEncoding:load('lib/operation/financial-epoch.ts').newFinancialEncoding,assertNewFinancialEncodingAuthorized:async()=>{throw Error('epoch not active in baseline')},
   recordActionLatency:()=>{},toast:{warning:()=>{}},autoOrganizeLoadedRouteAfterInsert:async()=>{},console:{error:()=>{},warn:()=>{}}
  };
@@ -87,6 +89,26 @@ async function main(){
   await cacheFailure.single(d6);
   assert.deepEqual(cacheFailure.receipts,['confirmed'],'cache failure after ACK cannot turn remote write into failure');
   assert.equal(api.classifyDeliveryAttempt({orders:[d6]},await evidence(db2,[d6])),'confirmed');
+  const domain=load('lib/customer-places.ts'),repo=load('lib/customer-places-store.ts').createPlaceRepository(db,()=>{});
+  const fields={...domain.EMPTY_PLACE,name:'Local de criação sintético',street:'Rua Transacional',number:'150',neighborhood:'Bairro Teste',city:'Cidade Teste',uf:'MG'};
+  const place=(await repo.create(fields)).place,customerId='atomic-place-customer',address='Rua Transacional, 150 - Bairro Teste';
+  await firestore.setDoc(firestore.doc(db,'customers',customerId),{id:customerId,name:'Pessoa sintética',addresses:[{id:'dest-secondary',address,primary:false},{id:'dest-primary',address:'Rua Diferente, 5',primary:true}]});
+  const binding=await repo.bind({placeId:place.id,customerId,addressId:'dest-secondary',addressSnapshot:address,unit:{kind:'apartamento',tower:'Torre B',number:'202'},expectedBinding:null,confirmMove:false});
+  const choice={placeId:place.id,bindingId:binding.id,unitId:binding.unit_id,customerId,addressId:'dest-secondary',addressSnapshot:address,unitLabel:'Torre B · Apartamento 202'};
+  const localRoute={id:'atomic-place-route',name:'Rota 1',status:'aberta',motoboy_id:'synthetic-driver',created_at:stamp,createdAt:stamp,updated_at:stamp};
+  await firestore.setDoc(firestore.doc(db,'routes',localRoute.id),localRoute);
+  const linked={...order(7),fulfillment_mode:'delivery',route_id:localRoute.id,customer_id:customerId,address_string:address,selected_place:choice};
+  const atomic=setup(db,{routes:[localRoute]});
+  await atomic.single(linked);
+  const persisted=(await firestore.getDocFromServer(firestore.doc(db,'customer_place_orders',await domain.orderDocumentId(linked.id)))).data();
+  assert.equal(persisted.unit_id,choice.unitId);assert.equal(persisted.address_id,'dest-secondary');assert.equal(persisted.customer_id,customerId);
+  const linkedEvidence=(await evidence(db2,[linked]))[0];assert.equal(api.classifyDeliveryAttempt({orders:[linked]},[{...linkedEvidence,placeLink:persisted}]),'confirmed');
+  assert.equal(api.classifyDeliveryAttempt({orders:[linked]},[{...linkedEvidence,placeLink:null}]),'conflict');
+  const stale={...order(8),fulfillment_mode:'delivery',route_id:localRoute.id,customer_id:customerId,address_string:address,selected_place:{...choice,unitId:'unit-'+'f'.repeat(64)}};
+  const remoteRoute=(await firestore.getDocFromServer(firestore.doc(db,'routes',localRoute.id))).data();
+  await assert.rejects(()=>setup(db2,{routes:[remoteRoute]}).single(stale),/vínculo do local mudou/);
+  assert.equal((await evidence(db,[stale]))[0].exists,false,'stale unit cannot leave a committed delivery');
+  assert.equal((await firestore.getDocFromServer(firestore.doc(db,'customer_place_orders',await domain.orderDocumentId(stale.id)))).exists(),false);
   console.log('GUARDIAN_IV_CREATION_EMULATOR: real transaction, no pre-ACK projection, lost ACK, same-ID race, atomic conflict, cache failure and owner-only PASS');
  }finally{await env.cleanup();}
 }

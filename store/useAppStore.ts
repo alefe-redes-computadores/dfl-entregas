@@ -1,6 +1,7 @@
 import {transitionShift,normalizeShiftRoster,currentOpenShift,shiftForNewRecord,assertSameOpenShift,type ShiftReceipt,type ShiftRosterChange} from '@/lib/operation/shift-context';
 import {findStrongCustomer,activeCustomer,assertActiveCustomerRecord,assertActiveCustomerLinks} from '@/lib/customer-identity-360';
 import {assertBeverageCatalogLinks} from '@/lib/operation/beverage-normalization';
+import {prepareSelectedPlaceOrder} from '@/lib/customer-places-store';
 import {customerIdentityRequest} from '@/lib/integration/client/customerIdentity';
 import { futureRoutePlan } from '@/lib/operation/future-route-planning';
 import { create } from 'zustand';
@@ -2243,7 +2244,7 @@ export const useAppStore = create<AppState>()(
 
         // O recibo de tentativa durável é a autoridade local até o ACK. Não
         // colocar uma venda não confirmada no cache operacional persistente.
-        const confirmOnly=requiresConfirmedCreation(delivery);
+        const confirmOnly=requiresConfirmedCreation(delivery)||Boolean(delivery.selected_place);
         if(!confirmOnly)set((state) => ({ deliveries: [deliveryWithTimestamp, ...state.deliveries] }));
         const r230DeliveryReceipt = beginOperationalWrite('delivery', actorUid);
 
@@ -2276,7 +2277,9 @@ export const useAppStore = create<AppState>()(
                 const settings=await transaction.get(doc(db,'store','store_settings'));
                 assertSameOpenShift(observedShift,settings.data()||{},new Date(now));
               }
+              const selectedPlace=delivery.selected_place?await prepareSelectedPlaceOrder(db,transaction,deliveryWithTimestamp):null;
               if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra o pedido.');
+              if(selectedPlace)transaction.set(selectedPlace.ref,selectedPlace.link);
               if(routeRef&&route)transaction.update(routeRef,sanitizeForFirebase(routeMembershipPatch(route,nextEntityRevision(route.updated_at??null))));
               transaction.set(ref, safeData);
             }));
@@ -2382,7 +2385,7 @@ export const useAppStore = create<AppState>()(
             updated_at: now,
           } as Delivery;
         });
-        const confirmOnly=prepared.some(requiresConfirmedCreation);
+        const confirmOnly=prepared.some(d=>requiresConfirmedCreation(d)||Boolean(d.selected_place));
         if(!confirmOnly)set((state) => ({ deliveries: [...prepared, ...state.deliveries] }));
         const batchReceipt = beginOperationalWrite('delivery', batchActorUid);
         try {
@@ -2413,7 +2416,9 @@ export const useAppStore = create<AppState>()(
                 const settings=await transaction.get(doc(db,'store','store_settings'));
                 assertSameOpenShift(batchShift,settings.data()||{},new Date(now));
               }
+              const selectedPlaces=await Promise.all(prepared.filter(d=>d.selected_place).map(d=>prepareSelectedPlaceOrder(db,transaction,d)));
               if(!syncOwnerStillCurrent(batchActorUid,get().user?.uid))throw Error('A conta mudou. Reabra o lote.');
+              for(const relation of selectedPlaces)if(relation)transaction.set(relation.ref,relation.link);
               for(const route of memberRoutes)transaction.update(doc(db,'routes',route.id),sanitizeForFirebase(routeMembershipPatch(route,nextEntityRevision(route.updated_at??null))));
               prepared.forEach((item, index) => transaction.set(refs[index], sanitizeForFirebase(item)));
             }));
@@ -2920,7 +2925,7 @@ export const useAppStore = create<AppState>()(
         let customerProjectionApplied=true;
         const conflictSnapshot:{delivery?:Delivery}={};
         const customerLinkChanged = updatedData.customer_id !== undefined && updatedData.customer_id !== deliveryToUpdate.customer_id;
-        const criticalOperation = isCompleting || isReopening || routeChanged || isReturning || contactChanged || Boolean(linkedContactPatch) || confirmingSitePix || confirmingManualPix || convertingCashToPix || expectedUpdatedAt!==undefined || customerLinkChanged || updatedData.drinks_catalog_links!==undefined;
+        const criticalOperation = isCompleting || isReopening || routeChanged || isReturning || contactChanged || Boolean(linkedContactPatch) || confirmingSitePix || confirmingManualPix || convertingCashToPix || expectedUpdatedAt!==undefined || customerLinkChanged || updatedData.drinks_catalog_links!==undefined || updatedData.selected_place!==undefined;
         const criticalQueuedAt = Date.now();
         let criticalRemoteStartedAt = 0;
         try {
@@ -2985,6 +2990,9 @@ export const useAppStore = create<AppState>()(
               if(dataWithTimestamp.drinks_catalog_links!==undefined&&remoteDelivery)await assertBeverageCatalogLinks([{raw:nextDelivery.drinks||'',links:dataWithTimestamp.drinks_catalog_links,previous:remoteDelivery.drinks_catalog_links}],async id=>{
                 const snap=await transaction.get(doc(db,'stock_products',id));return snap.exists()?{...snap.data(),id:snap.id} as StockProduct:undefined;
               });
+              const selectedPlace=updatedData.selected_place?await prepareSelectedPlaceOrder(db,transaction,nextDelivery):null;
+              if(!syncOwnerStillCurrent(state.user?.uid,get().user?.uid))throw Error('A conta mudou. Reabra o pedido.');
+              if(selectedPlace)transaction.set(selectedPlace.ref,selectedPlace.link);
               if(routeChanged&&remoteRoute)transaction.update(doc(db,'routes',remoteRoute.id),sanitizeForFirebase(routeMembershipPatch(remoteRoute,nextEntityRevision(remoteRoute.updated_at??null))));
               if(previousRef&&previousRemote)transaction.update(previousRef,sanitizeForFirebase(routeMembershipPatch(previousRemote,nextEntityRevision(previousRemote.updated_at??null))));
               transaction.update(deliveryRef, safeData);

@@ -44,8 +44,8 @@ import {useAppStore} from '@/store/useAppStore';
 const id='place-'+ 'a'.repeat(64);
 const snapshot=():PlaceDetails=>{
  const saved=sessionStorage.getItem('r85:places-data');if(saved)return JSON.parse(saved);
- const now=new Date().toISOString(),p:CustomerPlace={id,name:'Residencial Laboratório',street:'Rua Laboratório',number:'1',neighborhood:'Bairro Teste',city:'Cidade Teste',uf:'MG',postal_code:'',maps_link:'https://www.google.com/maps?q=-18.123,-46.123',access_reference:'Entrada pela portaria principal.',aliases:['Residencial anterior'],units:[{id:'unit-a',kind:'apartamento',tower:'Torre A',number:'202'},{id:'unit-b',kind:'apartamento',tower:'Torre B',number:'202'}],created_at:now,updated_at:now};
- return {place:p,destinations:[{id:'destination-fixture-a',place_id:id,unit_id:'unit-a',customer_id:'fixture-customer',address_id:'addr-primary',address_snapshot:'Rua Laboratório, 1',created_at:now,updated_at:now,history:[]},{id:'destination-fixture-b',place_id:id,unit_id:'unit-b',customer_id:'fixture-homonym',address_id:'addr-primary',address_snapshot:'Rua Laboratório, 1',created_at:now,updated_at:now,history:[]}],orders:[]};
+ const now=new Date().toISOString(),p:CustomerPlace={id,name:'Residencial Laboratório',street:'Rua Laboratório',number:'1',neighborhood:'Bairro Teste',city:'Cidade Teste',uf:'MG',postal_code:'',maps_link:'https://www.google.com/maps?q=-18.123,-46.123',access_reference:'Entrada pela portaria principal.',aliases:['Residencial anterior'],units:[{id:('unit-'+'a'.repeat(64)),kind:'apartamento',tower:'Torre A',number:'202'},{id:('unit-'+'b'.repeat(64)),kind:'apartamento',tower:'Torre B',number:'202'}],created_at:now,updated_at:now};
+ return {place:p,destinations:[{id:('destination-'+'a'.repeat(64)),place_id:id,unit_id:('unit-'+'a'.repeat(64)),customer_id:'fixture-customer',address_id:'addr-primary',address_snapshot:'Rua Laboratório, 1',created_at:now,updated_at:now,history:[]},{id:('destination-'+'b'.repeat(64)),place_id:id,unit_id:('unit-'+'b'.repeat(64)),customer_id:'fixture-homonym',address_id:'addr-primary',address_snapshot:'Rua Laboratório, 1',created_at:now,updated_at:now,history:[]}],orders:[]};
 };
 const save=(v:PlaceDetails)=>sessionStorage.setItem('r85:places-data',JSON.stringify(v));
 export function ownerPlaceRepository(uid:string){
@@ -676,6 +676,7 @@ try{
     await linkedSheet.getByRole('button',{name:'Usar nesta entrega',exact:true}).click();
     await linkedSheet.waitFor({state:'hidden'});
     assert.equal(await input.inputValue(),'Cliente Laboratório');
+    await discovery.getByText('Destino vinculado · Torre B · Apartamento 202',{exact:true}).waitFor();
     assert(await discovery.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'discovery has no horizontal overflow');
   }finally{await discoveryScenario.close();}
   const noPhoneScenario=await isolatedFormPage(),noPhonePage=noPhoneScenario.fixture;

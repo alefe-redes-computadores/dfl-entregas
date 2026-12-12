@@ -410,6 +410,8 @@ export interface SiteOrderTimelineEntry {
 
 export interface Delivery {
   id: string;
+  /** Local operational destination at explicit link confirmation; historical, never inferred from an address. */
+  selected_place?: import('@/lib/operation/delivery-form-draft').DeliveryPlaceSelection;
   route_id: string;
   /** Local operational competence, recorded from a confirmed opening receipt.
    * Commercial timestamps and platform identities are unchanged. */

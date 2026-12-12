@@ -731,7 +731,7 @@ function DeliveryDetailsContent() {
           <InfoRow
             icon={MapPin}
             label="Endereço"
-            value={operationalAddressLabel(delivery.address_string, customer?.neighborhood) || 'Não informado'}
+            value={[operationalAddressLabel(delivery.address_string, customer?.neighborhood)||'Não informado',delivery.selected_place?.addressSnapshot===delivery.address_string?delivery.selected_place.unitLabel:null].filter(Boolean).join(' · ')}
           />
         )}
 

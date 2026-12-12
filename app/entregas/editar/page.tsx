@@ -3,7 +3,7 @@
 import { DeliveryOriginChoices, DeliveryOriginChoice, DeliveryModalitySelector } from '@/components/deliveries/DeliveryOriginBadge';
 import { useOperationalDraftGuard } from '@/components/navigation/OperationalDraftGuard';
 import { useDeliveryFormDraft } from '@/hooks/useDeliveryFormDraft';
-import { validateDeliveryFormFields } from '@/lib/operation/delivery-form-draft';
+import { validateDeliveryFormFields,type DeliveryPlaceSelection } from '@/lib/operation/delivery-form-draft';
 import { DeliveryFormDraftPanel } from '@/components/deliveries/DeliveryFormDraftPanel';
 import { requestOperationalLeave, operationalBackTarget } from '@/lib/native/navigation';
 import { contactE164,contactChanged,contactDigits } from '@/lib/integration/contactCorrectionPolicy';
@@ -110,6 +110,7 @@ const [routeId, setRouteId] = useState('');
   const r74ConsentConfirmed = r74ConsentKey.length>0 && r74ConsentKey === currentR74ConsentKey;
   const [pendingContactCustomer,setPendingContactCustomer]=useState<Customer|null>(null);
   const [pendingPlaceDestination,setPendingPlaceDestination]=useState<CustomerDestinationChoice>();
+  const [selectedPlace,setSelectedPlace]=useState<DeliveryPlaceSelection|null>(null);
   const [temporaryCustomerId,setTemporaryCustomerId]=useState<string|null>(null);
   const [selectedCustomerId,setSelectedCustomerId]=useState('');
 
@@ -548,6 +549,7 @@ const [routeId, setRouteId] = useState('');
     setMapsLink(mapsLink);
     // Histórico do cliente não é código do pedido que está sendo editado.
     // O código persistido no pedido continua disponível no carregamento da entrega.
+    setSelectedPlace(null);
     toast.success('Cliente carregado.');
     return true;
   };
@@ -627,7 +629,7 @@ const [routeId, setRouteId] = useState('');
     }
   }, [deliveryId, deliveries, router, getCustomerById, routes, editOwner]);
 
-  const formSnapshot=useMemo(()=>({magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedCustomerId,streetAddress,mapsLink,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,isUrgent,excludeFromReports,drinks,beverageLinks,manualOrderItems,observation,notifyWhatsapp,moveWholeStop}),[magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedCustomerId,streetAddress,mapsLink,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,isUrgent,excludeFromReports,drinks,beverageLinks,manualOrderItems,observation,notifyWhatsapp,moveWholeStop]);
+  const formSnapshot=useMemo(()=>({magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,selectedCustomerId,streetAddress,mapsLink,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,isUrgent,excludeFromReports,drinks,beverageLinks,manualOrderItems,observation,notifyWhatsapp,moveWholeStop}),[magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,selectedCustomerId,streetAddress,mapsLink,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,isUrgent,excludeFromReports,drinks,beverageLinks,manualOrderItems,observation,notifyWhatsapp,moveWholeStop]);
   const localDraft=useDeliveryFormDraft({owner:editOwner,scope:JSON.stringify(['edit',deliveryId]),enabled:Boolean(editOwner&&currentDelivery),value:formSnapshot,revision:()=>editBaseline.current?.revision??null,dirty:draftGuard.dirty,suspended:isSaving||isDeleting,validate:(v):v is typeof formSnapshot=>validateDeliveryFormFields('edit',v),restore:saved=>{
       setMagicText(saved.magicText);
       setOrigin(saved.origin);
@@ -640,6 +642,7 @@ const [routeId, setRouteId] = useState('');
       setCustomerName(saved.customerName);
       setPhone(saved.phone);
       setTemporaryCustomerId(saved.temporaryCustomerId);
+      setSelectedPlace(saved.selectedPlace||null);
       setSelectedCustomerId(saved.selectedCustomerId||'');
       setStreetAddress(saved.streetAddress);
       setMapsLink(saved.mapsLink);
@@ -781,7 +784,9 @@ const [routeId, setRouteId] = useState('');
       const cleanValue = Math.max(0, customerCharge) + Math.max(0, subsidy);
       const cleanChangeFor = changeFor ? parseFloat(changeFor.replace(/\./g, '').replace(',', '.')) : undefined;
       const cleanStreet = fulfillmentMode === 'delivery' ? normalizeAddressText(streetAddress) : '';
-      const customerAddress = fulfillmentMode === 'pickup' ? '' : fulfillmentMode === 'delivery' ? canonicalizeOperationalAddress(cleanStreet,selectedAddressNeighborhood).address : streetAddress.trim();
+      const placeSelection=fulfillmentMode==='delivery'?selectedPlace:null;
+      if(placeSelection&&placeSelection.addressSnapshot!==streetAddress)throw Error('Confira o destino selecionado novamente antes de salvar.');
+      const customerAddress = fulfillmentMode === 'pickup' ? '' : fulfillmentMode === 'delivery' ? (placeSelection?.addressSnapshot||canonicalizeOperationalAddress(cleanStreet,selectedAddressNeighborhood).address) : streetAddress.trim();
       const rawPhone = explicitBrazilPhone(phone) || (phone.trim()&&phone===formatPhoneInput(currentDelivery?.phone||'') ? currentDelivery?.phone||'' : '');
 
       let resolvedMapsLink = mapsLink.trim();
@@ -805,6 +810,7 @@ const [routeId, setRouteId] = useState('');
           : undefined;
 
       const siteOwned=currentDelivery?.source_system==='dfl_site';
+      if(siteOwned&&placeSelection)throw Error('O destino comercial do Site deve ser conciliado na origem.');
       if(siteOwned&&Boolean(siteContactBaseline.current)&&contactChanged(siteContactBaseline.current?.phone,phone)){
         if(!contactE164(phone)){toast.error('Informe um telefone brasileiro completo e válido.');return;}
         const correction=await kickSiteContactCorrection({deliveryId,expectedPhone:contactDigits(siteContactBaseline.current?.phone),
@@ -860,6 +866,7 @@ const [routeId, setRouteId] = useState('');
         confirmation_code: origin === 'ifood' ? (confirmationCode || undefined) : undefined,
         // Nunca apaga um vínculo existente só porque o nome não foi resolvido.
         customer_id: customerId || currentDelivery?.customer_id || '',
+        ...(placeSelection?{selected_place:placeSelection}:{}),
         customer_name: customerName.trim() || undefined,
         value: cleanValue,
         customer_charge: Math.max(0, customerCharge),
@@ -906,7 +913,7 @@ const [routeId, setRouteId] = useState('');
         (fulfillmentMode==='delivery'||fulfillmentMode==='pickup') && !currentDelivery?.operational_dismissed_at;
       assertDraftCurrent();
       if (routeChanged && moveWholeStop && sameStopDeliveries.length > 1) {
-        if(linkedContactPatch||selectedData.manual_contact_revision!==currentDelivery?.manual_contact_revision||isPaid!==currentDelivery?.is_paid||cashToPix)throw Error('Salve primeiro o contato ou pagamento; depois mova a parada inteira.');
+        if(placeSelection||linkedContactPatch||selectedData.manual_contact_revision!==currentDelivery?.manual_contact_revision||isPaid!==currentDelivery?.is_paid||cashToPix)throw Error('Salve primeiro o contato ou pagamento; depois mova a parada inteira.');
         await moveRouteStop(deliveryId, routeId, sameStopDeliveries.map(item=>item.id), selectedData,baseline!.revision);
       } else {
         await updateDelivery(deliveryId, selectedData,linkedContactPatch,baseline!.revision);
@@ -1294,7 +1301,7 @@ const [routeId, setRouteId] = useState('');
         {/* CLIENTE E WHATSAPP */}
         <section className="flex flex-col gap-3 rounded-[24px] border border-zinc-800 bg-zinc-900/35 p-4">
           <div><p className="text-[10px] font-black uppercase tracking-[0.16em] text-violet-400">{String(3 + Number(fulfillmentMode === 'delivery') + Number(origin !== 'loja')).padStart(2, '0')} · Cliente</p><p className="mt-1 text-sm font-black text-zinc-200">Contato e identificação</p></div>
-          <CustomerAutocomplete value={customerName} onChange={name=>{setCustomerName(name);setSelectedCustomerId('');setTemporaryCustomerId(null);}} onSelect={handleCustomerSelect} customers={customers} deliveries={deliveries} enablePlaces addressContext={streetAddress} linkedCustomerId={currentDelivery?.customer_id||undefined} strictMatch={origin === 'ifood'} />
+          <CustomerAutocomplete value={customerName} onChange={name=>{setCustomerName(name);setSelectedCustomerId('');setTemporaryCustomerId(null);setSelectedPlace(null);}} onSelect={handleCustomerSelect} customers={customers} deliveries={deliveries} enablePlaces={currentDelivery?.source_system!=='dfl_site'} addressContext={streetAddress} linkedCustomerId={currentDelivery?.customer_id||undefined} strictMatch={origin === 'ifood'} />
 
           <div className="flex flex-col gap-2" data-dfl-whatsapp-compact="true">
             <div className="flex items-center gap-2">
@@ -1338,7 +1345,7 @@ const [routeId, setRouteId] = useState('');
           <div><p className="text-[10px] font-black uppercase tracking-[0.16em] text-sky-400">{String(4 + Number(fulfillmentMode === 'delivery') + Number(origin !== 'loja')).padStart(2, '0')} · Destino</p><p className="mt-1 text-sm font-black text-zinc-200">Endereço da entrega</p></div>
           <AddressAutocomplete
             value={streetAddress}
-            onChange={(next) => { if (!sameAddressPinAnchor(streetAddress,next)) setMapsLink(''); setStreetAddress(next); setSelectedAddressNeighborhood(''); if (formIssue?.field === 'address') setFormIssue(null); }}
+            onChange={(next) => { setSelectedPlace(null);if (!sameAddressPinAnchor(streetAddress,next)) setMapsLink(''); setStreetAddress(next); setSelectedAddressNeighborhood(''); if (formIssue?.field === 'address') setFormIssue(null); }}
             onNeighborhoodResolved={setSelectedAddressNeighborhood}
             onMapsLinkDetected={setMapsLink}
             placeholder="Ex: Rua Major Gote, 100, Bairro"
@@ -1653,7 +1660,7 @@ const [routeId, setRouteId] = useState('');
         setTemporaryCustomerId(selected.id);
         setPendingContactCustomer(null);
         toast.info('Destino temporário selecionado, sem alterar o cadastro.');
-      }:undefined} onClose={()=>{setPendingPlaceDestination(undefined);setPendingContactCustomer(null);}} onConfirm={(phone,address)=>{if(!applyCustomerSelection(pendingContactCustomer,phone,address))return;setTemporaryCustomerId(null);setPendingContactCustomer(null);}} onAddAddress={origin==='ifood'?undefined:async(address,makePrimary)=>{
+      }:undefined} onClose={()=>{setPendingPlaceDestination(undefined);setPendingContactCustomer(null);}} onConfirm={(phone,address)=>{if(!applyCustomerSelection(pendingContactCustomer,phone,address))return;const choice=pendingPlaceDestination;if(choice&&address?.id===choice.address.id&&address.address===choice.address.address)setSelectedPlace({placeId:choice.placeId,bindingId:choice.bindingId,unitId:choice.unitId,customerId:pendingContactCustomer.id,addressId:address.id,addressSnapshot:address.address,unitLabel:choice.unitLabel});setTemporaryCustomerId(null);setPendingPlaceDestination(undefined);setPendingContactCustomer(null);}} onAddAddress={origin==='ifood'?undefined:async(address,makePrimary)=>{
         const customer=pendingContactCustomer;
         if(!customer)return undefined;
         const existing=customerAddresses(customer);

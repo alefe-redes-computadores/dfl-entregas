@@ -1,6 +1,6 @@
 import type { Delivery } from '@/types';
 import { deliveryImportDocumentId } from './delivery-import-identity';
-import {finishLinkedDeliveryFormDraft,validDeliveryFormDraftLink,type DeliveryFormDraftLink} from './delivery-form-draft';
+import {finishLinkedDeliveryFormDraft,validDeliveryFormDraftLink,validDeliveryPlaceSelection,sameDeliveryPlaceSelection,type DeliveryFormDraftLink} from './delivery-form-draft';
 
 type LocalStorage = Pick<Storage,'length'|'key'|'getItem'|'setItem'|'removeItem'>;
 export type DeliveryInboxLink={dayKey:string;id:string;createdAt:string;source:'ifood'|'food99'|'keeta'|'whatsapp'|'loja'|'texto'};
@@ -33,12 +33,13 @@ function validateOrder(value:unknown):value is Delivery{
     typeof d.customer_id!=='string'||typeof d.route_id!=='string'||typeof d.address_string!=='string'||typeof d.maps_link!=='string'||
     typeof d.notify_whatsapp!=='boolean'||typeof d.manual_messaging_opt_in_v1!=='boolean')return false;
  if(d.fulfillment_mode==='delivery'?!d.route_id:Boolean(d.route_id))return false;
+ if(d.selected_place!==undefined&&(!validDeliveryPlaceSelection(d.selected_place)||d.fulfillment_mode!=='delivery'||d.customer_id!==d.selected_place.customerId||d.address_string!==d.selected_place.addressSnapshot))return false;
  const canonical=deliveryImportDocumentId(d);
  if((d.origin==='food99'||d.origin==='keeta')&&!canonical)return false;
  if(canonical&&canonical!==d.id)return false;
  // A criação não pode conter campos de conclusão, cancelamento, integração
  // externa ou histórico. Um rascunho não é uma atualização de documento.
- const allowed=new Set(['id','route_id','fulfillment_mode','logistics_provider','stop_group_id','origin','manual_commercial_channel','order_id','ifood_id','confirmation_code','customer_id','customer_name','exclude_from_reports','exclude_customer_metrics','developer_test','owner_order_context','value','customer_charge','ifood_subsidy','is_paid','is_urgent','payment_method','payment_splits','payment_state','change_for','address_string','maps_link','phone','notify_whatsapp','manual_order_items','manual_contact_revision','manual_messaging_opt_in_v1','observation','drinks','drinks_catalog_links','createdAt','created_at','updated_at']);
+ const allowed=new Set(['id','route_id','fulfillment_mode','logistics_provider','stop_group_id','origin','manual_commercial_channel','order_id','ifood_id','confirmation_code','customer_id','customer_name','exclude_from_reports','exclude_customer_metrics','developer_test','owner_order_context','value','customer_charge','ifood_subsidy','is_paid','is_urgent','payment_method','payment_splits','payment_state','change_for','address_string','maps_link','phone','notify_whatsapp','manual_order_items','manual_contact_revision','manual_messaging_opt_in_v1','observation','drinks','drinks_catalog_links','selected_place','createdAt','created_at','updated_at']);
  return Object.keys(d).every(k=>allowed.has(k));
 }
 function validInboxLink(value:unknown):value is DeliveryInboxLink{
@@ -94,7 +95,7 @@ export function finishDeliveryAttempt(storage:LocalStorage,entry:StoredDeliveryA
  storage.removeItem(entry.key);
  if(storage.getItem(entry.key)!==null)throw Error('Não foi possível encerrar a tentativa local.');
 }
-export type DeliveryAttemptEvidence={id:string;exists:boolean;fromCache:boolean;hasPendingWrites:boolean;data?:Partial<Delivery>};
+export type DeliveryAttemptEvidence={id:string;exists:boolean;fromCache:boolean;hasPendingWrites:boolean;data?:Partial<Delivery>;placeLink?:{id:string;delivery_id:string;place_id:string;unit_id:string;customer_id:string;address_id:string;address_snapshot:string}|null};
 export function classifyDeliveryAttempt(attempt:DeliveryCreationAttempt,evidence:readonly DeliveryAttemptEvidence[]):'confirmed'|'absent'|'uncertain'|'conflict'{
  if(evidence.length!==attempt.orders.length||new Set(evidence.map(e=>e.id)).size!==evidence.length)return 'uncertain';
  let found=0;
@@ -104,6 +105,7 @@ export function classifyDeliveryAttempt(attempt:DeliveryCreationAttempt,evidence
   if(!e.exists)continue;
   // Same actual creation receipt, not just an occupied commercial ID.
   if(!e.data||e.data.id!==order.id||e.data.created_at!==order.created_at||e.data.manual_contact_revision!==order.manual_contact_revision)return 'conflict';
+  if(order.selected_place){const choice=order.selected_place,link=e.placeLink;if(!sameDeliveryPlaceSelection(e.data.selected_place,choice)||!link||link.delivery_id!==order.id||link.place_id!==choice.placeId||link.unit_id!==choice.unitId||link.customer_id!==choice.customerId||link.address_id!==choice.addressId||link.address_snapshot!==choice.addressSnapshot)return 'conflict';}
   found++;
  }
  return found===attempt.orders.length?'confirmed':found===0?'absent':'conflict';
