@@ -53,7 +53,7 @@ rejects(()=>adjust(a,undefined),'outro aparelho');
 const store=read('store/useAppStore.ts'),pre=read('scripts/pre-apk.cjs');
 for(const [part,label] of [
  ['if (criticalOperation)', 'conclusao, reabertura, mudanca e retorno exigem leitura remota'],
- ['const criticalOperation = isCompleting || isReopening || routeChanged || isReturning || contactChanged || Boolean(linkedContactPatch) || confirmingSitePix || confirmingManualPix || expectedUpdatedAt!==undefined || customerLinkChanged || updatedData.drinks_catalog_links!==undefined;', 'retorno, edição com revisão explícita e novo vínculo integram fronteira crítica transacional'],
+ ['const criticalOperation = isCompleting || isReopening || routeChanged || isReturning || contactChanged || Boolean(linkedContactPatch) || confirmingSitePix || confirmingManualPix || convertingCashToPix || expectedUpdatedAt!==undefined || customerLinkChanged || updatedData.drinks_catalog_links!==undefined;', 'retorno, edição com revisão explícita e novo vínculo integram fronteira crítica transacional'],
  ['assertRemoteDeliveryTransition(deliveryToUpdate, remoteDelivery, dataWithTimestamp, remoteRoute, needsRoute)', 'autoridade remota chamada'],
  ['assertActiveCustomerLinks([customerLinkChanged ? nextDelivery.customer_id : undefined]', 'novo vínculo revalidado na transação'],
  ['assertActiveCustomerLinks(prepared.map(item => item.customer_id)', 'lote confere todos os vínculos antes de criar pedidos'],
@@ -84,3 +84,5 @@ for(let i=0;i<6000;i++){
 console.log(`R95: ${n} contratos/casos aprovados. Sem conexão Firebase nem escrita.`);
 
 assert.ok(store.includes('if(remoteDelivery)assertEntityRevision(remoteDelivery,expectedUpdatedAt)'),'CAS explícito inclui revisão legada nula');
+
+assert.ok(store.includes('if(convertingCashToPix)safeData.change_for=deleteField()'),'conversao quitada remove troco no mesmo commit critico');
