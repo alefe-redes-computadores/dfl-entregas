@@ -225,6 +225,7 @@ function AccountStockSupplyForm({
   );
   const [observation, setObservation] = useState(initial?.observation || '');
   const [attempted, setAttempted] = useState(false);
+  const [extraCostsExpanded,setExtraCostsExpanded]=useState(false);
   const router=useRouter();
   const leaveAction=useRef<(()=>void)|null>(null);
   const [dirty, setDirty] = useState(false);
@@ -1345,7 +1346,10 @@ function AccountStockSupplyForm({
           <MoneyField label={freightQuota?"Valor nominal da coleta (opcional)":"Valor do frete"} value={transport} set={setTransport}/>
         </fieldset>
         <p className="text-[11px] leading-relaxed text-zinc-400">{freightKind==='motoboy'?(freightQuota?'A coleta confirmada conta como um serviço na franquia do motoboy fixo. Pode registrar R$ 0,00 quando não há taxa separada. O valor nominal registrado não gera taxa adicional; excedentes seguem a regra cadastrada.':'A compra cria uma Rota 0 de coleta. Após confirmar recebimento, a taxa entra no acerto do motoboy; não conta como venda ou entrega a cliente.'):freightKind==='uber'?'Após confirmar recebimento, o Uber será lançado em Despesas com vínculo único à compra, sem dupla contagem no total contábil.':'Frete sem vínculo externo permanece no custo da compra.'}</p>
-        <MoneyField label="Outros custos" value={otherCosts} set={setOtherCosts}/>
+      </section>
+      <section aria-label="Custos adicionais da compra" className="rounded-2xl border border-zinc-800 bg-zinc-900/20 p-3">
+        <button type="button" aria-expanded={extraCostsExpanded||extras!==0} disabled={extras!==0} onClick={()=>setExtraCostsExpanded(v=>!v)} className="flex min-h-10 w-full items-center gap-2 text-left text-xs font-bold text-zinc-300"><Plus size={15} className="shrink-0 text-zinc-400"/><span className="flex-1">Outros custos <span className="font-normal text-zinc-500">· opcional</span></span>{extras!==0?<span className="tabular-nums text-zinc-200">{brl(extras)}</span>:<ChevronRight size={15} className={extraCostsExpanded?'rotate-90':''}/>}</button>
+        {(extraCostsExpanded||extras!==0)&&<div className="mt-2 space-y-2 border-t border-zinc-800 pt-3"><p className="text-xs text-zinc-400">Somente despesas adicionais desta compra. Não repita o frete informado acima.</p><MoneyField label="Valor adicional (sem frete)" value={otherCosts} set={setOtherCosts}/></div>}
       </section>
 
       <div>
@@ -1364,6 +1368,7 @@ function AccountStockSupplyForm({
             <button
               type="button"
               key={label}
+              aria-pressed={payment===key}
               onClick={() => setPayment(key)}
               className={`h-11 rounded-xl border text-xs font-bold transition-colors ${
                 payment === key
@@ -1378,12 +1383,8 @@ function AccountStockSupplyForm({
       </div>
 
       <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[.05] p-4">
-        <p className="text-[10px] font-bold text-zinc-500">
-          Produtos + transporte + outros
-        </p>
-        <p className="mt-2 font-heading text-2xl font-black text-emerald-400">
-          {brl(total)}
-        </p>
+        <div className="flex items-center justify-between gap-3"><span className="text-xs font-bold text-zinc-300">Total da compra</span><span className="font-heading text-2xl font-black tabular-nums text-emerald-300">{brl(total)}</span></div>
+        <div className="mt-3 space-y-1.5 border-t border-emerald-500/15 pt-3 text-xs text-zinc-400"><div className="flex justify-between gap-2"><span>Produtos</span><span className="tabular-nums text-zinc-200">{brl(productsAmount)}</span></div>{freight!==0&&<div className="flex justify-between gap-2"><span>Frete / coleta</span><span className="tabular-nums text-zinc-200">{brl(freight)}</span></div>}{extras!==0&&<div className="flex justify-between gap-2"><span>Outros custos</span><span className="tabular-nums text-zinc-200">{brl(extras)}</span></div>}</div>
       </div>
 
       <label className="text-xs font-bold text-zinc-400">

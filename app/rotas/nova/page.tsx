@@ -6,7 +6,8 @@ import { useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ChevronLeft, User, Plus, X, Sparkles, GripVertical } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
-import { dateKey } from '@/lib/operational-time';
+import { dateKey, routeOperationalDateKey,isSyntheticOperationalRoute } from '@/lib/operational-time';
+import {suggestNextRouteName,sameRouteSequence} from '@/lib/operation/next-route-name';
 import {currentOpenShift} from '@/lib/operation/shift-context';
 import { useAppStore } from '@/store/useAppStore';
 import { parseMoneyDraft } from '@/lib/route-cash-flow';
@@ -34,6 +35,8 @@ export default function NovaRotaPage() {
   const addMotoboy = useAppStore((state) => state.addMotoboy);
 
   const [name, setName] = useState('');
+  const [suggestedName,setSuggestedName]=useState('');
+  const manualName=useRef(false);
   const [motoboySelection, setMotoboySelection] = useState<string>('');
   const [changeMoney, setChangeMoney] = useState('');
   const teamMembers=useAppStore(state=>state.teamMembers);
@@ -56,6 +59,14 @@ export default function NovaRotaPage() {
 
   // Filtra apenas motoboys ativos para exibir na lista
   const activeMotoboys = motoboys.filter(m => m.active);
+  const routeNames=(id:string)=>useAppStore.getState().routes.filter(r=>r.motoboy_id===id&&!isSyntheticOperationalRoute(r)&&routeOperationalDateKey(r)===todayDateKey).map(r=>r.name);
+  const selectMotoboy=(id:string)=>{
+    if(id===motoboySelection)return;
+    setMotoboySelection(id);
+    if(manualName.current)return;
+    const suggestion=suggestNextRouteName(routeNames(id));setName(suggestion);setSuggestedName(suggestion);
+    toast.info('Sequência sugerida: '+suggestion,{id:'next-route-name'});
+  };
 
   const handleSaveNewMotoboy = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,6 +91,7 @@ export default function NovaRotaPage() {
 
       await addMotoboy(novoMotoboy);
       setMotoboySelection(novoMotoboy.id);
+      if(!manualName.current){const suggestion=suggestNextRouteName(routeNames(novoMotoboy.id));setName(suggestion);setSuggestedName(suggestion);}
       toast.success(`${trimmed} cadastrado com sucesso!`);
       setIsModalOpen(false);
       setNewMotoboyName('');
@@ -100,6 +112,9 @@ export default function NovaRotaPage() {
       return;
     }
 
+    if(!manualName.current&&suggestedName&&routeNames(selectedMotoboy.id).some(value=>sameRouteSequence(value,name))){
+      const next=suggestNextRouteName(routeNames(selectedMotoboy.id));setName(next);setSuggestedName(next);toast.info('Sequência atualizada: '+next,{id:'next-route-name'});return;
+    }
     routeSubmitLockRef.current = true;
     setIsSavingRoute(true);
     try {
@@ -193,10 +208,11 @@ export default function NovaRotaPage() {
             type="text"
             placeholder="Ex.: Rota 1"
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {manualName.current=Boolean(e.target.value.trim());setSuggestedName('');setName(e.target.value);}}
             className="h-14 w-full rounded-2xl border border-zinc-800 bg-zinc-950/45 px-4 text-zinc-100 placeholder:text-zinc-600 focus:border-sky-500 focus:outline-none"
             required
           />
+          {suggestedName&&<p className="mt-2 flex items-center gap-1.5 text-xs text-sky-300"><Sparkles size={13}/> Sugestão pelo histórico do motoboy neste expediente. Você pode editar.</p>}
         </section>
 
         <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/45 p-4">
@@ -220,7 +236,7 @@ export default function NovaRotaPage() {
                 <button
                   key={mb.id}
                   type="button"
-                  onClick={() => setMotoboySelection(mb.id)}
+                  onClick={() => selectMotoboy(mb.id)}
                   className={`flex min-h-12 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-black transition-all ${
                     motoboySelection === mb.id
                       ? 'border-violet-500/50 bg-violet-500/10 text-violet-400'
