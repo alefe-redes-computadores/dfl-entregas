@@ -20,6 +20,7 @@ import { queueDeliveryDocuments } from '@/lib/store/atomicDeliveryWriteQueue';
 import { recordActionLatency } from '@/lib/operation/action-latency';
 import { beginOperationalWrite, finishOperationalWrite } from '@/lib/operation/operational-write-journal';
 import { changedRouteOrderDocuments, routeSequenceValue, nextRouteInsertionIndex, routeHasProtectedOrder } from '@/lib/operation/route-sparse-order';
+import {parseRouteSequence,routeSequenceClaimKey,routeSequenceClaimNames,reserveRouteSequence} from '@/lib/operation/next-route-name';
 import { deliveryImportDocumentId, assertFreshRemoteImportIds } from '@/lib/operation/delivery-import-identity'; // DFL_R201_ATOMIC_IMPORT
 import {requiresConfirmedCreation,appendConfirmedCreations} from '@/lib/operation/delivery-creation-recovery';
 import { createKeyedWriteQueue } from '@/lib/store/keyedWriteQueue';
@@ -425,7 +426,7 @@ interface AppState {
   goToNextDay: () => void;
   getDeliveriesByRoute: (routeId: string) => (Delivery & { is_expanded?: boolean })[];
   getCustomerById: (customerId?: string) => Customer | undefined;
-  addRoute: (route: Route) => Promise<void>;
+  addRoute: (route: Route, options?:{suggestedSequence?:boolean}) => Promise<void>;
   updateRoute: (routeId: string, data: Partial<Route>, expectedUpdatedAt?: string|null) => Promise<void>;
   /** Persistência transacional; nunca confirmar prontidão apenas no cache offline. */
   setRouteDepartureReady: (routeId: string, ready: boolean, expectedSignature?:string) => Promise<void>;
@@ -1209,7 +1210,7 @@ export const useAppStore = create<AppState>()(
 
       getCustomerById: (customerId) => findByIdIndexed(get().customers, customerId),
 
-      addRoute: async (route) => {
+      addRoute: async (route,options) => {
         const r227RouteStartedAt = Date.now();
         const now = new Date().toISOString();
         const actorUid=get().user?.uid;
@@ -1230,9 +1231,22 @@ export const useAppStore = create<AppState>()(
         const equivalent = get().routes.find((current) => current.id === routeWithTimestamp.id);
         if (equivalent) throw new Error('ROUTE_ID_COLLISION');
         routeCreateLocks.add(operationKey);
-        set((state) => ({ routes: [routeWithTimestamp, ...state.routes] }));
+        const automatic=options?.suggestedSequence===true;
+        // Do not display a suggested route as created before its sequence is confirmed remotely.
+        let optimisticAdded=false;
         try {
+          if(!automatic){set((state) => ({ routes: [routeWithTimestamp, ...state.routes] }));optimisticAdded=true;}
           const safeData = sanitizeForFirebase(routeWithTimestamp);
+          const driverId=routeWithTimestamp.motoboy_id||'';
+          const day=routeWithTimestamp.operational_date!;
+          const recognized=(parseRouteSequence(routeWithTimestamp.name)?.value||0)>0;
+          if(automatic&&(!recognized||!driverId||isSyntheticOperationalRoute(routeWithTimestamp)))throw Error('Sequência automática exige rota e motoboy reais.');
+          const claimRef=recognized&&driverId&&!isSyntheticOperationalRoute(routeWithTimestamp)?doc(db,'route_sequence_claims',routeSequenceClaimKey(driverId,day)):null;
+          // Existing canonical routes from this driver/day, plus locally loaded legacy rows.
+          // No full history scan or new listener.
+          const remoteNames=automatic?(await getDocsFromServer(query(collection(db,'routes'),where('motoboy_id','==',driverId),where('operational_date','==',day)))).docs
+            .map(s=>({...s.data(),id:s.id}) as Route).filter(r=>!isSyntheticOperationalRoute(r)).map(r=>r.name):[];
+          const knownNames=automatic?[...remoteNames,...get().routes.filter(r=>r.id!==routeWithTimestamp.id&&r.motoboy_id===driverId&&!isSyntheticOperationalRoute(r)&&routeOperationalDateKey(r)===day).map(r=>r.name)]:[];
           await runTransaction(db,async tx=>{
             const ref=doc(db,'routes',route.id);
             const existing=await tx.get(ref);
@@ -1241,13 +1255,21 @@ export const useAppStore = create<AppState>()(
               const settings=await tx.get(doc(db,'store','store_settings'));
               assertSameOpenShift(routeShift,settings.data()||{},new Date(now));
             }
+            const previousClaim=claimRef?await tx.get(claimRef):null;
+            const previousNames=claimRef?routeSequenceClaimNames(previousClaim?.exists()?previousClaim.data():undefined,driverId,day):[];
+            const nextNames=claimRef?reserveRouteSequence({requested:routeWithTimestamp.name,automatic,knownNames,reserved:previousNames}):[];
             if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra a operação.');
+            if(claimRef&&nextNames.length!==previousNames.length)tx.set(claimRef,{driverId,day,names:nextNames,updated_at:now});
             tx.set(ref,safeData);
           });
+          if(automatic&&syncOwnerStillCurrent(actorUid,get().user?.uid)){
+            try{set(state=>({routes:state.routes.some(r=>r.id===routeWithTimestamp.id)?state.routes:[routeWithTimestamp,...state.routes]}));}
+            catch{toast.warning('Rota confirmada; a lista local precisa ser sincronizada.');}
+          }
           recordActionLatency('route_create', Date.now() - r227RouteStartedAt, 'confirmed');
         } catch (error) {
           recordActionLatency('route_create', Date.now() - r227RouteStartedAt, 'failed');
-          if(syncOwnerStillCurrent(actorUid,get().user?.uid))set((state) => ({ routes: rollbackAddedEntity(state.routes, routeWithTimestamp) }));
+          if(optimisticAdded&&syncOwnerStillCurrent(actorUid,get().user?.uid))set((state) => ({ routes: rollbackAddedEntity(state.routes, routeWithTimestamp) }));
           console.error(error);
           throw error;
         } finally {

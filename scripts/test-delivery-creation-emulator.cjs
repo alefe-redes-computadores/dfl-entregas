@@ -30,7 +30,7 @@ function closure(name,next){
  assert(start>=0&&end>start);
  return source.slice(start+'      '.length+name.length+2,end).trim().replace(/,$/,'');
 }
-const single=closure('addDelivery','\n\n      addDeliveries: async'),batch=closure('addDeliveries','\n\n      // R66:');
+const single=closure('addDelivery','\n\n      addDeliveries: async'),batch=closure('addDeliveries','\n\n      // R66:'),routeCreation=closure('addRoute','\n\n      updateRoute: async');
 const same=source.slice(source.indexOf('const sameExternalDelivery = '),source.indexOf('\n\nasync function autoOrganizeLoadedRouteAfterInsert'));
 const stamp='2026-12-11T20:00:00.000Z';
 const order=n=>({id:'dfl-guardian-iv-emulator-'+String(n).padStart(12,'0'),manual_contact_revision:'bot-v1-00000000-0000-4000-8000-'+String(n).padStart(12,'0'),origin:'loja',fulfillment_mode:'counter',route_id:'',customer_id:'',address_string:'',maps_link:'',value:30,is_paid:true,payment_method:'pix',notify_whatsapp:false,manual_messaging_opt_in_v1:false,created_at:stamp,createdAt:stamp,updated_at:stamp});
@@ -46,6 +46,7 @@ function setup(db,{gate=Promise.resolve(),loseAck=false,failCache=false,routes=[
   return saved;
  };
  const globals={...firestore,...api,...identity,...load('lib/operation/shift-context.ts'),...load('lib/operation/optimisticRollback.ts'),...load('lib/operation/snapshot-sync-safety.ts'),...load('lib/operation/route-departure-readiness.ts'),...load('lib/operation/route-sparse-order.ts'),...load('lib/operational-time.ts'),...load('lib/delivery-mode.ts'),...load('lib/customer-identity-360.ts'),...load('lib/operation/beverage-normalization.ts'),...load('lib/store/atomicDeliveryWriteQueue.ts'),...load('lib/store/guardedEntityUpdate.ts'),
+  ...load('lib/operation/next-route-name.ts'),routeOperationKey:r=>r.id,routeCreateLocks:new Set(),
   db,runTransaction:transaction,queueEntityWrite:queue,deliveryMutationLocks:new Set(),sanitizeForFirebase:sanitize,isCancelledSiteDelivery:()=>false,
   get:()=>state,set:patch=>{const value=typeof patch==='function'?patch(state):patch;state={...state,...value};if(failCache&&value.deliveries?.length)throw Error('synthetic cache quota');},
   beginOperationalWrite:()=>('receipt-'+receipts.length),finishOperationalWrite:(_uid,_token,status)=>receipts.push(status),
@@ -54,7 +55,7 @@ function setup(db,{gate=Promise.resolve(),loseAck=false,failCache=false,routes=[
   recordActionLatency:()=>{},toast:{warning:()=>{}},autoOrganizeLoadedRouteAfterInsert:async()=>{},console:{error:()=>{},warn:()=>{}}
  };
  // Actual function bodies and actual queue/transaction/read guards.
- const compiled=ts.transpileModule(same+'\nconst single='+single+';\nconst batch='+batch+';\n({single,batch});',{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
+ const compiled=ts.transpileModule(same+'\nconst single='+single+';\nconst batch='+batch+';\nconst createRoute='+routeCreation+';\n({single,batch,createRoute});',{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
  const ops=vm.runInNewContext(compiled,globals);
  return {...ops,state:()=>state,receipts};
 }
@@ -110,6 +111,26 @@ async function main(){
   await assert.rejects(()=>setup(db2,{routes:[remoteRoute]}).single(stale),/vínculo do local mudou/);
   assert.equal((await evidence(db,[stale]))[0].exists,false,'stale unit cannot leave a committed delivery');
   assert.equal((await firestore.getDocFromServer(firestore.doc(db,'customer_place_orders',await domain.orderDocumentId(stale.id)))).exists(),false);
+  const sequence=load('lib/operation/next-route-name.ts'),day='2026-12-11';
+  const route=(id,name,driver='sequence-driver',date=day)=>({id,name,motoboy_id:driver,motoboy_name:'Motoboy sintético',status:'aberta',created_at:stamp,operational_date:date,updated_at:stamp});
+  const originalRoute=route('sequence-legacy','R1');
+  await firestore.setDoc(firestore.doc(db,'routes',originalRoute.id),originalRoute);
+  const sA=setup(db),sB=setup(db2);
+  const competing=[route('sequence-race-a','Rota 2'),route('sequence-race-b','R2')];
+  const results=await Promise.allSettled([sA.createRoute(competing[0],{suggestedSequence:true}),sB.createRoute(competing[1],{suggestedSequence:true})]);
+  assert.equal(results.filter(x=>x.status==='fulfilled').length,1,'concurrent automatic sequences reserve one winner');
+  const rejected=results.find(x=>x.status==='rejected');assert.equal(rejected.reason.name,'RouteSequenceConflict');assert(sequence.sameRouteSequence(rejected.reason.suggestedName,'R3'));
+  const persistedRoutes=await Promise.all(competing.map(item=>firestore.getDocFromServer(firestore.doc(db,'routes',item.id))));
+  assert.equal(persistedRoutes.filter(s=>s.exists()).length,1);
+  const claim=firestore.doc(db,'route_sequence_claims',sequence.routeSequenceClaimKey('sequence-driver',day));
+  assert.equal((await firestore.getDocFromServer(claim)).data().names.length,1);
+  await setup(db2).createRoute(route('sequence-race-next','R3'),{suggestedSequence:true});
+  await setup(db2).createRoute(route('sequence-other-driver','Rota 1','another-driver'),{suggestedSequence:true});
+  await setup(db2).createRoute(route('sequence-next-day','Rota 1','sequence-driver','2026-12-12'),{suggestedSequence:true});
+  await setup(db).createRoute(route('sequence-custom','Entrega especial'));
+  assert.equal((await firestore.getDocFromServer(firestore.doc(db,'routes','sequence-custom'))).data().name,'Entrega especial');
+  await assertFails(firestore.getDocFromServer(firestore.doc(outsider,'route_sequence_claims',sequence.routeSequenceClaimKey('sequence-driver',day))));
+  console.log('GOLD ROUTE SEQUENCE: real transaction, concurrent suggestions, legacy observation, driver/day isolation, manual custom name and owner-only passed.');
   console.log('GUARDIAN_IV_CREATION_EMULATOR: real transaction, no pre-ACK projection, lost ACK, same-ID race, atomic conflict, cache failure and owner-only PASS');
  }finally{await env.cleanup();}
 }

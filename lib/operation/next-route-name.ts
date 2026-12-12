@@ -17,3 +17,32 @@ export function suggestNextRouteName(names:readonly string[]):string{
 export function sameRouteSequence(a:string,b:string):boolean{
  const x=parseRouteSequence(a),y=parseRouteSequence(b);return x&&y?x.family===y.family&&x.value===y.value:a.trim().toLocaleLowerCase('pt-BR')===b.trim().toLocaleLowerCase('pt-BR');
 }
+
+/** Sequence reservations are scoped to the actual driver and operational day.
+ * Manual naming retains its existing authority. Reservations are monotonic within the day,
+ * including names of removed routes, so a suggested label is not silently recycled. */
+export class RouteSequenceConflict extends Error {
+ constructor(public readonly suggestedName:string){super('A sequência da rota mudou. Confira a nova sugestão.');this.name='RouteSequenceConflict';}
+}
+export function routeSequenceClaimKey(driverId:string,day:string):string{
+ if(!driverId||driverId.length>256||!/^\d{4}-\d{2}-\d{2}$/.test(day))throw Error('Contexto de sequência inválido.');
+ return encodeURIComponent(driverId)+'--'+day;
+}
+export function routeSequenceClaimNames(record:unknown,driverId:string,day:string):string[]{
+ if(record===undefined)return [];
+ if(!record||typeof record!=='object'||Array.isArray(record))throw Error('Reserva de sequência requer revisão.');
+ const r=record as Record<string,unknown>;
+ if(r.driverId!==driverId||r.day!==day||!Array.isArray(r.names)||r.names.length>500||!r.names.every(v=>typeof v==='string'&&v.length<=64&&(parseRouteSequence(v)?.value||0)>0))throw Error('Reserva de sequência requer revisão.');
+ return r.names;
+}
+export function reserveRouteSequence(input:{requested:string;automatic:boolean;knownNames:readonly string[];reserved:readonly string[]}):string[]{
+ const parsed=parseRouteSequence(input.requested);
+ if(!parsed||parsed.value<=0){if(input.automatic)throw Error('A sugestão de sequência não é válida.');return [...input.reserved];}
+ if(input.automatic){
+  const next=suggestNextRouteName([...input.knownNames,...input.reserved]);
+  if(!sameRouteSequence(input.requested,next))throw new RouteSequenceConflict(next);
+ }
+ if(input.reserved.some(name=>sameRouteSequence(name,input.requested)))return [...input.reserved];
+ if(input.reserved.length>=500)throw Error('Limite de sequências deste expediente. Confira as rotas.');
+ return [...input.reserved,input.requested];
+}

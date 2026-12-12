@@ -7,7 +7,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { ChevronLeft, User, Plus, X, Sparkles, GripVertical } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { dateKey, routeOperationalDateKey,isSyntheticOperationalRoute } from '@/lib/operational-time';
-import {suggestNextRouteName,sameRouteSequence} from '@/lib/operation/next-route-name';
+import {suggestNextRouteName,sameRouteSequence,RouteSequenceConflict} from '@/lib/operation/next-route-name';
 import {currentOpenShift} from '@/lib/operation/shift-context';
 import { useAppStore } from '@/store/useAppStore';
 import { parseMoneyDraft } from '@/lib/route-cash-flow';
@@ -60,12 +60,15 @@ export default function NovaRotaPage() {
   // Filtra apenas motoboys ativos para exibir na lista
   const activeMotoboys = motoboys.filter(m => m.active);
   const routeNames=(id:string)=>useAppStore.getState().routes.filter(r=>r.motoboy_id===id&&!isSyntheticOperationalRoute(r)&&routeOperationalDateKey(r)===todayDateKey).map(r=>r.name);
+  const useSequenceSuggestion=(id:string)=>{
+    if(!id)return;
+    const suggestion=suggestNextRouteName(routeNames(id));manualName.current=false;setName(suggestion);setSuggestedName(suggestion);
+    toast.info('Sequência sugerida: '+suggestion,{id:'next-route-name'});
+  };
   const selectMotoboy=(id:string)=>{
     if(id===motoboySelection)return;
     setMotoboySelection(id);
-    if(manualName.current)return;
-    const suggestion=suggestNextRouteName(routeNames(id));setName(suggestion);setSuggestedName(suggestion);
-    toast.info('Sequência sugerida: '+suggestion,{id:'next-route-name'});
+    if(!manualName.current)useSequenceSuggestion(id);
   };
 
   const handleSaveNewMotoboy = async (e: React.FormEvent) => {
@@ -132,7 +135,7 @@ export default function NovaRotaPage() {
         created_at: now,
         updated_at: now,
       };
-      await addRoute(novaRota);
+      await addRoute(novaRota,{suggestedSequence:!manualName.current&&Boolean(suggestedName)});
       toast.success('Rota criada e pronta para receber entregas.');
       const detailsDate = useAppStore.getState().routes.find(r=>r.id===novaRota.id)?.operational_date||todayDateKey;
       router.replace(
@@ -141,6 +144,11 @@ export default function NovaRotaPage() {
     } catch (error) {
       console.error('Erro ao criar rota:', error);
       const message = error instanceof Error ? error.message : '';
+      if(error instanceof RouteSequenceConflict){
+        setName(error.suggestedName);setSuggestedName(error.suggestedName);manualName.current=false;
+        toast.info('Sequência atualizada: '+error.suggestedName,{id:'next-route-name',description:'Outra rota já reservou a sequência anterior. Confira e salve novamente.'});
+        return;
+      }
       if (message === 'ROUTE_ID_COLLISION') {
         toast.error('Não foi possível criar: identificador de rota repetido. Tente novamente.');
         return;
@@ -213,6 +221,7 @@ export default function NovaRotaPage() {
             required
           />
           {suggestedName&&<p className="mt-2 flex items-center gap-1.5 text-xs text-sky-300"><Sparkles size={13}/> Sugestão pelo histórico do motoboy neste expediente. Você pode editar.</p>}
+          {motoboySelection&&!suggestedName&&<button type="button" onClick={()=>useSequenceSuggestion(motoboySelection)} className="mt-2 inline-flex min-h-11 items-center gap-1.5 text-xs font-bold text-sky-300"><Sparkles size={14}/> Usar próxima sequência</button>}
         </section>
 
         <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/45 p-4">
@@ -237,6 +246,7 @@ export default function NovaRotaPage() {
                   key={mb.id}
                   type="button"
                   onClick={() => selectMotoboy(mb.id)}
+                  aria-pressed={motoboySelection===mb.id}
                   className={`flex min-h-12 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-black transition-all ${
                     motoboySelection === mb.id
                       ? 'border-violet-500/50 bg-violet-500/10 text-violet-400'
