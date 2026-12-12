@@ -59,7 +59,7 @@ export default function MaisPage() {
   const isDiagnosticsAdmin = isSuperadminUid(user?.uid);
   const health=useLiveHealth();
   const [leaving, setLeaving] = useState(false);
-  const theme=useAppStore(s=>s.theme);const setTheme=useAppStore(s=>s.setTheme);
+
   const syncing=useAppStore(s=>s.isSyncing);const syncError=useAppStore(s=>s.syncError);
   const handleLogout = async () => {
     if (leaving) return;
@@ -86,7 +86,7 @@ export default function MaisPage() {
     <section aria-label="Experiência do aplicativo" className="space-y-2">
       <SectionHeading eyebrow="Aplicativo" title="Experiência do aplicativo"/>
       <div className="overflow-hidden rounded-[18px] border border-zinc-800 bg-zinc-900/35">
-        <details className="group"><summary className="flex min-h-14 cursor-pointer items-center gap-3 px-3.5 text-sm font-bold"><Palette size={19} className="text-violet-300"/><span className="flex-1">Aparência</span><ChevronDown size={16}/></summary><div className="grid grid-cols-3 gap-2 p-3">{(['dark','light','system'] as const).map(value=><button key={value} type="button" aria-pressed={theme===value} onClick={()=>setTheme(value)} className={'min-h-11 rounded-xl border text-xs font-bold '+(theme===value?'border-violet-500/40 bg-violet-500/10 text-violet-200':'border-zinc-800 text-zinc-400')}>{{dark:'Escuro',light:'Claro',system:'Sistema'}[value]}</button>)}</div></details>
+        <div className="flex min-h-14 items-center gap-3 px-3.5 text-sm font-bold"><Palette size={19} className="shrink-0 text-violet-300"/><span className="flex-1">Aparência</span><span className="rounded-lg bg-violet-500/10 px-2 py-1 text-xs text-violet-200">Escuro</span></div>
         <Destination tone="sky" icon={BellRing} title="Notificações e ações" description="Central, preferências e permissões" onClick={()=>router.push('/mais/notificacoes')}/>
         {isDiagnosticsAdmin&&<Destination tone="emerald" icon={MessageSquareText} title="Comunicação com clientes" description="Canais, histórico e acompanhamento" onClick={()=>router.push('/mais/comunicacao')}/>}
       </div>
