@@ -995,6 +995,16 @@ try{
   await page.waitForURL(u=>u.pathname==='/estoque/compras');
   await page.getByRole('heading',{name:'Montar compra',exact:true}).waitFor();
   assert.equal(await page.getByRole('dialog',{name:'Sair da compra'}).count(),0,'opening purchase must not trigger the leave confirmation');
+  await page.getByRole('button',{name:'Todos ativos',exact:true}).click();
+  const marketSelect=page.getByRole('button',{name:/^(Selecionar|Remover) Refrigerante Fixture Zero da compra$/});
+  await marketSelect.waitFor();if(await marketSelect.getAttribute('aria-pressed')!=='true')await marketSelect.click();
+  await page.getByRole('textbox',{name:'Quantidade de compra de Refrigerante Fixture Zero'}).fill('2');
+  await page.getByRole('button',{name:'Conferir itens no mercado',exact:true}).click();
+  const marketSheet=page.getByRole('dialog',{name:'Modo mercado'});await marketSheet.waitFor();
+  const marketItem=marketSheet.getByRole('button',{name:/Refrigerante Fixture Zero/});await marketItem.waitFor();const beforeMarket=await marketItem.getAttribute('aria-pressed');await marketItem.click();assert.notEqual(await marketItem.getAttribute('aria-pressed'),beforeMarket,'market checklist toggles without stock receipt');
+  await marketSheet.screenshot({path:path.join(artifacts,'gold-market-fullscreen-'+width+'.png')});
+  await marketSheet.getByRole('button',{name:'Fechar modo mercado'}).click();await marketSheet.waitFor({state:'hidden'});
+  assert.equal(await page.getByRole('dialog',{name:'Sair da compra'}).count(),0,'closing market keeps purchase open');
   await page.getByRole('button',{name:'Voltar',exact:true}).click();
   const leavePurchase=page.getByRole('dialog',{name:'Sair da compra'});
   if(await leavePurchase.count())await leavePurchase.getByRole('button',{name:'Sair e salvar',exact:true}).click();

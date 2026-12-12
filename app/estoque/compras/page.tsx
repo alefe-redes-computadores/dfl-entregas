@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { useRouter } from 'next/navigation';
 import { createPortal } from 'react-dom';
+import { useOperationalDialog } from '@/hooks/useOperationalDialog';
 import {
   BrainCircuit,
   Check,
@@ -248,6 +249,8 @@ function AccountShoppingList({uid}:{uid:string}) {
   const [busy, setBusy] = useState(false);
   const [leavePrompt, setLeavePrompt] = useState(false);
   const leaveAction=useRef<(()=>void)|null>(null);
+  const leavePanel=useRef<HTMLDivElement>(null);
+  useOperationalDialog(leavePanel,()=>{setLeavePrompt(false);leaveAction.current=null;},{enabled:leavePrompt,priority:170});
   const purchaseCommitted = useRef(false);
   const purchaseSubmitLock = useRef(false);
   const initializedSuggestions = useRef(new Set<string>());
@@ -390,6 +393,8 @@ function AccountShoppingList({uid}:{uid:string}) {
   const [marketReady, setMarketReady] = useState(false);
   const [marketVisibleLimit, setMarketVisibleLimit] = useState(12);
   const [marketExpanded, setMarketExpanded] = useState(false);
+  const marketPanel=useRef<HTMLElement>(null);
+  useOperationalDialog(marketPanel,()=>setMarketExpanded(false),{enabled:marketExpanded,priority:180});
   const [marketStorageWarning, setMarketStorageWarning] = useState(false);
   const [marketExportBusy, setMarketExportBusy] = useState(false);
   const marketExportLock = useRef(false);
@@ -489,6 +494,9 @@ function AccountShoppingList({uid}:{uid:string}) {
     };
     const visibility = () => { if (document.visibilityState === 'hidden') saveNow(); };
     const nativeBack = (event: Event) => {
+      if(event.defaultPrevented)return;
+      const focused=document.activeElement;
+      if(focused instanceof HTMLInputElement||focused instanceof HTMLTextAreaElement){event.preventDefault();focused.blur();return;}
       if (purchaseCommitted.current || !Object.values(selected).some(Boolean)) return;
       event.preventDefault();
       leaveAction.current=null;setLeavePrompt(true);
@@ -640,7 +648,7 @@ function AccountShoppingList({uid}:{uid:string}) {
       </div>
       {/* R131_COBERTURA_DE_COMPRAS */}
       <StockPurchaseCoveragePanel products={products} committed={committedMap}/>
-      {leavePrompt && typeof document !== 'undefined' && createPortal(<div role="dialog" aria-modal="true" aria-label="Sair da compra" className="fixed inset-0 z-[170] flex max-h-[100dvh] items-end justify-center overflow-y-auto overscroll-contain bg-black/80 px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur-sm sm:items-center"><section className="w-full max-w-md max-h-[calc(100dvh-28px)] overflow-y-auto overscroll-contain rounded-[24px] border border-amber-500/25 bg-zinc-950 p-4 shadow-2xl"><p className="text-[10px] font-black uppercase tracking-[.14em] text-amber-400">Compra em andamento</p><h2 className="mt-2 font-heading text-lg font-black text-zinc-100">Deseja realmente sair?</h2><p className="mt-2 text-xs leading-relaxed text-zinc-400">Sua seleção, quantidades e embalagens serão preservadas no rascunho deste aparelho. Nenhuma compra será registrada sem sua confirmação.</p><div className="mt-5 grid grid-cols-2 gap-2"><button type="button" onClick={() => {leaveAction.current=null;setLeavePrompt(false);}} className="h-12 rounded-xl bg-emerald-500 font-black text-zinc-950">Continuar compra</button><button type="button" onClick={() => { setLeavePrompt(false); const proceed=leaveAction.current;leaveAction.current=null;if(proceed)proceed();else router.replace('/estoque'); }} disabled={busy} className="h-12 rounded-xl border border-zinc-700 bg-zinc-900 text-xs font-bold text-zinc-300 disabled:opacity-50">Sair e salvar</button></div></section></div>, document.body)}
+      {leavePrompt && typeof document !== 'undefined' && createPortal(<div ref={leavePanel} role="dialog" aria-modal="true" aria-label="Sair da compra" className="fixed inset-0 z-[170] flex max-h-[100dvh] items-end justify-center overflow-y-auto overscroll-contain bg-black/80 px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur-sm sm:items-center"><section className="w-full max-w-md max-h-[calc(100dvh-28px)] overflow-y-auto overscroll-contain rounded-[24px] border border-amber-500/25 bg-zinc-950 p-4 shadow-2xl"><p className="text-[10px] font-black uppercase tracking-[.14em] text-amber-400">Compra em andamento</p><h2 className="mt-2 font-heading text-lg font-black text-zinc-100">Deseja realmente sair?</h2><p className="mt-2 text-xs leading-relaxed text-zinc-400">Sua seleção, quantidades e embalagens serão preservadas no rascunho deste aparelho. Nenhuma compra será registrada sem sua confirmação.</p><div className="mt-5 grid grid-cols-2 gap-2"><button type="button" onClick={() => {leaveAction.current=null;setLeavePrompt(false);}} className="h-12 rounded-xl bg-emerald-500 font-black text-zinc-950">Continuar compra</button><button type="button" onClick={() => { if(!persistPurchaseDraft(true)){toast.error('Não foi possível salvar o rascunho. A compra continua aberta.');return;}setLeavePrompt(false); const proceed=leaveAction.current;leaveAction.current=null;if(proceed)proceed();else router.replace('/estoque'); }} disabled={busy} className="h-12 rounded-xl border border-zinc-700 bg-zinc-900 text-xs font-bold text-zinc-300 disabled:opacity-50">Sair e salvar</button></div></section></div>, document.body)}
 
       <section className="mb-4 rounded-[24px] border border-amber-500/20 bg-amber-500/[.06] p-4">
         <div className="flex gap-3">
@@ -991,7 +999,7 @@ function AccountShoppingList({uid}:{uid:string}) {
           <button type="button" disabled={!canExportMarket} onClick={() => void copyMarket()} className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900/80 px-2 text-xs font-black text-zinc-200 transition-colors active:bg-zinc-800 disabled:opacity-40" aria-label="Copiar lista de mercado"><ClipboardCopy size={14} />Copiar</button>
         </div>
         {marketPreview.rows.length > 0 && <button type="button" aria-expanded={marketExpanded} onClick={() => { setMarketExpanded(value => !value); marketHaptic(); }} className="mt-3 flex min-h-11 w-full items-center justify-between rounded-xl border border-emerald-500/20 bg-emerald-500/[.055] px-3 text-left text-xs font-bold text-emerald-200 transition-colors active:bg-emerald-500/10"><span className="flex items-center gap-2"><ShieldCheck size={16} />{marketExpanded ? 'Recolher checklist' : 'Conferir itens no mercado'}</span><ChevronDown size={16} className={marketExpanded ? 'rotate-180 transition-transform' : 'transition-transform'} /></button>}
-        {marketExpanded && marketPreview.rows.length > 0 && <div className="mt-2 max-h-[420px] space-y-1.5 overflow-y-auto rounded-xl border border-zinc-800/70 bg-zinc-950/40 p-2" aria-label="Checklist de produtos do mercado">
+        {marketExpanded && typeof document!=='undefined' && createPortal(<section ref={marketPanel} role="dialog" aria-modal="true" aria-label="Modo mercado" className="fixed inset-0 z-[180] flex min-h-0 flex-col bg-zinc-950 pt-[max(var(--dfl-safe-top),var(--dfl-native-statusbar-fallback))] pb-[max(12px,var(--dfl-safe-bottom))]"><header className="flex shrink-0 items-center gap-3 border-b border-zinc-800 p-3"><ListChecks size={22} className="shrink-0 text-emerald-400"/><div className="min-w-0 flex-1"><h2 className="text-base font-black">Modo mercado</h2><p className="text-xs text-zinc-400">{marketPurchased} de {marketPreview.rows.length} no carrinho</p></div><button type="button" aria-label="Fechar modo mercado" onClick={()=>setMarketExpanded(false)} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-zinc-700"><X size={18}/></button></header><div role="progressbar" aria-label="Progresso do carrinho" aria-valuemin={0} aria-valuemax={marketPreview.rows.length} aria-valuenow={marketPurchased} className="h-1 shrink-0 bg-zinc-800"><div className="h-full bg-emerald-500" style={{width:`${marketPreview.rows.length?marketPurchased/marketPreview.rows.length*100:0}%`}}/></div><div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-contain p-3" aria-label="Checklist de produtos do mercado">
           {marketPreview.rows.slice(0, marketVisibleLimit).map((row, index, visible) => {
             const done = stockMarketChecked(row, marketChecked);
             const group = index === 0 || visible[index - 1]?.category !== row.category;
@@ -1004,7 +1012,7 @@ function AccountShoppingList({uid}:{uid:string}) {
             </div>;
           })}
           {marketPreview.rows.length > marketVisibleLimit && <button type="button" onClick={() => setMarketVisibleLimit(value => value + 20)} className="min-h-11 w-full rounded-xl border border-zinc-700 text-xs font-bold text-zinc-300">Ver mais {Math.min(20, marketPreview.rows.length - marketVisibleLimit)} itens da lista</button>}
-        </div>}
+        </div><footer className="shrink-0 space-y-2 border-t border-zinc-800 p-3"><p className="text-[11px] text-zinc-400">Marcar no carrinho não dá entrada no estoque. Registre valores e confirme o recebimento na compra.</p><button type="button" disabled={busy||!canExportMarket} onClick={()=>void create()} className="min-h-12 w-full rounded-xl bg-emerald-500 px-3 text-sm font-black text-zinc-950 disabled:opacity-40">{busy?'Montando…':'Registrar compra para conferência'}</button></footer></section>,document.body)}
         {!marketPreview.rows.length && <p className="mt-3 text-xs text-zinc-500">Escolha produtos na revisão para montar a lista do mercado. Não é necessário salvar uma compra antes de exportar.</p>}
       </section>
 

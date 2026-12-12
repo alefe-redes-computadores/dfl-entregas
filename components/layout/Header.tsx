@@ -1,7 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { usePathname } from 'next/navigation';
+import { usePathname,useRouter } from 'next/navigation';
+import { FilterSheet } from '@/components/ui/FilterSheet';
+import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import dynamic from 'next/dynamic';
 import { isSuperadminUid } from '@/lib/access/roles';
 const OperationalAlertBell=dynamic(()=>import('@/components/operation/OperationalNotifications').then(m=>m.OperationalAlertBell),{ssr:false});
@@ -31,6 +33,8 @@ function getGreeting(): string {
 
 export function Header() {
   const pathname = usePathname();
+  const router=useRouter();
+  const [syncDetailsOpen,setSyncDetailsOpen]=useState(false);
   const rootPath=pathname.replace(/\/$/,'')||'/';
   const focusedForm = !['/','/loja','/relatorios','/mais'].includes(rootPath);
   const rootTitle:Record<string,string>={'/':'Início','/loja':'Minha Loja','/relatorios':'Relatórios','/mais':'Mais'};
@@ -45,7 +49,7 @@ export function Header() {
   const initData = useAppStore((state) => state.initData);
   const lastForegroundSyncRef = useRef(Date.now());
   const refreshInFlightRef = useRef(false);
-  
+
   const [greeting, setGreeting] = useState('Boa noite');
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const profileDialog=useRef<HTMLDivElement>(null);
@@ -71,7 +75,7 @@ export function Header() {
     if(pathname!==pending.origin)searchReturn.current=null;
   },[pathname,user?.uid,privacy,searchAllowed]);
   const [alertsOpen,setAlertsOpen]=useState(false);
-  useEffect(()=>{setAlertsOpen(false);setIsProfileOpen(false);},[pathname,user?.uid]);
+  useEffect(()=>{setAlertsOpen(false);setIsProfileOpen(false);setSyncDetailsOpen(false);},[pathname,user?.uid]);
   useEffect(()=>{if(!isSuperadminUid(user?.uid)||focusedForm)return;const open=()=>{setIsProfileOpen(false);setAssistantOpen(false);setAlertsOpen(true);};window.addEventListener('dfl:open-operational-alerts',open);return()=>window.removeEventListener('dfl:open-operational-alerts',open);},[user?.uid,focusedForm]);
   const syncOwner=user?.uid??null;
   const [lastUpdate, setLastUpdate] = useState<{owner:string|null;finishedAt?:string}>({owner:null});
@@ -225,7 +229,7 @@ export function Header() {
             <div className="flex min-w-0 flex-col">
               <h1 className="truncate font-heading text-lg font-bold leading-tight text-zinc-50">{rootPath==='/'?`${greeting}, ${firstName}`:rootTitle[rootPath]}</h1>
               <div className="flex items-center gap-1.5 mt-0.5">
-                
+
                 <span aria-hidden="true" data-dfl-sync-state={syncView.state} className={'relative flex h-2.5 w-2.5 shrink-0 rounded-full '+(syncView.state==='busy'?'bg-sky-500':syncView.state==='failed'||syncView.state==='offline'?'bg-amber-500':syncView.state==='recent'?'bg-emerald-500':'bg-zinc-500')}>
                   {syncView.state==='busy'&&<span className="absolute inline-flex h-full w-full rounded-full bg-sky-500 opacity-75 motion-safe:animate-ping"/>}
                 </span>
@@ -235,7 +239,7 @@ export function Header() {
                     className="min-h-8 rounded-lg border border-amber-500/25 bg-amber-500/[.06] px-2 text-left text-[10px] font-bold text-amber-300">
                     {online?'Falha na atualização · Tentar novamente':'Sem conexão · dados locais'}
                   </button>
-                ):<span aria-live="polite" className="text-[11px] font-medium tracking-wide text-zinc-400">{syncView.label}</span>}
+                ):<button type="button" onClick={()=>{setIsProfileOpen(false);setAssistantOpen(false);setAlertsOpen(false);setSyncDetailsOpen(true);}} aria-label="Detalhes da sincronização" className="min-w-0 text-left text-[11px] font-medium tracking-wide text-zinc-400"><span aria-live="polite">{syncView.label}</span></button>}
 
               </div>
             </div>
@@ -262,6 +266,7 @@ export function Header() {
       </header>
 
       {palette}
+      {syncDetailsOpen&&<FilterSheet title="Sincronização" closeLabel="Fechar sincronização" onClose={()=>setSyncDetailsOpen(false)}><div className="rounded-xl border border-zinc-800 p-3"><p className="text-sm font-bold text-zinc-100">{syncView.label}</p><p className="mt-1 break-words text-xs text-zinc-400">{lastUpdate.owner===syncOwner&&lastUpdate.finishedAt?'Última atualização concluída: '+new Date(lastUpdate.finishedAt).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):'Nenhuma atualização concluída registrada nesta sessão.'}</p></div><button type="button" disabled={isSyncing||!online} onClick={()=>void refreshNow(true)} className="min-h-11 w-full rounded-xl bg-emerald-500 text-xs font-black text-zinc-950 disabled:opacity-40">Sincronizar agora</button>{isSuperadminUid(user?.uid)&&<button type="button" onClick={()=>{setSyncDetailsOpen(false);router.push(withCurrentOperationalReturnTo('/mais/saude',true));}} className="min-h-11 w-full rounded-xl border border-zinc-700 text-xs font-bold text-sky-300">Consultar saúde dos serviços</button>}</FilterSheet>}
 
       {/* Modal de Edição / Visualização de Perfil */}
       {isProfileOpen && (

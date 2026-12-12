@@ -66,8 +66,8 @@ export default function MotoboysPage() {
   const draftPreview=useMemo(()=>!filterDraft.open?null:filterDraft.dirty?selectDrivers(filterDraft.value.filter).length:filtered.length,[filterDraft.open,filterDraft.dirty,filterDraft.value.filter,selectDrivers,filtered.length]);
 
   return <div className="dfl-page">
-    <PageHeader title={settlementsOnly?"Acertos pendentes":"Motoboys"} action={isOwner?<CreateAction label="Novo motoboy" href="/motoboys/novo" kind="bike"/>:undefined} subtitle="Histórico, regras e acertos" to="/loja" />
-    {settlementsOnly&&<button type="button" onClick={()=>setSettlementsOnly(false)} className="min-h-11 rounded-xl border border-zinc-800 text-xs font-bold text-sky-300">Ver todos os motoboys</button>}
+    <PageHeader title={settlementsOnly?"Acertos pendentes":"Equipe de motoboys"} action={isOwner&&!settlementsOnly?<CreateAction label="Novo motoboy" href="/motoboys/novo" kind="bike"/>:undefined} subtitle="Histórico, regras e acertos" to="/loja" />
+    {settlementsOnly&&<button type="button" onClick={()=>{setSettlementsOnly(false);const url=new URL(window.location.href);url.searchParams.delete("filter");router.replace(url.pathname+url.search,{scroll:false});}} className="min-h-11 rounded-xl border border-zinc-800 text-xs font-bold text-sky-300">Ver todos os motoboys</button>}
     <div className="grid grid-cols-3 gap-2">
       <Metric icon={UsersRound} value={motoboys.length} label="Equipe" />
       <Metric icon={UserCheck} value={activeCount} label="Ativos" />
@@ -79,7 +79,7 @@ export default function MotoboysPage() {
       <Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500" />
       <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar entregador" aria-label="Buscar entregador" className="dfl-search pl-11 pr-4 focus:border-emerald-500/50" />
     </div>
-    <div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-zinc-400">{filter==='ativos'?'Ativos':filter==='inativos'?'Inativos':'Todos'}</span><FilterTrigger count={Number(filter!=='ativos')} onClick={filterDraft.begin}/></div>
+    <div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-zinc-400">{settlementsOnly?'Apenas acertos pendentes':filter==='ativos'?'Ativos':filter==='inativos'?'Inativos':'Todos'}</span>{!settlementsOnly&&<FilterTrigger count={Number(filter!=='ativos')} onClick={filterDraft.begin}/>}</div>
     {filterOpen&&<FilterSheet title="Filtrar motoboys" onClose={filterDraft.cancel} preview={draftPreview===null?null:draftPreview+' entregador(es)'}><div className="grid grid-cols-3 gap-2" role="group" aria-label="Filtrar motoboys">
       {([['ativos', 'Ativos'], ['inativos', 'Inativos'], ['todos', 'Todos']] as const).map(([value, label]) =>
         <button key={value} type="button" aria-pressed={filterDraft.value.filter === value} onClick={() => filterDraft.patch({filter:value})} className={`rounded-xl py-2.5 text-xs font-bold ${filterDraft.value.filter === value ? 'bg-zinc-100 text-zinc-950' : 'border border-zinc-800 bg-zinc-900/50 text-zinc-400'}`}>{label}</button>)}
