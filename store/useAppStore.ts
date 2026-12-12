@@ -2992,10 +2992,12 @@ export const useAppStore = create<AppState>()(
               if(dataWithTimestamp.drinks_catalog_links!==undefined&&remoteDelivery)await assertBeverageCatalogLinks([{raw:nextDelivery.drinks||'',links:dataWithTimestamp.drinks_catalog_links,previous:remoteDelivery.drinks_catalog_links}],async id=>{
                 const snap=await transaction.get(doc(db,'stock_products',id));return snap.exists()?{...snap.data(),id:snap.id} as StockProduct:undefined;
               });
-              if(updatedData.selected_place&&!isSuperadminUid(state.user?.uid))throw Error('Acesso ao vínculo de local não autorizado.');
-              const selectedPlace=updatedData.selected_place?await prepareSelectedPlaceOrder(db,transaction,nextDelivery):null;
-              if(!syncOwnerStillCurrent(state.user?.uid,get().user?.uid))throw Error('A conta mudou. Reabra o pedido.');
-              if(selectedPlace)transaction.set(selectedPlace.ref,selectedPlace.link);
+              if(dataWithTimestamp.selected_place){
+                if(!isSuperadminUid(state.user?.uid))throw Error('Acesso ao vínculo de local não autorizado.');
+                const selectedPlace=await prepareSelectedPlaceOrder(db,transaction,nextDelivery);
+                if(!syncOwnerStillCurrent(state.user?.uid,get().user?.uid))throw Error('A conta mudou. Reabra o pedido.');
+                if(selectedPlace)transaction.set(selectedPlace.ref,selectedPlace.link);
+              }
               if(routeChanged&&remoteRoute)transaction.update(doc(db,'routes',remoteRoute.id),sanitizeForFirebase(routeMembershipPatch(remoteRoute,nextEntityRevision(remoteRoute.updated_at??null))));
               if(previousRef&&previousRemote)transaction.update(previousRef,sanitizeForFirebase(routeMembershipPatch(previousRemote,nextEntityRevision(previousRemote.updated_at??null))));
               transaction.update(deliveryRef, safeData);

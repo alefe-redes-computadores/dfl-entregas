@@ -3,6 +3,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript'),path=require('node:path'),vm=require('node:vm');
 const {initializeTestEnvironment,assertFails}=require('@firebase/rules-unit-testing');
 const firestore=require('firebase/firestore');
+if(!globalThis.crypto)Object.defineProperty(globalThis,'crypto',{value:require('node:crypto').webcrypto});
 const project='demo-dfl-entregas-r44-owner';
 assert.equal(process.env.FIRESTORE_EMULATOR_HOST,'127.0.0.1:8094');
 assert.equal(process.env.GCLOUD_PROJECT,project);
