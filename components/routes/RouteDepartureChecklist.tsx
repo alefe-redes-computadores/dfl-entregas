@@ -117,7 +117,7 @@ export function RouteDepartureChecklist({
   };
   const checked=draft?.signature===signature?draft.checked:isRouteDepartureReady(route,allDeliveries)?taskKeys:[];
   const done=taskKeys.filter(k=>checked.includes(k)).length;
-  const complete=Boolean(signature&&taskKeys.length&&done===taskKeys.length);
+  const complete=Boolean(route.status==='aberta'&&!route.started_at&&!route.departure_time&&signature&&taskKeys.length&&done===taskKeys.length);
   const submit=async(prepare:boolean)=>{
     if(busy||submitFlight.current||!complete||!signature)return;
     submitFlight.current=true;

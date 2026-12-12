@@ -91,3 +91,27 @@ console.log(`R266: ${n} hermetic checks PASS; no network/Firestore/WhatsApp.`);
 
 const bumped=h.routeMembershipPatch(route,'2026-11-05T11:05:00Z');eq(bumped.updated_at,'2026-11-05T11:05:00Z','membership advances route revision even if never prepared');eq(bumped.departure_ready_at,null,'membership revokes readiness');
 assert.throws(()=>h.assertAssociationStartState(route,{...route,started_at:'2026-11-05T11:01:00Z'}),/situação da rota mudou/);h.assertAssociationStartState({...route,started_at:'2026-11-05T11:01:00Z'},{...route,started_at:'2026-11-05T11:01:00Z'});eq(h.routeMembershipPatch({...route,started_at:'2026-11-05T11:01:00Z'},'new'),{updated_at:'new'},'started route keeps historical departure evidence');
+
+// IV-R3: contextual recovery, no automatic retry and no claim of another device.
+(async()=>{
+ let reads=0;const base={refresh:async()=>{reads++},stillCurrent:()=>true,syncing:()=>false,syncFailed:()=>false};
+ const conflict=new h.RouteDepartureConflict();
+ await assert.rejects(h.recoverRouteDepartureConflict({...base,error:conflict}),/atualizada.*nesta tela/);
+ assert.equal(reads,1);
+ const original=new Error('permission-denied');
+ await assert.rejects(h.recoverRouteDepartureConflict({...base,error:original}),e=>e===original);
+ assert.equal(reads,1,'other errors must not trigger a sync');
+ await assert.rejects(h.recoverRouteDepartureConflict({...base,error:conflict,syncing:()=>true}),/andamento/);
+ assert.equal(reads,1,'no duplicate refresh');
+ await assert.rejects(h.recoverRouteDepartureConflict({...base,error:conflict,syncFailed:()=>true}),/não foi confirmada/);
+ assert.equal(reads,2);
+ await assert.rejects(h.recoverRouteDepartureConflict({...base,error:conflict,stillCurrent:()=>false}),/conta mudou/);
+ assert.equal(reads,2);
+ let current=true;
+ await assert.rejects(h.recoverRouteDepartureConflict({...base,error:conflict,stillCurrent:()=>current,refresh:async()=>{current=false}}),/conta mudou/);
+ await assert.rejects(h.recoverRouteDepartureConflict({...base,error:conflict,refresh:async()=>{throw Error('offline')}}),/Não foi possível atualizar/);
+ ok(store.includes('recoverRouteDepartureConflict({error,refresh:()=>get().initData()'),'both store actions use existing synchronization');
+ eq(store.split('recoverRouteDepartureConflict({error,refresh:()=>get().initData()').length-1,2,'prepare and dispatch share recovery');
+ ok(departureUi.includes("route.status==='aberta'&&!route.started_at&&!route.departure_time"),'already departed route cannot submit a stale checklist');
+ console.log('IV-R3: contextual route recovery PASS');
+})().catch(e=>{console.error(e);process.exitCode=1});
