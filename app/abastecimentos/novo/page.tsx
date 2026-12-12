@@ -26,7 +26,7 @@ function NewStockSupplyContext(){
 function AccountNewStockSupplyPage({uid}:{uid:string}) {
   const params=useSearchParams();
   const collection=params.get('collection')==='1';
-  const returnTo=operationalBackTarget('/abastecimentos/novo',params.toString())||'/abastecimentos';
+  const returnTo=operationalBackTarget('/abastecimentos/novo',params.toString())||(collection?'/abastecimentos/coletas':'/abastecimentos');
   const attemptKey=purchaseDraftAccountKey('dfl-purchase-attempt:form',uid);
   const [conflictId,setConflictId]=useState('');
   const [recovered,setRecovered]=useState(false);

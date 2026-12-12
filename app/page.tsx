@@ -618,7 +618,7 @@ export default function HomePage() {
       )}
 
 
-      <StockPickupRoutes rows={pickupRows} scope={homeVisualScope} section="active" canCreate={canActCurrent&&isOwner} driverId={globalMotoboy}/>
+      <StockPickupRoutes rows={pickupRows} scope={homeVisualScope} section="active"/>
       {openRoutes.length > 0 && (
         <section className="flex flex-col gap-3">
           <div className="flex items-end justify-between gap-3 px-1">

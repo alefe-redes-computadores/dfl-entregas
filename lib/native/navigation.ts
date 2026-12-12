@@ -163,8 +163,10 @@ export function nativeBackTarget(pathname: string, search = ''): string | null {
   }
 
   if (path === '/abastecimentos/detalhes' || path === '/abastecimentos/novo') {
-    return '/abastecimentos';
+    return params.get('collection')==='1'?'/abastecimentos/coletas':'/abastecimentos';
   }
+  if (path === '/abastecimentos/coletas') return '/loja';
+  if (path === '/abastecimentos/coleta') {const id=params.get('id');return id?'/abastecimentos/detalhes?id='+encodeURIComponent(id)+'&collection=1':'/abastecimentos/coletas';}
 
   if (
     path === '/estoque/detalhes' ||

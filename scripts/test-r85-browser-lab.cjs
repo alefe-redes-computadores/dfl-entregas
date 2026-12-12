@@ -987,7 +987,8 @@ try{
   assert.equal(await page.getByRole('button',{name:'Gestão',exact:true}).count(),0,'single grouped Loja workspace, no legacy tabs');
   assert.equal(await page.getByRole('button',{name:'Abrir Busca 360',exact:true}).count(),1,'one root search trigger');
   await page.getByRole('button',{name:/Pedidos do Site/}).first().waitFor();
-  await page.getByRole('button',{name:/Planejar reposição e lista de mercado/}).waitFor();
+  assert.equal(await page.getByRole('button',{name:/Planejar reposição e lista de mercado/}).count(),0,'no duplicate purchasing shortcut');
+  await page.getByRole('button',{name:/Coletas Fornecedores e fretes/}).waitFor();
   await page.getByRole('button',{name:/Preços e cotações/}).waitFor();
   await page.getByRole('button',{name:'Abrir Busca 360',exact:true}).click();
   await page.getByRole('dialog',{name:/Busca 360/}).waitFor();
@@ -1024,6 +1025,15 @@ try{
   await page.screenshot({path:path.join(artifacts,'collection-settlement-guard-'+width+'.png'),fullPage:true});
   // Collection-only Home: state tabs, distinct actions and read-only sharing.
   await page.evaluate(()=>{sessionStorage.removeItem('r85:collection-fixture');sessionStorage.setItem('r85:collection-home','1');});
+  await page.goto(base+'/abastecimentos/coletas',{waitUntil:'domcontentloaded',timeout:120000});
+  await page.getByRole('heading',{name:'Coletas',exact:true}).first().waitFor();
+  await page.getByRole('button',{name:'Nova coleta',exact:true}).waitFor();
+  await page.getByRole('region',{name:'Coletas recebidas'}).getByText('Coleta concluída teste',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Filtros',exact:true}).click();
+  await page.getByRole('dialog',{name:'Filtrar coletas'}).waitFor();
+  await page.getByRole('button',{name:'Fechar filtros',exact:true}).click();
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'collection list fits viewport');
+  await page.screenshot({path:path.join(artifacts,'gold-coletas-'+width+'.png'),fullPage:true});
   await page.goto(base+'/',{waitUntil:'domcontentloaded',timeout:120000});
   const collectionRegion=page.getByRole('region',{name:'Rotas de coleta'});
   const collectionHistory=page.getByRole('region',{name:'Coletas recebidas'});
