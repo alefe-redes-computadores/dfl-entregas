@@ -1,7 +1,8 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript');
 const read=p=>fs.readFileSync(p,'utf8');
 const more=read('app/mais/page.tsx'),store=read('app/loja/page.tsx'),home=read('app/page.tsx'),alerts=read('components/operation/OperationalNotifications.tsx'),center=read('components/home/OperationalCommandCenter.tsx'),db=read('store/useAppStore.ts');
-for(const route of ['/clientes','/motoboys','/equipe','/estoque','/abastecimentos','/despesas','/estoque/compras']){assert.ok(store.includes(route),route+' reachable in Loja');assert.ok(!more.includes('router.push("'+route+'")')&&!more.includes("router.push('"+route+"')"),route+' not duplicated in Mais');}
+for(const route of ['/clientes','/motoboys','/equipe','/estoque','/abastecimentos','/despesas','/abastecimentos/coletas']){assert.ok(store.includes(route),route+' reachable in Loja');assert.ok(!more.includes('router.push("'+route+'")')&&!more.includes("router.push('"+route+"')"),route+' not duplicated in Mais');}
+assert.ok(!store.includes("router.push('/estoque/compras')")&&read('app/estoque/page.tsx').includes("label=\"Comprar\" color=\"text-amber-400\" onClick={()=>rememberAndPush('/estoque/compras')}"),'purchase planning reachable via stock without redundant Loja shortcut');
 assert.ok(home.includes("const canActCurrent=(todaySelected&&!otherShift)||shiftContext.state==='open'")&&home.includes('currentOpenShift')&&home.includes('{canActCurrent&&!globalMotoboy&&<OperationalCommandCenter')&&home.includes('summaryOnly={isOwner}'));
 assert.ok(center.includes("summaryOnly&&!alertsOnly")&&center.includes("dfl:open-operational-alerts"));
 assert.ok(alerts.includes('projection.visibleActionRows.length')&&alerts.includes('data-dfl-alert-count')&&alerts.includes('projection={projection}')&&alerts.includes('actionCount=visibleProjection.visibleActionRows.length+Number(lowStock>0&&!reminders.stock)'));

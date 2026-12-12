@@ -131,7 +131,7 @@ export function nativeBackTarget(pathname: string, search = ''): string | null {
     return id ? `/motoboys/details?id=${encodeURIComponent(id)}` : '/motoboys';
   }
 
-  if (path === '/abastecimentos/editar' || path === '/abastecimentos/coleta') {
+  if (path === '/abastecimentos/editar') {
     const id = params.get('id');
     return id
       ? `/abastecimentos/detalhes?id=${encodeURIComponent(id)}`
@@ -201,7 +201,8 @@ export function nativeBackTarget(pathname: string, search = ''): string | null {
   // Central hoje possui retorno canônico para Mais.
   if (path === '/confirmacoes') return '/mais';
 
-  if (path === '/mais/notificacoes' || path === '/mais/saude') return '/mais';
+  if (['/mais/notificacoes','/mais/saude','/mais/preferencias','/mais/atualizacoes','/mais/diagnostico','/mais/inteligencia','/mais/acessos','/mais/comunicacao'].includes(path)) return '/mais';
+  if (path === '/mais/acompanhamento/auditoria') return '/mais/acompanhamento';
   if (path === '/mais/comunicacao/pedido') return '/mais/comunicacao';
   if (path === '/mais/mensageria') return '/mais/comunicacao?tab=mensagens';
   if (path === '/mais/acompanhamento') return '/mais/comunicacao?tab=acompanhamento';

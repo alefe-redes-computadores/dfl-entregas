@@ -11,6 +11,9 @@ import {toast} from '@/lib/operational-toast';
 import {confirmOperationalAction} from '@/lib/operation/operational-confirmation';
 import {withCurrentOperationalReturnTo} from '@/lib/native/navigation';
 import {saoPauloDateKey} from '@/lib/reports/time';
+import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
+import {useFilterDraft} from '@/hooks/useFilterDraft';
+import {PremiumChoicePicker} from '@/components/ui/PremiumChoicePicker';
 
 const validUid=(uid?:string|null):uid is string=>Boolean(uid&&isSuperadminUid(uid));
 const history=createNotificationHistoryStore(()=>window.localStorage);
@@ -73,6 +76,7 @@ function AccountInbox({uid,compact=false,onNavigate}:{uid?:string|null;compact?:
  const router=useRouter(),{rows,unread,available,setRead,change}=useNotificationInbox(uid);
  const [query,setQuery]=useState(''),[filter,setFilter]=useState<'all'|'unread'|'read'>('all'),[kind,setKind]=useState('');
  const [archive,setArchive]=useState(false),[page,setPage]=useState(1),[menu,setMenu]=useState<string|null>(null);
+ const filterDraft=useFilterDraft({filter,kind,archive});
  const [selecting,setSelecting]=useState(false),[selected,setSelected]=useState<string[]>([]);
  const now=Date.now(),today=saoPauloDateKey(new Date(now)),yesterday=saoPauloDateKey(new Date(now-86400000));
  const filtered=useMemo(()=>rows.filter(n=>!n.deleted&&Boolean(n.archived)===(compact?false:archive)&&(!kind||category(n)===kind)&&(filter==='all'||(filter==='read'?n.read:!n.read))&&(!query||[n.title,typeof n.body==='string'?n.body:''].join(' ').toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR')))),[rows,archive,compact,kind,filter,query]);
@@ -92,14 +96,16 @@ function AccountInbox({uid,compact=false,onNavigate}:{uid?:string|null;compact?:
   {!available&&<p role="status" className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-xs text-amber-200">Não foi possível acessar ou atualizar o histórico local. Os dados conhecidos foram preservados.</p>}
   {!compact&&<>
    <label className="flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 px-3"><Search size={16} className="text-zinc-500"/><input aria-label="Buscar avisos" value={query} onChange={e=>{setQuery(e.target.value);reset();}} placeholder="Buscar avisos" className="min-h-11 min-w-0 flex-1 bg-transparent text-sm outline-none"/></label>
-   <div role="group" aria-label="Localização dos avisos" className="grid grid-cols-2 gap-2">
-    <button type="button" aria-pressed={!archive} onClick={()=>{setArchive(false);reset();}} className={'flex min-h-11 items-center justify-center gap-2 rounded-xl text-xs font-bold '+(!archive?'bg-zinc-700 text-zinc-100':'bg-zinc-900 text-zinc-400')}><Inbox size={16}/>Recebidos</button>
-    <button type="button" aria-pressed={archive} onClick={()=>{setArchive(true);reset();}} className={'flex min-h-11 items-center justify-center gap-2 rounded-xl text-xs font-bold '+(archive?'bg-zinc-700 text-zinc-100':'bg-zinc-900 text-zinc-400')}><Archive size={16}/>Arquivados</button>
-   </div>
-   <div className="grid grid-cols-3 gap-1 rounded-xl bg-zinc-900 p-1">{([['all','Todas'],['unread','Não lidas'],['read','Lidas']] as const).map(([id,label])=><button key={id} type="button" aria-pressed={filter===id} onClick={()=>{setFilter(id);reset();}} className={'min-h-10 rounded-lg text-xs font-bold '+(filter===id?'bg-zinc-700 text-zinc-100':'text-zinc-400')}>{label}</button>)}</div>
-   <div className="flex gap-1.5 overflow-x-auto">{['','Pedidos','Rotas','Estoque','Expediente','Pagamentos','Sistema'].map(k=><button key={k} type="button" aria-pressed={kind===k} onClick={()=>{setKind(k);reset();}} className={'min-h-9 shrink-0 rounded-xl border px-3 text-xs '+(kind===k?'border-sky-500/40 bg-sky-500/10 text-sky-200':'border-zinc-800 text-zinc-400')}>{k||'Categorias'}</button>)}</div>
+   <div className="flex flex-wrap items-center justify-between gap-2"><FilterTrigger onClick={filterDraft.begin} count={Number(archive)+Number(filter!=='all')+Number(Boolean(kind))}/><span className="text-xs text-zinc-400">{archive?'Arquivados':'Recebidos'} · {filter==='all'?'Todos':filter==='read'?'Lidos':'Não lidos'}{kind?' · '+kind:''}</span></div>
+   {filterDraft.open&&<FilterSheet title="Filtrar avisos" onClose={filterDraft.cancel}>
+   <PremiumChoicePicker label="Localização" value={filterDraft.value.archive?'archive':'inbox'} onChange={value=>filterDraft.patch({archive:value==='archive'})} options={[{value:'inbox',label:'Recebidos'},{value:'archive',label:'Arquivados'}]}/>
+   <PremiumChoicePicker label="Leitura" value={filterDraft.value.filter} onChange={value=>filterDraft.patch({filter:value as typeof filter})} options={[{value:'all',label:'Todas'},{value:'unread',label:'Não lidas'},{value:'read',label:'Lidas'}]}/>
+   <PremiumChoicePicker label="Categoria" value={filterDraft.value.kind} onChange={kind=>filterDraft.patch({kind})} options={['','Pedidos','Rotas','Estoque','Expediente','Pagamentos','Sistema'].map(value=>({value,label:value||'Todas'}))}/>
+   <div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>filterDraft.patch({archive:false,filter:'all',kind:''})} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">Limpar</button><button type="button" onClick={()=>filterDraft.apply(next=>{setArchive(next.archive);setFilter(next.filter);setKind(next.kind);reset();})} className="min-h-11 rounded-xl bg-sky-500 text-xs font-black text-zinc-950">Aplicar</button></div>
+   </FilterSheet>}
+   {!archive&&<button type="button" disabled={!available||!filtered.some(n=>n.read)} onClick={()=>void act(filtered.filter(n=>n.read).map(n=>n.id),'archive')} className="min-h-11 w-full rounded-xl border border-zinc-800 text-xs font-bold text-sky-300 disabled:opacity-40">Arquivar lidos deste filtro</button>}
    <div className="flex min-h-11 items-center justify-between gap-2"><span className="text-xs text-zinc-500">{filtered.length} avisos{selectedIds.length?' · '+selectedIds.length+' selecionados':''}</span><button type="button" disabled={!available||!filtered.length&&!selecting} aria-pressed={selecting} onClick={()=>{setSelecting(!selecting);setSelected([]);setMenu(null);}} className="flex min-h-11 items-center gap-2 text-xs font-bold text-sky-300 disabled:opacity-40"><ListChecks size={17}/>{selecting?'Cancelar seleção':'Selecionar'}</button></div>
-   {selecting&&<div className="space-y-2 rounded-xl border border-zinc-800 bg-zinc-900/40 p-2"><button type="button" onClick={()=>{const ids=visible.map(n=>n.id);setSelected(prev=>ids.every(id=>prev.includes(id))?prev.filter(id=>!ids.includes(id)):[...new Set([...prev,...ids])]);}} className="min-h-10 w-full text-xs font-bold text-zinc-300">{visible.every(n=>selected.includes(n.id))?'Desmarcar página':'Selecionar página'}</button><div className="grid grid-cols-3 gap-1">
+   {selecting&&<div className="space-y-2 rounded-xl border border-zinc-800 bg-zinc-900/40 p-2"><button type="button" onClick={()=>{const ids=filtered.map(n=>n.id);setSelected(prev=>ids.every(id=>prev.includes(id))?prev.filter(id=>!ids.includes(id)):[...new Set([...prev,...ids])]);}} className="min-h-10 w-full text-xs font-bold text-zinc-300">{filtered.every(n=>selected.includes(n.id))?'Desmarcar todos':`Selecionar todos (${filtered.length} avisos)`}</button><div className="grid grid-cols-3 gap-1">
     <button type="button" disabled={!selectedIds.length||!available} onClick={()=>void act(selectedIds,'read')} className="flex min-h-11 items-center justify-center gap-1 rounded-lg bg-zinc-800 text-xs disabled:opacity-40"><CheckCheck size={15}/>Ler</button>
     <button type="button" disabled={!selectedIds.length||!available} onClick={()=>void act(selectedIds,archive?'restore':'archive')} className="flex min-h-11 items-center justify-center gap-1 rounded-lg bg-sky-500/10 text-xs text-sky-300 disabled:opacity-40"><Archive size={15}/>{archive?'Restaurar':'Arquivar'}</button>
     <button type="button" disabled={!selectedIds.length||!available} onClick={()=>void act(selectedIds,'delete')} className="flex min-h-11 items-center justify-center gap-1 rounded-lg bg-red-500/10 text-xs text-red-300 disabled:opacity-40"><Trash2 size={15}/>Excluir</button>

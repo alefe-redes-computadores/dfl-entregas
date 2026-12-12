@@ -989,6 +989,11 @@ try{
   await page.getByRole('button',{name:/Pedidos do Site/}).first().waitFor();
   assert.equal(await page.getByRole('button',{name:/Planejar reposição e lista de mercado/}).count(),0,'no duplicate purchasing shortcut');
   await page.getByRole('button',{name:/Coletas Fornecedores e fretes/}).waitFor();
+  await page.getByRole('button',{name:/Estoque Contagem/}).click();
+  await page.waitForURL(u=>u.pathname==='/estoque');
+  await page.getByRole('button',{name:'Comprar',exact:true}).click();
+  await page.waitForURL(u=>u.pathname==='/estoque/compras');
+  await page.goto(base+'/loja',{waitUntil:'domcontentloaded',timeout:120000});
   await page.getByRole('button',{name:/Preços e cotações/}).waitFor();
   await page.getByRole('button',{name:'Abrir Busca 360',exact:true}).click();
   await page.getByRole('dialog',{name:/Busca 360/}).waitFor();

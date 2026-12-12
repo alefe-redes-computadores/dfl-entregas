@@ -58,7 +58,7 @@ export function pickupDispatchMessage(row:NonNullable<ReturnType<typeof pickupRo
   if(row.paymentState==='paid')lines.push('*Pagamento no fornecedor:* Já pago — apenas retirar.');
   else if(row.paymentState==='pay_on_pickup')lines.push(Number.isFinite(row.paymentAmount)&&row.paymentAmount>0?'*Pagar ao fornecedor:* '+row.paymentAmount.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):'*Pagamento no fornecedor:* Valor a confirmar com a loja antes de pagar.');
   else lines.push('*Pagamento no fornecedor:* Confirmar com a loja antes de pagar.');
-  if(location.fixedQuota===true&&location.driverType==='fixo')lines.push('Remuneração: 1 serviço na diária após recebimento; excedentes conforme a regra cadastrada.');
+  if(location.fixedQuota===true&&location.driverType==='fixo')lines.push('Remuneração: 1 serviço na diária contratada após recebimento; excedentes conforme a regra cadastrada.');
   else if(location.includeFee!==false||location.driverType==='avulso')lines.push('*Taxa do serviço:* '+row.amount.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}));
   if(location.address?.trim())lines.push(`*Destino:* ${location.address.trim()}`);
   else lines.push('Destino a confirmar com a loja.');
