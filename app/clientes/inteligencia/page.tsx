@@ -12,6 +12,8 @@ import { deliveryAttemptLabel } from '@/lib/delivery-attempts';
 import { customerReviewLabel } from '@/lib/customer-review';
 import { customerPaymentGuidance } from '@/lib/operation/customer-payment-guidance';
 import type { Delivery } from '@/types';
+import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
+import {useFilterDraft} from '@/hooks/useFilterDraft';
 
 const money = (x:number)=>x.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 type Filter = 'todos'|'observacao'|'vip'|'frequente'|'formacao'|'inativos';
@@ -26,6 +28,7 @@ function IntelligenceContent() {
   const [query,setQuery] = useState('');
   const deferredQuery=useDeferredValue(query);
   const [filter,setFilter] = useState<Filter>('todos');
+  const filterDraft=useFilterDraft({filter});
   const [limit,setLimit] = useState(24);
   const [opened,setOpened] = useState<string|null>(requested);
   const byCustomer = useMemo(()=>new Map([...buildCustomerStatsIndex(customers,deliveries)].map(([id,stats])=>[id,stats.deliveries])),[customers,deliveries]);
@@ -54,7 +57,7 @@ function IntelligenceContent() {
     <header className="flex items-start gap-3"><button onClick={()=>router.replace(backTo,{scroll:false})} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-zinc-800 bg-zinc-900 text-zinc-300" aria-label="Voltar aos clientes"><ArrowLeft size={19}/></button><div><p className="text-[10px] font-black uppercase tracking-[.16em] text-sky-300">Relacionamento com clientes</p><h1 className="mt-1 font-heading text-xl font-black text-zinc-100">Inteligência de Clientes</h1><p className="mt-1 text-[11px] leading-relaxed text-zinc-400">Histórico real, relacionamento e acompanhamento humano — sem decisões automáticas.</p></div></header>
     <section className="grid grid-cols-3 gap-2" aria-label="Resumo da carteira"><div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-3"><UsersRound size={16} className="text-sky-300"/><b className="mt-1 block text-lg text-zinc-100 tabular-nums">{rows.length}</b><span className="text-[10px] text-zinc-500">Clientes analisados</span></div><div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[.04] p-3"><Award size={16} className="text-emerald-300"/><b className="mt-1 block text-lg text-zinc-100 tabular-nums">{repeat}</b><span className="text-[10px] text-zinc-500">Recorrentes</span></div><div className="rounded-2xl border border-amber-500/20 bg-amber-500/[.04] p-3"><ShieldCheck size={16} className="text-amber-300"/><b className="mt-1 block text-lg text-zinc-100 tabular-nums">{reviewed}</b><span className="text-[10px] text-zinc-500">Em observação</span></div></section>
     <div className="relative"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500"/><input type="search" value={query} onChange={e=>{setQuery(e.target.value);setLimit(24);}} placeholder="Buscar cliente" aria-label="Buscar clientes por nome" className="min-h-11 w-full rounded-xl border border-zinc-700 bg-zinc-950 pl-10 pr-3 text-xs text-zinc-100"/></div>
-    <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar" aria-label="Filtros de inteligência">{tabs.map(tab=><button type="button" key={tab.id} onClick={()=>{setFilter(tab.id);setLimit(24);}} aria-pressed={filter===tab.id} className={`min-h-10 shrink-0 rounded-xl border px-3 text-[11px] font-bold ${filter===tab.id?'border-sky-500/40 bg-sky-500/10 text-sky-200':'border-zinc-800 text-zinc-400'}`}>{tab.label}</button>)}</div>
+    <div className="flex items-center justify-between gap-2"><span className="text-xs text-zinc-400">{tabs.find(t=>t.id===filter)?.label}</span><FilterTrigger count={Number(filter!=='todos')} onClick={filterDraft.begin}/></div>{filterDraft.open&&<FilterSheet title="Filtrar clientes" onClose={filterDraft.cancel}><div className="grid grid-cols-2 gap-2">{tabs.map(tab=><button key={tab.id} type="button" aria-pressed={filterDraft.value.filter===tab.id} onClick={()=>filterDraft.patch({filter:tab.id})} className={'min-h-11 rounded-xl border text-xs font-bold '+(filterDraft.value.filter===tab.id?'border-sky-500/40 text-sky-200':'border-zinc-800 text-zinc-400')}>{tab.label}</button>)}</div><div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>filterDraft.patch({filter:'todos'})} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">Limpar</button><button type="button" onClick={()=>filterDraft.apply(next=>{setFilter(next.filter);setLimit(24);})} className="min-h-11 rounded-xl bg-sky-500 text-xs font-black text-zinc-950">Aplicar</button></div></FilterSheet>}
     <section className="space-y-2" aria-label="Clientes analisados">{shown.slice(0,limit).map(({customer,insight})=>{
       const selected=opened===customer.id;
       const review=customer.operational_review;

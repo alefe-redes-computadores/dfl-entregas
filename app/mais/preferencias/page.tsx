@@ -104,7 +104,7 @@ export default function Preferencias360() {
       </div>
       <p className="mt-2 text-[10px] leading-relaxed text-zinc-500">Os valores acima são os definidos no aplicativo. A confirmação de gravação depende do servidor e aparece ao salvar cada regra.</p>
     </section>
-    <nav aria-label="Categorias de preferências" className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+    <nav aria-label="Categorias de preferências" className="grid grid-cols-2 gap-2 min-[400px]:grid-cols-3">
       {([['rotas','Rotas'],['site','Site'],['plataformas','Plataformas'],['loja','Loja'],['avisos','Avisos']] as const).map(([id,label]) => (
         <button type="button" key={id} aria-pressed={activeGroup === id} onClick={() => {setActiveGroup(id);setSearch('');}}
           className={`min-h-11 shrink-0 rounded-xl border px-3.5 text-[11px] font-black ${activeGroup === id && !search ? 'border-emerald-400/50 bg-emerald-400/10 text-emerald-200' : 'border-zinc-800 bg-zinc-900/40 text-zinc-400'}`}>{label}</button>

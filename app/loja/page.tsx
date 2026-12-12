@@ -396,7 +396,7 @@ export default function LojaPage() {
           <button type="button" onClick={()=>router.push('/despesas')} className="flex min-h-[75px] flex-col items-start gap-1 rounded-xl border border-zinc-800 bg-zinc-900/45 p-2.5 text-left"><ReceiptText size={19} className="text-amber-300"/><b className="text-[11px]">Despesas operacionais</b></button>
           <button type="button" onClick={()=>router.push('/estoque/fornecedores')} className="flex min-h-[75px] flex-col items-start gap-1 rounded-xl border border-sky-500/20 bg-sky-500/[.05] p-2.5 text-left"><Truck size={19} className="text-sky-300"/><b className="text-[11px]">Fornecedores</b><small className="text-[10px] text-zinc-400">Cadastros</small></button>
           <button type="button" onClick={()=>router.push('/estoque/precos')} className="flex min-h-[75px] flex-col items-start gap-1 rounded-xl border border-violet-500/20 bg-violet-500/[.05] p-2.5 text-left"><ChartNoAxesCombined size={19} className="text-violet-300"/><b className="text-[11px]">Preços e cotações</b><small className="text-[10px] text-zinc-400">Histórico</small></button>
-          <button type="button" onClick={()=>router.push('/motoboys')} className="flex min-h-[75px] flex-col items-start gap-1 rounded-xl border border-emerald-500/20 bg-emerald-500/[.05] p-2.5 text-left"><Wallet size={19} className="text-emerald-300"/><b className="text-[11px]">Acertos</b><small className="text-[10px] text-zinc-400">Por motoboy</small></button>
+          <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/motoboys?filter=acertos',true))} className="flex min-h-[75px] flex-col items-start gap-1 rounded-xl border border-emerald-500/20 bg-emerald-500/[.05] p-2.5 text-left"><Wallet size={19} className="text-emerald-300"/><b className="text-[11px]">Acertos</b><small className="text-[10px] text-zinc-400">Por motoboy</small></button>
         </div>
 
         <h3 className="flex items-center gap-2 px-1 text-sm font-black text-zinc-100"><Users size={16} className="text-violet-300"/>Pessoas e equipe</h3>
@@ -674,46 +674,7 @@ export default function LojaPage() {
           </div>
           <ChevronDown size={18} className={`text-zinc-600 transition-transform ${isSettingsOpen ? 'rotate-180' : ''}`} />
         </button>
-        <button type="button" onClick={() => router.push('/mais/preferencias')} className="mx-3 flex min-h-12 items-center justify-between gap-2.5 rounded-[14px] border border-emerald-500/20 bg-emerald-500/[.05] px-3 text-left text-[11px] font-bold text-emerald-200 transition-colors active:bg-emerald-500/10"><SlidersHorizontal size={17} className="shrink-0 text-emerald-300"/><span className="min-w-0 flex-1">Preferências</span><ChevronRight size={16} className="shrink-0"/></button>
-        {/* R55: resumo fiel ao store fica disponivel sob demanda. */}
-        <details className="group mx-3 overflow-hidden rounded-[16px] border border-zinc-800/75 bg-zinc-900/25">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-[11px] font-bold text-zinc-300">
-            <span className="flex min-w-0 flex-1 items-center gap-2"><Info size={16} className="shrink-0 text-sky-300"/>Conferir valores atuais</span><ChevronDown size={15} className="shrink-0 text-zinc-500 transition-transform group-open:rotate-180" />
-          </summary>
-        <div aria-label="Resumo das preferências operacionais" className="space-y-3 border-t border-zinc-800/70 px-3.5 pb-3.5 pt-3 text-[11px]">
-          <p className="text-[11px] leading-relaxed text-zinc-400">Estas são as escolhas em vigor. Para alterar, abra a Preferências.</p>
-          <div className="grid gap-2 min-[370px]:grid-cols-3">
-            <div className="rounded-[14px] border border-zinc-800 bg-zinc-950/40 p-2.5">
-              <span className="flex items-center gap-1.5 text-[10px] text-zinc-400"><Bike size={14} className="shrink-0 text-emerald-300"/>Ordem das rotas</span>
-              <strong className="mt-1.5 block text-xs text-emerald-200">{routeOrderingMode === 'smart' ? 'Inteligente' : 'Manual'}</strong>
-            </div>
-            <div className="rounded-[14px] border border-zinc-800 bg-zinc-950/40 p-2.5">
-              <span className="flex items-center gap-1.5 text-[10px] text-zinc-400"><BellRing size={14} className="shrink-0 text-sky-300"/>Avisos de rota</span>
-              <strong className="mt-1.5 block text-xs text-zinc-200">{routeReminderActive ? 'Ativos' : 'Pausados'}</strong>
-            </div>
-            <div className="rounded-[14px] border border-zinc-800 bg-zinc-950/40 p-2.5">
-              <span className="flex items-center gap-1.5 text-[10px] text-zinc-400"><Check size={14} className="shrink-0 text-amber-300"/>Fechar rotas</span>
-              <strong className="mt-1.5 block text-xs text-zinc-200">{autoCloseActive ? 'Automático' : 'Manual'}</strong>
-            </div>
-          </div>
-          <div className="border-t border-zinc-800/80 pt-3">
-            <div className="flex items-center gap-2"><Store size={15} className="text-amber-300"/><h3 className="text-xs font-black text-zinc-100">Quem faz a entrega?</h3></div>
-            <p className="mb-2.5 mt-1.5 text-[10px] leading-relaxed text-zinc-400">A escolha vale para novos pedidos. Entregas feitas pela plataforma não entram nas rotas da DFL; quando a DFL entrega, entram na nossa logística.</p>
-            <div className="space-y-1.5">
-              {([
-                {source:'ifood' as const, label:'iFood', color:'text-red-300'},
-                {source:'food99' as const, label:'99Food', color:'text-amber-300'},
-                {source:'keeta' as const, label:'Keeta', color:'text-violet-300'},
-              ] as const).map(item => {const partner = configuredMarketplaceMode(storeSettings.marketplaceDeliveryModes, item.source) === 'platform'; return (
-                <div key={item.source} className="flex min-h-[57px] items-center justify-between gap-2 rounded-[13px] border border-zinc-800/80 bg-zinc-950/35 px-3 py-2">
-                  <div className="min-w-0 flex-1"><strong className={`block text-[11px] font-black ${item.color}`}>{item.label}</strong><span className="mt-0.5 block text-[10px] leading-snug text-zinc-200">{partner ? 'Entregador da plataforma' : 'Entregador da DFL'}</span></div>
-                  <span className={`max-w-[40%] text-right text-[10px] font-bold leading-snug ${partner ? 'text-zinc-400' : 'text-emerald-300'}`}>{partner ? 'Fora das rotas DFL' : 'Entra nas rotas DFL'}</span>
-                </div>
-              );})}
-            </div>
-          </div>
-        </div>
-        </details>
+        <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/preferencias',true))} className="flex min-h-14 w-full items-center gap-2 rounded-2xl border border-emerald-500/20 bg-zinc-900/40 p-3 text-left"><SlidersHorizontal size={18} className="shrink-0 text-emerald-300"/><span className="min-w-0 flex-1"><strong className="block text-xs text-zinc-100">Preferências em vigor</strong><span className="mt-1 block break-words text-[11px] text-zinc-400">Rotas: {routeOrderingMode==='smart'?'Inteligentes':'Manuais'} · Avisos: {routeReminderActive?'Ativos':'Pausados'} · Fechamento: {autoCloseActive?'Automático':'Manual'}</span><span className="mt-1 block text-xs font-bold text-emerald-300">Editar em Preferências</span></span><ChevronRight size={16} className="shrink-0"/></button>
         {quickPreferenceBusy && <p role="status" className="px-4 pb-2 text-[11px] text-sky-300">Salvando preferência no sistema…</p>}
 
         {isSettingsOpen && (

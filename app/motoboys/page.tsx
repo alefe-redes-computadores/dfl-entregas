@@ -36,6 +36,8 @@ export default function MotoboysPage() {
   const dateKey = useAppStore((state) => saoPauloDateKey(state.selectedDate));
   const expenses=useAppStore(s=>s.operationalExpenses),adjustments=useAppStore(s=>s.motoboyAdjustments),stockSupplies=useAppStore(s=>s.stockSupplies);
   const pendingIds=useMemo(()=>new Set(buildPendingMotoboySettlements({motoboys,routes,deliveries,expenses,adjustments,stockSupplies,dateKey}).map(t=>t.motoboy.id)),[motoboys,routes,deliveries,expenses,adjustments,stockSupplies,dateKey]);
+  const [settlementsOnly,setSettlementsOnly]=useState(false);
+  useEffect(()=>{setSettlementsOnly(new URLSearchParams(window.location.search).get('filter')==='acertos');},[]);
   const [filter, setFilter] = useState<Filter>('ativos');
   const filterDraft=useFilterDraft({filter});
   const filterOpen=filterDraft.open;
@@ -58,13 +60,14 @@ export default function MotoboysPage() {
   const activeCount = useMemo(() => motoboys.reduce((n, item) => n + Number(item.active), 0), [motoboys]);
   const normalizedQuery = useMemo(() => normalizeName(query), [query]);
   const selectDrivers=useCallback((filter:Filter)=>items
-    .filter(({motoboy}) => (filter === 'todos' || (filter === 'ativos' && motoboy.active) || (filter === 'inativos' && !motoboy.active))
-      && (!normalizedQuery || normalizeName(motoboy.name).includes(normalizedQuery))),[items,normalizedQuery]);
+    .filter(({motoboy}) => (settlementsOnly?pendingIds.has(motoboy.id):(filter === 'todos' || (filter === 'ativos' && motoboy.active) || (filter === 'inativos' && !motoboy.active)))
+      && (!normalizedQuery || normalizeName(motoboy.name).includes(normalizedQuery))),[items,normalizedQuery,settlementsOnly,pendingIds]);
   const filtered=useMemo(()=>selectDrivers(filter).sort((a,b)=>a.motoboy.name.localeCompare(b.motoboy.name,'pt-BR')),[selectDrivers,filter]);
   const draftPreview=useMemo(()=>!filterDraft.open?null:filterDraft.dirty?selectDrivers(filterDraft.value.filter).length:filtered.length,[filterDraft.open,filterDraft.dirty,filterDraft.value.filter,selectDrivers,filtered.length]);
 
   return <div className="dfl-page">
-    <PageHeader title="Equipe de motoboys" action={isOwner?<CreateAction label="Novo motoboy" href="/motoboys/novo" kind="bike"/>:undefined} subtitle="Histórico, regras e acertos" to="/loja" />
+    <PageHeader title={settlementsOnly?"Acertos pendentes":"Motoboys"} action={isOwner?<CreateAction label="Novo motoboy" href="/motoboys/novo" kind="bike"/>:undefined} subtitle="Histórico, regras e acertos" to="/loja" />
+    {settlementsOnly&&<button type="button" onClick={()=>setSettlementsOnly(false)} className="min-h-11 rounded-xl border border-zinc-800 text-xs font-bold text-sky-300">Ver todos os motoboys</button>}
     <div className="grid grid-cols-3 gap-2">
       <Metric icon={UsersRound} value={motoboys.length} label="Equipe" />
       <Metric icon={UserCheck} value={activeCount} label="Ativos" />

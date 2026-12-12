@@ -7,7 +7,9 @@ import { useRouter } from 'next/navigation';
 import { AlertTriangle, ArrowLeft, Boxes, CheckCircle2, ChevronRight, ClipboardList, MapPin, Route, Search, ShieldCheck, Sparkles, UsersRound } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { isSuperadminUid } from '@/lib/access/roles';
-import { isOperationalCustomer } from '@/lib/customer-analytics';
+import { isOperationalCustomer,buildCustomerStatsIndex } from '@/lib/customer-analytics';
+import { buildCustomerIntelligence } from '@/lib/customer-intelligence';
+import { dateKey } from '@/lib/operational-time';
 import { auditNeighborhoods } from '@/lib/operation/neighborhood-intelligence';
 import { customerPaymentGuidance } from '@/lib/operation/customer-payment-guidance';
 import type { Delivery } from '@/types';
@@ -29,14 +31,19 @@ export default function IntelligenceHub(){
   const [legacyRadarOpen,setLegacyRadarOpen]=useState(false);
   useEffect(()=>setLegacyRadarOpen(readAccordionFlag('intelligence:radar')??false),[]);
   const insights=useMemo(()=>{
-    const byCustomer=new Map<string,Delivery[]>();
-    for(const d of deliveries){if(!d.customer_id)continue;const group=byCustomer.get(d.customer_id)||[];group.push(d);byCustomer.set(d.customer_id,group);}
-    const eligible=customers.filter(c=>!isOperationalCustomer(c)&&c.exclude_from_analytics!==true);
+    const byCustomer=new Map([...buildCustomerStatsIndex(customers,deliveries)].map(([id,stats])=>[id,stats.deliveries]));
+    const eligible=customers.filter(c=>!c.merged_into&&!isOperationalCustomer(c)&&c.exclude_from_analytics!==true);
+    const now=new Date(),month=dateKey(now).slice(0,7);
+    const relationship=eligible.map(customer=>({customer,insight:buildCustomerIntelligence(customer,byCustomer.get(customer.id)||[],now)}));
+    const monthLeaders=relationship.map(({customer,insight})=>({customer,insight:buildCustomerIntelligence(customer,insight.verifiedOrders.filter(d=>{const raw=d.created_at||d.createdAt;return raw&&Number.isFinite(Date.parse(raw))&&Date.parse(raw)<=now.getTime()&&dateKey(raw).startsWith(month);}),now)})).filter(x=>x.insight.completed>0).sort((a,b)=>b.insight.completed-a.insight.completed||b.insight.averageTicket-a.insight.averageTicket).slice(0,5);
+    const inactive=relationship.filter(x=>x.insight.lastCompletedAt&&now.getTime()-Date.parse(x.insight.lastCompletedAt)>=30*86400000).sort((a,b)=>String(a.insight.lastCompletedAt).localeCompare(String(b.insight.lastCompletedAt)));
+    const neighborhoods=new Map<string,number>();for(const {customer,insight} of relationship){if(!customer.neighborhood?.trim()||!insight.completed)continue;const name=customer.neighborhood.trim();neighborhoods.set(name,(neighborhoods.get(name)||0)+insight.completed);}
+    const neighborhoodPerformance=[...neighborhoods].sort((a,b)=>b[1]-a[1]).slice(0,5);
     const reviews=eligible.filter(c=>c.operational_review?.state==='observacao')
       .map(c=>({customer:c,guidance:customerPaymentGuidance(c,byCustomer.get(c.id)||[])}))
       .sort((a,b)=>Number(b.guidance.level==='prepaid_recommended')-Number(a.guidance.level==='prepaid_recommended'));
     const pulse=r73IntelligencePulse(deliveries,routes);
-    return {reviews,neighborhoods:auditNeighborhoods(eligible),
+    return {reviews,monthLeaders,inactive,neighborhoodPerformance,neighborhoods:auditNeighborhoods(eligible),
       queued:pulse.queued,returns:pulse.returns,routesOnStreet:pulse.routesOnStreet,
       stockCount:stock.length};
   },[customers,deliveries,routes,stock]);
@@ -50,6 +57,9 @@ export default function IntelligenceHub(){
       {prepaid>0&&<button type="button" onClick={()=>setActive('clientes')} className="flex min-h-16 w-full items-center gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 text-left"><ShieldCheck size={18} className="shrink-0 text-amber-300"/><span className="min-w-0 flex-1 text-xs text-amber-100"><strong>{prepaid} recomendação(ões) de pagamento antecipado</strong><small className="mt-1 block text-[10px] text-amber-100/70">Com ocorrência financeira documentada e registro ainda sem confirmação</small></span><ChevronRight size={16}/></button>}
       <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/clientes/inteligencia',true))} className="flex min-h-14 w-full items-center justify-between rounded-xl border border-zinc-800 bg-zinc-900/40 px-3 text-left text-xs text-zinc-200"><span className="flex items-center gap-2"><UsersRound size={17} className="text-violet-300"/> Abrir inteligência de relacionamento</span><ChevronRight size={15}/></button>
       <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/relatorios',true))} className="flex min-h-14 w-full items-center justify-between rounded-xl border border-zinc-800 bg-zinc-900/40 px-3 text-left text-xs text-zinc-200"><span className="flex items-center gap-2"><ClipboardList size={17} className="text-sky-300"/> Relatórios históricos e indicadores</span><ChevronRight size={15}/></button>
+      <section className="rounded-2xl border border-emerald-500/20 bg-zinc-900/40 p-3 space-y-2"><h2 className="text-sm font-black text-emerald-200">Destaques do mês</h2><p className="text-[11px] text-zinc-400">Pedidos concluídos, ordenados por recorrência e ticket médio.</p>{insights.monthLeaders.map(({customer,insight})=><button key={customer.id} type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/clientes/details?id='+encodeURIComponent(customer.id),true))} className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-zinc-800 p-2 text-left"><span className="min-w-0 flex-1 break-words text-xs font-bold">{customer.name}</span><span className="text-right text-[11px] text-emerald-300">{insight.completed} pedidos · {insight.averageTicket.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</span><ChevronRight size={14} className="shrink-0"/></button>)}{!insights.monthLeaders.length&&<p className="text-xs text-zinc-400">Nenhum pedido concluído e vinculado neste mês.</p>}</section>
+      <section className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-3 space-y-2"><h2 className="text-sm font-black">Clientes sem pedido há 30 dias ou mais</h2>{insights.inactive.slice(0,5).map(({customer,insight})=><button key={customer.id} type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/clientes/details?id='+encodeURIComponent(customer.id),true))} className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-zinc-800 p-2 text-left"><span className="min-w-0 flex-1 break-words text-xs font-bold">{customer.name}<small className="block text-zinc-400">Último pedido: {new Date(insight.lastCompletedAt!).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'})}</small></span><ChevronRight size={15}/></button>)}{!insights.inactive.length&&<p className="text-xs text-zinc-400">Nenhum cliente com histórico elegível nesse recorte.</p>}<button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/clientes/inteligencia',true))} className="min-h-11 text-xs font-bold text-sky-300">Consultar carteira e comunicação autorizada</button></section>
+      <section className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-3 space-y-2"><h2 className="text-sm font-black">Bairros · histórico carregado</h2><p className="text-[11px] text-zinc-400">Pedidos de clientes com bairro cadastrado; não é contagem de entregas por destino.</p>{insights.neighborhoodPerformance.map(([name,count])=><div key={name} className="flex justify-between gap-2 border-t border-zinc-800 pt-2 text-xs"><span className="min-w-0 break-words">{name}</span><b className="shrink-0 text-sky-300">{count}</b></div>)}{!insights.neighborhoodPerformance.length&&<p className="text-xs text-zinc-400">Sem bairros cadastrados com histórico elegível.</p>}</section>
       <p className="text-[11px] text-zinc-500">Este painel não substitui Relatórios, Financeiro ou a confirmação real do pagamento.</p></div>}
     {active==='clientes'&&<section className="space-y-2"><p className="text-xs leading-relaxed text-zinc-400">Uma ocorrência isolada nunca bloqueia venda. A recomendação financeira exige revisão humana ativa, ocorrência vinculada a pedido e recebimento ainda não confirmado.</p>
       <label className="flex min-h-11 items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-950 px-3 text-zinc-500"><Search size={15}/><input value={search} onChange={e=>{setSearch(e.target.value);setLimit(20);}} placeholder="Buscar cliente observado" className="min-w-0 flex-1 bg-transparent text-xs text-zinc-100 outline-none"/></label>
