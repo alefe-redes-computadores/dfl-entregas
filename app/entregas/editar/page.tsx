@@ -44,7 +44,7 @@ import { geocodeAddress } from '@/lib/store-geocoding';
 import { getFulfillmentMode } from '@/lib/delivery-mode';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { dateKey, deliveryDate, routeDate } from '@/lib/operational-time';
-import { paymentStateForInput, platformPaymentRecord, sitePixCommerciallyCompatible } from '@/lib/delivery-finance';
+import { paymentStateForInput, platformPaymentRecord, sitePixCommerciallyCompatible, requestEditedPixNotice } from '@/lib/delivery-finance';
 import { reviewDeliveryPaymentSplit, toPaymentCents, type DeliveryPaymentPart } from '@/lib/delivery-payment-split';
 import { deliveryStopKey } from '@/lib/route-stops';
 import { Capacitor } from '@capacitor/core';
@@ -866,7 +866,7 @@ const [routeId, setRouteId] = useState('');
         // Editing a legacy external order must not rewrite its historical payment evidence.
         ...(platformManaged?(originalPlatform?{}:platformPaymentRecord()):{
           is_paid:isPaid,
-          ...(currentDelivery&&currentDelivery.is_paid!==true&&paymentMethod==='pix'&&isPaid&&!splitEnabled&&(currentDelivery.payment_method==='pix'||cashToPix)?{pix_confirmation_notify_requested:pixExplicit&&(siteOwned||manualNoticeSelected&&(!cashToPix||pixConversionNotify))}:{}),
+          ...(currentDelivery&&currentDelivery.is_paid!==true&&paymentMethod==='pix'&&isPaid&&!splitEnabled&&(currentDelivery.payment_method==='pix'||cashToPix)?{pix_confirmation_notify_requested:requestEditedPixNotice({explicit:pixExplicit,siteOwned,manualConsent:manualNoticeSelected,cashConversion:cashToPix,conversionNotice:pixConversionNotify})}:{}),
           payment_method:splitEnabled?'dinheiro' as const:paymentMethod,
           payment_state:splitEnabled?'collect_on_delivery' as const:paymentStateForInput(paymentMethod,isPaid),
           ...(splitEnabled?{payment_splits:splitParts()}:{payment_splits:undefined}),

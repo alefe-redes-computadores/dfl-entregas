@@ -136,3 +136,8 @@ export function sitePixCommerciallyCompatible(previous:Delivery):boolean {
   const raw=previous.site_order_commercial?.payment_method_raw;
   return typeof raw==='string'&&raw.trim()?raw.toLowerCase().includes('pix'):previous.payment_method==='pix'&&!(previous as Delivery&{site_operational_payment_override?:boolean}).site_operational_payment_override;
 }
+
+/** Notice is distinct from payment confirmation. Restored drafts never authorize it. */
+export function requestEditedPixNotice(input:{explicit:boolean;siteOwned:boolean;manualConsent:boolean;cashConversion:boolean;conversionNotice:boolean}):boolean{
+ return input.explicit&&(input.siteOwned||(input.manualConsent&&(!input.cashConversion||input.conversionNotice)));
+}

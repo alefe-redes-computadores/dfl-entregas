@@ -7,7 +7,7 @@ const allowed=new Set([
  'lib/operation/route-departure-readiness.ts','lib/integration/site-order.ts',
  'lib/integration/contracts.ts','lib/integration/site-combo-unit-guard.ts',
  'lib/operation/beverage-normalization.ts','lib/store/guardedEntityUpdate.ts',
- 'lib/operation/site-order-presentation.ts'
+ 'lib/operation/site-order-presentation.ts','lib/operation/route-sparse-order.ts','lib/delivery-finance.ts'
 ]);
 const cache=new Map();
 function loadPure(file){

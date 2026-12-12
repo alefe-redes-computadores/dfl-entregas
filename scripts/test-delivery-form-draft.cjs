@@ -27,7 +27,7 @@ assert(api.validateDeliveryFormFields('new',create));assert(!api.validateDeliver
 assert(api.validateDeliveryFormFields('edit',{...common,notifyWhatsapp:false,moveWholeStop:true}));
 const nova=fs.readFileSync('app/entregas/nova/page.tsx','utf8'),edit=fs.readFileSync('app/entregas/editar/page.tsx','utf8'),hook=fs.readFileSync('hooks/useDeliveryFormDraft.ts','utf8');
 assert(nova.includes('setWhatsappNoticeRequested(false);setExtraIfoodOrders(saved.extraIfoodOrders.map(item=>({...item,notifyWhatsapp:false})))'));
-assert(edit.includes('setSiteContactConsent(false);setPixExplicit(false);setRecoverNoticeKey'));
+assert(edit.includes('setSiteContactConsent(false);setPixExplicit(false);setPixConversionNotify(false);setRecoverNoticeKey'));
 assert(edit.includes('revision:()=>editBaseline.current?.revision??null'));
 assert(hook.includes('stored.current.draft.revision===options.revision()')&&hook.includes("document.visibilityState==='hidden'")&&hook.includes("window.addEventListener('pagehide',flush)"));
 assert(nova.includes('localDraft.persist(true)')&&edit.includes('localDraft.persist(true)'));

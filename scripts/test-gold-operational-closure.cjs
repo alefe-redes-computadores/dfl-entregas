@@ -20,7 +20,12 @@ for(const part of ['Chave Pix copiada','Não comprova pagamento','Confirmar rece
 assert.ok(pixCard.includes('Chave Pix copiada · conferir')&&pixCard.includes('Conferir Pix pendente'));
 
 const pixEdit=read('app/entregas/editar/page.tsx');
-assert.ok(pixEdit.includes('pixExplicit&&(siteOwned||manualNoticeSelected)'));
+const {requestEditedPixNotice}=require('./helpers/load-residual-pure.cjs').loadPure('lib/delivery-finance.ts');
+assert.ok(pixEdit.includes('requestEditedPixNotice({explicit:pixExplicit,siteOwned,manualConsent:manualNoticeSelected,cashConversion:cashToPix,conversionNotice:pixConversionNotify})'));
+for(const explicit of [false,true])for(const siteOwned of [false,true])for(const manualConsent of [false,true])for(const cashConversion of [false,true])for(const conversionNotice of [false,true]){
+ const actual=requestEditedPixNotice({explicit,siteOwned,manualConsent,cashConversion,conversionNotice});
+ assert.equal(actual,explicit&&(siteOwned||(manualConsent&&(!cashConversion||conversionNotice))));
+}
 assert.ok(pixDetails.includes("delivery.notify_whatsapp===true&&delivery.manual_messaging_opt_in_v1===true"));
 for(const ui of [pixEdit,pixDetails]){assert.ok(!ui.includes('setPixNotify')&&!ui.includes('canNotifyPixConfirmation()'),'sem segundo opt-in nem bloqueio da baixa por consulta de mensageria');}
 
