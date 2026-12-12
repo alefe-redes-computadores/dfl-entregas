@@ -154,13 +154,13 @@ function AccountShoppingSession({supply,onFinish,busy,uid}:ShoppingSessionProps&
   const total = items.reduce((sum, item) => sum + Math.round((item.total_price || 0)*100), 0)/100;
   const confirmedTotal = items.reduce((sum, item) => sum + (draft.checked[item.id] ? item.total_price || 0 : 0), 0);
   const normalizedQuery = normalized(query);
+  const itemCategory=(item:StockSupplyItem)=>stockProductCategory(item.name,productById.get(item.stock_product_id||'')?.category);
   const visibleItems = items.filter(item =>
     (!onlyPending || !draft.checked[item.id]) &&
     (!normalizedQuery || normalized(item.name).includes(normalizedQuery)),
-  );
+  ).sort((a,b)=>stockCategoryOrder(itemCategory(a))-stockCategoryOrder(itemCategory(b))||itemCategory(a).localeCompare(itemCategory(b),'pt-BR')||a.name.localeCompare(b.name,'pt-BR')||a.id.localeCompare(b.id));
   useEffect(() => { setVisibleLimit(35); }, [query, onlyPending, supply.id]);
-  const itemCategory=(item:StockSupplyItem)=>stockProductCategory(item.name,productById.get(item.stock_product_id||'')?.category);
-  const renderedItems = [...visibleItems].sort((a,b)=>stockCategoryOrder(itemCategory(a))-stockCategoryOrder(itemCategory(b))||itemCategory(a).localeCompare(itemCategory(b),'pt-BR')||a.name.localeCompare(b.name,'pt-BR')||a.id.localeCompare(b.id)).slice(0, visibleLimit);
+  const renderedItems = visibleItems.slice(0, visibleLimit);
   const remainingItems = Math.max(0, visibleItems.length - renderedItems.length);
   const pending = items.length - count;
   const finishSignature=JSON.stringify([uid,hydrationKey,items.map(i=>[i.id,i.total_price,draft.checked[i.id]]),supply.transport_amount,supply.other_costs]);

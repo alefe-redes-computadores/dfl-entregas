@@ -1,5 +1,5 @@
 'use client';
-import {useMemo,useState} from 'react';
+import {useCallback,useMemo,useState} from 'react';
 import {BadgeDollarSign,Search,Store,TrendingDown,ChevronDown} from 'lucide-react';
 import {PageHeader} from '@/components/layout/PageHeader';
 import {useAppStore} from '@/store/useAppStore';
@@ -19,8 +19,8 @@ export default function PricesPage(){
  const draft=useFilterDraft(filter);
  const insights=useMemo(()=>buildStockPriceInsights(products,supplies,suppliers),[products,supplies,suppliers]);
  const categories=useMemo(()=>[...new Set(insights.map(i=>stockProductCategory(i.product.name,i.product.category)))].sort((a,b)=>stockCategoryOrder(a)-stockCategoryOrder(b)||a.localeCompare(b,'pt-BR')),[insights]);
- const select=(f:PriceFilter)=>insights.filter(i=>(!query.trim()||normalize(i.product.name).includes(normalize(query.trim())))&&(!f.category||stockProductCategory(i.product.name,i.product.category)===f.category)&&(f.confidence==='all'||i.confidence===f.confidence));
- const filtered=select(filter);
+ const select=useCallback((f:PriceFilter)=>{const needle=normalize(query.trim());return insights.filter(i=>(!needle||normalize(i.product.name).includes(needle))&&(!f.category||stockProductCategory(i.product.name,i.product.category)===f.category)&&(f.confidence==='all'||i.confidence===f.confidence));},[insights,query]);
+ const filtered=useMemo(()=>select(filter),[select,filter]);
  const apply=(next:PriceFilter)=>{setFilter(next);setVisibleCount(12);};
  return <main className="dfl-page min-w-0">
  <PageHeader title="Inteligência de preços" subtitle="Comparações por unidade real" to="/estoque"/>
