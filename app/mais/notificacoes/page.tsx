@@ -123,15 +123,17 @@ function Section({
   title,
   subtitle,
   children,
+  forceOpen=false,
 }: {
   icon: typeof Bell;
   title: string;
   subtitle: string;
   children: React.ReactNode;
+  forceOpen?:boolean;
 }) {
   return (
-    <section className="overflow-hidden rounded-[24px] border border-zinc-800 bg-zinc-900/45">
-      <div className="flex items-center gap-3 border-b border-zinc-800 p-4">
+    <details open={forceOpen?true:undefined} className="group overflow-hidden rounded-[24px] border border-zinc-800 bg-zinc-900/45">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 p-3">
         <span className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-500/10 text-emerald-400">
           <Icon size={18} />
         </span>
@@ -139,9 +141,9 @@ function Section({
           <b className="block text-sm text-zinc-100">{title}</b>
           <small className="text-[10px] text-zinc-500">{subtitle}</small>
         </span>
-      </div>
-      {children}
-    </section>
+      </summary>
+      <div className="border-t border-zinc-800">{children}</div>
+    </details>
   );
 }
 
@@ -431,7 +433,7 @@ export default function NotificationSettingsPage() {
       </section>
 
       <div className="space-y-4">
-        {showCategory('expediente abertura fechamento turno anúncios ifood') && <Section
+        {showCategory('expediente abertura fechamento turno anúncios ifood') && <Section forceOpen={Boolean(categorySearch.trim())}
           icon={Clock3}
           title="Expediente"
           subtitle="Baseado nos horários reais configurados em Loja"
@@ -481,7 +483,7 @@ export default function NotificationSettingsPage() {
           <p className="px-4 py-3 text-xs leading-relaxed text-zinc-400">Os lembretes seguem dias, turnos, pausas e exceções da Loja. Eles não ativam nem pausam anúncios automaticamente.</p>
         </Section>}
 
-        {showCategory('pedidos rotas ifood confirmação') && <Section
+        {showCategory('pedidos rotas ifood confirmação') && <Section forceOpen={Boolean(categorySearch.trim())}
           icon={Bike}
           title="Pedidos, rotas e iFood"
           subtitle="Avisos que levam direto para a ação necessária"
@@ -523,7 +525,7 @@ export default function NotificationSettingsPage() {
           />
         </Section>}
 
-        {showCategory('estoque compras abastecimento reposição') && <Section
+        {showCategory('estoque compras abastecimento reposição') && <Section forceOpen={Boolean(categorySearch.trim())}
           icon={Box}
           title="Estoque e compras"
           subtitle="Alertas baseados em mudança real de saldo ou status"
@@ -579,7 +581,7 @@ export default function NotificationSettingsPage() {
           />
         </Section>}
 
-        {showCategory('sistema sincronização falha') && <Section
+        {showCategory('sistema sincronização falha') && <Section forceOpen={Boolean(categorySearch.trim())}
           icon={ShieldCheck}
           title="Sistema"
           subtitle="Somente problemas que precisam da sua atenção"

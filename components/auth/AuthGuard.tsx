@@ -1,9 +1,11 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { auth } from '@/lib/firebase';
-import { onAuthStateChanged } from 'firebase/auth';
+import { onIdTokenChanged, type User } from 'firebase/auth';
+import {compatibleFinancialClaims,financialEpochBuild,LegacyCutoverPendingError} from '@/lib/operation/financial-epoch';
+import {enrollFinancialSession} from '@/lib/operation/financial-epoch-client';
 import { LogIn, LockKeyhole, LogOut } from 'lucide-react';
 import { isSuperadminUid } from '@/lib/access/roles';
 import { StaffPortal } from '@/components/access/StaffPortal';
@@ -18,20 +20,39 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   const login = useAppStore((state) => state.loginWithGoogle);
   const logout = useAppStore((state) => state.logout);
 
+  const [enrollmentUser,setEnrollmentUser]=useState<User|null>(null);
   const hasInitializedRef = useRef(false);
   const initializedUidRef = useRef<string | null>(null);
 
   // Só cuida do login/logout do Firebase. NÃO dispara initData aqui —
   // isso fica por conta do efeito abaixo, que espera a hidratação local terminar.
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      useAppStore.setState({ user: currentUser, authLoaded: true });
-      if (!currentUser || initializedUidRef.current !== currentUser.uid) {
-        hasInitializedRef.current = false; // permite reinicializar num próximo login
-        initializedUidRef.current = currentUser?.uid || null;
-      }
+    let active=true,sequence=0;
+    const unsubscribe=onIdTokenChanged(auth,currentUser=>{
+      const current=++sequence;
+      const apply=(allowed:boolean)=>{
+        if(!active||current!==sequence||auth.currentUser!==currentUser)return;
+        const operationalUser=allowed?currentUser:null;
+        // Reset before publishing a different principal or an unauthorized session.
+        if (!operationalUser || initializedUidRef.current !== operationalUser.uid) {
+          hasInitializedRef.current = false;
+          initializedUidRef.current = operationalUser?.uid || null;
+        }
+        setEnrollmentUser(!allowed?currentUser:null);
+        useAppStore.setState({user:operationalUser,authLoaded:true});
+      };
+      if(financialEpochBuild&&currentUser&&isSuperadminUid(currentUser.uid)){
+        // Never leave a previous account operational while checking a new UID.
+        const previous=useAppStore.getState().user;
+        if(previous&&previous.uid!==currentUser.uid){
+          hasInitializedRef.current = false;
+          initializedUidRef.current=null;
+          useAppStore.setState({user:null,authLoaded:false});
+        }
+        void currentUser.getIdTokenResult().then(result=>apply(compatibleFinancialClaims(result.claims)),()=>apply(false));
+      }else apply(true);
     });
-    return () => unsubscribe();
+    return ()=>{active=false;unsubscribe();};
   }, []);
 
   // Só sincroniza com a nuvem quando: usuário logado + storage local já hidratado.
@@ -57,6 +78,8 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
 
   if (!authLoaded || !hasHydrated) return <StartupScreen authLoaded={authLoaded} hasHydrated={hasHydrated}/>;
 
+
+  if(financialEpochBuild&&enrollmentUser)return <FinancialEnrollment key={enrollmentUser.uid} logout={logout}/>;
 
   if (!user) {
     return (
@@ -131,4 +154,10 @@ function StartupScreen({authLoaded,hasHydrated}:{authLoaded:boolean;hasHydrated:
   <div data-startup-stage={stage} className="min-h-[48px]"><p className="text-sm font-black">{message}</p><p className="mt-1 text-xs text-zinc-400">{detail}</p></div>
   <div aria-hidden="true" className="h-1 w-28 overflow-hidden rounded-full bg-zinc-800"><div className="dfl-splash-progress h-full w-1/3 rounded-full bg-emerald-400"/></div>
  </div>;
+}
+
+function FinancialEnrollment({logout}:{logout:()=>Promise<void>}){
+ const [code,setCode]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const submit=async()=>{if(busy)return;setBusy(true);setError('');try{await enrollFinancialSession(code.trim());setCode('');}catch(error){setError(error instanceof LegacyCutoverPendingError?error.message:'Autorização não confirmada. Confira o código e, se necessário, entre com o Google novamente.');}finally{setBusy(false);}};
+ return <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-zinc-950 px-6 text-zinc-100"><LockKeyhole size={32} className="mb-4 text-emerald-400"/><h1 className="text-xl font-black">Autorizar este aparelho</h1><p className="my-4 max-w-sm text-center text-sm text-zinc-400">O novo contrato financeiro exige uma autorização exclusiva. Seus dados anteriores permanecem preservados.</p><form className="w-full max-w-sm space-y-3" onSubmit={event=>{event.preventDefault();void submit();}}><input aria-label="Código de autorização" type="password" autoComplete="off" value={code} maxLength={64} onChange={e=>setCode(e.target.value)} className="w-full rounded-xl border border-zinc-700 bg-zinc-900 p-3" required/><button disabled={busy||code.trim().length!==64} className="w-full rounded-xl bg-emerald-500 p-3 font-bold text-zinc-950 disabled:opacity-40">{busy?'Verificando autorização…':'Autorizar'}</button>{error&&<p role="alert" className="text-sm text-rose-300">{error}</p>}</form><button className="mt-5 text-sm text-zinc-400" onClick={()=>void logout()}>Sair da conta</button></div>;
 }

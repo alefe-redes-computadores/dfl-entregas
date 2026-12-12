@@ -10,6 +10,7 @@ import {
 } from 'firebase/firestore';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { isIsolatedStaffOrigin } from '@/lib/access/staffOrigin';
+import {financialEpochBuild,FINANCIAL_APP_NAME} from '@/lib/operation/financial-epoch';
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -20,9 +21,8 @@ const firebaseConfig = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
 
-const app = !getApps().length
-  ? initializeApp(firebaseConfig)
-  : getApp();
+const appName=financialEpochBuild?FINANCIAL_APP_NAME:'[DEFAULT]';
+const app=getApps().some(candidate=>candidate.name===appName)?getApp(appName):initializeApp(firebaseConfig,appName);
 
 /**
  * No navegador/PWA, o Firestore mantém:

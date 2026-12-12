@@ -44,8 +44,8 @@ import {useAppStore} from '@/store/useAppStore';
 const id='place-'+ 'a'.repeat(64);
 const snapshot=():PlaceDetails=>{
  const saved=sessionStorage.getItem('r85:places-data');if(saved)return JSON.parse(saved);
- const now=new Date().toISOString(),p:CustomerPlace={id,name:'Residencial Laboratório',street:'Rua Laboratório',number:'1',neighborhood:'Bairro Teste',city:'Cidade Teste',uf:'MG',postal_code:'',maps_link:'https://www.google.com/maps?q=-18.123,-46.123',access_reference:'Entrada pela portaria principal.',aliases:['Residencial anterior'],units:[{id:'unit-a',kind:'apartamento',tower:'Torre A',number:'202'},{id:'unit-b',kind:'apartamento',tower:'Torre B',number:'202'}],created_at:now,updated_at:now};
- return {place:p,destinations:[{id:'destination-fixture-a',place_id:id,unit_id:'unit-a',customer_id:'fixture-customer',address_id:'addr-primary',address_snapshot:'Rua Laboratório, 1',created_at:now,updated_at:now,history:[]},{id:'destination-fixture-b',place_id:id,unit_id:'unit-b',customer_id:'fixture-homonym',address_id:'addr-primary',address_snapshot:'Rua Laboratório, 1',created_at:now,updated_at:now,history:[]}],orders:[]};
+ const now=new Date().toISOString(),p:CustomerPlace={id,name:'Residencial Laboratório',street:'Rua Laboratório',number:'1',neighborhood:'Bairro Teste',city:'Cidade Teste',uf:'MG',postal_code:'',maps_link:'https://www.google.com/maps?q=-18.123,-46.123',access_reference:'Entrada pela portaria principal.',aliases:['Residencial anterior'],units:[{id:('unit-'+'a'.repeat(64)),kind:'apartamento',tower:'Torre A',number:'202'},{id:('unit-'+'b'.repeat(64)),kind:'apartamento',tower:'Torre B',number:'202'}],created_at:now,updated_at:now};
+ return {place:p,destinations:[{id:('destination-'+'a'.repeat(64)),place_id:id,unit_id:('unit-'+'a'.repeat(64)),customer_id:'fixture-customer',address_id:'addr-primary',address_snapshot:'Rua Laboratório, 1',created_at:now,updated_at:now,history:[]},{id:('destination-'+'b'.repeat(64)),place_id:id,unit_id:('unit-'+'b'.repeat(64)),customer_id:'fixture-homonym',address_id:'addr-primary',address_snapshot:'Rua Laboratório, 1',created_at:now,updated_at:now,history:[]}],orders:[]};
 };
 const save=(v:PlaceDetails)=>sessionStorage.setItem('r85:places-data',JSON.stringify(v));
 export function ownerPlaceRepository(uid:string){
@@ -75,6 +75,9 @@ export function AuthGuard({children}:{children:React.ReactNode}){
  const delivery=(id:string,origin:string,mode:string,name:string,completed=false)=>({id,origin,fulfillment_mode:mode,customer_name:name,customer_id:'fixture-customer',route_id:mode==='delivery'?'fixture-route':'',value:50,customer_charge:50,completed,payment_method:'pix',is_paid:completed,address_string:'Rua Laboratório, 1',maps_link:'',created_at:now,operational_date:day,completed_at:completed?now:undefined,order_id:id,order_index:0});
  const product=(id:string,name:string,quantity:number)=>({id,name,category:'Bebidas',unit:'un' as const,current_quantity:quantity,minimum_quantity:3,active:true,created_at:now,updated_at:now});
  useAppStore.setState({authLoaded:true,hasHydrated:true,isSyncing:false,syncError:false,initData:async()=>{},user:{uid:DFL_SUPERADMIN_UID,displayName:'Operador Laboratório'} as any,stockProducts:[product('fixture-zero','Refrigerante Fixture Zero',0),product('fixture-ok','Refrigerante Fixture Normal',12)],stockMovements:[],stockSupplies:[],teamMembers:[{id:'fixture-buyer',name:'Comprador Laboratório',role:'compras',active:true,created_at:now,updated_at:now}],stockSuppliers:[{id:'fixture-bakery',name:'Padaria Laboratório',type:'padaria',active:true,created_at:now,updated_at:now}],selectedDate:new Date(now),routes:[{id:'fixture-route',name:'Rota Laboratório',status:'aberta',motoboy_name:'Entregador Laboratório',motoboy_id:'fixture-driver',assembly_member_id:'fixture-buyer',assembly_member_name:'Comprador Laboratório',change_money:0,created_at:now,operational_date:day},...Array.from({length:3},(_,i)=>({id:'fixture-closed-'+i,name:'Histórico Laboratório '+i,status:'fechada',motoboy_name:'Entregador Laboratório',motoboy_id:'fixture-driver',change_money:0,created_at:now,operational_date:day,end_time:new Date(Date.parse(now)-(i+1)*60000).toISOString()}))],deliveries:[delivery('fixture-ifood','ifood','external_delivery','p0d130050829'),{...delivery('fixture-99','food99','external_delivery','Pedido Noventa'),order_id:'123456'},delivery('fixture-keeta','keeta','external_delivery','Pedido Keeta'),{...delivery('fixture-pickup','loja','pickup','Cliente Laboratório',true),preparation_started_at:new Date(Date.parse(now)-120000).toISOString(),pickup_ready_at:new Date(Date.parse(now)-60000).toISOString(),observation:'Observação sintética do pedido'},delivery('fixture-stop','loja','delivery','Cliente Laboratório')] as any,customers:[{id:'fixture-customer',name:'Cliente Laboratório',phone:'34999990000',origin:'loja',avatar:'package-violet'} as any],motoboys:[{id:'fixture-driver',name:'Entregador Laboratório',active:true,avatar:'users-amber'}]});
+ if(window.sessionStorage.getItem('r85:site-edit-identity')==='1'){
+   useAppStore.setState(state=>({deliveries:state.deliveries.map(d=>d.id==='fixture-stop'?{...d,source_system:'dfl_site',external_order_id:'site-fixture-20261211'}:d)}));
+ }
  if(window.sessionStorage.getItem('r85:edit-order-contact')==='1'){
    useAppStore.setState(state=>({deliveries:state.deliveries.map(d=>d.id==='fixture-stop'?{...d,phone:'34999990000',notify_whatsapp:false,manual_messaging_opt_in_v1:false}:d)}));
  }
@@ -82,7 +85,8 @@ export function AuthGuard({children}:{children:React.ReactNode}){
    useAppStore.setState({customers:[
      {id:'fixture-customer',name:'Cliente Laboratório',phone:'34999990000',origin:'loja',addresses:[{id:'addr-primary',address:'Rua Laboratório, 1',primary:true},{id:'addr-secondary',address:'Rua Laboratório, 2',primary:false}]},
      {id:'fixture-homonym',name:'Cliente Laboratório',phone:'34999990001',origin:'ifood',addresses:[{id:'addr-primary',address:'Rua Laboratório, 1',primary:true}]},
-     {id:'fixture-merged',name:'Cliente Laboratório (2)',merged_into:'fixture-customer',address:'Rua Laboratório, 3'}
+     {id:'fixture-merged',name:'Cliente Laboratório (2)',merged_into:'fixture-customer',address:'Rua Laboratório, 3'},
+     ...(window.sessionStorage.getItem('r85:expanded-customer-search')==='1'?Array.from({length:9},(_,i)=>({id:'fixture-expand-'+i,name:'Cliente Expansão '+i,address:'Rua Sintética, '+(i+10)})):[])
    ] as any});
  }
  if(window.sessionStorage.getItem('r85:empty-home-fixture')==='1'){
@@ -243,8 +247,12 @@ try{
   assert.equal(await compactHeader.getByText(/paradas concluídas/).count(),0,'RT01-R3 permanent header does not duplicate completion metrics');
   assert.equal(await compactHeader.locator('[data-dfl-route-revenue]').count(),1,'RT01-R3 keeps commercial value');
   assert.equal(await route.getByRole('progressbar',{name:/Progresso da rota/}).count(),0,'mounting route does not show artificial zero progress');
-  const shortcuts=route.getByRole('navigation',{name:'Atalhos da rota'});
-  assert.equal(await shortcuts.getByRole('button').count(),3,'three real route shortcuts');
+  const shortcuts=route.locator('[data-dfl-route-tools-r4]');
+  const toolbar=shortcuts.getByRole('button',{name:'Ferramentas da rota',exact:true});
+  assert.equal(await toolbar.count(),1,'one consolidated toolbar');
+  assert.equal(await toolbar.getAttribute('aria-expanded'),'false','toolbar initially collapsed');
+  assert.equal(await route.getByRole('navigation',{name:'Atalhos da rota'}).count(),0,'no redundant upper toolbar');
+  assert.equal(await route.getByRole('button',{name:'Motoboy Entregador Laboratório',exact:true}).count(),1,'one driver profile by real ID');
   const rail=route.locator('[data-dfl-origin-rail="store"]');
   await rail.waitFor();
   assert.equal(Math.round((await rail.boundingBox()).width),3,'local Loja has a three-pixel commercial rail');
@@ -253,18 +261,25 @@ try{
   await route.getByRole('button',{name:'Conferir saída',exact:true}).waitFor();
   assert.equal(await route.getByRole('button',{name:'Ver detalhes da rota',exact:true}).count(),0,'route details are contextual, not another permanent CTA');
   await page.screenshot({path:path.join(artifacts,'rt01-r3-'+width+'.png'),fullPage:true});
-  await shortcuts.getByRole('button',{name:'Planejamento da rota'}).click();
+  const cardBox=await rail.boundingBox(),toolBox=await toolbar.boundingBox(),departureBox=await route.locator('[data-dfl-route-departure="true"]').boundingBox();
+  assert(cardBox.y+cardBox.height<=toolBox.y&&toolBox.y+toolBox.height<=departureBox.y,'RT01-R4 tools between order list and primary departure');
+  await toolbar.click();
   await route.getByRole('region',{name:'Planejamento e sequência'}).waitFor();
   const sequence=route.getByRole('button',{name:/Expandir sequência da/});
   await sequence.waitFor();
   await sequence.click();
   assert.equal(await route.getByRole('button',{name:/Recolher sequência da/}).getAttribute('aria-expanded'),'true','single stop still has accessible sequence');
-  await shortcuts.getByRole('button',{name:'Ferramentas da rota'}).click();
   await route.getByRole('region',{name:'Ferramentas e compartilhamento'}).getByRole('button',{name:/Enviar rota/}).waitFor();
   await route.getByRole('region',{name:'Ferramentas e compartilhamento'}).getByRole('button',{name:'Ver detalhes da rota',exact:true}).waitFor();
-  assert.equal(await route.getByRole('region',{name:'Planejamento e sequência'}).count(),0,'one contextual tools panel at a time');
-  await shortcuts.getByRole('button',{name:'Motoboy e acerto'}).click();
-  await route.getByRole('button',{name:'Consultar acerto'}).waitFor();
+  assert.equal(await route.getByRole('region',{name:'Planejamento e sequência'}).count(),1,'planning and sharing coexist in same accordion');
+  await toolbar.click();
+  assert.equal(await route.getByRole('region',{name:'Planejamento e sequência'}).count(),0,'planning hidden when collapsed');
+  assert.equal(await route.getByRole('region',{name:'Ferramentas e compartilhamento'}).count(),0,'sharing hidden when collapsed');
+  assert.equal(await shortcuts.getByRole('button',{name:'Motoboy e acerto'}).count(),0,'no intermediate driver panel');
+  await route.getByRole('button',{name:'Motoboy Entregador Laboratório',exact:true}).click();
+  await page.waitForURL(u=>u.pathname==='/motoboys/details'&&u.searchParams.get('id')==='fixture-driver');
+  await page.getByRole('button',{name:'Voltar para motoboys'}).click();
+  await page.waitForURL(u=>u.pathname==='/');
   await route.getByRole('button',{name:'Abrir ficha do pedido',exact:true}).waitFor();
   assert.equal(await route.getByRole('button',{name:'Abrir ficha do pedido',exact:true}).count(),1);
   await page.getByRole('button',{name:'Entregador Laboratório',exact:true}).click();
@@ -595,6 +610,75 @@ try{
     await editPhone.fill('(55) 34999-92756');
     assert.equal(await editOpt.count(),0,'invalid replacement cannot authorize');
   }finally{await editScenario.close();}
+  const siteEditScenario=await isolatedFormPage(),siteEditPage=siteEditScenario.fixture;
+  try{
+    await siteEditPage.addInitScript(()=>sessionStorage.setItem('r85:site-edit-identity','1'));
+    await siteEditPage.goto(base+'/entregas/editar?id=fixture-stop',{waitUntil:'domcontentloaded',timeout:120000});
+    const selector=siteEditPage.locator('[data-origin-selector]');
+    await selector.locator('[data-direct-channel="site"]').waitFor();
+    assert.equal(await selector.locator('[data-origin-choice="dfl"]').getAttribute('aria-pressed'),'true','Site visually grouped inside DFL');
+    assert.equal(await selector.locator('[data-direct-channel="site"]').getAttribute('aria-pressed'),'true','verified Site channel selected');
+    assert.equal(await selector.locator('[data-direct-channel="store"]').getAttribute('aria-pressed'),'false','not reclassified as store');
+    assert.equal(await selector.locator('[data-direct-channel="whatsapp"]').getAttribute('aria-pressed'),'false');
+    assert(await selector.locator('[data-direct-channel="store"]').isDisabled(),'integrated origin cannot be rewritten manually');
+    await siteEditPage.screenshot({path:path.join(artifacts,'site-commercial-identity-'+width+'.png')});
+  }finally{await siteEditScenario.close();}
+  const discoveryScenario=await isolatedFormPage(),discovery=discoveryScenario.fixture;
+  try{
+    await discovery.addInitScript(()=>{sessionStorage.setItem('r85:customer-destinations','1');sessionStorage.setItem('r85:expanded-customer-search','1');});
+    await discovery.goto(base+'/entregas/nova',{waitUntil:'domcontentloaded',timeout:120000});
+    await discovery.locator('[data-origin-choice="dfl"]').click();
+    const input=discovery.getByPlaceholder('Nome, telefone, endereço ou pedido');
+    await input.fill('Cliente Expansão');
+    const moreCustomers=discovery.getByRole('button',{name:/Mostrar mais clientes/});await moreCustomers.waitFor();
+    assert.equal(await discovery.locator('[data-customer-result^="fixture-expand-"]').count(),6,'compact initial results');
+    await moreCustomers.click();
+    assert.equal(await discovery.locator('[data-customer-result^="fixture-expand-"]').count(),9,'no matching customer hidden by the initial limit');
+    await input.fill('(34) 99999-0001');
+    const homonym=discovery.locator('[data-customer-result="fixture-homonym"]');
+    await homonym.getByText('Contato correspondente',{exact:true}).waitFor();
+    assert.equal(await discovery.locator('[data-customer-result="fixture-customer"]').count(),0,'specific contact does not match a different homonym');
+    await input.fill('Rua Laboratório, 2');
+    const selected=discovery.locator('[data-customer-result="fixture-customer"]');
+    await selected.getByText('Destino correspondente',{exact:true}).waitFor();
+    await selected.getByText('Rua Laboratório, 2',{exact:true}).waitFor();
+    assert.equal(await homonym.count(),0,'secondary address is not attributed to another customer');
+    await input.fill('fixture-stop');
+    await selected.getByText('Referência comercial vinculada',{exact:true}).waitFor();
+    await input.fill('Cliente Laboratório');
+    await discovery.locator('[data-customer-result="fixture-customer"]').waitFor();
+    await discovery.locator('[data-customer-result="fixture-homonym"]').waitFor();
+    assert.equal(await discovery.locator('[data-customer-result="fixture-merged"]').count(),0,'merged alias absent from selectable results');
+    assert(await discovery.locator('[data-customer-result="fixture-customer"] [data-origin-id]').count()>0,'history displays proven commercial channels');
+    await discovery.screenshot({path:path.join(artifacts,'op09b-customer-discovery-'+width+'.png'),fullPage:true});
+    await discovery.locator('[data-customer-result="fixture-customer"]').click();
+    const sheet=discovery.getByRole('dialog',{name:'Contatos e endereços de Cliente Laboratório'});
+    await sheet.waitFor();
+    const confirm=sheet.getByRole('button',{name:'Usar nesta entrega',exact:true});
+    assert(await confirm.isDisabled(),'multiple destinations require explicit selection');
+    await sheet.getByRole('button',{name:/Rua Laboratório, 2/}).click();
+    await discovery.screenshot({path:path.join(artifacts,'op10b-customer-destination-'+width+'.png')});
+    await confirm.click();
+    await sheet.waitFor({state:'hidden'});
+    await input.fill('Residencial Laboratório');
+    await discovery.getByRole('button',{name:'Consultar condomínios, torres e unidades'}).click();
+    const places=discovery.getByRole('region',{name:'Busca de locais vinculados'});
+    await places.getByRole('textbox',{name:'Buscar condomínio ou unidade'}).fill('Torre B');
+    await places.getByRole('button',{name:/Residencial Laboratório/}).click();
+    await places.getByText('Torre B · Apartamento 202',{exact:true}).waitFor();
+    assert.equal(await places.getByText('Torre A · Apartamento 202',{exact:true}).count(),0,'explicit tower filter preserves separate unit');
+    await discovery.screenshot({path:path.join(artifacts,'op09b-linked-place-'+width+'.png'),fullPage:true});
+    await places.getByRole('button',{name:/Torre B · Apartamento 202/}).click();
+    const linkedSheet=discovery.getByRole('dialog',{name:'Contatos e endereços de Cliente Laboratório'});
+    await linkedSheet.getByText('Destino selecionado: Torre B · Apartamento 202',{exact:true}).waitFor();
+    assert.equal(await linkedSheet.getByRole('button',{name:/Rua Laboratório, 1/}).getAttribute('aria-pressed'),'true','selected unit preserves exact destination into sheet');
+    await discovery.screenshot({path:path.join(artifacts,'op10b-linked-unit-confirm-'+width+'.png')});
+    await linkedSheet.getByRole('button',{name:'Usar nesta entrega',exact:true}).click();
+    await linkedSheet.waitFor({state:'hidden'});
+    assert.equal(await input.inputValue(),'Cliente Laboratório');
+    await discovery.getByText('Destino selecionado · Torre B · Apartamento 202',{exact:true}).waitFor();
+    assert(await discovery.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'discovery has no horizontal overflow');
+  }finally{await discoveryScenario.close();}
   const noPhoneScenario=await isolatedFormPage(),noPhonePage=noPhoneScenario.fixture;
   try {
     await noPhonePage.goto(base+'/entregas/editar?id=fixture-stop',{waitUntil:'domcontentloaded',timeout:120000});
@@ -710,7 +794,10 @@ try{
   await mode.getByRole('button',{name:'Retirada',exact:true}).click();
   await opt.waitFor();assert(await opt.isChecked(),'marketplace pickup has individual consent');
   await page.getByRole('button',{name:'Alterar',exact:true}).click();
-  await mode.getByRole('button',{name:'Entrega parceira',exact:true}).click();
+  await mode.getByRole('button',{name:'Entrega da plataforma',exact:true}).click();
+  await page.getByText('Recebimento pela plataforma',{exact:true}).waitFor();
+  assert.equal(await page.getByText('Forma de Pagamento',{exact:true}).count(),0,'external marketplace has no direct payment controls');
+  assert.equal(await page.getByText('Troco para (R$)',{exact:true}).count(),0,'external marketplace has no DFL change');
   await opt.waitFor();assert.equal(await opt.count(),1,'external delivery has a single kitchen-only consent');
   await page.getByRole('button',{name:'Alterar',exact:true}).click();
   await mode.getByRole('button',{name:'Entrega DFL',exact:true}).click();
@@ -900,8 +987,43 @@ try{
   assert.equal(await page.getByRole('button',{name:'Gestão',exact:true}).count(),0,'single grouped Loja workspace, no legacy tabs');
   assert.equal(await page.getByRole('button',{name:'Abrir Busca 360',exact:true}).count(),1,'one root search trigger');
   await page.getByRole('button',{name:/Pedidos do Site/}).first().waitFor();
-  await page.getByRole('button',{name:/Planejar reposição e lista de mercado/}).waitFor();
+  assert.equal(await page.getByRole('button',{name:/Planejar reposição e lista de mercado/}).count(),0,'no duplicate purchasing shortcut');
+  await page.getByRole('button',{name:/Coletas Fornecedores e fretes/}).waitFor();
+  await page.getByRole('button',{name:/Estoque Contagem/}).click();
+  await page.waitForURL(u=>u.pathname==='/estoque');
+  await page.getByRole('button',{name:'Comprar',exact:true}).click();
+  await page.waitForURL(u=>u.pathname==='/estoque/compras');
+  await page.getByRole('heading',{name:'Montar compra',exact:true}).waitFor();
+  assert.equal(await page.getByRole('dialog',{name:'Sair da compra'}).count(),0,'opening purchase must not trigger the leave confirmation');
+  await page.getByRole('button',{name:'Todos ativos',exact:true}).click();
+  const marketSelect=page.getByRole('button',{name:/^(Selecionar|Remover) Refrigerante Fixture Zero da compra$/});
+  await marketSelect.waitFor();if(await marketSelect.getAttribute('aria-pressed')!=='true')await marketSelect.click();
+  await page.getByRole('textbox',{name:'Quantidade de compra de Refrigerante Fixture Zero'}).fill('2');
+  await page.getByRole('button',{name:'Conferir itens no mercado',exact:true}).click();
+  const marketSheet=page.getByRole('dialog',{name:'Modo mercado'});await marketSheet.waitFor();
+  const marketItem=marketSheet.getByRole('button',{name:/Refrigerante Fixture Zero/});await marketItem.waitFor();const beforeMarket=await marketItem.getAttribute('aria-pressed');await marketItem.click();assert.notEqual(await marketItem.getAttribute('aria-pressed'),beforeMarket,'market checklist toggles without stock receipt');
+  await marketSheet.getByRole('button',{name:'Iniciar compra e informar preços',exact:true}).waitFor();
+  await marketSheet.screenshot({path:path.join(artifacts,'gold-market-fullscreen-'+width+'.png')});
+  await marketSheet.getByRole('button',{name:'Fechar modo mercado'}).click();await marketSheet.waitFor({state:'hidden'});
+  assert.equal(await page.getByRole('dialog',{name:'Sair da compra'}).count(),0,'closing market keeps purchase open');
+  await page.getByRole('button',{name:'Voltar',exact:true}).click();
+  const leavePurchase=page.getByRole('dialog',{name:'Sair da compra'});
+  if(await leavePurchase.count())await leavePurchase.getByRole('button',{name:'Sair e salvar',exact:true}).click();
+  await page.waitForURL(u=>u.pathname==='/estoque');
+  await page.goto(base+'/loja',{waitUntil:'domcontentloaded',timeout:120000});
   await page.getByRole('button',{name:/Preços e cotações/}).waitFor();
+  const inboxPage=await ctx.newPage();try{
+    await inboxPage.goto(base+'/loja/caixa-de-entrada?aba=site',{waitUntil:'domcontentloaded',timeout:120000});
+    await inboxPage.getByRole('button',{name:'Filtros do Site',exact:true}).click();
+    const siteFilters=inboxPage.getByRole('dialog',{name:'Filtrar pedidos do Site'});await siteFilters.waitFor();
+    await siteFilters.getByRole('button',{name:/Agendados ·/}).click();await siteFilters.getByRole('button',{name:'Aplicar',exact:true}).click();await siteFilters.waitFor({state:'hidden'});
+    await inboxPage.getByRole('button',{name:'Filtros do Site',exact:true}).click();await siteFilters.getByRole('button',{name:/Agendados ·/}).waitFor();assert.equal(await siteFilters.getByRole('button',{name:/Agendados ·/}).getAttribute('aria-pressed'),'true');
+    await siteFilters.getByRole('button',{name:'Limpar',exact:true}).click();await siteFilters.getByRole('button',{name:'Aplicar',exact:true}).click();
+    await inboxPage.getByRole('button',{name:'Importar',exact:true}).click();await inboxPage.getByRole('button',{name:'Filtros',exact:true}).click();
+    const manualFilters=inboxPage.getByRole('dialog',{name:'Filtrar rascunhos da Caixa de Entrada'});await manualFilters.waitFor();await manualFilters.getByRole('button',{name:/Prontos/}).click();await manualFilters.getByRole('button',{name:'Aplicar',exact:true}).click();await manualFilters.waitFor({state:'hidden'});
+    assert(await inboxPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'inbox fits viewport after filter migration');
+    await inboxPage.screenshot({path:path.join(artifacts,'gold-inbox-filters-'+width+'.png'),fullPage:true});
+  }finally{await inboxPage.close();}
   await page.getByRole('button',{name:'Abrir Busca 360',exact:true}).click();
   await page.getByRole('dialog',{name:/Busca 360/}).waitFor();
   await page.keyboard.press('Escape');
@@ -937,21 +1059,33 @@ try{
   await page.screenshot({path:path.join(artifacts,'collection-settlement-guard-'+width+'.png'),fullPage:true});
   // Collection-only Home: state tabs, distinct actions and read-only sharing.
   await page.evaluate(()=>{sessionStorage.removeItem('r85:collection-fixture');sessionStorage.setItem('r85:collection-home','1');});
+  await page.goto(base+'/abastecimentos/coletas',{waitUntil:'domcontentloaded',timeout:120000});
+  await page.getByRole('heading',{name:'Coletas',exact:true}).first().waitFor();
+  await page.getByRole('button',{name:'Nova coleta',exact:true}).waitFor();
+  await page.getByRole('region',{name:'Coletas recebidas'}).getByText('Coleta concluída teste',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Filtros',exact:true}).click();
+  await page.getByRole('dialog',{name:'Filtrar coletas'}).waitFor();
+  await page.getByRole('button',{name:'Fechar filtros',exact:true}).click();
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'collection list fits viewport');
+  await page.screenshot({path:path.join(artifacts,'gold-coletas-'+width+'.png'),fullPage:true});
   await page.goto(base+'/',{waitUntil:'domcontentloaded',timeout:120000});
   const collectionRegion=page.getByRole('region',{name:'Rotas de coleta'});
+  const collectionHistory=page.getByRole('region',{name:'Coletas recebidas'});
+  await collectionRegion.getByText('Ações da coleta',{exact:true}).click();
   await collectionRegion.getByRole('button',{name:'Enviar ao motoboy',exact:true}).waitFor();
   assert.equal(await page.getByText('Sem movimento neste período',{exact:true}).count(),0);
   assert.equal(await collectionRegion.getByText('Coleta concluída teste',{exact:true}).count(),0);
-  await collectionRegion.getByRole('button',{name:'Recebidas · 1',exact:true}).click();
-  await collectionRegion.getByText('Coleta concluída teste',{exact:true}).waitFor();
-  assert.equal(await collectionRegion.getByRole('button',{name:'Enviar ao motoboy',exact:true}).count(),0);
-  assert.equal(await collectionRegion.getByRole('button',{name:'Conferir recebimento',exact:true}).count(),0);
-  assert.equal(await collectionRegion.getByRole('button',{name:'Conferir estoque',exact:true}).count(),0,'fee-only collection must not offer stock action');
-  await collectionRegion.getByText('Sem produtos · nenhuma entrada de estoque',{exact:true}).waitFor();
-  await collectionRegion.getByRole('button',{name:'Corrigir coleta',exact:true}).waitFor();
-  await collectionRegion.getByRole('button',{name:'Copiar registro',exact:true}).waitFor();
+  await collectionHistory.getByText('Coleta concluída teste',{exact:true}).waitFor();
+  assert(await collectionHistory.evaluate((e)=>e.getBoundingClientRect().top)>await collectionRegion.evaluate((e)=>e.getBoundingClientRect().top),'history after active collections');
+  await collectionHistory.getByText('Ações da coleta',{exact:true}).click();
+  assert.equal(await collectionHistory.getByRole('button',{name:'Enviar ao motoboy',exact:true}).count(),0);
+  assert.equal(await collectionHistory.getByRole('button',{name:'Conferir recebimento',exact:true}).count(),0);
+  assert.equal(await collectionHistory.getByRole('button',{name:'Conferir estoque',exact:true}).count(),0,'fee-only collection must not offer stock action');
+  await collectionHistory.getByText('Sem produtos · nenhuma entrada de estoque',{exact:true}).waitFor();
+  await collectionHistory.getByRole('button',{name:'Corrigir coleta',exact:true}).waitFor();
+  await collectionHistory.getByRole('button',{name:'Copiar registro',exact:true}).waitFor();
   await page.screenshot({path:path.join(artifacts,'collection-received-'+width+'.png'),fullPage:true});
-  await collectionRegion.getByRole('button',{name:'Pendentes · 1',exact:true}).click();
+  assert.equal(await collectionRegion.getByRole('button',{name:'Pendentes · 1',exact:true}).count(),0,'no tabs in operational list');
   await collectionRegion.getByRole('button',{name:'Editar coleta',exact:true}).waitFor();
   await page.evaluate(()=>{Object.defineProperty(navigator,'share',{configurable:true,value:async data=>{window.__r85CollectionShare=data.text;}});});
   await collectionRegion.getByRole('button',{name:'Enviar ao motoboy',exact:true}).click();
@@ -1149,6 +1283,9 @@ try{
       sessionStorage.setItem('r85:export-fixture','1');
       Object.defineProperty(navigator,'share',{value:undefined,configurable:true});
       window.__r85CanvasText=[];
+      window.__r85ReceiptPng=[];
+      const encode=HTMLCanvasElement.prototype.toDataURL;
+      HTMLCanvasElement.prototype.toDataURL=function(...args){const data=encode.apply(this,args);if(this.width===1080||this.width===864)window.__r85ReceiptPng.push({data,width:this.width,height:this.height});return data;};
       Object.defineProperty(CanvasRenderingContext2D.prototype,'roundRect',{value:undefined,configurable:true});
       const original=CanvasRenderingContext2D.prototype.fillText;
       CanvasRenderingContext2D.prototype.fillText=function(text,...args){window.__r85CanvasText.push(String(text));return original.call(this,text,...args);};
@@ -1168,7 +1305,7 @@ try{
     exportPage.on('download',capture);
     async function exportMode(label,expected,suffix){
       pngs.length=0;
-      await exportPage.evaluate(()=>{window.__r85CanvasText=[];});
+      await exportPage.evaluate(()=>{window.__r85CanvasText=[];window.__r85ReceiptPng=[];});
       await exportPage.getByRole('button',{name:'Compartilhar acerto',exact:true}).click();
       const sheet=exportPage.getByRole('dialog',{name:'Compartilhar acerto',exact:true});
       await sheet.getByRole('button',{name:new RegExp('^'+label)}).click();
@@ -1176,6 +1313,8 @@ try{
       await sheet.waitFor({state:'hidden'});
       for(let i=0;i<80&&pngs.length<expected;i++)await new Promise(resolve=>setTimeout(resolve,250));
       assert.equal(pngs.length,expected,'number of actually downloaded PNGs for '+suffix);
+      const rendered=await exportPage.evaluate(()=>window.__r85ReceiptPng);
+      assert.equal(rendered.length,expected,'one encoded bitmap per expected page');
       for(let i=0;i<pngs.length;i++){
         const download=pngs[i];
         const filename=download.suggestedFilename();
@@ -1184,16 +1323,22 @@ try{
         await download.saveAs(destination);
         const bytes=fs.readFileSync(destination);
         assert.equal(bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a','real PNG header');
-        assert.equal(bytes.readUInt32BE(16),1080,'canvas width');
+        const pageIndex=expected===1?0:Number(/-parte-(\d+)-de-\d+\.png$/.exec(filename)?.[1])-1;
+        assert(Number.isInteger(pageIndex)&&pageIndex>=0&&pageIndex<expected,'valid page index');
+        if(expected>1)assert(filename.endsWith('-de-'+String(expected).padStart(2,'0')+'.png'),'file declares total pages');
+        assert.equal(bytes.readUInt32BE(16),suffix==='resumido'?1080:864,'canvas width');
         const height=bytes.readUInt32BE(20);
-        assert(suffix==='resumido'?height===1490:height>1490&&height<=4096,'bounded canvas height');
+        assert(suffix==='resumido'?height===1490:height>=1200&&height<=2000,'bounded canvas height');
+        assert(bytes.equals(Buffer.from(rendered[pageIndex].data.split(',')[1],'base64')),'download is the actual rendered bitmap without truncation');
         assert(bytes.length>10000,'rendered PNG is not empty');
       }
       return exportPage.evaluate(()=>window.__r85CanvasText);
     }
     const summary=await exportMode('Imagem resumida',1,'resumido');
     assert(summary.includes('35')&&summary.includes('R$ 100,00'),'summary draws real totals');
-    const details=await exportMode('Imagem detalhada',1,'detalhado');
+    // Fixture: 35 rows of 52px plus route, adjustment and collection headings; three bounded pages.
+    const details=await exportMode('Imagem detalhada',3,'detalhado');
+    for(let i=1;i<=3;i++)assert(details.includes(`DFL ENTREGAS · DETALHAMENTO ${i}/3`),'each page identifies its position');
     for(let i=1;i<=35;i++){
       const id='EX'+String(i).padStart(6,'0');
       assert(details.some(line=>line.includes(id)),'order '+id+' rendered in detailed pages');
@@ -1208,7 +1353,7 @@ try{
     assert(!details.some(line=>line.includes('VISITAS')),'equal order and visit counts are not repeated');
     assert(!details.some(line=>line.includes('linhas omitidas')),'no omitted rows');
     await exportPage.screenshot({path:path.join(artifacts,'settlement-export-ui-'+width+'.png'),fullPage:true});
-    console.log('R85_EXPORT_PASS width='+width+' summary=1 detailed=1 all_35_orders_rendered=true');
+    console.log('R85_EXPORT_PASS width='+width+' summary=1 detailed=3 all_35_orders_rendered=true');
   }finally{await exportPage.close();}
   // Actual masked field and picker share one value and a single focus boundary.
   const temporalPage=await ctx.newPage();
@@ -1333,7 +1478,7 @@ try{
   try{
     await modalPage.addInitScript(()=>sessionStorage.setItem('r85:lh-fixture','1'));
     await modalPage.goto(base+'/',{waitUntil:'domcontentloaded',timeout:120000});
-    const trigger=modalPage.getByRole('button',{name:'Adicionar',exact:true});
+    const trigger=modalPage.locator('[data-dfl-bottom-nav]').getByRole('button',{name:'Adicionar',exact:true});
     await trigger.click();
     const add=modalPage.getByRole('dialog',{name:'Adicionar',exact:true});
     await add.waitFor();
@@ -1357,7 +1502,8 @@ try{
     await short.evaluate(async e=>{await Promise.allSettled(e.getAnimations().map(a=>a.finished));});
     const shortGeometry=await short.evaluate(e=>{const rect=n=>{const r=n.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};};return {toast:rect(e),close:rect(e.querySelector('[data-close-button]'))};});
     const bounds=shortGeometry.toast,closeBounds=shortGeometry.close;
-    assert(bounds.width<Math.min(width-24,420)&&Math.abs(bounds.height-60)<1,'uniform compact envelope');
+    assert(bounds.width<Math.min(width-40,260)&&bounds.height>=59&&bounds.height<=70,'short toast hugs its content');
+    assert(Math.abs(bounds.x+bounds.width/2-width/2)<3,'short toast centered in viewport');
     assert(Math.abs((closeBounds.y+closeBounds.height/2)-(bounds.y+bounds.height/2))<2,'close centered vertically inside compact toast');
     assert(closeBounds.x>=bounds.x&&closeBounds.x+closeBounds.width<=bounds.x+bounds.width+1&&closeBounds.width>=44&&closeBounds.height>=44,'close contained with accessible target: '+JSON.stringify(shortGeometry));
     await modalPage.screenshot({path:path.join(artifacts,'gold-feedback-short-'+width+'.png')});
@@ -1373,7 +1519,8 @@ try{
     const detailGeometry=await terminal.evaluate(e=>{const rect=n=>{const r=n.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};};return {toast:rect(e),action:rect(e.querySelector('[data-button][data-action]')||e.querySelector('[data-button]')),content:rect(e.querySelector('[data-content]')),close:rect(e.querySelector('[data-close-button]'))};});
     const {toast:terminalBounds,action:actionBounds,content:textBounds,close:terminalClose}=detailGeometry;
     const cy=r=>r.y+r.height/2;
-    assert(Math.abs(terminalBounds.width-bounds.width)<1&&Math.abs(terminalBounds.height-bounds.height)<1,'same toast width and height with or without Details');
+    assert(terminalBounds.width>bounds.width&&terminalBounds.width<=width-24+1&&terminalBounds.height>=59,'long toast expands within safe viewport');
+    assert(Math.abs(terminalBounds.x+terminalBounds.width/2-width/2)<3,'terminal toast centered in viewport');
     assert(Math.abs(cy(actionBounds)-cy(terminalBounds))<2&&Math.abs(cy(terminalClose)-cy(terminalBounds))<2,'Details and X share the center line');
     assert(textBounds.x+textBounds.width<=actionBounds.x+1&&actionBounds.x+actionBounds.width<=terminalClose.x+1&&terminalClose.x+terminalClose.width<=terminalBounds.x+terminalBounds.width+1,'inline action does not overlap text or close');
     assert(actionBounds.height>=44&&actionBounds.width>=44,'Details target remains accessible: '+JSON.stringify(detailGeometry));

@@ -23,25 +23,25 @@ const oldPrefs={ifood:'platform',food99:'dfl',keeta:'platform'};
 const changed=modes.mergeMarketplacePreference(oldPrefs,'keeta','dfl');
 eq(changed.ifood,'platform','mudar Keeta preserva iFood');eq(changed.food99,'dfl','mudar Keeta preserva 99Food');
 const create=read('app/entregas/nova/page.tsx');
-ok(create.includes("() => defaultMarketplaceFulfillment(marketplaceModes, 'ifood')"),'iFood nasce com padrao salvo, sem toque no seletor');
-ok(create.includes('if (!hasHydrated || initialMarketplaceModeHydrated.current) return;'),'hydration aplica modo uma vez');
-ok(create.includes('inboxDraftId || sameStopDeliveryId || marketplaceModeTouched.current || origin !== \'ifood\''),'rascunho, mesma parada e escolha manual nao sao sobrescritos');
-ok(create.includes("if (preferredMode === 'external_delivery') setRouteId('');"),'entrada externa remove rota anterior');
+ok(create.includes("() => requestedRouteId?'delivery':defaultMarketplaceFulfillment(marketplaceModes, 'ifood')"),'iFood nasce com padrao salvo, sem toque no seletor');
+ok(create.includes('if (!hasHydrated || sameStopDeliveryId || marketplaceModeTouched.current')&&create.includes('[hasHydrated, preferredMarketplaceMode, sameStopDeliveryId, origin]'),'hydration local e configuração tardia seguem modo padrão enquanto não há escolha explícita');
+ok(create.includes('sameStopDeliveryId || marketplaceModeTouched.current')&&create.includes('marketplaceModeTouched.current=true;routeSelectionTouched.current=true;inboxSeeded.current=true;sameStopSeeded.current=true;'),'rascunho recuperado, mesma parada e escolha manual nao sao sobrescritos');
+ok(create.includes("if (preferredMarketplaceMode === 'external_delivery') setRouteId('');"),'entrada externa remove rota anterior');
 ok(create.includes('marketplaceModeTouched.current=true;')&&create.includes('setFulfillmentMode(mode)')&&read('components/deliveries/DeliveryOriginBadge.tsx').includes("id:'external_delivery'")&&read('components/deliveries/DeliveryOriginBadge.tsx').includes("id:'delivery'"),'dois botoes manuais protegidos');
-ok(create.includes("marketplaceModeTouched.current = true; setOrigin('ifood')")&&create.includes("marketplaceModeTouched.current = true; setOrigin('food99')")&&create.includes("marketplaceModeTouched.current = true; setOrigin('keeta')")&&/marketplaceModeTouched\.current\s*=\s*true;\s*setOrigin\('loja'\)/.test(create),'quatro origens explicitas protegidas');
+ok(create.includes("marketplaceModeTouched.current = Boolean(requestedRouteId&&fulfillmentMode==='delivery'); setOrigin('ifood')")&&create.includes("marketplaceModeTouched.current = Boolean(requestedRouteId&&fulfillmentMode==='delivery'); setOrigin('food99')")&&create.includes("marketplaceModeTouched.current = Boolean(requestedRouteId&&fulfillmentMode==='delivery'); setOrigin('keeta')")&&/marketplaceModeTouched\.current\s*=\s*true;\s*setOrigin\('loja'\)/.test(create),'troca explícita de marketplace reaplica sua preferência; DFL não herda modalidade externa');
 const selector=read('components/deliveries/DeliveryOriginBadge.tsx');
 for(const path of ['app/entregas/nova/page.tsx','app/entregas/editar/page.tsx']){
  const form=read(path);
  eq(JSON.stringify([...form.matchAll(/<DeliveryOriginChoice channel="([^"]+)"/g)].map(x=>x[1]).sort()),JSON.stringify(['dfl','food99','ifood','keeta']),'quatro escolhas principais '+path);
  ok(form.includes("onDirectChannel=")&&form.includes("manual_commercial_channel:'whatsapp'"),'canal contextual continua persistido '+path);
 }
-ok(selector.includes("origin==='loja'&&<section")&&selector.includes("(['store','whatsapp'] as const)")&&selector.includes('data-direct-channel={id}'),'dois canais diretos apenas na DFL');
+ok(selector.includes("(origin==='loja'||siteOwned)&&<section")&&selector.includes("(['store','whatsapp','site'] as const)")&&selector.includes("(['store','whatsapp'] as const)")&&selector.includes('disabled={siteOwned}')&&selector.includes('data-direct-channel={id}'),'dois canais manuais e Site comprovado protegido');
 ok(create.includes("directChannelDefault==='whatsapp'?'whatsapp':null")&&create.includes("if(!directChannelTouched.current)")&&create.includes("draft.source==='whatsapp'&&draft.sourceEvidence"),'preferência não reclassifica Caixa nem escolhas anteriores');
 ok(read('app/mais/preferencias/page.tsx').includes("save({directCommercialChannelDefault:'whatsapp'})")&&read('store/useAppStore.ts').includes("directCommercialChannelDefault?: 'store' | 'whatsapp'"),'preferência usa configuração existente');
 ok(create.includes("defaultMarketplaceFulfillment(marketplaceModes, draftOrigin)"),'Caixa usa modo por origem');
 ok(create.includes("setFulfillmentMode(sameStopSource.fulfillment_mode || 'delivery')"),'mesma parada preserva modalidade historica');
 ok(create.includes("firstRequiredDeliveryIssue({ fulfillmentMode, routeId")&&create.includes("if(fulfillmentMode==='delivery'&&!openRoutes.some"),'entrega propria exige rota aberta e endereco');
-ok(create.includes("origin==='keeta'&&!keetaMethodKnown&&!splitEnabled"),'Keeta exige revisao de pagamento');
+ok(create.includes("origin==='keeta'&&!keetaMethodKnown&&!splitEnabled&&!platformManaged"),'Keeta exige revisão de cobrança apenas se aplicável');
 ok(create.includes("logistics_provider:fulfillmentMode==='delivery'?'dfl':origin==='keeta'?'keeta':origin==='food99'?'food99':'customer'"),'persiste logistica por modalidade');
 const edit=read('app/entregas/editar/page.tsx');
 ok(edit.includes('setFulfillmentMode(getFulfillmentMode(delivery))'),'editar preserva modalidade do pedido existente');
@@ -69,3 +69,23 @@ const pre=read('scripts/pre-apk.cjs');
 ok(pre.includes("'scripts/test-r285-closeout.cjs'")&&pre.includes("'scripts/test-r284-operations-premium.cjs'")&&pre.includes("'scripts/test-r283-keeta.cjs'"),'R285 nao desativa gates historicos');
 ok(!create.includes('onSnapshot(')&&!report.includes('onSnapshot('),'sem novas assinaturas de rede na cirugia');
 console.log(`R285_AUDITORIA_LOCAL_APROVADA: ${checked} verificacoes hermeticas. Nenhuma gravacao real.`);
+
+const finance=loadPure('lib/delivery-finance.ts');
+for(const origin of ['ifood','food99','keeta']){
+  for(const method of ['pix','dinheiro','cartao',null]){
+    for(const paid of [true,false]){
+      const old={origin,fulfillment_mode:'external_delivery',payment_method:method,is_paid:paid,value:50,payment_state:paid?'paid':'collect_on_delivery'};
+      eq(finance.deriveDeliveryPaymentState(old),'platform_managed','external legacy never fabricates DFL receipt '+origin);
+      eq(finance.hasDirectPaymentPending(old),false,'external legacy never demands collection');
+      eq(finance.deliveryEconomicValue(old),50,'commercial value retained');
+    }
+  }
+}
+const external=finance.platformPaymentRecord();
+eq(external.payment_method,null,'no fabricated payment method');eq(external.is_paid,false,'no false receipt');eq(external.payment_state,'platform_managed','explicit external responsibility');
+eq(finance.deriveDeliveryPaymentState({fulfillment_mode:'delivery',payment_method:'dinheiro',is_paid:false}),'collect_on_delivery','own-route cash preserved');
+eq(finance.deriveDeliveryPaymentState({fulfillment_mode:'pickup',payment_method:'pix',is_paid:false}),'pending','pickup Pix preserved');
+eq(finance.deriveDeliveryPaymentState({fulfillment_mode:'counter',payment_method:'pix',is_paid:true}),'paid','counter receipt preserved');
+assert.throws(()=>finance.paymentStateForInput(null,false),/forma de pagamento/);
+for(const file of ['app/entregas/nova/page.tsx','app/entregas/editar/page.tsx']){const s=read(file);ok(s.includes('Recebimento pela plataforma')&&s.includes('platformManaged?')&&s.includes('platformPaymentRecord()'),'external form and canonical write '+file);}
+ok(read('hooks/useStoreDashboard.ts').includes('faturamentoTotal - receivedTotal - platformTotal'),'three independent financial projections');

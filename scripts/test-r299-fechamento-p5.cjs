@@ -83,7 +83,7 @@ const details=read('app/entregas/details/page.tsx');
 const start=details.indexOf('const executeCompletion');const end=details.indexOf('const handleCompletionAction',start);
 const completion=details.slice(start,end);
 ok(start>=0&&end>start,'marcadores de conclusão preservados');
-ok(completion.includes("router.replace('/');")&&completion.indexOf('await updateDelivery(delivery.id, payload)')<completion.indexOf("router.replace('/');"),'só retorna Home depois de confirmar persistência');
+ok(completion.includes("router.replace(operationalBackTarget('/entregas/details',searchParams.toString())||'/');")&&completion.indexOf('await updateDelivery(delivery.id, payload)')<completion.indexOf("router.replace(operationalBackTarget('/entregas/details',searchParams.toString())||'/');"),'só retorna ao contexto original depois de confirmar persistência');
 ok(!completion.includes('router.replace(deliveriesReturn)'),'conclusão não manda para lista Entregas');
 const routes=read('app/rotas/nova/page.tsx');
 ok(routes.includes('routeOrderingMode')&&routes.includes('Ordenação ')&&routes.includes('definida em Loja'),'modo de ordenação visível na criação');

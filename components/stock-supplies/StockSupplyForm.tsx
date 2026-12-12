@@ -89,6 +89,8 @@ type PersistedFormDraft = {
   transport: string;
   freightKind?: FreightKind;
   freightMotoboyId?: string;
+  collectionPaymentState?: 'unknown'|'paid'|'pay_on_pickup';
+  collectionPaymentAmount?: string;
   otherCosts: string;
   payment: PaymentMethod | '';
   observation: string;
@@ -138,7 +140,7 @@ const fieldClass = (invalid = false) =>
       : 'border-zinc-800 focus:border-amber-500'
   }`;
 
-type StockSupplyFormProps={initial?:StockSupply;busy?:boolean;submitLabel:string;onSubmit:(value:StockSupplyFormValue,expectedRevision?:string|null)=>Promise<void>};
+type StockSupplyFormProps={initial?:StockSupply;busy?:boolean;defaultFreightKind?:FreightKind;defaultFreightMotoboyId?:string;submitLabel:string;onSubmit:(value:StockSupplyFormValue,expectedRevision?:string|null)=>Promise<void>};
 export function StockSupplyForm(props:StockSupplyFormProps){
   const uid=useAppStore(s=>s.user?.uid);
   if(!uid)return null;
@@ -148,15 +150,20 @@ function AccountStockSupplyForm({
   uid,
   initial,
   busy,
+  defaultFreightKind,
+  defaultFreightMotoboyId,
   submitLabel,
   onSubmit,
 }: StockSupplyFormProps&{uid:string}) {
+  const collectionMode=!initial&&defaultFreightKind==='motoboy';
   const stockProducts = useAppStore((state) => state.stockProducts);
   const motoboys=useAppStore(s=>s.motoboys);
   const freightDrivers=useMemo(()=>motoboys.filter(m=>m.active&&m.settlement_required!==false),[motoboys]);
-  const [freightKind,setFreightKind]=useState<FreightKind>(initial?.freight_kind||'legacy');
-  const [freightMotoboyId,setFreightMotoboyId]=useState(initial?.freight_motoboy_id||'');
+  const [freightKind,setFreightKind]=useState<FreightKind>(initial?.freight_kind||defaultFreightKind||'legacy');
+  const [freightMotoboyId,setFreightMotoboyId]=useState(initial?.freight_motoboy_id||freightDrivers.find(d=>d.id===defaultFreightMotoboyId)?.id||'');
   const freightPosted=Boolean(initial?.freight_posted_at);
+  const [collectionPaymentState,setCollectionPaymentState]=useState<'unknown'|'paid'|'pay_on_pickup'>(initial?.collection_payment_state||'unknown');
+  const [collectionPaymentAmount,setCollectionPaymentAmount]=useState(numberToBRLInput(initial?.collection_payment_amount));
 
   const products = useMemo(
     () =>
@@ -223,6 +230,7 @@ function AccountStockSupplyForm({
   );
   const [observation, setObservation] = useState(initial?.observation || '');
   const [attempted, setAttempted] = useState(false);
+  const [extraCostsExpanded,setExtraCostsExpanded]=useState(false);
   const router=useRouter();
   const leaveAction=useRef<(()=>void)|null>(null);
   const [dirty, setDirty] = useState(false);
@@ -271,7 +279,7 @@ function AccountStockSupplyForm({
             ...(item.receipt_evidence?{receiptSource:item.receipt_evidence,receiptNet:numberToBRLInput(item.total_price??(purchaseQuantity*(price||0)))}:{}),
           };
         })
-      : [fresh()],
+      : collectionMode ? [] : [fresh()],
   );
 
   // Indexar produtos já usados evita repetir items.some() para cada candidato
@@ -289,13 +297,15 @@ function AccountStockSupplyForm({
     transport,
     freightKind,
     freightMotoboyId,
+    collectionPaymentState,
+    collectionPaymentAmount,
     otherCosts,
     payment,
     observation,
     items,
     receiptDocument,
     receiptReason,
-  }), [baseRevision, occurredAt, status, supplierId, supplierText, purchaserName, purchaserId, transport, freightKind, freightMotoboyId, otherCosts, payment, observation, items,receiptDocument,receiptReason]);
+  }), [baseRevision, occurredAt, status, supplierId, supplierText, purchaserName, purchaserId, transport, freightKind, freightMotoboyId, collectionPaymentState, collectionPaymentAmount, otherCosts, payment, observation, items,receiptDocument,receiptReason]);
 
   const currentFormDraftRef = useRef(formDraft);
   currentFormDraftRef.current = formDraft;
@@ -327,7 +337,7 @@ function AccountStockSupplyForm({
     const value = saved.value;
     // Restore even a stale draft for review, never treat its savedAt as a server revision.
     if(initial)setBaseRevision(value?.baseRevision??null);
-    if (!value?.items?.length) return;
+    if (!Array.isArray(value?.items)||(!value.items.length&&value.freightKind!=='motoboy')) return;
     setOccurredAt(value.occurredAt);
     setStatus(value.status);
     setSupplierId(value.supplierId);
@@ -337,6 +347,8 @@ function AccountStockSupplyForm({
     setTransport(value.transport);
     setFreightKind(value.freightKind||initial?.freight_kind||'legacy');
     setFreightMotoboyId(value.freightMotoboyId||initial?.freight_motoboy_id||'');
+    setCollectionPaymentState(value.collectionPaymentState??initial?.collection_payment_state??'unknown');
+    setCollectionPaymentAmount(value.collectionPaymentAmount??numberToBRLInput(initial?.collection_payment_amount));
     setOtherCosts(value.otherCosts);
     setPayment(value.payment);
     setObservation(value.observation);
@@ -756,6 +768,9 @@ function AccountStockSupplyForm({
     }
 
     if(!freightPosted&&freightKind!=='legacy'&&(!supplierId||!(freight>0||freightQuota&&freight===0)||(freightKind==='motoboy'&&!freightDrivers.some(m=>m.id===freightMotoboyId)))){toast.error('Selecione fornecedor, valor do frete e motoboy ativo quando aplicável.');scrollToError('purchase-freight');return;}
+    if(!initial&&freightKind==='motoboy'&&collectionPaymentState==='pay_on_pickup'&&!(moneyToNumber(collectionPaymentAmount)>0)){toast.error('Informe o valor a pagar no fornecedor.');scrollToError('purchase-freight');return;}
+    if(collectionMode&&freightKind!=='motoboy'){toast.warning('O rascunho atual não é uma coleta. Selecione Motoboy explicitamente ou retome a compra pelo menu Compras.');scrollToError('purchase-freight');return;}
+    if(!items.length&&freightKind!=='motoboy'){toast.warning('Adicione ao menos um item à compra.');return;}
     const firstInvalidItem = items.find(
       (item) => itemErrors[item.id],
     );
@@ -790,6 +805,7 @@ function AccountStockSupplyForm({
       transport_amount: freight || 0,
       freight_kind: freightKind,
       freight_motoboy_id: freightKind==='motoboy'?freightMotoboyId:'',
+      ...(!initial&&freightKind==='motoboy'?{collection_payment_state:collectionPaymentState,collection_payment_amount:collectionPaymentState==='pay_on_pickup'?moneyToNumber(collectionPaymentAmount):0}:{}),
       other_costs: extras || undefined,
       total_amount: total,
       supplier_id: supplierId || undefined,
@@ -823,6 +839,21 @@ function AccountStockSupplyForm({
     }
   };
 
+  const freightSection=(
+    <section id="purchase-freight" className="rounded-2xl border border-zinc-800 bg-zinc-900/35 p-3 space-y-3">
+        <h2 className="text-sm font-black text-zinc-200">Frete e coleta</h2>
+        {freightPosted&&initial?.freight_kind==='motoboy'?<button type="button" onClick={()=>router.push('/abastecimentos/coleta?id='+encodeURIComponent(initial.id))} className="min-h-12 w-full rounded-xl border border-sky-500/25 bg-sky-500/10 text-xs font-bold text-sky-200">Editar coleta vinculada</button>:freightPosted&&<p className="text-xs text-emerald-300">Frete vinculado à compra. Consulte a despesa para corrigir.</p>}
+        <fieldset hidden={freightPosted&&initial?.freight_kind==='motoboy'} disabled={freightPosted||busy||submitting} className="space-y-3 disabled:opacity-70">
+          <div hidden={collectionMode&&freightKind==='motoboy'} role="group" aria-label="Tipo de frete" className="grid grid-cols-3 gap-1.5">
+            {([{id:'legacy',label:'Outro / sem vínculo',Icon:PackagePlus},{id:'motoboy',label:'Motoboy',Icon:Bike},{id:'uber',label:'Uber',Icon:Car}] as const).map(({id,label,Icon})=><button type="button" key={id} aria-pressed={freightKind===id} onClick={()=>{setFreightKind(id);if(id!=='motoboy')setFreightMotoboyId('');}} className={'flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border px-1 text-[10px] font-bold '+(freightKind===id?'border-sky-400/40 bg-sky-500/10 text-sky-200':'border-zinc-800 text-zinc-400')}><span className={id==='uber'?'rounded-md bg-black p-1 text-zinc-100':''}><Icon size={17}/></span>{label}</button>)}
+          </div>
+          {freightKind==='motoboy'&&<PremiumChoicePicker label="Motoboy da Rota 0" value={freightMotoboyId} onChange={setFreightMotoboyId} options={[{value:'',label:'Selecionar motoboy'},...freightDrivers.map(m=>({value:m.id,label:m.name})),...(freightPosted&&!freightDrivers.some(m=>m.id===freightMotoboyId)?[{value:freightMotoboyId,label:initial?.freight_motoboy_name||'Motoboy registrado'}]:[])]}/>}
+          <MoneyField label={freightQuota?"Valor nominal da coleta (opcional)":"Valor do frete"} value={transport} set={setTransport}/>
+          {!initial&&freightKind==='motoboy'&&<div className="space-y-2 border-t border-zinc-800 pt-3"><p className="text-xs font-bold text-zinc-200">Pagamento no fornecedor</p><PremiumChoicePicker label="Situação do pagamento" value={collectionPaymentState} onChange={value=>{setCollectionPaymentState(value as typeof collectionPaymentState);setDirty(true);}} options={[{value:'unknown',label:'A conferir com a loja'},{value:'paid',label:'Já pago · apenas retirar'},{value:'pay_on_pickup',label:'Pagar no local'}]}/>{collectionPaymentState==='pay_on_pickup'&&<MoneyField label="Valor a pagar no fornecedor" value={collectionPaymentAmount} set={setCollectionPaymentAmount}/>}<p className="text-[11px] text-zinc-400">Esse dado orienta a mensagem da coleta. Não registra uma quitação financeira.</p></div>}
+        </fieldset>
+        <p className="text-[11px] leading-relaxed text-zinc-400">{freightKind==='motoboy'?(freightQuota?'A coleta confirmada conta como um serviço na franquia do motoboy fixo. Pode registrar R$ 0,00 quando não há taxa separada. O valor nominal registrado não gera taxa adicional; excedentes seguem a regra cadastrada.':'A compra cria uma Rota 0 de coleta. Após confirmar recebimento, a taxa entra no acerto do motoboy; não conta como venda ou entrega a cliente.'):freightKind==='uber'?'Após confirmar recebimento, o Uber será lançado em Despesas com vínculo único à compra, sem dupla contagem no total contábil.':'Frete sem vínculo externo permanece no custo da compra.'}</p>
+      </section>
+  );
   return (
     <form data-dfl-unsaved-form={dirty || submitting ? 'true' : undefined} onChangeCapture={() => setDirty(true)} onClickCapture={(event) => { const target = event.target as HTMLElement; if (target.closest('button') && !target.closest('button[type="submit"]')) setDirty(true); }} onSubmit={submit} className="flex flex-col gap-3.5 pb-10" noValidate>
       {revisionConflict&&<p role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">A compra mudou desde a abertura deste rascunho. Os campos foram preservados, mas o salvamento está bloqueado. Revise a ficha atual antes de descartar o rascunho.</p>}
@@ -839,7 +870,7 @@ function AccountStockSupplyForm({
           </span>
           <div>
             <p className="font-heading text-sm font-black text-zinc-100">
-              Compra para reposição
+              {collectionMode?'Coleta no fornecedor':'Compra para reposição'}
             </p>
             <p className="mt-1 text-[10px] text-zinc-500">
               Campos com * são obrigatórios. O restante pode ser completado depois.
@@ -912,14 +943,15 @@ function AccountStockSupplyForm({
         />
       </label>
 
+      {collectionMode&&freightSection}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <div>
             <p className="text-xs font-black text-zinc-200">
-              Itens da compra*
+              {collectionMode?'Itens para retirada · opcional':'Itens da compra*'}
             </p>
             <p className="text-[10px] text-zinc-600">
-              Produto, quantidade e conversão precisam ser válidos.
+              {collectionMode?'Adicione produtos somente se precisar registrar a compra e integrar o estoque.':'Produto, quantidade e conversão precisam ser válidos.'}
             </p>
           </div>
           <button
@@ -972,7 +1004,7 @@ function AccountStockSupplyForm({
                   )}
                 </div>
 
-                {items.length > 1 && (
+                {(items.length > 1 || collectionMode) && (
                   <button
                     type="button"
                     onClick={() =>
@@ -1332,18 +1364,10 @@ function AccountStockSupplyForm({
         {receiptDocument.fiscal_key_digest&&receiptMatches.length===0&&<p className="text-xs text-zinc-500">Nenhuma coincidência nas compras carregadas. Isso não garante unicidade entre aparelhos.</p>}
         {(reasonRequired||receiptReason)&&<label className="block text-xs font-bold text-zinc-300">Motivo da divergência ou revisão<textarea value={receiptReason} onChange={e=>setReceiptReason(e.target.value)} maxLength={500} rows={2} placeholder="Ex.: outro custo, item não adquirido, desconto corrigido" className="mt-1 w-full rounded-xl border border-zinc-700 bg-zinc-950 p-2 text-sm text-zinc-100"/></label>}
       </section>}
-      <section id="purchase-freight" className="rounded-2xl border border-zinc-800 bg-zinc-900/35 p-3 space-y-3">
-        <h2 className="text-sm font-black text-zinc-200">Frete e coleta</h2>
-        {freightPosted&&initial?.freight_kind==='motoboy'?<button type="button" onClick={()=>router.push('/abastecimentos/coleta?id='+encodeURIComponent(initial.id))} className="min-h-12 w-full rounded-xl border border-sky-500/25 bg-sky-500/10 text-xs font-bold text-sky-200">Editar coleta vinculada</button>:freightPosted&&<p className="text-xs text-emerald-300">Frete vinculado à compra. Consulte a despesa para corrigir.</p>}
-        <fieldset hidden={freightPosted&&initial?.freight_kind==='motoboy'} disabled={freightPosted||busy||submitting} className="space-y-3 disabled:opacity-70">
-          <div role="group" aria-label="Tipo de frete" className="grid grid-cols-3 gap-1.5">
-            {([{id:'legacy',label:'Outro / sem vínculo',Icon:PackagePlus},{id:'motoboy',label:'Motoboy',Icon:Bike},{id:'uber',label:'Uber',Icon:Car}] as const).map(({id,label,Icon})=><button type="button" key={id} aria-pressed={freightKind===id} onClick={()=>{setFreightKind(id);if(id!=='motoboy')setFreightMotoboyId('');}} className={'flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border px-1 text-[10px] font-bold '+(freightKind===id?'border-sky-400/40 bg-sky-500/10 text-sky-200':'border-zinc-800 text-zinc-400')}><span className={id==='uber'?'rounded-md bg-black p-1 text-zinc-100':''}><Icon size={17}/></span>{label}</button>)}
-          </div>
-          {freightKind==='motoboy'&&<PremiumChoicePicker label="Motoboy da Rota 0" value={freightMotoboyId} onChange={setFreightMotoboyId} options={[{value:'',label:'Selecionar motoboy'},...freightDrivers.map(m=>({value:m.id,label:m.name})),...(freightPosted&&!freightDrivers.some(m=>m.id===freightMotoboyId)?[{value:freightMotoboyId,label:initial?.freight_motoboy_name||'Motoboy registrado'}]:[])]}/>}
-          <MoneyField label={freightQuota?"Valor nominal da coleta (opcional)":"Valor do frete"} value={transport} set={setTransport}/>
-        </fieldset>
-        <p className="text-[11px] leading-relaxed text-zinc-400">{freightKind==='motoboy'?(freightQuota?'A coleta confirmada conta como um serviço na franquia do motoboy fixo. Pode registrar R$ 0,00 quando não há taxa separada. O valor nominal registrado não gera taxa adicional; excedentes seguem a regra cadastrada.':'A compra cria uma Rota 0 de coleta. Após confirmar recebimento, a taxa entra no acerto do motoboy; não conta como venda ou entrega a cliente.'):freightKind==='uber'?'Após confirmar recebimento, o Uber será lançado em Despesas com vínculo único à compra, sem dupla contagem no total contábil.':'Frete sem vínculo externo permanece no custo da compra.'}</p>
-        <MoneyField label="Outros custos" value={otherCosts} set={setOtherCosts}/>
+      {!collectionMode&&freightSection}
+      <section aria-label="Custos adicionais da compra" className="rounded-2xl border border-zinc-800 bg-zinc-900/20 p-3">
+        <button type="button" aria-expanded={extraCostsExpanded||extras!==0} disabled={extras!==0} onClick={()=>setExtraCostsExpanded(v=>!v)} className="flex min-h-10 w-full items-center gap-2 text-left text-xs font-bold text-zinc-300"><Plus size={15} className="shrink-0 text-zinc-400"/><span className="flex-1">Outros custos <span className="font-normal text-zinc-500">· opcional</span></span>{extras!==0?<span className="tabular-nums text-zinc-200">{brl(extras)}</span>:<ChevronRight size={15} className={extraCostsExpanded?'rotate-90':''}/>}</button>
+        {(extraCostsExpanded||extras!==0)&&<div className="mt-2 space-y-2 border-t border-zinc-800 pt-3"><p className="text-xs text-zinc-400">Somente despesas adicionais desta compra. Não repita o frete informado acima.</p><MoneyField label="Valor adicional (sem frete)" value={otherCosts} set={setOtherCosts}/></div>}
       </section>
 
       <div>
@@ -1362,6 +1386,7 @@ function AccountStockSupplyForm({
             <button
               type="button"
               key={label}
+              aria-pressed={payment===key}
               onClick={() => setPayment(key)}
               className={`h-11 rounded-xl border text-xs font-bold transition-colors ${
                 payment === key
@@ -1376,12 +1401,8 @@ function AccountStockSupplyForm({
       </div>
 
       <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[.05] p-4">
-        <p className="text-[10px] font-bold text-zinc-500">
-          Produtos + transporte + outros
-        </p>
-        <p className="mt-2 font-heading text-2xl font-black text-emerald-400">
-          {brl(total)}
-        </p>
+        <div className="flex items-center justify-between gap-3"><span className="text-xs font-bold text-zinc-300">Total da compra</span><span className="font-heading text-2xl font-black tabular-nums text-emerald-300">{brl(total)}</span></div>
+        <div className="mt-3 space-y-1.5 border-t border-emerald-500/15 pt-3 text-xs text-zinc-400"><div className="flex justify-between gap-2"><span>Produtos</span><span className="tabular-nums text-zinc-200">{brl(productsAmount)}</span></div>{freight!==0&&<div className="flex justify-between gap-2"><span>Frete / coleta</span><span className="tabular-nums text-zinc-200">{brl(freight)}</span></div>}{extras!==0&&<div className="flex justify-between gap-2"><span>Outros custos</span><span className="tabular-nums text-zinc-200">{brl(extras)}</span></div>}</div>
       </div>
 
       <label className="text-xs font-bold text-zinc-400">

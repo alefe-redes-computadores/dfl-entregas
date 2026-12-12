@@ -8,15 +8,15 @@ const store=read('store/useAppStore.ts');
 
 console.log('=== BALCÃO / RETIRADA ===');
 ok(details.includes("mode === 'counter'"),'ficha reconhece Balcão explicitamente');
-ok(details.includes("router.replace('/');"),
-  'conclusão de qualquer modalidade retorna deterministicamente à Home após persistência');
+ok(details.includes("router.replace(operationalBackTarget('/entregas/details',searchParams.toString())||'/');"),
+  'conclusão retorna ao contexto válido ou Home após persistência');
 const executeStart=details.indexOf('const executeCompletion');
 const executeEnd=details.indexOf('const handleCompletionAction',executeStart);
 const execute=details.slice(executeStart,executeEnd);
 ok(execute.includes('await updateDelivery(delivery.id, payload)'),
   'retorno só ocorre depois da persistência da baixa');
-ok(execute.includes("router.replace('/');") && execute.indexOf('await updateDelivery(delivery.id, payload)') < execute.indexOf("router.replace('/');"),
-  'navegação para Home não antecede a gravação');
+ok(execute.includes("router.replace(operationalBackTarget('/entregas/details',searchParams.toString())||'/');") && execute.indexOf('await updateDelivery(delivery.id, payload)') < execute.indexOf("router.replace(operationalBackTarget('/entregas/details',searchParams.toString())||'/');"),
+  'navegação contextual não antecede a gravação');
 ok(details.includes("if (logistics) {") && details.includes("if (!route) {"),
   'validação de rota continua restrita às entregas logísticas');
 

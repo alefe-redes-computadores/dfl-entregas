@@ -91,7 +91,7 @@ ok(details.includes("if (!canMarkSitePickupReady(delivery) || isMarkingReady) re
 ok(details.includes("mode === 'pickup' && !delivery.pickup_ready_at")&&details.includes("mode==='counter'&&!delivery.preparation_ready_at"),'completion requires readiness');
 ok(details.includes("if (logistics) {")&&details.includes("if (!routeStartedAt(route))"),'route still guarded');
 ok(details.includes('setIsIfoodModalOpen(true)')&&details.includes('executeCompletion(inputCode)'),'iFood code preserved');
-ok(details.includes("router.replace('/');")&&details.includes('paymentConfirmed'),'existing completion and finance preserved');
+ok(details.includes("router.replace(operationalBackTarget('/entregas/details',searchParams.toString())||'/');")&&details.includes('paymentConfirmed'),'existing completion and finance preserved');
 const serverSource=read('lib/integration/server/manualPickup.ts');
 ok(!serverSource.includes('plan.phone !== process.env.DFL_MESSAGING_PILOT_PHONE_E164'),'old global pilot restriction removed');
 ok(serverSource.includes("DFL_MANUAL_PICKUP_SCOPE === 'canary'")&&serverSource.includes('manualPickupRecipientAccess(process.env,plan.phone)'),'R301 + R38 wired');

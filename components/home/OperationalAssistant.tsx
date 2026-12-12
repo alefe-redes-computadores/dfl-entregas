@@ -61,7 +61,7 @@ export function OperationalAssistant({ dayDeliveries, dateKey, insightsOnly=fals
   }, [focused, value, insightsOnly]);
   const deferred = useDeferredValue(value.trim());
   const suggestions = useMemo(() => parseAssistantTimeIntent(deferred) ? [] : assistantDestinations(deferred, dateKey), [deferred, dateKey]);
-  const found = useMemo(() => privacy ? [] : searchAssistantSnapshotPremium(deferred, { deliveries, customers, routes, products, motoboys }, 40), [deferred, deliveries, customers, routes, products, motoboys, privacy]);
+  const found = useMemo(() => privacy || insightsOnly ? [] : searchAssistantSnapshotPremium(deferred, { deliveries, customers, routes, products, motoboys }, 40), [deferred, deliveries, customers, routes, products, motoboys, privacy,insightsOnly]);
   // Na busca por nome, ficha do cliente é uma opção visível. Os 10 pedidos
   // mais relevantes são mostrados com desempate por data, sem mudar o histórico.
   const visibleFound = useMemo(() => {

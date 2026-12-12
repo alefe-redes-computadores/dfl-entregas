@@ -56,3 +56,7 @@ assert.equal(nativeBackTarget('/entregas/details','id=pedido1&date=2026-11-29'),
 assert.match(read('app/clientes/details/page.tsx'),/customerMetrics=1/);
 assert.match(read('app/entregas/page.tsx'),/getCustomerStats\(selectedCustomer, deliveries,customers\)\.deliveries/);
 console.log('R85 relational navigation and exact metric population OK.');
+
+for(const origin of ['/','/entregas?date=2026-11-29&motoboy=driver-1&status=pendentes','/rotas/details?id=route-1&date=2026-11-29','/abastecimentos/detalhes?id=supply-1','/estoque?filter=baixo','/loja/caixa-de-entrada?aba=site']){
+ const href=withOperationalReturnTo('/entregas/nova',origin);assert.equal(nativeBackTarget('/entregas/nova',href.split('?')[1]),origin);
+}

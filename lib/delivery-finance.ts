@@ -11,14 +11,20 @@ import type { Delivery, DeliveryPaymentState, PaymentMethod } from '@/types';
  * Registros históricos não possuem customer_charge; nesses casos,
  * value continua sendo o fallback compatível.
  */
+export const isPlatformManagedPayment = (input: Pick<Delivery,'fulfillment_mode'>): boolean => input.fulfillment_mode === 'external_delivery';
+export const platformPaymentRecord = () => ({payment_method:null,payment_state:'platform_managed' as const,is_paid:false});
+export const hasDirectPaymentPending = (input: Pick<Delivery,'fulfillment_mode'|'is_paid'|'payment_method'|'payment_state'>):boolean => {
+ const state=deriveDeliveryPaymentState(input);return state==='pending'||state==='collect_on_delivery';
+};
 export const deriveDeliveryPaymentState = (
-  input: Pick<Delivery, 'is_paid' | 'payment_method' | 'payment_state'>,
+  input: Pick<Delivery, 'is_paid' | 'payment_method' | 'payment_state' | 'fulfillment_mode'>,
 ): DeliveryPaymentState => {
   // O campo booleano também é gravado por fluxos e importadores legados.
   // Uma atualização parcial pode deixar payment_state antigo após a quitação.
   // Nunca solicitar uma segunda cobrança quando a baixa is_paid já foi registrada.
+  if (isPlatformManagedPayment(input)) return 'platform_managed';
   if (input.is_paid === true) return 'paid';
-  if (input.payment_state) return input.payment_state;
+  if (input.payment_state && input.payment_state !== 'platform_managed') return input.payment_state;
 
   // Dinheiro/cartão são cobrados fisicamente na entrega.
   if (
@@ -35,9 +41,10 @@ export const deriveDeliveryPaymentState = (
 };
 
 export const paymentStateForInput = (
-  paymentMethod: PaymentMethod,
+  paymentMethod: PaymentMethod | null,
   isPaid: boolean,
 ): DeliveryPaymentState => {
+  if (!paymentMethod) throw Error('Informe a forma de pagamento sob responsabilidade DFL.');
   if (isPaid) return 'paid';
   if (
     paymentMethod === 'dinheiro' ||
@@ -52,6 +59,7 @@ export const paymentStateForInput = (
 
 export const deliveryPaymentStateLabel = (delivery: Delivery) => {
   const state = deriveDeliveryPaymentState(delivery);
+  if (state === 'platform_managed') return 'Recebimento pela plataforma';
   if (state === 'paid') return 'Pago';
   if (delivery.completed) return 'Entregue · recebimento não confirmado';
   if (state === 'pending') return delivery.payment_method === 'pix' ? 'Pix pendente' : 'Pagamento pendente';
@@ -110,3 +118,26 @@ export const sumDeliveryFinance = (deliveries: Delivery[]) =>
       subsidy: 0,
     },
   );
+
+/** Existing manual Pix event, extended to a genuinely unpaid cash order.
+ * The operator must explicitly request notice; recipient/consent validation
+ * remains in buildAtomicManualPixRecord and the server handoff. */
+export function isManualPixConfirmationTransition(previous:Delivery, patch:Partial<Delivery>):boolean {
+  return previous.source_system!=='dfl_site'&&!previous.external_order_id&&previous.fulfillment_mode!=='external_delivery'&&
+    patch.pix_confirmation_notify_requested===true&&patch.is_paid===true&&previous.is_paid!==true&&previous.payment_state!=='paid'&&
+    !previous.manual_pix_confirmed_at&&!previous.site_payment_confirmed_at&&
+    (previous.payment_method==='pix'||previous.payment_method==='dinheiro')&&(patch.payment_method??previous.payment_method)==='pix'&&
+    !previous.payment_splits?.length&&!patch.payment_splits?.length;
+}
+/** The current Site receiver accepts only orders originally registered as Pix.
+ * An operational override is not commercial confirmation. Never fabricate it. */
+export function sitePixCommerciallyCompatible(previous:Delivery):boolean {
+  if(previous.source_system!=='dfl_site')return false;
+  const raw=previous.site_order_commercial?.payment_method_raw;
+  return typeof raw==='string'&&raw.trim()?raw.toLowerCase().includes('pix'):previous.payment_method==='pix'&&!(previous as Delivery&{site_operational_payment_override?:boolean}).site_operational_payment_override;
+}
+
+/** Notice is distinct from payment confirmation. Restored drafts never authorize it. */
+export function requestEditedPixNotice(input:{explicit:boolean;siteOwned:boolean;manualConsent:boolean;cashConversion:boolean;conversionNotice:boolean}):boolean{
+ return input.explicit&&(input.siteOwned||(input.manualConsent&&(!input.cashConversion||input.conversionNotice)));
+}

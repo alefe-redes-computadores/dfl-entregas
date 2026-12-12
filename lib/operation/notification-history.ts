@@ -1,5 +1,5 @@
 /** Local, UID-scoped history. Never treats local persistence as Android delivery. */
-export type Notice = {id:string;key:string;title:string;body:string;category:string;at:number;read:boolean;href:string|null};
+export type Notice = {id:string;key:string;title:string;body:string;category:string;at:number;read:boolean;href:string|null;archived?:boolean;deleted?:boolean};
 export type HistorySnapshot = {rows:readonly Notice[];unread:number;available:boolean};
 export const HISTORY_LIMIT = 500;
 export const historyStorageKey = (uid:string) => 'dfl:notification-inbox:v1:'+uid;
@@ -17,7 +17,7 @@ export function createNotificationHistoryStore(storage:()=>StoragePort){
  const entry=(uid:string)=>{let e=entries.get(uid);if(!e){e={snapshot:EMPTY_HISTORY,listeners:new Set()};entries.set(uid,e);}return e;};
  const publish=(e:Entry,rows:readonly Notice[],available:boolean)=>{
   if(e.snapshot.rows===rows&&e.snapshot.available===available)return;
-  e.snapshot={rows,unread:rows.reduce((n,row)=>n+Number(!row.read),0),available};
+  e.snapshot={rows,unread:rows.reduce((n,row)=>n+Number(!row.read&&!row.archived&&!row.deleted),0),available};
   for(const listener of e.listeners)listener();
  };
  const refresh=(uid:string)=>{
@@ -62,6 +62,27 @@ export function appendNotice(rows:readonly Notice[],notice:Notice,cooldownMs:unk
  return [notice,...rows].slice(0,HISTORY_LIMIT);
 }
 export function markNotices(rows:readonly Notice[],id:string|null,read:boolean):readonly Notice[]{
- if(!rows.some(n=>(id===null||n.id===id)&&Boolean(n.read)!==read))return rows;
- return rows.map(n=>(id===null||n.id===id)&&Boolean(n.read)!==read?{...n,read}:n);
+ if(!rows.some(n=>!n.deleted&&(id===null?!n.archived:n.id===id)&&Boolean(n.read)!==read))return rows;
+ return rows.map(n=>!n.deleted&&(id===null?!n.archived:n.id===id)&&Boolean(n.read)!==read?{...n,read}:n);
+}
+
+export type NoticeAction='archive'|'restore'|'delete'|'read'|'unread';
+/** Deleted entries retain only dedup identity, not message content. */
+export function changeNotices(rows:readonly Notice[],ids:readonly string[],action:NoticeAction):readonly Notice[]{
+ const chosen=new Set(ids);let changed=false;
+ const next=rows.map(n=>{
+  if(!chosen.has(n.id)||n.deleted)return n;
+  if(action==='delete'){changed=true;return {id:n.id,key:n.key,at:n.at,title:'',body:'',category:'system',href:null,read:true,deleted:true};}
+  if(action==='archive'||action==='restore'){
+   const archived=action==='archive';if(Boolean(n.archived)===archived)return n;
+   changed=true;return {...n,archived};
+  }
+  const read=action==='read';if(Boolean(n.read)===read)return n;changed=true;return {...n,read};
+ });
+ return changed?next:rows;
+}
+export function noticePage<T>(rows:readonly T[],requested:number,size=15){
+ const pageSize=Math.max(1,Math.floor(size)||15),pages=Math.max(1,Math.ceil(rows.length/pageSize));
+ const page=Math.min(pages,Math.max(1,Math.floor(requested)||1));
+ return {page,pages,rows:rows.slice((page-1)*pageSize,page*pageSize)};
 }

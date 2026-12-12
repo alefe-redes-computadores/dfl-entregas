@@ -37,6 +37,7 @@ export interface StoreDashboardData {
   faturamentoTotal: number;
   receivedTotal: number;
   pendingTotal: number;
+  platformTotal: number;
   ticketMedio: number;
 
   revenueByMethod: Record<string, number>;
@@ -81,6 +82,7 @@ export function useStoreDashboard(): StoreDashboardData {
     let completedDeliveries = 0;
     let faturamentoTotal = 0;
     let receivedTotal = 0;
+    let platformTotal=0;
 
     const revenueByMethod: Record<string, number> = {};
 
@@ -95,11 +97,11 @@ export function useStoreDashboard(): StoreDashboardData {
       faturamentoTotal += value;
 
       // Entrega concluída é fato logístico, NÃO confirmação financeira.
-      if (deriveDeliveryPaymentState(order) === 'paid') {
-        receivedTotal += value;
-      }
+      const payment=deriveDeliveryPaymentState(order);
+      if (payment === 'paid') receivedTotal += value;
+      else if(payment==='platform_managed')platformTotal+=value;
 
-      const method = order.payment_method || 'dinheiro';
+      const method = payment==='platform_managed'?'platform':order.payment_method||'unknown';
       revenueByMethod[method] =
         (revenueByMethod[method] || 0) + value;
     }
@@ -131,7 +133,7 @@ export function useStoreDashboard(): StoreDashboardData {
 
     const pendingTotal = Math.max(
       0,
-      faturamentoTotal - receivedTotal,
+      faturamentoTotal - receivedTotal - platformTotal,
     );
 
     const validOrderCount = selectedDateOrders.filter((order) => !isCancelledSiteDelivery(order)).length;
@@ -152,6 +154,7 @@ export function useStoreDashboard(): StoreDashboardData {
       faturamentoTotal,
       receivedTotal,
       pendingTotal,
+      platformTotal,
       ticketMedio,
       revenueByMethod,
       routesSummary,

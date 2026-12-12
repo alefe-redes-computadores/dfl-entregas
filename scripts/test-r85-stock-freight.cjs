@@ -34,6 +34,13 @@ const orderText=freight.pickupDispatchMessage(collection,{address:'Rua Teste, 12
 assert.match(orderText,/ORDEM DE COLETA/);assert.match(orderText,/Fornecedor teste/);assert.match(orderText,/Rua Teste, 123/);assert.match(orderText,/25,00/);assert.match(orderText,/29\/11\/2026/);assert(!/cobrar|pedido #|pago/i.test(orderText));
 assert.match(freight.pickupDispatchMessage(collection,{}),/Destino a confirmar/);
 assert(!freight.pickupDispatchMessage(collection,{}).includes('https://'));
+const paidText=freight.pickupDispatchMessage({...collection,paymentState:'paid'},{driverType:'fixo',includeFee:false});
+assert.match(paidText,/Pagamento no fornecedor:.*Já pago/);assert(!paidText.includes('Taxa disponível'));
+const payableText=freight.pickupDispatchMessage({...collection,paymentState:'pay_on_pickup',paymentAmount:81.50},{includeFee:true});
+assert.match(payableText,/Pagar ao fornecedor:.*81,50/);assert.match(payableText,/Taxa do serviço:.*25,00/);
+assert.match(freight.pickupDispatchMessage({...collection,paymentState:'pay_on_pickup',paymentAmount:0},{}),/Valor a confirmar/);
+assert.match(orderText,/Confirmar com a loja antes de pagar/);
+assert(!paidText.includes('Pagar ao fornecedor'));
 const collectionUI=fs.readFileSync('components/stock-supplies/StockPickupRoutes.tsx','utf8');
 assert(collectionUI.includes('rows.filter(row=>!row.received)')&&collectionUI.includes('rows.filter(row=>row.received)'));
 const shareUI=fs.readFileSync('components/stock-supplies/StockCollectionShareActions.tsx','utf8');

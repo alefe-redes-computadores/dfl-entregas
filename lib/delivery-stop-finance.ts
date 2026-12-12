@@ -19,7 +19,7 @@ export function summarizeStopFinance(deliveries: readonly Delivery[]) {
     const payment = deriveDeliveryPaymentState(delivery);
     if (payment === 'paid') paidCount++;
     else if (payment === 'collect_on_delivery') { collectTotal += charge; collectCount++; }
-    else { pixPendingTotal += charge; pendingCount++; }
+    else if(payment==='pending') { pixPendingTotal += charge; pendingCount++; }
   }
   return { economicTotal, customerTotal, collectTotal, pixPendingTotal, collectCount, pendingCount, paidCount,
     hasDifferentCustomerCharge: Math.abs(economicTotal - customerTotal) >= 0.005 };

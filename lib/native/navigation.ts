@@ -33,7 +33,7 @@ export function withOperationalReturnTo(href: string, origin: string): string {
   if (!target || !source) return href;
   const url = new URL(target, 'https://dfl.invalid');
   const from = new URL(source, 'https://dfl.invalid');
-  const keep = new Set(['id', 'date', 'customer', 'allDates', 'customerMetrics', 'status', 'payment', 'aba', 'tab', 'cliente', 'collection', 'addressId', 'create', 'returnTo']);
+  const keep = new Set(['id', 'date', 'customer', 'allDates', 'customerMetrics', 'status', 'payment', 'aba', 'tab', 'cliente', 'collection', 'addressId', 'create', 'motoboy', 'origin', 'fulfillment', 'filter', 'competencia', 'historico', 'returnTo']);
   const clean = new URLSearchParams();
   from.searchParams.forEach((value, key) => {
     if (keep.has(key) && (key !== 'returnTo' || safeInternalPath(value))) clean.set(key, value);
@@ -45,6 +45,23 @@ export function withOperationalReturnTo(href: string, origin: string): string {
   return url.pathname + url.search;
 }
 
+export function rememberOperationalDeparture(href:string,query?:string,owner?:string):void {
+ if(typeof window==='undefined')return;
+ const origin=window.location.pathname+window.location.search;
+ const destination=withOperationalReturnTo(href,origin);
+ const context=new URL(destination,'https://dfl.invalid').searchParams.get('returnTo');
+ if(!context)return;
+ try{
+  window.sessionStorage.setItem('dfl:r85:departure-scroll:'+context,String(Math.round(window.scrollY)));
+  if(query!==undefined&&owner)window.sessionStorage.setItem('dfl:context:search:'+encodeURIComponent(owner)+':'+context,query.slice(0,110));
+ }catch{/* optional storage */}
+}
+/** Search stays in the current device session, never in nested returnTo URLs. */
+export function consumeOperationalSearch(origin:string,owner?:string):string|null{
+ if(typeof window==='undefined')return null;
+ const safe=safeInternalPath(origin);if(!safe||!owner)return null;
+ try{const key='dfl:context:search:'+encodeURIComponent(owner)+':'+safe;const value=window.sessionStorage.getItem(key);window.sessionStorage.removeItem(key);return value;}catch{return null;}
+}
 export function withCurrentOperationalReturnTo(href: string, captureScroll=false): string {
   if(typeof window==='undefined')return href;
   const origin=window.location.pathname+window.location.search;
@@ -52,8 +69,7 @@ export function withCurrentOperationalReturnTo(href: string, captureScroll=false
   // Só o evento de navegação pode capturar a saída. Uma leitura/renderização
   // de href não sobrescreve a posição de retorno.
   if(captureScroll&&target!==href){
-    const key='dfl:r85:departure-scroll:'+window.location.pathname+(window.location.search?('?'+new URLSearchParams(window.location.search).toString()):'');
-    try{window.sessionStorage.setItem(key,String(Math.round(window.scrollY)));}catch{/* opcional */}
+    rememberOperationalDeparture(href);
   }
   return target;
 }
@@ -115,7 +131,7 @@ export function nativeBackTarget(pathname: string, search = ''): string | null {
     return id ? `/motoboys/details?id=${encodeURIComponent(id)}` : '/motoboys';
   }
 
-  if (path === '/abastecimentos/editar' || path === '/abastecimentos/coleta') {
+  if (path === '/abastecimentos/editar') {
     const id = params.get('id');
     return id
       ? `/abastecimentos/detalhes?id=${encodeURIComponent(id)}`
@@ -147,8 +163,10 @@ export function nativeBackTarget(pathname: string, search = ''): string | null {
   }
 
   if (path === '/abastecimentos/detalhes' || path === '/abastecimentos/novo') {
-    return '/abastecimentos';
+    return params.get('collection')==='1'?'/abastecimentos/coletas':'/abastecimentos';
   }
+  if (path === '/abastecimentos/coletas') return '/loja';
+  if (path === '/abastecimentos/coleta') {const id=params.get('id');return id?'/abastecimentos/detalhes?id='+encodeURIComponent(id)+'&collection=1':'/abastecimentos/coletas';}
 
   if (
     path === '/estoque/detalhes' ||
@@ -183,7 +201,8 @@ export function nativeBackTarget(pathname: string, search = ''): string | null {
   // Central hoje possui retorno canônico para Mais.
   if (path === '/confirmacoes') return '/mais';
 
-  if (path === '/mais/notificacoes' || path === '/mais/saude') return '/mais';
+  if (['/mais/notificacoes','/mais/saude','/mais/preferencias','/mais/atualizacoes','/mais/diagnostico','/mais/inteligencia','/mais/acessos','/mais/comunicacao'].includes(path)) return '/mais';
+  if (path === '/mais/acompanhamento/auditoria') return '/mais/acompanhamento';
   if (path === '/mais/comunicacao/pedido') return '/mais/comunicacao';
   if (path === '/mais/mensageria') return '/mais/comunicacao?tab=mensagens';
   if (path === '/mais/acompanhamento') return '/mais/comunicacao?tab=acompanhamento';

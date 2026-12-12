@@ -63,5 +63,5 @@ assert.match(intentMod.exports.assistantDestinations('buscar bacon na compra')[0
 assert.equal(intentMod.exports.assistantDestinations('compras')[0].href, '/estoque/compras');
 
 assert.ok(read('scripts/pre-apk.cjs').includes("'scripts/test-r235-contextual-assistant.cjs'"), 'suíte R235 registrada');
-assert.ok(read('app/page.tsx').includes('homeToolsOpen &&') && read('app/page.tsx').includes('<OperationalAssistant') && read('app/mais/inteligencia/page.tsx').includes('legacyRadarOpen && <OperationalRadar') && read('app/mais/page.tsx').includes('/mais/inteligencia'), 'Home R234 preservada; Radar relocado e carregado sob demanda em Mais');
+assert.ok(read('app/page.tsx').includes('<OperationalDemandCard actionableOnly') && read('app/loja/page.tsx').includes('consultationOpen&&') && read('app/loja/page.tsx').includes('<OperationalAssistant dayDeliveries=') && read('app/mais/inteligencia/page.tsx').includes('legacyRadarOpen && <OperationalRadar') && read('app/mais/page.tsx').includes('/mais/inteligencia'), 'Home mantém sinais acionáveis; consulta e Radar acessíveis sob demanda em Loja e Mais');
 console.log('R235: contratos de contexto, navegação, frequência, segurança, coexistência e offline OK');

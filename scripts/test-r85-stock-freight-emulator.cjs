@@ -19,6 +19,7 @@ const freight=load(fs.readFileSync('lib/operation/stock-freight.ts','utf8'),{'@/
 const authority=load(fs.readFileSync('lib/motoboy-settlement-authority.ts','utf8'));
 const purchaseAuthority=load(fs.readFileSync('lib/operation/purchase-draft-authority.ts','utf8'));
 const {syncOwnerStillCurrent}=load(fs.readFileSync('lib/operation/snapshot-sync-safety.ts','utf8'));
+if(!globalThis.crypto)Object.defineProperty(globalThis,'crypto',{value:require('node:crypto').webcrypto});
 const guards=load(fs.readFileSync('lib/operation/remoteOperationGuards.ts','utf8'),{'@/lib/integration/site-order':{isCancelledSiteDelivery:()=>false}});
 const path=require('node:path');
 const identityCache=new Map();
@@ -27,9 +28,11 @@ function loadIdentity(file){
  const m={exports:{}};identityCache.set(file,m);
  const js=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  new Function('require','module','exports',js)(id=>{
+   if(id==='firebase/firestore')return firestore;
    if(!id.startsWith('@/')&&!id.startsWith('.'))throw Error('unexpected identity import '+id);
    const base=id.startsWith('@/')?path.resolve(id.slice(2)):path.resolve(path.dirname(file),id);
-   return loadIdentity(base+'.ts');
+   for(const candidate of [base+'.ts',path.join(base,'index.ts')])if(fs.existsSync(candidate))return loadIdentity(candidate);
+   throw Error('missing identity import '+id);
  },m,m.exports);return m.exports;
 }
 const identity=loadIdentity('lib/customer-identity-360.ts');
@@ -117,8 +120,8 @@ async function main(){
   assert(begin>=0&&end>begin,'critical delivery transaction extracted');
   const criticalSource=store.slice(begin,end);
   const beverageCatalog=load(fs.readFileSync('lib/operation/beverage-normalization.ts','utf8'),{});
-  const critical=load('export async function run(input){const {db,id,nextRouteId,routeChanged,isCompleting,isReopening,isReturning,deliveryToUpdate,pixRecord,linkedContactPatch,updatedCustomerData,customer,dataWithTimestamp,safeData,expectedUpdatedAt}=input;const customerLinkChanged=dataWithTimestamp.customer_id!==undefined&&dataWithTimestamp.customer_id!==deliveryToUpdate.customer_id;const nextDelivery={...deliveryToUpdate,...dataWithTimestamp};let criticalRemoteStartedAt=0,customerProjectionApplied=true;const conflictSnapshot={};'+criticalSource+';await commitCritical();return customerProjectionApplied;}',{},{
-    ...firestore,...guards,...identity,...beverageCatalog,assertEntityRevision:guarded.assertEntityRevision,isDeliveryFulfillment:()=>true,isCancelledSiteDelivery:d=>d.site_order_status==='cancelado',sanitizeForFirebase,
+  const critical=load('export async function run(input){const {db,id,nextRouteId,routeChanged,isCompleting,isReopening,isReturning,deliveryToUpdate,pixRecord,linkedContactPatch,updatedCustomerData,customer,dataWithTimestamp,safeData,expectedUpdatedAt}=input;const customerLinkChanged=dataWithTimestamp.customer_id!==undefined&&dataWithTimestamp.customer_id!==deliveryToUpdate.customer_id;const nextDelivery={...deliveryToUpdate,...dataWithTimestamp};let criticalRemoteStartedAt=0,customerProjectionApplied=true;const conflictSnapshot={};const state={user:{uid:input.actorUid||owner}};const get=()=>({user:{uid:input.currentUid||owner}});'+criticalSource+';await commitCritical();return customerProjectionApplied;}',{},{
+    ...firestore,...guards,...identity,...beverageCatalog,owner,isSuperadminUid:uid=>uid===owner,syncOwnerStillCurrent,prepareSelectedPlaceOrder:loadIdentity('lib/customer-places-store.ts').prepareSelectedPlaceOrder,assertEntityRevision:guarded.assertEntityRevision,isDeliveryFulfillment:()=>true,isCancelledSiteDelivery:d=>d.site_order_status==='cancelado',sanitizeForFirebase,
     runTransaction:(database,fn)=>firestore.runTransaction(database,tx=>fn({get:ref=>tx.get(ref),set:(ref,data)=>tx.set(ref,sanitizeForFirebase(data)),update:(ref,data)=>tx.update(ref,sanitizeForFirebase(data))}))
   }).run;
   const routeId='gold-completion-route',customerId='gold-deleted-customer',deliveryId='gold-completion-order';
@@ -187,6 +190,32 @@ async function main(){
   assert.equal(raced.filter(x=>x.status==='fulfilled').length,1,'one explicitly opened revision may commit');
   const actual=(await firestore.getDocFromServer(ref)).data();assert(['winner A','winner B'].includes(actual.observation));
   console.log('GOLD FORM real store CAS: legacy null revision, stale rejection, concurrent editors passed.');
+  const placeDomain=loadIdentity('lib/customer-places.ts'),placeRepo=loadIdentity('lib/customer-places-store.ts').createPlaceRepository(db,()=>{});
+  const loc=(await placeRepo.create({...placeDomain.EMPTY_PLACE,name:'Local edição sintético',street:'Rua Edição',number:'150',neighborhood:'Bairro Teste',city:'Cidade Teste',uf:'MG'})).place;
+  const placeCustomer='gold-edit-place-customer',placeAddress='Rua Edição, 150 - Bairro Teste';
+  await firestore.setDoc(firestore.doc(db,'customers',placeCustomer),{id:placeCustomer,name:'Pessoa sintética',addresses:[{id:'dest-a',address:'Rua Diferente, 1',primary:true},{id:'dest-b',address:placeAddress,primary:false}]});
+  const bound=await placeRepo.bind({placeId:loc.id,customerId:placeCustomer,addressId:'dest-b',addressSnapshot:placeAddress,unit:{kind:'apartamento',tower:'Torre B',number:'202'},expectedBinding:null,confirmMove:false});
+  const selection={placeId:loc.id,bindingId:bound.id,unitId:bound.unit_id,customerId:placeCustomer,addressId:'dest-b',addressSnapshot:placeAddress,unitLabel:'Torre B · Apartamento 202'};
+  const placeBase={...formBase,id:'gold-edit-place-order',customer_id:placeCustomer,customer_name:'Pessoa sintética',fulfillment_mode:'delivery',address_string:'Rua Diferente, 1'};
+  const placeOrderRef=firestore.doc(db,'deliveries',placeBase.id),placeHistoryRef=firestore.doc(db,'customer_place_orders',await placeDomain.orderDocumentId(placeBase.id));
+  await firestore.setDoc(placeOrderRef,placeBase);
+  const placePatch={address_string:placeAddress,selected_place:selection,updated_at:guarded.nextEntityRevision(null)};
+  const placeInput={...editInput,id:placeBase.id,deliveryToUpdate:placeBase,dataWithTimestamp:placePatch,safeData:placePatch};
+  await assert.rejects(()=>critical({...placeInput,currentUid:'other-account'}),/conta mudou/);
+  assert.equal((await firestore.getDocFromServer(placeHistoryRef)).exists(),false);
+  const wrongUnit={...placePatch,selected_place:{...selection,unitId:'unit-'+'f'.repeat(64)}};
+  await assert.rejects(()=>critical({...placeInput,dataWithTimestamp:wrongUnit,safeData:wrongUnit}),/vínculo do local mudou/);
+  assert.equal((await firestore.getDocFromServer(placeOrderRef)).data().address_string,placeBase.address_string);
+  assert.equal((await firestore.getDocFromServer(placeHistoryRef)).exists(),false);
+  assert.equal(await critical(placeInput),true);
+  const savedRelation=(await firestore.getDocFromServer(placeHistoryRef)).data();
+  assert.equal(savedRelation.unit_id,selection.unitId);assert.equal(savedRelation.address_id,'dest-b');
+  assert.deepEqual((await firestore.getDocFromServer(placeOrderRef)).data().selected_place,selection);
+  const editedPlace=(await firestore.getDocFromServer(placeOrderRef)).data();
+  const observationPatch={observation:'later unrelated edit',updated_at:guarded.nextEntityRevision(editedPlace.updated_at)};
+  await critical({...placeInput,deliveryToUpdate:editedPlace,expectedUpdatedAt:editedPlace.updated_at,dataWithTimestamp:observationPatch,safeData:observationPatch});
+  assert.deepEqual((await firestore.getDocFromServer(placeHistoryRef)).data(),savedRelation,'unrelated edit does not rewrite historical link');
+  console.log('GOLD OP10B EDIT: real CAS, selected unit, account switch, stale relation and immutable historical receipt passed.');
   // Exercise the real owner-profile store against owner-only emulator rules.
   const profilePolicy=load(fs.readFileSync('lib/operation/owner-profile.ts','utf8'),{},{URL});
   const profileStore=database=>load(fs.readFileSync('store/useOwnerProfile.ts','utf8'),{

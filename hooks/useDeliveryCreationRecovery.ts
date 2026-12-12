@@ -10,6 +10,7 @@ import {toast} from '@/lib/operational-toast';
 import {assertDeliveryAttemptCurrent,classifyDeliveryAttempt,deliveryAttemptWriter,finishDeliveryAttempt,listDeliveryAttempts,reserveDeliveryAttempt,sameDeliveryAttemptContext,type StoredDeliveryAttempt,type DeliveryInboxLink} from '@/lib/operation/delivery-creation-recovery';
 import {finishLinkedInboxDraft} from '@/lib/delivery-inbox';
 import type {Delivery} from '@/types';
+import {orderDocumentId,type PlaceOrderLink} from '@/lib/customer-places';
 import type {DeliveryFormDraftLink} from '@/lib/operation/delivery-form-draft';
 
 function context(){
@@ -65,7 +66,8 @@ export function useDeliveryCreationRecovery(owner:string|undefined,onRecovered:(
   assertDeliveryAttemptCurrent(localStorage,entry);
   const evidence=await Promise.all(entry.attempt.orders.map(async order=>{
    const snap=await getDocFromServer(doc(db,'deliveries',order.id));
-   return {id:snap.id,exists:snap.exists(),fromCache:snap.metadata.fromCache,hasPendingWrites:snap.metadata.hasPendingWrites,data:snap.exists()?snap.data() as Partial<Delivery>:undefined};
+   const relation=order.selected_place?await getDocFromServer(doc(db,'customer_place_orders',await orderDocumentId(order.id))):null;
+   return {id:snap.id,exists:snap.exists(),fromCache:snap.metadata.fromCache||Boolean(relation?.metadata.fromCache),hasPendingWrites:snap.metadata.hasPendingWrites||Boolean(relation?.metadata.hasPendingWrites),data:snap.exists()?snap.data() as Partial<Delivery>:undefined,placeLink:relation?.exists()?relation.data() as PlaceOrderLink:null};
   }));
   if(!sameAccount()||!mounted.current)throw Error('A conta ou a tela mudou.');
   assertDeliveryAttemptCurrent(localStorage,entry);

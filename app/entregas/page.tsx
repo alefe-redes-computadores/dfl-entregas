@@ -32,7 +32,7 @@ import {
 } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
-import { deliveryCustomerCharge, deliveryPaymentStateLabel, deriveDeliveryPaymentState, deliveryIfoodSubsidy } from '@/lib/delivery-finance';
+import { deliveryCustomerCharge, deliveryPaymentStateLabel, deriveDeliveryPaymentState, deliveryIfoodSubsidy, hasDirectPaymentPending } from '@/lib/delivery-finance';
 import { fulfillmentLabel, fulfillmentOperationalLabel, getFulfillmentMode, isDeliveryFulfillment } from '@/lib/delivery-mode';
 import {
   dateKey,
@@ -45,7 +45,7 @@ import type { FulfillmentMode } from '@/types';
 import { operationalRouteIndex, orderOperationalDate, orderMatchesDriver, contextualCommercialOrigin, CONTEXT_ORIGINS, CONTEXT_ORIGIN_LABEL, type ContextOrigin } from '@/lib/operation/contextual-orders';
 import { PremiumDateField } from '@/components/ui/PremiumTemporalFields';
 import { deliveryBelongsToCustomer, getCustomerStats } from '@/lib/customer-analytics';
-import { operationalBackTarget, withOperationalReturnTo } from '@/lib/native/navigation';
+import { operationalBackTarget, withOperationalReturnTo, rememberOperationalDeparture, consumeOperationalSearch } from '@/lib/native/navigation';
 import { OPERATION_BATCH, OPERATION_FIRST_BATCH, nextProgressiveCount, progressiveCount } from '@/lib/operation/progressiveWindow';
 
 type StatusFilter = 'todas' | 'validas' | 'pendentes' | 'concluidas' | 'incompletas' | 'canceladas';
@@ -136,6 +136,8 @@ export default function DeliveriesPage() {
   const [calendarMonth, setCalendarMonth] = useState(() => operationalDateFromKey(initialDateKey));
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [query, setQuery] = useState(() => searchParams.get('q')?.slice(0, 110) || '');
+  const contextOwner=useAppStore(s=>s.user?.uid);
+  useEffect(()=>{if(!contextOwner)return;const restored=consumeOperationalSearch(window.location.pathname+window.location.search,contextOwner);if(restored!==null)setQuery(restored);},[contextOwner]);
   const status=filterValue(STATUS_FILTERS,searchParams.get('status'));
   const paymentPending=searchParams.get('payment')==='pending';
   const origin=filterValue(ORIGIN_FILTERS,searchParams.get('origin'));
@@ -178,7 +180,7 @@ export default function DeliveriesPage() {
         // Filtrar critérios baratos antes de criar texto de busca, resolver cliente e rota.
         // Os casos "incompletas" ainda usam a validação completa abaixo.
         .filter((delivery) => {
-          if (paymentPending && (isCancelledSiteDelivery(delivery) || deriveDeliveryPaymentState(delivery) === 'paid')) return false;
+          if (paymentPending && (isCancelledSiteDelivery(delivery) || !hasDirectPaymentPending(delivery))) return false;
           if (origin !== 'todas' && contextualCommercialOrigin(delivery) !== origin) return false;
           if (fulfillment !== 'todas' && getFulfillmentMode(delivery) !== fulfillment) return false;
           if (status === 'validas') return !isCancelledSiteDelivery(delivery);
@@ -514,7 +516,8 @@ export default function DeliveriesPage() {
           return (
             <Link
               key={delivery.id}
-              href={withOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(delivery.id)}&date=${encodeURIComponent(selectedDate)}`, `/entregas?${new URLSearchParams({...Object.fromEntries(searchParams.entries()),q:query}).toString()}`)}
+              href={withOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(delivery.id)}&date=${encodeURIComponent(selectedDate)}`, `/entregas?${searchParams.toString()}`)}
+              onClick={()=>rememberOperationalDeparture(`/entregas/details?id=${encodeURIComponent(delivery.id)}&date=${encodeURIComponent(selectedDate)}`,query,contextOwner)}
               className={`w-full rounded-[18px] border px-3 py-2.5 text-left transition-colors hover:border-zinc-700 active:bg-zinc-800/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 ${
                 isCancelledSiteDelivery(delivery)
                   ? 'border-zinc-700/50 bg-zinc-900/25 opacity-70'
@@ -607,7 +610,7 @@ export default function DeliveriesPage() {
                       : `R$ ${operationalCharge.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`}
                   </p>
                   {!isCancelledSiteDelivery(delivery) && <p className={`mt-0.5 text-[9px] font-bold ${paymentState === 'paid' ? 'text-emerald-500/80' : 'text-amber-400/80'}`}>
-                    {paymentState === 'paid' ? 'Recebido' : 'A receber'}
+                    {paymentState==='platform_managed'?'Pela plataforma':paymentState === 'paid' ? 'Recebido' : 'A receber'}
                   </p>}
                   <ChevronRight size={16} className="ml-auto mt-3 text-zinc-600" />
                 </div>

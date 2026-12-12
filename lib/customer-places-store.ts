@@ -1,7 +1,34 @@
-import {collection,doc,getDocFromServer,getDocsFromServer,query,where,runTransaction,type Firestore} from 'firebase/firestore';
+import {collection,doc,getDocFromServer,getDocsFromServer,query,where,runTransaction,type Firestore,type Transaction} from 'firebase/firestore';
 import type {Customer,Delivery} from '@/types';
 import {nextEntityRevision,assertEntityRevision} from '@/lib/store/guardedEntityUpdate';
-import {normalizePlace,placeDocumentId,placePhysicalKey,placeSearchKey,validPlaceId,validRelationId,placeUnit,destinationDocumentId,orderDocumentId,confirmedPlaceAddress,assertPlaceAddressCompatible,eligiblePlaceOrder,type PlaceFields,type PlaceUnitFields,type CustomerPlace,type PlaceDestinationLink,type PlaceOrderLink,type PlaceDetails} from '@/lib/customer-places';
+import {normalizePlace,placeDocumentId,placePhysicalKey,placeSearchKey,validPlaceId,validRelationId,placeUnit,destinationDocumentId,orderDocumentId,confirmedPlaceAddress,assertPlaceAddressCompatible,eligiblePlaceOrder,unitLabel,type PlaceFields,type PlaceUnitFields,type CustomerPlace,type PlaceDestinationLink,type PlaceOrderLink,type PlaceDetails} from '@/lib/customer-places';
+
+import {validDeliveryPlaceSelection} from '@/lib/operation/delivery-form-draft';
+
+/** Prepare historical relation inside the SAME transaction as the delivery. All reads precede writes. */
+export async function prepareSelectedPlaceOrder(db:Firestore,tx:Transaction,delivery:Delivery){
+ const selection=delivery.selected_place;
+ if(!selection)return null;
+ if(!validDeliveryPlaceSelection(selection)||delivery.source_system==='dfl_site'||delivery.fulfillment_mode!=='delivery'||delivery.customer_id!==selection.customerId||delivery.address_string!==selection.addressSnapshot)throw Error('Destino selecionado diverge do pedido. Confira cliente e unidade.');
+ if(await destinationDocumentId(selection.customerId,selection.addressId)!==selection.bindingId)throw Error('Identidade do destino inválida.');
+ const id=await orderDocumentId(delivery.id),ref=doc(db,'customer_place_orders',id);
+ const [p,b,c,previous]=await Promise.all([tx.get(doc(db,'customer_places',selection.placeId)),tx.get(doc(db,'customer_place_destinations',selection.bindingId)),tx.get(doc(db,'customers',selection.customerId)),tx.get(ref)]);
+ const place=p.exists()?p.data() as CustomerPlace:undefined,binding=b.exists()?b.data() as PlaceDestinationLink:undefined;
+ if(!place||place.id!==selection.placeId||!Array.isArray(place.units)||!binding||binding.id!==selection.bindingId||binding.place_id!==selection.placeId||binding.unit_id!==selection.unitId||binding.customer_id!==selection.customerId||binding.address_id!==selection.addressId||binding.address_snapshot!==selection.addressSnapshot)throw Error('O vínculo do local mudou. Selecione novamente a unidade.');
+ const unit=place.units.find(item=>item.id===selection.unitId);
+ if((selection.unitId&&!unit)||unitLabel(unit)!==selection.unitLabel)throw Error('A unidade mudou. Confira o destino.');
+ const customer=c.exists()?{...c.data(),id:c.id} as Customer:undefined;
+ confirmedPlaceAddress(customer,selection.addressId,selection.addressSnapshot);
+ if(delivery.customer_name?.trim()&&delivery.customer_name.trim()!==customer?.name.trim())throw Error('O nome do cliente mudou. Confirme o cadastro selecionado novamente.');
+ if(!eligiblePlaceOrder(delivery,binding))throw Error('Pedido ou destino não elegível para o vínculo confirmado.');
+ if(previous.exists()){
+  const old=previous.data() as PlaceOrderLink;
+  if(old.id===id&&old.delivery_id===delivery.id&&old.place_id===selection.placeId&&old.unit_id===selection.unitId&&old.customer_id===selection.customerId&&old.address_id===selection.addressId&&old.address_snapshot===selection.addressSnapshot)return null;
+  throw Error('Pedido já possui outro vínculo histórico. Corrija pelo cadastro de locais; o histórico foi preservado.');
+ }
+ const link:PlaceOrderLink={id,place_id:selection.placeId,unit_id:selection.unitId,customer_id:selection.customerId,address_id:selection.addressId,address_snapshot:selection.addressSnapshot,delivery_id:delivery.id,created_at:nextEntityRevision()};
+ return {ref,link};
+}
 
 /** Local operational authority. No writes to customer, delivery, Site or messaging snapshots.
  * All document identities are stable. No implicit migration, merge or on-mount write. */

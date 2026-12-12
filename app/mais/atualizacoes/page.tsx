@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { operationalBackTarget } from '@/lib/native/navigation';
 import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { ArrowLeft, CheckCircle2, Download, ExternalLink, Info, LoaderCircle, RefreshCw, ShieldCheck, Smartphone, WifiOff } from 'lucide-react';
@@ -133,11 +134,12 @@ export default function AtualizacoesPage() {
   return (
     <div className="dfl-page mx-auto max-w-3xl space-y-4 pb-[calc(env(safe-area-inset-bottom)+96px)] text-zinc-100">
       <header className="flex items-start gap-3 px-1 pt-1">
-        <button type="button" onClick={() => router.back()} aria-label="Voltar" className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-zinc-800 bg-zinc-900/70 text-zinc-400"><ArrowLeft size={19}/></button>
-        <div className="min-w-0 flex-1"><p className="text-[10px] font-black uppercase tracking-[.16em] text-emerald-400">R300 · Atualizações</p><h1 className="mt-1 font-heading text-xl font-black">Central de Atualizações</h1><p className="mt-1 text-xs leading-relaxed text-zinc-400">Versão instalada, publicação web e segurança antes de atualizar.</p></div>
+        <button type="button" onClick={() => router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/mais')} aria-label="Voltar" className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-zinc-800 bg-zinc-900/70 text-zinc-400"><ArrowLeft size={19}/></button>
+        <div className="min-w-0 flex-1"><p className="text-[10px] font-black uppercase tracking-[.16em] text-emerald-400">Atualizações</p><h1 className="mt-1 font-heading text-xl font-black">Central de Atualizações</h1><p className="mt-1 text-xs leading-relaxed text-zinc-400">Versão instalada, publicação web e segurança antes de atualizar.</p></div>
       </header>
 
-      <section className="rounded-[24px] border border-emerald-500/20 bg-gradient-to-br from-emerald-500/[.09] to-zinc-950 p-4">
+      {native && <NativeApkUpdateCenter />}
+      <details open={!native} className="rounded-[24px] border border-zinc-800 bg-zinc-900/30 p-3"><summary className="cursor-pointer text-xs font-bold text-zinc-300">Publicação web e diagnóstico técnico</summary><section className="mt-3 rounded-[18px] border border-zinc-800 bg-zinc-950/40 p-3">
         <div className="flex items-center gap-2 text-emerald-300"><Smartphone size={18}/><h2 className="text-sm font-black">{platformReady ? native ? 'Aplicativo Android / Capacitor' : 'PWA ou navegador' : 'Identificando plataforma…'}</h2></div>
         <div className="mt-4 grid grid-cols-2 gap-2">
           <div className="rounded-2xl bg-black/25 p-3"><p className="text-[9px] font-black uppercase tracking-wide text-zinc-500">Build local</p><p className="mt-1 font-mono text-sm font-black text-zinc-100">{shortReleaseRevision(INSTALLED_SHA)}</p></div>
@@ -146,10 +148,10 @@ export default function AtualizacoesPage() {
         {native && <p className="mt-3 text-xs text-zinc-300">Versão Android instalada: <strong>{installed ? `${installed.version} · build ${installed.build}` : 'não disponível pelo sistema'}</strong></p>}
         <p className="mt-3 text-xs leading-relaxed text-zinc-400">{statusText}</p>
         {lastChecked && <p className="mt-1 text-[10px] text-zinc-500">Última consulta nesta sessão: {lastChecked}</p>}
-        <button type="button" disabled={!platformReady || result === 'checking'} onClick={() => void checkUpdates()} className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-4 font-black text-zinc-950 disabled:opacity-50">
+        <button type="button" disabled={!platformReady || result === 'checking'} onClick={() => void checkUpdates()} className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-700 px-3 text-xs font-bold text-zinc-200 disabled:opacity-50">
           {result === 'checking' ? <LoaderCircle size={17} className="animate-spin"/> : <RefreshCw size={17}/>}{result === 'checking' ? 'Verificando…' : 'Verificar atualizações'}
         </button>
-      </section>
+      </section></details>
 
       {!native && <section className="rounded-[22px] border border-zinc-800 bg-zinc-900/40 p-4">
         <div className="flex items-center gap-2"><ShieldCheck size={18} className="text-sky-300"/><h2 className="text-sm font-black">Atualização segura do PWA</h2></div>
@@ -158,7 +160,6 @@ export default function AtualizacoesPage() {
         {workerWaiting && <p className="mt-2 text-[11px] text-sky-300">Uma versão do Service Worker está aguardando ativação.</p>}
       </section>}
 
-      {native && <NativeApkUpdateCenter />}
       {native && <details className="rounded-[18px] border border-zinc-800 bg-zinc-900/20 p-3"><summary className="cursor-pointer text-[11px] font-black text-zinc-500">Recuperação técnica · builds anteriores</summary><section className="mt-2 rounded-[22px] border border-amber-500/20 bg-amber-500/[.045] p-4">
         <div className="flex items-center gap-2"><Info size={18} className="text-amber-300"/><h2 className="text-sm font-black">Atualização do APK</h2></div>
         <p className="mt-2 text-xs leading-relaxed text-zinc-400">Uma versão nova do servidor não comprova que um APK atualizado já foi gerado. A atualização do Android exige um build assinado e instalação. Nenhuma atualização será instalada automaticamente por esta tela.</p>

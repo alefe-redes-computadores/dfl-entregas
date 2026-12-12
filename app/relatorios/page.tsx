@@ -136,7 +136,7 @@ export default function RelatoriosPage() {
     <div className="relative flex flex-col gap-5 pb-28">
       <PageHeader root title="Relatórios" subtitle="Desempenho da operação" to="/" onBack={()=>router.replace('/')} action={<button type="button" onClick={()=>setPeriodOpen(true)} className="flex min-h-10 items-center gap-1.5 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3 text-xs font-bold text-emerald-300"><CalendarDays size={14}/>{currentPeriodLabel}<ChevronDown size={14}/></button>}/>
 
-      <section className="mx-2 rounded-[24px] border border-zinc-800/80 bg-zinc-900/50 p-1.5">
+      <section className="rounded-[24px] border border-zinc-800/80 bg-zinc-900/50 p-1.5">
         <div className="grid grid-cols-4 gap-1">
           <TabButton
             active={activeTab === 'geral'}
@@ -165,7 +165,7 @@ export default function RelatoriosPage() {
         </div>
       </section>
 
-      <main className="flex flex-col gap-4 px-2">
+      <main className="flex min-w-0 flex-col gap-4">
         <section className="grid grid-cols-2 gap-3">
           <SummaryCard
             title="Entregas em rota"
