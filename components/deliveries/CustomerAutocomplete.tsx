@@ -22,6 +22,7 @@ interface CustomerAutocompleteProps {
 const EMPTY:readonly Delivery[]=[];
 export function CustomerAutocomplete({value,onChange,onSelect,customers,deliveries=EMPTY,addressContext,strictMatch=false,linkedCustomerId,enablePlaces=false}:CustomerAutocompleteProps){
  const [showSuggestions,setShowSuggestions]=useState(false);
+ const [visibleLimit,setVisibleLimit]=useState(6);
  const wrapperRef=useRef<HTMLDivElement>(null);
  const uid=useAppStore(s=>s.user?.uid);
  const [placesOpen,setPlacesOpen]=useState(false),[placeQuery,setPlaceQuery]=useState('');
@@ -31,6 +32,7 @@ export function CustomerAutocomplete({value,onChange,onSelect,customers,deliveri
  const selectPlace=async(place:CustomerPlace)=>{if(!uid||!isSuperadminUid(uid))return;const request=++placeRequest.current;setPlaceDetails(null);setPlaceStatus('loading');try{const result=await ownerPlaceRepository(uid).details(place.id);if(request===placeRequest.current&&useAppStore.getState().user?.uid===uid){setPlaceDetails(result);setPlaceStatus('ready');}}catch{if(request===placeRequest.current)setPlaceStatus('error');}};
  const closePlaces=()=>{placeRequest.current++;setPlacesOpen(false);setPlaceDetails(null);setPlaceStatus('idle');};
  const deferredQuery=useDeferredValue(value);
+ useEffect(()=>setVisibleLimit(6),[deferredQuery,uid]);
  const openSuggestions = () => setShowSuggestions(true);
  const closeSuggestions = () => {setShowSuggestions(false);closePlaces();};
  // History is indexed once per local snapshot, not by query and never by name.
@@ -66,11 +68,11 @@ export function CustomerAutocomplete({value,onChange,onSelect,customers,deliveri
    const incompatible=Boolean(linkedCustomerId&&customer.id!==linkedCustomerId)||Boolean(strictMatch&&(!exact||!addressProof));
    const reason=reference?'Referência comercial vinculada':phone?'Contato correspondente':address?'Destino correspondente':exact?(addressProof?'Nome e destino correspondentes':'Mesmo nome · identidade a conferir'):partial?'Correspondência parcial do nome':'Dados relacionados';
    return {customer,data,score,reason,incompatible};
-  }).filter(item=>item.score>0).sort((a,b)=>Number(a.incompatible)-Number(b.incompatible)||b.score-a.score||a.customer.name.localeCompare(b.customer.name,'pt-BR')).slice(0, 6);
+  }).filter(item=>item.score>0).sort((a,b)=>Number(a.incompatible)-Number(b.incompatible)||b.score-a.score||a.customer.name.localeCompare(b.customer.name,'pt-BR'));
  },[customers,history,deferredQuery,addressContext,strictMatch,linkedCustomerId]);
  useEffect(()=>{const close=(event:MouseEvent)=>{if(wrapperRef.current&&!wrapperRef.current.contains(event.target as Node))setShowSuggestions(false);};document.addEventListener('mousedown',close);return()=>document.removeEventListener('mousedown',close);},[]);
  function handleSelect(customer:Customer){
-  if(customer.merged_into||!customers.some(current=>current.id===customer.id&&!current.merged_into))return;
+  if(deferredQuery!==value||customer.merged_into||!customers.some(current=>current.id===customer.id&&!current.merged_into))return;
   const candidate=suggestions.find(item=>item.customer.id===customer.id);
   if(!candidate||candidate.incompatible)return;
   temporalTouch();const typedQuery=value;
@@ -99,7 +101,7 @@ export function CustomerAutocomplete({value,onChange,onSelect,customers,deliveri
   {showSuggestions&&(!placesOpen||strictMatch)&&deferredQuery === value&&value.trim().length>=2&&<div aria-label="Clientes encontrados" className="rounded-2xl border border-zinc-800 bg-zinc-950/60 p-2">
    <div className="flex items-center justify-between px-2 pb-2 text-[10px] font-bold text-zinc-500"><span>Clientes encontrados</span><span>{suggestions.length} resultados</span></div>
    <div className="max-h-[min(54dvh,420px)] space-y-1.5 overflow-y-auto overscroll-contain">
-   {suggestions.map(({customer,data,reason,incompatible})=>{
+   {suggestions.slice(0,visibleLimit).map(({customer,data,reason,incompatible})=>{
     const phones=customerPhones(customer),addresses=customerAddresses(customer);
     const phone=phones.find(item=>normalizeCustomerPhone(value).length>=3&&normalizeCustomerPhone(item.number).includes(normalizeCustomerPhone(value)))||phones[0];
     const dest=addresses.find(item=>normalizeCustomerAddress(value).length>=4&&normalizeCustomerAddress([item.address,item.reference,item.label].filter(Boolean).join(' ')).includes(normalizeCustomerAddress(value)))||addresses[0];
@@ -115,6 +117,7 @@ export function CustomerAutocomplete({value,onChange,onSelect,customers,deliveri
     </button>;
    })}
    {!suggestions.length&&<p className="px-2 py-2 text-xs text-zinc-500">Nenhum cadastro correspondente.</p>}
+   {suggestions.length>visibleLimit&&<button type="button" onClick={()=>setVisibleLimit(limit=>limit+12)} className="flex min-h-11 w-full items-center justify-center rounded-xl border border-sky-500/20 text-xs font-bold text-sky-300">Mostrar mais clientes · {suggestions.length-visibleLimit} restantes</button>}
    </div>
    {!linkedCustomerId&&<button type="button" onClick={closeSuggestions} className="mt-2 flex min-h-11 w-full items-center gap-2 rounded-xl border border-zinc-700 px-3 text-xs font-bold text-violet-300"><UserPlus size={16}/>Continuar com um novo cliente</button>}
   </div>}

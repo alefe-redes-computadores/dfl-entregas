@@ -85,7 +85,8 @@ export function AuthGuard({children}:{children:React.ReactNode}){
    useAppStore.setState({customers:[
      {id:'fixture-customer',name:'Cliente Laboratório',phone:'34999990000',origin:'loja',addresses:[{id:'addr-primary',address:'Rua Laboratório, 1',primary:true},{id:'addr-secondary',address:'Rua Laboratório, 2',primary:false}]},
      {id:'fixture-homonym',name:'Cliente Laboratório',phone:'34999990001',origin:'ifood',addresses:[{id:'addr-primary',address:'Rua Laboratório, 1',primary:true}]},
-     {id:'fixture-merged',name:'Cliente Laboratório (2)',merged_into:'fixture-customer',address:'Rua Laboratório, 3'}
+     {id:'fixture-merged',name:'Cliente Laboratório (2)',merged_into:'fixture-customer',address:'Rua Laboratório, 3'},
+     ...(window.sessionStorage.getItem('r85:expanded-customer-search')==='1'?Array.from({length:9},(_,i)=>({id:'fixture-expand-'+i,name:'Cliente Expansão '+i,address:'Rua Sintética, '+(i+10)})):[])
    ] as any});
  }
  if(window.sessionStorage.getItem('r85:empty-home-fixture')==='1'){
@@ -624,10 +625,15 @@ try{
   }finally{await siteEditScenario.close();}
   const discoveryScenario=await isolatedFormPage(),discovery=discoveryScenario.fixture;
   try{
-    await discovery.addInitScript(()=>sessionStorage.setItem('r85:customer-destinations','1'));
+    await discovery.addInitScript(()=>{sessionStorage.setItem('r85:customer-destinations','1');sessionStorage.setItem('r85:expanded-customer-search','1');});
     await discovery.goto(base+'/entregas/nova',{waitUntil:'domcontentloaded',timeout:120000});
     await discovery.locator('[data-origin-choice="dfl"]').click();
     const input=discovery.getByPlaceholder('Nome, telefone, endereço ou pedido');
+    await input.fill('Cliente Expansão');
+    const moreCustomers=discovery.getByRole('button',{name:/Mostrar mais clientes/});await moreCustomers.waitFor();
+    assert.equal(await discovery.locator('[data-customer-result^="fixture-expand-"]').count(),6,'compact initial results');
+    await moreCustomers.click();
+    assert.equal(await discovery.locator('[data-customer-result^="fixture-expand-"]').count(),9,'no matching customer hidden by the initial limit');
     await input.fill('(34) 99999-0001');
     const homonym=discovery.locator('[data-customer-result="fixture-homonym"]');
     await homonym.getByText('Contato correspondente',{exact:true}).waitFor();
