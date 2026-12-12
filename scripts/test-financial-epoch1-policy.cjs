@@ -60,3 +60,8 @@ for(const enabled of [false,true]){
  assert.equal(attempts.listDeliveryAttempts(local,'owner').length,1);
 }
 console.log('FINANCIAL EPOCH1 local admission: known pending legacy data, malformed inbox, storage failure, preservation and both key namespaces passed.');
+
+// Release flag is opt-in: official builds use the repository variable, branch canaries use explicit dispatch inputs.
+const androidWorkflow=fs.readFileSync('.github/workflows/main.yml','utf8');
+for(const marker of ['financial_epoch1:', 'type: boolean', 'default: false', 'vars.DFL_FINANCIAL_EPOCH1 == \'true\'', 'inputs.financial_epoch1 == true', 'NEXT_PUBLIC_DFL_FINANCIAL_EPOCH1:', 'NEXT_PUBLIC_DFL_SERVER_ORIGIN:', 'inputs.financial_server_origin', 'Origem de homologacao invalida'])assert(androidWorkflow.includes(marker),marker);
+assert(androidWorkflow.includes("if: github.ref == 'refs/heads/main'"),'candidate artifacts never publish releases');
