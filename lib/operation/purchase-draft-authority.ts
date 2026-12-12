@@ -8,14 +8,14 @@ export function purchaseRevisionMatches(observed:string|null,actual:string|null|
  return observed===(actual??null);
 }
 
-export type PurchaseAttempt={id:string;createdAt:string};
+export type PurchaseAttempt={id:string;createdAt:string;intent?:'planned'|'shopping'};
 type DraftStorage=Pick<Storage,'getItem'|'setItem'|'removeItem'>;
 export function readPurchaseAttempt(storage:DraftStorage,key:string):PurchaseAttempt|null{
  const raw=storage.getItem(key);
  if(raw===null)return null;
  let parsed:PurchaseAttempt;
  try{parsed=JSON.parse(raw);}catch{throw Error('Tentativa anterior precisa de conferência. Não foi criada outra compra.');}
- if(!parsed||typeof parsed.id!=='string'||!/^supply-[a-zA-Z0-9-]{1,120}$/.test(parsed.id)||!Number.isFinite(Date.parse(parsed.createdAt)))throw Error('Tentativa anterior inválida. Não foi criada outra compra.');
+ if(!parsed||typeof parsed.id!=='string'||!/^supply-[a-zA-Z0-9-]{1,120}$/.test(parsed.id)||!Number.isFinite(Date.parse(parsed.createdAt))||(parsed.intent!==undefined&&parsed.intent!=='planned'&&parsed.intent!=='shopping'))throw Error('Tentativa anterior inválida. Não foi criada outra compra.');
  return parsed;
 }
 /** Persist before any network write. A restart reuses the same document ID. */

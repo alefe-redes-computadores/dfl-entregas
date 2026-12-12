@@ -48,6 +48,14 @@ export function reconcileShoppingDraft(
   return { checked, prices, signatures, reviewRequired };
 }
 
+/** Transfer only explicit cart checks with the exact same physical/commercial item signature.
+ * A planning check never establishes a price, payment or physical stock receipt. */
+export function shoppingDraftFromMarket(items:readonly StockSupplyItem[],rows:readonly {id:string;signature:string;supplyItem:StockSupplyItem}[],checked:Readonly<Record<string,string>>):ShoppingSessionDraft {
+  const byId=new Map(rows.map(row=>[row.id,row]));
+  const matching=items.filter(item=>{const row=byId.get(item.id);return row&&checked[row.id]===row.signature&&shoppingItemSignature(row.supplyItem)===shoppingItemSignature(item);});
+  return reconcileShoppingDraft(items,{checked:Object.fromEntries(matching.map(item=>[item.id,true])),signatures:Object.fromEntries(matching.map(item=>[item.id,shoppingItemSignature(item)]))},{});
+}
+
 /** For fiscal rows the persisted input is the net total, not a rounded average price. */
 export function receiptShoppingInput(item:StockSupplyItem):string{
   return typeof item.total_price==='number'&&Number.isFinite(item.total_price)&&item.total_price>=0?numberToBRLInput(item.total_price):'';

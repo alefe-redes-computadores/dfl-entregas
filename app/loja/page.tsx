@@ -382,7 +382,43 @@ export default function LojaPage() {
           <button type="button" onClick={()=>router.push(`/rotas?date=${encodeURIComponent(dashboardData.selectedDateKey)}`)} aria-label={`Abrir rotas: ${dashboardData.selectedDateRoutes.length} no período · Acompanhar sequência e motoboys`} className="flex min-h-[76px] flex-col justify-center gap-1.5 rounded-2xl border border-sky-500/20 bg-sky-500/[.055] p-2.5 text-left"><Bike size={20} className="text-sky-300"/><b className="text-[11px]">Rotas</b><small className="text-[10px] text-zinc-400">{dashboardData.selectedDateRoutes.length} no período</small></button>
         </div>
         <SiteAdminHub selectedDateOrders={dashboardData.selectedDateAllOrders} selectedDateLabel={dashboardData.formattedDateLabel} liveContext={liveContext}/>
-        <section className="rounded-[18px] border border-zinc-800 bg-zinc-900/35 p-2" aria-label="Ferramentas de consulta"><button type="button" aria-expanded={consultationOpen} onClick={()=>setConsultationOpen(v=>!v)} className="flex min-h-11 w-full items-center gap-2 px-2 text-left text-xs font-bold text-zinc-300"><ChartNoAxesCombined size={17} className="text-amber-300"/><span className="flex-1">Leitura e inteligência operacional</span><ChevronDown size={15} className={consultationOpen?'rotate-180':''}/></button>{consultationOpen&&<div className="space-y-2 pt-2"><OperationalAssistant dayDeliveries={dashboardData.selectedDateOrders} dateKey={dashboardData.selectedDateKey} insightsOnly/><OperationalDemandCard /><button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/inteligencia',true))} className="flex min-h-11 w-full items-center gap-2 px-2 text-left text-xs font-bold text-sky-300"><span className="flex-1">Abrir inteligência avançada</span><ChevronRight size={16}/></button></div>}</section>
+        <section className="rounded-[18px] border border-zinc-800 bg-zinc-900/35 p-2" aria-label="Ferramentas de consulta"><button type="button" aria-expanded={consultationOpen} onClick={()=>setConsultationOpen(v=>!v)} className="flex min-h-11 w-full items-center gap-2 px-2 text-left text-xs font-bold text-zinc-300"><ChartNoAxesCombined size={17} className="text-amber-300"/><span className="min-w-0 flex-1">Inteligência operacional <small className="block font-normal text-zinc-400">{intelligence.summary.total} {intelligence.summary.total===1?'sinal':'sinais'} no período</small></span><ChevronDown size={15} className={consultationOpen?'rotate-180':''}/></button>{consultationOpen&&<div className="space-y-2 pt-2"><OperationalAssistant dayDeliveries={dashboardData.selectedDateOrders} dateKey={dashboardData.selectedDateKey} insightsOnly/><OperationalDemandCard /><button
+          type="button"
+          onClick={() => router.push('/relatorios')}
+          className="w-full rounded-[20px] border border-indigo-500/12 bg-indigo-500/[.025] p-3.5 text-left active:scale-[0.99]"
+        >
+          <div className="flex items-center gap-3">
+            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-indigo-500/[.08] text-indigo-400">
+              <TrendingUp size={17} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap gap-x-2 gap-y-1 text-[9px] font-black">
+                {intelligence.summary.warning > 0 && (
+                  <span className="text-red-400">{intelligence.summary.warning} alerta{intelligence.summary.warning === 1 ? '' : 's'}</span>
+                )}
+                {intelligence.summary.attention > 0 && (
+                  <span className="text-amber-400">{intelligence.summary.attention} atenção</span>
+                )}
+                {intelligence.summary.positive > 0 && (
+                  <span className="text-emerald-400">{intelligence.summary.positive} positivo{intelligence.summary.positive === 1 ? '' : 's'}</span>
+                )}
+                {intelligence.summary.info > 0 && (
+                  <span className="text-sky-400">{intelligence.summary.info} leitura{intelligence.summary.info === 1 ? '' : 's'}</span>
+                )}
+                {intelligence.summary.total === 0 && (
+                  <span className="text-zinc-500">Ainda sem sinais suficientes</span>
+                )}
+              </div>
+              <p className="mt-1 line-clamp-2 text-[11px] font-black leading-snug text-zinc-300">
+                {intelligence.highlights[0]?.title || 'Ainda não há recomendações para este período'}
+              </p>
+              <p className="mt-1 text-[9px] text-zinc-600">
+                Toque para abrir evidências e contexto nos Relatórios.
+              </p>
+            </div>
+            <ChevronRight size={16} className="shrink-0 text-zinc-700" />
+          </div>
+        </button><button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/inteligencia',true))} className="flex min-h-11 w-full items-center gap-2 px-2 text-left text-xs font-bold text-sky-300"><span className="flex-1">Abrir inteligência avançada</span><ChevronRight size={16}/></button></div>}</section>
         <h3 className="px-1 text-xs font-bold text-zinc-300">Confirmações e histórico</h3>
         <nav aria-label="Acesso rápido a confirmações e histórico" className="grid grid-cols-2 gap-2">
           <button type="button" onClick={()=>router.push('/confirmacoes')} aria-label="Confirmar códigos pendentes do iFood" className="flex min-h-16 items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/[.055] p-3 text-left"><ShieldCheck size={19} className="shrink-0 text-red-300"/><span className="min-w-0"><b className="block text-[11px]">Confirmar iFood</b><small className="text-[10px] text-zinc-400">Códigos e pendências</small></span></button>
@@ -394,8 +430,8 @@ export default function LojaPage() {
           <button type="button" onClick={()=>router.push('/estoque')} className="flex min-h-[75px] flex-col items-start gap-1 rounded-xl border border-emerald-500/20 bg-emerald-500/[.05] p-2.5 text-left"><Boxes size={19} className="text-emerald-300"/><b className="text-[11px]">Estoque</b><small className="text-[10px] text-zinc-400">Contagem</small></button>
           <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/abastecimentos/coletas',true))} className="flex min-h-[75px] flex-col items-start gap-1 rounded-xl border border-sky-500/20 bg-sky-500/[.05] p-2.5 text-left"><Truck size={19} className="text-sky-300"/><b className="text-[11px]">Coletas</b><small className="text-[10px] text-zinc-400">Fornecedores e fretes</small></button>
           <button type="button" onClick={()=>router.push('/despesas')} className="flex min-h-[75px] flex-col items-start gap-1 rounded-xl border border-zinc-800 bg-zinc-900/45 p-2.5 text-left"><ReceiptText size={19} className="text-amber-300"/><b className="text-[11px]">Despesas operacionais</b></button>
-          <button type="button" onClick={()=>router.push('/estoque/fornecedores')} className="flex min-h-[75px] flex-col items-start gap-1 rounded-xl border border-sky-500/20 bg-sky-500/[.05] p-2.5 text-left"><Truck size={19} className="text-sky-300"/><b className="text-[11px]">Fornecedores</b><small className="text-[10px] text-zinc-400">Cadastros</small></button>
-          <button type="button" onClick={()=>router.push('/estoque/precos')} className="flex min-h-[75px] flex-col items-start gap-1 rounded-xl border border-violet-500/20 bg-violet-500/[.05] p-2.5 text-left"><ChartNoAxesCombined size={19} className="text-violet-300"/><b className="text-[11px]">Preços e cotações</b><small className="text-[10px] text-zinc-400">Histórico</small></button>
+          <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/estoque/fornecedores',true))} className="flex min-h-[75px] flex-col items-start gap-1 rounded-xl border border-sky-500/20 bg-sky-500/[.05] p-2.5 text-left"><Truck size={19} className="text-sky-300"/><b className="text-[11px]">Fornecedores</b><small className="text-[10px] text-zinc-400">Cadastros</small></button>
+          <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/estoque/precos',true))} className="flex min-h-[75px] flex-col items-start gap-1 rounded-xl border border-violet-500/20 bg-violet-500/[.05] p-2.5 text-left"><ChartNoAxesCombined size={19} className="text-violet-300"/><b className="text-[11px]">Preços e cotações</b><small className="text-[10px] text-zinc-400">Histórico</small></button>
           <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/motoboys?filter=acertos',true))} className="flex min-h-[75px] flex-col items-start gap-1 rounded-xl border border-emerald-500/20 bg-emerald-500/[.05] p-2.5 text-left"><Wallet size={19} className="text-emerald-300"/><b className="text-[11px]">Acertos</b><small className="text-[10px] text-zinc-400">Por motoboy</small></button>
         </div>
 
@@ -469,60 +505,6 @@ export default function LojaPage() {
             <ChevronRight size={18} className="text-zinc-700" />
           </button>
         </div>
-      </section>
-
-      <section className="flex flex-col gap-3">
-        <div className="flex items-center justify-between px-1">
-          <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-indigo-400">
-              Inteligência operacional
-            </p>
-            <h2 className="mt-0.5 font-heading text-[15px] font-black text-zinc-100">
-              Leitura operacional
-            </h2>
-          </div>
-          <span className="rounded-full border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-[9px] font-black text-zinc-500">
-            {intelligence.summary.total} sinal{intelligence.summary.total === 1 ? '' : 'is'}
-          </span>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => router.push('/relatorios')}
-          className="w-full rounded-[20px] border border-indigo-500/12 bg-indigo-500/[.025] p-3.5 text-left active:scale-[0.99]"
-        >
-          <div className="flex items-center gap-3">
-            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-indigo-500/[.08] text-indigo-400">
-              <TrendingUp size={17} />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap gap-x-2 gap-y-1 text-[9px] font-black">
-                {intelligence.summary.warning > 0 && (
-                  <span className="text-red-400">{intelligence.summary.warning} alerta{intelligence.summary.warning === 1 ? '' : 's'}</span>
-                )}
-                {intelligence.summary.attention > 0 && (
-                  <span className="text-amber-400">{intelligence.summary.attention} atenção</span>
-                )}
-                {intelligence.summary.positive > 0 && (
-                  <span className="text-emerald-400">{intelligence.summary.positive} positivo{intelligence.summary.positive === 1 ? '' : 's'}</span>
-                )}
-                {intelligence.summary.info > 0 && (
-                  <span className="text-sky-400">{intelligence.summary.info} leitura{intelligence.summary.info === 1 ? '' : 's'}</span>
-                )}
-                {intelligence.summary.total === 0 && (
-                  <span className="text-zinc-500">Ainda sem sinais suficientes</span>
-                )}
-              </div>
-              <p className="mt-1 line-clamp-2 text-[11px] font-black leading-snug text-zinc-300">
-                {intelligence.highlights[0]?.title || 'Ainda não há recomendações para este período'}
-              </p>
-              <p className="mt-1 text-[9px] text-zinc-600">
-                Toque para abrir evidências e contexto nos Relatórios.
-              </p>
-            </div>
-            <ChevronRight size={16} className="shrink-0 text-zinc-700" />
-          </div>
-        </button>
       </section>
 
       <h2 className="px-1 text-sm font-black text-zinc-100">Configuração da loja</h2>
@@ -707,7 +689,7 @@ export default function LojaPage() {
               </div>
               <p className="mt-2 text-[10px] leading-relaxed text-zinc-500">A mudança não altera o histórico nem reorganiza rotas prontas. Na opção inteligente, a distância é considerada somente quando houver origem e localizações suficientes. Se uma rota foi movida manualmente, sua sequência tem prioridade.</p>
             </section>
-            <details className="group rounded-[20px] border border-zinc-800/80 bg-zinc-950/35" open>
+            <details className="group rounded-[20px] border border-zinc-800/80 bg-zinc-950/35">
               <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-3.5 py-3 text-sm font-black text-zinc-100">Plataformas parceiras <ChevronDown size={17} className="text-zinc-400 transition-transform group-open:rotate-180" /></summary>
             <section className="rounded-2xl border border-amber-500/20 bg-zinc-950/50 p-3">
               <p className="text-xs font-black text-zinc-100">Entrega por plataforma</p>

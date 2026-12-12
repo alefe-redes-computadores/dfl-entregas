@@ -30,3 +30,9 @@ A classificação das entradas não certifica o comportamento de Admin SDK fora 
 
 ## 4. Regra de encerramento
 Não abrir trabalho adicional após os gates. Não republicar por estética não contratada. Se a pendência depender exclusivamente de dispositivo, administração Firebase/Vercel ou outro aplicativo, registrar exatamente a intervenção necessária e pausar novas alterações no mesmo ponto até evidência; não gerar commits ou laboratórios repetidos para aparentar avanço. Não aplicar rules candidatas nem emitir token de produção nesta etapa. A etapa de exclusão de legado precede introdução de novos registros. Rollback não pode permitir que legado leia ou altere nova representação já persistida. B726 continua autoridade de release até G7. ZERO FALSE GREEN.
+
+## 5. Fechamento residual após homologação preliminar B727
+- HEAD 44624bbb2fa6032e331525aa06a6955c2508374b: laboratório 48989787337, 4/4 SUCCESS confirmado no GitHub; preservar este checkpoint. Não equivale a homologação física das alterações posteriores.
+- Transcrição da B727: correções agrupadas de Coletas, pagamento ao fornecedor, navegação, saúde, filtros, notificações, atualização Android, densidade de telas, experiência de clientes e compras. Modo mercado mantém uma única compra por tentativa e uma conferência física separada; preço real somente pelo fluxo de compra existente.
+- Candidata posterior exige novo PRE-APK/Chromium/Emulator/build no mesmo SHA; não repetir o laboratório de 44624bbb.
+- G3–G5 continuam dependentes de evidência produtiva; G6 exige novo APK assinado e homologação dos fluxos alterados; G7 permanece HOLD até certificação independente. Nenhuma Rule/flag produtiva ativada por esta intervenção.

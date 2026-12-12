@@ -53,7 +53,7 @@ import {
 import { humanPurchasePlan } from '@/lib/stock-commercial-display-v2';
 import { buildStockMarketRows, readStockMarketChecks, serializeStockMarketChecks, STOCK_MARKET_CHECKLIST_KEY as MARKET_CHECKLIST_BASE, stockMarketChecked, stockMarketText } from '@/lib/stock-market-list';
 import { exportStockMarketPdf } from '@/lib/stock-market-pdf';
-import { reconcileShoppingDraft,shoppingItemSignature } from '@/lib/stock-shopping-session-state';
+import { shoppingDraftFromMarket } from '@/lib/stock-shopping-session-state';
 import { StockPurchaseIntelligencePanel } from '@/components/stock/StockPurchaseIntelligencePanel';
 import { StockPurchaseCoveragePanel } from '@/components/stock/StockPurchaseCoveragePanel';
 import { ContextualAssistantCard } from '@/components/assistant/ContextualAssistantCard';
@@ -545,14 +545,15 @@ function AccountShoppingList({uid}:{uid:string}) {
     setBusy(true);
 
     try {
-      const attempt=reservePurchaseAttempt(localStorage,attemptKey,()=>({id:'supply-'+crypto.randomUUID(),createdAt:new Date().toISOString()}));
+      const attempt=reservePurchaseAttempt(localStorage,attemptKey,()=>({id:'supply-'+crypto.randomUUID(),createdAt:new Date().toISOString(),intent:startShopping?'shopping':'planned'}));
+      const enterMarket=attempt.intent==='shopping';
       const now=attempt.createdAt;
 
       const supply: StockSupply = {
         id: attempt.id,
         occurred_at: now,
-        status: startShopping?'em_compra':'solicitado',
-        ...(startShopping?{shopping_started_at:now}:{}),
+        status: enterMarket?'em_compra':'solicitado',
+        ...(enterMarket?{shopping_started_at:now}:{}),
         items: chosen.map((product) => {
           const typed = parseStockQuantityInput(
             quantities[product.id],
@@ -591,12 +592,10 @@ function AccountShoppingList({uid}:{uid:string}) {
       };
 
       // Transfer the existing cart only to its reserved purchase ID. Never overwrite an established shopping draft.
-      if(startShopping){
+      if(enterMarket){
         const key=purchaseDraftAccountKey(`dfl-shopping-session:${supply.id}`,uid);
         if(localStorage.getItem(key)===null){
-          const rows=new Map(marketPreview.rows.map(row=>[row.id,row]));
-          const matching=supply.items.filter(item=>{const row=rows.get(item.id);return row&&shoppingItemSignature(row.supplyItem)===shoppingItemSignature(item)&&stockMarketChecked(row,marketChecked);});
-          const initialDraft=reconcileShoppingDraft(supply.items,{checked:Object.fromEntries(matching.map(item=>[item.id,true])),signatures:Object.fromEntries(matching.map(item=>[item.id,shoppingItemSignature(item)]))},{});
+          const initialDraft=shoppingDraftFromMarket(supply.items,marketPreview.rows,marketChecked);
           localStorage.setItem(key,JSON.stringify(initialDraft));
         }
       }
@@ -609,7 +608,8 @@ function AccountShoppingList({uid}:{uid:string}) {
 
       purchaseCommitted.current = true;
       if(useAppStore.getState().user?.uid!==uid)return;
-      toast.success(startShopping?'Compra iniciada. Informe os preços e confira os itens.':'Compra montada.');
+      if(enterMarket)toast.success('Compra iniciada. Informe os preços e confira os itens.');
+      else toast.success('Compra montada.');
 
       router.replace(
         `/abastecimentos/detalhes?id=${encodeURIComponent(supply.id)}&returnTo=%2Fabastecimentos`,
