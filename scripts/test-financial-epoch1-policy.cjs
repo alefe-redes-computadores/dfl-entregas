@@ -65,3 +65,25 @@ console.log('FINANCIAL EPOCH1 local admission: known pending legacy data, malfor
 const androidWorkflow=fs.readFileSync('.github/workflows/main.yml','utf8');
 for(const marker of ['financial_epoch1:', 'type: boolean', 'default: false', 'vars.DFL_FINANCIAL_EPOCH1 == \'true\'', 'inputs.financial_epoch1 == true', 'NEXT_PUBLIC_DFL_FINANCIAL_EPOCH1:', 'NEXT_PUBLIC_DFL_SERVER_ORIGIN:', 'inputs.financial_server_origin', 'Origem de homologacao invalida'])assert(androidWorkflow.includes(marker),marker);
 assert(androidWorkflow.includes("if: github.ref == 'refs/heads/main'"),'candidate artifacts never publish releases');
+
+// Execute the real client with isolated transport fixtures. Hosting cookies are
+// same-origin only; the Firebase bearer, one-use code and admission remain required.
+async function checkEnrollmentTransport(){
+ const source=ts.transpileModule(fs.readFileSync('lib/operation/financial-epoch-client.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ const storage={length:0,key:()=>null,getItem:()=>null};
+ for(const native of [false,true]){
+  const user={uid:'fixture-owner',getIdToken:async()=> 'fixture-bearer',getIdTokenResult:async()=>({claims:{firebase:{sign_in_provider:'custom'},dfl_finance_epoch:1}})};
+  const auth={currentUser:user};const calls=[];const module={exports:{}};
+  const imports={'@/lib/firebase':{auth,db:{}},'firebase/auth':{signInWithCustomToken:async(a,token)=>{assert.equal(a,auth);assert.equal(token,'fixture-custom');return {user};}},'firebase/firestore':{},'@capacitor/core':{Capacitor:{isNativePlatform:()=>native}},'./financial-epoch':{...a,financialEpochBuild:true}};
+  const fakeFetch=async(url,init)=>{calls.push({url,init});return {ok:true,json:async()=>({customToken:'fixture-custom'})};};
+  new Function('module','exports','require','window','fetch','process',source)(module,module.exports,name=>{assert(Object.hasOwn(imports,name),name);return imports[name];},{localStorage:storage,sessionStorage:storage},fakeFetch,{env:{NEXT_PUBLIC_DFL_SERVER_ORIGIN:'https://fixture.invalid'}});
+  await module.exports.enrollFinancialSession('a'.repeat(64));
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].url,(native?'https://fixture.invalid':'')+'/api/system/financial-enrollment');
+  assert.equal(calls[0].init.credentials,native?'omit':'same-origin');
+  assert.equal(calls[0].init.headers.authorization,'Bearer fixture-bearer');
+  assert.deepEqual(JSON.parse(calls[0].init.body),{code:'a'.repeat(64)});
+ }
+ console.log('FINANCIAL EPOCH1 enrollment transport: Web same-origin hosting cookies and native bearer-only PASS');
+}
+checkEnrollmentTransport().catch(error=>{console.error(error);process.exitCode=1;});

@@ -16,10 +16,13 @@ export async function enrollFinancialSession(code:string):Promise<void>{
  try{if(legacyCutoverPending(inventoryLegacyCutover(window.localStorage))+legacyCutoverPending(inventoryLegacyCutover(window.sessionStorage))>0)throw new LegacyCutoverPendingError();}
  catch{throw new LegacyCutoverPendingError();}
  const base=(process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim()||'https://dfl-entregas.vercel.app').replace(/\/+$/,'');
- const url=Capacitor.isNativePlatform()?base+'/api/system/financial-enrollment':'/api/system/financial-enrollment';
+ const native=Capacitor.isNativePlatform();
+ const url=native?base+'/api/system/financial-enrollment':'/api/system/financial-enrollment';
+ // Same-origin Web requests retain the hosting authentication cookie.
+ // Native requests remain bearer-only; never send cross-origin cookies.
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
  try{
-  const res=await fetch(url,{method:'POST',headers:{authorization:'Bearer '+await user.getIdToken(true),'content-type':'application/json'},body:JSON.stringify({code}),cache:'no-store',credentials:'omit',signal:controller.signal});
+  const res=await fetch(url,{method:'POST',headers:{authorization:'Bearer '+await user.getIdToken(true),'content-type':'application/json'},body:JSON.stringify({code}),cache:'no-store',credentials:native?'omit':'same-origin',signal:controller.signal});
   const payload=await res.json().catch(()=>null);
   if(!res.ok||typeof payload?.customToken!=='string'||auth.currentUser!==user)throw Error('Autorização não confirmada. Confira a sessão e o código.');
   const result=await signInWithCustomToken(auth,payload.customToken);
