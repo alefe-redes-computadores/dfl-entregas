@@ -2,7 +2,7 @@ import {auth,db} from '@/lib/firebase';
 import {getIdTokenResult,signInWithCustomToken} from 'firebase/auth';
 import {doc,getDocFromServer} from 'firebase/firestore';
 import {Capacitor} from '@capacitor/core';
-import {compatibleFinancialClaims,enrollmentCodeValid,financialEpochBuild} from './financial-epoch';
+import {compatibleFinancialClaims,enrollmentCodeValid,financialEpochBuild,inventoryLegacyCutover,legacyCutoverPending,LegacyCutoverPendingError} from './financial-epoch';
 export async function assertNewFinancialEncodingAuthorized():Promise<void>{
  const user=auth.currentUser;
  if(!financialEpochBuild||!user||!compatibleFinancialClaims((await getIdTokenResult(user)).claims))throw Error('Novo contrato financeiro ainda não autorizado neste aparelho.');
@@ -12,6 +12,9 @@ export async function assertNewFinancialEncodingAuthorized():Promise<void>{
 export async function enrollFinancialSession(code:string):Promise<void>{
  const user=auth.currentUser;
  if(!financialEpochBuild||!user||!enrollmentCodeValid(code))throw Error('Informe o código de autorização válido.');
+ // Do not consume the one-use enrollment code while known legacy work is unresolved.
+ try{if(legacyCutoverPending(inventoryLegacyCutover(window.localStorage))+legacyCutoverPending(inventoryLegacyCutover(window.sessionStorage))>0)throw new LegacyCutoverPendingError();}
+ catch{throw new LegacyCutoverPendingError();}
  const base=(process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim()||'https://dfl-entregas.vercel.app').replace(/\/+$/,'');
  const url=Capacitor.isNativePlatform()?base+'/api/system/financial-enrollment':'/api/system/financial-enrollment';
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);

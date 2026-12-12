@@ -35,7 +35,7 @@ export interface DeliveryInboxDay {
   drafts: DeliveryInboxDraft[];
 }
 
-export const DELIVERY_INBOX_PREFIX = 'dfl-delivery-inbox-v1:';
+export const DELIVERY_INBOX_PREFIX = (process.env.NEXT_PUBLIC_DFL_FINANCIAL_EPOCH1==='true'?'dfl-epoch1:':'')+'dfl-delivery-inbox-v1:';
 
 // DFL_MONEY_HELPER_START
 export function parseInboxMoney(value?: string | number | null) {

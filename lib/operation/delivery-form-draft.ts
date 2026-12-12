@@ -6,7 +6,7 @@ export type ReadDeliveryFormDraft<T>={raw:string;draft:StoredDeliveryFormDraft<T
 const validStamp=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9-]{36}$/i.test(v);
 export function deliveryFormDraftKey(owner:string,scope:string){
  if(!owner.trim()||owner.length>256||!scope||scope.length>800)throw Error('Contexto do rascunho inválido.');
- return 'dfl:delivery-form:v1:'+encodeURIComponent(owner)+':'+encodeURIComponent(scope);
+ return (process.env.NEXT_PUBLIC_DFL_FINANCIAL_EPOCH1==='true'?'dfl-epoch1:':'')+'dfl:delivery-form:v1:'+encodeURIComponent(owner)+':'+encodeURIComponent(scope);
 }
 export function validDeliveryFormDraftLink(v:unknown):v is DeliveryFormDraftLink{
  if(!v||typeof v!=='object')return false;

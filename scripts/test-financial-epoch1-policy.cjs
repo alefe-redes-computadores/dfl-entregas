@@ -11,3 +11,52 @@ for(const text of ['verifyIdToken(bearer.slice(7),true)','actor.auth_time>300','
 assert(server.includes('required&&isSuperadminUid(actor.uid)&&!compatibleFinancialClaims(actor)'));
 assert(store.includes('items.some(newFinancialEncoding)')&&store.includes('newFinancialEncoding(delivery))await')&&store.includes('newFinancialEncoding({...deliveryToUpdate,...updatedData})'));
 console.log('FINANCIAL EPOCH1 policy: provider, epoch, enrollment expiry/replay, guarded writes and API boundary PASS');
+
+const entries=new Map([
+ ['dfl:delivery-form:v1:owner:scope','{}'],
+ ['dfl:delivery-creation:v1:owner:attempt','{}'],
+ ['dfl-delivery-inbox-v1:2026-12-11',JSON.stringify({version:1,drafts:[{status:'review'}]})],
+ ['dfl-delivery-inbox-v1:2026-12-10',JSON.stringify({version:1,drafts:[{status:'launched'},{status:'discarded'}]})],
+ ['dfl-delivery-inbox-v1:2026-12-09','invalid'],
+ ['dfl-purchase-attempt:planner:account:owner','{}'],
+ ['dfl-purchase-attempt:planner:account:owner:recovered:receipt:time','{}'],
+ ['dfl-stock-supply-draft:new:account:owner','{}'],
+ ['dfl-stock-count-session-v2:account:owner','{}'],
+ ['dfl-stock-count-session-v2:account:owner:query','text'],
+ ['dfl-stock-market-list-v1:account:owner','{}'],
+ ['dfl-epoch1:dfl:delivery-form:v1:owner:scope','{}']
+]);
+const storage={get length(){return entries.size},key:i=>[...entries.keys()][i]??null,getItem:k=>entries.get(k)??null};
+const preserved=JSON.stringify([...entries]);
+const inv=a.inventoryLegacyCutover(storage);
+assert.deepEqual(inv,{deliveryDrafts:1,deliveryAttempts:1,inboxDays:1,purchaseDrafts:1,purchaseAttempts:1,stockCounts:1,marketLists:1,unreadable:1});
+assert.equal(a.legacyCutoverPending(inv),8);
+assert.equal(JSON.stringify([...entries]),preserved,'preflight must never modify legacy bytes');
+assert.equal(a.inventoryLegacyCutover({get length(){throw Error('blocked')},key:()=>null,getItem:()=>null}).unreadable,1);
+function loadEpoch(path,enabled,imports={}){
+ const module={exports:{}};
+ const output=ts.transpileModule(fs.readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ new Function('module','exports','require','process',output)(module,module.exports,name=>{if(Object.hasOwn(imports,name))return imports[name];throw Error('unexpected dependency '+name)},{env:{NEXT_PUBLIC_DFL_FINANCIAL_EPOCH1:enabled?'true':'false'}});
+ return module.exports;
+}
+const identity=loadEpoch('lib/operation/delivery-import-identity.ts',false);
+for(const enabled of [false,true]){
+ const prefix=enabled?'dfl-epoch1:':'';
+ const draft=loadEpoch('lib/operation/delivery-form-draft.ts',enabled);
+ const attempts=loadEpoch('lib/operation/delivery-creation-recovery.ts',enabled,{'./delivery-import-identity':identity,'./delivery-form-draft':draft});
+ const inbox=loadEpoch('lib/delivery-inbox.ts',enabled,{'@/lib/ifood-parser-quality':{},'@/lib/operation/marketplace-text-parser':{}});
+ const purchase=loadEpoch('lib/operation/purchase-draft-authority.ts',enabled);
+ assert.equal(draft.deliveryFormDraftKey('owner','scope'),prefix+'dfl:delivery-form:v1:owner:scope');
+ assert.equal(inbox.DELIVERY_INBOX_PREFIX,prefix+'dfl-delivery-inbox-v1:');
+ assert.equal(purchase.purchaseDraftAccountKey('dfl-purchase-attempt:planner','owner'),prefix+'dfl-purchase-attempt:planner:account:owner');
+ const empty=new Map(),local={get length(){return empty.size},key:i=>[...empty.keys()][i]??null,getItem:k=>empty.get(k)??null,setItem:(k,v)=>empty.set(k,v),removeItem:k=>empty.delete(k)};
+ const createdAt='2026-12-11T22:00:00.000Z',rev='bot-v1-00000000-0000-4000-8000-000000000001';
+ const order={id:'dfl-00000000-0000-4000-8000-000000000001',manual_contact_revision:rev,origin:'loja',fulfillment_mode:'counter',route_id:'',customer_id:'',address_string:'',maps_link:'',value:30,is_paid:true,payment_method:'pix',notify_whatsapp:false,manual_messaging_opt_in_v1:false,created_at:createdAt,createdAt,updated_at:createdAt};
+ const receipt=attempts.reserveDeliveryAttempt(local,'owner',{version:1,day:'2026-12-11',shiftOpenedAt:null,orders:[order]});
+ assert.equal(receipt.key,prefix+'dfl:delivery-creation:v1:owner:'+rev);
+ const oppositeDraft=loadEpoch('lib/operation/delivery-form-draft.ts',!enabled);
+ const opposite=loadEpoch('lib/operation/delivery-creation-recovery.ts',!enabled,{'./delivery-import-identity':identity,'./delivery-form-draft':oppositeDraft});
+ assert.equal(opposite.listDeliveryAttempts(local,'owner').length,0,'other epoch cannot consume a pending creation');
+ assert.equal(attempts.listDeliveryAttempts(local,'owner').length,1);
+}
+console.log('FINANCIAL EPOCH1 local admission: known pending legacy data, malformed inbox, storage failure, preservation and both key namespaces passed.');

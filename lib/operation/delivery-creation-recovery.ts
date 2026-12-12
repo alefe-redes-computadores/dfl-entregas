@@ -16,7 +16,7 @@ export type DeliveryCreationAttempt = {
 export type StoredDeliveryAttempt = { owner:string; key:string; raw:string; attempt:DeliveryCreationAttempt };
 const prefix=(owner:string)=>{
   if(!owner.trim()||owner.length>256)throw Error('Entre na conta antes de recuperar pedidos.');
-  return 'dfl:delivery-creation:v1:'+encodeURIComponent(owner)+':';
+  return (process.env.NEXT_PUBLIC_DFL_FINANCIAL_EPOCH1==='true'?'dfl-epoch1:':'')+'dfl:delivery-creation:v1:'+encodeURIComponent(owner)+':';
 };
 const isDate=(s:unknown):s is string=>typeof s==='string'&&s.length<=40&&Number.isFinite(Date.parse(s));
 const idOk=(s:unknown):s is string=>typeof s==='string'&&/^dfl-[A-Za-z0-9-]{12,160}$/.test(s);
