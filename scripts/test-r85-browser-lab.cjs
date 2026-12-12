@@ -662,6 +662,14 @@ try{
     await places.getByText('Torre B · Apartamento 202',{exact:true}).waitFor();
     assert.equal(await places.getByText('Torre A · Apartamento 202',{exact:true}).count(),0,'explicit tower filter preserves separate unit');
     await discovery.screenshot({path:path.join(artifacts,'op09b-linked-place-'+width+'.png'),fullPage:true});
+    await places.getByRole('button',{name:/Torre B · Apartamento 202/}).click();
+    const linkedSheet=discovery.getByRole('dialog',{name:'Contatos e endereços de Cliente Laboratório'});
+    await linkedSheet.getByText('Destino selecionado: Torre B · Apartamento 202',{exact:true}).waitFor();
+    assert.equal(await linkedSheet.getByRole('button',{name:/Rua Laboratório, 1/}).getAttribute('aria-pressed'),'true','selected unit preserves exact destination into sheet');
+    await discovery.screenshot({path:path.join(artifacts,'op10b-linked-unit-confirm-'+width+'.png')});
+    await linkedSheet.getByRole('button',{name:'Usar nesta entrega',exact:true}).click();
+    await linkedSheet.waitFor({state:'hidden'});
+    assert.equal(await input.inputValue(),'Cliente Laboratório');
     assert(await discovery.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'discovery has no horizontal overflow');
   }finally{await discoveryScenario.close();}
   const noPhoneScenario=await isolatedFormPage(),noPhonePage=noPhoneScenario.fixture;

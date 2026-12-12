@@ -26,7 +26,7 @@ import { DeliveryFormPremiumGuide } from '@/components/deliveries/DeliveryFormPr
 import { kickBotRecovery, reviewBotRecovery } from '@/lib/integration/client/manualMessagingKick';
 import { firstRequiredDeliveryIssue, focusDeliveryIssue, type DeliveryFormIssue, type DeliveryFormField } from '@/lib/operation/delivery-form-feedback';
 import { useAppStore } from '@/store/useAppStore';
-import { CustomerAutocomplete } from '@/components/deliveries/CustomerAutocomplete';
+import { CustomerAutocomplete,type CustomerDestinationChoice } from '@/components/deliveries/CustomerAutocomplete';
 import { normalizeCustomerName, sameCustomerIdentityAddress } from '@/lib/customer-identity';
 import { CustomerDestinationSheet } from '@/components/customers/CustomerDestinationSheet';
 import { customerPhones, customerAddresses, customerContactPayload } from '@/lib/customer-contact-book';
@@ -109,6 +109,7 @@ const [routeId, setRouteId] = useState('');
   const currentR74ConsentKey = `${deliveryId||''}|${origin}|${orderId.trim()}|${explicitBrazilPhone(phone)}|${customerName.trim().toLocaleLowerCase('pt-BR')}`;
   const r74ConsentConfirmed = r74ConsentKey.length>0 && r74ConsentKey === currentR74ConsentKey;
   const [pendingContactCustomer,setPendingContactCustomer]=useState<Customer|null>(null);
+  const [pendingPlaceDestination,setPendingPlaceDestination]=useState<CustomerDestinationChoice>();
   const [temporaryCustomerId,setTemporaryCustomerId]=useState<string|null>(null);
   const [selectedCustomerId,setSelectedCustomerId]=useState('');
 
@@ -520,8 +521,9 @@ const [routeId, setRouteId] = useState('');
     return null;
   }, [streetAddress, mapsLink]);
 
-  const handleCustomerSelect = (c: Customer) => {
-    if (origin==='loja' || customerPhones(c).length>0 || customerAddresses(c).length>0){setPendingContactCustomer(c);return;}
+  const handleCustomerSelect = (c: Customer,_typedQuery?:string,destination?:CustomerDestinationChoice) => {
+    setPendingPlaceDestination(destination);
+    if (destination||origin==='loja' || customerPhones(c).length>0 || customerAddresses(c).length>0){setPendingContactCustomer(c);return;}
     applyCustomerSelection(c);
   };
   const applyCustomerSelection = (c:Customer,chosenPhone?:CustomerPhone,chosenAddress?:CustomerAddress) => {
@@ -537,6 +539,7 @@ const [routeId, setRouteId] = useState('');
     if(!currentDelivery?.customer_id)setSelectedCustomerId(c.id);
     const address=chosenAddress?.address||c.address;
     if (address) setStreetAddress(address);
+    setSelectedAddressNeighborhood(chosenAddress?.neighborhood||'');
     const phone=chosenPhone?.number||c.phone;
     if (phone) setPhone(formatPhoneInput(phone));
     if (c.observation&&!observation.trim()) setObservation(c.observation);
@@ -1642,7 +1645,7 @@ const [routeId, setRouteId] = useState('');
           </section>
         </div>
       )}
-      {pendingContactCustomer&&<CustomerDestinationSheet customer={pendingContactCustomer} addressRequired={fulfillmentMode==='delivery'} onUseTemporary={origin==='loja'?(chosenPhone,destination)=>{
+      {pendingContactCustomer&&<CustomerDestinationSheet customer={customers.find(c=>c.id===pendingContactCustomer.id)||pendingContactCustomer} initialDestination={pendingPlaceDestination} addressRequired={fulfillmentMode==='delivery'} onUseTemporary={origin==='loja'?(chosenPhone,destination)=>{
         const selected=pendingContactCustomer;
         if(!selected)return;
         applyCustomerSelection(selected,chosenPhone,{id:'temporary-delivery',address:destination,maps_link:''});
@@ -1650,7 +1653,7 @@ const [routeId, setRouteId] = useState('');
         setTemporaryCustomerId(selected.id);
         setPendingContactCustomer(null);
         toast.info('Destino temporário selecionado, sem alterar o cadastro.');
-      }:undefined} onClose={()=>setPendingContactCustomer(null)} onConfirm={(phone,address)=>{if(!applyCustomerSelection(pendingContactCustomer,phone,address))return;setTemporaryCustomerId(null);setPendingContactCustomer(null);}} onAddAddress={origin==='ifood'?undefined:async(address,makePrimary)=>{
+      }:undefined} onClose={()=>{setPendingPlaceDestination(undefined);setPendingContactCustomer(null);}} onConfirm={(phone,address)=>{if(!applyCustomerSelection(pendingContactCustomer,phone,address))return;setTemporaryCustomerId(null);setPendingContactCustomer(null);}} onAddAddress={origin==='ifood'?undefined:async(address,makePrimary)=>{
         const customer=pendingContactCustomer;
         if(!customer)return undefined;
         const existing=customerAddresses(customer);

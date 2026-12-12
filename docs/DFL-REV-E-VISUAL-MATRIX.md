@@ -176,3 +176,19 @@ Nenhuma promoção para homologado. O Chromium PASS deste artefato não substitu
 ### III-R4 — auditoria residual A08, A12 e A13
 
 O gráfico compacto de participação excluía WhatsApp apesar do modelo reconhecer o canal; a projeção agora inclui WhatsApp e origem não registrada, sem alterar origem externa, registros, valores ou consentimentos. Teste de conservação das contagens e da ligação entre modelo e gráfico. A12: o procedimento R203 de GET autenticado continua sendo a autoridade; regra de produção não verificada nesta sessão. A13: matriz preservada, sem promoção de cotejo parcial para homologação. Novo laboratório integral obrigatório no HEAD resultante. HOLD MERGE / HOLD PUBLICAÇÃO.
+
+## IV-R3 — auditoria reversa de cobertura, 12/12/2026 (aberta)
+
+HEAD auditado 7623bc35a659238b1e36e084ebfd6cbf0481baa6, run 48966856913: Emulator, Chromium, build SUCCESS; PRE-APK falhou R299 P8 e R286 por asserções da antiga truncagem de 72 linhas. Preservado limite por página com verificação comportamental de 145 linhas, conservação integral e limite de pixels. Não equivale a gate final.
+
+Autoridade reaberta nesta rodada: mandatos Rev. E/F na Biblioteca, PDF E pp.40–42 (originais OP09/B e OP10/B), PDF F pp.3–6 (CTX01–03), matriz terminal III-R4 e três documentos versionados. ZIP E materializado e verificado: 58 PNGs, CRC íntegro, SHA-256 b5f93dd535d01f67c9f33ae50d7e3c0e1b4f971c075351f36dbe7cfb7747df63. ZIP F ainda não recuperado. Não se declara inspeção visual integral dos demais originais nesta rodada.
+
+| Contrato | Requisito / superfície real | Omissão ou evidência | Classificação / prioridade |
+|---|---|---|---|
+| OP09/B | Busca contextual no formulário Nova/Editar; CustomerAutocomplete | Histórico, origens, telefone, endereço e homônimos testados em Chromium; escolha de unidade descartava address_id; teste anterior parava antes do clique. Correção encaminha endereço bruto confirmado e IDs ao sheet. | PARCIALMENTE IMPLEMENTADO · P1 |
+| OP10/B / CI03 | Confirmar destino por ID e unidade; CustomerDestinationSheet, Nova/Editar, customer-places-store | Preseleção por ID bruto, revalidação do endereço e mensagem da unidade; Chromium ampliado até confirmar no formulário. Vínculo histórico PlaceOrderLink ainda depende da ação própria linkOrder; não demonstrado commit do vínculo automático na criação/edição nem recuperação por rascunho. | PARCIALMENTE IMPLEMENTADO · P1 |
+| Acertos / adendo | Imagens completas, compartilhamento real | Chromium anterior aprovou PNG, não envio Android; regressões de limite P8/R286 corrigidas com comportamento, não truncagem. | AGUARDANDO HOMOLOGAÇÃO FÍSICA (share) / P1; redesign integral ainda parcial |
+| A12 / P0 | Rules produtivas e coexistência | R203 readback owner-only confirmado; regras candidatas e 53 casos sintéticos anteriores. Emissão/refresh real, caches/filas, consumidores privilegiados e ativação continuam sem prova. | PARCIALMENTE IMPLEMENTADO · P0 |
+| CTX01–03 | Home histórica, resumo por motoboy, pedidos relacionais | Originais F pp.3–6 recuperados; cotejos históricos preservados, não promovidos a certificação atual. | IMPLEMENTADO COM RESSALVA · P1 (projeções); variantes completas pendentes |
+
+Demais referências e A01–A13 mantêm status e ressalvas das linhas anteriores; não presumir que ausência de nova falha implique cobertura. 61 referências indexadas, zero homologações integrais formalizadas. A próxima auditoria deve verificar a gravação transacional de destino/unidade e retorno histórico, sem inferir vínculo por texto. HOLD RELEASE.

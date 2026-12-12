@@ -96,3 +96,7 @@ Rotina horária ativa, mas últimas execuções sem commits. Run 48920312747 no 
 
 ### IV-R3 — certificação P14, 12/12
 Run 48964833560: Chromium, Emulator e build isolado SUCCESS; search-and-regression falhou na assertiva P14 que exigia truncamento legado slice(0,72). Substituída por execução do paginador real com 0–201 registros mistos, igualdade integral, limite histórico 28 por página, orçamento de pixels e rejeição de excesso. Nenhuma mudança produtiva; novo gate necessário.
+
+### IV-R3 — Reverse Contract Audit (lote 1)
+
+HEAD 7623bc35, run 48966856913: 3/4 jobs SUCCESS, PRE-APK falha R299 P8 e R286 no limite legado da imagem. Substituída verificação de truncagem por prova de 145 linhas integralmente paginadas, máximo 72 por página e limite de bitmap. Auditoria direta de OP09/B–OP10/B originais detectou omissão: ao selecionar torre/unidade, autocomplete passava apenas cliente e query ao sheet; seleção específica era descartada. Corrigida passagem de endereço bruto confirmado por ID, preseleção explícita, revalidação e bairro; teste Chromium agora clica unidade, confirma preseleção e aplica ao formulário. Não certifica ainda persistência relacional de PlaceOrderLink no commit de criação/edição, rascunho ou recuperação. Matriz Rev. E/F atualizada com evidência, classificação e prioridades; ZIP E 58 PNGs verificado, ZIP F ainda indisponível. Sem produção, merge ou alterações cross-app. Auditoria integral continua aberta.

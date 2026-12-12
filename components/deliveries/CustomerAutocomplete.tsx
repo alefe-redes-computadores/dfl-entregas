@@ -1,7 +1,7 @@
 'use client';
 import {useDeferredValue,useEffect,useMemo,useRef,useState} from 'react';
 import {MapPin,Phone,User,ChevronRight,UserPlus,Search,Building2} from 'lucide-react';
-import type {Customer,Delivery} from '@/types';
+import type {Customer,CustomerAddress,Delivery} from '@/types';
 import {customerPhones,customerAddresses,customerPhoneMatches,customerSearchBlob} from '@/lib/customer-contact-book';
 import {normalizeCustomerAddress,normalizeCustomerName,normalizeCustomerPhone,sameCustomerIdentityAddress} from '@/lib/customer-identity';
 import {deliveryChannel,type DeliveryChannel} from '@/lib/delivery-presentation';
@@ -9,13 +9,14 @@ import {DeliveryOriginBadge} from '@/components/deliveries/DeliveryOriginBadge';
 import {temporalTouch} from '@/components/ui/TemporalSelectionSheet';
 import {RegisteredPlaces} from '@/components/customers/RegisteredPlaces';
 import {ownerPlaceRepository} from '@/lib/customer-places-client';
-import {currentPlaceBinding,placeSearchKey,unitLabel,type CustomerPlace,type PlaceDetails} from '@/lib/customer-places';
+import {currentPlaceBinding,confirmedPlaceAddress,placeSearchKey,unitLabel,type CustomerPlace,type PlaceDetails} from '@/lib/customer-places';
 import {useAppStore} from '@/store/useAppStore';
 import {isSuperadminUid} from '@/lib/access/roles';
 import {isCancelledSiteDelivery} from '@/lib/integration/site-order';
 
+export type CustomerDestinationChoice={address:CustomerAddress;placeId:string;unitId:string;bindingId:string;unitLabel:string};
 interface CustomerAutocompleteProps {
- value:string; onChange:(value:string)=>void; onSelect?:(customer:Customer,typedQuery?:string)=>void;
+ value:string; onChange:(value:string)=>void; onSelect?:(customer:Customer,typedQuery?:string,destination?:CustomerDestinationChoice)=>void;
  customers:Customer[]; deliveries?:readonly Delivery[]; addressContext?:string; strictMatch?:boolean; linkedCustomerId?:string; enablePlaces?:boolean;
 }
 const EMPTY:readonly Delivery[]=[];
@@ -92,7 +93,7 @@ export function CustomerAutocomplete({value,onChange,onSelect,customers,deliveri
    {placeStatus==='loading'&&<p role="status" className="text-xs text-zinc-400">Consultando vínculos do local…</p>}
    {placeStatus==='error'&&<p role="alert" className="text-xs text-amber-300">Não foi possível confirmar os vínculos. Selecione o local novamente.</p>}
    {placeDetails&&<><button type="button" onClick={()=>{placeRequest.current++;setPlaceDetails(null);setPlaceStatus('idle');}} className="min-h-11 text-xs font-bold text-sky-300">Voltar aos locais</button><h3 className="text-sm font-black text-zinc-100">{placeDetails.place.name}</h3>
-    {(()=>{const current=placeDetails.destinations.flatMap(link=>{const customer=customers.find(c=>c.id===link.customer_id&&!c.merged_into);if(!customer||!currentPlaceBinding(link,customer))return [];const unit=unitLabel(placeDetails.place.units.find(u=>u.id===link.unit_id));return [{link,customer,unit}];});const term=placeSearchKey(placeQuery);const specific=current.filter(row=>!term||placeSearchKey([row.unit,row.customer.name,row.link.address_snapshot].join(' ')).includes(term));const rows=specific.length?specific:current;return <>{rows.slice(0,30).map(({link,customer,unit})=><button key={link.id} type="button" disabled={Boolean(linkedCustomerId&&linkedCustomerId!==customer.id)} onClick={()=>{if(strictMatch||linkedCustomerId&&linkedCustomerId!==customer.id)return;temporalTouch();if(onSelect)onSelect(customer,value);else onChange(customer.name);closePlaces();setShowSuggestions(false);}} className="flex min-h-14 w-full flex-col justify-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900 p-3 text-left disabled:opacity-50"><span className="text-[10px] font-bold text-sky-300">{unit}</span><strong className="text-sm text-zinc-100">{customer.name}</strong><small className="text-zinc-400">{link.address_snapshot}</small></button>)}{!rows.length&&<p className="text-xs text-zinc-500">Nenhum cliente com vínculo atual confirmado neste local.</p>}{rows.length>30&&<p className="text-xs text-zinc-500">Refine a unidade para consultar outros clientes.</p>}</>;})()}
+    {(()=>{const current=placeDetails.destinations.flatMap(link=>{const customer=customers.find(c=>c.id===link.customer_id&&!c.merged_into);if(!customer||!currentPlaceBinding(link,customer))return [];const unit=unitLabel(placeDetails.place.units.find(u=>u.id===link.unit_id));return [{link,customer,unit}];});const term=placeSearchKey(placeQuery);const specific=current.filter(row=>!term||placeSearchKey([row.unit,row.customer.name,row.link.address_snapshot].join(' ')).includes(term));const rows=specific.length?specific:current;return <>{rows.slice(0,30).map(({link,customer,unit})=><button key={link.id} type="button" disabled={Boolean(linkedCustomerId&&linkedCustomerId!==customer.id)} onClick={()=>{if(strictMatch||linkedCustomerId&&linkedCustomerId!==customer.id)return;temporalTouch();const current=customers.find(c=>c.id===link.customer_id&&!c.merged_into);if(!current||!currentPlaceBinding(link,current))return;const address=confirmedPlaceAddress(current,link.address_id,link.address_snapshot);if(onSelect)onSelect(current,value,{address,placeId:link.place_id,unitId:link.unit_id,bindingId:link.id,unitLabel:unit});else onChange(current.name);closePlaces();setShowSuggestions(false);}} className="flex min-h-14 w-full flex-col justify-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900 p-3 text-left disabled:opacity-50"><span className="text-[10px] font-bold text-sky-300">{unit}</span><strong className="text-sm text-zinc-100">{customer.name}</strong><small className="text-zinc-400">{link.address_snapshot}</small></button>)}{!rows.length&&<p className="text-xs text-zinc-500">Nenhum cliente com vínculo atual confirmado neste local.</p>}{rows.length>30&&<p className="text-xs text-zinc-500">Refine a unidade para consultar outros clientes.</p>}</>;})()}
    </>}
   </section>}
   {showSuggestions&&(!placesOpen||strictMatch)&&deferredQuery === value&&value.trim().length>=2&&<div aria-label="Clientes encontrados" className="rounded-2xl border border-zinc-800 bg-zinc-950/60 p-2">

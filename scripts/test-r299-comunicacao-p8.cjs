@@ -38,7 +38,11 @@ ok(settlement.includes('image(shareFormat)')&&settlement.includes('Imagem resumi
 ok(settlement.includes('settlementImagePolicy(mode)')&&settlement.includes('exportPolicy.summaryCanvasHeight'),'política integrada à imagem');
 ok(settlement.includes('settlementVisualLines(payableAdjustments)')&&settlement.includes('const payableAdjustments=displayAdjustments.filter(item=>!includedCollectionIds.has(item.id))')&&settlement.includes('collectionLabel(item)')&&settlement.includes('settlementOperationalStopsByRoute(settlementRouteRows,data.completedStops)')&&settlement.includes('stops.flatMap'),'detalhado com ajustes e pedidos por parada');
 ok(settlement.includes('deliveryCustomerCharge(delivery)')&&settlement.includes('payment_method'),'valores individuais usam origem financeira existente');
-ok(settlement.includes('visibleImageRows=settlementImageRows.slice(0,72)')&&settlement.includes('imageExtraRows'),'limite legado de memória respeitado');
+const pagePolicy={exports:{}};new Function('module','exports',ts.transpileModule(read('lib/settlement-receipt-presentation.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(pagePolicy,pagePolicy.exports);
+const pageApi=pagePolicy.exports, longRows=Array.from({length:145},(_,i)=>({type:'detail',meta:String(i)})),pageGroups=pageApi.receiptImagePages(longRows);
+assert.deepEqual(pageGroups.flat(),longRows);
+ok(pageGroups.length>2&&pageGroups.every(page=>page.length<=72&&Math.ceil((1340+pageApi.receiptDetailHeight(page)+84)*pageApi.RECEIPT_DETAIL_SCALE)*864<=3000000),'limite legado por página e memória, todos os registros conservados');
+ok(settlement.includes('const visibleImageRows=settlementImageRows;')&&settlement.includes('receiptDetailHeight(visibleImageRows)')&&!settlement.includes('linhas omitidas na imagem'),'renderizador não descarta linhas silenciosamente');
 ok(settlement.includes('const caption=summary()')&&settlement.includes('files:savedUris')&&settlement.includes('text:caption')&&settlement.includes('writeText(caption)')&&!settlement.includes('summaryCompact')&&settlement.includes('navigator.clipboard.writeText(summary())'),'legado: texto curto e cópia integral preservados');
 ok(settlement.includes("exportPolicy.detailed?1340+settlementDetailHeight+84:exportPolicy.summaryCanvasHeight"),'canvas curto separado de detalhado');
 ok(settlement.includes('compartilhar não significa recebido no WhatsApp.'),'envio por share não confunde entrega');
