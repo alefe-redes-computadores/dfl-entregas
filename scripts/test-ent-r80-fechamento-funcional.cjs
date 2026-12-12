@@ -54,7 +54,15 @@ ok(autocomplete.includes('if(onSelect)onSelect(customer,typedQuery)')&&autocompl
 for(const path of [targets[2],targets[3]]){
  const src=read(path);
  const label=path.includes('nova')?'Nova':'Editar';
- ok(src.includes('CustomerDestinationSheet customer={pendingContactCustomer} addressRequired={fulfillmentMode===\'delivery\'}'),label+' distingue entrega e retirada');
+ const ast=ts.createSourceFile(path,src,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
+ let destinationSheet;
+ function visit(node){if(ts.isJsxOpeningElement(node)||ts.isJsxSelfClosingElement(node)){if(node.tagName.getText(ast)==='CustomerDestinationSheet')destinationSheet=node;}ts.forEachChild(node,visit);}
+ visit(ast);ok(Boolean(destinationSheet),label+' seletor de destino acessível');
+ const attributes=destinationSheet.attributes.properties;
+ const attr=name=>attributes.find(a=>ts.isJsxAttribute(a)&&a.name.getText(ast)===name)?.initializer?.expression?.getText(ast);
+ const needsAddress=new Function('fulfillmentMode','return ('+attr('addressRequired')+');');
+ ok(needsAddress('delivery')===true&&['pickup','counter','external_delivery'].every(mode=>needsAddress(mode)===false),label+' distingue entrega e retirada');
+ ok(attr('initialDestination')==='pendingPlaceDestination'&&attr('customer').includes('pendingContactCustomer.id')&&attr('customer').includes('customers.find'),label+' mantém destino explícito e cadastro revalidado');
  ok(src.includes('if(!applyCustomerSelection(pendingContactCustomer,phone,address))return;'),label+' seletor nao fecha ao rejeitar identidade iFood');
  ok(src.includes("toast.success('Cliente carregado.');\n    return true;"),label+' confirma selecao valida');
  ok(src.includes("toast.warning('Cliente diferente do pedido iFood.")&&src.includes('return false;'),label+' impede contato iFood incompatível');

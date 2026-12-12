@@ -11,7 +11,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { exactWriteStorage } from '@/lib/store/exactWriteStorage';
 import {financialEpochBuild,FINANCIAL_CACHE_KEY,newFinancialEncoding} from '@/lib/operation/financial-epoch';
 import {assertNewFinancialEncodingAuthorized} from '@/lib/operation/financial-epoch-client';
-import { collection, doc, setDoc, getDoc, getDocs, getDocsFromServer, updateDoc, deleteDoc, writeBatch, deleteField, runTransaction, query, where } from 'firebase/firestore';
+import { collection, doc, setDoc, getDoc, getDocs, getDocsFromServer, updateDoc, deleteDoc, writeBatch, deleteField, runTransaction, query, where, limit as firestoreLimit } from 'firebase/firestore';
 import { assertEntityRevision, guardedEntityUpdate, nextEntityRevision } from '@/lib/store/guardedEntityUpdate';
 import {samePurchaseCreationIntent,PurchaseAttemptConflict} from '@/lib/operation/purchase-draft-authority';
 import {assertReceiptDocumentConsistent} from '@/lib/operation/purchase-receipt';
@@ -1244,8 +1244,9 @@ export const useAppStore = create<AppState>()(
           const claimRef=recognized&&driverId&&!isSyntheticOperationalRoute(routeWithTimestamp)?doc(db,'route_sequence_claims',routeSequenceClaimKey(driverId,day)):null;
           // Existing canonical routes from this driver/day, plus locally loaded legacy rows.
           // No full history scan or new listener.
-          const remoteNames=automatic?(await getDocsFromServer(query(collection(db,'routes'),where('motoboy_id','==',driverId),where('operational_date','==',day)))).docs
-            .map(s=>({...s.data(),id:s.id}) as Route).filter(r=>!isSyntheticOperationalRoute(r)).map(r=>r.name):[];
+          const remoteRoutes=automatic?await getDocsFromServer(query(collection(db,'routes'),where('motoboy_id','==',driverId),where('operational_date','==',day),firestoreLimit(501))):null;
+          if(remoteRoutes&&remoteRoutes.size>500)throw Error('Muitas rotas neste expediente. Confira a sequência manualmente.');
+          const remoteNames=(remoteRoutes?.docs||[]).map(s=>({...s.data(),id:s.id}) as Route).filter(r=>!isSyntheticOperationalRoute(r)).map(r=>r.name);
           const knownNames=automatic?[...remoteNames,...get().routes.filter(r=>r.id!==routeWithTimestamp.id&&r.motoboy_id===driverId&&!isSyntheticOperationalRoute(r)&&routeOperationalDateKey(r)===day).map(r=>r.name)]:[];
           await runTransaction(db,async tx=>{
             const ref=doc(db,'routes',route.id);

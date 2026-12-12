@@ -42,7 +42,16 @@ for(const [name,form] of [['nova',nova],['editar',edit]]){
 }
 ok(nova.includes("fulfillmentMode==='pickup'?{logistics_provider:'customer' as const}:{}"),'pickup novo usuario retira');
 ok(nova.includes("const customerAddress=fulfillmentMode==='pickup'?'':fulfillmentMode==='delivery'?cleanStreet:streetAddress.trim();"),'nova retirada nao grava rua antiga e mantem entrega parceira');
-ok(edit.includes("const customerAddress = fulfillmentMode === 'pickup' ? '' : fulfillmentMode === 'delivery' ? canonicalizeOperationalAddress(cleanStreet,selectedAddressNeighborhood).address : streetAddress.trim();"),'editar retirada nao grava rua antiga e mantem entrega parceira');
+// Execute the actual form expression for all operational modalities, with/without a confirmed destination.
+const editAst=ts.createSourceFile('editar/page.tsx',edit,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
+let customerAddressExpression;
+function visitAddress(node){if(ts.isVariableDeclaration(node)&&node.name.getText(editAst)==='customerAddress')customerAddressExpression=node.initializer?.getText(editAst);ts.forEachChild(node,visitAddress);}
+visitAddress(editAst);
+ok(typeof customerAddressExpression==='string','expressão de endereço da edição localizada');
+const evaluateAddress=new Function('fulfillmentMode','placeSelection','cleanStreet','selectedAddressNeighborhood','streetAddress','canonicalizeOperationalAddress','return ('+customerAddressExpression+');');
+const evaluateMode=(mode,place)=>evaluateAddress(mode,place,'Rua limpa','Bairro',' Rua original ',(street,neighborhood)=>({address:street+' / '+neighborhood}));
+ok(evaluateMode('pickup',{addressSnapshot:'Outro endereço'})===''&&evaluateMode('external_delivery',{addressSnapshot:'Outro endereço'})==='Rua original','editar retirada nao grava rua antiga e mantem entrega parceira');
+ok(evaluateMode('delivery',null)==='Rua limpa / Bairro'&&evaluateMode('delivery',{addressSnapshot:'Destino exato'})==='Destino exato','entrega preserva endereço confirmado por ID ou normalização anterior');
 ok(edit.includes("maps_link: fulfillmentMode === 'pickup' ? '' : (mapsLink.trim() || resolvedMapsLink)"),'editar sem localizacao fantasma na retirada');
 const confirm=read('app/confirmar/page.tsx'),queue=read('app/confirmacoes/page.tsx'),detail=read('app/entregas/details/page.tsx');
 ok(confirm.includes("searchParams.get('deliveryId')")&&confirm.includes('completeLinkedIfoodDelivery(deliveryId)'),'pedido operacional vinculado ao portal');
