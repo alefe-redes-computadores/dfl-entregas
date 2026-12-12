@@ -1,0 +1,13 @@
+'use strict';
+const fs=require('node:fs'),assert=require('node:assert/strict'),ts=require('typescript');
+const p='lib/operation/financial-epoch.ts',m={exports:{}};new Function('module','exports',ts.transpileModule(fs.readFileSync(p,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(m,m.exports);
+const a=m.exports;const now=1000000;const valid={uid:'owner',epoch:1,used_at:null,expires_at_ms:now+1000};
+assert(a.enrollmentEligible(valid,'owner',now));for(const patch of [{uid:'other'},{epoch:2},{used_at:'used'},{expires_at_ms:now},{expires_at_ms:now+31*60000}])assert(!a.enrollmentEligible({...valid,...patch},'owner',now));
+for(const provider of ['google.com','password','anonymous','custom'])for(const epoch of [undefined,0,1,'1',2])assert.equal(a.compatibleFinancialClaims({firebase:{sign_in_provider:provider},dfl_finance_epoch:epoch}),provider==='custom'&&epoch===1);
+assert(a.newFinancialEncoding({fulfillment_mode:'external_delivery',payment_method:null}));assert(a.newFinancialEncoding({payment_state:'platform_managed'}));assert(!a.newFinancialEncoding({fulfillment_mode:'delivery',payment_method:'pix'}));
+assert(a.enrollmentCodeValid('a'.repeat(64)));assert(!a.enrollmentCodeValid('a'.repeat(63)));
+const api=fs.readFileSync('app/api/system/financial-enrollment/route.ts','utf8'),server=fs.readFileSync('lib/integration/server/admin.ts','utf8'),store=fs.readFileSync('store/useAppStore.ts','utf8');
+for(const text of ['verifyIdToken(bearer.slice(7),true)','actor.auth_time>300','createCustomToken(actor.uid','runTransaction','enrollmentEligible(current.data()','return accepted?reply'])assert(api.includes(text),text);
+assert(server.includes('required&&isSuperadminUid(actor.uid)&&!compatibleFinancialClaims(actor)'));
+assert(store.includes('items.some(newFinancialEncoding)')&&store.includes('newFinancialEncoding(delivery))await')&&store.includes('newFinancialEncoding({...deliveryToUpdate,...updatedData})'));
+console.log('FINANCIAL EPOCH1 policy: provider, epoch, enrollment expiry/replay, guarded writes and API boundary PASS');

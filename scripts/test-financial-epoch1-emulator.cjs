@@ -7,7 +7,7 @@ const project='demo-dfl-entregas-r44-owner';
 assert.equal(process.env.FIRESTORE_EMULATOR_HOST,'127.0.0.1:8094');
 assert.equal(process.env.GCLOUD_PROJECT,project);
 for(const k of ['NEXT_PUBLIC_FIREBASE_PROJECT_ID','FIREBASE_PROJECT_ID','GOOGLE_APPLICATION_CREDENTIALS'])assert.equal(process.env[k]||'','');
-const owner=fs.readFileSync('security/firestore.v111-r23-owner-only.rules','utf8').match(/request\\.auth\\.uid == '([^']+)'/)[1];
+const owner=fs.readFileSync('security/firestore.v111-r23-owner-only.rules','utf8').match(/request\.auth\.uid == '([^']+)'/)[1];
 const legacy={fulfillment_mode:'delivery',payment_method:'dinheiro',payment_state:'collect_on_delivery',is_paid:false,value:80};
 const platform={fulfillment_mode:'external_delivery',payment_method:null,payment_state:'platform_managed',is_paid:false,value:80};
 let n=0;

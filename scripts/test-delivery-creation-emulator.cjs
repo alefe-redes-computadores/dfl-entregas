@@ -47,6 +47,7 @@ function setup(db,{gate=Promise.resolve(),loseAck=false,failCache=false}={}){
   db,runTransaction:transaction,queueEntityWrite:queue,deliveryMutationLocks:new Set(),sanitizeForFirebase:sanitize,isCancelledSiteDelivery:()=>false,
   get:()=>state,set:patch=>{const value=typeof patch==='function'?patch(state):patch;state={...state,...value};if(failCache&&value.deliveries?.length)throw Error('synthetic cache quota');},
   beginOperationalWrite:()=>('receipt-'+receipts.length),finishOperationalWrite:(_uid,_token,status)=>receipts.push(status),
+  newFinancialEncoding:load('lib/operation/financial-epoch.ts').newFinancialEncoding,assertNewFinancialEncodingAuthorized:async()=>{throw Error('epoch not active in baseline')},
   recordActionLatency:()=>{},toast:{warning:()=>{}},autoOrganizeLoadedRouteAfterInsert:async()=>{},console:{error:()=>{},warn:()=>{}}
  };
  // Actual function bodies and actual queue/transaction/read guards.

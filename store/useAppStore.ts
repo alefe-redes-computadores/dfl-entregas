@@ -8,6 +8,8 @@ import { isFutureScheduledDelivery } from "@/lib/scheduled-delivery";
 import { toast } from '@/lib/operational-toast';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { exactWriteStorage } from '@/lib/store/exactWriteStorage';
+import {financialEpochBuild,FINANCIAL_CACHE_KEY,newFinancialEncoding} from '@/lib/operation/financial-epoch';
+import {assertNewFinancialEncodingAuthorized} from '@/lib/operation/financial-epoch-client';
 import { collection, doc, setDoc, getDoc, getDocs, getDocsFromServer, updateDoc, deleteDoc, writeBatch, deleteField, runTransaction, query, where } from 'firebase/firestore';
 import { assertEntityRevision, guardedEntityUpdate, nextEntityRevision } from '@/lib/store/guardedEntityUpdate';
 import {samePurchaseCreationIntent,PurchaseAttemptConflict} from '@/lib/operation/purchase-draft-authority';
@@ -2199,6 +2201,7 @@ export const useAppStore = create<AppState>()(
 
       addDelivery: async (delivery) => {
         const r227DeliveryStartedAt = Date.now();
+        if(newFinancialEncoding(delivery))await assertNewFinancialEncodingAuthorized();
         if (isCancelledSiteDelivery(delivery)) throw new Error('Pedido cancelado não pode ser importado como entrega ativa.');
         // R201: todos os aparelhos calculam o MESMO documento para um pedido de plataforma.
         // Site integrado nao passa aqui; registros da loja sem ID comercial preservam IDs atuais.
@@ -2327,6 +2330,7 @@ export const useAppStore = create<AppState>()(
       addDeliveries: async (items) => {
         if (!items.length) return;
         const r227BatchStartedAt = Date.now();
+        if(items.some(newFinancialEncoding))await assertNewFinancialEncodingAuthorized();
         if (items.some(isCancelledSiteDelivery)) throw new Error('O lote contém pedido cancelado. Revise antes de importar.');
         // R201: normalizar IDs ANTES de deduplicacao local, optimistic UI e fila de escrita.
         items = items.map((item) => {
@@ -2690,6 +2694,7 @@ export const useAppStore = create<AppState>()(
         // when editing an already external order, including old imports.
         const wasExternal=deliveryToUpdate.fulfillment_mode==='external_delivery';
         const nextExternal=(updatedData.fulfillment_mode??deliveryToUpdate.fulfillment_mode)==='external_delivery';
+        if(!newFinancialEncoding(deliveryToUpdate)&&newFinancialEncoding({...deliveryToUpdate,...updatedData}))await assertNewFinancialEncodingAuthorized();
         if(nextExternal){
           if(wasExternal){
             for(const field of ['is_paid','payment_method','payment_state','payment_splits','change_for','pix_confirmation_notify_requested'] as const){
@@ -4676,7 +4681,7 @@ export const useAppStore = create<AppState>()(
       },
     }),
     {
-      name: 'dfl-entregas-cofre-offline',
+      name: financialEpochBuild?FINANCIAL_CACHE_KEY:'dfl-entregas-cofre-offline',
       storage: createJSONStorage(() => exactWriteStorage(window.localStorage)),
       partialize: (state) => ({
         routes: state.routes,
