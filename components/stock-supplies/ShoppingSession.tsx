@@ -11,6 +11,8 @@ import { indexShoppingPriceHistory, shoppingPriceSignal } from '@/lib/stock-shop
 import { formatBRLCents, moneyToNumber, numberToBRLInput } from '@/lib/money-input';
 import { downloadShoppingListPdf } from '@/lib/shopping-list-pdf';
 import { formatStockQuantity } from '@/lib/stock-quantity';
+import { stockProductCategory,stockCategoryOrder } from '@/lib/stock-categories';
+import { temporalTouch } from '@/components/ui/TemporalSelectionSheet';
 import { buildStockCheckoutPreview } from '@/lib/stock-checkout-preview';
 import { reconcileShoppingDraft, shoppingSupplySignature, receiptShoppingInput,projectReceiptShoppingItem,shoppingPriceKnown,type ShoppingSessionDraft } from '@/lib/stock-shopping-session-state';
 
@@ -157,7 +159,8 @@ function AccountShoppingSession({supply,onFinish,busy,uid}:ShoppingSessionProps&
     (!normalizedQuery || normalized(item.name).includes(normalizedQuery)),
   );
   useEffect(() => { setVisibleLimit(35); }, [query, onlyPending, supply.id]);
-  const renderedItems = visibleItems.slice(0, visibleLimit);
+  const itemCategory=(item:StockSupplyItem)=>stockProductCategory(item.name,productById.get(item.stock_product_id||'')?.category);
+  const renderedItems = [...visibleItems].sort((a,b)=>stockCategoryOrder(itemCategory(a))-stockCategoryOrder(itemCategory(b))||itemCategory(a).localeCompare(itemCategory(b),'pt-BR')||a.name.localeCompare(b.name,'pt-BR')||a.id.localeCompare(b.id)).slice(0, visibleLimit);
   const remainingItems = Math.max(0, visibleItems.length - renderedItems.length);
   const pending = items.length - count;
   const finishSignature=JSON.stringify([uid,hydrationKey,items.map(i=>[i.id,i.total_price,draft.checked[i.id]]),supply.transport_amount,supply.other_costs]);
@@ -216,7 +219,7 @@ function AccountShoppingSession({supply,onFinish,busy,uid}:ShoppingSessionProps&
         <button type="button" aria-pressed={onlyPending} onClick={() => setOnlyPending(value => !value)} className={`min-h-11 rounded-xl border px-3 text-xs font-bold ${onlyPending ? 'border-amber-500/40 bg-amber-500/10 text-amber-300' : 'border-zinc-800 text-zinc-400'}`}>Pendentes · {pending}</button>
       </div>
       <div className="mt-4 space-y-2">
-        {renderedItems.map(item => {
+        {renderedItems.map((item,index) => {
           const marked = draft.checked[item.id] === true;
           const product = productById.get(item.stock_product_id || '');
           const unitCost = item.unit_price || 0;
@@ -225,8 +228,8 @@ function AccountShoppingSession({supply,onFinish,busy,uid}:ShoppingSessionProps&
           const projected = preview?.balanceAfter ?? 0;
           const nextCost = preview?.averageCostAfter ?? null;
           return (
-            <article key={item.id} className={`rounded-2xl border p-3 ${marked ? 'border-emerald-500/30 bg-emerald-500/[.05]' : 'border-zinc-800 bg-zinc-950/50'}`}>
-              <button type="button" disabled={locked} aria-pressed={marked} aria-label={`${marked ? 'Desmarcar' : 'Conferir'} ${item.name}`} onClick={() => setDraft(previous => ({...previous, checked: {...previous.checked, [item.id]: !previous.checked[item.id]},reviewRequired:{...previous.reviewRequired,[item.id]:false}}))} className="flex min-h-11 w-full items-center gap-3 text-left disabled:opacity-60">
+            <div key={item.id} className="space-y-1">{(index===0||itemCategory(renderedItems[index-1])!==itemCategory(item))&&<h3 className="px-1 pt-2 text-xs font-black text-emerald-300">{itemCategory(item)}</h3>}<article className={`rounded-2xl border p-3 ${marked ? 'border-emerald-500/30 bg-emerald-500/[.05]' : 'border-zinc-800 bg-zinc-950/50'}`}>
+              <button type="button" disabled={locked} aria-pressed={marked} aria-label={`${marked ? 'Desmarcar' : 'Conferir'} ${item.name}`} onClick={() => {temporalTouch();setDraft(previous => ({...previous, checked: {...previous.checked, [item.id]: !previous.checked[item.id]},reviewRequired:{...previous.reviewRequired,[item.id]:false}}));}} className="flex min-h-11 w-full items-center gap-3 text-left disabled:opacity-60">
                 <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl border ${marked ? 'border-emerald-500 bg-emerald-500 text-zinc-950' : 'border-zinc-700 text-zinc-600'}`}><Check size={16}/></span>
                 <span className="min-w-0 flex-1"><strong className={'block truncate text-sm text-zinc-100 '+(marked?'line-through decoration-zinc-500':'')}>{item.name}</strong><small className="text-zinc-500">{item.purchase_quantity && item.presentation_label ? `${item.purchase_quantity} × ${item.presentation_label}` : formatStockQuantity(item.quantity, item.unit)}</small></span>
               </button>
@@ -243,7 +246,7 @@ function AccountShoppingSession({supply,onFinish,busy,uid}:ShoppingSessionProps&
                 {nextCost !== null && <p className="mt-2 text-[10px] text-zinc-500">Custo médio projetado: <b className="text-emerald-400">{currency(nextCost)}</b></p>}
                 {nextCost === null && <p className="mt-2 text-[10px] text-amber-300">Informe o preço de todos os itens deste produto para prever o custo médio.</p>}
               </details>}
-            </article>
+            </article></div>
           );
         })}
       </div>

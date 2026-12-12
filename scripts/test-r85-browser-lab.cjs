@@ -1002,6 +1002,7 @@ try{
   await page.getByRole('button',{name:'Conferir itens no mercado',exact:true}).click();
   const marketSheet=page.getByRole('dialog',{name:'Modo mercado'});await marketSheet.waitFor();
   const marketItem=marketSheet.getByRole('button',{name:/Refrigerante Fixture Zero/});await marketItem.waitFor();const beforeMarket=await marketItem.getAttribute('aria-pressed');await marketItem.click();assert.notEqual(await marketItem.getAttribute('aria-pressed'),beforeMarket,'market checklist toggles without stock receipt');
+  await marketSheet.getByRole('button',{name:'Iniciar compra e informar preços',exact:true}).waitFor();
   await marketSheet.screenshot({path:path.join(artifacts,'gold-market-fullscreen-'+width+'.png')});
   await marketSheet.getByRole('button',{name:'Fechar modo mercado'}).click();await marketSheet.waitFor({state:'hidden'});
   assert.equal(await page.getByRole('dialog',{name:'Sair da compra'}).count(),0,'closing market keeps purchase open');
@@ -1011,6 +1012,18 @@ try{
   await page.waitForURL(u=>u.pathname==='/estoque');
   await page.goto(base+'/loja',{waitUntil:'domcontentloaded',timeout:120000});
   await page.getByRole('button',{name:/Preços e cotações/}).waitFor();
+  const inboxPage=await ctx.newPage();try{
+    await inboxPage.goto(base+'/loja/caixa-de-entrada?aba=site',{waitUntil:'domcontentloaded',timeout:120000});
+    await inboxPage.getByRole('button',{name:'Filtros do Site',exact:true}).click();
+    const siteFilters=inboxPage.getByRole('dialog',{name:'Filtrar pedidos do Site'});await siteFilters.waitFor();
+    await siteFilters.getByRole('button',{name:/Agendados ·/}).click();await siteFilters.getByRole('button',{name:'Aplicar',exact:true}).click();await siteFilters.waitFor({state:'hidden'});
+    await inboxPage.getByRole('button',{name:'Filtros do Site',exact:true}).click();await siteFilters.getByRole('button',{name:/Agendados ·/}).waitFor();assert.equal(await siteFilters.getByRole('button',{name:/Agendados ·/}).getAttribute('aria-pressed'),'true');
+    await siteFilters.getByRole('button',{name:'Limpar',exact:true}).click();await siteFilters.getByRole('button',{name:'Aplicar',exact:true}).click();
+    await inboxPage.getByRole('button',{name:'Importar',exact:true}).click();await inboxPage.getByRole('button',{name:'Filtros',exact:true}).click();
+    const manualFilters=inboxPage.getByRole('dialog',{name:'Filtrar rascunhos da Caixa de Entrada'});await manualFilters.waitFor();await manualFilters.getByRole('button',{name:/Prontos/}).click();await manualFilters.getByRole('button',{name:'Aplicar',exact:true}).click();await manualFilters.waitFor({state:'hidden'});
+    assert(await inboxPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'inbox fits viewport after filter migration');
+    await inboxPage.screenshot({path:path.join(artifacts,'gold-inbox-filters-'+width+'.png'),fullPage:true});
+  }finally{await inboxPage.close();}
   await page.getByRole('button',{name:'Abrir Busca 360',exact:true}).click();
   await page.getByRole('dialog',{name:/Busca 360/}).waitFor();
   await page.keyboard.press('Escape');

@@ -132,8 +132,8 @@ export default function Preferencias360() {
         <button type="button" role="switch" aria-checked={settings.autoCloseCompletedRoutes !== false} disabled={busy} onClick={() => void save({autoCloseCompletedRoutes: settings.autoCloseCompletedRoutes === false})}
           className="flex min-h-[60px] items-center justify-between gap-2 rounded-[14px] border border-zinc-700/70 bg-zinc-950/35 px-3 text-left disabled:opacity-60"><span className="text-[11px] font-bold text-zinc-200">Fechar rotas concluídas</span><span className={`text-[10px] font-black ${settings.autoCloseCompletedRoutes === false ? 'text-zinc-500' : 'text-emerald-300'}`}>{settings.autoCloseCompletedRoutes === false ? 'Manual' : 'Auto'}</span></button>
       </div>
-      {settings.routeReminderEnabled !== false && <div className="space-y-3 border-t border-zinc-800 pt-3">
-        <p className="text-xs font-bold text-zinc-200">Personalizar lembretes</p>
+      {settings.routeReminderEnabled !== false && <details open={q?true:undefined} className="space-y-3 rounded-xl border border-zinc-800 p-3">
+        <summary className="min-h-10 cursor-pointer text-xs font-bold text-zinc-200">Personalizar lembretes</summary>
         <p className="text-[11px] text-zinc-400">Antecedência ao fechamento</p>
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Lembrete antes do fechamento">
           {([5,10,15,30,60] as const).map(v=><Choice key={v} tint="sky" selected={routeLead===v} disabled={busy} onClick={()=>void save({routeReminderLeadMinutes:v})}>{v} min</Choice>)}
@@ -143,7 +143,7 @@ export default function Preferencias360() {
           {([15,30,60,90,120] as const).map(v=><Choice key={v} tint="sky" selected={routeDuration===v} disabled={busy} onClick={()=>void save({routeDurationReminderMinutes:v})}>{v} min</Choice>)}
         </div>
         <p className="text-[10px] leading-relaxed text-zinc-400">Usa os avisos nativos existentes e respeita a permissão e os horários de silêncio. Não envia WhatsApp.</p>
-      </div>}
+      </details>}
     </section>}
 
     {show('site agendados preparo preparação antecedência caixa', 'site') && <section aria-label="Preparação agendada do Site" className="space-y-3 rounded-[21px] border border-sky-500/20 bg-sky-500/[.045] p-3.5">

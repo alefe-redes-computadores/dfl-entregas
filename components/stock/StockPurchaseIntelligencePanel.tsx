@@ -111,7 +111,7 @@ export function StockPurchaseIntelligencePanel({ rows, checked, invalid }: Props
             <h2 className="text-[13px] font-black text-zinc-100">Inteligência de compras</h2>
             <p className="mt-1 text-[10px] leading-relaxed text-zinc-400">Orçamento calculado com preços de compras recebidas nos últimos 180 dias.</p>
           </div>
-          <span className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2 py-1 text-[9px] font-black text-amber-300">R97</span>
+
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2">
           <div className="rounded-2xl border border-zinc-800 bg-zinc-950/50 px-3 py-3">

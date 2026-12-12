@@ -119,7 +119,7 @@ export function MessageTraceCard() {
       </div>
       {recentSiteDeliveries.length > 0 && <div className="mt-3">
         <p className="mb-2 text-[10px] font-semibold text-zinc-400">Pedidos recentes do Site já carregados no aplicativo</p>
-        <div className="flex gap-2 overflow-x-auto pb-1">{recentSiteDeliveries.map(item => <button key={item.id} type="button" onClick={() => { setId(item.id); setResult(null); setError(''); }} className="shrink-0 rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-[10px] font-bold text-zinc-200 active:border-violet-500">#{String(item.external_order_id).slice(-8).toUpperCase()}</button>)}</div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{recentSiteDeliveries.map(item => <button key={item.id} type="button" onClick={() => { setId(item.id); setResult(null); setError(''); }} className="min-h-11 min-w-0 break-all rounded-xl border border-zinc-700 bg-zinc-950 px-2 py-2 text-[10px] font-bold text-zinc-200 active:border-violet-500">#{String(item.external_order_id).slice(-8).toUpperCase()}</button>)}</div>
       </div>}
       <p className="mt-2 text-[10px] text-zinc-500">Consulta manual e limitada, sem polling. Se você só tem o código curto de um pedido antigo, localize o ID inteiro primeiro.</p>
       {error && <p role="alert" className="mt-3 rounded-xl border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs text-red-300">{error}</p>}

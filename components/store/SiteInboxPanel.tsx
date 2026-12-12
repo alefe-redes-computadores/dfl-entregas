@@ -16,7 +16,9 @@ import { siteHistoryRows, siteHistoryLabel, siteHistoryDetail, siteHistoryKind, 
 import { siteManualReviewCandidates, siteManualArchiveReason } from '@/lib/operation/site-manual-review-r280';
 import { siteOrderDisplayReference } from '@/lib/operation/site-order-presentation';
 import { siteReviewHints, sitePreparationReminder } from '@/lib/operation/site-review-hints';
-import {FilterSheet} from '@/components/ui/FilterSheet';
+import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
+import {useFilterDraft} from '@/hooks/useFilterDraft';
+import {withCurrentOperationalReturnTo} from '@/lib/native/navigation';
 import {DeliveryOriginBadge} from '@/components/deliveries/DeliveryOriginBadge';
 import {isRouteDepartureReady} from '@/lib/operation/route-departure-readiness';
 import { SiteFutureRoutePlanner } from '@/components/store/SiteFutureRoutePlanner';
@@ -71,6 +73,7 @@ export function SiteInboxPanel({focusedId,openHistoryOnLoad=false}:{focusedId?:s
   },[]);
   const projection = useMemo(()=>siteInboxProjection(deliveries,clock),[deliveries,clock]);
   const [filter,setFilter]=useState<'all'|'pronto'|'confirmar'|'aguardar_agenda'|'revisar'>('all');
+  const activeFilterDraft=useFilterDraft({filter});
   const [search,setSearch]=useState('');
   const deferredSearch = useDeferredValue(search);
   const [historyOpen,setHistoryOpen]=useState(openHistoryOnLoad);
@@ -82,6 +85,7 @@ export function SiteInboxPanel({focusedId,openHistoryOnLoad=false}:{focusedId?:s
   const [historySearch,setHistorySearch]=useState('');
   const deferredHistorySearch = useDeferredValue(historySearch);
   const [historyStatus,setHistoryStatus]=useState<'todos'|'cancelado'|'retirado_operacao'|'entregue'|'tentativa'>('todos');
+  const historyFilterDraft=useFilterDraft({historyStatus});
   const [historyLimit,setHistoryLimit]=useState(10);
   const history=useMemo(()=>siteHistoryRows(deliveries, 200),[deliveries]);
   const historyCounts=useMemo(()=>({
@@ -271,9 +275,11 @@ export function SiteInboxPanel({focusedId,openHistoryOnLoad=false}:{focusedId?:s
       <span aria-label={`${projection.total} pedidos aguardando organização`} className="shrink-0 rounded-xl bg-zinc-950/60 px-3 py-1.5 text-lg font-black tabular-nums text-zinc-100">{projection.total}</span>
     </div>
     <SiteFutureRoutePlanner now={clock}/>
-    <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar" role="group" aria-label="Filtrar pedidos do Site">
-      {([['all','Todos',projection.total],['pronto','Prontos',projection.ready],['confirmar','Comercial',projection.commercial],['aguardar_agenda','Agendados',projection.scheduled],['revisar','Revisar',projection.review]] as const).map(([key,label,count])=><button key={key} type="button" aria-pressed={filter===key} onClick={()=>setFilter(key)} className={`min-h-10 shrink-0 rounded-xl border px-3 text-[11px] font-bold ${filter===key?'border-emerald-500/40 bg-emerald-500/10 text-emerald-200':'border-zinc-800 bg-zinc-900/50 text-zinc-400'}`}>{label} · {count}</button>)}
+    <div className="flex items-center justify-between gap-2"><span className="min-w-0 text-xs text-zinc-400">{filter==='all'?'Todos os pedidos':captions[filter]}</span><FilterTrigger label="Filtros do Site" count={Number(filter!=='all')} onClick={activeFilterDraft.begin}/></div>
+    {activeFilterDraft.open&&<FilterSheet title="Filtrar pedidos do Site" onClose={activeFilterDraft.cancel}>    <div className="grid grid-cols-2 gap-2" role="group" aria-label="Filtrar pedidos do Site">
+      {([['all','Todos',projection.total],['pronto','Prontos',projection.ready],['confirmar','Comercial',projection.commercial],['aguardar_agenda','Agendados',projection.scheduled],['revisar','Revisar',projection.review]] as const).map(([key,label,count])=><button key={key} type="button" aria-pressed={activeFilterDraft.value.filter===key} onClick={()=>activeFilterDraft.patch({filter:key})} className={`min-h-11 min-w-0 rounded-xl border px-3 text-[11px] font-bold ${activeFilterDraft.value.filter===key?'border-emerald-500/40 bg-emerald-500/10 text-emerald-200':'border-zinc-800 bg-zinc-900/50 text-zinc-400'}`}>{label} · {count}</button>)}
     </div>
+<div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>activeFilterDraft.patch({filter:'all'})} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">Limpar</button><button type="button" onClick={()=>activeFilterDraft.apply(next=>setFilter(next.filter))} className="min-h-11 rounded-xl bg-emerald-500 text-xs font-black text-zinc-950">Aplicar</button></div></FilterSheet>}
     <section aria-label="Busca dos pedidos do Site" className="space-y-1.5 rounded-2xl border border-zinc-800/80 bg-zinc-900/35 p-2.5">
       <div className="flex gap-2">
         <input type="search" aria-label="Buscar pedido do Site por nome, telefone, endereco ou numero" value={search}
@@ -293,9 +299,11 @@ export function SiteInboxPanel({focusedId,openHistoryOnLoad=false}:{focusedId?:s
       {historyOpen&&<div className="mt-2 space-y-2 border-t border-zinc-800 pt-3">
         <p className="px-1 text-[10px] leading-relaxed text-zinc-500">Registros disponíveis no Entregas. O histórico comercial completo continua no Admin do Site.</p>
         <input type="search" value={historySearch} onChange={event=>{setHistorySearch(event.target.value);setHistoryLimit(10);}} placeholder="Buscar número, cliente ou motivo" aria-label="Buscar histórico do Site" className="min-h-11 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 text-xs text-zinc-100" />
-        <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar" role="group" aria-label="Filtrar histórico do Site">
-          {([['todos','Todos'],['cancelado','Cancelados'],['retirado_operacao','Arquivados'],['entregue','Entregues'],['tentativa','Tentativas']] as const).map(([key,label])=><button type="button" key={key} aria-pressed={historyStatus===key} onClick={()=>{setHistoryStatus(key);setHistoryLimit(10);}} className={`min-h-10 shrink-0 rounded-xl border px-3 text-[10px] font-bold ${historyStatus===key?'border-emerald-500/40 bg-emerald-500/10 text-emerald-200':'border-zinc-800 text-zinc-400'}`}>{label} · {key==='todos'?history.length:historyCounts[key]}</button>)}
+        <div className="flex items-center justify-between gap-2"><span className="text-xs text-zinc-400">{historyStatus==='todos'?'Todos os registros':historyStatus==='cancelado'?'Cancelados':historyStatus==='retirado_operacao'?'Arquivados':historyStatus==='entregue'?'Entregues':'Tentativas'}</span><FilterTrigger label="Filtros do histórico" count={Number(historyStatus!=='todos')} onClick={historyFilterDraft.begin}/></div>
+        {historyFilterDraft.open&&<FilterSheet title="Filtrar histórico do Site" onClose={historyFilterDraft.cancel}>        <div className="grid grid-cols-2 gap-2" role="group" aria-label="Filtrar histórico do Site">
+          {([['todos','Todos'],['cancelado','Cancelados'],['retirado_operacao','Arquivados'],['entregue','Entregues'],['tentativa','Tentativas']] as const).map(([key,label])=><button type="button" key={key} aria-pressed={historyFilterDraft.value.historyStatus===key} onClick={()=>historyFilterDraft.patch({historyStatus:key})} className={`min-h-11 min-w-0 rounded-xl border px-3 text-[10px] font-bold ${historyFilterDraft.value.historyStatus===key?'border-emerald-500/40 bg-emerald-500/10 text-emerald-200':'border-zinc-800 text-zinc-400'}`}>{label} · {key==='todos'?history.length:historyCounts[key]}</button>)}
         </div>
+<div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>historyFilterDraft.patch({historyStatus:'todos'})} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">Limpar</button><button type="button" onClick={()=>historyFilterDraft.apply(next=>{setHistoryStatus(next.historyStatus);setHistoryLimit(10);})} className="min-h-11 rounded-xl bg-emerald-500 text-xs font-black text-zinc-950">Aplicar</button></div></FilterSheet>}
         <p role="status" className="px-1 text-[10px] text-zinc-500">{filteredHistory.length} registro{filteredHistory.length===1?'':'s'} nesta seleção</p>
         {filteredHistory.slice(0,historyLimit).map(item=><article key={item.id} className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950/50 p-3">
           <div className="flex min-w-0 items-start justify-between gap-3">
@@ -305,7 +313,7 @@ export function SiteInboxPanel({focusedId,openHistoryOnLoad=false}:{focusedId?:s
           <p className="mt-2 text-[11px] font-semibold text-zinc-300">{siteHistoryLabel(item)}</p>
           <details className="mt-2 rounded-lg border border-zinc-800 bg-zinc-900/40 px-2.5 py-2 text-[10px] text-zinc-400"><summary className="cursor-pointer font-semibold text-zinc-300">Ver ocorrência e motivo</summary><p className="mt-2 break-words leading-relaxed">{siteHistoryDetail(item)}</p></details>
           <details className="mt-2 text-[10px] text-zinc-400"><summary className="w-fit cursor-pointer font-semibold text-sky-300">Mostrar ID completo</summary><code className="mt-1 block break-all select-text font-mono text-zinc-300">{item.external_order_id||item.order_id||item.id}</code></details>
-          <button type="button" onClick={()=>router.push(`/entregas/details?id=${encodeURIComponent(item.id)}`)} className="mt-2 flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-zinc-700/70 bg-zinc-900/50 text-[11px] font-bold text-zinc-200"><ArrowUpRight size={14}/> Ver detalhes do pedido</button>
+          <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(item.id)}`,true))} className="mt-2 flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-zinc-700/70 bg-zinc-900/50 text-[11px] font-bold text-zinc-200"><ArrowUpRight size={14}/> Ver detalhes do pedido</button>
         </article>)}
         {filteredHistory.length>historyLimit&&<button type="button" className="min-h-11 w-full rounded-xl border border-zinc-700 text-xs font-bold text-zinc-300" onClick={()=>setHistoryLimit(v=>v+10)}>Ver mais registros</button>}
         {!filteredHistory.length&&<p className="p-3 text-[11px] text-zinc-500">Nenhum registro corresponde aos filtros.</p>}

@@ -12,6 +12,8 @@ import { classifyInboxDrafts, inboxViewDrafts, type InboxView } from '@/lib/oper
 import { searchInboxDrafts, inboxAttentionCounts } from '@/lib/operation/inbox-command-search';
 import { ContextualAssistantCard } from '@/components/assistant/ContextualAssistantCard';
 import { inboxContextSignals } from '@/lib/operation/contextual-signals';
+import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
+import {useFilterDraft} from '@/hooks/useFilterDraft';
 import {
   ArrowLeft,
   ClipboardPaste,
@@ -76,6 +78,7 @@ export default function DeliveryInboxPage() {
   const [processing, setProcessing] = useState(false);
   const importLock = useRef(false);
   const [view, setView] = useState<InboxView>('todos');
+  const filterDraft=useFilterDraft({view});
   const [inboxSearch,setInboxSearch] = useState(() => params.get('q')?.slice(0,110) || '');
   const [visibleLimit, setVisibleLimit] = useState(OPERATION_FIRST_BATCH);
   useEffect(() => setVisibleLimit(OPERATION_FIRST_BATCH), [view, today]);
@@ -446,20 +449,22 @@ export default function DeliveryInboxPage() {
           </p>
         )}
 
-        <nav aria-label="Filtrar rascunhos da Caixa de Entrada" className="grid grid-cols-3 gap-2">
+        <div className="flex items-center justify-between gap-2"><span className="text-xs text-zinc-400">{view==='todos'?'Todos os rascunhos':view==='revisar'?'A revisar':'Prontos'}</span><FilterTrigger count={Number(view!=='todos')} onClick={filterDraft.begin}/></div>
+        {filterDraft.open&&<FilterSheet title="Filtrar rascunhos da Caixa de Entrada" onClose={filterDraft.cancel}>        <nav aria-label="Filtrar rascunhos da Caixa de Entrada" className="grid grid-cols-3 gap-2">
           {([
             ['todos', 'Todos', active.length],
             ['revisar', 'Revisar', review.length],
             ['prontos', 'Prontos', ready.length],
           ] as const).map(([key, label, count]) => (
-            <button key={key} type="button" aria-pressed={view === key}
-              onClick={() => setView(key)}
-              className={`min-h-11 rounded-xl border px-1.5 text-[11px] font-black tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400 ${view === key ? 'border-violet-500/40 bg-violet-500/10 text-violet-200' : 'border-zinc-800 bg-zinc-900/40 text-zinc-400'}`}>
+            <button key={key} type="button" aria-pressed={filterDraft.value.view === key}
+              onClick={() => filterDraft.patch({view:key})}
+              className={`min-h-11 rounded-xl border px-1.5 text-[11px] font-black tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400 ${filterDraft.value.view === key ? 'border-violet-500/40 bg-violet-500/10 text-violet-200' : 'border-zinc-800 bg-zinc-900/40 text-zinc-400'}`}>
               {label} <span className="opacity-70">{count}</span>
             </button>
           ))}
         </nav>
 
+<div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>filterDraft.patch({view:'todos'})} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">Limpar</button><button type="button" onClick={()=>filterDraft.apply(next=>setView(next.view))} className="min-h-11 rounded-xl bg-violet-500 text-xs font-black text-white">Aplicar</button></div></FilterSheet>}
         {filteredDrafts.length === 0 ? (
           <section className="rounded-[20px] border border-dashed border-zinc-700/70 bg-zinc-900/25 px-4 py-7 text-center">
             <Inbox

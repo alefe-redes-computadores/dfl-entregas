@@ -53,6 +53,7 @@ import {
 import { humanPurchasePlan } from '@/lib/stock-commercial-display-v2';
 import { buildStockMarketRows, readStockMarketChecks, serializeStockMarketChecks, STOCK_MARKET_CHECKLIST_KEY as MARKET_CHECKLIST_BASE, stockMarketChecked, stockMarketText } from '@/lib/stock-market-list';
 import { exportStockMarketPdf } from '@/lib/stock-market-pdf';
+import { reconcileShoppingDraft,shoppingItemSignature } from '@/lib/stock-shopping-session-state';
 import { StockPurchaseIntelligencePanel } from '@/components/stock/StockPurchaseIntelligencePanel';
 import { StockPurchaseCoveragePanel } from '@/components/stock/StockPurchaseCoveragePanel';
 import { ContextualAssistantCard } from '@/components/assistant/ContextualAssistantCard';
@@ -525,7 +526,7 @@ function AccountShoppingList({uid}:{uid:string}) {
     };
   }, [selected, quantities, presentationIds, busy]);
 
-  const create = async () => {
+  const create = async (startShopping=false) => {
     if (busy || purchaseSubmitLock.current || recovered || purchaseCommitted.current) return;
     if(useAppStore.getState().user?.uid!==uid)return;
     if (invalidSelected.length) {
@@ -550,7 +551,8 @@ function AccountShoppingList({uid}:{uid:string}) {
       const supply: StockSupply = {
         id: attempt.id,
         occurred_at: now,
-        status: 'solicitado',
+        status: startShopping?'em_compra':'solicitado',
+        ...(startShopping?{shopping_started_at:now}:{}),
         items: chosen.map((product) => {
           const typed = parseStockQuantityInput(
             quantities[product.id],
@@ -588,6 +590,16 @@ function AccountShoppingList({uid}:{uid:string}) {
         updated_at: now,
       };
 
+      // Transfer the existing cart only to its reserved purchase ID. Never overwrite an established shopping draft.
+      if(startShopping){
+        const key=purchaseDraftAccountKey(`dfl-shopping-session:${supply.id}`,uid);
+        if(localStorage.getItem(key)===null){
+          const rows=new Map(marketPreview.rows.map(row=>[row.id,row]));
+          const matching=supply.items.filter(item=>{const row=rows.get(item.id);return row&&shoppingItemSignature(row.supplyItem)===shoppingItemSignature(item)&&stockMarketChecked(row,marketChecked);});
+          const initialDraft=reconcileShoppingDraft(supply.items,{checked:Object.fromEntries(matching.map(item=>[item.id,true])),signatures:Object.fromEntries(matching.map(item=>[item.id,shoppingItemSignature(item)]))},{});
+          localStorage.setItem(key,JSON.stringify(initialDraft));
+        }
+      }
       await addStockSupply(supply);
 
       // Sucesso remoto NAO pode virar falso erro por quota/localStorage.
@@ -597,10 +609,10 @@ function AccountShoppingList({uid}:{uid:string}) {
 
       purchaseCommitted.current = true;
       if(useAppStore.getState().user?.uid!==uid)return;
-      toast.success('Compra montada.');
+      toast.success(startShopping?'Compra iniciada. Informe os preços e confira os itens.':'Compra montada.');
 
       router.replace(
-        `/abastecimentos/detalhes?id=${supply.id}`,
+        `/abastecimentos/detalhes?id=${encodeURIComponent(supply.id)}&returnTo=%2Fabastecimentos`,
       );
     } catch(error) {
       if(error instanceof PurchaseAttemptConflict)setConflictId(error.supplyId);
@@ -642,7 +654,7 @@ function AccountShoppingList({uid}:{uid:string}) {
         <button type="button" onClick={()=>document.getElementById('dfl-purchase-market')?.scrollIntoView({behavior:'smooth',block:'start'})} className="min-h-11 rounded-lg bg-zinc-950/65 text-[11px] font-bold text-emerald-300">Lista de mercado</button>
         <button type="button" onClick={()=>document.getElementById('dfl-purchase-final')?.scrollIntoView({behavior:'smooth',block:'start'})} className="min-h-11 rounded-lg bg-zinc-950/65 text-[11px] font-bold text-sky-300">Finalizar</button>
       </nav>
-      <div className="mb-3 px-3">
+      <div className="mb-3 min-w-0">
         <ContextualAssistantCard scope="compras" signals={purchaseContextSignals({invalid:invalidSelected.length,selected:selectedProducts.length,suggested:suggested.length,checklistRemaining:Math.max(0,marketPreview.rows.length-marketPurchased)})}
           onAction={target=>{if(target==='selecionados'){setShowOnlySelected(true);setShowAll(true);setQuery('');}else if(target==='checklist'){setMarketExpanded(true);}else if(target==='sugestoes'){setShowAll(false);setShowOnlySelected(false);setQuery('');}}} />
       </div>
@@ -1012,7 +1024,7 @@ function AccountShoppingList({uid}:{uid:string}) {
             </div>;
           })}
           {marketPreview.rows.length > marketVisibleLimit && <button type="button" onClick={() => setMarketVisibleLimit(value => value + 20)} className="min-h-11 w-full rounded-xl border border-zinc-700 text-xs font-bold text-zinc-300">Ver mais {Math.min(20, marketPreview.rows.length - marketVisibleLimit)} itens da lista</button>}
-        </div><footer className="shrink-0 space-y-2 border-t border-zinc-800 p-3"><p className="text-[11px] text-zinc-400">Marcar no carrinho não dá entrada no estoque. Registre valores e confirme o recebimento na compra.</p><button type="button" disabled={busy||!canExportMarket} onClick={()=>void create()} className="min-h-12 w-full rounded-xl bg-emerald-500 px-3 text-sm font-black text-zinc-950 disabled:opacity-40">{busy?'Montando…':'Registrar compra para conferência'}</button></footer></section>,document.body)}
+        </div><footer className="shrink-0 space-y-2 border-t border-zinc-800 p-3"><p className="text-[11px] text-zinc-400">Os itens e quantidades seguem para a compra. Informe os preços reais e confirme o recebimento antes de integrar o estoque.</p><button type="button" disabled={busy||!canExportMarket} onClick={()=>void create(true)} className="min-h-12 w-full rounded-xl bg-emerald-500 px-3 text-sm font-black text-zinc-950 disabled:opacity-40">{busy?'Montando…':'Iniciar compra e informar preços'}</button></footer></section>,document.body)}
         {!marketPreview.rows.length && <p className="mt-3 text-xs text-zinc-500">Escolha produtos na revisão para montar a lista do mercado. Não é necessário salvar uma compra antes de exportar.</p>}
       </section>
 
@@ -1026,9 +1038,9 @@ function AccountShoppingList({uid}:{uid:string}) {
       <a href="#dfl-purchase-review" className="mb-2 mt-5 flex min-h-10 items-center justify-center rounded-xl border border-zinc-800 text-[11px] font-bold text-zinc-400">Voltar à busca e revisão</a>
       <button
         type="button"
-        onClick={create}
+        onClick={()=>void create()}
         disabled={busy || !selectedProducts.length}
-        className="sticky bottom-[calc(var(--dfl-safe-bottom)+12px)] z-20 mt-5 flex h-14 w-full items-center justify-center gap-2 rounded-2xl border border-amber-300/40 bg-amber-500 font-black text-zinc-950 shadow-[0_8px_35px_rgba(0,0,0,.45)] disabled:opacity-40"
+        className="sticky bottom-[calc(var(--dfl-safe-bottom)+12px)] z-20 mt-5 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl border border-amber-300/40 bg-amber-500 font-black text-zinc-950 shadow-[0_8px_35px_rgba(0,0,0,.45)] disabled:opacity-40"
       >
         <Save size={18} />
         {busy
