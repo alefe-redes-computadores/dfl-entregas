@@ -89,6 +89,8 @@ type PersistedFormDraft = {
   transport: string;
   freightKind?: FreightKind;
   freightMotoboyId?: string;
+  collectionPaymentState?: 'unknown'|'paid'|'pay_on_pickup';
+  collectionPaymentAmount?: string;
   otherCosts: string;
   payment: PaymentMethod | '';
   observation: string;
@@ -159,6 +161,8 @@ function AccountStockSupplyForm({
   const [freightKind,setFreightKind]=useState<FreightKind>(initial?.freight_kind||defaultFreightKind||'legacy');
   const [freightMotoboyId,setFreightMotoboyId]=useState(initial?.freight_motoboy_id||freightDrivers.find(d=>d.id===defaultFreightMotoboyId)?.id||'');
   const freightPosted=Boolean(initial?.freight_posted_at);
+  const [collectionPaymentState,setCollectionPaymentState]=useState<'unknown'|'paid'|'pay_on_pickup'>(initial?.collection_payment_state||'unknown');
+  const [collectionPaymentAmount,setCollectionPaymentAmount]=useState(numberToBRLInput(initial?.collection_payment_amount));
 
   const products = useMemo(
     () =>
@@ -292,13 +296,15 @@ function AccountStockSupplyForm({
     transport,
     freightKind,
     freightMotoboyId,
+    collectionPaymentState,
+    collectionPaymentAmount,
     otherCosts,
     payment,
     observation,
     items,
     receiptDocument,
     receiptReason,
-  }), [baseRevision, occurredAt, status, supplierId, supplierText, purchaserName, purchaserId, transport, freightKind, freightMotoboyId, otherCosts, payment, observation, items,receiptDocument,receiptReason]);
+  }), [baseRevision, occurredAt, status, supplierId, supplierText, purchaserName, purchaserId, transport, freightKind, freightMotoboyId, collectionPaymentState, collectionPaymentAmount, otherCosts, payment, observation, items,receiptDocument,receiptReason]);
 
   const currentFormDraftRef = useRef(formDraft);
   currentFormDraftRef.current = formDraft;
@@ -340,6 +346,8 @@ function AccountStockSupplyForm({
     setTransport(value.transport);
     setFreightKind(value.freightKind||initial?.freight_kind||'legacy');
     setFreightMotoboyId(value.freightMotoboyId||initial?.freight_motoboy_id||'');
+    setCollectionPaymentState(value.collectionPaymentState??initial?.collection_payment_state??'unknown');
+    setCollectionPaymentAmount(value.collectionPaymentAmount??numberToBRLInput(initial?.collection_payment_amount));
     setOtherCosts(value.otherCosts);
     setPayment(value.payment);
     setObservation(value.observation);
@@ -759,6 +767,7 @@ function AccountStockSupplyForm({
     }
 
     if(!freightPosted&&freightKind!=='legacy'&&(!supplierId||!(freight>0||freightQuota&&freight===0)||(freightKind==='motoboy'&&!freightDrivers.some(m=>m.id===freightMotoboyId)))){toast.error('Selecione fornecedor, valor do frete e motoboy ativo quando aplicável.');scrollToError('purchase-freight');return;}
+    if(!initial&&freightKind==='motoboy'&&collectionPaymentState==='pay_on_pickup'&&!(moneyToNumber(collectionPaymentAmount)>0)){toast.error('Informe o valor a pagar no fornecedor.');scrollToError('purchase-freight');return;}
     const firstInvalidItem = items.find(
       (item) => itemErrors[item.id],
     );
@@ -793,6 +802,7 @@ function AccountStockSupplyForm({
       transport_amount: freight || 0,
       freight_kind: freightKind,
       freight_motoboy_id: freightKind==='motoboy'?freightMotoboyId:'',
+      ...(!initial&&freightKind==='motoboy'?{collection_payment_state:collectionPaymentState,collection_payment_amount:collectionPaymentState==='pay_on_pickup'?moneyToNumber(collectionPaymentAmount):0}:{}),
       other_costs: extras || undefined,
       total_amount: total,
       supplier_id: supplierId || undefined,
@@ -1344,6 +1354,7 @@ function AccountStockSupplyForm({
           </div>
           {freightKind==='motoboy'&&<PremiumChoicePicker label="Motoboy da Rota 0" value={freightMotoboyId} onChange={setFreightMotoboyId} options={[{value:'',label:'Selecionar motoboy'},...freightDrivers.map(m=>({value:m.id,label:m.name})),...(freightPosted&&!freightDrivers.some(m=>m.id===freightMotoboyId)?[{value:freightMotoboyId,label:initial?.freight_motoboy_name||'Motoboy registrado'}]:[])]}/>}
           <MoneyField label={freightQuota?"Valor nominal da coleta (opcional)":"Valor do frete"} value={transport} set={setTransport}/>
+          {!initial&&freightKind==='motoboy'&&<div className="space-y-2 border-t border-zinc-800 pt-3"><p className="text-xs font-bold text-zinc-200">Pagamento no fornecedor</p><PremiumChoicePicker label="Situação do pagamento" value={collectionPaymentState} onChange={value=>{setCollectionPaymentState(value as typeof collectionPaymentState);setDirty(true);}} options={[{value:'unknown',label:'A conferir com a loja'},{value:'paid',label:'Já pago · apenas retirar'},{value:'pay_on_pickup',label:'Pagar no local'}]}/>{collectionPaymentState==='pay_on_pickup'&&<MoneyField label="Valor a pagar no fornecedor" value={collectionPaymentAmount} set={setCollectionPaymentAmount}/>}<p className="text-[11px] text-zinc-400">Esse dado orienta a mensagem da coleta. Não registra uma quitação financeira.</p></div>}
         </fieldset>
         <p className="text-[11px] leading-relaxed text-zinc-400">{freightKind==='motoboy'?(freightQuota?'A coleta confirmada conta como um serviço na franquia do motoboy fixo. Pode registrar R$ 0,00 quando não há taxa separada. O valor nominal registrado não gera taxa adicional; excedentes seguem a regra cadastrada.':'A compra cria uma Rota 0 de coleta. Após confirmar recebimento, a taxa entra no acerto do motoboy; não conta como venda ou entrega a cliente.'):freightKind==='uber'?'Após confirmar recebimento, o Uber será lançado em Despesas com vínculo único à compra, sem dupla contagem no total contábil.':'Frete sem vínculo externo permanece no custo da compra.'}</p>
       </section>

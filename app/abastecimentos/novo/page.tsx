@@ -51,7 +51,7 @@ function AccountNewStockSupplyPage({uid}:{uid:string}) {
       // Navegação e limpeza somente após confirmação do documento remoto.
       const operation = addStockSupply(supply);
 
-      toast.loading('Salvando compra. Sincronizando...', {
+      toast.loading(collection?'Salvando coleta…':'Salvando compra. Sincronizando...', {
         id: 'purchase-save',
       });
 
@@ -65,7 +65,7 @@ function AccountNewStockSupplyPage({uid}:{uid:string}) {
         collection?withOperationalReturnTo(`/abastecimentos/detalhes?id=${supply.id}&collection=1`,returnTo):withOperationalReturnTo(`/abastecimentos/detalhes?id=${supply.id}`,returnTo),
       );
 
-      toast.success('Compra sincronizada.', {
+      toast.success(collection?'Coleta sincronizada.':'Compra sincronizada.', {
         id: 'purchase-save',
       });
     } catch (error) {
