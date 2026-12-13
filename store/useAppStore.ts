@@ -3040,7 +3040,8 @@ export const useAppStore = create<AppState>()(
                 if(remoteDelivery&&remoteDelivery.id===id&&(remoteDelivery.updated_at!==deliveryToUpdate.updated_at||remoteDelivery.route_id!==deliveryToUpdate.route_id||Boolean(remoteDelivery.completed)!==Boolean(deliveryToUpdate.completed)||isCancelledSiteDelivery(remoteDelivery)))conflictSnapshot.delivery=remoteDelivery;
                 throw error;
               }
-              if(siteCashProof&&(!remoteDelivery||JSON.stringify(buildSiteCashPixProof(remoteDelivery,now))!==JSON.stringify(siteCashProof)))throw Error('A prova do pedido em dinheiro mudou. Sincronize antes de confirmar.');
+              const persistedCashProof=dataWithTimestamp.site_cash_pix_conversion_v1;
+              if(persistedCashProof&&(!remoteDelivery||JSON.stringify(buildSiteCashPixProof(remoteDelivery,persistedCashProof.confirmed_at))!==JSON.stringify(persistedCashProof)))throw Error('A prova do pedido em dinheiro mudou. Sincronize antes de confirmar.');
               if(dataWithTimestamp.drinks_catalog_links!==undefined&&remoteDelivery)await assertBeverageCatalogLinks([{raw:nextDelivery.drinks||'',links:dataWithTimestamp.drinks_catalog_links,previous:remoteDelivery.drinks_catalog_links}],async id=>{
                 const snap=await transaction.get(doc(db,'stock_products',id));return snap.exists()?{...snap.data(),id:snap.id} as StockProduct:undefined;
               });
