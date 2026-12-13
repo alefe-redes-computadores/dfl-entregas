@@ -104,3 +104,7 @@ for(const patch of [{checked:{p:'sig'}},{checked:[]},{version:2},{updatedAt:'inv
 assert(a.legacyCutoverSummary(inv).includes('1 tentativas de pedidos'));
 assert(new a.LegacyCutoverPendingError(a.legacyCutoverSummary(inv)).message.includes('Pendências:'));
 console.log('FINANCIAL EPOCH1 passive stock snapshots and precise pending-work diagnostics PASS');
+
+assert(api.includes('if(!compatibleFinancialClaims(actor))')&&api.includes("tx.create(root.doc('enroll-'+hash)")&&api.includes("last_issued_at_ms")&&api.includes("now+5*60000"),'issuer remains compatible-owner-only and rate-limited');
+const more=fs.readFileSync('app/mais/page.tsx','utf8');
+assert(more.includes('isDiagnosticsAdmin&&financialEpochBuild&&user&&<FinancialDeviceAuthorization')&&more.includes('Gerar código de autorização'),'explicit authorized-device issuance entry');

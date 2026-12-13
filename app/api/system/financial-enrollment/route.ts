@@ -1,9 +1,9 @@
 import {NextRequest,NextResponse} from 'next/server';
-import {createHash} from 'node:crypto';
+import {createHash,randomBytes} from 'node:crypto';
 import {getAuth} from 'firebase-admin/auth';
 import {adminApp,adminDb} from '@/lib/integration/server/admin';
 import {isSuperadminUid} from '@/lib/access/roles';
-import {enrollmentCodeValid,enrollmentEligible,FINANCIAL_EPOCH} from '@/lib/operation/financial-epoch';
+import {compatibleFinancialClaims,enrollmentCodeValid,enrollmentEligible,FINANCIAL_EPOCH} from '@/lib/operation/financial-epoch';
 export const runtime='nodejs';export const dynamic='force-dynamic';
 const native=new Set(['https://localhost','http://localhost','capacitor://localhost']);
 const headers=(r:NextRequest):Record<string,string>=>({
@@ -19,9 +19,30 @@ export async function POST(r:NextRequest){
  const rawAuth=getAuth(adminApp);
  try{
   const actor=await rawAuth.verifyIdToken(bearer.slice(7),true);
-  if(!isSuperadminUid(actor.uid)||actor.firebase.sign_in_provider!=='google.com'||Date.now()/1000-actor.auth_time>300||actor.auth_time>Date.now()/1000+30)return reply(r,{ok:false},403);
+  if(!isSuperadminUid(actor.uid))return reply(r,{ok:false},403);
   const raw=await r.text();if(raw.length>128)return reply(r,{ok:false},400);
-  const p=JSON.parse(raw);if(!p||Object.keys(p).length!==1||!enrollmentCodeValid(p.code))return reply(r,{ok:false},400);
+  const p=JSON.parse(raw);if(!p||typeof p!=='object'||Array.isArray(p)||Object.keys(p).length!==1)return reply(r,{ok:false},400);
+  // Existing compatible owner session may explicitly authorize another device.
+  // A legacy Google session cannot issue codes, even with the same UID.
+  if(p.issue===true){
+   if(!compatibleFinancialClaims(actor))return reply(r,{ok:false},403);
+   const code=randomBytes(32).toString('hex');
+   const hash=createHash('sha256').update(code).digest('hex');
+   const root=adminDb.collection('dfl_financial_cutover');
+   const issued=await adminDb.runTransaction(async tx=>{
+    const [control,previous]=await Promise.all([tx.get(root.doc('active')),tx.get(root.doc('issuer-'+actor.uid))]);
+    const state=control.data(),last=previous.data()?.last_issued_at_ms,now=Date.now();
+    if(state?.epoch!==FINANCIAL_EPOCH||typeof state.enabled!=='boolean')return {status:503 as const};
+    if(typeof last==='number'&&now-last<60000)return {status:429 as const};
+    const expiresAt=now+5*60000;
+    tx.create(root.doc('enroll-'+hash),{uid:actor.uid,epoch:FINANCIAL_EPOCH,used_at:null,expires_at_ms:expiresAt});
+    tx.set(root.doc('issuer-'+actor.uid),{last_issued_at_ms:now});
+    return {status:200 as const,expiresAt};
+   });
+   return issued.status===200?reply(r,{ok:true,code,expiresAt:issued.expiresAt}):reply(r,{ok:false},issued.status);
+  }
+  if(actor.firebase.sign_in_provider!=='google.com'||Date.now()/1000-actor.auth_time>300||actor.auth_time>Date.now()/1000+30)return reply(r,{ok:false},403);
+  if(!enrollmentCodeValid(p.code))return reply(r,{ok:false},400);
   const hash=createHash('sha256').update(p.code).digest('hex');
   const ref=adminDb.collection('dfl_financial_cutover').doc('enroll-'+hash);
   const snap=await ref.get();

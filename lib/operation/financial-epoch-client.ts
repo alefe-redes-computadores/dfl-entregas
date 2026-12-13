@@ -33,3 +33,21 @@ export async function enrollFinancialSession(code:string):Promise<void>{
   }
  }finally{clearTimeout(timer);}
 }
+
+/** Explicit issuance from an already admitted owner; never persist the code. */
+export async function issueFinancialEnrollment():Promise<{code:string;expiresAt:number}>{
+ const user=auth.currentUser;
+ if(!financialEpochBuild||!user||!compatibleFinancialClaims((await user.getIdTokenResult()).claims)||auth.currentUser!==user)throw Error('Use uma sessão já autorizada.');
+ const native=Capacitor.isNativePlatform();
+ const base=(process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim()||'https://dfl-entregas.vercel.app').replace(/\\/+$/,'');
+ const url=native?base+'/api/system/financial-enrollment':'/api/system/financial-enrollment';
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
+ try{
+  const response=await fetch(url,{method:'POST',headers:{authorization:'Bearer '+await user.getIdToken(true),'content-type':'application/json'},body:JSON.stringify({issue:true}),cache:'no-store',credentials:native?'omit':'same-origin',signal:controller.signal});
+  const payload=await response.json().catch(()=>null);
+  if(auth.currentUser!==user)throw Error('A conta mudou. Nenhuma autorização exibida.');
+  if(response.status===429)throw Error('Um código foi gerado recentemente. Aguarde um minuto antes de solicitar outro.');
+  if(!response.ok||payload?.ok!==true||!enrollmentCodeValid(payload.code)||!Number.isSafeInteger(payload.expiresAt)||payload.expiresAt<=Date.now()||payload.expiresAt>Date.now()+6*60000)throw Error('Não foi possível gerar a autorização. Confira a sessão e a conexão.');
+  return {code:payload.code,expiresAt:payload.expiresAt};
+ }finally{clearTimeout(timer);}
+}
