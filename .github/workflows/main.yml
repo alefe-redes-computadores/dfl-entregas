@@ -9,6 +9,10 @@ on:
         description: 'Candidata de transição financeira (somente branch não produtiva)'
         type: boolean
         default: false
+      site_cash_pix_v1:
+        description: 'Candidata FIN01 (somente branch não produtiva, epoch1 e origem homologada obrigatórios)'
+        type: boolean
+        default: false
       financial_server_origin:
         description: 'Origem HTTPS da candidata Web homologada (somente branch não produtiva)'
         type: string
@@ -93,11 +97,19 @@ jobs:
           if [ -n "$NEXT_PUBLIC_DFL_SERVER_ORIGIN" ]; then
             node -e 'const u=new URL(process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN); if(u.protocol!=="https:"||u.username||u.password||u.port||u.pathname!=="/"||u.search||u.hash||!/^dfl-entregas-[a-z0-9-]+\\.vercel\\.app$/.test(u.hostname))throw Error("Origem de homologacao invalida");'
           fi
+          if [ "$NEXT_PUBLIC_DFL_SITE_CASH_PIX_V1_ENABLED" = true ]; then
+            test "$NEXT_PUBLIC_DFL_FINANCIAL_EPOCH1" = true || { echo "FIN01 exige financial epoch1."; exit 1; }
+            if [ "$GITHUB_REF" != refs/heads/main ] && [ "$GITHUB_REF" != refs/heads/master ]; then
+              test -n "$NEXT_PUBLIC_DFL_SERVER_ORIGIN" || { echo "FIN01 candidata exige origem homologada."; exit 1; }
+            fi
+          fi
+          echo "DFL FIN01 cliente: $NEXT_PUBLIC_DFL_SITE_CASH_PIX_V1_ENABLED"
           echo "DFL financial epoch1: $NEXT_PUBLIC_DFL_FINANCIAL_EPOCH1"
           npm run build
         env:
           DFL_STATIC_EXPORT: '1'
           NEXT_PUBLIC_DFL_FINANCIAL_EPOCH1: ${{ ((github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && vars.DFL_FINANCIAL_EPOCH1 == 'true' || (github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' && inputs.financial_epoch1 == true)) && 'true' || 'false' }}
+          NEXT_PUBLIC_DFL_SITE_CASH_PIX_V1_ENABLED: ${{ ((github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && vars.DFL_SITE_CASH_PIX_V1_ENABLED == 'true' || (github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' && inputs.site_cash_pix_v1 == true)) && 'true' || 'false' }}
           NEXT_PUBLIC_DFL_SERVER_ORIGIN: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' && inputs.financial_epoch1 == true && inputs.financial_server_origin || '' }}
           NEXT_PUBLIC_FIREBASE_API_KEY: ${{ secrets.NEXT_PUBLIC_FIREBASE_API_KEY }}
           NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${{ secrets.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN }}

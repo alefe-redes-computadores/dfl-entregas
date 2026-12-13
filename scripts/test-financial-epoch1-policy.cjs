@@ -65,6 +65,15 @@ console.log('FINANCIAL EPOCH1 local admission: known pending legacy data, malfor
 const androidWorkflow=fs.readFileSync('.github/workflows/main.yml','utf8');
 for(const marker of ['financial_epoch1:', 'type: boolean', 'default: false', 'vars.DFL_FINANCIAL_EPOCH1 == \'true\'', 'inputs.financial_epoch1 == true', 'NEXT_PUBLIC_DFL_FINANCIAL_EPOCH1:', 'NEXT_PUBLIC_DFL_SERVER_ORIGIN:', 'inputs.financial_server_origin', 'Origem de homologacao invalida'])assert(androidWorkflow.includes(marker),marker);
 assert(androidWorkflow.includes("if: github.ref == 'refs/heads/main'"),'candidate artifacts never publish releases');
+// FIN01 remains opt-in, fails closed without epoch1 and candidate origin.
+assert.match(androidWorkflow,/site_cash_pix_v1:\s*\n[^\n]+\n\s*type: boolean\s*\n\s*default: false/);
+const fin01Env=androidWorkflow.split("\n").find(line=>line.includes("NEXT_PUBLIC_DFL_SITE_CASH_PIX_V1_ENABLED:"));
+assert(fin01Env?.includes("vars.DFL_SITE_CASH_PIX_V1_ENABLED == 'true'"));
+assert(fin01Env.includes("inputs.site_cash_pix_v1 == true")&&fin01Env.includes("&& 'true' || 'false'"));
+assert(fin01Env.includes("github.ref == 'refs/heads/main'")&&fin01Env.includes("github.ref != 'refs/heads/main'"));
+assert(androidWorkflow.includes('test "$NEXT_PUBLIC_DFL_FINANCIAL_EPOCH1" = true ||'));
+assert(androidWorkflow.includes('test -n "$NEXT_PUBLIC_DFL_SERVER_ORIGIN" || { echo "FIN01 candidata exige origem homologada."'));
+console.log("FIN01 Android build wiring: explicit opt-in, default OFF, epoch1 and candidate origin gates PASS.");
 
 // Execute the real client with isolated transport fixtures. Hosting cookies are
 // same-origin only; the Firebase bearer, one-use code and admission remain required.
