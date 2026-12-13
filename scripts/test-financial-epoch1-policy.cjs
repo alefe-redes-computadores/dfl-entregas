@@ -87,3 +87,20 @@ async function checkEnrollmentTransport(){
  console.log('FINANCIAL EPOCH1 enrollment transport: Web same-origin hosting cookies and native bearer-only PASS');
 }
 checkEnrollmentTransport().catch(error=>{console.error(error);process.exitCode=1;});
+
+// Actual passive snapshots from the planner and CountPage: preserve all bytes.
+const baseCount={values:{p:'2',q:'0'},baseline:{p:2,q:0},reviewed:{},reasons:{},memberId:'',category:'todas',quickFilter:'todos',onlyPending:false};
+const baseMarket={version:1,updatedAt:'2026-12-12T20:00:00.000Z',checked:{}};
+function admissionFixture(key,value){
+ const bytes=JSON.stringify(value);let reads=0;
+ const storage={length:1,key:()=>key,getItem:k=>{assert.equal(k,key);reads++;return bytes;}};
+ const result=a.inventoryLegacyCutover(storage);assert.equal(reads,1);return result;
+}
+const countKey='dfl-stock-count-session-v2:account:owner',marketKey='dfl-stock-market-list-v1:account:owner';
+assert.equal(a.legacyCutoverPending(admissionFixture(countKey,baseCount)),0);
+assert.equal(a.legacyCutoverPending(admissionFixture(marketKey,baseMarket)),0);
+for(const patch of [{values:{p:'3',q:'0'}},{reviewed:{p:true}},{reasons:{p:'ajuste'}},{memberId:'worker'},{values:{p:'2'}},{values:{p:'invalid',q:'0'}},{baseline:{p:2,q:null}},{unknown:true}])assert.equal(admissionFixture(countKey,{...baseCount,...patch}).stockCounts,1,JSON.stringify(patch));
+for(const patch of [{checked:{p:'sig'}},{checked:[]},{version:2},{updatedAt:'invalid'},{unknown:true}])assert.equal(admissionFixture(marketKey,{...baseMarket,...patch}).marketLists,1,JSON.stringify(patch));
+assert(a.legacyCutoverSummary(inv).includes('1 tentativas de pedidos'));
+assert(new a.LegacyCutoverPendingError(a.legacyCutoverSummary(inv)).message.includes('Pendências:'));
+console.log('FINANCIAL EPOCH1 passive stock snapshots and precise pending-work diagnostics PASS');

@@ -22,6 +22,31 @@ export function enrollmentEligible(value:Record<string,unknown>|undefined,uid:st
  * the Firestore IndexedDB mutation queue or a native filesystem. */
 type CutoverStorage=Pick<Storage,'length'|'key'|'getItem'>;
 export type LegacyCutoverInventory={deliveryDrafts:number;deliveryAttempts:number;inboxDays:number;purchaseDrafts:number;purchaseAttempts:number;stockCounts:number;marketLists:number;unreadable:number};
+const cutoverObject=(value:unknown):value is Record<string,unknown>=>Boolean(value&&typeof value==='object'&&!Array.isArray(value));
+const onlyKeys=(v:Record<string,unknown>,allowed:readonly string[])=>Object.keys(v).every(k=>allowed.includes(k));
+/** A planner can persist an empty checklist and CountPage writes a baseline
+ * on mount/reset. Neither is an unconfirmed physical operation. Recognize only
+ * the exact known shapes with no work; retain the original bytes untouched.
+ * Unknown, malformed, changed or reviewed snapshots still block admission. */
+function passiveLegacySnapshot(kind:keyof LegacyCutoverInventory,raw:string):boolean{
+ if(kind!=='marketLists'&&kind!=='stockCounts')return false;
+ let v:unknown;
+ try{v=JSON.parse(raw);}catch{return false;}
+ if(!cutoverObject(v))return false;
+ if(kind==='marketLists'){
+  return onlyKeys(v,['version','updatedAt','checked'])&&v.version===1&&
+   typeof v.updatedAt==='string'&&Number.isFinite(Date.parse(v.updatedAt))&&
+   cutoverObject(v.checked)&&Object.keys(v.checked).length===0;
+ }
+ if(!onlyKeys(v,['values','baseline','reviewed','reasons','memberId','category','quickFilter','onlyPending'])||
+    !cutoverObject(v.values)||!cutoverObject(v.baseline)||!cutoverObject(v.reviewed)||!cutoverObject(v.reasons)||
+    v.memberId!==''||typeof v.category!=='string'||typeof v.quickFilter!=='string'||typeof v.onlyPending!=='boolean')return false;
+ const baseline=v.baseline;
+ return Object.keys(v.values).length===Object.keys(baseline).length&&
+  Object.entries(v.values).every(([id,value])=>Object.prototype.hasOwnProperty.call(baseline,id)&&
+   typeof baseline[id]==='number'&&Number.isFinite(baseline[id])&&typeof value==='string'&&value===String(baseline[id]))&&
+  Object.values(v.reviewed).every(value=>value===false)&&Object.values(v.reasons).every(value=>value==='');
+}
 export function inventoryLegacyCutover(storage:CutoverStorage):LegacyCutoverInventory{
  const counts:LegacyCutoverInventory={deliveryDrafts:0,deliveryAttempts:0,inboxDays:0,purchaseDrafts:0,purchaseAttempts:0,stockCounts:0,marketLists:0,unreadable:0};
  const seen=new Set<string>();
@@ -45,6 +70,7 @@ export function inventoryLegacyCutover(storage:CutoverStorage):LegacyCutoverInve
      if(v.drafts.every((d:unknown)=>d&&typeof d==='object'&&['launched','discarded'].includes(String((d as {status?:unknown}).status))))continue;
     }catch{counts.unreadable++;continue;}
    }
+   if(passiveLegacySnapshot(kind,raw))continue;
    counts[kind]++;
   }
  }catch{counts.unreadable++;}
@@ -53,6 +79,10 @@ export function inventoryLegacyCutover(storage:CutoverStorage):LegacyCutoverInve
 export function legacyCutoverPending(counts:LegacyCutoverInventory):number{
  return Object.values(counts).reduce((total,value)=>total+value,0);
 }
+export function legacyCutoverSummary(...inventories:LegacyCutoverInventory[]):string{
+ const labels:Record<keyof LegacyCutoverInventory,string>={deliveryDrafts:'rascunhos de pedidos',deliveryAttempts:'tentativas de pedidos',inboxDays:'dias da Caixa de Entrada',purchaseDrafts:'rascunhos de compras/coletas',purchaseAttempts:'tentativas de compras',stockCounts:'contagens de estoque',marketLists:'listas de mercado',unreadable:'registros ilegíveis'};
+ return (Object.keys(labels) as (keyof LegacyCutoverInventory)[]).map(key=>({label:labels[key],total:inventories.reduce((sum,v)=>sum+v[key],0)})).filter(v=>v.total>0).map(v=>v.total+' '+v.label).join('; ');
+}
 export class LegacyCutoverPendingError extends Error{
- constructor(){super('Há rascunhos, tentativas ou registros locais da versão anterior que precisam de conferência. Antes do corte, conclua a recuperação e preserve os dados no aplicativo atual. Nenhuma cópia foi apagada.');this.name='LegacyCutoverPendingError';}
+ constructor(summary=''){super('Há rascunhos, tentativas ou registros locais da versão anterior que precisam de conferência. '+(summary?'Pendências: '+summary+'. ':'')+'Antes do corte, conclua a recuperação e preserve os dados no aplicativo atual. Nenhuma cópia foi apagada.');this.name='LegacyCutoverPendingError';}
 }
