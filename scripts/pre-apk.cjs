@@ -87,6 +87,7 @@ const tests=[
   'scripts/test-r228-r4-regression-compat.cjs',
   'scripts/test-r228-r3-parser-speed-status.cjs',
   'scripts/test-r228-r2-intelligent-routes.cjs',
+  'scripts/test-fin01-cash-pix-producer.cjs',
   'scripts/test-r228-operation-polish.cjs',
   'scripts/test-r227-operational-fastlane.cjs',
   'scripts/test-r226-preopening-last-mile.cjs',

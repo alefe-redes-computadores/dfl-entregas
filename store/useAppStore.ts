@@ -76,7 +76,7 @@ import { stockProductCategory, suggestStockCategory } from '@/lib/stock-categori
 import { deliveryStopKey, expandStopOrder, groupDeliveriesByStop, keepPinnedStopPositions, moveStopToIndex, stopDeliveryIds } from '@/lib/route-stops';
 import { rollbackRouteOrderFields, withRouteOrderWriteLock } from '@/lib/route-order-write-guard';
 import { validOriginPoint } from '@/lib/store-origin';
-import { deliveryCustomerCharge, paymentStateForInput, isManualPixConfirmationTransition, sitePixCommerciallyCompatible } from '@/lib/delivery-finance';
+import { deliveryCustomerCharge, paymentStateForInput, isManualPixConfirmationTransition, sitePixCommerciallyCompatible, siteCashPixConversionEligible, buildSiteCashPixProof } from '@/lib/delivery-finance';
 import { isSiteOrderAwaitingConfirmation, isSiteOrderAwaitingHomeReview } from '@/lib/integration/site-order';
 import { recordSyncDiagnostic } from '@/lib/sync-diagnostics';
 import { noteOperationalSyncAttempt } from '@/lib/operation/operational-sync-attempt';
@@ -2812,7 +2812,19 @@ export const useAppStore = create<AppState>()(
           deliveryToUpdate.is_paid!==true&&(updatedData.payment_method??deliveryToUpdate.payment_method)==='pix'&&
           !(updatedData.payment_splits??deliveryToUpdate.payment_splits)?.length;
         const confirmingManualPix=isManualPixConfirmationTransition(deliveryToUpdate,updatedData);
-        if(confirmingSitePix&&!sitePixCommerciallyCompatible(deliveryToUpdate))throw Error('O pedido do Site precisa ter a mudança para Pix conciliada na origem antes da confirmação.');
+        if(updatedData.site_cash_pix_conversion_v1!==undefined||updatedData.site_cash_pix_ack_event_id!==undefined)throw Error('A prova financeira é gerenciada pelo contrato de integração.');
+        const convertingSiteCashToPix=confirmingSitePix&&!sitePixCommerciallyCompatible(deliveryToUpdate)&&updatedData.payment_method==='pix'&&siteCashPixConversionEligible(deliveryToUpdate);
+        if(confirmingSitePix&&!sitePixCommerciallyCompatible(deliveryToUpdate)&&!convertingSiteCashToPix)throw Error('O pedido do Site precisa ter a mudança para Pix conciliada na origem antes da confirmação.');
+        const siteCashProof=convertingSiteCashToPix?buildSiteCashPixProof(deliveryToUpdate,now):undefined;
+        if(siteCashProof){
+          if(process.env.NEXT_PUBLIC_DFL_SITE_CASH_PIX_V1_ENABLED!=='true'||!await import('@/lib/integration/client/r76KitchenKick').then(m=>m.canConvertSiteCashPix()))throw Error('A conversão financeira integrada ainda não está habilitada.');
+          if(Math.round(Number(updatedData.customer_charge??deliveryToUpdate.customer_charge??deliveryToUpdate.value)*100)!==siteCashProof.amount_cents||Math.round(Number(updatedData.value??deliveryToUpdate.value)*100)!==siteCashProof.amount_cents||
+            (updatedData.fulfillment_mode??deliveryToUpdate.fulfillment_mode)!==deliveryToUpdate.fulfillment_mode)throw Error('Concilie o valor e a modalidade antes da conversão Pix.');
+        }
+        if(deliveryToUpdate.site_cash_pix_conversion_v1&&(
+           Math.round(Number(updatedData.customer_charge??deliveryToUpdate.customer_charge??deliveryToUpdate.value)*100)!==deliveryToUpdate.site_cash_pix_conversion_v1.amount_cents||
+           Math.round(Number(updatedData.value??deliveryToUpdate.value)*100)!==deliveryToUpdate.site_cash_pix_conversion_v1.amount_cents||
+           (updatedData.fulfillment_mode??deliveryToUpdate.fulfillment_mode)!==deliveryToUpdate.fulfillment_mode))throw Error('O valor de um Pix convertido exige conciliação financeira.');
         const convertingCashToPix=deliveryToUpdate.payment_method==='dinheiro'&&updatedData.payment_method==='pix'&&updatedData.is_paid===true;
         if(convertingCashToPix&&(deliveryToUpdate.is_paid===true||deliveryToUpdate.payment_state==='paid'||deliveryToUpdate.payment_splits?.length||deliveryToUpdate.manual_pix_confirmed_at||deliveryToUpdate.site_payment_confirmed_at))throw Error('Pagamento anterior registrado. Concilie antes de alterar a forma.');
         // Explicit operator confirmation only. Never infer payment from completion.
@@ -2883,6 +2895,7 @@ export const useAppStore = create<AppState>()(
           ...updatedData,
           ...(confirmingSitePix?{site_payment_confirmed_at:now,payment_state:'paid' as const}:{}),
           ...(confirmingManualPix?{manual_pix_confirmed_at:now,payment_state:'paid' as const}:{}),
+          ...(siteCashProof?{site_cash_pix_conversion_v1:siteCashProof}:{}),
           ...(convertingCashToPix?{change_for:undefined}:{}),
           ...(routeChanged && isAwaitingRedelivery(deliveryToUpdate) ? {return_to_store:null} : {}),
           ...(routeChanged && nextRouteId
@@ -3027,6 +3040,7 @@ export const useAppStore = create<AppState>()(
                 if(remoteDelivery&&remoteDelivery.id===id&&(remoteDelivery.updated_at!==deliveryToUpdate.updated_at||remoteDelivery.route_id!==deliveryToUpdate.route_id||Boolean(remoteDelivery.completed)!==Boolean(deliveryToUpdate.completed)||isCancelledSiteDelivery(remoteDelivery)))conflictSnapshot.delivery=remoteDelivery;
                 throw error;
               }
+              if(siteCashProof&&(!remoteDelivery||JSON.stringify(buildSiteCashPixProof(remoteDelivery,now))!==JSON.stringify(siteCashProof)))throw Error('A prova do pedido em dinheiro mudou. Sincronize antes de confirmar.');
               if(dataWithTimestamp.drinks_catalog_links!==undefined&&remoteDelivery)await assertBeverageCatalogLinks([{raw:nextDelivery.drinks||'',links:dataWithTimestamp.drinks_catalog_links,previous:remoteDelivery.drinks_catalog_links}],async id=>{
                 const snap=await transaction.get(doc(db,'stock_products',id));return snap.exists()?{...snap.data(),id:snap.id} as StockProduct:undefined;
               });

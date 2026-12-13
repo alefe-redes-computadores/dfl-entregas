@@ -108,3 +108,11 @@ export async function kickManualPixConfirmation(deliveryId:string,recover=false)
   return {ok:res.ok&&data?.ok===true,status:typeof data?.status==='string'?data.status:undefined};
  }catch{return {ok:false};}
 }
+
+/** FIN01: an old server or unavailable authority can never allow a new conversion. */
+export async function canConvertSiteCashPix():Promise<boolean>{
+ const user=auth.currentUser;if(!user)return false;
+ const base=(process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim()||'https://dfl-entregas.vercel.app').replace(/\/+$/,'');
+ const url=Capacitor.isNativePlatform()?base+'/api/integration/site-pix-sync':'/api/integration/site-pix-sync';
+ try{const token=await user.getIdToken();const res=await fetch(url,{headers:{authorization:'Bearer '+token},cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(6000)});return res.ok&&(await res.json()).cashToPixEnabled===true;}catch{return false;}
+}
