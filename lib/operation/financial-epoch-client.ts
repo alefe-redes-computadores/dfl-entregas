@@ -39,7 +39,7 @@ export async function issueFinancialEnrollment():Promise<{code:string;expiresAt:
  const user=auth.currentUser;
  if(!financialEpochBuild||!user||!compatibleFinancialClaims((await user.getIdTokenResult()).claims)||auth.currentUser!==user)throw Error('Use uma sessão já autorizada.');
  const native=Capacitor.isNativePlatform();
- const base=(process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim()||'https://dfl-entregas.vercel.app').replace(/\\/+$/,'');
+ const base=(process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim()||'https://dfl-entregas.vercel.app').replace(/\/+$/,'');
  const url=native?base+'/api/system/financial-enrollment':'/api/system/financial-enrollment';
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
  try{
