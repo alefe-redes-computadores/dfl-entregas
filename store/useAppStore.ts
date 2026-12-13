@@ -9,7 +9,8 @@ import { isFutureScheduledDelivery } from "@/lib/scheduled-delivery";
 import { toast } from '@/lib/operational-toast';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { exactWriteStorage } from '@/lib/store/exactWriteStorage';
-import {financialEpochBuild,FINANCIAL_CACHE_KEY,newFinancialEncoding} from '@/lib/operation/financial-epoch';
+import { archiveNativeLegacyOperationalCache } from '@/lib/operation/financial-cache-archive';
+import {compatibleFinancialClaims,financialEpochBuild,FINANCIAL_CACHE_KEY,newFinancialEncoding} from '@/lib/operation/financial-epoch';
 import {assertNewFinancialEncodingAuthorized} from '@/lib/operation/financial-epoch-client';
 import { collection, doc, setDoc, getDoc, getDocs, getDocsFromServer, updateDoc, deleteDoc, writeBatch, deleteField, runTransaction, query, where, limit as firestoreLimit } from 'firebase/firestore';
 import { assertEntityRevision, guardedEntityUpdate, nextEntityRevision } from '@/lib/store/guardedEntityUpdate';
@@ -783,6 +784,17 @@ export const useAppStore = create<AppState>()(
         const syncStartedMs = Date.now();
         noteOperationalSyncAttempt(syncOwnerUid, syncStartedMs);
         try {
+        // Retire only the archived legacy projection before epoch1's first full native sync.
+        // Never seed the new authority with potentially stale legacy financial records.
+        if (financialEpochBuild && Capacitor.isNativePlatform() && isSuperadminUid(syncOwnerUid)) {
+          const actor = auth.currentUser;
+          const stillAuthorized = () => !!actor && auth.currentUser === actor && actor.uid === syncOwnerUid && get().user === actor;
+          if (!actor || !stillAuthorized() || !compatibleFinancialClaims((await actor.getIdTokenResult()).claims) || !stillAuthorized()) {
+            throw new Error('FINANCIAL_CACHE_SESSION_CHANGED');
+          }
+          await archiveNativeLegacyOperationalCache(stillAuthorized);
+          if (!stillAuthorized()) throw new Error('FINANCIAL_CACHE_SESSION_CHANGED');
+        }
         // Captura somente campos operacionais; gestos visuais não concorrem com Firestore.
         const deliveryBaseline = captureOperationalBaseline(get().deliveries, operationalDeliverySignature);
         const routeBaseline = captureOperationalBaseline(get().routes, operationalRouteSignature);
@@ -1156,8 +1168,9 @@ export const useAppStore = create<AppState>()(
             set({ isSyncing: false });
             return;
           }
+          // Record the original failure before a second persist attempt can throw.
+          const diagnosticMessage = error instanceof Error ? error.name + ': ' + error.message : 'Falha desconhecida';
           console.error('Erro ao sincronizar:', error);
-          set({ isSyncing: false, syncError: true });
           recordSyncDiagnostic({
             startedAt: syncStartedAt,
             finishedAt: new Date().toISOString(),
@@ -1165,8 +1178,10 @@ export const useAppStore = create<AppState>()(
             status: 'error',
             totalDocuments: 0,
             collections: {},
-            message: error instanceof Error ? error.message : 'Falha desconhecida',
+            message: diagnosticMessage,
           },syncOwnerUid??null);
+          try { set({ isSyncing: false, syncError: true }); }
+          catch { console.error('Falha ao persistir o estado de sincronização.'); }
           void notifySyncFailure(
             get().storeSettings.notificationPreferences,
           );

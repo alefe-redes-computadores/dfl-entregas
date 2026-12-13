@@ -11,6 +11,9 @@ export type SyncDiagnostic = {
 
 const STORAGE_KEY = 'dfl-sync-diagnostics-v1';
 const MAX_ENTRIES = 30;
+// When Web Storage is full, expose new sanitized errors in this runtime without
+// pretending that the diagnostic was saved durably.
+const volatileErrors = new Map<string, SyncDiagnostic[]>();
 /** Undefined is the unowned legacy archive, never evidence of a signed-in account. */
 function diagnosticStorageKey(ownerUid?:string|null):string|null{
  if(ownerUid===undefined)return STORAGE_KEY;
@@ -22,6 +25,9 @@ export function safeSyncErrorMessage(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
   const raw = value.trim();
   if (!raw) return undefined;
+  if (/QuotaExceededError|quota exceeded|storage quota/i.test(raw)) return 'Falha operacional: QuotaExceededError';
+  if (/FINANCIAL_CACHE_(SESSION_CHANGED|INVALID|READBACK_FAILED|SESSION_OR_CONTENT_CHANGED|RETIRE_FAILED)/.test(raw)) return 'Falha operacional: recuperação do cofre legado não confirmada';
+  if (raw === 'Falha operacional: recuperação do cofre legado não confirmada') return raw;
   // Os códigos do Firebase são suficientes para triagem sem salvar dados sensíveis.
   const code = raw.match(/(?:firebase\/)?(?:auth|firestore)\/[a-z][a-z0-9-]{1,70}|\b(?:permission-denied|unavailable|deadline-exceeded|failed-precondition|unauthenticated|resource-exhausted|cancelled)\b/i);
   if (code) return `Falha operacional: ${code[0].toLowerCase()}`;
@@ -109,9 +115,10 @@ export function readSyncDiagnostics(ownerUid?:string|null): SyncDiagnostic[] {
   if (typeof window === 'undefined') return [];
   const key=diagnosticStorageKey(ownerUid);if(!key)return [];
   try {
-    return sanitizeSyncDiagnostics(JSON.parse(localStorage.getItem(key) || '[]'));
+    const persisted = sanitizeSyncDiagnostics(JSON.parse(localStorage.getItem(key) || '[]'));
+    return sanitizeSyncDiagnostics([...(volatileErrors.get(key) || []), ...persisted]);
   } catch {
-    return [];
+    return sanitizeSyncDiagnostics(volatileErrors.get(key) || []);
   }
 }
 
@@ -132,10 +139,13 @@ export function recordSyncDiagnostic(
       key,
       JSON.stringify([next, ...readSyncDiagnostics(ownerUid)].slice(0, MAX_ENTRIES)),
     );
-    window.dispatchEvent(new CustomEvent(SYNC_DIAGNOSTIC_EVENT, { detail: next }));
+    volatileErrors.delete(key);
   } catch {
-    // Diagnóstico nunca pode interromper a operação.
+    // Preserve the latest sanitized error for this session even at quota.
+    if (next.status === 'error') volatileErrors.set(key, [next, ...(volatileErrors.get(key) || [])].slice(0, MAX_ENTRIES));
   }
+  try { window.dispatchEvent(new CustomEvent(SYNC_DIAGNOSTIC_EVENT, { detail: next })); }
+  catch { /* Diagnostic must never interrupt the operation. */ }
 }
 
 export function latestSyncDiagnostic(ownerUid?:string|null) {
@@ -153,6 +163,7 @@ export function clearSyncDiagnostics(ownerUid?:string|null):boolean {
   try {
     localStorage.removeItem(key);
     if(localStorage.getItem(key)!==null)return false;
+    volatileErrors.delete(key);
     window.dispatchEvent(new CustomEvent(SYNC_DIAGNOSTIC_EVENT));
     return true;
   } catch {
