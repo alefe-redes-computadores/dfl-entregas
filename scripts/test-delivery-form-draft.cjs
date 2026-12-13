@@ -25,9 +25,16 @@ const common={magicText:'',routeId:'r',orderId:'',ifoodId:'',confirmationCode:''
 const create={...common,selectedCustomerId:'',selectedCustomerLabel:'',activeDraftId:'primary',keetaMethodKnown:false,isParserOpen:true,whatsappNoticeRequested:true,excludeCustomerMetrics:false,sameStopIdentityMode:'new',ownerOrderContext:'',extraIfoodOrders:[]};
 assert(api.validateDeliveryFormFields('new',create));assert(!api.validateDeliveryFormFields('new',{...create,origin:'invalid'}));assert(!api.validateDeliveryFormFields('new',{...create,activeDraftId:'unknown'}));
 assert(api.validateDeliveryFormFields('edit',{...common,notifyWhatsapp:false,moveWholeStop:true}));
+const choice={placeId:'place-'+'a'.repeat(64),bindingId:'destination-'+'b'.repeat(64),unitId:'unit-'+'c'.repeat(64),customerId:'client',addressId:'secondary',addressSnapshot:'Rua Teste, 2',unitLabel:'Torre B · Apartamento 202'};
+const ck=api.deliveryFormDraftKey('owner-a','place-new'),withPlace={...create,origin:'loja',selectedPlace:choice};
+const stored=api.writeDeliveryFormDraft(storage,ck,null,null,withPlace,v=>api.validateDeliveryFormFields('new',v),stamp,now);
+assert.deepEqual(api.readDeliveryFormDraft(storage,ck,v=>api.validateDeliveryFormFields('new',v)).draft.value.selectedPlace,choice);
+assert(!api.validateDeliveryFormFields('new',{...withPlace,selectedPlace:{...choice,unitId:'wrong'}}));
+assert(!api.validateDeliveryFormFields('new',{...withPlace,selectedPlace:{...choice,secret:'not allowed'}}));
+assert.equal(api.initialDeliveryAddressId([{id:'a'},{id:'b'}]),'');assert.equal(api.initialDeliveryAddressId([{id:'a'},{id:'b'}],'b'),'b');
 const nova=fs.readFileSync('app/entregas/nova/page.tsx','utf8'),edit=fs.readFileSync('app/entregas/editar/page.tsx','utf8'),hook=fs.readFileSync('hooks/useDeliveryFormDraft.ts','utf8');
 assert(nova.includes('setWhatsappNoticeRequested(false);setExtraIfoodOrders(saved.extraIfoodOrders.map(item=>({...item,notifyWhatsapp:false})))'));
-assert(edit.includes('setSiteContactConsent(false);setPixExplicit(false);setRecoverNoticeKey'));
+assert(edit.includes('setSiteContactConsent(false);setPixExplicit(false);setPixConversionNotify(false);setRecoverNoticeKey'));
 assert(edit.includes('revision:()=>editBaseline.current?.revision??null'));
 assert(hook.includes('stored.current.draft.revision===options.revision()')&&hook.includes("document.visibilityState==='hidden'")&&hook.includes("window.addEventListener('pagehide',flush)"));
 assert(nova.includes('localDraft.persist(true)')&&edit.includes('localDraft.persist(true)'));

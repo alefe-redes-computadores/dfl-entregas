@@ -33,6 +33,14 @@ eq(review.appendCustomerReview({...base,previous:first}),first,'reexecução ide
 const closed=review.appendCustomerReview({...base,previous:first,eventId:'evt-2',state:'revisado',reason:'Conferência feita com o destinatário e número confirmado'});
 eq(closed.state,'revisado','revisão não apaga ocorrência histórica');
 eq(closed.events.length,2,'histórico preservado');
+eq(first.events[0].category,undefined,'histórico antigo não recebe classificação inventada');
+for(const category of ['positive','informative','attention']){
+ const entry=review.appendCustomerReview({...base,previous:closed,eventId:'category-'+category,state:'revisado',category});
+ eq(entry.events[2].category,category,'categoria persistida '+category);
+ eq(entry.state,'revisado','categoria não altera estado escolhido');
+ eq(entry.events.slice(0,2),closed.events,'histórico intacto');
+}
+assert.throws(()=>review.appendCustomerReview({...base,category:'invalid'}),/categoria/i);checks++;
 assert.throws(()=>review.appendCustomerReview({...base,reason:'perigoso'}),/motivo/i);checks++;
 ok(!/\b(fetch|localStorage|sessionStorage|onSnapshot)\s*\(/.test(read('lib/customer-review.ts')),'modelo puro sem rede nem cache persistente');
 const store=read('lib/customer-review-store.ts');

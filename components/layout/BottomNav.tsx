@@ -18,7 +18,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import clsx from 'clsx';
 import {useOperationalDialog} from '@/hooks/useOperationalDialog';
-import { requestOperationalLeave } from '@/lib/native/navigation';
+import { requestOperationalLeave, withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import { siteInboxProjection } from '@/lib/operation/siteInboxPolicy';
 import { useAppStore } from '@/store/useAppStore';
 
@@ -96,7 +96,7 @@ export function BottomNav() {
                             options: [
                               {
                                 href:
-                                  '/rotas/nova?returnTo='+encodeURIComponent(pathname),
+                                  '/rotas/nova',
                                 label: 'Adicionar rota',
                                 description: 'Abrir uma nova rota de entrega',
                                 icon: Bike,
@@ -104,7 +104,7 @@ export function BottomNav() {
                               },
                               {
                                 href:
-                                  '/entregas/nova?returnTo='+encodeURIComponent(pathname),
+                                  '/entregas/nova',
                                 label: 'Adicionar entrega',
                                 description: 'Lançar um pedido em uma rota aberta',
                                 icon: PackagePlus,
@@ -116,7 +116,7 @@ export function BottomNav() {
                         : pathname === '/loja'
                           ? { kind: 'sheet', label: 'Operação da loja', options: [
                               { href: '/loja/caixa-de-entrada', label: 'Caixa de entrada', description: 'Conferir pedidos recebidos do Site, iFood e 99Food', icon: ClipboardList, tone: 'sky' },
-                              { href: '/entregas/nova?returnTo=%2Floja', label: 'Novo pedido', description: 'Registrar venda e definir a entrega', icon: PackagePlus, tone: 'emerald' },
+                              { href: '/entregas/nova', label: 'Novo pedido', description: 'Registrar venda e definir a entrega', icon: PackagePlus, tone: 'emerald' },
                               { href: '/estoque/compras', label: 'Montar compra', description: 'Conferir e planejar reposição de estoque', icon: ShoppingCart, tone: 'amber' },
                             ] }
                           : null;
@@ -124,7 +124,7 @@ export function BottomNav() {
   const handleAdd = () => {
     if (!addMode) return;
     if (addMode.kind === 'direct') {
-      requestOperationalLeave(()=>router.push(addMode.href));
+      requestOperationalLeave(()=>router.push(withCurrentOperationalReturnTo(addMode.href,true)));
       return;
     }
     setShowAddSheet(true);
@@ -220,7 +220,7 @@ export function BottomNav() {
                     type="button"
                     onClick={() => {
                       setShowAddSheet(false);
-                      requestOperationalLeave(()=>router.push(option.href));
+                      requestOperationalLeave(()=>router.push(withCurrentOperationalReturnTo(option.href,true)));
                     }}
                     className={clsx('flex w-full items-center gap-3 rounded-2xl border p-4 text-left transition active:scale-[.985]', tone)}
                   >

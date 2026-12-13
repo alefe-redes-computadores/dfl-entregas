@@ -298,10 +298,7 @@ export default function RouteDetailsPage() {
                 }`}
               />
             </div>
-            <p className="mt-1 flex items-center gap-1 text-sm text-zinc-500">
-              <User size={13} />
-              {route.motoboy_name}
-            </p>
+            {courier&&route.motoboy_id===courier.id?<button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/motoboys/details?id='+encodeURIComponent(courier.id),true))} className="mt-1 flex min-h-11 items-center gap-1 text-sm font-semibold text-sky-300"><User size={13}/>{route.motoboy_name}<ChevronRight size={13}/></button>:<p className="mt-1 flex items-center gap-1 text-sm text-zinc-500"><User size={13}/>{route.motoboy_name}</p>}
           </div>
         </div>
 

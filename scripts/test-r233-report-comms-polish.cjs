@@ -111,7 +111,12 @@ ok(image.includes('requiredChecks') && image.includes('Sem códigos ou Pix pende
 const settlement = read('app/motoboys/acerto/page.tsx');
 ok(settlement.includes('const displayAdjustments=existing?.settlement_adjustments||adjustments;'), 'texto/imagem usam snapshot de ajustes do registro de acerto');
 ok(settlement.includes('displayAdjustments.filter(item=>item.direction') && (settlement.match(/settlementAdjustmentText\(adjustmentKindLabel\(item\),item\.description\)/g)||[]).length===2 && read('lib/motoboy-settlement-visual.ts').includes('Motivo não informado'), 'motivos de abatimento e acréscimo aparecem após registro');
-ok(settlement.includes('settlementImageRows') && settlement.includes('settlementDetailHeight') && settlement.includes('canvas.height=imageHeight'), 'imagem acerto sem bloco vazio nem corte nas primeiras três rotas');
+const receiptSource=ts.transpileModule(read('lib/settlement-receipt-presentation.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;
+const receiptModule={exports:{}};new Function('module','exports',receiptSource)(receiptModule,receiptModule.exports);
+const rp=receiptModule.exports;const threeRoutes=[1,2,3].flatMap(route=>[{type:'header',id:'r'+route},...Array.from({length:18},(_,i)=>({type:'detail',meta:'r'+route+'p'+i}))]);
+const receiptPages=rp.receiptImagePages(threeRoutes);assert.deepEqual(receiptPages.flat(),threeRoutes);
+for(const page of receiptPages){const height=Math.ceil((1340+rp.receiptDetailHeight(page)+84)*rp.RECEIPT_DETAIL_SCALE);ok(height<=2000&&Math.ceil(1080*rp.RECEIPT_DETAIL_SCALE)*height<=3000000,'página de três rotas com bitmap seguro e registros completos');}
+ok(settlement.includes('const visibleImageRows=settlementImageRows;')&&settlement.includes('receiptDetailHeight(visibleImageRows)')&&settlement.includes('canvas.height=Math.ceil(imageHeight*scale)'),'renderizador consome toda página sem truncamento');
 ok(settlement.includes('settlementDirection') && settlement.includes('cashHandedOverAmount'), 'autoridade dos saldos e caixa preservada');
 const pre = read('scripts/pre-apk.cjs');
 ok(pre.includes("'scripts/test-r233-report-comms-polish.cjs'"), 'PRE-APK integral passa a exigir R233');

@@ -9,7 +9,7 @@ const files=[
 ];
 const src=Object.fromEntries(files.map(f=>[f,read(f)]));
 const inbox=src['app/loja/caixa-de-entrada/page.tsx'];
-for(const needle of ['classifyInboxDrafts(drafts)','inboxViewDrafts(',"setView(key)",'renderedDrafts.map((draft)','filteredDrafts.length > renderedDrafts.length','nextProgressiveCount(', 'dedupeInboxImport(incoming, drafts)','recoverInterruptedInboxDrafts(', 'saveInboxDay(',"draft.status === 'launching'",'discarded.map((draft)'])ok(inbox.includes(needle),'Caixa: '+needle);
+for(const needle of ['classifyInboxDrafts(drafts)','inboxViewDrafts(','filterDraft.patch({view:key})','filterDraft.apply(next=>setView(next.view))','onClose={filterDraft.cancel}','renderedDrafts.map((draft)','filteredDrafts.length > renderedDrafts.length','nextProgressiveCount(', 'dedupeInboxImport(incoming, drafts)','recoverInterruptedInboxDrafts(', 'saveInboxDay(',"draft.status === 'launching'",'discarded.map((draft)'])ok(inbox.includes(needle),'Caixa: '+needle);
 ok(!inbox.includes('active.map((draft)'), 'Caixa: renderização não ignora limite');
 ok(!inbox.includes('window.setInterval(')&&!inbox.includes('onSnapshot('),'Caixa: sem listeners novos');
 const pureInbox=src['lib/operation/inboxPresentation.ts'];for(const status of ["'review'","'ready'","'launched'","'discarded'"])ok(pureInbox.includes(status),'Estados sem perda: '+status);

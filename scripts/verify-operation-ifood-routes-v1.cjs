@@ -4,7 +4,7 @@ const checks=[
  ['lib/route-stops.ts',['`order_index` é a autoridade final','return [...activeStops, ...finishedStops]', 'group.pending.length === 0']],
  ['components/home/RouteAccordion.tsx',['readRememberedRouteId','rememberOpenRouteId','toggleRouteOpen']],
  ['lib/route-ui-storage.ts',['dfl-route-last-open-v2','dfl-active-operational-route-v1','localStorage.setItem','try {']],
- ['store/useAppStore.ts',['automaticIndex','delivery.is_urgent ? head - 1 : tail + 1',"order_source: delivery.is_urgent ? 'manual' : delivery.order_source || 'smart'",'order_locked: delivery.order_locked === true && !delivery.is_urgent']],
+ ['store/useAppStore.ts',['automaticIndex','nextRouteInsertionIndex(delivery.is_urgent?head:tail,Boolean(delivery.is_urgent))',"order_source: delivery.is_urgent ? 'manual' : delivery.order_source || 'smart'",'order_locked: delivery.order_locked === true && !delivery.is_urgent']],
  ['lib/ifood-parser-quality.ts',['assessIfoodParseQuality','ID iFood']]
 ];
 let bad=0;

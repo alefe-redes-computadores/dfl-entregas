@@ -113,7 +113,7 @@ const component=fs.readFileSync('components/home/OperationalDemandCard.tsx','utf
 for(const required of ['aria-expanded={expanded}', 'latestSuccessfulSyncDiagnostic(ownerUid)', 'latestSyncDiagnostic(ownerUid)', 'readOnlyMarkerNeverUsed']) { if(required==='readOnlyMarkerNeverUsed') continue;ok(component.includes(required), 'UI '+required); }
 for(const prohibited of ['fetch(', 'runTransaction(', 'getDocs(', 'localStorage.setItem', 'sendWhatsApp']) ok(!component.includes(prohibited),'UI sem mutação '+prohibited);
 const home=fs.readFileSync('app/page.tsx','utf8');
-ok(home.includes('<OperationalDemandCard />'), 'Home integrada');
+ok(home.includes('<OperationalDemandCard actionableOnly />')&&component.includes("if(actionableOnly&&(signal.freshness!=='fresh'"), 'Home integrada apenas com sinal acionável confiável');
 ok(home.includes("import { OperationalDemandCard } from '@/components/home/OperationalDemandCard';"),'import Home');
 const pre=fs.readFileSync('scripts/pre-apk.cjs','utf8');
 ok(pre.includes("'scripts/test-r246-operational-demand.cjs'"),'suíte obrigatória');

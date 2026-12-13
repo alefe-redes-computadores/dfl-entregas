@@ -12,7 +12,7 @@ const charge=(delivery)=>Number(delivery.customer_charge??delivery.value??0);
 const readModule=(file,stubs)=>{
  const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
  const module={exports:{}};
- vm.runInNewContext(`(function(require,module,exports){${code}\n})`,{}, {filename:file})((id)=>{
+ vm.runInNewContext(`(function(require,module,exports){${code}\n})`,{process:{env:{NEXT_PUBLIC_DFL_FINANCIAL_EPOCH1:'false'}}}, {filename:file})((id)=>{
    if(!(id in stubs))throw new Error(`stub ausente: ${id}`);
    return stubs[id];
  },module,module.exports);
@@ -42,6 +42,7 @@ const inbox=readModule('lib/delivery-inbox.ts',{
  '@/lib/ifood-parser-quality':loadPure('lib/ifood-parser-quality.ts'),
  '@/lib/operation/marketplace-text-parser':loadPure('lib/operation/marketplace-text-parser.ts'),
 });
+verify(inbox.DELIVERY_INBOX_PREFIX==='dfl-delivery-inbox-v1:','Build legado preserva o namespace da caixa');
 const mk=(id,ifoodId,orderId,source='ifood')=>({id,source,rawText:'texto',parsed:{ifoodId,orderId,customerName:'M',address:'Rua A'}});
 let x=inbox.dedupeInboxImport([mk('1','123','321'),mk('2','123','321'),mk('3','124','322')],[]);
 verify(x.unique.length===2&&x.skipped===1,'Mesmo iFood ID dentro do lote é removido');

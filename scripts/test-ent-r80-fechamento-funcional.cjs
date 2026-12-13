@@ -37,20 +37,32 @@ ok(portal.includes("'https://confirmacao-entrega-propria.ifood.com.br'")&&portal
 ok(!/document\.querySelector\([^)]*iframe|iframe\.contentDocument|postMessage\(/.test(portal),'nao simular autorizacao nem acesso ao portal externo');
 const sheet=read(targets[1]);
 ok(sheet.includes("useState(phones.length>1?'':phones[0]?.id||'')"),'multiplos telefones sem escolha automatica');
-ok(sheet.includes("useState(addresses.length>1?'':addresses[0]?.id||'')"),'multiplos enderecos sem escolha automatica');
+const destPolicy={exports:{}};new Function('module','exports',ts.transpileModule(read('lib/operation/delivery-form-draft.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(destPolicy,destPolicy.exports);
+const initDest=destPolicy.exports.initialDeliveryAddressId, addresses=[{id:'a'},{id:'b'}];
+ok(initDest(addresses)===''&&initDest(addresses,'missing')===''&&initDest([{id:'a'}])==='a','multiplos enderecos sem escolha automatica');
+ok(initDest(addresses,'b')==='b'&&initDest([{id:'a'},{id:'a'}],'a')==='','somente escolha explícita e inequívoca preseleciona destino');
+ok(sheet.includes('useState(initialDeliveryAddressId(addresses,selectedPlaceAddress?.id))'),'política de escolha aplicada no seletor');
 ok(sheet.includes('phoneChoiceRequired=phones.length>1')&&sheet.includes('addressChoiceRequired=addressRequired&&addresses.length>1'),'exigencia so em escolhas ambiguas');
 ok(sheet.includes('aria-pressed={phoneId===item.id}')&&sheet.includes('aria-pressed={addressId===item.id}'),'contatos acessiveis e selecionaveis');
-ok(sheet.includes('disabled={adding || showAdd || phoneChoiceRequired || addressChoiceRequired}')&&sheet.includes('if(phoneChoiceRequired||addressChoiceRequired)return;'),'CTA bloqueado ate selecao real');
+ok(sheet.includes('disabled={adding || showAdd || phoneChoiceRequired || addressChoiceRequired || Boolean(initialDestination&&!selectedPlaceAddress)}')&&sheet.includes('if(phoneChoiceRequired||addressChoiceRequired||initialDestination&&!selectedPlaceAddress)return;'),'CTA bloqueado ate selecao real ou se vínculo tornou-se obsoleto');
 ok(sheet.includes('role="status"')&&sheet.includes('Escolha explicitamente o endereço'),'orientacao visivel');
-ok(sheet.includes("setAddressId(addresses.length>1?'':addresses[0]?.id||'')")&&sheet.includes('[customer.id]'),'troca de cliente nao reaproveita destino antigo');
+ok(sheet.includes('setAddressId(initialDeliveryAddressId(addresses,selectedPlaceAddress?.id))')&&sheet.includes('[customer.id,initialDestination?.bindingId]')&&sheet.includes('setAddedAddress(undefined)'),'troca de cliente ou vínculo nao reaproveita destino antigo');
 ok(sheet.includes('onAddAddress')&&sheet.includes('onUseTemporary')&&sheet.includes('setAddressId(saved.id)'),'endereco permanente e temporario preservados');
 ok(sheet.includes('disabled={adding||temporaryAddress.trim().length<8||phoneChoiceRequired}'),'destino temporario nao deduz telefone');
 const autocomplete=read(targets[4]);
-ok(autocomplete.includes('onSelect?.(customer, typedQuery)')&&autocomplete.includes('sameCustomerIdentityAddress'),'cliente exige escolha e identidade compatível');
+ok(autocomplete.includes('if(onSelect)onSelect(customer,typedQuery)')&&autocomplete.includes('if(!candidate||candidate.incompatible)return')&&autocomplete.includes('sameCustomerIdentityAddress'),'cliente exige escolha e identidade compatível');
 for(const path of [targets[2],targets[3]]){
  const src=read(path);
  const label=path.includes('nova')?'Nova':'Editar';
- ok(src.includes('CustomerDestinationSheet customer={pendingContactCustomer} addressRequired={fulfillmentMode!==\'pickup\'}'),label+' distingue entrega e retirada');
+ const ast=ts.createSourceFile(path,src,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
+ let destinationSheet;
+ function visit(node){if(ts.isJsxOpeningElement(node)||ts.isJsxSelfClosingElement(node)){if(node.tagName.getText(ast)==='CustomerDestinationSheet')destinationSheet=node;}ts.forEachChild(node,visit);}
+ visit(ast);ok(Boolean(destinationSheet),label+' seletor de destino acessível');
+ const attributes=destinationSheet.attributes.properties;
+ const attr=name=>attributes.find(a=>ts.isJsxAttribute(a)&&a.name.getText(ast)===name)?.initializer?.expression?.getText(ast);
+ const needsAddress=new Function('fulfillmentMode','return ('+attr('addressRequired')+');');
+ ok(needsAddress('delivery')===true&&['pickup','counter','external_delivery'].every(mode=>needsAddress(mode)===false),label+' distingue entrega e retirada');
+ ok(attr('initialDestination')==='pendingPlaceDestination'&&attr('customer').includes('pendingContactCustomer.id')&&attr('customer').includes('customers.find'),label+' mantém destino explícito e cadastro revalidado');
  ok(src.includes('if(!applyCustomerSelection(pendingContactCustomer,phone,address))return;'),label+' seletor nao fecha ao rejeitar identidade iFood');
  ok(src.includes("toast.success('Cliente carregado.');\n    return true;"),label+' confirma selecao valida');
  ok(src.includes("toast.warning('Cliente diferente do pedido iFood.")&&src.includes('return false;'),label+' impede contato iFood incompatível');

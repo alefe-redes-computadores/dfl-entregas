@@ -3,11 +3,11 @@ import { doc, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import { isSuperadminUid } from '@/lib/access/roles';
 import { appendCustomerReview } from '@/lib/customer-review';
-import type { Customer, CustomerReviewState, CustomerOperationalReview } from '@/types';
+import type { Customer, CustomerReviewState, CustomerOperationalReview, CustomerReviewCategory } from '@/types';
 
 export async function recordCustomerReview(input: {
   customerId: string; state: CustomerReviewState; reason: string;
-  relatedDeliveryId?: string;
+  relatedDeliveryId?: string; category?: CustomerReviewCategory;
 }): Promise<CustomerOperationalReview> {
   const actor = auth.currentUser;
   if (!actor || !isSuperadminUid(actor.uid)) throw new Error('Somente o proprietário pode registrar revisões.');
@@ -21,7 +21,7 @@ export async function recordCustomerReview(input: {
     if (!snap.exists()) throw new Error('Cliente não encontrado no servidor.');
     const current = snap.data() as Customer;
     const next = appendCustomerReview({
-      previous: current.operational_review, state: input.state, reason: input.reason,
+      previous: current.operational_review, state: input.state, reason: input.reason, category: input.category,
       actorUid: actor.uid, eventId, occurredAt, relatedDeliveryId: input.relatedDeliveryId,
     });
     tx.update(ref, { operational_review: next, operational_review_server_at: serverTimestamp() });

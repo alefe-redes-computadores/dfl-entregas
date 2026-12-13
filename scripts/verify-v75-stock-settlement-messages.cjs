@@ -29,5 +29,12 @@ ok(page.includes('Quanto voltou fisicamente para a loja?')&&page.includes('settl
 ok(page.includes('Pix enviado ao motoboy deve ser lançado como Adiantamento'),'Pix separado do retorno físico');
 ok(whatsapp.includes("item.origin === 'ifood' && item.ifood_id")&&whatsapp.includes('Pedir código de 4 dígitos'),'mensagem agrupada prioriza ID e código');
 ok(!whatsapp.includes("const equation = groupedOrders.map")&&!whatsapp.includes("const equation=groupedDeliveries.map"),'equações repetitivas removidas');
-ok(whatsapp.includes('Total da parada a cobrar')&&whatsapp.includes("filter(item=>!deliveryPaid(item))")||whatsapp.includes("filter(item => !deliveryPaid(item))"),'valor só aparece quando existe cobrança');
+ok(whatsapp.includes('Total da parada a cobrar')&&whatsapp.includes("filter(item=>hasDirectPaymentPending(item))")&&whatsapp.includes("filter((item) => hasDirectPaymentPending(item))"),'valor só aparece quando existe cobrança direta');
+const finance=moduleFrom('lib/delivery-finance.ts',{});
+for(const origin of ['ifood','food99','keeta']){
+ const external={origin,fulfillment_mode:'external_delivery',payment_method:'dinheiro',value:60,is_paid:false,change_for:100};
+ ok(!finance.hasDirectPaymentPending(external)&&finance.deriveDeliveryPaymentState(external)==='platform_managed','marketplace externo não gera cobrança ou troco '+origin);
+ ok(finance.hasDirectPaymentPending({...external,fulfillment_mode:'delivery'}),'entrega própria mantém cobrança '+origin);
+}
+ok(!finance.hasDirectPaymentPending({fulfillment_mode:'delivery',payment_method:'pix',is_paid:true}),'pedido quitado não cobra novamente');
 console.log('\nV75 ESTOQUE + ACERTO + MENSAGENS: CONTRATOS OK');

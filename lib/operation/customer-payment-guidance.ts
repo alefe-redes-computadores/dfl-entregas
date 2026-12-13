@@ -12,7 +12,7 @@ export function customerPaymentGuidance(customer:Pick<Customer,'operational_revi
   if(!review || review.state!=='observacao')return {level:'none',title:'Sem recomendação de cobrança',explanation:'Não existe observação operacional ativa.',referenceIds:[]};
   const relatedId=review.events?.filter(e=>e.state==='observacao'&&financialWords.test(e.reason)).slice(-1)[0]?.related_delivery_id;
   const explicitFinancialReview=financialWords.test(review.reason||'') && Boolean(relatedId);
-  const pending=deliveries.filter(d=>d.completed===true && d.is_paid!==true &&
+  const pending=deliveries.filter(d=>d.fulfillment_mode!=='external_delivery'&&d.completed===true && d.is_paid!==true &&
     d.payment_state!=='paid' && d.id===relatedId);
   if(explicitFinancialReview&&pending.length){return {
     level:'prepaid_recommended',title:'Pagamento antecipado recomendado',

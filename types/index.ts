@@ -3,7 +3,8 @@ export type PaymentMethod = 'dinheiro' | 'pix' | 'cartao_credito' | 'cartao_debi
 export type DeliveryPaymentState =
   | 'paid'
   | 'collect_on_delivery'
-  | 'pending';
+  | 'pending'
+  | 'platform_managed';
 export type RouteStatus = 'aberta' | 'fechada';
 export type OrderOrigin = 'ifood' | 'food99' | 'keeta' | 'loja';
 export type IntegrationSourceSystem = 'dfl_site' | 'dfl_entregas';
@@ -409,6 +410,8 @@ export interface SiteOrderTimelineEntry {
 
 export interface Delivery {
   id: string;
+  /** Local operational destination at explicit link confirmation; historical, never inferred from an address. */
+  selected_place?: import('@/lib/operation/delivery-form-draft').DeliveryPlaceSelection;
   route_id: string;
   /** Local operational competence, recorded from a confirmed opening receipt.
    * Commercial timestamps and platform identities are unchanged. */
@@ -483,7 +486,8 @@ export interface Delivery {
   customer_id: string;
   value: number;
   is_paid: boolean;
-  payment_method: PaymentMethod;
+  /** Null means no DFL collection method applies; legacy records remain unchanged. */
+  payment_method: PaymentMethod | null;
   /** Partes de pagamento validadas em centavos. Ausente nos pedidos legados. */
   payment_splits?: import('@/lib/delivery-payment-split').DeliveryPaymentPart[];
   /**
@@ -574,9 +578,12 @@ export interface CustomerPhone { id: string; number: string; label?: string; pri
 export interface CustomerAddress { id: string; address: string; neighborhood?: string; maps_link?: string; reference?: string; label?: string; primary?: boolean; }
 
 export type CustomerReviewState = 'normal' | 'observacao' | 'revisado';
+export type CustomerReviewCategory = 'positive' | 'informative' | 'attention';
 export interface CustomerOperationalReviewEvent {
   id: string;
   state: CustomerReviewState;
+  /** Categoria factual independente do estado da revisão. Ausente nos registros legados. */
+  category?: CustomerReviewCategory;
   reason: string;
   actor_uid: string;
   occurred_at: string;

@@ -45,7 +45,7 @@ export function recordedSettlementRows(expense:OperationalExpense,detailed=false
 }
 export function recordedSettlementText(expense:OperationalExpense,name:string,date:string):string{
  const label=expense.motoboy_name?.trim()||name;
- return ['*ACERTO REGISTRADO · DFL ENTREGAS*',label,date.split('-').reverse().join('/'),...recordedSettlementRows(expense,true).map(r=>r.label+': '+r.value),'Valores do registro original. Não comprovam transferência posterior. Detalhes de rota e pedidos não foram congelados neste recibo.'].join('\n');
+ return ['🧾 *ACERTO REGISTRADO · DFL ENTREGAS*','*Motoboy:* '+label,'*Data:* '+date.split('-').reverse().join('/'),'','*Valores e informações do registro*',...recordedSettlementRows(expense,true).map(r=>'• '+r.label+': '+r.value),'','──────────────────','Valores do registro original. Não comprovam transferência posterior. Detalhes de rota e pedidos não foram congelados neste recibo.'].join('\n');
 }
 
 /** Read-only projection for CTX02. Never use the current tariff to reconstruct a receipt,

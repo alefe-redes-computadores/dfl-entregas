@@ -306,8 +306,8 @@ export default function OperationalDiagnosticsPage() {
         <p className="mt-2 text-[10px] text-zinc-500">Amostra da conta atual neste aparelho; sem novas consultas à nuvem. Histórico legado sem conta identificada preservado separadamente. Detalhes privados são omitidos ao copiar.</p>
       </section>
 
-      {collectionHotspots.length > 0 && <section aria-label="Ranking local de coleções" className="mt-3 rounded-2xl border border-zinc-800 bg-zinc-900/45 p-3">
-        <div className="flex items-center gap-2"><Database size={15} className="text-sky-300" /><p className="text-xs font-black text-zinc-200">Volume por coleção</p></div>
+      {collectionHotspots.length > 0 && <details aria-label="Ranking local de coleções" className="mt-3 rounded-2xl border border-zinc-800 bg-zinc-900/45 p-3">
+        <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-xs font-bold text-zinc-200"><Database size={15} className="text-sky-300"/>Diagnóstico técnico · volume de dados</summary>
         <p className="mt-1 text-[10px] leading-relaxed text-zinc-500">Média dos últimos cinco sucessos locais (até cinco coleções). Zero consultas extras.</p>
         <div className="mt-3 space-y-2">{collectionHotspots.map((item) => (
           <div key={item.name} className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-zinc-800/70 bg-zinc-950/40 px-3 py-2">
@@ -316,16 +316,16 @@ export default function OperationalDiagnosticsPage() {
           </div>
         ))}</div>
         <p className="mt-2 text-[10px] text-zinc-600">Documentos retornados não equivalem a leituras faturadas. Examine picos antes de mudar índices ou regras do Firestore.</p>
-      </section>}
+      </details>}
 
-      <section aria-label="Tempos das confirmações operacionais" className="mt-3 rounded-2xl border border-cyan-500/20 bg-zinc-900/45 p-3" data-dfl-action-latency="true">
-        <div className="flex items-center gap-2"><Activity size={16} className="text-cyan-400"/><h2 className="text-xs font-black text-zinc-100">Tempo de confirmação</h2></div>
+      <details aria-label="Tempos das confirmações operacionais" className="mt-3 rounded-2xl border border-cyan-500/20 bg-zinc-900/45 p-3" data-dfl-action-latency="true">
+        <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-xs font-black text-zinc-100"><Activity size={16} className="text-cyan-400"/>Tempo de confirmação · detalhes técnicos</summary>
         <p className="mt-1 text-[10px] leading-relaxed text-zinc-500">Últimas 60 medições neste aparelho. Nenhum nome, ID, valor ou endereço. Os tempos não provam a origem exata da lentidão.</p>
         {actionLatencyGroups.length > 0 ? <div className="mt-3 space-y-2">{actionLatencyGroups.map((item) => <div key={item.kind} className="rounded-xl border border-zinc-800 bg-zinc-950/50 p-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-[11px] text-zinc-200">{item.label}</b><span className="text-[10px] font-black tabular-nums text-cyan-300">{item.confirmed ? <>P50 {((item.p50Ms ?? 0) / 1000).toFixed(2)}s · P90 {(item.p90Ms / 1000).toFixed(2)}s{item.p95Ms !== null && ` · P95 ${(item.p95Ms / 1000).toFixed(2)}s`}</> : 'Sem confirmação medida'}</span></div>
           <p className="mt-1 text-[9px] text-zinc-500">{item.confirmed} confirmados · {item.failures} falhas/parciais · {item.slow} acima de 4s</p>
         </div>)}</div> : <p className="mt-3 text-[11px] text-zinc-500">Sem medições. Inicie uma rota ou conclua uma entrega para começar.</p>}
-      </section>
+      </details>
 
       <button type="button" disabled={isSyncing || syncChecking} onClick={handleSync} className="mt-3 flex h-13 w-full items-center justify-center gap-2 rounded-2xl border border-cyan-500/25 bg-cyan-500/10 px-4 py-3.5 text-sm font-black text-cyan-300 active:scale-[.98] disabled:opacity-50">
         <RefreshCw size={17} className={isSyncing || syncChecking ? 'animate-spin' : ''} />
@@ -363,7 +363,7 @@ export default function OperationalDiagnosticsPage() {
           <button type="button" disabled={Boolean(recoveryBusy)} onClick={() => void loadRecovery()} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-zinc-800 bg-zinc-950 text-zinc-400 disabled:opacity-50" aria-label="Consultar fila"><RefreshCw size={15} className={recoveryBusy === 'loading' ? 'animate-spin' : ''}/></button>
         </div>
         {recovery && <>
-          <div className="mt-3 grid grid-cols-4 gap-1.5">{(['pending','processing','failed','dead_letter'] as const).map((status)=><div key={status} className="rounded-xl border border-zinc-800 bg-zinc-950/50 p-2 text-center"><b className="block text-sm text-zinc-100">{Number.isSafeInteger(recovery.stats[status])&&recovery.stats[status]>=0?recovery.stats[status]:'—'}</b><span className="text-[7px] uppercase text-zinc-600">{status === 'dead_letter' ? 'bloqueado' : status}</span></div>)}</div>
+          <div className="mt-3 grid grid-cols-4 gap-1.5">{(['pending','processing','failed','dead_letter'] as const).map((status)=><div key={status} className="rounded-xl border border-zinc-800 bg-zinc-950/50 p-2 text-center"><b className="block text-sm text-zinc-100">{Number.isSafeInteger(recovery.stats[status])&&recovery.stats[status]>=0?recovery.stats[status]:'—'}</b><span className="text-[7px] uppercase text-zinc-600">{status === 'dead_letter' ? 'Bloqueados' : status==='pending'?'Pendentes':status==='processing'?'Em andamento':'Com falha'}</span></div>)}</div>
           <div className="mt-3 space-y-2">{recovery.issues.map((issue)=><article key={issue.eventId} className="rounded-xl border border-zinc-800 bg-black/20 p-3"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><b className="block truncate text-[10px] text-zinc-200">{issue.eventType}</b><span className="block truncate text-[8px] text-zinc-600">{issue.entityId} · tentativa {issue.attempts}</span></div><span className={`rounded-md px-1.5 py-1 text-[7px] font-black uppercase ${issue.status === 'failed' || issue.status === 'dead_letter' ? 'bg-red-500/10 text-red-400' : 'bg-amber-500/10 text-amber-400'}`}>{issue.status}</span></div>{issue.lastError&&<p className="mt-2 text-[10px] text-red-300/80">Falha registrada. Confira o pedido antes de repetir.</p>}<button type="button" disabled={Boolean(recoveryBusy)} onClick={()=>void retryEvent(issue.eventId)} className="mt-2 flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-violet-500/20 bg-violet-500/[.07] text-[9px] font-black text-violet-300 disabled:opacity-50"><RotateCcw size={13} className={recoveryBusy === issue.eventId ? 'animate-spin' : ''}/>{recoveryBusy === issue.eventId ? 'Reprocessando...' : 'Reprocessar este evento'}</button></article>)}</div>
           {!recovery.issues.length&&<p className="mt-3 rounded-xl border border-dashed border-zinc-800 p-4 text-center text-[10px] text-emerald-400">Sem pendência no relay Entregas → Site. WhatsApp não verificado.</p>}
         </>}
@@ -386,7 +386,7 @@ export default function OperationalDiagnosticsPage() {
         </section>
       )}
 
-      <section className="mt-4 space-y-2">
+      <details className="mt-4 space-y-2 rounded-2xl border border-zinc-800 p-3"><summary className="min-h-11 cursor-pointer text-xs font-bold">Histórico técnico de sincronização · {entries.length}</summary>
         {entries.map((entry) => (
           <article key={entry.id} className="rounded-2xl border border-zinc-800 bg-zinc-900/35 p-3">
             <div className="flex items-center justify-between gap-2">
@@ -400,7 +400,7 @@ export default function OperationalDiagnosticsPage() {
           </article>
         ))}
         {!entries.length && <div className="rounded-2xl border border-dashed border-zinc-800 p-6 text-center text-xs text-zinc-600">Sincronize o aplicativo para iniciar o histórico.</div>}
-      </section>
+      </details>
 
       <div className="mt-4 grid grid-cols-2 gap-2">
         <button type="button" onClick={copy} className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-cyan-500 font-black text-zinc-950"><Clipboard size={16} />Copiar</button>

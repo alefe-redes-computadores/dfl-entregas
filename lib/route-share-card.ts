@@ -1,7 +1,7 @@
 import type { Delivery, Route } from '@/types';
 import { routeOrganizationLabel } from '@/lib/whatsapp';
 import { groupDeliveriesByStop } from '@/lib/route-stops';
-import { deriveDeliveryPaymentState } from '@/lib/delivery-finance';
+import { deriveDeliveryPaymentState, hasDirectPaymentPending } from '@/lib/delivery-finance';
 import { routeStartedAt } from '@/lib/operational-time';
 import { firstValidTimestamp } from '@/lib/reports/time';
 import { canonicalizeOperationalAddress } from '@/lib/operational-address';
@@ -63,8 +63,8 @@ export async function buildRouteShareCard(
     try { map = await loadImage(mapUrl); } catch { /* Sem mapa confiável: priorizar dados operacionais. */ }
   }
   const paid = deliveries.filter(item => deriveDeliveryPaymentState(item) === 'paid').length;
-  const chargeable = deliveries.filter(item => deriveDeliveryPaymentState(item) !== 'paid' && item.payment_method !== 'pix');
-  const pendingPix = deliveries.filter(item => deriveDeliveryPaymentState(item) !== 'paid' && item.payment_method === 'pix');
+  const chargeable = deliveries.filter(item => hasDirectPaymentPending(item) && item.payment_method !== 'pix');
+  const pendingPix = deliveries.filter(item => hasDirectPaymentPending(item) && item.payment_method === 'pix');
   const cardOrders = chargeable.filter(item => /cart[aã]o|cartao|cr[eé]dito|d[eé]bito/i.test(item.payment_method || ''));
   const cashOrders = chargeable.filter(item => item.payment_method === 'dinheiro');
   const pendingCodes = deliveries.filter(item => item.origin === 'ifood' && !item.confirmation_code).length;
@@ -121,7 +121,7 @@ export async function buildRouteShareCard(
   groups.forEach((group, index) => {
     if (y + 108 >= canvas.height - checklistHeight - 110) { skipped += 1; return; }
     const stop = group.representative;
-    const unpaid = group.deliveries.filter(item => deriveDeliveryPaymentState(item) !== 'paid');
+    const unpaid = group.deliveries.filter(item => hasDirectPaymentPending(item));
     const pendingCharges = unpaid.map(item => ({
       payment_method: item.payment_method,
       amount: Math.max(0, Number(item.customer_charge ?? item.value) || 0),

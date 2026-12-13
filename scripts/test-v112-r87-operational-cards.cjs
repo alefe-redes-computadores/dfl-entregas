@@ -29,7 +29,7 @@ for(const file of ['components/home/DeliveryCard.tsx',f]){
 const card=fs.readFileSync('components/home/DeliveryCard.tsx','utf8');
 const pre=fs.readFileSync('scripts/pre-apk.cjs','utf8');
 ok(card.includes('firstActionableCardIssue(groupedDeliveries, route.id, (id) => getCustomerById(id)?.address)'),'toda a parada avaliada');
-ok(card.includes('href={`/entregas/editar?id=${encodeURIComponent(cardIssue.deliveryId)}${operationalDateQuery}`}'),'corrige o pedido exato');
+ok(card.includes('href={withCurrentOperationalReturnTo(`/entregas/editar?id=${encodeURIComponent(cardIssue.deliveryId)}${operationalDateQuery}`)}'),'corrige o pedido exato');
 ok(card.includes('data-no-card-swipe="true"')&&card.includes('event.stopPropagation(); impact(ImpactStyle.Light);'),'link nao ativa swipe');
 ok(card.includes('role="alert" aria-label="Pendência da parada"'),'alerta acessivel');
 ok(card.includes('!delivery.completed && !cardIssue && addressQuality.needsReview'),'alerta de endereco nao duplica');

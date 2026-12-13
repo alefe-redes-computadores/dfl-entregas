@@ -6,6 +6,7 @@ import { AlertTriangle, CheckCircle2, ClipboardCopy, ChevronDown, MapPin, Packag
 import type { Delivery } from '@/types';
 import { briefingText, routeStopBriefing } from '@/lib/operation/route-stop-briefing';
 import { toast } from '@/lib/operational-toast';
+import {withCurrentOperationalReturnTo} from '@/lib/native/navigation';
 
 /** Painel opcional de conferencia. Nenhum listener, escrita, geocodificacao ou mutacao. */
 export function RouteStopBriefing({ deliveries, routeName }: { deliveries: Delivery[]; routeName: string }) {
@@ -33,7 +34,7 @@ export function RouteStopBriefing({ deliveries, routeName }: { deliveries: Deliv
         {pending.length===0 ? <p className="text-xs text-emerald-300"><CheckCircle2 size={14} className="mr-1 inline"/>Todas as paradas concluídas.</p> : pending.map((stop,i)=><article key={stop.key} className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3">
           <div className="flex items-start gap-2"><span className="rounded-lg bg-zinc-800 px-2 py-1 text-[10px] font-black">{i+1}</span><div className="min-w-0 flex-1"><p className="truncate text-xs font-bold text-zinc-100">{stop.title} {stop.urgent?'· URGENTE':''}</p><p className="mt-1 text-[11px] text-zinc-400">{stop.address}</p><p className="mt-1 text-[10px] text-zinc-500">{stop.pending} pendente(s) · {stop.completed} concluído(s){stop.orderIds.length ? ` · ${stop.orderIds.map(id=>'#'+id).join(' / ')}`:''}</p></div></div>
           {(stop.needsAddress||stop.missingIfoodCode>0||stop.needsLocation)&&<div className="mt-2 flex flex-wrap gap-1.5 text-[10px]">{stop.needsAddress&&<span className="rounded-lg bg-amber-500/10 px-2 py-1 text-amber-300"><AlertTriangle size={11} className="mr-1 inline"/>Conferir endereço</span>}{stop.missingIfoodCode>0&&<span className="rounded-lg bg-amber-500/10 px-2 py-1 text-amber-300">Código iFood pendente</span>}{stop.needsLocation&&<span className="rounded-lg bg-zinc-800 px-2 py-1 text-zinc-400"><MapPin size={11} className="mr-1 inline"/>Sem link de mapa</span>}</div>}
-          {(stop.needsAddress||stop.missingIfoodCode>0)&&<button type="button" onClick={()=>router.push(`/entregas/editar?id=${encodeURIComponent(stop.deliveryIds[0])}`)} className="mt-2 min-h-10 rounded-xl border border-sky-500/20 bg-sky-500/10 px-3 text-[11px] font-bold text-sky-200">Revisar entrega</button>}
+          {(stop.needsAddress||stop.missingIfoodCode>0)&&<button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(`/entregas/editar?id=${encodeURIComponent(stop.deliveryIds[0])}`,true))} className="mt-2 min-h-10 rounded-xl border border-sky-500/20 bg-sky-500/10 px-3 text-[11px] font-bold text-sky-200">Revisar entrega</button>}
         </article>)}
       </div>}
     </section>

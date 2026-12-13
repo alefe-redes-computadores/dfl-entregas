@@ -70,8 +70,19 @@ ok(move.includes('if(quantity.trim())')&&move.includes('Salve ou limpe a quantid
 ok(settlement.includes('receiptImagePages(settlementImageRows)'),'acerto tem páginas, sem resumo gigante');
 ok(settlement.includes('preparedImages.push({dataUrl,filename})')&&settlement.includes('text:caption,files:savedUris')&&settlement.includes('savedUris.push(saved.uri)'),'APK compartilha TODAS as páginas');
 ok(settlement.includes('filePage')&&settlement.includes('files:File[]'),'páginas nomeadas e compartilhadas na PWA');
-ok(settlement.includes('visibleImageRows=settlementImageRows.slice(0,72)')&&settlement.includes('imageExtraRows'),'contrato legado de limite preservado');
-ok(!settlement.includes('+ ${imageExtraRows} linhas omitidas na imagem · confira no app') || settlement.includes('receiptImagePages'),'nenhuma linha fica sem página');
+const receipt=load('lib/settlement-receipt-presentation.ts');
+for(const n of [0,1,28,29,72,100,201]){
+ const rows=Array.from({length:n},(_,i)=>i%7===0?{type:'header',id:i}:i%2===0?{type:'detail',id:i,meta:'pedido'}:{type:'detail',id:i});
+ const pages=receipt.receiptImagePages(rows);
+ eq(pages.flat(),rows,'recibo real preserva todos os registros '+n);
+ for(const page of pages){
+  ok(page.length<=28,'limite histórico de 28 registros preservado');
+  const height=Math.ceil((1340+receipt.receiptDetailHeight(page)+84)*receipt.RECEIPT_DETAIL_SCALE);
+  ok(height<=2000&&height*Math.ceil(1080*receipt.RECEIPT_DETAIL_SCALE)<=3000000,'bitmap dentro do orçamento');
+ }
+}
+assert.throws(()=>receipt.receiptDetailHeight(Array.from({length:73},()=>({type:'detail'}))),/limite seguro/);
+ok(settlement.includes('const visibleImageRows=settlementImageRows;')&&settlement.includes('receiptDetailHeight(visibleImageRows)')&&!settlement.includes('linhas omitidas na imagem'),'renderização integral sem truncamento');
 const pre=read('scripts/pre-apk.cjs');
 ok(pre.includes("'scripts/test-r299-p14-stock-settlement.cjs'")&&pre.includes("'scripts/test-r299-p13-stock-shopping.cjs'"),'P13 e P14 registrados no mesmo PRE-APK');
 console.log(`R299 P14: ${checks} contratos de contagem, fila, imagem paginada, TSX e regressão OK.`);

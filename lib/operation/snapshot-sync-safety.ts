@@ -10,7 +10,7 @@ export function operationalDeliverySignature(value: {
   updated_at?: string; route_id?: string | null; order_index?: number | null;
   completed?: boolean; confirmation_code?: string | null; is_paid?: boolean;
   value?: number; customer_charge?: number; address_string?: string;
-  maps_link?: string; payment_method?: string; is_urgent?: boolean;
+  maps_link?: string; payment_method?: string | null; is_urgent?: boolean;
   stop_group_id?: string; delivery_attempts?: unknown[];
   site_completion_sync_pending?:boolean;site_completion_synced_at?:string;
 }): string {

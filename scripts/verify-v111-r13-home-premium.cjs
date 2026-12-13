@@ -65,7 +65,7 @@ check('filtro inválido de motoboy é limpo na mudança de dia', /!activeMotoboy
 check('rotas abertas seguem visíveis', /openRoutes\.map\(\(route, index\)/.test(page));
 check('resumo financeiro segue respeitando privacidade', /isPrivacyMode\s*\? 'R\$ •••'/.test(page));
 check('rotas fechadas são recolhidas após transição', /previousRouteStatus\.current !== 'fechada'/.test(route) && /setIsOpen\(false\)/.test(route));
-check('sequência e ferramentas recolhidas na conclusão', /setSequenceShowAll\(false\)/.test(route) && /setShowRouteTools\(false\)/.test(route));
+check('sequência e ferramentas recolhidas na conclusão', /setSequenceShowAll\(false\)/.test(route) && /setRouteToolsOpen\(false\)/.test(route));
 check('painel fechado preserva opção de expansão manual', /onClick=\{toggleRouteOpen\}/.test(route));
 check('revisões de dados não disparam resets de expansão', /\[defaultOpen, isVirtualRoute, route\.id\]/.test(route));
 check('fechamento continua transacional no store', /closeRoute = useAppStore/.test(route) && /closingRouteIds\.includes/.test(route));

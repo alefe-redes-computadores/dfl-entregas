@@ -43,7 +43,7 @@ const deps={
  '@/lib/route-stops':{deliveryStopKey:key,stopNumberMap:items=>new Map(items.map((d,i)=>[key(d),i+1])),groupDeliveriesByStop:items=>{const m=new Map();for(const d of items){const k=key(d);if(!m.has(k))m.set(k,[]);m.get(k).push(d)}return [...m].map(([key,rows])=>({key,representative:rows[0],deliveries:rows}));}},
  '@/lib/route-cash-flow':{routeCashFlow:()=>({cashOrders:[],initialCash:0})},
  '@/lib/route-change-plan':{buildRouteChangePlan:()=>({lines:[],flow:{initialCash:0,tenderedCash:0,plannedCashChange:0,plannedPixChange:0,expectedPhysicalReturn:0}})},
- '@/lib/delivery-finance':{deriveDeliveryPaymentState:d=>d.is_paid?'paid':'pending'},
+ '@/lib/delivery-finance':loadTs('lib/delivery-finance.ts'),
  '@/lib/delivery-payment-split':{deliverySplitStatus:d=>{if(d.payment_splits?.length) throw Error('Legacy iFood fixture unexpectedly contains split payments');return null;}},
  '@/lib/operation/ifoodOrderCode':codeApi,
  '@/lib/operation/route-beverage-checklist':beverageChecklist,

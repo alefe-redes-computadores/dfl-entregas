@@ -28,7 +28,10 @@ for(const value of [
   'export function sanitizeSyncDiagnostics(value: unknown)',
   'Number.isFinite(Date.parse(value))',
   'result.length >= MAX_ENTRIES',
-  'return sanitizeSyncDiagnostics(JSON.parse(localStorage.getItem(key)',
+  'const persisted = sanitizeSyncDiagnostics(JSON.parse(localStorage.getItem(key)',
+  'return sanitizeSyncDiagnostics([...(volatileErrors.get(key) || []), ...persisted]);',
+  'return sanitizeSyncDiagnostics(volatileErrors.get(key) || []);',
+  'message: safeSyncErrorMessage(entry.message)',
   'entries = sanitizeSyncDiagnostics(entries);',
   "key !== '__proto__'",
 ]) check(sync.includes(value),'sync diagnostic sanitization: '+value);

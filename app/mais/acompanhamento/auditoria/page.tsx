@@ -9,6 +9,9 @@ import { isSuperadminUid } from '@/lib/access/roles';
 import { useAppStore } from '@/store/useAppStore';
 import { dateKey, shiftDateKey } from '@/lib/operational-time';
 import { toast } from '@/lib/operational-toast';
+import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
+import {useFilterDraft} from '@/hooks/useFilterDraft';
+import {operationalBackTarget} from '@/lib/native/navigation';
 import { TrackingBatchAudit } from '@/components/tracking/TrackingBatchAudit';
 import { auditReportText, type AuditSummary } from '@/lib/tracking/gate3/batch-audit';
 
@@ -29,6 +32,7 @@ export default function TrackingBatchAuditPage(){
   const deliveries=useAppStore(s=>s.deliveries);
   const [period,setPeriod]=useState<Period>('7d');
   const [origin,setOrigin]=useState<Origin>('all');
+  const filterDraft=useFilterDraft({period,origin});
   const [page,setPage]=useState(0);
   const [busy,setBusy]=useState(false);
   const [summary,setSummary]=useState<AuditSummary|null>(null);
@@ -83,11 +87,13 @@ export default function TrackingBatchAuditPage(){
   };
   if(!allowed)return <div className="dfl-page"><LockKeyhole className="text-zinc-500"/><h1 className="mt-3 text-lg font-black text-zinc-100">Área administrativa restrita</h1></div>;
   return <main className="dfl-page space-y-4 pb-28">
-    <header className="flex items-start gap-3"><button type="button" onClick={()=>router.push('/mais/acompanhamento')} aria-label="Voltar para Central" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900"><ArrowLeft size={18}/></button><div><p className="text-[10px] font-black uppercase tracking-[.16em] text-cyan-400">Gate 3 · Operação segura</p><h1 className="font-heading text-xl font-black text-zinc-100">Auditoria por lote</h1><p className="mt-1 text-xs leading-relaxed text-zinc-500">Conferência sob demanda de até 20 pedidos confirmados por lote.</p></div></header>
+    <header className="flex items-start gap-3"><button type="button" onClick={()=>router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/mais/acompanhamento')} aria-label="Voltar para Central" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900"><ArrowLeft size={18}/></button><div><p className="text-[10px] font-black uppercase tracking-[.16em] text-cyan-400">Conferência operacional</p><h1 className="font-heading text-xl font-black text-zinc-100">Auditoria por lote</h1><p className="mt-1 text-xs leading-relaxed text-zinc-500">Conferência sob demanda de até 20 pedidos confirmados por lote.</p></div></header>
     <div className="rounded-2xl border border-amber-500/25 bg-amber-500/[.05] p-3"><div className="flex items-center gap-2 text-xs font-black text-amber-200"><ShieldCheck size={16}/> Sem ativação, sem gravação</div><p className="mt-1 text-[11px] text-zinc-400">Os filtros usam seu cache local apenas para selecionar IDs. O servidor verifica a empresa e as evidências de cada pedido. Nenhum envio, token ou link é criado.</p></div>
     <section className="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-900/45 p-3"><div className="flex items-center gap-2 text-xs font-black text-zinc-200"><Filter size={15}/> Selecionar amostra</div>
-      <div className="flex gap-2 overflow-x-auto pb-1" aria-label="Período">{periods.map(([key,name])=><button key={key} type="button" onClick={()=>choosePeriod(key)} className={`min-h-10 shrink-0 rounded-xl border px-3 text-[11px] font-bold ${period===key?'border-cyan-500/40 bg-cyan-500/10 text-cyan-100':'border-zinc-800 text-zinc-400'}`}>{name}</button>)}</div>
-      <div className="flex gap-2 overflow-x-auto pb-1" aria-label="Origem">{origins.map(([key,name])=><button key={key} type="button" onClick={()=>chooseOrigin(key)} className={`min-h-10 shrink-0 rounded-xl border px-3 text-[11px] font-bold ${origin===key?'border-cyan-500/40 bg-cyan-500/10 text-cyan-100':'border-zinc-800 text-zinc-400'}`}>{name}</button>)}</div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs text-zinc-400">{periods.find(([key])=>key===period)?.[1]} · {origins.find(([key])=>key===origin)?.[1]}</span><FilterTrigger onClick={filterDraft.begin} count={Number(period!=='7d')+Number(origin!=='all')}/></div>
+      {filterDraft.open&&<FilterSheet title="Filtrar auditoria" onClose={filterDraft.cancel}>      <div className="grid grid-cols-2 gap-2" aria-label="Período">{periods.map(([key,name])=><button key={key} type="button" aria-pressed={filterDraft.value.period===key} onClick={()=>filterDraft.patch({period:key})} className={`min-h-10 rounded-xl border px-3 text-[11px] font-bold ${filterDraft.value.period===key?'border-cyan-500/40 bg-cyan-500/10 text-cyan-100':'border-zinc-800 text-zinc-400'}`}>{name}</button>)}</div>
+      <div className="grid grid-cols-2 gap-2" aria-label="Origem">{origins.map(([key,name])=><button key={key} type="button" aria-pressed={filterDraft.value.origin===key} onClick={()=>filterDraft.patch({origin:key})} className={`min-h-10 rounded-xl border px-3 text-[11px] font-bold ${filterDraft.value.origin===key?'border-cyan-500/40 bg-cyan-500/10 text-cyan-100':'border-zinc-800 text-zinc-400'}`}>{name}</button>)}</div>
+<div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>filterDraft.patch({period:'7d',origin:'all'})} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">Limpar</button><button type="button" onClick={()=>filterDraft.apply(next=>{choosePeriod(next.period);chooseOrigin(next.origin);})} className="min-h-11 rounded-xl bg-sky-500 text-xs font-black text-zinc-950">Aplicar</button></div></FilterSheet>}
       <p className="text-[11px] text-zinc-400">{list.length} pedido(s) elegíveis no cache atual. Os filtros não consultam o servidor.</p>
       {list.length>perPage&&<div className="flex items-center justify-between gap-2"><button type="button" disabled={safePage===0||busy} onClick={()=>choosePage(safePage-1)} className="min-h-10 rounded-xl border border-zinc-800 px-3 text-xs disabled:opacity-40">Anterior</button><span className="text-[11px] text-zinc-500">Lote {safePage+1} de {pageCount}</span><button type="button" disabled={safePage>=pageCount-1||busy} onClick={()=>choosePage(safePage+1)} className="min-h-10 rounded-xl border border-zinc-800 px-3 text-xs disabled:opacity-40">Próximo</button></div>}
       <button type="button" disabled={!ids.length||busy} onClick={()=>void run()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-cyan-500/35 bg-cyan-500/10 px-3 text-xs font-black text-cyan-200 disabled:opacity-40"><RefreshCw size={15} className={busy?'animate-spin':''}/>{busy?'Conferindo servidor...':`Auditar ${ids.length} pedido(s) deste lote`}</button>

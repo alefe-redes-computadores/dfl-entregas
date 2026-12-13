@@ -1,0 +1,47 @@
+// CANDIDATE ONLY — never deploy automatically. DFL financial cutover epoch 1.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owner() { return request.auth != null && request.auth.uid == 'zIfbMxD1SQNvtlX9y6YUsEz2TXC3'; }
+    function compatibleSession() {
+      return owner() && request.auth.token.firebase.sign_in_provider == 'custom'
+        && request.auth.token.get('dfl_finance_epoch', 0) == 1;
+    }
+    function newEncoding(data) {
+      return data.get('payment_state', '') == 'platform_managed'
+        || (data.get('fulfillment_mode', '') == 'external_delivery'
+            && data.get('payment_method', '') == null);
+    }
+    function validPlatformEncoding(data) {
+      return data.get('fulfillment_mode', '') == 'external_delivery'
+        && data.get('payment_method', '') == null
+        && data.get('payment_state', '') == 'platform_managed'
+        && data.get('is_paid', true) == false
+        && data.get('payment_splits', []) in [[], null]
+        && data.get('change_for', null) in [0, null];
+    }
+    function activated() {
+      return exists(/databases/$(database)/documents/dfl_financial_cutover/active)
+        && get(/databases/$(database)/documents/dfl_financial_cutover/active).data.get('epoch', 0) == 1
+        && get(/databases/$(database)/documents/dfl_financial_cutover/active).data.get('enabled', false) == true;
+    }
+    // Phase 2: no access for a legacy Google session, even after token refresh.
+    // A valid custom session is necessary, but new encoding also requires
+    // explicit administrative activation after production rules readback.
+    match /deliveries/{id} {
+      allow read: if compatibleSession();
+      allow create: if compatibleSession() && (!newEncoding(request.resource.data)
+        || (activated() && validPlatformEncoding(request.resource.data)));
+      allow update: if compatibleSession() && (!newEncoding(request.resource.data)
+        || (activated() && validPlatformEncoding(request.resource.data)));
+      allow delete: if compatibleSession();
+    }
+    match /dfl_financial_cutover/{id} {
+      allow get: if compatibleSession() && id == 'active';
+      allow list, create, update, delete: if false;
+    }
+    match /{root}/{id}/{rest=**} {
+      allow read, write: if compatibleSession() && root != 'deliveries' && root != 'dfl_financial_cutover';
+    }
+  }
+}

@@ -2,6 +2,8 @@ import 'server-only';
 import { applicationDefault, cert, getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
+import {isSuperadminUid} from '@/lib/access/roles';
+import {compatibleFinancialClaims} from '@/lib/operation/financial-epoch';
 
 function credential() {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim();
@@ -27,4 +29,15 @@ function credential() {
 
 export const adminApp = getApps()[0] || initializeApp({ credential: credential() });
 export const adminDb = getFirestore(adminApp);
-export const adminAuth = getAuth(adminApp);
+const rawAuth=getAuth(adminApp);
+// Only the separately guarded enrollment endpoint may verify a legacy owner token.
+export const adminAuth=new Proxy(rawAuth,{get(target,property){
+ if(property==='verifyIdToken')return async(token:string,checkRevoked?:boolean)=>{
+  const required=process.env.DFL_FINANCIAL_EPOCH_REQUIRED==='true';
+  const actor=await target.verifyIdToken(token,required||checkRevoked);
+  if(required&&isSuperadminUid(actor.uid)&&!compatibleFinancialClaims(actor))throw Error('FINANCIAL_SESSION_REQUIRED');
+  return actor;
+ };
+ const value=Reflect.get(target,property,target);
+ return typeof value==='function'?value.bind(target):value;
+}});

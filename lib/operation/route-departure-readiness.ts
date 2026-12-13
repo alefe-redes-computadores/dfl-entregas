@@ -61,3 +61,22 @@ export function routeMembershipPatch(route:Route,revision:string):Partial<Route>
  if(route.started_at||route.departure_time)return {updated_at:revision};
  return {updated_at:revision,departure_ready_at:null,departure_ready_signature:null,departure_ready_count:0,departure_ready_revoked_at:revision,departure_ready_revision:(route.departure_ready_revision||0)+1};
 }
+
+/** IV-R3 — a divergência não identifica o dispositivo que escreveu. */
+export class RouteDepartureConflict extends Error {
+  constructor() { super('A rota mudou desde a conferência.'); this.name='RouteDepartureConflict'; }
+}
+
+/** Never retries a write; a fresh explicit checklist submission is required. */
+export async function recoverRouteDepartureConflict(input:{
+  error:unknown; refresh:()=>Promise<void>; stillCurrent:()=>boolean;
+  syncing:()=>boolean; syncFailed:()=>boolean;
+}):Promise<never>{
+  if(!(input.error instanceof RouteDepartureConflict))throw input.error;
+  if(!input.stillCurrent())throw Error('A conta mudou. Reabra a rota.');
+  if(input.syncing())throw Error('A rota mudou. Atualização em andamento; confira os itens quando terminar.');
+  try{await input.refresh();}catch{throw Error('Não foi possível atualizar a rota. Tente novamente nesta tela.');}
+  if(!input.stillCurrent())throw Error('A conta mudou. Reabra a rota.');
+  if(input.syncing()||input.syncFailed())throw Error('A atualização da rota não foi confirmada. Tente novamente nesta tela.');
+  throw Error('A rota foi atualizada. Confira os itens nesta tela antes de confirmar novamente.');
+}

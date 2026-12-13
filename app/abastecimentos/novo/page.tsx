@@ -1,8 +1,9 @@
 // app/abastecimentos/novo/page.tsx
 'use client';
 
-import { useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { withOperationalReturnTo, operationalBackTarget } from '@/lib/native/navigation';
 import { toast } from '@/lib/operational-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
 import {
@@ -16,12 +17,16 @@ import {stockSupplyDraftKey} from '@/lib/stock-supply-draft';
 import {PurchaseAttemptRecovery} from '@/components/stock-supplies/PurchaseAttemptRecovery';
 import { purchaseDraftAccountKey,reservePurchaseAttempt,finishPurchaseAttempt,PurchaseAttemptConflict } from '@/lib/operation/purchase-draft-authority';
 
-export default function NewStockSupplyPage(){
+export default function NewStockSupplyPage(){return <Suspense fallback={null}><NewStockSupplyContext/></Suspense>;}
+function NewStockSupplyContext(){
   const uid=useAppStore(s=>s.user?.uid);
   if(!uid)return null;
   return <AccountNewStockSupplyPage key={uid} uid={uid}/>;
 }
 function AccountNewStockSupplyPage({uid}:{uid:string}) {
+  const params=useSearchParams();
+  const collection=params.get('collection')==='1';
+  const returnTo=operationalBackTarget('/abastecimentos/novo',params.toString())||(collection?'/abastecimentos/coletas':'/abastecimentos');
   const attemptKey=purchaseDraftAccountKey('dfl-purchase-attempt:form',uid);
   const [conflictId,setConflictId]=useState('');
   const [recovered,setRecovered]=useState(false);
@@ -46,7 +51,7 @@ function AccountNewStockSupplyPage({uid}:{uid:string}) {
       // Navegação e limpeza somente após confirmação do documento remoto.
       const operation = addStockSupply(supply);
 
-      toast.loading('Salvando compra. Sincronizando...', {
+      toast.loading(collection?'Salvando coleta…':'Salvando compra. Sincronizando...', {
         id: 'purchase-save',
       });
 
@@ -57,10 +62,10 @@ function AccountNewStockSupplyPage({uid}:{uid:string}) {
       void feedbackSuccess();
 
       router.replace(
-        `/abastecimentos/detalhes?id=${supply.id}`,
+        collection?withOperationalReturnTo(`/abastecimentos/detalhes?id=${supply.id}&collection=1`,returnTo):withOperationalReturnTo(`/abastecimentos/detalhes?id=${supply.id}`,returnTo),
       );
 
-      toast.success('Compra sincronizada.', {
+      toast.success(collection?'Coleta sincronizada.':'Compra sincronizada.', {
         id: 'purchase-save',
       });
     } catch (error) {
@@ -88,15 +93,17 @@ function AccountNewStockSupplyPage({uid}:{uid:string}) {
   return (
     <div>
       <PageHeader
-        title="Nova compra"
-        subtitle="Reposição de produtos da loja"
-        to="/abastecimentos"
+        title={collection?'Nova coleta':'Nova compra'}
+        subtitle={collection?'Abastecimento · Rota 0':'Reposição de produtos da loja'}
+        to={returnTo}
       />
 
       {!recovered&&<><PurchaseAttemptRecovery uid={uid} attemptKey={attemptKey} draftKeys={[purchaseDraftAccountKey(stockSupplyDraftKey(),uid)]} conflictId={conflictId} busy={busy} onRecovered={()=>setRecovered(true)}/>
       <StockSupplyForm
         busy={busy}
-        submitLabel="Registrar compra"
+        submitLabel={collection?'Registrar coleta':'Registrar compra'}
+        defaultFreightKind={collection?'motoboy':undefined}
+        defaultFreightMotoboyId={collection?params.get('motoboy')||undefined:undefined}
         onSubmit={save}
       /></>}
     </div>

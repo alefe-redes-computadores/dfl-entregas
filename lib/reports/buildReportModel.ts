@@ -65,6 +65,7 @@ function normalizeOrigin(delivery: Delivery): ReportDelivery['originLabel'] {
 }
 
 function normalizePayment(delivery: Delivery): string {
+  if(delivery.fulfillment_mode==='external_delivery')return 'Recebimento pela plataforma';
   const raw = (delivery as Delivery & { payment_method?: string }).payment_method;
   const map: Record<string, string> = {
     dinheiro: 'Dinheiro',

@@ -34,7 +34,7 @@ export function queueEvidence(q:QueueObservation|null):HealthEvidence[]{
  if(!q)return [];
  const failures=q.failed+q.dead_letter,pending=q.pending+q.processing;
  return [{id:'integration',state:failures>0?'attention':'observed',observedAt:q.observedAt,validUntil:q.observedAt+HEALTH_TTL_MS,
- detail:failures>0?failures+' registro(s) com falha ou em quarentena na fila Entregas → Site.':pending>0?pending+' evento(s) pendente(s) ou em processamento.':'Fila reversa consultada sem pendências nos estados contados. Não confirma sincronização bidirecional.'}];
+ detail:failures>0?failures+(failures===1?' registro com falha ou em quarentena':' registros com falha ou em quarentena')+' na fila Entregas → Site.':pending>0?pending+(pending===1?' evento pendente ou em processamento.':' eventos pendentes ou em processamento.'):'Fila reversa consultada sem pendências nos estados contados. Não confirma sincronização bidirecional.'}];
 }
 export type HealthRow={id:HealthId;label:string;state:EvidenceState|'unknown'|'stale';detail:string;observedAt:number|null};
 export function projectHealth(evidence:readonly HealthEvidence[],now:number,offline=false,sourceUnavailable=false):HealthRow[]{

@@ -2,6 +2,8 @@ const {spawnSync}=require('child_process');
 const fs=require('fs');
 
 const tests=[
+  'scripts/test-financial-epoch1-policy.cjs',
+  'scripts/test-financial-cache-archive.cjs',
   'scripts/test-gold-temporal-viewport-feedback.cjs',
   'scripts/test-r18-terminal-sync.cjs',
   'scripts/test-r85-stock-freight.cjs',

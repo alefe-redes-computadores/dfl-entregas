@@ -1,15 +1,19 @@
 'use client';
 import {useCallback,useEffect,useMemo,useState,useSyncExternalStore} from 'react';
-import {Bell,CheckCheck,CheckCircle2,ChevronRight,Package,Bike,ShoppingBag,Clock3,ShieldCheck,Search,Wallet} from 'lucide-react';
+import {Bell,CheckCheck,CheckCircle2,ChevronRight,Package,Bike,ShoppingBag,Clock3,ShieldCheck,Search,Wallet,Archive,ArchiveRestore,Trash2,EllipsisVertical,ChevronLeft,ListChecks,Inbox,Check} from 'lucide-react';
 import {useRouter} from 'next/navigation';
 import {RecentFeedbackDetails} from '@/components/operation/FeedbackDetailsHost';
 import {useAppStore} from '@/store/useAppStore';
 import {isSuperadminUid} from '@/lib/access/roles';
 import {notificationTargetHref,safeNotificationHref} from '@/lib/native/notification-target';
-import {createNotificationHistoryStore,EMPTY_HISTORY,appendNotice,markNotices,type Notice} from '@/lib/operation/notification-history';
+import {createNotificationHistoryStore,EMPTY_HISTORY,appendNotice,markNotices,changeNotices,noticePage,type Notice,type NoticeAction} from '@/lib/operation/notification-history';
 import {toast} from '@/lib/operational-toast';
+import {confirmOperationalAction} from '@/lib/operation/operational-confirmation';
 import {withCurrentOperationalReturnTo} from '@/lib/native/navigation';
 import {saoPauloDateKey} from '@/lib/reports/time';
+import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
+import {useFilterDraft} from '@/hooks/useFilterDraft';
+import {PremiumChoicePicker} from '@/components/ui/PremiumChoicePicker';
 
 const validUid=(uid?:string|null):uid is string=>Boolean(uid&&isSuperadminUid(uid));
 const history=createNotificationHistoryStore(()=>window.localStorage);
@@ -50,7 +54,13 @@ export function useNotificationInbox(uid?:string|null){
   if(!saved)toast.error('Não foi possível atualizar o histórico neste dispositivo.');
   return saved;
  },[uid]);
- return {...state,setRead};
+ const change=useCallback((ids:readonly string[],action:NoticeAction)=>{
+  if(!validUid(uid)||useAppStore.getState().user?.uid!==uid)return false;
+  const saved=history.update(uid,rows=>changeNotices(rows,ids,action));
+  if(!saved)toast.error('Não foi possível atualizar o histórico neste dispositivo.');
+  return saved;
+ },[uid]);
+ return {...state,setRead,change};
 }
 const noticeCategory=(n:Notice)=>typeof n.category==='string'?n.category:'';
 const category=(n:Notice)=>/siteOrder/i.test(noticeCategory(n))?'Pedidos':/route|ifood/i.test(noticeCategory(n))?'Rotas':/stock|supply|purchase/i.test(noticeCategory(n))?'Estoque':/shift|closing/i.test(noticeCategory(n))?'Expediente':/pix|payment/i.test(noticeCategory(n))?'Pagamentos':'Sistema';
@@ -59,4 +69,69 @@ const tones={Pedidos:'bg-sky-500/10 text-sky-300',Rotas:'bg-emerald-500/10 text-
 const clock=new Intl.DateTimeFormat('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'});
 const date=new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeZone:'America/Sao_Paulo'});
 function noticeTime(at:number,now:number){const minutes=Math.floor((now-at)/60000);return minutes>=0&&minutes<1?'Agora':minutes>=1&&minutes<60?minutes+' min':minutes>=60&&minutes<1440?Math.floor(minutes/60)+' h':date.format(at)+' · '+clock.format(at);}
-export function NotificationInbox({compact=false,onNavigate}:{compact?:boolean;onNavigate?:()=>void}){const uid=useAppStore(s=>s.user?.uid);const router=useRouter();const {rows,unread,available,setRead}=useNotificationInbox(uid);const [query,setQuery]=useState(''),[filter,setFilter]=useState<'all'|'unread'|'read'>('all'),[kind,setKind]=useState(''),[limit,setLimit]=useState(30);const now=Date.now(),today=saoPauloDateKey(new Date(now)),yesterday=saoPauloDateKey(new Date(now-86400000));const visible=useMemo(()=>rows.filter(n=>(!kind||category(n)===kind)&&(filter==='all'||(filter==='read'?n.read:!n.read))&&(!query||[n.title,typeof n.body==='string'?n.body:''].join(' ').toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR')))).slice(0,compact?4:limit),[rows,kind,filter,query,compact,limit]);return <section className="space-y-3" aria-label="Histórico de avisos"><header className="flex items-center gap-2"><div className="flex-1"><h2 className="text-sm font-black text-zinc-100">{compact?'Avisos recentes':'Caixa de entrada'}</h2><p className="text-xs text-zinc-500">{!available?'Histórico indisponível':unread?unread+' não lidos':'Tudo lido'}</p></div><button type="button" disabled={!unread||!available} onClick={()=>setRead(null)} className="flex min-h-10 items-center gap-1 rounded-xl px-2 text-xs font-bold text-sky-300 disabled:opacity-40"><CheckCheck size={16}/> Ler todas</button></header>{!compact&&<RecentFeedbackDetails/>}{!available&&<p role="status" className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-xs text-amber-200">Não foi possível acessar ou atualizar o histórico local. Os dados conhecidos foram preservados.</p>}{!compact&&<><label className="flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 px-3"><Search size={16} className="text-zinc-500"/><input aria-label="Buscar avisos" value={query} onChange={e=>{setQuery(e.target.value);setLimit(30);}} placeholder="Buscar avisos" className="min-h-11 min-w-0 flex-1 bg-transparent text-sm outline-none"/></label><div className="grid grid-cols-3 gap-1 rounded-xl bg-zinc-900 p-1">{([['all','Todas'],['unread','Não lidas'],['read','Histórico']] as const).map(([id,label])=><button key={id} type="button" aria-pressed={filter===id} onClick={()=>setFilter(id)} className={`min-h-10 rounded-lg text-xs font-bold ${filter===id?'bg-zinc-700 text-zinc-100':'text-zinc-400'}`}>{label}</button>)}</div><div className="flex gap-1.5 overflow-x-auto">{['','Pedidos','Rotas','Estoque','Expediente','Pagamentos','Sistema'].map(k=><button key={k} type="button" aria-pressed={kind===k} onClick={()=>setKind(k)} className={`min-h-9 shrink-0 rounded-xl border px-3 text-xs ${kind===k?'border-sky-500/40 bg-sky-500/10 text-sky-200':'border-zinc-800 text-zinc-400'}`}>{k||'Categorias'}</button>)}</div></>}{visible.length===0&&!available?null:visible.length===0?<div className="rounded-2xl border border-zinc-800 p-6 text-center"><CheckCircle2 size={30} className="mx-auto mb-3 text-emerald-400"/><p className="font-bold text-zinc-200">Nenhum aviso neste filtro</p><p className="mt-1 text-xs text-zinc-500">Os novos acontecimentos da operação aparecem aqui.</p></div>:visible.map((n,i)=>{const day=saoPauloDateKey(new Date(n.at)),group=i===0||saoPauloDateKey(new Date(visible[i-1].at))!==day,Icon=icons[category(n)]||Bell,href=safeNotificationHref(n.href);return <div key={n.id}>{group&&!compact&&<p className="mb-2 mt-3 text-xs font-bold text-zinc-500">{day===today?'Hoje':day===yesterday?'Ontem':date.format(n.at)}</p>}<article className={`rounded-2xl border p-3 ${n.read?'border-zinc-800 bg-zinc-900/30':'border-sky-500/20 bg-sky-500/[.055]'}`}><div className="flex gap-3"><span className={'grid h-10 w-10 shrink-0 place-items-center rounded-xl '+tones[category(n)]}><Icon size={19}/></span><div className="min-w-0 flex-1"><p className="text-[11px] text-zinc-500">{category(n)} · {noticeTime(n.at,now)}</p><h3 className="mt-1 text-sm font-black text-zinc-100">{n.title}{!n.read&&<span className="ml-2 inline-block h-2 w-2 rounded-full bg-sky-400"/>}</h3><p className="mt-1 text-xs leading-relaxed text-zinc-400">{typeof n.body==='string'?n.body:''}</p></div></div><div className="mt-2 flex items-center justify-between gap-2">{href&&<button type="button" onClick={()=>{setRead(n.id);onNavigate?.();router.push(withCurrentOperationalReturnTo(href,true));}} className="flex min-h-9 items-center gap-1 text-xs font-bold text-sky-300">Ver detalhes <ChevronRight size={14}/></button>}<button type="button" disabled={!available} onClick={()=>setRead(n.id,!n.read)} className="ml-auto min-h-11 text-xs font-bold text-zinc-400 disabled:opacity-40">{n.read?'Marcar não lida':'Marcar lida'}</button></div></article></div>;})}{!compact&&visible.length===limit&&<button type="button" onClick={()=>setLimit(v=>v+30)} className="min-h-11 w-full rounded-xl border border-zinc-800 text-xs text-zinc-300">Mostrar mais</button>}{!compact&&<p className="text-[11px] leading-relaxed text-zinc-500">Histórico neste dispositivo. Um aviso interno não comprova entrega pelo Android. Lembretes agendados só aparecem quando registrados como acontecimentos.</p>}</section>;}
+export function NotificationInbox(props:{compact?:boolean;onNavigate?:()=>void}){
+ const uid=useAppStore(s=>s.user?.uid);return <AccountInbox key={uid||'none'} uid={uid} {...props}/>;
+}
+function AccountInbox({uid,compact=false,onNavigate}:{uid?:string|null;compact?:boolean;onNavigate?:()=>void}){
+ const router=useRouter(),{rows,unread,available,setRead,change}=useNotificationInbox(uid);
+ const [query,setQuery]=useState(''),[filter,setFilter]=useState<'all'|'unread'|'read'>('all'),[kind,setKind]=useState('');
+ const [archive,setArchive]=useState(false),[page,setPage]=useState(1),[menu,setMenu]=useState<string|null>(null);
+ const filterDraft=useFilterDraft({filter,kind,archive});
+ const [selecting,setSelecting]=useState(false),[selected,setSelected]=useState<string[]>([]);
+ const now=Date.now(),today=saoPauloDateKey(new Date(now)),yesterday=saoPauloDateKey(new Date(now-86400000));
+ const filtered=useMemo(()=>rows.filter(n=>!n.deleted&&Boolean(n.archived)===(compact?false:archive)&&(!kind||category(n)===kind)&&(filter==='all'||(filter==='read'?n.read:!n.read))&&(!query||[n.title,typeof n.body==='string'?n.body:''].join(' ').toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR')))),[rows,archive,compact,kind,filter,query]);
+ const pagination=noticePage(filtered,page,compact?4:15),visible=pagination.rows;
+ const reset=()=>{setPage(1);setSelected([]);setMenu(null);};
+ const selectedIds=selected.filter(id=>filtered.some(n=>n.id===id));
+ const toggle=(id:string)=>setSelected(prev=>prev.includes(id)?prev.filter(x=>x!==id):[...prev,id]);
+ const act=async(ids:readonly string[],action:NoticeAction)=>{
+  if(!available||!ids.length)return;
+  if(action==='delete'&&!await confirmOperationalAction({title:ids.length===1?'Excluir aviso?':'Excluir '+ids.length+' avisos?',description:'Somente o histórico deste dispositivo será removido. Pedidos, pendências e pagamentos permanecem intactos.',confirmLabel:'Excluir',danger:true}))return;
+  if(useAppStore.getState().user?.uid!==uid)return;
+  if(change(ids,action)){setSelected(prev=>prev.filter(id=>!ids.includes(id)));setMenu(null);toast.success(action==='delete'?'Avisos excluídos.':action==='archive'?'Avisos arquivados.':action==='restore'?'Avisos restaurados.':'Leitura atualizada.');}
+ };
+ return <section className="space-y-3" aria-label="Histórico de avisos">
+  <header className="flex items-center gap-2"><div className="flex-1"><h2 className="text-sm font-black text-zinc-100">{compact?'Avisos recentes':'Caixa de entrada'}</h2><p className="text-xs text-zinc-500">{!available?'Histórico indisponível':unread?unread+' não lidos':'Tudo lido'}</p></div><button type="button" disabled={!unread||!available} onClick={()=>setRead(null)} className="flex min-h-11 items-center gap-1 rounded-xl px-2 text-xs font-bold text-sky-300 disabled:opacity-40"><CheckCheck size={16}/> Ler todas</button></header>
+  {!compact&&<RecentFeedbackDetails/>}
+  {!available&&<p role="status" className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-xs text-amber-200">Não foi possível acessar ou atualizar o histórico local. Os dados conhecidos foram preservados.</p>}
+  {!compact&&<>
+   <label className="flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 px-3"><Search size={16} className="text-zinc-500"/><input aria-label="Buscar avisos" value={query} onChange={e=>{setQuery(e.target.value);reset();}} placeholder="Buscar avisos" className="min-h-11 min-w-0 flex-1 bg-transparent text-sm outline-none"/></label>
+   <div className="flex flex-wrap items-center justify-between gap-2"><FilterTrigger onClick={filterDraft.begin} count={Number(archive)+Number(filter!=='all')+Number(Boolean(kind))}/><span className="text-xs text-zinc-400">{archive?'Arquivados':'Recebidos'} · {filter==='all'?'Todos':filter==='read'?'Lidos':'Não lidos'}{kind?' · '+kind:''}</span></div>
+   {filterDraft.open&&<FilterSheet title="Filtrar avisos" onClose={filterDraft.cancel}>
+   <PremiumChoicePicker label="Localização" value={filterDraft.value.archive?'archive':'inbox'} onChange={value=>filterDraft.patch({archive:value==='archive'})} options={[{value:'inbox',label:'Recebidos'},{value:'archive',label:'Arquivados'}]}/>
+   <PremiumChoicePicker label="Leitura" value={filterDraft.value.filter} onChange={value=>filterDraft.patch({filter:value as typeof filter})} options={[{value:'all',label:'Todas'},{value:'unread',label:'Não lidas'},{value:'read',label:'Lidas'}]}/>
+   <PremiumChoicePicker label="Categoria" value={filterDraft.value.kind} onChange={kind=>filterDraft.patch({kind})} options={['','Pedidos','Rotas','Estoque','Expediente','Pagamentos','Sistema'].map(value=>({value,label:value||'Todas'}))}/>
+   <div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>filterDraft.patch({archive:false,filter:'all',kind:''})} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">Limpar</button><button type="button" onClick={()=>filterDraft.apply(next=>{setArchive(next.archive);setFilter(next.filter);setKind(next.kind);reset();})} className="min-h-11 rounded-xl bg-sky-500 text-xs font-black text-zinc-950">Aplicar</button></div>
+   </FilterSheet>}
+   {!archive&&<button type="button" disabled={!available||!filtered.some(n=>n.read)} onClick={()=>void act(filtered.filter(n=>n.read).map(n=>n.id),'archive')} className="min-h-11 w-full rounded-xl border border-zinc-800 text-xs font-bold text-sky-300 disabled:opacity-40">Arquivar lidos deste filtro</button>}
+   <div className="flex min-h-11 items-center justify-between gap-2"><span className="text-xs text-zinc-500">{filtered.length} avisos{selectedIds.length?' · '+selectedIds.length+' selecionados':''}</span><button type="button" disabled={!available||!filtered.length&&!selecting} aria-pressed={selecting} onClick={()=>{setSelecting(!selecting);setSelected([]);setMenu(null);}} className="flex min-h-11 items-center gap-2 text-xs font-bold text-sky-300 disabled:opacity-40"><ListChecks size={17}/>{selecting?'Cancelar seleção':'Selecionar'}</button></div>
+   {selecting&&<div className="space-y-2 rounded-xl border border-zinc-800 bg-zinc-900/40 p-2"><button type="button" onClick={()=>{const ids=filtered.map(n=>n.id);setSelected(prev=>ids.every(id=>prev.includes(id))?prev.filter(id=>!ids.includes(id)):[...new Set([...prev,...ids])]);}} className="min-h-10 w-full text-xs font-bold text-zinc-300">{filtered.every(n=>selected.includes(n.id))?'Desmarcar todos':`Selecionar todos (${filtered.length} avisos)`}</button><div className="grid grid-cols-3 gap-1">
+    <button type="button" disabled={!selectedIds.length||!available} onClick={()=>void act(selectedIds,'read')} className="flex min-h-11 items-center justify-center gap-1 rounded-lg bg-zinc-800 text-xs disabled:opacity-40"><CheckCheck size={15}/>Ler</button>
+    <button type="button" disabled={!selectedIds.length||!available} onClick={()=>void act(selectedIds,archive?'restore':'archive')} className="flex min-h-11 items-center justify-center gap-1 rounded-lg bg-sky-500/10 text-xs text-sky-300 disabled:opacity-40"><Archive size={15}/>{archive?'Restaurar':'Arquivar'}</button>
+    <button type="button" disabled={!selectedIds.length||!available} onClick={()=>void act(selectedIds,'delete')} className="flex min-h-11 items-center justify-center gap-1 rounded-lg bg-red-500/10 text-xs text-red-300 disabled:opacity-40"><Trash2 size={15}/>Excluir</button>
+   </div></div>}
+  </>}
+  {visible.length===0?available&&<div className="rounded-2xl border border-zinc-800 p-4 text-center"><Archive size={23} className="mx-auto mb-2 text-zinc-500"/><p className="text-xs text-zinc-400">Nenhum aviso neste filtro</p></div>:<div className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/35">
+   {visible.map((n,i)=>{
+    const day=saoPauloDateKey(new Date(n.at)),group=i===0||saoPauloDateKey(new Date(visible[i-1].at))!==day,Icon=icons[category(n)]||Bell,href=safeNotificationHref(n.href);
+    return <div key={n.id}>{group&&!compact&&<p className="border-b border-zinc-800/70 px-3 py-2 text-[10px] font-bold uppercase tracking-wide text-zinc-500">{day===today?'Hoje':day===yesterday?'Ontem':date.format(n.at)}</p>}
+    <article className={'border-b border-zinc-800/70 p-3 '+(!n.read&&!n.archived?'bg-sky-500/[.04]':'')}>
+     <div className="flex items-start gap-2">
+      {selecting&&!compact?<button type="button" aria-label={'Selecionar '+n.title} aria-pressed={selected.includes(n.id)} onClick={()=>toggle(n.id)} className={'grid h-11 w-11 shrink-0 place-items-center rounded-xl border '+(selected.includes(n.id)?'border-sky-500 bg-sky-500/10 text-sky-300':'border-zinc-700 text-zinc-500')}>{selected.includes(n.id)?<Check size={18}/>:<span className="h-4 w-4 rounded border border-zinc-500"/>}</button>:<span className={'grid h-10 w-10 shrink-0 place-items-center rounded-xl '+tones[category(n)]}><Icon size={19}/></span>}
+      <button type="button" onClick={()=>{if(selecting&&!compact){toggle(n.id);return;}if(href){setRead(n.id);onNavigate?.();router.push(withCurrentOperationalReturnTo(href,true));}else setRead(n.id,true);}} className="min-w-0 flex-1 text-left">
+       <span className="block text-sm font-bold text-zinc-100">{n.title}{!n.read&&!n.archived&&<span className="ml-2 inline-block h-2 w-2 rounded-full bg-sky-400"/>}</span><span className="mt-1 block text-xs leading-relaxed text-zinc-400">{typeof n.body==='string'?n.body:''}</span><span className="mt-1 block text-[10px] text-zinc-500">{noticeTime(n.at,now)} · {category(n)}</span>{href&&<span className="mt-1 inline-flex items-center text-[10px] font-bold text-sky-300">Ver detalhes <ChevronRight size={13}/></span>}
+      </button>
+      {!compact&&!selecting&&<button type="button" aria-label={'Opções de '+n.title} aria-expanded={menu===n.id} onClick={()=>setMenu(menu===n.id?null:n.id)} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-zinc-400"><EllipsisVertical size={19}/></button>}
+     </div>
+     {!compact&&menu===n.id&&!selecting&&<div className="mt-2 grid grid-cols-1 gap-1 rounded-xl border border-zinc-800 bg-zinc-950 p-1.5">
+       <button type="button" disabled={!available} onClick={()=>void act([n.id],n.read?'unread':'read')} className="flex min-h-11 items-center gap-2 px-2 text-left text-xs text-zinc-300"><CheckCheck size={16}/>{n.read?'Marcar não lida':'Marcar lida'}</button>
+       <button type="button" disabled={!available} onClick={()=>void act([n.id],n.archived?'restore':'archive')} className="flex min-h-11 items-center gap-2 px-2 text-left text-xs text-sky-300">{n.archived?<ArchiveRestore size={16}/>:<Archive size={16}/>} {n.archived?'Restaurar aviso':'Arquivar aviso'}</button>
+       <button type="button" disabled={!available} onClick={()=>void act([n.id],'delete')} className="flex min-h-11 items-center gap-2 px-2 text-left text-xs text-red-300"><Trash2 size={16}/> Excluir aviso</button>
+     </div>}
+    </article></div>;
+   })}
+  </div>}
+  {!compact&&filtered.length>0&&<nav aria-label="Paginação dos avisos" className="flex items-center justify-center gap-2"><button type="button" aria-label="Página anterior" disabled={pagination.page<=1} onClick={()=>{setPage(pagination.page-1);setMenu(null);}} className="grid h-11 w-11 place-items-center rounded-xl border border-zinc-800 disabled:opacity-30"><ChevronLeft size={18}/></button><span className="px-3 text-xs font-bold text-zinc-300">Página {pagination.page} de {pagination.pages}</span><button type="button" aria-label="Próxima página" disabled={pagination.page>=pagination.pages} onClick={()=>{setPage(pagination.page+1);setMenu(null);}} className="grid h-11 w-11 place-items-center rounded-xl border border-zinc-800 disabled:opacity-30"><ChevronRight size={18}/></button></nav>}
+  {!compact&&<p className="text-[10px] leading-relaxed text-zinc-500">Histórico neste dispositivo · até 500 eventos. Um aviso interno não comprova entrega pelo Android. Lembretes agendados só aparecem quando registrados como acontecimentos.</p>}
+ </section>;
+}

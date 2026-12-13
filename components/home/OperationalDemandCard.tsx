@@ -7,7 +7,7 @@ import { latestSuccessfulSyncDiagnostic, latestSyncDiagnostic, SYNC_DIAGNOSTIC_E
 import { deriveOperationalDemand, observedDemandLevel, stabilizeDemandLevel, type DemandStability } from '@/lib/operation/operational-demand-signal';
 
 /** R246: painel local, progressivo e sem efeitos operacionais. NÃO informa disponibilidade ao Site. */
-export function OperationalDemandCard() {
+export function OperationalDemandCard({actionableOnly=false}:{actionableOnly?:boolean}={}) {
   const deliveries = useAppStore(s => s.deliveries);
   const routes = useAppStore(s => s.routes);
   const motoboys = useAppStore(s => s.motoboys);
@@ -61,6 +61,8 @@ export function OperationalDemandCard() {
     high: ['Pressão elevada', 'text-rose-300', 'border-rose-500/30'],
   } as const;
   const label = labels[level];
+  // Avoid repeating the unassigned-route queue already shown by readiness.
+  if(actionableOnly&&(signal.freshness!=='fresh'||(level!=='attention'&&level!=='high')||!(signal.conflictingIdentities>0||signal.driverAssignmentUnknown>0||signal.preparing>=6||level==='high')))return null;
   return (
     <section aria-label="Pressão operacional observada, não pública" className={`rounded-[22px] border bg-gradient-to-br from-zinc-900/85 to-zinc-950 p-3.5 ${label[2]}`}>
       <div className="flex items-center gap-2.5">

@@ -110,3 +110,24 @@ ok(accordion.includes('fetchRoadMatrix(current.point,smartStops)')&&accordion.in
 ok(accordion.includes('previewSignature(latestGroups)!==optimizerSignature')&&accordion.includes('!acceptWorseCircuit'),'não aplica prévia desatualizada nem piora sem aceite');
 ok(accordion.includes('order_locked:g.locked,is_urgent:g.urgent'),'grupo físico respeita travas e urgência de todos os pedidos');
 console.log('R85 road matrix: validated directional fixture and preview integration');
+
+// IV-R3 — insertion into fixed routes and cash-to-Pix consent/compatibility.
+function ivr3Load(path){const m={exports:{}};new Function('module','exports',ts.transpileModule(read(path),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(m,m.exports);return m.exports;}
+const insertion=ivr3Load('lib/operation/route-sparse-order.ts');
+const fixedOrders=[0,1,2,3].map(order_index=>({id:'fixed'+order_index,order_index,order_locked:true,order_source:'smart'}));
+ok(insertion.routeHasProtectedOrder(fixedOrders),'legacy smart pins prevent automatic rearrangement');
+ok(insertion.nextRouteInsertionIndex(Math.max(...fixedOrders.map(insertion.routeSequenceValue)))===4,'regular fifth order follows all four pins');
+ok(insertion.routeSequenceValue({order_index:'7'})===7,'string index participates in tail');
+const legacy={created_at:'2026-12-11T20:00:00Z'};
+ok(insertion.nextRouteInsertionIndex(insertion.routeSequenceValue(legacy))>insertion.routeSequenceValue(legacy),'legacy timestamp position respected');
+ok(insertion.nextRouteInsertionIndex(0,true)===-1,'explicit urgent placement retained');
+ok(!insertion.routeHasProtectedOrder([{order_locked:false,order_source:'smart'}]),'unprotected route remains eligible for optimization');
+const pixPolicy=ivr3Load('lib/delivery-finance.ts');
+const cashOrder={origin:'loja',fulfillment_mode:'delivery',payment_method:'dinheiro',payment_state:'collect_on_delivery',is_paid:false};
+const pixPatch={payment_method:'pix',payment_state:'paid',is_paid:true,pix_confirmation_notify_requested:true};
+ok(pixPolicy.isManualPixConfirmationTransition(cashOrder,pixPatch),'unpaid cash converted to real Pix may request existing notice');
+for(const patch of [{is_paid:true},{payment_state:'paid'},{fulfillment_mode:'external_delivery'},{source_system:'dfl_site'},{payment_splits:[{}]},{manual_pix_confirmed_at:'2026-12-11'}])ok(!pixPolicy.isManualPixConfirmationTransition({...cashOrder,...patch},pixPatch),'invalid or previously confirmed payment blocked');
+ok(!pixPolicy.isManualPixConfirmationTransition(cashOrder,{...pixPatch,pix_confirmation_notify_requested:false}),'no notice without explicit request');
+ok(!pixPolicy.sitePixCommerciallyCompatible({source_system:'dfl_site',payment_method:'pix',site_order_commercial:{payment_method_raw:'Dinheiro'}}),'Site commercial mismatch cannot be falsely confirmed');
+ok(pixPolicy.sitePixCommerciallyCompatible({source_system:'dfl_site',payment_method:'pix',site_order_commercial:{payment_method_raw:'Pix'}}),'existing Site Pix contract retained');
+console.log('IV-R3: pinned insertion and Pix policy contracts PASS');

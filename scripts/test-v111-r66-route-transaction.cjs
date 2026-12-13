@@ -14,15 +14,16 @@ new Function('module','exports',ts.transpileModule(fs.readFileSync('lib/operatio
 const {currentOpenShift,assertSameOpenShift}=shiftModule.exports;
 const {loadPure}=require('./helpers/load-residual-pure.cjs');
 const {routeMembershipPatch}=loadPure('lib/operation/route-departure-readiness.ts');
+const {routeSequenceValue,nextRouteInsertionIndex}=loadPure('lib/operation/route-sparse-order.ts');
 const {nextEntityRevision,assertEntityRevision}=loadPure('lib/store/guardedEntityUpdate.ts');
 const base={id:'site-order-v1__123',source_system:'dfl_site',external_order_id:'123',site_order_status:'confirmado',route_id:'',address_string:'Rua X, 1',fulfillment_mode:'delivery',completed:false};
 const route={id:'route-a',name:'Centro',status:'aberta',operational_date:'2026-10-22',motoboy_name:'Ana'};
 let count=0;
 function ok(a,m){if(!a)throw Error('R66 TRANSACTION: '+m);count++}
 const active=()=>({...base});
-function makeFixture(remoteOverride={},routeOverride={},localDuplicates=false,shiftSettings={},remoteShiftSettings=shiftSettings){
- const records=new Map([['deliveries/'+base.id,{...base,...remoteOverride}],['routes/route-a',{...route,...routeOverride}],['store/store_settings',remoteShiftSettings]]);
- let state={storeSettings:shiftSettings,deliveries:localDuplicates?[active(),{...active(),id:'dup'}]:[active()],routes:[route],motoboys:[{id:'mb-1',name:'Ana',active:true}]};
+function makeFixture(remoteOverride={},routeOverride={},localDuplicates=false,shiftSettings={},remoteShiftSettings=shiftSettings,existing=[]){
+ const records=new Map([['deliveries/'+base.id,{...base,...remoteOverride}],['routes/route-a',{...route,...routeOverride}],['store/store_settings',remoteShiftSettings],...existing.map(d=>['deliveries/'+d.id,d])]);
+ let state={storeSettings:shiftSettings,deliveries:[...(localDuplicates?[active(),{...active(),id:'dup'}]:[active()]),...existing],routes:[route],motoboys:[{id:'mb-1',name:'Ana',active:true}]};
  const locks=new Set();let committed=0,reads=0,failOnce=false;
  const doc=(db,coll,id)=>coll+'/'+id;
  const runTransaction=async(db,fn)=>{
@@ -42,7 +43,7 @@ function makeFixture(remoteOverride={},routeOverride={},localDuplicates=false,sh
  };
  const siteInboxProjection=(deliveries)=>({rows:deliveries.filter(d=>deliveries.filter(x=>x.external_order_id===d.external_order_id).length===1).map(d=>({delivery:d,state:d.site_order_status==='confirmado'&&!d.route_id?'pronto':'revisar'}))});
  const env={db:{},doc,runTransaction,get,set,siteInboxProjection,deliveryMutationLocks:locks,isSyntheticOperationalRoute:r=>r.startsWith('rota-site-'),
-  dateKey:d=>'2026-10-22',currentOpenShift,assertSameOpenShift,assertSiteRouteAllocation,routeMembershipPatch,nextEntityRevision,assertEntityRevision,sanitizeForFirebase:x=>x};
+  dateKey:d=>'2026-10-22',currentOpenShift,assertSameOpenShift,assertSiteRouteAllocation,routeMembershipPatch,nextEntityRevision,assertEntityRevision,routeSequenceValue,nextRouteInsertionIndex,isCancelledSiteDelivery:d=>d.site_order_status==='cancelado',sanitizeForFirebase:x=>x};
  const out={exports:{}};
  new Function(...Object.keys(env),'module','exports',js)(...Object.values(env),out,out.exports);
  return {action:out.exports.allocateSiteDelivery,records,getState:()=>state,reads:()=>reads,committed:()=>committed,offline:()=>{failOnce=true}};
@@ -76,5 +77,11 @@ function makeFixture(remoteOverride={},routeOverride={},localDuplicates=false,sh
  const changed=makeFixture({}, {operational_date:'2026-10-21'},false,open,{isOpen:false,settlementShift:{...open.settlementShift,closedAt:'2026-10-22T04:00:00Z'}});
  try{await changed.action(base.id,{routeId:'route-a'});throw Error('not rejected')}catch(e){ok(e.message.includes('expediente mudou'),'mudanca de expediente bloqueia alocacao')}
  ok(changed.committed()===0,'expediente alterado 0 writes');
+ const pins=[0,1,2,3].map(i=>({id:'pin'+i,route_id:'route-a',completed:false,order_index:i,order_locked:true}));
+ const pinned=makeFixture({}, {}, false, {}, {}, pins);
+ await pinned.action(base.id,{routeId:'route-a'});
+ ok(pinned.records.get('deliveries/'+base.id).order_index===4,'alocacao real acrescenta quinto pedido apos quatro pins');
+ ok(pins.every(p=>pinned.records.get('deliveries/'+p.id).order_index===p.order_index&&pinned.records.get('deliveries/'+p.id).order_locked===true),'nenhuma fixacao existente regravada');
+ ok(pinned.committed()===2,'sem escritas adicionais de reordenacao');
  console.log('R66 TRANSACAO SITE/ROTA: '+count+' validacoes OK (mock, nao Emulator)');
 })().catch(e=>{console.error(e);process.exitCode=1});

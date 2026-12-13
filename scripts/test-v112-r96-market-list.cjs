@@ -58,6 +58,14 @@ try {
   const malformed=market.buildStockMarketRows(goods,{cheese:true,box:true},{cheese:'',box:'-4'},args[3]);
   ok(malformed.rows.length===0 && malformed.invalid.length===2,'quantidade inválida bloqueia exportação sem omitir silenciosamente');
   const purchased={[cheese.id]:cheese.signature};
+  const session=require('../lib/stock-shopping-session-state.ts');
+  const plannedItems=first.rows.map(row=>row.supplyItem);
+  const handed=session.shoppingDraftFromMarket(plannedItems,first.rows,purchased);
+  ok(handed.checked[cheese.id]&&!handed.checked[box.id],'transfer preserves only explicitly marked matching items');
+  ok(handed.prices[cheese.id]==='R$ 0,00'&&!session.shoppingPriceKnown(plannedItems[0]),'transfer does not invent price or purchase receipt');
+  const changedItems=plannedItems.map(item=>item.id===cheese.id?{...item,quantity:item.quantity+1}:item);
+  ok(!session.shoppingDraftFromMarket(changedItems,first.rows,purchased).checked[cheese.id],'changed physical quantity invalidates transferred check');
+  ok(!session.shoppingDraftFromMarket(plannedItems,first.rows,{[cheese.id]:'stale'}).checked[cheese.id],'stale mark cannot carry over');
   ok(market.stockMarketChecked(cheese,purchased)&&!market.stockMarketChecked(box,purchased),'checklist valida assinatura por produto');
   const json=market.serializeStockMarketChecks(first.rows,purchased,new Date('2026-10-24T09:00:00Z'));
   ok(market.readStockMarketChecks(json,first.rows,Date.parse('2026-10-24T09:10:00Z'))[cheese.id]===cheese.signature,'checklist recuperado offline');
@@ -90,6 +98,9 @@ try {
   const clearedAt=page.indexOf('finishPurchaseAttempt(localStorage,attemptKey,attempt.id,[STOCK_PURCHASE_DRAFT_KEY,STOCK_MARKET_CHECKLIST_KEY])',savedAt);
   const successAt=page.indexOf("toast.success('Compra montada.');",savedAt);
   ok(savedAt>=0 && clearedAt>savedAt && successAt>clearedAt,'limpeza acontece após gravação e antes do feedback de sucesso');
+  ok(page.indexOf('shoppingDraftFromMarket(supply.items,marketPreview.rows,marketChecked)')<savedAt&&page.indexOf('if(localStorage.getItem(key)===null)')<savedAt,'market transfer is persisted before remote write and does not overwrite a shopping draft');
+  const marketSuccessAt=page.indexOf("toast.success('Compra iniciada. Informe os preços e confira os itens.');",savedAt);
+  ok(marketSuccessAt>clearedAt&&page.includes("const enterMarket=attempt.intent==='shopping'"),'same reserved intent and confirmed ACK precede market transition');
   ok(!fs.readFileSync('lib/stock-market-list.ts','utf8').match(/getDocs\(|setDoc\(|updateDoc\(|onSnapshot\(/),'cálculo puro sem nova leitura ou gravação Firestore');
   const pre=fs.readFileSync('scripts/pre-apk.cjs','utf8');
   ok(pre.includes('scripts/test-v112-r96-market-list.cjs'),'gate global registra a R96');
