@@ -144,7 +144,7 @@ assert(more.includes('isDiagnosticsAdmin&&financialEpochBuild&&user&&<FinancialD
   if(reason==='purchase-attempt')local.setItem('dfl-purchase-attempt:planner:account:owner','{}');
   if(reason==='collision')local.setItem('dfl-epoch1:'+key,raw.replace('"value":30','"value":99'));
   if(reason==='quota')local.setItem=()=>{throw Error('quota');};
-  const expectedError={foreign:/outro contexto/, 'purchase-attempt':/outros registros pendentes/, collision:/outra tentativa|Outra versão/, quota:/^quota$/}[reason];
+  const expectedError={foreign:/outro contexto/, 'purchase-attempt':/outros registros pendentes/, collision:/outra tentativa|Outra versão/, quota:{name:'Error',message:'quota'}}[reason];
   assert.throws(()=>migration.archiveDraftsAndCarryAttempts(local,session,'owner',archiveId),expectedError, 'must reject '+reason);
   assert.equal(local.getItem(key),raw);assert.equal(local.getItem('dfl:delivery-form:v1:owner:scope'),'draft bytes');
   assert.equal(session.getItem('dfl-stock-purchase-draft-v1:account:owner'),'planner bytes');
