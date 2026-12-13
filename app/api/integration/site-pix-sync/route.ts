@@ -1,5 +1,6 @@
 import {NextRequest,NextResponse} from 'next/server';
 import {buildAtomicManualPixRecord} from '@/lib/integration/atomicPixRecord';
+import {sitePixHashParts} from '@/lib/delivery-finance';
 import type {Delivery} from '@/types';
 import {createHash} from 'node:crypto';
 import {adminAuth,adminDb} from '@/lib/integration/server/admin';
@@ -17,7 +18,7 @@ export async function GET(r:NextRequest){
  const bearer=r.headers.get('authorization')||'';
  if(!bearer.startsWith('Bearer '))return reply(r,{ok:false},401);
  try{const actor=await adminAuth.verifyIdToken(bearer.slice(7),true);if(!isSuperadminUid(actor.uid))return reply(r,{ok:false},403);}catch{return reply(r,{ok:false},401);}
- return reply(r,{ok:true,notifyEnabled:process.env.DFL_BOT_PIX_CONFIRMATION_V2_ENABLED==='true'});
+ return reply(r,{ok:true,notifyEnabled:process.env.DFL_BOT_PIX_CONFIRMATION_V2_ENABLED==='true',cashToPixEnabled:process.env.DFL_SITE_CASH_PIX_V1_ENABLED==='true'&&process.env.DFL_BOT_PIX_SYNC_ENABLED==='true'});
 }
 export async function POST(r:NextRequest){
  const bearer=r.headers.get('authorization')||'';
@@ -53,10 +54,11 @@ export async function POST(r:NextRequest){
    const orderId=String(d.external_order_id||''),confirmedAt=String(d.site_payment_confirmed_at||''),amountCents=Math.round(Number(d.customer_charge??d.value)*100);
    if(!snap.exists||d.source_system!=='dfl_site'||siteDeliveryId(orderId)!==id||d.payment_method!=='pix'||d.is_paid!==true||d.payment_state!=='paid'||d.payment_splits?.length||
       !Number.isFinite(Date.parse(confirmedAt))||Date.parse(confirmedAt)>Date.now()+30000||!Number.isSafeInteger(amountCents)||amountCents<=0||/cancel|reembols|devolv/i.test(String(d.site_order_status||'')))throw Error('Pagamento sem prova persistida.');
-   const eventId='pix-entregas-v1-'+createHash('sha256').update(JSON.stringify([orderId,confirmedAt,amountCents])).digest('hex');
+   const parts=sitePixHashParts({...d,id} as Delivery,orderId,confirmedAt,amountCents);
+   const eventId='pix-entregas-v1-'+createHash('sha256').update(JSON.stringify(parts)).digest('hex');
    const ref=adminDb.collection('integration_outbox').doc(encodeURIComponent(eventId)),seen=await tx.get(ref);
    if(!seen.exists){
-     const event=buildIntegrationEvent({event_id:eventId,event_type:'delivery.payment_confirmed',source_system:'dfl_entregas',entity_type:'delivery',entity_id:id,correlation_id:orderId,occurred_at:confirmedAt,payload:{orderId,deliveryId:id,confirmedAt,amountCents,method:'pix',paid:true,...(d.pix_confirmation_notify_requested===true?{notifyCustomer:true}:{})}});
+     const event=buildIntegrationEvent({event_id:eventId,event_type:'delivery.payment_confirmed',source_system:'dfl_entregas',entity_type:'delivery',entity_id:id,correlation_id:orderId,occurred_at:confirmedAt,payload:{orderId,deliveryId:id,confirmedAt,amountCents,method:'pix',paid:true,...(parts.length===4?{cashToPixV1:true}:{}),...(d.pix_confirmation_notify_requested===true?{notifyCustomer:true}:{})}});
      tx.create(ref,buildOutboxRecord(event));
    }
    return eventId;

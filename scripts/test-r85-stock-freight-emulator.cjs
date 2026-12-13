@@ -120,8 +120,9 @@ async function main(){
   assert(begin>=0&&end>begin,'critical delivery transaction extracted');
   const criticalSource=store.slice(begin,end);
   const beverageCatalog=load(fs.readFileSync('lib/operation/beverage-normalization.ts','utf8'),{});
+  const fin01=load(fs.readFileSync('lib/delivery-finance.ts','utf8'),{});
   const critical=load('export async function run(input){const {db,id,nextRouteId,routeChanged,isCompleting,isReopening,isReturning,deliveryToUpdate,pixRecord,linkedContactPatch,updatedCustomerData,customer,dataWithTimestamp,safeData,expectedUpdatedAt}=input;const customerLinkChanged=dataWithTimestamp.customer_id!==undefined&&dataWithTimestamp.customer_id!==deliveryToUpdate.customer_id;const nextDelivery={...deliveryToUpdate,...dataWithTimestamp};let criticalRemoteStartedAt=0,customerProjectionApplied=true;const conflictSnapshot={};const state={user:{uid:input.actorUid||owner}};const get=()=>({user:{uid:input.currentUid||owner}});'+criticalSource+';await commitCritical();return customerProjectionApplied;}',{},{
-    ...firestore,...guards,...identity,...beverageCatalog,owner,isSuperadminUid:uid=>uid===owner,syncOwnerStillCurrent,prepareSelectedPlaceOrder:loadIdentity('lib/customer-places-store.ts').prepareSelectedPlaceOrder,assertEntityRevision:guarded.assertEntityRevision,isDeliveryFulfillment:()=>true,isCancelledSiteDelivery:d=>d.site_order_status==='cancelado',sanitizeForFirebase,
+    ...firestore,...guards,...identity,...beverageCatalog,...fin01,owner,isSuperadminUid:uid=>uid===owner,syncOwnerStillCurrent,prepareSelectedPlaceOrder:loadIdentity('lib/customer-places-store.ts').prepareSelectedPlaceOrder,assertEntityRevision:guarded.assertEntityRevision,isDeliveryFulfillment:()=>true,isCancelledSiteDelivery:d=>d.site_order_status==='cancelado',sanitizeForFirebase,
     runTransaction:(database,fn)=>firestore.runTransaction(database,tx=>fn({get:ref=>tx.get(ref),set:(ref,data)=>tx.set(ref,sanitizeForFirebase(data)),update:(ref,data)=>tx.update(ref,sanitizeForFirebase(data))}))
   }).run;
   const routeId='gold-completion-route',customerId='gold-deleted-customer',deliveryId='gold-completion-order';
@@ -190,6 +191,35 @@ async function main(){
   assert.equal(raced.filter(x=>x.status==='fulfilled').length,1,'one explicitly opened revision may commit');
   const actual=(await firestore.getDocFromServer(ref)).data();assert(['winner A','winner B'].includes(actual.observation));
   console.log('GOLD FORM real store CAS: legacy null revision, stale rejection, concurrent editors passed.');
+  // FIN01: use the same production closure and real Firestore transactions.
+  // No synthetic proof bypass: stale financial fields with identical revision
+  // must still be rejected, and concurrent conversions commit one outbox only.
+  const cashOrderId='site_fin01_emulator',cashId='site-order-v1__'+cashOrderId;
+  const cashBase={id:cashId,route_id:'',completed:false,source_system:'dfl_site',external_order_id:cashOrderId,fulfillment_mode:'delivery',payment_method:'dinheiro',payment_state:'collect_on_delivery',is_paid:false,value:63,customer_charge:63,change_for:100,site_order_status:'Pronto',site_order_commercial:{payment_method_raw:'dinheiro',total:63,change_for:100},updated_at:now};
+  const cashRef=firestore.doc(db,'deliveries',cashId);
+  const cashAt=guarded.nextEntityRevision(now);
+  const cashProof=fin01.buildSiteCashPixProof(cashBase,cashAt);
+  const cashPatch={payment_method:'pix',payment_state:'paid',is_paid:true,site_payment_confirmed_at:cashAt,site_cash_pix_conversion_v1:cashProof,updated_at:cashAt};
+  const cashBuilder=loadIdentity('lib/integration/atomicPixRecord.ts');
+  const cashRecord=await cashBuilder.buildAtomicSitePixRecord({...cashBase,...cashPatch},cashAt);
+  const cashOutRef=firestore.doc(db,'integration_outbox',encodeURIComponent(cashRecord.event_id));
+  const cashInput={...editInput,id:cashId,nextRouteId:'',deliveryToUpdate:cashBase,expectedUpdatedAt:now,pixRecord:cashRecord,dataWithTimestamp:cashPatch,safeData:{...cashPatch,change_for:null}};
+  await firestore.setDoc(cashRef,{...cashBase,change_for:90});
+  await assert.rejects(()=>critical(cashInput),/prova do pedido em dinheiro mudou/);
+  assert.equal((await firestore.getDocFromServer(cashRef)).data().payment_method,'dinheiro');
+  assert.equal((await firestore.getDocFromServer(cashOutRef)).exists(),false);
+  await firestore.setDoc(cashRef,cashBase);
+  await assertFails(critical({...cashInput,db:outsider}));
+  const cashRace=await Promise.allSettled([critical(cashInput),critical({...cashInput,db:db2})]);
+  assert.equal(cashRace.filter(x=>x.status==='fulfilled').length,1);
+  const cashSaved=(await firestore.getDocFromServer(cashRef)).data();
+  assert.equal(cashSaved.payment_method,'pix');assert.equal(cashSaved.is_paid,true);
+  assert.equal(cashSaved.change_for,null);assert.deepEqual(cashSaved.site_cash_pix_conversion_v1,sanitizeForFirebase(cashProof));
+  const cashOut=(await firestore.getDocFromServer(cashOutRef)).data();
+  assert.equal(cashOut.event_id,cashRecord.event_id);assert.equal(cashOut.payload.cashToPixV1,true);
+  await assert.rejects(()=>critical(cashInput),/Confirmação Pix já registrada|outro aparelho|pedido em dinheiro/);
+  assert.deepEqual((await firestore.getDocFromServer(cashOutRef)).data(),cashOut);
+  console.log('FIN01 GOLD real Firestore: changed cash proof rejected, owner-only, concurrent confirmation and atomic outbox replay passed.');
   const placeDomain=loadIdentity('lib/customer-places.ts'),placeRepo=loadIdentity('lib/customer-places-store.ts').createPlaceRepository(db,()=>{});
   const loc=(await placeRepo.create({...placeDomain.EMPTY_PLACE,name:'Local edição sintético',street:'Rua Edição',number:'150',neighborhood:'Bairro Teste',city:'Cidade Teste',uf:'MG'})).place;
   const placeCustomer='gold-edit-place-customer',placeAddress='Rua Edição, 150 - Bairro Teste';

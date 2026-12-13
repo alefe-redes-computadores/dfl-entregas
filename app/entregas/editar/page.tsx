@@ -44,7 +44,7 @@ import { geocodeAddress } from '@/lib/store-geocoding';
 import { getFulfillmentMode } from '@/lib/delivery-mode';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { dateKey, deliveryDate, routeDate } from '@/lib/operational-time';
-import { paymentStateForInput, platformPaymentRecord, sitePixCommerciallyCompatible, requestEditedPixNotice } from '@/lib/delivery-finance';
+import { paymentStateForInput, platformPaymentRecord, sitePixCommerciallyCompatible, siteCashPixConversionEligible, requestEditedPixNotice } from '@/lib/delivery-finance';
 import { reviewDeliveryPaymentSplit, toPaymentCents, type DeliveryPaymentPart } from '@/lib/delivery-payment-split';
 import { deliveryStopKey } from '@/lib/route-stops';
 import { Capacitor } from '@capacitor/core';
@@ -171,7 +171,8 @@ const [routeId, setRouteId] = useState('');
   const manualNoticeEligible=currentDelivery?.source_system!=='dfl_site' && manualOrderNoticeEligible({phone,origin,fulfillmentMode,allowExternalKitchen:true});
   const manualNoticeSelected=manualNoticeEligible && notifyWhatsapp && r74ConsentConfirmed;
   const cashToPix=Boolean(currentDelivery?.payment_method==='dinheiro'&&currentDelivery.is_paid!==true&&currentDelivery.payment_state!=='paid'&&paymentMethod==='pix'&&isPaid&&!splitEnabled);
-  const sitePixBlocked=Boolean(currentDelivery?.source_system==='dfl_site'&&paymentMethod==='pix'&&isPaid&&currentDelivery.is_paid!==true&&!sitePixCommerciallyCompatible(currentDelivery));
+  const siteCashPix=Boolean(currentDelivery&&cashToPix&&process.env.NEXT_PUBLIC_DFL_SITE_CASH_PIX_V1_ENABLED==='true'&&siteCashPixConversionEligible(currentDelivery));
+  const sitePixBlocked=Boolean(currentDelivery?.source_system==='dfl_site'&&paymentMethod==='pix'&&isPaid&&currentDelivery.is_paid!==true&&!sitePixCommerciallyCompatible(currentDelivery)&&!siteCashPix);
   const sitePhoneChanged=currentDelivery?.source_system==='dfl_site'&&Boolean(siteContactBaseline.current)&&contactChanged(siteContactBaseline.current?.phone,phone);
   const localRecoveryStages=currentDelivery&&origin===currentDelivery.origin&&fulfillmentMode===getFulfillmentMode(currentDelivery)&&
     routeId===(currentDelivery.route_id||'') ? botRecoveryStages({...currentDelivery,phone},routes.find(r=>r.id===currentDelivery.route_id),deliveries,Date.now(),true):[];
@@ -1555,6 +1556,7 @@ const [routeId, setRouteId] = useState('');
           {paymentMethod==='pix'&&!splitEnabled&&currentDelivery?.site_pix_key_copied_at&&<div className="rounded-xl border border-sky-500/20 bg-sky-500/[.06] p-3 text-xs text-sky-200"><span className="font-black">Chave Pix copiada pelo cliente</span><p className="mt-1 text-[11px] text-zinc-400">{new Date(currentDelivery.site_pix_key_copied_at).toLocaleString('pt-BR')} · Não comprova pagamento.</p></div>}
           {paymentMethod==='pix'&&!splitEnabled&&currentDelivery?.payment_method==='pix'&&!currentDelivery.is_paid&&isPaid&&pixExplicit&&<p className="rounded-xl border border-emerald-500/20 bg-emerald-500/[.04] p-3 text-xs text-zinc-300">Confirme o crédito na conta antes de salvar. {currentDelivery.source_system==='dfl_site'?'O Site verificará a autorização de WhatsApp já registrada.':manualNoticeSelected?'O aviso seguirá a autorização deste pedido.':'O pagamento será registrado sem aviso ao cliente.'}</p>}
           {cashToPix&&!sitePixBlocked&&currentDelivery?.source_system!=='dfl_site'&&<section className="rounded-xl border border-emerald-500/25 bg-emerald-500/[.06] p-3 space-y-2 text-xs"><p className="font-black text-emerald-200">Dinheiro → Pix recebido</p><p className="text-zinc-300">Confirme o crédito na conta. Ao salvar, a cobrança em dinheiro e o troco deixam de ser aplicáveis.</p>{manualNoticeSelected?<label className="flex items-center gap-2 text-zinc-200"><input type="checkbox" checked={pixConversionNotify} onChange={event=>setPixConversionNotify(event.target.checked)}/> Avisar o cliente pelo WhatsApp</label>:<p className="text-zinc-400">Para avisar, informe um telefone válido e autorize o WhatsApp neste pedido. Sem autorização, somente o pagamento será registrado.</p>}</section>}
+          {siteCashPix&&!sitePixBlocked&&<p role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/[.06] p-3 text-xs text-zinc-300">Confirme o crédito recebido. O pagamento em dinheiro e o troco deixam de ser aplicáveis; a confirmação comercial será sincronizada com o Site, sem uma nova cobrança.</p>}
           {sitePixBlocked&&<p role="status" className="rounded-xl border border-amber-500/30 p-3 text-xs text-amber-200">O Site ainda registra outra forma de pagamento. A confirmação integrada exige conciliação na origem; não será enviado um aviso incompatível.</p>}
           {paymentMethod === 'dinheiro' && !isPaid && !splitEnabled && (
             <div className="flex flex-col gap-1.5">

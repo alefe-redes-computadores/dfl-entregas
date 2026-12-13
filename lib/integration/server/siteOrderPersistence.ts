@@ -749,6 +749,16 @@ export async function consumeDflSiteOrderUpdatedPersisted(
     }
 
     if (applyIncoming) {
+      // Financial confirmation and logistics use different clocks. Late commercial
+      // events cannot restore a cash collection after the local paid conversion.
+      const converted=delivery.site_cash_pix_conversion_v1;
+      const commercial= commercialSnapshotFromSite(event.payload);
+      if(converted){
+        if(Math.round(Number(event.payload.total)*100)!==converted.amount_cents||!delivery.site_order_commercial)throw Error('Alteração comercial exige conciliação do Pix convertido.');
+        commercial.payment_method_raw=delivery.site_order_commercial.payment_method_raw;
+        if(delivery.site_order_commercial.change_for===undefined)delete commercial.change_for;
+        else commercial.change_for=delivery.site_order_commercial.change_for;
+      }
       const normalizedIncomingStatus = event.payload.status
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
@@ -807,13 +817,13 @@ export async function consumeDflSiteOrderUpdatedPersisted(
           site_order_discount: event.payload.desconto,
           site_order_coupon: typeof event.payload.cupom === 'string' && event.payload.cupom.trim() ? event.payload.cupom.trim() : null,
           site_order_reward_id: typeof event.payload.rewardId === 'string' && event.payload.rewardId.trim() ? event.payload.rewardId.trim() : null,
-          site_order_commercial: commercialSnapshotFromSite(event.payload),
+          site_order_commercial: commercial,
           value: event.payload.total,
           customer_charge: event.payload.total,
           ...(event.payload.paymentConfirmed===true&&normalizeSitePaymentMethod(event.payload.metodoPagamento)==='pix'&&!siteCancelled&&delivery.payment_method==='pix'?{is_paid:true,payment_state:'paid'}:{}),
           // O valor comercial permanece do Site; o meio de cobrança escolhido
           // explicitamente pelo operador para esta entrega é preservado.
-          ...((delivery as unknown as Record<string, unknown>).site_operational_payment_override === true
+          ...((converted||(delivery as unknown as Record<string, unknown>).site_operational_payment_override === true)
             ? {}
             : {payment_method: normalizeSitePaymentMethod(event.payload.metodoPagamento),
                change_for: normalizeSiteChangeFor(event.payload.trocoPara) ?? null}),

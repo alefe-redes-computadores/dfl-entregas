@@ -535,6 +535,9 @@ export interface Delivery {
   site_pix_key_copied_at?: string;
   site_payment_confirmed_at?: string;
   site_payment_confirmation_event_id?: string;
+  /** FIN01: immutable local payment conversion evidence; Site ACK is separate. */
+  site_cash_pix_conversion_v1?: {previous_method:string;previous_change_for:number|null;confirmed_at:string;amount_cents:number};
+  site_cash_pix_ack_event_id?: string;
   customer_name?: string;
   /** Preserva a venda, mas exclui ranking/recorrência de cliente. */
   exclude_customer_metrics?: boolean;

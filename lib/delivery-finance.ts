@@ -141,3 +141,35 @@ export function sitePixCommerciallyCompatible(previous:Delivery):boolean {
 export function requestEditedPixNotice(input:{explicit:boolean;siteOwned:boolean;manualConsent:boolean;cashConversion:boolean;conversionNotice:boolean}):boolean{
  return input.explicit&&(input.siteOwned||(input.manualConsent&&(!input.cashConversion||input.conversionNotice)));
 }
+
+/** FIN01: only an explicitly unpaid canonical cash order can enter the bilateral conversion. */
+export function siteCashPixConversionEligible(d:Delivery):boolean{
+ const raw=d.site_order_commercial?.payment_method_raw;
+ const cents=Math.round(Number(d.customer_charge??d.value)*100);
+ return d.source_system==='dfl_site'&&typeof d.external_order_id==='string'&&/^[A-Za-z0-9_-]{1,160}$/.test(d.external_order_id)&&
+ d.id==='site-order-v1__'+encodeURIComponent(d.external_order_id)&&
+ (d.fulfillment_mode==='delivery'||d.fulfillment_mode==='pickup')&&d.payment_method==='dinheiro'&&
+ typeof raw==='string'&&raw.trim().toLowerCase()==='dinheiro'&&d.is_paid===false&&d.payment_state!=='paid'&&
+ d.payment_state!=='platform_managed'&&!d.payment_splits?.length&&!d.site_payment_confirmed_at&&!d.site_payment_confirmation_event_id&&
+ !d.manual_pix_confirmed_at&&!d.site_cash_pix_conversion_v1&&!d.site_cash_pix_ack_event_id&&
+ !/cancel|reembols|devolv/i.test(String(d.site_order_status||''))&&
+ Number.isSafeInteger(cents)&&cents>0&&Math.round(Number(d.site_order_commercial?.total)*100)===cents&&Math.round(Number(d.value)*100)===cents;
+}
+/** New proof is computed from the previous canonical document, never from the event request. */
+export function buildSiteCashPixProof(d:Delivery,at:string):NonNullable<Delivery['site_cash_pix_conversion_v1']>{
+ if(!siteCashPixConversionEligible(d)||!Number.isFinite(Date.parse(at)))throw Error('Conversão Pix exige um pedido em dinheiro não recebido.');
+ const change=d.change_for??d.site_order_commercial?.change_for??null;
+ if(change!==null&&(!Number.isFinite(change)||change<0))throw Error('Troco anterior inválido.');
+ return {previous_method:d.site_order_commercial!.payment_method_raw,previous_change_for:change,confirmed_at:at,amount_cents:Math.round(Number(d.customer_charge??d.value)*100)};
+}
+/** Exact same persisted proof and hash for client atomic outbox and server retry. */
+export function sitePixHashParts(d:Pick<Delivery,'site_cash_pix_conversion_v1'|'site_payment_confirmed_at'|'external_order_id'|'id'|'payment_method'|'is_paid'|'payment_state'|'payment_splits'|'fulfillment_mode'>,orderId:string,at:string,cents:number):(string|number)[]{
+ const proof=d.site_cash_pix_conversion_v1;
+ if(proof!==undefined){
+  if(!proof||typeof proof.previous_method!=='string'||proof.previous_method.trim().toLowerCase()!=='dinheiro'||proof.confirmed_at!==at||
+  proof.amount_cents!==cents||d.site_payment_confirmed_at!==at||d.external_order_id!==orderId||d.id!=='site-order-v1__'+encodeURIComponent(orderId)||
+  d.payment_method!=='pix'||d.is_paid!==true||d.payment_state!=='paid'||d.payment_splits?.length||d.fulfillment_mode==='external_delivery')throw Error('Prova de conversão Pix divergente.');
+  return [orderId,at,cents,'cash_to_pix_v1'];
+ }
+ return [orderId,at,cents];
+}
