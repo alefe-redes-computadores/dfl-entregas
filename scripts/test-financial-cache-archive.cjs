@@ -23,17 +23,25 @@ function fixture(){
   f=fixture();let allowed=true;
   if(failure==='invalid')f.map.set(key,'invalid');
   if(failure==='remove')f.removeItem=()=>{};
+  const expected={
+   disk:{name:'Error',message:'disk'},
+   readback:{name:'Error',message:'FINANCIAL_CACHE_READBACK_FAILED'},
+   session:{name:'Error',message:'FINANCIAL_CACHE_SESSION_OR_CONTENT_CHANGED'},
+   mutation:{name:'Error',message:'FINANCIAL_CACHE_SESSION_OR_CONTENT_CHANGED'},
+   invalid:{name:'SyntaxError'},
+   remove:{name:'Error',message:'FINANCIAL_CACHE_RETIRE_FAILED'},
+  }[failure];
   await assert.rejects(a.archiveLegacyOperationalCache(f,async value=>{
    if(failure==='disk')throw Error('disk');
    if(failure==='readback')return 'corrupt';
    if(failure==='session')allowed=false;
    if(failure==='mutation')f.map.set(key,'changed');
    return value;
-  },()=>allowed),failure);
+  },()=>allowed),expected,'must reject '+failure);
   assert.equal(f.getItem(key),failure==='invalid'?'invalid':failure==='mutation'?'changed':raw);
   assert.equal(f.getItem(active),'epoch1');assert.equal(f.getItem(receipt),'original receipt');assert.equal(f.getItem(archiveKey),'original archive');
  }
- await assert.rejects(a.archiveLegacyOperationalCache(fixture(),async()=>{throw Error('must not copy')},()=>false));
+ await assert.rejects(a.archiveLegacyOperationalCache(fixture(),async()=>{throw Error('must not copy')},()=>false),{name:'Error',message:'FINANCIAL_CACHE_SESSION_CHANGED'});
  const map=new Map();let quota=true;
  const storage={getItem:k=>map.get(k)??null,setItem(k,v){if(quota)throw Error('QuotaExceededError');map.set(k,v)},removeItem:k=>map.delete(k)};
  const d=load('lib/sync-diagnostics.ts',{window:{dispatchEvent(){}},localStorage:storage,CustomEvent:class{}});
