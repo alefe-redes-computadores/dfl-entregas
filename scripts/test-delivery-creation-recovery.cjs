@@ -110,3 +110,12 @@ assert.throws(()=>api.reserveDeliveryAttempt(new Memory(),'owner-null',attempt([
 assert.throws(()=>api.reserveDeliveryAttempt(new Memory(),'owner-paid',attempt([{...external,is_paid:true}])),/inválida/);
 assert.throws(()=>api.reserveDeliveryAttempt(new Memory(),'owner-change',attempt([{...external,change_for:100}])),/inválida/);
 console.log('External marketplace creation receipt: explicit responsibility without fake method or settlement PASS');
+
+// Financial preflight must precede any customer side effect and both durable reservations.
+const financialPreflight=page.indexOf('try{await assertNewFinancialEncodingAuthorized();}');
+assert(financialPreflight>page.indexOf('submittedDraftLink=localDraft.persist(true)'));
+for(const marker of ['await findOrCreateCustomer(','pendingAttempt=recovery.reserve(deliveriesToCreate','pendingAttempt=recovery.reserve([deliveryToCreate]'])assert(financialPreflight<page.indexOf(marker)&&page.indexOf(marker)>0,marker);
+assert(page.includes('if(platformManaged){\n        try{await assertNewFinancialEncodingAuthorized();}')&&page.includes('Cadastro pela plataforma temporariamente indisponível.'));
+assert(single.includes('if(newFinancialEncoding(delivery))await assertNewFinancialEncodingAuthorized();'));
+assert(batch.includes('if(items.some(newFinancialEncoding))await assertNewFinancialEncodingAuthorized();'));
+console.log('Financial admission precedes customer/receipt creation; authoritative store guards retained PASS');

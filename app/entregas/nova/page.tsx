@@ -24,6 +24,7 @@ import { firstRequiredDeliveryIssue, focusDeliveryIssue, type DeliveryFormIssue,
 import { dateKey, routeOperationalDateKey, routeStartedAt } from '@/lib/operational-time';
 import {currentOpenShift} from '@/lib/operation/shift-context';
 import { paymentStateForInput, platformPaymentRecord } from '@/lib/delivery-finance';
+import {assertNewFinancialEncodingAuthorized} from '@/lib/operation/financial-epoch-client';
 import { reviewDeliveryPaymentSplit, toPaymentCents, type DeliveryPaymentPart } from '@/lib/delivery-payment-split';
 import { firstMultiOrderIssue } from '@/lib/operation/multiOrderDraft';
 import { useAppStore } from '@/store/useAppStore';
@@ -723,6 +724,17 @@ const [routeId, setRouteId] = useState(requestedRouteId);
     let registrationStage: 'preparacao' | 'cliente' | 'pedido' | 'finalizacao' = 'preparacao';
     let pendingAttempt:StoredDeliveryAttempt|undefined;
     try{
+      // A known financial admission failure must not reserve a creation or
+      // write a customer first. Keep the original form; the store still
+      // enforces the authoritative check at the actual write boundary.
+      if(platformManaged){
+        try{await assertNewFinancialEncodingAuthorized();}
+        catch{
+          toast.warning('Cadastro pela plataforma temporariamente indisponível.',{description:submittedDraftLink?'Seu rascunho foi preservado. A autorização financeira precisa ser concluída antes de registrar este pedido.':'Confira a autorização financeira antes de registrar este pedido.',duration:7000});
+          return;
+        }
+        if(!recovery.accountCurrent())return;
+      }
       const normalizedAddress=fulfillmentMode==='delivery'?(selectedAddressNeighborhood ? canonicalizeOperationalAddress(streetAddress,selectedAddressNeighborhood) : canonicalizeOperationalAddress(streetAddress)):{address:'',neighborhood:undefined,phone:undefined,observations:[] as string[]};
       const placeSelection=fulfillmentMode==='delivery'&&origin!=='ifood'?selectedPlace:null;
       if(placeSelection&&(placeSelection.customerId!==selectedCustomerId||placeSelection.addressSnapshot!==streetAddress))throw Error('Confira o destino selecionado novamente antes de salvar.');
