@@ -26,7 +26,7 @@ export async function consumeSitePixConfirmation(event:IntegrationEventEnvelope)
    if(parts.length!==4||event.causation_id!==cause||event.event_id!==exactMirror||d.site_payment_confirmed_at!==at||d.payment_splits?.length||d.fulfillment_mode==='external_delivery'||!d.site_order_commercial||Math.round(Number(d.site_order_commercial.total)*100)!==cents)throw Error('Espelho de conversão diverge da prova persistida.');
    if(seen.exists){
     if(seen.data()?.local_entity_id!==id||d.site_cash_pix_ack_event_id!==event.event_id)throw Error('Recibo de conversão conflitante.');
-    return {already_processed:true};
+    return {already_processed:true,cash_to_pix_confirmed:true};
    }
    if(d.site_cash_pix_ack_event_id)throw Error('Conversão já conciliada com outro evento.');
   }else if(d.site_cash_pix_conversion_v1)throw Error('Conversão exige confirmação específica.');
@@ -40,6 +40,6 @@ export async function consumeSitePixConfirmation(event:IntegrationEventEnvelope)
    tx.update(ref,{site_order_commercial:commercial,site_cash_pix_ack_event_id:event.event_id,site_payment_confirmation_event_id:event.event_id,updated_at:now});
   }else if(!existing||d.is_paid!==true||d.payment_state!=='paid')tx.update(ref,{is_paid:true,payment_state:'paid',site_payment_confirmed_at:existing||at,site_payment_confirmation_event_id:event.event_id,updated_at:now});
   tx.create(inbox,{event_id:event.event_id,event_type:event.event_type,source_system:event.source_system,entity_type:event.entity_type,entity_id:event.entity_id,schema_version:event.schema_version,local_entity_type:'delivery',local_entity_id:id,status:'processed',received_at:now,processed_at:now,updated_at:now});
-  return {already_processed:false};
+  return {already_processed:false,...(conversion?{cash_to_pix_confirmed:true}:{})};
  });
 }

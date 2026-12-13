@@ -56,7 +56,7 @@ async function sendOne(
       let acknowledgment: unknown;
       try { acknowledgment = JSON.parse(text); }
       catch { throw new Error('Site respondeu JSON inválido no aceite do evento.'); }
-      if(requiresCashPixAck&&(!acknowledgment||typeof acknowledgment!=='object'||Array.isArray(acknowledgment)||(acknowledgment as Record<string,unknown>).ok!==true||(acknowledgment as Record<string,unknown>).accepted!==true))throw Error('FIN01_CASH_PIX_ACK_UNCONFIRMED');
+      if(requiresCashPixAck&&(!acknowledgment||typeof acknowledgment!=='object'||Array.isArray(acknowledgment)||(acknowledgment as Record<string,unknown>).ok!==true||(acknowledgment as Record<string,unknown>).accepted!==true||(acknowledgment as Record<string,unknown>).cash_to_pix_confirmed!==true||typeof (acknowledgment as Record<string,unknown>).already_processed!=='boolean'||response.headers.get('x-dfl-event-id')!==event.event_id))throw Error('FIN01_CASH_PIX_ACK_UNCONFIRMED');
       if(requiresTerminalAck && (!acknowledgment || typeof acknowledgment!=='object' || Array.isArray(acknowledgment) ||
          (acknowledgment as Record<string,unknown>).terminal_confirmed!==true ||
          (acknowledgment as Record<string,unknown>).ok!==true ||

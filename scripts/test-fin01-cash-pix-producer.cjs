@@ -35,8 +35,8 @@ const receiver=load('lib/integration/server/sitePixConfirmation.ts',{'server-onl
  const mirrorId='pix-site-v1-'+createHash('sha256').update(hash).digest('hex');
  const e={event_id:mirrorId,event_type:'order.payment_confirmed',source_system:'dfl_site',entity_type:'order',entity_id:orderId,causation_id:hash,occurred_at:at,schema_version:1,payload:{orderId,deliveryId:id,confirmedAt:at,amountCents:6300,method:'pix',paid:true,cashToPixV1:true}};
  const before=JSON.stringify([...rows]);await assert.rejects(receiver.consumeSitePixConfirmation({...e,causation_id:'pix-entregas-v1-'+'f'.repeat(64)}));assert.equal(JSON.stringify([...rows]),before);
- assert.equal((await receiver.consumeSitePixConfirmation(e)).already_processed,false);
+ assert.deepEqual(await receiver.consumeSitePixConfirmation(e),{already_processed:false,cash_to_pix_confirmed:true});
  const final=rows.get(ref);assert.equal(final.site_order_commercial.payment_method_raw,'pix');assert.equal(final.site_order_commercial.change_for,undefined);assert.equal(final.site_cash_pix_ack_event_id,mirrorId);assert.deepEqual(final.site_cash_pix_conversion_v1,proof);
- assert.equal((await receiver.consumeSitePixConfirmation(e)).already_processed,true);assert.equal(rows.size,3);
+ assert.deepEqual(await receiver.consumeSitePixConfirmation(e),{already_processed:true,cash_to_pix_confirmed:true});assert.equal(rows.size,3);
  console.log('FIN01 ENTREGAS: eligibility, exact atomic event, mismatch and ACK replay PASS (synthetic transaction).');
 })().catch(e=>{console.error(e);process.exitCode=1});
