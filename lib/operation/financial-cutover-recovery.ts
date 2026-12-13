@@ -1,5 +1,5 @@
 import {inventoryLegacyCutover,legacyCutoverPending} from './financial-epoch';
-import {listDeliveryAttempts} from './delivery-creation-recovery';
+import {listDeliveryAttempts,type StoredDeliveryAttempt} from './delivery-creation-recovery';
 
 type LocalStore=Pick<Storage,'length'|'key'|'getItem'|'setItem'|'removeItem'>;
 type Source={store:LocalStore;area:'local'|'session';key:string;raw:string};
@@ -82,4 +82,37 @@ export function archiveDraftsAndCarryAttempts(local:LocalStore,session:LocalStor
  }
  if(legacyCutoverPending(inventoryLegacyCutover(local))+legacyCutoverPending(inventoryLegacyCutover(session)))throw Error('Ainda há registros antigos para conferir. As cópias foram preservadas.');
  return {drafts:drafts.length,attempts:legacy.length};
+}
+
+/** Only an explicitly archived cutover receipt may be retired without a
+ * confirmed order. The original archive stays byte-identical. No order,
+ * linked inbox status, form draft, auth or Firestore write is performed. */
+export function hasArchivedCutoverAttempt(local:LocalStore,entry:StoredDeliveryAttempt):boolean{
+ const base=epochPrefix+'dfl:delivery-creation:v1:'+ownerKey(entry.owner)+':';
+ if(!entry.key.startsWith(base)||local.getItem(entry.key)!==entry.raw)return false;
+ const originalKey=entry.key.slice(epochPrefix.length);
+ if(local.getItem(originalKey)!==null)return false;
+ const archiveBase=CUTOVER_ARCHIVE_PREFIX+ownerKey(entry.owner)+':';
+ for(let i=0;i<local.length;i++){
+  const key=local.key(i);
+  if(!key?.startsWith(archiveBase))continue;
+  const raw=local.getItem(key);
+  if(raw===null)continue;
+  try{
+   const archive=JSON.parse(raw);
+   if(archive?.version===1&&archive.owner===entry.owner&&Array.isArray(archive.entries)&&
+      archive.entries.filter((item:unknown)=>item&&typeof item==='object'&&'key' in item&&item.key===originalKey).length===1&&
+      archive.entries.some((item:{area?:string;key?:string;raw?:string}|null)=>item?.area==='local'&&item.key===originalKey&&item.raw===entry.raw))return true;
+  }catch{/* An unreadable archive is not proof. */}
+ }
+ return false;
+}
+export function discardArchivedCutoverAttempt(local:LocalStore,entry:StoredDeliveryAttempt,state:'confirmed'|'absent'|'uncertain'|'conflict'):void{
+ if(state!=='absent')throw Error('A ausência do pedido precisa ser confirmada pelo servidor.');
+ const current=listDeliveryAttempts(local,entry.owner,true).find(item=>item.key===entry.key&&item.raw===entry.raw);
+ if(!current||!hasArchivedCutoverAttempt(local,current))throw Error('Arquivo original não confirmado. A tentativa foi preservada.');
+ // Synchronous exact-current check; the cutover archive remains unchanged.
+ if(local.getItem(current.key)!==current.raw)throw Error('A tentativa mudou. Confira novamente.');
+ local.removeItem(current.key);
+ if(local.getItem(current.key)!==null)throw Error('Não foi possível retirar a tentativa. O arquivo original foi preservado.');
 }

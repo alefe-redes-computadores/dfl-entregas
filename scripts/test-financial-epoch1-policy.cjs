@@ -150,3 +150,44 @@ assert(more.includes('isDiagnosticsAdmin&&financialEpochBuild&&user&&<FinancialD
   assert.equal(session.getItem('dfl-stock-purchase-draft-v1:account:owner'),'planner bytes');
  }
  console.log('Financial cutover recovery: explicit archival, same receipt bytes and identity, no overwrite, account boundary, quota and replay preservation PASS');
+
+ // A verified absent, migrated receipt can be explicitly retired without a
+ // fake order, without touching the original archive or other local records.
+ {
+  const {local,session,key,raw}=fixture();
+  migration.archiveDraftsAndCarryAttempts(local,session,'owner',archiveId);
+  const receipt=migrationAttempts.listDeliveryAttempts(local,'owner',true)[0];
+  const originalArchive=local.getItem(migration.CUTOVER_ARCHIVE_PREFIX+'owner:'+archiveId);
+  local.setItem('unrelated','keep');
+  assert(migration.hasArchivedCutoverAttempt(local,receipt));
+  for(const state of ['confirmed','conflict','uncertain']){
+   assert.throws(()=>migration.discardArchivedCutoverAttempt(local,receipt,state),/ausência/);
+   assert.equal(local.getItem(receipt.key),raw);
+  }
+  migration.discardArchivedCutoverAttempt(local,receipt,'absent');
+  assert.equal(local.getItem(receipt.key),null);
+  assert.equal(local.getItem(migration.CUTOVER_ARCHIVE_PREFIX+'owner:'+archiveId),originalArchive);
+  assert.equal(local.getItem('unrelated'),'keep');
+  assert.equal(migrationAttempts.listDeliveryAttempts(local,'owner',true).length,0);
+  assert.throws(()=>migration.discardArchivedCutoverAttempt(local,receipt,'absent'));
+ }
+ for(const reason of ['missing','wrong-owner','changed','legacy-present','remove-fails']){
+  const {local,session,key,raw}=fixture();
+  migration.archiveDraftsAndCarryAttempts(local,session,'owner',archiveId);
+  const receipt=migrationAttempts.listDeliveryAttempts(local,'owner',true)[0];
+  const archiveKey=migration.CUTOVER_ARCHIVE_PREFIX+'owner:'+archiveId;
+  if(reason==='missing')local.removeItem(archiveKey);
+  if(reason==='wrong-owner')local.setItem(archiveKey,local.getItem(archiveKey).replace('"owner":"owner"','"owner":"foreign"'));
+  if(reason==='changed')local.setItem(receipt.key,raw.replace('"value":30','"value":31'));
+  if(reason==='legacy-present')local.setItem(key,raw);
+  if(reason==='remove-fails')local.removeItem=()=>{};
+  const before=JSON.stringify([...local.map]);
+  assert.throws(()=>migration.discardArchivedCutoverAttempt(local,receipt,'absent'),/preservad/);
+  assert.equal(JSON.stringify([...local.map]),before);
+ }
+ const discardHook=fs.readFileSync('hooks/useDeliveryCreationRecovery.ts','utf8');
+ const discardBranch=discardHook.slice(discardHook.indexOf("}else if(action==='discard'){"),discardHook.indexOf("}else if(action==='retry'){"));
+ assert(discardHook.indexOf('const state=await inspect(entry);')<discardHook.indexOf('discardArchivedCutoverAttempt(localStorage,entry,state)'));
+ assert(discardBranch.includes("state!=='absent'")&&discardBranch.includes('sameAccount()')&&discardBranch.includes('mounted.current'));
+ assert(!/addDeliver|finishLinkedInboxDraft|confirm\(entry\)/.test(discardBranch));
+ console.log('Financial cutover archived attempt disposition: exact archive, absent-only, no replay, no collateral change PASS');

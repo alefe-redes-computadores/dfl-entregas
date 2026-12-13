@@ -9,6 +9,7 @@ import {currentOpenShift} from '@/lib/operation/shift-context';
 import {toast} from '@/lib/operational-toast';
 import {assertDeliveryAttemptCurrent,classifyDeliveryAttempt,deliveryAttemptWriter,finishDeliveryAttempt,listDeliveryAttempts,reserveDeliveryAttempt,sameDeliveryAttemptContext,type StoredDeliveryAttempt,type DeliveryInboxLink} from '@/lib/operation/delivery-creation-recovery';
 import {finishLinkedInboxDraft} from '@/lib/delivery-inbox';
+import {hasArchivedCutoverAttempt,discardArchivedCutoverAttempt} from '@/lib/operation/financial-cutover-recovery';
 import type {Delivery} from '@/types';
 import {orderDocumentId,type PlaceOrderLink} from '@/lib/customer-places';
 import type {DeliveryFormDraftLink} from '@/lib/operation/delivery-form-draft';
@@ -20,6 +21,7 @@ function context(){
 export function useDeliveryCreationRecovery(owner:string|undefined,onRecovered:()=>void){
  const completedRef=useRef(false);
  const [completed,setCompleted]=useState(false);
+ const [discarded,setDiscarded]=useState(false);
  const [entries,setEntries]=useState<StoredDeliveryAttempt[]>([]);
  const [issue,setIssue]=useState('');
  const [ready,setReady]=useState(false);
@@ -73,9 +75,13 @@ export function useDeliveryCreationRecovery(owner:string|undefined,onRecovered:(
   assertDeliveryAttemptCurrent(localStorage,entry);
   return classifyDeliveryAttempt(entry.attempt,evidence);
  }
- async function run(entry:StoredDeliveryAttempt,action:'inspect'|'acknowledge'|'retry'){
+ function canDiscard(entry:StoredDeliveryAttempt){
+  try{return sameAccount()&&proof?.raw===entry.raw&&proof.state==='absent'&&hasArchivedCutoverAttempt(localStorage,entry);}catch{return false;}
+ }
+ async function run(entry:StoredDeliveryAttempt,action:'inspect'|'acknowledge'|'retry'|'discard'){
   if(lock.current||!sameAccount())return;
   if(action!=='inspect'&&proof?.raw!==entry.raw)return;
+  if(action==='discard'&&!canDiscard(entry))return;
   lock.current=true;setChecking(true);setIssue('');
   try{
    const state=await inspect(entry);
@@ -85,6 +91,12 @@ export function useDeliveryCreationRecovery(owner:string|undefined,onRecovered:(
     onRecovered();completedRef.current=true;setCompleted(true);
     confirm(entry);
     toast.success('Pedido anterior localizado. Nenhuma nova gravação ou mensagem foi solicitada.');
+   }else if(action==='discard'){
+    if(state!=='absent'||!sameAccount()||!mounted.current)throw Error('A ausência do pedido não foi confirmada. Confira novamente.');
+    onRecovered();
+    discardArchivedCutoverAttempt(localStorage,entry,state);
+    completedRef.current=true;setDiscarded(true);setCompleted(true);refresh();
+    toast.success('Tentativa descartada. O arquivo original foi preservado; nenhum pedido ou aviso foi criado.');
    }else if(action==='retry'){
     if(state!=='absent')throw Error('A tentativa não está integralmente ausente do servidor. Confira novamente.');
     const current=context();
@@ -105,5 +117,5 @@ export function useDeliveryCreationRecovery(owner:string|undefined,onRecovered:(
    if(mounted.current&&sameAccount()){setIssue(error instanceof Error?error.message:'Não foi possível confirmar a tentativa.');}
   }finally{lock.current=false;if(mounted.current&&sameAccount())setChecking(false);}
  }
- return {entries,issue,ready,checking,completed,proof,assertAvailable,reserve,confirm,run,accountCurrent:sameAccount};
+ return {entries,issue,ready,checking,completed,discarded,proof,canDiscard,assertAvailable,reserve,confirm,run,accountCurrent:sameAccount};
 }
