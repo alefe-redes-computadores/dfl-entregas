@@ -108,3 +108,44 @@ console.log('FINANCIAL EPOCH1 passive stock snapshots and precise pending-work d
 assert(api.includes('if(!compatibleFinancialClaims(actor))')&&api.includes("tx.create(root.doc('enroll-'+hash)")&&api.includes("last_issued_at_ms")&&api.includes("now+5*60000"),'issuer remains compatible-owner-only and rate-limited');
 const more=fs.readFileSync('app/mais/page.tsx','utf8');
 assert(more.includes('isDiagnosticsAdmin&&financialEpochBuild&&user&&<FinancialDeviceAuthorization')&&more.includes('Gerar código de autorização'),'explicit authorized-device issuance entry');
+
+ // Explicit local archival + exact receipt transfer. Real remote writes remain guarded.
+ const migrationIdentity=loadEpoch('lib/operation/delivery-import-identity.ts',false);
+ const migrationDraft=loadEpoch('lib/operation/delivery-form-draft.ts',true);
+ const migrationAttempts=loadEpoch('lib/operation/delivery-creation-recovery.ts',true,{'./delivery-import-identity':migrationIdentity,'./delivery-form-draft':migrationDraft});
+ const migration=loadEpoch('lib/operation/financial-cutover-recovery.ts',true,{'./financial-epoch':a,'./delivery-creation-recovery':migrationAttempts});
+ const memory=()=>{const map=new Map();return {map,get length(){return map.size},key:i=>[...map.keys()][i]??null,getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)}};
+ const fixture=()=>{
+  const local=memory(),session=memory(),createdAt='2026-12-12T22:00:00.000Z';
+  const order={id:'dfl-00000000-0000-4000-8000-000000000001',manual_contact_revision:'bot-v1-00000000-0000-4000-8000-000000000001',origin:'loja',fulfillment_mode:'counter',route_id:'',customer_id:'',address_string:'',maps_link:'',value:30,is_paid:true,payment_method:'pix',notify_whatsapp:false,manual_messaging_opt_in_v1:false,created_at:createdAt,createdAt,updated_at:createdAt};
+  const key='dfl:delivery-creation:v1:owner:'+order.manual_contact_revision;
+  const raw=JSON.stringify({version:1,day:'2026-12-12',shiftOpenedAt:null,writer:'single',orders:[order]});
+  local.setItem(key,raw);local.setItem('dfl:delivery-form:v1:owner:scope','draft bytes');
+  local.setItem('dfl-stock-supply-draft:new:account:owner','purchase draft bytes');session.setItem('dfl-stock-purchase-draft-v1:account:owner','planner bytes');
+  return {local,session,key,raw};
+ };
+ const archiveId='00000000-0000-4000-8000-000000000002';
+ {
+  const {local,session,key,raw}=fixture();
+  const original=[...local.map,...session.map];
+  assert.deepEqual(migration.archiveDraftsAndCarryAttempts(local,session,'owner',archiveId),{drafts:3,attempts:1});
+  assert.equal(local.getItem(key),null);
+  assert.equal(local.getItem('dfl-epoch1:'+key),raw);
+  assert.equal(migrationAttempts.listDeliveryAttempts(local,'owner',true)[0].raw,raw);
+  const archive=JSON.parse(local.getItem(migration.CUTOVER_ARCHIVE_PREFIX+'owner:'+archiveId));
+  assert.deepEqual(archive.entries.map(x=>[x.key,x.raw]).sort(),original.sort());
+  assert.equal(a.legacyCutoverPending(a.inventoryLegacyCutover(local)),0);
+  assert.equal(a.legacyCutoverPending(a.inventoryLegacyCutover(session)),0);
+  assert.deepEqual(migration.archiveDraftsAndCarryAttempts(local,session,'owner',archiveId),{drafts:0,attempts:0});
+ }
+ for(const reason of ['foreign','purchase-attempt','collision','quota']){
+  const {local,session,key,raw}=fixture();
+  if(reason==='foreign')local.setItem('dfl:delivery-form:v1:other:scope','other bytes');
+  if(reason==='purchase-attempt')local.setItem('dfl-purchase-attempt:planner:account:owner','{}');
+  if(reason==='collision')local.setItem('dfl-epoch1:'+key,raw.replace('"value":30','"value":99'));
+  if(reason==='quota')local.setItem=()=>{throw Error('quota');};
+  assert.throws(()=>migration.archiveDraftsAndCarryAttempts(local,session,'owner',archiveId),reason);
+  assert.equal(local.getItem(key),raw);assert.equal(local.getItem('dfl:delivery-form:v1:owner:scope'),'draft bytes');
+  assert.equal(session.getItem('dfl-stock-purchase-draft-v1:account:owner'),'planner bytes');
+ }
+ console.log('Financial cutover recovery: explicit archival, same receipt bytes and identity, no overwrite, account boundary, quota and replay preservation PASS');

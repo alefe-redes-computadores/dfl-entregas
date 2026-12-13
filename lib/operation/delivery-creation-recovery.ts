@@ -14,9 +14,9 @@ export type DeliveryCreationAttempt = {
   formDraft?:DeliveryFormDraftLink|null;
 };
 export type StoredDeliveryAttempt = { owner:string; key:string; raw:string; attempt:DeliveryCreationAttempt };
-const prefix=(owner:string)=>{
+const prefix=(owner:string,epoch1=process.env.NEXT_PUBLIC_DFL_FINANCIAL_EPOCH1==='true')=>{
   if(!owner.trim()||owner.length>256)throw Error('Entre na conta antes de recuperar pedidos.');
-  return (process.env.NEXT_PUBLIC_DFL_FINANCIAL_EPOCH1==='true'?'dfl-epoch1:':'')+'dfl:delivery-creation:v1:'+encodeURIComponent(owner)+':';
+  return (epoch1?'dfl-epoch1:':'')+'dfl:delivery-creation:v1:'+encodeURIComponent(owner)+':';
 };
 const isDate=(s:unknown):s is string=>typeof s==='string'&&s.length<=40&&Number.isFinite(Date.parse(s));
 const idOk=(s:unknown):s is string=>typeof s==='string'&&/^dfl-[A-Za-z0-9-]{12,160}$/.test(s);
@@ -61,8 +61,8 @@ function parse(raw:string):DeliveryCreationAttempt{
    throw Error('Tentativa de pedido inválida. Nenhuma nova gravação foi iniciada.');
  return a;
 }
-export function listDeliveryAttempts(storage:LocalStorage,owner:string):StoredDeliveryAttempt[]{
- const base=prefix(owner), result:StoredDeliveryAttempt[]=[];
+export function listDeliveryAttempts(storage:LocalStorage,owner:string,epoch1=process.env.NEXT_PUBLIC_DFL_FINANCIAL_EPOCH1==='true'):StoredDeliveryAttempt[]{
+ const base=prefix(owner,epoch1), result:StoredDeliveryAttempt[]=[];
  for(let i=0;i<storage.length;i++){
   const key=storage.key(i);
   if(!key?.startsWith(base))continue;
