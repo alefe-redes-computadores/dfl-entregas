@@ -157,6 +157,7 @@ assert(monitor.includes("Capacitor.isNativePlatform()?SERVER_ORIGIN:''")&&monito
  assert.equal(r.manualReportOutcome(null,id,now),'unknown');
  const src=fs.readFileSync('components/reports/ReportMaintenanceCard.tsx','utf8');
  assert.equal((src.match(/await request\('POST'/g)||[]).length,1);
+ assert(!src.includes("message.includes('concluída')")&&src.includes("message.startsWith('Atualização concluída')"),'negative completion cannot appear green');
  assert(src.includes("await request('GET')")&&src.includes('manualReportOutcome')&&!src.includes('error instanceof Error ? error.message'));
  const api=fs.readFileSync('app/api/integration/maintenance/route.ts','utf8');
  assert(api.includes('maxDuration = 60')&&api.includes('last_manual_run_id: operationId')&&api.includes('MANUAL_COOLDOWN_MS'));

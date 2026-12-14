@@ -107,7 +107,7 @@ export function ReportMaintenanceCard() {
   }
 
   const checking=needsCheck||manualReportRunning(state);
-  const healthy = !!state?.lastReportsAt && state?.lastManualStatus !== 'error' && state?.lastManualStatus !== 'quota' && !checking && (!message||message.includes('concluída'));
+  const healthy = !!state?.lastReportsAt && state?.lastManualStatus !== 'error' && state?.lastManualStatus !== 'quota' && !checking && (!message||message.startsWith('Atualização concluída'));
   return (
     <section className="rounded-[26px] border border-emerald-500/15 bg-gradient-to-br from-emerald-500/10 to-zinc-900/70 p-5">
       <div className="flex items-start justify-between gap-4">
@@ -124,7 +124,7 @@ export function ReportMaintenanceCard() {
         <div className="rounded-2xl bg-zinc-950/55 p-3"><Activity size={15} className="text-amber-400" /><p className="mt-2 text-[9px] font-bold uppercase text-zinc-600">Última execução</p><strong className="mt-1 block text-xs text-zinc-200">{manualReportRunning(state)?'Em andamento':state?.lastManualStatus==='running'?'Resultado não confirmado':state?.lastManualStatus==='error'||state?.lastManualStatus==='quota'?'Não concluída':state?.lastManualProcessed != null ? `${state.lastManualProcessed} processados` : 'Automática protegida'}</strong></div>
       </div>
 
-      {message && <p className={`mt-3 rounded-2xl px-3 py-2 text-xs ${message.includes('concluída') ? 'bg-emerald-500/10 text-emerald-300' : 'bg-amber-500/10 text-amber-200'}`}>{message}</p>}
+      {message && <p className={`mt-3 rounded-2xl px-3 py-2 text-xs ${message.startsWith('Atualização concluída') ? 'bg-emerald-500/10 text-emerald-300' : 'bg-amber-500/10 text-amber-200'}`}>{message}</p>}
       {state?.lastManualError && !message && <p className="mt-3 text-xs text-amber-300">A última atualização registrou uma falha. Os relatórios existentes foram preservados.</p>}
 
       <button type="button" disabled={running || loading} onClick={refresh} className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-400 px-4 py-3.5 text-sm font-black text-zinc-950 transition active:scale-[.98] disabled:opacity-50">
