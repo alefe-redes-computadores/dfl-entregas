@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { isSuperadminUid } from '@/lib/access/roles';
 import { adminAuth } from '@/lib/integration/server/admin';
 import { drainReverseIntegrationEventIds } from '@/lib/integration/server/reverseRelay';
-import { recentReverseOutboxIssues, reverseOutboxStats } from '@/lib/integration/server/reverseOutboxRepository';
+import { recentReverseOutboxIssues, reverseOutboxStats, reconciledAnalyticsCount } from '@/lib/integration/server/reverseOutboxRepository';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -45,8 +45,8 @@ function failure(req:NextRequest,error: unknown) {
 export async function GET(req: NextRequest) {
   try {
     await authorize(req);
-    const [stats, issues] = await Promise.all([reverseOutboxStats(), recentReverseOutboxIssues()]);
-    return answer(req,{ ok: true, stats, issues });
+    const [stats, issues, archived] = await Promise.all([reverseOutboxStats(), recentReverseOutboxIssues(), reconciledAnalyticsCount()]);
+    return answer(req,{ ok: true, stats: {...stats,reconciled:archived}, issues });
   } catch (error) {
     return failure(req,error);
   }

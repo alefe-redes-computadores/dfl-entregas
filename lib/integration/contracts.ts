@@ -65,13 +65,15 @@ export type IntegrationOutboxStatus =
   | 'processing'
   | 'sent'
   | 'failed'
-  | 'dead_letter';
+  | 'dead_letter'
+  | 'reconciled'; // Historical obligation settled by a distinct, proven projection; not a transport ACK.
 
 export interface IntegrationOutboxRecord<
   TPayload = Record<string, unknown>,
 > extends IntegrationEventEnvelope<TPayload> {
   status: IntegrationOutboxStatus;
   attempts: number;
+  analytics_reconciliation_v1?: { originalStatus: 'pending'|'failed'|'dead_letter'; originalUpdateTime:string; ackEventId:string; sourceRevision:string; verifiedAt:string; backupSha256:string };
 
   next_attempt_at?: string;
   last_error?: string;

@@ -399,6 +399,11 @@ export async function markReverseOutboxFailed(input: {
   });
 }
 
+/** Separate historical disposition, never added to sent/active counters. */
+export async function reconciledAnalyticsCount(){
+ return (await adminDb.collection(COLLECTION).where('status','==','reconciled').count().get()).data().count;
+}
+
 export async function reverseOutboxStats() {
   const snapshots = await Promise.all(
     ['pending', 'processing', 'failed', 'dead_letter'].map(async (status) => ({
