@@ -4,6 +4,7 @@ import type { DocumentData } from 'firebase-admin/firestore';
 import { adminDb } from '@/lib/integration/server/admin';
 import { adminAuth } from '@/lib/integration/server/adminAuth';
 import { reconcileReverseTrackingOutbox } from '@/lib/integration/server/reverseReconciler';
+import { drainReverseIntegrationEventIds } from '@/lib/integration/server/reverseRelay';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -106,7 +107,12 @@ export async function POST(req: NextRequest) {
   const started = Date.now();
   try {
     const result = await reconcileReverseTrackingOutbox({ tracking: false, recovery: true, analytics: true, activeLimit: 40 });
-    const processed = result.analyticsNativeCandidates + result.recentCompletedRecoveries;
+    const analyticsRelay=result.analyticsEventIds.length
+      ?await drainReverseIntegrationEventIds(result.analyticsEventIds,{respectBackoff:true}):null;
+    if(analyticsRelay&&!analyticsRelay.ok)throw Error('ANALYTICS_RELAY_UNSETTLED');
+    const remaining=await adminDb.collection('deliveries').where('analytics_sync_pending','==',true).limit(1).get();
+    if(!remaining.empty)throw Error('ANALYTICS_QUEUE_REMAINS');
+    const processed = (analyticsRelay?.sent??0)+(analyticsRelay?.alreadySent??0)+result.recentCompletedRecoveries;
     const finishedAt = new Date().toISOString();
     await checkpoint.set({
       last_manual_at: finishedAt,

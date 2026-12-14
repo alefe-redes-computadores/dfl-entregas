@@ -16,7 +16,10 @@ ok('Guard exige mesmo worker',()=>assert.match(source,/data\.locked_by === lease
 ok('Guard exige contador de tentativas',()=>assert.match(source,/Number\(data\.attempts\) === lease\.attempts/));
 ok('Finalização sem lease não grava',()=>assert.match(source,/!current\.exists \|\| !isCurrentLease\(current\.data\(\)!, lease\)\) return false/));
 ok('Falha sem lease não grava',()=>assert.match(source,/!current\.exists \|\| !isCurrentLease\(current\.data\(\)!, input\)\) return false/));
-ok('Relay entrega o lease ao finalizar',()=>assert.match(relay,/markReverseOutboxSent\(item\.refId, item\)/));
+ok('Ambos os relays entregam o lease e o ACK validado ao finalizar',()=>assert.equal((relay.match(/markReverseOutboxSent\(item\.refId, item, response\.analyticsAck\)/g)||[]).length,2));
+ok('ACK analítico exige evento e revisão exatos',()=>assert.match(source,/!revisionedNativeAnalytics\(data\)\|\|analyticsAck\?\.eventId!==data\.event_id\|\|analyticsAck\?\.revision!==p\?\.analyticsSourceRevision/));
+ok('ACK analítico não encerra revisão concorrente',()=>assert.match(source,/analyticsSnapshotRevision\(analyticsSnap\.updateTime\)===analyticsAck\?\.revision/));
+ok('Relay exige confirmação analítica positiva',()=>assert.match(relay,/analytics_ack!==true/));
 ok('Relay entrega workerId ao falhar',()=>assert.match(relay,/workerId: item\.workerId/));
 ok('Relay não considera lease roubado sucesso',()=>assert.match(relay,/if \(settled === false\) throw new Error/));
 ok('Relay preserva evento idempotente',()=>assert.match(relay,/event\.event_id/));

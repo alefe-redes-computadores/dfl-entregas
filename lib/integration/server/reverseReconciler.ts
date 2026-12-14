@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { FieldPath, type QueryDocumentSnapshot } from 'firebase-admin/firestore';
 import { adminDb } from './admin';
 import { buildIntegrationEvent, buildOutboxRecord } from '../contracts';
+import { analyticsSnapshotRevision, analyticsEventId } from './analyticsRevision';
 
 type Raw = Record<string, unknown>;
 type Item = { id: string; data: Raw };
@@ -348,10 +349,11 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
   // Fila dirigida por escrita: zero paginação do histórico. Somente entregas
   // marcadas ao fechar uma rota (ou concluir retirada/balcão) são lidas.
   const analyticsPendingSnap = analyticsEnabled
-    ? await adminDb.collection('deliveries').where('analytics_sync_pending', '==', true).limit(40).get()
+    ? await adminDb.collection('deliveries').where('analytics_sync_pending', '==', true).limit(20).get()
     : null;
-  const analyticsItems: Item[] = ((analyticsPendingSnap?.docs || []) as QueryDocumentSnapshot[])
-    .map((doc) => ({ id: doc.id, data: doc.data() as Raw }));
+  const analyticsItems = ((analyticsPendingSnap?.docs || []) as QueryDocumentSnapshot[])
+    .map((doc) => ({ id: doc.id, data: doc.data() as Raw, revision: analyticsSnapshotRevision(doc.updateTime) }));
+  const analyticsEventIds:string[]=[];
 
   const candidates: Array<{ eventId: string; event: ReturnType<typeof buildIntegrationEvent> }> = [];
   const statusRecoveryReplayEventIds: string[] = [];
@@ -362,10 +364,11 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
     const sourceSystem=str(item.data.source_system).trim(),externalOrderId=str(item.data.external_order_id).trim();
     const customerCharge=Number(item.data.customer_charge??item.data.value),value=Number(item.data.value),paymentMethod=str(item.data.payment_method).trim()||'nao_informado';
     const completed=bool(item.data.completed),occurred=completedAt||createdAt||updatedAt||new Date().toISOString();
-    const fingerprint=stableHash({deliveryId:item.id,updatedAt,completed,sourceSystem,externalOrderId,customerCharge:Number.isFinite(customerCharge)?customerCharge:0,value:Number.isFinite(value)?value:0,paymentMethod,origin:str(item.data.origin),fulfillmentMode:str(item.data.fulfillment_mode)});
+    if(!item.revision)throw Error('ANALYTICS_SNAPSHOT_REVISION_MISSING');
     const eventType=completed?'delivery.completed':'delivery.created';
-    const eventId=`evt-v1__${eventType}__${encodeURIComponent(item.id)}__analytics-v2-${fingerprint}`;
-    candidates.push({eventId,event:buildIntegrationEvent({event_id:eventId,event_type:eventType,occurred_at:occurred,source_system:'dfl_entregas',entity_type:'delivery',entity_id:item.id,correlation_id:externalOrderId||`dfl_entregas:delivery:${item.id}`,payload:{analyticsNativeDelivery:true,completed,completedAt:completedAt||null,createdAt:createdAt||null,updatedAt:updatedAt||null,sourceSystem:sourceSystem||null,externalOrderId:externalOrderId||null,externalOrderSource:externalOrderId&&sourceSystem==='dfl_site'?'dfl_site':null,value:Number.isFinite(value)?value:0,customerCharge:Number.isFinite(customerCharge)?customerCharge:0,paymentMethod,origin:str(item.data.origin).trim()||'manual',fulfillmentMode:str(item.data.fulfillment_mode).trim()||'delivery'}})});
+    const eventId=analyticsEventId(item.id,completed,item.revision);
+    analyticsEventIds.push(eventId);
+    candidates.push({eventId,event:buildIntegrationEvent({event_id:eventId,event_type:eventType,occurred_at:occurred,source_system:'dfl_entregas',entity_type:'delivery',entity_id:item.id,correlation_id:externalOrderId||`dfl_entregas:delivery:${item.id}`,payload:{analyticsNativeDelivery:true,analyticsSourceRevision:item.revision,completed,completedAt:completedAt||null,createdAt:createdAt||null,updatedAt:updatedAt||null,sourceSystem:sourceSystem||null,externalOrderId:externalOrderId||null,externalOrderSource:externalOrderId&&sourceSystem==='dfl_site'?'dfl_site':null,value:Number.isFinite(value)?value:0,customerCharge:Number.isFinite(customerCharge)?customerCharge:0,paymentMethod,origin:str(item.data.origin).trim()||'manual',fulfillmentMode:str(item.data.fulfillment_mode).trim()||'delivery'}})});
   }
 
   for (const item of siteDeliveries) {
@@ -537,15 +540,8 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
     }
   }
 
-  if (analyticsItems.length) {
-    const syncedAt = new Date().toISOString();
-    const batch = adminDb.batch();
-    analyticsItems.forEach((item) => batch.update(
-      adminDb.collection('deliveries').doc(item.id),
-      { analytics_sync_pending: false, analytics_synced_at: syncedAt },
-    ));
-    await batch.commit();
-  }
+  // Enqueuing is not an ACK. Only the relay transaction may clear the exact
+  // source revision after the authenticated receiver confirms its projection.
 
   if (maintenanceDue || analyticsItems.length > 0) {
     const newestCompletedCursor = recentCompletedDocs.reduce((latest, doc) => {
@@ -569,6 +565,8 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
     activeLimit,
     analyticsNativePendingRead: analyticsPendingSnap?.size || 0,
     analyticsNativeCandidates: analyticsItems.length,
+    analyticsBatchLimit:20,
+    analyticsEventIds,
     siteDeliveries: siteDeliveries.length,
     activeSiteDeliveries: activeSnap?.size || 0,
     recentCompletedRecoveries: recentCompletedDocs.length,
