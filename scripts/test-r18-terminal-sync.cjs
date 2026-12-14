@@ -1,8 +1,8 @@
 'use strict';
 const a=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript');
-const DEL=Symbol('delete'),dbRows=new Map(),reads=[];
+const DEL=Symbol('delete'),dbRows=new Map(),reads=[],analyticsTimes=new Map();
 const merge=(old,patch)=>{const result={...old};for(const [k,v] of Object.entries(patch)){if(v===DEL)delete result[k];else result[k]=v;}return result;};
-const snapshot=path=>({id:path.split('/').at(-1),ref:ref(path),exists:dbRows.has(path),data:()=>dbRows.get(path)});
+const snapshot=path=>({id:path.split('/').at(-1),ref:ref(path),exists:dbRows.has(path),updateTime:analyticsTimes.get(path),data:()=>dbRows.get(path)});
 function ref(path){return {path,id:path.split('/').at(-1),get:async()=>snapshot(path),create:async data=>{if(dbRows.has(path))throw Object.assign(Error('exists'),{code:6});dbRows.set(path,data);},set:async(data,opts)=>dbRows.set(path,opts?.merge?merge(dbRows.get(path),data):data)};}
 function query(path,filters=[],orders=[],limit=Infinity,cursor=[]){
  const obj={doc:id=>ref(path+'/'+id),where:(k,op,v)=>query(path,[...filters,[k,op,v]],orders,limit,cursor),orderBy:(k,d)=>query(path,filters,[...orders,[k,d]],limit,cursor),limit:n=>query(path,filters,orders,n,cursor),startAfter:(...xs)=>query(path,filters,orders,limit,xs),get:async()=>{
@@ -31,6 +31,7 @@ function load(path,key){
   if(n==='./admin')return {adminDb:db};
   if(n==='../contracts')return {buildIntegrationEvent:x=>x,buildOutboxRecord:x=>({...x,status:'pending',attempts:0,created_at:x.occurred_at})};
   if(n==='./reverseConfig')return {assertReverseRelayConfigured:()=>({targetUrl:'https://invalid.example/api',signingSecret:'fixture',timeoutMs:1000,lockMs:60000,maxAttempts:6,batchSize:20})};
+  if(n==='./analyticsRevision')return mods.analytics;
   if(n==='./reverseOutboxRepository')return mods.outbox;
   if(n==='./reverseReconciler')return mods.rec;
   if(n==='./reverseRelay')return mods.relay;
@@ -38,6 +39,7 @@ function load(path,key){
  };
  new Function('require','module','exports',result.outputText)(req,mod,mod.exports);mods[key]=mod.exports;return mod.exports;
 }
+const analytics=load('lib/integration/server/analyticsRevision.ts','analytics');
 const rec=load('lib/integration/server/reverseReconciler.ts','rec');
 const outbox=load('lib/integration/server/reverseOutboxRepository.ts','outbox');
 const relay=load('lib/integration/server/reverseRelay.ts','relay');
@@ -144,4 +146,40 @@ const records=()=>[...dbRows.entries()].filter(([k])=>k.startsWith('integration_
  a.equal((await outbox.claimReverseOutboxByEventId({...recoveryOptions,eventId:deadId})).kind,'not_claimed');
  a.equal(resolution.exactTerminalAck({...fresh,status:'sent',processed_at:now},'fresh',{...row('fresh'),external_order_id:'wrong'},fresh.event_id),false);
  console.log('R18 ENTREGAS — actual reconciler, stable completion IDs, kitchen allowlist, bounded cursor, strict ACK, durable pending and scoped dead-letter recovery OK');
+ // Analytics native: source revision, creation allowed ONLY for current fenced native events.
+ const nativeId='analytics_native_fixture',nativePath='deliveries/'+nativeId;
+ const stamp={seconds:1765000000,nanoseconds:123456789};
+ analyticsTimes.set(nativePath,stamp);
+ dbRows.set(nativePath,{completed:false,created_at:old,updated_at:now,source_system:'manual',value:41.99,customer_charge:41.99,payment_method:'pix',origin:'manual',analytics_sync_pending:true});
+ const pending=await rec.reconcileReverseTrackingOutbox({tracking:false,recovery:false,analytics:true});
+ a.equal(pending.analyticsEventIds.length,1);a.equal(row(nativeId).analytics_sync_pending,true);
+ const ae=records().find(x=>x.event_id===pending.analyticsEventIds[0]);
+ a.equal(ae.event_type,'delivery.created');a.equal(ae.payload.analyticsSourceRevision,analytics.analyticsSnapshotRevision(stamp));
+ const aePath='integration_outbox/'+encodeURIComponent(ae.event_id);
+ const legacy={...ae,event_id:'legacy-analytics',payload:{...ae.payload}};delete legacy.payload.analyticsSourceRevision;
+ dbRows.set('integration_outbox/legacy-analytics',legacy);
+ a.equal((await outbox.claimReverseOutboxByEventId({eventId:legacy.event_id,workerId:'legacy',lockMs:60000})).kind,'not_claimed');
+ const savedFetch=global.fetch;
+ let correct=false;
+ global.fetch=async()=>new Response(JSON.stringify({ok:true,accepted:true,analytics_ack:correct,analytics_source_revision:ae.payload.analyticsSourceRevision}),{status:201,headers:{'content-type':'application/json','x-dfl-event-id':ae.event_id}});
+ try{
+  a.equal((await relay.drainReverseIntegrationEventIds([ae.event_id])).ok,false);
+  a.equal(row(nativeId).analytics_sync_pending,true);
+  correct=true;
+  a.equal((await relay.drainReverseIntegrationEventIds([ae.event_id])).ok,true);
+  a.equal(row(nativeId).analytics_sync_pending,false);
+  a.equal(dbRows.get(aePath).analytics_ack_source_revision,ae.payload.analyticsSourceRevision);
+ }finally{global.fetch=savedFetch;}
+ // New source revision while an older ACK is in flight must preserve the obligation.
+ dbRows.set(nativePath,{...row(nativeId),analytics_sync_pending:true,completed:true,completed_at:now});
+ analyticsTimes.set(nativePath,{...stamp,nanoseconds:123456790});
+ const newer=await rec.reconcileReverseTrackingOutbox({tracking:false,recovery:false,analytics:true});
+ const event2=records().find(x=>x.event_id===newer.analyticsEventIds[0]);
+ const lease=await outbox.claimReverseOutboxByEventId({eventId:event2.event_id,workerId:'analytics-race',lockMs:60000});
+ a.equal(lease.kind,'claimed');
+ a.equal(await outbox.markReverseOutboxSent(lease.item.refId,lease.item),false);
+ analyticsTimes.set(nativePath,{...stamp,nanoseconds:123456791});
+ a.equal(await outbox.markReverseOutboxSent(lease.item.refId,lease.item,{eventId:event2.event_id,revision:event2.payload.analyticsSourceRevision}),true);
+ a.equal(row(nativeId).analytics_sync_pending,true);
+ console.log('ANALYTICS R1 ENTREGAS — pending until exact ACK, legacy refused and concurrent source preserved PASS (synthetic DB)');
 })().catch(e=>{console.error(e);process.exitCode=1});

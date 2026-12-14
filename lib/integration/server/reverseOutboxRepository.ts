@@ -2,6 +2,7 @@ import 'server-only';
 import { FieldValue, type DocumentData, type QueryDocumentSnapshot, type Transaction } from 'firebase-admin/firestore';
 import { adminDb } from './admin';
 import type { IntegrationEventEnvelope, IntegrationOutboxRecord } from '../contracts';
+import { analyticsSnapshotRevision, revisionedNativeAnalytics } from './analyticsRevision';
 
 const COLLECTION = 'integration_outbox';
 const REVERSE_EVENT_TYPES = new Set([
@@ -93,7 +94,10 @@ function eligible(
   allowDeadLetter = false,
 ) {
   if (data.source_system !== 'dfl_entregas') return false;
-  if (!REVERSE_EVENT_TYPES.has(String(data.event_type))) return false;
+  const analytics=data.payload?.analyticsNativeDelivery===true;
+  // Legacy native snapshots cannot be replayed against current analytics.
+  // delivery.created is eligible only for the fenced native contract.
+  if(analytics ? !revisionedNativeAnalytics(data) : !REVERSE_EVENT_TYPES.has(String(data.event_type)))return false;
   if(data.event_type==='delivery.payment_confirmed'){
     const p=data.payload as Record<string,unknown>|undefined;
     if(p?.manualPixV1===true?process.env.DFL_BOT_PIX_CONFIRMATION_V2_ENABLED!=='true':process.env.DFL_BOT_PIX_SYNC_ENABLED!=='true')return false;
@@ -168,6 +172,10 @@ export async function claimReverseOutboxBatch(input: {
       const data = fresh.data()!;
       const now = Date.now();
       if (!eligible(data, now, input.lockMs)) return null;
+      if(data.payload?.analyticsNativeDelivery===true){
+        const delivery=await tx.get(adminDb.collection('deliveries').doc(data.entity_id));
+        if(!delivery.exists||delivery.data()?.analytics_sync_pending!==true||analyticsSnapshotRevision(delivery.updateTime)!==data.payload.analyticsSourceRevision)return null;
+      }
 
       const attempts = Number(data.attempts || 0) + 1;
       tx.update(candidate.ref, {
@@ -271,6 +279,11 @@ export async function claimReverseOutboxByEventId(input: {
       };
     }
 
+    if(data.payload?.analyticsNativeDelivery===true){
+      const delivery=await tx.get(adminDb.collection('deliveries').doc(data.entity_id));
+      if(!delivery.exists||delivery.data()?.analytics_sync_pending!==true||analyticsSnapshotRevision(delivery.updateTime)!==data.payload.analyticsSourceRevision)
+        return {kind:'not_claimed',state:stateFrom(data)};
+    }
     const attempts = Number(data.attempts || 0) + 1;
 
     tx.update(ref, {
@@ -315,6 +328,7 @@ function isCurrentLease(data: DocumentData, lease: ReverseOutboxLease): boolean 
 export async function markReverseOutboxSent(
   refId: string,
   lease: ReverseOutboxLease,
+  analyticsAck?:{eventId:string;revision:string},
 ): Promise<boolean> {
   const ref = adminDb.collection(COLLECTION).doc(refId);
   return adminDb.runTransaction(async (tx: Transaction) => {
@@ -322,6 +336,10 @@ export async function markReverseOutboxSent(
     if (!current.exists || !isCurrentLease(current.data()!, lease)) return false;
     const data=current.data()!;
     const p=data.payload as Record<string,unknown>|undefined;
+    const nativeAnalytics=p?.analyticsNativeDelivery===true;
+    if(nativeAnalytics&&(!revisionedNativeAnalytics(data)||analyticsAck?.eventId!==data.event_id||analyticsAck?.revision!==p?.analyticsSourceRevision))return false;
+    const analyticsRef=nativeAnalytics?adminDb.collection('deliveries').doc(data.entity_id):null;
+    const analyticsSnap=analyticsRef?await tx.get(analyticsRef):null;
     // The relay requires an explicit terminal ACK from Site before reaching here.
     // A late ACK for an older completion cannot clear a newer pending obligation.
     const completionRef=data.event_type==='delivery.completed' && p?.externalOrderSource==='dfl_site' &&
@@ -331,12 +349,19 @@ export async function markReverseOutboxSent(
     const completionSnap=completionRef ? await tx.get(completionRef) : null;
     const delivery=completionSnap?.data();
     const now = new Date().toISOString();
+    // A real ACK may close its event, but cannot clear a newer source obligation.
+    if(analyticsRef&&analyticsSnap?.exists&&analyticsSnap.data()?.analytics_sync_pending===true&&
+       analyticsSnapshotRevision(analyticsSnap.updateTime)===analyticsAck?.revision){
+      tx.update(analyticsRef,{analytics_sync_pending:false,analytics_synced_at:now,
+        analytics_ack_event_id:analyticsAck!.eventId,analytics_ack_source_revision:analyticsAck!.revision});
+    }
     if(completionRef && delivery?.site_completion_sync_pending===true &&
        delivery.source_system==='dfl_site' && delivery.external_order_id===p?.externalOrderId &&
        delivery.completed===true && delivery.completed_at===p?.completedAt)
       tx.update(completionRef,{site_completion_sync_pending:false,site_completion_synced_at:now,updated_at:now});
     tx.update(ref, {
       status: 'sent',
+      ...(nativeAnalytics?{analytics_ack_event_id:analyticsAck!.eventId,analytics_ack_source_revision:analyticsAck!.revision}:{}),
       processed_at: now,
       updated_at: now,
       locked_by: FieldValue.delete(),

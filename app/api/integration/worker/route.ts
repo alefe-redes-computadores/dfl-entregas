@@ -153,9 +153,19 @@ async function run(req: NextRequest) {
         })
       : null;
 
+  const analyticsEventIds=reconciliation?.ok?reconciliation.value.analyticsEventIds:[];
+  const analyticsRelay=analyticsEventIds.length
+    ?await stage('analytics-relay',()=>drainReverseIntegrationEventIds(analyticsEventIds,{respectBackoff:true}))
+    :null;
+  const analyticsRemaining=reconciliation?.ok&&reconciliation.value.analyticsEnabled
+    ?await stage('analytics-remaining',async()=>({empty:(await adminDb.collection('deliveries').where('analytics_sync_pending','==',true).limit(1).get()).empty}))
+    :null;
+  const analyticsComplete=relayStageSucceeded(analyticsRelay)&&
+    (analyticsRemaining===null||(analyticsRemaining.ok&&analyticsRemaining.value.empty));
+
   // Checkpoint de relatórios somente DEPOIS de reconciliação concluída.
   // Preserva tentativas futuras em caso de falha (sem duplicar a cada minuto).
-  const reportsCheckpoint = reportsCheckpointEligible(Boolean(mode === 'auto' && schedule?.reports), reconciliation)
+  const reportsCheckpoint = analyticsComplete && reportsCheckpointEligible(Boolean(mode === 'auto' && schedule?.reports), reconciliation)
     ? await stage('reports-checkpoint', async () => {
         await adminDb.collection('integration_checkpoints').doc('worker_schedule_v72').set({
           last_reports_key: schedule!.clock.dateKey,
@@ -198,6 +208,7 @@ async function run(req: NextRequest) {
     statusRecoveryRelayOk &&
     statusRecoveryCheckpointOk &&
     relayStageSucceeded(terminalRelay) &&
+    analyticsComplete &&
     reportsCheckpointOk &&
     relayDeliveryOk;
   if (relay.ok && !relayDeliveryOk) {
@@ -211,6 +222,8 @@ async function run(req: NextRequest) {
     (reconciliation !== null && !reconciliation.ok && reconciliation.resourceExhausted) ||
     (reportsCheckpoint !== null && !reportsCheckpoint.ok && reportsCheckpoint.resourceExhausted) ||
     (terminalRelay!==null && !terminalRelay.ok && terminalRelay.resourceExhausted) ||
+    (analyticsRelay!==null&&!analyticsRelay.ok&&analyticsRelay.resourceExhausted) ||
+    (analyticsRemaining!==null&&!analyticsRemaining.ok&&analyticsRemaining.resourceExhausted) ||
     (!relay.ok && relay.resourceExhausted);
   console.log('[integration/reverse-worker]', { mode, ok, resourceExhausted, schedule, reconcileOptions });
   return NextResponse.json(
@@ -225,6 +238,8 @@ async function run(req: NextRequest) {
       statusRecoveryRelay,
       statusRecoveryCheckpoint,
       terminalRelay,
+      analyticsRelay,
+      analyticsRemaining,
       reportsCheckpoint,
       reportsNeedsReview: Boolean(mode === 'auto' && schedule?.reports && !reportsCheckpoint?.ok),
       statusRecoveryNeedsReview,

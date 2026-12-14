@@ -2891,6 +2891,16 @@ export const useAppStore = create<AppState>()(
               .filter((value): value is number => typeof value === 'number' && Number.isFinite(value))
           : [];
         const urgentTopIndex = urgentIndices.length ? Math.min(...urgentIndices) - 1 : -1;
+        // Reopening or editing an already projected native order must request
+        // a fresh projection, not replay an old snapshot. Preserve route-close timing.
+        const nativeAnalyticsRelevantEdit=(['value','customer_charge','payment_method','origin','fulfillment_mode'] as const)
+          .some(key=>updatedData[key]!==undefined&&updatedData[key]!==deliveryToUpdate[key]);
+        const nativeAnalyticsRefresh=deliveryToUpdate.source_system!=='dfl_site'&&(
+          isReopening||(isCompleting&&!isDeliveryFulfillment(deliveryToUpdate))||
+          (!isCompleting&&deliveryToUpdate.completed===true&&nativeAnalyticsRelevantEdit&&
+            (deliveryToUpdate.analytics_sync_pending===true||!!deliveryToUpdate.analytics_synced_at||
+              !isDeliveryFulfillment(deliveryToUpdate)||state.routes.some(route=>route.id===deliveryToUpdate.route_id&&route.status==='fechada')))
+        );
         const dataWithTimestamp: Partial<Delivery> = {
           ...updatedData,
           ...(confirmingSitePix?{site_payment_confirmed_at:now,payment_state:'paid' as const}:{}),
@@ -2923,7 +2933,7 @@ export const useAppStore = create<AppState>()(
             ? {operational_completion_source:'dfl_entregas' as const,site_completion_sync_pending:true}
             : {}),
           ...(isReopening && deliveryToUpdate.source_system === 'dfl_site' ? {site_completion_sync_pending:false} : {}),
-          ...(isCompleting && !isDeliveryFulfillment(deliveryToUpdate) && deliveryToUpdate.source_system !== 'dfl_site'
+          ...(nativeAnalyticsRefresh
             ? { analytics_sync_pending: true, analytics_sync_requested_at: now }
             : {}),
           updated_at: now,

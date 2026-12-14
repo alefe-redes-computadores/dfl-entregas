@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { timingSafeEqual } from 'node:crypto';
 import { reverseRelayConfig } from '@/lib/integration/server/reverseConfig';
-import { drainReverseIntegrationOutbox } from '@/lib/integration/server/reverseRelay';
+import { drainReverseIntegrationEventIds, drainReverseIntegrationOutbox } from '@/lib/integration/server/reverseRelay';
+import { adminDb } from '@/lib/integration/server/admin';
 import { reverseOutboxStats } from '@/lib/integration/server/reverseOutboxRepository';
 import { reconcileReverseTrackingOutbox } from '@/lib/integration/server/reverseReconciler';
 import { reverseDrainOutcome } from '@/lib/integration/drain-outcome';
@@ -66,6 +67,10 @@ export async function POST(request: NextRequest) {
     const reconciliation = shouldReconcile
       ? await reconcileReverseTrackingOutbox()
       : null;
+    const analyticsRelay=shouldDrain&&reconciliation?.analyticsEventIds.length
+      ?await drainReverseIntegrationEventIds(reconciliation.analyticsEventIds,{respectBackoff:true}):null;
+    const analyticsRemaining=shouldDrain&&reconciliation?.analyticsEnabled
+      ?!(await adminDb.collection('deliveries').where('analytics_sync_pending','==',true).limit(1).get()).empty:false;
     const relay = shouldDrain
       ? await drainReverseIntegrationOutbox()
       : null;
@@ -73,9 +78,10 @@ export async function POST(request: NextRequest) {
     // A execução sem exceção não significa que a reconciliação ou o relay
     // tenham concluído com sucesso. Preserve 207 como contrato legada da API,
     // mas nunca anuncie ok:true quando houver falha ou pendência interna.
-    const outcome = reverseDrainOutcome(reconciliation, relay);
+    const stages=reverseDrainOutcome(reconciliation, relay);
+    const outcome=reverseDrainOutcome({ok:stages.ok&&!analyticsRemaining},analyticsRelay);
     return NextResponse.json(
-      { ok: outcome.ok, reconciliation, relay },
+      { ok: outcome.ok, reconciliation, relay, analyticsRelay, analyticsRemaining },
       { status: outcome.httpStatus },
     );
   } catch (error) {

@@ -49,6 +49,7 @@ async function sendOne(
     // Respostas JSON explícitas de erro, porém, NUNCA podem marcar outbox como sent.
     const payload=event.payload as Record<string,unknown>|undefined;
     const requiresCashPixAck=event.event_type==='delivery.payment_confirmed'&&payload?.cashToPixV1===true;
+    const requiresAnalyticsAck=payload?.analyticsNativeDelivery===true;
     const requiresTerminalAck=event.event_type==='delivery.completed' &&
       payload?.externalOrderSource==='dfl_site' && payload?.analyticsNativeDelivery!==true;
     const declaredJson = /\bjson\b/i.test(response.headers.get('content-type') || '');
@@ -56,6 +57,12 @@ async function sendOne(
       let acknowledgment: unknown;
       try { acknowledgment = JSON.parse(text); }
       catch { throw new Error('Site respondeu JSON inválido no aceite do evento.'); }
+      if(requiresAnalyticsAck&&(!acknowledgment||typeof acknowledgment!=='object'||Array.isArray(acknowledgment)||
+        (acknowledgment as Record<string,unknown>).ok!==true||(acknowledgment as Record<string,unknown>).accepted!==true||
+        (acknowledgment as Record<string,unknown>).analytics_ack!==true||
+        typeof payload?.analyticsSourceRevision!=='string'||
+        (acknowledgment as Record<string,unknown>).analytics_source_revision!==payload.analyticsSourceRevision||
+        response.headers.get('x-dfl-event-id')!==event.event_id))throw Error('ANALYTICS_ACK_UNCONFIRMED');
       if(requiresCashPixAck&&(!acknowledgment||typeof acknowledgment!=='object'||Array.isArray(acknowledgment)||(acknowledgment as Record<string,unknown>).ok!==true||(acknowledgment as Record<string,unknown>).accepted!==true||(acknowledgment as Record<string,unknown>).cash_to_pix_confirmed!==true||typeof (acknowledgment as Record<string,unknown>).already_processed!=='boolean'||response.headers.get('x-dfl-event-id')!==event.event_id))throw Error('FIN01_CASH_PIX_ACK_UNCONFIRMED');
       if(requiresTerminalAck && (!acknowledgment || typeof acknowledgment!=='object' || Array.isArray(acknowledgment) ||
          (acknowledgment as Record<string,unknown>).terminal_confirmed!==true ||
@@ -68,12 +75,16 @@ async function sendOne(
           throw new Error(`Site recusou o evento: ${JSON.stringify(ack).slice(0, 500)}`);
         }
       }
+    } else if(requiresAnalyticsAck) {
+      throw Error('ANALYTICS_ACK_UNCONFIRMED');
     } else if(requiresCashPixAck) {
       throw Error('FIN01_CASH_PIX_ACK_UNCONFIRMED');
     } else if(requiresTerminalAck) {
       throw new Error('R18_TERMINAL_ACK_UNCONFIRMED');
     }
-    return { status: response.status, body: text.slice(0, 1000) };
+    return { status: response.status, body: text.slice(0, 1000),
+      analyticsAck:requiresAnalyticsAck&&typeof payload?.analyticsSourceRevision==='string'
+        ?{eventId:event.event_id,revision:payload.analyticsSourceRevision}:undefined };
   } finally {
     clearTimeout(timer);
   }
@@ -93,7 +104,7 @@ export async function drainReverseIntegrationOutbox() {
   for (const item of claimed) {
     try {
       const response = await sendOne(item.event, config);
-      const settled = await markReverseOutboxSent(item.refId, item);
+      const settled = await markReverseOutboxSent(item.refId, item, response.analyticsAck);
       if (settled === false) throw new Error('Lease expirada: outra execução assumiu o evento.');
       results.push({ eventId: item.event.event_id, ok: true, status: response.status });
     } catch (error) {
@@ -203,7 +214,7 @@ export async function drainReverseIntegrationEventIds(
 
     try {
       const response = await sendOne(item.event, config);
-      const settled = await markReverseOutboxSent(item.refId, item);
+      const settled = await markReverseOutboxSent(item.refId, item, response.analyticsAck);
       if (settled === false) throw new Error('Lease expirada: outra execução assumiu o evento.');
 
       results.push({
