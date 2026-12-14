@@ -16,7 +16,7 @@ function query(path,filters=[],orders=[],limit=Infinity,cursor=[]){
  }};
  return obj;
 }
-const db={collection:query,runTransaction:async fn=>{
+const db={collection:query,getAll:async(...refs)=>refs.map(r=>snapshot(r.path)),runTransaction:async fn=>{
  const writes=[];let writing=false;
  const tx={get:async r=>{a(!writing,'read after write');return snapshot(r.path);},update:(r,d)=>{writing=true;writes.push([r.path,d,true]);},set:(r,d,o)=>{writing=true;writes.push([r.path,d,!!o?.merge]);}};
  const result=await fn(tx);for(const [p,d,m] of writes)dbRows.set(p,m?merge(dbRows.get(p),d):d);return result;
@@ -28,13 +28,13 @@ function load(path,key){
  const mod={exports:{}},req=n=>{
   if(n==='server-only')return {};
   if(n==='firebase-admin/firestore')return {FieldPath:{documentId:()=> '__name__'},FieldValue:{delete:()=>DEL}};
-  if(n==='./admin')return {adminDb:db};
+  if(n==='./admin'||n==='@/lib/integration/server/admin')return {adminDb:db};
   if(n==='../contracts')return {buildIntegrationEvent:x=>x,buildOutboxRecord:x=>({...x,status:'pending',attempts:0,created_at:x.occurred_at})};
-  if(n==='./reverseConfig')return {assertReverseRelayConfigured:()=>({targetUrl:'https://invalid.example/api',signingSecret:'fixture',timeoutMs:1000,lockMs:60000,maxAttempts:6,batchSize:20})};
+  if(n==='./reverseConfig'||n==='@/lib/integration/server/reverseConfig')return {assertReverseRelayConfigured:()=>({targetUrl:'https://invalid.example/api',signingSecret:'fixture',timeoutMs:1000,lockMs:60000,maxAttempts:6,batchSize:20})};
   if(n==='./analyticsRevision')return mods.analytics;
   if(n==='./reverseOutboxRepository')return mods.outbox;
-  if(n==='./reverseReconciler')return mods.rec;
-  if(n==='./reverseRelay')return mods.relay;
+  if(n==='./reverseReconciler'||n==='@/lib/integration/server/reverseReconciler')return mods.rec;
+  if(n==='./reverseRelay'||n==='@/lib/integration/server/reverseRelay')return mods.relay;
   return require(n);
  };
  new Function('require','module','exports',result.outputText)(req,mod,mod.exports);mods[key]=mod.exports;return mod.exports;
@@ -182,4 +182,30 @@ const records=()=>[...dbRows.entries()].filter(([k])=>k.startsWith('integration_
  a.equal(await outbox.markReverseOutboxSent(lease.item.refId,lease.item,{eventId:event2.event_id,revision:event2.payload.analyticsSourceRevision}),true);
  a.equal(row(nativeId).analytics_sync_pending,true);
  console.log('ANALYTICS R1 ENTREGAS — pending until exact ACK, legacy refused and concurrent source preserved PASS (synthetic DB)');
+ const route=load('app/api/integration/analytics-recovery/route.ts','analyticsRoute');
+ const outside='analytics_external_pending',outsidePath='deliveries/'+outside;
+ analyticsTimes.set(outsidePath,stamp);dbRows.set(outsidePath,{...row(nativeId),analytics_sync_pending:true});
+ const env=process.env.DFL_REVERSE_WORKER_SECRET;process.env.DFL_REVERSE_WORKER_SECRET='synthetic-worker-only';
+ const req=(ids,auth='synthetic-worker-only')=>new Request('https://invalid.example/api/integration/analytics-recovery',{method:'POST',headers:{authorization:'Bearer '+auth},body:JSON.stringify({ids})});
+ const oldFetch=global.fetch;let calls=0;
+ global.fetch=async(_url,options)=>{
+  calls++;const event=JSON.parse(options.body);a.equal(event.entity_id,nativeId);a.equal(event.payload.analyticsNativeDelivery,true);
+  return new Response(JSON.stringify({ok:true,accepted:true,analytics_ack:true,analytics_source_revision:event.payload.analyticsSourceRevision}),{status:201,headers:{'content-type':'application/json','x-dfl-event-id':event.event_id}});
+ };
+ try{
+  const before=JSON.stringify([...dbRows]);
+  a.equal((await route.POST(req([nativeId],'bad'))).status,401);
+  a.equal((await route.POST(req([nativeId,nativeId]))).status,400);
+  a.equal((await route.POST(req(Array.from({length:21},(_,i)=>'x'+i)))).status,400);
+  a.equal((await route.POST(req(['unknown']))).status,503);
+  a.equal(JSON.stringify([...dbRows]),before);
+  await a.rejects(rec.reconcileReverseTrackingOutbox({analyticsDeliveryIds:[nativeId]}),/ANALYTICS_DIRECTED_SCOPE_INVALID/);
+  const commercialBefore=JSON.stringify(records().filter(e=>!e.payload?.analyticsNativeDelivery));
+  const outsideBefore=JSON.stringify(row(outside));
+  const result=await route.POST(req([nativeId]));a.equal(result.status,200);
+  a.equal((await result.json()).ok,true);a.equal(calls,1);a.equal(row(nativeId).analytics_sync_pending,false);
+  a.equal(JSON.stringify(row(outside)),outsideBefore);a.equal(JSON.stringify(records().filter(e=>!e.payload?.analyticsNativeDelivery)),commercialBefore);
+  a.equal((await route.POST(req([nativeId]))).status,200);a.equal(calls,1);
+ }finally{global.fetch=oldFetch;if(env===undefined)delete process.env.DFL_REVERSE_WORKER_SECRET;else process.env.DFL_REVERSE_WORKER_SECRET=env;}
+ console.log('ANALYTICS R1 SERVER — existing worker auth, exact pending IDs, no global drain, no unrelated or commercial changes, repeat safe PASS (synthetic DB)');
 })().catch(e=>{console.error(e);process.exitCode=1});

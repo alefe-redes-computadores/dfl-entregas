@@ -18,6 +18,8 @@ export type ReverseReconcileOptions = {
   deliveryId?: string;
   statusRecoveryReplay?: boolean;
   terminalOnly?: boolean;
+  /** Exact, already queued native sources only; never combine with tracking/recovery. */
+  analyticsDeliveryIds?: readonly string[];
 };
 
 const str = (value: unknown) => typeof value === 'string' ? value : '';
@@ -185,6 +187,10 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
   const trackingEnabled = options.tracking !== false;
   const recoveryEnabled = options.recovery !== false;
   const analyticsEnabled = options.analytics !== false;
+  const directedAnalytics=options.analyticsDeliveryIds;
+  if(directedAnalytics!==undefined&&(!Array.isArray(directedAnalytics)||directedAnalytics.length<1||directedAnalytics.length>20||
+    new Set(directedAnalytics).size!==directedAnalytics.length||directedAnalytics.some(id=>typeof id!=='string'||!id||id.length>512||id.includes('/')||id==='.'||id==='..')||
+    trackingEnabled||recoveryEnabled||!analyticsEnabled||options.statusRecoveryReplay||options.terminalOnly||options.routeId||options.deliveryId))throw Error('ANALYTICS_DIRECTED_SCOPE_INVALID');
   const activeLimit = Math.max(1, Math.min(40, Math.trunc(options.activeLimit || 40)));
   // O worker reverso só precisa partir de deliveries pertencentes ao Site.
   // A versão anterior lia TODAS as deliveries e TODAS as routes a cada minuto.
@@ -242,7 +248,7 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
   const maintenanceRef = adminDb
     .collection('integration_checkpoints')
     .doc('reverse_recovery_v3');
-  const maintenanceSnap = recoveryEnabled || analyticsEnabled ? await maintenanceRef.get() : null;
+  const maintenanceSnap = !directedAnalytics && (recoveryEnabled || analyticsEnabled) ? await maintenanceRef.get() : null;
   const maintenanceState = maintenanceSnap?.data() || {};
   const lastMaintenanceAt = Date.parse(str(maintenanceState.last_run_at));
   const maintenanceDue = recoveryEnabled &&
@@ -348,11 +354,17 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
 
   // Fila dirigida por escrita: zero paginação do histórico. Somente entregas
   // marcadas ao fechar uma rota (ou concluir retirada/balcão) são lidas.
-  const analyticsPendingSnap = analyticsEnabled
+  const analyticsPendingSnap = analyticsEnabled && !directedAnalytics
     ? await adminDb.collection('deliveries').where('analytics_sync_pending', '==', true).limit(20).get()
     : null;
-  const analyticsItems = ((analyticsPendingSnap?.docs || []) as QueryDocumentSnapshot[])
-    .map((doc) => ({ id: doc.id, data: doc.data() as Raw, revision: analyticsSnapshotRevision(doc.updateTime) }));
+  const exactAnalyticsDocs=directedAnalytics
+    ? await adminDb.getAll(...directedAnalytics.map(id=>adminDb.collection('deliveries').doc(id)))
+    : null;
+  if(exactAnalyticsDocs?.some(doc=>!doc.exists))throw Error('ANALYTICS_DIRECTED_SOURCE_MISSING');
+  const analyticsDocs=exactAnalyticsDocs
+    ? exactAnalyticsDocs.filter(doc=>doc.data()?.analytics_sync_pending===true)
+    : analyticsPendingSnap?.docs||[];
+  const analyticsItems=analyticsDocs.map(doc=>({id:doc.id,data:doc.data() as Raw,revision:analyticsSnapshotRevision(doc.updateTime)}));
   const analyticsEventIds:string[]=[];
 
   const candidates: Array<{ eventId: string; event: ReturnType<typeof buildIntegrationEvent> }> = [];
@@ -543,7 +555,7 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
   // Enqueuing is not an ACK. Only the relay transaction may clear the exact
   // source revision after the authenticated receiver confirms its projection.
 
-  if (maintenanceDue || analyticsItems.length > 0) {
+  if (!directedAnalytics && (maintenanceDue || analyticsItems.length > 0)) {
     const newestCompletedCursor = recentCompletedDocs.reduce((latest, doc) => {
       const value = str((doc.data() as Raw).updated_at).trim();
       return value > latest ? value : latest;
@@ -563,7 +575,7 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
     recoveryEnabled,
     analyticsEnabled,
     activeLimit,
-    analyticsNativePendingRead: analyticsPendingSnap?.size || 0,
+    analyticsNativePendingRead: analyticsDocs.length,
     analyticsNativeCandidates: analyticsItems.length,
     analyticsBatchLimit:20,
     analyticsEventIds,
