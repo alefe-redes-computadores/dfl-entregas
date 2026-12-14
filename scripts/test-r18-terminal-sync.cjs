@@ -182,6 +182,7 @@ const records=()=>[...dbRows.entries()].filter(([k])=>k.startsWith('integration_
  a.equal(await outbox.markReverseOutboxSent(lease.item.refId,lease.item,{eventId:event2.event_id,revision:event2.payload.analyticsSourceRevision}),true);
  a.equal(row(nativeId).analytics_sync_pending,true);
  console.log('ANALYTICS R1 ENTREGAS — pending until exact ACK, legacy refused and concurrent source preserved PASS (synthetic DB)');
+ {
  const route=load('app/api/integration/analytics-recovery/route.ts','analyticsRoute');
  const outside='analytics_external_pending',outsidePath='deliveries/'+outside;
  analyticsTimes.set(outsidePath,stamp);dbRows.set(outsidePath,{...row(nativeId),analytics_sync_pending:true});
@@ -208,4 +209,5 @@ const records=()=>[...dbRows.entries()].filter(([k])=>k.startsWith('integration_
   a.equal((await route.POST(req([nativeId]))).status,200);a.equal(calls,1);
  }finally{global.fetch=oldFetch;if(env===undefined)delete process.env.DFL_REVERSE_WORKER_SECRET;else process.env.DFL_REVERSE_WORKER_SECRET=env;}
  console.log('ANALYTICS R1 SERVER — existing worker auth, exact pending IDs, no global drain, no unrelated or commercial changes, repeat safe PASS (synthetic DB)');
+ }
 })().catch(e=>{console.error(e);process.exitCode=1});
