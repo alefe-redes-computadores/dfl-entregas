@@ -404,6 +404,11 @@ export async function reconciledAnalyticsCount(){
  return (await adminDb.collection(COLLECTION).where('status','==','reconciled').count().get()).data().count;
 }
 
+/** Obsolete nonfinancial historical events are not receipts or active obligations. */
+export async function supersededCommercialCount(){
+ return (await adminDb.collection(COLLECTION).where('status','==','superseded').count().get()).data().count;
+}
+
 export async function reverseOutboxStats() {
   const snapshots = await Promise.all(
     ['pending', 'processing', 'failed', 'dead_letter'].map(async (status) => ({
