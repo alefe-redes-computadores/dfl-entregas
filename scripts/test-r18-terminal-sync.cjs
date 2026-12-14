@@ -214,6 +214,12 @@ const records=()=>[...dbRows.entries()].filter(([k])=>k.startsWith('integration_
  a.equal(archivedClaim.kind,'not_claimed');a.equal(archivedClaim.state.status,'reconciled');
  a.equal(dbRows.get('integration_outbox/legacy-analytics').status,'reconciled');
  console.log('HISTORICAL ANALYTICS — reconciled is never sent or claimable PASS');
+ const superseded={...legacy,status:'superseded',event_type:'delivery.next_stop',payload:{externalOrderSource:'dfl_site',externalOrderId:'old-site-order',deliveryId:'old-delivery'}};
+ dbRows.set('integration_outbox/legacy-analytics',superseded);
+ const staleClaim=await outbox.claimReverseOutboxByEventId({eventId:legacy.event_id,workerId:'archive',lockMs:60000,allowDeadLetter:true});
+ a.equal(staleClaim.kind,'not_claimed');a.equal(staleClaim.state.status,'superseded');
+ a.equal(dbRows.get('integration_outbox/legacy-analytics').status,'superseded');
+ console.log('COMMERCIAL HISTORY — superseded distinct from sent and reconciled; manual retry denied PASS');
  console.log('ANALYTICS R1 SERVER — existing worker auth, exact pending IDs, no global drain, no unrelated or commercial changes, repeat safe PASS (synthetic DB)');
  }
 })().catch(e=>{console.error(e);process.exitCode=1});

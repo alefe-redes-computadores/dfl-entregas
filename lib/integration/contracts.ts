@@ -66,7 +66,8 @@ export type IntegrationOutboxStatus =
   | 'sent'
   | 'failed'
   | 'dead_letter'
-  | 'reconciled'; // Historical obligation settled by a distinct, proven projection; not a transport ACK.
+  | 'reconciled' // Historical obligation settled by a distinct, proven projection; not a transport ACK.
+  | 'superseded'; // Historical nonfinancial logistics event no longer actionable after terminal state; no receipt inferred.
 
 export interface IntegrationOutboxRecord<
   TPayload = Record<string, unknown>,
@@ -75,6 +76,7 @@ export interface IntegrationOutboxRecord<
   attempts: number;
   analytics_reconciliation_v1?: { originalStatus: 'pending'|'failed'|'dead_letter'; originalUpdateTime:string; ackEventId:string; sourceRevision:string; verifiedAt:string; backupSha256:string };
 
+  commercial_disposition_v1?: { originalStatus: 'pending'|'failed'|'dead_letter'; originalUpdateTime:string; disposition:'terminal_logistics_obsolete'; orderId:string; deliveryId:string; terminalStatus:string; siteUpdateTime:string; deliveryUpdateTime:string; verifiedAt:string; backupSha256:string };
   next_attempt_at?: string;
   last_error?: string;
 
