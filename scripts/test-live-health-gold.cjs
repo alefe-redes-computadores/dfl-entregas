@@ -142,3 +142,24 @@ assert(monitor.includes("Capacitor.isNativePlatform()?SERVER_ORIGIN:''")&&monito
  for(const file of ['lib/operation/live-health.ts','lib/operation/client/live-health-client.ts','components/operation/LiveHealth.tsx'])assert(!fs.readFileSync(file,'utf8').includes('DFL_LIVE_HEALTH_ENTREGAS_READ_SECRET'));
  console.log('LH cross-app transport: synthetic credentials, no redirect, bounded response, cache, failures and owner boundary PASS');
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+// Manual report monitor: exact request identity, readback after transport loss, no false green.
+{
+ const r=load('lib/operation/report-maintenance.ts'),now=Date.parse('2026-12-14T17:00:00Z'),id='fixture';
+ const done={lastManualRunId:id,lastManualStatus:'success',lastManualAt:new Date(now).toISOString(),lastManualProcessed:20};
+ assert.equal(r.REPORT_WRITE_TIMEOUT_MS,65000);assert.equal(r.REPORT_READ_TIMEOUT_MS,15000);
+ assert.equal(r.manualReportOutcome(done,id,now),'success');
+ assert.equal(r.manualReportOutcome(done,'previous',now),'unknown');
+ assert.equal(r.manualReportOutcome({...done,lastManualProcessed:null},id,now),'unknown');
+ assert.equal(r.manualReportOutcome({...done,lastManualStatus:'error'},id,now),'failed');
+ assert.equal(r.manualReportOutcome({...done,lastManualStatus:'running',manualRunningUntil:new Date(now+60000).toISOString()},id,now),'running');
+ assert.equal(r.manualReportOutcome({...done,lastManualStatus:'running',manualRunningUntil:new Date(now-1000).toISOString()},id,now),'unknown');
+ assert.equal(r.manualReportOutcome(null,id,now),'unknown');
+ const src=fs.readFileSync('components/reports/ReportMaintenanceCard.tsx','utf8');
+ assert.equal((src.match(/await request\('POST'/g)||[]).length,1);
+ assert(!src.includes("message.includes('concluída')")&&src.includes("message.startsWith('Atualização concluída')"),'negative completion cannot appear green');
+ assert(src.includes("await request('GET')")&&src.includes('manualReportOutcome')&&!src.includes('error instanceof Error ? error.message'));
+ const api=fs.readFileSync('app/api/integration/maintenance/route.ts','utf8');
+ assert(api.includes('maxDuration = 60')&&api.includes('last_manual_run_id: operationId')&&api.includes('MANUAL_COOLDOWN_MS'));
+ console.log('REPORT MAINTENANCE — exact readback, no auto POST retry, 65s budget and semantic outcomes PASS');
+}

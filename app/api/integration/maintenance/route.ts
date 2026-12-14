@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { randomUUID } from 'node:crypto';
 import { isSuperadminUid } from '@/lib/access/roles';
 import type { DocumentData } from 'firebase-admin/firestore';
 import { adminDb } from '@/lib/integration/server/admin';
@@ -8,6 +9,7 @@ import { drainReverseIntegrationEventIds } from '@/lib/integration/server/revers
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 const NATIVE_ORIGINS=new Set(['https://localhost','http://localhost','capacitor://localhost']);
 function headers(req:NextRequest):Record<string,string>{
  const origin=req.headers.get('origin')||'';
@@ -52,10 +54,12 @@ function publicState(data: DocumentData | undefined) {
     lastReportsAt: typeof state.last_reports_at === 'string' ? state.last_reports_at : null,
     lastReportsKey: typeof state.last_reports_key === 'string' ? state.last_reports_key : null,
     lastManualAt: typeof state.last_manual_at === 'string' ? state.last_manual_at : null,
+    lastManualRunId: typeof state.last_manual_run_id === 'string' ? state.last_manual_run_id : null,
+    manualRunningUntil: typeof state.manual_running_until === 'string' ? state.manual_running_until : null,
     lastManualStatus: typeof state.last_manual_status === 'string' ? state.last_manual_status : null,
     lastManualDurationMs: typeof state.last_manual_duration_ms === 'number' ? state.last_manual_duration_ms : null,
     lastManualProcessed: typeof state.last_manual_processed === 'number' ? state.last_manual_processed : null,
-    lastManualError: typeof state.last_manual_error === 'string' ? state.last_manual_error : null,
+    lastManualError: state.last_manual_error ? 'A atualização não foi concluída. O histórico foi preservado.' : null,
     lastWorkerStatus: typeof state.last_worker_status === 'string' ? state.last_worker_status : null,
     lastWorkerAt: typeof state.last_worker_at === 'string' ? state.last_worker_at : null,
     lastQuotaAt: typeof state.last_quota_at === 'string' ? state.last_quota_at : null,
@@ -83,6 +87,17 @@ export async function POST(req: NextRequest) {
     return answer(req,{ ok: false, error: 'Não autorizado.' }, { status: 401 });
   }
 
+  // Older APKs send no body. New clients correlate the exact request after a lost response.
+  let operationId=randomUUID() as string;
+  try{
+    const raw=await req.text();
+    if(raw){
+      if(raw.length>256)throw Error('INVALID_OPERATION');
+      const input=JSON.parse(raw);
+      if(!input||Object.keys(input).length!==1||typeof input.operationId!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(input.operationId))throw Error('INVALID_OPERATION');
+      operationId=input.operationId;
+    }
+  }catch{return answer(req,{ok:false,error:'Solicitação inválida.'},{status:400});}
   const now = Date.now();
   const claimed = await adminDb.runTransaction(async (transaction) => {
     const snapshot = await transaction.get(checkpoint);
@@ -94,6 +109,9 @@ export async function POST(req: NextRequest) {
     transaction.set(checkpoint, {
       manual_running_until: new Date(now + 10 * 60 * 1000).toISOString(),
       last_manual_status: 'running',
+      last_manual_run_id: operationId,
+      last_manual_error: null,
+      last_manual_processed: null,
       last_manual_actor: actor.email,
       updated_at: new Date(now).toISOString(),
     }, { merge: true });
@@ -138,6 +156,6 @@ export async function POST(req: NextRequest) {
       manual_running_until: null,
       updated_at: finishedAt,
     }, { merge: true });
-    return answer(req,{ ok: false, resourceExhausted: exhausted, error: exhausted ? 'O banco pediu uma pausa. Nenhum relatório existente foi apagado.' : 'A atualização falhou, mas os relatórios existentes foram preservados.' }, { status: exhausted ? 429 : 500 });
+    return answer(req,{ ok: false, resourceExhausted: exhausted, error: exhausted ? 'O banco pediu uma pausa. Nenhum relatório existente foi apagado.' : 'A atualização falhou, mas os relatórios existentes foram preservados.', state: publicState((await checkpoint.get()).data()) }, { status: exhausted ? 429 : 500 });
   }
 }

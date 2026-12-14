@@ -208,6 +208,12 @@ const records=()=>[...dbRows.entries()].filter(([k])=>k.startsWith('integration_
   a.equal(JSON.stringify(row(outside)),outsideBefore);a.equal(JSON.stringify(records().filter(e=>!e.payload?.analyticsNativeDelivery)),commercialBefore);
   a.equal((await route.POST(req([nativeId]))).status,200);a.equal(calls,1);
  }finally{global.fetch=oldFetch;if(env===undefined)delete process.env.DFL_REVERSE_WORKER_SECRET;else process.env.DFL_REVERSE_WORKER_SECRET=env;}
+ const reconciledLegacy={...legacy,status:'reconciled'};
+ dbRows.set('integration_outbox/legacy-analytics',reconciledLegacy);
+ const archivedClaim=await outbox.claimReverseOutboxByEventId({eventId:legacy.event_id,workerId:'archive',lockMs:60000,allowDeadLetter:true});
+ a.equal(archivedClaim.kind,'not_claimed');a.equal(archivedClaim.state.status,'reconciled');
+ a.equal(dbRows.get('integration_outbox/legacy-analytics').status,'reconciled');
+ console.log('HISTORICAL ANALYTICS — reconciled is never sent or claimable PASS');
  console.log('ANALYTICS R1 SERVER — existing worker auth, exact pending IDs, no global drain, no unrelated or commercial changes, repeat safe PASS (synthetic DB)');
  }
 })().catch(e=>{console.error(e);process.exitCode=1});
