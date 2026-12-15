@@ -5,9 +5,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
-import { Activity, BellRing, ChevronLeft, Clipboard, Database, RefreshCw, RotateCcw, Send, Trash2 } from 'lucide-react';
+import { Activity, BellRing, ChevronLeft, ChevronRight, Clipboard, Database, RefreshCw, RotateCcw, Send, ShieldCheck, Trash2 } from 'lucide-react';
 import { toast, operationalErrorExplanation } from '@/lib/operational-toast';
-import {operationalBackTarget} from '@/lib/native/navigation';
+import {operationalBackTarget,withCurrentOperationalReturnTo} from '@/lib/native/navigation';
 import { useAppStore } from '@/store/useAppStore';
 import { ReportMaintenanceCard } from '@/components/reports/ReportMaintenanceCard';
 import {
@@ -262,8 +262,16 @@ export default function OperationalDiagnosticsPage() {
       </header>
 
 
+      <section aria-label="Estado do aplicativo" className="mb-3 space-y-2 rounded-2xl border border-zinc-800 bg-zinc-900/45 p-3.5">
+        <div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-sky-500/10 text-sky-300"><Activity size={20}/></span><div className="min-w-0 flex-1"><h2 className="text-sm font-black text-zinc-100">{isSyncing||syncChecking?'Sincronização em andamento':syncError||localHealth.latestFailed?'Sincronização requer atenção':localHealth.latestSuccessAt?'Última atualização registrada':'Atualização a verificar'}</h2><p className="mt-1 text-xs text-zinc-400">{localHealth.latestSuccessAt?'Último sucesso local: '+dateTime(localHealth.latestSuccessAt):'Ainda sem registro de atualização bem-sucedida neste aparelho.'} O histórico local não confirma a saúde de todos os serviços.</p></div></div>
+        <button type="button" disabled={isSyncing || syncChecking} onClick={handleSync} className="mt-3 flex h-13 w-full items-center justify-center gap-2 rounded-2xl border border-cyan-500/25 bg-cyan-500/10 px-4 py-3.5 text-sm font-black text-cyan-300 active:scale-[.98] disabled:opacity-50">
+        <RefreshCw size={17} className={isSyncing || syncChecking ? 'animate-spin' : ''} />
+        {isSyncing || syncChecking ? 'Sincronizando…' : syncError ? 'Tentar sincronizar novamente' : 'Sincronizar agora'}
+      </button>
+        <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/saude',true))} className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-zinc-800 px-3 text-left text-xs font-bold text-zinc-200"><ShieldCheck size={18} className="shrink-0 text-sky-300"/><span className="flex-1">Verificar serviços e proteção dos dados<small className="mt-1 block font-normal text-zinc-400">Sessão, WhatsApp, integração e backup</small></span><ChevronRight size={15}/></button>
+      </section>
       <section aria-label="Diário de confirmação operacional" className="mb-3 rounded-2xl border border-amber-500/20 bg-zinc-900/60 p-4">
-        <h2 className="text-sm font-bold text-zinc-100">Confirmacões de operações neste aparelho</h2>
+        <h2 className="text-sm font-bold text-zinc-100">Confirmações de operações neste aparelho</h2>
         <p className="mt-1 text-xs text-zinc-400">{writeHealth.pending} aguardando · {writeHealth.unverified} não verificadas após reinício · {writeHealth.failed} falhas · {writeHealth.confirmed} confirmadas.</p>
         <p className="mt-2 text-[11px] text-zinc-500">Somente metadados locais: sem cliente, valor ou número de pedido. Não é fila de reenvio. Uma operação não verificada precisa ser conferida no histórico antes de repetir.</p>
         {writeHealth.unverified > 0 && <button type="button" className="mt-3 rounded-lg border border-amber-500/30 px-3 py-2 text-xs font-semibold text-amber-200" onClick={async () => {
@@ -273,6 +281,7 @@ export default function OperationalDiagnosticsPage() {
         }}>Já conferi os registros no servidor</button>}
       </section>
 
+      <details className="mt-3 space-y-2 rounded-2xl border border-zinc-800 p-3"><summary className="min-h-11 cursor-pointer text-sm font-bold text-zinc-200">Informações técnicas do aparelho</summary>
       <section className="grid grid-cols-2 gap-2">
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4">
           <Database size={18} className="text-cyan-400" />
@@ -327,21 +336,15 @@ export default function OperationalDiagnosticsPage() {
         </div>)}</div> : <p className="mt-3 text-[11px] text-zinc-500">Sem medições. Inicie uma rota ou conclua uma entrega para começar.</p>}
       </details>
 
-      <button type="button" disabled={isSyncing || syncChecking} onClick={handleSync} className="mt-3 flex h-13 w-full items-center justify-center gap-2 rounded-2xl border border-cyan-500/25 bg-cyan-500/10 px-4 py-3.5 text-sm font-black text-cyan-300 active:scale-[.98] disabled:opacity-50">
-        <RefreshCw size={17} className={isSyncing || syncChecking ? 'animate-spin' : ''} />
-        {isSyncing || syncChecking ? 'Sincronizando…' : syncError ? 'Tentar sincronizar novamente' : 'Sincronizar agora'}
-      </button>
-
-      <div className="mt-4">
-        <ReportMaintenanceCard />
-      </div>
+      </details>
+      <details className="mt-3 rounded-2xl border border-zinc-800 p-3"><summary className="min-h-11 cursor-pointer text-xs font-bold text-zinc-200">Manutenção dos relatórios</summary><ReportMaintenanceCard /></details>
 
       <section className="mt-3 rounded-2xl border border-zinc-800 bg-zinc-900/45 p-4">
         <div className="flex items-center gap-2"><Activity size={17} className="text-emerald-400" /><b className="text-sm text-zinc-100">Última sincronização</b></div>
         <p className="mt-2 text-xs text-zinc-400">
           {summary.last ? `${dateTime(summary.last.finishedAt)} · ${summary.last.status === 'success' ? 'concluída' : 'falhou'} · ${(summary.last.durationMs / 1000).toFixed(1)}s` : 'Ainda não registrada nesta versão.'}
         </p>
-        {summary.last?.status === 'success' && <div className="mt-3 rounded-xl border border-zinc-800 bg-zinc-950/60 p-3">
+        {summary.last?.status === 'success' && <details className="mt-3 rounded-xl border border-zinc-800 bg-zinc-950/60 p-3"><summary className="min-h-11 cursor-pointer text-xs font-bold text-zinc-300">Detalhes da última atualização</summary>
           <p className="text-[10px] font-bold text-zinc-300">Maior retorno por coleção na última sincronização</p>
           <div className="mt-2 space-y-1.5">
             {Object.entries(summary.last.collections).sort((a,b) => b[1] - a[1]).slice(0, 4).map(([name, count]) => (
@@ -352,7 +355,7 @@ export default function OperationalDiagnosticsPage() {
             ))}
           </div>
           <p className="mt-2 text-[9px] leading-relaxed text-zinc-600">Documentos retornados não são uma medição exata de leituras faturadas. Sem consulta extra ao banco.</p>
-        </div>}
+        </details>}
         {summary.errors > 0 && <p className="mt-1 text-[10px] text-red-400">{summary.errors} falha(s) no histórico local.</p>}
         {summary.repeatedHighVolume && <p className="mt-2 rounded-xl bg-amber-500/10 p-2 text-[10px] leading-relaxed text-amber-400">Volume alto repetido: duas ou mais sincronizações recentes retornaram pelo menos 300 documentos. Copie o diagnóstico para investigação.</p>}
       </section>

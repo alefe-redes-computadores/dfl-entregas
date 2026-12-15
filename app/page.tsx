@@ -10,7 +10,10 @@ import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 
 import { useEffect, useMemo, useState } from 'react';
 import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
-import { readAccordionFlag, writeAccordionFlag, readVisualLimit, writeVisualLimit } from '@/lib/operation/visual-session';
+import { readAccordionFlag, writeAccordionFlag, readVisualLimit, writeVisualLimit, readVisualChoice, writeVisualChoice } from '@/lib/operation/visual-session';
+import { OperationalFilterBar } from '@/components/ui/OperationalFilterBar';
+import { completedOrderProjection, completedOriginChoices, type CompletedOrigin } from '@/lib/operation/completed-order-projection';
+import { temporalTouch } from '@/components/ui/TemporalSelectionSheet';
 import { isFutureScheduledDelivery } from "@/lib/scheduled-delivery";
 import { isSyntheticOperationalRoute, routeOperationalDateKey, operationalDateFromKey } from '@/lib/operational-time';
 import { operationalRouteIndex, orderOperationalDate, ordersForContext, CONTEXT_ORIGINS, CONTEXT_ORIGIN_LABEL, countContextOrigins } from '@/lib/operation/contextual-orders';
@@ -54,6 +57,9 @@ function operationalKey(...values: Parameters<typeof firstValidTimestamp>): stri
   return timestamp ? saoPauloDateKey(timestamp) : null;
 }
 
+const completedReviewChoices=['all','check'] as const;
+type CompletedReview=typeof completedReviewChoices[number];
+
 export default function HomePage() {
   const router = useRouter();
   const routes = useAppStore((state) => state.routes);
@@ -82,6 +88,9 @@ export default function HomePage() {
   // Concluídos não disputam a área operacional e não montam cards até abrir.
   const [completedStoreOrdersOpen, setCompletedStoreOrdersOpen] = useState(false);
   const [completedStoreOrdersVisibleLimit, setCompletedStoreOrdersVisibleLimit] = useState(8);
+  const [completedOrigin,setCompletedOrigin]=useState<CompletedOrigin>('all');
+  const [completedReview,setCompletedReview]=useState<CompletedReview>('all');
+  const completedFilterOwner=useAppStore(s=>s.user?.uid);
 
   const selectedDateKey = saoPauloDateKey(selectedDate);
   const stockSupplies=useAppStore(state=>state.stockSupplies);
@@ -97,6 +106,12 @@ export default function HomePage() {
   const orderHref=(extra:Record<string,string>={})=>withCurrentOperationalReturnTo('/entregas?'+new URLSearchParams({date:selectedDateKey,status:'validas',...(globalMotoboy?{motoboy:globalMotoboy}:{}),...extra}).toString(),true);
   const pickupRows=useMemo(()=>stockSupplies.map(pickupRouteProjection).filter((row):row is NonNullable<typeof row>=>Boolean(row&&row.date===selectedDateKey&&(!globalMotoboy||row.motoboyId===globalMotoboy))),[stockSupplies,selectedDateKey,globalMotoboy]);
   const homeVisualScope = `home:${selectedDateKey}:${globalMotoboy || 'all'}`;
+  const completedFilterKey=completedFilterOwner?`${homeVisualScope}:${completedFilterOwner}:closed-filter`:'';
+  const completedOriginKey=completedFilterKey?completedFilterKey+':origin':'';
+  const completedReviewKey=completedFilterKey?completedFilterKey+':review':'';
+  useEffect(()=>{setCompletedOrigin(readVisualChoice(completedOriginKey,completedOriginChoices,'all'));setCompletedReview(readVisualChoice(completedReviewKey,completedReviewChoices,'all'));},[completedOriginKey,completedReviewKey]);
+  const changeCompletedOrigin=(next:CompletedOrigin)=>{setCompletedOrigin(next);writeVisualChoice(completedOriginKey,completedOriginChoices,next);};
+  const changeCompletedReview=(next:CompletedReview)=>{setCompletedReview(next);writeVisualChoice(completedReviewKey,completedReviewChoices,next);};
   const selectedMotoboy = motoboys.find(item=>item.id===globalMotoboy);
   const operationalExpenses=useAppStore(state=>state.operationalExpenses);
   const motoboyAdjustments=useAppStore(state=>state.motoboyAdjustments);
@@ -316,6 +331,8 @@ export default function HomePage() {
     () => storeOrdersDoDia.filter((order) => order.completed),
     [storeOrdersDoDia],
   );
+  const completedProjection=useMemo(()=>completedOrderProjection(completedStoreOrders,completedOrigin,completedReview==='check'),[completedStoreOrders,completedOrigin,completedReview]);
+  const visibleCompletedOrders=completedProjection.visible;
   const pendingPickupCount = pendingStoreOrders.filter((order) => getFulfillmentMode(order) === 'pickup').length;
   const pendingCounterCount = pendingStoreOrders.filter((order) => getFulfillmentMode(order) === 'counter').length;
   const platformCounts = (['ifood','food99','keeta','site','store','unknown'] as const).map(channel=>({
@@ -673,27 +690,32 @@ export default function HomePage() {
           </button>
           {completedStoreOrdersOpen && (
             <div id="dfl-home-store-completed" className="space-y-2 border-t border-zinc-800/70 pt-2">
-              {completedStoreOrders.slice(0, completedStoreOrdersVisibleLimit).map((order) => {
+              {completedProjection.showOrigins&&<div className="space-y-1"><p className="px-1 text-[10px] font-semibold text-zinc-400">Origem dos pedidos</p><OperationalFilterBar<CompletedOrigin> label="Filtrar concluídos por origem" value={completedProjection.origin} onChange={changeCompletedOrigin} options={completedProjection.options}/></div>}
+              {(completedProjection.globalReviewCount>0||completedReview==='check')&&<div className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-zinc-800/70 bg-zinc-950/25 px-2 py-1"><span className="min-w-0 text-[11px] font-semibold text-zinc-400">Recebimentos{completedProjection.origin!=='all'?' nesta origem':''}</span><button type="button" aria-label="Filtrar recebimentos a conferir" aria-pressed={completedReview==='check'} disabled={completedProjection.reviewCount===0&&completedReview!=='check'} onClick={()=>{temporalTouch();changeCompletedReview(completedReview==='check'?'all':'check');}} className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border px-2 text-[11px] font-bold disabled:opacity-50 ${completedReview==='check'?'border-amber-400/50 bg-amber-500/20 text-amber-100':'border-amber-500/20 bg-amber-500/[.06] text-amber-300'}`}><CreditCard size={14} aria-hidden="true"/><span>A conferir</span><b className="tabular-nums">{completedProjection.reviewCount}</b></button></div>}
+              {visibleCompletedOrders.length===0&&<div className="space-y-1 py-2 text-center"><p role="status" className="text-xs text-zinc-400">Nenhum pedido neste filtro.</p>{completedReview==='check'&&<button type="button" onClick={()=>changeCompletedReview('all')} className="min-h-11 px-3 text-xs font-bold text-emerald-300">Ver todos desta origem</button>}</div>}
+              {visibleCompletedOrders.slice(0, completedStoreOrdersVisibleLimit).map((order) => {
                 const mode = getFulfillmentMode(order);
                 const paymentConfirmed = deriveDeliveryPaymentState(order) === 'paid';
-                const PaymentIcon=mode==='external_delivery'?ShoppingBag:order.payment_method==='pix'?QrCode:order.payment_method==='dinheiro'?Banknote:CreditCard;
+                const isCard=order.payment_method==='cartao'||order.payment_method==='cartao_credito'||order.payment_method==='cartao_debito';
+                const paymentLabel=order.payment_method==='pix'?'Pix':order.payment_method==='dinheiro'?'Dinheiro':isCard?'Cartão':'Forma não informada';
+                const PaymentIcon=mode==='external_delivery'?ShoppingBag:order.payment_method==='pix'?QrCode:order.payment_method==='dinheiro'?Banknote:isCard?CreditCard:Wallet;
                 return <button type="button" key={order.id}
                   onClick={() => router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(order.id)}&date=${encodeURIComponent(selectedDateKey)}`,true))}
-                  className="flex min-h-[60px] w-full items-center gap-2.5 rounded-2xl border border-zinc-800 bg-zinc-950/40 px-3 py-2.5 text-left active:bg-zinc-800/60">
+                  className="dfl-experience-history-row flex min-h-[60px] w-full items-center gap-2.5 rounded-xl border border-zinc-800 bg-zinc-950/40 px-2.5 py-2 text-left active:bg-zinc-800/60">
                   <DeliveryOriginBadge channel={deliveryChannel(order)} square/>
                   <span className="min-w-0 flex-1">
                     <strong className="block truncate text-xs text-zinc-100">{deliveryCustomerDisplayName(order)}</strong>
-                    <span className="mt-1 flex flex-wrap items-center gap-1"><span className="text-[10px] text-zinc-400">{mode === 'pickup' ? 'Retirada' : mode === 'counter' ? 'Balcão' : 'Entrega'}</span></span><small className="mt-1 flex flex-wrap items-center gap-1 text-[10px] text-zinc-400"><Clock3 size={10}/>{formatOrderTime(order)} · <PaymentIcon size={12} aria-hidden="true"/>{mode==='external_delivery'?'Recebimento pela plataforma':(order.payment_method==='pix'?'Pix':order.payment_method==='dinheiro'?'Dinheiro':'Cartão')+' · '+(paymentConfirmed?'Pago':'Recebimento a conferir')}</small>{order.drinks?.trim()&&<small className="mt-1 block truncate text-[10px] text-zinc-400">{order.drinks}</small>}
+                    <small className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] text-zinc-400"><Clock3 size={11}/>{formatOrderTime(order)} · {mode === 'pickup' ? 'Retirada' : mode === 'counter' ? 'Balcão' : mode === 'external_delivery' ? 'Entrega externa' : 'Entrega'}</small><small className={'mt-0.5 flex flex-wrap items-center gap-1 text-[10px] '+(mode==='external_delivery'?'text-sky-300':paymentConfirmed?'text-emerald-300':'text-amber-300')}><PaymentIcon size={12} aria-hidden="true"/>{mode==='external_delivery'?'Recebimento pela plataforma':paymentLabel+' · '+(paymentConfirmed?'Pago':'Recebimento a conferir')}</small>{order.drinks?.trim()&&<small className="mt-1 block truncate text-[10px] text-zinc-400">{order.drinks}</small>}
                   </span>
                   <span className="shrink-0 text-right text-xs font-black text-zinc-300">
                     {isPrivacyMode ? 'R$ •••' : `R$ ${(order.value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
                   </span>
                 </button>;
               })}
-              {completedStoreOrders.length > completedStoreOrdersVisibleLimit && (
+              {visibleCompletedOrders.length > completedStoreOrdersVisibleLimit && (
                 <button type="button" onClick={() => {const next=completedStoreOrdersVisibleLimit+12;setCompletedStoreOrdersVisibleLimit(next);writeVisualLimit(`${homeVisualScope}:completed-limit`,next);}}
-                  className="min-h-11 w-full rounded-xl border border-zinc-700 text-[11px] font-bold text-zinc-300">
-                  Mostrar mais {Math.min(12, completedStoreOrders.length - completedStoreOrdersVisibleLimit)} concluídos
+                  className="dfl-experience-more">
+                  Mostrar mais {Math.min(12, visibleCompletedOrders.length - completedStoreOrdersVisibleLimit)} concluídos <ChevronDown size={14}/>
                 </button>
               )}
             </div>

@@ -30,7 +30,7 @@ ok(
 );
 
 ok(
-  route.includes("allStopGroups.map((stopGroup)") && route.includes("allStopGroups, pendingStopGroups } = useOptimizedDeliveries(deliveries, getCustomerById, customers)"),
+  route.includes("visibleStopGroups.map((stopGroup)") && route.includes('allStopGroups.filter(group=>') && route.includes("allStopGroups, pendingStopGroups } = useOptimizedDeliveries(deliveries, getCustomerById, customers)"),
   'render continua trabalhando por parada física'
 );
 

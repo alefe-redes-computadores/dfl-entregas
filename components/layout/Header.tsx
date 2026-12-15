@@ -207,7 +207,7 @@ export function Header() {
     return () => {window.removeEventListener('keydown', onShortcut);window.removeEventListener(GLOBAL_SEARCH_REQUEST,open);};
   }, [focusedForm,searchAllowed]);
   const palette=assistantOpen&&searchAllowed&&<GlobalAssistantPalette initialState={assistantInitial} onNavigateState={rememberSearch} onClose={closeAssistant}/>;
-  if (focusedForm) return <><div aria-hidden="true" style={{ height: 'max(var(--dfl-safe-top), var(--dfl-native-statusbar-fallback))' }} />{palette}</>;
+  if (focusedForm) return <><div aria-hidden="true" className="dfl-focused-inset" />{palette}</>;
 
   const firstName = user?.displayName?.trim().split(/\s+/)[0] || 'Usuário';
 

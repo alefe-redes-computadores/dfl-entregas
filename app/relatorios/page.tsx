@@ -1,5 +1,4 @@
 'use client';
-import { PageHeader } from '@/components/layout/PageHeader';
 
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -13,13 +12,13 @@ import {
   ChevronLeft,
   Clock3,
   CreditCard,
+  CheckCircle2,
   MapPin,
   PackageOpen,
   Route as RouteIcon,
   Store,
   UserRound,
   Wallet,
-  X,
 } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { SummaryCard } from '@/components/reports/SummaryCard';
@@ -29,6 +28,8 @@ import { commercialOriginChartRows } from '@/lib/reports/commercial-origin-chart
 import { ReportOrderPulse } from '@/components/reports/ReportOrderPulse';
 import { DataQualityCard } from '@/components/reports/DataQualityCard';
 import { NeighborhoodAuditPanel } from '@/components/reports/NeighborhoodAuditPanel';
+import { PageHeader } from '@/components/layout/PageHeader';
+import { FilterSheet } from '@/components/ui/FilterSheet';
 import { ReportDrilldownSheet } from '@/components/reports/ReportDrilldownSheet';
 import { ReportIntelligencePanel } from '@/components/reports/ReportIntelligencePanel';
 import { buildReportModel } from '@/lib/reports/buildReportModel';
@@ -133,8 +134,8 @@ export default function RelatoriosPage() {
   const topMotoboy = model.motoboys[0];
 
   return (
-    <div className="relative flex flex-col gap-5 pb-28">
-      <PageHeader root title="Relatórios" subtitle="Desempenho da operação" to="/" onBack={()=>router.replace('/')} action={<button type="button" onClick={()=>setPeriodOpen(true)} className="flex min-h-10 items-center gap-1.5 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3 text-xs font-bold text-emerald-300"><CalendarDays size={14}/>{currentPeriodLabel}<ChevronDown size={14}/></button>}/>
+    <div className="relative flex flex-col gap-3 pb-28">
+      <PageHeader root title="Relatórios" to="/" rootDescription="Desempenho da operação" action={<button type="button" onClick={()=>setPeriodOpen(true)} className="flex min-h-11 items-center gap-1.5 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3 text-xs font-bold text-emerald-300"><CalendarDays size={15}/>{currentPeriodLabel}<ChevronDown size={15}/></button>}/>
 
       <section className="rounded-[24px] border border-zinc-800/80 bg-zinc-900/50 p-1.5">
         <div className="grid grid-cols-4 gap-1">
@@ -193,6 +194,13 @@ export default function RelatoriosPage() {
             subtitle="Primeiro pedido real no período"
             icon={<UserRound size={20} />}
             accentColor="blue"
+          />
+          <SummaryCard
+            title="Pedidos concluídos"
+            value={model.statuses.find(item=>item.key==='Concluído')?.count??0}
+            subtitle="Conclusão operacional, independente de pagamento"
+            icon={<CheckCircle2 size={20}/>}
+            accentColor="emerald"
           />
         </section>
 
@@ -912,44 +920,11 @@ export default function RelatoriosPage() {
         )}
       </main>
 
-      {periodOpen && (
-        <div className="fixed inset-0 z-[80] flex flex-col justify-end bg-black/80 backdrop-blur-sm">
-          <section className="rounded-t-[34px] border-t border-zinc-800 bg-zinc-950 p-6 pb-10">
-            <div className="mx-auto mb-5 h-1.5 w-12 rounded-full bg-zinc-800" />
-            <div className="mb-5 flex items-center justify-between">
-              <h2 className="text-xl font-black text-zinc-100">Selecionar período</h2>
-              <button
-                type="button"
-                onClick={() => setPeriodOpen(false)}
-                className="rounded-full bg-zinc-900 p-2 text-zinc-400"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="space-y-2">
-              {PERIODS.map((period) => (
-                <button
-                  key={period.value}
-                  type="button"
-                  onClick={() => {
-                    setPeriodKey(period.value);
-                    setPeriodOpen(false);
-                  }}
-                  className={`flex w-full items-center justify-between rounded-2xl border px-4 py-4 text-sm font-bold ${
-                    periodKey === period.value
-                      ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-                      : 'border-zinc-800 bg-zinc-900/60 text-zinc-400'
-                  }`}
-                >
-                  {period.label}
-                  {periodKey === period.value && <Activity size={16} />}
-                </button>
-              ))}
-            </div>
-          </section>
+      {periodOpen && <FilterSheet title="Selecionar período" closeLabel="Fechar período" headerIcon={<CalendarDays size={20}/>} onClose={()=>setPeriodOpen(false)}>
+        <div role="group" aria-label="Período do relatório" className="space-y-2">
+          {PERIODS.map(period=><button key={period.value} type="button" aria-pressed={periodKey===period.value} onClick={()=>{setPeriodKey(period.value);setPeriodOpen(false);}} className={`flex min-h-12 w-full items-center justify-between rounded-xl border px-3 py-3 text-sm font-bold ${periodKey===period.value?'border-emerald-500/30 bg-emerald-500/10 text-emerald-300':'border-zinc-800 bg-zinc-900/60 text-zinc-300'}`}>{period.label}{periodKey===period.value&&<Activity size={16}/>}</button>)}
         </div>
-      )}
+      </FilterSheet>}
 
       <ReportDrilldownSheet
         selection={drilldown}

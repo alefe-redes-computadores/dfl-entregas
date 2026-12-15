@@ -631,3 +631,30 @@ html[data-dfl-platform="android"] [data-sonner-toaster].dfl-toaster[data-y-posit
 /* Root surfaces own one top inset; deep editors keep their original safe-area. */
 header.dfl-root-header.safe-top { padding-top: calc(max(var(--dfl-safe-top),var(--dfl-native-statusbar-fallback)) + 8px); }
 html[data-dfl-platform="android"] header.dfl-root-header.safe-top { padding-top:calc(max(var(--dfl-safe-top),var(--dfl-native-statusbar-fallback)) + 8px)!important; }
+
+/* ONE DFL EXPERIENCE — shared presentation only; no business-state overrides. */
+.dfl-focused-inset{flex:none;height:max(var(--dfl-safe-top),var(--dfl-native-statusbar-fallback));}
+.dfl-focused-inset::before{content:"";position:fixed;z-index:39;top:0;left:0;right:0;height:max(var(--dfl-safe-top),var(--dfl-native-statusbar-fallback));background:#09090b;pointer-events:none;}
+.dfl-experience-filterbar{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch;}
+.dfl-experience-filter{display:flex;flex:1 1 auto;min-height:44px;min-width:0;align-items:center;justify-content:center;gap:6px;border:1px solid #27272a;border-radius:12px;padding:5px 8px;background:rgba(24,24,27,.6);color:#a1a1aa;font-size:11px;font-weight:700;line-height:1.25;}
+.dfl-experience-filter strong{font-variant-numeric:tabular-nums;color:#e4e4e7;}
+.dfl-experience-filter[aria-pressed=true]{border-color:rgba(52,211,153,.35);background:rgba(16,185,129,.10);color:#a7f3d0;}
+.dfl-experience-filter[aria-pressed=true] strong{color:#6ee7b7;}
+.dfl-experience-more{display:flex;min-height:44px;width:100%;align-items:center;justify-content:center;gap:6px;border:1px solid #27272a;border-radius:12px;color:#a1a1aa;font-size:12px;font-weight:700;}
+.dfl-experience-filter:focus-visible,.dfl-experience-more:focus-visible{outline:2px solid #7dd3fc;outline-offset:2px;}
+/* Native disclosure retains keyboard, expanded state and existing DOM.
+   Only supply a chevron where an authored one is absent. */
+:where(.dfl-shell,.dfl-bottom-sheet) summary::-webkit-details-marker{display:none;}
+:where(.dfl-shell,.dfl-bottom-sheet) summary:not(.list-none):not(:has(svg.lucide-chevron-down,svg.lucide-chevron-right,svg.lucide-chevron-up)){display:flex;min-height:44px;align-items:center;gap:8px;list-style:none;}
+:where(.dfl-shell,.dfl-bottom-sheet) summary:not(.list-none):not(:has(svg.lucide-chevron-down,svg.lucide-chevron-right,svg.lucide-chevron-up))::after{content:"";flex:none;width:16px;height:16px;margin-inline-start:auto;background:currentColor;opacity:.7;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center/contain no-repeat;}
+:where(.dfl-shell,.dfl-bottom-sheet) details[open]>summary:not(.list-none)::after{transform:rotate(180deg);}
+:where(.dfl-shell,.dfl-bottom-sheet) summary:focus-visible{outline:2px solid #7dd3fc;outline-offset:2px;border-radius:8px;}
+/* Same native input semantics, standardized face; leave custom/hidden controls alone. */
+input:is([type=checkbox],[type=radio]):not(.sr-only):not(.hidden):not(.appearance-none):not([hidden]){appearance:none;flex-shrink:0;width:19px;height:19px;border:1.5px solid #52525b;background-color:#18181b;vertical-align:middle;color:#09090b;}
+input[type=checkbox]:not(.sr-only):not(.hidden):not(.appearance-none):not([hidden]){border-radius:6px;}
+input[type=radio]:not(.sr-only):not(.hidden):not(.appearance-none):not([hidden]){border-radius:50%;}
+input[type=checkbox]:checked:not(.sr-only):not(.hidden):not(.appearance-none):not([hidden]){border-color:#34d399;background:#34d399 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2309090b' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 4 4L19 6'/%3E%3C/svg%3E") center/14px 14px no-repeat;}
+input[type=checkbox]:indeterminate:not(.sr-only):not(.hidden):not(.appearance-none):not([hidden]){border-color:#34d399;background:#34d399 linear-gradient(#09090b,#09090b) center/9px 2px no-repeat;}
+input[type=radio]:checked:not(.sr-only):not(.hidden):not(.appearance-none):not([hidden]){border-color:#34d399;background:radial-gradient(circle,#34d399 0 42%,#18181b 46%);}
+input:is([type=checkbox],[type=radio]):focus-visible{outline:2px solid #7dd3fc;outline-offset:3px;}
+input:is([type=checkbox],[type=radio]):disabled{opacity:.45;}

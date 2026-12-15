@@ -87,25 +87,34 @@ import { deliveryEconomicValue, deriveDeliveryPaymentState } from '@/lib/deliver
 import { hasPhysicalCashForRoute } from '@/lib/route-cash-flow';
 import { routeCashScopeMessage } from '@/lib/route-change-plan';
 import { readRememberedRouteId, rememberOpenRouteId } from '@/lib/route-ui-storage';
-import { readAccordionFlag, writeAccordionFlag } from '@/lib/operation/visual-session';
+import { readAccordionFlag, writeAccordionFlag, readVisualChoice, writeVisualChoice } from '@/lib/operation/visual-session';
+import { OperationalFilterBar } from '@/components/ui/OperationalFilterBar';
 import { isSuperadminUid } from '@/lib/access/roles';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
+
+const stopFilterChoices=['all','pending','completed'] as const;
+type StopFilter=typeof stopFilterChoices[number];
 
 interface RouteAccordionProps {
   route: Route;
   defaultOpen?: boolean;
   hideMotoboyActions?: boolean;
+  onCollapse?: () => void;
 }
 
-export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions = false }: RouteAccordionProps) {
+export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions = false, onCollapse }: RouteAccordionProps) {
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(defaultOpen);
+  const [stopFilter,setStopFilter]=useState<StopFilter>('all');
   const [sequenceExpanded, setSequenceExpanded] = useState(false);
   const [sequenceShowAll, setSequenceShowAll] = useState(false);
   const [showRouteTools, setShowRouteTools] = useState(false);
   const routeToolsOwner=useAppStore(s=>s.user?.uid);
   const routeToolsKey=routeToolsOwner?`route-tools:${routeToolsOwner}:${route.id}`:'';
+  const stopFilterKey=routeToolsOwner?`route-stops:${routeToolsOwner}:${route.id}`:'';
+  useEffect(()=>{setStopFilter(readVisualChoice(stopFilterKey,stopFilterChoices,'all'));},[stopFilterKey]);
+  const changeStopFilter=(next:StopFilter)=>{setStopFilter(next);writeVisualChoice(stopFilterKey,stopFilterChoices,next);};
   const setRouteToolsOpen=(open:boolean)=>{setShowRouteTools(open);if(routeToolsKey)writeAccordionFlag(routeToolsKey,open);};
   useEffect(()=>{setShowRouteTools(routeToolsKey?readAccordionFlag(routeToolsKey)===true:false);},[routeToolsKey]);
   const [fuzzyModalOpen, setFuzzyModalOpen] = useState(false);
@@ -227,6 +236,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
     const metrics = routeCardMetrics(deliveries, totalStops, pendingStopsCount);
     return metrics;
   }, [deliveries, allStopGroups, pendingStopGroups]);
+  const visibleStopGroups=useMemo(()=>allStopGroups.filter(group=>stopFilter==='all'||(stopFilter==='pending'?group.pending.length>0:group.pending.length===0)),[allStopGroups,stopFilter]);
   const attentionCount=useMemo(()=>routeStopBriefing(sortedDeliveries).filter(stop=>stop.pending>0&&(stop.needsAddress||stop.missingIfoodCode>0)).length,[sortedDeliveries]);
   const operationalRouteDate = routeDate(route);
   const operationalRouteDateKey = operationalRouteDate ? dateKey(operationalRouteDate) : '';
@@ -279,6 +289,11 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
   }, [route.status]);
 
   const toggleRouteOpen = () => {
+    if (isOpen && onCollapse) {
+      if (!isVirtualRoute) writeAccordionFlag(`route:${route.id}`, false);
+      onCollapse();
+      return;
+    }
     setIsOpen((previous) => {
       const next = !previous;
       if (!next) {
@@ -1015,7 +1030,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
           <div role="progressbar" aria-label={`Progresso da rota ${route.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPercent} className="h-full bg-emerald-500 transition-all duration-500" style={{ width: `${progressPercent}%` }} />
         </div>
       )}
-      <button type="button" data-dfl-route-header="true" onClick={toggleRouteOpen} aria-expanded={isOpen} aria-label={`${route.name} · ${route.motoboy_name} · ${isOpen ? 'Recolher' : 'Expandir'} detalhes da rota`} className="grid min-h-14 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 p-3 text-left transition-transform active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-emerald-400 motion-reduce:transition-none">
+      <button type="button" data-dfl-route-header="true" onClick={toggleRouteOpen} aria-expanded={isOpen} aria-label={onCollapse&&isOpen?`Recolher detalhes da ${route.name}`:`${route.name} · ${route.motoboy_name} · ${isOpen ? 'Recolher' : 'Expandir'} detalhes da rota`} className="grid min-h-14 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 pt-3 pb-0 text-left transition-transform active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-emerald-400 motion-reduce:transition-none">
         <div className="flex min-w-0 items-center gap-2.5">
           <div className={clsx('flex h-10 w-10 items-center justify-center rounded-xl transition-colors shrink-0', isNotStarted ? 'bg-zinc-800 text-zinc-400' : isInProgress ? 'bg-sky-500/20 text-sky-400' : 'bg-emerald-500/20 text-emerald-500')}>
             <Bike size={22} />
@@ -1026,7 +1041,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
               {isNotStarted && <span className="shrink-0 rounded-full bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-bold text-amber-300">Montando</span>}
               {isInProgress && <span className="rounded-full bg-sky-500 px-2 py-0.5 text-[9px] font-bold uppercase text-white shadow-sm shadow-sky-500/30">{isReview ? "Em conferência" : "Na rua"}</span>}
             </div>
-            {!isCompleted && pendingDeliveriesCount>0 && <span className="mt-0.5 text-[10px] text-zinc-400">{pendingStopsCount===pendingDeliveriesCount?`${pendingDeliveriesCount} pendente${pendingDeliveriesCount!==1?'s':''}`:`${pendingDeliveriesCount} pedidos · ${pendingStopsCount} paradas`}</span>}
+            {!isOpen && !isCompleted && pendingDeliveriesCount>0 && <span className="mt-0.5 text-[10px] text-zinc-400">{pendingStopsCount===pendingDeliveriesCount?`${pendingDeliveriesCount} pendente${pendingDeliveriesCount!==1?'s':''}`:`${pendingDeliveriesCount} pedidos · ${pendingStopsCount} paradas`}</span>}
 
           </div>
         </div>
@@ -1035,7 +1050,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
             {totalDeliveries > 0 && <span data-dfl-route-revenue="true" className="text-sm font-black tabular-nums text-zinc-100" aria-label="Vendas da rota">{isPrivacyMode ? 'R$ •••' : routeRevenue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>}
           {!isCompleted ? (
             closingRoute || (pendingDeliveriesCount === 0 && totalDeliveries > 0) ? (
-              <span className="max-w-[100px] rounded-lg bg-emerald-500/15 px-2 py-1 text-center text-[10px] font-bold leading-tight text-emerald-300">{closingRoute ? 'Conferindo fechamento…' : isReview ? 'Concluir conferência' : 'Finalizar rota'}</span>
+              <span className="max-w-[100px] rounded-lg bg-emerald-500/15 px-2 py-1 text-center text-[10px] font-bold leading-tight text-emerald-300">{closingRoute ? 'Conferindo fechamento…' : isReview ? 'Conferência pendente' : 'A finalizar'}</span>
             ) : totalDeliveries > 0 ? <span className="text-[10px] font-medium text-zinc-500">Pedidos</span> : null
           ) : (
             <div className="flex min-w-0 items-center gap-1.5">
@@ -1058,7 +1073,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
         </div>
       </button>
 
-      <div className="mx-3 -mt-1 mb-2 flex items-center gap-2 pl-[50px]">
+      <div className="mx-3 mb-1 flex items-center gap-2 pl-[50px]">
         {route.motoboy_id&&motoboyObj?.id===route.motoboy_id&&ownerCanOpenSettlement&&!hideMotoboyActions&&!isVirtualRoute?<button type="button" aria-label={`Motoboy ${route.motoboy_name}`} onClick={()=>{void safeRouteHaptic();router.push(withCurrentOperationalReturnTo(`/motoboys/details?id=${encodeURIComponent(route.motoboy_id!)}`,true));}} className="inline-flex min-h-11 min-w-0 items-center gap-1.5 text-left text-xs font-semibold text-sky-300"><MotoIcon size={15} className="shrink-0"/><span className="break-words">{route.motoboy_name}</span><ArrowRight size={12} className="shrink-0"/></button>:<span className="flex min-h-8 items-center gap-1.5 text-xs font-semibold text-zinc-400"><MotoIcon size={13}/>{route.motoboy_name}</span>}
       </div>
       {isOpen && emptyAssembly && <section data-empty-route="true" aria-label="Rota vazia em montagem" className="space-y-2 border-t border-zinc-800/80 px-3 py-2">
@@ -1067,31 +1082,18 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
       </section>}
       {returnedCount>0 && <div role="status" className="mx-3 mb-2 rounded-xl border border-amber-500/25 bg-amber-500/[.06] px-3 py-2 text-xs text-amber-200">{returnedCount} retorno(s) à loja nesta rota · <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/entregas/retornos',true))} className="font-black underline">Ver pendências</button></div>}
       {closingRoute && <div role="status" aria-live="polite" className="mx-3 mb-2 rounded-xl border border-sky-500/25 bg-sky-500/10 px-3 py-2 text-[11px] font-semibold text-sky-200">Última entrega salva. Conferindo e fechando a rota no servidor…</div>}
-      {isOpen && totalDeliveries > 1 && totalStops !== totalDeliveries && (
-        <div className="mx-3 mb-2 flex flex-wrap items-center gap-1.5" aria-label="Resumo operacional da rota">
-          <span className="rounded-lg border border-zinc-800 bg-zinc-950/50 px-2 py-1 text-[10px] font-bold text-zinc-300">{totalDeliveries} pedido{totalDeliveries === 1 ? '' : 's'} · {totalStops} parada{totalStops === 1 ? '' : 's'}</span>
-          <span className="rounded-lg border border-zinc-800 bg-zinc-950/50 px-2 py-1 text-[10px] font-bold text-zinc-300">{pendingStopsCount} parada{pendingStopsCount === 1 ? '' : 's'} pendente{pendingStopsCount === 1 ? '' : 's'}</span>
-        </div>
-      )}
-
       {isOpen && !isCompleted && !isVirtualRoute && (totalDeliveries > 0 || returnedCount > 0) && pendingDeliveriesCount === 0 && (
         <div className="mx-3 mb-2 flex min-w-0 items-start gap-2 rounded-xl border border-sky-500/20 bg-sky-500/[.055] px-3 py-2.5 text-[11px] leading-relaxed text-sky-200" role="status" aria-live="polite">
           <span className="mt-0.5 h-2 w-2 shrink-0 rounded-full bg-sky-400" aria-hidden="true" />
           <span>{isReview ? 'Revise os dados e conclua a conferência. O encerramento original será preservado.' : storeSettings.autoCloseCompletedRoutes !== false ? 'Todas as paradas foram atendidas. Retornos, se houver, continuam na fila de reentrega.' : 'Todas as paradas foram atendidas. Finalize a rota quando estiver pronto.'}</span>
         </div>
       )}
-      {isOpen && (isCompleted || isVirtualRoute) && totalStops>0 && <div className="mx-3 mb-2 rounded-xl border border-zinc-800 px-3 py-2">
-            {totalStops>0 && <span className="mt-1 text-[10px] font-semibold text-sky-300">{routeOrganizationLabel(isCompleted?deliveries:pendingDeliveries,route.id)}</span>}
-            {totalStops > 0 && (
-              <div className="dfl-r196-route-metrics" aria-label={`Paradas da rota: ${totalStops - pendingStopsCount} concluídas de ${totalStops}`}>
-                <span aria-hidden="true" className="dfl-r196-route-dot" />
-                <strong>{totalStops - pendingStopsCount}/{totalStops}</strong>
-                <span>paradas concluídas</span>
-                <span className="dfl-r196-route-percent" aria-hidden="true">{!isNotStarted && `· ${Math.round(progressPercent)}%`}</span>
-              </div>
-            )}
-
-      </div>}
+      {isOpen && totalStops>0 && <section aria-label="Resumo operacional da rota" className="mx-3 mb-2 space-y-2 rounded-xl border border-zinc-800 bg-zinc-950/30 p-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"><strong className="text-xs font-black tabular-nums text-zinc-100">{totalStops-pendingStopsCount} de {totalStops} paradas concluídas</strong>{!isVirtualRoute&&<span className="text-[11px] font-semibold text-sky-300">{routeOrganizationLabel(pendingDeliveries.length?pendingDeliveries:deliveries,route.id)}</span>}</div>
+        {totalDeliveries!==totalStops&&<p className="text-[11px] tabular-nums text-zinc-400">{totalDeliveries} pedidos · {pendingDeliveriesCount} pendentes</p>}
+        <div className="flex items-center gap-2"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-800"><div className="h-full rounded-full bg-emerald-400" style={{width:`${progressPercent}%`}}/></div><span className="text-[10px] font-bold tabular-nums text-zinc-400">{Math.round(progressPercent)}%</span></div>
+        <OperationalFilterBar<StopFilter> label="Filtrar paradas da rota" value={stopFilter} onChange={changeStopFilter} options={[{value:'all',label:'Todas',count:totalStops},{value:'pending',label:'Pendentes',count:pendingStopsCount},{value:'completed',label:'Concluídas',count:totalStops-pendingStopsCount}]}/>
+      </section>}
 
       {isOpen && !emptyAssembly && (
         <div className="flex flex-col gap-2.5 border-t border-zinc-800/80 p-3.5 pt-3 pb-4">
@@ -1147,8 +1149,10 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
 
           {sortedDeliveries.length === 0 ? (
             <p className="py-4 text-center text-sm text-zinc-600">Nenhuma entrega nesta rota ainda.</p>
+          ) : visibleStopGroups.length===0 ? (
+            <p role="status" className="rounded-xl border border-zinc-800 py-3 text-center text-xs text-zinc-400">Nenhuma parada neste filtro.</p>
           ) : (
-            allStopGroups.map((stopGroup) => {
+            visibleStopGroups.map((stopGroup) => {
               // A referência do card precisa ser pendente enquanto houver
               // qualquer pedido pendente na parada, mesmo se o primeiro foi baixado.
               const first = stopGroup.pending[0] || stopGroup.representative;
@@ -1178,15 +1182,6 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
             {showRouteTools&&<div id={`route-toolbar-${route.id}`} className="space-y-2 border-t border-zinc-800 p-2">
       {showRouteTools && !isCompleted && !isVirtualRoute && totalStops>0 && (
         <section id={`route-planning-${route.id}`} aria-label="Planejamento e sequência" className="space-y-2 rounded-2xl border border-zinc-800 bg-zinc-950/40 p-2.5">
-            {totalStops>0 && <span className="mt-1 text-[10px] font-semibold text-sky-300">{routeOrganizationLabel(isCompleted?deliveries:pendingDeliveries,route.id)}</span>}
-            {totalStops > 0 && (
-              <div className="dfl-r196-route-metrics" aria-label={`Paradas da rota: ${totalStops - pendingStopsCount} concluídas de ${totalStops}`}>
-                <span aria-hidden="true" className="dfl-r196-route-dot" />
-                <strong>{totalStops - pendingStopsCount}/{totalStops}</strong>
-                <span>paradas concluídas</span>
-                <span className="dfl-r196-route-percent" aria-hidden="true">{!isNotStarted && `· ${Math.round(progressPercent)}%`}</span>
-              </div>
-            )}
 
           {isOpen && !isCompleted && !isVirtualRoute && routePreviewStops.length > 0 && (
         <div className="pb-1" aria-label="Prévia da sequência da rota">
