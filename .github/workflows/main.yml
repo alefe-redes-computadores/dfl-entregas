@@ -96,7 +96,7 @@ jobs:
           test -n "$NEXT_PUBLIC_GEOAPIFY_API_KEY" || { echo "ERRO: secret NEXT_PUBLIC_GEOAPIFY_API_KEY ausente."; exit 1; }
           if [ -n "$NEXT_PUBLIC_DFL_SERVER_ORIGIN" ]; then
             # Official backend only for an explicit, fully enabled, non-production Android canary.
-            node -e 'const u=new URL(process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN); if(u.protocol!=="https:"||u.username||u.password||u.port||u.pathname!=="/"||u.search||u.hash||!(u.hostname==="dfl-entregas.vercel.app"?process.env.GITHUB_EVENT_NAME==="workflow_dispatch"&&!["refs/heads/main","refs/heads/master"].includes(process.env.GITHUB_REF)&&Boolean(process.env.GITHUB_REF?.startsWith("refs/heads/"))&&process.env.NEXT_PUBLIC_DFL_FINANCIAL_EPOCH1==="true"&&process.env.NEXT_PUBLIC_DFL_SITE_CASH_PIX_V1_ENABLED==="true":/^dfl-entregas-[a-z0-9-]+\\.vercel\\.app$/.test(u.hostname)))throw Error("Origem de homologacao invalida");'
+            node -e 'const u=new URL(process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN); if(u.protocol!=="https:"||u.username||u.password||u.port||u.pathname!=="/"||u.search||u.hash||!(u.hostname==="dfl-entregas.vercel.app"?process.env.GITHUB_EVENT_NAME==="workflow_dispatch"&&!["refs/heads/main","refs/heads/master"].includes(process.env.GITHUB_REF)&&Boolean(process.env.GITHUB_REF?.startsWith("refs/heads/"))&&process.env.NEXT_PUBLIC_DFL_FINANCIAL_EPOCH1==="true"&&process.env.NEXT_PUBLIC_DFL_SITE_CASH_PIX_V1_ENABLED==="true":/^dfl-entregas-[a-z0-9-]+[.]vercel[.]app$/.test(u.hostname)))throw Error("Origem de homologacao invalida");'
           fi
           if [ "$NEXT_PUBLIC_DFL_SITE_CASH_PIX_V1_ENABLED" = true ]; then
             test "$NEXT_PUBLIC_DFL_FINANCIAL_EPOCH1" = true || { echo "FIN01 exige financial epoch1."; exit 1; }
