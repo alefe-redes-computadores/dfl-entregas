@@ -1,0 +1,13 @@
+# ONE DFL EXPERIENCE — implementation candidate
+Baseline B742 d74c6bd3d2ccf105b97cb9960cdcc1c5e2ea646f. Owner approved global standardization and REV A direction, with fidelity requirement. Existing financial rules, Epoch1, integrations, stores and mutation authorities are frozen.
+## Scope and coverage
+- RX01: shared route physical-stop filters (all/pending/completed), full totals and dispatch preserved, compact hierarchy and independent organization label.
+- HX01: completed pickup/counter/external history, modality and outstanding-payment presentation filters, original channel badges, progressive window preserved.
+- PX01: completed order no longer shows active route badge; safe reverse action; paid Pix note consolidated unless supporting proof/actions exist; communication links instead of unsupported tracking/receipt placeholders.
+- CX01: ranking before directory; three preview rows plus explicit expansion; direct links and actual existing eligibility criteria; no fabricated period filter. Existing directory search/filter/session unchanged. Occurrence/review form and history use FilterSheet; category, state, factual reason, real linked order, owner-only transaction preserved.
+- GX01: focused screen safe top remains reserved while scroll content is masked; root header unchanged. Shared fallback disclosure/checkbox/radio appearance, native semantics preserved; existing authored chevrons and custom hidden controls excluded.
+- Reports: remove action-only header dead space; preserve period/model/tabs.
+## Audit
+Frozen tree contains 232 UI TSX/CSS files (app/components, excluding API); indexed searches found 43 UI files with summary, 22 with checkbox, 26 with dialog role. These are review candidates, not necessarily defects. scripts/test-one-experience.cjs scans all app/components TSX, reports actual occurrences with locations and checks core contracts. No claim of complete visual audit solely from static inventory. Review every occurrence including existing premium components and deliberate exceptions.
+## Required remaining gates
+PRE-APK + TS + isolated Chromium at 320/360/390/430, Android safe-area/keyboard and back stack, screenshots of all changed primary states compared against approved REV A and existing visual authorities. Extend browser tests for route filters incl multipedido, completed filters/payment independence, customer ranking and review dialog, no side effects on navigation; audit all legacy modals and report selectors. Remaining visual exceptions must be dispositioned individually; never call this terminal before evidence. No automatic merge/publish. No change to financial or infrastructure contracts. R2/VPS/HML operational caveats remain as certified previously.

@@ -14,7 +14,7 @@ import { ProfileAvatar } from '@/components/customers/ProfileAvatar';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ChevronRight, Crown, MapPin, MessageCircle, PackageOpen, Search, Trophy } from 'lucide-react';
+import { ChevronDown, ChevronRight, Crown, MapPin, MessageCircle, PackageOpen, Search, Trophy } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { buildCustomerStatsIndex, isOperationalCustomer, normalizeCustomerName } from '@/lib/customer-analytics';
 import { customerDuplicateCandidates } from '@/lib/customer-duplicates';
@@ -40,9 +40,10 @@ export default function CustomersPage(){
   const [showInternals,setShowInternals]=useState(false);
   const [visibleLimit,setVisibleLimit]=useState(OPERATION_FIRST_BATCH);
   const [compactCards,setCompactCards]=useState(true);
+  const [rankExpanded,setRankExpanded]=useState(false);
   const [viewRestored,setViewRestored]=useState<string|null>(null);
   useEffect(()=>{
-    setQuery('');setFilter('todos');setVisibleLimit(OPERATION_FIRST_BATCH);setCompactCards(true);setShowInternals(false);setView('clientes');
+    setQuery('');setFilter('todos');setVisibleLimit(OPERATION_FIRST_BATCH);setCompactCards(true);setShowInternals(false);setView('clientes');setRankExpanded(false);
     if(!viewKey){setViewRestored(null);return;}
     try {
       const raw=window.sessionStorage.getItem(viewKey);
@@ -98,7 +99,15 @@ export default function CustomersPage(){
   return <div className="dfl-page" data-dfl-customer-context-ready="true">
     <PageHeader title="Clientes" action={<CreateAction compact label="Novo cliente" href="/clientes/novo" tone="sky" kind="user"/>} eyebrow="Relacionamento" to="/loja" backLabel="Voltar para Minha Loja" onBack={()=>router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/loja',{scroll:false})}/>
     <div className="relative"><Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500"/><input value={query} onChange={event=>{setQuery(event.target.value);setVisibleLimit(OPERATION_FIRST_BATCH);}} placeholder="Nome, qualquer telefone, rua, número ou bairro" className="dfl-search pl-11 pr-16"/>{query && <button type="button" onClick={()=>{setQuery('');setVisibleLimit(OPERATION_FIRST_BATCH);}} aria-label="Limpar busca de clientes" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2 py-2 text-[10px] font-bold text-emerald-300">Limpar</button>}</div>
-    <div className="grid grid-cols-3 gap-2"><Metric value={visibleUniverse.length} label="Clientes"/><Metric value={duplicateCount} label="Grupos detectados"/><Metric value={destinationCount} label="Destinos"/></div>
+    <div className="grid grid-cols-3 gap-2"><Metric value={visibleUniverse.length} label="Clientes" onClick={()=>{setView('clientes');setVisibleLimit(OPERATION_FIRST_BATCH);}}/><Metric value={destinationCount} label="Destinos" onClick={()=>{setView('locais');setVisibleLimit(OPERATION_FIRST_BATCH);}}/><Metric value={duplicateCount} label="Revisões" onClick={()=>router.push(withCurrentOperationalReturnTo('/clientes/duplicados',true))}/></div>
+    <section aria-label="Inteligência de clientes" className="space-y-2">
+      <div className="flex items-center justify-between gap-2 px-1"><h2 className="text-sm font-black text-zinc-100">Inteligência de clientes</h2><button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/clientes/inteligencia',true))} className="flex min-h-11 items-center gap-1 text-xs font-bold text-sky-300">Ver análise <ChevronRight size={15}/></button></div>
+      {ranked.length>0&&<section className="rounded-[22px] border border-amber-500/20 bg-gradient-to-b from-amber-500/[.07] to-zinc-900/35 p-3">
+        <div className="flex items-center gap-2"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-amber-500/10 text-amber-300"><Trophy size={19}/></span><div className="min-w-0 flex-1"><h3 className="text-sm font-black text-amber-200">Quem mais pede</h3><p className="mt-0.5 text-[11px] text-zinc-400">Pedidos válidos de todos os canais</p></div></div>
+        <div className="mt-2 divide-y divide-zinc-800/70">{ranked.slice(0,rankExpanded?5:3).map(({customer,stats},index)=><button type="button" key={customer.id} onClick={()=>router.push(withCurrentOperationalReturnTo('/clientes/details?id='+encodeURIComponent(customer.id),true))} className="flex min-h-12 w-full items-center gap-2.5 py-2 text-left"><span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg text-xs font-black ${index===0?'bg-amber-500/15 text-amber-300':'bg-zinc-800 text-zinc-300'}`}>{index===0?<Crown size={15}/>:index+1}</span><span className="min-w-0 flex-1"><strong className="block truncate text-xs text-zinc-100">{identityDisplayName(customer)}</strong><span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-zinc-800"><span className="block h-full rounded-full bg-amber-400" style={{width:`${Math.max(8,(stats.orderCount/maxOrders)*100)}%`}}/></span></span><strong className="shrink-0 text-xs tabular-nums text-amber-300">{stats.orderCount} pedido{stats.orderCount!==1?'s':''}</strong><ChevronRight size={14} className="shrink-0 text-zinc-500"/></button>)}</div>
+        {ranked.length>3&&<button type="button" aria-expanded={rankExpanded} onClick={()=>setRankExpanded(v=>!v)} className="dfl-experience-more mt-1">{rankExpanded?'Mostrar menos':'Ver mais '+Math.min(2,ranked.length-3)} <ChevronDown size={15} className={rankExpanded?'rotate-180':''}/></button>}
+      </section>}
+    </section>
     <div role="group" aria-label="Central de clientes" className="grid grid-cols-3 gap-1 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-1">
       {(['clientes','locais'] as const).map(value=><button key={value} type="button" aria-pressed={view===value} onClick={()=>{setView(value);setVisibleLimit(OPERATION_FIRST_BATCH);}} className={'min-h-11 rounded-xl px-1 text-xs font-bold '+(view===value?'bg-sky-500/15 text-sky-200':'text-zinc-400')}>{value==='clientes'?'Clientes':'Locais'}</button>)}
       <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/clientes/duplicados',true))} className="min-h-11 rounded-xl px-1 text-xs font-bold text-amber-300">Revisões{duplicateCount>0?' · '+duplicateCount:''}</button>
@@ -115,12 +124,11 @@ export default function CustomersPage(){
       {!destinations.length&&<OperationEmptyState sourceCount={destinationCount}><p className="py-8 text-center text-sm text-zinc-500">Nenhum destino encontrado.</p></OperationEmptyState>}
       {destinations.length>renderedDestinations.length&&<button type="button" onClick={()=>setVisibleLimit(current=>nextProgressiveCount(destinations.length,current))} className="min-h-12 w-full rounded-xl border border-zinc-700 bg-zinc-900 text-xs font-bold">Mostrar mais destinos</button>}
     </section></>}
-    <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/clientes/inteligencia',true))} className="flex min-h-14 w-full items-center justify-between rounded-2xl border border-sky-500/25 bg-gradient-to-r from-sky-500/[.08] to-violet-500/[.05] px-4 text-left"><span><strong className="block text-xs font-black text-sky-200">Inteligência de Clientes</strong><small className="mt-1 block text-[10px] text-zinc-400">Fidelidade, histórico e revisão humana</small></span><ChevronRight size={17} className="text-sky-400"/></button>
-    {ranked.length>0&&<details className="group rounded-[26px] border border-amber-500/20 bg-gradient-to-b from-amber-500/[.07] to-zinc-900/35 p-4"><summary className="mb-2 flex cursor-pointer list-none items-center justify-between focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"><div><p className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-400"><Trophy size={15}/>Quem mais pede</p><p className="mt-1 text-[11px] text-zinc-500">Pedidos válidos de todos os canais</p></div><span className="rounded-full bg-amber-500/10 px-2.5 py-1 text-[10px] font-bold text-amber-400">Top 5 · expandir</span></summary><div className="space-y-3 pt-2">{ranked.slice(0,5).map(({customer,stats},index)=><button key={customer.id} onClick={()=>router.push(withCurrentOperationalReturnTo(`/clientes/details?id=${encodeURIComponent(customer.id)}`,true))} className="block w-full text-left"><div className="flex items-center gap-2"><span className={`flex h-6 w-6 items-center justify-center rounded-lg text-[10px] font-black ${index===0?'bg-amber-500 text-zinc-950':'bg-zinc-800 text-zinc-400'}`}>{index===0?<Crown size={12}/>:index+1}</span><span className="min-w-0 flex-1 truncate text-xs font-bold text-zinc-200">{identityDisplayName(customer)}</span><span className="text-xs font-black text-amber-400">{stats.orderCount}</span></div><div className="ml-8 mt-1.5 h-1.5 overflow-hidden rounded-full bg-zinc-800"><div className="h-full rounded-full bg-gradient-to-r from-amber-600 to-amber-400" style={{width:`${Math.max(8,(stats.orderCount/maxOrders)*100)}%`}}/></div></button>)}</div></details>}
+
 
 
   </div>;
 }
 
-function Metric({value,label}:{value:number;label:string}){return <div className="rounded-2xl border border-zinc-800 bg-zinc-900/45 p-3"><p className="text-xl font-black text-zinc-100">{value}</p><p className="break-words text-[10px] leading-tight text-zinc-400">{label}</p></div>;}
+function Metric({value,label,onClick}:{value:number;label:string;onClick:()=>void}){return <button type="button" onClick={onClick} className="rounded-2xl border border-zinc-800 bg-zinc-900/45 p-2.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"><span className="block text-xl font-black tabular-nums text-zinc-100">{value}</span><span className="flex items-center justify-between gap-1 text-[10px] leading-tight text-zinc-400">{label}<ChevronRight size={12}/></span></button>;}
 function Small({value,label}:{value:string;label:string}){return <div><p className="truncate text-xs font-bold text-zinc-200">{value}</p><p className="text-[10px] text-zinc-500">{label}</p></div>;}

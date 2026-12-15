@@ -83,7 +83,7 @@ eq(state({pickup:false,logistics:false}),'service_complete','partner/counter con
 const details=read('app/entregas/details/page.tsx');
 ok(details.includes("actionState === 'pickup_prepare'")&&details.includes('Marcar pronto para retirada'),'pickup prepare CTA');
 ok(details.includes("actionState === 'pickup_confirm'")&&details.includes('Confirmar retirada pelo cliente'),'pickup confirm CTA');
-ok(details.includes("actionState === 'completed'")&&details.includes('Desfazer baixa · ação secundária'),'completion and secondary reverse');
+ok(details.includes("actionState === 'completed'")&&details.includes('Desfazer conclusão')&&details.includes('disabled={isCompleting || routeIsClosed}'),'completion and secondary reverse');
 ok(details.includes('readyLock.current')&&details.includes('completionLock.current'),'double tap refs');
 ok(details.includes('aria-busy={isMarkingReady}')&&details.includes('aria-busy={isCompleting}'),'accessible progress');
 ok(details.indexOf('await updateDelivery(delivery.id, { pickup_ready_at:') < details.indexOf("void kickManualPickup(delivery.id, 'ready')"),'ready write before manual notice');

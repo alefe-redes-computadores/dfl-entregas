@@ -674,21 +674,21 @@ function DeliveryDetailsContent() {
             <p className="text-[10px] uppercase text-zinc-500">Pagamento</p>
             <p className="mt-1 flex items-center gap-1.5 text-sm font-bold capitalize text-zinc-200">
               {mode==='external_delivery'?<ShoppingBag size={15}/>:<PaymentIcon size={15}/>}
-              {mode==='external_delivery'?'Recebimento pela plataforma':paymentConfirmed ? 'Pagamento confirmado' : isCardPickup && delivery.completed ? 'Cartão · recebimento a conferir' : delivery.payment_method}
+              {mode==='external_delivery'?'Recebimento pela plataforma':paymentConfirmed ? (delivery.payment_method==='pix'?'Pix confirmado · não cobrar':'Pagamento confirmado') : isCardPickup && delivery.completed ? 'Cartão · recebimento a conferir' : delivery.payment_method}
             </p>
           </div>
         </div>
       </section>
 
       {isTrackingOwner&&<OrderCommunicationPanel key={delivery.id} delivery={delivery}/>}
-      {mode!=='external_delivery'&&!cancelled&&delivery.payment_method==='pix'&&<section aria-label="Conferência Pix" className="rounded-2xl border border-amber-500/25 bg-zinc-900/45 p-3">
+      {mode!=='external_delivery'&&!cancelled&&delivery.payment_method==='pix'&&(!paymentConfirmed||Boolean(delivery.site_pix_key_copied_at)||(isTrackingOwner&&delivery.source_system==='dfl_site'&&Boolean(delivery.site_payment_confirmed_at)))&&<section aria-label="Conferência Pix" className="rounded-2xl border border-amber-500/25 bg-zinc-900/45 p-3">
         <p className={'flex items-center gap-2 text-sm font-black '+(paymentConfirmed?'text-emerald-300':'text-amber-200')}><QrCode size={17}/>{paymentConfirmed?'Pix confirmado · não cobrar':'Pix aguardando conferência'}</p>
         {delivery.site_pix_key_copied_at&&<p className="mt-1 text-xs text-zinc-300">Chave Pix copiada · {dateTime(delivery.site_pix_key_copied_at)}. Não comprova pagamento.</p>}
         {isTrackingOwner&&delivery.source_system==='dfl_site'&&paymentConfirmed&&delivery.site_payment_confirmed_at&&<><p className="mt-2 text-xs text-zinc-400">Pagamento registrado. Se o Site ainda estiver pendente, sincronize a confirmação já gravada, sem cobrar ou registrar de novo.</p><button type="button" disabled={pixSiteSyncBusy} onClick={async()=>{if(pixSiteSyncBusy)return;setPixSiteSyncBusy(true);try{const result=await kickSitePixConfirmation(delivery.id);if(result.ok&&result.status==='confirmed')toast.success('Confirmação financeira sincronizada com o Site.');else toast.warning('Sincronização ainda não comprovada. O pagamento continua registrado.');}catch{toast.warning('Sincronização indisponível. O pagamento foi preservado.');}finally{setPixSiteSyncBusy(false);}}} className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-sky-500/25 bg-sky-500/[.06] px-3 text-xs font-bold text-sky-200">{pixSiteSyncBusy?<Loader2 size={15} className="animate-spin"/>:<CheckCheck size={15}/>} {pixSiteSyncBusy?'Sincronizando…':'Conferir sincronização com o Site'}</button></>}
         {canConfirmPix&&(!pixConfirmOpen?<button type="button" onClick={()=>setPixConfirmOpen(true)} className="mt-3 min-h-11 w-full rounded-xl border border-emerald-500/30 px-3 text-xs font-black text-emerald-300">Conferir Pix</button>:<div className="mt-3 space-y-3"><p className="text-xs text-zinc-300">Confirme somente após verificar o crédito de {money(customerCharge)} na conta.</p>{canRequestPixNotice&&<p className="text-xs text-zinc-400">O aviso segue a autorização já registrada no pedido.</p>}<div className="grid grid-cols-2 gap-2"><button type="button" disabled={pixConfirmBusy} onClick={()=>setPixConfirmOpen(false)} className="min-h-11 rounded-xl border border-zinc-700 text-xs">Cancelar</button><button type="button" disabled={pixConfirmBusy} onClick={()=>void confirmPixReceipt()} className="min-h-11 rounded-xl bg-emerald-500 px-2 text-xs font-black text-zinc-950">{pixConfirmBusy?'Registrando…':'Confirmar recebimento'}</button></div></div>)}
       </section>}
 
-      {customer && isTrackingOwner && !isOperationalCustomer(customer) && <section className="space-y-2"><CustomerRelationshipPanel deliveries={allDeliveries.filter(d=>d.customer_id===customer.id)} internal={customer.exclude_from_analytics===true}/><details className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-3"><summary className="min-h-10 cursor-pointer text-sm font-bold text-amber-300">Registrar ocorrência do cliente</summary><div className="mt-2"><CustomerReviewPanel key={delivery.id} customer={customer} deliveries={[delivery]} initialDeliveryId={delivery.id}/></div></details></section>}
+      {customer && isTrackingOwner && !isOperationalCustomer(customer) && <section className="space-y-2"><CustomerRelationshipPanel deliveries={allDeliveries.filter(d=>d.customer_id===customer.id)} internal={customer.exclude_from_analytics===true}/><CustomerReviewPanel key={delivery.id} customer={customer} deliveries={[delivery]} initialDeliveryId={delivery.id}/></section>}
       {delivery.observation?.trim() && <section aria-label="Observações do pedido" className="rounded-2xl border border-amber-500/35 bg-amber-500/[.07] p-3.5"><h2 className="flex items-center gap-2 text-xs font-black text-amber-200"><AlertTriangle size={17}/> Observações do pedido</h2><p className="mt-2 whitespace-pre-wrap break-words text-sm font-semibold text-zinc-100">{delivery.observation}</p></section>}
 
       {isTrackingOwner&&delivery.source_system!=='dfl_site'&&!delivery.external_order_id&&!delivery.completed&&!cancelled&&delivery.payment_method==='pix'&&paymentConfirmed&&!delivery.payment_splits?.length&&delivery.notify_whatsapp===true&&delivery.manual_messaging_opt_in_v1===true&&['delivery','pickup'].includes(mode)&&<section className="rounded-2xl border border-emerald-500/20 bg-zinc-900/45 p-3">
@@ -844,12 +844,12 @@ function DeliveryDetailsContent() {
       <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-4" aria-label="Ação operacional do pedido">
         <div className="mb-4 flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[10px] font-black uppercase tracking-[0.16em] text-zinc-500">Próximo passo</p>
+            <p className="text-[10px] font-black uppercase tracking-[0.16em] text-zinc-500">{delivery.completed||cancelled?'Encerramento':'Próximo passo'}</p>
             <h2 className="mt-1 text-sm font-black text-zinc-100">
               {cancelled ? 'Pedido cancelado' : delivery.completed ? (mode === 'pickup' ? 'Retirada finalizada' : 'Atendimento finalizado') : mode === 'pickup' ? 'Retirada na loja' : 'Entrega operacional'}
             </h2>
           </div>
-          {logistics && (
+          {logistics && !delivery.completed && !cancelled && (
             <span className={`shrink-0 rounded-full px-2.5 py-1 text-[9px] font-bold ${routeIsClosed ? 'bg-zinc-800 text-zinc-400' : routeNotStarted ? 'bg-amber-400/10 text-amber-200' : 'bg-sky-500/10 text-sky-300'}`}>
               {routeIsClosed ? 'Rota fechada' : routeNotStarted ? 'Rota não iniciada' : 'Em rota'}
             </span>
@@ -898,7 +898,7 @@ function DeliveryDetailsContent() {
             </div>
             <button type="button" onClick={handleCompletionAction} disabled={isCompleting || routeIsClosed}
               className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-800 bg-transparent text-xs font-semibold text-zinc-400 active:bg-zinc-800 disabled:opacity-40">
-              {isCompleting ? 'Revertendo baixa…' : 'Desfazer baixa · ação secundária'}
+              {isCompleting ? 'Desfazendo conclusão…' : 'Desfazer conclusão'}
             </button>
             {routeIsClosed && <p className="mt-2 text-center text-[11px] text-zinc-500">Reabra a rota para desfazer a baixa.</p>}
           </>

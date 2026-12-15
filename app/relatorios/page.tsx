@@ -1,5 +1,4 @@
 'use client';
-import { PageHeader } from '@/components/layout/PageHeader';
 
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -133,8 +132,8 @@ export default function RelatoriosPage() {
   const topMotoboy = model.motoboys[0];
 
   return (
-    <div className="relative flex flex-col gap-5 pb-28">
-      <PageHeader root title="Relatórios" subtitle="Desempenho da operação" to="/" onBack={()=>router.replace('/')} action={<button type="button" onClick={()=>setPeriodOpen(true)} className="flex min-h-10 items-center gap-1.5 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3 text-xs font-bold text-emerald-300"><CalendarDays size={14}/>{currentPeriodLabel}<ChevronDown size={14}/></button>}/>
+    <div className="relative flex flex-col gap-3 pb-28">
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-2"><span className="text-xs font-bold text-zinc-400">Desempenho da operação</span><button type="button" onClick={()=>setPeriodOpen(true)} className="flex min-h-11 items-center gap-1.5 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3 text-xs font-bold text-emerald-300"><CalendarDays size={15}/>{currentPeriodLabel}<ChevronDown size={15}/></button></div>
 
       <section className="rounded-[24px] border border-zinc-800/80 bg-zinc-900/50 p-1.5">
         <div className="grid grid-cols-4 gap-1">
