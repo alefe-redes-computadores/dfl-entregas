@@ -16,12 +16,13 @@ interface PageHeaderProps {
   tone?: 'emerald'|'sky'|'amber'|'rose'|'violet';
   backLabel?:string;
   root?:boolean;
+  rootDescription?:string;
 }
 
-export function PageHeader({ title, subtitle, to, onBack, action, eyebrow, tone='emerald',backLabel='Voltar',root=false }: PageHeaderProps) {
+export function PageHeader({ title, subtitle, to, onBack, action, eyebrow, tone='emerald',backLabel='Voltar',root=false,rootDescription }: PageHeaderProps) {
   const router = useRouter();
 
-  if(root)return action?<div className="flex justify-end">{action}</div>:null;
+  if(root)return action?<div className={`flex items-center gap-2 ${rootDescription?'min-h-11 flex-wrap justify-between':'justify-end'}`}>{rootDescription&&<span className="text-xs font-bold text-zinc-400">{rootDescription}</span>}{action}</div>:null;
   return (
     <div className="mb-3 flex items-center gap-3 border-b border-zinc-800/80 pb-3 pt-1">
       {!root&&<button

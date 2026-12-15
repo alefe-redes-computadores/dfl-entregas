@@ -27,6 +27,7 @@ import { commercialOriginChartRows } from '@/lib/reports/commercial-origin-chart
 import { ReportOrderPulse } from '@/components/reports/ReportOrderPulse';
 import { DataQualityCard } from '@/components/reports/DataQualityCard';
 import { NeighborhoodAuditPanel } from '@/components/reports/NeighborhoodAuditPanel';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { FilterSheet } from '@/components/ui/FilterSheet';
 import { ReportDrilldownSheet } from '@/components/reports/ReportDrilldownSheet';
 import { ReportIntelligencePanel } from '@/components/reports/ReportIntelligencePanel';
@@ -133,7 +134,7 @@ export default function RelatoriosPage() {
 
   return (
     <div className="relative flex flex-col gap-3 pb-28">
-      <div className="flex min-h-11 flex-wrap items-center justify-between gap-2"><span className="text-xs font-bold text-zinc-400">Desempenho da operação</span><button type="button" onClick={()=>setPeriodOpen(true)} className="flex min-h-11 items-center gap-1.5 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3 text-xs font-bold text-emerald-300"><CalendarDays size={15}/>{currentPeriodLabel}<ChevronDown size={15}/></button></div>
+      <PageHeader root title="Relatórios" to="/" rootDescription="Desempenho da operação" action={<button type="button" onClick={()=>setPeriodOpen(true)} className="flex min-h-11 items-center gap-1.5 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3 text-xs font-bold text-emerald-300"><CalendarDays size={15}/>{currentPeriodLabel}<ChevronDown size={15}/></button>}/>
 
       <section className="rounded-[24px] border border-zinc-800/80 bg-zinc-900/50 p-1.5">
         <div className="grid grid-cols-4 gap-1">
