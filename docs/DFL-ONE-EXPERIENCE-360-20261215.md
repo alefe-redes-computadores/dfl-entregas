@@ -11,3 +11,10 @@ Baseline B742 d74c6bd3d2ccf105b97cb9960cdcc1c5e2ea646f. Owner approved global st
 Frozen tree contains 232 UI TSX/CSS files (app/components, excluding API); indexed searches found 43 UI files with summary, 22 with checkbox, 26 with dialog role. These are review candidates, not necessarily defects. scripts/test-one-experience.cjs scans all app/components TSX, reports actual occurrences with locations and checks core contracts. No claim of complete visual audit solely from static inventory. Review every occurrence including existing premium components and deliberate exceptions.
 ## Required remaining gates
 PRE-APK + TS + isolated Chromium at 320/360/390/430, Android safe-area/keyboard and back stack, screenshots of all changed primary states compared against approved REV A and existing visual authorities. Extend browser tests for route filters incl multipedido, completed filters/payment independence, customer ranking and review dialog, no side effects on navigation; audit all legacy modals and report selectors. Remaining visual exceptions must be dispositioned individually; never call this terminal before evidence. No automatic merge/publish. No change to financial or infrastructure contracts. R2/VPS/HML operational caveats remain as certified previously.
+
+
+### Segunda etapa — unificação e regressão
+- Rota histórica recolhe pelo próprio cabeçalho, desmontando o accordion pesado; resumo operacional sem duplicação de contadores e sem modificar os grupos de parada.
+- Período dos relatórios usa FilterSheet, com seleção acessível e sem mudança de semântica.
+- Saúde apresenta A consultar e Verificar serviços; evidências técnicas continuam em detalhes sob demanda.
+- Testes de contrato acompanham a nova projeção visual sem relaxar acesso ao universo, paginação, desmontagem ou contagem. Laboratório browser verifica filtros, posição da inteligência e gaveta de ocorrência sem registrar dados.

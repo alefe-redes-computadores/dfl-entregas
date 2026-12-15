@@ -6,7 +6,7 @@ assert(route.includes('routeActionLock = useRef(false)'), 'bloqueio síncrono de
 assert(route.includes('if (actionBusy || routeActionLock.current) return'), 'reabertura/fechamento/exclusão protegidos contra toque duplo');
 assert(route.includes('routeActionLock.current = false'), 'bloqueio liberado após operação');
 assert(route.includes('pendingStopGroups } = useOptimizedDeliveries('), 'hotfix de paradas pendentes preservado');
-assert(route.includes('allStopGroups, pendingStopGroups } = useOptimizedDeliveries(') && route.includes('allStopGroups.map((stopGroup)'), 'grupos reutilizados nos cards');
+assert(route.includes('allStopGroups, pendingStopGroups } = useOptimizedDeliveries(') && route.includes('visibleStopGroups.map((stopGroup)') && route.includes('allStopGroups.filter(group=>'), 'grupos reutilizados nos cards');
 assert(route.includes('pendingStopGroups.map((group)'), 'grupos pendentes reutilizados em roteamento');
 assert(route.includes('if (routeCardBusy || routeCardLock.current) return'), 'compartilhamento protegido contra toques concorrentes');
 assert(route.includes('abort|cancel') && route.includes('Compartilhamento cancelado'), 'cancelamento não reporta envio concluído');

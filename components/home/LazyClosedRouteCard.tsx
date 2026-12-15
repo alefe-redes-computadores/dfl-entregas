@@ -23,19 +23,7 @@ export const LazyClosedRouteCard = memo(function LazyClosedRouteCard({ route, or
   };
 
   if (showDetails) {
-    return (
-      <div className="space-y-2">
-        <button
-          type="button"
-          aria-expanded={true}
-          onClick={() => changeDetails(false)}
-          className="flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-zinc-700/70 bg-zinc-900/45 px-3 text-[11px] font-bold text-zinc-300 transition-colors active:bg-zinc-800"
-        >
-          <ChevronDown size={14} className="rotate-180" /> Recolher detalhes da {route.name}
-        </button>
-        <RouteAccordion route={route} defaultOpen={true} hideMotoboyActions={hideMotoboyActions} />
-      </div>
-    );
+    return <RouteAccordion route={route} defaultOpen={true} hideMotoboyActions={hideMotoboyActions} onCollapse={()=>changeDetails(false)} />;
   }
 
   const start=firstValidTimestamp(route.started_at,route.departure_time),end=firstValidTimestamp(route.end_time);

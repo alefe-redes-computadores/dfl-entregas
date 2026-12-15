@@ -26,9 +26,9 @@ const pre=read('scripts/pre-apk.cjs');
 // Paginação limita montagem, jamais a contagem financeira e operacional.
 ok(home.includes('useState(8)'),'Home inicia com oito pedidos comerciais');
 ok(home.includes('pendingStoreOrders.slice(0, storeOrdersVisibleLimit).map('),'somente oito pendentes são montados inicialmente');
-ok(home.includes('completedStoreOrdersOpen && (')&&home.includes('completedStoreOrders.slice(0, completedStoreOrdersVisibleLimit).map('),'concluídos só renderizam após expansão, limitados a oito');
+ok(home.includes('completedStoreOrdersOpen && (')&&home.includes('visibleCompletedOrders.slice(0, completedStoreOrdersVisibleLimit).map('),'concluídos só renderizam após expansão, limitados a oito');
 ok(home.includes('const next=storeOrdersVisibleLimit+12;setStoreOrdersVisibleLimit(next);writeVisualLimit('),'pedidos restantes são acessíveis progressivamente');
-ok(home.includes('pendingStoreOrders.length > storeOrdersVisibleLimit')&&home.includes('completedStoreOrders.length > completedStoreOrdersVisibleLimit'),'botões só aparecem se houver itens ocultos na respectiva seção');
+ok(home.includes('pendingStoreOrders.length > storeOrdersVisibleLimit')&&home.includes('visibleCompletedOrders.length > completedStoreOrdersVisibleLimit'),'botões só aparecem se houver itens ocultos na respectiva seção');
 ok(home.includes('const next=completedStoreOrdersVisibleLimit+12;setCompletedStoreOrdersVisibleLimit(next);writeVisualLimit('),'concluídos restantes também podem ser acessados progressivamente');
 ok(home.includes("const homeVisualScope = `home:${selectedDateKey}:${globalMotoboy || 'all'}`")&&home.includes('readVisualLimit(`${homeVisualScope}:store-limit`,8)')&&home.includes('readVisualLimit(`${homeVisualScope}:completed-limit`,8)')&&home.includes('[selectedDateKey, homeVisualScope]'),'limites isolados por período e motoboy, com padrão oito em contexto novo');
 ok(home.includes('const ordersDoDia=ordersForContext(deliveries,routeIndex,selectedDateKey,globalMotoboy)')&&home.includes('const faturamentoTotal = ordersDoDia.reduce(')&&home.includes('summaryValue=liveContext?faturamentoTotal:distributionOrders.reduce('),'faturamento inclui a lista total, não a fatia visual');
@@ -42,10 +42,10 @@ ok(closed.includes('<LazyClosedRouteCard key={route.id} route={route} orderCount
 ok(!closed.includes('<RouteAccordion'),'histórico recolhido não monta accordion pesado');
 ok(lazy.includes('memo(function LazyClosedRouteCard'),'prévia memoizada por rota');
 ok(lazy.includes('if (showDetails)'),'accordion é montado somente quando usuário solicita');
-ok(lazy.includes('<RouteAccordion route={route} defaultOpen={true} hideMotoboyActions={hideMotoboyActions} />')&&closed.includes('hideMotoboyActions={hideMotoboyActions}'),'todos os detalhes antigos continuam acessíveis');
+ok(lazy.includes('<RouteAccordion route={route} defaultOpen={true} hideMotoboyActions={hideMotoboyActions} onCollapse={()=>changeDetails(false)} />')&&closed.includes('hideMotoboyActions={hideMotoboyActions}'),'todos os detalhes antigos continuam acessíveis');
 ok(lazy.includes('changeDetails(false)')&&lazy.includes('setShowDetails(next)')&&lazy.includes('writeAccordionFlag(visualKey,next)'),'recolher desmonta o accordion e libera os recursos');
 ok(!lazy.includes('useAppStore')&&!lazy.includes('onSnapshot')&&!lazy.includes('getDocs('),'prévia não cria listener Firestore/Zustand adicional');
-ok(lazy.includes('aria-expanded={false}')&&lazy.includes('aria-expanded={true}'),'histórico com estado acessível');
+ok(lazy.includes('aria-expanded={false}')&&read('components/home/RouteAccordion.tsx').includes('aria-expanded={isOpen}')&&read('components/home/RouteAccordion.tsx').includes('onCollapse();'),'histórico com estado acessível');
 // Gesto segue semântica R82; animação agora limitada a um frame visual.
 ok(card.includes('swipeFrameRef = useRef<number | null>(null)'),'um único quadro de animação ativo por cartão');
 ok(card.includes('if (swipeFrameRef.current === null)'),'eventos de toque coalescidos');
@@ -58,6 +58,7 @@ ok(card.includes('if (Math.abs(dx) < 88 || Math.abs(dx) <= Math.abs(dy) * 1.5) r
 ok(card.includes("if (dx < 0 && swipeCanCompleteOrUndo) void handleTriggerAction('complete')")&&card.includes("if (dx > 0) void handleTriggerAction('expand')"),'baixa, desfazer e expansão preservam suas direções');
 ok(card.includes('touchAction: \'pan-y\''),'rolagem vertical do Android preservada');
 ok(card.includes('onTouchCancel={handleTouchCancel}'),'cancelamento de gestos continua seguro');
+ok(home.includes('visibleCompletedOrders=completedGroups[completedFilter]')&&home.includes('all:completedStoreOrders'),'filtro visual preserva universo concluído');
 ok(!lazy.includes('firebase')&&!home.includes('collection(db,')&&!card.includes('collection(db,'),'sem consultas Firestore adicionais');
 const scripts=[...pre.matchAll(/^\s*'(scripts\/[^']+\.cjs)'/gm)].map(m=>m[1]);
 ok(pre.includes("'scripts/test-v112-r90-home-card-performance.cjs'"),'contrato R90 registrado no pré-APK');

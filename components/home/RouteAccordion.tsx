@@ -100,9 +100,10 @@ interface RouteAccordionProps {
   route: Route;
   defaultOpen?: boolean;
   hideMotoboyActions?: boolean;
+  onCollapse?: () => void;
 }
 
-export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions = false }: RouteAccordionProps) {
+export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions = false, onCollapse }: RouteAccordionProps) {
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [stopFilter,setStopFilter]=useState<StopFilter>('all');
@@ -288,6 +289,11 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
   }, [route.status]);
 
   const toggleRouteOpen = () => {
+    if (isOpen && onCollapse) {
+      if (!isVirtualRoute) writeAccordionFlag(`route:${route.id}`, false);
+      onCollapse();
+      return;
+    }
     setIsOpen((previous) => {
       const next = !previous;
       if (!next) {
@@ -1024,7 +1030,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
           <div role="progressbar" aria-label={`Progresso da rota ${route.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPercent} className="h-full bg-emerald-500 transition-all duration-500" style={{ width: `${progressPercent}%` }} />
         </div>
       )}
-      <button type="button" data-dfl-route-header="true" onClick={toggleRouteOpen} aria-expanded={isOpen} aria-label={`${route.name} · ${route.motoboy_name} · ${isOpen ? 'Recolher' : 'Expandir'} detalhes da rota`} className="grid min-h-14 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 pt-3 pb-0 text-left transition-transform active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-emerald-400 motion-reduce:transition-none">
+      <button type="button" data-dfl-route-header="true" onClick={toggleRouteOpen} aria-expanded={isOpen} aria-label={onCollapse&&isOpen?`Recolher detalhes da ${route.name}`:`${route.name} · ${route.motoboy_name} · ${isOpen ? 'Recolher' : 'Expandir'} detalhes da rota`} className="grid min-h-14 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 pt-3 pb-0 text-left transition-transform active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-emerald-400 motion-reduce:transition-none">
         <div className="flex min-w-0 items-center gap-2.5">
           <div className={clsx('flex h-10 w-10 items-center justify-center rounded-xl transition-colors shrink-0', isNotStarted ? 'bg-zinc-800 text-zinc-400' : isInProgress ? 'bg-sky-500/20 text-sky-400' : 'bg-emerald-500/20 text-emerald-500')}>
             <Bike size={22} />
@@ -1044,7 +1050,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
             {totalDeliveries > 0 && <span data-dfl-route-revenue="true" className="text-sm font-black tabular-nums text-zinc-100" aria-label="Vendas da rota">{isPrivacyMode ? 'R$ •••' : routeRevenue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>}
           {!isCompleted ? (
             closingRoute || (pendingDeliveriesCount === 0 && totalDeliveries > 0) ? (
-              <span className="max-w-[100px] rounded-lg bg-emerald-500/15 px-2 py-1 text-center text-[10px] font-bold leading-tight text-emerald-300">{closingRoute ? 'Conferindo fechamento…' : isReview ? 'Concluir conferência' : 'Finalizar rota'}</span>
+              <span className="max-w-[100px] rounded-lg bg-emerald-500/15 px-2 py-1 text-center text-[10px] font-bold leading-tight text-emerald-300">{closingRoute ? 'Conferindo fechamento…' : isReview ? 'Conferência pendente' : 'A finalizar'}</span>
             ) : totalDeliveries > 0 ? <span className="text-[10px] font-medium text-zinc-500">Pedidos</span> : null
           ) : (
             <div className="flex min-w-0 items-center gap-1.5">
@@ -1076,13 +1082,6 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
       </section>}
       {returnedCount>0 && <div role="status" className="mx-3 mb-2 rounded-xl border border-amber-500/25 bg-amber-500/[.06] px-3 py-2 text-xs text-amber-200">{returnedCount} retorno(s) à loja nesta rota · <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/entregas/retornos',true))} className="font-black underline">Ver pendências</button></div>}
       {closingRoute && <div role="status" aria-live="polite" className="mx-3 mb-2 rounded-xl border border-sky-500/25 bg-sky-500/10 px-3 py-2 text-[11px] font-semibold text-sky-200">Última entrega salva. Conferindo e fechando a rota no servidor…</div>}
-      {isOpen && totalDeliveries > 1 && totalStops !== totalDeliveries && (
-        <div className="mx-3 mb-2 flex flex-wrap items-center gap-1.5" aria-label="Resumo operacional da rota">
-          <span className="rounded-lg border border-zinc-800 bg-zinc-950/50 px-2 py-1 text-[10px] font-bold text-zinc-300">{totalDeliveries} pedido{totalDeliveries === 1 ? '' : 's'} · {totalStops} parada{totalStops === 1 ? '' : 's'}</span>
-          <span className="rounded-lg border border-zinc-800 bg-zinc-950/50 px-2 py-1 text-[10px] font-bold text-zinc-300">{pendingStopsCount} parada{pendingStopsCount === 1 ? '' : 's'} pendente{pendingStopsCount === 1 ? '' : 's'}</span>
-        </div>
-      )}
-
       {isOpen && !isCompleted && !isVirtualRoute && (totalDeliveries > 0 || returnedCount > 0) && pendingDeliveriesCount === 0 && (
         <div className="mx-3 mb-2 flex min-w-0 items-start gap-2 rounded-xl border border-sky-500/20 bg-sky-500/[.055] px-3 py-2.5 text-[11px] leading-relaxed text-sky-200" role="status" aria-live="polite">
           <span className="mt-0.5 h-2 w-2 shrink-0 rounded-full bg-sky-400" aria-hidden="true" />
@@ -1091,6 +1090,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
       )}
       {isOpen && totalStops>0 && <section aria-label="Resumo operacional da rota" className="mx-3 mb-2 space-y-2 rounded-xl border border-zinc-800 bg-zinc-950/30 p-2.5">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"><strong className="text-xs font-black tabular-nums text-zinc-100">{totalStops-pendingStopsCount} de {totalStops} paradas concluídas</strong>{!isVirtualRoute&&<span className="text-[11px] font-semibold text-sky-300">{routeOrganizationLabel(pendingDeliveries.length?pendingDeliveries:deliveries,route.id)}</span>}</div>
+        {totalDeliveries!==totalStops&&<p className="text-[11px] tabular-nums text-zinc-400">{totalDeliveries} pedidos · {pendingDeliveriesCount} pendentes</p>}
         <div className="flex items-center gap-2"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-800"><div className="h-full rounded-full bg-emerald-400" style={{width:`${progressPercent}%`}}/></div><span className="text-[10px] font-bold tabular-nums text-zinc-400">{Math.round(progressPercent)}%</span></div>
         <OperationalFilterBar<StopFilter> label="Filtrar paradas da rota" value={stopFilter} onChange={changeStopFilter} options={[{value:'all',label:'Todas',count:totalStops},{value:'pending',label:'Pendentes',count:pendingStopsCount},{value:'completed',label:'Concluídas',count:totalStops-pendingStopsCount}]}/>
       </section>}
@@ -1182,7 +1182,6 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
             {showRouteTools&&<div id={`route-toolbar-${route.id}`} className="space-y-2 border-t border-zinc-800 p-2">
       {showRouteTools && !isCompleted && !isVirtualRoute && totalStops>0 && (
         <section id={`route-planning-${route.id}`} aria-label="Planejamento e sequência" className="space-y-2 rounded-2xl border border-zinc-800 bg-zinc-950/40 p-2.5">
-            <p className="text-xs font-semibold text-sky-300">{routeOrganizationLabel(pendingDeliveries,route.id)}</p>
 
           {isOpen && !isCompleted && !isVirtualRoute && routePreviewStops.length > 0 && (
         <div className="pb-1" aria-label="Prévia da sequência da rota">
