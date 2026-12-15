@@ -74,6 +74,17 @@ assert(fin01Env.includes("github.ref == 'refs/heads/main'")&&fin01Env.includes("
 assert(androidWorkflow.includes('test "$NEXT_PUBLIC_DFL_FINANCIAL_EPOCH1" = true ||'));
 assert(androidWorkflow.includes('test -n "$NEXT_PUBLIC_DFL_SERVER_ORIGIN" || { echo "FIN01 candidata exige origem homologada."'));
 console.log("FIN01 Android build wiring: explicit opt-in, default OFF, epoch1 and candidate origin gates PASS.");
+// Execute the actual workflow guard; no production requests, credentials or mutations.
+const originGuard=androidWorkflow.split('\n').find(line=>line.includes('node -e')&&line.includes('Origem de homologacao invalida'));
+assert(originGuard);
+const originCode=originGuard.match(/node -e '([^']+)'/)[1];
+const evaluateOrigin=new Function('process','URL',originCode);
+const canaryEnv={"GITHUB_EVENT_NAME":"workflow_dispatch","GITHUB_REF":"refs/heads/lab/one-experience-360-20261215","NEXT_PUBLIC_DFL_FINANCIAL_EPOCH1":"true","NEXT_PUBLIC_DFL_SITE_CASH_PIX_V1_ENABLED":"true","NEXT_PUBLIC_DFL_SERVER_ORIGIN":"https://dfl-entregas.vercel.app"};
+for(const [patch,expected] of [[{},true],[{"GITHUB_EVENT_NAME":"push"},false],[{"GITHUB_REF":"refs/heads/main"},false],[{"GITHUB_REF":"refs/heads/master"},false],[{"GITHUB_REF":"refs/tags/test"},false],[{"GITHUB_REF":""},false],[{"NEXT_PUBLIC_DFL_FINANCIAL_EPOCH1":"false"},false],[{"NEXT_PUBLIC_DFL_SITE_CASH_PIX_V1_ENABLED":"false"},false],[{"NEXT_PUBLIC_DFL_SERVER_ORIGIN":"http://dfl-entregas.vercel.app"},false],[{"NEXT_PUBLIC_DFL_SERVER_ORIGIN":"https://dfl-entregas.vercel.app/api"},false],[{"NEXT_PUBLIC_DFL_SERVER_ORIGIN":"https://dfl-entregas.vercel.app.evil.test"},false],[{"NEXT_PUBLIC_DFL_SERVER_ORIGIN":"https://u:p@dfl-entregas.vercel.app"},false],[{"NEXT_PUBLIC_DFL_SERVER_ORIGIN":"https://dfl-entregas.vercel.app:444"},false],[{"NEXT_PUBLIC_DFL_SERVER_ORIGIN":"https://dfl-entregas.vercel.app?x=1"},false],[{"NEXT_PUBLIC_DFL_SERVER_ORIGIN":"https://dfl-entregas.vercel.app#x"},false],[{"NEXT_PUBLIC_DFL_SERVER_ORIGIN":"https://dfl-entregas-preview-123.vercel.app"},true]]){
+ const invoke=()=>evaluateOrigin({env:{...canaryEnv,...patch}},URL);
+ if(expected)assert.doesNotThrow(invoke);else assert.throws(invoke, /Origem de homologacao invalida/);
+}
+console.log('FIN01 explicit official-origin canary: 16 allow/deny cases PASS; non-main releases remain blocked.');
 
 // Execute the real client with isolated transport fixtures. Hosting cookies are
 // same-origin only; the Firebase bearer, one-use code and admission remain required.
