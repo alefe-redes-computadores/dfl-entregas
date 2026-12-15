@@ -75,6 +75,8 @@ export function AuthGuard({children}:{children:React.ReactNode}){
  const delivery=(id:string,origin:string,mode:string,name:string,completed=false)=>({id,origin,fulfillment_mode:mode,customer_name:name,customer_id:'fixture-customer',route_id:mode==='delivery'?'fixture-route':'',value:50,customer_charge:50,completed,payment_method:'pix',is_paid:completed,address_string:'Rua Laboratório, 1',maps_link:'',created_at:now,operational_date:day,completed_at:completed?now:undefined,order_id:id,order_index:0});
  const product=(id:string,name:string,quantity:number)=>({id,name,category:'Bebidas',unit:'un' as const,current_quantity:quantity,minimum_quantity:3,active:true,created_at:now,updated_at:now});
  useAppStore.setState({authLoaded:true,hasHydrated:true,isSyncing:false,syncError:false,initData:async()=>{},user:{uid:DFL_SUPERADMIN_UID,displayName:'Operador Laboratório'} as any,stockProducts:[product('fixture-zero','Refrigerante Fixture Zero',0),product('fixture-ok','Refrigerante Fixture Normal',12)],stockMovements:[],stockSupplies:[],teamMembers:[{id:'fixture-buyer',name:'Comprador Laboratório',role:'compras',active:true,created_at:now,updated_at:now}],stockSuppliers:[{id:'fixture-bakery',name:'Padaria Laboratório',type:'padaria',active:true,created_at:now,updated_at:now}],selectedDate:new Date(now),routes:[{id:'fixture-route',name:'Rota Laboratório',status:'aberta',motoboy_name:'Entregador Laboratório',motoboy_id:'fixture-driver',assembly_member_id:'fixture-buyer',assembly_member_name:'Comprador Laboratório',change_money:0,created_at:now,operational_date:day},...Array.from({length:3},(_,i)=>({id:'fixture-closed-'+i,name:'Histórico Laboratório '+i,status:'fechada',motoboy_name:'Entregador Laboratório',motoboy_id:'fixture-driver',change_money:0,created_at:now,operational_date:day,end_time:new Date(Date.parse(now)-(i+1)*60000).toISOString()}))],deliveries:[delivery('fixture-ifood','ifood','external_delivery','p0d130050829'),{...delivery('fixture-99','food99','external_delivery','Pedido Noventa'),order_id:'123456'},delivery('fixture-keeta','keeta','external_delivery','Pedido Keeta'),{...delivery('fixture-pickup','loja','pickup','Cliente Laboratório',true),preparation_started_at:new Date(Date.parse(now)-120000).toISOString(),pickup_ready_at:new Date(Date.parse(now)-60000).toISOString(),observation:'Observação sintética do pedido'},delivery('fixture-stop','loja','delivery','Cliente Laboratório')] as any,customers:[{id:'fixture-customer',name:'Cliente Laboratório',phone:'34999990000',origin:'loja',avatar:'package-violet'} as any],motoboys:[{id:'fixture-driver',name:'Entregador Laboratório',active:true,avatar:'users-amber'}]});
+ window.addEventListener('dfl:lab-completed-mixed',()=>useAppStore.setState(state=>({deliveries:[...state.deliveries,{...delivery('fixture-completed-wpp','loja','pickup','Retirada WPP sintética',true),manual_commercial_channel:'whatsapp',customer_id:'fixture-mixed-wpp',payment_method:'cartao',is_paid:false},{...delivery('fixture-completed-99','food99','external_delivery','Plataforma 99 sintética',true),customer_id:'fixture-mixed-99',payment_method:null,payment_state:'platform_managed',is_paid:false}] as any})),{once:true});
+ window.addEventListener('dfl:lab-completed-restore',()=>useAppStore.setState(state=>({deliveries:state.deliveries.filter(d=>!d.id.startsWith('fixture-completed-'))})),{once:true});
  if(window.sessionStorage.getItem('r85:site-edit-identity')==='1'){
    useAppStore.setState(state=>({deliveries:state.deliveries.map(d=>d.id==='fixture-stop'?{...d,source_system:'dfl_site',external_order_id:'site-fixture-20261211'}:d)}));
  }
@@ -206,12 +208,26 @@ try{
   await completed.getByRole('button',{name:/Retiradas e pedidos concluídos/}).click();
   await completed.locator('[data-origin-id="store"]').getByText('LOJA',{exact:true}).waitFor();
   await completed.getByText(/Pix · Pago/).waitFor();
-  const completedFilters=completed.getByRole('group',{name:'Filtrar pedidos concluídos'});
-  await completedFilters.getByRole('button',{name:/Retiradas/}).click();
-  await completed.getByText(/Pix · Pago/).waitFor();
-  await completedFilters.getByRole('button',{name:/Outros/}).click();
+  const completedFilters=completed.getByRole('group',{name:'Filtrar concluídos por origem'});
+  assert.equal(await completedFilters.count(),0,'single-channel section does not repeat its own context');
+  await page.evaluate(()=>window.dispatchEvent(new Event('dfl:lab-completed-mixed')));
+  await completedFilters.waitFor();
+  assert.equal(await completedFilters.getByRole('button',{name:/iFood|Keeta|Retiradas|Outros/}).count(),0,'no absent or redundant categories');
+  await completedFilters.getByRole('button',{name:/WhatsApp/}).click();
+  await completed.getByText('Retirada WPP sintética',{exact:true}).waitFor();
+  assert.equal(await completed.getByText('Plataforma 99 sintética',{exact:true}).count(),0);
+  const reviewFilter=completed.getByRole('button',{name:'Filtrar recebimentos a conferir'});
+  await reviewFilter.click();
+  await completed.getByText('Retirada WPP sintética',{exact:true}).waitFor();
+  await completedFilters.getByRole('button',{name:/99Food/}).click();
   await completed.getByText('Nenhum pedido neste filtro.').waitFor();
+  await completed.getByRole('button',{name:'Ver todos desta origem'}).click();
+  await completed.getByText('Recebimento pela plataforma',{exact:true}).waitFor();
+  assert(await reviewFilter.isDisabled(),'platform payment is not local review');
   await completedFilters.getByRole('button',{name:/Todos/}).click();
+  await page.screenshot({path:path.join(artifacts,'one-experience-completed-origin-'+width+'.png')});
+  await page.evaluate(()=>window.dispatchEvent(new Event('dfl:lab-completed-restore')));
+  await completedFilters.waitFor({state:'hidden'});
   await completed.getByText(/Pix · Pago/).waitFor();
   await page.screenshot({path:path.join(artifacts,'home-'+width+'.png'),fullPage:true});
   const completedOrder=completed.getByRole('button',{name:/Cliente Laboratório/});

@@ -58,7 +58,7 @@ ok(card.includes('if (Math.abs(dx) < 88 || Math.abs(dx) <= Math.abs(dy) * 1.5) r
 ok(card.includes("if (dx < 0 && swipeCanCompleteOrUndo) void handleTriggerAction('complete')")&&card.includes("if (dx > 0) void handleTriggerAction('expand')"),'baixa, desfazer e expansão preservam suas direções');
 ok(card.includes('touchAction: \'pan-y\''),'rolagem vertical do Android preservada');
 ok(card.includes('onTouchCancel={handleTouchCancel}'),'cancelamento de gestos continua seguro');
-ok(home.includes('visibleCompletedOrders=completedGroups[completedFilter]')&&home.includes('all:completedStoreOrders'),'filtro visual preserva universo concluído');
+ok(home.includes('visibleCompletedOrders=completedProjection.visible')&&home.includes('completedOrderProjection(completedStoreOrders,completedOrigin,completedReview'),'filtro visual preserva universo concluído');
 ok(!lazy.includes('firebase')&&!home.includes('collection(db,')&&!card.includes('collection(db,'),'sem consultas Firestore adicionais');
 const scripts=[...pre.matchAll(/^\s*'(scripts\/[^']+\.cjs)'/gm)].map(m=>m[1]);
 ok(pre.includes("'scripts/test-v112-r90-home-card-performance.cjs'"),'contrato R90 registrado no pré-APK');
