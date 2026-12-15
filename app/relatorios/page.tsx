@@ -12,6 +12,7 @@ import {
   ChevronLeft,
   Clock3,
   CreditCard,
+  CheckCircle2,
   MapPin,
   PackageOpen,
   Route as RouteIcon,
@@ -193,6 +194,13 @@ export default function RelatoriosPage() {
             subtitle="Primeiro pedido real no período"
             icon={<UserRound size={20} />}
             accentColor="blue"
+          />
+          <SummaryCard
+            title="Pedidos concluídos"
+            value={model.statuses.find(item=>item.key==='Concluído')?.count??0}
+            subtitle="Conclusão operacional, independente de pagamento"
+            icon={<CheckCircle2 size={20}/>}
+            accentColor="emerald"
           />
         </section>
 

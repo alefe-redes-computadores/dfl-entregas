@@ -24,6 +24,9 @@ for(const file of files){
 }
 const customer=read('app/clientes/page.tsx'),route=read('components/home/RouteAccordion.tsx'),home=read('app/page.tsx'),review=read('components/customers/CustomerReviewPanel.tsx'),order=read('app/entregas/details/page.tsx'),comm=read('components/messaging/OrderCommunicationPanel.tsx');
 assert(customer.indexOf('Quem mais pede')<customer.indexOf('renderedCustomers.map'),'ranking before directory');
+assert(customer.includes('ranked.slice(0,rankLimit)')&&customer.includes("reportOrderStatus(order)!=='Cancelado'")&&customer.includes('timestampInDateKeyWindow(deliveryOperationalTimestamp(order),start,rankEnd)'),'ranking full universe, no cancelled orders, trusted entry date only');
+assert(read('app/relatorios/page.tsx').includes("model.statuses.find(item=>item.key==='Concluído')?.count??0"),'fourth metric uses the same real status bucket as drilldown');
+assert(read('app/mais/diagnostico/page.tsx').includes('Informações técnicas do aparelho')&&read('app/mais/diagnostico/page.tsx').includes('localHealth.latestSuccessAt'),'technical disclosure without fake green');
 assert(route.includes('visibleStopGroups.map')&&route.includes('pendingStopGroups.length')&&route.includes('group.pending.length===0'),'physical-stop filter uses canonical group; full totals retained');
 assert(home.includes('visibleCompletedOrders.slice')&&home.includes('completedStoreOrders.length')&&home.includes("getFulfillmentMode(o)!=='external_delivery'&&deriveDeliveryPaymentState(o)!=='paid'"),'presentation filter never converts platform payments');
 assert(review.includes('recordCustomerReview({customerId:customer.id,state,category,reason,relatedDeliveryId:deliveryId||undefined})')&&review.includes('lock.current')&&review.includes('<FilterSheet')&&!review.includes('<details'),'review transaction and lock preserved; shared dialog');

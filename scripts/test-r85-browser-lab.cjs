@@ -1409,6 +1409,15 @@ try{
     await clients.waitFor();
     const rankSection=customerPage.getByRole('region',{name:'Inteligência de clientes'});
     await rankSection.waitFor();
+    await rankSection.getByRole('button',{name:'Período do ranking',exact:true}).click();
+    const rankPeriod=customerPage.getByRole('dialog',{name:'Período do ranking'});
+    await rankPeriod.getByRole('button',{name:'Últimos 7 dias',exact:true}).click();
+    await rankPeriod.waitFor({state:'hidden'});
+    await rankSection.getByRole('button',{name:'Ver ranking completo',exact:true}).click();
+    const rankDialog=customerPage.getByRole('dialog',{name:'Ranking de clientes'});
+    await rankDialog.getByText(/Últimos 7 dias ·/).waitFor();
+    await rankDialog.getByRole('button',{name:'Fechar ranking'}).click();
+    await rankDialog.waitFor({state:'hidden'});
     assert(await customerPage.evaluate(()=>{const a=document.querySelector('[aria-label="Inteligência de clientes"]'),b=document.querySelector('[data-customer-id]');return !!a&&!!b&&!!(a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING);}), 'intelligence precedes directory');
     const search=customerPage.getByPlaceholder('Nome, qualquer telefone, rua, número ou bairro');
     await search.fill('Cliente Laboratório');

@@ -18,3 +18,6 @@ PRE-APK + TS + isolated Chromium at 320/360/390/430, Android safe-area/keyboard 
 - Período dos relatórios usa FilterSheet, com seleção acessível e sem mudança de semântica.
 - Saúde apresenta A consultar e Verificar serviços; evidências técnicas continuam em detalhes sob demanda.
 - Testes de contrato acompanham a nova projeção visual sem relaxar acesso ao universo, paginação, desmontagem ou contagem. Laboratório browser verifica filtros, posição da inteligência e gaveta de ocorrência sem registrar dados.
+
+### Confronto direto com REV A — 15/12
+Recuperado o HTML original de referência. Lacunas materiais identificadas e tratadas: período real e ranking completo com paginação, quarto indicador calculado pelo bucket de situação do relatório, estado local e acesso contextual a Saúde antes dos detalhes técnicos, eliminação de CTA redundante de saúde em comunicação. Ranking usa vínculos do índice existente, exclui cancelados apenas na projeção de ranking e utiliza data original de entrada para janelas delimitadas; não altera score, diretório ou dados. A consulta de saúde continua sendo fonte independente. Capturas e homologação física continuam obrigatórias; não confundir comparação de contratos com paridade pixel a pixel.
