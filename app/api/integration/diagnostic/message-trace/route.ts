@@ -6,7 +6,6 @@ import { traceSummary, type TraceEvent } from '@/lib/integration/messageTrace';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const OWNER_EMAIL = 'alefejohsefe@gmail.com';
 const MAX_EVENTS = 50;
 const NATIVE_ORIGINS = new Set(['https://localhost', 'http://localhost', 'capacitor://localhost']);
 
@@ -43,12 +42,8 @@ function safeError(value: unknown): string | null {
 async function authorize(req: NextRequest) {
   const header = req.headers.get('authorization') || '';
   if (!header.startsWith('Bearer ')) throw new Error('UNAUTHORIZED');
-  const decoded = await adminAuth.verifyIdToken(header.slice(7));
+  const decoded = await adminAuth.verifyIdToken(header.slice(7), true);
   if (!isSuperadminUid(decoded.uid)) throw new Error('UNAUTHORIZED');
-  const email = String(decoded.email || '').trim().toLowerCase();
-  const configured = (process.env.DFL_ADMIN_EMAILS || OWNER_EMAIL)
-    .split(',').map(item => item.trim().toLowerCase()).filter(Boolean);
-  if (!email || !configured.includes(email)) throw new Error('UNAUTHORIZED');
 }
 
 function safeId(raw: string) {

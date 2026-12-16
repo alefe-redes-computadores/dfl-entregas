@@ -65,7 +65,13 @@ export default function OperationalDiagnosticsPage() {
   const [pendingPreview, setPendingPreview] = useState<
     Array<{ id: number; title: string; at?: string }>
   >([]);
-  const [recovery, setRecovery] = useState<{ stats: Record<string, number>; issues: RecoveryIssue[] } | null>(null);
+  const deliveries=useAppStore(s=>s.deliveries);
+  const routes=useAppStore(s=>s.routes);
+  const deliveryIds=useMemo(()=>new Set(deliveries.map(d=>d.id)),[deliveries]);
+  const routeIds=useMemo(()=>new Set(routes.map(r=>r.id)),[routes]);
+  const [recoveryEvidence, setRecovery] = useState<{owner:string;observedAt:string;stats:Record<string,number>;issues:RecoveryIssue[]} | null>(null);
+  const recovery=recoveryEvidence?.owner===ownerUid?recoveryEvidence:null;
+  const [recoveryError,setRecoveryError]=useState(false);
   const [recoveryBusy, setRecoveryBusy] = useState('');
   const isAdmin = isSuperadminUid(user?.uid);
   const serviceHealth=useLiveHealth();
@@ -91,7 +97,7 @@ export default function OperationalDiagnosticsPage() {
   const writeHealth = useMemo(() => writeJournalSummary(writeReceipts), [writeReceipts]);
 
   // Dados do relay são da sessão que os consultou; trocar o Google limpa a prévia.
-  useEffect(() => { setRecovery(null); }, [user?.uid]);
+  useEffect(() => { setRecovery(null);setRecoveryError(false); }, [user?.uid]);
 
   useEffect(() => {
     if (user && !isAdmin) router.replace('/mais');
@@ -153,8 +159,9 @@ export default function OperationalDiagnosticsPage() {
 
   const loadRecovery = async (fromRetry = false) => {
     const currentUser = auth.currentUser;
-    if (!currentUser) return;
+    if (!currentUser||currentUser.uid!==ownerUid||!isSuperadminUid(currentUser.uid)) return;
     if (recoveryClickLockRef.current && !fromRetry) return;
+    setRecoveryError(false);
     if (!fromRetry) {
       recoveryClickLockRef.current = true;
       setRecoveryBusy('loading');
@@ -168,9 +175,12 @@ export default function OperationalDiagnosticsPage() {
       if (!response.ok || payload.ok !== true) throw new Error(payload.error || 'Falha no diagnostico remoto.');
       // Another Google account may have signed in before the request finished.
       if (auth.currentUser?.uid !== currentUser.uid) return;
-      setRecovery({ stats: payload.stats || {}, issues: Array.isArray(payload.issues) ? payload.issues : [] });
+      if(auth.currentUser!==currentUser||useAppStore.getState().user?.uid!==currentUser.uid)return;
+      setRecovery({owner:currentUser.uid,observedAt:new Date().toISOString(),stats:payload.stats||{},issues:Array.isArray(payload.issues)?payload.issues:[]});
     } catch (error) {
       if (auth.currentUser?.uid !== currentUser.uid) return;
+      if(auth.currentUser!==currentUser||useAppStore.getState().user?.uid!==currentUser.uid)return;
+      setRecoveryError(true);
       toast.error('Não foi possível consultar a recuperação.',{description:operationalErrorExplanation(error)});
     } finally {
       if (!fromRetry) {
@@ -182,7 +192,7 @@ export default function OperationalDiagnosticsPage() {
 
   const retryEvent = async (eventId: string) => {
     const currentUser = auth.currentUser;
-    if (!currentUser || recoveryBusy || recoveryClickLockRef.current) return;
+    if (!currentUser||currentUser.uid!==ownerUid||!isSuperadminUid(currentUser.uid)||recoveryBusy||recoveryClickLockRef.current||recoveryError)return;
     recoveryClickLockRef.current = true;
     setRecoveryBusy(eventId);
     toast.loading('Reprocessando somente este evento...', { id: 'recovery-event' });
@@ -386,11 +396,25 @@ export default function OperationalDiagnosticsPage() {
           <div><div className="flex items-center gap-2"><Send size={17} className="text-violet-400"/><b className="text-sm text-zinc-100">Recuperação de eventos do Site</b></div><p className="mt-1 text-[10px] leading-relaxed text-zinc-500">Confirma apenas o relay Entregas → Site. Não prova envio de WhatsApp. Consulta somente ao abrir; sem polling.</p></div>
           <button type="button" disabled={Boolean(recoveryBusy)} onClick={() => void loadRecovery()} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-zinc-800 bg-zinc-950 text-zinc-400 disabled:opacity-50" aria-label="Consultar fila"><RefreshCw size={15} className={recoveryBusy === 'loading' ? 'animate-spin' : ''}/></button>
         </div>
+        {recoveryError&&<p role="status" className="mt-3 rounded-xl border border-amber-500/25 p-3 text-xs text-amber-200">A consulta mais recente não foi confirmada. Resultados anteriores, se disponíveis, são históricos.</p>}
         {recovery && <>
+          <p className="mt-3 text-[11px] text-zinc-400">Fonte: consulta autenticada da fila reversa. Recebida neste aparelho em {dateTime(recovery.observedAt)}; observação pontual, não monitoramento em tempo real.</p>
           <div className="mt-3 grid grid-cols-4 gap-1.5">{(['pending','processing','failed','dead_letter'] as const).map((status)=><div key={status} className="rounded-xl border border-zinc-800 bg-zinc-950/50 p-2 text-center"><b className="block text-sm text-zinc-100">{Number.isSafeInteger(recovery.stats[status])&&recovery.stats[status]>=0?recovery.stats[status]:'—'}</b><span className="text-[7px] uppercase text-zinc-600">{status === 'dead_letter' ? 'Bloqueados' : status==='pending'?'Pendentes':status==='processing'?'Em andamento':'Com falha'}</span></div>)}</div>
           {Number.isSafeInteger(recovery.stats.reconciled)&&recovery.stats.reconciled>0&&<p className="mt-3 rounded-xl bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300">{recovery.stats.reconciled} eventos históricos reconciliados por projeção comprovada. Não representam envios originais.</p>}
           {Number.isSafeInteger(recovery.stats.superseded)&&recovery.stats.superseded>0&&<p className="mt-3 rounded-xl bg-zinc-800/50 px-3 py-2 text-xs text-zinc-300">{recovery.stats.superseded} eventos logísticos históricos superados por estado terminal. Não confirmam envio original nem mensagem.</p>}
-          <div className="mt-3 space-y-2">{recovery.issues.map((issue)=><article key={issue.eventId} className="rounded-xl border border-zinc-800 bg-black/20 p-3"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><b className="block truncate text-[10px] text-zinc-200">{issue.eventType}</b><span className="block truncate text-[8px] text-zinc-600">{issue.entityId} · tentativa {issue.attempts}</span></div><span className={`rounded-md px-1.5 py-1 text-[7px] font-black uppercase ${issue.status === 'failed' || issue.status === 'dead_letter' ? 'bg-red-500/10 text-red-400' : 'bg-amber-500/10 text-amber-400'}`}>{issue.status}</span></div>{issue.lastError&&<p className="mt-2 text-[10px] text-red-300/80">Falha registrada. Confira o pedido antes de repetir.</p>}<button type="button" disabled={Boolean(recoveryBusy)} onClick={()=>void retryEvent(issue.eventId)} className="mt-2 flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-violet-500/20 bg-violet-500/[.07] text-[9px] font-black text-violet-300 disabled:opacity-50"><RotateCcw size={13} className={recoveryBusy === issue.eventId ? 'animate-spin' : ''}/>{recoveryBusy === issue.eventId ? 'Reprocessando...' : 'Reprocessar este evento'}</button></article>)}</div>
+          <div className="mt-3 space-y-2">{recovery.issues.map((issue)=>{
+            const orderHref=issue.eventType.startsWith('delivery.')&&deliveryIds.has(issue.entityId)?'/entregas/details?id='+encodeURIComponent(issue.entityId):null;
+            const routeHref=issue.routeId&&routeIds.has(issue.routeId)?'/rotas/details?id='+encodeURIComponent(issue.routeId):null;
+            const statusLabels:Record<string,string>={pending:'Pendente',processing:'Em processamento',failed:'Falha',dead_letter:'Bloqueado'};
+            const eventLabels:Record<string,string>={'delivery.completed':'Conclusão do pedido','delivery.out_for_delivery':'Saída para entrega','delivery.next_stop':'Próxima parada','delivery.assigned':'Vínculo de rota'};
+            return <article key={issue.eventId} className="rounded-xl border border-zinc-800 bg-black/20 p-3"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><b className="block text-xs text-zinc-100">{eventLabels[issue.eventType]||'Evento de integração'}</b><span className="mt-1 block text-[11px] text-zinc-400">Tentativas: {Number.isSafeInteger(issue.attempts)&&issue.attempts>=0?issue.attempts:'Não informado'}</span></div><span className={'shrink-0 rounded-md px-2 py-1 text-[10px] font-bold '+(issue.status==='failed'||issue.status==='dead_letter'?'bg-rose-500/10 text-rose-300':'bg-amber-500/10 text-amber-300')}>{statusLabels[issue.status]||'Estado não verificado'}</span></div>
+            <p className="mt-2 text-[11px] text-zinc-400">Atualização do evento: {dateTime(issue.updatedAt||issue.occurredAt)}</p>
+            {issue.lastError&&<p className="mt-2 text-xs text-amber-200">Falha registrada. Confira a entidade antes de reprocessar.</p>}
+            {orderHref&&<button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(orderHref,true))} className="mt-2 flex min-h-11 w-full items-center justify-between rounded-xl border border-zinc-800 px-3 text-left text-xs font-bold text-sky-200">Conferir pedido <ChevronRight size={15}/></button>}
+            {routeHref&&<button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(routeHref,true))} className="mt-2 flex min-h-11 w-full items-center justify-between rounded-xl border border-zinc-800 px-3 text-left text-xs font-bold text-sky-200">Conferir rota <ChevronRight size={15}/></button>}
+            {!orderHref&&!routeHref&&<p className="mt-2 text-[11px] text-zinc-400">Entidade não localizada nos dados carregados. Nenhum vínculo foi inferido.</p>}
+            <button type="button" disabled={Boolean(recoveryBusy)||recoveryError} onClick={()=>void retryEvent(issue.eventId)} className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-violet-500/20 bg-violet-500/[.07] text-xs font-bold text-violet-300 disabled:opacity-50"><RotateCcw size={15} className={recoveryBusy===issue.eventId?'animate-spin':''}/>{recoveryBusy===issue.eventId?'Reprocessando…':'Reprocessar este evento'}</button></article>;
+          })}</div>
           {!recovery.issues.length&&<p className="mt-3 rounded-xl border border-dashed border-zinc-800 p-4 text-center text-[10px] text-zinc-300">Nenhuma pendência retornada nesta amostra do relay. WhatsApp não verificado.</p>}
         </>}
       </section>
