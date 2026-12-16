@@ -115,3 +115,18 @@ assert.throws(()=>h.assertAssociationStartState(route,{...route,started_at:'2026
  ok(departureUi.includes("route.status==='aberta'&&!route.started_at&&!route.departure_time"),'already departed route cannot submit a stale checklist');
  console.log('IV-R3: contextual route recovery PASS');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+// VI: preserve signature and membership protection.
+const guards={exports:{}};
+new Function('require','module','exports',ts.transpileModule(read('lib/operation/remoteOperationGuards.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(id=>{
+ if(id==='@/lib/integration/site-order')return {isCancelledSiteDelivery:d=>d.site_order_status==='Cancelado'};
+ throw Error('unexpected import '+id);
+},guards,guards.exports);
+const revisionOnly=guards.exports.isRevisionOnlyAdvance;
+const revised={...route,updated_at:'2026-11-05T11:06:00Z'};
+eq(revisionOnly(route,revised),true,'revision-only advance');
+eq(revisionOnly(route,{...revised,motoboy_id:'m2'}),false,'courier changed');
+eq(revisionOnly(route,{...revised,started_at:'2026-11-05T11:05:00Z'}),false,'already departed');
+eq(revisionOnly(route,{...revised,...h.routeMembershipPatch(route,revised.updated_at)}),false,'membership changed');
+eq(h.routeDepartureSignature(revised,members),sig,'route revision alone does not invalidate checklist');
+ok(store.includes('if(!isRevisionOnlyAdvance(current,remote))throw new RouteDepartureConflict()'),'strict dispatch exception');

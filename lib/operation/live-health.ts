@@ -3,11 +3,11 @@ export const HEALTH_TTL_MS=120_000;
 export const HEALTH_RETRY_MS=30_000;
 export const HEALTH_DIMENSIONS=[
  ['server','Servidor'],['orders','Receber pedidos'],['whatsapp','WhatsApp'],['session','Sessão WhatsApp'],
- ['workers','Workers'],['integration','Site ↔ Entregas'],['data','Dados'],['backup','Backup'],
+ ['workers','Workers'],['integration','Fila Entregas → Site'],['site_sync','Sincronização · Site'],['data','Dados'],['backup','Backup'],
 ] as const;
 export type HealthId=typeof HEALTH_DIMENSIONS[number][0];
 export type EvidenceState='operational'|'attention'|'unavailable'|'recovering'|'disabled'|'observed'|'checking'|'unknown';
-export type HealthEvidence={id:HealthId;state:EvidenceState;observedAt:number;validUntil:number;detail:string};
+export type HealthEvidence={id:HealthId;state:EvidenceState;observedAt:number;validUntil:number;detail:string;source?:string};
 export type QueueObservation={observedAt:number;pending:number;processing:number;failed:number;dead_letter:number};
 export type HealthSnapshot={queue:QueueObservation|null;attemptAt:number|null;error:boolean;busy:boolean;offline:boolean;now:number;shared:SiteReceipt|null;sharedStatus:'unqueried'|'legacy'|'ok'|'not_configured'|'unavailable'};
 export const EMPTY_HEALTH:HealthSnapshot={queue:null,attemptAt:null,error:false,busy:false,offline:false,now:0,shared:null,sharedStatus:'unqueried'};
@@ -34,17 +34,17 @@ export function queueEvidence(q:QueueObservation|null):HealthEvidence[]{
  if(!q)return [];
  const failures=q.failed+q.dead_letter,pending=q.pending+q.processing;
  return [{id:'integration',state:failures>0?'attention':'observed',observedAt:q.observedAt,validUntil:q.observedAt+HEALTH_TTL_MS,
- detail:failures>0?failures+(failures===1?' registro com falha ou em quarentena':' registros com falha ou em quarentena')+' na fila Entregas → Site.':pending>0?pending+(pending===1?' evento pendente ou em processamento.':' eventos pendentes ou em processamento.'):'Fila reversa consultada sem pendências nos estados contados. Não confirma sincronização bidirecional.'}];
+ source:'Fila reversa · Entregas',detail:failures>0?failures+(failures===1?' registro com falha ou em quarentena':' registros com falha ou em quarentena')+' na fila Entregas → Site.':pending>0?pending+(pending===1?' evento pendente ou em processamento.':' eventos pendentes ou em processamento.'):'Fila reversa consultada sem pendências nos estados contados. Não confirma sincronização bidirecional.'}];
 }
-export type HealthRow={id:HealthId;label:string;state:EvidenceState|'unknown'|'stale';detail:string;observedAt:number|null};
+export type HealthRow={id:HealthId;label:string;state:EvidenceState|'unknown'|'stale';detail:string;observedAt:number|null;validUntil?:number|null;source?:string};
 export function projectHealth(evidence:readonly HealthEvidence[],now:number,offline=false,sourceUnavailable=false):HealthRow[]{
  return HEALTH_DIMENSIONS.map(([id,label])=>{
   const matches=evidence.filter(e=>e.id===id&&Number.isFinite(e.observedAt)&&Number.isFinite(e.validUntil)&&e.observedAt<=now+5000&&e.validUntil>e.observedAt);
   const newest=matches.sort((a,b)=>b.observedAt-a.observedAt)[0];
   const conflict=newest&&matches.some(e=>e.observedAt===newest.observedAt&&e.state!==newest.state);
   if(!newest||conflict||offline||sourceUnavailable)return {id,label,state:'unknown',detail:offline?'Aparelho sem conexão.':sourceUnavailable?'Consulta indisponível; não comprova queda remota.':'Sem evidência autorizada atual.',observedAt:newest?.observedAt??null};
-  if(now>=newest.validUntil)return {id,label,state:'stale',detail:'Evidência anterior fora da validade. '+newest.detail,observedAt:newest.observedAt};
-  return {id,label,state:newest.state,detail:newest.detail,observedAt:newest.observedAt};
+  if(now>=newest.validUntil)return {id,label,state:'stale',detail:'Evidência anterior fora da validade. '+newest.detail,observedAt:newest.observedAt,validUntil:newest.validUntil,source:newest.source};
+  return {id,label,state:newest.state,detail:newest.detail,observedAt:newest.observedAt,validUntil:newest.validUntil,source:newest.source};
  });
 }
 export function healthSummary(rows:readonly HealthRow[],offline=false,error=false){
@@ -148,15 +148,15 @@ export function parseSiteReceipt(raw:unknown,now:number):SiteReceipt|null{
  return {ok:true,contract:'dfl.live-health.read',version:1,source:'dfl-site-materialized',checkedAt:raw.checkedAt,snapshot:{contract:'dfl.live-health',version:1,services},history:history.sort((a,b)=>b.at-a.at)};
 }
 export const SITE_SCOPE_LABELS:Record<SiteScope,string>={server:'Servidor · heartbeat VPS',orders:'Pedidos · Site',whatsapp:'Sessão WhatsApp',database:'Dados · Site',workers:'Workers · execução',sync:'Sincronização · Site',backups:'Backup · execução'};
-const scopeMap:Partial<Record<SiteScope,HealthId>>={server:'server',orders:'orders',whatsapp:'session',database:'data',workers:'workers',backups:'backup'};
+const scopeMap:Partial<Record<SiteScope,HealthId>>={server:'server',orders:'orders',whatsapp:'session',database:'data',workers:'workers',sync:'site_sync',backups:'backup'};
 const stateMap:Record<SiteState,EvidenceState>={operational:'operational',checking:'checking',degraded:'attention',unavailable:'unavailable',recovering:'recovering',unknown:'unknown',disabled:'disabled'};
 export function siteHealthEvidence(receipt:SiteReceipt|null):HealthEvidence[]{
  if(!receipt)return [];
  return SITE_SCOPES.flatMap(scope=>{
   const id=scopeMap[scope],e=receipt.snapshot.services[scope];if(!id||e.observedAt===null||e.validUntil===null)return [];
-  const detail=SITE_SCOPE_LABELS[scope]+'. '+(scope==='whatsapp'?'Conexão da instância; não comprova envio, entrega ou leitura.':scope==='server'?'Heartbeat local; não comprova todos os caminhos de serviço.':scope==='workers'||scope==='backups'?'Evidência de execução reportada pela fonte; não é teste ponta a ponta.':'Evidência independente da autoridade Site.');
+  const detail=SITE_SCOPE_LABELS[scope]+'. '+(scope==='whatsapp'?'Conexão da instância; não comprova envio, entrega ou leitura.':scope==='sync'?'Evidência da sincronização reportada pelo Site; não comprova entrega ponta a ponta nem a fila reversa.':scope==='server'?'Heartbeat local; não comprova todos os caminhos de serviço.':scope==='workers'||scope==='backups'?'Evidência de execução reportada pela fonte; não é teste ponta a ponta.':'Evidência independente da autoridade Site.');
   const validUntil=Math.min(e.validUntil,receipt.checkedAt+HEALTH_TTL_MS);
-  return validUntil>e.observedAt?[{id,state:stateMap[e.state],observedAt:e.observedAt,validUntil,detail:detail+(e.incidentOpen?' Incidente registrado na fonte.':'')}]:[];
+  return validUntil>e.observedAt?[{id,state:stateMap[e.state],observedAt:e.observedAt,validUntil,source:'Site · evidência compartilhada',detail:detail+(e.incidentOpen?' Incidente registrado na fonte.':'')}]:[];
  });
 }
 export function parseSharedHealth(raw:unknown,now:number):SharedHealthResult|null{
@@ -169,5 +169,12 @@ export function parseSharedHealth(raw:unknown,now:number):SharedHealthResult|nul
 export function combinedHealthRows(state:HealthSnapshot,now:number):HealthRow[]{
  const q=projectHealth(queueEvidence(state.queue),now,state.offline,state.error);
  const s=projectHealth(siteHealthEvidence(state.shared),now,state.offline,state.sharedStatus!=='ok');
- return q.map((row,i)=>row.id==='integration'?row:s[i]);
+ return q.map((row,i)=>{
+   const projected=row.id==='integration'?row:s[i];
+   if(projected.state!=='unknown'||state.offline)return projected;
+   if(projected.id==='whatsapp')return {...projected,detail:'Entrega e leitura de mensagens não possuem cobertura agregada nesta fonte. Consulte o histórico e a evidência do pedido no diagnóstico.'};
+   if(projected.id==='integration')return {...projected,detail:state.error?'A consulta da fila reversa falhou. Não comprova queda nem entrega.':'Ainda sem observação válida da fila reversa Entregas → Site.'};
+   const limitation=state.sharedStatus==='not_configured'?'Fonte compartilhada não configurada.':state.sharedStatus==='legacy'?'Backend anterior sem evidência compartilhada.':state.sharedStatus==='unavailable'?'Fonte compartilhada indisponível nesta consulta.':state.sharedStatus==='unqueried'?'Fonte compartilhada ainda não consultada.':'A fonte não forneceu evidência válida para esta dimensão.';
+   return {...projected,detail:limitation};
+ });
 }

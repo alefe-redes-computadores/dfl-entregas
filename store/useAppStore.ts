@@ -83,7 +83,7 @@ import { noteOperationalSyncAttempt } from '@/lib/operation/operational-sync-att
 import { assertRemoteSyncSnapshots } from '@/lib/operation/snapshot-sync-safety';
 import { mergeCloudFirstById, mergeDeliveriesPreservingExpansion } from '@/lib/operation/snapshotMerge';
 import { deliveriesForRouteIndexed, findByIdIndexed } from '@/lib/operation/collection-lookup-index';
-import { assertRemoteDeliveryTransition, assertRouteClosureStable, assertRemoteSettlementAdjustment } from '@/lib/operation/remoteOperationGuards';
+import { assertRemoteDeliveryTransition, assertRouteClosureStable, assertRemoteSettlementAdjustment, isRevisionOnlyAdvance } from '@/lib/operation/remoteOperationGuards';
 import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 import { assertRouteStopTransfer, appendRouteTransferAudit, type StopTransferAudit } from '@/lib/operation/route-stop-transfer-policy';
 import { isSuperadminUid } from '@/lib/access/roles';
@@ -1346,7 +1346,9 @@ export const useAppStore = create<AppState>()(
             throw new RouteDepartureConflict();
           }
           if ((remote.updated_at || null) !== expectedUpdate) {
-            throw new RouteDepartureConflict();
+            // Revocation remains strict; unchanged confirmation may reconcile.
+            if (!ready || !isRevisionOnlyAdvance(current, remote) ||
+                Date.parse(remote.updated_at || '') >= Date.parse(now)) throw new RouteDepartureConflict();
           }
           const fields: Partial<Route> = {
             departure_ready_at: ready ? now : null,
@@ -1421,7 +1423,10 @@ export const useAppStore = create<AppState>()(
               if(!routeSnap.exists())throw Error('Rota não encontrada no servidor.');
               const remote={...routeSnap.data(),id:routeSnap.id} as Route;
               if(remote.status!=='aberta'||routeStartedAt(remote))throw new RouteDepartureConflict();
-              try{assertEntityRevision(remote,current.updated_at??null);}catch{throw new RouteDepartureConflict();}
+              try{assertEntityRevision(remote,current.updated_at??null);}catch{
+                // Membership revisions and other material changes still conflict.
+                if(!isRevisionOnlyAdvance(current,remote))throw new RouteDepartureConflict();
+              }
               const remoteItems=rows.filter(s=>s.exists()).map(s=>({...s.data(),id:s.id} as Delivery));
               if(routeDepartureSignature(remote,remoteItems)!==signature||remoteItems.some(d=>!isCancelledSiteDelivery(d)&&(isSiteOrderAwaitingConfirmation(d)||isFutureScheduledDelivery(d))))throw new RouteDepartureConflict();
               if(!syncOwnerStillCurrent(actor.uid,get().user?.uid))throw Error('A conta mudou. Reabra a rota.');
@@ -3007,6 +3012,7 @@ export const useAppStore = create<AppState>()(
             // R95 + FORM GOLD: transições críticas e edição com revisão explícita
             // usam CAS remoto; demais chamadas internas preservam o batch.
             const commitCritical = () => runTransaction(db, async (transaction) => {
+               if(!syncOwnerStillCurrent(state.user?.uid,get().user?.uid))throw Error('A conta mudou. Reabra o pedido.');
               if (!criticalRemoteStartedAt) criticalRemoteStartedAt = Date.now();
               const deliveryRef = doc(db, 'deliveries', id);
               const needsRoute = Boolean(nextRouteId && (routeChanged || ((isCompleting||isReopening||isReturning)&&isDeliveryFulfillment(deliveryToUpdate))));
@@ -3043,7 +3049,20 @@ export const useAppStore = create<AppState>()(
               if(routeChanged&&remoteRoute)assertAssociationStartState(state.routes.find(r=>r.id===nextRouteId),remoteRoute);
               if(previousRemote)assertAssociationStartState(state.routes.find(r=>r.id===previousRouteId),previousRemote);
               delete conflictSnapshot.delivery;
-              try { assertRemoteDeliveryTransition(deliveryToUpdate, remoteDelivery, dataWithTimestamp, remoteRoute, needsRoute); if(remoteDelivery)assertEntityRevision(remoteDelivery,expectedUpdatedAt); }
+              try {
+                 // No second write. Reconcile only a plain Site completion with
+                 // identical remote content, not explicit edits or financial changes.
+                 if(remoteDelivery && expectedUpdatedAt===undefined && !linkedContactPatch &&
+                    isCompleting && deliveryToUpdate.source_system==='dfl_site' &&
+                    Object.keys(updatedData).length===1 && updatedData.completed===true &&
+                    isRevisionOnlyAdvance(deliveryToUpdate,remoteDelivery) &&
+                    Date.parse(remoteDelivery.updated_at||'')<Date.parse(now)){
+                   assertRemoteDeliveryTransition({...deliveryToUpdate,updated_at:remoteDelivery.updated_at},remoteDelivery,dataWithTimestamp,remoteRoute,needsRoute);
+                   assertEntityRevision(remoteDelivery,remoteDelivery.updated_at??null);
+                 }else{
+                   assertRemoteDeliveryTransition(deliveryToUpdate, remoteDelivery, dataWithTimestamp, remoteRoute, needsRoute); if(remoteDelivery)assertEntityRevision(remoteDelivery,expectedUpdatedAt);
+                 }
+               }
               catch (error) {
                 // Guard remains strict. Keep the already-read server revision so
                 // an incremental sync gap cannot trap this one order forever.
@@ -3061,7 +3080,8 @@ export const useAppStore = create<AppState>()(
                 if(!syncOwnerStillCurrent(state.user?.uid,get().user?.uid))throw Error('A conta mudou. Reabra o pedido.');
                 if(selectedPlace)transaction.set(selectedPlace.ref,selectedPlace.link);
               }
-              if(routeChanged&&remoteRoute)transaction.update(doc(db,'routes',remoteRoute.id),sanitizeForFirebase(routeMembershipPatch(remoteRoute,nextEntityRevision(remoteRoute.updated_at??null))));
+              if(!syncOwnerStillCurrent(state.user?.uid,get().user?.uid))throw Error('A conta mudou. Reabra o pedido.');
+               if(routeChanged&&remoteRoute)transaction.update(doc(db,'routes',remoteRoute.id),sanitizeForFirebase(routeMembershipPatch(remoteRoute,nextEntityRevision(remoteRoute.updated_at??null))));
               if(previousRef&&previousRemote)transaction.update(previousRef,sanitizeForFirebase(routeMembershipPatch(previousRemote,nextEntityRevision(previousRemote.updated_at??null))));
               transaction.update(deliveryRef, safeData);
               if(pixRef&&pixRecord)transaction.set(pixRef,pixRecord);
@@ -3082,6 +3102,7 @@ export const useAppStore = create<AppState>()(
             await queueDeliveryDocuments(queueEntityWrite, [id], () => batch.commit());
           }
           deliveryCommitCompleted = true;
+           if(criticalOperation&&!syncOwnerStillCurrent(state.user?.uid,get().user?.uid))return;
           if(!customerProjectionApplied&&customer&&optimisticCustomer){
             // The server proved the customer document absent; evict only the
             // same optimistic cache object, never a newer local edit or remote row.

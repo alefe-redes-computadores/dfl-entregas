@@ -25,7 +25,7 @@ import { ACTION_LATENCY_EVENT, actionLatencyDiagnosticText, clearActionLatencies
 import { MessageTraceCard } from '@/components/diagnostics/MessageTraceCard';
 import { LegacyImportAuditCard } from '@/components/diagnostics/LegacyImportAuditCard'; // DFL_R202_LEGACY_AUDIT
 
-const DIAGNOSTICS_ADMIN_EMAIL = 'alefejohsefe@gmail.com';
+import { isSuperadminUid } from '@/lib/access/roles';
 const SERVER_ORIGIN = (process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim() || 'https://dfl-entregas.vercel.app').replace(/\/+$/, '');
 
 type RecoveryIssue = {
@@ -64,7 +64,7 @@ export default function OperationalDiagnosticsPage() {
   >([]);
   const [recovery, setRecovery] = useState<{ stats: Record<string, number>; issues: RecoveryIssue[] } | null>(null);
   const [recoveryBusy, setRecoveryBusy] = useState('');
-  const isAdmin = user?.email?.trim().toLowerCase() === DIAGNOSTICS_ADMIN_EMAIL;
+  const isAdmin = isSuperadminUid(user?.uid);
 
   useEffect(() => {
     const refresh = () => setWriteReceipts(readWriteJournal(user?.uid));
