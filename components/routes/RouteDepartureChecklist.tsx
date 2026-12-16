@@ -44,6 +44,7 @@ export function RouteDepartureChecklist({
   const [draft,setDraft]=useState<{signature:string|null;checked:string[]}|null>(null);
   const panelRef=useRef<HTMLDivElement>(null),closeRef=useRef<HTMLButtonElement>(null);
   const submitFlight=useRef(false);
+  const [submitMode,setSubmitMode]=useState<'prepare'|'depart'|null>(null);
 
   const [busySeconds, setBusySeconds] = useState(0);
   const [portalReady, setPortalReady] = useState(false);
@@ -121,8 +122,9 @@ export function RouteDepartureChecklist({
   const submit=async(prepare:boolean)=>{
     if(busy||submitFlight.current||!complete||!signature)return;
     submitFlight.current=true;
+    setSubmitMode(prepare?'prepare':'depart');
     try{if(prepare&&onPrepare)await onPrepare(signature);else if(!prepare)await onConfirm(signature);}
-    finally{submitFlight.current=false;}
+    finally{submitFlight.current=false;setSubmitMode(null);}
   };
 
   if (!portalReady || typeof document === 'undefined') return null;
@@ -168,19 +170,19 @@ export function RouteDepartureChecklist({
           </button>
         </div>
 
-        <div className="grid grid-cols-3 gap-2">
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-950/60 p-3">
+        <div className="flex flex-wrap gap-2" aria-label="Resumo da saída">
+          <div className="min-w-[92px] flex-1 rounded-2xl border border-zinc-800 bg-zinc-950/60 p-3">
             <p className="text-lg font-black text-zinc-100">{physicalStops}</p>
             <p className="text-[9px] font-bold uppercase text-zinc-500">Paradas</p>
           </div>
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-950/60 p-3">
+          {drinks.length>0&&<div className="min-w-[92px] flex-1 rounded-2xl border border-zinc-800 bg-zinc-950/60 p-3">
             <p className="text-lg font-black text-sky-300">{beverageReview.totalUnits ? `${beverageReview.totalUnits}${beverageReview.unknown.length ? "+" : ""}` : beverageReview.unknown.length ? "Conferir" : "0"}</p>
             <p className="text-[9px] font-bold uppercase text-zinc-500">Bebidas · unidades</p>
-          </div>
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-950/60 p-3">
+          </div>}
+          {change.length>0&&<div className="min-w-[92px] flex-1 rounded-2xl border border-zinc-800 bg-zinc-950/60 p-3">
             <p className="text-lg font-black text-amber-300">{change.length}</p>
             <p className="text-[9px] font-bold uppercase text-zinc-500">Trocos</p>
-          </div>
+          </div>}
         </div>
 
         <section className="mt-4 space-y-2" aria-label="Conferência da rota">
@@ -330,7 +332,7 @@ export function RouteDepartureChecklist({
         >
           {busy ? <LoaderCircle size={18} className="animate-spin" /> : <CheckCircle2 size={18} />}
           {busy
-            ? busySeconds >= 4
+            ? submitMode==='prepare' ? 'Salvando conferência…' : busySeconds >= 4
               ? 'Conferindo gravação da rota…'
               : 'Registrando saída...'
             : complete?'Tudo conferido · Iniciar rota':'Conferir itens pendentes'}
@@ -342,8 +344,10 @@ export function RouteDepartureChecklist({
               <div className="h-full w-1/2 animate-pulse rounded-full bg-sky-400" />
             </div>
             <p className="mt-2 text-center text-[10px] leading-relaxed text-zinc-500">
-              {busySeconds >= 4
-                ? 'A saída já está sendo protegida. Não toque novamente nem feche o aplicativo.'
+              {submitMode==='prepare'
+                ? 'Salvando apenas a conferência, sem registrar saída.'
+                : busySeconds >= 4
+                ? 'A confirmação da saída está em andamento. Aguarde o resultado.'
                 : 'Salvando horário, responsável e estado operacional da rota.'}
             </p>
           </div>

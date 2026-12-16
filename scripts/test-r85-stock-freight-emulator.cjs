@@ -121,7 +121,7 @@ async function main(){
   const criticalSource=store.slice(begin,end);
   const beverageCatalog=load(fs.readFileSync('lib/operation/beverage-normalization.ts','utf8'),{});
   const fin01=load(fs.readFileSync('lib/delivery-finance.ts','utf8'),{});
-  const critical=load('export async function run(input){const {db,id,nextRouteId,routeChanged,isCompleting,isReopening,isReturning,deliveryToUpdate,pixRecord,linkedContactPatch,updatedCustomerData,customer,dataWithTimestamp,safeData,expectedUpdatedAt}=input;const customerLinkChanged=dataWithTimestamp.customer_id!==undefined&&dataWithTimestamp.customer_id!==deliveryToUpdate.customer_id;const nextDelivery={...deliveryToUpdate,...dataWithTimestamp};let criticalRemoteStartedAt=0,customerProjectionApplied=true;const conflictSnapshot={};const state={user:{uid:input.actorUid||owner}};const get=()=>({user:{uid:input.currentUid||owner}});'+criticalSource+';await commitCritical();return customerProjectionApplied;}',{},{
+  const critical=load('export async function run(input){const {db,id,nextRouteId,routeChanged,isCompleting,isReopening,isReturning,deliveryToUpdate,pixRecord,linkedContactPatch,updatedCustomerData,customer,dataWithTimestamp,safeData,expectedUpdatedAt}=input;const updatedData=input.updatedData??{};const now=input.at??dataWithTimestamp.updated_at;const customerLinkChanged=dataWithTimestamp.customer_id!==undefined&&dataWithTimestamp.customer_id!==deliveryToUpdate.customer_id;const nextDelivery={...deliveryToUpdate,...dataWithTimestamp};let criticalRemoteStartedAt=0,customerProjectionApplied=true;const conflictSnapshot={};const state={user:{uid:input.actorUid||owner},routes:input.routes||[]};const get=()=>({user:{uid:input.currentUid||owner}});'+criticalSource+';await commitCritical();return customerProjectionApplied;}',{},{
     ...firestore,...guards,...identity,...beverageCatalog,...fin01,owner,isSuperadminUid:uid=>uid===owner,syncOwnerStillCurrent,prepareSelectedPlaceOrder:loadIdentity('lib/customer-places-store.ts').prepareSelectedPlaceOrder,assertEntityRevision:guarded.assertEntityRevision,isDeliveryFulfillment:()=>true,isCancelledSiteDelivery:d=>d.site_order_status==='cancelado',sanitizeForFirebase,
     runTransaction:(database,fn)=>firestore.runTransaction(database,tx=>fn({get:ref=>tx.get(ref),set:(ref,data)=>tx.set(ref,sanitizeForFirebase(data)),update:(ref,data)=>tx.update(ref,sanitizeForFirebase(data))}))
   }).run;
@@ -158,6 +158,37 @@ async function main(){
   await assert.rejects(()=>critical({...input,isCompleting:false,dataWithTimestamp:newLink,safeData:newLink}),/Cadastro não está mais disponível/);
   assert.equal((await firestore.getDocFromServer(firestore.doc(db,'deliveries',deliveryId))).data().customer_id,customerId);
   console.log('GOLD completion: missing linked customer, alias protection, invalid new link, strict contact patch, stale revision, closed route, owner permission and valid atomic customer summary passed.');
+  // VI: exact production closure, two real emulator clients. Keep the previous
+  // strict legacy fixture and exercise the new explicit completion intent.
+  const originalVI={...original,id:'vi-first-attempt',value:56,customer_charge:56,payment_method:'pix'};
+  const viRef=firestore.doc(db,'deliveries',originalVI.id);
+  const viCustomer=firestore.doc(db,'customers',customerId);
+  const revisionVI=new Date(Date.parse(now)+1).toISOString();
+  const atVI=new Date(Date.parse(now)+1000).toISOString();
+  const viPatch={...patch,updated_at:atVI,completed_at:atVI};
+  const viInput={...input,id:originalVI.id,deliveryToUpdate:originalVI,updatedData:{completed:true},at:atVI,dataWithTimestamp:viPatch,safeData:viPatch};
+  await firestore.setDoc(viCustomer,{id:customerId,name:'Cliente fictício',updated_at:now,orderCount:0});
+  await firestore.setDoc(viRef,{...originalVI,updated_at:revisionVI});
+  assert.equal(await critical(viInput),true,'first attempt reconciles only advancing revision');
+  let viSaved=(await firestore.getDocFromServer(viRef)).data();
+  assert.equal(viSaved.completed,true);
+  assert.equal(viSaved.completed_at,atVI);
+  assert.equal((await firestore.getDocFromServer(viCustomer)).data().orderCount,1);
+  await assert.rejects(()=>critical(viInput),/outro aparelho/,'no duplicate completion');
+  assert.equal((await firestore.getDocFromServer(viRef)).data().completed_at,atVI);
+  for(const change of [{value:57},{customer_charge:57},{payment_method:'dinheiro'},{customer_id:'other'},{observation:'changed'}]){
+    await firestore.setDoc(viRef,{...originalVI,...change,updated_at:revisionVI});
+    await assert.rejects(()=>critical(viInput),/outro aparelho/);
+    assert.equal((await firestore.getDocFromServer(viRef)).data().completed,false);
+  }
+  await firestore.setDoc(viRef,{...originalVI,updated_at:revisionVI});
+  await assert.rejects(()=>critical({...viInput,expectedUpdatedAt:now}),/outro aparelho/);
+  await assert.rejects(()=>critical({...viInput,currentUid:'other-account'}),/conta mudou/);
+  await firestore.setDoc(viRef,{...originalVI,updated_at:revisionVI});
+  const viRace=await Promise.allSettled([critical(viInput),critical({...viInput,db:db2})]);
+  assert.equal(viRace.filter(x=>x.status==='fulfilled').length,1,'one real completion wins');
+  assert.equal((await firestore.getDocFromServer(viRef)).data().completed_at,atVI);
+  console.log('VI FIRST ATTEMPT: revision-only, material conflicts, explicit CAS, session isolation, concurrent writes PASS');
   // Explicit draft CAS is exercised using the very same real store transaction.
   const editId='gold-form-revision-order',formBase={id:editId,route_id:routeId,completed:false,source_system:'dfl_entregas',observation:'original'};
   const ref=firestore.doc(db,'deliveries',editId);

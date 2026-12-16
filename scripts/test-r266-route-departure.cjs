@@ -74,8 +74,8 @@ ok(store.includes("if ((remote.updated_at || null) !== expectedUpdate)"),'stale 
 ok(store.includes("!isRouteDepartureReady(current, routeDeliveries)"),'dispatch guard after ready becomes stale');
 ok(store.includes("const actorUid=get().user?.uid;")&&store.includes("if (!actorUid) throw new Error('Faça login antes de confirmar a rota.');")&&store.includes('syncOwnerStillCurrent(actorUid,get().user?.uid)'),'requires authenticated operator and retains account guard');
 ok(!store.includes('notifyRouteReady'),'no new message trigger');
-ok(ui.includes('Marcar rota pronta para sair'),'details action');
-ok(ui.includes('Reconfirmar rota pronta'),'details recheck');
+ok(ui.includes('Conferir e iniciar rota')&&!ui.includes('Marcar rota pronta para sair'),'details has one departure entry point');
+ok(ui.includes('Conferência precisa ser refeita')&&ui.includes('onPrepare={signature=>changeDepartureReady(true,signature)}'),'material recheck and optional preparation preserved');
 ok(ui.includes('Voltar para montagem'),'details undo');
 ok(home.includes("departureReady ? 'Conferir e iniciar rota' : 'Conferir saída'")&&home.includes('handleDepartureReady(false)')&&home.includes('onPrepare={signature=>handleDepartureReady(true,signature)}'),'home action: one checklist, explicit readiness revocation, secondary prepare preserved');
 eq(home.split('data-dfl-route-departure="true"').length-1,1,'one primary departure action per route');
@@ -130,3 +130,6 @@ eq(revisionOnly(route,{...revised,started_at:'2026-11-05T11:05:00Z'}),false,'alr
 eq(revisionOnly(route,{...revised,...h.routeMembershipPatch(route,revised.updated_at)}),false,'membership changed');
 eq(h.routeDepartureSignature(revised,members),sig,'route revision alone does not invalidate checklist');
 ok(store.includes('if(!isRevisionOnlyAdvance(current,remote))throw new RouteDepartureConflict()'),'strict dispatch exception');
+
+ok(departureUi.includes('{drinks.length>0&&')&&departureUi.includes('{change.length>0&&'),'zero beverage/cash summary panels omitted');
+ok(departureUi.includes("submitMode==='prepare'")&&departureUi.includes('sem registrar saída'),'preparation feedback distinct from departure');

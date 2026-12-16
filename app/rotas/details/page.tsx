@@ -537,15 +537,14 @@ export default function RouteDetailsPage() {
         </div>
       </section>
 
-      {route.status === 'aberta' && !routeStartedAt && <section className="space-y-2 rounded-2xl border border-amber-500/25 bg-amber-500/[.045] p-3">
-        <div className="flex items-center gap-2 text-sm font-black text-amber-100"><ClipboardCheck size={18}/> Conferência de saída</div>
-        <p className="text-xs text-zinc-400">{departureReady ? 'Rota pronta e conferida. Ainda não foi despachada.' : departureNeedsReview ? 'Houve alteração após a conferência. Revise os pedidos e confirme novamente.' : 'Confira a sequência e os pedidos antes de registrar a rota pronta. Esta conferência não marca os pedidos prontos nem envia WhatsApp.'}</p>
-        <button type="button" disabled={busy || (deliveries.length === 0 && !departureReady)}
-          onClick={() => void changeDepartureReady(!departureReady)}
-          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-amber-500/15 text-xs font-black text-amber-100 disabled:opacity-35">
-          <ClipboardCheck size={17}/>{departureReady ? 'Voltar para montagem' : departureNeedsReview ? 'Reconfirmar rota pronta' : 'Marcar rota pronta para sair'}
-        </button>
-        <p className="text-[10px] text-zinc-500">Confirmação no servidor. Sem rede, nenhuma prontidão fictícia será publicada.</p>
+      {route.status === 'aberta' && !routeStartedAt && (departureReady || departureNeedsReview) && <section aria-label="Estado da conferência" className="space-y-2 rounded-2xl border border-amber-500/25 bg-amber-500/[.045] p-3">
+        <div className="flex items-center gap-2 text-sm font-black text-amber-100"><ClipboardCheck size={18}/> {departureReady ? 'Rota conferida' : 'Conferência precisa ser refeita'}</div>
+        <p className="text-xs text-zinc-400">{departureReady ? 'Pronta para sair. O horário real será registrado ao iniciar a rota.' : 'Os pedidos ou a sequência mudaram. Confira os itens atuais antes de sair.'}</p>
+        {departureReady && <button type="button" disabled={busy}
+          onClick={() => void changeDepartureReady(false)}
+          className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-amber-500/25 text-xs font-bold text-amber-100 disabled:opacity-35">
+          Voltar para montagem
+        </button>}
       </section>}
       {route.status === 'fechada' ? (
         <button

@@ -52,6 +52,6 @@ ok(!/\b(?:onSnapshot|runTransaction|getDocs|setDoc|deleteDoc|writeBatch)\s*\(/.t
 ok(component.includes('useMemo(()=>auditLegacyImports(deliveries),[deliveries])'),'projeção memoizada por versão das entregas');
 ok(component.includes('Copiar relatório') && component.includes('role="switch"'),'filtros e exportação funcional no painel');
 const page=read('app/mais/diagnostico/page.tsx'),pre=read('scripts/pre-apk.cjs');
-ok(page.includes('<LegacyImportAuditCard />')&&page.includes('DIAGNOSTICS_ADMIN_EMAIL'),'radar permanece na página administrativa');
+ok(page.includes('<LegacyImportAuditCard />')&&page.includes('isSuperadminUid(user?.uid)')&&!page.includes('DIAGNOSTICS_ADMIN_EMAIL'),'radar permanece na página administrativa');
 ok(pre.includes("'scripts/test-r202-legacy-import-audit.cjs'"),'novo teste integrado ao pre-APK');
 console.log(`R202: ${n} contratos de integridade e UX OK`);

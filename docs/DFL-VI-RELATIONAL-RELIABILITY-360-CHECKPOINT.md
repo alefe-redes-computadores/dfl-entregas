@@ -6,3 +6,8 @@ P0: inspeção confirmou caminho de conflitos em que recuperação atualiza o pe
 Diagnóstico: escopo sync já existe no recibo Site v1, mas era descartado. Agora independente da fila reversa; sessão WhatsApp distinta de entrega/leitura. Fonte e validade quando disponíveis. Autorização UID compartilhada. Sem nova consulta ou serviço.
 
 Pendências: reprodução Firestore de primeira tentativa, respostas perdidas e concorrência, validar produtores de associação entre query e transação, RT01 integral, todas as superfícies e cadernos REV B/D, DG01/SH01/LJ01/LJ02/MS01/IN01/FB01, arquitetura relacional, testes de contexto e fidelidade. Executar Chromium 360/390/412, TypeScript, PRE-APK, Firestore Emulator, build isolado e auditoria independente. Nenhum merge ou publicação autorizado por este checkpoint.
+
+## Checkpoint 02 — laboratório e RT01
+- Run 49855143951: build estático SUCCESS; Chromium, PRE-APK e emulator FAILURE. Causas: expectativa de oito dimensões e rótulo anterior, R202 esperava autoridade por e-mail, harness da transação não incluía updatedData/now. Corrigidos contratos de teste preservando a mesma transação real, acrescentando primeira tentativa revision-only, conflito financeiro/material, sessão e corrida de dois clientes. Fixture compartilhada agora verifica sync Site, fonte e limitação.
+- RT01: detalhe da rota utiliza um único acesso à conferência/saída; conferência antecipada continua opcional no checklist e revogável; estado material divergente preservado. Resumo omite bebidas/trocos inaplicáveis, feedback distingue preparação de saída física. Não é certificação visual.
+- Resposta perdida após persistência continua pendente, assim como auditoria global e demais contratos. Sem publicação.
