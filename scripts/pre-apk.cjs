@@ -88,6 +88,7 @@ const tests=[
   'scripts/test-vi-related-purchases.cjs',
   'scripts/test-vi-diagnostic-authority.cjs',
   'scripts/test-vi-route-kick-authority.cjs',
+  'scripts/test-vi-recovery-evidence.cjs',
   'scripts/test-r229-r3-swipe-undo.cjs',
   'scripts/test-r229-operational-performance.cjs',
   'scripts/test-r228-r4-regression-compat.cjs',

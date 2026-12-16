@@ -31,6 +31,8 @@ import { LegacyImportAuditCard } from '@/components/diagnostics/LegacyImportAudi
 import { isSuperadminUid } from '@/lib/access/roles';
 const SERVER_ORIGIN = (process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim() || 'https://dfl-entregas.vercel.app').replace(/\/+$/, '');
 
+import {parseRecoveryEvidence, confirmsRecoveryEvent} from '@/lib/operation/recovery-evidence';
+
 type RecoveryIssue = {
   eventId: string; eventType: string; entityId: string; routeId: string;
   status: string; attempts: number; occurredAt: string; updatedAt: string;
@@ -174,11 +176,13 @@ export default function OperationalDiagnosticsPage() {
         cache: 'no-store', credentials: 'omit',
       });
       const payload = await response.json();
-      if (!response.ok || payload.ok !== true) throw new Error(payload.error || 'Falha no diagnostico remoto.');
+      if (!response.ok || payload.ok !== true) throw new Error('Consulta remota não confirmada.');
       // Another Google account may have signed in before the request finished.
       if (auth.currentUser?.uid !== currentUser.uid) return;
       if(auth.currentUser!==currentUser||useAppStore.getState().user?.uid!==currentUser.uid)return;
-      setRecovery({owner:currentUser.uid,observedAt:new Date().toISOString(),stats:payload.stats||{},issues:Array.isArray(payload.issues)?payload.issues:[]});
+      const evidence=parseRecoveryEvidence(payload);
+      if(!evidence)throw new Error('Resposta da recuperação não reconhecida.');
+      setRecovery({owner:currentUser.uid,observedAt:new Date().toISOString(),...evidence});
     } catch (error) {
       if (auth.currentUser?.uid !== currentUser.uid) return;
       if(auth.currentUser!==currentUser||useAppStore.getState().user?.uid!==currentUser.uid)return;
@@ -210,7 +214,7 @@ export default function OperationalDiagnosticsPage() {
       });
       const payload = await response.json();
       if (!sameRecoverySession()) return;
-      if (!response.ok || payload.ok !== true) throw new Error(payload.error || payload.relay?.results?.[0]?.error || 'Evento ainda nao foi enviado.');
+      if (!response.ok || !confirmsRecoveryEvent(payload,eventId)) throw new Error('O serviço não confirmou este evento.');
       toast.success('Site aceitou o evento. WhatsApp não verificado.', { id: 'recovery-event' });
       await loadRecovery(true);
       if (!sameRecoverySession()) return;
@@ -400,7 +404,7 @@ export default function OperationalDiagnosticsPage() {
 
       <section className="mt-3 rounded-2xl border border-zinc-800 bg-zinc-900/45 p-4">
         <div className="flex items-start justify-between gap-3">
-          <div><div className="flex items-center gap-2"><Send size={17} className="text-violet-400"/><b className="text-sm text-zinc-100">Recuperação de eventos do Site</b></div><p className="mt-1 text-[10px] leading-relaxed text-zinc-500">Confirma apenas o relay Entregas → Site. Não prova envio de WhatsApp. Consulta somente ao abrir; sem polling.</p></div>
+          <div><div className="flex items-center gap-2"><Send size={17} className="text-violet-400"/><b className="text-sm text-zinc-100">Recuperação de eventos do Site</b></div><p className="mt-1 text-[10px] leading-relaxed text-zinc-500">Confirma apenas o relay Entregas → Site. Não prova envio de WhatsApp. Consulta sob demanda; sem polling.</p></div>
           <button type="button" disabled={Boolean(recoveryBusy)} onClick={() => void loadRecovery()} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-zinc-800 bg-zinc-950 text-zinc-400 disabled:opacity-50" aria-label="Consultar fila"><RefreshCw size={15} className={recoveryBusy === 'loading' ? 'animate-spin' : ''}/></button>
         </div>
         {recoveryError&&<p role="status" className="mt-3 rounded-xl border border-amber-500/25 p-3 text-xs text-amber-200">A consulta mais recente não foi confirmada. Resultados anteriores, se disponíveis, são históricos.</p>}

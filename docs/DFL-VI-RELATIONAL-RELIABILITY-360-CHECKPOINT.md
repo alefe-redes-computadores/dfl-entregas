@@ -49,3 +49,6 @@ Run 49877104822 no HEAD 212feccd99cafb86387a7ee3f4898d631a5ba495: Firestore, PRE
 ## Checkpoint 10 — prova física simulada e relações bidirecionais
 - Firestore Emulator passa a executar a própria closure de transação/readback de saída, extraída do store, com dois clientes reais: revisão exclusiva de rota e membro, perda sintética de resposta após commit real, assinatura remota, alterações materiais, sessão e concorrência. Não é teste em aparelho físico. Execução ainda pendente.
 - Chromium estende fixture da investigação de vínculos à navegação compra→produto→compra→fornecedor e histórico reverso, com capturas e largura. As telas usam a mesma projeção, sem criar lançamentos ou consultas extras. Execução ainda pendente.
+
+## Checkpoint 11 — fechamento de lacunas
+HEAD c405c659: run 49879929400 SUCCESS 4/4, logs VI DEPARTURE, FIRST ATTEMPT, ACK, ROUTE KICK e relações Chromium 320/360/390/430 confirmados. Adicionada largura 412 ao laboratório completo, relação reversa de compras no integrante selecionado e validação estrita da evidência de recuperação (sem payload bruto; ACK exato do evento sent). Nova revisão ainda não certificada. Fidelidade integral dos cadernos e homologação física pendentes.
