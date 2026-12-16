@@ -77,6 +77,9 @@ export function AuthGuard({children}:{children:React.ReactNode}){
  useAppStore.setState({authLoaded:true,hasHydrated:true,isSyncing:false,syncError:false,initData:async()=>{},user:{uid:DFL_SUPERADMIN_UID,displayName:'Operador Laboratório'} as any,stockProducts:[product('fixture-zero','Refrigerante Fixture Zero',0),product('fixture-ok','Refrigerante Fixture Normal',12)],stockMovements:[],stockSupplies:[],teamMembers:[{id:'fixture-buyer',name:'Comprador Laboratório',role:'compras',active:true,created_at:now,updated_at:now}],stockSuppliers:[{id:'fixture-bakery',name:'Padaria Laboratório',type:'padaria',active:true,created_at:now,updated_at:now}],selectedDate:new Date(now),routes:[{id:'fixture-route',name:'Rota Laboratório',status:'aberta',motoboy_name:'Entregador Laboratório',motoboy_id:'fixture-driver',assembly_member_id:'fixture-buyer',assembly_member_name:'Comprador Laboratório',change_money:0,created_at:now,operational_date:day},...Array.from({length:3},(_,i)=>({id:'fixture-closed-'+i,name:'Histórico Laboratório '+i,status:'fechada',motoboy_name:'Entregador Laboratório',motoboy_id:'fixture-driver',change_money:0,created_at:now,operational_date:day,end_time:new Date(Date.parse(now)-(i+1)*60000).toISOString()}))],deliveries:[delivery('fixture-ifood','ifood','external_delivery','p0d130050829'),{...delivery('fixture-99','food99','external_delivery','Pedido Noventa'),order_id:'123456'},delivery('fixture-keeta','keeta','external_delivery','Pedido Keeta'),{...delivery('fixture-pickup','loja','pickup','Cliente Laboratório',true),preparation_started_at:new Date(Date.parse(now)-120000).toISOString(),pickup_ready_at:new Date(Date.parse(now)-60000).toISOString(),observation:'Observação sintética do pedido'},delivery('fixture-stop','loja','delivery','Cliente Laboratório')] as any,customers:[{id:'fixture-customer',name:'Cliente Laboratório',phone:'34999990000',origin:'loja',avatar:'package-violet'} as any],motoboys:[{id:'fixture-driver',name:'Entregador Laboratório',active:true,avatar:'users-amber'}]});
  window.addEventListener('dfl:lab-completed-mixed',()=>useAppStore.setState(state=>({deliveries:[...state.deliveries,{...delivery('fixture-completed-wpp','loja','pickup','Retirada WPP sintética',true),manual_commercial_channel:'whatsapp',customer_id:'fixture-mixed-wpp',payment_method:'cartao',is_paid:false},{...delivery('fixture-completed-99','food99','external_delivery','Plataforma 99 sintética',true),customer_id:'fixture-mixed-99',payment_method:null,payment_state:'platform_managed',is_paid:false}] as any})),{once:true});
  window.addEventListener('dfl:lab-completed-restore',()=>useAppStore.setState(state=>({deliveries:state.deliveries.filter(d=>!d.id.startsWith('fixture-completed-'))})),{once:true});
+ if(window.sessionStorage.getItem('r85:vi-relations')==='1'){
+   useAppStore.setState(state=>({deliveries:state.deliveries.map(d=>d.id==='fixture-stop'?{...d,customer_id:'fixture-missing-id'}:d)}));
+ }
  if(window.sessionStorage.getItem('r85:site-edit-identity')==='1'){
    useAppStore.setState(state=>({deliveries:state.deliveries.map(d=>d.id==='fixture-stop'?{...d,source_system:'dfl_site',external_order_id:'site-fixture-20261211'}:d)}));
  }
@@ -1027,7 +1030,7 @@ try{
   assert.equal(await page.getByRole('button',{name:/Planejar reposição e lista de mercado/}).count(),0,'no duplicate purchasing shortcut');
   await page.getByRole('button',{name:/Coletas Fornecedores e fretes/}).waitFor();
   await page.getByRole('button',{name:/Estoque Contagem/}).click();
-  await page.waitForURL(u=>u.pathname==='/estoque');
+  await page.waitForURL(u=>u.pathname==='/estoque'&&u.searchParams.get('returnTo')==='/loja');
   await page.getByRole('button',{name:'Comprar',exact:true}).click();
   await page.waitForURL(u=>u.pathname==='/estoque/compras');
   await page.getByRole('heading',{name:'Montar compra',exact:true}).waitFor();
@@ -1582,6 +1585,39 @@ try{
     await details.waitFor({state:'hidden'});
     console.log('DFL_ONE_SHEET_FEEDBACK_BROWSER_PASS width='+width);
   }finally{await modalPage.close();}
+  // VI: real rendered diagnostic evidence and relation drill-down, synthetic data only.
+  const viPage=await ctx.newPage();
+  try{
+    await viPage.addInitScript(()=>sessionStorage.setItem('r85:vi-relations','1'));
+    await viPage.goto(base+'/mais/diagnostico',{waitUntil:'domcontentloaded',timeout:120000});
+    await viPage.getByRole('heading',{name:'Diagnóstico local',exact:true}).waitFor();
+    const storage=viPage.getByRole('region',{name:'Aparelho e armazenamento'});
+    await storage.getByRole('button',{name:'Verificar armazenamento',exact:true}).click();
+    await storage.getByText(/Observação em/).waitFor();
+    await storage.getByText(/Uso estimado:/).waitFor();
+    await storage.getByText(/não representa todo o aparelho/).waitFor();
+    const relation=viPage.getByRole('region',{name:'Integridade relacional'});
+    await relation.getByRole('button',{name:'Inspecionar vínculos carregados',exact:true}).click();
+    const missing=relation.getByRole('button',{name:/Pedido → cliente.*Destino não encontrado na amostra/});
+    await missing.waitFor();
+    await viPage.screenshot({path:path.join(artifacts,'vi-diagnostic-evidence-'+width+'.png'),fullPage:true});
+    await missing.click();
+    await viPage.waitForURL(u=>u.pathname==='/entregas/details'&&u.searchParams.get('id')==='fixture-stop'&&u.searchParams.get('returnTo')==='/mais/diagnostico');
+    await viPage.getByRole('button',{name:'Voltar',exact:true}).first().click();
+    await viPage.waitForURL(u=>u.pathname==='/mais/diagnostico');
+    await viPage.getByRole('region',{name:'Integridade relacional'}).getByRole('button',{name:/Pedido → cliente.*Destino não encontrado na amostra/}).waitFor();
+    await viPage.goto(base+'/mais/inteligencia',{waitUntil:'domcontentloaded',timeout:120000});
+    await viPage.getByRole('heading',{name:'DFL Intelligence',exact:true}).waitFor();
+    await viPage.getByRole('button',{name:'Dados',exact:true}).click();
+    const intel=viPage.getByRole('region',{name:'Integridade relacional'});
+    await intel.getByRole('button',{name:'Inspecionar vínculos carregados',exact:true}).click();
+    await intel.getByRole('button',{name:/Pedido → cliente.*Destino não encontrado na amostra/}).waitFor();
+    await viPage.reload({waitUntil:'domcontentloaded',timeout:120000});
+    await viPage.getByRole('region',{name:'Integridade relacional'}).getByRole('button',{name:/Pedido → cliente.*Destino não encontrado na amostra/}).waitFor();
+    assert(await viPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'VI evidence no horizontal overflow');
+    await viPage.screenshot({path:path.join(artifacts,'vi-intelligence-relations-'+width+'.png'),fullPage:true});
+    console.log('DFL_VI_RELATIONAL_BROWSER_PASS width='+width);
+  }finally{await viPage.close();}
   // LH projection uses synthetic observations only; no authenticated provider or production traffic.
   const healthPage=await ctx.newPage();
   try{

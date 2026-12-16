@@ -14,7 +14,7 @@ const checks=[
     'Lançar entrega'
   ]],
   ['app/loja/page.tsx',[
-    "router.push('/loja/caixa-de-entrada')",
+    "router.push(withCurrentOperationalReturnTo('/loja/caixa-de-entrada',true))",
     'Caixa de Entrada',
     'minimumSample: 5',
     'highlightLimit: 2'

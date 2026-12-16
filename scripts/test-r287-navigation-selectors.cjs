@@ -35,7 +35,7 @@ const home=read('app/page.tsx');
 ok(home.includes('href={orderHref({status:summaryStatus})}')&&home.includes("new URLSearchParams({date:selectedDateKey,status:'validas'")&&home.includes('{motoboy:globalMotoboy}'),'card de pedidos preserva dia selecionado');
 ok(home.includes("'/rotas?'+new URLSearchParams({date:selectedDateKey,filter:liveContext?'abertas':'finalizadas'")&&home.includes('{motoboy:globalMotoboy}'),'card de rotas preserva dia selecionado');
 const mais=read('app/mais/page.tsx');
-ok(mais.includes('Inteligência e integridade')&&mais.includes('Comunicação com clientes')&&mais.includes("router.push('/mais/inteligencia')"),'Mais organizado com Mensageria 360');
+ok(mais.includes('Inteligência e integridade')&&mais.includes('Comunicação com clientes')&&mais.includes("router.push(withCurrentOperationalReturnTo('/mais/inteligencia',true))"),'Mais organizado com Mensageria 360');
 ok(mais.includes("router.push('/mais/comunicacao')")&&mais.includes('isDiagnosticsAdmin')&&read('app/mais/comunicacao/page.tsx').includes('<MensageriaDiagnosticPage/>')&&read('app/mais/comunicacao/page.tsx').includes('isSuperadminUid'),'mensageria continua admin-only');
 ok(!mais.includes('Configurar na Minha Loja')&&read('app/mais/inteligencia/page.tsx').includes('<OperationalRadar />'),'atalho redundante removido sem excluir radar');
 ok(mais.includes('/mais/notificacoes')&&mais.includes('/mais/diagnostico'),'ferramentas preservadas');
