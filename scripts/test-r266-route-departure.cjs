@@ -69,7 +69,7 @@ const pre=read('scripts/pre-apk.cjs');
 const types=read('types/index.ts');
 for(const field of ['departure_ready_at','departure_ready_signature','departure_ready_revision','departure_ready_revoked_at'])ok(types.includes(field),'route model field '+field);
 ok(store.includes("setRouteDepartureReady: async (routeId, ready, expectedSignature) =>"),'single store action with signature from checked draft');
-ok(store.includes("await queueEntityWrite('routes', routeId, async () =>")&&store.includes('getDocsFromServer(query(collection(db,\'deliveries\'),where(\'route_id\',\'==\',routeId)))')&&store.includes('routeDepartureSignature(remote,remoteItems)!==signature'),'server scoped reads and transactional write serialized');
+ok(store.includes("await queueEntityWrite('routes', routeId, async () =>")&&store.includes('getDocsFromServer(query(collection(db,\'deliveries\'),where(\'route_id\',\'==\',routeId)))')&&store.includes('reconcileDepartureSignature(remote,items,remoteItems,signature,isDeliveryRevisionOnlyAdvance)'),'server scoped reads and transactional write serialized');
 ok(store.includes("if ((remote.updated_at || null) !== expectedUpdate)"),'stale route guard');
 ok(store.includes("!isRouteDepartureReady(current, routeDeliveries)"),'dispatch guard after ready becomes stale');
 ok(store.includes("const actorUid=get().user?.uid;")&&store.includes("if (!actorUid) throw new Error('Faça login antes de confirmar a rota.');")&&store.includes('syncOwnerStillCurrent(actorUid,get().user?.uid)'),'requires authenticated operator and retains account guard');
@@ -133,3 +133,12 @@ ok(store.includes('if(!isRevisionOnlyAdvance(current,remote))throw new RouteDepa
 
 ok(departureUi.includes('{drinks.length>0&&')&&departureUi.includes('{change.length>0&&'),'zero beverage/cash summary panels omitted');
 ok(departureUi.includes("submitMode==='prepare'")&&departureUi.includes('sem registrar saída'),'preparation feedback distinct from departure');
+
+const memberRevision=guards.exports.isDeliveryRevisionOnlyAdvance;
+const freshMembers=[{...members[0],updated_at:'2026-11-05T11:02:00Z'},members[1]];
+const freshSignature=h.routeDepartureSignature(route,freshMembers);
+eq(h.reconcileDepartureSignature(route,members,freshMembers,sig,memberRevision),freshSignature,'same manifest can reconcile revision-only member update at commit');
+eq(h.reconcileDepartureSignature(route,[{...members[0],is_expanded:true},members[1]],freshMembers,sig,memberRevision),freshSignature,'client expansion does not block');
+for(const bad of [[{...freshMembers[0],payment_method:'pix'},freshMembers[1]],[{...freshMembers[0],address_string:'other'},freshMembers[1]],[{...freshMembers[0],site_order_status:'Cancelado'},freshMembers[1]],[{...freshMembers[0],id:'other'},freshMembers[1]],[...freshMembers,delivery('d3')]])eq(h.reconcileDepartureSignature(route,members,bad,sig,memberRevision),null,'material or membership change remains blocked');
+eq(h.reconcileDepartureSignature({...route,motoboy_id:'m2'},members,freshMembers,sig,memberRevision),null,'courier change remains blocked');
+eq(h.isRouteDepartureReady(ready,freshMembers),false,'old persisted checklist still needs review');

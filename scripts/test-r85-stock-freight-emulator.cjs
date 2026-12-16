@@ -166,7 +166,7 @@ async function main(){
   const revisionVI=new Date(Date.parse(now)+1).toISOString();
   const atVI=new Date(Date.parse(now)+1000).toISOString();
   const viPatch={...patch,updated_at:atVI,completed_at:atVI};
-  const viInput={...input,id:originalVI.id,deliveryToUpdate:originalVI,updatedData:{completed:true},at:atVI,dataWithTimestamp:viPatch,safeData:viPatch};
+  const viInput={...input,id:originalVI.id,deliveryToUpdate:{...originalVI,is_expanded:true},updatedData:{completed:true},at:atVI,dataWithTimestamp:viPatch,safeData:viPatch};
   await firestore.setDoc(viCustomer,{id:customerId,name:'Cliente fictício',updated_at:now,orderCount:0});
   await firestore.setDoc(viRef,{...originalVI,updated_at:revisionVI});
   assert.equal(await critical(viInput),true,'first attempt reconciles only advancing revision');

@@ -37,6 +37,28 @@ export function routeDepartureSignature(route: Route, deliveries: readonly Deliv
   return `r266-v2-${active.length}-${a.toString(16).padStart(8, '0')}${b.toString(16).padStart(8, '0')}`;
 }
 
+/** Same checked manifest with only verified advances in document revision.
+ * Return the current server signature, never store the stale signature. */
+export function reconcileDepartureSignature(route:Route,observed:readonly Delivery[],remote:readonly Delivery[],expected:string|null,revisionOnly:(a:Delivery,b:Delivery)=>boolean):string|null {
+  const actual=routeDepartureSignature(route,remote);
+  if(!actual||!expected)return null;
+  if(actual===expected)return actual;
+  const before=routeDepartureActiveDeliveries(route,observed),after=routeDepartureActiveDeliveries(route,remote);
+  if(before.length!==after.length)return null;
+  const byId=new Map(before.map(row=>[row.id,row] as const));
+  if(byId.size!==before.length||new Set(after.map(row=>row.id)).size!==after.length)return null;
+  const normalized:Delivery[]=[];
+  for(const row of after){
+    const local=byId.get(row.id);
+    if(!local)return null;
+    if(local.updated_at!==row.updated_at){
+      if(!revisionOnly(local,row))return null;
+      normalized.push({...row,updated_at:local.updated_at});
+    }else normalized.push(row);
+  }
+  return routeDepartureSignature(route,normalized)===expected?actual:null;
+}
+
 export function isRouteDepartureReady(route: Route, deliveries: readonly Delivery[]): boolean {
   if (route.status !== 'aberta' || route.started_at || route.departure_time || !route.departure_ready_at) return false;
   const signature = routeDepartureSignature(route, deliveries);

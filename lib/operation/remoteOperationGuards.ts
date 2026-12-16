@@ -33,6 +33,15 @@ export function isRevisionOnlyAdvance(local: {updated_at?: unknown}, remote: {up
   return equal(local, remote, 0, true);
 }
 
+/** Expansion is client-only; sanitizeForFirebase explicitly excludes it.
+ * No other local or remote field may be ignored. */
+export function isDeliveryRevisionOnlyAdvance(local: Delivery & {is_expanded?:boolean},remote:Delivery & {is_expanded?:boolean}):boolean {
+  const {is_expanded:localExpanded,...observed}=local;
+  const {is_expanded:remoteExpanded,...persisted}=remote;
+  if((localExpanded!==undefined&&typeof localExpanded!=='boolean')||(remoteExpanded!==undefined&&typeof remoteExpanded!=='boolean'))return false;
+  return isRevisionOnlyAdvance(observed,persisted);
+}
+
 /** R95: chamadas críticas não podem sobrescrever o mesmo pedido alterado em outro aparelho.
  * Usado SOMENTE no commit de baixa, desfazer baixa ou mudança de rota.
  * A comparação não decide quem deve ganhar: se a versão divergiu, o operador sincroniza.

@@ -12,7 +12,7 @@ function load(file,mocks={}){
  vm.runInNewContext(js,{module:out,exports:out.exports,require:key=>{if(key in mocks)return mocks[key];throw new Error('Import inesperado: '+key)},Map,Set,Error,Boolean},{filename:file});
  return out.exports;
 }
-const {assertRemoteDeliveryTransition:transition,assertRouteClosureStable:close,assertRemoteSettlementAdjustment:adjust,isRevisionOnlyAdvance}=load('lib/operation/remoteOperationGuards.ts',{
+const {assertRemoteDeliveryTransition:transition,assertRouteClosureStable:close,assertRemoteSettlementAdjustment:adjust,isRevisionOnlyAdvance,isDeliveryRevisionOnlyAdvance}=load('lib/operation/remoteOperationGuards.ts',{
  '@/lib/integration/site-order':{isCancelledSiteDelivery:d=>d.source_system==='dfl_site'&&['cancelado','cancelada','cancelled','canceled'].includes(d.site_order_status)}
 });
 const delivery={id:'d1',route_id:'r1',completed:false,updated_at:'2026-10-24T11:00:00.000Z',source_system:'dfl_entregas'};
@@ -62,7 +62,7 @@ for(const [part,label] of [
  ['projectionCustomerActive', 'métricas não escrevem em aliases'],
  ["queueDeliveryDocuments(queueEntityWrite, [id], () => batch.commit())", 'fila R94 para demais edições'],
  ["queueDeliveryDocuments(queueEntityWrite, [id], () =>", 'fila R94 para commits críticos'],
- ["queueEntityWrite('customers', customer.id, commitCritical)",'resumo do cliente usa fila existente'],
+ ["queueEntityWrite('customers', customer.id, commitWithConfirmation)",'resumo do cliente usa fila existente'],
  ['assertRouteClosureStable(routeId, routeBeforeClose, routeDeliveries, get().routes, get().deliveries)', 'rota confere fotografia no fechamento'],
  ["queueEntityWrite('routes', routeId, () => runTransaction(db", 'reabertura aguarda edições da rota'],
  ['assertRemoteSettlementAdjustment(adjustment, localAdjustmentsAtStart.get(snapshot.id))','acerto compara valor e direção remotos'],
@@ -101,5 +101,10 @@ assert.throws(()=>transition(prior,advanced,{completed:true},route,true),/outro 
 transition({...prior,updated_at:advanced.updated_at},advanced,{completed:true},route,true);
 assert.throws(()=>transition({...prior,updated_at:advanced.updated_at},advanced,{completed:true},{...route,status:'fechada'},true),/rota/);
 assert.ok(store.includes("Object.keys(updatedData).length===1 && updatedData.completed===true"));
-assert.ok(store.includes("isRevisionOnlyAdvance(deliveryToUpdate,remoteDelivery)"));
+assert.ok(store.includes("isDeliveryRevisionOnlyAdvance(deliveryToUpdate,remoteDelivery)"));
 console.log('VI revision-only contract PASS (synthetic)');
+
+assert.equal(isDeliveryRevisionOnlyAdvance({...prior,is_expanded:true},advanced),true,'UI expansion is not a remote change');
+assert.equal(isDeliveryRevisionOnlyAdvance({...prior,is_expanded:true},{...advanced,value:99}),false,'UI normalization never hides a financial change');
+assert.equal(isDeliveryRevisionOnlyAdvance({...prior,is_expanded:'invalid'},advanced),false);
+assert.ok(store.includes('persist:commitCritical')&&store.includes("queueEntityWrite('customers', customer.id, commitWithConfirmation)"),'readback wrapper preserves actual serialized transaction');
