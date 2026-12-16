@@ -4,6 +4,7 @@ import { useRouter,useSearchParams } from 'next/navigation';
 import { Edit3, Plus, Save, Search, X, ChevronDown, Archive, ArchiveRestore } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { RelatedPurchases } from '@/components/stock-supplies/RelatedPurchases';
 import { useAppStore } from '@/store/useAppStore';
 import { STOCK_SUPPLIER_TYPE_LABELS } from '@/lib/stock-suppliers';
 import { StockSupplierIcon,supplierAvatarDefaults } from '@/components/stock-supplies/StockSupplierIcon';
@@ -122,6 +123,7 @@ function SuppliersContent() {
           </div>
           {(supplier.address || supplier.phone) && <p className="mt-2 break-words text-xs text-zinc-500">{[supplier.phone, supplier.address].filter(Boolean).join(' · ')}</p>}
           {(supplier.address||supplier.maps_link)&&<details className="mt-3 rounded-xl border border-zinc-800 p-2"><summary className="cursor-pointer text-xs text-sky-300">Localização e navegação</summary><div className="mt-2"><NavigationLinkAssistance address={supplier.address||''} mapsLink={supplier.maps_link}/></div></details>}
+          <div className="mt-3"><RelatedPurchases kind="supplier" entityId={supplier.id}/></div>
           <button onClick={() => void toggleArchived(supplier)} disabled={archiving} className={`mt-3 inline-flex min-h-9 items-center gap-2 rounded-xl px-3 text-xs font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 disabled:opacity-50 ${supplier.active ? 'bg-zinc-800 text-zinc-300' : 'bg-emerald-500/10 text-emerald-400'}`}>{supplier.active?<Archive size={15}/>:<ArchiveRestore size={15}/>} {archiving ? 'Salvando...' : supplier.active ? 'Arquivar' : 'Reativar'}</button>
         </article>;
       })}

@@ -85,6 +85,7 @@ const tests=[
   'scripts/test-r230-offline-recovery.cjs',
   'scripts/test-vi-critical-confirmation.cjs',
   'scripts/test-vi-relational-coverage.cjs',
+  'scripts/test-vi-related-purchases.cjs',
   'scripts/test-vi-diagnostic-authority.cjs',
   'scripts/test-r229-r3-swipe-undo.cjs',
   'scripts/test-r229-operational-performance.cjs',

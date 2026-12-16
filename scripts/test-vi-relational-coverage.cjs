@@ -21,3 +21,7 @@ const diagnostic=fs.readFileSync('app/mais/diagnostico/page.tsx','utf8');
 assert(diagnostic.includes('navigator.storage.estimate()')&&diagnostic.includes('navigator.storage.persisted()')&&!diagnostic.includes('navigator.storage.persist()'));
 assert(diagnostic.includes('não representa todo o aparelho')&&diagnostic.includes('storageEvidence?.owner===ownerUid'));
 console.log('VI RELATIONS: explicit IDs, local coverage, ambiguity, alias, contextual action, zero writes PASS (synthetic)');
+
+const extended=inspect({...empty,stockSupplies:[{id:'s1',purchaser_id:'t-missing',items:[{stock_product_id:'p-missing'},{stock_product_id:'p-missing'}],freight_kind:'uber',freight_posted_at:'2026-12-16',freight_posting_id:'e-missing'}],stockMovements:[{id:'m1',team_member_id:'t-missing',source_delivery_ids:['d-missing','d-missing']}]});
+assert.equal(extended.checked,5);assert.equal(extended.findings.length,5);assert.deepEqual(new Set(extended.findings.map(x=>x.kind)),new Set(['purchaseBuyer','purchaseProduct','freightExpense','movementTeam','movementDelivery']));
+assert.equal(inspect({...empty,deliveries:[{id:'legacy',drinks_catalog_links:{invalid:true}}],stockSupplies:[{id:'legacy-supply',items:null}]}).checked,0,'legacy malformed arrays do not crash diagnosis');

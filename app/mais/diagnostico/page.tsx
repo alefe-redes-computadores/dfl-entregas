@@ -167,8 +167,10 @@ export default function OperationalDiagnosticsPage() {
       setRecoveryBusy('loading');
     }
     try {
+      const token=await currentUser.getIdToken();
+      if(auth.currentUser!==currentUser||useAppStore.getState().user?.uid!==currentUser.uid)return;
       const response = await fetch(recoveryUrl, {
-        headers: { authorization: `Bearer ${await currentUser.getIdToken()}` },
+        headers: { authorization: `Bearer ${token}` },
         cache: 'no-store', credentials: 'omit',
       });
       const payload = await response.json();
@@ -193,25 +195,30 @@ export default function OperationalDiagnosticsPage() {
   const retryEvent = async (eventId: string) => {
     const currentUser = auth.currentUser;
     if (!currentUser||currentUser.uid!==ownerUid||!isSuperadminUid(currentUser.uid)||recoveryBusy||recoveryClickLockRef.current||recoveryError)return;
+    if(!recovery?.issues.some(issue=>issue.eventId===eventId))return;
+    const sameRecoverySession=()=>auth.currentUser===currentUser&&useAppStore.getState().user?.uid===currentUser.uid;
     recoveryClickLockRef.current = true;
     setRecoveryBusy(eventId);
     toast.loading('Reprocessando somente este evento...', { id: 'recovery-event' });
     try {
+      const token=await currentUser.getIdToken();
+      if(!sameRecoverySession())return;
       const response = await fetch(recoveryUrl, {
         method: 'POST',
-        headers: { authorization: `Bearer ${await currentUser.getIdToken()}`, 'content-type': 'application/json' },
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
         body: JSON.stringify({ eventId }), cache: 'no-store', credentials: 'omit',
       });
       const payload = await response.json();
-      if (auth.currentUser?.uid !== currentUser.uid) return;
+      if (!sameRecoverySession()) return;
       if (!response.ok || payload.ok !== true) throw new Error(payload.error || payload.relay?.results?.[0]?.error || 'Evento ainda nao foi enviado.');
       toast.success('Site aceitou o evento. WhatsApp não verificado.', { id: 'recovery-event' });
       await loadRecovery(true);
-      if (auth.currentUser?.uid !== currentUser.uid) return;
+      if (!sameRecoverySession()) return;
       await initData();
       if (auth.currentUser===currentUser&&useAppStore.getState().user?.uid===currentUser.uid&&ownerUid===currentUser.uid) setEntries(readSyncDiagnostics(currentUser.uid));
     } catch (error) {
-      if (auth.currentUser?.uid !== currentUser.uid) return;
+      if (!sameRecoverySession()) return;
+      setRecoveryError(true);
       toast.error('Reprocessamento não confirmado.', { id: 'recovery-event', description: operationalErrorExplanation(error) });
     } finally {
       setRecoveryBusy('');

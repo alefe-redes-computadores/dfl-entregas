@@ -3,7 +3,8 @@
 import {kickManualPixConfirmation,kickSitePixConfirmation} from '@/lib/integration/client/r76KitchenKick';
 import { DeliveryOriginBadge, deliveryShortChannel } from '@/components/deliveries/DeliveryOriginBadge';
 
-import { Suspense, useRef, useState, type ReactNode } from 'react';
+import { Suspense, useMemo, useRef, useState, type ReactNode } from 'react';
+import { reconcileBeverageCatalogLinks } from '@/lib/operation/beverage-normalization';
 import { ProfileAvatar } from '@/components/customers/ProfileAvatar';
 import { CustomerRelationshipPanel } from '@/components/customers/CustomerRelationshipPanel';
 import { CustomerReviewPanel } from '@/components/customers/CustomerReviewPanel';
@@ -104,6 +105,9 @@ function DeliveryDetailsContent() {
     state.customers.find((item) => item.id === delivery?.customer_id),
   );
   const allDeliveries = useAppStore(state=>state.deliveries);
+  const stockProducts=useAppStore(state=>state.stockProducts);
+  const beverageProducts=useMemo(()=>new Set(stockProducts.map(product=>product.id)),[stockProducts]);
+  const beverageLinks=useMemo(()=>reconcileBeverageCatalogLinks(delivery?.drinks||'',delivery?.drinks_catalog_links),[delivery?.drinks,delivery?.drinks_catalog_links]);
   const driver = useAppStore((state) => state.motoboys.find((item) => item.id === route?.motoboy_id));
   const assemblyMember = useAppStore((state) => state.teamMembers.find((item) => item.id === route?.assembly_member_id));
   const isTrackingOwner = isSuperadminUid(useAppStore((state) => state.user?.uid));
@@ -753,6 +757,7 @@ function DeliveryDetailsContent() {
         {delivery.drinks && (
           <InfoRow icon={CupSoda} label="Bebidas" value={delivery.drinks} />
         )}
+        {beverageLinks.length>0&&<details className="rounded-xl border border-zinc-800 p-2.5"><summary className="min-h-10 cursor-pointer text-xs font-bold text-zinc-300">Bebidas vinculadas ao catálogo · {beverageLinks.length}</summary><p className="mb-2 text-[11px] text-zinc-400">Vínculos registrados. Não representam baixa de estoque.</p>{beverageLinks.map(link=>beverageProducts.has(link.product_id)?<button key={link.product_id} type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/estoque/detalhes?id='+encodeURIComponent(link.product_id),true))} className="flex min-h-11 w-full items-center justify-between gap-2 border-t border-zinc-800 text-left text-xs font-bold text-sky-300"><span className="min-w-0 break-words">{link.name} · {link.qty} un</span><ChevronRight size={15} className="shrink-0"/></button>:<p key={link.product_id} className="border-t border-zinc-800 py-2 text-xs text-amber-300">{link.name} · produto não localizado na amostra</p>)}</details>}
 
       </section>
 

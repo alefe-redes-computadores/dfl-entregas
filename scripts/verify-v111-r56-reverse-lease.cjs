@@ -31,8 +31,8 @@ ok('PRE-APK preserva R55',()=>assert.match(pre,/verify-v111-r55-site-reliability
 ok('Novo teste estrutural registrado',()=>assert.match(pre,/verify-v111-r56-reverse-lease\.cjs/));
 ok('Novo teste comportamental registrado',()=>assert.match(pre,/test-v111-r56-reverse-lease\.cjs/));
 const diagnostic=fs.readFileSync('app/mais/diagnostico/page.tsx','utf8');
-ok('Troca de conta limpa recuperação anterior',()=>assert.match(diagnostic,/useEffect\(\(\) => \{ setRecovery\(null\); \}, \[user\?\.uid\]\)/));
-ok('Resposta de reprocessamento confere identidade',()=>assert.match(diagnostic,/const payload = await response\.json\(\);\s*if \(auth\.currentUser\?\.uid !== currentUser\.uid\) return;/));
+ok('Troca de conta limpa recuperação anterior',()=>{assert.match(diagnostic,/useEffect\(\(\) => \{ setRecovery\(null\);setRecoveryError\(false\); \}, \[user\?\.uid\]\)/);assert.match(diagnostic,/recoveryEvidence\?\.owner===ownerUid\?recoveryEvidence:null/);});
+ok('Resposta de reprocessamento confere identidade',()=>assert.match(diagnostic,/const payload = await response\.json\(\);\s*if \(!sameRecoverySession\(\)\) return;/));
 ok('Diagnóstico não muda estado de conta trocada',()=>assert.match(diagnostic,/if \(auth\.currentUser===currentUser&&useAppStore\.getState\(\)\.user\?\.uid===currentUser\.uid&&ownerUid===currentUser\.uid\) setEntries\(readSyncDiagnostics\(currentUser\.uid\)\)/));
 ok('Diagnóstico TSX parseável',()=>assert.equal(ts.createSourceFile('app/mais/diagnostico/page.tsx',diagnostic,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX).parseDiagnostics.length,0));
 console.log('R56 LEASE STRUCTURE: '+n+' verificações aprovadas');

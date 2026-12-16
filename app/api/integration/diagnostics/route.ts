@@ -25,8 +25,13 @@ export async function OPTIONS(req:NextRequest){
 async function authorize(req: NextRequest) {
   const header = req.headers.get('authorization') || '';
   if (!header.startsWith('Bearer ')) throw new Error('UNAUTHORIZED');
-  const decoded = await adminAuth.verifyIdToken(header.slice(7), true);
-  if (!isSuperadminUid(decoded.uid)) throw new Error('UNAUTHORIZED');
+  try {
+    const decoded = await adminAuth.verifyIdToken(header.slice(7), true);
+    if (!isSuperadminUid(decoded.uid)) throw new Error('UNAUTHORIZED');
+  } catch {
+    // Invalid, expired and revoked credentials are denied before any domain read.
+    throw new Error('UNAUTHORIZED');
+  }
 }
 
 function failure(req:NextRequest,error: unknown) {
