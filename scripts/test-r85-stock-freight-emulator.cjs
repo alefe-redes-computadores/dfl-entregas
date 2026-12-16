@@ -189,6 +189,25 @@ async function main(){
   assert.equal(viRace.filter(x=>x.status==='fulfilled').length,1,'one real completion wins');
   assert.equal((await firestore.getDocFromServer(viRef)).data().completed_at,atVI);
   console.log('VI FIRST ATTEMPT: revision-only, material conflicts, explicit CAS, session isolation, concurrent writes PASS');
+  // Actual Firestore write with an intentionally lost transport response.
+  // The wrapper reads the same document and must never execute a second write.
+  const confirmation=load(fs.readFileSync('lib/operation/critical-write-confirmation.ts','utf8'));
+  const attempt='0123456789abcdef0123456789abcdef',ackPatch={...viPatch,completion_operation_id:attempt};
+  await firestore.setDoc(viRef,{...originalVI,updated_at:revisionVI});
+  let ackWrites=0,ackReads=0;
+  const lostAck=Object.assign(Error('synthetic response lost after real commit'),{code:'unavailable'});
+  const recovered=await confirmation.confirmCriticalWrite({
+    stillCurrent:()=>true,
+    persist:async()=>{ackWrites++;await critical({...viInput,dataWithTimestamp:ackPatch,safeData:ackPatch});throw lostAck;},
+    readVerified:async()=>{ackReads++;const row=(await firestore.getDocFromServer(viRef)).data();return confirmation.confirmsSiteCompletion(row,{id:originalVI.id,attempt,at:atVI})?row:null;}
+  });
+  assert.equal(ackWrites,1);assert.equal(ackReads,1);assert.equal(recovered.completed_at,atVI);
+  assert.equal((await firestore.getDocFromServer(viCustomer)).data().orderCount,1);
+  await assert.rejects(()=>confirmation.confirmCriticalWrite({
+    stillCurrent:()=>true,persist:async()=>{throw lostAck;},
+    readVerified:async()=>{const row=(await firestore.getDocFromServer(viRef)).data();return confirmation.confirmsSiteCompletion(row,{id:originalVI.id,attempt:'other-attempt',at:atVI})?row:null;}
+  }),/Não foi possível confirmar/,'same final state is not proof of this attempt');
+  console.log('VI ACK readback: actual commit, one read, no replay, mismatched attempt rejected');
   // Explicit draft CAS is exercised using the very same real store transaction.
   const editId='gold-form-revision-order',formBase={id:editId,route_id:routeId,completed:false,source_system:'dfl_entregas',observation:'original'};
   const ref=firestore.doc(db,'deliveries',editId);

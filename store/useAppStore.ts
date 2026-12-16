@@ -12,7 +12,7 @@ import { exactWriteStorage } from '@/lib/store/exactWriteStorage';
 import { archiveNativeLegacyOperationalCache } from '@/lib/operation/financial-cache-archive';
 import {compatibleFinancialClaims,financialEpochBuild,FINANCIAL_CACHE_KEY,newFinancialEncoding} from '@/lib/operation/financial-epoch';
 import {assertNewFinancialEncodingAuthorized} from '@/lib/operation/financial-epoch-client';
-import { collection, doc, setDoc, getDoc, getDocs, getDocsFromServer, updateDoc, deleteDoc, writeBatch, deleteField, runTransaction, query, where, limit as firestoreLimit } from 'firebase/firestore';
+import { collection, doc, setDoc, getDoc, getDocFromServer, getDocs, getDocsFromServer, updateDoc, deleteDoc, writeBatch, deleteField, runTransaction, query, where, limit as firestoreLimit } from 'firebase/firestore';
 import { assertEntityRevision, guardedEntityUpdate, nextEntityRevision } from '@/lib/store/guardedEntityUpdate';
 import {samePurchaseCreationIntent,PurchaseAttemptConflict} from '@/lib/operation/purchase-draft-authority';
 import {assertReceiptDocumentConsistent} from '@/lib/operation/purchase-receipt';
@@ -20,6 +20,7 @@ import { createSerializedWriteQueue } from '@/lib/store/serializedWriteQueue';
 import { queueDeliveryDocuments } from '@/lib/store/atomicDeliveryWriteQueue';
 import { recordActionLatency } from '@/lib/operation/action-latency';
 import { beginOperationalWrite, finishOperationalWrite } from '@/lib/operation/operational-write-journal';
+import { confirmCriticalWrite, confirmsDeparture, confirmsSiteCompletion, newCriticalAttemptId, CriticalWriteUnverified } from '@/lib/operation/critical-write-confirmation';
 import { changedRouteOrderDocuments, routeSequenceValue, nextRouteInsertionIndex, routeHasProtectedOrder } from '@/lib/operation/route-sparse-order';
 import {parseRouteSequence,routeSequenceClaimKey,routeSequenceClaimNames,reserveRouteSequence} from '@/lib/operation/next-route-name';
 import { deliveryImportDocumentId, assertFreshRemoteImportIds } from '@/lib/operation/delivery-import-identity'; // DFL_R201_ATOMIC_IMPORT
@@ -1412,13 +1413,18 @@ export const useAppStore = create<AppState>()(
           started_by_name: startedByName,
           started_by_email: actor?.email || undefined,
         };
+        const departureAttempt=newCriticalAttemptId();
+        const departureReceipt=beginOperationalWrite('route_departure',actor.uid);
+        let departureConfirmed=false;
         try {
           const saved=await queueEntityWrite('routes',routeId,async()=>{
             if(!syncOwnerStillCurrent(actor.uid,get().user?.uid))throw Error('A conta mudou. Reabra a rota.');
             const ref=doc(db,'routes',routeId);
             const memberRefs=(await getDocsFromServer(query(collection(db,'deliveries'),where('route_id','==',routeId)))).docs.map(s=>s.ref);
             if(memberRefs.length>250)throw Error('Rota extensa. Revise os pedidos antes de iniciar.');
-            return runTransaction(db,async tx=>{
+            return confirmCriticalWrite<Route>({
+              stillCurrent:()=>syncOwnerStillCurrent(actor.uid,get().user?.uid),
+              persist:()=>runTransaction(db,async tx=>{
               const [routeSnap,...rows]=await Promise.all([tx.get(ref),...memberRefs.map(r=>tx.get(r))]);
               if(!routeSnap.exists())throw Error('Rota não encontrada no servidor.');
               const remote={...routeSnap.data(),id:routeSnap.id} as Route;
@@ -1431,15 +1437,25 @@ export const useAppStore = create<AppState>()(
               if(routeDepartureSignature(remote,remoteItems)!==signature||remoteItems.some(d=>!isCancelledSiteDelivery(d)&&(isSiteOrderAwaitingConfirmation(d)||isFutureScheduledDelivery(d))))throw new RouteDepartureConflict();
               if(!syncOwnerStillCurrent(actor.uid,get().user?.uid))throw Error('A conta mudou. Reabra a rota.');
               const now=new Date().toISOString();
-              const fields={started_at:now,departure_time:now,updated_at:nextEntityRevision(remote.updated_at??null),...audit,
+              const fields={started_at:now,departure_time:now,departure_operation_id:departureAttempt,updated_at:nextEntityRevision(remote.updated_at??null),...audit,
                 departure_ready_at:now,departure_ready_by_uid:actor.uid,departure_ready_signature:signature,departure_ready_count:routeDepartureActiveDeliveries(remote,remoteItems).length,
                 departure_ready_revision:(remote.departure_ready_revision||0)+1,departure_ready_revoked_at:null,departure_ready_last_confirmed_at:now};
               tx.update(ref,sanitizeForFirebase(fields));
               return {...remote,...fields};
+              }),
+              readVerified:async()=>{
+                const snap=await getDocFromServer(ref);
+                if(!snap.exists())return null;
+                const remote={...snap.data(),id:snap.id} as Route;
+                return confirmsDeparture(remote,{id:routeId,attempt:departureAttempt,uid:actor.uid,signature})?remote:null;
+              },
             });
           });
-          if(!syncOwnerStillCurrent(actor.uid,get().user?.uid))return;
+          departureConfirmed=true;
+          finishOperationalWrite(actor.uid,departureReceipt,'confirmed');
+          if(!syncOwnerStillCurrent(actor.uid,get().user?.uid))throw Error('A conta mudou após a confirmação. Consulte a rota na conta original.');
           set(state=>({routes:state.routes.map(r=>r.id===routeId&&r.updated_at===current.updated_at?saved:r)}));
+          if(saved.status!=='aberta')return;
 
           /*
            * Fast lane reverso:
@@ -1477,6 +1493,7 @@ export const useAppStore = create<AppState>()(
           void scheduleRouteDurationReminder(saved, get().storeSettings.notificationPreferences,get().storeSettings);
         } catch (error) {
           // No optimistic departure to roll back: the real start is only projected after ACK.
+          if(!departureConfirmed)finishOperationalWrite(actor.uid,departureReceipt,error instanceof CriticalWriteUnverified?'unverified':'failed');
           console.error(error);
           await recoverRouteDepartureConflict({error,refresh:()=>get().initData(),stillCurrent:()=>syncOwnerStillCurrent(actor.uid,get().user?.uid),syncing:()=>get().isSyncing,syncFailed:()=>get().syncError});
         }
@@ -2739,6 +2756,10 @@ export const useAppStore = create<AppState>()(
         const state = get();
         const deliveryToUpdate = state.deliveries.find((d) => d.id === id);
         if (!deliveryToUpdate) throw new Error('Entrega não encontrada.');
+        if(updatedData.completion_operation_id!==undefined)throw Error('A identidade da conclusão é gerenciada pela operação.');
+        const simpleSiteCompletion=deliveryToUpdate.source_system==='dfl_site'&&updatedData.completed===true&&
+          expectedUpdatedAt===undefined&&!linkedContactPatch&&Object.keys(updatedData).every(k=>k==='completed'||k==='confirmation_code');
+        if(simpleSiteCompletion&&deliveryToUpdate.completed===true)throw Error('Pedido já consta concluído. Confira o histórico; nenhuma nova baixa foi enviada.');
         assertEntityRevision(deliveryToUpdate,expectedUpdatedAt);
         // External logistics do not authorize direct receipts. Preserve historical evidence
         // when editing an already external order, including old imports.
@@ -2837,6 +2858,7 @@ export const useAppStore = create<AppState>()(
           (updatedData.payment_method!==undefined&&updatedData.payment_method!=='pix')))
           throw new Error('Pix confirmado pelo contrato de integração. Reversão exige conciliação financeira.');
         const isCompleting = updatedData.completed === true && deliveryToUpdate.completed !== true;
+        const completionAttempt=simpleSiteCompletion&&isCompleting?newCriticalAttemptId():null;
         const isReopening = updatedData.completed === false && deliveryToUpdate.completed === true;
         const urgencyChanged =
           updatedData.is_urgent !== undefined &&
@@ -2934,6 +2956,7 @@ export const useAppStore = create<AppState>()(
             ? { order_locked: false, order_updated_at: now }
             : {}),
           ...(isCompleting ? { completed_at: now } : {}),
+          ...(completionAttempt ? {completion_operation_id:completionAttempt} : {}),
           ...(isCompleting && deliveryToUpdate.source_system === 'dfl_site' && deliveryToUpdate.external_order_id
             ? {operational_completion_source:'dfl_entregas' as const,site_completion_sync_pending:true}
             : {}),
@@ -2950,6 +2973,7 @@ export const useAppStore = create<AppState>()(
         const nextDelivery = { ...deliveryToUpdate, ...dataWithTimestamp } as Delivery;
         if (isReopening) {
           delete nextDelivery.completed_at;
+          delete nextDelivery.completion_operation_id;
           if(nextDelivery.source_system==='dfl_site')delete nextDelivery.operational_completion_source;
         }
 
@@ -2991,6 +3015,9 @@ export const useAppStore = create<AppState>()(
 
         let deliveryCommitCompleted = false;
         let customerProjectionApplied=true;
+        let recoveredCompletion:Delivery|undefined;
+        let recoveredCustomer:Customer|null|undefined;
+        const completionReceipt=completionAttempt?beginOperationalWrite('delivery_completion',state.user?.uid):null;
         const conflictSnapshot:{delivery?:Delivery}={};
         const customerLinkChanged = updatedData.customer_id !== undefined && updatedData.customer_id !== deliveryToUpdate.customer_id;
         const criticalOperation = isCompleting || isReopening || routeChanged || isReturning || contactChanged || Boolean(linkedContactPatch) || confirmingSitePix || confirmingManualPix || convertingCashToPix || expectedUpdatedAt!==undefined || customerLinkChanged || updatedData.drinks_catalog_links!==undefined || updatedData.selected_place!==undefined;
@@ -3002,6 +3029,7 @@ export const useAppStore = create<AppState>()(
           if(convertingCashToPix)safeData.change_for=deleteField();
           if (isReopening) {
             safeData.completed_at = deleteField();
+            if(nextDelivery.source_system==='dfl_site')safeData.completion_operation_id=deleteField();
             if(nextDelivery.source_system==='dfl_site')safeData.operational_completion_source=deleteField();
           }
           batch.update(doc(db, 'deliveries', id), safeData);
@@ -3093,17 +3121,48 @@ export const useAppStore = create<AppState>()(
               // Métricas nunca escrevem em aliases ou recriam cadastros removidos.
               return !customerRef||projectionCustomerActive;
             }).then(applied=>{customerProjectionApplied=applied;});
+            const commitWithConfirmation=()=>completionAttempt?confirmCriticalWrite<void>({
+              persist:commitCritical,
+              stillCurrent:()=>syncOwnerStillCurrent(state.user?.uid,get().user?.uid),
+              readVerified:async()=>{
+                const snap=await getDocFromServer(doc(db,'deliveries',id));
+                if(!snap.exists())return null;
+                const remote={...snap.data(),id:snap.id} as Delivery;
+                if(!confirmsSiteCompletion(remote,{id,attempt:completionAttempt,at:now})||isCancelledSiteDelivery(remote))return null;
+                recoveredCompletion=remote;
+                if(customer&&updatedCustomerData&&syncOwnerStillCurrent(state.user?.uid,get().user?.uid)){
+                  try{
+                    const linked=await getDocFromServer(doc(db,'customers',customer.id));
+                    recoveredCustomer=linked.exists()&&!linked.data().merged_into?{...linked.data(),id:linked.id} as Customer:null;
+                  }catch{/* Do not infer the customer's derived metrics from a lost response. */}
+                }
+                return undefined;
+              },
+            }):commitCritical();
             await queueDeliveryDocuments(queueEntityWrite, [id], () =>
               updatedCustomerData && customer
-                ? queueEntityWrite('customers', customer.id, commitCritical)
-                : commitCritical()
+                ? queueEntityWrite('customers', customer.id, commitWithConfirmation)
+                : commitWithConfirmation()
             );
           } else {
             await queueDeliveryDocuments(queueEntityWrite, [id], () => batch.commit());
           }
           deliveryCommitCompleted = true;
-           if(criticalOperation&&!syncOwnerStillCurrent(state.user?.uid,get().user?.uid))return;
-          if(!customerProjectionApplied&&customer&&optimisticCustomer){
+          finishOperationalWrite(state.user?.uid,completionReceipt,'confirmed');
+          if(criticalOperation&&!syncOwnerStillCurrent(state.user?.uid,get().user?.uid))throw Error('A conta mudou após a confirmação. Consulte o pedido na conta original.');
+          if(recoveredCompletion){
+            const authoritative=mergeDeliveriesPreservingExpansion([recoveredCompletion],[deliveryToUpdate])[0];
+            set(current=>({
+              deliveries:rollbackUpdatedEntity(current.deliveries,authoritative,nextDelivery),
+              customers:customer&&optimisticCustomer
+                ? recoveredCustomer===null?current.customers.filter(item=>item!==optimisticCustomer)
+                  :rollbackUpdatedEntity(current.customers,recoveredCustomer??customer,optimisticCustomer)
+                :current.customers,
+              ...(customer&&optimisticCustomer&&recoveredCustomer===undefined?{syncError:true}:{})
+            }));
+            if(customer&&optimisticCustomer&&!recoveredCustomer)toast.warning('Baixa confirmada. Cadastro vinculado requer conferência.',{id:'delivery-customer-link:'+id});
+          }
+          if(!recoveredCompletion&&!customerProjectionApplied&&customer&&optimisticCustomer){
             // The server proved the customer document absent; evict only the
             // same optimistic cache object, never a newer local edit or remote row.
             set(current=>({customers:current.customers.filter(item=>item.id!==customer.id||item!==optimisticCustomer)}));
@@ -3268,8 +3327,10 @@ export const useAppStore = create<AppState>()(
           }
         } catch (error) {
           if (criticalOperation && !deliveryCommitCompleted) {
-            recordActionLatency('delivery_critical', Date.now() - criticalQueuedAt, 'failed');
+            finishOperationalWrite(state.user?.uid,completionReceipt,error instanceof CriticalWriteUnverified?'unverified':'failed');
+            recordActionLatency('delivery_critical', Date.now() - criticalQueuedAt, error instanceof CriticalWriteUnverified?'partial':'failed');
           }
+          if(!syncOwnerStillCurrent(state.user?.uid,get().user?.uid))throw error;
           if (deliveryCommitCompleted) {
             set({ syncError: true });
             console.error('Entrega salva, mas não foi possível fechar a rota automaticamente:', error);

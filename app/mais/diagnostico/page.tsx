@@ -272,8 +272,8 @@ export default function OperationalDiagnosticsPage() {
       </section>
       <section aria-label="Diário de confirmação operacional" className="mb-3 rounded-2xl border border-amber-500/20 bg-zinc-900/60 p-4">
         <h2 className="text-sm font-bold text-zinc-100">Confirmações de operações neste aparelho</h2>
-        <p className="mt-1 text-xs text-zinc-400">{writeHealth.pending} aguardando · {writeHealth.unverified} não verificadas após reinício · {writeHealth.failed} falhas · {writeHealth.confirmed} confirmadas.</p>
-        <p className="mt-2 text-[11px] text-zinc-500">Somente metadados locais: sem cliente, valor ou número de pedido. Não é fila de reenvio. Uma operação não verificada precisa ser conferida no histórico antes de repetir.</p>
+        <p className="mt-1 text-xs text-zinc-400">{writeHealth.pending} aguardando · {writeHealth.unverified} com confirmação pendente · {writeHealth.failed} falhas · {writeHealth.confirmed} confirmadas.</p>
+        <p className="mt-2 text-[11px] text-zinc-500">Somente metadados locais: sem cliente, valor ou número de pedido. Não é fila de reenvio. Uma operação sem resposta confirmada precisa ser conferida no histórico antes de repetir. A falta de resposta não prova falha.</p>
         {writeHealth.unverified > 0 && <button type="button" className="mt-3 rounded-lg border border-amber-500/30 px-3 py-2 text-xs font-semibold text-amber-200" onClick={async () => {
           if (!user?.uid || !(await confirmOperationalAction({title:'Reconhecer avisos?',description:'Confirme que já conferiu essas operações no histórico. Este botão apenas reconhece os avisos; não envia nem altera pedidos no servidor.',confirmLabel:'Reconhecer avisos'}))) return;
           acknowledgeUnverifiedWrites(user.uid);

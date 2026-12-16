@@ -4,7 +4,7 @@
  * nem credenciais. Uma operação pendente após reinício é NÃO VERIFICADA, jamais
  * 'confirmada' ou automaticamente repetida.
  */
-export type WriteKind = 'delivery' | 'route_order' | 'purchase' | 'stock_movement' | 'stock_integration';
+export type WriteKind = 'delivery' | 'route_order' | 'purchase' | 'stock_movement' | 'stock_integration' | 'route_departure' | 'delivery_completion';
 export type WriteStatus = 'pending' | 'confirmed' | 'failed' | 'unverified' | 'reviewed';
 export type WriteReceipt = { token: string; kind: WriteKind; status: WriteStatus; at: string; finishedAt?: string };
 export const WRITE_JOURNAL_EVENT = 'dfl:operational-write-journal';
@@ -12,7 +12,7 @@ const PREFIX = 'dfl-write-journal-v230:';
 // Limite somente para recibos encerrados/revisados. Pendências não expiram.
 const MAX_RESOLVED_ENTRIES = 40;
 const MAX_AGE_MS = 7 * 86400_000;
-const KINDS: readonly WriteKind[] = ['delivery','route_order','purchase','stock_movement','stock_integration'];
+const KINDS: readonly WriteKind[] = ['delivery','route_order','purchase','stock_movement','stock_integration','route_departure','delivery_completion'];
 const STATUSES: readonly WriteStatus[] = ['pending','confirmed','failed','unverified','reviewed'];
 const live = new Set<string>();
 let serial = 0;
@@ -83,11 +83,11 @@ export function beginOperationalWrite(kind: WriteKind, owner: string | undefined
   return token;
 }
 
-export function finishOperationalWrite(owner: string | undefined, token: string | null, status: 'confirmed' | 'failed'): void {
+export function finishOperationalWrite(owner: string | undefined, token: string | null, status: 'confirmed' | 'failed' | 'unverified'): void {
   if (!token) return;
   const items = readWriteJournal(owner);
   // Se o diagnóstico foi limpo durante a operação, não criar registro fictício.
-  const next = items.map((entry) => entry.token === token
+  const next = items.map((entry) => entry.token === token && entry.status==='pending'
     ? { ...entry, status, finishedAt: nowIso() } : entry);
   live.delete(token);
   if (next.some((entry) => entry.token === token)) save(owner, next);

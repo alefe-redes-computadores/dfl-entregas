@@ -353,6 +353,8 @@ export interface Route {
   departure_ready_revision?: number;
   departure_ready_revoked_at?: string | null;
   departure_ready_last_confirmed_at?: string | null;
+  /** Internal Entregas confirmation identity; not a public integration event. */
+  departure_operation_id?: string;
   end_time?: string;
   reopened_at?: string;
   auto_closed_at?: string;
@@ -564,6 +566,8 @@ export interface Delivery {
   operational_dismissal_reason?: string;
   operational_dismissal_source?: 'manual';
   operational_completion_source?: 'dfl_site' | 'dfl_entregas';
+  /** Internal receipt identity for a Site order completed in Entregas. */
+  completion_operation_id?: string;
   operational_completion_pending_route?: boolean;
   /** R18: durable obligation, cleared only by authenticated terminal ACK. */
   site_completion_sync_pending?: boolean;
