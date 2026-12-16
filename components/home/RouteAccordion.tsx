@@ -500,12 +500,15 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
   };
 
   const handleSyncSiteRoute = async () => {
-    if (actionBusy) return;
-
+    if (actionBusy||routeActionLock.current||!routeToolsOwner) return;
+    const owner=routeToolsOwner;
+    const sameOwner=()=>useAppStore.getState().user?.uid===owner;
+    routeActionLock.current=true;
     setActionBusy(true);
 
     try {
       await startRoute(route.id);
+      if(!sameOwner())return;
 
       if (Capacitor.isNativePlatform()) {
         void Haptics.notification({
@@ -513,17 +516,17 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
         }).catch(() => undefined);
       }
 
-      toast.success('Site sincronizado.', {
-        description:
-          'A rota permaneceu em andamento e a integração foi reconciliada agora.',
+      toast.success('Reprocessamento confirmado.', {
+        description:'O serviço concluiu a solicitação de integração. A saída física permanece registrada; entrega de mensagens não foi verificada.',
       });
     } catch (error) {
-      toast.error(
+      if(sameOwner())toast.error(
         error instanceof Error
           ? error.message
-          : 'Não foi possível sincronizar o Site.',
+          : 'Não foi possível confirmar a integração com o Site.',
       );
     } finally {
+      routeActionLock.current=false;
       setActionBusy(false);
     }
   };

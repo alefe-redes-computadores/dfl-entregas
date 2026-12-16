@@ -1396,7 +1396,7 @@ export const useAppStore = create<AppState>()(
         // A saída exige a conferência da assinatura atual; recuperação de rota já iniciada é separada.
         if (!routeStartedAt(current) && !expectedSignature && current.departure_ready_at &&
             !isRouteDepartureReady(current, routeDeliveries)) {
-          throw new Error('A rota mudou após ser conferida. Marque pronta novamente antes de despachar.');
+          throw new Error('A rota mudou após a conferência. Confira os itens atuais antes de iniciar.');
         }
         if (routeStartedAt(current)) {
           if(expectedSignature)throw Error('Esta rota já saiu. Confira o status atualizado.');
@@ -1490,6 +1490,7 @@ export const useAppStore = create<AppState>()(
             );
             })
             .catch((kickError) => {
+            if(!syncOwnerStillCurrent(actor.uid,get().user?.uid))return;
             console.warn(
               '[route-kick] falhou; fallback periódico preservado',
               kickError,
@@ -3265,6 +3266,7 @@ export const useAppStore = create<AppState>()(
                 result,
               ))
               .catch((kickError) => {
+                if(!syncOwnerStillCurrent(state.user?.uid,get().user?.uid))return;
                 console.warn(
                 '[route-kick:delivery] falhou; fallback periódico preservado',
                 kickError,
@@ -3285,7 +3287,9 @@ export const useAppStore = create<AppState>()(
               const affectedRoute = get().routes.find(r => r.id === affectedId);
               if (!affectedRoute || !routeStartedAt(affectedRoute)) continue;
               void kickSiteRoute(affectedId, { reason: 'manual_recovery', maxAttempts: 2 })
-                .catch(err => { console.warn('P12: vinculo alterado, Site pendente:',err);
+                .catch(err => {
+                  if(!syncOwnerStillCurrent(state.user?.uid,get().user?.uid))return;
+                  console.warn('P12: vinculo alterado, Site pendente:',err);
                   set({syncError:true}); toast.warning('Entrega salva; Site ainda precisa sincronizar a rota.');
                 });
             }
