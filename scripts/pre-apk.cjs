@@ -84,6 +84,7 @@ const tests=[
   'scripts/test-r231-global-closeout.cjs',
   'scripts/test-r230-offline-recovery.cjs',
   'scripts/test-vi-critical-confirmation.cjs',
+  'scripts/test-vi-relational-coverage.cjs',
   'scripts/test-r229-r3-swipe-undo.cjs',
   'scripts/test-r229-operational-performance.cjs',
   'scripts/test-r228-r4-regression-compat.cjs',

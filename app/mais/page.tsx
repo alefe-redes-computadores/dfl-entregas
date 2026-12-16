@@ -131,10 +131,10 @@ export default function MaisPage() {
     {isDiagnosticsAdmin && <section aria-label="Inteligência e integridade" className="space-y-2">
       <SectionHeading eyebrow="Operação" title="Inteligência e integridade"/>
       <div className="overflow-hidden rounded-[18px] border border-zinc-800 bg-zinc-900/35">
-        <Destination first tone="sky" icon={ShieldCheck} title="Diagnóstico local" description="Desempenho, integridade e dispositivo" onClick={()=>router.push('/mais/diagnostico')}/>
-        <Destination tone={health.summary.tone==='amber'?'amber':'emerald'} icon={Activity} title="Saúde dos serviços" description={health.summary.title} onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/saude',true))}/>
+        <Destination first tone="sky" icon={ShieldCheck} title="Diagnóstico local" description={syncError?'Atenção: confira a sincronização':'Evidências, confirmações e armazenamento'} onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/diagnostico',true))}/>
+        <Destination tone={health.summary.tone==='amber'?'amber':health.summary.tone==='green'?'emerald':'neutral'} icon={Activity} title="Saúde dos serviços" description={health.summary.title} onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/saude',true))}/>
         <Destination tone="sky" icon={RefreshCw} title="Sincronização" description={syncing?'Atualização em andamento':syncError?'Confira a falha e tente novamente':'Diagnóstico e atualização da nuvem'} onClick={()=>router.push('/mais/diagnostico')}/>
-        <Destination tone="violet" icon={Sparkles} title="Inteligência de clientes" description="Relacionamento, histórico e radar operacional" onClick={()=>router.push('/mais/inteligencia')}/>
+        <Destination tone="violet" icon={Sparkles} title="Inteligência de clientes" description="DFL Intelligence · relacionamento, dados e operação" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/inteligencia',true))}/>
       </div>
     </section>}
     {isDiagnosticsAdmin&&<section aria-label="Dados e recuperação" className="space-y-2"><SectionHeading eyebrow="Dados" title="Dados e recuperação"/><div className="overflow-hidden rounded-[18px] border border-zinc-800 bg-zinc-900/35"><Destination first tone="sky" icon={RefreshCw} title="Recuperação de eventos e dados" description="Consultar eventos do Site, confirmação e diagnóstico" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/diagnostico',true))}/><Destination tone="violet" icon={ShieldCheck} title="Auditoria e integridade" description="Evidências e verificações operacionais" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/acompanhamento/auditoria',true))}/></div></section>}
