@@ -208,6 +208,57 @@ async function main(){
     readVerified:async()=>{const row=(await firestore.getDocFromServer(viRef)).data();return confirmation.confirmsSiteCompletion(row,{id:originalVI.id,attempt:'other-attempt',at:atVI})?row:null;}
   }),/Não foi possível confirmar/,'same final state is not proof of this attempt');
   console.log('VI ACK readback: actual commit, one read, no replay, mismatched attempt rejected');
+  // The exact production departure transaction and readback closure.
+  // Only transport loss is injected; persistence and races use the real emulator.
+  const departureBegin=store.indexOf("const saved=await queueEntityWrite('routes',routeId,async()=>{",store.indexOf('startRoute: async'));
+  const departureEnd=store.indexOf('departureConfirmed=true;',departureBegin);
+  assert(departureBegin>0&&departureEnd>departureBegin);
+  const departureSource=store.slice(departureBegin,departureEnd);
+  const time=loadIdentity('lib/operational-time.ts'),site=loadIdentity('lib/integration/site-order.ts'),schedule=loadIdentity('lib/scheduled-delivery.ts');
+  const departure=async({database=db,current,routeDeliveries,departureAttempt,loseAck=false,currentUid=owner})=>{
+    let transactionCalls=0,readbacks=0;
+    const signature=membership.routeDepartureSignature(current,routeDeliveries);
+    const run=load('export async function run(input){const {db,current,routeDeliveries,departureAttempt,signature,currentUid}=input;const routeId=current.id;const actor={uid:owner};const audit={started_by_uid:owner,started_by_name:"Operador sintético"};const get=()=>({user:{uid:currentUid}});'+departureSource+'return saved;}',{},{
+      ...firestore,...membership,...guards,...guarded,...confirmation,...time,...site,...schedule,owner,syncOwnerStillCurrent,sanitizeForFirebase,
+      queueEntityWrite:(_collection,_id,work)=>work(),
+      getDocFromServer:ref=>{readbacks++;return firestore.getDocFromServer(ref);},
+      runTransaction:async(database,fn)=>{transactionCalls++;const value=await firestore.runTransaction(database,tx=>fn({get:ref=>tx.get(ref),update:(ref,patch)=>tx.update(ref,sanitizeForFirebase(patch))}));if(loseAck)throw lostAck;return value;}
+    }).run;
+    const saved=await run({db:database,current,routeDeliveries,departureAttempt,signature,currentUid});
+    return {saved,transactionCalls,readbacks};
+  };
+  const viRoute={id:'vi-departure-real',name:'Rota sintética',status:'aberta',motoboy_id:'fixture-courier',motoboy_name:'Entregador',change_money:0,updated_at:now};
+  const viMember={id:'vi-departure-member',route_id:viRoute.id,origin:'loja',fulfillment_mode:'delivery',completed:false,customer_id:'fixture-client',payment_method:'dinheiro',value:30,customer_charge:30,updated_at:now};
+  const vr=firestore.doc(db,'routes',viRoute.id),vmember=firestore.doc(db,'deliveries',viMember.id);
+  const resetDeparture=async(routePatch={},memberPatch={})=>{
+    await firestore.setDoc(vr,{...viRoute,...routePatch});
+    await firestore.setDoc(vmember,{...viMember,...memberPatch});
+  };
+  await resetDeparture({updated_at:revisionVI},{updated_at:revisionVI});
+  const departureInput={current:viRoute,routeDeliveries:[{...viMember,is_expanded:true}],departureAttempt:attempt};
+  const dispatched=await departure({...departureInput,loseAck:true});
+  const persistedDeparture=(await firestore.getDocFromServer(vr)).data();
+  assert.equal(dispatched.transactionCalls,1);assert.equal(dispatched.readbacks,1);
+  assert.equal(dispatched.saved.departure_operation_id,attempt);
+  assert.equal(persistedDeparture.started_at,persistedDeparture.departure_time);
+  assert.equal(persistedDeparture.departure_ready_signature,membership.routeDepartureSignature(viRoute,[{...viMember,updated_at:revisionVI}]));
+  await assert.rejects(()=>departure({...departureInput,departureAttempt:'other-attempt'}),/rota mudou/i);
+  assert.equal((await firestore.getDocFromServer(vr)).data().departure_operation_id,attempt);
+  for(const change of [{value:31},{customer_charge:31},{observation:'Nova instrução'},{route_id:'other-route'}]){
+    await resetDeparture({}, {...change,updated_at:revisionVI});
+    await assert.rejects(()=>departure(departureInput),/rota mudou/i);
+    assert.equal((await firestore.getDocFromServer(vr)).data().started_at,undefined);
+  }
+  await resetDeparture({motoboy_id:'other-courier',updated_at:revisionVI});
+  await assert.rejects(()=>departure(departureInput),/rota mudou/i);
+  await resetDeparture();
+  await assert.rejects(()=>departure({...departureInput,currentUid:'other-account'}),/conta mudou/);
+  const departureRace=await Promise.allSettled([departure(departureInput),departure({...departureInput,database:db2,departureAttempt:'second-attempt'})]);
+  assert.equal(departureRace.filter(x=>x.status==='fulfilled').length,1,'one physical departure wins');
+  const winner=departureRace.find(x=>x.status==='fulfilled').value;
+  assert.equal(winner.readbacks,0,'normal confirmed path does not read back');
+  assert.equal((await firestore.getDocFromServer(vr)).data().departure_operation_id,winner.saved.departure_operation_id);
+  console.log('VI DEPARTURE: exact production transaction, first attempt, lost response, actual two-client race, material conflict and session protection PASS');
   // Explicit draft CAS is exercised using the very same real store transaction.
   const editId='gold-form-revision-order',formBase={id:editId,route_id:routeId,completed:false,source_system:'dfl_entregas',observation:'original'};
   const ref=firestore.doc(db,'deliveries',editId);

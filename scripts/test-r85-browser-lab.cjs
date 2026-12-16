@@ -78,7 +78,10 @@ export function AuthGuard({children}:{children:React.ReactNode}){
  window.addEventListener('dfl:lab-completed-mixed',()=>useAppStore.setState(state=>({deliveries:[...state.deliveries,{...delivery('fixture-completed-wpp','loja','pickup','Retirada WPP sintética',true),manual_commercial_channel:'whatsapp',customer_id:'fixture-mixed-wpp',payment_method:'cartao',is_paid:false},{...delivery('fixture-completed-99','food99','external_delivery','Plataforma 99 sintética',true),customer_id:'fixture-mixed-99',payment_method:null,payment_state:'platform_managed',is_paid:false}] as any})),{once:true});
  window.addEventListener('dfl:lab-completed-restore',()=>useAppStore.setState(state=>({deliveries:state.deliveries.filter(d=>!d.id.startsWith('fixture-completed-'))})),{once:true});
  if(window.sessionStorage.getItem('r85:vi-relations')==='1'){
-   useAppStore.setState(state=>({deliveries:state.deliveries.map(d=>d.id==='fixture-stop'?{...d,customer_id:'fixture-missing-id'}:d)}));
+   useAppStore.setState(state=>({
+     deliveries:state.deliveries.map(d=>d.id==='fixture-stop'?{...d,customer_id:'fixture-missing-id'}:d),
+     stockSupplies:[{id:'vi-purchase-fixture',supplier_id:'fixture-bakery',supplier:'Padaria Laboratório',purchaser_id:'fixture-buyer',purchaser_name:'Comprador Laboratório',occurred_at:now,created_at:now,updated_at:now,status:'recebido',items:[{id:'vi-item',name:'Refrigerante Fixture Normal',quantity:2,unit:'un',stock_product_id:'fixture-ok',total_price:12}],products_amount:12,total_amount:12}]
+   }));
  }
  if(window.sessionStorage.getItem('r85:site-edit-identity')==='1'){
    useAppStore.setState(state=>({deliveries:state.deliveries.map(d=>d.id==='fixture-stop'?{...d,source_system:'dfl_site',external_order_id:'site-fixture-20261211'}:d)}));
@@ -1616,6 +1619,23 @@ try{
     await viPage.getByRole('region',{name:'Integridade relacional'}).getByRole('button',{name:/Pedido → cliente.*Destino não encontrado na amostra/}).waitFor();
     assert(await viPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'VI evidence no horizontal overflow');
     await viPage.screenshot({path:path.join(artifacts,'vi-intelligence-relations-'+width+'.png'),fullPage:true});
+    await viPage.goto(base+'/abastecimentos/detalhes?id=vi-purchase-fixture',{waitUntil:'domcontentloaded',timeout:120000});
+    await viPage.getByRole('button',{name:'Abrir produto vinculado',exact:false}).click();
+    await viPage.waitForURL(u=>u.pathname==='/estoque/detalhes'&&u.searchParams.get('id')==='fixture-ok');
+    const history=viPage.getByRole('region',{name:'Compras vinculadas'});
+    await history.getByRole('button',{name:/Compras vinculadas/}).click();
+    const purchase=history.getByRole('button',{name:/Padaria Laboratório/});
+    await purchase.waitFor();
+    await viPage.screenshot({path:path.join(artifacts,'vi-stock-purchases-'+width+'.png'),fullPage:true});
+    await purchase.click();
+    await viPage.waitForURL(u=>u.pathname==='/abastecimentos/detalhes'&&u.searchParams.get('id')==='vi-purchase-fixture');
+    await viPage.getByRole('button',{name:'Padaria Laboratório',exact:true}).click();
+    await viPage.waitForURL(u=>u.pathname==='/estoque/fornecedores'&&u.searchParams.get('id')==='fixture-bakery');
+    const supplierHistory=viPage.getByRole('region',{name:'Compras vinculadas'});
+    await supplierHistory.getByRole('button',{name:/Compras vinculadas/}).click();
+    await supplierHistory.getByRole('button',{name:/Padaria Laboratório/}).waitFor();
+    assert(await viPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'VI purchase history no horizontal overflow');
+    await viPage.screenshot({path:path.join(artifacts,'vi-supplier-purchases-'+width+'.png'),fullPage:true});
     console.log('DFL_VI_RELATIONAL_BROWSER_PASS width='+width);
   }finally{await viPage.close();}
   // LH projection uses synthetic observations only; no authenticated provider or production traffic.
