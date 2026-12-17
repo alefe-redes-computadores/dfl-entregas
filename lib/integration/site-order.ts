@@ -42,6 +42,7 @@ export interface DflSiteOrderEventPayloadV1 {
   tipoEntrega: 'delivery' | 'pickup';
   deliverySnapshot: DflSiteDeliverySnapshotV1 | null;
 
+  observacao?: string | null;
   itens: unknown;
   subtotal: number;
   taxaEntrega: number;
@@ -396,6 +397,7 @@ export function commercialSnapshotFromSite(payload: DflSiteOrderEventPayloadV1):
     }];
   });
   return {
+    ...(optionalString(payload.observacao) ? { order_note: optionalString(payload.observacao) } : {}),
     schema_version: 1, items, subtotal: payload.subtotal, delivery_fee: payload.taxaEntrega,
     discount: payload.desconto, coupon_code: optionalString(payload.cupom), reward_id: optionalString(payload.rewardId),
     total: payload.total, payment_method_raw: payload.metodoPagamento, change_for: normalizeSiteChangeFor(payload.trocoPara),

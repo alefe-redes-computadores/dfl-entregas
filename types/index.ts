@@ -391,6 +391,7 @@ export interface SiteOrderItemSnapshot {
 }
 
 export interface SiteOrderCommercialSnapshot {
+  order_note?: string;
   schema_version: 1;
   items: SiteOrderItemSnapshot[];
   subtotal: number;

@@ -753,6 +753,10 @@ export async function consumeDflSiteOrderUpdatedPersisted(
       // events cannot restore a cash collection after the local paid conversion.
       const converted=delivery.site_cash_pix_conversion_v1;
       const commercial= commercialSnapshotFromSite(event.payload);
+      // Older event producers omit this field. An explicit null clears it.
+      if (event.payload.observacao === undefined && delivery.site_order_commercial?.order_note) {
+        commercial.order_note = delivery.site_order_commercial.order_note;
+      }
       if(converted){
         if(Math.round(Number(event.payload.total)*100)!==converted.amount_cents||!delivery.site_order_commercial)throw Error('Alteração comercial exige conciliação do Pix convertido.');
         commercial.payment_method_raw=delivery.site_order_commercial.payment_method_raw;

@@ -98,6 +98,8 @@ function DeliveryDetailsContent() {
   const deliveriesReturn = operationalBackTarget('/entregas/details', searchParams.toString()) || (date ? `/entregas?date=${encodeURIComponent(date)}` : '/entregas');
   const dateSuffix = date ? `&date=${encodeURIComponent(date)}` : '';
   const delivery = useAppStore((state) => state.deliveries.find((item) => item.id === id));
+  const siteNote = delivery?.source_system === 'dfl_site' ? delivery.site_order_commercial?.order_note?.trim() : undefined;
+  const orderNotes = Array.from(new Set([siteNote, delivery?.observation?.trim()].filter(Boolean))).join('\n');
   const route = useAppStore((state) =>
     state.routes.find((item) => item.id === delivery?.route_id),
   );
@@ -693,7 +695,7 @@ function DeliveryDetailsContent() {
       </section>}
 
       {customer && isTrackingOwner && !isOperationalCustomer(customer) && <section className="space-y-2"><CustomerRelationshipPanel deliveries={allDeliveries.filter(d=>d.customer_id===customer.id)} internal={customer.exclude_from_analytics===true}/><CustomerReviewPanel key={delivery.id} customer={customer} deliveries={[delivery]} initialDeliveryId={delivery.id}/></section>}
-      {delivery.observation?.trim() && <section aria-label="Observações do pedido" className="rounded-2xl border border-amber-500/35 bg-amber-500/[.07] p-3.5"><h2 className="flex items-center gap-2 text-xs font-black text-amber-200"><AlertTriangle size={17}/> Observações do pedido</h2><p className="mt-2 whitespace-pre-wrap break-words text-sm font-semibold text-zinc-100">{delivery.observation}</p></section>}
+      {orderNotes && <section aria-label="Observações do pedido" className="rounded-2xl border border-amber-500/35 bg-amber-500/[.07] p-3.5"><h2 className="flex items-center gap-2 text-xs font-black text-amber-200"><AlertTriangle size={17}/> Observações do pedido</h2><p className="mt-2 whitespace-pre-wrap break-words text-sm font-semibold text-zinc-100">{orderNotes}</p></section>}
 
       {isTrackingOwner&&delivery.source_system!=='dfl_site'&&!delivery.external_order_id&&!delivery.completed&&!cancelled&&delivery.payment_method==='pix'&&paymentConfirmed&&!delivery.payment_splits?.length&&delivery.notify_whatsapp===true&&delivery.manual_messaging_opt_in_v1===true&&['delivery','pickup'].includes(mode)&&<section className="rounded-2xl border border-emerald-500/20 bg-zinc-900/45 p-3">
         <p className="text-xs font-black text-emerald-200">Aviso de confirmação Pix</p>

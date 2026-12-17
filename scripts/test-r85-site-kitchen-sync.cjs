@@ -60,3 +60,18 @@ console.log('R85 relational navigation and exact metric population OK.');
 for(const origin of ['/','/entregas?date=2026-11-29&motoboy=driver-1&status=pendentes','/rotas/details?id=route-1&date=2026-11-29','/abastecimentos/detalhes?id=supply-1','/estoque?filter=baixo','/loja/caixa-de-entrada?aba=site']){
  const href=withOperationalReturnTo('/entregas/nova',origin);assert.equal(nativeBackTarget('/entregas/nova',href.split('?')[1]),origin);
 }
+
+{
+ const mirror={exports:{}};
+ const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ new Function('require','module','exports',js)(()=>({}),mirror,mirror.exports);
+ const snapshot=mirror.exports.commercialSnapshotFromSite;
+ for(const tipoEntrega of ['pickup','delivery']){
+   const order={tipoEntrega,itens:[{name:'Lanche',quantity:1,unitPrice:12,observation:'Sem cebola'}],observacao:'  Separar em duas sacolas  '};
+   const result=snapshot(order);
+   assert.equal(result.order_note,'Separar em duas sacolas');
+   assert.equal(result.items[0].observation,'Sem cebola');
+   for(const observacao of [null,undefined,'  ',{}]) assert.equal(snapshot({...order,observacao}).order_note,undefined);
+ }
+ console.log('VI Site order notes: pickup, delivery, separate item notes, legacy and invalid inputs PASS');
+}
