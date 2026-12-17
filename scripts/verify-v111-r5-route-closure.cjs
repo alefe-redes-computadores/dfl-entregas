@@ -21,7 +21,17 @@ check(close.includes('isCancelledSiteDelivery(remote) !==') && close.includes('i
 check(close.includes('auto_closed_at: options.autoClosedAt') && close.includes('end_time: closedAt'), 'carimbo automático e duração histórica preservados');
 check(close.includes('analytics_sync_requested_at: now'), 'projeção analytics agenda processamento na hora real');
 check(close.includes('addIfoodPendingConfirmations(confirmationItems)'), 'fila pós-rota iFood preservada');
-check(route.includes('getDeliveriesByRoute(route.id).filter((delivery) => !isCancelledSiteDelivery(delivery) && !isAwaitingRedelivery(delivery))'), 'card operacional nao mostra retornos como pendencias na rota');
+check(/const routeRows = useMemo\(\s*\(\) => getDeliveriesByRoute\(route.id\),/.test(route) &&
+  (route.match(/getDeliveriesByRoute\(route.id\)/g)||[]).length===1, 'a rota consulta as entregas uma única vez');
+const visibleRows = route.match(/const deliveries = useMemo\(\(\) => (routeRows\.filter\(.*?\)), \[routeRows\]\);/);
+check(visibleRows && visibleRows[1] === 'routeRows.filter((delivery) => !isCancelledSiteDelivery(delivery) && !isAwaitingRedelivery(delivery))',
+  'card operacional nao mostra retornos como pendencias na rota');
+const select = new Function('routeRows','isCancelledSiteDelivery','isAwaitingRedelivery','return '+visibleRows[1]);
+const rows = [{id:1},{id:2,cancelled:true},{id:3,returned:true},{id:4,cancelled:true,returned:true},{id:5,completed:true}];
+assert.deepEqual(select(rows,d=>d.cancelled,d=>d.returned).map(d=>d.id),[1,5]);
+assert.equal(rows.length,5);
+check(route.includes('routeRows.filter(isAwaitingRedelivery).length') && route.includes('routeRows.length===0'),
+  'contagem de retornos e rota vazia usam a mesma origem sem remover registros');
 check(card.includes('!isCancelledSiteDelivery(item) && !completedIds.has(item.id)'), 'aviso de última entrega ignora cancelados');
 check(read('scripts/pre-apk.cjs').includes('scripts/verify-v111-r5-route-closure.cjs'), 'suíte incluída no PRE-APK');
 console.log('V111 R5: 15 contratos de fechamento aprovados.');

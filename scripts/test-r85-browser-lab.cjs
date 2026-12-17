@@ -1775,6 +1775,7 @@ try{
       await capture('st02-count',screen.getByText('Fechamento de estoque',{exact:true}),true);
       await visit('/confirmacoes');
       await capture('op17-workspace',screen.getByRole('heading',{name:'Central de Confirmações'}),true);
+      assert(await screen.getByRole('heading',{name:'Central de Confirmações'}).evaluate(el=>el.clientWidth>130 && el.scrollWidth<=el.clientWidth+1),'iFood header retains readable width');
       await visit('/entregas/details?id=fixture-ifood');
       const individual=screen.getByText('Confirmação iFood',{exact:true}).first();
       await individual.scrollIntoViewIfNeeded();

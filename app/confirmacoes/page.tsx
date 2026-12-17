@@ -681,7 +681,7 @@ export default function ConfirmacoesPage() {
 
   return (
     <div className="dfl-page">
-      <header className="flex items-center gap-3">
+      <header className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
         <button
           onClick={() => router.replace('/mais')}
           className="dfl-icon-button"
@@ -694,11 +694,12 @@ export default function ConfirmacoesPage() {
           <p className="text-[10px] font-black uppercase tracking-[0.18em] text-red-400">
             Operação iFood
           </p>
-          <h1 className="truncate font-heading text-xl font-black text-zinc-50">
+          <h1 className="break-words font-heading text-lg font-black leading-tight text-zinc-50 sm:text-xl">
             Central de Confirmações
           </h1>
         </div>
 
+        <div className="col-span-2 flex flex-wrap items-center justify-end gap-2 sm:col-span-1">
         <button
           onClick={() =>
             router.replace(
@@ -711,6 +712,7 @@ export default function ConfirmacoesPage() {
           Portal
         </button>
         <CreateAction label="Nova pendência" onClick={()=>setIsBatchOpen(true)} tone="rose" kind="shield"/>
+        </div>
       </header>
 
       <section className="rounded-[20px] border border-red-500/15 bg-gradient-to-br from-red-500/[0.06] to-zinc-950 px-3.5 py-3">
@@ -822,6 +824,7 @@ export default function ConfirmacoesPage() {
         <input
           value={query}
           onChange={(event) => setQuery(event.target.value)}
+          aria-label="Buscar pedido, cliente, ID ou código"
           placeholder="Buscar pedido, cliente, ID ou código"
           className="dfl-search pl-11 pr-16 focus:border-red-500/50"
         />
