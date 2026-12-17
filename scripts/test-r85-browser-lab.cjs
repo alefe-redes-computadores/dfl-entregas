@@ -306,6 +306,34 @@ try{
   await page.screenshot({path:path.join(artifacts,'rt01-r3-'+width+'.png'),fullPage:true});
   const cardBox=await rail.boundingBox(),toolBox=await toolbar.boundingBox(),departureBox=await route.locator('[data-dfl-route-departure="true"]').boundingBox();
   assert(cardBox.y+cardBox.height<=toolBox.y&&toolBox.y+toolBox.height<=departureBox.y,'RT01-R4 tools between order list and primary departure');
+  // RT03/F: validate reversible preparation without dispatching a real route.
+  {
+    await route.getByRole('button',{name:'Conferir saída',exact:true}).click();
+    const dialog=page.locator('[role="dialog"][aria-labelledby="route-departure-title"]');
+    await dialog.waitFor();
+    const progress=dialog.getByRole('progressbar',{name:'Itens conferidos'});
+    const tasks=dialog.getByRole('checkbox');
+    const count=await tasks.count();
+    assert(count>0);
+    assert.equal(await progress.getAttribute('aria-valuemax'),String(count));
+    const prepare=dialog.getByRole('button',{name:'Salvar conferência para sair depois'});
+    assert(await prepare.isDisabled());
+    assert(await dialog.getByRole('button',{name:'Conferir itens pendentes'}).isDisabled());
+    await page.screenshot({path:path.join(artifacts,'rt03-pending-'+width+'.png')});
+    for(let n=0;n<count;n++) if(!await tasks.nth(n).isChecked()) await tasks.nth(n).click();
+    assert.equal(await progress.getAttribute('aria-valuenow'),String(count));
+    assert(await prepare.isEnabled());
+    const start=dialog.getByRole('button',{name:/Tudo conferido.*Iniciar rota/});
+    assert(await start.isEnabled());
+    await start.scrollIntoViewIfNeeded();
+    await page.screenshot({path:path.join(artifacts,'rt03-ready-'+width+'.png')});
+    await tasks.first().click();
+    assert.equal(await progress.getAttribute('aria-valuenow'),String(count-1));
+    assert(await prepare.isDisabled());
+    assert(await dialog.getByRole('button',{name:'Conferir itens pendentes'}).isDisabled());
+    await dialog.getByRole('button',{name:'Fechar checklist'}).click();
+    await dialog.waitFor({state:'hidden'});
+  }
   await toolbar.click();
   await route.getByRole('region',{name:'Planejamento e sequência'}).waitFor();
   const sequence=route.getByRole('button',{name:/Expandir sequência da/});
