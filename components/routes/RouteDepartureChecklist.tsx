@@ -11,7 +11,8 @@ import { groupDeliveriesByStop } from '@/lib/route-stops';
 import { orderConfirmationCode } from '@/lib/operation/ifoodOrderCode';
 import { departureStopSummary } from '@/lib/operation/departure-stop-summary';
 import { aggregateRouteBeverages } from '@/lib/operation/route-beverage-checklist';
-import { routeDepartureActiveDeliveries,routeDepartureSignature,isRouteDepartureReady,departureTaskKeys } from '@/lib/operation/route-departure-readiness';
+import { SiteOrderSnapshot } from '@/components/home/SiteOrderSnapshot';
+import { departureManifest,departureTaskKeys } from '@/lib/operation/route-departure-readiness';
 import { deriveDeliveryPaymentState } from '@/lib/delivery-finance';
 import { deliverySplitStatus } from '@/lib/delivery-payment-split';
 import { useOperationalDialog } from '@/hooks/useOperationalDialog';
@@ -39,8 +40,9 @@ export function RouteDepartureChecklist({
   onConfirm,
   onPrepare,
 }: Props) {
-  const deliveries=useMemo(()=>routeDepartureActiveDeliveries(route,allDeliveries),[route.id,allDeliveries]);
-  const signature=routeDepartureSignature(route,allDeliveries);
+  const { active: deliveries, signature, ready } = useMemo(
+    () => departureManifest(route, allDeliveries), [route, allDeliveries],
+  );
   const [draft,setDraft]=useState<{signature:string|null;checked:string[]}|null>(null);
   const panelRef=useRef<HTMLDivElement>(null),closeRef=useRef<HTMLButtonElement>(null);
   const submitFlight=useRef(false);
@@ -116,7 +118,7 @@ export function RouteDepartureChecklist({
     cash:{title:'Dinheiro e troco',detail:'Conferir os valores e a bag'},
     instructions:{title:'Destinos e instruções',detail:hasIfoodOrders?'Endereços, referências e códigos iFood':'Endereços e referências'},
   };
-  const checked=draft?.signature===signature?draft.checked:isRouteDepartureReady(route,allDeliveries)?taskKeys:[];
+  const checked=draft?.signature===signature?draft.checked:ready?taskKeys:[];
   const done=taskKeys.filter(k=>checked.includes(k)).length;
   const complete=Boolean(route.status==='aberta'&&!route.started_at&&!route.departure_time&&signature&&taskKeys.length&&done===taskKeys.length);
   const submit=async(prepare:boolean)=>{
@@ -200,6 +202,15 @@ export function RouteDepartureChecklist({
           {draft&&draft.signature!==signature&&<p role="status" className="text-xs text-amber-300">A rota mudou. Confira os itens novamente.</p>}
         </section>
 
+        {deliveries.map(order => order.source_system === 'dfl_site' && order.site_order_commercial && (
+          <details key={order.id} className="mt-3 rounded-2xl border border-zinc-800 p-3">
+            <summary className="cursor-pointer break-words text-xs font-bold text-zinc-200">
+              Conferir pedido · {order.order_id || order.customer_name || 'Site'}
+              {order.site_order_commercial.order_note && <span className="block whitespace-pre-wrap text-amber-300">{order.site_order_commercial.order_note}</span>}
+            </summary>
+            <SiteOrderSnapshot delivery={order} privacy showNote={false} />
+          </details>
+        ))}
         {stopSummary.length > 0 && (
           <section className="mt-3 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-3" aria-label="Conferência por parada física">
             <div className="flex items-center justify-between gap-2">

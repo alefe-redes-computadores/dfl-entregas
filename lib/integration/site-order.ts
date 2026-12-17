@@ -410,7 +410,7 @@ const siteText=(v:unknown)=>String(v??'').trim();
 const siteMoney=(v:unknown)=>{const n=Number(v);return Number.isFinite(n)?n:0};
 export function siteOrderItemsFromPayload(value:unknown):import('@/types').SiteOrderItemSnapshot[]{
  if(!Array.isArray(value))return[];
- return value.flatMap(raw=>{const i=siteRecord(raw),id=siteText(i.id),name=siteText(i.name);if(!id||!name)return[];const quantity=Math.max(1,Math.trunc(siteMoney(i.quantity)||1));const unitPrice=Math.max(0,siteMoney(i.unitPrice??i.unit_price??i.price??i.preco));const detailsItems=Array.isArray(i.detailsItems)?i.detailsItems.map(siteText).filter(Boolean):[];const selectedAddons=Array.isArray(i.selectedAddons)?i.selectedAddons.flatMap(a=>{const x=siteRecord(a),aid=siteText(x.id),an=siteText(x.name);return aid&&an?[{id:aid,name:an,price:Math.max(0,siteMoney(x.price))}]:[]}):[];return[{
+ return value.flatMap(raw=>{const i=siteRecord(raw),id=siteText(i.id),name=siteText(i.name ?? i.nome);if(!id||!name)return[];const quantity=Math.max(1,Math.trunc(siteMoney(i.quantity ?? i.qtd)||1));const unitPrice=Math.max(0,siteMoney(i.unitPrice??i.unit_price??i.price??i.preco));const detailsItems=Array.isArray(i.detailsItems)?i.detailsItems.map(siteText).filter(Boolean):[];const selectedAddons=normalizeSiteAddons(i.selectedAddons ?? i.selected_addons ?? i.adicionais);return[{
   id,
   name,
   quantity,
@@ -419,7 +419,7 @@ export function siteOrderItemsFromPayload(value:unknown):import('@/types').SiteO
   unit_price: unitPrice,
   line_total: Math.max(0, siteMoney(i.lineTotal??i.line_total) || unitPrice * quantity),
   selected_addons: selectedAddons,
-  observation: siteText(i.observation) || undefined,
+  observation: siteText(i.observation ?? i.observacao) || undefined,
   details_title: siteText(i.detailsTitle) || undefined,
   details_items: detailsItems,
   included_extras: siteText(i.includedExtras) || undefined,

@@ -83,6 +83,7 @@ const tests=[
   'scripts/test-delivery-form-draft.cjs',
   'scripts/test-r231-global-closeout.cjs',
   'scripts/test-r230-offline-recovery.cjs',
+  'scripts/test-r242-site-combo-receiver.cjs',
   'scripts/test-vi-critical-confirmation.cjs',
   'scripts/test-vi-relational-coverage.cjs',
   'scripts/test-vi-related-purchases.cjs',

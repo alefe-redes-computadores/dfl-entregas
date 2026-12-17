@@ -20,6 +20,12 @@ const delivery=(id,more={})=>({id,route_id:'route1',order_index:id==='d1'?0:1,cu
  address_string:'Rua '+id,source_system:'dfl_entregas',origin:'loja',completed:false,updated_at:'2026-11-05T11:00:00Z',...more});
 const route={id:'route1',status:'aberta',motoboy_id:'m1',motoboy_name:'Entregador',updated_at:'2026-11-05T11:00:00Z'};
 const members=[delivery('d1'),delivery('d2')];
+const siteItem={id:'burger',name:'Lanche',quantity:2,selected_addons:[{id:'egg',name:'Ovo',price:2}]};
+const manifest=(note,item)=>h.departureManifest(route,[{...members[0],source_system:'dfl_site',site_order_commercial:{order_note:note,items:[item]}}]);
+const baselineSite=manifest('Separar',siteItem);
+for(const changed of [manifest('Outra',siteItem),manifest('Separar',{...siteItem,selected_addons:[...siteItem.selected_addons,...siteItem.selected_addons]}),manifest('Separar',{...siteItem,observation:'Sem sal'})]){
+  ok(changed.signature!==baselineSite.signature,'material Site content invalidates preparation even at unchanged revision');
+}
 const sig=h.routeDepartureSignature(route,members);
 ok(/^r266-v2-2-[a-f0-9]{16}$/.test(sig),'signature format stable and bounded');
 eq(h.routeDepartureSignature(route,[members[1],members[0]]),sig,'array order does not affect operational order');

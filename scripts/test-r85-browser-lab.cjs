@@ -343,6 +343,7 @@ try{
   await route.getByRole('region',{name:'Ferramentas e compartilhamento'}).getByRole('button',{name:/Enviar rota/}).waitFor();
   await route.getByRole('region',{name:'Ferramentas e compartilhamento'}).getByRole('button',{name:'Ver detalhes da rota',exact:true}).waitFor();
   assert.equal(await route.getByRole('region',{name:'Planejamento e sequência'}).count(),1,'planning and sharing coexist in same accordion');
+  await page.screenshot({path:path.join(artifacts,'op10-sequence-'+width+'.png'),fullPage:true});
   await toolbar.click();
   assert.equal(await route.getByRole('region',{name:'Planejamento e sequência'}).count(),0,'planning hidden when collapsed');
   assert.equal(await route.getByRole('region',{name:'Ferramentas e compartilhamento'}).count(),0,'sharing hidden when collapsed');
@@ -676,6 +677,7 @@ try{
     assert(await editOpt.isChecked(),'one selection authorizes current recipient on save');
     await editPhone.fill('34999990001');
     assert.equal(await editOpt.isChecked(),false,'changing existing phone invalidates old consent');
+    await editPage.screenshot({path:path.join(artifacts,'ctx07-edit-'+width+'.png'),fullPage:true});
     await editOpt.check();
     assert(await editOpt.isChecked(),'new recipient can be explicitly authorized once');
     await editPhone.fill('(55) 34999-92756');
@@ -1038,6 +1040,7 @@ try{
   await stockAlert.getByRole('button',{name:'Conferir estoque',exact:true}).click();
   await page.waitForURL(u=>u.pathname==='/estoque'&&u.searchParams.get('review')==='1');
   await page.getByText('Conferência de estoque',{exact:true}).waitFor();
+  await page.screenshot({path:path.join(artifacts,'st02-review-'+width+'.png'),fullPage:true});
   await page.getByRole('button',{name:'Reposição',exact:true}).waitFor();
   await page.goto(base+'/',{waitUntil:'domcontentloaded',timeout:120000});
   await page.getByRole('button',{name:/^Abrir central de alertas(?:$|:)/}).click();
@@ -1090,7 +1093,10 @@ try{
     await siteFilters.getByRole('button',{name:/Agendados ·/}).click();await siteFilters.getByRole('button',{name:'Aplicar',exact:true}).click();await siteFilters.waitFor({state:'hidden'});
     await inboxPage.getByRole('button',{name:'Filtros do Site',exact:true}).click();await siteFilters.getByRole('button',{name:/Agendados ·/}).waitFor();assert.equal(await siteFilters.getByRole('button',{name:/Agendados ·/}).getAttribute('aria-pressed'),'true');
     await siteFilters.getByRole('button',{name:'Limpar',exact:true}).click();await siteFilters.getByRole('button',{name:'Aplicar',exact:true}).click();
-    await inboxPage.getByRole('button',{name:'Importar',exact:true}).click();await inboxPage.getByRole('button',{name:'Filtros',exact:true}).click();
+    await inboxPage.getByRole('button',{name:'Importar',exact:true}).click();
+    await inboxPage.getByRole('button',{name:'Filtros',exact:true}).waitFor();
+    await inboxPage.screenshot({path:path.join(artifacts,'op05-import-'+width+'.png'),fullPage:true});
+    await inboxPage.getByRole('button',{name:'Filtros',exact:true}).click();
     const manualFilters=inboxPage.getByRole('dialog',{name:'Filtrar rascunhos da Caixa de Entrada'});await manualFilters.waitFor();await manualFilters.getByRole('button',{name:/Prontos/}).click();await manualFilters.getByRole('button',{name:'Aplicar',exact:true}).click();await manualFilters.waitFor({state:'hidden'});
     assert(await inboxPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'inbox fits viewport after filter migration');
     await inboxPage.screenshot({path:path.join(artifacts,'gold-inbox-filters-'+width+'.png'),fullPage:true});
@@ -1337,6 +1343,14 @@ try{
     const scope=cashPage.getByRole('region',{name:'Dinheiro da rota'});
     await scope.getByRole('button',{name:'Copiar dinheiro da rota'}).waitFor();
     assert.equal(await scope.getByRole('button').count(),1,'only one scope before completion');
+    const copySheet=cashPage.locator('.dfl-bottom-sheet').filter({has:scope});
+    await copySheet.getByText('Rota unificada',{exact:true}).waitFor();
+    await cashPage.screenshot({path:path.join(artifacts,'op15-sharing-'+width+'.png')});
+    const options=copySheet.getByRole('button',{name:/Checklist de saída/});
+    await options.click();
+    await copySheet.getByRole('group',{name:'Como enviar o checklist?'}).waitFor();
+    await cashPage.screenshot({path:path.join(artifacts,'op11-checklist-'+width+'.png')});
+    await options.click();
     await scope.getByRole('button',{name:'Copiar dinheiro da rota'}).click();
     await cashPage.waitForFunction(()=>window.__dflCopiedCash.includes('40,10')&&window.__dflCopiedCash.includes('12189251'));
     await cashPage.evaluate(()=>window.dispatchEvent(new Event('dfl:lab-cash-complete')));

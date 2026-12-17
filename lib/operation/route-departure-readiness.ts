@@ -15,7 +15,10 @@ export function routeDepartureActiveDeliveries(route: Pick<Route, 'id'>, deliver
 
 /** A ordem do array do Zustand não altera a assinatura; a ordem REAL da rota altera. */
 export function routeDepartureSignature(route: Route, deliveries: readonly Delivery[]): string | null {
-  const active = routeDepartureActiveDeliveries(route, deliveries);
+  return activeSignature(route, routeDepartureActiveDeliveries(route, deliveries));
+}
+
+function activeSignature(route: Route, active: readonly Delivery[]): string | null {
   if (!active.length) return null;
   const rows = active.map(d => [
     d.id, d.route_id, d.customer_id, d.address_string, d.order_index,
@@ -26,6 +29,11 @@ export function routeDepartureSignature(route: Route, deliveries: readonly Deliv
     d.manual_order_items, d.value, d.customer_charge, d.is_paid, d.payment_method,
     d.payment_state, d.change_for,
     JSON.stringify((d.payment_splits || []).map(p => [p.method,p.amountCents,p.tenderedCents ?? null])),
+    ...(d.site_order_commercial ? [JSON.stringify([
+      d.site_order_commercial.order_note,
+      (d.site_order_commercial.items ?? []).map(i => [i.id, i.name, i.quantity, i.unit_price, i.line_total,
+        i.observation, (i.selected_addons ?? []).map(a => [a.id, a.name, a.price])]),
+    ])] : []),
   ].map(str)).map(row=>JSON.stringify(row)).sort();
   const raw = JSON.stringify([route.id, route.motoboy_id || '', route.motoboy_name || '',str(route.change_money), rows]);
   // Dois acumuladores independentes: checksum operacional, não prova de segurança.
@@ -59,11 +67,18 @@ export function reconcileDepartureSignature(route:Route,observed:readonly Delive
   return routeDepartureSignature(route,normalized)===expected?actual:null;
 }
 
+export function departureManifest(route: Route, deliveries: readonly Delivery[]) {
+  const active = routeDepartureActiveDeliveries(route, deliveries);
+  const signature = activeSignature(route, active);
+  const ready = Boolean(route.status === 'aberta' && !route.started_at && !route.departure_time &&
+    route.departure_ready_at && signature && route.departure_ready_signature === signature &&
+    route.departure_ready_count === active.length);
+  return { active, signature, ready };
+}
+
 export function isRouteDepartureReady(route: Route, deliveries: readonly Delivery[]): boolean {
   if (route.status !== 'aberta' || route.started_at || route.departure_time || !route.departure_ready_at) return false;
-  const signature = routeDepartureSignature(route, deliveries);
-  return Boolean(signature && route.departure_ready_signature === signature &&
-    route.departure_ready_count === routeDepartureActiveDeliveries(route, deliveries).length);
+  return departureManifest(route, deliveries).ready;
 }
 
 export function routeDepartureNeedsReview(route: Route, deliveries: readonly Delivery[]): boolean {
