@@ -40,6 +40,13 @@ const stale=journal.sanitizeWriteJournal([{token:token2,kind:'purchase',status:'
 const unverified=journal.sanitizeWriteJournal([{token:'wabcdef-12345',kind:'purchase',status:'pending',at:new Date().toISOString()}]);
 ok(stale[0].status==='pending'&&unverified[0].status==='unverified','não confunde operação viva com pendente após reinício');
 journal.finishOperationalWrite(owner,token2,'failed');
+const uncertain=journal.beginOperationalWrite('route_departure',owner);
+journal.finishOperationalWrite(owner,uncertain,'unverified');
+ok(journal.writeJournalSummary(journal.readWriteJournal(owner)).unverified===1,'lost response is not a definitive failure');
+journal.finishOperationalWrite(owner,uncertain,'confirmed');
+ok(journal.writeJournalSummary(journal.readWriteJournal(owner)).unverified===1,'unknown cannot be promoted without a live confirmation');
+journal.finishOperationalWrite(owner,token,'failed');
+ok(journal.writeJournalSummary(journal.readWriteJournal(owner)).confirmed===1,'confirmed receipt cannot regress on later error');
 ok(journal.writeJournalSummary(journal.readWriteJournal(owner)).failed===1,'erro preservado sem falso sucesso');
 ok(journal.sanitizeWriteJournal([{token:'wabcdef-12345',kind:'delivery',status:'confirmed',at:'invalid'}]).length===0,'storage inválido não contamina UI');
 

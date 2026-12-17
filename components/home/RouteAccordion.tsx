@@ -215,8 +215,8 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
     route.id === 'rota-site-aguardando-confirmacao';
   const isVirtualRoute =
     isRecoveryRoute || isAwaitingRoute || isSiteAwaitingConfirmation;
-  const deliveries = useMemo(
-    () => getDeliveriesByRoute(route.id).filter((delivery) => !isCancelledSiteDelivery(delivery) && !isAwaitingRedelivery(delivery)),
+  const routeRows = useMemo(
+    () => getDeliveriesByRoute(route.id),
     [
       getDeliveriesByRoute,
       route.id,
@@ -227,7 +227,8 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
   );
   // Um único índice para os cards, preview e organizador. Quando um cliente
   // altera endereço/bairro, o snapshot invalida a geografia da rota.
-  const returnedCount = getDeliveriesByRoute(route.id).filter(isAwaitingRedelivery).length;
+  const deliveries = useMemo(() => routeRows.filter((delivery) => !isCancelledSiteDelivery(delivery) && !isAwaitingRedelivery(delivery)), [routeRows]);
+  const returnedCount = useMemo(() => routeRows.filter(isAwaitingRedelivery).length, [routeRows]);
   const { sortedDeliveries, pendingDeliveries, neighborMeta, stopMeta, allStopGroups, pendingStopGroups } = useOptimizedDeliveries(deliveries, getCustomerById, customers);
   // Derived operational figures share one snapshot instead of regrouping per JSX render.
   const { totalDeliveries, pendingDeliveriesCount, totalStops, pendingStopsCount, progressPercent } = useMemo(() => {
@@ -246,7 +247,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
 
   const startedAt = routeStartedAt(route);
   const isNotStarted = route.status === 'aberta' && !startedAt;
-  const emptyAssembly = isNotStarted && !isVirtualRoute && getDeliveriesByRoute(route.id).length===0;
+  const emptyAssembly = isNotStarted && !isVirtualRoute && routeRows.length===0;
   const departureReady = isRouteDepartureReady(route, deliveries);
   const departureNeedsReview = routeDepartureNeedsReview(route, deliveries);
   const isInProgress = route.status === 'aberta' && !!startedAt;
@@ -311,7 +312,10 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
   const legacyMotoboys=route.motoboy_id?[]:motoboys.filter(m=>m.name===route.motoboy_name);
   const motoboyObj = route.motoboy_id?motoboys.find(m=>m.id===route.motoboy_id):legacyMotoboys.length===1?legacyMotoboys[0]:undefined;
   const ifoodConfirmationMode = motoboyObj?.ifood_confirmation_mode || 'store';
-  const messageDetailMode = motoboyObj?.message_detail_mode === 'guided' ? 'guided' : 'compact';
+  const [shareMode, setShareMode] = useState<'compact' | 'guided' | null>(null);
+  const [previewKind, setPreviewKind] = useState<'route' | 'checklist' | 'cash'>('route');
+  const preferredMode = motoboyObj?.message_detail_mode === 'guided' ? 'guided' : 'compact';
+  const messageDetailMode = isCopyMenuOpen && shareMode ? shareMode : preferredMode;
   // Faturamento comercial, distinto de dinheiro a receber e do custo do motoboy.
   const routeRevenue = useMemo(() => deliveries.reduce((total, delivery) =>
     total + (isCancelledSiteDelivery(delivery) ? 0 : deliveryEconomicValue(delivery)), 0), [deliveries]);
@@ -441,10 +445,16 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
       ? firstValidTimestamp(startedAt)?.getTime()
       : null;
 
+    const uniqueDriverName = motoboyObj && motoboys.filter(m => m.name === motoboyObj.name).length === 1;
     const candidates = allRoutes
       .filter((candidate) => {
         if (candidate.id === route.id) return false;
-        if (candidate.motoboy_name !== route.motoboy_name) return false;
+        if (candidate.motoboy_id) {
+          if (candidate.motoboy_id !== (route.motoboy_id || motoboyObj?.id)) return false;
+        } else {
+          if (!motoboyObj || candidate.motoboy_name !== motoboyObj.name ||
+              !uniqueDriverName) return false;
+        }
         if (candidate.status !== 'fechada') return false;
         if (!candidate.end_time) return false;
 
@@ -478,6 +488,33 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
     return candidates[0] || null;
   };
 
+  // Preparar apenas enquanto o painel estiver aberto. Nenhum envio ou cópia na prévia.
+  const previewInput = useMemo(() => !isCopyMenuOpen || isPrivacyMode ? null : ({
+    route, pendingDeliveries, sortedDeliveries, getCustomerById, ifoodConfirmationMode,
+    messageDetailMode, storeAddress: storeSettings?.storeAddress || 'Patos de Minas, MG',
+    previous: getPreviousRoute(), previewKind,
+  } as const), [isCopyMenuOpen, isPrivacyMode, route, pendingDeliveries, sortedDeliveries,
+    customers, getCustomerById, ifoodConfirmationMode, messageDetailMode, storeSettings?.storeAddress,
+    allRoutes, motoboys, previewKind]);
+  const [preview, setPreview] = useState<{input: typeof previewInput; text: string} | null>(null);
+  useEffect(() => {
+    if (!previewInput) { setPreview(null); return; }
+    let current = true;
+    const input = previewInput;
+    async function prepare() {
+      try {
+        const text = input.previewKind === 'cash'
+          ? routeCashScopeMessage(input.route.name, input.sortedDeliveries, input.route.change_money || 0, input.getCustomerById, 'pending')
+          : (await generateRouteMessages(input.route, input.pendingDeliveries, input.storeAddress,
+            input.getCustomerById, input.previous, input.ifoodConfirmationMode, input.messageDetailMode))
+            .messages[input.previewKind === 'route' ? 0 : 1];
+        if (current) setPreview({ input, text: text || 'Prévia indisponível' });
+      } catch { if (current) setPreview({ input, text: 'Prévia indisponível' }); }
+    }
+    void prepare();
+    return () => { current = false; };
+  }, [previewInput]);
+
   const confirmStartRoute = async (signature:string) => {
     if (actionBusy) return;
     setActionBusy(true);
@@ -500,12 +537,15 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
   };
 
   const handleSyncSiteRoute = async () => {
-    if (actionBusy) return;
-
+    if (actionBusy||routeActionLock.current||!routeToolsOwner) return;
+    const owner=routeToolsOwner;
+    const sameOwner=()=>useAppStore.getState().user?.uid===owner;
+    routeActionLock.current=true;
     setActionBusy(true);
 
     try {
       await startRoute(route.id);
+      if(!sameOwner())return;
 
       if (Capacitor.isNativePlatform()) {
         void Haptics.notification({
@@ -513,17 +553,17 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
         }).catch(() => undefined);
       }
 
-      toast.success('Site sincronizado.', {
-        description:
-          'A rota permaneceu em andamento e a integração foi reconciliada agora.',
+      toast.success('Reprocessamento confirmado.', {
+        description:'O serviço concluiu a solicitação de integração. A saída física permanece registrada; entrega de mensagens não foi verificada.',
       });
     } catch (error) {
-      toast.error(
+      if(sameOwner())toast.error(
         error instanceof Error
           ? error.message
-          : 'Não foi possível sincronizar o Site.',
+          : 'Não foi possível confirmar a integração com o Site.',
       );
     } finally {
+      routeActionLock.current=false;
       setActionBusy(false);
     }
   };
@@ -1245,7 +1285,7 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
                 </button>
 
                 <div className="grid grid-cols-2 gap-2">
-                  <button onClick={() => setIsCopyMenuOpen(true)} className="flex min-h-12 items-center gap-2 rounded-xl border border-emerald-500/15 bg-emerald-500/[.05] p-2.5 text-left active:scale-[.98]">
+                  <button onClick={() => { setPreviewKind('route'); setShareMode(null); setChecklistOptionsOpen(false); setIsCopyMenuOpen(true); }} className="flex min-h-12 items-center gap-2 rounded-xl border border-emerald-500/15 bg-emerald-500/[.05] p-2.5 text-left active:scale-[.98]">
                     <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-emerald-400"><MessageCircle size={16}/></span>
                     <span><b className="block text-[11px] text-zinc-100">Enviar rota</b><small className="mt-0.5 block text-[9px] text-zinc-500">WhatsApp</small></span>
                   </button>
@@ -1515,6 +1555,22 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
              </div>
 
              <div className="flex flex-col gap-2.5">
+               {!isPrivacyMode && <section aria-label="Prévia da mensagem" className="space-y-2 rounded-2xl border border-emerald-500/20 bg-emerald-500/[.045] p-3">
+                 <div className="flex gap-1" role="group" aria-label="Conteúdo da prévia">
+                   {(['route','checklist','cash'] as const).map(kind => kind === 'cash' && !hasPhysicalCash ? null :
+                     <button type="button" key={kind} aria-pressed={previewKind===kind} onClick={()=>setPreviewKind(kind)}
+                       className="min-h-11 flex-1 rounded-xl text-xs font-bold text-zinc-400 aria-pressed:bg-emerald-500/15 aria-pressed:text-emerald-300">
+                       {{route:'Rota',checklist:'Checklist',cash:'Dinheiro'}[kind]}
+                     </button>)}
+                 </div>
+                 {previewKind !== 'cash' && <div className="flex gap-2" role="group" aria-label="Estilo da mensagem">
+                   {(['compact','guided'] as const).map(mode => <button type="button" key={mode} aria-pressed={messageDetailMode===mode}
+                     disabled={routeCopyBusy || routeCardBusy} onClick={()=>setShareMode(mode)}
+                     className="min-h-11 flex-1 rounded-xl bg-zinc-900 text-xs font-bold text-zinc-400 aria-pressed:text-emerald-300 aria-pressed:ring-1 aria-pressed:ring-emerald-500/40">
+                     {mode==='compact'?'Compacta':'Orientada'}</button>)}
+                 </div>}
+                 <p tabIndex={0} className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words text-xs leading-relaxed text-zinc-200 [overflow-wrap:anywhere]">{preview?.input===previewInput ? preview.text : 'Preparando prévia…'}</p>
+               </section>}
                <button type="button" disabled={routeCopyBusy || routeCardBusy} onClick={() => void handleCopyMessage(1)} className="flex min-h-[70px] items-center gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/[.09] p-3.5 text-left transition active:scale-[.99] disabled:opacity-50">
                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-emerald-300"><MapPinned size={21}/></span>
                  <span className="min-w-0 flex-1"><b className="block text-sm text-zinc-100">Rota unificada</b><small className="mt-0.5 block text-[11px] text-zinc-400">Sequência de paradas, contatos e mapa</small></span><Copy size={16} className="shrink-0 text-emerald-300"/>

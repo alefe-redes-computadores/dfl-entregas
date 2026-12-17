@@ -20,7 +20,7 @@ const store=read(paths[0]);
 check(store.includes('const [currentSnap, routeSnap,contactSnap,pixSnap] = await Promise.all(['),'consultas independentes da baixa correm em paralelo');
 check(store.includes('transaction.get(deliveryRef)')&&store.includes("transaction.get(doc(db, 'routes', nextRouteId))"),'duas leituras remotas preservadas');
 check(store.includes('assertRemoteDeliveryTransition(deliveryToUpdate, remoteDelivery, dataWithTimestamp, remoteRoute, needsRoute)'),'autoridade remota segue obrigatoria');
-check(store.includes("queueDeliveryDocuments(queueEntityWrite, [id], () =>")&&store.includes("queueEntityWrite('customers', customer.id, commitCritical)"),'FIFO por pedido e cliente mantido');
+check(store.includes("queueDeliveryDocuments(queueEntityWrite, [id], () =>")&&store.includes("queueEntityWrite('customers', customer.id, commitWithConfirmation)"),'FIFO por pedido e cliente mantido');
 check(store.includes('if (deliveryCommitCompleted)')&&store.includes('if (deletionCommitted)'),'rollback seletivo continua seguro');
 const card=read(paths[1]);
 check(card.includes("if (actionType === 'complete' && completionBusyRef.current) return;"),'bloqueio sincrono de acionamento repetido');

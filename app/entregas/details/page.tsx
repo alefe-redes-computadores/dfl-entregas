@@ -3,7 +3,8 @@
 import {kickManualPixConfirmation,kickSitePixConfirmation} from '@/lib/integration/client/r76KitchenKick';
 import { DeliveryOriginBadge, deliveryShortChannel } from '@/components/deliveries/DeliveryOriginBadge';
 
-import { Suspense, useRef, useState, type ReactNode } from 'react';
+import { Suspense, useMemo, useRef, useState, type ReactNode } from 'react';
+import { reconcileBeverageCatalogLinks } from '@/lib/operation/beverage-normalization';
 import { ProfileAvatar } from '@/components/customers/ProfileAvatar';
 import { CustomerRelationshipPanel } from '@/components/customers/CustomerRelationshipPanel';
 import { CustomerReviewPanel } from '@/components/customers/CustomerReviewPanel';
@@ -40,9 +41,11 @@ import {
   X,
 } from 'lucide-react';
 import { isSuperadminUid } from '@/lib/access/roles';
+import { deliveryMessageText } from '@/lib/whatsapp';
 import { toast } from '@/lib/operational-toast';
 import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
+import { SiteOrderSnapshot } from '@/components/home/SiteOrderSnapshot';
 import { useAppStore } from '@/store/useAppStore';
 import {
   fulfillmentLabel,
@@ -97,6 +100,11 @@ function DeliveryDetailsContent() {
   const deliveriesReturn = operationalBackTarget('/entregas/details', searchParams.toString()) || (date ? `/entregas?date=${encodeURIComponent(date)}` : '/entregas');
   const dateSuffix = date ? `&date=${encodeURIComponent(date)}` : '';
   const delivery = useAppStore((state) => state.deliveries.find((item) => item.id === id));
+  const [previewOpen,setPreviewOpen] = useState(false);
+  const privateView = useAppStore(state => state.isPrivacyMode);
+  const [sharing,setSharing] = useState(false);
+  const siteNote = delivery?.source_system === 'dfl_site' ? delivery.site_order_commercial?.order_note?.trim() : undefined;
+  const orderNotes = Array.from(new Set([siteNote, delivery?.observation?.trim()].filter(Boolean))).join('\n');
   const route = useAppStore((state) =>
     state.routes.find((item) => item.id === delivery?.route_id),
   );
@@ -104,6 +112,9 @@ function DeliveryDetailsContent() {
     state.customers.find((item) => item.id === delivery?.customer_id),
   );
   const allDeliveries = useAppStore(state=>state.deliveries);
+  const stockProducts=useAppStore(state=>state.stockProducts);
+  const beverageProducts=useMemo(()=>new Set(stockProducts.map(product=>product.id)),[stockProducts]);
+  const beverageLinks=useMemo(()=>reconcileBeverageCatalogLinks(delivery?.drinks||'',delivery?.drinks_catalog_links),[delivery?.drinks,delivery?.drinks_catalog_links]);
   const driver = useAppStore((state) => state.motoboys.find((item) => item.id === route?.motoboy_id));
   const assemblyMember = useAppStore((state) => state.teamMembers.find((item) => item.id === route?.assembly_member_id));
   const isTrackingOwner = isSuperadminUid(useAppStore((state) => state.user?.uid));
@@ -353,7 +364,7 @@ function DeliveryDetailsContent() {
         // O Site e a unica autoridade de estado comercial e de mensagens.
         // Resposta incerta NUNCA gera um segundo evento automatico.
         void kickSiteKitchenStage(delivery.id,step).then(result=>{
-          if(result.status==='queued')toast.success('Site recebeu a etapa de cozinha.',{description:'Acompanhe a confirmação da mensagem separadamente.'});
+          if(result.status==='queued')toast.success('Etapa de cozinha na fila.',{description:'Acompanhe a confirmação da mensagem separadamente.'});
           else if(result.status==='duplicate')toast.info('Etapa já reconhecida pela integração.');
           else toast.warning('Etapa salva no Entregas. Sincronização com Site pendente de confirmação.',{description:'Não repita o clique; a reconciliação usa o mesmo identificador.'});
         }).catch(()=>toast.warning('Etapa salva. Integração com Site sem confirmação.'));
@@ -418,7 +429,7 @@ function DeliveryDetailsContent() {
       } else {
         toast.success('Prontidão registrada no DFL. Sincronizando com o Site...');
         void kickSitePickupStage(delivery.id,'ready').then(result=>{
-          if(result.status==='queued'||result.status==='duplicate')toast.success('Retirada pronta sincronizada com o Site.');
+          if(result.status==='queued'||result.status==='duplicate')toast.success('Atualização de retirada na fila ou já registrada.');
           else toast.warning('Pronto salvo no DFL; confirmação do Site pendente. Não marque novamente.');
         }).catch(()=>toast.warning('Pronto salvo; sincronização com o Site ainda não confirmada.'));
       }
@@ -680,6 +691,31 @@ function DeliveryDetailsContent() {
         </div>
       </section>
 
+      {isTrackingOwner && !privateView && mode==='delivery' && route && !cancelled && !delivery.completed && (() => {
+        const message = previewOpen ? deliveryMessageText(delivery,customer?.name,undefined,[delivery],
+          typeof delivery.order_index==='number'?delivery.order_index+1:undefined,
+          driver?.ifood_confirmation_mode || 'store', driver?.message_detail_mode || 'compact') : '';
+        const act = async (share:boolean) => {
+          if (sharing || !message) return;
+          setSharing(true);
+          try {
+            if (share) await navigator.share({text:message});
+            else { await navigator.clipboard.writeText(message); toast.success('Pedido copiado.'); }
+          } catch(error) {
+            if (!(error instanceof Error && error.name==='AbortError')) toast.error(share?'Não foi possível compartilhar.':'Não foi possível copiar.');
+          } finally { setSharing(false); }
+        };
+        return <section className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-3">
+          <button type="button" aria-expanded={previewOpen} onClick={()=>setPreviewOpen(open=>!open)} className="flex min-h-11 w-full items-center gap-2 text-sm font-bold"><Bike size={17}/>Mensagem para o entregador<ChevronRight size={16} className={previewOpen?'ml-auto rotate-90':'ml-auto'}/></button>
+          {previewOpen && <>
+            <p className="whitespace-pre-wrap rounded-xl bg-emerald-500/[.06] p-3 text-xs leading-relaxed text-zinc-200 [overflow-wrap:anywhere]">{message || 'Prévia indisponível'}</p>
+            <div className="mt-2 flex gap-2">
+              <button type="button" disabled={!message||sharing} onClick={()=>void act(false)} className="min-h-11 flex-1 rounded-xl bg-zinc-800 text-sm font-bold">Copiar</button>
+              {typeof navigator!=='undefined' && typeof navigator.share==='function' && <button type="button" disabled={!message||sharing} onClick={()=>void act(true)} className="min-h-11 flex-1 rounded-xl bg-emerald-400 text-sm font-bold text-zinc-950">Compartilhar</button>}
+            </div>
+          </>}
+        </section>;
+      })()}
       {isTrackingOwner&&<OrderCommunicationPanel key={delivery.id} delivery={delivery}/>}
       {mode!=='external_delivery'&&!cancelled&&delivery.payment_method==='pix'&&(!paymentConfirmed||Boolean(delivery.site_pix_key_copied_at)||(isTrackingOwner&&delivery.source_system==='dfl_site'&&Boolean(delivery.site_payment_confirmed_at)))&&<section aria-label="Conferência Pix" className="rounded-2xl border border-amber-500/25 bg-zinc-900/45 p-3">
         <p className={'flex items-center gap-2 text-sm font-black '+(paymentConfirmed?'text-emerald-300':'text-amber-200')}><QrCode size={17}/>{paymentConfirmed?'Pix confirmado · não cobrar':'Pix aguardando conferência'}</p>
@@ -689,7 +725,8 @@ function DeliveryDetailsContent() {
       </section>}
 
       {customer && isTrackingOwner && !isOperationalCustomer(customer) && <section className="space-y-2"><CustomerRelationshipPanel deliveries={allDeliveries.filter(d=>d.customer_id===customer.id)} internal={customer.exclude_from_analytics===true}/><CustomerReviewPanel key={delivery.id} customer={customer} deliveries={[delivery]} initialDeliveryId={delivery.id}/></section>}
-      {delivery.observation?.trim() && <section aria-label="Observações do pedido" className="rounded-2xl border border-amber-500/35 bg-amber-500/[.07] p-3.5"><h2 className="flex items-center gap-2 text-xs font-black text-amber-200"><AlertTriangle size={17}/> Observações do pedido</h2><p className="mt-2 whitespace-pre-wrap break-words text-sm font-semibold text-zinc-100">{delivery.observation}</p></section>}
+      <SiteOrderSnapshot delivery={delivery} privacy showNote={false} />
+      {orderNotes && <section aria-label="Observações do pedido" className="rounded-2xl border border-amber-500/35 bg-amber-500/[.07] p-3.5"><h2 className="flex items-center gap-2 text-xs font-black text-amber-200"><AlertTriangle size={17}/> Observações do pedido</h2><p className="mt-2 whitespace-pre-wrap break-words text-sm font-semibold text-zinc-100">{orderNotes}</p></section>}
 
       {isTrackingOwner&&delivery.source_system!=='dfl_site'&&!delivery.external_order_id&&!delivery.completed&&!cancelled&&delivery.payment_method==='pix'&&paymentConfirmed&&!delivery.payment_splits?.length&&delivery.notify_whatsapp===true&&delivery.manual_messaging_opt_in_v1===true&&['delivery','pickup'].includes(mode)&&<section className="rounded-2xl border border-emerald-500/20 bg-zinc-900/45 p-3">
         <p className="text-xs font-black text-emerald-200">Aviso de confirmação Pix</p>
@@ -753,6 +790,7 @@ function DeliveryDetailsContent() {
         {delivery.drinks && (
           <InfoRow icon={CupSoda} label="Bebidas" value={delivery.drinks} />
         )}
+        {beverageLinks.length>0&&<details className="rounded-xl border border-zinc-800 p-2.5"><summary className="min-h-10 cursor-pointer text-xs font-bold text-zinc-300">Bebidas vinculadas ao catálogo · {beverageLinks.length}</summary><p className="mb-2 text-[11px] text-zinc-400">Vínculos registrados. Não representam baixa de estoque.</p>{beverageLinks.map(link=>beverageProducts.has(link.product_id)?<button key={link.product_id} type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/estoque/detalhes?id='+encodeURIComponent(link.product_id),true))} className="flex min-h-11 w-full items-center justify-between gap-2 border-t border-zinc-800 text-left text-xs font-bold text-sky-300"><span className="min-w-0 break-words">{link.name} · {link.qty} un</span><ChevronRight size={15} className="shrink-0"/></button>:<p key={link.product_id} className="border-t border-zinc-800 py-2 text-xs text-amber-300">{link.name} · produto não localizado na amostra</p>)}</details>}
 
       </section>
 

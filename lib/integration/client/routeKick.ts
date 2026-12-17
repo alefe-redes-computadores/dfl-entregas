@@ -55,8 +55,11 @@ export function routeKickUrl() {
     : '/api/integration/route-kick';
 }
 
-function firstRelayError(result: RouteKickResult | null) {
-  return result?.relay?.results?.find((item) => item.ok === false)?.error || '';
+class RouteKickFailure extends Error {}
+function safeFailure(status:number){
+  if(status===401||status===403)return 'Autorização da integração não confirmada. Confira a sessão.';
+  if(status===429)return 'Serviço temporariamente limitado. A integração continua pendente.';
+  return 'Não foi possível confirmar a integração com o Site.';
 }
 
 function shouldRetry(status: number, result: RouteKickResult | null) {
@@ -70,16 +73,12 @@ function shouldRetry(status: number, result: RouteKickResult | null) {
 async function parseRouteKickResponse(response: Response) {
   const contentType = response.headers.get('content-type') || '';
   if (!contentType.toLowerCase().includes('application/json')) {
-    const preview = (await response.text()).replace(/\s+/g, ' ').slice(0, 160);
-    throw new Error(
-      `Fast lane respondeu conteúdo inválido (HTTP ${response.status})` +
-      (preview ? `: ${preview}` : '.'),
-    );
+    throw new RouteKickFailure('Resposta da integração não reconhecida. A confirmação permanece pendente.');
   }
 
   const result = await response.json().catch(() => null) as RouteKickResult | null;
-  if (!result || typeof result !== 'object') {
-    throw new Error(`Fast lane respondeu JSON inválido (HTTP ${response.status}).`);
+  if (!result || typeof result !== 'object' || Array.isArray(result)) {
+    throw new RouteKickFailure('Resposta da integração não reconhecida. A confirmação permanece pendente.');
   }
   return result;
 }
@@ -93,13 +92,19 @@ export async function kickSiteRoute(
 
   const maxAttempts = Math.max(1, Math.min(3, Math.trunc(options.maxAttempts ?? 3)));
   const retryDelayMs = Math.max(500, Math.min(2500, Math.trunc(options.retryDelayMs ?? 900)));
-  let lastError = 'Não foi possível sincronizar a rota com o Site.';
+  let lastError = 'Não foi possível confirmar a integração com o Site.';
+  const user=auth.currentUser;
+  if(!user)throw new RouteKickFailure('Sessão indisponível para sincronizar a rota.');
+  const assertCurrent=()=>{if(auth.currentUser!==user)throw new RouteKickFailure('A sessão mudou. Consulte a integração na conta original.');};
 
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-    const user = auth.currentUser;
-    if (!user) throw new Error('Sessão indisponível para sincronizar a rota.');
-
-    const token = await user.getIdToken(attempt > 0);
+    assertCurrent();
+    let token:string;
+    try{token=await user.getIdToken(attempt > 0);}catch{
+      assertCurrent();
+      throw new RouteKickFailure('Autorização da integração não confirmada. Confira a sessão.');
+    }
+    assertCurrent();
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 30_000);
     let result: RouteKickResult | null = null;
@@ -121,26 +126,29 @@ export async function kickSiteRoute(
         signal: controller.signal,
       });
 
+      assertCurrent();
       result = await parseRouteKickResponse(response);
+      assertCurrent();
 
-      // HTTP 200 sozinho não basta: o contrato exige JSON {ok:true}.
-      if (response.ok && result.ok === true) return result;
+      // HTTP 200 sozinho não basta: exigir ACK e identidade da solicitação.
+      if (response.ok && result.ok === true) {
+        if(result.routeId!==safeRouteId||result.reason!==options.reason){
+          retryAllowed=false;
+          throw new RouteKickFailure('A resposta não corresponde à rota solicitada. Confira o estado antes de repetir.');
+        }
+        return result;
+      }
 
-      lastError =
-        result.error ||
-        firstRelayError(result) ||
-        `Falha ao sincronizar rota (HTTP ${response.status}).`;
+      lastError = safeFailure(response.status);
 
       retryAllowed = shouldRetry(response.status, result);
 
       if (attempt + 1 >= maxAttempts || !retryAllowed) {
-        throw new Error(lastError);
+        throw new RouteKickFailure(lastError);
       }
     } catch (error) {
-      lastError =
-        error instanceof Error
-          ? error.message
-          : 'Falha transitória no fast lane da rota.';
+      assertCurrent();
+      lastError=error instanceof RouteKickFailure?error.message:'Não foi possível confirmar a integração com o Site.';
 
       if (attempt + 1 >= maxAttempts || !retryAllowed) {
         throw new Error(lastError);

@@ -1,5 +1,6 @@
 // app/equipe/page.tsx
 'use client';
+import {RelatedPurchases} from '@/components/stock-supplies/RelatedPurchases';
 import {CreateAction} from '@/components/layout/CreateAction';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -303,6 +304,7 @@ export default function TeamPage() {
                   <Edit3 size={14} />
                 </button>
               </div>
+              {selectedMemberId===member.id&&<div className="mt-3"><RelatedPurchases kind="buyer" entityId={member.id}/></div>}
             </article>
           ))}
 

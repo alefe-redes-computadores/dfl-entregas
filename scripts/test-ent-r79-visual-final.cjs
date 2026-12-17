@@ -32,7 +32,7 @@ const r57=read('scripts/check-r57-lucide.cjs');
 
 ok(!loja.includes('data-dfl-r79-navigation="loja"') && loja.includes('id="dfl-loja-acessos"') && loja.indexOf('Operação do dia')<loja.indexOf('Gestão e abastecimento') && loja.indexOf('Gestão e abastecimento')<loja.indexOf('Pessoas e equipe'), 'Loja tem rotas de acesso e ancoras sem nova tela');
 ok(loja.includes('setIsScheduleEditorOpen(true)') && loja.includes('<SiteAdminHub'), 'Abertura, expediente e Admin Site preservados');
-ok(loja.includes("router.push('/clientes')") && loja.includes("router.push('/motoboys')") && loja.includes("router.push('/equipe')"), 'Pessoas acessiveis na Loja');
+ok(loja.includes("router.push(withCurrentOperationalReturnTo('/clientes',true))") && loja.includes("router.push(withCurrentOperationalReturnTo('/motoboys',true))") && loja.includes("router.push(withCurrentOperationalReturnTo('/equipe',true))"), 'Pessoas acessiveis na Loja');
 ok(mais.includes('Inteligência de clientes') && mais.includes('Comunicação com clientes'), 'Mais diferencia operacao e tecnicos');
 ok(mais.includes('/mais/acessos') && mais.includes('/mais/notificacoes') && mais.includes('/mais/comunicacao'), 'Mais conserva areas e permissao existente');
 ok(comunicacao.includes('dfl:r79:comunicacao:aba') && comunicacao.includes('isSuperadminUid(owner?.uid)'), 'Comunicacao lembra somente aba e restringe acesso');
@@ -68,11 +68,11 @@ ok(store.includes('setStopPinned: async (routeId, deliveryId, pinned)') && store
 ok(styles.includes('data-dfl-r79-rules') && styles.includes('data-dfl-r79-next-step'), 'Estilo escopado e acessivel');
 ok(scroll.includes('attempts >= 24') && scroll.includes('touchstart'), 'Restauracao prolongada e interrompida pelo usuario');
 ok(preapk.includes("'scripts/test-ent-r79-visual-final.cjs'") && preapk.includes("'scripts/test-ent-r78-premium360.cjs'"), 'PRE-APK inclui R79 e R78');
-ok(r54.includes("router.push('/abastecimentos')") && r54.includes("router.push('/estoque')") && r54.includes("router.push('/despesas')") && r54.includes('dfl-loja-acessos'), 'R54 verifica Compras, Estoque e Despesas em vez de titulo historico');
+ok(r54.includes("router.push(withCurrentOperationalReturnTo('/abastecimentos',true))") && r54.includes("router.push(withCurrentOperationalReturnTo('/estoque',true))") && r54.includes("router.push(withCurrentOperationalReturnTo('/despesas',true))") && r54.includes('dfl-loja-acessos'), 'R54 verifica Compras, Estoque e Despesas em vez de titulo historico');
 ok(r56.includes('do consentimento do pedido') && r56.includes('controles do Site e Entregas') && !r56.includes('Emissão automática de link permanece OFF'), 'R56 exige consentimento vigente e nao OFF obsoleto');
 ok(r57.includes('<MensageriaDiagnosticPage/>') && r57.includes('<AcompanhamentoAdminPage/>') && r57.includes('router.push'), 'R57 mantem acessos tecnicos premium');
 const r299p7=read('scripts/test-r299-inteligencia-p7.cjs');
-ok(r299p7.includes("router.push('/mais/inteligencia')") && r299p7.includes("router.push('/confirmacoes')") && r299p7.includes('isDiagnosticsAdmin && <section') && !r299p7.includes("more.includes('Inteligência de Clientes')"), 'R299 P7 exige acesso real a inteligencia sem duplicar iFood, nao capitalizacao historica');
+ok(r299p7.includes("router.push(withCurrentOperationalReturnTo('/mais/inteligencia',true))") && r299p7.includes("router.push(withCurrentOperationalReturnTo('/confirmacoes',true))") && r299p7.includes('isDiagnosticsAdmin && <section') && !r299p7.includes("more.includes('Inteligência de Clientes')"), 'R299 P7 exige acesso real a inteligencia sem duplicar iFood, nao capitalizacao historica');
 ok(!mensageria.includes('fetch("https://wa.me') && !comunicacao.includes('window.localStorage.setItem'), 'Nenhum envio ou guarda de conteudo no hub');
 const tsPaths=[
   'app/loja/page.tsx','app/mais/page.tsx','app/mais/comunicacao/page.tsx',

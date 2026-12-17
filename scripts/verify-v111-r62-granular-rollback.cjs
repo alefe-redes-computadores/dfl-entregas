@@ -17,7 +17,7 @@ for(const name of names){
  const b=source.indexOf('\n      },',a);
  ok(b>a,`${name} bounded`);
  const part=source.slice(a,b);
- if(name==='startRoute')ok(part.includes('const saved=await queueEntityWrite')&&part.includes('return runTransaction(db,async tx=>')&&part.indexOf('set(state=>({routes:')>part.indexOf('tx.update(ref,')&&!part.includes('optimisticRoute'), 'route departure only projected after server ACK');
+ if(name==='startRoute')ok(part.includes('const saved=await queueEntityWrite')&&part.includes('return confirmCriticalWrite<Route>({')&&part.includes('persist:()=>runTransaction(db,async tx=>')&&part.includes('confirmsDeparture(remote,')&&part.indexOf('set(state=>({routes:')>part.indexOf("finishOperationalWrite(actor.uid,departureReceipt,'confirmed')")&&part.indexOf("finishOperationalWrite(actor.uid,departureReceipt,'confirmed')")>part.indexOf('tx.update(ref,')&&!part.includes('optimisticRoute'), 'route departure only projected after server ACK');
  else ok(part.includes('rollbackUpdatedEntity(')||part.includes('rollbackDeletedEntity(')||part.includes('rollbackAddedEntity(')||part.includes('rollbackAddedEntities(')||part.includes('rollbackUpdatedEntities('),`${name} granular rollback`);
  ok(!/set\(\{\s*(routes|deliveries|customers|motoboys|fuelings|operationalExpenses|ifoodPendingConfirmations):\s*previous/.test(part),`${name} no whole-array rewind`);
 }

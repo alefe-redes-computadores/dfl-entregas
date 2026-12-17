@@ -7,7 +7,7 @@ const h=load('lib/operation/live-health.ts'),m=load('lib/operation/message-histo
  const raw=()=>({ok:true,scope:'reverse_queue_only',checkedAt:new Date(now).toISOString(),reverseOutbox:{pending:2,processing:1,failed,dead_letter:0}});
  const read=h.createHealthReader(async()=>{calls++;if(fail)throw Error('offline');return raw();},()=>now);
  const first=read.refresh(),second=read.refresh();assert.strictEqual(first,second);await first;assert.equal(calls,1);
- let rows=h.projectHealth(h.queueEvidence(read.getSnapshot().queue),now);assert.equal(rows.length,8);
+ let rows=h.projectHealth(h.queueEvidence(read.getSnapshot().queue),now);assert.equal(rows.length,9);
  assert.equal(rows.find(r=>r.id==='integration').state,'attention');assert(rows.filter(r=>r.id!=='integration').every(r=>r.state==='unknown'));
  assert.equal(h.healthSummary(rows).tone,'amber');
  await read.refresh();assert.equal(calls,1,'fresh TTL');
@@ -44,7 +44,7 @@ const h=load('lib/operation/live-health.ts'),m=load('lib/operation/message-histo
  assert(h.parseHealthResponse(legacy,now));assert.equal(h.parseQueueObservation(legacy,now),null);
  for(const invalid of [{...legacy,scope:'wrong'},{...legacy,gates:{}},{...legacy,delivery:{}},{...legacy,reverseOutbox:{pending:0}},{...legacy,checkedAt:new Date(now-500000).toISOString()}])assert.equal(h.parseHealthResponse(invalid,now),null);
  const legacyReader=h.createHealthReader(async()=>legacy,()=>now);await legacyReader.refresh();assert.equal(legacyReader.getSnapshot().error,false);assert.equal(legacyReader.getSnapshot().queue.pending,2);
- assert.equal(h.projectHealth(h.queueEvidence(legacyReader.getSnapshot().queue),now).filter(r=>r.state==='unknown').length,7);
+ assert.equal(h.projectHealth(h.queueEvidence(legacyReader.getSnapshot().queue),now).filter(r=>r.state==='unknown').length,8);
  const row={eventType:'order.created',state:'sent',fingerprint:'a'.repeat(16),createdAt:new Date(now).toISOString(),sentAt:new Date(now).toISOString(),providerAccepted:true,failureCode:null};
  const audit={status:'ok',checkedAt:row.createdAt,records:[row,row,{...row,fingerprint:'b'.repeat(16),providerAccepted:false},{...row,fingerprint:'c'.repeat(16),state:'pending',providerAccepted:false}],sampleLimited:false,customerDeliveryVerified:false};
  const messages=m.projectMessageHistory(audit),counts=m.messageCounts(messages);assert.equal(messages.length,3);assert.equal(counts.accepted,1);assert.equal(counts.uncertain,1);assert.equal(counts.queued,1);assert.equal(counts.delivered,0);assert.equal(counts.read,0);
@@ -98,6 +98,10 @@ const h=load('lib/operation/live-health.ts'),m=load('lib/operation/message-histo
  assert.equal(siteRows.find(r=>r.id==='session').state,'operational');
  assert.equal(siteRows.find(r=>r.id==='whatsapp').state,'unknown');
  assert.equal(siteRows.find(r=>r.id==='integration').state,'unknown');
+ assert.equal(siteRows.find(r=>r.id==='site_sync').state,'operational');
+ assert.match(siteRows.find(r=>r.id==='site_sync').detail,/não comprova entrega ponta a ponta/);
+ assert.equal(siteRows.find(r=>r.id==='site_sync').source,'Site · evidência compartilhada');
+ assert.equal(siteRows.find(r=>r.id==='site_sync').validUntil,Math.min(good.validUntil,now+h.HEALTH_TTL_MS));
  assert.equal(siteRows.find(r=>r.id==='orders').state,'unknown');
  assert.equal(h.projectHealth(h.siteHealthEvidence(parsedSite),now+120000).find(r=>r.id==='session').state,'stale');
  const bad={...good,state:'unavailable',incidentOpen:false};assert.equal(h.parseSiteReceipt({...siteReceipt,snapshot:{...siteReceipt.snapshot,services:{...siteReceipt.snapshot.services,server:bad}}},now),null);
@@ -113,6 +117,7 @@ const h=load('lib/operation/live-health.ts'),m=load('lib/operation/message-histo
  await combined.refresh();assert.equal(siteCalls,2);
  const remoteOnly=h.createHealthReader(async()=>({ok:true,scope:'reverse_queue_only',checkedAt:null,reverseOutbox:null,sharedHealth:{status:'ok',receipt:{...siteReceipt,checkedAt:now}}}),()=>now,true);
  await remoteOnly.refresh();assert.equal(h.combinedHealthRows(remoteOnly.getSnapshot(),now).find(r=>r.id==='session').state,'operational');assert.equal(h.combinedHealthRows(remoteOnly.getSnapshot(),now).find(r=>r.id==='integration').state,'unknown');
+ assert.match(h.combinedHealthRows(remoteOnly.getSnapshot(),now).find(r=>r.id==='whatsapp').detail,/não possuem cobertura agregada/);
  console.log('LH cross-app: strict receipt, independent scope/expiry, failure, cache and history PASS');
  console.log('LH: independent evidence, TTL, single-flight, backoff, offline, incident observation and receipt semantics PASS (synthetic)');
 })().catch(e=>{console.error(e);process.exitCode=1;});
@@ -123,6 +128,8 @@ for(const routePath of ['app/api/integration/diagnostics/route.ts','app/api/inte
  assert(!src.includes("'access-control-allow-origin':'*'")&&src.includes('await authorize(req)'));
 }
 const diagnostic=fs.readFileSync('app/mais/diagnostico/page.tsx','utf8');
+assert(diagnostic.includes('const isAdmin = isSuperadminUid(user?.uid)'));
+assert(!diagnostic.includes('DIAGNOSTICS_ADMIN_EMAIL'));
 assert(!diagnostic.includes('ComboV3CertificationPanel')&&!diagnostic.includes('ComboV3DispatchSimulationPanel'));
 const monitor=fs.readFileSync('components/reports/ReportMaintenanceCard.tsx','utf8');
 assert(monitor.includes("Capacitor.isNativePlatform()?SERVER_ORIGIN:''")&&monitor.includes('!!state?.lastReportsAt'));

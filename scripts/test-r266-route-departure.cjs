@@ -20,6 +20,19 @@ const delivery=(id,more={})=>({id,route_id:'route1',order_index:id==='d1'?0:1,cu
  address_string:'Rua '+id,source_system:'dfl_entregas',origin:'loja',completed:false,updated_at:'2026-11-05T11:00:00Z',...more});
 const route={id:'route1',status:'aberta',motoboy_id:'m1',motoboy_name:'Entregador',updated_at:'2026-11-05T11:00:00Z'};
 const members=[delivery('d1'),delivery('d2')];
+const siteItem={id:'burger',name:'Lanche',quantity:2,selected_addons:[{id:'egg',name:'Ovo',price:2}]};
+const manifest=(note,item)=>h.departureManifest(route,[{...members[0],source_system:'dfl_site',site_order_commercial:{order_note:note,items:[item]}}]);
+const baselineSite=manifest('Separar',siteItem);
+for(const changed of [manifest('Outra',siteItem),manifest('Separar',{...siteItem,selected_addons:[...siteItem.selected_addons,...siteItem.selected_addons]}),manifest('Separar',{...siteItem,observation:'Sem sal'})]){
+  ok(changed.signature!==baselineSite.signature,'material Site content invalidates preparation even at unchanged revision');
+}
+const component={id:'a',name:'Lanche',quantity:2};
+const richItem={...siteItem,detailsTitle:'Combo',detailsItems:['A'],includedExtras:'Batata',components:[component]};
+const richSig=manifest('Separar',richItem).signature;
+eq(manifest('Separar',JSON.parse(JSON.stringify(richItem))).signature,richSig,'same composition remains valid');
+for(const delta of [{detailsTitle:'Outro'},{detailsItems:['B']},{includedExtras:'Onion'},{components:[{...component,id:'b'}]},{components:[{...component,quantity:3}]}]){
+ ok(manifest('Separar',{...richItem,...delta}).signature!==richSig,'same revision material change invalidates preparation');
+}
 const sig=h.routeDepartureSignature(route,members);
 ok(/^r266-v2-2-[a-f0-9]{16}$/.test(sig),'signature format stable and bounded');
 eq(h.routeDepartureSignature(route,[members[1],members[0]]),sig,'array order does not affect operational order');
@@ -69,13 +82,13 @@ const pre=read('scripts/pre-apk.cjs');
 const types=read('types/index.ts');
 for(const field of ['departure_ready_at','departure_ready_signature','departure_ready_revision','departure_ready_revoked_at'])ok(types.includes(field),'route model field '+field);
 ok(store.includes("setRouteDepartureReady: async (routeId, ready, expectedSignature) =>"),'single store action with signature from checked draft');
-ok(store.includes("await queueEntityWrite('routes', routeId, async () =>")&&store.includes('getDocsFromServer(query(collection(db,\'deliveries\'),where(\'route_id\',\'==\',routeId)))')&&store.includes('routeDepartureSignature(remote,remoteItems)!==signature'),'server scoped reads and transactional write serialized');
+ok(store.includes("await queueEntityWrite('routes', routeId, async () =>")&&store.includes('getDocsFromServer(query(collection(db,\'deliveries\'),where(\'route_id\',\'==\',routeId)))')&&store.includes('reconcileDepartureSignature(remote,items,remoteItems,signature,isDeliveryRevisionOnlyAdvance)'),'server scoped reads and transactional write serialized');
 ok(store.includes("if ((remote.updated_at || null) !== expectedUpdate)"),'stale route guard');
 ok(store.includes("!isRouteDepartureReady(current, routeDeliveries)"),'dispatch guard after ready becomes stale');
 ok(store.includes("const actorUid=get().user?.uid;")&&store.includes("if (!actorUid) throw new Error('Faça login antes de confirmar a rota.');")&&store.includes('syncOwnerStillCurrent(actorUid,get().user?.uid)'),'requires authenticated operator and retains account guard');
 ok(!store.includes('notifyRouteReady'),'no new message trigger');
-ok(ui.includes('Marcar rota pronta para sair'),'details action');
-ok(ui.includes('Reconfirmar rota pronta'),'details recheck');
+ok(ui.includes('Conferir e iniciar rota')&&!ui.includes('Marcar rota pronta para sair'),'details has one departure entry point');
+ok(ui.includes('Conferência precisa ser refeita')&&ui.includes('onPrepare={signature=>changeDepartureReady(true,signature)}'),'material recheck and optional preparation preserved');
 ok(ui.includes('Voltar para montagem'),'details undo');
 ok(home.includes("departureReady ? 'Conferir e iniciar rota' : 'Conferir saída'")&&home.includes('handleDepartureReady(false)')&&home.includes('onPrepare={signature=>handleDepartureReady(true,signature)}'),'home action: one checklist, explicit readiness revocation, secondary prepare preserved');
 eq(home.split('data-dfl-route-departure="true"').length-1,1,'one primary departure action per route');
@@ -115,3 +128,30 @@ assert.throws(()=>h.assertAssociationStartState(route,{...route,started_at:'2026
  ok(departureUi.includes("route.status==='aberta'&&!route.started_at&&!route.departure_time"),'already departed route cannot submit a stale checklist');
  console.log('IV-R3: contextual route recovery PASS');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+// VI: preserve signature and membership protection.
+const guards={exports:{}};
+new Function('require','module','exports',ts.transpileModule(read('lib/operation/remoteOperationGuards.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(id=>{
+ if(id==='@/lib/integration/site-order')return {isCancelledSiteDelivery:d=>d.site_order_status==='Cancelado'};
+ throw Error('unexpected import '+id);
+},guards,guards.exports);
+const revisionOnly=guards.exports.isRevisionOnlyAdvance;
+const revised={...route,updated_at:'2026-11-05T11:06:00Z'};
+eq(revisionOnly(route,revised),true,'revision-only advance');
+eq(revisionOnly(route,{...revised,motoboy_id:'m2'}),false,'courier changed');
+eq(revisionOnly(route,{...revised,started_at:'2026-11-05T11:05:00Z'}),false,'already departed');
+eq(revisionOnly(route,{...revised,...h.routeMembershipPatch(route,revised.updated_at)}),false,'membership changed');
+eq(h.routeDepartureSignature(revised,members),sig,'route revision alone does not invalidate checklist');
+ok(store.includes('if(!isRevisionOnlyAdvance(current,remote))throw new RouteDepartureConflict()'),'strict dispatch exception');
+
+ok(departureUi.includes('{drinks.length>0&&')&&departureUi.includes('{change.length>0&&'),'zero beverage/cash summary panels omitted');
+ok(departureUi.includes("submitMode==='prepare'")&&departureUi.includes('sem registrar saída'),'preparation feedback distinct from departure');
+
+const memberRevision=guards.exports.isDeliveryRevisionOnlyAdvance;
+const freshMembers=[{...members[0],updated_at:'2026-11-05T11:02:00Z'},members[1]];
+const freshSignature=h.routeDepartureSignature(route,freshMembers);
+eq(h.reconcileDepartureSignature(route,members,freshMembers,sig,memberRevision),freshSignature,'same manifest can reconcile revision-only member update at commit');
+eq(h.reconcileDepartureSignature(route,[{...members[0],is_expanded:true},members[1]],freshMembers,sig,memberRevision),freshSignature,'client expansion does not block');
+for(const bad of [[{...freshMembers[0],payment_method:'pix'},freshMembers[1]],[{...freshMembers[0],address_string:'other'},freshMembers[1]],[{...freshMembers[0],site_order_status:'Cancelado'},freshMembers[1]],[{...freshMembers[0],id:'other'},freshMembers[1]],[...freshMembers,delivery('d3')]])eq(h.reconcileDepartureSignature(route,members,bad,sig,memberRevision),null,'material or membership change remains blocked');
+eq(h.reconcileDepartureSignature({...route,motoboy_id:'m2'},members,freshMembers,sig,memberRevision),null,'courier change remains blocked');
+eq(h.isRouteDepartureReady(ready,freshMembers),false,'old persisted checklist still needs review');

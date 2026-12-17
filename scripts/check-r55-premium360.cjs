@@ -33,16 +33,16 @@ ok('Dinheiro presente com e sem prioridades', command.slice(zeroStart, withStart
 ok('Prontidao presente com e sem prioridades', command.slice(zeroStart, withStart).includes('<OperationReadiness') && command.slice(withStart).includes('<OperationReadiness'));
 ok('Pulso financeiro usa rotas carregadas', command.includes('cashPulseRoutes') && command.includes('deliveries={deliveries}'));
 ok('Site e acertos usam projeções reais', command.includes('siteInboxProjection(allDeliveries)') && command.includes('settlementQueueSummary(settlementTasks)'));
-ok('Loja: Site e Caixa nao escondidos', store.includes('<SiteAdminHub') && store.includes('Pedidos do Site') && store.includes("router.push('/loja/caixa-de-entrada')"));
+ok('Loja: Site e Caixa nao escondidos', store.includes('<SiteAdminHub') && store.includes('Pedidos do Site') && store.includes("router.push(withCurrentOperationalReturnTo('/loja/caixa-de-entrada',true))"));
 ok('Loja: abrir e fechar continua no motor real', store.includes('id="dfl-loja-abertura"') && store.includes('onClick={toggleStore}'));
 ok('Loja: expediente junto da abertura', store.includes('Editar expediente') && store.indexOf('Editar expediente') < store.indexOf('Operação do dia'));
 ok('Loja: editor de semana continua canônico', store.includes('id="dfl-loja-expediente"') && store.includes('setIsScheduleEditorOpen(true)') && store.includes('saveDayEditor'));
 ok('Loja: valores atuais de configuracoes sob demanda', store.includes('Conferir valores atuais') && store.includes('aria-label="Resumo das preferências operacionais"'));
 ok('Loja: preferencias seguem gravadas no mesmo registro', store.includes('updateStoreSettings(patch)') && store.includes('handleSaveAllSettings'));
 for (const [route,label] of [['/abastecimentos','compras'],['/estoque','estoque'],['/despesas','despesas'],['/clientes','clientes'],['/equipe','equipe'],['/motoboys','motoboys'],['/confirmacoes','confirmacao']]) {
-  ok(`Loja: ${label} continua navegavel`,store.includes(`router.push('${route}')`));
+  ok(`Loja: ${label} continua navegavel`,store.includes(`router.push(withCurrentOperationalReturnTo('${route}',true))`));
 }
-ok('Loja: Site e historico direto',store.includes("router.push('/loja/caixa-de-entrada?aba=site')")&&store.includes('historico=1'));
+ok('Loja: Site e historico direto',store.includes("router.push(withCurrentOperationalReturnTo('/loja/caixa-de-entrada?aba=site&historico=1',true))"));
 ok('Mais: preferencias e notificacoes',more.includes('/mais/preferencias')&&more.includes('/mais/notificacoes')&&more.includes('/mais/atualizacoes'));
 ok('Mais: admin continua protegido',more.includes('isDiagnosticsAdmin')&&more.includes('/mais/comunicacao'));
 ok('Preferencias: ordem manual e plataformas no store',preferences.includes('routeOrderingMode')&&preferences.includes('mergeMarketplacePreference'));

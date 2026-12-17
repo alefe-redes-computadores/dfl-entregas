@@ -17,7 +17,7 @@ check('badge operacional nasce das entregas sincronizadas; avisos continuam dedu
 check('abrir painel reconhece pedidos do Site', read('components/store/SiteAdminHub.tsx').includes('acknowledgeSiteOrders'));
 check('ficha preserva os marcos de integração e a cronologia real sem duplicar linhas', ['received','accepted','prep','ready','route','done'].every(stage=>details.includes("recordHistory('"+stage+"'")) && details.includes('chronologicalHistory') && details.includes('Linha do tempo do pedido') && details.includes('a.at.getTime()-b.at.getTime()') && details.includes('delivery.site_order_timeline') && details.includes('delivery.site_payment_confirmed_at'));
 check('divergencia usa somente a fila remota real', !store.includes('siteCompletionDivergences(mergedDeliveries)') && diagnostics.includes('recovery.stats'));
-check('diagnostico remoto exige usuario autorizado', api.includes('verifyIdToken') && api.includes('configured.includes(email)'));
+check('diagnostico remoto exige usuario autorizado', api.includes('verifyIdToken(header.slice(7), true)') && api.includes('isSuperadminUid(decoded.uid)') && !api.includes('configured.includes(email)'));
 check('reprocessamento e dirigido por eventId', api.includes('drainReverseIntegrationEventIds([eventId]'));
 check('dead letter so e liberada por opcao explicita', outbox.includes('allowDeadLetter?: boolean') && api.includes('allowDeadLetter: true'));
 check('diagnostico remoto nao usa polling/listener', !diagnostics.includes('setInterval(') && !diagnostics.includes('onSnapshot('));

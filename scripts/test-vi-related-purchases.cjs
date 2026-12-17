@@ -1,0 +1,17 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript');
+const m={exports:{}};new Function('module','exports',ts.transpileModule(fs.readFileSync('lib/operation/related-purchases.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(m,m.exports);
+const {relatedPurchases}=m.exports;
+const rows=[{id:'old',supplier_id:'f1',purchaser_id:'t1',items:[{stock_product_id:'p1'},{stock_product_id:'p1'}],occurred_at:'2026-12-15'},{id:'new',supplier_id:'f1',purchaser_id:'t2',items:[{stock_product_id:'p1'}],occurred_at:'2026-12-16',stock_reversed_at:'2026-12-16'},{id:'text',supplier:'f1',purchaser_name:'t1',items:[{name:'p1'}],occurred_at:'2026-12-16'},{id:'other',supplier_id:'f2',items:[]},{id:'duplicate',supplier_id:'f1'},{id:'duplicate',supplier_id:'f2'}];
+const before=JSON.stringify(rows);
+assert.deepEqual(relatedPurchases(rows,'supplier','f1').map(x=>x.id),['new','old']);
+assert.deepEqual(relatedPurchases(rows,'product','p1').map(x=>x.id),['new','old']);
+assert.deepEqual(relatedPurchases(rows,'buyer','t1').map(x=>x.id),['old']);
+assert.equal(relatedPurchases(rows,'product','')[0],undefined);
+assert.equal(JSON.stringify(rows),before);
+const read=p=>fs.readFileSync(p,'utf8');
+assert(read('app/abastecimentos/detalhes/page.tsx').includes("productMap.has(item.stock_product_id)")&&read('app/abastecimentos/detalhes/page.tsx').includes("'/equipe?id='+encodeURIComponent(buyer.id)"));
+assert(read('app/estoque/detalhes/page.tsx').includes('<RelatedPurchases kind="product"')&&read('app/estoque/fornecedores/page.tsx').includes('<RelatedPurchases kind="supplier"'));
+assert(read('app/entregas/details/page.tsx').includes('reconcileBeverageCatalogLinks(delivery?.drinks')&&read('app/entregas/details/page.tsx').includes('Não representam baixa de estoque'));
+assert(read('components/stock-supplies/RelatedPurchases.tsx').includes('withCurrentOperationalReturnTo')&&read('components/stock-supplies/RelatedPurchases.tsx').includes('Integração estornada'));
+console.log('VI RELATED PURCHASES: exact ID, duplicates excluded, chronological history, no false stock deduction PASS');

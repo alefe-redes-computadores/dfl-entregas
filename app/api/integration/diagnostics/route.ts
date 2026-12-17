@@ -21,17 +21,17 @@ export async function OPTIONS(req:NextRequest){
 }
 
 
-const OWNER_EMAIL = 'alefejohsefe@gmail.com';
 
 async function authorize(req: NextRequest) {
   const header = req.headers.get('authorization') || '';
   if (!header.startsWith('Bearer ')) throw new Error('UNAUTHORIZED');
-  const decoded = await adminAuth.verifyIdToken(header.slice(7));
-  if (!isSuperadminUid(decoded.uid)) throw new Error('UNAUTHORIZED');
-  const email = String(decoded.email || '').trim().toLowerCase();
-  const configured = (process.env.DFL_ADMIN_EMAILS || OWNER_EMAIL)
-    .split(',').map((item) => item.trim().toLowerCase()).filter(Boolean);
-  if (!email || !configured.includes(email)) throw new Error('UNAUTHORIZED');
+  try {
+    const decoded = await adminAuth.verifyIdToken(header.slice(7), true);
+    if (!isSuperadminUid(decoded.uid)) throw new Error('UNAUTHORIZED');
+  } catch {
+    // Invalid, expired and revoked credentials are denied before any domain read.
+    throw new Error('UNAUTHORIZED');
+  }
 }
 
 function failure(req:NextRequest,error: unknown) {

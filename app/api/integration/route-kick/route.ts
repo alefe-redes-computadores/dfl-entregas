@@ -32,7 +32,7 @@ function corsHeaders(req: NextRequest): Record<string, string> {
 function json(req: NextRequest, body: unknown, status = 200) {
   return NextResponse.json(body, {
     status,
-    headers: corsHeaders(req),
+    headers: { 'cache-control':'private, no-store',...corsHeaders(req) },
   });
 }
 
@@ -62,8 +62,9 @@ export async function POST(req: NextRequest) {
 
   let manualOwner = false;
   try {
-    const decoded = await adminAuth.verifyIdToken(authorization.slice(7));
+    const decoded = await adminAuth.verifyIdToken(authorization.slice(7), true);
     manualOwner = isSuperadminUid(decoded.uid);
+    if(!manualOwner)return json(req,{ok:false,error:'Não autorizado.'},403);
   } catch {
     return json(
       req,
@@ -187,10 +188,7 @@ export async function POST(req: NextRequest) {
       req,
       {
         ok: false,
-        error:
-          error instanceof Error
-            ? error.message
-            : 'route kick failed',
+        error: 'Não foi possível confirmar a integração da rota.',
       },
       500,
     );

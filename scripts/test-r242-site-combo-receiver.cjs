@@ -140,6 +140,34 @@ site.assertDflSiteOrderUpdatedEvent({...event,event_type:'order.updated'});count
 site.assertDflSiteOrderUpdatedEvent({...event,event_type:'order.updated',payload:{...payload,orderSchemaVersion:3}});count++;
 no(()=>site.assertDflSiteOrderUpdatedEvent({...event,event_type:'order.updated',payload:{...payload,comboUnitPlan:fixture}}),/Payload DFL Site Order V1 inválido/,'updated event with unit draft rejected');
 eq(site.commercialSnapshotFromSite(payload).schema_version,1,'legacy commercial projection stays schema v1');
+const {groupSiteAddons}=loadTs('lib/operation/site-addon-groups.ts');
+const egg={id:'egg',name:'Ovo',price:2};
+const combo={id:'burger',name:'Lanche',quantity:2,unitPrice:14,lineTotal:28,selectedAddons:[egg,egg],addonContractVersion:1,addonSelections:[{...egg,quantity:2}],observation:'Sem sal'};
+const order={...payload,itens:[combo],subtotal:28,total:28,observacao:'Separar'};
+site.assertDflSiteOrderCreatedEvent({...event,payload:order});
+site.assertDflSiteOrderUpdatedEvent({...event,event_type:'order.updated',payload:order});
+const commercial=site.commercialSnapshotFromSite(order);
+eq(commercial.order_note,'Separar','general note independent from item');
+eq(commercial.total,28,'authoritative total retained');
+for(const row of [commercial.items[0],site.siteOrderItemsFromPayload(order.itens)[0]]){
+ eq([row.unit_price,row.line_total,row.quantity,row.observation],[14,28,2,'Sem sal'],'unit and line values');
+ eq(groupSiteAddons(row.selected_addons),[{...egg,quantity:2}],'expanded units counted once');
+ eq(row.selected_addons.length,2,'projection does not mutate the source');
+}
+eq(groupSiteAddons([egg,{...egg,id:'other'},{...egg,price:3},{name:'Ovo',price:2},{name:'Ovo',price:2}]).length,5,'no grouping by label or mixed price');
+eq(site.siteOrderItemsFromPayload([{id:'legacy',nome:'X',qtd:2,adicionais:['Ovo','Ovo']}])[0].selected_addons.length,2,'legacy units preserved');
+const part={id:'b',name:'Batata',quantity:4,category:'Porções',origin:'included_in_bundle',note:null};
+const rich={...combo,detailsTitle:'Combo',detailsItems:['Lanche A'],includedExtras:'Molho',components:[part]};
+const project=item=>site.commercialSnapshotFromSite({...order,itens:[item]}).items[0];
+const firstProjection=project(rich);
+eq(firstProjection.components,[part],'line quantity already includes product count');
+eq(project(rich),firstProjection,'repeat projection stable');
+eq(project(combo).components,undefined,'legacy has no inferred composition');
+eq(firstProjection.selected_addons.length,2,'composition does not add units');
+for(const key of ['detailsTitle','detailsItems','includedExtras','components'])
+ eq(site.siteOrderItemsFromPayload([rich])[0][key],firstProjection[key],'same composition '+key);
+for(const delta of [{detailsItems:['Lanche B']},{components:[{...part,id:'other'}]}])
+ ok(JSON.stringify(project({...rich,...delta}))!==JSON.stringify(firstProjection),'material change preserved');
 const inbox=read('lib/integration/server/siteOrderPersistence.ts');
 ok(inbox.includes('assertDflSiteOrderCreatedEvent')&&inbox.includes('assertDflSiteOrderUpdatedEvent'),'persisted inbound calls shared validators');
 ok(inbox.includes('siteOrderItemsFromPayload')&&inbox.includes('commercialSnapshotFromSite'),'legacy projection retained');

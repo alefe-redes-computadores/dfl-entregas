@@ -1,0 +1,14 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript');
+const m={exports:{}};
+new Function('module','exports',ts.transpileModule(fs.readFileSync('lib/operation/recovery-evidence.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(m,m.exports);
+const {parseRecoveryEvidence,confirmsRecoveryEvent}=m.exports;
+const issue={eventId:'e1',eventType:'delivery.completed',status:'failed',entityId:'d1',routeId:'r1',attempts:2,lastError:'private payload'};
+const sample={ok:true,stats:{failed:1,pending:0},issues:[issue]};
+const parsed=parseRecoveryEvidence(sample);assert.equal(parsed.issues[0].entityId,'d1');assert(!JSON.stringify(parsed).includes('private payload'));
+for(const issues of [[null],[{...issue,eventType:5}],[issue,issue],[{...issue,status:'sent'}],null])assert.equal(parseRecoveryEvidence({...sample,issues}),null);
+assert.equal(parseRecoveryEvidence({...sample,stats:null}),null);
+const ack={ok:true,relay:{ok:true,requested:1,results:[{eventId:'e1',ok:true,state:'sent'}]}};
+assert(confirmsRecoveryEvent(ack,'e1'));assert(!confirmsRecoveryEvent(ack,'e2'));assert(!confirmsRecoveryEvent({ok:true},'e1'));
+for(const results of [[],[{eventId:'e1',ok:true,state:'processing'}],[{eventId:'e1',ok:false,state:'sent'}]])assert(!confirmsRecoveryEvent({...ack,relay:{...ack.relay,results}},'e1'));
+console.log('VI RECOVERY EVIDENCE: malformed and duplicate rows rejected, exact sent ACK required, raw error excluded PASS');

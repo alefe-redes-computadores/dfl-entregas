@@ -79,7 +79,7 @@ ok(page.includes('isSuperadminUid(owner?.uid)')&&page.includes('buildCustomerInt
 ok(!/onSnapshot\(|getDocs\(|fetch\(|runTransaction\(/.test(page),'tela sem listener, rede ou Firestore extra');
 const more=read('app/mais/page.tsx');
 ok(read('app/mais/comunicacao/page.tsx').includes('<MensageriaDiagnosticPage/>')&&read('app/mais/comunicacao/page.tsx').includes('<AcompanhamentoAdminPage/>')&&more.includes("router.push('/mais/comunicacao')"),'Mensageria e tracking permanecem separados');
-ok(more.includes("router.push('/mais/inteligencia')")&&more.includes('Inteligência de clientes')&&more.includes('isDiagnosticsAdmin && <section')&&!more.includes("router.push('/confirmacoes')"),'Mais preserva Inteligencia com acesso administrativo e nao duplica confirmacao iFood');
+ok(more.includes("router.push(withCurrentOperationalReturnTo('/mais/inteligencia',true))")&&more.includes('Inteligência de clientes')&&more.includes('isDiagnosticsAdmin && <section')&&(!more.includes("router.push('/confirmacoes')")&&!more.includes("router.push(withCurrentOperationalReturnTo('/confirmacoes',true))")),'Mais preserva Inteligencia com acesso administrativo e nao duplica confirmacao iFood');
 ok(!more.includes('Estado operacional')&&more.includes("router.push('/mais/diagnostico')"),'estado inerte removido, diagnóstico preservado');
 ok(read('app/mais/inteligencia/page.tsx').includes('<OperationalRadar />')&&read('app/mais/inteligencia/page.tsx').includes('legacyRadarOpen &&')&&read('app/mais/inteligencia/page.tsx').includes('aria-expanded={legacyRadarOpen}')&&!more.includes('<OperationalRadar />'),'Radar legado mantido oculto com testes preservados');
 const st=read('store/useAppStore.ts');

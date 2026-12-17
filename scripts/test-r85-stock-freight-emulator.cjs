@@ -121,7 +121,7 @@ async function main(){
   const criticalSource=store.slice(begin,end);
   const beverageCatalog=load(fs.readFileSync('lib/operation/beverage-normalization.ts','utf8'),{});
   const fin01=load(fs.readFileSync('lib/delivery-finance.ts','utf8'),{});
-  const critical=load('export async function run(input){const {db,id,nextRouteId,routeChanged,isCompleting,isReopening,isReturning,deliveryToUpdate,pixRecord,linkedContactPatch,updatedCustomerData,customer,dataWithTimestamp,safeData,expectedUpdatedAt}=input;const customerLinkChanged=dataWithTimestamp.customer_id!==undefined&&dataWithTimestamp.customer_id!==deliveryToUpdate.customer_id;const nextDelivery={...deliveryToUpdate,...dataWithTimestamp};let criticalRemoteStartedAt=0,customerProjectionApplied=true;const conflictSnapshot={};const state={user:{uid:input.actorUid||owner}};const get=()=>({user:{uid:input.currentUid||owner}});'+criticalSource+';await commitCritical();return customerProjectionApplied;}',{},{
+  const critical=load('export async function run(input){const {db,id,nextRouteId,routeChanged,isCompleting,isReopening,isReturning,deliveryToUpdate,pixRecord,linkedContactPatch,updatedCustomerData,customer,dataWithTimestamp,safeData,expectedUpdatedAt}=input;const updatedData=input.updatedData??{};const now=input.at??dataWithTimestamp.updated_at;const customerLinkChanged=dataWithTimestamp.customer_id!==undefined&&dataWithTimestamp.customer_id!==deliveryToUpdate.customer_id;const nextDelivery={...deliveryToUpdate,...dataWithTimestamp};let criticalRemoteStartedAt=0,customerProjectionApplied=true;const conflictSnapshot={};const state={user:{uid:input.actorUid||owner},routes:input.routes||[]};const get=()=>({user:{uid:input.currentUid||owner}});'+criticalSource+';await commitCritical();return customerProjectionApplied;}',{},{
     ...firestore,...guards,...identity,...beverageCatalog,...fin01,owner,isSuperadminUid:uid=>uid===owner,syncOwnerStillCurrent,prepareSelectedPlaceOrder:loadIdentity('lib/customer-places-store.ts').prepareSelectedPlaceOrder,assertEntityRevision:guarded.assertEntityRevision,isDeliveryFulfillment:()=>true,isCancelledSiteDelivery:d=>d.site_order_status==='cancelado',sanitizeForFirebase,
     runTransaction:(database,fn)=>firestore.runTransaction(database,tx=>fn({get:ref=>tx.get(ref),set:(ref,data)=>tx.set(ref,sanitizeForFirebase(data)),update:(ref,data)=>tx.update(ref,sanitizeForFirebase(data))}))
   }).run;
@@ -158,6 +158,107 @@ async function main(){
   await assert.rejects(()=>critical({...input,isCompleting:false,dataWithTimestamp:newLink,safeData:newLink}),/Cadastro não está mais disponível/);
   assert.equal((await firestore.getDocFromServer(firestore.doc(db,'deliveries',deliveryId))).data().customer_id,customerId);
   console.log('GOLD completion: missing linked customer, alias protection, invalid new link, strict contact patch, stale revision, closed route, owner permission and valid atomic customer summary passed.');
+  // VI: exact production closure, two real emulator clients. Keep the previous
+  // strict legacy fixture and exercise the new explicit completion intent.
+  const originalVI={...original,id:'vi-first-attempt',value:56,customer_charge:56,payment_method:'pix'};
+  const viRef=firestore.doc(db,'deliveries',originalVI.id);
+  const viCustomer=firestore.doc(db,'customers',customerId);
+  const revisionVI=new Date(Date.parse(now)+1).toISOString();
+  const atVI=new Date(Date.parse(now)+1000).toISOString();
+  const viPatch={...patch,updated_at:atVI,completed_at:atVI};
+  const viInput={...input,id:originalVI.id,deliveryToUpdate:{...originalVI,is_expanded:true},updatedData:{completed:true},at:atVI,dataWithTimestamp:viPatch,safeData:viPatch};
+  await firestore.setDoc(viCustomer,{id:customerId,name:'Cliente fictício',updated_at:now,orderCount:0});
+  await firestore.setDoc(viRef,{...originalVI,updated_at:revisionVI});
+  assert.equal(await critical(viInput),true,'first attempt reconciles only advancing revision');
+  let viSaved=(await firestore.getDocFromServer(viRef)).data();
+  assert.equal(viSaved.completed,true);
+  assert.equal(viSaved.completed_at,atVI);
+  assert.equal((await firestore.getDocFromServer(viCustomer)).data().orderCount,1);
+  await assert.rejects(()=>critical(viInput),/outro aparelho/,'no duplicate completion');
+  assert.equal((await firestore.getDocFromServer(viRef)).data().completed_at,atVI);
+  for(const change of [{value:57},{customer_charge:57},{payment_method:'dinheiro'},{customer_id:'other'},{observation:'changed'}]){
+    await firestore.setDoc(viRef,{...originalVI,...change,updated_at:revisionVI});
+    await assert.rejects(()=>critical(viInput),/outro aparelho/);
+    assert.equal((await firestore.getDocFromServer(viRef)).data().completed,false);
+  }
+  await firestore.setDoc(viRef,{...originalVI,updated_at:revisionVI});
+  await assert.rejects(()=>critical({...viInput,expectedUpdatedAt:now}),/outro aparelho/);
+  await assert.rejects(()=>critical({...viInput,currentUid:'other-account'}),/conta mudou/);
+  await firestore.setDoc(viRef,{...originalVI,updated_at:revisionVI});
+  const viRace=await Promise.allSettled([critical(viInput),critical({...viInput,db:db2})]);
+  assert.equal(viRace.filter(x=>x.status==='fulfilled').length,1,'one real completion wins');
+  assert.equal((await firestore.getDocFromServer(viRef)).data().completed_at,atVI);
+  console.log('VI FIRST ATTEMPT: revision-only, material conflicts, explicit CAS, session isolation, concurrent writes PASS');
+  // Actual Firestore write with an intentionally lost transport response.
+  // The wrapper reads the same document and must never execute a second write.
+  const confirmation=load(fs.readFileSync('lib/operation/critical-write-confirmation.ts','utf8'));
+  const attempt='0123456789abcdef0123456789abcdef',ackPatch={...viPatch,completion_operation_id:attempt};
+  await firestore.setDoc(viRef,{...originalVI,updated_at:revisionVI});
+  let ackWrites=0,ackReads=0;
+  const lostAck=Object.assign(Error('synthetic response lost after real commit'),{code:'unavailable'});
+  const recovered=await confirmation.confirmCriticalWrite({
+    stillCurrent:()=>true,
+    persist:async()=>{ackWrites++;await critical({...viInput,dataWithTimestamp:ackPatch,safeData:ackPatch});throw lostAck;},
+    readVerified:async()=>{ackReads++;const row=(await firestore.getDocFromServer(viRef)).data();return confirmation.confirmsSiteCompletion(row,{id:originalVI.id,attempt,at:atVI})?row:null;}
+  });
+  assert.equal(ackWrites,1);assert.equal(ackReads,1);assert.equal(recovered.completed_at,atVI);
+  assert.equal((await firestore.getDocFromServer(viCustomer)).data().orderCount,1);
+  await assert.rejects(()=>confirmation.confirmCriticalWrite({
+    stillCurrent:()=>true,persist:async()=>{throw lostAck;},
+    readVerified:async()=>{const row=(await firestore.getDocFromServer(viRef)).data();return confirmation.confirmsSiteCompletion(row,{id:originalVI.id,attempt:'other-attempt',at:atVI})?row:null;}
+  }),/Não foi possível confirmar/,'same final state is not proof of this attempt');
+  console.log('VI ACK readback: actual commit, one read, no replay, mismatched attempt rejected');
+  // The exact production departure transaction and readback closure.
+  // Only transport loss is injected; persistence and races use the real emulator.
+  const departureBegin=store.indexOf("const saved=await queueEntityWrite('routes',routeId,async()=>{",store.indexOf('startRoute: async'));
+  const departureEnd=store.indexOf('departureConfirmed=true;',departureBegin);
+  assert(departureBegin>0&&departureEnd>departureBegin);
+  const departureSource=store.slice(departureBegin,departureEnd);
+  const time=loadIdentity('lib/operational-time.ts'),site=loadIdentity('lib/integration/site-order.ts'),schedule=loadIdentity('lib/scheduled-delivery.ts');
+  const departure=async({database=db,current,routeDeliveries,departureAttempt,loseAck=false,currentUid=owner})=>{
+    let transactionCalls=0,readbacks=0;
+    const signature=membership.routeDepartureSignature(current,routeDeliveries);
+    const run=load('export async function run(input){const {db,current,routeDeliveries,departureAttempt,signature,currentUid}=input;const routeId=current.id;const actor={uid:owner};const audit={started_by_uid:owner,started_by_name:"Operador sintético"};const get=()=>({user:{uid:currentUid}});'+departureSource+'return saved;}',{},{
+      ...firestore,...membership,...guards,...guarded,...confirmation,...time,...site,...schedule,owner,syncOwnerStillCurrent,sanitizeForFirebase,
+      queueEntityWrite:(_collection,_id,work)=>work(),
+      getDocFromServer:ref=>{readbacks++;return firestore.getDocFromServer(ref);},
+      runTransaction:async(database,fn)=>{transactionCalls++;const value=await firestore.runTransaction(database,tx=>fn({get:ref=>tx.get(ref),update:(ref,patch)=>tx.update(ref,sanitizeForFirebase(patch))}));if(loseAck)throw lostAck;return value;}
+    }).run;
+    const saved=await run({db:database,current,routeDeliveries,departureAttempt,signature,currentUid});
+    return {saved,transactionCalls,readbacks};
+  };
+  const viRoute={id:'vi-departure-real',name:'Rota sintética',status:'aberta',motoboy_id:'fixture-courier',motoboy_name:'Entregador',change_money:0,updated_at:now};
+  const viMember={id:'vi-departure-member',route_id:viRoute.id,origin:'loja',fulfillment_mode:'delivery',completed:false,customer_id:'fixture-client',payment_method:'dinheiro',value:30,customer_charge:30,updated_at:now};
+  const vr=firestore.doc(db,'routes',viRoute.id),vmember=firestore.doc(db,'deliveries',viMember.id);
+  const resetDeparture=async(routePatch={},memberPatch={})=>{
+    await firestore.setDoc(vr,{...viRoute,...routePatch});
+    await firestore.setDoc(vmember,{...viMember,...memberPatch});
+  };
+  await resetDeparture({updated_at:revisionVI},{updated_at:revisionVI});
+  const departureInput={current:viRoute,routeDeliveries:[{...viMember,is_expanded:true}],departureAttempt:attempt};
+  const dispatched=await departure({...departureInput,loseAck:true});
+  const persistedDeparture=(await firestore.getDocFromServer(vr)).data();
+  assert.equal(dispatched.transactionCalls,1);assert.equal(dispatched.readbacks,1);
+  assert.equal(dispatched.saved.departure_operation_id,attempt);
+  assert.equal(persistedDeparture.started_at,persistedDeparture.departure_time);
+  assert.equal(persistedDeparture.departure_ready_signature,membership.routeDepartureSignature(viRoute,[{...viMember,updated_at:revisionVI}]));
+  await assert.rejects(()=>departure({...departureInput,departureAttempt:'other-attempt'}),/rota mudou/i);
+  assert.equal((await firestore.getDocFromServer(vr)).data().departure_operation_id,attempt);
+  for(const change of [{value:31},{customer_charge:31},{observation:'Nova instrução'},{route_id:'other-route'}]){
+    await resetDeparture({}, {...change,updated_at:revisionVI});
+    await assert.rejects(()=>departure(departureInput),/rota mudou/i);
+    assert.equal((await firestore.getDocFromServer(vr)).data().started_at,undefined);
+  }
+  await resetDeparture({motoboy_id:'other-courier',updated_at:revisionVI});
+  await assert.rejects(()=>departure(departureInput),/rota mudou/i);
+  await resetDeparture();
+  await assert.rejects(()=>departure({...departureInput,currentUid:'other-account'}),/conta mudou/);
+  const departureRace=await Promise.allSettled([departure(departureInput),departure({...departureInput,database:db2,departureAttempt:'second-attempt'})]);
+  assert.equal(departureRace.filter(x=>x.status==='fulfilled').length,1,'one physical departure wins');
+  const winner=departureRace.find(x=>x.status==='fulfilled').value;
+  assert.equal(winner.readbacks,0,'normal confirmed path does not read back');
+  assert.equal((await firestore.getDocFromServer(vr)).data().departure_operation_id,winner.saved.departure_operation_id);
+  console.log('VI DEPARTURE: exact production transaction, first attempt, lost response, actual two-client race, material conflict and session protection PASS');
   // Explicit draft CAS is exercised using the very same real store transaction.
   const editId='gold-form-revision-order',formBase={id:editId,route_id:routeId,completed:false,source_system:'dfl_entregas',observation:'original'};
   const ref=firestore.doc(db,'deliveries',editId);

@@ -48,7 +48,7 @@ check(shopping.includes('displayed.map(product => [product.id,shouldSelect])'), 
 check(shopping.includes('addStockSupply(supply)'), 'Fluxo de compra original preservado');
 const store=read('app/loja/page.tsx');
 check(store.includes('<OperationalAttentionQueue orders={dashboardData.selectedDateOrders}')&&store.includes('selectedDateRoutes')&&read('components/store/OperationalAttentionQueue.tsx').includes('kindPriority')&&read('components/store/OperationalAttentionQueue.tsx').includes('selectedDateKey'), 'Resumo operacional da Loja não informa prioridades');
-check(store.includes("router.push('/estoque')")&&store.includes("router.push('/clientes')"), 'Acesso Loja a Estoque e Clientes preservado');
+check(store.includes("router.push(withCurrentOperationalReturnTo('/estoque',true))")&&store.includes("router.push(withCurrentOperationalReturnTo('/clientes',true))"), 'Acesso Loja a Estoque e Clientes preservado');
 const preapk=read('scripts/pre-apk.cjs');
 const suite=[...preapk.matchAll(/^  '(scripts\/[^']+)',?$/gm)].map(m=>m[1]);
 check(suite.length>=161,`PRE-APK deve conter >=161 suites, encontrou ${suite.length}`);

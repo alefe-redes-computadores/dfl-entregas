@@ -1,6 +1,47 @@
 import type { Delivery, MotoboyAdjustment, Route } from '@/types';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 
+/** VI: a revision-only advance is admissible only if all other fields agree.
+ * Non-plain values, unknown differences and legacy revisions fail closed. */
+export function isRevisionOnlyAdvance(local: {updated_at?: unknown}, remote: {updated_at?: unknown}): boolean {
+  if (typeof local.updated_at !== 'string' || typeof remote.updated_at !== 'string') return false;
+  const before = Date.parse(local.updated_at), after = Date.parse(remote.updated_at);
+  if (!Number.isFinite(before) || !Number.isFinite(after) || after <= before) return false;
+  const equal = (a: unknown, b: unknown, depth = 0, root = false): boolean => {
+    if (depth > 20) return false;
+    if (a === null || b === null) return a === b;
+    if (typeof a !== 'object' || typeof b !== 'object') {
+      return typeof a !== 'function' && typeof a !== 'symbol' && typeof a !== 'bigint' && Object.is(a, b);
+    }
+    if (Array.isArray(a) !== Array.isArray(b)) return false;
+    if (Array.isArray(a) && Array.isArray(b)) {
+      if (a.length !== b.length) return false;
+    } else {
+      const plain = (v: object) => {
+        const proto = Object.getPrototypeOf(v);
+        return proto === null || Object.getPrototypeOf(proto) === null;
+      };
+      if (!plain(a) || !plain(b)) return false;
+    }
+    if (Object.getOwnPropertySymbols(a).length || Object.getOwnPropertySymbols(b).length) return false;
+    const keys = (v: object) => Object.keys(v).filter(k => !root || k !== 'updated_at').sort();
+    const ka = keys(a), kb = keys(b);
+    if (ka.length !== kb.length || ka.some((k, i) => k !== kb[i])) return false;
+    const av = a as Record<string, unknown>, bv = b as Record<string, unknown>;
+    return ka.every(k => equal(av[k], bv[k], depth + 1));
+  };
+  return equal(local, remote, 0, true);
+}
+
+/** Expansion is client-only; sanitizeForFirebase explicitly excludes it.
+ * No other local or remote field may be ignored. */
+export function isDeliveryRevisionOnlyAdvance(local: Delivery & {is_expanded?:boolean},remote:Delivery & {is_expanded?:boolean}):boolean {
+  const {is_expanded:localExpanded,...observed}=local;
+  const {is_expanded:remoteExpanded,...persisted}=remote;
+  if((localExpanded!==undefined&&typeof localExpanded!=='boolean')||(remoteExpanded!==undefined&&typeof remoteExpanded!=='boolean'))return false;
+  return isRevisionOnlyAdvance(observed,persisted);
+}
+
 /** R95: chamadas críticas não podem sobrescrever o mesmo pedido alterado em outro aparelho.
  * Usado SOMENTE no commit de baixa, desfazer baixa ou mudança de rota.
  * A comparação não decide quem deve ganhar: se a versão divergiu, o operador sincroniza.

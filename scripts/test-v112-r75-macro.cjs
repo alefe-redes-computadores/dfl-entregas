@@ -22,7 +22,7 @@ ok(conf.includes('selfConfirmRouteIds'),'central filtra responsabilidade do moto
 const c=read('components/home/OperationalCommandCenter.tsx');
 ok(c.includes('selfConfirmRouteIds'),'alertas iFood seguem regra');
 const loja=read('app/loja/page.tsx');
-ok(loja.includes('Entrega por plataforma') && loja.includes('Caixa de Entrada') && loja.includes("router.push('/loja/caixa-de-entrada')") && nav.includes("label: 'Caixa de entrada'"),'loja funcional: configuracao e navegacao reais');
+ok(loja.includes('Entrega por plataforma') && loja.includes('Caixa de Entrada') && loja.includes("router.push(withCurrentOperationalReturnTo('/loja/caixa-de-entrada',true))") && nav.includes("label: 'Caixa de entrada'"),'loja funcional: configuracao e navegacao reais');
 const report=read('app/relatorios/page.tsx');
 ok(report.includes('<OriginChart data=')&&read('components/reports/Charts/OriginChart.tsx').includes('leadingPercent'),'novo grafico por canal');
 // R75-R2: phone mask must be input-preserving for every incremental digit.
