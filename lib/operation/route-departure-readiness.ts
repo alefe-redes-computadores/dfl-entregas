@@ -32,7 +32,9 @@ function activeSignature(route: Route, active: readonly Delivery[]): string | nu
     ...(d.site_order_commercial ? [JSON.stringify([
       d.site_order_commercial.order_note,
       (d.site_order_commercial.items ?? []).map(i => [i.id, i.name, i.quantity, i.unit_price, i.line_total,
-        i.observation, (i.selected_addons ?? []).map(a => [a.id, a.name, a.price])]),
+        i.observation, (i.selected_addons ?? []).map(a => [a.id, a.name, a.price]),
+        ...(i.detailsTitle || i.detailsItems?.length || i.includedExtras || i.components?.length
+          ? [i.detailsTitle,i.detailsItems,i.includedExtras,i.components?.map(c=>[c.id,c.name,c.quantity,c.category,c.origin,c.note])] : [])]),
     ])] : []),
   ].map(str)).map(row=>JSON.stringify(row)).sort();
   const raw = JSON.stringify([route.id, route.motoboy_id || '', route.motoboy_name || '',str(route.change_money), rows]);

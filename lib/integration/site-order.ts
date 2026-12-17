@@ -375,6 +375,23 @@ function normalizeSiteAddons(value: unknown) {
   });
 }
 
+function siteComposition(row:Record<string,unknown>, lineQuantity:number) {
+  const detailsTitle=optionalString(row.detailsTitle ?? row.details_title);
+  const includedExtras=optionalString(row.includedExtras ?? row.included_extras);
+  const list=row.detailsItems ?? row.details_items;
+  const detailsItems=Array.isArray(list)?list.map(optionalString).filter((s):s is string=>!!s):[];
+  const components=Array.isArray(row.components)?row.components.flatMap(value=>{
+    const c=recordValue(value);
+    if(!c)return [];
+    const id=optionalString(c.id),name=optionalString(c.name);
+    if(!id||!name)return [];
+    return [{id,name,quantity:positiveQuantity(c.quantity)*(c.quantityScope==='per_unit'?lineQuantity:1),
+      category:optionalString(c.category)??null,origin:optionalString(c.origin)??null,note:optionalString(c.note)??null}];
+  }):[];
+  return {...(detailsTitle?{detailsTitle}:{}),...(includedExtras?{includedExtras}:{}),
+    ...(detailsItems.length?{detailsItems}:{}),...(components.length?{components}:{})};
+}
+
 export function commercialSnapshotFromSite(payload: DflSiteOrderEventPayloadV1): SiteOrderCommercialSnapshot {
   const source = Array.isArray(payload.itens) ? payload.itens : [];
   const items = source.flatMap((item) => {
@@ -392,6 +409,7 @@ export function commercialSnapshotFromSite(payload: DflSiteOrderEventPayloadV1):
       quantity,
       unit_price: unitPrice,
       line_total: explicitLineTotal > 0 ? explicitLineTotal : unitPrice * quantity,
+      ...siteComposition(raw,quantity),
       selected_addons: normalizeSiteAddons(raw.selectedAddons ?? raw.selected_addons ?? raw.adicionais),
       observation: optionalString(raw.observation ?? raw.observacao),
     }];
@@ -430,6 +448,7 @@ export function siteOrderItemsFromPayload(value:unknown):import('@/types').SiteO
   detailsTitle: siteText(i.detailsTitle) || null,
   detailsItems,
   includedExtras: siteText(i.includedExtras) || null,
+  ...siteComposition(i,quantity),
   selectedAddons,
 }]});
 }

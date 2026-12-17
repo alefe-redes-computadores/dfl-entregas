@@ -156,6 +156,18 @@ for(const row of [commercial.items[0],site.siteOrderItemsFromPayload(order.itens
 }
 eq(groupSiteAddons([egg,{...egg,id:'other'},{...egg,price:3},{name:'Ovo',price:2},{name:'Ovo',price:2}]).length,5,'no grouping by label or mixed price');
 eq(site.siteOrderItemsFromPayload([{id:'legacy',nome:'X',qtd:2,adicionais:['Ovo','Ovo']}])[0].selected_addons.length,2,'legacy units preserved');
+const part={id:'b',name:'Batata',quantity:4,category:'Porções',origin:'included_in_bundle',note:null};
+const rich={...combo,detailsTitle:'Combo',detailsItems:['Lanche A'],includedExtras:'Molho',components:[part]};
+const project=item=>site.commercialSnapshotFromSite({...order,itens:[item]}).items[0];
+const firstProjection=project(rich);
+eq(firstProjection.components,[part],'line quantity already includes product count');
+eq(project(rich),firstProjection,'repeat projection stable');
+eq(project(combo).components,undefined,'legacy has no inferred composition');
+eq(firstProjection.selected_addons.length,2,'composition does not add units');
+for(const key of ['detailsTitle','detailsItems','includedExtras','components'])
+ eq(site.siteOrderItemsFromPayload([rich])[0][key],firstProjection[key],'same composition '+key);
+for(const delta of [{detailsItems:['Lanche B']},{components:[{...part,id:'other'}]}])
+ ok(JSON.stringify(project({...rich,...delta}))!==JSON.stringify(firstProjection),'material change preserved');
 const inbox=read('lib/integration/server/siteOrderPersistence.ts');
 ok(inbox.includes('assertDflSiteOrderCreatedEvent')&&inbox.includes('assertDflSiteOrderUpdatedEvent'),'persisted inbound calls shared validators');
 ok(inbox.includes('siteOrderItemsFromPayload')&&inbox.includes('commercialSnapshotFromSite'),'legacy projection retained');

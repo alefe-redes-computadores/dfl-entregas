@@ -26,6 +26,13 @@ const baselineSite=manifest('Separar',siteItem);
 for(const changed of [manifest('Outra',siteItem),manifest('Separar',{...siteItem,selected_addons:[...siteItem.selected_addons,...siteItem.selected_addons]}),manifest('Separar',{...siteItem,observation:'Sem sal'})]){
   ok(changed.signature!==baselineSite.signature,'material Site content invalidates preparation even at unchanged revision');
 }
+const component={id:'a',name:'Lanche',quantity:2};
+const richItem={...siteItem,detailsTitle:'Combo',detailsItems:['A'],includedExtras:'Batata',components:[component]};
+const richSig=manifest('Separar',richItem).signature;
+eq(manifest('Separar',JSON.parse(JSON.stringify(richItem))).signature,richSig,'same composition remains valid');
+for(const delta of [{detailsTitle:'Outro'},{detailsItems:['B']},{includedExtras:'Onion'},{components:[{...component,id:'b'}]},{components:[{...component,quantity:3}]}]){
+ ok(manifest('Separar',{...richItem,...delta}).signature!==richSig,'same revision material change invalidates preparation');
+}
 const sig=h.routeDepartureSignature(route,members);
 ok(/^r266-v2-2-[a-f0-9]{16}$/.test(sig),'signature format stable and bounded');
 eq(h.routeDepartureSignature(route,[members[1],members[0]]),sig,'array order does not affect operational order');
