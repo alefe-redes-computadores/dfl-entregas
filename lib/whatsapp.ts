@@ -96,6 +96,25 @@ export async function copyDeliveryToClipboard(
   messageDetailMode: 'compact' | 'guided' = 'compact',
 ): Promise<boolean> {
   try {
+    const textToCopy = deliveryMessageText(delivery, customerName, savedCustomerCode, relatedDeliveries, stopPosition, ifoodConfirmationMode, messageDetailMode);
+    if (!textToCopy) return false;
+    await navigator.clipboard.writeText(textToCopy);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function deliveryMessageText(
+  delivery: Delivery,
+  customerName?: string,
+  savedCustomerCode?: string,
+  relatedDeliveries: Delivery[] = [delivery],
+  stopPosition?: number,
+  ifoodConfirmationMode: 'store' | 'motoboy' = 'store',
+  messageDetailMode: 'compact' | 'guided' = 'compact',
+): string {
+  try {
     const parts: string[] = [];
     const isIfood = delivery.origin === 'ifood';
     const driverConfirmsIfood = ifoodConfirmationMode === 'motoboy';
@@ -152,8 +171,7 @@ export async function copyDeliveryToClipboard(
         if (messageDetailMode === 'guided') parts.push(...ifoodPortalLines(groupedOrders, true));
         else parts.push('🔴 Confirme cada ID iFood individualmente no portal:', IFOOD_DRIVER_CONFIRMATION_URL);
       }
-      await navigator.clipboard.writeText(parts.join('\n'));
-      return true;
+      return parts.join('\n');
     }
 
     parts.push(`👤 *${customerName || delivery.customer_name || 'Cliente'}*${isIfood && delivery.ifood_id ? ` · ID *${delivery.ifood_id}*` : ''}`);
@@ -224,12 +242,9 @@ export async function copyDeliveryToClipboard(
       if (messageDetailMode === 'guided') parts.push(...ifoodPortalLines([delivery], true));
       else parts.push('🔴 Confirme este ID iFood no portal:', IFOOD_DRIVER_CONFIRMATION_URL);
     }
-    const textToCopy = parts.join('\n');
-    await navigator.clipboard.writeText(textToCopy);
-    return true;
-  } catch (error) {
-    console.error('Falha ao copiar entrega:', error);
-    return false;
+    return parts.join('\n');
+  } catch {
+    return '';
   }
 }
 

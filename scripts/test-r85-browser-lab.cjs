@@ -83,6 +83,14 @@ export function AuthGuard({children}:{children:React.ReactNode}){
      stockSupplies:[{id:'vi-purchase-fixture',supplier_id:'fixture-bakery',supplier:'Padaria Laboratório',purchaser_id:'fixture-buyer',purchaser_name:'Comprador Laboratório',occurred_at:now,created_at:now,updated_at:now,status:'recebido',items:[{id:'vi-item',name:'Refrigerante Fixture Normal',quantity:2,unit:'un',stock_product_id:'fixture-ok',total_price:12}],products_amount:12,total_amount:12}]
    }));
  }
+ if(window.sessionStorage.getItem('vi:commercial')==='1'){
+   const egg={id:'egg',name:'Ovo',price:2};
+   useAppStore.setState(state=>({isPrivacyMode:false,deliveries:state.deliveries.map(d=>d.id==='fixture-pickup'?{
+     ...d,source_system:'dfl_site',site_order_commercial:{schema_version:1,order_note:'Separar embalagens',items:[{
+       id:'burger',name:'Lanche',quantity:2,unit_price:14,line_total:28,observation:'Sem sal',selected_addons:[egg,egg]
+     }],total:28,subtotal:28,discount:0,delivery_fee:0,payment_method_raw:'pix',scheduled:false},value:28,customer_charge:28,
+   }:d)}));
+ }
  if(window.sessionStorage.getItem('r85:site-edit-identity')==='1'){
    useAppStore.setState(state=>({deliveries:state.deliveries.map(d=>d.id==='fixture-stop'?{...d,source_system:'dfl_site',external_order_id:'site-fixture-20261211'}:d)}));
  }
@@ -1345,10 +1353,25 @@ try{
     assert.equal(await scope.getByRole('button').count(),1,'only one scope before completion');
     const copySheet=cashPage.locator('.dfl-bottom-sheet').filter({has:scope});
     await copySheet.getByText('Rota unificada',{exact:true}).waitFor();
+    const preview=copySheet.getByRole('region',{name:'Prévia da mensagem'});
+    const readyPreview=async()=>{await preview.locator('p').filter({hasText:/\S/}).filter({hasNotText:/Preparando prévia|Prévia indisponível/}).waitFor();};
+    await readyPreview();
     await cashPage.screenshot({path:path.join(artifacts,'op15-sharing-'+width+'.png')});
+    await preview.getByRole('button',{name:'Dinheiro',exact:true}).click();
+    await readyPreview();
+    assert((await preview.locator('p').innerText()).includes('40,10'),'cash preview matches pending scope');
+    await cashPage.screenshot({path:path.join(artifacts,'op11-cash-'+width+'.png')});
+    await preview.getByRole('button',{name:'Checklist',exact:true}).click();
+    await readyPreview();
+    await cashPage.screenshot({path:path.join(artifacts,'op11-compact-'+width+'.png')});
+    await preview.getByRole('button',{name:'Orientada',exact:true}).click();
+    await readyPreview();
+    assert.equal(await preview.getByRole('button',{name:'Orientada'}).getAttribute('aria-pressed'),'true');
+    assert.equal(await cashPage.evaluate(()=>window.__dflCopiedCash),'','preview does not copy');
     const options=copySheet.getByRole('button',{name:/Checklist de saída/});
     await options.click();
     await copySheet.getByRole('group',{name:'Como enviar o checklist?'}).waitFor();
+    await copySheet.evaluate(node=>{node.scrollTop=0});
     await cashPage.screenshot({path:path.join(artifacts,'op11-checklist-'+width+'.png')});
     await options.click();
     await scope.getByRole('button',{name:'Copiar dinheiro da rota'}).click();
@@ -1725,6 +1748,60 @@ try{
     assert(await healthPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'LH no horizontal overflow');
     console.log('DFL_LH_BROWSER_PASS width='+width);
   }finally{await healthPage.close();}
+  if(width===412 || width===320){
+    const isolated=await isolatedFormPage(), screen=isolated.fixture;
+    try {
+      await screen.addInitScript(()=>{
+        sessionStorage.setItem('r85:customer-destinations','1');
+        sessionStorage.setItem('vi:commercial','1');
+        Object.defineProperty(navigator,'clipboard',{value:{writeText:async()=>{}},configurable:true});
+      });
+      const visit=async url=>screen.goto(base+url,{waitUntil:'domcontentloaded',timeout:120000});
+      const capture=async (key,anchor,fullPage=false)=>{
+        await anchor.first().waitFor({timeout:45000});
+        assert(await screen.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),key+' viewport');
+        await screen.screenshot({path:path.join(artifacts,key+'-'+width+'.png'),fullPage});
+      };
+      await visit('/entregas/details?id=fixture-pickup');
+      const units=screen.getByText('+ 2× Ovo por item',{exact:true});
+      await units.waitFor();
+      assert.equal(await units.count(),1);
+      await screen.getByText('Obs.: Sem sal',{exact:true}).waitFor();
+      await screen.getByText(/Separar embalagens/).first().waitFor();
+      await capture('cx17-pickup',units,true);
+      await visit('/clientes/duplicados');
+      await capture('ci02-review',screen.getByRole('heading',{name:'Possíveis duplicados'}),true);
+      await visit('/estoque/contagem');
+      await capture('st02-count',screen.getByText('Fechamento de estoque',{exact:true}),true);
+      await visit('/confirmacoes');
+      await capture('op17-workspace',screen.getByRole('heading',{name:'Central de Confirmações'}),true);
+      await visit('/entregas/details?id=fixture-ifood');
+      const individual=screen.getByText('Confirmação iFood',{exact:true}).first();
+      await individual.scrollIntoViewIfNeeded();
+      await capture('op17-individual',individual);
+      await visit('/entregas/details?id=fixture-stop');
+      const individualMessage=screen.getByRole('button',{name:'Mensagem para o entregador',exact:true});
+      await individualMessage.click();
+      assert.equal(await individualMessage.getAttribute('aria-expanded'),'true');
+      await individualMessage.evaluate(el=>el.scrollIntoView({block:'start'}));
+      await capture('op12-message',individualMessage);
+      const contact=screen.getByRole('region',{name:'Comunicação do pedido'});
+      await contact.scrollIntoViewIfNeeded();
+      await capture('op12-contact',contact);
+      await contact.getByRole('button',{name:'Corrigir telefone'}).click();
+      await capture('ci05-phone',screen.getByLabel('Novo telefone',{exact:true}));
+      await visit('/clientes/details?id=fixture-customer');
+      await screen.getByRole('button',{name:'Registrar ocorrência',exact:true}).click();
+      const attention=screen.getByRole('group',{name:'Categoria da experiência'}).getByRole('button').nth(2);
+      await attention.click();
+      assert.equal(await attention.getAttribute('aria-pressed'),'true');
+      await capture('op19-attention',attention);
+      await visit('/loja');
+      await screen.getByRole('button',{name:/Editar expediente · programação semanal/}).click();
+      await screen.getByRole('button',{name:/^Segunda-feira/}).first().click();
+      await capture('ctx07-hours',screen.getByText('Editar horários',{exact:true}));
+    }finally{await isolated.close();}
+  }
   await ctx.close();
   console.log('R85_BROWSER_PASS width='+width+' Home commercial labels and return, filtered driver shortcuts, route card and return, stock compact panels, real filter drawer, supplier identity, physical stock, customer relational link, focused form and draft guard');
  }
