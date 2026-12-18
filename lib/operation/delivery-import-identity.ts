@@ -16,7 +16,7 @@ export function deliveryImportDocumentId(
     return `dfl-import-v1-ifood-id-${ifoodId}`;
   }
   const order = String(item.order_id || '').trim().replace(/^#/, '');
-  if (item.origin === 'keeta' ? !/^[a-zA-Z0-9][a-zA-Z0-9-]{2,39}$/.test(order) : item.origin === 'food99' ? !/^\d{6}$/.test(order) : !/^[a-zA-Z0-9]{1,32}$/.test(order)) return null;
+  if (item.origin === 'keeta' ? !/^[a-zA-Z0-9][a-zA-Z0-9-]{2,39}$/.test(order) : item.origin === 'food99' ? !/^(?:\d{4}|\d{6})$/.test(order) : !/^[a-zA-Z0-9]{1,32}$/.test(order)) return null;
   const rawDate = item.created_at || item.createdAt;
   if (!rawDate) return null;
   const stamp = new Date(rawDate);

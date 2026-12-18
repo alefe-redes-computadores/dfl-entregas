@@ -35,7 +35,40 @@ ok(
   inboxPage.indexOf('parseUniversalOrders(raw,importSource')>=0 && inboxPage.indexOf('parseUniversalOrders(raw,importSource') < inboxPage.indexOf('createInboxDraft('),
   'Caixa reconhece 99Food, normaliza antes do rascunho e preserva seleção da origem');
 ok(create.includes("marketplaceModes?.food99 === 'dfl'") && create.includes("'external_delivery'") && create.includes("logistics_provider:fulfillmentMode==='delivery'?'dfl'"), 'cadastro não cria rota ou motoboy para entrega 99');
-ok(create.includes("!/^\\d{6}$/.test(orderId)") && edit.includes("!/^\\d{6}$/.test(orderId)"), 'criação e edição validam os seis dígitos');
+ok([create,edit].every(source=>source.includes('!/^(?:\\d{4}|\\d{6})$/.test(orderId)')), 'criação e edição validam quatro ou seis dígitos');
 ok(report.includes('totalDeliveries: dflLogisticsCurrent.length') && report.includes("if (raw === 'food99') return '99Food'"), 'receita/origem preservadas sem inflar entregas DFL');
+
+const ids=loadPure('lib/operation/delivery-import-identity.ts');
+
+for(const channel of ['keeta','food99']){
+ const real='0535\n\n50.00\n\nBeatriz Aparecida da Silva';
+ const readOne=text=>market.parseMarketplaceText(channel,text);
+ const item=readOne(real);
+ ok(readOne('0535 50.00 Beatriz Aparecida da Silva')?.customerName===item?.customerName,'VII: campos na mesma linha');
+ ok(item?.orderId==='0535'&&item.customerCharge==='50,00'&&item.customerName==='Beatriz Aparecida da Silva','VII: exemplo produtivo '+channel);
+ ok(!item.isPaid&&!item.paymentMethod&&!quality.orderReviewFields(item,channel,'external_delivery').length,'VII: plataforma não é liquidação');
+ ok(quality.orderReviewFields(item,channel,'delivery').includes('forma de pagamento'),'VII: cobrança própria exige revisão');
+ ok(quality.orderReviewFields({...item,paymentReview:true},channel,'external_delivery').includes('forma de pagamento'),'VII: conflito explícito preservado');
+ for(const money of ['50,00','R$ 50,00','R$50.00','50.00']){
+   const fields=['0535',money,'María D’Ávila dos Santos'];
+   for(let i=0;i<3;i++)for(const row of [fields,[...fields].reverse()]){
+     const parsed=readOne([...row.slice(i),...row.slice(0,i)].join(' | '));
+     ok(parsed?.orderId==='0535'&&parsed.customerCharge==='50,00'&&parsed.customerName===fields[2],'VII: ordem, acentos e moeda');
+   }
+ }
+ const mixed=readOne(real+'\n(34) 99999-0000\nRua das Flores, 50\n2x Batata');
+ ok(mixed?.orderId==='0535'&&mixed.phone==='34999990000'&&mixed.address==='Rua das Flores, 50'&&mixed.customerCharge==='50,00','VII: telefone, endereço, quantidade');
+ const partial=readOne('0535\nAna Maria');
+ ok(partial?.orderId==='0535'&&!partial.customerCharge&&partial.customerName==='Ana Maria','VII: leitura parcial');
+ const amounts=readOne(real+'\n70,00');
+ ok(amounts?.financialReview&&!amounts.customerCharge&&amounts.orderId==='0535','VII: valores conflitantes');
+ ok(!readOne(real+'\n0536'),'VII: múltiplos números não se misturam');
+ ok(!readOne('34999990000\n50,00\nAna Maria')?.orderId,'VII: telefone nunca vira número');
+ ok(!readOne(real+'\nMaria Helena')?.customerName,'VII: nomes concorrentes');
+ const draft=market.parseUniversalOrders(real,channel);
+ ok(draft.length===1&&draft[0].parsed.orderId==='0535','VII: mesma leitura na Caixa');
+ const doc=ids.deliveryImportDocumentId({origin:channel,order_id:'0535',created_at:'2026-12-17T20:00:00Z'});
+ ok(doc&&doc.includes('-0535-')&&doc.includes(channel),'VII: chave comercial preserva zeros e origem');
+}
 
 console.log('\nV112 R69 99FOOD: CONTRATOS OK');

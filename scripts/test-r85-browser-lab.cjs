@@ -730,6 +730,18 @@ try{
   try{
     await discovery.addInitScript(()=>{sessionStorage.setItem('r85:customer-destinations','1');sessionStorage.setItem('r85:expanded-customer-search','1');});
     await discovery.goto(base+'/entregas/nova',{waitUntil:'domcontentloaded',timeout:120000});
+    if(width===360){
+      for(const source of ['keeta','food99']){
+        await discovery.locator('[data-origin-choice="'+source+'"]').click();
+        const pasted=discovery.locator('[data-dfl-parser-input]');
+        await pasted.fill('0535\n\n50.00\n\nBeatriz Aparecida da Silva');
+        const preview=discovery.locator('[data-marketplace-preview]');
+        for(const label of ['0535','R$ 50,00','Beatriz Aparecida da Silva','Pela plataforma'])await preview.getByText(label,{exact:true}).waitFor();
+        assert.equal(await preview.getByText('Revisar',{exact:true}).count(),0);
+        await preview.screenshot({path:path.join(artifacts,'vii-parser-'+source+'-'+width+'.png')});
+        await pasted.fill('');
+      }
+    }
     await discovery.locator('[data-origin-choice="dfl"]').click();
     const input=discovery.getByPlaceholder('Nome, telefone, endereço ou pedido');
     await input.fill('Cliente Sem Correspondência VII');

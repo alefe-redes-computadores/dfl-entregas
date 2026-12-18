@@ -762,8 +762,8 @@ const [routeId, setRouteId] = useState('');
         return;
       }
     }
-    if (origin === 'food99' && !/^\d{6}$/.test(orderId)) {
-      showFormIssue('order', 'O pedido 99Food precisa ter seis dígitos.');
+    if (origin === 'food99' && !/^(?:\d{4}|\d{6})$/.test(orderId)) {
+      showFormIssue('order', 'O pedido 99Food precisa ter quatro ou seis dígitos.');
       return;
     }
     if (origin === 'keeta' && !isKeetaCommercialId(orderId)) {
@@ -1298,7 +1298,7 @@ const [routeId, setRouteId] = useState('');
           <section id="dfl-delivery-order" className="rounded-[24px] border border-amber-400/25 bg-amber-400/[.055] p-4">
             <p className="text-[10px] font-black uppercase tracking-[0.16em] text-amber-300">{String(3 + Number(fulfillmentMode === 'delivery')).padStart(2, '0')} · Pedido 99Food</p>
             <p className="mb-3 mt-1 text-[11px] text-zinc-500">{fulfillmentMode==='delivery'?'Entrega DFL: confira rota e endereço.':'Entrega pela 99Food: fora da rota e do acerto DFL.'}</p>
-            <input type="text" inputMode="numeric" maxLength={6} value={orderId} onChange={event=>setOrderId(event.target.value.replace(/\D/g,'').slice(0,6))} placeholder="Número de 6 dígitos" className="h-12 w-full rounded-xl border-2 border-amber-400/40 bg-zinc-900/80 px-3 font-black tracking-wider text-zinc-50 outline-none focus:border-amber-300" />
+            <input type="text" inputMode="numeric" maxLength={6} value={orderId} onChange={event=>setOrderId(event.target.value.replace(/\D/g,'').slice(0,6))} placeholder="Número de 4 ou 6 dígitos" className="h-12 w-full rounded-xl border-2 border-amber-400/40 bg-zinc-900/80 px-3 font-black tracking-wider text-zinc-50 outline-none focus:border-amber-300" />
           </section>
         )}
 

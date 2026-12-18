@@ -677,7 +677,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
       const review = splitReview();
       if (!review.valid) { showFormIssue('value', review.errors[0] || 'Revise a divisao do pagamento.'); return; }
     }
-    if(origin==='food99'&&!/^\d{6}$/.test(orderId)){showFormIssue('order', 'Informe o número de 6 dígitos do pedido 99Food.');return}
+    if(origin==='food99'&&!/^(?:\d{4}|\d{6})$/.test(orderId)){showFormIssue('order', 'Informe o número de 4 ou 6 dígitos do pedido 99Food.');return}
     if(origin==='keeta'&&!isKeetaCommercialId(orderId)){showFormIssue('order','Informe o número comercial do pedido Keeta (3 a 40 caracteres).');return}
     // Keeta pode usar rota DFL quando escolhida; os mesmos guards de rota/endereço valem para todos os canais.
     if(origin==='keeta'&&!keetaMethodKnown&&!splitEnabled&&!platformManaged){toast.warning('Escolha a forma de pagamento identificada no pedido.');return}
@@ -1026,32 +1026,24 @@ const [routeId, setRouteId] = useState(requestedRouteId);
           />
 
 
-          {isFood99 && magicText.trim().length > 0 && (
-            <div role="status" className="rounded-2xl border border-amber-400/20 bg-zinc-950/80 p-3">
-              <p className="text-[10px] font-black uppercase tracking-wide text-amber-300">99Food · dados reconhecidos</p>
-              <p className="mt-1 text-[10px] leading-relaxed text-zinc-500">A entrega é feita pela plataforma por padrão. Não exige ID iFood, código de confirmação ou endereço.</p>
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                {[
-                  ['Pedido', liveParsedOrders[0]?.orderId && /^\d{6}$/.test(liveParsedOrders[0].orderId) ? `#${liveParsedOrders[0].orderId}` : '6 dígitos'],
-                  ['Cliente', liveParsedOrders[0]?.customerName || 'Revisar'],
-                  ['Pagamento', liveParsedOrders[0]?.paymentMethod || 'Revisar'],
-                  ['Valor', liveParsedOrders[0]?.customerCharge || liveParsedOrders[0]?.value || 'Revisar'],
-                  ['Bebidas', liveParsedOrders[0]?.drinks?.length ? liveParsedOrders[0].drinks.join(', ') : 'Não identificadas'],
-                  ['Observações', liveParsedOrders[0]?.observations?.length ? liveParsedOrders[0].observations.join(' · ') : 'Sem observações'],
-                ].map(([label,value]) => <div key={label} className="min-w-0 rounded-xl border border-zinc-800 bg-zinc-900/50 p-2.5"><span className="text-[10px] font-black text-amber-200">{label}</span><p className="mt-1 break-words text-[11px] text-zinc-300">{value}</p></div>)}
-              </div>
-            </div>
-          )}
-          {isKeeta && magicText.trim().length > 0 && (
-            <section aria-label="Prévia do pedido Keeta" role="status" className="rounded-2xl border border-violet-400/25 bg-violet-500/[.06] p-3">
-              <p className="text-[10px] font-black uppercase tracking-wider text-violet-200">Keeta · conferir dados reconhecidos</p>
-              <p className="mt-1 text-[10px] text-zinc-400">Entrega por parceiro. Nº, cliente, valor e bebidas precisam ser revisados antes de salvar.</p>
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                {([['Pedido',liveParsedOrders[0]?.orderId||'Revisar'],['Cliente',liveParsedOrders[0]?.customerName||'Revisar'],['Valor',liveParsedOrders[0]?.customerCharge||'Revisar'],['Bebidas',liveParsedOrders[0]?.drinks.join(', ')||'Conferir']] as const).map(([label,info])=><div key={label} className="min-w-0 rounded-xl border border-zinc-800 bg-zinc-950/45 p-2"><b className="block text-[10px] text-violet-200">{label}</b><p className="mt-1 break-words text-[11px] text-zinc-200">{info}</p></div>)}
-              </div>
-            </section>
-          )}
-          {!isFood99 && !isKeeta && magicText.trim().length > 0 && (
+          {(isFood99||isKeeta) && magicText.trim() && (
+              <section data-marketplace-preview aria-label={isKeeta?'Prévia do pedido Keeta':'Prévia do pedido 99Food'} role="status" aria-busy={parserUpdating} className="mt-3 rounded-2xl bg-zinc-900/70 px-3 py-2 text-xs">
+                {parserUpdating?'Atualizando leitura…':!liveParsedOrders.length?'Confira a origem e cole um pedido por vez.':(()=>{
+                  const parsed=liveParsedOrders[0],amount=parsed.customerCharge||parsed.value;
+                  const fields=[
+                    ['Pedido',parsed.orderId],['Cliente',parsed.customerName],
+                    ['Valor',amount&&!parsed.financialReview?'R$ '+amount:''],
+                    ['Pagamento',parsed.paymentReview?'':platformManaged?'Pela plataforma':parsed.paymentMethod||''],
+                  ];
+                  if(parsed.drinks.length)fields.push(['Bebidas',parsed.drinks.join(', ')]);
+                  if(parsed.observations.length)fields.push(['Observações',parsed.observations.join(' · ')]);
+                  return <><p className="py-1 font-bold text-zinc-200">Informações identificadas · {fields.slice(0,3).filter(([,v])=>v).length}/3</p>
+                  <dl className="divide-y divide-zinc-800">{fields.map(([label,v])=><div key={label} className="flex items-center justify-between gap-3 py-2"><dt className="text-zinc-400">{label}</dt><dd className={v?'break-words text-right font-semibold text-zinc-100':'text-amber-300'}>{v||'Revisar'}</dd></div>)}</dl>
+                  {liveParseQuality.issues.some(item=>item.fields.includes('endereço'))&&<p className="text-amber-300">Informe o endereço da entrega.</p>}</>;
+                })()}
+              </section>
+            )}
+            {!isFood99 && !isKeeta && magicText.trim().length > 0 && (
             <div ref={parserGuideRef} aria-busy={parserUpdating} className="dfl-parser-guide sticky top-[calc(var(--dfl-safe-top)+8px)] z-20 rounded-2xl border border-zinc-700/80 bg-zinc-950/95 p-3 shadow-2xl backdrop-blur-xl">
               <div className="flex items-center justify-between gap-2"><p className="text-[10px] font-black uppercase tracking-[.14em] text-zinc-400">Guia de preenchimento</p><span className="text-[9px] font-bold text-zinc-600">revisão dos dados</span></div>
               <div className="mt-2 flex items-center justify-between gap-2">
@@ -1281,10 +1273,10 @@ const [routeId, setRouteId] = useState(requestedRouteId);
         )}
         {origin === 'food99' && (
           <section id="dfl-delivery-order" className="rounded-[24px] border border-amber-400/25 bg-amber-400/[.055] p-4 animate-in fade-in">
-            <div className="mb-3"><p className="text-[10px] font-black uppercase tracking-[0.16em] text-amber-300">{String(3 + Number(fulfillmentMode === 'delivery')).padStart(2, '0')} · Identificador 99Food</p><p className="mt-1 text-[11px] text-zinc-500">Somente o número comercial de seis dígitos. Não existe código iFood.</p></div>
+            <div className="mb-3"><p className="text-[10px] font-black uppercase tracking-[0.16em] text-amber-300">{String(3 + Number(fulfillmentMode === 'delivery')).padStart(2, '0')} · Identificador 99Food</p><p className="mt-1 text-[11px] text-zinc-500">Somente o número comercial de quatro ou seis dígitos. Não existe código iFood.</p></div>
             <label className="flex flex-col gap-1.5">
               <span className="text-xs font-bold text-amber-200">Nº do pedido*</span>
-              <input type="text" inputMode="numeric" placeholder="Ex: 123456" maxLength={6} value={orderId} onChange={(event)=>setOrderId(event.target.value.replace(/\D/g,'').slice(0,6))} className={`h-12 rounded-xl border-2 bg-zinc-900/80 px-3 text-base font-black tracking-wider text-zinc-50 outline-none ${orderId.length===6?'border-emerald-500/50':'border-amber-400/45 focus:border-amber-300'}`} required />
+              <input type="text" inputMode="numeric" placeholder="Ex: 123456" maxLength={6} value={orderId} onChange={(event)=>setOrderId(event.target.value.replace(/\D/g,'').slice(0,6))} className={`h-12 rounded-xl border-2 bg-zinc-900/80 px-3 text-base font-black tracking-wider text-zinc-50 outline-none ${(orderId.length===4||orderId.length===6)?'border-emerald-500/50':'border-amber-400/45 focus:border-amber-300'}`} required />
             </label>
             {suggestedFood99 && !orderId && <section aria-label="Sugestão de sequência 99Food" className="mt-2 space-y-2 rounded-xl border border-sky-500/25 bg-sky-500/[.05] p-3"><p className="text-[10px] font-bold text-zinc-400">Último número observado no expediente <strong data-dfl-food99-anchor="true" className="ml-1 font-mono text-zinc-200">{suggestedFood99.anchor}</strong></p><div className="flex flex-wrap items-center justify-between gap-2"><div className="min-w-0 flex-1"><p className="text-[10px] text-sky-300">Próximo número sugerido</p><strong data-dfl-food99-next="true" className="font-mono text-xl text-sky-200">{suggestedFood99.code}</strong></div><button type="button" onClick={()=>setOrderId(suggestedFood99.code)} className="min-h-11 rounded-lg border border-sky-500/40 px-3 text-[11px] font-bold text-sky-200">Usar sugestão</button></div><p className="text-[10px] text-zinc-400">Confira no pedido original. Não é código de confirmação nem reserva de número.</p><details className="rounded-lg border border-zinc-800 p-2"><summary className="cursor-pointer text-[10px] font-bold text-zinc-400">Últimos pedidos observados</summary><ul className="mt-1 space-y-1">{suggestedFood99.recent.map(item=><li key={item.id} className="flex items-center justify-between text-xs text-zinc-300"><span className="font-mono">{item.code}</span><span className="text-[10px] text-zinc-500">Registrado</span></li>)}</ul></details></section>}
             <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-400/15 bg-zinc-950/40 p-3 text-[10px] leading-relaxed text-zinc-400"><ShoppingBag size={15} className="mt-0.5 shrink-0 text-amber-300"/><span>Venda e cliente entram nos relatórios. {fulfillmentMode==='delivery'?'A logística e a produtividade ficam com a DFL.':'A logística é da 99Food, sem rota ou acerto DFL.'}</span></div>

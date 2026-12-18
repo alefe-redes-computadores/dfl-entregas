@@ -97,7 +97,7 @@ export function buildIfoodParseGuide(text: string, order?: ParsedIfoodOrder): If
       key: 'order', label: 'Pedido',
       state: /^\d{3,6}$/.test(orderDigits) ? 'complete' : orderDigits ? 'partial' : 'missing',
       value: order?.orderId ? `#${order.orderId}` : orderDigits ? `#${orderDigits}` : '',
-      hint: orderDigits ? 'Continue até 3–6 dígitos' : 'Ex.: #1234',
+      hint: orderDigits ? 'Continue até 3–4 ou 6 dígitos' : 'Ex.: #1234',
     },
     {
       key: 'ifood', label: 'ID iFood',
@@ -146,12 +146,12 @@ export function orderReviewFields(order:ParsedIfoodOrder,source:string,mode?:str
  const fields:string[]=[];
  if(source==='texto')fields.push('origem a confirmar');
  if(source==='keeta'&&!/^[a-z0-9][a-z0-9-]{2,39}$/i.test(order.orderId))fields.push('número Keeta');
- else if(source==='food99'&&!/^\d{6}$/.test(order.orderId))fields.push('pedido 99Food');
+ else if(source==='food99'&&!/^(?:\d{4}|\d{6})$/.test(order.orderId))fields.push('pedido 99Food');
  else if(source==='ifood'&&!order.orderId)fields.push('pedido');
  if(source==='ifood'&&!/^\d{8}$/.test(order.ifoodId))fields.push('ID iFood');
  if((mode!=='counter'&&!order.customerName)||order.identityReview)fields.push('cliente');
  if((!order.customerCharge&&!order.value)||order.financialReview)fields.push('valor');
- if(!order.paymentMethod||order.paymentReview)fields.push('forma de pagamento');
+ if(order.paymentReview||(!order.paymentMethod&&!(mode==='external_delivery'&&(source==='keeta'||source==='food99'))))fields.push('forma de pagamento');
  if(order.cashChangeReview)fields.push('troco');
  if(mode==='delivery'&&!order.address&&!order.mapsLink)fields.push('endereço');
  if(!order.orderId&&!order.customerName&&!order.customerCharge&&!order.value&&!order.phone&&!order.address&&!order.mapsLink)fields.push('texto não interpretado');
