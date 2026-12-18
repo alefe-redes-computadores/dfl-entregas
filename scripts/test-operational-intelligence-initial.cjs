@@ -291,8 +291,8 @@ assert(singleWriter.includes("const routeRef=realRouteId?doc(db,'routes',realRou
 assert(singleWriter.includes("remoteRoute.data()?.status!=='aberta'"));
 assert(singleWriter.indexOf("transaction.get(routeRef)")<singleWriter.indexOf('transaction.set(ref, safeData)'));
 assert(batchWriter.includes("realRouteIds.map(id=>transaction.get(doc(db,'routes',id)))"));
-assert(singleWriter.includes('assertAssociationStartState(observedRoute,route)')&&singleWriter.includes('transaction.update(routeRef,sanitizeForFirebase(routeMembershipPatch('));
-assert(batchWriter.includes('routeMembershipPatch(route,nextEntityRevision('));
+assert(singleWriter.includes('assertAssociationStartState(observedRoute,route)')&&singleWriter.includes('transaction.update(routeRef,sanitizeForFirebase(membership.stage('));
+assert(batchWriter.includes('membership.stage(route,nextEntityRevision('));
 assert(batchWriter.includes("remoteRoutes.some(route=>!route.exists()||route.data()?.status!=='aberta')"));
 assert(batchWriter.indexOf("realRouteIds.map(id=>transaction.get(doc(db,'routes',id)))")<batchWriter.indexOf('prepared.forEach((item, index) => transaction.set'));
 assert(singleWriter.includes("syncOwnerStillCurrent(actorUid,get().user?.uid)")&&batchWriter.includes("syncOwnerStillCurrent(batchActorUid,get().user?.uid)"));
@@ -433,3 +433,5 @@ assert.deepEqual(originRows,[{origin:'loja',count:2,total:30},{origin:'whatsapp'
 assert.equal(originRows.reduce((sum,row)=>sum+row.count,0),6);
 assert(fs.readFileSync('app/relatorios/page.tsx','utf8').includes('commercialOriginChartRows(model.origins)'));
 assert(fs.readFileSync('components/reports/Charts/OriginChart.tsx','utf8').includes("whatsapp: { name:'WhatsApp'"));
+
+for(const source of [singleWriter,batchWriter])assert(source.includes('membership.apply(state.routes)')&&source.includes('membership.reset()'),'membership receipt only after transaction');

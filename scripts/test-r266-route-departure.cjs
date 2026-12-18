@@ -155,3 +155,15 @@ eq(h.reconcileDepartureSignature(route,[{...members[0],is_expanded:true},members
 for(const bad of [[{...freshMembers[0],payment_method:'pix'},freshMembers[1]],[{...freshMembers[0],address_string:'other'},freshMembers[1]],[{...freshMembers[0],site_order_status:'Cancelado'},freshMembers[1]],[{...freshMembers[0],id:'other'},freshMembers[1]],[...freshMembers,delivery('d3')]])eq(h.reconcileDepartureSignature(route,members,bad,sig,memberRevision),null,'material or membership change remains blocked');
 eq(h.reconcileDepartureSignature({...route,motoboy_id:'m2'},members,freshMembers,sig,memberRevision),null,'courier change remains blocked');
 eq(h.isRouteDepartureReady(ready,freshMembers),false,'old persisted checklist still needs review');
+
+const ack=h.membershipReceipt();
+const verifiedPatch=ack.stage(route,revised.updated_at);
+eq(verifiedPatch,h.routeMembershipPatch(route,revised.updated_at),'exact persisted membership patch');
+const [projected]=ack.apply([route]);
+eq(projected,{...route,...verifiedPatch},'first checklist observes acknowledged revision without refresh');
+eq(ack.apply([projected])[0],projected,'duplicate ACK harmless');
+eq(ack.apply([revised])[0],revised,'stale ACK never overwrites newer revision');
+const reassigned={...route,motoboy_id:'other'};
+eq(ack.apply([reassigned])[0],reassigned,'material conflict retained');
+ack.reset();
+eq(ack.apply([route])[0],route,'aborted transaction attempt discarded');

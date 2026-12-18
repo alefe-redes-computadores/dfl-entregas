@@ -34,7 +34,7 @@ import { deliveryImportDocumentId } from '@/lib/operation/delivery-import-identi
 import { useDeliveryCreationRecovery } from '@/hooks/useDeliveryCreationRecovery';
 import { DeliveryCreationRecovery } from '@/components/deliveries/DeliveryCreationRecovery';
 import { kickManualCreated, kickManualPickup, manualPickupResultDescription } from '@/lib/integration/client/manualMessagingKick';
-import { CustomerAutocomplete,type CustomerDestinationChoice } from '@/components/deliveries/CustomerAutocomplete';
+import { CustomerAutocomplete,useCustomerHistory,type CustomerDestinationChoice } from '@/components/deliveries/CustomerAutocomplete';
 import { CustomerDestinationSheet } from '@/components/customers/CustomerDestinationSheet';
 import { customerPhones, customerAddresses } from '@/lib/customer-contact-book';
 import type { CustomerPhone, CustomerAddress } from '@/types';
@@ -274,6 +274,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
     () => deliveries.find((delivery) => delivery.id === sameStopDeliveryId),
     [deliveries, sameStopDeliveryId],
   );
+  const customerHistory=useCustomerHistory(selectedCustomerId?deliveries:[]);
   const customerIdentity = useMemo(() => {
     const normalizeIdentity = (value?: string | null) => (value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g, ' ').trim();
     const query = normalizeIdentity(activeCustomerName);
@@ -592,7 +593,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
 
   const handleCustomerSelect = (c: Customer, typedQuery?: string,destination?:CustomerDestinationChoice) => {
     setPendingPlaceDestination(destination);
-    if (destination||customerPhones(c).length > 0 || customerAddresses(c).length > 0) { setPendingContactCustomer(c); return; }
+    if (destination||customerPhones(c).length > 0 || (fulfillmentMode==="delivery"&&customerAddresses(c).length > 0)) { setPendingContactCustomer(c); return; }
     applyCustomerSelection(c,undefined,undefined,typedQuery);
   };
   const applyCustomerSelection = (c:Customer, chosenPhone?:CustomerPhone, chosenAddress?:CustomerAddress, typedQuery?:string) => {
@@ -613,14 +614,14 @@ const [routeId, setRouteId] = useState(requestedRouteId);
     if (!activeExtra) setSelectedCustomerId(c.id);
     setActiveCustomerName(c.name);
     const address=chosenAddress?.address||c.address;
-    if (address) setActiveAddress(address);
-    if(!activeExtra&&chosenAddress?.neighborhood)setSelectedAddressNeighborhood(chosenAddress.neighborhood);
+    if (fulfillmentMode==="delivery"&&address) setActiveAddress(address);
+    if(fulfillmentMode==="delivery"&&!activeExtra&&chosenAddress?.neighborhood)setSelectedAddressNeighborhood(chosenAddress.neighborhood);
     const phone=chosenPhone?.number||c.phone;
     if (phone) setActivePhone(formatPhoneInput(phone));
     if (c.observation&&!activeObservation.trim()) setActiveObservation(c.observation);
     // A escolha de outro destino nunca herda coordenadas do endereco padrao.
     const mapsLink=chosenAddress ? (chosenAddress.maps_link || '') : (c.maps_link || '');
-    setActiveMapsLink(mapsLink || '');
+    if(fulfillmentMode==='delivery')setActiveMapsLink(mapsLink || '');
     // Geolocalizacao anterior nao pode ser reutilizada em outro endereco.
     // A confirmação pertence ao pedido, nunca deve vir automaticamente de outro pedido.
     setSelectedPlace(null);
@@ -672,7 +673,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
     if(origin==='keeta'&&!isKeetaCommercialId(orderId)){showFormIssue('order','Informe o número comercial do pedido Keeta (3 a 40 caracteres).');return}
     // Keeta pode usar rota DFL quando escolhida; os mesmos guards de rota/endereço valem para todos os canais.
     if(origin==='keeta'&&!keetaMethodKnown&&!splitEnabled&&!platformManaged){toast.warning('Escolha a forma de pagamento identificada no pedido.');return}
-    if(fulfillmentMode==='delivery'&&!openRoutes.some(route=>route.id===routeId)){showFormIssue('route','Selecione uma rota aberta da operação de hoje.');return}
+    if(fulfillmentMode==='delivery'&&!useAppStore.getState().routes.some(route=>route.id===routeId&&route.status==='aberta'&&routeOperationalDateKey(route)===todayDateKey&&(!routeStartedAt(route)||routeSelectionTouched.current))){showFormIssue('route','Selecione uma rota aberta da operação de hoje.');return}
     const drafts=origin==='ifood'?[{id:'primary',orderId,ifoodId,confirmationCode,customerName,customerCharge:value,subsidy:hasIfoodSubsidy?ifoodSubsidy:'',paymentMethod,isPaid,changeFor,address:streetAddress,phone,mapsLink,drinks,beverageLinks,observation,notifyWhatsapp},...extraIfoodOrders]:[];
     if (origin === 'ifood') {
       if(drafts.length>1&&fulfillmentMode==='delivery'){
@@ -1284,7 +1285,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
         {/* CLIENTE E WHATSAPP */}
         <section className="flex flex-col gap-3 rounded-[24px] border border-zinc-800 bg-zinc-900/35 p-4">
           <div><p className="text-[10px] font-black uppercase tracking-[0.16em] text-violet-400">{String(3 + Number(fulfillmentMode === 'delivery') + Number(origin !== 'loja')).padStart(2, '0')} · Cliente</p><p className="mt-1 text-sm font-black text-zinc-200">Contato e identificação</p></div>
-          <CustomerAutocomplete
+          {(!selectedCustomerId||!selectedCustomerLabel||activeExtra)&&<CustomerAutocomplete
             value={activeCustomerName}
             onChange={(nextName) => {
               typedCustomerBeforeSelection.current = nextName;
@@ -1298,14 +1299,15 @@ const [routeId, setRouteId] = useState(requestedRouteId);
             onSelect={handleCustomerSelect}
             customers={customers}
             deliveries={deliveries}
-            enablePlaces
-            addressContext={activeAddress}
+            enablePlaces={fulfillmentMode==='delivery'}
+ showAddress={fulfillmentMode==='delivery'}
+ addressContext={fulfillmentMode==='delivery'?activeAddress:undefined}
             strictMatch={origin === 'ifood'}
-          />
+          />}
           {selectedPlace&&!activeExtra&&fulfillmentMode==='delivery'&&origin!=='ifood'&&<div className="flex items-center justify-between gap-2 rounded-xl border border-sky-500/25 bg-sky-500/[.05] p-3 text-xs text-sky-200"><span>Destino selecionado · {selectedPlace.unitLabel}</span><button type="button" className="min-h-11 font-bold" onClick={()=>setSelectedPlace(null)}>Remover seleção</button></div>}
           {selectedCustomerLabel && !activeExtra && (
             <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-500/25 bg-amber-500/[.06] px-3 py-2">
-              <div className="min-w-0"><p className="truncate text-[11px] font-bold text-amber-200">Selecionado: {selectedCustomerLabel}</p><p className="text-[10px] text-zinc-400">Confira a identidade; bairro igual não significa mesmo cliente.</p></div>
+              <div className="min-w-0"><p className="truncate text-[11px] font-bold text-amber-200">{selectedCustomerLabel}</p><p className="text-[10px] text-zinc-400">{activePhone} {customerHistory.has(selectedCustomerId)&&'· '+customerHistory.get(selectedCustomerId)?.count+' pedidos vinculados'}</p></div>
               <button type="button" className="min-h-10 shrink-0 rounded-lg border border-zinc-600 px-3 text-[11px] font-bold text-zinc-100" onClick={() => {
                 const before = previousCustomerDraft.current;
                 setSelectedCustomerId(''); setSelectedCustomerLabel(''); setSelectedPlace(null);
@@ -1315,10 +1317,10 @@ const [routeId, setRouteId] = useState(requestedRouteId);
                 setMapsLink(before?.mapsLink || '');
                 setObservation(before?.observation || '');
                 toast.info('Seleção desfeita. Continue com o nome digitado.');
-              }}>Desfazer escolha</button>
+              }}>Alterar</button>
             </div>
           )}
-          {customerIdentity && (
+          {customerIdentity && customerIdentity.kind!=='new' && (!selectedCustomerId||activeExtra) && (
             <div className={`rounded-xl border px-3 py-2 text-[10px] font-bold ${customerIdentity.kind === 'existing' ? 'border-emerald-500/25 bg-emerald-500/[.07] text-emerald-300' : customerIdentity.kind === 'multiple' || customerIdentity.kind === 'same_address' ? 'border-amber-500/25 bg-amber-500/[.07] text-amber-300' : 'border-violet-500/25 bg-violet-500/[.07] text-violet-300'}`}>
               {customerIdentity.kind === 'existing'
                 ? `Cliente encontrado: ${customerIdentity.customer?.name}. Nome e identidade são compatíveis; o cadastro será reutilizado.`

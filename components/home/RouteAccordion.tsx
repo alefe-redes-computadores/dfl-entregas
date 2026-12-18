@@ -86,7 +86,7 @@ import { calculateMotoboyFee } from '@/lib/motoboy-analytics';
 import { deliveryEconomicValue, deriveDeliveryPaymentState } from '@/lib/delivery-finance';
 import { hasPhysicalCashForRoute } from '@/lib/route-cash-flow';
 import { routeCashScopeMessage } from '@/lib/route-change-plan';
-import { readRememberedRouteId, rememberOpenRouteId } from '@/lib/route-ui-storage';
+import { rememberOpenRouteId } from '@/lib/route-ui-storage';
 import { readAccordionFlag, writeAccordionFlag, readVisualChoice, writeVisualChoice } from '@/lib/operation/visual-session';
 import { OperationalFilterBar } from '@/components/ui/OperationalFilterBar';
 import { isSuperadminUid } from '@/lib/access/roles';
@@ -98,12 +98,12 @@ type StopFilter=typeof stopFilterChoices[number];
 
 interface RouteAccordionProps {
   route: Route;
-  defaultOpen?: boolean;
+  defaultOpen?: boolean; contextual?:boolean;
   hideMotoboyActions?: boolean;
   onCollapse?: () => void;
 }
 
-export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions = false, onCollapse }: RouteAccordionProps) {
+export function RouteAccordion({ route, defaultOpen = false, contextual=false, hideMotoboyActions = false, onCollapse }: RouteAccordionProps) {
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [stopFilter,setStopFilter]=useState<StopFilter>('all');
@@ -259,23 +259,12 @@ export function RouteAccordion({ route, defaultOpen = false, hideMotoboyActions 
 
   useEffect(() => {
     if (isVirtualRoute || typeof window === 'undefined') return;
-    const remembered = readRememberedRouteId();
-    const rememberedExists = remembered && allRoutes.some((item) => item.id === remembered && item.status !== 'fechada');
-    const assembling = allRoutes.filter((item) => item.status === 'aberta' && !routeStartedAt(item));
-    // A montagem mais recente prevalece sobre uma rota que já saiu.
-    // Preferência manual só prevalece enquanto ainda está em montagem.
-    const assemblingNewest = [...assembling].sort((a, b) => {
-      const aTime = Date.parse(String(a.created_at || '')) || 0;
-      const bTime = Date.parse(String(b.created_at || '')) || 0;
-      return bTime - aTime || b.id.localeCompare(a.id);
-    });
-    const preferred = assemblingNewest[0]?.id || (rememberedExists ? remembered : null);
     const saved = readAccordionFlag(`route:${route.id}`);
-    setIsOpen(saved ?? (defaultOpen || preferred === route.id));
+    setIsOpen(contextual?(saved??defaultOpen):defaultOpen);
     // Este é o estado inicial. Atualizações da lista durante a operação não
     // devem reabrir um card que o operador recolheu manualmente.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [defaultOpen, isVirtualRoute, route.id]);
+  }, [defaultOpen, contextual, isVirtualRoute, route.id]);
 
   const previousRouteStatus = useRef(route.status);
   useEffect(() => {

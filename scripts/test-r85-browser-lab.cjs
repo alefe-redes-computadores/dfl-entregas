@@ -753,7 +753,9 @@ try{
     await discovery.screenshot({path:path.join(artifacts,'op10b-customer-destination-'+width+'.png')});
     await confirm.click();
     await sheet.waitFor({state:'hidden'});
-    await input.fill('Residencial Laboratório');
+    assert.equal(await input.count(),0,'selected customer collapses search');
+await discovery.getByRole('button',{name:'Alterar',exact:true}).filter({visible:true}).last().click();
+await input.fill('Residencial Laboratório');
     await discovery.getByRole('button',{name:'Consultar condomínios, torres e unidades'}).click();
     const places=discovery.getByRole('region',{name:'Busca de locais vinculados'});
     await places.getByRole('textbox',{name:'Buscar condomínio ou unidade'}).fill('Torre B');
@@ -1828,6 +1830,9 @@ try{
       await attention.click();
       assert.equal(await attention.getAttribute('aria-pressed'),'true');
       await capture('op19-attention',attention);
+await screen.locator('textarea[aria-describedby="review-length"]').fill('Educado');
+assert(await screen.getByRole('button',{name:'Salvar registro'}).isDisabled());
+assert.match(await screen.locator('#review-length').innerText(),/Faltam 5/);
       await visit('/loja');
       await screen.getByRole('button',{name:/Editar expediente · programação semanal/}).click();
       await screen.getByRole('button',{name:/^Segunda-feira/}).first().click();

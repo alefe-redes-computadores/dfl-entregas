@@ -21,7 +21,7 @@ export async function recordCustomerReview(input: {
     if (!snap.exists()) throw new Error('Cliente não encontrado no servidor.');
     const current = snap.data() as Customer;
     const next = appendCustomerReview({
-      previous: current.operational_review, state: input.state, reason: input.reason, category: input.category,
+      previous: current.operational_review, state: input.category==='positive'?(current.operational_review?.state||'normal'):input.state, reason: input.reason, category: input.category,
       actorUid: actor.uid, eventId, occurredAt, relatedDeliveryId: input.relatedDeliveryId,
     });
     tx.update(ref, { operational_review: next, operational_review_server_at: serverTimestamp() });

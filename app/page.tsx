@@ -1,4 +1,7 @@
 'use client';
+import { routeContext } from '@/lib/operation/intelligent-route-choice';
+import { isRouteDepartureReady } from '@/lib/operation/route-departure-readiness';
+import { readRememberedRouteId } from '@/lib/route-ui-storage';
 import { DeliveryOriginBadge } from '@/components/deliveries/DeliveryOriginBadge';
 import { StockPickupRoutes } from '@/components/stock-supplies/StockPickupRoutes';
 import { pickupRouteProjection } from '@/lib/operation/stock-freight';
@@ -240,9 +243,7 @@ export default function HomePage() {
       0,
     );
 
-    const openRoutes = routesDoDia.filter(
-      (route) => route.status === 'aberta',
-    );
+    const openRoutes = routeContext(routesDoDia,r=>isRouteDepartureReady(r,deliveriesByRoute.get(r.id)||[]),readRememberedRouteId());
 
     const closedRoutes = routesDoDia.filter(
       (route) => route.status === 'fechada',
@@ -651,7 +652,7 @@ export default function HomePage() {
           </div>
           {openRoutes.map((route, index) => (
             !compactOpenRoutes || index < 3 ? (
-              <RouteAccordion key={route.id} route={route} defaultOpen={false} hideMotoboyActions={Boolean(globalMotoboy && isOwner)} />
+              <RouteAccordion key={route.id} route={route} defaultOpen={index===0} contextual hideMotoboyActions={Boolean(globalMotoboy && isOwner)} />
             ) : null
           ))}
           {compactOpenRoutes && openRoutes.length > 3 && (
