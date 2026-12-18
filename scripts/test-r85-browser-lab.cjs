@@ -722,7 +722,11 @@ try{
     await discovery.goto(base+'/entregas/nova',{waitUntil:'domcontentloaded',timeout:120000});
     await discovery.locator('[data-origin-choice="dfl"]').click();
     const input=discovery.getByPlaceholder('Nome, telefone, endereço ou pedido');
-    await input.fill('Cliente Expansão');
+    await input.fill('Cliente Sem Correspondência VII');
+await discovery.getByText(/Novo cliente · Dados verificados ao salvar/).waitFor();
+assert.equal(await discovery.getByRole('button',{name:'Continuar como novo cliente'}).count(),0);
+await discovery.screenshot({path:path.join(artifacts,'vii-new-'+width+'.png'),fullPage:true});
+await input.fill('Cliente Expansão');
     const moreCustomers=discovery.getByRole('button',{name:/Mostrar mais clientes/});await moreCustomers.waitFor();
     assert.equal(await discovery.locator('[data-customer-result^="fixture-expand-"]').count(),6,'compact initial results');
     await moreCustomers.click();
@@ -754,7 +758,7 @@ try{
     await confirm.click();
     await sheet.waitFor({state:'hidden'});
     assert.equal(await input.count(),0,'selected customer collapses search');
-await discovery.getByRole('button',{name:'Alterar',exact:true}).filter({visible:true}).last().click();
+await discovery.locator('[data-identified-customer]').getByRole('button',{name:'Alterar',exact:true}).click();
 await input.fill('Residencial Laboratório');
     await discovery.getByRole('button',{name:'Consultar condomínios, torres e unidades'}).click();
     const places=discovery.getByRole('region',{name:'Busca de locais vinculados'});
@@ -770,7 +774,9 @@ await input.fill('Residencial Laboratório');
     await discovery.screenshot({path:path.join(artifacts,'op10b-linked-unit-confirm-'+width+'.png')});
     await linkedSheet.getByRole('button',{name:'Usar nesta entrega',exact:true}).click();
     await linkedSheet.waitFor({state:'hidden'});
-    assert.equal(await input.inputValue(),'Cliente Laboratório');
+    assert.equal(await discovery.locator('[data-identified-customer] strong').innerText(),'Cliente Laboratório');
+assert.equal(await input.count(),0,'linked destination preserves collapsed identification');
+await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.png'),fullPage:true});
     await discovery.getByText('Destino selecionado · Torre B · Apartamento 202',{exact:true}).waitFor();
     assert(await discovery.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'discovery has no horizontal overflow');
   }finally{await discoveryScenario.close();}

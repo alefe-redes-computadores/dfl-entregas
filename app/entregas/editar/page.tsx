@@ -26,7 +26,7 @@ import { DeliveryFormPremiumGuide } from '@/components/deliveries/DeliveryFormPr
 import { kickBotRecovery, reviewBotRecovery } from '@/lib/integration/client/manualMessagingKick';
 import { firstRequiredDeliveryIssue, focusDeliveryIssue, type DeliveryFormIssue, type DeliveryFormField } from '@/lib/operation/delivery-form-feedback';
 import { useAppStore } from '@/store/useAppStore';
-import { CustomerAutocomplete,type CustomerDestinationChoice } from '@/components/deliveries/CustomerAutocomplete';
+import { CustomerAutocomplete,IdentifiedCustomer,type CustomerDestinationChoice } from '@/components/deliveries/CustomerAutocomplete';
 import { normalizeCustomerName, sameCustomerIdentityAddress } from '@/lib/customer-identity';
 import { CustomerDestinationSheet } from '@/components/customers/CustomerDestinationSheet';
 import { customerPhones, customerAddresses, customerContactPayload } from '@/lib/customer-contact-book';
@@ -525,7 +525,7 @@ const [routeId, setRouteId] = useState('');
 
   const handleCustomerSelect = (c: Customer,_typedQuery?:string,destination?:CustomerDestinationChoice) => {
     setPendingPlaceDestination(destination);
-    if (destination||origin==='loja' || customerPhones(c).length>0 || customerAddresses(c).length>0){setPendingContactCustomer(c);return;}
+    if (destination||customerPhones(c).length>0 || (fulfillmentMode==='delivery'&&(origin==='loja'||customerAddresses(c).length>0))){setPendingContactCustomer(c);return;}
     applyCustomerSelection(c);
   };
   const applyCustomerSelection = (c:Customer,chosenPhone?:CustomerPhone,chosenAddress?:CustomerAddress) => {
@@ -540,14 +540,14 @@ const [routeId, setRouteId] = useState('');
     setCustomerName(c.name);
     if(!currentDelivery?.customer_id)setSelectedCustomerId(c.id);
     const address=chosenAddress?.address||c.address;
-    if (address) setStreetAddress(address);
-    setSelectedAddressNeighborhood(chosenAddress?.neighborhood||'');
+    if (address&&fulfillmentMode==='delivery') setStreetAddress(address);
+    if(fulfillmentMode==='delivery')setSelectedAddressNeighborhood(chosenAddress?.neighborhood||'');
     const phone=chosenPhone?.number||c.phone;
     if (phone) setPhone(formatPhoneInput(phone));
     if (c.observation&&!observation.trim()) setObservation(c.observation);
     // A escolha de outro destino nunca herda coordenadas do endereco padrao.
     const mapsLink=chosenAddress ? (chosenAddress.maps_link || '') : (c.maps_link || '');
-    setMapsLink(mapsLink);
+    if(fulfillmentMode==='delivery')setMapsLink(mapsLink);
     // Histórico do cliente não é código do pedido que está sendo editado.
     // O código persistido no pedido continua disponível no carregamento da entrega.
     setSelectedPlace(null);
@@ -1305,7 +1305,7 @@ const [routeId, setRouteId] = useState('');
         {/* CLIENTE E WHATSAPP */}
         <section className="flex flex-col gap-3 rounded-[24px] border border-zinc-800 bg-zinc-900/35 p-4">
           <div><p className="text-[10px] font-black uppercase tracking-[0.16em] text-violet-400">{String(3 + Number(fulfillmentMode === 'delivery') + Number(origin !== 'loja')).padStart(2, '0')} · Cliente</p><p className="mt-1 text-sm font-black text-zinc-200">Contato e identificação</p></div>
-          <CustomerAutocomplete value={customerName} onChange={name=>{setCustomerName(name);setSelectedCustomerId('');setTemporaryCustomerId(null);setSelectedPlace(null);}} onSelect={handleCustomerSelect} customers={customers} deliveries={deliveries} enablePlaces={currentDelivery?.source_system!=='dfl_site'} addressContext={streetAddress} linkedCustomerId={currentDelivery?.customer_id||undefined} strictMatch={origin === 'ifood'} />
+          {selectedCustomerId?<IdentifiedCustomer id={selectedCustomerId} name={customerName} deliveries={deliveries} onAlter={()=>{setSelectedCustomerId('');setTemporaryCustomerId(null);setSelectedPlace(null);}}/>:<CustomerAutocomplete value={customerName} onChange={name=>{setCustomerName(name);setSelectedCustomerId('');setTemporaryCustomerId(null);setSelectedPlace(null);}} onSelect={handleCustomerSelect} customers={customers} deliveries={deliveries} showAddress={fulfillmentMode==='delivery'} enablePlaces={fulfillmentMode==='delivery'&&currentDelivery?.source_system!=='dfl_site'} addressContext={fulfillmentMode==='delivery'?streetAddress:undefined} linkedCustomerId={currentDelivery?.customer_id||undefined} strictMatch={origin === 'ifood'} />}
           {selectedPlace&&fulfillmentMode==='delivery'&&origin!=='ifood'&&<div className="flex items-center justify-between gap-2 rounded-xl border border-sky-500/25 bg-sky-500/[.05] p-3 text-xs text-sky-200"><span>Destino selecionado · {selectedPlace.unitLabel}</span><button type="button" className="min-h-11 font-bold" onClick={()=>setSelectedPlace(null)}>Remover seleção</button></div>}
 
           <div className="flex flex-col gap-2" data-dfl-whatsapp-compact="true">

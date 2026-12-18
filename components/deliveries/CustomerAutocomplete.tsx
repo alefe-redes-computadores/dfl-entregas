@@ -17,7 +17,7 @@ import {isCancelledSiteDelivery} from '@/lib/integration/site-order';
 export type CustomerDestinationChoice={address:CustomerAddress;placeId:string;unitId:string;bindingId:string;unitLabel:string};
 interface CustomerAutocompleteProps {
  value:string; onChange:(value:string)=>void; onSelect?:(customer:Customer,typedQuery?:string,destination?:CustomerDestinationChoice)=>void;
- customers:Customer[]; deliveries?:readonly Delivery[]; addressContext?:string; strictMatch?:boolean; linkedCustomerId?:string; showAddress?:boolean; enablePlaces?:boolean;
+ customers:Customer[]; deliveries?:readonly Delivery[]; addressContext?:string; strictMatch?:boolean; linkedCustomerId?:string; allowNew?:boolean; showAddress?:boolean; enablePlaces?:boolean;
 }
 const EMPTY:readonly Delivery[]=[];
 export function useCustomerHistory(deliveries:readonly Delivery[]){
@@ -35,9 +35,19 @@ export function useCustomerHistory(deliveries:readonly Delivery[]){
    if(d.address_string?.trim())row.destinations.add(d.address_string.trim());
   }return map;
  },[deliveries]);
- 
+
 }
-export function CustomerAutocomplete({value,onChange,onSelect,customers,deliveries=EMPTY,addressContext,strictMatch=false,linkedCustomerId,showAddress=true,enablePlaces=false}:CustomerAutocompleteProps){
+export function IdentifiedCustomer({id,name,deliveries,onAlter}:{id:string;name:string;deliveries:readonly Delivery[];onAlter:()=>void}){
+ const row=useCustomerHistory(deliveries).get(id);
+ return <div data-identified-customer className="flex items-center justify-between gap-2 rounded-xl bg-emerald-500/10 px-3 py-3">
+  <User size={20} className="shrink-0 text-emerald-300"/>
+  <div className="min-w-0 flex-1"><strong className="block break-words text-sm text-emerald-200">{name}</strong>
+   {row&&<div className="flex flex-wrap items-center gap-1 text-xs text-zinc-300">{row.count} {row.count===1?'pedido vinculado':'pedidos vinculados'}{[...row.channels].map(channel=><DeliveryOriginBadge key={channel} channel={channel} size="compact"/>)}</div>}
+  </div>
+  <button type="button" className="min-h-11 px-2 text-xs font-bold text-emerald-300" onClick={onAlter}>Alterar</button>
+ </div>;
+}
+export function CustomerAutocomplete({value,onChange,onSelect,customers,deliveries=EMPTY,addressContext,strictMatch=false,linkedCustomerId,allowNew=true,showAddress=true,enablePlaces=false}:CustomerAutocompleteProps){
  const [showSuggestions,setShowSuggestions]=useState(false);
  const [visibleLimit,setVisibleLimit]=useState(6);
  const wrapperRef=useRef<HTMLDivElement>(null);
@@ -67,7 +77,7 @@ export function CustomerAutocomplete({value,onChange,onSelect,customers,deliveri
    const name=normalizeCustomerName(customer.name),data=history.get(customer.id),addresses=customerAddresses(customer);
    const exact=name===nameQuery,partial=name.startsWith(nameQuery)||name.includes(nameQuery);
    const phone=phoneQuery.length>=3&&customerPhoneMatches(customer, deferredQuery);
-   const address=addressQuery.length>=4&&[...addresses.map(item=>[item.address,item.label,item.reference,item.neighborhood].filter(Boolean).join(' ')),...(data?.destinations||[])].some(item=>normalizeCustomerAddress(item).includes(addressQuery));
+   const address=showAddress&&addressQuery.length>=4&&[...addresses.map(item=>[item.address,item.label,item.reference,item.neighborhood].filter(Boolean).join(' ')),...(data?.destinations||[])].some(item=>normalizeCustomerAddress(item).includes(addressQuery));
    const reference=nameQuery.length>=3&&[...(data?.references||[])].some(id=>id===deferredQuery.trim().toLowerCase()||id.endsWith(deferredQuery.trim().toLowerCase()));
    const blob=nameQuery.length>=3&&customerSearchBlob(customer).includes(nameQuery);
    const score=(exact?100:partial?60:0)+(phone?80:0)+(address?50:0)+(reference?110:0)+(blob?15:0);
@@ -76,7 +86,7 @@ export function CustomerAutocomplete({value,onChange,onSelect,customers,deliveri
    const reason=reference?'Referência comercial vinculada':phone?'Contato correspondente':address?'Destino correspondente':exact?(addressProof?'Nome e destino correspondentes':'Mesmo nome · identidade a conferir'):partial?'Correspondência parcial do nome':'Dados relacionados';
    return {customer,data,score,reason,incompatible};
   }).filter(item=>item.score>0).sort((a,b)=>Number(a.incompatible)-Number(b.incompatible)||b.score-a.score||a.customer.name.localeCompare(b.customer.name,'pt-BR'));
- },[customers,history,deferredQuery,addressContext,strictMatch,linkedCustomerId]);
+ },[customers,history,deferredQuery,addressContext,strictMatch,linkedCustomerId,showAddress]);
  useEffect(()=>{const close=(event:MouseEvent)=>{if(wrapperRef.current&&!wrapperRef.current.contains(event.target as Node))setShowSuggestions(false);};document.addEventListener('mousedown',close);return()=>document.removeEventListener('mousedown',close);},[]);
  function handleSelect(customer:Customer){
   if(deferredQuery!==value||customer.merged_into||!customers.some(current=>current.id===customer.id&&!current.merged_into))return;
@@ -105,17 +115,17 @@ export function CustomerAutocomplete({value,onChange,onSelect,customers,deliveri
     {(()=>{const current=placeDetails.destinations.flatMap(link=>{const customer=customers.find(c=>c.id===link.customer_id&&!c.merged_into);if(!customer||!currentPlaceBinding(link,customer))return [];const unit=unitLabel(placeDetails.place.units.find(u=>u.id===link.unit_id));return [{link,customer,unit}];});const term=placeSearchKey(placeQuery);const specific=current.filter(row=>!term||placeSearchKey([row.unit,row.customer.name,row.link.address_snapshot].join(' ')).includes(term));const rows=specific.length?specific:current;return <>{rows.slice(0,30).map(({link,customer,unit})=><button key={link.id} type="button" disabled={Boolean(linkedCustomerId&&linkedCustomerId!==customer.id)} onClick={()=>{if(strictMatch||linkedCustomerId&&linkedCustomerId!==customer.id)return;temporalTouch();const current=customers.find(c=>c.id===link.customer_id&&!c.merged_into);if(!current||!currentPlaceBinding(link,current))return;const address=confirmedPlaceAddress(current,link.address_id,link.address_snapshot);if(onSelect)onSelect(current,value,{address,placeId:link.place_id,unitId:link.unit_id,bindingId:link.id,unitLabel:unit});else onChange(current.name);closePlaces();setShowSuggestions(false);}} className="flex min-h-14 w-full flex-col justify-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900 p-3 text-left disabled:opacity-50"><span className="text-[10px] font-bold text-sky-300">{unit}</span><strong className="text-sm text-zinc-100">{customer.name}</strong><small className="text-zinc-400">{link.address_snapshot}</small></button>)}{!rows.length&&<p className="text-xs text-zinc-500">Nenhum cliente com vínculo atual confirmado neste local.</p>}{rows.length>30&&<p className="text-xs text-zinc-500">Refine a unidade para consultar outros clientes.</p>}</>;})()}
    </>}
   </section>}
-  {!linkedCustomerId&&value.trim().length>=2&&(!placesOpen||!enablePlaces)&&<div role="status" className="text-xs text-violet-300">
-      {!hydrated||deferredQuery!==value?'Buscando clientes…':failed&&!suggestions.length?'Consulta incompleta. Confira a conexão antes de cadastrar.':!suggestions.length||newQuery===value?<span className="flex items-center gap-2"><UserPlus size={16}/>Novo cliente · Cadastro ao salvar</span>:null}
+  {allowNew&&!linkedCustomerId&&value.trim().length>=2&&(!placesOpen||!enablePlaces)&&<div role="status" className="text-xs text-violet-300">
+      {failed&&!hydrated?"Consulta indisponível. Confira a conexão.":!hydrated||deferredQuery!==value?'Buscando clientes…':failed&&!suggestions.length?'Consulta incompleta. Confira a conexão antes de cadastrar.':!suggestions.length||newQuery===value?<span className="flex items-center gap-2"><UserPlus size={16}/>Novo cliente · Dados verificados ao salvar</span>:null}
     </div>}
-    {showSuggestions&&hydrated&&suggestions.length>0&&newQuery!==value&&(!placesOpen||!enablePlaces||strictMatch)&&deferredQuery === value&&value.trim().length>=2&&<div aria-label="Clientes encontrados" className="rounded-2xl border border-zinc-800 bg-zinc-950/60 p-2">
+    {showSuggestions&&hydrated&&suggestions.length>0&&newQuery!==value&&(!placesOpen||!enablePlaces||strictMatch)&&deferredQuery === value&&value.trim().length>=2&&<div aria-label="Clientes encontrados" className="divide-y divide-zinc-800">
    <div className="flex items-center justify-between px-2 pb-2 text-[10px] font-bold text-zinc-500"><span>Clientes encontrados</span><span>{suggestions.length} resultados</span></div>
    <div className="max-h-[min(54dvh,420px)] space-y-1.5 overflow-y-auto overscroll-contain">
    {suggestions.slice(0,visibleLimit).map(({customer,data,reason,incompatible})=>{
     const phones=customerPhones(customer),addresses=customerAddresses(customer);
     const phone=phones.find(item=>normalizeCustomerPhone(value).length>=3&&normalizeCustomerPhone(item.number).includes(normalizeCustomerPhone(value)))||phones[0];
     const dest=addresses.find(item=>normalizeCustomerAddress(value).length>=4&&normalizeCustomerAddress([item.address,item.reference,item.label].filter(Boolean).join(' ')).includes(normalizeCustomerAddress(value)))||addresses[0];
-    return <button key={customer.id} type="button" data-customer-result={customer.id} disabled={incompatible} onClick={()=>handleSelect(customer)} className="flex w-full gap-2 rounded-xl border border-zinc-800 bg-zinc-900/70 p-3 text-left disabled:opacity-75 active:bg-zinc-800">
+    return <button key={customer.id} type="button" data-customer-result={customer.id} disabled={incompatible} onClick={()=>handleSelect(customer)} className="flex w-full items-center gap-3 border-b border-zinc-800 py-3 text-left disabled:opacity-75 active:bg-zinc-800">
       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-zinc-800 text-zinc-400"><User size={18}/></span>
       <span className="min-w-0 flex-1 space-y-1"><strong className="block break-words text-sm font-bold text-zinc-100">{customer.name}</strong>
 {data&&      <span className="block text-[10px] text-zinc-400">{data?.count||0} pedidos vinculados{data?.last?' · Último: '+new Date(data.last).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'}):''}</span>}
@@ -128,7 +138,7 @@ export function CustomerAutocomplete({value,onChange,onSelect,customers,deliveri
    })}
    {suggestions.length>visibleLimit&&<button type="button" onClick={()=>setVisibleLimit(limit=>limit+12)} className="flex min-h-11 w-full items-center justify-center rounded-xl border border-sky-500/20 text-xs font-bold text-sky-300">Mostrar mais clientes · {suggestions.length-visibleLimit} restantes</button>}
    </div>
-   {!linkedCustomerId&&<button type="button" onClick={()=>{setNewQuery(value);closeSuggestions();}} className="mt-2 flex min-h-11 w-full items-center gap-2 rounded-xl border border-zinc-700 px-3 text-xs font-bold text-violet-300"><UserPlus size={16}/>Continuar com um novo cliente</button>}
+   {allowNew&&!linkedCustomerId&&<button type="button" onClick={()=>{setNewQuery(value);closeSuggestions();}} className="mt-2 flex min-h-11 w-full items-center gap-2 px-1 text-xs font-bold text-violet-300"><UserPlus size={16}/>Continuar como novo cliente</button>}
   </div>}
  </div>;
 }

@@ -167,3 +167,22 @@ const reassigned={...route,motoboy_id:'other'};
 eq(ack.apply([reassigned])[0],reassigned,'material conflict retained');
 ack.reset();
 eq(ack.apply([route])[0],route,'aborted transaction attempt discarded');
+
+const contextModule={exports:{}};
+new Function('require','module','exports',ts.transpileModule(read('lib/operation/intelligent-route-choice.ts'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText)(id=>{
+ assert.equal(id,'@/lib/operational-time');
+ return {routeStartedAt:r=>r.started_at||r.departure_time};
+},contextModule,contextModule.exports);
+const {routeContext,recommendRouteForNewDelivery}=contextModule.exports;
+const contextIds=(rows,last)=>routeContext(rows,r=>Boolean(r.departure_ready_at),last).map(r=>r.id);
+const mounted={...ready,id:'ready'},outgoing={...route,id:'street',started_at:route.updated_at},finished={...route,id:'done',status:'fechada'};
+eq(contextIds([finished,outgoing]),['street'],'one active street route');
+eq(contextIds([mounted,outgoing,route,finished],'street'),[route.id,'ready','street'],'material priority overrides memory');
+eq(contextIds([mounted,outgoing],'street'),['ready','street'],'ready before street');
+eq(contextIds([finished]),[],'completed initially folded');
+const peer={...route,id:'peer'};
+eq(contextIds([route,peer],'peer'),['peer',route.id],'same priority respects operator');
+eq(contextIds([peer,revised],'peer'),['peer',route.id],'technical update stable');
+eq(recommendRouteForNewDelivery([outgoing,route],'street').routeId,route.id,'only eligible');
+eq(recommendRouteForNewDelivery([outgoing,finished]).routeId,'','never assign silently');
+eq(recommendRouteForNewDelivery([route,peer],'peer').routeId,'peer','manual assignment preference');

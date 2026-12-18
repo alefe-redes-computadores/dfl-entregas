@@ -2360,7 +2360,10 @@ export const useAppStore = create<AppState>()(
               if(routeRef&&route)transaction.update(routeRef,sanitizeForFirebase(membership.stage(route,nextEntityRevision(route.updated_at??null))));
               transaction.set(ref, safeData);
             }));
-          if(realRouteId&&syncOwnerStillCurrent(actorUid,get().user?.uid))set(state=>({routes:membership.apply(state.routes)}));
+          if(realRouteId&&syncOwnerStillCurrent(actorUid,get().user?.uid)){
+            try { set(state=>({routes:membership.apply(state.routes)})); }
+            catch { void get().initData().catch(()=>undefined); }
+          }
           } else {
             // Fluxos historicos da loja e sem identificador forte continuam intactos.
             await queueEntityWrite('deliveries', delivery.id, () => {
@@ -2503,7 +2506,10 @@ export const useAppStore = create<AppState>()(
               for(const route of memberRoutes)transaction.update(doc(db,'routes',route.id),sanitizeForFirebase(membership.stage(route,nextEntityRevision(route.updated_at??null))));
               prepared.forEach((item, index) => transaction.set(refs[index], sanitizeForFirebase(item)));
             }));
-          if(realRouteIds.length&&syncOwnerStillCurrent(batchActorUid,get().user?.uid))set(state=>({routes:membership.apply(state.routes)}));
+          if(realRouteIds.length&&syncOwnerStillCurrent(batchActorUid,get().user?.uid)){
+            try { set(state=>({routes:membership.apply(state.routes)})); }
+            catch { void get().initData().catch(()=>undefined); }
+          }
           } else {
             // Lotes comuns continuam usando batch + fila existentes.
             const batch = writeBatch(db);
@@ -3164,7 +3170,10 @@ export const useAppStore = create<AppState>()(
                 ? queueEntityWrite('customers', customer.id, commitWithConfirmation)
                 : commitWithConfirmation()
             );
-          if(routeChanged&&syncOwnerStillCurrent(state.user?.uid,get().user?.uid))set(current=>({routes:membership.apply(current.routes)}));
+          if(routeChanged&&syncOwnerStillCurrent(state.user?.uid,get().user?.uid)){
+            try { set(current=>({routes:membership.apply(current.routes)})); }
+            catch { void get().initData().catch(()=>undefined); }
+          }
           } else {
             await queueDeliveryDocuments(queueEntityWrite, [id], () => batch.commit());
           }

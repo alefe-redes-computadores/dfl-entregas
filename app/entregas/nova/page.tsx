@@ -34,7 +34,7 @@ import { deliveryImportDocumentId } from '@/lib/operation/delivery-import-identi
 import { useDeliveryCreationRecovery } from '@/hooks/useDeliveryCreationRecovery';
 import { DeliveryCreationRecovery } from '@/components/deliveries/DeliveryCreationRecovery';
 import { kickManualCreated, kickManualPickup, manualPickupResultDescription } from '@/lib/integration/client/manualMessagingKick';
-import { CustomerAutocomplete,useCustomerHistory,type CustomerDestinationChoice } from '@/components/deliveries/CustomerAutocomplete';
+import { CustomerAutocomplete,IdentifiedCustomer,type CustomerDestinationChoice } from '@/components/deliveries/CustomerAutocomplete';
 import { CustomerDestinationSheet } from '@/components/customers/CustomerDestinationSheet';
 import { customerPhones, customerAddresses } from '@/lib/customer-contact-book';
 import type { CustomerPhone, CustomerAddress } from '@/types';
@@ -274,12 +274,11 @@ const [routeId, setRouteId] = useState(requestedRouteId);
     () => deliveries.find((delivery) => delivery.id === sameStopDeliveryId),
     [deliveries, sameStopDeliveryId],
   );
-  const customerHistory=useCustomerHistory(selectedCustomerId?deliveries:[]);
   const customerIdentity = useMemo(() => {
     const normalizeIdentity = (value?: string | null) => (value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g, ' ').trim();
     const query = normalizeIdentity(activeCustomerName);
     if (!query) return null;
-    const identityDetails = { address: activeAddress || undefined, phone: activePhone || undefined };
+    const identityDetails = { address: fulfillmentMode==="delivery"?activeAddress || undefined:undefined, phone: activePhone || undefined };
     // So avaliar evidencias custosas de nomes completos iguais, sem varrer contatos de homonimos em toda tecla.
     const reusable = customers.filter((customer) => normalizeCustomerName(customer.name) === query)
       .map((customer) => ({ customer, evidence: customerIdentityEvidence(customer, activeCustomerName, identityDetails) }))
@@ -287,10 +286,10 @@ const [routeId, setRouteId] = useState(requestedRouteId);
     if (reusable.length === 1) return { kind: 'existing' as const, customer: reusable[0].customer, count: 1 };
     if (reusable.length > 1) return { kind: 'multiple' as const, count: reusable.length };
     const sameAddressCandidates = customers.filter((customer) =>
-      Boolean(activeAddress) && customerAddresses(customer).some((entry) => sameCustomerIdentityAddress(entry.address, activeAddress)));
+      fulfillmentMode==="delivery" && Boolean(activeAddress) && customerAddresses(customer).some((entry) => sameCustomerIdentityAddress(entry.address, activeAddress)));
     if (sameAddressCandidates.length) return { kind: 'same_address' as const, count: sameAddressCandidates.length };
     return { kind: 'new' as const, count: 0 };
-  }, [activeCustomerName, customers, activePhone, selectedCustomerId, activeAddress]);
+  }, [activeCustomerName, customers, activePhone, selectedCustomerId, activeAddress,fulfillmentMode]);
 
   useEffect(() => {
     if (!inboxDraftId || !inboxDay || inboxSeeded.current) return;
@@ -455,6 +454,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
     }
 
     const candidates = openRoutes.filter((route) => {
+      if(routeStartedAt(route))return false;
       const routeName = normalizeMatchText(route.name);
       const motoboyName = normalizeMatchText(route.motoboy_name);
 
@@ -610,7 +610,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
       phone: activePhone, address: activeAddress, mapsLink: activeMapsLink,
       observation: activeObservation,
     };
-    setSelectedCustomerLabel(c.name);
+    if(!activeExtra)setSelectedCustomerLabel(c.name);
     if (!activeExtra) setSelectedCustomerId(c.id);
     setActiveCustomerName(c.name);
     const address=chosenAddress?.address||c.address;
@@ -1306,10 +1306,8 @@ const [routeId, setRouteId] = useState(requestedRouteId);
           />}
           {selectedPlace&&!activeExtra&&fulfillmentMode==='delivery'&&origin!=='ifood'&&<div className="flex items-center justify-between gap-2 rounded-xl border border-sky-500/25 bg-sky-500/[.05] p-3 text-xs text-sky-200"><span>Destino selecionado · {selectedPlace.unitLabel}</span><button type="button" className="min-h-11 font-bold" onClick={()=>setSelectedPlace(null)}>Remover seleção</button></div>}
           {selectedCustomerLabel && !activeExtra && (
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-500/25 bg-amber-500/[.06] px-3 py-2">
-              <div className="min-w-0"><p className="truncate text-[11px] font-bold text-amber-200">{selectedCustomerLabel}</p><p className="text-[10px] text-zinc-400">{activePhone} {customerHistory.has(selectedCustomerId)&&'· '+customerHistory.get(selectedCustomerId)?.count+' pedidos vinculados'}</p></div>
-              <button type="button" className="min-h-10 shrink-0 rounded-lg border border-zinc-600 px-3 text-[11px] font-bold text-zinc-100" onClick={() => {
-                const before = previousCustomerDraft.current;
+            <IdentifiedCustomer id={selectedCustomerId} name={selectedCustomerLabel} deliveries={deliveries} onAlter={() => {
+                const before = previousCustomerDraft.current||{name:activeCustomerName,phone:activePhone,address:activeAddress,mapsLink:activeMapsLink,observation:activeObservation};
                 setSelectedCustomerId(''); setSelectedCustomerLabel(''); setSelectedPlace(null);
                 setCustomerName(before?.name || '');
                 setPhone(before?.phone || '');
@@ -1317,8 +1315,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
                 setMapsLink(before?.mapsLink || '');
                 setObservation(before?.observation || '');
                 toast.info('Seleção desfeita. Continue com o nome digitado.');
-              }}>Alterar</button>
-            </div>
+              }}/>
           )}
           {customerIdentity && customerIdentity.kind!=='new' && (!selectedCustomerId||activeExtra) && (
             <div className={`rounded-xl border px-3 py-2 text-[10px] font-bold ${customerIdentity.kind === 'existing' ? 'border-emerald-500/25 bg-emerald-500/[.07] text-emerald-300' : customerIdentity.kind === 'multiple' || customerIdentity.kind === 'same_address' ? 'border-amber-500/25 bg-amber-500/[.07] text-amber-300' : 'border-violet-500/25 bg-violet-500/[.07] text-violet-300'}`}>
@@ -1338,7 +1335,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
                 type="text"
                 inputMode="tel"
                 placeholder="WhatsApp: (34) 99999-9999"
-                value={activePhone}
+                aria-label="WhatsApp do cliente" value={activePhone}
                 onChange={(e) => setActivePhone(formatPhoneInput(e.target.value))}
                 className="h-12 w-full rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 text-sm text-zinc-100 focus:border-emerald-500 focus:outline-none"
               />
