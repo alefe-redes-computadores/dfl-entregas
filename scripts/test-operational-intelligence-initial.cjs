@@ -415,7 +415,7 @@ assert.equal(oneParser.orderTextOrigin('WhatsApp: (34) 99999-9999'),'texto');
 assert.equal(oneParser.orderTextOrigin('2255 75400962'),'ifood');
 assert.equal(oneParser.parseMarketplaceOrders('keeta','iFood\n2255 75400962').length,0);
 const mixedImport=oneParser.parseUniversalOrders('Keeta\n'+compactKeeta+'\n99Food\nPedido: 123456\nCliente: Maria\nTotal: R$ 55,00');assert.equal(mixedImport.length,2);assert.deepEqual(mixedImport.map(x=>x.source),['keeta','food99']);
-const contextualQuality=load('lib/ifood-parser-quality.ts');assert.deepEqual(contextualQuality.orderReviewFields(compactResult,'keeta','external_delivery'),['forma de pagamento']);assert(contextualQuality.orderReviewFields(compactResult,'keeta','delivery').includes('endereço'));
+const contextualQuality=load('lib/ifood-parser-quality.ts');assert.deepEqual(contextualQuality.orderReviewFields(compactResult,'keeta','external_delivery'),[]);assert(contextualQuality.orderReviewFields(compactResult,'keeta','delivery').includes('forma de pagamento'));assert.deepEqual(contextualQuality.orderReviewFields({...compactResult,paymentReview:true},'keeta','external_delivery'),['forma de pagamento']);assert(contextualQuality.orderReviewFields(compactResult,'keeta','delivery').includes('endereço'));
 console.log('ONE PARSER compact Keeta, neutral evidence, mixed segments and contextual review PASS');
 
 const siteDraftAuthority=load('lib/operation/site-inbox-triage.ts');

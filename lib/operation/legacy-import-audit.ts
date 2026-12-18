@@ -67,7 +67,8 @@ export function auditLegacyImports(items: readonly AuditDelivery[]): ImportAudit
       if (day && /^[a-z0-9]{1,32}$/.test(order)) append(review,`ifood:numero:${order}:${day}`,candidate);
       if (!/^\d{6,32}$/.test(ifoodId) && !(day && /^[a-z0-9]{1,32}$/.test(order))) unidentified++;
     } else {
-      if (day && /^(?:\d{4}|\d{6})$/.test(order)) append(strong,`food99:numero:${order}:${day}`,candidate);
+      // Four-digit historical fragments without a canonical receipt remain unverified.
+      if (day && (/^\d{6}$/.test(order)||(isCanonical&&/^\d{4}$/.test(order)))) append(strong,`food99:numero:${order}:${day}`,candidate);
       else unidentified++;
     }
   }

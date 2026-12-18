@@ -3,7 +3,7 @@
 const fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
 const allowed=new Set([
  'lib/operational-address.ts','lib/ifood-order-parser.ts','lib/food99-order.ts','lib/keeta-order.ts',
- 'lib/operation/marketplace-text-parser.ts','lib/ifood-parser-quality.ts',
+ 'lib/operation/delivery-import-identity.ts','lib/operation/marketplace-text-parser.ts','lib/ifood-parser-quality.ts',
  'lib/operation/route-departure-readiness.ts','lib/integration/site-order.ts',
  'lib/integration/contracts.ts','lib/integration/site-combo-unit-guard.ts',
  'lib/operation/beverage-normalization.ts','lib/store/guardedEntityUpdate.ts',

@@ -38,6 +38,9 @@ ok(!result.groups.some(g=>g.documentIds.includes('different-channel')),'números
 ok(JSON.stringify(input)===snapshot,'auditoria não altera os registros originais');
 const possible=audit.auditLegacyImports([base('a','ifood','AB2'),base('b','ifood','AB2')]);
 ok(possible.strongGroups===0 && possible.reviewGroups===1,'número iFood sem ID forte fica apenas em revisão');
+const short99=base('short','food99','0535');
+const canonicalShort=audit.auditLegacyImports([{...short99,id:identity.deliveryImportDocumentId(short99)}]);
+ok(canonicalShort.unidentified===0&&canonicalShort.canonical===1,'99Food de quatro dígitos com identidade canônica');
 const incomplete=audit.auditLegacyImports([base('i','food99','1122'),base('j','ifood','','')]);
 ok(incomplete.unidentified===2,'identidades incompletas reconhecidas sem bloqueio falso');
 const site=audit.auditLegacyImports([ {...old99,source_system:'dfl_site'},base('loja','loja','123456') ]);
