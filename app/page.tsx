@@ -1,4 +1,8 @@
 'use client';
+import { routeContext } from '@/lib/operation/intelligent-route-choice';
+import { isRouteDepartureReady } from '@/lib/operation/route-departure-readiness';
+import { routeStartedAt } from '@/lib/operational-time';
+import { readRememberedRouteId, rememberActiveOperationalRouteId } from '@/lib/route-ui-storage';
 import { DeliveryOriginBadge } from '@/components/deliveries/DeliveryOriginBadge';
 import { StockPickupRoutes } from '@/components/stock-supplies/StockPickupRoutes';
 import { pickupRouteProjection } from '@/lib/operation/stock-freight';
@@ -240,9 +244,13 @@ export default function HomePage() {
       0,
     );
 
-    const openRoutes = routesDoDia.filter(
-      (route) => route.status === 'aberta',
-    );
+    const prepared=new Set<string>();
+    const openRoutes = routeContext(routesDoDia,r=>{
+      if(!isRouteDepartureReady(r,deliveriesByRoute.get(r.id)||[]))return false;
+      prepared.add(r.id);return true;
+    },readRememberedRouteId());
+    // Ignore list order, timestamps and listener refreshes. Only operational transitions reset overrides.
+    const routeContextKey=JSON.stringify([selectedDateKey,globalMotoboy,openRoutes.map(r=>JSON.stringify([r.id,routeStartedAt(r)?2:prepared.has(r.id)?1:0])).sort()]);
 
     const closedRoutes = routesDoDia.filter(
       (route) => route.status === 'fechada',
@@ -286,7 +294,7 @@ export default function HomePage() {
       counterCount,
       platformCount,
       faturamentoTotal,
-      openRoutes,
+      openRoutes,routeContextKey,
       closedRoutes,
       readyRoutes,
       activeMotoboysToday,
@@ -314,12 +322,16 @@ export default function HomePage() {
     counterCount,
     platformCount,
     faturamentoTotal,
-    openRoutes,
+    openRoutes,routeContextKey,
     closedRoutes,
     readyRoutes,
     activeMotoboysToday,
   } = homeOperation;
 
+  const preferredId=openRoutes[0]?.id;
+  useEffect(()=>{
+    if(liveContext&&todaySelected&&preferredId)rememberActiveOperationalRouteId(preferredId);
+  },[liveContext,todaySelected,preferredId,routeContextKey]);
   const driverDay=useMemo(()=>selectedMotoboy?getMotoboyDayData(selectedMotoboy,selectedDateKey,routesDoDia.filter(r=>r.motoboy_id===selectedMotoboy.id),deliveries,settlementAdjustmentSnapshot(pendingAdjustmentsForSettlement(motoboyAdjustments,selectedMotoboy.id,selectedDateKey))):null,[selectedMotoboy,selectedDateKey,routesDoDia,deliveries,motoboyAdjustments]);
 
   // A classificação é exclusivamente visual: o fechamento físico não comprova pagamento.
@@ -651,7 +663,7 @@ export default function HomePage() {
           </div>
           {openRoutes.map((route, index) => (
             !compactOpenRoutes || index < 3 ? (
-              <RouteAccordion key={route.id} route={route} defaultOpen={false} hideMotoboyActions={Boolean(globalMotoboy && isOwner)} />
+              <RouteAccordion key={route.id} route={route} defaultOpen={index===0} contextual={JSON.stringify([completedFilterOwner,routeContextKey])} hideMotoboyActions={Boolean(globalMotoboy && isOwner)} />
             ) : null
           ))}
           {compactOpenRoutes && openRoutes.length > 3 && (

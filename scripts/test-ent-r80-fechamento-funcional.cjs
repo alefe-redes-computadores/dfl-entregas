@@ -64,7 +64,8 @@ for(const path of [targets[2],targets[3]]){
  ok(needsAddress('delivery')===true&&['pickup','counter','external_delivery'].every(mode=>needsAddress(mode)===false),label+' distingue entrega e retirada');
  ok(attr('initialDestination')==='pendingPlaceDestination'&&attr('customer').includes('pendingContactCustomer.id')&&attr('customer').includes('customers.find'),label+' mantém destino explícito e cadastro revalidado');
  ok(src.includes('if(!applyCustomerSelection(pendingContactCustomer,phone,address))return;'),label+' seletor nao fecha ao rejeitar identidade iFood');
- ok(src.includes("toast.success('Cliente carregado.');\n    return true;"),label+' confirma selecao valida');
+ const selected=src.slice(src.indexOf('const applyCustomerSelection'),src.indexOf('return true;',src.indexOf('const applyCustomerSelection'))+12);
+  ok(selected.includes('setSelectedCustomerId(c.id)')&&selected.includes('return true;')&&src.includes('<IdentifiedCustomer')&&read('components/deliveries/CustomerAutocomplete.tsx').includes('data-identified-customer aria-live="polite"'),label+' confirma selecao valida sem cobrir a identificação');
  ok(src.includes("toast.warning('Cliente diferente do pedido iFood.")&&src.includes('return false;'),label+' impede contato iFood incompatível');
  ok(src.includes('setPendingContactCustomer({...customer,addresses:')&&src.includes('setTemporaryCustomerId('),label+' enderecos e destino temporario preservados');
 }

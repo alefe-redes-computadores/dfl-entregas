@@ -119,3 +119,28 @@ export async function recoverRouteDepartureConflict(input:{
   if(input.syncing()||input.syncFailed())throw Error('A atualização da rota não foi confirmada. Tente novamente nesta tela.');
   throw Error('A rota foi atualizada. Confira os itens nesta tela antes de confirmar novamente.');
 }
+
+/** Capture only the patch actually written by this transaction. Apply after ACK,
+ * never over a locally changed route or a different account. */
+export function membershipReceipt(){
+  const writes=new Map<string,{before:Route;patch:Partial<Route>}>();
+  return {
+    reset(){writes.clear();},
+    stage(before:Route,revision:string){
+      const patch=routeMembershipPatch(before,revision);
+      writes.set(before.id,{before,patch});
+      return patch;
+    },
+    apply(routes:Route[]){
+      if(!writes.size)return routes;
+      return routes.map(local=>{
+        const entry=writes.get(local.id);
+        if(!entry || local.updated_at!==entry.before.updated_at ||
+          local.status!==entry.before.status || local.departure_ready_revision!==entry.before.departure_ready_revision ||
+          local.started_at!==entry.before.started_at || local.departure_time!==entry.before.departure_time ||
+          local.motoboy_id!==entry.before.motoboy_id)return local;
+        return {...local,...entry.patch};
+      });
+    }
+  };
+}

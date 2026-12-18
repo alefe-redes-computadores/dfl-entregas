@@ -188,24 +188,36 @@ export function RouteDepartureChecklist({
         </div>
 
         <section className="mt-4 space-y-2" aria-label="Conferência da rota">
-          <div className="flex items-center justify-between text-xs font-bold text-zinc-300"><span>Conferência da rota</span><span className="tabular-nums text-sky-300">{done} de {taskKeys.length}</span></div>
+          <div className="flex items-center justify-between text-xs font-bold text-zinc-300"><span>Conferência da rota</span><span className="tabular-nums text-sky-300">{done===taskKeys.length&&done>0?'Conferência completa':`${done} de ${taskKeys.length} · faltam ${taskKeys.length-done}`}</span></div>
           <div role="progressbar" aria-label="Itens conferidos" aria-valuemin={0} aria-valuemax={taskKeys.length||1} aria-valuenow={done} className="h-1.5 overflow-hidden rounded-full bg-zinc-800"><div className="h-full rounded-full bg-emerald-500 transition-[width]" style={{width:(taskKeys.length?done/taskKeys.length*100:0)+'%'}}/></div>
           {taskKeys.map(key=>{
             const row=taskRows[key],marked=checked.includes(key);
             return <button key={key} type="button" role="checkbox" aria-checked={marked} disabled={busy}
               onClick={()=>setDraft({signature,checked:marked?checked.filter(k=>k!==key):[...checked,key]})}
-              className={'flex min-h-[58px] w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400 '+(marked?'border-emerald-500/20 bg-emerald-500/[.08]':'border-zinc-800 bg-zinc-900/60')}>
+              className={'flex min-h-[52px] w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400 '+(marked?'border-emerald-500/20 bg-emerald-500/[.08]':'border-zinc-800 bg-transparent')}>
               {marked?<CheckCircle2 size={22} className="shrink-0 text-emerald-400"/>:<Circle size={22} className="shrink-0 text-zinc-500"/>}
-              <span className="min-w-0"><span className={'block text-xs font-bold '+(marked?'text-zinc-300 line-through':'text-zinc-100')}>{row.title}</span><span className="mt-1 block text-[11px] text-zinc-400">{row.detail}</span></span>
+              <span className="min-w-0"><span className={'block text-xs font-bold '+(marked?'text-zinc-300 ':'text-zinc-100')}>{row.title}</span><span className="mt-1 block text-[11px] text-zinc-400">{row.detail}</span></span>
             </button>;
           })}
           {draft&&draft.signature!==signature&&<p role="status" className="text-xs text-amber-300">A rota mudou. Confira os itens novamente.</p>}
         </section>
 
-        {deliveries.map(order => order.source_system === 'dfl_site' && order.site_order_commercial && (
-          <details key={order.id} className="mt-3 rounded-2xl border border-zinc-800 p-3">
+        {deliveries.map(order=>{
+            const note=order.observation?.trim();
+            const items=order.manual_order_items?.trim();
+            const distinct=note&&note!==order.site_order_commercial?.order_note?.trim();
+            if(!items&&!distinct)return null;
+            return <div key={order.id} className="mt-2 break-words px-2 py-1 text-sm">
+              <strong>{order.customer_name||getCustomerById(order.customer_id)?.name||'Pedido'}</strong>
+              {items&&<p className="whitespace-pre-wrap">{items}</p>}
+              {distinct&&<p className="whitespace-pre-wrap text-amber-300">Observação · {note}</p>}
+            </div>;
+          })}
+          {deliveries.map(order => order.source_system === 'dfl_site' && order.site_order_commercial && (
+          <details key={order.id} className="mt-2 rounded-xl bg-zinc-900/60 p-3">
             <summary className="cursor-pointer break-words text-xs font-bold text-zinc-200">
-              Conferir pedido · {order.order_id || order.customer_name || 'Site'}
+              Conferir pedido · {order.order_id && order.order_id!==order.id?order.order_id:order.customer_name||'Site'}
+                {Boolean(order.site_order_commercial.items?.length)&&<span className="ml-2 text-xs font-normal text-zinc-400">{order.site_order_commercial.items?.length||0} {order.site_order_commercial.items?.length===1?'item':'itens'}</span>}
               {order.site_order_commercial.order_note && <span className="block whitespace-pre-wrap text-amber-300">{order.site_order_commercial.order_note}</span>}
             </summary>
             <SiteOrderSnapshot delivery={order} privacy showNote={false} />
@@ -335,7 +347,8 @@ export function RouteDepartureChecklist({
 
         </div>
         <div data-dfl-checklist-footer="true" className="shrink-0 border-t border-zinc-800 bg-[#151515] px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
-        <button
+        {!complete&&!busy&&<p role="status" className="mb-2 text-xs text-zinc-300">Confira {taskKeys.filter(key=>!checked.includes(key)).map(key=>taskRows[key].title).join(' · ')}</p>}
+          <button
           type="button"
           disabled={busy||!complete}
           onClick={() => void submit(false)}

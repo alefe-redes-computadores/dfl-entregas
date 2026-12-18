@@ -13,7 +13,7 @@ const shiftModule={exports:{}};
 new Function('module','exports',ts.transpileModule(fs.readFileSync('lib/operation/shift-context.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(shiftModule,shiftModule.exports);
 const {currentOpenShift,assertSameOpenShift}=shiftModule.exports;
 const {loadPure}=require('./helpers/load-residual-pure.cjs');
-const {routeMembershipPatch}=loadPure('lib/operation/route-departure-readiness.ts');
+const {routeMembershipPatch,membershipReceipt}=loadPure('lib/operation/route-departure-readiness.ts');
 const {routeSequenceValue,nextRouteInsertionIndex}=loadPure('lib/operation/route-sparse-order.ts');
 const {nextEntityRevision,assertEntityRevision}=loadPure('lib/store/guardedEntityUpdate.ts');
 const base={id:'site-order-v1__123',source_system:'dfl_site',external_order_id:'123',site_order_status:'confirmado',route_id:'',address_string:'Rua X, 1',fulfillment_mode:'delivery',completed:false};
@@ -43,7 +43,7 @@ function makeFixture(remoteOverride={},routeOverride={},localDuplicates=false,sh
  };
  const siteInboxProjection=(deliveries)=>({rows:deliveries.filter(d=>deliveries.filter(x=>x.external_order_id===d.external_order_id).length===1).map(d=>({delivery:d,state:d.site_order_status==='confirmado'&&!d.route_id?'pronto':'revisar'}))});
  const env={db:{},doc,runTransaction,get,set,siteInboxProjection,deliveryMutationLocks:locks,isSyntheticOperationalRoute:r=>r.startsWith('rota-site-'),
-  dateKey:d=>'2026-10-22',currentOpenShift,assertSameOpenShift,assertSiteRouteAllocation,routeMembershipPatch,nextEntityRevision,assertEntityRevision,routeSequenceValue,nextRouteInsertionIndex,isCancelledSiteDelivery:d=>d.site_order_status==='cancelado',sanitizeForFirebase:x=>x};
+  dateKey:d=>'2026-10-22',currentOpenShift,assertSameOpenShift,assertSiteRouteAllocation,routeMembershipPatch,membershipReceipt,nextEntityRevision,assertEntityRevision,routeSequenceValue,nextRouteInsertionIndex,isCancelledSiteDelivery:d=>d.site_order_status==='cancelado',sanitizeForFirebase:x=>x};
  const out={exports:{}};
  new Function(...Object.keys(env),'module','exports',js)(...Object.values(env),out,out.exports);
  return {action:out.exports.allocateSiteDelivery,records,getState:()=>state,reads:()=>reads,committed:()=>committed,offline:()=>{failOnce=true}};

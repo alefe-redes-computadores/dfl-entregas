@@ -42,6 +42,7 @@ export function FutureRoutePlanPanel(){
           {candidates.length>0&&<div role="group" aria-label="Escolher rota futura" className="max-h-52 space-y-1.5 overflow-y-auto overscroll-contain rounded-xl border border-zinc-800 bg-zinc-950/60 p-1.5">
              {candidates.map(r=><button key={r.id} type="button" aria-pressed={choices[delivery.id]===r.id} onClick={()=>setChoices(v=>({...v,[delivery.id]:r.id}))} className={`min-h-11 w-full rounded-lg border px-3 py-2 text-left text-xs font-bold transition-colors ${choices[delivery.id]===r.id?'border-sky-400/50 bg-sky-500/15 text-sky-200':'border-zinc-800 bg-zinc-900/40 text-zinc-400'}`}>{r.name}</button>)}
            </div>}
+          {candidates.length>0&&!choices[delivery.id]&&<p role="status" className="text-xs text-zinc-300">Escolha uma rota para confirmar.</p>}
           {candidates.length>0&&<button type="button" disabled={Boolean(busy)||!choices[delivery.id]} onClick={()=>void commit(delivery.id,choices[delivery.id])} className="min-h-11 w-full rounded-xl border border-sky-500/30 bg-sky-500/10 text-xs font-bold text-sky-200 disabled:opacity-40">{busy===delivery.id?'Salvando reserva…':'Reservar rota futura'}</button>}
           {delivery.planned_route_id&&<button type="button" disabled={Boolean(busy)} onClick={()=>void commit(delivery.id,null)} className="min-h-10 w-full rounded-xl border border-zinc-700 text-xs font-semibold text-zinc-300 disabled:opacity-40">Desfazer reserva</button>}
         </div>}

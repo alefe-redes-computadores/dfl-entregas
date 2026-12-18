@@ -100,7 +100,7 @@ import {
   stockExitExceeds,
 } from '@/lib/stock-precision';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
-import { isRouteDepartureReady, routeDepartureSignature, routeDepartureActiveDeliveries,assertAssociationStartState,routeMembershipPatch,RouteDepartureConflict,recoverRouteDepartureConflict,reconcileDepartureSignature } from '@/lib/operation/route-departure-readiness';
+import { isRouteDepartureReady, routeDepartureSignature, routeDepartureActiveDeliveries,assertAssociationStartState,membershipReceipt,RouteDepartureConflict,recoverRouteDepartureConflict,reconcileDepartureSignature } from '@/lib/operation/route-departure-readiness';
 import { assertSiteRouteAllocation, siteInboxProjection } from '@/lib/operation/siteInboxPolicy';
 import { activeRouteDeliveries, canAutoCloseRoute } from '@/lib/route-closure-eligibility';
 import { groupStockSupplyItems, planStockSupplyLedger } from '@/lib/stock-supply-ledger';
@@ -2326,7 +2326,8 @@ export const useAppStore = create<AppState>()(
         try {
           const safeData = sanitizeForFirebase(deliveryWithTimestamp);
           const realRouteId=isDeliveryFulfillment(deliveryWithTimestamp)&&deliveryWithTimestamp.route_id&&!isSyntheticOperationalRoute(deliveryWithTimestamp.route_id)?deliveryWithTimestamp.route_id:'';
-          const observedRoute=get().routes.find(r=>r.id===realRouteId);
+          const membership=membershipReceipt();
+        const observedRoute=get().routes.find(r=>r.id===realRouteId);
           if (canonicalId || delivery.customer_id || observedShift || realRouteId || delivery.drinks_catalog_links?.length || confirmOnly) {
             // ID do pedido e vínculo do cliente são conferidos no mesmo commit.
             // A incorporação concorrente do cliente força retry ou rejeição, nunca recriação.
@@ -2343,7 +2344,8 @@ export const useAppStore = create<AppState>()(
               if(delivery.drinks_catalog_links?.length)await assertBeverageCatalogLinks([{raw:delivery.drinks||'',links:delivery.drinks_catalog_links}],async id=>{
                 const snap=await transaction.get(doc(db,'stock_products',id));return snap.exists()?{...snap.data(),id:snap.id} as StockProduct:undefined;
               });
-              const routeRef=realRouteId?doc(db,'routes',realRouteId):null;
+              membership.reset();
+            const routeRef=realRouteId?doc(db,'routes',realRouteId):null;
               const remoteRoute=routeRef?await transaction.get(routeRef):null;
               if(routeRef&&(!remoteRoute?.exists()||remoteRoute.data()?.status!=='aberta'))throw Error('A rota não está mais aberta. Atualize e selecione outra rota.');
               const route=remoteRoute?.exists()?{...remoteRoute.data(),id:remoteRoute.id} as Route:null;
@@ -2355,9 +2357,13 @@ export const useAppStore = create<AppState>()(
               const selectedPlace=delivery.selected_place?await prepareSelectedPlaceOrder(db,transaction,deliveryWithTimestamp):null;
               if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra o pedido.');
               if(selectedPlace)transaction.set(selectedPlace.ref,selectedPlace.link);
-              if(routeRef&&route)transaction.update(routeRef,sanitizeForFirebase(routeMembershipPatch(route,nextEntityRevision(route.updated_at??null))));
+              if(routeRef&&route)transaction.update(routeRef,sanitizeForFirebase(membership.stage(route,nextEntityRevision(route.updated_at??null))));
               transaction.set(ref, safeData);
             }));
+          if(realRouteId&&syncOwnerStillCurrent(actorUid,get().user?.uid)){
+            try { set(state=>({routes:membership.apply(state.routes)})); }
+            catch { void get().initData().catch(()=>undefined); }
+          }
           } else {
             // Fluxos historicos da loja e sem identificador forte continuam intactos.
             await queueEntityWrite('deliveries', delivery.id, () => {
@@ -2466,7 +2472,8 @@ export const useAppStore = create<AppState>()(
         const batchReceipt = beginOperationalWrite('delivery', batchActorUid);
         try {
           const realRouteIds=[...new Set(prepared.filter(d=>isDeliveryFulfillment(d)&&d.route_id&&!isSyntheticOperationalRoute(d.route_id)).map(d=>d.route_id))];
-          const observedRoutes=new Map(get().routes.map(r=>[r.id,r]));
+          const membership=membershipReceipt();
+        const observedRoutes=new Map(get().routes.map(r=>[r.id,r]));
           if (confirmOnly || realRouteIds.length || prepared.some((delivery) => Boolean(deliveryImportDocumentId(delivery) || delivery.customer_id || delivery.operational_shift_opened_at || delivery.drinks_catalog_links?.length))) {
             // Nenhum slot pode ser sobrescrito. A verificacao e o commit sao atomicos no Firestore.
             // A transacao le todos os docs ANTES de criar qualquer um.
@@ -2486,7 +2493,8 @@ export const useAppStore = create<AppState>()(
               });
               const remoteRoutes=await Promise.all(realRouteIds.map(id=>transaction.get(doc(db,'routes',id))));
               if(remoteRoutes.some(route=>!route.exists()||route.data()?.status!=='aberta'))throw Error('Uma rota do lote não está mais aberta. Atualize e revise os pedidos.');
-              const memberRoutes=remoteRoutes.map(snap=>({...snap.data(),id:snap.id}) as Route);
+              membership.reset();
+            const memberRoutes=remoteRoutes.map(snap=>({...snap.data(),id:snap.id}) as Route);
               for(const route of memberRoutes)assertAssociationStartState(observedRoutes.get(route.id),route);
               if(batchShift&&prepared.some(d=>d.operational_shift_opened_at===batchShift.openedAt)){
                 const settings=await transaction.get(doc(db,'store','store_settings'));
@@ -2495,9 +2503,13 @@ export const useAppStore = create<AppState>()(
               const selectedPlaces=await Promise.all(prepared.filter(d=>d.selected_place).map(d=>prepareSelectedPlaceOrder(db,transaction,d)));
               if(!syncOwnerStillCurrent(batchActorUid,get().user?.uid))throw Error('A conta mudou. Reabra o lote.');
               for(const relation of selectedPlaces)if(relation)transaction.set(relation.ref,relation.link);
-              for(const route of memberRoutes)transaction.update(doc(db,'routes',route.id),sanitizeForFirebase(routeMembershipPatch(route,nextEntityRevision(route.updated_at??null))));
+              for(const route of memberRoutes)transaction.update(doc(db,'routes',route.id),sanitizeForFirebase(membership.stage(route,nextEntityRevision(route.updated_at??null))));
               prepared.forEach((item, index) => transaction.set(refs[index], sanitizeForFirebase(item)));
             }));
+          if(realRouteIds.length&&syncOwnerStillCurrent(batchActorUid,get().user?.uid)){
+            try { set(state=>({routes:membership.apply(state.routes)})); }
+            catch { void get().initData().catch(()=>undefined); }
+          }
           } else {
             // Lotes comuns continuam usando batch + fila existentes.
             const batch = writeBatch(db);
@@ -2570,7 +2582,9 @@ export const useAppStore = create<AppState>()(
           if (!routeId || isSyntheticOperationalRoute(routeId)) throw new Error('Rota de destino invalida.');
           const deliveryRef = doc(db, 'deliveries', deliveryId);
           const routeRef = doc(db, 'routes', routeId);
-          const saved = await runTransaction(db, async (transaction) => {
+          const membership=membershipReceipt();
+      const saved = await runTransaction(db, async (transaction) => {
+        membership.reset();
             const deliverySnap = await transaction.get(deliveryRef);
             const routeSnap = await transaction.get(routeRef);
             if(observedShift){
@@ -2630,12 +2644,12 @@ export const useAppStore = create<AppState>()(
             if (target.expectedPlannedRouteId !== undefined) Object.assign(patch, { planned_route_id: null, planned_route_at: null });
             transaction.update(deliveryRef, { route_id: routeId, ...patch, updated_at: nowIso });
             if ('newRoute' in target) transaction.set(routeRef, sanitizeForFirebase(route));
-            else transaction.update(routeRef,sanitizeForFirebase(routeMembershipPatch(route,nextEntityRevision(route.updated_at??null))));
+            else transaction.update(routeRef,sanitizeForFirebase(membership.stage(route,nextEntityRevision(route.updated_at??null))));
             return { remoteDelivery, route, operational: patch };
           });
           set(state => ({
-            routes: 'newRoute' in target && !state.routes.some(item => item.id === routeId)
-              ? [saved.route, ...state.routes] : state.routes,
+            routes: initial.user?.uid!==state.user?.uid?state.routes:'newRoute' in target && !state.routes.some(item => item.id === routeId)
+              ? [saved.route, ...state.routes] : membership.apply(state.routes),
             deliveries: state.deliveries.map(item => item.id === deliveryId
               ? { ...item, ...saved.operational, route_id: routeId, ...(target.expectedPlannedRouteId !== undefined ? { planned_route_id: null, planned_route_at: null } : {}), updated_at: nowIso } as Delivery : item),
           }));
@@ -2676,9 +2690,11 @@ export const useAppStore = create<AppState>()(
           from_route_id: sourceId, to_route_id: destinationId, group_size: ids.length,
         };
         try {
-          const changed = await queueDeliveryDocuments(queueEntityWrite, ids, () =>
+          const membership=membershipReceipt();
+        const changed = await queueDeliveryDocuments(queueEntityWrite, ids, () =>
             runTransaction(db, async transaction => {
-              const fromRef = doc(db, 'routes', sourceId);
+              membership.reset();
+            const fromRef = doc(db, 'routes', sourceId);
               const toRef = destinationId ? doc(db, 'routes', destinationId) : null;
               const refs = ids.map(id => doc(db, 'deliveries', id));
               // Todas as leituras antes de qualquer gravação: CAS entre aparelhos.
@@ -2732,20 +2748,14 @@ export const useAppStore = create<AppState>()(
               // Every membership change contends on the route, even before readiness exists.
               for (const [ref, route] of ([[fromRef, remoteFrom],[toRef, remoteTo]] as const)) {
                 if (!ref || !route) continue;
-                transaction.update(ref,sanitizeForFirebase(routeMembershipPatch(route,nextEntityRevision(route.updated_at??null))));
+                transaction.update(ref,sanitizeForFirebase(membership.stage(route,nextEntityRevision(route.updated_at??null))));
               }
               return savedById;
             }));
           // UI só muda após confirmação do servidor. Sem estados fantasmas offline.
           set(prev => ({
             deliveries: prev.deliveries.map(d => changed.get(d.id) || d),
-            routes: prev.routes.map(r => {
-              if (r.id !== sourceId && r.id !== destinationId) return r;
-              if (r.started_at || r.departure_time || !r.departure_ready_at) return r;
-              return { ...r, departure_ready_at: null, departure_ready_signature: null,
-                departure_ready_revoked_at: nowIso, departure_ready_revision: (r.departure_ready_revision || 0) + 1,
-                updated_at: nowIso };
-            }),
+            routes: syncOwnerStillCurrent(actorUid,prev.user?.uid)?membership.apply(prev.routes):prev.routes,
           }));
           // Reconciliar cada rota ativa uma vez; não é envio automático de WhatsApp.
           for (const routeId of [...new Set([sourceId, destinationId].filter(Boolean))]) {
@@ -3053,7 +3063,9 @@ export const useAppStore = create<AppState>()(
           if (criticalOperation) {
             // R95 + FORM GOLD: transições críticas e edição com revisão explícita
             // usam CAS remoto; demais chamadas internas preservam o batch.
-            const commitCritical = () => runTransaction(db, async (transaction) => {
+            const membership=membershipReceipt();
+          const commitCritical = () => runTransaction(db, async (transaction) => {
+            membership.reset();
                if(!syncOwnerStillCurrent(state.user?.uid,get().user?.uid))throw Error('A conta mudou. Reabra o pedido.');
               if (!criticalRemoteStartedAt) criticalRemoteStartedAt = Date.now();
               const deliveryRef = doc(db, 'deliveries', id);
@@ -3123,8 +3135,8 @@ export const useAppStore = create<AppState>()(
                 if(selectedPlace)transaction.set(selectedPlace.ref,selectedPlace.link);
               }
               if(!syncOwnerStillCurrent(state.user?.uid,get().user?.uid))throw Error('A conta mudou. Reabra o pedido.');
-               if(routeChanged&&remoteRoute)transaction.update(doc(db,'routes',remoteRoute.id),sanitizeForFirebase(routeMembershipPatch(remoteRoute,nextEntityRevision(remoteRoute.updated_at??null))));
-              if(previousRef&&previousRemote)transaction.update(previousRef,sanitizeForFirebase(routeMembershipPatch(previousRemote,nextEntityRevision(previousRemote.updated_at??null))));
+               if(routeChanged&&remoteRoute)transaction.update(doc(db,'routes',remoteRoute.id),sanitizeForFirebase(membership.stage(remoteRoute,nextEntityRevision(remoteRoute.updated_at??null))));
+              if(previousRef&&previousRemote)transaction.update(previousRef,sanitizeForFirebase(membership.stage(previousRemote,nextEntityRevision(previousRemote.updated_at??null))));
               transaction.update(deliveryRef, safeData);
               if(pixRef&&pixRecord)transaction.set(pixRef,pixRecord);
               const projectionCustomerActive = Boolean(contactSnap?.exists() && !contactSnap.data()?.merged_into && remoteDelivery?.customer_id === customer?.id);
@@ -3158,6 +3170,10 @@ export const useAppStore = create<AppState>()(
                 ? queueEntityWrite('customers', customer.id, commitWithConfirmation)
                 : commitWithConfirmation()
             );
+          if(routeChanged&&syncOwnerStillCurrent(state.user?.uid,get().user?.uid)){
+            try { set(current=>({routes:membership.apply(current.routes)})); }
+            catch { void get().initData().catch(()=>undefined); }
+          }
           } else {
             await queueDeliveryDocuments(queueEntityWrite, [id], () => batch.commit());
           }

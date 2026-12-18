@@ -38,7 +38,8 @@ for(const count of [1,2,3,8]){
 }
 check(create.includes('manualOrderNoticeEligible({phone, origin, fulfillmentMode, extraOrders: extraIfoodOrders.length,allowExternalKitchen:true})')&&create.includes('extraOrders: extraIfoodOrders.length, requested: whatsappNoticeRequested'),'R48 nenhum WhatsApp no lote: guarda compartilhada e testes R58');
 check(create.includes('hasOwnerIdentity({name:draftName,phone:draftPhone})'),'Pedido de teste não contamina irmãos');
-check(create.includes('stopSource&&sameCustomerAddress(stopSource.address_string,draftAddress)'),'Agrupamento respeita endereço existente');
+check(create.includes('stopSource&&(drafts.length===1||stopKey===addressKey)&&sameCustomerAddress(stopSource.address_string,draftAddress)'),'Agrupamento respeita endereço existente');
+check(create.includes('batchAddresses.filter(item=>item.key===addressKey)'),'Lote agrupa apenas endereços completos coincidentes');
 check(create.indexOf('const [drinks, setDrinks]') < create.indexOf('const activeDrinks ='),'Estado criado antes de ler campo ativo');
 check(create.indexOf('const [observation, setObservation]') < create.indexOf('const activeObservation ='),'Observação criada antes de ler campo ativo');
 check(create.includes('firstMultiOrderIssue(drafts)')&&lib.includes("kind:'duplicate_ifood_id'"),'IDs duplicados bloqueados antes de gravar');

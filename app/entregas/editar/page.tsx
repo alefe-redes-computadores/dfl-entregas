@@ -3,7 +3,7 @@
 import { DeliveryOriginChoices, DeliveryOriginChoice, DeliveryModalitySelector } from '@/components/deliveries/DeliveryOriginBadge';
 import { useOperationalDraftGuard } from '@/components/navigation/OperationalDraftGuard';
 import { useDeliveryFormDraft } from '@/hooks/useDeliveryFormDraft';
-import { validateDeliveryFormFields,type DeliveryPlaceSelection } from '@/lib/operation/delivery-form-draft';
+import { restoreContact,type SelectionReceipt,validateDeliveryFormFields,type DeliveryPlaceSelection } from '@/lib/operation/delivery-form-draft';
 import { DeliveryFormDraftPanel } from '@/components/deliveries/DeliveryFormDraftPanel';
 import { requestOperationalLeave, operationalBackTarget } from '@/lib/native/navigation';
 import { contactE164,contactChanged,contactDigits } from '@/lib/integration/contactCorrectionPolicy';
@@ -26,7 +26,7 @@ import { DeliveryFormPremiumGuide } from '@/components/deliveries/DeliveryFormPr
 import { kickBotRecovery, reviewBotRecovery } from '@/lib/integration/client/manualMessagingKick';
 import { firstRequiredDeliveryIssue, focusDeliveryIssue, type DeliveryFormIssue, type DeliveryFormField } from '@/lib/operation/delivery-form-feedback';
 import { useAppStore } from '@/store/useAppStore';
-import { CustomerAutocomplete,type CustomerDestinationChoice } from '@/components/deliveries/CustomerAutocomplete';
+import { CustomerAutocomplete,IdentifiedCustomer,type CustomerDestinationChoice } from '@/components/deliveries/CustomerAutocomplete';
 import { normalizeCustomerName, sameCustomerIdentityAddress } from '@/lib/customer-identity';
 import { CustomerDestinationSheet } from '@/components/customers/CustomerDestinationSheet';
 import { customerPhones, customerAddresses, customerContactPayload } from '@/lib/customer-contact-book';
@@ -112,6 +112,7 @@ const [routeId, setRouteId] = useState('');
   const [pendingPlaceDestination,setPendingPlaceDestination]=useState<CustomerDestinationChoice>();
   const [selectedPlace,setSelectedPlace]=useState<DeliveryPlaceSelection|null>(null);
   const [temporaryCustomerId,setTemporaryCustomerId]=useState<string|null>(null);
+  const [selectionReceipt,setSelectionReceipt]=useState<SelectionReceipt|null>(null);
   const [selectedCustomerId,setSelectedCustomerId]=useState('');
 
   // Bloco 3: Endereço e Satélite
@@ -525,7 +526,7 @@ const [routeId, setRouteId] = useState('');
 
   const handleCustomerSelect = (c: Customer,_typedQuery?:string,destination?:CustomerDestinationChoice) => {
     setPendingPlaceDestination(destination);
-    if (destination||origin==='loja' || customerPhones(c).length>0 || customerAddresses(c).length>0){setPendingContactCustomer(c);return;}
+    if (destination||customerPhones(c).length>0 || (fulfillmentMode==='delivery'&&(origin==='loja'||customerAddresses(c).length>0))){setPendingContactCustomer(c);return;}
     applyCustomerSelection(c);
   };
   const applyCustomerSelection = (c:Customer,chosenPhone?:CustomerPhone,chosenAddress?:CustomerAddress) => {
@@ -537,21 +538,28 @@ const [routeId, setRouteId] = useState('');
       toast.warning('Cliente diferente do pedido iFood. Nome e endereço devem coincidir.');
       return false;
     }
+    const before={name:customerName,phone:phone,address:streetAddress,mapsLink:mapsLink,neighborhood:selectedAddressNeighborhood,observation};
     setCustomerName(c.name);
     if(!currentDelivery?.customer_id)setSelectedCustomerId(c.id);
     const address=chosenAddress?.address||c.address;
-    if (address) setStreetAddress(address);
-    setSelectedAddressNeighborhood(chosenAddress?.neighborhood||'');
-    const phone=chosenPhone?.number||c.phone;
-    if (phone) setPhone(formatPhoneInput(phone));
+    if (address&&fulfillmentMode==='delivery') setStreetAddress(address);
+    if(fulfillmentMode==='delivery')setSelectedAddressNeighborhood(chosenAddress?.neighborhood||'');
+    const contactPhone=chosenPhone?.number||c.phone;
+    if (contactPhone) setPhone(formatPhoneInput(contactPhone));
     if (c.observation&&!observation.trim()) setObservation(c.observation);
     // A escolha de outro destino nunca herda coordenadas do endereco padrao.
-    const mapsLink=chosenAddress ? (chosenAddress.maps_link || '') : (c.maps_link || '');
-    setMapsLink(mapsLink);
+    const contactMap=chosenAddress ? (chosenAddress.maps_link || '') : (c.maps_link || '');
+    if(fulfillmentMode==='delivery')setMapsLink(contactMap);
+    if(!currentDelivery?.customer_id)setSelectionReceipt({id:c.id,before,applied:{name:c.name,
+      phone:contactPhone?formatPhoneInput(contactPhone):before.phone,
+      address:fulfillmentMode==='delivery'&&address?address:before.address,
+      mapsLink:fulfillmentMode==='delivery'?contactMap:before.mapsLink,
+      neighborhood:fulfillmentMode==='delivery'?chosenAddress?.neighborhood||'':before.neighborhood,
+      observation:c.observation&&!observation.trim()?c.observation:before.observation}});
     // Histórico do cliente não é código do pedido que está sendo editado.
     // O código persistido no pedido continua disponível no carregamento da entrega.
     setSelectedPlace(null);
-    toast.success('Cliente carregado.');
+    if(currentDelivery?.customer_id)toast.success('Dados de contato atualizados no formulário.');
     return true;
   };
 
@@ -630,7 +638,7 @@ const [routeId, setRouteId] = useState('');
     }
   }, [deliveryId, deliveries, router, getCustomerById, routes, editOwner]);
 
-  const formSnapshot=useMemo(()=>({magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,selectedCustomerId,streetAddress,mapsLink,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,isUrgent,excludeFromReports,drinks,beverageLinks,manualOrderItems,observation,notifyWhatsapp,moveWholeStop}),[magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,selectedCustomerId,streetAddress,mapsLink,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,isUrgent,excludeFromReports,drinks,beverageLinks,manualOrderItems,observation,notifyWhatsapp,moveWholeStop]);
+  const formSnapshot=useMemo(()=>({selectionReceipt:selectionReceipt?.id===selectedCustomerId?selectionReceipt:null,magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,selectedCustomerId,streetAddress,mapsLink,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,isUrgent,excludeFromReports,drinks,beverageLinks,manualOrderItems,observation,notifyWhatsapp,moveWholeStop}),[selectionReceipt,magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,selectedCustomerId,streetAddress,mapsLink,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,isUrgent,excludeFromReports,drinks,beverageLinks,manualOrderItems,observation,notifyWhatsapp,moveWholeStop]);
   const localDraft=useDeliveryFormDraft({owner:editOwner,scope:JSON.stringify(['edit',deliveryId]),enabled:Boolean(editOwner&&currentDelivery),value:formSnapshot,revision:()=>editBaseline.current?.revision??null,dirty:draftGuard.dirty,suspended:isSaving||isDeleting,validate:(v):v is typeof formSnapshot=>validateDeliveryFormFields('edit',v),restore:saved=>{
       setMagicText(saved.magicText);
       setOrigin(saved.origin);
@@ -644,6 +652,7 @@ const [routeId, setRouteId] = useState('');
       setPhone(saved.phone);
       setTemporaryCustomerId(saved.temporaryCustomerId);
       setSelectedPlace(saved.selectedPlace||null);
+      setSelectionReceipt(saved.selectionReceipt||null);
       setSelectedCustomerId(saved.selectedCustomerId||'');
       setStreetAddress(saved.streetAddress);
       setMapsLink(saved.mapsLink);
@@ -762,8 +771,8 @@ const [routeId, setRouteId] = useState('');
         return;
       }
     }
-    if (origin === 'food99' && !/^\d{6}$/.test(orderId)) {
-      showFormIssue('order', 'O pedido 99Food precisa ter seis dígitos.');
+    if (origin === 'food99' && !/^(?:\d{4}|\d{6})$/.test(orderId)) {
+      showFormIssue('order', 'O pedido 99Food precisa ter quatro ou seis dígitos.');
       return;
     }
     if (origin === 'keeta' && !isKeetaCommercialId(orderId)) {
@@ -1298,14 +1307,19 @@ const [routeId, setRouteId] = useState('');
           <section id="dfl-delivery-order" className="rounded-[24px] border border-amber-400/25 bg-amber-400/[.055] p-4">
             <p className="text-[10px] font-black uppercase tracking-[0.16em] text-amber-300">{String(3 + Number(fulfillmentMode === 'delivery')).padStart(2, '0')} · Pedido 99Food</p>
             <p className="mb-3 mt-1 text-[11px] text-zinc-500">{fulfillmentMode==='delivery'?'Entrega DFL: confira rota e endereço.':'Entrega pela 99Food: fora da rota e do acerto DFL.'}</p>
-            <input type="text" inputMode="numeric" maxLength={6} value={orderId} onChange={event=>setOrderId(event.target.value.replace(/\D/g,'').slice(0,6))} placeholder="Número de 6 dígitos" className="h-12 w-full rounded-xl border-2 border-amber-400/40 bg-zinc-900/80 px-3 font-black tracking-wider text-zinc-50 outline-none focus:border-amber-300" />
+            <input type="text" inputMode="numeric" maxLength={6} value={orderId} onChange={event=>setOrderId(event.target.value.replace(/\D/g,'').slice(0,6))} placeholder="Número de 4 ou 6 dígitos" className="h-12 w-full rounded-xl border-2 border-amber-400/40 bg-zinc-900/80 px-3 font-black tracking-wider text-zinc-50 outline-none focus:border-amber-300" />
           </section>
         )}
 
         {/* CLIENTE E WHATSAPP */}
         <section className="flex flex-col gap-3 rounded-[24px] border border-zinc-800 bg-zinc-900/35 p-4">
           <div><p className="text-[10px] font-black uppercase tracking-[0.16em] text-violet-400">{String(3 + Number(fulfillmentMode === 'delivery') + Number(origin !== 'loja')).padStart(2, '0')} · Cliente</p><p className="mt-1 text-sm font-black text-zinc-200">Contato e identificação</p></div>
-          <CustomerAutocomplete value={customerName} onChange={name=>{setCustomerName(name);setSelectedCustomerId('');setTemporaryCustomerId(null);setSelectedPlace(null);}} onSelect={handleCustomerSelect} customers={customers} deliveries={deliveries} enablePlaces={currentDelivery?.source_system!=='dfl_site'} addressContext={streetAddress} linkedCustomerId={currentDelivery?.customer_id||undefined} strictMatch={origin === 'ifood'} />
+          {selectedCustomerId?<IdentifiedCustomer id={selectedCustomerId} name={customerName} deliveries={deliveries} onAlter={()=>{
+            const before=restoreContact({name:customerName,phone,address:streetAddress,mapsLink,neighborhood:selectedAddressNeighborhood,observation},selectionReceipt,selectedCustomerId);
+            setCustomerName(before.name);setPhone(before.phone);setStreetAddress(before.address);setMapsLink(before.mapsLink);
+            setSelectedAddressNeighborhood(before.neighborhood);setObservation(before.observation);
+            setSelectionReceipt(null);setSelectedCustomerId('');setTemporaryCustomerId(null);setSelectedPlace(null);
+          }}/>:<CustomerAutocomplete value={customerName} onChange={name=>{setCustomerName(name);setSelectedCustomerId('');setTemporaryCustomerId(null);setSelectedPlace(null);}} onSelect={handleCustomerSelect} customers={customers} deliveries={deliveries} showAddress={fulfillmentMode==='delivery'} enablePlaces={fulfillmentMode==='delivery'&&currentDelivery?.source_system!=='dfl_site'} addressContext={fulfillmentMode==='delivery'?streetAddress:undefined} linkedCustomerId={currentDelivery?.customer_id||undefined} strictMatch={origin === 'ifood'} />}
           {selectedPlace&&fulfillmentMode==='delivery'&&origin!=='ifood'&&<div className="flex items-center justify-between gap-2 rounded-xl border border-sky-500/25 bg-sky-500/[.05] p-3 text-xs text-sky-200"><span>Destino selecionado · {selectedPlace.unitLabel}</span><button type="button" className="min-h-11 font-bold" onClick={()=>setSelectedPlace(null)}>Remover seleção</button></div>}
 
           <div className="flex flex-col gap-2" data-dfl-whatsapp-compact="true">

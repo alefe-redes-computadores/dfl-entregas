@@ -291,8 +291,8 @@ assert(singleWriter.includes("const routeRef=realRouteId?doc(db,'routes',realRou
 assert(singleWriter.includes("remoteRoute.data()?.status!=='aberta'"));
 assert(singleWriter.indexOf("transaction.get(routeRef)")<singleWriter.indexOf('transaction.set(ref, safeData)'));
 assert(batchWriter.includes("realRouteIds.map(id=>transaction.get(doc(db,'routes',id)))"));
-assert(singleWriter.includes('assertAssociationStartState(observedRoute,route)')&&singleWriter.includes('transaction.update(routeRef,sanitizeForFirebase(routeMembershipPatch('));
-assert(batchWriter.includes('routeMembershipPatch(route,nextEntityRevision('));
+assert(singleWriter.includes('assertAssociationStartState(observedRoute,route)')&&singleWriter.includes('transaction.update(routeRef,sanitizeForFirebase(membership.stage('));
+assert(batchWriter.includes('membership.stage(route,nextEntityRevision('));
 assert(batchWriter.includes("remoteRoutes.some(route=>!route.exists()||route.data()?.status!=='aberta')"));
 assert(batchWriter.indexOf("realRouteIds.map(id=>transaction.get(doc(db,'routes',id)))")<batchWriter.indexOf('prepared.forEach((item, index) => transaction.set'));
 assert(singleWriter.includes("syncOwnerStillCurrent(actorUid,get().user?.uid)")&&batchWriter.includes("syncOwnerStillCurrent(batchActorUid,get().user?.uid)"));
@@ -415,7 +415,7 @@ assert.equal(oneParser.orderTextOrigin('WhatsApp: (34) 99999-9999'),'texto');
 assert.equal(oneParser.orderTextOrigin('2255 75400962'),'ifood');
 assert.equal(oneParser.parseMarketplaceOrders('keeta','iFood\n2255 75400962').length,0);
 const mixedImport=oneParser.parseUniversalOrders('Keeta\n'+compactKeeta+'\n99Food\nPedido: 123456\nCliente: Maria\nTotal: R$ 55,00');assert.equal(mixedImport.length,2);assert.deepEqual(mixedImport.map(x=>x.source),['keeta','food99']);
-const contextualQuality=load('lib/ifood-parser-quality.ts');assert.deepEqual(contextualQuality.orderReviewFields(compactResult,'keeta','external_delivery'),['forma de pagamento']);assert(contextualQuality.orderReviewFields(compactResult,'keeta','delivery').includes('endereço'));
+const contextualQuality=load('lib/ifood-parser-quality.ts');assert.deepEqual(contextualQuality.orderReviewFields(compactResult,'keeta','external_delivery'),[]);assert(contextualQuality.orderReviewFields(compactResult,'keeta','delivery').includes('forma de pagamento'));assert.deepEqual(contextualQuality.orderReviewFields({...compactResult,paymentReview:true},'keeta','external_delivery'),['forma de pagamento']);assert(contextualQuality.orderReviewFields(compactResult,'keeta','delivery').includes('endereço'));
 console.log('ONE PARSER compact Keeta, neutral evidence, mixed segments and contextual review PASS');
 
 const siteDraftAuthority=load('lib/operation/site-inbox-triage.ts');
@@ -433,3 +433,5 @@ assert.deepEqual(originRows,[{origin:'loja',count:2,total:30},{origin:'whatsapp'
 assert.equal(originRows.reduce((sum,row)=>sum+row.count,0),6);
 assert(fs.readFileSync('app/relatorios/page.tsx','utf8').includes('commercialOriginChartRows(model.origins)'));
 assert(fs.readFileSync('components/reports/Charts/OriginChart.tsx','utf8').includes("whatsapp: { name:'WhatsApp'"));
+
+for(const source of [singleWriter,batchWriter])assert(source.includes('membership.apply(state.routes)')&&source.includes('membership.reset()'),'membership receipt only after transaction');

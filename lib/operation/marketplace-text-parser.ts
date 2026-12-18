@@ -27,17 +27,75 @@ export function orderTextOrigin(raw:string):TextOrderSource{
 function explicitHeader(line:string){
  return /^(?:(?:origem|canal|plataforma)\s*[:\-]\s*)?(?:ifood|99\s*food|food\s*99|keeta|whatsapp|loja)\s*[:\-]?\s*$/i.test(line.trim().replace(/^[•*]+\s*/,''));
 }
+
+/** Selected channels only. Never infer payment, settlement or provenance from a number. */
+function compactMarketplace(source:'keeta'|'food99',raw:string):ParsedIfoodOrder[]|null{
+  const normalized=raw.replace(/^(\s*#?\d{3,6})[ ]+(R\$\s*)?(\d+[.,]\d{2})[ ]+(\p{L}[\p{L}'’ .-]+)$/gimu,'$1\n$2$3\n$4');
+  const lines=normalized.split(/\r?\n|[;|·]|\s+[-–—/]\s+|\t+/u).map(s=>s.trim().replace(/\s+/g,' ')).filter(Boolean);
+  if(lines.length>24||!lines.some(line=>/^#?\d{3,6}$|^(?:R\$\s*)?\d+(?:\.\d{3})*[.,]\d{2}$/i.test(line)))return null;
+  const ids=new Set<string>(),names=new Set<string>(),amounts=new Set<string>(),phones=new Set<string>();
+  let unknown=false,invalidAmount=false;
+  const addresses=new Set<string>(),supplement:string[]=[];
+  const order=emptyOrder();
+  for(const line of lines){
+    if(explicitHeader(line)||/^[-—–=*]{2,}$/.test(line))continue;
+    if(/^(?:pagamento|forma de pagamento|bebidas?|obs(?:ervação)?|nota)\s*[:-]|^(?:pago no app|pagamento aprovado|a pagar|pagamento pendente)$/i.test(line)){supplement.push(line);continue;}
+    if(/^\d{1,3}\s*[x×]\s*\p{L}/iu.test(line))continue;
+    const id=line.match(/^(?:(?:pedido|order|número do pedido)\s*[:#-]?\s*)?#?(\d{3,6})$/i)?.[1];
+    if(id&&(source==='keeta'||id.length===4||id.length===6)){ids.add(id);continue;}
+    const money=line.match(/^(?:(?:total|valor)(?: do pedido)?\s*[:=-]?\s*)?(R\$\s*)?(\d{1,6}|\d{1,3}(?:\.\d{3})+)([.,]\d{2})?$/i);
+    if(money&&(money[1]||money[3])){
+      const amount=Number(money[2].replace(/\./g,'')+(money[3]||'').replace(',','.'));
+      if(amount>0&&amount<=999999)amounts.add(amount.toFixed(2).replace('.',','));
+      else invalidAmount=true;
+      continue;
+    }
+    const phone=line.replace(/^(?:tel(?:efone)?|whatsapp|celular)\s*[:=-]?\s*/i,'');
+    if(/^(?:\+?55\s*)?\(?[1-9]\d\)?\s*9?\d{4}[- ]?\d{4}$/.test(phone)){phones.add(phone.replace(/\D/g,''));continue;}
+    if(/^(?:rua|avenida|av\.?|travessa|alameda|praça|rodovia|bairro|endereço|r\.)\s/i.test(line)){addresses.add(line.replace(/^endereço\s*:\s*/i,''));continue;}
+    if(/^(?:\d+\s*x|qtd|quantidade)\s*\d*$/i.test(line))continue;
+    const name=line.replace(/^(?:cliente|nome(?: do cliente)?)\s*[:=-]\s*/i,'');
+    if(name.length<=90&&/^[\p{L}][\p{L}'’.-]*(?: [\p{L}][\p{L}'’.-]*)+$/u.test(name)&&
+      !/\b(?:pix|pago|paga|pagamento|dinheiro|cartão|crédito|débito|total|valor|entrega|retirada|pedido|troco|lanche|combo|hamburguer|pizza|coca|bebida|taxa|desconto|sem|com|cliente|loja|apto|bloco|torre)\b/iu.test(name)){
+      names.add(name);continue;
+    }
+    unknown=true;
+  }
+  if(ids.size>1)return [];
+  if(unknown||(!ids.size&&!amounts.size&&!names.size))return null;
+  if(supplement.length){
+    const detail=source==='keeta'?parseKeetaOrdersText(supplement.join('\n'))[0]:parseIfoodOrdersText(supplement.join('\n'))[0];
+    if(!detail)return null;
+    order.paymentMethod=detail.paymentMethod;
+    order.isPaid=detail.isPaid;
+    if(detail.paymentReview)order.paymentReview=true;
+    order.drinks=detail.drinks;order.observations=detail.observations;
+  }
+  order.sourceText=raw;
+  order.orderId=[...ids][0]||'';
+  if(names.size===1)order.customerName=[...names][0];
+  if(phones.size===1)order.phone=[...phones][0];
+  if(addresses.size===1)order.address=[...addresses][0];
+  if(names.size>1||phones.size>1||addresses.size>1)order.identityReview=true;
+  if(invalidAmount||amounts.size>1)order.financialReview=true;
+  else order.customerCharge=order.value=[...amounts][0]||'';
+  return [order];
+}
 export function parseMarketplaceOrders(origin:OrderOrigin,text:string,context:IfoodParserContext={}):ParsedIfoodOrder[]{
  const input=text.trim();
  if(!input||input.length>16000)return [];
  const evidence=orderTextOrigin(input);
  if(collectOrderOriginEvidence(input).size>1||(evidence!=='texto'&&evidence!==origin))return [];
+ if(origin==='keeta'||origin==='food99'){
+   const compact=compactMarketplace(origin,input);
+   if(compact)return compact;
+ }
  if(origin==='keeta')return parseKeetaOrdersText(input);
  if(origin==='ifood')return parseIfoodOrdersText(input,context);
  if(origin==='food99'){
    // Unlike iFood, this flow does not support a batch of commercial IDs.
    const ids=new Set(input.split(/\r?\n/).flatMap(line=>{
-     const id=line.trim().match(/^(?:#)?(\d{6})$/)?.[1]||line.match(/\b(?:pedido|order)\s*[:#-]?\s*#?\s*(\d{6})\b/i)?.[1];
+     const id=line.trim().match(/^(?:#)?(\d{4}|\d{6})$/)?.[1]||line.match(/\b(?:pedido|order)\s*[:#-]?\s*#?\s*(\d{4}|\d{6})\b/i)?.[1];
      return id?[id]:[];
    }));
    if(ids.size>1)return [];

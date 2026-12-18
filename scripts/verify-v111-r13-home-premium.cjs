@@ -67,7 +67,7 @@ check('resumo financeiro segue respeitando privacidade', /isPrivacyMode\s*\? 'R\
 check('rotas fechadas são recolhidas após transição', /previousRouteStatus\.current !== 'fechada'/.test(route) && /setIsOpen\(false\)/.test(route));
 check('sequência e ferramentas recolhidas na conclusão', /setSequenceShowAll\(false\)/.test(route) && /setRouteToolsOpen\(false\)/.test(route));
 check('painel fechado preserva opção de expansão manual', /onClick=\{toggleRouteOpen\}/.test(route));
-check('revisões de dados não disparam resets de expansão', /\[defaultOpen, isVirtualRoute, route\.id\]/.test(route));
+check('revisões de dados não disparam resets de expansão', /\[defaultOpen, contextual, isVirtualRoute, route\.id\]/.test(route));
 check('fechamento continua transacional no store', /closeRoute = useAppStore/.test(route) && /closingRouteIds\.includes/.test(route));
 check('suíte R13 vinculada ao PRE-APK', pre.includes('scripts/verify-v111-r13-home-premium.cjs'));
 console.log(`R13: ${checks} contratos aprovados`);
