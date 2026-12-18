@@ -130,6 +130,48 @@ async function main(){
   assert.equal(confirmed.departure_ready_at,atomic.state().routes[0].departure_ready_at);
   assert(departure.isRouteDepartureReady(confirmed,[serverOrder]));
   console.log('VII FIRST PREPARATION PASS: create -> prepare once -> independent server read');
+  // MASTER-R02b: run the real form loop, capture customer inputs and read each committed delivery.
+  const page=fs.readFileSync('app/entregas/nova/page.tsx','utf8');
+  const start=page.indexOf('const deliveriesToCreate:Delivery[]=[];');
+  const end=page.indexOf('const r228r3ConfirmAt',start);
+  assert(start>=0&&end>start);
+  const {canonicalizeOperationalAddress}=load('lib/operational-address.ts');
+  const batchRoute={...localRoute,id:'r02b-address-route'};
+  const street='Rua Teste, 123';
+  const drafts=['Centro','Brasil',undefined,'Centro','Brasil'].map((neighborhood,i)=>({
+    address:i===4?street+' - Brasil, Patos de Minas - MG':street,neighborhood,
+    ifoodId:String(930010+i),orderId:String(6010+i),customerName:'Teste '+i,customerCharge:'30',
+    observation:'',drinks:'',notifyWhatsapp:false
+  }));
+  const expected=[street+' - Centro',street+' - Brasil',street,street+' - Centro',street+' - Brasil'];
+  const contacts=[];
+  const context={drafts,canonicalizeOperationalAddress,cleanStreet:canonicalizeOperationalAddress(street,'Centro').address,
+    crypto:globalThis.crypto,origin:'ifood',fulfillmentMode:'delivery',routeId:batchRoute.id,now:stamp,
+    parseMoney:Number,explicitBrazilPhone:()=>'',resolvedMapsLink:'',cleanObservation:'',selectedCustomerId:'',
+    temporaryCustomerId:'',stopSource:null,placeSelection:null,excludeFromReports:false,excludeCustomerMetrics:false,
+    isUrgent:false,platformManaged:true,platformPaymentRecord:()=>({is_paid:true,payment_method:'pix'}),
+    recordActionLatency:()=>{},deliveryImportDocumentId:identity.deliveryImportDocumentId,
+    reconcileBeverageCatalogLinks:()=>[],ownerOrderContext:null,
+    findOrCreateCustomer:async(name,fields)=>{contacts.push(fields.address);return ''}};
+  const code=ts.transpileModule('(async()=>{'+page.slice(start,end)+'return deliveriesToCreate;})()',
+    {compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
+  const payload=sanitize(await vm.runInNewContext(code,context));
+  assert.deepEqual(contacts,expected);
+  assert.deepEqual(payload.map(x=>x.address_string),expected);
+  assert.ok(payload[0].stop_group_id&&payload[1].stop_group_id);
+  assert.equal(payload[0].stop_group_id,payload[3].stop_group_id);
+  assert.equal(payload[1].stop_group_id,payload[4].stop_group_id);
+  assert.notEqual(payload[0].stop_group_id,payload[1].stop_group_id);
+  assert.equal(payload[2].stop_group_id,undefined);
+  await firestore.setDoc(firestore.doc(db,'routes',batchRoute.id),batchRoute);
+  await setup(db,{routes:[batchRoute]}).batch(payload);
+  for(const [i,item] of payload.entries()){
+    const stored=(await firestore.getDocFromServer(firestore.doc(db2,'deliveries',item.id))).data();
+    assert.equal(stored.ifood_id,drafts[i].ifoodId);
+    assert.equal(stored.address_string,expected[i]);
+    assert.equal(stored.stop_group_id,item.stop_group_id);
+  }
+  console.log('MASTER-R02b PASS: customer inputs, separate neighborhoods, missing neighborhood, batch readback');
   const raw99={...order(99),origin:'food99',order_id:'0535',fulfillment_mode:'pickup',customer_name:'Cliente de teste',value:50,customer_charge:50};
   const canonical99={...raw99,id:identity.deliveryImportDocumentId(raw99)};
   assert.match(canonical99.id,/food99-order-0535-/);
