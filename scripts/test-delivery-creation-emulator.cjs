@@ -30,6 +30,7 @@ function closure(name,next){
  assert(start>=0&&end>start);
  return source.slice(start+'      '.length+name.length+2,end).trim().replace(/,$/,'');
 }
+const prepare=closure('setRouteDepartureReady','\n\n      startRoute: async');
 const single=closure('addDelivery','\n\n      addDeliveries: async'),batch=closure('addDeliveries','\n\n      // R66:'),routeCreation=closure('addRoute','\n\n      updateRoute: async');
 const same=source.slice(source.indexOf('const sameExternalDelivery = '),source.indexOf('\n\nasync function autoOrganizeLoadedRouteAfterInsert'));
 const stamp='2026-12-11T20:00:00.000Z';
@@ -46,8 +47,8 @@ function setup(db,{gate=Promise.resolve(),loseAck=false,failCache=false,routes=[
   return saved;
  };
  const globals={...firestore,...api,...identity,...load('lib/operation/shift-context.ts'),...load('lib/operation/optimisticRollback.ts'),...load('lib/operation/snapshot-sync-safety.ts'),...load('lib/operation/route-departure-readiness.ts'),...load('lib/operation/route-sparse-order.ts'),...load('lib/operational-time.ts'),...load('lib/delivery-mode.ts'),...load('lib/customer-identity-360.ts'),...load('lib/operation/beverage-normalization.ts'),...load('lib/store/atomicDeliveryWriteQueue.ts'),...load('lib/store/guardedEntityUpdate.ts'),
-  ...load('lib/operation/next-route-name.ts'),routeOperationKey:r=>r.id,routeCreateLocks:new Set(),firestoreLimit:firestore.limit,
-  db,runTransaction:transaction,queueEntityWrite:queue,deliveryMutationLocks:new Set(),sanitizeForFirebase:sanitize,isCancelledSiteDelivery:()=>false,
+  ...load('lib/operation/next-route-name.ts'),...load('lib/operation/remoteOperationGuards.ts'),...load('lib/scheduled-delivery.ts'),...load('lib/integration/site-order.ts'),routeOperationKey:r=>r.id,routeCreateLocks:new Set(),firestoreLimit:firestore.limit,
+  db,runTransaction:transaction,queueEntityWrite:queue,deliveryMutationLocks:new Set(),sanitizeForFirebase:sanitize,
   get:()=>state,set:patch=>{const value=typeof patch==='function'?patch(state):patch;state={...state,...value};if(failCache&&value.deliveries?.length)throw Error('synthetic cache quota');},
   beginOperationalWrite:()=>('receipt-'+receipts.length),finishOperationalWrite:(_uid,_token,status)=>receipts.push(status),
   prepareSelectedPlaceOrder:load('lib/customer-places-store.ts').prepareSelectedPlaceOrder,isSuperadminUid:uid=>uid===owner,
@@ -55,7 +56,7 @@ function setup(db,{gate=Promise.resolve(),loseAck=false,failCache=false,routes=[
   recordActionLatency:()=>{},toast:{warning:()=>{}},autoOrganizeLoadedRouteAfterInsert:async()=>{},console:{error:()=>{},warn:()=>{}}
  };
  // Actual function bodies and actual queue/transaction/read guards.
- const compiled=ts.transpileModule(same+'\nconst single='+single+';\nconst batch='+batch+';\nconst createRoute='+routeCreation+';\n({single,batch,createRoute});',{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
+ const compiled=ts.transpileModule(same+'\nconst single='+single+';\nconst batch='+batch+';\nconst createRoute='+routeCreation+';\nconst prepare='+prepare+';({single,batch,createRoute,prepare});',{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
  const ops=vm.runInNewContext(compiled,globals);
  return {...ops,state:()=>state,receipts};
 }
@@ -120,6 +121,33 @@ async function main(){
   await assert.rejects(()=>setup(db2,{routes:[remoteRoute]}).single(stale),/vínculo do local mudou/);
   assert.equal((await evidence(db,[stale]))[0].exists,false,'stale unit cannot leave a committed delivery');
   assert.equal((await firestore.getDocFromServer(firestore.doc(db,'customer_place_orders',await domain.orderDocumentId(stale.id)))).exists(),false);
+  await atomic.prepare(localRoute.id,true,firstSignature);
+  const confirmed=(await firestore.getDocFromServer(firestore.doc(db2,'routes',localRoute.id))).data();
+  assert.ok(confirmed.departure_ready_at);
+  assert.equal(confirmed.departure_ready_signature,firstSignature);
+  assert.equal(confirmed.departure_ready_by_uid,owner);
+  assert.equal(confirmed.departure_ready_revision,remoteRoute.departure_ready_revision+1);
+  assert.equal(confirmed.departure_ready_at,atomic.state().routes[0].departure_ready_at);
+  assert(departure.isRouteDepartureReady(confirmed,[serverOrder]));
+  console.log('VII FIRST PREPARATION PASS: create -> prepare once -> independent server read');
+  const raw99={...order(99),origin:'food99',order_id:'0535',fulfillment_mode:'pickup',customer_name:'Cliente de teste',value:50,customer_charge:50};
+  const canonical99={...raw99,id:identity.deliveryImportDocumentId(raw99)};
+  assert.match(canonical99.id,/food99-order-0535-/);
+  const historical={...raw99,id:'legacy-four-digit',value:19,customer_charge:19};
+  const legacyRef=firestore.doc(db,'deliveries',historical.id);
+  await firestore.setDoc(legacyRef,historical);
+  await setup(db).single(raw99);
+  const read99=async()=>evidence(db2,[canonical99]);
+  const initial99=await read99();
+  assert.equal(api.classifyDeliveryAttempt({orders:[canonical99]},initial99),'confirmed');
+  await assert.rejects(()=>setup(db2).single(raw99),/já registrado/);
+  const conflict={...canonical99,manual_contact_revision:order(100).manual_contact_revision,value:65,customer_charge:65};
+  await assert.rejects(()=>setup(db2).single(conflict),/já registrado/);
+  const after99=await read99();
+  assert.deepEqual(after99,initial99);
+  assert.equal(api.classifyDeliveryAttempt({orders:[conflict]},after99),'conflict');
+  assert.deepEqual((await firestore.getDocFromServer(legacyRef)).data(),historical);
+  console.log('VII 99FOOD PASS: exact replay, conflicting payload and independent legacy document');
   const sequence=load('lib/operation/next-route-name.ts'),day='2026-12-11';
   const route=(id,name,driver='sequence-driver',date=day)=>({id,name,motoboy_id:driver,motoboy_name:'Motoboy sintético',status:'aberta',created_at:stamp,operational_date:date,updated_at:stamp});
   const originalRoute=route('sequence-legacy','R1');

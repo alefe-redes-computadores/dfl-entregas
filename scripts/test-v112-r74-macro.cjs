@@ -63,7 +63,7 @@ check(panel.includes('Revisar pedido')&&panel.includes('siteOperationalChanges(b
 const persistence=read('lib/integration/server/siteOrderPersistence.ts');
 check(persistence.includes('site_operational_payment_override'),'sincronizacao Site preserva ajuste operacional explicito');
 const page=read('app/entregas/nova/page.tsx');
-check(read('components/deliveries/CustomerAutocomplete.tsx').includes('onClick={onAlter}>Alterar')&&page.includes('previousCustomerDraft.current')&&page.includes('setCustomerName(before?.name')&&page.includes('typedQuery'),'cliente selecionado pode ser revertido');
+check(read('components/deliveries/CustomerAutocomplete.tsx').includes('onClick={onAlter}>Alterar')&&page.includes('const before=restoreContact(')&&page.includes('setCustomerName(before.name)')&&page.includes('activeExtra?activeExtra.selectionReceipt:selectionReceipt')&&page.includes('typedQuery'),'cliente selecionado pode ser revertido');
 check(page.includes('DeliveryOriginBadge')&&read('components/deliveries/DeliveryOriginBadge.tsx').includes("store:'Loja'"),'Loja com rotulo compacto');
 const home=read('app/page.tsx');
 check(home.includes('if (isSyntheticOperationalRoute(route.id)) continue'),'Home nao apresenta rota sintetica como real');
@@ -76,3 +76,16 @@ check(shift.includes('addressReview[0]?.id')&&shift.includes('/entregas/editar?i
 const pre=read('scripts/pre-apk.cjs');
 check(pre.includes('scripts/test-v112-r74-macro.cjs'),'suite R74 registrada no PRE-APK');
 console.log(`\nR74: ${passed} verificacoes executaveis/estruturais aprovadas`);
+
+{
+ const {restoreContact}=load('lib/operation/delivery-form-draft.ts');
+ const original={name:'Busca',phone:'111',address:'Rua X',mapsLink:'map-X',neighborhood:'Bairro X',observation:''};
+ const applied={name:'Pessoa A',phone:'222',address:'Rua A',mapsLink:'map-A',neighborhood:'Bairro A',observation:'Somente A'};
+ const receipt=JSON.parse(JSON.stringify({id:'a',before:original,applied}));
+ const restored=restoreContact(applied,receipt,'a');
+ check(Object.keys(original).every(k=>original[k]===restored[k]),'R02 restaura origem após reabrir rascunho');
+ const manual={...applied,phone:'333',address:'Rua Y',mapsLink:'map-Y',neighborhood:'Bairro Y',observation:'Manual'};
+ const revised=restoreContact(manual,receipt,'a');
+ check(['phone','address','mapsLink','neighborhood','observation'].every(k=>manual[k]===revised[k]),'R02 preserva edição explícita');
+ check(restoreContact(manual,receipt,'b')===manual,'R02 recibo de outra pessoa não pode sobrescrever o pedido');
+}

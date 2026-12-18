@@ -76,9 +76,23 @@ const payments=['dinheiro','pix','cartao','cartao_credito','cartao_debito'];
 function beverageLinks(v:unknown):boolean{
  return Array.isArray(v)&&v.every(x=>isObject(x)&&str(x.name)&&str(x.product_id)&&str(x.product_name)&&typeof x.qty==='number'&&Number.isFinite(x.qty)&&x.qty>0&&x.unit==='un');
 }
+export type ContactDraft={name:string;phone:string;address:string;mapsLink:string;neighborhood:string;observation:string};
+export type SelectionReceipt={id:string;before:ContactDraft;applied:ContactDraft};
+function validReceipt(v:unknown,id:unknown){
+ if(v===undefined||v===null)return true;
+ return isObject(v)&&str(v.id)&&id===v.id&&[v.before,v.applied].every(row=>isObject(row)&&['name','phone','address','mapsLink','neighborhood','observation'].every(k=>str(row[k])));
+}
+export function restoreContact(current:ContactDraft,receipt:SelectionReceipt|null|undefined,id:string):ContactDraft{
+ if(!receipt||receipt.id!==id)return current;
+ const {before,applied}=receipt;
+ const restore=(field:keyof ContactDraft)=>current[field]===applied[field]?before[field]:current[field];
+ const changed=current.address!==applied.address;
+ return {name:restore('name'),phone:restore('phone'),observation:restore('observation'),address:restore('address'),
+   mapsLink:changed?current.mapsLink:restore('mapsLink'),neighborhood:changed?current.neighborhood:restore('neighborhood')};
+}
 function extraOrder(v:unknown):boolean{
  if(!isObject(v))return false;
- return (v.selectedCustomerId===undefined||str(v.selectedCustomerId))&&['id','orderId','ifoodId','confirmationCode','customerName','customerCharge','subsidy','changeFor','address','phone','mapsLink','drinks','observation'].every(k=>str(v[k]))&&inValues(v.paymentMethod,payments)&&bool(v.isPaid)&&bool(v.notifyWhatsapp)&&(v.beverageLinks===undefined||beverageLinks(v.beverageLinks));
+ return validReceipt(v.selectionReceipt,v.selectedCustomerId)&&(v.neighborhood===undefined||str(v.neighborhood))&&(v.selectedCustomerId===undefined||str(v.selectedCustomerId))&&['id','orderId','ifoodId','confirmationCode','customerName','customerCharge','subsidy','changeFor','address','phone','mapsLink','drinks','observation'].every(k=>str(v[k]))&&inValues(v.paymentMethod,payments)&&bool(v.isPaid)&&bool(v.notifyWhatsapp)&&(v.beverageLinks===undefined||beverageLinks(v.beverageLinks));
 }
 /** Validate actual controlled fields. No general DOM scraping, no credentials,
  * no persisted single-use consent tokens, and no unknown object merging. */
@@ -91,6 +105,7 @@ export function validateDeliveryFormFields(variant:'new'|'edit',v:unknown):boole
    !inValues(v.fulfillmentMode,['delivery','external_delivery','pickup','counter'])||!(inValues(v.paymentMethod,payments)||(variant==='edit'&&v.paymentMethod===null))||
    !inValues(v.splitOtherMethod,variant==='new'?['pix','cartao']:['pix','cartao','cartao_credito','cartao_debito'])||
    !(v.temporaryCustomerId===null||str(v.temporaryCustomerId))||!beverageLinks(v.beverageLinks))return false;
+ if(!validReceipt(v.selectionReceipt,v.selectedCustomerId))return false;
  if(v.selectedPlace!==undefined&&v.selectedPlace!==null&&!validDeliveryPlaceSelection(v.selectedPlace))return false;
  if(variant==='edit')return bool(v.notifyWhatsapp)&&bool(v.moveWholeStop)&&(v.selectedCustomerId===undefined||str(v.selectedCustomerId));
  if(!['selectedCustomerId','selectedCustomerLabel','activeDraftId'].every(k=>str(v[k]))||

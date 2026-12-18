@@ -98,12 +98,12 @@ type StopFilter=typeof stopFilterChoices[number];
 
 interface RouteAccordionProps {
   route: Route;
-  defaultOpen?: boolean; contextual?:boolean;
+  defaultOpen?: boolean; contextual?:string;
   hideMotoboyActions?: boolean;
   onCollapse?: () => void;
 }
 
-export function RouteAccordion({ route, defaultOpen = false, contextual=false, hideMotoboyActions = false, onCollapse }: RouteAccordionProps) {
+export function RouteAccordion({ route, defaultOpen = false, contextual="", hideMotoboyActions = false, onCollapse }: RouteAccordionProps) {
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [stopFilter,setStopFilter]=useState<StopFilter>('all');
@@ -260,7 +260,15 @@ export function RouteAccordion({ route, defaultOpen = false, contextual=false, h
   useEffect(() => {
     if (isVirtualRoute || typeof window === 'undefined') return;
     const saved = readAccordionFlag(`route:${route.id}`);
-    setIsOpen(contextual?(saved??defaultOpen):defaultOpen);
+    let sameContext=false;
+    if(contextual){
+      try {
+        const key='dfl:route-manual:'+route.id;
+        sameContext=sessionStorage.getItem(key)===contextual;
+        if(!sameContext)sessionStorage.removeItem(key);
+      } catch { /* storage is optional */ }
+    }
+    setIsOpen(sameContext?(saved??defaultOpen):defaultOpen);
     // Este é o estado inicial. Atualizações da lista durante a operação não
     // devem reabrir um card que o operador recolheu manualmente.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -279,6 +287,9 @@ export function RouteAccordion({ route, defaultOpen = false, contextual=false, h
   }, [route.status]);
 
   const toggleRouteOpen = () => {
+    if(contextual&&!isVirtualRoute){
+      try { sessionStorage.setItem('dfl:route-manual:'+route.id,contextual); } catch { /* current component still works */ }
+    }
     if (isOpen && onCollapse) {
       if (!isVirtualRoute) writeAccordionFlag(`route:${route.id}`, false);
       onCollapse();

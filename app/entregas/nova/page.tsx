@@ -3,7 +3,7 @@ import { DeliveryOriginChoices, DeliveryOriginChoice, DeliveryModalitySelector }
 import { operationalBackTarget } from '@/lib/native/navigation';
 import { useOperationalDraftGuard } from '@/components/navigation/OperationalDraftGuard';
 import { useDeliveryFormDraft } from '@/hooks/useDeliveryFormDraft';
-import { validateDeliveryFormFields,type DeliveryPlaceSelection } from '@/lib/operation/delivery-form-draft';
+import { restoreContact,type SelectionReceipt,validateDeliveryFormFields,type DeliveryPlaceSelection } from '@/lib/operation/delivery-form-draft';
 import { DeliveryFormDraftPanel } from '@/components/deliveries/DeliveryFormDraftPanel';
 import type {StoredDeliveryAttempt,DeliveryInboxLink} from '@/lib/operation/delivery-creation-recovery';
 import { NavigationLinkAssistance } from '@/components/deliveries/NavigationLinkAssistance';
@@ -63,7 +63,7 @@ import type { Delivery, OrderOrigin, Customer, FulfillmentMode } from '@/types';
 import { defaultMarketplaceFulfillment } from '@/lib/operation/marketplace-modes';
 import { hasOwnerIdentity, ownerContextFlags, type OwnerOrderContext } from '@/lib/owner-order-context';
 
-type ExtraIfoodOrderDraft = { id:string; selectedCustomerId?:string; orderId:string; ifoodId:string; confirmationCode:string; customerName:string; customerCharge:string; subsidy:string; paymentMethod:Delivery['payment_method']; isPaid:boolean; changeFor:string; address:string; phone:string; mapsLink:string; drinks:string; beverageLinks?:BeverageCatalogLink[]; observation:string; notifyWhatsapp:boolean; };
+type ExtraIfoodOrderDraft = { selectionReceipt?:SelectionReceipt; neighborhood?:string; id:string; selectedCustomerId?:string; orderId:string; ifoodId:string; confirmationCode:string; customerName:string; customerCharge:string; subsidy:string; paymentMethod:Delivery['payment_method']; isPaid:boolean; changeFor:string; address:string; phone:string; mapsLink:string; drinks:string; beverageLinks?:BeverageCatalogLink[]; observation:string; notifyWhatsapp:boolean; };
 
 export default function NovaEntregaPage(){
   const owner=useAppStore(s=>s.user?.uid);
@@ -168,14 +168,13 @@ const [routeId, setRouteId] = useState(requestedRouteId);
   const [confirmationCode, setConfirmationCode] = useState('');
 
   const [customerName, setCustomerName] = useState('');
+  const [selectionReceipt,setSelectionReceipt]=useState<SelectionReceipt|null>(null);
   const [selectedCustomerId, setSelectedCustomerId] = useState('');
   const [pendingContactCustomer,setPendingContactCustomer]=useState<Customer|null>(null);
   const [pendingPlaceDestination,setPendingPlaceDestination]=useState<CustomerDestinationChoice>();
   const [selectedPlace,setSelectedPlace]=useState<DeliveryPlaceSelection|null>(null);
   const [temporaryCustomerId,setTemporaryCustomerId]=useState<string|null>(null);
   const typedCustomerBeforeSelection = useRef('');
-  const appliedCustomerDraft = useRef<{phone:string;address:string;mapsLink:string;observation:string}|null>(null);
-  const previousCustomerDraft = useRef<{name:string;phone:string;address:string;mapsLink:string;observation:string}|null>(null);
   const [selectedCustomerLabel, setSelectedCustomerLabel] = useState('');
   const [sameStopIdentityMode, setSameStopIdentityMode] = useState<'new' | 'same'>('new');
   const [phone, setPhone] = useState('');
@@ -252,9 +251,9 @@ const [routeId, setRouteId] = useState(requestedRouteId);
   const setActivePhone = (next: string) => activeExtra ? updateActiveExtra({phone:next}) : setPhone(next);
   const setActiveAddress = (next: string) => {
     if(!activeExtra)setSelectedPlace(null);
-    setSelectedAddressNeighborhood('');
+    if(!activeExtra)setSelectedAddressNeighborhood('');
     // R52: endereco manual novo nunca herda a localizacao antiga do contato.
-    if (activeExtra) return updateActiveExtra(sameAddressPinAnchor(activeAddress,next) ? {address:next} : {address:next,mapsLink:''});
+    if (activeExtra) return updateActiveExtra(sameAddressPinAnchor(activeAddress,next) ? {address:next} : {address:next,mapsLink:'',neighborhood:''});
     if (!sameAddressPinAnchor(streetAddress,next)) setMapsLink('');
     return setStreetAddress(next);
   };
@@ -382,7 +381,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
     if (routeId !== recommended.routeId) setRouteId(recommended.routeId);
   }, [fulfillmentMode, openRoutes, routeId, hasHydrated]);
 
-  const formSnapshot=useMemo(()=>({magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,streetAddress,mapsLink,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,isUrgent,excludeFromReports,drinks,beverageLinks,manualOrderItems,observation,keetaMethodKnown,isParserOpen,selectedCustomerId,selectedCustomerLabel,sameStopIdentityMode,whatsappNoticeRequested,excludeCustomerMetrics,ownerOrderContext,extraIfoodOrders,activeDraftId}),[magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,streetAddress,mapsLink,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,isUrgent,excludeFromReports,drinks,beverageLinks,manualOrderItems,observation,keetaMethodKnown,isParserOpen,selectedCustomerId,selectedCustomerLabel,sameStopIdentityMode,whatsappNoticeRequested,excludeCustomerMetrics,ownerOrderContext,extraIfoodOrders,activeDraftId]);
+  const formSnapshot=useMemo(()=>({selectionReceipt:selectionReceipt?.id===selectedCustomerId?selectionReceipt:null,magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,streetAddress,mapsLink,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,isUrgent,excludeFromReports,drinks,beverageLinks,manualOrderItems,observation,keetaMethodKnown,isParserOpen,selectedCustomerId,selectedCustomerLabel,sameStopIdentityMode,whatsappNoticeRequested,excludeCustomerMetrics,ownerOrderContext,extraIfoodOrders,activeDraftId}),[selectionReceipt,magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,streetAddress,mapsLink,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,isUrgent,excludeFromReports,drinks,beverageLinks,manualOrderItems,observation,keetaMethodKnown,isParserOpen,selectedCustomerId,selectedCustomerLabel,sameStopIdentityMode,whatsappNoticeRequested,excludeCustomerMetrics,ownerOrderContext,extraIfoodOrders,activeDraftId]);
   const localDraft=useDeliveryFormDraft({owner:creationOwner,scope:JSON.stringify(['new',inboxDay,inboxDraftId,sameStopDeliveryId,...(requestedRouteId?['route',requestedRouteId]:[])]),enabled:Boolean(creationOwner),value:formSnapshot,revision:()=>null,dirty:draftGuard.dirty,suspended:isSaving||recovery.entries.length>0||recovery.completed,validate:(v):v is typeof formSnapshot=>validateDeliveryFormFields('new',v),restore:saved=>{
       setMagicText(saved.magicText);
       setOrigin(saved.origin);
@@ -417,6 +416,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
       setObservation(saved.observation);
       setKeetaMethodKnown(saved.keetaMethodKnown);
       setIsParserOpen(saved.isParserOpen);
+      setSelectionReceipt(saved.selectionReceipt||null);
       setSelectedCustomerId(saved.selectedCustomerId);
       setSelectedCustomerLabel(saved.selectedCustomerLabel);
       setSameStopIdentityMode(saved.sameStopIdentityMode);
@@ -607,8 +607,8 @@ const [routeId, setRouteId] = useState(requestedRouteId);
       toast.warning('Cliente diferente do pedido iFood. Nome e endereço completos devem coincidir.');
       return false;
     }
-    if(!activeExtra)previousCustomerDraft.current = {
-      name: typedQuery || typedCustomerBeforeSelection.current || activeCustomerName,
+    const before={neighborhood:activeExtra?activeExtra.neighborhood||"":selectedAddressNeighborhood,
+      name: typedQuery || activeCustomerName,
       phone: activePhone, address: activeAddress, mapsLink: activeMapsLink,
       observation: activeObservation,
     };
@@ -626,13 +626,16 @@ const [routeId, setRouteId] = useState(requestedRouteId);
     if(fulfillmentMode==='delivery')setActiveMapsLink(mapsLink || '');
     // Geolocalizacao anterior nao pode ser reutilizada em outro endereco.
     // A confirmação pertence ao pedido, nunca deve vir automaticamente de outro pedido.
-    setSelectedPlace(null);
-    if(!activeExtra)appliedCustomerDraft.current={
-      phone:phone?formatPhoneInput(phone):activePhone,
+    if(!activeExtra)setSelectedPlace(null);
+    const neighborhood=fulfillmentMode==='delivery'?(chosenAddress?.neighborhood||''):before.neighborhood;
+    const receipt:SelectionReceipt={id:c.id,before,applied:{
+      name:c.name,neighborhood,phone:phone?formatPhoneInput(phone):activePhone,
       address:fulfillmentMode==='delivery'&&address?address:activeAddress,
       mapsLink:fulfillmentMode==='delivery'?mapsLink||'':activeMapsLink,
       observation:c.observation&&!activeObservation.trim()?c.observation:activeObservation
-    };
+    }};
+    if(activeExtra)updateActiveExtra({selectionReceipt:receipt,neighborhood});
+    else {setSelectionReceipt(receipt);setSelectedAddressNeighborhood(neighborhood);}
 
     return true;
   };
@@ -1252,7 +1255,8 @@ const [routeId, setRouteId] = useState(requestedRouteId);
             <div><p className="text-[11px] font-black text-zinc-200">Mais pedidos neste endereço?</p><p className="mt-0.5 text-[10px] text-zinc-600">Uma parada física; clientes, IDs e códigos ficam separados.</p></div>
             <button type="button" onClick={() => {
               const id=`manual-${Date.now()}-${Math.random().toString(36).slice(2,6)}`;
-              setExtraIfoodOrders(current => [...current, {id,orderId:'',ifoodId:'',confirmationCode:'',customerName:activeCustomerName,customerCharge:'',subsidy:'',paymentMethod:activePaymentMethod,isPaid:false,changeFor:'',address:activeAddress,phone:activePhone,mapsLink:activeMapsLink,drinks:'',observation:activeObservation,notifyWhatsapp:false}]);
+              const copied=restoreContact({name:activeCustomerName,phone:activePhone,address:activeAddress,mapsLink:activeMapsLink,observation:activeObservation,neighborhood:activeExtra?activeExtra.neighborhood||'':selectedAddressNeighborhood},activeExtra?activeExtra.selectionReceipt:selectionReceipt,identifiedId||'');
+              setExtraIfoodOrders(current => [...current, {id,orderId:'',ifoodId:'',confirmationCode:'',customerName:copied.name,customerCharge:'',subsidy:'',paymentMethod:activePaymentMethod,isPaid:false,changeFor:'',address:activeAddress,phone:copied.phone,mapsLink:activeMapsLink,drinks:'',observation:copied.observation,notifyWhatsapp:false}]);
               setActiveDraftId(id);
             }} className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-violet-500/30 bg-violet-500/10 px-3 text-[10px] font-black text-violet-300"><Plus size={13}/> Adicionar</button>
           </div>
@@ -1308,16 +1312,16 @@ const [routeId, setRouteId] = useState(requestedRouteId);
           {selectedPlace&&!activeExtra&&fulfillmentMode==='delivery'&&origin!=='ifood'&&<div className="flex items-center justify-between gap-2 rounded-xl border border-sky-500/25 bg-sky-500/[.05] p-3 text-xs text-sky-200"><span>Destino selecionado · {selectedPlace.unitLabel}</span><button type="button" className="min-h-11 font-bold" onClick={()=>setSelectedPlace(null)}>Remover seleção</button></div>}
           {identifiedId && (
             <IdentifiedCustomer id={identifiedId} name={activeCustomerName} deliveries={deliveries} onAlter={() => {
-                if(activeExtra){updateActiveExtra({selectedCustomerId:undefined});return;}
-                const before = previousCustomerDraft.current||{name:activeCustomerName,phone:activePhone,address:activeAddress,mapsLink:activeMapsLink,observation:activeObservation};
-                setSelectedCustomerId(''); setSelectedCustomerLabel(''); setSelectedPlace(null);
-                setCustomerName(before?.name || '');
-                const applied=appliedCustomerDraft.current;
-                if(applied?.phone===activePhone)setPhone(before.phone);
-                if(applied?.address===activeAddress)setStreetAddress(before.address);
-                if(applied?.address===activeAddress&&applied.mapsLink===activeMapsLink)setMapsLink(before.mapsLink);
-                if(applied?.observation===activeObservation)setObservation(before.observation);
-                appliedCustomerDraft.current=null; previousCustomerDraft.current=null;
+                const before=restoreContact({name:activeCustomerName,phone:activePhone,address:activeAddress,mapsLink:activeMapsLink,
+                  neighborhood:activeExtra?activeExtra.neighborhood||'':selectedAddressNeighborhood,observation:activeObservation},
+                  activeExtra?activeExtra.selectionReceipt:selectionReceipt,identifiedId);
+                if(activeExtra)updateActiveExtra({selectedCustomerId:undefined,selectionReceipt:undefined,customerName:before.name,phone:before.phone,
+                  address:before.address,mapsLink:before.mapsLink,neighborhood:before.neighborhood,observation:before.observation});
+                else {
+                  setSelectedCustomerId('');setSelectedCustomerLabel('');setSelectedPlace(null);setTemporaryCustomerId(null);setSelectionReceipt(null);
+                  setCustomerName(before.name);setPhone(before.phone);setStreetAddress(before.address);
+                  setMapsLink(before.mapsLink);setSelectedAddressNeighborhood(before.neighborhood);setObservation(before.observation);
+                }
                 requestAnimationFrame(()=>document.querySelector<HTMLInputElement>('[data-customer-search]')?.focus());
               }}/>
           )}
@@ -1372,7 +1376,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
           <AddressAutocomplete
             value={activeAddress}
             onChange={setActiveAddress}
-            onNeighborhoodResolved={setSelectedAddressNeighborhood}
+            onNeighborhoodResolved={next=>activeExtra?updateActiveExtra({neighborhood:next}):setSelectedAddressNeighborhood(next)}
             onMapsLinkDetected={setActiveMapsLink}
             placeholder="Ex: Rua Zeca Mota, 123 — Alvorada"
             label="Endereço da Entrega*"
@@ -1604,7 +1608,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
         setTemporaryCustomerId(selected.id);
         setPendingContactCustomer(null);
         toast.info('Destino temporário selecionado. O cadastro do cliente não será alterado.');
-      }:undefined} onClose={()=>{setPendingPlaceDestination(undefined);setPendingContactCustomer(null);}} onConfirm={(phone,address)=>{if(!applyCustomerSelection(pendingContactCustomer,phone,address))return;const choice=pendingPlaceDestination;if(choice&&address?.id===choice.address.id&&address.address===choice.address.address&&!activeExtra)setSelectedPlace({placeId:choice.placeId,bindingId:choice.bindingId,unitId:choice.unitId,customerId:pendingContactCustomer.id,addressId:address.id,addressSnapshot:address.address,unitLabel:choice.unitLabel});setTemporaryCustomerId(null);setPendingPlaceDestination(undefined);setPendingContactCustomer(null);}} onAddAddress={origin==='ifood'?undefined:async(address,makePrimary)=>{
+      }:undefined} onClose={()=>{setPendingPlaceDestination(undefined);setPendingContactCustomer(null);}} onConfirm={(phone,address)=>{if(!applyCustomerSelection(pendingContactCustomer,phone,address))return;const choice=pendingPlaceDestination;if(choice&&address?.id===choice.address.id&&address.address===choice.address.address&&!activeExtra)setSelectedPlace({placeId:choice.placeId,bindingId:choice.bindingId,unitId:choice.unitId,customerId:pendingContactCustomer.id,addressId:address.id,addressSnapshot:address.address,unitLabel:choice.unitLabel});if(!activeExtra)setTemporaryCustomerId(null);setPendingPlaceDestination(undefined);setPendingContactCustomer(null);}} onAddAddress={origin==='ifood'?undefined:async(address,makePrimary)=>{
         const customer=pendingContactCustomer;
         if(!customer)return undefined;
         const existing=customerAddresses(customer);
