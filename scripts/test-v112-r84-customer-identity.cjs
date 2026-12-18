@@ -80,7 +80,12 @@ for(const page of ['app/entregas/nova/page.tsx','app/entregas/editar/page.tsx'])
  ok(source.includes('toast.warning(\'Cliente diferente do pedido iFood')&&source.includes('sameCustomerIdentityAddress('),'seleção invalida bloqueada '+page);
 }
 const newPage=read('app/entregas/nova/page.tsx');
-ok(newPage.includes('preferredCustomerId:index===0?selectedCustomerId||undefined:undefined'),'multiplos pedidos nao herdam cadastro do primeiro');
+const preference=newPage.match(/preferredCustomerId:(index===0\?selectedCustomerId\|\|undefined:draft\.selectedCustomerId\|\|undefined),temporaryCustomerId/);
+ok(preference&&newPage.includes('else updateActiveExtra({selectedCustomerId:c.id})'),'cada pedido mantém apenas a seleção própria');
+const resolvePreferred=vm.runInNewContext('(index,selectedCustomerId,draft)=>('+preference[1]+')');
+ok(resolvePreferred(0,'principal',{})==='principal','primeiro pedido preserva escolha');
+ok(resolvePreferred(1,'principal',{})===undefined,'multiplos pedidos nao herdam cadastro do primeiro');
+ok(resolvePreferred(2,'principal',{selectedCustomerId:'outro'})==='outro','escolha explícita no adicional não é descartada');
 ok(newPage.includes('sameCustomerAddress(')&&newPage.includes('stop_group_id'),'parada fisica continua agrupando sem unir pessoas');
 ok(read('scripts/pre-apk.cjs').includes("'scripts/test-v112-r84-customer-identity.cjs'"),'novo contrato esta no pre-apk');
 for(const p of ['lib/customer-identity.ts','lib/ifood-order-parser.ts','components/deliveries/CustomerAutocomplete.tsx','app/entregas/nova/page.tsx','app/entregas/editar/page.tsx']) {

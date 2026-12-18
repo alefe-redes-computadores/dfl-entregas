@@ -551,7 +551,7 @@ const [routeId, setRouteId] = useState('');
     // Histórico do cliente não é código do pedido que está sendo editado.
     // O código persistido no pedido continua disponível no carregamento da entrega.
     setSelectedPlace(null);
-    toast.success('Cliente carregado.');
+    if(currentDelivery?.customer_id)toast.success('Dados de contato atualizados no formulário.');
     return true;
   };
 

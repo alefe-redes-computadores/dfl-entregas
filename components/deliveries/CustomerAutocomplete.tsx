@@ -39,7 +39,7 @@ export function useCustomerHistory(deliveries:readonly Delivery[]){
 }
 export function IdentifiedCustomer({id,name,deliveries,onAlter}:{id:string;name:string;deliveries:readonly Delivery[];onAlter:()=>void}){
  const row=useCustomerHistory(deliveries).get(id);
- return <div data-identified-customer className="flex items-center justify-between gap-2 rounded-xl bg-emerald-500/10 px-3 py-3">
+ return <div data-identified-customer aria-live="polite" className="flex items-center justify-between gap-2 rounded-xl bg-emerald-500/10 px-3 py-3">
   <User size={20} className="shrink-0 text-emerald-300"/>
   <div className="min-w-0 flex-1"><strong className="block break-words text-sm text-emerald-200">{name}</strong>
    {row&&<div className="flex flex-wrap items-center gap-1 text-xs text-zinc-300">{row.count} {row.count===1?'pedido vinculado':'pedidos vinculados'}{[...row.channels].map(channel=><DeliveryOriginBadge key={channel} channel={channel} size="compact"/>)}</div>}
@@ -101,7 +101,7 @@ export function CustomerAutocomplete({value,onChange,onSelect,customers,deliveri
  return <div ref={wrapperRef} className="relative flex flex-col gap-2">
   <label className="text-sm font-semibold text-zinc-400">Nome do Cliente</label>
   <div className="relative"><Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500"/>
-   <input type="text" placeholder="Nome, telefone, endereço ou pedido" value={value} onChange={event=>{setNewQuery("");onChange(event.target.value);openSuggestions();}} onFocus={openSuggestions} onKeyDown={event=>{if(event.key==='Escape')setShowSuggestions(false);}} className="h-14 w-full rounded-2xl border border-zinc-800 bg-zinc-900/50 pl-11 pr-4 text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none" autoComplete="off"/>
+   <input data-customer-search aria-label="Buscar cliente" type="text" placeholder="Nome, telefone, endereço ou pedido" value={value} onChange={event=>{setNewQuery("");onChange(event.target.value);openSuggestions();}} onFocus={openSuggestions} onKeyDown={event=>{if(event.key==='Escape')setShowSuggestions(false);}} className="h-14 w-full rounded-2xl border border-zinc-800 bg-zinc-900/50 pl-11 pr-4 text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none" autoComplete="off"/>
   </div>
   {strictMatch&&!!value.trim()&&<p role="status" className="text-[10px] text-zinc-500">iFood: vínculo exige nome e destino completos correspondentes.</p>}
   {showSuggestions&&enablePlaces&&!strictMatch&&isSuperadminUid(uid)&&!placesOpen&&<button type="button" onClick={()=>{temporalTouch();setPlaceQuery(value);setPlacesOpen(true);}} className="flex min-h-11 items-center gap-2 rounded-xl border border-sky-500/20 bg-sky-500/[.04] px-3 text-left text-xs font-bold text-sky-300"><Building2 size={17}/>Consultar condomínios, torres e unidades</button>}
@@ -119,7 +119,7 @@ export function CustomerAutocomplete({value,onChange,onSelect,customers,deliveri
       {failed&&!hydrated?"Consulta indisponível. Confira a conexão.":!hydrated||deferredQuery!==value?'Buscando clientes…':failed&&!suggestions.length?'Consulta incompleta. Confira a conexão antes de cadastrar.':!suggestions.length||newQuery===value?<span className="flex items-center gap-2"><UserPlus size={16}/>Novo cliente · Dados verificados ao salvar</span>:null}
     </div>}
     {showSuggestions&&hydrated&&suggestions.length>0&&newQuery!==value&&(!placesOpen||!enablePlaces||strictMatch)&&deferredQuery === value&&value.trim().length>=2&&<div aria-label="Clientes encontrados" className="divide-y divide-zinc-800">
-   <div className="flex items-center justify-between px-2 pb-2 text-[10px] font-bold text-zinc-500"><span>Clientes encontrados</span><span>{suggestions.length} resultados</span></div>
+   <div className="flex items-center justify-between px-2 pb-2 text-[10px] font-bold text-zinc-500"><span>Clientes encontrados</span><span>{suggestions.length} {suggestions.length===1?'resultado':'resultados'}</span></div>
    <div className="max-h-[min(54dvh,420px)] space-y-1.5 overflow-y-auto overscroll-contain">
    {suggestions.slice(0,visibleLimit).map(({customer,data,reason,incompatible})=>{
     const phones=customerPhones(customer),addresses=customerAddresses(customer);
@@ -128,11 +128,11 @@ export function CustomerAutocomplete({value,onChange,onSelect,customers,deliveri
     return <button key={customer.id} type="button" data-customer-result={customer.id} disabled={incompatible} onClick={()=>handleSelect(customer)} className="flex w-full items-center gap-3 border-b border-zinc-800 py-3 text-left disabled:opacity-75 active:bg-zinc-800">
       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-zinc-800 text-zinc-400"><User size={18}/></span>
       <span className="min-w-0 flex-1 space-y-1"><strong className="block break-words text-sm font-bold text-zinc-100">{customer.name}</strong>
-{data&&      <span className="block text-[10px] text-zinc-400">{data?.count||0} pedidos vinculados{data?.last?' · Último: '+new Date(data.last).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'}):''}</span>}
+{data&&      <span className="block text-[10px] text-zinc-400">{data.count} {data.count===1?'pedido vinculado':'pedidos vinculados'}{data?.last?' · Último: '+new Date(data.last).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'}):''}</span>}
       {!!data?.channels.size&&<span className="flex flex-wrap gap-1">{[...data.channels].map(channel=><DeliveryOriginBadge key={channel} channel={channel} size="compact"/>)}</span>}
       {phone&&<span className="flex items-start gap-1 break-all text-[11px] text-emerald-300"><Phone size={12} className="shrink-0"/>{phone.number}</span>}
 {showAddress&&      <span className="flex items-start gap-1 text-[11px] text-zinc-400"><MapPin size={13} className="shrink-0"/><span className="break-words">{dest?.address||[...(data?.destinations||[])][0]||'Sem endereço cadastrado'}{dest?.reference?' · '+dest.reference:''}</span></span>}
-{showAddress&&      <span className="block text-[10px] text-zinc-500">{addresses.length} endereços · {phones.length} telefones</span>}
+{(showAddress&&addresses.length>1||phones.length>1)&&<span className="block text-[11px] text-zinc-400">{[showAddress&&addresses.length>1?addresses.length+' endereços':'',phones.length>1?phones.length+' telefones':''].filter(Boolean).join(' · ')}</span>}
       <span className="block border-t border-zinc-800 pt-1 text-[10px] text-sky-300">{incompatible?'Identidade protegida · confira vínculo e destino':reason}</span></span><ChevronRight size={15} className="shrink-0 text-zinc-500"/>
     </button>;
    })}

@@ -10,7 +10,7 @@ const confirmations=read('lib/ifood-confirmations.ts');
 ok(nova.includes("fulfillmentMode==='counter'"),'Balcão é modalidade explícita');
 ok((nova.match(/exclude_customer_metrics:excludeCustomerMetrics\|\|fulfillmentMode==='counter'/g)||[]).length>=2,
    'Balcão fica fora das métricas de cliente em pedido único e multi-pedido');
-ok((nova.includes('preferredCustomerId:undefined') || nova.includes('preferredCustomerId:index===0?selectedCustomerId||undefined:undefined')) && nova.includes('sameCustomerAddress') && nova.includes('await findOrCreateCustomer(draftName'),
+ok(nova.includes('preferredCustomerId:index===0?selectedCustomerId||undefined:draft.selectedCustomerId||undefined') && nova.includes('else updateActiveExtra({selectedCustomerId:c.id})') && nova.includes('sameCustomerAddress') && nova.includes('await findOrCreateCustomer(draftName'),
    'multi-pedido revalida identidade por pedido e preserva agrupamento físico');
 ok(nova.includes('sameCustomerAddress'), 'agrupamento físico continua baseado em endereço canônico');
 ok(nova.includes('stop_group_id:draftStopGroupId'), 'pedidos da mesma parada preservam stop_group_id');

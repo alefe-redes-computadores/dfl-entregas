@@ -904,6 +904,11 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
   assert.equal(await mode.locator('[aria-pressed="true"]').count(),1,'only one selected modality');
   await mode.getByRole('button',{name:'Retirada',exact:true}).click();
   await opt.waitFor();assert(await opt.isChecked(),'marketplace pickup has individual consent');
+  const pickupSearch=page.getByPlaceholder('Nome, telefone, endereço ou pedido');
+  await pickupSearch.focus();
+  assert.equal(await page.getByRole('button',{name:'Consultar condomínios, torres e unidades'}).count(),0);
+  assert.equal(await page.getByText('Endereço de Entrega*',{exact:true}).count(),0);
+  assert.equal((await input.inputValue()).replace(/\D/g,''),before,'phone survives pickup transition');
   await page.getByRole('button',{name:'Alterar',exact:true}).click();
   await mode.getByRole('button',{name:'Entrega da plataforma',exact:true}).click();
   await page.getByText('Recebimento pela plataforma',{exact:true}).waitFor();

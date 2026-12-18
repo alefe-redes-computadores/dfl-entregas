@@ -633,7 +633,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
       mapsLink:fulfillmentMode==='delivery'?mapsLink||'':activeMapsLink,
       observation:c.observation&&!activeObservation.trim()?c.observation:activeObservation
     };
-    toast.success('Cliente carregado.');
+
     return true;
   };
 
@@ -1326,7 +1326,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
                 if(applied?.address===activeAddress&&applied.mapsLink===activeMapsLink)setMapsLink(before.mapsLink);
                 if(applied?.observation===activeObservation)setObservation(before.observation);
                 appliedCustomerDraft.current=null; previousCustomerDraft.current=null;
-                toast.info('Seleção desfeita. Continue com o nome digitado.');
+                requestAnimationFrame(()=>document.querySelector<HTMLInputElement>('[data-customer-search]')?.focus());
               }}/>
           )}
           {customerIdentity && customerIdentity.kind!=='new' && !identifiedId && (
