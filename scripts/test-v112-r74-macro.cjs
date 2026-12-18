@@ -63,7 +63,7 @@ check(panel.includes('Revisar pedido')&&panel.includes('siteOperationalChanges(b
 const persistence=read('lib/integration/server/siteOrderPersistence.ts');
 check(persistence.includes('site_operational_payment_override'),'sincronizacao Site preserva ajuste operacional explicito');
 const page=read('app/entregas/nova/page.tsx');
-check(page.includes('Desfazer escolha')&&page.includes('typedQuery'),'cliente selecionado pode ser revertido');
+check(read('components/deliveries/CustomerAutocomplete.tsx').includes('onClick={onAlter}>Alterar')&&page.includes('previousCustomerDraft.current')&&page.includes('setCustomerName(before?.name')&&page.includes('typedQuery'),'cliente selecionado pode ser revertido');
 check(page.includes('DeliveryOriginBadge')&&read('components/deliveries/DeliveryOriginBadge.tsx').includes("store:'Loja'"),'Loja com rotulo compacto');
 const home=read('app/page.tsx');
 check(home.includes('if (isSyntheticOperationalRoute(route.id)) continue'),'Home nao apresenta rota sintetica como real');

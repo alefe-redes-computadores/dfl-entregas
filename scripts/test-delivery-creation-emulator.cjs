@@ -108,6 +108,15 @@ async function main(){
   assert.equal(api.classifyDeliveryAttempt({orders:[linked]},[{...linkedEvidence,placeLink:null}]),'conflict');
   const stale={...order(8),fulfillment_mode:'delivery',route_id:localRoute.id,customer_id:customerId,address_string:address,selected_place:{...choice,unitId:'unit-'+'f'.repeat(64)}};
   const remoteRoute=(await firestore.getDocFromServer(firestore.doc(db,'routes',localRoute.id))).data();
+  const firstLocal=atomic.state().routes.find(r=>r.id===localRoute.id);
+  assert.notEqual(remoteRoute.updated_at,stamp,'real membership CAS advances the server revision');
+  assert.equal(firstLocal.updated_at,remoteRoute.updated_at,'first preparation sees exact remote revision without refresh');
+  assert.equal(firstLocal.departure_ready_revision,remoteRoute.departure_ready_revision,'readiness revision is acknowledged');
+  const departure=load('lib/operation/route-departure-readiness.ts');
+  const serverOrder=(await firestore.getDocFromServer(firestore.doc(db2,'deliveries',linked.id))).data();
+  const firstSignature=departure.routeDepartureSignature(firstLocal,atomic.state().deliveries);
+  assert.ok(firstSignature);
+  assert.equal(firstSignature,departure.routeDepartureSignature(remoteRoute,[serverOrder]),'first checklist matches server membership');
   await assert.rejects(()=>setup(db2,{routes:[remoteRoute]}).single(stale),/vínculo do local mudou/);
   assert.equal((await evidence(db,[stale]))[0].exists,false,'stale unit cannot leave a committed delivery');
   assert.equal((await firestore.getDocFromServer(firestore.doc(db,'customer_place_orders',await domain.orderDocumentId(stale.id)))).exists(),false);

@@ -288,6 +288,16 @@ try{
   assert.equal(await reviewDialog.getByRole('group',{name:'Categoria da experiência'}).getByRole('button',{name:/Positiv/}).getAttribute('aria-pressed'),'true');
   assert(await reviewDialog.getByRole('button',{name:'Salvar registro',exact:true}).isDisabled(),'empty factual reason cannot be saved');
   await page.screenshot({path:path.join(artifacts,'one-experience-review-'+width+'.png')});
+  assert.equal(await reviewDialog.getByText('Situação do acompanhamento',{exact:true}).count(),0);
+  const fact=reviewDialog.locator('textarea');
+  await fact.fill('Educado');
+  assert.match(await reviewDialog.locator('#review-length').innerText(),/Faltam 5/);
+  await page.screenshot({path:path.join(artifacts,'vii-positive-short-'+width+'.png')});
+  await reviewDialog.getByRole('button',{name:'Informativo',exact:true}).click();
+  assert.equal(await fact.inputValue(),'Educado');
+  await reviewDialog.getByText('Situação do acompanhamento',{exact:true}).waitFor();
+  await fact.fill('Contato    confirmado');
+  assert(await reviewDialog.getByRole('button',{name:'Salvar registro',exact:true}).isEnabled());
   await reviewDialog.getByRole('button',{name:'Fechar registro'}).click();
   await reviewDialog.waitFor({state:'hidden'});
   await page.getByText('Início do preparo',{exact:true}).waitFor();

@@ -78,7 +78,7 @@ function beverageLinks(v:unknown):boolean{
 }
 function extraOrder(v:unknown):boolean{
  if(!isObject(v))return false;
- return ['id','orderId','ifoodId','confirmationCode','customerName','customerCharge','subsidy','changeFor','address','phone','mapsLink','drinks','observation'].every(k=>str(v[k]))&&inValues(v.paymentMethod,payments)&&bool(v.isPaid)&&bool(v.notifyWhatsapp)&&(v.beverageLinks===undefined||beverageLinks(v.beverageLinks));
+ return (v.selectedCustomerId===undefined||str(v.selectedCustomerId))&&['id','orderId','ifoodId','confirmationCode','customerName','customerCharge','subsidy','changeFor','address','phone','mapsLink','drinks','observation'].every(k=>str(v[k]))&&inValues(v.paymentMethod,payments)&&bool(v.isPaid)&&bool(v.notifyWhatsapp)&&(v.beverageLinks===undefined||beverageLinks(v.beverageLinks));
 }
 /** Validate actual controlled fields. No general DOM scraping, no credentials,
  * no persisted single-use consent tokens, and no unknown object merging. */

@@ -1,5 +1,6 @@
 'use client';
 
+import {FieldRequirement} from '@/components/ui/FieldRequirement';
 import { useOperationalDraftGuard } from '@/components/navigation/OperationalDraftGuard';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -224,7 +225,7 @@ export default function EditRoutePage() {
         >
           {saving ? 'Salvando...' : 'Salvar alterações'}
         </button>
-      </form>{newDriverOpen&&<div role="dialog" aria-modal="true" aria-label="Cadastrar motoboy" onClick={()=>{if(!newDriverBusy)setNewDriverOpen(false)}} className="fixed inset-0 z-[180] flex items-end justify-center bg-black/80 p-3 backdrop-blur-sm"><section onClick={e=>e.stopPropagation()} className="w-full max-w-md space-y-4 rounded-3xl border border-zinc-800 bg-zinc-950 p-5"><div className="flex items-center justify-between"><h2 className="text-lg font-black text-zinc-100">Cadastrar motoboy</h2><button type="button" aria-label="Fechar" disabled={newDriverBusy} onClick={()=>setNewDriverOpen(false)} className="grid h-10 w-10 place-items-center rounded-xl bg-zinc-900"><X size={18}/></button></div><label className="block text-xs text-zinc-400">Nome<input autoFocus value={newDriverName} onChange={e=>setNewDriverName(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"/></label><button type="button" disabled={newDriverBusy||!newDriverName.trim()} onClick={()=>void createDriver()} className="min-h-12 w-full rounded-xl bg-violet-500 text-sm font-black text-white disabled:opacity-50">{newDriverBusy?'Salvando…':'Salvar motoboy'}</button></section></div>}
+      </form>{newDriverOpen&&<div role="dialog" aria-modal="true" aria-label="Cadastrar motoboy" onClick={()=>{if(!newDriverBusy)setNewDriverOpen(false)}} className="fixed inset-0 z-[180] flex items-end justify-center bg-black/80 p-3 backdrop-blur-sm"><section onClick={e=>e.stopPropagation()} className="w-full max-w-md space-y-4 rounded-3xl border border-zinc-800 bg-zinc-950 p-5"><div className="flex items-center justify-between"><h2 className="text-lg font-black text-zinc-100">Cadastrar motoboy</h2><button type="button" aria-label="Fechar" disabled={newDriverBusy} onClick={()=>setNewDriverOpen(false)} className="grid h-10 w-10 place-items-center rounded-xl bg-zinc-900"><X size={18}/></button></div><label className="block text-xs text-zinc-400">Nome<input autoFocus required aria-describedby="driver-required" value={newDriverName} onChange={e=>setNewDriverName(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"/></label><FieldRequirement id="driver-required" length={newDriverName.trim().length} min={1} label="Informe o nome do motoboy para salvar."/><button type="button" disabled={newDriverBusy||!newDriverName.trim()} onClick={()=>void createDriver()} className="min-h-12 w-full rounded-xl bg-violet-500 text-sm font-black text-white disabled:opacity-50">{newDriverBusy?'Salvando…':'Salvar motoboy'}</button></section></div>}
     </div>
   );
 }

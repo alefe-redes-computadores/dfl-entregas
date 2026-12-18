@@ -80,7 +80,7 @@ check('rota persistida inválida não reinicia Home',storage.readRememberedRoute
 storage.rememberOpenRouteId('route-2');check('falha de quota não impede ações da rota',true);
 delete global.window;
 const home=source('components/home/RouteAccordion.tsx');
-check('card usa armazenamento seguro',home.includes('readRememberedRouteId()')&&home.includes('rememberOpenRouteId(route.id)'));
+check('card usa armazenamento seguro',source('app/page.tsx').includes('readRememberedRouteId()')&&source('app/page.tsx').includes('routeContext(routesDoDia')&&home.includes('readAccordionFlag(`route:${route.id}`)')&&home.includes('rememberOpenRouteId(route.id)'));
 check('card de dinheiro utiliza motor financeiro único',home.includes('hasPhysicalCashForRoute(sortedDeliveries, route.change_money)'));
 check('checklist ignora troco antigo de pedidos pagos',home.includes("change: deriveDeliveryPaymentState(delivery) === 'collect_on_delivery'"));
 check('modal mantém opção Dinheiro somente com dinheiro físico',home.includes('hasPhysicalCash && <section')&&home.includes("copyCashScope('all')")&&home.includes("copyCashScope('pending')")&&home.includes('{hasCompletedForCashCopy && <button')&&home.includes('hasCompletedForCashCopy = sortedDeliveries.some')&&home.includes('delivery.completed === true && !isCancelledSiteDelivery(delivery)'));

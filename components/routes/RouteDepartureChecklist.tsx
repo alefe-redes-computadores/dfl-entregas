@@ -202,10 +202,22 @@ export function RouteDepartureChecklist({
           {draft&&draft.signature!==signature&&<p role="status" className="text-xs text-amber-300">A rota mudou. Confira os itens novamente.</p>}
         </section>
 
-        {deliveries.map(order => order.source_system === 'dfl_site' && order.site_order_commercial && (
-          <details key={order.id} className="mt-3 rounded-2xl border border-zinc-800 p-3">
+        {deliveries.map(order=>{
+            const note=order.observation?.trim();
+            const items=order.manual_order_items?.trim();
+            const distinct=note&&note!==order.site_order_commercial?.order_note?.trim();
+            if(!items&&!distinct)return null;
+            return <div key={order.id} className="mt-2 break-words px-2 py-1 text-sm">
+              <strong>{order.customer_name||getCustomerById(order.customer_id)?.name||'Pedido'}</strong>
+              {items&&<p className="whitespace-pre-wrap">{items}</p>}
+              {distinct&&<p className="whitespace-pre-wrap text-amber-300">Observação · {note}</p>}
+            </div>;
+          })}
+          {deliveries.map(order => order.source_system === 'dfl_site' && order.site_order_commercial && (
+          <details key={order.id} className="mt-2 rounded-xl bg-zinc-900/60 p-3">
             <summary className="cursor-pointer break-words text-xs font-bold text-zinc-200">
-              Conferir pedido · {order.order_id || order.customer_name || 'Site'}
+              Conferir pedido · {order.order_id && order.order_id!==order.id?order.order_id:order.customer_name||'Site'}
+                {Boolean(order.site_order_commercial.items?.length)&&<span className="ml-2 text-xs font-normal text-zinc-400">{order.site_order_commercial.items?.length||0} {order.site_order_commercial.items?.length===1?'item':'itens'}</span>}
               {order.site_order_commercial.order_note && <span className="block whitespace-pre-wrap text-amber-300">{order.site_order_commercial.order_note}</span>}
             </summary>
             <SiteOrderSnapshot delivery={order} privacy showNote={false} />
@@ -224,7 +236,7 @@ export function RouteDepartureChecklist({
                     <p className="min-w-0 text-xs font-black text-zinc-200">Parada {index + 1} · {stop.orderIds.length} pedido{stop.orderIds.length === 1 ? '' : 's'}</p>
                     {stop.warnings.length > 0 && <span className="shrink-0 text-[10px] font-bold text-amber-300">Revisar</span>}
                   </div>
-                  <p className="mt-1 break-words text-[11px] text-zinc-400">{stop.orderIds.map((ref,i)=>{const d=deliveries.find(item=>item.id===ref);return d?d.order_id||d.customer_name||`Pedido ${i+1}`:ref}).join(" · ")}</p>
+                  <p className="mt-1 break-words text-[11px] text-zinc-400">{stop.orderIds.join(' · ')}</p>
                   {stop.warnings.length > 0 && <p className="mt-1 text-[10px] text-amber-300">{stop.warnings.join(' · ')}</p>}
                 </article>
               ))}
@@ -335,7 +347,8 @@ export function RouteDepartureChecklist({
 
         </div>
         <div data-dfl-checklist-footer="true" className="shrink-0 border-t border-zinc-800 bg-[#151515] px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
-        <button
+        {!complete&&!busy&&<p role="status" className="mb-2 text-xs text-zinc-300">Confira {taskKeys.filter(key=>!checked.includes(key)).map(key=>taskRows[key].title).join(' · ')}</p>}
+          <button
           type="button"
           disabled={busy||!complete}
           onClick={() => void submit(false)}

@@ -63,7 +63,7 @@ import type { Delivery, OrderOrigin, Customer, FulfillmentMode } from '@/types';
 import { defaultMarketplaceFulfillment } from '@/lib/operation/marketplace-modes';
 import { hasOwnerIdentity, ownerContextFlags, type OwnerOrderContext } from '@/lib/owner-order-context';
 
-type ExtraIfoodOrderDraft = { id:string; orderId:string; ifoodId:string; confirmationCode:string; customerName:string; customerCharge:string; subsidy:string; paymentMethod:Delivery['payment_method']; isPaid:boolean; changeFor:string; address:string; phone:string; mapsLink:string; drinks:string; beverageLinks?:BeverageCatalogLink[]; observation:string; notifyWhatsapp:boolean; };
+type ExtraIfoodOrderDraft = { id:string; selectedCustomerId?:string; orderId:string; ifoodId:string; confirmationCode:string; customerName:string; customerCharge:string; subsidy:string; paymentMethod:Delivery['payment_method']; isPaid:boolean; changeFor:string; address:string; phone:string; mapsLink:string; drinks:string; beverageLinks?:BeverageCatalogLink[]; observation:string; notifyWhatsapp:boolean; };
 
 export default function NovaEntregaPage(){
   const owner=useAppStore(s=>s.user?.uid);
@@ -174,6 +174,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
   const [selectedPlace,setSelectedPlace]=useState<DeliveryPlaceSelection|null>(null);
   const [temporaryCustomerId,setTemporaryCustomerId]=useState<string|null>(null);
   const typedCustomerBeforeSelection = useRef('');
+  const appliedCustomerDraft = useRef<{phone:string;address:string;mapsLink:string;observation:string}|null>(null);
   const previousCustomerDraft = useRef<{name:string;phone:string;address:string;mapsLink:string;observation:string}|null>(null);
   const [selectedCustomerLabel, setSelectedCustomerLabel] = useState('');
   const [sameStopIdentityMode, setSameStopIdentityMode] = useState<'new' | 'same'>('new');
@@ -229,6 +230,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
   const activeIfoodId = activeExtra?.ifoodId ?? ifoodId;
   const activeConfirmationCode = activeExtra?.confirmationCode ?? confirmationCode;
   const activeCustomerName = activeExtra?.customerName ?? customerName;
+  const identifiedId=activeExtra?activeExtra.selectedCustomerId:(selectedCustomerLabel?selectedCustomerId:'');
   const activePhone = activeExtra?.phone ?? phone;
   const activeAddress = activeExtra?.address ?? streetAddress;
   const activeMapsLink = activeExtra?.mapsLink ?? mapsLink;
@@ -500,7 +502,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
       const matchedCustomers=customers.filter(customer=>customer.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g,' ').trim()===normalizedParsedName);
       const matchedCustomer=matchedCustomers.length===1?matchedCustomers[0]:undefined;
       const provenCustomer = matchedCustomer && customerIdentityEvidence(matchedCustomer, parsed.customerName, { address: parsed.address, phone: parsed.phone }).reusable ? matchedCustomer : undefined;
-      setSelectedCustomerId(provenCustomer?.id || '');
+      setSelectedCustomerId(provenCustomer?.id || '');setSelectedCustomerLabel(provenCustomer?.name||'');
       if(provenCustomer){
         if(!parsed.phone&&provenCustomer.phone)setPhone(formatPhoneInput(provenCustomer.phone));
         if(!parsed.mapsLink&&provenCustomer.maps_link)setMapsLink(provenCustomer.maps_link);
@@ -605,13 +607,13 @@ const [routeId, setRouteId] = useState(requestedRouteId);
       toast.warning('Cliente diferente do pedido iFood. Nome e endereço completos devem coincidir.');
       return false;
     }
-    previousCustomerDraft.current = {
+    if(!activeExtra)previousCustomerDraft.current = {
       name: typedQuery || typedCustomerBeforeSelection.current || activeCustomerName,
       phone: activePhone, address: activeAddress, mapsLink: activeMapsLink,
       observation: activeObservation,
     };
     if(!activeExtra)setSelectedCustomerLabel(c.name);
-    if (!activeExtra) setSelectedCustomerId(c.id);
+    if (!activeExtra) setSelectedCustomerId(c.id);else updateActiveExtra({selectedCustomerId:c.id});
     setActiveCustomerName(c.name);
     const address=chosenAddress?.address||c.address;
     if (fulfillmentMode==="delivery"&&address) setActiveAddress(address);
@@ -625,6 +627,12 @@ const [routeId, setRouteId] = useState(requestedRouteId);
     // Geolocalizacao anterior nao pode ser reutilizada em outro endereco.
     // A confirmação pertence ao pedido, nunca deve vir automaticamente de outro pedido.
     setSelectedPlace(null);
+    if(!activeExtra)appliedCustomerDraft.current={
+      phone:phone?formatPhoneInput(phone):activePhone,
+      address:fulfillmentMode==='delivery'&&address?address:activeAddress,
+      mapsLink:fulfillmentMode==='delivery'?mapsLink||'':activeMapsLink,
+      observation:c.observation&&!activeObservation.trim()?c.observation:activeObservation
+    };
     toast.success('Cliente carregado.');
     return true;
   };
@@ -673,8 +681,9 @@ const [routeId, setRouteId] = useState(requestedRouteId);
     if(origin==='keeta'&&!isKeetaCommercialId(orderId)){showFormIssue('order','Informe o número comercial do pedido Keeta (3 a 40 caracteres).');return}
     // Keeta pode usar rota DFL quando escolhida; os mesmos guards de rota/endereço valem para todos os canais.
     if(origin==='keeta'&&!keetaMethodKnown&&!splitEnabled&&!platformManaged){toast.warning('Escolha a forma de pagamento identificada no pedido.');return}
-    if(fulfillmentMode==='delivery'&&!useAppStore.getState().routes.some(route=>route.id===routeId&&route.status==='aberta'&&routeOperationalDateKey(route)===todayDateKey&&(!routeStartedAt(route)||routeSelectionTouched.current))){showFormIssue('route','Selecione uma rota aberta da operação de hoje.');return}
-    const drafts=origin==='ifood'?[{id:'primary',orderId,ifoodId,confirmationCode,customerName,customerCharge:value,subsidy:hasIfoodSubsidy?ifoodSubsidy:'',paymentMethod,isPaid,changeFor,address:streetAddress,phone,mapsLink,drinks,beverageLinks,observation,notifyWhatsapp},...extraIfoodOrders]:[];
+    if(fulfillmentMode==='delivery'&&!openRoutes.some(route=>route.id===routeId)){showFormIssue('route','Escolha uma das rotas disponíveis para esta entrega.');return}
+    if(fulfillmentMode==='delivery'&&!useAppStore.getState().routes.some(route=>route.id===routeId&&route.status==='aberta'&&routeOperationalDateKey(route)===todayDateKey&&(!routeStartedAt(route)||routeSelectionTouched.current))){showFormIssue('route','A situação da rota mudou. Confira a rota e selecione novamente.');return}
+    const drafts=origin==='ifood'?[{id:'primary',selectedCustomerId,orderId,ifoodId,confirmationCode,customerName,customerCharge:value,subsidy:hasIfoodSubsidy?ifoodSubsidy:'',paymentMethod,isPaid,changeFor,address:streetAddress,phone,mapsLink,drinks,beverageLinks,observation,notifyWhatsapp},...extraIfoodOrders]:[];
     if (origin === 'ifood') {
       if(drafts.length>1&&fulfillmentMode==='delivery'){
         const incomplete=drafts.find(d=>!d.address.trim());
@@ -779,7 +788,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
       if(origin==='ifood'){
         const deliveriesToCreate:Delivery[]=[];
         const stopGroups=new Map<string,string>();
-        for(let index=0;index<drafts.length;index+=1){const draft=drafts[index];const draftName=draft.customerName.trim();const charge=Math.max(0,parseMoney(draft.customerCharge||'0'));const subsidy=Math.max(0,parseMoney(draft.subsidy||''));const draftNormalized=fulfillmentMode==='delivery'?canonicalizeOperationalAddress(draft.address):{address:'',phone:undefined};const draftAddress=index===0?cleanStreet:draftNormalized.address;const draftPhone=explicitBrazilPhone(draft.phone)||explicitBrazilPhone(draftNormalized.phone)||'';const draftMaps=(draft.mapsLink||'').trim()||(index===0?resolvedMapsLink:'');const addressKey=canonicalizeOperationalAddress(draftAddress).address.toLocaleLowerCase('pt-BR');let draftStopGroupId=stopSource&&sameCustomerAddress(stopSource.address_string,draftAddress)?stopGroupId:undefined;if(fulfillmentMode==='delivery'&&drafts.length>1){const sameAddressCount=drafts.filter(item=>sameCustomerAddress(item.address,draftAddress)).length;if(sameAddressCount>1){draftStopGroupId=stopGroups.get(addressKey)||draftStopGroupId||`stop-${Date.now()}-${stopGroups.size}-${Math.random().toString(36).slice(2,7)}`;stopGroups.set(addressKey,draftStopGroupId)}}let customerId='';if(draftName){const r228r3CustomerAt = Date.now(); try {customerId=await findOrCreateCustomer(draftName,{address:fulfillmentMode==='delivery'?draftAddress:undefined,phone:draftPhone||undefined,mapsLink:fulfillmentMode==='delivery'?draftMaps:undefined,confirmationCode:draft.confirmationCode||undefined,observation:(index===0?cleanObservation:draft.observation.trim())||undefined,origin,preferredCustomerId:index===0?selectedCustomerId||undefined:undefined,temporaryCustomerId:index===0&&temporaryCustomerId&&temporaryCustomerId===selectedCustomerId?temporaryCustomerId:undefined}); recordActionLatency('delivery_form_customer',Date.now()-r228r3CustomerAt,'confirmed'); } catch(customerError) {recordActionLatency('delivery_form_customer',Date.now()-r228r3CustomerAt,'failed');throw customerError;}}
+        for(let index=0;index<drafts.length;index+=1){const draft=drafts[index];const draftName=draft.customerName.trim();const charge=Math.max(0,parseMoney(draft.customerCharge||'0'));const subsidy=Math.max(0,parseMoney(draft.subsidy||''));const draftNormalized=fulfillmentMode==='delivery'?canonicalizeOperationalAddress(draft.address):{address:'',phone:undefined};const draftAddress=index===0?cleanStreet:draftNormalized.address;const draftPhone=explicitBrazilPhone(draft.phone)||explicitBrazilPhone(draftNormalized.phone)||'';const draftMaps=(draft.mapsLink||'').trim()||(index===0?resolvedMapsLink:'');const addressKey=canonicalizeOperationalAddress(draftAddress).address.toLocaleLowerCase('pt-BR');let draftStopGroupId=stopSource&&sameCustomerAddress(stopSource.address_string,draftAddress)?stopGroupId:undefined;if(fulfillmentMode==='delivery'&&drafts.length>1){const sameAddressCount=drafts.filter(item=>sameCustomerAddress(item.address,draftAddress)).length;if(sameAddressCount>1){draftStopGroupId=stopGroups.get(addressKey)||draftStopGroupId||`stop-${Date.now()}-${stopGroups.size}-${Math.random().toString(36).slice(2,7)}`;stopGroups.set(addressKey,draftStopGroupId)}}let customerId='';if(draftName){const r228r3CustomerAt = Date.now(); try {customerId=await findOrCreateCustomer(draftName,{address:fulfillmentMode==='delivery'?draftAddress:undefined,phone:draftPhone||undefined,mapsLink:fulfillmentMode==='delivery'?draftMaps:undefined,confirmationCode:draft.confirmationCode||undefined,observation:(index===0?cleanObservation:draft.observation.trim())||undefined,origin,preferredCustomerId:index===0?selectedCustomerId||undefined:draft.selectedCustomerId||undefined,temporaryCustomerId:index===0&&temporaryCustomerId&&temporaryCustomerId===selectedCustomerId?temporaryCustomerId:undefined}); recordActionLatency('delivery_form_customer',Date.now()-r228r3CustomerAt,'confirmed'); } catch(customerError) {recordActionLatency('delivery_form_customer',Date.now()-r228r3CustomerAt,'failed');throw customerError;}}
           // Use the same R201 identity that the store confirms; messaging must address that document.
           deliveriesToCreate.push({id:deliveryImportDocumentId({origin,order_id:draft.orderId||undefined,ifood_id:draft.ifoodId||undefined,created_at:now}) ?? createManualDeliveryId(),route_id:fulfillmentMode==='delivery'?routeId:'',fulfillment_mode:fulfillmentMode,logistics_provider:fulfillmentMode==='external_delivery'?'ifood':'dfl',...(fulfillmentMode==='pickup'?{logistics_provider:'customer' as const}:{}),stop_group_id:draftStopGroupId,origin,order_id:draft.orderId||undefined,ifood_id:draft.ifoodId||undefined,confirmation_code:draft.confirmationCode||undefined,customer_id:customerId,...(index===0&&placeSelection?{selected_place:placeSelection}:{}),customer_name:draftName||undefined,exclude_from_reports:excludeFromReports,exclude_customer_metrics:excludeCustomerMetrics||fulfillmentMode==='counter'||(fulfillmentMode==='pickup'&&!draftName),value:charge+subsidy,customer_charge:charge,ifood_subsidy:subsidy>0?subsidy:undefined,is_urgent:fulfillmentMode==='delivery'&&isUrgent,...(platformManaged?platformPaymentRecord():{is_paid:draft.isPaid,payment_method:splitEnabled?'dinheiro' as const:draft.paymentMethod,payment_splits:splitEnabled?splitParts():undefined,payment_state:splitEnabled?'collect_on_delivery' as const:paymentStateForInput(draft.paymentMethod,draft.isPaid),change_for:splitEnabled?undefined:draft.paymentMethod==='dinheiro'&&!draft.isPaid&&draft.changeFor?parseMoney(draft.changeFor):undefined}),address_string:fulfillmentMode==='delivery'?draftAddress:'',maps_link:fulfillmentMode==='delivery'?draftMaps:'',phone:draftPhone||undefined,notify_whatsapp:drafts.length===1&&draft.notifyWhatsapp,manual_contact_revision:'bot-v1-'+crypto.randomUUID(),manual_messaging_opt_in_v1:drafts.length===1&&draft.notifyWhatsapp&&(fulfillmentMode==='delivery'||fulfillmentMode==='pickup'||fulfillmentMode==='external_delivery'),observation:(index===0?cleanObservation:draft.observation.trim())||undefined,drinks:draft.drinks,drinks_catalog_links:reconcileBeverageCatalogLinks(draft.drinks,draft.beverageLinks),createdAt:now,created_at:now,updated_at:now});
           if(ownerOrderContext && hasOwnerIdentity({name:draftName,phone:draftPhone})) Object.assign(deliveriesToCreate[deliveriesToCreate.length-1],ownerContextFlags(ownerOrderContext));
@@ -1285,7 +1294,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
         {/* CLIENTE E WHATSAPP */}
         <section className="flex flex-col gap-3 rounded-[24px] border border-zinc-800 bg-zinc-900/35 p-4">
           <div><p className="text-[10px] font-black uppercase tracking-[0.16em] text-violet-400">{String(3 + Number(fulfillmentMode === 'delivery') + Number(origin !== 'loja')).padStart(2, '0')} · Cliente</p><p className="mt-1 text-sm font-black text-zinc-200">Contato e identificação</p></div>
-          {(!selectedCustomerId||!selectedCustomerLabel||activeExtra)&&<CustomerAutocomplete
+          {!identifiedId&&<CustomerAutocomplete key={activeDraftId}
             value={activeCustomerName}
             onChange={(nextName) => {
               typedCustomerBeforeSelection.current = nextName;
@@ -1305,19 +1314,22 @@ const [routeId, setRouteId] = useState(requestedRouteId);
             strictMatch={origin === 'ifood'}
           />}
           {selectedPlace&&!activeExtra&&fulfillmentMode==='delivery'&&origin!=='ifood'&&<div className="flex items-center justify-between gap-2 rounded-xl border border-sky-500/25 bg-sky-500/[.05] p-3 text-xs text-sky-200"><span>Destino selecionado · {selectedPlace.unitLabel}</span><button type="button" className="min-h-11 font-bold" onClick={()=>setSelectedPlace(null)}>Remover seleção</button></div>}
-          {selectedCustomerLabel && !activeExtra && (
-            <IdentifiedCustomer id={selectedCustomerId} name={selectedCustomerLabel} deliveries={deliveries} onAlter={() => {
+          {identifiedId && (
+            <IdentifiedCustomer id={identifiedId} name={activeCustomerName} deliveries={deliveries} onAlter={() => {
+                if(activeExtra){updateActiveExtra({selectedCustomerId:undefined});return;}
                 const before = previousCustomerDraft.current||{name:activeCustomerName,phone:activePhone,address:activeAddress,mapsLink:activeMapsLink,observation:activeObservation};
                 setSelectedCustomerId(''); setSelectedCustomerLabel(''); setSelectedPlace(null);
                 setCustomerName(before?.name || '');
-                setPhone(before?.phone || '');
-                setStreetAddress(before?.address || '');
-                setMapsLink(before?.mapsLink || '');
-                setObservation(before?.observation || '');
+                const applied=appliedCustomerDraft.current;
+                if(applied?.phone===activePhone)setPhone(before.phone);
+                if(applied?.address===activeAddress)setStreetAddress(before.address);
+                if(applied?.address===activeAddress&&applied.mapsLink===activeMapsLink)setMapsLink(before.mapsLink);
+                if(applied?.observation===activeObservation)setObservation(before.observation);
+                appliedCustomerDraft.current=null; previousCustomerDraft.current=null;
                 toast.info('Seleção desfeita. Continue com o nome digitado.');
               }}/>
           )}
-          {customerIdentity && customerIdentity.kind!=='new' && (!selectedCustomerId||activeExtra) && (
+          {customerIdentity && customerIdentity.kind!=='new' && !identifiedId && (
             <div className={`rounded-xl border px-3 py-2 text-[10px] font-bold ${customerIdentity.kind === 'existing' ? 'border-emerald-500/25 bg-emerald-500/[.07] text-emerald-300' : customerIdentity.kind === 'multiple' || customerIdentity.kind === 'same_address' ? 'border-amber-500/25 bg-amber-500/[.07] text-amber-300' : 'border-violet-500/25 bg-violet-500/[.07] text-violet-300'}`}>
               {customerIdentity.kind === 'existing'
                 ? `Cliente encontrado: ${customerIdentity.customer?.name}. Nome e identidade são compatíveis; o cadastro será reutilizado.`

@@ -64,7 +64,7 @@ export function CustomerAutocomplete({value,onChange,onSelect,customers,deliveri
   const deferredQuery=useDeferredValue(value);
  useEffect(()=>setVisibleLimit(6),[deferredQuery,uid]);
  const openSuggestions = () => setShowSuggestions(true);
- const closeSuggestions = () => {setShowSuggestions(false);closePlaces();};
+ const closeSuggestions = () => {setNewQuery(value);setShowSuggestions(false);closePlaces();};
  // History is indexed once per local snapshot, not by query and never by name.
  const history=useCustomerHistory(deliveries);
  const suggestions=useMemo(()=>{
@@ -138,7 +138,7 @@ export function CustomerAutocomplete({value,onChange,onSelect,customers,deliveri
    })}
    {suggestions.length>visibleLimit&&<button type="button" onClick={()=>setVisibleLimit(limit=>limit+12)} className="flex min-h-11 w-full items-center justify-center rounded-xl border border-sky-500/20 text-xs font-bold text-sky-300">Mostrar mais clientes · {suggestions.length-visibleLimit} restantes</button>}
    </div>
-   {allowNew&&!linkedCustomerId&&<button type="button" onClick={()=>{setNewQuery(value);closeSuggestions();}} className="mt-2 flex min-h-11 w-full items-center gap-2 px-1 text-xs font-bold text-violet-300"><UserPlus size={16}/>Continuar como novo cliente</button>}
+   {allowNew&&!linkedCustomerId&&<button type="button" onClick={closeSuggestions} className="mt-2 flex min-h-11 w-full items-center gap-2 px-1 text-xs font-bold text-violet-300"><UserPlus size={16}/>Continuar como novo cliente</button>}
   </div>}
  </div>;
 }
