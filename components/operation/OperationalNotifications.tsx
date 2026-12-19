@@ -4,7 +4,7 @@ import {withCurrentOperationalReturnTo} from '@/lib/native/navigation';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {useOperationalDialog} from '@/hooks/useOperationalDialog';
-import {Bell,X,CheckCircle2,Inbox,Clock3,ClipboardCheck} from 'lucide-react';
+import {Bell,X,CheckCircle2,Inbox,Clock3,ClipboardCheck,Bike} from 'lucide-react';
 import {useRouter} from 'next/navigation';
 import {useAppStore} from '@/store/useAppStore';
 import {OperationalCommandCenterView,useOperationalActionProjection,type OperationalActionProjection} from '@/components/home/OperationalCommandCenter';
@@ -117,5 +117,27 @@ export function OperationalAlertActions({scope,projection,reminders,onNavigate}:
  </section>}{projection.visibleActionRows.length>0&&<OperationalCommandCenterView routes={scope.routes} deliveries={scope.deliveries} projection={projection} alertsOnly onNavigate={onNavigate} onDeferOptional={()=>reminders.defer('notice-consent')}/>}
  {deferredCount>0&&<details open={!visibleStock&&!projection.visibleActionRows.length} className="mt-3 rounded-xl border border-zinc-800 p-3"><summary className="cursor-pointer text-xs font-bold text-zinc-300"><Clock3 size={15} className="mr-2 inline text-zinc-400"/>Adiados neste aparelho · {deferredCount}</summary><p className="mt-2 text-[11px] text-zinc-500">Voltam em até 1 hora ou se os dados mudarem. Nenhuma pendência foi concluída.</p>{deferredStock&&<button type="button" onClick={()=>reminders.restore('stock-low')} className="mt-2 min-h-11 w-full rounded-lg border border-zinc-700 px-2 text-left text-xs font-bold text-amber-200">Reativar alerta de estoque</button>}{deferredConsent&&<button type="button" onClick={()=>reminders.restore('notice-consent')} className="mt-2 min-h-11 w-full rounded-lg border border-zinc-700 px-2 text-left text-xs font-bold text-sky-200">Reativar lembrete de avisos</button>}</details>}
  {!visibleStock&&!projection.visibleActionRows.length&&!deferredCount&&<div className="rounded-2xl border border-emerald-500/20 p-4 text-center text-xs font-bold text-emerald-300">Nenhuma ação pendente.</div>}
+ <RecentRouteActivity routes={scope.routes} onOpen={()=>{onNavigate?.();router.push(withCurrentOperationalReturnTo('/rotas',true));}}/>
  </div>;
+}
+
+/** Atividade recente: somente eventos reais de rota (saída/conclusão) já gravados; nada projetado. */
+function RecentRouteActivity({routes,onOpen}:{routes:Route[];onOpen:()=>void}){
+ const events=routes.flatMap(route=>{
+  const rows:{key:string;at:string;label:string;done:boolean}[]=[];
+  const start=route.started_at||route.departure_time;
+  if(start)rows.push({key:route.id+':start',at:start,label:route.name+' iniciada',done:false});
+  if(route.end_time)rows.push({key:route.id+':end',at:route.end_time,label:route.name+' concluída',done:true});
+  return rows;
+ }).filter(item=>Number.isFinite(new Date(item.at).getTime())).sort((a,b)=>new Date(b.at).getTime()-new Date(a.at).getTime()).slice(0,4);
+ if(!events.length)return null;
+ return <section aria-label="Atividade recente" className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-3">
+  <p className="mb-2 text-[10px] font-black uppercase tracking-[.15em] text-zinc-500">Atividade recente</p>
+  <ul className="divide-y divide-zinc-800">{events.map(item=><li key={item.key} className="flex min-h-11 items-center gap-2.5 py-1.5">
+   <span className={'grid h-7 w-7 shrink-0 place-items-center rounded-lg '+(item.done?'bg-emerald-500/10 text-emerald-300':'bg-sky-500/10 text-sky-300')}>{item.done?<CheckCircle2 size={14}/>:<Bike size={14}/>}</span>
+   <span className="min-w-0 flex-1 truncate text-xs font-semibold text-zinc-200">{item.label}</span>
+   <time dateTime={item.at} className="text-[11px] tabular-nums text-zinc-500">{new Date(item.at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</time>
+  </li>)}</ul>
+  <button type="button" onClick={onOpen} className="mt-1 flex min-h-11 w-full items-center justify-center rounded-xl text-xs font-black text-emerald-300 active:bg-zinc-800">Ver histórico completo ›</button>
+ </section>;
 }
