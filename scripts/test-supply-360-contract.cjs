@@ -1,0 +1,12 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const form=fs.readFileSync('components/stock-supplies/StockSupplyForm.tsx','utf8');
+assert.match(form,/Observações e custos adicionais/,'DS08: seção recolhível combinada');
+assert.match(form,/extraCostsExpanded\|\|extras!==0\|\|observation\.trim\(\)!==''/,'DS08: valor/observação preenchidos nunca ficam ocultos');
+assert.match(form,/autoPriceRef/,'EI02: preço automático por fornecedor+produto');
+assert.match(form,/untouched/,'EI02: nunca sobrescreve digitação');
+const layout=fs.readFileSync('app/layout.tsx','utf8');
+assert.match(layout,/<BeverageAutoDeduction \/>/,'EI01: executor montado');
+const auto=fs.readFileSync('lib/stock-beverage-auto.ts','utf8');
+assert.match(auto,/bev-auto:/);
+console.log('supply-360-contract OK');

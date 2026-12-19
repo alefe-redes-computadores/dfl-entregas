@@ -1389,8 +1389,8 @@ function AccountStockSupplyForm({
       </section>}
       {!collectionMode&&freightSection}
       <section aria-label="Custos adicionais da compra" className="rounded-2xl border border-zinc-800 bg-zinc-900/20 p-3">
-        <button type="button" aria-expanded={extraCostsExpanded||extras!==0} disabled={extras!==0} onClick={()=>setExtraCostsExpanded(v=>!v)} className="flex min-h-10 w-full items-center gap-2 text-left text-xs font-bold text-zinc-300"><Plus size={15} className="shrink-0 text-zinc-400"/><span className="flex-1">Outros custos <span className="font-normal text-zinc-500">· opcional</span></span>{extras!==0?<span className="tabular-nums text-zinc-200">{brl(extras)}</span>:<ChevronRight size={15} className={extraCostsExpanded?'rotate-90':''}/>}</button>
-        {(extraCostsExpanded||extras!==0)&&<div className="mt-2 space-y-2 border-t border-zinc-800 pt-3"><p className="text-xs text-zinc-400">Somente despesas adicionais desta compra. Não repita o frete informado acima.</p><MoneyField label="Valor adicional (sem frete)" value={otherCosts} set={setOtherCosts}/></div>}
+        <button type="button" aria-expanded={extraCostsExpanded||extras!==0||observation.trim()!==''} disabled={extras!==0||observation.trim()!==''} onClick={()=>setExtraCostsExpanded(v=>!v)} className="flex min-h-10 w-full items-center gap-2 text-left text-xs font-bold text-zinc-300"><Plus size={15} className="shrink-0 text-zinc-400"/><span className="flex-1">Observações e custos adicionais <span className="font-normal text-zinc-500">· opcional</span></span>{extras!==0||observation.trim()!==''?<span className="text-right tabular-nums text-zinc-200">{[extras!==0?brl(extras):'',observation.trim()?'obs.':''].filter(Boolean).join(' · ')}</span>:<ChevronRight size={15} className={extraCostsExpanded?'rotate-90':''}/>}</button>
+        {(extraCostsExpanded||extras!==0||observation.trim()!=='')&&<div className="mt-2 space-y-2 border-t border-zinc-800 pt-3"><p className="text-xs text-zinc-400">Somente despesas adicionais desta compra. Não repita o frete informado acima.</p><MoneyField label="Valor adicional (sem frete)" value={otherCosts} set={setOtherCosts}/><label className="block text-xs font-bold text-zinc-400">Observação <span className="font-normal text-zinc-600">(opcional)</span><textarea value={observation} onChange={(event) => setObservation(event.target.value)} rows={3} className="mt-2 w-full rounded-2xl border border-zinc-800 bg-zinc-900 p-4 text-sm text-zinc-100 outline-none focus:border-amber-500" /></label></div>}
       </section>
 
       <div>
@@ -1428,16 +1428,6 @@ function AccountStockSupplyForm({
         <div className="mt-3 space-y-1.5 border-t border-emerald-500/15 pt-3 text-xs text-zinc-400"><div className="flex justify-between gap-2"><span>Produtos</span><span className="tabular-nums text-zinc-200">{brl(productsAmount)}</span></div>{freight!==0&&<div className="flex justify-between gap-2"><span>Frete / coleta</span><span className="tabular-nums text-zinc-200">{brl(freight)}</span></div>}{extras!==0&&<div className="flex justify-between gap-2"><span>Outros custos</span><span className="tabular-nums text-zinc-200">{brl(extras)}</span></div>}</div>
       </div>
 
-      <label className="text-xs font-bold text-zinc-400">
-        Observação{' '}
-        <span className="font-normal text-zinc-600">(opcional)</span>
-        <textarea
-          value={observation}
-          onChange={(event) => setObservation(event.target.value)}
-          rows={3}
-          className="mt-2 w-full rounded-2xl border border-zinc-800 bg-zinc-900 p-4 text-sm text-zinc-100 outline-none focus:border-amber-500"
-        />
-      </label>
 
       {attempted && hasErrors && (
         <div className="flex items-start gap-2 rounded-2xl border border-red-500/25 bg-red-500/[.06] p-3">
