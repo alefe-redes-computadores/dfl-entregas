@@ -939,7 +939,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                         const charge = deliveryCustomerCharge(item);
                         const itemCode = orderConfirmationCode(item.confirmation_code);
                         const itemPayment = deriveDeliveryPaymentState(item);
-                        const paymentLabel = itemPayment === 'paid' ? 'Pago' : itemPayment === 'pending' ? 'Pix pendente' : item.payment_method === 'dinheiro' ? (item.change_for ? `Cobrar dinheiro · troco p/ ${isPrivacyMode ? 'R$ •••' : `R$ ${item.change_for.toFixed(2).replace('.', ',')}`}` : 'Cobrar dinheiro') : 'Cobrar cartão';
+                        const paymentLabel = itemPayment === 'paid' ? 'Pago' : itemPayment === 'pending' ? 'Pix pendente' : item.payment_method === 'dinheiro' ? (item.change_for ? `Cobrar dinheiro · troco p/ ${isPrivacyMode ? 'R$ •••' : `R$ ${item.change_for.toFixed(2).replace('.', ',')}`}` : 'Cobrar dinheiro') : item.payment_method === 'pix' ? 'Cobrar Pix' : 'Cobrar cartão';
                         return (
                           <div key={item.id} className="flex flex-wrap items-start gap-2 rounded-xl border border-zinc-800/80 bg-zinc-950/55 p-3">
                             <span className={clsx("flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[9px] font-black", item.completed ? "bg-emerald-500/10 text-emerald-400" : "bg-red-500/10 text-red-300")}>{item.completed ? '✓' : index + 1}</span>

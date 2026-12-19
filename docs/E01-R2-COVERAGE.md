@@ -21,7 +21,7 @@ Legenda: **IMPL** implementado+validado (tsc + teste) · **EXISTENTE** já corre
 | EN29 / V05 | Estatísticas na visão rápida | **ABERTO** | |
 | EN22 / EN23 / D11 | Ferramentas de rota / checagem de saída | **ABERTO** | |
 | EN01 | Duplicidade relacional de cliente | **ABERTO** | `activeCustomer` (`!merged_into`) protege listagens; sem reprodução ainda. |
-| EN06 / EN07 / EN10 | Falhas na primeira tentativa | **Hipótese investigada, não reproduzida (leitura de código)** | Saída da rota (`startRoute`): transação atômica, id de tentativa, verificação por leitura do servidor, tolerância a avanço só de revisão, conflito tipado. Sem causa raiz demonstrável sem reprodução em aparelho/Firebase real → **HOMOL**. EN10 (preparo) não auditado a fundo. |
+| EN06 / EN07 / EN10 | Falhas na primeira tentativa | **Hipótese investigada, não reproduzida (leitura de código)** | Saída da rota (`startRoute`): transação atômica, id de tentativa, verificação por leitura do servidor, tolerância a avanço só de revisão, conflito tipado. Em emulador Firebase local (conta de dono de teste), a saída da rota funcionou na primeira tentativa (started_at + departure_operation_id gravados; 401 do Site esperado sem backend e tratado com fallback). Sem causa raiz demonstrável → **HOMOL** em aparelho/Firebase real. EN10 (preparo) não auditado a fundo. |
 | EN15 / EN16 / EN25 / BM10 / BM12 | Demais itens R2 | **ABERTO** | |
 | V01–V10 | Vídeo de referência | **ABERTO** | Vídeo não enviado; verificação só por leitura de código. |
 | Padronização visual transversal | Loja, Mais, relatórios, vazios/erro/loading | **ABERTO** | Novos componentes usam o padrão escuro premium/Lucide/compacto. |
@@ -31,3 +31,6 @@ Assinatura do APK · homologação física · merge · publicação. Nada foi en
 
 ## Verificação
 `npx tsc --noEmit` limpo; `npx tsx scripts/tests/relationship-notes.test.ts` OK. `next build` compila; prerender falha apenas por ausência de chaves Firebase locais.
+
+## Verificação visual (emulador local, 390px)
+Início, detalhes (abas Pedido/Cliente/Mensagens), ficha do cliente, nova entrega, notificações e conferência de saída foram abertos e inspecionados. Defeitos achados e corrigidos: 'Av. Brasil' truncada; 'Principal · Principal'; '1 registros'; Pix a cobrar rotulado 'Cobrar cartão' (card de parada).
