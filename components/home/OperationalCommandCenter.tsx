@@ -370,9 +370,10 @@ export function OperationalCommandCenterView({routes,deliveries,projection,alert
                 <p data-dfl-action-description className="mt-0.5 break-words text-[10px] leading-relaxed text-zinc-400">
                   {item.description}
                 </p>
+                {item.key==='pix-review'&&item.count===1&&<span aria-hidden="true" className="mt-1.5 inline-block rounded-lg bg-amber-400 px-2.5 py-1 text-[10px] font-black text-zinc-950">Conferir pagamento</span>}
               </div>
 
-              {item.key==='pix-review'&&item.count===1?<span aria-hidden="true" className="shrink-0 rounded-lg bg-amber-400 px-2.5 py-1.5 text-[10px] font-black text-zinc-950">Conferir pagamento</span>:<span aria-hidden="true" className="shrink-0 rounded-lg bg-zinc-950/30 px-1.5 py-1 text-xs font-black tabular-nums">{item.badge ?? item.count}</span>}
+              <span aria-hidden="true" className="shrink-0 rounded-lg bg-zinc-950/30 px-1.5 py-1 text-xs font-black tabular-nums">{item.badge ?? item.count}</span>
               <ChevronRight size={14} className="shrink-0 opacity-60" />
             </button>
             {alertsOnly&&item.key==='notice-consent'&&onDeferOptional&&<button type="button" onClick={onDeferOptional} className="min-h-10 rounded-lg px-3 text-xs font-bold text-sky-300">Adiar lembrete por 1h</button>}
