@@ -52,6 +52,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { OrderDetailPane, OrderDetailTabBar, type OrderDetailTab } from '@/components/deliveries/OrderDetailTabs';
 import { CustomerRelationshipHistory } from '@/components/customers/CustomerRelationshipHistory';
 import { customerAddresses } from '@/lib/customer-contact-book';
+import { preparationItems, preparationProgress, togglePreparationKey } from '@/lib/preparation-checklist';
 import {
   fulfillmentLabel,
   fulfillmentOperationalLabel,
@@ -897,6 +898,17 @@ function DeliveryDetailsContent() {
           </div>
           <span className={'shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-black '+(delivery.preparation_ready_at||siteKitchenReady?'border-emerald-500/30 bg-emerald-500/10 text-emerald-300':delivery.preparation_started_at||siteKitchenPreparing?'border-amber-500/30 bg-amber-500/10 text-amber-200':'border-zinc-700 text-zinc-400')}>{delivery.preparation_ready_at||siteKitchenReady?'Pronto':delivery.preparation_started_at||siteKitchenPreparing?'Em preparo':'Aguardando'}</span>
         </div>
+        {(()=>{
+          const items=preparationItems(delivery);
+          if(!items.length)return null;
+          const progress=preparationProgress(items,delivery.preparation_checklist);
+          const locked=Boolean(delivery.preparation_ready_at||siteKitchenReady);
+          return <div className="mt-3" aria-label="Checklist de preparo">
+            <div className="mb-1.5 flex items-center justify-between text-[11px] font-black"><span className="text-zinc-300">Itens separados</span><span className="tabular-nums text-amber-200">{progress.done}/{progress.total}</span></div>
+            <div className="mb-2 h-1.5 overflow-hidden rounded-full bg-zinc-800" aria-hidden><span className="block h-full rounded-full bg-amber-400 transition-all" style={{width:Math.round(progress.done/progress.total*100)+'%'}}/></div>
+            <ul className="space-y-1">{items.map(item=>{const on=progress.checked.has(item.key);return <li key={item.key}><button type="button" role="checkbox" aria-checked={on} disabled={locked||isMarkingKitchen} onClick={()=>{void updateDelivery(delivery.id,{preparation_checklist:togglePreparationKey(delivery.preparation_checklist,item.key)}).catch(()=>toast.error('Não foi possível salvar a marcação. Tente novamente.'));}} className={'flex min-h-11 w-full items-center gap-2.5 rounded-xl border px-3 text-left text-xs font-semibold transition disabled:opacity-60 '+(on?'border-emerald-500/30 bg-emerald-500/[.07] text-zinc-400 line-through':'border-zinc-800 bg-zinc-950/40 text-zinc-100')}><span className={'grid h-5 w-5 shrink-0 place-items-center rounded-md border '+(on?'border-emerald-400 bg-emerald-500 text-zinc-950':'border-zinc-600')}>{on&&<CheckCircle2 size={13}/>}</span><span className="min-w-0 break-words">{item.label}</span></button></li>;})}</ul>
+          </div>;
+        })()}
         <p className="mt-2 text-[11px] text-zinc-500">Registre o preparo e a prontidão do pedido.</p>
         <div className="mt-3 grid grid-cols-2 gap-2">
           <button type="button" onClick={()=>void markKitchenStage('preparing')} disabled={isMarkingKitchen||Boolean(delivery.preparation_started_at)||siteKitchenPreparing} className="min-h-12 rounded-xl border border-amber-500/35 bg-amber-500/10 px-2 text-xs font-black text-amber-200 disabled:opacity-50">{delivery.preparation_started_at||siteKitchenPreparing?'Em preparo confirmado':'Iniciar preparo'}</button>
