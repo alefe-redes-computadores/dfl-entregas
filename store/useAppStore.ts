@@ -74,6 +74,7 @@ import {
 } from '@/lib/customer-identity';
 import { customerPhones, customerAddresses, customerContactPayload } from '@/lib/customer-contact-book';
 import { needsManualOrderNumber, withManualOrderNumber } from '@/lib/manual-order-number';
+import { deliverySplitStatus } from '@/lib/delivery-payment-split';
 import { ensureDeviceSlot, manualNumberLedger, manualNumberTag } from '@/lib/device-slot';
 import { appendRelationshipNote, relationshipNotes, RELATIONSHIP_NOTES_STORED_MAX, type RelationshipNoteInput } from '@/lib/customer-relationship-notes';
 import { stockProductCategory, suggestStockCategory } from '@/lib/stock-categories';
@@ -2827,6 +2828,12 @@ export const useAppStore = create<AppState>()(
           throw new Error(
             'Pedido cancelado: alterações operacionais bloqueadas. O histórico comercial deve ser preservado.',
           );
+        }
+        // Divisão de pagamento sempre fecha com o valor cobrado: uma divisão divergente some do caixa da rota e do acerto.
+        if(updatedData.customer_charge!==undefined||updatedData.value!==undefined||updatedData.payment_splits!==undefined){
+          const merged={...deliveryToUpdate,...updatedData};
+          const nextSplit=deliverySplitStatus(merged),previousSplit=deliverySplitStatus(deliveryToUpdate);
+          if(nextSplit&&!nextSplit.valid&&(!previousSplit||previousSplit.valid))throw Error('A divisão do pagamento não fecha com o valor cobrado. Ajuste as parcelas antes de salvar.');
         }
 
         const nextRouteId =

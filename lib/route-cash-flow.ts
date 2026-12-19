@@ -145,7 +145,9 @@ export function parseMoneyDraft(raw: string) {
 
   const lastComma = clean.lastIndexOf(',');
   const lastDot = clean.lastIndexOf('.');
-  const decimalIndex = Math.max(lastComma, lastDot);
+  // pt-BR: só pontos em grupos de 3 dígitos ("1.000", "12.500.000") são milhares, nunca decimais.
+  const thousandsOnly = lastComma < 0 && /^-?\d{1,3}(\.\d{3})+$/.test(clean);
+  const decimalIndex = thousandsOnly ? -1 : Math.max(lastComma, lastDot);
 
   let normalized = clean;
 

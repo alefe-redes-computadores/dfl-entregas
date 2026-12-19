@@ -40,4 +40,7 @@ const slot=r('lib/device-slot.ts');
 assert.match(slot,/Math\.max\(counter, highest \+ 1\)/,'contador ausente nunca reaproveita espaço registrado');
 assert.match(slot,/if \(cached && !taken\.has\(cached\)\) candidate = cached;/,'cache conferido no servidor (doc reiniciado/outro projeto)');
 assert.match(slot,/if \(!explicitId && storage\?\.getItem\(ID_KEY\) !== id\) throw/,'sem id persistido não aloca espaço a cada abertura');
+assert.match(store,/if\(nextSplit&&!nextSplit\.valid&&\(!previousSplit\|\|previousSplit\.valid\)\)throw/,'divisão de pagamento nunca diverge do valor cobrado');
+assert.match(r('app/relatorios/page.tsx'),/routes, stockSupplies, dayKey\]/,'relatórios viram o dia à meia-noite com a tela aberta');
+assert.match(r('lib/reports/buildReportModel.ts'),/const sales = current\.filter\(notCancelled\)/,'cancelado do Site fora de venda/entrega');
 console.log('PR33 audit contract OK');

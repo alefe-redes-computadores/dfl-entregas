@@ -138,5 +138,10 @@ Revisão de correção em todo o diff. 7 defeitos reais encontrados e corrigidos
 | A22 | "Detalhado" aparecia marcado após reabrir com cartões recolhidos; pedidos novos e outras rotas não seguiam | modo aplicado a pedidos novos e após reabrir; todas as rotas acompanham; toque individual respeitado |
 | A23 | Espaço de numeração: contador ausente voltava a 1 e o cache local era aceito sem conferir o servidor (doc reiniciado/outro projeto) → dois aparelhos no mesmo espaço | contador nunca abaixo do maior espaço; cache conferido online; espaço ocupado é trocado; teste no emulador Firestore |
 | A24 | Armazenamento sem gravação gerava id novo a cada chamada → espaço novo a cada abertura (documento crescendo) | id/provisório fixos na sessão; sem id persistido não aloca |
+| A25 | Relatórios somavam pedidos cancelados do Site em valor, cobrado, entregas, ticket e motoboy | cancelados só no recorte de situação; métricas de venda e logística iguais ao acerto |
+| A26 | Acerto esperava do motoboy o valor econômico (com subsídio de plataforma) em pedido em dinheiro | dinheiro físico = valor cobrado do cliente; legado sem cobrança preserva o valor antigo |
+| A27 | Divisão de pagamento que deixasse de fechar com o valor sumia do caixa da rota e do acerto | gravação recusada quando a divisão não fecha com o valor cobrado |
+| A28 | Aviso "Sem timestamp" mostrava 0 em Hoje/7/30 dias; "Hoje" não virava à meia-noite com a tela aberta | contagem da população limpa inteira; janela recalculada na virada do dia |
+| A29 | "1.000" digitado/restaurado virava R$ 1 no troco da rota | ponto em grupos de 3 dígitos é milhar (pt-BR) |
 
 Residual documentado (não corrigido, exige mudança de autoridade): registrar nota avança `updated_at` do cliente e pode fazer um formulário de edição aberto em outro aparelho pedir revisão ("alterado em outro aparelho") — comportamento conservador, sem perda de dados. O mesmo vale para marcações do checklist de preparo durante uma edição aberta em outro aparelho.

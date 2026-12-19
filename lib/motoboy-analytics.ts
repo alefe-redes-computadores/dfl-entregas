@@ -44,8 +44,10 @@ export function deliveryCashCollected(delivery:Delivery){
   // Para pagamento dividido, o valor economico nao equivale ao dinheiro fisico.
   if(delivery.payment_splits?.length) return routeCashFlow([delivery]).customerCharges;
   if(delivery.payment_method!=='dinheiro')return 0;
-  // Legado: preservar o calculo de cobranças antigas sem parcelas.
-  return Math.max(0,Number(delivery.value)||0);
+  // Dinheiro físico = valor cobrado do cliente (subsídio de plataforma nunca passa pela mão do motoboy).
+  // Legado sem customer_charge recai em value, preservando o cálculo antigo (mesma regra de deliveryCustomerCharge).
+  const charge=Number((delivery.customer_charge!==undefined?delivery.customer_charge:delivery.value)||0);
+  return Number.isFinite(charge)?Math.max(0,charge):0;
 }
 
 export function getMotoboyDayData(

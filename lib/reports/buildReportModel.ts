@@ -473,8 +473,9 @@ function buildStockReport(
 function buildQuality(
   deliveries: ReportDelivery[],
   suspiciousRoutes: number,
+  undatedCount?: number,
 ): DataQualityIssue[] {
-  const missingDate = deliveries.filter((delivery) => !delivery.reportDate).length;
+  const missingDate = undatedCount ?? deliveries.filter((delivery) => !delivery.reportDate).length;
   const missingOrigin = deliveries.filter(
     (delivery) => delivery.originLabel === 'Origem não registrada',
   ).length;
@@ -578,6 +579,7 @@ export function buildReportModel(input: {
     );
 
   const period = buildPeriod(input.periodKey, normalized);
+  const undatedCount = normalized.filter((delivery) => !delivery.reportDate).length;
 
   // Itens sem data não são incluídos em filtros temporais. Em "Todo período",
   // eles continuam nas métricas não temporais para que não desapareçam.
@@ -600,54 +602,59 @@ export function buildReportModel(input: {
         )
       : [];
 
+  // Pedido cancelado no Site não é venda nem entrega: fica só no recorte de situação (statuses),
+  // igual ao acerto do motoboy (activeRouteDeliveries/isCancelledSiteDelivery).
+  const notCancelled = (delivery: ReportDelivery) => reportOrderStatus(delivery) !== 'Cancelado';
+  const sales = current.filter(notCancelled);
+  const previousSales = previous.filter(notCancelled);
   // totalRevenue preserva o nome do contrato de ReportModel por
   // compatibilidade, mas representa VALOR ECONÔMICO DOS PEDIDOS.
-  const currentRevenue = current.reduce(
+  const currentRevenue = sales.reduce(
     (sum, delivery) => sum + deliveryEconomicValue(delivery),
     0,
   );
-  const previousRevenue = previous.reduce(
+  const previousRevenue = previousSales.reduce(
     (sum, delivery) => sum + deliveryEconomicValue(delivery),
     0,
   );
-  const currentCustomerCharge = current.reduce(
+  const currentCustomerCharge = sales.reduce(
     (sum, delivery) => sum + deliveryCustomerCharge(delivery),
     0,
   );
-  const currentIfoodSubsidy = current.reduce(
+  const currentIfoodSubsidy = sales.reduce(
     (sum, delivery) => sum + deliveryIfoodSubsidy(delivery),
     0,
   );
 
   const daily = buildDaily(
-    current.filter((delivery) => Boolean(delivery.reportDate)),
+    sales.filter((delivery) => Boolean(delivery.reportDate)),
     period,
   );
 
-  const payments = aggregate(current, (delivery) => delivery.paymentLabel).sort(
+  const payments = aggregate(sales, (delivery) => delivery.paymentLabel).sort(
     (a, b) => b.count - a.count,
   );
-  const origins = aggregate(current, (delivery) => delivery.originLabel).sort(
+  const origins = aggregate(sales, (delivery) => delivery.originLabel).sort(
     (a, b) => b.count - a.count,
   );
   const statuses = aggregate(current, (delivery) => reportOrderStatus(delivery)).sort((a,b) => b.count - a.count);
-  const logisticsProviders = aggregate(current, normalizeLogisticsProvider).sort(
+  const logisticsProviders = aggregate(sales, normalizeLogisticsProvider).sort(
     (a, b) => b.count - a.count,
   );
   const hours = aggregate(
-    current,
+    sales,
     (delivery) =>
       delivery.reportHour == null ? null : String(delivery.reportHour),
     (key) => `${String(Number(key)).padStart(2, '0')}h`,
   ).sort((a, b) => Number(a.key) - Number(b.key));
 
-  const weekdays = buildWeekdays(current, period);
+  const weekdays = buildWeekdays(sales, period);
 
   // Compatibilidade nominal: este conjunto alimenta os recortes comerciais
   // de clientes. A logística DFL possui um recorte próprio logo abaixo.
-  const logisticsCurrent = current;
-  const dflLogisticsCurrent = current.filter((delivery) => isDeliveryFulfillment(delivery) && (!delivery.route || !isInternalOperationalRoute(delivery.route, input.motoboys || [])));
-  const dflLogisticsPrevious = previous.filter((delivery) => isDeliveryFulfillment(delivery) && (!delivery.route || !isInternalOperationalRoute(delivery.route, input.motoboys || [])));
+  const logisticsCurrent = sales;
+  const dflLogisticsCurrent = sales.filter((delivery) => isDeliveryFulfillment(delivery) && (!delivery.route || !isInternalOperationalRoute(delivery.route, input.motoboys || [])));
+  const dflLogisticsPrevious = previousSales.filter((delivery) => isDeliveryFulfillment(delivery) && (!delivery.route || !isInternalOperationalRoute(delivery.route, input.motoboys || [])));
 
   // O conjunto `normalized` já remove perfis internos antes de qualquer
   // agregação. Estes aliases deixam explícito que os recortes abaixo usam
@@ -701,8 +708,8 @@ export function buildReportModel(input: {
       totalCustomerCharge: Number(currentCustomerCharge.toFixed(2)),
       totalIfoodSubsidy: Number(currentIfoodSubsidy.toFixed(2)),
       averageTicket:
-        current.length > 0
-          ? Number((currentRevenue / current.length).toFixed(2))
+        sales.length > 0
+          ? Number((currentRevenue / sales.length).toFixed(2))
           : 0,
       deliveryVariation:
         period.key === 'all'
@@ -713,7 +720,8 @@ export function buildReportModel(input: {
           ? null
           : variation(currentRevenue, previousRevenue),
       validDateCount: current.filter((delivery) => delivery.reportDate).length,
-      ignoredDateCount: current.filter((delivery) => !delivery.reportDate).length,
+      // Janela de período já descarta pedidos sem data: a contagem vem da população limpa inteira.
+      ignoredDateCount: undatedCount,
       newCustomerCount,
     },
     dailyVolume: daily,
@@ -728,6 +736,6 @@ export function buildReportModel(input: {
     motoboys,
     routeTimings: routeTiming.trusted,
     stock,
-    quality: buildQuality(customerOperationalCurrent, routeTiming.suspicious),
+    quality: buildQuality(customerOperationalCurrent, routeTiming.suspicious, undatedCount),
   };
 }

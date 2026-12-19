@@ -34,7 +34,7 @@ import { ReportDrilldownSheet } from '@/components/reports/ReportDrilldownSheet'
 import { ReportIntelligencePanel } from '@/components/reports/ReportIntelligencePanel';
 import { buildReportModel } from '@/lib/reports/buildReportModel';
 import { buildOperationalIntelligence } from '@/lib/delivery-intelligence';
-import { saoPauloDateKey } from '@/lib/reports/time';
+import { saoPauloDateKey, todayKey } from '@/lib/reports/time';
 import type {
   DrilldownSelection,
   ReportPeriodKey,
@@ -78,6 +78,15 @@ export default function RelatoriosPage() {
   const [activeTab, setActiveTab] = useState<TabType>('geral');
   const [drilldown, setDrilldown] = useState<DrilldownSelection | null>(null);
 
+  // A janela "Hoje/7 dias…" vira à meia-noite de São Paulo mesmo com a tela aberta.
+  const [dayKey, setDayKey] = useState(() => todayKey());
+  useEffect(() => {
+    const refresh = () => { const next = todayKey(); setDayKey(current => current === next ? current : next); };
+    const timer = window.setInterval(refresh, 60_000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
+  }, []);
+
   const model = useMemo(
     () =>
       buildReportModel({
@@ -89,7 +98,9 @@ export default function RelatoriosPage() {
         stockSupplies,
         periodKey,
       }),
-    [customers, deliveries, motoboys, ownerUid, periodKey, routes, stockSupplies],
+    // dayKey: recalcula a janela quando o dia operacional muda.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [customers, deliveries, motoboys, ownerUid, periodKey, routes, stockSupplies, dayKey],
   );
 
   const intelligence = useMemo(() => {
