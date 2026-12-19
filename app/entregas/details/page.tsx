@@ -47,6 +47,7 @@ import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { SiteOrderSnapshot } from '@/components/home/SiteOrderSnapshot';
 import { useAppStore } from '@/store/useAppStore';
+import { OrderDetailPane, OrderDetailTabBar, type OrderDetailTab } from '@/components/deliveries/OrderDetailTabs';
 import { CustomerRelationshipHistory } from '@/components/customers/CustomerRelationshipHistory';
 import { customerAddresses } from '@/lib/customer-contact-book';
 import {
@@ -124,6 +125,7 @@ function DeliveryDetailsContent() {
   const ifoodPendingConfirmations = useAppStore(
     (state) => state.ifoodPendingConfirmations,
   );
+  const [orderTabRaw,setOrderTab]=useState<OrderDetailTab>('pedido');
   const [pixConfirmOpen,setPixConfirmOpen]=useState(false);
   const [pixConfirmBusy,setPixConfirmBusy]=useState(false);
   const [pixSiteSyncBusy,setPixSiteSyncBusy]=useState(false);
@@ -169,6 +171,10 @@ function DeliveryDetailsContent() {
   const phone = orderRecipient(delivery);
   const mode = getFulfillmentMode(delivery);
   const paymentConfirmed = deriveDeliveryPaymentState(delivery) === 'paid';
+  const orderTabs: OrderDetailTab[] = ['pedido', ...(customer && isTrackingOwner && !isOperationalCustomer(customer) ? ['cliente' as const] : []), ...(isTrackingOwner ? ['mensagens' as const] : [])];
+  const orderTab: OrderDetailTab = orderTabs.includes(orderTabRaw) ? orderTabRaw : 'pedido';
+  // Pendência crítica nunca fica escondida: aba Pedido sinaliza Pix aguardando conferência.
+  const orderTabAttention: OrderDetailTab[] = !cancelled && mode !== 'external_delivery' && delivery.payment_method === 'pix' && !paymentConfirmed ? ['pedido'] : [];
   const isCardPickup = mode === 'pickup' && ['cartao', 'cartao_credito', 'cartao_debito'].includes(delivery.payment_method||'');
   const logistics = isDeliveryFulfillment(delivery);
   const modeLabel = fulfillmentLabel(delivery);
@@ -693,6 +699,8 @@ function DeliveryDetailsContent() {
         </div>
       </section>
 
+      <OrderDetailTabBar value={orderTab} onChange={setOrderTab} available={orderTabs} attention={orderTabAttention}/>
+      <OrderDetailPane tab="pedido" active={orderTab}>
       {isTrackingOwner && !privateView && mode==='delivery' && route && !cancelled && !delivery.completed && (() => {
         const message = previewOpen ? deliveryMessageText(delivery,customer?.name,undefined,[delivery],
           typeof delivery.order_index==='number'?delivery.order_index+1:undefined,
@@ -718,7 +726,11 @@ function DeliveryDetailsContent() {
           </>}
         </section>;
       })()}
+      </OrderDetailPane>
+      <OrderDetailPane tab="mensagens" active={orderTab}>
       {isTrackingOwner&&<OrderCommunicationPanel key={delivery.id} delivery={delivery}/>}
+      </OrderDetailPane>
+      <OrderDetailPane tab="pedido" active={orderTab}>
       {mode!=='external_delivery'&&!cancelled&&delivery.payment_method==='pix'&&(!paymentConfirmed||Boolean(delivery.site_pix_key_copied_at)||(isTrackingOwner&&delivery.source_system==='dfl_site'&&Boolean(delivery.site_payment_confirmed_at)))&&<section aria-label="Conferência Pix" className="rounded-2xl border border-amber-500/25 bg-zinc-900/45 p-3">
         <p className={'flex items-center gap-2 text-sm font-black '+(paymentConfirmed?'text-emerald-300':'text-amber-200')}><QrCode size={17}/>{paymentConfirmed?'Pix confirmado · não cobrar':'Pix aguardando conferência'}</p>
         {delivery.site_pix_key_copied_at&&<p className="mt-1 text-xs text-zinc-300">Chave Pix copiada · {dateTime(delivery.site_pix_key_copied_at)}. Não comprova pagamento.</p>}
@@ -726,7 +738,11 @@ function DeliveryDetailsContent() {
         {canConfirmPix&&(!pixConfirmOpen?<button type="button" onClick={()=>setPixConfirmOpen(true)} className="mt-3 min-h-11 w-full rounded-xl border border-emerald-500/30 px-3 text-xs font-black text-emerald-300">Conferir Pix</button>:<div className="mt-3 space-y-3"><p className="text-xs text-zinc-300">Confirme somente após verificar o crédito de {money(customerCharge)} na conta.</p>{canRequestPixNotice&&<p className="text-xs text-zinc-400">O aviso segue a autorização já registrada no pedido.</p>}<div className="grid grid-cols-2 gap-2"><button type="button" disabled={pixConfirmBusy} onClick={()=>setPixConfirmOpen(false)} className="min-h-11 rounded-xl border border-zinc-700 text-xs">Cancelar</button><button type="button" disabled={pixConfirmBusy} onClick={()=>void confirmPixReceipt()} className="min-h-11 rounded-xl bg-emerald-500 px-2 text-xs font-black text-zinc-950">{pixConfirmBusy?'Registrando…':'Confirmar recebimento'}</button></div></div>)}
       </section>}
 
+      </OrderDetailPane>
+      <OrderDetailPane tab="cliente" active={orderTab}>
       {customer && isTrackingOwner && !isOperationalCustomer(customer) && <section className="space-y-2"><CustomerRelationshipHistory customer={customer} addressId={delivery.selected_place?.addressId??customerAddresses(customer).find(item=>item.address===delivery.address_string)?.id} delivery={{id:delivery.id,label:`#${delivery.order_id||delivery.id.slice(-6)}`}}/><CustomerRelationshipPanel deliveries={allDeliveries.filter(d=>d.customer_id===customer.id)} internal={customer.exclude_from_analytics===true}/><CustomerReviewPanel key={delivery.id} customer={customer} deliveries={[delivery]} initialDeliveryId={delivery.id}/></section>}
+      </OrderDetailPane>
+      <OrderDetailPane tab="pedido" active={orderTab}>
       <SiteOrderSnapshot delivery={delivery} privacy showNote={false} />
       {orderNotes && <section aria-label="Observações do pedido" className="rounded-2xl border border-amber-500/35 bg-amber-500/[.07] p-3.5"><h2 className="flex items-center gap-2 text-xs font-black text-amber-200"><AlertTriangle size={17}/> Observações do pedido</h2><p className="mt-2 whitespace-pre-wrap break-words text-sm font-semibold text-zinc-100">{orderNotes}</p></section>}
 
@@ -756,12 +772,16 @@ function DeliveryDetailsContent() {
         </div>
       )}
 
+      </OrderDetailPane>
+      <OrderDetailPane tab="mensagens" active={orderTab}>
       {chronologicalHistory.length>0&&<section className="rounded-[24px] border border-zinc-800 bg-zinc-900/40 p-4" aria-label="Linha do tempo do pedido">
         <div className="flex items-center justify-between gap-3"><h2 className="text-sm font-black text-zinc-100">Histórico do pedido</h2><span className="text-[10px] text-zinc-400">{chronologicalHistory.length} registros</span></div>
         <ol className="mt-4 space-y-3">{chronologicalHistory.map(({key,label,at,Icon,tone})=><li key={key} className="flex items-center gap-3"><span className={'grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-zinc-700 bg-zinc-950/60 '+tone}><Icon size={17}/></span><span className="min-w-0 flex-1"><b className="block text-xs text-zinc-100">{label}</b><small className="block text-[11px] text-zinc-400">{dateTime(at)}</small></span></li>)}</ol>
         {!delivery.completed&&!cancelled&&<p className="mt-3 border-t border-zinc-800 pt-3 text-[11px] text-zinc-400">Conclusão ainda pendente.</p>}
       </section>}
+      </OrderDetailPane>
 
+      <OrderDetailPane tab="pedido" active={orderTab}>
       <section className="overflow-hidden rounded-[24px] border border-zinc-800 bg-zinc-900/40">
         <InfoRow icon={UserRound} label="Cliente" value={name} avatar={customer ? <ProfileAvatar value={customer.avatar} /> : undefined} onClick={customer ? () => router.push(withCurrentOperationalReturnTo(`/clientes/details?id=${encodeURIComponent(customer.id)}`,true)) : undefined} />
         <InfoRow icon={Phone} label="Contato do pedido" value={maskContact(delivery.phone)} />
@@ -1025,6 +1045,7 @@ function DeliveryDetailsContent() {
           <InfoRow icon={AlertTriangle} label="Código deste pedido" value="Não informado — solicite ao cliente" />
         ) : null}
       </section>
+      </OrderDetailPane>
 
       {isIfoodModalOpen && (
         <div className="fixed inset-0 z-[75] flex items-center justify-center bg-black/85 p-4 backdrop-blur-md animate-in fade-in">
