@@ -322,7 +322,7 @@ try{
   assert(await reviewDialog.getByRole('button',{name:'Salvar registro',exact:true}).isEnabled());
   await reviewDialog.getByRole('button',{name:'Fechar registro'}).click();
   await reviewDialog.waitFor({state:'hidden'});
-  await page.locator('#order-tab-pedido').click();
+  await page.locator('#order-tab-mensagens').click();
   await page.getByText('Início do preparo',{exact:true}).waitFor();
   await page.getByText('Pronto para retirada',{exact:true}).waitFor();
   await page.screenshot({path:path.join(artifacts,'pickup-timeline-'+width+'.png'),fullPage:true});

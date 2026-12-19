@@ -74,6 +74,7 @@ import {
 } from '@/lib/customer-identity';
 import { customerPhones, customerAddresses, customerContactPayload } from '@/lib/customer-contact-book';
 import { withManualOrderNumber } from '@/lib/manual-order-number';
+import { ensureDeviceSlot, manualNumberTag } from '@/lib/device-slot';
 import { appendRelationshipNote, relationshipNotes, type RelationshipNoteInput } from '@/lib/customer-relationship-notes';
 import { stockProductCategory, suggestStockCategory } from '@/lib/stock-categories';
 import { deliveryStopKey, expandStopOrder, groupDeliveriesByStop, keepPinnedStopPositions, moveStopToIndex, stopDeliveryIds } from '@/lib/route-stops';
@@ -782,6 +783,8 @@ export const useAppStore = create<AppState>()(
         // Chamadas explícitas posteriores são permitidas, mas nunca concorrentes.
         if (initDataInFlight || get().isSyncing) return;
         initDataInFlight = true;
+        // Espaço de numeração deste aparelho: alocação única e transacional; falha/offline nunca bloqueia.
+        void ensureDeviceSlot(db).catch(() => undefined);
 
         const syncStartedAt = new Date().toISOString();
         // A consulta assíncrona não pode reaplicar dados de uma conta anterior.
@@ -2293,7 +2296,7 @@ export const useAppStore = create<AppState>()(
         }
         if (canonicalId) delivery = { ...delivery, id: canonicalId };
         // Autoridade única do número de pedido manual: o Entregas gera na criação; mensageria só propaga.
-        delivery = withManualOrderNumber(delivery, get().deliveries, new Date());
+        delivery = withManualOrderNumber(delivery, get().deliveries, new Date(), [], manualNumberTag());
         const mutationKey = `delivery:add:${delivery.id}`;
         if (deliveryMutationLocks.has(mutationKey)) throw new Error('Este pedido ja esta sendo registrado. Aguarde a confirmacao.');
         if(!get().user?.uid)throw Error('Entre na conta antes de registrar o pedido.');
@@ -2456,7 +2459,7 @@ export const useAppStore = create<AppState>()(
         });
         const reservedManualNumbers: string[] = [];
         const prepared = items.map((rawDelivery) => {
-          const delivery = withManualOrderNumber(rawDelivery, get().deliveries, new Date(now), reservedManualNumbers);
+          const delivery = withManualOrderNumber(rawDelivery, get().deliveries, new Date(now), reservedManualNumbers, manualNumberTag());
           if (delivery.order_id && delivery.order_id !== rawDelivery.order_id) reservedManualNumbers.push(delivery.order_id);
           const tail = routeTail.get(delivery.route_id) ?? -1;
           const head = routeHead.get(delivery.route_id) ?? 0;
