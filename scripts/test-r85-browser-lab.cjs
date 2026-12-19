@@ -1880,6 +1880,7 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     await healthPage.getByText('Recuperação registrada',{exact:false}).waitFor();
     await healthPage.screenshot({path:path.join(artifacts,'lh-health-shared-'+width+'.png'),fullPage:true});
     await healthPage.goto(base+'/entregas/details?id=dfl-123456789012-lh',{waitUntil:'domcontentloaded',timeout:120000});
+    await healthPage.locator('#order-tab-mensagens').click();
     await healthPage.getByRole('button',{name:/Histórico de comunicação/}).click();
     await healthPage.getByRole('button',{name:'Consultar histórico',exact:true}).click();
     await healthPage.getByText('4 de 4 registros da amostra',{exact:true}).waitFor();
@@ -1947,6 +1948,7 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
       assert.equal(await individualMessage.getAttribute('aria-expanded'),'true');
       await individualMessage.evaluate(el=>el.scrollIntoView({block:'start'}));
       await capture('op12-message',individualMessage);
+      await screen.locator('#order-tab-mensagens').click();
       const contact=screen.getByRole('region',{name:'Comunicação do pedido'});
       await contact.scrollIntoViewIfNeeded();
       await capture('op12-contact',contact);

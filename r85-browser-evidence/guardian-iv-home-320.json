@@ -1,0 +1,12 @@
+{
+  "width": 320,
+  "fixtureReadyMs": 8254.540454,
+  "browserMetrics": {
+    "domContentLoadedMs": 7401.700000000186,
+    "responseEndMs": 7395.5999999996275,
+    "resources": 7,
+    "transferBytes": 7144925,
+    "decodedBytes": 30398129
+  },
+  "scope": "R85 Next dev synthetic fixture; includes dev compilation; auth/sync/native lifecycle stubbed; one observation per width, not production startup"
+}
