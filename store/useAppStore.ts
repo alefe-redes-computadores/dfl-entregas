@@ -12,7 +12,7 @@ import { exactWriteStorage } from '@/lib/store/exactWriteStorage';
 import { archiveNativeLegacyOperationalCache } from '@/lib/operation/financial-cache-archive';
 import {compatibleFinancialClaims,financialEpochBuild,FINANCIAL_CACHE_KEY,newFinancialEncoding} from '@/lib/operation/financial-epoch';
 import {assertNewFinancialEncodingAuthorized} from '@/lib/operation/financial-epoch-client';
-import { collection, doc, setDoc, getDoc, getDocFromServer, getDocs, getDocsFromServer, updateDoc, deleteDoc, writeBatch, deleteField, runTransaction, query, where, limit as firestoreLimit } from 'firebase/firestore';
+import { collection, doc, setDoc, getDoc, getDocFromServer, getDocs, getDocsFromServer, updateDoc, deleteDoc, writeBatch, deleteField, arrayUnion, runTransaction, query, where, limit as firestoreLimit } from 'firebase/firestore';
 import { assertEntityRevision, guardedEntityUpdate, nextEntityRevision } from '@/lib/store/guardedEntityUpdate';
 import {samePurchaseCreationIntent,PurchaseAttemptConflict} from '@/lib/operation/purchase-draft-authority';
 import {assertReceiptDocumentConsistent} from '@/lib/operation/purchase-receipt';
@@ -73,6 +73,9 @@ import {
   normalizeCustomerPhone,
 } from '@/lib/customer-identity';
 import { customerPhones, customerAddresses, customerContactPayload } from '@/lib/customer-contact-book';
+import { withManualOrderNumber } from '@/lib/manual-order-number';
+import { ensureDeviceSlot, manualNumberTag } from '@/lib/device-slot';
+import { appendRelationshipNote, relationshipNotes, type RelationshipNoteInput } from '@/lib/customer-relationship-notes';
 import { stockProductCategory, suggestStockCategory } from '@/lib/stock-categories';
 import { deliveryStopKey, expandStopOrder, groupDeliveriesByStop, keepPinnedStopPositions, moveStopToIndex, stopDeliveryIds } from '@/lib/route-stops';
 import { rollbackRouteOrderFields, withRouteOrderWriteLock } from '@/lib/route-order-write-guard';
@@ -466,6 +469,8 @@ interface AppState {
   toggleDeliveryExpansion: (id: string, isExpanded: boolean) => void;
   addCustomer: (customer: Customer) => Promise<void>;
   updateCustomer: (id: string, updatedData: Partial<Customer>, expectedUpdatedAt?: string|null) => Promise<void>;
+  /** Histórico de relacionamento por escopo (cliente/endereço/pedido); transacional e idempotente por id. */
+  addCustomerRelationshipNote: (customerId: string, input: RelationshipNoteInput, noteId?: string) => Promise<void>;
   mergeCustomers: (sourceId: string, targetId: string) => Promise<{ deliveriesMoved: number }>;
   addMotoboy: (motoboy: Motoboy) => Promise<void>;
   updateMotoboy: (id: string, updatedData: Partial<Motoboy>, expectedUpdatedAt?: string|null) => Promise<void>;
@@ -778,6 +783,8 @@ export const useAppStore = create<AppState>()(
         // Chamadas explícitas posteriores são permitidas, mas nunca concorrentes.
         if (initDataInFlight || get().isSyncing) return;
         initDataInFlight = true;
+        // Espaço de numeração deste aparelho: alocação única e transacional; falha/offline nunca bloqueia.
+        void ensureDeviceSlot(db).catch(() => undefined);
 
         const syncStartedAt = new Date().toISOString();
         // A consulta assíncrona não pode reaplicar dados de uma conta anterior.
@@ -2288,6 +2295,8 @@ export const useAppStore = create<AppState>()(
           throw new Error('Keeta precisa de numero comercial valido e data de criacao.');
         }
         if (canonicalId) delivery = { ...delivery, id: canonicalId };
+        // Autoridade única do número de pedido manual: o Entregas gera na criação; mensageria só propaga.
+        delivery = withManualOrderNumber(delivery, get().deliveries, new Date(), [], manualNumberTag());
         const mutationKey = `delivery:add:${delivery.id}`;
         if (deliveryMutationLocks.has(mutationKey)) throw new Error('Este pedido ja esta sendo registrado. Aguarde a confirmacao.');
         if(!get().user?.uid)throw Error('Entre na conta antes de registrar o pedido.');
@@ -2448,7 +2457,10 @@ export const useAppStore = create<AppState>()(
           routeTail.set(item.route_id, Math.max(routeTail.get(item.route_id) ?? -1, index));
           routeHead.set(item.route_id, Math.min(routeHead.get(item.route_id) ?? 0, index));
         });
-        const prepared = items.map((delivery) => {
+        const reservedManualNumbers: string[] = [];
+        const prepared = items.map((rawDelivery) => {
+          const delivery = withManualOrderNumber(rawDelivery, get().deliveries, new Date(now), reservedManualNumbers, manualNumberTag());
+          if (delivery.order_id && delivery.order_id !== rawDelivery.order_id) reservedManualNumbers.push(delivery.order_id);
           const tail = routeTail.get(delivery.route_id) ?? -1;
           const head = routeHead.get(delivery.route_id) ?? 0;
           const nextIndex = nextRouteInsertionIndex(delivery.is_urgent?head:tail,Boolean(delivery.is_urgent));
@@ -4552,6 +4564,27 @@ export const useAppStore = create<AppState>()(
         }
       },
 
+      addCustomerRelationshipNote: async (customerId, input, noteId) => {
+        const previous = get().customers.find(item => item.id === customerId);
+        if (!previous || !activeCustomer(previous)) throw new Error('Cliente não encontrado.');
+        const id = noteId || `rn-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+        const notes = relationshipNotes(previous);
+        const next = appendRelationshipNote(notes, { ...input, actorUid: get().user?.uid }, id, new Date().toISOString());
+        if (next.length === notes.length) return; // idempotente: mesmo id ou mesmo texto no mesmo escopo
+        const added = next[next.length - 1];
+        const optimistic: Customer = { ...previous, relationship_notes: next, updated_at: nextEntityRevision(previous.updated_at ?? null) };
+        // Registro local imediato; a escrita usa a fila durável e arrayUnion (sem sobrescrever outras anotações).
+        set(state => ({ customers: state.customers.map(item => item.id === customerId ? optimistic : item) }));
+        try {
+          await queueEntityWrite('customers', customerId, () =>
+            updateDoc(doc(db, 'customers', customerId), { relationship_notes: arrayUnion(added), updated_at: optimistic.updated_at }));
+        } catch (error) {
+          set(state => ({ customers: rollbackUpdatedEntity(state.customers, previous, optimistic) }));
+          console.error(error);
+          throw error;
+        }
+      },
+
       mergeCustomers: async (sourceId, targetId) => {
         // Nenhuma alteração otimista: o servidor verifica revisões, vínculos e evidência.
         const result=await customerIdentityRequest({action:'merge',sourceId,targetId,automatic:false});
@@ -4731,10 +4764,8 @@ export const useAppStore = create<AppState>()(
               details.confirmationCode.trim();
           }
 
-          if (details?.observation?.trim() && details.observation.trim() !== customer.observation) {
-            updatedFields.observation =
-              details.observation.trim();
-          }
+          // EN02: a observação digitada num PEDIDO pertence ao pedido. Nunca é gravada no
+          // cadastro do cliente (seria herdada por outros endereços e pedidos).
 
           if (derivedNeighborhood && !customer.neighborhood) {
             updatedFields.neighborhood = derivedNeighborhood;
@@ -4812,9 +4843,7 @@ export const useAppStore = create<AppState>()(
             details?.confirmationCode?.trim() ||
             undefined,
 
-          observation:
-            details?.observation?.trim() ||
-            undefined,
+          // EN02: observação do pedido não vira observação permanente do cliente.
 
           phone:
             normalizedPhone.length >= 10 ? normalizedPhone : undefined,

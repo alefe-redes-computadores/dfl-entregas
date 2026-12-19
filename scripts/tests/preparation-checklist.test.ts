@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import { preparationItems, preparationProgress, togglePreparationKey } from '../../lib/preparation-checklist';
+const items = preparationItems({ manual_order_items: '5x Uai\nMolhos e acompanhamentos;5x Uai', drinks: '1x Refrigerante 2L' } as never);
+assert.deepEqual(items.map(i => i.label), ['5x Uai', 'Molhos e acompanhamentos', '5x Uai', '1x Refrigerante 2L']);
+assert.equal(new Set(items.map(i => i.key)).size, 4, 'chaves únicas mesmo com linhas repetidas');
+let checked: string[] = [];
+checked = togglePreparationKey(checked, items[0].key);
+assert.equal(preparationProgress(items, checked).done, 1);
+checked = togglePreparationKey(checked, items[0].key);
+assert.equal(preparationProgress(items, checked).done, 0);
+assert.equal(preparationProgress(items, ['item-removido']).done, 0, 'marca órfã ignorada');
+const site = preparationItems({ site_order_commercial: { items: [{ name: 'Uai', quantity: 2 }] }, drinks: '' } as never);
+assert.deepEqual(site.map(i => i.label), ['2x Uai']);
+assert.deepEqual(preparationItems({} as never), []);
+console.log('preparation-checklist: OK');

@@ -939,7 +939,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                         const charge = deliveryCustomerCharge(item);
                         const itemCode = orderConfirmationCode(item.confirmation_code);
                         const itemPayment = deriveDeliveryPaymentState(item);
-                        const paymentLabel = itemPayment === 'paid' ? 'Pago' : itemPayment === 'pending' ? 'Pix pendente' : item.payment_method === 'dinheiro' ? (item.change_for ? `Cobrar dinheiro · troco p/ ${isPrivacyMode ? 'R$ •••' : `R$ ${item.change_for.toFixed(2).replace('.', ',')}`}` : 'Cobrar dinheiro') : 'Cobrar cartão';
+                        const paymentLabel = itemPayment === 'paid' ? 'Pago' : itemPayment === 'pending' ? 'Pix pendente' : item.payment_method === 'dinheiro' ? (item.change_for ? `Cobrar dinheiro · troco p/ ${isPrivacyMode ? 'R$ •••' : `R$ ${item.change_for.toFixed(2).replace('.', ',')}`}` : 'Cobrar dinheiro') : item.payment_method === 'pix' ? 'Cobrar Pix' : 'Cobrar cartão';
                         return (
                           <div key={item.id} className="flex flex-wrap items-start gap-2 rounded-xl border border-zinc-800/80 bg-zinc-950/55 p-3">
                             <span className={clsx("flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[9px] font-black", item.completed ? "bg-emerald-500/10 text-emerald-400" : "bg-red-500/10 text-red-300")}>{item.completed ? '✓' : index + 1}</span>
@@ -1032,17 +1032,17 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                       ) : paymentState === 'paid' ? (
                         <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-300"><CheckCircle2 size={11}/> Pago</span>
                       ) : (
-                        <span className={clsx('inline-flex min-w-0 items-center gap-1 truncate rounded-md border px-2 py-0.5 text-[10px] font-bold', payment.className)}><PaymentIcon size={11} className="shrink-0"/>{paymentState === 'pending' ? 'Pix pendente' : payment.label === 'Dinheiro' ? 'Cobrar dinheiro' : 'Cobrar cartão'}</span>
+                        <span className={clsx('inline-flex min-w-0 items-center gap-1 truncate rounded-md border px-2 py-0.5 text-[10px] font-bold', payment.className)}><PaymentIcon size={11} className="shrink-0"/>{paymentState === 'pending' ? 'Pix pendente' : payment.label === 'Dinheiro' ? 'Cobrar dinheiro' : delivery.payment_method === 'pix' ? 'Cobrar Pix' : 'Cobrar cartão'}</span>
                       )}
                       {!isGroupedStop && cashChange > 0 && !isPrivacyMode && <span className="shrink-0 rounded-md border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-black text-amber-200">TROCO R$ {cashChange.toFixed(2).replace('.',',')} · recebe R$ {cashTendered.toFixed(2).replace('.',',')}</span>}
                       {!isGroupedStop && delivery.drinks && <span className="truncate text-[10px] text-sky-300"><CupSoda size={11} className="mr-1 inline"/>{delivery.drinks}</span>}
                       {isNeighbor && <span className="ml-auto shrink-0 text-[9px] font-bold text-sky-400">Próxima {neighborPosition || 1}/{neighborTotal || 2}</span>}
-                      <button type="button" data-no-card-swipe="true" onClick={event=>{event.stopPropagation();toggleDeliveryExpansion(delivery.id,true);}} aria-label="Expandir detalhes da parada" className="grid ml-auto h-9 w-9 shrink-0 place-items-center rounded-xl border border-zinc-800 bg-zinc-950 text-zinc-300"><Maximize2 size={15}/></button>
+                      <button type="button" data-no-card-swipe="true" onClick={event=>{event.stopPropagation();toggleDeliveryExpansion(delivery.id,true);}} aria-label="Expandir detalhes da parada" className="ml-auto flex h-9 shrink-0 items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-950 px-2.5 text-[10px] font-bold text-zinc-300"><Maximize2 size={14}/>Detalhes</button>
                     </div>
                     {!isGroupedStop&&delivery.payment_method==='pix'&&paymentState==='pending'&&<button type="button" data-no-card-swipe="true" onClick={event=>{event.stopPropagation();router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(delivery.id)}${operationalDateQuery}`,true));}} className="flex min-h-9 items-center justify-between gap-2 rounded-xl border border-amber-500/25 bg-amber-500/[.06] px-2 text-[10px] font-bold text-amber-200"><span>{delivery.site_pix_key_copied_at?'Chave Pix copiada · conferir':'Conferir Pix pendente'}</span><QrCode size={14}/></button>}
                     <div className="flex min-w-0 flex-wrap items-stretch gap-1.5" aria-label="Ações rápidas da parada">
-                      {canManageStop && <button type="button" data-no-card-swipe="true" aria-pressed={orderLocked} aria-busy={reorderBusy} aria-label={orderLocked ? 'Desfixar parada' : 'Fixar parada nesta posição'} title={orderLocked ? 'Desfixar parada' : 'Fixar parada'} disabled={reorderBusy} onClick={(event) => { void toggleStopLock(event); }} className={`grid h-10 min-w-[40px] flex-1 place-items-center rounded-xl border ${orderLocked ? 'border-amber-400/45 bg-amber-400/15 text-amber-200' : 'border-zinc-700 bg-zinc-950/80 text-zinc-300'} disabled:opacity-50`}>
-                        {orderLocked ? <PinOff size={16} aria-hidden="true"/> : <Pin size={16} aria-hidden="true"/>}
+                      {canManageStop && <button type="button" data-no-card-swipe="true" aria-pressed={orderLocked} aria-busy={reorderBusy} aria-label={orderLocked ? 'Desfixar parada' : 'Fixar parada nesta posição'} title={orderLocked ? 'Desfixar parada' : 'Fixar parada'} disabled={reorderBusy} onClick={(event) => { void toggleStopLock(event); }} className={`flex h-12 min-w-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl border ${orderLocked ? 'border-amber-400/45 bg-amber-400/15 text-amber-200' : 'border-zinc-700 bg-zinc-950/80 text-zinc-300'} disabled:opacity-50`}>
+                        {orderLocked ? <PinOff size={16} aria-hidden="true"/> : <Pin size={16} aria-hidden="true"/>}<span className="text-[9px] font-bold leading-none">{orderLocked ? 'Fixada' : 'Fixar'}</span>
                       </button>}
                       {canManageStop && Boolean(routeStartedAt(route)) ? (
                         <button
@@ -1070,10 +1070,10 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                           aria-busy={copyBusy}
                           aria-label={copyBusy ? 'Copiando mensagem' : isGroupedStop ? 'Copiar mensagem da parada' : 'Copiar mensagem do pedido'}
                           title={isGroupedStop ? "Copiar todos os pedidos da parada" : "Copiar mensagem do pedido"}
-                          className="grid h-10 min-w-[40px] flex-1 place-items-center rounded-xl border border-emerald-500/25 bg-emerald-500/[.065] text-emerald-300 disabled:opacity-40 active:bg-emerald-500/15"
+                          className="flex h-12 min-w-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl border border-emerald-500/25 bg-emerald-500/[.065] text-emerald-300 disabled:opacity-40 active:bg-emerald-500/15"
                         >
                           {copyBusy ? <LoaderCircle size={15} className="shrink-0 animate-spin" /> : <Copy size={15} className="shrink-0" />}
-                          <span className="sr-only">{copyBusy ? 'Copiando...' : 'Copiar'}</span>
+                          <span className="text-[9px] font-bold leading-none">{copyBusy ? 'Copiando...' : 'Copiar'}</span>
                         </button>
                       )}
                       {canManageStop && Boolean(routeStartedAt(route)) && (
@@ -1085,20 +1085,21 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                           aria-busy={copyBusy}
                           aria-label={copyBusy ? 'Copiando mensagem' : isGroupedStop ? 'Copiar mensagem da parada' : 'Copiar mensagem do pedido'}
                           title={isGroupedStop ? 'Copiar todos os pedidos desta parada' : 'Copiar mensagem deste pedido'}
-                          className="grid h-10 min-w-[40px] flex-1 place-items-center rounded-xl border border-emerald-500/25 bg-emerald-500/[.065] text-emerald-300 disabled:opacity-40 active:bg-emerald-500/15"
+                          className="flex h-12 min-w-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl border border-emerald-500/25 bg-emerald-500/[.065] text-emerald-300 disabled:opacity-40 active:bg-emerald-500/15"
                         >
-                          {copyBusy ? <LoaderCircle size={15} className="animate-spin" /> : <Copy size={15} />}
+                          {copyBusy ? <LoaderCircle size={15} className="animate-spin" /> : <Copy size={15} />}<span className="text-[9px] font-bold leading-none">{copyBusy ? 'Copiando' : 'Copiar'}</span>
                         </button>
                       )}
-                      {normalizedWhatsappPhone && <a href={`https://wa.me/${normalizedWhatsappPhone}?text=${encodeURIComponent('Olá! Sou o entregador da Da Família Lanches e já cheguei com seu pedido. Estou no portão.')}`} target="_blank" rel="noreferrer" aria-label="Chamar cliente no WhatsApp" onClick={event=>event.stopPropagation()} className="grid h-10 min-w-[40px] flex-1 place-items-center rounded-xl border border-emerald-500/20 bg-emerald-500/[.05] text-emerald-300"><MessageCircle size={15}/></a>}
+                      {!isGroupedStop&&navigationLinks?.maps&&<a href={navigationLinks.maps} target="_blank" rel="noopener noreferrer" data-no-card-swipe="true" aria-label="Abrir destino no mapa" onClick={event=>event.stopPropagation()} className="flex h-12 min-w-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl border border-sky-500/25 bg-sky-500/[.06] text-sky-300"><Navigation size={15}/><span className="text-[9px] font-bold leading-none">Mapa</span></a>}
+                      {normalizedWhatsappPhone && <a href={`https://wa.me/${normalizedWhatsappPhone}?text=${encodeURIComponent('Olá! Sou o entregador da Da Família Lanches e já cheguei com seu pedido. Estou no portão.')}`} target="_blank" rel="noreferrer" aria-label="Chamar cliente no WhatsApp" onClick={event=>event.stopPropagation()} className="flex h-12 min-w-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl border border-emerald-500/20 bg-emerald-500/[.05] text-emerald-300"><MessageCircle size={15}/><span className="text-[9px] font-bold leading-none">Contato</span></a>}
                       <Link
                          href={withCurrentOperationalReturnTo(`/entregas/editar?id=${encodeURIComponent(delivery.id)}${operationalDateQuery}`)}
                          data-no-card-swipe="true"
                          onClick={(event) => { event.stopPropagation();event.preventDefault();impact(ImpactStyle.Light);router.push(withCurrentOperationalReturnTo(`/entregas/editar?id=${encodeURIComponent(delivery.id)}${operationalDateQuery}`,true)); }}
                          aria-label="Editar pedido sem expandir o card"
                          title="Editar pedido"
-                         className="grid h-10 min-w-[40px] flex-1 place-items-center rounded-xl border border-zinc-700 bg-zinc-950/80 text-zinc-300 active:bg-zinc-800"
-                       ><Pencil size={16} /></Link>
+                         className="flex h-12 min-w-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl border border-zinc-700 bg-zinc-950/80 text-zinc-300 active:bg-zinc-800"
+                       ><Pencil size={15} /><span className="text-[9px] font-bold leading-none">Editar</span></Link>
                       {canReorder && <div role="group" aria-label="Subir ou descer parada" className="flex min-w-[80px] flex-[2_1_80px] items-center overflow-hidden rounded-xl border border-sky-500/25 bg-sky-500/[.05]">
                         <button type="button" aria-label="Mover uma posição para cima" disabled={reorderBusy || (position || 1) <= 1} onClick={event=>{event.stopPropagation();void moveStop(Math.max(0,(position||1)-2));}} className="grid h-10 min-w-[40px] flex-1 place-items-center text-sky-200 disabled:opacity-30"><ArrowUp size={14}/></button>
                         <button type="button" aria-label="Mover uma posição para baixo" disabled={reorderBusy || (position || 1) >= pendingCount} onClick={event=>{event.stopPropagation();void moveStop(position||1);}} className="grid h-10 min-w-[40px] flex-1 place-items-center text-sky-200 disabled:opacity-30"><ArrowDown size={14}/></button>

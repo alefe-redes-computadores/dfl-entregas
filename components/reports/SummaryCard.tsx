@@ -52,9 +52,9 @@ export function SummaryCard({
           <div
             className={`mt-2 max-w-full break-words [overflow-wrap:anywhere] font-black leading-tight tabular-nums tracking-tight text-zinc-100 ${
               String(value).length >= 11
-                ? 'text-[clamp(1.15rem,5vw,1.7rem)]'
+                ? 'text-[clamp(0.95rem,4.1vw,1.4rem)]'
                 : String(value).length >= 8
-                  ? 'text-[clamp(1.3rem,5.5vw,1.85rem)]'
+                  ? 'text-[clamp(1rem,4.5vw,1.5rem)]'
                   : 'text-[clamp(1.45rem,6.2vw,2rem)]'
             }`}
             title={String(value)}

@@ -8,7 +8,8 @@ import {
   memoryLocalCache,
   type Firestore,
 } from 'firebase/firestore';
-import { getAuth, GoogleAuthProvider } from 'firebase/auth';
+import { getAuth, GoogleAuthProvider, connectAuthEmulator } from 'firebase/auth';
+import { connectFirestoreEmulator } from 'firebase/firestore';
 import { isIsolatedStaffOrigin } from '@/lib/access/staffOrigin';
 import {financialEpochBuild,FINANCIAL_APP_NAME} from '@/lib/operation/financial-epoch';
 
@@ -57,6 +58,9 @@ const createFirestore = (): Firestore => {
 const db = createFirestore();
 const auth = getAuth(app);
 const googleProvider = new GoogleAuthProvider();
+if (process.env.NEXT_PUBLIC_DFL_EMULATOR === '1' && typeof window !== 'undefined') {
+  try { connectAuthEmulator(auth, 'http://127.0.0.1:9098', { disableWarnings: true }); connectFirestoreEmulator(db, '127.0.0.1', 8094); } catch { /* já conectado (HMR) */ }
+}
 
 export {
   app,

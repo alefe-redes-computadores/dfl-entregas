@@ -2,7 +2,7 @@
 import { useOperationalDraftGuard } from '@/components/navigation/OperationalDraftGuard';
 import { operationalBackTarget } from '@/lib/native/navigation';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ChevronLeft, User, Plus, X, Sparkles, GripVertical } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
@@ -51,6 +51,27 @@ export default function NovaRotaPage() {
   const [isSavingRoute, setIsSavingRoute] = useState(false);
   const routeSubmitLockRef = useRef(false);
   const guard=useOperationalDraftGuard(safeReturnTo||routesReturn,isSavingRoute,{label:'Nova rota não salva',dirty:Boolean(name.trim()||motoboySelection||changeMoney||assemblyChoice!==undefined)});
+
+  // EN21: rascunho da rota sobrevive a recarga/retorno acidental (somente sessão do aparelho; nunca dados de cliente).
+  const draftKey='dfl:route-draft:v1';
+  const draftRestored=useRef(false);
+  useEffect(()=>{
+    if(draftRestored.current)return;draftRestored.current=true;
+    try{
+      const raw=window.sessionStorage.getItem(draftKey);if(!raw)return;
+      const saved=JSON.parse(raw) as {name?:string;motoboy?:string;change?:string};
+      if(typeof saved.name==='string'&&saved.name){manualName.current=true;setName(saved.name.slice(0,80));}
+      if(typeof saved.motoboy==='string')setMotoboySelection(saved.motoboy);
+      if(typeof saved.change==='string')setChangeMoney(saved.change.slice(0,20));
+    }catch{/* rascunho inválido é ignorado */}
+  },[]);
+  useEffect(()=>{
+    if(!draftRestored.current)return;
+    try{
+      if(!name.trim()&&!motoboySelection&&!changeMoney)window.sessionStorage.removeItem(draftKey);
+      else window.sessionStorage.setItem(draftKey,JSON.stringify({name,motoboy:motoboySelection,change:changeMoney}));
+    }catch{/* storage indisponível */}
+  },[name,motoboySelection,changeMoney]);
 
   // Estados do Modal de Novo Motoboy
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -136,6 +157,7 @@ export default function NovaRotaPage() {
         updated_at: now,
       };
       await addRoute(novaRota,{suggestedSequence:!manualName.current&&Boolean(suggestedName)});
+      try{window.sessionStorage.removeItem(draftKey);}catch{/* noop */}
       toast.success('Rota criada e pronta para receber entregas.');
       const detailsDate = useAppStore.getState().routes.find(r=>r.id===novaRota.id)?.operational_date||todayDateKey;
       router.replace(

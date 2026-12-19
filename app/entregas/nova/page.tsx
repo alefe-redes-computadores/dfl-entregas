@@ -62,6 +62,7 @@ import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import type { Delivery, OrderOrigin, Customer, FulfillmentMode } from '@/types';
 import { defaultMarketplaceFulfillment } from '@/lib/operation/marketplace-modes';
 import { hasOwnerIdentity, ownerContextFlags, type OwnerOrderContext } from '@/lib/owner-order-context';
+import { addressNoteDefault } from '@/lib/customer-relationship-notes';
 
 type ExtraIfoodOrderDraft = { selectionReceipt?:SelectionReceipt; neighborhood?:string; id:string; selectedCustomerId?:string; orderId:string; ifoodId:string; confirmationCode:string; customerName:string; customerCharge:string; subsidy:string; paymentMethod:Delivery['payment_method']; isPaid:boolean; changeFor:string; address:string; phone:string; mapsLink:string; drinks:string; beverageLinks?:BeverageCatalogLink[]; observation:string; notifyWhatsapp:boolean; };
 
@@ -620,7 +621,10 @@ const [routeId, setRouteId] = useState(requestedRouteId);
     if(fulfillmentMode==="delivery"&&!activeExtra&&chosenAddress?.neighborhood)setSelectedAddressNeighborhood(chosenAddress.neighborhood);
     const phone=chosenPhone?.number||c.phone;
     if (phone) setActivePhone(formatPhoneInput(phone));
-    if (c.observation&&!activeObservation.trim()) setActiveObservation(c.observation);
+    // EN02: só a informação do DESTINO escolhido pré-preenche o pedido. A observação permanente
+    // do cliente e as de outros endereços/pedidos nunca são copiadas para o pedido.
+    const destinationNote=fulfillmentMode==='delivery'?addressNoteDefault(c,(chosenAddress??customerAddresses(c).find(item=>item.address===address))?.id):'';
+    if (destinationNote&&!activeObservation.trim()) setActiveObservation(destinationNote);
     // A escolha de outro destino nunca herda coordenadas do endereco padrao.
     const mapsLink=chosenAddress ? (chosenAddress.maps_link || '') : (c.maps_link || '');
     if(fulfillmentMode==='delivery')setActiveMapsLink(mapsLink || '');
@@ -632,7 +636,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
       name:c.name,neighborhood,phone:phone?formatPhoneInput(phone):activePhone,
       address:fulfillmentMode==='delivery'&&address?address:activeAddress,
       mapsLink:fulfillmentMode==='delivery'?mapsLink||'':activeMapsLink,
-      observation:c.observation&&!activeObservation.trim()?c.observation:activeObservation
+      observation:destinationNote&&!activeObservation.trim()?destinationNote:activeObservation
     }};
     if(activeExtra)updateActiveExtra({selectionReceipt:receipt,neighborhood});
     else {setSelectionReceipt(receipt);setSelectedAddressNeighborhood(neighborhood);}
