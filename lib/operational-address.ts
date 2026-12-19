@@ -43,12 +43,15 @@ const dedupe = (items: string[]) => {
   });
 };
 
+const STREET_TYPE_SAFE_COUNTRY =
+  /,\s*(?:Brasil|Brazil)\b|(?<!\b(?:av|avenida|rua|r|pça|praça|praca|rod|rodovia|tv|travessa|al|alameda|estrada|est|beco|vila)\.?)\s+(?:Brasil|Brazil)\b/gi;
+
 const stripKnownGeoNoise = (value: string) =>
   compactWhitespace(value)
     .replace(/,?\s*Patos de Minas\s*(?:[-/,]\s*MG)?\b/gi, ' ')
     .replace(/,?\s*Minas Gerais\b/gi, ' ')
-    .replace(/,?\s*Brasil\b/gi, ' ')
-    .replace(/,?\s*Brazil\b/gi, ' ')
+    // "Av. Brasil" é nome de logradouro: só remove o país quando não segue tipo de via.
+    .replace(STREET_TYPE_SAFE_COUNTRY, ' ')
     .replace(/,?\s*MG\b(?=\s*(?:$|-|,))/gi, ' ')
     .replace(/\s+/g, ' ')
     .replace(/\s*-\s*-\s*/g, ' - ')
