@@ -73,6 +73,7 @@ import {
   normalizeCustomerPhone,
 } from '@/lib/customer-identity';
 import { customerPhones, customerAddresses, customerContactPayload } from '@/lib/customer-contact-book';
+import { withManualOrderNumber } from '@/lib/manual-order-number';
 import { appendRelationshipNote, relationshipNotes, type RelationshipNoteInput } from '@/lib/customer-relationship-notes';
 import { stockProductCategory, suggestStockCategory } from '@/lib/stock-categories';
 import { deliveryStopKey, expandStopOrder, groupDeliveriesByStop, keepPinnedStopPositions, moveStopToIndex, stopDeliveryIds } from '@/lib/route-stops';
@@ -2291,6 +2292,8 @@ export const useAppStore = create<AppState>()(
           throw new Error('Keeta precisa de numero comercial valido e data de criacao.');
         }
         if (canonicalId) delivery = { ...delivery, id: canonicalId };
+        // Autoridade única do número de pedido manual: o Entregas gera na criação; mensageria só propaga.
+        delivery = withManualOrderNumber(delivery, get().deliveries, new Date());
         const mutationKey = `delivery:add:${delivery.id}`;
         if (deliveryMutationLocks.has(mutationKey)) throw new Error('Este pedido ja esta sendo registrado. Aguarde a confirmacao.');
         if(!get().user?.uid)throw Error('Entre na conta antes de registrar o pedido.');
@@ -2451,7 +2454,10 @@ export const useAppStore = create<AppState>()(
           routeTail.set(item.route_id, Math.max(routeTail.get(item.route_id) ?? -1, index));
           routeHead.set(item.route_id, Math.min(routeHead.get(item.route_id) ?? 0, index));
         });
-        const prepared = items.map((delivery) => {
+        const reservedManualNumbers: string[] = [];
+        const prepared = items.map((rawDelivery) => {
+          const delivery = withManualOrderNumber(rawDelivery, get().deliveries, new Date(now), reservedManualNumbers);
+          if (delivery.order_id && delivery.order_id !== rawDelivery.order_id) reservedManualNumbers.push(delivery.order_id);
           const tail = routeTail.get(delivery.route_id) ?? -1;
           const head = routeHead.get(delivery.route_id) ?? 0;
           const nextIndex = nextRouteInsertionIndex(delivery.is_urgent?head:tail,Boolean(delivery.is_urgent));
