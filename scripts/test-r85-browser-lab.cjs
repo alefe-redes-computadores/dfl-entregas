@@ -303,6 +303,7 @@ try{
   assert(Math.abs(departureScroll-observed.y)<4,'departure storage must match the independently observed click position');
   await page.getByRole('heading',{name:'Cliente Laboratório'}).waitFor();
   await page.getByRole('region',{name:'Observações do pedido'}).getByText('Observação sintética do pedido').waitFor();
+  await page.getByRole('tab',{name:/^Cliente/}).click();
   await page.getByRole('button',{name:'Experiência positiva',exact:true}).click();
   const reviewDialog=page.getByRole('dialog',{name:'Registrar experiência ou ocorrência'});
   await reviewDialog.waitFor();
@@ -321,6 +322,7 @@ try{
   assert(await reviewDialog.getByRole('button',{name:'Salvar registro',exact:true}).isEnabled());
   await reviewDialog.getByRole('button',{name:'Fechar registro'}).click();
   await reviewDialog.waitFor({state:'hidden'});
+  await page.getByRole('tab',{name:/^Pedido/}).click();
   await page.getByText('Início do preparo',{exact:true}).waitFor();
   await page.getByText('Pronto para retirada',{exact:true}).waitFor();
   await page.screenshot({path:path.join(artifacts,'pickup-timeline-'+width+'.png'),fullPage:true});

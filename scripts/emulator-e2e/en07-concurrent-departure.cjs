@@ -7,7 +7,7 @@ async function open(ctx,name){const p=await ctx.newPage();p.on('pageerror',e=>co
  const pa=await open(a.ctx,'A'),pb=await open(b.ctx,'B');
  for(const p of [pa,pb]){
   // abrir rota 3 se estiver recolhida e conferir saída da rota 3
-  
+
   await p.getByText('Conferir saída').last().click();await p.waitForTimeout(1500);
   for(const t of ['Pedidos e embalagens','Dinheiro e troco','Destinos e instruções']){await p.getByText(t,{exact:true}).first().click().catch(()=>{});await p.waitForTimeout(300);}
  }
