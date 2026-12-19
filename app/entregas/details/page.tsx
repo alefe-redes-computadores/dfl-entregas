@@ -39,6 +39,7 @@ import {
   UserRound,
   ShieldCheck,
   X,
+  MoreHorizontal,
 } from 'lucide-react';
 import { isSuperadminUid } from '@/lib/access/roles';
 import { deliveryMessageText } from '@/lib/whatsapp';
@@ -127,6 +128,7 @@ function DeliveryDetailsContent() {
   );
   const [orderTabRaw,setOrderTab]=useState<OrderDetailTab>('pedido');
   const [pixConfirmOpen,setPixConfirmOpen]=useState(false);
+  const [moreOpen,setMoreOpen]=useState(false);
   const [pixConfirmBusy,setPixConfirmBusy]=useState(false);
   const [pixSiteSyncBusy,setPixSiteSyncBusy]=useState(false);
   const pixConfirmLock=useRef(false);
@@ -594,14 +596,6 @@ function DeliveryDetailsContent() {
           <h1 className="truncate font-heading text-xl font-bold text-zinc-50">{name}</h1>
         </div>
 
-        <button
-          disabled={cancelled}
-          onClick={() => { if (!cancelled) router.push(withCurrentOperationalReturnTo(`/entregas/editar?id=${delivery.id}${dateSuffix}`,true)); }}
-          className="flex h-10 items-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900 px-3 text-xs font-bold text-zinc-300 disabled:opacity-50"
-        >
-          <Edit3 size={15} />
-          Editar
-        </button>
       </header>
 
       {cancelled && (
@@ -982,25 +976,30 @@ function DeliveryDetailsContent() {
         )}
       </section>
 
-      <div className={`grid gap-3 ${logistics ? 'grid-cols-2' : 'grid-cols-1'}`}>
-        {logistics && (
-          <button
-            onClick={() => window.open(mapsUrl, '_blank')}
-            className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-sky-500/25 bg-sky-500/10 text-xs font-bold text-sky-200 active:scale-[0.99]"
-          >
-            <Navigation size={18} />
-            Abrir Maps
+      <nav aria-label="Ações do pedido" className="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-800 bg-zinc-950/95 px-3 pb-[max(10px,env(safe-area-inset-bottom))] pt-2 backdrop-blur">
+        <div className="mx-auto grid max-w-md grid-cols-4 gap-2">
+          <button type="button" onClick={openWhatsApp} className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-bold text-zinc-200 active:bg-zinc-900">
+            <MessageCircle size={19} className="text-emerald-300" />Contato
           </button>
-        )}
-
-        <button
-          onClick={openWhatsApp}
-          className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-zinc-700 bg-zinc-900 text-xs font-bold text-zinc-300 active:scale-[0.99]"
-        >
-          <MessageCircle size={18} />
-          WhatsApp
-        </button>
-      </div>
+          <button type="button" disabled={!logistics} onClick={() => window.open(mapsUrl, '_blank')} className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-bold text-zinc-200 active:bg-zinc-900 disabled:opacity-35">
+            <Navigation size={19} className="text-sky-300" />Destino
+          </button>
+          <button type="button" disabled={cancelled} onClick={() => { if (!cancelled) router.push(withCurrentOperationalReturnTo(`/entregas/editar?id=${delivery.id}${dateSuffix}`,true)); }} className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-bold text-zinc-200 active:bg-zinc-900 disabled:opacity-35">
+            <Edit3 size={19} className="text-amber-300" />Editar
+          </button>
+          <div className="relative">
+            <button type="button" aria-haspopup="menu" aria-expanded={moreOpen} onClick={() => setMoreOpen(open => !open)} className="flex min-h-14 w-full flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-bold text-zinc-200 active:bg-zinc-900">
+              <MoreHorizontal size={19} className="text-zinc-400" />Mais
+            </button>
+            {moreOpen && <div role="menu" className="absolute bottom-16 right-0 w-52 overflow-hidden rounded-2xl border border-zinc-700 bg-zinc-900 shadow-2xl">
+              {orderTabs.includes('mensagens') && <button role="menuitem" type="button" onClick={() => { setOrderTab('mensagens'); setMoreOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="flex min-h-12 w-full items-center gap-2 px-3 text-left text-xs font-bold text-zinc-200 active:bg-zinc-800"><MessageCircle size={16} />Mensagens do pedido</button>}
+              {orderTabs.includes('cliente') && <button role="menuitem" type="button" onClick={() => { setOrderTab('cliente'); setMoreOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="flex min-h-12 w-full items-center gap-2 border-t border-zinc-800 px-3 text-left text-xs font-bold text-zinc-200 active:bg-zinc-800"><UserRound size={16} />Cliente e relacionamento</button>}
+              {delivery.address_string && <button role="menuitem" type="button" onClick={() => { void navigator.clipboard?.writeText(delivery.address_string).then(() => toast.success('Endereço copiado.')).catch(() => toast.error('Não foi possível copiar.')); setMoreOpen(false); }} className="flex min-h-12 w-full items-center gap-2 border-t border-zinc-800 px-3 text-left text-xs font-bold text-zinc-200 active:bg-zinc-800"><Copy size={16} />Copiar endereço</button>}
+            </div>}
+          </div>
+        </div>
+      </nav>
+      <div aria-hidden className="h-16" />
 
       <section className="overflow-hidden rounded-[24px] border border-zinc-800 bg-zinc-900/40">
         {logistics && (
