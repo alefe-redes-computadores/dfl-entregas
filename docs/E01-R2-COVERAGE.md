@@ -15,7 +15,7 @@ Legenda: **IMPL** implementado+validado (tsc + teste) · **EXISTENTE** já corre
 | EN11 / BM01–BM08 / BM11 | Central de mensagens por pedido | **EXT/PARCIAL** | Infra `lib/operation/message-history.ts` + `components/messaging/*` existe; emissor/políticas pertencem ao Guardian. Aba Mensagens agora acessível nos detalhes. Contratos externos: não simulados. |
 | E01-D10 / EN27 | Compartilhar com motoboy (combinações) | **PARCIAL** | `shareRouteCard('full'|'checklist')`, `compact|guided`. Prévia fiel das 4 combinações: **ABERTO**. |
 | E01-D02 | Cartão compacto/detalhado | **PARCIAL** | Cartão já expande ("Detalhes da parada"); alternância global: **ABERTO**. |
-| EN21 | Rascunho de rota persistente | **ABERTO** | Verificar. |
+| EN21 | Rascunho de rota persistente | **IMPL** (sessionStorage; limpo ao salvar) | `app/rotas/nova/page.tsx`. |
 | EN28 / V02 | Reorganização do formulário de nova entrega | **ABERTO** | |
 | EN29 / V05 | Estatísticas na visão rápida | **ABERTO** | |
 | EN22 / EN23 / D11 | Ferramentas de rota / checagem de saída | **ABERTO** | |
