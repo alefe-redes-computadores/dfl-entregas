@@ -126,5 +126,8 @@ Revisão de correção em todo o diff. 7 defeitos reais encontrados e corrigidos
 | A10 | Falha ao gravar uma nota podia deixar na tela outra nota não gravada (corrida entre duas notas) | desfazer remove só a nota que falhou |
 | A11 | Corte local em 200 notas divergia do servidor (arrayUnion não corta) e o documento podia crescer sem limite | cópia local igual ao servidor; limite explícito de 1000 registros gravados com mensagem |
 | A12 | Formulário de edição copiava a observação permanente do cliente para o pedido (violação EN02) | usa `addressNoteDefault` do destino escolhido, igual a Novo pedido |
+| A13 | Preço automático ficava na linha após trocar produto/fornecedor sem histórico | sem sugestão válida, o preço que o automático pôs é retirado |
+| A14 | Zero digitado de propósito (bonificação) era sobrescrito pelo último preço | só campo vazio ou o valor do próprio automático é preenchido |
+| A15 | Campo Observação recolhia (perdendo foco/teclado) ao apagar o texto | seção aberta por conteúdo permanece aberta |
 
 Residual documentado (não corrigido, exige mudança de autoridade): registrar nota avança `updated_at` do cliente e pode fazer um formulário de edição aberto em outro aparelho pedir revisão ("alterado em outro aparelho") — comportamento conservador, sem perda de dados.

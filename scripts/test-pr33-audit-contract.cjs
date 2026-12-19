@@ -17,4 +17,8 @@ assert.match(store,/updatedData\.origin==='loja'&&deliveryToUpdate\.origin!=='lo
 assert.match(store,/relationship_notes: \(item\.relationship_notes \?\? \[\]\)\.filter\(note => note\?\.id !== id\)/,'falha de gravação desfaz só a nota que falhou');
 assert.match(store,/RELATIONSHIP_NOTES_STORED_MAX\) throw/,'limite gravado protege o documento do cliente');
 assert.match(r('app/entregas/editar/page.tsx'),/const destinationNote=addressNoteDefault\(c,/,'edição usa a nota do destino (EN02), não a observação permanente');
+const form=r('components/stock-supplies/StockSupplyForm.tsx');
+assert.match(form,/prior \? item\.purchasePrice === prior\.value : !item\.purchasePrice\.trim\(\)/,'zero digitado (bonificação) e edição manual nunca recebem preço automático');
+assert.match(form,/if \(prior && untouched\) \{ autoPriceRef\.current\.delete\(item\.id\); patches\[item\.id\] = ''; \}/,'preço automático sem sugestão válida é retirado');
+assert.match(form,/setExtraCostsExpanded\(true\);\},\[observation,otherCosts\]/,'seção de observação não recolhe durante a digitação');
 console.log('PR33 audit contract OK');

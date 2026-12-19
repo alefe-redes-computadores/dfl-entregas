@@ -230,7 +230,9 @@ function AccountStockSupplyForm({
   );
   const [observation, setObservation] = useState(initial?.observation || '');
   const [attempted, setAttempted] = useState(false);
-  const [extraCostsExpanded,setExtraCostsExpanded]=useState(false);
+  const [extraCostsExpanded,setExtraCostsExpanded]=useState(Boolean(initial?.observation?.trim()||initial?.other_costs));
+  // Seção aberta por conteúdo fica aberta: apagar o texto não pode recolher o campo durante a digitação.
+  useEffect(()=>{if(observation.trim()||moneyToNumber(otherCosts)!==0)setExtraCostsExpanded(true);},[observation,otherCosts]);
   const router=useRouter();
   const leaveAction=useRef<(()=>void)|null>(null);
   const [dirty, setDirty] = useState(false);
@@ -318,17 +320,23 @@ function AccountStockSupplyForm({
     for (const item of items) {
       if (item.receiptSource || persistedItemIdsRef.current.has(item.id)) continue;
       const suggestion = historicalPrice(item);
-      if (!suggestion || !(suggestion.price > 0)) continue;
-      const ref = `${suggestion.price}|${suggestion.date}`;
       const prior = autoPriceRef.current.get(item.id);
+      // Só o automático mexe no que o automático pôs; campo vazio ('') pode ser preenchido.
+      // Zero digitado ('0,00', bonificação) e qualquer edição manual nunca são sobrescritos.
+      const untouched = prior ? item.purchasePrice === prior.value : !item.purchasePrice.trim();
+      if (!suggestion || !(suggestion.price > 0)) {
+        // Fornecedor/produto/embalagem mudou e não há preço válido: retirar o preço automático antigo.
+        if (prior && untouched) { autoPriceRef.current.delete(item.id); patches[item.id] = ''; }
+        continue;
+      }
+      const ref = `${suggestion.price}|${suggestion.date}`;
       if (prior?.ref === ref) continue;
-      const untouched = moneyToNumber(item.purchasePrice) <= 0 || (prior && item.purchasePrice === prior.value);
       if (!untouched) continue;
       const value = numberToBRLInput(suggestion.price);
       autoPriceRef.current.set(item.id, { ref, value });
       patches[item.id] = value;
     }
-    if (Object.keys(patches).length) setItems((all) => all.map((item) => patches[item.id] ? { ...item, purchasePrice: patches[item.id] } : item));
+    if (Object.keys(patches).length) setItems((all) => all.map((item) => item.id in patches ? { ...item, purchasePrice: patches[item.id] } : item));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items, supplierInsights]);
 
