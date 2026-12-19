@@ -17,6 +17,7 @@ Legenda: **IMPL** implementado+validado (tsc + teste) · **EXISTENTE** já corre
 | E01-D02 | Cartão compacto/detalhado | **PARCIAL** | Ações do cartão agora com rótulos visíveis (Copiar/Contato/Editar); cartão já expande para detalhes. Alternância global compacto/detalhado e "Mapa" no cartão: **ABERTO**. |
 | EN21 | Rascunho de rota persistente | **IMPL** (sessionStorage; limpo ao salvar) | `app/rotas/nova/page.tsx`. |
 | EN05 | Seções vazias na Home | **EXISTENTE** | Concluídos só renderizam com `closedRoutes.length>0`; histórico acessível. |
+| E01-D05 / EN10 | Preparar pedido | **PARCIAL** | Cartão de preparo com identidade do pedido e estado real (Aguardando/Em preparo/Pronto); checklist por item com progresso do mockup não implementado (exigiria persistir estado por item). |
 | EN28 / V02 | Formulário de nova entrega | **PARCIAL** | Rascunho persistente + proteção de saída já existem (`delivery-form-draft`, `OperationalDraftGuard`). Reagrupamento visual por tarefa: **ABERTO** (exige validação em aparelho). |
 | EN29 / V05 | Estatísticas na visão rápida | **ABERTO** | |
 | EN22 / EN23 / D11 | Ferramentas de rota / checagem de saída | **ABERTO** | |
