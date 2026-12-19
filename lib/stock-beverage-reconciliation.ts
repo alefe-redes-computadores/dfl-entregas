@@ -10,7 +10,7 @@ export type UnresolvedBeverage={id:string;date:string;deliveryId:string;label:st
 export type BeverageStockReviewReport={date:string|null;suggestions:BeverageStockSuggestion[];unresolved:UnresolvedBeverage[]};
 
 const fold=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g,' ').trim();
-function catalogKey(name:string){
+export function catalogKey(name:string){
  const parsed=reviewBeverageField(name);
  if(parsed.unresolved.length||parsed.tokens.length!==1||parsed.tokens[0].qty!==1)return '';
  // A decimal volume must be kept together and compared as milliliters.
@@ -18,6 +18,9 @@ function catalogKey(name:string){
    .replace(/(\d+(?:[.,]\d+)?)L\b/gi,(_,v:string)=>String(Number(v.replace(',','.'))*1000)+'ML')
    .replace(/\s+/g,' ').trim();
 }
+/** EI01: pedidos efetivados a partir desta data têm a baixa tratada automaticamente (lib/stock-beverage-auto). */
+export const BEVERAGE_AUTO_ACTIVATION='2026-12-20T00:00:00.000Z';
+export const beverageAutoHandled=(d:Pick<Delivery,'completed'|'completed_at'>)=>Boolean(d.completed&&d.completed_at&&d.completed_at>=BEVERAGE_AUTO_ACTIVATION);
 const sourceOf=(d:Delivery):BeverageEvidenceSource=>d.drinks_manual_override?'human':d.source_system==='dfl_site'?'site':'order';
 
 export function buildBeverageStockReview(deliveries:Delivery[],products:StockProduct[],movements:StockMovement[],dismissed:string[]=[],now=new Date()):BeverageStockReviewReport{
@@ -50,6 +53,7 @@ export function buildBeverageStockReview(deliveries:Delivery[],products:StockPro
      const claimed=d.source_system!=='dfl_site'&&Array.isArray(d.drinks_catalog_links)&&d.drinks_catalog_links.some(l=>l?.name===token.name);
      const matches=linked?products.filter(p=>p.id===linked.product_id&&p.active&&p.unit==='un'):claimed?[]:(catalog.get(catalogKey(token.name))||[]);
      if(matches.length!==1){addUnresolved(label);continue;}
+     if(beverageAutoHandled(d))continue;
      const product=matches[0],id='beverage-review:'+key+':'+product.id;
      if(dismissedIds.has(id)||movementIds.has(id))continue;
      const evidence={deliveryId:d.id,label,source},old=grouped.get(id);
@@ -63,3 +67,26 @@ export function buildBeverageStockReview(deliveries:Delivery[],products:StockPro
  return{date:previous,suggestions:[...grouped.values()].sort((a,b)=>b.quantity-a.quantity||a.product.name.localeCompare(b.product.name,'pt-BR')),unresolved:unresolved.sort((a,b)=>a.label.localeCompare(b.label,'pt-BR'))};
 }
 export function buildBeverageStockSuggestions(deliveries:Delivery[],products:StockProduct[],movements:StockMovement[],dismissed:string[]=[],now=new Date()){return buildBeverageStockReview(deliveries,products,movements,dismissed,now).suggestions}
+
+/** Vínculo confiável pedido→produto: escolha explícita do catálogo ou correspondência única. Ambíguo/desconhecido não baixa nada. */
+export function resolveDeliveryBeverages(d:Delivery,products:StockProduct[]):{product:StockProduct;quantity:number;label:string}[]{
+ if(!d.drinks?.trim())return[];
+ const catalog=new Map<string,StockProduct[]>();
+ for(const product of products){
+   if(!product.active||product.unit!=='un')continue;
+   const key=catalogKey(product.name);if(!key)continue;
+   catalog.set(key,[...(catalog.get(key)||[]),product]);
+ }
+ const review=reviewBeverageField(d.drinks);
+ const explicit=d.source_system==='dfl_site'?[]:reconcileBeverageCatalogLinks(d.drinks,d.drinks_catalog_links);
+ const found=new Map<string,{product:StockProduct;quantity:number;label:string}>();
+ for(const token of review.tokens){
+   const linked=explicit.find(l=>l.name===token.name);
+   const claimed=d.source_system!=='dfl_site'&&Array.isArray(d.drinks_catalog_links)&&d.drinks_catalog_links.some(l=>l?.name===token.name);
+   const matches=linked?products.filter(p=>p.id===linked.product_id&&p.active&&p.unit==='un'):claimed?[]:(catalog.get(catalogKey(token.name))||[]);
+   if(matches.length!==1)continue;
+   const product=matches[0],old=found.get(product.id);
+   if(old){old.quantity+=token.qty;old.label+=' + '+token.qty+'x '+token.name;}else found.set(product.id,{product,quantity:token.qty,label:token.qty+'x '+token.name});
+ }
+ return[...found.values()];
+}

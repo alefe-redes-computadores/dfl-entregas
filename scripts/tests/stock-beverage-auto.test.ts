@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import { planBeverageAutoDeductions } from '../../lib/stock-beverage-auto';
+import { buildBeverageStockReview } from '../../lib/stock-beverage-reconciliation';
+const prod = (id: string, name: string) => ({ id, name, unit: 'un', active: true, current_balance: 24 }) as never;
+const coca1 = prod('p1', 'Coca-Cola 1L'), coca2 = prod('p2', 'Coca-Cola 2L');
+const order = (drinks: string, extra: object = {}) => ({ id: 'd1', origin: 'loja', drinks, completed: true, completed_at: '2026-12-21T15:00:00.000Z', ...extra }) as never;
+const apply = (drafts: any[], list: any[]) => [...list, ...drafts.map(d => ({ ...d, balance_before: 0, balance_after: 0 }))];
+let mov: any[] = [];
+const plan = (d: any, products = [coca1, coca2]) => planBeverageAutoDeductions([d], products, mov);
+
+// efetivação: 1 Coca 1L → uma baixa de 1
+let d1 = plan(order('Coca 1L'));
+assert.equal(d1.length, 1); assert.equal(d1[0].type, 'saida'); assert.equal(d1[0].quantity, 1); assert.equal(d1[0].product_id, 'p1');
+assert.ok(d1[0].id.startsWith('bev-auto:d1:p1:'), 'id de operação determinístico');
+mov = apply(d1, mov);
+// replay / reimportação / toque duplo: nada novo
+assert.equal(plan(order('Coca 1L')).length, 0);
+// edição para duas → só a diferença
+const edit = plan(order('2x Coca 1L')); assert.equal(edit.length, 1); assert.equal(edit[0].quantity, 1); assert.equal(edit[0].type, 'saida');
+mov = apply(edit, mov); assert.equal(plan(order('2x Coca 1L')).length, 0);
+// cancelamento / reabertura: reverte uma única vez o total (2)
+const cancel = plan(order('2x Coca 1L', { completed: false })); assert.equal(cancel.length, 1); assert.equal(cancel[0].type, 'entrada'); assert.equal(cancel[0].quantity, 2);
+mov = apply(cancel, mov); assert.equal(plan(order('2x Coca 1L', { completed: false })).length, 0, 'reversão não repete');
+// edição trocando produto: reverte o antigo e baixa o novo
+mov = []; mov = apply(plan(order('Coca 1L')), mov);
+const swap = plan(order('Coca 2L')); assert.deepEqual(swap.map((x: any) => [x.product_id, x.type]).sort(), [['p1', 'entrada'], ['p2', 'saida']]);
+// aliases e volumes
+mov = []; for (const t of ['Coca-Cola 1 litro', 'coca 1000 ml', 'COCA 1L']) assert.equal(plan(order(t))[0]?.product_id, 'p1', t);
+assert.equal(plan(order('Coca 2L'))[0].product_id, 'p2', '2L nunca vira 1L');
+// desconhecido, ambíguo e catálogo vazio: nada
+assert.equal(plan(order('Fanta Uva 2L')).length, 0);
+assert.equal(plan(order('Coca 1L'), [coca1, prod('p9', 'Coca Cola 1 litro')]).length, 0, 'ambíguo não baixa');
+assert.equal(plan(order('Coca 1L'), []).length, 0);
+// pedido anterior à ativação não é tocado; cancelado do Site também não baixa
+assert.equal(plan(order('Coca 1L', { completed_at: '2026-12-10T10:00:00.000Z' })).length, 0);
+assert.equal(plan(order('Coca 1L', { developer_test: true })).length, 0);
+// duas fontes (2 aparelhos) com movimentos já gravados por outro: não duplica
+mov = [{ id: 'bev-auto:d1:p1:1', product_id: 'p1', type: 'saida', quantity: 1, source_kind: 'delivery_beverage_auto', source_delivery_ids: ['d1'] }];
+assert.equal(plan(order('Coca 1L')).length, 0);
+// a revisão manual não repete pedidos já tratados automaticamente
+const rev = buildBeverageStockReview([order('Coca 1L')], [coca1], [], [], new Date('2026-12-23T12:00:00Z'));
+assert.equal(rev.suggestions.length, 0, 'sem baixa em duplicidade pela revisão manual');
+console.log('stock-beverage-auto OK');

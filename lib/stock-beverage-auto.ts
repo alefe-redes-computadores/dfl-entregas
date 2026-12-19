@@ -1,0 +1,52 @@
+import type { Delivery, StockMovement, StockProduct } from '@/types';
+import type { StockMovementDraft } from '@/lib/stock-mutation-plan';
+import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
+import { beverageAutoHandled, resolveDeliveryBeverages } from '@/lib/stock-beverage-reconciliation';
+
+/** EI01 — baixa automática de bebidas na efetivação do pedido (`completed`).
+ *  Idempotente por id determinístico; edição aplica só a diferença; cancelamento/reabertura reverte uma vez.
+ *  O saldo líquido aplicado é derivado dos próprios movimentos (fonte única), então reprocessar, repetir
+ *  toque, importar de novo ou sincronizar nunca duplica. Produto desconhecido/ambíguo não baixa nada. */
+export const BEVERAGE_AUTO_PREFIX = 'bev-auto:';
+const isAuto = (m: Pick<StockMovement, 'id' | 'source_kind'>) => m.source_kind === 'delivery_beverage_auto' || m.id.startsWith(BEVERAGE_AUTO_PREFIX);
+const effective = (d: Delivery) => beverageAutoHandled(d) && !isCancelledSiteDelivery(d) && !d.operational_dismissed_at && !d.developer_test && !d.exclude_from_reports;
+
+export function planBeverageAutoDeductions(deliveries: Delivery[], products: StockProduct[], movements: StockMovement[]): StockMovementDraft[] {
+  const applied = new Map<string, number>(); // `${deliveryId}|${productId}` -> líquido baixado
+  const counts = new Map<string, number>();
+  for (const m of movements) {
+    if (!isAuto(m)) continue;
+    const deliveryId = m.source_delivery_ids?.[0] ?? m.id.split(':')[1];
+    const key = `${deliveryId}|${m.product_id}`;
+    applied.set(key, (applied.get(key) ?? 0) + (m.type === 'saida' ? m.quantity : m.type === 'entrada' ? -m.quantity : 0));
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const drafts: StockMovementDraft[] = [];
+  const byId = new Map(deliveries.map(d => [d.id, d]));
+  const productById = new Map(products.map(p => [p.id, p]));
+  const touched = new Set<string>([...applied.keys()].map(k => k.split('|')[0]));
+  for (const d of deliveries) if (beverageAutoHandled(d) && d.drinks?.trim()) touched.add(d.id);
+  for (const deliveryId of touched) {
+    const d = byId.get(deliveryId);
+    if (!d) continue; // pedido removido: sem reversão silenciosa de histórico
+    const desired = new Map<string, { qty: number; label: string }>();
+    if (effective(d)) for (const r of resolveDeliveryBeverages(d, products)) desired.set(r.product.id, { qty: r.quantity, label: r.label });
+    const productIds = new Set([...desired.keys(), ...[...applied.keys()].filter(k => k.startsWith(deliveryId + '|')).map(k => k.split('|')[1])]);
+    for (const productId of productIds) {
+      const product = productById.get(productId);
+      if (!product) continue;
+      const key = `${deliveryId}|${productId}`;
+      const delta = (desired.get(productId)?.qty ?? 0) - (applied.get(key) ?? 0);
+      if (!delta) continue;
+      const label = desired.get(productId)?.label ?? 'pedido alterado/cancelado';
+      drafts.push({
+        id: `${BEVERAGE_AUTO_PREFIX}${deliveryId}:${productId}:${(counts.get(key) ?? 0) + 1}`,
+        product_id: productId, product_name: product.name,
+        type: delta > 0 ? 'saida' : 'entrada', quantity: Math.abs(delta),
+        reason: delta > 0 ? `Baixa automática do pedido (${label})` : 'Reversão automática: pedido editado, reaberto ou cancelado',
+        source_kind: 'delivery_beverage_auto', source_delivery_ids: [deliveryId], source_labels: [label], source_confidence: 'alta',
+      } as StockMovementDraft);
+    }
+  }
+  return drafts;
+}

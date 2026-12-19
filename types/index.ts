@@ -304,7 +304,7 @@ export interface StockMovement {
   unit_cost?: number;
   reason?: string;
   /** Rastreabilidade de baixas sugeridas pela operação, sem nova consulta. */
-  source_kind?: 'delivery_beverage_review';
+  source_kind?: 'delivery_beverage_review' | 'delivery_beverage_auto';
   source_delivery_ids?: string[];
   source_labels?: string[];
   source_confidence?: 'alta' | 'media';

@@ -12,6 +12,7 @@ import { NativeRuntime } from '@/components/NativeRuntime';
 import { PwaRuntime } from '@/components/pwa/PwaRuntime';
 import { SiteOrderNotificationWatcher } from '@/components/SiteOrderNotificationWatcher';
 import { ConnectivityRecovery } from '@/components/operation/ConnectivityRecovery';
+import { BeverageAutoDeduction } from '@/components/stock/BeverageAutoDeduction';
 import { OperationalScrollMemory } from '@/components/navigation/OperationalScrollMemory';
 import { OperationalKeyboard } from '@/components/navigation/OperationalKeyboard';
 import { OperationalConfirmationHost } from '@/components/navigation/OperationalConfirmationHost';
@@ -85,6 +86,7 @@ export default function RootLayout({
               <FeedbackDetailsHost />
               <Header />
               <ConnectivityRecovery />
+              <BeverageAutoDeduction />
               <main className="dfl-main relative flex-1 px-3.5 pt-3.5 sm:px-4">{children}</main>
               <BottomNav />
             </div>
