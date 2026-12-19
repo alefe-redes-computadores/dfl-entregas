@@ -15,6 +15,9 @@ Evidência técnica: `tsc --noEmit` limpo; 265 testes de contrato `scripts/test-
 9. **Saída de rota (EN07):** confirmar checklist e iniciar rota na primeira tentativa; repetir com rede lenta/duplo toque (não pode duplicar saída).
 10. **Caixa (EN20):** troco inicial 5, pedido 50, recebido 100 → "Faltam R$ 45,00 em espécie".
 
+## Evidências automatizadas adicionais
+Testes novos: `manual-order-number`, `message-user-states`, `report-periods`. Cenários de emulador: `scripts/emulator-e2e/README.md` (EN01, EN07 concorrente, EN10 duplo toque).
+
 ## Pendências conhecidas (não são PASS)
 - Estados reais de mensagem por pedido (entregue/enviada/aguardando/superada): dependem do contrato do Guardian — a aba mostra apenas o que o Entregas realmente audita.
 - Abas 7/30 dias e distância na visão operacional: exigem dado multi-dia/rota medida; não simulados.

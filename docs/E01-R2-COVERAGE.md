@@ -21,8 +21,8 @@ Legenda: **IMPL** implementado+validado (tsc + teste) · **EXISTENTE** já corre
 | EN28 / V02 | Formulário de nova entrega | **PARCIAL** | Rascunho persistente + proteção de saída já existem (`delivery-form-draft`, `OperationalDraftGuard`). Reagrupamento visual por tarefa: **ABERTO** (exige validação em aparelho). |
 | EN29 / V05 | Estatísticas na visão rápida | **ABERTO** | |
 | EN22 / EN23 / D11 | Ferramentas de rota / checagem de saída | **ABERTO** | |
-| EN01 | Duplicidade relacional de cliente | **Hipótese investigada, não reproduzida (leitura)** | `findOrCreateCustomer`: fila por identidade (nome+endereço), revalidação de seleção explícita, evidência de identidade, vínculo de destino temporário em transação, `activeCustomer` (`!merged_into`). Sem causa demonstrável; **HOMOL** com dados reais. |
-| EN06 / EN07 / EN10 | Falhas na primeira tentativa | **Hipótese investigada, não reproduzida (leitura de código)** | Saída da rota (`startRoute`): transação atômica, id de tentativa, verificação por leitura do servidor, tolerância a avanço só de revisão, conflito tipado. Em emulador Firebase local (conta de dono de teste), a saída da rota funcionou na primeira tentativa (started_at + departure_operation_id gravados; 401 do Site esperado sem backend e tratado com fallback). Sem causa raiz demonstrável → **HOMOL** em aparelho/Firebase real. EN10 (preparo) não auditado a fundo. |
+| EN01 | Duplicidade relacional de cliente | **IMPL/validado (emulador)** | Cenário `scripts/emulator-e2e/en01-one-customer-auto-number.cjs`: 2 pedidos manuais da mesma pessoa/endereço → 1 cliente, mesmo `customer_id`. Código: `findOrCreateCustomer` (fila por identidade, evidência, transação). Dados reais: **HOMOL**. |
+| EN06 / EN07 / EN10 | Falhas na primeira tentativa | **EN07 e EN10 validados em emulador; EN06 EXT** | EN07: `en07-concurrent-departure.cjs` — dois aparelhos iniciando a mesma rota simultaneamente → exatamente 1 saída (`departure_operation_id` único, `departure_ready_revision`=1), o outro recebe "A rota foi atualizada…". EN10: `en10-double-tap-prepare.cjs` — triplo toque grava `preparation_started_at` uma vez, sem erro de página. EN06 (confirmação de entrega do Site) depende do Site/VPS: contrato e fila existentes não alterados; **HOMOL** com Site real. |
 | EN15 / EN16 / EN25 / BM10 / BM12 | Demais itens R2 | **ABERTO** | |
 | V01–V10 | Vídeo de referência | **ABERTO** | Vídeo não enviado; verificação só por leitura de código. |
 | Padronização visual transversal | Loja, Mais, relatórios, vazios/erro/loading | **ABERTO** | Novos componentes usam o padrão escuro premium/Lucide/compacto. |
@@ -35,3 +35,12 @@ Assinatura do APK · homologação física · merge · publicação. Nada foi en
 
 ## Verificação visual (emulador local, 390px)
 Início, detalhes (abas Pedido/Cliente/Mensagens), ficha do cliente, nova entrega, notificações e conferência de saída foram abertos e inspecionados. Defeitos achados e corrigidos: 'Av. Brasil' truncada; 'Principal · Principal'; '1 registros'; Pix a cobrar rotulado 'Cobrar cartão' (card de parada).
+
+## Número do pedido manual (decisão do Guardian, opção A)
+`lib/manual-order-number.ts` (teste `manual-order-number.test.ts`): o Entregas gera `AAMMDD-NNN` na criação (`addDelivery`/`addDeliveries`) para pedidos de Loja/WhatsApp/balcão sem número; preserva números do Site e das plataformas; idempotente por id; estável em edição/sync; não altera pedidos históricos; a mensageria apenas propaga via `order_number` (contrato existente, sem segundo emissor). Evidência e2e: números `-001`/`-002` sem colisão. Limite conhecido: dois aparelhos criando pedidos offline no mesmo dia podem gerar o mesmo número — a unicidade é garantida por aparelho/online; reconciliar com o executor da mensageria se isso virar requisito.
+
+## Mensagens por pedido
+`userMessageLabel`/`userMessageSummary` (`lib/operation/message-history.ts`, teste `message-user-states.test.ts`): Aguardando · Enviada (aceite do provedor) · Entregue (somente com recibo da fonte; o contrato v1 atual não traz) · Superada (supressão por substituição) · Falha · Sem confirmação. Nenhum estado simulado.
+
+## Visões 7/30 dias
+Cálculos de `buildReportModel` validados com fixtures controladas (`report-periods.test.ts`: 7 e 30 datas de calendário incluindo hoje, período anterior, origem, ticket médio). A Visão rápida da Home leva a `/relatorios?periodo=7d|30d`. Dados reais: **HOMOL**.

@@ -23,3 +23,9 @@ put('deliveries','d1',{**base,'id':'d1','customer_id':'c1','customer_name':'Mari
 put('deliveries','d2',{**base,'id':'d2','customer_id':'c2','customer_name':'João Exemplo','phone':'11900000002','value':42.0,'is_paid':False,'payment_method':'pix','payment_state':'collect_on_delivery','address_string':'Av. Brasil, 250 - Jardim','maps_link':'','order_id':'1043','origin':'whatsapp'})
 put('deliveries','d3',{**base,'id':'d3','customer_id':'c1','customer_name':'Maria Exemplo','phone':'11900000001','value':31.0,'is_paid':True,'payment_method':'cartao','address_string':'Rua das Flores, 100 - Centro','maps_link':'','order_id':'1044'})
 print('seeded',day)
+# Cenários EN07/EN10: rota 3 (duas paradas, pagas) e rota 4 com um pedido para preparo.
+put('routes','r3',{'id':'r3','name':'Rota 3','status':'aberta','motoboy_id':'mb1','motoboy_name':'Carlos Teste','change_money':0,'created_at':iso,'operational_date':day,'updated_at':iso})
+for i,(cid,n) in enumerate([('c1','Maria Exemplo'),('c2','João Exemplo')]):
+    put('deliveries','e%d'%i,{**base,'route_id':'r3','id':'e%d'%i,'customer_id':cid,'customer_name':n,'phone':'1190000000%d'%i,'value':40.0,'is_paid':True,'payment_method':'cartao','address_string':'Rua %d, 10 - Centro'%(i+1),'maps_link':'','order_id':'900%d'%i})
+put('routes','r4',{'id':'r4','name':'Rota 4','status':'aberta','motoboy_id':'mb1','motoboy_name':'Carlos Teste','change_money':0,'created_at':iso,'operational_date':day,'updated_at':iso})
+put('deliveries','k1',{**base,'route_id':'r4','id':'k1','customer_id':'c1','customer_name':'Maria Exemplo','phone':'11900000001','value':50.0,'is_paid':False,'payment_method':'dinheiro','address_string':'Rua das Flores, 178 - Centro','maps_link':'','order_id':'1060','manual_order_items':'5x Uai'})
