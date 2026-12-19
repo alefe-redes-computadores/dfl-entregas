@@ -63,3 +63,17 @@ Linha de base (`d36a878`, antes desta entrega) e HEAD falham nos MESMOS 27 contr
 | D. Regressões reais introduzidas por esta entrega | **0** | — | Os 4 contratos que a entrega chegou a quebrar (`r220`, `r78-premium360`, `v112-r80`, + sandbox do `delivery-creation-emulator`) foram corrigidos no código/harness sem relaxar asserção |
 
 Falhas reais que os workflows da PR apontaram e foram corrigidas (não eram preexistentes): sandbox do store sem o helper de numeração; laboratório de navegador com o detalhe do pedido em abas; barra de ações presa à aba Pedido e cobrindo o fim do conteúdo; espaço em branco em arquivo de teste.
+
+## Certificação dos workflows da PR #33 (RESIDUAL CLOSURE 02)
+Commit `a8538661`: **search-and-regression ✔, chromium ✔ (5 larguras, 320–430px), firestore-emulator ✔ (inclui `test-device-slot-emulator`), Build estático isolado ✔**. Localmente: `tsc` limpo, `scripts/pre-apk.cjs` = 391 suítes sem erro, laboratório Chromium completo exit 0.
+
+Defeitos reais que os workflows apontaram e foram corrigidos SEM relaxar nenhuma asserção:
+1. Sandbox do store (`test-delivery-creation-emulator`) não conhecia o helper de numeração → helper carregado no sandbox.
+2. Laboratório de navegador: detalhe do pedido agora em abas → o teste abre a aba correta (`#order-tab-cliente`/`mensagens`), mesmas asserções.
+3. **Barra de ações fixa cobria o fim do conteúdo** (e ficava só na aba Pedido) → barra visível em todas as abas + espaçador no fim da página (medido: último botão a 454px, barra a 493px em 320×568).
+4. **CTA "Conferir pagamento" espremia o texto do alerta em 320px** → CTA movido para baixo da descrição.
+5. **`Av. Brasil` corrigido sem quebrar o contrato legado V25.4** (continua removendo "Brasil/Brazil" país; nome de logradouro protegido).
+6. **Sugestão de observação ao escolher cliente antigo** (contrato VII "Somente A"): cadastros sem nota estruturada mantêm a sugestão legada; com notas estruturadas só o escopo do endereço (EN02 preservado; pedido nunca grava de volta no cliente).
+7. Artefatos do laboratório (`r85-browser-evidence/`) que entraram por engano foram removidos do versionamento.
+
+Evidências comportamentais preservadas: EN01 (1 cliente, números sem colisão), EN07 (saída única sob concorrência), EN10 (triplo toque → um registro) — cenários em `scripts/emulator-e2e/`; a numeração distribuída tem agora teste de Firestore real no CI.
