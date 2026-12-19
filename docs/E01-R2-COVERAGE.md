@@ -1,0 +1,32 @@
+# E01 GOLD R2 — matriz única de cobertura
+
+Branch `claude/epic-fermat-is4y8s`. Atualizada em 2026-12-19. "Pendente não é PASS".
+Legenda: **IMPL** implementado+validado (tsc + teste) · **EXISTENTE** já correto no código, auditado, sem alteração · **EXT** dependência externa (parte interna feita) · **PARCIAL** · **ABERTO** não tratado nesta rodada · **HOMOL** homologação física pendente (gate do dono).
+
+| Item | Tema | Status | Evidência / observação |
+|---|---|---|---|
+| EN02 / EN24 / E01-D04 | Observação de cliente × endereço × pedido | **IMPL** | `lib/customer-relationship-notes.ts`, teste `scripts/tests/relationship-notes.test.ts`; causa raiz removida (`findOrCreateCustomer` e `nova/page.tsx` não copiam mais a observação do pedido para o cliente). Painel `CustomerRelationshipHistory` em Cliente e Detalhes. |
+| EN14 / E01-D03 | Detalhes do pedido em abas (Pedido/Cliente/Mensagens) | **IMPL** (verificação visual HOMOL) | `components/deliveries/OrderDetailTabs.tsx`; painéis permanecem montados (estado de formulário preservado); indicador âmbar de pendência Pix. |
+| EN20 | Caixa físico / troco da rota | **EXISTENTE** | `lib/route-cash-flow.ts`, `RouteCashPulse`. |
+| EN17 / EN18 | Busca de clientes (normalização, mesclados filtrados, motivo do match) | **EXISTENTE** | `CustomerAutocomplete`. Resultados-fantasma: não reproduzido por leitura de código; **ABERTO** p/ teste de integração. |
+| EN12 / EN13 / BM09 | Pix: chave copiada ≠ pago; conferência | **PARCIAL** | Fluxo `confirmPixReceipt` e aviso "Não comprova pagamento" existem; cartão âmbar dedicado "Conferir pagamento" unificado alerta/card/detalhes: **ABERTO**. |
+| V10 | Troca de forma de pagamento após o pedido | **EXISTENTE** | `app/entregas/editar` (cashToPix, split, troco, bloqueio Pix do Site). Invalidação de instruções antigas: **ABERTO** (auditar). |
+| EN26 / E01-D01 | Central de alertas | **PARCIAL** | Seções Ações/Avisos/Preferências existem; polimento visual: **ABERTO**. |
+| EN11 / BM01–BM08 / BM11 | Central de mensagens por pedido | **EXT/PARCIAL** | Infra `lib/operation/message-history.ts` + `components/messaging/*` existe; emissor/políticas pertencem ao Guardian. Aba Mensagens agora acessível nos detalhes. Contratos externos: não simulados. |
+| E01-D10 / EN27 | Compartilhar com motoboy (combinações) | **PARCIAL** | `shareRouteCard('full'|'checklist')`, `compact|guided`. Prévia fiel das 4 combinações: **ABERTO**. |
+| E01-D02 | Cartão compacto/detalhado | **PARCIAL** | Cartão já expande ("Detalhes da parada"); alternância global: **ABERTO**. |
+| EN21 | Rascunho de rota persistente | **ABERTO** | Verificar. |
+| EN28 / V02 | Reorganização do formulário de nova entrega | **ABERTO** | |
+| EN29 / V05 | Estatísticas na visão rápida | **ABERTO** | |
+| EN22 / EN23 / D11 | Ferramentas de rota / checagem de saída | **ABERTO** | |
+| EN01 | Duplicidade relacional de cliente | **ABERTO** | `activeCustomer` (`!merged_into`) protege listagens; sem reprodução ainda. |
+| EN06 / EN07 / EN10 | Falhas na primeira tentativa | **ABERTO** | Hipótese não investigada nesta rodada. |
+| EN15 / EN16 / EN25 / BM10 / BM12 | Demais itens R2 | **ABERTO** | |
+| V01–V10 | Vídeo de referência | **ABERTO** | Vídeo não enviado; verificação só por leitura de código. |
+| Padronização visual transversal | Loja, Mais, relatórios, vazios/erro/loading | **ABERTO** | Novos componentes usam o padrão escuro premium/Lucide/compacto. |
+
+## Gates do dono (não executados)
+Assinatura do APK · homologação física · merge · publicação. Nada foi enviado ao `main`.
+
+## Verificação
+`npx tsc --noEmit` limpo; `npx tsx scripts/tests/relationship-notes.test.ts` OK. `next build` compila; prerender falha apenas por ausência de chaves Firebase locais.
