@@ -263,7 +263,7 @@ export function useOperationalActionProjection(routes:Route[],deliveries:Deliver
       {key:'return-to-store',label:'Retornos aguardando nova tentativa',description:'Replaneje os pedidos que voltaram à loja.',count:returns.length,href:'/entregas/retornos',icon:AlertTriangle,tone:'amber' as const,priority:105},
       {key:'site-completion-sync',label:'Baixas do Site aguardando sincronização',description:'Entrega salva; confira a integração sem repetir a baixa.',count:pendingSiteSync.length,href:'/mais/comunicacao',icon:ShieldAlert,tone:'amber' as const,priority:92},
       {key:'route-finish',label:'Rotas prontas para finalizar',description:'Todas as entregas ativas estão resolvidas; confirme o fechamento.',count:finishRoutes.length,href:'/rotas',icon:CheckCircle2,tone:'amber' as const,priority:91},
-      {key:'pix-review',label:'Pix aguardando conferência',description:'Confirme somente após verificar o recebimento.',count:pendingPix.length,href:deliveryActionHref(pendingPix[0]),icon:AlertTriangle,tone:'amber' as const,priority:94},
+      {key:'pix-review',label:'Pix aguardando conferência',description:(pendingPix.length===1&&pendingPix[0]?`Pedido #${pendingPix[0].order_id||pendingPix[0].id.slice(-6)} · R$ ${Number(pendingPix[0].customer_charge??pendingPix[0].value??0).toFixed(2).replace('.',',')}. `:'')+'Confirme somente após verificar o recebimento.',count:pendingPix.length,href:deliveryActionHref(pendingPix[0]),icon:AlertTriangle,tone:'amber' as const,priority:94},
     ]:[]),
   ] satisfies ActionRow[];
 
@@ -372,7 +372,7 @@ export function OperationalCommandCenterView({routes,deliveries,projection,alert
                 </p>
               </div>
 
-              <span aria-hidden="true" className="shrink-0 rounded-lg bg-zinc-950/30 px-1.5 py-1 text-xs font-black tabular-nums">{item.badge ?? item.count}</span>
+              {item.key==='pix-review'&&item.count===1?<span aria-hidden="true" className="shrink-0 rounded-lg bg-amber-400 px-2.5 py-1.5 text-[10px] font-black text-zinc-950">Conferir pagamento</span>:<span aria-hidden="true" className="shrink-0 rounded-lg bg-zinc-950/30 px-1.5 py-1 text-xs font-black tabular-nums">{item.badge ?? item.count}</span>}
               <ChevronRight size={14} className="shrink-0 opacity-60" />
             </button>
             {alertsOnly&&item.key==='notice-consent'&&onDeferOptional&&<button type="button" onClick={onDeferOptional} className="min-h-10 rounded-lg px-3 text-xs font-bold text-sky-300">Adiar lembrete por 1h</button>}
