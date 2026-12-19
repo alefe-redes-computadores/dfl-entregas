@@ -27,3 +27,10 @@ Testes novos: `manual-order-number`, `message-user-states`, `report-periods`. Ce
 
 ### Roteiro Supply (addendum 360 Gold)
 Registrar compra São Jorge/pão e confirmar preço automático; alterar preço e comparar fornecedores; modo supermercado e retomar rascunho; criar coleta e abrir vínculo nos dois sentidos; receber e conferir saldo; repetir offline e após sincronizar; validar conceitos visuais. Bebidas: com saldo conhecido, efetivar pedido com Coca 1L → saldo −1; editar para 2 → −2; cancelar/reabrir → volta; repetir offline e após sincronizar (sem baixa dupla).
+
+### APK de homologação (gerado em 19/12/2026)
+- Workflow oficial `Build Android APK DFL Entregas` (run 50537938146), disparo manual no branch `claude/epic-fermat-is4y8s`, commit de origem `0a576a6e931533e6ebbf7152324c9719b9b1901b`.
+- Artefato `DFL-Entregas-750-0a576a6e…` (versionCode 750; produção atual 749 → instala como atualização, preservando sessão e dados locais). Digest do zip do artefato: `sha256:4b7c680b250f6318d469ef1da5002cb1a810774c0213783e69bb73a8c661a9f7`. Disponível até 02/01/2027.
+- Certificado: SHA-256 `23:EC:9C:8D:4D:15:3A:B0:F5:D9:9D:A3:E3:65:19:A5:1B:D1:D3:F1:16:35:7C:FC:EE:2C:7F:08:26:13:0C:FB`, idêntico ao do APK de produção (run de `main` d36a878); o workflow validou "keystore e APK são idênticos".
+- Flags iguais às da produção e da homologação anterior: financial epoch1 = true, FIN01 = true, origem `https://dfl-entregas.vercel.app`. PRE-APK 391 suítes sem erro dentro do próprio build.
+- Não é publicação: merge e publicação seguem condicionados a esta homologação física.
