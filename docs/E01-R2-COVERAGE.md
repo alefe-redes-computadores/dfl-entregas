@@ -91,3 +91,17 @@ Revisão contra o HEAD auditado `bdea6be5`. Achados reais e correção (sem rede
 
 ## MASTER-R03 — as 27 falhas pré-existentes × contratos modificados
 Método: para cada contrato legado não ambiental que referencia arquivos alterados (m4, m8, r68, r82-r3, r82-r4, r83, v17-1/2/3, r52), executou-se uma cópia "continua após falha" (asserções registradas em vez de interromper) na linha de base e no HEAD e comparou-se o CONJUNTO COMPLETO de asserções que falham: **idêntico nos 10 casos (0 novas, 0 a menos)**. Assim, nenhuma asserção posterior ao primeiro erro — que poderia estar escondendo regressão — falha por causa desta entrega. r52/m2/m7 quebram no sandbox (módulos `manualFirstStopPolicy`/`manualPickupPolicy` não previstos, lado mensageria); com stubs temporários, o resultado também é idêntico entre base e HEAD. Nenhuma proteção permanente (Epoch1, identidade, assinatura, Local First) tem contrato falhando; os contratos desses temas rodam em `pre-apk.cjs` (391 suítes) e no CI e passam. Nada foi enfraquecido.
+
+## Addendum — Supply Intelligence 360 Gold (DS01–DS08, EI01–EI05)
+
+Escopo proporcional: auditoria do código real, reutilização dos motores existentes, sem arquitetura paralela. Prints do caderno são referência de design, valores ilustrativos.
+
+| Item | Estado | Evidência / observação |
+|---|---|---|
+| EI02 preço automático | IMPLEMENTADO | `StockSupplyForm.tsx` (efeito `autoPriceRef`): ao ter fornecedor + produto e preço vazio, aplica o último preço da combinação (mesma embalagem/conversão); nunca sobrescreve digitação; troca de fornecedor/produto recalcula só se o campo ainda é o automático; sem histórico mantém campo vazio. Dados síncronos do store (sem corrida assíncrona). "Usar preço" e alertas de variação preservados |
+| EI03/EI04 custo efetivo e comparação | IMPLEMENTADO (lib) + EXISTENTE (UI) | `lib/stock-effective-cost.ts` + `scripts/tests/stock-effective-cost.test.ts` (100 pães 80/105/150/200; 40 pães + R$5 = R$37 / R$0,925; sem histórico ≠ zero; economia só potencial). Painel por fornecedor já existe em `StockPurchaseIntelligencePanel` |
+| DS02/DS03/DS04/DS05/DS08 | EXISTENTE (verificar na homologação visual) | rotas `estoque`, `estoque/movimentar`, `abastecimentos/coletas`, painel de inteligência e resumo itemizado de compra já presentes; ajustes finos visuais dependem de homologação física |
+| DS01 modo supermercado | EXISTENTE parcial | `ShoppingSession.tsx`; rascunho/retomada e revisão de fechamento a validar na homologação |
+| DS06/DS07 vínculo frete↔coleta | EXISTENTE | proteção `freightPosted` preservada; não alterada |
+| EI01 baixa automática de bebidas | PENDENTE — decisão do proprietário | hoje a baixa é revisão manual (`BeverageStockReview`, ids `beverage-review:*`). Baixa automática na efetivação muda a autoridade de estoque (diferença na edição, reversão no cancelamento, idempotência multi-aparelho); não implementada para evitar cirurgia ampla e risco de duplicidade |
+| EI05 T09 performance | NÃO MEDIDO | nenhuma métrica inventada |

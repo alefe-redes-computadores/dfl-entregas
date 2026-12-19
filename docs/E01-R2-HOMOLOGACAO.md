@@ -24,3 +24,6 @@ Testes novos: `manual-order-number`, `message-user-states`, `report-periods`. Ce
 - EN01/EN06/EN07/EN10 (falhas de primeira tentativa, duplicidade): não reproduzidos; validar no passo 9 e em uso real.
 - Reagrupamento visual do formulário de nova entrega (V02): rascunho e proteção de saída já existem; revisão estética depende da sua avaliação em aparelho.
 - **Número do pedido manual nas mensagens (achado da frente de mensageria, 19/12):** `lib/integration/manualMessagingPolicy.ts` só envia `order_number` quando `delivery.order_id` existe; pedido manual sem número comercial chega ao worker sem número (cai em fragmento de UUID ou "PEDIDO DA LOJA"). Contrato/worker são do Guardian; não alterado aqui para não competir com a outra frente. Decisão do dono: (a) tornar o número obrigatório/gerado no Entregas para pedido manual, ou (b) o Guardian definir o fallback de exibição.
+
+### Roteiro Supply (addendum 360 Gold)
+Registrar compra São Jorge/pão e confirmar preço automático; alterar preço e comparar fornecedores; modo supermercado e retomar rascunho; criar coleta e abrir vínculo nos dois sentidos; receber e conferir saldo; repetir offline e após sincronizar; validar conceitos visuais. EI01 aguarda decisão.

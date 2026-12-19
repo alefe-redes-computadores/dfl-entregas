@@ -307,6 +307,29 @@ function AccountStockSupplyForm({
     receiptReason,
   }), [baseRevision, occurredAt, status, supplierId, supplierText, purchaserName, purchaserId, transport, freightKind, freightMotoboyId, collectionPaymentState, collectionPaymentAmount, otherCosts, payment, observation, items,receiptDocument,receiptReason]);
 
+  // EI02: ao escolher fornecedor + produto, o último preço válido da combinação
+  // (mesma embalagem/conversão) é aplicado sem clique extra. Nunca sobrescreve
+  // preço digitado: só preenche campo vazio ou o que o próprio automático havia posto.
+  const autoPriceRef = useRef(new Map<string, { ref: string; value: string }>());
+  useEffect(() => {
+    const patches: Record<string, string> = {};
+    for (const item of items) {
+      if (item.receiptSource) continue;
+      const suggestion = historicalPrice(item);
+      if (!suggestion || !(suggestion.price > 0)) continue;
+      const ref = `${suggestion.price}|${suggestion.date}`;
+      const prior = autoPriceRef.current.get(item.id);
+      if (prior?.ref === ref) continue;
+      const untouched = moneyToNumber(item.purchasePrice) <= 0 || (prior && item.purchasePrice === prior.value);
+      if (!untouched) continue;
+      const value = numberToBRLInput(suggestion.price);
+      autoPriceRef.current.set(item.id, { ref, value });
+      patches[item.id] = value;
+    }
+    if (Object.keys(patches).length) setItems((all) => all.map((item) => patches[item.id] ? { ...item, purchasePrice: patches[item.id] } : item));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items, supplierInsights]);
+
   const currentFormDraftRef = useRef(formDraft);
   currentFormDraftRef.current = formDraft;
   const isDirtyRef = useRef(dirty);
