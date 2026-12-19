@@ -50,11 +50,11 @@ export function SummaryCard({
             {title}
           </div>
           <div
-            className={`mt-2 max-w-full break-words [overflow-wrap:anywhere] font-black leading-tight tabular-nums tracking-tight text-zinc-100 ${
+            className={`mt-2 max-w-full overflow-hidden text-ellipsis whitespace-nowrap font-black leading-tight tabular-nums tracking-tight text-zinc-100 ${
               String(value).length >= 11
                 ? 'text-[clamp(1.15rem,5vw,1.7rem)]'
                 : String(value).length >= 8
-                  ? 'text-[clamp(1.3rem,5.5vw,1.85rem)]'
+                  ? 'text-[clamp(1.1rem,4.9vw,1.6rem)]'
                   : 'text-[clamp(1.45rem,6.2vw,2rem)]'
             }`}
             title={String(value)}

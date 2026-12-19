@@ -414,6 +414,10 @@ export default function HomePage() {
           </div>
           <p className="text-[10px] font-bold text-zinc-500">{pendingOrders > 0 ? `${pendingOrders} pendentes` : 'Pedidos em dia'}</p>
         </div>
+        <div role="group" aria-label="Período da visão" className="flex gap-1.5 px-1">
+          <span aria-current="true" className="min-h-9 flex-1 rounded-xl bg-zinc-100 px-3 py-2 text-center text-[11px] font-black text-zinc-900">Hoje</span>
+          {([['7d','7 dias'],['30d','30 dias']] as const).map(([key,label])=><Link key={key} href={'/relatorios?periodo='+key} className="min-h-9 flex-1 rounded-xl border border-zinc-800 px-3 py-2 text-center text-[11px] font-bold text-zinc-400 active:bg-zinc-900">{label}</Link>)}
+        </div>
         <div className="grid grid-cols-3 overflow-hidden border-b border-zinc-800/70">
           <Link
             href={orderHref({status:summaryStatus})}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Activity,
@@ -72,6 +72,8 @@ export default function RelatoriosPage() {
   const stockSupplies = useAppStore((state) => state.stockSupplies);
 
   const [periodKey, setPeriodKey] = useState<ReportPeriodKey>('7d');
+  // Atalhos da Visão rápida: /relatorios?periodo=today|7d|30d (valor inválido é ignorado).
+  useEffect(()=>{const requested=new URLSearchParams(window.location.search).get('periodo');if(requested==='today'||requested==='7d'||requested==='30d')setPeriodKey(requested);},[]);
   const [periodOpen, setPeriodOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<TabType>('geral');
   const [drilldown, setDrilldown] = useState<DrilldownSelection | null>(null);
