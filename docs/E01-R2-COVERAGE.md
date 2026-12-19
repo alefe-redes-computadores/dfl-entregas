@@ -13,14 +13,14 @@ Legenda: **IMPL** implementado+validado (tsc + teste) · **EXISTENTE** já corre
 | V10 | Troca de forma de pagamento após o pedido | **EXISTENTE** | `app/entregas/editar` (cashToPix, split, troco, bloqueio Pix do Site). Invalidação de instruções antigas: **ABERTO** (auditar). |
 | EN26 / E01-D01 | Central de alertas | **PARCIAL** | Seções Ações/Avisos/Preferências existem; polimento visual: **ABERTO**. |
 | EN11 / BM01–BM08 / BM11 | Central de mensagens por pedido | **EXT/PARCIAL** | Infra `lib/operation/message-history.ts` + `components/messaging/*` existe; emissor/políticas pertencem ao Guardian. Aba Mensagens agora acessível nos detalhes. Contratos externos: não simulados. |
-| E01-D10 / EN27 | Compartilhar com motoboy (combinações) | **PARCIAL** | `shareRouteCard('full'|'checklist')`, `compact|guided`. Prévia fiel das 4 combinações: **ABERTO**. |
+| E01-D10 / EN27 | Compartilhar com motoboy | **EXISTENTE** | `RouteAccordion`: Rota/Checklist/Dinheiro × Compacta/Orientada, prévia do texto exato, checklist em texto ou imagem. Auditoria das 4 combinações em aparelho: **HOMOL**. |
 | E01-D02 | Cartão compacto/detalhado | **PARCIAL** | Cartão já expande ("Detalhes da parada"); alternância global: **ABERTO**. |
 | EN21 | Rascunho de rota persistente | **IMPL** (sessionStorage; limpo ao salvar) | `app/rotas/nova/page.tsx`. |
 | EN28 / V02 | Reorganização do formulário de nova entrega | **ABERTO** | |
 | EN29 / V05 | Estatísticas na visão rápida | **ABERTO** | |
 | EN22 / EN23 / D11 | Ferramentas de rota / checagem de saída | **ABERTO** | |
 | EN01 | Duplicidade relacional de cliente | **ABERTO** | `activeCustomer` (`!merged_into`) protege listagens; sem reprodução ainda. |
-| EN06 / EN07 / EN10 | Falhas na primeira tentativa | **ABERTO** | Hipótese não investigada nesta rodada. |
+| EN06 / EN07 / EN10 | Falhas na primeira tentativa | **Hipótese investigada, não reproduzida (leitura de código)** | Saída da rota (`startRoute`): transação atômica, id de tentativa, verificação por leitura do servidor, tolerância a avanço só de revisão, conflito tipado. Sem causa raiz demonstrável sem reprodução em aparelho/Firebase real → **HOMOL**. EN10 (preparo) não auditado a fundo. |
 | EN15 / EN16 / EN25 / BM10 / BM12 | Demais itens R2 | **ABERTO** | |
 | V01–V10 | Vídeo de referência | **ABERTO** | Vídeo não enviado; verificação só por leitura de código. |
 | Padronização visual transversal | Loja, Mais, relatórios, vazios/erro/loading | **ABERTO** | Novos componentes usam o padrão escuro premium/Lucide/compacto. |
