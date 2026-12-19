@@ -40,6 +40,7 @@ import {
   ShieldCheck,
   X,
   MoreHorizontal,
+  ChefHat,
 } from 'lucide-react';
 import { isSuperadminUid } from '@/lib/access/roles';
 import { deliveryMessageText } from '@/lib/whatsapp';
@@ -888,8 +889,15 @@ function DeliveryDetailsContent() {
       )}
 
       {canManageKitchen && <section className="rounded-[24px] border border-amber-500/20 bg-amber-500/[.045] p-4" aria-label="Etapas reais de preparo">
-        <h2 className="text-sm font-black text-zinc-100">Preparo do pedido</h2>
-        <p className="mt-1 text-[11px] text-zinc-400">Registre o preparo e a prontidão do pedido.</p>
+        <div className="flex items-center gap-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-amber-500/15 text-amber-300"><ChefHat size={20} /></span>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-sm font-black text-zinc-100">Preparo do pedido</h2>
+            <p className="truncate text-[11px] text-zinc-400">#{delivery.order_id||delivery.id.slice(-6)} · {name}</p>
+          </div>
+          <span className={'shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-black '+(delivery.preparation_ready_at||siteKitchenReady?'border-emerald-500/30 bg-emerald-500/10 text-emerald-300':delivery.preparation_started_at||siteKitchenPreparing?'border-amber-500/30 bg-amber-500/10 text-amber-200':'border-zinc-700 text-zinc-400')}>{delivery.preparation_ready_at||siteKitchenReady?'Pronto':delivery.preparation_started_at||siteKitchenPreparing?'Em preparo':'Aguardando'}</span>
+        </div>
+        <p className="mt-2 text-[11px] text-zinc-500">Registre o preparo e a prontidão do pedido.</p>
         <div className="mt-3 grid grid-cols-2 gap-2">
           <button type="button" onClick={()=>void markKitchenStage('preparing')} disabled={isMarkingKitchen||Boolean(delivery.preparation_started_at)||siteKitchenPreparing} className="min-h-12 rounded-xl border border-amber-500/35 bg-amber-500/10 px-2 text-xs font-black text-amber-200 disabled:opacity-50">{delivery.preparation_started_at||siteKitchenPreparing?'Em preparo confirmado':'Iniciar preparo'}</button>
           {mode==='pickup'? <button type="button" onClick={()=>void markPickupReady()} disabled={!canSetReady||isMarkingReady||isMarkingKitchen||!(delivery.preparation_started_at||siteKitchenPreparing)} className="min-h-12 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-2 text-xs font-black text-emerald-200 disabled:opacity-50">{isMarkingReady?'Registrando…':'Marcar pronto'}</button> : <button type="button" onClick={()=>void markKitchenStage('ready')} disabled={isMarkingKitchen||!(delivery.preparation_started_at||siteKitchenPreparing)||Boolean(delivery.preparation_ready_at)||siteKitchenReady} className="min-h-12 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-2 text-xs font-black text-emerald-200 disabled:opacity-50">{delivery.preparation_ready_at||siteKitchenReady?'Pronto confirmado':'Marcar pronto'}</button>}
