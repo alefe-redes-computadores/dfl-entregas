@@ -775,7 +775,7 @@ function DeliveryDetailsContent() {
       </OrderDetailPane>
       <OrderDetailPane tab="mensagens" active={orderTab}>
       {chronologicalHistory.length>0&&<section className="rounded-[24px] border border-zinc-800 bg-zinc-900/40 p-4" aria-label="Linha do tempo do pedido">
-        <div className="flex items-center justify-between gap-3"><h2 className="text-sm font-black text-zinc-100">Histórico do pedido</h2><span className="text-[10px] text-zinc-400">{chronologicalHistory.length} registros</span></div>
+        <div className="flex items-center justify-between gap-3"><h2 className="text-sm font-black text-zinc-100">Histórico do pedido</h2><span className="text-[10px] text-zinc-400">{chronologicalHistory.length} {chronologicalHistory.length===1?"registro":"registros"}</span></div>
         <ol className="mt-4 space-y-3">{chronologicalHistory.map(({key,label,at,Icon,tone})=><li key={key} className="flex items-center gap-3"><span className={'grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-zinc-700 bg-zinc-950/60 '+tone}><Icon size={17}/></span><span className="min-w-0 flex-1"><b className="block text-xs text-zinc-100">{label}</b><small className="block text-[11px] text-zinc-400">{dateTime(at)}</small></span></li>)}</ol>
         {!delivery.completed&&!cancelled&&<p className="mt-3 border-t border-zinc-800 pt-3 text-[11px] text-zinc-400">Conclusão ainda pendente.</p>}
       </section>}
