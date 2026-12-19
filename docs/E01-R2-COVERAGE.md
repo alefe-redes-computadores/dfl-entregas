@@ -16,7 +16,8 @@ Legenda: **IMPL** implementado+validado (tsc + teste) · **EXISTENTE** já corre
 | E01-D10 / EN27 | Compartilhar com motoboy | **EXISTENTE** | `RouteAccordion`: Rota/Checklist/Dinheiro × Compacta/Orientada, prévia do texto exato, checklist em texto ou imagem. Auditoria das 4 combinações em aparelho: **HOMOL**. |
 | E01-D02 | Cartão compacto/detalhado | **PARCIAL** | Cartão já expande ("Detalhes da parada"); alternância global: **ABERTO**. |
 | EN21 | Rascunho de rota persistente | **IMPL** (sessionStorage; limpo ao salvar) | `app/rotas/nova/page.tsx`. |
-| EN28 / V02 | Reorganização do formulário de nova entrega | **ABERTO** | |
+| EN05 | Seções vazias na Home | **EXISTENTE** | Concluídos só renderizam com `closedRoutes.length>0`; histórico acessível. |
+| EN28 / V02 | Formulário de nova entrega | **PARCIAL** | Rascunho persistente + proteção de saída já existem (`delivery-form-draft`, `OperationalDraftGuard`). Reagrupamento visual por tarefa: **ABERTO** (exige validação em aparelho). |
 | EN29 / V05 | Estatísticas na visão rápida | **ABERTO** | |
 | EN22 / EN23 / D11 | Ferramentas de rota / checagem de saída | **ABERTO** | |
 | EN01 | Duplicidade relacional de cliente | **ABERTO** | `activeCustomer` (`!merged_into`) protege listagens; sem reprodução ainda. |
