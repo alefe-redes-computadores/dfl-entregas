@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Download, Save, Search, ShoppingCart, TrendingDown, TrendingUp, HardDrive, X, Pencil } from 'lucide-react';
 import { FilterSheet } from '@/components/ui/FilterSheet';
+import { StockBarcodeFinder } from '@/components/stock/StockBarcodeFinder';
 import { toast } from '@/lib/operational-toast';
 import type { StockSupply, StockSupplyItem } from '@/types';
 import { useAppStore } from '@/store/useAppStore';
@@ -216,6 +217,11 @@ function AccountShoppingSession({supply,onFinish,busy,uid}:ShoppingSessionProps&
           <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar item" aria-label="Buscar item da compra" className="min-w-0 flex-1 bg-transparent text-sm text-zinc-100 outline-none"/>
           {query && <button type="button" onClick={() => setQuery('')} aria-label="Limpar busca" className="grid h-8 w-8 place-items-center"><X size={15}/></button>}
         </label>
+        <StockBarcodeFinder compact products={products} onSelect={product => {
+          const listed = items.find(item => item.stock_product_id === product.id);
+          if (!listed) { toast.warning(`${product.name} não está nesta lista de compra.`); return; }
+          setOnlyPending(false); setQuery(listed.name);
+        }}/>
         <button type="button" aria-pressed={onlyPending} onClick={() => setOnlyPending(value => !value)} className={`min-h-11 rounded-xl border px-3 text-xs font-bold ${onlyPending ? 'border-amber-500/40 bg-amber-500/10 text-amber-300' : 'border-zinc-800 text-zinc-400'}`}>Pendentes · {pending}</button>
       </div>
       <div className="mt-4 space-y-2">

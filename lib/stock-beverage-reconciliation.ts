@@ -69,14 +69,18 @@ export function buildBeverageStockReview(deliveries:Delivery[],products:StockPro
 export function buildBeverageStockSuggestions(deliveries:Delivery[],products:StockProduct[],movements:StockMovement[],dismissed:string[]=[],now=new Date()){return buildBeverageStockReview(deliveries,products,movements,dismissed,now).suggestions}
 
 /** Vínculo confiável pedido→produto: escolha explícita do catálogo ou correspondência única. Ambíguo/desconhecido não baixa nada. */
-export function resolveDeliveryBeverages(d:Delivery,products:StockProduct[]):{product:StockProduct;quantity:number;label:string}[]{
- if(!d.drinks?.trim())return[];
- const catalog=new Map<string,StockProduct[]>();
+export type BeverageCatalog=Map<string,StockProduct[]>;
+export function buildBeverageCatalog(products:StockProduct[]):BeverageCatalog{
+ const catalog:BeverageCatalog=new Map();
  for(const product of products){
    if(!product.active||product.unit!=='un')continue;
    const key=catalogKey(product.name);if(!key)continue;
    catalog.set(key,[...(catalog.get(key)||[]),product]);
  }
+ return catalog;
+}
+export function resolveDeliveryBeverages(d:Delivery,products:StockProduct[],catalog:BeverageCatalog=buildBeverageCatalog(products)):{product:StockProduct;quantity:number;label:string}[]{
+ if(!d.drinks?.trim())return[];
  const review=reviewBeverageField(d.drinks);
  const explicit=d.source_system==='dfl_site'?[]:reconcileBeverageCatalogLinks(d.drinks,d.drinks_catalog_links);
  const found=new Map<string,{product:StockProduct;quantity:number;label:string}>();

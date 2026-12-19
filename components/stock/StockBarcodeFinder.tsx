@@ -12,9 +12,11 @@ type DetectorConstructor = new (options?: { formats?: string[] }) => BrowserDete
 const normalize = (value: string) => value.replace(/\s/g, '').toUpperCase();
 
 /** Consulta SOMENTE o catálogo já carregado. Câmera é ligada por ação explícita. */
-export function StockBarcodeFinder({ products, onSelect }: {
+export function StockBarcodeFinder({ products, onSelect, compact = false }: {
   products: readonly StockProduct[];
   onSelect: (product: StockProduct) => void;
+  /** Botão só com ícone (barras de busca estreitas). */
+  compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -108,9 +110,11 @@ export function StockBarcodeFinder({ products, onSelect }: {
   };
 
   return <>
-    <button type="button" onClick={() => { setOpen(true); setMessage(''); }} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[.07] px-3 text-[10px] font-black text-emerald-300 active:scale-[.98]">
+    {compact
+      ? <button type="button" aria-label="Buscar por código de barras" onClick={() => { setOpen(true); setMessage(''); }} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-emerald-500/20 bg-emerald-500/[.07] text-emerald-300 active:scale-[.98]"><Barcode size={17}/></button>
+      : <button type="button" onClick={() => { setOpen(true); setMessage(''); }} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[.07] px-3 text-[10px] font-black text-emerald-300 active:scale-[.98]">
       <Barcode size={17}/> Buscar código de barras
-    </button>
+    </button>}
     {open && typeof document !== 'undefined' && createPortal(<div role="dialog" aria-modal="true" aria-label="Localizar produto por código de barras" className="fixed inset-0 z-[340] flex items-end justify-center overflow-hidden bg-black/80 px-3 pt-[max(16px,env(safe-area-inset-top))] pb-[max(20px,env(safe-area-inset-bottom))] backdrop-blur-sm">
       <section className="max-h-[calc(100dvh-24px)] w-full max-w-md overflow-y-auto overscroll-contain rounded-[28px] border border-zinc-700 bg-zinc-950 p-4 shadow-2xl">
         <div className="flex items-center justify-between"><div><p className="text-[9px] font-black uppercase tracking-[.15em] text-emerald-400">Busca rápida</p><h2 className="mt-1 font-heading text-lg font-black text-zinc-100">Código de barras</h2></div><button type="button" onClick={() => { stop(); setOpen(false); }} aria-label="Fechar leitor" className="grid h-11 w-11 place-items-center rounded-xl bg-zinc-900"><X size={18}/></button></div>

@@ -1,7 +1,7 @@
 import type { Delivery, StockMovement, StockProduct } from '@/types';
 import type { StockMovementDraft } from '@/lib/stock-mutation-plan';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
-import { beverageAutoHandled, resolveDeliveryBeverages } from '@/lib/stock-beverage-reconciliation';
+import { beverageAutoHandled, buildBeverageCatalog, resolveDeliveryBeverages } from '@/lib/stock-beverage-reconciliation';
 
 /** EI01 — baixa automática de bebidas na efetivação do pedido (`completed`).
  *  Idempotente por id determinístico; edição aplica só a diferença; cancelamento/reabertura reverte uma vez.
@@ -14,24 +14,28 @@ const effective = (d: Delivery) => beverageAutoHandled(d) && !isCancelledSiteDel
 export function planBeverageAutoDeductions(deliveries: Delivery[], products: StockProduct[], movements: StockMovement[]): StockMovementDraft[] {
   const applied = new Map<string, number>(); // `${deliveryId}|${productId}` -> líquido baixado
   const counts = new Map<string, number>();
+  const appliedProducts = new Map<string, Set<string>>(); // pedido -> produtos já movimentados
   for (const m of movements) {
     if (!isAuto(m)) continue;
     const deliveryId = m.source_delivery_ids?.[0] ?? m.id.split(':')[1];
     const key = `${deliveryId}|${m.product_id}`;
     applied.set(key, (applied.get(key) ?? 0) + (m.type === 'saida' ? m.quantity : m.type === 'entrada' ? -m.quantity : 0));
     counts.set(key, (counts.get(key) ?? 0) + 1);
+    if (!appliedProducts.has(deliveryId)) appliedProducts.set(deliveryId, new Set());
+    appliedProducts.get(deliveryId)!.add(m.product_id);
   }
+  const catalog = buildBeverageCatalog(products);
   const drafts: StockMovementDraft[] = [];
   const byId = new Map(deliveries.map(d => [d.id, d]));
   const productById = new Map(products.map(p => [p.id, p]));
-  const touched = new Set<string>([...applied.keys()].map(k => k.split('|')[0]));
+  const touched = new Set<string>(appliedProducts.keys());
   for (const d of deliveries) if (beverageAutoHandled(d) && d.drinks?.trim()) touched.add(d.id);
   for (const deliveryId of touched) {
     const d = byId.get(deliveryId);
     if (!d) continue; // pedido removido: sem reversão silenciosa de histórico
     const desired = new Map<string, { qty: number; label: string }>();
-    if (effective(d)) for (const r of resolveDeliveryBeverages(d, products)) desired.set(r.product.id, { qty: r.quantity, label: r.label });
-    const productIds = new Set([...desired.keys(), ...[...applied.keys()].filter(k => k.startsWith(deliveryId + '|')).map(k => k.split('|')[1])]);
+    if (effective(d)) for (const r of resolveDeliveryBeverages(d, products, catalog)) desired.set(r.product.id, { qty: r.quantity, label: r.label });
+    const productIds = new Set([...desired.keys(), ...(appliedProducts.get(deliveryId) ?? [])]);
     for (const productId of productIds) {
       const product = productById.get(productId);
       if (!product) continue;

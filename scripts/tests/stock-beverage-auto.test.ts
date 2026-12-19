@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { planBeverageAutoDeductions } from '../../lib/stock-beverage-auto';
 import { buildBeverageStockReview } from '../../lib/stock-beverage-reconciliation';
-const prod = (id: string, name: string) => ({ id, name, unit: 'un', active: true, current_balance: 24 }) as never;
+const prod = (id: string, name: string) => ({ id, name, unit: 'un', active: true, current_quantity: 24 }) as never;
 const coca1 = prod('p1', 'Coca-Cola 1L'), coca2 = prod('p2', 'Coca-Cola 2L');
 const order = (drinks: string, extra: object = {}) => ({ id: 'd1', origin: 'loja', drinks, completed: true, completed_at: '2026-12-21T15:00:00.000Z', ...extra }) as never;
 const apply = (drafts: any[], list: any[]) => [...list, ...drafts.map(d => ({ ...d, balance_before: 0, balance_after: 0 }))];
@@ -41,3 +41,28 @@ assert.equal(plan(order('Coca 1L')).length, 0);
 const rev = buildBeverageStockReview([order('Coca 1L')], [coca1], [], [], new Date('2026-12-23T12:00:00Z'));
 assert.equal(rev.suggestions.length, 0, 'sem baixa em duplicidade pela revisão manual');
 console.log('stock-beverage-auto OK');
+
+// Aceitação do caderno com o planejador canônico de saldo (planStockMovement): 24 → 23 → 23 → 22 → 24
+import { planStockMovement } from '../../lib/stock-mutation-plan';
+{
+  let product: any = { id: 'p1', name: 'Coca-Cola 1L', unit: 'un', active: true, current_quantity: 24, minimum_quantity: 0 };
+  let records: any[] = [];
+  const run = (d: any) => {
+    for (const draft of planBeverageAutoDeductions([d], [product], records)) {
+      if (records.some(r => r.id === draft.id)) continue; // id existente = no-op (transação)
+      const plan = planStockMovement(product, draft as never, '2026-12-21T15:00:00.000Z');
+      product = plan.changed; records = [...records, plan.record];
+    }
+    return product.current_quantity;
+  };
+  assert.equal(run(order('Coca 1L')), 23, 'pedido efetivado');
+  assert.equal(run(order('Coca 1L')), 23, 'replay');
+  assert.equal(run(order('2x Coca 1L')), 22, 'edição para dois');
+  assert.equal(run(order('2x Coca 1L', { completed: false })), 24, 'cancelamento/reabertura');
+  assert.equal(run(order('2x Coca 1L', { completed: false })), 24, 'reversão única');
+  assert.ok(records.every(r => r.source_kind === 'delivery_beverage_auto' && r.source_delivery_ids[0] === 'd1'), 'auditoria: origem e pedido');
+  // saldo insuficiente: o planejador recusa explicitamente (o executor alerta e não bloqueia o app)
+  product = { ...product, current_quantity: 0 }; records = [];
+  assert.throws(() => run(order('Coca 1L')), /Saldo insuficiente/);
+}
+console.log('stock-beverage-auto acceptance OK');
