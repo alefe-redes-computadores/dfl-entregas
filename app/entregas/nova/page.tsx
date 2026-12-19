@@ -623,7 +623,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
     if (phone) setActivePhone(formatPhoneInput(phone));
     // EN02: só a informação do DESTINO escolhido pré-preenche o pedido. A observação permanente
     // do cliente e as de outros endereços/pedidos nunca são copiadas para o pedido.
-    const destinationNote=fulfillmentMode==='delivery'?addressNoteDefault(c,(chosenAddress??customerAddresses(c).find(item=>item.address===address))?.id):'';
+    const destinationNote=addressNoteDefault(c,fulfillmentMode==='delivery'?(chosenAddress??customerAddresses(c).find(item=>item.address===address))?.id:undefined);
     if (destinationNote&&!activeObservation.trim()) setActiveObservation(destinationNote);
     // A escolha de outro destino nunca herda coordenadas do endereco padrao.
     const mapsLink=chosenAddress ? (chosenAddress.maps_link || '') : (c.maps_link || '');

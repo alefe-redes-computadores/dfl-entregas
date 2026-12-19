@@ -94,11 +94,17 @@ export function notesForContext(
     .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
 }
 
-/** Texto do destino para pré-preencher UM pedido: apenas o endereço escolhido. */
+/**
+ * Texto para pré-preencher UM pedido: a nota do endereço escolhido. Compatibilidade: cadastros antigos
+ * (sem nenhuma nota estruturada) mantêm o comportamento anterior de sugerir o campo legado
+ * `observation`; assim que existir nota estruturada, só o escopo do endereço escolhido é usado.
+ * O pedido nunca grava de volta no cliente (ver EN02).
+ */
 export function addressNoteDefault(
-  customer: Pick<Customer, 'relationship_notes'> | undefined | null,
+  customer: Pick<Customer, 'relationship_notes' | 'observation'> | undefined | null,
   addressId: string | undefined,
 ): string {
+  if (customer && !(customer.relationship_notes || []).length) return (customer.observation || '').trim();
   if (!addressId) return '';
   return notesForContext(customer, { scope: 'address', addressId })[0]?.text ?? '';
 }

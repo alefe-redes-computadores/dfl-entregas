@@ -32,4 +32,8 @@ assert.equal(relationshipNotes({relationship_notes:[{id:'x'} as any,...n]}).leng
 // limite 200 mantém os mais recentes
 let big:any[]=[];for(let i=0;i<205;i++)big=appendRelationshipNote(big,{scope:'customer',text:'n'+i},'i'+i,now);
 assert.equal(big.length,200);assert.equal(big[199].text,'n204');assert.equal(big[0].text,'n5');
+// Compatibilidade: cadastro antigo sem notas estruturadas sugere o campo legado; com notas, só o escopo do endereço
+assert.equal(addressNoteDefault({ observation: 'Somente A' } as never, undefined), 'Somente A');
+assert.equal(addressNoteDefault({ observation: 'Somente A', relationship_notes: [] } as never, 'A1'), 'Somente A');
+assert.equal(addressNoteDefault({ observation: 'Legado', relationship_notes: c.relationship_notes } as never, 'A3'), '', 'com notas estruturadas o legado não vaza');
 console.log('relationship-notes: OK');
