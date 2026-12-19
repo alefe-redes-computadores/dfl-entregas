@@ -1,4 +1,5 @@
 import { doc, runTransaction, type Firestore } from 'firebase/firestore';
+import { createStorageLedger, type ManualNumberLedger } from '@/lib/manual-order-number';
 
 /**
  * Espaço de numeração por aparelho (Local First).
@@ -36,13 +37,17 @@ export function slotTag(slot: number): string {
   return out;
 }
 
-function randomChars(length: number, random: () => number): string {
+function randomChars(length: number, random?: () => number): string {
   let out = '';
-  for (let i = 0; i < length; i += 1) out += ALPHABET[Math.floor(random() * ALPHABET.length) % ALPHABET.length];
+  const bytes = new Uint8Array(length);
+  // Fonte criptográfica quando disponível; Math.random só como último recurso.
+  if (!random && typeof crypto !== 'undefined' && 'getRandomValues' in crypto) crypto.getRandomValues(bytes);
+  else for (let i = 0; i < length; i += 1) bytes[i] = Math.floor((random ?? Math.random)() * 256);
+  for (let i = 0; i < length; i += 1) out += ALPHABET[bytes[i] % ALPHABET.length];
   return out;
 }
 
-export function deviceId(storage: StorageLike | null = defaultStorage(), random: () => number = Math.random): string {
+export function deviceId(storage: StorageLike | null = defaultStorage(), random?: () => number): string {
   const kept = storage?.getItem(ID_KEY);
   if (kept) return kept;
   const created = (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : randomChars(24, random)).toLowerCase();
@@ -59,12 +64,13 @@ export function cachedDeviceSlot(storage: StorageLike | null = defaultStorage())
 }
 
 /** Tag do espaço atual: do aparelho (alocado) ou provisório aleatório e persistente enquanto não houver alocação. */
-export function manualNumberTag(storage: StorageLike | null = defaultStorage(), random: () => number = Math.random): string {
+export function manualNumberTag(storage: StorageLike | null = defaultStorage(), random?: () => number): string {
   const slot = cachedDeviceSlot(storage);
   if (slot) return slotTag(slot);
   let provisional = storage?.getItem(PROVISIONAL_KEY) || '';
-  if (!/^0[0-9A-Z]{4}-$/.test(provisional)) {
-    provisional = `0${randomChars(4, random)}-`;
+  if (!/^0[0-9A-Z]{4,8}-$/.test(provisional)) {
+    // 6 caracteres (~1 bilhão de espaços) em vez de 4: colisão entre aparelhos ainda não registrados deixa de ser plausível.
+    provisional = `0${randomChars(6, random)}-`;
     try { storage?.setItem(PROVISIONAL_KEY, provisional); } catch { /* ignora */ }
   }
   return provisional;
@@ -86,4 +92,10 @@ export async function ensureDeviceSlot(db: Firestore, storage: StorageLike | nul
   });
   try { storage?.setItem(SLOT_KEY, JSON.stringify({ id, slot })); } catch { /* ignora */ }
   return slot;
+}
+
+let sharedLedger: ManualNumberLedger | null = null;
+/** Livro-razão da sequência deste aparelho (persistente em localStorage; memória se indisponível). */
+export function manualNumberLedger(): ManualNumberLedger {
+  return (sharedLedger ??= createStorageLedger(defaultStorage()));
 }

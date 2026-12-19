@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { findDuplicateOrderNumbers, needsManualOrderNumber, nextManualOrderNumber, withManualOrderNumber } from '../../lib/manual-order-number';
+import { createStorageLedger, findDuplicateOrderNumbers, needsManualOrderNumber, nextManualOrderNumber, withManualOrderNumber } from '../../lib/manual-order-number';
 import { cachedDeviceSlot, manualNumberTag, slotTag } from '../../lib/device-slot';
 const at = new Date(2026, 11, 19, 20, 0);
 const base = { id: 'd1', origin: 'loja' } as never;
@@ -56,10 +56,53 @@ assert.equal((next2 as { order_id: string }).order_id, '261219-A006');
 assert.deepEqual(merged.map(x => x.order_id).slice(0, 5), a.map(x => x.order_id), 'números já emitidos nunca mudam');
 // Sem espaço alocado: espaço provisório aleatório, estável no aparelho e disjunto dos espaços alocados
 const fresh = mem(); const t1 = manualNumberTag(fresh); const t2 = manualNumberTag(fresh);
-assert.match(t1, /^0[0-9A-Z]{4}-$/); assert.equal(t1, t2, 'provisório persistente');
+assert.match(t1, /^0[0-9A-Z]{6}-$/); assert.equal(t1, t2, 'provisório persistente');
 const prov = withManualOrderNumber({ id: 'p', origin: 'loja' } as never, [], at, [], t1) as { order_id: string };
-assert.match(prov.order_id, /^261219-0[0-9A-Z]{4}-001$/);
+assert.match(prov.order_id, /^261219-0[0-9A-Z]{6}-001$/);
 assert.equal(nextManualOrderNumber([prov.order_id], at, t1), prov.order_id.replace('-001', '-002'));
 // duplicatas legadas são apenas diagnosticadas
 assert.equal(findDuplicateOrderNumbers([{ id: 'x', order_id: '261219-001' }, { id: 'y', order_id: '261219-001' }, { id: 'z', order_id: '1042' }]).size, 1);
+
+// ── MASTER-R01: autoridade local da sequência (livro-razão) ──
+const led = () => createStorageLedger(mem());
+{
+  const ledger = led();
+  // concorrência no MESMO aparelho: duas chamadas antes de qualquer atualização do estado
+  const c1 = withManualOrderNumber({ id: 'c1', origin: 'loja' } as never, [], at, [], '', ledger) as { order_id: string };
+  const c2 = withManualOrderNumber({ id: 'c2', origin: 'loja' } as never, [], at, [], '', ledger) as { order_id: string };
+  assert.equal(c1.order_id, '261219-001'); assert.equal(c2.order_id, '261219-002', 'concorrência local sem repetição');
+  // exclusão: apagar o último pedido não faz o número voltar
+  const afterDelete = withManualOrderNumber({ id: 'c3', origin: 'loja' } as never, [c1 as never], at, [], '', ledger) as { order_id: string };
+  assert.equal(afterDelete.order_id, '261219-003', 'número de pedido excluído nunca é reutilizado');
+  // cache restaurado/limpo (estado local vazio): continua do livro-razão
+  const restored = withManualOrderNumber({ id: 'c4', origin: 'loja' } as never, [], at, [], '', ledger) as { order_id: string };
+  assert.equal(restored.order_id, '261219-004');
+  // reprocessamento / reenvio após ACK perdido: mesmo id → mesmo número, nada consumido
+  const retry = withManualOrderNumber({ id: 'c2', origin: 'loja' } as never, [], at, [], '', ledger) as { order_id: string };
+  assert.equal(retry.order_id, '261219-002', 'idempotente por id mesmo sem o pedido no estado');
+  const nextAfterRetry = withManualOrderNumber({ id: 'c5', origin: 'loja' } as never, [], at, [], '', ledger) as { order_id: string };
+  assert.equal(nextAfterRetry.order_id, '261219-005');
+  // dados remotos à frente do livro-razão (outro aparelho do mesmo espaço após reinstalação): vence o maior
+  const ahead = withManualOrderNumber({ id: 'c6', origin: 'loja' } as never, [{ id: 'z', order_id: '261219-020' } as never], at, [], '', ledger) as { order_id: string };
+  assert.equal(ahead.order_id, '261219-021');
+  // lote: mesmas garantias com reservas
+  const b1 = withManualOrderNumber({ id: 'b1', origin: 'loja' } as never, [], at, ['261219-021'], '', ledger) as { order_id: string };
+  assert.equal(b1.order_id, '261219-022');
+  // espaços independentes no mesmo livro-razão
+  const other = withManualOrderNumber({ id: 'o1', origin: 'loja' } as never, [], at, [], 'A', ledger) as { order_id: string };
+  assert.equal(other.order_id, '261219-A001');
+  // armazenamento ilegível: não quebra e continua numerando
+  const broken = createStorageLedger({ getItem: () => '{oops', setItem: () => { throw new Error('quota'); } });
+  const x1 = withManualOrderNumber({ id: 'x1', origin: 'loja' } as never, [], at, [], '', broken) as { order_id: string };
+  const x2 = withManualOrderNumber({ id: 'x2', origin: 'loja' } as never, [], at, [], '', broken) as { order_id: string };
+  assert.notEqual(x1.order_id, x2.order_id);
+  // provisório de 4 caracteres já gravado em aparelho antigo continua válido
+  assert.equal(nextManualOrderNumber(['261219-0AB12-003'], at, '0AB12-'), '261219-0AB12-004');
+}
+// aparelhos novos e não registrados nunca compartilham espaço provisório (amostra grande)
+{
+  const tags = new Set<string>();
+  for (let i = 0; i < 5000; i += 1) tags.add(manualNumberTag(mem()));
+  assert.equal(tags.size, 5000, 'espaços provisórios distintos');
+}
 console.log('manual-order-number: OK');

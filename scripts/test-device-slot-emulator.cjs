@@ -39,9 +39,9 @@ async function main(){
   assert.equal(doc.next,N+1,'contador não avança em repetição');
   // OFFLINE: cada aparelho numera 25 pedidos do dia sem ver os dos outros; depois reconciliam.
   const local=devices.map((d,i)=>{
-   const tag=slots.manualNumberTag(d.storage),list=[];
+   const tag=slots.manualNumberTag(d.storage),list=[],ledger=numbers.createStorageLedger(d.storage);
    assert.equal(tag,slots.slotTag(got[i]));
-   for(let k=0;k<25;k++)list.push(numbers.withManualOrderNumber({id:d.id+'-o'+k,origin:'loja'},list,at,[],tag));
+   for(let k=0;k<25;k++)list.push(numbers.withManualOrderNumber({id:d.id+'-o'+k,origin:'loja'},list,at,[],tag,ledger));
    return list;
   });
   const merged=local.flat();
