@@ -12,7 +12,7 @@ import { exactWriteStorage } from '@/lib/store/exactWriteStorage';
 import { archiveNativeLegacyOperationalCache } from '@/lib/operation/financial-cache-archive';
 import {compatibleFinancialClaims,financialEpochBuild,FINANCIAL_CACHE_KEY,newFinancialEncoding} from '@/lib/operation/financial-epoch';
 import {assertNewFinancialEncodingAuthorized} from '@/lib/operation/financial-epoch-client';
-import { collection, doc, setDoc, getDoc, getDocFromServer, getDocs, getDocsFromServer, updateDoc, deleteDoc, writeBatch, deleteField, arrayUnion, runTransaction, query, where, limit as firestoreLimit } from 'firebase/firestore';
+import { collection, doc, setDoc, getDoc, getDocFromServer, getDocs, getDocsFromServer, updateDoc, deleteDoc, writeBatch, deleteField, arrayUnion, arrayRemove, runTransaction, query, where, limit as firestoreLimit } from 'firebase/firestore';
 import { assertEntityRevision, guardedEntityUpdate, nextEntityRevision } from '@/lib/store/guardedEntityUpdate';
 import {samePurchaseCreationIntent,PurchaseAttemptConflict} from '@/lib/operation/purchase-draft-authority';
 import {assertReceiptDocumentConsistent} from '@/lib/operation/purchase-receipt';
@@ -471,6 +471,8 @@ interface AppState {
   updateCustomer: (id: string, updatedData: Partial<Customer>, expectedUpdatedAt?: string|null) => Promise<void>;
   /** Histórico de relacionamento por escopo (cliente/endereço/pedido); transacional e idempotente por id. */
   addCustomerRelationshipNote: (customerId: string, input: RelationshipNoteInput, noteId?: string) => Promise<void>;
+  /** Marca/desmarca um item do checklist de preparo sem reescrever a lista inteira (arrayUnion/arrayRemove). */
+  togglePreparationItem: (deliveryId: string, key: string, checked: boolean) => Promise<void>;
   mergeCustomers: (sourceId: string, targetId: string) => Promise<{ deliveriesMoved: number }>;
   addMotoboy: (motoboy: Motoboy) => Promise<void>;
   updateMotoboy: (id: string, updatedData: Partial<Motoboy>, expectedUpdatedAt?: string|null) => Promise<void>;
@@ -4598,6 +4600,25 @@ export const useAppStore = create<AppState>()(
             ...(item.updated_at === optimistic.updated_at ? { updated_at: previous.updated_at } : {}),
           }) }));
           console.error(error);
+          throw error;
+        }
+      },
+
+      togglePreparationItem: async (deliveryId, key, checked) => {
+        const previous = get().deliveries.find(item => item.id === deliveryId);
+        if (!previous) throw new Error('Entrega não encontrada.');
+        if (previous.preparation_ready_at) throw new Error('Pedido já marcado como pronto.');
+        const current = new Set(previous.preparation_checklist ?? []);
+        if (current.has(key) === checked) return;
+        const now = new Date().toISOString();
+        const applyKey = (list: readonly string[] | undefined, on: boolean) => { const next = new Set(list ?? []); if (on) next.add(key); else next.delete(key); return [...next]; };
+        // Local imediato; no servidor só este item muda (dois aparelhos marcando itens diferentes não se sobrescrevem).
+        set(state => ({ deliveries: state.deliveries.map(item => item.id === deliveryId ? { ...item, preparation_checklist: applyKey(item.preparation_checklist, checked), updated_at: now } : item) }));
+        try {
+          await queueEntityWrite('deliveries', deliveryId, () =>
+            updateDoc(doc(db, 'deliveries', deliveryId), { preparation_checklist: checked ? arrayUnion(key) : arrayRemove(key), updated_at: now }));
+        } catch (error) {
+          set(state => ({ deliveries: state.deliveries.map(item => item.id === deliveryId ? { ...item, preparation_checklist: applyKey(item.preparation_checklist, !checked), ...(item.updated_at === now ? { updated_at: previous.updated_at } : {}) } : item) }));
           throw error;
         }
       },

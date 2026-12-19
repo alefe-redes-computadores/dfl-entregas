@@ -624,7 +624,11 @@ const [routeId, setRouteId] = useState(requestedRouteId);
     // EN02: só a informação do DESTINO escolhido pré-preenche o pedido. A observação permanente
     // do cliente e as de outros endereços/pedidos nunca são copiadas para o pedido.
     const destinationNote=addressNoteDefault(c,fulfillmentMode==='delivery'?(chosenAddress??customerAddresses(c).find(item=>item.address===address))?.id:undefined);
-    if (destinationNote&&!activeObservation.trim()) setActiveObservation(destinationNote);
+    // Trocar de destino substitui a nota que o sistema pôs para o destino anterior; texto digitado é preservado.
+    const previousReceipt=activeExtra?activeExtra.selectionReceipt:selectionReceipt;
+    const autoFilledObservation=!!previousReceipt&&previousReceipt.applied.observation!==previousReceipt.before.observation&&activeObservation===previousReceipt.applied.observation;
+    const nextObservation=!activeObservation.trim()?(destinationNote||activeObservation):autoFilledObservation?(destinationNote||previousReceipt!.before.observation):activeObservation;
+    if (nextObservation!==activeObservation) setActiveObservation(nextObservation);
     // A escolha de outro destino nunca herda coordenadas do endereco padrao.
     const mapsLink=chosenAddress ? (chosenAddress.maps_link || '') : (c.maps_link || '');
     if(fulfillmentMode==='delivery')setActiveMapsLink(mapsLink || '');
@@ -636,7 +640,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
       name:c.name,neighborhood,phone:phone?formatPhoneInput(phone):activePhone,
       address:fulfillmentMode==='delivery'&&address?address:activeAddress,
       mapsLink:fulfillmentMode==='delivery'?mapsLink||'':activeMapsLink,
-      observation:destinationNote&&!activeObservation.trim()?destinationNote:activeObservation
+      observation:nextObservation
     }};
     if(activeExtra)updateActiveExtra({selectionReceipt:receipt,neighborhood});
     else {setSelectionReceipt(receipt);setSelectedAddressNeighborhood(neighborhood);}

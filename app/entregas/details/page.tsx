@@ -52,7 +52,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { OrderDetailPane, OrderDetailTabBar, type OrderDetailTab } from '@/components/deliveries/OrderDetailTabs';
 import { CustomerRelationshipHistory } from '@/components/customers/CustomerRelationshipHistory';
 import { customerAddresses } from '@/lib/customer-contact-book';
-import { preparationItems, preparationProgress, togglePreparationKey } from '@/lib/preparation-checklist';
+import { preparationItems, preparationProgress } from '@/lib/preparation-checklist';
 import {
   fulfillmentLabel,
   fulfillmentOperationalLabel,
@@ -125,6 +125,7 @@ function DeliveryDetailsContent() {
   const assemblyMember = useAppStore((state) => state.teamMembers.find((item) => item.id === route?.assembly_member_id));
   const isTrackingOwner = isSuperadminUid(useAppStore((state) => state.user?.uid));
   const updateDelivery = useAppStore((state) => state.updateDelivery);
+  const togglePreparationItem = useAppStore((state) => state.togglePreparationItem);
   const ifoodPendingConfirmations = useAppStore(
     (state) => state.ifoodPendingConfirmations,
   );
@@ -769,7 +770,8 @@ function DeliveryDetailsContent() {
       )}
 
       </OrderDetailPane>
-      <OrderDetailPane tab="mensagens" active={orderTab}>
+      {/* Sem a aba Mensagens (perfil sem acompanhamento), a linha do tempo fica na aba Pedido. */}
+      <OrderDetailPane tab={orderTabs.includes('mensagens')?'mensagens':'pedido'} active={orderTab}>
       {chronologicalHistory.length>0&&<section className="rounded-[24px] border border-zinc-800 bg-zinc-900/40 p-4" aria-label="Linha do tempo do pedido">
         <div className="flex items-center justify-between gap-3"><h2 className="text-sm font-black text-zinc-100">Histórico do pedido</h2><span className="text-[10px] text-zinc-400">{chronologicalHistory.length} {chronologicalHistory.length===1?"registro":"registros"}</span></div>
         <ol className="mt-4 space-y-3">{chronologicalHistory.map(({key,label,at,Icon,tone})=><li key={key} className="flex items-center gap-3"><span className={'grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-zinc-700 bg-zinc-950/60 '+tone}><Icon size={17}/></span><span className="min-w-0 flex-1"><b className="block text-xs text-zinc-100">{label}</b><small className="block text-[11px] text-zinc-400">{dateTime(at)}</small></span></li>)}</ol>
@@ -906,7 +908,7 @@ function DeliveryDetailsContent() {
           return <div className="mt-3" aria-label="Checklist de preparo">
             <div className="mb-1.5 flex items-center justify-between text-[11px] font-black"><span className="text-zinc-300">Itens separados</span><span className="tabular-nums text-amber-200">{progress.done}/{progress.total}</span></div>
             <div className="mb-2 h-1.5 overflow-hidden rounded-full bg-zinc-800" aria-hidden><span className="block h-full rounded-full bg-amber-400 transition-all" style={{width:Math.round(progress.done/progress.total*100)+'%'}}/></div>
-            <ul className="space-y-1">{items.map(item=>{const on=progress.checked.has(item.key);return <li key={item.key}><button type="button" role="checkbox" aria-checked={on} disabled={locked||isMarkingKitchen} onClick={()=>{void updateDelivery(delivery.id,{preparation_checklist:togglePreparationKey(delivery.preparation_checklist,item.key)}).catch(()=>toast.error('Não foi possível salvar a marcação. Tente novamente.'));}} className={'flex min-h-11 w-full items-center gap-2.5 rounded-xl border px-3 text-left text-xs font-semibold transition disabled:opacity-60 '+(on?'border-emerald-500/30 bg-emerald-500/[.07] text-zinc-400 line-through':'border-zinc-800 bg-zinc-950/40 text-zinc-100')}><span className={'grid h-5 w-5 shrink-0 place-items-center rounded-md border '+(on?'border-emerald-400 bg-emerald-500 text-zinc-950':'border-zinc-600')}>{on&&<CheckCircle2 size={13}/>}</span><span className="min-w-0 break-words">{item.label}</span></button></li>;})}</ul>
+            <ul className="space-y-1">{items.map(item=>{const on=progress.checked.has(item.key);return <li key={item.key}><button type="button" role="checkbox" aria-checked={on} disabled={locked||isMarkingKitchen} onClick={()=>{void togglePreparationItem(delivery.id,item.key,!on).catch(()=>toast.error('Não foi possível salvar a marcação. Tente novamente.'));}} className={'flex min-h-11 w-full items-center gap-2.5 rounded-xl border px-3 text-left text-xs font-semibold transition disabled:opacity-60 '+(on?'border-emerald-500/30 bg-emerald-500/[.07] text-zinc-400 line-through':'border-zinc-800 bg-zinc-950/40 text-zinc-100')}><span className={'grid h-5 w-5 shrink-0 place-items-center rounded-md border '+(on?'border-emerald-400 bg-emerald-500 text-zinc-950':'border-zinc-600')}>{on&&<CheckCircle2 size={13}/>}</span><span className="min-w-0 break-words">{item.label}</span></button></li>;})}</ul>
           </div>;
         })()}
         <p className="mt-2 text-[11px] text-zinc-500">Registre o preparo e a prontidão do pedido.</p>
@@ -997,7 +999,7 @@ function DeliveryDetailsContent() {
       </section>
 
       </OrderDetailPane>
-      <nav aria-label="Ações do pedido" className="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-800 bg-zinc-950/95 px-3 pb-[max(10px,env(safe-area-inset-bottom))] pt-2 backdrop-blur">
+      <nav aria-label="Ações do pedido" data-dfl-hide-on-keyboard className="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-800 bg-zinc-950/95 px-3 pb-[max(10px,env(safe-area-inset-bottom))] pt-2 backdrop-blur">
         <div className="mx-auto grid max-w-md grid-cols-4 gap-2">
           <button type="button" onClick={openWhatsApp} className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-bold text-zinc-200 active:bg-zinc-900">
             <MessageCircle size={19} className="text-emerald-300" />Contato

@@ -129,5 +129,9 @@ Revisão de correção em todo o diff. 7 defeitos reais encontrados e corrigidos
 | A13 | Preço automático ficava na linha após trocar produto/fornecedor sem histórico | sem sugestão válida, o preço que o automático pôs é retirado |
 | A14 | Zero digitado de propósito (bonificação) era sobrescrito pelo último preço | só campo vazio ou o valor do próprio automático é preenchido |
 | A15 | Campo Observação recolhia (perdendo foco/teclado) ao apagar o texto | seção aberta por conteúdo permanece aberta |
+| A16 | Linha do tempo do pedido ficava invisível para perfis sem a aba Mensagens | linha do tempo vai para a aba Pedido quando Mensagens não existe |
+| A17 | Barra fixa de ações cobria o campo digitado com o teclado aberto (Android) | `data-dfl-hide-on-keyboard` + regra global |
+| A18 | Marcações do checklist de preparo de dois aparelhos se sobrescreviam (lista inteira regravada) | ação `togglePreparationItem` com arrayUnion/arrayRemove do item tocado |
+| A19 | Trocar o destino mantinha a nota do destino anterior na observação (EN02) | nota automática do destino anterior é substituída; texto digitado é preservado (Novo pedido e Editar) |
 
-Residual documentado (não corrigido, exige mudança de autoridade): registrar nota avança `updated_at` do cliente e pode fazer um formulário de edição aberto em outro aparelho pedir revisão ("alterado em outro aparelho") — comportamento conservador, sem perda de dados.
+Residual documentado (não corrigido, exige mudança de autoridade): registrar nota avança `updated_at` do cliente e pode fazer um formulário de edição aberto em outro aparelho pedir revisão ("alterado em outro aparelho") — comportamento conservador, sem perda de dados. O mesmo vale para marcações do checklist de preparo durante uma edição aberta em outro aparelho.

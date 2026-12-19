@@ -549,7 +549,10 @@ const [routeId, setRouteId] = useState('');
     if (contactPhone) setPhone(formatPhoneInput(contactPhone));
     // EN02: só a nota do destino escolhido (ou, em cadastros sem notas estruturadas, a observação legada).
     const destinationNote=addressNoteDefault(c,fulfillmentMode==='delivery'?(chosenAddress??customerAddresses(c).find(item=>item.address===address))?.id:undefined);
-    if (destinationNote&&!observation.trim()) setObservation(destinationNote);
+    // Trocar de destino substitui a nota que o sistema pôs para o destino anterior; texto digitado é preservado.
+    const autoFilledObservation=!!selectionReceipt&&selectionReceipt.applied.observation!==selectionReceipt.before.observation&&observation===selectionReceipt.applied.observation;
+    const nextObservation=!observation.trim()?(destinationNote||observation):autoFilledObservation?(destinationNote||selectionReceipt!.before.observation):observation;
+    if (nextObservation!==observation) setObservation(nextObservation);
     // A escolha de outro destino nunca herda coordenadas do endereco padrao.
     const contactMap=chosenAddress ? (chosenAddress.maps_link || '') : (c.maps_link || '');
     if(fulfillmentMode==='delivery')setMapsLink(contactMap);
@@ -558,7 +561,7 @@ const [routeId, setRouteId] = useState('');
       address:fulfillmentMode==='delivery'&&address?address:before.address,
       mapsLink:fulfillmentMode==='delivery'?contactMap:before.mapsLink,
       neighborhood:fulfillmentMode==='delivery'?chosenAddress?.neighborhood||'':before.neighborhood,
-      observation:destinationNote&&!observation.trim()?destinationNote:before.observation}});
+      observation:nextObservation}});
     // Histórico do cliente não é código do pedido que está sendo editado.
     // O código persistido no pedido continua disponível no carregamento da entrega.
     setSelectedPlace(null);
