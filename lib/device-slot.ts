@@ -47,11 +47,16 @@ function randomChars(length: number, random?: () => number): string {
   return out;
 }
 
+let sessionDeviceId: string | null = null;
+let sessionProvisional: string | null = null;
 export function deviceId(storage: StorageLike | null = defaultStorage(), random?: () => number): string {
   const kept = storage?.getItem(ID_KEY);
   if (kept) return kept;
+  // Armazenamento que lê mas não grava: o id gerado vale para a sessão inteira (nunca um novo por chamada).
+  if (sessionDeviceId && storage === defaultStorage()) return sessionDeviceId;
   const created = (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : randomChars(24, random)).toLowerCase();
   try { storage?.setItem(ID_KEY, created); } catch { /* armazenamento indisponível: id vale só nesta sessão */ }
+  if (storage === defaultStorage()) sessionDeviceId = created;
   return created;
 }
 
@@ -67,30 +72,56 @@ export function cachedDeviceSlot(storage: StorageLike | null = defaultStorage())
 export function manualNumberTag(storage: StorageLike | null = defaultStorage(), random?: () => number): string {
   const slot = cachedDeviceSlot(storage);
   if (slot) return slotTag(slot);
-  let provisional = storage?.getItem(PROVISIONAL_KEY) || '';
+  let provisional = storage?.getItem(PROVISIONAL_KEY) || (storage === defaultStorage() ? sessionProvisional : '') || '';
   if (!/^0[0-9A-Z]{4,8}-$/.test(provisional)) {
     // 6 caracteres (~1 bilhão de espaços) em vez de 4: colisão entre aparelhos ainda não registrados deixa de ser plausível.
     provisional = `0${randomChars(6, random)}-`;
     try { storage?.setItem(PROVISIONAL_KEY, provisional); } catch { /* ignora */ }
+    if (storage === defaultStorage()) sessionProvisional = provisional;
   }
   return provisional;
 }
 
-/** Aloca (ou recupera) o espaço deste aparelho. Offline/erro: mantém o provisório e tenta de novo depois. */
-export async function ensureDeviceSlot(db: Firestore, storage: StorageLike | null = defaultStorage(), id: string = deviceId(storage)): Promise<number> {
-  const cached = cachedDeviceSlot(storage);
-  if (cached) return cached;
+function cachedSlotRecord(storage: StorageLike | null): { id?: string; slot?: number } | null {
+  try { return JSON.parse(storage?.getItem(SLOT_KEY) || 'null'); } catch { return null; }
+}
+
+/**
+ * Aloca, recupera ou CONFIRMA o espaço deste aparelho no servidor.
+ * - O cache local nunca é aceito às cegas: online, o espaço é conferido no documento (doc reiniciado,
+ *   outro projeto Firebase com o mesmo appId ou cache antigo).
+ * - `next` nunca fica abaixo do maior espaço já registrado (contador ausente/corrompido não reaproveita espaço).
+ * - Sem id persistido (armazenamento sem gravação), não aloca: evita um espaço novo a cada abertura.
+ * Offline/erro: mantém o espaço em cache (ou o provisório) e tenta de novo depois.
+ */
+export async function ensureDeviceSlot(db: Firestore, storage: StorageLike | null = defaultStorage(), explicitId?: string): Promise<number> {
+  const id = explicitId ?? deviceId(storage);
+  if (!explicitId && storage?.getItem(ID_KEY) !== id) throw new Error('Armazenamento local indisponível: espaço de numeração não alocado.');
+  const cachedRecord = cachedSlotRecord(storage);
+  const cached = cachedRecord?.id === id && Number.isInteger(cachedRecord.slot) && (cachedRecord.slot as number) >= 1 ? cachedRecord.slot as number : null;
   const ref = doc(db, 'store', 'device_slots');
-  const slot = await runTransaction(db, async transaction => {
-    const snap = await transaction.get(ref);
-    const data = (snap.exists() ? snap.data() : {}) as { next?: number; devices?: Record<string, { slot: number }> };
-    const known = data.devices?.[id]?.slot;
-    if (Number.isInteger(known) && (known as number) >= 1) return known as number;
-    const next = Number.isInteger(data.next) && (data.next as number) >= 1 ? (data.next as number) : 1;
-    transaction.set(ref, { next: next + 1, devices: { [id]: { slot: next, registered_at: new Date().toISOString() } } }, { merge: true });
-    return next;
-  });
-  try { storage?.setItem(SLOT_KEY, JSON.stringify({ id, slot })); } catch { /* ignora */ }
+  let slot: number;
+  try {
+    slot = await runTransaction(db, async transaction => {
+      const snap = await transaction.get(ref);
+      const data = (snap.exists() ? snap.data() : {}) as { next?: number; devices?: Record<string, { slot?: number }> };
+      const devices = data.devices ?? {};
+      const known = devices[id]?.slot;
+      if (Number.isInteger(known) && (known as number) >= 1) return known as number;
+      const taken = new Set(Object.entries(devices).filter(([key]) => key !== id).map(([, value]) => value?.slot).filter((value): value is number => Number.isInteger(value) && (value as number) >= 1));
+      const highest = Math.max(0, ...taken);
+      const counter = Number.isInteger(data.next) && (data.next as number) >= 1 ? (data.next as number) : 1;
+      let candidate = Math.max(counter, highest + 1);
+      // Cache válido e livre no servidor: re-registra o MESMO espaço (continuidade dos números já emitidos).
+      if (cached && !taken.has(cached)) candidate = cached;
+      transaction.set(ref, { next: Math.max(counter, highest + 1, candidate + 1), devices: { [id]: { slot: candidate, registered_at: new Date().toISOString() } } }, { merge: true });
+      return candidate;
+    });
+  } catch (error) {
+    if (cached) return cached;
+    throw error;
+  }
+  if (slot !== cached) { try { storage?.setItem(SLOT_KEY, JSON.stringify({ id, slot })); } catch { /* ignora */ } }
   return slot;
 }
 

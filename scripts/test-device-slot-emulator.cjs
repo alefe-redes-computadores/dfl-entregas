@@ -57,8 +57,26 @@ async function main(){
   const all=await firestore.getDocsFromServer(firestore.collection(devices[5].db,'deliveries'));
   const mine=new Set(merged.map(x=>x.id)),ids=all.docs.filter(d=>mine.has(d.id)).map(d=>d.data().order_id);
   assert.equal(ids.length,N*25);assert.equal(new Set(ids).size,N*25,'Firestore sem duplicidade');
+  // Contador ausente/corrompido: nunca reaproveita espaço já registrado.
+  const slotRef=firestore.doc(writer,'store','device_slots');
+  await firestore.updateDoc(slotRef,{next:firestore.deleteField()});
+  const late=mem();late.setItem('dfl:device-id:v1','device-late');
+  const lateSlot=await slots.ensureDeviceSlot(writer,late,'device-late');
+  assert.equal(lateSlot,N+1,'sem next: maior espaço registrado + 1, nunca 1');
+  // Documento reiniciado (ou outro projeto com o mesmo appId): cache livre é re-registrado; cache ocupado é trocado.
+  await firestore.deleteDoc(slotRef);
+  const holder=mem();holder.setItem('dfl:device-id:v1','device-holder');holder.setItem('dfl:device-slot:v1',JSON.stringify({id:'device-holder',slot:4}));
+  assert.equal(await slots.ensureDeviceSlot(writer,holder,'device-holder'),4,'cache livre mantém o mesmo espaço');
+  const clash=mem();clash.setItem('dfl:device-id:v1','device-clash');clash.setItem('dfl:device-slot:v1',JSON.stringify({id:'device-clash',slot:4}));
+  const moved=await slots.ensureDeviceSlot(writer,clash,'device-clash');
+  assert.notEqual(moved,4,'espaço ocupado por outro aparelho nunca é compartilhado');
+  assert.equal(slots.cachedDeviceSlot(clash),moved,'cache corrigido para o espaço confirmado');
+  assert.equal((await firestore.getDocFromServer(slotRef)).data().next,Math.max(moved,4)+1);
+  // Armazenamento que não grava: não aloca (sem espaço novo a cada abertura).
+  const readonly={getItem:()=>null,setItem:()=>{throw new Error('quota');}};
+  await assert.rejects(slots.ensureDeviceSlot(writer,readonly),/indisponível/);
   await assertFails(firestore.getDocFromServer(firestore.doc(env.authenticatedContext('synthetic-outsider').firestore(),'store','device_slots')));
-  console.log('DEVICE SLOTS FIRESTORE PASS: '+N+' aparelhos concorrentes, espaços únicos, idempotência, '+N*25+' pedidos offline reconciliados sem duplicidade, números estáveis, acesso restrito ao proprietário.');
+  console.log('DEVICE SLOTS FIRESTORE PASS: '+N+' aparelhos concorrentes, espaços únicos, idempotência, '+N*25+' pedidos offline reconciliados sem duplicidade, números estáveis, acesso restrito ao proprietário, contador corrompido/doc reiniciado sem espaço repetido.');
  }finally{await env.cleanup();}
 }
 main().catch(e=>{console.error(e);process.exit(1);});

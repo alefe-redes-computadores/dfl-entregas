@@ -50,28 +50,35 @@ export default function NovaRotaPage() {
 
   const [isSavingRoute, setIsSavingRoute] = useState(false);
   const routeSubmitLockRef = useRef(false);
-  const guard=useOperationalDraftGuard(safeReturnTo||routesReturn,isSavingRoute,{label:'Nova rota não salva',dirty:Boolean(name.trim()||motoboySelection||changeMoney||assemblyChoice!==undefined)});
-
   // EN21: rascunho da rota sobrevive a recarga/retorno acidental (somente sessão do aparelho; nunca dados de cliente).
-  const draftKey='dfl:route-draft:v1';
-  const draftRestored=useRef(false);
+  // Escopo por conta e dia operacional: outra conta ou outro dia nunca herdam o rascunho.
+  const draftKey='dfl:route-draft:v2:'+(user?.uid||'anon')+':'+todayDateKey;
+  const clearDraft=()=>{try{window.sessionStorage.removeItem(draftKey);window.sessionStorage.removeItem('dfl:route-draft:v1');}catch{/* storage indisponível */}};
+  const guard=useOperationalDraftGuard(safeReturnTo||routesReturn,isSavingRoute,{label:'Nova rota não salva',dirty:Boolean(name.trim()||motoboySelection||changeMoney||assemblyChoice!==undefined),onDiscard:()=>{clearDraft();return true;}});
+  const restoredKey=useRef('');
   useEffect(()=>{
-    if(draftRestored.current)return;draftRestored.current=true;
+    if(!user?.uid||restoredKey.current===draftKey)return;restoredKey.current=draftKey;
     try{
+      window.sessionStorage.removeItem('dfl:route-draft:v1');
       const raw=window.sessionStorage.getItem(draftKey);if(!raw)return;
-      const saved=JSON.parse(raw) as {name?:string;motoboy?:string;change?:string};
-      if(typeof saved.name==='string'&&saved.name){manualName.current=true;setName(saved.name.slice(0,80));}
-      if(typeof saved.motoboy==='string')setMotoboySelection(saved.motoboy);
+      const saved=JSON.parse(raw) as {name?:string;manual?:boolean;motoboy?:string;change?:string};
+      const motoboyOk=typeof saved.motoboy==='string'&&useAppStore.getState().motoboys.some(item=>item.id===saved.motoboy&&item.active);
+      if(motoboyOk)setMotoboySelection(saved.motoboy as string);
+      if(typeof saved.name==='string'&&saved.name){
+        if(saved.manual!==false||!motoboyOk){manualName.current=true;setName(saved.name.slice(0,80));}
+        else{const suggestion=suggestNextRouteName(routeNames(saved.motoboy as string));manualName.current=false;setName(suggestion);setSuggestedName(suggestion);}
+      }
       if(typeof saved.change==='string')setChangeMoney(saved.change.slice(0,20));
     }catch{/* rascunho inválido é ignorado */}
-  },[]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[draftKey,user?.uid]);
   useEffect(()=>{
-    if(!draftRestored.current)return;
+    if(restoredKey.current!==draftKey)return;
     try{
       if(!name.trim()&&!motoboySelection&&!changeMoney)window.sessionStorage.removeItem(draftKey);
-      else window.sessionStorage.setItem(draftKey,JSON.stringify({name,motoboy:motoboySelection,change:changeMoney}));
+      else window.sessionStorage.setItem(draftKey,JSON.stringify({name,manual:manualName.current,motoboy:motoboySelection,change:changeMoney}));
     }catch{/* storage indisponível */}
-  },[name,motoboySelection,changeMoney]);
+  },[draftKey,name,motoboySelection,changeMoney]);
 
   // Estados do Modal de Novo Motoboy
   const [isModalOpen, setIsModalOpen] = useState(false);

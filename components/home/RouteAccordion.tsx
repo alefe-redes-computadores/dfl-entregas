@@ -113,7 +113,12 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
   const routeToolsOwner=useAppStore(s=>s.user?.uid);
   // E01-D02: densidade do cartão (preferência do aparelho). Compacto = recolhido; Detalhado = itens, observação e mensagens.
   const [cardDensity,setCardDensity]=useState<'compact'|'detailed'>('compact');
-  useEffect(()=>{try{if(window.localStorage.getItem('dfl:card-density')==='detailed')setCardDensity('detailed');}catch{/* sem storage */}},[]);
+  useEffect(()=>{
+    try{if(window.localStorage.getItem('dfl:card-density')==='detailed')setCardDensity('detailed');}catch{/* sem storage */}
+    // Todas as rotas na tela seguem a mesma preferência (uma rota muda, as outras acompanham).
+    const follow=(event:Event)=>{const mode=(event as CustomEvent<'compact'|'detailed'>).detail;if(mode==='compact'||mode==='detailed')applyDensityRef.current?.(mode,false);};
+    window.addEventListener('dfl:card-density',follow);return()=>window.removeEventListener('dfl:card-density',follow);
+  },[]);
   const routeToolsKey=routeToolsOwner?`route-tools:${routeToolsOwner}:${route.id}`:'';
   const stopFilterKey=routeToolsOwner?`route-stops:${routeToolsOwner}:${route.id}`:'';
   useEffect(()=>{setStopFilter(readVisualChoice(stopFilterKey,stopFilterChoices,'all'));},[stopFilterKey]);
@@ -240,12 +245,27 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
     const metrics = routeCardMetrics(deliveries, totalStops, pendingStopsCount);
     return metrics;
   }, [deliveries, allStopGroups, pendingStopGroups]);
-  const applyCardDensity=(mode:'compact'|'detailed')=>{
+  // Detalhado vale para pedidos que chegam depois e após reabrir o app; o toque individual do operador é respeitado
+  // (cada cartão recebe o modo uma única vez). Compacto é o padrão: nada a forçar ao montar.
+  const densityApplied=useRef<{mode:'compact'|'detailed';ids:Set<string>}>({mode:'compact',ids:new Set()});
+  useEffect(()=>{
+    if(densityApplied.current.mode!==cardDensity)densityApplied.current={mode:cardDensity,ids:new Set()};
+    if(cardDensity!=='detailed')return;
+    const applied=densityApplied.current.ids,toggle=useAppStore.getState().toggleDeliveryExpansion;
+    pendingDeliveries.forEach(item=>{if(applied.has(item.id))return;applied.add(item.id);toggle(item.id,true);});
+  },[cardDensity,pendingDeliveries]);
+  const applyCardDensity=(mode:'compact'|'detailed',broadcast=true)=>{
+    // Novo toque reaplica a todos os cartões desta rota, mesmo no modo já ativo.
+    densityApplied.current={mode,ids:new Set()};
     setCardDensity(mode);
-    try{window.localStorage.setItem('dfl:card-density',mode);}catch{/* sem storage */}
     const toggle=useAppStore.getState().toggleDeliveryExpansion;
-    pendingDeliveries.forEach(item=>toggle(item.id,mode==='detailed'));
+    pendingDeliveries.forEach(item=>{densityApplied.current.ids.add(item.id);toggle(item.id,mode==='detailed');});
+    if(!broadcast)return;
+    try{window.localStorage.setItem('dfl:card-density',mode);}catch{/* sem storage */}
+    try{window.dispatchEvent(new CustomEvent('dfl:card-density',{detail:mode}));}catch{/* sem eventos */}
   };
+  const applyDensityRef=useRef<typeof applyCardDensity|null>(null);
+  applyDensityRef.current=applyCardDensity;
   const visibleStopGroups=useMemo(()=>allStopGroups.filter(group=>stopFilter==='all'||(stopFilter==='pending'?group.pending.length>0:group.pending.length===0)),[allStopGroups,stopFilter]);
   const attentionCount=useMemo(()=>routeStopBriefing(sortedDeliveries).filter(stop=>stop.pending>0&&(stop.needsAddress||stop.missingIfoodCode>0)).length,[sortedDeliveries]);
   const operationalRouteDate = routeDate(route);

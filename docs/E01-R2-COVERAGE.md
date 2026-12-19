@@ -133,5 +133,10 @@ Revisão de correção em todo o diff. 7 defeitos reais encontrados e corrigidos
 | A17 | Barra fixa de ações cobria o campo digitado com o teclado aberto (Android) | `data-dfl-hide-on-keyboard` + regra global |
 | A18 | Marcações do checklist de preparo de dois aparelhos se sobrescreviam (lista inteira regravada) | ação `togglePreparationItem` com arrayUnion/arrayRemove do item tocado |
 | A19 | Trocar o destino mantinha a nota do destino anterior na observação (EN02) | nota automática do destino anterior é substituída; texto digitado é preservado (Novo pedido e Editar) |
+| A20 | "Descartar e sair" da Nova rota deixava o rascunho, que voltava ao reabrir; rascunho valia para outra conta/dia | descartar apaga; rascunho por conta e dia operacional |
+| A21 | Rascunho restaurado tratava nome sugerido como digitado (pulava a checagem de sequência → "Rota 3" duplicada) e restaurava motoboy removido | rascunho guarda se o nome foi sugerido e recalcula a sugestão; motoboy inativo/removido é ignorado |
+| A22 | "Detalhado" aparecia marcado após reabrir com cartões recolhidos; pedidos novos e outras rotas não seguiam | modo aplicado a pedidos novos e após reabrir; todas as rotas acompanham; toque individual respeitado |
+| A23 | Espaço de numeração: contador ausente voltava a 1 e o cache local era aceito sem conferir o servidor (doc reiniciado/outro projeto) → dois aparelhos no mesmo espaço | contador nunca abaixo do maior espaço; cache conferido online; espaço ocupado é trocado; teste no emulador Firestore |
+| A24 | Armazenamento sem gravação gerava id novo a cada chamada → espaço novo a cada abertura (documento crescendo) | id/provisório fixos na sessão; sem id persistido não aloca |
 
 Residual documentado (não corrigido, exige mudança de autoridade): registrar nota avança `updated_at` do cliente e pode fazer um formulário de edição aberto em outro aparelho pedir revisão ("alterado em outro aparelho") — comportamento conservador, sem perda de dados. O mesmo vale para marcações do checklist de preparo durante uma edição aberta em outro aparelho.

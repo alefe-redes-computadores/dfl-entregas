@@ -28,4 +28,16 @@ assert.match(r('app/globals.css'),/html\[data-dfl-keyboard=open\] \[data-dfl-hid
 assert.match(det,/togglePreparationItem\(delivery\.id,item\.key,!on\)/,'checklist grava só o item tocado');
 assert.match(store,/preparation_checklist: checked \? arrayUnion\(key\) : arrayRemove\(key\)/,'checklist sem sobrescrever marcações de outro aparelho');
 for(const f of ['app/entregas/nova/page.tsx','app/entregas/editar/page.tsx'])assert.match(r(f),/autoFilledObservation/,f+': trocar destino substitui a nota automática do destino anterior');
+const nova=r('app/rotas/nova/page.tsx');
+assert.match(nova,/onDiscard:\(\)=>\{clearDraft\(\);return true;\}/,'Descartar e sair apaga o rascunho da nova rota');
+assert.match(nova,/'dfl:route-draft:v2:'\+\(user\?\.uid\|\|'anon'\)\+':'\+todayDateKey/,'rascunho por conta e dia operacional');
+assert.match(nova,/manual:manualName\.current/,'rascunho lembra se o nome foi sugerido (checagem de sequência continua valendo)');
+assert.match(nova,/motoboys\.some\(item=>item\.id===saved\.motoboy&&item\.active\)/,'motoboy removido não volta do rascunho');
+const acc=r('components/home/RouteAccordion.tsx');
+assert.match(acc,/if\(cardDensity!=='detailed'\)return;/,'Detalhado vale após reabrir e para pedidos novos');
+assert.match(acc,/new CustomEvent\('dfl:card-density'/,'todas as rotas seguem a mesma densidade');
+const slot=r('lib/device-slot.ts');
+assert.match(slot,/Math\.max\(counter, highest \+ 1\)/,'contador ausente nunca reaproveita espaço registrado');
+assert.match(slot,/if \(cached && !taken\.has\(cached\)\) candidate = cached;/,'cache conferido no servidor (doc reiniciado/outro projeto)');
+assert.match(slot,/if \(!explicitId && storage\?\.getItem\(ID_KEY\) !== id\) throw/,'sem id persistido não aloca espaço a cada abertura');
 console.log('PR33 audit contract OK');
