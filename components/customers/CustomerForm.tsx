@@ -55,7 +55,16 @@ export function CustomerForm({initial,submitLabel,busy,onSubmit}:Props){
     if(nonblankPhones.length!==(fields.phones||[]).length){setInvalid('Há telefones duplicados ou incompletos.');return;}
     if(addresses.filter(item=>item.address.trim()).length!==(fields.addresses||[]).length){setInvalid('Há endereços duplicados.');return;}
     if(!session.tryBegin())return;
-    try{await onSubmit({name:name.trim(),origin,...fields,...(avatar?{avatar}:{}),observation:observation.trim()||undefined,last_confirmation_code:origin==='ifood'&&code?code:undefined,internal_owner_verified:isInternal,exclude_from_rankings:excludeRankings,exclude_from_analytics:excludeAnalytics});}finally{session.end();}
+    // Edição: contatos não tocados não são regravados (a visão consolidada nunca substitui entradas e IDs
+    // brutos usados por locais vinculados e notas de endereço). Campo apagado grava vazio, nunca "volta".
+    const untouchedPhones=Boolean(initial)&&JSON.stringify(phones)===JSON.stringify(customerPhones(initial!));
+    const untouchedAddresses=Boolean(initial)&&JSON.stringify(addresses)===JSON.stringify(customerAddresses(initial!));
+    const contactFields={
+      ...(untouchedPhones?{}:{phone:fields.phone,phones:fields.phones}),
+      ...(untouchedAddresses?{}:{address:fields.address,addresses:fields.addresses,neighborhood:fields.neighborhood,maps_link:fields.maps_link}),
+    };
+    const cleared=(value:string,previous?:string)=>value||(initial&&previous?'':undefined);
+    try{await onSubmit({name:name.trim(),origin,...contactFields,...(avatar?{avatar}:initial?.avatar?{avatar:''}:{}),observation:cleared(observation.trim(),initial?.observation),last_confirmation_code:origin==='ifood'&&code?code:cleared('',initial?.last_confirmation_code),internal_owner_verified:isInternal,exclude_from_rankings:excludeRankings,exclude_from_analytics:excludeAnalytics});}finally{session.end();}
   };
   return <form data-dfl-unsaved-form={session.guard.dirty?'true':undefined} onSubmit={save} className="flex flex-col gap-4 pb-28">{session.guard.dialog}{session.conflict&&<p role="alert" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">Cadastro alterado durante a edição. Seus dados digitados estão preservados; reabra a ficha antes de salvar.</p>}
     <div className="grid grid-cols-4 gap-1.5 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-1">{([['ifood','iFood',Smartphone],['food99','99Food',ShoppingBag],['keeta','Keeta',ShoppingBag],['loja','Loja',Store]] as const).map(([value,label,Icon])=><button key={value} type="button" onClick={()=>setOrigin(value)} className={`flex h-12 items-center justify-center gap-1.5 rounded-xl text-xs font-bold ${origin===value?value==='ifood'?'bg-red-500 text-white':value==='food99'?'bg-yellow-400 text-zinc-950':value==='keeta'?'bg-violet-500 text-white':'bg-emerald-500 text-zinc-950':'text-zinc-400'}`}><Icon size={15}/>{label}</button>)}</div>

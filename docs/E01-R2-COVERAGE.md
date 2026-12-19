@@ -143,5 +143,12 @@ Revisão de correção em todo o diff. 7 defeitos reais encontrados e corrigidos
 | A27 | Divisão de pagamento que deixasse de fechar com o valor sumia do caixa da rota e do acerto | gravação recusada quando a divisão não fecha com o valor cobrado |
 | A28 | Aviso "Sem timestamp" mostrava 0 em Hoje/7/30 dias; "Hoje" não virava à meia-noite com a tela aberta | contagem da população limpa inteira; janela recalculada na virada do dia |
 | A29 | "1.000" digitado/restaurado virava R$ 1 no troco da rota | ponto em grupos de 3 dígitos é milhar (pt-BR) |
+| A30 | Nota de endereço caía no endereço principal quando o destino do pedido não estava no cadastro (ou ID antigo mostrava "sem endereço") | escolha explícita do destino; seletor aparece mesmo com um endereço |
+| A31 | Texto digitado durante gravação lenta da nota era apagado | só limpa se o texto ainda é o enviado |
+| A32 | Unificar duplicados deixava as notas de relacionamento no cadastro incorporado | notas movidas sem duplicar; nota de endereço aponta para o destino consolidado; desfazer restaura; teste no emulador |
+| A33 | "Principal · Principal" e legado "Principal" que deixou de ser principal | rótulo único compartilhado (ficha e Locais) |
+| A34 | Normalização de endereço apagava o "n" inicial ("Rua Nova" = "Rua Ova"), removia "Brasil/Minas Gerais" do nome da rua e usava o número do nome da rua como número da casa | marcador de número só antes de dígito; cidade só fora do logradouro; número indicado/após vírgula |
+| A35 | Edição de cliente: campo apagado (observação, código, avatar) voltava; salvar sem mexer em endereços regravava a visão consolidada (IDs de locais/notas) | campo apagado grava vazio; contatos não tocados não são regravados |
+| A36 | Contador "Revisões" incluía grupos marcados "Não são duplicados" | mesma lista da tela de revisão (local + servidor) |
 
 Residual documentado (não corrigido, exige mudança de autoridade): registrar nota avança `updated_at` do cliente e pode fazer um formulário de edição aberto em outro aparelho pedir revisão ("alterado em outro aparelho") — comportamento conservador, sem perda de dados. O mesmo vale para marcações do checklist de preparo durante uma edição aberta em outro aparelho.

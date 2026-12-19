@@ -34,7 +34,7 @@ const order=(id,c,over={})=>({id,customer_id:c,customer_name:'Pessoa Teste',orig
 (async()=>{
  const source='identity360-source',target='identity360-target',other='identity360-other',active='identity360-active',external='identity360-external',conflict='identity360-conflict';
  const ref=id=>db.collection('customers').doc(id),dref=id=>db.collection('deliveries').doc(id);
- await Promise.all([ref(source).set(customer(source,{name:'Pessoa Teste (2)',observation:'Nota original'})),ref(target).set(customer(target)),ref(other).set(customer(other,{phone:'34977776666'})),ref(active).set(customer(active)),ref(external).set(customer(external)),ref(conflict).set(customer(conflict)),dref('identity360-order').set(order('identity360-order',source)),dref('identity360-pending').set(order('identity360-pending',active,{completed:false})),dref('identity360-conflict-order').set(order('identity360-conflict-order',conflict)),db.collection('integration_external_identities').doc('identity360-external-link').set({local_entity_type:'customer',local_entity_id:external})]);
+ await Promise.all([ref(source).set(customer(source,{name:'Pessoa Teste (2)',observation:'Nota original',addresses:[{id:'src-addr',address:'Rua Sintética, 10 - Centro',primary:true}],relationship_notes:[{id:'rn-src-c',scope:'customer',text:'Prefere troco em notas pequenas',created_at:stamp},{id:'rn-src-a',scope:'address',address_id:'src-addr',address_snapshot:'Rua Sintética, 10 - Centro',text:'Portão azul',created_at:stamp}]})),ref(target).set(customer(target)),ref(other).set(customer(other,{phone:'34977776666'})),ref(active).set(customer(active)),ref(external).set(customer(external)),ref(conflict).set(customer(conflict)),dref('identity360-order').set(order('identity360-order',source)),dref('identity360-pending').set(order('identity360-pending',active,{completed:false})),dref('identity360-conflict-order').set(order('identity360-conflict-order',conflict)),db.collection('integration_external_identities').doc('identity360-external-link').set({local_entity_type:'customer',local_entity_id:external})]);
  await ref('identity360-place-source').set(customer('identity360-place-source'));
  await ref('identity360-place-target').set(customer('identity360-place-target'));
  await db.collection('customer_place_destinations').doc('identity360-protected-place').set({customer_id:'identity360-place-source',place_id:'fixture-place'});
@@ -52,11 +52,16 @@ const order=(id,c,over={})=>({id,customer_id:c,customer_name:'Pessoa Teste',orig
  assert.equal((await dref('identity360-order').get()).data().customer_id,target);
  assert.equal((await dref('identity360-order').get()).data().customer_name,'Pessoa Teste');
  assert.equal((await ref(target).get()).data().observation,'Nota original');
+ const mergedNotes=(await ref(target).get()).data().relationship_notes||[];
+ assert.deepEqual(mergedNotes.map(n=>n.id).sort(),['rn-src-a','rn-src-c'],'notas de relacionamento acompanham a unificação');
+ const mergedAddressIds=((await ref(target).get()).data().addresses||[]).map(a=>a.id);
+ assert(mergedAddressIds.includes(mergedNotes.find(n=>n.id==='rn-src-a').address_id),'nota de endereço aponta para o destino consolidado');
  await saveIdentityDecisions(db,'fixture-owner',['identity:a|b']);
  assert((await customerIdentityHistory(db,'fixture-owner')).dismissed.includes('identity:a|b'));
  await undoCustomerIdentity(db,'fixture-owner',one.id);
  assert.equal((await ref(source).get()).data().merged_into,undefined);
  assert.equal((await ref(source).get()).data().name,'Pessoa Teste (2)');
+ assert.equal((await ref(target).get()).data().relationship_notes,undefined,'desfazer restaura o cadastro original sem as notas movidas');
  assert.equal((await dref('identity360-order').get()).data().customer_id,source);
  const changed=await mergeCustomerIdentity(db,'fixture-owner',conflict,target,true);
  await dref('identity360-conflict-order').update({updated_at:new Date(Date.now()+10000).toISOString(),observation:'Alteração posterior'});

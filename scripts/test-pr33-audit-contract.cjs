@@ -43,4 +43,12 @@ assert.match(slot,/if \(!explicitId && storage\?\.getItem\(ID_KEY\) !== id\) thr
 assert.match(store,/if\(nextSplit&&!nextSplit\.valid&&\(!previousSplit\|\|previousSplit\.valid\)\)throw/,'divisão de pagamento nunca diverge do valor cobrado');
 assert.match(r('app/relatorios/page.tsx'),/routes, stockSupplies, dayKey\]/,'relatórios viram o dia à meia-noite com a tela aberta');
 assert.match(r('lib/reports/buildReportModel.ts'),/const sales = current\.filter\(notCancelled\)/,'cancelado do Site fora de venda/entrega');
+const hist=r('components/customers/CustomerRelationshipHistory.tsx');
+assert.match(hist,/addressId && addresses\.some\(item => item\.id === addressId\) \? addressId : null/,'nota de endereço exige destino explícito (nunca cai no principal)');
+assert.match(hist,/setText\(current => current === submitted \? '' : current\)/,'texto digitado durante gravação lenta não é apagado');
+const cform=r('components/customers/CustomerForm.tsx');
+assert.match(cform,/untouchedAddresses\?\{\}:/,'edição sem mexer nos endereços não regrava IDs brutos');
+assert.match(cform,/observation:cleared\(observation\.trim\(\),initial\?\.observation\)/,'observação apagada é gravada vazia');
+assert.match(r('app/clientes/page.tsx'),/dismissed\.has\('identity:'\+group\.key\)/,'Revisões não conta grupos dispensados');
+assert.match(r('lib/integration/server/customerIdentity360.ts'),/relationship_notes:\[\.\.\.targetNotes,\.\.\.movedNotes\]/,'unificação preserva notas de relacionamento');
 console.log('PR33 audit contract OK');

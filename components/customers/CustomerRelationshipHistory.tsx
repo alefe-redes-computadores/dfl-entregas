@@ -36,7 +36,9 @@ export function CustomerRelationshipHistory({ customer, addressId, delivery }: P
   const addNote = useAppStore(state => state.addCustomerRelationshipNote);
   const addresses = useMemo(() => customerAddresses(customer), [customer]);
   const [scope, setScope] = useState<CustomerRelationshipScope>('customer');
-  const [chosenAddressId, setChosenAddressId] = useState<string | null>(addressId ?? addresses[0]?.id ?? null);
+  // Só um destino conhecido é pré-selecionado; sem ele (ou com ID fora do cadastro) a escolha é explícita,
+  // para uma informação de portão/interfone nunca cair no endereço principal por engano.
+  const [chosenAddressId, setChosenAddressId] = useState<string | null>(addressId && addresses.some(item => item.id === addressId) ? addressId : null);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -54,6 +56,7 @@ export function CustomerRelationshipHistory({ customer, addressId, delivery }: P
 
   const submit = async () => {
     if (!canSubmit) return;
+    const submitted = text;
     setBusy(true);
     try {
       await addNote(customer.id, {
@@ -63,7 +66,8 @@ export function CustomerRelationshipHistory({ customer, addressId, delivery }: P
         addressSnapshot: scope === 'address' ? activeAddress?.address : undefined,
         deliveryId: scope === 'order' ? delivery?.id : undefined,
       });
-      setText('');
+      // Texto digitado durante uma gravação lenta (offline) nunca é apagado.
+      setText(current => current === submitted ? '' : current);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Não foi possível registrar a informação.');
     } finally {
@@ -92,16 +96,17 @@ export function CustomerRelationshipHistory({ customer, addressId, delivery }: P
       </div>
 
       {scope === 'address' && (
-        activeAddress ? (
+        addresses.length ? (
           <div className="mt-3 flex items-center gap-2 text-sm font-bold text-zinc-100">
             <MapPin size={16} className="shrink-0 text-emerald-400" />
-            {addresses.length > 1 ? (
+            {addresses.length > 1 || !activeAddress ? (
               <select
                 aria-label="Endereço desta informação"
-                value={activeAddress.id}
-                onChange={event => setChosenAddressId(event.target.value)}
+                value={activeAddress?.id ?? ''}
+                onChange={event => setChosenAddressId(event.target.value || null)}
                 className="min-h-10 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-2 text-sm text-zinc-100"
               >
+                {!activeAddress && <option value="">Escolha o endereço desta informação</option>}
                 {addresses.map(item => <option key={item.id} value={item.id}>{item.address}</option>)}
               </select>
             ) : <span className="truncate">{activeAddress.address}</span>}
@@ -139,7 +144,7 @@ export function CustomerRelationshipHistory({ customer, addressId, delivery }: P
           maxLength={RELATIONSHIP_NOTE_MAX_CHARS}
           onChange={event => setText(event.target.value)}
           disabled={orderUnavailable || addressUnavailable}
-          placeholder="Registrar uma informação útil..."
+          placeholder={addressUnavailable && addresses.length ? 'Escolha o endereço acima para registrar' : 'Registrar uma informação útil...'}
           rows={3}
           className="w-full resize-none rounded-2xl border border-zinc-700 bg-zinc-950 p-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-emerald-500/60 focus:outline-none disabled:opacity-50"
         />

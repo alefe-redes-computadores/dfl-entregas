@@ -3,6 +3,7 @@ import type {Customer,Delivery} from '@/types';
 import {identityDecision,identityDisplayName} from '@/lib/customer-identity-360';
 import {customerContactPayload,customerPhones,customerAddresses} from '@/lib/customer-contact-book';
 import {deliveryCustomerCharge} from '@/lib/delivery-finance';
+import {RELATIONSHIP_NOTES_STORED_MAX} from '@/lib/customer-relationship-notes';
 const AUDIT='customer_identity_audit',IDENTITIES='integration_external_identities';
 /** Never tombstone or undo identities that now own confirmed place relations. */
 async function assertNoPlaceRelations(db:Firestore,tx:Transaction,ids:string[]){
@@ -31,7 +32,22 @@ export async function mergeCustomerIdentity(db:Firestore,uid:string,sourceId:str
   assertOrders(orders);
   const at=new Date().toISOString();
   const contacts=customerContactPayload([...customerPhones(target),...customerPhones(source).map(p=>({...p,primary:false}))],[...customerAddresses(target),...customerAddresses(source).map(a=>({...a,primary:false}))]);
-  const merged=clean({...contacts,name:identityDisplayName(target),observation:[target.observation,source.observation].filter((v,i,a)=>v&&a.indexOf(v)===i).join('\n'),last_confirmation_code:target.last_confirmation_code||source.last_confirmation_code||'',orderCount:orders.length,totalSpent:orders.reduce((sum,d)=>sum+deliveryCustomerCharge(d),0),updated_at:at});
+  // Notas de relacionamento do cadastro incorporado acompanham a pessoa (sem duplicar por id).
+  // Nota de endereço cujo destino foi consolidado aponta para a entrada equivalente que ficou.
+  const finalAddresses=contacts.addresses||[];
+  const textKey=(v?:string)=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  const sourceAddressText=new Map(customerAddresses(source).map(a=>[a.id,a.address]));
+  const remapAddress=(note:NonNullable<Customer['relationship_notes']>[number])=>{
+   if(note.scope!=='address'||!note.address_id||finalAddresses.some(a=>a.id===note.address_id))return note;
+   const text=sourceAddressText.get(note.address_id)||note.address_snapshot;
+   const match=finalAddresses.find(a=>a.address===text)||finalAddresses.find(a=>textKey(a.address)===textKey(text));
+   return match?{...note,address_id:match.id}:note;
+  };
+  const targetNotes=Array.isArray(target.relationship_notes)?target.relationship_notes:[];
+  const knownNotes=new Set(targetNotes.map(n=>n?.id));
+  const movedNotes=(Array.isArray(source.relationship_notes)?source.relationship_notes:[]).filter(n=>n?.id&&!knownNotes.has(n.id)).map(remapAddress);
+  if(targetNotes.length+movedNotes.length>RELATIONSHIP_NOTES_STORED_MAX)throw Error('Histórico de relacionamento extenso: requer revisão assistida.');
+  const merged=clean({...contacts,...(movedNotes.length?{relationship_notes:[...targetNotes,...movedNotes]}:{}),name:identityDisplayName(target),observation:[target.observation,source.observation].filter((v,i,a)=>v&&a.indexOf(v)===i).join('\n'),last_confirmation_code:target.last_confirmation_code||source.last_confirmation_code||'',orderCount:orders.length,totalSpent:orders.reduce((sum,d)=>sum+deliveryCustomerCharge(d),0),updated_at:at});
   const audit={sourceId,targetId,sourceName:identityDisplayName(source),targetName:identityDisplayName(target),sourceBefore:ss.data()!,targetBefore:ts.data()!,deliveryIds:sd.docs.map(d=>d.id),targetDeliveryIds:td.docs.map(d=>d.id),deliveriesMoved:sd.size,at,actor_uid:uid,automatic,status:'merged'};
   if(Buffer.byteLength(JSON.stringify(audit),'utf8')>600000)throw Error('Histórico extenso: requer revisão assistida.');
   tx.create(auditRef,audit);tx.set(targetRef,merged,{merge:true});

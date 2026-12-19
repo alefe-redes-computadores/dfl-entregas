@@ -37,7 +37,7 @@ export default function CustomerDuplicatesPage() {
   const storageKey='dfl:duplicate-review:v1:'+(uid||'');
   const [history,setHistory]=useState<IdentityHistory[]>([]);
   const [historyError,setHistoryError]=useState(false);
-  const refreshHistory=async()=>{try{const result=await customerIdentityRequest({action:'history'});setHistory(result.history||[]);setDismissed(old=>[...new Set([...old,...(result.dismissed||[])])]);setHistoryError(false);}catch{setHistoryError(true);}};
+  const refreshHistory=async()=>{try{const result=await customerIdentityRequest({action:'history'});setHistory(result.history||[]);setDismissed(old=>{const next=[...new Set([...old,...(result.dismissed||[])])];try{if(uid)localStorage.setItem(storageKey,JSON.stringify(next));}catch{/* sem storage */}return next;});setHistoryError(false);}catch{setHistoryError(true);}};
   useEffect(()=>{if(uid)void refreshHistory();},[uid]);
   useEffect(()=>{try{setDismissed(uid?JSON.parse(localStorage.getItem(storageKey)||'[]'):[]);}catch{setDismissed([]);}setSelectedGroups([]);},[uid,storageKey]);
   const dismissGroups=async(keys:string[])=>{if(!uid||!keys.length)return;if(!await confirmOperationalAction({title:'Marcar como pessoas diferentes?',description:'As sugestões selecionadas serão ocultadas nos seus dispositivos. Nenhum cadastro, endereço ou pedido será excluído.',confirmLabel:'Não são duplicados'}))return;const next=Array.from(new Set([...dismissed,...keys]));try{await customerIdentityRequest({action:'dismiss',keys});localStorage.setItem(storageKey,JSON.stringify(next));setDismissed(next);setSelectedGroups([]);toast.success('Revisão registrada.');}catch{toast.error('Não foi possível salvar a revisão.');}};
