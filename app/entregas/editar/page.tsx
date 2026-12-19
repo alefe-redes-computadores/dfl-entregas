@@ -1,5 +1,6 @@
 // app/entregas/editar/page.tsx
 'use client';
+import { addressNoteDefault } from '@/lib/customer-relationship-notes';
 import { DeliveryOriginChoices, DeliveryOriginChoice, DeliveryModalitySelector } from '@/components/deliveries/DeliveryOriginBadge';
 import { useOperationalDraftGuard } from '@/components/navigation/OperationalDraftGuard';
 import { useDeliveryFormDraft } from '@/hooks/useDeliveryFormDraft';
@@ -546,7 +547,9 @@ const [routeId, setRouteId] = useState('');
     if(fulfillmentMode==='delivery')setSelectedAddressNeighborhood(chosenAddress?.neighborhood||'');
     const contactPhone=chosenPhone?.number||c.phone;
     if (contactPhone) setPhone(formatPhoneInput(contactPhone));
-    if (c.observation&&!observation.trim()) setObservation(c.observation);
+    // EN02: só a nota do destino escolhido (ou, em cadastros sem notas estruturadas, a observação legada).
+    const destinationNote=addressNoteDefault(c,fulfillmentMode==='delivery'?(chosenAddress??customerAddresses(c).find(item=>item.address===address))?.id:undefined);
+    if (destinationNote&&!observation.trim()) setObservation(destinationNote);
     // A escolha de outro destino nunca herda coordenadas do endereco padrao.
     const contactMap=chosenAddress ? (chosenAddress.maps_link || '') : (c.maps_link || '');
     if(fulfillmentMode==='delivery')setMapsLink(contactMap);
@@ -555,7 +558,7 @@ const [routeId, setRouteId] = useState('');
       address:fulfillmentMode==='delivery'&&address?address:before.address,
       mapsLink:fulfillmentMode==='delivery'?contactMap:before.mapsLink,
       neighborhood:fulfillmentMode==='delivery'?chosenAddress?.neighborhood||'':before.neighborhood,
-      observation:c.observation&&!observation.trim()?c.observation:before.observation}});
+      observation:destinationNote&&!observation.trim()?destinationNote:before.observation}});
     // Histórico do cliente não é código do pedido que está sendo editado.
     // O código persistido no pedido continua disponível no carregamento da entrega.
     setSelectedPlace(null);

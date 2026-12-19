@@ -10,4 +10,11 @@ assert.match(r('app/entregas/details/page.tsx'),/<CustomerRelationshipHistory ke
 assert.match(r('app/clientes/details/page.tsx'),/<CustomerRelationshipHistory key=\{customer\.id\+'\|'\+\(addressId\?\?''\)\}/,'painel de notas reinicia ao trocar de cliente/endereço');
 assert.match(r('lib/stock-beverage-auto.ts'),/if \(delta < 0 && active && \(!complete/,'mudança de catálogo não reverte estoque em massa');
 assert.match(r('lib/customer-relationship-notes.ts'),/addressNoteStillValid/,'nota de endereço não acompanha endereço diferente sob o mesmo ID');
+const store=r('store/useAppStore.ts');
+const add=store.slice(store.indexOf('addDelivery: async'),store.indexOf('addDelivery: async')+2500);
+assert.ok(add.indexOf('withManualOrderNumber')>add.indexOf("sameExternalDelivery(current, delivery)"),'numeração só depois das validações (tentativa recusada não consome número)');
+assert.match(store,/updatedData\.origin==='loja'&&deliveryToUpdate\.origin!=='loja'/,'pedido convertido para Loja recebe número próprio; Loja existente nunca é renumerado');
+assert.match(store,/relationship_notes: \(item\.relationship_notes \?\? \[\]\)\.filter\(note => note\?\.id !== id\)/,'falha de gravação desfaz só a nota que falhou');
+assert.match(store,/RELATIONSHIP_NOTES_STORED_MAX\) throw/,'limite gravado protege o documento do cliente');
+assert.match(r('app/entregas/editar/page.tsx'),/const destinationNote=addressNoteDefault\(c,/,'edição usa a nota do destino (EN02), não a observação permanente');
 console.log('PR33 audit contract OK');

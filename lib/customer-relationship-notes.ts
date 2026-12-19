@@ -4,6 +4,8 @@ import { customerAddresses } from '@/lib/customer-contact-book';
 /** Histórico de relacionamento com escopos independentes. Funções puras, sem I/O. */
 export const RELATIONSHIP_NOTE_MAX_CHARS = 500;
 export const RELATIONSHIP_NOTES_MAX = 200;
+/** Limite gravado no documento do cliente (arrayUnion não corta): protege o limite de 1 MiB do Firestore. */
+export const RELATIONSHIP_NOTES_STORED_MAX = 1000;
 
 export type RelationshipNoteInput = {
   scope: CustomerRelationshipScope;

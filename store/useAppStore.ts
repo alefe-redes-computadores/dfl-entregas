@@ -73,9 +73,9 @@ import {
   normalizeCustomerPhone,
 } from '@/lib/customer-identity';
 import { customerPhones, customerAddresses, customerContactPayload } from '@/lib/customer-contact-book';
-import { withManualOrderNumber } from '@/lib/manual-order-number';
+import { needsManualOrderNumber, withManualOrderNumber } from '@/lib/manual-order-number';
 import { ensureDeviceSlot, manualNumberLedger, manualNumberTag } from '@/lib/device-slot';
-import { appendRelationshipNote, relationshipNotes, type RelationshipNoteInput } from '@/lib/customer-relationship-notes';
+import { appendRelationshipNote, relationshipNotes, RELATIONSHIP_NOTES_STORED_MAX, type RelationshipNoteInput } from '@/lib/customer-relationship-notes';
 import { stockProductCategory, suggestStockCategory } from '@/lib/stock-categories';
 import { deliveryStopKey, expandStopOrder, groupDeliveriesByStop, keepPinnedStopPositions, moveStopToIndex, stopDeliveryIds } from '@/lib/route-stops';
 import { rollbackRouteOrderFields, withRouteOrderWriteLock } from '@/lib/route-order-write-guard';
@@ -2295,8 +2295,6 @@ export const useAppStore = create<AppState>()(
           throw new Error('Keeta precisa de numero comercial valido e data de criacao.');
         }
         if (canonicalId) delivery = { ...delivery, id: canonicalId };
-        // Autoridade única do número de pedido manual: o Entregas gera na criação; mensageria só propaga.
-        delivery = withManualOrderNumber(delivery, get().deliveries, new Date(), [], manualNumberTag(), manualNumberLedger());
         const mutationKey = `delivery:add:${delivery.id}`;
         if (deliveryMutationLocks.has(mutationKey)) throw new Error('Este pedido ja esta sendo registrado. Aguarde a confirmacao.');
         if(!get().user?.uid)throw Error('Entre na conta antes de registrar o pedido.');
@@ -2304,6 +2302,10 @@ export const useAppStore = create<AppState>()(
         if (get().deliveries.some((current) => sameExternalDelivery(current, delivery))) {
           throw new Error('Este pedido já foi importado. Abra a entrega existente.');
         }
+        // Autoridade única do número de pedido manual: o Entregas gera na criação; mensageria só propaga.
+        // Só depois das validações síncronas, para tentativas recusadas não consumirem números da sequência.
+        // Reenvio do mesmo pedido (mesmo id) reutiliza o número já reservado no ledger.
+        delivery = withManualOrderNumber(delivery, get().deliveries, new Date(), [], manualNumberTag(), manualNumberLedger());
         deliveryMutationLocks.add(mutationKey);
         const now = new Date().toISOString();
         const actorUid=get().user?.uid;
@@ -2793,6 +2795,12 @@ export const useAppStore = create<AppState>()(
         const deliveryToUpdate = state.deliveries.find((d) => d.id === id);
         if (!deliveryToUpdate) throw new Error('Entrega não encontrada.');
         if(updatedData.completion_operation_id!==undefined)throw Error('A identidade da conclusão é gerenciada pela operação.');
+        // Pedido de plataforma convertido para Loja recebe número manual próprio (nunca o código da plataforma).
+        // Pedidos Loja já existentes nunca são renumerados.
+        if(updatedData.origin==='loja'&&deliveryToUpdate.origin!=='loja'){
+          const converted={...deliveryToUpdate,...updatedData,order_id:updatedData.order_id};
+          if(needsManualOrderNumber(converted))updatedData={...updatedData,order_id:withManualOrderNumber(converted,state.deliveries.filter(item=>item.id!==id),new Date(),[],manualNumberTag(),manualNumberLedger()).order_id};
+        }
         const simpleSiteCompletion=deliveryToUpdate.source_system==='dfl_site'&&updatedData.completed===true&&
           expectedUpdatedAt===undefined&&!linkedContactPatch&&Object.keys(updatedData).every(k=>k==='completed'||k==='confirmation_code');
         if(simpleSiteCompletion&&deliveryToUpdate.completed===true)throw Error('Pedido já consta concluído. Confira o histórico; nenhuma nova baixa foi enviada.');
@@ -4569,19 +4577,26 @@ export const useAppStore = create<AppState>()(
         if (!previous || !activeCustomer(previous)) throw new Error('Cliente não encontrado.');
         const id = noteId || `rn-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
         const notes = relationshipNotes(previous);
+        if ((previous.relationship_notes ?? []).length >= RELATIONSHIP_NOTES_STORED_MAX) throw new Error('Este cliente atingiu o limite de registros de relacionamento. Revise o histórico antes de registrar outro.');
         const next = appendRelationshipNote(notes, { ...input, actorUid: get().user?.uid }, id, new Date().toISOString());
         // Idempotente: mesmo id ou mesmo texto no mesmo escopo. Não comparar tamanhos: no limite
         // (RELATIONSHIP_NOTES_MAX) o registro novo entra e o mais antigo sai, e o tamanho não muda.
         const added = next.find(note => note.id === id);
         if (!added || notes.some(note => note.id === id)) return;
-        const optimistic: Customer = { ...previous, relationship_notes: next, updated_at: nextEntityRevision(previous.updated_at ?? null) };
+        // A cópia local acompanha exatamente o servidor (arrayUnion só acrescenta): sem corte local que divergiria.
+        const optimistic: Customer = { ...previous, relationship_notes: [...(previous.relationship_notes ?? []), added], updated_at: nextEntityRevision(previous.updated_at ?? null) };
         // Registro local imediato; a escrita usa a fila durável e arrayUnion (sem sobrescrever outras anotações).
         set(state => ({ customers: state.customers.map(item => item.id === customerId ? optimistic : item) }));
         try {
           await queueEntityWrite('customers', customerId, () =>
             updateDoc(doc(db, 'customers', customerId), { relationship_notes: arrayUnion(added), updated_at: optimistic.updated_at }));
         } catch (error) {
-          set(state => ({ customers: rollbackUpdatedEntity(state.customers, previous, optimistic) }));
+          // Desfaz só a nota que falhou: outra nota registrada logo depois (ainda pendente ou já gravada) é preservada.
+          set(state => ({ customers: state.customers.map(item => item.id !== customerId ? item : {
+            ...item,
+            relationship_notes: (item.relationship_notes ?? []).filter(note => note?.id !== id),
+            ...(item.updated_at === optimistic.updated_at ? { updated_at: previous.updated_at } : {}),
+          }) }));
           console.error(error);
           throw error;
         }

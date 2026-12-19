@@ -121,3 +121,10 @@ Revisão de correção em todo o diff. 7 defeitos reais encontrados e corrigidos
 | A5 | Painel de notas mantinha o endereço do pedido anterior ao navegar entre pedidos | `key` por pedido/cliente+endereço |
 | A6 | Nota de endereço com ID posicional/legado acompanhava outro endereço após edição | `address_snapshot` gravado na nota; nota só vale se o texto atual do destino coincide (mesmo padrão dos vínculos de local); notas antigas mantêm o comportamento anterior |
 | A7 | Modo privacidade exibia o valor do Pix no alerta da Início | valor mascarado `R$ •••` |
+| A8 | Número manual era reservado no ledger antes das validações: tentativa recusada abria buraco na sequência | numeração movida para depois das validações síncronas; reenvio do mesmo pedido reutiliza o número |
+| A9 | Pedido de plataforma convertido para Loja ficava sem número comercial | `updateDelivery` gera número próprio só nessa conversão; Loja existente nunca é renumerado |
+| A10 | Falha ao gravar uma nota podia deixar na tela outra nota não gravada (corrida entre duas notas) | desfazer remove só a nota que falhou |
+| A11 | Corte local em 200 notas divergia do servidor (arrayUnion não corta) e o documento podia crescer sem limite | cópia local igual ao servidor; limite explícito de 1000 registros gravados com mensagem |
+| A12 | Formulário de edição copiava a observação permanente do cliente para o pedido (violação EN02) | usa `addressNoteDefault` do destino escolhido, igual a Novo pedido |
+
+Residual documentado (não corrigido, exige mudança de autoridade): registrar nota avança `updated_at` do cliente e pode fazer um formulário de edição aberto em outro aparelho pedir revisão ("alterado em outro aparelho") — comportamento conservador, sem perda de dados.
