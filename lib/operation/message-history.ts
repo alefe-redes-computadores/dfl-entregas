@@ -85,3 +85,26 @@ export function parseRelayHistory(raw:unknown,deliveryId:string,siteOrderId:stri
  const rows=[...seen.values()].map(item=>item.row).sort((a,b)=>a.at===null?(b.at===null?0:1):b.at===null?-1:Date.parse(b.at)-Date.parse(a.at));
  return {kind:'site_relay',rows,limited:raw.sample.incomplete};
 }
+
+/**
+ * Rótulos para o operador (Guardian, 19/12): Aguardando · Enviada · Entregue · Superada · Falha.
+ * Só reflete evidência real do contrato: aceite do provedor NUNCA vira "Entregue"; "Entregue" só aparece se
+ * a fonte trouxer recibo de entrega; "Superada" só com código de supressão por substituição; estados sem prova
+ * (processing/unknown/failed/dead_letter) permanecem "Sem confirmação" até reconciliação.
+ */
+export type UserMessageLabel='Aguardando'|'Enviada'|'Entregue'|'Superada'|'Suprimida'|'Falha'|'Sem confirmação';
+export function userMessageLabel(row:Pick<HistoryMessage,'state'|'failureCode'>):UserMessageLabel{
+ switch(row.state){
+  case 'requested':case 'queued':return 'Aguardando';
+  case 'accepted':return 'Enviada';
+  case 'delivered':case 'read':return 'Entregue';
+  case 'suppressed':return row.failureCode&&/SUPERSED/.test(row.failureCode)?'Superada':'Suprimida';
+  case 'failed':return 'Falha';
+  default:return 'Sem confirmação';
+ }
+}
+export function userMessageSummary(rows:readonly HistoryMessage[]){
+ const summary:Record<UserMessageLabel,number>={Aguardando:0,Enviada:0,Entregue:0,Superada:0,Suprimida:0,Falha:0,'Sem confirmação':0};
+ for(const row of rows)summary[userMessageLabel(row)]++;
+ return summary;
+}
