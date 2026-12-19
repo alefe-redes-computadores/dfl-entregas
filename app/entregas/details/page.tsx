@@ -581,7 +581,7 @@ function DeliveryDetailsContent() {
   };
 
   return (
-    <div className="flex flex-col gap-5 pb-28 animate-in fade-in duration-300">
+    <div className="flex flex-col gap-5 animate-in fade-in duration-300">
       <header className="flex items-center gap-3">
         <button
           onClick={() => router.replace(deliveriesReturn,{scroll:false})}
@@ -1066,6 +1066,8 @@ function DeliveryDetailsContent() {
         ) : null}
       </section>
       </OrderDetailPane>
+      {/* Reserva o espaço da barra de ações fixa: nenhum conteúdo fica escondido embaixo dela. */}
+      <div aria-hidden className="h-20" />
 
       {isIfoodModalOpen && (
         <div className="fixed inset-0 z-[75] flex items-center justify-center bg-black/85 p-4 backdrop-blur-md animate-in fade-in">

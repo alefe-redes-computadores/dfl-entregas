@@ -3,10 +3,10 @@
   - Network:      http://127.0.0.1:31385
 
  ✓ Starting...
- ✓ Ready in 810ms
+ ✓ Ready in 903ms
  ○ Compiling / ...
  ✓ Compiled / in 7.2s (1717 modules)
- GET / 200 in 7572ms
+ GET / 200 in 7619ms
  ○ Compiling /entregas/details ...
- ✓ Compiled /entregas/details in 3.9s (1789 modules)
- ✓ Compiled /motoboys/details in 353ms (1797 modules)
+ ✓ Compiled /entregas/details in 3.2s (1789 modules)
+ ✓ Compiled /motoboys/details in 359ms (1797 modules)

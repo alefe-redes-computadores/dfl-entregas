@@ -36,11 +36,30 @@ Assinatura do APK · homologação física · merge · publicação. Nada foi en
 ## Verificação visual (emulador local, 390px)
 Início, detalhes (abas Pedido/Cliente/Mensagens), ficha do cliente, nova entrega, notificações e conferência de saída foram abertos e inspecionados. Defeitos achados e corrigidos: 'Av. Brasil' truncada; 'Principal · Principal'; '1 registros'; Pix a cobrar rotulado 'Cobrar cartão' (card de parada).
 
-## Número do pedido manual (decisão do Guardian, opção A)
-`lib/manual-order-number.ts` (teste `manual-order-number.test.ts`): o Entregas gera `AAMMDD-NNN` na criação (`addDelivery`/`addDeliveries`) para pedidos de Loja/WhatsApp/balcão sem número; preserva números do Site e das plataformas; idempotente por id; estável em edição/sync; não altera pedidos históricos; a mensageria apenas propaga via `order_number` (contrato existente, sem segundo emissor). Evidência e2e: números `-001`/`-002` sem colisão. Limite conhecido: dois aparelhos criando pedidos offline no mesmo dia podem gerar o mesmo número — a unicidade é garantida por aparelho/online; reconciliar com o executor da mensageria se isso virar requisito.
+## Número do pedido manual (decisão do Guardian, opção A + RESIDUAL CLOSURE 01)
+Módulos: `lib/manual-order-number.ts`, `lib/device-slot.ts`. Testes: `scripts/tests/manual-order-number.test.ts` (puro) e `scripts/test-device-slot-emulator.cjs` (Firestore real, no job `firestore-emulator`).
+
+**Arquitetura (Local First, sem bloqueio de rede):** cada aparelho recebe UMA VEZ um *espaço de numeração* alocado por transação em `store/device_slots` (contador + mapa aparelho→espaço; idempotente por id do aparelho). Depois numera offline apenas dentro do próprio espaço, então espaços distintos nunca colidem — não há renumeração na sincronização. O login do Google já exige estar online na primeira abertura, portanto a alocação ocorre no `initData` sem atrasar nenhuma operação.
+- Aparelho 1: `AAMMDD-NNN` (formato original). Demais: `AAMMDD-ANNN`, `-BNNN`… (`Z`→`AA`…). Antes de obter espaço (aparelho antigo abrindo offline pela 1ª vez após a atualização): espaço provisório aleatório persistente `AAMMDD-0XXXX-NNN`, disjunto dos espaços alocados (letras) e do espaço 1 (dígitos).
+- Preservados: números do Site/plataformas (`needsManualOrderNumber`), pedidos históricos (nunca alterados), número já gravado (idempotente por id, estável em edição/sync/reprocesso). Nunca fragmento de UUID.
+- Evidência (emulador real): 6 aparelhos alocando ao mesmo tempo → espaços 1..6 sem repetição nem buraco; repetição do mesmo aparelho não consome espaço; 150 pedidos numerados offline (25/aparelho) e reconciliados no Firestore → 150 números únicos, números já emitidos inalterados; documento de espaços ilegível a não-proprietário. `findDuplicateOrderNumbers` existe como diagnóstico (não renumera).
+- Risco residual honesto: só o espaço provisório (1 em ~1 milhão por par de aparelhos nunca sincronizados no mesmo dia) é probabilístico; some após a primeira abertura online da versão nova. Se o localStorage do aparelho for apagado, ele recebe um espaço novo (sem reuso de números).
+- Mensageria: propaga `order_number` a partir de `order_id` (contrato existente), sem segundo emissor.
 
 ## Mensagens por pedido
 `userMessageLabel`/`userMessageSummary` (`lib/operation/message-history.ts`, teste `message-user-states.test.ts`): Aguardando · Enviada (aceite do provedor) · Entregue (somente com recibo da fonte; o contrato v1 atual não traz) · Superada (supressão por substituição) · Falha · Sem confirmação. Nenhum estado simulado.
 
 ## Visões 7/30 dias
 Cálculos de `buildReportModel` validados com fixtures controladas (`report-periods.test.ts`: 7 e 30 datas de calendário incluindo hoje, período anterior, origem, ticket médio). A Visão rápida da Home leva a `/relatorios?periodo=7d|30d`. Dados reais: **HOMOL**.
+
+## Classificação das 27 falhas pré-existentes (RESIDUAL CLOSURE 02)
+Linha de base (`d36a878`, antes desta entrega) e HEAD falham nos MESMOS 27 contratos locais; nenhuma é regressão desta entrega. Reexecutadas individualmente para classificar:
+
+| Classe | Qtde | Contratos | Tratamento |
+|---|---|---|---|
+| A. Dependem de emulador/laboratório (não rodam sem Firebase Emulator/Chromium) | 16 | `bot-sync-acceptance`, `customer-identity-360`, `customer-places`, `delivery-creation`, `financial-epoch1`, `financial-epoch1-auth`, `r85-stock-freight`, `v111-r44-owner-only` (+ `device-slot`, novo) → **executados no job `firestore-emulator` da PR e verdes localmente com o emulador**; `r85-browser-lab` → job `chromium`; `v111-r24/r26/r36/r43/r64` exigem portas/projetos de emulador legados que nenhum workflow sobe | Ambiental. Os 9 ligados à PR são gate real; os 5 legados não estão em CI e não foram modificados |
+| B. Sandboxes de contrato desatualizados por refator anterior do lado da mensageria (módulo `../manualPickupPolicy` não previsto no sandbox) | 3 | `dfl-msg-m2-handshake`, `dfl-msg-m7-entregas`, `r52-canary-address` | Legado incompatível; pertence ao executor da mensageria (arquivos de `lib/integration/server/*`). Não alterado |
+| C. Contratos legados (texto-fonte/sandbox) que já falhavam na linha de base; causa específica não investigada a fundo — só se confirmou que não decorre desta entrega | 8 | `dfl-msg-m4/m8-entregas`, `r68-fix1-duplicate`, `route-cash-flow-v3c`, `v112-r82-r3-compat`, `v112-r82-r4-contracts`, `v112-r83-draft-lifecycle`, `v17-1/2/3` (route fastlane, recovery) | Falham idênticos na linha de base (provável contrato legado incompatível). Não enfraquecidos nem removidos; dívida de contrato a revisar pelo Guardian |
+| D. Regressões reais introduzidas por esta entrega | **0** | — | Os 4 contratos que a entrega chegou a quebrar (`r220`, `r78-premium360`, `v112-r80`, + sandbox do `delivery-creation-emulator`) foram corrigidos no código/harness sem relaxar asserção |
+
+Falhas reais que os workflows da PR apontaram e foram corrigidas (não eram preexistentes): sandbox do store sem o helper de numeração; laboratório de navegador com o detalhe do pedido em abas; barra de ações presa à aba Pedido e cobrindo o fim do conteúdo; espaço em branco em arquivo de teste.
