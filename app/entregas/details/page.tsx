@@ -581,7 +581,7 @@ function DeliveryDetailsContent() {
   };
 
   return (
-    <div className="flex flex-col gap-5 animate-in fade-in duration-300">
+    <div className="flex flex-col gap-5 pb-28 animate-in fade-in duration-300">
       <header className="flex items-center gap-3">
         <button
           onClick={() => router.replace(deliveriesReturn,{scroll:false})}
@@ -996,6 +996,7 @@ function DeliveryDetailsContent() {
         )}
       </section>
 
+      </OrderDetailPane>
       <nav aria-label="Ações do pedido" className="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-800 bg-zinc-950/95 px-3 pb-[max(10px,env(safe-area-inset-bottom))] pt-2 backdrop-blur">
         <div className="mx-auto grid max-w-md grid-cols-4 gap-2">
           <button type="button" onClick={openWhatsApp} className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-bold text-zinc-200 active:bg-zinc-900">
@@ -1019,7 +1020,7 @@ function DeliveryDetailsContent() {
           </div>
         </div>
       </nav>
-      <div aria-hidden className="h-16" />
+      <OrderDetailPane tab="pedido" active={orderTab}>
 
       <section className="overflow-hidden rounded-[24px] border border-zinc-800 bg-zinc-900/40">
         {logistics && (
