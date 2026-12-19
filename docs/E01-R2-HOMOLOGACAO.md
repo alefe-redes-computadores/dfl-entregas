@@ -1,7 +1,7 @@
 # E01 GOLD R2 — roteiro de homologação física
 
 Candidato: HEAD do branch `claude/epic-fermat-is4y8s`. Gates do dono: assinatura do APK, homologação, merge, publicação.
-Evidência técnica: `tsc --noEmit` limpo; 265 testes de contrato `scripts/test-*.cjs` com o **mesmo conjunto de 27 falhas** do baseline `d36a878` (nenhuma regressão; 14 delas exigem emulador/serviço externo ou já falhavam antes); testes novos: `relationship-notes`, `address-street-names`, `preparation-checklist` (todos OK, `npx tsx scripts/tests/<nome>.test.ts`). Telas inspecionadas em 390px contra emulador Firebase local.
+Evidência técnica: `tsc --noEmit` limpo; 265 testes de contrato `scripts/test-*.cjs` com o **mesmo conjunto de 27 falhas** do baseline `d36a878` (nenhuma regressão; 13 delas exigem emulador Firebase e as demais já falhavam antes das mudanças); testes novos: `relationship-notes`, `address-street-names`, `preparation-checklist` (todos OK, `npx tsx scripts/tests/<nome>.test.ts`). Telas inspecionadas em 390px contra emulador Firebase local.
 
 ## Roteiro (aparelho real, 1 passada)
 1. **Observações (EN02/EN24):** cliente com 2 endereços. Registrar nota no endereço A, abrir pedido para o endereço B → nota de A não aparece. Voltar a A → aparece. Recarregar o app → persiste.
