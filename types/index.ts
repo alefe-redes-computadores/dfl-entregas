@@ -586,6 +586,20 @@ export interface Delivery {
 export interface CustomerPhone { id: string; number: string; label?: string; primary?: boolean; }
 export interface CustomerAddress { id: string; address: string; neighborhood?: string; maps_link?: string; reference?: string; label?: string; primary?: boolean; }
 
+/** Escopos independentes (EN02/EN24). Cliente = permanente; endereço = destino; pedido = exclusivo. */
+export type CustomerRelationshipScope = 'customer' | 'address' | 'order';
+export interface CustomerRelationshipNote {
+  id: string;
+  scope: CustomerRelationshipScope;
+  text: string;
+  created_at: string;
+  /** Obrigatório no escopo address; o vínculo é o ID do destino, nunca o texto do endereço. */
+  address_id?: string;
+  /** Obrigatório no escopo order. */
+  delivery_id?: string;
+  actor_uid?: string;
+}
+
 export type CustomerReviewState = 'normal' | 'observacao' | 'revisado';
 export type CustomerReviewCategory = 'positive' | 'informative' | 'attention';
 export interface CustomerOperationalReviewEvent {
@@ -624,7 +638,10 @@ export interface Customer {
   neighborhood?: string;
   address?: string;
   maps_link?: string;
+  /** Observação permanente do CLIENTE (legado). Nunca copiada de pedidos. */
   observation?: string;
+  /** Histórico por escopo (cliente / endereço / pedido), máximo 200 registros. */
+  relationship_notes?: CustomerRelationshipNote[];
   last_confirmation_code?: string;
   /** Revisão humana registrada em transação. Nunca representa score de fraude. */
   operational_review?: CustomerOperationalReview;
