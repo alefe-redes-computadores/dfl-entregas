@@ -66,3 +66,15 @@ import { planStockMovement } from '../../lib/stock-mutation-plan';
   assert.throws(() => run(order('Coca 1L')), /Saldo insuficiente/);
 }
 console.log('stock-beverage-auto acceptance OK');
+
+// Mudança de catálogo com pedido ainda efetivado não reverte estoque em massa
+{
+  const applied = [{ id: 'bev-auto:d1:p1:1', product_id: 'p1', type: 'saida', quantity: 1, source_kind: 'delivery_beverage_auto', source_delivery_ids: ['d1'] }] as never[];
+  const deactivated = { ...(coca1 as any), active: false };
+  assert.equal(planBeverageAutoDeductions([order('Coca 1L')], [deactivated, coca2], applied).length, 0, 'produto desativado não reverte');
+  assert.equal(planBeverageAutoDeductions([order('Coca 1L')], [coca1, prod('p9', 'Coca Cola 1 litro')], applied).length, 0, 'nome ambíguo não reverte');
+  // cancelamento real continua revertendo mesmo com produto desativado
+  const cancelled = planBeverageAutoDeductions([order('Coca 1L', { completed: false })], [deactivated], applied);
+  assert.equal(cancelled.length, 1); assert.equal(cancelled[0].type, 'entrada');
+  console.log('stock-beverage-auto catalog-change OK');
+}

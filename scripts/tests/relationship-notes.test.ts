@@ -37,3 +37,18 @@ assert.equal(addressNoteDefault({ observation: 'Somente A' } as never, undefined
 assert.equal(addressNoteDefault({ observation: 'Somente A', relationship_notes: [] } as never, 'A1'), 'Somente A');
 assert.equal(addressNoteDefault({ observation: 'Legado', relationship_notes: c.relationship_notes } as never, 'A3'), '', 'com notas estruturadas o legado não vaza');
 console.log('relationship-notes: OK');
+
+// Endereço com ID posicional/legado: a nota não acompanha um endereço diferente sob o mesmo ID
+{
+  const add = appendRelationshipNote, ctx = notesForContext, def = addressNoteDefault;
+  const notes = add([], { scope: 'address', text: 'portão azul', addressId: 'legacy-address', addressSnapshot: 'Rua A, 10' }, 'n1', '2026-12-19T10:00:00.000Z');
+  assert.equal(notes[0].address_snapshot, 'Rua A, 10');
+  const same = { relationship_notes: notes, address: 'Rua A,  10', observation: '' } as never;
+  const moved = { relationship_notes: notes, address: 'Rua B, 99', observation: '' } as never;
+  assert.equal(ctx(same, { scope: 'address', addressId: 'legacy-address' }).length, 1, 'mesmo destino (espaços/caixa ignorados)');
+  assert.equal(ctx(moved, { scope: 'address', addressId: 'legacy-address' }).length, 0, 'endereço trocado: nota não migra');
+  assert.equal(def(moved, 'legacy-address'), '', 'nada pré-preenchido no novo endereço');
+  const legacyNote = [{ id: 'n0', scope: 'address', text: 'antiga', created_at: '2026-12-01T10:00:00.000Z', address_id: 'legacy-address' }];
+  assert.equal(ctx({ relationship_notes: legacyNote, address: 'Rua B, 99' } as never, { scope: 'address', addressId: 'legacy-address' }).length, 1, 'notas antigas sem snapshot: comportamento anterior');
+  console.log('relationship-notes address-snapshot OK');
+}

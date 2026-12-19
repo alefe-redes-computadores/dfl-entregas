@@ -1,4 +1,5 @@
 import type { Customer, CustomerRelationshipNote, CustomerRelationshipScope } from '@/types';
+import { customerAddresses } from '@/lib/customer-contact-book';
 
 /** Histórico de relacionamento com escopos independentes. Funções puras, sem I/O. */
 export const RELATIONSHIP_NOTE_MAX_CHARS = 500;
@@ -8,6 +9,8 @@ export type RelationshipNoteInput = {
   scope: CustomerRelationshipScope;
   text: string;
   addressId?: string;
+  /** Texto atual do destino escolhido (escopo address). */
+  addressSnapshot?: string;
   deliveryId?: string;
   actorUid?: string;
 };
@@ -70,7 +73,7 @@ export function appendRelationshipNote(
     scope: input.scope,
     text,
     created_at: nowIso,
-    ...(input.scope === 'address' ? { address_id: clean(input.addressId) } : {}),
+    ...(input.scope === 'address' ? { address_id: clean(input.addressId), ...(clean(input.addressSnapshot) ? { address_snapshot: clean(input.addressSnapshot) } : {}) } : {}),
     ...(input.scope === 'order' ? { delivery_id: clean(input.deliveryId) } : {}),
     ...(input.actorUid ? { actor_uid: input.actorUid } : {}),
   };
@@ -80,14 +83,23 @@ export function appendRelationshipNote(
 }
 
 /** Somente registros do escopo e do ID pedidos; nenhum escopo herda de outro. Mais recente primeiro. */
+const sameAddressText = (a: string, b: string) => clean(a).toLocaleLowerCase('pt-BR') === clean(b).toLocaleLowerCase('pt-BR');
+/** A nota de endereço só vale enquanto o destino com aquele ID ainda é o mesmo endereço registrado. */
+function addressNoteStillValid(customer: CustomerLike | undefined | null, note: CustomerRelationshipNote) {
+  if (!note.address_snapshot || !customer) return true; // notas antigas sem snapshot: comportamento anterior
+  const current = customerAddresses(customer as Pick<Customer, 'address' | 'addresses' | 'neighborhood' | 'maps_link'>).find(item => item.id === note.address_id);
+  return !!current && sameAddressText(current.address, note.address_snapshot);
+}
+type CustomerLike = Pick<Customer, 'relationship_notes'> & Partial<Pick<Customer, 'address' | 'addresses' | 'neighborhood' | 'maps_link'>>;
+
 export function notesForContext(
-  customer: Pick<Customer, 'relationship_notes'> | undefined | null,
+  customer: CustomerLike | undefined | null,
   context: RelationshipNoteContext,
 ): CustomerRelationshipNote[] {
   return relationshipNotes(customer)
     .filter(note => {
       if (note.scope !== context.scope) return false;
-      if (context.scope === 'address') return note.address_id === context.addressId;
+      if (context.scope === 'address') return note.address_id === context.addressId && addressNoteStillValid(customer, note);
       if (context.scope === 'order') return note.delivery_id === context.deliveryId;
       return true;
     })
@@ -101,7 +113,7 @@ export function notesForContext(
  * O pedido nunca grava de volta no cliente (ver EN02).
  */
 export function addressNoteDefault(
-  customer: Pick<Customer, 'relationship_notes' | 'observation'> | undefined | null,
+  customer: (CustomerLike & Pick<Customer, 'observation'>) | undefined | null,
   addressId: string | undefined,
 ): string {
   if (customer && !(customer.relationship_notes || []).length) return (customer.observation || '').trim();

@@ -106,3 +106,18 @@ Escopo proporcional: auditoria do código real, reutilização dos motores exist
 | DS06/DS07 vínculo frete↔coleta | EXISTENTE | proteção `freightPosted` preservada; não alterada |
 | EI01 baixa automática de bebidas | IMPLEMENTADO (validado em unidade) · HOMOL física | `lib/stock-beverage-auto.ts` (plano puro), `components/stock/BeverageAutoDeduction.tsx` (executor, montado no layout), `resolveDeliveryBeverages` em `lib/stock-beverage-reconciliation.ts` (reaproveita o parser único e o catálogo). Evento canônico = pedido `completed` (`completed_at`). Id de operação determinístico `bev-auto:{pedido}:{produto}:{seq}` gravado por `addStockMovement` (transação; id existente = no-op), origem/pedido em `source_kind`/`source_delivery_ids`. Edição → só a diferença; cancelamento/reabertura/descarte → reversão única; replay, reimportação, toque duplo e dois aparelhos não duplicam; produto desconhecido/ambíguo/volume diferente (1L≠2L) não baixa nem cria SKU; saldo insuficiente → alerta explícito sem bloquear. Só pedidos efetivados após `BEVERAGE_AUTO_ACTIVATION` (2026-12-20 UTC); a revisão manual não repete esses pedidos (continua listando não resolvidos). Teste: `scripts/tests/stock-beverage-auto.test.ts` (aceitação com o planejador canônico `planStockMovement`: 24→23, replay 23, edição 22, cancelamento 24, reversão única, auditoria origem/pedido, saldo insuficiente recusado; aliases, ambíguo, 2 aparelhos). Executor reavalia mudanças que chegam durante uma execução e volta a tentar baixa recusada por saldo quando o saldo do produto muda. Limitações: pedido excluído não reverte (sem mutação silenciosa de histórico); quantidade fracionária só existe para unidade 'un' (inteira); cenário offline/dois aparelhos real depende de homologação física |
 | EI05 T09 performance | MEDIDO (planejamento EI01) | Cenário equivalente antes/depois, mediana de 7 execuções em Node local: 2000 pedidos, 300 produtos, 2400 movimentos → **267,8 ms → 11,5 ms** (catálogo indexado uma vez por planejamento + índice pedido→produtos, eliminando varredura quadrática). Demais telas: não medidas em aparelho; nenhuma métrica inventada |
+
+
+## Auditoria global de correção (diff completo da PR #33 contra `main`)
+
+Revisão de correção em todo o diff. 7 defeitos reais encontrados e corrigidos, cada um com teste (`scripts/test-pr33-audit-contract.cjs` e testes de unidade):
+
+| # | Defeito | Correção |
+|---|---|---|
+| A1 | Mudança de catálogo (produto desativado, unidade trocada, nome ambíguo) gerava reversão de bebidas em massa para pedidos ainda efetivados | `lib/stock-beverage-auto.ts`: com o pedido efetivado, só reverte quando a resolução atual é completa e o produto segue ativo/'un'; cancelamento real continua revertendo (teste `catalog-change`) |
+| A2 | Editar um pedido Loja apagava o número comercial local e rotacionava a revisão de contato (risco de reenvio de aviso) | `app/entregas/editar/page.tsx` preserva `order_id` de pedido Loja que já era Loja |
+| A3 | Com 200 notas, a nova nota era descartada em silêncio | `addCustomerRelationshipNote` detecta duplicidade por id, não por tamanho |
+| A4 | Abrir compra salva para editar trocava preços zero (bonificação) pelo último preço | preço automático só em linhas novas |
+| A5 | Painel de notas mantinha o endereço do pedido anterior ao navegar entre pedidos | `key` por pedido/cliente+endereço |
+| A6 | Nota de endereço com ID posicional/legado acompanhava outro endereço após edição | `address_snapshot` gravado na nota; nota só vale se o texto atual do destino coincide (mesmo padrão dos vínculos de local); notas antigas mantêm o comportamento anterior |
+| A7 | Modo privacidade exibia o valor do Pix no alerta da Início | valor mascarado `R$ •••` |

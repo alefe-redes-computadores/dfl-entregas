@@ -874,7 +874,7 @@ const [routeId, setRouteId] = useState('');
         logistics_provider: fulfillmentMode === 'delivery' ? 'dfl' : fulfillmentMode === 'external_delivery' ? (origin === 'keeta' ? 'keeta' : origin === 'food99' ? 'food99' : origin === 'ifood' ? 'ifood' : 'dfl') : 'customer',
         origin:siteOwned?(currentDelivery?.origin||origin):origin,
         ...(!siteOwned&&origin==='loja'&&manualCommercialChannel==='whatsapp'?{manual_commercial_channel:'whatsapp' as const}:!siteOwned&&currentDelivery?.manual_commercial_channel?{manual_commercial_channel:null}:{}),
-        order_id: siteOwned ? currentDelivery?.order_id : origin === 'ifood' || origin === 'food99' || origin === 'keeta' ? (orderId || undefined) : undefined,
+        order_id: siteOwned ? currentDelivery?.order_id : origin === 'ifood' || origin === 'food99' || origin === 'keeta' ? (orderId || undefined) : origin === 'loja' && currentDelivery?.origin === 'loja' ? currentDelivery?.order_id : undefined,
         ifood_id: origin === 'ifood' ? (ifoodId || undefined) : undefined,
         confirmation_code: origin === 'ifood' ? (confirmationCode || undefined) : undefined,
         // Nunca apaga um vínculo existente só porque o nome não foi resolvido.

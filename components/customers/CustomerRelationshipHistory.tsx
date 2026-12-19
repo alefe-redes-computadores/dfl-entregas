@@ -60,6 +60,7 @@ export function CustomerRelationshipHistory({ customer, addressId, delivery }: P
         scope,
         text,
         addressId: scope === 'address' ? activeAddress?.id : undefined,
+        addressSnapshot: scope === 'address' ? activeAddress?.address : undefined,
         deliveryId: scope === 'order' ? delivery?.id : undefined,
       });
       setText('');

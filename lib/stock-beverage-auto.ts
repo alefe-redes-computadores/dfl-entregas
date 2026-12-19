@@ -1,7 +1,7 @@
 import type { Delivery, StockMovement, StockProduct } from '@/types';
 import type { StockMovementDraft } from '@/lib/stock-mutation-plan';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
-import { beverageAutoHandled, buildBeverageCatalog, resolveDeliveryBeverages } from '@/lib/stock-beverage-reconciliation';
+import { beverageAutoHandled, buildBeverageCatalog, resolveDeliveryBeveragesDetailed } from '@/lib/stock-beverage-reconciliation';
 
 /** EI01 — baixa automática de bebidas na efetivação do pedido (`completed`).
  *  Idempotente por id determinístico; edição aplica só a diferença; cancelamento/reabertura reverte uma vez.
@@ -34,7 +34,13 @@ export function planBeverageAutoDeductions(deliveries: Delivery[], products: Sto
     const d = byId.get(deliveryId);
     if (!d) continue; // pedido removido: sem reversão silenciosa de histórico
     const desired = new Map<string, { qty: number; label: string }>();
-    if (effective(d)) for (const r of resolveDeliveryBeverages(d, products, catalog)) desired.set(r.product.id, { qty: r.quantity, label: r.label });
+    const active = effective(d);
+    let complete = true;
+    if (active) {
+      const resolved = resolveDeliveryBeveragesDetailed(d, products, catalog);
+      complete = resolved.complete;
+      for (const r of resolved.items) desired.set(r.product.id, { qty: r.quantity, label: r.label });
+    }
     const productIds = new Set([...desired.keys(), ...(appliedProducts.get(deliveryId) ?? [])]);
     for (const productId of productIds) {
       const product = productById.get(productId);
@@ -42,6 +48,9 @@ export function planBeverageAutoDeductions(deliveries: Delivery[], products: Sto
       const key = `${deliveryId}|${productId}`;
       const delta = (desired.get(productId)?.qty ?? 0) - (applied.get(key) ?? 0);
       if (!delta) continue;
+      // Pedido ainda efetivado: só reverte quando a resolução atual é certa. Mudança de catálogo
+      // (produto desativado/unidade trocada/nome ambíguo ou desconhecido) nunca devolve estoque em massa.
+      if (delta < 0 && active && (!complete || (!desired.has(productId) && (!product.active || product.unit !== 'un')))) continue;
       const label = desired.get(productId)?.label ?? 'pedido alterado/cancelado';
       drafts.push({
         id: `${BEVERAGE_AUTO_PREFIX}${deliveryId}:${productId}:${(counts.get(key) ?? 0) + 1}`,

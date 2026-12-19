@@ -311,10 +311,12 @@ function AccountStockSupplyForm({
   // (mesma embalagem/conversão) é aplicado sem clique extra. Nunca sobrescreve
   // preço digitado: só preenche campo vazio ou o que o próprio automático havia posto.
   const autoPriceRef = useRef(new Map<string, { ref: string; value: string }>());
+  // Linhas já gravadas numa compra existente nunca recebem preço automático: preço zero ali é dado salvo.
+  const persistedItemIdsRef = useRef(new Set(initial?.id ? (initial.items ?? []).map((item) => item.id) : []));
   useEffect(() => {
     const patches: Record<string, string> = {};
     for (const item of items) {
-      if (item.receiptSource) continue;
+      if (item.receiptSource || persistedItemIdsRef.current.has(item.id)) continue;
       const suggestion = historicalPrice(item);
       if (!suggestion || !(suggestion.price > 0)) continue;
       const ref = `${suggestion.price}|${suggestion.date}`;

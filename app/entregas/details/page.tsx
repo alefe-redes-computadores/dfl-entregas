@@ -736,7 +736,7 @@ function DeliveryDetailsContent() {
 
       </OrderDetailPane>
       <OrderDetailPane tab="cliente" active={orderTab}>
-      {customer && isTrackingOwner && !isOperationalCustomer(customer) && <section className="space-y-2"><CustomerRelationshipHistory customer={customer} addressId={delivery.selected_place?.addressId??customerAddresses(customer).find(item=>item.address===delivery.address_string)?.id} delivery={{id:delivery.id,label:`#${delivery.order_id||delivery.id.slice(-6)}`}}/><CustomerRelationshipPanel deliveries={allDeliveries.filter(d=>d.customer_id===customer.id)} internal={customer.exclude_from_analytics===true}/><CustomerReviewPanel key={delivery.id} customer={customer} deliveries={[delivery]} initialDeliveryId={delivery.id}/></section>}
+      {customer && isTrackingOwner && !isOperationalCustomer(customer) && <section className="space-y-2"><CustomerRelationshipHistory key={delivery.id} customer={customer} addressId={delivery.selected_place?.addressId??customerAddresses(customer).find(item=>item.address===delivery.address_string)?.id} delivery={{id:delivery.id,label:`#${delivery.order_id||delivery.id.slice(-6)}`}}/><CustomerRelationshipPanel deliveries={allDeliveries.filter(d=>d.customer_id===customer.id)} internal={customer.exclude_from_analytics===true}/><CustomerReviewPanel key={delivery.id} customer={customer} deliveries={[delivery]} initialDeliveryId={delivery.id}/></section>}
       </OrderDetailPane>
       <OrderDetailPane tab="pedido" active={orderTab}>
       <SiteOrderSnapshot delivery={delivery} privacy showNote={false} />

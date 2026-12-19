@@ -79,18 +79,24 @@ export function buildBeverageCatalog(products:StockProduct[]):BeverageCatalog{
  }
  return catalog;
 }
-export function resolveDeliveryBeverages(d:Delivery,products:StockProduct[],catalog:BeverageCatalog=buildBeverageCatalog(products)):{product:StockProduct;quantity:number;label:string}[]{
- if(!d.drinks?.trim())return[];
+export type ResolvedDeliveryBeverage={product:StockProduct;quantity:number;label:string};
+export function resolveDeliveryBeverages(d:Delivery,products:StockProduct[],catalog:BeverageCatalog=buildBeverageCatalog(products)):ResolvedDeliveryBeverage[]{
+ return resolveDeliveryBeveragesDetailed(d,products,catalog).items;
+}
+/** `complete` = todo item do campo de bebidas foi resolvido para exatamente um produto (nada desconhecido/ambíguo). */
+export function resolveDeliveryBeveragesDetailed(d:Delivery,products:StockProduct[],catalog:BeverageCatalog=buildBeverageCatalog(products)):{items:ResolvedDeliveryBeverage[];complete:boolean}{
+ if(!d.drinks?.trim())return{items:[],complete:true};
  const review=reviewBeverageField(d.drinks);
+ let complete=review.unresolved.length===0;
  const explicit=d.source_system==='dfl_site'?[]:reconcileBeverageCatalogLinks(d.drinks,d.drinks_catalog_links);
  const found=new Map<string,{product:StockProduct;quantity:number;label:string}>();
  for(const token of review.tokens){
    const linked=explicit.find(l=>l.name===token.name);
    const claimed=d.source_system!=='dfl_site'&&Array.isArray(d.drinks_catalog_links)&&d.drinks_catalog_links.some(l=>l?.name===token.name);
    const matches=linked?products.filter(p=>p.id===linked.product_id&&p.active&&p.unit==='un'):claimed?[]:(catalog.get(catalogKey(token.name))||[]);
-   if(matches.length!==1)continue;
+   if(matches.length!==1){complete=false;continue;}
    const product=matches[0],old=found.get(product.id);
    if(old){old.quantity+=token.qty;old.label+=' + '+token.qty+'x '+token.name;}else found.set(product.id,{product,quantity:token.qty,label:token.qty+'x '+token.name});
  }
- return[...found.values()];
+ return{items:[...found.values()],complete};
 }

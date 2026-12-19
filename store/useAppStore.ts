@@ -4570,8 +4570,10 @@ export const useAppStore = create<AppState>()(
         const id = noteId || `rn-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
         const notes = relationshipNotes(previous);
         const next = appendRelationshipNote(notes, { ...input, actorUid: get().user?.uid }, id, new Date().toISOString());
-        if (next.length === notes.length) return; // idempotente: mesmo id ou mesmo texto no mesmo escopo
-        const added = next[next.length - 1];
+        // Idempotente: mesmo id ou mesmo texto no mesmo escopo. Não comparar tamanhos: no limite
+        // (RELATIONSHIP_NOTES_MAX) o registro novo entra e o mais antigo sai, e o tamanho não muda.
+        const added = next.find(note => note.id === id);
+        if (!added || notes.some(note => note.id === id)) return;
         const optimistic: Customer = { ...previous, relationship_notes: next, updated_at: nextEntityRevision(previous.updated_at ?? null) };
         // Registro local imediato; a escrita usa a fila durável e arrayUnion (sem sobrescrever outras anotações).
         set(state => ({ customers: state.customers.map(item => item.id === customerId ? optimistic : item) }));

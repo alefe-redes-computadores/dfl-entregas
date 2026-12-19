@@ -597,6 +597,9 @@ export interface CustomerRelationshipNote {
   created_at: string;
   /** Obrigatório no escopo address; o vínculo é o ID do destino, nunca o texto do endereço. */
   address_id?: string;
+  /** Texto do destino no momento do registro. IDs de endereço legados são posicionais: se o texto atual
+   *  do destino com esse ID for outro, a nota não acompanha o novo endereço (mesmo padrão de address_snapshot dos locais). */
+  address_snapshot?: string;
   /** Obrigatório no escopo order. */
   delivery_id?: string;
   actor_uid?: string;

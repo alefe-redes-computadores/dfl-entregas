@@ -54,6 +54,7 @@ export function useOperationalActionProjection(routes:Route[],deliveries:Deliver
     (state) => state.ifoodPendingConfirmations,
   );
   const allDeliveries = useAppStore((state) => state.deliveries);
+  const isPrivacyMode = useAppStore((state) => state.isPrivacyMode);
   const customers = useAppStore((state) => state.customers);
   const motoboys = useAppStore((state) => state.motoboys);
   const operationalExpenses = useAppStore((state) => state.operationalExpenses);
@@ -263,7 +264,7 @@ export function useOperationalActionProjection(routes:Route[],deliveries:Deliver
       {key:'return-to-store',label:'Retornos aguardando nova tentativa',description:'Replaneje os pedidos que voltaram à loja.',count:returns.length,href:'/entregas/retornos',icon:AlertTriangle,tone:'amber' as const,priority:105},
       {key:'site-completion-sync',label:'Baixas do Site aguardando sincronização',description:'Entrega salva; confira a integração sem repetir a baixa.',count:pendingSiteSync.length,href:'/mais/comunicacao',icon:ShieldAlert,tone:'amber' as const,priority:92},
       {key:'route-finish',label:'Rotas prontas para finalizar',description:'Todas as entregas ativas estão resolvidas; confirme o fechamento.',count:finishRoutes.length,href:'/rotas',icon:CheckCircle2,tone:'amber' as const,priority:91},
-      {key:'pix-review',label:'Pix aguardando conferência',description:(pendingPix.length===1&&pendingPix[0]?`Pedido #${pendingPix[0].order_id||pendingPix[0].id.slice(-6)} · R$ ${Number(pendingPix[0].customer_charge??pendingPix[0].value??0).toFixed(2).replace('.',',')}. `:'')+'Confirme somente após verificar o recebimento.',count:pendingPix.length,href:deliveryActionHref(pendingPix[0]),icon:AlertTriangle,tone:'amber' as const,priority:94},
+      {key:'pix-review',label:'Pix aguardando conferência',description:(pendingPix.length===1&&pendingPix[0]?`Pedido #${pendingPix[0].order_id||pendingPix[0].id.slice(-6)} · ${isPrivacyMode?'R$ •••':`R$ ${Number(pendingPix[0].customer_charge??pendingPix[0].value??0).toFixed(2).replace('.',',')}`}. `:'')+'Confirme somente após verificar o recebimento.',count:pendingPix.length,href:deliveryActionHref(pendingPix[0]),icon:AlertTriangle,tone:'amber' as const,priority:94},
     ]:[]),
   ] satisfies ActionRow[];
 
