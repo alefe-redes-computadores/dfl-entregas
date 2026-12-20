@@ -8,6 +8,7 @@ import type { Customer, Delivery, Route } from '@/types';
 import { deliveryCustomerCharge } from '@/lib/delivery-finance';
 import { routeCashFlow } from '@/lib/route-cash-flow';
 import { groupDeliveriesByStop } from '@/lib/route-stops';
+import { CashChangeCalculator } from '@/components/routes/CashChangeCalculator';
 import { orderConfirmationCode } from '@/lib/operation/ifoodOrderCode';
 import { departureStopSummary } from '@/lib/operation/departure-stop-summary';
 import { aggregateRouteBeverages } from '@/lib/operation/route-beverage-checklist';
@@ -289,6 +290,7 @@ export function RouteDepartureChecklist({
             </div>
             {routeCashShortage > 0 && <div className="mt-3 flex gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[.06] p-3"><AlertTriangle size={15} className="shrink-0 text-emerald-400"/><p className="text-[10px] text-emerald-300">Faltam {isPrivacyMode ? 'parte do troco em espécie' : `R$ ${routeCashShortage.toFixed(2).replace('.', ',')} em espécie`}. Planejamento: devolver essa parte via Pix. Ajuste o troco inicial se quiser levar mais dinheiro.</p></div>}
             {cashFlow.expectedPhysicalReturn > 0 && <p className="mt-3 text-[10px] text-zinc-500">Retorno físico previsto para o caixa: <strong className="text-zinc-300">{isPrivacyMode?'R$ •••••':`R$ ${cashFlow.expectedPhysicalReturn.toFixed(2).replace('.', ',')}`}</strong>. É previsão de saída; o fechamento continua sendo o realizado.</p>}
+            <CashChangeCalculator initialCash={routeCash} />
             {change.length > 0 && <p className="mt-4 text-[10px] font-black uppercase tracking-[0.14em] text-zinc-500">Pedidos que pedem troco</p>}
             <div className="mt-3 space-y-2">
               {change.map((item) => (

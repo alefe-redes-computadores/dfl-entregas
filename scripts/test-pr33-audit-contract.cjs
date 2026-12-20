@@ -83,4 +83,7 @@ assert.match(r('components/home/DeliveryCard.tsx'),/attemptBusyRef\.current = tr
 assert.match(r('components/stock-supplies/StockSupplyForm.tsx'),/compareToReference\(currentPrice,suggestion\.price,qty\)[\s\S]*Acima do último preço/,'EI03: impacto em R$ da compra acima do último preço histórico do fornecedor');
 assert.match(r('app/abastecimentos/detalhes/page.tsx'),/allocateByValueCents\(lines,Math\.round\(rateable\*100\)\)[\s\S]*Custo efetivo por item/,'DS06: frete e outros custos rateados explicitamente por valor de linha, sem alterar totais');
 assert.match(r('lib/stock-effective-cost.ts'),/allocateByValueCents[\s\S]*remainder/,'DS06: rateio em centavos com soma exata (resto por maior fração)');
+assert.match(r('components/routes/CashChangeCalculator.tsx'),/Faltam \{brl\(result\.shortage\)\} para fornecer esse troco com o saldo inicial informado[\s\S]*Saldo após pagamento integral e troco efetivamente devolvido/,'O4: falta de troco e projeção de saldo com o texto aprovado');
+assert.match(r('components/routes/CashChangeCalculator.tsx'),/setInitial|onChange=\{setInitial\}/,'O4: troco inicial da calculadora é simulação local');
+assert.match(r('components/routes/RouteDepartureChecklist.tsx'),/<CashChangeCalculator initialCash=\{routeCash\} \/>/,'O4: calculadora montada no caixa da rota');
 console.log('PR33 audit contract OK');

@@ -251,11 +251,23 @@ Observação de dados: a linha de impacto do EI03 aparece só quando há referê
 
 ## Bloco C — experiência aprovada (V01–V08) e divergências
 
-| Item | Situação | Evidência |
+Limite desta análise: as imagens dos mockups aprovados não estão no repositório nem nesta sessão; a comparação foi feita contra as especificações textuais gravadas (batches 1–3). Nenhum PASS visual foi declarado sem captura comparada.
+
+| Item (mockup) | Situação | Evidência / lacuna |
 |---|---|---|
-| Seleção de bebida na criação e edição do pedido | PASS-CÓDIGO | `components/deliveries/OrderBeverageField.tsx` montado em `app/entregas/nova` e `app/entregas/editar`, com vínculo ao catálogo. Não houve alteração: não há defeito comprovado. |
-| Comparação visual V01–V08 contra os 32 mockups aprovados | PENDENTE | Não concluída nesta rodada. Exige captura de tela por tela contra os textos de especificação em memória. Nenhum PASS visual declarado. |
-| Cartão de rota, KPIs, mensagens (EN16, EN22, V05, V01) | PENDENTE | Não verificados nesta rodada. |
+| O4 — caixa do motoboy (EN20): troco inicial, valor do pedido, dinheiro recebido, falta de troco e projeção de saldo | PASS-CÓDIGO + contrato | Novo `lib/route-change-calculator.ts` (centavos) com `scripts/tests/route-change-calculator.test.ts` (mock: troco 50, falta 45, saldo 55). Componente `CashChangeCalculator` no caixa da rota, simulação local que não altera o troco inicial. Captura visual pendente. |
+| Seleção de bebida na criação e edição do pedido | PASS-CÓDIGO | `OrderBeverageField` em `app/entregas/nova` e `app/entregas/editar`. Sem defeito comprovado; nada alterado. |
+| O1 — central de notificações: abas "Ações / Atividade / Preferências" | DIVERGÊNCIA | A aba atual se chama "Avisos", não "Atividade". Não renomeada, porque "Avisos" são comunicados reais e a troca mudaria o significado. Decisão para o dono. |
+| O2 — mensagens ao cliente: contadores e rodapé "Nenhuma intervenção necessária" | PENDENTE | Não implementado nesta rodada. |
+| O6 — compartilhar com motoboy: tipo Rota/Checklist, nível Compacta/Detalhada, prévia, "Copiar exemplo" | PENDENTE | Não existe com esse desenho; só cópia de mensagem por pedido (`DeliveryCard`). Exige novo componente. |
+| D03 — nova entrega: "Rascunho salvo", "Opções adicionais" | PARCIAL | "Rascunho salvo" existe; "Opções adicionais" recolhível não localizado. |
+| D05 — preparar pedido: progresso 0/3, observação em âmbar, "Preparação em andamento" | PENDENTE | Textos não localizados nas telas atuais. |
+| D11 — conferir saída: "Dinheiro disponível" e conferência operacional | PARCIAL | Checklist de saída e caixa existem; rótulo "Dinheiro disponível" não aparece. |
+| D04 — relacionamento: observação por endereço, "Registrar informação" | PARCIAL | Ações existem; "Entregar na portaria" depende de dado, não de texto fixo. |
+| EN17 / EN19 — busca de cliente ("Selecionar cliente", "Correspondência por endereço") e de local ("Buscar local") | PENDENTE | `CustomerAutocomplete` existe com outro desenho. |
+| BM10 — textos de Pix contextual (Na entrega / Pix copiado / Confirmado) | GUARDIAN | Textos de mensagem são de propriedade do Guardian. Não autorado no Entregas. |
+| Cartão de rota, KPIs e painel "Operação" (batch 3) | PENDENTE | Não comparado nesta rodada. |
+| Comparação visual V01–V08 com capturas | PENDENTE | Bloqueada pela falta das imagens nesta sessão. |
 
 ## Bloco D — evidência consolidada
 
