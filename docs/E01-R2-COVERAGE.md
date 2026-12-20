@@ -300,3 +300,10 @@ Limite desta análise: as imagens dos mockups aprovados não estão no repositó
 | DS03 — atalhos de quantidade | PASS-VISUAL | Movimentar Coca-Cola 1L em 390px: atalhos 1 / 2 / 6 / 12 / 24 / Tudo (conforme o print). O 24 aparece desabilitado com saldo 23, por regra de saída acima do saldo. Captura `ds03_movimentar.png`. |
 | DS02 — "Ver todos" na reposição prioritária | PASS-CÓDIGO + contrato | Ação reutiliza `applyStockFilter("todos", true)` do tile "A comprar". Não verificado visualmente: a seção só aparece com sugestões de compra, e o estado semeado não tem nenhuma. |
 | DS02 — tiles, atalhos e planejamento recolhível | PASS-CÓDIGO (pré-existente) | Tiles Críticos / A comprar / Em compra, atalhos Contagem / Comprar / Movimentar e bloco "Planejamento e conferência" já existiam. Sem captura nesta rodada. |
+
+## Rodada DS01 (modo supermercado)
+
+| Item | Situação | Evidência |
+|---|---|---|
+| DS01 — rascunho local visível, sem total repetido, edição de preço e quantidade | PASS-VISUAL (390px) | Captura `ds01_mercado.png`: chip "Rascunho local salvo neste aparelho", indicador "Conferido" no topo (era "Total marcado"), total estimado só no rodapé, sem repetição. |
+| DS01 — "Total previsto" no topo, como no print | DIVERGÊNCIA | O total previsto fica no rodapé e só aparece quando difere do conferido. Mover depende de ajustar `verify-v108` (pina "Lista completa · estimativa"). Não alterado nesta rodada. |
