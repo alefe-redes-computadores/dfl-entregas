@@ -392,7 +392,7 @@ function Content() {
 
                       {day.collections.length>0&&<section aria-label="Coletas do dia" className="mb-2 space-y-2 rounded-xl border border-sky-500/20 p-2.5"><h3 className="text-xs font-black text-sky-300">Rota 0 · Coletas</h3>{day.collections.map(supply=>{const compensation=collectionCompensationContext(supply,motoboy,expenses);return <button key={supply.id} type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/abastecimentos/detalhes?id='+encodeURIComponent(supply.id)+'&collection=1',true))} className="flex min-h-11 w-full items-center gap-2 rounded-xl bg-zinc-950/40 p-2 text-left"><PackageOpen size={16} className="shrink-0 text-sky-300"/><span className="min-w-0 flex-1"><strong className="block break-words text-xs">{supply.supplier}</strong><span className="block text-[10px] text-zinc-400">{supply.freight_posted_at?'Registrada':'Pendente'} · {compensation.value}</span></span><ChevronRight size={15}/></button>})}</section>}
                       <div className="space-y-1.5">
-                        {day.routes
+                        {[...day.routes]
                           .sort(
                             (a, b) =>
                               new Date(routeOperationalDate(a) || 0).getTime() -
@@ -412,9 +412,9 @@ function Content() {
                                 type="button"
                                 onClick={() =>
                                   router.push(
-                                    `/rotas/details?id=${route.id}&date=${encodeURIComponent(
+                                    withCurrentOperationalReturnTo(`/rotas/details?id=${encodeURIComponent(route.id)}&date=${encodeURIComponent(
                                       day.key,
-                                    )}`,
+                                    )}`,true),
                                   )
                                 }
                                 className="flex w-full items-center gap-3 rounded-[16px] border border-zinc-800/70 bg-zinc-950/30 px-3 py-2.5 text-left active:bg-zinc-900"

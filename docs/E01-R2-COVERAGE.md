@@ -150,5 +150,9 @@ Revisão de correção em todo o diff. 7 defeitos reais encontrados e corrigidos
 | A34 | Normalização de endereço apagava o "n" inicial ("Rua Nova" = "Rua Ova"), removia "Brasil/Minas Gerais" do nome da rua e usava o número do nome da rua como número da casa | marcador de número só antes de dígito; cidade só fora do logradouro; número indicado/após vírgula |
 | A35 | Edição de cliente: campo apagado (observação, código, avatar) voltava; salvar sem mexer em endereços regravava a visão consolidada (IDs de locais/notas) | campo apagado grava vazio; contatos não tocados não são regravados |
 | A36 | Contador "Revisões" incluía grupos marcados "Não são duplicados" | mesma lista da tela de revisão (local + servidor) |
+| A37 | Ajuste do acerto travava após recusa definitiva do servidor (só saía trocando de página) | recusa definitiva libera a tentativa; falha ambígua mantém o mesmo id (sem duplicar) |
+| A38 | Editar rota de motoboy desativado falhava ("Informe o nome e o motoboy") | motoboy atual continua selecionável e válido na edição |
+| A39 | Rota aberta pela ficha do motoboy ou pela lista perdia o retorno (filtros, motoboy, busca) | retorno contextual e ids codificados |
+| A40 | Ordenação de rotas do dia mutava o array memoizado | ordenação sobre cópia |
 
 Residual documentado (não corrigido, exige mudança de autoridade): registrar nota avança `updated_at` do cliente e pode fazer um formulário de edição aberto em outro aparelho pedir revisão ("alterado em outro aparelho") — comportamento conservador, sem perda de dados. O mesmo vale para marcações do checklist de preparo durante uma edição aberta em outro aparelho.

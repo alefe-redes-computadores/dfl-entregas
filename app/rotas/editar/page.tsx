@@ -104,7 +104,8 @@ export default function EditRoutePage() {
     if(submitLock.current)return;
     if(baseline.current!==route.updated_at)return void toast.error('Rota atualizada durante a edição. Reabra a ficha antes de salvar.');
 
-    const motoboy = motoboys.find((item) => item.id === motoboyId);
+    // Motoboy desativado depois da criação continua válido para a rota existente (sem exigir troca).
+    const motoboy = allMotoboys.find((item) => item.id === motoboyId);
     if (!name.trim() || !motoboy) {
       toast.error('Informe o nome e o motoboy.');
       return;
@@ -181,7 +182,7 @@ export default function EditRoutePage() {
           </div>
 
           <div className="grid grid-cols-2 gap-2">
-            {motoboys.map((motoboy) => (
+            {[...motoboys, ...allMotoboys.filter((item) => !item.active && item.id === motoboyId)].map((motoboy) => (
               <button
                 type="button"
                 key={motoboy.id}

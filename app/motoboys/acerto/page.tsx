@@ -233,7 +233,15 @@ function Content(){
     try{
       await addMotoboyAdjustment({id:financialId,...(linkedReturn?{return_delivery_id:linkedReturn.deliveryId,return_visit_id:linkedReturn.returnId,return_attempt_id:linkedReturn.attemptId}:{}),kind:isAdvance?'advance':adjustmentDirection==='addition'?'addition':'custom',direction:adjustmentDirection,category_label:isAdvance?'Adiantamento':description,description,amount,motoboy_id:motoboy.id,motoboy_name:motoboy.name,operational_date:date,status:'pending',author_uid:user?.uid,author_name:user?.displayName||user?.email||undefined,created_at:now,updated_at:now});
       adjustmentAttempt.current=null;setIsAdvance(false);setAdvanceConfirmed(false);setAdjustmentDescription('');setAdjustmentValue('');toast.success('Ajuste sincronizado.',{description:'Ele entrará automaticamente neste acerto.'});
-    }catch(error){toast.error(error instanceof Error?error.message:'Não foi possível salvar o ajuste.');}
+    }catch(error){
+      // Recusa definitiva do servidor: nada foi gravado, então a tentativa é liberada para a correção.
+      // Falha ambígua (sem rede, tempo esgotado, indisponível) mantém a tentativa: o reenvio reaproveita o mesmo id e nunca duplica.
+      const code=typeof (error as {code?:unknown})?.code==='string'?String((error as {code:string}).code):'';
+      const message=error instanceof Error?error.message:'';
+      const ambiguous=/unavailable|deadline|timeout|network|offline|fetch|aborted/i.test(code+' '+(error instanceof Error?error.name:'')+' '+message)||/rede|conex|tempo|indispon/i.test(message);
+      if(!linkedReturn&&!ambiguous&&adjustmentAttempt.current?.id===financialId)adjustmentAttempt.current=null;
+      toast.error(message||'Não foi possível salvar o ajuste.');
+    }
     finally{adjustmentSubmitting.current=false;setAdjustmentBusy(false);}
   };
 

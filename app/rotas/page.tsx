@@ -13,7 +13,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { datedOperationKey, datedOperationHref } from '@/lib/operation/dated-operation-navigation';
 import { Bike, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Clock3, MapPin, Search, User, X } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
-import { operationalBackTarget } from '@/lib/native/navigation';
+import { operationalBackTarget, withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import { matchesOperationSearch } from '@/lib/operation/searchR99';
 import { ContextualAssistantCard } from '@/components/assistant/ContextualAssistantCard';
 import { routeContextSignals } from '@/lib/operation/contextual-signals';
@@ -249,7 +249,7 @@ export default function RoutesPage() {
         return (
           <button
             key={route.id}
-            onClick={() => router.push(`/rotas/details?id=${route.id}&date=${encodeURIComponent(selectedDate)}`)}
+            onClick={() => router.push(withCurrentOperationalReturnTo(`/rotas/details?id=${encodeURIComponent(route.id)}&date=${encodeURIComponent(selectedDate)}`,true))}
             className={`w-full rounded-[20px] border text-left transition-colors hover:border-zinc-600 active:bg-zinc-800/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400 ${state === 'finalizadas' ? 'p-3' : 'p-3.5'} ${
               state === 'na-rua'
                 ? 'border-sky-500/20 bg-sky-500/[.035]'

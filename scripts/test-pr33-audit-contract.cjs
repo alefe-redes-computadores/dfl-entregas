@@ -51,4 +51,9 @@ assert.match(cform,/untouchedAddresses\?\{\}:/,'edição sem mexer nos endereço
 assert.match(cform,/observation:cleared\(observation\.trim\(\),initial\?\.observation\)/,'observação apagada é gravada vazia');
 assert.match(r('app/clientes/page.tsx'),/dismissed\.has\('identity:'\+group\.key\)/,'Revisões não conta grupos dispensados');
 assert.match(r('lib/integration/server/customerIdentity360.ts'),/relationship_notes:\[\.\.\.targetNotes,\.\.\.movedNotes\]/,'unificação preserva notas de relacionamento');
+const acerto=r('app/motoboys/acerto/page.tsx');
+assert.match(acerto,/if\(!linkedReturn&&!ambiguous&&adjustmentAttempt\.current\?\.id===financialId\)adjustmentAttempt\.current=null;/,'recusa definitiva libera a tentativa de ajuste; falha ambígua mantém o mesmo id');
+assert.match(r('app/rotas/editar/page.tsx'),/const motoboy = allMotoboys\.find\(\(item\) => item\.id === motoboyId\);/,'rota de motoboy desativado continua salvável');
+assert.match(r('app/motoboys/details/page.tsx'),/withCurrentOperationalReturnTo\(`\/rotas\/details\?id=\$\{encodeURIComponent\(route\.id\)\}/,'rota aberta pela ficha do motoboy volta à ficha');
+assert.match(r('app/rotas/page.tsx'),/withCurrentOperationalReturnTo\(`\/rotas\/details\?id=/,'rota aberta pela lista volta com filtros');
 console.log('PR33 audit contract OK');
