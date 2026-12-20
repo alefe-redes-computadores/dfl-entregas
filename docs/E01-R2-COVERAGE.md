@@ -300,7 +300,7 @@ Lote único com a comparação por fornecedor. Helper puro `productPurchaseCompa
 | DS01 — "Total previsto" ao lado de "Conferido" no topo da sessão de mercado | PASS-VISUAL + contrato | `lote_ds01.png` em 390px: três indicadores (Itens comprados 0/2, Conferido R$ 0,00, Total previsto R$ 65,00). Rodapé "Lista completa · estimativa" mantido e pinado por `verify-v108`, sem enfraquecimento. Contrato DS01 em `test-pr33-audit-contract.cjs`. |
 | DS04 — estados reais da coleta | PASS-VISUAL | `lote_ds04.png` em 390px: "Aguardando" na coleta em compra, "Recebida" no histórico. |
 | O4 — calculadora de troco | PASS-VISUAL | `lote_o4_checklist.png` em 390px, dentro de "Conferir saída" da rota 1: troco inicial R$ 50,00, troco a devolver R$ 0,00, bloco "Saldo após pagamento integral e troco efetivamente devolvido" R$ 50,00 com a nota de simulação local. |
-| DS02 — "Reposição prioritária" com "Ver todos" | NÃO VERIFICADO | A seção só aparece com sugestões de reposição; a seed atual não tem sugestões. Ficou só com teste de contrato. |
+| DS02 — "Reposição prioritária" com "Ver todos" | PASS-VISUAL | Seed `seed_ds02.py` (fora do repositório, em scratchpad) define o produto Refrigerante 2L zerado com mínimo 12 e meta 24. `ds02_reposicao.png` em 390px mostra a seção "Reposição prioritária" com "Ver todos" alinhado à direita e o card "Comprar 24 unidades". Contrato DS02 mantido. |
 | DS07 — relação bidirecional | NÃO VERIFICADO nesta rodada | Sem captura nova. |
 
 Divergências que permanecem: O1 ("Avisos" × "Atividade") aguarda decisão do proprietário; Bloco C segue sem comparação com as imagens dos mockups; EN06 e BM09/V09 são externos.
