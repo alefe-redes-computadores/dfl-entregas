@@ -36,6 +36,7 @@ import {
   INTEGRATION_COLLECTIONS,
 } from '../identity';
 import { adminDb } from './admin';
+import { integrationEventFingerprint, assertIntegrationReceipt } from './receiptIntegrity';
 
 const encodeDocId = (value: string) => {
   const id = encodeURIComponent(value.trim());
@@ -209,6 +210,7 @@ function createdInbox(
     entity_type: event.entity_type,
     entity_id: event.entity_id,
     schema_version: event.schema_version,
+    event_fingerprint_v1: integrationEventFingerprint(event),
     received_at: now,
     processed_at: now,
     status: 'processed',
@@ -227,6 +229,7 @@ export interface PersistedSiteOrderResult {
 
 export async function consumeDflSiteOrderCreatedPersisted(
   rawEvent: unknown,
+  originalAcceptance?: DflSiteOrderUpdatedEvent,
 ): Promise<PersistedSiteOrderResult> {
   assertDflSiteOrderCreatedEvent(rawEvent);
   const event: DflSiteOrderCreatedEvent = rawEvent;
@@ -272,6 +275,7 @@ export async function consumeDflSiteOrderCreatedPersisted(
       orderIdentitySnap,
       deliverySnap,
       customerIdentitySnap,
+      originalAcceptanceSnap,
     ] = await Promise.all([
       tx.get(inboxRef),
       tx.get(orderIdentityRef),
@@ -279,7 +283,11 @@ export async function consumeDflSiteOrderCreatedPersisted(
       customerIdentityRef
         ? tx.get(customerIdentityRef)
         : Promise.resolve(null),
+      originalAcceptance?tx.get(adminDb.collection(INTEGRATION_COLLECTIONS.inbox).doc(encodeDocId(originalAcceptance.event_id))):Promise.resolve(null),
     ]);
+    if(originalAcceptance&&originalAcceptanceSnap?.exists){
+      assertIntegrationReceipt(originalAcceptance,originalAcceptanceSnap.data(),'delivery',deterministicDeliveryId,integrationEventFingerprint(originalAcceptance));
+    }
 
     const inbox = inboxSnap.exists
       ? (inboxSnap.data() as IntegrationInboxReceipt)
@@ -303,14 +311,11 @@ export async function consumeDflSiteOrderCreatedPersisted(
       );
     }
 
-    if (
-      inbox?.status === 'processed' &&
-      inbox.local_entity_type === 'delivery' &&
-      inbox.local_entity_id
-    ) {
+    if (inboxSnap.exists) {
+      assertIntegrationReceipt(event,inbox,'delivery',deterministicDeliveryId,integrationEventFingerprint(event));
       if (
         !deterministicDelivery ||
-        deterministicDelivery.id !== inbox.local_entity_id
+        deterministicDelivery.id !== deterministicDeliveryId || deterministicDelivery.source_system !== 'dfl_site' || deterministicDelivery.external_order_id !== event.payload.orderId
       ) {
         throw new Error(
           'Inbox processada aponta para Delivery inexistente/divergente.',
@@ -605,7 +610,7 @@ export async function consumeDflSiteOrderUpdatedPersisted(
     // deterministic identity if checkout transport has not arrived; existing
     // deliveries are never overwritten by the bootstrap/retry.
     await consumeDflSiteOrderCreatedPersisted({...event,event_type:'order.created',
-      event_id:event.event_id+'__acceptance_bootstrap'});
+      event_id:event.event_id+'__acceptance_bootstrap'},event);
   }
 
   return adminDb.runTransaction(async (tx: Transaction) => {
@@ -627,11 +632,14 @@ export async function consumeDflSiteOrderUpdatedPersisted(
       .collection('deliveries')
       .doc(siteDeliveryId(event.payload.orderId));
 
-    const [inboxSnap, identitySnap, deliverySnap] = await Promise.all([
+    const bootstrapEvent={...event,event_type:'order.created' as const,event_id:event.event_id+'__acceptance_bootstrap'};
+    const [inboxSnap, identitySnap, deliverySnap, bootstrapSnap] = await Promise.all([
       tx.get(inboxRef),
       tx.get(orderIdentityRef),
       tx.get(deliveryRef),
+      tx.get(adminDb.collection(INTEGRATION_COLLECTIONS.inbox).doc(encodeDocId(bootstrapEvent.event_id))),
     ]);
+    if(bootstrapSnap.exists)assertIntegrationReceipt(bootstrapEvent,bootstrapSnap.data(),'delivery',deliveryRef.id,integrationEventFingerprint(bootstrapEvent));
 
     const delivery: Delivery | null = deliverySnap.exists
       ? asDelivery(deliverySnap.id, deliverySnap.data()!)
@@ -639,6 +647,7 @@ export async function consumeDflSiteOrderUpdatedPersisted(
 
     if (inboxSnap.exists) {
       const receipt = inboxSnap.data() as IntegrationInboxReceipt;
+      assertIntegrationReceipt(event,receipt,'delivery',deliveryRef.id,integrationEventFingerprint(event));
 
       if (
         receipt.status === 'processed' &&
@@ -843,6 +852,7 @@ export async function consumeDflSiteOrderUpdatedPersisted(
       entity_type: event.entity_type,
       entity_id: event.entity_id,
       schema_version: event.schema_version,
+      event_fingerprint_v1: integrationEventFingerprint(event),
       received_at: now,
       processed_at: now,
       status: 'processed' as const,
