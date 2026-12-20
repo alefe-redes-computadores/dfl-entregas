@@ -8,6 +8,7 @@ on:
       - 'lib/integration/**'
       - 'app/api/integration/events/route.ts'
       - 'scripts/test-one-order-roundtrip.cjs'
+      - 'scripts/test-one-real-tracking.cjs'
       - 'scripts/test-one-reverse-relay.cjs'
       - 'scripts/test-r18-terminal-sync.cjs'
       - 'scripts/test-r85-stock-freight.cjs'
@@ -55,3 +56,39 @@ jobs:
         run: node ./node_modules/typescript/bin/tsc --noEmit
       - name: Preserve PR33 audit contract
         run: node scripts/test-pr33-audit-contract.cjs
+
+  ecosystem-real:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: alefe-redes-computadores/da-familia-lanches-v2
+          ref: 2fc37a2756682c3a8409494d784b4dd262852144
+          path: site-under-test
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install locked dependencies and isolated emulator
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/one-emulator" --no-audit --no-fund firebase-tools@14.22.0
+      - name: Real Firestore and HTTP roundtrip (demo projects only)
+        run: |
+          cd "$RUNNER_TEMP"
+          cat > firestore.one.rules <<'EOF'
+          rules_version = "2";
+          service cloud.firestore { match /databases/{database}/documents { match /{document=**} { allow read, write: if false; } } }
+          EOF
+          cat > firebase.one.json <<'EOF'
+          {"firestore":{"rules":"firestore.one.rules"},"emulators":{"firestore":{"host":"127.0.0.1","port":8787},"ui":{"enabled":false},"singleProjectMode":false}}
+          EOF
+          "$RUNNER_TEMP/one-emulator/node_modules/.bin/firebase" emulators:exec --only firestore --project demo-one-isolated --config firebase.one.json 'cd "$GITHUB_WORKSPACE" && ONE_SITE_ROOT=./site-under-test node scripts/test-one-real-tracking.cjs'

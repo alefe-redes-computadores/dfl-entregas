@@ -8,6 +8,7 @@ import { analyticsSnapshotRevision, analyticsEventId } from './analyticsRevision
 import type { Delivery } from '@/types';
 import { deliveryStopKey } from '@/lib/route-stops';
 import { isCancelledSiteDelivery } from '../site-order';
+import { trackingPositionOccurredAt,trackingPositionEventId,TRACKING_POSITION_REVISION,type TrackingPositionState } from '../trackingPositionRevision';
 
 type Raw = Record<string, unknown>;
 type Item = { id: string; data: Raw };
@@ -195,6 +196,69 @@ async function loadRouteDeliveries(routeId: string, fallback: Item): Promise<Ite
   return (snap.docs as QueryDocumentSnapshot[]).map((doc) => ({ id: doc.id, data: doc.data() as Raw }));
 }
 
+/**
+ * The same Firestore transaction observes the route, all physical stops and the
+ * durable per-delivery checkpoint. A return to an earlier geometry is a fresh
+ * revision. Unchanged observations create neither a write nor a new event.
+ * Source observations and cursor/outbox writes are serialized by Firestore.
+ */
+export async function reconcileAuthoritativeRoutePositions(routeId:string|null,deliveryIds:readonly string[]){
+ if(deliveryIds.length<1||deliveryIds.length>100||new Set(deliveryIds).size!==deliveryIds.length||
+   deliveryIds.some(id=>!id||id.includes('/'))||(!routeId&&deliveryIds.length!==1))
+   throw Error('TRACKING_POSITION_SCOPE_INVALID');
+ return adminDb.runTransaction(async tx=>{
+   const routeSnap=routeId?await tx.get(adminDb.collection('routes').doc(routeId)):null;
+   const memberSnap=routeId?await tx.get(adminDb.collection('deliveries').where('route_id','==',routeId)):null;
+   const lone=routeId?null:await tx.get(adminDb.collection('deliveries').doc(deliveryIds[0]));
+   const revision=analyticsSnapshotRevision(memberSnap?.readTime??lone?.readTime);
+   if(!revision)throw Error('TRACKING_POSITION_READ_TIME_MISSING');
+   const route=routeSnap?.exists?routeSnap.data() as Raw:undefined;
+   // A missing route is not proof of assignment/departure. Retry when present.
+   if(routeId&&!route)throw Error('TRACKING_POSITION_ROUTE_MISSING');
+   const items:Item[]=memberSnap?memberSnap.docs.map(doc=>({id:doc.id,data:doc.data() as Raw})):
+      lone?.exists&&!str(lone.data()?.route_id).trim()?[{id:lone.id,data:lone.data() as Raw}]:[];
+   const groups=groupReverseRouteStops(items);
+   const pending=groups.filter(group=>group.pending.length>0);
+   const selected=items.filter(item=>deliveryIds.includes(item.id)&&
+      item.data.source_system==='dfl_site'&&str(item.data.external_order_id).trim()&&
+      item.data.fulfillment_mode!=='pickup'&&!bool(item.data.completed)&&!isCancelledSiteDelivery(domainDelivery(item)));
+   const refs=selected.map(item=>adminDb.collection('integration_tracking_position_v1').doc(stableHash(item.id)));
+   const snapshots=await Promise.all(refs.map(ref=>tx.get(ref)));
+   const eventIds:string[]=[];let created=0;
+   for(let i=0;i<selected.length;i++){
+      const item=selected[i],prior=snapshots[i].data();
+      const stopIndex=groups.findIndex(group=>group.deliveries.some(member=>member.id===item.id));
+      const pendingIndex=pending.findIndex(group=>group.pending.some(member=>member.id===item.id));
+      const state:TrackingPositionState=!routeId?'unassigned':routeClosed(route)?'closed':routeStarted(route)&&pendingIndex>=0?'active':'assigned';
+      const active=state==='active';
+      const externalOrderId=str(item.data.external_order_id);
+      const payload={
+        externalOrderId,externalOrderSource:'dfl_site' as const,deliveryId:item.id,
+        routeId,routeName:str(route?.name)||null,motoboyId:str(route?.motoboy_id)||null,motoboyName:str(route?.motoboy_name)||null,
+        stopGroupId:stopKey(item.id,item.data),stopPosition:active?stopIndex+1:null,
+        stopsAhead:active?pendingIndex:null,totalStops:active?groups.length:null,
+        nextStop:active&&pendingIndex===0,
+        trackingPositionState:state,
+      };
+      const digest=createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+      if(prior){
+        if(prior.deliveryId!==item.id||prior.externalOrderId!==externalOrderId||
+          typeof prior.revision!=='string'||!TRACKING_POSITION_REVISION.test(prior.revision)||
+          prior.eventId!==trackingPositionEventId(item.id,prior.revision))throw Error('TRACKING_POSITION_CHECKPOINT_CONFLICT');
+        if(prior.digest===digest){eventIds.push(prior.eventId);continue;}
+        if(revision<=prior.revision)throw Error('TRACKING_POSITION_REVISION_NOT_ADVANCED');
+      }
+      const eventId=trackingPositionEventId(item.id,revision);
+      const event=buildIntegrationEvent({event_id:eventId,event_type:'delivery.position_changed',occurred_at:trackingPositionOccurredAt(revision),
+       source_system:'dfl_entregas',entity_type:'delivery',entity_id:item.id,correlation_id:externalOrderId,payload:{...payload,trackingPositionRevision:revision}});
+      tx.create(adminDb.collection('integration_outbox').doc(encodeURIComponent(eventId)),buildOutboxRecord(event));
+      tx.set(refs[i],{deliveryId:item.id,externalOrderId,revision,digest,eventId});
+      eventIds.push(eventId);created++;
+   }
+   return {route,items,eventIds,created,coveredDeliveryIds:selected.map(item=>item.id)};
+ });
+}
+
 export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOptions = {}) {
   const trackingEnabled = options.tracking !== false;
   const recoveryEnabled = options.recovery !== false;
@@ -352,10 +416,30 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
     .map((item) => str(item.data.route_id).trim()).filter(Boolean))];
   const routeMap = new Map<string, Raw | undefined>();
   const routeItemsMap = new Map<string, Item[]>();
+  const positionAuthorityEnabled=process.env.DFL_TRACKING_POSITION_REVISION_V1==='1';
+  const positionEventIds:string[]=[];let positionCreated=0;
+  const positionCovered=new Set<string>();
+  const positionFailures:string[]=[];
 
   // Carregamos somente as rotas que contêm deliveries do Site. As deliveries
   // da rota continuam necessárias para calcular posição por parada física.
   await Promise.all(routeIds.map(async (routeId) => {
+    if(positionAuthorityEnabled){
+      const ids=siteDeliveries.filter(item=>!terminalOnlyIds.has(item.id)&&str(item.data.route_id).trim()===routeId).map(item=>item.id);
+      try{
+        for(let start=0;start<ids.length;start+=100){
+          const result=await reconcileAuthoritativeRoutePositions(routeId,ids.slice(start,start+100));
+          routeMap.set(routeId,result.route);routeItemsMap.set(routeId,result.items);
+          positionEventIds.push(...result.eventIds);positionCreated+=result.created;
+          for(const id of result.coveredDeliveryIds)positionCovered.add(id);
+        }
+        return;
+      }catch{
+        // Authority failure is observable, but existing terminal/commercial
+        // events retain their read-only legacy fallback and independent queue.
+        positionFailures.push(routeId);
+      }
+    }
     const [route, items] = await Promise.all([
       loadRoute(routeId),
       loadRouteDeliveries(routeId, siteDeliveries.find((item) => str(item.data.route_id) === routeId)!),
@@ -364,6 +448,16 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
     routeItemsMap.set(routeId, items);
   }));
 
+  if(positionAuthorityEnabled){
+    for(const item of siteDeliveries.filter(item=>!terminalOnlyIds.has(item.id)&&!str(item.data.route_id).trim()&&
+      item.data.fulfillment_mode!=='pickup'&&!bool(item.data.completed))){
+      try{
+        const result=await reconcileAuthoritativeRoutePositions(null,[item.id]);
+        positionEventIds.push(...result.eventIds);positionCreated+=result.created;
+        for(const id of result.coveredDeliveryIds)positionCovered.add(id);
+      }catch{positionFailures.push(item.id);}
+    }
+  }
   // Fila dirigida por escrita: zero paginação do histórico. Somente entregas
   // marcadas ao fechar uma rota (ou concluir retirada/balcão) são lidas.
   const analyticsPendingSnap = analyticsEnabled && !directedAnalytics
@@ -462,6 +556,7 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
     }
 
     for (const type of types) {
+      if(positionCovered.has(item.id)&&type==='delivery.position_changed')continue; // replaced by durable authority; next_stop retains its messaging identity.
       // delivery.out_for_delivery representa a SAÍDA da rota, não cada
       // alteração posterior de posição. Sua identidade precisa permanecer
       // estável enquanto a rota estiver na rua para não gerar WhatsApp repetido.
@@ -582,7 +677,8 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
   }
 
   return {
-    ok: true,
+    ok: positionFailures.length===0,
+    positionAuthorityEnabled,positionFailures,
     maintenanceDue,
     trackingEnabled,
     recoveryEnabled,
@@ -597,15 +693,16 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
     recentCompletedRecoveries: recentCompletedDocs.length,
     recoveryWindowHours: 168,
     routesRead: routeIds.length,
-    candidates: candidates.length,
-    created,
-    existing,
+    candidates: candidates.length+positionEventIds.length,
+    created:created+positionCreated,
+    existing:existing+positionEventIds.length-positionCreated,
+    positionEventIds,
     statusRecoveryReplayEnabled,
     statusRecoveryReplayRead: statusRecoveryDocs.length,
     statusRecoveryReplayEventIds,
     terminalEventIds,
     terminalPendingRead:pendingTerminalDocs.length,
     terminalLegacyRead:legacyTerminalDocs.length,
-    eventIds: candidates.map((candidate) => candidate.eventId),
+    eventIds: [...candidates.map((candidate) => candidate.eventId),...positionEventIds],
   };
 }
