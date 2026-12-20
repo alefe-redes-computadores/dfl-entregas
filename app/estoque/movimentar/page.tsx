@@ -801,10 +801,13 @@ function Content() {
           {quantity.trim() && Number.isFinite(typed) && typed >= 0 && Number.isFinite(baseTyped) && !quantityInvalid && (
             <div aria-live="polite" className="mt-3 rounded-xl border border-emerald-500/20 bg-emerald-500/[.06] p-3">
               <p className="text-[10px] font-black text-emerald-300">Prévia — nenhuma movimentação registrada ainda</p>
-              <p className="mt-1 text-xs text-zinc-200">
-                {type === 'entrada' ? 'Entrada' : canUseRemaining ? 'Retirada' : 'Novo saldo'}: <b>{formatStockQuantity(amount, product.unit)}</b>
-              </p>
-               <p className="mt-1 text-xs text-zinc-400">Saldo após confirmar: <b className="text-zinc-100">{formatStockQuantity(resultingBalance, product.unit)}</b></p>
+              <div className="mt-2 grid grid-cols-[1fr_auto_1fr_auto_1fr] items-center gap-1.5 text-center" aria-label="Prévia antes, movimento e depois">
+                <div className="min-w-0"><p className="text-[9px] font-bold uppercase tracking-wide text-zinc-500">Antes</p><p className="truncate text-sm font-black text-zinc-200">{formatStockQuantity(product.current_quantity, product.unit)}</p></div>
+                <span className="text-zinc-600" aria-hidden="true">→</span>
+                <div className="min-w-0"><p className="text-[9px] font-bold uppercase tracking-wide text-zinc-500">Movimento</p><p className={`truncate text-sm font-black ${resultingBalance-product.current_quantity>=0?'text-emerald-300':'text-amber-300'}`}>{resultingBalance-product.current_quantity>=0?'+':'−'}{formatStockQuantity(Math.abs(resultingBalance-product.current_quantity), product.unit)}</p></div>
+                <span className="text-zinc-600" aria-hidden="true">→</span>
+                <div className="min-w-0"><p className="text-[9px] font-bold uppercase tracking-wide text-zinc-500">Depois</p><p className="truncate text-sm font-black text-zinc-100">{formatStockQuantity(resultingBalance, product.unit)}</p></div>
+              </div>
                {movementStockSignal(type, resultingBalance, product.minimum_quantity) && <p role="status" className="mt-2 flex items-center gap-1.5 text-[10px] font-bold text-amber-300"><AlertTriangle size={13} className="shrink-0"/>{movementStockSignal(type, resultingBalance, product.minimum_quantity)} · mínimo {formatStockQuantity(product.minimum_quantity, product.unit)}</p>}
              </div>
           )}

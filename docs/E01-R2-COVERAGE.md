@@ -212,7 +212,8 @@ Escopo MASTER-R02 confrontado com os critérios de aceitação do inventário R2
 | DS02 estoque operacional | /estoque | Atalho Movimentar estava dentro de "Mais" | CORRIGIDO: Movimentar é atalho direto (grid de 4) |
 | DS05 inteligência de compras | /estoque/compras | Painel presente, sem histórico na base de teste; comparação de exemplo não exibida | PARCIAL: precisa de compras com histórico para comparar |
 | DS08 resumo compacto | /estoque/compras | CTA fixo desabilitado deixava texto aparecer por trás | CORRIGIDO: faixa sólida com safe-area |
-| DS03 movimentação | /estoque/movimentar?id=sp1 | Carrega com saldo real (23 un); prévia antes/depois e atalhos de quantidade conferidos só por texto | ABERTO: conferir prévia antes/depois em captura |
+| DS03 movimentação | /estoque/movimentar?id=sp1 | Prévia era só texto ("Saldo após confirmar") | CORRIGIDO: linha Antes → Movimento → Depois. ABERTO: DS03 pede controle −/+ de quantidade, ainda não implementado |
 | DS04 coletas | /abastecimentos/coletas | Base sem coletas: estado vazio correto | ABERTO: precisa de coleta semeada (aguardando/em coleta/recebida) |
+| DS01 modo supermercado (rodada 2) | /abastecimentos/detalhes?id=s1 | Estrutura confere (progresso, busca com código, itens com check/preço, Revisar fechamento). Divergências: texto explicativo longo no topo; total R$ 65,00 repetido três vezes (pendentes, total registrado, produtos); sem chip "Rascunho local" | ABERTO: decidir compactação do texto e do total com o proprietário |
 | DS01 modo supermercado, DS06 frete e coleta, DS07 relação bidirecional | — | Não capturadas | ABERTO |
 | EI01–EI05 | — | Nenhuma validação de baixa automática com saldo 24→23 nesta rodada | ABERTO: roteiro físico |
