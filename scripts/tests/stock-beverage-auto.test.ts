@@ -3,7 +3,7 @@ import { planBeverageAutoDeductions } from '../../lib/stock-beverage-auto';
 import { buildBeverageStockReview, beverageAutoHandled } from '../../lib/stock-beverage-reconciliation';
 const prod = (id: string, name: string) => ({ id, name, unit: 'un', active: true, current_quantity: 24 }) as never;
 const coca1 = prod('p1', 'Coca-Cola 1L'), coca2 = prod('p2', 'Coca-Cola 2L');
-const order = (drinks: string, extra: object = {}) => ({ id: 'd1', origin: 'loja', drinks, completed: true, completed_at: '2026-12-21T15:00:00.000Z', ...extra }) as never;
+const order = (drinks: string, extra: object = {}) => ({ id: 'd1', origin: 'loja', drinks, completed: true, created_at: '2026-12-19T23:50:00.000Z', completed_at: '2026-12-21T15:00:00.000Z', ...extra }) as never;
 const apply = (drafts: any[], list: any[]) => [...list, ...drafts.map(d => ({ ...d, balance_before: 0, balance_after: 0 }))];
 let mov: any[] = [];
 const plan = (d: any, products = [coca1, coca2]) => planBeverageAutoDeductions([d], products, mov);
