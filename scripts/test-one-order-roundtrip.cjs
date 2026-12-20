@@ -17,6 +17,9 @@ const adminDb={collection:c=>({doc:id=>doc(c,id)}),runTransaction:async fn=>{
 const mocks={'server-only':{},'node:crypto':crypto,'firebase-admin/firestore':{Timestamp:{fromMillis:n=>({millis:n})}},
  './admin':{adminDb},'@/lib/analytics/server/projector':{projectOrderById:async()=>{}},
  './messagingFastLane':{drainMessagingIntentFastLane:async()=>({attempted:false})},'./relay':{drainIntegrationOutboxEvent:async()=>({sent:1})}};
+Object.assign(mocks,{'next/server':{NextResponse:{json:(data,init)=>Response.json(data,init)},after:()=>{}},
+ '@/lib/integration/server/sitePixCopy':{},'@/lib/integration/server/sitePixConfirmation':{},'@/lib/integration/server/contactCorrection':{}
+ });
 const cache=new Map();
 function load(file){
  file=path.resolve(file);if(cache.has(file))return cache.get(file).exports;
@@ -39,14 +42,32 @@ const integrity=load('lib/integration/server/receiptIntegrity.ts');
 const receiver=load('lib/integration/server/siteOrderPersistence.ts');
 const producer=load('lib/integration/reverse-events.ts');
 const e=fixture.forward,reverse=fixture.reverse;
+const endpoint=load('app/api/integration/events/route.ts');
+process.env.DFL_INTEGRATION_SIGNING_SECRET='synthetic-one-signature-test';
+async function post(event,valid=true){
+ const body=JSON.stringify(event), timestamp=ROOT==='src'?String(Date.now()):new Date().toISOString();
+ const digest=crypto.createHmac('sha256',process.env.DFL_INTEGRATION_SIGNING_SECRET).update(timestamp+'.'+body).digest('hex');
+ const signature=(ROOT==='src'?'':'sha256=')+(valid?digest:'invalid');
+ return endpoint.POST(new Request('https://fixture.invalid/api/integration/events',{method:'POST',body,headers:{'content-type':'application/json','x-dfl-event-id':event.event_id,'x-dfl-timestamp':timestamp,'x-dfl-signature':signature}}));
+}
+async function assertHttp(event,status,valid=true,already){
+ const response=await post(event,valid);const body=await response.json();assert.equal(response.status,status,JSON.stringify(body));
+ if(status<300){assert.equal(body.accepted,true);assert.equal(body.already_processed,already);assert.equal(response.headers.get('x-dfl-event-id'),event.event_id);}
+ else assert.equal(body.ok,false);
+}
+
 const local='deliveries/'+reverse.entity_id;
 (async()=>{
  failCommit=true;await rejectUnchanged(()=>receiver.consumeDflSiteOrderCreatedPersisted(e),/fixture unavailable/);failCommit=false;
- assert.equal((await receiver.consumeDflSiteOrderCreatedPersisted(e)).already_processed,false);
+ const beforeHttp=state();await assertHttp(e,401,false);assert.equal(state(),beforeHttp,'invalid signature has no effects');
+ await assertHttp(e,201,true,false);
  assert.equal(rows.get(local).external_order_id,e.entity_id);
  const receiptKey='integration_inbox/'+encodeURIComponent(e.event_id);
  assert.equal(rows.get(receiptKey).event_fingerprint_v1,integrity.integrationEventFingerprint(e));
  const before=state();
+ await assertHttp(e,200,true,true);
+ await assertHttp({...e,payload:{...e.payload,observacao:'alterada'}},409);
+ assert.equal(state(),before);
  assert.equal((await receiver.consumeDflSiteOrderCreatedPersisted({...e,payload:Object.fromEntries(Object.entries(e.payload).reverse())})).already_processed,true);
  assert.equal(state(),before);
  await rejectUnchanged(()=>receiver.consumeDflSiteOrderCreatedPersisted({...e,payload:{...e.payload,observacao:'alterada'}}));
