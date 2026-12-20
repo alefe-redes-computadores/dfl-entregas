@@ -244,7 +244,21 @@ Observação: o teste de numeração não verificava o acesso restrito porque ro
 | EI02 — último preço do par fornecedor+produto | PASS-VISUAL + contrato | Compra nova com fornecedor São Jorge: "Último preço neste fornecedor R$ 0,80". Edição não sugere a própria compra (`excludeSupplyId`, comportamento correto). |
 | EI03 — impacto da compra acima do histórico | PASS-VISUAL + contrato | R$ 1,50 contra R$ 0,80 em 100 un: "Acima do último preço: +R$ 0,70/un · R$ 70,00 nesta compra (100). Referência histórica, não cotação garantida." |
 | EI04 — potencial de economia por fornecedor | PASS-VISUAL | Fornecedor B: "+R$ 0,25/unidade · potencial R$ 25,00 em 100 un (não garantido)". |
-| DS06 — frete/custo total e rateio | PARCIAL | Testes de frete passam: `test-r300-p2-address-pickup`, `test-r301-pickup-policy`, `test-r301-pickup-server`, `test-r310-pickup-ux-items`, `test-r85-stock-freight`, `verify-v89-4-pickup-site-authority`. `test-r85-stock-freight-emulator` passa após carregar as regras reais (falha anterior era do harness, não do produto). Regra explícita de rateio por origem NÃO foi reimplementada nesta rodada: pendente. |
+| DS06 — frete/custo total e rateio | PASS-CÓDIGO + contrato (rateio explícito); PASS-LAB nos testes de frete | Novo: `allocateByValueCents` (centavos, soma exata) e seção "Custo efetivo por item" no detalhe da compra, que rateia frete e outros custos pelo valor de linha e não altera totais. Teste: `scripts/tests/stock-freight-allocation.test.ts`. Contrato em `test-pr33-audit-contract.cjs`. Antes: testes de frete Testes de frete passam: `test-r300-p2-address-pickup`, `test-r301-pickup-policy`, `test-r301-pickup-server`, `test-r310-pickup-ux-items`, `test-r85-stock-freight`, `verify-v89-4-pickup-site-authority`. `test-r85-stock-freight-emulator` passa após carregar as regras reais (falha anterior era do harness, não do produto). Regra explícita de rateio por origem NÃO foi reimplementada nesta rodada: pendente. |
 | DS07 — navegação entre compra e coleta | PASS-VISUAL | Registro único de compra+coleta: detalhe mostra "Editar compra / itens" e "Histórico da coleta"; link a partir de despesa e de acerto. |
 
 Observação de dados: a linha de impacto do EI03 aparece só quando há referência histórica de outra compra recebida com o mesmo fornecedor (nome ou `supplier_id`).
+
+## Bloco C — experiência aprovada (V01–V08) e divergências
+
+| Item | Situação | Evidência |
+|---|---|---|
+| Seleção de bebida na criação e edição do pedido | PASS-CÓDIGO | `components/deliveries/OrderBeverageField.tsx` montado em `app/entregas/nova` e `app/entregas/editar`, com vínculo ao catálogo. Não houve alteração: não há defeito comprovado. |
+| Comparação visual V01–V08 contra os 32 mockups aprovados | PENDENTE | Não concluída nesta rodada. Exige captura de tela por tela contra os textos de especificação em memória. Nenhum PASS visual declarado. |
+| Cartão de rota, KPIs, mensagens (EN16, EN22, V05, V01) | PENDENTE | Não verificados nesta rodada. |
+
+## Bloco D — evidência consolidada
+
+- Typecheck (`tsc --noEmit`), `git diff --check`, contrato PR33, `scripts/tests/stock-freight-allocation.test.ts`, `pre-apk` (391 suítes sem erro) e laboratório no SHA final: ver o registro do commit.
+- Dependências externas sem PASS: EN06 (confirmação real com o Site) e BM09/V09 (recibos de mensageria do Guardian).
+- Matriz completa EN01–EN29, BM01–BM12, V01–V10, DS01–DS08, EI01–EI05, T01–T10 e A01–A45: não consolidada integralmente nesta rodada; cada linha acima reflete só o que foi verificado.

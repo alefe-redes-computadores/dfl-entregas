@@ -81,4 +81,6 @@ assert.match(r('components/stock-supplies/StockSupplyForm.tsx'),/EI02[\s\S]*auto
 assert.match(r('components/home/DeliveryCard.tsx'),/if\(attemptBusyRef\.current\|\|!latest\|\|latest\.completed\|\|latest\.updated_at!==target\.updated_at/,'EN10: preparo/tentativa bloqueado por trava síncrona (duplo/triplo toque grava uma vez) e por versão do pedido');
 assert.match(r('components/home/DeliveryCard.tsx'),/attemptBusyRef\.current = true;[\s\S]*?finally \{attemptBusyRef\.current = false;/,'EN10: trava liberada no finally, nunca presa após erro');
 assert.match(r('components/stock-supplies/StockSupplyForm.tsx'),/compareToReference\(currentPrice,suggestion\.price,qty\)[\s\S]*Acima do último preço/,'EI03: impacto em R$ da compra acima do último preço histórico do fornecedor');
+assert.match(r('app/abastecimentos/detalhes/page.tsx'),/allocateByValueCents\(lines,Math\.round\(rateable\*100\)\)[\s\S]*Custo efetivo por item/,'DS06: frete e outros custos rateados explicitamente por valor de linha, sem alterar totais');
+assert.match(r('lib/stock-effective-cost.ts'),/allocateByValueCents[\s\S]*remainder/,'DS06: rateio em centavos com soma exata (resto por maior fração)');
 console.log('PR33 audit contract OK');
