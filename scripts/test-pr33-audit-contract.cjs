@@ -78,4 +78,6 @@ assert.match(r('components/stock-supplies/ShoppingSession.tsx'),/Math\.round\(to
 assert.match(r('app/estoque/precos/page.tsx'),/import \{compareToReference\} from '@\/lib\/stock-effective-cost'/,'EI03/EI04: economia em R$ usa o cálculo compartilhado, não número fixo');
 assert.match(r('app/estoque/precos/page.tsx'),/aria-label="Quantidade para simular"[\s\S]*compareToReference\(s\.median,i\.suppliers\[0\]\.median,simQty\)/,'EI03/EI04: potencial em R$ para a quantidade simulada, marcado como não garantido');
 assert.match(r('components/stock-supplies/StockSupplyForm.tsx'),/EI02[\s\S]*autoPriceRef[\s\S]*if \(!untouched\) continue;/,'EI02: último preço do par fornecedor+produto preenche automaticamente sem sobrescrever edição manual');
+assert.match(r('components/home/DeliveryCard.tsx'),/if\(attemptBusyRef\.current\|\|!latest\|\|latest\.completed\|\|latest\.updated_at!==target\.updated_at/,'EN10: preparo/tentativa bloqueado por trava síncrona (duplo/triplo toque grava uma vez) e por versão do pedido');
+assert.match(r('components/home/DeliveryCard.tsx'),/attemptBusyRef\.current = true;[\s\S]*?finally \{attemptBusyRef\.current = false;/,'EN10: trava liberada no finally, nunca presa após erro');
 console.log('PR33 audit contract OK');
