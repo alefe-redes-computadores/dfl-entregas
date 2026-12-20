@@ -45,7 +45,8 @@ const sanitizeForFirebase=value=>JSON.parse(JSON.stringify(value));
 const supply=(id,driverId,extra={})=>({id,supplier_id:'supplier-test',supplier:'Padaria fictícia',occurred_at:now,updated_at:now,products_amount:100,transport_amount:25,other_costs:0,total_amount:125,status:'solicitado',freight_kind:'motoboy',freight_motoboy_id:driverId,...extra});
 const expense=driverId=>({id:'temporary',source_kind:'motoboy_settlement',source_id:authority.settlementSourceId(driverId,day),motoboy_id:driverId,operational_date:day,occurred_at:now,amount:0,type:'motoboy',description:'Acerto fictício',created_at:now,updated_at:now});
 async function main(){
- const env=await initializeTestEnvironment({projectId:project,firestore:{host:'127.0.0.1',port:8094}});
+ const env=await initializeTestEnvironment({projectId:project,firestore:{host:'127.0.0.1',port:8094,rules:fs.readFileSync('security/firestore.v111-r23-owner-only.rules','utf8')}});
+ await env.clearFirestore();
  try{
   const db=env.authenticatedContext(owner).firestore(),db2=env.authenticatedContext(owner).firestore();
   const outsider=env.authenticatedContext('staff-test').firestore(),anon=env.unauthenticatedContext().firestore();

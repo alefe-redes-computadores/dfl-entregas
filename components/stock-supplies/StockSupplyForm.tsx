@@ -1,6 +1,7 @@
 // components/stock-supplies/StockSupplyForm.tsx
 'use client';
 
+import { compareToReference } from '@/lib/stock-effective-cost';
 import { physicalPurchaseContent } from '@/lib/stock-presentation-content';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -1321,6 +1322,11 @@ function AccountStockSupplyForm({
                 const samePrice = delta !== null && Math.abs(delta) < 0.1;
                 return <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-emerald-500/15 bg-emerald-500/[.035] px-3 py-2.5">
                   <div className="min-w-0 flex-1"><p className="text-[10px] text-zinc-400">Último preço neste fornecedor <b className="text-emerald-300">{brl(suggestion.price)}</b></p><p className="mt-0.5 text-[11px] text-zinc-500">{new Date(suggestion.date).toLocaleDateString('pt-BR')} · mesma embalagem e conversão</p>{delta !== null && !samePrice && <p className={`mt-1 text-[10px] font-semibold ${delta >= 8 ? 'text-red-300' : delta <= -5 ? 'text-emerald-300' : 'text-zinc-400'}`}>{delta > 0 ? '+' : ''}{delta.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% em relação à última compra</p>}</div>
+                  {delta!==null && delta>0.1 && (() => {
+                    const qty=number(item.purchaseQty)||1;
+                    const impact=compareToReference(currentPrice,suggestion.price,qty);
+                    return impact ? <p role="status" className="w-full text-[11px] font-bold text-amber-300">Acima do último preço: +{brl(currentPrice-suggestion.price)}/un · {brl(impact.absolute)} nesta compra ({qty}). Referência histórica, não cotação garantida.</p> : null;
+                  })()}
                   {!samePrice && <button type="button" aria-label={`Usar último preço de ${item.name}`} onClick={() => update(item.id, { purchasePrice: numberToBRLInput(suggestion.price) })} className="min-h-10 shrink-0 rounded-lg border border-emerald-500/30 px-3 py-2 text-[10px] font-black text-emerald-300">Usar preço</button>}
                 </div>;
               })()}

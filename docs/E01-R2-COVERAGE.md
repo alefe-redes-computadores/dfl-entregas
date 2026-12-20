@@ -232,3 +232,19 @@ Escopo MASTER-R02 confrontado com os critérios de aceitação do inventário R2
 | EN06 — confirmação real com o Site | X (dependência externa) | Contrato local validado; prova real depende do Site/VPS. Sem declaração de PASS. |
 
 Observação: o teste de numeração não verificava o acesso restrito porque rodava com regras abertas; corrigido para carregar as regras do arquivo citado.
+
+## Frente B — suprimentos e inteligência de fornecedor (evidência do HEAD da rodada)
+
+| Item | Situação | Evidência |
+|---|---|---|
+| DS01 — modo de compra compacto | PASS-VISUAL | Chip "Rascunho local salvo neste aparelho" e total único quando estimativa e confirmado coincidem; explicação em `details`. |
+| DS03 — movimentação com stepper | PASS-VISUAL | Botões −/+ (±1, mínimo 0, vírgula decimal) e linha Antes → Movimento → Depois. Três "−" a partir de 2 fecham em 0. |
+| DS04 — coletas por estado e filtros | PASS-VISUAL | Rota 0 semeada: 3 coletas; em andamento 1; recebidas 2. O modelo não tem estado "em coleta" separado. |
+| DS05 — comparação por fornecedor | PASS-VISUAL + contrato | Página de preços: barras, preço unitário e marcador "· menor" (Pão francês: São Jorge R$ 0,80; Fornecedor B R$ 1,05). |
+| EI02 — último preço do par fornecedor+produto | PASS-VISUAL + contrato | Compra nova com fornecedor São Jorge: "Último preço neste fornecedor R$ 0,80". Edição não sugere a própria compra (`excludeSupplyId`, comportamento correto). |
+| EI03 — impacto da compra acima do histórico | PASS-VISUAL + contrato | R$ 1,50 contra R$ 0,80 em 100 un: "Acima do último preço: +R$ 0,70/un · R$ 70,00 nesta compra (100). Referência histórica, não cotação garantida." |
+| EI04 — potencial de economia por fornecedor | PASS-VISUAL | Fornecedor B: "+R$ 0,25/unidade · potencial R$ 25,00 em 100 un (não garantido)". |
+| DS06 — frete/custo total e rateio | PARCIAL | Testes de frete passam: `test-r300-p2-address-pickup`, `test-r301-pickup-policy`, `test-r301-pickup-server`, `test-r310-pickup-ux-items`, `test-r85-stock-freight`, `verify-v89-4-pickup-site-authority`. `test-r85-stock-freight-emulator` passa após carregar as regras reais (falha anterior era do harness, não do produto). Regra explícita de rateio por origem NÃO foi reimplementada nesta rodada: pendente. |
+| DS07 — navegação entre compra e coleta | PASS-VISUAL | Registro único de compra+coleta: detalhe mostra "Editar compra / itens" e "Histórico da coleta"; link a partir de despesa e de acerto. |
+
+Observação de dados: a linha de impacto do EI03 aparece só quando há referência histórica de outra compra recebida com o mesmo fornecedor (nome ou `supplier_id`).
