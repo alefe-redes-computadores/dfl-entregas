@@ -75,4 +75,7 @@ assert.match(r('app/estoque/precos/page.tsx'),/aria-label=\{`Comparação por fo
 assert.match(r('lib/stock-pricing.ts'),/suppliers: \[\.\.\.bySupplier\][\s\S]*sort\(\(a, b\) => a\.median - b\.median\)/,'DS05: medianas por fornecedor calculadas do histórico, sem valor fixo');
 assert.match(r('components/stock-supplies/ShoppingSession.tsx'),/data-testid="rascunho-local-chip"[\s\S]*Rascunho local salvo neste aparelho/,'DS01: estado de rascunho local aparece como chip compacto');
 assert.match(r('components/stock-supplies/ShoppingSession.tsx'),/Math\.round\(total\*100\)!==Math\.round\(confirmedTotal\*100\)/,'DS01: total da lista só repete quando difere do total marcado');
+assert.match(r('app/estoque/precos/page.tsx'),/import \{compareToReference\} from '@\/lib\/stock-effective-cost'/,'EI03/EI04: economia em R$ usa o cálculo compartilhado, não número fixo');
+assert.match(r('app/estoque/precos/page.tsx'),/aria-label="Quantidade para simular"[\s\S]*compareToReference\(s\.median,i\.suppliers\[0\]\.median,simQty\)/,'EI03/EI04: potencial em R$ para a quantidade simulada, marcado como não garantido');
+assert.match(r('components/stock-supplies/StockSupplyForm.tsx'),/EI02[\s\S]*autoPriceRef[\s\S]*if \(!untouched\) continue;/,'EI02: último preço do par fornecedor+produto preenche automaticamente sem sobrescrever edição manual');
 console.log('PR33 audit contract OK');
