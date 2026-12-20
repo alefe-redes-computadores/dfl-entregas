@@ -8,6 +8,7 @@ on:
       - 'lib/stock-pricing.ts'
       - 'app/estoque/precos/page.tsx'
       - 'scripts/one-stock-pricing.test.mjs'
+      - 'scripts/test-pr33-audit-contract.cjs'
       - 'scripts/one-stock-effective-cost.test.mjs'
       - '.github/workflows/one-isolated-stock.yml'
 permissions:
