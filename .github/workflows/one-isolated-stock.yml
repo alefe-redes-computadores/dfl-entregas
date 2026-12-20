@@ -5,6 +5,9 @@ on:
       - engineering/one-absolute-intelligence-gold
     paths:
       - 'lib/stock-effective-cost.ts'
+      - 'lib/stock-pricing.ts'
+      - 'app/estoque/precos/page.tsx'
+      - 'scripts/one-stock-pricing.test.mjs'
       - 'scripts/one-stock-effective-cost.test.mjs'
       - '.github/workflows/one-isolated-stock.yml'
 permissions:
@@ -19,8 +22,13 @@ jobs:
         with:
           node-version: '24'
       - name: Directed cost scenarios
-        run: node --experimental-strip-types --test scripts/one-stock-effective-cost.test.mjs
+        run: node --experimental-strip-types --test scripts/one-stock-effective-cost.test.mjs scripts/one-stock-pricing.test.mjs
       - name: Install locked dev dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Strict targeted typecheck
         run: node ./node_modules/typescript/bin/tsc --noEmit --strict --target es2017 --module esnext --moduleResolution bundler --skipLibCheck lib/stock-effective-cost.ts
+
+      - name: Repository typecheck
+        run: node ./node_modules/typescript/bin/tsc --noEmit
+      - name: Preserve PR33 audit contract
+        run: node scripts/test-pr33-audit-contract.cjs
