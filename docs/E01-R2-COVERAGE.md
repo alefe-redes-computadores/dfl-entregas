@@ -274,3 +274,12 @@ Limite desta análise: as imagens dos mockups aprovados não estão no repositó
 - Typecheck (`tsc --noEmit`), `git diff --check`, contrato PR33, `scripts/tests/stock-freight-allocation.test.ts`, `pre-apk` (391 suítes sem erro) e laboratório no SHA final: ver o registro do commit.
 - Dependências externas sem PASS: EN06 (confirmação real com o Site) e BM09/V09 (recibos de mensageria do Guardian).
 - Matriz completa EN01–EN29, BM01–BM12, V01–V10, DS01–DS08, EI01–EI05, T01–T10 e A01–A45: não consolidada integralmente nesta rodada; cada linha acima reflete só o que foi verificado.
+
+## Rodada DS05 + DS08 (referência: caderno Supply 360 Gold, capturas do proprietário)
+
+| Item | Situação | Evidência |
+|---|---|---|
+| DS08 — resumo compacto da compra | PASS-VISUAL (390px) | Captura `ds08_resumo_preenchido.png`: título "Resumo da compra", total, produtos e "Custo efetivo: R$ 1,50 por un" (150 / 100 un). Ressalva de disponibilidade e frete presente. Rótulo do CTA mantido como "Registrar compra" (a especificação pede CTA de registro; o print diz "Salvar compra", só ilustrativo). |
+| DS05 — cartão "Economia potencial nesta compra" e ressalva de disponibilidade/frete | PARCIAL | Ressalva incorporada à linha EI03. O cartão-resumo com economia total do print (R$ 70,00 frente ao histórico de 100 pães) NÃO foi implementado nesta rodada. |
+| DS06 — seletor de frete, valor e ausência de vínculo | PASS-VISUAL (existente) | Segmentado "Outro / sem vínculo · Motoboy · Uber", campo de valor e aviso "Frete sem vínculo externo permanece no custo da compra". Rótulo "Valor da coleta" do print não aplicado quando o modo é motoboy. |
+| DS01, DS02, DS03 (atalhos 1/2/6/12/24), DS04 (Em coleta, histórico), DS07 | PENDENTE | Não tratados nesta rodada; listados no bloco de gaps anterior. |

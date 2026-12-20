@@ -1325,7 +1325,7 @@ function AccountStockSupplyForm({
                   {delta!==null && delta>0.1 && (() => {
                     const qty=number(item.purchaseQty)||1;
                     const impact=compareToReference(currentPrice,suggestion.price,qty);
-                    return impact ? <p role="status" className="w-full text-[11px] font-bold text-amber-300">Acima do último preço: +{brl(currentPrice-suggestion.price)}/un · {brl(impact.absolute)} nesta compra ({qty}). Referência histórica, não cotação garantida.</p> : null;
+                    return impact ? <p role="status" className="w-full text-[11px] font-bold text-amber-300">Acima do último preço: +{brl(currentPrice-suggestion.price)}/un · {brl(impact.absolute)} nesta compra ({qty}). Referência histórica, não cotação garantida. Disponibilidade e frete precisam ser considerados.</p> : null;
                   })()}
                   {!samePrice && <button type="button" aria-label={`Usar último preço de ${item.name}`} onClick={() => update(item.id, { purchasePrice: numberToBRLInput(suggestion.price) })} className="min-h-10 shrink-0 rounded-lg border border-emerald-500/30 px-3 py-2 text-[10px] font-black text-emerald-300">Usar preço</button>}
                 </div>;
@@ -1439,9 +1439,11 @@ function AccountStockSupplyForm({
         </div>
       </div>
 
+      <p className="-mb-1 text-[10px] font-black uppercase tracking-[0.14em] text-zinc-500">Resumo da compra</p>
       <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[.05] p-4">
         <div className="flex items-center justify-between gap-3"><span className="text-xs font-bold text-zinc-300">Total da compra</span><span className="font-heading text-2xl font-black tabular-nums text-emerald-300">{brl(total)}</span></div>
         <div className="mt-3 space-y-1.5 border-t border-emerald-500/15 pt-3 text-xs text-zinc-400"><div className="flex justify-between gap-2"><span>Produtos</span><span className="tabular-nums text-zinc-200">{brl(productsAmount)}</span></div>{freight!==0&&<div className="flex justify-between gap-2"><span>Frete / coleta</span><span className="tabular-nums text-zinc-200">{brl(freight)}</span></div>}{extras!==0&&<div className="flex justify-between gap-2"><span>Outros custos</span><span className="tabular-nums text-zinc-200">{brl(extras)}</span></div>}</div>
+        {(() => { const only = items.length === 1 ? items[0] : null; const qty = only ? number(only.purchaseQty) || 0 : 0; return only && qty > 0 && total > 0 ? <p className="mt-3 border-t border-emerald-500/15 pt-3 text-xs text-zinc-300">Custo efetivo: <b className="tabular-nums text-emerald-200">{brl(total / qty)}</b> por {only.purchase_unit || only.unit}</p> : null; })()}
       </div>
 
 
