@@ -1,22 +1,23 @@
 import type { Delivery, StockMovement, StockProduct } from '@/types';
 import type { StockMovementDraft } from '@/lib/stock-mutation-plan';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
-import { beverageAutoHandled, buildBeverageCatalog, resolveDeliveryBeveragesDetailed } from '@/lib/stock-beverage-reconciliation';
+import { beverageAutoHandled, isBeverageAutoReceipt, isBeverageReviewReceipt, buildBeverageCatalog, resolveDeliveryBeveragesDetailed } from '@/lib/stock-beverage-reconciliation';
 
 /** EI01 — baixa automática de bebidas na efetivação do pedido (`completed`).
  *  Idempotente por id determinístico; edição aplica só a diferença; cancelamento/reabertura reverte uma vez.
  *  O saldo líquido aplicado é derivado dos próprios movimentos (fonte única), então reprocessar, repetir
  *  toque, importar de novo ou sincronizar nunca duplica. Produto desconhecido/ambíguo não baixa nada. */
 export const BEVERAGE_AUTO_PREFIX = 'bev-auto:';
-const isAuto = (m: Pick<StockMovement, 'id' | 'source_kind'>) => m.source_kind === 'delivery_beverage_auto' || m.id.startsWith(BEVERAGE_AUTO_PREFIX);
-const effective = (d: Delivery) => beverageAutoHandled(d) && !isCancelledSiteDelivery(d) && !d.operational_dismissed_at && !d.developer_test && !d.exclude_from_reports;
+const eligibleOrder = (d: Delivery) => d.completed && !isCancelledSiteDelivery(d) && !d.operational_dismissed_at && !d.developer_test && !d.exclude_from_reports;
 
 export function planBeverageAutoDeductions(deliveries: Delivery[], products: StockProduct[], movements: StockMovement[]): StockMovementDraft[] {
   const applied = new Map<string, number>(); // `${deliveryId}|${productId}` -> líquido baixado
   const counts = new Map<string, number>();
   const appliedProducts = new Map<string, Set<string>>(); // pedido -> produtos já movimentados
+  const manualOrders = new Set<string>();
   for (const m of movements) {
-    if (!isAuto(m)) continue;
+    if (isBeverageReviewReceipt(m)) for (const id of m.source_delivery_ids ?? []) manualOrders.add(id);
+    if (!isBeverageAutoReceipt(m)) continue;
     const deliveryId = m.source_delivery_ids?.[0] ?? m.id.split(':')[1];
     const key = `${deliveryId}|${m.product_id}`;
     applied.set(key, (applied.get(key) ?? 0) + (m.type === 'saida' ? m.quantity : m.type === 'entrada' ? -m.quantity : 0));
@@ -33,8 +34,12 @@ export function planBeverageAutoDeductions(deliveries: Delivery[], products: Sto
   for (const deliveryId of touched) {
     const d = byId.get(deliveryId);
     if (!d) continue; // pedido removido: sem reversão silenciosa de histórico
+    // A previous manual review may cover a grouped quantity. Do not infer an automatic delta.
+    if (manualOrders.has(d.id)) continue;
+    // A corrected/missing timestamp alone cannot authorize undoing an existing receipt.
+    if (eligibleOrder(d) && !beverageAutoHandled(d)) continue;
     const desired = new Map<string, { qty: number; label: string }>();
-    const active = effective(d);
+    const active = eligibleOrder(d) && beverageAutoHandled(d);
     let complete = true;
     if (active) {
       const resolved = resolveDeliveryBeveragesDetailed(d, products, catalog);
