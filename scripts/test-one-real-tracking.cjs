@@ -11,10 +11,10 @@ const suffix=crypto.randomBytes(4).toString('hex');
 const aApp=initializeApp({projectId:'demo-one-site-'+suffix},'site'),bApp=initializeApp({projectId:'demo-one-entregas-'+suffix},'entregas');
 const aDb=firestore.getFirestore(aApp),bDb=firestore.getFirestore(bApp);
 const secret='one-local-only-'+crypto.randomBytes(24).toString('hex');
-Object.assign(process.env,{DFL_INTEGRATION_SIGNING_SECRET:secret,DFL_INTEGRATION_RELAY_ENABLED:'true',DFL_REVERSE_INTEGRATION_RELAY_ENABLED:'true',DFL_TRACKING_POSITION_REVISION_V1:'1'});
+Object.assign(process.env,{DFL_INTEGRATION_SIGNING_SECRET:secret,DFL_INTEGRATION_RELAY_ENABLED:'true',DFL_REVERSE_INTEGRATION_RELAY_ENABLED:'true',DFL_TRACKING_POSITION_REVISION_V1:'1',DFL_BOT_PIX_SYNC_ENABLED:'true',DFL_FINANCE_PROJECTION_DEV:'1'});
 function loader(root,alias,db){
  const cache=new Map();
- const mocks={'server-only':{},'firebase-admin/firestore':firestore,'./admin':{adminDb:db},
+ const mocks={'server-only':{},'firebase-admin/firestore':firestore,'./admin':{adminDb:db,adminApp:db===aDb?aApp:bApp},
   'next/server':{NextResponse:{json:(data,init)=>Response.json(data,init)},after:()=>{}},
   '@/lib/analytics/server/projector':{projectOrderById:async()=>{},projectOrderEvent:async()=>{},projectEntregasNativeDeliveryEvent:async()=>{throw Error('unexpected analytics')}},
   '@/lib/customerPush/server':{notifyCustomerPickupReady:async()=>{}},
@@ -23,8 +23,8 @@ function loader(root,alias,db){
   './messagingFastLane':{drainMessagingIntentFastLane:async()=>({attempted:false})},
   'firebase/firestore':{doc:()=>{throw Error('client write forbidden')}},
   '@/lib/firebase':{db:{}},
-  '@/lib/integration/server/pixConfirmation':{},'@/lib/integration/server/contactCorrection':{},
-  '@/lib/integration/server/sitePixCopy':{},'@/lib/integration/server/sitePixConfirmation':{},
+  '@/lib/integration/server/contactCorrection':{},
+  '@/lib/integration/server/sitePixCopy':{},
  };
  function load(file){
   file=path.resolve(file);if(cache.has(file))return cache.get(file).exports;
@@ -146,6 +146,12 @@ let servers=[];
  await outbox(aDb,terminalForward.event_id).create(build(terminalForward));
  assert.equal((await fRelay.drainIntegrationOutboxEvent(terminalForward.event_id)).sent,1);
  const terminalDeliveryId='site-order-v1__'+terminalOrderId,terminalDelivery=bDb.collection('deliveries').doc(terminalDeliveryId);
+ const pixAt=new Date().toISOString();
+ const paid={...(await terminalDelivery.get()).data(),id:terminalDeliveryId,payment_method:'pix',is_paid:true,payment_state:'paid',site_payment_confirmed_at:pixAt};
+ const pix=await entregas('lib/integration/atomicPixRecord.ts').buildAtomicSitePixRecord(paid,pixAt);
+ await bDb.runTransaction(async tx=>{tx.update(terminalDelivery,{payment_method:'pix',is_paid:true,payment_state:'paid',site_payment_confirmed_at:pixAt});tx.create(outbox(bDb,pix.event_id),pix);});
+ assert.equal((await relay.drainReverseIntegrationEventIds([pix.event_id])).ok,true);
+ assert.equal((await terminalOrder.get()).data().isPaid,true);
  const terminalRoute='one-fixture-terminal-route',started=new Date().toISOString();
  await bDb.collection('routes').doc(terminalRoute).set({name:'Synthetic terminal route',started_at:started,status:'na_rua'});
  await terminalDelivery.update({route_id:terminalRoute,order_index:1,completed:false});
@@ -168,6 +174,51 @@ let servers=[];
  assert.equal((await direct(s.url,oldTerminalPosition,true)).status,200);
  assert.equal((await terminalOrder.get()).data().status,'Finalizado');
  assert(!traces.some(x=>x.status===400),'all commercial mirrors accepted');
+ if(process.env.ONE_FINANCE_ROOT){
+  const financeRoot=path.resolve(process.env.ONE_FINANCE_ROOT),finance=loader(financeRoot,path.join(financeRoot,'src'),null);
+  const {PGlite}=require(path.join(financeRoot,'node_modules/@electric-sql/pglite'));
+  const {mkdtempSync,rmSync}=fs,dir=mkdtempSync(path.join(require('node:os').tmpdir(),'one-finance-real-'));
+  let pg=new PGlite(dir);
+  const {isFinanceFact,projectFinanceFacts}=finance('src/lib/one/financeProjection.ts');
+  const {verifySignedProjection}=finance('src/lib/one/financeTransport.ts');
+  const {createFinanceGateway}=finance('src/lib/one/financeGateway.ts');
+  const {reconcileFinanceProjection}=finance('src/lib/one/financeReconciliation.ts');
+  const key=crypto.randomBytes(32),tenant='demo-one',keyId='lab';
+  const bridge=site('src/lib/integration/server/financeProjectionDev.ts');
+  const gateway=createFinanceGateway({enabled:true,
+   verify:(body,headers)=>verifySignedProjection(body,headers,{nowEpochSeconds:Math.floor(Date.now()/1000),validate:isFinanceFact,resolveKey:(t,s,k)=>t===tenant&&s==='dfl_site'&&k===keyId?{secret:key,active:true}:undefined}),
+   accept:async fact=>(await pg.query('select one_projection_lab.accept_fact($1::jsonb) as receipt',[JSON.stringify(fact)])).rows[0].receipt,
+   authorizeReader:async()=>({tenant,context:'dfl',permission:'finance:projection:read'}),
+   readSnapshot:async t=>({tenant:t,complete:true,facts:(await pg.query('select fact from one_projection_lab.receipts where tenant=$1 union all select fact from one_projection_lab.conflicts where tenant=$1',[t])).rows.map(row=>row.fact)}),
+   project:projectFinanceFacts,reconcile:reconcileFinanceProjection});
+  let failAfterCommit=true;
+  const server=http.createServer(async(req,res)=>{try{
+   const chunks=[];for await(const c of req)chunks.push(c);
+   const h=req.headers,ack=await gateway.ingest(Buffer.concat(chunks),{tenant:h['x-one-tenant'],source:h['x-one-source'],keyId:h['x-one-key-id'],audience:h['x-one-audience'],issuedAt:h['x-one-issued-at'],signature:h['x-one-signature']});
+   if(failAfterCommit&&ack.status==='accepted'){failAfterCommit=false;res.writeHead(503);res.end('{}');return;}
+   res.writeHead(200,{'content-type':'application/json'});res.end(JSON.stringify(ack));
+  }catch(err){res.writeHead(500);res.end('{}');console.error(err);}});
+  try{
+   await pg.exec(fs.readFileSync(path.join(financeRoot,'docs/one/finance-projection-lab.sql'),'utf8'));
+   await new Promise(r=>server.listen(0,'127.0.0.1',r));
+   const input={tenant,orderId:terminalOrderId,completionEventId:terminal.terminalEventIds[0]};
+   const ids=await bridge.queueFinalizedFinanceDev(input);assert.equal(ids.length,2);
+   assert.deepEqual(await bridge.queueFinalizedFinanceDev(input),ids);
+   assert.deepEqual(await bridge.queueFinalizedFinanceDev({...input,orderId:orderId}),[]);
+   const cfg={url:'http://127.0.0.1:'+server.address().port+'/projection',keyId,secret:key};
+   assert.equal(await bridge.relayFinanceDev(ids[1],{...cfg,secret:crypto.randomBytes(32)}),'pending');
+   assert.equal(await bridge.relayFinanceDev(ids[1],cfg),'pending','payment persisted but ACK lost');
+   assert.equal((await gateway.read()).status,'review','payment before sale must remain review');
+   await pg.close();pg=new PGlite(dir);
+   assert.equal(await bridge.relayFinanceDev(ids[1],cfg),'sent','restart and replay acknowledge exact original');
+   assert.equal(await bridge.relayFinanceDev(ids[0],cfg),'sent');
+   const result=await gateway.read();assert.equal(result.status,'ready');assert.equal(result.rows.length,1);
+   assert.equal(result.rows[0].saleCents,2600);assert.equal(result.rows[0].paymentCents,2600);assert.equal(result.rows[0].settlementCents,null);
+   assert.equal(result.rows[0].state,'payment-matched');
+   assert.equal(Number((await pg.query('select count(*) as n from one_projection_lab.receipts')).rows[0].n),2);
+   console.log('ONE FINANCE REAL: authenticated Site/Entregas receipts -> separate durable outbox -> signed HTTP -> Finance PostgreSQL/PGlite gateway; invalid signature, payment before sale, lost ACK, disk reopen and replay, exactly two facts, no ledger PASS');
+  }finally{await new Promise(r=>server.close(r));await pg.close();rmSync(dir,{recursive:true,force:true});}
+ }else throw Error('ONE_FINANCE_ROOT is required for full three-app gate');
  console.log('ONE REAL FIRESTORE + HTTP: Site producer/relay -> Entregas persisted; A/B/A -> Site persisted; outage/retry, duplicate, conflict, signature, stale, legacy, unassignment, cancellation and physical terminal ACK PASS');
  console.log(JSON.stringify({firestore:'loopback emulator, two demo projects',transport:'real local HTTP',positionRevisions:[e1,e2,e3].map(e=>e.payload.trackingPositionRevision),positionEvents:[first,second,third],http:traces}));
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{for(const server of servers)await new Promise(r=>server.close(r));await Promise.all([deleteApp(aApp),deleteApp(bApp)]);});
