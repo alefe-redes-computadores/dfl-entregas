@@ -24,8 +24,12 @@ const slots=load('lib/device-slot.ts'),numbers=load('lib/manual-order-number.ts'
 const mem=()=>{const m=new Map();return {getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>void m.set(k,v)};};
 const at=new Date(2026,11,19,20,0);
 async function main(){
- const env=await initializeTestEnvironment({projectId:project,firestore:{host:'127.0.0.1',port:8094}});
+ // As regras do arquivo citado precisam ser carregadas; sem elas o emulador usa regras abertas
+// e a verificação de acesso restrito ao proprietário não teria como falhar.
+const env=await initializeTestEnvironment({projectId:project,firestore:{host:'127.0.0.1',port:8094,rules:fs.readFileSync('security/firestore.v111-r23-owner-only.rules','utf8')}});
  try{
+  // Estado limpo: sem isso, rodadas anteriores deixam o contador do emulador adiantado.
+  await env.clearFirestore();
   // Cada aparelho usa sua própria conexão (clientes independentes), todos alocando ao mesmo tempo.
   const N=6,devices=Array.from({length:N},(_,i)=>({storage:mem(),db:env.authenticatedContext(owner).firestore(),id:'device-'+i}));
   devices.forEach(d=>d.storage.setItem('dfl:device-id:v1',d.id));
