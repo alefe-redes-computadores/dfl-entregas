@@ -67,5 +67,5 @@ assert.match(resid('app/motoboys/page.tsx'),/<Suspense fallback=\{null\}><Motobo
 assert.match(resid('app/rotas/page.tsx'),/useOperationalDialog\(calendarPanel/,'calendário de rotas fecha por Escape/voltar e prende o foco');
 assert.match(resid('app/rotas/nova/page.tsx'),/useOperationalDialog\(motoboyPanel/,'cadastro de motoboy em rotas/nova fecha por Escape/voltar e prende o foco');
 assert.match(resid('app/estoque/page.tsx'),/grid-cols-4 gap-2"><Shortcut icon=\{ClipboardCheck\} label="Contagem"[\s\S]*label="Movimentar"/,'DS02: Movimentar é atalho direto da tela de estoque');
-assert.match(resid('app/estoque/compras/page.tsx'),/sticky bottom-0 z-20 -mx-1 mt-5 bg-zinc-950\/95/,'DS05/DS08: CTA de compra fixo tem fundo sólido, sem texto aparecendo por trás');
+assert.match(resid('app/estoque/compras/page.tsx'),/disabled:bg-zinc-800 disabled:text-zinc-400/,'DS05/DS08: CTA de compra desabilitado tem fundo sólido, sem texto aparecendo por trás');
 console.log('PR33 audit contract OK');
