@@ -350,3 +350,13 @@ Este fechamento reúne o que foi verificado e o que depende de algo que não est
 | Laboratório e CI | Verde no `461985ec` (search-and-regression, firestore-emulator, chromium, build estático). Esta rodada de documentação segue o mesmo código |
 | Vercel | Limite de publicação da plataforma nos commits recentes; não contornado |
 | Certificação Guardian MASTER, Chromium de evidência final, matriz consolidada A01–A45/EN/BM/V/T, APK | Pendentes. APK só após aprovação física do proprietário |
+
+## Determinação Guardian ONE — fechamento residual (rodada atual)
+
+| Item | Situação | Evidência |
+|---|---|---|
+| O1 — separação Avisos × Atividade | PASS-CÓDIGO + contrato | Aba "Avisos" = ações que pedem atenção ou decisão (antiga "Ações"); aba "Atividade" = histórico cronológico (antiga "Avisos"). Identidade visual preservada, sem duplicação. Contrato O1 em `test-pr33-audit-contract.cjs`. Sem captura visual nova nesta rodada. |
+| Bloco C — referências do pacote E01-GOLD-R2 | PARCIAL | Pacote extraído em scratchpad. Lidos: 01 mandato, 02 inventário (V01–V10), 04 reconciliação, e os prints de texto e de patrimônio aprovado. Os demais prints de app ainda não foram confrontados tela a tela com a implementação; divergências V01–V08 continuam não classificadas. |
+| Matriz A01–A45/EN/BM/V/T e certificação | PENDENTE | Depende de comparação tela a tela (Bloco C) e de certificação independente do Guardian MASTER. Nenhum PASS novo declarado. |
+| EN06, BM09, V09 | DEPENDÊNCIA EXTERNA | Contratos e dependências ficam com a engenharia ONE DFL (Site, worker, recibos). Sem PASS artificial. |
+| Candidata APK | NÃO GERADA | Sequência correta: certificação favorável → assinatura controlada → candidata → homologação física. Merge e publicação dependem do proprietário. |

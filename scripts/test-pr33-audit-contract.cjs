@@ -93,5 +93,6 @@ assert.match(r('app/estoque/movimentar/page.tsx'),/\[1, 2, 6, 12, 24\]/,'DS03: a
 assert.match(r('app/estoque/page.tsx'),/Reposição prioritária<\/h2><button[\s\S]*Ver todos/,'DS02: Ver todos na reposição prioritária');
 assert.match(r('components/stock-supplies/StockSupplyForm.tsx'),/productPurchaseComparison\(\{[\s\S]*Economia potencial nesta compra[\s\S]*Comparação por fornecedor[\s\S]*Disponibilidade e frete precisam ser considerados\./,'DS05: card de economia potencial por fornecedor com aviso de disponibilidade e frete');
 assert.match(r('components/stock-supplies/ShoppingSession.tsx'),/Total previsto<\/p><p[^>]*>\{currency\(total\)\}/,'DS01: Total previsto ao lado de Conferido no topo da sessão');
+assert.match(r('app/mais/notificacoes/page.tsx'),/\['actions','Avisos',actionCount\][\s\S]*\['inbox','Atividade',inbox\.unread\]/,'O1: Avisos para ações pendentes e Atividade para o histórico cronológico');
 assert.match(r('lib/stock-supplier-insights.ts'),/export function productPurchaseComparison[\s\S]*potential: Math\.max\(0, currentUnit - bestUnit\) \* quantity/,'DS05: economia potencial nunca negativa e calculada pelo menor preço unitário');
 console.log('PR33 audit contract OK');
