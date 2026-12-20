@@ -293,7 +293,17 @@ Lote único com a comparação por fornecedor. Helper puro `productPurchaseCompa
 | DS05 — cartão "Economia potencial nesta compra" por item, com lista por fornecedor, barras, "Compra atual" e ressalva "Disponibilidade e frete precisam ser considerados." | PASS-VISUAL + unitário + contrato | Captura `ds05_economia.png` com Pão francês R$ 1,50 (100 un): economia potencial R$ 70,00; São Jorge R$ 0,80/un · R$ 80,00 "· menor"; Fornecedor B R$ 1,05/un · R$ 105,00; Compra atual R$ 1,50/un · R$ 150,00. Unitário `scripts/tests/supplier-comparison.test.ts` (caso do print, potencial sem negativo, sem histórico → null). Contrato DS05 em `test-pr33-audit-contract.cjs`. |
 | Cartão aparece só com preço unitário informado e ao menos um fornecedor histórico | DECLARADO | Sem preço digitado o cartão fica oculto: não há base para comparação. |
 
-Divergência mantida: DS01 "Total previsto" continua no rodapé (não movido para o topo) porque `verify-v108` pina o rodapé "Lista completa · estimativa"; mover exigiria enfraquecer o verificador, o que não foi feito.
+## Rodada de fechamento do pendente (lote único)
+
+| Item | Estado | Evidência |
+|---|---|---|
+| DS01 — "Total previsto" ao lado de "Conferido" no topo da sessão de mercado | PASS-VISUAL + contrato | `lote_ds01.png` em 390px: três indicadores (Itens comprados 0/2, Conferido R$ 0,00, Total previsto R$ 65,00). Rodapé "Lista completa · estimativa" mantido e pinado por `verify-v108`, sem enfraquecimento. Contrato DS01 em `test-pr33-audit-contract.cjs`. |
+| DS04 — estados reais da coleta | PASS-VISUAL | `lote_ds04.png` em 390px: "Aguardando" na coleta em compra, "Recebida" no histórico. |
+| O4 — calculadora de troco | PASS-VISUAL | `lote_o4_checklist.png` em 390px, dentro de "Conferir saída" da rota 1: troco inicial R$ 50,00, troco a devolver R$ 0,00, bloco "Saldo após pagamento integral e troco efetivamente devolvido" R$ 50,00 com a nota de simulação local. |
+| DS02 — "Reposição prioritária" com "Ver todos" | NÃO VERIFICADO | A seção só aparece com sugestões de reposição; a seed atual não tem sugestões. Ficou só com teste de contrato. |
+| DS07 — relação bidirecional | NÃO VERIFICADO nesta rodada | Sem captura nova. |
+
+Divergências que permanecem: O1 ("Avisos" × "Atividade") aguarda decisão do proprietário; Bloco C segue sem comparação com as imagens dos mockups; EN06 e BM09/V09 são externos.
 
 ## Rodada DS04 + DS07 (coletas e relação bidirecional)
 
