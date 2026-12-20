@@ -465,8 +465,14 @@ try{
   await page.getByRole('button',{name:'Voltar às rotas',exact:true}).click();
   await page.waitForURL(u=>u.pathname==='/');
   const history=page.getByRole('region',{name:'Histórico de rotas finalizadas'});
-  await history.getByRole('button',{name:/Ver mais 1 rota/}).click();
+  const verMais=history.getByRole('button',{name:/Ver mais 1 rota/});
   const closed=history.getByRole('button',{name:/Consultar histórico da Histórico Laboratório 2/});
+  // Corrida de hidratação: um clique feito antes de o React anexar o handler se perde. Repete o clique até a rota aparecer.
+  for(let attempt=1;attempt<=5;attempt++){
+    if(await closed.count())break;
+    await verMais.click();
+    await closed.waitFor({timeout:4000}).catch(()=>{});
+  }
   await closed.click();
   await history.getByRole('button',{name:'Recolher detalhes da Histórico Laboratório 2'}).waitFor();
   await history.getByRole('button',{name:'Ver detalhes da rota',exact:true}).click();
