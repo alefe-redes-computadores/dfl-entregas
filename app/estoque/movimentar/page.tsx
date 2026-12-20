@@ -785,8 +785,8 @@ function Content() {
             <p className="text-[10px] font-black uppercase tracking-wider text-zinc-400">Quantidade rápida</p>
             <p className="text-[10px] text-zinc-500">{selectedPresentation ? humanPresentation(selectedPresentation, product.unit) : quantityLabel(product.unit)}</p>
           </div>
-          <div className={`mt-2 grid gap-1.5 ${canShortcutAllStock(type, mode, product.current_quantity) ? 'grid-cols-5' : 'grid-cols-4'}` }>
-            {(selectedPresentation ? [0.25, 0.5, 1, 2] : [1, 2, 5, 10]).map((preset) => {
+          <div className={`mt-2 grid gap-1.5 ${({4:'grid-cols-4',5:'grid-cols-5',6:'grid-cols-6'} as Record<number,string>)[(selectedPresentation ? 4 : 5) + (canShortcutAllStock(type, mode, product.current_quantity) ? 1 : 0)]}`}>
+            {(selectedPresentation ? [0.25, 0.5, 1, 2] : [1, 2, 6, 12, 24]).map((preset) => {
               const base = stockMovementBaseQuantity(preset, conversion, product.current_quantity, {
                 loose: selectedPresentation?.id === '__loose-unit',
                 direction: canUseRemaining && mode === 'moved' ? 'remove' : canUseRemaining ? 'set' : 'add',

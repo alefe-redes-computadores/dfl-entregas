@@ -292,3 +292,11 @@ Limite desta análise: as imagens dos mockups aprovados não estão no repositó
 | DS04 — seção de histórico | DIVERGÊNCIA | Título continua "Coletas recebidas" (região usada pelo teste de laboratório `test-r85-browser-lab`). Print diz "Histórico de coletas"; não renomeado para não quebrar o contrato. |
 | DS04 — ações Contato / Destino / Enviar do print | PARCIAL | Card tem "Ações da coleta" (compartilhar/editar) e "Ver detalhes". Ícones de contato e destino do print não replicados. |
 | DS07 — relação bidirecional | PASS-CÓDIGO (rodadas anteriores) | Compra→coleta e coleta→compra por registro único (detalhe mostra "Editar compra / itens" e "Histórico da coleta"). Não reverificado visualmente nesta rodada. |
+
+## Rodada DS03 + DS02 (movimentação e estoque)
+
+| Item | Situação | Evidência |
+|---|---|---|
+| DS03 — atalhos de quantidade | PASS-VISUAL | Movimentar Coca-Cola 1L em 390px: atalhos 1 / 2 / 6 / 12 / 24 / Tudo (conforme o print). O 24 aparece desabilitado com saldo 23, por regra de saída acima do saldo. Captura `ds03_movimentar.png`. |
+| DS02 — "Ver todos" na reposição prioritária | PASS-CÓDIGO + contrato | Ação reutiliza `applyStockFilter("todos", true)` do tile "A comprar". Não verificado visualmente: a seção só aparece com sugestões de compra, e o estado semeado não tem nenhuma. |
+| DS02 — tiles, atalhos e planejamento recolhível | PASS-CÓDIGO (pré-existente) | Tiles Críticos / A comprar / Em compra, atalhos Contagem / Comprar / Movimentar e bloco "Planejamento e conferência" já existiam. Sem captura nesta rodada. |
