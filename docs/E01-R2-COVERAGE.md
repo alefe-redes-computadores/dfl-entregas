@@ -301,7 +301,7 @@ Lote único com a comparação por fornecedor. Helper puro `productPurchaseCompa
 | DS04 — estados reais da coleta | PASS-VISUAL | `lote_ds04.png` em 390px: "Aguardando" na coleta em compra, "Recebida" no histórico. |
 | O4 — calculadora de troco | PASS-VISUAL | `lote_o4_checklist.png` em 390px, dentro de "Conferir saída" da rota 1: troco inicial R$ 50,00, troco a devolver R$ 0,00, bloco "Saldo após pagamento integral e troco efetivamente devolvido" R$ 50,00 com a nota de simulação local. |
 | DS02 — "Reposição prioritária" com "Ver todos" | PASS-VISUAL | Seed `seed_ds02.py` (fora do repositório, em scratchpad) define o produto Refrigerante 2L zerado com mínimo 12 e meta 24. `ds02_reposicao.png` em 390px mostra a seção "Reposição prioritária" com "Ver todos" alinhado à direita e o card "Comprar 24 unidades". Contrato DS02 mantido. |
-| DS07 — relação bidirecional | NÃO VERIFICADO nesta rodada | Sem captura nova. |
+| DS07 — relação bidirecional | PASS-VISUAL | Compra com coleta (`s4`, Fornecedor Fictício, Rota 0): detalhe mostra "Destino da coleta", "Histórico da coleta" e "Editar compra / itens" (`ds07_compra_coleta.png`, 390px). Compra sem coleta (`s2`) não mostra o histórico, como esperado. |
 
 Divergências que permanecem: O1 ("Avisos" × "Atividade") aguarda decisão do proprietário; Bloco C segue sem comparação com as imagens dos mockups; EN06 e BM09/V09 são externos.
 
@@ -328,3 +328,25 @@ Divergências que permanecem: O1 ("Avisos" × "Atividade") aguarda decisão do p
 |---|---|---|
 | DS01 — rascunho local visível, sem total repetido, edição de preço e quantidade | PASS-VISUAL (390px) | Captura `ds01_mercado.png`: chip "Rascunho local salvo neste aparelho", indicador "Conferido" no topo (era "Total marcado"), total estimado só no rodapé, sem repetição. |
 | DS01 — "Total previsto" no topo, como no print | DIVERGÊNCIA | O total previsto fica no rodapé e só aparece quando difere do conferido. Mover depende de ajustar `verify-v108` (pina "Lista completa · estimativa"). Não alterado nesta rodada. |
+
+## Fechamento consolidado do pendente (estado no HEAD desta rodada)
+
+Este fechamento reúne o que foi verificado e o que depende de algo que não está nesta sessão. Não há número de aprovação geral: o que está em PASS-VISUAL ou PASS-CÓDIGO não substitui a certificação do Guardian MASTER.
+
+| Frente | Situação |
+|---|---|
+| DS01 modo supermercado | PASS-VISUAL (Total previsto ao lado de Conferido, rodapé estimativa mantido) |
+| DS02 reposição prioritária | PASS-VISUAL (seed de sugestão, Ver todos) |
+| DS03 atalhos de quantidade | PASS-VISUAL |
+| DS04 estados da coleta | PASS-VISUAL (Aguardando e Recebida); "Em andamento" por código e contrato; ícones de contato e destino do print não replicados |
+| DS05 economia potencial | PASS-VISUAL + unitário + contrato |
+| DS06 frete por item | PASS-CÓDIGO + unitário (rateio) |
+| DS07 relação bidirecional | PASS-VISUAL |
+| DS08 resumo da compra | PASS-VISUAL |
+| O4 calculadora de troco | PASS-VISUAL + unitário |
+| Divergências abertas | O1 "Avisos" × "Atividade" (decisão do proprietário); "Histórico de coletas" × "Coletas recebidas" (pinado pelo laboratório); CTA "Registrar compra" × "Salvar compra" |
+| Bloco C (V01–V08) | Não comparado com as imagens dos mockups, que não estão nesta sessão |
+| EN06, BM09, V09 | Externos: dependem de confirmação do Site e de recibos de mensagem; sem PASS aqui |
+| Laboratório e CI | Verde no `461985ec` (search-and-regression, firestore-emulator, chromium, build estático). Esta rodada de documentação segue o mesmo código |
+| Vercel | Limite de publicação da plataforma nos commits recentes; não contornado |
+| Certificação Guardian MASTER, Chromium de evidência final, matriz consolidada A01–A45/EN/BM/V/T, APK | Pendentes. APK só após aprovação física do proprietário |
