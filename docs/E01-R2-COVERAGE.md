@@ -217,3 +217,18 @@ Escopo MASTER-R02 confrontado com os critérios de aceitação do inventário R2
 | DS01 modo supermercado (rodada 2) | /abastecimentos/detalhes?id=s1 | Estrutura confere (progresso, busca com código, itens com check/preço, Revisar fechamento). Divergências: texto explicativo longo no topo; total R$ 65,00 repetido três vezes (pendentes, total registrado, produtos); sem chip "Rascunho local" | ABERTO: decidir compactação do texto e do total com o proprietário |
 | DS01 modo supermercado, DS06 frete e coleta, DS07 relação bidirecional | — | Não capturadas | ABERTO |
 | EI01–EI05 | — | Nenhuma validação de baixa automática com saldo 24→23 nesta rodada | ABERTO: roteiro físico |
+
+## Bloco A — integridade operacional (evidência do HEAD da rodada)
+
+| Item | Situação | Evidência |
+|---|---|---|
+| EI01 bebidas — sequência de saldo | PASS-LAB (ponta a ponta no app) | Pedido semeado no emulador, app real executando o `BeverageAutoDeduction`. Saldo Coca-Cola 1L: 24 → 23 (efetivado) → 23 (reabertura/replay) → 22 (edição para 2) → 24 (cancelamento). Livro: saída 1, saída 1, entrada 2 (saldo líquido zero, origem e pedido em cada movimento). |
+| EI01 — sem checkbox manual | PASS-CÓDIGO | O executor é automático, montado no layout; não há checkbox de ativação no formulário. |
+| EI01 — planejador (duplo toque, replay, edição, troca de produto, ambíguo, desativado) | PASS-LAB | `scripts/tests/stock-beverage-auto.test.ts` (acceptance 24→23→23→22→24 com `planStockMovement`). |
+| EN10 — preparo/tentativa com duplo/triplo toque | PASS-CÓDIGO + contrato | `attemptBusyRef` síncrono antes de qualquer `await`; confere versão do pedido e rota; contrato em `test-pr33-audit-contract.cjs`. |
+| EN20 — caixa (troco, Pix, reaproveitamento) | PASS-LAB | `scripts/test-route-cash-flow-v3c.cjs` executa o motor real: 64/100/troco 36 → retorno 100; inicial 5 + venda 50 recebido 100 → Pix 45; duas vendas → retorno 145. |
+| EN21 — rascunho antes da escrita remota | PASS-LAB | `scripts/test-v112-r83-draft-lifecycle.cjs`; falha ao salvar rascunho bloqueia o envio. |
+| EN07 / numeração offline entre aparelhos | PASS-LAB (emulador, regras reais) | `scripts/test-device-slot-emulator.cjs` carrega `security/firestore.v111-r23-owner-only.rules`: 6 aparelhos concorrentes, 150 pedidos offline reconciliados, acesso negado a estranho. |
+| EN06 — confirmação real com o Site | X (dependência externa) | Contrato local validado; prova real depende do Site/VPS. Sem declaração de PASS. |
+
+Observação: o teste de numeração não verificava o acesso restrito porque rodava com regras abertas; corrigido para carregar as regras do arquivo citado.
