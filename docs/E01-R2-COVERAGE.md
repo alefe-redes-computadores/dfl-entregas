@@ -210,7 +210,7 @@ Escopo MASTER-R02 confrontado com os critérios de aceitação do inventário R2
 | Conceito | Tela real | Resultado | Ação |
 |---|---|---|---|
 | DS02 estoque operacional | /estoque | Atalho Movimentar estava dentro de "Mais" | CORRIGIDO: Movimentar é atalho direto (grid de 4) |
-| DS05 inteligência de compras | /estoque/compras | Painel presente, sem histórico na base de teste; comparação de exemplo não exibida | PARCIAL: precisa de compras com histórico para comparar |
+| DS05 inteligência de compras | /estoque/precos (rodada 2, com 2 compras recebidas) | Cartão expandido mostra Último, Mediana, Menor, melhor histórico e aviso "não é economia garantida". Valores quebravam no meio da palavra: CORRIGIDO | ABERTO: comparação por fornecedor com barras e economia potencial em R$ (conceito R$ 70,00) não implementada |
 | DS08 resumo compacto | /estoque/compras | CTA fixo desabilitado deixava texto aparecer por trás | CORRIGIDO: faixa sólida com safe-area |
 | DS03 movimentação | /estoque/movimentar?id=sp1 | Prévia era só texto ("Saldo após confirmar") | CORRIGIDO: linha Antes → Movimento → Depois. ABERTO: DS03 pede controle −/+ de quantidade, ainda não implementado |
 | DS04 coletas | /abastecimentos/coletas | Base sem coletas: estado vazio correto | ABERTO: precisa de coleta semeada (aguardando/em coleta/recebida) |

@@ -33,4 +33,4 @@ export default function PricesPage(){
  {ready&&!filtered.length&&<p className="rounded-2xl border border-dashed border-zinc-800 p-5 text-center text-xs text-zinc-400">{insights.length?'Nenhum produto neste recorte.':'Ainda não há compras comparáveis.'}</p>}
  </main>;
 }
-function Metric({label,value}:{label:string;value:string}){return <div className="min-w-0 rounded-xl bg-zinc-950/60 p-2"><p className="text-[10px] text-zinc-400">{label}</p><p className="mt-1 break-words text-[11px] font-black text-zinc-200">{value}</p></div>}
+function Metric({label,value}:{label:string;value:string}){return <div className="min-w-0 rounded-xl bg-zinc-950/60 p-2"><p className="text-[10px] text-zinc-400">{label}</p><p className="mt-1 text-[11px] font-black leading-tight text-zinc-200">{value}</p></div>}

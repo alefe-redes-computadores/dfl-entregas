@@ -69,4 +69,5 @@ assert.match(resid('app/rotas/nova/page.tsx'),/useOperationalDialog\(motoboyPane
 assert.match(resid('app/estoque/page.tsx'),/grid-cols-4 gap-2"><Shortcut icon=\{ClipboardCheck\} label="Contagem"[\s\S]*label="Movimentar"/,'DS02: Movimentar é atalho direto da tela de estoque');
 assert.match(resid('app/estoque/compras/page.tsx'),/disabled:bg-zinc-800 disabled:text-zinc-400/,'DS05/DS08: CTA de compra desabilitado tem fundo sólido, sem texto aparecendo por trás');
 assert.match(resid('app/estoque/movimentar/page.tsx'),/aria-label="Prévia antes, movimento e depois"[\s\S]*Antes[\s\S]*Movimento[\s\S]*Depois/,'DS03: prévia antes, movimento e depois em linha');
+assert.match(r('app/estoque/precos/page.tsx'),/mt-1 text-\[11px\] font-black leading-tight text-zinc-200\">\{value\}/,'DS05: valores de preço nunca quebram no meio da palavra');
 console.log('PR33 audit contract OK');
