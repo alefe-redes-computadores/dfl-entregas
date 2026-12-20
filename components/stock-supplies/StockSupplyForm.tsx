@@ -42,7 +42,7 @@ import { receiptUnitFactor,receiptCatalogSuggestion,distinctReceiptLines,receipt
 import { useAppStore } from '@/store/useAppStore';
 import { purchaseDraftAccountKey,purchaseRevisionMatches } from '@/lib/operation/purchase-draft-authority';
 import { buildStockRecommendations, buildStockRecommendation } from '@/lib/stock-intelligence';
-import { supplierPriceKey, supplierPurchaseInsights } from '@/lib/stock-supplier-insights';
+import { productPurchaseComparison, supplierPriceKey, supplierPurchaseInsights } from '@/lib/stock-supplier-insights';
 import { stockProductValue } from '@/lib/stock';
 import { formatStockQuantity, parseStockQuantityInput } from '@/lib/stock-quantity';
 import { formatCommercialPlan, isDiscretePurchaseUnit, normalizeTypedPurchaseQuantity } from '@/lib/stock-commercial';
@@ -1328,6 +1328,32 @@ function AccountStockSupplyForm({
                     return impact ? <p role="status" className="w-full text-[11px] font-bold text-amber-300">Acima do último preço: +{brl(currentPrice-suggestion.price)}/un · {brl(impact.absolute)} nesta compra ({qty}). Referência histórica, não cotação garantida. Disponibilidade e frete precisam ser considerados.</p> : null;
                   })()}
                   {!samePrice && <button type="button" aria-label={`Usar último preço de ${item.name}`} onClick={() => update(item.id, { purchasePrice: numberToBRLInput(suggestion.price) })} className="min-h-10 shrink-0 rounded-lg border border-emerald-500/30 px-3 py-2 text-[10px] font-black text-emerald-300">Usar preço</button>}
+                  {(() => {
+                    // DS05: comparação por fornecedor para o mesmo produto e apresentação. Economia é potencial.
+                    const cmp = currentPrice > 0 ? productPurchaseComparison({
+                      supplies: historicalSupplies,
+                      key: supplierPriceKey({ ...item, conversion_quantity: number(item.conversion) }),
+                      excludeSupplyId: initial?.id,
+                      currentUnit: currentPrice,
+                      quantity: number(item.purchaseQty) || 1,
+                      currentSupplierName: supplierText.trim() || 'Compra atual',
+                    }) : null;
+                    if (!cmp || cmp.rows.length < 2) return null;
+                    const top = Math.max(...cmp.rows.map((row) => row.unit));
+                    return <div className="w-full rounded-xl border border-emerald-500/20 bg-zinc-950/60 p-3">
+                      <p className="text-[10px] font-black uppercase tracking-[0.14em] text-zinc-500">Economia potencial nesta compra</p>
+                      <p className="font-heading text-xl font-black tabular-nums text-emerald-300">{cmp.potential > 0 ? brl(cmp.potential) : 'Sem economia pelo histórico'}</p>
+                      <p className="mt-0.5 text-[11px] text-zinc-500">Baseado no último preço recebido de cada fornecedor.</p>
+                      <p className="mt-2 text-[10px] font-black uppercase tracking-[0.14em] text-zinc-500">Comparação por fornecedor</p>
+                      <ul className="mt-1 space-y-1.5">
+                        {cmp.rows.map((row, index) => <li key={`${row.name}-${index}`} className="text-[11px]">
+                          <div className="flex items-center justify-between gap-2"><span className={`min-w-0 truncate ${row.current ? 'font-black text-zinc-100' : 'text-zinc-300'}`}>{row.current ? 'Compra atual' : row.name}{index === 0 && !row.current ? ' · menor' : ''}</span><span className="shrink-0 tabular-nums text-zinc-300">{brl(row.unit)}/un · {brl(row.total)}</span></div>
+                          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-zinc-800"><div className={`h-full rounded-full ${row.current ? 'bg-amber-400' : 'bg-emerald-500'}`} style={{ width: `${top > 0 ? Math.round((row.unit / top) * 100) : 0}%` }} /></div>
+                        </li>)}
+                      </ul>
+                      <p className="mt-2 text-[10px] text-zinc-500">Preços históricos. Disponibilidade e frete precisam ser considerados.</p>
+                    </div>;
+                  })()}
                 </div>;
               })()}
 

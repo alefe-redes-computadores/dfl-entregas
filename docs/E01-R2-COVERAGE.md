@@ -280,9 +280,20 @@ Limite desta análise: as imagens dos mockups aprovados não estão no repositó
 | Item | Situação | Evidência |
 |---|---|---|
 | DS08 — resumo compacto da compra | PASS-VISUAL (390px) | Captura `ds08_resumo_preenchido.png`: título "Resumo da compra", total, produtos e "Custo efetivo: R$ 1,50 por un" (150 / 100 un). Ressalva de disponibilidade e frete presente. Rótulo do CTA mantido como "Registrar compra" (a especificação pede CTA de registro; o print diz "Salvar compra", só ilustrativo). |
-| DS05 — cartão "Economia potencial nesta compra" e ressalva de disponibilidade/frete | PARCIAL | Ressalva incorporada à linha EI03. O cartão-resumo com economia total do print (R$ 70,00 frente ao histórico de 100 pães) NÃO foi implementado nesta rodada. |
+| DS05 — cartão "Economia potencial nesta compra" e ressalva de disponibilidade/frete | PASS-VISUAL + contrato (rodada DS05 de lote, ver abaixo) | Ressalva na linha EI03 e cartão por item com comparação entre fornecedores (ver seção abaixo). |
 | DS06 — seletor de frete, valor e ausência de vínculo | PASS-VISUAL (existente) | Segmentado "Outro / sem vínculo · Motoboy · Uber", campo de valor e aviso "Frete sem vínculo externo permanece no custo da compra". Rótulo "Valor da coleta" do print não aplicado quando o modo é motoboy. |
 | DS01, DS02, DS03 (atalhos 1/2/6/12/24), DS04 (Em coleta, histórico), DS07 | PENDENTE | Não tratados nesta rodada; listados no bloco de gaps anterior. |
+
+## Rodada DS05 em lote (compra por fornecedor, emulador, 390px)
+
+Lote único com a comparação por fornecedor. Helper puro `productPurchaseComparison` em `lib/stock-supplier-insights.ts` (mesma chave de produto/apresentação de `supplierPriceKey`, mesma regra de preço unitário, apenas recebido/conferido, último preço por fornecedor, compra em edição excluída). Potencial = max(0, preço atual − menor preço histórico) × quantidade; nunca negativo.
+
+| Item | Estado | Evidência |
+|---|---|---|
+| DS05 — cartão "Economia potencial nesta compra" por item, com lista por fornecedor, barras, "Compra atual" e ressalva "Disponibilidade e frete precisam ser considerados." | PASS-VISUAL + unitário + contrato | Captura `ds05_economia.png` com Pão francês R$ 1,50 (100 un): economia potencial R$ 70,00; São Jorge R$ 0,80/un · R$ 80,00 "· menor"; Fornecedor B R$ 1,05/un · R$ 105,00; Compra atual R$ 1,50/un · R$ 150,00. Unitário `scripts/tests/supplier-comparison.test.ts` (caso do print, potencial sem negativo, sem histórico → null). Contrato DS05 em `test-pr33-audit-contract.cjs`. |
+| Cartão aparece só com preço unitário informado e ao menos um fornecedor histórico | DECLARADO | Sem preço digitado o cartão fica oculto: não há base para comparação. |
+
+Divergência mantida: DS01 "Total previsto" continua no rodapé (não movido para o topo) porque `verify-v108` pina o rodapé "Lista completa · estimativa"; mover exigiria enfraquecer o verificador, o que não foi feito.
 
 ## Rodada DS04 + DS07 (coletas e relação bidirecional)
 
