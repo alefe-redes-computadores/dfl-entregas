@@ -283,3 +283,12 @@ Limite desta análise: as imagens dos mockups aprovados não estão no repositó
 | DS05 — cartão "Economia potencial nesta compra" e ressalva de disponibilidade/frete | PARCIAL | Ressalva incorporada à linha EI03. O cartão-resumo com economia total do print (R$ 70,00 frente ao histórico de 100 pães) NÃO foi implementado nesta rodada. |
 | DS06 — seletor de frete, valor e ausência de vínculo | PASS-VISUAL (existente) | Segmentado "Outro / sem vínculo · Motoboy · Uber", campo de valor e aviso "Frete sem vínculo externo permanece no custo da compra". Rótulo "Valor da coleta" do print não aplicado quando o modo é motoboy. |
 | DS01, DS02, DS03 (atalhos 1/2/6/12/24), DS04 (Em coleta, histórico), DS07 | PENDENTE | Não tratados nesta rodada; listados no bloco de gaps anterior. |
+
+## Rodada DS04 + DS07 (coletas e relação bidirecional)
+
+| Item | Situação | Evidência |
+|---|---|---|
+| DS04 — estado da coleta | PASS-VISUAL (parcial) | Card mostra "Aguardando" (compra em `em_compra`) e "Recebida". Captura `ds04_coletas.png` (390px). O estado "Em andamento" (`solicitado`) vem do mesmo mapeamento, verificado por código e contrato, mas NÃO apareceu na captura porque a semente não tem coleta nesse status. |
+| DS04 — seção de histórico | DIVERGÊNCIA | Título continua "Coletas recebidas" (região usada pelo teste de laboratório `test-r85-browser-lab`). Print diz "Histórico de coletas"; não renomeado para não quebrar o contrato. |
+| DS04 — ações Contato / Destino / Enviar do print | PARCIAL | Card tem "Ações da coleta" (compartilhar/editar) e "Ver detalhes". Ícones de contato e destino do print não replicados. |
+| DS07 — relação bidirecional | PASS-CÓDIGO (rodadas anteriores) | Compra→coleta e coleta→compra por registro único (detalhe mostra "Editar compra / itens" e "Histórico da coleta"). Não reverificado visualmente nesta rodada. |

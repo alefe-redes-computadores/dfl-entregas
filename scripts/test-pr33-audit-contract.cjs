@@ -88,4 +88,5 @@ assert.match(r('components/routes/CashChangeCalculator.tsx'),/setInitial|onChang
 assert.match(r('components/routes/RouteDepartureChecklist.tsx'),/<CashChangeCalculator initialCash=\{routeCash\} \/>/,'O4: calculadora montada no caixa da rota');
 assert.match(r('components/stock-supplies/StockSupplyForm.tsx'),/Resumo da compra[\s\S]*Custo efetivo:/,'DS08: resumo com título e custo efetivo por unidade');
 assert.match(r('components/stock-supplies/StockSupplyForm.tsx'),/Disponibilidade e frete precisam ser considerados/,'DS05/DS08: ressalva de disponibilidade e frete');
+assert.match(r('components/stock-supplies/StockPickupRoutes.tsx'),/supply\?\.status==='solicitado'\?'Em andamento':'Aguardando'/,'DS04: estado da coleta vem do status real (solicitado/em compra/recebida)');
 console.log('PR33 audit contract OK');
