@@ -1,0 +1,26 @@
+name: ONE isolated stock gate
+on:
+  push:
+    branches:
+      - engineering/one-absolute-intelligence-gold
+    paths:
+      - 'lib/stock-effective-cost.ts'
+      - 'scripts/one-stock-effective-cost.test.mjs'
+      - '.github/workflows/one-isolated-stock.yml'
+permissions:
+  contents: read
+jobs:
+  stock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Directed cost scenarios
+        run: node --experimental-strip-types --test scripts/one-stock-effective-cost.test.mjs
+      - name: Install locked dev dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Strict targeted typecheck
+        run: node ./node_modules/typescript/bin/tsc --noEmit --strict --target es2017 --module esnext --moduleResolution bundler --skipLibCheck lib/stock-effective-cost.ts
