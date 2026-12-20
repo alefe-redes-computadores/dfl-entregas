@@ -360,3 +360,16 @@ Este fechamento reúne o que foi verificado e o que depende de algo que não est
 | Matriz A01–A45/EN/BM/V/T e certificação | PENDENTE | Depende de comparação tela a tela (Bloco C) e de certificação independente do Guardian MASTER. Nenhum PASS novo declarado. |
 | EN06, BM09, V09 | DEPENDÊNCIA EXTERNA | Contratos e dependências ficam com a engenharia ONE DFL (Site, worker, recibos). Sem PASS artificial. |
 | Candidata APK | NÃO GERADA | Sequência correta: certificação favorável → assinatura controlada → candidata → homologação física. Merge e publicação dependem do proprietário. |
+
+### Bloco C — comparação com os mockups do pacote E01-GOLD-R2 (rodada atual)
+
+Os 20 prints do pacote foram lidos. Quase todos são especificações em texto (mandato, inventário, reconciliação, tabelas de estados de comunicação, auditoria por tempo de vídeo). Os únicos mockups de tela são: patrimônio aprovado (lista de cards, sem tela), card "Pix aguardando conferência" (102838), prévia de estados de comunicação (102750), diagrama de rota EN16 (102807). Sem mockup de tela completo para V01–V07, a comparação de V01–V07 é por especificação, não por captura pixel a pixel.
+
+| Item | Situação | Evidência |
+|---|---|---|
+| EN12/EN13 — identidade exclusiva do Pix aguardando conferência, ação "Conferir pagamento" | CORRIGIDO (código + contrato); visual não capturado nesta rodada | Mockup 102838: dourado `#BE9C52` (borda, CTA) e texto `#D9BE84`; app usava âmbar, que é a cor de avisos. Ajustado apenas o estado pendente; estado confirmado mantém verde. |
+| O1 — Avisos × Atividade, semântica | PASS-CÓDIGO + contrato | Ver seção de determinação acima |
+| V01–V07 | NÃO CLASSIFICADO | Especificação sem tela completa; exige captura de cada superfície. Não declarado PASS. |
+| V08 — identidade e acabamento | NÃO CLASSIFICADO | Mesmo motivo; o acabamento global depende de auditoria de superfícies. |
+| V09 — mensagens reais | DEPENDÊNCIA EXTERNA | Ver EN06/BM09/V09 |
+| V10 — alteração de pagamento | VERIFICADO EM RODADA ANTERIOR | Ver seção V10 existente |

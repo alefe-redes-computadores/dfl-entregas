@@ -94,5 +94,6 @@ assert.match(r('app/estoque/page.tsx'),/Reposição prioritária<\/h2><button[\s
 assert.match(r('components/stock-supplies/StockSupplyForm.tsx'),/productPurchaseComparison\(\{[\s\S]*Economia potencial nesta compra[\s\S]*Comparação por fornecedor[\s\S]*Disponibilidade e frete precisam ser considerados\./,'DS05: card de economia potencial por fornecedor com aviso de disponibilidade e frete');
 assert.match(r('components/stock-supplies/ShoppingSession.tsx'),/Total previsto<\/p><p[^>]*>\{currency\(total\)\}/,'DS01: Total previsto ao lado de Conferido no topo da sessão');
 assert.match(r('app/mais/notificacoes/page.tsx'),/\['actions','Avisos',actionCount\][\s\S]*\['inbox','Atividade',inbox\.unread\]/,'O1: Avisos para ações pendentes e Atividade para o histórico cronológico');
+assert.match(r('app/entregas/details/page.tsx'),/border-\[#BE9C52\]\/60[\s\S]*bg-\[#BE9C52\] px-3 text-xs font-black text-zinc-950[\s\S]*Conferir pagamento/,'EN12/EN13: Pix aguardando conferência com identidade dourada exclusiva e CTA "Conferir pagamento" (mockup 102838)');
 assert.match(r('lib/stock-supplier-insights.ts'),/export function productPurchaseComparison[\s\S]*potential: Math\.max\(0, currentUnit - bestUnit\) \* quantity/,'DS05: economia potencial nunca negativa e calculada pelo menor preço unitário');
 console.log('PR33 audit contract OK');
