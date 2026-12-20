@@ -205,3 +205,14 @@ Escopo MASTER-R02 confrontado com os critérios de aceitação do inventário R2
 3. Reprodução da primeira tentativa do Site (EN06) — dependência externa.
 4. Mensagens reais (BM/V09) — somente em ambiente autorizado.
 5. Homologação física do proprietário e pedido de opinião independente do Guardian MASTER sobre o SHA final.
+
+### Validação visual DS01–DS08 (rodada 1, emulador, 390px)
+| Conceito | Tela real | Resultado | Ação |
+|---|---|---|---|
+| DS02 estoque operacional | /estoque | Atalho Movimentar estava dentro de "Mais" | CORRIGIDO: Movimentar é atalho direto (grid de 4) |
+| DS05 inteligência de compras | /estoque/compras | Painel presente, sem histórico na base de teste; comparação de exemplo não exibida | PARCIAL: precisa de compras com histórico para comparar |
+| DS08 resumo compacto | /estoque/compras | CTA fixo desabilitado deixava texto aparecer por trás | CORRIGIDO: faixa sólida com safe-area |
+| DS03 movimentação | /estoque/movimentar?id=sp1 | Carrega com saldo real (23 un); prévia antes/depois e atalhos de quantidade conferidos só por texto | ABERTO: conferir prévia antes/depois em captura |
+| DS04 coletas | /abastecimentos/coletas | Base sem coletas: estado vazio correto | ABERTO: precisa de coleta semeada (aguardando/em coleta/recebida) |
+| DS01 modo supermercado, DS06 frete e coleta, DS07 relação bidirecional | — | Não capturadas | ABERTO |
+| EI01–EI05 | — | Nenhuma validação de baixa automática com saldo 24→23 nesta rodada | ABERTO: roteiro físico |

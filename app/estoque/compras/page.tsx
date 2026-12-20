@@ -1036,11 +1036,12 @@ function AccountShoppingList({uid}:{uid:string}) {
 
       <section id="dfl-purchase-final" aria-label="Conferência final da compra" className="mt-4 rounded-2xl border border-amber-500/20 bg-amber-500/[.04] p-3"><h2 className="text-sm font-black text-zinc-100">Conferência final</h2><p className="mt-1 text-xs text-zinc-300">{selectedProducts.length} item(ns) escolhido(s) · {invalidSelected.length ? `${invalidSelected.length} quantidade(s) a revisar` : 'quantidades prontas para conferência'}</p><p className="mt-1 text-xs text-zinc-400">Montar compra registra uma solicitação. A entrada no estoque depende da confirmação de recebimento; o checklist não movimenta o saldo.</p></section>
       <a href="#dfl-purchase-review" className="mb-2 mt-5 flex min-h-10 items-center justify-center rounded-xl border border-zinc-800 text-[11px] font-bold text-zinc-400">Voltar à busca e revisão</a>
+      <div className="sticky bottom-0 z-20 -mx-1 mt-5 bg-zinc-950/95 px-1 pb-[calc(var(--dfl-safe-bottom)+12px)] pt-3 backdrop-blur-sm">
       <button
         type="button"
         onClick={()=>void create()}
         disabled={busy || !selectedProducts.length}
-        className="sticky bottom-[calc(var(--dfl-safe-bottom)+12px)] z-20 mt-5 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl border border-amber-300/40 bg-amber-500 font-black text-zinc-950 shadow-[0_8px_35px_rgba(0,0,0,.45)] disabled:opacity-40"
+        className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl border border-amber-300/40 bg-amber-500 font-black text-zinc-950 shadow-[0_8px_35px_rgba(0,0,0,.45)] disabled:opacity-40 disabled:bg-zinc-800 disabled:text-zinc-400 disabled:border-zinc-700 disabled:shadow-none"
       >
         <Save size={18} />
         {busy
@@ -1051,6 +1052,7 @@ function AccountShoppingList({uid}:{uid:string}) {
                 chosen.length === 1 ? '' : 's'
               }`}
       </button>
+      </div>
     </div>
   );
 }
