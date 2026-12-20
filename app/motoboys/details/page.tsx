@@ -175,6 +175,7 @@ function Content() {
               <p className="mt-0.5 text-[9px] text-zinc-600">
                 {new Date(ledger.lastSettlement.occurred_at).toLocaleDateString(
                   'pt-BR',
+                  { timeZone: 'America/Sao_Paulo' },
                 )}
               </p>
             </div>
@@ -203,7 +204,7 @@ function Content() {
             <ChevronDown size={17} className={`text-zinc-500 transition ${balanceOpen ? 'rotate-180' : ''}`} />
           </div>
           <p className="mt-2 text-xs text-zinc-400">{ledger.carriedBalance.direction === 'store_credit' ? `${motoboy.name} está com crédito da loja.` : `A loja deve este valor a ${motoboy.name}.`}</p>
-          {balanceOpen && <div className="mt-3 border-t border-white/10 pt-3 text-[11px] leading-relaxed text-zinc-500">Origem: acerto de {new Date(ledger.carriedBalance.source.occurred_at).toLocaleDateString('pt-BR')}. Só o saldo marcado para transporte entra no próximo acerto; valores quitados não acumulam.</div>}
+          {balanceOpen && <div className="mt-3 border-t border-white/10 pt-3 text-[11px] leading-relaxed text-zinc-500">Origem: acerto de {new Date(ledger.carriedBalance.source.occurred_at).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}. Só o saldo marcado para transporte entra no próximo acerto; valores quitados não acumulam.</div>}
         </button>
       )}
 

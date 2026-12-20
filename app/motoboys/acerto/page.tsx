@@ -278,7 +278,7 @@ function Content(){
       `Diária bruta: *R$ ${money(data.fee.amount)}*`,
     ];
     if(data.priorStoreCredit>0||data.priorMotoboyCredit>0){
-      const priorDate=priorSettlement?.occurred_at?new Date(priorSettlement.occurred_at).toLocaleDateString('pt-BR'):'acerto anterior';
+      const priorDate=priorSettlement?.occurred_at?new Date(priorSettlement.occurred_at).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'}):'acerto anterior';
       lines.push(
         '',
         `🔄 *SALDO ANTERIOR · ${priorDate}*`,

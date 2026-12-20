@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { operationalBackTarget, withOperationalReturnTo, withCurrentOperationalReturnTo } from '@/lib/native/navigation';
@@ -86,7 +86,7 @@ export default function RouteDetailsPage() {
   const [departureChecklistOpen, setDepartureChecklistOpen] = useState(false);
   const [visibleStops, setVisibleStops] = useState(8);
 
-  useEffect(() => setVisibleStops(route?.status === 'fechada' ? 0 : 8), [id, route?.status]);
+  useLayoutEffect(() => setVisibleStops(route?.status === 'fechada' ? 0 : 8), [id, route?.status]);
 
   if (!route) {
     return (

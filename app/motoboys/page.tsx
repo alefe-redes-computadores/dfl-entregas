@@ -8,8 +8,8 @@ import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 
 import { ProfileAvatar } from '@/components/customers/ProfileAvatar';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Bike, ChevronRight, Search, UserCheck, UsersRound, Wallet, UserRound } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useAppStore } from '@/store/useAppStore';
@@ -28,6 +28,10 @@ import { selectedShiftContext } from '@/lib/operation/shift-context';
 type Filter = 'ativos' | 'inativos' | 'todos';
 
 export default function MotoboysPage() {
+  return <Suspense fallback={null}><MotoboysPageView /></Suspense>;
+}
+
+function MotoboysPageView() {
   const router = useRouter();
   const motoboys = useAppStore((state) => state.motoboys);
   const routes = useAppStore((state) => state.routes);
@@ -36,8 +40,8 @@ export default function MotoboysPage() {
   const dateKey = useAppStore((state) => saoPauloDateKey(state.selectedDate));
   const expenses=useAppStore(s=>s.operationalExpenses),adjustments=useAppStore(s=>s.motoboyAdjustments),stockSupplies=useAppStore(s=>s.stockSupplies);
   const pendingIds=useMemo(()=>new Set(buildPendingMotoboySettlements({motoboys,routes,deliveries,expenses,adjustments,stockSupplies,dateKey}).map(t=>t.motoboy.id)),[motoboys,routes,deliveries,expenses,adjustments,stockSupplies,dateKey]);
-  const [settlementsOnly,setSettlementsOnly]=useState(false);
-  useEffect(()=>{setSettlementsOnly(new URLSearchParams(window.location.search).get('filter')==='acertos');},[]);
+  const searchParams=useSearchParams();
+  const settlementsOnly=searchParams.get('filter')==='acertos';
   const [filter, setFilter] = useState<Filter>('ativos');
   const filterDraft=useFilterDraft({filter});
   const filterOpen=filterDraft.open;
@@ -67,7 +71,7 @@ export default function MotoboysPage() {
 
   return <div className="dfl-page">
     <PageHeader title={settlementsOnly?"Acertos pendentes":"Equipe de motoboys"} action={isOwner&&!settlementsOnly?<CreateAction label="Novo motoboy" href="/motoboys/novo" kind="bike"/>:undefined} subtitle="Histórico, regras e acertos" to="/loja" />
-    {settlementsOnly&&<button type="button" onClick={()=>{setSettlementsOnly(false);const url=new URL(window.location.href);url.searchParams.delete("filter");router.replace(url.pathname+url.search,{scroll:false});}} className="min-h-11 rounded-xl border border-zinc-800 text-xs font-bold text-sky-300">Ver todos os motoboys</button>}
+    {settlementsOnly&&<button type="button" onClick={()=>{const url=new URL(window.location.href);url.searchParams.delete("filter");router.replace(url.pathname+url.search,{scroll:false});}} className="min-h-11 rounded-xl border border-zinc-800 text-xs font-bold text-sky-300">Ver todos os motoboys</button>}
     <div className="grid grid-cols-3 gap-2">
       <Metric icon={UsersRound} value={motoboys.length} label="Equipe" />
       <Metric icon={UserCheck} value={activeCount} label="Ativos" />

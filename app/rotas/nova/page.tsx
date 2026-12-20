@@ -14,6 +14,7 @@ import { parseMoneyDraft } from '@/lib/route-cash-flow';
 import { MoneyDraftInput } from '@/components/routes/MoneyDraftInput';
 import { useOwnerProfile } from '@/store/useOwnerProfile';
 import { TeamMemberPicker } from '@/components/team/TeamMemberPicker';
+import { useOperationalDialog } from '@/hooks/useOperationalDialog';
 import type { Route, Motoboy, TeamMember } from '@/types';
 
 export default function NovaRotaPage() {
@@ -84,6 +85,8 @@ export default function NovaRotaPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [newMotoboyName, setNewMotoboyName] = useState('');
   const [isSavingMotoboy, setIsSavingMotoboy] = useState(false);
+  const motoboyPanel = useRef<HTMLDivElement>(null);
+  useOperationalDialog(motoboyPanel, () => { if (!isSavingMotoboy) setIsModalOpen(false); }, { enabled: isModalOpen, priority: 400 });
 
   // Filtra apenas motoboys ativos para exibir na lista
   const activeMotoboys = motoboys.filter(m => m.active);
@@ -124,6 +127,7 @@ export default function NovaRotaPage() {
       setMotoboySelection(novoMotoboy.id);
       if(!manualName.current){const suggestion=suggestNextRouteName(routeNames(novoMotoboy.id));setName(suggestion);setSuggestedName(suggestion);}
       toast.success(`${trimmed} cadastrado com sucesso!`);
+      toast.warning(`${trimmed} não tem regra de pagamento. Configure em Motoboys antes do primeiro acerto.`);
       setIsModalOpen(false);
       setNewMotoboyName('');
     } catch (error) {
@@ -334,7 +338,7 @@ export default function NovaRotaPage() {
 
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-end bg-black/80 p-3 backdrop-blur-sm sm:items-center sm:justify-center">
-          <div className="w-full max-w-sm rounded-[28px] border border-zinc-800 bg-zinc-950 p-5 shadow-2xl">
+          <div ref={motoboyPanel} role="dialog" aria-modal="true" aria-label="Cadastrar motoboy" className="w-full max-w-sm rounded-[28px] border border-zinc-800 bg-zinc-950 p-5 shadow-2xl">
             <div className="mb-5 flex items-center justify-between">
               <div>
                 <p className="text-[10px] font-black uppercase tracking-[0.16em] text-violet-400">

@@ -154,5 +154,10 @@ Revisão de correção em todo o diff. 7 defeitos reais encontrados e corrigidos
 | A38 | Editar rota de motoboy desativado falhava ("Informe o nome e o motoboy") | motoboy atual continua selecionável e válido na edição |
 | A39 | Rota aberta pela ficha do motoboy ou pela lista perdia o retorno (filtros, motoboy, busca) | retorno contextual e ids codificados |
 | A40 | Ordenação de rotas do dia mutava o array memoizado | ordenação sobre cópia |
+| A41 | Diálogos de calendário e cadastro rápido sem Escape/voltar/foco | useOperationalDialog nos dois modais |
+| A42 | Datas de acerto sem fuso fixo | timeZone America/Sao_Paulo em ficha e texto de acerto |
+| A43 | Cadastro rápido de motoboy sem regra de pagamento silencioso | aviso explícito após salvar (rotas/nova e rotas/editar) |
+| A44 | Paradas de rota finalizada piscavam antes de recolher | estado inicial derivado da situação da rota |
+| A45 | Filtro de acertos lido de window.location em efeito | useSearchParams dentro de Suspense |
 
 Residual documentado (não corrigido, exige mudança de autoridade): registrar nota avança `updated_at` do cliente e pode fazer um formulário de edição aberto em outro aparelho pedir revisão ("alterado em outro aparelho") — comportamento conservador, sem perda de dados. O mesmo vale para marcações do checklist de preparo durante uma edição aberta em outro aparelho.

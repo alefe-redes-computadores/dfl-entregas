@@ -56,4 +56,14 @@ assert.match(acerto,/if\(!linkedReturn&&!ambiguous&&adjustmentAttempt\.current\?
 assert.match(r('app/rotas/editar/page.tsx'),/const motoboy = allMotoboys\.find\(\(item\) => item\.id === motoboyId\);/,'rota de motoboy desativado continua salvável');
 assert.match(r('app/motoboys/details/page.tsx'),/withCurrentOperationalReturnTo\(`\/rotas\/details\?id=\$\{encodeURIComponent\(route\.id\)\}/,'rota aberta pela ficha do motoboy volta à ficha');
 assert.match(r('app/rotas/page.tsx'),/withCurrentOperationalReturnTo\(`\/rotas\/details\?id=/,'rota aberta pela lista volta com filtros');
+const resid=(f)=>r(f);
+assert.match(resid('app/motoboys/details/page.tsx'),/toLocaleDateString\(\s*'pt-BR',\s*\{ timeZone: 'America\/Sao_Paulo' \}\s*\)/,'data do último acerto na ficha fixa no fuso de São Paulo');
+assert.match(resid('app/motoboys/acerto/page.tsx'),/toLocaleDateString\('pt-BR',\{timeZone:'America\/Sao_Paulo'\}\):'acerto anterior'/,'data do acerto anterior no texto fixa no fuso de São Paulo');
+assert.match(resid('app/rotas/nova/page.tsx'),/toast\.warning\(`\$\{trimmed\} não tem regra de pagamento/,'cadastro rápido de motoboy avisa que falta regra de pagamento');
+assert.match(resid('app/rotas/editar/page.tsx'),/toast\.warning\(`\$\{name\} não tem regra de pagamento/,'cadastro rápido em rotas/editar avisa que falta regra de pagamento');
+assert.match(resid('app/rotas/details/page.tsx'),/useLayoutEffect\(\(\) => setVisibleStops\(route\?\.status === 'fechada' \? 0 : 8\)/,'rota finalizada abre recolhida antes da pintura, sem piscar as paradas');
+assert.match(resid('app/motoboys/page.tsx'),/const settlementsOnly=searchParams\.get\('filter'\)==='acertos';/,'filtro de acertos deriva da URL sem flash inicial');
+assert.match(resid('app/motoboys/page.tsx'),/<Suspense fallback=\{null\}><MotoboysPageView \/><\/Suspense>/,'useSearchParams protegido por Suspense');
+assert.match(resid('app/rotas/page.tsx'),/useOperationalDialog\(calendarPanel/,'calendário de rotas fecha por Escape/voltar e prende o foco');
+assert.match(resid('app/rotas/nova/page.tsx'),/useOperationalDialog\(motoboyPanel/,'cadastro de motoboy em rotas/nova fecha por Escape/voltar e prende o foco');
 console.log('PR33 audit contract OK');

@@ -8,12 +8,13 @@ import {GlobalSearchTrigger} from '@/components/layout/GlobalSearchTrigger';
 
 import { StockPickupRoutes } from '@/components/stock-supplies/StockPickupRoutes';
 import { pickupRouteProjection } from '@/lib/operation/stock-freight';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { datedOperationKey, datedOperationHref } from '@/lib/operation/dated-operation-navigation';
 import { Bike, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Clock3, MapPin, Search, User, X } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { operationalBackTarget, withCurrentOperationalReturnTo } from '@/lib/native/navigation';
+import { useOperationalDialog } from '@/hooks/useOperationalDialog';
 import { matchesOperationSearch } from '@/lib/operation/searchR99';
 import { ContextualAssistantCard } from '@/components/assistant/ContextualAssistantCard';
 import { routeContextSignals } from '@/lib/operation/contextual-signals';
@@ -72,6 +73,9 @@ export default function RoutesPage() {
   };
   const [calendarMonth, setCalendarMonth] = useState(() => operationalDateFromKey(initialDateKey));
   const [calendarOpen, setCalendarOpen] = useState(false);
+  // Calendário é diálogo modal: Escape fecha, o foco fica dentro e volta ao botão de origem.
+  const calendarPanel = useRef<HTMLDivElement>(null);
+  useOperationalDialog(calendarPanel, () => setCalendarOpen(false), { enabled: calendarOpen, priority: 400 });
   const initialFilter=searchParams.get('filter');
   const filter:Filter=initialFilter==='abertas'||initialFilter==='montando'||initialFilter==='pronta-saida'||initialFilter==='na-rua'||initialFilter==='prontas'||initialFilter==='finalizadas'?initialFilter:'todas';
   const setFilter=(next:Filter)=>{const params=new URLSearchParams(searchParams.toString());if(next==='todas')params.delete('filter');else params.set('filter',next);router.replace('/rotas?'+params.toString(),{scroll:false});};
@@ -382,7 +386,7 @@ export default function RoutesPage() {
       )}
     </div>
 
-    {calendarOpen && <div className="fixed inset-0 z-50 flex items-end bg-black/75 p-3 backdrop-blur-sm sm:items-center sm:justify-center" onClick={() => setCalendarOpen(false)}><div className="w-full max-w-sm rounded-[30px] border border-zinc-800 bg-zinc-950 p-5 shadow-2xl" onClick={event => event.stopPropagation()}>
+    {calendarOpen && <div className="fixed inset-0 z-50 flex items-end bg-black/75 p-3 backdrop-blur-sm sm:items-center sm:justify-center" onClick={() => setCalendarOpen(false)}><div ref={calendarPanel} role="dialog" aria-modal="true" aria-label="Escolher data das rotas" className="w-full max-w-sm rounded-[30px] border border-zinc-800 bg-zinc-950 p-5 shadow-2xl" onClick={event => event.stopPropagation()}>
       <div className="mb-5 flex items-center justify-between"><CalendarButton onClick={() => setCalendarMonth(value => new Date(value.getFullYear(), value.getMonth() - 1, 1))} icon={ChevronLeft}/><div className="text-center"><p className="font-heading text-base font-black capitalize text-zinc-100">{calendarMonth.toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</p><button onClick={() => selectDate(today)} className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">Ir para hoje</button></div><CalendarButton onClick={() => setCalendarMonth(value => new Date(value.getFullYear(), value.getMonth() + 1, 1))} icon={ChevronRight}/></div>
       <div className="grid grid-cols-7 text-center text-[10px] font-bold text-zinc-600">{['D','S','T','Q','Q','S','S'].map((label,index) => <span key={`${label}-${index}`} className="pb-2">{label}</span>)}</div>
       <div className="grid grid-cols-7 gap-1">{calendarDays.map(day => { const key=dateKey(day); const active=key===selectedDate; const current=day.getMonth()===calendarMonth.getMonth(); return <button key={key} onClick={() => selectDate(key)} className={`relative flex aspect-square items-center justify-center rounded-xl text-xs font-bold ${active?'bg-emerald-500 text-zinc-950':key===today?'bg-emerald-500/10 text-emerald-400':current?'text-zinc-300':'text-zinc-700'}`}>{day.getDate()}{datesWithRoutes.has(key)&&<span className={`absolute bottom-1 h-1 w-1 rounded-full ${active?'bg-zinc-950':'bg-emerald-400'}`}/>}</button>})}</div>
