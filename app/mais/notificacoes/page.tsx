@@ -152,7 +152,7 @@ export default function NotificationSettingsPage() {
   const uid=useAppStore(s=>s.user?.uid);
   const inbox=useNotificationInbox(uid);
   const {scope,projection,reminders,actionCount}=useOperationalAlerts();
-  const [tab,setTab]=useState<'actions'|'inbox'|'settings'>('inbox');
+  const [tab,setTab]=useState<'actions'|'inbox'|'settings'>('actions');
   useEffect(()=>{const requested=new URLSearchParams(window.location.search).get('tab');if(requested==='actions'||requested==='inbox'||requested==='settings')setTab(requested);},[]);
   const storeSettings = useAppStore((state) => state.storeSettings);
   const updateStoreSettings = useAppStore((state) => state.updateStoreSettings);

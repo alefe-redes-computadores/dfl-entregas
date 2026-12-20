@@ -373,3 +373,18 @@ Os 20 prints do pacote foram lidos. Quase todos são especificações em texto (
 | V08 — identidade e acabamento | NÃO CLASSIFICADO | Mesmo motivo; o acabamento global depende de auditoria de superfícies. |
 | V09 — mensagens reais | DEPENDÊNCIA EXTERNA | Ver EN06/BM09/V09 |
 | V10 — alteração de pagamento | VERIFICADO EM RODADA ANTERIOR | Ver seção V10 existente |
+
+### Rodada de captura real (V01–V08, EN12/EN13, O1) — HEAD desta rodada
+
+Capturas autônomas em Chromium 390px com dados representativos do emulador (não produção):
+
+| Item | Referência (pacote E01-GOLD-R2) | Tela real | Situação |
+|---|---|---|---|
+| EN12/EN13 — card Pix aguardando conferência | fontes `Screenshot_20261219_102838` (dourado `#BE9C52`, CTA "Conferir pagamento") | `v_pix_real2.png`: card dourado, valor, CTA "Conferir pagamento" e link "Histórico de mensagens" | CONFORME após este ajuste; mockup mostra valor em destaque e subtítulo "Pagamento antecipado", que não foram replicados porque o subtítulo depende de dado de origem não confirmado |
+| EN11 — central de mensageria integrada ao card | mesma referência (linha "Histórico de mensagens") | link adicionado no card Pix abrindo a aba Mensagens | CORRIGIDO |
+| O1 — Avisos × Atividade | especificação de 19/12 | `o1_avisos_default.png`: aba Avisos abre por padrão com a ação "produtos abaixo do mínimo"; `o1_atividade.png`: histórico com "Acontecimentos" | CONFORME (semântica e rótulos) |
+| V01–V07, V08 | especificações em texto e tabelas com referência de vídeo; sem tela de referência completa | não capturadas nesta rodada | NÃO CLASSIFICADO. Exige captura por superfície, ainda pendente. Não declarado PASS. |
+| V09, EN06, BM09 | dependência externa | — | DEPENDÊNCIA EXTERNA ONE DFL, sem PASS |
+| V10 | verificado em rodada anterior | — | ver seção própria |
+
+Ferramentas: o pacote tem 20 imagens em `fontes/`, todas inventariadas. Não há referência visual para V01–V07 além de texto; a comparação completa dessas superfícies continua pendente de captura.
