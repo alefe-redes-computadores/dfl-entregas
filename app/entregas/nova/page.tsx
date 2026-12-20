@@ -1582,7 +1582,9 @@ const [routeId, setRouteId] = useState(requestedRouteId);
             <input type="text" placeholder="Ex: Ap. 11B, Portão preto..." value={activeObservation} onChange={(e) => setActiveObservation(e.target.value)} className="h-12 rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none" />
           </div>
 
-          <div className={`flex items-center justify-between p-3.5 rounded-xl transition-all border ${isUrgent ? 'bg-red-500/10 border-red-500/30' : 'bg-zinc-900/50 border-zinc-800'}`}>
+          <details className="rounded-2xl border border-zinc-800 bg-zinc-950/35 p-3" open={isUrgent||undefined}>
+          <summary className="cursor-pointer py-1 text-xs font-bold text-zinc-300">Opções adicionais{isUrgent ? ' · urgente' : ''}</summary>
+          <div className={`mt-3 flex items-center justify-between p-3.5 rounded-xl transition-all border ${isUrgent ? 'bg-red-500/10 border-red-500/30' : 'bg-zinc-900/50 border-zinc-800'}`}>
             <div className="flex flex-col">
               <span className={`text-xs font-bold flex items-center gap-1.5 ${isUrgent ? 'text-red-400' : 'text-zinc-300'}`}>
                 <AlertTriangle size={15} className={isUrgent ? "text-red-500" : "text-zinc-500"} /> Entrega Urgente?
@@ -1593,6 +1595,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
               <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-md transition-transform duration-300 ${isUrgent ? 'translate-x-6' : 'translate-x-1'}`} />
             </button>
           </div>
+          </details>
         </section>
 
 
