@@ -10,6 +10,8 @@ export type StockPriceInsight = {
   bestSupplier?: string;
   savingPercent?: number;
   confidence: 'baixa' | 'média' | 'alta';
+  /** Mediana por fornecedor, do mais barato ao mais caro, calculada a partir das compras registradas. */
+  suppliers: { name: string; median: number; samples: number }[];
 };
 
 type PriceObservation = { price: number; supplier: string; date: number };
@@ -73,6 +75,9 @@ export function buildStockPriceInsights(
         ? Math.max(0, (typicalPrice - bestPrice) / typicalPrice * 100)
         : 0,
       confidence: observations.length >= 8 ? 'alta' : observations.length >= 3 ? 'média' : 'baixa',
+      suppliers: [...bySupplier]
+        .map(([name, values]) => ({ name, median: median(values), samples: values.length }))
+        .sort((a, b) => a.median - b.median),
     });
   }
   return insights.sort((a, b) => (b.savingPercent || 0) - (a.savingPercent || 0));

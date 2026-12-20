@@ -703,38 +703,42 @@ function Content() {
             )}
           </span>
 
-          <input
-            inputMode="decimal"
-            value={quantity}
-            onChange={(event) =>
-              setQuantity(
-                event.target.value.replace(
-                  /[^0-9.,]/g,
-                  '',
-                ),
-              )
-            }
-            onBlur={() =>
-              quantity.trim() &&
-              setQuantity(
-                canUseRemaining && mode === 'moved' && presentationId === 'base' &&
-                quantity === fullStockQuantityInput(product.current_quantity)
-                  ? quantity // R225-R2: manter todas as 4 casas do saldo integral.
-                  : normalizeStockQuantityInput(quantity),
-              )
-            }
-            aria-invalid={
-              attempted &&
-              quantityInvalid
-            }
-            className={`mt-2 h-12 w-full rounded-xl border bg-zinc-900 px-3 text-lg font-black text-zinc-100 outline-none ${
-              attempted &&
-              quantityInvalid
-                ? 'border-red-500/70 focus:border-red-500'
-                : 'border-zinc-800 focus:border-emerald-500'
-            }`}
-            placeholder="0"
-          />
+          <div className="mt-2 flex items-center gap-2">
+            <button type="button" aria-label="Diminuir quantidade" disabled={busy} onClick={()=>{const current=Number(quantity.replace(',','.'))||0;const next=Math.max(0,Math.round((current-1)*1000)/1000);setQuantity(String(next).replace('.',','));setAttempted(false);}} className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-zinc-700 bg-zinc-800/60 text-lg font-black text-zinc-200 active:scale-[.98] disabled:opacity-40">−</button>
+            <input
+              inputMode="decimal"
+              value={quantity}
+              onChange={(event) =>
+                setQuantity(
+                  event.target.value.replace(
+                    /[^0-9.,]/g,
+                    '',
+                  ),
+                )
+              }
+              onBlur={() =>
+                quantity.trim() &&
+                setQuantity(
+                  canUseRemaining && mode === 'moved' && presentationId === 'base' &&
+                  quantity === fullStockQuantityInput(product.current_quantity)
+                    ? quantity // R225-R2: manter todas as 4 casas do saldo integral.
+                    : normalizeStockQuantityInput(quantity),
+                )
+              }
+              aria-invalid={
+                attempted &&
+                quantityInvalid
+              }
+              className={`h-12 min-w-0 flex-1 rounded-xl border bg-zinc-900 px-3 text-lg font-black text-zinc-100 outline-none ${
+                attempted &&
+                quantityInvalid
+                  ? 'border-red-500/70 focus:border-red-500'
+                  : 'border-zinc-800 focus:border-emerald-500'
+              }`}
+              placeholder="0"
+            />
+            <button type="button" aria-label="Aumentar quantidade" disabled={busy} onClick={()=>{const current=Number(quantity.replace(',','.'))||0;const next=Math.max(0,Math.round((current+1)*1000)/1000);setQuantity(String(next).replace('.',','));setAttempted(false);}} className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-zinc-700 bg-zinc-800/60 text-lg font-black text-zinc-200 active:scale-[.98] disabled:opacity-40">+</button>
+          </div>
 
           {attempted &&
             quantityInvalid && (

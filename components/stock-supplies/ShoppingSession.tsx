@@ -202,7 +202,8 @@ function AccountShoppingSession({supply,onFinish,busy,uid}:ShoppingSessionProps&
         <div className="min-w-0 flex-1">
           <h2 className="font-heading font-black text-zinc-100">Compra em andamento</h2>
           <p className="mt-1 text-[11px] text-zinc-400">{count} de {items.length} itens conferidos · {pending} pendentes</p>
-          <p className="mt-1 text-[10px] text-zinc-500">{localDraftSaved===true?'Progresso salvo neste aparelho.':'Progresso local aguardando confirmação.'} Se quantidade, embalagem ou preço mudar, confira novamente. Finalizar registra o recebimento; a integração física é uma etapa separada.</p>
+          <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-black text-emerald-300" data-testid="rascunho-local-chip">{localDraftSaved===true?'Rascunho local salvo neste aparelho':'Rascunho local aguardando confirmação'}</p>
+          <details className="mt-2 text-[10px] text-zinc-500"><summary className="min-h-8 cursor-pointer text-zinc-400">Como o progresso é salvo</summary><p className="mt-1 leading-relaxed">{localDraftSaved===true?'Progresso salvo neste aparelho.':'Progresso local aguardando confirmação.'} Se quantidade, embalagem ou preço mudar, confira novamente. Finalizar registra o recebimento; a integração física é uma etapa separada.</p></details>
           {localDraftSaved===false && <p role="alert" className="mt-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2 text-[11px] font-semibold text-amber-200">Não foi possível salvar o progresso local. Evite fechar esta tela antes de finalizar.</p>}
         </div>
         <HardDrive size={16} className={localDraftSaved===true?"shrink-0 text-emerald-400/70":"shrink-0 text-zinc-500"} aria-label={localDraftSaved===true?"Rascunho armazenado neste aparelho":"Rascunho local ainda não confirmado"}/>
@@ -260,8 +261,8 @@ function AccountShoppingSession({supply,onFinish,busy,uid}:ShoppingSessionProps&
       {!visibleItems.length && <div className="mt-4 rounded-2xl border border-dashed border-zinc-800 p-6 text-center text-xs text-zinc-400">{onlyPending && !pending ? 'Todos os itens já foram conferidos.' : 'Nenhum item neste filtro.'}</div>}
       <div className="mt-4 grid grid-cols-2 gap-2 rounded-2xl border border-zinc-800 bg-zinc-950/60 p-3">
         <div><p className="text-[10px] font-bold text-zinc-500">Pendentes</p><p className="mt-1 text-base font-black text-amber-300">{pending}</p></div>
-        <div className="text-right"><p className="text-[10px] font-bold text-zinc-500">Lista completa · estimativa</p><p className="mt-1 text-base font-black text-zinc-200">{currency(total)}</p></div>
-        <p className="col-span-2 border-t border-zinc-800 pt-2 text-[10px] text-zinc-500">Valores informados para a compra; o total da lista inclui itens ainda não conferidos. A entrada física depende de conferir e lançar no estoque.</p>
+        {Math.round(total*100)!==Math.round(confirmedTotal*100)&&<div className="text-right"><p className="text-[10px] font-bold text-zinc-500">Lista completa · estimativa</p><p className="mt-1 text-base font-black text-zinc-200">{currency(total)}</p></div>}
+        <details className="col-span-2 border-t border-zinc-800 pt-2 text-[10px] text-zinc-500"><summary className="min-h-8 cursor-pointer text-zinc-400">Como ler os totais</summary><p className="mt-1 leading-relaxed">Valores informados para a compra; o total da lista inclui itens ainda não conferidos. A entrada física depende de conferir e lançar no estoque.</p></details>
       </div>
       {supply.receipt_document&&supply.receipt_document.reviewed_products_cents!==Math.round(total*100)&&<p role="alert" className="mt-2 rounded-xl border border-amber-500/25 bg-amber-500/[.05] p-3 text-xs text-amber-200">Os valores do cupom mudaram. Use Editar na ficha para revisar o total líquido e conciliar antes de concluir.</p>}
       {missingPrices > 0 && <p role="alert" className="mt-2 text-xs font-bold text-red-300">{missingPrices} item(ns) marcado(s) sem preço válido.</p>}

@@ -70,4 +70,9 @@ assert.match(resid('app/estoque/page.tsx'),/grid-cols-4 gap-2"><Shortcut icon=\{
 assert.match(resid('app/estoque/compras/page.tsx'),/disabled:bg-zinc-800 disabled:text-zinc-400/,'DS05/DS08: CTA de compra desabilitado tem fundo sólido, sem texto aparecendo por trás');
 assert.match(resid('app/estoque/movimentar/page.tsx'),/aria-label="Prévia antes, movimento e depois"[\s\S]*Antes[\s\S]*Movimento[\s\S]*Depois/,'DS03: prévia antes, movimento e depois em linha');
 assert.match(r('app/estoque/precos/page.tsx'),/mt-1 text-\[11px\] font-black leading-tight text-zinc-200\">\{value\}/,'DS05: valores de preço nunca quebram no meio da palavra');
+assert.match(resid('app/estoque/movimentar/page.tsx'),/aria-label="Diminuir quantidade"[\s\S]*aria-label="Aumentar quantidade"/,'DS03: controles −/+ de quantidade ao lado do campo manual');
+assert.match(r('app/estoque/precos/page.tsx'),/aria-label=\{`Comparação por fornecedor de \$\{i\.product\.name\}`\}[\s\S]*i\.suppliers\.map/,'DS05: comparação visual por fornecedor com barras a partir de dados reais');
+assert.match(r('lib/stock-pricing.ts'),/suppliers: \[\.\.\.bySupplier\][\s\S]*sort\(\(a, b\) => a\.median - b\.median\)/,'DS05: medianas por fornecedor calculadas do histórico, sem valor fixo');
+assert.match(r('components/stock-supplies/ShoppingSession.tsx'),/data-testid="rascunho-local-chip"[\s\S]*Rascunho local salvo neste aparelho/,'DS01: estado de rascunho local aparece como chip compacto');
+assert.match(r('components/stock-supplies/ShoppingSession.tsx'),/Math\.round\(total\*100\)!==Math\.round\(confirmedTotal\*100\)/,'DS01: total da lista só repete quando difere do total marcado');
 console.log('PR33 audit contract OK');
