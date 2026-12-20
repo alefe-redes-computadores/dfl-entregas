@@ -161,3 +161,47 @@ Revisão de correção em todo o diff. 7 defeitos reais encontrados e corrigidos
 | A45 | Filtro de acertos lido de window.location em efeito | useSearchParams dentro de Suspense |
 
 Residual documentado (não corrigido, exige mudança de autoridade): registrar nota avança `updated_at` do cliente e pode fazer um formulário de edição aberto em outro aparelho pedir revisão ("alterado em outro aparelho") — comportamento conservador, sem perda de dados. O mesmo vale para marcações do checklist de preparo durante uma edição aberta em outro aparelho.
+
+## Reconciliação R2 (inventário 02-INVENTARIO R2 × código atual)
+
+Escopo MASTER-R02 confrontado com os critérios de aceitação do inventário R2. Status sem evidência não sobe para PASS. "EXT" = depende do Site/VPS/Guardian de mensageria; "ABERTO" = critério sem evidência nesta rodada.
+
+| Item R2 | Critério-chave do inventário | Estado atual | Evidência / pendência |
+|---|---|---|---|
+| EN06 | Primeira ação válida conclui ou informa erro real, sem duplicar | EXT | Autoridade e ACK do Site; sem reprodução de primeira tentativa do Site nesta rodada |
+| EN15 | Partir da loja, reduzir retornos, sem inventar distância | EXISTENTE | `lib/route-intelligence.ts`; ordenação manual preservada |
+| EN16 | Mostrar diferença e motivo da prioridade urgente | IMPL | Nota neutra com diferença real; validação com e sem prioridade em fixtures: ABERTO |
+| EN17 / EN18 | Busca por nome, telefone, rua, número, bairro; sem fantasmas | EXISTENTE | Lista derivada do estado vivo; teste de exclusão/edição: emulador de identidade |
+| EN22 | Ferramentas após a lista, detalhes sob demanda, sem progresso artificial | EXISTENTE + IMPL parcial | Progresso por métrica real de parada; agrupamento visual de ferramentas: ABERTO (validação visual) |
+| EN23 | Conferência única, confirmação única, recuperação segura | EXISTENTE + IMPL parcial | `RouteDepartureChecklist`; confirmação única coberta por EN07 em emulador |
+| EN25 | Componente completo de endereço para temporário e permanente | EXISTENTE | Validado em emulador de locais |
+| EN26 / E01-D01 | Pendências separadas de atividade; leitura não resolve | PARCIAL | Ações e atividade separadas; contadores e navegação por ID em visual: ABERTO |
+| EN28 / V02 | Formulário agrupado por tarefa, rascunho, teclado não encobre CTA | EXISTENTE (funcional) + HOMOL (visual) | Capturas 390px em laboratório Chromium; fidelidade a DS: ABERTO |
+| EN29 / V05 | KPIs com mesma fonte, período explícito, vazio distinto | IMPL + fixtures | Fixtures `report-periods.test.ts`; visual dos KPIs: ABERTO |
+| BM01 / BM03 | Confirmação inicial obrigatória; supressão do superado | EXT | Regras de texto e ordenação no executor do Guardian |
+| BM05 / BM07 | Estados e recuperação de mensagens | EXT | Recibos e reconciliação de entrega incerta dependem do worker |
+| BM06 / BM10 | Sem duplicação por cópia de Pix; cópia não confirma | IMPL (UI) + EXT (emissor) | Estado "Chave copiada" distinto de "Confirmado" |
+| BM12 | Pedidos de teste sem disparo a clientes | EXT | Nenhum envio feito por esta entrega |
+| V01 | Histórico de comunicação integrado ao pedido | IMPL | Aba Mensagens; diagnóstico avançado sob demanda: ABERTO (visual) |
+| V03 | Busca e destino temporário com progressive disclosure | EXISTENTE | Validado em emulador; visual: ABERTO |
+| V04 | Conferência sem repetir no card | EXISTENTE | Visual: ABERTO |
+| V06 | Retorno à origem com filtro e scroll | IMPL | `withCurrentOperationalReturnTo` (rotas, motoboys) |
+| V07 | Criação de rota compacta, rascunho, nome único | EXISTENTE + A20 | Rascunho versionado por dia e usuário; validação visual: ABERTO |
+| V08 | Acabamento transversal | EM ANDAMENTO | Dark premium e densidade aplicados por padrão; auditoria visual de todas as superfícies: ABERTO |
+| V09 | Mensagens reais, ordenação e autoridade de pagamento | EXT | Sem teste de mensagem real (proibido sem autorização) |
+| V10 | Alteração de pagamento sincroniza caixa e rota | EXISTENTE | Derivação do caixa; invalidação de instruções emitidas: EXT |
+| E01-D02 / D03 / D04 / D05 / D10 | Cards, detalhes, relacionamento, preparo, compartilhamento | Ver linhas acima | Validação visual de D02/D03/D04/D10 contra os prints: ABERTO |
+
+### Residuais fechados nesta rodada (A41–A45, commit `f580c075`)
+- A41 diálogos de calendário e cadastro rápido: Escape, voltar e foco preso.
+- A42 datas de acerto no fuso de São Paulo.
+- A43 aviso explícito quando o cadastro rápido de motoboy não tem regra de pagamento.
+- A44 paradas de rota finalizada recolhidas antes da pintura.
+- A45 filtro de acertos lido de `useSearchParams` dentro de Suspense.
+
+### Abertos antes de certificação
+1. Validação visual de DS01–DS08 e EI01–EI05 em navegador contra os conceitos do PDF Absolute Supply 360 Gold.
+2. Validação visual dos critérios ABERTO acima com dados controlados.
+3. Reprodução da primeira tentativa do Site (EN06) — dependência externa.
+4. Mensagens reais (BM/V09) — somente em ambiente autorizado.
+5. Homologação física do proprietário e pedido de opinião independente do Guardian MASTER sobre o SHA final.
