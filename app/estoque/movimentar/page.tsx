@@ -58,6 +58,7 @@ import {
   normalizeStockQuantityInput,
   parseStockQuantityInput,
   quantityInputHint,
+  stepStockQuantity,
 } from '@/lib/stock-quantity';
 
 import { useAppStore } from '@/store/useAppStore';
@@ -165,6 +166,7 @@ function Content() {
   ];
   const selectedPresentation = presentations.find((item) => item.id === presentationId);
   const conversion = selectedPresentation ? Number(selectedPresentation.conversion_quantity) : 1;
+  const inputUnit=selectedPresentation?.purchase_unit??product?.unit??'un';
 
   const [mode, setMode] =
     useState<
@@ -699,12 +701,12 @@ function Content() {
 
           <span className="mt-1 block text-[9px] font-normal text-zinc-600">
             {quantityInputHint(
-              product.unit,
+              inputUnit,
             )}
           </span>
 
           <div className="mt-2 flex items-center gap-2">
-            <button type="button" aria-label="Diminuir quantidade" disabled={busy} onClick={()=>{const current=Number(quantity.replace(',','.'))||0;const next=Math.max(0,Math.round((current-1)*1000)/1000);setQuantity(String(next).replace('.',','));setAttempted(false);}} className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-zinc-700 bg-zinc-800/60 text-lg font-black text-zinc-200 active:scale-[.98] disabled:opacity-40">−</button>
+            <button type="button" aria-label="Diminuir quantidade" title={inputUnit==='kg'||inputUnit==='l'?'Diminuir 0,1 '+inputUnit:'Diminuir 1 '+inputUnit} disabled={busy} onClick={()=>{setQuantity(value=>stepStockQuantity(value,inputUnit,-1));setAttempted(false);}} className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-zinc-700 bg-zinc-800/60 text-lg font-black text-zinc-200 active:scale-[.98] disabled:opacity-40">−</button>
             <input
               inputMode="decimal"
               value={quantity}
@@ -737,7 +739,7 @@ function Content() {
               }`}
               placeholder="0"
             />
-            <button type="button" aria-label="Aumentar quantidade" disabled={busy} onClick={()=>{const current=Number(quantity.replace(',','.'))||0;const next=Math.max(0,Math.round((current+1)*1000)/1000);setQuantity(String(next).replace('.',','));setAttempted(false);}} className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-zinc-700 bg-zinc-800/60 text-lg font-black text-zinc-200 active:scale-[.98] disabled:opacity-40">+</button>
+            <button type="button" aria-label="Aumentar quantidade" title={inputUnit==='kg'||inputUnit==='l'?'Aumentar 0,1 '+inputUnit:'Aumentar 1 '+inputUnit} disabled={busy} onClick={()=>{setQuantity(value=>stepStockQuantity(value,inputUnit,1));setAttempted(false);}} className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-zinc-700 bg-zinc-800/60 text-lg font-black text-zinc-200 active:scale-[.98] disabled:opacity-40">+</button>
           </div>
 
           {attempted &&

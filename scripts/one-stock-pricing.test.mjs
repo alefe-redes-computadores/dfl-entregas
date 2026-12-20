@@ -18,3 +18,12 @@ test('unreconciled totals and unknown supplier do not produce an effective compa
  const [r]=buildStockPriceInsights([product],[purchase('1','a',.8),incomplete,unknown],suppliers)
  assert.equal(r.samples,3);assert.equal(r.effectiveSuppliers.length,1);assert.equal(r.suppliers.length,2)
 })
+
+const {stepStockQuantity}=await import('../lib/stock-quantity.ts')
+test('movement stepper follows selected kg/L, grams/ml or package, retaining four-decimal balance',()=>{
+ assert.equal(stepStockQuantity('0,25','kg',1),'0,35')
+ assert.equal(stepStockQuantity('0,05','l',-1),'0')
+ assert.equal(stepStockQuantity('1.234,5','g',1),'1235,5')
+ assert.equal(stepStockQuantity('1,1234','kg',1),'1,2234')
+ assert.equal(stepStockQuantity('2','cx',1),'3')
+})

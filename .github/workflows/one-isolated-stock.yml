@@ -6,6 +6,8 @@ on:
     paths:
       - 'lib/stock-effective-cost.ts'
       - 'lib/stock-pricing.ts'
+      - 'lib/stock-quantity.ts'
+      - 'app/estoque/movimentar/page.tsx'
       - 'app/estoque/precos/page.tsx'
       - 'scripts/one-stock-pricing.test.mjs'
       - 'scripts/test-pr33-audit-contract.cjs'
