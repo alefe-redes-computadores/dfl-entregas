@@ -9,6 +9,7 @@ on:
       - 'app/api/integration/events/route.ts'
       - 'scripts/test-one-order-roundtrip.cjs'
       - 'scripts/test-one-reverse-relay.cjs'
+      - 'scripts/test-r18-terminal-sync.cjs'
       - 'scripts/fixtures/one-order-roundtrip-v1.json'
       - 'scripts/test-fin01-cash-pix-producer.cjs'
       - 'lib/stock-pricing.ts'
@@ -46,6 +47,7 @@ jobs:
           node scripts/test-one-order-roundtrip.cjs
           node scripts/test-fin01-cash-pix-producer.cjs
           node scripts/test-one-reverse-relay.cjs
+          node scripts/test-r18-terminal-sync.cjs
       - name: Repository typecheck
         run: node ./node_modules/typescript/bin/tsc --noEmit
       - name: Preserve PR33 audit contract

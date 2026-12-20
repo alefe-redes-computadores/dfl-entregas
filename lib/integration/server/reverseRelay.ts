@@ -52,7 +52,7 @@ async function sendOne(
     const requiresAnalyticsAck=payload?.analyticsNativeDelivery===true;
     const requiresTerminalAck=event.event_type==='delivery.completed' &&
       payload?.externalOrderSource==='dfl_site' && payload?.analyticsNativeDelivery!==true;
-    const requiresOrderAck=!manualPix && !requiresCashPixAck && !requiresAnalyticsAck &&
+    const requiresOrderAck=!manualPix && !requiresCashPixAck && !requiresAnalyticsAck && !requiresTerminalAck &&
       payload?.externalOrderSource==='dfl_site';
     const declaredJson = /\bjson\b/i.test(response.headers.get('content-type') || '');
     if (declaredJson || /^\s*[\[{]/.test(text)) {

@@ -5,6 +5,9 @@ import { FieldPath, type QueryDocumentSnapshot } from 'firebase-admin/firestore'
 import { adminDb } from './admin';
 import { buildIntegrationEvent, buildOutboxRecord } from '../contracts';
 import { analyticsSnapshotRevision, analyticsEventId } from './analyticsRevision';
+import type { Delivery } from '@/types';
+import { deliveryStopKey } from '@/lib/route-stops';
+import { isCancelledSiteDelivery } from '../site-order';
 
 type Raw = Record<string, unknown>;
 type Item = { id: string; data: Raw };
@@ -25,20 +28,29 @@ export type ReverseReconcileOptions = {
 const str = (value: unknown) => typeof value === 'string' ? value : '';
 const bool = (value: unknown) => value === true;
 const num = (value: unknown) =>
-  typeof value === 'number' && Number.isFinite(value) ? value : Number.MAX_SAFE_INTEGER;
+  (typeof value==='number'||(typeof value==='string'&&value.trim()!=='')) && Number.isFinite(Number(value)) ? Number(value) : Number.MAX_SAFE_INTEGER;
 
 function stopKey(id: string, data: Raw) {
   return str(data.stop_group_id).trim() || id;
 }
 
-function groups(items: Item[]): Stop[] {
-  const ordered = [...items].sort((a, b) => {
+function domainDelivery(item:Item):Delivery {
+  return {...item.data,id:item.id} as unknown as Delivery;
+}
+function physicalStopKey(item:Item) {return deliveryStopKey(domainDelivery(item));}
+
+/** Reuse the physical identity already used by the route UI. Keep the
+ * persisted operational order for previousStopCompleted; canceled orders
+ * and pickups do not occupy a physical stop on the street. */
+export function groupReverseRouteStops(items: Item[]): Stop[] {
+  const ordered = items.filter(item=>item.data.fulfillment_mode!=='pickup' &&
+    !isCancelledSiteDelivery(domainDelivery(item))).sort((a, b) => {
     const delta = num(a.data.order_index) - num(b.data.order_index);
     return delta || a.id.localeCompare(b.id);
   });
   const map = new Map<string, Stop>();
   for (const item of ordered) {
-    const key = stopKey(item.id, item.data);
+    const key = physicalStopKey(item);
     const current = map.get(key) || { key, deliveries: [], pending: [] };
     current.deliveries.push(item);
     if (!bool(item.data.completed)) current.pending.push(item);
@@ -387,11 +399,11 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
     const routeId = str(item.data.route_id).trim();
     const route = routeId ? routeMap.get(routeId) : undefined;
     const routeItems = routeId ? (routeItemsMap.get(routeId) || [item]) : [item];
-    const stopGroups = groups(routeItems);
-    const key = stopKey(item.id, item.data);
-    const stopIndex = stopGroups.findIndex((group) => group.key === key);
+    const stopGroups = groupReverseRouteStops(routeItems);
+    const key = physicalStopKey(item);
+    const stopIndex = stopGroups.findIndex((group) => group.key === key && group.deliveries.some(member=>member.id===item.id));
     const pendingGroups = stopGroups.filter((group) => group.pending.length > 0);
-    const pendingIndex = pendingGroups.findIndex((group) => group.key === key);
+    const pendingIndex = pendingGroups.findIndex((group) => group.key === key && group.pending.some(member=>member.id===item.id));
     const started = routeStarted(route);
     const types = eventTypes(item.data, route, pendingIndex, pendingGroups.length, stopGroups.length)
       .filter(type=>!terminalOnlyIds.has(item.id)||type==='delivery.completed');
@@ -411,7 +423,8 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
       routeName: str(route?.name) || null,
       motoboyId: str(route?.motoboy_id) || null,
       motoboyName: str(route?.motoboy_name) || null,
-      stopGroupId: key,
+      // Keep the legacy wire identity opaque; the canonical address key is internal.
+      stopGroupId: stopKey(item.id,item.data),
       stopPosition: stopIndex >= 0 ? stopIndex + 1 : null,
       stopsAhead: started && pendingIndex >= 0 ? pendingIndex : null,
       totalStops: stopGroups.length || null,
