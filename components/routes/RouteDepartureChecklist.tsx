@@ -130,6 +130,15 @@ export function RouteDepartureChecklist({
     finally{submitFlight.current=false;setSubmitMode(null);}
   };
 
+  const summaryTiles=[
+    {label:'Entregas',value:String(deliveries.length),tone:'text-zinc-100'},
+    {label:'Total',value:isPrivacyMode?'R$ •••••':deliveries.reduce((sum,item)=>sum+deliveryCustomerCharge(item),0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}),tone:'text-zinc-100'},
+    {label:'Paradas',value:String(physicalStops),tone:'text-zinc-100'},
+    ...(drinks.length>0?[{label:'Bebidas · unidades',value:beverageReview.totalUnits?`${beverageReview.totalUnits}${beverageReview.unknown.length?'+':''}`:beverageReview.unknown.length?'Conferir':'0',tone:'text-sky-300'}]:[]),
+    ...(change.length>0?[{label:'Trocos',value:String(change.length),tone:'text-amber-300'}]:[]),
+  ];
+  const summarySpan=(count:number,index:number)=>count===4?'col-span-3':count===5?(index<3?'col-span-2':'col-span-3'):'col-span-2';
+
   if (!portalReady || typeof document === 'undefined') return null;
   return createPortal(
     <div
@@ -173,27 +182,11 @@ export function RouteDepartureChecklist({
           </button>
         </div>
 
-        <div className="flex flex-wrap gap-2" aria-label="Resumo da saída">
-          <div className="min-w-[92px] flex-1 rounded-2xl border border-zinc-800 bg-zinc-950/60 p-3">
-            <p className="text-lg font-black text-zinc-100">{deliveries.length}</p>
-            <p className="text-[9px] font-bold uppercase text-zinc-500">Entregas</p>
-          </div>
-          <div className="min-w-[92px] flex-1 rounded-2xl border border-zinc-800 bg-zinc-950/60 p-3">
-            <p className="text-lg font-black text-zinc-100">{isPrivacyMode ? 'R$ •••••' : deliveries.reduce((sum, item) => sum + deliveryCustomerCharge(item), 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
-            <p className="text-[9px] font-bold uppercase text-zinc-500">Total</p>
-          </div>
-          <div className="min-w-[92px] flex-1 rounded-2xl border border-zinc-800 bg-zinc-950/60 p-3">
-            <p className="text-lg font-black text-zinc-100">{physicalStops}</p>
-            <p className="text-[9px] font-bold uppercase text-zinc-500">Paradas</p>
-          </div>
-          {drinks.length>0&&<div className="min-w-[92px] flex-1 rounded-2xl border border-zinc-800 bg-zinc-950/60 p-3">
-            <p className="text-lg font-black text-sky-300">{beverageReview.totalUnits ? `${beverageReview.totalUnits}${beverageReview.unknown.length ? "+" : ""}` : beverageReview.unknown.length ? "Conferir" : "0"}</p>
-            <p className="text-[9px] font-bold uppercase text-zinc-500">Bebidas · unidades</p>
-          </div>}
-          {change.length>0&&<div className="min-w-[92px] flex-1 rounded-2xl border border-zinc-800 bg-zinc-950/60 p-3">
-            <p className="text-lg font-black text-amber-300">{change.length}</p>
-            <p className="text-[9px] font-bold uppercase text-zinc-500">Trocos</p>
-          </div>}
+        <div className="grid grid-cols-6 gap-2" aria-label="Resumo da saída">
+          {summaryTiles.map((tile,index)=><div key={tile.label} className={'min-w-0 rounded-2xl border border-zinc-800 bg-zinc-950/60 p-3 '+summarySpan(summaryTiles.length,index)}>
+            <p className={'truncate text-lg font-black '+tile.tone}>{tile.value}</p>
+            <p className="truncate text-[9px] font-bold uppercase text-zinc-500">{tile.label}</p>
+          </div>)}
         </div>
 
         <section className="mt-4 space-y-2" aria-label="Conferência da rota">
@@ -235,7 +228,7 @@ export function RouteDepartureChecklist({
         {stopSummary.length > 0 && (
           <section className="mt-3 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-3" aria-label="Conferência por parada física">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[10px] font-black uppercase tracking-widest text-zinc-300">Conferência por parada</p>
+              <p className="text-[10px] font-black uppercase tracking-widest text-zinc-300">Paradas desta rota</p>
               <span className="text-[10px] font-bold text-sky-300">{groupedStops.length} com múltiplos pedidos</span>
             </div>
             <div className="mt-2 space-y-2">
@@ -298,7 +291,10 @@ export function RouteDepartureChecklist({
             </div>
             {routeCashShortage > 0 && <div className="mt-3 flex gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[.06] p-3"><AlertTriangle size={15} className="shrink-0 text-emerald-400"/><p className="text-[10px] text-emerald-300">Faltam {isPrivacyMode ? 'parte do troco em espécie' : `R$ ${routeCashShortage.toFixed(2).replace('.', ',')} em espécie`}. Planejamento: devolver essa parte via Pix. Ajuste o troco inicial se quiser levar mais dinheiro.</p></div>}
             {cashFlow.expectedPhysicalReturn > 0 && <p className="mt-3 text-[10px] text-zinc-500">Retorno físico previsto para o caixa: <strong className="text-zinc-300">{isPrivacyMode?'R$ •••••':`R$ ${cashFlow.expectedPhysicalReturn.toFixed(2).replace('.', ',')}`}</strong>. É previsão de saída; o fechamento continua sendo o realizado.</p>}
+            <details data-dfl-change-calculator="true" className="mt-3 rounded-xl border border-amber-500/15 bg-zinc-950/40 px-3 py-2">
+              <summary className="flex min-h-10 cursor-pointer items-center justify-between text-xs font-bold text-amber-200">Calculadora de troco<span className="text-[10px] font-normal text-zinc-500">opcional</span></summary>
             <CashChangeCalculator initialCash={routeCash} />
+            </details>
             {change.length > 0 && <p className="mt-4 text-[10px] font-black uppercase tracking-[0.14em] text-zinc-500">Pedidos que pedem troco</p>}
             <div className="mt-3 space-y-2">
               {change.map((item) => (
@@ -357,7 +353,7 @@ export function RouteDepartureChecklist({
 
         </div>
         <div data-dfl-checklist-footer="true" className="shrink-0 border-t border-zinc-800 bg-[#151515] px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
-        {!complete&&!busy&&<p role="status" className="mb-2 text-xs text-zinc-300">Confira {taskKeys.filter(key=>!checked.includes(key)).map(key=>taskRows[key].title).join(' · ')}</p>}
+        {!complete&&!busy&&taskKeys.length-done>0&&<p role="status" className="mb-2 text-xs text-zinc-300">{taskKeys.length-done===1?'Falta 1 item':`Faltam ${taskKeys.length-done} itens`} · marque cada item conferido</p>}
           <button
           type="button"
           disabled={busy||!complete}
