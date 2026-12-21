@@ -76,15 +76,15 @@ Estados: **PENDENTE** (não auditado), **EM CORREÇÃO**, **CONFORME** (validado
 
 | Superfície | Achados (B753) | Estado |
 |---|---|---|
-| Início / Rotas (paradas, ferramentas, conferência) | DV31–DV40, DV08–DV23 | PENDENTE |
-| Pedidos e mensageria por pedido | DV01–DV07 | PENDENTE |
-| Notificações (Avisos / Atividade / Preferências) | DV24–DV30 | PENDENTE |
-| Cadastro e edição de pedido | DV47–DV54 | PENDENTE |
-| Clientes | DV59–DV62 | PENDENTE |
-| Estoque (filtros, indicadores, conferência) | DV55–DV58 | PENDENTE |
-| Design system global (espaçamento, cabeçalhos, contraste) | DV41–DV46 | PENDENTE |
-| Busca 360, Minha Loja, Mais | DV63–DV65, HL66 | PENDENTE |
-| Relatórios, comunicação, administração, diagnósticos, diálogos | Não auditado | PENDENTE |
+| Início / Rotas (paradas, ferramentas, conferência) | DV31–DV40, DV08–DV23 | EM CORREÇÃO — feito: ONE CHECKLIST sem competição visual, indicadores, calculadora recolhida (`0c949961`); fila de ações compacta (`fc787441`); baixa contextual ao estado da rota (`d2226a3e`). Falta: toque no cartão abrir detalhes e expansão (DV09/DV10), hierarquia do cartão (DV15–DV18), fixação como indicador (DV16), setas ainda quebram linha em paradas com mapa (DV14), invalidação por item do checklist (DV35), DV37–DV39. |
+| Pedidos e mensageria por pedido | DV01–DV07 | PENDENTE — não iniciado nesta frente. |
+| Notificações (Avisos / Atividade / Preferências) | DV24–DV30 | EM CORREÇÃO — feito: estado vazio premium e controles compactos (`81f383b6`). Falta: aba Preferências não revisada; continuidade com histórico persistente não verificada com dados reais. |
+| Cadastro e edição de pedido | DV47–DV54 | EM CORREÇÃO — feito: configurações avançadas em um só bloco (`a7328c9f`), rótulo redundante de rota removido (`172cbadf`). Falta: busca e vinculação de clientes, leitor inteligente compacto, pagamentos/resumo, tela de edição. |
+| Clientes | DV59–DV62 | EM CORREÇÃO — só os raios padronizados (`d5a56560`); captura conferida, demais itens não auditados. |
+| Estoque (filtros, indicadores, conferência) | DV55–DV58 | EM CORREÇÃO — feito: busca fixa sem moldura e ação compacta (`a94324d9`), botão de salvar compra (`ae2f74cd`). Falta: indicadores e conferência não auditados. |
+| Design system global (espaçamento, cabeçalhos, contraste) | DV41–DV46 | EM CORREÇÃO — feito: causa raiz do espaço sob cabeçalhos (12px + 20px → 0 + 16px, `375c2767`), botões primários e componentes `components/ui/premium`, raios em escala única (`d5a56560`; 18px e 23px mantidos por testes de contrato). Falta: adoção de PremiumCard/SectionHeader/StatusPill nas superfícies, remoção das rodadas `dfl-r*` do CSS, validação de contraste. |
+| Busca 360, Minha Loja, Mais | DV63–DV65, HL66 | PENDENTE — apenas capturas de Minha Loja e Mais; nenhuma correção. |
+| Relatórios, comunicação, administração, diagnósticos, diálogos | Não auditado | EM CORREÇÃO — imagens geradas: cartão de conferência com acentuação corrigida (`a5e14c10`) e cartão de ganhos do motoboy renderizados em Chromium com dados fictícios; imagem de acerto, rota unificada e mensagens ao cliente (Guardian) não verificadas. |
 
 HL66 (Minha Loja): duplicidade de representação dos pedidos do Site na área Loja. Investigação de origem pendente. Não excluir registros nem alterar contratos de persistência para mascarar redundância visual.
 
