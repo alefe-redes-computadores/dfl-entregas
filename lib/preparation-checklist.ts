@@ -1,4 +1,4 @@
-import type { Delivery } from '@/types';
+import type { Delivery, PreparationReviewTask } from '@/types';
 
 export type PreparationItem = { key: string; label: string; details?: string[] };
 
@@ -69,25 +69,66 @@ export function togglePreparationKey(checked: readonly string[] | undefined, key
   return [...set];
 }
 
-/** Called only when a commercial event wins the persisted monotonic revision.
- * Retain the intersection of previous/current marks, never resurrect removed lines. */
+
+/** A legacy pending review has no nominal diff; never invent its previous contents. */
+export function preparationReviewTasks(review:NonNullable<Delivery['preparation_review']>):PreparationReviewTask[] {
+  return review.tasks?.length ? review.tasks : [{id:'legacy',kind:'legacy',item_key:'',label:'Conferir o conteúdo atual com a cozinha (alteração anterior sem detalhamento)'}];
+}
+function reviewTask(kind:'added'|'removed',item:PreparationItem):PreparationReviewTask {
+  return {id:kind+':'+item.key,kind,item_key:item.key,label:item.label,...(item.details?.length?{details:item.details}:{})};
+}
+/** Only the winning commercial revision calls this. Pending changes survive later
+ * edits; superseded additions become removals, never a check on an absent line. */
 export function preparationReviewForChange(delivery:Delivery, next:NonNullable<Delivery['site_order_commercial']>, eventId:string, occurredAt:string) {
-  const oldKeys = new Set(preparationItems(delivery).map(item=>item.key));
-  const newKeys = new Set(preparationItems({...delivery,site_order_commercial:next}).map(item=>item.key));
-  const added=[...newKeys].filter(key=>!oldKeys.has(key)).length;
-  const removed=[...oldKeys].filter(key=>!newKeys.has(key)).length;
-  if(!added&&!removed)return null;
-  const status=String(delivery.site_order_status??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const oldItems=preparationItems(delivery), newItems=preparationItems({...delivery,site_order_commercial:next});
+  const oldMap=new Map(oldItems.map(item=>[item.key,item])), newMap=new Map(newItems.map(item=>[item.key,item]));
+  const additions=newItems.filter(item=>!oldMap.has(item.key));
+  const removals=oldItems.filter(item=>!newMap.has(item.key));
+  if(!additions.length&&!removals.length)return null;
+  const status=String(delivery.site_order_status??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
   const started=Boolean(delivery.preparation_started_at||delivery.preparation_ready_at||delivery.pickup_ready_at||delivery.preparation_checklist?.length||/producao|pronto|saiu/.test(status));
   if(!started)return null;
+  const tasks=new Map<string,PreparationReviewTask>();
+  const previous=delivery.preparation_review;
+  if(previous&&!previous.acknowledged_at)for(const task of preparationReviewTasks(previous)){
+    if(task.kind==='legacy'){tasks.set('legacy',task);continue;}
+    const current=newMap.get(task.item_key);
+    const nextTask=current?reviewTask('added',current):reviewTask('removed',taskToItem(task));
+    tasks.set(nextTask.item_key,nextTask);
+  }
+  for(const item of removals)tasks.set(item.key,reviewTask('removed',item));
+  for(const item of additions)tasks.set(item.key,reviewTask('added',item));
+  const list=[...tasks.values()];
   return {
-    preparation_checklist:(delivery.preparation_checklist??[]).filter(key=>oldKeys.has(key)&&newKeys.has(key)),
-    preparation_review:{event_id:eventId,occurred_at:occurredAt,added,removed},
+    preparation_checklist:(delivery.preparation_checklist??[]).filter(key=>oldMap.has(key)&&newMap.has(key)&&!tasks.has(key)),
+    preparation_review:{event_id:eventId,occurred_at:occurredAt,added:list.filter(t=>t.kind==='added').length,removed:list.filter(t=>t.kind==='removed').length,tasks:list},
   };
 }
-
-/** Never acknowledge a different revision or overwrite the first acknowledgement. */
-export function acknowledgePreparationReview(review:Delivery['preparation_review'],eventId:string,at:string) {
+function taskToItem(task:PreparationReviewTask):PreparationItem{return {key:task.item_key,label:task.label,...(task.details?{details:task.details}:{})};}
+export function hasPendingPreparationReview(delivery:Pick<Delivery,'preparation_review'>):boolean{
+  return Boolean(delivery.preparation_review&&!delivery.preparation_review.acknowledged_at);
+}
+/** Compare exact revision and require explicit acknowledgement of every task.
+ * A replay of an already acknowledged event never changes its timestamp. */
+export function acknowledgePreparationReview(review:Delivery['preparation_review'],eventId:string,at:string,selected:readonly string[]=[]){
   if(!review||review.event_id!==eventId)throw Error('O pedido recebeu outra revisão. Confira o conteúdo atual.');
-  return review.acknowledged_at?review:{...review,acknowledged_at:at};
+  if(review.acknowledged_at)return review;
+  const required=preparationReviewTasks(review);
+  const confirmed=new Set(selected);
+  if(confirmed.size!==required.length||!required.every(task=>confirmed.has(task.id)))throw Error('Confira cada alteração antes de confirmar a revisão.');
+  return {...review,acknowledged_at:at};
+}
+/** Server-side transaction uses the current order, not an optimistic client list.
+ * Only newly confirmed current rows are marked; unaffected marks are retained. */
+export function confirmPreparationReview(delivery:Delivery,eventId:string,selected:readonly string[],at:string){
+  const previous=delivery.preparation_review;
+  const review=acknowledgePreparationReview(previous,eventId,at,selected);
+  if(review===previous)return null;
+  const valid=new Set(preparationItems(delivery).map(item=>item.key));
+  const checked=new Set((delivery.preparation_checklist??[]).filter(key=>valid.has(key)));
+  for(const task of preparationReviewTasks(review))if(task.kind==='added'){
+    if(!valid.has(task.item_key))throw Error('A composição mudou. Atualize a revisão antes de confirmar.');
+    checked.add(task.item_key);
+  }
+  return {preparation_review:review,preparation_checklist:[...checked]};
 }

@@ -18,7 +18,7 @@ import {PreparationReviewNotice} from '@/components/deliveries/PreparationReview
 import {RouteDepartureChecklist} from '@/components/routes/RouteDepartureChecklist';
 import type {Route,Delivery} from '@/types';
 const route={id:'fixture-route',name:'Rota de teste',status:'aberta',change_money:0} as Route;
-const review={event_id:'fixture-review',occurred_at:'2026-12-20T10:00:00Z',added:1,removed:1};
+const review={event_id:'fixture-review',occurred_at:'2026-12-20T10:00:00Z',added:1,removed:1,tasks:[{id:'add',kind:'added' as const,item_key:'new',label:'2x Combo atualizado',details:['2x Lanche','1x Fanta 1L']},{id:'remove',kind:'removed' as const,item_key:'old',label:'1x Combo anterior',details:['1x Lanche']} ]};
 export default function VisualFixture(){
  const [ack,setAck]=useState(false),[open,setOpen]=useState(false);
  const current={...review,...(ack?{acknowledged_at:'2026-12-20T10:01:00Z'}:{})};
@@ -43,6 +43,9 @@ const artifacts=path.join(root,'one-kitchen-visual-evidence');fs.mkdirSync(artif
    await page.goto(url+'/one-kitchen-visual',{waitUntil:'networkidle',timeout:90000});
    const review=page.getByRole('region',{name:'Revisão de preparo'});
    await review.getByRole('button',{name:'Confirmar revisão conferida'}).waitFor();
+   assert(await review.getByRole('button',{name:'Confirmar revisão conferida'}).isDisabled());
+   assert(await review.getByText('2x Combo atualizado').isVisible());
+   assert(await review.getByText('1x Combo anterior').isVisible());
    await page.screenshot({path:path.join(artifacts,'review-'+width+'.png'),fullPage:true});
    await page.getByRole('button',{name:'Abrir expedição de laboratório'}).click();
    const dialog=page.getByRole('dialog',{name:'Conferir saída'});
@@ -56,6 +59,9 @@ const artifacts=path.join(root,'one-kitchen-visual-evidence');fs.mkdirSync(artif
    assert(await dialog.getByRole('button',{name:'Conferir revisão de pedidos'}).isDisabled(),'checking packages cannot bypass revision');
    await page.screenshot({path:path.join(artifacts,'dispatch-pending-'+width+'.png')});
    await dialog.getByRole('button',{name:'Fechar checklist'}).click();
+   await review.getByRole('checkbox').nth(0).check();
+   assert(await review.getByRole('button',{name:'Confirmar revisão conferida'}).isDisabled());
+   await review.getByRole('checkbox').nth(1).check();
    await review.getByRole('button',{name:'Confirmar revisão conferida'}).click();
    await review.waitFor({state:'hidden'});
    await page.getByRole('button',{name:'Abrir expedição de laboratório'}).click();

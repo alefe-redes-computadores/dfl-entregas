@@ -372,6 +372,8 @@ export interface SiteOrderAddonSnapshot {
   price: number;
 }
 
+export type PreparationReviewTask = {id:string; kind:'added'|'removed'|'legacy'; item_key:string; label:string; details?:string[]};
+
 export interface SiteOrderItemSnapshot {
   compositionSnapshotVersion?: 2;
   compositionMissingCount?: number;
@@ -435,7 +437,7 @@ export interface Delivery {
   /** Itens do pedido já separados na cozinha (chaves de lib/preparation-checklist); apoio visual, não altera o fluxo. */
   preparation_checklist?: string[];
   /** Site commercial revision after preparation started; acknowledgement belongs only to this event. */
-  preparation_review?: {event_id:string; occurred_at:string; added:number; removed:number; acknowledged_at?:string};
+  preparation_review?: {event_id:string; occurred_at:string; added:number; removed:number; tasks?: PreparationReviewTask[]; acknowledged_at?:string};
   preparation_ready_at?: string | null;
   stop_group_id?: string;
   customer_charge?: number;

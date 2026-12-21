@@ -16,7 +16,7 @@ import { collection, doc, setDoc, getDoc, getDocFromServer, getDocs, getDocsFrom
 import { assertEntityRevision, guardedEntityUpdate, nextEntityRevision } from '@/lib/store/guardedEntityUpdate';
 import {samePurchaseCreationIntent,PurchaseAttemptConflict} from '@/lib/operation/purchase-draft-authority';
 import {assertReceiptDocumentConsistent} from '@/lib/operation/purchase-receipt';
-import { acknowledgePreparationReview as acknowledgeReview } from '@/lib/preparation-checklist';
+import { confirmPreparationReview, hasPendingPreparationReview } from '@/lib/preparation-checklist';
 import { createSerializedWriteQueue } from '@/lib/store/serializedWriteQueue';
 import { queueDeliveryDocuments } from '@/lib/store/atomicDeliveryWriteQueue';
 import { recordActionLatency } from '@/lib/operation/action-latency';
@@ -89,7 +89,7 @@ import { noteOperationalSyncAttempt } from '@/lib/operation/operational-sync-att
 import { assertRemoteSyncSnapshots } from '@/lib/operation/snapshot-sync-safety';
 import { mergeCloudFirstById, mergeDeliveriesPreservingExpansion } from '@/lib/operation/snapshotMerge';
 import { deliveriesForRouteIndexed, findByIdIndexed } from '@/lib/operation/collection-lookup-index';
-import { assertRemoteDeliveryTransition, assertRouteClosureStable, assertRemoteSettlementAdjustment, isRevisionOnlyAdvance, isDeliveryRevisionOnlyAdvance } from '@/lib/operation/remoteOperationGuards';
+import { assertPreparationReviewTransition, assertRemoteDeliveryTransition, assertRouteClosureStable, assertRemoteSettlementAdjustment, isRevisionOnlyAdvance, isDeliveryRevisionOnlyAdvance } from '@/lib/operation/remoteOperationGuards';
 import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 import { assertRouteStopTransfer, appendRouteTransferAudit, type StopTransferAudit } from '@/lib/operation/route-stop-transfer-policy';
 import { isSuperadminUid } from '@/lib/access/roles';
@@ -475,7 +475,7 @@ interface AppState {
   addCustomerRelationshipNote: (customerId: string, input: RelationshipNoteInput, noteId?: string) => Promise<void>;
   /** Marca/desmarca um item do checklist de preparo sem reescrever a lista inteira (arrayUnion/arrayRemove). */
   togglePreparationItem: (deliveryId: string, key: string, checked: boolean) => Promise<void>;
-  acknowledgePreparationReview: (deliveryId:string,eventId:string)=>Promise<void>;
+  acknowledgePreparationReview: (deliveryId:string,eventId:string,selected:readonly string[])=>Promise<void>;
   mergeCustomers: (sourceId: string, targetId: string) => Promise<{ deliveriesMoved: number }>;
   addMotoboy: (motoboy: Motoboy) => Promise<void>;
   updateMotoboy: (id: string, updatedData: Partial<Motoboy>, expectedUpdatedAt?: string|null) => Promise<void>;
@@ -2801,6 +2801,7 @@ export const useAppStore = create<AppState>()(
         const state = get();
         const deliveryToUpdate = state.deliveries.find((d) => d.id === id);
         if (!deliveryToUpdate) throw new Error('Entrega não encontrada.');
+        assertPreparationReviewTransition(deliveryToUpdate,updatedData);
         if(updatedData.completion_operation_id!==undefined)throw Error('A identidade da conclusão é gerenciada pela operação.');
         // Pedido de plataforma convertido para Loja recebe número manual próprio (nunca o código da plataforma).
         // Pedidos Loja já existentes nunca são renumerados.
@@ -3077,7 +3078,7 @@ export const useAppStore = create<AppState>()(
         const completionReceipt=completionAttempt?beginOperationalWrite('delivery_completion',state.user?.uid):null;
         const conflictSnapshot:{delivery?:Delivery}={};
         const customerLinkChanged = updatedData.customer_id !== undefined && updatedData.customer_id !== deliveryToUpdate.customer_id;
-        const criticalOperation = isCompleting || isReopening || routeChanged || isReturning || contactChanged || Boolean(linkedContactPatch) || confirmingSitePix || confirmingManualPix || convertingCashToPix || expectedUpdatedAt!==undefined || customerLinkChanged || updatedData.drinks_catalog_links!==undefined || updatedData.selected_place!==undefined;
+        const criticalOperation = (deliveryToUpdate.source_system==='dfl_site'&&Boolean(updatedData.preparation_ready_at||updatedData.pickup_ready_at)) || isCompleting || isReopening || routeChanged || isReturning || contactChanged || Boolean(linkedContactPatch) || confirmingSitePix || confirmingManualPix || convertingCashToPix || expectedUpdatedAt!==undefined || customerLinkChanged || updatedData.drinks_catalog_links!==undefined || updatedData.selected_place!==undefined;
         const criticalQueuedAt = Date.now();
         let criticalRemoteStartedAt = 0;
         try {
@@ -4615,21 +4616,25 @@ export const useAppStore = create<AppState>()(
         }
       },
 
-      acknowledgePreparationReview: async (deliveryId,eventId) => {
+      acknowledgePreparationReview: async (deliveryId,eventId,selected) => {
+        const owner=get().user?.uid;
         const acknowledged = await queueEntityWrite('deliveries',deliveryId,()=>runTransaction(db,async tx=>{
+          if(!syncOwnerStillCurrent(owner,get().user?.uid))throw Error('A conta mudou. Reabra o pedido.');
           const ref=doc(db,'deliveries',deliveryId),snap=await tx.get(ref);
-          const review=(snap.data() as Delivery|undefined)?.preparation_review;
-          const next=acknowledgeReview(review,eventId,new Date().toISOString());
-          if(next!==review)tx.update(ref,{preparation_review:next});
-          return next;
+          const current=snap.data() as Delivery|undefined;
+          if(!current||current.completed||isCancelledSiteDelivery(current))throw Error('Pedido indisponível para revisão.');
+          const patch=confirmPreparationReview(current,eventId,selected,new Date().toISOString());
+          if(patch)tx.update(ref,patch);
+          return patch??{preparation_review:current.preparation_review,preparation_checklist:current.preparation_checklist??[]};
         }));
-        set(state=>({deliveries:state.deliveries.map(item=>item.id===deliveryId&&item.preparation_review?.event_id===eventId?{...item,preparation_review:acknowledged}:item)}));
+        set(state=>({deliveries:state.deliveries.map(item=>item.id===deliveryId&&item.preparation_review?.event_id===eventId?{...item,...acknowledged}:item)}));
       },
 
       togglePreparationItem: async (deliveryId, key, checked) => {
         const previous = get().deliveries.find(item => item.id === deliveryId);
         if (!previous) throw new Error('Entrega não encontrada.');
-        if (previous.preparation_ready_at) throw new Error('Pedido já marcado como pronto.');
+        if (previous.preparation_ready_at||previous.pickup_ready_at) throw new Error('Pedido já marcado como pronto.');
+        if(hasPendingPreparationReview(previous))throw Error('Confira primeiro a revisão atual.');
         const current = new Set(previous.preparation_checklist ?? []);
         if (current.has(key) === checked) return;
         const now = new Date().toISOString();

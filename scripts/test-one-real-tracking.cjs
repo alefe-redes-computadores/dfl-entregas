@@ -116,9 +116,12 @@ let servers=[];
  assert.equal(changed.preparation_review.added,1);
  assert.deepEqual(changed.preparation_checklist,firstKeys);
  // Same event cannot reset acknowledgement, including replays after reconnect.
- await bDb.runTransaction(async tx=>{const snap=await tx.get(kitchenRef);tx.update(kitchenRef,{preparation_review:preparation.acknowledgePreparationReview(snap.data().preparation_review,kitchenChanged.event_id,editAt)});});
+ assert.throws(()=>preparation.confirmPreparationReview(changed,kitchenChanged.event_id,[],editAt),/cada alteração/);
+ const selected=preparation.preparationReviewTasks(changed.preparation_review).map(t=>t.id);
+ await bDb.runTransaction(async tx=>{const snap=await tx.get(kitchenRef);const patch=preparation.confirmPreparationReview(snap.data(),kitchenChanged.event_id,selected,editAt);assert(patch);tx.update(kitchenRef,patch);});
  assert.equal((await direct(b.url,kitchenChanged,false)).status,200);
  assert.equal((await kitchenRef.get()).data().preparation_review.acknowledged_at,editAt);
+ assert.equal((await kitchenRef.get()).data().preparation_checklist.length,firstKeys.length+1);
  const kitchenNext=kitchenProducer.buildOrderUpdatedEvent({orderId:kitchenOrderId,order:{...kitchenRaw,observacao:'Another synthetic note'},status:'Em Produção',occurredAt:new Date(Date.parse(editAt)+1000).toISOString(),occurrenceId:'kitchen-edit-two'});
  assert.equal((await direct(b.url,kitchenNext,false)).status,201);
  const nextReview=(await kitchenRef.get()).data().preparation_review;
