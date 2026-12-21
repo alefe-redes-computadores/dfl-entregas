@@ -105,10 +105,18 @@ export async function buildRouteShareCard(
   const departure = firstValidTimestamp(routeStartedAt(route));
   text(`Emitida ${new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}${departure ? '  •  Saída ' + departure.toLocaleTimeString('pt-BR', {timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'}) : ''}`, 56, 300, '600 23px Arial', '#7b929c');
   roundBox(ctx, 48, 324, 984, 95, 23, '#13292c');
-  text(`${paid} pagos`, 74, 362, '900 31px Arial', '#6ee7b7');
-  text(`${chargeable.length + pendingPix.length} a receber`, 328, 362, '900 31px Arial', '#fbbf24');
-  text(`${pendingCodes} códigos`, 675, 362, '900 31px Arial', '#93c5fd');
-  text(`${pendingPix.length} Pix: cobrar via QR/chave  •  ${cashOrders.length} dinheiro  •  ${cardOrders.length} maquininha`, 75, 400, '600 24px Arial', '#cbd5e1');
+  // Só o que importa: contagens zeradas não viram ruído; singular/plural corretos.
+  const receivable = chargeable.length + pendingPix.length;
+  const summaryStats: Array<[string, string]> = [[`${paid} ${paid === 1 ? 'pago' : 'pagos'}`, '#6ee7b7'], [`${receivable} a receber`, '#fbbf24']];
+  if (pendingCodes > 0) summaryStats.push([`${pendingCodes} ${pendingCodes === 1 ? 'código' : 'códigos'}`, '#93c5fd']);
+  const statXs = [74, 328, 675];
+  summaryStats.forEach(([label, color], index) => text(label, statXs[index], 362, '900 31px Arial', color));
+  const collectParts = [
+    pendingPix.length ? `${pendingPix.length} Pix: cobrar via QR/chave` : '',
+    cashOrders.length ? `${cashOrders.length} em dinheiro` : '',
+    cardOrders.length ? `${cardOrders.length} na maquininha` : '',
+  ].filter(Boolean);
+  text(collectParts.length ? collectParts.join('  •  ') : 'Nada a cobrar na entrega', 75, 400, '600 24px Arial', '#cbd5e1');
   text(routeOrganizationLabel(deliveries,route.id), 54, 463, '800 28px Arial', '#7dd3fc');
   if(deliveries.some(d=>d.is_urgent)) text('URGÊNCIAS: conferir a sequência indicada',54,495,'700 22px Arial','#fbbf24');
   let y = 522;

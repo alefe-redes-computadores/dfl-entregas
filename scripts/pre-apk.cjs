@@ -74,6 +74,7 @@ const tests=[
   'scripts/test-r245-search360-premium.cjs',
   'scripts/test-r244-site-combo-v3-dispatch-simulation.cjs',
   'scripts/test-r243-site-combo-v3-certification.cjs',
+  'scripts/test-one-experience-polish-20261221.cjs',
   'scripts/test-settlement-preview-never-settled.cjs',
   'scripts/test-r237-assistant-global.cjs',
   'scripts/test-r236-premium-assistant.cjs',

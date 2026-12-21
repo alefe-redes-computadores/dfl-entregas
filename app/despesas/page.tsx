@@ -365,7 +365,7 @@ export default function ExpensesPage() {
 
         <div className="text-center">
           <CalendarDays size={15} className="mx-auto text-rose-400" />
-          <p className="mt-1 text-sm font-black capitalize text-zinc-200">
+          <p className="mt-1 text-sm font-black text-zinc-200 first-letter:uppercase">
             {month.toLocaleDateString('pt-BR', {
               month: 'long',
               year: 'numeric',
@@ -401,7 +401,7 @@ export default function ExpensesPage() {
 
         <div className="grid grid-cols-3 divide-x divide-zinc-800/70">
           <Mini label="Categorias" value={String(analytics.categories.length)} />
-          <Mini label="Motoboys ativos" value={String(analytics.activeMotoboys)} />
+          <Mini label="Entregadores" value={String(analytics.activeMotoboys)} />
           <Mini
             label="Maior grupo"
             value={
@@ -514,7 +514,7 @@ export default function ExpensesPage() {
         {grouped.map(([key, items]) => (
           <div key={key}>
             <div className="mb-2 flex items-center justify-between px-1">
-              <p className="text-[10px] font-black capitalize text-zinc-500">
+              <p className="text-[10px] font-black text-zinc-500 first-letter:uppercase">
                 {dayLabel(key)}
               </p>
               <p className="text-[11px] font-bold text-zinc-700">
