@@ -416,3 +416,27 @@ Para cada mensagem de um pedido, o Entregas precisa receber, do Guardian e em le
 Regras: sem PII além do mascarado já exibido; leitura por pedido, sem consulta global; sem permissão nova de diagnóstico; estados vêm somente do Guardian. Com esse contrato, a aba Mensagens integra contadores e lista no próprio pedido, e V01 passa a CONFORME.
 
 Correção desta rodada: as linhas anteriores que afirmam que V01–V07 não têm tela de referência estão superadas. O PDF `FREEZE DESIGN E01` (28 estados, p.3–30) contém referências para V01, V02, V03 (parcial), V04, V05, V06. Esta seção substitui a classificação anterior.
+
+### P0 — recuperação operacional do cadastro (incidente 20/12/2026, 21:10)
+
+Causa raiz comprovada no código:
+- Uma tentativa é gravada no aparelho antes de `addDeliveries`. Quando o store recusa por número comercial já existente, a tentativa ficava gravada e nunca era liberada.
+- `assertAvailable()` e `reserveDeliveryAttempt()` bloqueavam qualquer novo cadastro enquanto existisse qualquer tentativa local (bloqueio global).
+- A tela de cadastro, com tentativa local, retornava só o cartão de recuperação e não renderizava o formulário; por isso não era possível corrigir o número.
+- Os estados `conflict` e `uncertain` não tinham saída operacional.
+
+Correção aplicada:
+- Bloqueio global removido. Tentativas são independentes; só a mesma identidade (revisão do primeiro pedido) continua única. A unicidade do documento permanece no store (`addDeliveries` recusa duplicidade antes de gravar).
+- Recusa comprovada antes da gravação (duplicidade ou lote inválido) dispara `release`, que refaz a leitura no servidor e libera somente se nenhum recibo desta tentativa existir (`deliveryAttemptNotWritten`). O original é arquivado em chave separada (`dfl:delivery-creation-released:v1:`), sem perda.
+- Cartão de recuperação mostra o botão "Liberar tentativa: nenhum pedido foi gravado por ela" quando a prova existe. `conflict` e `uncertain` com gravação possível continuam preservados e não liberam.
+- Formulário volta a aparecer junto com o cartão. Os campos preenchidos são mantidos após a recusa, permitindo corrigir somente o número.
+- Teste legado de bloqueio global atualizado para o novo contrato (`scripts/test-delivery-creation-recovery.cjs`), com casos novos de prova de não gravação e liberação.
+
+Validação local: `test-delivery-creation-recovery` PASS; `tsc --noEmit` OK; pre-apk 391 suítes EXIT=0.
+
+Não validado ainda (depende de lab e de homologação física):
+- Reprodução ponta a ponta do incidente real com 99Food e número duplicado.
+- Reinício do aplicativo e confirmação de novos cadastros independentes.
+- Liberação de uma tentativa histórica real no aparelho do proprietário.
+- Unicidade entre dispositivos: a garantia depende de `assertFreshRemoteImportIds` e da leitura remota antes da gravação; a transação de escrita precisa ser confirmada no store.
+- APK assinado para homologação: aguarda lab verde deste HEAD e determinação de assinatura.

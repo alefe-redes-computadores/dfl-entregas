@@ -7,7 +7,7 @@ import {useAppStore} from '@/store/useAppStore';
 import {dateKey} from '@/lib/operational-time';
 import {currentOpenShift} from '@/lib/operation/shift-context';
 import {toast} from '@/lib/operational-toast';
-import {assertDeliveryAttemptCurrent,classifyDeliveryAttempt,deliveryAttemptWriter,finishDeliveryAttempt,listDeliveryAttempts,reserveDeliveryAttempt,sameDeliveryAttemptContext,type StoredDeliveryAttempt,type DeliveryInboxLink} from '@/lib/operation/delivery-creation-recovery';
+import {assertDeliveryAttemptCurrent,classifyDeliveryAttempt,deliveryAttemptNotWritten,deliveryAttemptWriter,finishDeliveryAttempt,listDeliveryAttempts,releaseUnwrittenDeliveryAttempt,reserveDeliveryAttempt,sameDeliveryAttemptContext,type StoredDeliveryAttempt,type DeliveryInboxLink} from '@/lib/operation/delivery-creation-recovery';
 import {finishLinkedInboxDraft} from '@/lib/delivery-inbox';
 import {hasArchivedCutoverAttempt,discardArchivedCutoverAttempt} from '@/lib/operation/financial-cutover-recovery';
 import type {Delivery} from '@/types';
@@ -26,7 +26,7 @@ export function useDeliveryCreationRecovery(owner:string|undefined,onRecovered:(
  const [issue,setIssue]=useState('');
  const [ready,setReady]=useState(false);
  const [checking,setChecking]=useState(false);
- const [proof,setProof]=useState<{raw:string;state:'confirmed'|'absent'|'uncertain'|'conflict'}|null>(null);
+ const [proof,setProof]=useState<{raw:string;state:'confirmed'|'absent'|'uncertain'|'conflict';notWritten:boolean}|null>(null);
  const lock=useRef(false);
  const mounted=useRef(false);
  const sameAccount=()=>Boolean(owner&&firebaseAuthenticatedUid()===owner&&useAppStore.getState().user?.uid===owner);
@@ -44,7 +44,8 @@ export function useDeliveryCreationRecovery(owner:string|undefined,onRecovered:(
  },[refresh]);
  function assertAvailable(){
   if(!owner||!sameAccount())throw Error('A conta mudou. Reabra o cadastro.');
-  if(completedRef.current||lock.current||listDeliveryAttempts(localStorage,owner).length)throw Error('Confira a tentativa anterior antes de salvar outro pedido.');
+  // P0: sem bloqueio global. Só a mesma tentativa em andamento impede nova gravação.
+  if(completedRef.current||lock.current)throw Error('Aguarde a conferência em andamento antes de salvar.');
  }
  function reserve(orders:Delivery[],formDraft:DeliveryFormDraftLink|null,inbox:DeliveryInboxLink|null):StoredDeliveryAttempt{
   assertAvailable();
@@ -73,19 +74,26 @@ export function useDeliveryCreationRecovery(owner:string|undefined,onRecovered:(
   }));
   if(!sameAccount()||!mounted.current)throw Error('A conta ou a tela mudou.');
   assertDeliveryAttemptCurrent(localStorage,entry);
-  return classifyDeliveryAttempt(entry.attempt,evidence);
+  return {state:classifyDeliveryAttempt(entry.attempt,evidence),notWritten:deliveryAttemptNotWritten(entry.attempt,evidence),evidence};
  }
  function canDiscard(entry:StoredDeliveryAttempt){
   try{return sameAccount()&&proof?.raw===entry.raw&&proof.state==='absent'&&hasArchivedCutoverAttempt(localStorage,entry);}catch{return false;}
  }
- async function run(entry:StoredDeliveryAttempt,action:'inspect'|'acknowledge'|'retry'|'discard'){
+ async function run(entry:StoredDeliveryAttempt,action:'inspect'|'acknowledge'|'retry'|'discard'|'release'){
   if(lock.current||!sameAccount())return;
-  if(action!=='inspect'&&proof?.raw!==entry.raw)return;
+  // 'release' sempre refaz a leitura do servidor; não depende de prova anterior na tela.
+  if(action!=='inspect'&&action!=='release'&&proof?.raw!==entry.raw)return;
   if(action==='discard'&&!canDiscard(entry))return;
   lock.current=true;setChecking(true);setIssue('');
   try{
-   const state=await inspect(entry);
-   setProof({raw:entry.raw,state});
+   const {state,notWritten,evidence}=await inspect(entry);
+   setProof({raw:entry.raw,state,notWritten});
+   if(action==='release'){
+    releaseUnwrittenDeliveryAttempt(localStorage,entry,evidence);
+    if(mounted.current&&sameAccount())refresh();
+    toast.success('Tentativa liberada: nenhum pedido foi gravado por ela. Os dados foram preservados e o cadastro segue disponível.');
+    return;
+   }
    if(action==='acknowledge'){
     if(state!=='confirmed')throw Error('A confirmação anterior mudou. Confira o estado atual.');
     onRecovered();completedRef.current=true;setCompleted(true);

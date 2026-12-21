@@ -23,7 +23,10 @@ const s=new Memory();
 const a=api.reserveDeliveryAttempt(s,'owner-a',attempt());
 assert.equal(api.listDeliveryAttempts(s,'owner-a').length,1);
 assert.equal(api.listDeliveryAttempts(s,'owner-b').length,0);
-assert.throws(()=>api.reserveDeliveryAttempt(s,'owner-a',attempt([order(2)])),/anterior/);
+// P0: tentativas independentes não bloqueiam pedidos novos; a mesma identidade continua única.
+const independent=api.reserveDeliveryAttempt(s,'owner-a',attempt([order(2)]));assert.equal(api.listDeliveryAttempts(s,'owner-a').length,2);
+assert.throws(()=>api.reserveDeliveryAttempt(s,'owner-a',attempt([order(2)])),/já reservada/);
+api.finishDeliveryAttempt(s,independent);
 const b=api.reserveDeliveryAttempt(s,'owner-b',attempt([order(2)]));
 assert.equal(api.listDeliveryAttempts(s,'owner-a')[0].raw,a.raw);
 const evidence=(d,extra={})=>({id:d.id,exists:true,fromCache:false,hasPendingWrites:false,data:d,...extra});
@@ -119,3 +122,18 @@ assert(page.includes('if(platformManaged){\n        try{await assertNewFinancial
 assert(single.includes('if(newFinancialEncoding(delivery))await assertNewFinancialEncodingAuthorized();'));
 assert(batch.includes('if(items.some(newFinancialEncoding))await assertNewFinancialEncodingAuthorized();'));
 console.log('Financial admission precedes customer/receipt creation; authoritative store guards retained PASS');
+
+// P0 release: liberar somente com prova de não gravação; arquiva o original sem perda.
+{const r=new Memory();const e=api.reserveDeliveryAttempt(r,'owner-r',attempt([order(9)]));
+const foreign={id:order(9).id,exists:true,fromCache:false,hasPendingWrites:false,data:{id:order(9).id,created_at:'2026-01-01T00:00:00.000Z',manual_contact_revision:'bot-v1-ffffffff-ffff-4fff-8fff-ffffffffffff'}};
+const own={id:order(9).id,exists:true,fromCache:false,hasPendingWrites:false,data:{id:order(9).id,created_at:stamp,manual_contact_revision:order(9).manual_contact_revision}};
+const cached={id:order(9).id,exists:false,fromCache:true,hasPendingWrites:false};
+assert.equal(api.deliveryAttemptNotWritten(e.attempt,[foreign]),true);
+assert.equal(api.deliveryAttemptNotWritten(e.attempt,[own]),false);
+assert.equal(api.deliveryAttemptNotWritten(e.attempt,[cached]),false);
+assert.throws(()=>api.releaseUnwrittenDeliveryAttempt(r,e,[own]),/pode ter ocorrido/);
+assert.equal(r.getItem(e.key),e.raw);
+api.releaseUnwrittenDeliveryAttempt(r,e,[foreign]);
+assert.equal(api.listDeliveryAttempts(r,'owner-r').length,0);
+const archived=[...r.map.entries()].find(([k])=>k.includes('delivery-creation-released'));assert(archived&&archived[1]===e.raw);
+const fresh=api.reserveDeliveryAttempt(r,'owner-r',attempt([order(10)]));assert.equal(api.listDeliveryAttempts(r,'owner-r').length,1);api.finishDeliveryAttempt(r,fresh);}
