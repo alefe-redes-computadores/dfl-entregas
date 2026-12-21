@@ -1111,7 +1111,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
               {isNotStarted && <span className="shrink-0 rounded-full bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-bold text-amber-300">Montando</span>}
               {isInProgress && <span className="rounded-full bg-sky-500 px-2 py-0.5 text-[9px] font-bold uppercase text-white shadow-sm shadow-sky-500/30">{isReview ? "Em conferência" : "Na rua"}</span>}
             </div>
-            {!isOpen && !isCompleted && pendingDeliveriesCount>0 && <span className="mt-0.5 text-[10px] text-zinc-400">{pendingStopsCount===pendingDeliveriesCount?`${pendingDeliveriesCount} pendente${pendingDeliveriesCount!==1?'s':''}`:`${pendingDeliveriesCount} pedidos · ${pendingStopsCount} paradas`}</span>}
+            {!isOpen && !isCompleted && pendingDeliveriesCount>0 && <span className="mt-0.5 text-[10px] text-zinc-400">{pendingStopsCount===pendingDeliveriesCount?`${pendingDeliveriesCount} pendente${pendingDeliveriesCount!==1?'s':''}`:`${pendingDeliveriesCount} ${pendingDeliveriesCount===1?'pedido':'pedidos'} · ${pendingStopsCount} ${pendingStopsCount===1?'parada':'paradas'}`}</span>}
 
           </div>
         </div>
@@ -1159,8 +1159,8 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
         </div>
       )}
       {isOpen && totalStops>0 && <section aria-label="Resumo operacional da rota" className="mx-3 mb-2 space-y-2 rounded-xl border border-zinc-800 bg-zinc-950/30 p-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"><strong className="text-xs font-black tabular-nums text-zinc-100">{totalStops-pendingStopsCount} de {totalStops} paradas concluídas</strong>{!isVirtualRoute&&<span className="text-[11px] font-semibold text-sky-300">{routeOrganizationLabel(pendingDeliveries.length?pendingDeliveries:deliveries,route.id)}</span>}</div>
-        {totalDeliveries!==totalStops&&<p className="text-[11px] tabular-nums text-zinc-400">{totalDeliveries} pedidos · {pendingDeliveriesCount} pendentes</p>}
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"><strong className="text-xs font-black tabular-nums text-zinc-100">{totalStops-pendingStopsCount} de {totalStops} {totalStops===1?'parada concluída':'paradas concluídas'}</strong>{!isVirtualRoute&&<span className="text-[11px] font-semibold text-sky-300">{routeOrganizationLabel(pendingDeliveries.length?pendingDeliveries:deliveries,route.id)}</span>}</div>
+        {totalDeliveries!==totalStops&&<p className="text-[11px] tabular-nums text-zinc-400">{totalDeliveries} {totalDeliveries===1?'pedido':'pedidos'} · {pendingDeliveriesCount} {pendingDeliveriesCount===1?'pendente':'pendentes'}</p>}
         <div className="flex items-center gap-2"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-800"><div className="h-full rounded-full bg-emerald-400" style={{width:`${progressPercent}%`}}/></div><span className="text-[10px] font-bold tabular-nums text-zinc-400">{Math.round(progressPercent)}%</span></div>
         <OperationalFilterBar<StopFilter> label="Filtrar paradas da rota" value={stopFilter} onChange={changeStopFilter} options={[{value:'all',label:'Todas',count:totalStops},{value:'pending',label:'Pendentes',count:pendingStopsCount},{value:'completed',label:'Concluídas',count:totalStops-pendingStopsCount}]}/>
       </section>}
@@ -1262,7 +1262,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
             </button>
             {sequenceExpanded && (
               <div id={`sequence-${route.id}`}>
-                <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">{routePreviewStops.slice(0, sequenceShowAll ? undefined : 3).map((stop,index)=><div key={`${stop.number}-${stop.customer}`} className={`flex min-w-0 items-center gap-2 rounded-xl border px-2.5 py-2 ${index===0&&isInProgress?'border-amber-500/35 bg-amber-500/[.08]':'border-zinc-800 bg-zinc-950/45'}`}><span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg text-[11px] font-black ${index===0&&isInProgress?'bg-amber-400 text-zinc-950':'bg-zinc-800 text-zinc-200'}`}>{stop.number}</span><div className="min-w-0 flex-1"><p className="truncate text-[11px] font-bold text-zinc-200">{stop.customer}</p><p className="truncate text-[9px] text-zinc-500">{stop.place}{stop.grouped>1?` · ${stop.grouped} pedidos`:''}</p></div>{index===0&&isInProgress&&<span className="shrink-0 text-[8px] font-black uppercase text-amber-300">Próxima</span>}</div>)}</div>
+                <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">{routePreviewStops.slice(0, sequenceShowAll ? undefined : 3).map((stop,index)=><div key={`${stop.number}-${stop.customer}`} className={`flex min-w-0 items-center gap-2 rounded-xl border px-2.5 py-2 ${index===0&&isInProgress?'border-amber-500/35 bg-amber-500/[.08]':'border-zinc-800 bg-zinc-950/45'}`}><span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg text-[11px] font-black ${index===0&&isInProgress?'bg-amber-400 text-zinc-950':'bg-zinc-800 text-zinc-200'}`}>{stop.number}</span><div className="min-w-0 flex-1"><p className="truncate text-[11px] font-bold text-zinc-200">{stop.customer}</p><p className="truncate text-[9px] text-zinc-500">{stop.place}{stop.grouped>1?` · ${stop.grouped} ${stop.grouped===1?'pedido':'pedidos'}`:''}</p></div>{index===0&&isInProgress&&<span className="shrink-0 text-[8px] font-black uppercase text-amber-300">Próxima</span>}</div>)}</div>
                 {routePreviewStops.length>3&&<button type="button" onClick={()=>setSequenceShowAll(value=>!value)} aria-expanded={sequenceShowAll} className="mt-2 min-h-10 w-full rounded-lg border border-zinc-800/80 text-[10px] font-black text-sky-300 active:bg-sky-500/5">{sequenceShowAll?'Mostrar apenas 3 paradas':`Ver todas · mais ${routePreviewStops.length-3}`}</button>}
               </div>
             )}
@@ -1450,7 +1450,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
                     <MapPinned size={11} /> Precisão
                   </p>
                   <p className="mt-1 text-xs font-bold text-zinc-200">
-                    {pendingStopGroups.length - optimizerApproximateIds.length}/{pendingStopGroups.length} paradas
+                    {pendingStopGroups.length - optimizerApproximateIds.length}/{pendingStopGroups.length} {pendingStopGroups.length===1?'parada':'paradas'}
                   </p>
                 </div>
               </div>

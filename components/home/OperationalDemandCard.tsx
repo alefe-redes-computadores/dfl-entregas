@@ -70,7 +70,7 @@ export function OperationalDemandCard({actionableOnly=false}:{actionableOnly?:bo
         <div className="min-w-0 flex-1">
           <p className="text-[9px] font-black uppercase tracking-[.12em] text-zinc-500">Agora · leitura interna</p>
           <p className={`text-[12px] font-black ${label[1]}`}>{label[0]}</p>
-          <p className="truncate text-[10px] text-zinc-500">{signal.freshness === 'fresh' ? `${signal.queue} na fila · ${signal.preparing} em preparo · ${signal.driversActive} motoboys ativos` : signal.reason}</p>
+          <p className="truncate text-[10px] text-zinc-500">{signal.freshness === 'fresh' ? `${signal.queue} na fila · ${signal.preparing} em preparo · ${signal.driversActive} ${signal.driversActive===1?'motoboy ativo':'motoboys ativos'}` : signal.reason}</p>
         </div>
         <button type="button" onClick={() => setExpanded(value => !value)} aria-expanded={expanded} aria-controls="dfl-r246-demand-detail" aria-label={expanded ? 'Recolher detalhes de demanda' : 'Expandir detalhes de demanda'} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-zinc-800 text-zinc-400 active:bg-zinc-800"><ChevronDown size={17} className={expanded ? 'rotate-180 transition-transform' : 'transition-transform'} /></button>
       </div>
@@ -81,8 +81,8 @@ export function OperationalDemandCard({actionableOnly=false}:{actionableOnly?:bo
           <div className="rounded-xl bg-zinc-950/70 p-2"><strong className="block text-lg text-zinc-100">{signal.preparing}</strong><span className="text-zinc-500">Em preparo</span></div>
           <div className="rounded-xl bg-zinc-950/70 p-2"><strong className="block text-lg text-zinc-100">{signal.driversFree}</strong><span className="text-zinc-500">Sem rota na rua*</span></div>
         </div>
-        <p className="flex items-center gap-1.5 text-[10px] text-zinc-400"><Users size={13} /> {signal.routeAssembly} rotas em montagem · {signal.routesOnStreet} na rua · {signal.pendingCommercial} aguardando confirmação comercial</p>
-        <p className="flex items-center gap-1.5 text-[10px] text-zinc-400"><Clock3 size={13} /> Sincronização: {signal.freshness === 'fresh' ? 'recente' : signal.freshness} · amostra de {signal.sampledOrders} pedidos nas últimas 2h · confiança {signal.confidence}</p>
+        <p className="flex items-center gap-1.5 text-[10px] text-zinc-400"><Users size={13} /> {signal.routeAssembly} {signal.routeAssembly===1?'rota':'rotas'} em montagem · {signal.routesOnStreet} na rua · {signal.pendingCommercial} aguardando confirmação comercial</p>
+        <p className="flex items-center gap-1.5 text-[10px] text-zinc-400"><Clock3 size={13} /> Sincronização: {signal.freshness === 'fresh' ? 'recente' : signal.freshness} · amostra de {signal.sampledOrders} {signal.sampledOrders===1?'pedido':'pedidos'} nas últimas 2h · confiança {signal.confidence}</p>
         {(signal.futureScheduled > 0 || signal.conflictingIdentities > 0 || signal.driverAssignmentUnknown > 0) && <p className="text-[10px] text-amber-300">{signal.futureScheduled} agendados futuros fora da fila · {signal.conflictingIdentities} identidades conflitantes · {signal.driverAssignmentUnknown} atribuições não confirmadas</p>}
         <div className="space-y-2">
           <p className="text-[10px] font-bold text-zinc-400">Revisão manual · apenas nesta tela</p>

@@ -105,7 +105,7 @@ export default function CustomerDuplicatesPage() {
     if (mergeInFlight.current) return;
     const sources=group.members.filter(row=>row.customer.id!==target.id && Boolean(directDuplicateEvidence(group,target.id,row.customer.id)));
     if (sources.length < 2 || sources.length!==group.members.length-1) return;
-    if (!(await confirmOperationalAction({title:'Consolidar cadastros?',description:`Consolidar ${sources.length} cadastros em ${target.name}? Os cadastros têm nome e telefone informado em comum. Confirme a identidade de cada pessoa e verifique os endereços.`,confirmLabel:'Consolidar cadastros',danger:true})))return;
+    if (!(await confirmOperationalAction({title:'Consolidar cadastros?',description:`Consolidar ${sources.length} ${sources.length===1?'cadastro':'cadastros'} em ${target.name}? Os cadastros têm nome e telefone informado em comum. Confirme a identidade de cada pessoa e verifique os endereços.`,confirmLabel:'Consolidar cadastros',danger:true})))return;
     if(mergeInFlight.current)return;
     mergeInFlight.current=true; setBusy(group.key);
     let moved=0,completed=0;
@@ -115,7 +115,7 @@ export default function CustomerDuplicatesPage() {
         moved+=result.deliveriesMoved; completed++;
       }
       await refreshHistory();
-      toast.success(`${completed} cadastros unificados.`,{description:`${moved} ${moved===1?'entrega transferida':'entregas transferidas'}, sem apagar endereços.`});
+      toast.success(`${completed} ${completed===1?'cadastro unificado':'cadastros unificados'}.`,{description:`${moved} ${moved===1?'entrega transferida':'entregas transferidas'}, sem apagar endereços.`});
     }catch(error){toast.error(`Unificação parcial: ${completed}/${sources.length}.`,{description:error instanceof Error?error.message:'Revise o grupo; já unificados permanecem salvos.'});}
     finally { mergeInFlight.current=false; setBusy(null); }
   };
@@ -179,7 +179,7 @@ export default function CustomerDuplicatesPage() {
       </section>
 
       {strongPairs.length>0&&<button type="button" disabled={Boolean(busy)} onClick={()=>void consolidateStrong()} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-xs font-black text-emerald-200"><GitMerge size={17}/> Revisar correspondências · {Math.min(strongPairs.length,20)}</button>}
-      {(history.length>0||historyError)&&<details className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-3"><summary className="min-h-10 cursor-pointer text-xs font-bold text-zinc-200">Histórico de unificações · {history.length}</summary>{historyError&&<button type="button" className="text-xs text-amber-300" onClick={()=>void refreshHistory()}>Não foi possível consultar. Tentar novamente</button>}{history.map(h=><div key={h.id} className="mt-2 rounded-xl border border-zinc-800 p-3"><p className="text-xs font-bold text-zinc-200">{h.sourceName} → {h.targetName}</p><p className="mt-1 text-[10px] text-zinc-500">{h.deliveriesMoved} pedidos · {new Date(h.at).toLocaleDateString('pt-BR')} · {h.status==='merged'?'Unificado':'Desfeito'}</p>{h.status==='merged'&&<button type="button" disabled={Boolean(busy)} onClick={()=>void undoIdentity(h.id)} className="mt-2 min-h-10 rounded-lg border border-amber-500/25 px-3 text-xs font-bold text-amber-300">Desfazer unificação</button>}</div>)}</details>}
+      {(history.length>0||historyError)&&<details className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-3"><summary className="min-h-10 cursor-pointer text-xs font-bold text-zinc-200">Histórico de unificações · {history.length}</summary>{historyError&&<button type="button" className="text-xs text-amber-300" onClick={()=>void refreshHistory()}>Não foi possível consultar. Tentar novamente</button>}{history.map(h=><div key={h.id} className="mt-2 rounded-xl border border-zinc-800 p-3"><p className="text-xs font-bold text-zinc-200">{h.sourceName} → {h.targetName}</p><p className="mt-1 text-[10px] text-zinc-500">{h.deliveriesMoved} {h.deliveriesMoved===1?'pedido':'pedidos'} · {new Date(h.at).toLocaleDateString('pt-BR')} · {h.status==='merged'?'Unificado':'Desfeito'}</p>{h.status==='merged'&&<button type="button" disabled={Boolean(busy)} onClick={()=>void undoIdentity(h.id)} className="mt-2 min-h-10 rounded-lg border border-amber-500/25 px-3 text-xs font-bold text-amber-300">Desfazer unificação</button>}</div>)}</details>}
       {nothingToReview&&<div role="status" className="flex flex-col items-center gap-1.5 rounded-2xl border border-zinc-800 bg-zinc-900/40 px-6 py-9 text-center"><span className="grid h-12 w-12 place-items-center rounded-full bg-emerald-500/10 text-emerald-300"><ShieldCheck size={24}/></span><p className="mt-1 text-sm font-black text-zinc-100">Nenhum possível duplicado</p><p className="text-xs text-zinc-500">Quando surgirem cadastros parecidos, eles aparecem aqui para revisão. Nada é unificado sem confirmação.</p></div>}
       {!nothingToReview&&<>
       <div className="rounded-[18px] border border-zinc-800 bg-zinc-900/35 p-3">
@@ -205,7 +205,7 @@ export default function CustomerDuplicatesPage() {
           const chosen=group.members.find(row=>row.customer.id===primaryByGroup[group.key])||group.members[0];
           return <section key={group.key} className="rounded-[24px] border border-amber-500/20 bg-zinc-900/55 p-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
-              <div><p className="text-[10px] font-black uppercase tracking-widest text-amber-400">Grupo para revisão</p><h2 className="mt-1 text-base font-black text-zinc-100">{group.name}</h2><p className="mt-1 text-[11px] text-zinc-500">{group.members.length} cadastros · {group.totalOrders} pedidos vinculados</p></div>
+              <div><p className="text-[10px] font-black uppercase tracking-widest text-amber-400">Grupo para revisão</p><h2 className="mt-1 text-base font-black text-zinc-100">{group.name}</h2><p className="mt-1 text-[11px] text-zinc-500">{group.members.length} {group.members.length===1?'cadastro':'cadastros'} · {group.totalOrders} {group.totalOrders===1?'pedido vinculado':'pedidos vinculados'}</p></div>
               <label className="flex items-center gap-2 text-xs text-zinc-400"><input type="checkbox" checked={selectedGroups.includes(reviewKey)} onChange={e=>setSelectedGroups(old=>e.target.checked?[...old,reviewKey]:old.filter(k=>k!==reviewKey))}/> Selecionar</label>
             </div>
             <div className="mt-3 flex gap-2"><button type="button" onClick={()=>setReviewOpen(reviewOpen===group.key?null:group.key)} className="min-h-11 flex-1 rounded-xl bg-amber-500/10 text-xs font-black text-amber-200">{reviewOpen===group.key?'Recolher':'Comparar cadastros'}</button><button type="button" onClick={()=>void dismissGroups([reviewKey])} className="min-h-11 rounded-xl border border-zinc-700 px-3 text-xs text-zinc-300">Não são duplicados</button></div>

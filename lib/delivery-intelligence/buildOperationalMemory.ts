@@ -658,7 +658,7 @@ export function buildOperationalMemoryInsights(
         minimumSample,
       ),
       title: `${neighborhoodPattern.neighborhood} concentra pedidos perto de ${String(neighborhoodPattern.hour).padStart(2, '0')}h`,
-      summary: `${neighborhoodPattern.deliveries} de ${neighborhoodPattern.neighborhoodSample} entregas desse bairro entraram nessa hora.`,
+      summary: `${neighborhoodPattern.deliveries} de ${neighborhoodPattern.neighborhoodSample} ${neighborhoodPattern.neighborhoodSample===1?'entrega':'entregas'} desse bairro ${neighborhoodPattern.deliveries===1?'entrou':'entraram'} nessa hora.`,
       explanation:
         'O padrão combina bairro estruturado com horário real de criação do pedido. Ele ajuda a antecipar agrupamentos, mas não mede trânsito, distância ou dificuldade do bairro.',
       sampleSize: neighborhoodPattern.neighborhoodSample,
@@ -701,7 +701,7 @@ export function buildOperationalMemoryInsights(
         : `${recurring.customerName} aparece com frequência na operação`,
       summary: stableAddress
         ? `${round(recurring.addressConsistency)}% das entregas registradas para esse cliente usam o mesmo endereço textual.`
-        : `${recurring.deliveries} entregas formam uma amostra útil, com ${recurring.distinctAddresses} endereço${recurring.distinctAddresses === 1 ? '' : 's'} registrado${recurring.distinctAddresses === 1 ? '' : 's'}.`,
+        : `${recurring.deliveries} ${recurring.deliveries===1?'entrega':'entregas'} formam uma amostra útil, com ${recurring.distinctAddresses} endereço${recurring.distinctAddresses === 1 ? '' : 's'} registrado${recurring.distinctAddresses === 1 ? '' : 's'}.`,
       explanation:
         'Isto é memória operacional baseada no histórico de pedidos. Endereço textual igual não prova coordenada igual; por isso o Maps e o bairro estruturado continuam sendo dados importantes.',
       sampleSize: recurring.deliveries,
@@ -768,7 +768,7 @@ export function buildOperationalMemoryInsights(
       summary:
         contextualAnomalies.length === 1
           ? '1 rota ficou bem acima da mediana do próprio grupo de paradas.'
-          : `${contextualAnomalies.length} rotas ficaram bem acima da mediana do próprio grupo de paradas.`,
+          : `${contextualAnomalies.length} ${contextualAnomalies.length===1?'rota ficou':'rotas ficaram'} bem acima da mediana do próprio grupo de paradas.`,
       explanation:
         'A comparação usa somente rotas confiáveis com quantidade de paradas semelhante. Ainda assim, o sinal não atribui causa ao entregador: trânsito, espera no cliente, distância e composição da rota podem explicar a diferença.',
       sampleSize: worst.comparisonSample,

@@ -231,7 +231,7 @@ export default function TeamPage() {
         />
       </div>
 
-      <p className="rounded-xl border border-zinc-800 p-3 text-[11px] text-zinc-400">{roster?`Equipe confirmada no expediente: ${roster.teamMemberIds.length} internos e ${roster.motoboyIds.length} motoboys.`:'Presença do expediente não registrada.'} Cadastro ativo não equivale a presença.</p>
+      <p className="rounded-xl border border-zinc-800 p-3 text-[11px] text-zinc-400">{roster?`Equipe confirmada no expediente: ${roster.teamMemberIds.length} internos e ${roster.motoboyIds.length} ${roster.motoboyIds.length===1?'motoboy':'motoboys'}.`:'Presença do expediente não registrada.'} Cadastro ativo não equivale a presença.</p>
       <div className="relative">
         <Search
           size={16}

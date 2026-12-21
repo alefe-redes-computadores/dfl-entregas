@@ -530,7 +530,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
     if(parsed.drinks.length){setDrinks(normalizeBeverageList(parsed.drinks).join(', '));setBeverageLinks([]);identified.push('Bebidas')}
     if(parsed.observations.length){setObservation(current=>{const incoming=parsed.observations.join(' - ');return current&&!current.includes(incoming)?`${current} - ${incoming}`:current||incoming});identified.push('Obs')}
     const routeResolution=resolveParsedRoute(parsed.routeNumber,parsed.motoboyHint);if(routeResolution.routeId&&!routeSelectionTouched.current){setRouteId(routeResolution.routeId);identified.push(`Rota ${routeResolution.candidates[0].name}`)}
-    if(parsedOrders.length>1){setExtraIfoodOrders(parsedOrders.slice(1).map((item,index)=>({id:`extra-${Date.now()}-${index}-${Math.random().toString(36).slice(2,6)}`,orderId:item.orderId,ifoodId:item.ifoodId,confirmationCode:item.confirmationCode,customerName:item.customerName,customerCharge:item.financialReview?'':item.customerCharge||item.value||'',subsidy:item.subsidy,paymentMethod:item.paymentMethod||'dinheiro',isPaid:item.isPaid,changeFor:item.changeFor?formatCurrencyInput(item.changeFor.replace(/\D/g,'')):'',address:item.address,phone:item.phone||'',mapsLink:item.mapsLink||'',drinks:normalizeBeverageList(item.drinks).join(', '),observation:item.observations.join(' - '),notifyWhatsapp:false})));identified.push(`${parsedOrders.length} pedidos reconhecidos`)}else setExtraIfoodOrders([]);
+    if(parsedOrders.length>1){setExtraIfoodOrders(parsedOrders.slice(1).map((item,index)=>({id:`extra-${Date.now()}-${index}-${Math.random().toString(36).slice(2,6)}`,orderId:item.orderId,ifoodId:item.ifoodId,confirmationCode:item.confirmationCode,customerName:item.customerName,customerCharge:item.financialReview?'':item.customerCharge||item.value||'',subsidy:item.subsidy,paymentMethod:item.paymentMethod||'dinheiro',isPaid:item.isPaid,changeFor:item.changeFor?formatCurrencyInput(item.changeFor.replace(/\D/g,'')):'',address:item.address,phone:item.phone||'',mapsLink:item.mapsLink||'',drinks:normalizeBeverageList(item.drinks).join(', '),observation:item.observations.join(' - '),notifyWhatsapp:false})));identified.push(`${parsedOrders.length} ${parsedOrders.length===1?'pedido reconhecido':'pedidos reconhecidos'}`)}else setExtraIfoodOrders([]);
     if(!identified.length){toast.error('Nenhum dado reconhecido no texto.');return}
     if(Capacitor.isNativePlatform())void Haptics.impact({style:ImpactStyle.Heavy}).catch(()=>undefined);
     const parseQuality=assessContextualParseQuality(parsedOrders,origin,fulfillmentMode);
@@ -836,7 +836,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
         if(drafts.length===1 && notifyWhatsapp && fulfillmentMode==='delivery') {
           void kickManualCreated(deliveriesToCreate[0].id).catch(() => toast.warning('Pedido salvo; acompanhamento sem confirmação de envio.'));
         }
-        toast.success(drafts.length>1?`${drafts.length} pedidos cadastrados nos endereços conferidos.`:'Entrega cadastrada com sucesso!');
+        toast.success(drafts.length>1?`${drafts.length} ${drafts.length===1?'pedido cadastrado':'pedidos cadastrados'} nos endereços conferidos.`:'Entrega cadastrada com sucesso!');
       }else{
         const customerAddress=fulfillmentMode==='pickup'?'':fulfillmentMode==='delivery'?cleanStreet:streetAddress.trim();
         let customerId=placeSelection?.customerId||'';if(!placeSelection&&customerName.trim()){registrationStage='cliente';const r228r3CustomerAt=Date.now();try {customerId=await findOrCreateCustomer(customerName,{address:customerAddress||undefined,phone:rawPhone||undefined,mapsLink:fulfillmentMode==='pickup'?undefined:mapsLink.trim()||undefined,observation:cleanObservation||undefined,origin,preferredCustomerId:selectedCustomerId||undefined,temporaryCustomerId:temporaryCustomerId===selectedCustomerId?temporaryCustomerId||undefined:undefined});recordActionLatency('delivery_form_customer',Date.now()-r228r3CustomerAt,'confirmed');}catch(customerError){recordActionLatency('delivery_form_customer',Date.now()-r228r3CustomerAt,'failed');throw customerError;}}
@@ -1099,7 +1099,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
               <div className="mt-2 grid grid-cols-2 gap-1.5 min-[390px]:grid-cols-3">
                 {liveGuide.map((item)=><div key={item.key} className={`min-w-0 rounded-xl border px-2.5 py-2 ${item.state==='complete'?'border-emerald-500/25 bg-emerald-500/[.08]':item.state==='partial'?'border-amber-500/25 bg-amber-500/[.07]':'border-zinc-800 bg-zinc-900/55'}`}><div className="flex items-center gap-1.5"><span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${item.state==='complete'?'bg-emerald-400':item.state==='partial'?'bg-amber-400':'bg-zinc-700'}`}/><b className={`truncate text-[11px] ${item.state==='complete'?'text-emerald-300':item.state==='partial'?'text-amber-300':'text-zinc-500'}`}>{item.label}</b><span className="sr-only">{item.state==='complete'?'Identificado':item.state==='partial'?'Incompleto':'Não identificado'}</span></div><p title={item.value||item.hint} className="mt-1 truncate text-[11px] text-zinc-300">{item.value||item.hint}</p>{item.state==='partial'&&item.value&&<p className="mt-1 text-[10px] text-amber-200">{item.hint}</p>}</div>)}
               </div>
-              {liveParsedOrders.length>1&&<p className="mt-2 text-[9px] font-bold text-violet-300">{liveParsedOrders.length} pedidos detectados · revisão individual antes de salvar</p>}
+              {liveParsedOrders.length>1&&<p className="mt-2 text-[9px] font-bold text-violet-300">{liveParsedOrders.length} {liveParsedOrders.length===1?'pedido detectado':'pedidos detectados'} · revisão individual antes de salvar</p>}
             </div>
           )}
 
@@ -1212,7 +1212,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
         {origin === 'ifood' && extraIfoodOrders.length > 0 && (
           <section className="rounded-[24px] border border-violet-500/25 bg-violet-500/[.055] p-3" aria-label="Pedidos na mesma parada">
             <div className="mb-2 flex items-start justify-between gap-2">
-              <div><p className="text-[10px] font-black uppercase tracking-widest text-violet-300">Lote iFood · {extraIfoodOrders.length + 1} pedidos</p><p className="mt-1 text-[10px] text-zinc-400">Toque no número para editar cada pedido. Salve todos no final.</p></div>
+              <div><p className="text-[10px] font-black uppercase tracking-widest text-violet-300">Lote iFood · {extraIfoodOrders.length + 1} {(extraIfoodOrders.length + 1)===1?'pedido':'pedidos'}</p><p className="mt-1 text-[10px] text-zinc-400">Toque no número para editar cada pedido. Salve todos no final.</p></div>
               <UsersRound size={16} className="shrink-0 text-violet-300" />
             </div>
             <div role="tablist" aria-label="Alternar pedido da parada" className="flex gap-2 overflow-x-auto pb-1">
@@ -1352,7 +1352,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
               {customerIdentity.kind === 'existing'
                 ? `Cliente encontrado: ${customerIdentity.customer?.name}. Nome e identidade são compatíveis; o cadastro será reutilizado.`
                 : customerIdentity.kind === 'multiple'
-                  ? `${customerIdentity.count} clientes compatíveis encontrados. Escolha um para evitar associação errada.`
+                  ? `${customerIdentity.count} ${customerIdentity.count===1?'cliente compatível encontrado':'clientes compatíveis encontrados'}. Escolha um para evitar associação errada.`
                   : customerIdentity.kind === 'same_address'
                     ? `${customerIdentity.count} ${customerIdentity.count===1?'cliente':'clientes'} já usam este endereço, mas o nome não confere. Será mantido como pessoa diferente até você selecionar alguém manualmente.`
                     : 'Cliente novo: será cadastrado com os dados deste pedido.'}
@@ -1618,7 +1618,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
          </details>
 
          <PremiumButton type="submit" size="lg" fullWidth className="mt-2" disabled={isSaving||!recovery.ready||recovery.checking||recovery.completed}>
-          {isSaving ? 'Salvando...' : extraIfoodOrders.length ? `Salvar ${extraIfoodOrders.length + 1} pedidos` : noticeSelected ? 'Salvar e autorizar avisos' : 'Salvar entrega'}
+          {isSaving ? 'Salvando...' : extraIfoodOrders.length ? `Salvar ${extraIfoodOrders.length + 1} ${(extraIfoodOrders.length + 1)===1?'pedido':'pedidos'}` : noticeSelected ? 'Salvar e autorizar avisos' : 'Salvar entrega'}
         </PremiumButton>
       </form>
       {pendingContactCustomer&&<CustomerDestinationSheet customer={customers.find(c=>c.id===pendingContactCustomer.id)||pendingContactCustomer} initialDestination={pendingPlaceDestination} addressRequired={fulfillmentMode==='delivery'} onUseTemporary={origin==='loja'?(chosenPhone,destination)=>{

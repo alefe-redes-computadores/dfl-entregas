@@ -115,7 +115,7 @@ export default function StaffReadinessPage(){
         {(report.accountsTruncated||report.requestsTruncated)&&<p className="rounded-xl border border-amber-500/25 bg-amber-500/[.055] p-3 text-xs text-amber-200">A amostra atingiu o limite. Os números não representam toda a base.</p>}
       </section>
       <StaffPanel icon={Database} title="Solicitações operacionais" tone="sky"
-        subtitle={`${report.requests.sampled} registros consultados · ${report.requests.pending} pendentes · ${report.requests.inFlight} em análise · ${report.requests.closed} encerrados.`}>
+        subtitle={`${report.requests.sampled} ${report.requests.sampled===1?'registro consultado':'registros consultados'} · ${report.requests.pending} ${report.requests.pending===1?'pendente':'pendentes'} · ${report.requests.inFlight} em análise · ${report.requests.closed} encerrados.`}>
         <p className="mt-3 text-[11px] leading-relaxed text-zinc-500">Amostra limitada a 100 registros, sem varredura contínua ou garantia de ordem.</p>
       </StaffPanel>
       <section className="space-y-2"><p className="px-1 text-xs font-black text-zinc-200">Próximas ações</p>

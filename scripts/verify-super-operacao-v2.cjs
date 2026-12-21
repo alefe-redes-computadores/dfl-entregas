@@ -44,7 +44,7 @@ const checks = [
   ],
   [
     'multi pedido melhorado',
-    (f.n.includes('Usar cliente principal nos pedidos') || (f.n.includes('role="tablist"') && f.n.includes('setActiveDraftId(draft.id)') && f.n.includes('Salvar ${extraIfoodOrders.length + 1} pedidos'))),
+    (f.n.includes('Usar cliente principal nos pedidos') || (f.n.includes('role="tablist"') && f.n.includes('setActiveDraftId(draft.id)') && f.n.includes("Salvar ${extraIfoodOrders.length + 1} ${(extraIfoodOrders.length + 1)===1?'pedido':'pedidos'}"))),
   ],
   [
     'ranking exclui operacional',
@@ -65,7 +65,7 @@ const checks = [
   ],
   [
     'card fala parada',
-    f.c.includes('pedidos nesta parada') && f.c.includes('groupedPending'),
+    f.c.includes("'pedido':'pedidos'} nesta parada") && f.c.includes('groupedPending'),
   ],
 ];
 

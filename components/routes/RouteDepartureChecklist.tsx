@@ -366,7 +366,7 @@ export function RouteDepartureChecklist({
 
         </div>
         <div data-dfl-checklist-footer="true" className="shrink-0 border-t border-zinc-800 bg-[#151515] px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
-        {!complete&&!busy&&taskKeys.length-done>0&&<p role="status" className="mb-2 text-xs text-zinc-300">{taskKeys.length-done===1?'Falta 1 item':`Faltam ${taskKeys.length-done} itens`} · marque cada item conferido</p>}
+        {!complete&&!busy&&taskKeys.length-done>0&&<p role="status" className="mb-2 text-xs text-zinc-300">{taskKeys.length-done===1?'Falta 1 item':`Faltam ${taskKeys.length-done} ${(taskKeys.length-done)===1?'item':'itens'}`} · marque cada item conferido</p>}
           <button
           type="button"
           disabled={busy||!complete}

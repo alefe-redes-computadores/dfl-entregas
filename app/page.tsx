@@ -412,7 +412,7 @@ export default function HomePage() {
             <p className="text-[9px] font-black uppercase tracking-[0.18em] text-zinc-600">Operação do período</p>
             <h2 className="mt-0.5 font-heading text-base font-black text-zinc-100">Visão rápida</h2>
           </div>
-          <p className="text-[10px] font-bold text-zinc-500">{pendingOrders > 0 ? `${pendingOrders} pendentes` : 'Pedidos em dia'}</p>
+          <p className="text-[10px] font-bold text-zinc-500">{pendingOrders > 0 ? `${pendingOrders} ${pendingOrders===1?'pendente':'pendentes'}` : 'Pedidos em dia'}</p>
         </div>
         <div role="group" aria-label="Período da visão" className="flex gap-1.5 px-1">
           <span aria-current="true" className="min-h-9 flex-1 rounded-xl bg-zinc-100 px-3 py-2 text-center text-[11px] font-black text-zinc-900">Hoje</span>
@@ -471,7 +471,7 @@ export default function HomePage() {
           </div>
         </div>
         <div className="px-1" aria-label="Distribuição dos pedidos">
-          <div className="flex items-center justify-between gap-2"><span className="text-xs font-black text-zinc-200">{distribution==='modality'?'Pedidos por modalidade':'Pedidos por origem'}</span><span className="text-[10px] font-bold text-emerald-300">{completedOrders} concluídos</span></div><div role="group" aria-label="Distribuir pedidos" className="mt-2 grid grid-cols-2 gap-1 rounded-xl bg-zinc-950/60 p-1">{(['modality','origin'] as const).map(mode=><button key={mode} type="button" aria-pressed={distribution===mode} onClick={()=>setDistribution(mode)} className={'min-h-10 rounded-lg text-xs font-bold '+(distribution===mode?'bg-zinc-800 text-zinc-100':'text-zinc-400')}>{mode==='origin'?'Por origem':'Por modalidade'}</button>)}</div>
+          <div className="flex items-center justify-between gap-2"><span className="text-xs font-black text-zinc-200">{distribution==='modality'?'Pedidos por modalidade':'Pedidos por origem'}</span><span className="text-[10px] font-bold text-emerald-300">{completedOrders} {completedOrders===1?'concluído':'concluídos'}</span></div><div role="group" aria-label="Distribuir pedidos" className="mt-2 grid grid-cols-2 gap-1 rounded-xl bg-zinc-950/60 p-1">{(['modality','origin'] as const).map(mode=><button key={mode} type="button" aria-pressed={distribution===mode} onClick={()=>setDistribution(mode)} className={'min-h-10 rounded-lg text-xs font-bold '+(distribution===mode?'bg-zinc-800 text-zinc-100':'text-zinc-400')}>{mode==='origin'?'Por origem':'Por modalidade'}</button>)}</div>
           {distributionOrders.length===0?<p className="px-1 py-3 text-xs text-zinc-400">Nenhum pedido neste recorte.</p>:<div className="mt-2 divide-y divide-zinc-800/70">
             {distribution==='origin'?<>
               {groupedOrigins.others.filter(row=>row.origin!=='unknown'||row.count>0).map(row=>{const origin=row.origin as 'ifood'|'food99'|'keeta'|'unknown';return <Link key={origin} href={orderHref({origin,status:summaryStatus})} className="flex min-h-12 items-center gap-2.5 py-1.5"><DeliveryOriginBadge channel={origin} size="compact"/><span className="min-w-0 flex-1"><span className="block text-xs font-semibold text-zinc-200">{CONTEXT_ORIGIN_LABEL[origin]}</span><span className="mt-1.5 block h-1.5 rounded-full bg-zinc-800"><span className={'block h-full rounded-full '+originBarTone[origin]} style={{width:distributionShare(row.count)+'%'}}/></span></span><b className="w-6 text-right text-sm tabular-nums">{row.count}</b></Link>})}
@@ -552,7 +552,7 @@ export default function HomePage() {
             <div className="min-w-0 rounded-xl border border-emerald-500/15 bg-emerald-500/[.07] px-1 py-2.5"><b className="break-words text-sm font-black text-emerald-300">{receipt?money(driverSettlement?.net):estimate?money(driverDay.fee.amount):'Consultar'}</b><p className="mt-0.5 text-[10px] leading-tight text-zinc-400">{receipt?'Líquido registrado':estimate?'Bruto estimado':'Remuneração'}</p></div>
             <div className="min-w-0 rounded-xl bg-zinc-950/40 px-1 py-2.5"><b className="text-lg font-black text-zinc-100">{driverDay.completedRoutes}</b><p className="text-[10px] leading-tight text-zinc-400">Rotas realizadas</p></div>
           </div>}
-          {driverDay&&driverDay.includedCollectionIds.length>0&&!receipt&&<p className="rounded-xl bg-sky-500/[.06] p-2 text-[11px] text-sky-200">{driverDay.physicalDeliveryCount} visitas + {driverDay.includedCollectionIds.length} coletas · {driverDay.remunerableCount} serviços na regra contratada</p>}
+          {driverDay&&driverDay.includedCollectionIds.length>0&&!receipt&&<p className="rounded-xl bg-sky-500/[.06] p-2 text-[11px] text-sky-200">{driverDay.physicalDeliveryCount} {driverDay.physicalDeliveryCount===1?'visita':'visitas'} + {driverDay.includedCollectionIds.length} {driverDay.includedCollectionIds.length===1?'coleta':'coletas'} · {driverDay.remunerableCount} serviços na regra contratada</p>}
           <div aria-label="Estado do acerto" className="space-y-2 border-t border-zinc-800 pt-2">
             <div className="flex flex-wrap items-center justify-between gap-1"><span className="text-[11px] font-bold text-zinc-400">Acerto do período</span><span className="text-[11px] font-bold text-amber-200">{status}</span></div>
             {driverSettlement?.state!=='conflict'&&driverSettlement&&(receipt||driverSettlement.advances!==0||driverSettlement.deductions!==0||driverSettlement.additions!==0)&&<div className="grid grid-cols-2 gap-2 text-[10px] text-zinc-400">
@@ -671,8 +671,8 @@ export default function HomePage() {
             ) : null
           ))}
           {compactOpenRoutes && openRoutes.length > 3 && (
-            <button type="button" onClick={() => setCompactOpenRoutes(false)} className="min-h-11 rounded-2xl border border-zinc-700 bg-zinc-900/70 px-4 text-xs font-bold text-zinc-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400" aria-label={`Exibir todas as ${openRoutes.length} rotas abertas`}>
-              Exibir mais {openRoutes.length - 3} rotas abertas
+            <button type="button" onClick={() => setCompactOpenRoutes(false)} className="min-h-11 rounded-2xl border border-zinc-700 bg-zinc-900/70 px-4 text-xs font-bold text-zinc-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400" aria-label={`Exibir todas as ${openRoutes.length} ${openRoutes.length===1?'rota aberta':'rotas abertas'}`}>
+              Exibir mais {openRoutes.length - 3} {(openRoutes.length - 3)===1?'rota aberta':'rotas abertas'}
             </button>
           )}
         </section>

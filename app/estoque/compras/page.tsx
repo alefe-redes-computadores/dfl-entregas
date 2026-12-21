@@ -724,7 +724,7 @@ function AccountShoppingList({uid}:{uid:string}) {
           <button type="button" aria-pressed={showOnlySelected} onClick={() => {setShowOnlySelected((current) => !current); if(!showOnlySelected) { setShowAll(true); setQuery(''); }}} className={`min-h-10 rounded-xl border px-3 text-[11px] font-bold ${showOnlySelected ? 'border-amber-500/50 bg-amber-500/10 text-amber-300' : 'border-zinc-700 text-zinc-400'}`}>{showOnlySelected ? 'Exibindo escolhidos' : 'Revisar escolhidos'}</button>
         </div>
         {reviewNeeded.length > 0 && <div role="status" className="mt-3 rounded-xl border border-amber-500/25 bg-amber-500/[.06] px-3 py-2.5 text-[11px] leading-relaxed text-amber-200">
-          <strong>{reviewNeeded.length} {reviewNeeded.length===1?'produto':'produtos'} precisam de conferência</strong> de meta ou embalagem antes de entrar automaticamente na compra. Eles seguem visíveis para seleção manual; nada foi corrigido no cadastro.
+          <strong>{reviewNeeded.length} {reviewNeeded.length===1?'produto precisa':'produtos precisam'} de conferência</strong> de meta ou embalagem antes de entrar automaticamente na compra. {reviewNeeded.length===1?'Ele segue visível':'Eles seguem visíveis'} para seleção manual; nada foi corrigido no cadastro.
         </div>}
         {!!invalidSelected.length && <div role="alert" className="mt-3 rounded-xl border border-red-500/30 bg-red-500/[.07] px-3 py-2 text-[11px] font-bold text-red-300">
           {invalidSelected.length} {invalidSelected.length===1?'item selecionado':'itens selecionados'} com quantidade inválida ou arredondada para zero. Corrija antes de montar a compra. Primeiro: {invalidSelected[0].name}.
@@ -734,7 +734,7 @@ function AccountShoppingList({uid}:{uid:string}) {
           <span role="status" aria-live="polite" className="text-[11px] text-zinc-400">{displayed.length} no filtro · {selectedDisplayedCount} selecionados no filtro</span>
           <button type="button" onClick={toggleVisibleSelection} disabled={busy} className="min-h-11 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 text-[11px] font-bold text-amber-300 disabled:opacity-50">{selectableDisplayed.length ? 'Selecionar no filtro' : 'Desmarcar no filtro'}</button>
         </div>}
-        {displayed.length > renderedProducts.length && <p className="mt-2 text-[10px] leading-relaxed text-zinc-500">A seleção em lote vale para todos os {displayed.length} produtos do filtro — inclusive os que ainda não aparecem na tela. O botão Montar compra considera todos os itens escolhidos.</p>}
+        {displayed.length > renderedProducts.length && <p className="mt-2 text-[10px] leading-relaxed text-zinc-500">A seleção em lote vale para todos os {displayed.length} {displayed.length===1?'produto':'produtos'} do filtro — inclusive os que ainda não aparecem na tela. O botão Montar compra considera todos os itens escolhidos.</p>}
         {hiddenSelectedCount > 0 && !showOnlySelected && <button type="button" onClick={()=>{setShowOnlySelected(true);setShowAll(true);setQuery('')}} className="mt-2 flex min-h-11 w-full items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 text-left text-[11px] font-semibold text-amber-200"><span>{hiddenSelectedCount} {hiddenSelectedCount===1?'item':'itens'} escolhidos fora do filtro</span><span className="font-black">Revisar agora →</span></button>}
       </section>
 
@@ -975,7 +975,7 @@ function AccountShoppingList({uid}:{uid:string}) {
 
         {displayed.length > renderedProducts.length && (
           <button type="button" onClick={() => setVisibleLimit(limit => limit + 35)} className="flex min-h-12 w-full items-center justify-center rounded-xl border border-amber-500/25 bg-amber-500/[.05] px-4 text-xs font-bold text-amber-300">
-            Mostrar mais {Math.min(35, displayed.length - renderedProducts.length)} de {displayed.length} produtos
+            Mostrar mais {Math.min(35, displayed.length - renderedProducts.length)} de {displayed.length} {displayed.length===1?'produto':'produtos'}
           </button>
         )}
 
@@ -998,7 +998,7 @@ function AccountShoppingList({uid}:{uid:string}) {
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-500/10 text-emerald-400"><ListChecks size={20} /></span>
           <div className="min-w-0 flex-1">
             <h2 className="text-sm font-black text-zinc-100">Lista para levar ao mercado</h2>
-            <p className="mt-1 text-xs leading-relaxed text-zinc-400">{marketPreview.rows.length} itens selecionados · {marketPurchased} marcados como comprados</p>
+            <p className="mt-1 text-xs leading-relaxed text-zinc-400">{marketPreview.rows.length} {marketPreview.rows.length===1?'item selecionado':'itens selecionados'} · {marketPurchased} marcados como comprados</p>
             <p className="mt-0.5 text-xs leading-relaxed text-zinc-500">Planejamento local, separado do recebimento real do estoque.</p>
           </div>
         </div>
@@ -1025,7 +1025,7 @@ function AccountShoppingList({uid}:{uid:string}) {
               </button>
             </div>;
           })}
-          {marketPreview.rows.length > marketVisibleLimit && <button type="button" onClick={() => setMarketVisibleLimit(value => value + 20)} className="min-h-11 w-full rounded-xl border border-zinc-700 text-xs font-bold text-zinc-300">Ver mais {Math.min(20, marketPreview.rows.length - marketVisibleLimit)} itens da lista</button>}
+          {marketPreview.rows.length > marketVisibleLimit && <button type="button" onClick={() => setMarketVisibleLimit(value => value + 20)} className="min-h-11 w-full rounded-xl border border-zinc-700 text-xs font-bold text-zinc-300">Ver mais {Math.min(20, marketPreview.rows.length - marketVisibleLimit)} {(Math.min(20, marketPreview.rows.length - marketVisibleLimit))===1?'item':'itens'} da lista</button>}
         </div><footer className="shrink-0 space-y-2 border-t border-zinc-800 p-3"><p className="text-[11px] text-zinc-400">Os itens e quantidades seguem para a compra. Informe os preços reais e confirme o recebimento antes de integrar o estoque.</p><button type="button" disabled={busy||!canExportMarket} onClick={()=>void create(true)} className="min-h-12 w-full rounded-xl bg-emerald-500 px-3 text-sm font-black text-zinc-950 disabled:opacity-40">{busy?'Montando…':'Iniciar compra e informar preços'}</button></footer></section>,document.body)}
         {!marketPreview.rows.length && <p className="mt-3 text-xs text-zinc-500">Escolha produtos na revisão para montar a lista do mercado. Não é necessário salvar uma compra antes de exportar.</p>}
       </section>

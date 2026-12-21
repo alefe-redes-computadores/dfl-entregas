@@ -289,7 +289,7 @@ export default function RelatoriosPage() {
               }
               footer={
                 topHour
-                  ? `Maior volume no período: ${topHour.label} · ${topHour.count} pedidos`
+                  ? `Maior volume no período: ${topHour.label} · ${topHour.count} ${topHour.count===1?'pedido':'pedidos'}`
                   : undefined
               }
             />
@@ -626,7 +626,7 @@ export default function RelatoriosPage() {
               }
               footer={
                 topMotoboy
-                  ? `Maior volume: ${topMotoboy.label} · ${topMotoboy.count} entregas`
+                  ? `Maior volume: ${topMotoboy.label} · ${topMotoboy.count} ${topMotoboy.count===1?'entrega':'entregas'}`
                   : undefined
               }
             />
@@ -661,7 +661,7 @@ export default function RelatoriosPage() {
                             {customer.customerName}
                           </p>
                           <p className="mt-1 text-[10px] text-zinc-600">
-                            {customer.deliveries} pedidos · {customer.distinctAddresses}{' '}
+                            {customer.deliveries} {customer.deliveries===1?'pedido':'pedidos'} · {customer.distinctAddresses}{' '}
                             {customer.distinctAddresses === 1 ? 'endereço' : 'endereços'}
                           </p>
                         </div>
@@ -876,7 +876,7 @@ export default function RelatoriosPage() {
                     <div>
                       <div className="text-xs font-bold text-zinc-200">{route.routeName}</div>
                       <div className="mt-0.5 text-[10px] text-zinc-600">
-                        {route.motoboyName} · {route.deliveryCount} entregas
+                        {route.motoboyName} · {route.deliveryCount} {route.deliveryCount===1?'entrega':'entregas'}
                       </div>
                     </div>
                     <div className="text-sm font-black text-sky-300">

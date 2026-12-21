@@ -17,9 +17,9 @@ check('cliente correto é consultado para cada pedido', source.includes('getCust
 check('cada entrega é persistida individualmente', source.includes('await updateDelivery(item.id, updatePayload)'));
 check('modal lista um campo por pedido com código', source.includes('groupedCodeDeliveries.map((item, index)'));
 check('finalização agrupada exige todos os códigos', source.includes('groupedCodeDeliveries.some((item)'));
-check('parada permanece identificada como uma parada física', source.includes('entregas · 1 parada física'));
+check('parada permanece identificada como uma parada física', source.includes("'entrega':'entregas'} · 1 parada física"));
 check('falha parcial informa exatamente quem ficou pendente', source.includes('pendingLabels.map((label,index)') && source.includes('failureReasons.get(failed[index].id)') && source.includes('feedbackWithDetails(\'error\'') && source.includes('batchCompletionFeedback(targets.length,completedIds.size)'));
-check('fluxos unitário e agrupado permitem finalizar sem código', !source.includes("!groupedCodeMode && <button") && source.includes('Finalizar ${pendingGroupedDeliveries.length} entregas sem código'));
+check('fluxos unitário e agrupado permitem finalizar sem código', !source.includes("!groupedCodeMode && <button") && source.includes("Finalizar ${pendingGroupedDeliveries.length} ${pendingGroupedDeliveries.length===1?'entrega':'entregas'} sem código"));
 check('nenhum listener ou polling foi introduzido', !/onSnapshot|setInterval/.test(source));
 
 if (failed) {

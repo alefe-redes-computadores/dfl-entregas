@@ -860,7 +860,7 @@ export default function ConfirmacoesPage() {
             onClick={() => setManualSectionOpen((value) => !value)}
             className="flex min-h-12 w-full items-center gap-3 rounded-xl px-2 py-1 text-left transition-colors active:bg-zinc-800/50">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-red-500/10 text-red-300"><ShieldCheck size={17}/></span>
-            <span className="min-w-0 flex-1"><strong className="block text-[13px] font-black text-zinc-100">Portal iFood · confirmações</strong><small className="block text-[10px] text-zinc-500">{pendingManualConfirmations.length} pendentes · {resolvedManualConfirmations.length} no histórico</small></span>
+            <span className="min-w-0 flex-1"><strong className="block text-[13px] font-black text-zinc-100">Portal iFood · confirmações</strong><small className="block text-[10px] text-zinc-500">{pendingManualConfirmations.length} {pendingManualConfirmations.length===1?'pendente':'pendentes'} · {resolvedManualConfirmations.length} no histórico</small></span>
             <ChevronDown size={17} className={`shrink-0 text-zinc-400 transition-transform ${manualSectionOpen ? 'rotate-180' : ''}`}/>
           </button>
           {manualSectionOpen && <div id="r282-external-confirmations" className="space-y-3 border-t border-zinc-800/80 pt-3">

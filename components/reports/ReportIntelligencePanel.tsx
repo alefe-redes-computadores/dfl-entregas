@@ -181,7 +181,7 @@ export function ReportIntelligencePanel({
                         {confidenceLabel[insight.confidence]}
                       </span>
                       <span className="text-[9px] font-bold text-zinc-600">
-                        {insight.sampleSize} registros
+                        {insight.sampleSize} {insight.sampleSize===1?'registro':'registros'}
                       </span>
                     </div>
 

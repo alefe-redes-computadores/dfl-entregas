@@ -48,7 +48,7 @@ export function ReceiptImportSheet({onClose,onApply,products}:{onClose:()=>void;
     </div>:<button type="button" onClick={()=>setAdvanced(true)} className="min-h-10 rounded-xl border border-zinc-800 text-xs font-bold text-zinc-300">Texto do cupom · revisão avançada</button>}
     {(error||parsed.error)&&<p role="alert" className="rounded-xl bg-red-500/10 p-3 text-xs text-red-300">{error||parsed.error}</p>}
     {!!parsed.items.length&&<section aria-label="Itens reconhecidos" className="space-y-2.5">
-      <div className="flex items-center justify-between gap-2 border-t border-zinc-800 pt-3"><h3 className="font-heading text-base font-black text-zinc-100">Itens reconhecidos</h3><b className="text-xs text-emerald-300">{rows.length} itens para revisar</b></div>
+      <div className="flex items-center justify-between gap-2 border-t border-zinc-800 pt-3"><h3 className="font-heading text-base font-black text-zinc-100">Itens reconhecidos</h3><b className="text-xs text-emerald-300">{rows.length} {rows.length===1?'item':'itens'} para revisar</b></div>
       {groups.filter(g=>split[keyOf(g)]).map(g=><button key={keyOf(g)} type="button" onClick={()=>{setSplit(s=>({...s,[keyOf(g)]:false}));setAck(false);}} className="flex min-h-10 items-center gap-2 text-xs font-bold text-emerald-300"><Layers size={15}/> Agrupar novamente · {g.name}</button>)}
       {rows.map(item=>{
         const id=keyOf(item),suggestion=receiptCatalogSuggestion(item,products),selected=products.find(p=>p.id===item.catalogProductId);

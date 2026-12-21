@@ -312,7 +312,7 @@ export default function StockSuppliesPage() {
       )}
 
       <section ref={resultsRef} className="space-y-3 scroll-mt-24">
-        <div role="status" aria-live="polite" className="rounded-xl border border-zinc-800 p-3 text-xs text-zinc-300">{allHistory?'Histórico disponível':'Mês selecionado'} · {filtered.length} compras{actionOnly?' · Aguardando ação':''}{status!=='todos'?` · ${status}`:''}{buyer!=='todos'?' · Comprador filtrado':''}{supplierFilter!=='todos'?' · Fornecedor filtrado':''}{normalizedQuery?' · Busca ativa':''}</div>
+        <div role="status" aria-live="polite" className="rounded-xl border border-zinc-800 p-3 text-xs text-zinc-300">{allHistory?'Histórico disponível':'Mês selecionado'} · {filtered.length} {filtered.length===1?'compra':'compras'}{actionOnly?' · Aguardando ação':''}{status!=='todos'?` · ${status}`:''}{buyer!=='todos'?' · Comprador filtrado':''}{supplierFilter!=='todos'?' · Fornecedor filtrado':''}{normalizedQuery?' · Busca ativa':''}</div>
         {days.map(([key, items]) => {
           const pending = items.filter(
             (item) => ['solicitado','em_compra','recebido'].includes(item.status),

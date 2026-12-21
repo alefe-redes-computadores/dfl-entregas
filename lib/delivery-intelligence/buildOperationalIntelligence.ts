@@ -165,7 +165,7 @@ function demandInsights(
     severity: 'info',
     confidence: confidenceFromSample(top.count, minimumSample),
     title: `Pico de entrada perto de ${String(top.hour).padStart(2, '0')}h`,
-    summary: `${top.count} pedidos (${round(share)}% da amostra com data) entraram nessa hora.`,
+    summary: `${top.count} ${top.count===1?'pedido':'pedidos'} (${round(share)}% da amostra com data) ${top.count===1?'entrou':'entraram'} nessa hora.`,
     explanation:
       'Isto mede horário de criação do pedido, não horário de saída da rota. Serve para antecipar preparação e capacidade, não para julgar desempenho individual.',
     sampleSize: dated.length,

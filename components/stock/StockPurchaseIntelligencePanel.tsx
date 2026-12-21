@@ -118,7 +118,7 @@ export function StockPurchaseIntelligencePanel({ rows, checked, invalid }: Props
           <div className="rounded-2xl border border-zinc-800 bg-zinc-950/50 px-3 py-3">
             <span className="text-[9px] font-bold text-zinc-500">Estimativa {forecast.unpriced.length ? 'parcial' : 'histórica'}</span>
             <p className="mt-0.5 text-lg font-black tracking-tight text-zinc-100" aria-label="Total estimado de itens precificados">{forecast.pricedItems ? money(forecast.partialTotal) : 'Sem histórico'}</p>
-            <p className="mt-1 text-[9px] text-zinc-500">{forecast.pricedItems} de {forecast.totalItems} itens com preço</p>
+            <p className="mt-1 text-[9px] text-zinc-500">{forecast.pricedItems} de {forecast.totalItems} {forecast.totalItems===1?'item':'itens'} com preço</p>
           </div>
           <div className="rounded-2xl border border-zinc-800 bg-zinc-950/50 px-3 py-3">
             <span className="text-[9px] font-bold text-zinc-500">Cotações a revisar</span>
@@ -178,13 +178,13 @@ export function StockPurchaseIntelligencePanel({ rows, checked, invalid }: Props
               <span className="shrink-0 text-right text-[11px] font-black text-zinc-200">{quote ? money(quote.estimatedTotal) : 'A cotar'}</span>
             </div>;
           })}
-          {selectedLines.length > shown && <button type="button" onClick={() => setShown(value => value + 15)} className="min-h-11 w-full rounded-xl border border-zinc-700 text-[11px] font-bold text-zinc-300">Ver mais {Math.min(15, selectedLines.length - shown)} de {selectedLines.length} itens</button>}
+          {selectedLines.length > shown && <button type="button" onClick={() => setShown(value => value + 15)} className="min-h-11 w-full rounded-xl border border-zinc-700 text-[11px] font-bold text-zinc-300">Ver mais {Math.min(15, selectedLines.length - shown)} de {selectedLines.length} {selectedLines.length===1?'item':'itens'}</button>}
           {!selectedLines.length && <PremiumEmptyState compact title="Não há preços registrados para esta loja nos últimos 180 dias."/>}
         </div>
         {!chosenValid && forecast.groups.length > 0 && <div className="mt-3 border-t border-zinc-800 pt-3">
           <p className="mb-2 text-[10px] font-black uppercase tracking-wider text-zinc-500">Grupos por fornecedor · menor histórico</p>
           {forecast.groups.slice(0, 5).map(group => <p key={group.key} className="flex justify-between gap-3 py-1 text-[10px] text-zinc-400"><span className="min-w-0 truncate">{group.name} · {group.lines.length} {group.lines.length===1?'item':'itens'}</span><span className="shrink-0 font-bold text-zinc-200">{money(group.estimate)}</span></p>)}
-          {forecast.groups.length > 5 && <p className="text-[9px] text-zinc-500">+{forecast.groups.length - 5} fornecedores no roteiro exportado.</p>}
+          {forecast.groups.length > 5 && <p className="text-[9px] text-zinc-500">+{forecast.groups.length - 5} {(forecast.groups.length - 5)===1?'fornecedor':'fornecedores'} no roteiro exportado.</p>}
         </div>}
         <div className="mt-3 grid grid-cols-2 gap-2">
           <button type="button" disabled={!!busyAction || invalid} onClick={() => void run('copy')} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900 px-2 text-[11px] font-black text-zinc-200 active:bg-zinc-800 disabled:opacity-40"><ClipboardCopy size={15}/>Copiar roteiro</button>

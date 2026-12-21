@@ -25,7 +25,7 @@ const checks=[
  ['taxa usa parada física e coleta confirmada na franquia sem duplicar adicional',files.analytics.includes('calculateMotoboyFee(motoboy.payment_rule,remunerableCount)')&&files.analytics.includes('const remunerableCount=physicalDeliveryCount+includedCollectionIds.length')&&files.analytics.includes('fixedQuotaCollectionIds(motoboy,vales)')&&files.analytics.includes("item.direction==='addition'&&!includedCollectionSet.has(item.id)")],
  ['acerto carrega saldo anterior',files.acerto.includes('priorSettlement')],
  ['saldo anterior entra na matemática',files.analytics.includes('Math.round(retainedCash*100)+Math.round(priorStoreCredit*100)+Math.round(excessDeductions*100)-Math.round(liquidFee*100)-Math.round(priorMotoboyCredit*100)')],
- ['WhatsApp explicita mesma parada',files.whatsapp.includes('pedidos / mesma parada')],
+ ['WhatsApp explicita mesma parada',files.whatsapp.includes("'pedido':'pedidos'} / mesma parada")],
  ['dinheiro usa motor financeiro central V3C',files.whatsapp.includes("routeCashFlow(deliveries, route.change_money, 'initial_fund_only')")],
  ['Central ordena por completed_at',files.confirmations.includes("deliveryA?.completed_at")],
  ['Central possui código inválido',files.confirmations.includes('markInvalidCode')],

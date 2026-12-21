@@ -569,7 +569,7 @@ export async function syncOpenRouteReminderNotifications(
         {
           id: notificationIdFromKey(`route-reminder:${closing.toISOString()}`),
           channelId: ANDROID_CHANNEL_ID,
-          ...notificationPresentation(count===1?'Rota ainda aberta':`${count} rotas ainda abertas`,count===1?`Finalize ${names} antes de encerrar o expediente.`:`Ainda estão abertas: ${names}${remaining}.`,settings.notificationPreferences?.deliveryPolicy),
+          ...notificationPresentation(count===1?'Rota ainda aberta':`${count} ${count===1?'rota ainda aberta':'rotas ainda abertas'}`,count===1?`Finalize ${names} antes de encerrar o expediente.`:`Ainda estão abertas: ${names}${remaining}.`,settings.notificationPreferences?.deliveryPolicy),
           schedule: { at, allowWhileIdle: true },
           extra: ownerExtra('route-reminder', {
             href: routeReminderHref(active),
@@ -935,7 +935,7 @@ export async function notifyStockThresholdChanges(
     const names = alertable.slice(0, 3).map((item) => item.product.name).join(', ');
     const rest = alertable.length > 3 ? ` e mais ${alertable.length - 3}` : '';
     const title = zero.length
-      ? (zero.length === 1 ? 'Produto zerado no estoque' : `${zero.length} produtos zerados`)
+      ? (zero.length === 1 ? 'Produto zerado no estoque' : `${zero.length} ${zero.length===1?'produto zerado':'produtos zerados'}`)
       : (alertable.length === 1 ? 'Estoque no nível de reposição' : `${alertable.length} produtos precisam de reposição`);
     const body = zero.length
       ? `${names}${rest}. Reponha o estoque antes que afete a operação.`

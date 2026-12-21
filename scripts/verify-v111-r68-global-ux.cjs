@@ -26,7 +26,7 @@ const conditions=[
  [panel.includes('allocateSiteDelivery'),'operacao transacional preservada'],
  [!route.includes('Ganho previsto R$')&&route.includes('Rota concluída'),'ganho reservado ao acerto; conclusão legível'],
  [!route.includes('Tempo de rota: {routeDuration}'),'duracao repetida removida'],
- [card.includes('{groupedPending} pendente') && card.includes('pedidos nesta parada'),'resumo agrupado contextual'],
+ [card.includes('{groupedPending} pendente') && card.includes("'pedido':'pedidos'} nesta parada"),'resumo agrupado contextual'],
  [!card.includes('groupedDeliveries.length} pedidos · {groupedPending}'),'sem quantidade duplicada no card'],
  [card.includes('orderConfirmationCode(suppliedCode || storedConfirmationCode(item))'),'baixa estrita por pedido'],
  [card.includes('storedConfirmationCode = (item: Delivery) => orderConfirmationCode(item.confirmation_code)'),'nenhum codigo de 5 digitos vira codigo falso'],

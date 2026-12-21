@@ -28,7 +28,7 @@ export function LogisticsTimeChart({ data }: LogisticsTimeChartProps) {
         <div className="bg-zinc-900/95 border border-zinc-700/50 rounded-xl p-3 backdrop-blur-sm shadow-lg">
           <p className="text-sm font-medium text-zinc-200 mb-2 border-b border-zinc-700/50 pb-1">{label}</p>
           <p className="text-sm text-sky-400 font-semibold">{`${payload[0].value.toFixed(1)} min por entrega`}</p>
-          <p className="text-xs text-zinc-400 mt-1">{`Baseado em ${payload[0].payload.totalDeliveries} entregas`}</p>
+          <p className="text-xs text-zinc-400 mt-1">{`Baseado em ${payload[0].payload.totalDeliveries} ${payload[0].payload.totalDeliveries===1?'entrega':'entregas'}`}</p>
         </div>
       );
     }

@@ -35,7 +35,7 @@ export function ReportOrderPulse({statuses, origins, onStatus, onOrigin}: Props)
     <div className="mt-3 grid grid-cols-3 gap-1.5">
       {order.map(key => {
         const value = byStatus.get(key)?.count || 0;
-        return <button key={key} type="button" disabled={!value} onClick={()=>onStatus(key)} aria-label={`Ver ${value} pedidos ${key.toLowerCase()}`} className={`min-w-0 rounded-xl border px-2 py-3 text-center disabled:opacity-35 ${tint[key]}`}>
+        return <button key={key} type="button" disabled={!value} onClick={()=>onStatus(key)} aria-label={`Ver ${value} ${value===1?'pedido':'pedidos'} ${key.toLowerCase()}`} className={`min-w-0 rounded-xl border px-2 py-3 text-center disabled:opacity-35 ${tint[key]}`}>
           <b className="block text-lg font-black tabular-nums">{value}</b><span className="mt-1 block truncate text-[10px] font-bold">{key}</span>
         </button>;
       })}

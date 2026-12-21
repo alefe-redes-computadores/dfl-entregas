@@ -56,7 +56,7 @@ export function projectPurchase(value: unknown, id: string): ProjectedStaffRow {
 export function projectHome(counts: {routes: number; deliveries: number; stock: number; purchases: number}): ProjectedStaffRow {
   return {
     title: 'Resumo das minhas áreas',
-    subtitle: `${int(counts.routes)} rotas · ${int(counts.deliveries)} entregas · ${int(counts.stock)} produtos · ${int(counts.purchases)} compras`,
+    subtitle: `${int(counts.routes)} ${(int(counts.routes))===1?'rota':'rotas'} · ${int(counts.deliveries)} ${(int(counts.deliveries))===1?'entrega':'entregas'} · ${int(counts.stock)} ${(int(counts.stock))===1?'produto':'produtos'} · ${int(counts.purchases)} ${(int(counts.purchases))===1?'compra':'compras'}`,
     status: 'Disponível',
   };
 }

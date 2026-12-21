@@ -394,7 +394,7 @@ export async function generateRouteMessages(
     const routeNumber = matchRouteNumber ? parseInt(matchRouteNumber[0], 10) : 1;
 
     msg1.push(`🏍️ *Rota ${routeNumber} · ${route.motoboy_name}*`);
-    msg1.push(totalStops===totalDeliveries?`📦 *${totalDeliveries} ${totalDeliveries===1?'entrega':'entregas'}*`:`📦 *${totalDeliveries} pedidos · ${totalStops} ${totalStops===1?'parada':'paradas'}*`);
+    msg1.push(totalStops===totalDeliveries?`📦 *${totalDeliveries} ${totalDeliveries===1?'entrega':'entregas'}*`:`📦 *${totalDeliveries} ${totalDeliveries===1?'pedido':'pedidos'} · ${totalStops} ${totalStops===1?'parada':'paradas'}*`);
 
     if (previousRoute) {
       const prevDuration = formatDuration(
@@ -505,7 +505,7 @@ export async function generateRouteMessages(
         const paymentSummary=stopToCollect>0
           ? paidCount>0?`⚠️ pagamento misto · cobrar R$ ${formatMoney(stopToCollect)}`: `💵 cobrar R$ ${formatMoney(stopToCollect)}`
           : '✅ tudo pago';
-        msg1.push(`📦 *${stopGroup.deliveries.length} pedidos nesta parada* · ${paymentSummary}`);
+        msg1.push(`📦 *${stopGroup.deliveries.length} ${stopGroup.deliveries.length===1?'pedido':'pedidos'} nesta parada* · ${paymentSummary}`);
       }
 
       const codes = ifoodOrders.map((item) => orderConfirmationCode(item.confirmation_code));
@@ -589,7 +589,7 @@ export async function generateRouteMessages(
 
     msg2.push(`──────────────`);
     msg2.push(`🏍️ *Rota ${routeNumber} · ${route.motoboy_name}*`);
-    msg2.push(totalStops===totalDeliveries?`📦 ${totalDeliveries} ${totalDeliveries===1?'entrega':'entregas'} · saída *${timeString}*`:`📦 ${totalDeliveries} pedidos · ${totalStops} ${totalStops===1?'parada':'paradas'} · saída *${timeString}*`);
+    msg2.push(totalStops===totalDeliveries?`📦 ${totalDeliveries} ${totalDeliveries===1?'entrega':'entregas'} · saída *${timeString}*`:`📦 ${totalDeliveries} ${totalDeliveries===1?'pedido':'pedidos'} · ${totalStops} ${totalStops===1?'parada':'paradas'} · saída *${timeString}*`);
 
     if (previousRoute) {
       const prevDuration = formatDuration(
@@ -646,7 +646,7 @@ export async function generateRouteMessages(
       const flags = `${needsCode ? ' · 🔑 código' : ''}${needsCashChange ? ' · 💵 troco' : ''}`;
 
       if(groupedDeliveries.length>1){
-        msg2.push(`${getNumberEmoji(num)} *${neighborhood}*${streetLabel} · *${groupedDeliveries.length} pedidos / mesma parada*${zapWarning}`);
+        msg2.push(`${getNumberEmoji(num)} *${neighborhood}*${streetLabel} · *${groupedDeliveries.length} ${groupedDeliveries.length===1?'pedido':'pedidos'} / mesma parada*${zapWarning}`);
         groupedDeliveries.forEach((candidate)=>{
           const candidateCustomer=getCustomerById(candidate.customer_id);
           const candidateName=candidateCustomer?.name||candidate.customer_name||'Cliente';
@@ -794,7 +794,7 @@ export async function generateRouteMessages(
     // R288: apenas pendencias no segundo envio. Identidade iFood permanece individual.
     const compactChecklist: string[] = [];
     compactChecklist.push(`🏍️ *Rota ${routeNumber} · ${route.motoboy_name}*`);
-    compactChecklist.push(`📦 ${totalDeliveries} pedidos · ${totalStops} paradas`);
+    compactChecklist.push(`📦 ${totalDeliveries} ${totalDeliveries===1?'pedido':'pedidos'} · ${totalStops} ${totalStops===1?'parada':'paradas'}`);
     compactChecklist.push(routeOrganizationLabel(deliveries,route.id));
     if(deliveries.some(d=>d.is_urgent)) compactChecklist.push('🚨 Conferir as paradas urgentes.');
     compactChecklist.push('✅ *ANTES DE SAIR · AÇÕES PENDENTES*');

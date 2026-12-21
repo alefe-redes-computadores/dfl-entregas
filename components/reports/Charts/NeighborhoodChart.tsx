@@ -21,7 +21,7 @@ export function NeighborhoodChart({ data }: NeighborhoodChartProps) {
       return (
         <div className="bg-zinc-900/95 border border-zinc-700/50 rounded-xl p-3 backdrop-blur-sm shadow-lg">
           <p className="text-sm font-bold text-zinc-200">{label}</p>
-          <p className="text-sm font-bold text-purple-500">{`${payload[0].value} entregas`}</p>
+          <p className="text-sm font-bold text-purple-500">{`${payload[0].value} ${payload[0].value===1?'entrega':'entregas'}`}</p>
         </div>
       );
     }

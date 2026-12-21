@@ -621,7 +621,7 @@ export default function DeliveriesPage() {
 
         {rows.length > renderedRows.length && (
           <button type="button" onClick={() => setVisibleLimit(current => nextProgressiveCount(rows.length, current))} className="flex min-h-12 w-full items-center justify-center rounded-xl border border-zinc-700 bg-zinc-900 px-3 text-xs font-black text-zinc-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400">
-            Mostrar mais {Math.min(OPERATION_BATCH, rows.length - renderedRows.length)} pedidos · {renderedRows.length} de {rows.length}
+            Mostrar mais {Math.min(OPERATION_BATCH, rows.length - renderedRows.length)} {(Math.min(OPERATION_BATCH, rows.length - renderedRows.length))===1?'pedido':'pedidos'} · {renderedRows.length} de {rows.length}
           </button>
         )}
         {rows.length === 0 && (

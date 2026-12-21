@@ -603,7 +603,7 @@ export function StockProductPicker({
                     })}
                     {remainingCount > 0 && (
                       <button type="button" onClick={() => setVisibleLimit(limit => limit + 30)} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900/50 px-3 text-xs font-bold text-zinc-300 active:bg-zinc-800">
-                        Ver mais {Math.min(30, remainingCount)} · {visibleFiltered.length} de {filtered.length} produtos
+                        Ver mais {Math.min(30, remainingCount)} · {visibleFiltered.length} de {filtered.length} {filtered.length===1?'produto':'produtos'}
                         <ChevronDown size={15} />
                       </button>
                     )}

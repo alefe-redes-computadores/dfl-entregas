@@ -880,7 +880,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                       {isGroupedStop
                         ? groupedDeliveries.every(item => item.customer_id === delivery.customer_id)
                           ? `${deliveryCustomerDisplayName(delivery,customer?.name)} (${groupedDeliveries.length})`
-                          : `${groupedDeliveries.length} pedidos nesta parada`
+                          : `${groupedDeliveries.length} ${groupedDeliveries.length===1?'pedido':'pedidos'} nesta parada`
                         : deliveryCustomerDisplayName(delivery,customer?.name)}
                     </button>
                   {/* Linha dos Identificadores com Press & Hold */}
@@ -1127,7 +1127,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
           {isExpanded && (
             <div data-dfl-r78-expand="true" className="animate-in slide-in-from-top-2 fade-in duration-200">
               <div className="flex flex-col gap-2 px-3 pb-3">
-                <div className="flex min-w-0 flex-wrap items-center gap-2" aria-label="Resumo da parada"><span className="sr-only">Detalhes da parada</span><span className={`rounded-lg px-2 py-1 text-[10px] font-black ${stopCompleted ? 'bg-emerald-500/10 text-emerald-300' : 'bg-sky-500/10 text-sky-300'}`}>{stopCompleted ? 'Concluída' : isGroupedStop ? `${groupedPending} pedidos pendentes` : 'Pendente'}</span>{!delivery.completed && groupedCodeDeliveries.length > 0 && <span className="rounded-lg bg-amber-500/10 px-2 py-1 font-bold text-amber-300">{groupedCodeDeliveries.length} código{groupedCodeDeliveries.length===1?'':'s'} para conferir</span>}</div>
+                <div className="flex min-w-0 flex-wrap items-center gap-2" aria-label="Resumo da parada"><span className="sr-only">Detalhes da parada</span><span className={`rounded-lg px-2 py-1 text-[10px] font-black ${stopCompleted ? 'bg-emerald-500/10 text-emerald-300' : 'bg-sky-500/10 text-sky-300'}`}>{stopCompleted ? 'Concluída' : isGroupedStop ? `${groupedPending} ${groupedPending===1?'pedido pendente':'pedidos pendentes'}` : 'Pendente'}</span>{!delivery.completed && groupedCodeDeliveries.length > 0 && <span className="rounded-lg bg-amber-500/10 px-2 py-1 font-bold text-amber-300">{groupedCodeDeliveries.length} código{groupedCodeDeliveries.length===1?'':'s'} para conferir</span>}</div>
                 {(stopCompleted || route.status === 'fechada') && (
                   <div className="rounded-xl border border-emerald-500/15 bg-emerald-500/[.04] px-3 py-2 text-[10px] font-semibold text-emerald-300">
                     {stopCompleted ? 'Parada concluída · reordenação indisponível' : 'Rota fechada · ordem preservada'}
@@ -1139,7 +1139,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                     <div className="min-w-0 flex-1">
                       <p className="text-[9px] font-black uppercase tracking-[.14em] text-sky-300">Próximo passo</p>
                       <p className="mt-0.5 text-[12px] font-black leading-snug text-zinc-100">{nextStepLabel}</p>
-                      {isGroupedStop && <p className="mt-1 text-[10px] text-zinc-400">{groupedPending} pendente{groupedPending === 1 ? '' : 's'} · {groupedDeliveries.length} pedidos no mesmo endereço</p>}
+                      {isGroupedStop && <p className="mt-1 text-[10px] text-zinc-400">{groupedPending} pendente{groupedPending === 1 ? '' : 's'} · {groupedDeliveries.length} {groupedDeliveries.length===1?'pedido':'pedidos'} no mesmo endereço</p>}
                     </div>
                   </div>
                 </section>)}
@@ -1502,7 +1502,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                 </h3>
                 <p className="mt-0.5 truncate text-[10px] text-zinc-500">
                   {groupedCodeMode
-                    ? `${pendingGroupedDeliveries.length} entregas · 1 parada física`
+                    ? `${pendingGroupedDeliveries.length} ${pendingGroupedDeliveries.length===1?'entrega':'entregas'} · 1 parada física`
                     : `${customer?.name || delivery.customer_name || 'Cliente iFood'}${delivery.order_id ? ` · #${delivery.order_id}` : ''}`}
                 </p>
               </div>
@@ -1588,7 +1588,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
               {completionBusy
                 ? 'Finalizando...'
                 : groupedCodeMode
-                  ? `Salvar e finalizar ${pendingGroupedDeliveries.length} entregas`
+                  ? `Salvar e finalizar ${pendingGroupedDeliveries.length} ${pendingGroupedDeliveries.length===1?'entrega':'entregas'}`
                   : 'Salvar e finalizar'}
             </button>
 
@@ -1602,7 +1602,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
               className="mt-1 flex h-9 w-full items-center justify-center text-[10px] font-bold text-zinc-500 disabled:opacity-35"
             >
               {groupedCodeMode
-                ? `Finalizar ${pendingGroupedDeliveries.length} entregas sem código`
+                ? `Finalizar ${pendingGroupedDeliveries.length} ${pendingGroupedDeliveries.length===1?'entrega':'entregas'} sem código`
                 : 'Finalizar sem código'}
             </button>
           </div>
@@ -1621,7 +1621,7 @@ function RecurrenceDetails({ delivery }: { delivery: Delivery }) {
   const isTest = delivery.developer_test === true || delivery.owner_order_context === 'owner_provisional';
   if (isTest || (!recurrence.tier && !recurrence.milestoneLabel)) return null;
   return <div className="flex flex-wrap items-center gap-1.5 text-[10px]" aria-label="Histórico do cliente">
-    {recurrence.tier && <span className="rounded-lg bg-amber-500/10 px-2 py-1 font-bold text-amber-300"><Crown size={12} className="mr-1 inline"/>{recurrence.tier === 'super' ? 'Supercliente' : 'Frequente'} · {recurrence.completedOrders} concluídos</span>}
+    {recurrence.tier && <span className="rounded-lg bg-amber-500/10 px-2 py-1 font-bold text-amber-300"><Crown size={12} className="mr-1 inline"/>{recurrence.tier === 'super' ? 'Supercliente' : 'Frequente'} · {recurrence.completedOrders} {recurrence.completedOrders===1?'concluído':'concluídos'}</span>}
     {recurrence.milestoneLabel && <button type="button" onClick={() => toast.info('Marco de cliente direto', { description: recurrence.milestoneLabel || undefined })} className="rounded-lg bg-violet-500/10 px-2 py-1 font-bold text-violet-300">{recurrence.milestoneLabel}</button>}
   </div>;
 }

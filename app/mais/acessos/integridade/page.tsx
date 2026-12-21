@@ -69,7 +69,7 @@ export default function StaffIntegrityPage(){
         <StaffMetric label="Divergências" value={report.totals.alerts} icon={AlertTriangle} tone={report.totals.alerts?'rose':'green'}/>
         <StaffMetric label="Áreas parciais" value={report.totals.truncatedAreas} icon={ClipboardCheck} tone={report.totals.truncatedAreas?'amber':'neutral'}/>
       </div>
-      <StaffPanel icon={FileSearch} tone="sky" title="Comparação por área" subtitle={`Até ${report.sampleLimit} registros por área, leitura apenas sob demanda. O limite evita excesso de consultas.`}/>
+      <StaffPanel icon={FileSearch} tone="sky" title="Comparação por área" subtitle={`Até ${report.sampleLimit} ${report.sampleLimit===1?'registro':'registros'} por área, leitura apenas sob demanda. O limite evita excesso de consultas.`}/>
       <section className="space-y-2" aria-label="Resultado das áreas">
         {report.areas.map(area=>{
           const meta=areaMeta.find(x=>x.area===area.area)!;

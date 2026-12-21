@@ -38,7 +38,7 @@ const session=fs.readFileSync('components/stock-supplies/ShoppingSession.tsx','u
 assert.match(session,/buildStockCheckoutPreview\(items, productById\)/);
 assert.match(session,/renderedItems = visibleItems\.slice\(0, visibleLimit\)/);
 assert.match(session,/setVisibleLimit\(limit => limit \+ 35\)/);
-assert.match(session,/Somando \{preview\.lineCount\} itens/);
+assert.match(session,/Somando \{preview\.lineCount\} \{preview\.lineCount===1\?'item':'itens'\}/);
 assert.match(session,/nextCost === null/);
 const form=fs.readFileSync('components/stock-supplies/StockSupplyForm.tsx','utf8');
 assert.match(form,/try \{ writeStockSupplyDraft\(draftKey, formDraft\); \}/);

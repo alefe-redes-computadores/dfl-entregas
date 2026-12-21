@@ -315,7 +315,7 @@ export default function OperationalDiagnosticsPage() {
       </section>
       <section aria-label="Diário de confirmação operacional" className="mb-3 rounded-2xl border border-amber-500/20 bg-zinc-900/60 p-4">
         <h2 className="text-sm font-bold text-zinc-100">Confirmações de operações neste aparelho</h2>
-        <p className="mt-1 text-xs text-zinc-400">{writeHealth.pending} aguardando · {writeHealth.unverified} com confirmação pendente · {writeHealth.failed} falhas · {writeHealth.confirmed} confirmadas.</p>
+        <p className="mt-1 text-xs text-zinc-400">{writeHealth.pending} aguardando · {writeHealth.unverified} com confirmação pendente · {writeHealth.failed} falhas · {writeHealth.confirmed} {writeHealth.confirmed===1?'confirmada':'confirmadas'}.</p>
         <p className="mt-2 text-[11px] text-zinc-500">Somente metadados locais: sem cliente, valor ou número de pedido. Não é fila de reenvio. Uma operação sem resposta confirmada precisa ser conferida no histórico antes de repetir. A falta de resposta não prova falha.</p>
         {writeHealth.unverified > 0 && <button type="button" className="mt-3 rounded-lg border border-amber-500/30 px-3 py-2 text-xs font-semibold text-amber-200" onClick={async () => {
           if (!user?.uid || !(await confirmOperationalAction({title:'Reconhecer avisos?',description:'Confirme que já conferiu essas operações no histórico. Este botão apenas reconhece os avisos; não envia nem altera pedidos no servidor.',confirmLabel:'Reconhecer avisos'}))) return;
@@ -375,7 +375,7 @@ export default function OperationalDiagnosticsPage() {
         <p className="mt-1 text-[10px] leading-relaxed text-zinc-500">Últimas 60 medições neste aparelho. Nenhum nome, ID, valor ou endereço. Os tempos não provam a origem exata da lentidão.</p>
         {actionLatencyGroups.length > 0 ? <div className="mt-3 space-y-2">{actionLatencyGroups.map((item) => <div key={item.kind} className="rounded-xl border border-zinc-800 bg-zinc-950/50 p-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-[11px] text-zinc-200">{item.label}</b><span className="text-[10px] font-black tabular-nums text-cyan-300">{item.confirmed ? <>P50 {((item.p50Ms ?? 0) / 1000).toFixed(2)}s · P90 {(item.p90Ms / 1000).toFixed(2)}s{item.p95Ms !== null && ` · P95 ${(item.p95Ms / 1000).toFixed(2)}s`}</> : 'Sem confirmação medida'}</span></div>
-          <p className="mt-1 text-[9px] text-zinc-500">{item.confirmed} confirmados · {item.failures} falhas/parciais · {item.slow} acima de 4s</p>
+          <p className="mt-1 text-[9px] text-zinc-500">{item.confirmed} {item.confirmed===1?'confirmado':'confirmados'} · {item.failures} falhas/parciais · {item.slow} acima de 4s</p>
         </div>)}</div> : <p className="mt-3 text-[11px] text-zinc-500">Sem medições. Inicie uma rota ou conclua uma entrega para começar.</p>}
       </details>
 

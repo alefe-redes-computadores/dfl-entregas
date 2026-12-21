@@ -273,7 +273,7 @@ export function SiteInboxPanel({focusedId,openHistoryOnLoad=false}:{focusedId?:s
         <h2 className="text-sm font-black text-zinc-100">Pedidos do Site · Ativos</h2>
         <p className="mt-0.5 text-[11px] text-zinc-400">Confira e escolha a rota quando o pedido estiver liberado.</p>
       </div>
-      <span aria-label={`${projection.total} pedidos aguardando organização`} className="shrink-0 rounded-xl bg-zinc-950/60 px-3 py-1.5 text-lg font-black tabular-nums text-zinc-100">{projection.total}</span>
+      <span aria-label={`${projection.total} ${projection.total===1?'pedido':'pedidos'} aguardando organização`} className="shrink-0 rounded-xl bg-zinc-950/60 px-3 py-1.5 text-lg font-black tabular-nums text-zinc-100">{projection.total}</span>
     </div>
     <SiteFutureRoutePlanner now={clock}/>
     <div className="flex items-center justify-between gap-2"><span className="min-w-0 text-xs text-zinc-400">{filter==='all'?'Todos os pedidos':captions[filter]}</span><FilterTrigger label="Filtros do Site" count={Number(filter!=='all')} onClick={activeFilterDraft.begin}/></div>
@@ -294,7 +294,7 @@ export function SiteInboxPanel({focusedId,openHistoryOnLoad=false}:{focusedId?:s
     <section aria-label="Histórico de pedidos do Site" className="rounded-[20px] border border-zinc-800 bg-zinc-900/30 p-2.5">
       <button type="button" aria-expanded={historyOpen} onClick={()=>setHistoryOpen(value=>!value)} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-2 text-left">
         <History size={17} className="shrink-0 text-zinc-400"/>
-        <span className="min-w-0 flex-1"><strong className="block text-[12px] font-black text-zinc-100">Histórico do Site</strong><small className="block text-[10px] font-normal text-zinc-500">{history.length} registros · cancelamentos, arquivamentos e entregas</small></span>
+        <span className="min-w-0 flex-1"><strong className="block text-[12px] font-black text-zinc-100">Histórico do Site</strong><small className="block text-[10px] font-normal text-zinc-500">{history.length} {history.length===1?'registro':'registros'} · cancelamentos, arquivamentos e entregas</small></span>
         <ChevronDown size={15} className={`shrink-0 text-zinc-400 transition-transform ${historyOpen?'rotate-180':''}`}/>
       </button>
       {historyOpen&&<div className="mt-2 space-y-2 border-t border-zinc-800 pt-3">
