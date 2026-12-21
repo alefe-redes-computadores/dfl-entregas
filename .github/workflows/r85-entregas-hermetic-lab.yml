@@ -147,7 +147,9 @@ jobs:
         run: |
           mkdir -p .dfl-apk-server-only
           mv app/api .dfl-apk-server-only/api
+          mv app/hml .dfl-apk-server-only/hml
           test ! -d app/api
+          test ! -d app/hml
           test -f .dfl-apk-server-only/api/integration/events/route.ts
       - name: Compilar export estático com configuração sintética
         run: |
@@ -211,7 +213,9 @@ jobs:
           DFL_STATIC_EXPORT: '0'
         run: |
           mv .dfl-apk-server-only/api app/api
+          mv .dfl-apk-server-only/hml app/hml
           test -f app/api/integration/events/route.ts
+          test -f app/hml/page.tsx
           rm -rf .next
           npm run build
           test -s .next/BUILD_ID

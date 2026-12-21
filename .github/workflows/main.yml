@@ -85,7 +85,13 @@ jobs:
             mkdir -p .dfl-apk-server-only
             mv app/api .dfl-apk-server-only/api
           fi
+          # Centro de Homologação (/hml): exclusivo do projeto Vercel de HML; jamais entra no APK.
+          if [ -d app/hml ]; then
+            mv app/hml .dfl-apk-server-only/hml
+          fi
           test ! -d app/api
+          test ! -d app/hml
+          test -f .dfl-apk-server-only/hml/page.tsx
           test -f .dfl-apk-server-only/api/integration/events/route.ts
           test -f .dfl-apk-server-only/api/integration/outbox/drain/route.ts
           test -f .dfl-apk-server-only/api/integration/worker/route.ts
