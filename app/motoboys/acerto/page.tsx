@@ -22,7 +22,7 @@ import { deliveryCustomerCharge } from '@/lib/delivery-finance';
 import { settlementVisualLines, settlementAdjustmentText } from '@/lib/motoboy-settlement-visual';
 import { settlementImagePolicy } from '@/lib/motoboy-settlement-export';
 import { recordedSettlementRows, recordedSettlementText } from '@/lib/operation/recorded-settlement';
-import { receiptCounts, receiptRouteHeading, receiptImagePages, receiptDetailHeight, RECEIPT_DETAIL_SCALE, validatedReceiptPng, receiptPngByteLength,receiptPaymentLabel} from '@/lib/settlement-receipt-presentation';
+import { receiptCounts, receiptRouteHeading, receiptImagePages, receiptDetailHeight, RECEIPT_DETAIL_SCALE, validatedReceiptPng, receiptPngByteLength,receiptPaymentLabel,receiptNeedsWrap,receiptWrapTwo,receiptRowHeight} from '@/lib/settlement-receipt-presentation';
 
 const fromKey=(key:string)=>new Date(`${key}T12:00:00-03:00`);
 const shift=(key:string,days:number)=>{const date=fromKey(key);date.setDate(date.getDate()+days);return operationalDateKey(date);};
@@ -66,7 +66,7 @@ function Content(){
         await addMotoboyAdjustment({...item,motoboy_id:motoboy.id,motoboy_name:motoboy.name,operational_date:date,status:'pending',author_uid:user?.uid,author_name:user?.displayName||user?.email||undefined,created_at:now,updated_at:now});
       }
       window.localStorage.removeItem(draftKey);
-      if(valid.length)toast.success('Rascunho antigo sincronizado.',{description:`${valid.length} ${valid.length===1?'ajuste':'ajustes'} agora estão disponíveis em todos os aparelhos.`});
+      if(valid.length)toast.success('Rascunho antigo sincronizado.',{description:`${valid.length} ${valid.length===1?'ajuste':'ajustes'} agora ${valid.length===1?'está disponível':'estão disponíveis'} em todos os aparelhos.`});
     };
     void migrate().catch(()=>{migratedDrafts.current.delete(draftKey);toast.error('Rascunho local preservado.',{description:'A sincronização será tentada novamente depois.'});});
   },[addMotoboyAdjustment,date,draftKey,motoboy,motoboyAdjustments,user]);
@@ -175,8 +175,8 @@ function Content(){
   const canConfirmDisposition=Boolean(disposition)&&physicalConfirmed;
 
   const groupedExplanation=data.groupedOrderCount>0
-    ? `${data.orderCount} pedidos concluídos geraram ${data.completedStops.length} paradas físicas, pois ${data.groupedOrderCount} ${data.groupedOrderCount===1?'pedido compartilhou':'pedidos compartilharam'} endereço; além delas há ${data.attemptVisitCount} ${data.attemptVisitCount===1?'tentativa':'tentativas'}.`
-    : `${data.orderCount} pedidos concluídos · ${data.completedStops.length} paradas entregues · ${data.attemptVisitCount} tentativas físicas · ${data.physicalDeliveryCount} visitas remuneráveis.`;
+    ? `${data.orderCount} ${data.orderCount===1?'pedido concluído':'pedidos concluídos'} geraram ${data.completedStops.length} ${data.completedStops.length===1?'parada física':'paradas físicas'}, pois ${data.groupedOrderCount} ${data.groupedOrderCount===1?'pedido compartilhou':'pedidos compartilharam'} endereço; além delas há ${data.attemptVisitCount} ${data.attemptVisitCount===1?'tentativa':'tentativas'}.`
+    : `${data.orderCount} ${data.orderCount===1?'pedido concluído':'pedidos concluídos'} · ${data.completedStops.length} ${data.completedStops.length===1?'parada entregue':'paradas entregues'} · ${data.attemptVisitCount} tentativas físicas · ${data.physicalDeliveryCount} ${data.physicalDeliveryCount===1?'visita remunerável':'visitas remuneráveis'}.`;
   const settlementEquation=(data.priorStoreCredit||data.priorMotoboyCredit||data.excessDeductions)
     ? `Retido R$ ${money(data.retainedCash)} + abatimentos excedentes R$ ${money(data.excessDeductions)} + saldo anterior da loja R$ ${money(data.priorStoreCredit)} − líquido R$ ${money(data.liquidFee)} − saldo anterior do motoboy R$ ${money(data.priorMotoboyCredit)} = ${data.settlementDirection==='store_credit'?'a devolver à loja':data.settlementDirection==='motoboy_credit'?'a pagar ao motoboy':'diferença zero'} R$ ${money(data.balance)}.`
     : data.settlementDirection==='motoboy_credit'
@@ -279,7 +279,7 @@ function Content(){
       '',
       `*Composição da diária*`,
       data.fee.description,
-      ...(data.includedCollectionIds.length?[`Serviços na regra: ${data.remunerableCount} (${data.physicalDeliveryCount} visitas + ${data.includedCollectionIds.length} coletas); sem taxa duplicada.`]:[]),
+      ...(data.includedCollectionIds.length?[`Serviços na regra: ${data.remunerableCount} (${data.physicalDeliveryCount} ${data.physicalDeliveryCount===1?'visita':'visitas'} + ${data.includedCollectionIds.length} ${data.includedCollectionIds.length===1?'coleta':'coletas'}); sem taxa duplicada.`]:[]),
       `Diária bruta: *R$ ${money(data.fee.amount)}*`,
     ];
     if(data.priorStoreCredit>0||data.priorMotoboyCredit>0){
@@ -388,7 +388,7 @@ function Content(){
         settlement_direction:data.settlementDirection,
         settlement_cash_handed_over:cashHandedOver,
         settlement_strategy:settlementStrategy,
-        observation:`${data.physicalDeliveryCount} visitas físicas · ${data.includedCollectionIds.length} coletas na diária · ${data.remunerableCount} serviços na regra · ${data.orderCount} pedidos · ${data.completedRoutes} rotas · custo bruto R$ ${money(data.fee.amount)} · abatimentos R$ ${money(data.totalVales)} · líquido do motoboy R$ ${money(data.liquidFee)} · caixa R$ ${money(data.balance)} · saldo futuro ${carryForward?'sim':'não'}`,
+        observation:`${data.physicalDeliveryCount} ${data.physicalDeliveryCount===1?'visita física':'visitas físicas'} · ${data.includedCollectionIds.length} ${data.includedCollectionIds.length===1?'coleta':'coletas'} na diária · ${data.remunerableCount} serviços na regra · ${data.orderCount} ${data.orderCount===1?'pedido':'pedidos'} · ${data.completedRoutes} ${data.completedRoutes===1?'rota':'rotas'} · custo bruto R$ ${money(data.fee.amount)} · abatimentos R$ ${money(data.totalVales)} · líquido do motoboy R$ ${money(data.liquidFee)} · caixa R$ ${money(data.balance)} · saldo futuro ${carryForward?'sim':'não'}`,
         created_at:now,
         updated_at:now,
       },sharedAdjustments.map(item=>item.id));
@@ -486,7 +486,7 @@ function Content(){
     ];
     const imagePages=exportPolicy.detailed ? receiptImagePages(settlementImageRows) : [[]];
     // Layout dinâmico: só entra o que informa o motoboy (sem campos zerados nem avisos de auditoria).
-    const tiles=[{head:data.completedRoutes===1?'Rota':'Rotas',value:String(data.completedRoutes)},{head:data.orderCount===1?'Entrega':'Entregas',value:String(data.orderCount)},...(data.physicalDeliveryCount!==data.orderCount?[{head:data.physicalDeliveryCount===1?'Visita':'Visitas',value:String(data.physicalDeliveryCount)}]:[]),...(collectionRows.length?[{head:collectionRows.length===1?'Coleta':'Coletas',value:String(collectionRows.length)}]:[])];
+    const tiles=[{head:data.completedRoutes===1?'Rota':'Rotas',value:String(data.completedRoutes)},{head:data.orderCount===1?'Pedido':'Pedidos',value:String(data.orderCount)},...(data.physicalDeliveryCount!==data.orderCount?[{head:data.physicalDeliveryCount===1?'Visita':'Visitas',value:String(data.physicalDeliveryCount)}]:[]),...(collectionRows.length?[{head:collectionRows.length===1?'Coleta':'Coletas',value:String(collectionRows.length)}]:[])];
     const compositionRows=[{name:'Valor da diária',value:`R$ ${money(data.fee.amount)}`,color:'#f8fafc'},...(data.totalAdditions>0?[{name:'Acréscimos',value:`+ R$ ${money(data.totalAdditions)}`,color:'#34d399'}]:[]),...(data.totalVales>0?[{name:'Abatimentos',value:`− R$ ${money(data.totalVales)}`,color:'#fb7185'}]:[])];
     const cashRows=[...(data.cashInHand>0?[{label:'Dinheiro dos clientes (pelas baixas)',value:data.cashInHand,color:'#7dd3fc'}]:[]),...(data.cashChange>0?[{label:'Troco dos pedidos',value:data.cashChange,color:'#fbbf24'}]:[]),...(exportPolicy.detailed&&data.cashCollected>0?[{label:'Valor dos pedidos em dinheiro',value:data.cashCollected,color:'#f8fafc'}]:[]),...(data.cashHandedOverAmount>0?[{label:'A devolver à loja (previsto)',value:data.cashHandedOverAmount,color:'#6ee7b7'}]:[]),...(data.retainedCash>0?[{label:'Fica com o motoboy (previsto)',value:data.retainedCash,color:'#fbbf24'}]:[])];
     const heroTop=321,heroHeight=190,tilesTop=heroTop+heroHeight+22,tilesHeight=104,compTop=tilesTop+tilesHeight+22,compHeight=84+compositionRows.length*54+66,cashTop=compTop+compHeight+22,cashHeight=cashRows.length?78+cashRows.length*46+14+(cashNotes.length?8+cashNotes.length*28:0):0,detailTopBase=cashTop+(cashHeight?cashHeight+22:0);
@@ -504,10 +504,12 @@ function Content(){
     ctx.fillStyle='#10b981';ctx.fillRect(0,0,1080,12);
     await paintDflBrand(ctx,64,65,102);
     const label=(value:string,x:number,y:number,font:string,color:string,maxWidth:number)=>{ctx.textAlign='left';ctx.font=font;ctx.fillStyle=color;ctx.fillText(paintFittedText(ctx,value,maxWidth),x,y);};
+    // Nomes encolhem antes de cortar: reticências só quando nem o tamanho mínimo comporta.
+    const fitted=(value:string,x:number,y:number,weight:string,size:number,min:number,color:string,maxWidth:number)=>{let px=size;ctx.font=`${weight} ${px}px Arial`;while(px>min&&ctx.measureText(value).width>maxWidth)ctx.font=`${weight} ${--px}px Arial`;label(value,x,y,ctx.font,color,maxWidth);};
     const centered=(value:string,x:number,y:number,font:string,color:string)=>{ctx.textAlign='center';ctx.font=font;ctx.fillStyle=color;ctx.fillText(value,x,y);ctx.textAlign='left';};
     label('DA FAMÍLIA LANCHES',190,103,'800 28px Arial','#34d399',790);
     label(exportPolicy.detailed?'Demonstrativo da diária':'Acerto da diária',190,148,'900 41px Arial','#f8fafc',820);
-    label(motoboy.name,64,238,'900 50px Arial','#f8fafc',700);
+    fitted(motoboy.name,64,238,'900',50,32,'#f8fafc',950);
     label(fromKey(date).toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'}),65,283,'600 25px Arial','#94a3b8',860);
     // Resultado primeiro; quitação registrada não é comprovante de transferência.
     round(48,heroTop,984,heroHeight,30,data.settlementDirection==='store_credit'?'#831843':data.settlementDirection==='settled'?'#243641':'#065f46');
@@ -531,7 +533,7 @@ function Content(){
       round(48,cashTop,984,cashHeight,27,'#102229');
       label('Conferência de caixa',80,cashTop+50,'900 27px Arial','#7dd3fc',900);
       cashRows.forEach((row,index)=>financeRow(row.label,`R$ ${money(row.value)}`,cashTop+104+index*46,row.color));
-      cashNotes.forEach((note,index)=>label(note,80,cashTop+104+cashRows.length*46+index*28,'600 20px Arial','#94a3b8',915));
+      cashNotes.forEach((note,index)=>label(note,80,cashTop+104+cashRows.length*46+index*28,'600 22px Arial','#a8b3c2',915));
     }
 
     // R286: a versão detalhada acrescenta ajustes, rotas e paradas; paginação só por limite de memória.
@@ -541,18 +543,21 @@ function Content(){
     let detailY=detailTopBase+114;
     visibleImageRows.forEach(item=>{
       if(item.type==='header'){
-        ctx.fillStyle='#334155';ctx.fillRect(80,detailY-29,916,1);
-        round(74,detailY-26,932,39,9,'#202d39');
-        label(item.line,88,detailY,'900 23px Arial',item.color,item.amount?620:906);
-        if(item.amount){ctx.font='900 24px Arial';ctx.fillStyle=item.color;ctx.textAlign='right';ctx.fillText(item.amount,995,detailY);ctx.textAlign='left';}
-        detailY+=46;
+        ctx.fillStyle='#334155';ctx.fillRect(80,detailY-35,916,1);
+        round(74,detailY-31,932,46,9,'#202d39');
+        label(item.line,88,detailY,'900 26px Arial',item.color,item.amount?620:906);
+        if(item.amount){ctx.font='900 28px Arial';ctx.fillStyle=item.color;ctx.textAlign='right';ctx.fillText(item.amount,995,detailY);ctx.textAlign='left';}
+        detailY+=52;
         return;
       }
-      if(item.type==='detail')round(76,detailY-27,928,'meta' in item?56:35,8,'#20242a');
-      label(item.line,85,detailY,'700 21px Arial',item.color,item.amount?615:900);
-      if(item.amount){ctx.font='800 23px Arial';ctx.fillStyle=item.color;ctx.textAlign='right';ctx.fillText(item.amount,994,detailY);ctx.textAlign='left';}
-      if('meta' in item && typeof item.meta==='string')label(item.meta,85,detailY+22,'600 19px Arial','#94a3b8',900);
-      detailY+='meta' in item?62:40;
+      const wrap=receiptNeedsWrap(item);
+      if(item.type==='detail')round(76,detailY-31,928,'meta' in item?(wrap?102:70):42,8,'#20242a');
+      const lineWidth=item.amount?700:900;ctx.font='700 27px Arial';
+      const [first,rest]=wrap?receiptWrapTwo(item.line,value=>ctx.measureText(value).width<=lineWidth):[item.line,''];
+      fitted(first,88,detailY,'700',27,22,item.color,lineWidth);if(rest)fitted(rest,88,detailY+32,'700',27,22,item.color,900);
+      if(item.amount){ctx.font='800 28px Arial';ctx.fillStyle=item.color;ctx.textAlign='right';ctx.fillText(item.amount,994,detailY);ctx.textAlign='left';}
+      if('meta' in item && typeof item.meta==='string')label(item.meta,88,detailY+(rest?62:30),'600 23px Arial','#a8b3c2',900);
+      detailY+=receiptRowHeight(item);
     });
     if(detailY>detailTopBase+settlementDetailHeight+22)throw Error('Detalhamento excedeu a área de renderização');
     }
@@ -607,7 +612,7 @@ function Content(){
   return <div className="flex flex-col gap-4">{shareOpen&&<div className="fixed inset-0 z-[180] flex items-end justify-center bg-black/75 px-3 pb-[calc(var(--dfl-safe-bottom)+12px)] backdrop-blur-sm" onClick={()=>{if(!imageBusy)setShareOpen(false);}}><div role="dialog" aria-modal="true" aria-label="Compartilhar acerto" className="w-full max-w-md space-y-4 rounded-[24px] border border-zinc-800 bg-zinc-950 p-4" onClick={e=>e.stopPropagation()}><div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-black text-zinc-100">Compartilhar acerto</h2><p className="mt-1 text-xs text-zinc-400">Escolha como deseja enviar o demonstrativo.</p></div><button type="button" aria-label="Fechar" disabled={imageBusy} onClick={()=>setShareOpen(false)} className="grid h-10 w-10 place-items-center rounded-xl bg-zinc-900 text-zinc-300"><X size={18}/></button></div><div className="grid gap-2" role="group" aria-label="Formato da imagem">{(['summary','detailed'] as const).map(mode=><button key={mode} type="button" disabled={imageBusy} aria-pressed={shareFormat===mode} onClick={()=>setShareFormat(mode)} className={`flex min-h-16 items-center gap-3 rounded-2xl border p-3 text-left ${shareFormat===mode?'border-emerald-500/50 bg-emerald-500/10':'border-zinc-800 bg-zinc-900/50'}`}><ImageIcon size={20} className={shareFormat===mode?'text-emerald-300':'text-zinc-400'}/><span className="flex-1"><span className="block text-sm font-black text-zinc-100">{mode==='summary'?'Imagem resumida':'Imagem detalhada'}</span><span className="mt-1 block text-xs text-zinc-400">{mode==='summary'?'Valores e totais da diária':existing?'Valores e ajustes registrados; histórico de rotas no app':'Valores, rotas e pedidos'}</span></span><span className={`h-4 w-4 rounded-full border-2 ${shareFormat===mode?'border-emerald-400 bg-emerald-400':'border-zinc-600'}`}/></button>)}</div><div className="flex gap-2 rounded-xl border border-emerald-500/15 bg-emerald-500/5 p-3"><Copy size={16} className="shrink-0 text-emerald-300"/><div className="min-w-0 text-xs leading-relaxed text-zinc-300"><p>O resumo em texto também é copiado, quando o aparelho permitir.</p><details className="mt-1"><summary className="cursor-pointer font-bold text-emerald-300">Como o envio funciona</summary><p className="mt-1 text-zinc-400">No Android, a imagem detalhada vai sozinha para os anexos chegarem completos; cole o texto em seguida.</p></details></div></div><button type="button" disabled={imageBusy||simulatePending} onClick={()=>void image(shareFormat)} className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 text-sm font-black text-zinc-950 disabled:opacity-50"><Send size={17}/>{imageBusy?'Preparando comprovante...':'Compartilhar'}</button></div></div>}
     <PageHeader title="Acerto do motoboy" subtitle={motoboy.name} to={`/motoboys/details?id=${motoboy.id}`}/>
     {!existing&&<section className="rounded-[24px] border border-zinc-800 bg-gradient-to-br from-zinc-900/70 to-zinc-950/60 px-4 py-3">
-      <div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-[10px] font-black uppercase tracking-[.12em] text-emerald-300">Fechamento financeiro</p><p className="mt-1 text-base font-black text-zinc-100">{motoboy.name}</p><p className="mt-1 text-[11px] text-zinc-400">{`${data.completedRoutes} rotas · ${data.physicalDeliveryCount} paradas · ${data.orderCount} pedidos`}</p></div><div className={`shrink-0 rounded-xl border px-3 py-2 text-[10px] font-black ${existing?'border-emerald-500/30 bg-emerald-500/10 text-emerald-300':'border-amber-500/20 bg-amber-500/[.06] text-amber-300'}`}>{existing?'Registrado':'Conferência'}</div></div>
+      <div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-[10px] font-black uppercase tracking-[.12em] text-emerald-300">Fechamento financeiro</p><p className="mt-1 text-base font-black text-zinc-100">{motoboy.name}</p><p className="mt-1 text-[11px] text-zinc-400">{`${data.completedRoutes} ${data.completedRoutes===1?'rota':'rotas'} · ${data.physicalDeliveryCount} ${data.physicalDeliveryCount===1?'parada':'paradas'} · ${data.orderCount} ${data.orderCount===1?'pedido':'pedidos'}`}</p></div><div className={`shrink-0 rounded-xl border px-3 py-2 text-[10px] font-black ${existing?'border-emerald-500/30 bg-emerald-500/10 text-emerald-300':'border-amber-500/20 bg-amber-500/[.06] text-amber-300'}`}>{existing?'Registrado':'Conferência'}</div></div>
     </section>}
     <div className="flex items-center gap-2 rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-2"><button onClick={()=>setDate(value=>shift(value,-1))} className="date-button"><ChevronLeft/></button><button onClick={()=>{setMonth(fromKey(date));setCalendar(true)}} className="flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-zinc-800 text-sm font-black"><CalendarDays size={17} className="text-emerald-400"/>{fromKey(date).toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'short'}).replaceAll('.','')}</button><button onClick={()=>setDate(value=>shift(value,1))} className="date-button"><ChevronRight/></button></div>
 
@@ -618,10 +623,10 @@ function Content(){
     <section aria-label="Prévia operacional do acerto" className={`rounded-[24px] border p-3.5 ${forecastData?'border-amber-500/35 bg-amber-500/[.06]':'border-zinc-800 bg-zinc-900/35'}`}>
       <div className="flex items-center justify-between gap-2"><div><p className="text-xs font-black text-zinc-100">{forecastData?'SIMULAÇÃO · NÃO RECEBIDO · NÃO QUITADO':'Operação confirmada'}</p><p className="mt-1 text-[10px] text-zinc-400">{forecastData?'Inclui entregas pendentes; valores não gravados.':'Base das baixas registradas para conferência.'}</p></div><button type="button" aria-pressed={simulatePending} onClick={()=>setSimulatePending(value=>!value)} className="min-h-11 rounded-xl border border-sky-500/30 bg-sky-500/10 px-3 text-[11px] font-black text-sky-200">{simulatePending?'Ver realizado':'Simular pendentes'}</button></div>
       <div className="mt-3 grid grid-cols-2 gap-2" aria-label="Pedidos atendidos e paradas remuneradas"><Card icon={Package} label={forecastData?'Pedidos previstos':'Pedidos atendidos'} value={String(previewData.orderCount)} tone="sky"/><Card icon={Bike} label={forecastData?'Paradas previstas':'Paradas físicas (diária)'} value={String(previewData.physicalDeliveryCount)} tone="amber"/></div>
-      <div className="mt-3 space-y-2 border-t border-zinc-800 pt-3"><Line label={forecastData?'Diária projetada':'Diária bruta'} value={`R$ ${money(previewData.fee.amount)}`}/><Line label={forecastData?'Dinheiro bruto previsto':'Dinheiro bruto das baixadas'} value={`R$ ${money(previewData.cashTendered)}`}/>{forecastData&&<p className="text-[10px] text-amber-200">Base realizada: {data.orderCount} pedidos · R$ {money(data.fee.amount)} de diária · R$ {money(data.cashTendered)} bruto cadastrado. O fechamento abaixo conserva exclusivamente a base realizada.</p>}</div>
+      <div className="mt-3 space-y-2 border-t border-zinc-800 pt-3"><Line label={forecastData?'Diária projetada':'Diária bruta'} value={`R$ ${money(previewData.fee.amount)}`}/><Line label={forecastData?'Dinheiro bruto previsto':'Dinheiro bruto das baixadas'} value={`R$ ${money(previewData.cashTendered)}`}/>{forecastData&&<p className="text-[10px] text-amber-200">Base realizada: {data.orderCount} {data.orderCount===1?'pedido':'pedidos'} · R$ {money(data.fee.amount)} de diária · R$ {money(data.cashTendered)} bruto cadastrado. O fechamento abaixo conserva exclusivamente a base realizada.</p>}</div>
     </section>
-    {collectionRows.length>0&&<section aria-label="Coletas no acerto" className="space-y-3 rounded-[24px] border border-sky-500/20 bg-sky-500/[.035] p-3.5"><div className="flex items-center gap-2"><Package size={19} className="shrink-0 text-sky-300"/><div className="min-w-0 flex-1"><h2 className="text-sm font-black text-zinc-100">Rota 0 · Coletas confirmadas</h2><p className="text-[10px] text-zinc-400">{collectionRows.length} {collectionRows.length===1?'serviço':'serviços'} · não são pedidos de clientes</p></div></div>{data.includedCollectionIds.length>0&&<div className="rounded-xl border border-emerald-500/20 bg-emerald-500/[.06] p-3"><p className="text-xs font-bold text-emerald-200">{data.physicalDeliveryCount} visitas + {data.includedCollectionIds.length} coletas = {data.remunerableCount} serviços na diária</p><p className="mt-1 text-[11px] text-zinc-400">A coleta usa a regra contratada; não recebe taxa em duplicidade.</p>{motoboy.payment_rule?.type==='fixed_plus_variable'&&<p className="mt-2 text-xs font-black text-emerald-300">{Math.max(0,data.remunerableCount-(motoboy.payment_rule.threshold||0))} {(Math.max(0,data.remunerableCount-(motoboy.payment_rule.threshold||0)))===1?'excedente':'excedentes'} · R$ {money(data.fee.amount)} de diária bruta</p>}</div>}{collectionRows.map(item=><button type="button" key={item.id} onClick={()=>router.push(withCurrentOperationalReturnTo('/abastecimentos/detalhes?id='+encodeURIComponent(item.stock_supply_id!)+'&collection=1',true))} className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/50 p-3 text-left"><span className="min-w-0 flex-1"><strong className="block break-words text-xs text-zinc-100">{item.description.replace(/^Coleta Rota 0 ·\s*/i,'')}</strong><small className="mt-1 block text-[10px] text-sky-300">{collectionLabel(item)}</small></span><ChevronRight size={16} className="shrink-0 text-zinc-400"/></button>)}</section>}
-    {data.groupedOrderCount>0 && <p className="-mt-2 rounded-xl border border-sky-500/15 bg-sky-500/[.04] px-3 py-2 text-[11px] leading-relaxed text-sky-200">{data.groupedOrderCount} {data.groupedOrderCount===1?'pedido':'pedidos'} compartilham parada. A remuneração usa {data.physicalDeliveryCount} paradas; pedidos e valores de venda continuam individuais.</p>}
+    {collectionRows.length>0&&<section aria-label="Coletas no acerto" className="space-y-3 rounded-[24px] border border-sky-500/20 bg-sky-500/[.035] p-3.5"><div className="flex items-center gap-2"><Package size={19} className="shrink-0 text-sky-300"/><div className="min-w-0 flex-1"><h2 className="text-sm font-black text-zinc-100">Rota 0 · Coletas confirmadas</h2><p className="text-[10px] text-zinc-400">{collectionRows.length} {collectionRows.length===1?'serviço':'serviços'} · não são pedidos de clientes</p></div></div>{data.includedCollectionIds.length>0&&<div className="rounded-xl border border-emerald-500/20 bg-emerald-500/[.06] p-3"><p className="text-xs font-bold text-emerald-200">{data.physicalDeliveryCount} {data.physicalDeliveryCount===1?'visita':'visitas'} + {data.includedCollectionIds.length} {data.includedCollectionIds.length===1?'coleta':'coletas'} = {data.remunerableCount} serviços na diária</p><p className="mt-1 text-[11px] text-zinc-400">A coleta usa a regra contratada; não recebe taxa em duplicidade.</p>{motoboy.payment_rule?.type==='fixed_plus_variable'&&<p className="mt-2 text-xs font-black text-emerald-300">{Math.max(0,data.remunerableCount-(motoboy.payment_rule.threshold||0))} {(Math.max(0,data.remunerableCount-(motoboy.payment_rule.threshold||0)))===1?'excedente':'excedentes'} · R$ {money(data.fee.amount)} de diária bruta</p>}</div>}{collectionRows.map(item=><button type="button" key={item.id} onClick={()=>router.push(withCurrentOperationalReturnTo('/abastecimentos/detalhes?id='+encodeURIComponent(item.stock_supply_id!)+'&collection=1',true))} className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/50 p-3 text-left"><span className="min-w-0 flex-1"><strong className="block break-words text-xs text-zinc-100">{item.description.replace(/^Coleta Rota 0 ·\s*/i,'')}</strong><small className="mt-1 block text-[10px] text-sky-300">{collectionLabel(item)}</small></span><ChevronRight size={16} className="shrink-0 text-zinc-400"/></button>)}</section>}
+    {data.groupedOrderCount>0 && <p className="-mt-2 rounded-xl border border-sky-500/15 bg-sky-500/[.04] px-3 py-2 text-[11px] leading-relaxed text-sky-200">{data.groupedOrderCount} {data.groupedOrderCount===1?'pedido':'pedidos'} compartilham parada. A remuneração usa {data.physicalDeliveryCount} {data.physicalDeliveryCount===1?'parada':'paradas'}; pedidos e valores de venda continuam individuais.</p>}
 
     {(data.priorStoreCredit>0||data.priorMotoboyCredit>0)&&<section className="rounded-[24px] border border-amber-500/20 bg-amber-500/[.055] p-4"><p className="text-[9px] font-black uppercase tracking-[.15em] text-amber-400">Saldo trazido do acerto anterior</p><p className="mt-2 text-lg font-black text-amber-200">R$ {money(data.priorStoreCredit||data.priorMotoboyCredit)}</p><p className="mt-1 text-[10px] leading-relaxed text-zinc-500">{data.priorStoreCredit>0?`${motoboy.name} estava com este valor da loja. Ele será compensado automaticamente hoje.`:`A loja devia este valor a ${motoboy.name}. Ele será somado automaticamente ao acerto de hoje.`}</p></section>}
 
@@ -652,7 +657,7 @@ function Content(){
     <section className="space-y-2" aria-label="Compartilhamento do acerto"><div className={existing?'grid grid-cols-2 gap-2':'space-y-2'}>
       <button disabled={copyBusy||simulatePending} aria-busy={copyBusy} onClick={copy} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-800 text-xs font-black text-zinc-300"><Copy size={14}/>{copyBusy?'Copiando...':'Copiar texto do acerto'}</button>
       <button type="button" disabled={imageBusy||simulatePending} onClick={()=>setShareOpen(true)} className="flex min-h-14 w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 text-xs font-black text-emerald-200 disabled:opacity-40"><Send size={17}/>Compartilhar acerto</button></div>
-      <p className="px-1 text-[10px] leading-relaxed text-zinc-500">Escolha imagem resumida ou detalhada. O texto pode ser copiado e enviado separadamente. Confira o destinatário; compartilhar não significa recebido no WhatsApp.</p>
+      <p className="px-1 text-[10px] leading-relaxed text-zinc-500">Confira o destinatário antes de enviar; compartilhar não significa recebido no WhatsApp.</p>
     </section>
 
 

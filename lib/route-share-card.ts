@@ -81,7 +81,7 @@ export async function buildRouteShareCard(
     drinkGroups.set(label, (drinkGroups.get(label) || 0) + 1);
   }
   const drinks = [...drinkGroups.entries()].map(([name, count]) => `${count}× ${name}`);
-  const stopsHeight = groups.length * 116;
+  const stopsHeight = groups.length * 150;
   const mapHeight = map ? 320 : 0;
   const checklistHeight = 196 + (drinks.length ? 46 + Math.min(drinks.length, 5) * 36 : 0) + (detailedIfoodInstructions ? 128 : 0) + (ifoodPanelHeight ? ifoodPanelHeight + 34 : 0);
   const requestedHeight = 522 + mapHeight + 25 + stopsHeight + checklistHeight + 105;
@@ -101,7 +101,7 @@ export async function buildRouteShareCard(
   text('DFL ENTREGAS', 165, 87, '900 27px Arial', '#34d399');
   text('CONFERÊNCIA DE SAÍDA', 165, 123, '700 23px Arial', '#94a3b8');
   text(route.name || 'Rota', 54, 219, '900 67px Arial', '#ffffff');
-  text(`${route.motoboy_name}  •  ${deliveries.length} pedidos  •  ${groups.length} paradas`, 56, 265, '700 29px Arial', '#cbd5e1');
+  text(`${route.motoboy_name}  •  ${deliveries.length} ${deliveries.length === 1 ? 'pedido' : 'pedidos'}  •  ${groups.length} ${groups.length === 1 ? 'parada' : 'paradas'}`, 56, 265, '700 29px Arial', '#cbd5e1');
   const departure = firstValidTimestamp(routeStartedAt(route));
   text(`Emitida ${new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}${departure ? '  •  Saída ' + departure.toLocaleTimeString('pt-BR', {timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'}) : ''}`, 56, 300, '600 23px Arial', '#7b929c');
   roundBox(ctx, 48, 324, 984, 95, 23, '#13292c');
@@ -132,7 +132,7 @@ export async function buildRouteShareCard(
   text('PARADAS  /  ORDEM DE ENTREGA', 54, y, '900 28px Arial', '#34d399');y += 25;
   let skipped = 0;
   groups.forEach((group, index) => {
-    if (y + 108 >= canvas.height - checklistHeight - 110) { skipped += 1; return; }
+    if (y + 142 >= canvas.height - checklistHeight - 110) { skipped += 1; return; }
     const stop = group.representative;
     const unpaid = group.deliveries.filter(item => hasDirectPaymentPending(item));
     const pendingCharges = unpaid.map(item => ({
@@ -145,17 +145,18 @@ export async function buildRouteShareCard(
     const code = group.deliveries.some(item => item.origin === 'ifood' && !item.confirmation_code);
     const status = driverStopCollectionLabel(pendingCharges);
     const tone = pendingCharges.length ? '#fbbf24' : '#34d399';
-    roundBox(ctx, 48, y, 984, 106, 20, '#152028');
-    roundBox(ctx, 62, y + 20, 64, 63, 16, '#223342');
-    text(String(index + 1).padStart(2, '0'), 74, y + 63, '900 28px Arial', '#7dd3fc');
+    roundBox(ctx, 48, y, 984, 140, 20, '#152028');
+    roundBox(ctx, 62, y + 38, 64, 63, 16, '#223342');
+    text(String(index + 1).padStart(2, '0'), 74, y + 81, '900 28px Arial', '#7dd3fc');
     const origins=[...new Set(group.deliveries.map(d=>d.source_system==='dfl_site'?'Site':d.origin==='ifood'?'iFood':d.origin==='food99'?'99Food':d.origin==='keeta'?'Keeta':d.origin==='loja'||d.origin==='manual'?'Loja':''))].filter(Boolean).join(' · ');
-    text(`${group.deliveries.some(d=>d.is_urgent)?'URGENTE · ':''}${neighborhood}`, 148, y + 41, '800 29px Arial', '#f8fafc', 580);
-    text(names.length > 1 ? `${names[0]} +${names.length - 1}` : names[0] || 'Cliente', 756, y + 41, '600 22px Arial', '#cbd5e1', 246);
+    text(`${group.deliveries.some(d=>d.is_urgent)?'URGENTE · ':''}${neighborhood}`, 148, y + 43, '800 29px Arial', '#f8fafc', 854);
+    // O nome tem linha própria: nunca disputa espaço com o bairro.
+    text(names.length > 1 ? `${names[0]} +${names.length - 1}` : names[0] || 'Cliente', 148, y + 79, '600 25px Arial', '#cbd5e1', 854);
     const orderCount = group.deliveries.length > 1 ? `${group.deliveries.length} PEDIDOS` : '';
-    text([orderCount,origins,status, code ? 'CÓDIGO' : '', drink ? `BEBIDA: ${drink}` : ''].filter(Boolean).join('  ·  '), 148, y + 79, '700 23px Arial', tone, 820);
-    y += 116;
+    text([orderCount,origins,status, code ? 'CÓDIGO' : '', drink ? `BEBIDA: ${drink}` : ''].filter(Boolean).join('  ·  '), 148, y + 117, '700 23px Arial', tone, 854);
+    y += 150;
   });
-  if (skipped) {text(`+ ${skipped} paradas — detalhes no texto enviado`, 54, y + 25, '600 25px Arial', '#94a3b8');y += 43;}
+  if (skipped) {text(`+ ${skipped} ${skipped===1?'parada':'paradas'} — detalhes no texto enviado`, 54, y + 25, '600 25px Arial', '#94a3b8');y += 43;}
   roundBox(ctx, 48, y + 10, 984, checklistHeight - 12, 25, '#10262c');
   text('ANTES DE SAIR', 76, y + 60, '900 31px Arial', '#7dd3fc');
   text(cardOrders.length ? `MAQUININHA  •  levar para ${cardOrders.length} ${cardOrders.length === 1 ? 'cobrança' : 'cobranças'}` : 'MAQUININHA  •  não necessária', 76, y + 112, '800 26px Arial', cardOrders.length ? '#fbbf24' : '#cbd5e1');
@@ -181,7 +182,7 @@ export async function buildRouteShareCard(
       text(`#${number}   |   ID: ${idLabel}   |   CÓDIGO: ${codeLabel}`, 92, panelY + 116 + index * 34, '700 21px Arial', '#f8fafc', 880);
     });
     if (ifoodOrders.length > ifoodVisibleOrders.length) {
-      text(`+ ${ifoodOrders.length - ifoodVisibleOrders.length} pedidos no texto completo`, 92, panelY + 116 + ifoodVisibleOrders.length * 34, '700 19px Arial', '#fdba74', 880);
+      text(`+ ${ifoodOrders.length - ifoodVisibleOrders.length} ${(ifoodOrders.length - ifoodVisibleOrders.length)===1?'pedido':'pedidos'} no texto completo`, 92, panelY + 116 + ifoodVisibleOrders.length * 34, '700 19px Arial', '#fdba74', 880);
     }
     // R85: reservar e usar 128 px somente quando o portal cabe ao motoboy.
     // Registrar o codigo no DFL NAO confirma a entrega na plataforma.
