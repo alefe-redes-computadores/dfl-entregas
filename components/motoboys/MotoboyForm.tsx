@@ -56,7 +56,7 @@ export function MotoboyForm({initial,busy,submitLabel,onSubmit}:Props){
       {ruleType==='fixed'&&<div className="mt-4"><MoneyField label="Valor da diária" value={fixed} setValue={setFixed}/></div>} {ruleType==='per_delivery'&&<div className="mt-4"><MoneyField label="Valor por entrega" value={rate} setValue={setRate}/></div>} {ruleType==='fixed_plus_variable'&&<div className="mt-4 grid grid-cols-2 gap-3"><MoneyField label="Base fixa" value={fixed} setValue={setFixed}/><label className="block text-[10px] font-bold text-zinc-500">Entregas inclusas<input type="number" min="0" value={threshold} onChange={event=>setThreshold(event.target.value)} className="field mt-1"/></label><div className="col-span-2 mt-1"><MoneyField label="Valor por entrega extra" value={extra} setValue={setExtra}/></div></div>}
       {ruleType&&<div className="mt-4 rounded-2xl border border-amber-500/20 bg-amber-500/[.04] p-3"><MoneyField label="Retorno físico confirmado (opcional)" value={redeliveryFee} setValue={setRedeliveryFee}/><p className="mt-2 text-[11px] leading-relaxed text-amber-200/80">Apenas configura o valor. Tentativas de entrega não geram pagamento; nenhum retorno entra automaticamente no acerto.</p></div>}
     </section>
-    <section className="rounded-[22px] border border-zinc-800 bg-zinc-900/40 p-3.5">
+    <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/40 p-3.5">
       <p className="text-xs font-black text-zinc-100">Confirmação de entregas iFood</p>
       <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">Defina quem confirma os pedidos no portal do iFood, sem confundir código coletado com confirmação externa.</p>
       <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -64,7 +64,7 @@ export function MotoboyForm({initial,busy,submitLabel,onSubmit}:Props){
         <button type="button" aria-pressed={ifoodMode==='motoboy'} onClick={()=>setIfoodMode('motoboy')} className={`min-h-14 rounded-xl border p-3 text-left text-xs font-bold ${ifoodMode==='motoboy'?'border-amber-400/45 bg-amber-500/10 text-amber-200':'border-zinc-800 text-zinc-400'}`}>Motoboy confirma<span className="mt-1 block text-[10px] font-normal">Sem código e sem alerta para a loja</span></button>
       </div>
     </section>
-    <section className="rounded-[22px] border border-emerald-500/20 bg-emerald-500/[.035] p-3.5">
+    <section className="rounded-[24px] border border-emerald-500/20 bg-emerald-500/[.035] p-3.5">
       <p className="text-xs font-black text-zinc-100">Mensagem do motoboy · WhatsApp</p>
       <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">A forma de leitura nao altera cobrancas, codigos ou responsabilidade no portal iFood.</p>
       <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">

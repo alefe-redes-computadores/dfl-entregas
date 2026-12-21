@@ -45,7 +45,7 @@ function Content() {
           to={`/abastecimentos/detalhes?id=${supply.id}`}
         />
 
-        <section className="rounded-[26px] border border-amber-500/25 bg-amber-500/[.06] p-5">
+        <section className="rounded-[24px] border border-amber-500/25 bg-amber-500/[.06] p-5">
           <div className="flex items-start gap-3">
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-amber-500/10 text-amber-400">
               <AlertTriangle size={20} />

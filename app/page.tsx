@@ -406,7 +406,7 @@ export default function HomePage() {
   };
 
   const operationSummary = hasOperationSummary ? (
-      <section className="space-y-3 rounded-[22px] border border-zinc-800 bg-zinc-900/35 p-3">
+      <section className="space-y-3 rounded-[24px] border border-zinc-800 bg-zinc-900/35 p-3">
         <div className="flex items-end justify-between gap-3 px-1">
           <div>
             <p className="text-[9px] font-black uppercase tracking-[0.18em] text-zinc-600">Operação do período</p>
@@ -609,7 +609,7 @@ export default function HomePage() {
                   type="button"
                   key={order.id}
                   onClick={() => router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(order.id)}&date=${encodeURIComponent(selectedDateKey)}`,true))}
-                  className="flex w-full items-center gap-3 rounded-[22px] border border-zinc-800 bg-zinc-900/45 p-3.5 text-left transition-all active:scale-[0.99]"
+                  className="flex w-full items-center gap-3 rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-3.5 text-left transition-all active:scale-[0.99]"
                 >
                   <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${channelTone[channel]}`}>
                     <ModeIcon size={19} />

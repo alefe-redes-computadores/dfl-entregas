@@ -533,7 +533,7 @@ export default function RelatoriosPage() {
               footer="Abrir compras e conferir responsáveis cadastrados"
             />
 
-            <section className="rounded-[26px] border border-zinc-800/80 bg-zinc-900/55 p-5">
+            <section className="rounded-[24px] border border-zinc-800/80 bg-zinc-900/55 p-5">
               <div className="flex items-center justify-between gap-4">
                 <div>
                   <p className="text-[10px] font-black uppercase tracking-wider text-violet-400">
@@ -630,7 +630,7 @@ export default function RelatoriosPage() {
               }
             />
 
-            <section className="rounded-[26px] border border-zinc-800/80 bg-zinc-900/55 p-5">
+            <section className="rounded-[24px] border border-zinc-800/80 bg-zinc-900/55 p-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-[10px] font-black uppercase tracking-[.18em] text-violet-400">
@@ -696,7 +696,7 @@ export default function RelatoriosPage() {
               </div>
             </section>
 
-            <section className="rounded-[26px] border border-zinc-800/80 bg-zinc-900/55 p-5">
+            <section className="rounded-[24px] border border-zinc-800/80 bg-zinc-900/55 p-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-[10px] font-black uppercase tracking-[.18em] text-sky-400">
@@ -748,7 +748,7 @@ export default function RelatoriosPage() {
               </div>
             </section>
 
-            <section className="rounded-[26px] border border-zinc-800/80 bg-zinc-900/55 p-5">
+            <section className="rounded-[24px] border border-zinc-800/80 bg-zinc-900/55 p-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-[10px] font-black uppercase tracking-[.18em] text-emerald-400">
@@ -837,7 +837,7 @@ export default function RelatoriosPage() {
               </p>
             </section>
 
-            <section className="overflow-hidden rounded-[26px] border border-zinc-800/80 bg-zinc-900/55 p-5">
+            <section className="overflow-hidden rounded-[24px] border border-zinc-800/80 bg-zinc-900/55 p-5">
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <div className="flex items-center gap-2">

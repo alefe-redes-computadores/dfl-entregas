@@ -47,7 +47,7 @@ export function CustomerReviewPanel({customer,deliveries,initialDeliveryId}:{cus
     finally{lock.current=false;setBusy(false);}
   };
   if (!allowed) return <section className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-3 text-xs text-zinc-500">Somente o proprietário pode registrar ou consultar ocorrências.</section>;
-  return <section aria-label="Revisão operacional do cliente" className="space-y-3 rounded-[22px] border border-zinc-800 bg-zinc-900/45 p-3">
+  return <section aria-label="Revisão operacional do cliente" className="space-y-3 rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-3">
     <div className="flex items-center justify-between gap-2"><div className="flex items-center gap-2 text-sm font-black text-zinc-100"><ShieldCheck size={19} className="shrink-0 text-emerald-300"/>Relacionamento com o cliente</div><span className={`rounded-lg border px-2 py-1 text-[10px] font-bold ${current?.state==='observacao'?'border-amber-500/40 bg-amber-500/10 text-amber-200':'border-zinc-700 text-zinc-300'}`}>{customerReviewLabel(current?.state)}</span></div>
     <p className="text-[11px] leading-relaxed text-zinc-400">Experiências e ocorrências registradas pela gestão.</p>
     {current?.reason&&<p className="rounded-xl bg-zinc-950/60 p-3 text-[11px] leading-relaxed text-zinc-300"><AlertTriangle size={13} className="mr-1 inline text-amber-400"/>Último motivo: {current.reason}</p>}

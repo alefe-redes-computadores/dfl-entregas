@@ -105,7 +105,7 @@ export default function MensageriaDiagnosticPage() {
   const highPriority = data?.issues.filter(item=>item.status==='failed'||item.status==='dead_letter') ?? [];
 
   return <div className="dfl-page mx-auto max-w-3xl gap-3 text-zinc-100">
-    <header className="relative overflow-hidden rounded-[26px] border border-amber-400/20 bg-gradient-to-br from-[#252015] via-[#171a1d] to-zinc-950 px-4 py-5 shadow-[0_18px_40px_rgba(0,0,0,.22)]">
+    <header className="relative overflow-hidden rounded-[24px] border border-amber-400/20 bg-gradient-to-br from-[#252015] via-[#171a1d] to-zinc-950 px-4 py-5 shadow-[0_18px_40px_rgba(0,0,0,.22)]">
       {!embedded && <button type="button" onClick={() => router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/mais/comunicacao?tab=mensagens',{scroll:false})} className="mb-4 flex min-h-10 items-center gap-2 text-xs text-zinc-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"><ArrowLeft size={16}/> Voltar</button>}
       <div className="mb-2 flex items-center gap-2 text-[10px] font-black uppercase tracking-[.16em] text-amber-300"><MessageSquareText size={16}/> Diagnóstico protegido · operação</div>
       {embedded?<h2 className="font-heading text-lg font-black tracking-tight">Central de Mensageria</h2>:<h1 className="font-heading text-[24px] font-black leading-tight tracking-tight">Central de Mensageria</h1>}
@@ -131,7 +131,7 @@ export default function MensageriaDiagnosticPage() {
         <button type="button" aria-expanded={journeyOpen} onClick={()=>setJourneyOpen(v=>!v)} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-2.5 text-left text-xs font-black text-zinc-200"><Truck size={16} className="text-sky-300"/><span className="flex-1">Jornada das mensagens</span><small className="text-[10px] font-medium text-zinc-500">{journeyOpen?'Recolher etapas':'Detalhar etapas'}</small><ChevronDown size={15} className={journeyOpen?'rotate-180':''}/></button>
         {journeyOpen && <div className="mt-2 border-t border-zinc-800/70 pt-3"><MessagingJourneyPanel loaded={Boolean(data)} bridgeReady={reverseReady} manualReady={Boolean(data?.gates.manualEnabled)} pending={pending} failures={failures} onTracking={() => router.push(withCurrentOperationalReturnTo('/mais/acompanhamento',true))} onReturns={() => router.push(withCurrentOperationalReturnTo('/entregas/retornos',true))} /></div>}
       </section>
-      <section className="rounded-[22px] border border-zinc-800 bg-zinc-900/50 p-4">
+      <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/50 p-4">
         <div className="flex items-center justify-between gap-3"><div><h2 className="font-heading text-sm font-black">Saúde da operação</h2><p className="mt-1 text-[11px] text-zinc-500">Visão compacta da fila logística</p></div><span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold ${data&&reverseReady?'border-sky-500/25 bg-sky-500/10 text-sky-300':'border-amber-400/25 bg-amber-400/10 text-amber-200'}`}>{data&&reverseReady?'Ponte configurada':'Conferir'}</span></div>
         <div className="mt-3 rounded-xl bg-zinc-950/70 p-3 text-[11px] leading-relaxed text-zinc-400">
           {data ? failures>0 ? `Há ${failures} evento(s) com falha na outbox logística. Veja os motivos abaixo antes de reprocessar.` : pending>0 ? `Há ${pending} evento(s) aguardando ou em processamento na ponte.` : 'Nenhuma pendência detectada nas categorias monitoradas da ponte.' : 'Toque em “Consultar panorama” para carregar informações reais do servidor.'}
@@ -139,7 +139,7 @@ export default function MensageriaDiagnosticPage() {
         <p className="mt-2 text-[10px] text-zinc-500">Piloto de mensagens e links privados de acompanhamento são funções diferentes. Aceite na fila não confirma recebimento pelo WhatsApp.</p>
       </section>
 
-      {data && <section className="rounded-[22px] border border-zinc-800 bg-zinc-900/50 p-4">
+      {data && <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/50 p-4">
         <div className="mb-3 flex items-center justify-between gap-2"><div><h2 className="font-heading text-sm font-black">Últimas falhas da ponte</h2><p className="mt-1 text-[11px] text-zinc-500">Motivo antes de qualquer nova tentativa</p></div><span className="rounded-full bg-zinc-800 px-2 py-1 text-[10px] text-zinc-400">12 eventos máx.</span></div>
         {highPriority.length===0 ? <div className="rounded-xl border border-dashed border-zinc-700 bg-zinc-950/50 p-4 text-xs text-zinc-400">Sem falhas recentes na amostra. Eventos aceitos na fila não equivalem a mensagens entregues.</div> : <div className="space-y-2">{highPriority.map((issue,index)=><article key={`${issue.eventType}-${index}`} className="rounded-xl border border-rose-400/15 bg-zinc-950/70 p-3">
           <div className="flex items-center justify-between gap-2"><strong className="min-w-0 truncate text-xs text-zinc-100">{issue.eventType.replace(/[_\.]/g,' ')}</strong><span className="shrink-0 rounded-full bg-rose-500/10 px-2 py-1 text-[10px] font-bold text-rose-300">{issue.status==='dead_letter'?'Bloqueada':'Falhou'}</span></div>

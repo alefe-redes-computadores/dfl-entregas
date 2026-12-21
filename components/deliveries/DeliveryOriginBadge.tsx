@@ -72,7 +72,7 @@ export function DeliveryModalitySelector({origin,mode,onChange}:{origin:OrderOri
   const own=origin==='loja';
   const options:{id:FulfillmentMode}[]=[{id:'delivery'},{id:'pickup'},own?{id:'counter'}:{id:'external_delivery'}];
   const active=options.some(o=>o.id===mode)?modality[mode]:undefined;
-  return <section data-modality-selector="true" className="rounded-[22px] border border-zinc-800 bg-zinc-900/40 p-3">
+  return <section data-modality-selector="true" className="rounded-[24px] border border-zinc-800 bg-zinc-900/40 p-3">
     <div className="flex items-center gap-3">
       <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${active?active.surface+' '+active.tone:'bg-zinc-800 text-zinc-400'}`}>
         {active&&<active.Icon size={20} strokeWidth={2} aria-hidden="true"/>}

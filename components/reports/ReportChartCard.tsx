@@ -68,7 +68,7 @@ export function ReportChartCard({
   };
 
   return (
-    <section className="overflow-hidden rounded-[26px] border border-zinc-800/80 bg-zinc-900/55 shadow-sm">
+    <section className="overflow-hidden rounded-[24px] border border-zinc-800/80 bg-zinc-900/55 shadow-sm">
       <div className="flex min-w-0 items-start justify-between gap-3 px-3.5 pb-2 pt-4 sm:px-5 sm:pt-5">
         <div className="min-w-0">
           <div className="flex items-center gap-2 text-zinc-100">

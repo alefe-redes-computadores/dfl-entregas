@@ -41,7 +41,7 @@ export function SummaryCard({
 
   return (
     <div
-      className={`min-w-0 overflow-hidden rounded-[22px] border bg-gradient-to-br ${colorClasses[accentColor]} p-3.5 sm:p-4 backdrop-blur-sm animate-fadeInUp`}
+      className={`min-w-0 overflow-hidden rounded-[24px] border bg-gradient-to-br ${colorClasses[accentColor]} p-3.5 sm:p-4 backdrop-blur-sm animate-fadeInUp`}
       style={{ animationDelay: `${delay}ms` }}
     >
       <div className="flex items-start justify-between gap-3">

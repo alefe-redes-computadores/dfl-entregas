@@ -547,7 +547,7 @@ function Content() {
         }
       />
 
-      <section className="relative mb-3 overflow-hidden rounded-[22px] border border-emerald-500/25 bg-gradient-to-br from-emerald-500/[.11] via-zinc-950 to-zinc-950 p-3 shadow-[0_12px_35px_rgba(16,185,129,.05)]">
+      <section className="relative mb-3 overflow-hidden rounded-[24px] border border-emerald-500/25 bg-gradient-to-br from-emerald-500/[.11] via-zinc-950 to-zinc-950 p-3 shadow-[0_12px_35px_rgba(16,185,129,.05)]">
         <div className="absolute -right-8 -top-10 h-28 w-28 rounded-full bg-emerald-500/10 blur-2xl" />
         <div className="relative flex items-start gap-3">
           <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-emerald-500/25 bg-emerald-500/10 text-emerald-400">

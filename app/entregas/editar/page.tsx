@@ -1054,7 +1054,7 @@ const [routeId, setRouteId] = useState('');
 
 
       {/* SELETOR DE ORIGEM */}
-      <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/40 p-3"><div className="mb-3 px-1"><p className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-400">01 · Origem</p><p className="mt-1 text-sm font-black text-zinc-200">Canal do pedido</p></div><DeliveryOriginChoices origin={origin} siteOwned={currentDelivery?.source_system==='dfl_site'} manualChannel={manualCommercialChannel} onDirectChannel={channel=>setManualCommercialChannel(channel==='whatsapp'?'whatsapp':null)}>
+      <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/40 p-3"><div className="mb-3 px-1"><p className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-400">01 · Origem</p><p className="mt-1 text-sm font-black text-zinc-200">Canal do pedido</p></div><DeliveryOriginChoices origin={origin} siteOwned={currentDelivery?.source_system==='dfl_site'} manualChannel={manualCommercialChannel} onDirectChannel={channel=>setManualCommercialChannel(channel==='whatsapp'?'whatsapp':null)}>
         <DeliveryOriginChoice channel="ifood" disabled={currentDelivery?.source_system==='dfl_site'} selected={currentDelivery?.source_system!=='dfl_site'&&origin==='ifood'} onClick={() => { if(origin==='ifood')return; setOrigin('ifood'); setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'ifood'));setRouteId('');setOrderId('');setIfoodId('');setConfirmationCode(''); }}/>
         <DeliveryOriginChoice channel="food99" disabled={currentDelivery?.source_system==='dfl_site'} selected={currentDelivery?.source_system!=='dfl_site'&&origin==='food99'} onClick={()=>{if(origin==='food99')return;setOrigin('food99');setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'food99'));setRouteId('');setOrderId('');setIfoodId('');setConfirmationCode('');}}/>
         <DeliveryOriginChoice channel="keeta" disabled={currentDelivery?.source_system==='dfl_site'} selected={currentDelivery?.source_system!=='dfl_site'&&origin==='keeta'} onClick={()=>{if(origin==='keeta')return;setOrigin('keeta');setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'keeta'));setRouteId('');setOrderId('');setIfoodId('');setConfirmationCode('');}}/>
@@ -1084,7 +1084,7 @@ const [routeId, setRouteId] = useState('');
 
       {/* R299: leitor unico por canal, tambem na edicao */}
       {origin !== 'loja' && (
-        <div className={`flex flex-col gap-3 rounded-[26px] border p-4 animate-in fade-in ${origin==='keeta'?'border-violet-500/25 bg-gradient-to-b from-violet-500/10 to-zinc-900/40':origin==='food99'?'border-amber-400/25 bg-gradient-to-b from-amber-400/10 to-zinc-900/40':'border-red-500/20 bg-gradient-to-b from-red-500/10 to-zinc-900/40'}`}>
+        <div className={`flex flex-col gap-3 rounded-[24px] border p-4 animate-in fade-in ${origin==='keeta'?'border-violet-500/25 bg-gradient-to-b from-violet-500/10 to-zinc-900/40':origin==='food99'?'border-amber-400/25 bg-gradient-to-b from-amber-400/10 to-zinc-900/40':'border-red-500/20 bg-gradient-to-b from-red-500/10 to-zinc-900/40'}`}>
           <div className="flex items-center justify-between">
             <span className={`text-xs font-bold flex items-center gap-1.5 ${origin==='keeta'?'text-violet-300':origin==='food99'?'text-amber-300':'text-red-400'}`}>
               <Sparkles size={14} className="text-amber-400" /> Leitor inteligente do {origin==='keeta'?'Keeta':origin==='food99'?'99Food':'iFood'}
@@ -1143,7 +1143,7 @@ const [routeId, setRouteId] = useState('');
         {currentDelivery &&
           (!currentDelivery.route_id ||
             !routes.some((route) => route.id === currentDelivery.route_id)) && (
-            <div className="rounded-[22px] border border-amber-500/20 bg-amber-500/[.07] px-4 py-3">
+            <div className="rounded-[24px] border border-amber-500/20 bg-amber-500/[.07] px-4 py-3">
               <p className="text-xs font-black text-amber-300">
                 Pedido aguardando reassociação
               </p>

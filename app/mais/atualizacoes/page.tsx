@@ -153,14 +153,14 @@ export default function AtualizacoesPage() {
         </button>
       </section></details>
 
-      {!native && <section className="rounded-[22px] border border-zinc-800 bg-zinc-900/40 p-4">
+      {!native && <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/40 p-4">
         <div className="flex items-center gap-2"><ShieldCheck size={18} className="text-sky-300"/><h2 className="text-sm font-black">Atualização segura do PWA</h2></div>
         <p className="mt-2 text-xs leading-relaxed text-zinc-400">Não recarrega durante gravação pendente, resultado incerto ou edição ativa. A checagem não apaga cache, não envia pedidos e não sincroniza o Firestore.</p>
         <button type="button" disabled={result !== 'available'} onClick={() => void applyPwaUpdate()} className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-sky-400/30 bg-sky-500/10 px-3 text-xs font-black text-sky-200 disabled:opacity-40"><Download size={16}/>Aplicar atualização quando seguro</button>
         {workerWaiting && <p className="mt-2 text-[11px] text-sky-300">Uma versão do Service Worker está aguardando ativação.</p>}
       </section>}
 
-      {native && <details className="rounded-[18px] border border-zinc-800 bg-zinc-900/20 p-3"><summary className="cursor-pointer text-[11px] font-black text-zinc-500">Recuperação técnica · builds anteriores</summary><section className="mt-2 rounded-[22px] border border-amber-500/20 bg-amber-500/[.045] p-4">
+      {native && <details className="rounded-[18px] border border-zinc-800 bg-zinc-900/20 p-3"><summary className="cursor-pointer text-[11px] font-black text-zinc-500">Recuperação técnica · builds anteriores</summary><section className="mt-2 rounded-[24px] border border-amber-500/20 bg-amber-500/[.045] p-4">
         <div className="flex items-center gap-2"><Info size={18} className="text-amber-300"/><h2 className="text-sm font-black">Atualização do APK</h2></div>
         <p className="mt-2 text-xs leading-relaxed text-zinc-400">Uma versão nova do servidor não comprova que um APK atualizado já foi gerado. A atualização do Android exige um build assinado e instalação. Nenhuma atualização será instalada automaticamente por esta tela.</p>
         <a href={BUILDS_URL} target="_blank" rel="noopener noreferrer" className="mt-3 flex min-h-12 items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900 px-3 text-xs font-black text-zinc-200"><ExternalLink size={15}/>Consultar builds Android no GitHub</a>

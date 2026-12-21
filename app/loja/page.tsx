@@ -473,7 +473,7 @@ export default function LojaPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 overflow-hidden rounded-[22px] border border-zinc-800/80 bg-zinc-900/35">
+        <div className="grid grid-cols-2 overflow-hidden rounded-[24px] border border-zinc-800/80 bg-zinc-900/35">
           <button
             onClick={() => setIsLogisticsModalOpen(true)}
             className="flex min-w-0 items-center justify-between gap-2 border-r border-zinc-800/80 p-3.5 text-left active:bg-zinc-900"
@@ -662,7 +662,7 @@ export default function LojaPage() {
         {isSettingsOpen && (
           <div className="flex flex-col gap-4 rounded-[28px] border border-zinc-800 bg-zinc-900/45 p-4">
             <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/notificacoes',true))} className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/[.05] px-3 text-left text-xs font-bold text-emerald-300">Personalizar notificações, horários e categorias <ChevronRight size={16}/></button>
-             <section aria-label="Lembrete de preparo do Site" className="rounded-[22px] border border-sky-500/20 bg-sky-500/[.045] p-3.5">
+             <section aria-label="Lembrete de preparo do Site" className="rounded-[24px] border border-sky-500/20 bg-sky-500/[.045] p-3.5">
                <h3 className="text-sm font-black text-zinc-100">Agendados · lembrar preparação</h3>
                <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-400">Aviso VISUAL na Caixa antes do horário do pedido. Não antecipa despacho, não envia WhatsApp ou push e não altera a janela do Site.</p>
                <div className="mt-3 grid grid-cols-3 gap-2" role="group" aria-label="Antecedência visual de preparo">
@@ -673,7 +673,7 @@ export default function LojaPage() {
                    className={`min-h-12 rounded-xl border px-2 text-xs font-black disabled:opacity-60 ${sitePrepLead===minutes?'border-sky-400/40 bg-sky-500/10 text-sky-200':'border-zinc-700 bg-zinc-950/50 text-zinc-400'}`}>{minutes} min</button>)}
                </div>
              </section>
-            <section aria-label="Ordenação das entregas" className="rounded-[22px] border border-emerald-500/20 bg-emerald-500/[.045] p-3.5">
+            <section aria-label="Ordenação das entregas" className="rounded-[24px] border border-emerald-500/20 bg-emerald-500/[.045] p-3.5">
               <div className="flex items-center gap-2"><Bike size={17} className="text-emerald-400" /><h3 className="text-sm font-black text-zinc-100">Ordem das entregas</h3></div>
               <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-400">Escolha como novas entregas entram nas rotas. Ajustes manuais confirmados nunca serão reorganizados automaticamente.</p>
               <div className="mt-3 grid grid-cols-2 gap-2" role="group" aria-label="Modo de ordenação das rotas">

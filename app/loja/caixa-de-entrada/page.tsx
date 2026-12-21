@@ -559,7 +559,7 @@ function DraftCard({
 
   return (
     <article
-      className={`rounded-[22px] border p-3.5 ${
+      className={`rounded-[24px] border p-3.5 ${
         duplicate
           ? "border-red-500/20 bg-red-500/[.035]"
           : needsReview

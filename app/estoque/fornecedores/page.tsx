@@ -129,7 +129,7 @@ function SuppliersContent() {
       })}
     </div>
     {editing !== undefined && <div onMouseDown={(event) => { if (event.target === event.currentTarget) closeEditor(); }} className="fixed inset-0 z-[90] flex items-end bg-black/80 p-3 backdrop-blur-sm">
-      <div role="dialog" aria-modal="true" aria-label={editing ? 'Editar fornecedor' : 'Novo fornecedor'} className="mx-auto max-h-[92vh] w-full max-w-md overflow-y-auto rounded-[26px] border border-zinc-800 bg-zinc-950 p-5">
+      <div role="dialog" aria-modal="true" aria-label={editing ? 'Editar fornecedor' : 'Novo fornecedor'} className="mx-auto max-h-[92vh] w-full max-w-md overflow-y-auto rounded-[24px] border border-zinc-800 bg-zinc-950 p-5">
         <div className="flex items-center justify-between gap-3">
           <div><h2 className="font-heading text-lg font-black text-zinc-100">{editing ? 'Editar fornecedor' : 'Novo fornecedor'}</h2><p className="mt-1 text-xs text-zinc-500">Cadastro sincronizado na nuvem.</p></div>
           <button onClick={closeEditor} disabled={busy} aria-label="Fechar formulário" className="grid h-10 w-10 place-items-center rounded-full bg-zinc-900 text-zinc-400 disabled:opacity-50"><X size={18} /></button>

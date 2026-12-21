@@ -322,7 +322,7 @@ export function OperationalCommandCenterView({routes,deliveries,projection,alert
   }
 
   return (
-    <section aria-label="Prioridades e pulso operacional" className="rounded-[22px] border border-amber-500/15 bg-amber-500/[0.035] p-3">
+    <section aria-label="Prioridades e pulso operacional" className="rounded-[24px] border border-amber-500/15 bg-amber-500/[0.035] p-3">
       <div className="mb-2 flex items-center justify-between gap-3 px-1">
         <div>
           <p className="text-[10px] font-black uppercase tracking-[0.15em] text-amber-400">

@@ -70,7 +70,7 @@ export function OperationalAttentionQueue({orders,selectedDateKey,onFinance}:{or
     else if(kind==='site_dispatch')router.push('/loja/caixa-de-entrada?aba=site');
     else onFinance();
   };
-  return <section className="overflow-hidden rounded-[22px] border border-amber-500/20 bg-gradient-to-br from-amber-500/[.07] to-zinc-900/30" aria-label="Pendências operacionais">
+  return <section className="overflow-hidden rounded-[24px] border border-amber-500/20 bg-gradient-to-br from-amber-500/[.07] to-zinc-900/30" aria-label="Pendências operacionais">
     <button type="button" onClick={()=>setExpanded(v=>!v)} aria-expanded={expanded} aria-controls="dfl-operational-attention-details" className="flex w-full items-center gap-2.5 p-3.5 text-left">
       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-amber-500/10 text-amber-300"><AlertCircle size={18}/></span>
       <span className="min-w-0 flex-1"><strong className="block text-[13px] font-black text-zinc-100">Pontos para conferir</strong><span className="block text-[10px] text-zinc-500">{tasks.length} {tasks.length===1?'ação pendente':'ações pendentes'} · {new Set(tasks.map(task=>task.deliveryId)).size} pedidos · toque para conferir</span></span>

@@ -109,7 +109,7 @@ export function ReportMaintenanceCard() {
   const checking=needsCheck||manualReportRunning(state);
   const healthy = !!state?.lastReportsAt && state?.lastManualStatus !== 'error' && state?.lastManualStatus !== 'quota' && !checking && (!message||message.startsWith('Atualização concluída'));
   return (
-    <section className="rounded-[26px] border border-emerald-500/15 bg-gradient-to-br from-emerald-500/10 to-zinc-900/70 p-5">
+    <section className="rounded-[24px] border border-emerald-500/15 bg-gradient-to-br from-emerald-500/10 to-zinc-900/70 p-5">
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="text-[10px] font-black uppercase tracking-[.18em] text-emerald-400">Controle de leituras</p>
