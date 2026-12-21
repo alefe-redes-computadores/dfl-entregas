@@ -92,6 +92,14 @@ HL66 (Minha Loja): origem identificada como apresentação concorrente (lista pe
 
 DV37–DV39 (texto original recuperado do mandato): DV37 integrar organização manual e sequência à experiência das paradas; DV38 pré-rota e histórico em divulgação progressiva; DV39 otimização, compartilhamento e trajeto em uma área compacta de ferramentas. DV18 (texto original): exibir o próximo passo somente quando trouxer informação operacional útil.
 
+### 6.1 Registro de melhorias (21/12/2026)
+
+| Superfície | Problema | Melhoria | Justificativa / evidência |
+|---|---|---|---|
+| Cartão de parada expandido | Cartões aninhados, "Cobrar na entrega" e "Receber o pagamento" redundantes, Maps/Waze largos, muitas bordas, traço "—" para origem desconhecida | Pagamento único com valor, Maps/Waze baixos sem borda, tiles Pedido/Contato/Editar/Copiar sem borda, "Mais ferramentas" recolhido, ação principal única, ícone de interrogação na origem desconhecida | Cartão expandido de ~700px para ~420px (captura 390px); pré-APK 392 suítes |
+| Imagem do acerto ao motoboy | Seis seções fixas, campos zerados, avisos de auditoria, paginação artificial | Imagem única de altura dinâmica: valor líquido, tiles, composição, conferência de caixa, rodapé; detalhada acrescenta rotas e paradas; paginação só por limite de memória; acerto registrado usa só valores gravados | Capturas resumida/detalhada/registrada; contratos legados atualizados por asserção equivalente |
+| Recibo interno do acerto | Lista plana de linhas e vários cartões | Cabeçalho com avatar, valor líquido, seções recolhíveis (Composição, Conferência de caixa, Rotas e serviços, Integridade) e botão "Consultar informações de rotas"; quitação registrada não é tratada como transferência bancária | Captura 390px; histórico não recalculado |
+
 ## 7. Preservação
 
 Preservar sem regressão: PR #33, correções P0 de cadastro, configuração produtiva (Epoch1, FIN01, origem), assinatura do APK, proteções permanentes, centralidade de notificações, Busca 360, Minha Loja (estrutura), inteligência de clientes e organização do menu Mais.
