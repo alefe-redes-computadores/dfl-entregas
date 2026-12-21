@@ -228,14 +228,14 @@ export default function CustomerDuplicatesPage() {
         {filteredGroups.length>visibleGroups&&<button type="button" className="min-h-12 w-full rounded-xl border border-zinc-700 bg-zinc-900 text-xs font-bold text-zinc-200" onClick={()=>setVisibleGroups(v=>v+12)}>Mostrar mais grupos · {filteredGroups.length-visibleGroups} restantes</button>}
       </div>
 
-      {filteredUnverified.length>0&&<details className="rounded-[22px] border border-sky-500/20 bg-zinc-900/30 p-3">
+      {filteredUnverified.length>0&&<details className="rounded-[24px] border border-sky-500/20 bg-zinc-900/30 p-3">
         <summary className="min-h-11 cursor-pointer py-3 text-xs font-black text-sky-300">Mesmo nome e endereço · conferir identidade · {filteredUnverified.length} grupo(s)</summary>
         <p className="mb-3 text-[11px] leading-relaxed text-zinc-400">Estes cadastros compartilham endereço completo, mas ainda precisam de identidade confirmada. Compare os dados; não faremos fusão automática.</p>
         {filteredUnverified.slice(0,30).map(group=>{const key='address:'+group.members.map(c=>c.id).sort().join('|');return <div key={key} className="mb-3 rounded-xl border border-zinc-800 p-3"><div className="flex items-center gap-2"><p className="flex-1 text-sm font-black text-zinc-200">{group.name} · {group.members.length}</p><label className="text-xs text-zinc-400"><input type="checkbox" checked={selectedGroups.includes(key)} onChange={e=>setSelectedGroups(old=>e.target.checked?[...old,key]:old.filter(k=>k!==key))}/> Selecionar</label></div><div className="mt-2 flex gap-2"><button type="button" onClick={()=>setReviewOpen(reviewOpen===key?null:key)} className="min-h-10 flex-1 rounded-xl bg-sky-500/10 text-xs text-sky-200">Comparar cadastros</button><button type="button" onClick={()=>void dismissGroups([key])} className="min-h-10 rounded-xl border border-zinc-700 px-2 text-xs text-zinc-400">Não são duplicados</button></div>{reviewOpen===key&&group.members.map(customer=><div key={customer.id} className="mt-2 rounded-xl border border-zinc-800 p-3"><p className="font-bold text-zinc-200">{customer.name}</p>{customerAddresses(customer).map(a=><p key={a.id} className="mt-1 text-xs text-zinc-400">{a.address}</p>)}<p className="mt-1 text-xs text-zinc-400">{customerPhones(customer).map(p=>p.number).join(' · ')||'Telefone não confirmado'}</p><button type="button" onClick={()=>router.push('/clientes/editar?id='+encodeURIComponent(customer.id))} className="mt-2 min-h-10 text-xs font-bold text-sky-300">Completar identificação <ArrowRight size={13} className="inline"/></button></div>)}</div>})}
         {filteredUnverified.length>30&&<p className="text-[10px] text-zinc-500">Mostrando 30 grupos. Pesquise pelo nome para localizar os demais.</p>}
       </details>}
 
-      <details className="rounded-[22px] border border-zinc-800 bg-zinc-900/30 p-3">
+      <details className="rounded-[24px] border border-zinc-800 bg-zinc-900/30 p-3">
         <summary className="min-h-11 cursor-pointer py-3 text-xs font-black text-zinc-300">Comparações individuais (opcional) · {candidates.length} pares</summary>
       <div className="mt-3 space-y-3">
         {candidates.slice(0, visibleCount).map((candidate) => {
@@ -243,7 +243,7 @@ export default function CustomerDuplicatesPage() {
           return (
             <section
               key={key}
-              className="rounded-[22px] border border-zinc-800 bg-zinc-900/45 p-3"
+              className="rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-3"
             >
               <details className="group">
                 <summary className="cursor-pointer list-none rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400" aria-label={`Comparar ${candidate.left.name} e ${candidate.right.name}`}>
@@ -330,7 +330,7 @@ export default function CustomerDuplicatesPage() {
           </button>
         )}
         {!candidates.length && (
-          <div className="rounded-[26px] border border-dashed border-zinc-800 py-16 text-center">
+          <div className="rounded-[24px] border border-dashed border-zinc-800 py-16 text-center">
             <ShieldCheck className="mx-auto text-emerald-500" size={30} />
             <p className="mt-3 font-bold text-zinc-200">
               Nenhum duplicado provável

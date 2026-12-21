@@ -18,7 +18,7 @@ export function DataQualityCard({
   const hasIssues = issues.some((issue) => issue.count > 0);
 
   return (
-    <section className="overflow-hidden rounded-[26px] border border-zinc-800/80 bg-zinc-900/55">
+    <section className="overflow-hidden rounded-[24px] border border-zinc-800/80 bg-zinc-900/55">
       <div className="p-5">
         <div className="flex items-start justify-between gap-4">
           <div>

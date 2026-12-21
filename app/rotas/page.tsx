@@ -211,7 +211,7 @@ export default function RoutesPage() {
       <div className="flex shrink-0 items-center gap-1.5"><GlobalSearchTrigger/><CreateAction label="Nova rota" href="/rotas/nova" kind="route"/></div>
     </header>
 
-    <div className="flex items-center gap-2 rounded-[22px] border border-zinc-800 bg-zinc-900/45 p-2">
+    <div className="flex items-center gap-2 rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-2">
       <button type="button" aria-label="Dia anterior" onClick={() => setSelectedDate(value => shiftOperationalDateKey(value, -1))} className="flex h-11 w-11 items-center justify-center rounded-2xl text-zinc-500 active:bg-zinc-800"><ChevronLeft size={21}/></button>
       <button type="button" aria-label="Escolher data das rotas" onClick={() => { setCalendarMonth(operationalDateFromKey(selectedDate)); setCalendarOpen(true); }} className="flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-2xl bg-zinc-800/75 px-3"><CalendarDays size={17} className="text-emerald-400"/><span className="truncate text-sm font-black capitalize text-zinc-100">{operationalDayLabel(selectedDate)}</span></button>
       <button type="button" aria-label="Próximo dia" onClick={() => setSelectedDate(value => shiftOperationalDateKey(value, 1))} className="flex h-11 w-11 items-center justify-center rounded-2xl text-zinc-500 active:bg-zinc-800"><ChevronRight size={21}/></button>

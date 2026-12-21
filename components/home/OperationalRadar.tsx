@@ -151,7 +151,7 @@ function OperationalRadarActive({
 
   return (
     <article
-      className={`w-full rounded-[22px] border ${tone.border} ${tone.surface} p-4`}
+      className={`w-full rounded-[24px] border ${tone.border} ${tone.surface} p-4`}
     >
       <div className="flex items-start gap-3">
         <div

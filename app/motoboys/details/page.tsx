@@ -197,7 +197,7 @@ function Content() {
       </section>
 
       {ledger.carriedBalance && (
-        <button type="button" onClick={() => setBalanceOpen((value) => !value)} className={`w-full rounded-[22px] border p-4 text-left ${ledger.carriedBalance.direction === 'store_credit' ? 'border-amber-500/25 bg-amber-500/[.06]' : 'border-sky-500/25 bg-sky-500/[.06]'}`}>
+        <button type="button" onClick={() => setBalanceOpen((value) => !value)} className={`w-full rounded-[24px] border p-4 text-left ${ledger.carriedBalance.direction === 'store_credit' ? 'border-amber-500/25 bg-amber-500/[.06]' : 'border-sky-500/25 bg-sky-500/[.06]'}`}>
           <div className="flex items-center gap-3">
             <CircleDollarSign size={20} className={ledger.carriedBalance.direction === 'store_credit' ? 'text-amber-400' : 'text-sky-400'} />
             <div className="min-w-0 flex-1"><p className="text-[9px] font-black uppercase tracking-[.15em] text-zinc-500">Saldo para o próximo acerto</p><p className="mt-1 text-lg font-black text-zinc-100">{money(ledger.carriedBalance.amount)}</p></div>
@@ -216,7 +216,7 @@ function Content() {
         Abrir acerto de caixa
       </button>
 
-      <section className="rounded-[22px] border border-sky-500/15 bg-sky-500/[.035] p-4">
+      <section className="rounded-[24px] border border-sky-500/15 bg-sky-500/[.035] p-4">
         <p className="text-[9px] font-black uppercase tracking-[.15em] text-sky-400">
           Regra de pagamento
         </p>
@@ -305,7 +305,7 @@ function Content() {
               return (
                 <article
                   key={day.key}
-                  className="overflow-hidden rounded-[22px] border border-zinc-800/80 bg-zinc-900/35"
+                  className="overflow-hidden rounded-[24px] border border-zinc-800/80 bg-zinc-900/35"
                 >
                   <button
                     type="button"
@@ -482,7 +482,7 @@ function Content() {
         )}
       </section>
 
-      <section className="rounded-[22px] border border-zinc-800/70 bg-zinc-900/30 p-4">
+      <section className="rounded-[24px] border border-zinc-800/70 bg-zinc-900/30 p-4">
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="text-[9px] font-black uppercase tracking-[.15em] text-zinc-600">Movimentações financeiras</p>

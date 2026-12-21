@@ -125,7 +125,7 @@ export function FuelingForm({
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-5 pb-28">
-      <section className="rounded-[26px] border border-amber-500/20 bg-amber-500/[.05] p-4">
+      <section className="rounded-[24px] border border-amber-500/20 bg-amber-500/[.05] p-4">
         <div className="flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-400">
             <Fuel size={20} />

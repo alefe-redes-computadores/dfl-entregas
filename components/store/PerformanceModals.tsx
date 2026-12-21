@@ -114,7 +114,7 @@ function Logistics(props:Props){
   };
   return <div className="fixed inset-0 z-[110] overflow-y-auto bg-zinc-950"><div className="sticky top-0 z-10 space-y-4 border-b border-zinc-800 bg-zinc-950/95 p-4 pt-[calc(env(safe-area-inset-top)+1rem)] backdrop-blur-xl"><Header title="Resumo de rotas" subtitle="O caminho da operação neste dia" icon={Bike} onClose={props.closeLogistics} tone="sky"/><DateBar data={data} tone="sky"/></div><main className="space-y-5 p-4 pb-32">
     <div className="grid grid-cols-3 gap-2"><Stat value={routes.length} label="Rotas"/><Stat value={deliveryCount} label="Entregas"/><Stat value={routes.filter(route=>route.status==='fechada').length} label="Finalizadas" tone="green"/></div>
-    <section className="rounded-[22px] border border-emerald-500/20 bg-gradient-to-br from-emerald-500/[.09] to-zinc-900/70 p-3.5" aria-label="Prévia do acerto diário dos motoboys">
+    <section className="rounded-[24px] border border-emerald-500/20 bg-gradient-to-br from-emerald-500/[.09] to-zinc-900/70 p-3.5" aria-label="Prévia do acerto diário dos motoboys">
       <div className="flex items-center justify-between gap-3"><div><p className="text-[10px] font-black uppercase tracking-wider text-emerald-400">Acerto diário · prévia</p><p className="mt-1 text-xl font-black text-zinc-100">{props.isPrivacyMode?'R$ •••':money(configuredDayTotal)}</p></div><div className="text-right text-[10px] font-semibold text-zinc-400">{daySummaries.length} motoboy(s)<p className="mt-1 text-emerald-300">Base calculada uma vez por pessoa</p></div></div>
       <p className="mt-2 text-[11px] text-zinc-400">Projeção bruta pelas paradas concluídas; não é pagamento liquidado. Vales, adiantamentos, caixa recebido e saldos anteriores são conferidos no acerto definitivo.</p>
       {incompleteDayRules>0&&<p className="mt-2 rounded-lg bg-amber-500/10 px-2 py-1.5 text-[11px] font-bold text-amber-300">{incompleteDayRules} motoboy(s) sem regra configurada: valores fora do total.</p>}
@@ -132,7 +132,7 @@ function Logistics(props:Props){
       const fee=report.fee;
       const routeDuration=report.durationMinutes===null?null:report.durationLabel;
       const summary=routePerformanceText(report);
-      return <article key={route.id} className="rounded-[22px] border border-zinc-800 bg-zinc-900/50 p-3.5">
+      return <article key={route.id} className="rounded-[24px] border border-zinc-800 bg-zinc-900/50 p-3.5">
         <button type="button" onClick={()=>router.push(`/rotas/details?id=${route.id}&date=${encodeURIComponent(data.selectedDateKey)}`)} className="flex w-full items-center gap-3 text-left">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-sky-500/10 text-sm font-black text-sky-300">{index+1}</span>
           <span className="min-w-0 flex-1"><span className="block truncate font-heading text-sm font-black text-zinc-100">{route.name} · {route.motoboy_name}</span><span className="mt-1 block text-[11px] text-zinc-400">{completed}/{report.orders} pedidos · {completedStops}/{stops} paradas concluídas</span></span>

@@ -415,7 +415,7 @@ export default function ExpensesPage() {
 
       <button type="button" aria-expanded={analyticsOpen} onClick={()=>setAnalyticsOpen(v=>!v)} className="mb-3 flex min-h-11 w-full items-center justify-between rounded-xl border border-zinc-800 bg-zinc-900/40 px-3.5 text-left text-xs font-black text-zinc-200"><span>Detalhamento do mês · categorias e motoboys</span><span className="text-[10px] text-zinc-500">{analyticsOpen?'Recolher':'Analisar'}</span></button>
       {analyticsOpen && analytics.categories.length > 0 && (
-        <section className="rounded-[22px] border border-zinc-800/70 bg-zinc-900/30 p-3.5">
+        <section className="rounded-[24px] border border-zinc-800/70 bg-zinc-900/30 p-3.5">
           <div className="mb-3 flex items-center gap-2">
             <PieChart size={15} className="text-rose-400" />
             <p className="text-[10px] font-black uppercase tracking-[.14em] text-zinc-500">
@@ -456,7 +456,7 @@ export default function ExpensesPage() {
       )}
 
       {analyticsOpen && analytics.motoboyRanking.length > 0 && (
-        <section className="rounded-[22px] border border-sky-500/10 bg-sky-500/[.025] p-3.5">
+        <section className="rounded-[24px] border border-sky-500/10 bg-sky-500/[.025] p-3.5">
           <div className="mb-2 flex items-center gap-2">
             <UserRound size={15} className="text-sky-400" />
             <p className="text-[10px] font-black uppercase tracking-[.14em] text-zinc-500">
@@ -496,11 +496,11 @@ export default function ExpensesPage() {
       </div>
 
       <div className="flex items-center gap-2">
-        <button type="button" onClick={filterDraft.begin} className={`flex h-11 items-center gap-2 rounded-[14px] border px-3.5 text-[10px] font-black ${(type !== 'todas' || source !== 'todas' || motoboyFilter !== 'todos')?'border-rose-400/30 bg-rose-500/10 text-rose-300':'border-zinc-800 bg-zinc-900/45 text-zinc-500'}`}>
+        <button type="button" onClick={filterDraft.begin} className={`flex h-11 items-center gap-2 rounded-[16px] border px-3.5 text-[10px] font-black ${(type !== 'todas' || source !== 'todas' || motoboyFilter !== 'todos')?'border-rose-400/30 bg-rose-500/10 text-rose-300':'border-zinc-800 bg-zinc-900/45 text-zinc-500'}`}>
           <SlidersHorizontal size={15} />Filtros
           {(Number(type !== 'todas') + Number(source !== 'todas') + Number(motoboyFilter !== 'todos')) > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-rose-500 px-1 text-[10px] text-white">{Number(type !== 'todas') + Number(source !== 'todas') + Number(motoboyFilter !== 'todos')}</span>}
         </button>
-        {(type !== 'todas' || source !== 'todas' || motoboyFilter !== 'todos') && <button type="button" onClick={() => {setType('todas');setSource('todas');setMotoboyFilter('todos')}} className="h-11 rounded-[14px] px-3 text-[10px] font-black text-zinc-600">Limpar</button>}
+        {(type !== 'todas' || source !== 'todas' || motoboyFilter !== 'todos') && <button type="button" onClick={() => {setType('todas');setSource('todas');setMotoboyFilter('todos')}} className="h-11 rounded-[16px] px-3 text-[10px] font-black text-zinc-600">Limpar</button>}
       </div>
 
       {filtersOpen && <FilterSheet title="Filtrar despesas" onClose={filterDraft.cancel} preview={draftPreview===null?null:draftPreview+' despesa(s)'}>
@@ -530,10 +530,10 @@ export default function ExpensesPage() {
                 return (
                   <article
                     key={item.id}
-                    className={`rounded-[22px] border p-3.5 ${meta.tone}`}
+                    className={`rounded-[24px] border p-3.5 ${meta.tone}`}
                   >
                     <div className="flex items-start gap-3">
-                      <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-[14px] ${meta.iconTone}`}>
+                      <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-[16px] ${meta.iconTone}`}>
                         <Icon size={17} />
                       </span>
 

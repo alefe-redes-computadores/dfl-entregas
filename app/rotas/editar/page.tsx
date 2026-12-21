@@ -154,7 +154,7 @@ export default function EditRoutePage() {
       {deletionReason&&<p className="rounded-xl border border-zinc-800 px-3 py-2 text-xs text-zinc-400">{deletionReason}</p>}
 
       <form onChangeCapture={guard.markDirty} onClickCapture={e=>{const t=e.target as HTMLElement;if(t.closest('button[type="button"]'))guard.markDirty();}} onSubmit={save} className="flex flex-col gap-5">
-        <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/45 p-4">
+        <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-4">
           <div className="mb-4">
             <p className="text-[10px] font-black uppercase tracking-[0.18em] text-sky-500">
               01 · Identificação
@@ -171,7 +171,7 @@ export default function EditRoutePage() {
           />
         </section>
 
-        <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/45 p-4">
+        <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-4">
           <div className="mb-4">
             <p className="text-[10px] font-black uppercase tracking-[0.18em] text-violet-400">
               02 · Responsável
@@ -200,8 +200,8 @@ export default function EditRoutePage() {
           </div><button type="button" onClick={()=>setNewDriverOpen(true)} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-violet-500/25 text-xs font-bold text-violet-300"><Plus size={16}/>Cadastrar motoboy</button>
         </section>
 
-        <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/45 p-4"><h2 className="mb-2 text-sm font-black text-zinc-200">Montagem da rota · opcional</h2><p className="mb-3 text-xs text-zinc-400">Preserve ou altere quem organizou os pedidos, independentemente do motoboy.</p><TeamMemberPicker title="Quem montou esta rota?" explicitOnly value={assemblyMember===undefined?route.assembly_member_id:assemblyMember?.id} historicalName={assemblyMember===undefined?route.assembly_member_name:undefined} onChange={setAssemblyMember} onClear={()=>setAssemblyMember(null)}/></section>
-        <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/45 p-4">
+        <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-4"><h2 className="mb-2 text-sm font-black text-zinc-200">Montagem da rota · opcional</h2><p className="mb-3 text-xs text-zinc-400">Preserve ou altere quem organizou os pedidos, independentemente do motoboy.</p><TeamMemberPicker title="Quem montou esta rota?" explicitOnly value={assemblyMember===undefined?route.assembly_member_id:assemblyMember?.id} historicalName={assemblyMember===undefined?route.assembly_member_name:undefined} onChange={setAssemblyMember} onClear={()=>setAssemblyMember(null)}/></section>
+        <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-4">
           <div className="mb-4 flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400">
               <Wallet size={17} />

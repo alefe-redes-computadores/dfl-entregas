@@ -27,7 +27,7 @@ export function OriginChart({ data }: OriginChartProps) {
   const directPct=totalOrders?Math.round(directCount/totalOrders*100):0;
   const leading = [...data].sort((a,b)=>b.count-a.count)[0];
   const leadingPercent = totalOrders ? Math.round(Math.max(0,leading.count) / totalOrders * 100) : 0;
-  return <section className="min-w-0 rounded-[22px] border border-zinc-800/80 bg-zinc-900/45 p-3.5 sm:p-4" aria-label="Participação dos canais de vendas">
+  return <section className="min-w-0 rounded-[24px] border border-zinc-800/80 bg-zinc-900/45 p-3.5 sm:p-4" aria-label="Participação dos canais de vendas">
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0"><p className="text-sm font-black text-zinc-100">Participação por canal</p><p className="mt-0.5 text-[11px] leading-relaxed text-zinc-500">Pedidos comerciais, independentemente de quem entregou</p></div>
       <button type="button" aria-expanded={showValues} onClick={()=>setShowValues(value=>!value)} className="flex min-h-10 shrink-0 items-center gap-1 rounded-xl border border-zinc-700 bg-zinc-950 px-2.5 text-[10px] font-bold text-zinc-300">{showValues?'Ocultar R$':'Ver R$'}<ChevronDown size={13} className={showValues?'rotate-180':''}/></button>

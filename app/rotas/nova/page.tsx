@@ -232,7 +232,7 @@ export default function NovaRotaPage() {
 
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-5">
-        <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/45 p-4">
+        <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-4">
           <div className="mb-4">
             <p className="text-[10px] font-black uppercase tracking-[0.18em] text-sky-500">
               01 · Identificação
@@ -257,7 +257,7 @@ export default function NovaRotaPage() {
           {motoboySelection&&!suggestedName&&<button type="button" onClick={()=>useSequenceSuggestion(motoboySelection)} className="mt-2 inline-flex min-h-11 items-center gap-1.5 text-xs font-bold text-sky-300"><Sparkles size={14}/> Usar próxima sequência</button>}
         </section>
 
-        <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/45 p-4">
+        <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-4">
           <div className="mb-4 flex items-start justify-between gap-3">
             <div>
               <p className="text-[10px] font-black uppercase tracking-[0.18em] text-violet-400">
@@ -310,8 +310,8 @@ export default function NovaRotaPage() {
           </button>
         </section>
 
-        <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/45 p-4"><h2 className="mb-2 text-sm font-black text-zinc-200">Montagem da rota · opcional</h2><p className="mb-3 text-xs text-zinc-400">Identifique quem organiza os pedidos, independentemente do motoboy. {activeMembers.length>1?'Você pode trocar o responsável abaixo.':''}</p><TeamMemberPicker title="Quem montou esta rota?" explicitOnly value={assemblyMember?.id} onChange={setAssemblyMember} onClear={()=>setAssemblyMember(null)}/></section>
-        <section className="rounded-[26px] border border-zinc-800 bg-zinc-900/45 p-4">
+        <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-4"><h2 className="mb-2 text-sm font-black text-zinc-200">Montagem da rota · opcional</h2><p className="mb-3 text-xs text-zinc-400">Identifique quem organiza os pedidos, independentemente do motoboy. {activeMembers.length>1?'Você pode trocar o responsável abaixo.':''}</p><TeamMemberPicker title="Quem montou esta rota?" explicitOnly value={assemblyMember?.id} onChange={setAssemblyMember} onClear={()=>setAssemblyMember(null)}/></section>
+        <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-4">
           <div className="mb-4">
             <p className="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-400">
               03 · Caixa da rota

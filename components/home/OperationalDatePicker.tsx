@@ -51,7 +51,7 @@ export function OperationalDatePicker({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <div className="grid grid-cols-[40px_minmax(0,1fr)_40px] items-center rounded-[22px] border border-zinc-800 bg-zinc-900/45 p-1.5">
+      <div className="grid grid-cols-[40px_minmax(0,1fr)_40px] items-center rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-1.5">
         <button type="button" onClick={()=>{temporalTouch();onPrevious();}} className="flex h-9 w-9 items-center justify-center rounded-2xl text-zinc-400 active:scale-90" aria-label="Dia anterior">
           <ChevronLeft size={18} />
         </button>

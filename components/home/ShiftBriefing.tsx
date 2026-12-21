@@ -83,7 +83,7 @@ export function ShiftBriefing({showOpenAction=true}:{showOpenAction?:boolean}={}
   };
 
   return (
-    <section className="overflow-hidden rounded-[22px] border border-emerald-500/25 bg-gradient-to-r from-emerald-500/[.09] to-sky-500/[.035] p-3.5">
+    <section className="overflow-hidden rounded-[24px] border border-emerald-500/25 bg-gradient-to-r from-emerald-500/[.09] to-sky-500/[.035] p-3.5">
       <div className="flex items-center gap-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-500/12 text-emerald-400"><Store size={18} /></span>
         <div className="min-w-0 flex-1">

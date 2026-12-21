@@ -626,7 +626,7 @@ function DeliveryDetailsContent() {
       )}
 
       <section
-        className={`rounded-[26px] border p-5 ${
+        className={`rounded-[24px] border p-5 ${
           delivery.completed
             ? 'border-emerald-500/25 bg-emerald-500/[0.06]'
             : 'border-amber-500/25 bg-amber-500/[0.05]'
@@ -750,7 +750,7 @@ function DeliveryDetailsContent() {
         {!pixRecoveryOpen?<button type="button" onClick={()=>setPixRecoveryOpen(true)} className="mt-2 min-h-11 rounded-xl border border-emerald-500/30 px-3 text-xs font-bold text-emerald-300">Conferir aviso Pix</button>:<><p className="mt-2 text-xs text-zinc-300">O crédito já entrou na conta? Se ainda não houver aviso reservado, será encaminhado ao WhatsApp autorizado deste pedido.</p><div className="mt-2 grid grid-cols-2 gap-2"><button type="button" disabled={pixRecoveryBusy} onClick={()=>setPixRecoveryOpen(false)} className="min-h-11 rounded-xl border border-zinc-700 text-xs">Cancelar</button><button type="button" disabled={pixRecoveryBusy} onClick={async()=>{if(pixRecoveryBusy)return;setPixRecoveryBusy(true);try{const result=await kickManualPixConfirmation(delivery.id,true);if(result.ok){toast.info('Aviso encaminhado ou já reservado.');setPixRecoveryOpen(false);}else toast.warning('Aviso não confirmado. Consulte a auditoria.');}finally{setPixRecoveryBusy(false);}}} className="min-h-11 rounded-xl bg-emerald-500 px-2 text-xs font-black text-zinc-950">{pixRecoveryBusy?'Conferindo…':'Confirmar aviso'}</button></div></>}
       </section>}
       {isCardPickup && delivery.completed && !paymentConfirmed && !cancelled && (
-        <section className="rounded-[22px] border border-amber-500/25 bg-amber-500/[.06] p-4" aria-label="Conferência financeira da retirada">
+        <section className="rounded-[24px] border border-amber-500/25 bg-amber-500/[.06] p-4" aria-label="Conferência financeira da retirada">
           <p className="text-sm font-black text-amber-200">Retirada concluída · cartão a conferir</p>
           <p className="mt-1 text-xs leading-relaxed text-zinc-400">A entrega do pedido foi registrada, mas ainda falta confirmar que o valor entrou pela maquininha. A conclusão não quita a venda automaticamente.</p>
           <button type="button" disabled={confirmCardPaymentBusy} onClick={() => setConfirmCardPaymentOpen(true)} className="mt-3 min-h-11 w-full rounded-xl border border-amber-500/30 bg-amber-500/15 px-3 text-xs font-black text-amber-200 disabled:opacity-45">Confirmar cartão recebido</button>
@@ -758,7 +758,7 @@ function DeliveryDetailsContent() {
       )}
       {confirmCardPaymentOpen && (
         <div role="dialog" aria-modal="true" aria-label="Confirmar pagamento da retirada" className="fixed inset-0 z-[180] flex items-end justify-center bg-black/80 p-3 backdrop-blur-sm" onClick={() => { if (!confirmCardPaymentBusy) setConfirmCardPaymentOpen(false); }}>
-          <section className="w-full max-w-md rounded-[26px] border border-amber-500/25 bg-zinc-950 p-5 pb-[max(20px,env(safe-area-inset-bottom))]" onClick={(event) => event.stopPropagation()}>
+          <section className="w-full max-w-md rounded-[24px] border border-amber-500/25 bg-zinc-950 p-5 pb-[max(20px,env(safe-area-inset-bottom))]" onClick={(event) => event.stopPropagation()}>
             <p className="text-[10px] font-black uppercase tracking-widest text-amber-400">Conferência do cartão</p>
             <h3 className="mt-2 text-base font-black text-zinc-100">O pagamento foi recebido?</h3>
             <p className="mt-2 text-xs leading-relaxed text-zinc-400">Confirme somente depois de verificar a aprovação na maquininha. A retirada já está concluída; esta ação registra apenas a quitação financeira.</p>

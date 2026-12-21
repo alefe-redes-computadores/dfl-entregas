@@ -733,7 +733,7 @@ export default function ConfirmacoesPage() {
         </div>
       </section>
 
-      <section className="rounded-[22px] border border-zinc-800 bg-zinc-900/40 p-2">
+      <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/40 p-2">
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -855,7 +855,7 @@ export default function ConfirmacoesPage() {
       </nav>
 
       {ifoodPendingConfirmations.length > 0 && (
-        <section aria-label="Confirmações externas do iFood" className="space-y-2 rounded-[22px] border border-zinc-800/90 bg-zinc-900/25 p-2.5">
+        <section aria-label="Confirmações externas do iFood" className="space-y-2 rounded-[24px] border border-zinc-800/90 bg-zinc-900/25 p-2.5">
           <button type="button" aria-expanded={manualSectionOpen} aria-controls="r282-external-confirmations"
             onClick={() => setManualSectionOpen((value) => !value)}
             className="flex min-h-12 w-full items-center gap-3 rounded-xl px-2 py-1 text-left transition-colors active:bg-zinc-800/50">
@@ -1145,7 +1145,7 @@ export default function ConfirmacoesPage() {
         </section>
       )}
 
-      <section aria-label="Fila operacional de pedidos iFood" className="space-y-2 rounded-[22px] border border-zinc-800/90 bg-zinc-900/25 p-2.5">
+      <section aria-label="Fila operacional de pedidos iFood" className="space-y-2 rounded-[24px] border border-zinc-800/90 bg-zinc-900/25 p-2.5">
         <button type="button" aria-expanded={operationalSectionOpen} aria-controls="r282-operational-confirmations"
           onClick={() => setOperationalSectionOpen((value) => !value)}
           className="flex min-h-12 w-full items-center gap-3 rounded-xl px-2 py-1 text-left transition-colors active:bg-zinc-800/50">

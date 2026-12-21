@@ -154,7 +154,7 @@ export function NativeApkUpdateCenter() {
 
   return (
     <section aria-label="Atualização certificada do Android" className="space-y-3">
-      <div className="overflow-hidden rounded-[26px] border border-emerald-500/20 bg-gradient-to-br from-emerald-500/[.12] via-zinc-900/65 to-zinc-950 p-4 shadow-[0_16px_40px_rgba(0,0,0,.15)]">
+      <div className="overflow-hidden rounded-[24px] border border-emerald-500/20 bg-gradient-to-br from-emerald-500/[.12] via-zinc-900/65 to-zinc-950 p-4 shadow-[0_16px_40px_rgba(0,0,0,.15)]">
         <div className="flex items-start gap-3">
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-emerald-500/20 bg-emerald-500/10 text-emerald-300"><Smartphone size={23}/></span>
           <div className="min-w-0 flex-1"><p className="text-[10px] font-black uppercase tracking-[.16em] text-emerald-400">Android · APK instalado</p><h2 className="mt-1 text-lg font-black leading-tight">Atualização do Entregas</h2><p className="mt-1 text-[11px] leading-relaxed text-zinc-400">Build certificado, sem confundir mudanças do site com a versão instalada no celular.</p></div>

@@ -266,7 +266,7 @@ export default function StockSuppliesPage() {
         <button
           type="button"
           onClick={filterDraft.begin}
-          className={`flex h-11 items-center gap-2 rounded-[14px] border px-3.5 text-[10px] font-black ${
+          className={`flex h-11 items-center gap-2 rounded-[16px] border px-3.5 text-[10px] font-black ${
             activeFilterCount
               ? 'border-amber-500/30 bg-amber-500/10 text-amber-300'
               : 'border-zinc-800 bg-zinc-900/45 text-zinc-500'
@@ -289,7 +289,7 @@ export default function StockSuppliesPage() {
               setSupplierFilter('todos');
               setActionOnly(false);
             }}
-            className="h-11 rounded-[14px] px-3 text-[10px] font-black text-zinc-600"
+            className="h-11 rounded-[16px] px-3 text-[10px] font-black text-zinc-600"
           >
             Limpar
           </button>
@@ -512,7 +512,7 @@ function Metric({
   icon: typeof Wallet;
 }) {
   return (
-    <div className="rounded-[22px] border border-zinc-800 bg-zinc-900/45 p-4">
+    <div className="rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-4">
       <Icon size={15} className="text-amber-400" />
       <p className="mt-3 truncate font-heading text-lg font-black text-zinc-100">
         {value}

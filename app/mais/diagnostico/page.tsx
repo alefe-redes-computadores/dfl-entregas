@@ -288,7 +288,7 @@ export default function OperationalDiagnosticsPage() {
   return (
     <div className="pb-28">
       <PageHeader title="Diagnóstico local" eyebrow="Confiabilidade operacional" subtitle="Evidências, causas e recuperação" to="/mais" tone="sky" onBack={()=>router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/mais',{scroll:false})}/>
-      <section aria-label="Panorama do diagnóstico" className="mb-3 rounded-[22px] border border-zinc-700 bg-gradient-to-br from-zinc-900 via-zinc-900 to-sky-950/25 p-4">
+      <section aria-label="Panorama do diagnóstico" className="mb-3 rounded-[24px] border border-zinc-700 bg-gradient-to-br from-zinc-900 via-zinc-900 to-sky-950/25 p-4">
         <p className="text-[10px] font-black uppercase tracking-[.16em] text-sky-300">Investigar e resolver</p>
         <h2 className="mt-1 font-heading text-lg font-black text-zinc-50">{writeHealth.unverified||writeHealth.pending?'Confirmações a conferir':syncError||localHealth.latestFailed?'Atenção à sincronização':'Evidências da operação'}</h2>
         <p className="mt-1 text-xs leading-relaxed text-zinc-400">Os resultados abaixo têm escopos independentes. Uma sessão conectada não confirma mensagens, backup ou todos os dados.</p>

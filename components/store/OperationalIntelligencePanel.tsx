@@ -75,7 +75,7 @@ function InsightCard({
   const Icon = meta.icon;
 
   return (
-    <article className={`overflow-hidden rounded-[22px] border ${meta.border} ${meta.surface}`}>
+    <article className={`overflow-hidden rounded-[24px] border ${meta.border} ${meta.surface}`}>
       <button
         type="button"
         onClick={onToggle}

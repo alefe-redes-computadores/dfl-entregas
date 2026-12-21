@@ -116,7 +116,7 @@ export function OperationalAssistant({ dayDeliveries, dateKey, insightsOnly=fals
     <button type="button" onClick={()=>hideForToday(insight.id)} aria-label="Dispensar sugestão de hoje" className="grid h-9 w-9 shrink-0 place-items-center text-zinc-500"><X size={15}/></button>
   </section>:null;
   return (
-    <section aria-label="DFL Assistente Operacional" className="dfl-assistant-premium overflow-hidden rounded-[22px] border border-amber-500/15 bg-gradient-to-r from-zinc-900/90 to-zinc-950 p-3 shadow-[0_6px_24px_rgba(0,0,0,0.12)]">
+    <section aria-label="DFL Assistente Operacional" className="dfl-assistant-premium overflow-hidden rounded-[24px] border border-amber-500/15 bg-gradient-to-r from-zinc-900/90 to-zinc-950 p-3 shadow-[0_6px_24px_rgba(0,0,0,0.12)]">
       <div className="mb-2 flex items-center gap-2.5">
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-amber-500/20 bg-amber-500/10 text-amber-300"><Sparkles size={17} aria-hidden="true" /></span>
         <div className="min-w-0 flex-1"><p className="text-[9px] font-black uppercase tracking-[.14em] text-amber-300/75">DFL · Busca 360</p><h2 className="text-xs font-bold text-zinc-200">Buscar pedidos, rotas ou estoque</h2></div>

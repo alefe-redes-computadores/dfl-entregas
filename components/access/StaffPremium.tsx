@@ -29,7 +29,7 @@ export function StaffPageHeader({ eyebrow,title,onBack,onRefresh,loading=false,i
 export function StaffPanel({ title,subtitle,icon:Icon=ShieldCheck,tone='neutral',children }:{
   title:string;subtitle?:string;icon?:LucideIcon;tone?:Tone;children?:ReactNode;
 }){return <section className={`rounded-[23px] border p-3.5 sm:p-4 ${surfaces[tone]}`}>
-  <div className="flex items-start gap-3"><span className={`grid h-10 w-10 shrink-0 place-items-center rounded-[15px] border border-current/10 bg-zinc-950/45 ${foreground[tone]}`}><Icon size={19}/></span>
+  <div className="flex items-start gap-3"><span className={`grid h-10 w-10 shrink-0 place-items-center rounded-[16px] border border-current/10 bg-zinc-950/45 ${foreground[tone]}`}><Icon size={19}/></span>
     <div className="min-w-0 flex-1"><h2 className="text-sm font-black text-zinc-100">{title}</h2>{subtitle&&<p className="mt-1 text-xs leading-relaxed text-zinc-400">{subtitle}</p>}</div></div>
   {children}
 </section>}

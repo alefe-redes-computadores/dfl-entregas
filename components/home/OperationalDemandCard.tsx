@@ -64,7 +64,7 @@ export function OperationalDemandCard({actionableOnly=false}:{actionableOnly?:bo
   // Avoid repeating the unassigned-route queue already shown by readiness.
   if(actionableOnly&&(signal.freshness!=='fresh'||(level!=='attention'&&level!=='high')||!(signal.conflictingIdentities>0||signal.driverAssignmentUnknown>0||signal.preparing>=6||level==='high')))return null;
   return (
-    <section aria-label="Pressão operacional observada, não pública" className={`rounded-[22px] border bg-gradient-to-br from-zinc-900/85 to-zinc-950 p-3.5 ${label[2]}`}>
+    <section aria-label="Pressão operacional observada, não pública" className={`rounded-[24px] border bg-gradient-to-br from-zinc-900/85 to-zinc-950 p-3.5 ${label[2]}`}>
       <div className="flex items-center gap-2.5">
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-zinc-700/70 bg-zinc-950/60 text-amber-300"><Activity size={17} aria-hidden="true" /></span>
         <div className="min-w-0 flex-1">
