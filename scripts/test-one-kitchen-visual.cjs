@@ -1,0 +1,70 @@
+'use strict';
+// Actual production components in a disposable archive; isolated visual fixtures only.
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const {spawn,execFileSync}=require('node:child_process');
+if(process.env.CI!=='true'||!process.env.RUNNER_TEMP||process.env.ONE_KITCHEN_VISUAL!=='1')throw Error('Disposable CI visual gate required');
+const root=process.cwd(),temp=fs.mkdtempSync(path.join(process.env.RUNNER_TEMP,'one-kitchen-')),app=path.join(temp,'app');
+fs.mkdirSync(app);
+const archive=path.join(temp,'source.tar');
+execFileSync('git',['archive','--format=tar','-o',archive,'HEAD']);
+execFileSync('tar',['-xf',archive,'-C',app]);fs.rmSync(archive);
+fs.symlinkSync(path.join(root,'node_modules'),path.join(app,'node_modules'),'dir');
+const write=(filename,content)=>fs.writeFileSync(path.join(app,filename),content);
+write('app/layout.tsx',`import './globals.css';export default function Layout({children}:{children:React.ReactNode}){return <html lang="pt-BR" className="dark"><body>{children}</body></html>}`);
+fs.mkdirSync(path.join(app,'app/one-kitchen-visual'),{recursive:true});
+write('app/one-kitchen-visual/page.tsx',`'use client';
+import {useState} from 'react';
+import {PreparationReviewNotice} from '@/components/deliveries/PreparationReviewNotice';
+import {RouteDepartureChecklist} from '@/components/routes/RouteDepartureChecklist';
+import type {Route,Delivery} from '@/types';
+const route={id:'fixture-route',name:'Rota de teste',status:'aberta',change_money:0} as Route;
+const review={event_id:'fixture-review',occurred_at:'2026-12-20T10:00:00Z',added:1,removed:1};
+export default function VisualFixture(){
+ const [ack,setAck]=useState(false),[open,setOpen]=useState(false);
+ const current={...review,...(ack?{acknowledged_at:'2026-12-20T10:01:00Z'}:{})};
+ const delivery={id:'fixture-order',route_id:route.id,order_id:'TEST-01',customer_name:'Cliente sintético',address_string:'Endereço sintético',completed:false,origin:'loja',fulfillment_mode:'delivery',source_system:'dfl_site',value:30,customer_charge:30,is_paid:true,payment_method:'pix',preparation_review:current} as Delivery;
+ return <main className="mx-auto max-w-md space-y-4 p-4"><PreparationReviewNotice review={current} busy={false} onAcknowledge={()=>setAck(true)}/><button type="button" onClick={()=>setOpen(true)} className="min-h-11 w-full rounded-xl bg-zinc-800 text-sm text-zinc-100">Abrir expedição de laboratório</button>{open&&<RouteDepartureChecklist route={route} deliveries={[delivery]} getCustomerById={()=>undefined} onClose={()=>setOpen(false)} onConfirm={()=>{}} onPrepare={()=>{}} isPrivacyMode/>}</main>;
+}`);
+const env={PATH:process.env.PATH,HOME:process.env.HOME,CI:'true',NODE_ENV:'development',NEXT_TELEMETRY_DISABLED:'1',NEXT_PUBLIC_FIREBASE_API_KEY:'fixture-not-a-real-key',NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN:'fixture.invalid',NEXT_PUBLIC_FIREBASE_PROJECT_ID:'demo-one-kitchen-visual',NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET:'fixture.invalid',NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID:'1234567890',NEXT_PUBLIC_FIREBASE_APP_ID:'1:1234567890:web:fixture'};
+const port=4872,url='http://127.0.0.1:'+port;
+const server=spawn(process.execPath,[path.join(root,'node_modules/next/dist/bin/next'),'dev','--hostname','127.0.0.1','--port',String(port)],{cwd:app,env,stdio:['ignore','pipe','pipe']});
+let log='';for(const stream of [server.stdout,server.stderr])stream.on('data',d=>{log+=d;process.stdout.write(d)});
+const artifacts=path.join(root,'one-kitchen-visual-evidence');fs.mkdirSync(artifacts,{recursive:true});
+(async()=>{
+ const {chromium}=require(path.join(process.env.RUNNER_TEMP,'r85-playwright','node_modules','playwright'));
+ let browser;
+ try{
+  for(let i=0;i<90&&!log.includes('Ready');i++){if(server.exitCode!==null)throw Error('Next exited');await new Promise(r=>setTimeout(r,1000));}
+  browser=await chromium.launch({headless:true});
+  for(const width of [320,390,768]){
+   const ctx=await browser.newContext({viewport:{width,height:800},deviceScaleFactor:1});
+   await ctx.route('**/*',route=>route.request().url().startsWith(url)?route.continue():route.abort());
+   const page=await ctx.newPage();const errors=[];page.on('pageerror',error=>errors.push(error.message));
+   await page.goto(url+'/one-kitchen-visual',{waitUntil:'networkidle',timeout:90000});
+   const review=page.getByRole('region',{name:'Revisão de preparo'});
+   await review.getByRole('button',{name:'Confirmar revisão conferida'}).waitFor();
+   await page.screenshot({path:path.join(artifacts,'review-'+width+'.png'),fullPage:true});
+   await page.getByRole('button',{name:'Abrir expedição de laboratório'}).click();
+   const dialog=page.getByRole('dialog',{name:'Conferir saída'});
+   await dialog.getByRole('status',{name:'Revisões de preparo'}).waitFor();
+   assert(await dialog.getByRole('button',{name:'Salvar conferência para sair depois'}).isDisabled());
+   assert(await dialog.getByRole('button',{name:'Conferir itens pendentes'}).isDisabled());
+   assert(await dialog.getByRole('button',{name:/Pedido #TEST-01/}).isVisible());
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'document must not overflow');
+   await page.screenshot({path:path.join(artifacts,'dispatch-pending-'+width+'.png')});
+   await dialog.getByRole('button',{name:'Fechar checklist'}).click();
+   await review.getByRole('button',{name:'Confirmar revisão conferida'}).click();
+   await review.waitFor({state:'hidden'});
+   await page.getByRole('button',{name:'Abrir expedição de laboratório'}).click();
+   await dialog.waitFor();
+   assert.equal(await dialog.getByRole('status',{name:'Revisões de preparo'}).count(),0);
+   const boxes=dialog.getByRole('checkbox');
+   for(let i=0;i<await boxes.count();i++)if(!await boxes.nth(i).isChecked())await boxes.nth(i).click();
+   assert(await dialog.getByRole('button',{name:'Salvar conferência para sair depois'}).isEnabled());
+   assert(await dialog.getByRole('button',{name:/Tudo conferido.*Iniciar rota/}).isEnabled());
+   await page.screenshot({path:path.join(artifacts,'dispatch-ready-'+width+'.png')});
+   assert.deepEqual(errors,[]);await ctx.close();
+  }
+  console.log('ONE actual review and departure components: 320/390/768, gate, acknowledgement presentation, no overflow PASS');
+ }finally{if(browser)await browser.close();server.kill('SIGTERM');}
+})().catch(error=>{console.error(error);process.exitCode=1});

@@ -8,6 +8,8 @@ on:
       - 'lib/preparation-checklist.ts'
       - 'lib/operation/route-departure-readiness.ts'
       - 'components/routes/RouteDepartureChecklist.tsx'
+      - 'components/deliveries/PreparationReviewNotice.tsx'
+      - 'scripts/test-one-kitchen-visual.cjs'
       - 'scripts/test-r266-route-departure.cjs'
       - 'app/entregas/details/page.tsx'
       - 'scripts/test-one-operational-convergence.cjs'
@@ -110,3 +112,30 @@ jobs:
           {"firestore":{"rules":"firestore.one.rules"},"emulators":{"firestore":{"host":"127.0.0.1","port":8787},"ui":{"enabled":false},"singleProjectMode":false}}
           EOF
           "$RUNNER_TEMP/one-emulator/node_modules/.bin/firebase" emulators:exec --only firestore --project demo-one-isolated --config firebase.one.json 'cd "$GITHUB_WORKSPACE" && ONE_SITE_ROOT=./site-under-test ONE_FINANCE_ROOT=./finance-under-test node scripts/test-one-real-tracking.cjs'
+
+  kitchen-visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install isolated Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/r85-playwright" --no-save --package-lock=false playwright@1.51.1
+          "$RUNNER_TEMP/r85-playwright/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Real kitchen and departure component visual gate
+        env:
+          ONE_KITCHEN_VISUAL: '1'
+        run: node scripts/test-one-kitchen-visual.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: one-kitchen-visual-evidence
+          path: one-kitchen-visual-evidence/
+          retention-days: 7
