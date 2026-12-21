@@ -1603,17 +1603,14 @@ const [routeId, setRouteId] = useState(requestedRouteId);
         </section>
 
 
-         <details className="rounded-2xl border border-zinc-800 bg-zinc-950/35 p-3" open={excludeFromReports||undefined}>
-           <summary className="cursor-pointer py-1 text-xs font-bold text-zinc-300">Configurações avançadas · pedido de teste {excludeFromReports?'· ATIVO':''}</summary>
+         <details className="rounded-2xl border border-zinc-800 bg-zinc-950/35 p-3" open={excludeFromReports||excludeCustomerMetrics||undefined}>
+           <summary className="cursor-pointer py-1 text-xs font-bold text-zinc-300">Configurações avançadas {(excludeFromReports||excludeCustomerMetrics)?'· ATIVO':''}</summary>
          <label className={`mt-3 flex items-start gap-3 rounded-2xl border p-3.5 text-xs ${excludeFromReports ? 'border-amber-500/40 bg-amber-500/[.08]' : 'border-zinc-800 bg-zinc-900/45'}`}>
           <input type="checkbox" checked={excludeFromReports} onChange={event=>setExcludeFromReports(event.target.checked)} className="mt-0.5 accent-amber-400"/>
           <span><b className="block text-zinc-200">Pedido de teste · fora dos indicadores</b><small className="mt-1 block text-[10px] leading-relaxed text-zinc-500">Não participa de rankings, horários, bairros ou volumes. Mantém o pedido no histórico; não apaga valores nem movimentos de estoque.</small></span>
          </label>
-         </details>
          {ownerIdentityAmongDrafts && <section className="rounded-[24px] border border-sky-500/25 bg-sky-500/[.055] p-4"><p className="text-[10px] font-black uppercase tracking-[.16em] text-sky-400">Identidade da loja detectada</p><p className="mt-1 text-sm font-black text-zinc-100">Como este lançamento deve contar?</p><p className="mt-1 text-[10px] leading-relaxed text-zinc-500">Isso separa testes de vendas reais sem apagar faturamento legítimo.</p><div className="mt-3 grid gap-2">{([['owner_test','DEV / teste','Sai dos relatórios, ranking e fidelidade.'],['owner_provisional','Pedido real provisório','Conta na venda e operação; não vira pedido do Álefe.'],['store_pickup','Retirada real na loja','Conta normalmente; vincule ao cliente verdadeiro.']] as const).map(([context,label,description])=><button key={context} type="button" onClick={()=>setOwnerOrderContext(context)} className={`rounded-2xl border p-3 text-left ${ownerOrderContext===context?'border-sky-400/50 bg-sky-500/10':'border-zinc-800 bg-zinc-950/40'}`}><b className="block text-xs text-zinc-100">{label}</b><span className="mt-1 block text-[10px] text-zinc-500">{description}</span></button>)}</div></section>}
 
-         <details className="rounded-2xl border border-zinc-800 bg-zinc-950/35 p-3" open={excludeCustomerMetrics||undefined}>
-           <summary className="cursor-pointer py-1 text-xs font-bold text-zinc-300">Configurações avançadas · métricas do cliente {excludeCustomerMetrics?'· ATIVO':''}</summary>
          <button type="button" onClick={() => setExcludeCustomerMetrics(v => !v)} className={`mt-3 flex w-full items-start gap-3 rounded-2xl border p-3.5 text-left ${excludeCustomerMetrics ? 'border-violet-500/30 bg-violet-500/[.08]' : 'border-zinc-800 bg-zinc-900/45'}`}>
           <span className="mt-0.5">{excludeCustomerMetrics ? <CheckCircle2 size={16} className="text-violet-400"/> : <span className="block h-4 w-4 rounded border border-zinc-700"/>}</span>
           <span><b className="block text-xs text-zinc-200">Pedido operacional / não contar como cliente</b><small className="mt-1 block text-[10px] leading-relaxed text-zinc-500">Use para retirada de balcão ou lançamento interno. A venda continua no financeiro, mas não altera ranking, frequência ou benefícios do cliente.</small></span>
