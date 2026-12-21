@@ -56,6 +56,7 @@ export function RouteDepartureChecklist({
 
   const router=useRouter();
   const kitchenReviews=pendingPreparationReviews(deliveries);
+  const revisionInFlight=deliveries.some(d=>d.site_commercial_revision_fence);
   const [busySeconds, setBusySeconds] = useState(0);
   const [portalReady, setPortalReady] = useState(false);
   useEffect(() => { setPortalReady(true); }, []);
@@ -152,7 +153,7 @@ export function RouteDepartureChecklist({
   const draftStale=draftVersion.current!==null&&(draftVersion.current.updated_at!==currentDraftVersion.updated_at||draftVersion.current.ready_revision!==currentDraftVersion.ready_revision);
   const partialChanged=Object.keys({...partialReceipts,...savedTaskReceipts}).some(key=>
     partialReceipts[key as keyof DepartureTaskReceipts]!==savedTaskReceipts?.[key as keyof DepartureTaskReceipts]);
-  const canSavePartial=Boolean(onSavePartial&&draft&&partialChanged&&!draftStale&&taskKeys.length&&
+  const canSavePartial=Boolean(onSavePartial&&!revisionInFlight&&draft&&partialChanged&&!draftStale&&taskKeys.length&&
     route.status==='aberta'&&!route.started_at&&!route.departure_time);
   const submitPartial=async()=>{
     if(busy||submitFlight.current||!canSavePartial||!onSavePartial||!draftVersion.current)return;
@@ -219,6 +220,7 @@ export function RouteDepartureChecklist({
           </div>)}
         </div>
 
+        {revisionInFlight&&<p role="status" className="mt-3 text-xs text-amber-300">Revisão comercial em andamento. Aguarde a conciliação para conferir e liberar a rota.</p>}
         {kitchenReviews.length>0&&<section role="status" aria-label="Revisões de preparo" className="mt-3 rounded-2xl border border-amber-500/30 bg-amber-500/[.06] p-3">
           <div className="flex items-start gap-2"><AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-300"/><div className="min-w-0"><h4 className="text-sm font-black text-amber-200">Pedidos com revisão pendente</h4><p className="mt-1 text-xs text-zinc-300">Confira os pedidos alterados com a cozinha para liberar a saída.</p></div></div>
           <div className="mt-2 space-y-1">{kitchenReviews.map(delivery=><button key={delivery.id} type="button" disabled={busy} onClick={()=>{onClose();router.push(withCurrentOperationalReturnTo('/entregas/details?id='+encodeURIComponent(delivery.id),true));}} className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-amber-500/20 px-3 text-left text-xs font-bold text-zinc-100"><span>Pedido #{delivery.order_id||delivery.id.slice(-6)}</span><span className="text-amber-200">Conferir</span></button>)}</div>

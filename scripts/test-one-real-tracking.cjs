@@ -45,7 +45,7 @@ function loader(root,alias,db){
  return p=>load(path.join(root,p));
 }
 const site=loader(A,path.join(A,'src'),aDb),entregas=loader(B,B,bDb);
-const siteHandler=site('src/app/api/integration/events/route.ts'),bHandler=entregas('app/api/integration/events/route.ts');
+const siteHandler=site('src/app/api/integration/events/route.ts'),bHandler=entregas('app/api/integration/events/route.ts'),fenceHandler=entregas('app/api/integration/commercial-revision-fence/route.ts');
 let outage=false;const traces=[];
 async function listen(handler,isSite){
  const server=http.createServer(async(req,res)=>{
@@ -53,7 +53,7 @@ async function listen(handler,isSite){
    const chunks=[];for await(const chunk of req)chunks.push(chunk);
    const body=Buffer.concat(chunks).toString('utf8');
    if(isSite&&outage){outage=false;res.writeHead(503,{'content-type':'application/json'});res.end('{"ok":false}');return;}
-   const response=await handler.POST(new Request('http://127.0.0.1'+req.url,{method:req.method,headers:req.headers,body}));
+   const response=await (!isSite&&req.url==='/api/integration/commercial-revision-fence'?fenceHandler:handler).POST(new Request('http://127.0.0.1'+req.url,{method:req.method,headers:req.headers,body}));
    traces.push({side:isSite?'site':'entregas',status:response.status});
    res.writeHead(response.status,Object.fromEntries(response.headers));res.end(await response.text());
   }catch(e){console.error(e);res.writeHead(500);res.end('error');}
@@ -148,6 +148,7 @@ let servers=[];
  assert.equal((await request(revisionBody,'invalid')).status,401);
  const revised=await request(revisionBody);assert.equal(revised.status,200,await revised.clone().text());const editResult=await revised.json();
  assert.equal((await editRef.get()).data().total,30);
+ assert.equal((await editDelivery.get()).data().site_commercial_revision_fence.eventId,editResult.eventId,'Entregas fenced until commercial projection');
  assert.equal((await editRef.get()).data().commercialRevision,1);
  assert.equal((await editRef.collection('CommercialRevisions').get()).size,1);
  assert.equal((await request(revisionBody)).status,200);
@@ -156,6 +157,7 @@ let servers=[];
  assert.equal((await editRef.collection('CommercialRevisions').get()).size,1);
  const editedRelay=await fRelay.drainIntegrationOutboxEvent(editResult.eventId);assert.equal(editedRelay.sent,1,JSON.stringify(editedRelay));
  const editedDelivery=(await editDelivery.get()).data();
+ assert.equal(editedDelivery.site_commercial_revision_fence,null,'exact projection consumes reservation atomically');
  assert.equal(editedDelivery.preparation_review.event_id,editResult.eventId);
  assert.equal(editedDelivery.site_order_commercial.items[0].quantity,3);
  assert.equal(editedDelivery.site_order_commercial.items[0].observation,'Sem cebola');
@@ -211,6 +213,29 @@ let servers=[];
  assert.equal((await oldResponse.json()).stale_ignored,true);
  assert.equal((await editRef.get()).data().commercialRevisionAcknowledgement.eventId,added.eventId);
  console.log('V20 exact revision ACK: transactional source, signed relay, replay, collision, stale receipt, unchanged status/total/tracking PASS');
+ // V20-R1: real signed reservation vs a route departure reading that same delivery.
+ const raceRoute=bDb.collection('routes').doc('synthetic-revision-race');
+ await raceRoute.set({status:'aberta',id:raceRoute.id});
+ await editDelivery.update({route_id:raceRoute.id,fulfillment_mode:'delivery'});
+ const readiness=entregas('lib/operation/route-departure-readiness.ts');
+ const fenceClient=site('src/lib/integration/server/commercialRevisionFence.ts');
+ const raceFence={orderId:editId,eventId:'evt-v1__order.updated__'+editId+'__commercial-race-attempt-0001',revision:3,baseCents:3700,nextCents:3700};
+ async function depart(){return bDb.runTransaction(async tx=>{
+  const [r,d]=await Promise.all([tx.get(raceRoute),tx.get(editDelivery)]);
+  if(!readiness.routeDepartureSignature({...r.data(),id:r.id},[{...d.data(),id:d.id}]))throw Error('blocked');
+  tx.update(raceRoute,{started_at:new Date().toISOString()});
+ });}
+ const results=await Promise.allSettled([fenceClient.sendRevisionFence(raceFence,'reserve'),depart()]);
+ assert.equal(results.filter(x=>x.status==='fulfilled').length,1,'only reservation OR route departure can win');
+ if(results[0].status==='fulfilled'){
+   await fenceClient.sendRevisionFence(raceFence,'reserve');
+   await fenceClient.sendRevisionFence(raceFence,'release');
+   await assert.rejects(()=>fenceClient.sendRevisionFence(raceFence,'reserve'));
+   await depart();
+ }else await assert.rejects(()=>fenceClient.sendRevisionFence(raceFence,'reserve'));
+ await editDelivery.update({route_id:'',fulfillment_mode:'pickup'});
+ console.log('V20-R1 signed fence vs departure transaction: exactly one winner, replay/release/tombstone PASS');
+
 
 
 

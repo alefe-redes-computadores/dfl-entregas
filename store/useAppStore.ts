@@ -3111,7 +3111,7 @@ export const useAppStore = create<AppState>()(
         const completionReceipt=completionAttempt?beginOperationalWrite('delivery_completion',state.user?.uid):null;
         const conflictSnapshot:{delivery?:Delivery}={};
         const customerLinkChanged = updatedData.customer_id !== undefined && updatedData.customer_id !== deliveryToUpdate.customer_id;
-        const criticalOperation = (deliveryToUpdate.source_system==='dfl_site'&&Boolean(updatedData.preparation_ready_at||updatedData.pickup_ready_at)) || isCompleting || isReopening || routeChanged || isReturning || contactChanged || Boolean(linkedContactPatch) || confirmingSitePix || confirmingManualPix || convertingCashToPix || expectedUpdatedAt!==undefined || customerLinkChanged || updatedData.drinks_catalog_links!==undefined || updatedData.selected_place!==undefined;
+        const criticalOperation = deliveryToUpdate.source_system==='dfl_site' || isCompleting || isReopening || routeChanged || isReturning || contactChanged || Boolean(linkedContactPatch) || confirmingSitePix || confirmingManualPix || convertingCashToPix || expectedUpdatedAt!==undefined || customerLinkChanged || updatedData.drinks_catalog_links!==undefined || updatedData.selected_place!==undefined;
         const criticalQueuedAt = Date.now();
         let criticalRemoteStartedAt = 0;
         try {
@@ -3163,6 +3163,7 @@ export const useAppStore = create<AppState>()(
               }
               if(pixSnap?.exists())throw Error('Confirmação Pix já registrada. Sincronize antes de salvar.');
               const remoteDelivery = currentSnap.exists() ? { ...currentSnap.data(), id: currentSnap.id } as Delivery : null;
+              if(remoteDelivery?.site_commercial_revision_fence)throw Error('Revisão comercial em andamento. Aguarde a conciliação do Site.');
               const remoteRoute = routeSnap?.exists() ? { ...routeSnap.data(), id: nextRouteId } as Route : null;
               const previousRef=routeChanged&&previousRouteId&&!isSyntheticOperationalRoute(previousRouteId)?doc(db,'routes',previousRouteId):null;
               const previousSnap=previousRef?await transaction.get(previousRef):null;
@@ -4655,7 +4656,7 @@ export const useAppStore = create<AppState>()(
           if(!syncOwnerStillCurrent(owner,get().user?.uid))throw Error('A conta mudou. Reabra o pedido.');
           const ref=doc(db,'deliveries',deliveryId),snap=await tx.get(ref);
           const current=snap.exists()?{...snap.data(),id:snap.id} as Delivery:undefined;
-          if(!owner||!current||current.completed||isCancelledSiteDelivery(current))throw Error('Pedido indisponível para revisão.');
+          if(!owner||!current||current.completed||current.site_commercial_revision_fence||isCancelledSiteDelivery(current))throw Error('Pedido indisponível para revisão.');
           const patch=confirmPreparationReview(current,eventId,selected,new Date().toISOString());
           const record=buildAtomicPreparationReviewRecord({...current,...patch});
           const out=record?doc(db,'integration_outbox',encodeURIComponent(record.event_id)):null;
@@ -4674,7 +4675,7 @@ export const useAppStore = create<AppState>()(
         const previous = get().deliveries.find(item => item.id === deliveryId);
         if (!previous) throw new Error('Entrega não encontrada.');
         if (previous.preparation_ready_at||previous.pickup_ready_at) throw new Error('Pedido já marcado como pronto.');
-        if(hasPendingPreparationReview(previous))throw Error('Confira primeiro a revisão atual.');
+        if(previous.site_commercial_revision_fence||hasPendingPreparationReview(previous))throw Error('Confira primeiro a revisão atual.');
         const current = new Set(previous.preparation_checklist ?? []);
         if (current.has(key) === checked) return;
         const now = new Date().toISOString();
@@ -4682,8 +4683,15 @@ export const useAppStore = create<AppState>()(
         // Local imediato; no servidor só este item muda (dois aparelhos marcando itens diferentes não se sobrescrevem).
         set(state => ({ deliveries: state.deliveries.map(item => item.id === deliveryId ? { ...item, preparation_checklist: applyKey(item.preparation_checklist, checked), updated_at: now } : item) }));
         try {
-          await queueEntityWrite('deliveries', deliveryId, () =>
-            updateDoc(doc(db, 'deliveries', deliveryId), { preparation_checklist: checked ? arrayUnion(key) : arrayRemove(key), updated_at: now }));
+          await queueEntityWrite('deliveries', deliveryId, () => {
+            const ref=doc(db,'deliveries',deliveryId);
+            const fields={preparation_checklist:checked?arrayUnion(key):arrayRemove(key),updated_at:now};
+            return previous.source_system==='dfl_site'?runTransaction(db,async tx=>{
+              const current=await tx.get(ref);
+              if(!current.exists()||current.data().site_commercial_revision_fence||hasPendingPreparationReview({...current.data(),id:deliveryId} as Delivery))throw Error('Confira a revisão comercial antes de continuar.');
+              tx.update(ref,fields);
+            }):updateDoc(ref,fields);
+          });
         } catch (error) {
           set(state => ({ deliveries: state.deliveries.map(item => item.id === deliveryId ? { ...item, preparation_checklist: applyKey(item.preparation_checklist, !checked), ...(item.updated_at === now ? { updated_at: previous.updated_at } : {}) } : item) }));
           throw error;

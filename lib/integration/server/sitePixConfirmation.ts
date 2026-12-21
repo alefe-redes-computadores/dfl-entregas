@@ -21,6 +21,7 @@ export async function consumeSitePixConfirmation(event:IntegrationEventEnvelope)
  return adminDb.runTransaction(async tx=>{
   const [seen,linked,snap]=await Promise.all([tx.get(inbox),tx.get(link),tx.get(ref)]),d=snap.data()||{},l=linked.data()||{};
   if(!snap.exists||!linked.exists||l.local_entity_id!==id||l.external_entity_id!==orderId||l.source_system!=='dfl_site'||d.source_system!=='dfl_site'||d.external_order_id!==orderId||d.payment_method!=='pix'||Math.round(Number(d.customer_charge??d.value)*100)!==cents||/cancel|reembols|devolv/i.test(text(d.site_order_status)))throw Error('Espelho Pix diverge do pedido.');
+  if(d.site_commercial_revision_fence&&!seen.exists)throw Error("REVISION_OPERATIONAL_CONFLICT");
   if(seen.exists)assertIntegrationReceipt(event,seen.data(),'delivery',id,fingerprint);
   if(conversion){
    const parts=sitePixHashParts({...d,id} as Delivery,orderId,at,Number(cents));

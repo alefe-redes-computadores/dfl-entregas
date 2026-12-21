@@ -720,6 +720,7 @@ export async function consumeDflSiteOrderUpdatedPersisted(
       /finaliz|conclu|entregue|retirado/.test(String(delivery.site_order_status||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase());
     // Acceptance is an independent monotone fact. Never roll a prepared,
     // dispatched or completed order back to Pendente.
+    if(acceptance&&delivery.site_commercial_revision_fence)throw Error("REVISION_OPERATIONAL_CONFLICT");
     const applyAcceptance=Boolean(acceptance&&!currentTerminal);
     if(applyAcceptance && acceptance){
       if(delivery.site_order_accepted_at && delivery.site_order_accepted_at!==acceptance)
@@ -743,6 +744,16 @@ export async function consumeDflSiteOrderUpdatedPersisted(
       /^evt-v1__delivery\.(?:out_for_delivery|completed)__/.test(causal);
     const revision=event.payload.commercialRevisionRef, previousRevision=delivery.site_commercial_revision_ref;
     const newRevision=Boolean(revision&&(!previousRevision||revision.revision>previousRevision.revision));
+    const fence=delivery.site_commercial_revision_fence;
+    const fenceReceipt=fence?adminDb.collection('commercial_revision_fences').doc(encodeURIComponent(fence.eventId)):null;
+    if(fence){
+      if(!newRevision||event.event_id!==fence.eventId||revision?.revision!==fence.revision||
+        revision.eventId!==fence.eventId||Math.round(event.payload.total*100)!==fence.nextCents||incomingCancelled)
+        throw Error('REVISION_OPERATIONAL_CONFLICT');
+      const reserved=await tx.get(fenceReceipt!);
+      if(reserved.data()?.state!=='reserved')throw Error('REVISION_CONFLICT');
+    }
+
     const revisionCompatible=!previousRevision||Boolean(revision&&(revision.revision>previousRevision.revision||(revision.revision===previousRevision.revision&&revision.eventId===previousRevision.eventId)));
     const applyIncoming = !acceptance && incomingWins(incoming, current) && (incomingCancelled||revisionCompatible) &&
       (!currentCancelled || incomingCancelled) &&
@@ -809,9 +820,11 @@ export async function consumeDflSiteOrderUpdatedPersisted(
         .sort((a, b) => Date.parse(a.occurred_at) - Date.parse(b.occurred_at))
         .slice(-20);
 
+      if(fenceReceipt)tx.update(fenceReceipt,{state:'applied'});
       tx.update(
         deliveryRef,
         firestoreData({
+          ...(fence?{site_commercial_revision_fence:null}:{}),
           site_order_status: event.payload.status,
           ...(siteCancelled ? { site_order_cancelled_at: incoming.timestamp } : {}),
           // V49: o DFL Site é o owner do estado comercial do pedido.

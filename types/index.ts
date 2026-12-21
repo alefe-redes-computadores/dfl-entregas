@@ -475,6 +475,7 @@ export interface Delivery {
    */
   external_order_schema_version?: number;
   /** Snapshot comercial somente-leitura recebido do DFL Site. */
+  site_commercial_revision_fence?: {orderId:string;eventId:string;revision:number;baseCents:number;nextCents:number}|null;
   site_commercial_revision_ref?: {revision:number;eventId:string};
   site_order_commercial?: SiteOrderCommercialSnapshot;
   site_contact_revision?: string;

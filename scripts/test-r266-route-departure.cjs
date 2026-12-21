@@ -105,6 +105,9 @@ eq(h.matchingDepartureTasks(savedTasks,{...restored,card:'stale'},taskKeys),['pa
 // V19: partial receipt replacement follows strict route CAS, independent task facts and no dispatch.
 const draftVersion=h.departureDraftVersion(route),partialAt='2026-11-05T11:09:00Z';
 const partialPatch=h.partialDeparturePatch(route,complex,draftVersion,{beverages:savedTasks.beverages,cash:savedTasks.cash},partialAt);
+const fencedRows=[{...complex[0],site_commercial_revision_fence:{eventId:'pending'}},complex[1]];
+eq(h.routeDepartureSignature(route,fencedRows),null,'distributed reservation blocks departure');
+assert.throws(()=>h.partialDeparturePatch(route,fencedRows,draftVersion,{beverages:savedTasks.beverages},partialAt),h.RouteDepartureConflict);
 const partialSaved={...route,...JSON.parse(JSON.stringify(partialPatch))};
 eq(partialSaved.departure_task_receipts,{beverages:savedTasks.beverages,cash:savedTasks.cash},'only checked facts persist');
 eq(h.matchingDepartureTasks(savedTasks,partialSaved.departure_task_receipts,taskKeys),['beverages','cash'],'partial progress restores on reopen');

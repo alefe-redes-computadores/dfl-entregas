@@ -23,7 +23,7 @@ export function pendingPreparationReviews(deliveries:readonly Delivery[]) {
 }
 
 function activeSignature(route: Route, active: readonly Delivery[]): string | null {
-  if (!active.length || pendingPreparationReviews(active).length) return null;
+  if (!active.length || active.some(d=>d.site_commercial_revision_fence) || pendingPreparationReviews(active).length) return null;
   const rows = active.map(d => [
     d.id, d.route_id, d.customer_id, d.address_string, d.order_index,
     d.order_updated_at, d.updated_at, d.is_urgent === true ? 'urgente' : '',
@@ -147,7 +147,7 @@ export function assertDepartureDraftVersion(route:Route,expected:DepartureDraftV
 export function partialDeparturePatch(route:Route,deliveries:readonly Delivery[],expected:DepartureDraftVersion,requested:DepartureTaskReceipts,updatedAt:string):Partial<Route>{
  assertDepartureDraftVersion(route,expected);
  const active=routeDepartureActiveDeliveries(route,deliveries);
- if(!active.length)throw new RouteDepartureConflict();
+ if(!active.length||active.some(d=>d.site_commercial_revision_fence))throw new RouteDepartureConflict();
  const facts=departureTaskFingerprints(route,active);
  const allowed:readonly DepartureTask[]=['packages','beverages','card','cash','instructions'];
  const receipts:DepartureTaskReceipts={};
