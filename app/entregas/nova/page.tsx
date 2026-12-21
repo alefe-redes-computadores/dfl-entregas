@@ -383,7 +383,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
   }, [fulfillmentMode, openRoutes, routeId, hasHydrated]);
 
   const formSnapshot=useMemo(()=>({selectionReceipt:selectionReceipt?.id===selectedCustomerId?selectionReceipt:null,magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,streetAddress,mapsLink,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,isUrgent,excludeFromReports,drinks,beverageLinks,manualOrderItems,observation,keetaMethodKnown,isParserOpen,selectedCustomerId,selectedCustomerLabel,sameStopIdentityMode,whatsappNoticeRequested,excludeCustomerMetrics,ownerOrderContext,extraIfoodOrders,activeDraftId}),[selectionReceipt,magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,streetAddress,mapsLink,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,isUrgent,excludeFromReports,drinks,beverageLinks,manualOrderItems,observation,keetaMethodKnown,isParserOpen,selectedCustomerId,selectedCustomerLabel,sameStopIdentityMode,whatsappNoticeRequested,excludeCustomerMetrics,ownerOrderContext,extraIfoodOrders,activeDraftId]);
-  const localDraft=useDeliveryFormDraft({owner:creationOwner,scope:JSON.stringify(['new',inboxDay,inboxDraftId,sameStopDeliveryId,...(requestedRouteId?['route',requestedRouteId]:[])]),enabled:Boolean(creationOwner),value:formSnapshot,revision:()=>null,dirty:draftGuard.dirty,suspended:isSaving||recovery.entries.length>0||recovery.completed,validate:(v):v is typeof formSnapshot=>validateDeliveryFormFields('new',v),restore:saved=>{
+  const localDraft=useDeliveryFormDraft({owner:creationOwner,scope:JSON.stringify(['new',inboxDay,inboxDraftId,sameStopDeliveryId,...(requestedRouteId?['route',requestedRouteId]:[])]),enabled:Boolean(creationOwner),value:formSnapshot,revision:()=>null,dirty:draftGuard.dirty,suspended:isSaving||recovery.completed,validate:(v):v is typeof formSnapshot=>validateDeliveryFormFields('new',v),restore:saved=>{
       setMagicText(saved.magicText);
       setOrigin(saved.origin);
       setManualCommercialChannel(saved.manualCommercialChannel);directChannelTouched.current=true;
@@ -908,12 +908,15 @@ const [routeId, setRouteId] = useState(requestedRouteId);
         ? 'A gravação pode ter ocorrido; houve falha ao concluir a tela. Confira a lista antes de repetir.'
         : 'Falha na preparação do pedido. Não repita antes de conferir a lista.';
       const businessFeedback = deliveryRegistrationBusinessFeedback(rawMessage,origin);
+      // P0: recusa comprovada antes da gravação (duplicidade/lote inválido) libera a tentativa.
+      // A liberação refaz a leitura no servidor e só ocorre se nenhum recibo desta tentativa existir.
+      if(pendingAttempt && (businessFeedback?.kind==='duplicate'||businessFeedback?.kind==='invalid_batch'))void recovery.run(pendingAttempt,'release');
       const details = businessFeedback?.description ?? `${explanation} Etapa: ${registrationStage}${safeCode ? ` · Código: ${safeCode}` : ' · Sem código Firebase'}.`;
       toast.error(businessFeedback?.title ?? 'Não foi possível cadastrar a entrega.',{description:details,duration:9000});
     }finally{if(deliveryConfirmationTimer.current)clearTimeout(deliveryConfirmationTimer.current);deliveryConfirmationTimer.current=null;setSlowDeliveryConfirmation(false);submitFlight.current=false;setIsSaving(false)}
   };
 
-  if(!isSaving&&(recovery.entries.length>0||recovery.completed||!recovery.ready))return <section className="space-y-3"><DeliveryCreationRecovery recovery={recovery} busy={false}/>{!recovery.ready&&!recovery.issue&&<p role="status" className="text-xs text-zinc-400">Conferindo tentativas locais…</p>}<button type="button" disabled={recovery.checking} onClick={()=>{localDraft.stop();router.replace(safeReturnTo||deliveriesReturn);}} className="min-h-12 w-full rounded-xl border border-zinc-700 text-sm font-bold disabled:opacity-40">Voltar aos pedidos</button></section>;
+  if(!isSaving&&(recovery.completed||!recovery.ready))return <section className="space-y-3"><DeliveryCreationRecovery recovery={recovery} busy={false}/>{!recovery.ready&&!recovery.issue&&<p role="status" className="text-xs text-zinc-400">Conferindo tentativas locais…</p>}<button type="button" disabled={recovery.checking} onClick={()=>{localDraft.stop();router.replace(safeReturnTo||deliveriesReturn);}} className="min-h-12 w-full rounded-xl border border-zinc-700 text-sm font-bold disabled:opacity-40">Voltar aos pedidos</button></section>;
   if(localDraft.phase!=='ready'&&localDraft.phase!=='detached')return <DeliveryFormDraftPanel phase={localDraft.phase} savedAt={localDraft.savedAt} issue={localDraft.issue} canRestore={localDraft.canRestore} onRestore={localDraft.restore} onDiscard={localDraft.discardSaved} onDetach={localDraft.detach} onBack={()=>{localDraft.stop();router.replace(safeReturnTo||deliveriesReturn);}}/>;
   return (
     <div data-dfl-r78-form="new" data-dfl-unsaved-form={draftGuard.dirty?'true':undefined} onChangeCapture={draftGuard.markDirty} onClickCapture={event=>{const target=event.target as HTMLElement;if(target.closest('button')&&!target.closest('[data-dfl-leave],[data-dfl-section-jump],button[type="submit"]'))draftGuard.markDirty();}} className="relative flex flex-col gap-4 animate-in fade-in duration-300">
@@ -1582,7 +1585,9 @@ const [routeId, setRouteId] = useState(requestedRouteId);
             <input type="text" placeholder="Ex: Ap. 11B, Portão preto..." value={activeObservation} onChange={(e) => setActiveObservation(e.target.value)} className="h-12 rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none" />
           </div>
 
-          <div className={`flex items-center justify-between p-3.5 rounded-xl transition-all border ${isUrgent ? 'bg-red-500/10 border-red-500/30' : 'bg-zinc-900/50 border-zinc-800'}`}>
+          <details className="rounded-2xl border border-zinc-800 bg-zinc-950/35 p-3" open={isUrgent||undefined}>
+          <summary className="cursor-pointer py-1 text-xs font-bold text-zinc-300">Opções adicionais{isUrgent ? ' · urgente' : ''}</summary>
+          <div className={`mt-3 flex items-center justify-between p-3.5 rounded-xl transition-all border ${isUrgent ? 'bg-red-500/10 border-red-500/30' : 'bg-zinc-900/50 border-zinc-800'}`}>
             <div className="flex flex-col">
               <span className={`text-xs font-bold flex items-center gap-1.5 ${isUrgent ? 'text-red-400' : 'text-zinc-300'}`}>
                 <AlertTriangle size={15} className={isUrgent ? "text-red-500" : "text-zinc-500"} /> Entrega Urgente?
@@ -1593,6 +1598,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
               <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-md transition-transform duration-300 ${isUrgent ? 'translate-x-6' : 'translate-x-1'}`} />
             </button>
           </div>
+          </details>
         </section>
 
 
@@ -1613,7 +1619,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
          </button>
          </details>
 
-         <button type="submit" disabled={isSaving||!recovery.ready||recovery.entries.length>0||recovery.checking||recovery.completed} className="mt-2 h-14 w-full rounded-2xl bg-amber-500 font-bold text-zinc-950 active:scale-[0.98] disabled:opacity-60 shadow-lg shadow-amber-500/20 transition-all">
+         <button type="submit" disabled={isSaving||!recovery.ready||recovery.checking||recovery.completed} className="mt-2 h-14 w-full rounded-2xl bg-amber-500 font-bold text-zinc-950 active:scale-[0.98] disabled:opacity-60 shadow-lg shadow-amber-500/20 transition-all">
           {isSaving ? 'Salvando...' : extraIfoodOrders.length ? `Salvar ${extraIfoodOrders.length + 1} pedidos` : noticeSelected ? 'Salvar e autorizar avisos' : 'Salvar entrega'}
         </button>
       </form>

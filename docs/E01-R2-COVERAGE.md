@@ -232,3 +232,213 @@ Escopo MASTER-R02 confrontado com os critérios de aceitação do inventário R2
 | EN06 — confirmação real com o Site | X (dependência externa) | Contrato local validado; prova real depende do Site/VPS. Sem declaração de PASS. |
 
 Observação: o teste de numeração não verificava o acesso restrito porque rodava com regras abertas; corrigido para carregar as regras do arquivo citado.
+
+## Frente B — suprimentos e inteligência de fornecedor (evidência do HEAD da rodada)
+
+| Item | Situação | Evidência |
+|---|---|---|
+| DS01 — modo de compra compacto | PASS-VISUAL | Chip "Rascunho local salvo neste aparelho" e total único quando estimativa e confirmado coincidem; explicação em `details`. |
+| DS03 — movimentação com stepper | PASS-VISUAL | Botões −/+ (±1, mínimo 0, vírgula decimal) e linha Antes → Movimento → Depois. Três "−" a partir de 2 fecham em 0. |
+| DS04 — coletas por estado e filtros | PASS-VISUAL | Rota 0 semeada: 3 coletas; em andamento 1; recebidas 2. O modelo não tem estado "em coleta" separado. |
+| DS05 — comparação por fornecedor | PASS-VISUAL + contrato | Página de preços: barras, preço unitário e marcador "· menor" (Pão francês: São Jorge R$ 0,80; Fornecedor B R$ 1,05). |
+| EI02 — último preço do par fornecedor+produto | PASS-VISUAL + contrato | Compra nova com fornecedor São Jorge: "Último preço neste fornecedor R$ 0,80". Edição não sugere a própria compra (`excludeSupplyId`, comportamento correto). |
+| EI03 — impacto da compra acima do histórico | PASS-VISUAL + contrato | R$ 1,50 contra R$ 0,80 em 100 un: "Acima do último preço: +R$ 0,70/un · R$ 70,00 nesta compra (100). Referência histórica, não cotação garantida." |
+| EI04 — potencial de economia por fornecedor | PASS-VISUAL | Fornecedor B: "+R$ 0,25/unidade · potencial R$ 25,00 em 100 un (não garantido)". |
+| DS06 — frete/custo total e rateio | PASS-CÓDIGO + contrato (rateio explícito); PASS-LAB nos testes de frete | Novo: `allocateByValueCents` (centavos, soma exata) e seção "Custo efetivo por item" no detalhe da compra, que rateia frete e outros custos pelo valor de linha e não altera totais. Teste: `scripts/tests/stock-freight-allocation.test.ts`. Contrato em `test-pr33-audit-contract.cjs`. Antes: testes de frete Testes de frete passam: `test-r300-p2-address-pickup`, `test-r301-pickup-policy`, `test-r301-pickup-server`, `test-r310-pickup-ux-items`, `test-r85-stock-freight`, `verify-v89-4-pickup-site-authority`. `test-r85-stock-freight-emulator` passa após carregar as regras reais (falha anterior era do harness, não do produto). Regra explícita de rateio por origem NÃO foi reimplementada nesta rodada: pendente. |
+| DS07 — navegação entre compra e coleta | PASS-VISUAL | Registro único de compra+coleta: detalhe mostra "Editar compra / itens" e "Histórico da coleta"; link a partir de despesa e de acerto. |
+
+Observação de dados: a linha de impacto do EI03 aparece só quando há referência histórica de outra compra recebida com o mesmo fornecedor (nome ou `supplier_id`).
+
+## Bloco C — experiência aprovada (V01–V08) e divergências
+
+Limite desta análise: as imagens dos mockups aprovados não estão no repositório nem nesta sessão; a comparação foi feita contra as especificações textuais gravadas (batches 1–3). Nenhum PASS visual foi declarado sem captura comparada.
+
+| Item (mockup) | Situação | Evidência / lacuna |
+|---|---|---|
+| O4 — caixa do motoboy (EN20): troco inicial, valor do pedido, dinheiro recebido, falta de troco e projeção de saldo | PASS-CÓDIGO + contrato | Novo `lib/route-change-calculator.ts` (centavos) com `scripts/tests/route-change-calculator.test.ts` (mock: troco 50, falta 45, saldo 55). Componente `CashChangeCalculator` no caixa da rota, simulação local que não altera o troco inicial. Captura visual pendente. |
+| Seleção de bebida na criação e edição do pedido | PASS-CÓDIGO | `OrderBeverageField` em `app/entregas/nova` e `app/entregas/editar`. Sem defeito comprovado; nada alterado. |
+| O1 — central de notificações: abas "Ações / Atividade / Preferências" | DIVERGÊNCIA | A aba atual se chama "Avisos", não "Atividade". Não renomeada, porque "Avisos" são comunicados reais e a troca mudaria o significado. Decisão para o dono. |
+| O2 — mensagens ao cliente: contadores e rodapé "Nenhuma intervenção necessária" | PENDENTE | Não implementado nesta rodada. |
+| O6 — compartilhar com motoboy: tipo Rota/Checklist, nível Compacta/Detalhada, prévia, "Copiar exemplo" | PENDENTE | Não existe com esse desenho; só cópia de mensagem por pedido (`DeliveryCard`). Exige novo componente. |
+| D03 — nova entrega: "Rascunho salvo", "Opções adicionais" | PARCIAL | "Rascunho salvo" existe; "Opções adicionais" recolhível não localizado. |
+| D05 — preparar pedido: progresso 0/3, observação em âmbar, "Preparação em andamento" | PENDENTE | Textos não localizados nas telas atuais. |
+| D11 — conferir saída: "Dinheiro disponível" e conferência operacional | PARCIAL | Checklist de saída e caixa existem; rótulo "Dinheiro disponível" não aparece. |
+| D04 — relacionamento: observação por endereço, "Registrar informação" | PARCIAL | Ações existem; "Entregar na portaria" depende de dado, não de texto fixo. |
+| EN17 / EN19 — busca de cliente ("Selecionar cliente", "Correspondência por endereço") e de local ("Buscar local") | PENDENTE | `CustomerAutocomplete` existe com outro desenho. |
+| BM10 — textos de Pix contextual (Na entrega / Pix copiado / Confirmado) | GUARDIAN | Textos de mensagem são de propriedade do Guardian. Não autorado no Entregas. |
+| Cartão de rota, KPIs e painel "Operação" (batch 3) | PENDENTE | Não comparado nesta rodada. |
+| Comparação visual V01–V08 com capturas | PENDENTE | Bloqueada pela falta das imagens nesta sessão. |
+
+## Bloco D — evidência consolidada
+
+- Typecheck (`tsc --noEmit`), `git diff --check`, contrato PR33, `scripts/tests/stock-freight-allocation.test.ts`, `pre-apk` (391 suítes sem erro) e laboratório no SHA final: ver o registro do commit.
+- Dependências externas sem PASS: EN06 (confirmação real com o Site) e BM09/V09 (recibos de mensageria do Guardian).
+- Matriz completa EN01–EN29, BM01–BM12, V01–V10, DS01–DS08, EI01–EI05, T01–T10 e A01–A45: não consolidada integralmente nesta rodada; cada linha acima reflete só o que foi verificado.
+
+## Rodada DS05 + DS08 (referência: caderno Supply 360 Gold, capturas do proprietário)
+
+| Item | Situação | Evidência |
+|---|---|---|
+| DS08 — resumo compacto da compra | PASS-VISUAL (390px) | Captura `ds08_resumo_preenchido.png`: título "Resumo da compra", total, produtos e "Custo efetivo: R$ 1,50 por un" (150 / 100 un). Ressalva de disponibilidade e frete presente. Rótulo do CTA mantido como "Registrar compra" (a especificação pede CTA de registro; o print diz "Salvar compra", só ilustrativo). |
+| DS05 — cartão "Economia potencial nesta compra" e ressalva de disponibilidade/frete | PASS-VISUAL + contrato (rodada DS05 de lote, ver abaixo) | Ressalva na linha EI03 e cartão por item com comparação entre fornecedores (ver seção abaixo). |
+| DS06 — seletor de frete, valor e ausência de vínculo | PASS-VISUAL (existente) | Segmentado "Outro / sem vínculo · Motoboy · Uber", campo de valor e aviso "Frete sem vínculo externo permanece no custo da compra". Rótulo "Valor da coleta" do print não aplicado quando o modo é motoboy. |
+| DS01, DS02, DS03 (atalhos 1/2/6/12/24), DS04 (Em coleta, histórico), DS07 | PENDENTE | Não tratados nesta rodada; listados no bloco de gaps anterior. |
+
+## Rodada DS05 em lote (compra por fornecedor, emulador, 390px)
+
+Lote único com a comparação por fornecedor. Helper puro `productPurchaseComparison` em `lib/stock-supplier-insights.ts` (mesma chave de produto/apresentação de `supplierPriceKey`, mesma regra de preço unitário, apenas recebido/conferido, último preço por fornecedor, compra em edição excluída). Potencial = max(0, preço atual − menor preço histórico) × quantidade; nunca negativo.
+
+| Item | Estado | Evidência |
+|---|---|---|
+| DS05 — cartão "Economia potencial nesta compra" por item, com lista por fornecedor, barras, "Compra atual" e ressalva "Disponibilidade e frete precisam ser considerados." | PASS-VISUAL + unitário + contrato | Captura `ds05_economia.png` com Pão francês R$ 1,50 (100 un): economia potencial R$ 70,00; São Jorge R$ 0,80/un · R$ 80,00 "· menor"; Fornecedor B R$ 1,05/un · R$ 105,00; Compra atual R$ 1,50/un · R$ 150,00. Unitário `scripts/tests/supplier-comparison.test.ts` (caso do print, potencial sem negativo, sem histórico → null). Contrato DS05 em `test-pr33-audit-contract.cjs`. |
+| Cartão aparece só com preço unitário informado e ao menos um fornecedor histórico | DECLARADO | Sem preço digitado o cartão fica oculto: não há base para comparação. |
+
+## Rodada de fechamento do pendente (lote único)
+
+| Item | Estado | Evidência |
+|---|---|---|
+| DS01 — "Total previsto" ao lado de "Conferido" no topo da sessão de mercado | PASS-VISUAL + contrato | `lote_ds01.png` em 390px: três indicadores (Itens comprados 0/2, Conferido R$ 0,00, Total previsto R$ 65,00). Rodapé "Lista completa · estimativa" mantido e pinado por `verify-v108`, sem enfraquecimento. Contrato DS01 em `test-pr33-audit-contract.cjs`. |
+| DS04 — estados reais da coleta | PASS-VISUAL | `lote_ds04.png` em 390px: "Aguardando" na coleta em compra, "Recebida" no histórico. |
+| O4 — calculadora de troco | PASS-VISUAL | `lote_o4_checklist.png` em 390px, dentro de "Conferir saída" da rota 1: troco inicial R$ 50,00, troco a devolver R$ 0,00, bloco "Saldo após pagamento integral e troco efetivamente devolvido" R$ 50,00 com a nota de simulação local. |
+| DS02 — "Reposição prioritária" com "Ver todos" | PASS-VISUAL | Seed `seed_ds02.py` (fora do repositório, em scratchpad) define o produto Refrigerante 2L zerado com mínimo 12 e meta 24. `ds02_reposicao.png` em 390px mostra a seção "Reposição prioritária" com "Ver todos" alinhado à direita e o card "Comprar 24 unidades". Contrato DS02 mantido. |
+| DS07 — relação bidirecional | PASS-VISUAL | Compra com coleta (`s4`, Fornecedor Fictício, Rota 0): detalhe mostra "Destino da coleta", "Histórico da coleta" e "Editar compra / itens" (`ds07_compra_coleta.png`, 390px). Compra sem coleta (`s2`) não mostra o histórico, como esperado. |
+
+Divergências que permanecem: O1 ("Avisos" × "Atividade") aguarda decisão do proprietário; Bloco C segue sem comparação com as imagens dos mockups; EN06 e BM09/V09 são externos.
+
+## Rodada DS04 + DS07 (coletas e relação bidirecional)
+
+| Item | Situação | Evidência |
+|---|---|---|
+| DS04 — estado da coleta | PASS-VISUAL (parcial) | Card mostra "Aguardando" (compra em `em_compra`) e "Recebida". Captura `ds04_coletas.png` (390px). O estado "Em andamento" (`solicitado`) vem do mesmo mapeamento, verificado por código e contrato, mas NÃO apareceu na captura porque a semente não tem coleta nesse status. |
+| DS04 — seção de histórico | DIVERGÊNCIA | Título continua "Coletas recebidas" (região usada pelo teste de laboratório `test-r85-browser-lab`). Print diz "Histórico de coletas"; não renomeado para não quebrar o contrato. |
+| DS04 — ações Contato / Destino / Enviar do print | PARCIAL | Card tem "Ações da coleta" (compartilhar/editar) e "Ver detalhes". Ícones de contato e destino do print não replicados. |
+| DS07 — relação bidirecional | PASS-CÓDIGO (rodadas anteriores) | Compra→coleta e coleta→compra por registro único (detalhe mostra "Editar compra / itens" e "Histórico da coleta"). Não reverificado visualmente nesta rodada. |
+
+## Rodada DS03 + DS02 (movimentação e estoque)
+
+| Item | Situação | Evidência |
+|---|---|---|
+| DS03 — atalhos de quantidade | PASS-VISUAL | Movimentar Coca-Cola 1L em 390px: atalhos 1 / 2 / 6 / 12 / 24 / Tudo (conforme o print). O 24 aparece desabilitado com saldo 23, por regra de saída acima do saldo. Captura `ds03_movimentar.png`. |
+| DS02 — "Ver todos" na reposição prioritária | PASS-CÓDIGO + contrato | Ação reutiliza `applyStockFilter("todos", true)` do tile "A comprar". Não verificado visualmente: a seção só aparece com sugestões de compra, e o estado semeado não tem nenhuma. |
+| DS02 — tiles, atalhos e planejamento recolhível | PASS-CÓDIGO (pré-existente) | Tiles Críticos / A comprar / Em compra, atalhos Contagem / Comprar / Movimentar e bloco "Planejamento e conferência" já existiam. Sem captura nesta rodada. |
+
+## Rodada DS01 (modo supermercado)
+
+| Item | Situação | Evidência |
+|---|---|---|
+| DS01 — rascunho local visível, sem total repetido, edição de preço e quantidade | PASS-VISUAL (390px) | Captura `ds01_mercado.png`: chip "Rascunho local salvo neste aparelho", indicador "Conferido" no topo (era "Total marcado"), total estimado só no rodapé, sem repetição. |
+| DS01 — "Total previsto" no topo, como no print | DIVERGÊNCIA | O total previsto fica no rodapé e só aparece quando difere do conferido. Mover depende de ajustar `verify-v108` (pina "Lista completa · estimativa"). Não alterado nesta rodada. |
+
+## Fechamento consolidado do pendente (estado no HEAD desta rodada)
+
+Este fechamento reúne o que foi verificado e o que depende de algo que não está nesta sessão. Não há número de aprovação geral: o que está em PASS-VISUAL ou PASS-CÓDIGO não substitui a certificação do Guardian MASTER.
+
+| Frente | Situação |
+|---|---|
+| DS01 modo supermercado | PASS-VISUAL (Total previsto ao lado de Conferido, rodapé estimativa mantido) |
+| DS02 reposição prioritária | PASS-VISUAL (seed de sugestão, Ver todos) |
+| DS03 atalhos de quantidade | PASS-VISUAL |
+| DS04 estados da coleta | PASS-VISUAL (Aguardando e Recebida); "Em andamento" por código e contrato; ícones de contato e destino do print não replicados |
+| DS05 economia potencial | PASS-VISUAL + unitário + contrato |
+| DS06 frete por item | PASS-CÓDIGO + unitário (rateio) |
+| DS07 relação bidirecional | PASS-VISUAL |
+| DS08 resumo da compra | PASS-VISUAL |
+| O4 calculadora de troco | PASS-VISUAL + unitário |
+| Divergências abertas | O1 "Avisos" × "Atividade" (decisão do proprietário); "Histórico de coletas" × "Coletas recebidas" (pinado pelo laboratório); CTA "Registrar compra" × "Salvar compra" |
+| Bloco C (V01–V08) | Não comparado com as imagens dos mockups, que não estão nesta sessão |
+| EN06, BM09, V09 | Externos: dependem de confirmação do Site e de recibos de mensagem; sem PASS aqui |
+| Laboratório e CI | Verde no `461985ec` (search-and-regression, firestore-emulator, chromium, build estático). Esta rodada de documentação segue o mesmo código |
+| Vercel | Limite de publicação da plataforma nos commits recentes; não contornado |
+| Certificação Guardian MASTER, Chromium de evidência final, matriz consolidada A01–A45/EN/BM/V/T, APK | Pendentes. APK só após aprovação física do proprietário |
+
+## Determinação Guardian ONE — fechamento residual (rodada atual)
+
+| Item | Situação | Evidência |
+|---|---|---|
+| O1 — separação Avisos × Atividade | PASS-CÓDIGO + contrato | Aba "Avisos" = ações que pedem atenção ou decisão (antiga "Ações"); aba "Atividade" = histórico cronológico (antiga "Avisos"). Identidade visual preservada, sem duplicação. Contrato O1 em `test-pr33-audit-contract.cjs`. Sem captura visual nova nesta rodada. |
+| Bloco C — referências do pacote E01-GOLD-R2 | PARCIAL | Pacote extraído em scratchpad. Lidos: 01 mandato, 02 inventário (V01–V10), 04 reconciliação, e os prints de texto e de patrimônio aprovado. Os demais prints de app ainda não foram confrontados tela a tela com a implementação; divergências V01–V08 continuam não classificadas. |
+| Matriz A01–A45/EN/BM/V/T e certificação | PENDENTE | Depende de comparação tela a tela (Bloco C) e de certificação independente do Guardian MASTER. Nenhum PASS novo declarado. |
+| EN06, BM09, V09 | DEPENDÊNCIA EXTERNA | Contratos e dependências ficam com a engenharia ONE DFL (Site, worker, recibos). Sem PASS artificial. |
+| Candidata APK | NÃO GERADA | Sequência correta: certificação favorável → assinatura controlada → candidata → homologação física. Merge e publicação dependem do proprietário. |
+
+### Bloco C — comparação com os mockups do pacote E01-GOLD-R2 (rodada atual)
+
+Os 20 prints do pacote foram lidos. Quase todos são especificações em texto (mandato, inventário, reconciliação, tabelas de estados de comunicação, auditoria por tempo de vídeo). Os únicos mockups de tela são: patrimônio aprovado (lista de cards, sem tela), card "Pix aguardando conferência" (102838), prévia de estados de comunicação (102750), diagrama de rota EN16 (102807). Sem mockup de tela completo para V01–V07, a comparação de V01–V07 é por especificação, não por captura pixel a pixel.
+
+| Item | Situação | Evidência |
+|---|---|---|
+| EN12/EN13 — identidade exclusiva do Pix aguardando conferência, ação "Conferir pagamento" | CORRIGIDO (código + contrato); visual não capturado nesta rodada | Mockup 102838: dourado `#BE9C52` (borda, CTA) e texto `#D9BE84`; app usava âmbar, que é a cor de avisos. Ajustado apenas o estado pendente; estado confirmado mantém verde. |
+| O1 — Avisos × Atividade, semântica | PASS-CÓDIGO + contrato | Ver seção de determinação acima |
+| V01–V07 | NÃO CLASSIFICADO | Especificação sem tela completa; exige captura de cada superfície. Não declarado PASS. |
+| V08 — identidade e acabamento | NÃO CLASSIFICADO | Mesmo motivo; o acabamento global depende de auditoria de superfícies. |
+| V09 — mensagens reais | DEPENDÊNCIA EXTERNA | Ver EN06/BM09/V09 |
+| V10 — alteração de pagamento | VERIFICADO EM RODADA ANTERIOR | Ver seção V10 existente |
+
+### Rodada de captura real (V01–V08, EN12/EN13, O1) — HEAD desta rodada
+
+Capturas autônomas em Chromium 390px com dados representativos do emulador (não produção):
+
+| Item | Referência (pacote E01-GOLD-R2) | Tela real | Situação |
+|---|---|---|---|
+| EN12/EN13 — card Pix aguardando conferência | fontes `Screenshot_20261219_102838` (dourado `#BE9C52`, CTA "Conferir pagamento") | `v_pix_real2.png`: card dourado, valor, CTA "Conferir pagamento" e link "Histórico de mensagens" | CONFORME após este ajuste; mockup mostra valor em destaque e subtítulo "Pagamento antecipado", que não foram replicados porque o subtítulo depende de dado de origem não confirmado |
+| EN11 — central de mensageria integrada ao card | mesma referência (linha "Histórico de mensagens") | link adicionado no card Pix abrindo a aba Mensagens | CORRIGIDO |
+| O1 — Avisos × Atividade | especificação de 19/12 | `o1_avisos_default.png`: aba Avisos abre por padrão com a ação "produtos abaixo do mínimo"; `o1_atividade.png`: histórico com "Acontecimentos" | CONFORME (semântica e rótulos) |
+| V01–V07, V08 | especificações em texto e tabelas com referência de vídeo; sem tela de referência completa | não capturadas nesta rodada | NÃO CLASSIFICADO. Exige captura por superfície, ainda pendente. Não declarado PASS. |
+| V09, EN06, BM09 | dependência externa | — | DEPENDÊNCIA EXTERNA ONE DFL, sem PASS |
+| V10 | verificado em rodada anterior | — | ver seção própria |
+
+Ferramentas: o pacote tem 20 imagens em `fontes/`, todas inventariadas. Não há referência visual para V01–V07 além de texto; a comparação completa dessas superfícies continua pendente de captura.
+
+### Rodada V01–V08 — Opção A (dependência arquitetural registrada)
+
+Determinação: manter a opção A temporariamente, sem renunciar à implementação integral da opção B. Nenhum contador artificial, fonte paralela ou ampliação de permissão de diagnóstico foi criado.
+
+| Item | Situação | Evidência / motivo |
+|---|---|---|
+| V01 Histórico de comunicação | PARCIAL por dependência arquitetural | Aba Mensagens do pedido mostra consentimento, destinatário e acesso ao histórico (`components/messaging/OrderCommunicationPanel.tsx`). Contadores (Entregues, Enviada, Aguardando) e lista de estados exigem dado de estado por mensagem, hoje disponível só via diagnóstico restrito a superadmin (`readOwnerDiagnostic`, `/mais/comunicacao/pedido`). Guardian é a autoridade dos estados. |
+| V02 Formulário longo | CONFORME AO CADERNO (p.24) após ajuste | "Entrega Urgente?" em "Opções adicionais" recolhível, aberto quando urgente. Commit `4d23eeca`, lab verde. CTA e ordem de blocos mantidos pelo padrão do app. |
+| V03 Busca e destino temporário | NÃO VERIFICADO NESTA RODADA | Busca de clientes e locais (p.8, p.9) existe; captura do painel de destino temporário com cliente selecionado pendente. |
+| V04 Rotas e conferência | PARCIAL | Resumo de saída agora tem Entregas, Total e Paradas (dados reais). Divergências restantes: Percurso (sem dado de distância confiável no fluxo de saída, não inventado), "Dinheiro disponível" (saldo transportado; o fluxo mostra "Dinheiro e troco") e Bebidas como item próprio da conferência (é condicional e agregado em Pedidos; separar exige mudança do contrato de prontidão, não visual). |
+| V05 Visão operacional | PARCIAL | Relatórios mantém gráficos e filtros funcionais. Divergências de métrica (Distância, Taxas de entrega, Distribuição por origem) dependem de definição de relatório, não de ajuste visual; não alterado. |
+| V06 Relacionamento e navegação | NÃO VERIFICADO NESTA RODADA | Abas Cliente/Endereço/Pedido (p.19–22) existem no detalhe; captura comparativa pendente. |
+| V07 Criação de rota | SEM REFERÊNCIA NO CADERNO; padrão aplicado | Tela `rotas/nova` já segue a numeração 01–03, Lucide e destaque de seleção. Nenhuma tela de referência para comparar. |
+| V08 Identidade e acabamento | TRANSVERSAL | Critério aplicado às telas acima; não é tela própria. |
+
+#### Contrato de dados necessário para a integração definitiva de V01 (para a engenharia central)
+
+Para cada mensagem de um pedido, o Entregas precisa receber, do Guardian e em leitura somente, os campos:
+- `order_id` (ID real do pedido);
+- `message_kind` (confirmação inicial, acompanhamento, em preparação, pronto, saiu para entrega, Pix, próxima parada, conclusão);
+- `state` restrito ao vocabulário do Guardian: `aguardando`, `enviada`, `entregue`, `lida`, `superada`, `falha_recuperavel`, `falha_definitiva`, `incerta`;
+- `updated_at` e, quando houver, `superseded_by`;
+- agregados prontos por pedido: contagem por estado e flag `intervencao_necessaria`.
+
+Regras: sem PII além do mascarado já exibido; leitura por pedido, sem consulta global; sem permissão nova de diagnóstico; estados vêm somente do Guardian. Com esse contrato, a aba Mensagens integra contadores e lista no próprio pedido, e V01 passa a CONFORME.
+
+Correção desta rodada: as linhas anteriores que afirmam que V01–V07 não têm tela de referência estão superadas. O PDF `FREEZE DESIGN E01` (28 estados, p.3–30) contém referências para V01, V02, V03 (parcial), V04, V05, V06. Esta seção substitui a classificação anterior.
+
+### P0 — recuperação operacional do cadastro (incidente 20/12/2026, 21:10)
+
+Causa raiz comprovada no código:
+- Uma tentativa é gravada no aparelho antes de `addDeliveries`. Quando o store recusa por número comercial já existente, a tentativa ficava gravada e nunca era liberada.
+- `assertAvailable()` e `reserveDeliveryAttempt()` bloqueavam qualquer novo cadastro enquanto existisse qualquer tentativa local (bloqueio global).
+- A tela de cadastro, com tentativa local, retornava só o cartão de recuperação e não renderizava o formulário; por isso não era possível corrigir o número.
+- Os estados `conflict` e `uncertain` não tinham saída operacional.
+
+Correção aplicada:
+- Bloqueio global removido. Tentativas são independentes; só a mesma identidade (revisão do primeiro pedido) continua única. A unicidade do documento permanece no store (`addDeliveries` recusa duplicidade antes de gravar).
+- Recusa comprovada antes da gravação (duplicidade ou lote inválido) dispara `release`, que refaz a leitura no servidor e libera somente se nenhum recibo desta tentativa existir (`deliveryAttemptNotWritten`). O original é arquivado em chave separada (`dfl:delivery-creation-released:v1:`), sem perda.
+- Cartão de recuperação mostra o botão "Liberar tentativa: nenhum pedido foi gravado por ela" quando a prova existe. `conflict` e `uncertain` com gravação possível continuam preservados e não liberam.
+- Formulário volta a aparecer junto com o cartão. Os campos preenchidos são mantidos após a recusa, permitindo corrigir somente o número.
+- Teste legado de bloqueio global atualizado para o novo contrato (`scripts/test-delivery-creation-recovery.cjs`), com casos novos de prova de não gravação e liberação.
+
+Validação local: `test-delivery-creation-recovery` PASS; `tsc --noEmit` OK; pre-apk 391 suítes EXIT=0.
+
+Não validado ainda (depende de lab e de homologação física):
+- Reprodução ponta a ponta do incidente real com 99Food e número duplicado.
+- Reinício do aplicativo e confirmação de novos cadastros independentes.
+- Liberação de uma tentativa histórica real no aparelho do proprietário.
+- Unicidade entre dispositivos: a garantia depende de `assertFreshRemoteImportIds` e da leitura remota antes da gravação; a transação de escrita precisa ser confirmada no store.
+- APK assinado para homologação: aguarda lab verde deste HEAD e determinação de assinatura.
+
+Evidência do lab do HEAD `c18ee580` (P0): `chromium` success, `search-and-regression` success, `firestore-emulator` success, `Build estático isolado` success, `Vercel Preview Comments` success. A validação ponta a ponta com 99Food e número duplicado, o reinício do aplicativo e a liberação de tentativa histórica real ainda dependem de homologação física no aparelho do proprietário.

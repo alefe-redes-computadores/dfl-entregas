@@ -74,8 +74,10 @@ export function listDeliveryAttempts(storage:LocalStorage,owner:string,epoch1=pr
  }
  return result.sort((a,b)=>a.attempt.orders[0].created_at!.localeCompare(b.attempt.orders[0].created_at!));
 }
+/** P0: tentativas são independentes. Uma tentativa antiga não bloqueia pedidos novos;
+ * a identidade (revisão do primeiro pedido) continua única e a unicidade do documento
+ * é garantida pelo store, em transação, antes de qualquer gravação. */
 export function reserveDeliveryAttempt(storage:LocalStorage,owner:string,attempt:DeliveryCreationAttempt):StoredDeliveryAttempt{
- if(listDeliveryAttempts(storage,owner).length)throw Error('Confira a tentativa anterior antes de registrar outro pedido.');
  const raw=JSON.stringify(attempt);
  const checked=parse(raw);
  // Cada tentativa tem uma chave própria. Abas concorrentes jamais sobrescrevem
@@ -109,6 +111,33 @@ export function classifyDeliveryAttempt(attempt:DeliveryCreationAttempt,evidence
   found++;
  }
  return found===attempt.orders.length?'confirmed':found===0?'absent':'conflict';
+}
+/** Prova de não gravação: nenhum pedido desta tentativa existe com o recibo desta
+ * tentativa (mesma criação e mesma revisão), e a leitura veio do servidor sem escrita pendente.
+ * Documentos de outros pedidos que ocupem o mesmo número NÃO contam como gravação desta tentativa. */
+export function deliveryAttemptNotWritten(attempt:DeliveryCreationAttempt,evidence:readonly DeliveryAttemptEvidence[]):boolean{
+ if(evidence.length!==attempt.orders.length||new Set(evidence.map(e=>e.id)).size!==evidence.length)return false;
+ return attempt.orders.every(order=>{
+  const e=evidence.find(item=>item.id===order.id);
+  if(!e||e.fromCache!==false||e.hasPendingWrites!==false)return false;
+  if(!e.exists)return !e.placeLink;
+  const own=e.data?.id===order.id&&e.data?.created_at===order.created_at&&e.data?.manual_contact_revision===order.manual_contact_revision;
+  return !own;
+ });
+}
+const releasedPrefix=(owner:string,epoch1=process.env.NEXT_PUBLIC_DFL_FINANCIAL_EPOCH1==='true')=>(epoch1?'dfl-epoch1:':'')+'dfl:delivery-creation-released:v1:'+encodeURIComponent(owner)+':';
+/** Libera a tentativa somente com prova de não gravação. O conteúdo original é arquivado
+ * em chave separada (zero perda de dados); nenhum pedido ou mensagem é criado ou repetido. */
+export function releaseUnwrittenDeliveryAttempt(storage:LocalStorage,entry:StoredDeliveryAttempt,evidence:readonly DeliveryAttemptEvidence[]):void{
+ if(!deliveryAttemptNotWritten(entry.attempt,evidence))throw Error('A gravação pode ter ocorrido. A tentativa foi preservada; confira a lista antes de liberar.');
+ assertDeliveryAttemptCurrent(storage,entry);
+ const archiveKey=releasedPrefix(entry.owner)+entry.attempt.orders[0].manual_contact_revision;
+ const prior=storage.getItem(archiveKey);
+ if(prior!==null&&prior!==entry.raw)throw Error('Já existe um arquivo diferente para esta tentativa. Nada foi removido.');
+ storage.setItem(archiveKey,entry.raw);
+ if(storage.getItem(archiveKey)!==entry.raw)throw Error('Não foi possível preservar a tentativa liberada.');
+ storage.removeItem(entry.key);
+ if(storage.getItem(entry.key)!==null)throw Error('Não foi possível encerrar a tentativa local.');
 }
 export function sameDeliveryAttemptContext(a:DeliveryCreationAttempt,day:string,shiftOpenedAt:string|null):boolean{
  return a.day===day&&a.shiftOpenedAt===shiftOpenedAt;

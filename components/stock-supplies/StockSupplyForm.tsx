@@ -1,6 +1,7 @@
 // components/stock-supplies/StockSupplyForm.tsx
 'use client';
 
+import { compareToReference } from '@/lib/stock-effective-cost';
 import { physicalPurchaseContent } from '@/lib/stock-presentation-content';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -41,7 +42,7 @@ import { receiptUnitFactor,receiptCatalogSuggestion,distinctReceiptLines,receipt
 import { useAppStore } from '@/store/useAppStore';
 import { purchaseDraftAccountKey,purchaseRevisionMatches } from '@/lib/operation/purchase-draft-authority';
 import { buildStockRecommendations, buildStockRecommendation } from '@/lib/stock-intelligence';
-import { supplierPriceKey, supplierPurchaseInsights } from '@/lib/stock-supplier-insights';
+import { productPurchaseComparison, supplierPriceKey, supplierPurchaseInsights } from '@/lib/stock-supplier-insights';
 import { stockProductValue } from '@/lib/stock';
 import { formatStockQuantity, parseStockQuantityInput } from '@/lib/stock-quantity';
 import { formatCommercialPlan, isDiscretePurchaseUnit, normalizeTypedPurchaseQuantity } from '@/lib/stock-commercial';
@@ -1321,7 +1322,38 @@ function AccountStockSupplyForm({
                 const samePrice = delta !== null && Math.abs(delta) < 0.1;
                 return <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-emerald-500/15 bg-emerald-500/[.035] px-3 py-2.5">
                   <div className="min-w-0 flex-1"><p className="text-[10px] text-zinc-400">Último preço neste fornecedor <b className="text-emerald-300">{brl(suggestion.price)}</b></p><p className="mt-0.5 text-[11px] text-zinc-500">{new Date(suggestion.date).toLocaleDateString('pt-BR')} · mesma embalagem e conversão</p>{delta !== null && !samePrice && <p className={`mt-1 text-[10px] font-semibold ${delta >= 8 ? 'text-red-300' : delta <= -5 ? 'text-emerald-300' : 'text-zinc-400'}`}>{delta > 0 ? '+' : ''}{delta.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% em relação à última compra</p>}</div>
+                  {delta!==null && delta>0.1 && (() => {
+                    const qty=number(item.purchaseQty)||1;
+                    const impact=compareToReference(currentPrice,suggestion.price,qty);
+                    return impact ? <p role="status" className="w-full text-[11px] font-bold text-amber-300">Acima do último preço: +{brl(currentPrice-suggestion.price)}/un · {brl(impact.absolute)} nesta compra ({qty}). Referência histórica, não cotação garantida. Disponibilidade e frete precisam ser considerados.</p> : null;
+                  })()}
                   {!samePrice && <button type="button" aria-label={`Usar último preço de ${item.name}`} onClick={() => update(item.id, { purchasePrice: numberToBRLInput(suggestion.price) })} className="min-h-10 shrink-0 rounded-lg border border-emerald-500/30 px-3 py-2 text-[10px] font-black text-emerald-300">Usar preço</button>}
+                  {(() => {
+                    // DS05: comparação por fornecedor para o mesmo produto e apresentação. Economia é potencial.
+                    const cmp = currentPrice > 0 ? productPurchaseComparison({
+                      supplies: historicalSupplies,
+                      key: supplierPriceKey({ ...item, conversion_quantity: number(item.conversion) }),
+                      excludeSupplyId: initial?.id,
+                      currentUnit: currentPrice,
+                      quantity: number(item.purchaseQty) || 1,
+                      currentSupplierName: supplierText.trim() || 'Compra atual',
+                    }) : null;
+                    if (!cmp || cmp.rows.length < 2) return null;
+                    const top = Math.max(...cmp.rows.map((row) => row.unit));
+                    return <div className="w-full rounded-xl border border-emerald-500/20 bg-zinc-950/60 p-3">
+                      <p className="text-[10px] font-black uppercase tracking-[0.14em] text-zinc-500">Economia potencial nesta compra</p>
+                      <p className="font-heading text-xl font-black tabular-nums text-emerald-300">{cmp.potential > 0 ? brl(cmp.potential) : 'Sem economia pelo histórico'}</p>
+                      <p className="mt-0.5 text-[11px] text-zinc-500">Baseado no último preço recebido de cada fornecedor.</p>
+                      <p className="mt-2 text-[10px] font-black uppercase tracking-[0.14em] text-zinc-500">Comparação por fornecedor</p>
+                      <ul className="mt-1 space-y-1.5">
+                        {cmp.rows.map((row, index) => <li key={`${row.name}-${index}`} className="text-[11px]">
+                          <div className="flex items-center justify-between gap-2"><span className={`min-w-0 truncate ${row.current ? 'font-black text-zinc-100' : 'text-zinc-300'}`}>{row.current ? 'Compra atual' : row.name}{index === 0 && !row.current ? ' · menor' : ''}</span><span className="shrink-0 tabular-nums text-zinc-300">{brl(row.unit)}/un · {brl(row.total)}</span></div>
+                          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-zinc-800"><div className={`h-full rounded-full ${row.current ? 'bg-amber-400' : 'bg-emerald-500'}`} style={{ width: `${top > 0 ? Math.round((row.unit / top) * 100) : 0}%` }} /></div>
+                        </li>)}
+                      </ul>
+                      <p className="mt-2 text-[10px] text-zinc-500">Preços históricos. Disponibilidade e frete precisam ser considerados.</p>
+                    </div>;
+                  })()}
                 </div>;
               })()}
 
@@ -1433,9 +1465,11 @@ function AccountStockSupplyForm({
         </div>
       </div>
 
+      <p className="-mb-1 text-[10px] font-black uppercase tracking-[0.14em] text-zinc-500">Resumo da compra</p>
       <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[.05] p-4">
         <div className="flex items-center justify-between gap-3"><span className="text-xs font-bold text-zinc-300">Total da compra</span><span className="font-heading text-2xl font-black tabular-nums text-emerald-300">{brl(total)}</span></div>
         <div className="mt-3 space-y-1.5 border-t border-emerald-500/15 pt-3 text-xs text-zinc-400"><div className="flex justify-between gap-2"><span>Produtos</span><span className="tabular-nums text-zinc-200">{brl(productsAmount)}</span></div>{freight!==0&&<div className="flex justify-between gap-2"><span>Frete / coleta</span><span className="tabular-nums text-zinc-200">{brl(freight)}</span></div>}{extras!==0&&<div className="flex justify-between gap-2"><span>Outros custos</span><span className="tabular-nums text-zinc-200">{brl(extras)}</span></div>}</div>
+        {(() => { const only = items.length === 1 ? items[0] : null; const qty = only ? number(only.purchaseQty) || 0 : 0; return only && qty > 0 && total > 0 ? <p className="mt-3 border-t border-emerald-500/15 pt-3 text-xs text-zinc-300">Custo efetivo: <b className="tabular-nums text-emerald-200">{brl(total / qty)}</b> por {only.purchase_unit || only.unit}</p> : null; })()}
       </div>
 
 

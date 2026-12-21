@@ -7,7 +7,7 @@ import {useAppStore} from '@/store/useAppStore';
 import {dateKey} from '@/lib/operational-time';
 import {currentOpenShift} from '@/lib/operation/shift-context';
 import {toast} from '@/lib/operational-toast';
-import {assertDeliveryAttemptCurrent,classifyDeliveryAttempt,deliveryAttemptWriter,finishDeliveryAttempt,listDeliveryAttempts,reserveDeliveryAttempt,sameDeliveryAttemptContext,type StoredDeliveryAttempt,type DeliveryInboxLink} from '@/lib/operation/delivery-creation-recovery';
+import {assertDeliveryAttemptCurrent,classifyDeliveryAttempt,deliveryAttemptNotWritten,deliveryAttemptWriter,finishDeliveryAttempt,listDeliveryAttempts,releaseUnwrittenDeliveryAttempt,reserveDeliveryAttempt,sameDeliveryAttemptContext,type StoredDeliveryAttempt,type DeliveryInboxLink} from '@/lib/operation/delivery-creation-recovery';
 import {finishLinkedInboxDraft} from '@/lib/delivery-inbox';
 import {hasArchivedCutoverAttempt,discardArchivedCutoverAttempt} from '@/lib/operation/financial-cutover-recovery';
 import type {Delivery} from '@/types';
@@ -19,21 +19,28 @@ function context(){
  return {day:shift?.date||dateKey(now),shiftOpenedAt:shift?.openedAt??null};
 }
 export function useDeliveryCreationRecovery(owner:string|undefined,onRecovered:()=>void){
- const completedRef=useRef(false);
- const [completed,setCompleted]=useState(false);
+ // Bloqueio por tentativa, nunca global: só a tentativa recuperada nesta tela
+ // impede nova gravação enquanto ela ainda existir no armazenamento local.
+ const completedRawRef=useRef<string|null>(null);
+ const [completedRaw,setCompletedRaw]=useState<string|null>(null);
+ const markCompleted=(entry:StoredDeliveryAttempt)=>{completedRawRef.current=entry.raw;setCompletedRaw(entry.raw);};
  const [discarded,setDiscarded]=useState(false);
  const [entries,setEntries]=useState<StoredDeliveryAttempt[]>([]);
  const [issue,setIssue]=useState('');
  const [ready,setReady]=useState(false);
  const [checking,setChecking]=useState(false);
- const [proof,setProof]=useState<{raw:string;state:'confirmed'|'absent'|'uncertain'|'conflict'}|null>(null);
+ const [proof,setProof]=useState<{raw:string;state:'confirmed'|'absent'|'uncertain'|'conflict';notWritten:boolean}|null>(null);
  const lock=useRef(false);
  const mounted=useRef(false);
  const sameAccount=()=>Boolean(owner&&firebaseAuthenticatedUid()===owner&&useAppStore.getState().user?.uid===owner);
  const refresh=useCallback(()=>{
   setProof(null);
   if(!owner){setEntries([]);setReady(false);return;}
-  try{setEntries(listDeliveryAttempts(localStorage,owner));setIssue('');setReady(true);}
+  try{
+   const list=listDeliveryAttempts(localStorage,owner);
+   if(completedRawRef.current!==null&&!list.some(item=>item.raw===completedRawRef.current)){completedRawRef.current=null;setCompletedRaw(null);}
+   setEntries(list);setIssue('');setReady(true);
+  }
   catch{setIssue('Não foi possível ler as tentativas locais. Preserve os dados do aparelho antes de continuar.');setReady(false);}
  },[owner]);
  useEffect(()=>{
@@ -44,7 +51,8 @@ export function useDeliveryCreationRecovery(owner:string|undefined,onRecovered:(
  },[refresh]);
  function assertAvailable(){
   if(!owner||!sameAccount())throw Error('A conta mudou. Reabra o cadastro.');
-  if(completedRef.current||lock.current||listDeliveryAttempts(localStorage,owner).length)throw Error('Confira a tentativa anterior antes de salvar outro pedido.');
+  // P0: sem bloqueio global. Só a mesma tentativa em andamento impede nova gravação.
+  if(completedRawRef.current!==null||lock.current)throw Error('Aguarde a conferência em andamento antes de salvar.');
  }
  function reserve(orders:Delivery[],formDraft:DeliveryFormDraftLink|null,inbox:DeliveryInboxLink|null):StoredDeliveryAttempt{
   assertAvailable();
@@ -73,29 +81,36 @@ export function useDeliveryCreationRecovery(owner:string|undefined,onRecovered:(
   }));
   if(!sameAccount()||!mounted.current)throw Error('A conta ou a tela mudou.');
   assertDeliveryAttemptCurrent(localStorage,entry);
-  return classifyDeliveryAttempt(entry.attempt,evidence);
+  return {state:classifyDeliveryAttempt(entry.attempt,evidence),notWritten:deliveryAttemptNotWritten(entry.attempt,evidence),evidence};
  }
  function canDiscard(entry:StoredDeliveryAttempt){
   try{return sameAccount()&&proof?.raw===entry.raw&&proof.state==='absent'&&hasArchivedCutoverAttempt(localStorage,entry);}catch{return false;}
  }
- async function run(entry:StoredDeliveryAttempt,action:'inspect'|'acknowledge'|'retry'|'discard'){
+ async function run(entry:StoredDeliveryAttempt,action:'inspect'|'acknowledge'|'retry'|'discard'|'release'){
   if(lock.current||!sameAccount())return;
-  if(action!=='inspect'&&proof?.raw!==entry.raw)return;
+  // 'release' sempre refaz a leitura do servidor; não depende de prova anterior na tela.
+  if(action!=='inspect'&&action!=='release'&&proof?.raw!==entry.raw)return;
   if(action==='discard'&&!canDiscard(entry))return;
   lock.current=true;setChecking(true);setIssue('');
   try{
-   const state=await inspect(entry);
-   setProof({raw:entry.raw,state});
+   const {state,notWritten,evidence}=await inspect(entry);
+   setProof({raw:entry.raw,state,notWritten});
+   if(action==='release'){
+    releaseUnwrittenDeliveryAttempt(localStorage,entry,evidence);
+    if(mounted.current&&sameAccount())refresh();
+    toast.success('Tentativa liberada: nenhum pedido foi gravado por ela. Os dados foram preservados e o cadastro segue disponível.');
+    return;
+   }
    if(action==='acknowledge'){
     if(state!=='confirmed')throw Error('A confirmação anterior mudou. Confira o estado atual.');
-    onRecovered();completedRef.current=true;setCompleted(true);
+    onRecovered();markCompleted(entry);
     confirm(entry);
     toast.success('Pedido anterior localizado. Nenhuma nova gravação ou mensagem foi solicitada.');
    }else if(action==='discard'){
     if(state!=='absent'||!sameAccount()||!mounted.current)throw Error('A ausência do pedido não foi confirmada. Confira novamente.');
     onRecovered();
     discardArchivedCutoverAttempt(localStorage,entry,state);
-    completedRef.current=true;setDiscarded(true);setCompleted(true);refresh();
+    markCompleted(entry);setDiscarded(true);refresh();
     toast.success('Tentativa descartada. O arquivo original foi preservado; nenhum pedido ou aviso foi criado.');
    }else if(action==='retry'){
     if(state!=='absent')throw Error('A tentativa não está integralmente ausente do servidor. Confira novamente.');
@@ -109,7 +124,7 @@ export function useDeliveryCreationRecovery(owner:string|undefined,onRecovered:(
     if(deliveryAttemptWriter(entry.attempt)==='single')await store.addDelivery(orders[0]);
     else await store.addDeliveries(orders);
     if(!mounted.current||!sameAccount())return;
-    onRecovered();completedRef.current=true;setCompleted(true);
+    onRecovered();markCompleted(entry);
     confirm(entry);
     if(mounted.current&&sameAccount())toast.success('Tentativa original confirmada. Confira a Caixa de Entrada e os avisos na ficha do pedido.');
    }
@@ -117,5 +132,5 @@ export function useDeliveryCreationRecovery(owner:string|undefined,onRecovered:(
    if(mounted.current&&sameAccount()){setIssue(error instanceof Error?error.message:'Não foi possível confirmar a tentativa.');}
   }finally{lock.current=false;if(mounted.current&&sameAccount())setChecking(false);}
  }
- return {entries,issue,ready,checking,completed,discarded,proof,canDiscard,assertAvailable,reserve,confirm,run,accountCurrent:sameAccount};
+ return {entries,issue,ready,checking,completed:completedRaw!==null,discarded,proof,canDiscard,assertAvailable,reserve,confirm,run,accountCurrent:sameAccount};
 }
