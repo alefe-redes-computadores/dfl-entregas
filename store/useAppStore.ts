@@ -4685,7 +4685,7 @@ export const useAppStore = create<AppState>()(
         try {
           await queueEntityWrite('deliveries', deliveryId, () => {
             const ref=doc(db,'deliveries',deliveryId);
-            const fields={preparation_checklist:checked?arrayUnion(key):arrayRemove(key),updated_at:now};
+            const fields={preparation_checklist: checked ? arrayUnion(key) : arrayRemove(key),updated_at:now};
             return previous.source_system==='dfl_site'?runTransaction(db,async tx=>{
               const current=await tx.get(ref);
               if(!current.exists()||current.data().site_commercial_revision_fence||hasPendingPreparationReview({...current.data(),id:deliveryId} as Delivery))throw Error('Confira a revisão comercial antes de continuar.');

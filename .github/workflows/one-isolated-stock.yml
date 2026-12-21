@@ -96,7 +96,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: alefe-redes-computadores/da-familia-lanches-v2
-          ref: 58596ceb4654b31f024f37dca98d9ff7f94a6933
+          ref: 04256a60a13ead20f33beaa25bf18f7926e95e38
           path: site-under-test
           persist-credentials: false
       - uses: actions/checkout@v4

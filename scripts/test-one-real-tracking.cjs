@@ -18,7 +18,7 @@ function loader(root,alias,db){
   '@/lib/integration/server/admin':{adminDb:db,adminApp:db===aDb?aApp:bApp},
   '@/lib/integration/server/adminAuth':{adminAuth:{verifyIdToken:async token=>{if(token!=='synthetic-admin')throw Error('unauthorized');return {uid:'synthetic-uid',email:'admin@example.invalid'}}}},
   '@/lib/adminAuthorization':{isAdminEmail:email=>email==='admin@example.invalid'},
-  'next/server':{NextResponse:{json:(data,init)=>Response.json(data,init)},after:()=>{}},
+  'next/cache':{revalidateTag:()=>{}},'next/server':{NextResponse:{json:(data,init)=>Response.json(data,init)},after:()=>{}},
   '@/lib/analytics/server/projector':{projectOrderById:async()=>{},projectOrderEvent:async()=>{},projectEntregasNativeDeliveryEvent:async()=>{throw Error('unexpected analytics')}},
   '@/lib/customerPush/server':{notifyCustomerPickupReady:async()=>{}},
   '@/lib/server/observability':{errorCode:()=> 'local-lab',finishRouteTrace:()=>{},startRouteTrace:()=>({id:'local-lab'})},
@@ -166,11 +166,20 @@ let servers=[];
  // V18: authoritative new catalog product with server-only quote, conflict and replay.
  const extraId='synthetic-extra-product';
  await aDb.collection('CatalogoProdutos').doc(extraId).set({name:'Extra sintético',category:'tradicionais',price:5,disponivel:true});
+ const catalogSnapshot=site('src/lib/integration/server/publicCatalogSnapshot.ts');
+ const authority=site('src/lib/catalog.ts');
+ const adminCatalog=site('src/app/api/admin/catalog/route.ts');
+ const catalogMutation=(price)=>adminCatalog.POST(new Request('http://127.0.0.1/api/admin/catalog',{method:'POST',headers:{authorization:'Bearer synthetic-admin','content-type':'application/json'},body:JSON.stringify({action:'saveProduct',id:extraId,data:{name:'Extra sintético',description:'Composição atual',image:'/img/uai.webp',category:'tradicionais',price,disponivel:true,addonIds:[],detailsItems:['Queijo']}})}));
+ const publicPrice=async()=>authority.publishedProducts((await catalogSnapshot.getPublicCatalogSnapshot()).products).find(p=>p.id===extraId)?.price;
+ assert.equal(await publicPrice(),5,'old materialization exists prior to mutation');
+
  const extraBody={orderId:editId,base:revisionPolicy.revisionFingerprint((await editRef.get()).data()),attempt:'synthetic-revision-003',lines:[{quantity:3,observation:'Sem cebola'}],additions:[{id:extraId,quantity:1,observation:'',addonIds:[]}]};
  const quoteResponse=await request({...extraBody,preview:true});assert.equal(quoteResponse.status,200,await quoteResponse.clone().text());
  const quote=await quoteResponse.json();assert.equal(quote.total,35);assert.equal((await editRef.get()).data().total,30,'preview is read-only');
  assert.equal((await request(extraBody)).status,409,'server quote mandatory');
- await aDb.collection('CatalogoProdutos').doc(extraId).update({price:7});
+ const updatedCatalog=await catalogMutation(7);assert.equal(updatedCatalog.status,200,await updatedCatalog.clone().text());
+ assert.equal((await aDb.collection('public_materialized').doc('catalog_v1').get()).exists,false,'mutation invalidates projection atomically');
+ assert.equal(await publicPrice(),7,'the first post-mutation projection has current price');
  assert.equal((await request({...extraBody,quote:quote.quote})).status,409,'stale catalog quote rejected');
  const latest=await (await request({...extraBody,preview:true})).json();assert.equal(latest.total,37);
  const extraResponse=await request({...extraBody,quote:latest.quote});assert.equal(extraResponse.status,200,await extraResponse.clone().text());
@@ -181,6 +190,7 @@ let servers=[];
  const addedDelivery=(await editDelivery.get()).data();
  assert(addedDelivery.site_order_commercial.items.some(i=>i.id===extraId&&i.quantity===1&&i.unit_price===7));
  assert.equal(addedDelivery.preparation_review.event_id,added.eventId);
+ console.log('V20-R1 catalog real: atomic invalidation, first price correct, stale quote refused PASS');
  console.log('V18: new authoritative catalog item, read-only quote, stale price rejected, idempotent receipt, real signed delivery review PASS');
  // V19/V20: exact commercial review ACK, written with the local review and
  // relayed through the existing signed transport. No status/tracking mutation.
