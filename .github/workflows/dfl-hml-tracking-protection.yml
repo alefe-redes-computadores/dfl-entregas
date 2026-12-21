@@ -19,6 +19,14 @@ jobs:
         run: |
           node scripts/test-hml-tracking-gate.cjs
           node scripts/test-hml-muse-client.cjs
+          node scripts/test-hml-entregas-rules.cjs
+      - name: Variante Android HML (identidade, gate de ambiente, patches contra projeto Capacitor gerado)
+        run: |
+          FX="$RUNNER_TEMP/capfx"
+          mkdir -p "$FX/out" && cp capacitor.config.json package.json "$FX/" && ln -s "$PWD/node_modules" "$FX/node_modules"
+          echo '<html></html>' > "$FX/out/index.html"
+          (cd "$FX" && npx cap add android)
+          DFL_ANDROID_FIXTURE="$FX/android" node scripts/test-app-variant-hml.cjs
       - name: Regressao do nucleo de acompanhamento
         run: |
           node scripts/test-r249-gate1-tracking.cjs

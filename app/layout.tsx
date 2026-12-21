@@ -3,6 +3,7 @@ import { Toaster } from 'sonner';
 import { AlertTriangle, CheckCircle2, Info, LoaderCircle, XCircle } from 'lucide-react';
 import { Header } from '@/components/layout/Header';
 import { BottomNav } from '@/components/layout/BottomNav';
+import { HmlVariantBadge } from '@/components/layout/HmlVariantBadge';
 import { AuthGuard } from '@/components/auth/AuthGuard';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import ClientInit from '@/components/ClientInit';
@@ -70,6 +71,7 @@ export default function RootLayout({
   return (
     <html lang="pt-BR" className="dark" suppressHydrationWarning>
       <body>
+        <HmlVariantBadge />
         <ErrorBoundary>
           <ClientInit />
           <NativeRuntime />

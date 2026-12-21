@@ -12,6 +12,7 @@ import { getAuth, GoogleAuthProvider, connectAuthEmulator } from 'firebase/auth'
 import { connectFirestoreEmulator } from 'firebase/firestore';
 import { isIsolatedStaffOrigin } from '@/lib/access/staffOrigin';
 import {financialEpochBuild,FINANCIAL_APP_NAME} from '@/lib/operation/financial-epoch';
+import {APP_VARIANT,firebaseProjectAllowed} from '@/lib/app-variant';
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -22,6 +23,8 @@ const firebaseConfig = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
 
+// Variante HML: só o Firebase de homologação (fail-closed; nunca cai em produção).
+if(!firebaseProjectAllowed(APP_VARIANT,firebaseConfig.projectId))throw new Error('Variante de homologação exige o Firebase de homologação.');
 const appName=financialEpochBuild?FINANCIAL_APP_NAME:'[DEFAULT]';
 const app=getApps().some(candidate=>candidate.name===appName)?getApp(appName):initializeApp(firebaseConfig,appName);
 

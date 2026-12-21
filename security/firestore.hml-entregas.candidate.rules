@@ -1,0 +1,22 @@
+// DFL ENTREGAS HML - REGRA CANDIDATA, NAO PUBLICAR SEM AUTORIZACAO DO DONO.
+// Projeto Firebase: dfl-finance (homologacao). Regras sao UNICAS por projeto: este texto precisa ser MESCLADO
+// com firestore.hml.rules do Site (baseline DENY ALL), nunca publicado por cima dele. Ver docs/DFL-HML-ANDROID-INFRAESTRUTURA-20261221.md.
+// Principio: deny-by-default; somente UIDs de TESTE listados abaixo leem/escrevem; nada de producao e referenciado.
+// Reversao: republicar o baseline DENY ALL (match /{document=**} { allow read, write: if false; }).
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // UIDs de contas EXCLUSIVAS de teste (operador de teste e Muse). Substituir antes de publicar; nenhum UID de producao.
+    // A conta do Muse so e necessaria se o Muse operar o app Android; sem isso, remover a segunda entrada
+    // (o Muse usa apenas a API do Centro HML por token, que nao passa por estas regras).
+    // Revogar: remover o UID da lista e republicar, desabilitar a conta no Authentication e revogar os tokens de sessao.
+    function hmlTester() {
+      return request.auth != null
+        && request.auth.uid in ['REPLACE_WITH_HML_OWNER_TEST_UID', 'REPLACE_WITH_HML_MUSE_TEST_UID'];
+    }
+    // Tudo que o app Entregas HML grava fica sob o mesmo escopo do app produtivo, mas somente para testers.
+    match /{document=**} {
+      allow read, write: if hmlTester();
+    }
+  }
+}
