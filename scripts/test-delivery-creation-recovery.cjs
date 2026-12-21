@@ -83,7 +83,14 @@ s.setItem(inboxKey,JSON.stringify({...inboxState,drafts:[{...row,source:'loja'}]
 assert.throws(()=>inboxApi.finishLinkedInboxDraft(s,link,[order().id]));assert.equal(JSON.parse(s.getItem(inboxKey)).drafts[0].status,'ready');
 s.setItem(inboxKey,'corrupt');assert.throws(()=>inboxApi.finishLinkedInboxDraft(s,link,[order().id]));assert.equal(s.getItem(inboxKey),'corrupt');
 const inboxAttempt=api.reserveDeliveryAttempt(s,'owner-a',{...attempt(),inbox:link});assert.deepEqual(inboxAttempt.attempt.inbox,link);api.finishDeliveryAttempt(s,inboxAttempt);
-assert(hook.includes('completedRef.current||lock.current')&&hook.includes('onRecovered();completedRef.current=true;setCompleted(true)'));
+// P0 (bloqueio por tentativa): a conclusão fica ligada ao raw da tentativa recuperada,
+// some assim que ela sai do armazenamento local e nunca bloqueia novas tentativas.
+assert(hook.includes('completedRawRef.current!==null||lock.current'));
+assert(hook.includes('markCompleted(entry)')&&hook.includes('completedRawRef.current=null;setCompletedRaw(null)'));
+assert(hook.includes('completed:completedRaw!==null'));
+assert(!/completedRef\.current\s*\|\||setCompleted\(true\)/.test(hook));
+assert(!/entries\.length\s*>\s*0/.test(hook.match(/suspended:[^,]*/)?.[0]||''));
+assert(!/recovery\.entries\.length\s*>\s*0/.test(page));
 assert(api.requiresConfirmedCreation(order()));
 assert(!api.requiresConfirmedCreation({...order(),manual_contact_revision:undefined}));
 assert(!api.requiresConfirmedCreation({...order(),source_system:'dfl_site'}));

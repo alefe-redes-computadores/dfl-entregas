@@ -19,8 +19,11 @@ function context(){
  return {day:shift?.date||dateKey(now),shiftOpenedAt:shift?.openedAt??null};
 }
 export function useDeliveryCreationRecovery(owner:string|undefined,onRecovered:()=>void){
- const completedRef=useRef(false);
- const [completed,setCompleted]=useState(false);
+ // Bloqueio por tentativa, nunca global: só a tentativa recuperada nesta tela
+ // impede nova gravação enquanto ela ainda existir no armazenamento local.
+ const completedRawRef=useRef<string|null>(null);
+ const [completedRaw,setCompletedRaw]=useState<string|null>(null);
+ const markCompleted=(entry:StoredDeliveryAttempt)=>{completedRawRef.current=entry.raw;setCompletedRaw(entry.raw);};
  const [discarded,setDiscarded]=useState(false);
  const [entries,setEntries]=useState<StoredDeliveryAttempt[]>([]);
  const [issue,setIssue]=useState('');
@@ -33,7 +36,11 @@ export function useDeliveryCreationRecovery(owner:string|undefined,onRecovered:(
  const refresh=useCallback(()=>{
   setProof(null);
   if(!owner){setEntries([]);setReady(false);return;}
-  try{setEntries(listDeliveryAttempts(localStorage,owner));setIssue('');setReady(true);}
+  try{
+   const list=listDeliveryAttempts(localStorage,owner);
+   if(completedRawRef.current!==null&&!list.some(item=>item.raw===completedRawRef.current)){completedRawRef.current=null;setCompletedRaw(null);}
+   setEntries(list);setIssue('');setReady(true);
+  }
   catch{setIssue('Não foi possível ler as tentativas locais. Preserve os dados do aparelho antes de continuar.');setReady(false);}
  },[owner]);
  useEffect(()=>{
@@ -45,7 +52,7 @@ export function useDeliveryCreationRecovery(owner:string|undefined,onRecovered:(
  function assertAvailable(){
   if(!owner||!sameAccount())throw Error('A conta mudou. Reabra o cadastro.');
   // P0: sem bloqueio global. Só a mesma tentativa em andamento impede nova gravação.
-  if(completedRef.current||lock.current)throw Error('Aguarde a conferência em andamento antes de salvar.');
+  if(completedRawRef.current!==null||lock.current)throw Error('Aguarde a conferência em andamento antes de salvar.');
  }
  function reserve(orders:Delivery[],formDraft:DeliveryFormDraftLink|null,inbox:DeliveryInboxLink|null):StoredDeliveryAttempt{
   assertAvailable();
@@ -96,14 +103,14 @@ export function useDeliveryCreationRecovery(owner:string|undefined,onRecovered:(
    }
    if(action==='acknowledge'){
     if(state!=='confirmed')throw Error('A confirmação anterior mudou. Confira o estado atual.');
-    onRecovered();completedRef.current=true;setCompleted(true);
+    onRecovered();markCompleted(entry);
     confirm(entry);
     toast.success('Pedido anterior localizado. Nenhuma nova gravação ou mensagem foi solicitada.');
    }else if(action==='discard'){
     if(state!=='absent'||!sameAccount()||!mounted.current)throw Error('A ausência do pedido não foi confirmada. Confira novamente.');
     onRecovered();
     discardArchivedCutoverAttempt(localStorage,entry,state);
-    completedRef.current=true;setDiscarded(true);setCompleted(true);refresh();
+    markCompleted(entry);setDiscarded(true);refresh();
     toast.success('Tentativa descartada. O arquivo original foi preservado; nenhum pedido ou aviso foi criado.');
    }else if(action==='retry'){
     if(state!=='absent')throw Error('A tentativa não está integralmente ausente do servidor. Confira novamente.');
@@ -117,7 +124,7 @@ export function useDeliveryCreationRecovery(owner:string|undefined,onRecovered:(
     if(deliveryAttemptWriter(entry.attempt)==='single')await store.addDelivery(orders[0]);
     else await store.addDeliveries(orders);
     if(!mounted.current||!sameAccount())return;
-    onRecovered();completedRef.current=true;setCompleted(true);
+    onRecovered();markCompleted(entry);
     confirm(entry);
     if(mounted.current&&sameAccount())toast.success('Tentativa original confirmada. Confira a Caixa de Entrada e os avisos na ficha do pedido.');
    }
@@ -125,5 +132,5 @@ export function useDeliveryCreationRecovery(owner:string|undefined,onRecovered:(
    if(mounted.current&&sameAccount()){setIssue(error instanceof Error?error.message:'Não foi possível confirmar a tentativa.');}
   }finally{lock.current=false;if(mounted.current&&sameAccount())setChecking(false);}
  }
- return {entries,issue,ready,checking,completed,discarded,proof,canDiscard,assertAvailable,reserve,confirm,run,accountCurrent:sameAccount};
+ return {entries,issue,ready,checking,completed:completedRaw!==null,discarded,proof,canDiscard,assertAvailable,reserve,confirm,run,accountCurrent:sameAccount};
 }
