@@ -46,7 +46,7 @@ function loader(root,alias,db){
 }
 const site=loader(A,path.join(A,'src'),aDb),entregas=loader(B,B,bDb);
 const siteHandler=site('src/app/api/integration/events/route.ts'),bHandler=entregas('app/api/integration/events/route.ts'),fenceHandler=entregas('app/api/integration/commercial-revision-fence/route.ts');
-let outage=false;const traces=[];
+let outage=false,loseFenceReply=false;const traces=[];
 async function listen(handler,isSite){
  const server=http.createServer(async(req,res)=>{
   try{
@@ -54,6 +54,9 @@ async function listen(handler,isSite){
    const body=Buffer.concat(chunks).toString('utf8');
    if(isSite&&outage){outage=false;res.writeHead(503,{'content-type':'application/json'});res.end('{"ok":false}');return;}
    const response=await (!isSite&&req.url==='/api/integration/commercial-revision-fence'?fenceHandler:handler).POST(new Request('http://127.0.0.1'+req.url,{method:req.method,headers:req.headers,body}));
+   if(!isSite&&loseFenceReply&&req.url==='/api/integration/commercial-revision-fence'&&response.ok&&JSON.parse(body).action==='reserve'){
+    loseFenceReply=false;res.writeHead(503,{'content-type':'application/json'});res.end('{"ok":false}');return;
+   }
    traces.push({side:isSite?'site':'entregas',status:response.status});
    res.writeHead(response.status,Object.fromEntries(response.headers));res.end(await response.text());
   }catch(e){console.error(e);res.writeHead(500);res.end('error');}
@@ -243,8 +246,41 @@ let servers=[];
    await assert.rejects(()=>fenceClient.sendRevisionFence(raceFence,'reserve'));
    await depart();
  }else await assert.rejects(()=>fenceClient.sendRevisionFence(raceFence,'reserve'));
+ // End-to-end rejection at Site after Entregas departure, before reverse
+ // tracking reaches the Site. No commercial write/outbox/receipt is allowed.
+ const blockedLines=revisionPolicy.revisionLines(afterAck).map((row,i)=>i===0?{...row,observation:'Sem cebola, conferir'}:row);
+ const blockedBody={orderId:editId,base:revisionPolicy.revisionFingerprint(afterAck),attempt:'synthetic-revision-route-block',lines:blockedLines};
+ const blocked=await request(blockedBody);assert.equal(blocked.status,409,await blocked.clone().text());assert.equal((await blocked.json()).error,'REVISION_OPERATIONAL_CONFLICT');
+ assert.equal((await editRef.get()).data().total,37);
+ assert.equal((await editRef.get()).data().commercialRevision,2);
+ assert.equal((await editRef.collection('CommercialRevisions').get()).size,2);
+ assert.equal((await editRef.collection('CommercialRevisionState').doc('current').get()).exists,false);
  await editDelivery.update({route_id:'',fulfillment_mode:'pickup'});
  console.log('V20-R1 signed fence vs departure transaction: exactly one winner, replay/release/tombstone PASS');
+ // Paid state at Entregas can be ahead of Site; refuse a monetary change
+ // without inventing a collection/refund rule. Observation-only stays legal.
+ await editDelivery.update({is_paid:true});
+ const paidBody={...blockedBody,attempt:'synthetic-revision-paid-block',lines:blockedLines.map((row,i)=>i===0?{...row,quantity:row.quantity+1}:row)};
+ const paidRevision=await request(paidBody);assert.equal(paidRevision.status,409,await paidRevision.clone().text());assert.equal((await paidRevision.json()).error,'REVISION_PAYMENT_REVIEW');
+ assert.equal((await editDelivery.get()).data().is_paid,true);
+ assert.equal((await editRef.get()).data().total,37);
+ // Lose an ACK after the actual reservation transaction. Same proposal is
+ // resumable and cannot silently release the fence or duplicate a receipt.
+ const lostBody={...blockedBody,attempt:'synthetic-revision-lost-ack'};
+ loseFenceReply=true;
+ const lost=await request(lostBody);assert.equal(lost.status,409,await lost.clone().text());assert.equal((await lost.json()).error,'REVISION_UNAVAILABLE');
+ const pending=await (await request({orderId:editId,pendingStatus:true})).json();assert.equal(pending.attempt,lostBody.attempt);assert.equal(pending.state,'pending');
+ assert.equal((await editRef.get()).data().commercialRevision,2);
+ assert((await editDelivery.get()).data().site_commercial_revision_fence);
+ const retry=await request(lostBody);assert.equal(retry.status,200,await retry.clone().text());const resumed=await retry.json();
+ assert.equal((await request(lostBody)).status,200);
+ assert.equal((await editRef.collection('CommercialRevisions').get()).size,3);
+ assert.equal((await editRef.get()).data().total,37);
+ assert.equal((await fRelay.drainIntegrationOutboxEvent(resumed.eventId)).sent,1);
+ assert.equal((await editDelivery.get()).data().site_commercial_revision_fence,null);
+ assert.equal((await editDelivery.get()).data().is_paid,true);
+ assert.equal((await editRef.collection('CommercialRevisionState').doc('current').get()).exists,false);
+ console.log('V20-R3 actual Site refusal after departure, confirmed payment protection, lost reservation ACK and idempotent resume PASS');
 
 
 
