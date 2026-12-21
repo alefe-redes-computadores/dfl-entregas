@@ -117,3 +117,8 @@ Critério de aceitação: a candidata é comparada visualmente com estas referê
 ## 7. Preservação
 
 Preservar sem regressão: PR #33, correções P0 de cadastro, configuração produtiva (Epoch1, FIN01, origem), assinatura do APK, proteções permanentes, centralidade de notificações, Busca 360, Minha Loja (estrutura), inteligência de clientes e organização do menu Mais.
+
+## Mensagens e imagens compartilhadas (norma ONE, 21/12/2026)
+- São parte da experiência: hierarquia, valor principal destacado, altura dinâmica, sem corte e sem campos zerados inúteis.
+- **Prévia nunca declara quitado.** Saldo zero em prévia é "sem diferença a acertar", não quitação; só o acerto registrado usa "Acerto quitado". Registro do operador não é comprovante bancário. Protegido por `scripts/test-settlement-preview-never-settled.cjs`.
+- Retentativas e automação de motoboys permanecem base futura; nenhum envio real é ativado.

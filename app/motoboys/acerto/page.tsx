@@ -505,7 +505,7 @@ function Content(){
     label(fromKey(date).toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'}),65,283,'600 25px Arial','#94a3b8',860);
     // Resultado primeiro; quitação registrada não é comprovante de transferência.
     round(48,heroTop,984,heroHeight,30,data.settlementDirection==='store_credit'?'#831843':data.settlementDirection==='settled'?'#243641':'#065f46');
-    const direction=data.settlementDirection==='store_credit'?'Você devolve à loja':data.settlementDirection==='settled'?'Acerto quitado':'Valor líquido da diária';
+    const direction=data.settlementDirection==='store_credit'?'Você devolve à loja':data.settlementDirection==='settled'?(existing?'Acerto quitado':'Prévia · sem diferença a acertar'):(existing?'Valor líquido da diária':'Valor líquido previsto');
     label(direction,80,heroTop+52,'800 28px Arial','#d1fae5',910);
     label(`R$ ${money(data.balance)}`,80,heroTop+128,'900 68px Arial','#ffffff',850);
     label(existing?'Quitação registrada':'Prévia · aguardando conferência',80,heroTop+168,'700 23px Arial','#e2e8f0',910);
