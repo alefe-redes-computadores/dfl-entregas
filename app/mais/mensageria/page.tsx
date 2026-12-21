@@ -15,6 +15,7 @@ import type { R75AuditView } from '@/lib/integration/messagingAuditPolicyR75';
 import {orderAuditKind} from '@/lib/operation/message-history';
 import {ownerDiagnosticSession,shareQueueDiagnostic} from '@/lib/operation/client/live-health-client';
 import {HEALTH_TTL_MS,parseQueueObservation} from '@/lib/operation/live-health';
+import { PremiumEmptyState } from '@/components/ui/premium';
 
 type Reason = 'delivery_not_found' | string;
 type Diagnostics = {
@@ -141,7 +142,7 @@ export default function MensageriaDiagnosticPage() {
 
       {data && <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/50 p-4">
         <div className="mb-3 flex items-center justify-between gap-2"><div><h2 className="font-heading text-sm font-black">Últimas falhas da ponte</h2><p className="mt-1 text-[11px] text-zinc-500">Motivo antes de qualquer nova tentativa</p></div><span className="rounded-full bg-zinc-800 px-2 py-1 text-[10px] text-zinc-400">12 eventos máx.</span></div>
-        {highPriority.length===0 ? <div className="rounded-xl border border-dashed border-zinc-700 bg-zinc-950/50 p-4 text-xs text-zinc-400">Sem falhas recentes na amostra. Eventos aceitos na fila não equivalem a mensagens entregues.</div> : <div className="space-y-2">{highPriority.map((issue,index)=><article key={`${issue.eventType}-${index}`} className="rounded-xl border border-rose-400/15 bg-zinc-950/70 p-3">
+        {highPriority.length===0 ? <PremiumEmptyState compact title="Sem falhas recentes na amostra. Eventos aceitos na fila não equivalem a mensagens entregues."/> : <div className="space-y-2">{highPriority.map((issue,index)=><article key={`${issue.eventType}-${index}`} className="rounded-xl border border-rose-400/15 bg-zinc-950/70 p-3">
           <div className="flex items-center justify-between gap-2"><strong className="min-w-0 truncate text-xs text-zinc-100">{issue.eventType.replace(/[_\.]/g,' ')}</strong><span className="shrink-0 rounded-full bg-rose-500/10 px-2 py-1 text-[10px] font-bold text-rose-300">{issue.status==='dead_letter'?'Bloqueada':'Falhou'}</span></div>
           <p className="mt-2 text-[11px] leading-relaxed text-zinc-300">{issue.failure.detail}</p>
           <p className="mt-1 text-[10px] text-zinc-500">{issue.attempts} tentativa(s) automáticas · {issue.failure.retryable?'Possível falha temporária.':'Revisão técnica necessária.'}</p>

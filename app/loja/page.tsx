@@ -37,6 +37,7 @@ import { selectedShiftContext, currentOpenShift } from '@/lib/operation/shift-co
 import { ShiftRosterSheet } from '@/components/store/ShiftRosterSheet';
 import { isSuperadminUid } from '@/lib/access/roles';
 import { confirmOperationalAction } from '@/lib/operation/operational-confirmation';
+import { PremiumEmptyState } from '@/components/ui/premium';
 
 const DAYS_OF_WEEK = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
 
@@ -597,9 +598,7 @@ export default function LojaPage() {
               {activeTab === 'pausas' && (
                 <div className="flex flex-col gap-3">
                   {pauses.length === 0 ? (
-                    <div className="rounded-2xl border border-dashed border-zinc-800 py-8 text-center">
-                      <p className="text-xs font-bold text-zinc-500">Nenhuma pausa programada</p>
-                    </div>
+                    <PremiumEmptyState compact title="Nenhuma pausa programada"/>
                   ) : (
                     pauses.map((pause) => (
                       <div key={pause.id} className="flex items-center justify-between rounded-2xl border border-zinc-800 bg-zinc-950/45 p-4">

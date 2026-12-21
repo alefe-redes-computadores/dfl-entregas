@@ -11,6 +11,7 @@ import { exportStockMarketPdf } from '@/lib/stock-market-pdf';
 import { buildStockPurchaseForecast, stockSupplierPurchaseText, stockVendorSpecificLines } from '@/lib/stock-purchase-forecast';
 import type { StockMarketRow } from '@/lib/stock-market-list';
 import { PremiumChoicePicker } from '@/components/ui/PremiumChoicePicker';
+import { PremiumEmptyState } from '@/components/ui/premium';
 
 type Props = {
   rows: readonly StockMarketRow[];
@@ -178,7 +179,7 @@ export function StockPurchaseIntelligencePanel({ rows, checked, invalid }: Props
             </div>;
           })}
           {selectedLines.length > shown && <button type="button" onClick={() => setShown(value => value + 15)} className="min-h-11 w-full rounded-xl border border-zinc-700 text-[11px] font-bold text-zinc-300">Ver mais {Math.min(15, selectedLines.length - shown)} de {selectedLines.length} itens</button>}
-          {!selectedLines.length && <p className="rounded-xl border border-dashed border-zinc-700 p-4 text-[11px] text-zinc-500">Não há preços registrados para esta loja nos últimos 180 dias.</p>}
+          {!selectedLines.length && <PremiumEmptyState compact title="Não há preços registrados para esta loja nos últimos 180 dias."/>}
         </div>
         {!chosenValid && forecast.groups.length > 0 && <div className="mt-3 border-t border-zinc-800 pt-3">
           <p className="mb-2 text-[10px] font-black uppercase tracking-wider text-zinc-500">Grupos por fornecedor · menor histórico</p>

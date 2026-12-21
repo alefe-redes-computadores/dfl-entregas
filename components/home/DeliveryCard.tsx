@@ -280,6 +280,13 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
   const groupedCodeDeliveries = pendingGroupedDeliveries.filter((item) =>
     (item.origin === 'ifood' || !item.origin) && ifoodConfirmationMode !== 'motoboy');
   const groupedCodeMode = pendingGroupedDeliveries.length > 1;
+  // DV18: o próximo passo só aparece quando traz informação operacional; o genérico (entregar e dar baixa,
+  // aguardar início, conclusão já indicada pelo estado) não ocupa altura do cartão.
+  const nextStepLabel: string | null = stopCompleted ? null :
+    cardIssue ? cardIssue.label :
+    groupedCodeDeliveries.some(item => !orderConfirmationCode(item.confirmation_code)) ? 'Solicitar código iFood do pedido pendente' :
+    groupedToCollect.length > 0 ? 'Receber o pagamento na entrega' :
+    groupedPixPending.length > 0 ? 'Conferir se o Pix foi recebido' : null;
   const lastAttempt = groupedDeliveries
     .flatMap(item => item.delivery_attempts || [])
     .sort((left, right) => left.at.localeCompare(right.at)).at(-1);
@@ -1139,23 +1146,16 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                     {stopCompleted ? 'Parada concluída · reordenação indisponível' : 'Rota fechada · ordem preservada'}
                   </div>
                 )}
-                <section data-dfl-r79-next-step="true" className="rounded-xl border border-sky-500/15 bg-sky-500/[.025] px-3 py-2" aria-label="Próxima ação operacional">
+                {nextStepLabel && (<section data-dfl-r79-next-step="true" className="rounded-xl border border-sky-500/15 bg-sky-500/[.025] px-3 py-2" aria-label="Próxima ação operacional">
                   <div className="flex items-start gap-2.5">
                     <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-sky-500/10 text-sky-300"><CheckSquare size={16}/></span>
                     <div className="min-w-0 flex-1">
                       <p className="text-[9px] font-black uppercase tracking-[.14em] text-sky-300">Próximo passo</p>
-                      <p className="mt-0.5 text-[12px] font-black leading-snug text-zinc-100">{
-                        stopCompleted ? 'Entrega concluída — confira o histórico' :
-                        cardIssue ? cardIssue.label :
-                        groupedCodeDeliveries.some(item=>!orderConfirmationCode(item.confirmation_code)) ? 'Solicitar código iFood do pedido pendente' :
-                        groupedToCollect.length > 0 ? 'Receber o pagamento na entrega' :
-                        groupedPixPending.length > 0 ? 'Conferir se o Pix foi recebido' :
-                        !routeStartedAt(route) ? 'Aguardar início da rota' : 'Entregar e registrar a baixa'
-                      }</p>
+                      <p className="mt-0.5 text-[12px] font-black leading-snug text-zinc-100">{nextStepLabel}</p>
                       {isGroupedStop && <p className="mt-1 text-[10px] text-zinc-400">{groupedPending} pendente{groupedPending === 1 ? '' : 's'} · {groupedDeliveries.length} pedidos no mesmo endereço</p>}
                     </div>
                   </div>
-                </section>
+                </section>)}
                 <div className="flex items-center gap-2 pl-1 flex-wrap">
                   {hasCoordinatesOrLink ? (
                     <span className="flex items-center gap-1 rounded bg-emerald-500/15 px-2 py-1 text-[10px] font-bold text-emerald-400 border border-emerald-500/30">

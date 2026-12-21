@@ -16,6 +16,7 @@ import { stockProductCategory,stockCategoryOrder } from '@/lib/stock-categories'
 import { temporalTouch } from '@/components/ui/TemporalSelectionSheet';
 import { buildStockCheckoutPreview } from '@/lib/stock-checkout-preview';
 import { reconcileShoppingDraft, shoppingSupplySignature, receiptShoppingInput,projectReceiptShoppingItem,shoppingPriceKnown,type ShoppingSessionDraft } from '@/lib/stock-shopping-session-state';
+import { PremiumEmptyState } from '@/components/ui/premium';
 
 type Draft = ShoppingSessionDraft;
 const storageKey = (id: string,uid:string) => purchaseDraftAccountKey(`dfl-shopping-session:${id}`,uid);
@@ -258,7 +259,7 @@ function AccountShoppingSession({supply,onFinish,busy,uid}:ShoppingSessionProps&
         })}
       </div>
       {remainingItems > 0 && <button type="button" onClick={() => setVisibleLimit(limit => limit + 35)} className="mt-3 flex h-12 w-full items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/[.06] text-xs font-bold text-amber-300">Mostrar mais itens ({remainingItems} restantes)</button>}
-      {!visibleItems.length && <div className="mt-4 rounded-2xl border border-dashed border-zinc-800 p-6 text-center text-xs text-zinc-400">{onlyPending && !pending ? 'Todos os itens já foram conferidos.' : 'Nenhum item neste filtro.'}</div>}
+      {!visibleItems.length && <PremiumEmptyState compact title={onlyPending && !pending ? 'Todos os itens já foram conferidos.' : 'Nenhum item neste filtro.'}/>}
       <div className="mt-4 grid grid-cols-2 gap-2 rounded-2xl border border-zinc-800 bg-zinc-950/60 p-3">
         <div><p className="text-[10px] font-bold text-zinc-500">Pendentes</p><p className="mt-1 text-base font-black text-amber-300">{pending}</p></div>
         {Math.round(total*100)!==Math.round(confirmedTotal*100)&&<div className="text-right"><p className="text-[10px] font-bold text-zinc-500">Lista completa · estimativa</p><p className="mt-1 text-base font-black text-zinc-200">{currency(total)}</p></div>}

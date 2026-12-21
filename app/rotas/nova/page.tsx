@@ -16,6 +16,7 @@ import { useOwnerProfile } from '@/store/useOwnerProfile';
 import { TeamMemberPicker } from '@/components/team/TeamMemberPicker';
 import { useOperationalDialog } from '@/hooks/useOperationalDialog';
 import type { Route, Motoboy, TeamMember } from '@/types';
+import { PremiumEmptyState } from '@/components/ui/premium';
 
 export default function NovaRotaPage() {
   const router = useRouter();
@@ -292,12 +293,7 @@ export default function NovaRotaPage() {
               ))}
             </div>
           ) : (
-            <div className="rounded-2xl border border-dashed border-zinc-800 py-7 text-center">
-              <User className="mx-auto text-zinc-700" size={21} />
-              <p className="mt-2 text-xs font-bold text-zinc-500">
-                Nenhum motoboy ativo
-              </p>
-            </div>
+            <PremiumEmptyState compact icon={<User size={21}/>} title="Nenhum motoboy ativo"/>
           )}
 
           <button

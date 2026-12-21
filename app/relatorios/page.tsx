@@ -39,6 +39,7 @@ import type {
   DrilldownSelection,
   ReportPeriodKey,
 } from '@/lib/reports/types';
+import { PremiumEmptyState } from '@/components/ui/premium';
 
 type TabType = 'geral' | 'financeiro' | 'operacao' | 'qualidade';
 
@@ -689,9 +690,7 @@ export default function RelatoriosPage() {
                   ))}
 
                 {intelligence.memory.recurringCustomers.length === 0 && (
-                  <div className="rounded-2xl border border-dashed border-zinc-800 px-3 py-8 text-center text-xs text-zinc-600">
-                    Ainda não há clientes com pedidos recorrentes suficientes neste período.
-                  </div>
+                  <PremiumEmptyState compact title="Ainda não há clientes com pedidos recorrentes suficientes neste período."/>
                 )}
               </div>
             </section>
@@ -741,9 +740,7 @@ export default function RelatoriosPage() {
                   ))}
 
                 {intelligence.memory.routeGaps.length === 0 && (
-                  <div className="rounded-2xl border border-dashed border-zinc-800 px-3 py-8 text-center text-xs text-zinc-600">
-                    Ainda não há rotas consecutivas suficientes no mesmo dia.
-                  </div>
+                  <PremiumEmptyState compact title="Ainda não há rotas consecutivas suficientes no mesmo dia."/>
                 )}
               </div>
             </section>
@@ -797,9 +794,7 @@ export default function RelatoriosPage() {
                   ))}
 
                 {intelligence.memory.routeSequences.patterns.length === 0 && (
-                  <div className="rounded-2xl border border-dashed border-zinc-800 px-3 py-8 text-center text-xs text-zinc-600">
-                    Ainda não há sequências com bairro estruturado suficientes para formar memória.
-                  </div>
+                  <PremiumEmptyState compact title="Ainda não há sequências com bairro estruturado suficientes para formar memória."/>
                 )}
               </div>
 
@@ -890,9 +885,7 @@ export default function RelatoriosPage() {
                   </button>
                 ))}
                 {model.routeTimings.length === 0 && (
-                  <div className="rounded-2xl border border-dashed border-zinc-800 px-3 py-8 text-center text-xs text-zinc-600">
-                    Nenhuma rota fechada com duração confiável neste período.
-                  </div>
+                  <PremiumEmptyState compact title="Nenhuma rota fechada com duração confiável neste período."/>
                 )}
               </div>
             </section>

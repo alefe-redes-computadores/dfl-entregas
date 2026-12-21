@@ -32,6 +32,7 @@ import { isSuperadminUid } from '@/lib/access/roles';
 const SERVER_ORIGIN = (process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim() || 'https://dfl-entregas.vercel.app').replace(/\/+$/, '');
 
 import {parseRecoveryEvidence, confirmsRecoveryEvent} from '@/lib/operation/recovery-evidence';
+import { PremiumEmptyState } from '@/components/ui/premium';
 
 type RecoveryIssue = {
   eventId: string; eventType: string; entityId: string; routeId: string;
@@ -426,7 +427,7 @@ export default function OperationalDiagnosticsPage() {
             {!orderHref&&!routeHref&&<p className="mt-2 text-[11px] text-zinc-400">Entidade não localizada nos dados carregados. Nenhum vínculo foi inferido.</p>}
             <button type="button" disabled={Boolean(recoveryBusy)||recoveryError} onClick={()=>void retryEvent(issue.eventId)} className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-violet-500/20 bg-violet-500/[.07] text-xs font-bold text-violet-300 disabled:opacity-50"><RotateCcw size={15} className={recoveryBusy===issue.eventId?'animate-spin':''}/>{recoveryBusy===issue.eventId?'Reprocessando…':'Reprocessar este evento'}</button></article>;
           })}</div>
-          {!recovery.issues.length&&<p className="mt-3 rounded-xl border border-dashed border-zinc-800 p-4 text-center text-[10px] text-zinc-300">Nenhuma pendência retornada nesta amostra do relay. WhatsApp não verificado.</p>}
+          {!recovery.issues.length&&<PremiumEmptyState compact title="Nenhuma pendência retornada nesta amostra do relay. WhatsApp não verificado."/>}
         </>}
       </section>
 
@@ -461,7 +462,7 @@ export default function OperationalDiagnosticsPage() {
             </p>
           </article>
         ))}
-        {!entries.length && <div className="rounded-2xl border border-dashed border-zinc-800 p-6 text-center text-xs text-zinc-600">Sincronize o aplicativo para iniciar o histórico.</div>}
+        {!entries.length && <PremiumEmptyState compact title="Sincronize o aplicativo para iniciar o histórico."/>}
       </details>
 
       <div className="mt-4 grid grid-cols-2 gap-2">

@@ -24,6 +24,7 @@ import type {
   ReportDelivery,
   ReportModel,
 } from '@/lib/reports/types';
+import { PremiumEmptyState } from '@/components/ui/premium';
 
 interface ReportDrilldownSheetProps {
   selection: DrilldownSelection | null;
@@ -369,8 +370,6 @@ function MiniStat({
 
 function Empty({ label }: { label: string }) {
   return (
-    <div className="rounded-2xl border border-dashed border-zinc-800 px-4 py-10 text-center text-sm text-zinc-600">
-      {label}
-    </div>
+    <PremiumEmptyState compact title={label}/>
   );
 }

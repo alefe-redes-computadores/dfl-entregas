@@ -6,6 +6,7 @@ import { toast } from '@/lib/operational-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useAppStore } from '@/store/useAppStore';
 import { SUPPLY_UNIT_LABELS } from '@/lib/stock-supply';
+import { PremiumEmptyState } from '@/components/ui/premium';
 
 export default function ArchivedStock() {
   // Seletores do Zustand não podem fabricar arrays novos a cada leitura.
@@ -51,7 +52,7 @@ export default function ArchivedStock() {
           </article>
         ))}
         {!products.length && (
-          <p className="rounded-2xl border border-dashed border-zinc-800 py-14 text-center text-sm text-zinc-600">Nenhum produto arquivado.</p>
+          <PremiumEmptyState compact title="Nenhum produto arquivado."/>
         )}
       </div>
     </div>

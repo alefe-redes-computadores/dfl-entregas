@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { PremiumButton } from '@/components/ui/premium';
+import { PremiumButton, PremiumEmptyState } from '@/components/ui/premium';
 import Link from 'next/link';
 import { operationalBackTarget, withOperationalReturnTo, withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import {
@@ -528,12 +528,7 @@ export default function RouteDetailsPage() {
           )}
 
           {deliveries.length === 0 && (
-            <div className="rounded-2xl border border-dashed border-zinc-800 py-9 text-center">
-              <Package className="mx-auto text-zinc-700" size={22} />
-              <p className="mt-3 text-xs font-bold text-zinc-500">
-                Nenhuma entrega vinculada
-              </p>
-            </div>
+            <PremiumEmptyState compact icon={<Package size={22}/>} title="Nenhuma entrega vinculada"/>
           )}
         </div>
       </section>

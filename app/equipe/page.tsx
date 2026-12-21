@@ -27,6 +27,7 @@ import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import { PremiumChoicePicker } from '@/components/ui/PremiumChoicePicker';
 import { selectedShiftContext } from '@/lib/operation/shift-context';
 import { saoPauloDateKey } from '@/lib/reports/time';
+import { PremiumEmptyState } from '@/components/ui/premium';
 
 const roles: Array<[TeamMemberRole, string]> = [
   ['administracao', 'Administração'],
@@ -502,9 +503,6 @@ function Metric({ value, label }: { value: number; label: string }) {
 
 function Empty({ text }: { text: string }) {
   return (
-    <div className="rounded-2xl border border-dashed border-zinc-800 py-8 text-center">
-      <UserRound size={21} className="mx-auto text-zinc-700" />
-      <p className="mt-2 text-xs font-bold text-zinc-600">{text}</p>
-    </div>
+    <PremiumEmptyState compact icon={<UserRound size={21}/>} title={text}/>
   );
 }
