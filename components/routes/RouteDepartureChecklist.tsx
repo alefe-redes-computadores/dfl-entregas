@@ -135,6 +135,7 @@ export function RouteDepartureChecklist({
   }
   const savedTaskReceipts=route.departure_task_receipts??(ready?taskFingerprints:null);
   const checked=matchingDepartureTasks(taskFingerprints,draft??savedTaskReceipts,taskKeys);
+  const reviewKeys=!ready&&savedTaskReceipts?taskKeys.filter(key=>savedTaskReceipts[key]!==taskFingerprints[key]):[];
   const done=taskKeys.filter(k=>checked.includes(k)).length;
   const complete=Boolean(route.status==='aberta'&&!route.started_at&&!route.departure_time&&signature&&taskKeys.length&&done===taskKeys.length);
   const submit=async(prepare:boolean)=>{
@@ -223,6 +224,7 @@ export function RouteDepartureChecklist({
           <div className="mt-2 space-y-1">{kitchenReviews.map(delivery=><button key={delivery.id} type="button" disabled={busy} onClick={()=>{onClose();router.push(withCurrentOperationalReturnTo('/entregas/details?id='+encodeURIComponent(delivery.id),true));}} className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-amber-500/20 px-3 text-left text-xs font-bold text-zinc-100"><span>Pedido #{delivery.order_id||delivery.id.slice(-6)}</span><span className="text-amber-200">Conferir</span></button>)}</div>
         </section>}
         <section className="mt-4 space-y-2" aria-label="Conferência da rota">
+          {reviewKeys.length>0&&<p role="status" className="text-xs text-amber-300">{reviewKeys.length===taskKeys.length?'A rota mudou. Confira os itens novamente.':'Confira apenas os itens ainda pendentes ou alterados: '+reviewKeys.map(k=>taskRows[k].title).join(', ')+'.'}</p>}
           <div className="flex items-center justify-between text-xs font-bold text-zinc-300"><span>Conferência da rota</span><span className="tabular-nums text-sky-300">{done===taskKeys.length&&done>0?(kitchenReviews.length?'Itens conferidos · revisão pendente':'Conferência completa'):`${done} de ${taskKeys.length} · faltam ${taskKeys.length-done}`}</span></div>
           <div role="progressbar" aria-label="Itens conferidos" aria-valuemin={0} aria-valuemax={taskKeys.length||1} aria-valuenow={done} className="h-1.5 overflow-hidden rounded-full bg-zinc-800"><div className="h-full rounded-full bg-emerald-500 transition-[width]" style={{width:(taskKeys.length?done/taskKeys.length*100:0)+'%'}}/></div>
           {taskKeys.map(key=>{
@@ -253,7 +255,7 @@ export function RouteDepartureChecklist({
           {deliveries.map(order => order.source_system === 'dfl_site' && order.site_order_commercial && (
           <details key={order.id} className="mt-2 rounded-xl bg-zinc-900/60 p-3">
             <summary className="cursor-pointer break-words text-xs font-bold text-zinc-200">
-              Pedido · {order.order_id && order.order_id!==order.id?order.order_id:order.customer_name||'Site'}
+              Conferir pedido · {order.order_id && order.order_id!==order.id?order.order_id:order.customer_name||'Site'}
                 {Boolean(order.site_order_commercial.items?.length)&&<span className="ml-2 text-xs font-normal text-zinc-400">{order.site_order_commercial.items?.length||0} {order.site_order_commercial.items?.length===1?'item':'itens'}</span>}
               {order.site_order_commercial.order_note && <span className="block whitespace-pre-wrap text-amber-300">{order.site_order_commercial.order_note}</span>}
             </summary>

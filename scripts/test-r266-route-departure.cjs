@@ -96,6 +96,9 @@ eq(matches([complex[0],{...complex[1],value:45}]),['packages','beverages','cash'
 eq(matches([{...complex[0],manual_order_items:'Pedido adicional'},complex[1]]),['beverages','card','cash','instructions'],'package change only invalidates package task');
 eq(matches([{...complex[0],updated_at:'new'},complex[1]]),taskKeys,'metadata-only revision preserves tasks');
 eq(matches(complex,{...route,motoboy_id:'m2'}),[],'new courier must reconfirm');
+eq(matches([complex[0]]),[],'DV35 membership change invalidates all persisted receipts');
+eq(matches([{...complex[0],source_system:'dfl_site'},complex[1]]),[],'DV35 source authority change invalidates all tasks');
+eq(matches([{...complex[0],scheduled_for:'2026-11-06T12:00:00Z'},complex[1]]),[],'DV35 scheduling change invalidates all tasks');
 eq(h.matchingDepartureTasks(savedTasks,null,taskKeys),[],'no invented legacy receipt');
 eq(h.isRouteDepartureReady({...route,departure_task_receipts:restored},complex),false,'task receipts alone never unlock departure');
 eq(h.matchingDepartureTasks(savedTasks,{...restored,card:'stale'},taskKeys),['packages','beverages','cash','instructions'],'stale receipt rejected');
