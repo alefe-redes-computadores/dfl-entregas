@@ -16,6 +16,7 @@ import { collection, doc, setDoc, getDoc, getDocFromServer, getDocs, getDocsFrom
 import { assertEntityRevision, guardedEntityUpdate, nextEntityRevision } from '@/lib/store/guardedEntityUpdate';
 import {samePurchaseCreationIntent,PurchaseAttemptConflict} from '@/lib/operation/purchase-draft-authority';
 import {assertReceiptDocumentConsistent} from '@/lib/operation/purchase-receipt';
+import { acknowledgePreparationReview as acknowledgeReview } from '@/lib/preparation-checklist';
 import { createSerializedWriteQueue } from '@/lib/store/serializedWriteQueue';
 import { queueDeliveryDocuments } from '@/lib/store/atomicDeliveryWriteQueue';
 import { recordActionLatency } from '@/lib/operation/action-latency';
@@ -474,6 +475,7 @@ interface AppState {
   addCustomerRelationshipNote: (customerId: string, input: RelationshipNoteInput, noteId?: string) => Promise<void>;
   /** Marca/desmarca um item do checklist de preparo sem reescrever a lista inteira (arrayUnion/arrayRemove). */
   togglePreparationItem: (deliveryId: string, key: string, checked: boolean) => Promise<void>;
+  acknowledgePreparationReview: (deliveryId:string,eventId:string)=>Promise<void>;
   mergeCustomers: (sourceId: string, targetId: string) => Promise<{ deliveriesMoved: number }>;
   addMotoboy: (motoboy: Motoboy) => Promise<void>;
   updateMotoboy: (id: string, updatedData: Partial<Motoboy>, expectedUpdatedAt?: string|null) => Promise<void>;
@@ -4609,6 +4611,17 @@ export const useAppStore = create<AppState>()(
           console.error(error);
           throw error;
         }
+      },
+
+      acknowledgePreparationReview: async (deliveryId,eventId) => {
+        const acknowledged = await queueEntityWrite('deliveries',deliveryId,()=>runTransaction(db,async tx=>{
+          const ref=doc(db,'deliveries',deliveryId),snap=await tx.get(ref);
+          const review=(snap.data() as Delivery|undefined)?.preparation_review;
+          const next=acknowledgeReview(review,eventId,new Date().toISOString());
+          if(next!==review)tx.update(ref,{preparation_review:next});
+          return next;
+        }));
+        set(state=>({deliveries:state.deliveries.map(item=>item.id===deliveryId&&item.preparation_review?.event_id===eventId?{...item,preparation_review:acknowledged}:item)}));
       },
 
       togglePreparationItem: async (deliveryId, key, checked) => {

@@ -88,6 +88,34 @@ let servers=[];
  assert.equal((await direct(b.url,forward,false,false)).status,401);
  const deliveryId=fixture.reverse.entity_id,dRef=bDb.collection('deliveries').doc(deliveryId);
  assert.equal((await dRef.get()).data().external_order_id,orderId);
+ // Independent kitchen order: the actual Site producer and signed receiver
+ // persist a review after preparation; unrelated price/state updates do not.
+ const kitchenOrderId='one-fixture-kitchen',kitchenRef=bDb.collection('deliveries').doc('site-order-v1__'+kitchenOrderId);
+ const kitchenProducer=site('src/lib/integration/orderEvents.ts');
+ const kitchenCreated=kitchenProducer.buildOrderCreatedEvent({orderId:kitchenOrderId,order:raw,occurredAt:new Date().toISOString()});
+ assert.equal((await direct(b.url,kitchenCreated,false)).status,201);
+ const kitchenBefore=(await kitchenRef.get()).data();
+ const preparation=entregas('lib/preparation-checklist.ts');
+ const firstKeys=preparation.preparationItems(kitchenBefore).map(i=>i.key);
+ await kitchenRef.update({preparation_started_at:kitchenCreated.occurred_at,preparation_checklist:firstKeys});
+ const editAt=new Date(Date.parse(kitchenCreated.occurred_at)+1000).toISOString();
+ const kitchenChanged=kitchenProducer.buildOrderUpdatedEvent({orderId:kitchenOrderId,order:{...raw,observacao:'Synthetic packing note'},status:'Em Produção',occurredAt:editAt,occurrenceId:'kitchen-edit-one'});
+ assert.equal((await direct(b.url,kitchenChanged,false)).status,201);
+ const changed=(await kitchenRef.get()).data();
+ assert.equal(changed.preparation_review.event_id,kitchenChanged.event_id);
+ assert.equal(changed.preparation_review.added,1);
+ assert.deepEqual(changed.preparation_checklist,firstKeys);
+ // Same event cannot reset acknowledgement, including replays after reconnect.
+ await bDb.runTransaction(async tx=>{const snap=await tx.get(kitchenRef);tx.update(kitchenRef,{preparation_review:preparation.acknowledgePreparationReview(snap.data().preparation_review,kitchenChanged.event_id,editAt)});});
+ assert.equal((await direct(b.url,kitchenChanged,false)).status,200);
+ assert.equal((await kitchenRef.get()).data().preparation_review.acknowledged_at,editAt);
+ const kitchenNext=kitchenProducer.buildOrderUpdatedEvent({orderId:kitchenOrderId,order:{...raw,observacao:'Another synthetic note'},status:'Em Produção',occurredAt:new Date(Date.parse(editAt)+1000).toISOString(),occurrenceId:'kitchen-edit-two'});
+ assert.equal((await direct(b.url,kitchenNext,false)).status,201);
+ const nextReview=(await kitchenRef.get()).data().preparation_review;
+ assert.equal(nextReview.event_id,kitchenNext.event_id);assert.equal(nextReview.acknowledged_at,undefined);
+ assert.throws(()=>preparation.acknowledgePreparationReview(nextReview,kitchenChanged.event_id,editAt),/outra revisão/);
+ console.log('ONE kitchen revision persisted: actual signed producer, duplicate, acknowledgement, stale acknowledgement rejected');
+
  await bDb.collection('routes').doc(routeId).set({name:'Synthetic route',started_at:new Date().toISOString(),status:'na_rua'});
  await dRef.update({route_id:routeId,order_index:1,completed:false});
  const other=bDb.collection('deliveries').doc('synthetic-other');

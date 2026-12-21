@@ -432,6 +432,8 @@ export interface Delivery {
   preparation_started_at?: string | null;
   /** Itens do pedido já separados na cozinha (chaves de lib/preparation-checklist); apoio visual, não altera o fluxo. */
   preparation_checklist?: string[];
+  /** Site commercial revision after preparation started; acknowledgement belongs only to this event. */
+  preparation_review?: {event_id:string; occurred_at:string; added:number; removed:number; acknowledged_at?:string};
   preparation_ready_at?: string | null;
   stop_group_id?: string;
   customer_charge?: number;

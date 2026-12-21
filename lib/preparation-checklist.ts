@@ -67,3 +67,26 @@ export function togglePreparationKey(checked: readonly string[] | undefined, key
   if (set.has(key)) set.delete(key); else set.add(key);
   return [...set];
 }
+
+/** Called only when a commercial event wins the persisted monotonic revision.
+ * Retain the intersection of previous/current marks, never resurrect removed lines. */
+export function preparationReviewForChange(delivery:Delivery, next:NonNullable<Delivery['site_order_commercial']>, eventId:string, occurredAt:string) {
+  const oldKeys = new Set(preparationItems(delivery).map(item=>item.key));
+  const newKeys = new Set(preparationItems({...delivery,site_order_commercial:next}).map(item=>item.key));
+  const added=[...newKeys].filter(key=>!oldKeys.has(key)).length;
+  const removed=[...oldKeys].filter(key=>!newKeys.has(key)).length;
+  if(!added&&!removed)return null;
+  const status=String(delivery.site_order_status??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const started=Boolean(delivery.preparation_started_at||delivery.preparation_ready_at||delivery.pickup_ready_at||delivery.preparation_checklist?.length||/producao|pronto|saiu/.test(status));
+  if(!started)return null;
+  return {
+    preparation_checklist:(delivery.preparation_checklist??[]).filter(key=>oldKeys.has(key)&&newKeys.has(key)),
+    preparation_review:{event_id:eventId,occurred_at:occurredAt,added,removed},
+  };
+}
+
+/** Never acknowledge a different revision or overwrite the first acknowledgement. */
+export function acknowledgePreparationReview(review:Delivery['preparation_review'],eventId:string,at:string) {
+  if(!review||review.event_id!==eventId)throw Error('O pedido recebeu outra revisão. Confira o conteúdo atual.');
+  return review.acknowledged_at?review:{...review,acknowledged_at:at};
+}

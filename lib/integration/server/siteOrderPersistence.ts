@@ -9,6 +9,7 @@ import type {
   Transaction,
 } from 'firebase-admin/firestore';
 import type { Customer, Delivery } from '@/types';
+import { preparationReviewForChange } from '../../preparation-checklist';
 import type {
   ExternalIdentityLink,
   IntegrationInboxReceipt,
@@ -831,6 +832,7 @@ export async function consumeDflSiteOrderUpdatedPersisted(
           site_order_coupon: typeof event.payload.cupom === 'string' && event.payload.cupom.trim() ? event.payload.cupom.trim() : null,
           site_order_reward_id: typeof event.payload.rewardId === 'string' && event.payload.rewardId.trim() ? event.payload.rewardId.trim() : null,
           site_order_commercial: commercial,
+          ...(!siteCancelled&&!siteFinalized&&!delivery.completed ? preparationReviewForChange(delivery,commercial,event.event_id,incoming.timestamp) ?? {} : {}),
           value: event.payload.total,
           customer_charge: event.payload.total,
           ...(event.payload.paymentConfirmed===true&&normalizeSitePaymentMethod(event.payload.metodoPagamento)==='pix'&&!siteCancelled&&delivery.payment_method==='pix'?{is_paid:true,payment_state:'paid'}:{}),
