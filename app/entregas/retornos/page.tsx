@@ -1,13 +1,14 @@
 'use client';
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, AlertTriangle, CalendarClock, CheckCircle2, RotateCcw, Truck } from 'lucide-react';
+import { AlertTriangle, CalendarClock, CheckCircle2, RotateCcw, Truck } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { useAppStore } from '@/store/useAppStore';
 import { isSyntheticOperationalRoute } from '@/lib/operational-time';
 import { isSuperadminUid } from '@/lib/access/roles';
 import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 import { deliveryAttemptLabel } from '@/lib/delivery-attempts';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { PremiumChoicePicker } from '@/components/ui/PremiumChoicePicker';
 
 /** Owner-controlled retry queue. Moving a delivery never completes it or charges the customer. */
@@ -44,7 +45,7 @@ export default function DeliveryReturnsPage(){
   const confirmTarget=confirmId ? openRoutes.find(x=>x.id===chosen[confirmId]) : undefined;
   if (!isSuperadminUid(user?.uid)) return <main className="dfl-page p-5 text-sm text-zinc-400">Esta fila operacional exige autorização do proprietário.</main>;
   return <main className="dfl-page mx-auto max-w-3xl space-y-4 px-3 pb-28 pt-3">
-    <header className="flex items-start gap-3"><button type="button" onClick={()=>router.back()} aria-label="Voltar" className="grid h-11 w-11 place-items-center rounded-xl border border-zinc-700 bg-zinc-900"><ArrowLeft size={18}/></button><div><p className="text-[10px] font-black tracking-widest text-amber-300">OPERAÇÃO</p><h1 className="text-xl font-black">Retornos à loja</h1><p className="text-xs text-zinc-400">Pedidos não entregues aguardando nova tentativa. Nenhuma venda ou baixa foi criada.</p></div></header>
+    <PageHeader title="Retornos à loja" subtitle="Gerencie novas tentativas de entrega." to="/entregas" />
     {pending.length>0&&<section aria-live="polite" className="flex items-center gap-3 rounded-2xl border border-amber-500/25 bg-amber-500/5 p-4"><AlertTriangle className="text-amber-300" size={24}/><div><b className="text-xl tabular-nums">{pending.length}</b><p className="text-xs text-zinc-400">pendência{pending.length===1?'':'s'} para replanejar; permanecem visíveis após o expediente</p></div></section>}
     {pending.map(item=>{const returned=item.return_to_store!;const customer=customers.find(c=>c.id===item.customer_id);const lastRoute=routes.find(r=>r.id===returned.route_id);return <article key={item.id} className="space-y-3 rounded-[24px] border border-zinc-800 bg-zinc-900/50 p-4">
       <div className="flex items-start gap-3"><RotateCcw size={20} className="mt-1 shrink-0 text-amber-300"/><div className="min-w-0"><h2 className="font-black text-zinc-100">{item.customer_name||customer?.name||'Cliente'}</h2><p className="text-xs text-zinc-400">{item.address_string||customer?.address||'Endereço não informado'}</p><p className="mt-1 text-xs text-amber-200">{deliveryAttemptLabel(returned.reason)} · {lastRoute?.name||'Rota de origem'}</p><p className="mt-1 flex items-center gap-1 text-[10px] text-zinc-500"><CalendarClock size={12}/>{new Date(returned.at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})}</p></div></div>
@@ -64,6 +65,6 @@ export default function DeliveryReturnsPage(){
         <div className="grid grid-cols-2 gap-2"><button type="button" autoFocus disabled={Boolean(busy)} onClick={()=>setConfirmId(null)} className="min-h-12 rounded-xl border border-zinc-700 px-3 text-xs font-bold text-zinc-200">Cancelar</button><button type="button" disabled={Boolean(busy)||!confirmTarget||!confirmDelivery||confirmTarget.id===confirmDelivery.route_id} onClick={()=>void onReinsert(confirmId)} className="min-h-12 rounded-xl bg-amber-400 px-3 text-xs font-black text-zinc-950 disabled:opacity-40">Confirmar rota</button></div>
       </section>
     </div>}
-    {!pending.length&&<div className="flex flex-col items-center gap-2 rounded-2xl border border-zinc-800 p-8 text-center"><CheckCircle2 className="text-emerald-300" size={25}/><p className="font-bold">Nenhum retorno pendente</p><p className="text-xs text-zinc-500">As tentativas antigas permanecem no histórico dos pedidos.</p></div>}
+    {!pending.length&&<div role="status" className="flex flex-col items-center gap-1.5 rounded-2xl border border-zinc-800 bg-zinc-900/40 px-6 py-9 text-center"><span className="grid h-12 w-12 place-items-center rounded-full bg-emerald-500/10 text-emerald-300"><CheckCircle2 size={24}/></span><p className="mt-1 text-sm font-black text-zinc-100">Tudo em dia</p><p className="text-xs text-zinc-500">Nenhum pedido aguardando nova tentativa. As tentativas anteriores ficam no histórico dos pedidos.</p></div>}
   </main>;
 }

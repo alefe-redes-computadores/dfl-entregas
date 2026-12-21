@@ -104,7 +104,7 @@ export function StockPurchaseIntelligencePanel({ rows, checked, invalid }: Props
   };
 
   return (
-    <section aria-label="Inteligência de compras e fornecedores R97" className="mb-4 overflow-hidden rounded-[24px] border border-amber-500/20 bg-gradient-to-br from-zinc-900 via-zinc-900/95 to-amber-950/15 shadow-[0_15px_38px_rgba(0,0,0,.13)]">
+    <section aria-label="Inteligência de compras e fornecedores" className="mb-4 overflow-hidden rounded-[24px] border border-amber-500/20 bg-gradient-to-br from-zinc-900 via-zinc-900/95 to-amber-950/15 shadow-[0_15px_38px_rgba(0,0,0,.13)]">
       <div className="p-3.5">
         <div className="flex items-start gap-3">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-amber-500/20 bg-amber-500/10 text-amber-300"><TrendingDown size={19} /></span>
@@ -191,7 +191,7 @@ export function StockPurchaseIntelligencePanel({ rows, checked, invalid }: Props
           <button type="button" disabled={!!busyAction || invalid} onClick={() => void run('share')} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-2 text-[11px] font-black text-amber-200 active:bg-amber-500/20 disabled:opacity-40"><Share2 size={15}/>Compartilhar</button>
         </div>
         {chosenValid && <button type="button" disabled={!!busyAction || invalid || !selectedLines.length} onClick={() => void run('pdf')} className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900/80 text-[11px] font-bold text-zinc-200 disabled:opacity-40"><FileText size={15}/>{busyAction === 'pdf' ? 'Gerando PDF...' : 'PDF dos itens desta loja'}</button>}
-        <p className="mt-2 text-[9px] leading-relaxed text-zinc-500">Este comparador não compra, não altera fornecedores nem movimenta o estoque. Itens sem histórico permanecem na lista geral R96.</p>
+        <p className="mt-2 text-[9px] leading-relaxed text-zinc-500">Este comparador não compra, não altera fornecedores nem movimenta o estoque. Itens sem histórico permanecem na lista geral.</p>
       </div>}
     </section>
   );

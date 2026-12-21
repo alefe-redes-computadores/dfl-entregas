@@ -15,7 +15,7 @@ export function ComboV3CertificationPanel() {
     <section aria-label="Laboratório Combo V3 — sem envio" className="mb-3 rounded-2xl border border-amber-500/25 bg-zinc-900/55 p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <p className="text-[10px] font-black uppercase tracking-[.13em] text-amber-400">Gate E · R243 · somente demonstração</p>
+          <p className="text-[10px] font-black uppercase tracking-[.13em] text-amber-400">Somente demonstração</p>
           <h2 className="mt-1 text-sm font-bold text-zinc-50">Combo V3 por lanche</h2>
           <p className="mt-1 text-xs leading-relaxed text-zinc-400">Dados fictícios. Receptor real, checkout, persistência, cobrança, envio e impressão continuam desativados.</p>
         </div>

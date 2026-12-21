@@ -30,7 +30,7 @@ export default function ReleaseReadinessPage() {
     <header className="flex items-center gap-3"><button type="button" onClick={()=>router.push('/mais/acessos')} aria-label="Voltar para equipe" className="grid h-11 w-11 place-items-center rounded-xl border border-zinc-800 bg-zinc-900"><ArrowLeft size={19}/></button><div><p className="text-[10px] font-black uppercase tracking-widest text-sky-400">Operacao segura</p><h1 className="font-heading text-xl font-black">Homologacao de producao</h1></div></header>
     <section className="rounded-3xl border border-amber-500/25 bg-amber-500/[.055] p-4">
       <div className="flex items-center gap-2"><ShieldAlert className="text-amber-400" size={20}/><h2 className="text-sm font-black text-amber-100">Publicacao pendente</h2></div>
-      <p className="mt-2 text-xs leading-relaxed text-zinc-300">Regras Firestore realmente publicadas: <strong>NAO VERIFICADAS NESTA TELA.</strong> A auditoria R203 via API autenticada e indispensavel. Este checklist apenas organiza testes manuais e nunca libera o acesso da equipe.</p>
+      <p className="mt-2 text-xs leading-relaxed text-zinc-300">Regras Firestore realmente publicadas: <strong>NAO VERIFICADAS NESTA TELA.</strong> A auditoria autenticada via API é indispensável. Este checklist apenas organiza testes manuais e nunca libera o acesso da equipe.</p>
       <div className="mt-3 flex items-center justify-between rounded-xl bg-zinc-950/55 p-3"><span className="text-xs font-semibold text-zinc-300">Verificacoes marcadas nesta sessao</span><span className="text-lg font-black tabular-nums text-amber-200">{summary.done}/{summary.total}</span></div>
       <p aria-live="polite" className="mt-2 text-[11px] text-amber-200">{summary.note}</p>
     </section>

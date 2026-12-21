@@ -11,4 +11,9 @@ const ret=r('app/entregas/retornos/page.tsx');ok(!/R72/.test(ret)&&/pending\.len
 const pref=r('app/mais/preferencias/page.tsx');ok(/overflow-x-auto/.test(pref.slice(pref.indexOf('Categorias de preferências'),pref.indexOf('Categorias de preferências')+200)),'preferências: categorias em linha única');
 const eq=r('app/equipe/page.tsx');ok(!/continuam em homologação/.test(eq),'equipe: sem jargão de homologação');
 const m=r('app/mais/mensageria/page.tsx');ok(!/ponte logística|Falhas da ponte/.test(m),'mensageria: sem jargão "ponte"');
+ok(/<PageHeader title="Retornos à loja"/.test(ret)&&/Tudo em dia/.test(ret),'retornos: cabeçalho compartilhado e estado vazio único');
+// Norma ONE: nenhum identificador técnico (R72, Gate N, EN01...) em texto visível das telas.
+const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(d+'/'+e.name):/\.tsx$/.test(e.name)?[d+'/'+e.name]:[]);
+const leaks=[];for(const f of [...walk('app'),...walk('components')]){fs.readFileSync(f,'utf8').split('\n').forEach((l,i)=>{if(/^\s*(\/\/|\*|\/\*)/.test(l)||/console\.|import |data-[a-z-]+=|\bid=|aria-labelledby|htmlFor|key=/.test(l))return;if(/>[^<>{}]*\b(R\d{2,3}|EN\d{2}|UX\d{2}|BM\d{2}|DV\d{2}|Gate [A-Z0-9])\b[^<>{}]*</.test(l)||/(aria-label|title|placeholder|label|subtitle)="[^"]*\b(R\d{2,3}|EN\d{2}|UX\d{2}|Gate [A-Z0-9])\b/.test(l))leaks.push(f+':'+(i+1));});}
+ok(leaks.length===0,'interface sem identificadores técnicos: '+leaks.join(', '));
 console.log('test-one-experience-polish: '+n+' verificações ok.');
