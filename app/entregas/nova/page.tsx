@@ -1,6 +1,7 @@
 'use client';
 import { DeliveryOriginChoices, DeliveryOriginChoice, DeliveryModalitySelector } from '@/components/deliveries/DeliveryOriginBadge';
 import { operationalBackTarget } from '@/lib/native/navigation';
+import { PremiumButton } from '@/components/ui/premium';
 import { useOperationalDraftGuard } from '@/components/navigation/OperationalDraftGuard';
 import { useDeliveryFormDraft } from '@/hooks/useDeliveryFormDraft';
 import { restoreContact,type SelectionReceipt,validateDeliveryFormFields,type DeliveryPlaceSelection } from '@/lib/operation/delivery-form-draft';
@@ -1619,9 +1620,9 @@ const [routeId, setRouteId] = useState(requestedRouteId);
          </button>
          </details>
 
-         <button type="submit" disabled={isSaving||!recovery.ready||recovery.checking||recovery.completed} className="mt-2 h-14 w-full rounded-2xl bg-amber-500 font-bold text-zinc-950 active:scale-[0.98] disabled:opacity-60 shadow-lg shadow-amber-500/20 transition-all">
+         <PremiumButton type="submit" size="lg" fullWidth className="mt-2" disabled={isSaving||!recovery.ready||recovery.checking||recovery.completed}>
           {isSaving ? 'Salvando...' : extraIfoodOrders.length ? `Salvar ${extraIfoodOrders.length + 1} pedidos` : noticeSelected ? 'Salvar e autorizar avisos' : 'Salvar entrega'}
-        </button>
+        </PremiumButton>
       </form>
       {pendingContactCustomer&&<CustomerDestinationSheet customer={customers.find(c=>c.id===pendingContactCustomer.id)||pendingContactCustomer} initialDestination={pendingPlaceDestination} addressRequired={fulfillmentMode==='delivery'} onUseTemporary={origin==='loja'?(chosenPhone,destination)=>{
         const selected=pendingContactCustomer;

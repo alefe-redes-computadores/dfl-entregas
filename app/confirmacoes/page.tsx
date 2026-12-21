@@ -1249,7 +1249,7 @@ export default function ConfirmacoesPage() {
                 {confirmation.state === 'missing_id' || confirmation.state === 'missing_code' ? (
                   <button
                     onClick={() => router.push(`/entregas/editar?id=${delivery.id}${deliveryDateSuffix}`)}
-                    className="flex h-12 items-center justify-center gap-2 rounded-xl bg-amber-500 font-black text-zinc-950 active:scale-95"
+                    className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-amber-500 font-bold text-zinc-950 shadow-lg shadow-amber-500/20 transition-all active:scale-[0.98] hover:bg-amber-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60"
                   >
                     <Pencil size={15} />
                     {confirmation.state === 'missing_code' ? 'Registrar código' : 'Completar dados'}

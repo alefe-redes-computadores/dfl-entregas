@@ -306,7 +306,7 @@ export default function StockSuppliesPage() {
 
             <div className="mt-5 grid grid-cols-2 gap-2">
               <button type="button" onClick={()=>filterDraft.patch({status:'todos',buyer:'todos',supplierFilter:'todos'})} className="h-12 rounded-xl border border-zinc-800 text-xs font-black text-zinc-500">Limpar</button>
-              <button type="button" onClick={()=>filterDraft.apply(next=>{setStatus(next.status);setBuyer(next.buyer);setSupplierFilter(next.supplierFilter);setExpandedDays({});scrollResults();})} className="h-12 rounded-xl bg-amber-500 text-xs font-black text-zinc-950">Aplicar</button>
+              <button type="button" onClick={()=>filterDraft.apply(next=>{setStatus(next.status);setBuyer(next.buyer);setSupplierFilter(next.supplierFilter);setExpandedDays({});scrollResults();})} className="h-12 text-xs rounded-2xl bg-amber-500 font-bold text-zinc-950 shadow-lg shadow-amber-500/20 transition-all active:scale-[0.98] hover:bg-amber-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60">Aplicar</button>
             </div>
         </FilterSheet>
       )}

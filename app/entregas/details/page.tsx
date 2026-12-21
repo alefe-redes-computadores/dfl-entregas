@@ -764,7 +764,7 @@ function DeliveryDetailsContent() {
             <p className="mt-2 text-xs leading-relaxed text-zinc-400">Confirme somente depois de verificar a aprovação na maquininha. A retirada já está concluída; esta ação registra apenas a quitação financeira.</p>
             <div className="mt-5 grid grid-cols-2 gap-2">
               <button type="button" disabled={confirmCardPaymentBusy} onClick={() => setConfirmCardPaymentOpen(false)} className="h-12 rounded-xl border border-zinc-700 text-xs font-bold text-zinc-300 disabled:opacity-45">Cancelar</button>
-              <button type="button" disabled={confirmCardPaymentBusy || paymentConfirmed} aria-busy={confirmCardPaymentBusy} onClick={() => void confirmCardPickupPayment()} className="h-12 rounded-xl bg-amber-500 px-2 text-xs font-black text-zinc-950 disabled:opacity-45">{confirmCardPaymentBusy ? 'Registrando…' : 'Sim, cartão recebido'}</button>
+              <button type="button" disabled={confirmCardPaymentBusy || paymentConfirmed} aria-busy={confirmCardPaymentBusy} onClick={() => void confirmCardPickupPayment()} className="h-12 px-2 text-xs rounded-2xl bg-amber-500 font-bold text-zinc-950 shadow-lg shadow-amber-500/20 transition-all active:scale-[0.98] hover:bg-amber-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60">{confirmCardPaymentBusy ? 'Registrando…' : 'Sim, cartão recebido'}</button>
             </div>
           </section>
         </div>

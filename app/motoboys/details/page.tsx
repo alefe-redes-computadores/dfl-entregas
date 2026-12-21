@@ -144,7 +144,7 @@ function Content() {
 
         <button
           onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/editar?id=${encodeURIComponent(motoboy.id)}`,true))}
-          className="flex h-10 items-center gap-2 rounded-xl bg-amber-500 px-3 text-xs font-black text-zinc-950 active:scale-95"
+          className="flex h-10 items-center gap-2 px-3 text-xs rounded-2xl bg-amber-500 font-bold text-zinc-950 shadow-lg shadow-amber-500/20 transition-all active:scale-[0.98] hover:bg-amber-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60"
         >
           <Edit3 size={15} />
           Editar
