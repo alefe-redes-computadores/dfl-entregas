@@ -1041,8 +1041,8 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                     </div>
                     {!isGroupedStop&&delivery.payment_method==='pix'&&paymentState==='pending'&&<button type="button" data-no-card-swipe="true" onClick={event=>{event.stopPropagation();router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(delivery.id)}${operationalDateQuery}`,true));}} className="flex min-h-9 items-center justify-between gap-2 rounded-xl border border-amber-500/25 bg-amber-500/[.06] px-2 text-[10px] font-bold text-amber-200"><span>{delivery.site_pix_key_copied_at?'Chave Pix copiada · conferir':'Conferir Pix pendente'}</span><QrCode size={14}/></button>}
                     <div className="flex min-w-0 flex-wrap items-stretch gap-1.5" aria-label="Ações rápidas da parada">
-                      {canManageStop && <button type="button" data-no-card-swipe="true" aria-pressed={orderLocked} aria-busy={reorderBusy} aria-label={orderLocked ? 'Desfixar parada' : 'Fixar parada nesta posição'} title={orderLocked ? 'Desfixar parada' : 'Fixar parada'} disabled={reorderBusy} onClick={(event) => { void toggleStopLock(event); }} className={`flex h-12 min-w-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl border ${orderLocked ? 'border-amber-400/45 bg-amber-400/15 text-amber-200' : 'border-zinc-700 bg-zinc-950/80 text-zinc-300'} disabled:opacity-50`}>
-                        {orderLocked ? <PinOff size={16} aria-hidden="true"/> : <Pin size={16} aria-hidden="true"/>}<span className="text-[9px] font-bold leading-none">{orderLocked ? 'Fixada' : 'Fixar'}</span>
+                      {canManageStop && <button type="button" data-no-card-swipe="true" aria-pressed={orderLocked} aria-busy={reorderBusy} aria-label={orderLocked ? 'Desfixar parada' : 'Fixar parada nesta posição'} title={orderLocked ? 'Desfixar parada' : 'Fixar parada'} disabled={reorderBusy} onClick={(event) => { void toggleStopLock(event); }} className={`flex h-10 min-w-[40px] flex-1 items-center justify-center rounded-xl border ${orderLocked ? 'border-amber-400/45 bg-amber-400/15 text-amber-200' : 'border-zinc-700 bg-zinc-950/80 text-zinc-300'} disabled:opacity-50`}>
+                        {orderLocked ? <PinOff size={16} aria-hidden="true"/> : <Pin size={16} aria-hidden="true"/>}<span className="sr-only">{orderLocked ? 'Fixada' : 'Fixar'}</span>
                       </button>}
                       {canManageStop && Boolean(routeStartedAt(route)) ? (
                         <button
@@ -1070,10 +1070,10 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                           aria-busy={copyBusy}
                           aria-label={copyBusy ? 'Copiando mensagem' : isGroupedStop ? 'Copiar mensagem da parada' : 'Copiar mensagem do pedido'}
                           title={isGroupedStop ? "Copiar todos os pedidos da parada" : "Copiar mensagem do pedido"}
-                          className="flex h-12 min-w-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl border border-emerald-500/25 bg-emerald-500/[.065] text-emerald-300 disabled:opacity-40 active:bg-emerald-500/15"
+                          className="flex h-10 min-w-[40px] flex-1 items-center justify-center rounded-xl border border-emerald-500/25 bg-emerald-500/[.065] text-emerald-300 disabled:opacity-40 active:bg-emerald-500/15"
                         >
                           {copyBusy ? <LoaderCircle size={15} className="shrink-0 animate-spin" /> : <Copy size={15} className="shrink-0" />}
-                          <span className="text-[9px] font-bold leading-none">{copyBusy ? 'Copiando...' : 'Copiar'}</span>
+                          <span className="sr-only">{copyBusy ? 'Copiando...' : 'Copiar'}</span>
                         </button>
                       )}
                       {canManageStop && Boolean(routeStartedAt(route)) && (
@@ -1085,22 +1085,22 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                           aria-busy={copyBusy}
                           aria-label={copyBusy ? 'Copiando mensagem' : isGroupedStop ? 'Copiar mensagem da parada' : 'Copiar mensagem do pedido'}
                           title={isGroupedStop ? 'Copiar todos os pedidos desta parada' : 'Copiar mensagem deste pedido'}
-                          className="flex h-12 min-w-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl border border-emerald-500/25 bg-emerald-500/[.065] text-emerald-300 disabled:opacity-40 active:bg-emerald-500/15"
+                          className="flex h-10 min-w-[40px] flex-1 items-center justify-center rounded-xl border border-emerald-500/25 bg-emerald-500/[.065] text-emerald-300 disabled:opacity-40 active:bg-emerald-500/15"
                         >
-                          {copyBusy ? <LoaderCircle size={15} className="animate-spin" /> : <Copy size={15} />}<span className="text-[9px] font-bold leading-none">{copyBusy ? 'Copiando' : 'Copiar'}</span>
+                          {copyBusy ? <LoaderCircle size={15} className="animate-spin" /> : <Copy size={15} />}<span className="sr-only">{copyBusy ? 'Copiando' : 'Copiar'}</span>
                         </button>
                       )}
-                      {!isGroupedStop&&navigationLinks?.maps&&<a href={navigationLinks.maps} target="_blank" rel="noopener noreferrer" data-no-card-swipe="true" aria-label="Abrir destino no mapa" onClick={event=>event.stopPropagation()} className="flex h-12 min-w-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl border border-sky-500/25 bg-sky-500/[.06] text-sky-300"><Navigation size={15}/><span className="text-[9px] font-bold leading-none">Mapa</span></a>}
-                      {normalizedWhatsappPhone && <a href={`https://wa.me/${normalizedWhatsappPhone}?text=${encodeURIComponent('Olá! Sou o entregador da Da Família Lanches e já cheguei com seu pedido. Estou no portão.')}`} target="_blank" rel="noreferrer" aria-label="Chamar cliente no WhatsApp" onClick={event=>event.stopPropagation()} className="flex h-12 min-w-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl border border-emerald-500/20 bg-emerald-500/[.05] text-emerald-300"><MessageCircle size={15}/><span className="text-[9px] font-bold leading-none">Contato</span></a>}
+                      {!isGroupedStop&&navigationLinks?.maps&&<a href={navigationLinks.maps} target="_blank" rel="noopener noreferrer" data-no-card-swipe="true" aria-label="Abrir destino no mapa" onClick={event=>event.stopPropagation()} className="flex h-10 min-w-[40px] flex-1 items-center justify-center rounded-xl border border-sky-500/25 bg-sky-500/[.06] text-sky-300"><Navigation size={15}/><span className="sr-only">Mapa</span></a>}
+                      {normalizedWhatsappPhone && <a href={`https://wa.me/${normalizedWhatsappPhone}?text=${encodeURIComponent('Olá! Sou o entregador da Da Família Lanches e já cheguei com seu pedido. Estou no portão.')}`} target="_blank" rel="noreferrer" aria-label="Chamar cliente no WhatsApp" onClick={event=>event.stopPropagation()} className="flex h-10 min-w-[40px] flex-1 items-center justify-center rounded-xl border border-emerald-500/20 bg-emerald-500/[.05] text-emerald-300"><MessageCircle size={15}/><span className="sr-only">Contato</span></a>}
                       <Link
                          href={withCurrentOperationalReturnTo(`/entregas/editar?id=${encodeURIComponent(delivery.id)}${operationalDateQuery}`)}
                          data-no-card-swipe="true"
                          onClick={(event) => { event.stopPropagation();event.preventDefault();impact(ImpactStyle.Light);router.push(withCurrentOperationalReturnTo(`/entregas/editar?id=${encodeURIComponent(delivery.id)}${operationalDateQuery}`,true)); }}
                          aria-label="Editar pedido sem expandir o card"
                          title="Editar pedido"
-                         className="flex h-12 min-w-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl border border-zinc-700 bg-zinc-950/80 text-zinc-300 active:bg-zinc-800"
-                       ><Pencil size={15} /><span className="text-[9px] font-bold leading-none">Editar</span></Link>
-                      {canReorder && <div role="group" aria-label="Subir ou descer parada" className="flex min-w-[80px] flex-[2_1_80px] items-center overflow-hidden rounded-xl border border-sky-500/25 bg-sky-500/[.05]">
+                         className="flex h-10 min-w-[40px] flex-1 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-950/80 text-zinc-300 active:bg-zinc-800"
+                       ><Pencil size={15} /><span className="sr-only">Editar</span></Link>
+                      {canReorder && <div role="group" aria-label="Subir ou descer parada" className="flex min-w-[72px] flex-[1.6_1_72px] items-center overflow-hidden rounded-xl border border-sky-500/25 bg-sky-500/[.05]">
                         <button type="button" aria-label="Mover uma posição para cima" disabled={reorderBusy || (position || 1) <= 1} onClick={event=>{event.stopPropagation();void moveStop(Math.max(0,(position||1)-2));}} className="grid h-10 min-w-[40px] flex-1 place-items-center text-sky-200 disabled:opacity-30"><ArrowUp size={14}/></button>
                         <button type="button" aria-label="Mover uma posição para baixo" disabled={reorderBusy || (position || 1) >= pendingCount} onClick={event=>{event.stopPropagation();void moveStop(position||1);}} className="grid h-10 min-w-[40px] flex-1 place-items-center text-sky-200 disabled:opacity-30"><ArrowDown size={14}/></button>
                       </div>}
