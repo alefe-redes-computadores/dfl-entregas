@@ -18,7 +18,7 @@ export function recordedSettlementRows(expense:OperationalExpense,detailed=false
  count('Serviços na regra registrada',expense.settlement_remunerable_count);
  money('Recebido em espécie',expense.settlement_cash_in_hand);
  money('Troco registrado',expense.settlement_cash_change);
- money('Líquido em espécie',expense.settlement_cash_collected);
+ money('Valor dos pedidos em dinheiro',expense.settlement_cash_collected);
  money('Devolvido à loja',expense.settlement_cash_handed_over_amount);
  money('Retido pelo motoboy',expense.settlement_cash_retained);
  money(expense.settlement_direction==='store_credit'?'Diferença a devolver à loja':expense.settlement_direction==='motoboy_credit'?'Diferença a pagar ao motoboy':'Diferença calculada no registro',expense.settlement_cash_balance);
