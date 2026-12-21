@@ -741,9 +741,18 @@ export async function consumeDflSiteOrderUpdatedPersisted(
     const causal=event.causation_id||'';
     const logisticsMirror=/__reverse-logistics-[a-f0-9]{64}$/.test(event.event_id) &&
       /^evt-v1__delivery\.(?:out_for_delivery|completed)__/.test(causal);
-    const applyIncoming = !acceptance && incomingWins(incoming, current) &&
+    const revision=event.payload.commercialRevisionRef, previousRevision=delivery.site_commercial_revision_ref;
+    const newRevision=Boolean(revision&&(!previousRevision||revision.revision>previousRevision.revision));
+    const revisionCompatible=!previousRevision||Boolean(revision&&(revision.revision>previousRevision.revision||(revision.revision===previousRevision.revision&&revision.eventId===previousRevision.eventId)));
+    const applyIncoming = !acceptance && incomingWins(incoming, current) && (incomingCancelled||revisionCompatible) &&
       (!currentCancelled || incomingCancelled) &&
       (!(delivery.completed===true || previousTerminal) || incomingTerminal || incomingCancelled);
+    // A revision must never disappear behind an unrelated last-event clock.
+    // Retain the sender's durable obligation for explicit reconciliation.
+    if(revision&&previousRevision&&revision.revision===previousRevision.revision&&revision.eventId!==previousRevision.eventId)
+      throw Error('INTEGRATION_EVENT_CONFLICT');
+    if(newRevision&&!incomingCancelled&&!applyIncoming)
+      throw Error('Revisão comercial ainda não conciliada com a autoridade operacional.');
     // A late terminal mirror may be older than a subsequent commercial edit.
     // It advances ONLY status/history; never overwrite newer prices/contact.
     const statusOnlyMirror=!acceptance && !applyIncoming && !currentCancelled && logisticsMirror &&
@@ -761,6 +770,11 @@ export async function consumeDflSiteOrderUpdatedPersisted(
     if (applyIncoming) {
       // Financial confirmation and logistics use different clocks. Late commercial
       // events cannot restore a cash collection after the local paid conversion.
+      if(newRevision&&!incomingCancelled){
+        if(currentTerminal)throw Error("Revisão comercial recebida após encerramento operacional.");
+        if(delivery.route_id){const route=await tx.get(adminDb.collection("routes").doc(delivery.route_id));if(route.data()?.started_at||route.data()?.departure_time)throw Error("Revisão comercial recebida após saída da rota.");}
+        if(delivery.is_paid===true&&Math.round(Number(delivery.value)*100)!==Math.round(event.payload.total*100))throw Error("Revisão comercial exige conciliação do pagamento confirmado.");
+      }
       const converted=delivery.site_cash_pix_conversion_v1;
       const commercial= commercialSnapshotFromSite(event.payload);
       // Older event producers omit this field. An explicit null clears it.
@@ -832,7 +846,8 @@ export async function consumeDflSiteOrderUpdatedPersisted(
           site_order_coupon: typeof event.payload.cupom === 'string' && event.payload.cupom.trim() ? event.payload.cupom.trim() : null,
           site_order_reward_id: typeof event.payload.rewardId === 'string' && event.payload.rewardId.trim() ? event.payload.rewardId.trim() : null,
           site_order_commercial: commercial,
-          ...(!siteCancelled&&!siteFinalized&&!delivery.completed ? preparationReviewForChange(delivery,commercial,event.event_id,incoming.timestamp) ?? {} : {}),
+          ...(newRevision&&!siteCancelled?{site_commercial_revision_ref:revision}:{}),
+          ...(!siteCancelled&&!siteFinalized&&!delivery.completed ? preparationReviewForChange(delivery,commercial,newRevision&&revision?revision.eventId:event.event_id,incoming.timestamp,newRevision) ?? {} : {}),
           value: event.payload.total,
           customer_charge: event.payload.total,
           ...(event.payload.paymentConfirmed===true&&normalizeSitePaymentMethod(event.payload.metodoPagamento)==='pix'&&!siteCancelled&&delivery.payment_method==='pix'?{is_paid:true,payment_state:'paid'}:{}),

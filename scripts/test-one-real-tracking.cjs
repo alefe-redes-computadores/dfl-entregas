@@ -180,6 +180,38 @@ let servers=[];
  assert(addedDelivery.site_order_commercial.items.some(i=>i.id===extraId&&i.quantity===1&&i.unit_price===7));
  assert.equal(addedDelivery.preparation_review.event_id,added.eventId);
  console.log('V18: new authoritative catalog item, read-only quote, stale price rejected, idempotent receipt, real signed delivery review PASS');
+ // V19/V20: exact commercial review ACK, written with the local review and
+ // relayed through the existing signed transport. No status/tracking mutation.
+ const ackBuilder=entregas('lib/integration/atomicPreparationReviewRecord.ts');
+ const selectedCurrent=preparation.preparationReviewTasks(addedDelivery.preparation_review).map(task=>task.id);
+ const confirmedAt=new Date(Date.now()+100).toISOString();
+ const ackPatch=preparation.confirmPreparationReview(addedDelivery,added.eventId,selectedCurrent,confirmedAt);
+ const record=ackBuilder.buildAtomicPreparationReviewRecord({...addedDelivery,...ackPatch,id:editDelivery.id});
+ assert.equal(record.causation_id,added.eventId);
+ assert.equal(record.payload.commercialRevisionRef.revision,2);
+ await bDb.runTransaction(async tx=>{const snap=await tx.get(editDelivery);assert.equal(snap.data().preparation_review.event_id,added.eventId);
+   tx.update(editDelivery,ackPatch);tx.create(outbox(bDb,record.event_id),record);});
+ const ackEvent=Object.fromEntries(Object.entries(record).filter(([key])=>['event_id','event_type','occurred_at','source_system','entity_type','entity_id','schema_version','payload','correlation_id','causation_id'].includes(key)));
+ const beforeAck=(await editRef.get()).data();
+ const ackRelay=entregas('lib/integration/server/reverseRelay.ts');
+ const receipt=await ackRelay.drainReverseIntegrationEventIds([record.event_id]);
+ assert.equal(receipt.sent,1,JSON.stringify(receipt));
+ const afterAck=(await editRef.get()).data();
+ assert.equal(afterAck.commercialRevisionAcknowledgement.eventId,added.eventId);
+ assert.equal(afterAck.commercialRevisionAcknowledgement.revision,2);
+ assert.equal(afterAck.status,beforeAck.status);assert.equal(afterAck.total,beforeAck.total);
+ assert.equal(afterAck.deliveryTrackingLastEventId,beforeAck.deliveryTrackingLastEventId);
+ assert.equal((await direct(s.url,ackEvent,true)).status,200);
+ const forged={...ackEvent,payload:{...ackEvent.payload,acknowledgedAt:new Date(Date.parse(confirmedAt)+1).toISOString()},occurred_at:new Date(Date.parse(confirmedAt)+1).toISOString()};
+ assert.equal((await direct(s.url,forged,true)).status,409);
+ const oldPatch=preparation.confirmPreparationReview(editedDelivery,editResult.eventId,preparation.preparationReviewTasks(editedDelivery.preparation_review).map(t=>t.id),confirmedAt);
+ const oldRecord=ackBuilder.buildAtomicPreparationReviewRecord({...editedDelivery,...oldPatch,id:editDelivery.id});
+ const oldEvent=Object.fromEntries(Object.entries(oldRecord).filter(([key])=>Object.hasOwn(ackEvent,key)));
+ const oldResponse=await direct(s.url,oldEvent,true);assert.equal(oldResponse.status,201);
+ assert.equal((await oldResponse.json()).stale_ignored,true);
+ assert.equal((await editRef.get()).data().commercialRevisionAcknowledgement.eventId,added.eventId);
+ console.log('V20 exact revision ACK: transactional source, signed relay, replay, collision, stale receipt, unchanged status/total/tracking PASS');
+
 
 
  await bDb.collection('routes').doc(routeId).set({name:'Synthetic route',started_at:new Date().toISOString(),status:'na_rua'});

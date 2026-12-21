@@ -15,7 +15,7 @@ import { orderConfirmationCode } from '@/lib/operation/ifoodOrderCode';
 import { departureStopSummary } from '@/lib/operation/departure-stop-summary';
 import { aggregateRouteBeverages } from '@/lib/operation/route-beverage-checklist';
 import { SiteOrderSnapshot } from '@/components/home/SiteOrderSnapshot';
-import { departureManifest,departureTaskKeys,pendingPreparationReviews,departureTaskFingerprints,matchingDepartureTasks,taskContextFingerprint,type DepartureTaskReceipts } from '@/lib/operation/route-departure-readiness';
+import { departureManifest,departureTaskKeys,pendingPreparationReviews,departureTaskFingerprints,matchingDepartureTasks,taskContextFingerprint,departureDraftVersion,requiresContextualDepartureInstructions,type DepartureDraftVersion,type DepartureTaskReceipts } from '@/lib/operation/route-departure-readiness';
 import { deriveDeliveryPaymentState } from '@/lib/delivery-finance';
 import { deliverySplitStatus } from '@/lib/delivery-payment-split';
 import { useOperationalDialog } from '@/hooks/useOperationalDialog';
@@ -30,6 +30,7 @@ type Props = {
   onClose: () => void;
   onConfirm: (signature:string) => void | Promise<void>;
   onPrepare?: (signature:string) => void | Promise<void>;
+  onSavePartial?: (expected:DepartureDraftVersion, receipts:DepartureTaskReceipts) => void | Promise<void>;
 };
 
 export function RouteDepartureChecklist({
@@ -42,14 +43,16 @@ export function RouteDepartureChecklist({
   onClose,
   onConfirm,
   onPrepare,
+  onSavePartial,
 }: Props) {
   const { active: deliveries, signature, ready } = useMemo(
     () => departureManifest(route, allDeliveries), [route, allDeliveries],
   );
   const [draft,setDraft]=useState<DepartureTaskReceipts|null>(null);
+  const draftVersion=useRef<DepartureDraftVersion|null>(null);
   const panelRef=useRef<HTMLDivElement>(null),closeRef=useRef<HTMLButtonElement>(null);
   const submitFlight=useRef(false);
-  const [submitMode,setSubmitMode]=useState<'prepare'|'depart'|null>(null);
+  const [submitMode,setSubmitMode]=useState<'prepare'|'depart'|'partial'|null>(null);
 
   const router=useRouter();
   const kitchenReviews=pendingPreparationReviews(deliveries);
@@ -126,7 +129,8 @@ export function RouteDepartureChecklist({
   const taskFingerprints=departureTaskFingerprints(route,deliveries);
   // The store receipt covers delivery facts, not mutable external customer/courier preferences.
   // Require contextual instructions again whenever these need independent verification.
-  if(hasIfoodOrders||deliveries.some(d=>!d.address_string?.trim())){
+  const contextualInstructions=requiresContextualDepartureInstructions(deliveries);
+  if(contextualInstructions){
     taskFingerprints.instructions+=taskContextFingerprint([ifoodConfirmationMode,checklist.map(item=>[item.id,item.missingAddress]),deliveries.map(d=>getCustomerById(d.customer_id)?.address??null)]);
   }
   const savedTaskReceipts=route.departure_task_receipts??(ready?taskFingerprints:null);
@@ -138,6 +142,22 @@ export function RouteDepartureChecklist({
     submitFlight.current=true;
     setSubmitMode(prepare?'prepare':'depart');
     try{if(prepare&&onPrepare)await onPrepare(signature);else if(!prepare)await onConfirm(signature);}
+    finally{submitFlight.current=false;setSubmitMode(null);}
+  };
+
+  const partialReceipts:DepartureTaskReceipts={};
+  for(const key of checked)if(key!=='instructions'||!contextualInstructions)partialReceipts[key]=taskFingerprints[key];
+  const currentDraftVersion=departureDraftVersion(route);
+  const draftStale=draftVersion.current!==null&&(draftVersion.current.updated_at!==currentDraftVersion.updated_at||draftVersion.current.ready_revision!==currentDraftVersion.ready_revision);
+  const partialChanged=Object.keys({...partialReceipts,...savedTaskReceipts}).some(key=>
+    partialReceipts[key as keyof DepartureTaskReceipts]!==savedTaskReceipts?.[key as keyof DepartureTaskReceipts]);
+  const canSavePartial=Boolean(onSavePartial&&draft&&partialChanged&&!draftStale&&taskKeys.length&&
+    route.status==='aberta'&&!route.started_at&&!route.departure_time);
+  const submitPartial=async()=>{
+    if(busy||submitFlight.current||!canSavePartial||!onSavePartial||!draftVersion.current)return;
+    submitFlight.current=true;
+    setSubmitMode('partial');
+    try{await onSavePartial(draftVersion.current,partialReceipts);}
     finally{submitFlight.current=false;setSubmitMode(null);}
   };
 
@@ -208,11 +228,13 @@ export function RouteDepartureChecklist({
           {taskKeys.map(key=>{
             const row=taskRows[key],marked=checked.includes(key);
             return <div key={key} className="rounded-xl border border-zinc-800/80"><button type="button" role="checkbox" aria-checked={marked} disabled={busy}
-              onClick={()=>setDraft(previous=>{
+              onClick={()=>{
+                if(!draftVersion.current)draftVersion.current=departureDraftVersion(route);
+                setDraft(previous=>{
                 const next:{[K in typeof key]?:string}={...(previous??savedTaskReceipts??{})};
                 if(marked)delete next[key];else next[key]=taskFingerprints[key];
                 return next;
-              })}
+              });}}
               className={'flex min-h-[52px] w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400 '+(marked?'border-emerald-500/20 bg-emerald-500/[.08]':'border-zinc-800 bg-transparent')}>
               {marked?<CheckCircle2 size={22} className="shrink-0 text-emerald-400"/>:<Circle size={22} className="shrink-0 text-zinc-500"/>}
               <span className="min-w-0"><span className={'block text-xs font-bold '+(marked?'text-zinc-300 ':'text-zinc-100')}>{row.title}</span><span className="mt-1 block text-[11px] text-zinc-400">{row.detail}</span></span>
@@ -375,19 +397,24 @@ export function RouteDepartureChecklist({
         >
           {busy ? <LoaderCircle size={18} className="animate-spin" /> : <CheckCircle2 size={18} />}
           {busy
-            ? submitMode==='prepare' ? 'Salvando conferência…' : busySeconds >= 4
+            ? submitMode==='prepare'||submitMode==='partial' ? 'Salvando conferência…' : busySeconds >= 4
               ? 'Conferindo gravação da rota…'
               : 'Registrando saída...'
             : complete?'Tudo conferido · Iniciar rota':kitchenReviews.length?'Conferir revisão de pedidos':'Conferir itens pendentes'}
         </button>
-        {onPrepare&&<button type="button" disabled={busy||!complete} onClick={()=>void submit(true)} className="mt-2 min-h-11 w-full rounded-xl text-xs font-bold text-sky-300 disabled:text-zinc-600">Salvar conferência para sair depois</button>}
+        {onPrepare&&(!onSavePartial||complete)&&<button type="button" disabled={busy||!complete} onClick={()=>void submit(true)} className="mt-2 min-h-11 w-full rounded-xl text-xs font-bold text-sky-300 disabled:text-zinc-600">Salvar conferência para sair depois</button>}
+        {!complete&&onSavePartial&&<>
+          {contextualInstructions&&checked.includes('instructions')&&<p className="mt-1 text-xs text-zinc-300">Destinos com dados externos serão conferidos novamente ao reabrir.</p>}
+          {draftStale&&<p role="status" className="mt-1 text-xs text-amber-300">A rota foi atualizada. Reabra a conferência para salvar o progresso.</p>}
+          <button type="button" disabled={busy||!canSavePartial} onClick={()=>void submitPartial()} className="mt-2 min-h-11 w-full rounded-xl text-xs font-bold text-sky-300 disabled:text-zinc-600">Salvar conferência parcial</button>
+        </>}
         {busy && (
           <div className="mt-3" aria-live="polite">
             <div className="h-1 overflow-hidden rounded-full bg-zinc-900">
               <div className="h-full w-1/2 animate-pulse rounded-full bg-sky-400" />
             </div>
             <p className="mt-2 text-center text-[10px] leading-relaxed text-zinc-500">
-              {submitMode==='prepare'
+              {(submitMode==='prepare'||submitMode==='partial')
                 ? 'Salvando apenas a conferência, sem registrar saída.'
                 : busySeconds >= 4
                 ? 'A confirmação da saída está em andamento. Aguarde o resultado.'

@@ -1,0 +1,7 @@
+{
+  "git": {
+    "deploymentEnabled": {
+      "engineering/one-absolute-intelligence-gold": false
+    }
+  }
+}

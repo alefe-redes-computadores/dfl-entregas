@@ -79,15 +79,15 @@ function reviewTask(kind:'added'|'removed',item:PreparationItem):PreparationRevi
 }
 /** Only the winning commercial revision calls this. Pending changes survive later
  * edits; superseded additions become removals, never a check on an absent line. */
-export function preparationReviewForChange(delivery:Delivery, next:NonNullable<Delivery['site_order_commercial']>, eventId:string, occurredAt:string) {
+export function preparationReviewForChange(delivery:Delivery, next:NonNullable<Delivery['site_order_commercial']>, eventId:string, occurredAt:string, force=false) {
   const oldItems=preparationItems(delivery), newItems=preparationItems({...delivery,site_order_commercial:next});
   const oldMap=new Map(oldItems.map(item=>[item.key,item])), newMap=new Map(newItems.map(item=>[item.key,item]));
   const additions=newItems.filter(item=>!oldMap.has(item.key));
   const removals=oldItems.filter(item=>!newMap.has(item.key));
-  if(!additions.length&&!removals.length)return null;
+  if(!force&&!additions.length&&!removals.length)return null;
   const status=String(delivery.site_order_status??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
   const started=Boolean(delivery.preparation_started_at||delivery.preparation_ready_at||delivery.pickup_ready_at||delivery.preparation_checklist?.length||/producao|pronto|saiu/.test(status));
-  if(!started)return null;
+  if(!started&&!force)return null;
   const tasks=new Map<string,PreparationReviewTask>();
   const previous=delivery.preparation_review;
   if(previous&&!previous.acknowledged_at)for(const task of preparationReviewTasks(previous)){
@@ -98,6 +98,7 @@ export function preparationReviewForChange(delivery:Delivery, next:NonNullable<D
   }
   for(const item of removals)tasks.set(item.key,reviewTask('removed',item));
   for(const item of additions)tasks.set(item.key,reviewTask('added',item));
+  if(!tasks.size)tasks.set("legacy",{id:"legacy",kind:"legacy",item_key:"",label:"Conferir a revisão comercial atual do pedido"});
   const list=[...tasks.values()];
   return {
     preparation_checklist:(delivery.preparation_checklist??[]).filter(key=>oldMap.has(key)&&newMap.has(key)&&!tasks.has(key)),

@@ -17,11 +17,13 @@ import {useState} from 'react';
 import {PreparationReviewNotice} from '@/components/deliveries/PreparationReviewNotice';
 import {RouteDepartureChecklist} from '@/components/routes/RouteDepartureChecklist';
 import {buildRouteShareCard} from '@/lib/route-share-card';
+import {partialDeparturePatch} from '@/lib/operation/route-departure-readiness';
 import type {Route,Delivery} from '@/types';
 const route={id:'fixture-route',name:'Rota de teste',status:'aberta',change_money:0} as Route;
 const review={event_id:'fixture-review',occurred_at:'2026-12-20T10:00:00Z',added:1,removed:1,tasks:[{id:'add',kind:'added' as const,item_key:'new',label:'2x Combo atualizado',details:['2x Lanche','1x Fanta 1L']},{id:'remove',kind:'removed' as const,item_key:'old',label:'1x Combo anterior',details:['1x Lanche']} ]};
 export default function VisualFixture(){
  const [ack,setAck]=useState(false),[open,setOpen]=useState(false),[card,setCard]=useState(''),[labels,setLabels]=useState<string[]>([]);
+ const [savedRoute,setSavedRoute]=useState<Route>(route);
  const current={...review,...(ack?{acknowledged_at:'2026-12-20T10:01:00Z'}:{})};
  const delivery={id:'fixture-order',route_id:route.id,order_id:'TEST-01',customer_name:'Cliente sintético',address_string:'Endereço sintético',completed:false,origin:'loja',fulfillment_mode:'delivery',source_system:'dfl_site',value:30,customer_charge:30,is_paid:true,payment_method:'pix',drinks:'2x Fanta 1L',preparation_review:current} as Delivery;
  const generate=async()=>{
@@ -33,7 +35,7 @@ export default function VisualFixture(){
      setCard(output.dataUrl);setLabels(texts);
    }finally{proto.fillText=original;}
  };
- return <main className="mx-auto max-w-md space-y-4 p-4"><PreparationReviewNotice review={current} busy={false} onAcknowledge={()=>setAck(true)}/><button type="button" onClick={()=>setOpen(true)} className="min-h-11 w-full rounded-xl bg-zinc-800 text-sm text-zinc-100">Abrir expedição de laboratório</button><button type="button" onClick={()=>void generate()} className="min-h-11 w-full rounded-xl bg-zinc-800 text-sm text-zinc-100">Gerar imagem de conferência</button>{card&&<img alt="Checklist gerado" src={card} data-labels={JSON.stringify(labels)} className="w-full"/>}{open&&<RouteDepartureChecklist route={route} deliveries={[delivery]} getCustomerById={()=>undefined} onClose={()=>setOpen(false)} onConfirm={()=>{}} onPrepare={()=>{}} isPrivacyMode/>}</main>;
+ return <main className="mx-auto max-w-md space-y-4 p-4"><PreparationReviewNotice review={current} busy={false} onAcknowledge={()=>setAck(true)}/><button type="button" onClick={()=>setOpen(true)} className="min-h-11 w-full rounded-xl bg-zinc-800 text-sm text-zinc-100">Abrir expedição de laboratório</button><button type="button" onClick={()=>void generate()} className="min-h-11 w-full rounded-xl bg-zinc-800 text-sm text-zinc-100">Gerar imagem de conferência</button>{card&&<img alt="Checklist gerado" src={card} data-labels={JSON.stringify(labels)} className="w-full"/>}{open&&<RouteDepartureChecklist route={savedRoute} deliveries={[delivery]} getCustomerById={()=>undefined} onClose={()=>setOpen(false)} onConfirm={()=>{}} onPrepare={()=>{}} onSavePartial={(expected,receipts)=>{setSavedRoute({...savedRoute,...partialDeparturePatch(savedRoute,[delivery],expected,receipts,'2026-12-20T10:02:00Z')});setOpen(false);}} isPrivacyMode/>}</main>;
 }`);
 const env={PATH:process.env.PATH,HOME:process.env.HOME,CI:'true',NODE_ENV:'development',NEXT_TELEMETRY_DISABLED:'1',NEXT_PUBLIC_FIREBASE_API_KEY:'fixture-not-a-real-key',NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN:'fixture.invalid',NEXT_PUBLIC_FIREBASE_PROJECT_ID:'demo-one-kitchen-visual',NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET:'fixture.invalid',NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID:'1234567890',NEXT_PUBLIC_FIREBASE_APP_ID:'1:1234567890:web:fixture'};
 const port=4872,url='http://127.0.0.1:'+port;
@@ -60,10 +62,21 @@ const artifacts=path.join(root,'one-kitchen-visual-evidence');fs.mkdirSync(artif
    await page.getByRole('button',{name:'Abrir expedição de laboratório'}).click();
    const dialog=page.getByRole('dialog',{name:'Conferir saída'});
    await dialog.getByRole('status',{name:'Revisões de preparo'}).waitFor();
-   assert(await dialog.getByRole('button',{name:'Salvar conferência para sair depois'}).isDisabled());
+   assert.equal(await dialog.getByRole('button',{name:'Salvar conferência para sair depois'}).count(),0,'incomplete checklist shows only partial-save secondary action');
+   const partial=dialog.getByRole('button',{name:'Salvar conferência parcial'});
+   assert(await partial.isDisabled());
    assert(await dialog.getByRole('button',{name:'Conferir revisão de pedidos'}).isDisabled());
    assert(await dialog.getByRole('button',{name:/Pedido #TEST-01/}).isVisible());
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'document must not overflow');
+   await dialog.getByRole('checkbox',{name:/Bebidas/}).click();
+   assert(await partial.isEnabled(),'checked task enables partial save');
+   await partial.click();
+   await dialog.waitFor({state:'hidden'});
+   await page.getByRole('button',{name:'Abrir expedição de laboratório'}).click();
+   await dialog.waitFor();
+   assert(await dialog.getByRole('checkbox',{name:/Bebidas/}).isChecked(),'saved beverage task restored after closing modal');
+   assert(!await dialog.getByRole('checkbox',{name:/Pedidos e embalagens/}).isChecked(),'unchecked package task not invented on reload');
+   assert(await dialog.getByRole('button',{name:'Conferir revisão de pedidos'}).isDisabled(),'partial receipt cannot unlock departure');
    const pendingBoxes=dialog.getByRole('checkbox');
    for(let i=0;i<await pendingBoxes.count();i++)if(!await pendingBoxes.nth(i).isChecked())await pendingBoxes.nth(i).click();
    assert(await dialog.getByRole('button',{name:'Conferir revisão de pedidos'}).isDisabled(),'checking packages cannot bypass revision');
@@ -78,6 +91,7 @@ const artifacts=path.join(root,'one-kitchen-visual-evidence');fs.mkdirSync(artif
    await page.getByRole('button',{name:'Abrir expedição de laboratório'}).click();
    await dialog.waitFor();
    assert.equal(await dialog.getByRole('status',{name:'Revisões de preparo'}).count(),0);
+   assert(await dialog.getByRole('checkbox',{name:/Bebidas/}).isChecked(),'unrelated kitchen ACK preserves beverage receipt');
    const boxes=dialog.getByRole('checkbox');
    for(let i=0;i<await boxes.count();i++)if(!await boxes.nth(i).isChecked())await boxes.nth(i).click();
    assert(await dialog.getByRole('button',{name:'Salvar conferência para sair depois'}).isEnabled());
@@ -101,6 +115,6 @@ const artifacts=path.join(root,'one-kitchen-visual-evidence');fs.mkdirSync(artif
    }
    assert.deepEqual(errors,[]);await ctx.close();
   }
-  console.log('ONE actual review and departure components: 320/390/768, gate, acknowledgement presentation, no overflow PASS');
+  console.log('ONE actual review and departure components: 320/390/768, gate, acknowledgement presentation, partial save/reopen, kitchen gate, no overflow PASS');
  }finally{if(browser)await browser.close();server.kill('SIGTERM');}
 })().catch(error=>{console.error(error);process.exitCode=1});

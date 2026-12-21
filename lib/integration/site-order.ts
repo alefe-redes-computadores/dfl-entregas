@@ -33,6 +33,7 @@ export interface DflSiteDeliverySnapshotV1 {
 }
 
 export interface DflSiteOrderEventPayloadV1 {
+  commercialRevisionRef?: {revision:number;eventId:string};
   orderId: string;
   sourceSystem: 'dfl_site';
   orderSchemaVersion: number;
@@ -138,6 +139,8 @@ export function isDflSiteOrderPayloadV1(
   // Reject incompatible future payloads BEFORE transactional identity/persistence.
   if (!isRecord(value) || !legacySiteOrderCanPreserveContent(value)) return false;
 
+  const revision=value.commercialRevisionRef;
+  if(revision!==undefined&&(!isRecord(revision)||!Number.isSafeInteger(revision.revision)||Number(revision.revision)<1||typeof revision.eventId!=="string"||typeof value.orderId!=="string"||!revision.eventId.startsWith("evt-v1__order.updated__"+encodeURIComponent(value.orderId)+"__commercial-")||! /^[a-zA-Z0-9-]{16,80}$/.test(revision.eventId.split("__commercial-").pop()||"")))return false;
   const tipoEntrega = value.tipoEntrega;
 
   if (tipoEntrega !== 'delivery' && tipoEntrega !== 'pickup') {

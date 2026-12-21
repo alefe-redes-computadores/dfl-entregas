@@ -127,6 +127,43 @@ export function departureTaskFingerprints(route:Route,deliveries:readonly Delive
 export function matchingDepartureTasks(current:Record<DepartureTask,string>,saved:DepartureTaskReceipts|null|undefined,keys:readonly DepartureTask[]):DepartureTask[]{
  return keys.filter(key=>typeof saved?.[key]==='string'&&saved[key]===current[key]);
 }
+/** A partial save is an exact replacement of explicitly selected receipts.
+ * No departure signature, readiness, messaging or financial side effect is produced.
+ * External iFood/consumer context has no authoritative receipt here: it must
+ * be visibly reconfirmed on opening the checklist. */
+export type DepartureDraftVersion = {updated_at:string|null;ready_revision:number};
+export function departureDraftVersion(route:Route):DepartureDraftVersion {
+ return {updated_at:route.updated_at??null,ready_revision:route.departure_ready_revision??0};
+}
+export function requiresContextualDepartureInstructions(deliveries:readonly Delivery[]):boolean {
+ return deliveries.some(d=>d.origin==='ifood'||!d.address_string?.trim());
+}
+export function assertDepartureDraftVersion(route:Route,expected:DepartureDraftVersion){
+ if(route.status!=='aberta'||route.started_at||route.departure_time||
+  (route.updated_at??null)!==expected.updated_at||(route.departure_ready_revision??0)!==expected.ready_revision)
+  throw new RouteDepartureConflict();
+}
+export function partialDeparturePatch(route:Route,deliveries:readonly Delivery[],expected:DepartureDraftVersion,requested:DepartureTaskReceipts,updatedAt:string):Partial<Route>{
+ assertDepartureDraftVersion(route,expected);
+ const active=routeDepartureActiveDeliveries(route,deliveries);
+ if(!active.length)throw new RouteDepartureConflict();
+ const facts=departureTaskFingerprints(route,active);
+ const allowed:readonly DepartureTask[]=['packages','beverages','card','cash','instructions'];
+ const receipts:DepartureTaskReceipts={};
+ for(const key of Object.keys(requested)){
+  if(!allowed.includes(key as DepartureTask))throw new RouteDepartureConflict();
+  const task=key as DepartureTask;
+  if((task==='instructions'&&requiresContextualDepartureInstructions(active))||requested[task]!==facts[task])
+   throw new RouteDepartureConflict();
+  receipts[task]=facts[task];
+ }
+ return {departure_task_receipts:receipts,departure_ready_at:null,departure_ready_by_uid:null,
+  departure_ready_signature:null,departure_ready_count:0,departure_ready_revision:(route.departure_ready_revision??0)+1,
+  departure_ready_revoked_at:route.departure_ready_at?updatedAt:route.departure_ready_revoked_at??null,
+  departure_ready_last_confirmed_at:route.departure_ready_at??route.departure_ready_last_confirmed_at??null,
+  updated_at:updatedAt};
+}
+
 export function assertAssociationStartState(observed:Route|undefined|null,remote:Route){
  if(!observed||observed.id!==remote.id||Boolean(observed.started_at||observed.departure_time)!==Boolean(remote.started_at||remote.departure_time))throw Error('A situação da rota mudou. Confira os pedidos antes de vincular.');
 }

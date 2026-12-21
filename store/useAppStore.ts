@@ -99,13 +99,14 @@ import { shouldAlertSiteOrderNow } from '@/lib/operation/site-order-alert-policy
 import { buildSmartRouteOrder, deliveryPoint } from '@/lib/route-intelligence';
 import { kickSiteRoute } from '@/lib/integration/client/routeKick';
 import { buildAtomicManualPixRecord, buildAtomicSitePixRecord } from '@/lib/integration/atomicPixRecord';
+import { buildAtomicPreparationReviewRecord } from '@/lib/integration/atomicPreparationReviewRecord';
 import {
   clampStockExit,
   roundStockQuantity,
   stockExitExceeds,
 } from '@/lib/stock-precision';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
-import { isRouteDepartureReady, pendingPreparationReviews, routeDepartureSignature, routeDepartureActiveDeliveries,assertAssociationStartState,membershipReceipt,RouteDepartureConflict,recoverRouteDepartureConflict,reconcileDepartureSignature,departureTaskFingerprints } from '@/lib/operation/route-departure-readiness';
+import { isRouteDepartureReady, pendingPreparationReviews, routeDepartureSignature, routeDepartureActiveDeliveries,assertAssociationStartState,membershipReceipt,RouteDepartureConflict,recoverRouteDepartureConflict,reconcileDepartureSignature,departureTaskFingerprints,assertDepartureDraftVersion,partialDeparturePatch,type DepartureDraftVersion,type DepartureTaskReceipts } from '@/lib/operation/route-departure-readiness';
 import { assertSiteRouteAllocation, siteInboxProjection } from '@/lib/operation/siteInboxPolicy';
 import { activeRouteDeliveries, canAutoCloseRoute } from '@/lib/route-closure-eligibility';
 import { groupStockSupplyItems, planStockSupplyLedger } from '@/lib/stock-supply-ledger';
@@ -436,6 +437,7 @@ interface AppState {
   addRoute: (route: Route, options?:{suggestedSequence?:boolean}) => Promise<void>;
   updateRoute: (routeId: string, data: Partial<Route>, expectedUpdatedAt?: string|null) => Promise<void>;
   /** Persistência transacional; nunca confirmar prontidão apenas no cache offline. */
+  saveRouteDepartureTaskDraft: (routeId:string, expected:DepartureDraftVersion, receipts:DepartureTaskReceipts) => Promise<void>;
   setRouteDepartureReady: (routeId: string, ready: boolean, expectedSignature?:string) => Promise<void>;
   startRoute: (routeId: string, expectedSignature?:string) => Promise<void>;
   deleteRoute: (routeId: string) => Promise<void>;
@@ -1321,6 +1323,34 @@ export const useAppStore = create<AppState>()(
           console.error('Erro ao atualizar rota:', error);
           throw error;
         }
+      },
+
+      saveRouteDepartureTaskDraft: async(routeId,expected,receipts)=>{
+        const current=get().routes.find(r=>r.id===routeId);
+        if(!current||isSyntheticOperationalRoute(routeId))throw Error('Rota operacional inexistente.');
+        const actorUid=get().user?.uid;
+        if(!actorUid)throw Error('Faça login antes de salvar a conferência.');
+        // Authoritative receipt CAS: no optimistic persisted state, no implicit ready/start.
+        const ref=doc(db,'routes',routeId);
+        const patch=await queueEntityWrite('routes',routeId,async()=>{
+          if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra a rota.');
+          assertDepartureDraftVersion(current,expected);
+          const memberRefs=(await getDocsFromServer(query(collection(db,'deliveries'),where('route_id','==',routeId)))).docs.map(s=>s.ref);
+          if(memberRefs.length>250)throw Error('Rota extensa. Revise os pedidos antes de conferir.');
+          return runTransaction(db,async tx=>{
+            const [snapshot,...memberSnapshots]=await Promise.all([tx.get(ref),...memberRefs.map(member=>tx.get(member))]);
+            if(!snapshot.exists())throw new RouteDepartureConflict();
+            const remote={...snapshot.data(),id:snapshot.id} as Route;
+            const remoteItems=memberSnapshots.filter(s=>s.exists()).map(s=>({...s.data(),id:s.id} as Delivery));
+            const fields=partialDeparturePatch(remote,remoteItems,expected,receipts,nextEntityRevision(remote.updated_at??null));
+            if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra a rota.');
+            tx.update(ref,sanitizeForFirebase(fields));
+            return fields;
+          });
+        }).catch(error=>recoverRouteDepartureConflict({error,refresh:()=>get().initData(),stillCurrent:()=>syncOwnerStillCurrent(actorUid,get().user?.uid),syncing:()=>get().isSyncing,syncFailed:()=>get().syncError}));
+        if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou após a conferência. Consulte a rota na conta original.');
+        set(state=>({routes:state.routes.map(r=>r.id===routeId&&(r.updated_at??null)===expected.updated_at&&
+          (r.departure_ready_revision??0)===expected.ready_revision?{...r,...patch}:r)}));
       },
 
       setRouteDepartureReady: async (routeId, ready, expectedSignature) => {
@@ -4624,10 +4654,17 @@ export const useAppStore = create<AppState>()(
         const acknowledged = await queueEntityWrite('deliveries',deliveryId,()=>runTransaction(db,async tx=>{
           if(!syncOwnerStillCurrent(owner,get().user?.uid))throw Error('A conta mudou. Reabra o pedido.');
           const ref=doc(db,'deliveries',deliveryId),snap=await tx.get(ref);
-          const current=snap.data() as Delivery|undefined;
-          if(!current||current.completed||isCancelledSiteDelivery(current))throw Error('Pedido indisponível para revisão.');
+          const current=snap.exists()?{...snap.data(),id:snap.id} as Delivery:undefined;
+          if(!owner||!current||current.completed||isCancelledSiteDelivery(current))throw Error('Pedido indisponível para revisão.');
           const patch=confirmPreparationReview(current,eventId,selected,new Date().toISOString());
+          const record=buildAtomicPreparationReviewRecord({...current,...patch});
+          const out=record?doc(db,'integration_outbox',encodeURIComponent(record.event_id)):null;
+          const existing=out?await tx.get(out):null;
+          if(existing?.exists()&&(!record||existing.data()?.causation_id!==record.causation_id||
+            existing.data()?.occurred_at!==record.occurred_at||existing.data()?.entity_id!==deliveryId))throw Error('Confirmação de revisão conflitante.');
+          if(!syncOwnerStillCurrent(owner,get().user?.uid))throw Error('A conta mudou. Reabra o pedido.');
           if(patch)tx.update(ref,patch);
+          if(out&&record&&!existing?.exists())tx.set(out,record);
           return patch??{preparation_review:current.preparation_review,preparation_checklist:current.preparation_checklist??[]};
         }));
         set(state=>({deliveries:state.deliveries.map(item=>item.id===deliveryId&&item.preparation_review?.event_id===eventId?{...item,...acknowledged}:item)}));

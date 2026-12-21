@@ -199,6 +199,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
   const reopenRoute = useAppStore((state) => state.reopenRoute);
   const startRoute = useAppStore((state) => state.startRoute);
   const setRouteDepartureReady = useAppStore((state) => state.setRouteDepartureReady);
+  const saveRouteDepartureTaskDraft=useAppStore(state=>state.saveRouteDepartureTaskDraft);
   const deleteRoute = useAppStore((state) => state.deleteRoute);
   const isPrivacyMode = useAppStore((state) => state.isPrivacyMode);
   const allRoutes = useAppStore((state) => state.routes);
@@ -1386,6 +1387,16 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
           onClose={() => setDepartureChecklistOpen(false)}
           onConfirm={confirmStartRoute}
           onPrepare={signature=>handleDepartureReady(true,signature)}
+          onSavePartial={async(expected,receipts)=>{
+            if(actionBusy)return;
+            setActionBusy(true);
+            try{
+              await saveRouteDepartureTaskDraft(route.id,expected,receipts);
+              setDepartureChecklistOpen(false);
+              toast.success('Conferência parcial salva. A rota continua em montagem.');
+            }catch(error){toast.error(error instanceof Error?error.message:'Não foi possível salvar a conferência.');}
+            finally{setActionBusy(false);}
+          }}
         />
       )}
 
