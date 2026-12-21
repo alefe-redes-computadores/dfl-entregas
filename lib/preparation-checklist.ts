@@ -25,6 +25,7 @@ export function preparationItems(delivery: Pick<Delivery, 'site_order_commercial
         const name = text(addon.name);
         if (name) details.push('Adicional: '+name);
       }
+      if(Number(item.compositionMissingCount)>0)details.push('Composição incompleta no registro — conferir cadastro');
       const observation = text(item.observation);
       if (observation) details.push('Observação: '+observation);
       rows.push({label:`${quantity(item.quantity)}x ${name}`,details});

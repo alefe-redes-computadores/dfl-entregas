@@ -389,7 +389,8 @@ function siteComposition(row:Record<string,unknown>, lineQuantity:number) {
       category:optionalString(c.category)??null,origin:optionalString(c.origin)??null,note:optionalString(c.note)??null}];
   }):[];
   return {...(detailsTitle?{detailsTitle}:{}),...(includedExtras?{includedExtras}:{}),
-    ...(detailsItems.length?{detailsItems}:{}),...(components.length?{components}:{})};
+    ...(detailsItems.length?{detailsItems}:{}),...(components.length?{components}:{}),
+    ...(Number.isSafeInteger(row.compositionMissingCount)&&Number(row.compositionMissingCount)>0?{compositionMissingCount:Number(row.compositionMissingCount)}:{})};
 }
 
 export function commercialSnapshotFromSite(payload: DflSiteOrderEventPayloadV1): SiteOrderCommercialSnapshot {

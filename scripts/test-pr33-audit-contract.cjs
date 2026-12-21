@@ -67,7 +67,14 @@ assert.match(resid('app/motoboys/page.tsx'),/<Suspense fallback=\{null\}><Motobo
 assert.match(resid('app/rotas/page.tsx'),/useOperationalDialog\(calendarPanel/,'calendário de rotas fecha por Escape/voltar e prende o foco');
 assert.match(resid('app/rotas/nova/page.tsx'),/useOperationalDialog\(motoboyPanel/,'cadastro de motoboy em rotas/nova fecha por Escape/voltar e prende o foco');
 assert.match(resid('app/estoque/page.tsx'),/grid-cols-4 gap-2"><Shortcut icon=\{ClipboardCheck\} label="Contagem"[\s\S]*label="Movimentar"/,'DS02: Movimentar é atalho direto da tela de estoque');
-assert.match(resid('app/estoque/compras/page.tsx'),/disabled:bg-zinc-800 disabled:text-zinc-400/,'DS05/DS08: CTA de compra desabilitado tem fundo sólido, sem texto aparecendo por trás');
+// Claude's premium token uses zinc-500 instead of zinc-400. Verify the
+// original visual invariant on the actual sticky purchase CTA, not an unrelated string.
+const purchaseCta=resid('app/estoque/compras/page.tsx').match(/disabled=\{busy \|\| !selectedProducts\.length\}\s+className="([^"]+)"/)?.[1];
+assert(purchaseCta,'DS05/DS08: CTA fixo de compra identificado');
+assert.match(purchaseCta,/\bdisabled:bg-zinc-800(?:\s|$)/,'DS05/DS08: fundo desabilitado sólido');
+assert.match(purchaseCta,/\bdisabled:text-zinc-(?:400|500)(?:\s|$)/,'DS05/DS08: texto desabilitado usa token neutro explícito');
+assert.match(purchaseCta,/\bdisabled:shadow-none(?:\s|$)/,'DS05/DS08: botão desabilitado sem sombra ativa');
+assert.doesNotMatch(purchaseCta,/(?:^|\s)(?:disabled:)?opacity-|disabled:bg-opacity-/,'DS05/DS08: não reduzir opacidade do CTA ou permitir conteúdo por trás');
 assert.match(resid('app/estoque/movimentar/page.tsx'),/aria-label="Prévia antes, movimento e depois"[\s\S]*Antes[\s\S]*Movimento[\s\S]*Depois/,'DS03: prévia antes, movimento e depois em linha');
 assert.match(r('app/estoque/precos/page.tsx'),/mt-1 text-\[11px\] font-black leading-tight text-zinc-200\">\{value\}/,'DS05: valores de preço nunca quebram no meio da palavra');
 assert.match(resid('app/estoque/movimentar/page.tsx'),/aria-label="Diminuir quantidade"[\s\S]*aria-label="Aumentar quantidade"/,'DS03: controles −/+ de quantidade ao lado do campo manual');

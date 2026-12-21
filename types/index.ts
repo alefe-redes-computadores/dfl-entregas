@@ -373,6 +373,7 @@ export interface SiteOrderAddonSnapshot {
 }
 
 export interface SiteOrderItemSnapshot {
+  compositionMissingCount?: number;
   components?: {id:string;name:string;quantity:number;category:string|null;origin:string|null;note:string|null}[];
   id?: string;
   name: string;
