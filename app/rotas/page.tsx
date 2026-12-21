@@ -18,6 +18,7 @@ import { useOperationalDialog } from '@/hooks/useOperationalDialog';
 import { matchesOperationSearch } from '@/lib/operation/searchR99';
 import { ContextualAssistantCard } from '@/components/assistant/ContextualAssistantCard';
 import { routeContextSignals } from '@/lib/operation/contextual-signals';
+import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 import { firstValidTimestamp } from '@/lib/reports/time';
 import { OPERATION_BATCH, OPERATION_FIRST_BATCH, nextProgressiveCount, progressiveCount } from '@/lib/operation/progressiveWindow';
 import { groupDeliveriesByStop } from '@/lib/route-stops';
@@ -86,6 +87,7 @@ export default function RoutesPage() {
   const [visibleLimit, setVisibleLimit] = useState(OPERATION_FIRST_BATCH);
   useEffect(() => { setVisibleLimit(OPERATION_FIRST_BATCH); }, [selectedDate, filter, query]);
 
+  const pendingReturns = useMemo(() => deliveries.filter(isAwaitingRedelivery).length, [deliveries]);
   const deliveriesByRoute = useMemo(() => {
     const map = new Map<string, typeof deliveries>();
 
@@ -228,8 +230,8 @@ export default function RoutesPage() {
     </section>
 
     {counts['pronta-saida'] > 0 && <p className="rounded-xl border border-amber-500/20 bg-amber-500/[.04] px-3 py-2 text-[11px] font-bold text-amber-100">{counts['pronta-saida']} rota(s) conferida(s) aguardando saída real.</p>}
-    <ContextualAssistantCard scope="rotas" signals={routeContextSignals({ dateKey: selectedDate, montando: counts.montando, rua: counts.rua, prontas: counts.prontas })}
-      onAction={target => { if(target === 'prontas' || target === 'montando' || target === 'na-rua') { setQuery(''); setFilter(target); } }} />
+    <ContextualAssistantCard scope="rotas" signals={routeContextSignals({ dateKey: selectedDate, montando: counts.montando, rua: counts.rua, prontas: counts.prontas, retornos: pendingReturns })}
+      onAction={target => { if(target === 'retornos') { router.push('/entregas/retornos'); return; } if(target === 'prontas' || target === 'montando' || target === 'na-rua') { setQuery(''); setFilter(target); } }} />
     <div className="relative"><Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500"/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar rota ou entregador" className="dfl-search pl-11 pr-16"/>{query && <button type="button" onClick={() => setQuery('')} aria-label="Limpar busca de rotas" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2 py-2 text-[10px] font-bold text-emerald-300">Limpar</button>}</div>
     <FilterTrigger label="Filtros" count={Number(filter!=='todas')} onClick={filterDraft.begin}/>
     {filterSheetOpen&&<FilterSheet title="Filtrar rotas" onClose={filterDraft.cancel} preview={draftPreview===null?null:draftPreview.routes+' rota(s) · '+draftPreview.pickups+' retirada(s) de compras'}><div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar rotas por situação">{([['todas','Todas'],['abertas','Abertas'],['montando','Montando'],['pronta-saida','Prontas p/ sair'],['na-rua','Na rua'],['prontas','Para finalizar'],['finalizadas','Finalizadas']] as const).map(([value,label]) => { const count = value === 'todas' ? dayRoutes.length : value==='abertas'?dayRoutes.filter(r=>r.status==='aberta').length : value === 'na-rua' ? counts.rua : counts[value]; return <button type="button" key={value} aria-pressed={filterDraft.value.filter === value} onClick={() => filterDraft.patch({filter:value})} className={`shrink-0 rounded-xl px-3.5 py-2.5 text-xs font-bold transition-colors ${filterDraft.value.filter === value ? 'bg-zinc-100 text-zinc-950' : 'border border-zinc-800 bg-zinc-900/50 text-zinc-400'}`}>{label} <span className="ml-1 text-[10px] tabular-nums opacity-70">{count}</span></button>; })}</div><div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>filterDraft.patch({filter:'todas'})} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">Limpar</button><button type="button" onClick={()=>filterDraft.apply(next=>setFilter(next.filter))} className="min-h-11 rounded-xl bg-amber-400 text-xs font-black text-zinc-950">Aplicar</button></div></FilterSheet>}

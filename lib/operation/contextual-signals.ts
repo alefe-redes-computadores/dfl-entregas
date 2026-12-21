@@ -16,12 +16,16 @@ export function routeContextSignals(input: {
   montando: number;
   rua: number;
   prontas: number;
+  /** Pedidos não entregues aguardando nova tentativa (fila Retornos à loja). */
+  retornos?: number;
 }): ContextualSignal[] {
   const dateKey = /^\d{4}-\d{2}-\d{2}$/.test(input.dateKey) ? input.dateKey : 'periodo';
   const ready = safeCount(input.prontas);
   const assembling = safeCount(input.montando);
   const active = safeCount(input.rua);
+  const returns = safeCount(input.retornos ?? 0);
   const items: ContextualSignal[] = [];
+  if (returns) items.push({ id: `one:routes:returns:${dateKey}`, title: 'Retornos pendentes', message: `${plural(returns, 'pedido voltou', 'pedidos voltaram')} para a loja e ${returns === 1 ? 'aguarda' : 'aguardam'} nova tentativa. Nada foi cobrado nem baixado.`, action: 'Ver retornos à loja', target: 'retornos', tone: 'amber' });
   if (ready) items.push({ id: `r235:routes:ready:${dateKey}`, title: 'Rotas prontas para conferência', message: `${plural(ready, 'rota está pronta', 'rotas estão prontas')} para revisar o encerramento.`, action: 'Ver rotas prontas', target: 'prontas', tone: 'emerald' });
   if (assembling) items.push({ id: `r235:routes:assembling:${dateKey}`, title: 'Montagem em andamento', message: `${plural(assembling, 'rota permanece', 'rotas permanecem')} em montagem neste dia.`, action: 'Abrir montagem', target: 'montando', tone: 'amber' });
   if (active) items.push({ id: `r235:routes:street:${dateKey}`, title: 'Rotas na rua', message: `${plural(active, 'rota está', 'rotas estão')} em andamento.`, action: 'Acompanhar rotas', target: 'na-rua', tone: 'sky' });
