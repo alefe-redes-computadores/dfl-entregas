@@ -1,6 +1,6 @@
 const fs=require('fs');
 const checks=[
- ['app/estoque/page.tsx',['dfl-stock-filter','dfl-stock-collapsed','Compra do dia','naturalStockNameCompare','SlidersHorizontal','humanPurchasePlan']],
+ ['app/estoque/page.tsx',['stockReturn','dfl-stock-collapsed','Compra do dia','naturalStockNameCompare','SlidersHorizontal','humanPurchasePlan']],
  ['components/stock/StockCriticalBanner.tsx',['Math.max(Number(p.minimum_quantity)','Reposição urgente']],
  ['components/stock/StockPresentationEditor.tsx',['Conteúdo de 1 embalagem',"from==='g'&&to==='kg'"]],
  ['lib/stock-commercial-display-v2.ts',['humanPurchasePlan','physicalStockDisplay','naturalStockNameCompare']],

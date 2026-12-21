@@ -3,7 +3,7 @@
 import {OperationEmptyState} from '@/components/operation/OperationEmptyState';
 import {useFilterDraft} from '@/hooks/useFilterDraft';
 import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
-import {operationalBackTarget,withCurrentOperationalReturnTo} from '@/lib/native/navigation';
+import {operationalBackTarget,withOperationalReturnTo} from '@/lib/native/navigation';
 import {CreateAction} from '@/components/layout/CreateAction';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { StockOpeningReview } from '@/components/stock/StockOpeningReview';
@@ -33,7 +33,7 @@ import { buildDailyStockSignal } from '@/lib/stock-daily-plan';
 import { guardedStockRecommendation } from '@/lib/stock-recommendation-guard';
 import { stockBuyReview } from '@/lib/operation/stock-buy-review';
 import { commercialCoverage, commercialProductStatus } from '@/lib/stock-commercial-health';
-import { parseStockPanelPreferences } from '@/lib/stock-panel-preferences';
+import { parseStockPanelPreferences, resolveStockEntry } from '@/lib/stock-panel-preferences';
 import { readStockUiStorage, writeStockUiStorage, removeStockUiStorage } from '@/lib/stock-local-ui-storage';
 import type { StockProduct } from '@/types';
 import { rankStockProducts } from '@/lib/stock-search';
@@ -44,9 +44,9 @@ export default function StockPage() {
   const router=useRouter(); const products=useAppStore(s=>s.stockProducts); const movements=useAppStore(s=>s.stockMovements);const supplies=useAppStore(s=>s.stockSupplies);const committedMap=useMemo(()=>committedStockQuantityMap(supplies),[supplies]);
   const replenishmentRadar=useMemo(()=>buildReplenishmentRadar(products,committedMap),[products,committedMap]); const openPurchasesCount=useMemo(()=>supplies.filter(s=>['solicitado','em_compra','recebido'].includes(s.status)&&!s.stock_integrated_at&&!s.stock_reversed_at).length,[supplies]);
   const marketCount=useMemo(()=>supplies.filter(s=>s.status==='em_compra'&&!s.stock_integrated_at&&!s.stock_reversed_at).length,[supplies]);
-  const [query,setQuery]=useState(()=>readStockUiStorage('session','dfl-stock-query')||''); const [brainOpen,setBrainOpen]=useState(false); const [radarOpen,setRadarOpen]=useState(false); const [reviewOpen,setReviewOpen]=useState(false); const [operationsOpen,setOperationsOpen]=useState(false); const [moreOpen,setMoreOpen]=useState(false); const [commercialOnly,setCommercialOnly]=useState(false); const [categoryFilter,setCategoryFilter]=useState(''); const [purchaseOnly,setPurchaseOnly]=useState(false);
+  const [query,setQuery]=useState(''); const [brainOpen,setBrainOpen]=useState(false); const [radarOpen,setRadarOpen]=useState(false); const [reviewOpen,setReviewOpen]=useState(false); const [operationsOpen,setOperationsOpen]=useState(false); const [moreOpen,setMoreOpen]=useState(false); const [commercialOnly,setCommercialOnly]=useState(false); const [categoryFilter,setCategoryFilter]=useState(''); const [purchaseOnly,setPurchaseOnly]=useState(false);
   const [planningTab,setPlanningTab]=useState<'dia'|'montar'>(()=>typeof window==='undefined'?'dia':parseStockPanelPreferences({planningTab: readStockUiStorage('local','dfl-stock-planning-tab')}).planningTab);
-  const [filter,setFilter]=useState<'todos'|'baixo'|'zero'>(()=>typeof window==='undefined'?'todos':parseStockPanelPreferences({filter:readStockUiStorage('local','dfl-stock-filter')}).filter);
+  const [filter,setFilter]=useState<'todos'|'baixo'|'zero'>('todos');
   const filterDraft=useFilterDraft({filter,categoryFilter,purchaseOnly,commercialOnly});
   const filterOpen=filterDraft.open;
   const [collapsed,setCollapsed]=useState<Record<string,boolean>>(()=>typeof window==='undefined'?{}:parseStockPanelPreferences({collapsed:readStockUiStorage('local','dfl-stock-collapsed')}).collapsed);
@@ -57,10 +57,18 @@ export default function StockPage() {
   const [alertReview,setAlertReview]=useState(false);
   const restoredScroll=useRef(false);
   const scrollFrame=useRef<number|null>(null);
-  useEffect(() => { const params = new URLSearchParams(window.location.search); const text = params.get('q'); if (text) setQuery(text.slice(0, 110)); const target = params.get('filter'); if(params.get('review')==='1'&&target==='baixo'){setAlertReview(true);restoredScroll.current=true;} if (target === 'baixo' || target === 'zero') {setFilter(target);setQuery(text?text.slice(0,110):'');setPurchaseOnly(false);setCommercialOnly(false);setCategoryFilter('');setCollapsed({});} }, []);
+  useEffect(() => {
+    const {returning,filter:target,query:text,alertReview:review}=resolveStockEntry(window.location.search,()=>readStockUiStorage('session','dfl-stock-query'));
+    setQuery(text);
+    setFilter(target);
+    if(review){setAlertReview(true);restoredScroll.current=true;}
+    if(!returning){
+      restoredScroll.current=true;
+      removeStockUiStorage('session','dfl-stock-scroll');
+      removeStockUiStorage('session','dfl-stock-anchor');
+    }
+  }, []);
   useEffect(()=>{if(alertReview&&filter==='baixo'&&products.length){const frame=requestAnimationFrame(()=>resultsRef.current?.scrollIntoView({block:'start',behavior:'auto'}));return()=>cancelAnimationFrame(frame);}},[alertReview,filter,products.length]);
-  useEffect(()=>{writeStockUiStorage('local','dfl-stock-filter',filter)},[filter]);
-  useEffect(()=>{writeStockUiStorage('session','dfl-stock-query',query)},[query]);
   useEffect(()=>{writeStockUiStorage('local','dfl-stock-collapsed',JSON.stringify(collapsed))},[collapsed]);
   useEffect(()=>{writeStockUiStorage('local','dfl-stock-planning-tab',planningTab)},[planningTab]);
   useEffect(()=>{
@@ -103,7 +111,7 @@ export default function StockPage() {
       writeStockUiStorage('session','dfl-stock-scroll',String(window.scrollY));
     };
   },[]);
-  const rememberAndPush=(href:string,productId?:string)=>{writeStockUiStorage('session','dfl-stock-scroll',String(window.scrollY));if(productId)writeStockUiStorage('session','dfl-stock-anchor',productId);router.push(withCurrentOperationalReturnTo(href,true))};
+  const rememberAndPush=(href:string,productId?:string)=>{writeStockUiStorage('session','dfl-stock-scroll',String(window.scrollY));if(productId)writeStockUiStorage('session','dfl-stock-anchor',productId);writeStockUiStorage('session','dfl-stock-query',query);const origin=new URL(window.location.href);origin.searchParams.set('stockReturn','1');origin.searchParams.set('filter',filter);router.push(withOperationalReturnTo(href,origin.pathname+origin.search))};
   const leaveStock=()=>{removeStockUiStorage('session','dfl-stock-scroll');removeStockUiStorage('session','dfl-stock-anchor');removeStockUiStorage('session','dfl-stock-query');router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/loja')};
   const active=useMemo(()=>products.filter(p=>p.active),[products]);
   const commercialHealth=useMemo(()=>commercialCoverage(active),[active]);

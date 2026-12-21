@@ -34,8 +34,10 @@ assert.match(nova,/'dfl:route-draft:v2:'\+\(user\?\.uid\|\|'anon'\)\+':'\+todayD
 assert.match(nova,/manual:manualName\.current/,'rascunho lembra se o nome foi sugerido (checagem de sequência continua valendo)');
 assert.match(nova,/motoboys\.some\(item=>item\.id===saved\.motoboy&&item\.active\)/,'motoboy removido não volta do rascunho');
 const acc=r('components/home/RouteAccordion.tsx');
-assert.match(acc,/if\(cardDensity!=='detailed'\)return;/,'Detalhado vale após reabrir e para pedidos novos');
-assert.match(acc,/new CustomEvent\('dfl:card-density'/,'todas as rotas seguem a mesma densidade');
+assert.doesNotMatch(acc,/dfl:card-density|Densidade dos cartões/,'nova decisão M03: sem modos globais nem expansão automática');
+const card=r('components/home/DeliveryCard.tsx');
+assert.match(card,/aria-expanded=\{false\}/,'controle individual acessível');
+assert.match(card,/aria-expanded=\{true\}/,'recolher individualmente sem mudar outras paradas');
 const slot=r('lib/device-slot.ts');
 assert.match(slot,/Math\.max\(counter, highest \+ 1\)/,'contador ausente nunca reaproveita espaço registrado');
 assert.match(slot,/if \(cached && !taken\.has\(cached\)\) candidate = cached;/,'cache conferido no servidor (doc reiniciado/outro projeto)');

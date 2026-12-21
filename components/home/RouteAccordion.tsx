@@ -112,14 +112,6 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
   const [sequenceShowAll, setSequenceShowAll] = useState(false);
   const [showRouteTools, setShowRouteTools] = useState(false);
   const routeToolsOwner=useAppStore(s=>s.user?.uid);
-  // E01-D02: densidade do cartão (preferência do aparelho). Compacto = recolhido; Detalhado = itens, observação e mensagens.
-  const [cardDensity,setCardDensity]=useState<'compact'|'detailed'>('compact');
-  useEffect(()=>{
-    try{if(window.localStorage.getItem('dfl:card-density')==='detailed')setCardDensity('detailed');}catch{/* sem storage */}
-    // Todas as rotas na tela seguem a mesma preferência (uma rota muda, as outras acompanham).
-    const follow=(event:Event)=>{const mode=(event as CustomEvent<'compact'|'detailed'>).detail;if(mode==='compact'||mode==='detailed')applyDensityRef.current?.(mode,false);};
-    window.addEventListener('dfl:card-density',follow);return()=>window.removeEventListener('dfl:card-density',follow);
-  },[]);
   const routeToolsKey=routeToolsOwner?`route-tools:${routeToolsOwner}:${route.id}`:'';
   const stopFilterKey=routeToolsOwner?`route-stops:${routeToolsOwner}:${route.id}`:'';
   useEffect(()=>{setStopFilter(readVisualChoice(stopFilterKey,stopFilterChoices,'all'));},[stopFilterKey]);
@@ -246,27 +238,6 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
     const metrics = routeCardMetrics(deliveries, totalStops, pendingStopsCount);
     return metrics;
   }, [deliveries, allStopGroups, pendingStopGroups]);
-  // Detalhado vale para pedidos que chegam depois e após reabrir o app; o toque individual do operador é respeitado
-  // (cada cartão recebe o modo uma única vez). Compacto é o padrão: nada a forçar ao montar.
-  const densityApplied=useRef<{mode:'compact'|'detailed';ids:Set<string>}>({mode:'compact',ids:new Set()});
-  useEffect(()=>{
-    if(densityApplied.current.mode!==cardDensity)densityApplied.current={mode:cardDensity,ids:new Set()};
-    if(cardDensity!=='detailed')return;
-    const applied=densityApplied.current.ids,toggle=useAppStore.getState().toggleDeliveryExpansion;
-    pendingDeliveries.forEach(item=>{if(applied.has(item.id))return;applied.add(item.id);toggle(item.id,true);});
-  },[cardDensity,pendingDeliveries]);
-  const applyCardDensity=(mode:'compact'|'detailed',broadcast=true)=>{
-    // Novo toque reaplica a todos os cartões desta rota, mesmo no modo já ativo.
-    densityApplied.current={mode,ids:new Set()};
-    setCardDensity(mode);
-    const toggle=useAppStore.getState().toggleDeliveryExpansion;
-    pendingDeliveries.forEach(item=>{densityApplied.current.ids.add(item.id);toggle(item.id,mode==='detailed');});
-    if(!broadcast)return;
-    try{window.localStorage.setItem('dfl:card-density',mode);}catch{/* sem storage */}
-    try{window.dispatchEvent(new CustomEvent('dfl:card-density',{detail:mode}));}catch{/* sem eventos */}
-  };
-  const applyDensityRef=useRef<typeof applyCardDensity|null>(null);
-  applyDensityRef.current=applyCardDensity;
   const visibleStopGroups=useMemo(()=>allStopGroups.filter(group=>stopFilter==='all'||(stopFilter==='pending'?group.pending.length>0:group.pending.length===0)),[allStopGroups,stopFilter]);
   const attentionCount=useMemo(()=>routeStopBriefing(sortedDeliveries).filter(stop=>stop.pending>0&&(stop.needsAddress||stop.missingIfoodCode>0)).length,[sortedDeliveries]);
   const operationalRouteDate = routeDate(route);
@@ -1169,9 +1140,6 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
         <div className="flex flex-col gap-2.5 border-t border-zinc-800/80 p-3.5 pt-3 pb-4">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <span className="text-xs font-black text-zinc-200">Paradas · {totalStops}</span>
-            {!isVirtualRoute&&!isCompleted&&totalStops>0&&<div role="group" aria-label="Densidade dos cartões" className="flex overflow-hidden rounded-lg border border-zinc-700 bg-zinc-950 text-[10px] font-black">
-              {(['compact','detailed'] as const).map(mode=><button key={mode} type="button" aria-pressed={cardDensity===mode} onClick={()=>applyCardDensity(mode)} className="min-h-9 px-2.5 text-zinc-400 aria-pressed:bg-emerald-500/15 aria-pressed:text-emerald-300">{mode==='compact'?'Compacto':'Detalhado'}</button>)}
-            </div>}
             {!isVirtualRoute&&!isCompleted&&attentionCount>0&&<button type="button" onClick={()=>{setRouteToolsOpen(true);}} className="min-h-9 text-[11px] font-bold text-amber-300">{attentionCount} com atenção</button>}
             {route.change_money > 0 && (
               <span className="flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-bold text-amber-500">
