@@ -90,7 +90,7 @@ export default function StaffEvidencePage(){
           <span className="shrink-0 text-[10px] uppercase">{account.status==='active'?'Ativa':'Suspensa'}</span>
         </button>)}</div>
         <button type="button" disabled={!uid||deepBusy||busy} onClick={()=>{staffTouch();void deep();}} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-sky-500/25 bg-sky-500/10 px-3 text-xs font-black text-sky-200 disabled:opacity-40"><ScanSearch size={16}/>{deepBusy?'Comparando registros...':'Auditar conta selecionada'}</button>
-        {integrity&&<p className="text-xs text-amber-200">Amostra profunda: {integrity.totals.scanned} documentos; {integrity.totals.alerts} divergência(s); {integrity.totals.truncatedAreas} área(s) parciais.</p>}
+        {integrity&&<p className="text-xs text-amber-200">Amostra profunda: {integrity.totals.scanned} documentos; {integrity.totals.alerts} {integrity.totals.alerts===1?'divergência':'divergências'}; {integrity.totals.truncatedAreas} {integrity.totals.truncatedAreas===1?'área':'áreas'} parciais.</p>}
         {deepError&&<p role="alert" className="text-xs text-rose-300">{deepError}</p>}
       </div>}
     </StaffPanel>

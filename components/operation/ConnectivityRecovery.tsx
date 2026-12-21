@@ -87,8 +87,8 @@ export function ConnectivityRecovery() {
         <span className="font-semibold">{!online ? 'Sem conexão detectada' : unverified ? 'Operações anteriores precisam de conferência' : 'Aguardando confirmação do servidor'}</span>
         <p className="mt-0.5 text-[11px] leading-relaxed text-amber-200/85">
           {!online ? 'Dados locais podem estar desatualizados; gravações críticas não devem ser consideradas confirmadas.' :
-           unverified ? `${unverified} operação(ões) sem confirmação conhecida após reinício. Confira o histórico antes de repetir.` :
-           `${pending} gravação(ões) aguardando resposta. A posição visual não é prova de sincronização.`}
+           unverified ? `${unverified} ${unverified===1?'operação':'operações'} sem confirmação conhecida após reinício. Confira o histórico antes de repetir.` :
+           `${pending} ${pending===1?'gravação':'gravações'} aguardando resposta. A posição visual não é prova de sincronização.`}
         </p>
       </div>
     </div>

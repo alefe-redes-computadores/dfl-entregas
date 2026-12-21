@@ -123,7 +123,7 @@ export function StockPurchaseIntelligencePanel({ rows, checked, invalid }: Props
           <div className="rounded-2xl border border-zinc-800 bg-zinc-950/50 px-3 py-3">
             <span className="text-[9px] font-bold text-zinc-500">Cotações a revisar</span>
             <p className="mt-0.5 text-lg font-black tracking-tight text-amber-300">{forecast.unpriced.length}</p>
-            <p className="mt-1 text-[9px] text-zinc-500">{forecast.vendorCount} fornecedor(es) com histórico</p>
+            <p className="mt-1 text-[9px] text-zinc-500">{forecast.vendorCount} {forecast.vendorCount===1?'fornecedor':'fornecedores'} com histórico</p>
           </div>
         </div>
         <p className="mt-2 flex items-start gap-1.5 text-[10px] leading-relaxed text-zinc-500"><Info size={13} className="mt-0.5 shrink-0" />Preços anteriores não garantem oferta atual. Total parcial não é o custo final da compra.</p>
@@ -142,9 +142,9 @@ export function StockPurchaseIntelligencePanel({ rows, checked, invalid }: Props
           {buyingInsight.comparable > 0 && <div className="col-span-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[.045] p-3">
             <p className="text-[9px] font-black uppercase tracking-wider text-emerald-300">Comparacao de precos recentes</p>
             <p className="mt-1 text-sm font-black text-zinc-100">Ate {money(buyingInsight.possibleSavings)} de diferenca historica</p>
-            <p className="mt-1 text-[9px] leading-relaxed text-zinc-400">{buyingInsight.comparable} item(ns) com 2 ou mais fornecedores recentes. Diferenca entre maior e menor historico, nao economia garantida e nao inclui itens sem cotacao.</p>
+            <p className="mt-1 text-[9px] leading-relaxed text-zinc-400">{buyingInsight.comparable} {buyingInsight.comparable===1?'item':'itens'} com 2 ou mais fornecedores recentes. Diferenca entre maior e menor historico, nao economia garantida e nao inclui itens sem cotacao.</p>
           </div>}
-          {buyingInsight.staleAlternatives > 0 && <p className="col-span-2 text-[9px] text-amber-300">{buyingInsight.staleAlternatives} produto(s) tem preco registrado, mas nenhum preco recente e confiavel.</p>}
+          {buyingInsight.staleAlternatives > 0 && <p className="col-span-2 text-[9px] text-amber-300">{buyingInsight.staleAlternatives} {buyingInsight.staleAlternatives===1?'produto':'produtos'} tem preco registrado, mas nenhum preco recente e confiavel.</p>}
         </div>}
         {summaryIsEmpty ? (
           <p className="mt-3 text-xs text-zinc-500">Selecione produtos para comparar os custos históricos e montar seu roteiro por fornecedor.</p>
@@ -162,8 +162,8 @@ export function StockPurchaseIntelligencePanel({ rows, checked, invalid }: Props
           options={[{value:'',label:'Melhores preços registrados por produto'},...supplierKeys.map(item=>({value:item.key,label:item.name}))]} />
         <div className="mt-3 rounded-xl border border-zinc-800 bg-zinc-900/55 p-3">
           <p className="text-[10px] font-bold text-zinc-200">{chosenValid ? 'Histórico específico deste fornecedor' : 'Roteiro sugerido com base no menor histórico'}</p>
-          <p className="mt-1 text-[11px] text-zinc-400">{selectedLines.length} produto(s) com preço · {money(supplierTotal)} estimados</p>
-          {budgetIncomplete && <p role="note" className="mt-1 text-[10px] text-amber-300">{unpricedForSelection} produto(s) da lista ainda sem preço para esta seleção. Não serão tratados como gratuitos.</p>}
+          <p className="mt-1 text-[11px] text-zinc-400">{selectedLines.length} {selectedLines.length===1?'produto':'produtos'} com preço · {money(supplierTotal)} estimados</p>
+          {budgetIncomplete && <p role="note" className="mt-1 text-[10px] text-amber-300">{unpricedForSelection} {unpricedForSelection===1?'produto':'produtos'} da lista ainda sem preço para esta seleção. Não serão tratados como gratuitos.</p>}
         </div>
         <div className="mt-2 space-y-1.5" aria-label="Preços anteriores por item">
           {selectedLines.slice(0, shown).map(line => {
@@ -172,7 +172,7 @@ export function StockPurchaseIntelligencePanel({ rows, checked, invalid }: Props
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[11px] font-bold text-zinc-100">{line.row.name}</p>
                 <p className="mt-0.5 text-[9px] text-zinc-500">{line.row.purchaseText}</p>
-                <p className="mt-1 truncate text-[9px] text-zinc-400">{quote ? `${quote.supplierName} · ${quote.ageDays} dia(s) atrás${quote.stale ? ' · antigo' : ''}` : 'Sem preço no histórico'}</p>
+                <p className="mt-1 truncate text-[9px] text-zinc-400">{quote ? `${quote.supplierName} · ${quote.ageDays} ${quote.ageDays===1?'dia':'dias'} atrás${quote.stale ? ' · antigo' : ''}` : 'Sem preço no histórico'}</p>
                 {line.quotes.filter(q => !q.unlinked && !q.stale).length >= 2 && <p className="mt-1 text-[9px] font-semibold text-emerald-300">{line.quotes.filter(q => !q.unlinked && !q.stale).length} opcoes recentes · menor {money(Math.min(...line.quotes.filter(q => !q.unlinked && !q.stale).map(q => q.estimatedTotal)))}</p>}
               </div>
               <span className="shrink-0 text-right text-[11px] font-black text-zinc-200">{quote ? money(quote.estimatedTotal) : 'A cotar'}</span>
@@ -183,7 +183,7 @@ export function StockPurchaseIntelligencePanel({ rows, checked, invalid }: Props
         </div>
         {!chosenValid && forecast.groups.length > 0 && <div className="mt-3 border-t border-zinc-800 pt-3">
           <p className="mb-2 text-[10px] font-black uppercase tracking-wider text-zinc-500">Grupos por fornecedor · menor histórico</p>
-          {forecast.groups.slice(0, 5).map(group => <p key={group.key} className="flex justify-between gap-3 py-1 text-[10px] text-zinc-400"><span className="min-w-0 truncate">{group.name} · {group.lines.length} item(ns)</span><span className="shrink-0 font-bold text-zinc-200">{money(group.estimate)}</span></p>)}
+          {forecast.groups.slice(0, 5).map(group => <p key={group.key} className="flex justify-between gap-3 py-1 text-[10px] text-zinc-400"><span className="min-w-0 truncate">{group.name} · {group.lines.length} {group.lines.length===1?'item':'itens'}</span><span className="shrink-0 font-bold text-zinc-200">{money(group.estimate)}</span></p>)}
           {forecast.groups.length > 5 && <p className="text-[9px] text-zinc-500">+{forecast.groups.length - 5} fornecedores no roteiro exportado.</p>}
         </div>}
         <div className="mt-3 grid grid-cols-2 gap-2">

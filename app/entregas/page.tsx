@@ -423,7 +423,7 @@ export default function DeliveriesPage() {
         </div>
 
         {advancedFiltersOpen && (
-          <FilterSheet title="Filtrar pedidos" onClose={filterDraft.cancel} preview={draftPreview===null?null:draftPreview+' pedido(s)'}>
+          <FilterSheet title="Filtrar pedidos" onClose={filterDraft.cancel} preview={draftPreview===null?null:draftPreview+' '+(draftPreview===1?'pedido':'pedidos')}>
             {!allDatesForCustomer&&<PremiumDateField label="Data operacional" value={filterDraft.value.date} onChange={date=>{if(validDatedOperationKey(date))filterDraft.patch({date});}}/>}
             <p className="text-[11px] font-bold text-zinc-400">Situação</p><div className="grid grid-cols-3 gap-2">{STATUS_FILTERS.map(value=><button type="button" key={value} onClick={()=>filterDraft.patch({status:value})} aria-pressed={filterDraft.value.status===value} className={'min-h-11 rounded-xl border text-xs font-bold '+(filterDraft.value.status===value?'border-amber-500/40 bg-amber-500/10 text-amber-300':'border-zinc-800 text-zinc-400')}>{{todas:'Todos',validas:'Válidos',pendentes:'Pendentes',concluidas:'Concluídos',incompletas:'Atenção',canceladas:'Cancelados'}[value]}</button>)}</div>
             <div className="grid grid-cols-2 gap-2">

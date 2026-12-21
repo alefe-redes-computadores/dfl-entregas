@@ -45,13 +45,13 @@ export function briefingText(stops: StopBrief[], routeName: string): string {
   const pending = stops.filter((stop) => stop.pending > 0);
   return [
     `DFL Entregas · ${routeName}`,
-    `${pending.length} parada(s) pendente(s) · ${pending.reduce((sum, s) => sum + s.pending, 0)} pedido(s)`,
+    `${pending.length} ${pending.length===1?'parada pendente':'paradas pendentes'} · ${pending.reduce((sum, s) => sum + s.pending, 0)} ${(pending.reduce((sum, s) => sum + s.pending, 0))===1?'pedido':'pedidos'}`,
     ...pending.map((s, i) => [
       `${i + 1}. ${s.title} — ${s.address}`,
       s.orderIds.length ? `Pedidos: ${s.orderIds.map((id) => '#' + id).join(', ')}` : '',
       s.urgent ? 'URGENTE' : '',
       s.needsAddress ? 'CONFERIR ENDEREÇO' : '',
-      s.missingIfoodCode ? `${s.missingIfoodCode} código(s) iFood pendente(s)` : '',
+      s.missingIfoodCode ? `${s.missingIfoodCode} ${s.missingIfoodCode===1?'código':'códigos'} iFood ${s.missingIfoodCode===1?'pendente':'pendentes'}` : '',
     ].filter(Boolean).join(' | ')),
   ].join('\n');
 }

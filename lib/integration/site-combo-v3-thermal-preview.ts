@@ -42,7 +42,7 @@ export function simulatedComboV3Receipt(model: SiteV3CertificationModel, width: 
     model.canRelay !== false || model.canCharge !== false) throw Error('THERMAL_OPERATION_NOT_ALLOWED');
   const columns = width === 58 ? 30 : 42;
   const result: string[] = ['NAO IMPRIMIR / NAO ENVIAR', `SIMULACAO ${width} mm`,
-    `Combo: ${model.productId}`, `${model.comboCount} combo(s) | ${model.unitCount} unidade(s)`];
+    `Combo: ${model.productId}`, `${model.comboCount} ${model.comboCount===1?'combo':'combos'} | ${model.unitCount} ${model.unitCount===1?'unidade':'unidades'}`];
   for (let n=1;n<=model.comboCount;n++) {
     result.push('------------------------------'.slice(0,columns), `COMBO ${n}/${model.comboCount}`);
     for (const unit of model.units.filter(value => value.comboNumber === n)) {

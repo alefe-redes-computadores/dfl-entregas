@@ -724,10 +724,10 @@ function AccountShoppingList({uid}:{uid:string}) {
           <button type="button" aria-pressed={showOnlySelected} onClick={() => {setShowOnlySelected((current) => !current); if(!showOnlySelected) { setShowAll(true); setQuery(''); }}} className={`min-h-10 rounded-xl border px-3 text-[11px] font-bold ${showOnlySelected ? 'border-amber-500/50 bg-amber-500/10 text-amber-300' : 'border-zinc-700 text-zinc-400'}`}>{showOnlySelected ? 'Exibindo escolhidos' : 'Revisar escolhidos'}</button>
         </div>
         {reviewNeeded.length > 0 && <div role="status" className="mt-3 rounded-xl border border-amber-500/25 bg-amber-500/[.06] px-3 py-2.5 text-[11px] leading-relaxed text-amber-200">
-          <strong>{reviewNeeded.length} produto(s) precisam de conferência</strong> de meta ou embalagem antes de entrar automaticamente na compra. Eles seguem visíveis para seleção manual; nada foi corrigido no cadastro.
+          <strong>{reviewNeeded.length} {reviewNeeded.length===1?'produto':'produtos'} precisam de conferência</strong> de meta ou embalagem antes de entrar automaticamente na compra. Eles seguem visíveis para seleção manual; nada foi corrigido no cadastro.
         </div>}
         {!!invalidSelected.length && <div role="alert" className="mt-3 rounded-xl border border-red-500/30 bg-red-500/[.07] px-3 py-2 text-[11px] font-bold text-red-300">
-          {invalidSelected.length} item(ns) selecionado(s) com quantidade inválida ou arredondada para zero. Corrija antes de montar a compra. Primeiro: {invalidSelected[0].name}.
+          {invalidSelected.length} {invalidSelected.length===1?'item selecionado':'itens selecionados'} com quantidade inválida ou arredondada para zero. Corrija antes de montar a compra. Primeiro: {invalidSelected[0].name}.
           <button type="button" onClick={()=>{setShowAll(true);setShowOnlySelected(true);setQuery('')}} className="ml-2 underline underline-offset-2">Revisar</button>
         </div>}
         {!!displayed.length && <div role="group" aria-label="Seleção em lote de todos os produtos do filtro" className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800 pt-2">
@@ -735,7 +735,7 @@ function AccountShoppingList({uid}:{uid:string}) {
           <button type="button" onClick={toggleVisibleSelection} disabled={busy} className="min-h-11 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 text-[11px] font-bold text-amber-300 disabled:opacity-50">{selectableDisplayed.length ? 'Selecionar no filtro' : 'Desmarcar no filtro'}</button>
         </div>}
         {displayed.length > renderedProducts.length && <p className="mt-2 text-[10px] leading-relaxed text-zinc-500">A seleção em lote vale para todos os {displayed.length} produtos do filtro — inclusive os que ainda não aparecem na tela. O botão Montar compra considera todos os itens escolhidos.</p>}
-        {hiddenSelectedCount > 0 && !showOnlySelected && <button type="button" onClick={()=>{setShowOnlySelected(true);setShowAll(true);setQuery('')}} className="mt-2 flex min-h-11 w-full items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 text-left text-[11px] font-semibold text-amber-200"><span>{hiddenSelectedCount} item(ns) escolhidos fora do filtro</span><span className="font-black">Revisar agora →</span></button>}
+        {hiddenSelectedCount > 0 && !showOnlySelected && <button type="button" onClick={()=>{setShowOnlySelected(true);setShowAll(true);setQuery('')}} className="mt-2 flex min-h-11 w-full items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 text-left text-[11px] font-semibold text-amber-200"><span>{hiddenSelectedCount} {hiddenSelectedCount===1?'item':'itens'} escolhidos fora do filtro</span><span className="font-black">Revisar agora →</span></button>}
       </section>
 
       <div className="space-y-2">
@@ -959,7 +959,7 @@ function AccountShoppingList({uid}:{uid:string}) {
                     {` Prazo de reposição: ${recommendation.leadTimeDays.toLocaleString(
                       'pt-BR',
                       { maximumFractionDigits: 1 },
-                    )} dia(s).`}
+                    )} ${recommendation.leadTimeDays === 1 ? 'dia' : 'dias'}.`}
                     {(purchasePlan?.committed || 0) > 0
                       ? ` Já descontamos ${formatStockQuantity(
                           purchasePlan?.committed || 0,
@@ -1006,7 +1006,7 @@ function AccountShoppingList({uid}:{uid:string}) {
           <div className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-emerald-400 transition-[width] duration-150" style={{ width: `${marketPreview.rows.length ? (marketPurchased / marketPreview.rows.length) * 100 : 0}%` }} />
         </div>
         {marketStorageWarning && <p role="alert" className="mt-2 flex items-start gap-1.5 rounded-xl border border-amber-500/20 bg-amber-500/10 p-2.5 text-xs text-amber-200"><WifiOff size={15} className="mt-0.5 shrink-0" />Não foi possível guardar o checklist neste aparelho. Ele continua disponível enquanto esta tela estiver aberta.</p>}
-        {marketPreview.invalid.length > 0 && <p role="alert" className="mt-3 rounded-lg border border-red-500/25 bg-red-500/10 px-3 py-2 text-xs text-red-300">{marketPreview.invalid.length} quantidade(s) inválida(s). Revise antes de exportar: {marketPreview.invalid[0]}.</p>}
+        {marketPreview.invalid.length > 0 && <p role="alert" className="mt-3 rounded-lg border border-red-500/25 bg-red-500/10 px-3 py-2 text-xs text-red-300">{marketPreview.invalid.length} {marketPreview.invalid.length===1?'quantidade inválida':'quantidades inválidas'}. Revise antes de exportar: {marketPreview.invalid[0]}.</p>}
         <div className="mt-3 grid grid-cols-3 gap-2">
           <button type="button" disabled={!canExportMarket || marketExportBusy} onClick={() => void downloadMarket()} className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-2 text-xs font-black text-emerald-300 transition-colors active:bg-emerald-500/20 disabled:opacity-40" aria-label="Gerar ou compartilhar PDF da lista de mercado"><FileText size={14} />{marketExportBusy ? 'Gerando...' : 'PDF'}</button>
           <button type="button" disabled={!canExportMarket} onClick={() => void shareMarket()} className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900/80 px-2 text-xs font-black text-zinc-200 transition-colors active:bg-zinc-800 disabled:opacity-40" aria-label="Compartilhar lista para Samsung Notes"><Share2 size={14} />Enviar</button>
@@ -1036,7 +1036,7 @@ function AccountShoppingList({uid}:{uid:string}) {
         invalid={marketPreview.invalid.length > 0 || invalidSelected.length > 0}
       /></div>
 
-      <section id="dfl-purchase-final" aria-label="Conferência final da compra" className="mt-4 rounded-2xl border border-amber-500/20 bg-amber-500/[.04] p-3"><h2 className="text-sm font-black text-zinc-100">Conferência final</h2><p className="mt-1 text-xs text-zinc-300">{selectedProducts.length} item(ns) escolhido(s) · {invalidSelected.length ? `${invalidSelected.length} quantidade(s) a revisar` : 'quantidades prontas para conferência'}</p><p className="mt-1 text-xs text-zinc-400">Montar compra registra uma solicitação. A entrada no estoque depende da confirmação de recebimento; o checklist não movimenta o saldo.</p></section>
+      <section id="dfl-purchase-final" aria-label="Conferência final da compra" className="mt-4 rounded-2xl border border-amber-500/20 bg-amber-500/[.04] p-3"><h2 className="text-sm font-black text-zinc-100">Conferência final</h2><p className="mt-1 text-xs text-zinc-300">{selectedProducts.length} {selectedProducts.length===1?'item escolhido':'itens escolhidos'} · {invalidSelected.length ? `${invalidSelected.length} ${invalidSelected.length===1?'quantidade':'quantidades'} a revisar` : 'quantidades prontas para conferência'}</p><p className="mt-1 text-xs text-zinc-400">Montar compra registra uma solicitação. A entrada no estoque depende da confirmação de recebimento; o checklist não movimenta o saldo.</p></section>
       <a href="#dfl-purchase-review" className="mb-2 mt-5 flex min-h-10 items-center justify-center rounded-xl border border-zinc-800 text-[11px] font-bold text-zinc-400">Voltar à busca e revisão</a>
       <button
         type="button"
@@ -1048,7 +1048,7 @@ function AccountShoppingList({uid}:{uid:string}) {
         {busy
           ? 'Montando...'
           : invalidSelected.length
-            ? `Revisar ${invalidSelected.length} quantidade(s)`
+            ? `Revisar ${invalidSelected.length} ${invalidSelected.length===1?'quantidade':'quantidades'}`
             : `Montar compra com ${chosen.length} ${
                 chosen.length === 1 ? 'item' : 'itens'
               }`}

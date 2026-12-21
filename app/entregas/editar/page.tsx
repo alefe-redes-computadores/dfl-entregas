@@ -942,7 +942,7 @@ const [routeId, setRouteId] = useState('');
         if(response.ok&&response.status==='processed'){
           const queued=(response.results||[]).filter(item=>item.status==='queued'||item.status==='provider_accepted').length;
           const duplicate=(response.results||[]).filter(item=>item.status==='duplicate').length;
-          toast.info(queued?`${queued} aviso(s) reservado(s); recebimento ainda não confirmado.`:duplicate?'Aviso já reservado. Nenhum reenvio.':'Autorização salva; nenhum aviso novo confirmado.');
+          toast.info(queued?`${queued} ${queued===1?'aviso reservado':'avisos reservados'}; recebimento ainda não confirmado.`:duplicate?'Aviso já reservado. Nenhum reenvio.':'Autorização salva; nenhum aviso novo confirmado.');
         }else toast.info('Autorização salva; envio não confirmado.',{description:'Consulte a Central antes de solicitar novamente.'});
       } else if(newlyAuthorized) {
         toast.info('Autorização salva para próximos avisos.',{description:'Nenhuma etapa anterior foi solicitada.'});

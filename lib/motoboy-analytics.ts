@@ -107,7 +107,7 @@ export function getMotoboyDayData(
   const includedCollectionSet=new Set(includedCollectionIds);
   const remunerableCount=physicalDeliveryCount+includedCollectionIds.length;
   const fee=freightOnly&&!includedCollectionIds.length?{amount:0,description:'Somente coleta Rota 0 · sem diária de entrega automática'}:calculateMotoboyFee(motoboy.payment_rule,remunerableCount);
-  if(includedCollectionIds.length)fee.description+=' · '+physicalDeliveryCount+' visitas + '+includedCollectionIds.length+' coleta(s) Rota 0 na regra contratada';
+  if(includedCollectionIds.length)fee.description+=' · '+physicalDeliveryCount+' visitas + '+includedCollectionIds.length+' '+(includedCollectionIds.length===1?'coleta':'coletas')+' Rota 0 na regra contratada';
   const deductions=vales.filter(item=>item.direction!=='addition').reduce((sum,item)=>sum+item.amount,0);
   const additions=vales.filter(item=>item.direction==='addition'&&!includedCollectionSet.has(item.id)).reduce((sum,item)=>sum+item.amount,0);
   const totalVales=deductions;

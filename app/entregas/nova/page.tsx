@@ -1354,7 +1354,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
                 : customerIdentity.kind === 'multiple'
                   ? `${customerIdentity.count} clientes compatíveis encontrados. Escolha um para evitar associação errada.`
                   : customerIdentity.kind === 'same_address'
-                    ? `${customerIdentity.count} cliente(s) já usam este endereço, mas o nome não confere. Será mantido como pessoa diferente até você selecionar alguém manualmente.`
+                    ? `${customerIdentity.count} ${customerIdentity.count===1?'cliente':'clientes'} já usam este endereço, mas o nome não confere. Será mantido como pessoa diferente até você selecionar alguém manualmente.`
                     : 'Cliente novo: será cadastrado com os dados deste pedido.'}
             </div>
           )}

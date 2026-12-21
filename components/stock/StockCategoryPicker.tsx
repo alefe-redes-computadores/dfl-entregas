@@ -290,17 +290,7 @@ export function StockCategoryPicker({
                         </b>
 
                         <small className="text-[9px] text-zinc-600">
-                          {
-                            products.filter(
-                              (product) =>
-                                canonicalStockCategory(
-                                  product.category,
-                                ) ===
-                                category,
-                            ).length
-                          }{' '}
-                          produto(s)
-                          cadastrado(s)
+                          {(count => `${count} ${count === 1 ? 'produto cadastrado' : 'produtos cadastrados'}`)(products.filter((product) => canonicalStockCategory(product.category) === category).length)}
                         </small>
                       </span>
 

@@ -53,7 +53,7 @@ export function SiteFutureRoutePlanner({ now }: { now: number }) {
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-sky-500/10 text-sky-300"><CalendarClock size={19}/></span>
         <span className="min-w-0 flex-1">
           <strong className="block text-[12px] font-black text-sky-100">Planejar rotas antecipadamente</strong>
-          <small className="mt-0.5 block text-[10px] leading-relaxed text-zinc-400">{plans.length} pedido(s) aprovado(s) com janela futura · {reservedCount} reserva(s)</small>
+          <small className="mt-0.5 block text-[10px] leading-relaxed text-zinc-400">{plans.length} {plans.length===1?'pedido aprovado':'pedidos aprovados'} com janela futura · {reservedCount} {reservedCount===1?'reserva':'reservas'}</small>
         </span>
         <ChevronDown size={17} className={`shrink-0 text-sky-300 transition-transform ${expanded ? 'rotate-180' : ''}`}/>
       </button>

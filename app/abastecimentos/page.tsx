@@ -297,7 +297,7 @@ export default function StockSuppliesPage() {
       </div>
 
       {filtersOpen && (
-        <FilterSheet title="Filtrar compras" onClose={filterDraft.cancel} preview={draftPreview===null?null:draftPreview+' compra(s)'}>
+        <FilterSheet title="Filtrar compras" onClose={filterDraft.cancel} preview={draftPreview===null?null:draftPreview+' '+(draftPreview===1?'compra':'compras')}>
             <PurchaseFilter label="Situação" value={filterDraft.value.status} setValue={value=>filterDraft.patch({status:value as StockSupplyStatus|'todos'})} options={[
               ['todos','Todas'],['solicitado','Solicitado'],['em_compra','Em compra'],['recebido','Recebido'],['conferido','Conferido']
             ]} />

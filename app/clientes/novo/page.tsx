@@ -87,8 +87,8 @@ export default function NewCustomerPage() {
             const existingAddresses=customerAddresses(customer);
             return <div key={customer.id} className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-3">
               <p className="truncate text-sm font-black text-zinc-100">{customer.name}</p>
-              <p className="mt-1 flex items-center gap-1 text-[11px] text-zinc-400"><Phone size={12}/>{customerPhones(customer).length} contato(s)</p>
-              <p className="mt-1 flex items-center gap-1 text-[11px] text-zinc-400"><MapPin size={12}/>{existingAddresses.length} endereço(s) — {customer.address||'Sem principal'}</p>
+              <p className="mt-1 flex items-center gap-1 text-[11px] text-zinc-400"><Phone size={12}/>{customerPhones(customer).length} {(customerPhones(customer).length)===1?'contato':'contatos'}</p>
+              <p className="mt-1 flex items-center gap-1 text-[11px] text-zinc-400"><MapPin size={12}/>{existingAddresses.length} {existingAddresses.length===1?'endereço':'endereços'} — {customer.address||'Sem principal'}</p>
               {!exactName&&<p className="mt-2 text-[11px] text-amber-300">Nome diferente. Telefone compartilhado não autoriza vínculo.</p>}
               <button type="button" disabled={busy||!exactName} onClick={()=>void link(customer.id)} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-3 text-xs font-black text-zinc-950 disabled:opacity-40"><ShieldCheck size={15}/>Usar este cliente e adicionar endereços <ArrowRight size={14}/></button>
             </div>;

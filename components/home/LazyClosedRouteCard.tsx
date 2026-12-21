@@ -44,7 +44,7 @@ export const LazyClosedRouteCard = memo(function LazyClosedRouteCard({ route, or
         <span className="mt-0.5 flex items-center gap-1 text-[10px] font-medium text-zinc-500">
           <Bike size={11} className="shrink-0" /><span className="truncate">{route.motoboy_name}</span>
         </span>
-        <span className="mt-1 block text-[10px] text-zinc-400">{orderCount===undefined?'':`${orderCount} pedido(s) · `}{minutes===null?'Duração não registrada':minutes>=60?`${Math.floor(minutes/60)}h ${minutes%60}min`:`${minutes}min`}</span>
+        <span className="mt-1 block text-[10px] text-zinc-400">{orderCount===undefined?'':`${orderCount} ${orderCount===1?'pedido':'pedidos'} · `}{minutes===null?'Duração não registrada':minutes>=60?`${Math.floor(minutes/60)}h ${minutes%60}min`:`${minutes}min`}</span>
       </span>
       <span className="shrink-0 text-[10px] font-bold text-emerald-400">Concluída</span>
       <ChevronDown size={15} className="shrink-0 text-zinc-500" />

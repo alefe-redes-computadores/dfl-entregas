@@ -161,7 +161,7 @@ export function stockSupplierPurchaseText(
       out.push(`${checked[line.row.id] === line.row.signature ? '[x]' : '[ ]'} ${line.row.name} - ${line.row.purchaseText} - historico R$ ${quote.estimatedTotal.toFixed(2).replace('.', ',')} (${quote.ageDays}d)`);
     }
     const withoutQuote = forecast.lines.filter(line => !line.quotes.some(q => q.supplierKey === supplierKey));
-    out.push('', `${withoutQuote.length} produto(s) da lista sem preco registrado com este fornecedor.`);
+    out.push('', `${withoutQuote.length} ${withoutQuote.length===1?'produto':'produtos'} da lista sem preço registrado com este fornecedor.`);
   } else {
     for (const group of forecast.groups) {
       out.push('', `FORNECEDOR: ${group.name.toLocaleUpperCase('pt-BR')}`);

@@ -414,7 +414,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
         if(useAppStore.getState().user?.uid===completionOwner){
           if(completionOwner)feedbackWithDetails('error',result.title,{
             owner:completionOwner,title:result.title,
-            summary:result.confirmed+' baixa(s) confirmada(s). '+result.unconfirmed+' sem confirmação. Confira os registros antes de repetir.',
+            summary:result.confirmed+' '+(result.confirmed===1?'baixa confirmada':'baixas confirmadas')+'. '+result.unconfirmed+' sem confirmação. Confira os registros antes de repetir.',
             rows:pendingLabels.map((label,index)=>({label:useAppStore.getState().isPrivacyMode?'Registro '+(index+1):label,detail:failureReasons.get(failed[index].id)||'Não confirmado.'})),
           },{id:completionToastId,duration:9000});
           else toast.error(result.title,{id:completionToastId});
@@ -443,7 +443,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
       const remainingPending = routeDeliveries.filter((item) => !isCancelledSiteDelivery(item) && !completedIds.has(item.id) && !item.completed).length;
       const result=batchCompletionFeedback(targets.length,completedIds.size);
       window.clearTimeout(completionNotice);
-      const notes=[financialReviewCount>0?financialReviewCount+' pagamento(s) ainda sem confirmação de recebimento. Confira no financeiro.':'',completionLatencyNote,remainingPending===0?'Última entrega salva. Fechamento da rota depende de confirmação própria.':''].filter(Boolean);
+      const notes=[financialReviewCount>0?financialReviewCount+' '+(financialReviewCount===1?'pagamento':'pagamentos')+' ainda sem confirmação de recebimento. Confira no financeiro.':'',completionLatencyNote,remainingPending===0?'Última entrega salva. Fechamento da rota depende de confirmação própria.':''].filter(Boolean);
       if(useAppStore.getState().user?.uid===completionOwner){
        if(notes.length&&completionOwner)feedbackWithDetails('success',result.title,{owner:completionOwner,title:result.title,summary:notes.join(' '),rows:[]},{id:completionToastId,duration:5200});
        else toast.success(result.title,{id:completionToastId,duration:2200});
@@ -1417,7 +1417,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                 <p className="text-xs font-black text-violet-200">Retorno físico · registro separado</p>
                 <p className="mt-1 text-[11px] text-zinc-400">Somente confirme se houve uma nova visita presencial ao destino após a tentativa anterior. Não cria venda, não cobra cliente e não lança pagamento ao motoboy.</p>
                 <button type="button" disabled={attemptBusy || confirmed} onClick={() => void confirmPhysicalReturn()} className="mt-3 min-h-11 w-full rounded-xl border border-violet-500/35 bg-violet-500/10 text-xs font-bold text-violet-200 disabled:opacity-45">{confirmed?'Retorno já confirmado para esta tentativa':'Confirmar visita física de retorno'}</button>
-                {!!target?.redelivery_visits?.length && <p className="mt-2 text-[10px] text-zinc-400">{target.redelivery_visits.length} retorno(s) físico(s) confirmado(s) neste pedido</p>}
+                {!!target?.redelivery_visits?.length && <p className="mt-2 text-[10px] text-zinc-400">{target.redelivery_visits.length} {target.redelivery_visits.length===1?'retorno físico confirmado':'retornos físicos confirmados'} neste pedido</p>}
               </div> : null;
             })()}
             <div className="mt-4 space-y-2">
@@ -1468,7 +1468,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
       {moveSheetOpen && typeof document !== 'undefined' && createPortal(
         <div className="fixed inset-0 z-[330] flex items-end justify-center overflow-hidden bg-black/80 px-3 pt-[max(16px,env(safe-area-inset-top))] sm:items-center" role="presentation" onClick={() => setMoveSheetOpen(false)}>
           <div role="dialog" aria-modal="true" aria-label="Mover ou fixar parada" className="w-full max-w-lg max-h-[calc(100dvh-20px)] overflow-y-auto overscroll-contain rounded-t-[24px] border border-zinc-700 bg-[#171717] p-4 pb-[max(34px,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-[24px]" onClick={(event) => event.stopPropagation()}>
-            <div className="mb-3 flex items-center justify-between"><div><p className="text-sm font-black text-zinc-100">Mover / Fixar parada</p><p className="text-[11px] text-zinc-400">{position || 1}ª posição · {groupedDeliveries.length} pedido(s)</p></div><button type="button" className="rounded-xl border border-zinc-700 p-2 text-zinc-300" onClick={() => setMoveSheetOpen(false)}><X size={18}/></button></div>
+            <div className="mb-3 flex items-center justify-between"><div><p className="text-sm font-black text-zinc-100">Mover / Fixar parada</p><p className="text-[11px] text-zinc-400">{position || 1}ª posição · {groupedDeliveries.length} {groupedDeliveries.length===1?'pedido':'pedidos'}</p></div><button type="button" className="rounded-xl border border-zinc-700 p-2 text-zinc-300" onClick={() => setMoveSheetOpen(false)}><X size={18}/></button></div>
             <button type="button" className="mb-3 w-full rounded-xl border border-amber-500/25 bg-amber-500/[.06] p-3 text-left text-xs font-bold text-amber-200" disabled={reorderBusy} onClick={(event) => {void toggleStopLock(event);}}>{orderLocked ? 'Destravar esta posição' : 'Fixar esta posição'}</button>
             <div className="grid grid-cols-3 gap-2">
               {([['Primeira',0],['Subir',Math.max(0,(position || 1)-2)],['Descer',position || 1]] as const).map(([label,target]) => <button key={label} type="button" disabled={!canReorder || reorderBusy || orderLocked} onClick={() => {void moveStop(target).then(() => setMoveSheetOpen(false));}} className="min-h-12 rounded-xl border border-zinc-700 bg-zinc-900 px-2 text-[11px] font-bold text-zinc-100 disabled:opacity-30">{label}</button>)}

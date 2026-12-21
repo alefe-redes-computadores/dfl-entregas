@@ -76,7 +76,7 @@ export function ClosedRoutesSection({
         const name=motoboy?.name||groupedRoutes[0].motoboy_name;
         return (
           <div key={groupKey} className="space-y-1.5">
-            <div className="flex items-center gap-1.5 px-1.5 text-zinc-500"><ProfileAvatar value={motoboy?.avatar} fallbackIcon="bike" fallbackTone="sky" size={13} className="grid h-5 w-5 shrink-0 place-items-center rounded-md"/><span className="text-[10px] font-bold">{name}</span><span className="ml-auto text-[10px] tabular-nums">{groupedRoutes.length}{expanded ? '' : ' recente(s)'}</span></div>
+            <div className="flex items-center gap-1.5 px-1.5 text-zinc-500"><ProfileAvatar value={motoboy?.avatar} fallbackIcon="bike" fallbackTone="sky" size={13} className="grid h-5 w-5 shrink-0 place-items-center rounded-md"/><span className="text-[10px] font-bold">{name}</span><span className="ml-auto text-[10px] tabular-nums">{groupedRoutes.length}{expanded ? '' : groupedRoutes.length===1 ? ' recente' : ' recentes'}</span></div>
             {groupedRoutes.map(route => <LazyClosedRouteCard key={route.id} route={route} orderCount={deliveries?counts.get(route.id)||0:undefined} hideMotoboyActions={hideMotoboyActions} />)}
           </div>
         );

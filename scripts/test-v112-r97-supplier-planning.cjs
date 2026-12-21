@@ -69,7 +69,7 @@ ok(full.includes('PRECOS A COTAR') && full.includes('UNKNOWN') && full.includes(
 ok(full.includes('[x] CHEESE') && full.includes('[ ] BREAD'),'checklist preserva situação');
 ok(full.includes('Estimativa PARCIAL'),'exportação explica total incompleto');
 const filtered=stockSupplierPurchaseText(result,{},new Date(fixed),'id:s2');
-ok(filtered.includes('FORNECEDOR: ATACADO') && filtered.includes('1 produto(s) da lista sem preco'),'roteiro individual identifica itens sem cotação');
+ok(filtered.includes('FORNECEDOR: ATACADO') && filtered.includes('1 produto da lista sem preço'),'roteiro individual identifica itens sem cotação');
 ok(!filtered.includes('PRECOS A COTAR'),'roteiro individual não se passa por roteiro global');
 const sparse=buildStockPurchaseForecast(rows,[],vendors,fixed);
 ok(sparse.pricedItems===0 && sparse.partialTotal===0 && sparse.unpriced.length===3,'histórico vazio seguro');

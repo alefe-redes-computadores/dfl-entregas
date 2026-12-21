@@ -503,7 +503,7 @@ export default function ExpensesPage() {
         {(type !== 'todas' || source !== 'todas' || motoboyFilter !== 'todos') && <button type="button" onClick={() => {setType('todas');setSource('todas');setMotoboyFilter('todos')}} className="h-11 rounded-[16px] px-3 text-[10px] font-black text-zinc-600">Limpar</button>}
       </div>
 
-      {filtersOpen && <FilterSheet title="Filtrar despesas" onClose={filterDraft.cancel} preview={draftPreview===null?null:draftPreview+' despesa(s)'}>
+      {filtersOpen && <FilterSheet title="Filtrar despesas" onClose={filterDraft.cancel} preview={draftPreview===null?null:draftPreview+' '+(draftPreview===1?'despesa':'despesas')}>
           <ExpenseFilter label="Categoria" value={filterDraft.value.type} setValue={value=>filterDraft.patch({type:value as OperationalExpenseType|'todas'})} options={[['todas','Todas'],...(Object.keys(META) as OperationalExpenseType[]).map(key=>[key,META[key].label] as [string,string])]} />
           <ExpenseFilter label="Origem" value={filterDraft.value.source} setValue={value=>filterDraft.patch({source:value as SourceFilter})} options={[['todas','Todas as origens'],['manual','Manuais'],['motoboy_settlement','Acertos']]} />
           <ExpenseFilter label="Motoboy" value={filterDraft.value.motoboyFilter} setValue={value=>filterDraft.patch({motoboyFilter:value})} options={[['todos','Todos'],...motoboys.map(item=>[item.id,item.name] as [string,string])]} />

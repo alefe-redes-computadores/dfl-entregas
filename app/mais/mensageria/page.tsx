@@ -135,7 +135,7 @@ export default function MensageriaDiagnosticPage() {
       <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/50 p-4">
         <div className="flex items-center justify-between gap-3"><div><h2 className="font-heading text-sm font-black">Saúde da operação</h2><p className="mt-1 text-[11px] text-zinc-500">Visão compacta da fila logística</p></div><span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold ${data&&reverseReady?'border-sky-500/25 bg-sky-500/10 text-sky-300':'border-amber-400/25 bg-amber-400/10 text-amber-200'}`}>{data&&reverseReady?'Ponte configurada':'Conferir'}</span></div>
         <div className="mt-3 rounded-xl bg-zinc-950/70 p-3 text-[11px] leading-relaxed text-zinc-400">
-          {data ? failures>0 ? `Há ${failures} evento(s) com falha na outbox logística. Veja os motivos abaixo antes de reprocessar.` : pending>0 ? `Há ${pending} evento(s) aguardando ou em processamento na ponte.` : 'Nenhuma pendência detectada nas categorias monitoradas da ponte.' : 'Toque em “Consultar panorama” para carregar informações reais do servidor.'}
+          {data ? failures>0 ? `Há ${failures} ${failures===1?'evento':'eventos'} com falha na outbox logística. Veja os motivos abaixo antes de reprocessar.` : pending>0 ? `Há ${pending} ${pending===1?'evento':'eventos'} aguardando ou em processamento na ponte.` : 'Nenhuma pendência detectada nas categorias monitoradas da ponte.' : 'Toque em “Consultar panorama” para carregar informações reais do servidor.'}
         </div>
         <p className="mt-2 text-[10px] text-zinc-500">Piloto de mensagens e links privados de acompanhamento são funções diferentes. Aceite na fila não confirma recebimento pelo WhatsApp.</p>
       </section>
@@ -145,7 +145,7 @@ export default function MensageriaDiagnosticPage() {
         {highPriority.length===0 ? <PremiumEmptyState compact title="Sem falhas recentes na amostra. Eventos aceitos na fila não equivalem a mensagens entregues."/> : <div className="space-y-2">{highPriority.map((issue,index)=><article key={`${issue.eventType}-${index}`} className="rounded-xl border border-rose-400/15 bg-zinc-950/70 p-3">
           <div className="flex items-center justify-between gap-2"><strong className="min-w-0 truncate text-xs text-zinc-100">{issue.eventType.replace(/[_\.]/g,' ')}</strong><span className="shrink-0 rounded-full bg-rose-500/10 px-2 py-1 text-[10px] font-bold text-rose-300">{issue.status==='dead_letter'?'Bloqueada':'Falhou'}</span></div>
           <p className="mt-2 text-[11px] leading-relaxed text-zinc-300">{issue.failure.detail}</p>
-          <p className="mt-1 text-[10px] text-zinc-500">{issue.attempts} tentativa(s) automáticas · {issue.failure.retryable?'Possível falha temporária.':'Revisão técnica necessária.'}</p>
+          <p className="mt-1 text-[10px] text-zinc-500">{issue.attempts} {issue.attempts===1?'tentativa':'tentativas'} automáticas · {issue.failure.retryable?'Possível falha temporária.':'Revisão técnica necessária.'}</p>
         </article>)}</div>}
         <p className="mt-3 text-[10px] text-amber-200">Não existe botão de repetição em massa. Erros impeditivos exigem correção, não mais tentativas.</p>
       </section>}

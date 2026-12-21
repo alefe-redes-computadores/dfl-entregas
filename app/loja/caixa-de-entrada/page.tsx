@@ -208,7 +208,7 @@ export default function DeliveryInboxPage() {
             : "rascunhos criados"
         }.`,
         {
-          description: `${needsReview ? `${needsReview} precisam de revisão. ` : "Todos prontos para lançar. "}${skipped ? `${skipped} repetido(s) ignorado(s).` : ""}`,
+          description: `${needsReview ? `${needsReview} precisam de revisão. ` : "Todos prontos para lançar. "}${skipped ? `${skipped} ${skipped===1?'repetido ignorado':'repetidos ignorados'}.` : ""}`,
         },
       );
     } catch {
@@ -353,7 +353,7 @@ export default function DeliveryInboxPage() {
         {siteBacklog.total > 0 && channel !== 'site' && (
           <button type="button" onClick={()=>setChannel('site')}
             className="flex min-h-12 w-full items-center gap-3 rounded-2xl border border-emerald-500/35 bg-emerald-500/[.09] px-3 py-2.5 text-left text-emerald-100"
-            aria-label={`${siteBacklog.total} pedido(s) do Site aguardando organização. Abrir pedidos do Site.`}>
+            aria-label={`${siteBacklog.total} ${siteBacklog.total===1?'pedido':'pedidos'} do Site aguardando organização. Abrir pedidos do Site.`}>
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-500/15"><Inbox size={18}/></span>
             <span className="min-w-0 flex-1"><strong className="block text-xs">{siteBacklog.total} pedido{siteBacklog.total===1?'':'s'} do Site aguardando</strong><span className="block text-[10px] text-emerald-100/75">Toque para conferir e organizar na Caixa</span></span>
             <ChevronRight size={17}/>

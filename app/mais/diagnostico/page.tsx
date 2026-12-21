@@ -399,7 +399,7 @@ export default function OperationalDiagnosticsPage() {
           </div>
           <p className="mt-2 text-[9px] leading-relaxed text-zinc-600">Documentos retornados não são uma medição exata de leituras faturadas. Sem consulta extra ao banco.</p>
         </details>}
-        {summary.errors > 0 && <p className="mt-1 text-[10px] text-red-400">{summary.errors} falha(s) no histórico local.</p>}
+        {summary.errors > 0 && <p className="mt-1 text-[10px] text-red-400">{summary.errors} {summary.errors===1?'falha':'falhas'} no histórico local.</p>}
         {summary.repeatedHighVolume && <p className="mt-2 rounded-xl bg-amber-500/10 p-2 text-[10px] leading-relaxed text-amber-400">Volume alto repetido: duas ou mais sincronizações recentes retornaram pelo menos 300 documentos. Copie o diagnóstico para investigação.</p>}
       </section>
 

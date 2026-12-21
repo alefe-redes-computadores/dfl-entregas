@@ -113,8 +113,8 @@ export function RouteDepartureChecklist({
     (item.payment_splits?.length?Boolean(deliverySplitStatus(item)?.valid&&deliverySplitStatus(item)?.cardCents):item.payment_method?.includes('cartao')));
   const taskKeys=departureTaskKeys({orders:deliveries.length,hasBeverages:drinks.length>0,hasCash:cashFlow.cashOrders.length>0||routeCash>0,needsCard});
   const taskRows={
-    packages:{title:'Pedidos e embalagens',detail:deliveries.length+' pedido(s) · '+physicalStops+' parada(s)'},
-    beverages:{title:'Bebidas',detail:beverageReview.totalUnits+' unidade(s) identificada(s)'+(beverageReview.unknown.length?' · conferir itens não identificados':'')},
+    packages:{title:'Pedidos e embalagens',detail:deliveries.length+' '+(deliveries.length===1?'pedido':'pedidos')+' · '+physicalStops+' '+(physicalStops===1?'parada':'paradas')},
+    beverages:{title:'Bebidas',detail:beverageReview.totalUnits+' '+(beverageReview.totalUnits===1?'unidade identificada':'unidades identificadas')+(beverageReview.unknown.length?' · conferir itens não identificados':'')},
     card:{title:'Máquina de cartão',detail:'Conferir equipamento e cobrança'},
     cash:{title:'Dinheiro e troco',detail:'Conferir os valores e a bag'},
     instructions:{title:'Destinos e instruções',detail:hasIfoodOrders?'Endereços, referências e códigos iFood':'Endereços e referências'},
@@ -275,13 +275,13 @@ export function RouteDepartureChecklist({
               ))}
               {beverageReview.unknown.length > 0 && (
                 <div role="status" className="rounded-xl border border-amber-500/25 bg-amber-500/[.07] p-3 text-xs text-amber-200">
-                  {beverageReview.unknown.length} bebida(s) com texto não padronizado: confira manualmente antes da saída. Nenhuma quantidade foi adivinhada.
+                  {beverageReview.unknown.length} {beverageReview.unknown.length===1?'bebida':'bebidas'} com texto não padronizado: confira manualmente antes da saída. Nenhuma quantidade foi adivinhada.
                   {beverageReview.unknown.map(item=><p key={item.id} className="mt-1 break-words text-amber-100">{item.name}: {item.drinks}</p>)}
                 </div>
               )}
             </div>
             <details data-dfl-beverage-customer-review="true" className="mt-3 rounded-xl border border-zinc-800 bg-zinc-950/40 p-3">
-              <summary className="cursor-pointer text-xs font-bold text-zinc-400">Ver bebidas por cliente · {drinks.length} pedido(s)</summary>
+              <summary className="cursor-pointer text-xs font-bold text-zinc-400">Ver bebidas por cliente · {drinks.length} {drinks.length===1?'pedido':'pedidos'}</summary>
               <div className="mt-3 space-y-2">
                 {drinks.map((item) => (
                   <div key={item.id} className="flex items-start gap-3 rounded-xl bg-zinc-900/50 px-3 py-2.5">

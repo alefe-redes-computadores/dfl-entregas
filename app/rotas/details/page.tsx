@@ -145,7 +145,7 @@ export default function RouteDetailsPage() {
     const target = transferDestinations.find(r=>r.id===targetRouteId);
     if (targetRouteId && !target) { toast.error('A rota de destino mudou. Sincronize.'); return; }
     const destination = target?.name || 'Fila sem rota';
-    const notice = `${stop.pending.length} pedido(s) da parada ${route.name} → ${destination}.` +
+    const notice = `${stop.pending.length} ${stop.pending.length===1?'pedido':'pedidos'} da parada ${route.name} → ${destination}.` +
       (routeStartedAt || (target && (target.started_at || target.departure_time))
         ? '\nUma rota já saiu. A posição de entrega poderá mudar. Confirma a reatribuição?' : '\nConfirma a reatribuição?');
     setTransferBusy(true);
@@ -154,7 +154,7 @@ export default function RouteDetailsPage() {
       const total = await moveRouteStop(stop.representative.id, targetRouteId, stop.deliveries.map(d=>d.id));
       setTransferStopKey(null);
       setTransferTargetId('');
-      toast.success(`${total} pedido(s) reatribuído(s) em uma única transação.`, {
+      toast.success(`${total} ${total===1?'pedido reatribuído':'pedidos reatribuídos'} em uma única transação.`, {
         description: 'A rota comercial e o pagamento não foram concluídos por esta ação.',
       });
     } catch (error) {

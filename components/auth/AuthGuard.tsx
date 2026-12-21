@@ -176,7 +176,7 @@ function FinancialEnrollment({uid,logout}:{uid:string;logout:()=>Promise<void>})
   lock.current=true;setBusy(true);
   try{
    const result=archiveDraftsAndCarryAttempts(window.localStorage,window.sessionStorage,uid,crypto.randomUUID());
-   setNotice(result.drafts+' rascunho(s) arquivado(s). '+result.attempts+' tentativa(s) preservada(s) para conferência na nova versão. Nenhum pedido foi registrado.');
+   setNotice(result.drafts+' '+(result.drafts===1?'rascunho arquivado':'rascunhos arquivados')+'. '+result.attempts+' '+(result.attempts===1?'tentativa preservada':'tentativas preservadas')+' para conferência na nova versão. Nenhum pedido foi registrado.');
    setPending(false);setReview(false);setError('');
   }catch(e){setError(e instanceof Error?e.message:'Não foi possível concluir a recuperação. Preserve os dados deste aparelho.');}
   finally{lock.current=false;setBusy(false);}

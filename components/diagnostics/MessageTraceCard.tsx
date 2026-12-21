@@ -139,7 +139,7 @@ export function MessageTraceCard() {
         ].map(([label, count]) => <div key={label} className="rounded-xl bg-zinc-950 p-2"><b className="block text-lg text-zinc-100">{count}</b><span className="text-[9px] text-zinc-500">{label}</span></div>)}</div>
         <div className="space-y-2">{result.events.slice(0, 15).map(event => <div key={event.eventId} className="rounded-xl border border-zinc-800 bg-zinc-950/60 px-3 py-2">
           <div className="flex items-center justify-between gap-2"><b className="truncate text-[11px] text-zinc-200">{eventLabels[event.eventType] || event.eventType}</b><span className="shrink-0 rounded-md bg-zinc-800 px-2 py-1 text-[9px] font-bold text-zinc-300">{event.status}</span></div>
-          <p className="mt-1 text-[10px] text-zinc-500">{event.attempts} tentativa(s) · {event.occurredAt || 'sem horário'}</p>
+          <p className="mt-1 text-[10px] text-zinc-500">{event.attempts} {event.attempts===1?'tentativa':'tentativas'} · {event.occurredAt || 'sem horário'}</p>
           {event.lastError && <p className="mt-1 break-words text-[10px] text-red-300">{event.lastError}</p>}
         </div>)}</div>
         {result.sample.incomplete && <p className="text-[10px] text-amber-300">Consulta atingiu o limite de {result.sample.limit} eventos; resultados podem estar incompletos.</p>}

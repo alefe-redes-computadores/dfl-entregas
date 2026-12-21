@@ -139,5 +139,5 @@ export function feedbackWithDetails(kind:'error'|'warning'|'success'|'info',titl
 export function batchCompletionFeedback(total:number,confirmed:number){
  if(!Number.isSafeInteger(total)||!Number.isSafeInteger(confirmed)||total<1||confirmed<0||confirmed>total)throw Error('Invalid batch counts');
  const unconfirmed=total-confirmed;
- return {confirmed,unconfirmed,kind:unconfirmed?'error':'success',title:unconfirmed?(confirmed?confirmed+' confirmada(s) · '+unconfirmed+' sem confirmação':unconfirmed+' entrega(s) sem confirmação'):(total===1?'Entrega concluída.':total+' entregas concluídas na parada.')};
+ return {confirmed,unconfirmed,kind:unconfirmed?'error':'success',title:unconfirmed?(confirmed?confirmed+' '+(confirmed===1?'confirmada':'confirmadas')+' · '+unconfirmed+' sem confirmação':unconfirmed+' '+(unconfirmed===1?'entrega':'entregas')+' sem confirmação'):(total===1?'Entrega concluída.':total+' entregas concluídas na parada.')};
 }

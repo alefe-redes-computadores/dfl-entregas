@@ -21,4 +21,8 @@ const ci=r('app/clientes/inteligencia/page.tsx');ok(/<PageHeader eyebrow="Relaci
 ok(/receivableTotal/.test(card)&&/não é confirmação de recebimento/.test(card),'rota: total a receber é previsão, nunca recebimento');
 ok(/names\.length > 1 \? `/.test(card)&&/PEDIDOS/.test(card),'rota: parada com vários pedidos não esconde clientes');
 ok(!/cobrança\(s\)/.test(card),'rota: plural humano');
+{const fs=require('node:fs'),path=require('node:path'),a=require('node:assert/strict');
+const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(d,e.name)):/\.tsx?$/.test(e.name)?[path.join(d,e.name)]:[]);
+const bad=['app','components','lib'].flatMap(walk).flatMap(f=>fs.readFileSync(f,'utf8').split('\n').flatMap((line,n)=>/[a-zà-ú]{3,}\((s|es|ões|ns|is)\)(?=[ '"`<{·:]|[.!](?![a-z])|$)/.test(line)?[f+':'+(n+1)]:[]));
+a.deepEqual(bad,[],'contadores usam singular e plural reais, nunca "(s)"');}
 console.log('test-one-experience-polish: '+n+' verificações ok.');

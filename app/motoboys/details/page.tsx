@@ -334,7 +334,7 @@ function Content() {
                       </p>
                       <p className="mt-1 text-[9px] font-bold text-zinc-600">
                         {day.routes.length} rota{day.routes.length === 1 ? '' : 's'} ·{' '}
-                        {completed} entrega{completed === 1 ? '' : 's'}{day.collections.length>0?' · '+day.collections.length+' coleta(s)':''}
+                        {completed} entrega{completed === 1 ? '' : 's'}{day.collections.length>0?' · '+day.collections.length+' '+(day.collections.length===1?'coleta':'coletas'):''}
                       </p>
                     </div>
 
