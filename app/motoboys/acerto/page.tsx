@@ -10,7 +10,7 @@ import { getMotoboyDayData,operationalDateKey,getMotoboyRoutes } from '@/lib/mot
 import { previewRedeliveryCompensation } from '@/lib/motoboy-redelivery-policy';
 import { settlementRouteOrder, settlementOperationalStopsByRoute, settlementCollectionRows } from '@/lib/motoboy-route-order';
 import { moneyValueToDraft,normalizeMoneyDraft,parseMoneyDraft } from '@/lib/route-cash-flow';
-import type { MotoboySettlementAdjustment } from '@/types';
+import type { MotoboySettlementAdjustment, OperationalExpense } from '@/types';
 import { pendingAdjustmentsForSettlement, settlementAdjustmentSnapshot, settlementSourceId, settlementReceiptDate } from '@/lib/motoboy-settlement-authority';
 import { redeliveryAdjustmentDocumentId } from '@/lib/motoboy-redelivery-authorization';
 import { Capacitor } from '@capacitor/core';
@@ -413,23 +413,43 @@ function Content(){
     try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(caption);captionCopied=true;}}catch{/* O texto continua no payload. */}
     const preparedImages:Array<{dataUrl:string;filename:string}>=[];
     if(existing){
-      const rows=recordedSettlementRows(existing,mode==='detailed');
-      const chunks=Array.from({length:Math.max(1,Math.ceil(rows.length/18))},(_,index)=>rows.slice(index*18,(index+1)*18));
-      for(let index=0;index<chunks.length;index++){
-        const page=chunks[index];const canvas=document.createElement('canvas');canvas.width=1080;canvas.height=Math.max(760,380+page.length*90);
-        const ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas indisponível');
-        ctx.fillStyle='#101519';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#10b981';ctx.fillRect(0,0,1080,12);
-        await paintDflBrand(ctx,55,55,90);
-        const write=(value:string,x:number,y:number,font:string,color:string,width=940)=>{ctx.font=font;ctx.fillStyle=color;ctx.textAlign='left';ctx.fillText(paintFittedText(ctx,value,width),x,y);};
-        write('ACERTO REGISTRADO',168,95,'900 39px Arial','#f8fafc',850);
-        write(existing.motoboy_name||motoboy.name,60,173,'800 36px Arial','#f8fafc');
-        write(date.split('-').reverse().join('/')+' · '+(index+1)+'/'+chunks.length,60,223,'600 25px Arial','#94a3b8');
-        page.forEach((row,i)=>{const y=275+i*90;ctx.fillStyle='#1c252b';ctx.fillRect(50,y,980,77);write(row.label,70,y+27,'700 23px Arial','#94a3b8',940);write(row.value,70,y+61,'900 30px Arial','#f8fafc',940);});
-        write('Valores do registro original. Não comprovam transferência posterior.',60,canvas.height-72,'600 22px Arial','#fbbf24');
-        write('Rotas e pedidos não congelados no recibo; confira o histórico no app.',60,canvas.height-36,'600 22px Arial','#94a3b8');
-        const dataUrl=validatedReceiptPng(canvas);
-        preparedImages.push({dataUrl,filename:'acerto-registrado-'+date+'-'+exportPolicy.suffix+'-'+(index+1)+'.png'});
-      }
+      // Acerto registrado: somente valores gravados; nada é recalculado com regras atuais.
+      const num=(value:unknown)=>typeof value==='number'&&Number.isFinite(value)&&value>=0?value:null;
+      const gross=num(existing.settlement_gross_amount)??num(existing.amount)??0,net=num(existing.settlement_net_payable);
+      const tilesRec=[...(num(existing.settlement_route_count)!==null?[{head:existing.settlement_route_count===1?'Rota':'Rotas',value:String(existing.settlement_route_count)}]:[]),...(num(existing.settlement_delivery_count)!==null?[{head:existing.settlement_delivery_count===1?'Visita':'Visitas',value:String(existing.settlement_delivery_count)}]:[]),...(Array.isArray(existing.settlement_included_collection_ids)&&existing.settlement_included_collection_ids.length?[{head:existing.settlement_included_collection_ids.length===1?'Coleta':'Coletas',value:String(existing.settlement_included_collection_ids.length)}]:[])];
+      const comp=[{name:typeof existing.settlement_gross_amount==='number'?'Valor da diária':'Valor registrado',value:`R$ ${money(gross)}`,color:'#f8fafc'},...((num(existing.settlement_excess_deductions)||0)>0?[{name:'Abatimentos excedentes',value:`R$ ${money(existing.settlement_excess_deductions as number)}`,color:'#fbbf24'}]:[]),...((num(existing.settlement_prior_store_credit)||0)>0?[{name:'Saldo anterior da loja',value:`R$ ${money(existing.settlement_prior_store_credit as number)}`,color:'#fbbf24'}]:[]),...((num(existing.settlement_prior_motoboy_credit)||0)>0?[{name:'Saldo anterior do motoboy',value:`R$ ${money(existing.settlement_prior_motoboy_credit as number)}`,color:'#6ee7b7'}]:[])];
+      const cash=[['Recebido dos clientes',existing.settlement_cash_in_hand,'#7dd3fc'],['Troco registrado',existing.settlement_cash_change,'#fbbf24'],['Líquido em espécie',existing.settlement_cash_collected,'#f8fafc'],['Devolvido à loja',existing.settlement_cash_handed_over_amount,'#6ee7b7'],['Retido pelo motoboy',existing.settlement_cash_retained,'#fbbf24']].filter(([,value])=>(num(value)||0)>0).map(([name,value,color])=>({name:name as string,value:`R$ ${money(value as number)}`,color:color as string}));
+      const extra=exportPolicy.detailed?recordedSettlementRows(existing,true).filter(row=>/^(Acréscimo ·|Abatimento ·)/.test(row.label)||/1 serviço na diária/.test(row.value)):[];
+      const heroTop=321,heroHeight=190,tilesTop=heroTop+heroHeight+22,tilesBlock=tilesRec.length?104+22:0,compTop=tilesTop+tilesBlock,compHeight=84+comp.length*54+(net!==null?66:12),cashTop=compTop+compHeight+22,cashHeight=cash.length?78+cash.length*46+14:0,extraTop=cashTop+(cashHeight?cashHeight+22:0),extraHeight=extra.length?80+extra.length*50+10:0;
+      const height=(extraHeight?extraTop+extraHeight:extraTop-22)+112;
+      const canvas=document.createElement('canvas');canvas.width=1080;canvas.height=height;
+      const ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas indisponível');
+      const round=(x:number,y:number,w:number,h:number,r:number,fill:string)=>{ctx.beginPath();roundedCanvasPath(ctx,x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();};
+      const gradient=ctx.createLinearGradient(0,0,1080,height);gradient.addColorStop(0,'#09231f');gradient.addColorStop(.44,'#090e13');gradient.addColorStop(1,'#09090d');ctx.fillStyle=gradient;ctx.fillRect(0,0,1080,height);
+      ctx.fillStyle='#10b981';ctx.fillRect(0,0,1080,12);
+      await paintDflBrand(ctx,64,65,102);
+      const write=(value:string,x:number,y:number,font:string,color:string,width=940)=>{ctx.font=font;ctx.fillStyle=color;ctx.textAlign='left';ctx.fillText(paintFittedText(ctx,value,width),x,y);};
+      const right=(value:string,y:number,font:string,color:string)=>{ctx.textAlign='right';ctx.font=font;ctx.fillStyle=color;ctx.fillText(value,995,y);ctx.textAlign='left';};
+      const middle=(value:string,x:number,y:number,font:string,color:string)=>{ctx.textAlign='center';ctx.font=font;ctx.fillStyle=color;ctx.fillText(value,x,y);ctx.textAlign='left';};
+      write('DFL ENTREGAS',190,103,'900 30px Arial','#34d399',790);
+      write(exportPolicy.detailed?'Acerto da diária · detalhado':'Acerto da diária',190,148,'900 41px Arial','#f8fafc',820);
+      write(existing.motoboy_name||motoboy.name,64,238,'900 50px Arial','#f8fafc',900);
+      write(fromKey(date).toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'}),65,283,'600 25px Arial','#94a3b8',860);
+      round(48,heroTop,984,heroHeight,30,existing.settlement_direction==='store_credit'?'#831843':'#065f46');
+      write(net!==null?'Valor líquido registrado':'Acerto registrado',80,heroTop+52,'800 28px Arial','#d1fae5',910);
+      write(`R$ ${money(net??gross)}`,80,heroTop+128,'900 68px Arial','#ffffff',850);
+      write(existing.settlement_balance_disposition==='settled'?'Quitação registrada':'Acerto registrado',80,heroTop+168,'700 23px Arial','#e2e8f0',910);
+      if(tilesRec.length){const gap=14,w=(984-gap*(tilesRec.length-1))/tilesRec.length;tilesRec.forEach((tile,i)=>{const x=48+i*(w+gap);round(x,tilesTop,w,104,24,'#10282b');middle(tile.value,x+w/2,tilesTop+56,'900 40px Arial','#f8fafc');middle(tile.head,x+w/2,tilesTop+88,'700 21px Arial','#94a3b8');});}
+      const rowOf=(name:string,value:string,y:number,color:string)=>{write(name,82,y,'700 25px Arial','#c1c7ce',570);right(value,y,'900 28px Arial',color);};
+      round(48,compTop,984,compHeight,27,'#171b20');
+      write('Composição da diária',80,compTop+50,'900 27px Arial','#d4d4d8',900);
+      comp.forEach((row,i)=>rowOf(row.name,row.value,compTop+104+i*54,row.color));
+      if(net!==null){const y=compTop+104+comp.length*54;ctx.fillStyle='#343b42';ctx.fillRect(81,y-30,913,2);rowOf('Total líquido',`R$ ${money(net)}`,y+16,'#6ee7b7');}
+      if(cash.length){round(48,cashTop,984,cashHeight,27,'#102229');write('Conferência de caixa',80,cashTop+50,'900 27px Arial','#7dd3fc',900);cash.forEach((row,i)=>rowOf(row.name,row.value,cashTop+104+i*46,row.color));}
+      if(extra.length){round(48,extraTop,984,extraHeight,27,'#171b20');write('Ajustes do dia',80,extraTop+50,'900 27px Arial','#d4d4d8',900);extra.forEach((row,i)=>{const y=extraTop+104+i*50;write(row.label,82,y,'700 22px Arial','#94a3b8',420);right(paintFittedText(ctx,row.value,470),y,'800 22px Arial','#f8fafc');});}
+      middle('Obrigado pelo trabalho!',540,height-50,'800 30px Arial','#a7f3d0');
+      const dataUrl=validatedReceiptPng(canvas);
+      preparedImages.push({dataUrl,filename:'acerto-registrado-'+date+'-'+exportPolicy.suffix+'.png'});
     }else{
     // R233: altura sob demanda. A imagem não pode esconder as rotas ou
     // declarar inexistentes ajustes registrados no histórico.
@@ -576,15 +596,12 @@ function Content(){
 
   return <div className="flex flex-col gap-4">{shareOpen&&<div className="fixed inset-0 z-[180] flex items-end justify-center bg-black/75 px-3 pb-[calc(var(--dfl-safe-bottom)+12px)] backdrop-blur-sm" onClick={()=>{if(!imageBusy)setShareOpen(false);}}><div role="dialog" aria-modal="true" aria-label="Compartilhar acerto" className="w-full max-w-md space-y-4 rounded-[24px] border border-zinc-800 bg-zinc-950 p-4" onClick={e=>e.stopPropagation()}><div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-black text-zinc-100">Compartilhar acerto</h2><p className="mt-1 text-xs text-zinc-400">Escolha o formato do comprovante.</p></div><button type="button" aria-label="Fechar" disabled={imageBusy} onClick={()=>setShareOpen(false)} className="grid h-10 w-10 place-items-center rounded-xl bg-zinc-900 text-zinc-300"><X size={18}/></button></div><div className="grid gap-2" role="group" aria-label="Formato da imagem">{(['summary','detailed'] as const).map(mode=><button key={mode} type="button" disabled={imageBusy} aria-pressed={shareFormat===mode} onClick={()=>setShareFormat(mode)} className={`flex min-h-16 items-center gap-3 rounded-2xl border p-3 text-left ${shareFormat===mode?'border-emerald-500/50 bg-emerald-500/10':'border-zinc-800 bg-zinc-900/50'}`}><ImageIcon size={20} className={shareFormat===mode?'text-emerald-300':'text-zinc-400'}/><span className="flex-1"><span className="block text-sm font-black text-zinc-100">{mode==='summary'?'Imagem resumida':'Imagem detalhada'}</span><span className="mt-1 block text-xs text-zinc-400">{mode==='summary'?'Conferência rápida':existing?'Valores e ajustes registrados; histórico de rotas no app':'Todos os ajustes, rotas e pedidos'}</span></span><span className={`h-4 w-4 rounded-full border-2 ${shareFormat===mode?'border-emerald-400 bg-emerald-400':'border-zinc-600'}`}/></button>)}</div><div className="flex gap-2 rounded-xl border border-emerald-500/15 bg-emerald-500/5 p-3"><Copy size={16} className="shrink-0 text-emerald-300"/><p className="text-xs leading-relaxed text-zinc-300">O texto completo será copiado quando possível. No Android, a imagem detalhada é compartilhada separadamente para priorizar os anexos.</p></div><button type="button" disabled={imageBusy||simulatePending} onClick={()=>void image(shareFormat)} className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 text-sm font-black text-zinc-950 disabled:opacity-50"><Send size={17}/>{imageBusy?'Preparando comprovante...':'Compartilhar'}</button></div></div>}
     <PageHeader title="Acerto do motoboy" subtitle={motoboy.name} to={`/motoboys/details?id=${motoboy.id}`}/>
-    <section className="rounded-[24px] border border-zinc-800 bg-gradient-to-br from-zinc-900/70 to-zinc-950/60 px-4 py-3">
-      <div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-[10px] font-black uppercase tracking-[.12em] text-emerald-300">Fechamento financeiro</p><p className="mt-1 text-base font-black text-zinc-100">{motoboy.name}</p><p className="mt-1 text-[11px] text-zinc-400">{existing?`${existing.settlement_route_count??'—'} rotas · ${existing.settlement_delivery_count??'—'} visitas registradas`:`${data.completedRoutes} rotas · ${data.physicalDeliveryCount} paradas · ${data.orderCount} pedidos`}</p></div><div className={`shrink-0 rounded-xl border px-3 py-2 text-[10px] font-black ${existing?'border-emerald-500/30 bg-emerald-500/10 text-emerald-300':'border-amber-500/20 bg-amber-500/[.06] text-amber-300'}`}>{existing?'Registrado':'Conferência'}</div></div>
-    </section>
+    {!existing&&<section className="rounded-[24px] border border-zinc-800 bg-gradient-to-br from-zinc-900/70 to-zinc-950/60 px-4 py-3">
+      <div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-[10px] font-black uppercase tracking-[.12em] text-emerald-300">Fechamento financeiro</p><p className="mt-1 text-base font-black text-zinc-100">{motoboy.name}</p><p className="mt-1 text-[11px] text-zinc-400">{`${data.completedRoutes} rotas · ${data.physicalDeliveryCount} paradas · ${data.orderCount} pedidos`}</p></div><div className={`shrink-0 rounded-xl border px-3 py-2 text-[10px] font-black ${existing?'border-emerald-500/30 bg-emerald-500/10 text-emerald-300':'border-amber-500/20 bg-amber-500/[.06] text-amber-300'}`}>{existing?'Registrado':'Conferência'}</div></div>
+    </section>}
     <div className="flex items-center gap-2 rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-2"><button onClick={()=>setDate(value=>shift(value,-1))} className="date-button"><ChevronLeft/></button><button onClick={()=>{setMonth(fromKey(date));setCalendar(true)}} className="flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-zinc-800 text-sm font-black"><CalendarDays size={17} className="text-emerald-400"/>{fromKey(date).toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'short'}).replaceAll('.','')}</button><button onClick={()=>setDate(value=>shift(value,1))} className="date-button"><ChevronRight/></button></div>
 
-    {existing&&<div className="flex justify-end"><span className="flex items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[.05] px-3 py-2 text-[10px] font-black uppercase tracking-wider text-emerald-300"><ShieldCheck size={14}/>Registro protegido</span></div>}
-    {existing&&<section className="rounded-[24px] border border-emerald-500/20 bg-emerald-500/[.05] p-4"><p className="text-[9px] font-black uppercase tracking-[.15em] text-emerald-400">{typeof existing.settlement_gross_amount==='number'?'Acerto registrado':'Acerto registrado · legado'}</p><p className="mt-2 text-xl font-black text-emerald-300">R$ {money(existing.settlement_gross_amount ?? existing.amount)}</p><p className="mt-1 text-[10px] text-zinc-500">{typeof existing.settlement_gross_amount==='number'?'Custo operacional bruto do motoboy. O dinheiro recebido de clientes fica separado como liquidação de caixa.':'Valor originalmente registrado. Este acerto é anterior à separação entre custo bruto, abatimentos e caixa; o histórico não foi recalculado automaticamente.'}</p></section>}
-
-    {existing&&<section aria-label="Valores registrados" className="space-y-2 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-3"><h2 className="text-sm font-black text-zinc-100">Recibo original</h2>{recordedSettlementRows(existing,true).map((row,index)=><Line key={index} label={row.label} value={row.value}/>)}<p className="text-[11px] text-zinc-400">Valores persistidos no acerto; campos ausentes não foram reconstruídos. Saldo transportado não comprova pendência atual nem pagamento posterior.</p><button type="button" aria-expanded={showCurrentRecalculation} onClick={()=>setShowCurrentRecalculation(v=>!v)} className="min-h-11 w-full rounded-xl border border-zinc-700 text-xs font-bold">{showCurrentRecalculation?'Recolher conferência atual':'Conferir rotas e dados atuais'}</button></section>}
+    {existing&&<RecordedReceipt expense={existing} motoboyName={motoboy.name} date={date} rows={recordedSettlementRows(existing,true)} conferenceOpen={showCurrentRecalculation} onToggleConference={()=>setShowCurrentRecalculation(v=>!v)}/>}
     {(!existing||showCurrentRecalculation)&&<>
     <section className={`rounded-[24px] border p-4 shadow-[0_12px_32px_rgba(0,0,0,.15)] ${data.settlementDirection==='store_credit'?'border-amber-500/30 bg-amber-500/[.08]':'border-emerald-500/30 bg-emerald-500/[.08]'}`}><div className="flex items-center justify-between text-zinc-100"><p className="text-[10px] font-black uppercase tracking-wider">{existing?'Resultado da conferência atual':'Resultado previsto do acerto'}</p>{data.settlementDirection==='store_credit'?<ArrowDownLeft/>:<ArrowUpRight/>}</div><p className="mt-1 break-words text-[clamp(1.65rem,8vw,2.25rem)] font-black tabular-nums text-zinc-100">R$ {money(data.balance)}</p><p className="mt-1 text-xs font-black uppercase text-zinc-200">{settlementTitle}</p><p className="mt-2 max-w-[32rem] text-[11px] font-bold leading-relaxed text-zinc-300">{settlementExplanation}</p></section>
     {existing&&<p role="status" className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-xs text-amber-200">Conferência com dados e regras atuais. Não altera nem substitui o acerto registrado.</p>}
@@ -642,6 +659,45 @@ function Content(){
   </div>
 }
 
+const RECEIPT_GROUPS:Array<{id:string;title:string;match:(label:string)=>boolean}>=[
+  {id:'composition',title:'Composição da diária',match:label=>/^(Custo bruto|Valor original|Líquido registrado|Abatimentos excedentes|Saldo anterior|Acréscimo ·|Abatimento ·|Ajustes)/.test(label)||/1 serviço na diária/.test(label)},
+  {id:'cash',title:'Conferência de caixa',match:label=>/^(Recebido em espécie|Troco registrado|Líquido em espécie|Devolvido à loja|Retido pelo motoboy|Diferença (a |calculada)|Conferência de caixa)/.test(label)},
+  {id:'routes',title:'Rotas e serviços',match:label=>/^(Rotas registradas|Visitas registradas|Coletas incluídas|Serviços na regra)/.test(label)},
+];
+/** Recibo interno do acerto registrado: resultado primeiro, detalhes em seções recolhíveis. */
+function RecordedReceipt({expense,motoboyName,date,rows,conferenceOpen,onToggleConference}:{expense:OperationalExpense;motoboyName:string;date:string;rows:Array<{label:string;value:string}>;conferenceOpen:boolean;onToggleConference:()=>void}){
+  const name=expense.motoboy_name?.trim()||motoboyName;
+  const hasNet=typeof expense.settlement_net_payable==='number';
+  const headline=hasNet?expense.settlement_net_payable!:(expense.settlement_gross_amount??expense.amount);
+  const legacy=typeof expense.settlement_gross_amount!=='number';
+  const grouped=RECEIPT_GROUPS.map(group=>({...group,items:rows.filter(row=>group.match(row.label))}));
+  const claimed=new Set(grouped.flatMap(group=>group.items));
+  const integrity=rows.filter(row=>!claimed.has(row));
+  const services=[typeof expense.settlement_route_count==='number'?expense.settlement_route_count+(expense.settlement_route_count===1?' rota':' rotas'):'',typeof expense.settlement_delivery_count==='number'?expense.settlement_delivery_count+(expense.settlement_delivery_count===1?' visita':' visitas'):''].filter(Boolean).join(' · ');
+  const initials=name.split(/\s+/).filter(Boolean).slice(0,2).map((part:string)=>part[0]?.toUpperCase()).join('')||'M';
+  const preview:Record<string,string>={composition:hasNet?'R$ '+money(headline):'',cash:expense.settlement_cash_conference_confirmed===true?'Caixa conferido':'',routes:services,integrity:'Registro protegido'};
+  const sections=[...grouped.filter(group=>group.items.length),{id:'integrity',title:'Integridade do registro',items:integrity}];
+  return <section aria-label="Valores registrados" className="space-y-3">
+    <div className="flex items-center gap-3 px-1">
+      <span aria-hidden="true" className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-emerald-500/15 text-sm font-black text-emerald-300">{initials}</span>
+      <div className="min-w-0 flex-1"><p className="truncate text-base font-black text-zinc-100">{name}</p><p className="truncate text-[11px] text-zinc-400">{date.split('-').reverse().join('/')}{services?' · '+services:''}</p></div>
+      <span className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[10px] font-black text-emerald-300"><ShieldCheck size={13}/>Registro protegido</span>
+    </div>
+    <div className="rounded-[24px] bg-emerald-500/[.08] p-4">
+      <p className="text-[11px] font-black text-emerald-200">{legacy?'Acerto registrado · legado':hasNet?'Valor líquido registrado':'Acerto registrado'}</p>
+      <p className="mt-1 break-words text-[clamp(1.9rem,9vw,2.6rem)] font-black tabular-nums text-zinc-50">R$ {money(headline)}</p>
+      {!legacy&&<p className="mt-1 text-[11px] text-zinc-400">Custo operacional bruto R$ {money(expense.settlement_gross_amount as number)}. O dinheiro recebido de clientes fica separado como liquidação de caixa.</p>}
+      {legacy&&<p className="mt-1 text-[11px] text-zinc-400">Valor originalmente registrado, anterior à separação entre custo bruto, abatimentos e caixa; o histórico não foi recalculado.</p>}
+    </div>
+    <div className="divide-y divide-zinc-800/70 overflow-hidden rounded-[22px] bg-zinc-900/45">
+      {sections.map(section=><details key={section.id} className="group px-4" open={false}>
+        <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3"><span className="flex-1 text-sm font-black text-zinc-100">{section.title}</span>{preview[section.id]&&<span className="text-[11px] font-bold text-zinc-400">{preview[section.id]}</span>}<ChevronRight size={16} className="text-zinc-500 transition-transform group-open:rotate-90"/></summary>
+        <div className="space-y-2 pb-4">{section.items.map((row,index)=>row.value.length>24?<div key={index} className="space-y-0.5"><p className="text-xs text-zinc-500">{row.label}</p><p className="text-[13px] font-bold leading-snug text-zinc-200">{row.value}</p></div>:<Line key={index} label={row.label} value={row.value}/>)}{section.id==='integrity'&&<p className="pt-1 text-[11px] leading-relaxed text-zinc-500">Valores persistidos no acerto; campos ausentes não foram reconstruídos. Quitação registrada não comprova transferência bancária, e saldo transportado não comprova pendência atual nem pagamento posterior.</p>}</div>
+      </details>)}
+    </div>
+    <button type="button" aria-expanded={conferenceOpen} onClick={onToggleConference} className="min-h-12 w-full rounded-2xl bg-zinc-900/60 text-xs font-black text-zinc-200">{conferenceOpen?'Recolher informações de rotas':'Consultar informações de rotas'}</button>
+  </section>;
+}
 function Line({label,value,strong=false}:{label:string;value:string;strong?:boolean}){return <div className="flex items-center justify-between gap-3"><span className={`text-xs ${strong?'font-black text-zinc-200':'text-zinc-500'}`}>{label}</span><span className={`${strong?'text-lg text-emerald-300':'text-sm text-zinc-300'} font-black`}>{value}</span></div>}
 function Card({icon:Icon,label,value,tone}:{icon:typeof Package;label:string;value:string;tone:'sky'|'amber'}){return <div className={`rounded-[24px] border p-4 ${tone==='sky'?'border-sky-500/20 bg-sky-500/5':'border-amber-500/20 bg-amber-500/5'}`}><Icon size={16} className={tone==='sky'?'text-sky-400':'text-amber-400'}/><p className="mt-3 text-xl font-black">{value}</p><p className="text-[10px] text-zinc-500">{label}</p></div>}
 export default function MotoboySettlementPage(){return <Suspense fallback={<p className="py-20 text-center text-zinc-500">Carregando...</p>}><Content/></Suspense>}
