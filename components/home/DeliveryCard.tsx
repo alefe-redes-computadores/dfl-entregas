@@ -777,11 +777,14 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
     setSwipeDirection((previous) => previous === direction ? previous : direction);
   };
 
+  // DV23: a baixa só é oferecida quando a rota permite; antes da saída não há gesto nem botão ativo.
+  const routeNotStarted = !isRecoveryRoute && route.status !== 'fechada' && !routeStartedAt(route);
+
   const handleTouchEnd = () => {
     if (swipeAxis.current !== 'horizontal') { resetCardSwipe(); return; }
     const dx = touchCurrentX.current - touchStartX.current;
     const dy = touchCurrentY.current - touchStartY.current;
-    const swipeCanCompleteOrUndo = canSwipeCompleteOrUndo(groupedPending, groupedDeliveries.filter(item => item.completed).length);
+    const swipeCanCompleteOrUndo = !routeNotStarted && canSwipeCompleteOrUndo(groupedPending, groupedDeliveries.filter(item => item.completed).length);
     resetCardSwipe();
     suppressCardClick.current = true;
     window.setTimeout(() => { suppressCardClick.current = false; }, 300);
@@ -793,7 +796,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
   const handleTouchCancel = () => resetCardSwipe();
 
   const isDraggingRight = swipeDirection === 'right';
-  const isDraggingLeft = swipeDirection === 'left';
+  const isDraggingLeft = swipeDirection === 'left' && !routeNotStarted;
 
   return (
     <>
@@ -1309,11 +1312,14 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                 <div className="flex items-center gap-2 mt-1">
                   <button
                     onClick={() => handleTriggerAction('complete')}
-                    disabled={isRecoveryRoute || completionBusy}
+                    disabled={isRecoveryRoute || completionBusy || routeNotStarted}
+                    title={routeNotStarted ? 'Inicie a rota para dar baixa nesta parada' : undefined}
                     aria-busy={completionBusy}
                     className={clsx(
                       "flex-1 flex h-11 items-center justify-center gap-2 rounded-xl text-[13px] font-black transition-all active:scale-95 shadow-lg disabled:active:scale-100",
-                      isRecoveryRoute
+                      routeNotStarted
+                        ? "cursor-not-allowed whitespace-nowrap border border-zinc-800 bg-zinc-900 text-zinc-500 shadow-none"
+                        : isRecoveryRoute
                         ? "cursor-not-allowed border border-amber-500/20 bg-amber-500/[.06] text-amber-300 shadow-none"
                         : delivery.completed
                           ? "bg-zinc-800 text-zinc-400 border border-zinc-700 shadow-none"
@@ -1321,7 +1327,9 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                     )}
                   >
                     {completionBusy ? <LoaderCircle size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
-                    {completionBusy ? 'Confirmando no servidor…' : isRecoveryRoute
+                    {completionBusy ? 'Confirmando no servidor…' : routeNotStarted
+                      ? 'Inicie a rota'
+                      : isRecoveryRoute
                       ? 'Corrigir rota primeiro'
                       : delivery.completed
                         ? 'Desfazer Baixa'
