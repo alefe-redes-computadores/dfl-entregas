@@ -388,3 +388,31 @@ Capturas autônomas em Chromium 390px com dados representativos do emulador (nã
 | V10 | verificado em rodada anterior | — | ver seção própria |
 
 Ferramentas: o pacote tem 20 imagens em `fontes/`, todas inventariadas. Não há referência visual para V01–V07 além de texto; a comparação completa dessas superfícies continua pendente de captura.
+
+### Rodada V01–V08 — Opção A (dependência arquitetural registrada)
+
+Determinação: manter a opção A temporariamente, sem renunciar à implementação integral da opção B. Nenhum contador artificial, fonte paralela ou ampliação de permissão de diagnóstico foi criado.
+
+| Item | Situação | Evidência / motivo |
+|---|---|---|
+| V01 Histórico de comunicação | PARCIAL por dependência arquitetural | Aba Mensagens do pedido mostra consentimento, destinatário e acesso ao histórico (`components/messaging/OrderCommunicationPanel.tsx`). Contadores (Entregues, Enviada, Aguardando) e lista de estados exigem dado de estado por mensagem, hoje disponível só via diagnóstico restrito a superadmin (`readOwnerDiagnostic`, `/mais/comunicacao/pedido`). Guardian é a autoridade dos estados. |
+| V02 Formulário longo | CONFORME AO CADERNO (p.24) após ajuste | "Entrega Urgente?" em "Opções adicionais" recolhível, aberto quando urgente. Commit `4d23eeca`, lab verde. CTA e ordem de blocos mantidos pelo padrão do app. |
+| V03 Busca e destino temporário | NÃO VERIFICADO NESTA RODADA | Busca de clientes e locais (p.8, p.9) existe; captura do painel de destino temporário com cliente selecionado pendente. |
+| V04 Rotas e conferência | PARCIAL | Resumo de saída agora tem Entregas, Total e Paradas (dados reais). Divergências restantes: Percurso (sem dado de distância confiável no fluxo de saída, não inventado), "Dinheiro disponível" (saldo transportado; o fluxo mostra "Dinheiro e troco") e Bebidas como item próprio da conferência (é condicional e agregado em Pedidos; separar exige mudança do contrato de prontidão, não visual). |
+| V05 Visão operacional | PARCIAL | Relatórios mantém gráficos e filtros funcionais. Divergências de métrica (Distância, Taxas de entrega, Distribuição por origem) dependem de definição de relatório, não de ajuste visual; não alterado. |
+| V06 Relacionamento e navegação | NÃO VERIFICADO NESTA RODADA | Abas Cliente/Endereço/Pedido (p.19–22) existem no detalhe; captura comparativa pendente. |
+| V07 Criação de rota | SEM REFERÊNCIA NO CADERNO; padrão aplicado | Tela `rotas/nova` já segue a numeração 01–03, Lucide e destaque de seleção. Nenhuma tela de referência para comparar. |
+| V08 Identidade e acabamento | TRANSVERSAL | Critério aplicado às telas acima; não é tela própria. |
+
+#### Contrato de dados necessário para a integração definitiva de V01 (para a engenharia central)
+
+Para cada mensagem de um pedido, o Entregas precisa receber, do Guardian e em leitura somente, os campos:
+- `order_id` (ID real do pedido);
+- `message_kind` (confirmação inicial, acompanhamento, em preparação, pronto, saiu para entrega, Pix, próxima parada, conclusão);
+- `state` restrito ao vocabulário do Guardian: `aguardando`, `enviada`, `entregue`, `lida`, `superada`, `falha_recuperavel`, `falha_definitiva`, `incerta`;
+- `updated_at` e, quando houver, `superseded_by`;
+- agregados prontos por pedido: contagem por estado e flag `intervencao_necessaria`.
+
+Regras: sem PII além do mascarado já exibido; leitura por pedido, sem consulta global; sem permissão nova de diagnóstico; estados vêm somente do Guardian. Com esse contrato, a aba Mensagens integra contadores e lista no próprio pedido, e V01 passa a CONFORME.
+
+Correção desta rodada: as linhas anteriores que afirmam que V01–V07 não têm tela de referência estão superadas. O PDF `FREEZE DESIGN E01` (28 estados, p.3–30) contém referências para V01, V02, V03 (parcial), V04, V05, V06. Esta seção substitui a classificação anterior.

@@ -175,6 +175,14 @@ export function RouteDepartureChecklist({
 
         <div className="flex flex-wrap gap-2" aria-label="Resumo da saída">
           <div className="min-w-[92px] flex-1 rounded-2xl border border-zinc-800 bg-zinc-950/60 p-3">
+            <p className="text-lg font-black text-zinc-100">{deliveries.length}</p>
+            <p className="text-[9px] font-bold uppercase text-zinc-500">Entregas</p>
+          </div>
+          <div className="min-w-[92px] flex-1 rounded-2xl border border-zinc-800 bg-zinc-950/60 p-3">
+            <p className="text-lg font-black text-zinc-100">{isPrivacyMode ? 'R$ •••••' : deliveries.reduce((sum, item) => sum + deliveryCustomerCharge(item), 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
+            <p className="text-[9px] font-bold uppercase text-zinc-500">Total</p>
+          </div>
+          <div className="min-w-[92px] flex-1 rounded-2xl border border-zinc-800 bg-zinc-950/60 p-3">
             <p className="text-lg font-black text-zinc-100">{physicalStops}</p>
             <p className="text-[9px] font-bold uppercase text-zinc-500">Paradas</p>
           </div>
