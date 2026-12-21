@@ -560,7 +560,7 @@ export async function generateRouteMessages(
     if(deliveries.some(d=>d.is_urgent)) msg1.push('🚨 Respeite as paradas urgentes indicadas na sequência.');
     if(storeAddress.trim()) msg1.push(`📍 Origem do mapa: ${storeAddress}. Se estiver em outro local, ajuste a partida no Maps.`);
     msg1.push('Confira o trânsito e os endereços; a sequência é uma orientação, não garantia de trajeto ideal.');
-    msg1.push(`⚠️ *Sequência pronta com as paradas. Clique no link e inicie a rota:*`);
+    msg1.push(`⚠️ *Paradas na ordem abaixo. Abra o link para iniciar a rota:*`);
     msg1.push('');
 
     if (routeMapAddresses.length > 0) {
