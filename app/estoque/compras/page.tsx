@@ -1049,8 +1049,8 @@ function AccountShoppingList({uid}:{uid:string}) {
           ? 'Montando...'
           : invalidSelected.length
             ? `Revisar ${invalidSelected.length} quantidade(s)`
-            : `Montar compra com ${chosen.length} item${
-                chosen.length === 1 ? '' : 's'
+            : `Montar compra com ${chosen.length} ${
+                chosen.length === 1 ? 'item' : 'itens'
               }`}
       </button>
     </div>
