@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { ArrowLeft, ChevronRight, LoaderCircle, RefreshCw, ShieldCheck } from 'lucide-react';
 import { staffTouch } from '@/lib/access/staffTouch';
+import { PremiumEmptyState } from '@/components/ui/premium/PremiumEmptyState';
 
 type Tone = 'green' | 'amber' | 'rose' | 'sky' | 'neutral';
 const surfaces: Record<Tone,string> = {
@@ -40,10 +41,7 @@ export function StaffMetric({label,value,tone='neutral',icon:Icon=ShieldCheck}:{
   </div>;
 }
 export function StaffEmpty({title,subtitle,icon:Icon=ShieldCheck}:{title:string;subtitle:string;icon?:LucideIcon;}){
-  return <div className="rounded-[23px] border border-dashed border-zinc-700 bg-zinc-900/30 px-4 py-6 text-center">
-    <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-emerald-500/10 text-emerald-300"><Icon size={22}/></span>
-    <p className="mt-3 text-sm font-black text-zinc-100">{title}</p><p className="mx-auto mt-2 max-w-xs text-xs leading-relaxed text-zinc-400">{subtitle}</p>
-  </div>;
+  return <PremiumEmptyState icon={<Icon size={20}/>} title={title} description={subtitle}/>;
 }
 export function StaffNavRow({label,detail,tone='neutral',icon:Icon=ChevronRight,onClick}:{label:string;detail?:string;tone?:Tone;icon?:LucideIcon;onClick:()=>void;}){
   return <button type="button" onClick={()=>{staffTouch();onClick();}} className={`flex min-h-14 w-full items-center gap-3 rounded-[18px] border px-3.5 py-3 text-left transition-colors active:scale-[.995] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500/60 ${surfaces[tone]}`}>

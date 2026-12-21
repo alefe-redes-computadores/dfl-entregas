@@ -69,6 +69,7 @@ import type {
   StockProduct,
   StockSupply,
 } from '@/types';
+import { PremiumEmptyState } from '@/components/ui/premium/PremiumEmptyState';
 
 const prioritySort = (
   a: StockProduct,
@@ -979,15 +980,16 @@ function AccountShoppingList({uid}:{uid:string}) {
         )}
 
         {!displayed.length && (
-          <div className="rounded-2xl border border-dashed border-zinc-700/70 bg-zinc-900/30 px-4 py-12 text-center" role="status">
-            <PackagePlus className="mx-auto text-emerald-500" />
-            <p className="mt-3 text-sm font-bold text-zinc-300">
-              {query ? 'Nenhum produto corresponde à busca' : showOnlySelected ? 'Nenhum item escolhido' : 'Nenhuma reposição sugerida agora'}
-            </p>
-            {query&&<button type="button" onClick={()=>setQuery('')} className="mt-3 min-h-11 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 text-xs font-black text-amber-300">Limpar busca</button>}
-            {!query&&showOnlySelected&&<button type="button" onClick={()=>setShowOnlySelected(false)} className="mt-3 min-h-11 rounded-xl border border-zinc-700 px-4 text-xs font-black text-zinc-300">Ver produtos</button>}
-            {!query&&!showOnlySelected&&!showAll&&<button type="button" onClick={()=>setShowAll(true)} className="mt-3 min-h-11 rounded-xl border border-zinc-700 px-4 text-xs font-black text-zinc-300">Ver todos os produtos</button>}
-          </div>
+          <PremiumEmptyState
+            role="status"
+            icon={<PackagePlus size={20} />}
+            title={query ? 'Nenhum produto corresponde à busca' : showOnlySelected ? 'Nenhum item escolhido' : 'Nenhuma reposição sugerida agora'}
+            action={<>
+              {query&&<button type="button" onClick={()=>setQuery('')} className="min-h-11 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 text-xs font-black text-amber-300">Limpar busca</button>}
+              {!query&&showOnlySelected&&<button type="button" onClick={()=>setShowOnlySelected(false)} className="min-h-11 rounded-xl border border-zinc-700 px-4 text-xs font-black text-zinc-300">Ver produtos</button>}
+              {!query&&!showOnlySelected&&!showAll&&<button type="button" onClick={()=>setShowAll(true)} className="min-h-11 rounded-xl border border-zinc-700 px-4 text-xs font-black text-zinc-300">Ver todos os produtos</button>}
+            </>}
+          />
         )}
       </div>
 

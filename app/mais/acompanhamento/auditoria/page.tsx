@@ -14,6 +14,7 @@ import {useFilterDraft} from '@/hooks/useFilterDraft';
 import {operationalBackTarget} from '@/lib/native/navigation';
 import { TrackingBatchAudit } from '@/components/tracking/TrackingBatchAudit';
 import { auditReportText, type AuditSummary } from '@/lib/tracking/gate3/batch-audit';
+import { PremiumEmptyState } from '@/components/ui/premium/PremiumEmptyState';
 
 type Period='today'|'7d'|'30d'|'all';
 type Origin='all'|'site'|'manual'|'ifood'|'food99';
@@ -100,6 +101,6 @@ export default function TrackingBatchAuditPage(){
     </section>
     {error&&<div role="alert" className="rounded-2xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-amber-200">{error}<p className="mt-1 text-zinc-400">Não houve gravação, e o funcionamento operacional continua normal.</p></div>}
     {summary&&<TrackingBatchAudit value={summary} onCopy={copy} onInspect={id=>router.push(`/mais/acompanhamento?id=${encodeURIComponent(id)}`)}/>}
-    {!summary&&!busy&&<div className="rounded-xl border border-dashed border-zinc-800 p-4 text-center text-xs text-zinc-500"><ClipboardCheck size={20} className="mx-auto mb-2"/>Selecione os filtros e toque em auditar. Nenhuma consulta é automática.</div>}
+    {!summary&&!busy&&<PremiumEmptyState compact icon={<ClipboardCheck size={18}/>} title="Selecione os filtros e toque em auditar. Nenhuma consulta é automática."/>}
   </main>;
 }

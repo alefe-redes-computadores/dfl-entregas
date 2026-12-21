@@ -22,6 +22,7 @@ import { customerDuplicateCandidates } from '@/lib/customer-duplicates';
 import { customerDuplicateGroups, directDuplicateEvidence, customerUnverifiedNameGroups } from '@/lib/customer-duplicate-groups';
 import { customerAddresses, customerPhones } from '@/lib/customer-contact-book';
 import type { Customer } from '@/types';
+import { PremiumEmptyState } from '@/components/ui/premium/PremiumEmptyState';
 
 const address = (customer: Customer) =>
   customer.address || customer.neighborhood || 'Sem endereço';
@@ -330,15 +331,7 @@ export default function CustomerDuplicatesPage() {
           </button>
         )}
         {!candidates.length && (
-          <div className="rounded-[24px] border border-dashed border-zinc-800 py-16 text-center">
-            <ShieldCheck className="mx-auto text-emerald-500" size={30} />
-            <p className="mt-3 font-bold text-zinc-200">
-              Nenhum duplicado provável
-            </p>
-            <p className="mt-1 text-xs text-zinc-600">
-              A base de clientes está limpa pelas regras atuais.
-            </p>
-          </div>
+          <PremiumEmptyState icon={<ShieldCheck size={20} />} title="Nenhum duplicado provável" description="A base de clientes está limpa pelas regras atuais." />
         )}
       </div>
 

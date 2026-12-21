@@ -23,6 +23,7 @@ import {DeliveryOriginBadge} from '@/components/deliveries/DeliveryOriginBadge';
 import {isRouteDepartureReady} from '@/lib/operation/route-departure-readiness';
 import { SiteFutureRoutePlanner } from '@/components/store/SiteFutureRoutePlanner';
 import type { Delivery } from '@/types';
+import { PremiumEmptyState } from '@/components/ui/premium/PremiumEmptyState';
 
 const captions: Record<Extract<SiteInboxState, 'confirmar'|'pronto'|'aguardar_agenda'|'revisar'>,string> = {
   confirmar:'Aguardando aprovação comercial', pronto:'Aceito · escolher rota',
@@ -319,7 +320,7 @@ export function SiteInboxPanel({focusedId,openHistoryOnLoad=false}:{focusedId?:s
         {!filteredHistory.length&&<p className="p-3 text-[11px] text-zinc-500">Nenhum registro corresponde aos filtros.</p>}
       </div>}
     </section>
-    {!shown.length?<div className="rounded-2xl border border-dashed border-zinc-800 p-7 text-center"><CheckCircle2 size={24} className="mx-auto text-emerald-400"/><p className="mt-2 text-xs font-bold text-zinc-300">Nenhum pedido nesta seleção</p><p className="mt-1 text-[10px] text-zinc-500">Novos pedidos entram automaticamente quando a sincronização chegar.</p></div>:null}
+    {!shown.length?<PremiumEmptyState icon={<CheckCircle2 size={20}/>} title="Nenhum pedido nesta seleção" description="Novos pedidos entram automaticamente quando a sincronização chegar."/>:null}
     {shown.map(({delivery,state,duplicate}:SiteRow)=>{
       const expanded=editing===delivery.id;
       const step=siteStep(state,duplicate);

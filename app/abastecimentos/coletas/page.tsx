@@ -13,6 +13,7 @@ import {useFilterDraft} from '@/hooks/useFilterDraft';
 import {PremiumChoicePicker} from '@/components/ui/PremiumChoicePicker';
 import {temporalTouch} from '@/components/ui/TemporalSelectionSheet';
 import {withCurrentOperationalReturnTo} from '@/lib/native/navigation';
+import { PremiumEmptyState } from '@/components/ui/premium/PremiumEmptyState';
 type Filter={status:'all'|'active'|'history';driver:string;month:string};
 const initial:Filter={status:'all',driver:'',month:''};
 const norm=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
@@ -44,6 +45,6 @@ export default function CollectionsPage(){
  <StockPickupRoutes rows={active} scope="collections-list" section="active"/>
  <StockPickupRoutes rows={history.slice(0,limit)} scope="collections-list" section="history"/>
  {history.length>limit&&<button type="button" onClick={()=>setLimit(v=>v+20)} className="min-h-11 rounded-xl border border-zinc-800 text-xs font-bold">Mostrar mais · {limit} de {history.length}</button>}
- {ready&&!visible.length&&<div className="rounded-2xl border border-dashed border-zinc-800 p-5 text-center text-xs text-zinc-400"><Truck size={24} className="mx-auto mb-2 text-zinc-500"/>{rows.length?'Nenhuma coleta neste filtro.':'Nenhuma coleta cadastrada.'}</div>}
+ {ready&&!visible.length&&<PremiumEmptyState compact role="status" icon={<Truck size={18}/>} title={rows.length?'Nenhuma coleta neste filtro.':'Nenhuma coleta cadastrada.'}/>}
  </main>;
 }

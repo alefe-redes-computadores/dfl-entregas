@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { AlertCircle, ChevronDown, ChevronRight, CreditCard, Package, Search, ShoppingBag, X } from 'lucide-react';
 import type { Delivery } from '@/types';
 import { operationalAttentionTasks, type AttentionKind } from '@/lib/operational-attention';
+import { PremiumEmptyState } from '@/components/ui/premium/PremiumEmptyState';
 
 const labels: Record<AttentionKind, string> = {
   site_confirmation: 'Site · confirmar comercialmente',
@@ -96,7 +97,7 @@ export function OperationalAttentionQueue({orders,selectedDateKey,onFinance}:{or
         <span className="flex max-w-[40%] shrink-0 flex-col items-end gap-1"><span className="text-right text-[10px] font-bold leading-tight text-zinc-300">{actionLabels[task.kind]}</span><ChevronRight size={16} className="text-zinc-500"/></span>
       </button>)}
       </div>
-      {!visible.length&&<div role="status" className="mt-2 rounded-xl border border-dashed border-zinc-700 p-4 text-center text-xs text-zinc-400">Nenhuma pendência encontrada. Ajuste a busca ou selecione “Todas”.</div>}
+      {!visible.length&&<div className="mt-2"><PremiumEmptyState compact role="status" title="Nenhuma pendência encontrada. Ajuste a busca ou selecione “Todas”."/></div>}
       {visible.length>8&&<button type="button" aria-expanded={showAll} onClick={()=>{if(!showAll){setShowAll(true);setAdditionalLimit(20)}else if(remaining>0){setAdditionalLimit(limit=>limit+20)}else{setShowAll(false);setAdditionalLimit(20)}}} className="mt-2 flex min-h-11 w-full items-center justify-center rounded-xl border border-zinc-700/70 bg-zinc-900/60 px-3 text-xs font-bold text-zinc-200">{showAll?(remaining>0?`Ver mais ${Math.min(20,remaining)} ações · ${shown.length} de ${visible.length}`:'Mostrar menos'):`Ver mais ações · ${visible.length} no total`}</button>}
       <p className="mt-2 text-[10px] leading-relaxed text-zinc-500">Confirmação comercial pertence ao DFL Site. Os atalhos abrem a tela responsável; nenhuma ação é executada automaticamente.</p>
     </div>}

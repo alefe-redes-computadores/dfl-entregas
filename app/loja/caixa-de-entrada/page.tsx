@@ -49,6 +49,7 @@ import {
   saveInboxDay,
   type DeliveryInboxDraft,
 } from "@/lib/delivery-inbox";
+import { PremiumEmptyState } from '@/components/ui/premium/PremiumEmptyState';
 
 const sourceMeta = {
   ifood: { label: "iFood", icon: ShoppingBag },
@@ -466,20 +467,13 @@ export default function DeliveryInboxPage() {
 
 <div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>filterDraft.patch({view:'todos'})} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">Limpar</button><button type="button" onClick={()=>filterDraft.apply(next=>setView(next.view))} className="min-h-11 rounded-xl bg-violet-500 text-xs font-black text-white">Aplicar</button></div></FilterSheet>}
         {filteredDrafts.length === 0 ? (
-          <section className="rounded-[20px] border border-dashed border-zinc-700/70 bg-zinc-900/25 px-4 py-7 text-center">
-            <Inbox
-              className="mx-auto text-zinc-500"
-              size={28}
-            />
-            <h3 className="mt-3 text-sm font-black">
-              {active.length === 0 ? 'Nenhum pedido aguardando' : 'Nada nesta seleção'}
-            </h3>
-            <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">
-              {active.length === 0
-                ? 'Cole os pedidos acima; os rascunhos aparecerão aqui após a análise.'
-                : 'Use Pendentes para consultar os demais pedidos.'}
-            </p>
-          </section>
+          <PremiumEmptyState
+            icon={<Inbox size={20} />}
+            title={active.length === 0 ? 'Nenhum pedido aguardando' : 'Nada nesta seleção'}
+            description={active.length === 0
+              ? 'Cole os pedidos acima; os rascunhos aparecerão aqui após a análise.'
+              : 'Use Pendentes para consultar os demais pedidos.'}
+          />
         ) : (
           <section className="space-y-2.5">
             <p role="status" className="px-1 text-[10px] text-zinc-500">

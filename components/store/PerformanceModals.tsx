@@ -19,6 +19,7 @@ import { buildRouteEarningsCard } from '@/lib/route-earnings-card';
 import { Capacitor } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
+import { PremiumEmptyState } from '@/components/ui/premium/PremiumEmptyState';
 
 interface Props { isLogisticsOpen:boolean;closeLogistics:()=>void;isRevenueOpen:boolean;closeRevenue:()=>void;isPrivacyMode:boolean;togglePrivacyMode:()=>void;dashboardData:StoreDashboardData; }
 type PaymentFilter='all'|'pix'|'dinheiro'|'cartao'|'platform';
@@ -210,4 +211,4 @@ function Revenue(props:Props){
 
 function Stat({value,label,tone}:{value:number;label:string;tone?:'green'}){return <div className={`rounded-2xl border p-3 ${tone==='green'?'border-emerald-500/20 bg-emerald-500/[.06]':'border-zinc-800 bg-zinc-900/50'}`}><p className="text-xl font-black">{value}</p><p className="text-[10px] text-zinc-500">{label}</p></div>;}
 function Small({value,label}:{value:string;label:string}){return <div><p className="truncate text-xs font-black">{value}</p><p className="mt-1 text-[9px] uppercase text-zinc-500">{label}</p></div>;}
-function Empty({icon:Icon,text}:{icon:typeof Receipt;text:string}){return <div className="rounded-3xl border border-dashed border-zinc-800 py-14 text-center"><Icon className="mx-auto text-zinc-700"/><p className="mt-3 text-sm text-zinc-500">{text}</p></div>;}
+function Empty({icon:Icon,text}:{icon:typeof Receipt;text:string}){return <PremiumEmptyState icon={<Icon size={20}/>} title={text}/>;}
