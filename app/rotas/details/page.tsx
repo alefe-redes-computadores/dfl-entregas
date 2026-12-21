@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { PremiumButton } from '@/components/ui/premium';
 import Link from 'next/link';
 import { operationalBackTarget, withOperationalReturnTo, withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import {
@@ -550,20 +551,21 @@ export default function RouteDetailsPage() {
         <button
           disabled={busy}
           onClick={() => action('reopen')}
-          className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-amber-500 font-black text-zinc-950 disabled:opacity-40"
+          className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-amber-500 font-bold text-zinc-950 shadow-lg shadow-amber-500/20 transition-all active:scale-[0.98] hover:bg-amber-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60"
         >
           <RotateCcw size={18} />
           Reabrir rota
         </button>
       ) : !routeStartedAt ? (
-        <button
+        <PremiumButton
           disabled={busy || deliveries.length === 0}
           onClick={() => action('start')}
-          className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-sky-500 font-black text-zinc-950 disabled:opacity-40"
+          size="lg"
+          fullWidth
+          icon={<Play size={18} />}
         >
-          <Play size={18} />
           {deliveries.length === 0 ? 'Adicione entregas para iniciar' : 'Conferir e iniciar rota'}
-        </button>
+        </PremiumButton>
       ) : (
         <button
           disabled={busy || pending > 0}

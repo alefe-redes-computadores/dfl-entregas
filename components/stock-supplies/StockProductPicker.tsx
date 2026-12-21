@@ -658,7 +658,7 @@ export function StockProductPicker({
                   type="button"
                   disabled={busy}
                   onClick={create}
-                  className="h-14 w-full rounded-2xl bg-amber-500 px-4 text-sm font-black text-zinc-950 shadow-lg shadow-amber-500/10 active:scale-[.99] disabled:opacity-40"
+                  className="h-14 w-full px-4 text-sm rounded-2xl bg-amber-500 font-bold text-zinc-950 shadow-lg shadow-amber-500/20 transition-all active:scale-[0.98] hover:bg-amber-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60"
                 >
                   {busy
                     ? 'Cadastrando...'

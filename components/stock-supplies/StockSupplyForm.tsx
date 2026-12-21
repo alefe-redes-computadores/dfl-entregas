@@ -1489,7 +1489,7 @@ function AccountStockSupplyForm({
         type="submit"
         disabled={busy || submitting || revisionConflict}
         aria-busy={busy || submitting}
-        className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-amber-500 font-black text-zinc-950 disabled:opacity-40"
+        className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-amber-500 font-bold text-zinc-950 shadow-lg shadow-amber-500/20 transition-all active:scale-[0.98] hover:bg-amber-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60"
       >
         <Save size={18} />
         {busy || submitting ? 'Aguardando confirmação…' : submitLabel}
@@ -1525,7 +1525,7 @@ function AccountStockSupplyForm({
                 type="button"
                 disabled={busy || submitting}
                 onClick={() => leaveForm(false)}
-                className="h-12 rounded-xl bg-amber-500 text-sm font-black text-zinc-950"
+                className="h-12 text-sm rounded-2xl bg-amber-500 font-bold text-zinc-950 shadow-lg shadow-amber-500/20 transition-all active:scale-[0.98] hover:bg-amber-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60"
               >
                 Salvar rascunho e sair
               </button>

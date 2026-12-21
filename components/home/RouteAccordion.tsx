@@ -1,5 +1,6 @@
 'use client';
 import { resolveProfileAvatar } from '@/components/customers/ProfileAvatar';
+import { PremiumButton } from '@/components/ui/premium';
 
 import { RouteStopBriefing } from '@/components/home/RouteStopBriefing';
 import { routeStopBriefing } from '@/lib/operation/route-stop-briefing';
@@ -1356,14 +1357,16 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
             )}
             {!isVirtualRoute && route.status === 'aberta' && totalDeliveries > 0 ? (
               !startedAt ? (
-                <button
+                <PremiumButton
                   data-dfl-route-departure="true"
                   onClick={handleStartRoute}
                   disabled={actionBusy}
-                  className={clsx("flex w-full items-center justify-center gap-2 rounded-[20px] border py-3.5 text-sm font-black active:scale-95 disabled:opacity-50", departureReady ? "border-emerald-500 bg-emerald-500 text-zinc-950" : "border-amber-500/30 bg-amber-500/10 text-amber-300")}
+                  size="lg"
+                  fullWidth
+                  icon={<ClipboardCheck size={18} />}
                 >
-                  <ClipboardCheck size={18} /> {departureReady ? 'Conferir e iniciar rota' : 'Conferir saída'}
-                </button>
+                  {departureReady ? 'Conferir e iniciar rota' : 'Conferir saída'}
+                </PremiumButton>
               ) : (
                 <button
                   onClick={handleCloseRoute}
@@ -1674,7 +1677,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
             </p>
             <p className="text-xs text-zinc-400 leading-relaxed px-1">Reabrir a rota reiniciará o status para aberta e permitirá edições. O tempo original de entrega da rota está seguro.</p>
             <div className="flex flex-col gap-2.5 pt-3">
-              <button onClick={confirmReopenRoute} className="w-full h-12 bg-amber-500 hover:bg-amber-400 rounded-xl font-bold text-zinc-950 text-sm active:scale-95 transition-all shadow-lg shadow-amber-500/20">Sim, Reabrir para Alterações</button>
+              <button onClick={confirmReopenRoute} className="w-full h-12 text-sm rounded-2xl bg-amber-500 font-bold text-zinc-950 shadow-lg shadow-amber-500/20 transition-all active:scale-[0.98] hover:bg-amber-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60">Sim, Reabrir para Alterações</button>
               <button onClick={() => setIsReopenModalOpen(false)} className="w-full h-11 bg-zinc-800 hover:bg-zinc-700 rounded-xl font-semibold text-zinc-300 text-xs active:scale-95 transition-all">Cancelar e Manter Fechada</button>
             </div>
           </div>

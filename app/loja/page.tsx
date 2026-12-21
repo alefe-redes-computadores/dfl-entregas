@@ -815,7 +815,7 @@ export default function LojaPage() {
                   <div className="min-w-0"><PremiumDateField label="Data final" value={tempPause.end_date} onChange={value => setTempPause(current => ({...current,end_date:value}))} required /></div>
                 </div>
              </div>
-             <button type="button" disabled={!(tempPause.reason ?? "").trim() || !tempPause.start_date || !tempPause.end_date || tempPause.end_date < tempPause.start_date} onClick={() => { if(Capacitor.isNativePlatform()) touchFeedback(ImpactStyle.Medium); setPauses(prev => [...prev, { ...tempPause, id: Date.now().toString() }]); setIsPauseModalOpen(false); }} className="w-full h-14 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black rounded-xl mt-2 active:scale-95 transition-all text-lg shadow-lg shadow-amber-500/20">Salvar Pausa</button>
+             <button type="button" disabled={!(tempPause.reason ?? "").trim() || !tempPause.start_date || !tempPause.end_date || tempPause.end_date < tempPause.start_date} onClick={() => { if(Capacitor.isNativePlatform()) touchFeedback(ImpactStyle.Medium); setPauses(prev => [...prev, { ...tempPause, id: Date.now().toString() }]); setIsPauseModalOpen(false); }} className="w-full h-14 mt-2 text-lg rounded-2xl bg-amber-500 font-bold text-zinc-950 shadow-lg shadow-amber-500/20 transition-all active:scale-[0.98] hover:bg-amber-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60">Salvar Pausa</button>
            </div>
         </div>
       )}

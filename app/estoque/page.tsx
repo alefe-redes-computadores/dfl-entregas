@@ -237,7 +237,7 @@ export default function StockPage() {
       </>:<div className="mt-3 rounded-2xl border border-amber-500/15 bg-amber-500/[.04] p-3">
         <p className="text-[10px] font-black text-zinc-200">{suggested.length?`${suggested.length} ${suggested.length===1?'produto pronto':'produtos prontos'} para revisar`:'Estoque sem reposição pendente'}</p>
         <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">A tela de compra aplica apresentações, quantidades já comprometidas e permite revisar os itens antes de criar a compra.</p>
-        <button type="button" onClick={()=>rememberAndPush('/estoque/compras')} className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-amber-500 text-[10px] font-black text-zinc-950"><ListChecks size={15}/>Abrir montagem da compra</button>
+        <button type="button" onClick={()=>rememberAndPush('/estoque/compras')} className="mt-3 flex h-11 w-full items-center justify-center gap-2 text-[10px] rounded-2xl bg-amber-500 font-bold text-zinc-950 shadow-lg shadow-amber-500/20 transition-all active:scale-[0.98] hover:bg-amber-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60"><ListChecks size={15}/>Abrir montagem da compra</button>
       </div>}
     </section>}
       </div>}
