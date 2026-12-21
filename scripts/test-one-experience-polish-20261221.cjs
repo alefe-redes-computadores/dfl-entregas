@@ -16,4 +16,6 @@ ok(/<PageHeader title="Retornos à loja"/.test(ret)&&/Tudo em dia/.test(ret),'re
 const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(d+'/'+e.name):/\.tsx$/.test(e.name)?[d+'/'+e.name]:[]);
 const leaks=[];for(const f of [...walk('app'),...walk('components')]){fs.readFileSync(f,'utf8').split('\n').forEach((l,i)=>{if(/^\s*(\/\/|\*|\/\*)/.test(l)||/console\.|import |data-[a-z-]+=|\bid=|aria-labelledby|htmlFor|key=/.test(l))return;if(/>[^<>{}]*\b(R\d{2,3}|EN\d{2}|UX\d{2}|BM\d{2}|DV\d{2}|Gate [A-Z0-9])\b[^<>{}]*</.test(l)||/(aria-label|title|placeholder|label|subtitle)="[^"]*\b(R\d{2,3}|EN\d{2}|UX\d{2}|Gate [A-Z0-9])\b/.test(l))leaks.push(f+':'+(i+1));});}
 ok(leaks.length===0,'interface sem identificadores técnicos: '+leaks.join(', '));
+const dup=r('app/clientes/duplicados/page.tsx');ok(/nothingToReview&&<div role="status"/.test(dup)&&/\{!nothingToReview&&<>/.test(dup)&&/candidates\.length>0&&<details/.test(dup),'duplicados: estado vazio único, sem acordeões e contadores zerados');
+const ci=r('app/clientes/inteligencia/page.tsx');ok(/<PageHeader eyebrow="Relacionamento com clientes"/.test(ci)&&!/pedido\(s\)|tentativa\(s\)/.test(ci),'inteligência de clientes: cabeçalho compartilhado e plural humano');
 console.log('test-one-experience-polish: '+n+' verificações ok.');

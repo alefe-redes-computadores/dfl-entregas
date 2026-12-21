@@ -22,7 +22,6 @@ import { customerDuplicateCandidates } from '@/lib/customer-duplicates';
 import { customerDuplicateGroups, directDuplicateEvidence, customerUnverifiedNameGroups } from '@/lib/customer-duplicate-groups';
 import { customerAddresses, customerPhones } from '@/lib/customer-contact-book';
 import type { Customer } from '@/types';
-import { PremiumEmptyState } from '@/components/ui/premium/PremiumEmptyState';
 
 const address = (customer: Customer) =>
   customer.address || customer.neighborhood || 'Sem endereço';
@@ -74,6 +73,7 @@ export default function CustomerDuplicatesPage() {
 
   const allGroups = useMemo(()=>customerDuplicateGroups(allCandidates),[allCandidates]);
   const unverifiedGroups = useMemo(()=>customerUnverifiedNameGroups(customers,allCandidates),[customers,allCandidates]);
+  const nothingToReview = allGroups.length===0 && unverifiedGroups.length===0 && candidates.length===0 && !search.trim();
   const filteredUnverified = useMemo(()=>{
     const term=search.trim().normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
     return unverifiedGroups.filter(group=>!dismissed.includes('address:'+group.members.map(c=>c.id).sort().join('|'))&&(!term || group.members.some(c=>
@@ -179,7 +179,9 @@ export default function CustomerDuplicatesPage() {
       </section>
 
       {strongPairs.length>0&&<button type="button" disabled={Boolean(busy)} onClick={()=>void consolidateStrong()} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-xs font-black text-emerald-200"><GitMerge size={17}/> Revisar correspondências · {Math.min(strongPairs.length,20)}</button>}
-      <details className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-3"><summary className="min-h-10 cursor-pointer text-xs font-bold text-zinc-200">Histórico de unificações · {history.length}</summary>{historyError&&<button type="button" className="text-xs text-amber-300" onClick={()=>void refreshHistory()}>Não foi possível consultar. Tentar novamente</button>}{history.map(h=><div key={h.id} className="mt-2 rounded-xl border border-zinc-800 p-3"><p className="text-xs font-bold text-zinc-200">{h.sourceName} → {h.targetName}</p><p className="mt-1 text-[10px] text-zinc-500">{h.deliveriesMoved} pedidos · {new Date(h.at).toLocaleDateString('pt-BR')} · {h.status==='merged'?'Unificado':'Desfeito'}</p>{h.status==='merged'&&<button type="button" disabled={Boolean(busy)} onClick={()=>void undoIdentity(h.id)} className="mt-2 min-h-10 rounded-lg border border-amber-500/25 px-3 text-xs font-bold text-amber-300">Desfazer unificação</button>}</div>)}</details>
+      {(history.length>0||historyError)&&<details className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-3"><summary className="min-h-10 cursor-pointer text-xs font-bold text-zinc-200">Histórico de unificações · {history.length}</summary>{historyError&&<button type="button" className="text-xs text-amber-300" onClick={()=>void refreshHistory()}>Não foi possível consultar. Tentar novamente</button>}{history.map(h=><div key={h.id} className="mt-2 rounded-xl border border-zinc-800 p-3"><p className="text-xs font-bold text-zinc-200">{h.sourceName} → {h.targetName}</p><p className="mt-1 text-[10px] text-zinc-500">{h.deliveriesMoved} pedidos · {new Date(h.at).toLocaleDateString('pt-BR')} · {h.status==='merged'?'Unificado':'Desfeito'}</p>{h.status==='merged'&&<button type="button" disabled={Boolean(busy)} onClick={()=>void undoIdentity(h.id)} className="mt-2 min-h-10 rounded-lg border border-amber-500/25 px-3 text-xs font-bold text-amber-300">Desfazer unificação</button>}</div>)}</details>}
+      {nothingToReview&&<div role="status" className="flex flex-col items-center gap-1.5 rounded-2xl border border-zinc-800 bg-zinc-900/40 px-6 py-9 text-center"><span className="grid h-12 w-12 place-items-center rounded-full bg-emerald-500/10 text-emerald-300"><ShieldCheck size={24}/></span><p className="mt-1 text-sm font-black text-zinc-100">Nenhum possível duplicado</p><p className="text-xs text-zinc-500">Quando surgirem cadastros parecidos, eles aparecem aqui para revisão. Nada é unificado sem confirmação.</p></div>}
+      {!nothingToReview&&<>
       <div className="rounded-[18px] border border-zinc-800 bg-zinc-900/35 p-3">
         <label htmlFor="r299-customer-duplicate-search" className="mb-2 block text-xs font-bold text-zinc-300">Encontrar grupo por nome, telefone ou endereço</label>
         <input id="r299-customer-duplicate-search" type="search" value={search}
@@ -194,6 +196,7 @@ export default function CustomerDuplicatesPage() {
         </p>
         <UsersRound size={17} className="text-zinc-600" />
       </div>
+      </>}
 
       {selectedGroups.length>0&&<button type="button" onClick={()=>void dismissGroups(selectedGroups)} className="min-h-11 w-full rounded-xl border border-sky-500/30 bg-sky-500/10 text-xs font-black text-sky-200">Não são duplicados · {selectedGroups.length} selecionados</button>}
       <div className="space-y-3">
@@ -236,7 +239,7 @@ export default function CustomerDuplicatesPage() {
         {filteredUnverified.length>30&&<p className="text-[10px] text-zinc-500">Mostrando 30 grupos. Pesquise pelo nome para localizar os demais.</p>}
       </details>}
 
-      <details className="rounded-[24px] border border-zinc-800 bg-zinc-900/30 p-3">
+      {candidates.length>0&&<details className="rounded-[24px] border border-zinc-800 bg-zinc-900/30 p-3">
         <summary className="min-h-11 cursor-pointer py-3 text-xs font-black text-zinc-300">Comparações individuais (opcional) · {candidates.length} pares</summary>
       <div className="mt-3 space-y-3">
         {candidates.slice(0, visibleCount).map((candidate) => {
@@ -330,12 +333,9 @@ export default function CustomerDuplicatesPage() {
             Mostrar mais 30 pares · {candidates.length - visibleCount} restantes
           </button>
         )}
-        {!candidates.length && (
-          <PremiumEmptyState icon={<ShieldCheck size={20} />} title="Nenhum duplicado provável" description="A base de clientes está limpa pelas regras atuais." />
-        )}
       </div>
 
-      </details>
+      </details>}
 
       {pendingMerge && (
         <div
