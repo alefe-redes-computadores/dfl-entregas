@@ -480,7 +480,7 @@ function Content(){
     label(fromKey(date).toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'}),65,283,'600 25px Arial','#94a3b8',860);
     // Resultado primeiro: hierarquia visual uniforme, valores preservados.
     round(48,321,984,204,30,data.settlementDirection==='store_credit'?'#831843':data.settlementDirection==='settled'?'#243641':'#065f46');
-    const direction=data.settlementDirection==='store_credit'?'MOTOBOY DEVOLVE À LOJA':data.settlementDirection==='settled'?'ACERTO QUITADO':'LOJA PAGA AO MOTOBOY';
+    const direction=data.settlementDirection==='store_credit'?'MOTOBOY DEVOLVE À LOJA':data.settlementDirection==='settled'?(existing?'ACERTO QUITADO':'SALDO ZERADO NA PRÉVIA'):'LOJA PAGA AO MOTOBOY';
     label(direction,80,369,'900 28px Arial','#f8fafc',910);
     label(`R$ ${money(data.balance)}`,80,443,'900 65px Arial','#ffffff',850);
     label(existing?'ACERTO REGISTRADO':'PRÉVIA · AGUARDANDO CONFERÊNCIA',80,492,'700 22px Arial','#e2e8f0',910);
