@@ -47,6 +47,7 @@ const deps={
  '@/lib/delivery-payment-split':{deliverySplitStatus:d=>{if(d.payment_splits?.length) throw Error('Legacy iFood fixture unexpectedly contains split payments');return null;}},
  '@/lib/operation/ifoodOrderCode':codeApi,
  '@/lib/operation/route-beverage-checklist':beverageChecklist,
+ '@/lib/operation/driver-message-policy':loadTs('lib/operation/driver-message-policy.ts'),
 };
 const msg=loadTs('lib/whatsapp.ts',deps);
 const url='https://confirmacao-entrega-propria.ifood.com.br/';

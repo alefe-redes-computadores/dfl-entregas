@@ -108,15 +108,19 @@ export async function buildRouteShareCard(
   text('DFL ENTREGAS', 165, 87, '900 27px Arial', '#34d399');
   text('Checklist de saída', 165, 123, '700 23px Arial', '#94a3b8');
   text(route.name || 'Rota', 54, 219, '900 67px Arial', '#ffffff');
-  text(`${route.motoboy_name}  •  ${deliveries.length} pedidos  •  ${groups.length} paradas`, 56, 265, '700 29px Arial', '#cbd5e1');
+  text(`${route.motoboy_name||'Motoboy a definir'}  •  ${deliveries.length} pedidos  •  ${groups.length} paradas`, 56, 265, '700 29px Arial', '#cbd5e1');
   const departure = firstValidTimestamp(routeStartedAt(route));
   text(`Emitida ${new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}${departure ? '  •  Saída ' + departure.toLocaleTimeString('pt-BR', {timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'}) : ''}`, 56, 300, '600 23px Arial', '#7b929c');
   roundBox(ctx, 48, 324, 984, 95, 23, '#13292c');
   text(`${paid} pagos`, 74, 362, '900 31px Arial', '#6ee7b7');
   text(`${chargeable.length} a receber`, 328, 362, '900 31px Arial', '#fbbf24');
   text(`${pendingCodes} códigos`, 675, 362, '900 31px Arial', '#93c5fd');
-  text(`${pendingPix.length} Pix: cobrar via QR/chave  •  ${cashOrders.length} dinheiro  •  ${cardOrders.length} maquininha`, 75, 400, '600 24px Arial', '#cbd5e1');
-  text(routeOrganizationLabel(deliveries,route.id), 54, 463, '800 28px Arial', '#7dd3fc');
+  const collectionMethods=[pendingPix.length?pendingPix.length+' Pix':'',cashOrders.length?cashOrders.length+' dinheiro':'',cardOrders.length?cardOrders.length+' maquininha':''].filter(Boolean);
+  const platformCount=deliveries.filter(item=>deriveDeliveryPaymentState(item)==='platform_managed').length;
+  if(platformCount)collectionMethods.push(platformCount+' pela plataforma');
+  text(collectionMethods.length?collectionMethods.join('  ·  '):'Nenhuma cobrança direta pendente',75,400,'600 24px Arial','#cbd5e1');
+  const organization=routeOrganizationLabel(deliveries,route.id);
+  text(organization==='Sequência sem otimização comprovada'?'Sequência informada · confira o trajeto':organization,54,463,'800 28px Arial','#7dd3fc');
   if(deliveries.some(d=>d.is_urgent)) text('URGÊNCIAS: conferir a sequência indicada',54,495,'700 22px Arial','#fbbf24');
   let y = 522;
   if (map) {

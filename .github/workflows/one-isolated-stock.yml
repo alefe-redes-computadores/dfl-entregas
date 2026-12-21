@@ -9,6 +9,11 @@ on:
       - 'lib/operation/route-departure-readiness.ts'
       - 'components/routes/RouteDepartureChecklist.tsx'
       - 'lib/route-share-card.ts'
+      - 'lib/whatsapp.ts'
+      - 'lib/operation/driver-message-policy.ts'
+      - 'lib/operation/recorded-settlement.ts'
+      - 'app/motoboys/acerto/page.tsx'
+      - 'scripts/test-r288-mensagens-imagens.cjs'
       - 'components/deliveries/PreparationReviewNotice.tsx'
       - 'scripts/test-one-kitchen-visual.cjs'
       - 'scripts/test-r266-route-departure.cjs'
@@ -71,6 +76,8 @@ jobs:
           node scripts/test-r288-mensagens-imagens.cjs
           node scripts/test-r300-p3-release-beverages.cjs
           node scripts/test-v112-r85-message-policy.cjs
+          node scripts/verify-motoboy-settlement-semantics-final.cjs
+          node scripts/test-operational-intelligence-initial.cjs
       - name: Preserve PR33 audit contract
         run: node scripts/test-pr33-audit-contract.cjs
 

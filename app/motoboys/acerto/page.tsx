@@ -21,6 +21,7 @@ import { activeRouteDeliveries } from '@/lib/route-closure-eligibility';
 import { deliveryCustomerCharge } from '@/lib/delivery-finance';
 import { settlementVisualLines, settlementAdjustmentText } from '@/lib/motoboy-settlement-visual';
 import { settlementImagePolicy } from '@/lib/motoboy-settlement-export';
+import { formatOperationalDriverMessage } from '@/lib/operation/driver-message-policy';
 import { recordedSettlementRows, recordedSettlementText } from '@/lib/operation/recorded-settlement';
 import { receiptCounts, receiptRouteHeading, receiptImagePages, receiptDetailHeight, RECEIPT_DETAIL_SCALE, validatedReceiptPng, receiptPngByteLength } from '@/lib/settlement-receipt-presentation';
 
@@ -317,7 +318,7 @@ function Content(){
       settlementEquation,
       settlementExplanation
     );
-    return lines.join('\n');
+    return formatOperationalDriverMessage(lines);
   };
 
   const confirm=async()=>{
@@ -480,7 +481,7 @@ function Content(){
     label(fromKey(date).toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'}),65,283,'600 25px Arial','#94a3b8',860);
     // Resultado primeiro: hierarquia visual uniforme, valores preservados.
     round(48,321,984,204,30,data.settlementDirection==='store_credit'?'#831843':data.settlementDirection==='settled'?'#243641':'#065f46');
-    const direction=data.settlementDirection==='store_credit'?'MOTOBOY DEVOLVE À LOJA':data.settlementDirection==='settled'?'ACERTO QUITADO':'LOJA PAGA AO MOTOBOY';
+    const direction=data.settlementDirection==='store_credit'?'MOTOBOY DEVOLVE À LOJA':data.settlementDirection==='settled'?'SEM SALDO A ACERTAR':'LOJA PAGA AO MOTOBOY';
     label(direction,80,369,'900 28px Arial','#f8fafc',910);
     label(`R$ ${money(data.balance)}`,80,443,'900 65px Arial','#ffffff',850);
     label(existing?'ACERTO REGISTRADO':'PRÉVIA · AGUARDANDO CONFERÊNCIA',80,492,'700 22px Arial','#e2e8f0',910);

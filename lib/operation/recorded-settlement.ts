@@ -1,6 +1,7 @@
 import type { OperationalExpense, MotoboyAdjustment, Motoboy, StockSupply } from '@/types';
 import {collectionUsesFixedQuota,fixedQuotaCollectionIds,operationalDateKey} from '@/lib/motoboy-analytics';
 import { pendingAdjustmentsForSettlement, settlementSourceId } from '@/lib/motoboy-settlement-authority';
+import {formatOperationalDriverMessage} from "@/lib/operation/driver-message-policy";
 export type RecordedSettlementRow={label:string;value:string};
 /** A receipt is not a calculation with today's rules. Missing fields remain unknown. */
 export function recordedSettlementRows(expense:OperationalExpense,detailed=false):RecordedSettlementRow[]{
@@ -45,7 +46,7 @@ export function recordedSettlementRows(expense:OperationalExpense,detailed=false
 }
 export function recordedSettlementText(expense:OperationalExpense,name:string,date:string):string{
  const label=expense.motoboy_name?.trim()||name;
- return ['🧾 *ACERTO REGISTRADO · DFL ENTREGAS*','*Motoboy:* '+label,'*Data:* '+date.split('-').reverse().join('/'),'','*Valores e informações do registro*',...recordedSettlementRows(expense,true).map(r=>'• '+r.label+': '+r.value),'','──────────────────','Valores do registro original. Não comprovam transferência posterior. Detalhes de rota e pedidos não foram congelados neste recibo.'].join('\n');
+ return formatOperationalDriverMessage(['🧾 *ACERTO REGISTRADO · DFL ENTREGAS*','*Motoboy:* '+label,'*Data:* '+date.split('-').reverse().join('/'),'','*Valores e informações do registro*',...recordedSettlementRows(expense,true).map(r=>'• '+r.label+': '+r.value),'','──────────────────','Valores do registro original. Não comprovam transferência posterior. Detalhes de rota e pedidos não foram congelados neste recibo.']);
 }
 
 /** Read-only projection for CTX02. Never use the current tariff to reconstruct a receipt,

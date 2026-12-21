@@ -67,6 +67,7 @@ const artifacts=path.join(root,'one-kitchen-visual-evidence');fs.mkdirSync(artif
    const pendingBoxes=dialog.getByRole('checkbox');
    for(let i=0;i<await pendingBoxes.count();i++)if(!await pendingBoxes.nth(i).isChecked())await pendingBoxes.nth(i).click();
    assert(await dialog.getByRole('button',{name:'Conferir revisão de pedidos'}).isDisabled(),'checking packages cannot bypass revision');
+   await dialog.getByText('Itens conferidos · revisão pendente').waitFor();
    await page.screenshot({path:path.join(artifacts,'dispatch-pending-'+width+'.png')});
    await dialog.getByRole('button',{name:'Fechar checklist'}).click();
    await review.getByRole('checkbox').nth(0).check();
@@ -93,6 +94,8 @@ const artifacts=path.join(root,'one-kitchen-visual-evidence');fs.mkdirSync(artif
     const img=page.getByRole('img',{name:'Checklist gerado'});await img.waitFor();
     const data=await img.getAttribute('src'),labels=JSON.parse(await img.getAttribute('data-labels'));
     assert(labels.some(value=>value.includes('3× FANTA 1L')),'image must aggregate actual units, not count text labels');
+    assert(labels.every(value=>!value.includes('undefined')),'no missing driver placeholder leaks');
+    assert(labels.some(value=>value.includes('Nenhuma cobrança direta pendente')),'zero collection must not create instructions to collect');
     assert(labels.every(value=>!value.includes('× 2x FANTA')),'no duplicate quantity prefix');
     fs.writeFileSync(path.join(artifacts,'checklist-imagem.png'),Buffer.from(data.split(',')[1],'base64'));
    }
