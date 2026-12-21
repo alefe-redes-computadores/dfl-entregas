@@ -2,7 +2,7 @@
 import { Suspense,useEffect,useMemo,useRef,useState } from 'react';
 import { useRouter,useSearchParams } from 'next/navigation';
 import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
-import { ArrowDownLeft,ArrowUpRight,Banknote,Bike,CalendarDays,ChevronLeft,ChevronRight,Copy,Image as ImageIcon,Package,Plus,ReceiptText,Send,Trash2,X,ShieldCheck } from 'lucide-react';
+import { ArrowDownLeft,ArrowUpRight,Banknote,Bike,CalendarDays,ChevronLeft,ChevronRight,CheckCircle2,Copy,Image as ImageIcon,Package,Plus,ReceiptText,Route as RouteIcon,Send,Trash2,Wallet,X,ShieldCheck } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useAppStore } from '@/store/useAppStore';
@@ -418,10 +418,12 @@ function Content(){
       const gross=num(existing.settlement_gross_amount)??num(existing.amount)??0,net=num(existing.settlement_net_payable);
       const tilesRec=[...(num(existing.settlement_route_count)!==null?[{head:existing.settlement_route_count===1?'Rota':'Rotas',value:String(existing.settlement_route_count)}]:[]),...(num(existing.settlement_delivery_count)!==null?[{head:existing.settlement_delivery_count===1?'Visita':'Visitas',value:String(existing.settlement_delivery_count)}]:[]),...(Array.isArray(existing.settlement_included_collection_ids)&&existing.settlement_included_collection_ids.length?[{head:existing.settlement_included_collection_ids.length===1?'Coleta':'Coletas',value:String(existing.settlement_included_collection_ids.length)}]:[])];
       const comp=[{name:typeof existing.settlement_gross_amount==='number'?'Valor da diária':'Valor registrado',value:`R$ ${money(gross)}`,color:'#f8fafc'},...((num(existing.settlement_excess_deductions)||0)>0?[{name:'Abatimentos excedentes',value:`R$ ${money(existing.settlement_excess_deductions as number)}`,color:'#fbbf24'}]:[]),...((num(existing.settlement_prior_store_credit)||0)>0?[{name:'Saldo anterior da loja',value:`R$ ${money(existing.settlement_prior_store_credit as number)}`,color:'#fbbf24'}]:[]),...((num(existing.settlement_prior_motoboy_credit)||0)>0?[{name:'Saldo anterior do motoboy',value:`R$ ${money(existing.settlement_prior_motoboy_credit as number)}`,color:'#6ee7b7'}]:[])];
-      const cash=[['Recebido dos clientes',existing.settlement_cash_in_hand,'#7dd3fc'],['Troco registrado',existing.settlement_cash_change,'#fbbf24'],['Líquido em espécie',existing.settlement_cash_collected,'#f8fafc'],['Devolvido à loja',existing.settlement_cash_handed_over_amount,'#6ee7b7'],['Retido pelo motoboy',existing.settlement_cash_retained,'#fbbf24']].filter(([,value])=>(num(value)||0)>0).map(([name,value,color])=>({name:name as string,value:`R$ ${money(value as number)}`,color:color as string}));
+      const cash=[['Recebido dos clientes',existing.settlement_cash_in_hand,'#7dd3fc'],['Troco registrado',existing.settlement_cash_change,'#fbbf24'],['Líquido em espécie',existing.settlement_cash_collected,'#f8fafc'],['Devolvido à loja',existing.settlement_cash_handed_over_amount,'#6ee7b7'],['Retido pelo motoboy',existing.settlement_cash_retained,'#fbbf24']].filter(([name,value])=>(num(value)||0)>0&&(exportPolicy.detailed||name!=='Líquido em espécie')).map(([name,value,color])=>({name:name as string,value:`R$ ${money(value as number)}`,color:color as string}));
       const extra=exportPolicy.detailed?recordedSettlementRows(existing,true).filter(row=>/^(Acréscimo ·|Abatimento ·)/.test(row.label)||/1 serviço na diária/.test(row.value)):[];
-      const heroTop=321,heroHeight=190,tilesTop=heroTop+heroHeight+22,tilesBlock=tilesRec.length?104+22:0,compTop=tilesTop+tilesBlock,compHeight=84+comp.length*54+(net!==null?66:12),cashTop=compTop+compHeight+22,cashHeight=cash.length?78+cash.length*46+14:0,extraTop=cashTop+(cashHeight?cashHeight+22:0),extraHeight=extra.length?80+extra.length*50+10:0;
-      const height=(extraHeight?extraTop+extraHeight:extraTop-22)+112;
+      const heroTop=321,heroHeight=190,tilesTop=heroTop+heroHeight+22,tilesBlock=tilesRec.length?104+22:0,compTop=tilesTop+tilesBlock,compHeight=84+comp.length*54+(net!==null?66:12),cashTop=compTop+compHeight+22,cashHeight=cash.length?78+cash.length*46+14+(exportPolicy.detailed&&existing.settlement_cash_conference_confirmed===true?40:0):0,extraTop=cashTop+(cashHeight?cashHeight+22:0),extraHeight=extra.length?80+extra.length*50+10:0;
+      const noteLines=exportPolicy.detailed&&existing.settlement_balance_disposition==='settled'?['Quitação declarada pelo operador.','Sem confirmação bancária automática.']:[];
+      const noteHeight=noteLines.length?noteLines.length*34+30:0;
+      const height=(extraHeight?extraTop+extraHeight:extraTop-22)+(noteHeight?noteHeight+22:0)+112;
       const canvas=document.createElement('canvas');canvas.width=1080;canvas.height=height;
       const ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas indisponível');
       const round=(x:number,y:number,w:number,h:number,r:number,fill:string)=>{ctx.beginPath();roundedCanvasPath(ctx,x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();};
@@ -431,8 +433,8 @@ function Content(){
       const write=(value:string,x:number,y:number,font:string,color:string,width=940)=>{ctx.font=font;ctx.fillStyle=color;ctx.textAlign='left';ctx.fillText(paintFittedText(ctx,value,width),x,y);};
       const right=(value:string,y:number,font:string,color:string)=>{ctx.textAlign='right';ctx.font=font;ctx.fillStyle=color;ctx.fillText(value,995,y);ctx.textAlign='left';};
       const middle=(value:string,x:number,y:number,font:string,color:string)=>{ctx.textAlign='center';ctx.font=font;ctx.fillStyle=color;ctx.fillText(value,x,y);ctx.textAlign='left';};
-      write('DFL ENTREGAS',190,103,'900 30px Arial','#34d399',790);
-      write(exportPolicy.detailed?'Acerto da diária · detalhado':'Acerto da diária',190,148,'900 41px Arial','#f8fafc',820);
+      write('DA FAMÍLIA LANCHES',190,103,'800 28px Arial','#34d399',790);
+      write(exportPolicy.detailed?'Demonstrativo da diária':'Acerto da diária',190,148,'900 41px Arial','#f8fafc',820);
       write(existing.motoboy_name||motoboy.name,64,238,'900 50px Arial','#f8fafc',900);
       write(fromKey(date).toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'}),65,283,'600 25px Arial','#94a3b8',860);
       round(48,heroTop,984,heroHeight,30,existing.settlement_direction==='store_credit'?'#831843':'#065f46');
@@ -445,8 +447,9 @@ function Content(){
       write('Composição da diária',80,compTop+50,'900 27px Arial','#d4d4d8',900);
       comp.forEach((row,i)=>rowOf(row.name,row.value,compTop+104+i*54,row.color));
       if(net!==null){const y=compTop+104+comp.length*54;ctx.fillStyle='#343b42';ctx.fillRect(81,y-30,913,2);rowOf('Total líquido',`R$ ${money(net)}`,y+16,'#6ee7b7');}
-      if(cash.length){round(48,cashTop,984,cashHeight,27,'#102229');write('Conferência de caixa',80,cashTop+50,'900 27px Arial','#7dd3fc',900);cash.forEach((row,i)=>rowOf(row.name,row.value,cashTop+104+i*46,row.color));}
+      if(cash.length){round(48,cashTop,984,cashHeight,27,'#102229');write('Conferência de caixa',80,cashTop+50,'900 27px Arial','#7dd3fc',900);cash.forEach((row,i)=>rowOf(row.name,row.value,cashTop+104+i*46,row.color));if(exportPolicy.detailed&&existing.settlement_cash_conference_confirmed===true)write('✓ Conferência confirmada pelo operador',82,cashTop+cashHeight-22,'700 21px Arial','#6ee7b7',900);}
       if(extra.length){round(48,extraTop,984,extraHeight,27,'#171b20');write('Ajustes do dia',80,extraTop+50,'900 27px Arial','#d4d4d8',900);extra.forEach((row,i)=>{const y=extraTop+104+i*50;write(row.label,82,y,'700 22px Arial','#94a3b8',420);right(paintFittedText(ctx,row.value,470),y,'800 22px Arial','#f8fafc');});}
+      noteLines.forEach((line,i)=>write(line,66,height-112-noteLines.length*34+i*34+6,'600 22px Arial','#94a3b8',950));
       middle('Obrigado pelo trabalho!',540,height-50,'800 30px Arial','#a7f3d0');
       const dataUrl=validatedReceiptPng(canvas);
       preparedImages.push({dataUrl,filename:'acerto-registrado-'+date+'-'+exportPolicy.suffix+'.png'});
@@ -479,7 +482,7 @@ function Content(){
     // Layout dinâmico: só entra o que informa o motoboy (sem campos zerados nem avisos de auditoria).
     const tiles=[{head:'Rotas',value:String(data.completedRoutes)},{head:data.orderCount===1?'Entrega':'Entregas',value:String(data.orderCount)},...(data.physicalDeliveryCount!==data.orderCount?[{head:'Visitas',value:String(data.physicalDeliveryCount)}]:[]),...(collectionRows.length?[{head:collectionRows.length===1?'Coleta':'Coletas',value:String(collectionRows.length)}]:[])];
     const compositionRows=[{name:'Valor da diária',value:`R$ ${money(data.fee.amount)}`,color:'#f8fafc'},...(data.totalAdditions>0?[{name:'Acréscimos',value:`+ R$ ${money(data.totalAdditions)}`,color:'#34d399'}]:[]),...(data.totalVales>0?[{name:'Abatimentos',value:`− R$ ${money(data.totalVales)}`,color:'#fb7185'}]:[])];
-    const cashRows=[...(data.cashInHand>0?[{label:'Recebido dos clientes',value:data.cashInHand,color:'#7dd3fc'}]:[]),...(data.cashChange>0?[{label:'Troco registrado',value:data.cashChange,color:'#fbbf24'}]:[]),...(data.cashCollected>0?[{label:'Líquido em espécie',value:data.cashCollected,color:'#f8fafc'}]:[]),...(data.cashHandedOverAmount>0?[{label:'Devolvido à loja',value:data.cashHandedOverAmount,color:'#6ee7b7'}]:[]),...(data.retainedCash>0?[{label:'Retido pelo motoboy',value:data.retainedCash,color:'#fbbf24'}]:[])];
+    const cashRows=[...(data.cashInHand>0?[{label:'Recebido dos clientes',value:data.cashInHand,color:'#7dd3fc'}]:[]),...(data.cashChange>0?[{label:'Troco registrado',value:data.cashChange,color:'#fbbf24'}]:[]),...(exportPolicy.detailed&&data.cashCollected>0?[{label:'Líquido em espécie',value:data.cashCollected,color:'#f8fafc'}]:[]),...(data.cashHandedOverAmount>0?[{label:'Devolvido à loja',value:data.cashHandedOverAmount,color:'#6ee7b7'}]:[]),...(data.retainedCash>0?[{label:'Retido pelo motoboy',value:data.retainedCash,color:'#fbbf24'}]:[])];
     const heroTop=321,heroHeight=190,tilesTop=heroTop+heroHeight+22,tilesHeight=104,compTop=tilesTop+tilesHeight+22,compHeight=84+compositionRows.length*54+66,cashTop=compTop+compHeight+22,cashHeight=cashRows.length?78+cashRows.length*46+14:0,detailTopBase=cashTop+(cashHeight?cashHeight+22:0);
     for(let pageIndex=0;pageIndex<imagePages.length;pageIndex++){
     const settlementImageRows=imagePages[pageIndex];
@@ -496,8 +499,8 @@ function Content(){
     await paintDflBrand(ctx,64,65,102);
     const label=(value:string,x:number,y:number,font:string,color:string,maxWidth:number)=>{ctx.textAlign='left';ctx.font=font;ctx.fillStyle=color;ctx.fillText(paintFittedText(ctx,value,maxWidth),x,y);};
     const centered=(value:string,x:number,y:number,font:string,color:string)=>{ctx.textAlign='center';ctx.font=font;ctx.fillStyle=color;ctx.fillText(value,x,y);ctx.textAlign='left';};
-    label('DFL ENTREGAS',190,103,'900 30px Arial','#34d399',790);
-    label(exportPolicy.detailed?'Acerto da diária · detalhado':'Acerto da diária',190,148,'900 41px Arial','#f8fafc',820);
+    label('DA FAMÍLIA LANCHES',190,103,'800 28px Arial','#34d399',790);
+    label(exportPolicy.detailed?'Demonstrativo da diária':'Acerto da diária',190,148,'900 41px Arial','#f8fafc',820);
     label(motoboy.name,64,238,'900 50px Arial','#f8fafc',700);
     label(fromKey(date).toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'}),65,283,'600 25px Arial','#94a3b8',860);
     // Resultado primeiro; quitação registrada não é comprovante de transferência.
@@ -639,9 +642,9 @@ function Content(){
       <label className="flex gap-3 rounded-xl border border-zinc-800 p-3 text-xs leading-relaxed text-zinc-300"><input type="checkbox" checked={physicalConfirmed} disabled={saving||!disposition||Boolean(fixedShiftOpen)} onChange={e=>setConfirmedSnapshot(e.target.checked?settlementSnapshot:'')} className="h-5 w-5 shrink-0 accent-emerald-500"/>Conferi os valores físicos do caixa{disposition==='settled'?' e a diferença já foi paga ou recebida':disposition==='carry_forward'?' e a diferença permanece pendente':''}. Esta confirmação não realiza pagamento automático.</label>
     </section>}
     {!existing&&<button disabled={saving||Boolean(existing)||simulatePending||pendingCollections.length>0||!canConfirmDisposition||Boolean(fixedShiftOpen)} onClick={confirm} className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-emerald-500 text-sm font-black text-zinc-950 disabled:opacity-40"><ReceiptText size={17}/>{existing?'Acerto já registrado':saving?'Confirmando...':simulatePending?'Desative a simulação para confirmar':'Confirmar acerto'}</button>}
-    <section className="space-y-2" aria-label="Compartilhamento do acerto">
+    <section className="space-y-2" aria-label="Compartilhamento do acerto"><div className={existing?'grid grid-cols-2 gap-2':'space-y-2'}>
       <button disabled={copyBusy||simulatePending} aria-busy={copyBusy} onClick={copy} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-800 text-xs font-black text-zinc-300"><Copy size={14}/>{copyBusy?'Copiando...':'Copiar texto do acerto'}</button>
-      <button type="button" disabled={imageBusy||simulatePending} onClick={()=>setShareOpen(true)} className="flex min-h-14 w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 text-xs font-black text-emerald-200 disabled:opacity-40"><Send size={17}/>Compartilhar acerto</button>
+      <button type="button" disabled={imageBusy||simulatePending} onClick={()=>setShareOpen(true)} className="flex min-h-14 w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 text-xs font-black text-emerald-200 disabled:opacity-40"><Send size={17}/>Compartilhar acerto</button></div>
       <p className="px-1 text-[10px] leading-relaxed text-zinc-500">Escolha imagem resumida ou detalhada. O texto pode ser copiado e enviado separadamente. Confira o destinatário; compartilhar não significa recebido no WhatsApp.</p>
     </section>
 
@@ -673,6 +676,7 @@ function RecordedReceipt({expense,motoboyName,date,rows,conferenceOpen,onToggleC
   const grouped=RECEIPT_GROUPS.map(group=>({...group,items:rows.filter(row=>group.match(row.label))}));
   const claimed=new Set(grouped.flatMap(group=>group.items));
   const integrity=rows.filter(row=>!claimed.has(row));
+  const deductionsTotal=Array.isArray(expense.settlement_adjustments)?expense.settlement_adjustments.filter(item=>item.direction!=='addition'&&!(expense.settlement_included_collection_ids||[]).includes(item.id)).reduce((total,item)=>total+(Number.isFinite(item.amount)?item.amount:0),0):null;
   const services=[typeof expense.settlement_route_count==='number'?expense.settlement_route_count+(expense.settlement_route_count===1?' rota':' rotas'):'',typeof expense.settlement_delivery_count==='number'?expense.settlement_delivery_count+(expense.settlement_delivery_count===1?' visita':' visitas'):''].filter(Boolean).join(' · ');
   const initials=name.split(/\s+/).filter(Boolean).slice(0,2).map((part:string)=>part[0]?.toUpperCase()).join('')||'M';
   const preview:Record<string,string>={composition:hasNet?'R$ '+money(headline):'',cash:expense.settlement_cash_conference_confirmed===true?'Caixa conferido':'',routes:services,integrity:'Registro protegido'};
@@ -684,18 +688,18 @@ function RecordedReceipt({expense,motoboyName,date,rows,conferenceOpen,onToggleC
       <span className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[10px] font-black text-emerald-300"><ShieldCheck size={13}/>Registro protegido</span>
     </div>
     <div className="rounded-[24px] bg-emerald-500/[.08] p-4">
-      <p className="text-[11px] font-black text-emerald-200">{legacy?'Acerto registrado · legado':hasNet?'Valor líquido registrado':'Acerto registrado'}</p>
+      <p className="text-[11px] font-black text-emerald-200">{legacy?'Acerto registrado · legado':hasNet?'Total líquido da diária':'Acerto registrado'}</p>
       <p className="mt-1 break-words text-[clamp(1.9rem,9vw,2.6rem)] font-black tabular-nums text-zinc-50">R$ {money(headline)}</p>
-      {!legacy&&<p className="mt-1 text-[11px] text-zinc-400">Custo operacional bruto R$ {money(expense.settlement_gross_amount as number)}. O dinheiro recebido de clientes fica separado como liquidação de caixa.</p>}
-      {legacy&&<p className="mt-1 text-[11px] text-zinc-400">Valor originalmente registrado, anterior à separação entre custo bruto, abatimentos e caixa; o histórico não foi recalculado.</p>}
+      {expense.settlement_balance_disposition==='settled'&&<p className="mt-1 flex items-center gap-1.5 text-[12px] font-bold text-emerald-300"><CheckCircle2 size={14}/>Quitação registrada</p>}
+      {legacy?<p className="mt-2 text-[11px] text-zinc-400">Valor originalmente registrado, anterior à separação entre custo bruto, abatimentos e caixa; o histórico não foi recalculado.</p>:<div className="mt-3 grid grid-cols-2 gap-3 border-t border-emerald-500/15 pt-3"><div><p className="text-[11px] text-zinc-400">Diária bruta</p><p className="text-sm font-black tabular-nums text-zinc-100">R$ {money(expense.settlement_gross_amount as number)}</p></div>{deductionsTotal!==null&&<div><p className="text-[11px] text-zinc-400">Abatimentos</p><p className="text-sm font-black tabular-nums text-zinc-100">R$ {money(deductionsTotal)}</p></div>}</div>}
     </div>
     <div className="divide-y divide-zinc-800/70 overflow-hidden rounded-[22px] bg-zinc-900/45">
       {sections.map(section=><details key={section.id} className="group px-4" open={false}>
-        <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3"><span className="flex-1 text-sm font-black text-zinc-100">{section.title}</span>{preview[section.id]&&<span className="text-[11px] font-bold text-zinc-400">{preview[section.id]}</span>}<ChevronRight size={16} className="text-zinc-500 transition-transform group-open:rotate-90"/></summary>
+        <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3">{(()=>{const Icon=section.id==='composition'?Wallet:section.id==='cash'?Banknote:section.id==='routes'?RouteIcon:ShieldCheck;return <Icon size={18} className="shrink-0 text-zinc-400"/>;})()}<span className="flex-1 text-sm font-black text-zinc-100">{section.title}</span>{preview[section.id]&&<span className="text-[11px] font-bold text-zinc-400">{preview[section.id]}</span>}<ChevronRight size={16} className="text-zinc-500 transition-transform group-open:rotate-90"/></summary>
         <div className="space-y-2 pb-4">{section.items.map((row,index)=>row.value.length>24?<div key={index} className="space-y-0.5"><p className="text-xs text-zinc-500">{row.label}</p><p className="text-[13px] font-bold leading-snug text-zinc-200">{row.value}</p></div>:<Line key={index} label={row.label} value={row.value}/>)}{section.id==='integrity'&&<p className="pt-1 text-[11px] leading-relaxed text-zinc-500">Valores persistidos no acerto; campos ausentes não foram reconstruídos. Quitação registrada não comprova transferência bancária, e saldo transportado não comprova pendência atual nem pagamento posterior.</p>}</div>
       </details>)}
     </div>
-    <button type="button" aria-expanded={conferenceOpen} onClick={onToggleConference} className="min-h-12 w-full rounded-2xl bg-zinc-900/60 text-xs font-black text-zinc-200">{conferenceOpen?'Recolher informações de rotas':'Consultar informações de rotas'}</button>
+    <button type="button" aria-expanded={conferenceOpen} onClick={onToggleConference} className="min-h-12 w-full rounded-2xl bg-zinc-900/60 text-xs font-black text-zinc-200">{conferenceOpen?'Recolher informações de rotas':'Consultar rotas'}</button>
   </section>;
 }
 function Line({label,value,strong=false}:{label:string;value:string;strong?:boolean}){return <div className="flex items-center justify-between gap-3"><span className={`text-xs ${strong?'font-black text-zinc-200':'text-zinc-500'}`}>{label}</span><span className={`${strong?'text-lg text-emerald-300':'text-sm text-zinc-300'} font-black`}>{value}</span></div>}
