@@ -24,7 +24,7 @@ export function PageHeader({ title, subtitle, to, onBack, action, eyebrow, tone=
 
   if(root)return action?<div className={`flex items-center gap-2 ${rootDescription?'min-h-11 flex-wrap justify-between':'justify-end'}`}>{rootDescription&&<span className="text-xs font-bold text-zinc-400">{rootDescription}</span>}{action}</div>:null;
   return (
-    <div className="mb-3 flex items-center gap-3 border-b border-zinc-800/80 pb-3 pt-1">
+    <div className="mb-3 flex items-center gap-3 border-b border-zinc-800/80 pb-3 pt-1 [.dfl-page>&]:mb-0">
       {!root&&<button
         type="button"
         onClick={() => onBack ? onBack() : requestOperationalLeave(()=>router.replace(operationalBackTarget(window.location.pathname, window.location.search) || to))}
@@ -35,7 +35,7 @@ export function PageHeader({ title, subtitle, to, onBack, action, eyebrow, tone=
       </button>}
 
       <div className="min-w-0 flex-1">
-        {eyebrow&&<p className={`mb-0.5 text-[10px] font-bold uppercase tracking-[.15em] ${{emerald:"text-emerald-400",sky:"text-sky-300",amber:"text-amber-400",rose:"text-rose-400",violet:"text-violet-300"}[tone]}`}>{eyebrow}</p>}
+        {eyebrow&&<p className={`mb-0.5 truncate text-[10px] font-bold uppercase tracking-[.15em] ${{emerald:"text-emerald-400",sky:"text-sky-300",amber:"text-amber-400",rose:"text-rose-400",violet:"text-violet-300"}[tone]}`}>{eyebrow}</p>}
         <h1 className="break-words font-heading text-base font-bold leading-tight text-zinc-50 sm:text-lg">
           {title}
         </h1>

@@ -16,7 +16,7 @@ export function StockPurchaseCoveragePanel({products,committed}:{products:StockP
  const shown=useMemo(()=>filterStockPurchaseCoverage(rows,search,mode),[rows,search,mode]);
  const copyNeeded=async()=>{try{if(!navigator.clipboard?.writeText)throw new Error('Clipboard indisponivel');await navigator.clipboard.writeText(formatStockPurchaseNeedList(rows));toast.success('Lista de faltas copiada.');}catch{toast.error('Não foi possível copiar a lista.');}};
  if(!need.length&&!covered.length)return null;
- return <section aria-label="Cobertura de compras abertas" className="mx-3 mb-4 rounded-[22px] border border-sky-500/20 bg-sky-500/[.045] p-4">
+ return <section aria-label="Cobertura de compras abertas" className="mb-4 rounded-3xl border border-sky-500/20 bg-sky-500/[.045] p-4">
   <div className="flex items-start justify-between gap-2">
    <div><p className="flex items-center gap-2 text-xs font-black text-sky-300"><ShoppingBasket size={16}/> Cobertura das compras</p>
    <p className="mt-1 text-[10px] leading-relaxed text-zinc-400">Falta física e compras abertas são números diferentes.</p></div>
