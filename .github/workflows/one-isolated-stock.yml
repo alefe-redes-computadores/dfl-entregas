@@ -5,6 +5,10 @@ on:
       - engineering/one-absolute-intelligence-gold
     paths:
       - 'lib/stock-effective-cost.ts'
+      - 'lib/preparation-checklist.ts'
+      - 'app/entregas/details/page.tsx'
+      - 'scripts/test-one-operational-convergence.cjs'
+      - 'scripts/tests/preparation-checklist.test.ts'
       - 'lib/integration/**'
       - 'app/api/integration/events/route.ts'
       - 'scripts/test-one-order-roundtrip.cjs'
@@ -54,6 +58,8 @@ jobs:
           node scripts/test-r85-stock-freight.cjs
       - name: Repository typecheck
         run: node ./node_modules/typescript/bin/tsc --noEmit
+      - name: Operational convergence domain scenarios
+        run: node scripts/test-one-operational-convergence.cjs
       - name: Preserve PR33 audit contract
         run: node scripts/test-pr33-audit-contract.cjs
 

@@ -13,3 +13,15 @@ const site = preparationItems({ site_order_commercial: { items: [{ name: 'Uai', 
 assert.deepEqual(site.map(i => i.label), ['2x Uai']);
 assert.deepEqual(preparationItems({} as never), []);
 console.log('preparation-checklist: OK');
+const rich = {site_order_commercial:{items:[{name:'Combo',quantity:2,components:[{name:'Lanche',quantity:2},{name:'Refrigerante',quantity:2}],selected_addons:[{name:'Queijo'}],observation:'Sem cebola'}],order_note:'Separar embalagens'},drinks:'2x Refrigerante'};
+const before = preparationItems(rich as never);
+assert.equal(before.length,2,'bebida derivada não duplica combo');
+assert.deepEqual(before[0].details,['2x Lanche','2x Refrigerante','Adicional: Queijo','Observação: Sem cebola']);
+const changed = structuredClone(rich);
+changed.site_order_commercial.items[0].observation='Sem tomate';
+const after = preparationItems(changed as never);
+assert.notEqual(before[0].key,after[0].key);
+assert.equal(before[1].key,after[1].key);
+assert.equal(preparationProgress(after,before.map(x=>x.key)).stale,1);
+assert.equal(preparationProgress(after,before.map(x=>x.key)).done,1);
+assert.equal(preparationItems({manual_order_items:Array.from({length:25},(_,i)=>'Item '+i).join(';')} as never).length,25);
