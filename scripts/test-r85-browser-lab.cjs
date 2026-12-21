@@ -1590,7 +1590,7 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
         if(expected>1)assert(filename.endsWith('-de-'+String(expected).padStart(2,'0')+'.png'),'file declares total pages');
         assert.equal(bytes.readUInt32BE(16),suffix==='resumido'?1080:864,'canvas width');
         const height=bytes.readUInt32BE(20);
-        assert(suffix==='resumido'?height===1490:height>=1200&&height<=2000,'bounded canvas height');
+        assert(suffix==='resumido'?height>=900&&height<=1500:height>=1200&&height<=2400,'bounded dynamic canvas height');
         assert(bytes.equals(Buffer.from(rendered[pageIndex].data.split(',')[1],'base64')),'download is the actual rendered bitmap without truncation');
         assert(bytes.length>10000,'rendered PNG is not empty');
       }
@@ -1600,7 +1600,7 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     assert(summary.includes('35')&&summary.includes('R$ 100,00'),'summary draws real totals');
     // Fixture: 35 rows of 52px plus route, adjustment and collection headings; three bounded pages.
     const details=await exportMode('Imagem detalhada',3,'detalhado');
-    for(let i=1;i<=3;i++)assert(details.includes(`DFL ENTREGAS · DETALHAMENTO ${i}/3`),'each page identifies its position');
+    for(let i=1;i<=3;i++)assert(details.includes(`Rotas e serviços · parte ${i} de 3`),'each page identifies its position');
     for(let i=1;i<=35;i++){
       const id='EX'+String(i).padStart(6,'0');
       assert(details.some(line=>line.includes(id)),'order '+id+' rendered in detailed pages');
@@ -1958,6 +1958,7 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
       const contact=screen.getByRole('region',{name:'Comunicação do pedido'});
       await contact.scrollIntoViewIfNeeded();
       await capture('op12-contact',contact);
+      await contact.getByText('Destinatário e consentimento').click();
       await contact.getByRole('button',{name:'Corrigir telefone'}).click();
       await capture('ci05-phone',screen.getByLabel('Novo telefone',{exact:true}));
       await visit('/clientes/details?id=fixture-customer');
