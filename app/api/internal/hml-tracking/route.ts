@@ -5,7 +5,7 @@ import { authorizedOwner, hexSha256, trackingCodeEnabled, trackingCustomerEnable
 import { capabilities, confirmInternalDelivery, issueGrant, revokeGrant, reconcileConfirmedEvents, canAccessCustomer } from '@/lib/tracking/gate1/storage';
 import { canonicalOrderKey } from '@/lib/tracking/gate1/core';
 import { HML_MARK, HML_ROUTE_ID, HML_TENANT, SCENARIOS, adminProjectIdFrom, buildCapabilities, buildDelivery, buildRoute,
-  hmlBuildEnabled, hmlLink, hmlSiteHost, hmlTrackingGate, scenarioDeliveryId, validScenario } from '@/lib/tracking/hml/policy';
+  advancePatch, hmlBuildEnabled, hmlLink, hmlSiteHost, hmlTrackingGate, scenarioDeliveryId, validScenario } from '@/lib/tracking/hml/policy';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -15,6 +15,21 @@ const adminProject = () => adminProjectIdFrom(process.env.FIREBASE_SERVICE_ACCOU
   (typeof adminApp.options.projectId === 'string' ? adminApp.options.projectId : null);
 const scopeId = (key: string) => hexSha256(`${HML_TENANT}|${key}`);
 
+const wipeScenarios = async () => {
+  let removed = 0;
+  for (const s of SCENARIOS) {
+    const id = scenarioDeliveryId(s.id);
+    const snap = await adminDb.collection('deliveries').doc(id).get();
+    if (!snap.exists || snap.data()?.[HML_MARK] !== true || snap.data()?.tenant_id !== HML_TENANT) continue;
+    const key = canonicalOrderKey({ ...(snap.data() as Record<string, unknown>), id });
+    if (key) for (const col of ['tracking_grants_v1', 'tracking_manual_acceptances_v1', 'tracking_event_ledgers_v1'])
+      await adminDb.recursiveDelete(adminDb.collection(col).doc(scopeId(key)));
+    await adminDb.collection('deliveries').doc(id).delete(); removed++;
+  }
+  const r = await adminDb.collection('routes').doc(HML_ROUTE_ID).get();
+  if (r.exists && r.data()?.[HML_MARK] === true) await r.ref.delete();
+  return removed;
+};
 /** Centro de Homologação do Acompanhamento. Somente HML; jamais envia mensagem nem toca Supabase. */
 export async function POST(req: NextRequest) {
   if (!hmlBuildEnabled(env())) return json({ ok: false, code: 'NOT_FOUND' }, 404);
@@ -36,7 +51,9 @@ export async function POST(req: NextRequest) {
         canIssue: canAccessCustomer(c), synthetic: docs.size, scenarios: SCENARIOS, siteHost: hmlSiteHost(env()),
         messaging: 'nenhuma mensagem real: avisos desligados nesta homologação' });
     }
-    if (action === 'prepare') {
+    if (action === 'prepare' || action === 'restore') {
+      // Restauração segura: limpa só o que é sintético deste tenant (pedidos, grants, ledger) e recria os cenários no estado inicial.
+      await wipeScenarios();
       const now = Date.now();
       await adminDb.collection('tracking_capabilities_v1').doc(HML_TENANT).set(buildCapabilities(), { merge: true });
       await adminDb.collection('routes').doc(HML_ROUTE_ID).set(buildRoute(now));
@@ -63,21 +80,19 @@ export async function POST(req: NextRequest) {
       if (out.state !== 'issued') return json({ ok: false, code: 'NOT_ISSUED', state: out.state }, 409);
       return json({ ok: true, link: hmlLink(hmlSiteHost(env()), out.token), expires_at: out.expires_at, note: 'Link fictício de uso único. Aparece só uma vez.' });
     }
-    if (action === 'reset') {
-      let removed = 0;
-      for (const s of SCENARIOS) {
-        const id = scenarioDeliveryId(s.id);
-        const snap = await adminDb.collection('deliveries').doc(id).get();
-        if (!snap.exists || snap.data()?.[HML_MARK] !== true || snap.data()?.tenant_id !== HML_TENANT) continue;
-        const key = canonicalOrderKey({ ...(snap.data() as Record<string, unknown>), id });
-        if (key) for (const col of ['tracking_grants_v1', 'tracking_manual_acceptances_v1', 'tracking_event_ledgers_v1'])
-          await adminDb.recursiveDelete(adminDb.collection(col).doc(scopeId(key)));
-        await adminDb.collection('deliveries').doc(id).delete(); removed++;
-      }
-      const r = await adminDb.collection('routes').doc(HML_ROUTE_ID).get();
-      if (r.exists && r.data()?.[HML_MARK] === true) await r.ref.delete();
-      return json({ ok: true, removed });
+    if (action === 'advance') {
+      if (!validScenario(body.scenario)) return json({ ok: false, code: 'BAD_SCENARIO' }, 422);
+      const id = scenarioDeliveryId(body.scenario);
+      const ref = adminDb.collection('deliveries').doc(id);
+      const snap = await ref.get();
+      if (!snap.exists || snap.data()?.[HML_MARK] !== true || snap.data()?.tenant_id !== HML_TENANT) return json({ ok: false, code: 'NOT_PREPARED' }, 409);
+      const patch = advancePatch(snap.data() as Record<string, unknown>, Date.now());
+      if (!patch) return json({ ok: true, changed: false, stage: 'entregue' });
+      await ref.set(patch, { merge: true });
+      const r = await reconcileConfirmedEvents(HML_TENANT, id);
+      return json({ ok: true, changed: true, added: r.added });
     }
+    if (action === 'reset') return json({ ok: true, removed: await wipeScenarios() });
     return json({ ok: false, code: 'BAD_ACTION' }, 400);
   } catch { return json({ ok: false, code: 'UNAVAILABLE' }, 503); }
 }

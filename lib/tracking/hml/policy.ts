@@ -77,3 +77,26 @@ export function buildDelivery(s: ScenarioId, nowMs: number) {
     base.assigned_at = iso(nowMs - 7 * 60_000); }
   return base;
 }
+
+/** Transições de estado dos cenários fictícios (pedido recebido → preparo → pronto → entregue; saiu → entregue).
+ * Funções puras: o estado é derivado dos carimbos do próprio pedido, então avançar é determinístico e idempotente
+ * (um pedido já entregue não muda). O ledger do acompanhamento recebe apenas os eventos novos (impressão digital). */
+export type Stage = 'recebido' | 'preparando' | 'pronto' | 'saiu' | 'entregue';
+const has = (v: unknown) => typeof v === 'string' && v.length > 0;
+export function stageOf(d: Record<string, unknown>): Stage {
+  if (d.completed === true && has(d.completed_at)) return 'entregue';
+  if (d.fulfillment_mode === 'delivery' && has(d.route_id) && has(d.assigned_at)) return 'saiu';
+  if (has(d.pickup_ready_at)) return 'pronto';
+  if (has(d.preparation_started_at)) return 'preparando';
+  return 'recebido';
+}
+/** Campos a gravar para ir ao próximo estado; `null` quando já é terminal. */
+export function advancePatch(d: Record<string, unknown>, nowMs: number): Record<string, unknown> | null {
+  const at = iso(nowMs);
+  switch (stageOf(d)) {
+    case 'recebido': return { preparation_started_at: at, order_updated_at: at };
+    case 'preparando': return { pickup_ready_at: at, order_updated_at: at };
+    case 'pronto': case 'saiu': return { completed: true, completed_at: at, order_updated_at: at };
+    default: return null;
+  }
+}

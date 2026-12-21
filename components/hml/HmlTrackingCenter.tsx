@@ -35,7 +35,7 @@ export function HmlTrackingCenter() {
     if (!r) return;
     const d = r.data as { ok?: boolean; link?: string; reason?: string; code?: string; prepared?: number; removed?: number };
     if (d.link) setLink(d.link);
-    setMsg(d.ok ? (action === 'prepare' ? `Cenários preparados: ${d.prepared}.` : action === 'reset' ? `Removidos: ${d.removed}.` : 'Link gerado abaixo (aparece só uma vez).') : `Não foi possível: ${d.reason || d.code || r.status}`);
+    setMsg(d.ok ? (action === 'prepare' || action === 'restore' ? `Cenários restaurados: ${d.prepared}.` : action === 'reset' ? `Removidos: ${d.removed}.` : action === 'advance' ? 'Estado avançado (eventos novos registrados).' : 'Link gerado abaixo (aparece só uma vez).') : `Não foi possível: ${d.reason || d.code || r.status}`);
     void refresh();
   };
   const card = 'rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4';
@@ -57,7 +57,7 @@ export function HmlTrackingCenter() {
               </ul>)}
           </div>
           <div className="flex flex-wrap gap-2">
-            <button className={btn} disabled={busy || !st?.ready} onClick={() => void run('prepare')}>Preparar cenários</button>
+            <button className={btn} disabled={busy || !st?.ready} onClick={() => void run('restore')}>Preparar / restaurar cenários</button>
             <button className={btn} disabled={busy || !st?.ready} onClick={() => void run('reset')}>Reset seguro</button>
           </div>
           {st?.ready && (
@@ -67,7 +67,10 @@ export function HmlTrackingCenter() {
                 {st.scenarios?.map(s => (
                   <div key={s.id} className="flex items-center justify-between gap-3">
                     <div><p className="text-sm font-semibold">{s.label}</p><p className="text-xs text-zinc-400">{s.note}</p></div>
-                    <button className={btn} disabled={busy || !st.canIssue} onClick={() => void run('issue', s.id)}>Gerar link</button>
+                    <div className="flex gap-2">
+                      <button className={btn} disabled={busy || !st.canIssue} onClick={() => void run('advance', s.id)}>Avançar estado</button>
+                      <button className={btn} disabled={busy || !st.canIssue} onClick={() => void run('issue', s.id)}>Gerar link</button>
+                    </div>
                   </div>))}
               </div>
               {!st.canIssue && <p className="mt-2 text-xs text-zinc-400">A emissão só libera depois de preparar os cenários e do acompanhamento estar certificado neste ambiente.</p>}

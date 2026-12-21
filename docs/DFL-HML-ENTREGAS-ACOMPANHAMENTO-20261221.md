@@ -4,7 +4,7 @@ Ferramenta **permanente e reutilizável** para homologar o acompanhamento de ped
 
 ## O que é
 - Tela `/hml` e rota interna `POST /api/internal/hml-tracking` **somente no projeto Vercel `dfl-entregas-tracking-hml`**. Em produção ambos respondem 404.
-- Ações: `status` (estado e versão), `prepare` (cria 4 pedidos fictícios `dfl-hml-acomp-*`: recebido, preparando, pronto, saiu para entrega + 1 rota fictícia + configuração do acompanhamento em modo MANUAL), `issue` (gera link fictício de uso único para o Site de homologação), `reset` (apaga só o que tem a marca `hmlSynthetic` e o tenant `DFL_HML_A`).
+- Ações: `status` (estado e versão), `restore` (= `prepare`, agora limpa o sintético antes de recriar), `advance` (próximo estado do cenário, idempotente; ver `DFL-HML-ENTREGAS-MUSE-20261221.md`), `prepare` (cria 4 pedidos fictícios `dfl-hml-acomp-*`: recebido, preparando, pronto, saiu para entrega + 1 rota fictícia + configuração do acompanhamento em modo MANUAL), `issue` (gera link fictício de uso único para o Site de homologação), `reset` (apaga só o que tem a marca `hmlSynthetic` e o tenant `DFL_HML_A`).
 - Reaproveita os contratos existentes (emissão, troca, sessão, status estrito, revogação). Não cria contrato novo.
 
 ## Isolamento (gate fail-closed)

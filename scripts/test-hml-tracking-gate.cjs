@@ -38,4 +38,19 @@ ok(rt.indexOf('!hmlBuildEnabled(env())') < rt.indexOf('await authorizedOwner(') 
 ok(!/supabase|whatsapp|fetch\(/i.test(rt.replace(/\/\*[\s\S]*?\*\//g, '').replace(/jamais envia[^\n]*/i, '')), 'rota sem rede/Supabase/WhatsApp');
 ok(/notFound\(\)/.test(fs.readFileSync('app/hml/page.tsx', 'utf8')), 'página 404 fora da HML');
 const sec = fs.readFileSync('lib/tracking/gate1/security.ts', 'utf8'); ok(/hmlOwnerAllowed/.test(sec) && /isSuperadminUid\(user\.uid\)/.test(sec), 'superadmin preservado');
+// Transições de estado: avançar é determinístico, idempotente e gera o status público esperado em cada passo.
+const walk = (scn, steps) => { let d = { id: p.scenarioDeliveryId(scn), ...p.buildDelivery(scn, now) }; const out = [];
+  for (let i = 0; i < steps; i++) { const patch = p.advancePatch(d, now + (i + 1) * 60_000); if (!patch) { out.push(null); continue; } d = { ...d, ...patch }; out.push(d); }
+  return { d, out }; };
+const publicStatus = (d, scn) => core.projectPublicTracking({ delivery: d, route: scn === 'saiu' ? { ...route } : null, routeDeliveries: scn === 'saiu' ? [d] : [], ledgerEvents: [], confirmedAt: new Date(now).toISOString(), now: now + 10 * 60_000, showCourier: true }).status;
+const pickup = walk('recebido', 4);
+ok(p.stageOf({ id: 'x', ...p.buildDelivery('recebido', now) }) === 'recebido', 'estágio inicial recebido');
+ok(['preparing', 'ready', 'delivered'].join() === [publicStatus(pickup.out[0], 'recebido'), publicStatus(pickup.out[1], 'recebido'), publicStatus(pickup.out[2], 'recebido')].join(), 'retirada: preparing → ready → delivered');
+ok(pickup.out[3] === null && p.advancePatch(pickup.d, now) === null, 'entregue é terminal (idempotente)');
+const ride = walk('saiu', 2);
+ok(p.stageOf({ id: 'x', ...p.buildDelivery('saiu', now) }) === 'saiu' && publicStatus(ride.out[0], 'saiu') === 'delivered' && ride.out[1] === null, 'entrega: saiu → delivered e terminal');
+ok(!JSON.stringify(pickup.d).includes('@'), 'transições não introduzem dado pessoal');
+const adv = rt.slice(rt.indexOf("action === 'advance'"), rt.indexOf("action === 'reset'"));
+ok(/HML_MARK/.test(adv) && /HML_TENANT/.test(adv) && /reconcileConfirmedEvents/.test(adv) && !/fetch\(/.test(adv), 'advance só toca pedido sintético do tenant e reconcilia o ledger');
+ok(/action === 'prepare' \|\| action === 'restore'/.test(rt) && rt.indexOf('await wipeScenarios()') < rt.indexOf('buildCapabilities()'), 'restauração limpa o sintético antes de recriar');
 console.log(`ok hml tracking gate (${n} checks)`);
