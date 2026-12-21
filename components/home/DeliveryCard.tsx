@@ -1163,21 +1163,27 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                   ) : null}
                 </div>
 
-                <div className="flex items-center gap-2 flex-wrap" role="group" aria-label="Pagamento e finalização">
+                <div className="flex flex-col gap-1.5" role="group" aria-label="Pagamento e finalização">
                   {paymentState === 'paid' ? (
-                    <span className="flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-bold text-emerald-500">
-                      <CheckCircle2 size={14} /> Pago
-                    </span>
+                    <div className="flex items-center gap-2 rounded-xl bg-emerald-500/[.07] px-3 py-2.5 text-emerald-300">
+                      <CheckCircle2 size={16} className="shrink-0" />
+                      <span className="text-[13px] font-black">Pago</span>
+                    </div>
                   ) : (
-                    <span className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${payment.className}`}>
-                      <PaymentIcon size={14} />
-                      {payment.label === 'Dinheiro' && delivery.change_for
-                        ? isPrivacyMode ? 'Troco R$ •••' : `Troco R$ ${Math.max(0,delivery.change_for-deliveryCustomerCharge(delivery)).toFixed(2).replace('.', ',')} · recebe R$ ${delivery.change_for.toFixed(2).replace('.', ',')}`
-                        : paymentStateLabel}
-                    </span>
+                    <div className={`flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 ${payment.className}`}>
+                      <span className="flex min-w-0 items-center gap-2 text-[13px] font-black">
+                        <PaymentIcon size={16} className="shrink-0" />
+                        <span className="min-w-0 leading-tight">
+                          {payment.label === 'Dinheiro' && delivery.change_for
+                            ? isPrivacyMode ? 'Troco R$ •••' : `Troco R$ ${Math.max(0,delivery.change_for-deliveryCustomerCharge(delivery)).toFixed(2).replace('.', ',')} · recebe R$ ${delivery.change_for.toFixed(2).replace('.', ',')}`
+                            : paymentStateLabel}
+                        </span>
+                      </span>
+                      {!(payment.label === 'Dinheiro' && delivery.change_for) && deliveryCustomerCharge(delivery) > 0 && <span className="shrink-0 text-[15px] font-black tabular-nums">{isPrivacyMode ? 'R$ •••' : `R$ ${deliveryCustomerCharge(delivery).toFixed(2).replace('.', ',')}`}</span>}
+                    </div>
                   )}
                   {delivery.drinks && (
-                    <span className="flex items-center gap-1 rounded-full bg-zinc-800 border border-zinc-700 px-2.5 py-1 text-xs text-zinc-300 font-bold">
+                    <span className="flex w-fit items-center gap-1 rounded-full bg-zinc-800/70 px-2.5 py-1 text-xs font-bold text-zinc-300">
                       <CupSoda size={14} className="text-sky-400"/> {delivery.drinks}
                     </span>
                   )}
@@ -1198,17 +1204,17 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                 )}
 
                   {navigationLinks && <div className="mb-1.5 grid min-w-0 grid-cols-2 gap-1.5" aria-label="Navegação sem abrir o mapa">
-                    <a href={navigationLinks.maps} target="_blank" rel="noopener noreferrer" aria-label="Navegar com Maps" className="flex min-h-10 items-center justify-center rounded-xl border border-sky-500/25 bg-sky-500/[.08] px-2 text-[11px] font-black text-sky-200"><Navigation size={13} className="mr-1"/> Maps</a>
-                    <a href={navigationLinks.waze} target="_blank" rel="noopener noreferrer" aria-label="Navegar com Waze" className="flex min-h-10 items-center justify-center rounded-xl border border-violet-500/25 bg-violet-500/[.08] px-2 text-[11px] font-black text-violet-200"><Navigation size={13} className="mr-1"/> Waze</a>
+                    <a href={navigationLinks.maps} target="_blank" rel="noopener noreferrer" aria-label="Navegar com Maps" className="flex min-h-9 items-center justify-center rounded-lg bg-sky-500/[.08] px-2 text-[11px] font-bold text-sky-200"><Navigation size={13} className="mr-1"/> Maps</a>
+                    <a href={navigationLinks.waze} target="_blank" rel="noopener noreferrer" aria-label="Navegar com Waze" className="flex min-h-9 items-center justify-center rounded-lg bg-violet-500/[.08] px-2 text-[11px] font-bold text-violet-200"><Navigation size={13} className="mr-1"/> Waze</a>
                   </div>}
                 <div className="flex gap-1.5" aria-label="Ferramentas da parada">
-                  <button type="button" data-no-card-swipe="true" onClick={(event)=>{event.stopPropagation();impact(ImpactStyle.Light);router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(delivery.id)}${operationalDateQuery}`,true));}} aria-label="Abrir ficha individual do pedido" className="flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl border px-1 text-[11px] font-bold active:scale-95 border-sky-500/25 bg-sky-500/[.07] text-sky-200"><ReceiptText size={18}/><span>Pedido</span></button>
+                  <button type="button" data-no-card-swipe="true" onClick={(event)=>{event.stopPropagation();impact(ImpactStyle.Light);router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(delivery.id)}${operationalDateQuery}`,true));}} aria-label="Abrir ficha individual do pedido" className="flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] font-bold active:scale-95 bg-sky-500/[.07] text-sky-200"><ReceiptText size={18}/><span>Pedido</span></button>
                   {normalizedWhatsappPhone && (
                     <a
                       href={`https://wa.me/${normalizedWhatsappPhone}?text=${encodeURIComponent('Olá! Sou o entregador da Da Família Lanches e já cheguei com seu pedido. Estou no portão.')}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl border px-1 text-[11px] font-bold active:scale-95 border-emerald-500/25 bg-emerald-500/[.08] text-emerald-300"
+                      className="flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] font-bold active:scale-95 bg-emerald-500/[.08] text-emerald-300"
                       title="Chamar cliente no WhatsApp"
                       aria-label="Chamar cliente no WhatsApp"
                     >
@@ -1219,7 +1225,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                     href={withCurrentOperationalReturnTo(`/entregas/editar?id=${encodeURIComponent(delivery.id)}${operationalDateQuery}`)}
                     onClick={(event) => {event.stopPropagation();event.preventDefault();impact(ImpactStyle.Light);router.push(withCurrentOperationalReturnTo(`/entregas/editar?id=${encodeURIComponent(delivery.id)}${operationalDateQuery}`,true));}}
                     aria-label="Editar entrega"
-                    className="flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl border px-1 text-[11px] font-bold active:scale-95 border-zinc-800 bg-zinc-900/70 text-zinc-300"
+                    className="flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] font-bold active:scale-95 bg-zinc-900/70 text-zinc-300"
                   >
                     <Pencil size={18} /><span>Editar</span>
                   </Link>
@@ -1230,12 +1236,12 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                     disabled={copyBusy}
                     aria-busy={copyBusy}
                     aria-label={copyBusy ? "Copiando mensagem da entrega" : "Copiar mensagem da entrega"}
-                    className="flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl border px-1 text-[11px] font-bold active:scale-95 border-zinc-800 bg-zinc-900/70 text-zinc-300"
+                    className="flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] font-bold active:scale-95 bg-zinc-900/70 text-zinc-300"
                   >
                     {copyBusy ? <LoaderCircle size={16} className="animate-spin" /> : <Copy size={16} strokeWidth={2.5} />}
                   <span>Copiar</span></button>
                 </div>
-                <details className="group rounded-xl border border-zinc-800/70 bg-zinc-950/25 px-3 py-1.5" data-dfl-more-tools="true">
+                <details className="group rounded-xl bg-zinc-900/40 px-3 py-1.5" data-dfl-more-tools="true">
                   <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 text-[11px] font-black text-zinc-300"><MoreHorizontal size={16} className="text-zinc-400"/><span className="flex-1">Mais ferramentas</span><ChevronDown size={15} className="transition-transform group-open:rotate-180"/></summary>
                   <div className="mt-2 space-y-2 pb-1">
                   {canManageStop && <details className="rounded-xl border border-zinc-800/70 bg-zinc-950/25 px-3 py-1.5">

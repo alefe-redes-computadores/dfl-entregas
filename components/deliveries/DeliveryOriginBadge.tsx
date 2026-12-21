@@ -1,7 +1,7 @@
 'use client';
 
 import {useState,type ReactNode} from 'react';
-import {Bike,CheckCircle2,ChevronDown,Circle,Globe,MessageCircle,ShoppingBag,Store,Truck} from 'lucide-react';
+import {Bike,CheckCircle2,ChevronDown,Circle,CircleHelp,Globe,MessageCircle,ShoppingBag,Store,Truck} from 'lucide-react';
 import {temporalTouch} from '@/components/ui/TemporalSelectionSheet';
 import type {DeliveryChannel} from '@/lib/delivery-presentation';
 import type {FulfillmentMode,OrderOrigin} from '@/types';
@@ -30,11 +30,11 @@ export type DeliveryOriginSize=keyof typeof scales;
 const muted:Record<VisualChannel,string>={ifood:'#fb7185',food99:'#fcd34d',keeta:'#c4b5fd',site:'#7dd3fc',store:'#6ee7b7',whatsapp:'#86efac',unknown:'#d4d4d8',dfl:'#6ee7b7'};
 export function DeliveryOriginBadge({channel,size='card',selected=false}:{channel:VisualChannel;size?:DeliveryOriginSize;square?:boolean;selected?:boolean}){
   const token=brand[channel],scale=scales[size],strong=size==='selection';
-  const OwnIcon=channel==='store'||channel==='dfl'?Store:channel==='whatsapp'?MessageCircle:channel==='site'?Globe:null;
+  const OwnIcon=channel==='store'||channel==='dfl'?Store:channel==='whatsapp'?MessageCircle:channel==='site'?Globe:channel==='unknown'?CircleHelp:null;
   return <span aria-label={deliveryShortChannel(channel)} data-origin-id={channel} data-origin-size={size}
     className={'inline-flex shrink-0 items-center justify-center overflow-hidden font-black leading-none tracking-tight '+scale.shape+(selected?' ring-2 ring-white ring-offset-2 ring-offset-zinc-950':'')}
     style={{width:scale.px,height:scale.px,backgroundColor:strong?token.background:token.background+'20',color:strong?token.foreground:muted[channel],fontSize:token.font[scale.index]}}>
-    {OwnIcon?<span className="flex flex-col items-center justify-center gap-0.5"><OwnIcon size={size==='compact'?13:size==='card'?17:21} strokeWidth={2.5} aria-hidden="true"/><span className="text-[8px] font-black leading-none">{token.word}</span></span>:channel==='food99'?<svg viewBox="0 0 80 80" width={scale.px} height={scale.px} aria-hidden="true"><text x="40" y="41" dominantBaseline="central" textAnchor="middle" fill="currentColor" fontFamily="system-ui, sans-serif" fontWeight="900" fontSize="48" letterSpacing="-4">99</text></svg>:<span className={token.italic?'italic':''}>{token.word}</span>}
+    {OwnIcon?<span className="flex flex-col items-center justify-center gap-0.5"><OwnIcon size={size==='compact'?13:size==='card'?17:21} strokeWidth={2.5} aria-hidden="true"/>{channel!=='unknown'&&<span className="text-[8px] font-black leading-none">{token.word}</span>}</span>:channel==='food99'?<svg viewBox="0 0 80 80" width={scale.px} height={scale.px} aria-hidden="true"><text x="40" y="41" dominantBaseline="central" textAnchor="middle" fill="currentColor" fontFamily="system-ui, sans-serif" fontWeight="900" fontSize="48" letterSpacing="-4">99</text></svg>:<span className={token.italic?'italic':''}>{token.word}</span>}
   </span>;
 }
 export function DeliveryOriginChoice({channel,selected,onClick,disabled=false}:{channel:VisualChannel;selected:boolean;onClick:()=>void;disabled?:boolean}){
