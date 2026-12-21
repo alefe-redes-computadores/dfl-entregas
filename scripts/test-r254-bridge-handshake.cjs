@@ -76,7 +76,7 @@ process.env.DFL_TRACKING_BRIDGE_PROBE_CERTIFIED='0';
 process.env.DFL_TRACKING_CUSTOMER_ACCESS_CERTIFIED='0';
 process.env.DFL_TRACKING_TENANT_ID=tenant;
 process.env.DFL_TRACKING_S2S_KEYS_JSON=JSON.stringify({[kid]:secret});
-const security=load('lib/tracking/gate1/security.ts',{'@/lib/integration/server/admin':fakeAdmin,'@/lib/access/roles':{isSuperadminUid:()=>true}});
+const security=load('lib/tracking/gate1/security.ts',{'@/lib/integration/server/admin':fakeAdmin,'@/lib/access/roles':{isSuperadminUid:()=>true},'@/lib/tracking/hml/policy':load('lib/tracking/hml/policy.ts',{})});
 const reply={json:(body,opt={})=>({status:opt.status||200,body,headers:opt.headers||{}})};
 const server=load('lib/tracking/gate5/bridge-server.ts',{
   'next/server':{NextRequest:class{},NextResponse:reply},

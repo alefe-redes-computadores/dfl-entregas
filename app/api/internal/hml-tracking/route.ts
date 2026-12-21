@@ -1,0 +1,83 @@
+import 'server-only';
+import { NextRequest, NextResponse } from 'next/server';
+import { adminApp, adminDb } from '@/lib/integration/server/admin';
+import { authorizedOwner, hexSha256, trackingCodeEnabled, trackingCustomerEnabled } from '@/lib/tracking/gate1/security';
+import { capabilities, confirmInternalDelivery, issueGrant, revokeGrant, reconcileConfirmedEvents, canAccessCustomer } from '@/lib/tracking/gate1/storage';
+import { canonicalOrderKey } from '@/lib/tracking/gate1/core';
+import { HML_MARK, HML_ROUTE_ID, HML_TENANT, SCENARIOS, adminProjectIdFrom, buildCapabilities, buildDelivery, buildRoute,
+  hmlBuildEnabled, hmlLink, hmlSiteHost, hmlTrackingGate, scenarioDeliveryId, validScenario } from '@/lib/tracking/hml/policy';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { 'cache-control': 'no-store' } });
+const env = () => process.env as Record<string, string | undefined>;
+const adminProject = () => adminProjectIdFrom(process.env.FIREBASE_SERVICE_ACCOUNT_JSON) ||
+  (typeof adminApp.options.projectId === 'string' ? adminApp.options.projectId : null);
+const scopeId = (key: string) => hexSha256(`${HML_TENANT}|${key}`);
+
+/** Centro de Homologação do Acompanhamento. Somente HML; jamais envia mensagem nem toca Supabase. */
+export async function POST(req: NextRequest) {
+  if (!hmlBuildEnabled(env())) return json({ ok: false, code: 'NOT_FOUND' }, 404);
+  const uid = await authorizedOwner(req);
+  if (!uid) return json({ ok: false, code: 'UNAUTHORIZED' }, 401);
+  let body: { action?: unknown; scenario?: unknown } = {};
+  try { body = await req.json(); } catch { return json({ ok: false, code: 'BAD_REQUEST' }, 400); }
+  const gate = hmlTrackingGate(env(), adminProject());
+  const version = { sha: (process.env.VERCEL_GIT_COMMIT_SHA || 'local').slice(0, 7), adminProject: adminProject(), clientProject: env().NEXT_PUBLIC_FIREBASE_PROJECT_ID || null };
+  if (!gate.ok) return body.action === 'status' ? json({ ok: true, ready: false, reason: gate.reason, version }) : json({ ok: false, code: 'BLOCKED', reason: gate.reason }, 403);
+  const action = body.action;
+  try {
+    if (action === 'status') {
+      const c = await capabilities();
+      const docs = await adminDb.collection('deliveries').where(HML_MARK, '==', true).limit(50).get();
+      return json({ ok: true, ready: true, version,
+        flags: { code: trackingCodeEnabled(), customer: trackingCustomerEnabled(), s2s: Boolean(env().DFL_TRACKING_S2S_KEYS_JSON) },
+        capabilities: c ? { mode: c.mode, kill_switch: c.kill_switch, public: c.public_tracking, issue: c.issue_tracking_link, origins: c.eligible_origins } : null,
+        canIssue: canAccessCustomer(c), synthetic: docs.size, scenarios: SCENARIOS, siteHost: hmlSiteHost(env()),
+        messaging: 'nenhuma mensagem real: avisos desligados nesta homologação' });
+    }
+    if (action === 'prepare') {
+      const now = Date.now();
+      await adminDb.collection('tracking_capabilities_v1').doc(HML_TENANT).set(buildCapabilities(), { merge: true });
+      await adminDb.collection('routes').doc(HML_ROUTE_ID).set(buildRoute(now));
+      for (const s of SCENARIOS) {
+        const id = scenarioDeliveryId(s.id);
+        await adminDb.collection('deliveries').doc(id).set({ id, ...buildDelivery(s.id, now) });
+        await confirmInternalDelivery({ tenant: HML_TENANT, deliveryId: id, actorUid: uid, idempotencyKey: `hml-prepare-${s.id}-${now}`.slice(0, 96) });
+        await reconcileConfirmedEvents(HML_TENANT, id);
+      }
+      return json({ ok: true, prepared: SCENARIOS.length });
+    }
+    if (action === 'issue') {
+      if (!validScenario(body.scenario)) return json({ ok: false, code: 'BAD_SCENARIO' }, 422);
+      const c = await capabilities();
+      if (!c || !canAccessCustomer(c)) return json({ ok: false, code: 'TRACKING_NOT_READY', reason: 'Acompanhamento desligado ou não preparado neste ambiente.' }, 409);
+      const id = scenarioDeliveryId(body.scenario);
+      const snap = await adminDb.collection('deliveries').doc(id).get();
+      if (!snap.exists || snap.data()?.[HML_MARK] !== true) return json({ ok: false, code: 'NOT_PREPARED' }, 409);
+      const key = canonicalOrderKey({ ...(snap.data() as Record<string, unknown>), id });
+      const old = key ? await adminDb.collection('tracking_grants_v1').doc(scopeId(key)).get() : null;
+      if (old?.exists && old.data()?.status === 'active')
+        await revokeGrant({ tenant: HML_TENANT, grantId: old.id, actorUid: uid, reason: 'admin_action', idempotencyKey: `hml-rev-${Date.now()}`.slice(0, 96) });
+      const out = await issueGrant({ tenant: HML_TENANT, deliveryId: id, actorUid: uid, idempotencyKey: `hml-issue-${Date.now()}`.slice(0, 96), ttlMinutes: 120, c });
+      if (out.state !== 'issued') return json({ ok: false, code: 'NOT_ISSUED', state: out.state }, 409);
+      return json({ ok: true, link: hmlLink(hmlSiteHost(env()), out.token), expires_at: out.expires_at, note: 'Link fictício de uso único. Aparece só uma vez.' });
+    }
+    if (action === 'reset') {
+      let removed = 0;
+      for (const s of SCENARIOS) {
+        const id = scenarioDeliveryId(s.id);
+        const snap = await adminDb.collection('deliveries').doc(id).get();
+        if (!snap.exists || snap.data()?.[HML_MARK] !== true || snap.data()?.tenant_id !== HML_TENANT) continue;
+        const key = canonicalOrderKey({ ...(snap.data() as Record<string, unknown>), id });
+        if (key) for (const col of ['tracking_grants_v1', 'tracking_manual_acceptances_v1', 'tracking_event_ledgers_v1'])
+          await adminDb.recursiveDelete(adminDb.collection(col).doc(scopeId(key)));
+        await adminDb.collection('deliveries').doc(id).delete(); removed++;
+      }
+      const r = await adminDb.collection('routes').doc(HML_ROUTE_ID).get();
+      if (r.exists && r.data()?.[HML_MARK] === true) await r.ref.delete();
+      return json({ ok: true, removed });
+    }
+    return json({ ok: false, code: 'BAD_ACTION' }, 400);
+  } catch { return json({ ok: false, code: 'UNAVAILABLE' }, 503); }
+}
