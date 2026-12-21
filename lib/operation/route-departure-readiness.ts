@@ -98,6 +98,35 @@ export function departureTaskKeys(input:{orders:number;hasBeverages:boolean;hasC
  return ['packages',...(input.hasBeverages?['beverages' as const]:[]),...(input.needsCard?['card' as const]:[]),...(input.hasCash?['cash' as const]:[]),'instructions'];
 }
 
+export type DepartureTask = ReturnType<typeof departureTaskKeys>[number];
+export type DepartureTaskReceipts = Partial<Record<DepartureTask,string>>;
+export const taskContextFingerprint = (values:unknown) => {
+ const raw=JSON.stringify(values);
+ let a=2166136261,b=5381;
+ for(let i=0;i<raw.length;i++){a=Math.imul(a^raw.charCodeAt(i),16777619)>>>0;b=(Math.imul(b,33)^raw.charCodeAt(i))>>>0;}
+ return 'one-task-v1-'+a.toString(16).padStart(8,'0')+b.toString(16).padStart(8,'0');
+};
+/** Facts per operational task; timestamps alone are not task changes.
+ * Full R266 CAS still guards the actual confirmation/start. */
+export function departureTaskFingerprints(route:Route,deliveries:readonly Delivery[]):Record<DepartureTask,string>{
+ const rows=routeDepartureActiveDeliveries(route,deliveries).slice().sort((a,b)=>a.id.localeCompare(b.id));
+ const courier=[route.motoboy_id,route.motoboy_name];
+ const split=(d:Delivery)=>d.payment_splits?.map(p=>[p.method,p.amountCents,p.tenderedCents??null])??[];
+ const forPayment=(d:Delivery,kind:'cash'|'card')=>kind==='cash'
+  ?d.payment_method==='dinheiro'||Boolean(d.payment_splits?.some(p=>p.method==='dinheiro'))
+  :Boolean(d.payment_method?.includes('cartao')||d.payment_splits?.some(p=>p.method.includes('cartao')));
+ const payment=(d:Delivery)=>[d.id,d.value,d.customer_charge,d.payment_method,d.payment_state,d.is_paid,split(d)];
+ return {
+  packages:taskContextFingerprint([route.id,courier,rows.map(d=>[d.id,d.order_id,d.external_order_id,d.ifood_id,d.manual_order_items,d.observation,d.site_order_commercial?.order_note,d.site_order_commercial?.items?.map(i=>[i.id,i.name,i.quantity,i.observation,i.selected_addons,i.detailsTitle,i.detailsItems,i.includedExtras,i.components]),d.preparation_review?.event_id,d.preparation_review?.acknowledged_at])]),
+  beverages:taskContextFingerprint([route.id,courier,rows.filter(d=>Boolean(d.drinks?.trim())).map(d=>[d.id,d.drinks])]),
+  card:taskContextFingerprint([route.id,courier,rows.filter(d=>forPayment(d,'card')).map(payment)]),
+  cash:taskContextFingerprint([route.id,courier,route.change_money,rows.filter(d=>forPayment(d,'cash')).map(d=>[...payment(d),d.change_for,d.order_index])]),
+  instructions:taskContextFingerprint([route.id,courier,rows.map(d=>[d.id,d.customer_id,d.customer_name,d.phone,d.address_string,d.maps_link,d.order_index,d.stop_group_id,d.confirmation_code,d.origin,d.fulfillment_mode,d.scheduled_for,d.observation,d.is_urgent,d.site_order_status])]),
+ };
+}
+export function matchingDepartureTasks(current:Record<DepartureTask,string>,saved:DepartureTaskReceipts|null|undefined,keys:readonly DepartureTask[]):DepartureTask[]{
+ return keys.filter(key=>typeof saved?.[key]==='string'&&saved[key]===current[key]);
+}
 export function assertAssociationStartState(observed:Route|undefined|null,remote:Route){
  if(!observed||observed.id!==remote.id||Boolean(observed.started_at||observed.departure_time)!==Boolean(remote.started_at||remote.departure_time))throw Error('A situação da rota mudou. Confira os pedidos antes de vincular.');
 }

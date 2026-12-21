@@ -27,6 +27,7 @@ on:
       - 'scripts/test-one-reverse-relay.cjs'
       - 'scripts/test-r18-terminal-sync.cjs'
       - 'scripts/test-r85-stock-freight.cjs'
+      - 'scripts/verify-stock-supercirurgia-v2.cjs'
       - 'lib/operation/stock-freight.ts'
       - 'scripts/fixtures/one-order-roundtrip-v1.json'
       - 'scripts/test-fin01-cash-pix-producer.cjs'
@@ -67,6 +68,7 @@ jobs:
           node scripts/test-one-reverse-relay.cjs
           node scripts/test-r18-terminal-sync.cjs
           node scripts/test-r85-stock-freight.cjs
+          node scripts/verify-stock-supercirurgia-v2.cjs
       - name: Repository typecheck
         run: node ./node_modules/typescript/bin/tsc --noEmit
       - name: Operational convergence domain scenarios

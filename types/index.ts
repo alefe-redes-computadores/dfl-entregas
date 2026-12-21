@@ -350,6 +350,8 @@ export interface Route {
   departure_ready_by_uid?: string | null;
   departure_ready_signature?: string | null;
   departure_ready_count?: number;
+  /** Confirmed task fingerprints, never a substitute for the full departure CAS. */
+  departure_task_receipts?: Partial<Record<"packages"|"beverages"|"card"|"cash"|"instructions",string>> | null;
   departure_ready_revision?: number;
   departure_ready_revoked_at?: string | null;
   departure_ready_last_confirmed_at?: string | null;

@@ -71,7 +71,7 @@ eq(h.departureTaskKeys({orders:2,hasBeverages:false,hasCash:false,needsCard:fals
 eq(h.departureTaskKeys({orders:2,hasBeverages:true,hasCash:true,needsCard:true}),['packages','beverages','card','cash','instructions'],'complete checklist applicability');
 eq(h.departureTaskKeys({orders:0,hasBeverages:false,hasCash:false,needsCard:false}),[],'empty route cannot be confirmed');
 const departureUi=read('components/routes/RouteDepartureChecklist.tsx');
-ok(departureUi.includes('draft?.signature===signature')&&departureUi.includes('disabled={busy||!complete}')&&departureUi.includes('onConfirm(signature)'),'local draft is bound to material signature and incomplete actions disabled');
+ok(departureUi.includes('matchingDepartureTasks(taskFingerprints,draft??savedTaskReceipts,taskKeys)')&&departureUi.includes('disabled={busy||!complete}')&&departureUi.includes('onConfirm(signature)'),'local draft is bound to task facts and incomplete actions disabled');
 eq(h.isRouteDepartureReady({...ready,departure_ready_count:1},members),false,'count mismatch invalidates');
 eq(h.isRouteDepartureReady({...ready,started_at:'2026-11-05T11:03:00Z'},members),false,'dispatch supersedes ready');
 eq(h.isRouteDepartureReady({...ready,status:'fechada'},members),false,'closed route not ready');
@@ -81,6 +81,24 @@ eq(h.routeDepartureSignature(route,[delivery('d1',{fulfillment_mode:'pickup'})])
 eq(h.routeDepartureSignature(route,[delivery('d1',{origin:'loja',site_order_status:'Cancelado'})]),null,'cancelled excluded');
 eq(h.routeDepartureSignature(route,[delivery('d1',{operational_dismissed_at:'2026-11-05T11:00:00Z'})]),null,'dismissed excluded');
 eq(h.routeDepartureSignature(route,[delivery('d1',{fulfillment_mode:'external_delivery'})]),null,'external platform delivery excluded');
+// V18: persisted task receipts survive reload/revision-only changes, never authorize departure.
+const taskKeys=['packages','beverages','card','cash','instructions'];
+const complex=[delivery('d1',{drinks:'2 Coca',payment_method:'dinheiro',value:30,change_for:50}),delivery('d2',{payment_method:'cartao',value:40})];
+const savedTasks=h.departureTaskFingerprints(route,complex);
+const restored=JSON.parse(JSON.stringify(savedTasks));
+const matches=(rows,r=route)=>h.matchingDepartureTasks(h.departureTaskFingerprints(r,rows),restored,taskKeys);
+eq(matches(complex),taskKeys,'all explicit receipts restored after reload');
+eq(matches(complex.slice().reverse()),taskKeys,'array reordering harmless');
+eq(matches([{...complex[0],address_string:'Rua nova'},complex[1]]),['packages','beverages','card','cash'],'address only invalidates instructions');
+eq(matches([{...complex[0],drinks:'3 Coca'},complex[1]]),['packages','card','cash','instructions'],'beverage only invalidates beverage task');
+eq(matches([{...complex[0],change_for:60},complex[1]]),['packages','beverages','card','instructions'],'cash tender only invalidates cash task');
+eq(matches([complex[0],{...complex[1],value:45}]),['packages','beverages','cash','instructions'],'card amount only invalidates card task');
+eq(matches([{...complex[0],manual_order_items:'Pedido adicional'},complex[1]]),['beverages','card','cash','instructions'],'package change only invalidates package task');
+eq(matches([{...complex[0],updated_at:'new'},complex[1]]),taskKeys,'metadata-only revision preserves tasks');
+eq(matches(complex,{...route,motoboy_id:'m2'}),[],'new courier must reconfirm');
+eq(h.matchingDepartureTasks(savedTasks,null,taskKeys),[],'no invented legacy receipt');
+eq(h.isRouteDepartureReady({...route,departure_task_receipts:restored},complex),false,'task receipts alone never unlock departure');
+eq(h.matchingDepartureTasks(savedTasks,{...restored,card:'stale'},taskKeys),['packages','beverages','cash','instructions'],'stale receipt rejected');
 const store=read('store/useAppStore.ts');
 const ui=read('app/rotas/details/page.tsx');
 const home=read('components/home/RouteAccordion.tsx');

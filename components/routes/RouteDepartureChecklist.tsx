@@ -15,7 +15,7 @@ import { orderConfirmationCode } from '@/lib/operation/ifoodOrderCode';
 import { departureStopSummary } from '@/lib/operation/departure-stop-summary';
 import { aggregateRouteBeverages } from '@/lib/operation/route-beverage-checklist';
 import { SiteOrderSnapshot } from '@/components/home/SiteOrderSnapshot';
-import { departureManifest,departureTaskKeys,pendingPreparationReviews } from '@/lib/operation/route-departure-readiness';
+import { departureManifest,departureTaskKeys,pendingPreparationReviews,departureTaskFingerprints,matchingDepartureTasks,taskContextFingerprint,type DepartureTaskReceipts } from '@/lib/operation/route-departure-readiness';
 import { deriveDeliveryPaymentState } from '@/lib/delivery-finance';
 import { deliverySplitStatus } from '@/lib/delivery-payment-split';
 import { useOperationalDialog } from '@/hooks/useOperationalDialog';
@@ -46,7 +46,7 @@ export function RouteDepartureChecklist({
   const { active: deliveries, signature, ready } = useMemo(
     () => departureManifest(route, allDeliveries), [route, allDeliveries],
   );
-  const [draft,setDraft]=useState<{signature:string|null;checked:string[]}|null>(null);
+  const [draft,setDraft]=useState<DepartureTaskReceipts|null>(null);
   const panelRef=useRef<HTMLDivElement>(null),closeRef=useRef<HTMLButtonElement>(null);
   const submitFlight=useRef(false);
   const [submitMode,setSubmitMode]=useState<'prepare'|'depart'|null>(null);
@@ -123,7 +123,14 @@ export function RouteDepartureChecklist({
     cash:{title:'Dinheiro e troco',detail:'Conferir os valores e a bag'},
     instructions:{title:'Destinos e instruções',detail:hasIfoodOrders?'Endereços, referências e códigos iFood':'Endereços e referências'},
   };
-  const checked=draft?.signature===signature?draft.checked:ready?taskKeys:[];
+  const taskFingerprints=departureTaskFingerprints(route,deliveries);
+  // The store receipt covers delivery facts, not mutable external customer/courier preferences.
+  // Require contextual instructions again whenever these need independent verification.
+  if(hasIfoodOrders||deliveries.some(d=>!d.address_string?.trim())){
+    taskFingerprints.instructions+=taskContextFingerprint([ifoodConfirmationMode,checklist.map(item=>[item.id,item.missingAddress]),deliveries.map(d=>getCustomerById(d.customer_id)?.address??null)]);
+  }
+  const savedTaskReceipts=route.departure_task_receipts??(ready?taskFingerprints:null);
+  const checked=matchingDepartureTasks(taskFingerprints,draft??savedTaskReceipts,taskKeys);
   const done=taskKeys.filter(k=>checked.includes(k)).length;
   const complete=Boolean(route.status==='aberta'&&!route.started_at&&!route.departure_time&&signature&&taskKeys.length&&done===taskKeys.length);
   const submit=async(prepare:boolean)=>{
@@ -201,7 +208,11 @@ export function RouteDepartureChecklist({
           {taskKeys.map(key=>{
             const row=taskRows[key],marked=checked.includes(key);
             return <div key={key} className="rounded-xl border border-zinc-800/80"><button type="button" role="checkbox" aria-checked={marked} disabled={busy}
-              onClick={()=>setDraft({signature,checked:marked?checked.filter(k=>k!==key):[...checked,key]})}
+              onClick={()=>setDraft(previous=>{
+                const next:{[K in typeof key]?:string}={...(previous??savedTaskReceipts??{})};
+                if(marked)delete next[key];else next[key]=taskFingerprints[key];
+                return next;
+              })}
               className={'flex min-h-[52px] w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400 '+(marked?'border-emerald-500/20 bg-emerald-500/[.08]':'border-zinc-800 bg-transparent')}>
               {marked?<CheckCircle2 size={22} className="shrink-0 text-emerald-400"/>:<Circle size={22} className="shrink-0 text-zinc-500"/>}
               <span className="min-w-0"><span className={'block text-xs font-bold '+(marked?'text-zinc-300 ':'text-zinc-100')}>{row.title}</span><span className="mt-1 block text-[11px] text-zinc-400">{row.detail}</span></span>
@@ -327,7 +338,7 @@ export function RouteDepartureChecklist({
 </details>}
             </div>;
           })}
-          {draft&&draft.signature!==signature&&<p role="status" className="text-xs text-amber-300">A rota mudou. Confira os itens novamente.</p>}
+          {(draft||savedTaskReceipts)&&taskKeys.some(key=>Boolean((draft??savedTaskReceipts)?.[key])&&(draft??savedTaskReceipts)?.[key]!==taskFingerprints[key])&&<p role="status" className="text-xs text-amber-300">A rota mudou. Confira apenas as tarefas que ficaram pendentes.</p>}
         </section>
 
         {warnings.length > 0 && (
