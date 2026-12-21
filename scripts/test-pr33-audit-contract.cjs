@@ -36,8 +36,8 @@ assert.match(nova,/motoboys\.some\(item=>item\.id===saved\.motoboy&&item\.active
 const acc=r('components/home/RouteAccordion.tsx');
 assert.doesNotMatch(acc,/dfl:card-density|Densidade dos cartões/,'nova decisão M03: sem modos globais nem expansão automática');
 const card=r('components/home/DeliveryCard.tsx');
-assert.match(card,/aria-expanded=\{false\}/,'controle individual acessível');
-assert.match(card,/aria-expanded=\{true\}/,'recolher individualmente sem mudar outras paradas');
+assert.match(card,/aria-expanded="false"[^>]*aria-label="Expandir detalhes da parada"[^\n]*toggleDeliveryExpansion\(delivery\.id,true\)[^\n]*sr-only focus-visible:not-sr-only/,'controle individual acessível por teclado sem botão visual redundante');
+assert.match(card,/aria-expanded="true"[^>]*aria-label="Minimizar esta parada"[^\n]*toggleDeliveryExpansion\(delivery\.id,false\)[^\n]*sr-only focus-visible:not-sr-only/,'recolher individualmente por teclado sem alterar outras paradas');
 const slot=r('lib/device-slot.ts');
 assert.match(slot,/Math\.max\(counter, highest \+ 1\)/,'contador ausente nunca reaproveita espaço registrado');
 assert.match(slot,/if \(cached && !taken\.has\(cached\)\) candidate = cached;/,'cache conferido no servidor (doc reiniciado/outro projeto)');
