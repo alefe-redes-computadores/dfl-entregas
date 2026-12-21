@@ -107,10 +107,15 @@ export async function buildRouteShareCard(
   roundBox(ctx, 48, 324, 984, 95, 23, '#13292c');
   // Só o que importa: contagens zeradas não viram ruído; singular/plural corretos.
   const receivable = chargeable.length + pendingPix.length;
-  const summaryStats: Array<[string, string]> = [[`${paid} ${paid === 1 ? 'pago' : 'pagos'}`, '#6ee7b7'], [`${receivable} a receber`, '#fbbf24']];
+  // Previsão do que ainda falta cobrar nesta rota; não é confirmação de recebimento.
+  const receivableTotal = [...chargeable, ...pendingPix].reduce((sum, item) => sum + Math.max(0, Number(item.customer_charge ?? item.value) || 0), 0);
+  const receivableLabel = receivable ? `${receivable} a receber${receivableTotal > 0 ? ` · R$ ${receivableTotal.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ''}` : '0 a receber';
+  const summaryStats: Array<[string, string]> = [[`${paid} ${paid === 1 ? 'pago' : 'pagos'}`, '#6ee7b7'], [receivableLabel, '#fbbf24']];
   if (pendingCodes > 0) summaryStats.push([`${pendingCodes} ${pendingCodes === 1 ? 'código' : 'códigos'}`, '#93c5fd']);
-  const statXs = [74, 328, 675];
-  summaryStats.forEach(([label, color], index) => text(label, statXs[index], 362, '900 31px Arial', color));
+  // A coluna do valor a receber é a mais larga: o total nunca pode sair truncado.
+  const statXs = [74, 300, 790];
+  const statWidths = [200, summaryStats.length > 2 ? 470 : 705, 215];
+  summaryStats.forEach(([label, color], index) => text(label, statXs[index], 362, '900 31px Arial', color, statWidths[index]));
   const collectParts = [
     pendingPix.length ? `${pendingPix.length} Pix: cobrar via QR/chave` : '',
     cashOrders.length ? `${cashOrders.length} em dinheiro` : '',
@@ -145,14 +150,15 @@ export async function buildRouteShareCard(
     text(String(index + 1).padStart(2, '0'), 74, y + 63, '900 28px Arial', '#7dd3fc');
     const origins=[...new Set(group.deliveries.map(d=>d.source_system==='dfl_site'?'Site':d.origin==='ifood'?'iFood':d.origin==='food99'?'99Food':d.origin==='keeta'?'Keeta':'Loja'))].join(' · ');
     text(`${group.deliveries.some(d=>d.is_urgent)?'URGENTE · ':''}${neighborhood}`, 148, y + 41, '800 29px Arial', '#f8fafc', 580);
-    text(names[0] || 'Cliente', 756, y + 41, '600 22px Arial', '#cbd5e1', 246);
-    text([origins,status, code ? 'CÓDIGO' : '', drink ? `BEBIDA: ${drink}` : ''].filter(Boolean).join('  ·  '), 148, y + 79, '700 23px Arial', tone, 820);
+    text(names.length > 1 ? `${names[0]} +${names.length - 1}` : names[0] || 'Cliente', 756, y + 41, '600 22px Arial', '#cbd5e1', 246);
+    const orderCount = group.deliveries.length > 1 ? `${group.deliveries.length} PEDIDOS` : '';
+    text([orderCount,origins,status, code ? 'CÓDIGO' : '', drink ? `BEBIDA: ${drink}` : ''].filter(Boolean).join('  ·  '), 148, y + 79, '700 23px Arial', tone, 820);
     y += 116;
   });
   if (skipped) {text(`+ ${skipped} paradas — detalhes no texto enviado`, 54, y + 25, '600 25px Arial', '#94a3b8');y += 43;}
   roundBox(ctx, 48, y + 10, 984, checklistHeight - 12, 25, '#10262c');
   text('ANTES DE SAIR', 76, y + 60, '900 31px Arial', '#7dd3fc');
-  text(cardOrders.length ? `MAQUININHA  •  ${cardOrders.length} cobrança(s)` : 'MAQUININHA  •  não necessária', 76, y + 112, '800 26px Arial', cardOrders.length ? '#fbbf24' : '#cbd5e1');
+  text(cardOrders.length ? `MAQUININHA  •  levar para ${cardOrders.length} ${cardOrders.length === 1 ? 'cobrança' : 'cobranças'}` : 'MAQUININHA  •  não necessária', 76, y + 112, '800 26px Arial', cardOrders.length ? '#fbbf24' : '#cbd5e1');
   const requiredChecks = [pendingCodes > 0 ? `${pendingCodes} código${pendingCodes===1?'':'s'} iFood` : '', pendingPix.length > 0 ? `${pendingPix.length} Pix a confirmar` : ''].filter(Boolean);
   text(requiredChecks.length ? requiredChecks.join('  •  ') : 'Sem códigos ou Pix pendentes', 76, y + 155, '700 25px Arial', '#e2e8f0');
   if (drinks.length) {

@@ -18,4 +18,7 @@ const leaks=[];for(const f of [...walk('app'),...walk('components')]){fs.readFil
 ok(leaks.length===0,'interface sem identificadores técnicos: '+leaks.join(', '));
 const dup=r('app/clientes/duplicados/page.tsx');ok(/nothingToReview&&<div role="status"/.test(dup)&&/\{!nothingToReview&&<>/.test(dup)&&/candidates\.length>0&&<details/.test(dup),'duplicados: estado vazio único, sem acordeões e contadores zerados');
 const ci=r('app/clientes/inteligencia/page.tsx');ok(/<PageHeader eyebrow="Relacionamento com clientes"/.test(ci)&&!/pedido\(s\)|tentativa\(s\)/.test(ci),'inteligência de clientes: cabeçalho compartilhado e plural humano');
+ok(/receivableTotal/.test(card)&&/não é confirmação de recebimento/.test(card),'rota: total a receber é previsão, nunca recebimento');
+ok(/names\.length > 1 \? `/.test(card)&&/PEDIDOS/.test(card),'rota: parada com vários pedidos não esconde clientes');
+ok(!/cobrança\(s\)/.test(card),'rota: plural humano');
 console.log('test-one-experience-polish: '+n+' verificações ok.');
