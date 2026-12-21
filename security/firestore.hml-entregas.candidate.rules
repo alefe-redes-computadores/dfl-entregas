@@ -6,17 +6,16 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // UIDs de contas EXCLUSIVAS de teste (operador de teste e Muse). Substituir antes de publicar; nenhum UID de producao.
-    // A conta do Muse so e necessaria se o Muse operar o app Android; sem isso, remover a segunda entrada
-    // (o Muse usa apenas a API do Centro HML por token, que nao passa por estas regras).
-    // Revogar: remover o UID da lista e republicar, desabilitar a conta no Authentication e revogar os tokens de sessao.
+    // UIDs de contas EXCLUSIVAS de teste (mesma allowlist de DFL_TRACKING_HML_TESTER_UIDS na Vercel HML).
+    // O Muse opera o Centro HML pela API (Admin SDK), que NAO passa por estas regras: sem acesso direto por padrao.
+    // Se o dono quiser leitura direta, ela e SOMENTE LEITURA de documentos marcados hmlSynthetic; nunca escrita.
+    // Revogar: remover o UID daqui, de DFL_TRACKING_HML_TESTER_UIDS (ou listar em DFL_TRACKING_HML_REVOKED_UIDS) e republicar.
     function hmlTester() {
       return request.auth != null
-        && request.auth.uid in ['REPLACE_WITH_HML_OWNER_TEST_UID', 'REPLACE_WITH_HML_MUSE_TEST_UID'];
+        && request.auth.uid in ['REPLACE_WITH_HML_TESTER_UID'];
     }
-    // Tudo que o app Entregas HML grava fica sob o mesmo escopo do app produtivo, mas somente para testers.
     match /{document=**} {
-      allow read, write: if hmlTester();
+      allow read: if hmlTester() && resource.data.hmlSynthetic == true;
     }
   }
 }

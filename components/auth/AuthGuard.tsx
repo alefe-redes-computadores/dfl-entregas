@@ -13,6 +13,7 @@ import { StaffPortal } from '@/components/access/StaffPortal';
 import { StaffLinkRequest } from '@/components/access/StaffLinkRequest';
 import { isIsolatedStaffOrigin } from '@/lib/access/staffOrigin';
 import { Capacitor } from '@capacitor/core';
+import { HmlTesterGate, hmlClientBuild } from '@/components/hml/HmlTesterGate';
 
 export function AuthGuard({ children }: { children: React.ReactNode }) {
   const user = useAppStore((state) => state.user);
@@ -127,7 +128,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
         && !Capacitor.isNativePlatform()) {
       return <StaffPortal uid={user.uid} />;
     }
-    return (
+    const denied = (
       <div className="flex min-h-screen flex-col items-center justify-center bg-zinc-950 px-7 text-center text-zinc-100">
         <div className="mb-5 grid h-16 w-16 place-items-center rounded-3xl border border-amber-500/25 bg-amber-500/10 text-amber-400"><LockKeyhole size={29} /></div>
         <h1 className="font-heading text-2xl font-black">Acesso nao liberado</h1>
@@ -139,6 +140,8 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
         <button type="button" onClick={() => void logout()} className="mt-7 flex h-12 items-center gap-2 rounded-2xl border border-zinc-700 bg-zinc-900 px-6 text-sm font-bold text-zinc-100"><LogOut size={16}/> Sair da conta</button>
       </div>
     );
+    // Conta de teste HML: decisão do servidor (hmlAccess); em produção o build nem consulta (fallback imediato).
+    return hmlClientBuild() ? <HmlTesterGate fallback={denied} logout={logout} /> : denied;
   }
 
   return <>{children}</>;

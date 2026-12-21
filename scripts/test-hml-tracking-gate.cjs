@@ -54,3 +54,39 @@ const adv = rt.slice(rt.indexOf("action === 'advance'"), rt.indexOf("action === 
 ok(/HML_MARK/.test(adv) && /HML_TENANT/.test(adv) && /reconcileConfirmedEvents/.test(adv) && !/fetch\(/.test(adv), 'advance só toca pedido sintético do tenant e reconcilia o ledger');
 ok(/action === 'prepare' \|\| action === 'restore'/.test(rt) && rt.indexOf('await wipeScenarios()') < rt.indexOf('buildCapabilities()'), 'restauração limpa o sintético antes de recriar');
 console.log(`ok hml tracking gate (${n} checks)`);
+
+// ===== Autoridade HML permanente: allowlist, revogação, opt-in, paridade AuthGuard × API × dados =====
+{
+  const env = { ...base, DFL_TRACKING_HML_OWNER_UID: 'ownerTester001', DFL_TRACKING_HML_TESTER_UIDS: 'museTester0001, outroTester02', DFL_TRACKING_HML_REVOKED_UIDS: '' };
+  const A = (e, uid, proj = 'dfl-finance') => p.hmlAccess(e, uid, proj);
+  ok(A(env, 'museTester0001').allowed && A(env, 'outroTester02').allowed && A(env, 'ownerTester001').allowed, 'identidades da allowlist autorizadas (legado + lista)');
+  ok(A(env, 'museTester0001').role === 'hml_tester', 'papel mínimo hml_tester (não superadmin)');
+  ok(A(env, 'intrusoUid0001').reason === 'NOT_ALLOWLISTED', 'identidade fora da lista negada');
+  const revoked = { ...env, DFL_TRACKING_HML_REVOKED_UIDS: 'museTester0001' };
+  ok(A(revoked, 'museTester0001').reason === 'REVOKED' && A(revoked, 'outroTester02').allowed, 'revogação individual vence e não afeta os demais');
+  ok(A({ ...env, DFL_TRACKING_HML_OWNER_UID: 'museTester0001', DFL_TRACKING_HML_REVOKED_UIDS: 'museTester0001' }, 'museTester0001').reason === 'REVOKED', 'revogado mesmo constando no UID legado');
+  ok(A({ ...env, DFL_TRACKING_TENANT_ID: 'DFL_PROD' }, 'museTester0001').reason === 'HML_OFF', 'tenant incorreto nega');
+  ok(A({ ...env, DFL_TRACKING_HML_OWNER_OPT_IN: '0' }, 'museTester0001').reason === 'OPT_IN_OFF', 'opt-in desabilitado nega');
+  ok(A({ ...env, DFL_TRACKING_HML_OWNER_OPT_IN: undefined }, 'museTester0001').reason === 'OPT_IN_OFF', 'opt-in ausente nega');
+  ok(!A(env, 'museTester0001', 'dfl-painel').allowed && !A(env, 'museTester0001', 'da-familia-lanches').allowed && !A(env, 'museTester0001', null).allowed, 'credencial/projeto produtivo nega');
+  ok(!A({ ...env, NEXT_PUBLIC_FIREBASE_PROJECT_ID: 'dfl-painel' }, 'museTester0001').allowed, 'navegador produtivo nega');
+  ok(!A({}, 'museTester0001').allowed && !A({ DFL_TRACKING_HML_TESTER_UIDS: 'museTester0001' }, 'museTester0001').allowed, 'ambiente de produção (sem flag) nega mesmo com lista');
+  ok(!A({ ...env, DFL_BOT_ENABLED: '1' }, 'museTester0001').allowed && !A({ ...env, WHATSAPP_TOKEN: 'x' }, 'museTester0001').allowed && !A({ ...env, DFL_MANUAL_MESSAGING_ENABLED: '1' }, 'museTester0001').allowed, 'mensageria real ativa bloqueia toda a autoridade HML');
+  ok(!A(env, '').allowed && !A(env, 'a b').allowed && !A(env, "x'; drop").allowed, 'UID inválido negado');
+  ok(p.parseUidList('a1b2c3d, ../etc ,musemuse1;musemuse1').join() === 'a1b2c3d,musemuse1', 'lista: descarta inválidos e deduplica');
+  ok(p.parseUidList(Array.from({ length: 20 }, (_, i) => 'uidtest' + String(i).padStart(3, '0')).join(',')).length === 8, 'lista limitada a 8 identidades');
+  ok(p.hmlOwnerAllowed(env, 'museTester0001', 'dfl-finance') === A(env, 'museTester0001').allowed && p.hmlOwnerAllowed(env, 'intrusoUid0001', 'dfl-finance') === false, 'hmlOwnerAllowed delega à allowlist');
+  // Paridade: API de acesso, API do Centro e AuthGuard dependem da MESMA função; nada de decisão só na interface.
+  const acc = fs.readFileSync('app/api/internal/hml-access/route.ts', 'utf8'), gd = fs.readFileSync('components/auth/AuthGuard.tsx', 'utf8'), gt = fs.readFileSync('components/hml/HmlTesterGate.tsx', 'utf8');
+  ok(/hmlAccess\(env, user\.uid, project\)/.test(acc) && /hmlOwnerAllowed/.test(sec) && /hmlAccess\(/.test(fs.readFileSync('lib/tracking/hml/policy.ts', 'utf8')), 'paridade: mesma função na API de acesso e na API do Centro');
+  ok(acc.indexOf('!hmlBuildEnabled(env)') < acc.indexOf('verifyIdToken') && /NOT_FOUND[\s\S]*404/.test(acc), 'acesso: 404 fora da HML antes de qualquer verificação');
+  ok(!/uid|email|DFL_TRACKING_HML/i.test(acc.slice(acc.indexOf('return json({ ok: true'), acc.indexOf('catch'))), 'resposta de acesso não vaza UID, e-mail nem variáveis');
+  ok(/hmlClientBuild\(\)\s*\?\s*<HmlTesterGate/.test(gd) && /fetch\('\/api\/internal\/hml-access'/.test(gt) && !/initData|isSuperadminUid/.test(gt), 'AuthGuard consulta o servidor; tester não inicializa o app operacional');
+  ok(/if \(authLoaded && user && isSuperadminUid\(user\.uid\)/.test(gd), 'initData continua exclusivo do superadministrador');
+  ok(!/DFL_SUPERADMIN_UID\s*=/.test(fs.readFileSync('lib/tracking/hml/policy.ts', 'utf8')) && /isSuperadminUid\(user\.uid\) \|\| hmlOwner/.test(sec), 'autoridade produtiva intacta; tester nunca vira superadmin');
+  ok(p.hmlTesterUids(env).length === 3 && !p.hmlTesterUids(env).includes('zIfbMxD1SQNvtlX9y6YUsEz2TXC3'), 'allowlist não contém superadmin produtivo');
+  // Dados: o Centro só opera documentos hmlSynthetic do tenant; mensageria real inexistente na rota.
+  ok(/\[HML_MARK\] !== true \|\| snap\.data\(\)\?\.tenant_id !== HML_TENANT\) continue/.test(rt), 'wipe só toca sintético do tenant (dados não fictícios intactos)');
+  ok(fs.readFileSync('security/firestore.hml-entregas.candidate.rules', 'utf8').includes('resource.data.hmlSynthetic == true'), 'regras: leitura direta apenas de sintético');
+}
+console.log(`test-hml-tracking-gate (autoridade permanente): ${n} verificações acumuladas ok.`);

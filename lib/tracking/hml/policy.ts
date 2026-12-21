@@ -28,11 +28,33 @@ export function hmlTrackingGate(env: Env, adminProjectId: string | null): Gate {
   }
   return { ok: true };
 }
-/** Dono de teste: UID registrado + opt-in explícito + gate completo. Um UID sozinho nunca basta. */
+const UID_RE = /^[A-Za-z0-9_-]{6,128}$/;
+/** Lista de UIDs (separados por vírgula/espaço). Entradas inválidas são descartadas, nunca interpretadas. */
+export function parseUidList(raw: string | undefined): string[] {
+  return Array.from(new Set((raw || '').split(/[\s,;]+/).filter((v) => UID_RE.test(v)))).slice(0, 8);
+}
+/** Allowlist efetiva de identidades de teste HML: DFL_TRACKING_HML_OWNER_UID (legado, 1 UID) + DFL_TRACKING_HML_TESTER_UIDS,
+ * menos DFL_TRACKING_HML_REVOKED_UIDS (revogação individual sem apagar a lista; a revogação sempre vence). */
+export function hmlTesterUids(env: Env): string[] {
+  const revoked = new Set(parseUidList(env.DFL_TRACKING_HML_REVOKED_UIDS));
+  return Array.from(new Set([...parseUidList(env.DFL_TRACKING_HML_OWNER_UID), ...parseUidList(env.DFL_TRACKING_HML_TESTER_UIDS)]))
+    .filter((uid) => !revoked.has(uid));
+}
+export type HmlAccess = { allowed: true; role: 'hml_tester' } | { allowed: false; reason: 'HML_OFF' | 'OPT_IN_OFF' | 'UID_INVALID' | 'NOT_ALLOWLISTED' | 'REVOKED' | 'GATE'; detail?: string };
+/** Única fonte de verdade da autorização HML: AuthGuard (via /api/internal/hml-access) e API usam esta função.
+ * Identidade de teste NUNCA é superadministrador: vale só no ambiente HML (flag + tenant + dfl-finance + sem envio real). */
+export function hmlAccess(env: Env, uid: string, adminProjectId: string | null): HmlAccess {
+  if (!hmlBuildEnabled(env)) return { allowed: false, reason: 'HML_OFF' };
+  if (env.DFL_TRACKING_HML_OWNER_OPT_IN !== '1') return { allowed: false, reason: 'OPT_IN_OFF' };
+  if (!UID_RE.test(uid || '')) return { allowed: false, reason: 'UID_INVALID' };
+  if (parseUidList(env.DFL_TRACKING_HML_REVOKED_UIDS).includes(uid)) return { allowed: false, reason: 'REVOKED' };
+  if (!hmlTesterUids(env).includes(uid)) return { allowed: false, reason: 'NOT_ALLOWLISTED' };
+  const gate = hmlTrackingGate(env, adminProjectId);
+  return gate.ok ? { allowed: true, role: 'hml_tester' } : { allowed: false, reason: 'GATE', detail: gate.reason };
+}
+/** Compatível com o contrato anterior (dono de teste): agora delega à allowlist. */
 export function hmlOwnerAllowed(env: Env, uid: string, adminProjectId: string | null): boolean {
-  const expected = env.DFL_TRACKING_HML_OWNER_UID || '';
-  return env.DFL_TRACKING_HML_OWNER_OPT_IN === '1' && /^[A-Za-z0-9_-]{6,128}$/.test(expected) &&
-    uid === expected && hmlTrackingGate(env, adminProjectId).ok;
+  return hmlAccess(env, uid, adminProjectId).allowed;
 }
 export function adminProjectIdFrom(raw: string | undefined): string | null {
   try { const id = (JSON.parse(raw || '{}') as { project_id?: unknown }).project_id; return typeof id === 'string' ? id : null; }
