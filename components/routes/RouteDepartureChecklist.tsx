@@ -365,7 +365,7 @@ export function RouteDepartureChecklist({
 
         </div>
         <div data-dfl-checklist-footer="true" className="shrink-0 border-t border-zinc-800 bg-[#151515] px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
-        {!complete&&!busy&&<p role="status" className="mb-2 text-xs text-zinc-300">Confira {taskKeys.filter(key=>!checked.includes(key)).map(key=>taskRows[key].title).join(' · ')}</p>}
+        {!complete&&!busy&&<p role="status" className="mb-2 text-xs text-zinc-300">{kitchenReviews.length?'Revisão de preparo pendente. Confira os pedidos alterados.':'Confira '+taskKeys.filter(key=>!checked.includes(key)).map(key=>taskRows[key].title).join(' · ')}</p>}
           <button
           type="button"
           disabled={busy||!complete}
@@ -377,7 +377,7 @@ export function RouteDepartureChecklist({
             ? submitMode==='prepare' ? 'Salvando conferência…' : busySeconds >= 4
               ? 'Conferindo gravação da rota…'
               : 'Registrando saída...'
-            : complete?'Tudo conferido · Iniciar rota':'Conferir itens pendentes'}
+            : complete?'Tudo conferido · Iniciar rota':kitchenReviews.length?'Conferir revisão de pedidos':'Conferir itens pendentes'}
         </button>
         {onPrepare&&<button type="button" disabled={busy||!complete} onClick={()=>void submit(true)} className="mt-2 min-h-11 w-full rounded-xl text-xs font-bold text-sky-300 disabled:text-zinc-600">Salvar conferência para sair depois</button>}
         {busy && (

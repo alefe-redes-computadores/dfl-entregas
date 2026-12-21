@@ -48,9 +48,12 @@ const artifacts=path.join(root,'one-kitchen-visual-evidence');fs.mkdirSync(artif
    const dialog=page.getByRole('dialog',{name:'Conferir saída'});
    await dialog.getByRole('status',{name:'Revisões de preparo'}).waitFor();
    assert(await dialog.getByRole('button',{name:'Salvar conferência para sair depois'}).isDisabled());
-   assert(await dialog.getByRole('button',{name:'Conferir itens pendentes'}).isDisabled());
+   assert(await dialog.getByRole('button',{name:'Conferir revisão de pedidos'}).isDisabled());
    assert(await dialog.getByRole('button',{name:/Pedido #TEST-01/}).isVisible());
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'document must not overflow');
+   const pendingBoxes=dialog.getByRole('checkbox');
+   for(let i=0;i<await pendingBoxes.count();i++)if(!await pendingBoxes.nth(i).isChecked())await pendingBoxes.nth(i).click();
+   assert(await dialog.getByRole('button',{name:'Conferir revisão de pedidos'}).isDisabled(),'checking packages cannot bypass revision');
    await page.screenshot({path:path.join(artifacts,'dispatch-pending-'+width+'.png')});
    await dialog.getByRole('button',{name:'Fechar checklist'}).click();
    await review.getByRole('button',{name:'Confirmar revisão conferida'}).click();
@@ -62,6 +65,11 @@ const artifacts=path.join(root,'one-kitchen-visual-evidence');fs.mkdirSync(artif
    for(let i=0;i<await boxes.count();i++)if(!await boxes.nth(i).isChecked())await boxes.nth(i).click();
    assert(await dialog.getByRole('button',{name:'Salvar conferência para sair depois'}).isEnabled());
    assert(await dialog.getByRole('button',{name:/Tudo conferido.*Iniciar rota/}).isEnabled());
+   await dialog.getByRole('progressbar',{name:'Itens conferidos'}).evaluate(async bar=>{
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    await Promise.all(bar.firstElementChild.getAnimations().map(animation=>animation.finished));
+    if(Math.abs(bar.firstElementChild.getBoundingClientRect().width-bar.clientWidth)>1)throw Error('Completed progress bar is not full');
+   });
    await page.screenshot({path:path.join(artifacts,'dispatch-ready-'+width+'.png')});
    assert.deepEqual(errors,[]);await ctx.close();
   }
