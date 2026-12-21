@@ -36,6 +36,7 @@ const beverageChecklist=loadTs('lib/operation/route-beverage-checklist.ts',{'@/l
 const code=codeApi.orderConfirmationCode;
 const key=d=>d.address_string||d.id;
 const deps={
+ '@/lib/document-language':loadTs('lib/document-language.ts'),
  '@/lib/maps':{resolveStopLocation:d=>d.address_string,buildGoogleMapsRouteUrl:()=> 'https://maps.example/rota',cleanAddressForMaps:x=>x},
  '@/lib/operational-time':{routeStartedAt:r=>r.start_time},
  '@/lib/reports/time':{firstValidTimestamp:v=>{const d=new Date(v||'');return Number.isFinite(d.getTime())?d:null;}},

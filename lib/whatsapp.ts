@@ -1,4 +1,5 @@
 
+import { ROUTE_ORDER } from '@/lib/document-language';
 import type { Delivery, Route, Customer } from '@/types';
 import { resolveStopLocation, buildGoogleMapsRouteUrl, buildGoogleMapsRouteLegs, cleanAddressForMaps } from '@/lib/maps';
 import { routeStartedAt } from '@/lib/operational-time';
@@ -347,10 +348,10 @@ function routeAddressParts(
 
 /** Distinguish proven optimization from the legacy default smart marker. */
 export function routeOrganizationLabel(deliveries: readonly Delivery[], routeId: string): string {
-  if (!deliveries.length) return 'Sequência a definir';
+  if (!deliveries.length) return ROUTE_ORDER.pending;
   const proven=deliveries.filter(d=>d.order_smart_route_id===routeId);
-  if (!proven.length) return deliveries.some(d=>d.order_source==='manual')?'Organização manual':'Sequência sem otimização comprovada';
-  return proven.length===deliveries.length && !deliveries.some(d=>d.order_source==='manual')?'Organização automática':'Automática e ajustes manuais';
+  if (!proven.length) return deliveries.some(d=>d.order_source==='manual')?ROUTE_ORDER.store:ROUTE_ORDER.unproven;
+  return proven.length===deliveries.length && !deliveries.some(d=>d.order_source==='manual')?ROUTE_ORDER.automatic:ROUTE_ORDER.mixed;
 }
 
 export async function generateRouteMessages(

@@ -12,7 +12,7 @@ const checks=[
   ['prévia sem diferença nunca declara quitação',s.includes('Nada foi registrado nem quitado')&&!s.includes('Nenhum valor ficou pendente')&&!s.includes("'ACERTO ZERADO'")],
   ['WhatsApp usa resultado central',s.includes('`${settlementExplanation}`') || s.includes('settlementExplanation')],
   ['canvas usa título central',s.includes("const direction=data.settlementDirection") && s.includes("Você devolve à loja")],
-  ['canvas explicita dinheiro retido e estado real da conferência',s.includes("label:'Fica com o motoboy (previsto)',value:data.retainedCash") && s.includes("label:'A devolver à loja (previsto)',value:data.cashHandedOverAmount") && s.includes("existing?'Quitação registrada':'Prévia · aguardando conferência'") && !s.includes("Dinheiro da rota conferido no caixa")],
+  ['canvas explicita dinheiro retido e estado real da conferência',s.includes("label:CASH_TERMS.kept,value:data.retainedCash") && s.includes("label:CASH_TERMS.toReturn,value:data.cashHandedOverAmount") && s.includes("existing?'Quitação registrada':'Prévia · aguardando conferência'") && !s.includes("Dinheiro da rota conferido no caixa")],
   ['detalhe sem segundo negativo',s.includes("name:'Abatimentos'")],
   ['total abatimentos único',s.includes("name:'Abatimentos',value:`− R$ ${money(data.totalVales)}`")],
   ['prévia explicita total',s.includes('Total dos abatimentos')],

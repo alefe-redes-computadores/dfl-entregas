@@ -41,6 +41,7 @@ const group=ds=>{
   return [...grouped].map(([key,items])=>({key,deliveries:items,representative:items[0]}));
 };
 const dependencies={
+ '@/lib/document-language':loadTs('lib/document-language.ts'),
  '@/lib/maps':loadTs('lib/maps.ts'),
  '@/lib/operational-time':{routeStartedAt:r=>r.start_time},
  '@/lib/reports/time':{firstValidTimestamp:v=>{const d=new Date(v||'');return Number.isFinite(d.getTime())?d:null;}},

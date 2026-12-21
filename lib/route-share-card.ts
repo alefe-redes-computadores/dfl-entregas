@@ -5,6 +5,7 @@ import { deriveDeliveryPaymentState, hasDirectPaymentPending } from '@/lib/deliv
 import { routeStartedAt } from '@/lib/operational-time';
 import { firstValidTimestamp } from '@/lib/reports/time';
 import { canonicalizeOperationalAddress } from '@/lib/operational-address';
+import { cardMachineLabel, countLabel } from '@/lib/document-language';
 import { paintDflBrand, paintFittedText } from '@/lib/share-card-brand';
 import { driverStopCollectionLabel } from '@/lib/operation/driver-message-policy';
 
@@ -159,8 +160,8 @@ export async function buildRouteShareCard(
   if (skipped) {text(`+ ${skipped} ${skipped===1?'parada':'paradas'} — detalhes no texto enviado`, 54, y + 25, '600 25px Arial', '#94a3b8');y += 43;}
   roundBox(ctx, 48, y + 10, 984, checklistHeight - 12, 25, '#10262c');
   text('ANTES DE SAIR', 76, y + 60, '900 31px Arial', '#7dd3fc');
-  text(cardOrders.length ? `MAQUININHA  •  levar para ${cardOrders.length} ${cardOrders.length === 1 ? 'cobrança' : 'cobranças'}` : 'MAQUININHA  •  não necessária', 76, y + 112, '800 26px Arial', cardOrders.length ? '#fbbf24' : '#cbd5e1');
-  const requiredChecks = [pendingCodes > 0 ? `${pendingCodes} código${pendingCodes===1?'':'s'} iFood` : '', pendingPix.length > 0 ? `${pendingPix.length} Pix a confirmar` : ''].filter(Boolean);
+  text(cardMachineLabel(cardOrders.length), 76, y + 112, '800 26px Arial', cardOrders.length ? '#fbbf24' : '#cbd5e1');
+  const requiredChecks = [pendingCodes > 0 ? countLabel(pendingCodes,'código iFood','códigos iFood') : '', pendingPix.length > 0 ? `${pendingPix.length} Pix a confirmar` : ''].filter(Boolean);
   text(requiredChecks.length ? requiredChecks.join('  •  ') : 'Sem códigos ou Pix pendentes', 76, y + 155, '700 25px Arial', '#e2e8f0');
   if (drinks.length) {
     text('BEBIDAS PARA CONFERIR', 76, y + 208, '900 26px Arial', '#34d399');
