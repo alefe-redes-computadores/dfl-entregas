@@ -1040,7 +1040,7 @@ function AccountShoppingList({uid}:{uid:string}) {
         type="button"
         onClick={()=>void create()}
         disabled={busy || !selectedProducts.length}
-        className="sticky bottom-[calc(var(--dfl-safe-bottom)+12px)] z-20 mt-5 flex min-h-14 w-full items-center justify-center gap-2 border border-amber-300/40 shadow-[0_8px_35px_rgba(0,0,0,.45)] disabled:border-zinc-700 rounded-2xl bg-amber-500 font-bold text-zinc-950 shadow-lg shadow-amber-500/20 transition-all active:scale-[0.98] hover:bg-amber-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60"
+        className="sticky bottom-[calc(var(--dfl-safe-bottom)+12px)] z-20 mt-5 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-amber-500 font-bold text-zinc-950 shadow-lg shadow-amber-500/20 transition-all active:scale-[0.98] hover:bg-amber-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60"
       >
         <Save size={18} />
         {busy
