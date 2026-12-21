@@ -3,6 +3,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useRouter } from 'next/navigation';
+import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import { AlertTriangle, CheckCircle2, Circle, LoaderCircle, Wallet, X } from 'lucide-react';
 import type { Customer, Delivery, Route } from '@/types';
 import { deliveryCustomerCharge } from '@/lib/delivery-finance';
@@ -13,7 +15,7 @@ import { orderConfirmationCode } from '@/lib/operation/ifoodOrderCode';
 import { departureStopSummary } from '@/lib/operation/departure-stop-summary';
 import { aggregateRouteBeverages } from '@/lib/operation/route-beverage-checklist';
 import { SiteOrderSnapshot } from '@/components/home/SiteOrderSnapshot';
-import { departureManifest,departureTaskKeys } from '@/lib/operation/route-departure-readiness';
+import { departureManifest,departureTaskKeys,pendingPreparationReviews } from '@/lib/operation/route-departure-readiness';
 import { deriveDeliveryPaymentState } from '@/lib/delivery-finance';
 import { deliverySplitStatus } from '@/lib/delivery-payment-split';
 import { useOperationalDialog } from '@/hooks/useOperationalDialog';
@@ -49,6 +51,8 @@ export function RouteDepartureChecklist({
   const submitFlight=useRef(false);
   const [submitMode,setSubmitMode]=useState<'prepare'|'depart'|null>(null);
 
+  const router=useRouter();
+  const kitchenReviews=pendingPreparationReviews(deliveries);
   const [busySeconds, setBusySeconds] = useState(0);
   const [portalReady, setPortalReady] = useState(false);
   useEffect(() => { setPortalReady(true); }, []);
@@ -196,6 +200,10 @@ export function RouteDepartureChecklist({
           </div>}
         </div>
 
+        {kitchenReviews.length>0&&<section role="status" aria-label="Revisões de preparo" className="mt-3 rounded-2xl border border-amber-500/30 bg-amber-500/[.06] p-3">
+          <div className="flex items-start gap-2"><AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-300"/><div className="min-w-0"><h4 className="text-sm font-black text-amber-200">Pedidos com revisão pendente</h4><p className="mt-1 text-xs text-zinc-300">Confira os pedidos alterados com a cozinha para liberar a saída.</p></div></div>
+          <div className="mt-2 space-y-1">{kitchenReviews.map(delivery=><button key={delivery.id} type="button" disabled={busy} onClick={()=>{onClose();router.push(withCurrentOperationalReturnTo('/entregas/details?id='+encodeURIComponent(delivery.id),true));}} className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-amber-500/20 px-3 text-left text-xs font-bold text-zinc-100"><span>Pedido #{delivery.order_id||delivery.id.slice(-6)}</span><span className="text-amber-200">Conferir</span></button>)}</div>
+        </section>}
         <section className="mt-4 space-y-2" aria-label="Conferência da rota">
           <div className="flex items-center justify-between text-xs font-bold text-zinc-300"><span>Conferência da rota</span><span className="tabular-nums text-sky-300">{done===taskKeys.length&&done>0?'Conferência completa':`${done} de ${taskKeys.length} · faltam ${taskKeys.length-done}`}</span></div>
           <div role="progressbar" aria-label="Itens conferidos" aria-valuemin={0} aria-valuemax={taskKeys.length||1} aria-valuenow={done} className="h-1.5 overflow-hidden rounded-full bg-zinc-800"><div className="h-full rounded-full bg-emerald-500 transition-[width]" style={{width:(taskKeys.length?done/taskKeys.length*100:0)+'%'}}/></div>

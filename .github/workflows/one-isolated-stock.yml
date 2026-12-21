@@ -6,6 +6,9 @@ on:
     paths:
       - 'lib/stock-effective-cost.ts'
       - 'lib/preparation-checklist.ts'
+      - 'lib/operation/route-departure-readiness.ts'
+      - 'components/routes/RouteDepartureChecklist.tsx'
+      - 'scripts/test-r266-route-departure.cjs'
       - 'app/entregas/details/page.tsx'
       - 'scripts/test-one-operational-convergence.cjs'
       - 'scripts/tests/preparation-checklist.test.ts'
@@ -59,7 +62,9 @@ jobs:
       - name: Repository typecheck
         run: node ./node_modules/typescript/bin/tsc --noEmit
       - name: Operational convergence domain scenarios
-        run: node scripts/test-one-operational-convergence.cjs
+        run: |
+          node scripts/test-one-operational-convergence.cjs
+          node scripts/test-r266-route-departure.cjs
       - name: Preserve PR33 audit contract
         run: node scripts/test-pr33-audit-contract.cjs
 

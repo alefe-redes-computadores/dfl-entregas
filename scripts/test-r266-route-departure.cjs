@@ -33,6 +33,14 @@ eq(manifest('Separar',JSON.parse(JSON.stringify(richItem))).signature,richSig,'s
 for(const delta of [{detailsTitle:'Outro'},{detailsItems:['B']},{includedExtras:'Onion'},{components:[{...component,id:'b'}]},{components:[{...component,quantity:3}]}]){
  ok(manifest('Separar',{...richItem,...delta}).signature!==richSig,'same revision material change invalidates preparation');
 }
+const pendingReview={event_id:'rev-one',occurred_at:'2026-11-05T11:01:00Z',added:1,removed:1};
+const reviewMembers=[{...members[0],preparation_review:pendingReview},members[1]];
+eq(h.routeDepartureSignature(route,reviewMembers),null,'pending kitchen revision prevents signing dispatch');
+eq(h.pendingPreparationReviews(reviewMembers).length,1,'pending kitchen revision visible to dispatch');
+const reviewedMembers=[{...members[0],preparation_review:{...pendingReview,acknowledged_at:'2026-11-05T11:02:00Z'}},members[1]];
+ok(h.routeDepartureSignature(route,reviewedMembers),'acknowledged revision can be signed');
+ok(h.routeDepartureSignature(route,reviewedMembers)!==h.routeDepartureSignature(route,members),'acknowledged revision is bound in manifest');
+eq(h.routeDepartureSignature(route,[{...reviewMembers[0],completed:true},members[1]]),h.routeDepartureSignature(route,[members[1]]),'completed order never blocks independent dispatch');
 const sig=h.routeDepartureSignature(route,members);
 ok(/^r266-v2-2-[a-f0-9]{16}$/.test(sig),'signature format stable and bounded');
 eq(h.routeDepartureSignature(route,[members[1],members[0]]),sig,'array order does not affect operational order');

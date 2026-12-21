@@ -105,7 +105,7 @@ import {
   stockExitExceeds,
 } from '@/lib/stock-precision';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
-import { isRouteDepartureReady, routeDepartureSignature, routeDepartureActiveDeliveries,assertAssociationStartState,membershipReceipt,RouteDepartureConflict,recoverRouteDepartureConflict,reconcileDepartureSignature } from '@/lib/operation/route-departure-readiness';
+import { isRouteDepartureReady, pendingPreparationReviews, routeDepartureSignature, routeDepartureActiveDeliveries,assertAssociationStartState,membershipReceipt,RouteDepartureConflict,recoverRouteDepartureConflict,reconcileDepartureSignature } from '@/lib/operation/route-departure-readiness';
 import { assertSiteRouteAllocation, siteInboxProjection } from '@/lib/operation/siteInboxPolicy';
 import { activeRouteDeliveries, canAutoCloseRoute } from '@/lib/route-closure-eligibility';
 import { groupStockSupplyItems, planStockSupplyLedger } from '@/lib/stock-supply-ledger';
@@ -1336,6 +1336,7 @@ export const useAppStore = create<AppState>()(
         if (ready && (!active.length || active.some(d => isSiteOrderAwaitingConfirmation(d) || isFutureScheduledDelivery(d)))) {
           throw new Error('A rota precisa ter entregas liberadas e confirmadas para sair.');
         }
+        if(ready&&pendingPreparationReviews(active).length)throw Error('Confira as revisões de preparo antes de liberar a rota.');
         const signature = ready ? routeDepartureSignature(current, items) : null;
         if (ready && (!signature||expectedSignature!==signature)) throw new Error('A conferência não corresponde aos pedidos atuais. Confira novamente.');
         const expectedUpdate = current.updated_at || null;
@@ -1425,6 +1426,7 @@ export const useAppStore = create<AppState>()(
           return;
         }
 
+        if(pendingPreparationReviews(routeDepartureActiveDeliveries(current,routeDeliveries)).length)throw Error('Confira as revisões de preparo antes de iniciar a rota.');
         const signature=routeDepartureSignature(current,routeDeliveries);
         if(!signature||signature!==expectedSignature)throw Error('Confira os itens da rota antes de iniciar.');
         const actor = get().user;

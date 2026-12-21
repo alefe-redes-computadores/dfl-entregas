@@ -18,8 +18,12 @@ export function routeDepartureSignature(route: Route, deliveries: readonly Deliv
   return activeSignature(route, routeDepartureActiveDeliveries(route, deliveries));
 }
 
+export function pendingPreparationReviews(deliveries:readonly Delivery[]) {
+  return deliveries.filter(d=>Boolean(d.preparation_review&&!d.preparation_review.acknowledged_at));
+}
+
 function activeSignature(route: Route, active: readonly Delivery[]): string | null {
-  if (!active.length) return null;
+  if (!active.length || pendingPreparationReviews(active).length) return null;
   const rows = active.map(d => [
     d.id, d.route_id, d.customer_id, d.address_string, d.order_index,
     d.order_updated_at, d.updated_at, d.is_urgent === true ? 'urgente' : '',
@@ -28,6 +32,7 @@ function activeSignature(route: Route, active: readonly Delivery[]): string | nu
     d.maps_link, d.stop_group_id, d.customer_name,d.phone, d.confirmation_code, d.drinks,
     d.manual_order_items, d.value, d.customer_charge, d.is_paid, d.payment_method,
     d.payment_state, d.change_for,
+    ...(d.preparation_review ? [d.preparation_review.event_id,d.preparation_review.acknowledged_at] : []),
     JSON.stringify((d.payment_splits || []).map(p => [p.method,p.amountCents,p.tenderedCents ?? null])),
     ...(d.site_order_commercial ? [JSON.stringify([
       d.site_order_commercial.order_note,
