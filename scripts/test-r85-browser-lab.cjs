@@ -1664,7 +1664,7 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     await search.fill('Cliente Laboratório');
     await clients.getByRole('button',{name:'Locais',exact:true}).click();
     const destinations=customerPage.getByRole('region',{name:'Destinos cadastrados'});
-    await destinations.getByText('3 destino(s) dos clientes encontrados.',{exact:false}).waitFor();
+    await destinations.getByText('3 destinos dos clientes encontrados.',{exact:false}).waitFor();
     assert.equal(await destinations.getByRole('button',{name:/Rua Laboratório, 1/}).count(),2,'shared address is not merged');
     assert.equal(await destinations.getByRole('button',{name:/Rua Laboratório, 3/}).count(),0,'merged alias is not a live destination');
     await customerPage.screenshot({path:path.join(artifacts,'ci01-destinations-'+width+'.png'),fullPage:true});
