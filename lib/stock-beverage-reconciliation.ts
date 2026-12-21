@@ -37,11 +37,12 @@ export const beverageAutoHandled=(d:Pick<Delivery,'completed'|'completed_at'>)=>
 };
 export const isBeverageReviewReceipt=(m:StockMovement)=>m.source_kind==='delivery_beverage_review'||m.id.startsWith('beverage-review:');
 export const isBeverageAutoReceipt=(m:StockMovement)=>m.source_kind==='delivery_beverage_auto'||m.id.startsWith('bev-auto:');
+const incompleteSiteComposition=(d:Delivery)=>d.source_system==='dfl_site'&&!d.drinks_manual_override&&Boolean(d.site_order_commercial?.items.some(i=>i.compositionSnapshotVersion===2&&Number(i.compositionMissingCount)>0));
 const sourceOf=(d:Delivery):BeverageEvidenceSource=>d.drinks_manual_override?'human':d.source_system==='dfl_site'?'site':'order';
 
 export function buildBeverageStockReview(deliveries:Delivery[],products:StockProduct[],movements:StockMovement[],dismissed:string[]=[],now=new Date()):BeverageStockReviewReport{
  const today=dateKey(now);
- const candidates=deliveries.filter(d=>d.completed&&d.drinks?.trim()&&!isCancelledSiteDelivery(d)&&!d.operational_dismissed_at&&!d.developer_test&&!d.exclude_from_reports)
+ const candidates=deliveries.filter(d=>d.completed&&(d.drinks?.trim()||incompleteSiteComposition(d))&&!isCancelledSiteDelivery(d)&&!d.operational_dismissed_at&&!d.developer_test&&!d.exclude_from_reports)
    .map(d=>({d,key:deliveryDate(d)?dateKey(deliveryDate(d)!):''})).filter(x=>x.key&&x.key<today);
  const previous=[...new Set(candidates.map(x=>x.key))].sort().at(-1)||null;
  if(!previous)return{date:null,suggestions:[],unresolved:[]};
@@ -66,12 +67,13 @@ export function buildBeverageStockReview(deliveries:Delivery[],products:StockPro
  const reviewed=new Set<string>();
  for(const {d,key} of candidates.filter(x=>x.key===previous)){
    if(reviewed.has(d.id))continue;reviewed.add(d.id);
-   const source=sourceOf(d),review=reviewBeverageField(d.drinks!);
-   const explicitLinks=d.source_system==='dfl_site'?[]:reconcileBeverageCatalogLinks(d.drinks!,d.drinks_catalog_links);
+   const source=sourceOf(d),review=reviewBeverageField(d.drinks??'');
+   const explicitLinks=d.source_system==='dfl_site'?[]:reconcileBeverageCatalogLinks(d.drinks??'',d.drinks_catalog_links);
    const addUnresolved=(label:string)=>{
      const id='beverage-unresolved:'+key+':'+d.id+':'+fold(label);
      if(!dismissedIds.has(id)&&!unresolved.some(x=>x.id===id))unresolved.push({id,date:key,deliveryId:d.id,label,source});
    };
+   if(incompleteSiteComposition(d))addUnresolved('Composição do combo incompleta — conferir cadastro');
    review.unresolved.forEach(addUnresolved);
    for(const token of review.tokens){
      const label=token.qty+'x '+token.name;
@@ -112,9 +114,10 @@ export function resolveDeliveryBeverages(d:Delivery,products:StockProduct[],cata
 }
 /** `complete` = todo item do campo de bebidas foi resolvido para exatamente um produto (nada desconhecido/ambíguo). */
 export function resolveDeliveryBeveragesDetailed(d:Delivery,products:StockProduct[],catalog:BeverageCatalog=buildBeverageCatalog(products)):{items:ResolvedDeliveryBeverage[];complete:boolean}{
- if(!d.drinks?.trim())return{items:[],complete:true};
+ const compositionComplete=!incompleteSiteComposition(d);
+ if(!d.drinks?.trim())return{items:[],complete:compositionComplete};
  const review=reviewBeverageField(d.drinks);
- let complete=review.unresolved.length===0;
+ let complete=compositionComplete&&review.unresolved.length===0;
  const explicit=d.source_system==='dfl_site'?[]:reconcileBeverageCatalogLinks(d.drinks,d.drinks_catalog_links);
  const found=new Map<string,{product:StockProduct;quantity:number;label:string}>();
  for(const token of review.tokens){

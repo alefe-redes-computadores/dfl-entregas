@@ -390,6 +390,7 @@ function siteComposition(row:Record<string,unknown>, lineQuantity:number) {
   }):[];
   return {...(detailsTitle?{detailsTitle}:{}),...(includedExtras?{includedExtras}:{}),
     ...(detailsItems.length?{detailsItems}:{}),...(components.length?{components}:{}),
+    ...(row.compositionSnapshotVersion===2?{compositionSnapshotVersion:2 as const}:{}),
     ...(Number.isSafeInteger(row.compositionMissingCount)&&Number(row.compositionMissingCount)>0?{compositionMissingCount:Number(row.compositionMissingCount)}:{})};
 }
 
@@ -469,8 +470,10 @@ export function siteOrderDrinksFromPayload(value:unknown):string{
     const i=siteRecord(raw);
     const qty=Math.max(1,Math.trunc(siteMoney(i.quantity)||1));
     const name=siteText(i.name);
-    const isDrink=siteDrinkCategory(i.category)||SITE_DRINK_NAME.test(name);
-    const fromName=isDrink?parseBeverageTokens(name):[];
+    const authoritative=i.compositionSnapshotVersion===2;
+    const isDrink=siteDrinkCategory(i.category)||(!authoritative&&SITE_DRINK_NAME.test(name));
+    const parsedName=isDrink?parseBeverageTokens(name):[];
+    const fromName=authoritative?parsedName.length===1?[{...parsedName[0],qty:1}]:[]:parsedName;
     const structured=new Map<string,{name:string;qty:number}>();
     const keyOf=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
     // Site orderEvents.ts emits component.quantity already multiplied by line.quantity.
@@ -478,10 +481,10 @@ export function siteOrderDrinksFromPayload(value:unknown):string{
     // for the same canonical beverage. Explicit per_unit supports future producers.
     if(!siteDrinkCategory(i.category)&&Array.isArray(i.components))i.components.forEach(rawComponent=>{
       const c=siteRecord(rawComponent),cn=siteText(c.name??c.id);
-      if(!(siteDrinkCategory(c.category)||SITE_DRINK_NAME.test(cn)))return;
+      if(!(siteDrinkCategory(c.category)||(!authoritative&&SITE_DRINK_NAME.test(cn))))return;
       const units=Math.max(1,Math.trunc(siteMoney(c.quantity)||1))*(c.quantityScope==='per_unit'?qty:1);
       const parts=parseBeverageTokens(cn);
-      const entries=parts.length?parts:siteDrinkCategory(c.category)?[{name:cn,qty:1}]:[];
+      const entries=authoritative?(parts.length===1?parts:[{name:cn,qty:1}]):parts.length?parts:siteDrinkCategory(c.category)?[{name:cn,qty:1}]:[];
       for(const item of entries){
         const key=keyOf(item.name),previous=structured.get(key);
         // A structured quantity is already the count; a numeric name is not a second multiplier.

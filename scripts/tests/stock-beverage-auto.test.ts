@@ -104,3 +104,27 @@ console.log('stock-beverage-auto acceptance OK');
  assert.equal(newProduct.suggestions[0]?.product.id,'p2','new product with manual history remains in human review');
  console.log('ONE beverage timestamp and receipt boundary OK');
 }
+
+import { siteOrderDrinksFromPayload, siteOrderItemsFromPayload } from '../../lib/integration/site-order';
+{
+ const child={id:'lanche',name:'Lanche',category:'tradicionais',quantity:4,origin:'included_in_bundle'};
+ const linked={id:'fanta-1l',name:'Fanta 1L',category:'bebidas',quantity:2,origin:'included_in_bundle'};
+ const line={id:'combo',name:'Combo + Fanta 1L',category:'combos',quantity:2,compositionSnapshotVersion:2,compositionMissingCount:1,components:[child]};
+ const catalog=[prod('f1','Fanta 1L')];
+ const delivery=(raw:any)=>order(siteOrderDrinksFromPayload([raw]),{source_system:'dfl_site',site_order_commercial:{items:siteOrderItemsFromPayload([raw])}});
+ const uncertain=delivery(line);
+ assert.equal(siteOrderDrinksFromPayload([line]),'');
+ assert.equal(planBeverageAutoDeductions([uncertain],catalog,[]).length,0);
+ const report=buildBeverageStockReview([uncertain],catalog,[],[],new Date('2026-12-23T12:00:00Z'));
+ assert.equal(report.unresolved.length,1);
+ const proven=delivery({...line,compositionMissingCount:0,components:[child,linked]});
+ const result=planBeverageAutoDeductions([proven],catalog,[]);
+ assert.equal(result.length,1);assert.equal(result[0].quantity,2);
+ const receipts=apply(result,[]);
+ assert.equal(planBeverageAutoDeductions([proven],catalog,receipts).length,0);
+ assert.equal(planBeverageAutoDeductions([uncertain],catalog,receipts).length,0,'unknown composition is not authority to reverse previous physical movement');
+ assert.equal(planBeverageAutoDeductions([delivery({...line,compositionMissingCount:0})],catalog,receipts)[0].type,'entrada','confirmed removal reverses once');
+ assert.equal(siteOrderDrinksFromPayload([{...line,category:'bebidas',name:'Fanta 1L',components:[]}]),'2x FANTA 1L');
+ assert(siteOrderDrinksFromPayload([{...line,compositionSnapshotVersion:undefined}]).includes('FANTA'),'legacy compatibility');
+ console.log('M01: confirmed stock, no inferred debit, uncertainty, replay and legacy PASS');
+}
