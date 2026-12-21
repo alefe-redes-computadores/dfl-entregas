@@ -169,6 +169,8 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
   const isIfood = delivery.origin === 'ifood' || !delivery.origin;
   const isSiteOrder = delivery.source_system === 'dfl_site';
   const visualOrigin = deliveryChannel(delivery);
+  // Número do pedido para origens sem chip próprio (iFood e 99Food já exibem o seu).
+  const hasPlainOrderNumber = !isGroupedStop && visualOrigin !== 'food99' && !isIfood && Boolean(delivery.order_id);
   const mixedOrigins = isGroupedStop && groupedDeliveries.some(item => deliveryChannel(item) !== visualOrigin);
   const visualChannels = {
     ifood: { label: 'IFOOD', icon: UtensilsCrossed, rail: 'bg-red-500', shell: 'border-red-500/30 bg-red-500/10 text-red-400', badge: 'border-red-500/30 bg-red-500/[.10] text-red-300' },
@@ -876,8 +878,9 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                         : deliveryCustomerDisplayName(delivery,customer?.name)}
                     </button>
                   {/* Linha dos Identificadores com Press & Hold */}
-                  {(isGroupedStop || (visualOrigin === 'food99' && Boolean(delivery.order_id)) || isSiteAwaitingConfirmation || Boolean(operationalContextLabel) || (isIfood && Boolean(delivery.order_id || delivery.ifood_id || orderConfirmationCode(delivery.confirmation_code)))) && (
+                  {(isGroupedStop || hasPlainOrderNumber || (visualOrigin === 'food99' && Boolean(delivery.order_id)) || isSiteAwaitingConfirmation || Boolean(operationalContextLabel) || (isIfood && Boolean(delivery.order_id || delivery.ifood_id || orderConfirmationCode(delivery.confirmation_code)))) && (
                   <div className="flex max-w-full flex-wrap items-center gap-1.5">
+                    {hasPlainOrderNumber && <span aria-label={`Pedido ${delivery.order_id}`} className="rounded-md border border-zinc-700 bg-zinc-950 px-2 py-0.5 text-[10px] font-mono font-bold text-zinc-300">#{delivery.order_id}</span>}
                     {!isGroupedStop && visualOrigin === 'food99' && delivery.order_id && <span className="rounded-md border border-amber-400/25 bg-amber-400/10 px-2 py-0.5 text-[10px] font-black text-amber-300">#{delivery.order_id}</span>}
                     {isSiteAwaitingConfirmation && <span className="rounded-md border border-amber-500/25 bg-amber-500/10 px-2 py-0.5 text-[9px] font-black uppercase text-amber-300">Aguardando confirmação</span>}
                     {!isGroupedStop && operationalContextLabel && <span className="rounded-md border border-sky-500/25 bg-sky-500/10 px-2 py-0.5 text-[9px] font-black text-sky-300">{operationalContextLabel}</span>}
