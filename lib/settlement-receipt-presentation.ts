@@ -13,7 +13,7 @@ export const RECEIPT_DETAIL_SCALE=.8;
 /** Linha longa (cliente com nome extenso) ocupa duas linhas em vez de ser cortada. */
 export const RECEIPT_WRAP_CHARS=42;
 export function receiptNeedsWrap(row:{type:string}):boolean{return 'meta' in row&&'line' in row&&String((row as {line?:unknown}).line||'').length>RECEIPT_WRAP_CHARS;}
-export function receiptRowHeight(row:{type:string}):number{return row.type==='header'?52:'meta' in row?(receiptNeedsWrap(row)?108:76):46;}
+export function receiptRowHeight(row:{type:string}):number{return row.type==='header'?52:'meta' in row?(receiptNeedsWrap(row)?104:72):46;}
 export function receiptWrapTwo(line:string,fits:(value:string)=>boolean):[string,string]{const words=line.split(/\s+/);let first=words.shift()||'';while(words.length&&fits(first+' '+words[0]))first+=' '+words.shift();return [first,words.join(' ')];}
 /** Forma de pagamento como se lê, nunca o código interno. */
 export function receiptPaymentLabel(method?:string|null):string{const labels:Record<string,string>={dinheiro:'Dinheiro',pix:'Pix',cartao:'Cartão',cartao_credito:'Crédito',cartao_debito:'Débito'};return labels[String(method||'')]||'A conferir';}

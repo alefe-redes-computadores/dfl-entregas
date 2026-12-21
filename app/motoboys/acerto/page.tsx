@@ -551,7 +551,7 @@ function Content(){
         return;
       }
       const wrap=receiptNeedsWrap(item);
-      if(item.type==='detail')round(76,detailY-31,928,'meta' in item?(wrap?102:70):42,8,'#20242a');
+      if(item.type==='detail')round(76,detailY-31,928,'meta' in item?(wrap?100:68):42,8,'#20242a');
       const lineWidth=item.amount?700:900;ctx.font='700 27px Arial';
       const [first,rest]=wrap?receiptWrapTwo(item.line,value=>ctx.measureText(value).width<=lineWidth):[item.line,''];
       fitted(first,88,detailY,'700',27,22,item.color,lineWidth);if(rest)fitted(rest,88,detailY+32,'700',27,22,item.color,900);
