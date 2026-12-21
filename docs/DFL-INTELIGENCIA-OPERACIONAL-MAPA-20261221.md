@@ -5,6 +5,28 @@
 ## Patrimônio GPT
 Todas as branches `engineering/*` do Entregas (incl. `operational-intelligence-360`, `vii-operational-context`, `vi-relational-reliability-gold`, `gold-operational-closure`) já estão contidas no HEAD desta branch (0 commits à frente). Nada a reconstruir. A branch GPT do **Site** (`engineering/one-absolute-intelligence-gold`) cobre comércio/Bão/Pix/outbox; seu mapa está no repositório do Site e permanece em HOLD.
 
+### Evidência de ancestralidade (`git merge-base --is-ancestor <tip> HEAD`, 21/12/2026)
+| Branch | Tip | Ancestral do HEAD | Ancestral de `vii-operational-context` |
+|---|---|---|---|
+| `engineering/absolute-performance-360-20261211` | `e36d642f` | sim | sim |
+| `engineering/experience-performance-360-gold` | `17527c51` | sim | sim |
+| `engineering/fin01-release-wiring` | `085c57e0` | sim | sim |
+| `engineering/financial-closure-fin01` | `99b2486b` | sim | sim |
+| `engineering/gold-experience-closure-360` | `3abb0101` | sim | sim |
+| `engineering/gold-operational-closure` | `3a57509c` | sim | sim |
+| `engineering/gold-receipt-resolution-unification` | `5b3de21d` | sim | sim |
+| `engineering/gold-temporal-viewport-feedback` | `387eaa0f` | sim | sim |
+| `engineering/operational-intelligence-360-20261210` | `2da54124` | sim | sim |
+| `engineering/systemic-excellence-360-gold-20261209` | `f50f5ba3` | sim | sim |
+| `engineering/vi-relational-reliability-gold` | `9dfac5bc` | sim | sim |
+| `engineering/vii-operational-context` | `6b047f89` | sim | sim |
+
+### Preservação semântica (verificada, não presumida)
+- Nenhum script de teste dos tips foi removido depois (0 `scripts/` apagados em relação a cada tip).
+- Dos 483 `test-*/verify-*` presentes nos tips, 387 estão no pré-APK (394 suítes passam no HEAD). Os 96 restantes foram executados isoladamente: 49 passam; 47 falham.
+- As 47 falhas foram reexecutadas no tip `vii-operational-context` (worktree descartável): **todas já falhavam lá** (0 casos "passa no tip e falha no HEAD"). Categorias: ~20 exigem Firestore Emulator/laboratório CI descartável (cobertos pelo job `firestore-emulator`), ~20 são verificadores legados por busca de texto de gerações antigas, nunca incluídos no pré-APK, e alguns dependem de caminhos externos. Conclusão: sem regressão semântica atribuível à integração; os contratos vigentes são os do pré-APK.
+- Limite: isto prova ausência de regressão nos testes existentes, não cobre comportamento sem teste.
+
 ## Capacidades existentes, responsabilidades e sobreposições
 | Camada | Módulos | Responsabilidade | Observação |
 |---|---|---|---|
