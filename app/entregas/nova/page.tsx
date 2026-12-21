@@ -1160,9 +1160,9 @@ const [routeId, setRouteId] = useState(requestedRouteId);
             </p>
           </div>
         <div className="relative flex flex-col gap-2">
-          <label className="text-xs font-bold text-zinc-400">Selecionar rota</label>
           <button
             type="button"
+            aria-label="Selecionar rota"
             aria-invalid={formIssue?.field === 'route'}
             aria-describedby={formIssue?.field === 'route' ? 'dfl-delivery-route-error' : undefined}
             onClick={() => setIsRouteDropdownOpen(!isRouteDropdownOpen)}
