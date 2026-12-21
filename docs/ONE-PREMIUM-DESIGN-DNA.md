@@ -76,18 +76,21 @@ Estados: **PENDENTE** (não auditado), **EM CORREÇÃO**, **CONFORME** (validado
 
 | Superfície | Achados (B753) | Estado |
 |---|---|---|
-| Início / Rotas (paradas, ferramentas, conferência) | DV31–DV40, DV08–DV23 | PENDENTE |
-| Pedidos e mensageria por pedido | DV01–DV07 | PENDENTE |
-| Notificações (Avisos / Atividade / Preferências) | DV24–DV30 | PENDENTE |
-| Cadastro e edição de pedido | DV47–DV54 | PENDENTE |
-| Clientes | DV59–DV62 | PENDENTE |
-| Estoque (filtros, indicadores, conferência) | DV55–DV58 | PENDENTE |
-| Design system global (espaçamento, cabeçalhos, contraste) | DV41–DV46 | PENDENTE |
-| Busca 360, Minha Loja, Mais | DV63–DV65, HL66 | PENDENTE |
-| Relatórios, comunicação, administração, diagnósticos, diálogos | Não auditado | PENDENTE |
+| Início / Rotas (paradas, ferramentas, conferência) | DV31–DV40, DV08–DV23 | EM CORREÇÃO — feito: ONE CHECKLIST sem competição visual, indicadores, calculadora recolhida (`0c949961`); fila de ações compacta (`fc787441`); baixa contextual ao estado da rota (`d2226a3e`). Falta: toque no cartão abrir detalhes e expansão (DV09/DV10), hierarquia do cartão (DV15–DV18), fixação como indicador (DV16), setas ainda quebram linha em paradas com mapa (DV14), invalidação por item do checklist (DV35), DV37–DV39. |
+| Pedidos e mensageria por pedido | DV01–DV07 | PENDENTE — não iniciado nesta frente. |
+| Notificações (Avisos / Atividade / Preferências) | DV24–DV30 | EM CORREÇÃO — feito: estado vazio premium e controles compactos (`81f383b6`). Falta: aba Preferências não revisada; continuidade com histórico persistente não verificada com dados reais. |
+| Cadastro e edição de pedido | DV47–DV54 | EM CORREÇÃO — feito: configurações avançadas em um só bloco (`a7328c9f`), rótulo redundante de rota removido (`172cbadf`). Falta: busca e vinculação de clientes, leitor inteligente compacto, pagamentos/resumo, tela de edição. |
+| Clientes | DV59–DV62 | EM CORREÇÃO — só os raios padronizados (`d5a56560`); captura conferida, demais itens não auditados. |
+| Estoque (filtros, indicadores, conferência) | DV55–DV58 | EM CORREÇÃO — feito: busca fixa sem moldura e ação compacta (`a94324d9`), botão de salvar compra (`ae2f74cd`). Falta: indicadores e conferência não auditados. |
+| Design system global (espaçamento, cabeçalhos, contraste) | DV41–DV46 | EM CORREÇÃO — feito: causa raiz do espaço sob cabeçalhos (12px + 20px → 0 + 16px, `375c2767`), botões primários e componentes `components/ui/premium`, raios em escala única (`d5a56560`; 18px e 23px mantidos por testes de contrato). Falta: adoção de PremiumCard/SectionHeader/StatusPill nas superfícies, remoção das rodadas `dfl-r*` do CSS, validação de contraste. |
+| Busca 360, Minha Loja, Mais | DV63–DV65, HL66 | PENDENTE — apenas capturas de Minha Loja e Mais; nenhuma correção. |
+| Relatórios, comunicação, administração, diagnósticos, diálogos | Não auditado | EM CORREÇÃO — imagens geradas: cartão de conferência com acentuação corrigida (`a5e14c10`) e cartão de ganhos do motoboy renderizados em Chromium com dados fictícios; imagem de acerto, rota unificada e mensagens ao cliente (Guardian) não verificadas. |
 
 HL66 (Minha Loja): duplicidade de representação dos pedidos do Site na área Loja. Investigação de origem pendente. Não excluir registros nem alterar contratos de persistência para mascarar redundância visual.
 
 ## 7. Preservação
 
 Preservar sem regressão: PR #33, correções P0 de cadastro, configuração produtiva (Epoch1, FIN01, origem), assinatura do APK, proteções permanentes, centralidade de notificações, Busca 360, Minha Loja (estrutura), inteligência de clientes e organização do menu Mais.
+
+## 8. Convergência ONE (21/12/2026)
+As correções Claude acima são preservadas e cumulativas. Em ONE: modo geral Compacto/Detalhado retirado; controles individuais com ícone e estado acessível; M05 entrada nova de estoque sem filtro restritivo/busca silenciosa e restauração por retorno explícito; M06/HL66 histórico do Site movido para o único núcleo de pedidos Site, sem exclusão de registros; M04 informações dos pedidos, bebidas, dinheiro e iFood em disclosure contextual de uma única conferência, mantendo pendências críticas abertas; M07 imagem de saída usa agregação canônica de bebidas, formas de cobrança e linguagem de acerto sem declarar quitação pela prévia. Capturas sintéticas em 320/390/768, CI 50802261771 e artefato 17438497419; nova correção de nome ausente e estado pendente em revisão posterior. DV35 (invalidação seletiva persistente da conferência de rota), restantes DV/HL, imagens de acerto e roteiros, mensagens automáticas e homologação física ainda requerem validação. Não equivale a PREMIUM DESIGN GATE terminal.

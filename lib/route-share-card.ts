@@ -175,8 +175,8 @@ export async function buildRouteShareCard(
       const code = String(item.confirmation_code || '').replace(/\D/g, '');
       const number = String(item.order_id || index + 1).trim();
       const idLabel = id.length === 8 ? id : 'PENDENTE';
-      const codeLabel = code.length === 4 ? code : 'PEDIR CODIGO';
-      text(`#${number}   |   ID: ${idLabel}   |   CODIGO: ${codeLabel}`, 92, panelY + 116 + index * 34, '700 21px Arial', '#f8fafc', 880);
+      const codeLabel = code.length === 4 ? code : 'PEDIR CÓDIGO';
+      text(`#${number}   |   ID: ${idLabel}   |   CÓDIGO: ${codeLabel}`, 92, panelY + 116 + index * 34, '700 21px Arial', '#f8fafc', 880);
     });
     if (ifoodOrders.length > ifoodVisibleOrders.length) {
       text(`+ ${ifoodOrders.length - ifoodVisibleOrders.length} pedidos no texto completo`, 92, panelY + 116 + ifoodVisibleOrders.length * 34, '700 19px Arial', '#fdba74', 880);
@@ -186,8 +186,8 @@ export async function buildRouteShareCard(
     if (detailedIfoodInstructions) {
       const footerY = panelY + ifoodPanelHeight + 13;
       text('1  Pedir o código de 4 dígitos ao cliente', 92, footerY + 24, '700 22px Arial', '#fef2f2', 875);
-      text('2  Confirmar cada ID + codigo no portal iFood', 92, footerY + 56, '700 22px Arial', '#fef2f2', 875);
-      text('Código salvo no DFL não confirma no portal', 92, footerY + 88, '700 20px Arial', '#fda4af', 875);
+      text('2  Confirmar cada ID + código no portal iFood', 92, footerY + 56, '700 22px Arial', '#fef2f2', 875);
+      text('Código salvo no DFL NÃO confirma no portal', 92, footerY + 88, '700 20px Arial', '#fda4af', 875);
     }
   }
   text('DFL  •  Conferir antes de iniciar a viagem', 54, canvas.height - 42, '700 22px Arial', '#748891');

@@ -48,7 +48,7 @@ ok(wa.includes('stopsNeedingCode.push') && wa.includes('ifoodPortalLines(deliver
 ok(wa.includes('buildRouteChangePlan(') && wa.includes('changePlan.flow.tenderedCash') && wa.includes('TOTAL BRUTO A TRAZER PARA A LANCHONETE') && read('lib/route-cash-flow.ts').includes('expectedPhysicalReturn'),'caixa usa motor canônico; WhatsApp mostra bruto, acerto retém cálculo físico');
 const image=read('lib/route-share-card.ts');
 ok(image.includes('driverStopCollectionLabel(') && image.includes("driverConfirmsIfood && messageDetailMode === 'guided'"),'imagem usa ação de cobrança e instruções só no modo orientado');
-ok(image.includes('ifoodVisibleOrders.forEach')&&image.includes('CODIGO: ${codeLabel}')&&image.includes('ID: ${idLabel}'),'imagem mantém IDs/códigos individuais');
+ok(image.includes('ifoodVisibleOrders.forEach')&&image.includes('CÓDIGO: ${codeLabel}')&&image.includes('ID: ${idLabel}'),'imagem mantém IDs/códigos individuais');
 const pkg=read('scripts/pre-apk.cjs');
 ok(pkg.includes("'scripts/test-r288-mensagens-imagens.cjs'"),'gate R288 obrigatório no PRE-APK');
 console.log(`R288 MENSAGENS PREMIUM: ${n} verificações estruturais e casos financeiros aprovados`);

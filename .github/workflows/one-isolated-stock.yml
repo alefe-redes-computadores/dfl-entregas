@@ -78,6 +78,9 @@ jobs:
           node scripts/test-v112-r85-message-policy.cjs
           node scripts/verify-motoboy-settlement-semantics-final.cjs
           node scripts/test-operational-intelligence-initial.cjs
+          node scripts/test-v111-r65-opening-resilience.cjs
+          node scripts/verify-v111-r65-opening-integrity.cjs
+          node scripts/test-v112-r88-home-settlement.cjs
       - name: Preserve PR33 audit contract
         run: node scripts/test-pr33-audit-contract.cjs
 
