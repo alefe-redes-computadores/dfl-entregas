@@ -514,7 +514,7 @@ try{
   const filters=page.getByRole('region',{name:'Filtros do estoque'});
   await filters.waitFor();
   await filters.getByRole('button',{name:/Zerado/}).click();
-  await filters.getByRole('status').getByText('1 produto(s)',{exact:true}).waitFor();
+  await filters.getByRole('status').getByText('1 produto',{exact:true}).waitFor();
   await page.screenshot({path:path.join(artifacts,'gold-filter-preview-'+width+'.png')});
   await page.keyboard.press('Escape');
   await filters.waitFor({state:'hidden'});
@@ -1560,7 +1560,7 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     await counts.getByText('Pedidos atendidos',{exact:true}).waitFor();
     const orderCard=counts.getByText('Pedidos atendidos',{exact:true}).locator('xpath=..');
     await orderCard.getByText('35',{exact:true}).waitFor();
-    await exportPage.getByText(/1 rotas · \d+ paradas · 35 pedidos/).waitFor();
+    await exportPage.getByText(/1 rota · \d+ paradas? · 35 pedidos/).waitFor();
     console.log('R85_EXPORT_FIXTURE_PASS width='+width+' '+await counts.innerText());
     const pngs=[];
     const capture=download=>{pngs.push(download);};
@@ -1744,7 +1744,7 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     await restored.getByText('Cliente Restaurado',{exact:true}).waitFor();
     assert(await loadingPage.getByRole('heading',{name:'Clientes',exact:true}).evaluate(e=>e.scrollWidth<=e.clientWidth+1),'customer heading stays readable');
     await loadingPage.getByRole('button',{name:'Novo cliente',exact:true}).waitFor();
-    assert.equal(await restored.getByText('5 pedido(s)',{exact:true}).count(),1,'recovered card preserves five linked orders');
+    assert.equal(await restored.getByText('5 pedidos',{exact:true}).count(),1,'recovered card preserves five linked orders');
     assert.equal(await loadingPage.locator('[data-dfl-list-state]').count(),0);
   }finally{await loadingPage.close();}
   // Shared dialogs: keyboard focus, native back, nested confirmation and real toast action.
