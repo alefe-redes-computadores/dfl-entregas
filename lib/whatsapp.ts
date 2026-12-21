@@ -413,12 +413,13 @@ export async function generateRouteMessages(
     msg1.push(`📍 *PARADAS · ORDEM DE ENTREGA*`);
     // R148 R2: classificar canais sem introduzir dependencias no gerador,
     // preservando os contratos legados de mensagens e de codigo individual iFood.
-    const channelCounts = { ifood: 0, food99: 0, site: 0, store: 0, unknown: 0 };
+    const channelCounts = { ifood: 0, food99: 0, keeta: 0, site: 0, store: 0, unknown: 0 };
     for (const delivery of deliveries) {
       const origin = String(delivery.origin || '').trim().toLowerCase().replace(/[\s_-]+/g, '');
       const source = String(delivery.source_system || '').trim().toLowerCase().replace(/[\s_-]+/g, '');
       if (origin === 'ifood' || source === 'ifood') channelCounts.ifood++;
       else if (origin === '99food' || origin === 'food99' || source === '99food' || source === 'food99') channelCounts.food99++;
+      else if (origin === 'keeta' || source === 'keeta') channelCounts.keeta++;
       else if (source === 'dflsite' || origin === 'dflsite' || origin === 'site') channelCounts.site++;
       else if (origin === 'loja' || origin === 'manual') channelCounts.store++;
       else channelCounts.unknown++;
@@ -427,9 +428,10 @@ export async function generateRouteMessages(
     const originSummaryParts: string[] = [];
     if (channelCounts.ifood > 0) originSummaryParts.push(`${channelCounts.ifood} iFood`);
     if (channelCounts.food99 > 0) originSummaryParts.push(`${channelCounts.food99} 99Food`);
+    if (channelCounts.keeta > 0) originSummaryParts.push(`${channelCounts.keeta} Keeta`);
     if (channelCounts.site > 0) originSummaryParts.push(`${channelCounts.site} Site DFL`);
     if (channelCounts.store > 0) originSummaryParts.push(`${channelCounts.store} Loja`);
-    if (channelCounts.unknown > 0) originSummaryParts.push(`${channelCounts.unknown} origem não identificada`);
+    if (channelCounts.unknown > 0) originSummaryParts.push(`${channelCounts.unknown} ${channelCounts.unknown === 1 ? 'origem não identificada' : 'origens não identificadas'}`);
 
     if (originSummaryParts.length > 0) {
       msg1.push(`🧾 *Origem:* ${originSummaryParts.join(' · ')}`);
@@ -810,13 +812,13 @@ export async function generateRouteMessages(
     const cashChangeOrders = deliveries.filter(item => hasDirectPaymentPending(item) && (deliverySplitStatus(item)?.valid ? Boolean(deliverySplitStatus(item)?.changeCents) : item.payment_method === 'dinheiro' && Number(item.change_for) > deliveryCharge(item)));
     if (pendingCardOrders.length || cashChangeOrders.length) {
       compactChecklist.push('💳 *EQUIPAMENTOS E TROCO*');
-      if (pendingCardOrders.length) compactChecklist.push(`  • Levar maquininha · ${pendingCardOrders.length} pedido(s)`);
-      if (cashChangeOrders.length) compactChecklist.push(`  • Preparar troco · ${cashChangeOrders.length} pedido(s)`);
+      if (pendingCardOrders.length) compactChecklist.push(`  • Levar maquininha · ${pendingCardOrders.length} ${pendingCardOrders.length === 1 ? 'pedido' : 'pedidos'}`);
+      if (cashChangeOrders.length) compactChecklist.push(`  • Preparar troco · ${cashChangeOrders.length} ${cashChangeOrders.length === 1 ? 'pedido' : 'pedidos'}`);
       compactTasks++;
     }
     const codesPending = deliveries.filter(item => item.origin === 'ifood' && !orderConfirmationCode(item.confirmation_code));
     if (codesPending.length) {
-      compactChecklist.push('', `🔑 *${codesPending.length} código(s) iFood a solicitar*`);
+      compactChecklist.push('', `🔑 *${codesPending.length} ${codesPending.length === 1 ? 'código' : 'códigos'} iFood a solicitar*`);
       compactChecklist.push(driverConfirmsIfood ? 'pedir código e confirmar no portal por cliente:' : 'pedir código aos clientes abaixo:');
       compactStops.forEach((stop, index) => {
         const missing = stop.deliveries.filter(item => item.origin === 'ifood' && !orderConfirmationCode(item.confirmation_code));
@@ -832,7 +834,8 @@ export async function generateRouteMessages(
       compactTasks++;
     }
     const pendingPixOrders = deliveries.filter(item => hasDirectPaymentPending(item) && (deliverySplitStatus(item)?.valid ? Boolean(deliverySplitStatus(item)?.pixCents) : item.payment_method === 'pix'));
-    const pendingCollections = [...pendingPixOrders, ...pendingCardOrders, ...cashChangeOrders];
+    const pendingCashOrders = deliveries.filter(item => hasDirectPaymentPending(item) && (deliverySplitStatus(item)?.valid ? Boolean(deliverySplitStatus(item)?.cashCents) : item.payment_method === 'dinheiro'));
+    const pendingCollections = [...pendingPixOrders, ...pendingCardOrders, ...pendingCashOrders];
     if (pendingCollections.length) {
       compactChecklist.push('', '💰 *COBRANÇAS POR PARADA E CLIENTE*');
       compactStops.forEach((stop, index) => {
@@ -842,8 +845,9 @@ export async function generateRouteMessages(
           const split = deliverySplitStatus(item);
           const pix = split?.valid ? split.pixCents/100 : item.payment_method === 'pix' ? deliveryCharge(item) : 0;
           const card = split?.valid ? split.cardCents/100 : item.payment_method?.includes('cartao') ? deliveryCharge(item) : 0;
+          const cash = split?.valid ? split.cashCents/100 : item.payment_method === 'dinheiro' ? deliveryCharge(item) : 0;
           const change = split?.valid ? split.changeCents/100 : item.payment_method === 'dinheiro' ? Math.max(0,(Number(item.change_for)||0)-deliveryCharge(item)) : 0;
-          const parts = [pix>0?`Pix R$ ${formatMoney(pix)}`:'', card>0?`cartão R$ ${formatMoney(card)}`:'',change>0?`troco R$ ${formatMoney(change)}`:''].filter(Boolean);
+          const parts = [pix>0?`Pix R$ ${formatMoney(pix)}`:'', card>0?`cartão R$ ${formatMoney(card)}`:'',cash>0?`dinheiro R$ ${formatMoney(cash)}${change>0?` (troco R$ ${formatMoney(change)})`:''}`:''].filter(Boolean);
           if (parts.length) collected.push(`  • ${customerFor(item)} · ${parts.join(' + ')}`);
         });
         if (collected.length) compactChecklist.push(`📍 *Parada ${index+1}*`, ...collected);
@@ -851,7 +855,7 @@ export async function generateRouteMessages(
       compactTasks++;
     }
     if (fuzzyDeliveries.length) {
-      compactChecklist.push(`⚠️ ${fuzzyDeliveries.length} endereço(s) exigem conferência antes da saída`);
+      compactChecklist.push(`⚠️ ${fuzzyDeliveries.length === 1 ? '1 endereço exige' : `${fuzzyDeliveries.length} endereços exigem`} conferência antes da saída`);
       compactTasks++;
     }
     if (!compactTasks) compactChecklist.push('✅ Sem pendências adicionais. Confira trajeto e pedidos no resumo da rota.');

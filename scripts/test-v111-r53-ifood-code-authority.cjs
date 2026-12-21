@@ -71,7 +71,7 @@ const make=(id,c)=>({id,customer_id:'c1',customer_name:'Cliente '+id,address_str
   assert.ok(groupText.includes('1234'),'one order retains its code'); cases++;
   assert.ok(!/🔑[^\n]*9999/.test(groupText),'sibling order cannot inherit customer code'); cases++;
   assert.ok(groupText.includes('pedir código'),'missing code identified for second order'); cases++;
-  assert.ok(grouped.messages[1].includes('código(s) iFood a solicitar'),'checklist compacto destaca cada código pendente'); cases++;
+  assert.ok(grouped.messages[1].includes('iFood a solicitar'),'checklist compacto destaca cada código pendente'); cases++;
   assert.equal((grouped.messages[1].match(/pedir código/g)||[]).length,1,'only sibling is missing'); cases++;
   let captured='';
   Object.defineProperty(globalThis,'navigator',{configurable:true,value:{clipboard:{writeText:async value=>{captured=value;}}}});

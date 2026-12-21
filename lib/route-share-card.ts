@@ -148,7 +148,7 @@ export async function buildRouteShareCard(
     roundBox(ctx, 48, y, 984, 106, 20, '#152028');
     roundBox(ctx, 62, y + 20, 64, 63, 16, '#223342');
     text(String(index + 1).padStart(2, '0'), 74, y + 63, '900 28px Arial', '#7dd3fc');
-    const origins=[...new Set(group.deliveries.map(d=>d.source_system==='dfl_site'?'Site':d.origin==='ifood'?'iFood':d.origin==='food99'?'99Food':d.origin==='keeta'?'Keeta':'Loja'))].join(' · ');
+    const origins=[...new Set(group.deliveries.map(d=>d.source_system==='dfl_site'?'Site':d.origin==='ifood'?'iFood':d.origin==='food99'?'99Food':d.origin==='keeta'?'Keeta':d.origin==='loja'||d.origin==='manual'?'Loja':''))].filter(Boolean).join(' · ');
     text(`${group.deliveries.some(d=>d.is_urgent)?'URGENTE · ':''}${neighborhood}`, 148, y + 41, '800 29px Arial', '#f8fafc', 580);
     text(names.length > 1 ? `${names[0]} +${names.length - 1}` : names[0] || 'Cliente', 756, y + 41, '600 22px Arial', '#cbd5e1', 246);
     const orderCount = group.deliveries.length > 1 ? `${group.deliveries.length} PEDIDOS` : '';

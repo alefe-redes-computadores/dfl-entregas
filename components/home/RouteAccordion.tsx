@@ -1579,7 +1579,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
       {/* MODAL BOTTOM SHEET DE CÓPIA DO WHATSAPP */}
       {isCopyMenuOpen && typeof document !== 'undefined' && createPortal(
         <div className="fixed inset-0 z-[310] flex flex-col justify-end overflow-hidden bg-black/80 animate-in fade-in" onClick={() => setIsCopyMenuOpen(false)}>
-          <div className="dfl-bottom-sheet safe-bottom relative flex max-h-[calc(100dvh-12px)] flex-col overflow-y-auto overscroll-contain rounded-t-[30px] p-5 pb-[max(34px,env(safe-area-inset-bottom))] shadow-[0_-10px_40px_rgba(0,0,0,0.5)] animate-in slide-in-from-bottom duration-200" onClick={(event) => event.stopPropagation()}>
+          <div role="dialog" aria-modal="true" aria-label="Copiar para o motoboy" className="dfl-bottom-sheet safe-bottom relative flex max-h-[calc(100dvh-12px)] flex-col overflow-y-auto overscroll-contain rounded-t-[30px] p-5 pb-[max(34px,env(safe-area-inset-bottom))] shadow-[0_-10px_40px_rgba(0,0,0,0.5)] animate-in slide-in-from-bottom duration-200" onClick={(event) => event.stopPropagation()}>
              <div className="mx-auto mb-4 h-1.5 w-11 rounded-full bg-zinc-700" />
              <div className="mb-4 flex items-center justify-between gap-3">
                <div><h3 className="flex items-center gap-2 font-heading text-lg font-black text-zinc-50"><Copy size={18} className="text-emerald-400"/> {routeCopyBusy ? 'Copiando mensagem…' : 'Copiar para o motoboy'}</h3><p className="mt-1 text-[10px] text-zinc-500">{ifoodConfirmationMode === 'motoboy' ? 'Motoboy confirma iFood · link do portal incluso.' : 'Loja confirma iFood · coletar o código com o cliente.'} Logística e checklist por parada.</p></div>
