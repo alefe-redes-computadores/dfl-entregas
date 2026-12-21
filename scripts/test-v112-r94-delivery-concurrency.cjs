@@ -66,7 +66,7 @@ async function run(){
  ok(events.join(',')==='broken,repaired','erro não permite ultrapassagem');
  q=createKeyedWriteQueue();let writes=0;
  ok(await queueDeliveryDocuments(q,[],async()=>{writes++;return 'empty'})==='empty'&&writes===1,'rota vazia conserva callback original');
- await assert.rejects(queueDeliveryDocuments(q,['a',' '],async()=>{writes++;}),/IDs válidos/);
+ await assert.rejects(queueDeliveryDocuments(q,['a',' '],async()=>{writes++;}),/lote sem pedidos válidos/);
  ok(writes===1,'IDs inválidos falham sem escrever');
  const once=await queueDeliveryDocuments(q,['id','id','id'],async()=>{writes++;return 99});
  ok(once===99&&writes===2,'IDs duplicados executam batch somente uma vez');

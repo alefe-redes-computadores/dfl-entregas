@@ -59,8 +59,8 @@ async function run(){
   }
   {
     const q=createKeyedWriteQueue();
-    await assert.rejects(q('','some',async()=>undefined),/R93/);checks++;
-    await assert.rejects(q('routes',' ',async()=>undefined),/R93/);checks++;
+    await assert.rejects(q('','some',async()=>undefined),/registro não identificado/);checks++;
+    await assert.rejects(q('routes',' ',async()=>undefined),/registro não identificado/);checks++;
     check(await q('routes','safe',async()=>7)===7,'rejeições não contaminam próximas operações');
   }
   {
