@@ -710,7 +710,7 @@ export async function generateRouteMessages(
       });
       byStop.forEach((entry, num) => msg2.push(`  • ${getNumberEmoji(num)} *${entry.names.join(' + ')}* (${entry.neighborhood}) · *R$ ${formatMoney(entry.amount)}*`));
     }
-    msg2.push(`──────────────`);
+    if (msg2[msg2.length - 1] !== `──────────────`) msg2.push(`──────────────`);
 
     // LISTA ORGANIZADA DE CÓDIGOS NO FINAL
     if (stopsNeedingCode.length > 0) {
