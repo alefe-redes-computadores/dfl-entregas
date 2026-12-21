@@ -440,3 +440,5 @@ Não validado ainda (depende de lab e de homologação física):
 - Liberação de uma tentativa histórica real no aparelho do proprietário.
 - Unicidade entre dispositivos: a garantia depende de `assertFreshRemoteImportIds` e da leitura remota antes da gravação; a transação de escrita precisa ser confirmada no store.
 - APK assinado para homologação: aguarda lab verde deste HEAD e determinação de assinatura.
+
+Evidência do lab do HEAD `c18ee580` (P0): `chromium` success, `search-and-regression` success, `firestore-emulator` success, `Build estático isolado` success, `Vercel Preview Comments` success. A validação ponta a ponta com 99Food e número duplicado, o reinício do aplicativo e a liberação de tentativa histórica real ainda dependem de homologação física no aparelho do proprietário.
