@@ -13,7 +13,7 @@ import { orderConfirmationCode } from '@/lib/operation/ifoodOrderCode';
 import { departureStopSummary } from '@/lib/operation/departure-stop-summary';
 import { aggregateRouteBeverages } from '@/lib/operation/route-beverage-checklist';
 import { SiteOrderSnapshot } from '@/components/home/SiteOrderSnapshot';
-import { departureManifest,departureTaskKeys } from '@/lib/operation/route-departure-readiness';
+import { departureManifest,departureTaskKeys,departureTaskSignatures,departureTasksStillValid } from '@/lib/operation/route-departure-readiness';
 import { deriveDeliveryPaymentState } from '@/lib/delivery-finance';
 import { deliverySplitStatus } from '@/lib/delivery-payment-split';
 import { useOperationalDialog } from '@/hooks/useOperationalDialog';
@@ -119,14 +119,26 @@ export function RouteDepartureChecklist({
     cash:{title:'Dinheiro e troco',detail:'Conferir os valores e a bag'},
     instructions:{title:'Destinos e instruções',detail:hasIfoodOrders?'Endereços, referências e códigos iFood':'Endereços e referências'},
   };
-  const checked=draft?.signature===signature?draft.checked:ready?taskKeys:[];
+  // DV35: depois de uma alteração, só os itens afetados voltam a pedir conferência.
+  const taskSignatures=useMemo(()=>departureTaskSignatures(route,deliveries),[route,deliveries]);
+  const storageKey='dfl:departure-tasks:'+route.id;
+  const [remembered,setRemembered]=useState<Record<string,string>|null>(null);
+  useEffect(()=>{
+    try{const raw=window.localStorage.getItem(storageKey);setRemembered(raw?JSON.parse(raw):null);}catch{setRemembered(null);}
+  },[storageKey]);
+  const stillValid=useMemo(()=>ready?taskKeys:departureTasksStillValid(remembered,taskSignatures,taskKeys),[ready,remembered,taskSignatures,taskKeys]);
+  const checked=draft?.signature===signature?draft.checked:stillValid;
+  const reviewKeys=!ready&&remembered?taskKeys.filter(k=>!stillValid.includes(k)):[];
   const done=taskKeys.filter(k=>checked.includes(k)).length;
   const complete=Boolean(route.status==='aberta'&&!route.started_at&&!route.departure_time&&signature&&taskKeys.length&&done===taskKeys.length);
   const submit=async(prepare:boolean)=>{
     if(busy||submitFlight.current||!complete||!signature)return;
     submitFlight.current=true;
     setSubmitMode(prepare?'prepare':'depart');
-    try{if(prepare&&onPrepare)await onPrepare(signature);else if(!prepare)await onConfirm(signature);}
+    try{
+      if(prepare&&onPrepare)await onPrepare(signature);else if(!prepare)await onConfirm(signature);
+      try{window.localStorage.setItem(storageKey,JSON.stringify(taskSignatures));setRemembered(taskSignatures);}catch{/* lembrança local é opcional */}
+    }
     finally{submitFlight.current=false;setSubmitMode(null);}
   };
 
@@ -201,7 +213,8 @@ export function RouteDepartureChecklist({
               <span className="min-w-0"><span className={'block text-xs font-bold '+(marked?'text-zinc-300 ':'text-zinc-100')}>{row.title}</span><span className="mt-1 block text-[11px] text-zinc-400">{row.detail}</span></span>
             </button>;
           })}
-          {draft&&draft.signature!==signature&&<p role="status" className="text-xs text-amber-300">A rota mudou. Confira os itens novamente.</p>}
+          {!ready&&remembered&&reviewKeys.length>0&&reviewKeys.length<taskKeys.length&&<p role="status" className="text-xs text-amber-300">A rota mudou. Confira apenas: {reviewKeys.map(k=>taskRows[k].title).join(', ')}.</p>}
+          {!ready&&remembered&&reviewKeys.length===taskKeys.length&&<p role="status" className="text-xs text-amber-300">A rota mudou. Confira os itens novamente.</p>}
         </section>
 
         {deliveries.map(order=>{

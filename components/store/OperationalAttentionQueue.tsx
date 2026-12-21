@@ -12,6 +12,8 @@ const labels: Record<AttentionKind, string> = {
   pix_pending: 'Pix · verificar pagamento',
   collect: 'Cobrança na entrega',
 };
+// HL66/DV64: cada filtro precisa de nome próprio; os dois do Site não podem se chamar 'Site'.
+const chipLabels: Record<AttentionKind, string> = {site_confirmation:'Confirmar Site',site_dispatch:'Site sem rota',pix_pending:'Pix',collect:'Cobrança'};
 const actionLabels: Record<AttentionKind,string> = {site_confirmation:'Abrir caixa de entrada',site_dispatch:'Organizar na Caixa',pix_pending:'Conferir financeiro',collect:'Conferir cobrança'};
 const statusStyles: Record<AttentionKind, string> = {
   site_confirmation: 'text-amber-300 bg-amber-400/10',
@@ -79,7 +81,7 @@ export function OperationalAttentionQueue({orders,selectedDateKey,onFinance}:{or
     {expanded&&<div id="dfl-operational-attention-details" className="border-t border-zinc-800/80 px-3.5 pb-3.5 pt-3">
       <div className="flex gap-1.5 overflow-x-auto overscroll-contain pb-1" role="group" aria-label="Filtrar pendências">
         <button type="button" aria-pressed={effectiveFilter==='all'} onClick={()=>{setFilter('all');setShowAll(false)}} className={`min-h-10 shrink-0 whitespace-nowrap rounded-lg border px-3 py-2 text-[11px] font-bold ${effectiveFilter==='all'?'border-zinc-500 bg-zinc-700/60 text-white':'border-zinc-800 text-zinc-400'}`}>Todas · {tasks.length}</button>
-        {entries.map(({kind})=>{const count=counts[kind];return count>0?<button key={kind} type="button" aria-pressed={effectiveFilter===kind} onClick={()=>{setFilter(kind);setShowAll(false)}} className={`min-h-10 shrink-0 whitespace-nowrap rounded-lg border px-3 py-2 text-[11px] font-bold ${effectiveFilter===kind?'border-amber-500/50 bg-amber-500/10 text-amber-200':'border-zinc-800 text-zinc-400'}`}>{labels[kind].split(' · ')[0]} · {count}</button>:null;})}
+        {entries.map(({kind})=>{const count=counts[kind];return count>0?<button key={kind} type="button" aria-pressed={effectiveFilter===kind} onClick={()=>{setFilter(kind);setShowAll(false)}} className={`min-h-10 shrink-0 whitespace-nowrap rounded-lg border px-3 py-2 text-[11px] font-bold ${effectiveFilter===kind?'border-amber-500/50 bg-amber-500/10 text-amber-200':'border-zinc-800 text-zinc-400'}`}>{chipLabels[kind]} · {count}</button>:null;})}
       </div>
       <div className="mt-3 flex h-11 items-center gap-2 rounded-xl border border-zinc-700/80 bg-zinc-950/60 px-3 focus-within:border-amber-500/60">
         <Search size={16} className="shrink-0 text-zinc-400" aria-hidden="true" />

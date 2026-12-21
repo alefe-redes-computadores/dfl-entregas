@@ -444,6 +444,9 @@ function Content(){
       ...visualAdjustments.deductions.map(item=>({type:'detail' as const,line:item.label,color:'#fda4af',amount:`− R$ ${money(item.amount)}`})),
       {type:'header' as const,line:'ACRÉSCIMOS DISCRIMINADOS',color:'#6ee7b7',amount:`+ R$ ${money(data.totalAdditions)}`},
       ...visualAdjustments.additions.map(item=>({type:'detail' as const,line:item.label,color:'#6ee7b7',amount:`+ R$ ${money(item.amount)}`})),
+      // Aviso de ajustes junto à seção de ajustes, não depois das rotas.
+      ...(!displayAdjustments.length && data.totalAdditions+data.totalVales>0?[{type:'detail' as const,line:'Motivos indisponíveis no registro anterior',color:'#fbbf24',amount:''}]:[]),
+      ...(!displayAdjustments.length && data.totalAdditions+data.totalVales===0?[{type:'detail' as const,line:'Sem acréscimos ou abatimentos',color:'#cbd5e1',amount:''}]:[]),
       {type:'header' as const,line:`ROTAS · ${data.completedRoutes} CONCLUÍDAS`,color:'#93c5fd',amount:''},
       ...(collectionRows.length?[{type:'header' as const,line:'ROTA 0 · COLETAS',color:'#93c5fd',amount:''},...collectionRows.map(item=>({type:'detail' as const,line:item.description.replace(/^Coleta Rota 0 ·\s*/i,''),color:'#e2e8f0',amount:collectionLabel(item)}))]:[]),
       ...orderedStopRoutes.flatMap(({route,stops})=>[
@@ -458,8 +461,6 @@ function Content(){
         ...data.attemptVisits.filter(visit=>visit.routeId===route.routeId).map(visit=>({type:'detail' as const,line:`Tentativa · ${visit.customer} · ${visit.reason} · #${visit.order.slice(-8)}`,color:'#fbbf24',amount:''})),
       ]),
     ];
-    if(!displayAdjustments.length && data.totalAdditions+data.totalVales>0)settlementImageRows.push({type:'detail',line:'Motivos indisponíveis no registro anterior',color:'#fbbf24',amount:''});
-    if(!displayAdjustments.length && data.totalAdditions+data.totalVales===0)settlementImageRows.push({type:'detail',line:'Sem acréscimos ou abatimentos',color:'#cbd5e1',amount:''});
     const imagePages=exportPolicy.detailed ? receiptImagePages(settlementImageRows) : [[]];
     for(let pageIndex=0;pageIndex<imagePages.length;pageIndex++){
     const settlementImageRows=imagePages[pageIndex];

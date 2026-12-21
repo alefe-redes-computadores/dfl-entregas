@@ -47,6 +47,37 @@ function activeSignature(route: Route, active: readonly Delivery[]): string | nu
   return `r266-v2-${active.length}-${a.toString(16).padStart(8, '0')}${b.toString(16).padStart(8, '0')}`;
 }
 
+/** DV35 — assinaturas por item da conferência. Só a assinatura GLOBAL (acima) autoriza a saída;
+ * estas existem para o dispositivo lembrar quais itens continuam válidos depois de uma alteração
+ * e pedir nova conferência apenas dos itens afetados. Carimbos de revisão (updated_at,
+ * order_updated_at) são consequência de campos semânticos e não entram. Campos que não pertencem
+ * a nenhum item (`rest`) invalidam todos os itens, nunca nenhum. */
+export type DepartureTaskKey='packages'|'beverages'|'card'|'cash'|'instructions';
+function hashText(raw:string):string{
+  let a=2166136261,b=5381;
+  for(let i=0;i<raw.length;i++){a=Math.imul(a^raw.charCodeAt(i),16777619)>>>0;b=(Math.imul(b,33)^raw.charCodeAt(i))>>>0;}
+  return a.toString(16).padStart(8,'0')+b.toString(16).padStart(8,'0');
+}
+export function departureTaskSignatures(route:Route,active:readonly Delivery[]):Record<DepartureTaskKey|'rest',string>{
+  const rows=(pick:(d:Delivery)=>unknown[])=>JSON.stringify(active.map(d=>[d.id,...pick(d)].map(str)).sort());
+  const splits=(d:Delivery)=>JSON.stringify((d.payment_splits||[]).map(p=>[p.method,p.amountCents,p.tenderedCents??null]));
+  const commercial=(d:Delivery)=>d.site_order_commercial?JSON.stringify(d.site_order_commercial):'';
+  const money=(d:Delivery)=>[d.value,d.customer_charge,d.is_paid,d.payment_method,d.payment_state,d.change_for,splits(d)];
+  return {
+    packages:hashText(rows(d=>[d.order_id,d.ifood_id,d.external_order_id,d.fulfillment_mode,d.manual_order_items,commercial(d)])),
+    beverages:hashText(rows(d=>[d.drinks])),
+    card:hashText(rows(money)),
+    cash:hashText(JSON.stringify([str(route.change_money),rows(money)])),
+    instructions:hashText(rows(d=>[d.customer_id,d.customer_name,d.phone,d.address_string,d.maps_link,d.observation,d.confirmation_code,d.order_index,d.stop_group_id,d.is_urgent===true?'urgente':'',d.origin])),
+    rest:hashText(JSON.stringify([route.id,route.motoboy_id||'',route.motoboy_name||'',active.length,rows(d=>[d.route_id,d.source_system,d.site_order_status,d.scheduled_for])])),
+  };
+}
+/** Itens ainda válidos: iguais aos da última conferência confirmada neste dispositivo. */
+export function departureTasksStillValid(previous:Record<string,string>|null|undefined,current:Record<DepartureTaskKey|'rest',string>,keys:readonly DepartureTaskKey[]):DepartureTaskKey[]{
+  if(!previous||previous.rest!==current.rest)return [];
+  return keys.filter(key=>previous[key]===current[key]);
+}
+
 /** Same checked manifest with only verified advances in document revision.
  * Return the current server signature, never store the stale signature. */
 export function reconcileDepartureSignature(route:Route,observed:readonly Delivery[],remote:readonly Delivery[],expected:string|null,revisionOnly:(a:Delivery,b:Delivery)=>boolean):string|null {
