@@ -26,3 +26,9 @@ Site HML publicado (`ba41cdc7085d`); gates de segregação do Site aprovados; se
 
 ## 5. Estado
 Nada hospedado foi ativado, nenhum seed/reset/restauração foi executado, nenhum deploy foi disparado, nenhum APK foi gerado. Merge e publicação produtivos em HOLD.
+
+## 6. Verificação em leitura antes do commit `[hml]` (21/12/2026, ~21:45 UTC)
+- **Informado pelo dono:** Ignored Build Step (só `[hml]`), domínio HML autorizado no Firebase Authentication, `DFL_HML_TRACKING_ENABLED=1` só em Production, branch de produção do projeto = `claude/epic-fermat-is4y8s`, domínios customizados preservados, credencial Admin preservada.
+- **Verificado por este executor (somente leitura):** HEAD local = remoto = `82dab5bf`; `DFL_HML_TRACKING_ENABLED` existe, escopo Production; `DFL_TRACKING_TENANT_ID`, `DFL_TRACKING_HML_OWNER_UID/OPT_IN`, `DFL_TRACKING_GATE1_ACTIVE`, `DFL_TRACKING_CUSTOMER_ACCESS_CERTIFIED`, `DFL_TRACKING_BRIDGE_PROBE_CERTIFIED`, `DFL_TRACKING_S2S_KEYS_JSON` e `FIREBASE_SERVICE_ACCOUNT_JSON` existem em Production; `NEXT_PUBLIC_FIREBASE_*` em todos os ambientes; proteção SSO ativa em todos os deployments; último deployment da HML = `7112fbab` (os três commits seguintes foram barrados pelo limite de deploys). Valores não foram decifrados.
+- **Ainda NÃO verificado (só o `status` do Muse prova):** tenant efetivo, projeto da credencial Admin, domínio autorizado, zero pedidos não fictícios, ausência de envio real.
+- **Cota:** último bloqueio às 20:50 UTC; poucos deployments saíram da janela móvel desde então. Este commit é a **única** tentativa autorizada; se a plataforma recusar de novo, não há nova tentativa até haver evidência de liberação.
