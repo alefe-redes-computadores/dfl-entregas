@@ -13,6 +13,12 @@ const config: Config = {
         body: ['var(--font-inter)', 'sans-serif'],
       },
       colors: {
+        // Contraste AA (>= 4,5:1) para texto secundário sobre as superfícies escuras do ONE (#0C1012/#191E20/#242B2E).
+        // O app é somente escuro; 500 e 600 não podem ficar abaixo disso quando usados como texto.
+        zinc: {
+          500: '#8b8b95',
+          600: '#85858f',
+        },
         emerald: {
           DEFAULT: '#10b981',
           50: '#ecfdf5',
