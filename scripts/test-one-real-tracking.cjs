@@ -15,6 +15,9 @@ Object.assign(process.env,{DFL_INTEGRATION_SIGNING_SECRET:secret,DFL_INTEGRATION
 function loader(root,alias,db){
  const cache=new Map();
  const mocks={'server-only':{},'firebase-admin/firestore':firestore,'./admin':{adminDb:db,adminApp:db===aDb?aApp:bApp},
+  '@/lib/integration/server/admin':{adminDb:db,adminApp:db===aDb?aApp:bApp},
+  '@/lib/integration/server/adminAuth':{adminAuth:{verifyIdToken:async token=>{if(token!=='synthetic-admin')throw Error('unauthorized');return {uid:'synthetic-uid',email:'admin@example.invalid'}}}},
+  '@/lib/adminAuthorization':{isAdminEmail:email=>email==='admin@example.invalid'},
   'next/server':{NextResponse:{json:(data,init)=>Response.json(data,init)},after:()=>{}},
   '@/lib/analytics/server/projector':{projectOrderById:async()=>{},projectOrderEvent:async()=>{},projectEntregasNativeDeliveryEvent:async()=>{throw Error('unexpected analytics')}},
   '@/lib/customerPush/server':{notifyCustomerPickupReady:async()=>{}},
@@ -128,6 +131,36 @@ let servers=[];
  assert.equal(nextReview.event_id,kitchenNext.event_id);assert.equal(nextReview.acknowledged_at,undefined);
  assert.throws(()=>preparation.acknowledgePreparationReview(nextReview,kitchenChanged.event_id,editAt),/outra revisão/);
  console.log('ONE kitchen revision persisted: actual signed producer, duplicate, acknowledgement, stale acknowledgement rejected');
+
+ // M02 actual admin edit handler -> atomic order/outbox/receipt -> signed relay -> selective review.
+ const editId='one-fixture-commercial',editRef=aDb.collection('Pedidos').doc(editId),editDelivery=bDb.collection('deliveries').doc('site-order-v1__'+editId);
+ const editProduct={id:'synthetic-edit-product',name:'Lanche sintético de revisão',category:'tradicionais',price:10};
+ const editRaw={...raw,status:'Em Produção',tipoEntrega:'pickup',metodoPagamento:'dinheiro',trocoPara:'50',subtotal:20,taxaEntrega:0,desconto:0,total:20,itens:[{...editProduct,quantity:2,observation:'',selectedAddons:[],...kitchenProducer.snapshotOrderBundleComponents(editProduct,[editProduct],2)}]};
+ await editRef.set(editRaw);
+ const editCreate=kitchenProducer.buildOrderCreatedEvent({orderId:editId,order:editRaw,occurredAt:new Date().toISOString()});
+ assert.equal((await direct(b.url,editCreate,false)).status,201);
+ const prepared=(await editDelivery.get()).data();
+ const preparedKeys=preparation.preparationItems(prepared).map(x=>x.key);
+ await editDelivery.update({preparation_started_at:editCreate.occurred_at,preparation_checklist:preparedKeys});
+ const revisionPolicy=site('src/lib/adminOrderRevision.ts'),revisionHandler=site('src/app/api/admin/orders/revise/route.ts');
+ const revisionBody={orderId:editId,base:revisionPolicy.revisionFingerprint(editRaw),attempt:'synthetic-revision-001',lines:[{quantity:3,observation:'Sem cebola'}]};
+ const request=(body,token='synthetic-admin')=>revisionHandler.POST(new Request('http://127.0.0.1/api/admin/orders/revise',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify(body)}));
+ assert.equal((await request(revisionBody,'invalid')).status,401);
+ const revised=await request(revisionBody);assert.equal(revised.status,200,await revised.clone().text());const editResult=await revised.json();
+ assert.equal((await editRef.get()).data().total,30);
+ assert.equal((await editRef.get()).data().commercialRevision,1);
+ assert.equal((await editRef.collection('CommercialRevisions').get()).size,1);
+ assert.equal((await request(revisionBody)).status,200);
+ assert.equal((await request({...revisionBody,attempt:'synthetic-revision-002'})).status,409);
+ assert.equal((await request({...revisionBody,lines:[{quantity:4,observation:''}]})).status,409);
+ assert.equal((await editRef.collection('CommercialRevisions').get()).size,1);
+ const editedRelay=await fRelay.drainIntegrationOutboxEvent(editResult.eventId);assert.equal(editedRelay.sent,1,JSON.stringify(editedRelay));
+ const editedDelivery=(await editDelivery.get()).data();
+ assert.equal(editedDelivery.preparation_review.event_id,editResult.eventId);
+ assert.equal(editedDelivery.site_order_commercial.items[0].quantity,3);
+ assert.equal(editedDelivery.site_order_commercial.items[0].observation,'Sem cebola');
+ assert(preparation.preparationReviewTasks(editedDelivery.preparation_review).some(task=>task.kind==='added'));
+ console.log('M02 commercial edit real transaction, auth rejection, replay, stale/conflict, signed outbox and selective kitchen review PASS');
 
  await bDb.collection('routes').doc(routeId).set({name:'Synthetic route',started_at:new Date().toISOString(),status:'na_rua'});
  await dRef.update({route_id:routeId,order_index:1,completed:false});

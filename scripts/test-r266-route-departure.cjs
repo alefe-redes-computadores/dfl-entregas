@@ -152,7 +152,9 @@ eq(revisionOnly(route,{...revised,...h.routeMembershipPatch(route,revised.update
 eq(h.routeDepartureSignature(revised,members),sig,'route revision alone does not invalidate checklist');
 ok(store.includes('if(!isRevisionOnlyAdvance(current,remote))throw new RouteDepartureConflict()'),'strict dispatch exception');
 
-ok(departureUi.includes("...(drinks.length>0?[{label:'Bebidas · unidades'")&&departureUi.includes("...(change.length>0?[{label:'Trocos'")&&departureUi.includes('{drinks.length > 0 && (')&&departureUi.includes('(cashFlow.cashOrders.length > 0 || routeCash > 0) && ('),'zero beverage/cash summary panels omitted');
+ok(!departureUi.includes("label:'Bebidas · unidades'")&&!departureUi.includes("label:'Trocos'")&&departureUi.includes("key==='beverages'&&<details")&&departureUi.includes("key==='cash'&&<details")&&departureUi.includes('{drinks.length > 0 && (')&&departureUi.includes('(cashFlow.cashOrders.length > 0 || routeCash > 0) && ('),'one checklist, no duplicate beverage/cash summary, facts attached only to relevant tasks');
+ok(departureUi.includes("open={beverageReview.unknown.length>0||undefined}")&&departureUi.includes("open={routeCashShortage>0||undefined}")&&departureUi.includes('Atenção antes da saída'),'critical facts remain visible');
+
 ok(departureUi.includes("submitMode==='prepare'")&&departureUi.includes('sem registrar saída'),'preparation feedback distinct from departure');
 
 const memberRevision=guards.exports.isDeliveryRevisionOnlyAdvance;

@@ -138,8 +138,6 @@ export function RouteDepartureChecklist({
     {label:'Entregas',value:String(deliveries.length),tone:'text-zinc-100'},
     {label:'Total',value:isPrivacyMode?'R$ •••••':deliveries.reduce((sum,item)=>sum+deliveryCustomerCharge(item),0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}),tone:'text-zinc-100'},
     {label:'Paradas',value:String(physicalStops),tone:'text-zinc-100'},
-    ...(drinks.length>0?[{label:'Bebidas · unidades',value:beverageReview.totalUnits?`${beverageReview.totalUnits}${beverageReview.unknown.length?'+':''}`:beverageReview.unknown.length?'Conferir':'0',tone:'text-sky-300'}]:[]),
-    ...(change.length>0?[{label:'Trocos',value:String(change.length),tone:'text-amber-300'}]:[]),
   ];
   const summarySpan=(count:number,index:number)=>count===4?'col-span-3':count===5?(index<3?'col-span-2':'col-span-3'):'col-span-2';
 
@@ -202,17 +200,13 @@ export function RouteDepartureChecklist({
           <div role="progressbar" aria-label="Itens conferidos" aria-valuemin={0} aria-valuemax={taskKeys.length||1} aria-valuenow={done} className="h-1.5 overflow-hidden rounded-full bg-zinc-800"><div className="h-full rounded-full bg-emerald-500 transition-[width]" style={{width:(taskKeys.length?done/taskKeys.length*100:0)+'%'}}/></div>
           {taskKeys.map(key=>{
             const row=taskRows[key],marked=checked.includes(key);
-            return <button key={key} type="button" role="checkbox" aria-checked={marked} disabled={busy}
+            return <div key={key} className="rounded-xl border border-zinc-800/80"><button type="button" role="checkbox" aria-checked={marked} disabled={busy}
               onClick={()=>setDraft({signature,checked:marked?checked.filter(k=>k!==key):[...checked,key]})}
               className={'flex min-h-[52px] w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400 '+(marked?'border-emerald-500/20 bg-emerald-500/[.08]':'border-zinc-800 bg-transparent')}>
               {marked?<CheckCircle2 size={22} className="shrink-0 text-emerald-400"/>:<Circle size={22} className="shrink-0 text-zinc-500"/>}
               <span className="min-w-0"><span className={'block text-xs font-bold '+(marked?'text-zinc-300 ':'text-zinc-100')}>{row.title}</span><span className="mt-1 block text-[11px] text-zinc-400">{row.detail}</span></span>
-            </button>;
-          })}
-          {draft&&draft.signature!==signature&&<p role="status" className="text-xs text-amber-300">A rota mudou. Confira os itens novamente.</p>}
-        </section>
-
-        {deliveries.map(order=>{
+            </button>
+            {key==='packages'&&<details className="px-3 pb-2"><summary className="cursor-pointer py-1.5 text-xs font-semibold text-zinc-400">Pedidos, embalagens e paradas</summary>        {deliveries.map(order=>{
             const note=order.observation?.trim();
             const items=order.manual_order_items?.trim();
             const distinct=note&&note!==order.site_order_commercial?.order_note?.trim();
@@ -226,7 +220,7 @@ export function RouteDepartureChecklist({
           {deliveries.map(order => order.source_system === 'dfl_site' && order.site_order_commercial && (
           <details key={order.id} className="mt-2 rounded-xl bg-zinc-900/60 p-3">
             <summary className="cursor-pointer break-words text-xs font-bold text-zinc-200">
-              Conferir pedido · {order.order_id && order.order_id!==order.id?order.order_id:order.customer_name||'Site'}
+              Pedido · {order.order_id && order.order_id!==order.id?order.order_id:order.customer_name||'Site'}
                 {Boolean(order.site_order_commercial.items?.length)&&<span className="ml-2 text-xs font-normal text-zinc-400">{order.site_order_commercial.items?.length||0} {order.site_order_commercial.items?.length===1?'item':'itens'}</span>}
               {order.site_order_commercial.order_note && <span className="block whitespace-pre-wrap text-amber-300">{order.site_order_commercial.order_note}</span>}
             </summary>
@@ -255,7 +249,8 @@ export function RouteDepartureChecklist({
           </section>
         )}
 
-        {drinks.length > 0 && (
+</details>}
+            {key==='beverages'&&<details open={beverageReview.unknown.length>0||undefined} className="px-3 pb-2"><summary className="cursor-pointer py-1.5 text-xs font-semibold text-sky-300">Lista de bebidas</summary>        {drinks.length > 0 && (
           <section className="mt-4 rounded-2xl border border-sky-500/20 bg-sky-500/[.06] p-4">
             <p className="text-[10px] font-black uppercase tracking-[0.14em] text-sky-400">
               Bebidas para pegar
@@ -288,7 +283,8 @@ export function RouteDepartureChecklist({
           </section>
         )}
 
-        {(cashFlow.cashOrders.length > 0 || routeCash > 0) && (
+</details>}
+            {key==='cash'&&<details open={routeCashShortage>0||undefined} className="px-3 pb-2"><summary className="cursor-pointer py-1.5 text-xs font-semibold text-amber-300">Valores e calculadora</summary>        {(cashFlow.cashOrders.length > 0 || routeCash > 0) && (
           <section className="mt-3 rounded-2xl border border-amber-500/20 bg-amber-500/[.06] p-4">
             <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-black uppercase tracking-[0.14em] text-amber-400">Caixa da rota</p><p className="mt-1 text-[10px] leading-relaxed text-zinc-500">Necessidade dos pedidos é referência; “na bag” é o dinheiro físico realmente separado.</p></div><Wallet size={17} className="shrink-0 text-amber-400" /></div>
             <div className="mt-3 space-y-1 text-xs text-zinc-300"><div className="flex justify-between"><span>Cobrar em dinheiro</span><b>{isPrivacyMode?'R$ •••••':cashFlow.customerCharges.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</b></div><div className="flex justify-between"><span>Cliente entrega</span><b>{isPrivacyMode?'R$ •••••':cashFlow.tenderedCash.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</b></div></div>
@@ -319,13 +315,20 @@ export function RouteDepartureChecklist({
           </section>
         )}
 
-        {hasIfoodOrders && (
+</details>}
+            {key==='instructions'&&hasIfoodOrders&&<details open={warnings.some(item=>item.missingConfirmation)||undefined} className="px-3 pb-2"><summary className="cursor-pointer py-1.5 text-xs font-semibold text-zinc-400">Responsável pelos códigos iFood</summary>        {hasIfoodOrders && (
           <section className={`mt-3 rounded-2xl border p-4 ${driverConfirmsIfood ? 'border-red-500/25 bg-red-500/[.06]' : 'border-sky-500/20 bg-sky-500/[.05]'}`} aria-label="Responsável pela confirmação iFood">
             <p className="text-[10px] font-black uppercase tracking-[.14em] text-zinc-200">{driverConfirmsIfood ? 'Motoboy confirma no iFood' : 'Loja confirma no iFood'}</p>
             <p className="mt-2 text-xs leading-relaxed text-zinc-400">{driverConfirmsIfood ? 'Solicite o código de 4 dígitos ao cliente, localize o pedido pelo ID iFood e confirme externamente.' : 'Solicite o código de 4 dígitos ao cliente e informe à loja. Não faça confirmação no portal.'}</p>
             {driverConfirmsIfood && <a href="https://confirmacao-entrega-propria.ifood.com.br/" target="_blank" rel="noopener noreferrer" className="mt-3 flex min-h-11 items-center justify-center rounded-xl border border-red-500/30 bg-red-500/15 px-3 text-center text-xs font-black text-red-200">Abrir portal de confirmação iFood ↗</a>}
           </section>
         )}
+
+</details>}
+            </div>;
+          })}
+          {draft&&draft.signature!==signature&&<p role="status" className="text-xs text-amber-300">A rota mudou. Confira os itens novamente.</p>}
+        </section>
 
         {warnings.length > 0 && (
           <section className="mt-3 rounded-2xl border border-red-500/20 bg-red-500/[.05] p-4">
@@ -348,15 +351,6 @@ export function RouteDepartureChecklist({
               ))}
             </div>
           </section>
-        )}
-
-        {drinks.length === 0 && cashFlow.cashOrders.length === 0 && routeCash===0 && !needsCard && warnings.length === 0 && (
-          <div className="mt-4 rounded-2xl border border-emerald-500/20 bg-emerald-500/[.06] p-4">
-            <p className="text-sm font-black text-emerald-300">Saída sem pendências especiais</p>
-            <p className="mt-1 text-xs text-zinc-500">
-              Nenhuma bebida, troco ou alerta crítico registrado nesta rota.
-            </p>
-          </div>
         )}
 
         </div>
