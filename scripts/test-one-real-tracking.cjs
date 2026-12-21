@@ -161,6 +161,26 @@ let servers=[];
  assert.equal(editedDelivery.site_order_commercial.items[0].observation,'Sem cebola');
  assert(preparation.preparationReviewTasks(editedDelivery.preparation_review).some(task=>task.kind==='added'));
  console.log('M02 commercial edit real transaction, auth rejection, replay, stale/conflict, signed outbox and selective kitchen review PASS');
+ // V18: authoritative new catalog product with server-only quote, conflict and replay.
+ const extraId='synthetic-extra-product';
+ await aDb.collection('CatalogoProdutos').doc(extraId).set({name:'Extra sintético',category:'tradicionais',price:5,disponivel:true});
+ const extraBody={orderId:editId,base:revisionPolicy.revisionFingerprint((await editRef.get()).data()),attempt:'synthetic-revision-003',lines:[{quantity:3,observation:'Sem cebola'}],additions:[{id:extraId,quantity:1,observation:'',addonIds:[]}]};
+ const quoteResponse=await request({...extraBody,preview:true});assert.equal(quoteResponse.status,200,await quoteResponse.clone().text());
+ const quote=await quoteResponse.json();assert.equal(quote.total,35);assert.equal((await editRef.get()).data().total,30,'preview is read-only');
+ assert.equal((await request(extraBody)).status,409,'server quote mandatory');
+ await aDb.collection('CatalogoProdutos').doc(extraId).update({price:7});
+ assert.equal((await request({...extraBody,quote:quote.quote})).status,409,'stale catalog quote rejected');
+ const latest=await (await request({...extraBody,preview:true})).json();assert.equal(latest.total,37);
+ const extraResponse=await request({...extraBody,quote:latest.quote});assert.equal(extraResponse.status,200,await extraResponse.clone().text());
+ const added=await extraResponse.json();assert.equal((await editRef.get()).data().total,37);
+ assert.equal((await request({...extraBody,quote:latest.quote})).status,200,'same receipt replay');
+ assert.equal((await editRef.collection('CommercialRevisions').get()).size,2);
+ assert.equal((await fRelay.drainIntegrationOutboxEvent(added.eventId)).sent,1);
+ const addedDelivery=(await editDelivery.get()).data();
+ assert(addedDelivery.site_order_commercial.items.some(i=>i.id===extraId&&i.quantity===1&&i.unit_price===7));
+ assert.equal(addedDelivery.preparation_review.event_id,added.eventId);
+ console.log('V18: new authoritative catalog item, read-only quote, stale price rejected, idempotent receipt, real signed delivery review PASS');
+
 
  await bDb.collection('routes').doc(routeId).set({name:'Synthetic route',started_at:new Date().toISOString(),status:'na_rua'});
  await dRef.update({route_id:routeId,order_index:1,completed:false});
