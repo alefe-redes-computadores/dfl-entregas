@@ -1169,9 +1169,6 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
         <div className="flex flex-col gap-2.5 border-t border-zinc-800/80 p-3.5 pt-3 pb-4">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <span className="text-xs font-black text-zinc-200">Paradas · {totalStops}</span>
-            {!isVirtualRoute&&!isCompleted&&totalStops>0&&<div role="group" aria-label="Densidade dos cartões" className="flex overflow-hidden rounded-lg border border-zinc-700 bg-zinc-950 text-[10px] font-black">
-              {(['compact','detailed'] as const).map(mode=><button key={mode} type="button" aria-pressed={cardDensity===mode} onClick={()=>applyCardDensity(mode)} className="min-h-9 px-2.5 text-zinc-400 aria-pressed:bg-emerald-500/15 aria-pressed:text-emerald-300">{mode==='compact'?'Compacto':'Detalhado'}</button>)}
-            </div>}
             {!isVirtualRoute&&!isCompleted&&attentionCount>0&&<button type="button" onClick={()=>{setRouteToolsOpen(true);}} className="min-h-9 text-[11px] font-bold text-amber-300">{attentionCount} com atenção</button>}
             {route.change_money > 0 && (
               <span className="flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-bold text-amber-500">
