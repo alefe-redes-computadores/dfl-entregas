@@ -100,6 +100,20 @@ DV37–DV39 (texto original recuperado do mandato): DV37 integrar organização 
 | Imagem do acerto ao motoboy | Seis seções fixas, campos zerados, avisos de auditoria, paginação artificial | Imagem única de altura dinâmica: valor líquido, tiles, composição, conferência de caixa, rodapé; detalhada acrescenta rotas e paradas; paginação só por limite de memória; acerto registrado usa só valores gravados | Capturas resumida/detalhada/registrada; contratos legados atualizados por asserção equivalente |
 | Recibo interno do acerto | Lista plana de linhas e vários cartões | Cabeçalho com avatar, valor líquido, seções recolhíveis (Composição, Conferência de caixa, Rotas e serviços, Integridade) e botão "Consultar informações de rotas"; quitação registrada não é tratada como transferência bancária | Captura 390px; histórico não recalculado |
 
+## 8. Referências aprovadas e critérios de aceitação (Guardian ONE)
+
+Parâmetro permanente de avaliação (21/12/2026). Não são telas a copiar: são a linguagem a aplicar em qualquer interface.
+
+- **Superfícies:** fundo `#0C1012`, superfície `#191E20`, elevado `#242B2E`. Valores são referência; não substituem tokens existentes adequados.
+- **Semântica de cor:** sucesso (confirmação/conclusão, verde), informação (contexto/navegação, azul), atenção (pendência/decisão, âmbar), erro (falha/ação destrutiva, vermelho), neutro (informação secundária, cinza).
+- **Hierarquia de ações:** principal (âmbar cheio, uma por contexto), secundária (contorno), contextual (link com chevron).
+- **Composição ONE vs inadequada:** cabeçalho com nome, valor, identificação e endereço; estado em uma linha com ícone; fileira de ações-tile (Pedido, Cliente, Editar) e uma ação principal. Inadequado: cartões aninhados, botões de texto repetidos para cada consulta, rótulos redundantes.
+- **Imagem do acerto ao motoboy (resumida):** marca da loja, "Acerto da diária", nome, data, cartão verde com valor e "Quitação registrada", tiles Rota/Visitas, conferência de caixa (Recebido, Troco, Devolvido à loja), "Obrigado pelo trabalho!". **Detalhada ("Demonstrativo da diária"):** acrescenta composição (diária bruta, adiantamentos, total líquido), conferência confirmada pelo operador, atividade do dia e a nota "Quitação declarada pelo operador. Sem confirmação bancária automática."
+- **Recibo interno:** seletor de dia, avatar + nome + "1 rota · 2 visitas", cartão verde com total líquido, "Quitação registrada" e diária bruta/adiantamentos, seções recolhíveis com ícone e resumo (Composição, Conferência de caixa, Rotas e serviços, Detalhes do registro), link "Consultar rotas", Copiar texto e Compartilhar lado a lado.
+- **Cartão de parada:** ver §6.1.
+
+Critério de aceitação: a candidata é comparada visualmente com estas referências antes de ir à certificação; diferença estrutural não justificada é defeito.
+
 ## 7. Preservação
 
 Preservar sem regressão: PR #33, correções P0 de cadastro, configuração produtiva (Epoch1, FIN01, origem), assinatura do APK, proteções permanentes, centralidade de notificações, Busca 360, Minha Loja (estrutura), inteligência de clientes e organização do menu Mais.
