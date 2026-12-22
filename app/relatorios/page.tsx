@@ -1,7 +1,7 @@
 'use client';
 
 import { LigeiroNote } from '@/components/assistant/LigeiroNote';
-import { reportContextSignals } from '@/lib/operation/ligeiro-signals';
+import { reportContextSignals, revenueExplanation } from '@/lib/operation/ligeiro-signals';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -142,6 +142,7 @@ export default function RelatoriosPage() {
   ]);
 
   const driver = reportContextSignals({ periodKey, current: model.metrics.deliveryOrigins.current, previous: model.metrics.deliveryOrigins.previous, labels: { ifood: 'iFood', food99: '99Food', keeta: 'Keeta', loja: 'Loja' } })[0];
+  const revenueWhy = revenueExplanation({ periodKey, ...model.metrics.sales, money });
   const currentPeriodLabel =
     PERIODS.find((period) => period.value === periodKey)?.label ?? 'Período';
 
@@ -205,7 +206,7 @@ export default function RelatoriosPage() {
             icon={<Wallet size={20} />}
             accentColor="amber"
           />
-          {driver && <div data-ligeiro-band className="col-span-2 rounded-2xl border border-emerald-500/20 bg-emerald-500/[.055] px-3.5 pb-1.5 pt-1"><LigeiroNote domain="financeiro" text={`${driver.title}: ${driver.message}`} action={driver.action} onAction={() => setActiveTab('operacao')} /></div>}
+          {(driver || revenueWhy) && <div data-ligeiro-band className="col-span-2 rounded-2xl border border-emerald-500/20 bg-emerald-500/[.055] px-3.5 pb-1.5 pt-1">{driver && <LigeiroNote domain="financeiro" text={`${driver.title}: ${driver.message}`} action={driver.action} onAction={() => setActiveTab('operacao')} />}{revenueWhy && (driver ? <p className="pb-1.5 text-[11px] leading-relaxed text-zinc-300">{revenueWhy}</p> : <LigeiroNote domain="financeiro" text={revenueWhy} />)}</div>}
           <SummaryCard
             title="Clientes novos"
             value={model.metrics.newCustomerCount}

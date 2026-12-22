@@ -37,6 +37,8 @@ export function assistantDestinations(raw: string, selectedDate = ''): Assistant
     const q = /\b(?:buscar|procurar|encontrar|produto|estoque|no|na|de|do|da|com|ver|mostrar|listar)\b/g;
     const product = subject.replace(q, ' ').replace(/\s+/g, ' ').trim();
     add('stock', 'Estoque', low ? 'Filtrado abaixo do mínimo' : zero ? 'Filtrado: zerados' : 'Buscar produto localmente', url('/estoque', { q: !low && !zero ? product : undefined, filter: low ? 'baixo' : zero ? 'zero' : undefined }));
+  } else if (/\b(sem rota|esperando rota|aguardando rota)\b/.test(query)) {
+    add('unrouted', 'Pedidos sem rota', 'Pendentes, com a rota indicada em cada um', url('/entregas', { date, status: 'pendentes' }));
   } else if (/\b(rotas?|motoboy|motoboys|entregadores?)\b/.test(query)) {
     const filter = /montagem|montando|preparando/.test(query) ? 'montando' : /na rua|andamento|sairam/.test(query) ? 'na-rua' : undefined;
     const routeName = subject.replace(/\b(rotas?|motoboy|motoboys|entregadores?|em|montagem|montando|na|rua|do|da|de|por|com)\b/g, ' ').replace(/\s+/g, ' ').trim();

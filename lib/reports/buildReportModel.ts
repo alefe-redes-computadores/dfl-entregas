@@ -707,6 +707,11 @@ export function buildReportModel(input: {
       totalRevenue: Number(currentRevenue.toFixed(2)),
       totalCustomerCharge: Number(currentCustomerCharge.toFixed(2)),
       totalIfoodSubsidy: Number(currentIfoodSubsidy.toFixed(2)),
+      // Contagem e valor das duas janelas, sobre a mesma população do total.
+      sales: {
+        current: { count: sales.length, revenue: Number(currentRevenue.toFixed(2)) },
+        previous: { count: previousSales.length, revenue: Number(previousRevenue.toFixed(2)) },
+      },
       averageTicket:
         sales.length > 0
           ? Number((currentRevenue / sales.length).toFixed(2))

@@ -84,6 +84,7 @@ export interface ReportModel {
     totalRevenue: number;
     totalCustomerCharge: number;
     totalIfoodSubsidy: number;
+    sales: { current: { count: number; revenue: number }; previous: { count: number; revenue: number } };
     averageTicket: number;
     deliveryVariation: number | null;
     /** Origem de cada entrega DFL nos dois períodos, na mesma população do indicador. */

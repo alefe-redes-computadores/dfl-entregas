@@ -2,7 +2,7 @@
 import { advanceAboveHabit } from '@/lib/operation/ligeiro-signals';
 import { routeCashFlow } from '@/lib/route-cash-flow';
 import { LigeiroNote } from '@/components/assistant/LigeiroNote';
-import { CASH_TERMS, CHANGE_COVERAGE_PENDING, CHANGE_RULE_NOTE, changeExcessNote, changeFundConference, fundScenario, stopLabel } from '@/lib/document-language';
+import { CASH_TERMS, CHANGE_COVERAGE_PENDING, CHANGE_RULE_NOTE, changeExcessNote, changeFundConference, countLabel, fundScenario, stopLabel } from '@/lib/document-language';
 import { Suspense,useEffect,useMemo,useRef,useState } from 'react';
 import { useRouter,useSearchParams } from 'next/navigation';
 import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
@@ -486,15 +486,22 @@ function Content(){
       ...orderedStopRoutes.flatMap(({route,stops})=>[
         {type:'header' as const,line:receiptRouteHeading(route.label,route.orderCount,route.physicalDeliveryCount),color:'#93c5fd',amount:''},
         // Uma parada física aparece uma vez; cada pedido mantém cliente, número, forma e valor próprios.
-        ...stops.flatMap((stop,stopIndex)=>[
-          ...(stop.deliveries.length>1?[{type:'route' as const,line:`${stopLabel(stopIndex+1)} · ${stop.deliveries.length} pedidos no mesmo endereço`,color:'#94a3b8',amount:''}]:[]),
-          ...stop.deliveries.map(delivery=>({
-            type:'detail' as const,
-            line:stop.deliveries.length>1?String(delivery.customer_name||'Cliente'):`${stopLabel(stopIndex+1)} · ${delivery.customer_name||'Cliente'}`,
-            meta:`#${String(delivery.external_order_id||delivery.order_id||delivery.id).slice(-8)}${delivery.ifood_id?' · ID '+delivery.ifood_id:''} · ${delivery.payment_splits?.length?'Dividido':receiptPaymentLabel(delivery.payment_method)}`,
-            color:'#e2e8f0',amount:`R$ ${money(deliveryCustomerCharge(delivery))}`,
-          })),
-        ]),
+        ...stops.flatMap((stop,stopIndex)=>{
+          const grouped=stop.deliveries.length>1;
+          const oneName=grouped&&new Set(stop.deliveries.map(delivery=>String(delivery.customer_name||'').trim())).size===1;
+          return [
+            ...(grouped?[{type:'route' as const,line:`${stopLabel(stopIndex+1)} · ${countLabel(stop.deliveries.length,'pedido','pedidos')}${oneName?` · ${stop.deliveries[0].customer_name||'Cliente'}`:' no mesmo endereço'}`,color:'#e2e8f0',amount:''}]:[]),
+            ...stop.deliveries.map(delivery=>{
+              const identity=`#${String(delivery.external_order_id||delivery.order_id||delivery.id).slice(-8)}${delivery.ifood_id?' · ID '+delivery.ifood_id:''} · ${delivery.payment_splits?.length?'Dividido':receiptPaymentLabel(delivery.payment_method)}`;
+              return {
+                type:'detail' as const,
+                line:oneName?identity:grouped?String(delivery.customer_name||'Cliente'):`${stopLabel(stopIndex+1)} · ${delivery.customer_name||'Cliente'}`,
+                ...(oneName?{}:{meta:identity}),
+                color:'#e2e8f0',amount:`R$ ${money(deliveryCustomerCharge(delivery))}`,
+              };
+            }),
+          ];
+        }),
         ...data.attemptVisits.filter(visit=>visit.routeId===route.routeId).map(visit=>({type:'detail' as const,line:`Tentativa · ${visit.customer} · ${visit.reason} · #${visit.order.slice(-8)}`,color:'#fbbf24',amount:''})),
       ]),
     ];
@@ -503,7 +510,7 @@ function Content(){
     const tiles=[{head:data.completedRoutes===1?'Rota':'Rotas',value:String(data.completedRoutes)},{head:data.orderCount===1?'Pedido':'Pedidos',value:String(data.orderCount)},...(data.physicalDeliveryCount!==data.orderCount?[{head:data.physicalDeliveryCount===1?'Parada':'Paradas',value:String(data.physicalDeliveryCount)}]:[]),...(collectionRows.length?[{head:collectionRows.length===1?'Coleta':'Coletas',value:String(collectionRows.length)}]:[])];
     const compositionRows=[{name:'Valor da diária',value:`R$ ${money(data.fee.amount)}`,color:'#f8fafc'},...(data.totalAdditions>0?[{name:'Acréscimos',value:`+ R$ ${money(data.totalAdditions)}`,color:'#34d399'}]:[]),...(data.totalVales>0?[{name:'Abatimentos',value:`− R$ ${money(data.totalVales)}`,color:'#fb7185'}]:[])];
     const cashRows=[...(data.cashInHand>0?[{label:CASH_TERMS.received,value:data.cashInHand,color:'#7dd3fc'}]:[]),...(data.cashChange>0?[{label:CASH_TERMS.change,value:data.cashChange,color:'#fbbf24'}]:[]),...(exportPolicy.detailed&&data.cashCollected>0?[{label:CASH_TERMS.orders,value:data.cashCollected,color:'#f8fafc'}]:[]),...(data.cashHandedOverAmount>0?[{label:CASH_TERMS.toReturn,value:data.cashHandedOverAmount,color:'#6ee7b7'}]:[]),...(data.retainedCash>0?[{label:CASH_TERMS.kept,value:data.retainedCash,color:'#fbbf24'}]:[])];
-    const heroTop=321,heroHeight=190,tilesTop=heroTop+heroHeight+22,tilesHeight=104,compTop=tilesTop+tilesHeight+22,showTotal=compositionRows.length>1||data.excessDeductions>0||data.liquidFee!==data.fee.amount,compHeight=showTotal?84+compositionRows.length*54+66:0,fundNote=bagFund>0?(changeAboveFund>0?changeExcessNote(changeAboveFund,money):fundConference):'',fundHeight=cashScenario?236:fundNote.length>72?142:112,cashTop=compTop+(compHeight?compHeight+22:0),cashReturn=cashRows.find(row=>row.label===CASH_TERMS.toReturn),cashKept=cashRows.find(row=>row.label===CASH_TERMS.kept),cashPlain=cashRows.filter(row=>row!==cashReturn&&row!==cashKept),cashHeight=cashRows.length?78+cashPlain.length*46+(cashReturn?84:0)+(cashKept?46:0)+14+(changeRule?36:0)+(bagFund>0?fundHeight+18:0):0,detailTopBase=cashTop+(cashHeight?cashHeight+22:0);
+    const heroTop=321,heroHeight=190,tilesTop=heroTop+heroHeight+22,tilesHeight=104,compTop=tilesTop+tilesHeight+22,showTotal=compositionRows.length>1||data.excessDeductions>0||data.liquidFee!==data.fee.amount,compHeight=showTotal?84+compositionRows.length*54+66:0,fundNote=bagFund>0?(changeAboveFund>0?changeExcessNote(changeAboveFund,money):fundConference):'',fundHeight=cashScenario?330:fundNote.length>72?142:112,cashTop=compTop+(compHeight?compHeight+22:0),cashReturn=cashRows.find(row=>row.label===CASH_TERMS.toReturn),cashKept=cashRows.find(row=>row.label===CASH_TERMS.kept),cashPlain=cashRows.filter(row=>row!==cashReturn&&row!==cashKept),cashHeight=cashRows.length?78+cashPlain.length*46+(cashReturn?84:0)+(cashKept?46:0)+14+(changeRule?36:0)+(bagFund>0?fundHeight+18:0):0,detailTopBase=cashTop+(cashHeight?cashHeight+22:0);
     for(let pageIndex=0;pageIndex<imagePages.length;pageIndex++){
     const settlementImageRows=imagePages[pageIndex];
     const visibleImageRows=settlementImageRows;
@@ -559,11 +566,13 @@ function Content(){
         label(CASH_TERMS.fund,92,noteY+28,'800 26px Arial','#bae6fd',560);
         ctx.textAlign='right';ctx.font='900 30px Arial';ctx.fillStyle='#f8fafc';ctx.fillText(`R$ ${money(bagFund)}`,988,noteY+28);ctx.textAlign='left';
         if(cashScenario){
-          const line=(name:string,value:number,y:number,size:number,color:string)=>{label(name,92,y,`800 ${size}px Arial`,'#cbd5e1',600);ctx.textAlign='right';ctx.font=`900 ${size+6}px Arial`;ctx.fillStyle=color;ctx.fillText(`R$ ${money(value)}`,988,y);ctx.textAlign='left';};
-          line('Saldo do fundo, se o troco saiu dele',cashScenario.balance,noteY+72,22,'#f8fafc');
-          ctx.fillStyle='#2b4650';ctx.fillRect(92,noteY+96,896,2);
-          line('Nesse caso, em espécie ao todo',cashScenario.total,noteY+142,26,'#7dd3fc');
-          label('O app não registra de onde saiu o troco: confirme na conferência.',92,noteY+184,'600 21px Arial','#a8b3c2',896);
+          const amountRow=(name:string,value:number,y:number)=>{label(name,92,y,'700 22px Arial','#cbd5e1',600);ctx.textAlign='right';ctx.font='800 26px Arial';ctx.fillStyle='#f8fafc';ctx.fillText(`R$ ${money(value)}`,988,y);ctx.textAlign='left';};
+          amountRow('Saldo estimado do fundo',cashScenario.balance,noteY+70);
+          round(88,noteY+92,904,188,18,'#22333d');
+          label('Se todo o troco saiu do fundo',112,noteY+130,'700 22px Arial','#a8b3c2',856);
+          label(`R$ ${money(cashScenario.total)}`,112,noteY+182,'900 38px Arial','#7dd3fc',856);
+          label('Total estimado em espécie',112,noteY+222,'800 23px Arial','#e2e8f0',856);
+          label('Estimativa: confirme a origem do troco no acerto.',112,noteY+256,'600 20px Arial','#a8b3c2',856);
         }else{
         ctx.font='600 22px Arial';
         receiptWrapTwo(fundNote,value=>ctx.measureText(value).width<=896).forEach((part,index)=>{if(part)label(part,92,noteY+68+index*30,'600 22px Arial','#cbd5e1',896);});

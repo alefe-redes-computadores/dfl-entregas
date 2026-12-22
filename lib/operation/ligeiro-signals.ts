@@ -189,3 +189,16 @@ export function reportContextSignals(input:{periodKey:string;current:readonly {o
     message:`${change>0?'+':'−'}${Math.abs(change)} pedidos (total ${total>0?'+':'−'}${Math.abs(total)}).`,
     action:'Ver por origem',target:'origem',tone:total>0?'emerald':'amber'}];
 }
+
+/** Explica a variação do valor dos pedidos por aritmética exata: quantidade × valor médio, sem prever nem recomendar. */
+export function revenueExplanation(input:{periodKey:string;current:{count:number;revenue:number};previous:{count:number;revenue:number};money:(value:number)=>string}):string|null{
+  const {current,previous,money}=input;
+  if(input.periodKey==='all'||current.count<10||previous.count<10||previous.revenue<=0)return null;
+  const change=current.revenue-previous.revenue;
+  if(Math.abs(change)*20<previous.revenue)return null; // abaixo de 5% não há o que explicar
+  const previousTicket=previous.revenue/previous.count;
+  const byCount=Math.round((current.count-previous.count)*previousTicket*100)/100;
+  const byTicket=Math.round((change-byCount)*100)/100;
+  const signed=(value:number)=>`${value<0?'−':'+'}${money(Math.abs(value))}`;
+  return `Valor dos pedidos ${signed(change)}: ${signed(byCount)} pela quantidade e ${signed(byTicket)} pelo valor médio.`;
+}

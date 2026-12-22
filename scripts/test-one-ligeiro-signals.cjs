@@ -67,6 +67,22 @@ const cash=A.ligeiroAttention({products:[],motoboys:[mb],dateKey:cashDay,
   routes:[{id:'r1',motoboy_id:'m1',operational_date:cashDay,change_money:10,status:'fechada'}],
   deliveries:[{id:'d1',route_id:'r1',completed:true,payment_method:'dinheiro',value:40,change_for:100,is_paid:false,operational_date:cashDay,created_at:'2026-12-22T15:00:00Z'}]});
 assert.equal(cash[0]?.href,'/motoboys/acerto?id=m1&date=2026-12-22');
+// Busca: quem espera rota vem antes do resto, com o mesmo critério L01.
+const waiting=A.ligeiroAttention({products:[],routes:[],dateKey:'2026-12-22',nowMs:Date.parse('2026-12-22T20:00:00Z'),deliveries:[{id:'w1',created_at:'2026-12-22T19:20:00Z'},{id:'w2',created_at:'2026-12-22T19:30:00Z'},{id:'w3',created_at:'2026-12-22T19:55:00Z'}]});
+assert.equal(waiting[0].href,'/entregas?status=pendentes');assert.equal(waiting[0].signal.title,'2 pedidos esperando rota');assert.match(waiting[0].signal.message,/há 40 min/);
+// Relatórios: quantidade + valor médio somam exatamente a variação; amostra pequena ou variação mínima silenciam.
+const why=(c,p,key='7d')=>L.revenueExplanation({periodKey:key,current:c,previous:p,money:v=>`R$ ${v.toFixed(2)}`});
+assert.equal(why({count:12,revenue:720},{count:10,revenue:500}),'Valor dos pedidos +R$ 220.00: +R$ 100.00 pela quantidade e +R$ 120.00 pelo valor médio.');
+assert.equal(why({count:9,revenue:900},{count:20,revenue:500}),null);
+assert.equal(why({count:12,revenue:510},{count:12,revenue:500}),null);
+assert.equal(why({count:12,revenue:900},{count:12,revenue:500},'all'),null);
+// Estoque: antecipa só com consumo registrado suficiente e antes de chegar ao mínimo.
+const stockNow=Date.parse('2026-12-22T20:00:00Z');
+const bread={id:'b',name:'Pão',active:true,unit:'un',current_quantity:30,minimum_quantity:20,lead_time_days:5};
+const uses=Array.from({length:14},(_,n)=>n+1).map(i=>({id:'m'+i,product_id:'b',type:'saida',quantity:4,occurred_at:new Date(stockNow-i*86400000).toISOString()}));
+const restock=A.ligeiroAttention({deliveries:[],routes:[],products:[bread],movements:uses,dateKey:'2026-12-22',nowMs:stockNow});
+assert.equal(restock[0]?.signal.title,'Repor Pão em breve');assert.equal(restock[0].href,'/estoque/compras');
+assert.deepEqual(A.ligeiroAttention({deliveries:[],routes:[],products:[bread],movements:uses.slice(0,1),dateKey:'2026-12-22',nowMs:stockNow}),[],'uma saída não sustenta antecipação');
 // Formulário: avisa pedido em aberto no mesmo endereço, sem bloquear; concluído ou outro dia não conta.
 const open1={id:'o1',customer_name:'Ana',address_string:'Rua das Flores, 100',completed:false};
 const ask=(over,address='Rua das Flores, 100')=>L.openOrdersAtAddress({address,dayKey:'d',routes:[],deliveries:[{...open1,...over}],dayOf:()=>'d'});

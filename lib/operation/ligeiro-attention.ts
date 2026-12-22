@@ -1,11 +1,13 @@
 /** O que pede atenção agora, pelos mesmos sinais e autoridades das telas. Usado pela busca. */
-import type { Delivery, Motoboy, Route, StockProduct } from '@/types';
+import type { Delivery, Motoboy, Route, StockMovement, StockProduct } from '@/types';
+import { buildStockRecommendations } from '@/lib/stock-intelligence';
 import { changeFundExcess, getMotoboyDayData } from '@/lib/motoboy-analytics';
 import { routeContextSignals, stockContextSignals, type ContextualSignal } from '@/lib/operation/contextual-signals';
 import { chooseContextualSignal } from '@/lib/operation/assistant-signal-priority';
 import { stockLevel, stockBelowConfiguredMinimum } from '@/lib/stock';
 import { departureChangeShortfalls } from '@/lib/operation/departure-change';
 import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
+import { unroutedMinutes, waitingLabel } from '@/lib/operation/ligeiro-signals';
 
 /** Caixa a conferir no dia, pela mesma projeção do acerto: nenhuma conta paralela. Usado na busca e nos alertas. */
 export function ligeiroCashChecks(input:{deliveries:readonly Delivery[];routes:readonly Route[];motoboys?:readonly Motoboy[];dateKey:string}):{signal:ContextualSignal;href:string}[]{
@@ -16,20 +18,29 @@ export function ligeiroCashChecks(input:{deliveries:readonly Delivery[];routes:r
   });
 }
 
-export function ligeiroAttention(input:{deliveries:readonly Delivery[];routes:readonly Route[];products:readonly StockProduct[];motoboys?:readonly Motoboy[];dateKey:string}):{signal:ContextualSignal;href:string}[]{
+export function ligeiroAttention(input:{deliveries:readonly Delivery[];routes:readonly Route[];products:readonly StockProduct[];motoboys?:readonly Motoboy[];movements?:readonly StockMovement[];dateKey:string;nowMs?:number}):{signal:ContextualSignal;href:string}[]{
+  // L01: quem espera rota vem primeiro; é o fato que envelhece enquanto ninguém age.
+  const nowMs=input.nowMs??Date.now();
+  const rows=input.deliveries.map(d=>({id:d.id,minutes:unroutedMinutes(d,nowMs)})).filter((row):row is {id:string;minutes:number}=>row.minutes!==null);
+  const waiting=rows.map(row=>row.minutes);
+  const semRota=waiting.length?[{signal:{id:'sem-rota',title:waiting.length===1?'1 pedido esperando rota':`${waiting.length} pedidos esperando rota`,message:`${waiting.length===1?'Aguarda':'O mais antigo aguarda'} ${waitingLabel(Math.max(...waiting))}.`,action:'Ver',target:'rotas',tone:'amber' as const},href:rows.length===1?`/entregas/details?id=${encodeURIComponent(rows[0].id)}`:'/entregas?status=pendentes'}]:[];
   const troco=departureChangeShortfalls(input.routes,input.deliveries);
   const retornos=input.deliveries.filter(isAwaitingRedelivery).length;
   const active=input.products.filter(p=>p.active);
   const zero=active.filter(p=>stockLevel(p)==='zero').length;
   const low=active.filter(stockBelowConfiguredMinimum).length;
+  // Antecipação com evidência: ainda acima do mínimo, mas o consumo registrado o alcança antes da reposição chegar.
+  const soon=buildStockRecommendations([...active],[...(input.movements??[])],new Date(nowMs)).filter(r=>r.usesHistory&&r.reorderDue&&!r.minimumReached);
+  const first=active.find(p=>p.id===[...soon].sort((a,b)=>(a.daysUntilMinimum??0)-(b.daysUntilMinimum??0))[0]?.productId);
+  const antecipar=first?[{signal:{id:'repor',title:soon.length===1?`Repor ${first.name} em breve`:`${soon.length} produtos pedem reposição em breve`,message:'Pelo consumo registrado, o mínimo chega antes do prazo de reposição.',action:'Ver compra',target:'compras',tone:'amber' as const},href:'/estoque/compras'}]:[];
   const groups:[readonly ContextualSignal[],(target:string)=>string][]=[
     [routeContextSignals({dateKey:input.dateKey,montando:0,rua:0,prontas:0,troco}),()=>troco.length===1?`/rotas/details?id=${encodeURIComponent(troco[0].id)}`:'/rotas'],
     [routeContextSignals({dateKey:input.dateKey,montando:0,rua:0,prontas:0,retornos}),()=>'/rotas'],
     [stockContextSignals({zero,low,openPurchases:0}),()=>'/estoque'],
   ];
   const caixa=ligeiroCashChecks(input);
-  return [...caixa,...groups.flatMap(([signals,href])=>{
+  return [...semRota,...caixa,...groups.flatMap(([signals,href])=>{
     const signal=chooseContextualSignal(signals,new Set());
     return signal?[{signal,href:href(signal.target)}]:[];
-  })];
+  }),...antecipar];
 }
