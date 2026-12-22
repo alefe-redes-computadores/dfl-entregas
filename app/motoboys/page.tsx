@@ -17,6 +17,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { normalizeName } from '@/lib/motoboy-analytics';
 import { isSuperadminUid } from '@/lib/access/roles';
 import { saoPauloDateKey } from '@/lib/reports/time';
+import { useServerQueuePending } from '@/hooks/useServerQueuePending';
 import { shiftClosingSteps } from '@/lib/operation/shift-closing';
 import { readWriteJournal, writeJournalSummary, WRITE_JOURNAL_EVENT } from '@/lib/operation/operational-write-journal';
 import {buildPendingMotoboySettlements} from '@/lib/motoboy-settlement-tasks';
@@ -66,7 +67,8 @@ function MotoboysPageView() {
   const uid=useAppStore(s=>s.user?.uid);
   const [unconfirmedWrites,setUnconfirmedWrites]=useState(0);
   useEffect(()=>{const refresh=()=>{const journal=writeJournalSummary(readWriteJournal(uid));setUnconfirmedWrites(journal.pending+journal.unverified);};refresh();window.addEventListener(WRITE_JOURNAL_EVENT,refresh);return()=>window.removeEventListener(WRITE_JOURNAL_EVENT,refresh);},[uid]);
-  const closingSteps=useMemo(()=>shiftClosingSteps({...context.closing,unconfirmedWrites}),[context,unconfirmedWrites]);
+  const serverQueuePending=useServerQueuePending(uid);
+  const closingSteps=useMemo(()=>shiftClosingSteps({...context.closing,unconfirmedWrites,serverQueuePending}),[context,unconfirmedWrites,serverQueuePending]);
   const items=context.items;
   const onRouteIds=new Set(context.dayRoutes.filter(r=>r.status==='aberta'&&(r.started_at||r.departure_time)).map(r=>r.motoboy_id));
   const activeCount = useMemo(() => motoboys.reduce((n, item) => n + Number(item.active), 0), [motoboys]);

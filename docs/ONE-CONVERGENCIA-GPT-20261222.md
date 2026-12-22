@@ -53,3 +53,8 @@ Substitui a tabela anterior onde ela citava a `main` do Site.
 | Contexto do Bão (L28) | Sem envelope de fatos combinados com o cliente | Observação do pedido já aparece | Depende de contrato a definir; nada foi inferido |
 
 Pendente para homologação conjunta: revisão de um pedido real de teste do início ao fim, rastreio e Pix.
+
+## Reconferência com a PR #188 (`ccd3d945`, 22/12 à noite)
+- 14 commits desde `8877523c`. Nenhum arquivo de integração, API de pedidos ou relay mudou; as mudanças são de Admin, vitrine, Bão, urgência de agendados e horário da loja.
+- `test-fin01-bilateral.cjs` do Site, contra esta branch: passa depois de o teste carregar `lib/integration/server/receiptIntegrity.ts` no receptor do Entregas (conferido em cópia descartável).
+  Sem isso ele falha com `Unexpected import ./receiptIntegrity`: ajuste pendente no teste, do lado do Site, para quando este Entregas for a referência.

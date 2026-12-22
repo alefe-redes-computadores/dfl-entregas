@@ -36,10 +36,43 @@ A leitura é assíncrona: nada deve escrever estado persistido antes da hidrata�
 até lá e o adaptador ignora gravações nesse intervalo. Laboratórios que injetam dados precisam esperar o mesmo
 (`persist.onFinishHydration`), como o de `test-r85-browser-lab.cjs`.
 
-## O que o IndexedDB não resolve
-- Também tem cota e pode falhar; o aviso continua.
-- A gravação é assíncrona: encerrar o app no mesmo instante de uma mudança pode perder a última cópia local.
-  A escrita no Firestore não depende dela; preferências e `ifoodPendingConfirmations` dependem.
-- Voltar à versão anterior **sem internet** (só na web) mostra listas vazias até reconectar.
+## Três estados de uma alteração
+| Estado | Onde vive | Quem confirma |
+|---|---|---|
+| Na tela | Zustand | ninguém: não é prova de nada |
+| No aparelho | fila do Firestore (autoridade do que não subiu) e cópia Dexie (projeção para abrir rápido) | o banco local |
+| No servidor | Firestore | o servidor |
+
+Operações de dinheiro, saída, fechamento, acerto e estoque usam transação: sem servidor falham e não são apresentadas como feitas.
+As escritas enfileiráveis aparecem na tela antes da confirmação; enquanto `waitForPendingWrites` não resolve (mais de 2 s),
+o app avisa que o servidor ainda não recebeu, inclusive depois de reaberto. O fechamento do turno nos acertos também acusa.
+
+## Encerramento abrupto (medido)
+`scripts/test-one-firestore-durability-browser.cjs` (job `chromium`): Chromium com perfil em disco, sem rede, `SIGKILL`.
+
+| Morto depois de | Ficou no aparelho | Chegou ao servidor ao reconectar |
+|---|---|---|
+| 0 ms | não | não |
+| 25, 100, 500 ms | sim | sim |
+
+Lotes nunca ficaram pela metade. A janela de perda é de milissegundos, está dentro do SDK e não é eliminável sem uma
+segunda fila, que seria uma autoridade concorrente. Preferências que não existem no servidor (privacidade, tema, alertas)
+são gravadas de forma síncrona.
+
+## Recuperação e retorno
+- Cópia apagada pelo aparelho: aviso próprio, em vez de parecer aparelho novo. O app pede armazenamento persistente.
+- Versão corretiva que volte funções antigas **deve manter `lib/store/`**: assim não há migração reversa.
+- Se for preciso instalar uma versão sem essa camada: Diagnóstico → Informações técnicas → "Preparar retorno à versão
+  anterior", antes da troca. Se o app novo não abrir, o retorno só tem dados com internet.
+- O retorno não ressuscita registros no servidor: as rotinas de abertura só atualizam documentos existentes.
+
+## Hidratação seletiva (avaliada, não adotada)
+A leitura completa custa ~250 ms com 2.939 pedidos (CPU 4×). Carregar só os dias recentes exigiria que cálculos de
+numeração, financeiro e histórico soubessem que a lista é parcial, e que a gravação por diferença não apagasse o que
+não foi lido. O ganho não paga o risco agora; os blocos por dia deixam esse caminho aberto.
+
+## Limites
+- IndexedDB também tem cota e pode falhar; o aviso continua.
+- Offline, o app não mescla leituras vindas só do cache do Firestore: o que não estiver na cópia local reaparece ao reconectar.
 - Duas abas na web podem deixar registros órfãos no banco, invisíveis ao app.
 - Falta conferir em aparelho físico (WebView do APK), junto com a homologação.

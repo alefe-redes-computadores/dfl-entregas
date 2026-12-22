@@ -5,6 +5,7 @@ import { AlertTriangle, CloudOff, RotateCw } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { readWriteJournal, WRITE_JOURNAL_EVENT, writeJournalSummary, type WriteKind, type WriteReceipt } from '@/lib/operation/operational-write-journal';
 import { mayReconcileAfterReconnect, RECONNECT_DELAY_MS } from '@/lib/operation/reconnect-policy';
+import { useServerQueuePending } from '@/hooks/useServerQueuePending';
 import { LOCAL_SNAPSHOT_EVENT, localSnapshotProblem, type LocalSnapshotProblem } from '@/lib/store/operationalPersistStorage';
 import { supersededRecovery } from '@/lib/operation/operational-sync-attempt';
 
@@ -18,6 +19,7 @@ export function ConnectivityRecovery() {
   const [pending, setPending] = useState(0);
   const [unverified, setUnverified] = useState(0);
   const [open, setOpen] = useState<WriteReceipt[]>([]);
+  const serverQueue = useServerQueuePending(owner);
   const [snapshotProblem, setSnapshotProblem] = useState<LocalSnapshotProblem>(null);
   useEffect(() => {
     const refresh = () => setSnapshotProblem(localSnapshotProblem());
@@ -93,18 +95,19 @@ export function ConnectivityRecovery() {
     };
   }, [owner]);
 
-  const fullNotice = snapshotProblem ? <div role="status" data-storage-problem={snapshotProblem} className="mx-3 mt-2 flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/[.08] px-3 py-2 text-xs text-amber-100"><AlertTriangle size={17} className="mt-0.5 shrink-0"/><div><span className="font-semibold">{snapshotProblem==='full'?'Armazenamento do app cheio neste aparelho':'Cópia local não pôde ser aberta'}</span><p className="mt-0.5 text-[11px] leading-relaxed text-amber-200/85">{snapshotProblem==='full'?'A cópia para uso sem internet parou de ser atualizada. Mantenha a internet ligada.':'Os dados guardados foram preservados. Mantenha a internet ligada e reabra o app.'}</p></div></div> : null;
-  if (!owner || (online && !unverified && !pending)) return owner ? fullNotice : null;
+  const fullNotice = snapshotProblem ? <div role="status" data-storage-problem={snapshotProblem} className="mx-3 mt-2 flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/[.08] px-3 py-2 text-xs text-amber-100"><AlertTriangle size={17} className="mt-0.5 shrink-0"/><div><span className="font-semibold">{snapshotProblem==='full'?'Armazenamento do app cheio neste aparelho':snapshotProblem==='lost'?'A cópia local foi apagada pelo aparelho':'Cópia local não pôde ser aberta'}</span><p className="mt-0.5 text-[11px] leading-relaxed text-amber-200/85">{snapshotProblem==='full'?'A cópia para uso sem internet parou de ser atualizada. Mantenha a internet ligada.':snapshotProblem==='lost'?'Mantenha a internet ligada até os dados serem recarregados do servidor.':'Os dados guardados foram preservados. Mantenha a internet ligada e reabra o app.'}</p></div></div> : null;
+  if (!owner || (online && !unverified && !pending && !serverQueue)) return owner ? fullNotice : null;
   return (<>
     {fullNotice}
     <div role="status" aria-live="polite" className="mx-3 mt-2 flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/[.08] px-3 py-2 text-xs text-amber-100">
       {!online ? <CloudOff size={17} className="mt-0.5 shrink-0" /> : unverified ? <AlertTriangle size={17} className="mt-0.5 shrink-0" /> : <RotateCw size={17} className="mt-0.5 shrink-0 animate-spin" />}
       <div>
-        <span className="font-semibold">{!online ? 'Sem conexão detectada' : unverified ? 'Operações anteriores precisam de conferência' : 'Aguardando confirmação do servidor'}</span>
+        <span className="font-semibold">{!online ? 'Sem conexão detectada' : unverified ? 'Operações anteriores precisam de conferência' : 'Aguardando confirmação do servidor'}</span>{serverQueue&&<p data-server-queue className="mt-0.5 text-[11px] font-semibold text-amber-100">Há alterações guardadas neste aparelho que o servidor ainda não recebeu.</p>}
         <p className="mt-0.5 text-[11px] leading-relaxed text-amber-200/85">
           {!online ? 'Dados locais podem estar desatualizados; gravações críticas não devem ser consideradas confirmadas.' :
            unverified ? `${unverified} ${unverified===1?'operação':'operações'} sem confirmação conhecida após reinício. Confira o histórico antes de repetir.` :
-           `${pending} ${pending===1?'gravação':'gravações'} aguardando resposta. A posição visual não é prova de sincronização.`}
+           pending ? `${pending} ${pending===1?'gravação':'gravações'} aguardando resposta. A posição visual não é prova de sincronização.` :
+           'O envio segue automaticamente. Não apague os dados do app antes disso.'}
         </p>
         {open.length>0&&<details data-ligeiro-sync className="mt-1"><summary className="flex min-h-11 cursor-pointer items-center text-[11px] font-bold text-amber-100">Ver o que falta confirmar</summary>
           <ul className="space-y-1 pb-1">{open.slice(-6).map(entry=><li key={entry.token} className="flex justify-between gap-3 text-[11px] text-amber-200/90"><span className="min-w-0">{KIND_LABEL[entry.kind]} · {clock(entry.at)}</span><span className="shrink-0 font-semibold">{entry.status==='pending'?'Aguardando':'Conferir'}</span></li>)}</ul>

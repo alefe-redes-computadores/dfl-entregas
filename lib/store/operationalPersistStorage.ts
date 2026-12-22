@@ -14,7 +14,7 @@ import { openSnapshotDatabase, type SnapshotDatabase } from './snapshotDatabase'
  * - Falha de gravação não interrompe a operação em curso (o envio ao servidor segue).
  */
 export const LOCAL_SNAPSHOT_EVENT = 'dfl-local-snapshot';
-export type LocalSnapshotProblem = 'full' | 'unreadable' | null;
+export type LocalSnapshotProblem = 'full' | 'unreadable' | 'lost' | null;
 let problem: LocalSnapshotProblem = null;
 export const localSnapshotProblem = () => problem;
 const mark = (value: LocalSnapshotProblem) => {
@@ -43,6 +43,9 @@ export const fingerprint = (raw: string) => {
   return `${raw.length}:${(hash >>> 0).toString(36)}`;
 };
 const marker = (name: string) => `${name}:idb`;
+/** Preferências que só existem neste aparelho: gravadas na hora, sem esperar o banco. */
+const LOCAL_ONLY = ['isPrivacyMode', 'theme', 'routeAlertsEnabled'] as const;
+const preferencesKey = (name: string) => `${name}:prefs`;
 
 /** Recorte estável: a mesma lista de origem devolve o mesmo recorte. */
 const heads = new WeakMap<readonly unknown[], Map<number, unknown[]>>();
@@ -56,8 +59,13 @@ export function stableHead<T>(rows: T[], limit: number): T[] {
 }
 
 /** Importado junto: buscar o pedaço só na hora de ler atrasava a abertura. */
-const browserDatabase = (name: string): SnapshotDatabase | null =>
-  typeof indexedDB === 'undefined' ? null : openSnapshotDatabase(name);
+let askedToKeep = false;
+const browserDatabase = (name: string): SnapshotDatabase | null => {
+  if (typeof indexedDB === 'undefined') return null;
+  // Pede ao sistema que não descarte o banco quando faltar espaço; a resposta não bloqueia nada.
+  if (!askedToKeep && typeof navigator !== 'undefined') { askedToKeep = true; void navigator.storage?.persist?.().catch(() => undefined); }
+  return openSnapshotDatabase(name);
+};
 
 export function operationalPersistStorage<S extends object>(open: () => Store, database: (name: string) => SnapshotDatabase | null | Promise<SnapshotDatabase | null> = browserDatabase) {
   let storage: Store | null = null;
@@ -66,12 +74,29 @@ export function operationalPersistStorage<S extends object>(open: () => Store, d
   /** 'reading' e 'locked' não gravam; 'web' é a retaguarda no Web Storage. */
   let mode: 'reading' | 'web' | 'db' | 'locked' = 'reading';
   let lastWeb: { name: string; version?: number; state: S; raw: string } | null = null;
-  let legacyMark: string | null = null;
   let pending: { name: string; value: Value<S> } | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let writing: Promise<void> = Promise.resolve();
 
   const read = (name: string) => { try { return target().getItem(name); } catch { return null; } };
+  let marked = false;
+  const setMarker = (name: string) => {
+    if (marked) return;
+    try { target().setItem(marker(name), '1'); marked = true; } catch { /* sem espaço: tenta na próxima */ }
+  };
+  let lastPreferences = '';
+  const savePreferences = (name: string, state: S) => {
+    const source = state as Slices;
+    const text = JSON.stringify(Object.fromEntries(LOCAL_ONLY.filter(key => source[key] !== undefined).map(key => [key, source[key]])));
+    if (text === lastPreferences || text === '{}') return;
+    try { target().setItem(preferencesKey(name), text); lastPreferences = text; } catch { /* o banco ainda recebe */ }
+  };
+  const withPreferences = (name: string, state: S): S => {
+    try {
+      const kept = JSON.parse(read(preferencesKey(name)) || '{}') as Slices;
+      return { ...state, ...Object.fromEntries(LOCAL_ONLY.filter(key => kept[key] !== undefined).map(key => [key, kept[key]])) } as S;
+    } catch { return state; }
+  };
 
   const fromWeb = (name: string, raw: string | null): Value<S> | null => {
     mode = 'web';
@@ -97,8 +122,7 @@ export function operationalPersistStorage<S extends object>(open: () => Store, d
       if (!check || Object.keys(state).some(key => !same(key))) throw new Error('SNAPSHOT_READBACK_FAILED');
       db!.adopt(state);
       mode = 'db';
-      try { target().setItem(marker(name), '1'); } catch { /* sem espaço: a liberação marca depois */ }
-      legacyMark = fingerprint(raw);
+      setMarker(name);
       return value;
     } catch {
       try { await db!.clear(); } catch { /* a origem continua intacta */ }
@@ -123,21 +147,19 @@ export function operationalPersistStorage<S extends object>(open: () => Store, d
     if (raw !== null && snapshot?.info.legacy !== fingerprint(raw)) return adopt(name, raw);
     mode = 'db';
     if (!snapshot) {
-      // Aparelho sem cópia anterior: a partir daqui o banco é a fonte.
-      try { target().setItem(marker(name), '1'); } catch { /* sem espaço: segue sem a marca */ }
+      // Já houve cópia e ela sumiu (limpeza do sistema): não é o mesmo que aparelho novo.
+      if (read(marker(name))) mark('lost');
       return null;
     }
-    legacyMark = snapshot.info.legacy;
     if (raw !== null) {
       // Segunda abertura com o banco conferido: libera a cópia antiga.
       try {
         target().removeItem(name);
-        legacyMark = null;
-        target().setItem(marker(name), '1');
+        setMarker(name);
         await db.setLegacy(null);
       } catch { /* a cópia antiga permanece; tenta de novo depois */ }
     }
-    return { state: snapshot.state as S, version: snapshot.info.version };
+    return { state: withPreferences(name, snapshot.state as S), version: snapshot.info.version };
   };
 
   const write = async () => {
@@ -145,8 +167,9 @@ export function operationalPersistStorage<S extends object>(open: () => Store, d
     pending = null;
     if (!next || mode !== 'db') return;
     try {
-      await db!.write(next.value.state as Slices, { version: next.value.version, legacy: legacyMark });
-      mark(null);
+      await db!.write(next.value.state as Slices, { version: next.value.version });
+      setMarker(next.name);
+      if (problem !== 'lost') mark(null);
     } catch {
       mark('full');
     }
@@ -165,6 +188,7 @@ export function operationalPersistStorage<S extends object>(open: () => Store, d
     setItem: (name: string, value: Value<S>) => {
       if (mode === 'reading' || mode === 'locked') return;
       if (mode === 'db') {
+        savePreferences(name, value.state);
         pending = { name, value };
         if (timer === null) timer = setTimeout(() => { void flush(); }, 0);
         return;
@@ -184,10 +208,12 @@ export function operationalPersistStorage<S extends object>(open: () => Store, d
       }
     },
     removeItem: async (name: string) => {
-      pending = null; lastWeb = null; legacyMark = null;
+      pending = null; lastWeb = null;
       await writing;
       target().removeItem(name);
       target().removeItem(marker(name));
+      target().removeItem(preferencesKey(name));
+      marked = false; lastPreferences = '';
       await db?.clear();
     },
     /** Conclui a gravação pendente (encerramento do app e testes). */
@@ -224,6 +250,23 @@ export function persistedSnapshotSource(
       storage.removeItem(name);
       await found?.db.clear();
       storage.removeItem(marker(name));
+      storage.removeItem(preferencesKey(name));
     },
   };
+}
+
+/**
+ * Antes de voltar a uma versão que só lê o Web Storage: recria a cópia lá, com o que o banco tem agora.
+ * Fica registrada como origem conhecida, então esta versão não a trata como mais nova que o banco.
+ */
+export async function restoreWebCopy(
+  storage: Store, name: string, database: (name: string) => SnapshotDatabase | null | Promise<SnapshotDatabase | null> = browserDatabase,
+): Promise<'restored' | 'nothing' | 'full'> {
+  const db = await database(name);
+  const snapshot = db && await db.load();
+  if (!db || !snapshot) return 'nothing';
+  const raw = JSON.stringify({ state: snapshot.state, version: snapshot.info.version });
+  try { storage.setItem(name, raw); } catch (error) { if (isQuota(error)) return 'full'; throw error; }
+  await db.setLegacy(fingerprint(raw));
+  return 'restored';
 }

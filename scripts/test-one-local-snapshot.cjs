@@ -6,7 +6,7 @@ const {createStore}=require('zustand/vanilla'),{persist}=require('zustand/middle
 require('fake-indexeddb/auto');
 const cache=new Map();
 const load=file=>{if(cache.has(file))return cache.get(file);const m={exports:{}};
-  new Function('require','module','exports',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText)(n=>n.startsWith('.')?load('lib/store/'+n.slice(2)+'.ts'):require(n),m,m.exports);
+  new Function('require','module','exports',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText)(n=>n.startsWith('.')?load(file.slice(0,file.lastIndexOf('/')+1)+n.slice(2)+'.ts'):require(n),m,m.exports);
   cache.set(file,m.exports);return m.exports;};
 const P=load('lib/store/operationalPersistStorage.ts'),D=load('lib/store/snapshotDatabase.ts');
 const named=(name)=>{const e=new Error(name);e.name=name;return e;};
@@ -88,6 +88,24 @@ const dbIds=async db=>(await db.read())?.state.deliveries.map(d=>d.id);
   // 5d. Aparelho novo cujo banco falha depois: não cria uma segunda cópia que passaria por mais nova.
   { const w=webStorage(),d=database();let a=await boot(w,d);await a.store.getState().add({id:'n'});await a.settle();d.fail.load=named('UnknownError');
     a=await boot(w,d);await a.store.getState().add({id:'x'});await a.settle();assert.equal(w.data.has(KEY),false);d.fail.load=null;a=await boot(w,d);assert.deepEqual(ids(a),['n']); }
+  // 5e. Preferência local sobrevive a encerramento antes da gravação no banco.
+  { const w=webStorage(),d=database();let a=await boot(w,d);await a.store.getState().add({id:'p'});await a.settle();d.fail.save=named('AbortError');
+    a.store.setState({theme:'claro'});d.fail.save=null;a=await boot(w,d);assert.equal(a.store.getState().theme,'claro'); }
+  // 5f. Cópia apagada pelo sistema não passa por aparelho novo.
+  { const w=webStorage(),d=database();let a=await boot(w,d);await a.store.getState().add({id:'q'});await a.settle();
+    const gone=database();a=await boot(w,gone);assert.equal(P.localSnapshotProblem(),'lost');await a.store.getState().add({id:'r'});await a.settle();assert.equal(P.localSnapshotProblem(),'lost','aviso permanece nesta sessão'); }
+  // 5g. Preparar retorno: a versão anterior lê a cópia; esta continua tratando o banco como fonte.
+  { const w=webStorage(),d=database();let a=await boot(w,d);await a.store.getState().add({id:'s'});await a.settle();
+    assert.equal(await P.restoreWebCopy(w,KEY,()=>d.open()),'restored');assert.deepEqual(JSON.parse(w.data.get(KEY)).state.deliveries.map(x=>x.id),['s']);
+    await a.store.getState().add({id:'t'});await a.settle();a=await boot(w,d);assert.deepEqual(ids(a),['s','t'],'cópia exportada não sobrepõe o que veio depois');assert.equal(w.data.has(KEY),false);
+    assert.equal(await P.restoreWebCopy(w,'outro',()=>database().open()),'nothing');
+    w.failure=named('QuotaExceededError');assert.equal(await P.restoreWebCopy(w,KEY,()=>d.open()),'full'); }
+  // Aviso de envio pendente: só quando demora, e inclusive o que veio de antes.
+  { const Q=load('lib/operation/server-queue.ts'),seen=[],gates=[];const wait=()=>new Promise(r=>gates.push(r));
+    const w=Q.createServerQueueWatcher({wait,onChange:v=>seen.push(v),delayMs:5}),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+    w.check();gates.shift()();await sleep(15);assert.deepEqual(seen,[],'confirmação rápida não aparece');
+    w.check();await sleep(15);assert.deepEqual(seen,[true]);w.check();gates.shift()();await sleep(1);assert.equal(gates.length,1,'reavalia o que chegou durante a espera');gates.shift()();await sleep(1);assert.deepEqual(seen,[true,false]);
+    w.stop();w.check();assert.equal(gates.length,0); }
   // 6. Versão antiga voltou a gravar no armazenamento anterior: ela prevalece.
   web.data.set(KEY,JSON.stringify({state:{deliveries:[{id:'antiga'}],theme:'claro'},version:0}));
   app=await boot(web,db);assert.deepEqual(ids(app),['antiga']);assert.deepEqual(await dbIds(db),['antiga']);assert.ok(web.data.has(KEY));

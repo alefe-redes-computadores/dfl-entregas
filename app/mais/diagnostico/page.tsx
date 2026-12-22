@@ -9,6 +9,7 @@ import { Activity, BellRing, ChevronLeft, ChevronRight, Clipboard, Database, Ref
 import { toast, operationalErrorExplanation } from '@/lib/operational-toast';
 import {operationalBackTarget,withCurrentOperationalReturnTo} from '@/lib/native/navigation';
 import { useAppStore } from '@/store/useAppStore';
+import { restoreWebCopy } from '@/lib/store/operationalPersistStorage';
 import { ReportMaintenanceCard } from '@/components/reports/ReportMaintenanceCard';
 import {
   clearSyncDiagnostics,
@@ -284,6 +285,16 @@ export default function OperationalDiagnosticsPage() {
     }
   };
 
+  const prepareRollback=async()=>{
+    if(!(await confirmOperationalAction({title:'Preparar retorno?',description:'Guarda neste aparelho uma cópia dos dados atuais no formato antigo. Nada é enviado nem apagado.',confirmLabel:'Guardar cópia'})))return;
+    try{
+      const name=useAppStore.persist.getOptions().name!;
+      const result=await restoreWebCopy(window.localStorage,name);
+      if(result==='restored')toast.success('Cópia guardada.',{description:'Instale a versão anterior antes de fazer novas operações.'});
+      else toast.warning(result==='full'?'Não há espaço para a cópia antiga.':'Não há cópia local para guardar.',{description:'Volte de versão somente com internet.'});
+    }catch{toast.error('Não foi possível guardar a cópia.');}
+  };
+
   if (!user || !isAdmin) return null;
 
   return (
@@ -325,6 +336,10 @@ export default function OperationalDiagnosticsPage() {
       </section>
 
       <details className="mt-3 space-y-2 rounded-2xl border border-zinc-800 p-3"><summary className="min-h-11 cursor-pointer text-sm font-bold text-zinc-200">Informações técnicas do aparelho</summary>
+      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-3">
+        <p className="text-xs leading-relaxed text-zinc-400">Se for preciso instalar uma versão anterior, guarde antes uma cópia que ela consiga ler sem internet.</p>
+        <button type="button" onClick={()=>void prepareRollback()} className="mt-2 min-h-11 w-full rounded-xl border border-zinc-700 text-xs font-bold text-zinc-200">Preparar retorno à versão anterior</button>
+      </div>
       <section className="grid grid-cols-2 gap-2">
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4">
           <Database size={18} className="text-cyan-400" />

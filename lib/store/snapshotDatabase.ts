@@ -17,7 +17,8 @@ export type Snapshot = { info: SnapshotInfo; state: Record<string, unknown> };
 export type SnapshotDatabase = {
   load: () => Promise<Snapshot | null>;
   /** Grava a diferença para o que este objeto já leu ou gravou. */
-  write: (state: Record<string, unknown>, info: { version?: number; legacy: string | null }) => Promise<{ put: number; removed: number }>;
+  /** `legacy` só é informado ao migrar; nas demais gravações a marca guardada é preservada. */
+  write: (state: Record<string, unknown>, info: { version?: number; legacy?: string | null }) => Promise<{ put: number; removed: number }>;
   /** Passa a considerar `state` como o que está gravado (mesmo conteúdo, objetos do app). */
   adopt: (state: Record<string, unknown>) => void;
   setLegacy: (legacy: string | null) => Promise<void>;
@@ -163,7 +164,8 @@ export function openSnapshotDatabase(name: string): SnapshotDatabase {
       for (const key of values) nextKv.set(key, state[key]);
 
       const current = (await meta().get('snapshot'))?.value as SnapshotInfo | undefined;
-      const sameInfo = !!current && current.version === info.version && current.legacy === info.legacy
+      const legacy = info.legacy !== undefined ? info.legacy : current?.legacy ?? null;
+      const sameInfo = !!current && current.version === info.version && current.legacy === legacy
         && current.keys.join() === present.join();
       put += values.length;
       if (!put && !removed && !orders.length && sameInfo) return { put, removed };
@@ -174,7 +176,7 @@ export function openSnapshotDatabase(name: string): SnapshotDatabase {
         for (const key of values) await single().put({ k: key, value: plain(state[key]) });
         for (const [key, keys] of orders) await meta().put({ k: `order:${key}`, value: keys });
         await meta().put({ k: 'snapshot', value: {
-          schema: 1, version: info.version, keys: present, collections, legacy: info.legacy, savedAt: new Date().toISOString(),
+          schema: 1, version: info.version, keys: present, collections, legacy, savedAt: new Date().toISOString(),
         } satisfies SnapshotInfo });
       });
       rows = nextRows; order = nextOrder; kv = nextKv;
