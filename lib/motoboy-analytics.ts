@@ -51,6 +51,12 @@ export function deliveryCashCollected(delivery:Delivery){
   return Number.isFinite(charge)?Math.max(0,charge):0;
 }
 
+/** Fundo de troco do dia e quanto o troco dos pedidos passou dele. Autoridade do acerto e do Ligeiro. */
+export function changeFundExcess(day:{routes:readonly Pick<Route,'change_money'>[];cashChange:number}):{bagFund:number;excess:number}{
+  const fund=day.routes.reduce((sum,route)=>sum+Math.round(Math.max(0,Number(route.change_money)||0)*100),0);
+  return {bagFund:fund/100,excess:fund>0?Math.max(0,Math.round(day.cashChange*100)-fund)/100:0};
+}
+
 export function getMotoboyDayData(
   motoboy:Motoboy,
   date:string,

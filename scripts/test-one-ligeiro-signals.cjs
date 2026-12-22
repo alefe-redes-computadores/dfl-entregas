@@ -57,4 +57,14 @@ const A=load(path.join(root,'lib/operation/ligeiro-attention.ts'));
 assert.deepEqual(A.ligeiroAttention({deliveries:[],routes:[],products:[],dateKey:'2026-12-22'}),[],'sem pendência, silêncio');
 const low=A.ligeiroAttention({deliveries:[],routes:[],products:[{id:'p',active:true,current_quantity:0,minimum_quantity:2}],dateKey:'2026-12-22'});
 assert.equal(low.length,1);assert.equal(low[0].href,'/estoque');
+// Caixa na busca: a mesma projeção do acerto, sem conta paralela.
+const M=load(path.join(root,'lib/motoboy-analytics.ts'));
+assert.deepEqual(M.changeFundExcess({routes:[{change_money:100}],cashChange:107}),{bagFund:100,excess:7});
+assert.deepEqual(M.changeFundExcess({routes:[],cashChange:50}),{bagFund:0,excess:0},'sem fundo informado não há excedente');
+assert.match(file('app/motoboys/acerto/page.tsx'),/changeFundExcess\(data\)/);
+const mb={id:'m1',name:'Carlos',active:true,type:'avulso'},cashDay='2026-12-22';
+const cash=A.ligeiroAttention({products:[],motoboys:[mb],dateKey:cashDay,
+  routes:[{id:'r1',motoboy_id:'m1',operational_date:cashDay,change_money:10,status:'fechada'}],
+  deliveries:[{id:'d1',route_id:'r1',completed:true,payment_method:'dinheiro',value:40,change_for:100,is_paid:false,operational_date:cashDay,created_at:'2026-12-22T15:00:00Z'}]});
+assert.equal(cash[0]?.href,'/motoboys/acerto?id=m1&date=2026-12-22');
 console.log('ONE Ligeiro signals PASS');

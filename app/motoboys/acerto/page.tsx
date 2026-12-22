@@ -10,7 +10,7 @@ import { toast } from '@/lib/operational-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { PremiumEmptyState } from '@/components/ui/premium/PremiumEmptyState';
 import { useAppStore } from '@/store/useAppStore';
-import { getMotoboyDayData,operationalDateKey,getMotoboyRoutes } from '@/lib/motoboy-analytics';
+import { changeFundExcess,getMotoboyDayData,operationalDateKey,getMotoboyRoutes } from '@/lib/motoboy-analytics';
 import { previewRedeliveryCompensation } from '@/lib/motoboy-redelivery-policy';
 import { settlementRouteOrder, settlementOperationalStopsByRoute, settlementCollectionRows } from '@/lib/motoboy-route-order';
 import { moneyValueToDraft,normalizeMoneyDraft,parseMoneyDraft } from '@/lib/route-cash-flow';
@@ -169,12 +169,11 @@ function Content(){
   };
 
   // Informativo: o fundo de troco das rotas do dia não participa do cálculo do acerto.
-  const bagFund=data.routes.reduce((sum,route)=>sum+Math.round(Math.max(0,Number(route.change_money)||0)*100),0)/100;
+  const {bagFund,excess:changeAboveFund}=changeFundExcess(data);
   const changeRule=data.cashChange>0?CHANGE_RULE_NOTE:'';
   const fundConference=bagFund>0?changeFundConference(bagFund,data.cashChange,money):'';
   const fundLine=bagFund>0?`${CASH_TERMS.fund}: R$ ${money(bagFund)}. ${fundConference}`:'';
   // Troco maior que o fundo: o acerto não guarda como a diferença foi paga; fica sinalizada, sem presumir.
-  const changeAboveFund=bagFund>0?Math.max(0,Math.round(data.cashChange*100)-Math.round(bagFund*100))/100:0;
   const cashNotes=[changeRule,fundLine,changeAboveFund>0?CHANGE_COVERAGE_PENDING:''].filter(Boolean);
   // Physical cash return does not prove payment of the remaining remuneration.
   const cashHandedOver=data.retainedCash<=0;

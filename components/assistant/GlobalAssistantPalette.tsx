@@ -6,7 +6,7 @@ import { type FormEvent, useDeferredValue, useEffect, useMemo, useRef, useState 
 import { useRouter } from 'next/navigation';
 import {useOperationalDialog} from '@/hooks/useOperationalDialog';
 import { requestOperationalLeave, withCurrentOperationalReturnTo } from '@/lib/native/navigation';
-import { ArrowRight, Bike, Boxes, CheckCircle2, ChevronRight, Clock3, Inbox, PackageSearch, Search, ShieldCheck, Sparkles, Star, X, UserRound, Route, ShoppingBag } from 'lucide-react';
+import { ArrowRight, Bike, Boxes, CheckCircle2, ChevronRight, Clock3, Inbox, PackageSearch, Search, ShieldCheck, Sparkles, Star, X, UserRound, Route, ShoppingBag, Wallet } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { saoPauloDateKey } from '@/lib/reports/time';
 import { assistantDestinations } from '@/lib/operation/assistant-intent';
@@ -39,7 +39,7 @@ export function GlobalAssistantPalette({ onClose,initialState,onNavigateState }:
   const selectedDate = useAppStore(state => state.selectedDate);
   const { shortcuts, toggleFavorite, remember } = useAssistantShortcuts();
   const day = saoPauloDateKey(selectedDate);
-  const attention = useMemo(() => privacy ? [] : ligeiroAttention({ deliveries, routes, products, dateKey: day }), [privacy, deliveries, routes, products, day]);
+  const attention = useMemo(() => privacy ? [] : ligeiroAttention({ deliveries, routes, products, motoboys, dateKey: day }), [privacy, deliveries, routes, products, motoboys, day]);
   const timeIntent = useMemo(() => parseAssistantTimeIntent(deferred), [deferred]);
   const suggestions = useMemo(() => timeIntent ? [] : assistantDestinations(deferred, day), [deferred, day, timeIntent]);
   const matches = useMemo(() => privacy ? [] : searchAssistantSnapshotPremium(deferred, { deliveries, customers, routes, products, motoboys }, ASSISTANT_SEARCH_LIMIT), [deferred, deliveries, customers, routes, products, motoboys, privacy]);
@@ -101,7 +101,7 @@ export function GlobalAssistantPalette({ onClose,initialState,onNavigateState }:
         </form>
         <div ref={scrollRef} className="relative z-10 mt-3 max-h-[min(52dvh,420px)] space-y-2 overflow-y-auto overscroll-contain pr-0.5 sm:max-h-[min(60dvh,520px)]">
           {!query.trim() ? <>
-            {attention.length > 0 && <section aria-label="Precisa de atenção"><h3 className="px-1 text-sm font-black text-zinc-100">Precisa de atenção</h3><div className="divide-y divide-zinc-800/80">{attention.map(({ signal, href }) => { const domain = ligeiroDomain(href.slice(1)); const Icon = domain === 'rotas' ? Route : domain === 'estoque' ? Boxes : Inbox; return <button key={signal.id} type="button" onClick={() => navigate(href)} className="flex min-h-12 w-full items-center gap-2.5 px-1 py-2 text-left"><Icon size={17} className={`shrink-0 ${LIGEIRO_DOMAIN[domain].mark}`} aria-hidden="true"/><span className="min-w-0 flex-1 text-xs font-bold leading-snug text-zinc-100">{signal.title}</span><ChevronRight size={15} className="shrink-0 text-zinc-500" aria-hidden="true"/></button>; })}</div></section>}
+            {attention.length > 0 && <section aria-label="Precisa de atenção"><h3 className="px-1 text-sm font-black text-zinc-100">Precisa de atenção</h3><div className="divide-y divide-zinc-800/80">{attention.map(({ signal, href }) => { const domain = ligeiroDomain(href.slice(1)); const Icon = domain === 'rotas' ? Route : domain === 'estoque' ? Boxes : Wallet; return <button key={signal.id} type="button" onClick={() => navigate(href)} className="flex min-h-12 w-full items-center gap-2.5 px-1 py-2 text-left"><Icon size={17} className={`shrink-0 ${LIGEIRO_DOMAIN[domain].mark}`} aria-hidden="true"/><span className="min-w-0 flex-1 text-xs font-bold leading-snug text-zinc-100">{signal.title}</span><ChevronRight size={15} className="shrink-0 text-zinc-500" aria-hidden="true"/></button>; })}</div></section>}
             {shortcuts.favorites.length > 0 && <div aria-label="Comandos favoritos"><p className="mb-1.5 flex items-center gap-1 text-[10px] font-bold text-amber-300"><Star size={12}/>Favoritos</p><div className="flex flex-wrap gap-1.5">{shortcuts.favorites.map(id => { const item = assistantShortcutById(id); return item ? <button type="button" key={id} onClick={() => runShortcut(id)} className="min-h-10 rounded-xl border border-amber-500/25 bg-amber-500/[.07] px-3 text-xs font-semibold text-amber-100">{item.title}</button> : null; })}</div></div>}
             {shortcuts.recent.length > 0 && <div aria-label="Comandos recentes"><p className="mb-1.5 flex items-center gap-1 text-[10px] font-bold text-zinc-400"><Clock3 size={12}/>Recentes</p><div className="flex flex-wrap gap-1.5">{shortcuts.recent.slice(0, 4).map(id => { const item = assistantShortcutById(id); return item ? <button type="button" key={id} onClick={() => runShortcut(id)} className="min-h-10 rounded-xl border border-zinc-800 bg-zinc-900/70 px-3 text-xs text-zinc-300">{item.title}</button> : null; })}</div></div>}
             <p className="text-[10px] font-bold uppercase tracking-wide text-zinc-500">Experimente nesta sessão</p>
