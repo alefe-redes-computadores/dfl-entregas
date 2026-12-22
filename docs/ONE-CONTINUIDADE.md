@@ -25,5 +25,13 @@ Ponto de entrada para quem assume o repositório. Regras ficam em `AGENTS.md`; a
 - Nenhuma área está congelada, inclusive Acerto (ver `AGENTS.md`).
 - Experiência ainda não revisada tela a tela: estados de carregamento, erro e sem conexão; revisão visual (não só geométrica) em 390, 412 e 430 px; texto técnico em telas administrativas de diagnóstico; imagens e mensagens geradas sob a Governança V2.
 
-## Guardas fora do pré-APK (22/12/2026)
-Comparadas com `418cea67`: nenhuma falha nova. Atualizadas e passando: `test-dfl-msg-m7-entregas`, `test-r52-canary-address`, `test-r72-operation`. Continuam falhando (asserções presas ao desenho ou a arquivos anteriores, ou que exigem credencial, clone do Site em caminho fixo ou `/root/storage`): `audit-*` de estoque e v24-8, `test-dfl-msg-m2/m4/m8`, `test-r68-fix1-duplicate`, `test-r73-360`, `test-pr33-audit-contract`, `test-v112-r82-r3/r4`, `test-v17-*`, `verify-*`. Conferido no código que seguem presentes: parada não reaproveitada com outro endereço, estágio antes da gravação do pedido, acesso à homologação de mensageria, urgência sem trava automática, alocação do Site em transação. As demais ainda precisam de leitura uma a uma.
+## Guardas fora do pré-APK (22/12/2026, classificadas)
+549 scripts em `scripts/`, 138 fora do pré-APK, 58 falhando na leitura sobre `1c3b3ffb`.
+
+**Defeito real (1, corrigido):** o aviso de baixa mandava usar "Sincronizar Site", botão que não existe mais; agora nomeia "Reprocessar integração do Site". `test-v17-3-r2-recovery-action` e `test-reverse-worker-runtime-v1` (cerca de sessão financeira) foram atualizados e entraram no pré-APK.
+
+**Dependência ambiental:** `audit-stock-*`, `audit-v24-8-r4a`, `audit-v111-r67` (credencial administrativa ou `/root/storage`); `*-emulator` (biblioteca de regras e emulador próprios); `test-one-firestore-durability-browser`, `test-one-real-tracking`, `test-one-kitchen-visual`, `test-r85-browser-lab` (portões de CI); `test-dfl-msg-m2`, `verify-site-inbound-v56-3-r1` (clone do Site em caminho fixo); `verify-p360-android-generated` (projeto Android gerado).
+
+**Contrato vigente, conferido no código (teste preso ao texto antigo):** recorrência de cliente e operacional, rascunho da caixa entregue ao cadastro, trava de reordenação, lembrete de rota sem repetição, divergência de expediente, unidades discretas de compra, produto zerado, motivo da compra, parada não reaproveitada, estágio antes da gravação, urgência sem trava, alocação do Site em transação, acesso à homologação de mensageria.
+
+**Expectativa estrutural, comportamento NÃO verificado um a um:** `verify-stock-*` restantes (brain-v5b, v7 a v11c, super-v6, final, final-polish), `test-v17-1/2/3`, `test-analytics-worker-v13*` (pulso de 15 min trocado por tentativa diária), `test-v112-r82-r3/r4`, `test-dfl-msg-m4/m8`, `test-pr33-audit-contract`, `test-r68-fix1-duplicate`, `audit-r73-360`, `verify-intelligence-routes-v2`, `verify-final-discharge-v1/v2`, `verify-release-candidate-v8d`, `verify-alta-*`, `verify-pre-apk-core`, `verify-toast-android-safe-top-v24-3`, `verify-v112-r70/r73`. Ausência de regressão nova não é resolução: seguem abertas.

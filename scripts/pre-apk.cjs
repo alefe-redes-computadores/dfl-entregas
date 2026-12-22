@@ -82,7 +82,7 @@ const tests=[
   'scripts/test-one-channel-identity.cjs',
   'scripts/test-one-ligeiro-signals.cjs',
   'scripts/test-one-revision-fence.cjs',
-  'scripts/test-one-local-snapshot.cjs', 'scripts/test-one-shift-closing.cjs',
+  'scripts/test-one-local-snapshot.cjs', 'scripts/test-v17-3-r2-recovery-action.cjs', 'scripts/test-reverse-worker-runtime-v1.mjs', 'scripts/test-one-shift-closing.cjs',
   'scripts/test-one-address-reference.cjs',
   'scripts/test-one-inbox-recovery.cjs',
   'scripts/test-one-site-local-first.cjs',

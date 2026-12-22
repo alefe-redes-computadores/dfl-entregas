@@ -1518,15 +1518,6 @@ export const useAppStore = create<AppState>()(
           set(state=>({routes:state.routes.map(r=>r.id===routeId&&r.updated_at===current.updated_at?saved:r)}));
           if(saved.status!=='aberta')return;
 
-          /*
-           * Fast lane reverso:
-           *
-           * A persistência da rota é autoridade local. A sincronização com o
-           * Site acontece logo depois e possui retry curto/event-driven.
-           * Se ainda falhar, a rota NÃO volta atrás: o operador recebe
-           * feedback visível e o botão "Sincronizar Site" permanece como
-           * recuperação manual.
-           */
           void kickSiteRoute(routeId, {
               reason: 'route_started',
               maxAttempts: 3,
@@ -1545,7 +1536,7 @@ export const useAppStore = create<AppState>()(
             );
             toast.warning('Rota iniciada; Site aguardando sincronização.', {
               description:
-                'A saída foi salva. Se o aviso não aparecer no Site, use Reprocessar integração nas ferramentas da rota.',
+                'A saída foi salva. Se o aviso não aparecer no Site, use Reprocessar integração do Site nas ferramentas da rota.',
               duration: 5000,
             });
             });
@@ -3360,7 +3351,7 @@ export const useAppStore = create<AppState>()(
                   'Entrega concluída; Site aguardando sincronização.',
                   {
                     description:
-                      'A baixa foi salva. Use Sincronizar Site na rota se a atualização não aparecer.',
+                      'A baixa foi salva. Se o Site não atualizar, use Reprocessar integração do Site nas ferramentas da rota.',
                     duration: 5000,
                   },
                 );

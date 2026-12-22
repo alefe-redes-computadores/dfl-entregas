@@ -9,7 +9,7 @@ const checklist = fs.readFileSync('components/routes/RouteDepartureChecklist.tsx
 const route = fs.readFileSync('components/home/RouteAccordion.tsx', 'utf8');
 ok(store.includes('void kickSiteRoute(routeId'), 'integração do Site não bloqueia o fechamento do modal');
 ok(store.includes('.catch((kickError)'), 'falha assíncrona continua tratada');
-ok(store.includes('Reprocessar integração nas ferramentas da rota'), 'recuperação aponta para o local correto');
+ok(store.split('Reprocessar integração do Site nas ferramentas da rota').length === 3 && !store.includes('Sincronizar Site'), 'recuperação aponta para o controle que existe, na saída e na baixa');
 ok(checklist.includes('useMemo('), 'cálculos do checklist memoizados');
 ok(checklist.includes('aria-busy={busy}'), 'estado ocupado acessível');
 ok(checklist.includes('LoaderCircle') && checklist.includes('animate-spin'), 'feedback visual imediato');
