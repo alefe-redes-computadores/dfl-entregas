@@ -87,10 +87,10 @@ export function GlobalAssistantPalette({ onClose,initialState,onNavigateState }:
 
   return (
     <div className="fixed inset-0 z-[170] flex items-start justify-center overflow-y-auto overscroll-contain bg-black/75 px-3 pb-[max(16px,env(safe-area-inset-bottom))] pt-[max(12px,env(safe-area-inset-top))] backdrop-blur-sm sm:items-center" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
-      <section ref={dialogRef} role="dialog" aria-modal="true" aria-label="DFL Busca 360 global" className="dfl-r237-command-sheet dfl-assistant-premium relative my-auto w-full max-w-xl overflow-hidden rounded-[24px] border border-amber-500/25 bg-zinc-950 p-3.5 text-zinc-100 shadow-[0_30px_90px_rgba(0,0,0,.75)] sm:p-4" onMouseDown={event => event.stopPropagation()}>
+      <section ref={dialogRef} role="dialog" aria-modal="true" aria-label="Ligeiro: busca global" className="dfl-r237-command-sheet dfl-assistant-premium relative my-auto w-full max-w-xl overflow-hidden rounded-[24px] border border-amber-500/25 bg-zinc-950 p-3.5 text-zinc-100 shadow-[0_30px_90px_rgba(0,0,0,.75)] sm:p-4" onMouseDown={event => event.stopPropagation()}>
         <div className="relative z-10 flex items-center gap-2.5">
           <span className="grid h-10 w-10 place-items-center rounded-xl border border-amber-500/25 bg-amber-500/10 text-amber-300"><Sparkles size={19} /></span>
-          <div className="min-w-0 flex-1"><p className="text-[9px] font-black uppercase tracking-[.16em] text-amber-300/85">Ligeiro</p><h2 className="text-base font-black">Busca 360 em qualquer tela</h2></div>
+          <div className="min-w-0 flex-1"><p className="text-[9px] font-black uppercase tracking-[.16em] text-amber-300/85">Ligeiro</p><h2 className="text-base font-black">O que você procura?</h2></div>
           <button type="button" aria-label="Fechar busca" onClick={onClose} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-zinc-800 bg-zinc-900 text-zinc-300 active:bg-zinc-800"><X size={18} /></button>
         </div>
         <form role="search" onSubmit={submit} className="relative z-10 mt-3 flex min-h-12 items-center gap-2 rounded-2xl border border-zinc-700 bg-zinc-900/90 px-3 focus-within:border-amber-400/60">

@@ -519,7 +519,7 @@ try{
   assert.equal(await operations.getAttribute('aria-expanded'),'false');
   assert.equal(await page.getByText('Radar de reposição',{exact:true}).count(),0,'no redundant panels by default');
   await page.screenshot({path:path.join(artifacts,'stock-overview-'+width+'.png'),fullPage:true});
-  await page.getByRole('button',{name:'Abrir Busca 360',exact:true}).click();
+  await page.getByRole('button',{name:'Abrir busca do Ligeiro',exact:true}).click();
   const globalSearch=page.getByRole('dialog',{name:/Busca 360/});
   await globalSearch.waitFor();
   await globalSearch.getByRole('searchbox').fill('fixture-stop');
@@ -1213,7 +1213,7 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
   assert.equal(await badge.count(),1,'one visual badge for both sources');
   assert.equal(Number(await badge.getAttribute('data-dfl-inbox-badge')),expectedAlertCount+Number(await alertBell.getAttribute('data-dfl-unread-count')));
   assert.equal(await badge.textContent(),String(Math.min(99,expectedAlertCount+Number(await alertBell.getAttribute('data-dfl-unread-count')))),'badge reflects combined fixture count');
-  const bellRect=await alertBell.boundingBox(),badgeRect=await badge.boundingBox(),searchRect=await page.getByRole('button',{name:'Abrir Busca 360'}).boundingBox();
+  const bellRect=await alertBell.boundingBox(),badgeRect=await badge.boundingBox(),searchRect=await page.getByRole('button',{name:'Abrir busca do Ligeiro'}).boundingBox();
   assert(badgeRect&&bellRect&&searchRect&&badgeRect.x+badgeRect.width<=searchRect.x+1&&badgeRect.y>=bellRect.y-4,'single badge does not overlap search');
   await alertBell.screenshot({path:path.join(artifacts,'gold-inbox-header-'+width+'.png'),animations:'disabled'});
   await alertBell.click();
@@ -1259,9 +1259,9 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
   await page.getByRole('button',{name:/Inteligência de clientes/}).waitFor();
   await page.goto(base+'/loja',{waitUntil:'domcontentloaded',timeout:120000});
   await page.getByRole('heading',{name:'Minha Loja',exact:true}).waitFor();
-  await page.getByRole('button',{name:'Abrir Busca 360',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Abrir busca do Ligeiro',exact:true}).waitFor();
   assert.equal(await page.getByRole('button',{name:'Gestão',exact:true}).count(),0,'single grouped Loja workspace, no legacy tabs');
-  assert.equal(await page.getByRole('button',{name:'Abrir Busca 360',exact:true}).count(),1,'one root search trigger');
+  assert.equal(await page.getByRole('button',{name:'Abrir busca do Ligeiro',exact:true}).count(),1,'one root search trigger');
   await page.getByRole('button',{name:/Pedidos do Site/}).first().waitFor();
   assert.equal(await page.getByRole('button',{name:/Planejar reposição e lista de mercado/}).count(),0,'no duplicate purchasing shortcut');
   await page.getByRole('button',{name:/Coletas Fornecedores e fretes/}).waitFor();
@@ -1303,7 +1303,7 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     assert(await inboxPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'inbox fits viewport after filter migration');
     await inboxPage.screenshot({path:path.join(artifacts,'gold-inbox-filters-'+width+'.png'),fullPage:true});
   }finally{await inboxPage.close();}
-  await page.getByRole('button',{name:'Abrir Busca 360',exact:true}).click();
+  await page.getByRole('button',{name:'Abrir busca do Ligeiro',exact:true}).click();
   await page.getByRole('dialog',{name:/Busca 360/}).waitFor();
   await page.keyboard.press('Escape');
   await page.getByRole('dialog',{name:/Busca 360/}).waitFor({state:'hidden'});

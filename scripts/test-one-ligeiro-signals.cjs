@@ -40,6 +40,9 @@ const D=load(path.join(root,'components/assistant/domain-identity.ts'));
 assert.deepEqual(['rota','rotas','clientes','estoque','compras','collections-list','relatorios'].map(D.ligeiroDomain),['rotas','rotas','clientes','estoque','estoque','estoque','financeiro']);
 assert.equal(new Set(Object.values(D.LIGEIRO_DOMAIN).map(d=>d.mark)).size,4);
 for(const [p,tone] of [['app/rotas/page.tsx','sky'],['app/clientes/page.tsx','violet'],['app/estoque/page.tsx','amber']])assert.match(file(p),new RegExp(`<PageHeader[^\\n]*tone="${tone}"`),p);
+// A ficha do cliente abre mesmo com pedido sem rota (retirada, ainda não roteirizado).
+const T=load(path.join(root,'lib/customer-order-timeline-360.ts'));
+assert.doesNotThrow(()=>T.customerOrderTimeline360({id:'x',created_at:'2026-12-22T12:00:00Z'},undefined));
 // Compartilhar leva o mesmo fato: mensagem e imagem do acerto dizem que a cobertura está pendente.
 const acerto=file('app/motoboys/acerto/page.tsx');
 assert.match(acerto,/cashNotes=\[[^\]]*CHANGE_COVERAGE_PENDING/,'mensagem do acerto');

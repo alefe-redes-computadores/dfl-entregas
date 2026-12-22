@@ -62,7 +62,7 @@ const money = (value: number) =>
 function variationSubtitle(value: number | null, label: string): string | undefined {
   if (value == null) return undefined;
   if (value === 0) return `Sem variação ${label}`;
-  return `${value > 0 ? '+' : ''}${value.toFixed(1)}% ${label}`;
+  return `${value > 0 ? '+' : ''}${value.toFixed(1).replace('.', ',')}% ${label}`;
 }
 
 export default function RelatoriosPage() {
@@ -194,7 +194,7 @@ export default function RelatoriosPage() {
             )}
             icon={<PackageOpen size={20} />}
             accentColor="emerald"
-            insight={driver && <LigeiroNote domain="financeiro" text={`${driver.title}. ${driver.message}`} action={driver.action} onAction={() => setActiveTab('operacao')} />}
+            insight={driver && <LigeiroNote domain="financeiro" text={`${driver.title}: ${driver.message}`} action={driver.action} onAction={() => setActiveTab('operacao')} />}
           />
           <SummaryCard
             title="Valor dos pedidos"

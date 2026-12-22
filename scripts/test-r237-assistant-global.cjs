@@ -32,7 +32,7 @@ assert.ok(dialog.includes('document.body.style.overflow')&&dialog.includes('wind
 for (const part of ['role="dialog"','aria-modal="true"','role="search"','useDeferredValue','searchAssistantSnapshot','assistantDestinations','assistantShortcutByCommand','onClose();','router.push(href)','privacy ? []','prefers-reduced-motion']) {
   assert.ok((global+css).includes(part),`Busca global perdeu ${part}`);
 }
-assert.ok(header.includes('GlobalAssistantPalette') && header.includes('Ctrl+K') && header.includes('Abrir Busca 360'));
+assert.ok(header.includes('GlobalAssistantPalette') && header.includes('Ctrl+K') && header.includes('Abrir busca do Ligeiro'));
 assert.ok(home.includes('insightOptions.find(option => !hiddenIds.has(option.id))'),'dispensa Home não alterna evidência');
 assert.ok(context.includes('chooseContextualSignal(signals, hiddenIds)'), 'prioridade não integrada');
 assert.ok(!global.includes('fetch(') && !global.includes('addDoc(') && !global.includes('getDocs('),'Busca global não pode ler/escrever rede');

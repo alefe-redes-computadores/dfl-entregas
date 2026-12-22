@@ -119,8 +119,8 @@ export function OperationalAssistant({ dayDeliveries, dateKey, insightsOnly=fals
     <section aria-label="DFL Assistente Operacional" className="dfl-assistant-premium overflow-hidden rounded-[24px] border border-amber-500/15 bg-gradient-to-r from-zinc-900/90 to-zinc-950 p-3 shadow-[0_6px_24px_rgba(0,0,0,0.12)]">
       <div className="mb-2 flex items-center gap-2.5">
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-amber-500/20 bg-amber-500/10 text-amber-300"><Sparkles size={17} aria-hidden="true" /></span>
-        <div className="min-w-0 flex-1"><p className="text-[9px] font-black uppercase tracking-[.14em] text-amber-300/75">DFL · Busca 360</p><h2 className="text-xs font-bold text-zinc-200">Buscar pedidos, rotas ou estoque</h2></div>
-        <button type="button" aria-expanded={expanded} aria-label={expanded?'Recolher atalhos da Busca 360':'Mostrar atalhos da Busca 360'} onClick={()=>setExpanded(x=>!x)} className="flex min-h-9 shrink-0 items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-950/50 px-2.5 text-[10px] font-bold text-zinc-400 active:scale-[.98]">
+        <div className="min-w-0 flex-1"><p className="text-[9px] font-black uppercase tracking-[.14em] text-amber-300/75">Ligeiro</p><h2 className="text-xs font-bold text-zinc-200">Buscar pedidos, rotas ou estoque</h2></div>
+        <button type="button" aria-expanded={expanded} aria-label={expanded?'Recolher atalhos do Ligeiro':'Mostrar atalhos do Ligeiro'} onClick={()=>setExpanded(x=>!x)} className="flex min-h-9 shrink-0 items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-950/50 px-2.5 text-[10px] font-bold text-zinc-400 active:scale-[.98]">
           Atalhos <ChevronDown size={14} className={`transition-transform ${expanded?'rotate-180':''}`}/>
         </button>
       </div>
