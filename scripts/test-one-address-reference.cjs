@@ -24,3 +24,11 @@ for (const raw of ['Rua Zeca Mota, 123 - próximo à padaria - Alvorada', 'Rua A
   assert.equal(canonical.neighborhood, operational.canonicalizeOperationalAddress(raw.replace(/\s*\([^)]*\)/, '')).neighborhood, raw);
 }
 console.log('ONE address reference PASS');
+
+// O complemento movido para observações pelo normalizador precisa continuar visível para quem entrega.
+{ const fsx=require('node:fs'),tsx=require('typescript'),m={exports:{}};
+  new Function('module','exports',tsx.transpileModule(fsx.readFileSync('lib/operational-address.ts','utf8'),{compilerOptions:{module:1,target:9}}).outputText)(m,m.exports);
+  const A=m.exports,shown=raw=>A.addressWithComplement(A.compactAddressForCard(raw),raw),ok=require('node:assert/strict');
+  ok.equal(shown('Avenida X, 2890, Apartamento 1204 Bloco B - Jardim Peluzzo'),'Avenida X, 2890 - Jardim Peluzzo, Apartamento 1204 Bloco B');
+  for(const [raw,part] of [['Rua A, 10 - Apto 2 - Centro','Apto 2'],['Rua A, 10, fundos - Centro','fundos'],['Rua A, 10 - Centro - interfone 12','interfone 12']])ok.ok(shown(raw).includes(part),raw);
+  ok.equal(shown('Rua A, 10 - Centro'),'Rua A, 10 - Centro','sem complemento, nada muda'); }

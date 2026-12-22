@@ -4,7 +4,7 @@ import type { Delivery, Route, Customer } from '@/types';
 import { resolveStopLocation, buildGoogleMapsRouteUrl, buildGoogleMapsRouteLegs, cleanAddressForMaps } from '@/lib/maps';
 import { routeStartedAt } from '@/lib/operational-time';
 import { firstValidTimestamp } from '@/lib/reports/time';
-import { canonicalizeOperationalAddress, bestOperationalAddress,
+import { addressWithComplement, canonicalizeOperationalAddress, bestOperationalAddress,
   customerNeighborhoodForDestination, hasHouseNumber } from "@/lib/operational-address";
 import { deliveryStopKey, stopNumberMap, groupDeliveriesByStop } from '@/lib/route-stops';
 import { routeCashFlow } from '@/lib/route-cash-flow';
@@ -16,6 +16,8 @@ import { formatOperationalDriverMessage } from '@/lib/operation/driver-message-p
 import { aggregateRouteBeverages } from '@/lib/operation/route-beverage-checklist';
 
 /** Endereco publico unico do iFood; abrir o link nunca confirma pedido no DFL. */
+const oneLine = (items: string) => items.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).join('; ');
+
 export const IFOOD_DRIVER_CONFIRMATION_URL = 'https://confirmacao-entrega-propria.ifood.com.br/';
 
 const formatMoney = (value: number) => value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -147,11 +149,11 @@ export function deliveryMessageText(
         const itemOrigin = item.source_system === 'dfl_site' ? 'Site' : item.origin === 'ifood' ? 'iFood' : 'Loja';
         const itemReference = item.origin === 'ifood' && item.ifood_id
           ? `ID *${item.ifood_id}*`
-          : item.order_id ? `pedido *#${item.order_id}*` : 'sem identificador';
+          : item.order_id ? `pedido *#${item.order_id}*` : '';
         const itemCode = orderConfirmationCode(item.confirmation_code);
         const itemSplit = deliverySplitStatus(item);
         const payment = driverCollectionInstruction(item);
-        parts.push(`${index + 1}. *${itemName}* · ${itemOrigin} · ${itemReference}`);
+        parts.push([`${index + 1}. *${itemName}*`, itemOrigin, itemReference].filter(Boolean).join(' · '));
         if (item.origin === 'ifood') parts.push(driverConfirmsIfood
           ? itemCode ? `   🔑 Código: *${itemCode}* · confirmar no portal` : '   🔑 *Pedir código de 4 dígitos e confirmar no portal*'
           : itemCode ? `   🔑 Código: *${itemCode}*` : '   🔑 *Pedir código de 4 dígitos*');
@@ -194,7 +196,7 @@ export function deliveryMessageText(
 
     const individualAddress = routeAddressParts(delivery.address_string);
     parts.push(`📍 *Destino:* ${individualAddress.streetWithNumber} · *${individualAddress.neighborhood}*`);
-    if (delivery.manual_order_items && delivery.origin === 'loja') parts.push(`🛍️ *Pedido:* ${delivery.manual_order_items}`);
+    if (delivery.manual_order_items && delivery.origin === 'loja') parts.push(`🛍️ *Pedido:* ${oneLine(delivery.manual_order_items)}`);
     if (delivery.observation) parts.push(/\b(?:urgente|cuidado|aten[cç][aã]o|perigo|endere[cç]o incompleto)\b/i.test(delivery.observation) ? `⚠️ *ATENÇÃO:* ${delivery.observation}` : `📝 *Referência:* ${delivery.observation}`);
 
     if (clientPhone) {
@@ -348,7 +350,7 @@ function routeAddressParts(
   return {
     neighborhood,
     street,
-    streetWithNumber,
+    streetWithNumber: addressWithComplement(streetWithNumber, best),
     fullAddress:
       canonical.address ||
       'Endereço não informado',
@@ -534,7 +536,7 @@ export async function generateRouteMessages(
         const itemCustomerName = itemCustomer?.name || item.customer_name || '';
         const reference = item.origin === 'ifood' && item.ifood_id
           ? `ID *${item.ifood_id}*`
-          : item.order_id ? `pedido *#${item.order_id}*` : 'sem identificador';
+          : item.order_id ? `pedido *#${item.order_id}*` : '';
         const specificCode = orderConfirmationCode(item.confirmation_code);
         const paymentText = driverCollectionInstruction(item);
         if (hasDirectPaymentPending(item) && item.payment_method?.includes('cartao')) {
@@ -547,9 +549,9 @@ export async function generateRouteMessages(
             : specificCode ? ` · 🔑 *${specificCode}*` : ' · 🚨 *pedir código*'
           : '';
         const paymentAction = ` · ${paymentText}`;
-        msg1.push(`• ${customerText}${reference}${codeText}${paymentAction}`);
+        msg1.push(`• ${customerText}${reference}${codeText}${paymentAction}`.replace(/^• (.*?) ·  · /,'• $1 · ').replace(/^•  · /,'• '));
 
-        if (item.manual_order_items?.trim() && item.origin === 'loja') msg1.push(`   🛍️ *Pedido:* ${item.manual_order_items.trim()}`);
+        if (item.manual_order_items?.trim() && item.origin === 'loja') msg1.push(`   🛍️ *Pedido:* ${oneLine(item.manual_order_items)}`);
         // O resumo usa a mesma interpretação e evidência do checklist da rota.
       });
 
@@ -671,7 +673,7 @@ export async function generateRouteMessages(
           const amount=deliveryCharge(candidate);
           // R59 P2: a forma informada não é prova de pagamento.
           const paymentAction=` · ${driverCollectionInstruction(candidate)}`;
-          msg2.push(`   ↳ *${candidateName}* · ${reference}${codeInfo}${candidateDrinks}${paymentAction}`);
+          msg2.push(`   ↳ *${candidateName}*${reference?` · ${reference}`:''}${codeInfo}${candidateDrinks}${paymentAction}`);
           // R59 P2: observação pertence à comanda, não à parada inteira.
           // Não transferir instruções de um cliente para outro no agrupamento.
           if (candidate.observation?.trim()) msg2.push(`      ⚠️ *Obs. ${candidateName}:* ${candidate.observation.trim()}`);

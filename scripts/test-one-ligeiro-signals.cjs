@@ -46,7 +46,7 @@ assert.doesNotThrow(()=>T.customerOrderTimeline360({id:'x',created_at:'2026-12-2
 // Compartilhar leva o mesmo fato: mensagem e imagem do acerto dizem que a cobertura está pendente.
 const acerto=file('app/motoboys/acerto/page.tsx');
 assert.match(acerto,/cashNotes=\[[^\]]*CHANGE_COVERAGE_PENDING/,'mensagem do acerto');
-assert.match(acerto,/receiptWrapTwo\(changeAboveFund>0\?changeExcessNote\(/,'imagem do acerto');
+assert.match(acerto,/fundNote=bagFund>0\?\(changeAboveFund>0\?changeExcessNote\([\s\S]*receiptWrapTwo\(fundNote,/,'imagem do acerto');
 // A inteligência mora no componente que já mostra o fato, não em um cartão ao lado.
 // Relatórios: faixa inteira entre os indicadores, sem esticar um cartão.
 assert.match(file('app/relatorios/page.tsx'),/data-ligeiro-band className="col-span-2[^\n]*<LigeiroNote /);
@@ -97,15 +97,20 @@ assert.equal(risks(numbered,[tried(),{address_string:'Rua A, 10',completed:true,
 assert.equal(risks(numbered,[tried({},'2026-08-01T20:00:00Z')]).length,0,'antigo demais');
 assert.equal(risks({...numbered,observation:'Ap 302'},[tried({observation:'ap. 101'})]).length,0,'outra unidade');
 assert.equal(risks({...numbered,observation:'Ap 101'},[tried({observation:'apto 101'})]).length,1);
+assert.equal(risks({...numbered,observation:'fundos'},[tried({})]).length,0,'fundos é outro destino que a frente');
+assert.equal(risks(numbered,[tried({delivery_attempts:[{at:new Date(now-89*86400000).toISOString(),reason:'no_response'}]})]).length,1);
+assert.equal(risks(numbered,[tried({delivery_attempts:[{at:new Date(now-91*86400000).toISOString(),reason:'no_response'}]})]).length,0,'fora da janela');
 // L06/L07: só fatos registrados, sem tempo estimado.
 const cooking=(id,minutesAgo,over={})=>({id,customer_name:id,address_string:'Rua A, 10 - Alvorada',preparation_started_at:new Date(now-minutesAgo*60000).toISOString(),created_at:new Date(now-40*60000).toISOString(),...over});
 const openRoute={id:'r1',status:'aberta'};
-assert.deepEqual(L.preparationQueue({deliveries:[cooking('solto',30),cooking('emrota',5,{route_id:'r1'}),cooking('pronto',50,{preparation_ready_at:'x'}),cooking('velho',900)],routes:[openRoute],nowMs:now}).map(x=>x.delivery.id),['emrota','solto']);
+assert.deepEqual(L.preparationQueue({deliveries:[cooking('solto',30),cooking('emrota',5,{route_id:'r1'}),cooking('pronto',50,{preparation_ready_at:'x'}),cooking('velho',900)],routes:[openRoute],nowMs:now}).map(x=>x.delivery.id),['emrota','velho','solto'],'idade não apaga preparo pendente');
+assert.deepEqual(L.preparationQueue({deliveries:[cooking('saiu',9,{route_id:'r2'})],routes:[{id:'r2',status:'fechada'}],nowMs:now}),[]);
 const inRoute=cooking('Ana',18,{route_id:'r1'}),near={id:'n',address_string:'Rua B, 20 - Alvorada',created_at:new Date(now-5*60000).toISOString()};
 const ask6=(orders,deliveries)=>L.departureWaitFacts({routeId:'r1',orders,deliveries,nowMs:now});
-assert.equal(ask6([inRoute],[inRoute,near]),'Sair ou esperar: Ana ainda não está pronto e há 1 pedido sem rota em Alvorada. Nesta rota, o mais antigo espera há 40 min.');
+assert.deepEqual(ask6([inRoute],[inRoute,near]),{title:'1 pedido ainda em preparo',detail:'Ana sem o pronto registrado. O mais antigo da rota espera há 40 min. Há 1 pedido sem rota em Alvorada.'});
 assert.equal(ask6([{...inRoute,preparation_ready_at:'x'}],[{...near,address_string:'Rua B, 20 - Centro'}]),null);
-assert.equal(ask6([{...inRoute,preparation_ready_at:'x'}],[{...near,created_at:'2026-12-19T10:00:00Z'}]),null,'pedido antigo não segura a rota');
+assert.match(ask6([{...inRoute,preparation_ready_at:'x'}],[{...near,created_at:new Date(now-3*86400000).toISOString()}]).title,/sem rota/,'pendência antiga continua pendência');
+assert.equal(ask6([{...inRoute,preparation_ready_at:'x'}],[{...near,operational_dismissed_at:'x'}]),null,'arquivado é histórico');
 assert.match(L.siteDivergence({source_system:'dfl_site',site_commercial_revision_fence:{}}),/revisando/);
 assert.equal(L.siteDivergence({source_system:'dfl_site'}),null);
 const I=load(path.join(root,'lib/operation/inbox-command-search.ts'));

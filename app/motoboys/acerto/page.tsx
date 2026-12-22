@@ -188,8 +188,6 @@ function Content(){
   const physicalConfirmed=confirmedSnapshot===settlementSnapshot;
   const canConfirmDisposition=Boolean(disposition)&&physicalConfirmed;
 
-  // Só entra na mensagem quando há pedidos agrupados; tentativas têm linha própria.
-  const groupedExplanation=`${data.groupedOrderCount} ${data.groupedOrderCount===1?'pedido compartilhou':'pedidos compartilharam'} endereço: ${data.completedStops.length} ${data.completedStops.length===1?'parada':'paradas'} para ${data.orderCount} ${data.orderCount===1?'pedido':'pedidos'}.`;
   const settlementEquation=(data.priorStoreCredit||data.priorMotoboyCredit||data.excessDeductions)
     ? `Retido R$ ${money(data.retainedCash)} + abatimentos excedentes R$ ${money(data.excessDeductions)} + saldo anterior da loja R$ ${money(data.priorStoreCredit)} − líquido R$ ${money(data.liquidFee)} − saldo anterior do motoboy R$ ${money(data.priorMotoboyCredit)} = ${data.settlementDirection==='store_credit'?'a devolver à loja':data.settlementDirection==='motoboy_credit'?'a pagar ao motoboy':'diferença zero'} R$ ${money(data.balance)}.`
     : data.settlementDirection==='motoboy_credit'
@@ -199,10 +197,10 @@ function Content(){
         : data.liquidFee>0||data.retainedCash>0 ? 'O dinheiro retido e a diária líquida se compensam.' : 'Não há diferença a acertar nesta prévia.';
 
   const settlementTitle=data.settlementDirection==='store_credit'
-    ? `VALOR DA LOJA COM ${motoboy.name.toUpperCase()}`
+    ? 'Dinheiro da loja com o motoboy'
     : data.settlementDirection==='settled'
       ? 'PRÉVIA SEM DIFERENÇA'
-      : `VALOR A PAGAR PARA ${motoboy.name.toUpperCase()}`;
+      : 'A pagar ao motoboy';
 
   const settlementExplanation=data.settlementDirection==='settled'
     ? data.orderCount===0&&collectionRows.length===0
@@ -266,6 +264,8 @@ function Content(){
   const summary=()=>{
     if(existing)return recordedSettlementText(existing,motoboy.name,date);
     const [year,monthValue,day]=date.split('-');
+    // Sem saldo anterior, ajuste nem excedente, a diária é um número só: uma linha basta.
+    const plainFee=!data.priorStoreCredit&&!data.priorMotoboyCredit&&!data.totalVales&&!data.totalAdditions&&!data.excessDeductions&&!data.includedCollectionIds.length&&data.fee.amount===data.liquidFee;
     const lines=[
       `🧾 *ACERTO · DFL ENTREGAS*`,
       `*Motoboy:* ${motoboy.name}`,
@@ -274,7 +274,6 @@ function Content(){
       `*${settlementTitle}: R$ ${money(data.balance)}*`,
       '',
       `📦 ${receiptCounts(data.orderCount,data.physicalDeliveryCount,data.completedRoutes)}`,
-      ...(data.groupedOrderCount>0?[groupedExplanation]:[]),
       '',
       `*Rotas e serviços*`,
       // R88: ordem visual natural; o caixa e a diaria permanecem intactos.
@@ -290,10 +289,10 @@ function Content(){
       ...redeliveryCompensationPreview.visits.slice(0,12).map((visit,index)=>`↳ ${index+1}. Pedido #${visit.order} · ${new Date(visit.at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}`),
       ...(redeliveryCompensationPreview.visits.length>12?[`↳ Mais ${redeliveryCompensationPreview.visits.length-12} ${(redeliveryCompensationPreview.visits.length-12)===1?'retorno':'retornos'} no histórico`]:[]),
       '',
-      `*Composição da diária*`,
+      ...(plainFee?[`🟢 *Diária: R$ ${money(data.liquidFee)}* · ${data.fee.description}`]:[`*Composição da diária*`,
       data.fee.description,
       ...(data.includedCollectionIds.length?[`Serviços na regra: ${data.remunerableCount} (${data.physicalDeliveryCount} ${data.physicalDeliveryCount===1?'visita':'visitas'} + ${data.includedCollectionIds.length} ${data.includedCollectionIds.length===1?'coleta':'coletas'}); sem taxa duplicada.`]:[]),
-      `Diária bruta: *R$ ${money(data.fee.amount)}*`,
+      `Diária bruta: *R$ ${money(data.fee.amount)}*`]),
     ];
     if(data.priorStoreCredit>0||data.priorMotoboyCredit>0){
       const priorDate=priorSettlement?.occurred_at?new Date(priorSettlement.occurred_at).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'}):'acerto anterior';
@@ -318,8 +317,7 @@ function Content(){
       else additions.forEach(item=>lines.push(`↳ ${settlementAdjustmentText(adjustmentKindLabel(item),item.description)} · + R$ ${money(item.amount)}`));
     }
     lines.push(
-      '',
-      `🟢 *Diária líquida: R$ ${money(data.liquidFee)}*`,
+      ...(plainFee?[]:['',`🟢 *Diária líquida: R$ ${money(data.liquidFee)}*`]),
       ...(data.excessDeductions>0?[`Abatimentos excedentes: R$ ${money(data.excessDeductions)}`]:[]),
       '',
       `*Conferência de dinheiro*`,
@@ -329,11 +327,9 @@ function Content(){
       `${CASH_TERMS.toReturn}: *R$ ${money(data.cashHandedOverAmount)}*`,
       ...cashNotes,
       `*Forma de acerto:* ${settlementStrategy==='separate'?'caixa separado':settlementStrategy==='offset'?'compensado na diária':'ajuste manual'}`,
-      data.retainedCash>0 ? `↳ ${CASH_TERMS.kept}: *R$ ${money(data.retainedCash)}*` : `↳ Nada fica retido com o motoboy`,
-      '',
-      '──────────────────',
-      `🏪 *CONFERÊNCIA FINAL*`,
-      settlementEquation,
+      ...(data.retainedCash>0?[`↳ ${CASH_TERMS.kept}: *R$ ${money(data.retainedCash)}*`]:[]),
+      // A conta só aparece quando há o que somar; senão ela repete a diária e o valor do topo.
+      ...(data.retainedCash>0||!plainFee?['','──────────────────',`🏪 *CONFERÊNCIA FINAL*`,settlementEquation]:[]),
       // Mensagem enviada ao motoboy: sem instrução de tela para o operador.
       ...(data.settlementDirection==='settled'||carryForward?[settlementExplanation]:[])
     );
@@ -503,7 +499,7 @@ function Content(){
     const tiles=[{head:data.completedRoutes===1?'Rota':'Rotas',value:String(data.completedRoutes)},{head:data.orderCount===1?'Pedido':'Pedidos',value:String(data.orderCount)},...(data.physicalDeliveryCount!==data.orderCount?[{head:data.physicalDeliveryCount===1?'Parada':'Paradas',value:String(data.physicalDeliveryCount)}]:[]),...(collectionRows.length?[{head:collectionRows.length===1?'Coleta':'Coletas',value:String(collectionRows.length)}]:[])];
     const compositionRows=[{name:'Valor da diária',value:`R$ ${money(data.fee.amount)}`,color:'#f8fafc'},...(data.totalAdditions>0?[{name:'Acréscimos',value:`+ R$ ${money(data.totalAdditions)}`,color:'#34d399'}]:[]),...(data.totalVales>0?[{name:'Abatimentos',value:`− R$ ${money(data.totalVales)}`,color:'#fb7185'}]:[])];
     const cashRows=[...(data.cashInHand>0?[{label:CASH_TERMS.received,value:data.cashInHand,color:'#7dd3fc'}]:[]),...(data.cashChange>0?[{label:CASH_TERMS.change,value:data.cashChange,color:'#fbbf24'}]:[]),...(exportPolicy.detailed&&data.cashCollected>0?[{label:CASH_TERMS.orders,value:data.cashCollected,color:'#f8fafc'}]:[]),...(data.cashHandedOverAmount>0?[{label:CASH_TERMS.toReturn,value:data.cashHandedOverAmount,color:'#6ee7b7'}]:[]),...(data.retainedCash>0?[{label:CASH_TERMS.kept,value:data.retainedCash,color:'#fbbf24'}]:[])];
-    const heroTop=321,heroHeight=190,tilesTop=heroTop+heroHeight+22,tilesHeight=104,compTop=tilesTop+tilesHeight+22,compHeight=84+compositionRows.length*54+66,cashTop=compTop+compHeight+22,cashReturn=cashRows.find(row=>row.label===CASH_TERMS.toReturn),cashKept=cashRows.find(row=>row.label===CASH_TERMS.kept),cashPlain=cashRows.filter(row=>row!==cashReturn&&row!==cashKept),cashHeight=cashRows.length?78+cashPlain.length*46+(cashReturn?84:0)+(cashKept?46:0)+14+(changeRule?36:0)+(bagFund>0?160:0):0,detailTopBase=cashTop+(cashHeight?cashHeight+22:0);
+    const heroTop=321,heroHeight=190,tilesTop=heroTop+heroHeight+22,tilesHeight=104,compTop=tilesTop+tilesHeight+22,showTotal=compositionRows.length>1||data.excessDeductions>0||data.liquidFee!==data.fee.amount,compHeight=84+compositionRows.length*54+(showTotal?66:12),fundNote=bagFund>0?(changeAboveFund>0?changeExcessNote(changeAboveFund,money):fundConference):'',fundHeight=fundNote.length>72?142:112,cashTop=compTop+compHeight+22,cashReturn=cashRows.find(row=>row.label===CASH_TERMS.toReturn),cashKept=cashRows.find(row=>row.label===CASH_TERMS.kept),cashPlain=cashRows.filter(row=>row!==cashReturn&&row!==cashKept),cashHeight=cashRows.length?78+cashPlain.length*46+(cashReturn?84:0)+(cashKept?46:0)+14+(changeRule?36:0)+(bagFund>0?fundHeight+18:0):0,detailTopBase=cashTop+(cashHeight?cashHeight+22:0);
     for(let pageIndex=0;pageIndex<imagePages.length;pageIndex++){
     const settlementImageRows=imagePages[pageIndex];
     const visibleImageRows=settlementImageRows;
@@ -541,8 +537,8 @@ function Content(){
     };
     compositionRows.forEach((row,index)=>financeRow(row.name,row.value,compTop+104+index*54,row.color));
     const totalY=compTop+104+compositionRows.length*54;
-    ctx.fillStyle='#343b42';ctx.fillRect(81,totalY-30,913,2);
-    financeRow(data.excessDeductions>0?'Abatimentos excedentes':'Total líquido',`R$ ${money(data.excessDeductions>0?data.excessDeductions:data.liquidFee)}`,totalY+16,data.excessDeductions>0?'#fbbf24':'#6ee7b7');
+    if(showTotal){ctx.fillStyle='#343b42';ctx.fillRect(81,totalY-30,913,2);
+    financeRow(data.excessDeductions>0?'Abatimentos excedentes':'Total líquido',`R$ ${money(data.excessDeductions>0?data.excessDeductions:data.liquidFee)}`,totalY+16,data.excessDeductions>0?'#fbbf24':'#6ee7b7');}
     if(cashRows.length){
       round(48,cashTop,984,cashHeight,27,'#102229');
       label('Conferência de caixa',80,cashTop+50,'900 27px Arial','#7dd3fc',900);
@@ -554,11 +550,11 @@ function Content(){
       if(changeRule){label(changeRule,80,noteY,'600 22px Arial','#a8b3c2',915);noteY+=36;}
       // Fundo de troco é um bloco próprio: não se soma nem se abate da devolução.
       if(bagFund>0){
-        round(68,noteY-14,944,142,20,'#1a2e38');
+        round(68,noteY-14,944,fundHeight,20,'#1a2e38');
         label(CASH_TERMS.fund,92,noteY+28,'800 26px Arial','#bae6fd',560);
         ctx.textAlign='right';ctx.font='900 30px Arial';ctx.fillStyle='#f8fafc';ctx.fillText(`R$ ${money(bagFund)}`,988,noteY+28);ctx.textAlign='left';
         ctx.font='600 22px Arial';
-        receiptWrapTwo(changeAboveFund>0?changeExcessNote(changeAboveFund,money):fundConference,value=>ctx.measureText(value).width<=896).forEach((part,index)=>{if(part)label(part,92,noteY+68+index*30,'600 22px Arial','#cbd5e1',896);});
+        receiptWrapTwo(fundNote,value=>ctx.measureText(value).width<=896).forEach((part,index)=>{if(part)label(part,92,noteY+68+index*30,'600 22px Arial','#cbd5e1',896);});
       }
     }
 

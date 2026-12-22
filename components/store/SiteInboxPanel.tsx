@@ -284,21 +284,18 @@ export function SiteInboxPanel({focusedId,openHistoryOnLoad=false}:{focusedId?:s
     <section aria-label="Busca dos pedidos do Site" className="space-y-1.5">
       <div className="flex gap-2">
         <input type="search" aria-label="Buscar pedido do Site por nome, telefone, endereco ou numero" value={search}
-          onChange={event=>setSearch(event.target.value)} placeholder="Buscar pedido do Site"
+          onChange={event=>setSearch(event.target.value)} placeholder="Buscar pedido"
           className="min-h-11 min-w-0 flex-1 rounded-xl border border-zinc-700 bg-zinc-950 px-3 text-[12px] text-zinc-100 outline-none focus:border-emerald-500/50" />
         {search&&<button type="button" className="min-h-11 rounded-xl border border-zinc-700 px-3 text-[11px] font-bold text-zinc-300" onClick={()=>setSearch('')}>Limpar</button>}
         <FilterTrigger label="Filtros do Site" count={Number(filter!=='all')} onClick={activeFilterDraft.begin}/>
+        <button type="button" aria-expanded={historyOpen} aria-label={`Histórico do Site, ${history.length} ${history.length===1?'registro':'registros'}`} onClick={()=>setHistoryOpen(value=>!value)} className={`grid min-h-11 min-w-11 shrink-0 place-items-center rounded-xl border ${historyOpen?'border-emerald-500/40 text-emerald-300':'border-zinc-700 text-zinc-300'}`}><History size={17} aria-hidden="true"/></button>
       </div>
       <p className={search||filter!=='all'?'px-1 text-[11px] text-zinc-400':'sr-only'} role="status">{filter==='all'?'':`${captions[filter]} · `}{displayed.length} pedido{displayed.length===1?'':'s'} nesta seleção.</p>
     </section>
   {/* R281: histórico não compete com a fila ativa; IDs integrais ficam na tela de detalhes. */}
-    <section aria-label="Histórico de pedidos do Site" className="rounded-[20px] border border-zinc-800 bg-zinc-900/30 p-2.5">
-      <button type="button" aria-expanded={historyOpen} onClick={()=>setHistoryOpen(value=>!value)} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-2 text-left">
-        <History size={17} className="shrink-0 text-zinc-400"/>
-        <span className="min-w-0 flex-1"><strong className="block text-[12px] font-black text-zinc-100">Histórico do Site</strong><small className="block text-[10px] font-normal text-zinc-500">{history.length} {history.length===1?'registro':'registros'} · cancelamentos, arquivamentos e entregas</small></span>
-        <ChevronDown size={15} className={`shrink-0 text-zinc-400 transition-transform ${historyOpen?'rotate-180':''}`}/>
-      </button>
-      {historyOpen&&<div className="mt-2 space-y-2 border-t border-zinc-800 pt-3">
+    {historyOpen&&<section aria-label="Histórico de pedidos do Site" className="space-y-2 rounded-[20px] border border-zinc-800 bg-zinc-900/30 p-2.5">
+      <h3 className="px-1 text-[12px] font-black text-zinc-100">Histórico do Site <span className="font-normal text-zinc-500">· {history.length}</span></h3>
+        {!history.length?<p className="px-1 py-2 text-[11px] text-zinc-500">Nenhum cancelamento, arquivamento ou entrega registrado aqui.</p>:<>
         <p className="px-1 text-[10px] leading-relaxed text-zinc-500">Registros disponíveis no Entregas. O histórico comercial completo continua no Admin do Site.</p>
         <input type="search" value={historySearch} onChange={event=>{setHistorySearch(event.target.value);setHistoryLimit(10);}} placeholder="Buscar número, cliente ou motivo" aria-label="Buscar histórico do Site" className="min-h-11 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 text-xs text-zinc-100" />
         <div className="flex items-center justify-between gap-2"><span className="text-xs text-zinc-400">{historyStatus==='todos'?'Todos os registros':historyStatus==='cancelado'?'Cancelados':historyStatus==='retirado_operacao'?'Arquivados':historyStatus==='entregue'?'Entregues':'Tentativas'}</span><FilterTrigger label="Filtros do histórico" count={Number(historyStatus!=='todos')} onClick={historyFilterDraft.begin}/></div>
@@ -319,8 +316,8 @@ export function SiteInboxPanel({focusedId,openHistoryOnLoad=false}:{focusedId?:s
         </article>)}
         {filteredHistory.length>historyLimit&&<button type="button" className="min-h-11 w-full rounded-xl border border-zinc-700 text-xs font-bold text-zinc-300" onClick={()=>setHistoryLimit(v=>v+10)}>Ver mais registros</button>}
         {!filteredHistory.length&&<p className="p-3 text-[11px] text-zinc-500">Nenhum registro corresponde aos filtros.</p>}
-      </div>}
-    </section>
+        </>}
+    </section>}
     {!shown.length?<PremiumEmptyState icon={<CheckCircle2 size={20}/>} title="Nenhum pedido nesta seleção" description="Novos pedidos entram automaticamente quando a sincronização chegar."/>:null}
     {shown.map(({delivery,state,duplicate}:SiteRow)=>{
       const expanded=editing===delivery.id;

@@ -45,7 +45,7 @@ const dependencies={
  '@/lib/maps':loadTs('lib/maps.ts'),
  '@/lib/operational-time':{routeStartedAt:r=>r.start_time},
  '@/lib/reports/time':{firstValidTimestamp:v=>{const d=new Date(v||'');return Number.isFinite(d.getTime())?d:null;}},
- '@/lib/operational-address':{canonicalizeOperationalAddress:s=>({address:s||'Rua 10, 1',neighborhood:'Centro'}),bestOperationalAddress:(a,b)=>a||b||'',customerNeighborhoodForDestination:(_d,_a,n)=>n,hasHouseNumber:()=>true},
+ '@/lib/operational-address':{canonicalizeOperationalAddress:s=>({address:s||'Rua 10, 1',neighborhood:'Centro'}),bestOperationalAddress:(a,b)=>a||b||'',customerNeighborhoodForDestination:(_d,_a,n)=>n,hasHouseNumber:()=>true,addressWithComplement:x=>x},
  '@/lib/route-stops':{deliveryStopKey:stopKey,stopNumberMap:ds=>new Map(ds.map((d,i)=>[stopKey(d),i+1])),groupDeliveriesByStop:group},
  '@/lib/route-cash-flow':{routeCashFlow:()=>({cashOrders:[],initialCash:0})},
  '@/lib/route-change-plan':{buildRouteChangePlan:()=>({lines:[],flow:{initialCash:0,tenderedCash:0,plannedCashChange:0,plannedPixChange:0,expectedPhysicalReturn:0}})},

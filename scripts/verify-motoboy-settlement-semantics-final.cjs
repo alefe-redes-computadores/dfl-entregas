@@ -5,7 +5,7 @@ const s=fs.readFileSync(path,'utf8');
 const checks=[
   ['título semântico central',s.includes('const settlementTitle=')],
   ['explicação semântica central',s.includes('const settlementExplanation=')],
-  ['loja com motoboy',s.includes('VALOR DA LOJA COM')],
+  ['loja com motoboy',s.includes("'Dinheiro da loja com o motoboy'")],
   ['crédito da loja explícito',s.includes('permanece com R$')],
   ['crédito do motoboy explícito',s.includes('A loja permanece devendo R$')],
   ['quitação explícita',s.includes('Confirme somente se o valor já foi efetivamente pago ou recebido')&&s.includes("balanceDisposition==='carry_forward'")],

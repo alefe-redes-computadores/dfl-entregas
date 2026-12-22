@@ -364,14 +364,7 @@ export default function DeliveryInboxPage() {
           <button type="button" onClick={()=>setChannel('manual')} aria-pressed={channel==='manual'} className={`min-h-12 rounded-xl border text-xs font-black ${channel==='manual'?'border-violet-500/40 bg-violet-500/10 text-violet-200':'border-zinc-800 text-zinc-400'}`}>Importar</button>
         </nav>
 
-        {channel === 'manual' && <section aria-label="Plataforma de origem do texto" className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-2.5">
-          <p className="mb-2 px-1 text-[10px] font-black uppercase tracking-wider text-zinc-400">Origem do pedido copiado</p>
-          <div className="grid grid-cols-4 gap-1.5">
-            {([['auto','Auto'],['ifood','iFood'],['food99','99Food'],['keeta','Keeta']] as const).map(([key,label])=><button key={key} type="button" aria-pressed={importSource===key} onClick={()=>setImportSource(key)} className={`min-h-11 rounded-xl border px-1 text-[10px] font-black ${importSource===key?'border-zinc-400 bg-white/10 text-zinc-50':'border-zinc-800 bg-zinc-950/40 text-zinc-400'}`}>{label}</button>)}
-          </div>
-          <p className="mt-2 px-1 text-[10px] leading-relaxed text-zinc-500">{importSource==='keeta'?'Keeta: confirme número, cliente, valor e bebidas. O modo de entrega será escolhido no cadastro.':importSource==='auto'?'Detecção automática por origem explícita; revise os campos antes de lançar.':'O texto é classificado pelo canal selecionado; revise os dados antes de lançar.'}</p>
-        </section>}
-        <ContextualAssistantCard scope="caixa de entrada" signals={inboxContextSignals({siteReady:siteBacklog.ready,siteReview:siteBacklog.review,siteCommercial:siteBacklog.commercial,manualReview:attentionCounts.review,manualDuplicates:attentionCounts.duplicates,manualReady:attentionCounts.ready})}
+        <ContextualAssistantCard scope="caixa de entrada" signals={inboxContextSignals({siteReady:siteBacklog.ready,siteReview:siteBacklog.review,siteCommercial:siteBacklog.commercial,manualReview:channel==='manual'?0:attentionCounts.review,manualDuplicates:channel==='manual'?0:attentionCounts.duplicates,manualReady:channel==='manual'?0:attentionCounts.ready})}
           onAction={target=>{if(target==='site'){setChannel('site');}else if(target==='manual-review'){setChannel('manual');setView('revisar');}else if(target==='manual-ready'){setChannel('manual');setView('prontos');}}} />
 
         {channel==='site'?<>
@@ -393,6 +386,11 @@ export default function DeliveryInboxPage() {
               </p>
             </div>
           </div>
+
+          <div role="group" aria-label="Plataforma de origem do texto" className="mt-3 grid grid-cols-4 gap-1.5">
+            {([['auto','Auto'],['ifood','iFood'],['food99','99Food'],['keeta','Keeta']] as const).map(([key,label])=><button key={key} type="button" aria-pressed={importSource===key} onClick={()=>setImportSource(key)} className={`min-h-11 rounded-xl border px-1 text-[10px] font-black ${importSource===key?'border-zinc-400 bg-white/10 text-zinc-50':'border-zinc-800 bg-zinc-950/40 text-zinc-400'}`}>{label}</button>)}
+          </div>
+          <p className="mt-2 px-1 text-[10px] leading-relaxed text-zinc-500">{importSource==='keeta'?'Keeta: confirme número, cliente, valor e bebidas. O modo de entrega será escolhido no cadastro.':importSource==='auto'?'Detecção automática por origem explícita; revise os campos antes de lançar.':'O texto é classificado pelo canal selecionado; revise os dados antes de lançar.'}</p>
 
           <textarea
             value={text}
@@ -428,7 +426,7 @@ export default function DeliveryInboxPage() {
           </div>
         </section>
         {/* R133_TRIAGEM_CAIXA: UI nao altera rascunhos nem importacao. */}
-        {active.length>0&&<section aria-label="Triagem de pedidos importados" className="rounded-[20px] border border-sky-500/20 bg-sky-500/[.04] p-3">
+        {active.length>1&&<section aria-label="Triagem de pedidos importados" className="rounded-[20px] border border-sky-500/20 bg-sky-500/[.04] p-3">
           <div className="grid grid-cols-3 gap-2 text-center">
             <div className="rounded-xl bg-zinc-950/60 p-2"><p className="text-lg font-black text-amber-300">{attentionCounts.review}</p><p className="text-[9px] text-zinc-400">Revisar</p></div>
             <div className="rounded-xl bg-zinc-950/60 p-2"><p className="text-lg font-black text-emerald-300">{attentionCounts.ready}</p><p className="text-[9px] text-zinc-400">Prontos</p></div>

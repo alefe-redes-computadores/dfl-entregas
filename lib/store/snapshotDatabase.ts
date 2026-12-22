@@ -62,6 +62,20 @@ const entries = (rows: unknown[]) => {
 /** Mesma semântica de antes (JSON): campos `undefined` não são guardados. */
 const plain = (value: unknown) => JSON.parse(JSON.stringify(value ?? null)) as unknown;
 
+const same=(a:unknown,b:unknown)=>JSON.stringify(a??null)===JSON.stringify(b??null);
+const stampOf=(item:unknown)=>String((item as {updated_at?:unknown}|null)?.updated_at??'');
+/** Três vias: o que esta aba tinha (base), o que tem agora (mine) e o que está gravado (theirs).
+ * Só um lado mudou: vale o que mudou. Os dois: o `updated_at` mais novo; empate fica com esta aba.
+ * `undefined` significa ausente, então remoção é uma mudança como as outras. */
+const mergeValue=(base:unknown,mine:unknown,theirs:unknown)=>{
+  if(mine===theirs||same(mine,theirs))return mine;
+  if(base!==undefined?same(mine,base):mine===undefined)return theirs;
+  if(base!==undefined?same(theirs,base):theirs===undefined)return mine;
+  if(mine===undefined)return theirs;          // removido aqui, mas alterado na outra aba: não se perde a alteração
+  if(theirs===undefined)return mine;          // idem, no sentido contrário
+  return stampOf(theirs)>stampOf(mine)?theirs:mine;
+};
+
 export function openSnapshotDatabase(name: string): SnapshotDatabase {
   const db = new Dexie(snapshotDatabaseName(name));
   db.version(1).stores(SNAPSHOT_SCHEMA_V1);
@@ -75,6 +89,8 @@ export function openSnapshotDatabase(name: string): SnapshotDatabase {
   let kv = new Map<string, unknown>();
   /** Última gravação que este objeto conhece. Se o banco tiver outra, outra aba gravou. */
   let writer: string | undefined;
+  /** Depois de uma mesclagem, o banco tem mais do que esta aba: toda gravação volta a mesclar até recarregar. */
+  let diverged = false;
   const nextWriter = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
   const ready = async () => {
@@ -86,6 +102,52 @@ export function openSnapshotDatabase(name: string): SnapshotDatabase {
         new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('SNAPSHOT_DB_TIMEOUT')), OPEN_TIMEOUT_MS); }),
       ]);
     } finally { clearTimeout(timer); }
+  };
+
+  /** Grava a união numa transação; nada que só a outra aba tem é descartado. */
+  const merge = async (state: Record<string, unknown>, info: { version?: number; legacy?: string | null }) => {
+    const stamp = nextWriter();
+    let put = 0, removed = 0;
+    await db.transaction('rw', db.tables, async () => {
+      const notes = new Map((await meta().toArray()).map(row => [row.k, row.value]));
+      const stored = notes.get('snapshot') as SnapshotInfo;
+      const values = new Map((await single().toArray()).map(row => [row.k, row.value]));
+      const keys = [...new Set([...stored.keys, ...Object.keys(state).filter(key => state[key] !== undefined)])];
+      const collections = keys.filter(key => isCollection(key) && (stored.collections.includes(key) || Array.isArray(state[key])));
+      const blocks: [string, Block[]][] = [], orders: [string, string[]][] = [], singles: [string, unknown][] = [];
+      for (const key of collections) {
+        const theirs = new Map<string, unknown>();
+        for (const block of await table(key).toArray()) (JSON.parse(block.json) as unknown[]).forEach((item, i) => theirs.set(block.ids[i], item));
+        const mine = new Map(entries((Array.isArray(state[key]) ? state[key] : []) as unknown[]));
+        const base = rows.get(key);
+        const theirOrder = ((notes.get(`order:${key}`) ?? []) as string[]);
+        const merged: (readonly [string, unknown])[] = [];
+        for (const k of new Set([...mine.keys(), ...theirOrder])) {
+          const item = mergeValue(base?.get(k), mine.get(k), theirs.get(k));
+          if (item === undefined) { removed++; continue; }
+          if (!same(item, theirs.get(k))) put++;
+          merged.push([k, item]);
+        }
+        const members = new Map<string, (readonly [string, unknown])[]>();
+        for (const entry of merged) { const block = blockOf(entry[1], entry[0]); members.set(block, [...(members.get(block) ?? []), entry]); }
+        blocks.push([key, [...members].map(([k, found]) => ({ k, ids: found.map(([id]) => id), json: JSON.stringify(found.map(([, item]) => item)) }))]);
+        orders.push([key, merged.map(([k]) => k)]);
+      }
+      for (const key of keys) if (!collections.includes(key)) {
+        const item = mergeValue(kv.get(key), state[key], values.get(key));
+        if (item !== undefined) singles.push([key, item]);
+      }
+      for (const item of db.tables) await item.clear();
+      for (const [key, list] of blocks) await table(key).bulkPut(list);
+      for (const [k, value] of singles) await single().put({ k, value: plain(value) });
+      for (const [key, list] of orders) await meta().put({ k: `order:${key}`, value: list });
+      await meta().put({ k: 'snapshot', value: {
+        schema: 1, version: info.version, keys: [...collections, ...singles.map(([k]) => k)], collections,
+        legacy: info.legacy !== undefined ? info.legacy : stored.legacy, writer: stamp, savedAt: new Date().toISOString(),
+      } satisfies SnapshotInfo });
+    });
+    writer = stamp;
+    return { put, removed };
   };
 
   const remember = (state: Record<string, unknown>) => {
@@ -125,6 +187,7 @@ export function openSnapshotDatabase(name: string): SnapshotDatabase {
         }
         remember(state);
         writer = info.writer;
+        diverged = false;
         return { info, state };
       });
     },
@@ -132,10 +195,15 @@ export function openSnapshotDatabase(name: string): SnapshotDatabase {
     write: async function write(state, info): Promise<{ put: number; removed: number }> {
       await ready();
       const stored = (await meta().get('snapshot'))?.value as SnapshotInfo | undefined;
-      // Outra aba gravou: a base em memória não vale. Este retrato substitui o banco inteiro,
-      // numa transação, sem deixar blocos misturados nem registros órfãos.
-      const foreign = !!stored && stored.writer !== writer;
-      if (foreign) remember({});
+      // Outra aba gravou (ou já houve mesclagem): a diferença em memória não descreve o banco.
+      if (stored && (diverged || stored.writer !== writer)) {
+        const result = await merge(state, info);
+        remember(state);
+        diverged = true;
+        return result;
+      }
+      // Banco apagado por fora (outra aba saiu da conta): grava o retrato inteiro desta.
+      if (!stored && writer !== undefined) remember({});
       const present = Object.keys(state).filter(key => state[key] !== undefined);
       const collections = present.filter(key => isCollection(key) && Array.isArray(state[key]));
       const puts: [string, Block[]][] = [];
@@ -174,7 +242,7 @@ export function openSnapshotDatabase(name: string): SnapshotDatabase {
 
       const current = stored;
       const legacy = info.legacy !== undefined ? info.legacy : current?.legacy ?? null;
-      const sameInfo = !foreign && !!current && current.version === info.version && current.legacy === legacy
+      const sameInfo = !!current && current.version === info.version && current.legacy === legacy
         && current.keys.join() === present.join();
       put += values.length;
       if (!put && !removed && !orders.length && sameInfo) return { put, removed };
@@ -184,7 +252,6 @@ export function openSnapshotDatabase(name: string): SnapshotDatabase {
       await db.transaction('rw', db.tables, async () => {
         // Alguém gravou entre a leitura do carimbo e esta transação: recomeça.
         if (((await meta().get('snapshot'))?.value as SnapshotInfo | undefined)?.writer !== stored?.writer) { moved = true; return; }
-        if (foreign) for (const item of db.tables) await item.clear();
         for (const [key, list] of puts) await table(key).bulkPut(list);
         for (const [key, list] of removals) await table(key).bulkDelete(list);
         for (const key of values) await single().put({ k: key, value: plain(state[key]) });
@@ -198,6 +265,7 @@ export function openSnapshotDatabase(name: string): SnapshotDatabase {
       return { put, removed };
     },
 
+    // `adopt` só troca referências pelas do app: o conteúdo é o mesmo, a divergência continua.
     adopt: remember,
     setLegacy: async legacy => {
       await ready();
@@ -211,6 +279,7 @@ export function openSnapshotDatabase(name: string): SnapshotDatabase {
       await db.transaction('rw', db.tables, async () => { for (const item of db.tables) await item.clear(); });
       remember({});
       writer = undefined;
+      diverged = false;
     },
     close: () => db.close(),
   };

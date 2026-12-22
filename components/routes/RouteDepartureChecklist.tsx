@@ -4,6 +4,7 @@
 import { useAppStore } from '@/store/useAppStore';
 import { departureStopRisks, departureWaitFacts } from '@/lib/operation/ligeiro-signals';
 import { LigeiroNote } from '@/components/assistant/LigeiroNote';
+import { LigeiroBriefing, type LigeiroBriefingItem } from '@/components/assistant/LigeiroBriefing';
 import { amountBR } from '@/lib/format-money';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -235,8 +236,10 @@ export function RouteDepartureChecklist({
         </dl>
 
         {revisionInFlight&&<p role="status" className="mt-3 text-xs text-amber-300">Revisão comercial em andamento. Aguarde a conciliação para conferir e liberar a rota.</p>}
-        {waitFacts&&<div data-ligeiro-wait className="mt-3 px-1"><LigeiroNote domain="rotas" text={waitFacts}/></div>}
-        {stopRisks.length>0&&<div data-ligeiro-stop-risk className="mt-3 rounded-2xl bg-sky-500/[.05] px-3 py-1">{stopRisks.slice(0,3).map(risk=><LigeiroNote key={risk.id} domain="rotas" text={`${risk.name}: ${risk.reasons.join(' e ')}. Confirme antes de sair.`} action="Abrir pedido" onAction={()=>{onClose();router.push(withCurrentOperationalReturnTo(`/entregas/editar?id=${encodeURIComponent(risk.id)}`,true));}}/>)}{stopRisks.length>3&&<p className="pb-2 text-[11px] text-zinc-400">Mais {stopRisks.length-3} na mesma situação.</p>}</div>}
+        <LigeiroBriefing domain="rotas" when="Antes de sair" more={stopRisks.length>3?`Mais ${stopRisks.length-3} destinos na mesma situação.`:undefined} items={[
+          ...stopRisks.slice(0,3).map((risk):LigeiroBriefingItem=>({id:risk.id,kind:'attention',title:`Confira o endereço de ${risk.name}`,detail:`${risk.reasons.join(' e ').replace(/^./,c=>c.toUpperCase())}.`,action:'Abrir pedido',onAction:()=>{onClose();router.push(withCurrentOperationalReturnTo(`/entregas/editar?id=${encodeURIComponent(risk.id)}`,true));}})),
+          ...(waitFacts?[{id:'espera',kind:'context' as const,...waitFacts}]:[]),
+        ]}/>
         <section className="mt-5" aria-label="Conferência da rota">
           {pendingChanged.length>0&&<p role="status" className="text-xs text-amber-300">{pendingChanged.length===taskKeys.length?'A rota mudou. Confira os itens novamente.':'A rota mudou. Confira apenas: '+pendingChanged.map(k=>taskRows[k].title).join(', ')+'.'}</p>}
           <div className="mb-2 flex items-center justify-between gap-2 text-xs font-bold text-zinc-200"><span className="text-sm font-black">Conferência da rota</span><span className={"shrink-0 tabular-nums "+(done===taskKeys.length&&done>0?"text-emerald-300":"text-zinc-400")}>{done} de {taskKeys.length} {taskKeys.length===1?'item':'itens'}</span></div>

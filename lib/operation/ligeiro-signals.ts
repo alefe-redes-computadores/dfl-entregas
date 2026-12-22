@@ -74,41 +74,47 @@ export function orderPixQueue(list:readonly Delivery[],routes:readonly Route[]):
 
 /** Unidade informada (apto, bloco, casa…): destinos diferentes no mesmo prédio não se confundem. */
 const unitKey=(d:Delivery)=>Array.from(`${d.address_string||''} ${d.observation||''}`.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
-  .matchAll(/\b(apartamento|apto|ap|bloco|torre|casa|sala|lote)\.?\s*(\d+[a-z]?|[a-z])\b/g),m=>`${m[1].startsWith('ap')?'ap':m[1]}${m[2]}`).sort().join('|');
+  .matchAll(/\b(?:(apartamento|apto|ap|bloco|torre|casa|sala|lote|quadra|interfone)\.?\s*(\d+[a-z]?|[a-z])|(fundos|sobrado))\b/g),m=>m[3]||`${m[1].startsWith('ap')?'ap':m[1]}${m[2]}`).sort().join('|');
 const destinationKey=(d:Delivery)=>{const street=addressKey(d.address_string);return street?`${street}#${unitKey(d)}`:'';};
 const ATTEMPT_FACT:Record<string,string>={wrong_address:'endereço não localizado',no_response:'cliente não atendeu',customer_absent:'cliente ausente',later_requested:'entrega adiada a pedido',other:'tentativa frustrada'};
+/** Heurística de leitura, não política comercial: por quanto tempo uma tentativa frustrada ainda
+ * merece conferência. Sem unidade igual dos dois lados não há evidência, e o aviso fica calado. */
 export const ATTEMPT_MEMORY_DAYS=90;
 
 const inPreparation=(d:Delivery)=>!d.completed&&!d.operational_dismissed_at&&!d.developer_test&&!isCancelledSiteDelivery(d)&&Boolean(d.preparation_started_at)&&!d.preparation_ready_at;
-const minutesSince=(value:string|null|undefined,nowMs:number)=>{const minutes=Math.floor((nowMs-Date.parse(value||''))/60_000);return Number.isFinite(minutes)&&minutes>=0&&minutes<12*60?minutes:null;};
+const minutesSince=(value:string|null|undefined,nowMs:number)=>{const minutes=Math.floor((nowMs-Date.parse(value||''))/60_000);return Number.isFinite(minutes)&&minutes>=0?minutes:null;};
 
 /** L07 — ordem de atenção ao preparo, só com início registrado e sem "pronto": primeiro o que já está
  * em rota esperando para sair, depois o que começou há mais tempo. Não estima tempo de preparo. */
 export function preparationQueue(input:{deliveries:readonly Delivery[];routes:readonly Route[];nowMs:number}):{delivery:Delivery;route?:Route;minutes:number}[]{
   const waiting=new Map(input.routes.filter(r=>r.status==='aberta'&&!routeStartedAt(r)).map(r=>[r.id,r]));
+  // Histórico não é preparo pendente: rota que já saiu ou fechou. A idade sozinha não tira ninguém.
+  const gone=new Set(input.routes.filter(r=>r.status==='fechada'||routeStartedAt(r)).map(r=>r.id));
   return input.deliveries.flatMap(delivery=>{
-    const minutes=inPreparation(delivery)?minutesSince(delivery.preparation_started_at,input.nowMs):null;
+    const minutes=inPreparation(delivery)&&!gone.has(delivery.route_id)?minutesSince(delivery.preparation_started_at,input.nowMs):null;
     return minutes===null?[]:[{delivery,route:waiting.get(delivery.route_id),minutes}];
   }).sort((a,b)=>Number(!a.route)-Number(!b.route)||b.minutes-a.minutes);
 }
 
 /** L06 — fatos para decidir entre sair agora ou esperar. Não recomenda nem prevê horário. */
-export function departureWaitFacts(input:{routeId:string;orders:readonly Delivery[];deliveries:readonly Delivery[];nowMs:number}):string|null{
+export function departureWaitFacts(input:{routeId:string;orders:readonly Delivery[];deliveries:readonly Delivery[];nowMs:number}):{title:string;detail:string}|null{
   const open=input.orders.filter(d=>!d.completed&&!isCancelledSiteDelivery(d));
   if(!open.length)return null;
   const preparing=open.filter(inPreparation);
   const area=(d:Delivery)=>canonicalizeOperationalAddress(d.address_string).neighborhood?.trim();
   const areas=new Map(open.flatMap(d=>{const name=area(d);return name?[[name.toLocaleLowerCase('pt-BR'),name] as const]:[];}));
-  // Só pedido de agora: sem rota, liberado e registrado nas últimas horas.
+  // Pendente de verdade: sem rota, não arquivado e já liberado, qualquer que seja a idade.
   const nearby=input.deliveries.filter(d=>!d.route_id&&!d.completed&&!d.operational_dismissed_at&&!d.developer_test&&!d.return_to_store&&!isCancelledSiteDelivery(d)&&isDeliveryFulfillment(d)
     &&!(d.scheduled_for&&Date.parse(d.scheduled_for)>input.nowMs)&&minutesSince((d.source_system==='dfl_site'&&d.site_order_accepted_at)||d.created_at||d.createdAt,input.nowMs)!==null&&areas.has(area(d)?.toLocaleLowerCase('pt-BR')||''));
-  const facts:string[]=[];
-  if(preparing.length)facts.push(preparing.length===1?`${preparing[0].customer_name?.trim()||'um pedido'} ainda não está pronto`:`${preparing.length} pedidos desta rota ainda não estão prontos`);
-  if(nearby.length){const names=Array.from(new Set(nearby.map(d=>area(d)!))).join(' e ');facts.push(`${nearby.length===1?'há 1 pedido':`há ${nearby.length} pedidos`} sem rota em ${names}`);}
-  if(!facts.length)return null;
+  if(!preparing.length&&!nearby.length)return null;
   const waits=open.flatMap(d=>{const m=minutesSince((d.source_system==='dfl_site'&&d.site_order_accepted_at)||d.created_at||d.createdAt,input.nowMs);return m===null?[]:[m];});
   const oldest=waits.length?Math.max(...waits):0;
-  return `Sair ou esperar: ${facts.join(' e ')}.${oldest>=UNROUTED_ATTENTION_MINUTES?` Nesta rota, o mais antigo espera ${waitingLabel(oldest)}.`:''}`;
+  const names=Array.from(new Set(nearby.map(d=>area(d)!))).join(' e ');
+  const elsewhere=nearby.length?`${nearby.length===1?'Há 1 pedido':`Há ${nearby.length} pedidos`} sem rota em ${names}.`:'';
+  const age=oldest>=UNROUTED_ATTENTION_MINUTES?`O mais antigo da rota espera ${waitingLabel(oldest)}.`:'';
+  if(!preparing.length)return {title:elsewhere.slice(0,-1),detail:age||'Dá para incluir antes de sair.'};
+  return {title:preparing.length===1?'1 pedido ainda em preparo':`${preparing.length} pedidos ainda em preparo`,
+    detail:[`${preparing.map(d=>d.customer_name?.trim()||'Sem nome').slice(0,3).join(', ')} sem o pronto registrado.`,age,elsewhere].filter(Boolean).join(' ')};
 }
 
 /** L04 — risco da parada antes da saída. Um fato relevante basta; telefone ausente só soma a outro.

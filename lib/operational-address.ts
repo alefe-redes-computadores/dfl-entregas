@@ -312,6 +312,13 @@ export function customerNeighborhoodForDestination(
   return neighborhood;
 }
 
+/** Para mostrar a uma pessoa: o endereço enxuto mais o que leva até a porta (apto, bloco, interfone,
+ * referência). Agrupamento, número da casa e mapa continuam usando o endereço sem complemento. */
+export function addressWithComplement(shown: string, raw?: string): string {
+  const missing = canonicalizeOperationalAddress(raw).observations.filter((part) => !normalizeToken(shown).includes(normalizeToken(part)));
+  return missing.length ? `${shown}, ${missing.join(', ')}` : shown;
+}
+
 export function compactAddressForCard(
   deliveryAddress?: string,
   customerAddress?: string,

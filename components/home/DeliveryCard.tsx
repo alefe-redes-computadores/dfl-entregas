@@ -31,7 +31,7 @@ import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { dateKey, deliveryDate, routeDate, routeStartedAt } from '@/lib/operational-time';
-import { compactAddressForCard, hasHouseNumber } from "@/lib/operational-address";
+import { addressWithComplement, compactAddressForCard, hasHouseNumber } from "@/lib/operational-address";
 import { auditOperationalAddress } from '@/lib/address-quality';
 import { SiteOrderSnapshot } from '@/components/home/SiteOrderSnapshot';
 import { customerRecurrence } from '@/lib/customer-recurrence';
@@ -994,7 +994,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
 
                 <div className="flex w-full items-start gap-1.5 text-[11px] leading-snug text-zinc-400">
                   <MapPin size={12} className="mt-0.5 shrink-0 text-zinc-500" />
-                  <span className="min-w-0 line-clamp-2 break-words">{shortAddress}</span>
+                  <span className="min-w-0 line-clamp-3 break-words">{addressWithComplement(shortAddress, delivery.address_string)}</span>
                   {isUrgent && <span className="ml-1 rounded bg-red-500/20 text-red-400 text-[9px] px-1 font-bold uppercase">Urgente</span>}
                 </div>
 
@@ -1040,7 +1040,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                 {/* VISUALIZAÇÃO COMPACTA — operação em duas linhas, sem iframe/mapa */}
                 {!isExpanded && (
                   <div className="mt-1 flex flex-col gap-1 border-t border-zinc-800/50 pt-1">
-                    <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                       {isGroupedStop ? (
                         groupedFinance.collectCount > 0
                           ? <span className="truncate rounded-md bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-300">{groupedFinance.collectCount} cobrar · {isPrivacyMode ? 'R$ •••' : `R$ ${amountBR(groupedCollectValue)}`}</span>
