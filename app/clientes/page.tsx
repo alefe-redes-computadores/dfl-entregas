@@ -1,5 +1,6 @@
 // app/clientes/page.tsx
 'use client';
+import {SearchEverywhere} from '@/components/layout/SearchEverywhere';
 import {OperationEmptyState} from '@/components/operation/OperationEmptyState';
 import {useFilterDraft} from '@/hooks/useFilterDraft';
 import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
@@ -129,6 +130,7 @@ export default function CustomersPage(){
   return <div className="dfl-page" data-dfl-customer-context-ready="true">
     <PageHeader globalSearch={false} title="Clientes" action={<CreateAction compact label="Novo cliente" href="/clientes/novo" tone="sky" kind="user"/>} eyebrow="Relacionamento" to="/loja" backLabel="Voltar para Minha Loja" onBack={()=>router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/loja',{scroll:false})}/>
     <div className="relative"><Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500"/><input value={query} onChange={event=>{setQuery(event.target.value);setVisibleLimit(OPERATION_FIRST_BATCH);}} placeholder="Nome, telefone ou endereço" className="dfl-search pl-11 pr-16"/>{query && <button type="button" onClick={()=>{setQuery('');setVisibleLimit(OPERATION_FIRST_BATCH);}} aria-label="Limpar busca de clientes" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2 py-2 text-[10px] font-bold text-emerald-300">Limpar</button>}</div>
+    <SearchEverywhere query={query} />
     <div className="grid grid-cols-3 gap-2"><Metric value={visibleUniverse.length} label="Clientes" onClick={()=>{setView('clientes');setVisibleLimit(OPERATION_FIRST_BATCH);}}/><Metric value={destinationCount} label="Destinos" onClick={()=>{setView('locais');setVisibleLimit(OPERATION_FIRST_BATCH);}}/><Metric value={duplicateCount} label="Revisões" onClick={()=>router.push(withCurrentOperationalReturnTo('/clientes/duplicados',true))}/></div>
     <section aria-label="Inteligência de clientes" className="space-y-2">
       <div className="flex items-center justify-between gap-2 px-1"><h2 className="text-sm font-black text-zinc-100">Inteligência de clientes</h2><button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/clientes/inteligencia',true))} className="flex min-h-11 items-center gap-1 text-xs font-bold text-sky-300">Ver análise <ChevronRight size={15}/></button></div>

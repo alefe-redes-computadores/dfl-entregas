@@ -1,5 +1,6 @@
 // DFL V111 R51 — cards leves; histórico completo e autoridade de vínculo preservados.
 'use client';
+import {SearchEverywhere} from '@/components/layout/SearchEverywhere';
 import {OperationEmptyState} from '@/components/operation/OperationEmptyState';
 import {useFilterDraft} from '@/hooks/useFilterDraft';
 import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
@@ -89,6 +90,7 @@ function MotoboysPageView() {
       </div>
       {!settlementsOnly&&<FilterTrigger label="Filtros" count={Number(filter!=='ativos')} onClick={filterDraft.begin}/>}
     </div>
+    <SearchEverywhere query={query} />
     {filterOpen&&<FilterSheet title="Filtrar motoboys" onClose={filterDraft.cancel} preview={draftPreview===null?null:draftPreview+' '+(draftPreview===1?'entregador':'entregadores')}><div className="grid grid-cols-3 gap-2" role="group" aria-label="Filtrar motoboys">
       {([['ativos', 'Ativos'], ['inativos', 'Inativos'], ['todos', 'Todos']] as const).map(([value, label]) =>
         <button key={value} type="button" aria-pressed={filterDraft.value.filter === value} onClick={() => filterDraft.patch({filter:value})} className={`rounded-xl py-2.5 text-xs font-bold ${filterDraft.value.filter === value ? 'bg-zinc-100 text-zinc-950' : 'border border-zinc-800 bg-zinc-900/50 text-zinc-400'}`}>{label}</button>)}

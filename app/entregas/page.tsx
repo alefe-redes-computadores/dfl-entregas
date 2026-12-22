@@ -5,7 +5,7 @@ import {useFilterDraft} from '@/hooks/useFilterDraft';
 import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
 import {CreateAction} from '@/components/layout/CreateAction';
 import {PageHeader} from '@/components/layout/PageHeader';
-import {GLOBAL_SEARCH_REQUEST} from '@/lib/operation/search-surface';
+import {SearchEverywhere} from '@/components/layout/SearchEverywhere';
 import {DeliveryOriginBadge} from '@/components/deliveries/DeliveryOriginBadge';
 import {deliveryChannel} from '@/lib/delivery-presentation';
 
@@ -322,6 +322,7 @@ export default function DeliveriesPage() {
         </div>
         <FilterTrigger label="Filtros" count={Number(fulfillment !== 'todas') + Number(origin !== 'todas') + Number(status === 'incompletas')} onClick={filterDraft.begin} />
       </div>
+      <SearchEverywhere query={query} />
 
       <section className="space-y-2">
         {(query.trim() || origin !== 'todas' || fulfillment !== 'todas') && (
@@ -533,7 +534,6 @@ export default function DeliveriesPage() {
             <p className="mx-auto mt-1 max-w-[260px] text-[11px] leading-relaxed text-zinc-600">
               {allDatesForCustomer ? 'Não há pedidos desse cliente que correspondam aos filtros.' : 'Não há pedidos que correspondam à data e aos filtros atuais.'}
             </p>
-            {query.trim() && <button type="button" onClick={()=>window.dispatchEvent(new Event(GLOBAL_SEARCH_REQUEST))} className="mt-3 min-h-10 text-xs font-black text-amber-300 underline-offset-2 hover:underline">Buscar em todo o app</button>}
             <div className="mt-4 flex items-center justify-center gap-2">
               {(status !== 'todas' || fulfillment !== 'todas' || origin !== 'todas' || query.trim()) && (
                 <button

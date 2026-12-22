@@ -1555,7 +1555,6 @@ const [routeId, setRouteId] = useState(requestedRouteId);
                     <p className="mt-1 text-[10px] font-medium text-zinc-400">Total: {parseMoney(value).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</p>
                   </div>
                   <p className="text-[10px] leading-relaxed text-zinc-500">O pagamento fica pendente até o recebimento e o acerto da entrega.</p>
-                  {false && <p className="text-[10px] text-amber-300">Divisão já registrada: não pode ser removida nesta edição para evitar perda financeira.</p>}
                 </div>
               )}
             </section>

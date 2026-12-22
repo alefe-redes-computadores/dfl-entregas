@@ -1,5 +1,6 @@
 // app/abastecimentos/page.tsx
 'use client';
+import {SearchEverywhere} from '@/components/layout/SearchEverywhere';
 import {OperationEmptyState} from '@/components/operation/OperationEmptyState';
 import {useFilterDraft} from '@/hooks/useFilterDraft';
 import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
@@ -212,40 +213,42 @@ export default function StockSuppliesPage() {
       </section>
 
       <div className="flex gap-2" role="group" aria-label="Período das compras"><button type="button" aria-pressed={!allHistory} onClick={()=>setAllHistory(false)} className={`min-h-10 flex-1 rounded-xl border text-xs font-bold ${!allHistory?'border-amber-500/35 text-amber-300':'border-zinc-700 text-zinc-400'}`}>Mês selecionado</button><button type="button" aria-pressed={allHistory} onClick={()=>setAllHistory(true)} className={`min-h-10 flex-1 rounded-xl border text-xs font-bold ${allHistory?'border-amber-500/35 text-amber-300':'border-zinc-700 text-zinc-400'}`}>Todo histórico</button></div>
-      <section hidden={!metrics.count && !actionOnly} className="grid grid-cols-2 gap-2 rounded-[24px] border border-zinc-800/70 bg-zinc-900/25 p-2 [&[hidden]]:hidden">
-        <CompactMetric
-          label={allHistory?'Gasto no histórico':'Gasto no mês'}
-          value={money(metrics.totalAmount)}
-          onClick={() => selectMetric(false)}
-        />
+      {(metrics.count > 0 || actionOnly) && (
+        <section className="grid grid-cols-2 gap-2 rounded-[24px] border border-zinc-800/70 bg-zinc-900/25 p-2">
+          <CompactMetric
+            label={allHistory?'Gasto no histórico':'Gasto no mês'}
+            value={money(metrics.totalAmount)}
+            onClick={() => selectMetric(false)}
+          />
 
-        <CompactMetric
-          label="Compras"
-          value={String(metrics.count)}
-          onClick={() => selectMetric(false)}
-        />
+          <CompactMetric
+            label="Compras"
+            value={String(metrics.count)}
+            onClick={() => selectMetric(false)}
+          />
 
-        <CompactMetric
-          label="Itens"
-          value={String(metrics.itemCount)}
-          onClick={() => selectMetric(false)}
-        />
+          <CompactMetric
+            label="Itens"
+            value={String(metrics.itemCount)}
+            onClick={() => selectMetric(false)}
+          />
 
-        <CompactMetric
-          label="Aguardando ação"
-          value={String(
-            metrics.pendingCount +
-            metrics.uncheckedCount
-          )}
-          alert={
-            metrics.pendingCount +
-              metrics.uncheckedCount >
-            0
-          }
-          active={actionOnly}
-          onClick={() => selectMetric(!actionOnly)}
-        />
-      </section>
+          <CompactMetric
+            label="Aguardando ação"
+            value={String(
+              metrics.pendingCount +
+              metrics.uncheckedCount
+            )}
+            alert={
+              metrics.pendingCount +
+                metrics.uncheckedCount >
+              0
+            }
+            active={actionOnly}
+            onClick={() => selectMetric(!actionOnly)}
+          />
+        </section>
+      )}
 
       <div className="flex items-center gap-2">
         <div className="relative min-w-0 flex-1">
@@ -262,6 +265,7 @@ export default function StockSuppliesPage() {
         </div>
         <FilterTrigger label="Filtros" count={activeFilterCount} onClick={filterDraft.begin} />
       </div>
+      <SearchEverywhere query={query} />
       {(activeFilterCount > 0 || actionOnly) && (
           <button
             type="button"

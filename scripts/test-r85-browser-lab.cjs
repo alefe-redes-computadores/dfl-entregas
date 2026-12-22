@@ -1104,6 +1104,11 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     await page.getByRole('heading',{level:1}).first().waitFor();
     await assertLayoutConformance(page,url);
   }
+  // Função reorganizada continua alcançável: sem lupa no cabeçalho, a busca da lista leva à Busca 360.
+  await page.goto(base+'/entregas',{waitUntil:'domcontentloaded',timeout:120000});
+  await page.getByPlaceholder('Buscar neste dia').fill('sem resultado algum');
+  await page.getByRole('button',{name:'Buscar em todo o app',exact:true}).click();
+  await page.getByRole('dialog').first().waitFor();
   await page.goto(base+'/motoboys/acerto?id=fixture-driver',{waitUntil:'domcontentloaded',timeout:120000});
   await page.getByRole('heading',{name:'Acerto do motoboy',exact:true}).waitFor();
   const preview=page.getByRole('region',{name:'Prévia operacional do acerto'});
