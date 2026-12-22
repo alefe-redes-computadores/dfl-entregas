@@ -1,4 +1,5 @@
 /** R243: renderizador de TEXTO SIMULADO, não é um driver de impressora. */
+import { amountBR } from '@/lib/format-money';
 import type { SiteV3CertificationModel, SiteV3Unit } from './site-combo-v3-certification';
 export type ThermalWidth = 58 | 80;
 
@@ -26,7 +27,7 @@ export function wrapThermal(value: string, width: number, prefix = '', continued
   output.push(line);
   return output;
 }
-const money = (cents: number) => `R$ ${(cents / 100).toFixed(2).replace('.', ',')}`;
+const money = (cents: number) => `R$ ${amountBR(cents / 100)}`;
 function unitLines(unit: SiteV3Unit, width: number): string[] {
   const first = `${unit.unitNumber}/${unit.groupQuantity} ${unit.componentLabel} [${unit.key}]`;
   const lines = wrapThermal(first, width);

@@ -17,7 +17,7 @@ import { operationalBackTarget, withCurrentOperationalReturnTo } from '@/lib/nat
 import { useOperationalDialog } from '@/hooks/useOperationalDialog';
 import { matchesOperationSearch } from '@/lib/operation/searchR99';
 import { ContextualAssistantCard } from '@/components/assistant/ContextualAssistantCard';
-import { routeCashFlow } from '@/lib/route-cash-flow';
+import { departureChangeShortfalls } from '@/lib/operation/departure-change';
 import { routeContextSignals } from '@/lib/operation/contextual-signals';
 import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 import { firstValidTimestamp } from '@/lib/reports/time';
@@ -166,14 +166,7 @@ export default function RoutesPage() {
     return { ...row, stops, amount, customerCharge, pendingCharge, pendingPayments };
   }), [rows, visibleLimit]);
 
-  const changeShortfalls = useMemo(() => dayRoutes.filter(route => route.status === 'aberta' && !canonicalRouteStartedAt(route)).map(route => {
-    const linked = deliveriesByRoute.get(route.id) || [];
-    const conservative = routeCashFlow(linked, route.change_money, 'initial_fund_only');
-    return {
-      id: route.id, name: route.name || 'Rota', shortfall: conservative.plannedPixChange, fund: conservative.initialCash,
-      required: conservative.requiredChange, reuseShortfall: routeCashFlow(linked, route.change_money, 'reuse_previous_receipts').plannedPixChange,
-    };
-  }).filter(route => route.shortfall > 0), [dayRoutes, deliveriesByRoute]);
+  const changeShortfalls = useMemo(() => departureChangeShortfalls(dayRoutes, deliveries), [dayRoutes, deliveries]);
   const counts = useMemo(() => {
     // O contador percorre rotas uma vez; as paradas são consultadas no índice da R40.
     const result = {montando: 0, rua: 0, prontas: 0, finalizadas: 0, 'pronta-saida': 0};

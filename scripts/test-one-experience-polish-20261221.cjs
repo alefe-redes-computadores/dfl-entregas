@@ -31,3 +31,10 @@ const fixed=/(\$?\{[\w.?]+\}) (pedidos|paradas|rotas|entregas|clientes|produtos|
 const bad=['app','components','lib'].flatMap(walk).flatMap(f=>fs.readFileSync(f,'utf8').split('\n').flatMap((line,n)=>{const m=line.match(fixed);return m&&!/===\s?1|>\s?1|length>1/.test(line)&&!/staffProjection|estoque\/relatorios/.test(f)?[f+':'+(n+1)+' '+m[0]]:[]}));
 a.deepEqual(bad,[],'contagem seguida de substantivo concorda em número');}
 console.log('test-one-experience-polish: '+n+' verificações ok.');
+{const fs=require('node:fs'),path=require('node:path'),a=require('node:assert/strict');
+const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(d,e.name)):/\.tsx?$/.test(e.name)?[path.join(d,e.name)]:[]);
+// Valor exibido leva separador de milhar (lib/format-money). toFixed fica só em rascunho de campo, leitura de texto e medida.
+const shown=/R\$ ?\$\{[^}]*toFixed\(2\)|`R\$ \$\{[^`]*\.toFixed\(2\)/;
+const bad=['app','components','lib'].flatMap(walk).flatMap(f=>fs.readFileSync(f,'utf8').split('\n').flatMap((line,n)=>shown.test(line)?[f+':'+(n+1)]:[]));
+a.deepEqual(bad,[],'valor em reais exibido sem separador de milhar');
+console.log('test-one-experience-polish: valores exibidos com milhar.');}

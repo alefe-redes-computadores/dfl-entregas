@@ -1,4 +1,5 @@
 'use client';
+import { amountBR } from '@/lib/format-money';
 import { DeliveryOriginBadge } from '@/components/deliveries/DeliveryOriginBadge';
 
 import { useEffect, useMemo, useState, useRef } from 'react';
@@ -925,10 +926,10 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                   <div className="min-w-0 max-w-[43%] shrink-0 flex flex-col items-end">
                     <span className="block text-right text-[9px] font-bold uppercase tracking-wide text-zinc-500">{isGroupedStop ? 'Valor dos pedidos' : 'Valor do pedido'}</span>
                     <p className="max-w-full break-words text-right text-[clamp(0.8rem,3.2vw,1rem)] font-black tabular-nums text-zinc-100 tracking-tight">
-                      {isPrivacyMode ? 'R$ •••••' : `R$ ${(isGroupedStop ? groupedTotal : deliveryEconomicValue(delivery)).toFixed(2).replace('.', ',')}`}
+                      {isPrivacyMode ? 'R$ •••••' : `R$ ${amountBR(isGroupedStop ? groupedTotal : deliveryEconomicValue(delivery))}`}
                     </p>
                     {(isGroupedStop ? groupedFinance.hasDifferentCustomerCharge : Math.abs(deliveryEconomicValue(delivery) - deliveryCustomerCharge(delivery)) >= 0.005) && (
-                      <span className="mt-0.5 block text-right text-[9px] font-semibold text-amber-300">Cliente paga: {isPrivacyMode ? 'R$ •••' : `R$ ${(isGroupedStop ? groupedFinance.customerTotal : deliveryCustomerCharge(delivery)).toFixed(2).replace('.', ',')}`}</span>
+                      <span className="mt-0.5 block text-right text-[9px] font-semibold text-amber-300">Cliente paga: {isPrivacyMode ? 'R$ •••' : `R$ ${amountBR(isGroupedStop ? groupedFinance.customerTotal : deliveryCustomerCharge(delivery))}`}</span>
                     )}
                   </div>
                 </div>
@@ -956,7 +957,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                         const charge = deliveryCustomerCharge(item);
                         const itemCode = orderConfirmationCode(item.confirmation_code);
                         const itemPayment = deriveDeliveryPaymentState(item);
-                        const paymentLabel = itemPayment === 'paid' ? 'Pago' : itemPayment === 'pending' ? 'Pix pendente' : item.payment_method === 'dinheiro' ? (item.change_for ? `Cobrar dinheiro · troco p/ ${isPrivacyMode ? 'R$ •••' : `R$ ${item.change_for.toFixed(2).replace('.', ',')}`}` : 'Cobrar dinheiro') : item.payment_method === 'pix' ? 'Cobrar Pix' : 'Cobrar cartão';
+                        const paymentLabel = itemPayment === 'paid' ? 'Pago' : itemPayment === 'pending' ? 'Pix pendente' : item.payment_method === 'dinheiro' ? (item.change_for ? `Cobrar dinheiro · troco p/ ${isPrivacyMode ? 'R$ •••' : `R$ ${amountBR(item.change_for)}`}` : 'Cobrar dinheiro') : item.payment_method === 'pix' ? 'Cobrar Pix' : 'Cobrar cartão';
                         return (
                           <div key={item.id} className="flex flex-wrap items-start gap-2 rounded-xl border border-zinc-800/80 bg-zinc-950/55 p-3">
                             <span className={clsx("flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[9px] font-black", item.completed ? "bg-emerald-500/10 text-emerald-400" : "bg-red-500/10 text-red-300")}>{item.completed ? '✓' : index + 1}</span>
@@ -976,7 +977,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                               {item.site_pix_key_copied_at&&itemPayment==='pending'&&<p className="mt-1 text-[11px] font-bold text-amber-200">Chave Pix copiada · conferir</p>}
                               <Link href={`/entregas/details?id=${encodeURIComponent(item.id)}${operationalDateQuery}`} onClick={event=>event.stopPropagation()} className="mt-2 inline-flex min-h-9 items-center whitespace-nowrap rounded-lg border border-sky-500/25 px-2 text-[11px] font-bold text-sky-200">Ver pedido</Link>
                             </div>
-                            <span className="shrink-0 text-[10px] font-black text-emerald-400">{isPrivacyMode ? 'R$ •••' : `R$ ${charge.toFixed(2).replace('.', ',')}`}</span>
+                            <span className="shrink-0 text-[10px] font-black text-emerald-400">{isPrivacyMode ? 'R$ •••' : `R$ ${amountBR(charge)}`}</span>
                             <button type="button" data-no-card-swipe="true" disabled={copyBusy} aria-label={`Copiar pedido individual de ${itemCustomer?.name || item.customer_name || 'cliente'}`} title="Copiar somente este pedido" onClick={(event)=>{event.stopPropagation();void copyIndividualOrder(item,itemCustomer?.name || item.customer_name);}} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-emerald-500/25 bg-emerald-500/[.07] text-emerald-300 disabled:opacity-35"><Copy size={13}/></button>
                             <Link href={withCurrentOperationalReturnTo(`/entregas/editar?id=${encodeURIComponent(item.id)}${operationalDateQuery}`)} onClick={(event) => {event.stopPropagation();event.preventDefault();router.push(withCurrentOperationalReturnTo(`/entregas/editar?id=${encodeURIComponent(item.id)}${operationalDateQuery}`,true));}} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-400" title="Editar este pedido">
                               <Pencil size={11} />
@@ -991,9 +992,9 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                   </div>
                 )}
 
-                <div className="flex items-center gap-1.5 text-[11px] text-zinc-400 truncate w-full">
-                  <MapPin size={12} className="shrink-0 text-zinc-500" />
-                  <span className="truncate">{shortAddress}</span>
+                <div className="flex w-full items-start gap-1.5 text-[11px] leading-snug text-zinc-400">
+                  <MapPin size={12} className="mt-0.5 shrink-0 text-zinc-500" />
+                  <span className="min-w-0 line-clamp-2 break-words">{shortAddress}</span>
                   {isUrgent && <span className="ml-1 rounded bg-red-500/20 text-red-400 text-[9px] px-1 font-bold uppercase">Urgente</span>}
                 </div>
 
@@ -1042,7 +1043,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                     <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
                       {isGroupedStop ? (
                         groupedFinance.collectCount > 0
-                          ? <span className="truncate rounded-md bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-300">{groupedFinance.collectCount} cobrar · {isPrivacyMode ? 'R$ •••' : `R$ ${groupedCollectValue.toFixed(2).replace('.', ',')}`}</span>
+                          ? <span className="truncate rounded-md bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-300">{groupedFinance.collectCount} cobrar · {isPrivacyMode ? 'R$ •••' : `R$ ${amountBR(groupedCollectValue)}`}</span>
                           : groupedFinance.pendingCount > 0
                             ? <span className="truncate rounded-md bg-violet-500/10 px-2 py-0.5 text-[10px] font-bold text-violet-300">{groupedFinance.pendingCount} Pix pendente</span>
                             : <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-300">Pago</span>
@@ -1051,7 +1052,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                       ) : (
                         <span className={clsx('inline-flex min-w-0 items-center gap-1 truncate rounded-md border px-2 py-0.5 text-[10px] font-bold', payment.className)}><PaymentIcon size={11} className="shrink-0"/>{paymentState === 'pending' ? 'Pix pendente' : payment.label === 'Dinheiro' ? 'Cobrar dinheiro' : delivery.payment_method === 'pix' ? 'Cobrar Pix' : 'Cobrar cartão'}</span>
                       )}
-                      {!isGroupedStop && cashChange > 0 && !isPrivacyMode && <span className="shrink-0 rounded-md border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-black text-amber-200">TROCO R$ {cashChange.toFixed(2).replace('.',',')} · recebe R$ {cashTendered.toFixed(2).replace('.',',')}</span>}
+                      {!isGroupedStop && cashChange > 0 && !isPrivacyMode && <span className="shrink-0 rounded-md border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-black text-amber-200">TROCO R$ {amountBR(cashChange)} · recebe R$ {amountBR(cashTendered)}</span>}
                       {!isGroupedStop && delivery.drinks && <span className="truncate text-[10px] text-sky-300"><CupSoda size={11} className="mr-1 inline"/>{delivery.drinks}</span>}
                       {isNeighbor && <span className="ml-auto shrink-0 text-[9px] font-bold text-sky-400">Próxima {neighborPosition || 1}/{neighborTotal || 2}</span>}
                     </div>
@@ -1175,11 +1176,11 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                         <PaymentIcon size={16} className="shrink-0" />
                         <span className="min-w-0 leading-tight">
                           {payment.label === 'Dinheiro' && delivery.change_for
-                            ? isPrivacyMode ? 'Troco R$ •••' : `Troco R$ ${Math.max(0,delivery.change_for-deliveryCustomerCharge(delivery)).toFixed(2).replace('.', ',')} · recebe R$ ${delivery.change_for.toFixed(2).replace('.', ',')}`
+                            ? isPrivacyMode ? 'Troco R$ •••' : `Troco R$ ${amountBR(Math.max(0,delivery.change_for-deliveryCustomerCharge(delivery)))} · recebe R$ ${amountBR(delivery.change_for)}`
                             : paymentStateLabel}
                         </span>
                       </span>
-                      {!(payment.label === 'Dinheiro' && delivery.change_for) && deliveryCustomerCharge(delivery) > 0 && <span className="shrink-0 text-[15px] font-black tabular-nums">{isPrivacyMode ? 'R$ •••' : `R$ ${deliveryCustomerCharge(delivery).toFixed(2).replace('.', ',')}`}</span>}
+                      {!(payment.label === 'Dinheiro' && delivery.change_for) && deliveryCustomerCharge(delivery) > 0 && <span className="shrink-0 text-[15px] font-black tabular-nums">{isPrivacyMode ? 'R$ •••' : `R$ ${amountBR(deliveryCustomerCharge(delivery))}`}</span>}
                     </div>
                   )}
                   {delivery.drinks && (

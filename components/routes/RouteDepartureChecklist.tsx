@@ -1,6 +1,7 @@
 // components/routes/RouteDepartureChecklist.tsx
 'use client';
 
+import { amountBR } from '@/lib/format-money';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertTriangle, CheckCircle2, Circle, LoaderCircle, Wallet, X } from 'lucide-react';
@@ -298,12 +299,12 @@ export function RouteDepartureChecklist({
             <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-black uppercase tracking-[0.14em] text-amber-400">Caixa da rota</p><p className="mt-1 text-[10px] leading-relaxed text-zinc-500">Necessidade dos pedidos é referência; “na bag” é o dinheiro físico realmente separado.</p></div><Wallet size={17} className="shrink-0 text-amber-400" /></div>
             <div className="mt-3 space-y-1 text-xs text-zinc-300"><div className="flex justify-between"><span>Cobrar em dinheiro</span><b>{isPrivacyMode?'R$ •••••':cashFlow.customerCharges.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</b></div><div className="flex justify-between"><span>Cliente entrega</span><b>{isPrivacyMode?'R$ •••••':cashFlow.tenderedCash.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</b></div></div>
             <div className="mt-3 grid grid-cols-3 gap-2">
-              <div className="rounded-xl bg-zinc-950/50 p-3"><p className="text-[9px] font-bold uppercase text-zinc-600">Troco pedido</p><p className="mt-1 text-sm font-black text-zinc-200">{isPrivacyMode ? 'R$ •••••' : `R$ ${requiredChange.toFixed(2).replace('.', ',')}`}</p></div>
-              <div className="rounded-xl bg-zinc-950/50 p-3"><p className="text-[9px] font-bold uppercase text-zinc-600">Dinheiro</p><p className="mt-1 text-sm font-black text-amber-300">{isPrivacyMode ? 'R$ •••••' : `R$ ${cashFlow.plannedCashChange.toFixed(2).replace('.', ',')}`}</p></div>
-              <div className="rounded-xl bg-zinc-950/50 p-3"><p className="text-[9px] font-bold uppercase text-zinc-600">Pix previsto</p><p className="mt-1 text-sm font-black text-emerald-300">{isPrivacyMode ? 'R$ •••••' : `R$ ${cashFlow.plannedPixChange.toFixed(2).replace('.', ',')}`}</p></div>
+              <div className="rounded-xl bg-zinc-950/50 p-3"><p className="text-[9px] font-bold uppercase text-zinc-600">Troco pedido</p><p className="mt-1 text-sm font-black text-zinc-200">{isPrivacyMode ? 'R$ •••••' : `R$ ${amountBR(requiredChange)}`}</p></div>
+              <div className="rounded-xl bg-zinc-950/50 p-3"><p className="text-[9px] font-bold uppercase text-zinc-600">Dinheiro</p><p className="mt-1 text-sm font-black text-amber-300">{isPrivacyMode ? 'R$ •••••' : `R$ ${amountBR(cashFlow.plannedCashChange)}`}</p></div>
+              <div className="rounded-xl bg-zinc-950/50 p-3"><p className="text-[9px] font-bold uppercase text-zinc-600">Pix previsto</p><p className="mt-1 text-sm font-black text-emerald-300">{isPrivacyMode ? 'R$ •••••' : `R$ ${amountBR(cashFlow.plannedPixChange)}`}</p></div>
             </div>
-            {routeCashShortage > 0 && <div className="mt-3 flex gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[.06] p-3"><AlertTriangle size={15} className="shrink-0 text-emerald-400"/><p className="text-[10px] text-emerald-300">Faltam {isPrivacyMode ? 'parte do troco em espécie' : `R$ ${routeCashShortage.toFixed(2).replace('.', ',')} em espécie`}. Planejamento: devolver essa parte via Pix. Ajuste o troco inicial se quiser levar mais dinheiro.</p></div>}
-            {cashFlow.expectedPhysicalReturn > 0 && <p className="mt-3 text-[10px] text-zinc-500">Retorno físico previsto para o caixa: <strong className="text-zinc-300">{isPrivacyMode?'R$ •••••':`R$ ${cashFlow.expectedPhysicalReturn.toFixed(2).replace('.', ',')}`}</strong>. É previsão de saída; o fechamento continua sendo o realizado.</p>}
+            {routeCashShortage > 0 && <div className="mt-3 flex gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[.06] p-3"><AlertTriangle size={15} className="shrink-0 text-emerald-400"/><p className="text-[10px] text-emerald-300">Faltam {isPrivacyMode ? 'parte do troco em espécie' : `R$ ${amountBR(routeCashShortage)} em espécie`}. Planejamento: devolver essa parte via Pix. Ajuste o troco inicial se quiser levar mais dinheiro.</p></div>}
+            {cashFlow.expectedPhysicalReturn > 0 && <p className="mt-3 text-[10px] text-zinc-500">Retorno físico previsto para o caixa: <strong className="text-zinc-300">{isPrivacyMode?'R$ •••••':`R$ ${amountBR(cashFlow.expectedPhysicalReturn)}`}</strong>. É previsão de saída; o fechamento continua sendo o realizado.</p>}
             <details data-dfl-change-calculator="true" className="mt-3 rounded-xl border border-amber-500/15 bg-zinc-950/40 px-3 py-2">
               <summary className="flex min-h-10 cursor-pointer items-center justify-between text-xs font-bold text-amber-200">Calculadora de troco<span className="text-[10px] font-normal text-zinc-500">opcional</span></summary>
             <CashChangeCalculator initialCash={routeCash} />
@@ -316,7 +317,7 @@ export function RouteDepartureChecklist({
                   <span className="shrink-0 font-black text-amber-300">
                     {isPrivacyMode
                       ? 'R$ •••••'
-                      : `R$ ${item.change.toFixed(2).replace('.', ',')}`}
+                      : `R$ ${amountBR(item.change)}`}
                   </span>
                 </div>
               ))}

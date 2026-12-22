@@ -301,7 +301,7 @@ export default function RelatoriosPage() {
               data={model.weekdays}
               dataKey="average"
               valueLabel="Média por ocorrência"
-              valueFormatter={(value) => value.toFixed(2)}
+              valueFormatter={(value) => value.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}
               onExplore={() =>
                 setDrilldown({
                   kind: 'weekday',

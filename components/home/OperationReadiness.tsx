@@ -1,5 +1,6 @@
 'use client';
 
+import { departureChangeShortfalls } from '@/lib/operation/departure-change';
 import { useState } from 'react';
 import { AlertTriangle, ChevronDown, ChevronRight, ClipboardCheck, ShieldCheck } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -22,7 +23,9 @@ export function OperationReadiness({ routes, deliveries, pendingSettlements, pen
   const withoutRoute = active.filter((delivery) => !delivery.route_id || !validRoutes.has(delivery.route_id));
   const withoutAddress = active.filter((delivery) => !String(delivery.address_string || '').trim());
   const openRoutes = routes.filter((route) => route.status === 'aberta').length;
+  const changeShort = departureChangeShortfalls(routes, deliveries);
   const issues = [
+    { key: 'change', label: 'Rotas sem troco suficiente para sair', count: changeShort.length, href: changeShort.length === 1 ? `/rotas/details?id=${encodeURIComponent(changeShort[0].id)}` : '/rotas' },
     { key: 'route', label: 'Entregas sem rota válida', count: withoutRoute.length, href: withoutRoute[0]?.id ? `/entregas/editar?id=${encodeURIComponent(withoutRoute[0].id)}` : '/entregas' },
     { key: 'address', label: 'Endereço ausente', count: withoutAddress.length, href: withoutAddress[0]?.id ? `/entregas/editar?id=${encodeURIComponent(withoutAddress[0].id)}` : '/entregas' },
     { key: 'settle', label: 'Acertos de motoboys pendentes', count: pendingSettlements, href: '/motoboys' },

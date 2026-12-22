@@ -1,11 +1,12 @@
 'use client';
 
+import { amountBR } from '@/lib/format-money';
 import { useMemo, useState } from 'react';
 import { AlertTriangle, Calculator } from 'lucide-react';
 import { calculateChange } from '@/lib/route-change-calculator';
 import { MoneyDraftInput } from '@/components/routes/MoneyDraftInput';
 
-const brl = (v: number) => `R$ ${v.toFixed(2).replace('.', ',')}`;
+const brl = (v: number) => `R$ ${amountBR(v)}`;
 const parse = (draft: string) => { const n = Number(draft.replace(/\./g, '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
 const toDraft = (v: number) => (v > 0 ? v.toFixed(2).replace('.', ',') : '');
 

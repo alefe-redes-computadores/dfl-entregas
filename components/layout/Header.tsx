@@ -227,7 +227,7 @@ export function Header() {
             </button>}
 
             <div className="flex min-w-0 flex-col">
-              <h1 className="truncate font-heading text-lg font-bold leading-tight text-zinc-50">{rootPath==='/'?`${greeting}, ${firstName}`:rootTitle[rootPath]}</h1>
+              <h1 className="line-clamp-2 break-words font-heading text-base font-bold leading-tight text-zinc-50 min-[360px]:text-lg">{rootPath==='/'?`${greeting}, ${firstName}`:rootTitle[rootPath]}</h1>
               <div className="flex items-center gap-1.5 mt-0.5">
 
                 <span aria-hidden="true" data-dfl-sync-state={syncView.state} className={'relative flex h-2.5 w-2.5 shrink-0 rounded-full '+(syncView.state==='busy'?'bg-sky-500':syncView.state==='failed'||syncView.state==='offline'?'bg-amber-500':syncView.state==='recent'?'bg-emerald-500':'bg-zinc-500')}>

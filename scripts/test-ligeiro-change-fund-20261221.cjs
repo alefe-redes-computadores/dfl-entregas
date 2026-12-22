@@ -35,4 +35,13 @@ assert.match(changeFundConference(70,107,money),/passa do fundo em R\$ 37,00.*Pi
 assert.match(changeFundConference(100,41.5,money),/Se o troco sair do fundo, sobram R\$ 58,50 para devolver além do acerto/);
 assert.match(changeFundConference(50,50,money),/não há sobra/);
 assert.match(changeFundConference(70,0,money),/Sem troco previsto/);
+// Uma única apuração para Rotas, prontidão e fila de pendências: só rota aberta que ainda não saiu.
+const {departureChangeShortfalls}=load('lib/operation/departure-change.ts',{'@/lib/route-cash-flow':load('lib/route-cash-flow.ts',{'@/lib/delivery-finance':load('lib/delivery-finance.ts'),'@/lib/integration/site-order':{isCancelledSiteDelivery:()=>false}}),'@/lib/operational-time':{routeStartedAt:r=>r.start_time},'@/lib/integration/site-order':{isCancelledSiteDelivery:d=>d.cancelled===true}});
+const open={id:'r1',name:'Rota 1',status:'aberta',change_money:50};
+const linked=[{...order('a',1234.5,1300),route_id:'r1'}];
+assert.deepEqual(departureChangeShortfalls([open],linked),[{id:'r1',name:'Rota 1',shortfall:15.5,fund:50,required:65.5,reuseShortfall:15.5}]);
+for(const route of [{...open,start_time:'2026-12-22T00:00:00Z'},{...open,status:'fechada'},{...open,change_money:100}])assert.deepEqual(departureChangeShortfalls([route],linked),[]);
+assert.deepEqual(departureChangeShortfalls([open],[{...linked[0],cancelled:true}]),[]);
+assert.match(fs.readFileSync('components/home/OperationReadiness.tsx','utf8'),/departureChangeShortfalls\(routes, deliveries\)/,'prontidão não declara "sem alerta" com rota sem troco');
+assert.match(fs.readFileSync('components/home/OperationalCommandCenter.tsx','utf8'),/key:'route-change'/);
 console.log('test-ligeiro-change-fund: ok');

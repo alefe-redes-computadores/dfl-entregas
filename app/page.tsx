@@ -418,34 +418,34 @@ export default function HomePage() {
           <span aria-current="true" className="min-h-9 flex-1 rounded-xl bg-zinc-100 px-3 py-2 text-center text-[11px] font-black text-zinc-900">Hoje</span>
           {([['7d','7 dias'],['30d','30 dias']] as const).map(([key,label])=><Link key={key} href={'/relatorios?periodo='+key} className="min-h-9 flex-1 rounded-xl border border-zinc-800 px-3 py-2 text-center text-[11px] font-bold text-zinc-400 active:bg-zinc-900">{label}</Link>)}
         </div>
-        <div className="grid grid-cols-3 overflow-hidden border-b border-zinc-800/70">
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)] overflow-hidden border-b border-zinc-800/70">
           <Link
             href={orderHref({status:summaryStatus})}
-            className="min-w-0 p-3.5 transition active:bg-zinc-900"
+            className="min-w-0 px-2.5 py-3.5 transition active:bg-zinc-900"
           >
             <Package size={14} className="text-sky-400" />
             <p className="mt-2 font-heading text-xl font-black leading-none text-zinc-50">
               {liveContext?totalPedidos:completedOrders}
             </p>
-            <p className="mt-1 truncate text-[10px] font-bold text-zinc-400">
+            <p className="mt-1 text-[10px] font-bold leading-tight text-zinc-400">
               {liveContext?'Pedidos válidos':'Concluídos'}
             </p>
           </Link>
 
           <Link
             href={withCurrentOperationalReturnTo('/rotas?'+new URLSearchParams({date:selectedDateKey,filter:liveContext?'abertas':'finalizadas',...(globalMotoboy?{motoboy:globalMotoboy}:{})}).toString(),true)}
-            className="min-w-0 p-3.5 transition active:bg-zinc-900"
+            className="min-w-0 px-2.5 py-3.5 transition active:bg-zinc-900"
           >
             <Bike size={14} className="text-emerald-400" />
             <p className="mt-2 font-heading text-xl font-black leading-none text-zinc-50">
               {liveContext?openRoutes.length:closedRoutes.length}
             </p>
-            <p className="mt-1 truncate text-[9px] font-bold text-zinc-600">
+            <p className="mt-1 text-[9px] font-bold leading-tight text-zinc-600">
               {liveContext?'Rotas abertas':'Rotas finalizadas'}
             </p>
           </Link>
 
-          <div className="min-w-0 p-3.5">
+          <div className="min-w-0 px-2.5 py-3.5">
             <div className="flex items-center justify-between gap-1">
               <TrendingUp size={14} className="text-emerald-400" />
               <button
@@ -457,7 +457,7 @@ export default function HomePage() {
                 {isPrivacyMode ? <EyeOff size={12} /> : <Eye size={12} />}
               </button>
             </div>
-            <p className="mt-2 truncate font-heading text-sm font-black leading-none text-zinc-50">
+            <p className="mt-2 whitespace-nowrap font-heading text-[13px] font-black leading-none tabular-nums text-zinc-50 min-[360px]:text-sm">
               {isPrivacyMode
                 ? 'R$ •••'
                 : `R$ ${summaryValue.toLocaleString('pt-BR', {
@@ -465,7 +465,7 @@ export default function HomePage() {
                     maximumFractionDigits: 2,
                   })}`}
             </p>
-            <p className="mt-1 truncate text-[9px] font-bold text-zinc-600">
+            <p className="mt-1 text-[9px] font-bold leading-tight text-zinc-600">
               {globalMotoboy?'Valor transportado':liveContext?'Valor dos pedidos':'Valor dos concluídos'}
             </p>
           </div>

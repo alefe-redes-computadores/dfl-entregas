@@ -1,4 +1,5 @@
 'use client';
+import { amountBR } from '@/lib/format-money';
 import { resolveProfileAvatar } from '@/components/customers/ProfileAvatar';
 import { PremiumButton } from '@/components/ui/premium';
 
@@ -1172,7 +1173,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
             {!isVirtualRoute&&!isCompleted&&attentionCount>0&&<button type="button" onClick={()=>{setRouteToolsOpen(true);}} className="min-h-9 text-[11px] font-bold text-amber-300">{attentionCount} com atenção</button>}
             {route.change_money > 0 && (
               <span className="flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-bold text-amber-500">
-                <Wallet size={13} /> Troco na bag: {isPrivacyMode ? 'R$ •••••' : `R$ ${route.change_money.toFixed(2).replace('.', ',')}`}
+                <Wallet size={13} /> Troco na bag: {isPrivacyMode ? 'R$ •••••' : `R$ ${amountBR(route.change_money)}`}
               </span>
             )}
 

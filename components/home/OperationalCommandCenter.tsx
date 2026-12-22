@@ -31,7 +31,9 @@ import { isDeliveryFulfillment } from '@/lib/delivery-mode';
 import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 import { canAutoCloseRoute } from '@/lib/route-closure-eligibility';
 import { operationalAttentionTasks } from '@/lib/operational-attention';
-import { Inbox } from 'lucide-react';
+import { Inbox, Wallet } from 'lucide-react';
+import { departureChangeShortfalls } from '@/lib/operation/departure-change';
+import { amountBR } from '@/lib/format-money';
 import {TerminalSyncQueue} from '@/components/operation/TerminalSyncQueue';
 
 const noticeDateFormatter=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'});
@@ -154,7 +156,9 @@ export function useOperationalActionProjection(routes:Route[],deliveries:Deliver
   const pendingSiteSync=useMemo(()=>allDeliveries.filter(d=>d.completed&&d.source_system==='dfl_site'&&d.site_completion_sync_pending===true&&!isCancelledSiteDelivery(d)),[allDeliveries]);
   const pendingPix=useMemo(()=>{const ids=new Set(operationalAttentionTasks(deliveries).filter(t=>t.kind==='pix_pending').map(t=>t.deliveryId));return deliveries.filter(d=>ids.has(d.id));},[deliveries]);
   const finishRoutes=useMemo(()=>{const byRoute=new Map<string,Delivery[]>();for(const d of deliveries){const group=byRoute.get(d.route_id)||[];group.push(d);byRoute.set(d.route_id,group);}return openRoutes.filter(r=>canAutoCloseRoute(r,byRoute.get(r.id)||[]));},[deliveries,openRoutes]);
+  const changeShort=useMemo(()=>departureChangeShortfalls(routes,deliveries),[routes,deliveries]);
   const rows = [
+    {key:'route-change',label:'Troco insuficiente para a saída',description:changeShort.length===1?`${changeShort[0].name}: faltam ${isPrivacyMode?'R$ •••':`R$ ${amountBR(changeShort[0].shortfall)}`}. Reforce o fundo ou combine Pix.`:`${changeShort.length} rotas sem troco suficiente. Reforce o fundo ou combine Pix.`,count:changeShort.length,href:changeShort.length===1?`/rotas/details?id=${encodeURIComponent(changeShort[0].id)}`:'/rotas',icon:Wallet,tone:'amber' as const,priority:110},
     {
       key: 'site-inbox',
       label: 'Pedidos do Site',
@@ -264,7 +268,7 @@ export function useOperationalActionProjection(routes:Route[],deliveries:Deliver
       {key:'return-to-store',label:'Retornos aguardando nova tentativa',description:'Replaneje os pedidos que voltaram à loja.',count:returns.length,href:'/entregas/retornos',icon:AlertTriangle,tone:'amber' as const,priority:105},
       {key:'site-completion-sync',label:'Baixas do Site aguardando sincronização',description:'Entrega salva; confira a integração sem repetir a baixa.',count:pendingSiteSync.length,href:'/mais/comunicacao',icon:ShieldAlert,tone:'amber' as const,priority:92},
       {key:'route-finish',label:'Rotas prontas para finalizar',description:'Todas as entregas ativas estão resolvidas; confirme o fechamento.',count:finishRoutes.length,href:'/rotas',icon:CheckCircle2,tone:'amber' as const,priority:91},
-      {key:'pix-review',label:'Pix aguardando conferência',description:(pendingPix.length===1&&pendingPix[0]?`Pedido #${pendingPix[0].order_id||pendingPix[0].id.slice(-6)} · ${isPrivacyMode?'R$ •••':`R$ ${Number(pendingPix[0].customer_charge??pendingPix[0].value??0).toFixed(2).replace('.',',')}`}. `:'')+'Confirme somente após verificar o recebimento.',count:pendingPix.length,href:deliveryActionHref(pendingPix[0]),icon:AlertTriangle,tone:'amber' as const,priority:94},
+      {key:'pix-review',label:'Pix aguardando conferência',description:(pendingPix.length===1&&pendingPix[0]?`Pedido #${pendingPix[0].order_id||pendingPix[0].id.slice(-6)} · ${isPrivacyMode?'R$ •••':`R$ ${amountBR(Number(pendingPix[0].customer_charge??pendingPix[0].value??0))}`}. `:'')+'Confirme somente após verificar o recebimento.',count:pendingPix.length,href:deliveryActionHref(pendingPix[0]),icon:AlertTriangle,tone:'amber' as const,priority:94},
     ]:[]),
   ] satisfies ActionRow[];
 
@@ -323,19 +327,20 @@ export function OperationalCommandCenterView({routes,deliveries,projection,alert
 
   return (
     <section aria-label="Prioridades e pulso operacional" className="rounded-[24px] border border-amber-500/15 bg-amber-500/[0.035] p-3">
-      <div className="mb-2 flex items-center justify-between gap-3 px-1">
+      {/* No painel do sino o título e a contagem já vêm da Central de alertas. */}
+      {!alertsOnly&&<div className="mb-2 flex items-center justify-between gap-3 px-1">
         <div>
           <p className="text-[10px] font-black uppercase tracking-[0.15em] text-amber-400">
-            {alertsOnly?'Pendências operacionais':'Ações recomendadas'}
+            Ações recomendadas
           </p>
           <p className="mt-0.5 text-[10px] text-zinc-600">
             Só aparece o que pede decisão agora
           </p>
         </div>
         <span className="rounded-full border border-zinc-700/70 bg-zinc-950/50 px-2.5 py-1 text-[10px] font-black tabular-nums text-zinc-300">
-          {alertsOnly?`${visibleActionRows.length} de pedidos e rotas`:`${visibleActionRows.length} frente${visibleActionRows.length===1?'':'s'}`}
+          {visibleActionRows.length} {visibleActionRows.length===1?'frente':'frentes'}
         </span>
-      </div>
+      </div>}
 
       {!alertsOnly&&<><OperationReadiness routes={routes} deliveries={deliveries} pendingSettlements={settlementTasks.length} pendingSiteOrders={siteInbox.total} />
       <RouteCashPulse routes={cashPulseRoutes} deliveries={deliveries} /></>}
