@@ -9,7 +9,7 @@ import { FutureRoutePlanPanel } from "@/components/store/FutureRoutePlanPanel";
 import { SitePlanningPreview } from "@/components/store/SitePlanningPreview";
 import { OPERATION_FIRST_BATCH, nextProgressiveCount, progressiveCount } from '@/lib/operation/progressiveWindow';
 import { classifyInboxDrafts, inboxViewDrafts, type InboxView } from '@/lib/operation/inboxPresentation';
-import { searchInboxDrafts, inboxAttentionCounts } from '@/lib/operation/inbox-command-search';
+import { searchInboxDrafts, inboxAttentionCounts, orderInboxByRisk } from '@/lib/operation/inbox-command-search';
 import { ContextualAssistantCard } from '@/components/assistant/ContextualAssistantCard';
 import { inboxContextSignals } from '@/lib/operation/contextual-signals';
 import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
@@ -133,7 +133,7 @@ export default function DeliveryInboxPage() {
     [active, ready, review, launched, discarded, view],
   );
   const deferredInboxSearch=useDeferredValue(inboxSearch);
-  const filteredDrafts = useMemo(() => searchInboxDrafts(viewFilteredDrafts,deferredInboxSearch), [viewFilteredDrafts,deferredInboxSearch]);
+  const filteredDrafts = useMemo(() => orderInboxByRisk(searchInboxDrafts(viewFilteredDrafts,deferredInboxSearch)), [viewFilteredDrafts,deferredInboxSearch]);
   const attentionCounts = useMemo(() => inboxAttentionCounts(active), [active]);
   useEffect(()=>setVisibleLimit(OPERATION_FIRST_BATCH),[inboxSearch]);
   const renderedDrafts = useMemo(

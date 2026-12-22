@@ -1,6 +1,8 @@
 // components/routes/RouteDepartureChecklist.tsx
 'use client';
 
+import { useAppStore } from '@/store/useAppStore';
+import { departureStopRisks, siteDivergence } from '@/lib/operation/ligeiro-signals';
 import { LigeiroNote } from '@/components/assistant/LigeiroNote';
 import { amountBR } from '@/lib/format-money';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -122,6 +124,9 @@ export function RouteDepartureChecklist({
   const routeCashShortage = cashFlow.plannedPixChange;
   // L12 — em qual parada o fundo separado deixa de cobrir, na mesma ordem de paradas da Home.
   const shortFrom=useMemo(()=>{if(!(cashFlow.plannedPixChange>0))return null;const ordered=groupDeliveriesByStop(deliveries).flatMap(stop=>stop.deliveries);const line=routeCashFlow(ordered,route.change_money,'initial_fund_only').changeAllocations.find(item=>item.pixChange>0);return ordered.find(item=>item.id===line?.id)?.customer_name?.trim()||null;},[cashFlow.plannedPixChange,deliveries,route.change_money]);
+  const storeDeliveries=useAppStore(state=>state.deliveries);
+  const stopRisks=useMemo(()=>departureStopRisks({orders:deliveries,history:storeDeliveries,phoneOf:d=>d.phone||(d.customer_id?getCustomerById(d.customer_id)?.phone:undefined)}),[deliveries,storeDeliveries,getCustomerById]);
+  const siteHold=useMemo(()=>deliveries.map(d=>({d,text:siteDivergence(d)})).find(row=>row.d.site_commercial_revision_fence&&row.text),[deliveries]);
   const needsCard=deliveries.some(item=>deriveDeliveryPaymentState(item)==='collect_on_delivery'&&
     (item.payment_splits?.length?Boolean(deliverySplitStatus(item)?.valid&&deliverySplitStatus(item)?.cardCents):item.payment_method?.includes('cartao')));
   const taskKeys=departureTaskKeys({orders:deliveries.length,hasBeverages:drinks.length>0,hasCash:cashFlow.cashOrders.length>0||routeCash>0,needsCard});
@@ -373,6 +378,8 @@ export function RouteDepartureChecklist({
           })}
         </section>
 
+        {siteHold&&<div className="mt-3"><LigeiroNote domain="rotas" text={`${siteHold.d.customer_name||'Pedido do Site'}: ${siteHold.text}`}/></div>}
+        {stopRisks.length>0&&<div data-ligeiro-stop-risk className="mt-3 rounded-2xl bg-sky-500/[.05] px-3 py-1">{stopRisks.slice(0,3).map(risk=><LigeiroNote key={risk.id} domain="rotas" text={`${risk.name}: ${risk.reasons.join(' e ')}. Confirme antes de sair.`} action="Abrir pedido" onAction={()=>{onClose();router.push(withCurrentOperationalReturnTo(`/entregas/editar?id=${encodeURIComponent(risk.id)}`,true));}}/>)}{stopRisks.length>3&&<p className="pb-2 text-[11px] text-zinc-400">Mais {stopRisks.length-3} na mesma situação.</p>}</div>}
         {kitchenReviews.length>0&&<section role="status" aria-label="Revisões de preparo" className="mt-3 rounded-2xl bg-amber-500/[.09] p-3">
           <div className="flex items-start gap-2"><AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-300"/><div className="min-w-0"><h4 className="text-sm font-black text-amber-200">{kitchenReviews.length===1?'Revisão de pedido pendente':'Revisões de pedidos pendentes'}</h4><p className="mt-1 text-xs text-zinc-300">{done>0?'Os itens já conferidos foram preservados.':'Confira com a cozinha para liberar a saída.'}</p></div></div>
           <div className="mt-2 space-y-1">{kitchenReviews.map(delivery=><button key={delivery.id} type="button" disabled={busy} onClick={()=>{onClose();router.push(withCurrentOperationalReturnTo('/entregas/details?id='+encodeURIComponent(delivery.id),true));}} className="flex min-h-11 w-full items-center justify-between gap-2 border-t border-amber-500/15 text-left text-sm font-bold text-zinc-100"><span>Pedido #{delivery.order_id||delivery.id.slice(-6)}</span><span className="text-amber-200">Conferir</span></button>)}</div>

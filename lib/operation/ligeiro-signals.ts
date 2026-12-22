@@ -1,5 +1,6 @@
 /** Ligeiro — sinais de relação e interpretação. Mesmo contrato de `contextual-signals`:
  * determinístico, em memória, sem leitura remota, escrita ou mensagem. Sem evidência suficiente, silêncio. */
+import { locationEvidence } from '@/lib/location-evidence';
 import type { Delivery, Route } from '@/types';
 import type { ContextualSignal } from '@/lib/operation/contextual-signals';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
@@ -52,12 +53,39 @@ export function unroutedMinutes(d:Delivery,nowMs:number):number|null{
 }
 export const waitingLabel=(minutes:number)=>minutes<60?`há ${minutes} min`:`há ${Math.floor(minutes/60)} h ${minutes%60} min`;
 
+const PIX_RANK=['Rota na rua','Rota em montagem','Ainda sem rota','Pedido concluído'];
+const pixRank=(d:Delivery,route?:Route)=>d.completed?3:!route?2:routeStartedAt(route)?0:1;
+/** L13 — motivo da prioridade de um pedido; não confirma nem altera pagamento. */
+export const pixPriorityReason=(d:Delivery,route?:Route)=>PIX_RANK[pixRank(d,route)];
+
 /** L13 — ordem de conferência do Pix pelo que trava a operação: na rua, em montagem, sem rota, concluído; depois o mais antigo. */
 export function orderPixQueue(list:readonly Delivery[],routes:readonly Route[]):{list:Delivery[];reason:string}{
   const byId=new Map(routes.map(r=>[r.id,r]));
-  const rank=(d:Delivery)=>{const route=byId.get(d.route_id);return d.completed?3:!route?2:routeStartedAt(route)?0:1;};
+  const rank=(d:Delivery)=>pixRank(d,byId.get(d.route_id));
   const sorted=[...list].sort((a,b)=>rank(a)-rank(b)||String(a.created_at||'').localeCompare(String(b.created_at||'')));
-  return {list:sorted,reason:sorted.length?['Rota na rua','Rota em montagem','Ainda sem rota','Pedido concluído'][rank(sorted[0])]:''};
+  return {list:sorted,reason:sorted.length?PIX_RANK[rank(sorted[0])]:''};
+}
+
+/** L04 — risco da parada antes da saída: só com dois ou mais fatos registrados. Aviso sobre o destino, nunca sobre a pessoa. */
+export function departureStopRisks(input:{orders:readonly Delivery[];history:readonly Delivery[];phoneOf?:(delivery:Delivery)=>string|undefined}):{id:string;name:string;reasons:string[]}[]{
+  const failed=new Set<string>();
+  for(const d of input.history)if(d.delivery_attempts?.length){const key=addressKey(d.address_string);if(key)failed.add(key);}
+  return input.orders.flatMap(d=>{
+    if(d.completed||isCancelledSiteDelivery(d)||!isDeliveryFulfillment(d))return [];
+    const reasons:string[]=[],kind=locationEvidence(d.address_string||'',d.maps_link).kind,key=addressKey(d.address_string);
+    if(key&&failed.has(key))reasons.push('tentativa frustrada neste endereço');
+    if(kind==='approximate'||kind==='missing')reasons.push('sem número nem ponto no mapa');
+    if(!(input.phoneOf?.(d)||d.phone||'').replace(/\D/g,''))reasons.push('sem telefone');
+    return reasons.length>=2?[{id:d.id,name:d.customer_name?.trim()||'Pedido sem nome',reasons}]:[];
+  });
+}
+
+/** L24 — o que o Site e o Entregas sabem de diferente agora, apenas por marcas já gravadas. */
+export function siteDivergence(d:Delivery):string|null{
+  if(d.source_system!=='dfl_site'||isCancelledSiteDelivery(d))return null;
+  if(d.site_commercial_revision_fence)return 'O Site está revisando este pedido. A saída fica bloqueada até a revisão chegar ou ser cancelada no Site.';
+  if(d.completed&&d.site_completion_sync_pending)return 'Entrega concluída aqui; o Site ainda não confirmou o recebimento.';
+  return null;
 }
 
 /** Cliente: concentração no fim de semana, só com amostra e proporção suficientes. */
@@ -81,10 +109,11 @@ export function reportContextSignals(input:{periodKey:string;current:readonly {o
   const total=input.current.length-input.previous.length;
   if(Math.abs(total)<5)return [];
   const delta=new Map<string,number>();
-  for(const d of input.current)delta.set(d.origin||'ifood',(delta.get(d.origin||'ifood')??0)+1);
-  for(const d of input.previous)delta.set(d.origin||'ifood',(delta.get(d.origin||'ifood')??0)-1);
+  // Origem ausente não é iFood: fica como não registrada e nunca é apontada como causa.
+  for(const d of input.current)delta.set(d.origin||'unknown',(delta.get(d.origin||'unknown')??0)+1);
+  for(const d of input.previous)delta.set(d.origin||'unknown',(delta.get(d.origin||'unknown')??0)-1);
   const [origin,change]=[...delta].sort((a,b)=>Math.sign(total)*(b[1]-a[1]))[0];
-  if(Math.sign(change)!==Math.sign(total)||Math.abs(change)*2<Math.abs(total))return [];
+  if(origin==='unknown'||Math.sign(change)!==Math.sign(total)||Math.abs(change)*2<Math.abs(total))return [];
   const label=input.labels[origin]||origin;
   return [{id:`ligeiro:report:driver:${input.periodKey}:${origin}`,title:`${label} puxou ${total>0?'o crescimento':'a queda'}`,
     message:`${change>0?'+':'−'}${Math.abs(change)} pedidos (total ${total>0?'+':'−'}${Math.abs(total)}).`,

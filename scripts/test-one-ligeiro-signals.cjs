@@ -80,4 +80,13 @@ assert.equal(L.unroutedMinutes(old,now),30);
 for(const quiet of [{route_id:'r'},{completed:true},{scheduled_for:'2026-12-22T23:00:00Z'},{source_system:'dfl_site'},{return_to_store:{}},{created_at:'2026-12-22T19:50:00Z'},{created_at:'2026-12-20T19:30:00Z'}])assert.equal(L.unroutedMinutes({...old,...quiet},now),null,JSON.stringify(quiet));
 const queue=L.orderPixQueue([{id:'done',completed:true,route_id:'a'},{id:'none'},{id:'street',route_id:'a'}],[{id:'a',status:'aberta',started_at:'2026-12-22T19:00:00Z'}]);
 assert.deepEqual(queue.list.map(d=>d.id),['street','none','done']);assert.equal(queue.reason,'Rota na rua');
+// L04: dois fatos ou mais; um só fica em silêncio. L24: só marcas gravadas. L02: ordem por risco.
+const stop={id:'s',customer_name:'Lia',address_string:'Rua sem número',phone:''};
+assert.deepEqual(L.departureStopRisks({orders:[stop],history:[]})[0].reasons,['sem número nem ponto no mapa','sem telefone']);
+assert.equal(L.departureStopRisks({orders:[{...stop,phone:'34999990000'}],history:[]}).length,0);
+assert.equal(L.departureStopRisks({orders:[{...stop,address_string:'Rua A, 10'}],history:[{address_string:'Rua A, 10',delivery_attempts:[{}]}]})[0].reasons[0],'tentativa frustrada neste endereço');
+assert.match(L.siteDivergence({source_system:'dfl_site',site_commercial_revision_fence:{}}),/revisando/);
+assert.equal(L.siteDivergence({source_system:'dfl_site'}),null);
+const I=load(path.join(root,'lib/operation/inbox-command-search.ts'));
+assert.deepEqual(I.orderInboxByRisk([{id:1,status:'ready',missingFields:[]},{id:2,status:'review',missingFields:['valor']},{id:3,status:'review',missingFields:['endereço']},{id:4,status:'review',missingFields:[],duplicateDeliveryId:'d'}]).map(d=>d.id),[4,3,2,1]);
 console.log('ONE Ligeiro signals PASS');

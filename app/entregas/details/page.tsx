@@ -1,5 +1,8 @@
 // app/entregas/details/page.tsx
 'use client';
+import { operationalAttentionTasks } from '@/lib/operational-attention';
+import { pixPriorityReason, siteDivergence } from '@/lib/operation/ligeiro-signals';
+import { LigeiroNote } from '@/components/assistant/LigeiroNote';
 import {kickManualPixConfirmation,kickSitePixConfirmation} from '@/lib/integration/client/r76KitchenKick';
 import { DeliveryOriginBadge, deliveryShortChannel } from '@/components/deliveries/DeliveryOriginBadge';
 
@@ -606,6 +609,9 @@ function DeliveryDetailsContent() {
         </div>
 
       </header>
+
+      {!cancelled&&siteDivergence(delivery)&&<div data-ligeiro-divergence className="rounded-2xl bg-sky-500/[.05] px-3"><LigeiroNote domain="rotas" text={siteDivergence(delivery)!}/></div>}
+      {!cancelled&&!delivery.completed&&operationalAttentionTasks([delivery]).some(task=>task.kind==='pix_pending')&&<div data-ligeiro-pix className="rounded-2xl bg-emerald-500/[.05] px-3"><LigeiroNote domain="financeiro" text={`Pix a conferir · ${pixPriorityReason(delivery,route).toLowerCase()}. Confirme somente após verificar o recebimento.`}/></div>}
 
       {cancelled && (
         <section className="rounded-2xl border border-red-500/30 bg-red-500/[.06] p-4">

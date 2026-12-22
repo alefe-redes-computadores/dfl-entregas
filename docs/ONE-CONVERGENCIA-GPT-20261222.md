@@ -40,3 +40,17 @@ Alterações de pedidos do Site são transacionais (proteção contra sobrescrev
 | Pix real | Nenhuma confirmação é simulada | Produtor do evento |
 
 Não há pendência independente do lado Entregas nesses contratos. Comportamento real de ponta a ponta (rastreio, Pix, revisão) continua por homologar com os dois lados.
+
+## Reconciliação com a PR #188 do Site (`8877523c`, lida em 22/12)
+
+Substitui a tabela anterior onde ela citava a `main` do Site.
+
+| Contrato | Site na PR #188 | Entregas | Prova |
+|---|---|---|---|
+| Trava de revisão comercial | `sendRevisionFence` chama o endpoint pela revisão do Admin | Endpoint reserva, libera e recusa | `test-one-revision-fence`: cliente real do Site quando o repositório está ao lado; no CI, só o lado Entregas |
+| `preparation_review_acknowledged` | Tipo aceito e persistido | Emitido quando há revisão | Par completo ainda só em `test-one-real-tracking` (não executado) |
+| Assinatura nos dois sentidos | Site envia ISO com `sha256=`; recebe milissegundos sem prefixo | Espelhado | Conferido no código; a trava exercita o sentido Site para Entregas |
+| Contexto do Bão (L28) | Sem envelope de fatos combinados com o cliente | Observação do pedido já aparece | Depende de contrato a definir; nada foi inferido |
+
+Pendente para homologação conjunta: revisão de um pedido real de teste do início ao fim, rastreio e Pix.
+

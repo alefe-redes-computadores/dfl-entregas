@@ -81,6 +81,7 @@ const tests=[
   'scripts/test-one-stock-convergence.cjs',
   'scripts/test-one-channel-identity.cjs',
   'scripts/test-one-ligeiro-signals.cjs',
+  'scripts/test-one-revision-fence.cjs',
   'scripts/test-one-site-local-first.cjs',
   'scripts/test-one-preparation-domain.cjs',
   'scripts/test-ligeiro-returns-signal-20261221.cjs',

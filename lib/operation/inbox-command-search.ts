@@ -21,3 +21,9 @@ export function inboxAttentionCounts(rows:readonly Pick<DeliveryInboxDraft,'stat
   return a;
  },{review:0,ready:0,duplicates:0});
 }
+
+/** L02 — revisar primeiro o que pode dar errado: identidade repetida, destino ausente, outro campo. Não descarta nem funde. */
+export function orderInboxByRisk<T extends Pick<DeliveryInboxDraft,'status'|'duplicateDeliveryId'|'missingFields'>>(rows:readonly T[]):T[]{
+ const rank=(d:T)=>d.status==='launched'||d.status==='discarded'?4:d.duplicateDeliveryId?0:d.missingFields.some(field=>/endere/i.test(field))?1:d.missingFields.length||d.status==='review'?2:3;
+ return [...rows].sort((a,b)=>rank(a)-rank(b));
+}
