@@ -122,8 +122,8 @@ export async function buildRouteShareCard(
   const receivable = chargeable.length + pendingPix.length;
   // Previsão do que ainda falta cobrar nesta rota; não é confirmação de recebimento.
   const receivableTotal = [...chargeable, ...pendingPix].reduce((sum, item) => sum + Math.max(0, Number(item.customer_charge ?? item.value) || 0), 0);
-  const receivableLabel = receivable ? `${receivable} a receber${receivableTotal > 0 ? ` · R$ ${receivableTotal.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ''}` : '0 a receber';
-  const summaryStats: Array<[string, string]> = [[`${paid} ${paid === 1 ? 'pago' : 'pagos'}`, '#6ee7b7'], [receivableLabel, '#fbbf24']];
+  const receivableLabel = receivable ? `${receivable} a receber${receivableTotal > 0 ? ` · R$ ${receivableTotal.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ''}` : '';
+  const summaryStats: Array<[string, string]> = [[`${paid} ${paid === 1 ? 'pago' : 'pagos'}`, '#6ee7b7'], ...(receivableLabel ? [[receivableLabel, '#fbbf24'] as [string, string]] : [])];
   if (pendingCodes > 0) summaryStats.push([`${pendingCodes} ${pendingCodes === 1 ? 'código' : 'códigos'}`, '#93c5fd']);
   // A coluna do valor a receber é a mais larga: o total nunca pode sair truncado.
   const statXs = [74, 300, 790];

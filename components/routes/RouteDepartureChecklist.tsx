@@ -168,9 +168,9 @@ export function RouteDepartureChecklist({
   };
 
   const summaryTiles=[
-    {label:'Entregas',value:String(deliveries.length),tone:'text-zinc-100'},
+    {label:deliveries.length===1?'Entrega':'Entregas',value:String(deliveries.length),tone:'text-zinc-100'},
     {label:'Total',value:isPrivacyMode?'R$ •••••':deliveries.reduce((sum,item)=>sum+deliveryCustomerCharge(item),0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}),tone:'text-zinc-100'},
-    {label:'Paradas',value:String(physicalStops),tone:'text-zinc-100'},
+    {label:physicalStops===1?'Parada':'Paradas',value:String(physicalStops),tone:'text-zinc-100'},
   ];
   const summarySpan=(count:number,index:number)=>count===4?'col-span-3':count===5?(index<3?'col-span-2':'col-span-3'):'col-span-2';
 
