@@ -1,0 +1,43 @@
+#!/usr/bin/env node
+/* Persistência local: armazenamento cheio não interrompe a operação e estado igual não é reserializado. */
+const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript');
+const {createStore}=require('zustand/vanilla'),{persist}=require('zustand/middleware');
+const load=file=>{const m={exports:{}};new Function('require','module','exports',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(n=>load('lib/store/'+n.slice(2)+'.ts'),m,m.exports);return m.exports;};
+const P=load('lib/store/operationalPersistStorage.ts');
+const data=new Map();let failure=null,writes=0;
+const raw={getItem:k=>data.get(k)??null,setItem:(k,v)=>{if(failure)throw failure;writes++;data.set(k,v);},removeItem:k=>data.delete(k)};
+let remote=0,serialized=0;
+const probe={toJSON:()=>{serialized++;return 'x';}};
+const store=createStore(persist(set=>({deliveries:[],probe,ephemeral:0,add:async d=>{set(s=>({deliveries:[...s.deliveries,d]}));remote++;}}),{name:'cofre',storage:P.operationalPersistStorage(()=>raw),partialize:s=>({deliveries:s.deliveries,probe:s.probe})}));
+(async()=>{
+  await store.getState().add({id:'1'});
+  const before=serialized;
+  for(let i=1;i<=100;i++)store.setState({ephemeral:i});
+  assert.equal(serialized,before,'estado persistido igual não é reserializado');
+  data.set('cofre','{"alterado":true}');store.setState({ephemeral:101});
+  assert.match(data.get('cofre'),/"deliveries"/,'bytes alterados por fora são regravados');
+  const full=new Error('cheio');full.name='QuotaExceededError';failure=full;
+  const kept=data.get('cofre');
+  await store.getState().add({id:'2'});
+  assert.equal(remote,2,'o envio ao servidor segue com o armazenamento cheio');
+  assert.equal(store.getState().deliveries.length,2);
+  assert.equal(data.get('cofre'),kept,'a cópia anterior é preservada');
+  assert.equal(P.localSnapshotFull(),true);
+  failure=null;await store.getState().add({id:'3'});
+  assert.equal(P.localSnapshotFull(),false);assert.equal(JSON.parse(data.get('cofre')).state.deliveries.length,3);
+  failure=new Error('acesso negado');
+  assert.throws(()=>store.setState({deliveries:[]}),/acesso negado/,'outros erros continuam propagando');
+  const rows=[1,2,3];assert.equal(P.stableHead(rows,2),P.stableHead(rows,2));assert.equal(P.stableHead(rows,9),rows);
+  const seeded=P.operationalPersistStorage(()=>raw);failure=null;
+  data.set('lido','{"state":{"n":[1]},"version":0}');const read=seeded.getItem('lido'),count=writes;
+  seeded.setItem('lido',{state:{n:read.state.n},version:0});assert.equal(writes,count,'o recém-lido não é regravado');
+  const M=load('lib/operation/snapshotMerge.ts');
+  const list=[{id:'a'},{id:'b'}];
+  assert.equal(M.keepUnchanged(list,M.mergeCloudFirstById([],list)),list,'sem novidade, mesma lista');
+  assert.notEqual(M.keepUnchanged(list,M.mergeCloudFirstById([{id:'a'}],list)),list,'item relido é novidade');
+  assert.notEqual(M.keepUnchanged(list,[list[1],list[0]]),list,'ordem diferente é novidade');
+  const settings={a:1,b:[2]};assert.equal(M.keepSameContent(settings,{a:1,b:[2]}),settings);assert.notEqual(M.keepSameContent(settings,{a:1,b:[3]}),settings);
+  const app=fs.readFileSync('store/useAppStore.ts','utf8');
+  assert.match(app,/operationalPersistStorage\(\(\) => window\.localStorage\)/);
+  console.log('ONE local snapshot PASS');
+})().catch(error=>{console.error(error);process.exit(1);});

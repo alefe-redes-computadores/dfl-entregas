@@ -7,8 +7,8 @@ import { futureRoutePlan } from '@/lib/operation/future-route-planning';
 import { create } from 'zustand';
 import { isFutureScheduledDelivery } from "@/lib/scheduled-delivery";
 import { toast } from '@/lib/operational-toast';
-import { createJSONStorage, persist } from 'zustand/middleware';
-import { exactWriteStorage } from '@/lib/store/exactWriteStorage';
+import { persist } from 'zustand/middleware';
+import { operationalPersistStorage, stableHead } from '@/lib/store/operationalPersistStorage';
 import { archiveNativeLegacyOperationalCache } from '@/lib/operation/financial-cache-archive';
 import {compatibleFinancialClaims,financialEpochBuild,FINANCIAL_CACHE_KEY,newFinancialEncoding} from '@/lib/operation/financial-epoch';
 import {assertNewFinancialEncodingAuthorized} from '@/lib/operation/financial-epoch-client';
@@ -88,7 +88,7 @@ import { isSiteOrderAwaitingConfirmation, isSiteOrderAwaitingHomeReview } from '
 import { recordSyncDiagnostic } from '@/lib/sync-diagnostics';
 import { noteOperationalSyncAttempt } from '@/lib/operation/operational-sync-attempt';
 import { assertRemoteSyncSnapshots } from '@/lib/operation/snapshot-sync-safety';
-import { mergeCloudFirstById, mergeDeliveriesPreservingExpansion } from '@/lib/operation/snapshotMerge';
+import { keepSameContent, keepUnchanged, mergeCloudFirstById, mergeDeliveriesPreservingExpansion } from '@/lib/operation/snapshotMerge';
 import { deliveriesForRouteIndexed, findByIdIndexed } from '@/lib/operation/collection-lookup-index';
 import { assertPreparationReviewTransition, assertRemoteDeliveryTransition, assertRouteClosureStable, assertRemoteSettlementAdjustment, isRevisionOnlyAdvance, isDeliveryRevisionOnlyAdvance } from '@/lib/operation/remoteOperationGuards';
 import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
@@ -1148,22 +1148,22 @@ export const useAppStore = create<AppState>()(
           }
 
           set({
-            routes: mergedRoutes,
-            deliveries: mergedDeliveries,
-            customers: mergedCustomers,
-            motoboys: mergedMotoboys,
-            fuelings: mergedFuelings,
-            stockSupplies: mergedStockSupplies,
-            stockSuppliers: mergedStockSuppliers,
-            teamMembers: mergedTeamMembers,
-            stockProducts: mergedStockProducts,
-            stockMovements: mergedStockMovements,
-            ifoodPendingConfirmations: mergedPendingConfirmations,
-            operationalExpenses: mergeById(fbOperationalExpenses, get().operationalExpenses)
-              .sort((a, b) => new Date(b.occurred_at).getTime() - new Date(a.occurred_at).getTime()),
-            motoboyAdjustments: mergeById(fbMotoboyAdjustments, get().motoboyAdjustments)
-              .sort((a, b) => b.created_at.localeCompare(a.created_at)),
-            storeSettings: finalStoreSettings as any,
+            routes: keepUnchanged(get().routes, mergedRoutes),
+            deliveries: keepUnchanged(get().deliveries, mergedDeliveries),
+            customers: keepUnchanged(get().customers, mergedCustomers),
+            motoboys: keepUnchanged(get().motoboys, mergedMotoboys),
+            fuelings: keepUnchanged(get().fuelings, mergedFuelings),
+            stockSupplies: keepUnchanged(get().stockSupplies, mergedStockSupplies),
+            stockSuppliers: keepUnchanged(get().stockSuppliers, mergedStockSuppliers),
+            teamMembers: keepUnchanged(get().teamMembers, mergedTeamMembers),
+            stockProducts: keepUnchanged(get().stockProducts, mergedStockProducts),
+            stockMovements: keepUnchanged(get().stockMovements, mergedStockMovements),
+            ifoodPendingConfirmations: keepUnchanged(get().ifoodPendingConfirmations, mergedPendingConfirmations),
+            operationalExpenses: keepUnchanged(get().operationalExpenses, mergeById(fbOperationalExpenses, get().operationalExpenses)
+              .sort((a, b) => new Date(b.occurred_at).getTime() - new Date(a.occurred_at).getTime())),
+            motoboyAdjustments: keepUnchanged(get().motoboyAdjustments, mergeById(fbMotoboyAdjustments, get().motoboyAdjustments)
+              .sort((a, b) => b.created_at.localeCompare(a.created_at))),
+            storeSettings: keepSameContent(get().storeSettings, finalStoreSettings as any),
             isSyncing: false,
             syncError: false
           });
@@ -5021,7 +5021,8 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: financialEpochBuild?FINANCIAL_CACHE_KEY:'dfl-entregas-cofre-offline',
-      storage: createJSONStorage(() => exactWriteStorage(window.localStorage)),
+      // No servidor (sem window) a abertura falha e o persist fica inativo, como antes.
+      storage: typeof window === 'undefined' ? undefined : operationalPersistStorage(() => window.localStorage),
       partialize: (state) => ({
         routes: state.routes,
         deliveries: state.deliveries,
@@ -5031,11 +5032,11 @@ export const useAppStore = create<AppState>()(
         // Cache local operacional: mantém a experiência offline,
         // mas evita serializar indefinidamente históricos grandes
         // a cada atualização do Zustand.
-        stockSupplies: state.stockSupplies.slice(0, 150),
+        stockSupplies: stableHead(state.stockSupplies, 150),
         stockSuppliers: state.stockSuppliers,
         teamMembers: state.teamMembers,
         stockProducts: state.stockProducts,
-        stockMovements: state.stockMovements.slice(0, 500),
+        stockMovements: stableHead(state.stockMovements, 500),
         ifoodPendingConfirmations: state.ifoodPendingConfirmations,
         operationalExpenses: state.operationalExpenses,
         motoboyAdjustments: state.motoboyAdjustments,

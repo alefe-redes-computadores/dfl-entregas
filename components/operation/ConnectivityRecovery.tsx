@@ -5,6 +5,7 @@ import { AlertTriangle, CloudOff, RotateCw } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { readWriteJournal, WRITE_JOURNAL_EVENT, writeJournalSummary, type WriteKind, type WriteReceipt } from '@/lib/operation/operational-write-journal';
 import { mayReconcileAfterReconnect, RECONNECT_DELAY_MS } from '@/lib/operation/reconnect-policy';
+import { LOCAL_SNAPSHOT_EVENT, localSnapshotFull } from '@/lib/store/operationalPersistStorage';
 import { supersededRecovery } from '@/lib/operation/operational-sync-attempt';
 
 const KIND_LABEL:Record<WriteKind,string>={delivery:'Pedido',route_order:'Ordem da rota',purchase:'Compra',stock_movement:'Movimentação de estoque',stock_integration:'Baixa de estoque',route_departure:'Saída de rota',delivery_completion:'Conclusão de entrega'};
@@ -17,6 +18,13 @@ export function ConnectivityRecovery() {
   const [pending, setPending] = useState(0);
   const [unverified, setUnverified] = useState(0);
   const [open, setOpen] = useState<WriteReceipt[]>([]);
+  const [storageFull, setStorageFull] = useState(false);
+  useEffect(() => {
+    const refresh = () => setStorageFull(localSnapshotFull());
+    refresh();
+    window.addEventListener(LOCAL_SNAPSHOT_EVENT, refresh);
+    return () => window.removeEventListener(LOCAL_SNAPSHOT_EVENT, refresh);
+  }, []);
   const offlineSeen = useRef(false);
   const lastAttempt = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -85,8 +93,10 @@ export function ConnectivityRecovery() {
     };
   }, [owner]);
 
-  if (!owner || (online && !unverified && !pending)) return null;
-  return (
+  const fullNotice = storageFull ? <div role="status" data-storage-full className="mx-3 mt-2 flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/[.08] px-3 py-2 text-xs text-amber-100"><AlertTriangle size={17} className="mt-0.5 shrink-0"/><div><span className="font-semibold">Armazenamento do app cheio neste aparelho</span><p className="mt-0.5 text-[11px] leading-relaxed text-amber-200/85">A cópia para uso sem internet parou de ser atualizada. Mantenha a internet ligada.</p></div></div> : null;
+  if (!owner || (online && !unverified && !pending)) return owner ? fullNotice : null;
+  return (<>
+    {fullNotice}
     <div role="status" aria-live="polite" className="mx-3 mt-2 flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/[.08] px-3 py-2 text-xs text-amber-100">
       {!online ? <CloudOff size={17} className="mt-0.5 shrink-0" /> : unverified ? <AlertTriangle size={17} className="mt-0.5 shrink-0" /> : <RotateCw size={17} className="mt-0.5 shrink-0 animate-spin" />}
       <div>
@@ -101,5 +111,5 @@ export function ConnectivityRecovery() {
         </details>}
       </div>
     </div>
-  );
+  </>);
 }
