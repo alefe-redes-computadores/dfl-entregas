@@ -371,7 +371,7 @@ export function RouteDepartureChecklist({
 
         {kitchenReviews.length>0&&<section role="status" aria-label="Revisões de preparo" className="mt-3 rounded-2xl bg-amber-500/[.09] p-3">
           <div className="flex items-start gap-2"><AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-300"/><div className="min-w-0"><h4 className="text-sm font-black text-amber-200">{kitchenReviews.length===1?'Revisão de pedido pendente':'Revisões de pedidos pendentes'}</h4><p className="mt-1 text-xs text-zinc-300">{done>0?'Os itens já conferidos foram preservados.':'Confira com a cozinha para liberar a saída.'}</p></div></div>
-          <div className="mt-2 space-y-1">{kitchenReviews.map(delivery=><button key={delivery.id} type="button" disabled={busy} onClick={()=>{onClose();router.push(withCurrentOperationalReturnTo('/entregas/details?id='+encodeURIComponent(delivery.id),true));}} className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-amber-500/20 px-3 text-left text-xs font-bold text-zinc-100"><span>Pedido #{delivery.order_id||delivery.id.slice(-6)}</span><span className="text-amber-200">Conferir</span></button>)}</div>
+          <div className="mt-2 space-y-1">{kitchenReviews.map(delivery=><button key={delivery.id} type="button" disabled={busy} onClick={()=>{onClose();router.push(withCurrentOperationalReturnTo('/entregas/details?id='+encodeURIComponent(delivery.id),true));}} className="flex min-h-11 w-full items-center justify-between gap-2 border-t border-amber-500/15 text-left text-sm font-bold text-zinc-100"><span>Pedido #{delivery.order_id||delivery.id.slice(-6)}</span><span className="text-amber-200">Conferir</span></button>)}</div>
         </section>}
         {warnings.length > 0 && (
           <section className="mt-3 rounded-2xl border border-red-500/20 bg-red-500/[.05] p-4">
@@ -398,7 +398,7 @@ export function RouteDepartureChecklist({
 
         </div>
         <div data-dfl-checklist-footer="true" className="shrink-0 border-t border-zinc-800 bg-[#151515] px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
-        {!complete&&!busy&&(kitchenReviews.length>0||taskKeys.length-done>0)&&<p role="status" className="mb-2 text-xs text-zinc-300">{kitchenReviews.length?'Revisão de preparo pendente. Confira os pedidos alterados.':(taskKeys.length-done===1?'Falta 1 item':`Faltam ${taskKeys.length-done} ${(taskKeys.length-done)===1?'item':'itens'}`)+' · marque cada item conferido'}</p>}
+        {!complete&&!busy&&taskKeys.length-done>0&&<p role="status" className="mb-2 text-xs text-zinc-300">{(taskKeys.length-done===1?'Falta 1 item':`Faltam ${taskKeys.length-done} ${(taskKeys.length-done)===1?'item':'itens'}`)+' · marque cada item conferido'}</p>}
           <button
           type="button"
           disabled={busy||!complete}
