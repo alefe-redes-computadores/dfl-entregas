@@ -5,6 +5,9 @@ export type ContextualSignal = {
   message: string;
   action: string;
   target: string;
+  /** Sobre o que é o aviso (ex.: nome da rota) e os números que o sustentam. */
+  context?: string;
+  detail?: string;
   tone: 'amber' | 'emerald' | 'sky';
 };
 
@@ -19,7 +22,7 @@ export function routeContextSignals(input: {
   /** Pedidos não entregues aguardando nova tentativa (fila Retornos à loja). */
   retornos?: number;
   /** Rotas ainda na loja cujo troco previsto passa do fundo informado. */
-  troco?: { name: string; shortfall: number }[];
+  troco?: { name: string; shortfall: number; fund: number; required: number; reuseShortfall: number }[];
 }): ContextualSignal[] {
   const dateKey = /^\d{4}-\d{2}-\d{2}$/.test(input.dateKey) ? input.dateKey : 'periodo';
   const ready = safeCount(input.prontas);
@@ -29,8 +32,15 @@ export function routeContextSignals(input: {
   const items: ContextualSignal[] = [];
   const short = (input.troco ?? []).filter(route => Number.isFinite(route.shortfall) && route.shortfall > 0);
   if (short.length) {
-    const total = (short.reduce((sum, route) => sum + Math.round(route.shortfall * 100), 0) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    items.push({ id: `one:routes:change:${dateKey}`, title: 'Troco insuficiente para a saída', message: short.length === 1 ? `${short[0].name}: faltam R$ ${total} em espécie. Reforce o fundo de troco ou combine Pix.` : `${short.length} rotas precisam de reforço: faltam R$ ${total} em espécie no total.`, action: short.length === 1 ? 'Abrir rota' : 'Ver rotas em montagem', target: 'troco', tone: 'amber' });
+    const sum = (pick: (route: typeof short[number]) => number) => short.reduce((total, route) => total + Math.round(pick(route) * 100), 0) / 100;
+    const money = (value: number) => `R$ ${value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const shortfall = sum(route => route.shortfall);
+    const reuse = sum(route => route.reuseShortfall);
+    // A regra do alerta é a conservadora (só o fundo); o reaproveitamento das paradas anteriores é informado, não presumido.
+    const message = reuse >= shortfall ? 'Reforce o fundo ou combine Pix antes da saída.'
+      : reuse > 0 ? `Reforce o fundo. Mesmo reusando o recebido antes, faltariam ${money(reuse)}.`
+      : 'Reforce o fundo. O recebido nas paradas anteriores só cobre se as cédulas servirem.';
+    items.push({ id: `one:routes:change:${dateKey}`, title: `Faltam ${money(shortfall)} de troco`, message, context: short.length === 1 ? short[0].name : `${short.length} rotas`, detail: `Fundo ${money(sum(route => route.fund))} · troco previsto ${money(sum(route => route.required))}`, action: short.length === 1 ? 'Conferir rota' : 'Ver rotas em montagem', target: 'troco', tone: 'amber' });
   }
   if (returns) items.push({ id: `one:routes:returns:${dateKey}`, title: 'Retornos pendentes', message: `${plural(returns, 'pedido voltou', 'pedidos voltaram')} para a loja e ${returns === 1 ? 'aguarda' : 'aguardam'} nova tentativa. Nada foi cobrado nem baixado.`, action: 'Ver retornos à loja', target: 'retornos', tone: 'amber' });
   if (ready) items.push({ id: `r235:routes:ready:${dateKey}`, title: 'Rotas prontas para conferência', message: `${plural(ready, 'rota está pronta', 'rotas estão prontas')} para revisar o encerramento.`, action: 'Ver rotas prontas', target: 'prontas', tone: 'emerald' });

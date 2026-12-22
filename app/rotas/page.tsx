@@ -166,10 +166,14 @@ export default function RoutesPage() {
     return { ...row, stops, amount, customerCharge, pendingCharge, pendingPayments };
   }), [rows, visibleLimit]);
 
-  const changeShortfalls = useMemo(() => dayRoutes.filter(route => route.status === 'aberta' && !canonicalRouteStartedAt(route)).map(route => ({
-    id: route.id, name: route.name || 'Rota',
-    shortfall: routeCashFlow(deliveriesByRoute.get(route.id) || [], route.change_money, 'initial_fund_only').plannedPixChange,
-  })).filter(route => route.shortfall > 0), [dayRoutes, deliveriesByRoute]);
+  const changeShortfalls = useMemo(() => dayRoutes.filter(route => route.status === 'aberta' && !canonicalRouteStartedAt(route)).map(route => {
+    const linked = deliveriesByRoute.get(route.id) || [];
+    const conservative = routeCashFlow(linked, route.change_money, 'initial_fund_only');
+    return {
+      id: route.id, name: route.name || 'Rota', shortfall: conservative.plannedPixChange, fund: conservative.initialCash,
+      required: conservative.requiredChange, reuseShortfall: routeCashFlow(linked, route.change_money, 'reuse_previous_receipts').plannedPixChange,
+    };
+  }).filter(route => route.shortfall > 0), [dayRoutes, deliveriesByRoute]);
   const counts = useMemo(() => {
     // O contador percorre rotas uma vez; as paradas são consultadas no índice da R40.
     const result = {montando: 0, rua: 0, prontas: 0, finalizadas: 0, 'pronta-saida': 0};
@@ -237,8 +241,7 @@ export default function RoutesPage() {
     {counts['pronta-saida'] > 0 && <p className="rounded-xl border border-amber-500/20 bg-amber-500/[.04] px-3 py-2 text-[11px] font-bold text-amber-100">{counts['pronta-saida']} {counts['pronta-saida']===1?'rota conferida':'rotas conferidas'} aguardando saída real.</p>}
     <ContextualAssistantCard scope="rotas" signals={routeContextSignals({ dateKey: selectedDate, montando: counts.montando, rua: counts.rua, prontas: counts.prontas, retornos: pendingReturns, troco: changeShortfalls })}
       onAction={target => { if(target === 'troco') { if(changeShortfalls.length === 1) router.push('/rotas/details?id=' + encodeURIComponent(changeShortfalls[0].id)); else { setQuery(''); setFilter('montando'); } return; } if(target === 'retornos') { router.push('/entregas/retornos'); return; } if(target === 'prontas' || target === 'montando' || target === 'na-rua') { setQuery(''); setFilter(target); } }} />
-    <div className="relative"><Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500"/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar rota ou entregador" className="dfl-search pl-11 pr-16"/>{query && <button type="button" onClick={() => setQuery('')} aria-label="Limpar busca de rotas" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2 py-2 text-[10px] font-bold text-emerald-300">Limpar</button>}</div>
-    <FilterTrigger label="Filtros" count={Number(filter!=='todas')} onClick={filterDraft.begin}/>
+    <div className="flex items-center gap-2"><div className="relative min-w-0 flex-1"><Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500"/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Rota ou entregador" aria-label="Buscar rota ou entregador" className={'dfl-search pl-11 ' + (query ? 'pr-16' : 'pr-3')}/>{query && <button type="button" onClick={() => setQuery('')} aria-label="Limpar busca de rotas" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2 py-2 text-[10px] font-bold text-emerald-300">Limpar</button>}</div><FilterTrigger label="Filtros" count={Number(filter!=='todas')} onClick={filterDraft.begin}/></div>
     {filterSheetOpen&&<FilterSheet title="Filtrar rotas" onClose={filterDraft.cancel} preview={draftPreview===null?null:draftPreview.routes+' '+(draftPreview.routes===1?'rota':'rotas')+' · '+draftPreview.pickups+' '+(draftPreview.pickups===1?'retirada':'retiradas')+' de compras'}><div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar rotas por situação">{([['todas','Todas'],['abertas','Abertas'],['montando','Montando'],['pronta-saida','Prontas p/ sair'],['na-rua','Na rua'],['prontas','Para finalizar'],['finalizadas','Finalizadas']] as const).map(([value,label]) => { const count = value === 'todas' ? dayRoutes.length : value==='abertas'?dayRoutes.filter(r=>r.status==='aberta').length : value === 'na-rua' ? counts.rua : counts[value]; return <button type="button" key={value} aria-pressed={filterDraft.value.filter === value} onClick={() => filterDraft.patch({filter:value})} className={`shrink-0 rounded-xl px-3.5 py-2.5 text-xs font-bold transition-colors ${filterDraft.value.filter === value ? 'bg-zinc-100 text-zinc-950' : 'border border-zinc-800 bg-zinc-900/50 text-zinc-400'}`}>{label} <span className="ml-1 text-[10px] tabular-nums opacity-70">{count}</span></button>; })}</div><div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>filterDraft.patch({filter:'todas'})} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">Limpar</button><button type="button" onClick={()=>filterDraft.apply(next=>setFilter(next.filter))} className="min-h-11 rounded-xl bg-amber-400 text-xs font-black text-zinc-950">Aplicar</button></div></FilterSheet>}
 
     <p aria-live="polite" className="px-1 text-[10px] text-zinc-500">{rows.length} rota{rows.length === 1 ? '' : 's'} neste filtro · {renderedRows.length} exibida{renderedRows.length === 1 ? '' : 's'}</p>
@@ -310,11 +313,11 @@ export default function RoutesPage() {
             {state !== 'finalizadas' && <div className="mt-3">
               <div className="flex items-center justify-between text-[10px] font-bold">
                 <span className="text-zinc-500">{stops} parada{stops === 1 ? "" : "s"} · {completed}/{linked.length} {linked.length===1?'pedido':'pedidos'}</span>
-                <span className={pending ? 'text-amber-400' : 'text-emerald-400'}>
+                {!(pending && completed === 0) && <span className={pending ? 'text-amber-400' : 'text-emerald-400'}>
                   {pending
                     ? `${pending} pendente${pending === 1 ? '' : 's'}`
                     : linked.length > 0 ? 'Pronta para finalizar' : 'Sem pedidos'}
-                </span>
+                </span>}
               </div>
               <div role="progressbar" aria-label={`Entregas concluídas da rota ${route.name}`} aria-valuemin={0} aria-valuemax={linked.length || 1} aria-valuenow={completed} className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-800">
                 <div
@@ -324,8 +327,8 @@ export default function RoutesPage() {
               </div>
             </div>}
 
-            <div className={`${state === 'finalizadas' ? 'mt-2' : 'mt-3'} grid grid-cols-2 gap-2 border-t border-zinc-800/70 pt-2.5`}>
-              <div>
+            <div className={`${state === 'finalizadas' ? 'mt-2' : 'mt-3'} flex items-start justify-between gap-3 border-t border-zinc-800/70 pt-2.5`}>
+              <div className="min-w-0 flex-1">
                 <p className="text-[9px] font-black uppercase tracking-wide text-zinc-600">Valor dos pedidos</p>
                 <p className="mt-1 text-sm font-black text-emerald-400">
                   R$ {amount.toLocaleString('pt-BR',{minimumFractionDigits:2})}
@@ -341,7 +344,7 @@ export default function RoutesPage() {
                     : linked.length > 0 ? 'Pagamentos registrados' : 'Sem pedidos'}
                 </p>
               </div>
-              <div className="text-right">
+              <div className="shrink-0 text-right">
                 <p className="text-[9px] font-black uppercase tracking-wide text-zinc-600">Criada</p>
                 <p className="mt-1 text-sm font-bold text-zinc-300">
                   {(() => {
