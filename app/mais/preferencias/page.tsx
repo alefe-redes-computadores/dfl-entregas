@@ -97,17 +97,16 @@ export default function Preferencias360() {
 
     <section aria-label="Regras em vigor" data-dfl-r79-rules="active" className="rounded-[20px] border border-emerald-500/20 bg-gradient-to-br from-emerald-500/[.07] to-zinc-900/45 p-3.5">
       <div className="mb-2 flex items-center gap-2"><ShieldCheck size={16} className="text-emerald-300"/><h2 className="text-[12px] font-black text-zinc-100">Regras em vigor</h2></div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        <div className="rounded-xl border border-zinc-800 bg-zinc-950/55 p-3"><span className="text-[10px] text-zinc-400">Organização de rotas</span><strong className="mt-1 block text-sm font-black text-emerald-300">{mode === 'smart' ? 'Inteligente' : 'Manual'}</strong></div>
-        <div className="rounded-xl border border-zinc-800 bg-zinc-950/55 p-3"><span className="text-[10px] text-zinc-400">Preparo do Site</span><strong className="mt-1 block text-sm font-black text-sky-300">{prep} min antes</strong></div>
-        <div className="rounded-xl border border-zinc-800 bg-zinc-950/55 p-3"><span className="text-[10px] text-zinc-400">Lembretes de rota</span><strong className="mt-1 block text-sm font-black text-zinc-100">{settings.routeReminderEnabled === false ? 'Pausados' : 'Ativos'}</strong></div>
+      <div className="grid grid-cols-3 gap-1.5">
+        <div className="rounded-xl border border-zinc-800 bg-zinc-950/55 p-2"><span className="block text-[9px] leading-tight text-zinc-400">Organização de rotas</span><strong className="mt-1 block text-sm font-black text-emerald-300">{mode === 'smart' ? 'Inteligente' : 'Manual'}</strong></div>
+        <div className="rounded-xl border border-zinc-800 bg-zinc-950/55 p-2"><span className="block text-[9px] leading-tight text-zinc-400">Preparo do Site</span><strong className="mt-1 block text-sm font-black text-sky-300">{prep} min antes</strong></div>
+        <div className="rounded-xl border border-zinc-800 bg-zinc-950/55 p-2"><span className="block text-[9px] leading-tight text-zinc-400">Lembretes de rota</span><strong className="mt-1 block text-sm font-black text-zinc-100">{settings.routeReminderEnabled === false ? 'Pausados' : 'Ativos'}</strong></div>
       </div>
-      <p className="mt-2 text-[10px] leading-relaxed text-zinc-500">Os valores acima são os definidos no aplicativo. A confirmação de gravação depende do servidor e aparece ao salvar cada regra.</p>
     </section>
     <nav aria-label="Categorias de preferências" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]">
       {([['rotas','Rotas'],['site','Site'],['plataformas','Plataformas'],['loja','Loja'],['avisos','Avisos']] as const).map(([id,label]) => (
         <button type="button" key={id} aria-pressed={activeGroup === id} onClick={() => {setActiveGroup(id);setSearch('');}}
-          className={`min-h-11 min-w-[4.5rem] flex-1 shrink-0 rounded-xl border px-3.5 text-[11px] font-black ${activeGroup === id && !search ? 'border-emerald-400/50 bg-emerald-400/10 text-emerald-200' : 'border-zinc-800 bg-zinc-900/40 text-zinc-400'}`}>{label}</button>
+          className={`min-h-11 flex-auto shrink-0 rounded-xl border px-2.5 text-[11px] font-black ${activeGroup === id && !search ? 'border-emerald-400/50 bg-emerald-400/10 text-emerald-200' : 'border-zinc-800 bg-zinc-900/40 text-zinc-400'}`}>{label}</button>
       ))}
     </nav>
 

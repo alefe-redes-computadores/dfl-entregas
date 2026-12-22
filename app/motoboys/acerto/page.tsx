@@ -6,6 +6,7 @@ import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import { ArrowDownLeft,ArrowUpRight,Banknote,Bike,CalendarDays,ChevronLeft,ChevronRight,CheckCircle2,Copy,Image as ImageIcon,Package,Plus,ReceiptText,Route as RouteIcon,Send,Trash2,Wallet,X,ShieldCheck } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { PremiumEmptyState } from '@/components/ui/premium/PremiumEmptyState';
 import { useAppStore } from '@/store/useAppStore';
 import { getMotoboyDayData,operationalDateKey,getMotoboyRoutes } from '@/lib/motoboy-analytics';
 import { previewRedeliveryCompensation } from '@/lib/motoboy-redelivery-policy';
@@ -154,7 +155,7 @@ function Content(){
   const days=useMemo(()=>{const first=new Date(month.getFullYear(),month.getMonth(),1);const start=new Date(first.getFullYear(),first.getMonth(),1-first.getDay());return Array.from({length:42},(_,index)=>{const day=new Date(start);day.setDate(start.getDate()+index);return day;});},[month]);
 
   useEffect(()=>{setBalanceDisposition(null);setConfirmedSnapshot('');setIsAdvance(false);setAdvanceConfirmed(false);setAdjustmentDescription('');setAdjustmentValue('');adjustmentAttempt.current=null;},[id,date,user?.uid]);
-  if(!motoboy||!data)return <div><PageHeader title="Acerto indisponível" to="/motoboys"/></div>;
+  if(!motoboy||!data)return <div className="dfl-page mx-auto max-w-3xl space-y-3"><PageHeader title="Acerto indisponível" to="/motoboys"/><PremiumEmptyState compact title="Não encontrei este motoboy" description="Abra o acerto pela ficha na lista de motoboys." action={<button type="button" onClick={()=>router.replace('/motoboys')} className="min-h-11 rounded-xl border border-zinc-700 px-4 text-xs font-bold text-zinc-200">Ver motoboys</button>}/></div>;
   const previewData=forecastData||data;
 
   const adjustmentKindLabel=(value:MotoboySettlementAdjustment|MotoboySettlementAdjustment['kind'])=>{
