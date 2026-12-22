@@ -71,3 +71,15 @@ Estender os módulos acima por composição; qualquer novo sinal entra em `conte
 Cor por área: `components/assistant/domain-identity.ts`.
 
 Ainda não integrado: formulários, importações, notificações, sincronização, histórico, estados vazios e diagnósticos. Relatórios e clientes não têm conteúdo compartilhável próprio. Saída de rota já leva o troco no checklist compartilhado.
+
+## Terceira leva (22/12/2026)
+
+| Onde | O que o Ligeiro faz |
+|---|---|
+| Novo pedido, endereço | avisa pedido em aberto no mesmo endereço e data; não bloqueia |
+| Busca e central de alertas | caixa a conferir por motoboy, pela mesma projeção do acerto (`changeFundExcess`) |
+| Rota nova sem motoboy | estado vazio passa a oferecer o cadastro |
+
+Avaliado sem nova manifestação: sincronização e recuperação (a fila e a reconexão já explicam estado e ação), importação (duplicidade já é detectada pela identidade de importação), diagnósticos (superfície técnica do dono) e histórico de cliente (coberto na ficha).
+Ainda não integrado: demais formulários (edição de pedido, estoque, clientes) e os estados vazios sem próximo passo fora da criação de rota.
+

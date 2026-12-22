@@ -28,3 +28,16 @@ Legenda: **JÁ** incorporado antes · **EQUIV** equivalente funcional comprovado
 
 ## Efeito a homologar
 Alterações de pedidos do Site são transacionais (proteção contra sobrescrever uma revisão comercial). Para não regredir o Local First, marcas que não liberam nem sobrescrevem nada seguem sem conexão: urgência, código de confirmação e itens do preparo (`lib/operation/siteLocalFirst.ts`, `test-one-site-local-first`). Valor, itens, pagamento, rota, prontidão, saída e conclusão continuam exigindo leitura remota. Homologar: marcar sem rede, reconectar e conferir com o Site; durante uma revisão, a marca feita sem rede pode subir depois, sem dispensar a nova conferência.
+
+## Contrapartes do Entregas diante do Site atual (conferido em 22/12, `main` do Site `9bea23c`)
+
+| Contrato | Com o Site atual | Falta no Site |
+|---|---|---|
+| Eventos Entregas→Site | Os tipos emitidos existem no Site, exceto `delivery.preparation_review_acknowledged` | Aceitar o evento |
+| `preparation_review_acknowledged` | Não é emitido: exige `commercialRevisionRef`, que só o Site envia | Enviar a revisão de composição e aceitar a confirmação |
+| Relay reverso | Aceita o ACK explícito atual (`ok` + `accepted`), com ou sem `x-dfl-event-id`; resposta ambígua não conta como enviada | Nada para operar |
+| Fence de revisão comercial | Endpoint do Entregas fica sem chamador | Chamar o endpoint |
+| Pix real | Nenhuma confirmação é simulada | Produtor do evento |
+
+Não há pendência independente do lado Entregas nesses contratos. Comportamento real de ponta a ponta (rastreio, Pix, revisão) continua por homologar com os dois lados.
+
