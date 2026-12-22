@@ -51,6 +51,8 @@ Ligeiro é a inteligência do DFL Entregas, não uma tela nem um chatbot: um con
 - Informar conforme a fase e o estado real, com fundamento verificável e ação pertinente. Sem evidência, silêncio. Sem painel zerado, comparação sem amostra, repetição do que já está visível ou cartão decorativo.
 - Sugestão não vira ação automática; nada escreve, envia, cobra, nem muda regra comercial, financeira ou permissão. Sem custo ou serviço externo novo.
 - ONE SHARE materializa o mesmo fato em tela, mensagem, imagem e exportação, sem recalcular regra por formato.
+- Evoluir o componente que já mostra o fato (`LigeiroNote` dentro dele) antes de criar aviso separado.
+- Cor por área, em uma autoridade (`components/assistant/domain-identity.ts`) e nos cabeçalhos: financeiro verde, rotas azul, clientes lilás, estoque âmbar. Sucesso, alerta, erro e pendência seguem o significado, não a área.
 
 ## Mensagens e materiais gerados
 Comunicação com clientes e motoboys, mensagens individuais e unificadas de rota, checklist, conferência, acertos, resumos e comprovantes têm a mesma exigência das telas: linguagem humana, hierarquia clara, só o necessário, sem termo técnico. Valores, estados financeiros e contratos de mensageria mandam. Nenhuma mensagem real em laboratório ou homologação fictícia.

@@ -57,3 +57,17 @@ Ainda não integrado: a busca global como manifestação do Ligeiro, o mesmo con
 
 ## Regra de evolução
 Estender os módulos acima por composição; qualquer novo sinal entra em `contextual-signals.ts` ou `delivery-intelligence`; nenhuma gravação, leitura remota nem mensagem real a partir de inteligência sem decisão explícita do proprietário.
+
+## Evolução nativa (22/12/2026, segunda leva)
+
+| Onde | Como ficou |
+|---|---|
+| Acerto, conferência de caixa | o próprio bloco mostra fundo, troco, excedente, a leitura do Ligeiro e a ação |
+| Relatórios, pedidos concluídos | a origem da variação passou para dentro do indicador |
+| Cliente, identificação | o padrão de fim de semana passou para dentro do cartão do cliente |
+| Busca global | apresenta-se como Ligeiro e abre com o que pede atenção (troco, retornos, estoque), pelo mesmo motor; a capacidade de busca é a mesma |
+| Acerto compartilhado (mensagem e imagem) | dizem o mesmo fato da tela quando o troco passa do fundo |
+
+Cor por área: `components/assistant/domain-identity.ts`.
+
+Ainda não integrado: formulários, importações, notificações, sincronização, histórico, estados vazios e diagnósticos. Relatórios e clientes não têm conteúdo compartilhável próprio. Saída de rota já leva o troco no checklist compartilhado.

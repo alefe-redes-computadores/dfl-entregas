@@ -33,5 +33,23 @@ const source=fs.readFileSync(path.join(root,'lib/operation/ligeiro-signals.ts'),
 assert.doesNotMatch(source,/firebase|fetch\(|updateDoc|setDoc|whatsapp/i);
 for(const page of ['app/rotas/details/page.tsx','app/clientes/details/page.tsx','app/relatorios/page.tsx'])
   assert.match(fs.readFileSync(path.join(root,page),'utf8'),/ligeiro-signals/,page+' consome o Ligeiro');
-assert.match(fs.readFileSync(path.join(root,'app/motoboys/acerto/page.tsx'),'utf8'),/Forma de cobertura ainda não registrada[\s\S]{0,200}Conferir diferença/,'acerto já explica a diferença no próprio bloco');
+assert.match(fs.readFileSync(path.join(root,'app/motoboys/acerto/page.tsx'),'utf8'),/Forma de cobertura ainda não registrada[\s\S]{0,400}Conferir diferença/,'acerto explica a diferença no próprio bloco');
+const file=p=>fs.readFileSync(path.join(root,p),'utf8');
+// Uma cor por área; atenção continua âmbar no título, qualquer que seja a área.
+const D=load(path.join(root,'components/assistant/domain-identity.ts'));
+assert.deepEqual(['rota','rotas','clientes','estoque','compras','collections-list','relatorios'].map(D.ligeiroDomain),['rotas','rotas','clientes','estoque','estoque','estoque','financeiro']);
+assert.equal(new Set(Object.values(D.LIGEIRO_DOMAIN).map(d=>d.mark)).size,4);
+for(const [p,tone] of [['app/rotas/page.tsx','sky'],['app/clientes/page.tsx','violet'],['app/estoque/page.tsx','amber']])assert.match(file(p),new RegExp(`<PageHeader[^\\n]*tone="${tone}"`),p);
+// Compartilhar leva o mesmo fato: mensagem e imagem do acerto dizem que a cobertura está pendente.
+const acerto=file('app/motoboys/acerto/page.tsx');
+assert.match(acerto,/cashNotes=\[[^\]]*CHANGE_COVERAGE_PENDING/,'mensagem do acerto');
+assert.match(acerto,/receiptWrapTwo\(changeAboveFund>0\?changeExcessNote\(/,'imagem do acerto');
+// A inteligência mora no componente que já mostra o fato, não em um cartão ao lado.
+for(const p of ['app/motoboys/acerto/page.tsx','app/relatorios/page.tsx','app/clientes/details/page.tsx'])assert.match(file(p),/<LigeiroNote /,p);
+assert.doesNotMatch(file('app/relatorios/page.tsx')+file('app/clientes/details/page.tsx'),/<ContextualAssistantCard/);
+assert.match(file('components/assistant/GlobalAssistantPalette.tsx'),/ligeiroAttention\(\{ deliveries/,'busca usa o mesmo motor');
+const A=load(path.join(root,'lib/operation/ligeiro-attention.ts'));
+assert.deepEqual(A.ligeiroAttention({deliveries:[],routes:[],products:[],dateKey:'2026-12-22'}),[],'sem pendência, silêncio');
+const low=A.ligeiroAttention({deliveries:[],routes:[],products:[{id:'p',active:true,current_quantity:0,minimum_quantity:2}],dateKey:'2026-12-22'});
+assert.equal(low.length,1);assert.equal(low[0].href,'/estoque');
 console.log('ONE Ligeiro signals PASS');

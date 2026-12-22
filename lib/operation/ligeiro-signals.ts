@@ -58,6 +58,6 @@ export function reportContextSignals(input:{periodKey:string;current:readonly {o
   if(Math.sign(change)!==Math.sign(total)||Math.abs(change)*2<Math.abs(total))return [];
   const label=input.labels[origin]||origin;
   return [{id:`ligeiro:report:driver:${input.periodKey}:${origin}`,title:`${label} puxou ${total>0?'o crescimento':'a queda'}`,
-    message:`${change>0?'+':'−'}${Math.abs(change)} pedidos de ${label}; no total, ${total>0?'+':'−'}${Math.abs(total)} contra o período anterior equivalente.`,
+    message:`Respondeu por ${Math.abs(change)} da diferença de ${Math.abs(total)} em relação ao período anterior.`,
     action:'Ver por origem',target:'origem',tone:total>0?'emerald':'amber'}];
 }

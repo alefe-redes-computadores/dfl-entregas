@@ -86,6 +86,8 @@ export interface ReportModel {
     totalIfoodSubsidy: number;
     averageTicket: number;
     deliveryVariation: number | null;
+    /** Origem de cada entrega DFL nos dois períodos, na mesma população do indicador. */
+    deliveryOrigins: { current: { origin?: string }[]; previous: { origin?: string }[] };
     revenueVariation: number | null;
     validDateCount: number;
     ignoredDateCount: number;

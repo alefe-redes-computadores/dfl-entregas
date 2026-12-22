@@ -211,7 +211,7 @@ export default function RoutesPage() {
 
   return <div className="dfl-page dfl-v27-routes">
     {driverId&&<div className="flex items-center gap-2 rounded-xl border border-emerald-500/20 p-3"><Bike size={16}/><span className="flex-1 text-xs font-bold">{motoboys.find(m=>m.id===driverId)?.name||'Motoboy não localizado'}</span><button type="button" onClick={()=>{const params=new URLSearchParams(searchParams.toString());params.delete('motoboy');router.replace('/rotas?'+params.toString(),{scroll:false});}} className="min-h-10 text-xs text-zinc-400">Remover filtro</button></div>}
-    <PageHeader globalSearch={false} title="Rotas" eyebrow="Operação diária" tone="emerald" to="/loja" backLabel="Voltar para Minha Loja" action={<CreateAction label="Nova rota" href="/rotas/nova" kind="route"/>}/>
+    <PageHeader globalSearch={false} title="Rotas" eyebrow="Operação diária" tone="sky" to="/loja" backLabel="Voltar para Minha Loja" action={<CreateAction tone="sky" label="Nova rota" href="/rotas/nova" kind="route"/>}/>
 
     <div className="flex items-center gap-2 rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-2">
       <button type="button" aria-label="Dia anterior" onClick={() => setSelectedDate(value => shiftOperationalDateKey(value, -1))} className="flex h-11 w-11 items-center justify-center rounded-2xl text-zinc-500 active:bg-zinc-800"><ChevronLeft size={21}/></button>

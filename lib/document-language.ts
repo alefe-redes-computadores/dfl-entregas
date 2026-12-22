@@ -51,3 +51,9 @@ export function changeFundConference(fund: number, change: number, money: (value
   if (difference === 0) return 'O troco é igual ao fundo. Se sair dele, não há sobra a devolver.';
   return `O troco passa do fundo em ${amount}. Pago por Pix, a devolução confere; se sair do dinheiro recebido, voltam ${amount} a menos.`;
 }
+
+/** O mesmo fato na tela, na mensagem e na imagem do acerto quando o troco passa do fundo. */
+export const CHANGE_COVERAGE_PENDING = 'Forma de cobertura ainda não registrada.';
+export function changeExcessNote(excess: number, money: (value: number) => string): string {
+  return `O troco passou do fundo em R$ ${money(excess)}. ${CHANGE_COVERAGE_PENDING}`;
+}

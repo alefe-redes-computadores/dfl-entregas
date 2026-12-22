@@ -715,6 +715,10 @@ export function buildReportModel(input: {
         period.key === 'all'
           ? null
           : variation(dflLogisticsCurrent.length, dflLogisticsPrevious.length),
+      deliveryOrigins: {
+        current: dflLogisticsCurrent.map((delivery) => ({ origin: delivery.origin })),
+        previous: dflLogisticsPrevious.map((delivery) => ({ origin: delivery.origin })),
+      },
       revenueVariation:
         period.key === 'all'
           ? null

@@ -1,5 +1,7 @@
 'use client';
 
+import { LIGEIRO_DOMAIN, ligeiroDomain } from './domain-identity';
+import { ligeiroAttention } from '@/lib/operation/ligeiro-attention';
 import { type FormEvent, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {useOperationalDialog} from '@/hooks/useOperationalDialog';
@@ -37,6 +39,7 @@ export function GlobalAssistantPalette({ onClose,initialState,onNavigateState }:
   const selectedDate = useAppStore(state => state.selectedDate);
   const { shortcuts, toggleFavorite, remember } = useAssistantShortcuts();
   const day = saoPauloDateKey(selectedDate);
+  const attention = useMemo(() => privacy ? [] : ligeiroAttention({ deliveries, routes, products, dateKey: day }), [privacy, deliveries, routes, products, day]);
   const timeIntent = useMemo(() => parseAssistantTimeIntent(deferred), [deferred]);
   const suggestions = useMemo(() => timeIntent ? [] : assistantDestinations(deferred, day), [deferred, day, timeIntent]);
   const matches = useMemo(() => privacy ? [] : searchAssistantSnapshotPremium(deferred, { deliveries, customers, routes, products, motoboys }, ASSISTANT_SEARCH_LIMIT), [deferred, deliveries, customers, routes, products, motoboys, privacy]);
@@ -87,7 +90,7 @@ export function GlobalAssistantPalette({ onClose,initialState,onNavigateState }:
       <section ref={dialogRef} role="dialog" aria-modal="true" aria-label="DFL Busca 360 global" className="dfl-r237-command-sheet dfl-assistant-premium relative my-auto w-full max-w-xl overflow-hidden rounded-[24px] border border-amber-500/25 bg-zinc-950 p-3.5 text-zinc-100 shadow-[0_30px_90px_rgba(0,0,0,.75)] sm:p-4" onMouseDown={event => event.stopPropagation()}>
         <div className="relative z-10 flex items-center gap-2.5">
           <span className="grid h-10 w-10 place-items-center rounded-xl border border-amber-500/25 bg-amber-500/10 text-amber-300"><Sparkles size={19} /></span>
-          <div className="min-w-0 flex-1"><p className="text-[9px] font-black uppercase tracking-[.16em] text-amber-300/85">DFL · Assistente operacional</p><h2 className="text-base font-black">Busca 360 em qualquer tela</h2></div>
+          <div className="min-w-0 flex-1"><p className="text-[9px] font-black uppercase tracking-[.16em] text-amber-300/85">Ligeiro</p><h2 className="text-base font-black">Busca 360 em qualquer tela</h2></div>
           <button type="button" aria-label="Fechar busca" onClick={onClose} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-zinc-800 bg-zinc-900 text-zinc-300 active:bg-zinc-800"><X size={18} /></button>
         </div>
         <form role="search" onSubmit={submit} className="relative z-10 mt-3 flex min-h-12 items-center gap-2 rounded-2xl border border-zinc-700 bg-zinc-900/90 px-3 focus-within:border-amber-400/60">
@@ -98,6 +101,7 @@ export function GlobalAssistantPalette({ onClose,initialState,onNavigateState }:
         </form>
         <div ref={scrollRef} className="relative z-10 mt-3 max-h-[min(52dvh,420px)] space-y-2 overflow-y-auto overscroll-contain pr-0.5 sm:max-h-[min(60dvh,520px)]">
           {!query.trim() ? <>
+            {attention.length > 0 && <section aria-label="Ligeiro agora" className="divide-y divide-zinc-800 rounded-2xl bg-white/[.03] px-3">{attention.map(({ signal, href }) => <button key={signal.id} type="button" onClick={() => navigate(href)} className="flex min-h-12 w-full items-center gap-2 py-2 text-left"><Sparkles size={14} className={`shrink-0 ${LIGEIRO_DOMAIN[ligeiroDomain(href.slice(1))].mark}`} aria-hidden="true"/><span className="min-w-0 flex-1"><span className="block text-xs font-black text-zinc-100">{signal.title}</span><span className="block text-[11px] leading-snug text-zinc-400">{signal.message}</span></span><ChevronRight size={15} className="shrink-0 text-zinc-500" aria-hidden="true"/></button>)}</section>}
             {shortcuts.favorites.length > 0 && <div aria-label="Comandos favoritos"><p className="mb-1.5 flex items-center gap-1 text-[10px] font-bold text-amber-300"><Star size={12}/>Favoritos</p><div className="flex flex-wrap gap-1.5">{shortcuts.favorites.map(id => { const item = assistantShortcutById(id); return item ? <button type="button" key={id} onClick={() => runShortcut(id)} className="min-h-10 rounded-xl border border-amber-500/25 bg-amber-500/[.07] px-3 text-xs font-semibold text-amber-100">{item.title}</button> : null; })}</div></div>}
             {shortcuts.recent.length > 0 && <div aria-label="Comandos recentes"><p className="mb-1.5 flex items-center gap-1 text-[10px] font-bold text-zinc-400"><Clock3 size={12}/>Recentes</p><div className="flex flex-wrap gap-1.5">{shortcuts.recent.slice(0, 4).map(id => { const item = assistantShortcutById(id); return item ? <button type="button" key={id} onClick={() => runShortcut(id)} className="min-h-10 rounded-xl border border-zinc-800 bg-zinc-900/70 px-3 text-xs text-zinc-300">{item.title}</button> : null; })}</div></div>}
             <p className="text-[10px] font-bold uppercase tracking-wide text-zinc-500">Experimente nesta sessão</p>

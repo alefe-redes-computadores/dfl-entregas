@@ -48,7 +48,7 @@ function NewPlace({uid,customerId,addressId}:{uid:string;customerId:string;addre
   }catch(e){if(currentOwner(uid))toast.error(errorText(e));}
   finally{session.end();setBusy(false);}
  };
- return <div className="dfl-page space-y-3"><PageHeader title="Cadastrar local" to="/clientes/local" tone="sky"/>{session.guard.dialog}
+ return <div className="dfl-page space-y-3"><PageHeader title="Cadastrar local" to="/clientes/local" tone="violet"/>{session.guard.dialog}
   {selected&&<section className="rounded-xl border border-sky-500/20 p-3 text-xs text-zinc-300"><p className="font-bold text-sky-200">Destino a relacionar após o cadastro</p><p className="mt-1 break-words">{customer?.name} · {selected.address}</p></section>}
   <PlaceFieldsEditor value={value} onChange={v=>{setValue(v);setAck(false);}}/>
   <label className="flex items-start gap-2 rounded-xl border border-zinc-800 p-3 text-xs text-zinc-300"><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)} className="h-5 w-5 shrink-0 accent-sky-500"/>Conferi o endereço físico completo. Não estou criando outro local apenas por um nome diferente.</label>
@@ -135,7 +135,7 @@ function PlaceRecord({uid,id,customerId,addressId}:{uid:string;id:string;custome
  const reload=()=>setAttempt(v=>v+1);
  useEffect(()=>{let alive=true;setLoading(true);setFailed(false);ownerPlaceRepository(uid).details(id).then(d=>{if(alive&&currentOwner(uid))setDetails(d);}).catch(()=>{if(alive)setFailed(true);}).finally(()=>{if(alive)setLoading(false);});return()=>{alive=false;};},[id,uid,attempt]);
  const projection=useMemo(()=>details?placeDetailProjection(details,customers,deliveries):null,[details,customers,deliveries]);
- if(!details||!projection)return <div className="dfl-page"><PageHeader title="Detalhes do local" subtitle="Condomínios e residenciais" to="/clientes" tone="sky"/>{failed?<div role="alert" className="rounded-xl border border-amber-500/30 p-4 text-sm text-amber-200">Local indisponível.<button type="button" onClick={reload} className="mt-3 block text-sky-300">Tentar novamente</button></div>:<p role="status" className="p-4 text-xs text-zinc-400">Consultando o local…</p>}</div>;
+ if(!details||!projection)return <div className="dfl-page"><PageHeader title="Detalhes do local" subtitle="Condomínios e residenciais" to="/clientes" tone="violet"/>{failed?<div role="alert" className="rounded-xl border border-amber-500/30 p-4 text-sm text-amber-200">Local indisponível.<button type="button" onClick={reload} className="mt-3 block text-sky-300">Tentar novamente</button></div>:<p role="status" className="p-4 text-xs text-zinc-400">Consultando o local…</p>}</div>;
  const p=details.place,evidence=locationEvidence(p.street+', '+p.number+' - '+p.neighborhood+', '+p.city+' - '+p.uf,p.maps_link);
  const openEdit=()=>{setEditDraft(p);setEditRevision(p.updated_at);setEditing(true);};
  const saveEdit=async()=>{
@@ -146,7 +146,7 @@ function PlaceRecord({uid,id,customerId,addressId}:{uid:string;id:string;custome
  const writable=!loading&&!failed;
  const linkedRows=projection.rows;
  return <div className="dfl-page !gap-3" data-dfl-place-record="true">
-  <PageHeader title="Detalhes do local" subtitle="Condomínios e residenciais" tone="sky" to="/clientes" action={<button type="button" aria-label="Editar local" disabled={!writable} onClick={openEdit} className="dfl-icon-button text-sky-300 disabled:opacity-40"><Edit3 size={18}/></button>}/>
+  <PageHeader title="Detalhes do local" subtitle="Condomínios e residenciais" tone="violet" to="/clientes" action={<button type="button" aria-label="Editar local" disabled={!writable} onClick={openEdit} className="dfl-icon-button text-sky-300 disabled:opacity-40"><Edit3 size={18}/></button>}/>
   {(loading||failed)&&<div role="status" className="rounded-xl border border-amber-500/20 p-3 text-xs text-amber-200">{failed?'Atualização indisponível. Dados da última leitura; ações bloqueadas.':'Atualizando vínculos…'}{failed&&<button type="button" onClick={reload} className="ml-2 text-sky-300">Tentar novamente</button>}</div>}
   <section className="space-y-2 rounded-2xl border border-sky-500/20 bg-sky-500/10 p-4"><Building2 size={26} className="text-sky-300"/><h2 className="break-words font-heading text-xl font-black">{p.name}</h2><p className="break-words text-sm text-zinc-200">{p.street}, {p.number} · {p.neighborhood}</p><p className="text-xs text-zinc-400">{p.city} — {p.uf}{p.postal_code?' · CEP '+p.postal_code:''}</p>{p.maps_link&&evidence.mapsUrl?<a href={evidence.mapsUrl} target="_blank" rel="noopener noreferrer" className="flex min-h-10 items-center gap-2 text-xs font-bold text-sky-300"><MapPin size={16}/>Localização cadastrada · conferir mapa</a>:<p className="text-xs text-zinc-400">Sem localização confirmada no cadastro.</p>}{p.aliases.length>0&&<p className="text-[11px] text-zinc-400">Nomes anteriores: {p.aliases.join(' · ')}</p>}</section>
   <div className="grid grid-cols-3 gap-2">{[[projection.customerCount,'Clientes'],[projection.unitCount,'Unidades'],[projection.orderCount,'Pedidos vinculados']].map(([n,label])=><div key={label} className="rounded-2xl bg-zinc-900/70 p-3 text-center"><p className="text-xl font-black">{n}</p><p className="mt-1 break-words text-[10px] text-zinc-400">{label}</p></div>)}</div>
@@ -166,6 +166,6 @@ function Content(){
  if(!uid||!isSuperadminUid(uid))return <PageHeader title="Locais indisponíveis" to="/clientes"/>;
  if(id)return validPlaceId(id)?<PlaceRecord key={uid+':'+id} uid={uid} id={id} customerId={customerId} addressId={addressId}/>:<PageHeader title="Local inválido" to="/clientes"/>;
  if(create)return <NewPlace key={uid+':'+customerId+':'+addressId} uid={uid} customerId={customerId} addressId={addressId}/>;
- return <div className="dfl-page"><PageHeader title="Locais" subtitle="Selecione o local físico" tone="sky" to="/clientes"/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Nome, endereço ou nome anterior" className="dfl-search"/><RegisteredPlaces query={query} customerId={customerId} addressId={addressId}/></div>;
+ return <div className="dfl-page"><PageHeader title="Locais" subtitle="Selecione o local físico" tone="violet" to="/clientes"/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Nome, endereço ou nome anterior" className="dfl-search"/><RegisteredPlaces query={query} customerId={customerId} addressId={addressId}/></div>;
 }
 export default function Page(){return <Suspense fallback={<p className="p-4 text-xs text-zinc-400">Carregando local…</p>}><Content/></Suspense>;}

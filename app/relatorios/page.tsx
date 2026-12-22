@@ -1,6 +1,6 @@
 'use client';
 
-import { ContextualAssistantCard } from '@/components/assistant/ContextualAssistantCard';
+import { LigeiroNote } from '@/components/assistant/LigeiroNote';
 import { reportContextSignals } from '@/lib/operation/ligeiro-signals';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -141,6 +141,7 @@ export default function RelatoriosPage() {
     routes,
   ]);
 
+  const driver = reportContextSignals({ periodKey, current: model.metrics.deliveryOrigins.current, previous: model.metrics.deliveryOrigins.previous, labels: { ifood: 'iFood', food99: '99Food', keeta: 'Keeta', loja: 'Loja' } })[0];
   const currentPeriodLabel =
     PERIODS.find((period) => period.value === periodKey)?.label ?? 'Período';
 
@@ -193,6 +194,7 @@ export default function RelatoriosPage() {
             )}
             icon={<PackageOpen size={20} />}
             accentColor="emerald"
+            insight={driver && <LigeiroNote domain="financeiro" text={`${driver.title}. ${driver.message}`} action={driver.action} onAction={() => setActiveTab('operacao')} />}
           />
           <SummaryCard
             title="Valor dos pedidos"
@@ -231,7 +233,6 @@ export default function RelatoriosPage() {
           </div>
         )}
 
-        {activeTab === 'geral' && <ContextualAssistantCard scope="relatório" signals={reportContextSignals({periodKey,current:model.deliveries,previous:model.previousDeliveries,labels:{ifood:'iFood',food99:'99Food',keeta:'Keeta',loja:'Loja'}})} onAction={()=>setActiveTab('operacao')} />}
         {activeTab === 'geral' && intelligence && (
           <>
             <ReportIntelligencePanel
