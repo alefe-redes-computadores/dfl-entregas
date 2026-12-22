@@ -100,7 +100,7 @@ export function AuthGuard({children}:{children:React.ReactNode}){
    ] as any}));
  }
  window.addEventListener('dfl:lab-completed-mixed',()=>useAppStore.setState(state=>({deliveries:[...state.deliveries,{...delivery('fixture-completed-wpp','loja','pickup','Retirada WPP sintética',true),manual_commercial_channel:'whatsapp',customer_id:'fixture-mixed-wpp',payment_method:'cartao',is_paid:false},{...delivery('fixture-completed-99','food99','external_delivery','Plataforma 99 sintética',true),customer_id:'fixture-mixed-99',payment_method:null,payment_state:'platform_managed',is_paid:false}] as any})),{once:true});
- window.addEventListener('dfl:lab-stop-done',()=>useAppStore.setState(state=>({deliveries:[...state.deliveries,{...delivery('fixture-done-stop','loja','delivery','Parada Baixada',true),address_string:'Rua Concluída, 99'}] as any})),{once:true});
+ window.addEventListener('dfl:lab-stop-done',()=>useAppStore.setState(state=>({deliveries:[...state.deliveries,{...delivery('fixture-done-stop','loja','delivery','Parada Baixada',true),address_string:'Rua Concluída, 99',customer_id:''}] as any})),{once:true});
  window.addEventListener('dfl:lab-stop-undone',()=>useAppStore.setState(state=>({deliveries:state.deliveries.filter(d=>d.id!=='fixture-done-stop')})),{once:true});
  window.addEventListener('dfl:lab-completed-restore',()=>useAppStore.setState(state=>({deliveries:state.deliveries.filter(d=>!d.id.startsWith('fixture-completed-'))})),{once:true});
  if(window.sessionStorage.getItem('r85:vi-relations')==='1'){
