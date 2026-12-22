@@ -89,4 +89,10 @@ assert.match(L.siteDivergence({source_system:'dfl_site',site_commercial_revision
 assert.equal(L.siteDivergence({source_system:'dfl_site'}),null);
 const I=load(path.join(root,'lib/operation/inbox-command-search.ts'));
 assert.deepEqual(I.orderInboxByRisk([{id:1,status:'ready',missingFields:[]},{id:2,status:'review',missingFields:['valor']},{id:3,status:'review',missingFields:['endereço']},{id:4,status:'review',missingFields:[],duplicateDeliveryId:'d'}]).map(d=>d.id),[4,3,2,1]);
+// L20: só com três adiantamentos anteriores do próprio motoboy.
+const adv=amount=>({motoboy_id:'m',kind:'advance',amount});
+assert.equal(L.advanceAboveHabit([adv(20),adv(20)],'m',500),null);
+assert.equal(L.advanceAboveHabit([adv(20),adv(30),adv(40)],'m',59),null);
+assert.match(L.advanceAboveHabit([adv(20),adv(30),adv(40)],'m',60),/Acima do habitual/);
+assert.equal(L.advanceAboveHabit([adv(20),adv(30),adv(40)],'outro',600),null);
 console.log('ONE Ligeiro signals PASS');

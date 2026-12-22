@@ -13,6 +13,7 @@ import { saoPauloDateKey } from '@/lib/reports/time';
 const money=(value:number)=>`R$ ${value.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
 const addressKey=(value?:string)=>normalizeCustomerAddress(canonicalizeOperationalAddress(value).address);
 
+const brl=(value:number)=>value.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 /** Rota em montagem: há pedido pendente no mesmo endereço fora dela (dentro da rota a parada já é única). */
 export function sameAddressSignals(input:{route:Route;routes:readonly Route[];deliveries:readonly Delivery[];dayKey:(delivery:Delivery)=>string|null}):{signals:ContextualSignal[];deliveryId:string|null}{
   const none={signals:[],deliveryId:null};
@@ -86,6 +87,15 @@ export function siteDivergence(d:Delivery):string|null{
   if(d.site_commercial_revision_fence)return 'O Site está revisando este pedido. A saída fica bloqueada até a revisão chegar ou ser cancelada no Site.';
   if(d.completed&&d.site_completion_sync_pending)return 'Entrega concluída aqui; o Site ainda não confirmou o recebimento.';
   return null;
+}
+
+/** L20 — adiantamento muito acima do habitual do próprio motoboy. Só com três registros; informa, não bloqueia. */
+export function advanceAboveHabit(history:readonly {motoboy_id?:string;kind?:string;amount:number}[],motoboyId:string,amount:number):string|null{
+  const values=history.filter(item=>item.motoboy_id===motoboyId&&item.kind==='advance'&&item.amount>0).map(item=>item.amount).sort((a,b)=>a-b);
+  if(values.length<3||!(amount>0))return null;
+  const middle=Math.floor(values.length/2),median=values.length%2?values[middle]:(values[middle-1]+values[middle])/2;
+  if(amount<median*2)return null;
+  return `Acima do habitual: os ${values.length} adiantamentos anteriores ficam em torno de ${brl(median)}. Confira o valor.`;
 }
 
 /** Cliente: concentração no fim de semana, só com amostra e proporção suficientes. */

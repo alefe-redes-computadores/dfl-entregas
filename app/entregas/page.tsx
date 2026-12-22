@@ -534,7 +534,7 @@ export default function DeliveriesPage() {
               Nenhum pedido encontrado
             </p>
             <p className="mx-auto mt-1 max-w-[260px] text-[11px] leading-relaxed text-zinc-600">
-              {allDatesForCustomer ? 'Não há pedidos desse cliente que correspondam aos filtros.' : 'Não há pedidos que correspondam à data e aos filtros atuais.'}
+              {allDatesForCustomer ? 'Não há pedidos desse cliente que correspondam aos filtros.' : dayDeliveries.length>0 ? (dayDeliveries.length===1?'Há 1 pedido nesta data fora dos filtros atuais.':`Há ${dayDeliveries.length} pedidos nesta data fora dos filtros atuais.`) : 'Nenhum pedido lançado nesta data.'}
             </p>
             <div className="mt-4 flex items-center justify-center gap-2">
               {(status !== 'todas' || fulfillment !== 'todas' || origin !== 'todas' || query.trim()) && (
