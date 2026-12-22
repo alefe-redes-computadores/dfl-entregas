@@ -41,6 +41,7 @@ import { NativeApkUpdateBanner } from '@/components/updates/NativeApkUpdateBanne
 import { OperationalDatePicker } from '@/components/home/OperationalDatePicker';
 import { deliveryEconomicValue, deriveDeliveryPaymentState } from '@/lib/delivery-finance';
 import { isSiteOrderAwaitingHomeReview } from '@/lib/integration/site-order';
+import { Segmented } from '@/components/ui/premium/Segmented';
 
 function formatDateLabel(date: Date): string {
   const todayKey = saoPauloDateKey(new Date());
@@ -409,14 +410,13 @@ export default function HomePage() {
       <section className="space-y-3 rounded-[24px] border border-zinc-800 bg-zinc-900/35 p-3">
         <div className="flex items-end justify-between gap-3 px-1">
           <div>
-            <p className="text-[9px] font-black uppercase tracking-[0.18em] text-zinc-600">Operação do período</p>
-            <h2 className="mt-0.5 font-heading text-base font-black text-zinc-100">Visão rápida</h2>
+            <h2 className="font-heading text-base font-black text-zinc-100">Visão rápida</h2>
           </div>
           <p className="text-[10px] font-bold text-zinc-500">{pendingOrders > 0 ? `${pendingOrders} ${pendingOrders===1?'pendente':'pendentes'}` : 'Pedidos em dia'}</p>
         </div>
-        <div role="group" aria-label="Período da visão" className="flex gap-1.5 px-1">
-          <span aria-current="true" className="min-h-9 flex-1 rounded-xl bg-zinc-100 px-3 py-2 text-center text-[11px] font-black text-zinc-900">Hoje</span>
-          {([['7d','7 dias'],['30d','30 dias']] as const).map(([key,label])=><Link key={key} href={'/relatorios?periodo='+key} className="min-h-9 flex-1 rounded-xl border border-zinc-800 px-3 py-2 text-center text-[11px] font-bold text-zinc-400 active:bg-zinc-900">{label}</Link>)}
+        <div role="group" aria-label="Período da visão" className="flex gap-1 rounded-2xl bg-white/[.04] p-1">
+          <span aria-current="true" className="grid min-h-11 flex-1 place-items-center rounded-xl bg-white/10 px-1 text-xs font-bold text-zinc-50">Hoje</span>
+          {([['7d','7 dias'],['30d','30 dias']] as const).map(([key,label])=><Link key={key} href={'/relatorios?periodo='+key} className="grid min-h-11 flex-1 place-items-center rounded-xl px-1 text-xs font-bold text-zinc-400 active:bg-white/5">{label}</Link>)}
         </div>
         <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)] overflow-hidden border-b border-zinc-800/70">
           <Link
@@ -471,7 +471,7 @@ export default function HomePage() {
           </div>
         </div>
         <div className="px-1" aria-label="Distribuição dos pedidos">
-          <div className="flex items-center justify-between gap-2"><span className="text-xs font-black text-zinc-200">{distribution==='modality'?'Pedidos por modalidade':'Pedidos por origem'}</span><span className="text-[10px] font-bold text-emerald-300">{completedOrders} {completedOrders===1?'concluído':'concluídos'}</span></div><div role="group" aria-label="Distribuir pedidos" className="mt-2 grid grid-cols-2 gap-1 rounded-xl bg-zinc-950/60 p-1">{(['modality','origin'] as const).map(mode=><button key={mode} type="button" aria-pressed={distribution===mode} onClick={()=>setDistribution(mode)} className={'min-h-10 rounded-lg text-xs font-bold '+(distribution===mode?'bg-zinc-800 text-zinc-100':'text-zinc-400')}>{mode==='origin'?'Por origem':'Por modalidade'}</button>)}</div>
+          <div className="flex items-center justify-between gap-2"><span className="text-xs font-black text-zinc-200">{distribution==='modality'?'Pedidos por modalidade':'Pedidos por origem'}</span><span className="text-[10px] font-bold text-emerald-300">{completedOrders} {completedOrders===1?'concluído':'concluídos'}</span></div><Segmented className="mt-2" label="Distribuir pedidos" value={distribution} onChange={setDistribution} items={[{value:'modality',label:'Por modalidade'},{value:'origin',label:'Por origem'}]}/>
           {distributionOrders.length===0?<p className="px-1 py-3 text-xs text-zinc-400">Nenhum pedido neste recorte.</p>:<div className="mt-2 divide-y divide-zinc-800/70">
             {distribution==='origin'?<>
               {groupedOrigins.others.filter(row=>row.origin!=='unknown'||row.count>0).map(row=>{const origin=row.origin as 'ifood'|'food99'|'keeta'|'unknown';return <Link key={origin} href={orderHref({origin,status:summaryStatus})} className="flex min-h-12 items-center gap-2.5 py-1.5"><DeliveryOriginBadge channel={origin} size="compact"/><span className="min-w-0 flex-1"><span className="block text-xs font-semibold text-zinc-200">{CONTEXT_ORIGIN_LABEL[origin]}</span><span className="mt-1.5 block h-1.5 rounded-full bg-zinc-800"><span className={'block h-full rounded-full '+originBarTone[origin]} style={{width:distributionShare(row.count)+'%'}}/></span></span><b className="w-6 text-right text-sm tabular-nums">{row.count}</b></Link>})}

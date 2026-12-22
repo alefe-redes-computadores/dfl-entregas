@@ -81,6 +81,12 @@ const artifacts=path.join(root,'one-kitchen-visual-evidence');fs.mkdirSync(artif
    for(let i=0;i<await pendingBoxes.count();i++)if(!await pendingBoxes.nth(i).isChecked())await pendingBoxes.nth(i).click();
    assert(await dialog.getByRole('button',{name:'Iniciar rota'}).isDisabled(),'checking packages cannot bypass revision');
    await dialog.getByRole('status',{name:'Revisões de preparo'}).waitFor();
+   // Contador e barra contam a mesma coisa: itens completos, barra cheia (aguarda a animação).
+   await dialog.getByText('3 de 3 itens').waitFor();
+   await dialog.getByRole('progressbar',{name:'Itens conferidos'}).evaluate(async bar=>{
+    await Promise.all(bar.firstElementChild.getAnimations().map(a=>a.finished));
+    if(Math.abs(bar.firstElementChild.getBoundingClientRect().width-bar.clientWidth)>1)throw Error('full count must paint a full bar');
+   });
    await page.screenshot({path:path.join(artifacts,'dispatch-pending-'+width+'.png')});
    await dialog.getByRole('button',{name:'Fechar checklist'}).click();
    await review.getByRole('checkbox').nth(0).check();

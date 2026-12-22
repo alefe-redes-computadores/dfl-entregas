@@ -399,7 +399,8 @@ try{
     assert(count>0);
     assert.equal(await progress.getAttribute('aria-valuemax'),String(count));
     const prepare=dialog.getByRole('button',{name:'Salvar conferência para sair depois'});
-    assert(await prepare.isDisabled());
+    assert.equal(await prepare.count(),0,'incomplete check offers only partial save');
+    assert(await dialog.getByRole('button',{name:'Salvar conferência parcial'}).isVisible());
     assert(await dialog.getByRole('button',{name:'Iniciar rota',exact:true}).isDisabled());
     await page.screenshot({path:path.join(artifacts,'rt03-pending-'+width+'.png')});
     for(let n=0;n<count;n++) if(!await tasks.nth(n).isChecked()) await tasks.nth(n).click();
@@ -416,7 +417,8 @@ try{
     await page.screenshot({path:path.join(artifacts,'rt03-ready-'+width+'.png')});
     await tasks.first().click();
     assert.equal(await progress.getAttribute('aria-valuenow'),String(count-1));
-    assert(await prepare.isDisabled());
+    assert.equal(await prepare.count(),0,'incomplete check offers only partial save');
+    assert(await dialog.getByRole('button',{name:'Salvar conferência parcial'}).isVisible());
     assert(await dialog.getByRole('button',{name:'Iniciar rota',exact:true}).isDisabled());
     await dialog.getByRole('button',{name:'Fechar checklist'}).click();
     await dialog.waitFor({state:'hidden'});
