@@ -3,9 +3,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CloudOff, RotateCw } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
-import { readWriteJournal, WRITE_JOURNAL_EVENT, writeJournalSummary } from '@/lib/operation/operational-write-journal';
+import { readWriteJournal, WRITE_JOURNAL_EVENT, writeJournalSummary, type WriteKind, type WriteReceipt } from '@/lib/operation/operational-write-journal';
 import { mayReconcileAfterReconnect, RECONNECT_DELAY_MS } from '@/lib/operation/reconnect-policy';
 import { supersededRecovery } from '@/lib/operation/operational-sync-attempt';
+
+const KIND_LABEL:Record<WriteKind,string>={delivery:'Pedido',route_order:'Ordem da rota',purchase:'Compra',stock_movement:'Movimentação de estoque',stock_integration:'Baixa de estoque',route_departure:'Saída de rota',delivery_completion:'Conclusão de entrega'};
+const clock=(at:string)=>new Date(at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
 
 /** Nenhum listener Firestore nem polling. Banner não afirma que dados foram enviados. */
 export function ConnectivityRecovery() {
@@ -13,6 +16,7 @@ export function ConnectivityRecovery() {
   const [online, setOnline] = useState(true);
   const [pending, setPending] = useState(0);
   const [unverified, setUnverified] = useState(0);
+  const [open, setOpen] = useState<WriteReceipt[]>([]);
   const offlineSeen = useRef(false);
   const lastAttempt = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -23,7 +27,9 @@ export function ConnectivityRecovery() {
       const isOnline = navigator.onLine !== false;
       setOnline(isOnline);
       if (!isOnline) offlineSeen.current = true;
-      const summary = writeJournalSummary(readWriteJournal(owner));
+      const journal = readWriteJournal(owner);
+      const summary = writeJournalSummary(journal);
+      setOpen(journal.filter(entry => entry.status === 'pending' || entry.status === 'unverified'));
       setPending(summary.pending);
       setUnverified(summary.unverified);
       return summary;
@@ -90,6 +96,9 @@ export function ConnectivityRecovery() {
            unverified ? `${unverified} ${unverified===1?'operação':'operações'} sem confirmação conhecida após reinício. Confira o histórico antes de repetir.` :
            `${pending} ${pending===1?'gravação':'gravações'} aguardando resposta. A posição visual não é prova de sincronização.`}
         </p>
+        {open.length>0&&<details data-ligeiro-sync className="mt-1"><summary className="flex min-h-11 cursor-pointer items-center text-[11px] font-bold text-amber-100">Ver o que falta confirmar</summary>
+          <ul className="space-y-1 pb-1">{open.slice(-6).map(entry=><li key={entry.token} className="flex justify-between gap-3 text-[11px] text-amber-200/90"><span className="min-w-0">{KIND_LABEL[entry.kind]} · {clock(entry.at)}</span><span className="shrink-0 font-semibold">{entry.status==='pending'?'Aguardando':'Conferir'}</span></li>)}</ul>
+        </details>}
       </div>
     </div>
   );

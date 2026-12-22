@@ -1,5 +1,6 @@
 'use client';
 
+import { orderPixQueue, unroutedMinutes, waitingLabel } from '@/lib/operation/ligeiro-signals';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -154,7 +155,8 @@ export function useOperationalActionProjection(routes:Route[],deliveries:Deliver
   const missingNoticeConsent=useMemo(()=>allDeliveries.filter(d=>!d.completed&&!d.operational_dismissed_at&&!isCancelledSiteDelivery(d)&&d.source_system!=='dfl_site'&&!d.external_order_id&&!d.developer_test&&!d.owner_order_context&&!d.exclude_from_reports&&(d.notify_whatsapp!==true||d.manual_messaging_opt_in_v1!==true)&&[todayNoticeDay,activeNoticeShiftDate].includes(deliveryOperationalDateKey(d))&&manualOrderNoticeEligible({phone:d.phone||'',origin:d.origin||'',fulfillmentMode:d.fulfillment_mode||'',allowExternalKitchen:true})),[allDeliveries,todayNoticeDay,activeNoticeShiftDate]);
   const returns=useMemo(()=>allDeliveries.filter(d=>isAwaitingRedelivery(d)&&!isCancelledSiteDelivery(d)&&!d.operational_dismissed_at),[allDeliveries]);
   const pendingSiteSync=useMemo(()=>allDeliveries.filter(d=>d.completed&&d.source_system==='dfl_site'&&d.site_completion_sync_pending===true&&!isCancelledSiteDelivery(d)),[allDeliveries]);
-  const pendingPix=useMemo(()=>{const ids=new Set(operationalAttentionTasks(deliveries).filter(t=>t.kind==='pix_pending').map(t=>t.deliveryId));return deliveries.filter(d=>ids.has(d.id));},[deliveries]);
+  const pixQueue=useMemo(()=>{const ids=new Set(operationalAttentionTasks(deliveries).filter(t=>t.kind==='pix_pending').map(t=>t.deliveryId));return orderPixQueue(deliveries.filter(d=>ids.has(d.id)),routes);},[deliveries,routes]);
+  const pendingPix=pixQueue.list;
   const finishRoutes=useMemo(()=>{const byRoute=new Map<string,Delivery[]>();for(const d of deliveries){const group=byRoute.get(d.route_id)||[];group.push(d);byRoute.set(d.route_id,group);}return openRoutes.filter(r=>canAutoCloseRoute(r,byRoute.get(r.id)||[]));},[deliveries,openRoutes]);
   const changeShort=useMemo(()=>departureChangeShortfalls(routes,deliveries),[routes,deliveries]);
   const rows = [
@@ -174,7 +176,7 @@ export function useOperationalActionProjection(routes:Route[],deliveries:Deliver
     {
       key: 'unassigned-route',
       label: 'Entregas sem rota',
-      description: `${deliveryHint(unassigned[0])} · escolha a rota`,
+      description: (()=>{const oldest=unassigned.map(item=>({item,minutes:unroutedMinutes(item,Date.now())})).filter(row=>row.minutes!==null).sort((a,b)=>b.minutes!-a.minutes!)[0];return oldest?`${deliveryHint(oldest.item)} · sem rota ${waitingLabel(oldest.minutes!)}`:`${deliveryHint(unassigned[0])} · escolha a rota`;})(),
       count: unassigned.length,
       href: deliveryActionHref(unassigned[0]),
       icon: ShieldAlert,
@@ -268,7 +270,7 @@ export function useOperationalActionProjection(routes:Route[],deliveries:Deliver
       {key:'return-to-store',label:'Retornos aguardando nova tentativa',description:'Replaneje os pedidos que voltaram à loja.',count:returns.length,href:'/entregas/retornos',icon:AlertTriangle,tone:'amber' as const,priority:105},
       {key:'site-completion-sync',label:'Baixas do Site aguardando sincronização',description:'Entrega salva; confira a integração sem repetir a baixa.',count:pendingSiteSync.length,href:'/mais/comunicacao',icon:ShieldAlert,tone:'amber' as const,priority:92},
       {key:'route-finish',label:'Rotas prontas para finalizar',description:'Todas as entregas ativas estão resolvidas; confirme o fechamento.',count:finishRoutes.length,href:'/rotas',icon:CheckCircle2,tone:'amber' as const,priority:91},
-      {key:'pix-review',label:'Pix aguardando conferência',description:(pendingPix.length===1&&pendingPix[0]?`Pedido #${pendingPix[0].order_id||pendingPix[0].id.slice(-6)} · ${isPrivacyMode?'R$ •••':`R$ ${amountBR(Number(pendingPix[0].customer_charge??pendingPix[0].value??0))}`}. `:'')+'Confirme somente após verificar o recebimento.',count:pendingPix.length,href:deliveryActionHref(pendingPix[0]),icon:AlertTriangle,tone:'amber' as const,priority:94},
+      {key:'pix-review',label:'Pix aguardando conferência',description:(pendingPix.length>1?`Comece pelo de ${pendingPix[0].customer_name||'cliente sem nome'} · ${pixQueue.reason.toLowerCase()}. `:pendingPix.length===1&&pendingPix[0]?`Pedido #${pendingPix[0].order_id||pendingPix[0].id.slice(-6)} · ${isPrivacyMode?'R$ •••':`R$ ${amountBR(Number(pendingPix[0].customer_charge??pendingPix[0].value??0))}`}. `:'')+'Confirme somente após verificar o recebimento.',count:pendingPix.length,href:deliveryActionHref(pendingPix[0]),icon:AlertTriangle,tone:'amber' as const,priority:94},
     ]:[]),
   ] satisfies ActionRow[];
 

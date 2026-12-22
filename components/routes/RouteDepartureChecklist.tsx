@@ -1,6 +1,7 @@
 // components/routes/RouteDepartureChecklist.tsx
 'use client';
 
+import { LigeiroNote } from '@/components/assistant/LigeiroNote';
 import { amountBR } from '@/lib/format-money';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -119,6 +120,8 @@ export function RouteDepartureChecklist({
   const requiredChange = cashFlow.requiredChange;
   const routeCash = cashFlow.initialCash;
   const routeCashShortage = cashFlow.plannedPixChange;
+  // L12 — em qual parada o fundo separado deixa de cobrir, na mesma ordem de paradas da Home.
+  const shortFrom=useMemo(()=>{if(!(cashFlow.plannedPixChange>0))return null;const ordered=groupDeliveriesByStop(deliveries).flatMap(stop=>stop.deliveries);const line=routeCashFlow(ordered,route.change_money,'initial_fund_only').changeAllocations.find(item=>item.pixChange>0);return ordered.find(item=>item.id===line?.id)?.customer_name?.trim()||null;},[cashFlow.plannedPixChange,deliveries,route.change_money]);
   const needsCard=deliveries.some(item=>deriveDeliveryPaymentState(item)==='collect_on_delivery'&&
     (item.payment_splits?.length?Boolean(deliverySplitStatus(item)?.valid&&deliverySplitStatus(item)?.cardCents):item.payment_method?.includes('cartao')));
   const taskKeys=departureTaskKeys({orders:deliveries.length,hasBeverages:drinks.length>0,hasCash:cashFlow.cashOrders.length>0||routeCash>0,needsCard});
@@ -333,6 +336,7 @@ export function RouteDepartureChecklist({
               <div className="rounded-xl bg-zinc-950/50 p-3"><p className="text-[9px] font-bold uppercase text-zinc-600">Dinheiro</p><p className="mt-1 text-sm font-black text-amber-300">{isPrivacyMode ? 'R$ •••••' : `R$ ${amountBR(cashFlow.plannedCashChange)}`}</p></div>
               <div className="rounded-xl bg-zinc-950/50 p-3"><p className="text-[9px] font-bold uppercase text-zinc-600">Pix previsto</p><p className="mt-1 text-sm font-black text-emerald-300">{isPrivacyMode ? 'R$ •••••' : `R$ ${amountBR(cashFlow.plannedPixChange)}`}</p></div>
             </div>
+            {shortFrom&&<div className="mt-2"><LigeiroNote domain="financeiro" text={`Na ordem atual, o fundo deixa de cobrir o troco a partir do pedido de ${shortFrom}.`}/></div>}
             {routeCashShortage > 0 && <div className="mt-3 flex gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[.06] p-3"><AlertTriangle size={15} className="shrink-0 text-emerald-400"/><p className="text-[10px] text-emerald-300">Faltam {isPrivacyMode ? 'parte do troco em espécie' : `R$ ${amountBR(routeCashShortage)} em espécie`}. Planejamento: devolver essa parte via Pix. Ajuste o troco inicial se quiser levar mais dinheiro.</p></div>}
             {cashFlow.expectedPhysicalReturn > 0 && <p className="mt-3 text-[10px] text-zinc-500">Retorno físico previsto para o caixa: <strong className="text-zinc-300">{isPrivacyMode?'R$ •••••':`R$ ${amountBR(cashFlow.expectedPhysicalReturn)}`}</strong>. É previsão de saída; o fechamento continua sendo o realizado.</p>}
             <details data-dfl-change-calculator="true" className="mt-3 rounded-xl border border-amber-500/15 bg-zinc-950/40 px-3 py-2">

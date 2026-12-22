@@ -74,4 +74,10 @@ assert.match(ask({}),/Ana, sem rota/);
 assert.equal(ask({completed:true}),null);
 assert.equal(ask({},'Rua'),null,'endereço incompleto não gera aviso');
 assert.match(file('app/entregas/nova/page.tsx'),/openOrdersAtAddress\([\s\S]*<LigeiroNote domain="rotas"/);
+// L01/L13: idade sem rota só quando é fato útil; fila de Pix pelo que trava a operação.
+const now=Date.parse('2026-12-22T20:00:00Z'),old={id:'x',created_at:'2026-12-22T19:30:00Z'};
+assert.equal(L.unroutedMinutes(old,now),30);
+for(const quiet of [{route_id:'r'},{completed:true},{scheduled_for:'2026-12-22T23:00:00Z'},{source_system:'dfl_site'},{return_to_store:{}},{created_at:'2026-12-22T19:50:00Z'},{created_at:'2026-12-20T19:30:00Z'}])assert.equal(L.unroutedMinutes({...old,...quiet},now),null,JSON.stringify(quiet));
+const queue=L.orderPixQueue([{id:'done',completed:true,route_id:'a'},{id:'none'},{id:'street',route_id:'a'}],[{id:'a',status:'aberta',started_at:'2026-12-22T19:00:00Z'}]);
+assert.deepEqual(queue.list.map(d=>d.id),['street','none','done']);assert.equal(queue.reason,'Rota na rua');
 console.log('ONE Ligeiro signals PASS');

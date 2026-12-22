@@ -42,6 +42,24 @@ export function openOrdersAtAddress(input:{address:string;dayKey:string;routes:r
   return found.length===1?`Já há um pedido em aberto neste endereço (${who}). Confira se não é o mesmo.`:`Já há ${found.length} pedidos em aberto neste endereço. Confira antes de salvar.`;
 }
 
+/** L01 — minutos desde o registro de um pedido de entrega ainda sem rota. Só a partir do limiar;
+ * agendado, do Site (pertence à Caixa), retorno à loja e registros de dias anteriores ficam em silêncio. */
+export const UNROUTED_ATTENTION_MINUTES=20;
+export function unroutedMinutes(d:Delivery,nowMs:number):number|null{
+  if(d.route_id||d.completed||d.operational_dismissed_at||d.developer_test||d.source_system==='dfl_site'||d.scheduled_for||d.return_to_store||isCancelledSiteDelivery(d)||!isDeliveryFulfillment(d))return null;
+  const minutes=Math.floor((nowMs-Date.parse(d.created_at||d.createdAt||''))/60_000);
+  return Number.isFinite(minutes)&&minutes>=UNROUTED_ATTENTION_MINUTES&&minutes<12*60?minutes:null;
+}
+export const waitingLabel=(minutes:number)=>minutes<60?`há ${minutes} min`:`há ${Math.floor(minutes/60)} h ${minutes%60} min`;
+
+/** L13 — ordem de conferência do Pix pelo que trava a operação: na rua, em montagem, sem rota, concluído; depois o mais antigo. */
+export function orderPixQueue(list:readonly Delivery[],routes:readonly Route[]):{list:Delivery[];reason:string}{
+  const byId=new Map(routes.map(r=>[r.id,r]));
+  const rank=(d:Delivery)=>{const route=byId.get(d.route_id);return d.completed?3:!route?2:routeStartedAt(route)?0:1;};
+  const sorted=[...list].sort((a,b)=>rank(a)-rank(b)||String(a.created_at||'').localeCompare(String(b.created_at||'')));
+  return {list:sorted,reason:sorted.length?['Rota na rua','Rota em montagem','Ainda sem rota','Pedido concluído'][rank(sorted[0])]:''};
+}
+
 /** Cliente: concentração no fim de semana, só com amostra e proporção suficientes. */
 export function customerContextSignals(input:{customerId:string;orders:readonly Delivery[];averageTicket:number}):ContextualSignal[]{
   let dated=0,weekend=0;

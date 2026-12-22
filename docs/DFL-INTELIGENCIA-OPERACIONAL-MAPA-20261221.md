@@ -82,3 +82,38 @@ Ainda não integrado: formulários, importações, notificações, sincronizaç�
 
 Avaliado sem nova manifestação: sincronização e recuperação (a fila e a reconexão já explicam estado e ação), importação (duplicidade já é detectada pela identidade de importação), diagnósticos (superfície técnica do dono) e histórico de cliente (coberto na ficha).
 Ainda não integrado: demais formulários (edição de pedido, estoque, clientes) e os estados vazios sem próximo passo fora da criação de rota.
+
+## Descoberta Muse L01–L28 (22/12/2026)
+
+Texto integral em `ONE-LIGEIRO-DESCOBERTA-MUSE-L01-L28.md`. Não é homologação. A classificação abaixo vem de busca e leitura no código, não de validação na candidata; "Inédita" significa que não localizei equivalente.
+
+| Oportunidade | Classificação | Situação |
+|---|---|---|
+| L01 pedido parado por idade | Implementado em parte (esta rodada) | Sem rota há 20 min ou mais: lista de Entregas e central. Os demais estados não têm carimbo de transição confiável no pedido |
+| L02 triagem de importações | Parcial (já existia) | Caixa de entrada triada e identidade de importação. Falta ordenar por risco com motivo por item |
+| L03 nova tentativa guiada | Reservada | Patrimônio obrigatório da frente de retentativas, no momento que o Guardian determinar. Motivos de tentativa já existem |
+| L04 risco antes da saída | Parcial (já existia) | Conferência exige instruções contextuais e avisa endereço ou código ausente. Falta combinar histórico de tentativa frustrada no endereço |
+| L05 custo de inserção na rota | Depende de contrato | Precisa de coordenada confiável e do provedor de distância na escolha da rota |
+| L06 sair ou esperar | Inédita | Não iniciada |
+| L07 sequência de preparação | Inédita | Não iniciada |
+| L08 carga por motoboy | Implementado em parte (esta rodada) | Rotas abertas e pedidos por pessoa na rota nova. Sem caixa e sem sugestão automática |
+| L09 mesma visita | Parcial (já existia) | Mesmo endereço fora da rota e agrupamento de paradas. Condomínio com apartamentos distintos depende de visita N:1 |
+| L10 conferência por risco | Parcial (já existia) | Tarefas contextuais por rota. Falta subir os riscos presentes ao topo |
+| L11 divergência do acerto | Parcial | Excedente de troco mostrado como pendência. Decomposição por causa não feita: nenhuma causa é presumida |
+| L12 troco por parada | Implementado em parte (esta rodada) | Indica a partir de qual pedido o fundo não cobre. Denominações dependem de declaração do operador |
+| L13 fila de Pix por risco | Implementado (esta rodada) | Ordem: rua, montagem, sem rota, concluído; depois o mais antigo, com o motivo |
+| L14 caixa por certeza | Parcial (já existia) | Acerto separa declarado e pendente. Visão de turno em camadas não feita; confirmado bancário exige Finance |
+| L15 fechamento de turno | Inédita | Não iniciada |
+| L16 ruptura projetada | Parcial (já existia) | Previsão e radar de reposição por dias. Falta a projeção dentro do turno |
+| L17 taxa e remuneração | Inédita | Não iniciada |
+| L18 custo por entrega | Depende de parâmetro | R$/km a declarar pelo proprietário |
+| L19 compra por fornecedor | Existente | Lista por fornecedor na previsão de compra |
+| L20 anomalia financeira | Inédita | Depende de base histórica mínima |
+| L21 sincronização legível | Implementado em parte (esta rodada) | Lista tipo, hora e estado do que falta confirmar. Não afirma que nada se perdeu: o diário guarda só metadados e não é fila de reenvio |
+| L22 memória do endereço | Parcial (já existia) | Observações de relacionamento por ID. Sem selo de confiança por proveniência |
+| L23 contato proativo | Parcial (já existia) | Central de mensagens por pedido. Sugestão por silêncio não feita |
+| L24 divergência Site × Entregas | Depende de contrato | Estágios de integração existem; linha do tempo comparada exige leitura de eventos do Site |
+| L25 vazio que diagnostica | Parcial | Alguns estados com próximo passo |
+| L26 erro de campo antes de salvar | Parcial (já existia) | Auditoria de endereço no formulário. Falta mover referência digitada no lugar errado |
+| L27 saúde do link | Depende de contrato | Não localizei contagem de abertura do link |
+| L28 contexto Bão e Ligeiro | Depende de contrato | Envelope tipado a definir com o Site |

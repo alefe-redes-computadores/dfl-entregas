@@ -1,5 +1,6 @@
 // app/entregas/page.tsx
 'use client';
+import { unroutedMinutes, waitingLabel } from '@/lib/operation/ligeiro-signals';
 import {OperationEmptyState} from '@/components/operation/OperationEmptyState';
 import {useFilterDraft} from '@/hooks/useFilterDraft';
 import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
@@ -498,6 +499,7 @@ export default function DeliveriesPage() {
                     <p className="mt-1 break-words text-[11px] font-semibold leading-snug text-sky-300/90">
                       <Bike size={11} className="mr-1 inline" />
                       {route?.name || 'Sem rota'}{route?.motoboy_name ? ` · ${route.motoboy_name}` : ''}
+                      {(()=>{const waiting=unroutedMinutes(delivery,Date.now());return waiting===null?null:<span data-ligeiro-waiting className="text-amber-300"> · {waitingLabel(waiting)}</span>;})()}
                     </p>
                   )}
                 </div>

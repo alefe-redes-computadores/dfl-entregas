@@ -34,6 +34,8 @@ export default function NovaRotaPage() {
       : '/rotas';
   const addRoute = useAppStore((state) => state.addRoute);
   const motoboys = useAppStore((state) => state.motoboys);
+  const allRoutes = useAppStore((state) => state.routes);
+  const allDeliveries = useAppStore((state) => state.deliveries);
   const routeOrderingMode = useAppStore((state) => state.storeSettings.routeOrderingMode === 'smart' ? 'smart' : 'manual');
   const addMotoboy = useAppStore((state) => state.addMotoboy);
 
@@ -289,7 +291,7 @@ export default function NovaRotaPage() {
                   }`}
                 >
                   <User size={15} />
-                  <span className="min-w-0 break-words text-left leading-tight">{mb.name}</span>
+                  <span className="min-w-0 break-words text-left leading-tight">{mb.name}{(()=>{if(activeMotoboys.length<2)return null;const ids=new Set(allRoutes.filter(r=>r.status==='aberta'&&r.motoboy_id===mb.id).map(r=>r.id));const stops=allDeliveries.filter(d=>ids.has(d.route_id)&&!d.completed&&!d.operational_dismissed_at).length;return <span data-ligeiro-load className="block text-[11px] font-semibold text-zinc-500">{ids.size?`${ids.size} ${ids.size===1?'rota aberta':'rotas abertas'} · ${stops} ${stops===1?'pedido':'pedidos'}`:'Livre agora'}</span>;})()}</span>
                 </button>
               ))}
             </div>
