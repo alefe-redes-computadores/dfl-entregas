@@ -72,6 +72,8 @@ import {routeDepartureSignature as viiSignature} from '@/lib/operation/route-dep
 export function AuthGuard({children}:{children:React.ReactNode}){
  const [ready,setReady]=useState(false);
  useEffect(()=>{
+ // Como o AuthGuard real: os dados de laboratório só entram depois que a cópia local foi lida.
+ const inject=()=>{
  const now=new Date().toISOString();
  const day=saoPauloDateKey(new Date(now));
  const delivery=(id:string,origin:string,mode:string,name:string,completed=false)=>({id,origin,fulfillment_mode:mode,customer_name:name,customer_id:'fixture-customer',route_id:mode==='delivery'?'fixture-route':'',value:50,customer_charge:50,completed,payment_method:'pix',is_paid:completed,address_string:'Rua Laboratório, 1',maps_link:'',created_at:now,operational_date:day,completed_at:completed?now:undefined,order_id:id,order_index:0});
@@ -204,6 +206,9 @@ export function AuthGuard({children}:{children:React.ReactNode}){
    saveInboxDay({version:1,dayKey:day,drafts});
  }
  setReady(true);
+ };
+ if(useAppStore.persist.hasHydrated()){inject();return;}
+ return useAppStore.persist.onFinishHydration(inject);
  },[]);
  return ready?<>{children}</>:<p>Fixture isolada</p>;
 }`);

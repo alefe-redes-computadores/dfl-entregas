@@ -98,14 +98,14 @@ Texto integral em `ONE-LIGEIRO-DESCOBERTA-MUSE-L01-L28.md`. Não é homologaçã
 | L07 sequência de preparação | Inédita | Não iniciada |
 | L08 carga por motoboy | Implementado em parte (esta rodada) | Rotas abertas e pedidos por pessoa na rota nova. Sem caixa e sem sugestão automática |
 | L09 mesma visita | Parcial (já existia) | Mesmo endereço fora da rota e agrupamento de paradas. Condomínio com apartamentos distintos depende de visita N:1 |
-| L10 conferência por risco | Parcial (já existia) | Tarefas contextuais por rota. Falta subir os riscos presentes ao topo |
+| L10 conferência por risco | Implementado (22/12) | Itens que pedem atenção (bebida não identificada, troco a cobrir, endereço ou código ausente) sobem; marcar não reordena |
 | L11 divergência do acerto | Implementado em parte (22/12) | No troco acima do fundo, lista os pedidos que pediram troco quando a soma fecha com o acerto; senão não sugere causa |
 | L12 troco por parada | Implementado em parte (22/12) | Usa a sequência canônica de paradas (order_index). Denominações dependem de declaração do operador |
 | L13 fila de Pix por risco | Implementado (22/12) | Fila ordenada e motivo também na ficha de cada pedido |
 | L14 caixa por certeza | Parcial (já existia) | Acerto separa declarado e pendente. Visão de turno em camadas não feita; confirmado bancário exige Finance |
-| L15 fechamento de turno | Inédita | Não iniciada |
+| L15 fechamento de turno | Implementado em parte (22/12) | Nos acertos: pedidos sem rota, rotas abertas e registros sem confirmação, nessa ordem, só quando existem. Sem fechamento formal de turno nem caixa da loja |
 | L16 ruptura projetada | Parcial (já existia) | Previsão e radar de reposição por dias. Falta a projeção dentro do turno |
-| L17 taxa e remuneração | Inédita | Não iniciada |
+| L17 taxa e remuneração | Depende de dado | A taxa cobrada do cliente só é registrada nos pedidos do Site; comparar agora deixaria resíduo falso |
 | L18 custo por entrega | Depende de parâmetro | R$/km a declarar pelo proprietário |
 | L19 compra por fornecedor | Existente | Lista por fornecedor na previsão de compra |
 | L20 adiantamento fora do padrão | Implementado (22/12) | Aviso no formulário com três ou mais adiantamentos anteriores e valor a partir do dobro da mediana; não bloqueia |

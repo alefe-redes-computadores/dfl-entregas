@@ -184,7 +184,9 @@ export function RouteDepartureChecklist({
   ];
   const hasDetail:Record<typeof taskKeys[number],boolean>={packages:true,beverages:drinks.length>0,card:false,cash:cashFlow.cashOrders.length>0||routeCash>0,instructions:hasIfoodOrders};
   // Exceção abre sozinha; o restante fica sob demanda.
-  const needsAttention:Partial<Record<typeof taskKeys[number],boolean>>={beverages:beverageReview.unknown.length>0,cash:routeCashShortage>0,instructions:warnings.some(item=>item.missingConfirmation)};
+  const needsAttention:Partial<Record<typeof taskKeys[number],boolean>>={beverages:beverageReview.unknown.length>0,cash:routeCashShortage>0,instructions:warnings.some(item=>item.missingConfirmation||item.missingAddress)};
+  // L10 — o que pede atenção sobe; marcar um item não muda a ordem sob o dedo.
+  const orderedKeys=[...taskKeys].sort((a,b)=>Number(Boolean(needsAttention[b]))-Number(Boolean(needsAttention[a])));
 
   if (!portalReady || typeof document === 'undefined') return null;
   return createPortal(
@@ -237,7 +239,7 @@ export function RouteDepartureChecklist({
           {pendingChanged.length>0&&<p role="status" className="text-xs text-amber-300">{pendingChanged.length===taskKeys.length?'A rota mudou. Confira os itens novamente.':'A rota mudou. Confira apenas: '+pendingChanged.map(k=>taskRows[k].title).join(', ')+'.'}</p>}
           <div className="mb-2 flex items-center justify-between gap-2 text-xs font-bold text-zinc-200"><span className="text-sm font-black">Conferência da rota</span><span className={"shrink-0 tabular-nums "+(done===taskKeys.length&&done>0?"text-emerald-300":"text-zinc-400")}>{done} de {taskKeys.length} {taskKeys.length===1?'item':'itens'}</span></div>
           <div role="progressbar" aria-label="Itens conferidos" aria-valuemin={0} aria-valuemax={taskKeys.length||1} aria-valuenow={done} className="h-1.5 overflow-hidden rounded-full bg-zinc-800"><div className="h-full rounded-full bg-emerald-500 transition-[width]" style={{width:(taskKeys.length?done/taskKeys.length*100:0)+'%'}}/></div>
-          {taskKeys.map(key=>{
+          {orderedKeys.map(key=>{
             const row=taskRows[key],marked=checked.includes(key);
             const expanded=hasDetail[key]&&(openTasks[key]??Boolean(needsAttention[key]));
             return <div key={key} className="border-b border-zinc-800 last:border-b-0"><div className="flex items-center"><button type="button" role="checkbox" aria-checked={marked} disabled={busy}

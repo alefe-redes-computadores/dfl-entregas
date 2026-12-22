@@ -31,6 +31,11 @@ Não trazidos: fila própria de sincronização, cofres, tabelas e índices por 
 - Reabertura, 15 rodadas intercaladas (mediana): Início 934 → 1.009 ms, Pedidos 892 → 965 ms, dentro da oscilação
   entre rodadas (~100 ms). Primeiro carregamento +33 KB (Dexie).
 
+## Ordem de abertura
+A leitura é assíncrona: nada deve escrever estado persistido antes da hidratação. O `AuthGuard` segura as telas
+até lá e o adaptador ignora gravações nesse intervalo. Laboratórios que injetam dados precisam esperar o mesmo
+(`persist.onFinishHydration`), como o de `test-r85-browser-lab.cjs`.
+
 ## O que o IndexedDB não resolve
 - Também tem cota e pode falhar; o aviso continua.
 - A gravação é assíncrona: encerrar o app no mesmo instante de uma mudança pode perder a última cópia local.

@@ -17,6 +17,8 @@ import { useAppStore } from '@/store/useAppStore';
 import { normalizeName } from '@/lib/motoboy-analytics';
 import { isSuperadminUid } from '@/lib/access/roles';
 import { saoPauloDateKey } from '@/lib/reports/time';
+import { shiftClosingSteps } from '@/lib/operation/shift-closing';
+import { readWriteJournal, writeJournalSummary, WRITE_JOURNAL_EVENT } from '@/lib/operation/operational-write-journal';
 import {buildPendingMotoboySettlements} from '@/lib/motoboy-settlement-tasks';
 import { buildMotoboyOverview } from '@/lib/motoboy-overview';
 import { operationalRouteIndex, ordersForContext } from '@/lib/operation/contextual-orders';
@@ -58,8 +60,13 @@ function MotoboysPageView() {
     const index=operationalRouteIndex(routes);
     const dayRoutes=[...index.values()].filter(r=>r.motoboy_id&&routeOperationalDateKey(r)===dateKey);
     const dayOrders=ordersForContext(deliveries,index,dateKey).filter(d=>!isCancelledSiteDelivery(d)&&isDeliveryFulfillment(d)&&index.has(d.route_id));
-    return {dayRoutes,items:buildMotoboyOverview(motoboys,dayRoutes,dayOrders)};
+    const closing={dayOrders:ordersForContext(deliveries,index,dateKey),dayRoutes:[...index.values()].filter(r=>routeOperationalDateKey(r)===dateKey),knownRouteIds:new Set(index.keys())};
+    return {dayRoutes,closing,items:buildMotoboyOverview(motoboys,dayRoutes,dayOrders)};
   },[motoboys,routes,deliveries,dateKey]);
+  const uid=useAppStore(s=>s.user?.uid);
+  const [unconfirmedWrites,setUnconfirmedWrites]=useState(0);
+  useEffect(()=>{const refresh=()=>{const journal=writeJournalSummary(readWriteJournal(uid));setUnconfirmedWrites(journal.pending+journal.unverified);};refresh();window.addEventListener(WRITE_JOURNAL_EVENT,refresh);return()=>window.removeEventListener(WRITE_JOURNAL_EVENT,refresh);},[uid]);
+  const closingSteps=useMemo(()=>shiftClosingSteps({...context.closing,unconfirmedWrites}),[context,unconfirmedWrites]);
   const items=context.items;
   const onRouteIds=new Set(context.dayRoutes.filter(r=>r.status==='aberta'&&(r.started_at||r.departure_time)).map(r=>r.motoboy_id));
   const activeCount = useMemo(() => motoboys.reduce((n, item) => n + Number(item.active), 0), [motoboys]);
@@ -73,6 +80,12 @@ function MotoboysPageView() {
   return <div className="dfl-page">
     <PageHeader globalSearch={false} title={settlementsOnly?"Acertos pendentes":"Equipe de motoboys"} action={isOwner&&!settlementsOnly?<CreateAction label="Novo motoboy" href="/motoboys/novo" kind="bike"/>:undefined} subtitle="Histórico, regras e acertos" to="/loja" />
     {settlementsOnly&&<button type="button" onClick={()=>{const url=new URL(window.location.href);url.searchParams.delete("filter");router.replace(url.pathname+url.search,{scroll:false});}} className="min-h-11 rounded-xl border border-zinc-800 text-xs font-bold text-sky-300">Ver todos os motoboys</button>}
+    {isOwner&&(settlementsOnly||pendingIds.size>0)&&closingSteps.length>0&&<section aria-label="Antes dos acertos" className="rounded-2xl border border-amber-500/25 bg-amber-500/[.05] px-3 py-2">
+      <h2 className="text-xs font-bold text-amber-200">Resolva antes de acertar</h2>
+      {closingSteps.map((step,index)=><button key={step.id} type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(step.href,true))} className="flex min-h-11 w-full items-center gap-2.5 text-left text-sm font-semibold text-zinc-100">
+        <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-amber-500/15 text-[11px] font-black tabular-nums text-amber-300">{index+1}</span><span className="min-w-0 flex-1">{step.title}</span><ChevronRight size={17} className="shrink-0 text-zinc-500"/>
+      </button>)}
+    </section>}
     {/* Um painel só: os mesmos seis indicadores, sem uma caixa por número. */}
     <section aria-label="Indicadores da equipe" className="rounded-2xl border border-zinc-800 bg-zinc-900/45 px-3 py-2.5">
       <div className="grid grid-cols-3 gap-x-2 gap-y-2.5">
