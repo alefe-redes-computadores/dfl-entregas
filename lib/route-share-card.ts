@@ -114,7 +114,7 @@ export async function buildRouteShareCard(
   text('DFL ENTREGAS', 165, 87, '900 27px Arial', '#34d399');
   text('Checklist de saída', 165, 123, '700 23px Arial', '#94a3b8');
   text(route.name || 'Rota', 54, 219, '900 67px Arial', '#ffffff');
-  text(`${route.motoboy_name}  •  ${deliveries.length} ${deliveries.length === 1 ? 'pedido' : 'pedidos'}  •  ${groups.length} ${groups.length === 1 ? 'parada' : 'paradas'}`, 56, 265, '700 29px Arial', '#cbd5e1');
+  text(`${route.motoboy_name?.trim() || 'Motoboy a definir'}  •  ${deliveries.length} ${deliveries.length === 1 ? 'pedido' : 'pedidos'}  •  ${groups.length} ${groups.length === 1 ? 'parada' : 'paradas'}`, 56, 265, '700 29px Arial', '#cbd5e1');
   const departure = firstValidTimestamp(routeStartedAt(route));
   text(`Emitida ${new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}${departure ? '  •  Saída ' + departure.toLocaleTimeString('pt-BR', {timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'}) : ''}`, 56, 300, '600 23px Arial', '#7b929c');
   roundBox(ctx, 48, 324, 984, 95, 23, '#13292c');

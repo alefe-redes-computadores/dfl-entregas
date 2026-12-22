@@ -109,7 +109,7 @@ const artifacts=path.join(root,'one-kitchen-visual-evidence');fs.mkdirSync(artif
     const data=await img.getAttribute('src'),labels=JSON.parse(await img.getAttribute('data-labels'));
     assert(labels.some(value=>value.includes('3× FANTA 1L')),'image must aggregate actual units, not count text labels');
     assert(labels.every(value=>!value.includes('undefined')),'no missing driver placeholder leaks');
-    assert(labels.some(value=>value.includes('Nenhuma cobrança direta pendente')),'zero collection must not create instructions to collect');
+    assert(labels.some(value=>value.includes('Nada a cobrar na entrega')),'zero collection must not create instructions to collect');
     assert(labels.every(value=>!value.includes('× 2x FANTA')),'no duplicate quantity prefix');
     fs.writeFileSync(path.join(artifacts,'checklist-imagem.png'),Buffer.from(data.split(',')[1],'base64'));
    }

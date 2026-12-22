@@ -37,5 +37,5 @@ assert.deepStrictEqual(lib.matchingDepartureTasks(before,null,keys),[]);
 // a autorização de saída continua exclusivamente na assinatura global
 const src=fs.readFileSync(path.join(root,'store/useAppStore.ts'),'utf8');
 assert(src.includes('expectedSignature!==signature')&&!/isRouteDepartureReady\([^)]*departureTaskFingerprints/.test(src),'recibos por item não autorizam a saída: vale a assinatura global');
-assert(fs.readFileSync(path.join(root,'components/routes/RouteDepartureChecklist.tsx'),'utf8').includes('Confira apenas:'));
+assert(fs.readFileSync(path.join(root,'components/routes/RouteDepartureChecklist.tsx'),'utf8').includes('A rota mudou. Confira apenas: '));
 console.log('DV35 departure task signatures PASS');

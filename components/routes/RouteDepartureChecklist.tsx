@@ -138,6 +138,7 @@ export function RouteDepartureChecklist({
   const savedTaskReceipts=route.departure_task_receipts??(ready?taskFingerprints:null);
   const checked=matchingDepartureTasks(taskFingerprints,draft??savedTaskReceipts,taskKeys);
   const reviewKeys=!ready&&savedTaskReceipts?taskKeys.filter(key=>savedTaskReceipts[key]!==taskFingerprints[key]):[];
+  const pendingChanged=reviewKeys.filter(key=>!checked.includes(key));
   const done=taskKeys.filter(k=>checked.includes(k)).length;
   const complete=Boolean(route.status==='aberta'&&!route.started_at&&!route.departure_time&&signature&&taskKeys.length&&done===taskKeys.length);
   const submit=async(prepare:boolean)=>{
@@ -229,7 +230,7 @@ export function RouteDepartureChecklist({
           <div className="mt-2 space-y-1">{kitchenReviews.map(delivery=><button key={delivery.id} type="button" disabled={busy} onClick={()=>{onClose();router.push(withCurrentOperationalReturnTo('/entregas/details?id='+encodeURIComponent(delivery.id),true));}} className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-amber-500/20 px-3 text-left text-xs font-bold text-zinc-100"><span>Pedido #{delivery.order_id||delivery.id.slice(-6)}</span><span className="text-amber-200">Conferir</span></button>)}</div>
         </section>}
         <section className="mt-4 space-y-2" aria-label="Conferência da rota">
-          {reviewKeys.length>0&&<p role="status" className="text-xs text-amber-300">{reviewKeys.length===taskKeys.length?'A rota mudou. Confira os itens novamente.':'Confira apenas: '+reviewKeys.map(k=>taskRows[k].title).join(', ')+'.'}</p>}
+          {pendingChanged.length>0&&<p role="status" className="text-xs text-amber-300">{pendingChanged.length===taskKeys.length?'A rota mudou. Confira os itens novamente.':'A rota mudou. Confira apenas: '+pendingChanged.map(k=>taskRows[k].title).join(', ')+'.'}</p>}
           <div className="flex items-center justify-between text-xs font-bold text-zinc-300"><span>Conferência da rota</span><span className="tabular-nums text-sky-300">{done===taskKeys.length&&done>0?(kitchenReviews.length?'Itens conferidos · revisão pendente':'Conferência completa'):`${done} de ${taskKeys.length} · faltam ${taskKeys.length-done}`}</span></div>
           <div role="progressbar" aria-label="Itens conferidos" aria-valuemin={0} aria-valuemax={taskKeys.length||1} aria-valuenow={done} className="h-1.5 overflow-hidden rounded-full bg-zinc-800"><div className="h-full rounded-full bg-emerald-500 transition-[width]" style={{width:(taskKeys.length?done/taskKeys.length*100:0)+'%'}}/></div>
           {taskKeys.map(key=>{
@@ -367,7 +368,6 @@ export function RouteDepartureChecklist({
 </details>}
             </div>;
           })}
-          {(draft||savedTaskReceipts)&&taskKeys.some(key=>Boolean((draft??savedTaskReceipts)?.[key])&&(draft??savedTaskReceipts)?.[key]!==taskFingerprints[key])&&<p role="status" className="text-xs text-amber-300">A rota mudou. Confira apenas as tarefas que ficaram pendentes.</p>}
         </section>
 
         {warnings.length > 0 && (
