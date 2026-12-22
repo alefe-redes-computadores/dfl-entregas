@@ -410,9 +410,10 @@ export default function HomePage() {
       <section className="space-y-3 rounded-[24px] border border-zinc-800 bg-zinc-900/35 p-3">
         <div className="flex items-end justify-between gap-3 px-1">
           <div>
-            <h2 className="font-heading text-base font-black text-zinc-100">Visão rápida</h2>
+            <h2 className="font-heading text-base font-black text-zinc-100">Desempenho</h2>
+            <p className="text-[10px] font-bold text-zinc-500">{pendingOrders > 0 ? `${pendingOrders} ${pendingOrders===1?'pendente':'pendentes'}` : 'Pedidos em dia'}</p>
           </div>
-          <p className="text-[10px] font-bold text-zinc-500">{pendingOrders > 0 ? `${pendingOrders} ${pendingOrders===1?'pendente':'pendentes'}` : 'Pedidos em dia'}</p>
+          <Link href="/relatorios" className="inline-flex min-h-11 items-center text-[11px] font-bold text-emerald-300">Ver relatórios</Link>
         </div>
         <div role="group" aria-label="Período da visão" className="flex gap-1 rounded-2xl bg-white/[.04] p-1">
           <span aria-current="true" className="grid min-h-11 flex-1 place-items-center rounded-xl bg-white/10 px-1 text-xs font-bold text-zinc-50">Hoje</span>
@@ -516,27 +517,17 @@ export default function HomePage() {
       {canActCurrent&&!globalMotoboy&&<OperationalCommandCenter routes={routesDoDia} deliveries={deliveriesDoDia} summaryOnly={isOwner}/>}
       {canActCurrent&&!globalMotoboy&&!isOwner&&deliveriesDoDia.some(isAwaitingRedelivery) && <button type="button" onClick={()=>router.push('/entregas/retornos')} className="mx-1 flex min-h-14 w-[calc(100%-8px)] items-center justify-between gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/[.07] px-4 text-left text-xs font-black text-amber-200"><span>⚠ Retornos aguardando nova tentativa · {deliveriesDoDia.filter(isAwaitingRedelivery).length}</span><span className="underline">Abrir fila</span></button>}
 
+      {/* Seletor compacto: nomes longos não cortam nem rolam para fora da tela. */}
       {activeMotoboysToday.length > 0 && (
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-          <button
-            onClick={() => setGlobalMotoboy(null)}
-            className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${!globalMotoboy ? 'bg-zinc-200 text-zinc-950' : 'bg-zinc-900/60 border border-zinc-800 text-zinc-400 hover:text-zinc-200'}`}
-          >
-            <Filter size={14} /> Equipe Toda
-          </button>
-
-          {activeMotoboysToday.map(m => (
-            <button
-              key={m.id}
-              onClick={() => setGlobalMotoboy(m.id)}
-              className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${globalMotoboy === m.id ? 'bg-emerald-500 text-zinc-950 shadow-[0_0_15px_rgba(16,185,129,0.15)]' : 'bg-zinc-900/60 border border-zinc-800 text-zinc-400 hover:text-emerald-400'}`}
-            >
-              <ProfileAvatar value={m.avatar} fallbackIcon="bike" fallbackTone="sky" size={14} className="inline-grid h-5 w-5 shrink-0 place-items-center rounded-md"/> {m.name}
-            </button>
-          ))}
-        </div>
+        <label className={`flex min-h-11 items-center gap-2 rounded-2xl border px-3 ${globalMotoboy ? 'border-emerald-500/40 bg-emerald-500/[.07]' : 'border-zinc-800 bg-zinc-900/60'}`}>
+          <Users size={15} className={globalMotoboy ? 'shrink-0 text-emerald-300' : 'shrink-0 text-zinc-400'}/>
+          <span className="shrink-0 text-[11px] font-bold text-zinc-400">Equipe</span>
+          <select aria-label="Filtrar por motoboy" value={globalMotoboy || ''} onChange={(event) => setGlobalMotoboy(event.target.value || null)} className="min-h-11 min-w-0 flex-1 truncate bg-transparent text-right text-xs font-bold text-zinc-100 outline-none">
+            <option value="" className="bg-zinc-900">Toda a equipe</option>
+            {activeMotoboysToday.map((m) => <option key={m.id} value={m.id} className="bg-zinc-900">{m.name}</option>)}
+          </select>
+        </label>
       )}
-
 
       {globalMotoboy && isOwner && (() => {
         const selected = motoboys.find((motoboy) => motoboy.id === globalMotoboy);
@@ -655,7 +646,7 @@ export default function HomePage() {
       {openRoutes.length > 0 && (
         <section className="flex flex-col gap-3">
           <div className="flex items-end justify-between gap-3 px-1">
-            <div><p className="text-[9px] font-black uppercase tracking-[0.18em] text-zinc-600">Execução</p><h2 className="mt-0.5 font-heading text-base font-black text-zinc-100">Rotas em andamento {selectedMotoboy && `· ${selectedMotoboy.name}`}</h2></div>
+            <div><h2 className="font-heading text-base font-black text-zinc-100">Rotas em andamento {selectedMotoboy && `· ${selectedMotoboy.name}`}</h2></div>
             <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
               {openRoutes.length > 3 && (
                 <button type="button" onClick={() => {const next=!compactOpenRoutes;setCompactOpenRoutes(next);writeAccordionFlag(`${homeVisualScope}:compact`,next);}} aria-pressed={compactOpenRoutes} aria-label={compactOpenRoutes ? 'Mostrar todas as rotas abertas' : 'Mostrar apenas tres rotas abertas'} className="min-h-9 rounded-xl border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-[10px] font-bold text-zinc-200 transition active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400">

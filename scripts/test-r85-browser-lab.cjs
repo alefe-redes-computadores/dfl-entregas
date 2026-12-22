@@ -461,7 +461,7 @@ try{
   await page.getByRole('button',{name:'Voltar para motoboys'}).click();
   await page.waitForURL(u=>u.pathname==='/');
   await driverActions.getByRole('button',{name:/Perfil/}).waitFor();
-  await page.getByRole('button',{name:'Equipe Toda',exact:true}).click();
+  await page.getByRole('combobox',{name:'Filtrar por motoboy'}).selectOption('');
   await routeHeader.waitFor();
   if(await routeHeader.getAttribute('aria-expanded')!=='true')await routeHeader.click();
   await route.getByRole('button',{name:'Abrir ficha do pedido',exact:true}).click();

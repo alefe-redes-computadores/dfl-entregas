@@ -9,9 +9,10 @@ import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { isDeliveryFulfillment } from '@/lib/delivery-mode';
 import { isFutureScheduledDelivery } from '@/lib/scheduled-delivery';
 
-interface Props { routes: Route[]; deliveries: Delivery[]; pendingSettlements: number; pendingSiteOrders: number; summaryOnly?:boolean; }
+type Highlight = { key: string; label: string; description: string; href: string; tone: 'red'|'amber'|'sky'; icon: typeof AlertTriangle };
+interface Props { routes: Route[]; deliveries: Delivery[]; pendingSettlements: number; pendingSiteOrders: number; summaryOnly?:boolean; highlights?:Highlight[]; onOpen?:(href:string)=>void; }
 
-export function OperationReadiness({ routes, deliveries, pendingSettlements, pendingSiteOrders, summaryOnly=false }: Props) {
+export function OperationReadiness({ routes, deliveries, pendingSettlements, pendingSiteOrders, summaryOnly=false, highlights=[], onOpen }: Props) {
   const router = useRouter();
   const [expanded, setExpanded] = useState(false);
   const active = deliveries.filter((delivery) =>
@@ -32,9 +33,40 @@ export function OperationReadiness({ routes, deliveries, pendingSettlements, pen
   ].filter((item) => item.count > 0);
   // Pedidos do Site têm autoridade e ação na própria Caixa de Entrada.
   const critical = issues.filter((item) => item.key !== 'settle').length;
+  // Início: a operação e o nome de cada problema, na mesma autoridade da Central de alertas.
+  if (summaryOnly) {
+    const onRoute = active.filter((delivery) => delivery.route_id && validRoutes.has(delivery.route_id)).length;
+    const metric = (value: number, label: string, tone: string) => <div className="min-w-0"><p className={`font-heading text-2xl font-black leading-none tabular-nums ${tone}`}>{value}</p><p className="mt-1 text-[10px] text-zinc-400">{label}</p></div>;
+    const openAll = () => window.dispatchEvent(new Event('dfl:open-operational-alerts'));
+    return (
+      <section className="mb-2 rounded-[20px] border border-zinc-800 bg-zinc-900/65 p-3" aria-label="Prontidão da operação">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-black text-zinc-100">Operação de hoje</h2>
+          <span className={`text-[11px] font-bold ${highlights.length ? 'text-amber-300' : 'text-emerald-300'}`}>{highlights.length ? `${highlights.length} ${highlights.length === 1 ? 'ponto de atenção' : 'pontos de atenção'}` : 'Nada pede decisão'}</span>
+        </div>
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          {metric(active.length, 'Em ação', 'text-zinc-50')}
+          {metric(openRoutes, openRoutes === 1 ? 'Rota aberta' : 'Rotas abertas', 'text-sky-300')}
+          {metric(onRoute, 'Em rota', 'text-zinc-50')}
+        </div>
+        {highlights.length > 0 && <ul className="mt-3 divide-y divide-zinc-800/70 border-t border-zinc-800/70">
+          {highlights.slice(0, 2).map((item) => { const Icon = item.icon; return <li key={item.key}>
+            <button type="button" onClick={() => onOpen?.(item.href)} className="flex min-h-14 w-full items-center gap-3 py-2 text-left">
+              <Icon size={17} className={`shrink-0 ${item.tone === 'red' ? 'text-red-400' : item.tone === 'sky' ? 'text-sky-300' : 'text-amber-400'}`}/>
+              <span className="min-w-0 flex-1"><span data-dfl-action-title className="block break-words text-xs font-black text-zinc-100">{item.label}</span><span data-dfl-action-description className="mt-0.5 block break-words text-[10px] leading-snug text-zinc-400">{item.description}</span></span>
+              <ChevronRight size={15} className="shrink-0 text-zinc-500"/>
+            </button>
+          </li>; })}
+        </ul>}
+        <button type="button" onClick={openAll} aria-label="Ver pendências da operação" className="flex min-h-11 w-full items-center justify-between gap-2 border-t border-zinc-800/70 text-[11px] font-bold text-sky-300">
+          <span>{highlights.length > 2 ? `Ver todas as pendências (${highlights.length})` : 'Central de alertas'}{pendingSiteOrders > 0 ? ' · Caixa do Site' : ''}</span><ChevronRight size={14}/>
+        </button>
+      </section>
+    );
+  }
   return (
     <section className="mb-2 rounded-[20px] border border-zinc-800 bg-zinc-900/65 p-3" aria-label="Prontidão da operação">
-      <button type="button" onClick={() => summaryOnly?window.dispatchEvent(new Event('dfl:open-operational-alerts')):setExpanded((value) => !value)} aria-expanded={summaryOnly?undefined:expanded} aria-label={summaryOnly?'Ver pendências da operação':undefined}
+      <button type="button" onClick={() => setExpanded((value) => !value)} aria-expanded={expanded}
         className="flex min-h-12 w-full items-center gap-3 text-left">
         <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${critical ? 'bg-amber-500/10 text-amber-400' : 'bg-emerald-500/10 text-emerald-400'}`}>
           {critical ? <ClipboardCheck size={19}/> : <ShieldCheck size={19}/>}
@@ -48,9 +80,9 @@ export function OperationReadiness({ routes, deliveries, pendingSettlements, pen
         <span className={`rounded-full px-2 py-1 text-[10px] font-bold ${critical ? 'bg-amber-500/10 text-amber-300' : 'bg-emerald-500/10 text-emerald-300'}`}>
           {critical ? `${critical} atenção` : 'Sem alerta crítico'}
         </span>
-        {summaryOnly?<ChevronRight size={16} className="shrink-0 text-sky-300"/>:<ChevronDown size={16} className={`shrink-0 text-zinc-400 transition-transform ${expanded ? 'rotate-180' : ''}`}/>}
+        <ChevronDown size={16} className={`shrink-0 text-zinc-400 transition-transform ${expanded ? 'rotate-180' : ''}`}/>
       </button>
-      {!summaryOnly&&expanded && <div className="mt-2 space-y-1.5 border-t border-zinc-800 pt-3">
+      {expanded && <div className="mt-2 space-y-1.5 border-t border-zinc-800 pt-3">
         {issues.length ? issues.map((item) => <button key={item.key} type="button" onClick={() => router.push(item.href)}
           className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-zinc-800/80 bg-zinc-950/45 px-3 text-left text-[11px] text-zinc-300">
           <AlertTriangle size={14} className="shrink-0 text-amber-400"/>

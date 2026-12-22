@@ -75,3 +75,12 @@ Estado operacional em IndexedDB (Dexie). Regras, migração e limites: `docs/ONE
 
 ## Desempenho e experiência (permanente, 22/12/2026)
 Reduzir complexidade é meio, não objetivo. Todo ganho alegado de desempenho exige medição antes e depois, em cenário representativo e móvel; menos linhas não é evidência. Eliminar renderizações, consultas, processamento e carregamentos desnecessários, preservando capacidades; ampliar código é aceito quando melhora comprovadamente. Estado em `docs/ONE-DESEMPENHO-CONVERSAO-20261222.md`.
+
+## Percepção autônoma e evolução contínua (determinação do proprietário, 22/12/2026)
+
+A autonomia inclui perceber. Ao navegar, implementar, testar ou revisar, observar criticamente a experiência inteira, inclusive o que é vizinho da tarefa: visual abaixo do Design DNA, redundância, jornada complexa, inteligência contextual ausente, lentidão, inconsistência ou oportunidade fundamentada.
+
+- Compatível com o bloco corrente: resolver já.
+- Intervenção maior: registrar em `docs/ONE-CONTINUIDADE.md` e tratar na sequência, sem abandonar prioridades críticas e sem virar lista sem implementação.
+- Não inventar política comercial, financeira ou operacional; segurança, publicação e autoridade continuam valendo.
+- Referências aprovadas são princípios de qualidade, não teto. O proprietário não descobre problemas e o Guardian não desenha cada solução.

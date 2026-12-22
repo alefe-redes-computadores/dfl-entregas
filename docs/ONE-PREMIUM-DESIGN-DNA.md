@@ -125,6 +125,15 @@ Critério de aceitação: a candidata é comparada visualmente com estas referê
 
 Testes: protegem finalidade, não aparência — regra canônica em `AGENTS.md` (Governança de testes); contratos reutilizáveis em `scripts/lib/design-contracts.cjs`.
 
+## 10. DE05–DE07 · Início, dinheiro e rotas (22/12/2026)
+
+Referências do Guardian enviadas pelo proprietário. Valores e estados ilustrados não são regra financeira nem operacional.
+
+- **DE05, início inteligente:** a operação do dia em indicadores integrados; cada atenção tem nome e caminho ("Faltam R$ X de troco"), nunca só "N atenção". Equipe em seletor compacto. Desempenho leva aos relatórios.
+- **DE06, dinheiro contextual:** superfície única; fundo, a receber, troco e retorno mostram a própria conta. Insuficiência de troco é previsão a conferir, nunca Pix confirmado. "Previsto" sempre dito.
+- **DE07, rota integrada:** o cartão recolhido diz estado, quantidade, total e o que conferir; o Ligeiro vive dentro do componente, sem painel ao lado.
+- Transversal: linhas e espaço no lugar de caixa dentro de caixa; uma ação principal proporcional; detalhe sob demanda.
+
 ## 7. Preservação
 
 Preservar sem regressão: PR #33, correções P0 de cadastro, configuração produtiva (Epoch1, FIN01, origem), assinatura do APK, proteções permanentes, centralidade de notificações, Busca 360, Minha Loja (estrutura), inteligência de clientes e organização do menu Mais.

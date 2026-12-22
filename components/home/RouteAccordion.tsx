@@ -47,6 +47,7 @@ import { recordActionLatency } from '@/lib/operation/action-latency';
 import { DeliveryCard } from '@/components/home/DeliveryCard';
 import { RouteDepartureChecklist } from '@/components/routes/RouteDepartureChecklist';
 import { orderConfirmationCode } from '@/lib/operation/ifoodOrderCode';
+import { departureChangeShortfalls } from '@/lib/operation/departure-change';
 import { useOptimizedDeliveries } from '@/hooks/useOptimizedDeliveries';
 
 import { Capacitor } from '@capacitor/core';
@@ -232,6 +233,10 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
   // Um único índice para os cards, preview e organizador. Quando um cliente
   // altera endereço/bairro, o snapshot invalida a geografia da rota.
   const deliveries = useMemo(() => routeRows.filter((delivery) => !isCancelledSiteDelivery(delivery) && !isAwaitingRedelivery(delivery)), [routeRows]);
+  const routeChecks = useMemo(() => [
+    departureChangeShortfalls([route], deliveries).length ? 'troco' : '',
+    deliveries.some((d) => d.origin === 'ifood' && !d.completed && !orderConfirmationCode(d.confirmation_code)) ? 'código iFood' : '',
+  ].filter(Boolean), [route, deliveries]);
   const returnedCount = useMemo(() => routeRows.filter(isAwaitingRedelivery).length, [routeRows]);
   const { sortedDeliveries, pendingDeliveries, neighborMeta, stopMeta, allStopGroups, pendingStopGroups } = useOptimizedDeliveries(deliveries, getCustomerById, customers);
   // Derived operational figures share one snapshot instead of regrouping per JSX render.
@@ -1097,7 +1102,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
           {!isCompleted ? (
             closingRoute || (pendingDeliveriesCount === 0 && totalDeliveries > 0) ? (
               <span className="max-w-[100px] rounded-lg bg-emerald-500/15 px-2 py-1 text-center text-[10px] font-bold leading-tight text-emerald-300">{closingRoute ? 'Conferindo fechamento…' : isReview ? 'Conferência pendente' : 'A finalizar'}</span>
-            ) : totalDeliveries > 0 ? <span className="text-[10px] font-medium text-zinc-500">Pedidos</span> : null
+            ) : totalDeliveries > 0 ? <span className="text-[10px] font-medium text-zinc-500">Total dos pedidos</span> : null
           ) : (
             <div className="flex min-w-0 items-center gap-1.5">
               {routeDuration && (
@@ -1122,6 +1127,11 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
       <div className="mx-3 mb-1 flex items-center gap-2 pl-[50px]">
         {route.motoboy_id&&motoboyObj?.id===route.motoboy_id&&ownerCanOpenSettlement&&!hideMotoboyActions&&!isVirtualRoute?<button type="button" aria-label={`Motoboy ${route.motoboy_name}`} onClick={()=>{void safeRouteHaptic();router.push(withCurrentOperationalReturnTo(`/motoboys/details?id=${encodeURIComponent(route.motoboy_id!)}`,true));}} className="inline-flex min-h-11 min-w-0 items-center gap-1.5 text-left text-xs font-semibold text-sky-300"><MotoIcon size={15} className="shrink-0"/><span className="break-words">{route.motoboy_name}</span><ArrowRight size={12} className="shrink-0"/></button>:<span className="flex min-h-8 items-center gap-1.5 text-xs font-semibold text-zinc-400"><MotoIcon size={13}/>{route.motoboy_name}</span>}
       </div>
+      {/* DE07: o cartão recolhido já diz o que conferir, sem painel à parte. */}
+      {!isOpen && !isCompleted && routeChecks.length > 0 && <button type="button" onClick={toggleRouteOpen} className="mx-3 mb-1 flex min-h-11 w-[calc(100%-24px)] items-center justify-between gap-2 border-t border-zinc-800/80 text-left text-[11px]">
+        <span className="min-w-0 font-bold text-amber-300">Conferir {routeChecks.join(' e ')}</span>
+        <span className="inline-flex shrink-0 items-center gap-1 font-bold text-emerald-300">Abrir rota <ArrowRight size={12}/></span>
+      </button>}
       {isOpen && emptyAssembly && <section data-empty-route="true" aria-label="Rota vazia em montagem" className="space-y-2 border-t border-zinc-800/80 px-3 py-2">
         <button type="button" onClick={()=>{void safeRouteHaptic();router.push(withCurrentOperationalReturnTo('/entregas/nova?route='+encodeURIComponent(route.id),true));}} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 text-xs font-black text-emerald-300"><Plus size={18}/> Adicionar pedido</button>
         <div className="flex items-center gap-2"><button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(routeDetailsHref,true))} className="flex min-h-11 flex-1 items-center justify-center gap-1 text-xs font-bold text-zinc-400">Ver detalhes da rota <ArrowRight size={14}/></button><button type="button" disabled={actionBusy} onClick={handleDeleteEmptyRoute} aria-label="Excluir Rota Vazia" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-red-500/20 text-red-400 disabled:opacity-40"><Trash2 size={17}/></button></div>
@@ -1148,7 +1158,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
             {!isVirtualRoute&&!isCompleted&&attentionCount>0&&<button type="button" onClick={()=>{setRouteToolsOpen(true);}} className="min-h-9 text-[11px] font-bold text-amber-300">{attentionCount} com atenção</button>}
             {route.change_money > 0 && (
               <span className="flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-bold text-amber-500">
-                <Wallet size={13} /> Troco na bag: {isPrivacyMode ? 'R$ •••••' : `R$ ${amountBR(route.change_money)}`}
+                <Wallet size={13} /> Fundo de troco: {isPrivacyMode ? 'R$ •••••' : `R$ ${amountBR(route.change_money)}`}
               </span>
             )}
 

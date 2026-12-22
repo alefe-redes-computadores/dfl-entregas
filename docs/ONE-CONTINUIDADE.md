@@ -48,3 +48,9 @@ Ponto de entrada para quem assume o repositório. Regras ficam em `AGENTS.md`; a
 ## DE04 · checklist de saída em imagem (22/12/2026)
 
 Referência enviada pelo proprietário (proposta visual, piso de qualidade). Aplicada em `lib/route-share-card.ts`: indicadores, valores previstos por forma, paradas com cobrança e troco, ID/código iFood no próprio pedido e "Ligeiro · Antes de sair" só com pendências reais. Corrigido de passagem: o total a receber somava pedidos Pix duas vezes. Regras financeiras e motor de caixa inalterados. Mensagens: checklist em texto com o mesmo aviso de falta de troco e cabeçalho; no acerto, o total em espécie do cenário é dito como estimativa.
+
+## DE05–DE07 · primeira aplicação (22/12/2026)
+
+Feito: "Operação de hoje" com indicadores e atenções nomeadas (mesma autoridade da Central); dinheiro nas rotas em superfície única com a própria conta e troco complementar como previsão a conferir; seletor compacto de equipe; rota recolhida diz o que conferir; "Fundo de troco" como nome único.
+Mantido de propósito: os cartões de pedido dentro da rota (padrão que o proprietário mandou preservar).
+Descobertas a tratar em sequência: rota expandida ainda tem caixa de progresso com três filtros mesmo sem nada concluído; "Desempenho" e a distribuição por modalidade empilham caixas; aplicar os princípios a Rotas, Loja e Relatórios.
