@@ -746,7 +746,7 @@ export async function generateRouteMessages(
     // Motor canonico preservado; destacar apenas troco inicial.
     const cashFlow = routeCashFlow(deliveries, route.change_money, 'initial_fund_only');
     if (cashFlow.initialCash > 0) {
-      msg2.push('👜 *Troco inicial:* conferir dinheiro da bag antes de sair.');
+      msg2.push('👜 *Fundo de troco:* conferir o dinheiro antes de sair.');
       msg2.push('──────────────');
     }
 
@@ -782,14 +782,15 @@ export async function generateRouteMessages(
       });
       msg3.push(`──────────────`);
       msg3.push(`📊 *RESUMO DO DINHEIRO*`);
-      msg3.push(`👜 Saiu na bag para troco: *R$ ${formatMoney(changePlan.flow.initialCash)}*`);
+      msg3.push(`👜 Fundo de troco: *R$ ${formatMoney(changePlan.flow.initialCash)}*`);
       msg3.push(`💵 Clientes entregarão: *R$ ${formatMoney(changePlan.flow.tenderedCash)}*`);
-      msg3.push(`↩️ Troco devolvido em espécie: *R$ ${formatMoney(changePlan.flow.plannedCashChange)}*`);
+      msg3.push(`↩️ Troco aos clientes em espécie: *R$ ${formatMoney(changePlan.flow.plannedCashChange)}*`);
       if (changePlan.flow.plannedPixChange > 0) {
-        msg3.push(`📱 Troco devolvido via Pix: *R$ ${formatMoney(changePlan.flow.plannedPixChange)}*`);
+        msg3.push(`📱 Troco aos clientes por Pix: *R$ ${formatMoney(changePlan.flow.plannedPixChange)}*`);
       }
       msg3.push(`🏁 *TOTAL BRUTO A TRAZER PARA A LANCHONETE: R$ ${formatMoney(changePlan.flow.tenderedCash)}*`);
       msg3.push(`Total dos valores entregues pelos clientes; troco e fundo inicial tratados separadamente no acerto.`);
+      if (changePlan.flow.unusedInitialCash > 0) msg3.push(`👜 Sobra prevista do fundo, a devolver à parte: *R$ ${formatMoney(changePlan.flow.unusedInitialCash)}*`);
     }
 
     // R288: apenas pendencias no segundo envio. Identidade iFood permanece individual.
@@ -871,10 +872,11 @@ export async function generateRouteMessages(
         compactMoney.push('',`${getNumberEmoji(line.stop)} *${line.customer}*`, `Cobrar R$ ${formatMoney(line.charge)} · Receber *R$ ${formatMoney(line.tendered)}*`, line.change > 0 ? `Troco R$ ${formatMoney(line.change)}${splits.length ? ` (${splits.join(' + ')})` : ''}` : '✅ Sem troco');
       });
       compactMoney.push('', '──────────────', '📊 *RESUMO DO CAIXA*');
-      compactMoney.push(`👜 Troco inicial: R$ ${formatMoney(changePlan.flow.initialCash)}`);
+      compactMoney.push(`👜 Fundo de troco: R$ ${formatMoney(changePlan.flow.initialCash)}`);
       compactMoney.push(`↩️ Troco em espécie: R$ ${formatMoney(changePlan.flow.plannedCashChange)}${changePlan.flow.plannedPixChange > 0 ? ` · via Pix: R$ ${formatMoney(changePlan.flow.plannedPixChange)}` : ''}`);
       compactMoney.push(`🏁 *TOTAL BRUTO A TRAZER PARA A LANCHONETE: R$ ${formatMoney(changePlan.flow.tenderedCash)}*`);
       compactMoney.push(`Troco e fundo inicial não são abatidos deste total bruto.`);
+      if (changePlan.flow.unusedInitialCash > 0) compactMoney.push(`👜 Sobra prevista do fundo, a devolver à parte: R$ ${formatMoney(changePlan.flow.unusedInitialCash)}`);
     }
 
     return {
