@@ -41,7 +41,7 @@ const filterVisual:Record<Filter,string>={
   manual:'border-emerald-500/45 bg-emerald-500/10 text-emerald-300',
   ifood:'border-red-500/45 bg-red-500/10 text-red-300',
   food99:'border-amber-500/45 bg-amber-500/10 text-amber-300',
-  keeta:'border-violet-500/45 bg-violet-500/10 text-violet-300',
+  keeta:'border-keeta/45 bg-keeta/10 text-keeta-soft',
 };
 const deliveryOrigin=(d:{source_system?:string;origin?:string})=>d.source_system==='dfl_site'||d.origin==='site'?'site':d.origin==='ifood'?'ifood':d.origin==='food99'?'food99':d.origin==='keeta'?'keeta':'manual';
 function ControlPanel(){

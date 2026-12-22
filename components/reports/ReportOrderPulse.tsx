@@ -16,7 +16,7 @@ const tint: Record<string, string> = {
   Cancelado: 'border-red-500/20 bg-red-500/[.07] text-red-300',
   iFood: 'border-red-500/20 bg-red-500/[.07] text-red-300',
   '99Food': 'border-amber-500/20 bg-amber-500/[.07] text-amber-300',
-  Keeta: 'border-violet-500/20 bg-violet-500/[.07] text-violet-300',
+  Keeta: 'border-keeta/20 bg-keeta/[.07] text-keeta-soft',
   Site: 'border-sky-500/20 bg-sky-500/[.07] text-sky-300',
   Loja: 'border-emerald-500/20 bg-emerald-500/[.07] text-emerald-300',
   WhatsApp: 'border-green-500/20 bg-green-500/[.07] text-green-300',

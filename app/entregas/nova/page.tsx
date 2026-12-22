@@ -1018,16 +1018,16 @@ const [routeId, setRouteId] = useState(requestedRouteId);
         <button
           type="button"
           onClick={() => setIsParserOpen(true)}
-          className={`flex h-11 items-center justify-center gap-2 rounded-2xl border text-xs font-bold active:scale-[0.98] ${isKeeta?'border-violet-400/30 bg-violet-500/[.08] text-violet-300':isFood99?'border-amber-400/30 bg-amber-400/[.08] text-amber-300':'border-red-500/20 bg-red-500/5 text-red-400'}`}
+          className={`flex h-11 items-center justify-center gap-2 rounded-2xl border text-xs font-bold active:scale-[0.98] ${isKeeta?'border-keeta/30 bg-keeta/[.08] text-keeta-soft':isFood99?'border-amber-400/30 bg-amber-400/[.08] text-amber-300':'border-red-500/20 bg-red-500/5 text-red-400'}`}
         >
           <Sparkles size={15} /> Colar outro pedido do {isKeeta ? 'Keeta' : isFood99 ? '99Food' : 'iFood'}
         </button>
       )}
 
       {isMarketplace && isParserOpen && (
-        <div className={`flex flex-col gap-3 rounded-[24px] border p-3.5 animate-in fade-in ${isKeeta ? 'border-violet-400/25 bg-gradient-to-b from-violet-500/[.08] to-zinc-900/40' : isFood99 ? 'border-amber-400/25 bg-gradient-to-b from-amber-400/[.08] to-zinc-900/40' : 'border-red-500/20 bg-gradient-to-b from-red-500/10 to-zinc-900/40'}`}>
+        <div className={`flex flex-col gap-3 rounded-[24px] border p-3.5 animate-in fade-in ${isKeeta ? 'border-keeta/25 bg-gradient-to-b from-keeta/[.08] to-zinc-900/40' : isFood99 ? 'border-amber-400/25 bg-gradient-to-b from-amber-400/[.08] to-zinc-900/40' : 'border-red-500/20 bg-gradient-to-b from-red-500/10 to-zinc-900/40'}`}>
           <div className="flex items-center justify-between">
-            <span className={`flex items-center gap-1.5 text-xs font-bold ${isKeeta ? 'text-violet-300' : isFood99 ? 'text-amber-300' : 'text-red-400'}`}>
+            <span className={`flex items-center gap-1.5 text-xs font-bold ${isKeeta ? 'text-keeta-soft' : isFood99 ? 'text-amber-300' : 'text-red-400'}`}>
               <Sparkles size={14} className="text-amber-400" /> Leitor inteligente do {isKeeta ? 'Keeta' : isFood99 ? '99Food' : 'iFood'}
             </span>
             <button
@@ -1047,7 +1047,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
             value={magicText}
             onChange={(e) => setMagicText(e.target.value)}
             data-dfl-parser-input="true"
-            className={`w-full rounded-xl border border-zinc-800 bg-zinc-950/80 p-3 text-xs text-zinc-100 placeholder:text-zinc-600 outline-none resize-none font-mono ${isKeeta ? 'focus:border-violet-400/50' : isFood99 ? 'focus:border-amber-400/50' : 'focus:border-red-500/50'}`}
+            className={`w-full rounded-xl border border-zinc-800 bg-zinc-950/80 p-3 text-xs text-zinc-100 placeholder:text-zinc-600 outline-none resize-none font-mono ${isKeeta ? 'focus:border-keeta/50' : isFood99 ? 'focus:border-amber-400/50' : 'focus:border-red-500/50'}`}
           />
 
 
@@ -1109,7 +1109,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
           <button
             type="button"
             onClick={handleExecuteMagicParse}
-            className={`min-h-11 w-full rounded-xl font-bold text-xs flex items-center justify-center gap-2 active:scale-95 transition-all ${isKeeta ? 'bg-violet-500 text-white shadow-lg shadow-violet-500/15' : isFood99 ? 'bg-amber-400 text-zinc-950 shadow-lg shadow-amber-500/10' : 'bg-red-500 hover:bg-red-400 text-white shadow-lg shadow-red-500/20'}`}
+            className={`min-h-11 w-full rounded-xl font-bold text-xs flex items-center justify-center gap-2 active:scale-95 transition-all ${isKeeta ? 'bg-keeta text-zinc-950 shadow-lg shadow-keeta/15' : isFood99 ? 'bg-amber-400 text-zinc-950 shadow-lg shadow-amber-500/10' : 'bg-red-500 hover:bg-red-400 text-white shadow-lg shadow-red-500/20'}`}
           >
             <Sparkles size={15} />
             {isKeeta ? 'Preencher e revisar pedido Keeta' : isFood99 ? 'Preencher pedido 99Food' : liveParseQuality.review > 0 && liveRecognition.items.length > 0
@@ -1288,7 +1288,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
 
         {origin === 'keeta' && (
           <section id="dfl-delivery-order" className="rounded-[24px] border border-violet-400/25 bg-violet-500/[.06] p-4 animate-in fade-in">
-            <p className="text-[10px] font-black uppercase tracking-widest text-violet-300">{String(3 + Number(fulfillmentMode === 'delivery')).padStart(2, '0')} · Identificador Keeta</p>
+            <p className="text-[10px] font-black uppercase tracking-widest text-keeta-soft">{String(3 + Number(fulfillmentMode === 'delivery')).padStart(2, '0')} · Identificador Keeta</p>
             <p className="mt-1 text-[11px] text-zinc-400">Número comercial da Keeta, sem ID nem código de confirmação iFood.</p>
             <label className="mt-3 flex flex-col gap-1.5 text-[11px] font-bold text-zinc-200">Número do pedido*
               <input type="text" inputMode="text" autoCapitalize="characters" maxLength={40} value={orderId} onChange={event=>setOrderId(event.target.value.replace(/[^a-zA-Z0-9-]/g,'').slice(0,40))} placeholder="Ex.: K-12345" className="h-12 w-full rounded-xl border border-violet-400/40 bg-zinc-950/60 px-3 font-mono text-sm font-black text-zinc-100 outline-none focus:border-violet-400" required />

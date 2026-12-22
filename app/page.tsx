@@ -352,7 +352,7 @@ export default function HomePage() {
     channel, count:pendingStoreOrders.filter(order=>getFulfillmentMode(order)==='external_delivery'&&deliveryChannel(order)===channel).length
   })).filter(item=>item.count>0);
   const platformNames={ifood:'iFood',food99:'99Food',keeta:'Keeta',site:'Site',store:'Loja',whatsapp:'WhatsApp',unknown:'Origem não informada'};
-  const channelTone={ifood:'border-red-500/25 bg-red-500/10 text-red-300',food99:'border-yellow-400/25 bg-yellow-400/10 text-yellow-300',keeta:'border-violet-500/25 bg-violet-500/10 text-violet-300',site:'border-sky-500/25 bg-sky-500/10 text-sky-300',store:'border-emerald-500/25 bg-emerald-500/10 text-emerald-300',whatsapp:'border-green-500/25 bg-green-500/10 text-green-300',unknown:'border-zinc-700 bg-zinc-800 text-zinc-300'};
+  const channelTone={ifood:'border-red-500/25 bg-red-500/10 text-red-300',food99:'border-amber-400/25 bg-amber-400/10 text-amber-300',keeta:'border-keeta/25 bg-keeta/10 text-keeta-soft',site:'border-sky-500/25 bg-sky-500/10 text-sky-300',store:'border-emerald-500/25 bg-emerald-500/10 text-emerald-300',whatsapp:'border-green-500/25 bg-green-500/10 text-green-300',unknown:'border-zinc-700 bg-zinc-800 text-zinc-300'};
   const platformDeliveryLabel=externalPlatformDeliveryLabel;
 
   // Ao mudar o dia, não manter filtro invisível de motoboy sem operação.
@@ -381,7 +381,7 @@ export default function HomePage() {
   const groupedOrigins=useMemo(()=>groupCommercialOriginRows(CONTEXT_ORIGINS.map(origin=>({origin,count:originCounts[origin],total:0}))),[originCounts]);
   const modeCounts=useMemo(()=>{const counts={delivery:0,pickup:0,counter:0,external_delivery:0};for(const order of distributionOrders)counts[getFulfillmentMode(order)]++;return counts;},[distributionOrders]);
   const distributionShare=(count:number)=>distributionOrders.length?Math.min(100,count/distributionOrders.length*100):0;
-  const originBarTone:Record<string,string>={ifood:'bg-rose-500',food99:'bg-amber-400',keeta:'bg-violet-400',site:'bg-sky-400',loja:'bg-emerald-400',whatsapp:'bg-green-400',unknown:'bg-zinc-500',dfl:'bg-emerald-400'};
+  const originBarTone:Record<string,string>={ifood:'bg-rose-500',food99:'bg-amber-400',keeta:'bg-keeta',site:'bg-sky-400',loja:'bg-emerald-400',whatsapp:'bg-green-400',unknown:'bg-zinc-500',dfl:'bg-emerald-400'};
   const summaryValue=liveContext?faturamentoTotal:distributionOrders.reduce((sum,o)=>sum+deliveryEconomicValue(o),0);
   const summaryStatus=liveContext?'validas':'concluidas';
   const hasOperationSummary =

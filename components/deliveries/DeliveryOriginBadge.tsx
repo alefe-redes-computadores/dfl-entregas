@@ -12,7 +12,7 @@ export const deliveryShortChannel=(channel:VisualChannel)=>({ifood:'iFood',food9
 const brand={
   ifood:{word:'iFood',background:'#ea1535',foreground:'#ffffff',font:[11,14,17],italic:true},
   food99:{word:'99',background:'#ffbf24',foreground:'#151515',font:[16,20,23],italic:false},
-  keeta:{word:'Keeta',background:'#7938e8',foreground:'#ffffff',font:[10,13,15],italic:false},
+  keeta:{word:'Keeta',background:'#ffd100',foreground:'#151515',font:[10,13,15],italic:false},
   site:{word:'SITE',background:'#1565b8',foreground:'#ffffff',font:[11,14,16],italic:false},
   store:{word:'LOJA',background:'#087b58',foreground:'#ffffff',font:[11,14,16],italic:false},
   whatsapp:{word:'WPP',background:'#15803d',foreground:'#ffffff',font:[10,13,15],italic:false},
@@ -27,7 +27,7 @@ const scales={
 export type DeliveryOriginSize=keyof typeof scales;
 
 /** Same local commercial identity across surfaces. DFL is selection-only. */
-const muted:Record<VisualChannel,string>={ifood:'#fb7185',food99:'#fcd34d',keeta:'#c4b5fd',site:'#7dd3fc',store:'#6ee7b7',whatsapp:'#86efac',unknown:'#d4d4d8',dfl:'#6ee7b7'};
+const muted:Record<VisualChannel,string>={ifood:'#fb7185',food99:'#fcd34d',keeta:'#ffe566',site:'#7dd3fc',store:'#6ee7b7',whatsapp:'#86efac',unknown:'#d4d4d8',dfl:'#6ee7b7'};
 export function DeliveryOriginBadge({channel,size='card',selected=false}:{channel:VisualChannel;size?:DeliveryOriginSize;square?:boolean;selected?:boolean}){
   const token=brand[channel],scale=scales[size],strong=size==='selection';
   const OwnIcon=channel==='store'||channel==='dfl'?Store:channel==='whatsapp'?MessageCircle:channel==='site'?Globe:channel==='unknown'?CircleHelp:null;

@@ -53,7 +53,7 @@ ok(report.includes("if (raw === 'keeta') return 'Keeta'")&&report.includes('tota
 const reports=read('app/relatorios/page.tsx');
 ok(reports.includes('<OriginChart data=')&&reports.includes('Responsável pela entrega')&&reports.includes('channelColors'),'graficos por origem e responsavel');
 const bars=read('components/reports/ReportChartCard.tsx');
-for(const color of ['#ef4444','#facc15','#8b5cf6','#10b981'])ok(bars.includes(color),`cor comercial ${color}`);
+for(const color of ['#ef4444','#ffbf24','#ffd100','#10b981'])ok(bars.includes(color),`cor comercial ${color}`);
 const conf=read('app/confirmacoes/page.tsx');
 ok(conf.includes('r282-external-confirmations')&&conf.includes('r282-operational-confirmations'),'portal externo e operacao separados');
 const inbox=read('app/loja/caixa-de-entrada/page.tsx');

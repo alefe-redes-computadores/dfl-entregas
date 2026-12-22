@@ -367,7 +367,7 @@ export default function DeliveryInboxPage() {
         {channel === 'manual' && <section aria-label="Plataforma de origem do texto" className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-2.5">
           <p className="mb-2 px-1 text-[10px] font-black uppercase tracking-wider text-zinc-400">Origem do pedido copiado</p>
           <div className="grid grid-cols-4 gap-1.5">
-            {([['auto','Auto'],['ifood','iFood'],['food99','99Food'],['keeta','Keeta']] as const).map(([key,label])=><button key={key} type="button" aria-pressed={importSource===key} onClick={()=>setImportSource(key)} className={`min-h-11 rounded-xl border px-1 text-[10px] font-black ${importSource===key?'border-violet-400/50 bg-violet-500/15 text-violet-100':'border-zinc-800 bg-zinc-950/40 text-zinc-400'}`}>{label}</button>)}
+            {([['auto','Auto'],['ifood','iFood'],['food99','99Food'],['keeta','Keeta']] as const).map(([key,label])=><button key={key} type="button" aria-pressed={importSource===key} onClick={()=>setImportSource(key)} className={`min-h-11 rounded-xl border px-1 text-[10px] font-black ${importSource===key?'border-zinc-400 bg-white/10 text-zinc-50':'border-zinc-800 bg-zinc-950/40 text-zinc-400'}`}>{label}</button>)}
           </div>
           <p className="mt-2 px-1 text-[10px] leading-relaxed text-zinc-500">{importSource==='keeta'?'Keeta: confirme número, cliente, valor e bebidas. O modo de entrega será escolhido no cadastro.':importSource==='auto'?'Detecção automática por origem explícita; revise os campos antes de lançar.':'O texto é classificado pelo canal selecionado; revise os dados antes de lançar.'}</p>
         </section>}

@@ -1084,9 +1084,9 @@ const [routeId, setRouteId] = useState('');
 
       {/* R299: leitor unico por canal, tambem na edicao */}
       {origin !== 'loja' && (
-        <div className={`flex flex-col gap-3 rounded-[24px] border p-4 animate-in fade-in ${origin==='keeta'?'border-violet-500/25 bg-gradient-to-b from-violet-500/10 to-zinc-900/40':origin==='food99'?'border-amber-400/25 bg-gradient-to-b from-amber-400/10 to-zinc-900/40':'border-red-500/20 bg-gradient-to-b from-red-500/10 to-zinc-900/40'}`}>
+        <div className={`flex flex-col gap-3 rounded-[24px] border p-4 animate-in fade-in ${origin==='keeta'?'border-keeta/25 bg-gradient-to-b from-keeta/10 to-zinc-900/40':origin==='food99'?'border-amber-400/25 bg-gradient-to-b from-amber-400/10 to-zinc-900/40':'border-red-500/20 bg-gradient-to-b from-red-500/10 to-zinc-900/40'}`}>
           <div className="flex items-center justify-between">
-            <span className={`text-xs font-bold flex items-center gap-1.5 ${origin==='keeta'?'text-violet-300':origin==='food99'?'text-amber-300':'text-red-400'}`}>
+            <span className={`text-xs font-bold flex items-center gap-1.5 ${origin==='keeta'?'text-keeta-soft':origin==='food99'?'text-amber-300':'text-red-400'}`}>
               <Sparkles size={14} className="text-amber-400" /> Leitor inteligente do {origin==='keeta'?'Keeta':origin==='food99'?'99Food':'iFood'}
             </span>
             <button
@@ -1094,7 +1094,7 @@ const [routeId, setRouteId] = useState('');
               onClick={handlePasteFromClipboard}
               className="flex items-center gap-1 text-[11px] font-bold text-zinc-300 bg-zinc-800/90 hover:bg-zinc-700 px-3 py-1 rounded-full active:scale-95 transition-all shadow-sm"
             >
-              <ClipboardPaste size={12} className={origin==='keeta'?'text-violet-300':origin==='food99'?'text-amber-300':'text-red-400'} /> Colar do Celular
+              <ClipboardPaste size={12} className={origin==='keeta'?'text-keeta-soft':origin==='food99'?'text-amber-300':'text-red-400'} /> Colar do Celular
             </button>
           </div>
 
@@ -1118,7 +1118,7 @@ const [routeId, setRouteId] = useState('');
            <button
              type="button"
              onClick={handleExecuteSmartParse}
-            className={`min-h-12 w-full rounded-xl font-bold text-xs flex items-center justify-center gap-2 active:scale-95 transition-all shadow-lg ${origin==='keeta'?'bg-violet-500 text-white shadow-violet-500/20':origin==='food99'?'bg-amber-400 text-zinc-950 shadow-amber-500/20':'bg-red-500 hover:bg-red-400 text-white shadow-red-500/20'}`}
+            className={`min-h-12 w-full rounded-xl font-bold text-xs flex items-center justify-center gap-2 active:scale-95 transition-all shadow-lg ${origin==='keeta'?'bg-keeta text-zinc-950 shadow-keeta/20':origin==='food99'?'bg-amber-400 text-zinc-950 shadow-amber-500/20':'bg-red-500 hover:bg-red-400 text-white shadow-red-500/20'}`}
           >
             <Sparkles size={15} /> Ler pedido e atualizar campos
           </button>
@@ -1304,9 +1304,9 @@ const [routeId, setRouteId] = useState('');
         )}
         {origin === 'keeta' && (
           <section id="dfl-delivery-order" className="rounded-[24px] border border-violet-400/25 bg-violet-500/[.06] p-4">
-            <p className="text-[10px] font-black uppercase tracking-wider text-violet-300">{String(3 + Number(fulfillmentMode === 'delivery')).padStart(2, '0')} · Pedido Keeta</p>
+            <p className="text-[10px] font-black uppercase tracking-wider text-keeta-soft">{String(3 + Number(fulfillmentMode === 'delivery')).padStart(2, '0')} · Pedido Keeta</p>
             <p className="mt-1 mb-3 text-[11px] text-zinc-400">Número original do pedido; a logística segue o modo selecionado acima.</p>
-            <input type="text" maxLength={40} value={orderId} onChange={event=>setOrderId(event.target.value.replace(/[^a-zA-Z0-9-]/g,'').slice(0,40))} placeholder="Número comercial Keeta" className="h-12 w-full rounded-xl border border-violet-400/40 bg-zinc-950/60 px-3 font-mono font-bold text-zinc-100" />
+            <input type="text" maxLength={40} value={orderId} onChange={event=>setOrderId(event.target.value.replace(/[^a-zA-Z0-9-]/g,'').slice(0,40))} placeholder="Número comercial Keeta" className="h-12 w-full rounded-xl border border-keeta/40 bg-zinc-950/60 px-3 font-mono font-bold text-zinc-100" />
           </section>
         )}
         {origin === 'food99' && (

@@ -69,7 +69,7 @@ ok(report.includes('totalDeliveries: dflLogisticsCurrent.length'),'produtividade
 const reports=read('app/relatorios/page.tsx');
 ok(reports.includes('channelColors')&&reports.includes('OriginChart data=')&&reports.includes('Responsável pela entrega'),'gráficos comerciais e logísticos distintos');
 const chart=read('components/reports/ReportChartCard.tsx');
-for(const hue of ['#ef4444','#facc15','#8b5cf6','#10b981']) ok(chart.includes(hue),'barra de origem cor '+hue);
+for(const hue of ['#ef4444','#ffbf24','#ffd100','#10b981']) ok(chart.includes(hue),'barra de origem cor '+hue);
 ok(chart.includes('<Cell key={bucket.key}')&&chart.includes('channelColors &&'),'cores se aplicam só à origem');
 const origin=read('components/reports/Charts/OriginChart.tsx');
 ok(origin.includes('Ticket médio')&&origin.includes('style.text')&&origin.includes('leadingPercent'),'origem colorida, percentuais e ticket');

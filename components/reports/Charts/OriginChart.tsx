@@ -11,7 +11,7 @@ const currency = (value:number)=>currencyFormatter.format(value);
 const channels = {
   ifood: { name:'iFood', color:'bg-red-500', text:'text-red-300' },
   food99: { name:'99Food', color:'bg-amber-400', text:'text-amber-300' },
-  keeta: { name:'Keeta', color:'bg-violet-500', text:'text-violet-300' },
+  keeta: { name:'Keeta', color:'bg-keeta', text:'text-keeta-soft' },
   site: { name:'Site', color:'bg-sky-500', text:'text-sky-300' },
   loja: { name:'Loja', color:'bg-emerald-500', text:'text-emerald-300' },
   whatsapp: { name:'WhatsApp', color:'bg-green-500', text:'text-green-300' },

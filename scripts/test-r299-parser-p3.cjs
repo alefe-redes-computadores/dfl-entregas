@@ -66,12 +66,12 @@ const novo=read('app/entregas/nova/page.tsx'),edita=read('app/entregas/editar/pa
 for(const marker of [
  "origin !== 'loja' && (",'parseMarketplaceText(origin, magicText)',
  "if (origin === 'ifood' && parsed.ifoodId)", "if (origin === 'ifood' && parsed.confirmationCode)",
- "origin==='keeta'?'border-violet-500/25", "origin==='food99'?'border-amber-400/25",
+ "origin==='keeta'?'border-keeta/25", "origin==='food99'?'border-amber-400/25",
  'marketplacePreview?.customerName','useDeferredValue(magicText)',
  'normalizeBeverageList(parsed.drinks)', 'Configurações avançadas · indicadores',
 ])check('editar preserva '+marker,edita.includes(marker));
 for(const marker of [
- 'normalizeBeverageList(item.drinks)',"isKeeta ? 'border-violet-400/25",'Configurações avançadas {(excludeFromReports||excludeCustomerMetrics)',
+ 'normalizeBeverageList(item.drinks)',"isKeeta ? 'border-keeta/25",'Configurações avançadas {(excludeFromReports||excludeCustomerMetrics)',
  'Pedido operacional / não contar como cliente','ownerIdentityAmongDrafts && <section',
  'if (isKeeta&&parsed.paymentMethod&&!parsed.paymentReview) setKeetaMethodKnown(true)',
 ])check('novo preserva '+marker,novo.includes(marker));

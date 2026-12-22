@@ -78,7 +78,7 @@ const sources={
   'app/entregas/page.tsx':['...CONTEXT_ORIGINS','contextualCommercialOrigin'],
   'lib/operation/contextual-orders.ts':["'ifood','food99','keeta','site','loja','whatsapp','unknown'","order.origin==='keeta'","keeta:'Keeta'"],
   'app/entregas/details/page.tsx':['<DeliveryOriginBadge channel={channel}'],
-  'components/deliveries/DeliveryOriginBadge.tsx':["keeta:{word:'Keeta',background:'#7938e8'"],
+  'components/deliveries/DeliveryOriginBadge.tsx':["keeta:{word:'Keeta',background:'#ffd100'"],
   'lib/reports/buildReportModel.ts':["raw === 'keeta'", "logistics_provider === 'keeta'"],
   'components/reports/Charts/OriginChart.tsx':["keeta: { name:'Keeta'"],
   'scripts/pre-apk.cjs':['scripts/test-r283-keeta.cjs','scripts/test-r282-premium-center.cjs'],

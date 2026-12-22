@@ -13,12 +13,12 @@ import { toast } from '@/lib/operational-toast';
 import { useAppStore } from '@/store/useAppStore';
 import { configuredMarketplaceMode, mergeMarketplacePreference } from '@/lib/operation/marketplace-modes';
 
-type Tone = 'emerald' | 'amber' | 'sky' | 'violet' | 'red';
+type Tone = 'yellow' | 'emerald' | 'amber' | 'sky' | 'violet' | 'red';
 const tone: Record<Tone, string> = {
   emerald: 'border-emerald-500/25 bg-emerald-500/[.075] text-emerald-300',
   amber: 'border-amber-500/25 bg-amber-500/[.07] text-amber-200',
   sky: 'border-sky-500/25 bg-sky-500/[.07] text-sky-300',
-  violet: 'border-violet-500/25 bg-violet-500/[.07] text-violet-300',
+  yellow: 'border-keeta/50 bg-keeta/10 text-keeta-soft', violet: 'border-violet-500/25 bg-violet-500/[.07] text-violet-300',
   red: 'border-red-500/25 bg-red-500/[.07] text-red-300',
 };
 function Heading({ icon: Icon, title, subtitle, tint = 'emerald' }: {
@@ -89,7 +89,7 @@ export default function Preferencias360() {
   const platforms = useMemo(() => ([
     { source: 'ifood' as const, label: 'iFood', tint: 'text-red-300', choice: 'red' as const },
     { source: 'food99' as const, label: '99Food', tint: 'text-amber-300', choice: 'amber' as const },
-    { source: 'keeta' as const, label: 'Keeta', tint: 'text-violet-300', choice: 'violet' as const },
+    { source: 'keeta' as const, label: 'Keeta', tint: 'text-keeta-soft', choice: 'yellow' as const },
   ]), []);
 
   return <main className="dfl-page mx-auto max-w-3xl gap-4 animate-in fade-in duration-300">

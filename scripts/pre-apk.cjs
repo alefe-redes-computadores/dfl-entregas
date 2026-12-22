@@ -79,6 +79,8 @@ const tests=[
   'scripts/test-one-order-roundtrip.cjs',
   'scripts/test-one-reverse-relay.cjs',
   'scripts/test-one-stock-convergence.cjs',
+  'scripts/test-one-channel-identity.cjs',
+  'scripts/test-one-site-local-first.cjs',
   'scripts/test-one-preparation-domain.cjs',
   'scripts/test-ligeiro-returns-signal-20261221.cjs',
   'scripts/test-ligeiro-change-fund-20261221.cjs',

@@ -42,6 +42,8 @@ Retomar do último estado persistido, consultando o repositório antes de prosse
 - Proibido: regredir a interface para obter verde; manter ou ocultar estrutura inútil para satisfazer seletor; enfraquecer proteção; transformar falha real em exceção; tratar ausência de overflow ou CI verde como homologação.
 - Todo contrato novo deve reprovar quando a finalidade se perde. Justificar no commit as alterações relevantes de teste.
 
+- **Identidade comercial:** iFood vermelho, 99Food âmbar, Keeta amarelo (como no Site), DFL verde; a plataforma nunca depende só da cor (nome ou selo sempre visível) e não se confunde com modalidade, estado operacional ou financeiro. Autoridade: `DeliveryOriginBadge` e o token `keeta`; guarda em `test-one-channel-identity`.
+
 ## Ligeiro (inteligência contextual transversal)
 Não é coleção de cartões nem de avisos estáticos. Informar conforme fase da operação, estado real do pedido, situação financeira, estado da rota, próxima ação útil, entregador, qualidade dos dados e riscos ou pendências reais. Sem painel zerado, sem comparação sem dados suficientes, sem repetir o que já está visível. Nunca inventar conclusão, recebimento, presença, pagamento ou estado. Divulgação progressiva, rastreabilidade e ação no contexto. Reaproveitar os módulos existentes (regra 11).
 

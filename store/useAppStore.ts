@@ -18,6 +18,7 @@ import {samePurchaseCreationIntent,PurchaseAttemptConflict} from '@/lib/operatio
 import {assertReceiptDocumentConsistent} from '@/lib/operation/purchase-receipt';
 import { confirmPreparationReview, hasPendingPreparationReview } from '@/lib/preparation-checklist';
 import { createSerializedWriteQueue } from '@/lib/store/serializedWriteQueue';
+import { isLocalSafeSitePatch, isOfflineFailure } from '@/lib/operation/siteLocalFirst';
 import { queueDeliveryDocuments } from '@/lib/store/atomicDeliveryWriteQueue';
 import { recordActionLatency } from '@/lib/operation/action-latency';
 import { beginOperationalWrite, finishOperationalWrite } from '@/lib/operation/operational-write-journal';
@@ -3111,7 +3112,7 @@ export const useAppStore = create<AppState>()(
         const completionReceipt=completionAttempt?beginOperationalWrite('delivery_completion',state.user?.uid):null;
         const conflictSnapshot:{delivery?:Delivery}={};
         const customerLinkChanged = updatedData.customer_id !== undefined && updatedData.customer_id !== deliveryToUpdate.customer_id;
-        const criticalOperation = deliveryToUpdate.source_system==='dfl_site' || isCompleting || isReopening || routeChanged || isReturning || contactChanged || Boolean(linkedContactPatch) || confirmingSitePix || confirmingManualPix || convertingCashToPix || expectedUpdatedAt!==undefined || customerLinkChanged || updatedData.drinks_catalog_links!==undefined || updatedData.selected_place!==undefined;
+        const criticalOperation = (deliveryToUpdate.source_system==='dfl_site'&&!isLocalSafeSitePatch(updatedData)) || isCompleting || isReopening || routeChanged || isReturning || contactChanged || Boolean(linkedContactPatch) || confirmingSitePix || confirmingManualPix || convertingCashToPix || expectedUpdatedAt!==undefined || customerLinkChanged || updatedData.drinks_catalog_links!==undefined || updatedData.selected_place!==undefined;
         const criticalQueuedAt = Date.now();
         let criticalRemoteStartedAt = 0;
         try {
@@ -4686,11 +4687,17 @@ export const useAppStore = create<AppState>()(
           await queueEntityWrite('deliveries', deliveryId, () => {
             const ref=doc(db,'deliveries',deliveryId);
             const fields={preparation_checklist: checked ? arrayUnion(key) : arrayRemove(key),updated_at:now};
-            return previous.source_system==='dfl_site'?runTransaction(db,async tx=>{
+            if(previous.source_system!=='dfl_site')return updateDoc(ref,fields);
+            // Com conexão a marca é conferida contra a revisão; sem conexão ela entra
+            // na fila local: prontidão e saída continuam exigindo leitura remota.
+            return runTransaction(db,async tx=>{
               const current=await tx.get(ref);
               if(!current.exists()||current.data().site_commercial_revision_fence||hasPendingPreparationReview({...current.data(),id:deliveryId} as Delivery))throw Error('Confira a revisão comercial antes de continuar.');
               tx.update(ref,fields);
-            }):updateDoc(ref,fields);
+            }).catch(error=>{
+              if(!isOfflineFailure(error,typeof navigator==='undefined'||navigator.onLine))throw error;
+              return updateDoc(ref,fields);
+            });
           });
         } catch (error) {
           set(state => ({ deliveries: state.deliveries.map(item => item.id === deliveryId ? { ...item, preparation_checklist: applyKey(item.preparation_checklist, !checked), ...(item.updated_at === now ? { updated_at: previous.updated_at } : {}) } : item) }));

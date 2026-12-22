@@ -13,6 +13,8 @@ const config: Config = {
         body: ['var(--font-inter)', 'sans-serif'],
       },
       colors: {
+        // Identidade comercial do Keeta (mesmo amarelo do Site). Plataforma não se confunde com modalidade ou estado.
+        keeta: { DEFAULT: '#ffd100', soft: '#ffe566' },
         // Contraste AA (>= 4,5:1) para texto secundário sobre as superfícies escuras do ONE (#0C1012/#191E20/#242B2E).
         // O app é somente escuro; 500 e 600 não podem ficar abaixo disso quando usados como texto.
         zinc: {

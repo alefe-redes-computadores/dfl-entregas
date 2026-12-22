@@ -24,7 +24,7 @@ Legenda: **JÁ** incorporado antes · **EQUIV** equivalente funcional comprovado
 | Produtor de Pix real e integração com Finance | SITE | Depende de Site e Finance |
 | Revisão de posição do rastreio e prova HTTP/Firestore real | SITE / PEND | `test-one-real-tracking` exige três repositórios e emulador; não executado aqui |
 | Workflow `one-isolated-stock.yml` | PEND | Dispara só na branch GPT; os cenários sem dependência externa entraram no pré-APK |
-| Assistente/Busca 360 | — | A branch não altera `components/assistant/`; não há capacidade de assistente além das linhas acima |
+| Assistente/Busca 360 | EQUIV | Os 40 commits exclusivos só tocam esses componentes no commit de reconciliação `f5cbbe65`; a diferença para a `main` vem da PR #33 (arredondamentos e alerta de troco/Pix). Em uso: `GlobalAssistantPalette` (cabeçalho), `OperationalAssistant` (Loja), `OperationalCommandCenter` (painel e notificações); `OperationalIntelligencePanel` é componente da Loja. Ancestralidade não certifica o comportamento: a certificação é a dos laboratórios e da homologação |
 
 ## Efeito a homologar
-Pedidos do Site passam a ser gravados sempre em transação (inclusive itens do checklist de preparo): sem conexão, a gravação falha com aviso em vez de ficar na fila local. É proteção contra sobrescrever uma revisão comercial; precisa de prova física em rede instável.
+Alterações de pedidos do Site são transacionais (proteção contra sobrescrever uma revisão comercial). Para não regredir o Local First, marcas que não liberam nem sobrescrevem nada seguem sem conexão: urgência, código de confirmação e itens do preparo (`lib/operation/siteLocalFirst.ts`, `test-one-site-local-first`). Valor, itens, pagamento, rota, prontidão, saída e conclusão continuam exigindo leitura remota. Homologar: marcar sem rede, reconectar e conferir com o Site; durante uma revisão, a marca feita sem rede pode subir depois, sem dispensar a nova conferência.
