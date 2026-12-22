@@ -104,3 +104,24 @@ export function productPurchaseComparison(input: {
   const bestUnit = Math.min(...rows.map((r) => r.unit));
   return { rows, bestUnit, potential: Math.max(0, currentUnit - bestUnit) * quantity };
 }
+
+export type LastPurchaseEvidence = { supplier: string; price: number; unit: string; date: string };
+
+/** Última compra recebida do produto, na unidade comercial registrada: evidência, não cotação atual. */
+export function lastPurchaseEvidence(supplies: readonly StockSupply[], productId: string): LastPurchaseEvidence | null {
+  let best: (LastPurchaseEvidence & { time: number }) | null = null;
+  for (const supply of supplies) {
+    if (supply.status !== 'recebido' && supply.status !== 'conferido') continue;
+    const time = Date.parse(supply.occurred_at);
+    if (!Number.isFinite(time) || (best && best.time >= time)) continue;
+    for (const item of supply.items) {
+      if (item.stock_product_id !== productId) continue;
+      const quantity = Number(item.purchase_quantity ?? Number(item.quantity) / Number(item.conversion_quantity || 1));
+      const direct = Number(item.purchase_unit_price);
+      const total = Number(item.total_price);
+      const price = Number.isFinite(direct) && direct > 0 ? direct : quantity > 0 && total > 0 ? total / quantity : 0;
+      if (price > 0) best = { supplier: supply.supplier?.trim() || '', price, unit: item.purchase_unit || item.unit, date: supply.occurred_at, time };
+    }
+  }
+  return best && { supplier: best.supplier, price: best.price, unit: best.unit, date: best.date };
+}

@@ -83,6 +83,11 @@ const uses=Array.from({length:14},(_,n)=>n+1).map(i=>({id:'m'+i,product_id:'b',t
 const restock=A.ligeiroAttention({deliveries:[],routes:[],products:[bread],movements:uses,dateKey:'2026-12-22',nowMs:stockNow});
 assert.equal(restock[0]?.signal.title,'Repor Pão em breve');assert.equal(restock[0].href,'/estoque/compras');
 assert.deepEqual(A.ligeiroAttention({deliveries:[],routes:[],products:[bread],movements:uses.slice(0,1),dateKey:'2026-12-22',nowMs:stockNow}),[],'uma saída não sustenta antecipação');
+// Compras: última compra RECEBIDA do produto; pendente e outro produto ficam de fora.
+{const ts=require('typescript'),m={exports:{}};new Function('require','module','exports',ts.transpileModule(require('fs').readFileSync('lib/stock-supplier-insights.ts','utf8'),{compilerOptions:{module:1,target:9}}).outputText)(()=>({normalizeStockSearch:v=>v}),m,m.exports);
+const buy=(status,day,price,supplier)=>({status,occurred_at:day,supplier,items:[{stock_product_id:'b',unit:'un',purchase_unit:'pct',purchase_quantity:2,total_price:price*2}]});
+assert.deepEqual(m.exports.lastPurchaseEvidence([buy('recebido','2026-12-01',10,'Atacado A'),buy('conferido','2026-12-10',12,'Atacado B'),buy('pendente','2026-12-20',99,'C')],'b'),{supplier:'Atacado B',price:12,unit:'pct',date:'2026-12-10'});
+assert.equal(m.exports.lastPurchaseEvidence([buy('recebido','2026-12-01',10,'A')],'x'),null);}
 // Formulário: avisa pedido em aberto no mesmo endereço, sem bloquear; concluído ou outro dia não conta.
 const open1={id:'o1',customer_name:'Ana',address_string:'Rua das Flores, 100',completed:false};
 const ask=(over,address='Rua das Flores, 100')=>L.openOrdersAtAddress({address,dayKey:'d',routes:[],deliveries:[{...open1,...over}],dayOf:()=>'d'});

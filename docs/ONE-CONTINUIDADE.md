@@ -35,3 +35,12 @@ Ponto de entrada para quem assume o repositório. Regras ficam em `AGENTS.md`; a
 **Contrato vigente, conferido no código (teste preso ao texto antigo):** recorrência de cliente e operacional, rascunho da caixa entregue ao cadastro, trava de reordenação, lembrete de rota sem repetição, divergência de expediente, unidades discretas de compra, produto zerado, motivo da compra, parada não reaproveitada, estágio antes da gravação, urgência sem trava, alocação do Site em transação, acesso à homologação de mensageria.
 
 **Expectativa estrutural, comportamento NÃO verificado um a um:** `verify-stock-*` restantes (brain-v5b, v7 a v11c, super-v6, final, final-polish), `test-v17-1/2/3`, `test-analytics-worker-v13*` (pulso de 15 min trocado por tentativa diária), `test-v112-r82-r3/r4`, `test-dfl-msg-m4/m8`, `test-pr33-audit-contract`, `test-r68-fix1-duplicate`, `audit-r73-360`, `verify-intelligence-routes-v2`, `verify-final-discharge-v1/v2`, `verify-release-candidate-v8d`, `verify-alta-*`, `verify-pre-apk-core`, `verify-toast-android-safe-top-v24-3`, `verify-v112-r70/r73`. Ausência de regressão nova não é resolução: seguem abertas.
+
+## Absorção do Ligeiro nas funções existentes (22/12/2026)
+
+- Busca: pedidos esperando rota aparecem primeiro; consulta "sem rota" abre os pendentes.
+- Estoque: antecipa reposição só com consumo registrado suficiente e prazo cadastrado.
+- Compras: o plano mostra a última compra recebida (preço, unidade, fornecedor, data), como evidência, não cotação.
+- Relatórios: variação do valor dos pedidos decomposta em quantidade e valor médio (mínimo de 10 pedidos por período).
+- ONE SHARE: troco por parada na imagem do checklist; mensagens usam o nome real da rota.
+- Aberto: conferir o mapa L01–L28 contra estas entregas; laboratório visual das imagens de rota unificada.

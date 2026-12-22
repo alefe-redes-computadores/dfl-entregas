@@ -45,6 +45,7 @@ import { stockOperationLabel, stockOperationPriority, stockOperationRank, stockO
 import {
   buildStockRecommendations,
 } from '@/lib/stock-intelligence';
+import { lastPurchaseEvidence } from '@/lib/stock-supplier-insights';
 import { formatStockQuantity, parseStockQuantityInput } from '@/lib/stock-quantity';
 import {
   committedStockQuantityMap,
@@ -969,6 +970,10 @@ function AccountShoppingList({uid}:{uid:string}) {
                         )} de compras em andamento.`
                       : ''}
                   </p>
+                  {(() => {
+                    const last = lastPurchaseEvidence(supplies, product.id);
+                    return last && <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-400">Última compra recebida: <b className="text-zinc-200">R$ {last.price.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b> por {last.unit}{last.supplier ? ` · ${last.supplier}` : ''} · {new Date(last.date).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</p>;
+                  })()}
                 </details>
               )}
             </article>
