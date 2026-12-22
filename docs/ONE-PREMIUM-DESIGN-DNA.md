@@ -114,6 +114,15 @@ Parâmetro permanente de avaliação (21/12/2026). Não são telas a copiar: sã
 
 Critério de aceitação: a candidata é comparada visualmente com estas referências antes de ir à certificação; diferença estrutural não justificada é defeito.
 
+## 9. Composição, densidade e inteligência contextual (22/12/2026)
+
+- **Listas:** sem fileira de etiquetas. Nome e valor na primeira linha; identificação e situação financeira; endereço; rota/entregador; rodapé com estado em texto colorido e chevron.
+- **Cabeçalho e busca:** `PageHeader` numa linha a partir de 320px; busca e filtro na mesma linha; uma só entrada de busca por tela. Recuo lateral único (o do shell).
+- **Contadores e painéis:** contagem só quando há recorte; painel inteiramente zerado não aparece; bloco sem dado não ocupa a tela para dizer que não há dado.
+- **Método sob demanda:** explicação de cálculo, cobertura e diagnóstico ficam em "Como ler"/detalhes; a descoberta vem primeiro.
+- **Ligeiro:** um sinal por tela e, na rota, por fase (montagem: troco e cobranças; na rua: próxima parada; conclusão: recebimento a conferir). Entrega concluída nunca equivale a pagamento.
+- **Sem rolagem lateral não basta:** o laboratório reprova dinheiro quebrado em duas linhas, ação de cabeçalho em segunda linha e último item sob a barra inferior (`assertLayoutConformance`).
+
 ## 7. Preservação
 
 Preservar sem regressão: PR #33, correções P0 de cadastro, configuração produtiva (Epoch1, FIN01, origem), assinatura do APK, proteções permanentes, centralidade de notificações, Busca 360, Minha Loja (estrutura), inteligência de clientes e organização do menu Mais.
