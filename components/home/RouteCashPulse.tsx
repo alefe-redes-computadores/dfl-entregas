@@ -78,7 +78,7 @@ export function RouteCashPulse({ routes, deliveries }: { routes: Route[]; delive
                 <p className="break-words text-xs font-bold text-zinc-100">{line.stop}. {line.customer}</p>
                 <p className="mt-0.5 break-all text-[10px] text-zinc-500">{channel} · Pedido {privateMode ? '•••' : orderId}{delivery.ifood_id ? ` · ID ${privateMode ? '•••' : delivery.ifood_id}` : ''}{delivery.completed ? ' · Baixada, conferir' : ''}</p>
                 <p className="mt-0.5 text-[11px] text-zinc-300">{delivery.completed ? 'Cobrança cadastrada' : 'Cobrar'} <strong className="tabular-nums">{showAmount(line.charge)}</strong> · {delivery.completed ? 'bruto' : 'receber'} <strong className="tabular-nums text-emerald-300">{showAmount(line.tendered)}</strong>{line.change > 0 ? <> · troco <strong className="tabular-nums">{showAmount(line.change)}</strong></> : null}</p>
-                {!delivery.completed && line.pixChange > 0 && <p className="mt-0.5 text-[11px] font-semibold text-amber-300">{showAmount(line.pixChange)} do troco previsto via Pix</p>}
+                {!delivery.completed && line.pixChange > 0 && <p className="mt-0.5 text-[11px] font-semibold text-amber-300">Troco via Pix previsto: {showAmount(line.pixChange)}</p>}
               </li>;
             })}
           </ul>}
