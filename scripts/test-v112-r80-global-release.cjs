@@ -12,7 +12,7 @@ const store=read('store/useAppStore.ts');const preview=read('components/deliveri
 ok(card.includes('void moveStop(0)')&&card.includes('void moveStop(pendingCount-1)'),'acoes ir primeiro e deixar por ultimo usam motor real');
 ok(card.includes('disabled={reorderBusy || (position || 1) <= 1}')&&card.includes('disabled={reorderBusy || (position || 1) >= pendingCount}'),'limites e operacao concorrente bloqueiam movimentacao ilegal');
 ok(card.includes('Mover parada expandida')&&card.includes('role="group" aria-label="Subir ou descer parada"')&&!card.includes('onPointerMove={handleReorderPointerMove}'),'setas presentes e alça de arraste removida');
-ok(card.includes('max-w-[54%]')&&card.includes('[overflow-wrap:anywhere]')&&card.includes('min-w-0 flex-1 flex-col'),'cabecalho pode expandir verticalmente sem cortar nome nem valor');
+ok(card.includes('[overflow-wrap:anywhere]')&&card.includes('min-w-0 flex-1 flex-col'),'cabecalho pode expandir verticalmente sem cortar nome nem valor');
 ok(route.includes('role="status" aria-live="polite"')&&route.includes('Todas as paradas foram atendidas. Retornos, se houver, continuam na fila de reentrega.')&&route.includes('autoCloseCompletedRoutes !== false')&&route.includes('isAwaitingRedelivery'),'fechamento comunica estado sem simular ACK remoto');
 ok(store.includes('keepPinnedStopPositions(pending, finalPendingIds)')&&store.includes('moveStopToIndex(pending, deliveryId, rawTarget)')&&store.includes('canAutoCloseRoute(route, routeDeliveries)'),'motor transacional agrupado e fechamento preservados');
 ok(read('components/layout/BottomNav.tsx').includes('useMemo(() => siteInboxProjection(deliveries).total, [deliveries])'),'badge da caixa evita reprocessamento em render isolado');

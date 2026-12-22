@@ -40,7 +40,7 @@ ok(page.includes("routeStartedAt(r) ? 'Na rua' : 'Montando'"),'estado visível e
 ok(page.includes('Todas as rotas abertas já saíram'),'aviso ao selecionar rota despachada');
 ok(page.includes('Somente rotas abertas')===false || page.includes('Somente rotas abertas da operação de hoje')===false,'não promete escolha automática de rotas despachadas');
 const card=read('components/home/DeliveryCard.tsx');
-ok(card.includes('flex min-w-0 flex-wrap items-stretch gap-1.5')&&card.includes('min-w-[40px] flex-1'),'linha de ações responsiva e sem espaço morto');
+ok(require('./lib/design-contracts.cjs').completionRowAdapts(card),'linha de ações responsiva e sem espaço morto');
 ok(card.includes('self-stretch flex-col items-center')&&card.includes('<DeliveryOriginBadge channel={visualOrigin} square/>')&&!card.includes('min-h-[65px] w-7 flex-1'),'faixa da origem acompanha altura do card');
 ok(card.includes('role="group" aria-label="Subir ou descer parada"'),'reordenação e acessibilidade preservadas');
 const suite=read('scripts/test-r228-operation-polish.cjs');

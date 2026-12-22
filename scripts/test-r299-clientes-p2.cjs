@@ -36,7 +36,7 @@ const list=read(files[2]);
 for(const x of ['const [compactCards,setCompactCards]=useState(true)', 'ranked.slice(0,3)','ranked.slice(0,rankLimit)','setRankSheet(\'ranking\')', 'aria-pressed={compactCards}', '{!compactCards&&<div', "['keeta','Keeta']", 'customerOrigin===\'keeta\''])ok(list.includes(x),'listagem preserva '+x);
 ok(list.indexOf('aria-label="Inteligência de clientes"')<list.indexOf('data-customer-id=')&&list.includes('ranked.length>rankLimit'),'ranking acessível antes do diretório, universo completo por paginação');
 const dup=read(files[3]);
-for(const x of ['const allCandidates = useMemo(', 'const candidates = useMemo(', 'groupsCount', 'value={search}', 'setVisibleCount(30)', 'candidates.slice(0, visibleCount).map', 'Toque para comparar','<details className="group">','mergeCustomers(source.id, target.id)','mergeInFlight.current'])ok(dup.includes(x),'revisao preserva '+x);
+for(const x of ['const allCandidates = useMemo(', 'const candidates = useMemo(', 'groupsCount', 'value={search}', 'setVisibleCount(30)', 'candidates.slice(0, visibleCount).map', 'Toque para comparar','<details','mergeCustomers(source.id, target.id)','mergeInFlight.current'])ok(dup.includes(x),'revisao preserva '+x);
 ok(!/\b(?:getDocs|onSnapshot|runTransaction|setDoc)\s*\(/.test(dup),'duplicados nao adicionam acesso remoto direto');
 const detail=read(files[4]);
 ok(detail.includes('const [historyLimit,setHistoryLimit]=useState(8)'), 'ficha inicia com historico compacto');

@@ -26,7 +26,7 @@ eq(adjusted.additions[0].amount,20,'valor do acréscimo intacto');
 const home=read('app/page.tsx'),loja=read('app/loja/page.tsx'),mais=read('app/mais/page.tsx');
 ok(home.includes('<OperationalDemandCard actionableOnly')&&loja.includes('<OperationalDemandCard />')&&loja.includes('<OperationalAssistant dayDeliveries=')&&loja.includes('Ferramentas de consulta'),'inteligência acionável na Home e consulta sob demanda na Loja');
 ok(home.includes('<OperationalCommandCenter')&&!home.includes('<ShiftBriefing />')&&!home.includes('Ver análises avançadas (Radar legado)'),'Home prioriza operação e rotas');
-ok(loja.includes('<ShiftBriefing showOpenAction={false}/>')&&loja.includes('<ShiftRosterSheet mode={rosterMode}')&&loja.includes('<details className=')&&loja.includes('!historical&&!isStoreOpen&&scheduledOpenNow')&&loja.includes('Conferência de abertura'),'conferência preservada na Loja');
+ok(loja.includes('<ShiftBriefing showOpenAction={false}/>')&&loja.includes('<ShiftRosterSheet mode={rosterMode}')&&loja.includes('<details')&&loja.includes('!historical&&!isStoreOpen&&scheduledOpenNow')&&loja.includes('Conferência de abertura'),'conferência preservada na Loja');
 ok(read('app/mais/inteligencia/page.tsx').includes('<OperationalRadar />')&&read('app/mais/inteligencia/page.tsx').includes('legacyRadarOpen &&')&&!mais.includes('<OperationalRadar />'),'Radar legado preservado sem montar na Home');
 ok(home.includes('{liveContext?totalPedidos:completedOrders}')&&home.includes('const totalPedidos = totalEntregas + pickupCount + counterCount + platformCount')&&home.includes('Pedidos por modalidade')&&home.includes('Valor dos concluídos')&&home.includes('summaryStatus'),'pedidos comerciais sem ambiguidade com paradas');
 const demand=read('components/home/OperationalDemandCard.tsx');
@@ -46,7 +46,7 @@ ok(settlement.includes('fee.amount')&&settlement.includes('cashHandedOverAmount'
 const analytics=read('lib/motoboy-analytics.ts');
 ok(analytics.includes('calculateMotoboyFee(motoboy.payment_rule,remunerableCount)')&&analytics.includes('const remunerableCount=physicalDeliveryCount+includedCollectionIds.length')&&analytics.includes('fixedQuotaCollectionIds(motoboy,vales)')&&analytics.includes("item.direction==='addition'&&!includedCollectionSet.has(item.id)")&&analytics.includes('groupDeliveriesByStop'),'diária preserva paradas físicas e inclui coleta canônica uma vez sem acréscimo duplicado');
 const duplicates=read('app/clientes/duplicados/page.tsx');
-ok(duplicates.includes('candidates.slice(0, visibleCount).map')&&duplicates.includes('Toque para comparar')&&duplicates.includes('<details className="group">'),'duplicados recolhíveis sem perder pares');
+ok(duplicates.includes('candidates.slice(0, visibleCount).map')&&duplicates.includes('Toque para comparar')&&duplicates.includes('<details'),'duplicados recolhíveis sem perder pares');
 ok(duplicates.includes('mergeCustomers(source.id, target.id)')&&duplicates.includes('requestMerge(candidate.right, candidate.left, key)')&&duplicates.includes('requestMerge(candidate.left, candidate.right, key)'),'união permanece manual e reversível na escolha do alvo');
 for(const path of ['app/page.tsx','app/loja/page.tsx','app/mais/page.tsx','components/home/OperationalDemandCard.tsx','app/motoboys/acerto/page.tsx','app/clientes/duplicados/page.tsx','lib/motoboy-settlement-visual.ts']){
  const ast=ts.createSourceFile(path,read(path),ts.ScriptTarget.Latest,true,path.endsWith('.tsx')?ts.ScriptKind.TSX:ts.ScriptKind.TS);

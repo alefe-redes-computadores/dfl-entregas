@@ -28,7 +28,7 @@ ok(touch.includes('Capacitor.isNativePlatform()')&&touch.includes('Haptics.impac
  'feedback tátil leve e seguro, somente no nativo');
 ok(common.includes('StaffPageHeader')&&common.includes('StaffMetric')&&common.includes('StaffEmpty')&&common.includes('StaffNavRow')&&common.includes('StaffPanel'),
  'fundação premium compartilhada entre telas');
-ok(common.includes('min-h-14')&&common.includes('rounded-[23px]'),'áreas de toque e cards compactos');
+ok(require('./lib/design-contracts.cjs').touchTarget(common),'áreas de toque e cards compactos');
 const portal=read(files[3]);
 ok(!portal.includes('window.alert(')&&!portal.includes('window.confirm('),'portal sem pop-ups nativos');
 ok(portal.includes('toast.warning(')&&portal.includes('toast.success(')&&portal.includes('toast.error('),'feedback de erro e sucesso no portal');

@@ -17,6 +17,15 @@ Vale para todos os executores e sessões. `CLAUDE.md` é carregado pelo Claude C
 12. **Design DNA é autoridade sistêmica (ABSOLUTE DESIGN DNA GOLD).** Referências aprovadas (PDFs, cadernos visuais, protótipos, capturas comentadas e adendos) valem para todas as interfaces pertinentes, não só para as telas apontadas; uma única autoridade visual compartilhada (`docs/ONE-PREMIUM-DESIGN-DNA.md`); imagens e mensagens compartilhadas têm qualidade de documento comercial; nenhum refinamento visual esconde inconsistência financeira, comercial ou operacional. Certificar com capturas comparadas às referências em cenários representativos (vazio/preenchido, valores pequenos/grandes, textos curtos/longos, singular/plural, vários pedidos/rotas, carregamento/erro/sucesso, larguras diferentes); TypeScript, ausência de overflow e CI verde não certificam visual. O padrão aprovado é piso.
 13. **Linguagem e estado.** Contadores com singular e plural reais (nunca "(s)"); prévia não afirma no passado o que ainda não aconteceu nem declara quitação; limitação técnica de aparelho fica sob divulgação progressiva.
 
+## Governança de testes (22/12/2026)
+
+**Testes protegem contratos e qualidade. Não congelam implementações obsoletas nem impedem evoluções autorizadas.**
+
+- Preservar: proteções funcionais, financeiras, relacionais, operacionais e de segurança; contratos de integração, persistência, sincronização, idempotência e integridade.
+- Teste que exige classe, texto, estrutura ou dimensão antiga depois de uma evolução autorizada é obsoleto: atualizar para a finalidade (toque, leitura, alcance, ausência de corte), mantendo ou fortalecendo a cobertura. Usar `scripts/lib/design-contracts.cjs`.
+- Proibido: regredir a interface ou manter/esconder estrutura inútil para satisfazer seletor; enfraquecer teste para obter verde; tratar ausência de overflow ou CI verde como homologação.
+- Todo contrato novo deve reprovar quando a finalidade se perde.
+
 ## Proteções permanentes (não relaxar)
 Dados locais e sessão; Epoch1/FIN01; assinatura do APK; proteção contra duplicidade; certificação independente antes do APK; homologação física antes do merge; aprovação do proprietário antes da publicação; nunca push em `main`; nunca enviar mensagens reais a clientes; Guardian ONE é dono de textos, políticas e envio de mensagens ao cliente (aqui só UX).
 

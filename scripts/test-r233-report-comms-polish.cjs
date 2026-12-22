@@ -89,7 +89,7 @@ ok(motoboyForm.includes('Não exigir acerto financeiro') && motoboyForm.includes
 ok(read('lib/motoboy-settlement-tasks.ts').includes('motoboy.settlement_required !== false'), 'fila de acerto respeita dispensa sem ignorar entrega real');
 
 const card = read('components/home/DeliveryCard.tsx');
-ok(card.includes('className="flex h-10 min-w-[40px] flex-1 items-center justify-center rounded-xl border border-emerald-500/25 bg-emerald-500/[.065]') && !card.includes('<span className="truncate">{copyBusy ?'), 'card compacto tem ação copiar por ícone com área de toque');
+ok(/aria-label=[^>]*[Cc]opi/.test(card) && /min-w-\[(?:4\d|[5-9]\d)px\]/.test(card) && require('./lib/design-contracts.cjs').touchTarget(card) && !card.includes('<span className="truncate">{copyBusy ?'), 'card compacto tem ação copiar por ícone com área de toque');
 ok(card.includes("aria-label={copyBusy ? 'Copiando mensagem'") && card.includes('void copyStop();'), 'cópia preserva acessibilidade e handler');
 ok(card.includes("if (dx < 0 && swipeCanCompleteOrUndo) void handleTriggerAction('complete')"), 'desfazer baixa por arrasto não foi removido');
 

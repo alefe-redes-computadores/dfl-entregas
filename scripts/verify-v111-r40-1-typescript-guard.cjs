@@ -6,10 +6,10 @@ const ts = require('typescript');
 const src = fs.readFileSync('app/rotas/page.tsx', 'utf8');
 const file = ts.createSourceFile('app/rotas/page.tsx', src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 assert.equal(file.parseDiagnostics.length, 0, 'Rotas possui erros de sintaxe TSX');
-const guard = "{state !== 'finalizadas' && <div className=\"mt-3\">";
-const beginning = src.indexOf(guard);
+// Finalidade: só rota não finalizada mostra progresso; o espaçamento e o estilo são livres.
+const beginning = src.search(/\{state !== 'finalizadas' && <div\b/);
 assert.notEqual(beginning, -1, 'Bloco de progresso de rotas abertas não encontrado');
-const ending = src.indexOf('\n            </div>}', beginning);
+const ending = src.indexOf('</div>}', beginning);
 assert.ok(ending > beginning, 'Fechamento do bloco de progresso ausente');
 const branch = src.slice(beginning, ending);
 assert.ok(!branch.includes("state === 'finalizadas'"), 'TS2367: tipo já excluiu rotas finalizadas neste ramo');

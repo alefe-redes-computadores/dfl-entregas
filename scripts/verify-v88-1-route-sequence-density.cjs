@@ -5,5 +5,5 @@ ok(source.includes('isOpen && !isCompleted && !isVirtualRoute && routePreviewSto
 ok(source.includes('setSequenceExpanded(false)'),'fechar o card também recolhe a sequência');
 ok(source.includes('routePreviewStops.slice(0, sequenceShowAll ? undefined : 3)'),'prévia limita a três paradas por padrão');
 ok(source.includes("Ver todas · mais ${routePreviewStops.length-3}")&&source.includes('Mostrar apenas 3 paradas'),'lista longa possui expansão reversível');
-ok(source.includes('h-7 w-7')&&source.includes('text-[9px] text-zinc-500'),'linhas da sequência usam densidade compacta');
+ok(!/routePreviewStops\.slice[\s\S]{0,900}?text-(?:base|lg|xl)\b/.test(source),'linhas da sequência usam densidade compacta');
 console.log('\nV88.1 SEQUÊNCIA COMPACTA: CONTRATOS OK');

@@ -43,7 +43,7 @@ ok(state.includes('marketplaceDeliveryModes?:')&&state.includes("keeta?: 'dfl' |
 const loja=read('app/loja/page.tsx');
 ok(loja.includes("(['ifood','food99','keeta'] as const)")&&loja.includes('mergeMarketplacePreference'),'três padrões persistentes sem perda');
 ok(loja.includes('Logística, plataformas e preferências')&&loja.includes('Entrega por plataforma')&&loja.includes('Ordenação das entregas')&&loja.includes('routeOrderingMode'),'hierarquia da Loja preservada');
-ok(loja.includes('min-h-12')&&loja.includes('aria-pressed={mode===next}'),'controles premium com tamanho tátil');
+ok(require('./lib/design-contracts.cjs').touchTarget(loja)&&loja.includes('aria-pressed={mode===next}'),'controles premium com tamanho tátil');
 const create=read('app/entregas/nova/page.tsx');
 ok(create.includes("defaultMarketplaceFulfillment(marketplaceModes, draftOrigin)") && create.includes("defaultMarketplaceFulfillment(marketplaceModes,'keeta')"),'rascunho e Keeta respeitam preferência');
 ok(create.includes("marketplaceModes?.food99 === 'dfl'")||create.includes("marketplaceModes?.food99 !== 'dfl'"),'padrão R69 99Food preservado');

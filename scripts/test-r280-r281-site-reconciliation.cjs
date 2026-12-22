@@ -51,7 +51,7 @@ ok(panel.includes('siteManualReviewCandidates')&&panel.includes('manualReference
 ok(panel.includes('disabled={requiresManualReview}')&&panel.includes('Conferi: é outro pedido'),'possível correspondência impede seleção acidental da rota');
 ok(panel.includes('archiveSiteDelivery(archiveId,reason)')&&store.includes("source_system !== 'dfl_site'"),'preserva ação transacional e autoridade Site');
 ok(panel.includes('siteHistoryCompactId(item)')&&panel.includes('siteHistoryTime(item)')&&panel.includes('Ver detalhes do pedido')&&panel.includes('Mostrar ID completo')&&panel.includes('{item.external_order_id||item.order_id||item.id}')&&panel.includes('{delivery.external_order_id||delivery.order_id||delivery.id}'),'histórico compacto e IDs integrais disponíveis sob demanda');
-ok(panel.indexOf('R281: histórico')>panel.indexOf('className="flex items-center gap-3 rounded-[20px]'),'histórico após a caixa ativa');
+ok(panel.indexOf('R281: histórico')>panel.indexOf('Pedidos do Site · Ativos'),'histórico após a caixa ativa');
 ok(pre.includes('scripts/test-r280-r281-site-reconciliation.cjs'),'regressão permanente no PRE-APK');
 const legacy=fs.readFileSync('scripts/verify-v111-r68-premium-ux.cjs','utf8');
 ok(legacy.includes('Pedido individual identificado: código curto e ID integral acessível')&&legacy.includes("site.includes('Mostrar ID completo')"),'R68 atualizado para aceitar apresentação compacta sem ignorar ID integral');

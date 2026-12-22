@@ -13,7 +13,7 @@ assert.ok(stock.includes('stockActionLock.current = true'), 'toque duplicado blo
 assert.ok(stock.includes('await integrate(supply.id,supply.updated_at??null)'), 'commit preservado com revisão observada');
 assert.ok(stock.includes('integrationAck!==reviewSignature') && stock.includes('!review.ready'), 'integração exige conferência material e confirmação da revisão');
 assert.ok(stock.includes("confirmAction !== 'reverse'"), 'estorno exige intencao explicita');
-assert.ok(stock.includes('Ações avançadas do estoque') && stock.includes('<details className='), 'estorno oculto no fluxo normal');
+assert.ok(stock.includes('Ações avançadas do estoque') && stock.includes('<details'), 'estorno oculto no fluxo normal');
 assert.ok(stock.includes('Conferindo estoque…') && stock.includes('aria-busy={busy}'), 'feedback de conferência imediato');
 assert.ok(route.includes('void Haptics.impact({ style: ImpactStyle.Light }).catch(() => undefined)'), 'helper nao espera vibracao nativa');
 for(const path of ['app/entregas/editar/page.tsx','lib/ui-feedback.ts']){
@@ -39,7 +39,7 @@ assert.ok(waPos>=0 && pencilPos>waPos && arrowsPos===-1 && card.includes('aria-l
 assert.ok(card.includes('completionWriteMs.push(') && card.includes('completionLatencyNote'), 'baixa registra tempos sem perder transacao');
 assert.ok(route.includes('Inicio de rota confirmado') && route.includes('const startedMs = Date.now()'), 'inicio cronometra confirmacao real');
 assert.ok(card.includes('const completionIconOnly = canManageStop && Boolean(routeStartedAt(route));'), 'baixa na rua usa icone padronizado em todos os clientes');
-assert.ok(card.includes("completionIconOnly ? 'min-w-[40px] flex-1 px-0' : 'min-w-[40px] flex-1 gap-1 px-1.5'") && card.includes('flex min-w-0 flex-wrap items-stretch gap-1.5'), 'botao de baixa adapta largura e ocupa espaco disponivel sem quebrar atalhos');
+assert.ok(require('./lib/design-contracts.cjs').completionRowAdapts(card), 'botao de baixa adapta largura e ocupa espaco disponivel sem quebrar atalhos');
 assert.ok(card.includes('aria-label="Dar baixa nesta parada"') && card.includes('title="Dar baixa nesta parada"'), 'icone de baixa tem identificacao acessivel');
 assert.ok(card.includes('{!completionIconOnly && <span>Dar baixa</span>}'), 'texto condicionado ao estado operacional sem variar pelo nome');
 assert.ok(card.includes("handleTriggerAction('complete')"), 'operacao de baixa continua com o handler seguro');

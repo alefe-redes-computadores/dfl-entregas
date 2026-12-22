@@ -33,7 +33,7 @@ ok(card.includes('href={withCurrentOperationalReturnTo(`/entregas/editar?id=${en
 ok(card.includes('data-no-card-swipe="true"')&&card.includes('event.stopPropagation(); impact(ImpactStyle.Light);'),'link nao ativa swipe');
 ok(card.includes('role="alert" aria-label="Pendência da parada"'),'alerta acessivel');
 ok(card.includes('!delivery.completed && !cardIssue && addressQuality.needsReview'),'alerta de endereco nao duplica');
-ok(card.includes('relative overflow-hidden rounded-[18px] transition-colors duration-150')&&card.includes('transition-[opacity,color,transform] duration-150'),'R86 cards preservada');
+ok(require('./lib/design-contracts.cjs').cardAnimatesColorOnly(card),'R86 cards preservada');
 for(const test of ['scripts/test-v112-r85-message-policy.cjs','scripts/test-v112-r86-form-feedback.cjs','scripts/test-v112-r87-operational-cards.cjs'])ok(pre.includes(test),'preapk contem '+test);
 ok(!/\b(getDoc|getDocs|onSnapshot|collection|query)\s*\(/.test(fs.readFileSync(f,'utf8')),'zero leituras remotas');
 console.log('V112 R87: '+passed+' contratos aprovados');

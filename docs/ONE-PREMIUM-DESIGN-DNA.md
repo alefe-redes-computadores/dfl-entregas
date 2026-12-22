@@ -123,6 +123,8 @@ Critério de aceitação: a candidata é comparada visualmente com estas referê
 - **Ligeiro:** um sinal por tela e, na rota, por fase (montagem: troco e cobranças; na rua: próxima parada; conclusão: recebimento a conferir). Entrega concluída nunca equivale a pagamento.
 - **Sem rolagem lateral não basta:** o laboratório reprova dinheiro quebrado em duas linhas, ação de cabeçalho em segunda linha e último item sob a barra inferior (`assertLayoutConformance`).
 
+Testes: protegem finalidade, não aparência — regra canônica em `AGENTS.md` (Governança de testes); contratos reutilizáveis em `scripts/lib/design-contracts.cjs`.
+
 ## 7. Preservação
 
 Preservar sem regressão: PR #33, correções P0 de cadastro, configuração produtiva (Epoch1, FIN01, origem), assinatura do APK, proteções permanentes, centralidade de notificações, Busca 360, Minha Loja (estrutura), inteligência de clientes e organização do menu Mais.

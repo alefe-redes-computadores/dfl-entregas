@@ -10,7 +10,7 @@ for(const file of ['components/home/DeliveryCard.tsx','components/home/RouteAcco
 }
 const card=read('components/home/DeliveryCard.tsx'),route=read('components/home/RouteAccordion.tsx'),stock=read('app/estoque/page.tsx'),store=read('store/useAppStore.ts');
 ok(!card.includes('handleReorderPointerDown')&&!card.includes('GripVertical')&&!card.includes('setPointerCapture(event.pointerId)'),'arraste e alça removidos por completo');
-ok(card.includes('role="group" aria-label="Subir ou descer parada" className="flex')&&card.includes('Mover para…')&&card.includes('Fixar'),'setas visíveis com seletor e trava');
+ok(require('./lib/design-contracts.cjs').visibleGroup(card,'Subir ou descer parada')&&card.includes('Mover para…')&&card.includes('Fixar'),'setas visíveis com seletor e trava');
 ok(card.includes('disabled={reorderBusy || (position || 1) <= 1}')&&card.includes('disabled={reorderBusy || (position || 1) >= pendingCount}'),'limites, operação concorrente e clique duplo protegidos');
 ok(route.includes('stopGroup.pending[0] || stopGroup.representative')&&route.includes('stopDeliveries={stopGroup.deliveries}'),'parada ainda pendente representada corretamente após baixar um pedido agrupado');
 ok(store.includes('moveStopToIndex(pending, deliveryId, rawTarget)')&&store.includes('keepPinnedStopPositions(pending, finalPendingIds)'),'autoridade transacional preservada');
