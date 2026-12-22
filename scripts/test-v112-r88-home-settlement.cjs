@@ -51,11 +51,11 @@ ok(home.includes('siteInboxProjection(allDeliveries)') && home.includes('count: 
 ok(header.includes('Falha na atualização · Tentar novamente')&&header.includes('refreshNow(true)'),'erro de sync com nova tentativa');
 ok(!header.includes('Offline / Erro'),'erro temporario nao se passa por offline');
 ok(settle.includes('settlementRouteOrder(data.routeBreakdown)')&&settle.includes('settlementEquation'),'acerto ordenado sem alterar calculo');
-ok(card.includes('IFOOD  /  MOTOBOY CONFIRMA')&&card.includes('IFOOD  /  LOJA CONFIRMA'),'imagem segue responsabilidade do motoboy');
-ok(card.includes('ifoodVisibleOrders.forEach')&&card.includes('CÓDIGO: ${codeLabel}')&&card.includes('ID: ${idLabel}'),'imagem lista IDs e codigos individuais');
+ok(card.includes('iFood: você confirma a entrega no portal')&&card.includes('iFood: colete o código e informe à loja'),'imagem segue responsabilidade do motoboy');
+ok(card.includes("group.deliveries.filter(item => item.origin === 'ifood').forEach")&&card.includes('Código ${codeLabel}')&&card.includes('ID: ${idLabel}'),'imagem lista IDs e codigos individuais');
 ok(card.includes('driverConfirmsIfood ?')&&card.includes('confirmacao-entrega-propria.ifood.com.br'),'portal na imagem so para motoboy');
-ok(card.includes('ifoodPanelHeight + 34'),'imagem reserva area dinamica');
-ok(card.includes('detailedIfoodInstructions ? 128 : 0') && card.includes('Código salvo no DFL NÃO confirma no portal'),'R85: reserva de 128px usada para orientacoes reais de confirmacao');
+ok(card.includes('canvas.height = Math.min(Math.max(830, y + 110)'),'imagem reserva area dinamica');
+ok(card.includes('...(detailedIfoodInstructions ?') && card.includes('Código salvo no DFL NÃO confirma no portal'),'R85: orientacoes reais de confirmacao so no modo orientado');
 ok(home.includes('!extractLatLngFromMapsUrl(delivery.maps_link)') && home.includes('!/\\b\\d{1,5}\\b/'),'R77: numero e coordenadas continuam validados');
 ok(pre.includes('scripts/test-v112-r88-home-settlement.cjs'),'teste incluido no preapk');
 for(const file of ['components/home/OperationalCommandCenter.tsx','components/layout/Header.tsx','app/motoboys/acerto/page.tsx','lib/route-share-card.ts']){

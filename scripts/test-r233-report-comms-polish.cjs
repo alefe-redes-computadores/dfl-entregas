@@ -107,7 +107,7 @@ ok(!wa.includes('msg2.push(`💰 *Dinheiro da rota:* conferir a Mensagem 3`)'), 
 ok(!wa.includes("msg2.push('   ↳ 🔴 Confirmar pelo portal ao fim do checklist.')"), 'checklist sem aviso portal por parada');
 ok(wa.includes('*Cobrar:* R$ ${valueStr}') && wa.includes("📝 *Referência:* ${delivery.observation}"), 'pagamento e observação com rótulos sem ambiguidade');
 const image = read('lib/route-share-card.ts');
-ok(image.includes('requiredChecks') && image.includes('Sem códigos ou Pix pendentes'), 'imagem não apresenta falsa pendência de zero códigos');
+ok(image.includes('requiredChecks') && image.includes('pendingCodes > 0 ?') && !image.includes('Sem códigos ou Pix pendentes'), 'imagem não apresenta falsa pendência de zero códigos nem "sem pendências" ao lado de um ID que falta');
 const settlement = read('app/motoboys/acerto/page.tsx');
 ok(settlement.includes('const displayAdjustments=existing?.settlement_adjustments||adjustments;'), 'texto/imagem usam snapshot de ajustes do registro de acerto');
 ok(settlement.includes('displayAdjustments.filter(item=>item.direction') && (settlement.match(/settlementAdjustmentText\(adjustmentKindLabel\(item\),item\.description\)/g)||[]).length===2 && read('lib/motoboy-settlement-visual.ts').includes('Motivo não informado'), 'motivos de abatimento e acréscimo aparecem após registro');

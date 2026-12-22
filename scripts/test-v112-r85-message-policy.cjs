@@ -16,7 +16,7 @@ ok(route.includes('route.motoboy_id?motoboys.find(m=>m.id===route.motoboy_id):le
 ok(route.includes('ifoodConfirmationMode={ifoodConfirmationMode}')&&route.includes('stops: stopPoints,\n      }, ifoodConfirmationMode, messageDetailMode)'),'checklist e imagem por motoboy');
 ok(card.includes('delivery.order_index + 1 : undefined, ifoodConfirmationMode, messageDetailMode)'),'copiar cada parada com modo atual');
 ok(check.includes('driverConfirmsIfood')&&check.includes('target="_blank" rel="noopener noreferrer"'),'checklist tela tem portal seguro e condicional');
-ok(image.includes('detailedIfoodInstructions ? 128 : 0')&&image.includes('IFOOD  /  MOTOBOY CONFIRMA'),'imagem com bloco dedicado sem sobreposicao');
+ok(image.includes('...(detailedIfoodInstructions ?')&&image.includes('iFood: você confirma a entrega no portal'),'imagem com bloco dedicado sem sobreposicao');
 ok(image.includes('pendingCodes')&&image.includes('paintDflBrand'),'identidade premium e contagem preservadas');
 ok(!/\b(?:getDocs|onSnapshot|runTransaction|collection)\s*\(/.test(wa+image+check),'sem queries/listeners nos geradores');
 ok(read('scripts/pre-apk.cjs').includes("'scripts/test-v112-r85-message-policy.cjs'"),'novo teste no PRE-APK');

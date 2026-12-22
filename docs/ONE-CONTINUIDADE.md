@@ -44,3 +44,7 @@ Ponto de entrada para quem assume o repositório. Regras ficam em `AGENTS.md`; a
 - Relatórios: variação do valor dos pedidos decomposta em quantidade e valor médio (mínimo de 10 pedidos por período).
 - ONE SHARE: troco por parada na imagem do checklist; mensagens usam o nome real da rota.
 - Aberto: conferir o mapa L01–L28 contra estas entregas; laboratório visual das imagens de rota unificada.
+
+## DE04 · checklist de saída em imagem (22/12/2026)
+
+Referência enviada pelo proprietário (proposta visual, piso de qualidade). Aplicada em `lib/route-share-card.ts`: indicadores, valores previstos por forma, paradas com cobrança e troco, ID/código iFood no próprio pedido e "Ligeiro · Antes de sair" só com pendências reais. Corrigido de passagem: o total a receber somava pedidos Pix duas vezes. Regras financeiras e motor de caixa inalterados. Próximos artefatos ONE SHARE a alinhar: demonstrativo do acerto e mensagens de texto.

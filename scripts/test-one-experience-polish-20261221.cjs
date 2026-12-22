@@ -2,8 +2,8 @@
 const assert=require('node:assert/strict');const fs=require('node:fs');let n=0;const ok=(c,m)=>{assert.ok(c,m);n++;};
 const r=f=>fs.readFileSync(f,'utf8');
 const card=r('lib/route-share-card.ts');
-ok(/pago' : 'pagos'/.test(card)&&/código' : 'códigos'/.test(card),'checklist: singular/plural');
-ok(/if \(pendingCodes > 0\) summaryStats\.push/.test(card)&&!/\$\{pendingCodes\} códigos`, 675/.test(card),'checklist: não exibe "0 códigos"');
+ok(/'pedido já pago' : 'pedidos já pagos'/.test(card)&&/countLabel\(pendingCodes,'código iFood','códigos iFood'\)/.test(card),'checklist: singular/plural');
+ok(/pendingCodes > 0 \?/.test(card)&&/drinkUnits \?/.test(card),'checklist: não exibe "0 códigos" nem "0 bebidas"');
 ok(/Nada a cobrar na entrega/.test(card)&&!/\$\{cardOrders\.length\} maquininha`/.test(card),'checklist: sem contadores zerados');
 const d=r('app/despesas/page.tsx');ok(!/capitalize/.test(d)&&(d.match(/first-letter:uppercase/g)||[]).length===2,'despesas: "de" não vira "De"');
 ok(!/Motoboys ativos/.test(d),'despesas: rótulo sem truncamento');
@@ -18,7 +18,7 @@ const leaks=[];for(const f of [...walk('app'),...walk('components')]){fs.readFil
 ok(leaks.length===0,'interface sem identificadores técnicos: '+leaks.join(', '));
 const dup=r('app/clientes/duplicados/page.tsx');ok(/nothingToReview&&<div role="status"/.test(dup)&&/\{!nothingToReview&&<>/.test(dup)&&/candidates\.length>0&&<details/.test(dup),'duplicados: estado vazio único, sem acordeões e contadores zerados');
 const ci=r('app/clientes/inteligencia/page.tsx');ok(/<PageHeader eyebrow="Relacionamento com clientes"/.test(ci)&&!/pedido\(s\)|tentativa\(s\)/.test(ci),'inteligência de clientes: cabeçalho compartilhado e plural humano');
-ok(/receivableTotal/.test(card)&&/não é confirmação de recebimento/.test(card),'rota: total a receber é previsão, nunca recebimento');
+ok(/receivableTotal = sum\(charges\)/.test(card)&&/não é confirmação de recebimento/.test(card)&&!/\.\.\.chargeable, \.\.\.pendingPix/.test(card),'rota: total a receber é previsão, sem somar Pix duas vezes');
 ok(/names\.length > 1 \? `/.test(card)&&/PEDIDOS/.test(card),'rota: parada com vários pedidos não esconde clientes');
 ok(!/cobrança\(s\)/.test(card),'rota: plural humano');
 {const fs=require('node:fs'),path=require('node:path'),a=require('node:assert/strict');
@@ -31,8 +31,8 @@ const fixed=/(\$?\{[\w.?]+\}) (pedidos|paradas|rotas|entregas|clientes|produtos|
 const bad=['app','components','lib'].flatMap(walk).flatMap(f=>fs.readFileSync(f,'utf8').split('\n').flatMap((line,n)=>{const m=line.match(fixed);return m&&!/===\s?1|>\s?1|length>1/.test(line)&&!/staffProjection|estoque\/relatorios/.test(f)?[f+':'+(n+1)+' '+m[0]]:[]}));
 a.deepEqual(bad,[],'contagem seguida de substantivo concorda em número');}
 {const fs=require('node:fs'),a=require('node:assert/strict');const card=fs.readFileSync('lib/route-share-card.ts','utf8');
-a.match(card,/\[orderCount,origins,status, changeLabel,/,'a imagem leva o troco da parada, como o texto');
-a.ok(!card.includes("'PENDENTE'"),'ID iFood ausente em linguagem humana');}
+a.match(card,/Receber R\$ \$\{money[\s\S]*Troco R\$/,'a imagem leva o troco da parada, como o texto');
+a.ok(!card.includes("'PENDENTE'")&&card.includes('ID do pedido pendente'),'ID iFood ausente em linguagem humana');}
 console.log('test-one-experience-polish: '+n+' verificações ok.');
 {const fs=require('node:fs'),path=require('node:path'),a=require('node:assert/strict');
 const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(d,e.name)):/\.tsx?$/.test(e.name)?[path.join(d,e.name)]:[]);
