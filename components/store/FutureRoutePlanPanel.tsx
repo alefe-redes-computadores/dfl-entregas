@@ -26,7 +26,7 @@ export function FutureRoutePlanPanel(){
   return <section aria-label="Prévia de rotas futuras" className="rounded-[20px] border border-sky-500/20 bg-sky-500/[.045] p-3.5">
     <button type="button" aria-expanded={expanded} onClick={()=>{setExpanded(v=>!v);setClock(Date.now());}} className="flex min-h-11 w-full items-center gap-2 text-left">
       <CalendarClock size={18} className="shrink-0 text-sky-300"/>
-      <span className="min-w-0 flex-1"><span className="block text-xs font-black text-zinc-100">Prévia de rotas futuras</span><span className="block text-[10px] text-zinc-400">{entries.length} pedido{entries.length===1?'':'s'} aprovado{entries.length===1?'':'s'} aguardando horário</span></span>
+      <span className="min-w-0 flex-1"><span className="block text-xs font-black text-zinc-100">Prévia de rotas futuras</span><span className="block text-[10px] text-zinc-400">{entries.length?`${entries.length} ${entries.length===1?'pedido aprovado':'pedidos aprovados'} aguardando horário`:'Nenhum pedido agendado'}</span></span>
       <ChevronDown size={17} className={`text-zinc-400 ${expanded?'rotate-180':''}`}/>
     </button>
     {expanded&&<div className="mt-3 space-y-2">

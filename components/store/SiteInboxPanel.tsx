@@ -379,7 +379,7 @@ export function SiteInboxPanel({focusedId,openHistoryOnLoad=false}:{focusedId?:s
         </FilterSheet>}
       </article>;
     })}
+    <div className="px-1 text-[10px] leading-relaxed text-zinc-500"><AlertCircle size={14} className="mr-1 inline"/>Offline dá para consultar o que já sincronizou; alocar exige conexão. Retiradas e balcão não entram nesta fila.</div>
     {displayed.length>shown.length&&<button type="button" onClick={()=>setLimit(v=>nextProgressiveCount(displayed.length,v))} className="min-h-11 w-full rounded-xl border border-zinc-700 bg-zinc-900/50 text-xs font-bold text-zinc-300">Mostrar mais · {shown.length} de {displayed.length}</button>}
-    <div className="rounded-xl border border-zinc-800 bg-zinc-900/35 p-3 text-[10px] leading-relaxed text-zinc-500"><AlertCircle size={14} className="mr-1 inline"/>Offline dá para consultar o que já sincronizou; alocar exige conexão. Retiradas e balcão não entram nesta fila.</div>
   </section>;
 }
