@@ -41,7 +41,7 @@ ok(!/\b(?:getDocs|onSnapshot|runTransaction|setDoc)\s*\(/.test(dup),'duplicados 
 const detail=read(files[4]);
 ok(detail.includes('const [historyLimit,setHistoryLimit]=useState(8)'), 'ficha inicia com historico compacto');
 ok(detail.includes('stats.deliveries.slice(0,historyLimit)')&&detail.includes('const next=historyLimit+24;setHistoryLimit(next);writeVisualLimit(historyKey,next)')&&detail.includes('readVisualLimit(historyKey,8)'), 'ficha preserva navegacao progressiva de pedidos');
-ok(detail.includes("customer.origin==='keeta'?'Keeta':'Loja'"), 'ficha preserva identidade Keeta R299 P1');
+ok(detail.includes("customer.origin==='keeta'?'Keeta':")&&detail.includes("'não registrada'"), 'ficha preserva identidade Keeta R299 P1');
 const pre=read('scripts/pre-apk.cjs');
 ok(pre.includes("'scripts/test-r299-clientes-p2.cjs'")&&pre.includes("'scripts/test-r299-core-p1.cjs'"),'PRE-APK inclui P1 e P2');
 console.log(`R299 P2 APROVADA: ${checks} validacoes locais, zero rede e sem modificacao de dados.`);

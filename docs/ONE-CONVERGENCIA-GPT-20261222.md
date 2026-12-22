@@ -53,4 +53,3 @@ Substitui a tabela anterior onde ela citava a `main` do Site.
 | Contexto do Bão (L28) | Sem envelope de fatos combinados com o cliente | Observação do pedido já aparece | Depende de contrato a definir; nada foi inferido |
 
 Pendente para homologação conjunta: revisão de um pedido real de teste do início ao fim, rastreio e Pix.
-
