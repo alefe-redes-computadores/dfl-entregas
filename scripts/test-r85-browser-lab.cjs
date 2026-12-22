@@ -520,7 +520,7 @@ try{
   assert.equal(await page.getByText('Radar de reposição',{exact:true}).count(),0,'no redundant panels by default');
   await page.screenshot({path:path.join(artifacts,'stock-overview-'+width+'.png'),fullPage:true});
   await page.getByRole('button',{name:'Abrir busca do Ligeiro',exact:true}).click();
-  const globalSearch=page.getByRole('dialog',{name:/Busca 360/});
+  const globalSearch=page.getByRole('dialog',{name:/Ligeiro: busca global/});
   await globalSearch.waitFor();
   await globalSearch.getByRole('searchbox').fill('fixture-stop');
   await globalSearch.getByText(/Pedido fixture-stop/).waitFor();
@@ -1304,9 +1304,9 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     await inboxPage.screenshot({path:path.join(artifacts,'gold-inbox-filters-'+width+'.png'),fullPage:true});
   }finally{await inboxPage.close();}
   await page.getByRole('button',{name:'Abrir busca do Ligeiro',exact:true}).click();
-  await page.getByRole('dialog',{name:/Busca 360/}).waitFor();
+  await page.getByRole('dialog',{name:/Ligeiro: busca global/}).waitFor();
   await page.keyboard.press('Escape');
-  await page.getByRole('dialog',{name:/Busca 360/}).waitFor({state:'hidden'});
+  await page.getByRole('dialog',{name:/Ligeiro: busca global/}).waitFor({state:'hidden'});
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Loja has no horizontal overflow');
   await page.screenshot({path:path.join(artifacts,'gold-loja-'+width+'.png'),fullPage:true});
   await page.goto(base+'/',{waitUntil:'domcontentloaded',timeout:120000});
