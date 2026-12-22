@@ -378,6 +378,7 @@ export default function ExpensesPage() {
         </button>
       </section>
 
+      {analytics.count > 0 && <>
       <section className="overflow-hidden rounded-[24px] border border-zinc-800/80 bg-zinc-900/35">
         <div className="border-b border-zinc-800/70 p-4">
           <div className="flex items-center justify-between gap-3">
@@ -414,6 +415,8 @@ export default function ExpensesPage() {
       </section>
 
       <button type="button" aria-expanded={analyticsOpen} onClick={()=>setAnalyticsOpen(v=>!v)} className="mb-3 flex min-h-11 w-full items-center justify-between rounded-xl border border-zinc-800 bg-zinc-900/40 px-3.5 text-left text-xs font-black text-zinc-200"><span>Detalhamento do mês · categorias e motoboys</span><span className="text-[10px] text-zinc-500">{analyticsOpen?'Recolher':'Analisar'}</span></button>
+      </>}
+
       {analyticsOpen && analytics.categories.length > 0 && (
         <section className="rounded-[24px] border border-zinc-800/70 bg-zinc-900/30 p-3.5">
           <div className="mb-3 flex items-center gap-2">
@@ -482,7 +485,8 @@ export default function ExpensesPage() {
         </section>
       )}
 
-      <div className="relative">
+      <div className="flex items-center gap-2">
+      <div className="relative min-w-0 flex-1">
         <Search
           size={17}
           className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-600"
@@ -490,12 +494,10 @@ export default function ExpensesPage() {
         <input
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Buscar descrição, motoboy ou observação"
+          placeholder="Buscar despesa" aria-label="Buscar por descrição, motoboy ou observação"
           className="dfl-search pl-11 pr-4 focus:border-rose-500/50"
         />
       </div>
-
-      <div className="flex items-center gap-2">
         <button type="button" onClick={filterDraft.begin} className={`flex h-11 items-center gap-2 rounded-[16px] border px-3.5 text-[10px] font-black ${(type !== 'todas' || source !== 'todas' || motoboyFilter !== 'todos')?'border-rose-400/30 bg-rose-500/10 text-rose-300':'border-zinc-800 bg-zinc-900/45 text-zinc-500'}`}>
           <SlidersHorizontal size={15} />Filtros
           {(Number(type !== 'todas') + Number(source !== 'todas') + Number(motoboyFilter !== 'todos')) > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-rose-500 px-1 text-[10px] text-white">{Number(type !== 'todas') + Number(source !== 'todas') + Number(motoboyFilter !== 'todos')}</span>}
@@ -673,7 +675,7 @@ export default function ExpensesPage() {
 function Mini({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0 px-3 py-3">
-      <p className="truncate text-[10px] font-black uppercase tracking-wide text-zinc-700">
+      <p className="break-words text-[10px] font-black uppercase leading-tight text-zinc-500">
         {label}
       </p>
       <p className="mt-1 truncate text-[11px] font-black text-zinc-300">

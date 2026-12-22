@@ -681,7 +681,7 @@ export default function ConfirmacoesPage() {
 
   return (
     <div className="dfl-page">
-      <header className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
+      <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
         <button
           onClick={() => router.replace('/mais')}
           className="dfl-icon-button"
@@ -699,7 +699,7 @@ export default function ConfirmacoesPage() {
           </h1>
         </div>
 
-        <div className="col-span-2 flex flex-wrap items-center justify-end gap-2 sm:col-span-1">
+        <div className="flex items-center justify-end gap-2">
         <button
           onClick={() =>
             router.replace(
@@ -709,29 +709,19 @@ export default function ConfirmacoesPage() {
           className="flex h-10 items-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900 px-3 text-[11px] font-black text-zinc-200 active:scale-95"
         >
           <ExternalLink size={14} />
-          Portal
+          <span className="max-[399px]:sr-only">Portal</span>
         </button>
-        <CreateAction label="Nova pendência" onClick={()=>setIsBatchOpen(true)} tone="rose" kind="shield"/>
+        <CreateAction compact label="Nova pendência" onClick={()=>setIsBatchOpen(true)} tone="rose" kind="shield"/>
         </div>
       </header>
 
-      <section className="rounded-[20px] border border-red-500/15 bg-gradient-to-br from-red-500/[0.06] to-zinc-950 px-3.5 py-3">
-        <div className="flex items-start gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-red-500/20 bg-red-500/10 text-red-400">
-            <ShieldCheck size={17} />
-          </div>
-
-          <div>
-            <h2 className="font-heading text-[13px] font-black text-zinc-100">
-              Fila operacional
-            </h2>
-            <p className="mt-0.5 text-[11px] leading-relaxed text-zinc-400">
-              A central organiza os pedidos que ainda estão abertos no DFL. Confirme IDs e códigos durante a rota.
-              Abrir o portal não marca uma confirmação externa como concluída nem dá baixa no DFL.
-            </p>
-          </div>
-        </div>
-      </section>
+      <details className="rounded-2xl border border-red-500/15 bg-red-500/[.04] px-3.5 text-[11px] leading-relaxed text-zinc-400">
+        <summary className="flex min-h-11 cursor-pointer items-center gap-2 font-black text-zinc-200"><ShieldCheck size={15} className="shrink-0 text-red-400" />Como a fila funciona</summary>
+        <p className="pb-3">
+          A central organiza os pedidos que ainda estão abertos no DFL. Confirme IDs e códigos durante a rota.
+          Abrir o portal não marca uma confirmação externa como concluída nem dá baixa no DFL.
+        </p>
+      </details>
 
       <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/40 p-2">
         <div className="flex items-center gap-2">
@@ -825,7 +815,7 @@ export default function ConfirmacoesPage() {
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           aria-label="Buscar pedido, cliente, ID ou código"
-          placeholder="Buscar pedido, cliente, ID ou código"
+          placeholder="Pedido, ID ou código"
           className="dfl-search pl-11 pr-16 focus:border-red-500/50"
         />
         {query && <button type="button" onClick={() => setQuery('')} aria-label="Limpar busca de confirmações" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2 py-2 text-[10px] font-bold text-red-300">Limpar</button>}
