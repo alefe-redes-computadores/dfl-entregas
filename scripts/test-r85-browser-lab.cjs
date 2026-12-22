@@ -100,6 +100,8 @@ export function AuthGuard({children}:{children:React.ReactNode}){
    ] as any}));
  }
  window.addEventListener('dfl:lab-completed-mixed',()=>useAppStore.setState(state=>({deliveries:[...state.deliveries,{...delivery('fixture-completed-wpp','loja','pickup','Retirada WPP sintética',true),manual_commercial_channel:'whatsapp',customer_id:'fixture-mixed-wpp',payment_method:'cartao',is_paid:false},{...delivery('fixture-completed-99','food99','external_delivery','Plataforma 99 sintética',true),customer_id:'fixture-mixed-99',payment_method:null,payment_state:'platform_managed',is_paid:false}] as any})),{once:true});
+ window.addEventListener('dfl:lab-stop-done',()=>useAppStore.setState(state=>({deliveries:[...state.deliveries,{...delivery('fixture-done-stop','loja','delivery','Parada Baixada',true),address_string:'Rua Concluída, 99'}] as any})),{once:true});
+ window.addEventListener('dfl:lab-stop-undone',()=>useAppStore.setState(state=>({deliveries:state.deliveries.filter(d=>d.id!=='fixture-done-stop')})),{once:true});
  window.addEventListener('dfl:lab-completed-restore',()=>useAppStore.setState(state=>({deliveries:state.deliveries.filter(d=>!d.id.startsWith('fixture-completed-'))})),{once:true});
  if(window.sessionStorage.getItem('r85:vi-relations')==='1'){
    useAppStore.setState(state=>({
@@ -368,11 +370,17 @@ try{
   const routeHeader=route.getByRole('button',{name:/Rota Laboratório.*detalhes da rota/});
   if(await routeHeader.getAttribute('aria-expanded')!=='true')await routeHeader.click();
   const stopFilters=route.getByRole('group',{name:'Filtrar paradas da rota'});
+  await route.locator('[data-dfl-origin-rail="store"]').first().waitFor();
+  assert.equal(await stopFilters.count(),0,'nothing completed: three filters would show the same list');
+  await page.evaluate(()=>window.dispatchEvent(new Event('dfl:lab-stop-done')));
   await stopFilters.getByRole('button',{name:/Concluídas/}).click();
-  await route.getByText('Nenhuma parada neste filtro.').waitFor();
+  await route.getByText('Parada Baixada').first().waitFor();
   await stopFilters.getByRole('button',{name:/Pendentes/}).click();
+  await route.getByText('Parada Baixada').first().waitFor({state:'hidden'});
   await route.locator('[data-dfl-origin-rail="store"]').waitFor();
   await stopFilters.getByRole('button',{name:/Todas/}).click();
+  await page.evaluate(()=>window.dispatchEvent(new Event('dfl:lab-stop-undone')));
+  await stopFilters.waitFor({state:'detached'});
   const compactHeader=route.locator('[data-dfl-route-header]');
   assert.equal(await compactHeader.getByText(/paradas concluídas/).count(),0,'RT01-R3 permanent header does not duplicate completion metrics');
   assert.equal(await compactHeader.locator('[data-dfl-route-revenue]').count(),1,'RT01-R3 keeps commercial value');
