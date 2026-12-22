@@ -30,6 +30,9 @@ const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?
 const fixed=/(\$?\{[\w.?]+\}) (pedidos|paradas|rotas|entregas|clientes|produtos|itens|registros|compras|cadastros|avisos)\b/;
 const bad=['app','components','lib'].flatMap(walk).flatMap(f=>fs.readFileSync(f,'utf8').split('\n').flatMap((line,n)=>{const m=line.match(fixed);return m&&!/===\s?1|>\s?1|length>1/.test(line)&&!/staffProjection|estoque\/relatorios/.test(f)?[f+':'+(n+1)+' '+m[0]]:[]}));
 a.deepEqual(bad,[],'contagem seguida de substantivo concorda em número');}
+{const fs=require('node:fs'),a=require('node:assert/strict');const card=fs.readFileSync('lib/route-share-card.ts','utf8');
+a.match(card,/\[orderCount,origins,status, changeLabel,/,'a imagem leva o troco da parada, como o texto');
+a.ok(!card.includes("'PENDENTE'"),'ID iFood ausente em linguagem humana');}
 console.log('test-one-experience-polish: '+n+' verificações ok.');
 {const fs=require('node:fs'),path=require('node:path'),a=require('node:assert/strict');
 const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(d,e.name)):/\.tsx?$/.test(e.name)?[path.join(d,e.name)]:[]);

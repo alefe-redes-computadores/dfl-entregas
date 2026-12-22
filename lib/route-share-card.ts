@@ -161,6 +161,13 @@ export async function buildRouteShareCard(
     const code = group.deliveries.some(item => item.origin === 'ifood' && !orderConfirmationCode(item.confirmation_code));
     const status = pendingCharges.length?driverStopCollectionLabel(pendingCharges):group.deliveries.every(item=>deriveDeliveryPaymentState(item)==='paid')?'PAGO':'SEM COBRANÇA DIRETA';
     const tone = pendingCharges.length ? '#fbbf24' : '#34d399';
+    // O troco de cada parada também vai na imagem, como já vai no texto.
+    const change = unpaid.reduce((sum, item) => {
+      if (item.payment_splits?.length || (item.payment_method && item.payment_method !== 'dinheiro')) return sum;
+      const charge = Math.max(0, Number(item.customer_charge ?? item.value) || 0);
+      return sum + Math.max(0, Math.round(((Number(item.change_for) || 0) - charge) * 100) / 100);
+    }, 0);
+    const changeLabel = change > 0 ? `TROCO R$ ${change.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '';
     roundBox(ctx, 48, y, 984, 140, 20, '#152028');
     roundBox(ctx, 62, y + 38, 64, 63, 16, '#223342');
     text(String(index + 1).padStart(2, '0'), 74, y + 81, '900 28px Arial', '#7dd3fc');
@@ -169,7 +176,7 @@ export async function buildRouteShareCard(
     // O nome tem linha própria: nunca disputa espaço com o bairro.
     text(names.length > 1 ? `${names[0]} +${names.length - 1}` : names[0] || 'Cliente', 148, y + 79, '600 25px Arial', '#cbd5e1', 854);
     const orderCount = group.deliveries.length > 1 ? `${group.deliveries.length} PEDIDOS` : '';
-    text([orderCount,origins,status, code ? 'CÓDIGO' : '', drink ? `BEBIDA: ${drink}` : ''].filter(Boolean).join('  ·  '), 148, y + 117, '700 23px Arial', tone, 854);
+    text([orderCount,origins,status, changeLabel, code ? 'CÓDIGO' : '', drink ? `BEBIDA: ${drink}` : ''].filter(Boolean).join('  ·  '), 148, y + 117, '700 23px Arial', tone, 854);
     y += 150;
   });
   if (skipped) {text(`+ ${skipped} ${skipped===1?'parada':'paradas'} — detalhes no texto enviado`, 54, y + 25, '600 25px Arial', '#94a3b8');y += 43;}
@@ -194,7 +201,7 @@ export async function buildRouteShareCard(
       const id = String(item.ifood_id || '').replace(/\D/g, '');
       const code = String(item.confirmation_code || '').replace(/\D/g, '');
       const number = String(item.order_id || index + 1).trim();
-      const idLabel = id.length === 8 ? id : 'PENDENTE';
+      const idLabel = id.length === 8 ? id : 'não informado';
       const codeLabel = code.length === 4 ? code : 'PEDIR CÓDIGO';
       text(`#${number}   |   ID: ${idLabel}   |   CÓDIGO: ${codeLabel}`, 92, panelY + 116 + index * 34, '700 21px Arial', '#f8fafc', 880);
     });
