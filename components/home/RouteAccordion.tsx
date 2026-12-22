@@ -1148,7 +1148,8 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"><strong className="text-xs font-black tabular-nums text-zinc-100">{totalStops-pendingStopsCount} de {totalStops} {totalStops===1?'parada concluída':'paradas concluídas'}</strong>{!isVirtualRoute&&<span className="text-[11px] font-semibold text-sky-300">{routeOrganizationLabel(pendingDeliveries.length?pendingDeliveries:deliveries,route.id)}</span>}</div>
         {totalDeliveries!==totalStops&&<p className="text-[11px] tabular-nums text-zinc-400">{totalDeliveries} {totalDeliveries===1?'pedido':'pedidos'} · {pendingDeliveriesCount} {pendingDeliveriesCount===1?'pendente':'pendentes'}</p>}
         <div className="flex items-center gap-2"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-800"><div className="h-full rounded-full bg-emerald-400" style={{width:`${progressPercent}%`}}/></div><span className="text-[10px] font-bold tabular-nums text-zinc-400">{Math.round(progressPercent)}%</span></div>
-        <OperationalFilterBar<StopFilter> label="Filtrar paradas da rota" value={stopFilter} onChange={changeStopFilter} options={[{value:'all',label:'Todas',count:totalStops},{value:'pending',label:'Pendentes',count:pendingStopsCount},{value:'completed',label:'Concluídas',count:totalStops-pendingStopsCount}]}/>
+        {/* Sem parada concluída os três filtros mostrariam a mesma lista. */}
+        {(pendingStopsCount < totalStops || stopFilter !== 'all') && <OperationalFilterBar<StopFilter> label="Filtrar paradas da rota" value={stopFilter} onChange={changeStopFilter} options={[{value:'all',label:'Todas',count:totalStops},{value:'pending',label:'Pendentes',count:pendingStopsCount},{value:'completed',label:'Concluídas',count:totalStops-pendingStopsCount}]}/>}
       </section>}
 
       {isOpen && !emptyAssembly && (

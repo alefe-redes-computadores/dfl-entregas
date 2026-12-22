@@ -448,7 +448,7 @@ try{
   await page.waitForURL(u=>u.pathname==='/');
   await route.getByRole('button',{name:'Abrir ficha do pedido',exact:true}).waitFor();
   assert.equal(await route.getByRole('button',{name:'Abrir ficha do pedido',exact:true}).count(),1);
-  await page.getByRole('button',{name:'Entregador Laboratório',exact:true}).click();
+  await page.getByRole('combobox',{name:'Filtrar por motoboy'}).selectOption({label:'Entregador Laboratório'});
   const driverActions=page.getByRole('navigation',{name:'Ações do motoboy filtrado'});
   await driverActions.getByRole('button',{name:/Perfil/}).waitFor();
   await driverActions.getByText('Sem recibo carregado',{exact:true}).waitFor();
