@@ -273,7 +273,7 @@ export default function TeamPage() {
                 <TeamMemberAvatar member={member}/>
 
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-black text-zinc-100">
+                  <p className="break-words text-sm font-black leading-tight text-zinc-100">
                     {member.name}
                   </p>
                   <p className="mt-0.5 text-[10px] text-zinc-500">
@@ -338,45 +338,49 @@ export default function TeamPage() {
                   : 'border-zinc-800 bg-zinc-900/35 opacity-65'
               }`}
             >
-              <div className="flex items-center gap-3">
+              <div className="flex items-start gap-3">
                 <ProfileAvatar value={motoboy.avatar} fallbackIcon="bike" fallbackTone="sky" inactive={!motoboy.active}/>
 
-                <button
-                  type="button"
-                  onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/details?id=${motoboy.id}`,true))}
-                  className="min-w-0 flex-1 text-left"
-                >
-                  <div className="flex items-center gap-2">
-                    <p className="truncate text-sm font-black text-zinc-100">
+                <div className="min-w-0 flex-1">
+                  <button
+                    type="button"
+                    onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/details?id=${motoboy.id}`,true))}
+                    className="block w-full text-left"
+                  >
+                    <p className="break-words text-sm font-black leading-tight text-zinc-100">
                       {motoboy.name}
                     </p>
-                    <span className="rounded-md bg-zinc-800 px-1.5 py-0.5 text-[10px] font-black uppercase text-zinc-500">
+                    <p className="mt-0.5 text-[10px] text-zinc-500">
+                      Cadastro, regra de pagamento, histórico e acerto
+                    </p>
+                  </button>
+
+                  {/* Vínculo e escala abaixo do nome: o nome usa a largura do cartão. */}
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <span className="rounded-md bg-zinc-800 px-1.5 py-0.5 text-[10px] font-black uppercase text-zinc-400">
                       {motoboy.type || 'fixo'}
                     </span>
+                    <button
+                      type="button"
+                      onClick={() => toggleMotoboy(motoboy.id, motoboy.active)}
+                      disabled={activeWrites.has('motoboy:' + motoboy.id)}
+                      aria-label={`Alterar escala de ${motoboy.name}`}
+                      className={`min-h-9 rounded-lg px-2.5 py-1.5 text-[11px] font-black ${
+                        motoboy.active
+                          ? 'bg-amber-500/10 text-amber-400'
+                          : 'bg-zinc-800 text-zinc-500'
+                      }`}
+                    >
+                      {motoboy.active ? 'Escalado' : 'Fora'}
+                    </button>
                   </div>
-                  <p className="mt-0.5 text-[10px] text-zinc-500">
-                    Cadastro, regra de pagamento, histórico e acerto
-                  </p>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => toggleMotoboy(motoboy.id, motoboy.active)}
-                  disabled={activeWrites.has('motoboy:' + motoboy.id)}
-                  aria-label={`Alterar escala de ${motoboy.name}`}
-                  className={`rounded-lg px-2.5 py-1.5 text-[11px] font-black ${
-                    motoboy.active
-                      ? 'bg-amber-500/10 text-amber-400'
-                      : 'bg-zinc-800 text-zinc-500'
-                  }`}
-                >
-                  {motoboy.active ? 'Escalado' : 'Fora'}
-                </button>
+                </div>
 
                 <button
                   type="button"
                   onClick={() => router.push(withCurrentOperationalReturnTo(`/motoboys/details?id=${motoboy.id}`,true))}
-                  className="flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-800 text-zinc-500"
+                  aria-label={`Abrir cadastro de ${motoboy.name}`}
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zinc-800 text-zinc-500"
                 >
                   <ChevronRight size={15} />
                 </button>
@@ -494,7 +498,7 @@ function Metric({ value, label }: { value: number; label: string }) {
   return (
     <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 px-3 py-2.5">
       <p className="text-xl font-black text-zinc-100">{value}</p>
-      <p className="mt-0.5 truncate text-[11px] font-bold text-zinc-600">
+      <p className="mt-0.5 text-[11px] font-bold leading-tight text-zinc-500">
         {label}
       </p>
     </div>

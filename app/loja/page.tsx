@@ -474,7 +474,7 @@ export default function LojaPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 overflow-hidden rounded-[24px] border border-zinc-800/80 bg-zinc-900/35">
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] overflow-hidden rounded-[24px] border border-zinc-800/80 bg-zinc-900/35">
           <button
             onClick={() => setIsLogisticsModalOpen(true)}
             className="flex min-w-0 items-center justify-between gap-2 border-r border-zinc-800/80 p-3.5 text-left active:bg-zinc-900"
@@ -498,7 +498,7 @@ export default function LojaPage() {
           >
             <div>
               <p className="text-[10px] font-black uppercase tracking-wide text-emerald-500">Valor dos pedidos</p>
-              <p className="mt-1 font-heading text-[17px] font-black text-emerald-400">
+              <p className="mt-1 whitespace-nowrap font-heading text-[15px] font-black tabular-nums text-emerald-400 min-[360px]:text-[17px]">
                 {isPrivacyMode ? 'R$ •••••' : `R$ ${formatMoney(dashboardData.faturamentoTotal)}`}
               </p>
               <p className="mt-1 text-[10px] text-zinc-600">Total econômico registrado no período</p>

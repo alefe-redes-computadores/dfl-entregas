@@ -97,7 +97,7 @@ function MotoboysPageView() {
             <ProfileAvatar value={motoboy.avatar} fallbackIcon="bike" inactive={!motoboy.active} className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl"/>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5">
-                <p className={`max-w-full truncate text-sm font-bold ${motoboy.active ? 'text-zinc-100' : 'text-zinc-400'}`}>{motoboy.name}</p>
+                <p className={`max-w-full break-words text-sm font-bold leading-tight ${motoboy.active ? 'text-zinc-100' : 'text-zinc-400'}`}>{motoboy.name}</p>
                 <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-black uppercase ${motoboy.type === 'avulso' ? 'bg-amber-500/10 text-amber-400' : 'bg-zinc-800 text-zinc-400'}`}>{motoboy.type || 'Não definido'}</span>
               </div>
               <p className="mt-0.5 text-[10px] text-zinc-500">{settlementReminderMode(motoboy)==='shift'?'Acerto no fechamento':settlementReminderMode(motoboy)==='route'?'Conferência por rota':settlementReminderMode(motoboy)==='none'?'Sem acerto obrigatório':'Regra a conferir'}</p>
