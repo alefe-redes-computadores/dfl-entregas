@@ -59,7 +59,7 @@ export function changeFundConference(fund: number, change: number, money: (value
   const amount = `R$ ${money(Math.abs(difference) / 100)}`;
   if (change <= 0) return 'Sem troco previsto. O fundo é conferido à parte, fora do acerto.';
   const scenario = toReturn === undefined ? null : fundScenario(toReturn, fund, change);
-  const total = scenario ? ` Nesse caso, são R$ ${money(scenario.total)} em espécie ao todo.` : '';
+  const total = scenario ? ` Nesse caso, a estimativa é de R$ ${money(scenario.total)} em espécie ao todo.` : '';
   if (difference > 0) return `Se o troco sair do fundo, sobram ${amount} para devolver além do acerto.${total}`;
   if (difference === 0) return 'O troco é igual ao fundo. Se sair dele, não há sobra a devolver.';
   return `O troco passa do fundo em ${amount}. Pago por Pix, a devolução confere; se sair do dinheiro recebido, voltam ${amount} a menos.`;

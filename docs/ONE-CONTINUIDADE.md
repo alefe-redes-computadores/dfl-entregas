@@ -47,4 +47,4 @@ Ponto de entrada para quem assume o repositório. Regras ficam em `AGENTS.md`; a
 
 ## DE04 · checklist de saída em imagem (22/12/2026)
 
-Referência enviada pelo proprietário (proposta visual, piso de qualidade). Aplicada em `lib/route-share-card.ts`: indicadores, valores previstos por forma, paradas com cobrança e troco, ID/código iFood no próprio pedido e "Ligeiro · Antes de sair" só com pendências reais. Corrigido de passagem: o total a receber somava pedidos Pix duas vezes. Regras financeiras e motor de caixa inalterados. Próximos artefatos ONE SHARE a alinhar: demonstrativo do acerto e mensagens de texto.
+Referência enviada pelo proprietário (proposta visual, piso de qualidade). Aplicada em `lib/route-share-card.ts`: indicadores, valores previstos por forma, paradas com cobrança e troco, ID/código iFood no próprio pedido e "Ligeiro · Antes de sair" só com pendências reais. Corrigido de passagem: o total a receber somava pedidos Pix duas vezes. Regras financeiras e motor de caixa inalterados. Mensagens: checklist em texto com o mesmo aviso de falta de troco e cabeçalho; no acerto, o total em espécie do cenário é dito como estimativa.

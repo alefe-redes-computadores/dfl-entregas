@@ -75,5 +75,9 @@ const order=(id,extra)=>({id,customer_id:'c1',customer_name:'Cliente A',address_
   assert.ok(!/sem identificador/.test(sent.messages.join('')),'sem jargão de identificador');cases++;
   const named=await real.generateRouteMessages({...route,name:'Rota Noite'},[flat],'Rua 20',()=>({id:'c1',name:'Cliente A',phone:'34999999999'}));
   assert.match(named.messages[0],/\*Rota Noite · João\*/,'a mensagem usa o nome da rota');cases++;
+  dependencies['@/lib/route-cash-flow']={routeCashFlow:()=>({cashOrders:[],initialCash:10,plannedPixChange:31.5})};
+  const shortFund=loadTs('lib/whatsapp.ts',dependencies);
+  const short=await shortFund.generateRouteMessages({...route,change_money:10},[flat],'Rua 20',()=>({id:'c1',name:'Cliente A',phone:'34999999999'}));
+  assert.match(short.messages[1],/Faltam R\$ 31,50 de troco: reforce o fundo ou combine Pix/,'checklist em texto avisa a falta de troco, como a imagem');cases++;
   console.log('test-one-driver-collection: '+cases+' verificações ok.');
 })().catch(e=>{console.error(e);process.exit(1);});

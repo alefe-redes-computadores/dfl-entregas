@@ -809,7 +809,7 @@ export async function generateRouteMessages(
     compactChecklist.push(`📦 ${totalDeliveries} ${totalDeliveries===1?'pedido':'pedidos'} · ${totalStops} ${totalStops===1?'parada':'paradas'}`);
     compactChecklist.push(routeOrganizationLabel(deliveries,route.id));
     if(deliveries.some(d=>d.is_urgent)) compactChecklist.push('🚨 Conferir as paradas urgentes.');
-    compactChecklist.push('✅ *ANTES DE SAIR · AÇÕES PENDENTES*');
+    compactChecklist.push('✅ *Ligeiro · Antes de sair*');
     let compactTasks = 0;
     const drinkRows = drinksSummary;
     if (drinkRows.length || unresolvedDrinks.length) {
@@ -822,10 +822,12 @@ export async function generateRouteMessages(
     const customerFor = (item: Delivery) => getCustomerById(item.customer_id)?.name || item.customer_name || 'Cliente';
     const pendingCardOrders = deliveries.filter(item => hasDirectPaymentPending(item) && (deliverySplitStatus(item)?.valid ? Boolean(deliverySplitStatus(item)?.cardCents) : item.payment_method?.includes('cartao')));
     const cashChangeOrders = deliveries.filter(item => hasDirectPaymentPending(item) && (deliverySplitStatus(item)?.valid ? Boolean(deliverySplitStatus(item)?.changeCents) : item.payment_method === 'dinheiro' && Number(item.change_for) > deliveryCharge(item)));
-    if (pendingCardOrders.length || cashChangeOrders.length) {
+    if (pendingCardOrders.length || cashChangeOrders.length || cashFlow.plannedPixChange > 0) {
       compactChecklist.push('💳 *EQUIPAMENTOS E TROCO*');
       if (pendingCardOrders.length) compactChecklist.push(`  • Levar maquininha · ${pendingCardOrders.length} ${pendingCardOrders.length === 1 ? 'pedido' : 'pedidos'}`);
       if (cashChangeOrders.length) compactChecklist.push(`  • Preparar troco · ${cashChangeOrders.length} ${cashChangeOrders.length === 1 ? 'pedido' : 'pedidos'}`);
+      // Mesma conta da imagem e da conferência na tela.
+      if (cashFlow.plannedPixChange > 0) compactChecklist.push(`  • Faltam R$ ${formatMoney(cashFlow.plannedPixChange)} de troco: reforce o fundo ou combine Pix`);
       compactTasks++;
     }
     const codesPending = deliveries.filter(item => item.origin === 'ifood' && !orderConfirmationCode(item.confirmation_code));
