@@ -1,4 +1,5 @@
 'use strict';
+const real=(file)=>{const path=require('node:path'),m={exports:{}};const at=(n)=>n.startsWith('@/')?n.slice(2):path.join(path.dirname(file),n);new Function('module','exports','require',require('typescript').transpileModule(require('node:fs').readFileSync(file,'utf8'),{compilerOptions:{module:1,target:9}}).outputText)(m,m.exports,(n)=>n.startsWith('.')||n.startsWith('@/')?real(at(n)+'.ts'):require(n));return m.exports;};
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const ts=require('typescript');
@@ -10,7 +11,7 @@ function load(path, env={}, extras='', supplied={}) {
   }).outputText+'\n'+extras;
   const exports={};
   const imports={'server-only':{},'node:crypto':crypto,'./admin':{adminDb:{}},...supplied};
-  const context={exports,require(name){if(Object.hasOwn(imports,name))return imports[name];throw Error('R52 unexpected import '+name+' at '+path);},process:{env},Date,Number,String,Math,Map,Set,JSON,RegExp,URL,AbortController,setTimeout,clearTimeout,console};
+  const context={exports,require(name){if(Object.hasOwn(imports,name))return imports[name];if(/^\.\.\/manual\w+Policy$/.test(name))return real('lib/integration/'+name.slice(3)+'.ts');throw Error('R52 unexpected import '+name+' at '+path);},process:{env},Date,Number,String,Math,Map,Set,JSON,RegExp,URL,AbortController,setTimeout,clearTimeout,console};
   vm.runInNewContext(code,context,{filename:path});
   return exports;
 }
@@ -68,7 +69,7 @@ assert.equal(a.sameAddressPinAnchor('Rua Plutão, 8 - Jardim Peluzzo','Rua Plut�
 assert.equal(a.sameAddressPinAnchor('Rua Plutão, 8','Rua Marte, 8'),false,'outra rua invalida pin');
 assert.equal(a.sameAddressPinAnchor('Rua 15','Rua 15 - Jardim Quebec'),false,'rua sem número não prova destino');
 assert.match(fs.readFileSync('app/entregas/editar/page.tsx','utf8'),/!sameAddressPinAnchor\(streetAddress,next\)/,'editar usa a mesma guarda');
-assert.match(form,/sameStopSource && sameCustomerAddress\(sameStopSource\.address_string,cleanStreet\)/,'não reutiliza parada com outro endereço');
+assert.match(form,/sameStopSource && !isCancelledSiteDelivery\(sameStopSource\) && sameCustomerAddress\(sameStopSource\.address_string,cleanStreet\)/,'não reutiliza parada com outro endereço nem de pedido cancelado');
 const kick=fs.readFileSync('lib/integration/client/manualMessagingKick.ts','utf8');
 assert.match(kick,/controller\.abort\(\),16000/,'timeout do cliente acompanha o backend');
 const route=fs.readFileSync('app/api/integration/route-kick/route.ts','utf8');

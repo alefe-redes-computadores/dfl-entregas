@@ -74,5 +74,8 @@ não foi lido. O ganho não paga o risco agora; os blocos por dia deixam esse ca
 ## Limites
 - IndexedDB também tem cota e pode falhar; o aviso continua.
 - Offline, o app não mescla leituras vindas só do cache do Firestore: o que não estiver na cópia local reaparece ao reconectar.
-- Duas abas na web podem deixar registros órfãos no banco, invisíveis ao app.
+- Duas abas na web: a gravação de outra aba faz a próxima substituir o retrato inteiro numa transação (sem órfãos). Vale o último retrato gravado; não há mesclagem entre abas.
 - Falta conferir em aparelho físico (WebView do APK), junto com a homologação.
+
+## Aviso de envio pendente
+Só é retirado depois de uma segunda confirmação do Firestore, para uma escrita feita durante a espera não aparecer como enviada. Um rascunho da Caixa sem leitura salva é reaberto como "leitura do pedido" a revisar, com o texto original preservado.

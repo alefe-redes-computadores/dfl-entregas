@@ -1,4 +1,5 @@
 'use strict';
+const real=(file)=>{const path=require('node:path'),m={exports:{}};const at=(n)=>n.startsWith('@/')?n.slice(2):path.join(path.dirname(file),n);new Function('module','exports','require',require('typescript').transpileModule(require('node:fs').readFileSync(file,'utf8'),{compilerOptions:{module:1,target:9}}).outputText)(m,m.exports,(n)=>n.startsWith('.')||n.startsWith('@/')?real(at(n)+'.ts'):require(n));return m.exports;};
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),vm=require('node:vm'),crypto=require('node:crypto'),ts=require('typescript');
 const input=(name)=>ts.transpileModule(fs.readFileSync(name,'utf8'),{fileName:name,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true},reportDiagnostics:true}).outputText;
 const now=Date.now();
@@ -6,7 +7,7 @@ const record={id:'dfl-12345678-1234-1234-1234-123456789abc',origin:'loja',source
 const env={DFL_MANUAL_MESSAGING_ENABLED:'true',DFL_MANUAL_MESSAGING_SCOPE:'canary',DFL_MESSAGING_PILOT_PHONE_E164:'5534999999999',DFL_MANUAL_MESSAGING_ACTIVATED_AT:new Date(now-60000).toISOString(),DFL_SITE_INTEGRATION_URL:'https://dafamilialanches.com.br',DFL_INTEGRATION_SIGNING_SECRET:'M7_TEST_SECRET'};
 let calls=[];
 const db={collection:(name)=>{assert.equal(name,'deliveries');return {doc:(id)=>({get:async()=>({exists:true,id,data:()=>record})})}}};
-function load(name,dependencies){const exports={};vm.runInNewContext(input(name),{exports,require:(n)=>{if(n in dependencies)return dependencies[n];throw Error('Unexpected module '+n)},process:{env},console,Date,URL,AbortController,setTimeout,clearTimeout,fetch:async(url,opts)=>{calls.push({url,opts});return {ok:true,status:200,json:async()=>({ok:true,queued:true})}},Buffer,Math,Number,RegExp,JSON,Set},{timeout:3500});return exports;}
+function load(name,dependencies){const exports={};vm.runInNewContext(input(name),{exports,require:(n)=>{if(n in dependencies)return dependencies[n];if(/^\.\.\/manual\w+Policy$/.test(n))return real('lib/integration/'+n.slice(3)+'.ts');throw Error('Unexpected module '+n)},process:{env},console,Date,URL,AbortController,setTimeout,clearTimeout,fetch:async(url,opts)=>{calls.push({url,opts});return {ok:true,status:200,json:async()=>({ok:true,queued:true})}},Buffer,Math,Number,RegExp,JSON,Set},{timeout:3500});return exports;}
 const policy=load('lib/integration/manualMessagingPolicy.ts',{'../phone':load('lib/phone.ts',{})});
 const bridge=load('lib/integration/server/manualMessaging.ts',{'server-only':{},'node:crypto':crypto,'./admin':{adminDb:db},'../manualMessagingPolicy':policy});
 (async()=>{let n=0,r;

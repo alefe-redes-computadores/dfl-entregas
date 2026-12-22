@@ -89,13 +89,13 @@ Texto integral em `ONE-LIGEIRO-DESCOBERTA-MUSE-L01-L28.md`. Não é homologaçã
 
 | Oportunidade | Classificação | Situação |
 |---|---|---|
-| L01 pedido parado por idade | Implementado em parte (esta rodada) | Sem rota há 20 min ou mais: lista de Entregas e central. Os demais estados não têm carimbo de transição confiável no pedido |
+| L01 pedido parado por idade | Implementado em parte (22/12) | Sem rota há 20 min ou mais, sem teto de 12h (há N dias), incluindo pedidos do Site a partir do aceite e agendados vencidos. Demais estados não têm carimbo de transição confiável |
 | L02 triagem de importações | Implementado em parte (22/12) | Caixa ordenada por risco: repetido, sem endereço, outro campo, pronto. O motivo já aparece no cartão do rascunho |
 | L03 nova tentativa guiada | Reservada | Patrimônio obrigatório da frente de retentativas, no momento que o Guardian determinar. Motivos de tentativa já existem |
-| L04 risco antes da saída | Implementado (22/12) | Conferência avisa parada com dois ou mais fatos: tentativa frustrada no endereço, sem número nem ponto no mapa, sem telefone |
+| L04 risco antes da saída | Implementado (22/12) | Um fato relevante basta: tentativa frustrada no mesmo destino (até 90 dias, sem entrega concluída depois) ou localização aproximada; falta de telefone só agrava. Destino = endereço + unidade; ordenado por gravidade |
 | L05 custo de inserção na rota | Depende de contrato | Precisa de coordenada confiável e do provedor de distância na escolha da rota |
-| L06 sair ou esperar | Inédita | Não iniciada |
-| L07 sequência de preparação | Inédita | Não iniciada |
+| L06 sair ou esperar | Implementado (22/12) | Na conferência de saída: pedidos da rota com preparo iniciado e sem pronto, pedidos sem rota no mesmo bairro e espera do mais antigo. Só fatos; não recomenda nem prevê horário |
+| L07 sequência de preparação | Implementado em parte (22/12) | Central: preparo iniciado sem pronto, primeiro quem a rota espera, depois o mais antigo. Sem tempo estimado; depende do registro de início do preparo |
 | L08 carga por motoboy | Implementado em parte (esta rodada) | Rotas abertas e pedidos por pessoa na rota nova. Sem caixa e sem sugestão automática |
 | L09 mesma visita | Parcial (já existia) | Mesmo endereço fora da rota e agrupamento de paradas. Condomínio com apartamentos distintos depende de visita N:1 |
 | L10 conferência por risco | Implementado (22/12) | Itens que pedem atenção (bebida não identificada, troco a cobrir, endereço ou código ausente) sobem; marcar não reordena |
@@ -114,6 +114,6 @@ Texto integral em `ONE-LIGEIRO-DESCOBERTA-MUSE-L01-L28.md`. Não é homologaçã
 | L23 contato proativo | Parcial (já existia) | Central de mensagens por pedido. Sugestão por silêncio não feita |
 | L24 divergência Site × Entregas | Implementado em parte (22/12) | Ficha do pedido explica revisão do Site em andamento e conclusão ainda não confirmada (a conferência de saída já explicava a revisão). Linha do tempo comparada exige leitura de eventos do Site |
 | L25 vazios com diagnóstico | Implementado em parte (22/12) | Pedidos: diz se há registros na data fora dos filtros ou nenhum lançamento; sincronização já distinta |
-| L26 erro de campo antes de salvar | Implementado (22/12) | Auditoria de endereço no formulário; referência digitada junto da rua é apontada e movida para a observação só com um toque (apartamento, bloco e fundos ficam) |
+| L26 erro de campo antes de salvar | Implementado (22/12) | Auditoria de endereço no formulário; referência digitada junto da rua vai para a observação com um toque. Unidade (apartamento, bloco, casa, portão, interfone, portaria) permanece no endereço |
 | L27 saúde do link | Depende de contrato | Não localizei contagem de abertura do link |
 | L28 contexto Bão e Ligeiro | Depende de contrato | Envelope tipado a definir com o Site |
