@@ -79,6 +79,7 @@ export default function RouteDetailsPage() {
   const transferDestinations = useMemo(() => allRoutes.filter(item => item.status === 'aberta' && item.id !== id && route && routeOperationalDateKey(item) === routeOperationalDateKey(route)), [allRoutes, id, route]);
   const startRoute = useAppStore((state) => state.startRoute);
   const setRouteDepartureReady = useAppStore((state) => state.setRouteDepartureReady);
+  const saveRouteDepartureTaskDraft=useAppStore(state=>state.saveRouteDepartureTaskDraft);
   const closeRoute = useAppStore((state) => state.closeRoute);
   const reopenRoute = useAppStore((state) => state.reopenRoute);
   const getCustomerById = useAppStore((state) => state.getCustomerById);
@@ -612,6 +613,16 @@ export default function RouteDetailsPage() {
           onClose={() => setDepartureChecklistOpen(false)}
           onConfirm={confirmStartRoute}
           onPrepare={signature=>changeDepartureReady(true,signature)}
+          onSavePartial={async(expected,receipts)=>{
+            if(busy)return;
+            setBusy(true);
+            try{
+              await saveRouteDepartureTaskDraft(route.id,expected,receipts);
+              setDepartureChecklistOpen(false);
+              toast.success('Conferência parcial salva. A rota continua em montagem.');
+            }catch(error){toast.error(error instanceof Error?error.message:'Não foi possível salvar a conferência.');}
+            finally{setBusy(false);}
+          }}
         />
       )}
 

@@ -12,6 +12,7 @@ import { buildRouteChangePlan } from '@/lib/route-change-plan';
 import { deriveDeliveryPaymentState, hasDirectPaymentPending, isPlatformManagedPayment } from '@/lib/delivery-finance';
 import { orderConfirmationCode } from '@/lib/operation/ifoodOrderCode';
 import { deliverySplitStatus } from '@/lib/delivery-payment-split';
+import { formatOperationalDriverMessage } from '@/lib/operation/driver-message-policy';
 import { aggregateRouteBeverages } from '@/lib/operation/route-beverage-checklist';
 
 /** Endereco publico unico do iFood; abrir o link nunca confirma pedido no DFL. */
@@ -173,7 +174,7 @@ export function deliveryMessageText(
         if (messageDetailMode === 'guided') parts.push(...ifoodPortalLines(groupedOrders, true));
         else parts.push('🔴 Confirme cada ID iFood individualmente no portal:', IFOOD_DRIVER_CONFIRMATION_URL);
       }
-      return parts.join('\n');
+      return formatOperationalDriverMessage(parts);
     }
 
     parts.push(`👤 *${customerName || delivery.customer_name || 'Cliente'}*${isIfood && delivery.ifood_id ? ` · ID *${delivery.ifood_id}*` : ''}`);
@@ -244,7 +245,7 @@ export function deliveryMessageText(
       if (messageDetailMode === 'guided') parts.push(...ifoodPortalLines([delivery], true));
       else parts.push('🔴 Confirme este ID iFood no portal:', IFOOD_DRIVER_CONFIRMATION_URL);
     }
-    return parts.join('\n');
+    return formatOperationalDriverMessage(parts);
   } catch {
     return '';
   }
@@ -891,7 +892,7 @@ export async function generateRouteMessages(
       success: true,
       hasFuzzyAddresses,
       fuzzyList: fuzzyDeliveries,
-      messages: [msg1.join('\n'), (messageDetailMode === 'guided' ? msg2 : compactChecklist).join('\n'), (messageDetailMode === 'guided' ? msg3 : compactMoney).join('\n')]
+      messages: [formatOperationalDriverMessage(msg1), formatOperationalDriverMessage(messageDetailMode === 'guided' ? msg2 : compactChecklist), formatOperationalDriverMessage(messageDetailMode === 'guided' ? msg3 : compactMoney)]
     };
   } catch (error) {
     console.error('Falha ao gerar mensagens da rota:', error);

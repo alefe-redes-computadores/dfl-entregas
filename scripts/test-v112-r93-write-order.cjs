@@ -77,7 +77,7 @@ async function run(){
   check(store.includes("import { createKeyedWriteQueue } from '@/lib/store/keyedWriteQueue';"),'store importa fila nova');
   check(store.includes('const queueEntityWrite = createKeyedWriteQueue();'),'fila compartilhada por escopo do store');
   const targets=[
-   ['routes','routeId',5],['motoboys','id',2],['customers','id',1],
+   ['routes','routeId',6],['motoboys','id',2],['customers','id',1],
    ['stock_suppliers','id',1],['team_members','id',1],['stock_products','id',1],['fuelings','id',2],
   ];
   for(const [collection,id,count] of targets){

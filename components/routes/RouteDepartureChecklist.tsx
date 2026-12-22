@@ -4,6 +4,8 @@
 import { amountBR } from '@/lib/format-money';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useRouter } from 'next/navigation';
+import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import { AlertTriangle, CheckCircle2, Circle, LoaderCircle, Wallet, X } from 'lucide-react';
 import type { Customer, Delivery, Route } from '@/types';
 import { deliveryCustomerCharge } from '@/lib/delivery-finance';
@@ -14,7 +16,7 @@ import { orderConfirmationCode } from '@/lib/operation/ifoodOrderCode';
 import { departureStopSummary } from '@/lib/operation/departure-stop-summary';
 import { aggregateRouteBeverages } from '@/lib/operation/route-beverage-checklist';
 import { SiteOrderSnapshot } from '@/components/home/SiteOrderSnapshot';
-import { departureManifest,departureTaskKeys,departureTaskSignatures,departureTasksStillValid } from '@/lib/operation/route-departure-readiness';
+import { departureManifest,departureTaskKeys,pendingPreparationReviews,departureTaskFingerprints,matchingDepartureTasks,taskContextFingerprint,departureDraftVersion,requiresContextualDepartureInstructions,type DepartureDraftVersion,type DepartureTaskReceipts } from '@/lib/operation/route-departure-readiness';
 import { deriveDeliveryPaymentState } from '@/lib/delivery-finance';
 import { deliverySplitStatus } from '@/lib/delivery-payment-split';
 import { useOperationalDialog } from '@/hooks/useOperationalDialog';
@@ -29,6 +31,7 @@ type Props = {
   onClose: () => void;
   onConfirm: (signature:string) => void | Promise<void>;
   onPrepare?: (signature:string) => void | Promise<void>;
+  onSavePartial?: (expected:DepartureDraftVersion, receipts:DepartureTaskReceipts) => void | Promise<void>;
 };
 
 export function RouteDepartureChecklist({
@@ -41,15 +44,20 @@ export function RouteDepartureChecklist({
   onClose,
   onConfirm,
   onPrepare,
+  onSavePartial,
 }: Props) {
   const { active: deliveries, signature, ready } = useMemo(
     () => departureManifest(route, allDeliveries), [route, allDeliveries],
   );
-  const [draft,setDraft]=useState<{signature:string|null;checked:string[]}|null>(null);
+  const [draft,setDraft]=useState<DepartureTaskReceipts|null>(null);
+  const draftVersion=useRef<DepartureDraftVersion|null>(null);
   const panelRef=useRef<HTMLDivElement>(null),closeRef=useRef<HTMLButtonElement>(null);
   const submitFlight=useRef(false);
-  const [submitMode,setSubmitMode]=useState<'prepare'|'depart'|null>(null);
+  const [submitMode,setSubmitMode]=useState<'prepare'|'depart'|'partial'|null>(null);
 
+  const router=useRouter();
+  const kitchenReviews=pendingPreparationReviews(deliveries);
+  const revisionInFlight=deliveries.some(d=>d.site_commercial_revision_fence);
   const [busySeconds, setBusySeconds] = useState(0);
   const [portalReady, setPortalReady] = useState(false);
   useEffect(() => { setPortalReady(true); }, []);
@@ -120,16 +128,16 @@ export function RouteDepartureChecklist({
     cash:{title:'Dinheiro e troco',detail:'Conferir os valores e a bag'},
     instructions:{title:'Destinos e instruções',detail:hasIfoodOrders?'Endereços, referências e códigos iFood':'Endereços e referências'},
   };
-  // DV35: depois de uma alteração, só os itens afetados voltam a pedir conferência.
-  const taskSignatures=useMemo(()=>departureTaskSignatures(route,deliveries),[route,deliveries]);
-  const storageKey='dfl:departure-tasks:'+route.id;
-  const [remembered,setRemembered]=useState<Record<string,string>|null>(null);
-  useEffect(()=>{
-    try{const raw=window.localStorage.getItem(storageKey);setRemembered(raw?JSON.parse(raw):null);}catch{setRemembered(null);}
-  },[storageKey]);
-  const stillValid=useMemo(()=>ready?taskKeys:departureTasksStillValid(remembered,taskSignatures,taskKeys),[ready,remembered,taskSignatures,taskKeys]);
-  const checked=draft?.signature===signature?draft.checked:stillValid;
-  const reviewKeys=!ready&&remembered?taskKeys.filter(k=>!stillValid.includes(k)):[];
+  const taskFingerprints=departureTaskFingerprints(route,deliveries);
+  // The store receipt covers delivery facts, not mutable external customer/courier preferences.
+  // Require contextual instructions again whenever these need independent verification.
+  const contextualInstructions=requiresContextualDepartureInstructions(deliveries);
+  if(contextualInstructions){
+    taskFingerprints.instructions+=taskContextFingerprint([ifoodConfirmationMode,checklist.map(item=>[item.id,item.missingAddress]),deliveries.map(d=>getCustomerById(d.customer_id)?.address??null)]);
+  }
+  const savedTaskReceipts=route.departure_task_receipts??(ready?taskFingerprints:null);
+  const checked=matchingDepartureTasks(taskFingerprints,draft??savedTaskReceipts,taskKeys);
+  const reviewKeys=!ready&&savedTaskReceipts?taskKeys.filter(key=>savedTaskReceipts[key]!==taskFingerprints[key]):[];
   const done=taskKeys.filter(k=>checked.includes(k)).length;
   const complete=Boolean(route.status==='aberta'&&!route.started_at&&!route.departure_time&&signature&&taskKeys.length&&done===taskKeys.length);
   const submit=async(prepare:boolean)=>{
@@ -138,8 +146,23 @@ export function RouteDepartureChecklist({
     setSubmitMode(prepare?'prepare':'depart');
     try{
       if(prepare&&onPrepare)await onPrepare(signature);else if(!prepare)await onConfirm(signature);
-      try{window.localStorage.setItem(storageKey,JSON.stringify(taskSignatures));setRemembered(taskSignatures);}catch{/* lembrança local é opcional */}
     }
+    finally{submitFlight.current=false;setSubmitMode(null);}
+  };
+
+  const partialReceipts:DepartureTaskReceipts={};
+  for(const key of checked)if(key!=='instructions'||!contextualInstructions)partialReceipts[key]=taskFingerprints[key];
+  const currentDraftVersion=departureDraftVersion(route);
+  const draftStale=draftVersion.current!==null&&(draftVersion.current.updated_at!==currentDraftVersion.updated_at||draftVersion.current.ready_revision!==currentDraftVersion.ready_revision);
+  const partialChanged=Object.keys({...partialReceipts,...savedTaskReceipts}).some(key=>
+    partialReceipts[key as keyof DepartureTaskReceipts]!==savedTaskReceipts?.[key as keyof DepartureTaskReceipts]);
+  const canSavePartial=Boolean(onSavePartial&&!revisionInFlight&&draft&&partialChanged&&!draftStale&&taskKeys.length&&
+    route.status==='aberta'&&!route.started_at&&!route.departure_time);
+  const submitPartial=async()=>{
+    if(busy||submitFlight.current||!canSavePartial||!onSavePartial||!draftVersion.current)return;
+    submitFlight.current=true;
+    setSubmitMode('partial');
+    try{await onSavePartial(draftVersion.current,partialReceipts);}
     finally{submitFlight.current=false;setSubmitMode(null);}
   };
 
@@ -147,8 +170,6 @@ export function RouteDepartureChecklist({
     {label:'Entregas',value:String(deliveries.length),tone:'text-zinc-100'},
     {label:'Total',value:isPrivacyMode?'R$ •••••':deliveries.reduce((sum,item)=>sum+deliveryCustomerCharge(item),0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}),tone:'text-zinc-100'},
     {label:'Paradas',value:String(physicalStops),tone:'text-zinc-100'},
-    ...(drinks.length>0?[{label:'Bebidas · unidades',value:beverageReview.totalUnits?`${beverageReview.totalUnits}${beverageReview.unknown.length?'+':''}`:beverageReview.unknown.length?'Conferir':'0',tone:'text-sky-300'}]:[]),
-    ...(change.length>0?[{label:'Trocos',value:String(change.length),tone:'text-amber-300'}]:[]),
   ];
   const summarySpan=(count:number,index:number)=>count===4?'col-span-3':count===5?(index<3?'col-span-2':'col-span-3'):'col-span-2';
 
@@ -202,23 +223,30 @@ export function RouteDepartureChecklist({
           </div>)}
         </div>
 
+        {revisionInFlight&&<p role="status" className="mt-3 text-xs text-amber-300">Revisão comercial em andamento. Aguarde a conciliação para conferir e liberar a rota.</p>}
+        {kitchenReviews.length>0&&<section role="status" aria-label="Revisões de preparo" className="mt-3 rounded-2xl border border-amber-500/30 bg-amber-500/[.06] p-3">
+          <div className="flex items-start gap-2"><AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-300"/><div className="min-w-0"><h4 className="text-sm font-black text-amber-200">Pedidos com revisão pendente</h4><p className="mt-1 text-xs text-zinc-300">Confira os pedidos alterados com a cozinha para liberar a saída.</p></div></div>
+          <div className="mt-2 space-y-1">{kitchenReviews.map(delivery=><button key={delivery.id} type="button" disabled={busy} onClick={()=>{onClose();router.push(withCurrentOperationalReturnTo('/entregas/details?id='+encodeURIComponent(delivery.id),true));}} className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-amber-500/20 px-3 text-left text-xs font-bold text-zinc-100"><span>Pedido #{delivery.order_id||delivery.id.slice(-6)}</span><span className="text-amber-200">Conferir</span></button>)}</div>
+        </section>}
         <section className="mt-4 space-y-2" aria-label="Conferência da rota">
-          <div className="flex items-center justify-between text-xs font-bold text-zinc-300"><span>Conferência da rota</span><span className="tabular-nums text-sky-300">{done===taskKeys.length&&done>0?'Conferência completa':`${done} de ${taskKeys.length} · faltam ${taskKeys.length-done}`}</span></div>
+          {reviewKeys.length>0&&<p role="status" className="text-xs text-amber-300">{reviewKeys.length===taskKeys.length?'A rota mudou. Confira os itens novamente.':'Confira apenas: '+reviewKeys.map(k=>taskRows[k].title).join(', ')+'.'}</p>}
+          <div className="flex items-center justify-between text-xs font-bold text-zinc-300"><span>Conferência da rota</span><span className="tabular-nums text-sky-300">{done===taskKeys.length&&done>0?(kitchenReviews.length?'Itens conferidos · revisão pendente':'Conferência completa'):`${done} de ${taskKeys.length} · faltam ${taskKeys.length-done}`}</span></div>
           <div role="progressbar" aria-label="Itens conferidos" aria-valuemin={0} aria-valuemax={taskKeys.length||1} aria-valuenow={done} className="h-1.5 overflow-hidden rounded-full bg-zinc-800"><div className="h-full rounded-full bg-emerald-500 transition-[width]" style={{width:(taskKeys.length?done/taskKeys.length*100:0)+'%'}}/></div>
           {taskKeys.map(key=>{
             const row=taskRows[key],marked=checked.includes(key);
-            return <button key={key} type="button" role="checkbox" aria-checked={marked} disabled={busy}
-              onClick={()=>setDraft({signature,checked:marked?checked.filter(k=>k!==key):[...checked,key]})}
+            return <div key={key} className="rounded-xl border border-zinc-800/80"><button type="button" role="checkbox" aria-checked={marked} disabled={busy}
+              onClick={()=>{
+                if(!draftVersion.current)draftVersion.current=departureDraftVersion(route);
+                setDraft(previous=>{
+                const next:{[K in typeof key]?:string}={...(previous??savedTaskReceipts??{})};
+                if(marked)delete next[key];else next[key]=taskFingerprints[key];
+                return next;
+              });}}
               className={'flex min-h-[52px] w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400 '+(marked?'border-emerald-500/20 bg-emerald-500/[.08]':'border-zinc-800 bg-transparent')}>
               {marked?<CheckCircle2 size={22} className="shrink-0 text-emerald-400"/>:<Circle size={22} className="shrink-0 text-zinc-500"/>}
               <span className="min-w-0"><span className={'block text-xs font-bold '+(marked?'text-zinc-300 ':'text-zinc-100')}>{row.title}</span><span className="mt-1 block text-[11px] text-zinc-400">{row.detail}</span></span>
-            </button>;
-          })}
-          {!ready&&remembered&&reviewKeys.length>0&&reviewKeys.length<taskKeys.length&&<p role="status" className="text-xs text-amber-300">A rota mudou. Confira apenas: {reviewKeys.map(k=>taskRows[k].title).join(', ')}.</p>}
-          {!ready&&remembered&&reviewKeys.length===taskKeys.length&&<p role="status" className="text-xs text-amber-300">A rota mudou. Confira os itens novamente.</p>}
-        </section>
-
-        {deliveries.map(order=>{
+            </button>
+            {key==='packages'&&<details className="px-3 pb-2"><summary className="cursor-pointer py-1.5 text-xs font-semibold text-zinc-400">Pedidos, embalagens e paradas</summary>        {deliveries.map(order=>{
             const note=order.observation?.trim();
             const items=order.manual_order_items?.trim();
             const distinct=note&&note!==order.site_order_commercial?.order_note?.trim();
@@ -261,7 +289,8 @@ export function RouteDepartureChecklist({
           </section>
         )}
 
-        {drinks.length > 0 && (
+</details>}
+            {key==='beverages'&&<details open={beverageReview.unknown.length>0||undefined} className="px-3 pb-2"><summary className="cursor-pointer py-1.5 text-xs font-semibold text-sky-300">Lista de bebidas</summary>        {drinks.length > 0 && (
           <section className="mt-4 rounded-2xl border border-sky-500/20 bg-sky-500/[.06] p-4">
             <p className="text-[10px] font-black uppercase tracking-[0.14em] text-sky-400">
               Bebidas para pegar
@@ -294,7 +323,8 @@ export function RouteDepartureChecklist({
           </section>
         )}
 
-        {(cashFlow.cashOrders.length > 0 || routeCash > 0) && (
+</details>}
+            {key==='cash'&&<details open={routeCashShortage>0||undefined} className="px-3 pb-2"><summary className="cursor-pointer py-1.5 text-xs font-semibold text-amber-300">Valores e calculadora</summary>        {(cashFlow.cashOrders.length > 0 || routeCash > 0) && (
           <section className="mt-3 rounded-2xl border border-amber-500/20 bg-amber-500/[.06] p-4">
             <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-black uppercase tracking-[0.14em] text-amber-400">Caixa da rota</p><p className="mt-1 text-[10px] leading-relaxed text-zinc-500">Necessidade dos pedidos é referência; “na bag” é o dinheiro físico realmente separado.</p></div><Wallet size={17} className="shrink-0 text-amber-400" /></div>
             <div className="mt-3 space-y-1 text-xs text-zinc-300"><div className="flex justify-between"><span>Cobrar em dinheiro</span><b>{isPrivacyMode?'R$ •••••':cashFlow.customerCharges.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</b></div><div className="flex justify-between"><span>Cliente entrega</span><b>{isPrivacyMode?'R$ •••••':cashFlow.tenderedCash.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</b></div></div>
@@ -325,13 +355,20 @@ export function RouteDepartureChecklist({
           </section>
         )}
 
-        {hasIfoodOrders && (
+</details>}
+            {key==='instructions'&&hasIfoodOrders&&<details open={warnings.some(item=>item.missingConfirmation)||undefined} className="px-3 pb-2"><summary className="cursor-pointer py-1.5 text-xs font-semibold text-zinc-400">Responsável pelos códigos iFood</summary>        {hasIfoodOrders && (
           <section className={`mt-3 rounded-2xl border p-4 ${driverConfirmsIfood ? 'border-red-500/25 bg-red-500/[.06]' : 'border-sky-500/20 bg-sky-500/[.05]'}`} aria-label="Responsável pela confirmação iFood">
             <p className="text-[10px] font-black uppercase tracking-[.14em] text-zinc-200">{driverConfirmsIfood ? 'Motoboy confirma no iFood' : 'Loja confirma no iFood'}</p>
             <p className="mt-2 text-xs leading-relaxed text-zinc-400">{driverConfirmsIfood ? 'Solicite o código de 4 dígitos ao cliente, localize o pedido pelo ID iFood e confirme externamente.' : 'Solicite o código de 4 dígitos ao cliente e informe à loja. Não faça confirmação no portal.'}</p>
             {driverConfirmsIfood && <a href="https://confirmacao-entrega-propria.ifood.com.br/" target="_blank" rel="noopener noreferrer" className="mt-3 flex min-h-11 items-center justify-center rounded-xl border border-red-500/30 bg-red-500/15 px-3 text-center text-xs font-black text-red-200">Abrir portal de confirmação iFood ↗</a>}
           </section>
         )}
+
+</details>}
+            </div>;
+          })}
+          {(draft||savedTaskReceipts)&&taskKeys.some(key=>Boolean((draft??savedTaskReceipts)?.[key])&&(draft??savedTaskReceipts)?.[key]!==taskFingerprints[key])&&<p role="status" className="text-xs text-amber-300">A rota mudou. Confira apenas as tarefas que ficaram pendentes.</p>}
+        </section>
 
         {warnings.length > 0 && (
           <section className="mt-3 rounded-2xl border border-red-500/20 bg-red-500/[.05] p-4">
@@ -356,18 +393,9 @@ export function RouteDepartureChecklist({
           </section>
         )}
 
-        {drinks.length === 0 && cashFlow.cashOrders.length === 0 && routeCash===0 && !needsCard && warnings.length === 0 && (
-          <div className="mt-4 rounded-2xl border border-emerald-500/20 bg-emerald-500/[.06] p-4">
-            <p className="text-sm font-black text-emerald-300">Saída sem pendências especiais</p>
-            <p className="mt-1 text-xs text-zinc-500">
-              Nenhuma bebida, troco ou alerta crítico registrado nesta rota.
-            </p>
-          </div>
-        )}
-
         </div>
         <div data-dfl-checklist-footer="true" className="shrink-0 border-t border-zinc-800 bg-[#151515] px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
-        {!complete&&!busy&&taskKeys.length-done>0&&<p role="status" className="mb-2 text-xs text-zinc-300">{taskKeys.length-done===1?'Falta 1 item':`Faltam ${taskKeys.length-done} ${(taskKeys.length-done)===1?'item':'itens'}`} · marque cada item conferido</p>}
+        {!complete&&!busy&&(kitchenReviews.length>0||taskKeys.length-done>0)&&<p role="status" className="mb-2 text-xs text-zinc-300">{kitchenReviews.length?'Revisão de preparo pendente. Confira os pedidos alterados.':(taskKeys.length-done===1?'Falta 1 item':`Faltam ${taskKeys.length-done} ${(taskKeys.length-done)===1?'item':'itens'}`)+' · marque cada item conferido'}</p>}
           <button
           type="button"
           disabled={busy||!complete}
@@ -376,19 +404,24 @@ export function RouteDepartureChecklist({
         >
           {busy ? <LoaderCircle size={18} className="animate-spin" /> : <CheckCircle2 size={18} />}
           {busy
-            ? submitMode==='prepare' ? 'Salvando conferência…' : busySeconds >= 4
+            ? submitMode==='prepare'||submitMode==='partial' ? 'Salvando conferência…' : busySeconds >= 4
               ? 'Conferindo gravação da rota…'
               : 'Registrando saída...'
-            : complete?'Tudo conferido · Iniciar rota':'Conferir itens pendentes'}
+            : complete?'Tudo conferido · Iniciar rota':kitchenReviews.length?'Conferir revisão de pedidos':'Conferir itens pendentes'}
         </button>
-        {onPrepare&&<button type="button" disabled={busy||!complete} onClick={()=>void submit(true)} className="mt-2 min-h-11 w-full rounded-xl text-xs font-bold text-sky-300 disabled:text-zinc-600">Salvar conferência para sair depois</button>}
+        {onPrepare&&(!onSavePartial||complete)&&<button type="button" disabled={busy||!complete} onClick={()=>void submit(true)} className="mt-2 min-h-11 w-full rounded-xl text-xs font-bold text-sky-300 disabled:text-zinc-600">Salvar conferência para sair depois</button>}
+        {!complete&&onSavePartial&&<>
+          {contextualInstructions&&checked.includes('instructions')&&<p className="mt-1 text-xs text-zinc-300">Destinos com dados externos serão conferidos novamente ao reabrir.</p>}
+          {draftStale&&<p role="status" className="mt-1 text-xs text-amber-300">A rota foi atualizada. Reabra a conferência para salvar o progresso.</p>}
+          <button type="button" disabled={busy||!canSavePartial} onClick={()=>void submitPartial()} className="mt-2 min-h-11 w-full rounded-xl text-xs font-bold text-sky-300 disabled:text-zinc-600">Salvar conferência parcial</button>
+        </>}
         {busy && (
           <div className="mt-3" aria-live="polite">
             <div className="h-1 overflow-hidden rounded-full bg-zinc-900">
               <div className="h-full w-1/2 animate-pulse rounded-full bg-sky-400" />
             </div>
             <p className="mt-2 text-center text-[10px] leading-relaxed text-zinc-500">
-              {submitMode==='prepare'
+              {(submitMode==='prepare'||submitMode==='partial')
                 ? 'Salvando apenas a conferência, sem registrar saída.'
                 : busySeconds >= 4
                 ? 'A confirmação da saída está em andamento. Aguarde o resultado.'

@@ -33,6 +33,14 @@ eq(manifest('Separar',JSON.parse(JSON.stringify(richItem))).signature,richSig,'s
 for(const delta of [{detailsTitle:'Outro'},{detailsItems:['B']},{includedExtras:'Onion'},{components:[{...component,id:'b'}]},{components:[{...component,quantity:3}]}]){
  ok(manifest('Separar',{...richItem,...delta}).signature!==richSig,'same revision material change invalidates preparation');
 }
+const pendingReview={event_id:'rev-one',occurred_at:'2026-11-05T11:01:00Z',added:1,removed:1};
+const reviewMembers=[{...members[0],preparation_review:pendingReview},members[1]];
+eq(h.routeDepartureSignature(route,reviewMembers),null,'pending kitchen revision prevents signing dispatch');
+eq(h.pendingPreparationReviews(reviewMembers).length,1,'pending kitchen revision visible to dispatch');
+const reviewedMembers=[{...members[0],preparation_review:{...pendingReview,acknowledged_at:'2026-11-05T11:02:00Z'}},members[1]];
+ok(h.routeDepartureSignature(route,reviewedMembers),'acknowledged revision can be signed');
+ok(h.routeDepartureSignature(route,reviewedMembers)!==h.routeDepartureSignature(route,members),'acknowledged revision is bound in manifest');
+eq(h.routeDepartureSignature(route,[{...reviewMembers[0],completed:true},members[1]]),h.routeDepartureSignature(route,[members[1]]),'completed order never blocks independent dispatch');
 const sig=h.routeDepartureSignature(route,members);
 ok(/^r266-v2-2-[a-f0-9]{16}$/.test(sig),'signature format stable and bounded');
 eq(h.routeDepartureSignature(route,[members[1],members[0]]),sig,'array order does not affect operational order');
@@ -63,7 +71,7 @@ eq(h.departureTaskKeys({orders:2,hasBeverages:false,hasCash:false,needsCard:fals
 eq(h.departureTaskKeys({orders:2,hasBeverages:true,hasCash:true,needsCard:true}),['packages','beverages','card','cash','instructions'],'complete checklist applicability');
 eq(h.departureTaskKeys({orders:0,hasBeverages:false,hasCash:false,needsCard:false}),[],'empty route cannot be confirmed');
 const departureUi=read('components/routes/RouteDepartureChecklist.tsx');
-ok(departureUi.includes('draft?.signature===signature')&&departureUi.includes('disabled={busy||!complete}')&&departureUi.includes('onConfirm(signature)'),'local draft is bound to material signature and incomplete actions disabled');
+ok(departureUi.includes('matchingDepartureTasks(taskFingerprints,draft??savedTaskReceipts,taskKeys)')&&departureUi.includes('disabled={busy||!complete}')&&departureUi.includes('onConfirm(signature)'),'local draft is bound to task facts and incomplete actions disabled');
 eq(h.isRouteDepartureReady({...ready,departure_ready_count:1},members),false,'count mismatch invalidates');
 eq(h.isRouteDepartureReady({...ready,started_at:'2026-11-05T11:03:00Z'},members),false,'dispatch supersedes ready');
 eq(h.isRouteDepartureReady({...ready,status:'fechada'},members),false,'closed route not ready');
@@ -73,6 +81,61 @@ eq(h.routeDepartureSignature(route,[delivery('d1',{fulfillment_mode:'pickup'})])
 eq(h.routeDepartureSignature(route,[delivery('d1',{origin:'loja',site_order_status:'Cancelado'})]),null,'cancelled excluded');
 eq(h.routeDepartureSignature(route,[delivery('d1',{operational_dismissed_at:'2026-11-05T11:00:00Z'})]),null,'dismissed excluded');
 eq(h.routeDepartureSignature(route,[delivery('d1',{fulfillment_mode:'external_delivery'})]),null,'external platform delivery excluded');
+// V18: persisted task receipts survive reload/revision-only changes, never authorize departure.
+const taskKeys=['packages','beverages','card','cash','instructions'];
+const complex=[delivery('d1',{drinks:'2 Coca',payment_method:'dinheiro',value:30,change_for:50}),delivery('d2',{payment_method:'cartao',value:40})];
+const savedTasks=h.departureTaskFingerprints(route,complex);
+const restored=JSON.parse(JSON.stringify(savedTasks));
+const matches=(rows,r=route)=>h.matchingDepartureTasks(h.departureTaskFingerprints(r,rows),restored,taskKeys);
+eq(matches(complex),taskKeys,'all explicit receipts restored after reload');
+eq(matches(complex.slice().reverse()),taskKeys,'array reordering harmless');
+eq(matches([{...complex[0],address_string:'Rua nova'},complex[1]]),['packages','beverages','card','cash'],'address only invalidates instructions');
+eq(matches([{...complex[0],drinks:'3 Coca'},complex[1]]),['packages','card','cash','instructions'],'beverage only invalidates beverage task');
+eq(matches([{...complex[0],change_for:60},complex[1]]),['packages','beverages','card','instructions'],'cash tender only invalidates cash task');
+eq(matches([complex[0],{...complex[1],value:45}]),['packages','beverages','cash','instructions'],'card amount only invalidates card task');
+eq(matches([{...complex[0],manual_order_items:'Pedido adicional'},complex[1]]),['beverages','card','cash','instructions'],'package change only invalidates package task');
+eq(matches([{...complex[0],updated_at:'new'},complex[1]]),taskKeys,'metadata-only revision preserves tasks');
+eq(matches(complex,{...route,motoboy_id:'m2'}),[],'new courier must reconfirm');
+eq(matches([complex[0]]),[],'DV35 membership change invalidates all persisted receipts');
+eq(matches([{...complex[0],source_system:'dfl_site'},complex[1]]),[],'DV35 source authority change invalidates all tasks');
+eq(matches([{...complex[0],scheduled_for:'2026-11-06T12:00:00Z'},complex[1]]),[],'DV35 scheduling change invalidates all tasks');
+eq(h.matchingDepartureTasks(savedTasks,null,taskKeys),[],'no invented legacy receipt');
+eq(h.isRouteDepartureReady({...route,departure_task_receipts:restored},complex),false,'task receipts alone never unlock departure');
+eq(h.matchingDepartureTasks(savedTasks,{...restored,card:'stale'},taskKeys),['packages','beverages','cash','instructions'],'stale receipt rejected');
+// V19: partial receipt replacement follows strict route CAS, independent task facts and no dispatch.
+const draftVersion=h.departureDraftVersion(route),partialAt='2026-11-05T11:09:00Z';
+const partialPatch=h.partialDeparturePatch(route,complex,draftVersion,{beverages:savedTasks.beverages,cash:savedTasks.cash},partialAt);
+const fencedRows=[{...complex[0],site_commercial_revision_fence:{eventId:'pending'}},complex[1]];
+eq(h.routeDepartureSignature(route,fencedRows),null,'distributed reservation blocks departure');
+assert.throws(()=>h.partialDeparturePatch(route,fencedRows,draftVersion,{beverages:savedTasks.beverages},partialAt),h.RouteDepartureConflict);
+const partialSaved={...route,...JSON.parse(JSON.stringify(partialPatch))};
+eq(partialSaved.departure_task_receipts,{beverages:savedTasks.beverages,cash:savedTasks.cash},'only checked facts persist');
+eq(h.matchingDepartureTasks(savedTasks,partialSaved.departure_task_receipts,taskKeys),['beverages','cash'],'partial progress restores on reopen');
+eq(h.isRouteDepartureReady(partialSaved,complex),false,'partial progress never marks readiness');
+eq(partialSaved.started_at,undefined,'partial progress never records physical departure');
+eq(partialSaved.departure_ready_signature,null,'partial progress has no dispatch signature');
+eq(partialSaved.departure_ready_revision,1,'partial progress advances CAS revision');
+const unrevised=[{...complex[0],address_string:'Outro endereço'},complex[1]];
+eq(h.partialDeparturePatch(route,unrevised,draftVersion,{beverages:savedTasks.beverages},partialAt).departure_task_receipts,{beverages:savedTasks.beverages},'unrelated address fact does not discard beverage progress');
+assert.throws(()=>h.partialDeparturePatch(route,[{...complex[0],drinks:'3 Coca'},complex[1]],draftVersion,{beverages:savedTasks.beverages},partialAt),h.RouteDepartureConflict);
+assert.throws(()=>h.partialDeparturePatch(partialSaved,complex,draftVersion,{cash:savedTasks.cash},partialAt),h.RouteDepartureConflict,'stale save cannot replace other device receipts');
+assert.throws(()=>h.partialDeparturePatch({...route,departure_ready_revision:1},complex,draftVersion,{},partialAt),h.RouteDepartureConflict,'same timestamp but changed readiness revision conflicts');
+assert.throws(()=>h.partialDeparturePatch({...route,started_at:partialAt},complex,draftVersion,{},partialAt),h.RouteDepartureConflict);
+assert.throws(()=>h.partialDeparturePatch({...route,status:'fechada'},complex,draftVersion,{},partialAt),h.RouteDepartureConflict);
+assert.throws(()=>h.partialDeparturePatch(route,[],draftVersion,{},partialAt),h.RouteDepartureConflict);
+assert.throws(()=>h.partialDeparturePatch(route,complex,draftVersion,{unknown:'invalid'},partialAt),h.RouteDepartureConflict);
+const contextOrders=[{...complex[0],origin:'ifood'},complex[1]],contextFacts=h.departureTaskFingerprints(route,contextOrders);
+assert.throws(()=>h.partialDeparturePatch(route,contextOrders,draftVersion,{instructions:contextFacts.instructions},partialAt),h.RouteDepartureConflict,'external contextual instructions cannot become persisted confirmations');
+eq(h.partialDeparturePatch(route,contextOrders,draftVersion,{cash:contextFacts.cash},partialAt).departure_task_receipts,{cash:contextFacts.cash},'external instructions do not block independent partial receipts');
+const pendingRows=[{...complex[0],preparation_review:pendingReview},complex[1]];
+const pendingPatch=h.partialDeparturePatch(route,pendingRows,draftVersion,{cash:savedTasks.cash},partialAt);
+eq(h.isRouteDepartureReady({...route,...pendingPatch},pendingRows),false,'pending kitchen review retains full departure gate');
+const previouslyReady={...partialSaved,departure_ready_at:partialAt,departure_ready_signature:h.routeDepartureSignature(route,complex),departure_ready_count:complex.length};
+const cleared=h.partialDeparturePatch(previouslyReady,complex,h.departureDraftVersion(previouslyReady),{},'2026-11-05T11:10:00Z');
+eq(cleared.departure_task_receipts,{},'explicit unchecking all persists empty receipt set');
+eq(cleared.departure_ready_revoked_at,'2026-11-05T11:10:00Z','partial replacement revokes prior readiness');
+eq(cleared.departure_ready_last_confirmed_at,partialAt,'last full confirmation audit is preserved');
+eq(cleared.departure_ready_count,0,'partial replacement clears full readiness counter');
 const store=read('store/useAppStore.ts');
 const ui=read('app/rotas/details/page.tsx');
 const home=read('components/home/RouteAccordion.tsx');
@@ -87,6 +150,10 @@ ok(store.includes("if ((remote.updated_at || null) !== expectedUpdate)"),'stale 
 ok(store.includes("!isRouteDepartureReady(current, routeDeliveries)"),'dispatch guard after ready becomes stale');
 ok(store.includes("const actorUid=get().user?.uid;")&&store.includes("if (!actorUid) throw new Error('Faça login antes de confirmar a rota.');")&&store.includes('syncOwnerStillCurrent(actorUid,get().user?.uid)'),'requires authenticated operator and retains account guard');
 ok(!store.includes('notifyRouteReady'),'no new message trigger');
+ok(store.includes('saveRouteDepartureTaskDraft: async(routeId,expected,receipts)')&&store.includes('partialDeparturePatch(remote,remoteItems,expected,receipts,nextEntityRevision(remote.updated_at??null))'),'partial save reads current route and deliveries in transaction');
+ok(departureUi.includes('draftVersion.current=departureDraftVersion(route)')&&departureUi.includes('await onSavePartial(draftVersion.current,partialReceipts)')&&departureUi.includes('Salvar conferência parcial'),'first edit captures CAS and explicit action submits only receipts');
+ok(ui.includes('await saveRouteDepartureTaskDraft(route.id,expected,receipts)')&&home.includes('await saveRouteDepartureTaskDraft(route.id,expected,receipts)'),'both operational entry points persist partial receipts');
+
 ok(ui.includes('Conferir e iniciar rota')&&!ui.includes('Marcar rota pronta para sair'),'details has one departure entry point');
 ok(ui.includes('Conferência precisa ser refeita')&&ui.includes('onPrepare={signature=>changeDepartureReady(true,signature)}'),'material recheck and optional preparation preserved');
 ok(ui.includes('Voltar para montagem'),'details undo');
@@ -124,7 +191,7 @@ assert.throws(()=>h.assertAssociationStartState(route,{...route,started_at:'2026
  await assert.rejects(h.recoverRouteDepartureConflict({...base,error:conflict,stillCurrent:()=>current,refresh:async()=>{current=false}}),/conta mudou/);
  await assert.rejects(h.recoverRouteDepartureConflict({...base,error:conflict,refresh:async()=>{throw Error('offline')}}),/Não foi possível atualizar/);
  ok(store.includes('recoverRouteDepartureConflict({error,refresh:()=>get().initData()'),'both store actions use existing synchronization');
- eq(store.split('recoverRouteDepartureConflict({error,refresh:()=>get().initData()').length-1,2,'prepare and dispatch share recovery');
+ eq(store.split('recoverRouteDepartureConflict({error,refresh:()=>get().initData()').length-1,3,'partial save, prepare and dispatch share conflict recovery');
  ok(departureUi.includes("route.status==='aberta'&&!route.started_at&&!route.departure_time"),'already departed route cannot submit a stale checklist');
  console.log('IV-R3: contextual route recovery PASS');
 })().catch(e=>{console.error(e);process.exitCode=1});
@@ -144,7 +211,9 @@ eq(revisionOnly(route,{...revised,...h.routeMembershipPatch(route,revised.update
 eq(h.routeDepartureSignature(revised,members),sig,'route revision alone does not invalidate checklist');
 ok(store.includes('if(!isRevisionOnlyAdvance(current,remote))throw new RouteDepartureConflict()'),'strict dispatch exception');
 
-ok(departureUi.includes("...(drinks.length>0?[{label:'Bebidas · unidades'")&&departureUi.includes("...(change.length>0?[{label:'Trocos'")&&departureUi.includes('{drinks.length > 0 && (')&&departureUi.includes('(cashFlow.cashOrders.length > 0 || routeCash > 0) && ('),'zero beverage/cash summary panels omitted');
+ok(!departureUi.includes("label:'Bebidas · unidades'")&&!departureUi.includes("label:'Trocos'")&&departureUi.includes("key==='beverages'&&<details")&&departureUi.includes("key==='cash'&&<details")&&departureUi.includes('{drinks.length > 0 && (')&&departureUi.includes('(cashFlow.cashOrders.length > 0 || routeCash > 0) && ('),'one checklist, no duplicate beverage/cash summary, facts attached only to relevant tasks');
+ok(departureUi.includes("open={beverageReview.unknown.length>0||undefined}")&&departureUi.includes("open={routeCashShortage>0||undefined}")&&departureUi.includes('Atenção antes da saída'),'critical facts remain visible');
+
 ok(departureUi.includes("submitMode==='prepare'")&&departureUi.includes('sem registrar saída'),'preparation feedback distinct from departure');
 
 const memberRevision=guards.exports.isDeliveryRevisionOnlyAdvance;

@@ -73,6 +73,6 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
     const authFailure = /assinatura|timestamp|SIGNING_SECRET/i.test(message);
-    return errorResponse(error, authFailure ? 401 : 400);
+    return errorResponse(error, message==='INTEGRATION_EVENT_CONFLICT'?409:authFailure ? 401 : 400);
   }
 }

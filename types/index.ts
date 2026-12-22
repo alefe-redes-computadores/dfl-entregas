@@ -350,6 +350,8 @@ export interface Route {
   departure_ready_by_uid?: string | null;
   departure_ready_signature?: string | null;
   departure_ready_count?: number;
+  /** Confirmed task fingerprints, never a substitute for the full departure CAS. */
+  departure_task_receipts?: Partial<Record<"packages"|"beverages"|"card"|"cash"|"instructions",string>> | null;
   departure_ready_revision?: number;
   departure_ready_revoked_at?: string | null;
   departure_ready_last_confirmed_at?: string | null;
@@ -372,7 +374,11 @@ export interface SiteOrderAddonSnapshot {
   price: number;
 }
 
+export type PreparationReviewTask = {id:string; kind:'added'|'removed'|'legacy'; item_key:string; label:string; details?:string[]};
+
 export interface SiteOrderItemSnapshot {
+  compositionSnapshotVersion?: 2;
+  compositionMissingCount?: number;
   components?: {id:string;name:string;quantity:number;category:string|null;origin:string|null;note:string|null}[];
   id?: string;
   name: string;
@@ -432,6 +438,8 @@ export interface Delivery {
   preparation_started_at?: string | null;
   /** Itens do pedido já separados na cozinha (chaves de lib/preparation-checklist); apoio visual, não altera o fluxo. */
   preparation_checklist?: string[];
+  /** Site commercial revision after preparation started; acknowledgement belongs only to this event. */
+  preparation_review?: {event_id:string; occurred_at:string; added:number; removed:number; tasks?: PreparationReviewTask[]; acknowledged_at?:string};
   preparation_ready_at?: string | null;
   stop_group_id?: string;
   customer_charge?: number;
@@ -467,6 +475,8 @@ export interface Delivery {
    */
   external_order_schema_version?: number;
   /** Snapshot comercial somente-leitura recebido do DFL Site. */
+  site_commercial_revision_fence?: {orderId:string;eventId:string;revision:number;baseCents:number;nextCents:number}|null;
+  site_commercial_revision_ref?: {revision:number;eventId:string};
   site_order_commercial?: SiteOrderCommercialSnapshot;
   site_contact_revision?: string;
   site_contact_corrected_at?: string;

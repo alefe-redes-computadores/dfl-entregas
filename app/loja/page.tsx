@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import {
   Power, Users, UsersRound, UserRound, Store, BellRing, Bike, TrendingUp, Package, Wallet, PackagePlus, Boxes,
   AlertTriangle, Check, ChevronRight, X, Calendar, Clock, Trash2, Plus, Info, ChevronDown, ChevronLeft, Crosshair,
-  ReceiptText, ShieldCheck, Inbox, History, SlidersHorizontal, Truck, ChartNoAxesCombined
+  ReceiptText, ShieldCheck, Inbox, SlidersHorizontal, Truck, ChartNoAxesCombined
 } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { useAppStore } from '@/store/useAppStore';
@@ -420,10 +420,9 @@ export default function LojaPage() {
             <ChevronRight size={16} className="shrink-0 text-zinc-700" />
           </div>
         </button><button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/inteligencia',true))} className="flex min-h-11 w-full items-center gap-2 px-2 text-left text-xs font-bold text-sky-300"><span className="flex-1">Abrir inteligência avançada</span><ChevronRight size={16}/></button></div>}</section>
-        <h3 className="px-1 text-xs font-bold text-zinc-300">Confirmações e histórico</h3>
-        <nav aria-label="Acesso rápido a confirmações e histórico" className="grid grid-cols-2 gap-2">
+        <h3 className="px-1 text-xs font-bold text-zinc-300">Confirmações</h3>
+        <nav aria-label="Acesso rápido a confirmações" className="grid gap-2">
           <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/confirmacoes',true))} aria-label="Confirmar códigos pendentes do iFood" className="flex min-h-16 items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/[.055] p-3 text-left"><ShieldCheck size={19} className="shrink-0 text-red-300"/><span className="min-w-0"><b className="block text-[11px]">Confirmar iFood</b><small className="text-[10px] text-zinc-400">Códigos e pendências</small></span></button>
-          <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/loja/caixa-de-entrada?aba=site&historico=1',true))} aria-label="Consultar histórico dos pedidos do Site" className="flex min-h-16 items-center gap-2 rounded-xl border border-sky-500/20 bg-sky-500/[.055] p-3 text-left"><History size={19} className="shrink-0 text-sky-300"/><span className="min-w-0"><b className="block text-[11px]">Histórico do Site</b><small className="text-[10px] text-zinc-400">Pedidos anteriores</small></span></button>
         </nav>
         <h3 className="px-1 text-sm font-black text-zinc-100">Gestão e abastecimento</h3>
         <div id="dfl-loja-gestao" className="grid grid-cols-3 gap-2" aria-label="Gestão e financeiro">

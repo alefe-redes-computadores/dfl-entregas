@@ -34,8 +34,10 @@ assert.match(nova,/'dfl:route-draft:v2:'\+\(user\?\.uid\|\|'anon'\)\+':'\+todayD
 assert.match(nova,/manual:manualName\.current/,'rascunho lembra se o nome foi sugerido (checagem de sequência continua valendo)');
 assert.match(nova,/motoboys\.some\(item=>item\.id===saved\.motoboy&&item\.active\)/,'motoboy removido não volta do rascunho');
 const acc=r('components/home/RouteAccordion.tsx');
-assert.match(acc,/if\(cardDensity!=='detailed'\)return;/,'Detalhado vale após reabrir e para pedidos novos');
-assert.match(acc,/new CustomEvent\('dfl:card-density'/,'todas as rotas seguem a mesma densidade');
+assert.doesNotMatch(acc,/dfl:card-density|Densidade dos cartões/,'nova decisão M03: sem modos globais nem expansão automática');
+const card=r('components/home/DeliveryCard.tsx');
+assert.match(card,/aria-expanded="false"[^>]*aria-label="Expandir detalhes da parada"[^\n]*toggleDeliveryExpansion\(delivery\.id,true\)[^\n]*sr-only focus-visible:not-sr-only/,'controle individual acessível por teclado sem botão visual redundante');
+assert.match(card,/aria-expanded="true"[^>]*aria-label="Minimizar esta parada"[^\n]*toggleDeliveryExpansion\(delivery\.id,false\)[^\n]*sr-only focus-visible:not-sr-only/,'recolher individualmente por teclado sem alterar outras paradas');
 const slot=r('lib/device-slot.ts');
 assert.match(slot,/Math\.max\(counter, highest \+ 1\)/,'contador ausente nunca reaproveita espaço registrado');
 assert.match(slot,/if \(cached && !taken\.has\(cached\)\) candidate = cached;/,'cache conferido no servidor (doc reiniciado/outro projeto)');
@@ -67,16 +69,24 @@ assert.match(resid('app/motoboys/page.tsx'),/<Suspense fallback=\{null\}><Motobo
 assert.match(resid('app/rotas/page.tsx'),/useOperationalDialog\(calendarPanel/,'calendário de rotas fecha por Escape/voltar e prende o foco');
 assert.match(resid('app/rotas/nova/page.tsx'),/useOperationalDialog\(motoboyPanel/,'cadastro de motoboy em rotas/nova fecha por Escape/voltar e prende o foco');
 assert.match(resid('app/estoque/page.tsx'),/grid-cols-4 gap-2"><Shortcut icon=\{ClipboardCheck\} label="Contagem"[\s\S]*label="Movimentar"/,'DS02: Movimentar é atalho direto da tela de estoque');
-assert.match(resid('app/estoque/compras/page.tsx'),/disabled:bg-zinc-800 disabled:text-zinc-400/,'DS05/DS08: CTA de compra desabilitado tem fundo sólido, sem texto aparecendo por trás');
+// Claude's premium token uses zinc-500 instead of zinc-400. Verify the
+// original visual invariant on the actual sticky purchase CTA, not an unrelated string.
+const purchaseCta=resid('app/estoque/compras/page.tsx').match(/disabled=\{busy \|\| !selectedProducts\.length\}\s+className="([^"]+)"/)?.[1];
+assert(purchaseCta,'DS05/DS08: CTA fixo de compra identificado');
+assert.match(purchaseCta,/\bdisabled:bg-zinc-800(?:\s|$)/,'DS05/DS08: fundo desabilitado sólido');
+assert.match(purchaseCta,/\bdisabled:text-zinc-(?:400|500)(?:\s|$)/,'DS05/DS08: texto desabilitado usa token neutro explícito');
+assert.match(purchaseCta,/\bdisabled:shadow-none(?:\s|$)/,'DS05/DS08: botão desabilitado sem sombra ativa');
+assert.doesNotMatch(purchaseCta,/(?:^|\s)(?:disabled:)?opacity-|disabled:bg-opacity-/,'DS05/DS08: não reduzir opacidade do CTA ou permitir conteúdo por trás');
 assert.match(resid('app/estoque/movimentar/page.tsx'),/aria-label="Prévia antes, movimento e depois"[\s\S]*Antes[\s\S]*Movimento[\s\S]*Depois/,'DS03: prévia antes, movimento e depois em linha');
 assert.match(r('app/estoque/precos/page.tsx'),/mt-1 text-\[11px\] font-black leading-tight text-zinc-200\">\{value\}/,'DS05: valores de preço nunca quebram no meio da palavra');
 assert.match(resid('app/estoque/movimentar/page.tsx'),/aria-label="Diminuir quantidade"[\s\S]*aria-label="Aumentar quantidade"/,'DS03: controles −/+ de quantidade ao lado do campo manual');
 assert.match(r('app/estoque/precos/page.tsx'),/aria-label=\{`Comparação por fornecedor de \$\{i\.product\.name\}`\}[\s\S]*i\.suppliers\.map/,'DS05: comparação visual por fornecedor com barras a partir de dados reais');
-assert.match(r('lib/stock-pricing.ts'),/suppliers: \[\.\.\.bySupplier\][\s\S]*sort\(\(a, b\) => a\.median - b\.median\)/,'DS05: medianas por fornecedor calculadas do histórico, sem valor fixo');
+assert.match(r('lib/stock-pricing.ts'),/suppliers: \[\.\.\.bySupplier\][\s\S]*median\(values\.map\(v=>v\.price\)\)[\s\S]*sort\(\(a, b\) => a\.median - b\.median\|\|a\.key\.localeCompare\(b\.key\)\)/,'DS05: medianas reais por identidade de fornecedor, ordem estável');
 assert.match(r('components/stock-supplies/ShoppingSession.tsx'),/data-testid="rascunho-local-chip"[\s\S]*Rascunho local salvo neste aparelho/,'DS01: estado de rascunho local aparece como chip compacto');
 assert.match(r('components/stock-supplies/ShoppingSession.tsx'),/Math\.round\(total\*100\)!==Math\.round\(confirmedTotal\*100\)/,'DS01: total da lista só repete quando difere do total marcado');
-assert.match(r('app/estoque/precos/page.tsx'),/import \{compareToReference\} from '@\/lib\/stock-effective-cost'/,'EI03/EI04: economia em R$ usa o cálculo compartilhado, não número fixo');
-assert.match(r('app/estoque/precos/page.tsx'),/aria-label="Quantidade para simular"[\s\S]*compareToReference\(s\.median,i\.suppliers\[0\]\.median,simQty\)/,'EI03/EI04: potencial em R$ para a quantidade simulada, marcado como não garantido');
+assert.match(r('app/estoque/precos/page.tsx'),/import \{compareDisplayedReference\} from '@\/lib\/stock-effective-cost'/,'EI03/EI04: economia em R$ usa função de unidade exibida compartilhada, não número fixo');
+assert.match(r('app/estoque/precos/page.tsx'),/aria-label="Quantidade para simular"[\s\S]*normalizedCostDisplay\(i\.product,s\.median\)[\s\S]*compareDisplayedReference\(display\.value,ref\.value,qty,display\.unit\)[\s\S]*não é cotação atual nem economia garantida/,'EI03/EI04: compare custos na unidade exibida sem presumir economia');
+assert.match(r('lib/stock-effective-cost.ts'),/compareDisplayedReference[\s\S]*return compareToReference\(unit,reference,quantity\)/,'EI03/EI04: cálculo continua centralizado');
 assert.match(r('components/stock-supplies/StockSupplyForm.tsx'),/EI02[\s\S]*autoPriceRef[\s\S]*if \(!untouched\) continue;/,'EI02: último preço do par fornecedor+produto preenche automaticamente sem sobrescrever edição manual');
 assert.match(r('components/home/DeliveryCard.tsx'),/if\(attemptBusyRef\.current\|\|!latest\|\|latest\.completed\|\|latest\.updated_at!==target\.updated_at/,'EN10: preparo/tentativa bloqueado por trava síncrona (duplo/triplo toque grava uma vez) e por versão do pedido');
 assert.match(r('components/home/DeliveryCard.tsx'),/attemptBusyRef\.current = true;[\s\S]*?finally \{attemptBusyRef\.current = false;/,'EN10: trava liberada no finally, nunca presa após erro');

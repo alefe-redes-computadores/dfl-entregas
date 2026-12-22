@@ -24,6 +24,7 @@ import { activeRouteDeliveries } from '@/lib/route-closure-eligibility';
 import { deliveryCustomerCharge } from '@/lib/delivery-finance';
 import { settlementVisualLines, settlementAdjustmentText } from '@/lib/motoboy-settlement-visual';
 import { settlementImagePolicy } from '@/lib/motoboy-settlement-export';
+import { formatOperationalDriverMessage } from '@/lib/operation/driver-message-policy';
 import { recordedSettlementRows, recordedSettlementText } from '@/lib/operation/recorded-settlement';
 import { receiptCounts, receiptRouteHeading, receiptImagePages, receiptDetailHeight, RECEIPT_DETAIL_SCALE, validatedReceiptPng, receiptPngByteLength,receiptPaymentLabel,receiptNeedsWrap,receiptWrapTwo,receiptRowHeight} from '@/lib/settlement-receipt-presentation';
 
@@ -331,7 +332,7 @@ function Content(){
       // Mensagem enviada ao motoboy: sem instrução de tela para o operador.
       ...(data.settlementDirection==='settled'||carryForward?[settlementExplanation]:[])
     );
-    return lines.join('\n');
+    return formatOperationalDriverMessage(lines);
   };
 
   const confirm=async()=>{

@@ -65,6 +65,21 @@ assert(!planPurchaseFreight(received.supply,driver,now).adjustment);
 assert.throws(()=>assertPostedFreightUnchanged(received.supply,{...received.supply,transport_amount:30,total_amount:130}),/Frete já lançado/);
 assert.throws(()=>assertPostedFreightUnchanged(received.supply,{...received.supply,status:'solicitado'}),/Frete já lançado/);
 assert.throws(()=>planPurchaseFreight({...base,total_amount:124},driver,now),/total/);
+for(const invalid of [
+ {...base,products_amount:NaN,total_amount:25},
+ {...base,products_amount:undefined,total_amount:25},
+ {...base,products_amount:-10,total_amount:15},
+ {...base,other_costs:-5,total_amount:120},
+ {...base,other_costs:NaN},
+ {...base,products_amount:100.001,total_amount:125.001},
+ {...base,products_amount:Number.MAX_SAFE_INTEGER,total_amount:Number.MAX_SAFE_INTEGER+25},
+]){
+ assert.throws(()=>planPurchaseFreight({...invalid,status:'recebido'},driver,now),/total/);
+ assert.equal(freight.collectionReceiptReady({...invalid,items:physical.items}),false);
+}
+const optionalLegacy=planPurchaseFreight({...base,other_costs:undefined},driver,now);
+assert(!optionalLegacy.adjustment);
+
 assert.throws(()=>planPurchaseFreight(base,{...driver,active:false},now),/ativo/);
 assert.throws(()=>planPurchaseFreight({...base,supplier_id:''},driver,now),/fornecedor/);
 assert.throws(()=>planPurchaseFreight({...base,transport_amount:0,total_amount:100},driver,now),/valor/);

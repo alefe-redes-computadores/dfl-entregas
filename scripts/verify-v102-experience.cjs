@@ -31,7 +31,7 @@ const driverPolicy = read('lib/operation/driver-message-policy.ts');
 assert.match(image, /driverStopCollectionLabel\(pendingCharges\)/);
 assert.match(driverPolicy, /COBRAR NO PIX/);
 assert.match(driverPolicy, /COBRAR NA MAQUININHA/);
-assert.match(image, /drinks\.slice/);
+assert.match(image, /beverageReview\.items\.slice/);
 assert.match(image, /map = await loadImage/);
 assert.match(settlement, /Conferência de caixa/);
 assert.match(settlement, /Recebido dos clientes/);

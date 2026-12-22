@@ -56,6 +56,7 @@ export function assertRemoteDeliveryTransition(
   if (!remote || remote.id !== local.id) {
     throw new Error('Pedido ausente ou diferente no servidor. Sincronize antes de continuar.');
   }
+  assertPreparationReviewTransition(remote,updated);
   if (isCancelledSiteDelivery(remote)) {
     throw new Error('Pedido cancelado no Site. Sincronize antes de modificar.');
   }
@@ -131,4 +132,13 @@ export function assertRemoteSettlementAdjustment(
       remote.operational_date !== local.operational_date) {
     throw new Error('Vale ou acréscimo alterado em outro aparelho. Atualize o acerto antes de fechar.');
   }
+}
+
+/** Readiness and local handoff require the latest kitchen review. A delivery
+ * already on the street must still be allowed to record physical completion. */
+export function assertPreparationReviewTransition(delivery:Delivery,updated:Partial<Delivery>){
+  if(!delivery.preparation_review||delivery.preparation_review.acknowledged_at)return;
+  if(updated.preparation_ready_at||updated.pickup_ready_at||
+    (updated.completed===true&&(delivery.fulfillment_mode==='pickup'||delivery.fulfillment_mode==='counter')))
+    throw Error('Confira as alterações do preparo antes de registrar prontidão ou concluir.');
 }

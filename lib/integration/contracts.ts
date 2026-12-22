@@ -20,6 +20,7 @@ export const INTEGRATION_EVENT_TYPES = [
   'delivery.pickup_ready',
   'delivery.kitchen_preparing',
   'delivery.kitchen_ready',
+  'delivery.preparation_review_acknowledged',
   'delivery.completed',
   'delivery.failed',
 
@@ -90,6 +91,7 @@ export interface IntegrationOutboxRecord<
 }
 
 export interface IntegrationInboxReceipt {
+  event_fingerprint_v1?: string;
   event_id: string;
   event_type: IntegrationEventType;
   source_system: IntegrationSourceSystem;

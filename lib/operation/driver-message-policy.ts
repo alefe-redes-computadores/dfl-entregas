@@ -45,3 +45,17 @@ export function driverStopCollectionLabel(
   if (pending.every(item => !item.payment_method || item.payment_method === 'dinheiro')) return `COBRAR EM DINHEIRO ${value}`;
   return `COBRAR ${value} · CONFERIR FORMAS`;
 }
+
+/** Shared read-only delivery/settlement presentation. Remove only decorative
+ * separator rows and redundant spacing; never rewrite monetary or user text. */
+export function formatOperationalDriverMessage(lines:readonly string[]):string {
+  const result:string[]=[];
+  let sectionBreak=false;
+  for(const line of lines){
+    if(!line.trim()||/^[─━]{4,}$/.test(line.trim())){sectionBreak=result.length>0;continue;}
+    if(sectionBreak)result.push('');
+    result.push(line.trimEnd());
+    sectionBreak=false;
+  }
+  return result.join('\n');
+}

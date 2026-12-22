@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ExternalLink,
+  History,
   PackageCheck,
   ShieldCheck,
   ShoppingBag,
@@ -257,6 +258,8 @@ export function SiteAdminHub({
             </span>
             <ExternalLink size={15} />
           </button>
+
+          <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/loja/caixa-de-entrada?aba=site&historico=1',true))} aria-label="Consultar histórico dos pedidos do Site" className="mt-2 flex w-full min-h-11 items-center gap-2 rounded-xl border border-sky-500/20 bg-sky-500/[.055] p-3 text-left"><History size={19} className="shrink-0 text-sky-300"/><span className="min-w-0"><b className="block text-[11px]">Histórico do Site</b><small className="text-[10px] text-zinc-400">Pedidos anteriores</small></span></button>
 
           {focusPending && stats.awaitingConfirmation > 0 && (
             <p className="mt-2 rounded-xl border border-amber-400/15 bg-amber-400/[.05] px-3 py-2 text-[9px] font-bold leading-relaxed text-amber-200/80">

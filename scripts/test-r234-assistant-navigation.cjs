@@ -48,7 +48,8 @@ assert.ok(assistant.includes('useDeferredValue') && assistant.includes('useMemo'
 assert.ok(assistant.includes('privacy ? []') && assistant.includes('hideForToday'), 'privacidade e dispensa por dia');
 assert.ok(deliveries.includes("searchParams.get('q')") && deliveries.includes('paymentPending'), 'Entregas recebe filtro da Busca 360');
 assert.ok(routes.includes("searchParams.get('filter')") && routes.includes("searchParams.get('q')"), 'Rotas recebe parâmetros validados');
-assert.ok(stock.includes("params.get('q')") && stock.includes("params.get('filter')"), 'Estoque reutiliza busca existente');
+// A leitura de ?q/?filter mora em resolveStockEntry: entrada nova limpa, retorno explícito restaura (M05).
+assert.ok(stock.includes('resolveStockEntry(window.location.search') && /params\.get\('q'\)/.test(require('node:fs').readFileSync('lib/stock-panel-preferences.ts','utf8')), 'Estoque reutiliza busca existente');
 assert.ok(inbox.includes("params.get('q')"), 'Inbox reutiliza busca de rascunhos');
 assert.ok(read('scripts/pre-apk.cjs').includes("'scripts/test-r234-assistant-navigation.cjs'"), 'Gate obrigatório registrado');
 console.log('R234 Busca 360: intenção local, integração, privacidade, navegação e não mutação OK');

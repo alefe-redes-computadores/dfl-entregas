@@ -13,3 +13,44 @@ const site = preparationItems({ site_order_commercial: { items: [{ name: 'Uai', 
 assert.deepEqual(site.map(i => i.label), ['2x Uai']);
 assert.deepEqual(preparationItems({} as never), []);
 console.log('preparation-checklist: OK');
+const rich = {site_order_commercial:{items:[{name:'Combo',quantity:2,components:[{name:'Lanche',quantity:2},{name:'Refrigerante',quantity:2}],selected_addons:[{name:'Queijo'}],observation:'Sem cebola'}],order_note:'Separar embalagens'},drinks:'2x Refrigerante'};
+const before = preparationItems(rich as never);
+assert.equal(before.length,2,'bebida derivada não duplica combo');
+assert.deepEqual(before[0].details,['2x Lanche','2x Refrigerante','Adicional: Queijo','Observação: Sem cebola']);
+const changed = structuredClone(rich);
+changed.site_order_commercial.items[0].observation='Sem tomate';
+const after = preparationItems(changed as never);
+assert.notEqual(before[0].key,after[0].key);
+assert.equal(before[1].key,after[1].key);
+assert.equal(preparationProgress(after,before.map(x=>x.key)).stale,1);
+assert.equal(preparationProgress(after,before.map(x=>x.key)).done,1);
+assert.equal(preparationItems({manual_order_items:Array.from({length:25},(_,i)=>'Item '+i).join(';')} as never).length,25);
+
+import { preparationReviewForChange, preparationReviewTasks, confirmPreparationReview } from '../../lib/preparation-checklist';
+import { assertPreparationReviewTransition } from '../../lib/operation/remoteOperationGuards';
+const initial={...rich,preparation_ready_at:'2026-12-21T00:00:00Z',preparation_checklist:before.map(x=>x.key)} as never;
+const changed1=preparationReviewForChange(initial,changed.site_order_commercial as never,'rev1','2026-12-21T00:01:00Z')!;
+assert.equal(changed1.preparation_review.tasks.length,2);
+assert.equal(changed1.preparation_review.tasks.find(t=>t.kind==='removed')?.details?.at(-1),'Observação: Sem cebola');
+assert.equal(changed1.preparation_review.tasks.find(t=>t.kind==='added')?.details?.at(-1),'Observação: Sem tomate');
+assert.deepEqual(changed1.preparation_checklist,[before[1].key]);
+const persisted={...rich,...changed1,site_order_commercial:changed.site_order_commercial,preparation_ready_at:'2026-12-21T00:00:00Z'} as never;
+const taskIds=preparationReviewTasks(changed1.preparation_review).map(t=>t.id);
+assert.throws(()=>confirmPreparationReview(persisted,'rev1',[taskIds[0]],'now'),/cada alteração/);
+assert.throws(()=>confirmPreparationReview(persisted,'old',taskIds,'now'),/outra revisão/);
+const patch=confirmPreparationReview(persisted,'rev1',taskIds,'now')!;
+assert.deepEqual(new Set(patch.preparation_checklist),new Set(after.map(i=>i.key)));
+assert.equal(confirmPreparationReview({...persisted as object,...patch} as never,'rev1',[],'later'),null);
+const changed2=structuredClone(changed);changed2.site_order_commercial.order_note='Separar em duas embalagens';
+const revision2=preparationReviewForChange(persisted,changed2.site_order_commercial as never,'rev2','later')!;
+assert.equal(revision2.preparation_review.tasks.length,4,'consecutive revisions retain pending tasks');
+const bounced=preparationReviewForChange(persisted,rich.site_order_commercial as never,'rev3','later')!;
+assert(bounced.preparation_review.tasks.some(t=>t.kind==='added'&&t.item_key===before[0].key));
+for(const fulfillment_mode of ['pickup','counter']){
+ const d={...(persisted as object),fulfillment_mode} as never;
+ assert.throws(()=>assertPreparationReviewTransition(d,{completed:true}),/Confira/);
+ assert.throws(()=>assertPreparationReviewTransition(d,{pickup_ready_at:'now'}),/Confira/);
+}
+assert.doesNotThrow(()=>assertPreparationReviewTransition({...persisted as object,fulfillment_mode:'delivery'} as never,{completed:true}));
+assert.doesNotThrow(()=>assertPreparationReviewTransition({...persisted as object,fulfillment_mode:'pickup',...patch} as never,{completed:true}));
+console.log('M02: nominal diff, selective confirmation, stale revision, accumulated changes and safe handoff PASS');

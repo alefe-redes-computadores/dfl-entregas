@@ -13,6 +13,7 @@ const REVERSE_EVENT_TYPES = new Set([
   'delivery.next_stop',
   'delivery.kitchen_preparing',
   'delivery.kitchen_ready',
+  'delivery.preparation_review_acknowledged',
   'delivery.pickup_ready',
   'delivery.completed',
   'delivery.failed',

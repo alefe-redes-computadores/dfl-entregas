@@ -3,7 +3,7 @@ const types=r('types/index.ts'),server=r('lib/integration/server/siteOrderPersis
 ok(types.includes('drinks_manual_override'), 'autoridade manual tipada');
 ok(server.includes("delivery.drinks_manual_override === true")&&server.includes('site_order_drinks_snapshot'), 'integração não sobrescreve bebida corrigida');
 ok(edit.includes('hydratedDeliveryId')&&edit.includes('drinks_manual_override: true'), 'formulário não reidrata nem perde correção');
-ok(stock.includes("previous=[...new Set")&&stock.includes("d.completed&&d.drinks"), 'último dia operacional com bebida');
+ok(stock.includes('buildBeverageStockReview')&&r('lib/stock-beverage-reconciliation.ts').includes('const previous=[...new Set'), 'último dia operacional com bebida');
 ok(review.includes('Nada será alterado sem sua confirmação')&&review.includes('Aplicar baixa'), 'revisão humana antes da baixa');
 ok(brief.includes('Conferência de abertura')&&brief.includes('A revisão de bebidas continua disponível no Estoque.') && !brief.includes("router.push('/estoque?review=beverages')"), 'abertura útil e acionável');
 ok(radar.includes('Silenciar radar hoje'), 'radar pode ser silenciado de uma vez');

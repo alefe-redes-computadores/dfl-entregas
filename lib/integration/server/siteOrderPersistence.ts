@@ -9,6 +9,7 @@ import type {
   Transaction,
 } from 'firebase-admin/firestore';
 import type { Customer, Delivery } from '@/types';
+import { preparationReviewForChange } from '../../preparation-checklist';
 import type {
   ExternalIdentityLink,
   IntegrationInboxReceipt,
@@ -36,6 +37,7 @@ import {
   INTEGRATION_COLLECTIONS,
 } from '../identity';
 import { adminDb } from './admin';
+import { integrationEventFingerprint, assertIntegrationReceipt } from './receiptIntegrity';
 
 const encodeDocId = (value: string) => {
   const id = encodeURIComponent(value.trim());
@@ -209,6 +211,7 @@ function createdInbox(
     entity_type: event.entity_type,
     entity_id: event.entity_id,
     schema_version: event.schema_version,
+    event_fingerprint_v1: integrationEventFingerprint(event),
     received_at: now,
     processed_at: now,
     status: 'processed',
@@ -227,6 +230,7 @@ export interface PersistedSiteOrderResult {
 
 export async function consumeDflSiteOrderCreatedPersisted(
   rawEvent: unknown,
+  originalAcceptance?: DflSiteOrderUpdatedEvent,
 ): Promise<PersistedSiteOrderResult> {
   assertDflSiteOrderCreatedEvent(rawEvent);
   const event: DflSiteOrderCreatedEvent = rawEvent;
@@ -272,6 +276,7 @@ export async function consumeDflSiteOrderCreatedPersisted(
       orderIdentitySnap,
       deliverySnap,
       customerIdentitySnap,
+      originalAcceptanceSnap,
     ] = await Promise.all([
       tx.get(inboxRef),
       tx.get(orderIdentityRef),
@@ -279,7 +284,11 @@ export async function consumeDflSiteOrderCreatedPersisted(
       customerIdentityRef
         ? tx.get(customerIdentityRef)
         : Promise.resolve(null),
+      originalAcceptance?tx.get(adminDb.collection(INTEGRATION_COLLECTIONS.inbox).doc(encodeDocId(originalAcceptance.event_id))):Promise.resolve(null),
     ]);
+    if(originalAcceptance&&originalAcceptanceSnap?.exists){
+      assertIntegrationReceipt(originalAcceptance,originalAcceptanceSnap.data(),'delivery',deterministicDeliveryId,integrationEventFingerprint(originalAcceptance));
+    }
 
     const inbox = inboxSnap.exists
       ? (inboxSnap.data() as IntegrationInboxReceipt)
@@ -303,14 +312,11 @@ export async function consumeDflSiteOrderCreatedPersisted(
       );
     }
 
-    if (
-      inbox?.status === 'processed' &&
-      inbox.local_entity_type === 'delivery' &&
-      inbox.local_entity_id
-    ) {
+    if (inboxSnap.exists) {
+      assertIntegrationReceipt(event,inbox,'delivery',deterministicDeliveryId,integrationEventFingerprint(event));
       if (
         !deterministicDelivery ||
-        deterministicDelivery.id !== inbox.local_entity_id
+        deterministicDelivery.id !== deterministicDeliveryId || deterministicDelivery.source_system !== 'dfl_site' || deterministicDelivery.external_order_id !== event.payload.orderId
       ) {
         throw new Error(
           'Inbox processada aponta para Delivery inexistente/divergente.',
@@ -605,7 +611,7 @@ export async function consumeDflSiteOrderUpdatedPersisted(
     // deterministic identity if checkout transport has not arrived; existing
     // deliveries are never overwritten by the bootstrap/retry.
     await consumeDflSiteOrderCreatedPersisted({...event,event_type:'order.created',
-      event_id:event.event_id+'__acceptance_bootstrap'});
+      event_id:event.event_id+'__acceptance_bootstrap'},event);
   }
 
   return adminDb.runTransaction(async (tx: Transaction) => {
@@ -627,11 +633,14 @@ export async function consumeDflSiteOrderUpdatedPersisted(
       .collection('deliveries')
       .doc(siteDeliveryId(event.payload.orderId));
 
-    const [inboxSnap, identitySnap, deliverySnap] = await Promise.all([
+    const bootstrapEvent={...event,event_type:'order.created' as const,event_id:event.event_id+'__acceptance_bootstrap'};
+    const [inboxSnap, identitySnap, deliverySnap, bootstrapSnap] = await Promise.all([
       tx.get(inboxRef),
       tx.get(orderIdentityRef),
       tx.get(deliveryRef),
+      tx.get(adminDb.collection(INTEGRATION_COLLECTIONS.inbox).doc(encodeDocId(bootstrapEvent.event_id))),
     ]);
+    if(bootstrapSnap.exists)assertIntegrationReceipt(bootstrapEvent,bootstrapSnap.data(),'delivery',deliveryRef.id,integrationEventFingerprint(bootstrapEvent));
 
     const delivery: Delivery | null = deliverySnap.exists
       ? asDelivery(deliverySnap.id, deliverySnap.data()!)
@@ -639,6 +648,7 @@ export async function consumeDflSiteOrderUpdatedPersisted(
 
     if (inboxSnap.exists) {
       const receipt = inboxSnap.data() as IntegrationInboxReceipt;
+      assertIntegrationReceipt(event,receipt,'delivery',deliveryRef.id,integrationEventFingerprint(event));
 
       if (
         receipt.status === 'processed' &&
@@ -710,6 +720,7 @@ export async function consumeDflSiteOrderUpdatedPersisted(
       /finaliz|conclu|entregue|retirado/.test(String(delivery.site_order_status||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase());
     // Acceptance is an independent monotone fact. Never roll a prepared,
     // dispatched or completed order back to Pendente.
+    if(acceptance&&delivery.site_commercial_revision_fence)throw Error("REVISION_OPERATIONAL_CONFLICT");
     const applyAcceptance=Boolean(acceptance&&!currentTerminal);
     if(applyAcceptance && acceptance){
       if(delivery.site_order_accepted_at && delivery.site_order_accepted_at!==acceptance)
@@ -731,9 +742,28 @@ export async function consumeDflSiteOrderUpdatedPersisted(
     const causal=event.causation_id||'';
     const logisticsMirror=/__reverse-logistics-[a-f0-9]{64}$/.test(event.event_id) &&
       /^evt-v1__delivery\.(?:out_for_delivery|completed)__/.test(causal);
-    const applyIncoming = !acceptance && incomingWins(incoming, current) &&
+    const revision=event.payload.commercialRevisionRef, previousRevision=delivery.site_commercial_revision_ref;
+    const newRevision=Boolean(revision&&(!previousRevision||revision.revision>previousRevision.revision));
+    const fence=delivery.site_commercial_revision_fence;
+    const fenceReceipt=fence?adminDb.collection('commercial_revision_fences').doc(encodeURIComponent(fence.eventId)):null;
+    if(fence){
+      if(!newRevision||event.event_id!==fence.eventId||revision?.revision!==fence.revision||
+        revision.eventId!==fence.eventId||Math.round(event.payload.total*100)!==fence.nextCents||incomingCancelled)
+        throw Error('REVISION_OPERATIONAL_CONFLICT');
+      const reserved=await tx.get(fenceReceipt!);
+      if(reserved.data()?.state!=='reserved')throw Error('REVISION_CONFLICT');
+    }
+
+    const revisionCompatible=!previousRevision||Boolean(revision&&(revision.revision>previousRevision.revision||(revision.revision===previousRevision.revision&&revision.eventId===previousRevision.eventId)));
+    const applyIncoming = !acceptance && incomingWins(incoming, current) && (incomingCancelled||revisionCompatible) &&
       (!currentCancelled || incomingCancelled) &&
       (!(delivery.completed===true || previousTerminal) || incomingTerminal || incomingCancelled);
+    // A revision must never disappear behind an unrelated last-event clock.
+    // Retain the sender's durable obligation for explicit reconciliation.
+    if(revision&&previousRevision&&revision.revision===previousRevision.revision&&revision.eventId!==previousRevision.eventId)
+      throw Error('INTEGRATION_EVENT_CONFLICT');
+    if(newRevision&&!incomingCancelled&&!applyIncoming)
+      throw Error('Revisão comercial ainda não conciliada com a autoridade operacional.');
     // A late terminal mirror may be older than a subsequent commercial edit.
     // It advances ONLY status/history; never overwrite newer prices/contact.
     const statusOnlyMirror=!acceptance && !applyIncoming && !currentCancelled && logisticsMirror &&
@@ -751,6 +781,11 @@ export async function consumeDflSiteOrderUpdatedPersisted(
     if (applyIncoming) {
       // Financial confirmation and logistics use different clocks. Late commercial
       // events cannot restore a cash collection after the local paid conversion.
+      if(newRevision&&!incomingCancelled){
+        if(currentTerminal)throw Error("Revisão comercial recebida após encerramento operacional.");
+        if(delivery.route_id){const route=await tx.get(adminDb.collection("routes").doc(delivery.route_id));if(route.data()?.started_at||route.data()?.departure_time)throw Error("Revisão comercial recebida após saída da rota.");}
+        if(delivery.is_paid===true&&Math.round(Number(delivery.value)*100)!==Math.round(event.payload.total*100))throw Error("Revisão comercial exige conciliação do pagamento confirmado.");
+      }
       const converted=delivery.site_cash_pix_conversion_v1;
       const commercial= commercialSnapshotFromSite(event.payload);
       // Older event producers omit this field. An explicit null clears it.
@@ -785,9 +820,11 @@ export async function consumeDflSiteOrderUpdatedPersisted(
         .sort((a, b) => Date.parse(a.occurred_at) - Date.parse(b.occurred_at))
         .slice(-20);
 
+      if(fenceReceipt)tx.update(fenceReceipt,{state:'applied'});
       tx.update(
         deliveryRef,
         firestoreData({
+          ...(fence?{site_commercial_revision_fence:null}:{}),
           site_order_status: event.payload.status,
           ...(siteCancelled ? { site_order_cancelled_at: incoming.timestamp } : {}),
           // V49: o DFL Site é o owner do estado comercial do pedido.
@@ -822,6 +859,8 @@ export async function consumeDflSiteOrderUpdatedPersisted(
           site_order_coupon: typeof event.payload.cupom === 'string' && event.payload.cupom.trim() ? event.payload.cupom.trim() : null,
           site_order_reward_id: typeof event.payload.rewardId === 'string' && event.payload.rewardId.trim() ? event.payload.rewardId.trim() : null,
           site_order_commercial: commercial,
+          ...(newRevision&&!siteCancelled?{site_commercial_revision_ref:revision}:{}),
+          ...(!siteCancelled&&!siteFinalized&&!delivery.completed ? preparationReviewForChange(delivery,commercial,newRevision&&revision?revision.eventId:event.event_id,incoming.timestamp,newRevision) ?? {} : {}),
           value: event.payload.total,
           customer_charge: event.payload.total,
           ...(event.payload.paymentConfirmed===true&&normalizeSitePaymentMethod(event.payload.metodoPagamento)==='pix'&&!siteCancelled&&delivery.payment_method==='pix'?{is_paid:true,payment_state:'paid'}:{}),
@@ -843,6 +882,7 @@ export async function consumeDflSiteOrderUpdatedPersisted(
       entity_type: event.entity_type,
       entity_id: event.entity_id,
       schema_version: event.schema_version,
+      event_fingerprint_v1: integrationEventFingerprint(event),
       received_at: now,
       processed_at: now,
       status: 'processed' as const,

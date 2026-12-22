@@ -4,7 +4,7 @@ const c=[
  ['âncora DOM do produto',f.stock.includes('data-stock-product={product.id}')],
  ['scroll preservado',f.stock.includes("dfl-stock-scroll")],
  ['busca preservada',f.stock.includes("dfl-stock-query")],
- ['filtro preservado',f.stock.includes("dfl-stock-filter")],
+ ['filtro preservado',f.stock.includes("origin.searchParams.set('filter',filter)")&&f.stock.includes("resolveStockEntry(")],
  ['categorias preservadas',f.stock.includes("dfl-stock-collapsed")],
  ['origem chega à movimentação',f.move.includes("const from = search.get('from')")],
  ['salvar e voltar',f.move.includes('Salvar e voltar')],

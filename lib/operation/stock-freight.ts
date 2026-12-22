@@ -7,8 +7,17 @@ export const freightSourceId=(supplyId:string)=>`purchase-freight:${supplyId}`;
 export const structuredFreight=(s:Pick<StockSupply,'freight_kind'>)=>s.freight_kind==='motoboy'||s.freight_kind==='uber';
 export const freightReceived=(s:Pick<StockSupply,'status'>)=>s.status==='recebido'||s.status==='conferido';
 const cents=(n:number|undefined)=>Number.isFinite(n)?Math.round(Number(n)*100):0;
+/** New structured postings must reconcile real, nonnegative integer cents.
+ * Never turn NaN, missing product values or fractional cents into zero.
+ * An absent optional legacy other_costs field still means no other cost. */
 export function assertFreightAmount(s:StockSupply){
-  if(structuredFreight(s)&&(!Number.isFinite(s.total_amount)||cents(s.total_amount)!==cents(s.products_amount)+cents(s.transport_amount)+cents(s.other_costs)))throw Error('Confira o total da compra e os custos do frete.');
+  if(!structuredFreight(s))return;
+  const values=[s.total_amount,s.products_amount,s.transport_amount,s.other_costs??0];
+  const valid=values.every(value=>typeof value==='number'&&Number.isFinite(value)&&value>=0&&
+    Number.isSafeInteger(cents(value))&&Math.abs(value-cents(value)/100)<=1e-8);
+  const [total,products,transport,other]=values.map(cents);
+  if(!valid||!Number.isSafeInteger(products+transport+other)||total!==products+transport+other)
+    throw Error('Confira o total da compra e os custos do frete.');
 }
 export function allowsZeroCollectionFee(driver:Pick<Motoboy,'type'|'payment_rule'>|undefined){return driver?.type==='fixo'&&(driver.payment_rule?.type==='fixed'||driver.payment_rule?.type==='fixed_plus_variable');}
 export function validateFreight(s:StockSupply,driver?:Motoboy){

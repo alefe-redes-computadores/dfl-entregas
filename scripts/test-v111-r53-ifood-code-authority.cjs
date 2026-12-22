@@ -53,6 +53,7 @@ const dependencies={
  '@/lib/delivery-payment-split':{deliverySplitStatus:d=>{if(d.payment_splits?.length) throw Error('Legacy iFood fixture unexpectedly contains split payments');return null;}},
  '@/lib/operation/ifoodOrderCode':codeApi,
  '@/lib/operation/route-beverage-checklist':loadTs('lib/operation/route-beverage-checklist.ts',{'@/lib/operation/beverage-normalization':loadTs('lib/operation/beverage-normalization.ts')}),
+ '@/lib/operation/driver-message-policy':loadTs('lib/operation/driver-message-policy.ts'),
 };
 const whatsapp=loadTs('lib/whatsapp.ts',dependencies);
 const customer={id:'c1',name:'Cliente A',phone:'34999999999',address:'Rua 10, 1',last_confirmation_code:'9999'};

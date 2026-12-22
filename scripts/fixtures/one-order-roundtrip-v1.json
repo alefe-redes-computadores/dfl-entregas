@@ -1,0 +1,99 @@
+{
+  "forward": {
+    "event_id": "evt-v1__order.created__one-fixture-order__created",
+    "event_type": "order.created",
+    "occurred_at": "2026-12-20T10:00:00.000Z",
+    "source_system": "dfl_site",
+    "entity_type": "order",
+    "entity_id": "one-fixture-order",
+    "schema_version": 1,
+    "payload": {
+      "orderId": "one-fixture-order",
+      "sourceSystem": "dfl_site",
+      "orderSchemaVersion": 2,
+      "userId": "one-fixture-user",
+      "customerMode": "guest",
+      "checkoutChannel": "site",
+      "customerSnapshot": {
+        "id": "one-fixture-user",
+        "name": "Cliente sintético",
+        "email": "",
+        "phone": "",
+        "phoneE164": ""
+      },
+      "tipoEntrega": "delivery",
+      "deliverySnapshot": {
+        "cep": "",
+        "street": "Rua Sintética",
+        "number": "1",
+        "district": "Bairro Sintético",
+        "complement": "",
+        "reference": ""
+      },
+      "itens": [
+        {
+          "id": "one-fixture-item",
+          "name": "Lanche sintético",
+          "quantity": 1,
+          "unitPrice": 20,
+          "lineTotal": 20,
+          "category": "tradicionais",
+          "detailsTitle": null,
+          "detailsItems": [],
+          "includedExtras": null,
+          "components": [],
+          "selectedAddons": [],
+          "observation": null
+        }
+      ],
+      "subtotal": 20,
+      "taxaEntrega": 6,
+      "desconto": 0,
+      "cupom": null,
+      "rewardId": null,
+      "total": 26,
+      "originalTotal": 26,
+      "metodoPagamento": "pix",
+      "trocoPara": null,
+      "observacao": null,
+      "status": "Pendente",
+      "cancelReasonCode": null,
+      "cancelReasonLabel": null,
+      "cancelPublicMessage": null,
+      "cancelItemProductIds": [],
+      "isAgendamento": false,
+      "scheduledFor": null,
+      "scheduledLabel": null,
+      "scheduleWindowMinutes": null,
+      "statusUpdatedAt": null
+    }
+  },
+  "reverse": {
+    "event_id": "evt-v1__delivery.position_changed__site-order-v1__one-fixture-order__fixture",
+    "event_type": "delivery.position_changed",
+    "occurred_at": "2026-12-20T10:05:00.000Z",
+    "source_system": "dfl_entregas",
+    "entity_type": "delivery",
+    "entity_id": "site-order-v1__one-fixture-order",
+    "schema_version": 1,
+    "correlation_id": "one-fixture-order",
+    "payload": {
+      "externalOrderId": "one-fixture-order",
+      "externalOrderSource": "dfl_site",
+      "deliveryId": "site-order-v1__one-fixture-order",
+      "routeId": "route-fixture",
+      "routeName": "Rota sintética",
+      "motoboyId": null,
+      "motoboyName": null,
+      "stopGroupId": "site-order-v1__one-fixture-order",
+      "stopPosition": 1,
+      "stopsAhead": 0,
+      "totalStops": 1,
+      "nextStop": true,
+      "completedAt": null,
+      "preparationStartedAt": null,
+      "preparationReadyAt": null,
+      "failedReason": null
+    }
+  }
+}

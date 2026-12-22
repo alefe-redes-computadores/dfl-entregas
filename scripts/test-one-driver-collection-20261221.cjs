@@ -36,6 +36,7 @@ const group=ds=>{
 const dependencies={
  '@/lib/document-language':loadTs('lib/document-language.ts'),
  '@/lib/maps':loadTs('lib/maps.ts'),
+ '@/lib/operation/driver-message-policy':loadTs('lib/operation/driver-message-policy.ts'),
  '@/lib/operational-time':{routeStartedAt:r=>r.start_time},
  '@/lib/reports/time':{firstValidTimestamp:v=>{const d=new Date(v||'');return Number.isFinite(d.getTime())?d:null;}},
  '@/lib/operational-address':{canonicalizeOperationalAddress:s=>({address:s||'Rua 10, 1',neighborhood:'Centro'}),bestOperationalAddress:(a,b)=>a||b||'',customerNeighborhoodForDestination:(_d,_a,n)=>n,hasHouseNumber:()=>true},
