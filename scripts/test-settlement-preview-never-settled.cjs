@@ -16,3 +16,8 @@ a.ok(page.includes('CHANGE_RULE_NOTE')&&page.includes('CASH_TERMS.fund')&&page.i
 const name='P1 · Maria Aparecida dos Santos Figueiredo Vasconcelos de Oliveira';const [one,two]=m.exports.receiptWrapTwo(name,v=>v.length<=42);
 a.equal(one+' '+two,name,'nome longo conservado integralmente em duas linhas');a.ok(m.exports.receiptRowHeight({type:'detail',meta:'x',line:name})>m.exports.receiptRowHeight({type:'detail',meta:'x',line:'P2 · Ana'}));}
 console.log('ok settlement-preview-never-settled');
+{const a=require('node:assert/strict'),page=require('node:fs').readFileSync('app/motoboys/acerto/page.tsx','utf8');
+// Troco acima do fundo fica sinalizado como não registrado, sem desconto nem quitação presumidos.
+a.ok(page.includes('changeAboveFund>0')&&page.includes('Como essa parte foi paga não está registrado. Nada é descontado nem quitado automaticamente.'),'diferença de troco fica pendente e visível');
+// A mensagem ao motoboy não leva instrução de tela destinada ao operador.
+a.ok(page.includes("data.settlementDirection==='settled'||carryForward?[settlementExplanation]:[]"),'texto compartilhado sem instrução ao operador');}

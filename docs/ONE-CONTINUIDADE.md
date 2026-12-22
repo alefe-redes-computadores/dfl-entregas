@@ -17,5 +17,6 @@ Ponto de entrada para quem assume o repositório. Regras ficam em `AGENTS.md`; a
 - Engenharia: branch `claude/epic-fermat-is4y8s`, PR #33. Sem merge e sem push em `main`.
 - Candidata HML publicada: commit `64387f67`. Preservar até nova autorização; commit com `[hml]` publica, então só com autorização.
 - Pendentes de autorização ou de terceiros: APK, assinatura, publicação, merge, homologação física, certificação independente, retentativas, convergência GPT.
-- Decisão do proprietário em aberto: como registrar o pagamento quando o troco é maior que o fundo entregue ao motoboy.
+- Decisão do proprietário em aberto: como registrar o pagamento quando o troco passa do fundo. Contrato vigente: o acerto espera a devolução de tudo que os clientes entregaram e não guarda como o troco excedente foi pago. Pix da loja: confere. Dinheiro de outros clientes: volta menos, sem ser retenção (na conferência manual seria contado como retido). Dinheiro do motoboy: a loja deve a ele. Até haver política, a tela sinaliza e nada é lançado sozinho.
+- Nenhuma área está congelada, inclusive Acerto (ver `AGENTS.md`).
 - Experiência ainda não revisada tela a tela: estados de carregamento, erro e sem conexão; revisão visual (não só geométrica) em 390, 412 e 430 px; texto técnico em telas administrativas de diagnóstico; imagens e mensagens geradas sob a Governança V2.
