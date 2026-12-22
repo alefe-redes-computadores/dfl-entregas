@@ -57,7 +57,7 @@ check(/finally\s*\{\s*submitInFlight\.current = false;/.test(supply),'compra lib
 check(supply.includes('writeStockSupplyDraft(draftKey, formDraft)'),'rascunho preservado quando confirmação falha');
 const recovery=read('components/operation/ConnectivityRecovery.tsx');
 // A leitura já realizada por refresh retorna o resumo do mesmo diário.
-check(recovery.includes('const summary = writeJournalSummary(readWriteJournal(owner));')&&recovery.includes('return summary;')&&recovery.includes('const hasUnverified = refresh().unverified > 0'),'recuperação distingue operação de reinício sem segunda leitura do diário');
+check(recovery.includes('const summary = writeJournalSummary(journal);')&&recovery.split('readWriteJournal(').length===2&&recovery.includes('return summary;')&&recovery.includes('const hasUnverified = refresh().unverified > 0'),'recuperação distingue operação de reinício sem segunda leitura do diário');
 const journalModule={exports:{}};
 vm.runInNewContext(ts.transpileModule(read('lib/operation/operational-write-journal.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:journalModule,exports:journalModule.exports});
 const summarize=journalModule.exports.writeJournalSummary;
