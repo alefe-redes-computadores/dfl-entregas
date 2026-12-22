@@ -66,5 +66,12 @@ const order=(id,extra)=>({id,customer_id:'c1',customer_name:'Cliente A',address_
   const paid=await run([order('3',{is_paid:true,payment_status:'paid',change_for:100})]);
   assert.ok(!/dinheiro R\$/.test(paid),'pedido pago não vira cobrança');cases++;
   assert.ok(!/pedido\(s\)|código\(s\)|endereço\(s\)/.test(withChange+exact),'plural humano');cases++;
+  // Endereço de verdade (normalizador real): o complemento precisa chegar à mensagem do motoboy.
+  const real=loadTs('lib/whatsapp.ts',{...dependencies,'@/lib/operational-address':loadTs('lib/operational-address.ts')});
+  const flat=order('4',{change_for:100,address_string:'Avenida X, 2890, Apartamento 1204 Bloco B - Jardim Peluzzo',manual_order_items:'1x X-Tudo\n1x Coca 2L',order_id:'',origin:'loja'});
+  const sent=await real.generateRouteMessages(route,[flat],'Rua 20',()=>({id:'c1',name:'Cliente A',phone:'34999999999'}));
+  assert.match(sent.messages[0],/Avenida X, 2890, Apartamento 1204 Bloco B/,'complemento na rota unificada');cases++;
+  assert.match(sent.messages[0],/1x X-Tudo; 1x Coca 2L/,'itens em uma linha');cases++;
+  assert.ok(!/sem identificador/.test(sent.messages.join('')),'sem jargão de identificador');cases++;
   console.log('test-one-driver-collection: '+cases+' verificações ok.');
 })().catch(e=>{console.error(e);process.exit(1);});

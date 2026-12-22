@@ -27,8 +27,7 @@ import {
   FileText,
   ShieldCheck,
   X,
-  BrainCircuit,
-} from "lucide-react";
+  } from "lucide-react";
 import { toast } from '@/lib/operational-toast';
 import {withCurrentOperationalReturnTo,operationalBackTarget} from '@/lib/native/navigation';
 import { Capacitor } from "@capacitor/core";
@@ -373,16 +372,15 @@ export default function DeliveryInboxPage() {
         <section className="overflow-hidden rounded-[24px] border border-violet-500/20 bg-gradient-to-br from-violet-500/[.10] via-zinc-900/70 to-zinc-950 p-4">
           <div className="flex items-start gap-3">
             <div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-500/10 text-violet-300">
-              <BrainCircuit size={20} />
+              <Sparkles size={20} aria-hidden="true" />
             </div>
 
             <div>
               <h2 className="font-heading text-[15px] font-black">
-                Cole seus pedidos
+                Importar com Ligeiro
               </h2>
               <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">
-                Cole pedidos de iFood, 99Food, Keeta ou mensagens. Revise antes de lançar;
-                nada vira entrega automaticamente.
+                Cole mensagens de iFood, 99Food, Keeta ou WhatsApp.
               </p>
             </div>
           </div>
@@ -392,6 +390,7 @@ export default function DeliveryInboxPage() {
           </div>
           <p className="mt-2 px-1 text-[10px] leading-relaxed text-zinc-500">{importSource==='keeta'?'Keeta: confirme número, cliente, valor e bebidas. O modo de entrega será escolhido no cadastro.':importSource==='auto'?'Detecção automática por origem explícita; revise os campos antes de lançar.':'O texto é classificado pelo canal selecionado; revise os dados antes de lançar.'}</p>
 
+          <div className="relative">
           <textarea
             value={text}
             onChange={(event) =>
@@ -401,29 +400,25 @@ export default function DeliveryInboxPage() {
             placeholder={
               "Cole um ou vários pedidos para analisar..."
             }
-            className="mt-3 min-h-[112px] max-h-[38vh] w-full resize-y overflow-y-auto rounded-2xl border border-zinc-700 bg-zinc-950/70 p-3 text-sm leading-relaxed text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-violet-400/70"
+            className="mt-3 min-h-[120px] pb-12 max-h-[38vh] w-full resize-y overflow-y-auto rounded-2xl border border-zinc-700 bg-zinc-950/70 p-3 text-sm leading-relaxed text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-violet-400/70"
           />
-
-          <div className="mt-2 grid grid-cols-[auto_1fr] gap-2">
-            <button
-              onClick={paste}
-              className="flex h-11 items-center justify-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 px-3 text-[10px] font-black text-zinc-300 active:scale-[.98]"
-            >
+            <button type="button" onClick={paste} className="absolute bottom-3 right-2 flex min-h-11 items-center gap-2 rounded-xl px-3 text-[11px] font-black text-violet-200 active:scale-[.98]">
               <ClipboardPaste size={15} />
               Colar
             </button>
-
-            <button
-              disabled={processing || !text.trim()}
-              onClick={processText}
-              className="flex h-11 items-center justify-center gap-2 rounded-xl bg-violet-500 px-4 text-[11px] font-black text-white disabled:opacity-40 active:scale-[.98]"
-            >
-              <Sparkles size={15} />
-              {processing
-                ? "Analisando..."
-                : "Analisar pedidos"}
-            </button>
           </div>
+
+          <button
+            disabled={processing || !text.trim()}
+            onClick={processText}
+            className="mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-violet-500 px-4 text-[12px] font-black text-white disabled:opacity-40 active:scale-[.98]"
+          >
+            <Sparkles size={15} />
+            {processing
+              ? "Analisando..."
+              : "Analisar pedidos"}
+          </button>
+          <p className="mt-2 text-center text-[10px] text-zinc-500">Você revisa antes de cadastrar; nada vira entrega sozinho.</p>
         </section>
         {/* R133_TRIAGEM_CAIXA: UI nao altera rascunhos nem importacao. */}
         {active.length>1&&<section aria-label="Triagem de pedidos importados" className="rounded-[20px] border border-sky-500/20 bg-sky-500/[.04] p-3">
@@ -467,7 +462,7 @@ export default function DeliveryInboxPage() {
         {filteredDrafts.length === 0 ? (
           <PremiumEmptyState
             icon={<Inbox size={20} />}
-            title={active.length === 0 ? 'Nenhum pedido aguardando' : 'Nada nesta seleção'}
+            title={active.length === 0 ? 'Tudo em dia' : 'Nada nesta seleção'}
             description={active.length === 0
               ? 'Cole os pedidos acima; os rascunhos aparecerão aqui após a análise.'
               : 'Use Pendentes para consultar os demais pedidos.'}

@@ -40,14 +40,27 @@ export function changeFundLines(fund: number, required: number, shortfall: numbe
 }
 
 /**
+ * O que estaria em espécie ao voltar SE todo o troco saiu do fundo. O acerto não registra a origem do
+ * troco, então isto é sempre um cenário declarado, nunca a devolução registrada. Fora dele (sem fundo,
+ * sem troco ou troco maior que o fundo) não há total a consolidar.
+ */
+export function fundScenario(toReturn: number, fund: number, change: number): { balance: number; total: number } | null {
+  const balance = Math.round(fund * 100) - Math.round(change * 100);
+  if (fund <= 0 || change <= 0 || balance < 0) return null;
+  return { balance: balance / 100, total: (Math.round(toReturn * 100) + balance) / 100 };
+}
+
+/**
  * Conferência do fundo no acerto. Não entra no cálculo: o acerto não registra como cada troco foi pago,
  * então a frase diz o que muda na devolução em cada caso, sem presumir.
  */
-export function changeFundConference(fund: number, change: number, money: (value: number) => string): string {
+export function changeFundConference(fund: number, change: number, money: (value: number) => string, toReturn?: number): string {
   const difference = Math.round(fund * 100) - Math.round(change * 100);
   const amount = `R$ ${money(Math.abs(difference) / 100)}`;
   if (change <= 0) return 'Sem troco previsto. O fundo é conferido à parte, fora do acerto.';
-  if (difference > 0) return `Se o troco sair do fundo, sobram ${amount} para devolver além do acerto.`;
+  const scenario = toReturn === undefined ? null : fundScenario(toReturn, fund, change);
+  const total = scenario ? ` Nesse caso, são R$ ${money(scenario.total)} em espécie ao todo.` : '';
+  if (difference > 0) return `Se o troco sair do fundo, sobram ${amount} para devolver além do acerto.${total}`;
   if (difference === 0) return 'O troco é igual ao fundo. Se sair dele, não há sobra a devolver.';
   return `O troco passa do fundo em ${amount}. Pago por Pix, a devolução confere; se sair do dinheiro recebido, voltam ${amount} a menos.`;
 }

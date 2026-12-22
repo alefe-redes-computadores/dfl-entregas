@@ -38,7 +38,7 @@ ok(route.includes('motoboyObj?.id===route.motoboy_id') && route.includes('/motob
 ok(home.includes('Ações do motoboy filtrado') && home.includes('setGlobalMotoboy(m.id)') && home.includes('dfl:r85:home:motoboy-id') && home.includes('if(!homeFilterReady)return') && home.includes('motoboy.id === globalMotoboy'), 'home diferencia filtro de perfil/acerto e memoriza filtro');
 ok(loja.includes('Pessoas e entregadores · acesso imediato') && loja.includes('id="dfl-loja-gestao"') && !loja.includes('lojaArea') && !loja.includes('showManagement'), 'loja mostra pessoas sem funil, preserva acordeao');
 ok(mais.includes('Segurança e privacidade') && mais.includes("router.push('/mais/acessos')") && staff.includes('Homologação e auditorias avançadas'), 'hierarquia de equipe separa operacao e acesso');
-ok(inbox.includes('Pedidos do Site · Ativos') && inbox.includes('dfl:r78:site:history'), 'caixa ativa/historico sem telas duplicadas');
+ok(inbox.includes('>Pedidos ativos</h2>') && inbox.includes('Do Site, aguardando rota.') && inbox.includes('dfl:r78:site:history'), 'caixa ativa/historico sem telas duplicadas');
 ok(client.includes('dfl:r78:clientes:filters') && clientDetails.includes('const backTo=') && clientIntelligence.includes('const backTo ='), 'clientes preserva pesquisa e origem');
 ok(prefs.includes('dfl:r78:preferences') && prefs.includes('<PageHeader title="Preferências"'), 'preferencias preserva aba sem versao no titulo');
 ok(visual.includes('sessionStorage') && navigation.includes('window.scrollTo') && navigation.includes('touchstart'), 'scroll memoria local com cancelamento no toque');

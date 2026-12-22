@@ -56,6 +56,8 @@ Ligeiro é a inteligência do DFL Entregas, não uma tela nem um chatbot: um con
 - Evoluir o componente que já mostra o fato (`LigeiroNote` dentro dele) antes de criar aviso separado.
 - Cor por área, em uma autoridade (`components/assistant/domain-identity.ts`) e nos cabeçalhos: financeiro verde, rotas azul, clientes lilás, estoque âmbar. Sucesso, alerta, erro e pendência seguem o significado, não a área.
 
+**Absorção, não camada paralela (determinação do proprietário, 22/12/2026).** A inteligência nasce potencializando o que já existe (importar, busca, cadastro, saída, rotas, acerto, estoque, compras, relatórios, clientes), com os motores, contratos e autoridades atuais. A funcionalidade continua protagonista e a decisão é humana. Integrar não é repetir nome, ícone, aviso ou painel: "Importar com Ligeiro" é o exemplo de direção, não um padrão de rótulo para todos os botões. Endereço nunca perde apartamento, bloco, unidade, portão, interfone ou referência em nenhuma projeção.
+
 ## Mensagens e materiais gerados
 Comunicação com clientes e motoboys, mensagens individuais e unificadas de rota, checklist, conferência, acertos, resumos e comprovantes têm a mesma exigência das telas: linguagem humana, hierarquia clara, só o necessário, sem termo técnico. Valores, estados financeiros e contratos de mensageria mandam. Nenhuma mensagem real em laboratório ou homologação fictícia.
 

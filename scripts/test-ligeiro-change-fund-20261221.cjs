@@ -35,6 +35,11 @@ assert.match(changeFundConference(70,107,money),/passa do fundo em R\$ 37,00.*Pi
 assert.match(changeFundConference(100,41.5,money),/Se o troco sair do fundo, sobram R\$ 58,50 para devolver além do acerto/);
 assert.match(changeFundConference(50,50,money),/não há sobra/);
 assert.match(changeFundConference(70,0,money),/Sem troco previsto/);
+// Cenário de espécie: só quando o troco cabe no fundo, sempre declarado como condição.
+const L=load('lib/document-language.ts');
+assert.deepEqual(L.fundScenario(1400,150,107),{balance:43,total:1443});
+for(const args of [[1400,0,107],[1400,150,0],[1400,70,107]])assert.equal(L.fundScenario(...args),null);
+assert.match(L.changeFundConference(150,107,money,1400),/Se o troco sair do fundo.*1[.]?443,00 em espécie ao todo/);
 // Uma única apuração para Rotas, prontidão e fila de pendências: só rota aberta que ainda não saiu.
 const {departureChangeShortfalls}=load('lib/operation/departure-change.ts',{'@/lib/route-cash-flow':load('lib/route-cash-flow.ts',{'@/lib/delivery-finance':load('lib/delivery-finance.ts'),'@/lib/integration/site-order':{isCancelledSiteDelivery:()=>false}}),'@/lib/operational-time':{routeStartedAt:r=>r.start_time},'@/lib/integration/site-order':{isCancelledSiteDelivery:d=>d.cancelled===true}});
 const open={id:'r1',name:'Rota 1',status:'aberta',change_money:50};

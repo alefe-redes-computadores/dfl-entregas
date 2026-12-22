@@ -74,7 +74,7 @@ não foi lido. O ganho não paga o risco agora; os blocos por dia deixam esse ca
 ## Limites
 - IndexedDB também tem cota e pode falhar; o aviso continua.
 - Offline, o app não mescla leituras vindas só do cache do Firestore: o que não estiver na cópia local reaparece ao reconectar.
-- Duas abas na web: a gravação de outra aba faz a próxima substituir o retrato inteiro numa transação (sem órfãos). Vale o último retrato gravado; não há mesclagem entre abas.
+- Duas abas na web: a aba que grava depois de outra mescla em três vias por registro (quem mudou vence; se ambas mudaram, o `updated_at` mais novo; edição vence remoção), numa única transação. Não há mesclagem campo a campo, e a autoridade compartilhada continua sendo o Firestore.
 - Falta conferir em aparelho físico (WebView do APK), junto com a homologação.
 
 ## Aviso de envio pendente

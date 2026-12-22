@@ -10,7 +10,7 @@ const cards = read('components/home/DeliveryCard.tsx');
 const nav = read('components/layout/BottomNav.tsx');
 let checks = 0;
 const ok = (condition, message) => {assert.ok(condition, message); checks++;};
-ok(site.includes('Pedidos do Site') && site.includes('projection.total'), 'Caixa preserva contador principal');
+ok(site.includes('>Pedidos ativos</h2>') && site.includes('projection.total'), 'Caixa preserva contador principal');
 ok(!site.includes('projection.scheduled+projection.review'), 'Caixa nao repete grades de numeros');
 ok(site.includes('projection.ready') && site.includes('projection.commercial') && site.includes('projection.review'), 'Filtros seguem completos');
 ok(

@@ -270,8 +270,8 @@ export function SiteInboxPanel({focusedId,openHistoryOnLoad=false}:{focusedId?:s
     <div className="flex items-center gap-3 rounded-[20px] border border-emerald-500/15 bg-emerald-500/[.045] px-3.5 py-3">
       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-500/10 text-emerald-300"><Inbox size={18}/></span>
       <div className="min-w-0 flex-1">
-        <h2 className="text-sm font-black text-zinc-100">Pedidos do Site · Ativos</h2>
-        <p className="mt-0.5 text-[11px] text-zinc-400">Confira e escolha a rota quando o pedido estiver liberado.</p>
+        <h2 className="text-sm font-black text-zinc-100">Pedidos ativos</h2>
+        <p className="mt-0.5 text-[11px] text-zinc-400">Do Site, aguardando rota.</p>
       </div>
       <span aria-label={`${projection.total} ${projection.total===1?'pedido':'pedidos'} aguardando organização`} className="shrink-0 rounded-xl bg-zinc-950/60 px-3 py-1.5 text-lg font-black tabular-nums text-zinc-100">{projection.total}</span>
     </div>
@@ -318,7 +318,7 @@ export function SiteInboxPanel({focusedId,openHistoryOnLoad=false}:{focusedId?:s
         {!filteredHistory.length&&<p className="p-3 text-[11px] text-zinc-500">Nenhum registro corresponde aos filtros.</p>}
         </>}
     </section>}
-    {!shown.length?<PremiumEmptyState icon={<CheckCircle2 size={20}/>} title="Nenhum pedido nesta seleção" description="Novos pedidos entram automaticamente quando a sincronização chegar."/>:null}
+    {!shown.length?<PremiumEmptyState icon={<CheckCircle2 size={20}/>} title={search||filter!=='all'?'Nenhum pedido nesta seleção':'Nenhum pedido ativo'} description="Pedidos liberados pelo Site aparecem aqui sozinhos."/>:null}
     {shown.map(({delivery,state,duplicate}:SiteRow)=>{
       const expanded=editing===delivery.id;
       const step=siteStep(state,duplicate);
@@ -380,6 +380,6 @@ export function SiteInboxPanel({focusedId,openHistoryOnLoad=false}:{focusedId?:s
       </article>;
     })}
     {displayed.length>shown.length&&<button type="button" onClick={()=>setLimit(v=>nextProgressiveCount(displayed.length,v))} className="min-h-11 w-full rounded-xl border border-zinc-700 bg-zinc-900/50 text-xs font-bold text-zinc-300">Mostrar mais · {shown.length} de {displayed.length}</button>}
-    <div className="rounded-xl border border-zinc-800 bg-zinc-900/35 p-3 text-[10px] leading-relaxed text-zinc-500"><AlertCircle size={14} className="mr-1 inline"/>Acesso offline: você pode conferir pedidos já sincronizados, mas precisa de conexão para confirmar a alocação. Retiradas, balcão e cancelamentos não entram nesta fila logística.</div>
+    <div className="rounded-xl border border-zinc-800 bg-zinc-900/35 p-3 text-[10px] leading-relaxed text-zinc-500"><AlertCircle size={14} className="mr-1 inline"/>Offline dá para consultar o que já sincronizou; alocar exige conexão. Retiradas e balcão não entram nesta fila.</div>
   </section>;
 }

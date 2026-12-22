@@ -350,7 +350,7 @@ function routeAddressParts(
   return {
     neighborhood,
     street,
-    streetWithNumber: addressWithComplement(streetWithNumber, best),
+    streetWithNumber: addressWithComplement(streetWithNumber, deliveryAddress?.trim() ? deliveryAddress : customerAddress),
     fullAddress:
       canonical.address ||
       'Endereço não informado',
