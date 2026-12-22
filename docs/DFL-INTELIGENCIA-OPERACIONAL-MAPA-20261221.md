@@ -89,7 +89,7 @@ Texto integral em `ONE-LIGEIRO-DESCOBERTA-MUSE-L01-L28.md`. Não é homologaçã
 
 | Oportunidade | Classificação | Situação |
 |---|---|---|
-| L01 pedido parado por idade | Implementado em parte (22/12) | Sem rota há 20 min ou mais, sem teto de 12h (há N dias), incluindo pedidos do Site a partir do aceite e agendados vencidos. Demais estados não têm carimbo de transição confiável |
+| L01 pedido parado por idade | Implementado em parte (22/12) | Sem rota há 20 min ou mais, sem teto de 12h (há N dias), incluindo pedidos do Site a partir do aceite e agendados vencidos. Demais estados não têm carimbo de transição confiável. A busca mostra os pendentes sem rota primeiro e atende "sem rota" |
 | L02 triagem de importações | Implementado em parte (22/12) | Caixa ordenada por risco: repetido, sem endereço, outro campo, pronto. O motivo já aparece no cartão do rascunho |
 | L03 nova tentativa guiada | Reservada | Patrimônio obrigatório da frente de retentativas, no momento que o Guardian determinar. Motivos de tentativa já existem |
 | L04 risco antes da saída | Implementado (22/12) | Um fato relevante basta: tentativa frustrada no mesmo destino (até 90 dias, sem entrega concluída depois) ou localização aproximada; falta de telefone só agrava. Destino = endereço + unidade; ordenado por gravidade |
@@ -104,10 +104,10 @@ Texto integral em `ONE-LIGEIRO-DESCOBERTA-MUSE-L01-L28.md`. Não é homologaçã
 | L13 fila de Pix por risco | Implementado (22/12) | Fila ordenada e motivo também na ficha de cada pedido |
 | L14 caixa por certeza | Parcial (já existia) | Acerto separa declarado e pendente. Visão de turno em camadas não feita; confirmado bancário exige Finance |
 | L15 fechamento de turno | Implementado em parte (22/12) | Nos acertos: pedidos sem rota, rotas abertas e registros sem confirmação, nessa ordem, só quando existem. Sem fechamento formal de turno nem caixa da loja |
-| L16 ruptura projetada | Parcial (já existia) | Previsão e radar de reposição por dias. Falta a projeção dentro do turno |
+| L16 ruptura projetada | Implementado em parte (22/12) | Previsão por dias; a busca antecipa a reposição quando o consumo registrado alcança o mínimo antes do prazo cadastrado. Falta a projeção dentro do turno |
 | L17 taxa e remuneração | Depende de dado | A taxa cobrada do cliente só é registrada nos pedidos do Site; comparar agora deixaria resíduo falso |
 | L18 custo por entrega | Depende de parâmetro | R$/km a declarar pelo proprietário |
-| L19 compra por fornecedor | Existente | Lista por fornecedor na previsão de compra |
+| L19 compra por fornecedor | Existente | Lista por fornecedor na previsão; o plano mostra a última compra recebida (preço, unidade, fornecedor, data) |
 | L20 adiantamento fora do padrão | Implementado (22/12) | Aviso no formulário com três ou mais adiantamentos anteriores e valor a partir do dobro da mediana; não bloqueia |
 | L21 sincronização legível | Implementado em parte (esta rodada) | Lista tipo, hora e estado do que falta confirmar. Não afirma que nada se perdeu: o diário guarda só metadados e não é fila de reenvio |
 | L22 memória do endereço | Parcial (já existia) | Observações de relacionamento por ID. Sem selo de confiança por proveniência |
