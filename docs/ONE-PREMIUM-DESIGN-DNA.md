@@ -136,3 +136,10 @@ Preservar sem regressão: PR #33, correções P0 de cadastro, configuração pro
 
 ## Convergência com a engenharia GPT (21/12/2026)
 As correções Claude acima são preservadas e cumulativas. Em ONE: modo geral Compacto/Detalhado retirado; controles individuais com ícone e estado acessível; M05 entrada nova de estoque sem filtro restritivo/busca silenciosa e restauração por retorno explícito; M06/HL66 histórico do Site movido para o único núcleo de pedidos Site, sem exclusão de registros; M04 informações dos pedidos, bebidas, dinheiro e iFood em disclosure contextual de uma única conferência, mantendo pendências críticas abertas; M07 imagem de saída usa agregação canônica de bebidas, formas de cobrança e linguagem de acerto sem declarar quitação pela prévia. Capturas sintéticas em 320/390/768, CI 50802261771 e artefato 17438497419; nova correção de nome ausente e estado pendente em revisão posterior. DV35 (invalidação seletiva persistente da conferência de rota), restantes DV/HL, imagens de acerto e roteiros, mensagens automáticas e homologação física ainda requerem validação. Não equivale a PREMIUM DESIGN GATE terminal.
+
+## Rastreabilidade desenho → implementação (22/12/2026)
+| Desenho aprovado (Guardian) | Implementação | Diferença consciente |
+|---|---|---|
+| Acerto operacional: data, resultado, composição, caixa, fechamento, pagamento, ações | `app/motoboys/acerto/page.tsx` | Menu "⋮" do cabeçalho não implementado: não há ação para ele |
+| Folha de compartilhamento (ONE SHARE) | `components/ui/premium/OneShare.tsx`, usada no acerto e no envio de rota ao motoboy | Cada tela mantém suas próprias opções |
+

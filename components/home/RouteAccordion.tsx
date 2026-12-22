@@ -94,6 +94,7 @@ import { OperationalFilterBar } from '@/components/ui/OperationalFilterBar';
 import { isSuperadminUid } from '@/lib/access/roles';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
+import { OneShareSheet, OneShareOption } from '@/components/ui/premium/OneShare';
 
 const stopFilterChoices=['all','pending','completed'] as const;
 type StopFilter=typeof stopFilterChoices[number];
@@ -1563,14 +1564,9 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
 
       {/* MODAL BOTTOM SHEET DE CÓPIA DO WHATSAPP */}
       {isCopyMenuOpen && typeof document !== 'undefined' && createPortal(
-        <div className="fixed inset-0 z-[310] flex flex-col justify-end overflow-hidden bg-black/80 animate-in fade-in" onClick={() => setIsCopyMenuOpen(false)}>
-          <div role="dialog" aria-modal="true" aria-label="Copiar para o motoboy" className="dfl-bottom-sheet safe-bottom relative flex max-h-[calc(100dvh-12px)] flex-col overflow-y-auto overscroll-contain rounded-t-[30px] p-5 pb-[max(34px,env(safe-area-inset-bottom))] shadow-[0_-10px_40px_rgba(0,0,0,0.5)] animate-in slide-in-from-bottom duration-200" onClick={(event) => event.stopPropagation()}>
-             <div className="mx-auto mb-4 h-1.5 w-11 rounded-full bg-zinc-700" />
-             <div className="mb-4 flex items-center justify-between gap-3">
-               <div><h3 className="flex items-center gap-2 font-heading text-lg font-black text-zinc-50"><Copy size={18} className="text-emerald-400"/> {routeCopyBusy ? 'Copiando mensagem…' : 'Copiar para o motoboy'}</h3><p className="mt-1 text-[10px] text-zinc-500">{ifoodConfirmationMode === 'motoboy' ? 'Motoboy confirma iFood · link do portal incluso.' : 'Loja confirma iFood · coletar o código com o cliente.'} Logística e checklist por parada.</p></div>
-               <button aria-label="Fechar" onClick={() => setIsCopyMenuOpen(false)} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-zinc-800 text-zinc-400 active:scale-90"><X size={18}/></button>
-             </div>
-
+        <OneShareSheet title={routeCopyBusy ? 'Copiando mensagem…' : 'Copiar para o motoboy'} label="Copiar para o motoboy" onClose={() => setIsCopyMenuOpen(false)}
+          subtitle={ifoodConfirmationMode === 'motoboy' ? 'Motoboy confirma iFood · link do portal incluso.' : 'Loja confirma iFood · coletar o código com o cliente.'}
+          note="Copiar ou compartilhar não confirma que a mensagem foi recebida.">
              <div className="flex flex-col gap-2.5">
                {!isPrivacyMode && <section aria-label="Prévia da mensagem" className="space-y-2 rounded-2xl border border-emerald-500/20 bg-emerald-500/[.045] p-3">
                  <div className="flex gap-1" role="group" aria-label="Conteúdo da prévia">
@@ -1588,14 +1584,13 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
                  </div>}
                  <p tabIndex={0} className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words text-xs leading-relaxed text-zinc-200 [overflow-wrap:anywhere]">{preview?.input===previewInput ? preview.text : 'Preparando prévia…'}</p>
                </section>}
-               <button type="button" disabled={routeCopyBusy || routeCardBusy} onClick={() => void handleCopyMessage(1)} className="flex min-h-[70px] items-center gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/[.09] p-3.5 text-left transition active:scale-[.99] disabled:opacity-50">
-                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-emerald-300"><MapPinned size={21}/></span>
-                 <span className="min-w-0 flex-1"><b className="block text-sm text-zinc-100">Rota unificada</b><small className="mt-0.5 block text-[11px] text-zinc-400">Sequência de paradas, contatos e mapa</small></span><Copy size={16} className="shrink-0 text-emerald-300"/>
-               </button>
-               <button type="button" aria-expanded={checklistOptionsOpen} disabled={routeCopyBusy || routeCardBusy} onClick={() => setChecklistOptionsOpen(open => !open)} className="flex min-h-[70px] items-center gap-3 rounded-2xl border border-zinc-700 bg-zinc-900/75 p-3.5 text-left transition active:scale-[.99] disabled:opacity-50">
-                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-sky-500/10 text-sky-300"><ClipboardCheck size={21}/></span>
-                 <span className="min-w-0 flex-1"><b className="block text-sm text-zinc-100">Checklist de saída</b><small className="mt-0.5 block text-[11px] text-zinc-400">Toque e escolha: texto ou imagem pronta para compartilhar</small></span><ChevronDown size={17} className={`shrink-0 text-zinc-400 transition-transform ${checklistOptionsOpen ? 'rotate-180' : ''}`}/>
-               </button>
+               <div className="flex flex-col">
+                 <OneShareOption icon={<MapPinned size={21}/>} title="Rota unificada" description="Sequência de paradas, contatos e mapa" trailing={<Copy size={17}/>}
+                   disabled={routeCopyBusy || routeCardBusy} onClick={() => void handleCopyMessage(1)}/>
+                 <OneShareOption icon={<ClipboardCheck size={21}/>} title="Checklist de saída" description="Texto ou imagem pronta para compartilhar" expanded={checklistOptionsOpen}
+                   trailing={<ChevronDown size={18} className={`transition-transform ${checklistOptionsOpen ? 'rotate-180' : ''}`}/>}
+                   disabled={routeCopyBusy || routeCardBusy} onClick={() => setChecklistOptionsOpen(open => !open)}/>
+               </div>
                {checklistOptionsOpen && <div className="grid grid-cols-2 gap-2 rounded-2xl border border-sky-500/20 bg-sky-500/[.035] p-2" role="group" aria-label="Como enviar o checklist?">
                  <button type="button" disabled={routeCopyBusy || routeCardBusy} onClick={() => void handleCopyMessage(2)} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border border-zinc-700 bg-zinc-900 px-2 text-[11px] font-bold text-zinc-200 disabled:opacity-50"><Copy size={17}/>Somente texto</button>
                  <button type="button" disabled={routeCopyBusy || routeCardBusy} onClick={() => void shareRouteCard('checklist')} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border border-sky-500/25 bg-sky-500/15 px-2 text-[11px] font-bold text-sky-200 disabled:opacity-50"><Send size={17}/>Checklist com imagem</button>
@@ -1603,8 +1598,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
                {hasPhysicalCash && <section aria-label="Dinheiro da rota" className="rounded-2xl border border-amber-500/20 bg-amber-500/[.05] p-3"><div className="flex items-center gap-2 text-sm font-black text-amber-200"><Wallet size={18}/> Dinheiro da rota</div><p className="mt-1 text-[11px] text-zinc-400">{hasCompletedForCashCopy ? 'Baixadas entram apenas para conferência.' : 'Recebimentos, trocos e retorno previstos.'}</p><div className="mt-3 grid gap-2">{hasCompletedForCashCopy && <button type="button" disabled={routeCopyBusy||routeCardBusy} onClick={()=>void copyCashScope('all')} className="flex min-h-11 items-center justify-between rounded-xl border border-amber-500/25 px-3 text-left text-xs font-bold text-amber-200">Todas as entregas da rota<Copy size={15}/></button>}<button type="button" disabled={routeCopyBusy||routeCardBusy} onClick={()=>void copyCashScope('pending')} className="flex min-h-11 items-center justify-between rounded-xl border border-zinc-700 px-3 text-left text-xs font-bold text-zinc-200">{hasCompletedForCashCopy ? 'Somente pendentes' : 'Copiar dinheiro da rota'}<Copy size={15}/></button></div></section>}
 
              </div>
-          </div>
-        </div>
+        </OneShareSheet>
       , document.body)}
 
       {/* MODAL PARA O BALCÃO AVISAR CLIENTES DA SAÍDA */}
