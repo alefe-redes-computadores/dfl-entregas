@@ -1408,7 +1408,7 @@ const [routeId, setRouteId] = useState('');
             </label>
             <input
               type="text"
-              placeholder="Cole o link do Maps ou coordenadas @lat,lng"
+              placeholder="Link do Maps ou coordenadas"
               value={mapsLink}
               onChange={(e) => handleMapsLinkChange(e.target.value)}
               className="h-12 rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
