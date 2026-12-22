@@ -3,7 +3,9 @@
 "Ligeiro" é o nome **conceitual** da evolução da inteligência operacional; não existe como identificador no código e a implementação não depende dele. Este mapa audita o que já existe, para evoluir de forma coesa sem criar assistente concorrente, motor redundante ou renomeação em massa.
 
 ## Patrimônio GPT
-Todas as branches `engineering/*` do Entregas (incl. `operational-intelligence-360`, `vii-operational-context`, `vi-relational-reliability-gold`, `gold-operational-closure`) já estão contidas no HEAD desta branch (0 commits à frente). Nada a reconstruir. A branch GPT do **Site** (`engineering/one-absolute-intelligence-gold`) cobre comércio/Bão/Pix/outbox; seu mapa está no repositório do Site e permanece em HOLD.
+> **Correção (22/12/2026):** a versão anterior afirmava que nenhuma branch `engineering/*` do Entregas tinha trabalho pendente e que `engineering/one-absolute-intelligence-gold` era só do Site. Estava errado: a branch existe no Entregas e tinha 40 commits fora desta. Ela foi convergida em 22/12; ver `docs/ONE-CONVERGENCIA-GPT-20261222.md`. A tabela abaixo vale para as demais 12 branches.
+
+As demais branches `engineering/*` do Entregas (incl. `operational-intelligence-360`, `vii-operational-context`, `vi-relational-reliability-gold`, `gold-operational-closure`) já estão contidas no HEAD desta branch (0 commits à frente). Nada a reconstruir. A branch GPT do **Site** de mesmo nome não está incorporada ao Site e permanece em HOLD.
 
 ### Evidência de ancestralidade (`git merge-base --is-ancestor <tip> HEAD`, 21/12/2026)
 | Branch | Tip | Ancestral do HEAD | Ancestral de `vii-operational-context` |
