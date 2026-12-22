@@ -4,7 +4,7 @@ import {OperationEmptyState} from '@/components/operation/OperationEmptyState';
 import {useFilterDraft} from '@/hooks/useFilterDraft';
 import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
 import {CreateAction} from '@/components/layout/CreateAction';
-import {GlobalSearchTrigger} from '@/components/layout/GlobalSearchTrigger';
+import {PageHeader} from '@/components/layout/PageHeader';
 
 import { StockPickupRoutes } from '@/components/stock-supplies/StockPickupRoutes';
 import { pickupRouteProjection } from '@/lib/operation/stock-freight';
@@ -210,10 +210,7 @@ export default function RoutesPage() {
 
   return <div className="dfl-page dfl-v27-routes">
     {driverId&&<div className="flex items-center gap-2 rounded-xl border border-emerald-500/20 p-3"><Bike size={16}/><span className="flex-1 text-xs font-bold">{motoboys.find(m=>m.id===driverId)?.name||'Motoboy não localizado'}</span><button type="button" onClick={()=>{const params=new URLSearchParams(searchParams.toString());params.delete('motoboy');router.replace('/rotas?'+params.toString(),{scroll:false});}} className="min-h-10 text-xs text-zinc-400">Remover filtro</button></div>}
-    <header className="flex items-center justify-between">
-      <div className="flex min-w-0 items-center gap-3"><button onClick={() => router.replace(operationalBackTarget('/rotas',searchParams.toString())||'/loja')} aria-label="Voltar para Minha Loja" className="dfl-icon-button"><ChevronLeft size={20}/></button><div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wider text-emerald-500">Operação diária</p><h1 className="font-heading text-2xl font-bold text-zinc-50">Rotas</h1></div></div>
-      <div className="flex shrink-0 items-center gap-1.5"><GlobalSearchTrigger/><CreateAction label="Nova rota" href="/rotas/nova" kind="route"/></div>
-    </header>
+    <PageHeader title="Rotas" eyebrow="Operação diária" tone="emerald" to="/loja" backLabel="Voltar para Minha Loja" action={<CreateAction label="Nova rota" href="/rotas/nova" kind="route"/>}/>
 
     <div className="flex items-center gap-2 rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-2">
       <button type="button" aria-label="Dia anterior" onClick={() => setSelectedDate(value => shiftOperationalDateKey(value, -1))} className="flex h-11 w-11 items-center justify-center rounded-2xl text-zinc-500 active:bg-zinc-800"><ChevronLeft size={21}/></button>

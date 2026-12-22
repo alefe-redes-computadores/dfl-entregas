@@ -4,7 +4,7 @@ import {OperationEmptyState} from '@/components/operation/OperationEmptyState';
 import {useFilterDraft} from '@/hooks/useFilterDraft';
 import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
 import {CreateAction} from '@/components/layout/CreateAction';
-import {GlobalSearchTrigger} from '@/components/layout/GlobalSearchTrigger';
+import {PageHeader} from '@/components/layout/PageHeader';
 import {DeliveryOriginBadge} from '@/components/deliveries/DeliveryOriginBadge';
 import {deliveryChannel} from '@/lib/delivery-presentation';
 
@@ -27,7 +27,6 @@ import {
   ShoppingBag,
   Smartphone,
   Store,
-  UserRound,
   X,
 } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
@@ -273,24 +272,7 @@ export default function DeliveriesPage() {
   return (
     <div className="dfl-page">
       {customerFilterId && <section className="mb-2 flex items-center justify-between gap-3 rounded-2xl border border-indigo-500/25 bg-indigo-500/[.06] px-3 py-2.5"><div className="min-w-0"><p className="text-[10px] font-black uppercase tracking-wider text-indigo-300">Histórico por cliente</p><p className="truncate text-sm font-bold text-zinc-100">{selectedCustomer?.name || 'Cliente não encontrado'} · {allDatesForCustomer ? 'Todo o período' : 'Data selecionada'}</p></div><button type="button" onClick={() => router.replace('/entregas')} className="min-h-10 shrink-0 rounded-xl border border-zinc-700 px-3 text-[10px] font-black text-zinc-300">Limpar filtro</button></section>}
-      <header className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <button
-            onClick={() => router.replace(operationalBackTarget('/entregas', searchParams.toString()) || '/loja')}
-            aria-label="Voltar para Minha Loja"
-            className="dfl-icon-button"
-          >
-            <ChevronLeft size={20} />
-          </button>
-          <div className="min-w-0">
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-500">
-              Operação diária
-            </p>
-            <h1 className="font-heading text-2xl font-bold text-zinc-50">Pedidos</h1>
-          </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5"><GlobalSearchTrigger/><CreateAction label="Novo pedido" href="/entregas/nova" tone="amber" kind="order"/></div>
-      </header>
+      <PageHeader title="Pedidos" eyebrow="Operação diária" tone="amber" to="/loja" backLabel="Voltar para Minha Loja" action={<CreateAction label="Novo pedido" href="/entregas/nova" tone="amber" kind="order"/>}/>
 
       {driverId&&<section className="flex items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3"><Bike size={16}/><span className="flex-1 text-xs font-bold">{driverName||'Motoboy não localizado'}</span><button type="button" onClick={()=>{const params=new URLSearchParams(searchParams.toString());params.delete('motoboy');router.replace('/entregas?'+params.toString(),{scroll:false});}} className="min-h-10 text-xs text-zinc-400">Remover filtro</button></section>}
       {!allDatesForCustomer && (
@@ -532,8 +514,8 @@ export default function DeliveriesPage() {
                 {contextualCommercialOrigin(delivery)==='unknown'?<span aria-label="Origem não informada" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-zinc-800 text-zinc-400"><Package size={18}/></span>:<DeliveryOriginBadge channel={deliveryChannel(delivery)} square/>}
 
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <p className="truncate font-bold text-zinc-100">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <p className="min-w-0 break-words font-bold leading-tight text-zinc-100">
                       {customer?.name || delivery.customer_name || 'Cliente não informado'}
                     </p>
                     {delivery.order_id && (
@@ -547,7 +529,7 @@ export default function DeliveriesPage() {
                   </div>
 
                   {logistics ? (
-                    <p className="mt-1 truncate text-xs text-zinc-500">
+                    <p className="mt-1 line-clamp-2 break-words text-xs leading-snug text-zinc-500">
                       <MapPin size={11} className="mr-1 inline" />
                       {delivery.address_string || 'Endereço ausente'}
                     </p>
@@ -570,13 +552,7 @@ export default function DeliveriesPage() {
                     {logistics && (
                       <span className="rounded-md bg-zinc-800 px-2 py-0.5 text-[10px] font-bold text-zinc-400">
                         {route?.name || 'Sem rota'}
-                      </span>
-                    )}
-
-                    {logistics && route?.motoboy_name && (
-                      <span className="rounded-md bg-sky-500/10 px-2 py-0.5 text-[10px] text-sky-400">
-                        <UserRound size={10} className="mr-1 inline" />
-                        {route.motoboy_name}
+                        {route?.motoboy_name && <span className="font-semibold text-sky-300"> · {route.motoboy_name}</span>}
                       </span>
                     )}
 

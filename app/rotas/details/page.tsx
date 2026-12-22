@@ -304,7 +304,7 @@ export default function RouteDetailsPage() {
         </div>
 
         <div className="mt-3 border-t border-zinc-800 pt-3 text-xs text-zinc-400">Montagem: {assemblyMember?<button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(`/equipe?id=${encodeURIComponent(assemblyMember.id)}`,true))} className="min-h-10 font-bold text-sky-300">{assemblyMember.name} <ChevronRight size={12} className="inline"/></button>:<span>{route.assembly_member_name||'Não informada'}</span>}</div>
-        <div className="mt-5 grid grid-cols-2 gap-3">
+        <div className="mt-5 grid grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] gap-3">
           <div className="rounded-2xl border border-zinc-800/80 bg-zinc-950/55 p-3">
             <Package size={15} className="text-sky-400" />
             <p className="mt-2 text-xl font-black text-zinc-100">
@@ -315,7 +315,7 @@ export default function RouteDetailsPage() {
 
           <div className="rounded-2xl border border-zinc-800/80 bg-zinc-950/55 p-3">
             <Wallet size={15} className="text-emerald-400" />
-            <p className="mt-2 text-lg font-black text-emerald-400">
+            <p className="mt-2 whitespace-nowrap text-lg font-black tabular-nums text-emerald-400">
               {isPrivacyMode ? 'R$ •••' : `R$ ${total.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`}
             </p>
             {Math.abs(total - customerCharge) > 0.009 && (
@@ -435,7 +435,7 @@ export default function RouteDetailsPage() {
                         </span>
                       )}
                     </p>
-                    <p className="mt-1 truncate text-[11px] text-zinc-500">
+                    <p className="mt-1 line-clamp-2 break-words text-[11px] leading-snug text-zinc-500">
                       <MapPin size={10} className="mr-1 inline" />
                       {main.address_string || 'Endereço não informado'}
                     </p>
@@ -460,11 +460,11 @@ export default function RouteDetailsPage() {
                       aria-label={`Abrir detalhes de ${delivery.customer_name || `pedido ${delivery.order_id || delivery.ifood_id || delivery.external_order_id || delivery.id}`}`}
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs font-semibold text-zinc-200">
+                        <p className="break-words text-xs font-semibold leading-snug text-zinc-200">
                           {delivery.customer_name || `Pedido ${delivery.order_id || delivery.ifood_id || delivery.external_order_id?.slice(-8).toUpperCase() || 'sem referência'}`}
                         </p>
                         {(delivery.order_id || delivery.ifood_id || delivery.external_order_id) && (
-                           <p className="mt-0.5 truncate text-[10px] text-zinc-500">
+                           <p className="mt-0.5 break-words text-[10px] text-zinc-500">
                              {delivery.source_system === 'dfl_site' ? `Site #${delivery.external_order_id?.slice(-8).toUpperCase() || delivery.order_id}` : delivery.order_id ? `Pedido #${delivery.order_id}${delivery.ifood_id ? ` · ID iFood ${delivery.ifood_id}` : ''}` : delivery.ifood_id ? `ID iFood ${delivery.ifood_id}` : `Ref. #${delivery.external_order_id?.slice(-8).toUpperCase()}`}
                            </p>
                          )}
