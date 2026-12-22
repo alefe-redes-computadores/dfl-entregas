@@ -81,7 +81,7 @@ export function ReportChartCard({
           </div>
           {/* Método e instrução ficam sob demanda; a tela mostra o achado. */}
           <details className="mt-1 text-[11px] leading-relaxed text-zinc-500">
-            <summary className="flex min-h-8 cursor-pointer items-center font-bold text-zinc-400">Como ler</summary>
+            <summary className="flex min-h-8 w-max cursor-pointer items-center font-bold text-zinc-400">Como ler</summary>
             <p>{description}</p>
             {onSelectBucket && chartData.length > 0 && <p className="mt-1 text-emerald-400/80">Toque em uma barra ou ponto para abrir os registros daquele recorte.</p>}
           </details>

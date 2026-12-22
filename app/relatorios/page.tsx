@@ -295,7 +295,7 @@ export default function RelatoriosPage() {
             />
 
             <ReportChartCard
-              title="Dias da semana normalizados"
+              title="Dias da semana"
               description="Média de entregas por ocorrência de cada dia da semana no período; não privilegia um dia só porque apareceu mais vezes."
               icon={<CalendarDays size={18} />}
               data={model.weekdays}

@@ -93,59 +93,17 @@ export function ReportIntelligencePanel({
 
   return (
     <section className="overflow-hidden rounded-[28px] border border-violet-500/20 bg-gradient-to-b from-violet-500/[0.08] to-zinc-900/55">
-      <div className="border-b border-zinc-800/80 p-5">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 text-violet-300">
-              <BrainCircuit size={18} />
-              <p className="text-[10px] font-black uppercase tracking-[.18em]">
-                Inteligência do período
-              </p>
-            </div>
-            <h2 className="mt-2 font-heading text-lg font-black text-zinc-100">
-              Destaques · {periodLabel}
-            </h2>
-            <p className="mt-1 text-xs leading-relaxed text-zinc-500">
-              Análise dos pedidos, rotas e compras deste período. Os destaques ajudam a identificar oportunidades, sem classificar pessoas.
-            </p>
-          </div>
-
-          <div className="shrink-0 rounded-2xl border border-violet-500/15 bg-violet-500/10 px-3 py-2 text-center">
-            <p className="text-lg font-black text-violet-200">
-              {snapshot.summary.total}
-            </p>
-            <p className="text-[8px] font-black uppercase tracking-wider text-violet-400">
-              sinais
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-4 grid grid-cols-3 gap-2">
-          <CoveragePill
-            label="Pedidos datados"
-            value={snapshot.coverage.datedDeliveries}
-          />
-          <CoveragePill
-            label="Com rota"
-            value={snapshot.coverage.routedDeliveries}
-          />
-          <CoveragePill
-            label="Compras de estoque"
-            value={snapshot.coverage.stockSupplyRecords}
-          />
-        </div>
+      {/* A descoberta vem primeiro; método e cobertura dos dados ficam sob demanda. */}
+      <div className="flex items-center gap-2 px-4 pt-4 text-violet-300">
+        <BrainCircuit size={18} className="shrink-0" />
+        <h2 className="min-w-0 font-heading text-base font-black text-zinc-100">Destaques · {periodLabel}</h2>
       </div>
 
       <div className="space-y-2 p-3">
         {highlights.length === 0 ? (
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-950/45 px-4 py-4">
-            <p className="text-sm font-bold text-zinc-300">
-              Sem destaque relevante neste período
-            </p>
-            <p className="mt-1 text-xs leading-relaxed text-zinc-600">
-              Ainda não há registros suficientes ou diferenças relevantes para destacar.
-            </p>
-          </div>
+          <p className="rounded-2xl border border-zinc-800 bg-zinc-950/45 px-4 py-3 text-xs leading-relaxed text-zinc-400">
+            Sem destaque relevante neste período.
+          </p>
         ) : (
           highlights.map((insight) => {
             const meta = severityMeta[insight.severity];
@@ -245,14 +203,23 @@ export function ReportIntelligencePanel({
         )}
       </div>
 
-      {snapshot.coverage.undatedDeliveries > 0 && (
-        <div className="border-t border-zinc-800/80 px-5 py-3 text-[10px] leading-relaxed text-zinc-600">
-          Existem {snapshot.coverage.undatedDeliveries} pedido
-          {snapshot.coverage.undatedDeliveries === 1 ? '' : 's'} sem data
-          confiável na base. Eles não são inventados dentro de uma janela
-          temporal.
+      <details className="border-t border-zinc-800/80 px-4 text-[11px] leading-relaxed text-zinc-500">
+        <summary className="flex min-h-11 cursor-pointer items-center font-bold text-zinc-400">Como os destaques são calculados</summary>
+        <p>Análise dos pedidos, rotas e compras deste período. Os destaques ajudam a identificar oportunidades, sem classificar pessoas.</p>
+        <div className="my-3 grid grid-cols-3 gap-2">
+          <CoveragePill label="Pedidos datados" value={snapshot.coverage.datedDeliveries} />
+          <CoveragePill label="Com rota" value={snapshot.coverage.routedDeliveries} />
+          <CoveragePill label="Compras de estoque" value={snapshot.coverage.stockSupplyRecords} />
         </div>
-      )}
+        {snapshot.coverage.undatedDeliveries > 0 && (
+          <p className="pb-3">
+            Existem {snapshot.coverage.undatedDeliveries} pedido
+            {snapshot.coverage.undatedDeliveries === 1 ? '' : 's'} sem data
+            confiável na base. Eles não são inventados dentro de uma janela
+            temporal.
+          </p>
+        )}
+      </details>
     </section>
   );
 }
