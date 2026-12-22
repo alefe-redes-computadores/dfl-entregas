@@ -14,12 +14,24 @@ export function createServerQueueWatcher(input: {
     running = true;
     // Só avisa quando a confirmação demora: gravação normal não pisca na tela.
     const timer = setTimeout(() => publish(true), input.delayMs ?? 2000);
-    try { await input.wait(); publish(false); }
+    try {
+      // `wait` cobre só o que existia quando foi chamado. Antes de retirar um aviso já exibido,
+      // pergunta de novo: o que foi gravado durante a espera também precisa estar confirmado.
+      let confirmed = false;
+      for (;;) {
+        again = false;
+        await input.wait();
+        if (stopped) return;
+        if (again) continue;
+        if (pending && !confirmed) { confirmed = true; continue; }
+        break;
+      }
+      publish(false);
+    }
     catch { /* sem resposta do SDK (troca de conta, ambiente sem banco): mantém o que se sabe */ }
     finally {
       clearTimeout(timer);
       running = false;
-      if (again) { again = false; void check(); }
     }
   };
   return { check: () => { void check(); }, stop: () => { stopped = true; } };

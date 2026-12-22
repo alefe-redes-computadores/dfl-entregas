@@ -77,14 +77,26 @@ assert.match(file('app/entregas/nova/page.tsx'),/openOrdersAtAddress\([\s\S]*<Li
 // L01/L13: idade sem rota só quando é fato útil; fila de Pix pelo que trava a operação.
 const now=Date.parse('2026-12-22T20:00:00Z'),old={id:'x',created_at:'2026-12-22T19:30:00Z'};
 assert.equal(L.unroutedMinutes(old,now),30);
-for(const quiet of [{route_id:'r'},{completed:true},{scheduled_for:'2026-12-22T23:00:00Z'},{source_system:'dfl_site'},{return_to_store:{}},{created_at:'2026-12-22T19:50:00Z'},{created_at:'2026-12-20T19:30:00Z'}])assert.equal(L.unroutedMinutes({...old,...quiet},now),null,JSON.stringify(quiet));
+for(const quiet of [{route_id:'r'},{completed:true},{scheduled_for:'2026-12-22T23:00:00Z'},{operational_dismissed_at:'x'},{return_to_store:{}},{created_at:'2026-12-22T19:50:00Z'}])assert.equal(L.unroutedMinutes({...old,...quiet},now),null,JSON.stringify(quiet));
+// A idade não apaga a pendência; Site conta do aceite e agendado, do horário vencido.
+assert.equal(L.unroutedMinutes({...old,created_at:'2026-12-20T19:30:00Z'},now),2910);
+assert.equal(L.waitingLabel(2910),'há 2 dias');assert.equal(L.waitingLabel(1500),'há 1 dia');
+assert.equal(L.unroutedMinutes({...old,source_system:'dfl_site',created_at:'2026-12-22T10:00:00Z',site_order_accepted_at:'2026-12-22T19:20:00Z'},now),40);
+assert.equal(L.unroutedMinutes({...old,created_at:'2026-12-22T10:00:00Z',scheduled_for:'2026-12-22T19:00:00Z'},now),60);
 const queue=L.orderPixQueue([{id:'done',completed:true,route_id:'a'},{id:'none'},{id:'street',route_id:'a'}],[{id:'a',status:'aberta',started_at:'2026-12-22T19:00:00Z'}]);
 assert.deepEqual(queue.list.map(d=>d.id),['street','none','done']);assert.equal(queue.reason,'Rota na rua');
-// L04: dois fatos ou mais; um só fica em silêncio. L24: só marcas gravadas. L02: ordem por risco.
-const stop={id:'s',customer_name:'Lia',address_string:'Rua sem número',phone:''};
-assert.deepEqual(L.departureStopRisks({orders:[stop],history:[]})[0].reasons,['sem número nem ponto no mapa','sem telefone']);
-assert.equal(L.departureStopRisks({orders:[{...stop,phone:'34999990000'}],history:[]}).length,0);
-assert.equal(L.departureStopRisks({orders:[{...stop,address_string:'Rua A, 10'}],history:[{address_string:'Rua A, 10',delivery_attempts:[{}]}]})[0].reasons[0],'tentativa frustrada neste endereço');
+// L04: um fato relevante basta; telefone só soma; resolução, antiguidade e unidade são respeitadas. L24/L02.
+const stop={id:'s',customer_name:'Lia',address_string:'Rua sem número',phone:''},numbered={...stop,address_string:'Rua A, 10',phone:'34999990000'};
+const risks=(order,history=[])=>L.departureStopRisks({orders:[order],history,nowMs:now});
+const tried=(over={},at='2026-12-10T20:00:00Z',reason='wrong_address')=>({address_string:'Rua A, 10',delivery_attempts:[{at,reason}],...over});
+assert.deepEqual(risks(stop)[0].reasons,['sem número nem ponto no mapa','sem telefone']);
+assert.deepEqual(risks({...stop,phone:'34999990000'})[0].reasons,['sem número nem ponto no mapa']);
+assert.equal(risks({...numbered,phone:''}).length,0,'telefone ausente sozinho não é aviso');
+assert.deepEqual(risks(numbered,[tried()])[0].reasons,['endereço não localizado neste destino em 10/12']);
+assert.equal(risks(numbered,[tried(),{address_string:'Rua A, 10',completed:true,completed_at:'2026-12-15T20:00:00Z'}]).length,0,'resolvido depois');
+assert.equal(risks(numbered,[tried({},'2026-08-01T20:00:00Z')]).length,0,'antigo demais');
+assert.equal(risks({...numbered,observation:'Ap 302'},[tried({observation:'ap. 101'})]).length,0,'outra unidade');
+assert.equal(risks({...numbered,observation:'Ap 101'},[tried({observation:'apto 101'})]).length,1);
 assert.match(L.siteDivergence({source_system:'dfl_site',site_commercial_revision_fence:{}}),/revisando/);
 assert.equal(L.siteDivergence({source_system:'dfl_site'}),null);
 const I=load(path.join(root,'lib/operation/inbox-command-search.ts'));

@@ -1158,7 +1158,7 @@ const [routeId, setRouteId] = useState('');
 
         <section id="dfl-delivery-route" className={`rounded-[24px] border bg-zinc-900/35 p-4 transition-colors ${formIssue?.field === 'route' ? 'border-red-500/70 ring-1 ring-red-500/25' : 'border-zinc-800'}`}>
           <div className="mb-3">
-            <p className="text-[10px] font-black uppercase tracking-[0.16em] text-sky-500">03 · Logística</p>
+            <p className="text-[10px] font-black uppercase tracking-[0.16em] text-sky-500">Logística</p>
             <p className="mt-1 text-sm font-black text-zinc-200">Rota responsável</p>
             <p className="mt-1 text-[11px] text-zinc-600">
               Somente rotas abertas do mesmo dia operacional podem receber este pedido.
@@ -1257,7 +1257,7 @@ const [routeId, setRouteId] = useState('');
         {/* IDENTIFICADORES DO IFOOD */}
         {origin === 'ifood' && (
           <section id="dfl-delivery-order" className="rounded-[24px] border border-red-500/15 bg-red-500/[.035] p-4 animate-in fade-in">
-            <div className="mb-3"><p className="text-[10px] font-black uppercase tracking-[0.16em] text-red-400">{String(3 + Number(fulfillmentMode === 'delivery')).padStart(2, '0')} · Identificadores iFood</p><p className="mt-1 text-[11px] text-zinc-600">Revise os códigos vinculados ao pedido.</p></div>
+            <div className="mb-3"><p className="text-[10px] font-black uppercase tracking-[0.16em] text-red-400">Identificadores iFood</p><p className="mt-1 text-[11px] text-zinc-600">Revise os códigos vinculados ao pedido.</p></div>
           <div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-1.5">
               <label className="text-xs font-bold text-emerald-400">Nº Pedido*</label>
@@ -1306,14 +1306,14 @@ const [routeId, setRouteId] = useState('');
         )}
         {origin === 'keeta' && (
           <section id="dfl-delivery-order" className="rounded-[24px] border border-violet-400/25 bg-violet-500/[.06] p-4">
-            <p className="text-[10px] font-black uppercase tracking-wider text-keeta-soft">{String(3 + Number(fulfillmentMode === 'delivery')).padStart(2, '0')} · Pedido Keeta</p>
+            <p className="text-[10px] font-black uppercase tracking-wider text-keeta-soft">Pedido Keeta</p>
             <p className="mt-1 mb-3 text-[11px] text-zinc-400">Número original do pedido; a logística segue o modo selecionado acima.</p>
             <input type="text" maxLength={40} value={orderId} onChange={event=>setOrderId(event.target.value.replace(/[^a-zA-Z0-9-]/g,'').slice(0,40))} placeholder="Número comercial Keeta" className="h-12 w-full rounded-xl border border-keeta/40 bg-zinc-950/60 px-3 font-mono font-bold text-zinc-100" />
           </section>
         )}
         {origin === 'food99' && (
           <section id="dfl-delivery-order" className="rounded-[24px] border border-amber-400/25 bg-amber-400/[.055] p-4">
-            <p className="text-[10px] font-black uppercase tracking-[0.16em] text-amber-300">{String(3 + Number(fulfillmentMode === 'delivery')).padStart(2, '0')} · Pedido 99Food</p>
+            <p className="text-[10px] font-black uppercase tracking-[0.16em] text-amber-300">Pedido 99Food</p>
             <p className="mb-3 mt-1 text-[11px] text-zinc-500">{fulfillmentMode==='delivery'?'Entrega DFL: confira rota e endereço.':'Entrega pela 99Food: fora da rota e do acerto DFL.'}</p>
             <input type="text" inputMode="numeric" maxLength={6} value={orderId} onChange={event=>setOrderId(event.target.value.replace(/\D/g,'').slice(0,6))} placeholder="Número de 4 ou 6 dígitos" className="h-12 w-full rounded-xl border-2 border-amber-400/40 bg-zinc-900/80 px-3 font-black tracking-wider text-zinc-50 outline-none focus:border-amber-300" />
           </section>
@@ -1321,7 +1321,7 @@ const [routeId, setRouteId] = useState('');
 
         {/* CLIENTE E WHATSAPP */}
         <section className="flex flex-col gap-3 rounded-[24px] border border-zinc-800 bg-zinc-900/35 p-4">
-          <div><p className="text-[10px] font-black uppercase tracking-[0.16em] text-violet-400">{String(3 + Number(fulfillmentMode === 'delivery') + Number(origin !== 'loja')).padStart(2, '0')} · Cliente</p><p className="mt-1 text-sm font-black text-zinc-200">Contato e identificação</p></div>
+          <div><p className="text-sm font-black text-zinc-100">Contato e identificação</p></div>
           {selectedCustomerId?<IdentifiedCustomer id={selectedCustomerId} name={customerName} deliveries={deliveries} onAlter={()=>{
             const before=restoreContact({name:customerName,phone,address:streetAddress,mapsLink,neighborhood:selectedAddressNeighborhood,observation},selectionReceipt,selectedCustomerId);
             setCustomerName(before.name);setPhone(before.phone);setStreetAddress(before.address);setMapsLink(before.mapsLink);
@@ -1369,7 +1369,7 @@ const [routeId, setRouteId] = useState('');
           <>
         {/* ENDEREÇO E LINK MAPS */}
         <section id="dfl-delivery-address" className={`flex flex-col gap-3 rounded-[24px] border bg-zinc-900/35 p-4 transition-colors ${formIssue?.field === 'address' ? 'border-red-500/70 ring-1 ring-red-500/25' : 'border-zinc-800'}`}>
-          <div><p className="text-[10px] font-black uppercase tracking-[0.16em] text-sky-400">{String(4 + Number(fulfillmentMode === 'delivery') + Number(origin !== 'loja')).padStart(2, '0')} · Destino</p><p className="mt-1 text-sm font-black text-zinc-200">Endereço da entrega</p></div>
+          <div><p className="text-sm font-black text-zinc-100">Endereço da entrega</p></div>
           <AddressAutocomplete
             value={streetAddress}
             onChange={(next) => { setSelectedPlace(null);if (!sameAddressPinAnchor(streetAddress,next)) setMapsLink(''); setStreetAddress(next); setSelectedAddressNeighborhood(''); if (formIssue?.field === 'address') setFormIssue(null); }}
@@ -1425,7 +1425,7 @@ const [routeId, setRouteId] = useState('');
         )}
         {/* FINANCEIRO, CARGA E OBS */}
         <section className="flex flex-col gap-4 rounded-[24px] border border-zinc-800 bg-zinc-900/35 p-4">
-          <div id="dfl-delivery-value"><p className="text-[10px] font-black uppercase tracking-[0.16em] text-emerald-400">{String(4 + 2 * Number(fulfillmentMode === 'delivery') + Number(origin !== 'loja')).padStart(2, '0')} · Financeiro</p><p className="mt-1 text-sm font-black text-zinc-200">Valor, pagamento e observações</p></div>
+          <div id="dfl-delivery-value"><p className="text-sm font-black text-zinc-100">Valor, pagamento e observações</p></div>
           <div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-1.5">
               <label className="text-xs font-bold text-zinc-300">{origin==='ifood'&&hasIfoodSubsidy?'Cliente paga (R$)*':'Valor (R$)*'}</label>

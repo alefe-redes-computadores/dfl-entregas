@@ -12,7 +12,7 @@ import Dexie, { type Table } from 'dexie';
  * Esquema versionado: evoluir SEMPRE por nova `version(n)` com `upgrade`, nunca editar a anterior.
  * A fila de envios ao servidor continua sendo a do Firestore: aqui não há segunda autoridade.
  */
-export type SnapshotInfo = { schema: 1; version?: number; keys: string[]; collections: string[]; legacy: string | null; savedAt: string };
+export type SnapshotInfo = { schema: 1; version?: number; keys: string[]; collections: string[]; legacy: string | null; savedAt: string; writer?: string };
 export type Snapshot = { info: SnapshotInfo; state: Record<string, unknown> };
 export type SnapshotDatabase = {
   load: () => Promise<Snapshot | null>;
@@ -73,6 +73,9 @@ export function openSnapshotDatabase(name: string): SnapshotDatabase {
   let rows = new Map<string, Map<string, unknown>>();
   let order = new Map<string, string[]>();
   let kv = new Map<string, unknown>();
+  /** Última gravação que este objeto conhece. Se o banco tiver outra, outra aba gravou. */
+  let writer: string | undefined;
+  const nextWriter = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
   const ready = async () => {
     if (db.isOpen()) return;
@@ -121,12 +124,18 @@ export function openSnapshotDatabase(name: string): SnapshotDatabase {
           }
         }
         remember(state);
+        writer = info.writer;
         return { info, state };
       });
     },
 
-    write: async (state, info) => {
+    write: async function write(state, info): Promise<{ put: number; removed: number }> {
       await ready();
+      const stored = (await meta().get('snapshot'))?.value as SnapshotInfo | undefined;
+      // Outra aba gravou: a base em memória não vale. Este retrato substitui o banco inteiro,
+      // numa transação, sem deixar blocos misturados nem registros órfãos.
+      const foreign = !!stored && stored.writer !== writer;
+      if (foreign) remember({});
       const present = Object.keys(state).filter(key => state[key] !== undefined);
       const collections = present.filter(key => isCollection(key) && Array.isArray(state[key]));
       const puts: [string, Block[]][] = [];
@@ -163,23 +172,29 @@ export function openSnapshotDatabase(name: string): SnapshotDatabase {
         .filter(key => !kv.has(key) || !Object.is(kv.get(key), state[key]));
       for (const key of values) nextKv.set(key, state[key]);
 
-      const current = (await meta().get('snapshot'))?.value as SnapshotInfo | undefined;
+      const current = stored;
       const legacy = info.legacy !== undefined ? info.legacy : current?.legacy ?? null;
-      const sameInfo = !!current && current.version === info.version && current.legacy === legacy
+      const sameInfo = !foreign && !!current && current.version === info.version && current.legacy === legacy
         && current.keys.join() === present.join();
       put += values.length;
       if (!put && !removed && !orders.length && sameInfo) return { put, removed };
 
+      const stamp = nextWriter();
+      let moved = false;
       await db.transaction('rw', db.tables, async () => {
+        // Alguém gravou entre a leitura do carimbo e esta transação: recomeça.
+        if (((await meta().get('snapshot'))?.value as SnapshotInfo | undefined)?.writer !== stored?.writer) { moved = true; return; }
+        if (foreign) for (const item of db.tables) await item.clear();
         for (const [key, list] of puts) await table(key).bulkPut(list);
         for (const [key, list] of removals) await table(key).bulkDelete(list);
         for (const key of values) await single().put({ k: key, value: plain(state[key]) });
         for (const [key, keys] of orders) await meta().put({ k: `order:${key}`, value: keys });
         await meta().put({ k: 'snapshot', value: {
-          schema: 1, version: info.version, keys: present, collections, legacy, savedAt: new Date().toISOString(),
+          schema: 1, version: info.version, keys: present, collections, legacy, writer: stamp, savedAt: new Date().toISOString(),
         } satisfies SnapshotInfo });
       });
-      rows = nextRows; order = nextOrder; kv = nextKv;
+      if (moved) return write(state, info);
+      rows = nextRows; order = nextOrder; kv = nextKv; writer = stamp;
       return { put, removed };
     },
 
@@ -195,6 +210,7 @@ export function openSnapshotDatabase(name: string): SnapshotDatabase {
       await ready();
       await db.transaction('rw', db.tables, async () => { for (const item of db.tables) await item.clear(); });
       remember({});
+      writer = undefined;
     },
     close: () => db.close(),
   };

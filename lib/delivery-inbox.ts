@@ -272,6 +272,35 @@ export function createInboxDraft(
   };
 }
 
+const UNREADABLE_FIELD = 'leitura do pedido';
+const EMPTY_PARSED: ParsedIfoodOrder = {
+  orderId: '', ifoodId: '', confirmationCode: '', customerName: '', phone: '', address: '', mapsLink: '',
+  isPaid: false, paymentMethod: null, value: '', customerCharge: '', subsidy: '', changeFor: '',
+  drinks: [], observations: [], routeNumber: '', motoboyHint: '',
+};
+/** Rascunho gravado incompleto (versão antiga, escrita interrompida): vira item para revisar.
+ * O texto original é preservado; nada é descartado em silêncio. */
+export function normalizeInboxDraft(value: unknown, dayKey: string, index: number): DeliveryInboxDraft | null {
+  if (!value || typeof value !== 'object') return null;
+  const draft = value as Partial<DeliveryInboxDraft>;
+  const readable = !!draft.parsed && typeof draft.parsed === 'object';
+  const missing = Array.isArray(draft.missingFields) ? draft.missingFields : [];
+  const settled = draft.status === 'launched' || draft.status === 'discarded';
+  if (readable && typeof draft.id === 'string' && Array.isArray(draft.missingFields)) return draft as DeliveryInboxDraft;
+  const at = typeof draft.createdAt === 'string' ? draft.createdAt : new Date(`${dayKey}T12:00:00`).toISOString();
+  return {
+    ...draft,
+    id: typeof draft.id === 'string' && draft.id ? draft.id : `inbox-recovered-${dayKey}-${index}`,
+    dayKey, createdAt: at, updatedAt: draft.updatedAt || at,
+    source: draft.source || 'texto',
+    status: settled ? draft.status! : readable ? draft.status || 'review' : 'review',
+    rawText: typeof draft.rawText === 'string' ? draft.rawText : '',
+    parsed: { ...EMPTY_PARSED, ...(readable ? draft.parsed : {}) },
+    confidence: readable ? draft.confidence ?? 0 : 0,
+    missingFields: readable || settled ? missing : [...new Set([...missing, UNREADABLE_FIELD])],
+  };
+}
+
 export function loadInboxDay(dayKey: string): DeliveryInboxDay {
   if (typeof window === 'undefined') {
     return { version: 1, dayKey, drafts: [] };
@@ -291,7 +320,9 @@ export function loadInboxDay(dayKey: string): DeliveryInboxDay {
     return {
       version: 1,
       dayKey,
-      drafts: Array.isArray(value.drafts) ? value.drafts : [],
+      drafts: (Array.isArray(value.drafts) ? value.drafts : [])
+        .map((draft, index) => normalizeInboxDraft(draft, dayKey, index))
+        .filter((draft): draft is DeliveryInboxDraft => draft !== null),
     };
   } catch {
     return { version: 1, dayKey, drafts: [] };

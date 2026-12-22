@@ -84,6 +84,7 @@ const tests=[
   'scripts/test-one-revision-fence.cjs',
   'scripts/test-one-local-snapshot.cjs', 'scripts/test-one-shift-closing.cjs',
   'scripts/test-one-address-reference.cjs',
+  'scripts/test-one-inbox-recovery.cjs',
   'scripts/test-one-site-local-first.cjs',
   'scripts/test-one-preparation-domain.cjs',
   'scripts/test-ligeiro-returns-signal-20261221.cjs',

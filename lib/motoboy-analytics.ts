@@ -26,7 +26,7 @@ export function getMotoboyRoutes(motoboy:Motoboy,routes:Route[]):Route[]{return 
 export function calculateMotoboyFee(rule:MotoboyPaymentRule|undefined,deliveryCount:number){
   if(!rule)return {amount:0,description:'Regra de pagamento não configurada'};
   if(rule.type==='fixed')return {amount:rule.fixed_amount||0,description:`Diária fixa: R$ ${amountBR(rule.fixed_amount||0)}`};
-  if(rule.type==='per_delivery'){const rate=rule.delivery_fee||0;return {amount:deliveryCount*rate,description:`${deliveryCount} ${deliveryCount===1?'entrega':'entregas'} × R$ ${amountBR(rate)}`};}
+  if(rule.type==='per_delivery'){const rate=rule.delivery_fee||0;return {amount:deliveryCount*rate,description:`${deliveryCount} ${deliveryCount===1?'parada':'paradas'} × R$ ${amountBR(rate)}`};}
   const fixed=rule.fixed_amount||0;const threshold=rule.threshold||0;const extraFee=rule.extra_fee||0;const extras=Math.max(0,deliveryCount-threshold);
   return {amount:fixed+(extras*extraFee),description:extras?`Base R$ ${amountBR(fixed)} + ${extras} extras × R$ ${amountBR(extraFee)}`:`Base até ${threshold} ${threshold===1?'entrega':'entregas'}: R$ ${amountBR(fixed)}`};
 }

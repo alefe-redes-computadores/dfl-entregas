@@ -44,15 +44,20 @@ export function openOrdersAtAddress(input:{address:string;dayKey:string;routes:r
   return found.length===1?`Já há um pedido em aberto neste endereço (${who}). Confira se não é o mesmo.`:`Já há ${found.length} pedidos em aberto neste endereço. Confira antes de salvar.`;
 }
 
-/** L01 — minutos desde o registro de um pedido de entrega ainda sem rota. Só a partir do limiar;
- * agendado, do Site (pertence à Caixa), retorno à loja e registros de dias anteriores ficam em silêncio. */
+/** L01 — minutos que um pedido de entrega espera sem rota. A idade não apaga a pendência:
+ * o que silencia é conclusão, baixa operacional, cancelamento, rota ou retorno à loja.
+ * A espera conta do aceite (Site) ou do horário agendado já vencido; senão, do registro. */
 export const UNROUTED_ATTENTION_MINUTES=20;
 export function unroutedMinutes(d:Delivery,nowMs:number):number|null{
-  if(d.route_id||d.completed||d.operational_dismissed_at||d.developer_test||d.source_system==='dfl_site'||d.scheduled_for||d.return_to_store||isCancelledSiteDelivery(d)||!isDeliveryFulfillment(d))return null;
-  const minutes=Math.floor((nowMs-Date.parse(d.created_at||d.createdAt||''))/60_000);
-  return Number.isFinite(minutes)&&minutes>=UNROUTED_ATTENTION_MINUTES&&minutes<12*60?minutes:null;
+  if(d.route_id||d.completed||d.operational_dismissed_at||d.developer_test||d.return_to_store||isCancelledSiteDelivery(d)||!isDeliveryFulfillment(d))return null;
+  const due=d.scheduled_for?Date.parse(d.scheduled_for):NaN;
+  if(due>nowMs)return null;
+  const registered=Date.parse((d.source_system==='dfl_site'&&d.site_order_accepted_at)||d.created_at||d.createdAt||'');
+  const since=Number.isFinite(due)?Math.max(due,Number.isFinite(registered)?registered:due):registered;
+  const minutes=Math.floor((nowMs-since)/60_000);
+  return Number.isFinite(minutes)&&minutes>=UNROUTED_ATTENTION_MINUTES?minutes:null;
 }
-export const waitingLabel=(minutes:number)=>minutes<60?`há ${minutes} min`:`há ${Math.floor(minutes/60)} h ${minutes%60} min`;
+export const waitingLabel=(minutes:number)=>minutes<60?`há ${minutes} min`:minutes<24*60?`há ${Math.floor(minutes/60)} h ${minutes%60} min`:minutes<48*60?'há 1 dia':`há ${Math.floor(minutes/1440)} dias`;
 
 const PIX_RANK=['Rota na rua','Rota em montagem','Ainda sem rota','Pedido concluído'];
 const pixRank=(d:Delivery,route?:Route)=>d.completed?3:!route?2:routeStartedAt(route)?0:1;
@@ -67,18 +72,35 @@ export function orderPixQueue(list:readonly Delivery[],routes:readonly Route[]):
   return {list:sorted,reason:sorted.length?PIX_RANK[rank(sorted[0])]:''};
 }
 
-/** L04 — risco da parada antes da saída: só com dois ou mais fatos registrados. Aviso sobre o destino, nunca sobre a pessoa. */
-export function departureStopRisks(input:{orders:readonly Delivery[];history:readonly Delivery[];phoneOf?:(delivery:Delivery)=>string|undefined}):{id:string;name:string;reasons:string[]}[]{
-  const failed=new Set<string>();
-  for(const d of input.history)if(d.delivery_attempts?.length){const key=addressKey(d.address_string);if(key)failed.add(key);}
+/** Unidade informada (apto, bloco, casa…): destinos diferentes no mesmo prédio não se confundem. */
+const unitKey=(d:Delivery)=>Array.from(`${d.address_string||''} ${d.observation||''}`.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+  .matchAll(/\b(apartamento|apto|ap|bloco|torre|casa|sala|lote)\.?\s*(\d+[a-z]?|[a-z])\b/g),m=>`${m[1].startsWith('ap')?'ap':m[1]}${m[2]}`).sort().join('|');
+const destinationKey=(d:Delivery)=>{const street=addressKey(d.address_string);return street?`${street}#${unitKey(d)}`:'';};
+const ATTEMPT_FACT:Record<string,string>={wrong_address:'endereço não localizado',no_response:'cliente não atendeu',customer_absent:'cliente ausente',later_requested:'entrega adiada a pedido',other:'tentativa frustrada'};
+export const ATTEMPT_MEMORY_DAYS=90;
+
+/** L04 — risco da parada antes da saída. Um fato relevante basta; telefone ausente só soma a outro.
+ * Tentativa antiga ou seguida de entrega concluída no mesmo destino não conta. Aviso sobre o destino, nunca sobre a pessoa. */
+export function departureStopRisks(input:{orders:readonly Delivery[];history:readonly Delivery[];phoneOf?:(delivery:Delivery)=>string|undefined;nowMs?:number}):{id:string;name:string;reasons:string[]}[]{
+  const now=input.nowMs??Date.now(),oldest=now-ATTEMPT_MEMORY_DAYS*86_400_000;
+  const failed=new Map<string,{at:number;reason:string}>(),solved=new Map<string,number>();
+  for(const d of input.history){
+    const key=destinationKey(d);if(!key)continue;
+    for(const attempt of d.delivery_attempts||[]){
+      const at=Date.parse(attempt.at);
+      if(at>=oldest&&at>(failed.get(key)?.at??0))failed.set(key,{at,reason:attempt.reason});
+    }
+    const done=d.completed?Date.parse(d.completed_at||d.updated_at||d.created_at||''):NaN;
+    if(done>(solved.get(key)??0))solved.set(key,done);
+  }
   return input.orders.flatMap(d=>{
     if(d.completed||isCancelledSiteDelivery(d)||!isDeliveryFulfillment(d))return [];
-    const reasons:string[]=[],kind=locationEvidence(d.address_string||'',d.maps_link).kind,key=addressKey(d.address_string);
-    if(key&&failed.has(key))reasons.push('tentativa frustrada neste endereço');
-    if(kind==='approximate'||kind==='missing')reasons.push('sem número nem ponto no mapa');
-    if(!(input.phoneOf?.(d)||d.phone||'').replace(/\D/g,''))reasons.push('sem telefone');
-    return reasons.length>=2?[{id:d.id,name:d.customer_name?.trim()||'Pedido sem nome',reasons}]:[];
-  });
+    const reasons:string[]=[],kind=locationEvidence(d.address_string||'',d.maps_link).kind,key=destinationKey(d),last=failed.get(key);
+    if(last&&!((solved.get(key)??0)>last.at))reasons.push(`${ATTEMPT_FACT[last.reason]||ATTEMPT_FACT.other} neste destino em ${saoPauloDateKey(new Date(last.at)).slice(5).split('-').reverse().join('/')}`);
+    if(kind==='approximate')reasons.push('sem número nem ponto no mapa');
+    if(reasons.length&&!(input.phoneOf?.(d)||d.phone||'').replace(/\D/g,''))reasons.push('sem telefone');
+    return reasons.length?[{id:d.id,name:d.customer_name?.trim()||'Pedido sem nome',reasons,serious:last?.reason==='wrong_address'?2:last?1:0}]:[];
+  }).sort((a,b)=>b.serious-a.serious).map(({id,name,reasons})=>({id,name,reasons}));
 }
 
 /** L24 — o que o Site e o Entregas sabem de diferente agora, apenas por marcas já gravadas. */

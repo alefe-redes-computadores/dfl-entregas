@@ -104,8 +104,23 @@ const dbIds=async db=>(await db.read())?.state.deliveries.map(d=>d.id);
   { const Q=load('lib/operation/server-queue.ts'),seen=[],gates=[];const wait=()=>new Promise(r=>gates.push(r));
     const w=Q.createServerQueueWatcher({wait,onChange:v=>seen.push(v),delayMs:5}),sleep=ms=>new Promise(r=>setTimeout(r,ms));
     w.check();gates.shift()();await sleep(15);assert.deepEqual(seen,[],'confirmação rápida não aparece');
-    w.check();await sleep(15);assert.deepEqual(seen,[true]);w.check();gates.shift()();await sleep(1);assert.equal(gates.length,1,'reavalia o que chegou durante a espera');gates.shift()();await sleep(1);assert.deepEqual(seen,[true,false]);
+    w.check();await sleep(15);assert.deepEqual(seen,[true]);w.check();gates.shift()();await sleep(1);assert.equal(gates.length,1,'reavalia o que chegou durante a espera');
+    gates.shift()();await sleep(1);assert.deepEqual(seen,[true],'não declara limpa sem confirmar de novo');assert.equal(gates.length,1);
+    gates.shift()();await sleep(1);assert.deepEqual(seen,[true,false]);
+    // Gravação feita durante a espera, sem novo pedido de reavaliação: a confirmação extra a alcança.
+    w.check();await sleep(15);gates.shift()();await sleep(15);assert.deepEqual(seen,[true,false,true],'segue pendente até a segunda resposta');gates.shift()();await sleep(1);assert.deepEqual(seen,[true,false,true,false]);
     w.stop();w.check();assert.equal(gates.length,0); }
+  // Duas abas no mesmo banco: a última gravação substitui o retrato inteiro, sem órfãos nem mistura.
+  { const name='abas-'+Math.random(),one=D.openSnapshotDatabase(name),two=D.openSnapshotDatabase(name),row=(id,day)=>({id,operational_date:day});
+    const base={deliveries:[row('a','2026-12-20')]};await one.write(base,{version:0,legacy:null});await two.load();
+    await one.write({deliveries:[row('a','2026-12-20'),row('da-aba-1','2026-12-21')]},{version:0});
+    const last={deliveries:[row('a','2026-12-20'),row('da-aba-2','2026-12-22')]};await two.write(last,{version:0});
+    const Dexie=require('dexie').default||require('dexie');const raw=new Dexie(D.snapshotDatabaseName(name));await raw.open();
+    const stored=(await raw.table('deliveries').toArray()).flatMap(block=>block.ids).sort();raw.close();
+    assert.deepEqual(stored,['a','da-aba-2'],'nenhum registro órfão');
+    assert.deepEqual((await D.openSnapshotDatabase(name).load()).state.deliveries.map(x=>x.id),['a','da-aba-2']);
+    // Gravação sem concorrência continua incremental.
+    assert.deepEqual(await two.write({deliveries:[...last.deliveries,row('z','2026-12-22')]},{version:0}),{put:1,removed:0}); }
   // 6. Versão antiga voltou a gravar no armazenamento anterior: ela prevalece.
   web.data.set(KEY,JSON.stringify({state:{deliveries:[{id:'antiga'}],theme:'claro'},version:0}));
   app=await boot(web,db);assert.deepEqual(ids(app),['antiga']);assert.deepEqual(await dbIds(db),['antiga']);assert.ok(web.data.has(KEY));
