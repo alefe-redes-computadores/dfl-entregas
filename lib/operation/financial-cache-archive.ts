@@ -1,16 +1,20 @@
 /** Native financial cutover: keep the legacy projection outside Web Storage.
  * Never import it as epoch1 authority. Archive exact text before retiring the
- * sole legacy cache key. Drafts, receipts, Auth and IndexedDB are untouched.
+ * sole legacy cache key. Drafts, receipts, Auth and the Firestore cache are untouched; the legacy
+ * snapshot is read from wherever it lives (Web Storage or the local database).
  */
 export const LEGACY_OPERATIONAL_CACHE_KEY = 'dfl-entregas-cofre-offline';
-type LegacyStorage = Pick<Storage,'getItem'|'removeItem'>;
+type LegacyStorage = {
+  getItem: (key: string) => string | null | Promise<string | null>;
+  removeItem: (key: string) => void | Promise<void>;
+};
 type PrivateArchive = (raw: string) => Promise<string>;
 
 export async function archiveLegacyOperationalCache(
   storage: LegacyStorage, archive: PrivateArchive, stillAuthorized: () => boolean,
 ): Promise<boolean> {
   if (!stillAuthorized()) throw new Error('FINANCIAL_CACHE_SESSION_CHANGED');
-  const raw = storage.getItem(LEGACY_OPERATIONAL_CACHE_KEY);
+  const raw = await storage.getItem(LEGACY_OPERATIONAL_CACHE_KEY);
   if (raw === null) return false;
   const parsed: unknown = JSON.parse(raw);
   if (!parsed || typeof parsed !== 'object' || !('state' in parsed) ||
@@ -19,18 +23,20 @@ export async function archiveLegacyOperationalCache(
   }
   // archive returns the content read back AFTER writing to private storage.
   if (await archive(raw) !== raw) throw new Error('FINANCIAL_CACHE_READBACK_FAILED');
-  if (!stillAuthorized() || storage.getItem(LEGACY_OPERATIONAL_CACHE_KEY) !== raw) {
+  const current = await storage.getItem(LEGACY_OPERATIONAL_CACHE_KEY);
+  if (!stillAuthorized() || current !== raw) {
     throw new Error('FINANCIAL_CACHE_SESSION_OR_CONTENT_CHANGED');
   }
-  storage.removeItem(LEGACY_OPERATIONAL_CACHE_KEY);
-  if (storage.getItem(LEGACY_OPERATIONAL_CACHE_KEY) !== null) {
+  await storage.removeItem(LEGACY_OPERATIONAL_CACHE_KEY);
+  if (await storage.getItem(LEGACY_OPERATIONAL_CACHE_KEY) !== null) {
     throw new Error('FINANCIAL_CACHE_RETIRE_FAILED');
   }
   return true;
 }
 
 export async function archiveNativeLegacyOperationalCache(stillAuthorized: () => boolean): Promise<boolean> {
-  return archiveLegacyOperationalCache(window.localStorage, async raw => {
+  const { persistedSnapshotSource } = await import('../store/operationalPersistStorage');
+  return archiveLegacyOperationalCache(persistedSnapshotSource(window.localStorage), async raw => {
     const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem');
     // Unique names prevent overwriting a previous archive, including recovery
     // after process interruption between the copy and removal.

@@ -67,5 +67,9 @@ Local First, persistência e sincronização; idempotência e proteção contra 
 
 ZERO FALSE GREEN · ZERO DATA LOSS · ZERO VISUAL FRAGMENTATION · ZERO UNNECESSARY REWORK · ZERO LEGACY-DRIVEN REGRESSION · LEVEL UP, NEVER DOWN.
 
+## Persistência local (22/12/2026)
+
+Estado operacional em IndexedDB (Dexie). Regras, migração e limites: `docs/ONE-PERSISTENCIA-LOCAL-20261222.md`.
+
 ## Desempenho e experiência (permanente, 22/12/2026)
 Reduzir complexidade é meio, não objetivo. Todo ganho alegado de desempenho exige medição antes e depois, em cenário representativo e móvel; menos linhas não é evidência. Eliminar renderizações, consultas, processamento e carregamentos desnecessários, preservando capacidades; ampliar código é aceito quando melhora comprovadamente. Estado em `docs/ONE-DESEMPENHO-CONVERSAO-20261222.md`.

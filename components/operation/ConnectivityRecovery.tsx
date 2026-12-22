@@ -5,7 +5,7 @@ import { AlertTriangle, CloudOff, RotateCw } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { readWriteJournal, WRITE_JOURNAL_EVENT, writeJournalSummary, type WriteKind, type WriteReceipt } from '@/lib/operation/operational-write-journal';
 import { mayReconcileAfterReconnect, RECONNECT_DELAY_MS } from '@/lib/operation/reconnect-policy';
-import { LOCAL_SNAPSHOT_EVENT, localSnapshotFull } from '@/lib/store/operationalPersistStorage';
+import { LOCAL_SNAPSHOT_EVENT, localSnapshotProblem, type LocalSnapshotProblem } from '@/lib/store/operationalPersistStorage';
 import { supersededRecovery } from '@/lib/operation/operational-sync-attempt';
 
 const KIND_LABEL:Record<WriteKind,string>={delivery:'Pedido',route_order:'Ordem da rota',purchase:'Compra',stock_movement:'Movimentação de estoque',stock_integration:'Baixa de estoque',route_departure:'Saída de rota',delivery_completion:'Conclusão de entrega'};
@@ -18,9 +18,9 @@ export function ConnectivityRecovery() {
   const [pending, setPending] = useState(0);
   const [unverified, setUnverified] = useState(0);
   const [open, setOpen] = useState<WriteReceipt[]>([]);
-  const [storageFull, setStorageFull] = useState(false);
+  const [snapshotProblem, setSnapshotProblem] = useState<LocalSnapshotProblem>(null);
   useEffect(() => {
-    const refresh = () => setStorageFull(localSnapshotFull());
+    const refresh = () => setSnapshotProblem(localSnapshotProblem());
     refresh();
     window.addEventListener(LOCAL_SNAPSHOT_EVENT, refresh);
     return () => window.removeEventListener(LOCAL_SNAPSHOT_EVENT, refresh);
@@ -93,7 +93,7 @@ export function ConnectivityRecovery() {
     };
   }, [owner]);
 
-  const fullNotice = storageFull ? <div role="status" data-storage-full className="mx-3 mt-2 flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/[.08] px-3 py-2 text-xs text-amber-100"><AlertTriangle size={17} className="mt-0.5 shrink-0"/><div><span className="font-semibold">Armazenamento do app cheio neste aparelho</span><p className="mt-0.5 text-[11px] leading-relaxed text-amber-200/85">A cópia para uso sem internet parou de ser atualizada. Mantenha a internet ligada.</p></div></div> : null;
+  const fullNotice = snapshotProblem ? <div role="status" data-storage-problem={snapshotProblem} className="mx-3 mt-2 flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/[.08] px-3 py-2 text-xs text-amber-100"><AlertTriangle size={17} className="mt-0.5 shrink-0"/><div><span className="font-semibold">{snapshotProblem==='full'?'Armazenamento do app cheio neste aparelho':'Cópia local não pôde ser aberta'}</span><p className="mt-0.5 text-[11px] leading-relaxed text-amber-200/85">{snapshotProblem==='full'?'A cópia para uso sem internet parou de ser atualizada. Mantenha a internet ligada.':'Os dados guardados foram preservados. Mantenha a internet ligada e reabra o app.'}</p></div></div> : null;
   if (!owner || (online && !unverified && !pending)) return owner ? fullNotice : null;
   return (<>
     {fullNotice}

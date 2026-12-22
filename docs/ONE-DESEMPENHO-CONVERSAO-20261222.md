@@ -24,7 +24,7 @@ Build estático de produção (sem rotas de servidor), Chromium 390×844 com CPU
 Serializações grandes por reabertura: 4 → 1.
 
 ## O que continua aberto
-- Guardar o estado operacional em IndexedDB em vez de `localStorage`: remove o teto e a serialização síncrona. Exige migração cuidadosa de dados locais e do arquivamento financeiro; é o próximo passo estrutural.
+- Estado operacional movido para IndexedDB em 22/12: ver `ONE-PERSISTENCIA-LOCAL-20261222.md`.
 - Quase toda tela baixa 340–500 KB de JavaScript no primeiro acesso (Firestore, Auth, store). No APK os arquivos são locais; no PWA pesa.
 - Documentos relidos pela janela incremental de 5 minutos ainda trocam de referência.
 - Primeira abertura em aparelho novo e aparelho físico não foram medidos.
