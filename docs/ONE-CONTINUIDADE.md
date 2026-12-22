@@ -1,0 +1,21 @@
+# ONE — continuidade e índice de autoridade (DFL Entregas e Ligeiro)
+
+Ponto de entrada para quem assume o repositório. Regras ficam em `AGENTS.md`; aqui, só onde estamos e onde procurar. Conferir o estado real com `git log` e a PR antes de agir: este arquivo pode estar atrasado.
+
+## Índice
+| Assunto | Onde |
+|---|---|
+| Governança, autoridade, testes, proteções | `AGENTS.md` |
+| Design e critérios de aceitação | `docs/ONE-PREMIUM-DESIGN-DNA.md` |
+| Contratos de experiência para testes | `scripts/lib/design-contracts.cjs` |
+| Inteligência operacional e convergência GPT | `docs/DFL-INTELIGENCIA-OPERACIONAL-MAPA-20261221.md` |
+| Homologação (HML) | `docs/DFL-HML-*.md` |
+| Suíte local antes do APK | `node scripts/pre-apk.cjs` (não roda `tsc`; rodar à parte) |
+| Laboratório de navegador | `scripts/test-r85-browser-lab.cjs` (variáveis no próprio arquivo; CI `chromium`) |
+
+## Estado em 22/12/2026
+- Engenharia: branch `claude/epic-fermat-is4y8s`, PR #33. Sem merge e sem push em `main`.
+- Candidata HML publicada: commit `64387f67`. Preservar até nova autorização; commit com `[hml]` publica, então só com autorização.
+- Pendentes de autorização ou de terceiros: APK, assinatura, publicação, merge, homologação física, certificação independente, retentativas, convergência GPT.
+- Decisão do proprietário em aberto: como registrar o pagamento quando o troco é maior que o fundo entregue ao motoboy.
+- Experiência ainda não revisada tela a tela: estados de carregamento, erro e sem conexão; revisão visual (não só geométrica) em 390, 412 e 430 px; texto técnico em telas administrativas de diagnóstico; imagens e mensagens geradas sob a Governança V2.

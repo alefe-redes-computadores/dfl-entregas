@@ -1,6 +1,19 @@
 # AGENTS.md — padrão permanente ONE (Álefe) · fonte canônica
 
-Vale para todos os executores e sessões. `CLAUDE.md` é carregado pelo Claude Code e aponta para este arquivo; não duplicar texto entre os dois.
+Governança V2 (22/12/2026), determinada pelo proprietário (Álefe). Vale para todos os executores e sessões. `CLAUDE.md` é carregado pelo Claude Code e aponta para este arquivo; não duplicar texto entre os dois. Estado corrente e índice de autoridade: `docs/ONE-CONTINUIDADE.md`.
+
+## Hierarquia de autoridade
+1. Determinações expressas do proprietário.
+2. Segurança, integridade de dados e contratos operacionais legítimos.
+3. Design DNA ONE e referências de experiência aprovadas.
+4. Arquitetura e implementações evolutivas vigentes.
+5. Testes compatíveis com os contratos e padrões atuais.
+6. Estruturas e expectativas legadas.
+
+Expectativa visual legada não impede evolução autorizada. Documentos de rodada (`docs/DFL-R*`, `docs/E01*`, "Freeze Design" e similares) são registro histórico: informam, não mandam; em conflito vale este arquivo. Decisões comerciais e operacionais são do proprietário; decisão estética coberta pelo Design DNA não é devolvida a ele.
+
+## Continuidade
+Retomar do último estado persistido, consultando o repositório antes de prosseguir. Não reiniciar, não reconstruir módulos, não repetir investigações válidas, não abrir engenharia ou branch concorrente. Preservar o patrimônio válido dos executores GPT, Claude e Gemini: integrar e resolver sobreposições semanticamente, sem autoridades concorrentes de dados ou inteligência, na sequência de integração e certificação do Guardian.
 
 ## Regras
 1. **Fazer funcionar não é suficiente.** Excelência funcional e visual, inteligência contextual, integridade dos dados, performance, usabilidade e consistência são critérios de conclusão equivalentes. Teste funcional verde não comprova excelência visual.
@@ -17,16 +30,25 @@ Vale para todos os executores e sessões. `CLAUDE.md` é carregado pelo Claude C
 12. **Design DNA é autoridade sistêmica (ABSOLUTE DESIGN DNA GOLD).** Referências aprovadas (PDFs, cadernos visuais, protótipos, capturas comentadas e adendos) valem para todas as interfaces pertinentes, não só para as telas apontadas; uma única autoridade visual compartilhada (`docs/ONE-PREMIUM-DESIGN-DNA.md`); imagens e mensagens compartilhadas têm qualidade de documento comercial; nenhum refinamento visual esconde inconsistência financeira, comercial ou operacional. Certificar com capturas comparadas às referências em cenários representativos (vazio/preenchido, valores pequenos/grandes, textos curtos/longos, singular/plural, vários pedidos/rotas, carregamento/erro/sucesso, larguras diferentes); TypeScript, ausência de overflow e CI verde não certificam visual. O padrão aprovado é piso.
 13. **Linguagem e estado.** Contadores com singular e plural reais (nunca "(s)"); prévia não afirma no passado o que ainda não aconteceu nem declara quitação; limitação técnica de aparelho fica sob divulgação progressiva.
 
-## Governança de testes (22/12/2026)
+## Governança de testes
 
-**Testes protegem contratos e qualidade. Não congelam implementações obsoletas nem impedem evoluções autorizadas.**
+**Testes protegem qualidade e contratos. Não congelam implementações legadas.**
 
-- Preservar: proteções funcionais, financeiras, relacionais, operacionais e de segurança; contratos de integração, persistência, sincronização, idempotência e integridade.
-- Teste que exige classe, texto, estrutura ou dimensão antiga depois de uma evolução autorizada é obsoleto: atualizar para a finalidade (toque, leitura, alcance, ausência de corte), mantendo ou fortalecendo a cobertura. Usar `scripts/lib/design-contracts.cjs`.
-- Proibido: regredir a interface ou manter/esconder estrutura inútil para satisfazer seletor; enfraquecer teste para obter verde; tratar ausência de overflow ou CI verde como homologação.
-- Todo contrato novo deve reprovar quando a finalidade se perde.
+- Preservar ou fortalecer: proteções funcionais, financeiras, relacionais, operacionais e de segurança; contratos de integração, persistência, sincronização, idempotência e integridade.
+- Obsoleto é o teste que, depois de uma evolução autorizada, ainda exige estrutura HTML, classe CSS, dimensão, espaçamento, disposição, texto, rótulo, nomenclatura, cartão, painel, marcador, componente sem utilidade ou seletor de implementação antiga. Atualizá-lo para verificar comportamento, contrato semântico, acessibilidade, responsividade ou experiência. Usar `scripts/lib/design-contracts.cjs`.
+- Proibido: regredir a interface para obter verde; manter ou ocultar estrutura inútil para satisfazer seletor; enfraquecer proteção; transformar falha real em exceção; tratar ausência de overflow ou CI verde como homologação.
+- Todo contrato novo deve reprovar quando a finalidade se perde. Justificar no commit as alterações relevantes de teste.
+
+## Ligeiro (inteligência contextual transversal)
+Não é coleção de cartões nem de avisos estáticos. Informar conforme fase da operação, estado real do pedido, situação financeira, estado da rota, próxima ação útil, entregador, qualidade dos dados e riscos ou pendências reais. Sem painel zerado, sem comparação sem dados suficientes, sem repetir o que já está visível. Nunca inventar conclusão, recebimento, presença, pagamento ou estado. Divulgação progressiva, rastreabilidade e ação no contexto. Reaproveitar os módulos existentes (regra 11).
+
+## Mensagens e materiais gerados
+Comunicação com clientes e motoboys, mensagens individuais e unificadas de rota, checklist, conferência, acertos, resumos e comprovantes têm a mesma exigência das telas: linguagem humana, hierarquia clara, só o necessário, sem termo técnico. Valores, estados financeiros e contratos de mensageria mandam. Nenhuma mensagem real em laboratório ou homologação fictícia.
+
+## Certificação de experiência
+Larguras 320, 360, 390, 412 e 430 px na janela real do aparelho: cabeçalhos, valores sem quebra, nomes extensos, alvos de toque, teclado e formulários, barras fixas e safe areas, rolagem até o último elemento, vazios proporcionais, sem margem duplicada, hierarquia e densidade, continuidade de navegação, dados controlados. Distinguir defeito real de artefato de captura. Declarar o que não foi verificado.
 
 ## Proteções permanentes (não relaxar)
-Dados locais e sessão; Epoch1/FIN01; assinatura do APK; proteção contra duplicidade; certificação independente antes do APK; homologação física antes do merge; aprovação do proprietário antes da publicação; nunca push em `main`; nunca enviar mensagens reais a clientes; Guardian ONE é dono de textos, políticas e envio de mensagens ao cliente (aqui só UX).
+Local First, persistência e sincronização; idempotência e proteção contra concorrência e duplicidade; integridade financeira, histórico e rastreabilidade; conclusão operacional independente de recebimento financeiro; numeração de pedidos e identidade de registros; contratos Site × Entregas; segurança e autorização; isolamento de homologação; compatibilidade de assinatura e armazenamento Android. Nenhuma melhoria visual as enfraquece. Dados locais e sessão; Epoch1/FIN01; assinatura do APK; certificação independente antes do APK; homologação física antes do merge; aprovação do proprietário antes da publicação; nunca push em `main`; nunca enviar mensagens reais a clientes; Guardian ONE é dono de textos, políticas e envio de mensagens ao cliente (aqui só UX).
 
-ZERO FALSE GREEN · ZERO DATA LOSS · ZERO VISUAL FRAGMENTATION · ZERO UNNECESSARY REWORK · LEVEL UP, NEVER DOWN.
+ZERO FALSE GREEN · ZERO DATA LOSS · ZERO VISUAL FRAGMENTATION · ZERO UNNECESSARY REWORK · ZERO LEGACY-DRIVEN REGRESSION · LEVEL UP, NEVER DOWN.

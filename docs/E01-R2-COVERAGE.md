@@ -1,5 +1,7 @@
 # E01 GOLD R2 — matriz única de cobertura
 
+> Registro histórico de 19/12/2026. Não é autoridade: ver `AGENTS.md` (Hierarquia de autoridade).
+
 Branch `claude/epic-fermat-is4y8s`. Atualizada em 2026-12-19. "Pendente não é PASS".
 Legenda: **IMPL** implementado+validado (tsc + teste) · **EXISTENTE** já correto no código, auditado, sem alteração · **EXT** dependência externa (parte interna feita) · **PARCIAL** · **ABERTO** não tratado nesta rodada · **HOMOL** homologação física pendente (gate do dono).
 
