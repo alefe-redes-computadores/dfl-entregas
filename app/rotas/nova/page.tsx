@@ -1,4 +1,5 @@
 'use client';
+import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import { useOperationalDraftGuard } from '@/components/navigation/OperationalDraftGuard';
 import { operationalBackTarget } from '@/lib/native/navigation';
 
@@ -293,7 +294,7 @@ export default function NovaRotaPage() {
               ))}
             </div>
           ) : (
-            <PremiumEmptyState compact icon={<User size={21}/>} title="Nenhum motoboy ativo"/>
+            <PremiumEmptyState compact icon={<User size={21}/>} title="Nenhum motoboy ativo" action={<button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/motoboys/novo',true))} className="min-h-11 rounded-xl border border-sky-500/30 bg-sky-500/10 px-3 text-xs font-black text-sky-200">Cadastrar motoboy</button>}/>
           )}
 
           <button

@@ -18,6 +18,13 @@ import {temporalTouch} from '@/components/ui/TemporalSelectionSheet';
 import {toast} from '@/lib/operational-toast';
 import {LiveHealthContext} from '@/components/operation/LiveHealth';
 import {headerInboxSignal} from '@/lib/operation/inboxPresentation';
+import {ligeiroCashChecks} from '@/lib/operation/ligeiro-attention';
+import {LigeiroNote} from '@/components/assistant/LigeiroNote';
+
+function useCashChecks(){
+ const routes=useAppStore(s=>s.routes),deliveries=useAppStore(s=>s.deliveries),motoboys=useAppStore(s=>s.motoboys);
+ return useMemo(()=>ligeiroCashChecks({routes,deliveries,motoboys,dateKey:saoPauloDateKey(new Date())}),[routes,deliveries,motoboys]);
+}
 
 export function useAlertScope(){
  const routes=useAppStore(s=>s.routes);const deliveries=useAppStore(s=>s.deliveries);
@@ -74,9 +81,10 @@ export function useOperationalAlerts(){
  const reminders=useDeferredReminders(uid,stockSignature,consentSignature);
  const visibleProjection=useMemo(()=>({...projection,visibleActionRows:projection.visibleActionRows.filter(row=>row.key!=='notice-consent'||!reminders.consent)}),[projection,reminders.consent]);
  const lowStock=lowProducts.length;
- const actionCount=visibleProjection.visibleActionRows.length+Number(lowStock>0&&!reminders.stock);
+ const cashChecks=useCashChecks();
+ const actionCount=visibleProjection.visibleActionRows.length+Number(lowStock>0&&!reminders.stock)+cashChecks.length;
  const critical=projection.visibleActionRows.some(row=>row.tone==='red');
- const attention=(lowStock>0&&!reminders.stock)||visibleProjection.visibleActionRows.some(row=>row.tone==='amber');
+ const attention=cashChecks.length>0||(lowStock>0&&!reminders.stock)||visibleProjection.visibleActionRows.some(row=>row.tone==='amber');
  return {scope,projection:visibleProjection,lowStock,reminders,actionCount,critical,attention};
 }
 export function OperationalAlertBell({open,onOpen,onClose}:{open:boolean;onOpen:()=>void;onClose:()=>void}){
@@ -99,24 +107,26 @@ export function OperationalNotifications({onClose,scope,projection,reminders}:{o
  // Shared dfl:native-back-request and focus/scroll lifecycle.
  useOperationalDialog(panelRef,onClose,{enabled:isSuperadminUid(uid),priority:170,initialFocus:closeRef});
  if(!isSuperadminUid(uid))return null;
- const activeCount=projection.visibleActionRows.length+Number(visibleStock),hasActions=activeCount>0||deferredCount>0,hasNotices=notices.rows.length>0||!notices.available;
+ const cashCount=useCashChecks().length;
+ const activeCount=projection.visibleActionRows.length+Number(visibleStock)+cashCount,hasActions=activeCount>0||deferredCount>0,hasNotices=notices.rows.length>0||!notices.available;
  return createPortal(<div role="presentation" className="fixed inset-0 z-[170] flex items-end justify-center bg-black/75 p-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:items-center" onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}><div ref={panelRef} role="dialog" aria-modal="true" aria-label="Central de alertas operacionais" className="dfl-bottom-sheet max-h-[85dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-[24px] border border-zinc-800 bg-zinc-950 p-4 shadow-2xl"><header className="mb-4 flex items-center gap-3"><Bell size={22} className="text-sky-300"/><div className="min-w-0 flex-1"><h2 className="text-lg font-black text-zinc-100">Central de alertas</h2><p className="text-xs text-zinc-400">{activeCount} {activeCount===1?'frente':'frentes'} de atenção · {!notices.available?'Histórico indisponível':notices.unread?notices.unread+' avisos novos':'Tudo lido'}</p></div><button ref={closeRef} type="button" onClick={onClose} aria-label="Fechar central de alertas" className="grid h-11 w-11 place-items-center rounded-xl border border-zinc-800 text-zinc-300"><X size={20}/></button></header>{hasActions&&<section className="mb-4 space-y-2" aria-label="Ações operacionais"><h3 className="text-[11px] font-bold uppercase tracking-wide text-zinc-400">Ações operacionais</h3><OperationalAlertActions scope={scope} projection={projection} reminders={reminders} onNavigate={onClose}/></section>}<LiveHealthContext onNavigate={onClose}/>{hasNotices&&<NotificationInbox compact onNavigate={onClose}/>} {!hasActions&&!hasNotices&&<div className="flex flex-col items-center gap-2 rounded-2xl bg-emerald-500/[.04] py-8 text-center"><CheckCircle2 size={36} className="text-emerald-400"/><h3 className="text-base font-black text-zinc-100">Nenhuma ação pendente</h3><p className="px-4 text-xs text-zinc-400">Nenhuma ação pendente ou aviso registrado.</p></div>}
  <button type="button" onClick={()=>{onClose();router.push(withCurrentOperationalReturnTo('/mais/notificacoes?tab='+(hasActions?'actions':'inbox'),true));}} className="mt-4 min-h-11 w-full rounded-xl border border-zinc-700 text-xs font-bold text-zinc-300"><Inbox size={16} className="mr-2 inline text-sky-300"/> Abrir central completa</button></div></div>,document.body);
 }
 
 export function OperationalAlertActions({scope,projection,reminders,onNavigate}:{scope:{routes:Route[];deliveries:Delivery[]};projection:OperationalActionProjection;reminders:DeferredReminders;onNavigate?:()=>void}){
  const router=useRouter();
+ const cashChecks=useCashChecks();
  const lowStock=useAppStore(s=>s.stockProducts.filter(stockBelowConfiguredMinimum).length);
  const visibleStock=lowStock>0&&!reminders.stock;
  const deferredStock=lowStock>0&&reminders.stock;
  const deferredConsent=Boolean(projection.actionQueues['notice-consent']?.length)&&reminders.consent;
  const deferredCount=Number(deferredStock)+Number(deferredConsent);
- return <div className="space-y-3">{visibleStock&&<section aria-label="Conferência de estoque" className="mb-3 space-y-2 rounded-2xl border border-amber-500/25 bg-amber-500/[.05] p-3">
+ return <div className="space-y-3">{cashChecks.length>0&&<section aria-label="Caixa a conferir" className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[.05] px-3 pb-1 pt-1">{cashChecks.map(({signal,href})=><LigeiroNote key={signal.id} domain="financeiro" text={`${signal.title}: troco acima do fundo.`} action="Conferir" onAction={()=>{onNavigate?.();router.push(withCurrentOperationalReturnTo(href,true));}}/>)}</section>}{visibleStock&&<section aria-label="Conferência de estoque" className="mb-3 space-y-2 rounded-2xl border border-amber-500/25 bg-amber-500/[.05] p-3">
  <div className="flex items-center gap-2"><ClipboardCheck size={20} className="shrink-0 text-amber-300"/><div><p className="text-xs font-black text-zinc-100">{lowStock} {lowStock===1?'produto abaixo':'produtos abaixo'} do mínimo</p><p className="mt-1 text-[11px] text-zinc-400">Confira as quantidades ou organize a reposição. O alerta some quando o estoque atingir o mínimo.</p></div></div>
  <div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>{onNavigate?.();router.push(withCurrentOperationalReturnTo('/estoque?filter=baixo&review=1',true));}} className="min-h-11 rounded-xl bg-amber-400 px-2 text-xs font-black text-zinc-950">Conferir estoque</button><button type="button" onClick={()=>reminders.defer('stock-low')} className="min-h-11 rounded-xl border border-zinc-700 px-2 text-xs font-bold text-zinc-300"><Clock3 size={14} className="mr-1 inline"/> Adiar 1h</button></div>
  </section>}{projection.visibleActionRows.length>0&&<OperationalCommandCenterView routes={scope.routes} deliveries={scope.deliveries} projection={projection} alertsOnly onNavigate={onNavigate} onDeferOptional={()=>reminders.defer('notice-consent')}/>}
  {deferredCount>0&&<details open={!visibleStock&&!projection.visibleActionRows.length} className="mt-3 rounded-xl border border-zinc-800 p-3"><summary className="cursor-pointer text-xs font-bold text-zinc-300"><Clock3 size={15} className="mr-2 inline text-zinc-400"/>Adiados neste aparelho · {deferredCount}</summary><p className="mt-2 text-[11px] text-zinc-500">Voltam em até 1 hora ou se os dados mudarem. Nenhuma pendência foi concluída.</p>{deferredStock&&<button type="button" onClick={()=>reminders.restore('stock-low')} className="mt-2 min-h-11 w-full rounded-lg border border-zinc-700 px-2 text-left text-xs font-bold text-amber-200">Reativar alerta de estoque</button>}{deferredConsent&&<button type="button" onClick={()=>reminders.restore('notice-consent')} className="mt-2 min-h-11 w-full rounded-lg border border-zinc-700 px-2 text-left text-xs font-bold text-sky-200">Reativar lembrete de avisos</button>}</details>}
- {!visibleStock&&!projection.visibleActionRows.length&&!deferredCount&&<div className="rounded-2xl border border-emerald-500/20 p-4 text-center text-xs font-bold text-emerald-300">Nenhuma ação pendente.</div>}
+ {!cashChecks.length&&!visibleStock&&!projection.visibleActionRows.length&&!deferredCount&&<div className="rounded-2xl border border-emerald-500/20 p-4 text-center text-xs font-bold text-emerald-300">Nenhuma ação pendente.</div>}
  <RecentRouteActivity routes={scope.routes} onOpen={()=>{onNavigate?.();router.push(withCurrentOperationalReturnTo('/rotas',true));}}/>
  </div>;
 }

@@ -31,6 +31,17 @@ export function sameAddressSignals(input:{route:Route;routes:readonly Route[];de
     action:'Ver pedido',target:'mesmo-endereco',tone:'sky'}]};
 }
 
+/** Formulário: já existe pedido em aberto para o endereço digitado, na mesma data operacional. Só informa. */
+export function openOrdersAtAddress(input:{address:string;dayKey:string;routes:readonly Route[];deliveries:readonly Delivery[];dayOf:(delivery:Delivery)=>string|null}):string|null{
+  const key=addressKey(input.address);
+  if(key.length<8||!/\d/.test(input.address))return null;
+  const found=input.deliveries.filter(d=>!d.completed&&!isCancelledSiteDelivery(d)&&!d.operational_dismissed_at&&!d.developer_test&&isDeliveryFulfillment(d)&&addressKey(d.address_string)===key&&input.dayOf(d)===input.dayKey);
+  if(!found.length)return null;
+  const [first]=found,route=input.routes.find(r=>r.id===first.route_id);
+  const who=`${first.customer_name||'sem nome'}, ${route?`na ${route.name||'rota'}`:'sem rota'}`;
+  return found.length===1?`Já há um pedido em aberto neste endereço (${who}). Confira se não é o mesmo.`:`Já há ${found.length} pedidos em aberto neste endereço. Confira antes de salvar.`;
+}
+
 /** Cliente: concentração no fim de semana, só com amostra e proporção suficientes. */
 export function customerContextSignals(input:{customerId:string;orders:readonly Delivery[];averageTicket:number}):ContextualSignal[]{
   let dated=0,weekend=0;

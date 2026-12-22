@@ -1,4 +1,7 @@
 'use client';
+import { LigeiroNote } from '@/components/assistant/LigeiroNote';
+import { openOrdersAtAddress } from '@/lib/operation/ligeiro-signals';
+import { operationalRouteIndex, orderOperationalDate } from '@/lib/operation/contextual-orders';
 import { DeliveryOriginChoices, DeliveryOriginChoice, DeliveryModalitySelector } from '@/components/deliveries/DeliveryOriginBadge';
 import { operationalBackTarget } from '@/lib/native/navigation';
 import { PremiumButton } from '@/components/ui/premium';
@@ -234,6 +237,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
   const identifiedId=activeExtra?activeExtra.selectedCustomerId:(selectedCustomerLabel?selectedCustomerId:'');
   const activePhone = activeExtra?.phone ?? phone;
   const activeAddress = activeExtra?.address ?? streetAddress;
+  const openAtAddress=useMemo(()=>{if(fulfillmentMode!=='delivery'||!activeAddress.trim())return null;const index=operationalRouteIndex(routes);return openOrdersAtAddress({address:activeAddress,dayKey:returnDate||todayDateKey,routes,deliveries,dayOf:order=>orderOperationalDate(order,index)||null});},[fulfillmentMode,activeAddress,returnDate,todayDateKey,routes,deliveries]);
   const activeMapsLink = activeExtra?.mapsLink ?? mapsLink;
   const activeValue = activeExtra?.customerCharge ?? value;
   const activeSubsidy = activeExtra?.subsidy ?? ifoodSubsidy;
@@ -1405,6 +1409,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
             localityHint="Patos de Minas · MG"
           />
 
+          {openAtAddress&&<LigeiroNote domain="rotas" text={openAtAddress}/>}
           {formIssue?.field === 'address' && <p role="status" className="rounded-xl bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-300">{formIssue.message}</p>}
           {addressAudit && (
             <div className={`p-3 rounded-xl border transition-all flex items-start gap-2.5 ${

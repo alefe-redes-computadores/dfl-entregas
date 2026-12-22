@@ -67,4 +67,11 @@ const cash=A.ligeiroAttention({products:[],motoboys:[mb],dateKey:cashDay,
   routes:[{id:'r1',motoboy_id:'m1',operational_date:cashDay,change_money:10,status:'fechada'}],
   deliveries:[{id:'d1',route_id:'r1',completed:true,payment_method:'dinheiro',value:40,change_for:100,is_paid:false,operational_date:cashDay,created_at:'2026-12-22T15:00:00Z'}]});
 assert.equal(cash[0]?.href,'/motoboys/acerto?id=m1&date=2026-12-22');
+// Formulário: avisa pedido em aberto no mesmo endereço, sem bloquear; concluído ou outro dia não conta.
+const open1={id:'o1',customer_name:'Ana',address_string:'Rua das Flores, 100',completed:false};
+const ask=(over,address='Rua das Flores, 100')=>L.openOrdersAtAddress({address,dayKey:'d',routes:[],deliveries:[{...open1,...over}],dayOf:()=>'d'});
+assert.match(ask({}),/Ana, sem rota/);
+assert.equal(ask({completed:true}),null);
+assert.equal(ask({},'Rua'),null,'endereço incompleto não gera aviso');
+assert.match(file('app/entregas/nova/page.tsx'),/openOrdersAtAddress\([\s\S]*<LigeiroNote domain="rotas"/);
 console.log('ONE Ligeiro signals PASS');
