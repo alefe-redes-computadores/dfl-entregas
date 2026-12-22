@@ -327,7 +327,7 @@ export default function DeliveryInboxPage() {
 
   return (
     <main className="min-h-dvh bg-zinc-950 pb-28 text-zinc-100">
-      <header className="sticky top-0 z-30 border-b border-zinc-900 bg-zinc-950/92 px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))] backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-zinc-900 bg-zinc-950/92 px-0.5 pb-3 pt-[max(12px,env(safe-area-inset-top))] backdrop-blur-xl">
         <div className="mx-auto flex max-w-2xl items-center gap-3">
           <button
             onClick={() => router.replace(operationalBackTarget(window.location.pathname,window.location.search)||"/loja")}
@@ -349,7 +349,7 @@ export default function DeliveryInboxPage() {
         </div>
       </header>
 
-      <div className="mx-auto max-w-2xl space-y-3 p-3 sm:p-4">
+      <div className="mx-auto max-w-2xl space-y-3 pt-3">
         {siteBacklog.total > 0 && channel !== 'site' && (
           <button type="button" onClick={()=>setChannel('site')}
             className="flex min-h-12 w-full items-center gap-3 rounded-2xl border border-emerald-500/35 bg-emerald-500/[.09] px-3 py-2.5 text-left text-emerald-100"

@@ -276,19 +276,20 @@ export function SiteInboxPanel({focusedId,openHistoryOnLoad=false}:{focusedId?:s
       <span aria-label={`${projection.total} ${projection.total===1?'pedido':'pedidos'} aguardando organização`} className="shrink-0 rounded-xl bg-zinc-950/60 px-3 py-1.5 text-lg font-black tabular-nums text-zinc-100">{projection.total}</span>
     </div>
     <SiteFutureRoutePlanner now={clock}/>
-    <div className="flex items-center justify-between gap-2"><span className="min-w-0 text-xs text-zinc-400">{filter==='all'?'Todos os pedidos':captions[filter]}</span><FilterTrigger label="Filtros do Site" count={Number(filter!=='all')} onClick={activeFilterDraft.begin}/></div>
     {activeFilterDraft.open&&<FilterSheet title="Filtrar pedidos do Site" onClose={activeFilterDraft.cancel}>    <div className="grid grid-cols-2 gap-2" role="group" aria-label="Filtrar pedidos do Site">
       {([['all','Todos',projection.total],['pronto','Prontos',projection.ready],['confirmar','Comercial',projection.commercial],['aguardar_agenda','Agendados',projection.scheduled],['revisar','Revisar',projection.review]] as const).map(([key,label,count])=><button key={key} type="button" aria-pressed={activeFilterDraft.value.filter===key} onClick={()=>activeFilterDraft.patch({filter:key})} className={`min-h-11 min-w-0 rounded-xl border px-3 text-[11px] font-bold ${activeFilterDraft.value.filter===key?'border-emerald-500/40 bg-emerald-500/10 text-emerald-200':'border-zinc-800 bg-zinc-900/50 text-zinc-400'}`}>{label} · {count}</button>)}
     </div>
 <div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>activeFilterDraft.patch({filter:'all'})} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">Limpar</button><button type="button" onClick={()=>activeFilterDraft.apply(next=>setFilter(next.filter))} className="min-h-11 rounded-xl bg-emerald-500 text-xs font-black text-zinc-950">Aplicar</button></div></FilterSheet>}
-    <section aria-label="Busca dos pedidos do Site" className="space-y-1.5 rounded-2xl border border-zinc-800/80 bg-zinc-900/35 p-2.5">
+    {/* Busca e filtro numa linha; a contagem só aparece quando há recorte. */}
+    <section aria-label="Busca dos pedidos do Site" className="space-y-1.5">
       <div className="flex gap-2">
         <input type="search" aria-label="Buscar pedido do Site por nome, telefone, endereco ou numero" value={search}
           onChange={event=>setSearch(event.target.value)} placeholder="Buscar pedido do Site"
           className="min-h-11 min-w-0 flex-1 rounded-xl border border-zinc-700 bg-zinc-950 px-3 text-[12px] text-zinc-100 outline-none focus:border-emerald-500/50" />
         {search&&<button type="button" className="min-h-11 rounded-xl border border-zinc-700 px-3 text-[11px] font-bold text-zinc-300" onClick={()=>setSearch('')}>Limpar</button>}
+        <FilterTrigger label="Filtros do Site" count={Number(filter!=='all')} onClick={activeFilterDraft.begin}/>
       </div>
-      <p className="px-1 text-[10px] text-zinc-500" role="status">{displayed.length} pedido{displayed.length===1?'':'s'} nesta seleção.</p>
+      <p className={search||filter!=='all'?'px-1 text-[11px] text-zinc-400':'sr-only'} role="status">{filter==='all'?'':`${captions[filter]} · `}{displayed.length} pedido{displayed.length===1?'':'s'} nesta seleção.</p>
     </section>
   {/* R281: histórico não compete com a fila ativa; IDs integrais ficam na tela de detalhes. */}
     <section aria-label="Histórico de pedidos do Site" className="rounded-[20px] border border-zinc-800 bg-zinc-900/30 p-2.5">
