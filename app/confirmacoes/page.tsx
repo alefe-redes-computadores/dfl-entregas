@@ -709,7 +709,7 @@ export default function ConfirmacoesPage() {
           className="flex h-10 items-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900 px-3 text-[11px] font-black text-zinc-200 active:scale-95"
         >
           <ExternalLink size={14} />
-          <span className="max-[399px]:sr-only">Portal</span>
+          <span className="max-[519px]:sr-only">Portal</span>
         </button>
         <CreateAction compact label="Nova pendência" onClick={()=>setIsBatchOpen(true)} tone="rose" kind="shield"/>
         </div>
