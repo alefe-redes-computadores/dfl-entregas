@@ -112,7 +112,7 @@ Texto integral em `ONE-LIGEIRO-DESCOBERTA-MUSE-L01-L28.md`. Não é homologaçã
 | L21 sincronização legível | Implementado em parte (esta rodada) | Lista tipo, hora e estado do que falta confirmar. Não afirma que nada se perdeu: o diário guarda só metadados e não é fila de reenvio |
 | L22 memória do endereço | Parcial (já existia) | Observações de relacionamento por ID. Sem selo de confiança por proveniência |
 | L23 contato proativo | Parcial (já existia) | Central de mensagens por pedido. Sugestão por silêncio não feita |
-| L24 divergência Site × Entregas | Implementado em parte (22/12) | Ficha e conferência explicam revisão do Site em andamento e conclusão ainda não confirmada. Linha do tempo comparada exige leitura de eventos do Site |
+| L24 divergência Site × Entregas | Implementado em parte (22/12) | Ficha do pedido explica revisão do Site em andamento e conclusão ainda não confirmada (a conferência de saída já explicava a revisão). Linha do tempo comparada exige leitura de eventos do Site |
 | L25 vazio que diagnostica | Parcial | Alguns estados com próximo passo |
 | L26 erro de campo antes de salvar | Parcial (já existia) | Auditoria de endereço no formulário. Falta mover referência digitada no lugar errado |
 | L27 saúde do link | Depende de contrato | Não localizei contagem de abertura do link |
