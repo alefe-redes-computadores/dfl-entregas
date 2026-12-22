@@ -1,7 +1,7 @@
 /** Pure presentation: never changes rates, cash authority or financial snapshots. */
 export function receiptCounts(orders:number,visits:number,routes?:number){
  const parts=[orders+' '+(orders===1?'pedido':'pedidos')];
- if(visits!==orders)parts.push(visits+' '+(visits===1?'visita':'visitas'));
+ if(visits!==orders)parts.push(visits+' '+(visits===1?'parada':'paradas'));
  if(routes!==undefined)parts.push(routes+' '+(routes===1?'rota':'rotas'));
  return parts.join(' · ');
 }

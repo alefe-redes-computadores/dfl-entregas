@@ -18,6 +18,6 @@ a.equal(one+' '+two,name,'nome longo conservado integralmente em duas linhas');a
 console.log('ok settlement-preview-never-settled');
 {const a=require('node:assert/strict'),page=require('node:fs').readFileSync('app/motoboys/acerto/page.tsx','utf8');
 // Troco acima do fundo fica sinalizado como não registrado, sem desconto nem quitação presumidos.
-a.ok(page.includes('changeAboveFund>0')&&page.includes('Como essa parte foi paga não está registrado. Nada é descontado nem quitado automaticamente.'),'diferença de troco fica pendente e visível');
+a.ok(page.includes('changeAboveFund>0')&&page.includes('Forma de cobertura ainda não registrada.')&&page.includes('Nada é descontado nem quitado automaticamente.'),'diferença de troco fica pendente e visível');
 // A mensagem ao motoboy não leva instrução de tela destinada ao operador.
 a.ok(page.includes("data.settlementDirection==='settled'||carryForward?[settlementExplanation]:[]"),'texto compartilhado sem instrução ao operador');}

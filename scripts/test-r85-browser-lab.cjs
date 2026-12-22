@@ -1090,7 +1090,7 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     ['/mais/preferencias','Preferências','preferences'],
     ['/abastecimentos','Compras','purchases'],
     ['/clientes/inteligencia?cliente=fixture-customer','Inteligência de Clientes','customer-intelligence'],
-    ['/motoboys/acerto?id=fixture-driver','Acerto do motoboy','settlement']
+    ['/motoboys/acerto?id=fixture-driver','Acerto da diária','settlement']
   ]){
     await page.goto(base+url,{waitUntil:'domcontentloaded',timeout:120000});
     await page.getByRole('heading',{name:title,exact:true}).waitFor();
@@ -1110,7 +1110,7 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
   await page.getByRole('button',{name:'Buscar em todo o app',exact:true}).click();
   await page.getByRole('dialog').first().waitFor();
   await page.goto(base+'/motoboys/acerto?id=fixture-driver',{waitUntil:'domcontentloaded',timeout:120000});
-  await page.getByRole('heading',{name:'Acerto do motoboy',exact:true}).waitFor();
+  await page.getByRole('heading',{name:'Acerto da diária',exact:true}).waitFor();
   const preview=page.getByRole('region',{name:'Prévia operacional do acerto'});
   await preview.getByRole('button',{name:'Simular pendentes'}).click();
   await preview.getByText('SIMULAÇÃO · NÃO RECEBIDO · NÃO QUITADO',{exact:true}).waitFor();
@@ -1118,7 +1118,8 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
   assert(await page.getByRole('button',{name:'Desative a simulação para confirmar'}).isDisabled(),'simulated values cannot be settled');
   await page.screenshot({path:path.join(artifacts,'settlement-simulation-'+width+'.png'),fullPage:true});
   await preview.getByRole('button',{name:'Ver realizado'}).click();
-  await preview.getByText('Operação confirmada',{exact:true}).waitFor();
+  await preview.getByRole('button',{name:'Simular pendentes'}).waitFor();
+  assert.equal(await preview.getByText('SIMULAÇÃO · NÃO RECEBIDO · NÃO QUITADO').count(),0,'realized view carries no simulation');
   await page.goto(base+'/mais',{waitUntil:'domcontentloaded',timeout:120000});
   const more=page.getByRole('main').last();
   await page.getByRole('heading',{name:'Mais',exact:true}).waitFor();
@@ -1314,7 +1315,7 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
   await page.getByRole('button',{name:'Fechar central de alertas'}).click();
   await page.evaluate(()=>sessionStorage.setItem('r85:collection-fixture','1'));
   await page.goto(base+'/motoboys/acerto?id=fixture-collector',{waitUntil:'domcontentloaded',timeout:120000});
-  await page.getByRole('heading',{name:'Acerto do motoboy'}).waitFor();
+  await page.getByRole('heading',{name:'Acerto da diária'}).waitFor();
   await page.getByText('Coletas pendentes · 1',{exact:true}).waitFor();
   assert(await page.getByRole('button',{name:'Confirmar acerto',exact:true}).isDisabled(),'pending collection prevents closing even with a fixed fee');
   await page.getByRole('button',{name:'Padaria Laboratório',exact:true}).click();
@@ -1478,7 +1479,7 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     assert(purchases.overflow<=1);
     await safePage.screenshot({path:path.join(artifacts,'safe-area-purchases-'+width+'.png')});
     await safePage.goto(base+'/motoboys/acerto?id=fixture-driver',{waitUntil:'domcontentloaded',timeout:120000});
-    await safePage.getByRole('heading',{name:'Acerto do motoboy'}).waitFor();
+    await safePage.getByRole('heading',{name:'Acerto da diária'}).waitFor();
     assert.deepEqual(await measure(),purchases,'same shell spacing on settlement and purchases');
     assert.equal(await safePage.locator('.dfl-main > div').first().evaluate(el=>getComputedStyle(el).paddingBottom),'0px','settlement does not duplicate global footer');
     await safePage.goto(base+'/entregas/nova',{waitUntil:'domcontentloaded',timeout:120000});
@@ -1596,14 +1597,13 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
       CanvasRenderingContext2D.prototype.fillText=function(text,...args){window.__r85CanvasText.push(String(text));return original.call(this,text,...args);};
     });
     await exportPage.goto(base+'/motoboys/acerto?id=export-driver',{waitUntil:'domcontentloaded',timeout:120000});
-    await exportPage.getByRole('heading',{name:'Acerto do motoboy'}).waitFor();
+    await exportPage.getByRole('heading',{name:'Acerto da diária'}).waitFor();
     // The current UI uses a numeric KPI, not the old narrative phrase.
     // Check the actual realized count and the financial basis before export.
     const counts=exportPage.getByLabel('Pedidos atendidos e paradas remuneradas',{exact:true});
-    await counts.getByText('Pedidos atendidos',{exact:true}).waitFor();
-    const orderCard=counts.getByText('Pedidos atendidos',{exact:true}).locator('xpath=..');
+    const orderCard=counts.getByText('Pedidos',{exact:true}).locator('xpath=..');
     await orderCard.getByText('35',{exact:true}).waitFor();
-    await exportPage.getByText(/1 rota · \d+ paradas? · 35 pedidos/).waitFor();
+    await counts.getByText(/^Paradas?$/).waitFor();
     console.log('R85_EXPORT_FIXTURE_PASS width='+width+' '+await counts.innerText());
     const pngs=[];
     const capture=download=>{pngs.push(download);};
@@ -1614,7 +1614,6 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
       await exportPage.getByRole('button',{name:'Compartilhar acerto',exact:true}).click();
       const sheet=exportPage.getByRole('dialog',{name:'Compartilhar acerto',exact:true});
       await sheet.getByRole('button',{name:new RegExp('^'+label)}).click();
-      await sheet.getByRole('button',{name:'Compartilhar',exact:true}).click();
       await sheet.waitFor({state:'hidden'});
       for(let i=0;i<80&&pngs.length<expected;i++)await new Promise(resolve=>setTimeout(resolve,250));
       assert.equal(pngs.length,expected,'number of actually downloaded PNGs for '+suffix);
@@ -1639,10 +1638,10 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
       }
       return exportPage.evaluate(()=>window.__r85CanvasText);
     }
-    const summary=await exportMode('Imagem resumida',1,'resumido');
+    const summary=await exportMode('Resumo visual',1,'resumido');
     assert(summary.includes('35')&&summary.includes('R$ 100,00'),'summary draws real totals');
     // Fixture: 35 rows of 52px plus route, adjustment and collection headings; three bounded pages.
-    const details=await exportMode('Imagem detalhada',3,'detalhado');
+    const details=await exportMode('Demonstrativo completo',3,'detalhado');
     for(let i=1;i<=3;i++)assert(details.includes(`Rotas e serviços · parte ${i} de 3`),'each page identifies its position');
     for(let i=1;i<=35;i++){
       const id='EX'+String(i).padStart(6,'0');
@@ -1655,7 +1654,7 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     assert(details.indexOf('ROTA 0 · COLETAS')>=0&&details.indexOf('ROTA 0 · COLETAS')<details.findIndex(line=>line.startsWith('ROTA EXPORTAÇÃO ·')),'collection appears before delivery route');
     assert(details.some(line=>line==='Padaria Exportação'),'collection supplier drawn');
     assert(details.some(line=>line==='R$ 107,00'),'settlement includes collection fee exactly once');
-    assert(!details.some(line=>line.includes('VISITAS')),'equal order and visit counts are not repeated');
+    assert(!details.some(line=>line.includes('VISITAS')||line.includes('PARADAS')),'equal order and visit counts are not repeated');
     assert(!details.some(line=>line.includes('linhas omitidas')),'no omitted rows');
     await exportPage.screenshot({path:path.join(artifacts,'settlement-export-ui-'+width+'.png'),fullPage:true});
     console.log('R85_EXPORT_PASS width='+width+' summary=1 detailed=3 all_35_orders_rendered=true');
