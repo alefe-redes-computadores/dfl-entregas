@@ -65,7 +65,7 @@ const artifacts=path.join(root,'one-kitchen-visual-evidence');fs.mkdirSync(artif
    assert.equal(await dialog.getByRole('button',{name:'Salvar conferência para sair depois'}).count(),0,'incomplete checklist shows only partial-save secondary action');
    const partial=dialog.getByRole('button',{name:'Salvar conferência parcial'});
    assert(await partial.isDisabled());
-   assert(await dialog.getByRole('button',{name:'Conferir revisão de pedidos'}).isDisabled());
+   assert(await dialog.getByRole('button',{name:'Iniciar rota'}).isDisabled());
    assert(await dialog.getByRole('button',{name:/Pedido #TEST-01/}).isVisible());
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'document must not overflow');
    await dialog.getByRole('checkbox',{name:/Bebidas/}).click();
@@ -76,11 +76,11 @@ const artifacts=path.join(root,'one-kitchen-visual-evidence');fs.mkdirSync(artif
    await dialog.waitFor();
    assert(await dialog.getByRole('checkbox',{name:/Bebidas/}).isChecked(),'saved beverage task restored after closing modal');
    assert(!await dialog.getByRole('checkbox',{name:/Pedidos e embalagens/}).isChecked(),'unchecked package task not invented on reload');
-   assert(await dialog.getByRole('button',{name:'Conferir revisão de pedidos'}).isDisabled(),'partial receipt cannot unlock departure');
+   assert(await dialog.getByRole('button',{name:'Iniciar rota'}).isDisabled(),'partial receipt cannot unlock departure');
    const pendingBoxes=dialog.getByRole('checkbox');
    for(let i=0;i<await pendingBoxes.count();i++)if(!await pendingBoxes.nth(i).isChecked())await pendingBoxes.nth(i).click();
-   assert(await dialog.getByRole('button',{name:'Conferir revisão de pedidos'}).isDisabled(),'checking packages cannot bypass revision');
-   await dialog.getByText('Itens conferidos · revisão pendente').waitFor();
+   assert(await dialog.getByRole('button',{name:'Iniciar rota'}).isDisabled(),'checking packages cannot bypass revision');
+   await dialog.getByRole('status',{name:'Revisões de preparo'}).waitFor();
    await page.screenshot({path:path.join(artifacts,'dispatch-pending-'+width+'.png')});
    await dialog.getByRole('button',{name:'Fechar checklist'}).click();
    await review.getByRole('checkbox').nth(0).check();

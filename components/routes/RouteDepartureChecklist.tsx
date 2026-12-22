@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
-import { AlertTriangle, CheckCircle2, Circle, LoaderCircle, Wallet, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronRight, Circle, LoaderCircle, Lock, Wallet, X } from 'lucide-react';
 import type { Customer, Delivery, Route } from '@/types';
 import { deliveryCustomerCharge } from '@/lib/delivery-finance';
 import { routeCashFlow } from '@/lib/route-cash-flow';
@@ -53,6 +53,7 @@ export function RouteDepartureChecklist({
   const draftVersion=useRef<DepartureDraftVersion|null>(null);
   const panelRef=useRef<HTMLDivElement>(null),closeRef=useRef<HTMLButtonElement>(null);
   const submitFlight=useRef(false);
+  const [openTasks,setOpenTasks]=useState<Record<string,boolean>>({});
   const [submitMode,setSubmitMode]=useState<'prepare'|'depart'|'partial'|null>(null);
 
   const router=useRouter();
@@ -167,12 +168,16 @@ export function RouteDepartureChecklist({
     finally{submitFlight.current=false;setSubmitMode(null);}
   };
 
-  const summaryTiles=[
-    {label:deliveries.length===1?'Entrega':'Entregas',value:String(deliveries.length),tone:'text-zinc-100'},
-    {label:'Total',value:isPrivacyMode?'R$ •••••':deliveries.reduce((sum,item)=>sum+deliveryCustomerCharge(item),0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}),tone:'text-zinc-100'},
-    {label:physicalStops===1?'Parada':'Paradas',value:String(physicalStops),tone:'text-zinc-100'},
+  const stats=[
+    {label:deliveries.length===1?'Pedido':'Pedidos',value:String(deliveries.length)},
+    {label:physicalStops===1?'Parada':'Paradas',value:String(physicalStops)},
+    drinks.length>0
+      ?{label:beverageReview.totalUnits===1&&!beverageReview.unknown.length?'Bebida':'Bebidas',value:beverageReview.totalUnits?`${beverageReview.totalUnits}${beverageReview.unknown.length?'+':''}`:'Conferir'}
+      :{label:'Total',value:isPrivacyMode?'R$ •••••':deliveries.reduce((sum,item)=>sum+deliveryCustomerCharge(item),0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})},
   ];
-  const summarySpan=(count:number,index:number)=>count===4?'col-span-3':count===5?(index<3?'col-span-2':'col-span-3'):'col-span-2';
+  const hasDetail:Record<typeof taskKeys[number],boolean>={packages:true,beverages:drinks.length>0,card:false,cash:cashFlow.cashOrders.length>0||routeCash>0,instructions:hasIfoodOrders};
+  // Exceção abre sozinha; o restante fica sob demanda.
+  const needsAttention:Partial<Record<typeof taskKeys[number],boolean>>={beverages:beverageReview.unknown.length>0,cash:routeCashShortage>0,instructions:warnings.some(item=>item.missingConfirmation)};
 
   if (!portalReady || typeof document === 'undefined') return null;
   return createPortal(
@@ -195,15 +200,10 @@ export function RouteDepartureChecklist({
 
         <div className="mb-5 flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-sky-400">
-              Expedição
-            </p>
-            <h3 id="route-departure-title" className="mt-1 font-heading text-xl font-black text-zinc-50">
+            <h3 id="route-departure-title" className="font-heading text-xl font-black text-zinc-50">
               Conferir saída
             </h3>
-            <p className="mt-1 text-xs leading-relaxed text-zinc-500">
-              Confira o que precisa sair da loja antes de colocar {route.name} na rua.
-            </p>
+            <p className="mt-0.5 truncate text-xs text-zinc-400">{route.name}</p>
           </div>
           <button
             type="button"
@@ -217,25 +217,22 @@ export function RouteDepartureChecklist({
           </button>
         </div>
 
-        <div className="grid grid-cols-6 gap-2" aria-label="Resumo da saída">
-          {summaryTiles.map((tile,index)=><div key={tile.label} className={'min-w-0 rounded-2xl border border-zinc-800 bg-zinc-950/60 p-3 '+summarySpan(summaryTiles.length,index)}>
-            <p className={'truncate text-lg font-black '+tile.tone}>{tile.value}</p>
-            <p className="truncate text-[9px] font-bold uppercase text-zinc-500">{tile.label}</p>
+        <dl className="grid grid-cols-3 rounded-2xl bg-white/[.04] py-3 text-center" aria-label="Resumo da saída">
+          {stats.map(stat=><div key={stat.label} className="flex min-w-0 flex-col-reverse px-1">
+            <dt className="text-[11px] text-zinc-400">{stat.label}</dt>
+            <dd className="whitespace-nowrap text-lg font-black tabular-nums text-zinc-50">{stat.value}</dd>
           </div>)}
-        </div>
+        </dl>
 
         {revisionInFlight&&<p role="status" className="mt-3 text-xs text-amber-300">Revisão comercial em andamento. Aguarde a conciliação para conferir e liberar a rota.</p>}
-        {kitchenReviews.length>0&&<section role="status" aria-label="Revisões de preparo" className="mt-3 rounded-2xl border border-amber-500/30 bg-amber-500/[.06] p-3">
-          <div className="flex items-start gap-2"><AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-300"/><div className="min-w-0"><h4 className="text-sm font-black text-amber-200">Pedidos com revisão pendente</h4><p className="mt-1 text-xs text-zinc-300">Confira os pedidos alterados com a cozinha para liberar a saída.</p></div></div>
-          <div className="mt-2 space-y-1">{kitchenReviews.map(delivery=><button key={delivery.id} type="button" disabled={busy} onClick={()=>{onClose();router.push(withCurrentOperationalReturnTo('/entregas/details?id='+encodeURIComponent(delivery.id),true));}} className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-amber-500/20 px-3 text-left text-xs font-bold text-zinc-100"><span>Pedido #{delivery.order_id||delivery.id.slice(-6)}</span><span className="text-amber-200">Conferir</span></button>)}</div>
-        </section>}
-        <section className="mt-4 space-y-2" aria-label="Conferência da rota">
+        <section className="mt-5" aria-label="Conferência da rota">
           {pendingChanged.length>0&&<p role="status" className="text-xs text-amber-300">{pendingChanged.length===taskKeys.length?'A rota mudou. Confira os itens novamente.':'A rota mudou. Confira apenas: '+pendingChanged.map(k=>taskRows[k].title).join(', ')+'.'}</p>}
-          <div className="flex items-center justify-between text-xs font-bold text-zinc-300"><span>Conferência da rota</span><span className="tabular-nums text-sky-300">{done===taskKeys.length&&done>0?(kitchenReviews.length?'Itens conferidos · revisão pendente':'Conferência completa'):`${done} de ${taskKeys.length} · faltam ${taskKeys.length-done}`}</span></div>
+          <div className="mb-2 flex items-center justify-between gap-2 text-xs font-bold text-zinc-200"><span className="text-sm font-black">Conferência da rota</span><span className={"shrink-0 tabular-nums "+(done===taskKeys.length&&done>0?"text-emerald-300":"text-zinc-400")}>{done} de {taskKeys.length} {taskKeys.length===1?'item':'itens'}</span></div>
           <div role="progressbar" aria-label="Itens conferidos" aria-valuemin={0} aria-valuemax={taskKeys.length||1} aria-valuenow={done} className="h-1.5 overflow-hidden rounded-full bg-zinc-800"><div className="h-full rounded-full bg-emerald-500 transition-[width]" style={{width:(taskKeys.length?done/taskKeys.length*100:0)+'%'}}/></div>
           {taskKeys.map(key=>{
             const row=taskRows[key],marked=checked.includes(key);
-            return <div key={key} className="rounded-xl border border-zinc-800/80"><button type="button" role="checkbox" aria-checked={marked} disabled={busy}
+            const expanded=hasDetail[key]&&(openTasks[key]??Boolean(needsAttention[key]));
+            return <div key={key} className="border-b border-zinc-800 last:border-b-0"><div className="flex items-center"><button type="button" role="checkbox" aria-checked={marked} disabled={busy}
               onClick={()=>{
                 if(!draftVersion.current)draftVersion.current=departureDraftVersion(route);
                 setDraft(previous=>{
@@ -243,11 +240,13 @@ export function RouteDepartureChecklist({
                 if(marked)delete next[key];else next[key]=taskFingerprints[key];
                 return next;
               });}}
-              className={'flex min-h-[52px] w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400 '+(marked?'border-emerald-500/20 bg-emerald-500/[.08]':'border-zinc-800 bg-transparent')}>
+              className="flex min-h-[64px] min-w-0 flex-1 items-center gap-3 py-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400">
               {marked?<CheckCircle2 size={22} className="shrink-0 text-emerald-400"/>:<Circle size={22} className="shrink-0 text-zinc-500"/>}
-              <span className="min-w-0"><span className={'block text-xs font-bold '+(marked?'text-zinc-300 ':'text-zinc-100')}>{row.title}</span><span className="mt-1 block text-[11px] text-zinc-400">{row.detail}</span></span>
+              <span className="min-w-0"><span className="block text-sm font-bold text-zinc-100">{row.title}</span><span className="mt-0.5 block text-xs text-zinc-400">{row.detail}</span></span>
             </button>
-            {key==='packages'&&<details className="px-3 pb-2"><summary className="cursor-pointer py-1.5 text-xs font-semibold text-zinc-400">Pedidos, embalagens e paradas</summary>        {deliveries.map(order=>{
+            {hasDetail[key]&&<button type="button" aria-expanded={expanded} aria-label={`Detalhes de ${row.title}`} onClick={()=>setOpenTasks(previous=>({...previous,[key]:!expanded}))} className="grid h-11 w-11 shrink-0 place-items-center text-zinc-500"><ChevronRight size={18} className={expanded?'rotate-90 transition-transform':'transition-transform'}/></button>}
+            </div>
+            {key==='packages'&&<div hidden={!expanded} className="pb-3">        {deliveries.map(order=>{
             const note=order.observation?.trim();
             const items=order.manual_order_items?.trim();
             const distinct=note&&note!==order.site_order_commercial?.order_note?.trim();
@@ -290,8 +289,8 @@ export function RouteDepartureChecklist({
           </section>
         )}
 
-</details>}
-            {key==='beverages'&&<details open={beverageReview.unknown.length>0||undefined} className="px-3 pb-2"><summary className="cursor-pointer py-1.5 text-xs font-semibold text-sky-300">Lista de bebidas</summary>        {drinks.length > 0 && (
+</div>}
+            {key==='beverages'&&<div hidden={!expanded} className="pb-3">        {drinks.length > 0 && (
           <section className="mt-4 rounded-2xl border border-sky-500/20 bg-sky-500/[.06] p-4">
             <p className="text-[10px] font-black uppercase tracking-[0.14em] text-sky-400">
               Bebidas para pegar
@@ -324,8 +323,8 @@ export function RouteDepartureChecklist({
           </section>
         )}
 
-</details>}
-            {key==='cash'&&<details open={routeCashShortage>0||undefined} className="px-3 pb-2"><summary className="cursor-pointer py-1.5 text-xs font-semibold text-amber-300">Valores e calculadora</summary>        {(cashFlow.cashOrders.length > 0 || routeCash > 0) && (
+</div>}
+            {key==='cash'&&<div hidden={!expanded} className="pb-3">        {(cashFlow.cashOrders.length > 0 || routeCash > 0) && (
           <section className="mt-3 rounded-2xl border border-amber-500/20 bg-amber-500/[.06] p-4">
             <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-black uppercase tracking-[0.14em] text-amber-400">Caixa da rota</p><p className="mt-1 text-[10px] leading-relaxed text-zinc-500">Necessidade dos pedidos é referência; “na bag” é o dinheiro físico realmente separado.</p></div><Wallet size={17} className="shrink-0 text-amber-400" /></div>
             <div className="mt-3 space-y-1 text-xs text-zinc-300"><div className="flex justify-between"><span>Cobrar em dinheiro</span><b>{isPrivacyMode?'R$ •••••':cashFlow.customerCharges.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</b></div><div className="flex justify-between"><span>Cliente entrega</span><b>{isPrivacyMode?'R$ •••••':cashFlow.tenderedCash.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</b></div></div>
@@ -356,8 +355,8 @@ export function RouteDepartureChecklist({
           </section>
         )}
 
-</details>}
-            {key==='instructions'&&hasIfoodOrders&&<details open={warnings.some(item=>item.missingConfirmation)||undefined} className="px-3 pb-2"><summary className="cursor-pointer py-1.5 text-xs font-semibold text-zinc-400">Responsável pelos códigos iFood</summary>        {hasIfoodOrders && (
+</div>}
+            {key==='instructions'&&hasIfoodOrders&&<div hidden={!expanded} className="pb-3">        {hasIfoodOrders && (
           <section className={`mt-3 rounded-2xl border p-4 ${driverConfirmsIfood ? 'border-red-500/25 bg-red-500/[.06]' : 'border-sky-500/20 bg-sky-500/[.05]'}`} aria-label="Responsável pela confirmação iFood">
             <p className="text-[10px] font-black uppercase tracking-[.14em] text-zinc-200">{driverConfirmsIfood ? 'Motoboy confirma no iFood' : 'Loja confirma no iFood'}</p>
             <p className="mt-2 text-xs leading-relaxed text-zinc-400">{driverConfirmsIfood ? 'Solicite o código de 4 dígitos ao cliente, localize o pedido pelo ID iFood e confirme externamente.' : 'Solicite o código de 4 dígitos ao cliente e informe à loja. Não faça confirmação no portal.'}</p>
@@ -365,11 +364,15 @@ export function RouteDepartureChecklist({
           </section>
         )}
 
-</details>}
+</div>}
             </div>;
           })}
         </section>
 
+        {kitchenReviews.length>0&&<section role="status" aria-label="Revisões de preparo" className="mt-3 rounded-2xl bg-amber-500/[.09] p-3">
+          <div className="flex items-start gap-2"><AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-300"/><div className="min-w-0"><h4 className="text-sm font-black text-amber-200">{kitchenReviews.length===1?'Revisão de pedido pendente':'Revisões de pedidos pendentes'}</h4><p className="mt-1 text-xs text-zinc-300">{done>0?'Os itens já conferidos foram preservados.':'Confira com a cozinha para liberar a saída.'}</p></div></div>
+          <div className="mt-2 space-y-1">{kitchenReviews.map(delivery=><button key={delivery.id} type="button" disabled={busy} onClick={()=>{onClose();router.push(withCurrentOperationalReturnTo('/entregas/details?id='+encodeURIComponent(delivery.id),true));}} className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-amber-500/20 px-3 text-left text-xs font-bold text-zinc-100"><span>Pedido #{delivery.order_id||delivery.id.slice(-6)}</span><span className="text-amber-200">Conferir</span></button>)}</div>
+        </section>}
         {warnings.length > 0 && (
           <section className="mt-3 rounded-2xl border border-red-500/20 bg-red-500/[.05] p-4">
             <p className="text-[10px] font-black uppercase tracking-[0.14em] text-red-400">
@@ -402,12 +405,12 @@ export function RouteDepartureChecklist({
           onClick={() => void submit(false)}
           className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 text-sm font-black text-zinc-950 active:scale-[0.98] disabled:bg-zinc-800 disabled:text-zinc-500"
         >
-          {busy ? <LoaderCircle size={18} className="animate-spin" /> : <CheckCircle2 size={18} />}
+          {busy ? <LoaderCircle size={18} className="animate-spin" /> : complete ? <CheckCircle2 size={18} /> : <Lock size={17} />}
           {busy
             ? submitMode==='prepare'||submitMode==='partial' ? 'Salvando conferência…' : busySeconds >= 4
               ? 'Conferindo gravação da rota…'
               : 'Registrando saída...'
-            : complete?'Tudo conferido · Iniciar rota':kitchenReviews.length?'Conferir revisão de pedidos':'Conferir itens pendentes'}
+            : complete?'Tudo conferido · Iniciar rota':'Iniciar rota'}
         </button>
         {onPrepare&&(!onSavePartial||complete)&&<button type="button" disabled={busy||!complete} onClick={()=>void submit(true)} className="mt-2 min-h-11 w-full rounded-xl text-xs font-bold text-sky-300 disabled:text-zinc-600">Salvar conferência para sair depois</button>}
         {!complete&&onSavePartial&&<>
