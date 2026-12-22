@@ -97,6 +97,15 @@ assert.equal(risks(numbered,[tried(),{address_string:'Rua A, 10',completed:true,
 assert.equal(risks(numbered,[tried({},'2026-08-01T20:00:00Z')]).length,0,'antigo demais');
 assert.equal(risks({...numbered,observation:'Ap 302'},[tried({observation:'ap. 101'})]).length,0,'outra unidade');
 assert.equal(risks({...numbered,observation:'Ap 101'},[tried({observation:'apto 101'})]).length,1);
+// L06/L07: só fatos registrados, sem tempo estimado.
+const cooking=(id,minutesAgo,over={})=>({id,customer_name:id,address_string:'Rua A, 10 - Alvorada',preparation_started_at:new Date(now-minutesAgo*60000).toISOString(),created_at:new Date(now-40*60000).toISOString(),...over});
+const openRoute={id:'r1',status:'aberta'};
+assert.deepEqual(L.preparationQueue({deliveries:[cooking('solto',30),cooking('emrota',5,{route_id:'r1'}),cooking('pronto',50,{preparation_ready_at:'x'}),cooking('velho',900)],routes:[openRoute],nowMs:now}).map(x=>x.delivery.id),['emrota','solto']);
+const inRoute=cooking('Ana',18,{route_id:'r1'}),near={id:'n',address_string:'Rua B, 20 - Alvorada',created_at:new Date(now-5*60000).toISOString()};
+const ask6=(orders,deliveries)=>L.departureWaitFacts({routeId:'r1',orders,deliveries,nowMs:now});
+assert.equal(ask6([inRoute],[inRoute,near]),'Sair ou esperar: Ana ainda não está pronto e há 1 pedido sem rota em Alvorada. Nesta rota, o mais antigo espera há 40 min.');
+assert.equal(ask6([{...inRoute,preparation_ready_at:'x'}],[{...near,address_string:'Rua B, 20 - Centro'}]),null);
+assert.equal(ask6([{...inRoute,preparation_ready_at:'x'}],[{...near,created_at:'2026-12-19T10:00:00Z'}]),null,'pedido antigo não segura a rota');
 assert.match(L.siteDivergence({source_system:'dfl_site',site_commercial_revision_fence:{}}),/revisando/);
 assert.equal(L.siteDivergence({source_system:'dfl_site'}),null);
 const I=load(path.join(root,'lib/operation/inbox-command-search.ts'));

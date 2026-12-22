@@ -2,7 +2,7 @@
 'use client';
 
 import { useAppStore } from '@/store/useAppStore';
-import { departureStopRisks } from '@/lib/operation/ligeiro-signals';
+import { departureStopRisks, departureWaitFacts } from '@/lib/operation/ligeiro-signals';
 import { LigeiroNote } from '@/components/assistant/LigeiroNote';
 import { amountBR } from '@/lib/format-money';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -126,6 +126,7 @@ export function RouteDepartureChecklist({
   const shortFrom=useMemo(()=>{if(!(cashFlow.plannedPixChange>0))return null;const ordered=groupDeliveriesByStop(deliveries).flatMap(stop=>stop.deliveries);const line=routeCashFlow(ordered,route.change_money,'initial_fund_only').changeAllocations.find(item=>item.pixChange>0);return ordered.find(item=>item.id===line?.id)?.customer_name?.trim()||null;},[cashFlow.plannedPixChange,deliveries,route.change_money]);
   const storeDeliveries=useAppStore(state=>state.deliveries);
   const stopRisks=useMemo(()=>departureStopRisks({orders:deliveries,history:storeDeliveries,phoneOf:d=>d.phone||(d.customer_id?getCustomerById(d.customer_id)?.phone:undefined)}),[deliveries,storeDeliveries,getCustomerById]);
+  const waitFacts=useMemo(()=>departureWaitFacts({routeId:route.id,orders:deliveries,deliveries:storeDeliveries,nowMs:Date.now()}),[route.id,deliveries,storeDeliveries]);
   const needsCard=deliveries.some(item=>deriveDeliveryPaymentState(item)==='collect_on_delivery'&&
     (item.payment_splits?.length?Boolean(deliverySplitStatus(item)?.valid&&deliverySplitStatus(item)?.cardCents):item.payment_method?.includes('cartao')));
   const taskKeys=departureTaskKeys({orders:deliveries.length,hasBeverages:drinks.length>0,hasCash:cashFlow.cashOrders.length>0||routeCash>0,needsCard});
@@ -234,6 +235,7 @@ export function RouteDepartureChecklist({
         </dl>
 
         {revisionInFlight&&<p role="status" className="mt-3 text-xs text-amber-300">Revisão comercial em andamento. Aguarde a conciliação para conferir e liberar a rota.</p>}
+        {waitFacts&&<div data-ligeiro-wait className="mt-3 px-1"><LigeiroNote domain="rotas" text={waitFacts}/></div>}
         {stopRisks.length>0&&<div data-ligeiro-stop-risk className="mt-3 rounded-2xl bg-sky-500/[.05] px-3 py-1">{stopRisks.slice(0,3).map(risk=><LigeiroNote key={risk.id} domain="rotas" text={`${risk.name}: ${risk.reasons.join(' e ')}. Confirme antes de sair.`} action="Abrir pedido" onAction={()=>{onClose();router.push(withCurrentOperationalReturnTo(`/entregas/editar?id=${encodeURIComponent(risk.id)}`,true));}}/>)}{stopRisks.length>3&&<p className="pb-2 text-[11px] text-zinc-400">Mais {stopRisks.length-3} na mesma situação.</p>}</div>}
         <section className="mt-5" aria-label="Conferência da rota">
           {pendingChanged.length>0&&<p role="status" className="text-xs text-amber-300">{pendingChanged.length===taskKeys.length?'A rota mudou. Confira os itens novamente.':'A rota mudou. Confira apenas: '+pendingChanged.map(k=>taskRows[k].title).join(', ')+'.'}</p>}

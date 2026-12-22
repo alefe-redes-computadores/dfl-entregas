@@ -239,7 +239,7 @@ export default function NovaRotaPage() {
         <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-4">
           <div className="mb-4">
             <p className="text-[10px] font-black uppercase tracking-[0.18em] text-sky-500">
-              01 · Identificação
+              Identificação
             </p>
             <p className="mt-1 text-sm font-black text-zinc-200">
               Nome da rota
@@ -265,7 +265,7 @@ export default function NovaRotaPage() {
           <div className="mb-4 flex items-start justify-between gap-3">
             <div>
               <p className="text-[10px] font-black uppercase tracking-[0.18em] text-violet-400">
-                02 · Responsável
+                Responsável
               </p>
               <p className="mt-1 text-sm font-black text-zinc-200">
                 Motoboy da rota
@@ -313,7 +313,7 @@ export default function NovaRotaPage() {
         <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-4">
           <div className="mb-4">
             <p className="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-400">
-              03 · Caixa da rota
+              Caixa da rota
             </p>
             <p className="mt-1 text-sm font-black text-zinc-200">
               Troco inicial

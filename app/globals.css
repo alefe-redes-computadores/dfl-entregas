@@ -471,8 +471,7 @@ html[data-dfl-platform="android"] header.safe-top {
   position: relative;
   isolation: isolate;
 }
-.dfl-assistant-premium::before,
-.dfl-assistant-contextual::before {
+.dfl-assistant-premium::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -487,7 +486,6 @@ html[data-dfl-platform="android"] header.safe-top {
   pointer-events: none;
   animation: dfl-assistant-border-orbit 11s linear infinite;
 }
-.dfl-assistant-contextual::before { opacity: .48; animation-duration: 17s; }
 @keyframes dfl-assistant-border-orbit { to { --dfl-assistant-angle: 360deg; } }
 @keyframes dfl-assistant-arrive {
   from { opacity: .6; transform: translateY(4px); }
@@ -496,7 +494,6 @@ html[data-dfl-platform="android"] header.safe-top {
 .dfl-assistant-contextual { animation: dfl-assistant-arrive .26s ease-out both; }
 @media (prefers-reduced-motion: reduce) {
   .dfl-assistant-premium::before,
-  .dfl-assistant-contextual::before,
   .dfl-assistant-contextual { animation: none !important; }
 }
 

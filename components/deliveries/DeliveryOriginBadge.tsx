@@ -77,7 +77,7 @@ export function DeliveryModalitySelector({origin,mode,onChange}:{origin:OrderOri
       <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${active?active.surface+' '+active.tone:'bg-zinc-800 text-zinc-400'}`}>
         {active&&<active.Icon size={20} strokeWidth={2} aria-hidden="true"/>}
       </span>
-      <div className="min-w-0 flex-1"><p className="text-[10px] font-black uppercase tracking-wider text-zinc-500">02 · Modalidade</p><p className="mt-1 text-sm font-black text-zinc-100">{active?.label||'Selecionar modalidade'}</p></div>
+      <div className="min-w-0 flex-1"><p className="text-[10px] font-black uppercase tracking-wider text-zinc-500">Modalidade</p><p className="mt-1 text-sm font-black text-zinc-100">{active?.label||'Selecionar modalidade'}</p></div>
       <button type="button" aria-expanded={open} onClick={()=>{temporalTouch();setOpen(v=>!v);}} className="flex min-h-11 shrink-0 items-center gap-1 rounded-xl border border-zinc-700 px-3 text-xs font-bold text-zinc-300">Alterar <ChevronDown size={14} className={open?'rotate-180':''}/></button>
     </div>
     {open&&<div role="group" aria-label="Modalidade do pedido" className="mt-3 grid grid-cols-3 gap-2">

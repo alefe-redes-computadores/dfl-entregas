@@ -1,6 +1,6 @@
 'use client';
 
-import { orderPixQueue, unroutedMinutes, waitingLabel } from '@/lib/operation/ligeiro-signals';
+import { orderPixQueue, preparationQueue, unroutedMinutes, waitingLabel } from '@/lib/operation/ligeiro-signals';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -158,6 +158,7 @@ export function useOperationalActionProjection(routes:Route[],deliveries:Deliver
   const pixQueue=useMemo(()=>{const ids=new Set(operationalAttentionTasks(deliveries).filter(t=>t.kind==='pix_pending').map(t=>t.deliveryId));return orderPixQueue(deliveries.filter(d=>ids.has(d.id)),routes);},[deliveries,routes]);
   const pendingPix=pixQueue.list;
   const finishRoutes=useMemo(()=>{const byRoute=new Map<string,Delivery[]>();for(const d of deliveries){const group=byRoute.get(d.route_id)||[];group.push(d);byRoute.set(d.route_id,group);}return openRoutes.filter(r=>canAutoCloseRoute(r,byRoute.get(r.id)||[]));},[deliveries,openRoutes]);
+  const preparing=useMemo(()=>preparationQueue({deliveries,routes,nowMs:Date.now()}),[deliveries,routes]);
   const changeShort=useMemo(()=>departureChangeShortfalls(routes,deliveries),[routes,deliveries]);
   const rows = [
     {key:'route-change',label:'Troco insuficiente para a saída',description:changeShort.length===1?`${changeShort[0].name}: faltam ${isPrivacyMode?'R$ •••':`R$ ${amountBR(changeShort[0].shortfall)}`}. Reforce o fundo ou combine Pix.`:`${changeShort.length} rotas sem troco suficiente. Reforce o fundo ou combine Pix.`,count:changeShort.length,href:changeShort.length===1?`/rotas/details?id=${encodeURIComponent(changeShort[0].id)}`:'/rotas',icon:Wallet,tone:'amber' as const,priority:110},
@@ -182,6 +183,16 @@ export function useOperationalActionProjection(routes:Route[],deliveries:Deliver
       icon: ShieldAlert,
       tone: 'red',
       priority: 114,
+    },
+    {
+      key: 'preparation',
+      label: 'Preparo em andamento',
+      description: preparing[0]?`${deliveryHint(preparing[0].delivery)} primeiro · ${preparing[0].route?'a rota espera':'sem rota'} · em preparo ${waitingLabel(preparing[0].minutes)}`:'',
+      count: preparing.length,
+      href: preparing[0]?deliveryActionHref(preparing[0].delivery):'/entregas',
+      icon: ShieldAlert,
+      tone: 'amber',
+      priority: 101,
     },
     {
       key: 'broken-route-link',
