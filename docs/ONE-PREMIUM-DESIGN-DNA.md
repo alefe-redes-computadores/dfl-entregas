@@ -144,4 +144,3 @@ As correções Claude acima são preservadas e cumulativas. Em ONE: modo geral C
 | Folha de compartilhamento (ONE SHARE) | `components/ui/premium/OneShare.tsx`, usada no acerto e no envio de rota ao motoboy | Cada tela mantém suas próprias opções |
 | Conferir saída: indicadores integrados, lista sem caixas, revisão pendente junto da ação, ação com cadeado | `components/routes/RouteDepartureChecklist.tsx` | Itens que dependem de dinheiro, cartão ou iFood só aparecem quando a rota os exige |
 | Maturidade transversal no painel: só o que tem conteúdo, histórico em lista | `app/page.tsx`, `ClosedRoutesSection.tsx`, `LazyClosedRouteCard.tsx`, `OperationalDatePicker.tsx` | Sem desenho específico; aplicação autônoma dos princípios |
-
