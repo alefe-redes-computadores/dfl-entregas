@@ -1607,7 +1607,7 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     }
     const orderIds=details.filter(line=>/EX\d{6}/.test(line)).map(line=>line.match(/EX\d{6}/)[0]);
     assert.deepEqual(orderIds,Array.from({length:35},(_,i)=>'EX'+String(35-i).padStart(6,'0')),'canvas follows ascending operational indices independently of completion chronology');
-    const stopLabels=details.filter(line=>/^P\d+ · Teste /.test(line));
+    const stopLabels=details.filter(line=>/^Parada \d+ · Teste /.test(line));
     assert.deepEqual(stopLabels,Array.from({length:35},(_,i)=>'Parada '+(i+1)+' · Teste '+String(35-i).padStart(2,'0')),'stop numbers match the displayed operational sequence');
     assert(details.indexOf('ROTA 0 · COLETAS')>=0&&details.indexOf('ROTA 0 · COLETAS')<details.findIndex(line=>line.startsWith('ROTA EXPORTAÇÃO ·')),'collection appears before delivery route');
     assert(details.some(line=>line==='Padaria Exportação'),'collection supplier drawn');
