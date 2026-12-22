@@ -402,10 +402,9 @@ export async function generateRouteMessages(
     const stopsNeedingPosMachine: { num: number; name: string; neighborhood: string; amount: number }[] = [];
 
     msg1.push(`──────────────`);
-    const matchRouteNumber = route.name.match(/\d+/);
-    const routeNumber = matchRouteNumber ? parseInt(matchRouteNumber[0], 10) : 1;
-
-    msg1.push(`🏍️ *Rota ${routeNumber} · ${route.motoboy_name}*`);
+    // O nome é o da rota: nunca inventar "Rota 1" para uma rota sem número.
+    const routeLabel = route.name?.trim() || 'Rota';
+    msg1.push(`🏍️ *${routeLabel} · ${route.motoboy_name}*`);
     msg1.push(totalStops===totalDeliveries?`📦 *${totalDeliveries} ${totalDeliveries===1?'entrega':'entregas'}*`:`📦 *${totalDeliveries} ${totalDeliveries===1?'pedido':'pedidos'} · ${totalStops} ${totalStops===1?'parada':'paradas'}*`);
 
     if (previousRoute) {
@@ -600,7 +599,7 @@ export async function generateRouteMessages(
     const timeString = `${String(shownTime.getHours()).padStart(2, '0')}h${String(shownTime.getMinutes()).padStart(2, '0')}m`;
 
     msg2.push(`──────────────`);
-    msg2.push(`🏍️ *Rota ${routeNumber} · ${route.motoboy_name}*`);
+    msg2.push(`🏍️ *${routeLabel} · ${route.motoboy_name}*`);
     msg2.push(totalStops===totalDeliveries?`📦 ${totalDeliveries} ${totalDeliveries===1?'entrega':'entregas'} · saída *${timeString}*`:`📦 ${totalDeliveries} ${totalDeliveries===1?'pedido':'pedidos'} · ${totalStops} ${totalStops===1?'parada':'paradas'} · saída *${timeString}*`);
 
     if (previousRoute) {
@@ -769,7 +768,7 @@ export async function generateRouteMessages(
     );
     const msg3: string[] = [];
     msg3.push(`──────────────`);
-    msg3.push(`💰 *DINHEIRO DA ROTA · Rota ${routeNumber}*`);
+    msg3.push(`💰 *DINHEIRO DA ROTA · ${routeLabel}*`);
     msg3.push(`🏍️ ${route.motoboy_name}`);
     msg3.push(`Recebimentos previstos · troco em espécie limitado ao fundo inicial.`);
     msg3.push(`──────────────`);
@@ -806,7 +805,7 @@ export async function generateRouteMessages(
 
     // R288: apenas pendencias no segundo envio. Identidade iFood permanece individual.
     const compactChecklist: string[] = [];
-    compactChecklist.push(`🏍️ *Rota ${routeNumber} · ${route.motoboy_name}*`);
+    compactChecklist.push(`🏍️ *${routeLabel} · ${route.motoboy_name}*`);
     compactChecklist.push(`📦 ${totalDeliveries} ${totalDeliveries===1?'pedido':'pedidos'} · ${totalStops} ${totalStops===1?'parada':'paradas'}`);
     compactChecklist.push(routeOrganizationLabel(deliveries,route.id));
     if(deliveries.some(d=>d.is_urgent)) compactChecklist.push('🚨 Conferir as paradas urgentes.');
@@ -874,7 +873,7 @@ export async function generateRouteMessages(
     if (!compactTasks) compactChecklist.push('✅ Sem pendências adicionais. Confira trajeto e pedidos no resumo da rota.');
 
     // Caixa compacto usa a mesma apuração canônica. Nunca recalcula ou quita saldo.
-    const compactMoney: string[] = [`💰 *CAIXA DA ROTA ${routeNumber}*`];
+    const compactMoney: string[] = [`💰 *CAIXA DA ROTA · ${routeLabel}*`];
     if (!changePlan.lines.length) {
       compactMoney.push('✅ Nenhum recebimento em dinheiro nesta rota.');
     } else {

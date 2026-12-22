@@ -73,5 +73,7 @@ const order=(id,extra)=>({id,customer_id:'c1',customer_name:'Cliente A',address_
   assert.match(sent.messages[0],/Avenida X, 2890, Apartamento 1204 Bloco B/,'complemento na rota unificada');cases++;
   assert.match(sent.messages[0],/1x X-Tudo; 1x Coca 2L/,'itens em uma linha');cases++;
   assert.ok(!/sem identificador/.test(sent.messages.join('')),'sem jargão de identificador');cases++;
+  const named=await real.generateRouteMessages({...route,name:'Rota Noite'},[flat],'Rua 20',()=>({id:'c1',name:'Cliente A',phone:'34999999999'}));
+  assert.match(named.messages[0],/\*Rota Noite · João\*/,'a mensagem usa o nome da rota');cases++;
   console.log('test-one-driver-collection: '+cases+' verificações ok.');
 })().catch(e=>{console.error(e);process.exit(1);});
