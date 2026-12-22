@@ -57,6 +57,6 @@ export function R75RecoveryAssistCard({audit,delivery,selectedDeliveryId,audited
       {choice && copied[choice.fingerprint] && <p role="status" className="mt-3 text-[11px] text-emerald-300">Texto copiado. Nenhum WhatsApp foi enviado automaticamente.</p>}
     </>}
     {error && <p role="alert" className="mt-2 text-[11px] text-rose-300">{error}</p>}
-    <p className="mt-3 text-[10px] leading-relaxed text-zinc-500">Não inclui telefone, endereço, token ou URL. A cópia não prova entrega e não marca a outbox como enviada. Links privados exigem nova autorização e um fluxo separado.</p>
+    <p className="mt-3 text-[10px] leading-relaxed text-zinc-500">Não inclui telefone, endereço, token ou URL. A cópia não prova entrega e não marca o aviso como enviado. Links privados exigem nova autorização e um fluxo separado.</p>
   </section>;
 }
