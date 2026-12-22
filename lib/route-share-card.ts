@@ -5,7 +5,8 @@ import { deriveDeliveryPaymentState, hasDirectPaymentPending } from '@/lib/deliv
 import { routeStartedAt } from '@/lib/operational-time';
 import { firstValidTimestamp } from '@/lib/reports/time';
 import { canonicalizeOperationalAddress } from '@/lib/operational-address';
-import { cardMachineLabel, countLabel } from '@/lib/document-language';
+import { cardMachineLabel, changeFundLines, countLabel } from '@/lib/document-language';
+import { routeCashFlow } from '@/lib/route-cash-flow';
 import { paintDflBrand, paintFittedText } from '@/lib/share-card-brand';
 import { driverStopCollectionLabel } from '@/lib/operation/driver-message-policy';
 
@@ -84,7 +85,11 @@ export async function buildRouteShareCard(
   const drinks = [...drinkGroups.entries()].map(([name, count]) => `${count}× ${name}`);
   const stopsHeight = groups.length * 150;
   const mapHeight = map ? 320 : 0;
-  const checklistHeight = 196 + (drinks.length ? 46 + Math.min(drinks.length, 5) * 36 : 0) + (detailedIfoodInstructions ? 128 : 0) + (ifoodPanelHeight ? ifoodPanelHeight + 34 : 0);
+  // Mesmo motor e mesma política da conferência de saída na tela.
+  const changeFlow = routeCashFlow(deliveries, route.change_money, 'initial_fund_only');
+  const changeLines = changeFundLines(changeFlow.initialCash, changeFlow.requiredChange, changeFlow.plannedPixChange, value => value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+  const changeHeight = changeLines.length * 40;
+  const checklistHeight = 196 + changeHeight + (drinks.length ? 46 + Math.min(drinks.length, 5) * 36 : 0) + (detailedIfoodInstructions ? 128 : 0) + (ifoodPanelHeight ? ifoodPanelHeight + 34 : 0);
   const requestedHeight = 522 + mapHeight + 25 + stopsHeight + checklistHeight + 105;
   const canvas = document.createElement('canvas');
   canvas.width = 1080;
@@ -163,13 +168,14 @@ export async function buildRouteShareCard(
   text(cardMachineLabel(cardOrders.length), 76, y + 112, '800 26px Arial', cardOrders.length ? '#fbbf24' : '#cbd5e1');
   const requiredChecks = [pendingCodes > 0 ? countLabel(pendingCodes,'código iFood','códigos iFood') : '', pendingPix.length > 0 ? `${pendingPix.length} Pix a confirmar` : ''].filter(Boolean);
   text(requiredChecks.length ? requiredChecks.join('  •  ') : 'Sem códigos ou Pix pendentes', 76, y + 155, '700 25px Arial', '#e2e8f0');
+  changeLines.forEach((line, i) => text(line.text, 76, y + 197 + i * 40, '700 25px Arial', line.attention ? '#fbbf24' : '#e2e8f0', 930));
   if (drinks.length) {
-    text('BEBIDAS PARA CONFERIR', 76, y + 208, '900 26px Arial', '#34d399');
-    drinks.slice(0, 5).forEach((drink, i) => text(drink, 76, y + 245 + i * 36, '700 24px Arial', '#f8fafc'));
+    text('BEBIDAS PARA CONFERIR', 76, y + changeHeight + 208, '900 26px Arial', '#34d399');
+    drinks.slice(0, 5).forEach((drink, i) => text(drink, 76, y + changeHeight + 245 + i * 36, '700 24px Arial', '#f8fafc'));
   }
   // R88: cada pedido leva seu proprio ID e codigo; dados ausentes sao pendencias.
   if (ifoodOrders.length) {
-    const panelY = y + 188 + (drinks.length ? 80 + (Math.min(drinks.length, 5) - 1) * 36 : 0);
+    const panelY = y + changeHeight + 188 + (drinks.length ? 80 + (Math.min(drinks.length, 5) - 1) * 36 : 0);
     roundBox(ctx, 72, panelY, 935, ifoodPanelHeight + (detailedIfoodInstructions ? 128 : 0), 18, driverConfirmsIfood ? '#321a23' : '#173039');
     text(driverConfirmsIfood ? 'IFOOD  /  MOTOBOY CONFIRMA' : 'IFOOD  /  LOJA CONFIRMA', 92, panelY + 32, '900 25px Arial', driverConfirmsIfood ? '#fda4af' : '#7dd3fc');
     text(driverConfirmsIfood ? 'Portal: confirmacao-entrega-propria.ifood.com.br' : 'Coletar o código e informar a loja', 92, panelY + 62, '700 23px Arial', '#ffffff');

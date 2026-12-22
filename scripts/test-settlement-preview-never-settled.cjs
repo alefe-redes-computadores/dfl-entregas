@@ -9,9 +9,9 @@ assert.match(line,/existing\?'Valor líquido da diária':data\.settlementDirecti
 a.ok(!page.includes("'ACERTO ZERADO'")&&!page.includes('Nenhum valor ficou pendente'),'tela e texto compartilhado da prévia não declaram quitação');
 a.ok(page.includes('PRÉVIA SEM DIFERENÇA')&&page.includes('Nada foi registrado nem quitado'),'prévia zerada é nomeada como prévia');}
 {const page=require('node:fs').readFileSync('app/motoboys/acerto/page.tsx','utf8');const a=require('node:assert/strict');
-a.ok(page.includes('CASH_TERMS.toReturn')&&require('node:fs').readFileSync('lib/document-language.ts','utf8').includes("toReturn: 'Devolução prevista'")&&page.includes("physicalConfirmed?'Voltou para a loja':'Deve voltar à loja'"),'prévia não afirma devolução que não aconteceu');
+a.ok(page.includes('CASH_TERMS.toReturn')&&require('node:fs').readFileSync('lib/document-language.ts','utf8').includes("toReturn: 'Devolução prevista à loja'")&&page.includes("physicalConfirmed?'Voltou para a loja':'Deve voltar à loja'"),'prévia não afirma devolução que não aconteceu');
 a.ok(!page.includes("label:'Devolvido à loja',value:data."),'imagem da prévia sem passado consumado');
-a.ok(page.includes('CHANGE_RULE_NOTE')&&page.includes('CASH_TERMS.fund')&&page.includes('CHANGE_FUND_NOTE')&&!page.includes('pelas baixas'),'troco e fundo explicados sem mudar a regra financeira');}
+a.ok(page.includes('CHANGE_RULE_NOTE')&&page.includes('CASH_TERMS.fund')&&page.includes('changeFundConference(bagFund,data.cashChange,money)')&&!page.includes('pelas baixas'),'troco e fundo explicados sem mudar a regra financeira');}
 {const a=require('node:assert/strict'),ts=require('typescript');const m={exports:{}};new Function('module','exports',ts.transpileModule(require('node:fs').readFileSync('lib/settlement-receipt-presentation.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(m,m.exports);
 const name='P1 · Maria Aparecida dos Santos Figueiredo Vasconcelos de Oliveira';const [one,two]=m.exports.receiptWrapTwo(name,v=>v.length<=42);
 a.equal(one+' '+two,name,'nome longo conservado integralmente em duas linhas');a.ok(m.exports.receiptRowHeight({type:'detail',meta:'x',line:name})>m.exports.receiptRowHeight({type:'detail',meta:'x',line:'P2 · Ana'}));}

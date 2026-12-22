@@ -8,16 +8,15 @@ export const stopLabel = (position: number): string => `Parada ${position}`;
 
 /** Termos de caixa. Remuneração, dinheiro recebido, troco, fundo e devolução nunca se confundem. */
 export const CASH_TERMS = {
-  received: 'Dinheiro recebido',
+  received: 'Recebido dos clientes',
   change: 'Troco dos pedidos',
   orders: 'Total dos pedidos em dinheiro',
-  toReturn: 'Devolução prevista',
+  toReturn: 'Devolução prevista à loja',
   kept: 'Fica com o motoboy (previsto)',
   fund: 'Fundo de troco',
 } as const;
 
 export const CHANGE_RULE_NOTE = 'O troco é por conta da loja: o acerto parte de tudo o que os clientes entregaram.';
-export const CHANGE_FUND_NOTE = 'Não entra neste acerto; confira à parte.';
 
 export const cardMachineLabel = (charges: number): string =>
   charges > 0 ? `Levar maquininha para ${countLabel(charges, 'cobrança', 'cobranças')}` : 'Não precisa levar maquininha';
@@ -30,3 +29,25 @@ export const ROUTE_ORDER = {
   automatic: 'Ordem sugerida automaticamente',
   mixed: 'Ordem automática com ajustes da loja',
 } as const;
+
+/** Conferência do fundo antes de sair: só descreve o que o motor de caixa da rota já calculou. */
+export function changeFundLines(fund: number, required: number, shortfall: number, money: (value: number) => string): { text: string; attention: boolean }[] {
+  if (required <= 0) return fund > 0 ? [{ text: `${CASH_TERMS.fund}: R$ ${money(fund)} · nenhum troco previsto`, attention: false }] : [];
+  return [
+    { text: `${CASH_TERMS.fund}: R$ ${money(fund)} · troco previsto: R$ ${money(required)}`, attention: false },
+    ...(shortfall > 0 ? [{ text: `Faltam R$ ${money(shortfall)} em espécie: reforce o fundo ou combine Pix`, attention: true }] : []),
+  ];
+}
+
+/**
+ * Conferência do fundo no acerto. Não entra no cálculo: o acerto não registra como cada troco foi pago,
+ * então a frase diz o que muda na devolução em cada caso, sem presumir.
+ */
+export function changeFundConference(fund: number, change: number, money: (value: number) => string): string {
+  const difference = Math.round(fund * 100) - Math.round(change * 100);
+  const amount = `R$ ${money(Math.abs(difference) / 100)}`;
+  if (change <= 0) return 'Sem troco previsto. O fundo é conferido à parte, fora do acerto.';
+  if (difference > 0) return `Se o troco sair do fundo, sobram ${amount} para devolver além do acerto.`;
+  if (difference === 0) return 'O troco é igual ao fundo. Se sair dele, não há sobra a devolver.';
+  return `O troco passa do fundo em ${amount}. Pago por Pix, a devolução confere; se sair do dinheiro recebido, voltam ${amount} a menos.`;
+}

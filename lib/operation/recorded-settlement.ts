@@ -16,7 +16,7 @@ export function recordedSettlementRows(expense:OperationalExpense,detailed=false
  count('Visitas registradas',expense.settlement_delivery_count);
  if(Array.isArray(expense.settlement_included_collection_ids))count('Coletas incluídas na diária',expense.settlement_included_collection_ids.length);
  count('Serviços na regra registrada',expense.settlement_remunerable_count);
- money('Dinheiro recebido',expense.settlement_cash_in_hand);
+ money('Recebido dos clientes',expense.settlement_cash_in_hand);
  money('Troco registrado',expense.settlement_cash_change);
  money('Total dos pedidos em dinheiro',expense.settlement_cash_collected);
  money('Devolvido à loja',expense.settlement_cash_handed_over_amount);

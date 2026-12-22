@@ -1,0 +1,26 @@
+const fs=require('node:fs'),assert=require('node:assert/strict'),ts=require('typescript');
+const load=(file,deps={})=>{const m={exports:{}};new Function('require','module','exports',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(id=>{if(id in deps)return deps[id];throw Error('dependência não prevista '+id);},m,m.exports);return m.exports;};
+const {changeFundLines}=load('lib/document-language.ts');
+const money=v=>v.toFixed(2).replace('.',',');
+assert.deepEqual(changeFundLines(0,0,0,money),[],'sem dinheiro na rota não há linha');
+assert.match(changeFundLines(50,0,0,money)[0].text,/nenhum troco previsto/);
+const enough=changeFundLines(50,41.5,0,money);assert.equal(enough.length,1);assert.equal(enough[0].attention,false);
+const short=changeFundLines(50,65.5,15.5,money);assert.equal(short.length,2);assert.match(short[1].text,/Faltam R\$ 15,50/);assert.equal(short[1].attention,true);
+const signals=load('lib/operation/contextual-signals.ts');
+const base={dateKey:'2026-12-21',montando:1,rua:0,prontas:0};
+const one=signals.routeContextSignals({...base,troco:[{name:'Rota 1',shortfall:15.5}]});
+assert.equal(one[0].target,'troco');assert.match(one[0].message,/Rota 1: faltam R\$ 15,50/);
+const two=signals.routeContextSignals({...base,troco:[{name:'Rota 1',shortfall:0.1},{name:'Rota 2',shortfall:0.2}]});
+assert.match(two[0].message,/2 rotas.*R\$ 0,30/);
+assert.equal(signals.routeContextSignals({...base,troco:[{name:'Rota 1',shortfall:0}]}).some(s=>s.target==='troco'),false);
+const {chooseContextualSignal}=load('lib/operation/assistant-signal-priority.ts');
+assert.equal(chooseContextualSignal(signals.routeContextSignals({...base,retornos:2,troco:[{name:'Rota 1',shortfall:5}]}),new Set()).target,'troco','bloqueio de saída vem antes dos retornos');
+const card=fs.readFileSync('lib/route-share-card.ts','utf8');
+assert.match(card,/routeCashFlow\(deliveries, route\.change_money, 'initial_fund_only'\)/,'imagem usa o mesmo motor da conferência');
+// Conferência do fundo no acerto: nunca presume como o troco foi pago.
+const {changeFundConference}=load('lib/document-language.ts');
+assert.match(changeFundConference(70,107,money),/passa do fundo em R\$ 37,00.*Pix, a devolução confere.*voltam R\$ 37,00 a menos/);
+assert.match(changeFundConference(100,41.5,money),/Se o troco sair do fundo, sobram R\$ 58,50 para devolver além do acerto/);
+assert.match(changeFundConference(50,50,money),/não há sobra/);
+assert.match(changeFundConference(70,0,money),/Sem troco previsto/);
+console.log('test-ligeiro-change-fund: ok');

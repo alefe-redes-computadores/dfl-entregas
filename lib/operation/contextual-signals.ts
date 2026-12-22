@@ -18,6 +18,8 @@ export function routeContextSignals(input: {
   prontas: number;
   /** Pedidos não entregues aguardando nova tentativa (fila Retornos à loja). */
   retornos?: number;
+  /** Rotas ainda na loja cujo troco previsto passa do fundo informado. */
+  troco?: { name: string; shortfall: number }[];
 }): ContextualSignal[] {
   const dateKey = /^\d{4}-\d{2}-\d{2}$/.test(input.dateKey) ? input.dateKey : 'periodo';
   const ready = safeCount(input.prontas);
@@ -25,6 +27,11 @@ export function routeContextSignals(input: {
   const active = safeCount(input.rua);
   const returns = safeCount(input.retornos ?? 0);
   const items: ContextualSignal[] = [];
+  const short = (input.troco ?? []).filter(route => Number.isFinite(route.shortfall) && route.shortfall > 0);
+  if (short.length) {
+    const total = (short.reduce((sum, route) => sum + Math.round(route.shortfall * 100), 0) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    items.push({ id: `one:routes:change:${dateKey}`, title: 'Troco insuficiente para a saída', message: short.length === 1 ? `${short[0].name}: faltam R$ ${total} em espécie. Reforce o fundo de troco ou combine Pix.` : `${short.length} rotas precisam de reforço: faltam R$ ${total} em espécie no total.`, action: short.length === 1 ? 'Abrir rota' : 'Ver rotas em montagem', target: 'troco', tone: 'amber' });
+  }
   if (returns) items.push({ id: `one:routes:returns:${dateKey}`, title: 'Retornos pendentes', message: `${plural(returns, 'pedido voltou', 'pedidos voltaram')} para a loja e ${returns === 1 ? 'aguarda' : 'aguardam'} nova tentativa. Nada foi cobrado nem baixado.`, action: 'Ver retornos à loja', target: 'retornos', tone: 'amber' });
   if (ready) items.push({ id: `r235:routes:ready:${dateKey}`, title: 'Rotas prontas para conferência', message: `${plural(ready, 'rota está pronta', 'rotas estão prontas')} para revisar o encerramento.`, action: 'Ver rotas prontas', target: 'prontas', tone: 'emerald' });
   if (assembling) items.push({ id: `r235:routes:assembling:${dateKey}`, title: 'Montagem em andamento', message: `${plural(assembling, 'rota permanece', 'rotas permanecem')} em montagem neste dia.`, action: 'Abrir montagem', target: 'montando', tone: 'amber' });

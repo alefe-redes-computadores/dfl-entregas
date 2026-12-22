@@ -76,6 +76,7 @@ const tests=[
   'scripts/test-r243-site-combo-v3-certification.cjs',
   'scripts/test-one-driver-collection-20261221.cjs',
   'scripts/test-ligeiro-returns-signal-20261221.cjs',
+  'scripts/test-ligeiro-change-fund-20261221.cjs',
   'scripts/test-one-experience-polish-20261221.cjs',
   'scripts/test-settlement-preview-never-settled.cjs',
   'scripts/test-r237-assistant-global.cjs',
