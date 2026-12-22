@@ -56,6 +56,10 @@ export function ReportChartCard({
   const mobileCategoryBars = chartType === 'bar' && (chartData.length >= 6 || chartData.some(item => item.label.length > 15));
   const visibleBars = mobileCategoryBars ? chartData.slice(0, 8) : chartData;
 
+  // A lista repete o gráfico: linhas zeradas não acrescentam nada.
+  const filledBars = visibleBars.filter(bucket => Number(bucket[dataKey] ?? 0) > 0);
+  const listedBars = filledBars.length ? filledBars : visibleBars;
+
   const handleChartClick = (state: unknown) => {
     if (!onSelectBucket || !state || typeof state !== 'object') return;
 
@@ -75,12 +79,12 @@ export function ReportChartCard({
             <span className="text-emerald-400">{icon}</span>
             <h2 className="min-w-0 break-words text-sm font-black leading-snug tracking-tight sm:text-base">{title}</h2>
           </div>
-          <p className="mt-1 text-xs leading-relaxed text-zinc-500">{description}</p>
-          {onSelectBucket && chartData.length > 0 && (
-            <p className="mt-2 text-[10px] font-bold text-emerald-400/80">
-              Toque em uma barra ou ponto para abrir os registros daquele recorte.
-            </p>
-          )}
+          {/* Método e instrução ficam sob demanda; a tela mostra o achado. */}
+          <details className="mt-1 text-[11px] leading-relaxed text-zinc-500">
+            <summary className="flex min-h-8 cursor-pointer items-center font-bold text-zinc-400">Como ler</summary>
+            <p>{description}</p>
+            {onSelectBucket && chartData.length > 0 && <p className="mt-1 text-emerald-400/80">Toque em uma barra ou ponto para abrir os registros daquele recorte.</p>}
+          </details>
         </div>
 
         <button
@@ -190,7 +194,7 @@ export function ReportChartCard({
 
       {chartType === 'bar' && chartData.length > 0 && (
         <div className="grid min-w-0 gap-1.5 px-3 pb-3 sm:px-5" role="list" aria-label={`Valores legíveis: ${title}`}>
-          {visibleBars.map((bucket) => (
+          {listedBars.map((bucket) => (
             <div key={bucket.key} role="listitem" className="min-w-0">
               <button type="button" disabled={!onSelectBucket} onClick={() => onSelectBucket?.(bucket)}
                 className="flex min-h-10 w-full min-w-0 items-center justify-between gap-3 rounded-xl border border-zinc-800/70 bg-zinc-950/40 px-3 text-left disabled:cursor-default">
@@ -199,6 +203,7 @@ export function ReportChartCard({
               </button>
             </div>
           ))}
+          {listedBars.length < visibleBars.length && <p className="px-1 text-[10px] text-zinc-500">Os demais não têm registro no período.</p>}
           {chartData.length > visibleBars.length && <p className="text-[10px] text-zinc-500">Mais categorias disponíveis ao abrir o histórico.</p>}
         </div>
       )}

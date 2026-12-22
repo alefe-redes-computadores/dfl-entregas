@@ -44,4 +44,13 @@ for(const route of [{...open,start_time:'2026-12-22T00:00:00Z'},{...open,status:
 assert.deepEqual(departureChangeShortfalls([open],[{...linked[0],cancelled:true}]),[]);
 assert.match(fs.readFileSync('components/home/OperationReadiness.tsx','utf8'),/departureChangeShortfalls\(routes, deliveries\)/,'prontidão não declara "sem alerta" com rota sem troco');
 assert.match(fs.readFileSync('components/home/OperationalCommandCenter.tsx','utf8'),/key:'route-change'/);
+// Um sinal por fase da rota; sem dado útil, silêncio.
+const stageBase={routeId:'r1',routeName:'Rota 1',stops:2,groupedStops:1,pendingStops:2,openOrders:2,openTotal:1276.5,nextStop:{number:1,label:'Rua A, 1'},change:{shortfall:15.5,fund:50,required:65.5}};
+const stage=(name,extra={})=>signals.routeStageSignals({...stageBase,stage:name,...extra});
+assert.deepEqual(stage('montando').map(s=>s.target),['saida','saida']);assert.match(stage('montando')[0].title,/Faltam R\$\s15,50/,'troco antes das cobranças');
+assert.match(stage('montando',{change:null})[0].title,/2 pedidos a receber · R\$\s1\.276,50/);assert.equal(stage('montando',{change:null,openOrders:0}).length,0);
+assert.match(stage('rua')[0].title,/Próxima: parada 1 de 2/);assert.equal(stage('rua',{nextStop:null}).length,0);
+assert.match(stage('pronta',{openOrders:1,openTotal:1234.5})[0].message,/Entrega concluída não significa pagamento/);
+assert.match(stage('finalizada',{openOrders:1})[0].title,/Recebimento a conferir/);assert.equal(stage('finalizada',{openOrders:0}).length,0);
+assert.ok(stage('rua').every(s=>s.id.includes(':rua:')),'dispensar vale para a fase, não para a rota inteira');
 console.log('test-ligeiro-change-fund: ok');

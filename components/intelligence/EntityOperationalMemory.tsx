@@ -108,6 +108,7 @@ export function CustomerOperationalMemory({
   const memory = intelligence.memory.recurringCustomers.find(
     (item) => item.customerId === customerId,
   );
+  if (!memory) return null;
 
   return (
     <MemoryShell
@@ -115,52 +116,46 @@ export function CustomerOperationalMemory({
       title="Padrão recente deste cliente"
       icon={<UserRound size={18} />}
     >
-      {memory ? (
-        <>
-          <div className="grid grid-cols-3 gap-2">
-            <Metric label="Entregas" value={String(memory.deliveries)} />
-            <Metric
-              label="Endereços"
-              value={String(memory.distinctAddresses)}
-            />
-            <Metric
-              label="Consistência"
-              value={`${Math.round(memory.addressConsistency)}%`}
-            />
-          </div>
+      <div className="grid grid-cols-3 gap-2">
+        <Metric label="Entregas" value={String(memory.deliveries)} />
+        <Metric
+          label="Endereços"
+          value={String(memory.distinctAddresses)}
+        />
+        <Metric
+          label="Consistência"
+          value={`${Math.round(memory.addressConsistency)}%`}
+        />
+      </div>
 
-          {memory.dominantAddress && (
-            <div className="mt-3 flex items-start gap-2 rounded-2xl border border-zinc-800/80 bg-zinc-950/35 p-3">
-              <MapPin size={14} className="mt-0.5 shrink-0 text-emerald-400" />
-              <div className="min-w-0">
-                <p className="text-[8px] font-black uppercase tracking-wide text-zinc-600">
-                  Endereço mais recorrente
-                </p>
-                <p className="mt-1 text-[10px] font-bold leading-relaxed text-zinc-300">
-                  {memory.dominantAddress}
-                </p>
-                <p className="mt-1 text-[9px] text-zinc-600">
-                  {memory.dominantAddressCount} ocorrência
-                  {memory.dominantAddressCount === 1 ? '' : 's'} na amostra
-                </p>
-              </div>
-            </div>
-          )}
-
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <Metric
-              label="Bairro estruturado"
-              value={memory.hasStructuredNeighborhood ? 'Sim' : 'Não'}
-            />
-            <Metric
-              label="Maps salvo"
-              value={memory.hasMapsLink ? 'Sim' : 'Não'}
-            />
+      {memory.dominantAddress && (
+        <div className="mt-3 flex items-start gap-2 rounded-2xl border border-zinc-800/80 bg-zinc-950/35 p-3">
+          <MapPin size={14} className="mt-0.5 shrink-0 text-emerald-400" />
+          <div className="min-w-0">
+            <p className="text-[8px] font-black uppercase tracking-wide text-zinc-600">
+              Endereço mais recorrente
+            </p>
+            <p className="mt-1 text-[10px] font-bold leading-relaxed text-zinc-300">
+              {memory.dominantAddress}
+            </p>
+            <p className="mt-1 text-[9px] text-zinc-600">
+              {memory.dominantAddressCount} ocorrência
+              {memory.dominantAddressCount === 1 ? '' : 's'} na amostra
+            </p>
           </div>
-        </>
-      ) : (
-        <FormationState text="Ainda não há entregas suficientes para identificar um padrão deste cliente." />
+        </div>
       )}
+
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <Metric
+          label="Bairro estruturado"
+          value={memory.hasStructuredNeighborhood ? 'Sim' : 'Não'}
+        />
+        <Metric
+          label="Maps salvo"
+          value={memory.hasMapsLink ? 'Sim' : 'Não'}
+        />
+      </div>
     </MemoryShell>
   );
 }
@@ -184,6 +179,7 @@ export function MotoboyOperationalMemory({
   const memory = intelligence.memory.motoboyContexts.find(
     (item) => item.motoboyId === motoboyId,
   );
+  if (!memory) return null;
 
   return (
     <MemoryShell
@@ -191,34 +187,28 @@ export function MotoboyOperationalMemory({
       title="Contexto recente do entregador"
       icon={<Bike size={18} />}
     >
-      {memory ? (
-        <>
-          <div className="grid grid-cols-3 gap-2">
-            <Metric label="Rotas válidas" value={String(memory.routeCount)} />
-            <Metric
-              label="Entregas"
-              value={String(memory.deliveryCount)}
-            />
-            <Metric
-              label="Tempo típico"
-              value={minutes(memory.medianRouteDurationMinutes)}
-            />
-          </div>
+      <div className="grid grid-cols-3 gap-2">
+        <Metric label="Rotas válidas" value={String(memory.routeCount)} />
+        <Metric
+          label="Entregas"
+          value={String(memory.deliveryCount)}
+        />
+        <Metric
+          label="Tempo típico"
+          value={minutes(memory.medianRouteDurationMinutes)}
+        />
+      </div>
 
-          <div className="mt-3 flex items-start gap-2 rounded-2xl border border-zinc-800/80 bg-zinc-950/35 p-3">
-            <BrainCircuit
-              size={14}
-              className="mt-0.5 shrink-0 text-indigo-400"
-            />
-            <p className="text-[10px] leading-relaxed text-zinc-500">
-              Este histórico serve como referência do próprio contexto do
-              entregador. Não é comparação de velocidade entre pessoas.
-            </p>
-          </div>
-        </>
-      ) : (
-        <FormationState text="Ainda não existem rotas fechadas com duração confiável suficientes para formar o contexto deste entregador." />
-      )}
+      <div className="mt-3 flex items-start gap-2 rounded-2xl border border-zinc-800/80 bg-zinc-950/35 p-3">
+        <BrainCircuit
+          size={14}
+          className="mt-0.5 shrink-0 text-indigo-400"
+        />
+        <p className="text-[10px] leading-relaxed text-zinc-500">
+          Este histórico serve como referência do próprio contexto do
+          entregador. Não é comparação de velocidade entre pessoas.
+        </p>
+      </div>
     </MemoryShell>
   );
 }
@@ -237,11 +227,13 @@ export function RouteOperationalMemory({
     highlightLimit: 1,
   });
 
-  if (!route) return null;
+  // Comparação é leitura de rota encerrada: durante montagem e entrega não há o que comparar.
+  if (!route || route.status !== 'fechada') return null;
 
   const memory = intelligence.memory.routeContexts.find(
     (item) => item.routeId === routeId,
   );
+  if (!memory) return null;
 
   return (
     <MemoryShell
@@ -249,57 +241,45 @@ export function RouteOperationalMemory({
       title="Comparação com rotas de tamanho parecido"
       icon={<RouteIcon size={18} />}
     >
-      {memory ? (
-        <>
-          <div className="grid grid-cols-3 gap-2">
-            <Metric
-              label="Duração"
-              value={minutes(memory.durationMinutes)}
-            />
-            <Metric label="Grupo" value={memory.sizeBand} />
-            <Metric
-              label="Rotas comparadas"
-              value={String(memory.comparisonSample)}
-            />
-          </div>
-
-          {memory.contextStatus === 'insufficient' ? (
-            <div className="mt-3">
-              <FormationState text="A duração desta rota é confiável, mas ainda faltam rotas de quantidade de paradas semelhante para formar uma linha de base." />
-            </div>
-          ) : (
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              <Metric
-                label="Tempo típico"
-                value={minutes(memory.baselineMinutes)}
-              />
-              <Metric
-                label="Leitura"
-                value={
-                  memory.contextStatus === 'above'
-                    ? 'Acima do contexto'
-                    : 'Dentro do contexto'
-                }
-              />
-            </div>
-          )}
-
-          {memory.departureHour != null && (
-            <div className="mt-3 flex items-center gap-2 text-[9px] font-bold text-zinc-600">
-              <Clock3 size={12} />
-              Saída registrada perto de{' '}
-              {String(memory.departureHour).padStart(2, '0')}h
-            </div>
-          )}
-        </>
-      ) : (
-        <FormationState
-          text={
-            route.status === 'fechada'
-              ? 'Esta rota ainda não possui duração operacional confiável para comparação.'
-              : 'A comparação aparece depois que a rota é finalizada com horário de saída e encerramento válidos.'
-          }
+      <div className="grid grid-cols-3 gap-2">
+        <Metric
+          label="Duração"
+          value={minutes(memory.durationMinutes)}
         />
+        <Metric label="Paradas" value={memory.sizeBand} />
+        <Metric
+          label="Rotas comparadas"
+          value={String(memory.comparisonSample)}
+        />
+      </div>
+
+      {memory.contextStatus === 'insufficient' ? (
+        <div className="mt-3">
+          <FormationState text="A duração desta rota é confiável, mas ainda faltam rotas de quantidade de paradas semelhante para formar uma linha de base." />
+        </div>
+      ) : (
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <Metric
+            label="Tempo típico"
+            value={minutes(memory.baselineMinutes)}
+          />
+          <Metric
+            label="Leitura"
+            value={
+              memory.contextStatus === 'above'
+                ? 'Acima do contexto'
+                : 'Dentro do contexto'
+            }
+          />
+        </div>
+      )}
+
+      {memory.departureHour != null && (
+        <div className="mt-3 flex items-center gap-2 text-[9px] font-bold text-zinc-600">
+          <Clock3 size={12} />
+          Saída registrada perto de{' '}
+          {String(memory.departureHour).padStart(2, '0')}h
+        </div>
       )}
     </MemoryShell>
   );

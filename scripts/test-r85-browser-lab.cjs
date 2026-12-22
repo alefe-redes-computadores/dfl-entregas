@@ -215,6 +215,35 @@ const port=31385,base='http://127.0.0.1:'+port;
 const server=spawn(process.execPath,[path.join(root,'node_modules/next/dist/bin/next'),'dev','--hostname','127.0.0.1','--port',String(port)],{cwd:app,env,stdio:['ignore','pipe','pipe']});
 let log='';server.stdout.on('data',d=>{log+=d;process.stdout.write(d)});server.stderr.on('data',d=>{log+=d;process.stderr.write(d)});
 const artifacts=path.join(root,'r85-browser-evidence');fs.mkdirSync(artifacts,{recursive:true});
+// Ausência de rolagem lateral não basta: dinheiro numa linha, ação do cabeçalho junto do título e fim alcançável.
+async function assertLayoutConformance(page,url){
+  const broken=await page.evaluate(()=>{
+    const problems=[];
+    for(const el of document.querySelectorAll('main p,main span,main strong,main b,main div')){
+      if(el.children.length||!/^\s*[-+]?\s*R\$\s?[\d.]+,\d{2}\s*$/.test(el.textContent||''))continue;
+      const range=document.createRange();range.selectNodeContents(el);
+      const rows=new Set([...range.getClientRects()].filter(r=>r.width>0).map(r=>Math.round(r.top/4)));
+      if(rows.size>1)problems.push('money split: '+el.textContent.trim());
+    }
+    const title=document.querySelector('.dfl-page h1');
+    const header=title?.parentElement?.parentElement;
+    if(header){const t=title.parentElement.getBoundingClientRect();
+      for(const button of header.querySelectorAll('button')){const r=button.getBoundingClientRect();if(r.width&&r.top>=t.bottom-1)problems.push('header action on a second row: '+(button.getAttribute('aria-label')||button.textContent));}}
+    return problems;
+  });
+  assert.deepEqual(broken,[],'layout conformance on '+url);
+  await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+  const covered=await page.evaluate(()=>{
+    const nav=[...document.querySelectorAll('nav')].find(n=>[n,n.parentElement].some(e=>e&&getComputedStyle(e).position==='fixed'));
+    if(!nav)return 0;
+    let low=0;for(const el of document.querySelectorAll('main button,main a,main p,main input')){
+      if(el.closest('details:not([open])')&&!el.closest('summary'))continue;
+      const r=el.getBoundingClientRect();if(r.height>1&&getComputedStyle(el).visibility!=='hidden')low=Math.max(low,r.bottom);}
+    return Math.max(0,Math.round(low-nav.getBoundingClientRect().top));
+  });
+  assert.equal(covered,0,'last item hidden behind the bottom navigation on '+url);
+  await page.evaluate(()=>window.scrollTo(0,0));
+}
 (async()=>{
 const {chromium}=require(path.join(process.env.RUNNER_TEMP,'r85-playwright','node_modules','playwright'));
 let browser;
@@ -1067,7 +1096,16 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     await page.getByRole('heading',{name:title,exact:true}).waitFor();
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Horizontal overflow on '+url);
     await page.screenshot({path:path.join(artifacts,file+'-'+width+'.png'),fullPage:true});
+    await assertLayoutConformance(page,url);
   }
+  // Listas principais: mesma guarda de composição, sem depender de dados específicos.
+  for(const url of ['/entregas','/rotas','/motoboys','/relatorios']){
+    await page.goto(base+url,{waitUntil:'domcontentloaded',timeout:120000});
+    await page.getByRole('heading',{level:1}).first().waitFor();
+    await assertLayoutConformance(page,url);
+  }
+  await page.goto(base+'/motoboys/acerto?id=fixture-driver',{waitUntil:'domcontentloaded',timeout:120000});
+  await page.getByRole('heading',{name:'Acerto do motoboy',exact:true}).waitFor();
   const preview=page.getByRole('region',{name:'Prévia operacional do acerto'});
   await preview.getByRole('button',{name:'Simular pendentes'}).click();
   await preview.getByText('SIMULAÇÃO · NÃO RECEBIDO · NÃO QUITADO',{exact:true}).waitFor();

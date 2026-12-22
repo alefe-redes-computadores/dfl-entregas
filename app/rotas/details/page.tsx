@@ -25,6 +25,10 @@ import { confirmOperationalAction, requestOperationalConfirmation } from '@/lib/
 import { useAppStore } from '@/store/useAppStore';
 import { firstValidTimestamp, type TimestampLike } from '@/lib/reports/time';
 import { RouteOperationalMemory } from '@/components/intelligence/EntityOperationalMemory';
+import { ContextualAssistantCard } from '@/components/assistant/ContextualAssistantCard';
+import { routeStageSignals } from '@/lib/operation/contextual-signals';
+import { departureChangeShortfalls } from '@/lib/operation/departure-change';
+import { routeOutstandingPayment } from '@/lib/operation/routeCollection';
 import { groupDeliveriesByStop, type DeliveryStopGroup } from '@/lib/route-stops';
 import { routeOperationalDateKey } from '@/lib/operational-time';
 import { isSuperadminUid } from '@/lib/access/roles';
@@ -171,6 +175,23 @@ export default function RouteDetailsPage() {
         : routeStartedAt
           ? 'rua'
           : departureReady ? 'pronta-saida' : 'montando';
+
+  const openPayments = deliveries.map(routeOutstandingPayment).filter(item => item.pending);
+  const nextStopIndex = physicalStops.findIndex(stop => stop.pending.length > 0);
+  const nextStop = nextStopIndex < 0 ? null : { number: nextStopIndex + 1, label: physicalStops[nextStopIndex].deliveries[0]?.address_string || 'Endereço não informado' };
+  const change = departureChangeShortfalls([route], deliveries)[0] ?? null;
+  const stageSignals = routeStageSignals({
+    routeId: route.id,
+    routeName: route.name,
+    stage: state,
+    stops: totalStops,
+    groupedStops: physicalStops.filter(stop => stop.deliveries.length > 1).length,
+    nextStop,
+    pendingStops: physicalStops.filter(stop => stop.pending.length > 0).length,
+    openOrders: openPayments.length,
+    openTotal: openPayments.reduce((sum, item) => sum + Math.round(item.amount * 100), 0) / 100,
+    change,
+  });
 
   const action = async (kind: 'start' | 'close' | 'reopen') => {
     if (busy) return;
@@ -351,6 +372,11 @@ export default function RouteDetailsPage() {
         </div>
       </section>
 
+      <ContextualAssistantCard scope="rota" signals={stageSignals} onAction={target => {
+        if (target === 'saida') { setDepartureChecklistOpen(true); return; }
+        document.getElementById('paradas-da-rota')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }} />
+
       <RouteOperationalMemory routeId={route.id} />
 
       <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/35 p-4">
@@ -383,7 +409,7 @@ export default function RouteDetailsPage() {
         </div>
       </section>
 
-      <section>
+      <section id="paradas-da-rota">
         <div className="mb-3 flex items-end justify-between">
           <div>
             <p className="text-[10px] font-black uppercase tracking-[0.16em] text-zinc-600">

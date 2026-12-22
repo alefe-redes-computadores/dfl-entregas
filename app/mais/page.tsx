@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Activity, BellRing, ChevronDown, ChevronRight, LogOut, MessageSquareText,
   RefreshCw, ShieldCheck, SlidersHorizontal, Sparkles, UserRound,
-  UsersRound, WalletCards, Heart, Palette, type LucideIcon,
+  UsersRound, Heart, Palette, type LucideIcon,
 } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { useAppStore } from '@/store/useAppStore';
@@ -131,13 +131,13 @@ export default function MaisPage() {
     {isDiagnosticsAdmin && <section aria-label="Inteligência e integridade" className="space-y-2">
       <SectionHeading eyebrow="Operação" title="Inteligência e integridade"/>
       <div className="overflow-hidden rounded-[18px] border border-zinc-800 bg-zinc-900/35">
-        <Destination first tone="sky" icon={ShieldCheck} title="Diagnóstico local" description={syncError?'Atenção: confira a sincronização':'Evidências, confirmações e armazenamento'} onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/diagnostico',true))}/>
+        <Destination first tone="violet" icon={Sparkles} title="Inteligência de clientes" description="Relacionamento, dados e operação" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/inteligencia',true))}/>
         <Destination tone={health.summary.tone==='amber'?'amber':health.summary.tone==='green'?'emerald':'neutral'} icon={Activity} title="Saúde dos serviços" description={health.summary.title} onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/saude',true))}/>
-        <Destination tone="sky" icon={RefreshCw} title="Sincronização" description={syncing?'Atualização em andamento':syncError?'Confira a falha e tente novamente':'Diagnóstico e atualização da nuvem'} onClick={()=>router.push('/mais/diagnostico')}/>
-        <Destination tone="violet" icon={Sparkles} title="Inteligência de clientes" description="DFL Intelligence · relacionamento, dados e operação" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/inteligencia',true))}/>
+        {/* Diagnóstico, sincronização e recuperação abrem a mesma página: uma entrada só. */}
+        <Destination tone="sky" icon={ShieldCheck} title="Diagnóstico local" description={syncing?'Sincronização em andamento':syncError?'Atenção: confira a sincronização':'Sincronização, recuperação de eventos e armazenamento'} onClick={()=>router.push('/mais/diagnostico')}/>
+        <Destination tone="violet" icon={ShieldCheck} title="Auditoria e integridade" description="Evidências e verificações operacionais" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/acompanhamento/auditoria',true))}/>
       </div>
     </section>}
-    {isDiagnosticsAdmin&&<section aria-label="Dados e recuperação" className="space-y-2"><SectionHeading eyebrow="Dados" title="Dados e recuperação"/><div className="overflow-hidden rounded-[18px] border border-zinc-800 bg-zinc-900/35"><Destination first tone="sky" icon={RefreshCw} title="Recuperação de eventos e dados" description="Consultar eventos do Site, confirmação e diagnóstico" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/diagnostico',true))}/><Destination tone="violet" icon={ShieldCheck} title="Auditoria e integridade" description="Evidências e verificações operacionais" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/acompanhamento/auditoria',true))}/></div></section>}
     <section aria-label="Aplicativo e segurança" className="space-y-2">
       <SectionHeading eyebrow="Proteção" title="Aplicativo e segurança"/>
       <div className="overflow-hidden rounded-[18px] border border-zinc-800 bg-zinc-900/35">
@@ -152,6 +152,5 @@ export default function MaisPage() {
     </section>
     <details className="rounded-2xl border border-zinc-800 bg-zinc-900/35 p-3"><summary className="min-h-11 cursor-pointer text-xs font-bold text-zinc-200">Sobre e suporte</summary><p className="mb-2 text-xs text-zinc-400">DFL Entregas · Gestão operacional do ecossistema Da Família Lanches.</p><Destination tone="emerald" icon={RefreshCw} title="Versão do aplicativo" description="Consultar atualização e informações da instalação" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/atualizacoes',true))}/>{isDiagnosticsAdmin&&<Destination tone="sky" icon={ShieldCheck} title="Diagnóstico para suporte" description="Consultar e copiar informações técnicas do aparelho" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/diagnostico',true))}/>}</details>
     <p className="flex items-center justify-center gap-1.5 text-[10px] text-zinc-500">Desenvolvido com <Heart size={12} className="text-rose-400"/> por Álefe Jôhsefe</p>
-    <p className="px-3 text-center text-[10px] leading-relaxed text-zinc-600"><WalletCards size={12} className="mr-1 inline-block align-[-2px]"/>Pedidos, pessoas, compras, estoque e despesas estão reunidos na Loja.</p>
   </main>;
 }

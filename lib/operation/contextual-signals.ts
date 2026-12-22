@@ -49,6 +49,36 @@ export function routeContextSignals(input: {
   return items;
 }
 
+/** Um sinal por fase da rota. A inteligência acompanha o momento; sem dado útil, não há aviso. */
+export function routeStageSignals(input: {
+  routeId: string;
+  routeName: string;
+  stage: 'montando' | 'pronta-saida' | 'rua' | 'pronta' | 'finalizada';
+  stops: number;
+  groupedStops: number;
+  /** Primeira parada com pedido pendente, na ordem exibida. */
+  nextStop?: { number: number; label: string } | null;
+  pendingStops: number;
+  /** Pedidos sem recebimento confirmado, pela mesma autoridade do cartão de rotas. */
+  openOrders: number;
+  openTotal: number;
+  change?: { shortfall: number; fund: number; required: number } | null;
+}): ContextualSignal[] {
+  const money = (value: number) => `R$ ${value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const open = safeCount(input.openOrders);
+  const id = (kind: string) => `one:route:${input.routeId}:${input.stage}:${kind}`;
+  const context = input.routeName;
+  const items: ContextualSignal[] = [];
+  if (input.stage === 'montando' || input.stage === 'pronta-saida') {
+    const change = input.change;
+    if (change && change.shortfall > 0) items.push({ id: id('change'), context, title: `Faltam ${money(change.shortfall)} de troco`, message: 'Reforce o fundo ou combine Pix antes da saída.', detail: `Fundo ${money(change.fund)} · troco previsto ${money(change.required)}`, action: 'Conferir saída', target: 'saida', tone: 'amber' });
+    if (open) items.push({ id: id('charges'), context, title: `${plural(open, 'pedido', 'pedidos')} a receber · ${money(input.openTotal)}`, message: 'Confira maquininha, Pix e dinheiro antes da saída.', detail: input.groupedStops ? `${plural(safeCount(input.groupedStops), 'parada com mais de um pedido', 'paradas com mais de um pedido')}` : undefined, action: 'Conferir saída', target: 'saida', tone: 'sky' });
+  }
+  if (input.stage === 'rua' && input.nextStop) items.push({ id: id('next'), context, title: `Próxima: parada ${input.nextStop.number} de ${safeCount(input.stops)}`, message: input.nextStop.label, detail: `${plural(safeCount(input.pendingStops), 'parada pendente', 'paradas pendentes')}${open ? ` · a receber ${money(input.openTotal)}` : ''}`, action: 'Ver paradas', target: 'paradas', tone: 'sky' });
+  if ((input.stage === 'pronta' || input.stage === 'finalizada') && open) items.push({ id: id('receipts'), context, title: `Recebimento a conferir · ${money(input.openTotal)}`, message: `${plural(open, 'pedido entregue sem', 'pedidos entregues sem')} recebimento confirmado. Entrega concluída não significa pagamento.`, action: 'Ver paradas', target: 'paradas', tone: 'amber' });
+  return items;
+}
+
 export function stockContextSignals(input: {
   zero: number;
   low: number;

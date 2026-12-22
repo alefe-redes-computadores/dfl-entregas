@@ -333,7 +333,7 @@ export default function StockSuppliesPage() {
                 </span>
 
                 <div className="min-w-0 flex-1">
-                  <h2 className={`font-heading text-sm font-black capitalize ${
+                  <h2 className={`font-heading text-sm font-black first-letter:uppercase ${
                     isToday ? 'text-emerald-300' : 'text-zinc-200'
                   }`}>
                     {dayLabel(key)}

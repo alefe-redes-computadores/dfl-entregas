@@ -223,10 +223,11 @@ function Content() {
         <p className="mt-2 text-sm font-black leading-relaxed text-zinc-200">
           {paymentRule}
         </p>
-        <p className="mt-2 text-[10px] leading-relaxed text-zinc-600">
-          A ficha mostra somente a regra cadastrada. O valor do acerto é calculado
-          por dia no fluxo de caixa, nunca usando o histórico acumulado.
-        </p>
+        <details className="mt-1 text-[10px] leading-relaxed text-zinc-500">
+          <summary className="flex min-h-9 cursor-pointer items-center font-bold text-sky-300">Como o acerto é calculado</summary>
+          <p>A ficha mostra somente a regra cadastrada. O valor do acerto é calculado
+          por dia no fluxo de caixa, nunca usando o histórico acumulado.</p>
+        </details>
       </section>
 
       <section className="space-y-3">
@@ -250,7 +251,7 @@ function Content() {
 
             <div className="min-w-[105px] text-center">
               <CalendarDays size={13} className="mx-auto text-sky-400" />
-              <p className="mt-0.5 text-[10px] font-black capitalize text-zinc-300">
+              <p className="mt-0.5 text-[10px] font-black first-letter:uppercase text-zinc-300">
                 {month.toLocaleDateString('pt-BR', {
                   month: 'short',
                   year: 'numeric',
@@ -322,7 +323,7 @@ function Content() {
                     </span>
 
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-black capitalize text-zinc-200">
+                      <p className="text-sm font-black first-letter:uppercase text-zinc-200">
                         {new Date(`${day.key}T12:00:00-03:00`).toLocaleDateString(
                           'pt-BR',
                           {
