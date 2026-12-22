@@ -194,7 +194,6 @@ export default function RelatoriosPage() {
             )}
             icon={<PackageOpen size={20} />}
             accentColor="emerald"
-            insight={driver && <LigeiroNote domain="financeiro" text={`${driver.title}: ${driver.message}`} action={driver.action} onAction={() => setActiveTab('operacao')} />}
           />
           <SummaryCard
             title="Valor dos pedidos"
@@ -206,6 +205,7 @@ export default function RelatoriosPage() {
             icon={<Wallet size={20} />}
             accentColor="amber"
           />
+          {driver && <div data-ligeiro-band className="col-span-2 rounded-2xl border border-emerald-500/20 bg-emerald-500/[.055] px-3.5 pb-1.5 pt-1"><LigeiroNote domain="financeiro" text={`${driver.title}: ${driver.message}`} action={driver.action} onAction={() => setActiveTab('operacao')} /></div>}
           <SummaryCard
             title="Clientes novos"
             value={model.metrics.newCustomerCount}

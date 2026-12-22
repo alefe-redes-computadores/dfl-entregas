@@ -12,8 +12,6 @@ interface SummaryCardProps {
   variation?: number;
   accentColor?: 'emerald' | 'amber' | 'blue' | 'purple' | 'pink';
   delay?: number;
-  /** Interpretação do próprio indicador. */
-  insight?: ReactNode;
 }
 
 export function SummaryCard({ 
@@ -23,8 +21,7 @@ export function SummaryCard({
   icon, 
   variation, 
   accentColor = 'emerald',
-  delay = 0,
-  insight
+  delay = 0 
 }: SummaryCardProps) {
   const colorClasses = {
     emerald: 'from-emerald-500/20 to-emerald-600/10 border-emerald-500/20',
@@ -76,8 +73,6 @@ export function SummaryCard({
           {subtitle}
         </div>
       )}
-
-      {insight}
 
       {variation !== undefined && variation !== 0 && (
         <div className={`mt-2 flex items-center gap-1 text-[10px] font-bold ${variation > 0 ? 'text-emerald-500' : 'text-red-500'}`}>

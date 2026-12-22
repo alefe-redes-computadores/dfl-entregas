@@ -48,6 +48,8 @@ const acerto=file('app/motoboys/acerto/page.tsx');
 assert.match(acerto,/cashNotes=\[[^\]]*CHANGE_COVERAGE_PENDING/,'mensagem do acerto');
 assert.match(acerto,/receiptWrapTwo\(changeAboveFund>0\?changeExcessNote\(/,'imagem do acerto');
 // A inteligência mora no componente que já mostra o fato, não em um cartão ao lado.
+// Relatórios: faixa inteira entre os indicadores, sem esticar um cartão.
+assert.match(file('app/relatorios/page.tsx'),/data-ligeiro-band className="col-span-2[^\n]*<LigeiroNote /);
 for(const p of ['app/motoboys/acerto/page.tsx','app/relatorios/page.tsx','app/clientes/details/page.tsx'])assert.match(file(p),/<LigeiroNote /,p);
 assert.doesNotMatch(file('app/relatorios/page.tsx')+file('app/clientes/details/page.tsx'),/<ContextualAssistantCard/);
 assert.match(file('components/assistant/GlobalAssistantPalette.tsx'),/ligeiroAttention\(\{ deliveries/,'busca usa o mesmo motor');
