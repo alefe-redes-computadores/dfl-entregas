@@ -1,4 +1,5 @@
 'use client';
+import { joinObservation, splitAddressReference } from '@/lib/operation/address-reference';
 import { LigeiroNote } from '@/components/assistant/LigeiroNote';
 import { openOrdersAtAddress } from '@/lib/operation/ligeiro-signals';
 import { operationalRouteIndex, orderOperationalDate } from '@/lib/operation/contextual-orders';
@@ -568,6 +569,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
     }
   };
 
+  const addressReference = splitAddressReference(activeAddress);
   const addressAudit = useMemo(() => {
     const coords = extractCoordinatesFromUrl(activeMapsLink);
     if (coords || (activeMapsLink && activeMapsLink.includes('http'))) {
@@ -1410,6 +1412,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
           />
 
           {openAtAddress&&<LigeiroNote domain="rotas" text={openAtAddress}/>}
+          {addressReference&&<LigeiroNote domain="rotas" text={`“${addressReference.reference}” parece referência, não endereço.`} action="Mover para a observação" onAction={()=>{setActiveAddress(addressReference.address);setActiveObservation(joinObservation(activeObservation,addressReference.reference));}}/>}
           {formIssue?.field === 'address' && <p role="status" className="rounded-xl bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-300">{formIssue.message}</p>}
           {addressAudit && (
             <div className={`p-3 rounded-xl border transition-all flex items-start gap-2.5 ${

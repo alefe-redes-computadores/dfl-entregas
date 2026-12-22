@@ -16,6 +16,7 @@ Ponto de entrada para quem assume o repositório. Regras ficam em `AGENTS.md`; a
 
 ## Estado em 22/12/2026
 - Engenharia: branch `claude/epic-fermat-is4y8s`, PR #33. Sem merge e sem push em `main`.
+- Persistência local em IndexedDB (Dexie), aviso de envio pendente e prova de durabilidade: `docs/ONE-PERSISTENCIA-LOCAL-20261222.md`. Falta conferir em aparelho físico na homologação.
 - Candidata HML publicada: commit `64387f67`. Preservar até nova autorização; commit com `[hml]` publica, então só com autorização.
 - Pendentes de autorização ou de terceiros: APK, assinatura, publicação, merge, homologação física, certificação independente, retentativas.
 - Convergência com `engineering/one-absolute-intelligence-gold` (`dcfc7b8f`) feita na branch em 22/12. Itens que dependem do Site estão marcados na matriz; o fence de revisão comercial não existe na `main` do Site.

@@ -1,5 +1,7 @@
 // app/entregas/editar/page.tsx
 'use client';
+import { joinObservation, splitAddressReference } from '@/lib/operation/address-reference';
+import { LigeiroNote } from '@/components/assistant/LigeiroNote';
 import { addressNoteDefault } from '@/lib/customer-relationship-notes';
 import { DeliveryOriginChoices, DeliveryOriginChoice, DeliveryModalitySelector } from '@/components/deliveries/DeliveryOriginBadge';
 import { useOperationalDraftGuard } from '@/components/navigation/OperationalDraftGuard';
@@ -1377,6 +1379,7 @@ const [routeId, setRouteId] = useState('');
             label="Endereço da Entrega*"
           />
 
+          {(()=>{const found=splitAddressReference(streetAddress);return found&&<LigeiroNote domain="rotas" text={`“${found.reference}” parece referência, não endereço.`} action="Mover para a observação" onAction={()=>{setStreetAddress(found.address);setObservation(joinObservation(observation,found.reference));}}/>;})()}
           {formIssue?.field === 'address' && <p role="status" className="rounded-xl bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-300">{formIssue.message}</p>}
           {addressAudit && (
             <div className={`p-3 rounded-xl border transition-all flex items-start gap-2.5 ${

@@ -114,6 +114,6 @@ Texto integral em `ONE-LIGEIRO-DESCOBERTA-MUSE-L01-L28.md`. Não é homologaçã
 | L23 contato proativo | Parcial (já existia) | Central de mensagens por pedido. Sugestão por silêncio não feita |
 | L24 divergência Site × Entregas | Implementado em parte (22/12) | Ficha do pedido explica revisão do Site em andamento e conclusão ainda não confirmada (a conferência de saída já explicava a revisão). Linha do tempo comparada exige leitura de eventos do Site |
 | L25 vazios com diagnóstico | Implementado em parte (22/12) | Pedidos: diz se há registros na data fora dos filtros ou nenhum lançamento; sincronização já distinta |
-| L26 erro de campo antes de salvar | Parcial (já existia) | Auditoria de endereço no formulário. Falta mover referência digitada no lugar errado |
+| L26 erro de campo antes de salvar | Implementado (22/12) | Auditoria de endereço no formulário; referência digitada junto da rua é apontada e movida para a observação só com um toque (apartamento, bloco e fundos ficam) |
 | L27 saúde do link | Depende de contrato | Não localizei contagem de abertura do link |
 | L28 contexto Bão e Ligeiro | Depende de contrato | Envelope tipado a definir com o Site |
