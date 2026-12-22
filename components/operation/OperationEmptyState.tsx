@@ -24,6 +24,6 @@ export function OperationEmptyState({sourceCount,children}:{sourceCount:number;c
  return <div data-dfl-list-state={online?failed?'unconfirmed':'local-empty':'offline'}>
   {(!online||failed)&&<div role="status" className="mb-3 flex items-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/[.05] p-3 text-xs text-amber-200">{online?<RefreshCw size={16} className="shrink-0"/>:<CloudOff size={16} className="shrink-0"/>}<span>{online?'Atualização não confirmada. A lista reflete somente os dados locais.':'Sem conexão. A lista reflete somente os dados locais.'}</span></div>}
   {children}
-  {sourceCount===0&&online&&!failed&&<p className="px-3 pb-3 text-center text-[11px] text-zinc-500">Nenhum registro disponível nesta coleção local.</p>}
+  {sourceCount===0&&online&&!failed&&<p className="px-3 pb-3 text-center text-[11px] text-zinc-500">Ainda não há registros neste aparelho.</p>}
  </div>;
 }

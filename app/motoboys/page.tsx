@@ -70,25 +70,30 @@ function MotoboysPageView() {
   const draftPreview=useMemo(()=>!filterDraft.open?null:filterDraft.dirty?selectDrivers(filterDraft.value.filter).length:filtered.length,[filterDraft.open,filterDraft.dirty,filterDraft.value.filter,selectDrivers,filtered.length]);
 
   return <div className="dfl-page">
-    <PageHeader title={settlementsOnly?"Acertos pendentes":"Equipe de motoboys"} action={isOwner&&!settlementsOnly?<CreateAction label="Novo motoboy" href="/motoboys/novo" kind="bike"/>:undefined} subtitle="Histórico, regras e acertos" to="/loja" />
+    <PageHeader globalSearch={false} title={settlementsOnly?"Acertos pendentes":"Equipe de motoboys"} action={isOwner&&!settlementsOnly?<CreateAction label="Novo motoboy" href="/motoboys/novo" kind="bike"/>:undefined} subtitle="Histórico, regras e acertos" to="/loja" />
     {settlementsOnly&&<button type="button" onClick={()=>{const url=new URL(window.location.href);url.searchParams.delete("filter");router.replace(url.pathname+url.search,{scroll:false});}} className="min-h-11 rounded-xl border border-zinc-800 text-xs font-bold text-sky-300">Ver todos os motoboys</button>}
-    <div className="grid grid-cols-3 gap-2">
-      <Metric icon={UsersRound} value={motoboys.length} label="Equipe" />
-      <Metric icon={UserCheck} value={activeCount} label="Ativos" />
-      <Metric icon={Bike} value={context.dayRoutes.length} label="Rotas do período" />
+    {/* Um painel só: os mesmos seis indicadores, sem uma caixa por número. */}
+    <section aria-label="Indicadores da equipe" className="rounded-2xl border border-zinc-800 bg-zinc-900/45 px-3 py-2.5">
+      <div className="grid grid-cols-3 gap-x-2 gap-y-2.5">
+        <Metric icon={UsersRound} value={motoboys.length} label="Equipe" />
+        <Metric icon={UserCheck} value={activeCount} label="Ativos" />
+        <Metric icon={Bike} value={context.dayRoutes.length} label="Rotas do período" />
+        <Small value={roster?String(roster.motoboyIds.length):'Sem registro'} label="Equipe confirmada"/><Small value={String(onRouteIds.size)} label="Em rota"/><Small value={String(pendingIds.size)} label="Acertos a conferir"/>
+      </div>
+      <p className="mt-2 border-t border-zinc-800/70 pt-1.5 text-[10px] font-medium text-zinc-500">{dateKey.split('-').reverse().join('/')} · cadastro ativo não significa presença.</p>
+    </section>
+    <div className="flex items-center gap-2">
+    <div className="relative min-w-0 flex-1">
+        <Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500" />
+        <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar entregador" aria-label="Buscar entregador" className="dfl-search pl-11 pr-4 focus:border-emerald-500/50" />
+      </div>
+      {!settlementsOnly&&<FilterTrigger label="Filtros" count={Number(filter!=='ativos')} onClick={filterDraft.begin}/>}
     </div>
-    <div className="grid grid-cols-3 gap-2"><Small value={roster?String(roster.motoboyIds.length):'Sem registro'} label="Equipe confirmada"/><Small value={String(onRouteIds.size)} label="Em rota"/><Small value={String(pendingIds.size)} label="Acertos a conferir"/></div>
-    <p className="px-1 text-[11px] font-medium text-zinc-400">{dateKey.split('-').reverse().join('/')} · cadastro ativo não significa presença.</p>
-    <div className="relative">
-      <Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500" />
-      <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar entregador" aria-label="Buscar entregador" className="dfl-search pl-11 pr-4 focus:border-emerald-500/50" />
-    </div>
-    <div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-zinc-400">{settlementsOnly?'Apenas acertos pendentes':filter==='ativos'?'Ativos':filter==='inativos'?'Inativos':'Todos'}</span>{!settlementsOnly&&<FilterTrigger count={Number(filter!=='ativos')} onClick={filterDraft.begin}/>}</div>
     {filterOpen&&<FilterSheet title="Filtrar motoboys" onClose={filterDraft.cancel} preview={draftPreview===null?null:draftPreview+' '+(draftPreview===1?'entregador':'entregadores')}><div className="grid grid-cols-3 gap-2" role="group" aria-label="Filtrar motoboys">
       {([['ativos', 'Ativos'], ['inativos', 'Inativos'], ['todos', 'Todos']] as const).map(([value, label]) =>
         <button key={value} type="button" aria-pressed={filterDraft.value.filter === value} onClick={() => filterDraft.patch({filter:value})} className={`rounded-xl py-2.5 text-xs font-bold ${filterDraft.value.filter === value ? 'bg-zinc-100 text-zinc-950' : 'border border-zinc-800 bg-zinc-900/50 text-zinc-400'}`}>{label}</button>)}
     </div><div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>filterDraft.patch({filter:'ativos'})} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">Limpar</button><button type="button" onClick={()=>filterDraft.apply(next=>setFilter(next.filter))} className="min-h-11 rounded-xl bg-amber-400 text-xs font-black text-zinc-950">Aplicar</button></div></FilterSheet>}
-    <p className="px-1 text-[10px] font-medium text-zinc-500" aria-live="polite">{filtered.length} entregador{filtered.length === 1 ? '' : 'es'} encontrado{filtered.length === 1 ? '' : 's'}</p>
+    <p className="px-1 text-[10px] font-medium text-zinc-500" aria-live="polite">{filtered.length} entregador{filtered.length === 1 ? '' : 'es'} encontrado{filtered.length === 1 ? '' : 's'} · {settlementsOnly?'apenas acertos pendentes':filter==='ativos'?'ativos':filter==='inativos'?'inativos':'todos'}</p>
     <div className="flex flex-col gap-2.5">
       {filtered.map(({motoboy, routeCount, completed}) =>
         <div key={motoboy.id} className="overflow-hidden rounded-[20px] border border-zinc-800/90 bg-zinc-900/50">
@@ -118,8 +123,8 @@ function MotoboysPageView() {
 }
 
 function Metric({icon: Icon, value, label}: {icon: typeof Bike; value: number; label: string}) {
-  return <div className="rounded-2xl border border-zinc-800 bg-zinc-900/45 p-3"><Icon size={15} className="text-emerald-400" /><p className="mt-2 text-xl font-black">{value}</p><p className="text-[10px] text-zinc-500">{label}</p></div>;
+  return <div className="min-w-0"><p className="flex items-center gap-1.5 text-lg font-black leading-none text-zinc-50"><Icon size={14} className="shrink-0 text-emerald-400" />{value}</p><p className="mt-1 text-[10px] leading-tight text-zinc-500">{label}</p></div>;
 }
 function Small({value, label}: {value: string; label: string}) {
-  return <div><p className="truncate text-xs font-bold text-zinc-200">{value}</p><p className="text-[10px] text-zinc-500">{label}</p></div>;
+  return <div><p className="break-words text-xs font-bold text-zinc-200">{value}</p><p className="text-[10px] leading-tight text-zinc-500">{label}</p></div>;
 }

@@ -5,6 +5,7 @@ import {useFilterDraft} from '@/hooks/useFilterDraft';
 import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
 import {CreateAction} from '@/components/layout/CreateAction';
 import {PageHeader} from '@/components/layout/PageHeader';
+import {GLOBAL_SEARCH_REQUEST} from '@/lib/operation/search-surface';
 
 import { StockPickupRoutes } from '@/components/stock-supplies/StockPickupRoutes';
 import { pickupRouteProjection } from '@/lib/operation/stock-freight';
@@ -210,7 +211,7 @@ export default function RoutesPage() {
 
   return <div className="dfl-page dfl-v27-routes">
     {driverId&&<div className="flex items-center gap-2 rounded-xl border border-emerald-500/20 p-3"><Bike size={16}/><span className="flex-1 text-xs font-bold">{motoboys.find(m=>m.id===driverId)?.name||'Motoboy não localizado'}</span><button type="button" onClick={()=>{const params=new URLSearchParams(searchParams.toString());params.delete('motoboy');router.replace('/rotas?'+params.toString(),{scroll:false});}} className="min-h-10 text-xs text-zinc-400">Remover filtro</button></div>}
-    <PageHeader title="Rotas" eyebrow="Operação diária" tone="emerald" to="/loja" backLabel="Voltar para Minha Loja" action={<CreateAction label="Nova rota" href="/rotas/nova" kind="route"/>}/>
+    <PageHeader globalSearch={false} title="Rotas" eyebrow="Operação diária" tone="emerald" to="/loja" backLabel="Voltar para Minha Loja" action={<CreateAction label="Nova rota" href="/rotas/nova" kind="route"/>}/>
 
     <div className="flex items-center gap-2 rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-2">
       <button type="button" aria-label="Dia anterior" onClick={() => setSelectedDate(value => shiftOperationalDateKey(value, -1))} className="flex h-11 w-11 items-center justify-center rounded-2xl text-zinc-500 active:bg-zinc-800"><ChevronLeft size={21}/></button>
@@ -234,7 +235,7 @@ export default function RoutesPage() {
     <div className="flex items-center gap-2"><div className="relative min-w-0 flex-1"><Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500"/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Rota ou entregador" aria-label="Buscar rota ou entregador" className={'dfl-search pl-11 ' + (query ? 'pr-16' : 'pr-3')}/>{query && <button type="button" onClick={() => setQuery('')} aria-label="Limpar busca de rotas" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2 py-2 text-[10px] font-bold text-emerald-300">Limpar</button>}</div><FilterTrigger label="Filtros" count={Number(filter!=='todas')} onClick={filterDraft.begin}/></div>
     {filterSheetOpen&&<FilterSheet title="Filtrar rotas" onClose={filterDraft.cancel} preview={draftPreview===null?null:draftPreview.routes+' '+(draftPreview.routes===1?'rota':'rotas')+' · '+draftPreview.pickups+' '+(draftPreview.pickups===1?'retirada':'retiradas')+' de compras'}><div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar rotas por situação">{([['todas','Todas'],['abertas','Abertas'],['montando','Montando'],['pronta-saida','Prontas p/ sair'],['na-rua','Na rua'],['prontas','Para finalizar'],['finalizadas','Finalizadas']] as const).map(([value,label]) => { const count = value === 'todas' ? dayRoutes.length : value==='abertas'?dayRoutes.filter(r=>r.status==='aberta').length : value === 'na-rua' ? counts.rua : counts[value]; return <button type="button" key={value} aria-pressed={filterDraft.value.filter === value} onClick={() => filterDraft.patch({filter:value})} className={`shrink-0 rounded-xl px-3.5 py-2.5 text-xs font-bold transition-colors ${filterDraft.value.filter === value ? 'bg-zinc-100 text-zinc-950' : 'border border-zinc-800 bg-zinc-900/50 text-zinc-400'}`}>{label} <span className="ml-1 text-[10px] tabular-nums opacity-70">{count}</span></button>; })}</div><div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>filterDraft.patch({filter:'todas'})} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">Limpar</button><button type="button" onClick={()=>filterDraft.apply(next=>setFilter(next.filter))} className="min-h-11 rounded-xl bg-amber-400 text-xs font-black text-zinc-950">Aplicar</button></div></FilterSheet>}
 
-    <p aria-live="polite" className="px-1 text-[10px] text-zinc-500">{rows.length} rota{rows.length === 1 ? '' : 's'} neste filtro · {renderedRows.length} exibida{renderedRows.length === 1 ? '' : 's'}</p>
+    <p aria-live="polite" className={rows.length !== renderedRows.length || query.trim() || filter !== 'todas' ? 'px-1 text-[10px] text-zinc-500' : 'sr-only'}>{rows.length} rota{rows.length === 1 ? '' : 's'} neste filtro · {renderedRows.length} exibida{renderedRows.length === 1 ? '' : 's'}</p>
     <div className="flex flex-col gap-3">
       {renderedRows.map(({ route, linked, completed, stops, amount, customerCharge, pendingCharge, pendingPayments, state }) => {
         const progress = linked.length ? Math.round((completed / linked.length) * 100) : 0;
@@ -264,52 +265,31 @@ export default function RoutesPage() {
                     : 'border-zinc-800 bg-zinc-900/45'
             }`}
           >
-            <div className="flex items-start gap-3">
-              <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                state === 'na-rua'
-                  ? 'bg-sky-500/15 text-sky-400'
-                  : state === 'finalizadas'
-                    ? 'bg-emerald-500/15 text-emerald-400'
-                    : 'bg-zinc-800 text-zinc-400'
-              }`}>
-                <Bike size={20}/>
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <p className="truncate font-heading text-base font-black text-zinc-100">
-                    {route.name}
-                  </p>
-                  <span className={`shrink-0 rounded-md px-2 py-0.5 text-[9px] font-black uppercase ${
-                    state === 'na-rua'
-                      ? 'bg-sky-500/10 text-sky-400'
-                      : state === 'finalizadas'
-                        ? 'bg-emerald-500/10 text-emerald-400'
-                        : 'bg-zinc-800 text-zinc-500'
-                  }`}>
-                    {stateLabel}
-                  </span>
-                </div>
-                <p className="mt-1 flex items-center gap-1 text-[11px] text-zinc-500">
-                  <User size={12}/>
-                  {route.motoboy_name || 'Sem motoboy'}
-                </p>
-                {state === 'finalizadas' && <p className="mt-0.5 text-[11px] text-zinc-600">{completed}/{linked.length} {linked.length===1?'pedido':'pedidos'} · {stops} {stops===1?'parada':'paradas'}</p>}
-              </div>
-
-              <ChevronRight size={17} className="mt-1 shrink-0 text-zinc-700"/>
+            <div className="flex items-center gap-2">
+              <Bike size={18} className={`shrink-0 ${state === 'na-rua' ? 'text-sky-400' : state === 'finalizadas' ? 'text-emerald-400' : 'text-zinc-400'}`}/>
+              <p className="min-w-0 break-words font-heading text-base font-black leading-tight text-zinc-100">{route.name}</p>
+              <span className={`shrink-0 text-[11px] font-bold ${state === 'na-rua' ? 'text-sky-400' : state === 'finalizadas' || state === 'prontas' ? 'text-emerald-400' : 'text-zinc-400'}`}>{stateLabel}</span>
+              <ChevronRight size={16} className="ml-auto shrink-0 text-zinc-600"/>
             </div>
+            <p className="mt-1 break-words text-[11px] leading-snug text-zinc-400">
+              {route.motoboy_name || 'Sem motoboy'}
+              {(() => {
+                const createdAt = canonicalRouteDate(route);
+                return createdAt ? <span className="text-zinc-500"> · criada {new Date(createdAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span> : null;
+              })()}
+            </p>
 
+            {state === 'finalizadas' && <p className="mt-0.5 text-[11px] text-zinc-500">{completed}/{linked.length} {linked.length===1?'pedido concluído':'pedidos concluídos'} · {stops} {stops===1?'parada':'paradas'}</p>}
             {state !== 'finalizadas' && <div className="mt-3">
-              <div className="flex items-center justify-between text-[10px] font-bold">
-                <span className="text-zinc-500">{stops} parada{stops === 1 ? "" : "s"} · {completed}/{linked.length} {linked.length===1?'pedido':'pedidos'}</span>
+              <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
+                <span className="text-zinc-400">{stops} parada{stops === 1 ? "" : "s"} · {completed}/{linked.length} {linked.length===1?'pedido':'pedidos'}</span>
                 {!(pending && completed === 0) && <span className={pending ? 'text-amber-400' : 'text-emerald-400'}>
                   {pending
                     ? `${pending} pendente${pending === 1 ? '' : 's'}`
                     : linked.length > 0 ? 'Pronta para finalizar' : 'Sem pedidos'}
                 </span>}
               </div>
-              <div role="progressbar" aria-label={`Entregas concluídas da rota ${route.name}`} aria-valuemin={0} aria-valuemax={linked.length || 1} aria-valuenow={completed} className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-800">
+              <div role="progressbar" aria-label={`Entregas concluídas da rota ${route.name}`} aria-valuemin={0} aria-valuemax={linked.length || 1} aria-valuenow={completed} className="mt-1.5 h-1 overflow-hidden rounded-full bg-zinc-800">
                 <div
                   className={`h-full rounded-full ${pending ? 'bg-sky-500' : 'bg-emerald-500'}`}
                   style={{ width: `${progress}%` }}
@@ -317,39 +297,24 @@ export default function RoutesPage() {
               </div>
             </div>}
 
-            <div className={`${state === 'finalizadas' ? 'mt-2' : 'mt-3'} flex items-start justify-between gap-3 border-t border-zinc-800/70 pt-2.5`}>
-              <div className="min-w-0 flex-1">
-                <p className="text-[9px] font-black uppercase tracking-wide text-zinc-600">Valor dos pedidos</p>
-                <p className="mt-1 text-sm font-black text-emerald-400">
+            {/* Operação (acima) e dinheiro (abaixo) são leituras separadas: rota finalizada não significa pedido recebido. */}
+            <div className="mt-2 flex items-end justify-between gap-3 border-t border-zinc-800/70 pt-2">
+              <div className="shrink-0">
+                <p className="text-[10px] font-bold text-zinc-500">Valor dos pedidos</p>
+                <p className="whitespace-nowrap text-sm font-black tabular-nums text-emerald-400">
                   R$ {amount.toLocaleString('pt-BR',{minimumFractionDigits:2})}
                 </p>
                 {Math.abs(amount - customerCharge) > 0.009 && (
-                  <p className="mt-1 text-[9px] font-bold text-zinc-600">
+                  <p className="text-[10px] font-bold text-zinc-500">
                     Cliente: R$ {customerCharge.toLocaleString('pt-BR',{minimumFractionDigits:2})}
                   </p>
                 )}
-                <p className={`mt-1 text-[10px] font-bold ${pendingPayments ? 'text-amber-300' : 'text-emerald-500/80'}`}>
-                  {pendingPayments
-                    ? `A receber: R$ ${pendingCharge.toLocaleString('pt-BR',{minimumFractionDigits:2})} · ${pendingPayments} pedido${pendingPayments === 1 ? '' : 's'}`
-                    : linked.length > 0 ? 'Pagamentos registrados' : 'Sem pedidos'}
-                </p>
               </div>
-              <div className="shrink-0 text-right">
-                <p className="text-[9px] font-black uppercase tracking-wide text-zinc-600">Criada</p>
-                <p className="mt-1 text-sm font-bold text-zinc-300">
-                  {(() => {
-                    const createdAt = canonicalRouteDate(route);
-
-                    return createdAt
-                      ? new Date(createdAt).toLocaleTimeString('pt-BR', {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                          timeZone: 'America/Sao_Paulo',
-                        })
-                      : 'Sem horário';
-                  })()}
-                </p>
-              </div>
+              <p className={`min-w-0 text-right text-[11px] font-bold leading-snug ${pendingPayments ? 'text-amber-300' : 'text-emerald-500/80'}`}>
+                {pendingPayments
+                  ? <>{state === 'finalizadas' && <span className="block">Recebimento a conferir</span>}{`A receber: R$ ${pendingCharge.toLocaleString('pt-BR',{minimumFractionDigits:2})} · ${pendingPayments} pedido${pendingPayments === 1 ? '' : 's'}`}</>
+                  : linked.length > 0 ? 'Pagamentos registrados' : 'Sem pedidos'}
+              </p>
             </div>
           </button>
         );
@@ -367,6 +332,7 @@ export default function RoutesPage() {
             <MapPin size={22}/>
           </div>
           <p className="mt-4 text-sm font-black text-zinc-300">Nenhuma rota encontrada</p>
+          {query.trim() && <button type="button" onClick={()=>window.dispatchEvent(new Event(GLOBAL_SEARCH_REQUEST))} className="mt-2 min-h-10 text-xs font-black text-emerald-300 underline-offset-2 hover:underline">Buscar em todo o app</button>}
           <p className="mx-auto mt-1 max-w-[250px] text-[11px] text-zinc-600">
             Não há rotas que correspondam à data e ao filtro selecionado.
           </p>

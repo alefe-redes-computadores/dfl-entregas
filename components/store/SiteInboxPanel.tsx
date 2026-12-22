@@ -284,11 +284,11 @@ export function SiteInboxPanel({focusedId,openHistoryOnLoad=false}:{focusedId?:s
     <section aria-label="Busca dos pedidos do Site" className="space-y-1.5 rounded-2xl border border-zinc-800/80 bg-zinc-900/35 p-2.5">
       <div className="flex gap-2">
         <input type="search" aria-label="Buscar pedido do Site por nome, telefone, endereco ou numero" value={search}
-          onChange={event=>setSearch(event.target.value)} placeholder="Cliente, número, telefone ou endereço"
+          onChange={event=>setSearch(event.target.value)} placeholder="Buscar pedido do Site"
           className="min-h-11 min-w-0 flex-1 rounded-xl border border-zinc-700 bg-zinc-950 px-3 text-[12px] text-zinc-100 outline-none focus:border-emerald-500/50" />
         {search&&<button type="button" className="min-h-11 rounded-xl border border-zinc-700 px-3 text-[11px] font-bold text-zinc-300" onClick={()=>setSearch('')}>Limpar</button>}
       </div>
-      <p className="px-1 text-[10px] text-zinc-500" role="status">{displayed.length} pedido{displayed.length===1?'':'s'} nesta seleção. Busca local, sem nova consulta.</p>
+      <p className="px-1 text-[10px] text-zinc-500" role="status">{displayed.length} pedido{displayed.length===1?'':'s'} nesta seleção.</p>
     </section>
   {/* R281: histórico não compete com a fila ativa; IDs integrais ficam na tela de detalhes. */}
     <section aria-label="Histórico de pedidos do Site" className="rounded-[20px] border border-zinc-800 bg-zinc-900/30 p-2.5">

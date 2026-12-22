@@ -17,9 +17,11 @@ interface PageHeaderProps {
   backLabel?:string;
   root?:boolean;
   rootDescription?:string;
+  /** Telas com busca própria não repetem a busca global no cabeçalho. */
+  globalSearch?:boolean;
 }
 
-export function PageHeader({ title, subtitle, to, onBack, action, eyebrow, tone='emerald',backLabel='Voltar',root=false,rootDescription }: PageHeaderProps) {
+export function PageHeader({ title, subtitle, to, onBack, action, eyebrow, tone='emerald',backLabel='Voltar',root=false,rootDescription,globalSearch=true }: PageHeaderProps) {
   const router = useRouter();
 
   if(root)return action?<div className={`flex items-center gap-2 ${rootDescription?'min-h-11 flex-wrap justify-between':'justify-end'}`}>{rootDescription&&<span className="text-xs font-bold text-zinc-400">{rootDescription}</span>}{action}</div>:null;
@@ -43,7 +45,7 @@ export function PageHeader({ title, subtitle, to, onBack, action, eyebrow, tone=
           <p className="mt-0.5 break-words text-xs text-zinc-400">{subtitle}</p>
         )}
       </div>
-      <GlobalSearchTrigger/>
+      {globalSearch&&<GlobalSearchTrigger/>}
       {action&&<div className="ml-auto shrink-0">{action}</div>}
     </div>
   );

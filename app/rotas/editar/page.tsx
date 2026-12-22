@@ -145,7 +145,7 @@ export default function EditRoutePage() {
           <p className="text-[10px] font-black uppercase tracking-[0.18em] text-sky-500">
             Ajustes da rota
           </p>
-          <h1 className="truncate font-heading text-xl font-black text-zinc-50">
+          <h1 className="break-words font-heading text-xl font-black leading-tight text-zinc-50">
             Editar {route.name}
           </h1><div className="mt-2 flex items-center gap-1 text-[10px] font-bold text-sky-300">{routeOrderingMode==='smart'?<Sparkles size={13}/>:<GripVertical size={13}/>}Ordenação {routeOrderingMode==='smart'?'inteligente':'manual'} · definida em Loja</div>
         </div>
@@ -181,7 +181,7 @@ export default function EditRoutePage() {
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-2">
             {[...motoboys, ...allMotoboys.filter((item) => !item.active && item.id === motoboyId)].map((motoboy) => (
               <button
                 type="button"
@@ -194,7 +194,7 @@ export default function EditRoutePage() {
                 }`}
               >
                 <User size={15} />
-                <span className="truncate">{motoboy.name}</span>
+                <span className="min-w-0 break-words text-left leading-tight">{motoboy.name}</span>
               </button>
             ))}
           </div><button type="button" onClick={()=>setNewDriverOpen(true)} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-violet-500/25 text-xs font-bold text-violet-300"><Plus size={16}/>Cadastrar motoboy</button>

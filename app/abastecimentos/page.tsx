@@ -17,7 +17,6 @@ import {
   PackageOpen,
 
   Search,
-  SlidersHorizontal,
   X,
   UserRound,
   Wallet,
@@ -183,9 +182,8 @@ export default function StockSuppliesPage() {
 
   return (
     <div className="dfl-page">
-      <PageHeader title="Compras" eyebrow="Histórico de aquisição" tone="amber" to="/loja" onBack={()=>router.replace('/loja')} action={<CreateAction label="Nova compra" href="/abastecimentos/novo" tone="amber" kind="purchase"/>}/>
+      <PageHeader title="Compras" eyebrow="Histórico de aquisição" tone="amber" to="/loja" onBack={()=>router.replace('/loja')} globalSearch={false} action={<div className="flex items-center gap-2"><button type="button" aria-label="Estoque" title="Estoque" onClick={()=>router.push('/estoque')} className="grid h-11 w-11 place-items-center rounded-xl border border-emerald-500/25 text-emerald-300"><Boxes size={17}/></button><CreateAction compact label="Nova compra" href="/abastecimentos/novo" tone="amber" kind="purchase"/></div>}/>
 
-      <button type="button" onClick={()=>router.push('/estoque')} className="self-end flex min-h-10 items-center gap-2 rounded-xl border border-emerald-500/20 px-3 text-xs font-bold text-emerald-300"><Boxes size={16}/> Estoque</button>
       <section className="flex items-center justify-between rounded-[20px] border border-zinc-800 bg-zinc-900/50 px-3 py-2">
         <button
           onClick={() => moveMonth(-1)}
@@ -214,7 +212,7 @@ export default function StockSuppliesPage() {
       </section>
 
       <div className="flex gap-2" role="group" aria-label="Período das compras"><button type="button" aria-pressed={!allHistory} onClick={()=>setAllHistory(false)} className={`min-h-10 flex-1 rounded-xl border text-xs font-bold ${!allHistory?'border-amber-500/35 text-amber-300':'border-zinc-700 text-zinc-400'}`}>Mês selecionado</button><button type="button" aria-pressed={allHistory} onClick={()=>setAllHistory(true)} className={`min-h-10 flex-1 rounded-xl border text-xs font-bold ${allHistory?'border-amber-500/35 text-amber-300':'border-zinc-700 text-zinc-400'}`}>Todo histórico</button></div>
-      <section className="grid grid-cols-2 gap-2 rounded-[24px] border border-zinc-800/70 bg-zinc-900/25 p-2">
+      <section hidden={!metrics.count && !actionOnly} className="grid grid-cols-2 gap-2 rounded-[24px] border border-zinc-800/70 bg-zinc-900/25 p-2 [&[hidden]]:hidden">
         <CompactMetric
           label={allHistory?'Gasto no histórico':'Gasto no mês'}
           value={money(metrics.totalAmount)}
@@ -249,38 +247,22 @@ export default function StockSuppliesPage() {
         />
       </section>
 
-      <div className="relative">
-        <Search
-          size={19}
-          className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-600"
-        />
-        <input
-          value={query}
-          onChange={(event) => {setQuery(event.target.value);setExpandedDays({});}}
-          placeholder="Buscar produto, fornecedor ou comprador"
-          className="dfl-search pl-11 pr-4 focus:border-amber-500/50"
-        />
-      </div>
-
       <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={filterDraft.begin}
-          className={`flex h-11 items-center gap-2 rounded-[16px] border px-3.5 text-[10px] font-black ${
-            activeFilterCount
-              ? 'border-amber-500/30 bg-amber-500/10 text-amber-300'
-              : 'border-zinc-800 bg-zinc-900/45 text-zinc-500'
-          }`}
-        >
-          <SlidersHorizontal size={15} />
-          Filtros
-          {activeFilterCount > 0 && (
-            <span className="grid h-5 min-w-5 place-items-center rounded-full bg-amber-500 px-1 text-[10px] text-zinc-950">
-              {activeFilterCount}
-            </span>
-          )}
-        </button>
-        {(activeFilterCount > 0 || actionOnly) && (
+        <div className="relative min-w-0 flex-1">
+          <Search
+            size={19}
+            className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-600"
+          />
+          <input
+            value={query}
+            onChange={(event) => {setQuery(event.target.value);setExpandedDays({});}}
+            placeholder="Buscar compra" aria-label="Buscar por produto, fornecedor ou comprador"
+            className="dfl-search pl-11 pr-4 focus:border-amber-500/50"
+          />
+        </div>
+        <FilterTrigger label="Filtros" count={activeFilterCount} onClick={filterDraft.begin} />
+      </div>
+      {(activeFilterCount > 0 || actionOnly) && (
           <button
             type="button"
             onClick={() => {
@@ -289,12 +271,11 @@ export default function StockSuppliesPage() {
               setSupplierFilter('todos');
               setActionOnly(false);
             }}
-            className="h-11 rounded-[16px] px-3 text-[10px] font-black text-zinc-600"
+            className="min-h-10 self-start rounded-[16px] px-3 text-[10px] font-black text-zinc-600"
           >
             Limpar
           </button>
         )}
-      </div>
 
       {filtersOpen && (
         <FilterSheet title="Filtrar compras" onClose={filterDraft.cancel} preview={draftPreview===null?null:draftPreview+' '+(draftPreview===1?'compra':'compras')}>
@@ -312,7 +293,7 @@ export default function StockSuppliesPage() {
       )}
 
       <section ref={resultsRef} className="space-y-3 scroll-mt-24">
-        <div role="status" aria-live="polite" className="rounded-xl border border-zinc-800 p-3 text-xs text-zinc-300">{allHistory?'Histórico disponível':'Mês selecionado'} · {filtered.length} {filtered.length===1?'compra':'compras'}{actionOnly?' · Aguardando ação':''}{status!=='todos'?` · ${status}`:''}{buyer!=='todos'?' · Comprador filtrado':''}{supplierFilter!=='todos'?' · Fornecedor filtrado':''}{normalizedQuery?' · Busca ativa':''}</div>
+        <div role="status" aria-live="polite" className={activeFilterCount || actionOnly || query.trim() ? "rounded-xl border border-zinc-800 p-3 text-xs text-zinc-300" : "sr-only"}>{allHistory?'Histórico disponível':'Mês selecionado'} · {filtered.length} {filtered.length===1?'compra':'compras'}{actionOnly?' · Aguardando ação':''}{status!=='todos'?` · ${status}`:''}{buyer!=='todos'?' · Comprador filtrado':''}{supplierFilter!=='todos'?' · Fornecedor filtrado':''}{normalizedQuery?' · Busca ativa':''}</div>
         {days.map(([key, items]) => {
           const pending = items.filter(
             (item) => ['solicitado','em_compra','recebido'].includes(item.status),

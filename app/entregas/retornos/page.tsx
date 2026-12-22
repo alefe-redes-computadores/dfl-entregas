@@ -44,7 +44,7 @@ export default function DeliveryReturnsPage(){
   const confirmDelivery=confirmId ? deliveries.find(x=>x.id===confirmId) : undefined;
   const confirmTarget=confirmId ? openRoutes.find(x=>x.id===chosen[confirmId]) : undefined;
   if (!isSuperadminUid(user?.uid)) return <main className="dfl-page p-5 text-sm text-zinc-400">Esta fila operacional exige autorização do proprietário.</main>;
-  return <main className="dfl-page mx-auto max-w-3xl space-y-4 px-3 pb-28 pt-3">
+  return <main className="dfl-page mx-auto max-w-3xl space-y-4 pb-28">
     <PageHeader title="Retornos à loja" subtitle="Gerencie novas tentativas de entrega." to="/entregas" />
     {pending.length>0&&<section aria-live="polite" className="flex items-center gap-3 rounded-2xl border border-amber-500/25 bg-amber-500/5 p-4"><AlertTriangle className="text-amber-300" size={24}/><div><b className="text-xl tabular-nums">{pending.length}</b><p className="text-xs text-zinc-400">pendência{pending.length===1?'':'s'} para replanejar; permanecem visíveis após o expediente</p></div></section>}
     {pending.map(item=>{const returned=item.return_to_store!;const customer=customers.find(c=>c.id===item.customer_id);const lastRoute=routes.find(r=>r.id===returned.route_id);return <article key={item.id} className="space-y-3 rounded-[24px] border border-zinc-800 bg-zinc-900/50 p-4">

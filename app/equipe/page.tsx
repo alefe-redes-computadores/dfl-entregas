@@ -208,7 +208,7 @@ export default function TeamPage() {
 
   return (
     <div className="dfl-page gap-4">
-      <PageHeader
+      <PageHeader globalSearch={false}
         title="Equipe"
         action={<CreateAction label="Novo integrante" onClick={openNew} tone="violet" kind="team"/>}
         subtitle={selectedMemberId?'Integrante vinculado à operação':'Pessoas da loja e entregadores'}

@@ -274,7 +274,7 @@ export default function NovaRotaPage() {
           </div>
 
           {activeMotoboys.length > 0 ? (
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-2">
               {activeMotoboys.map((mb) => (
                 <button
                   key={mb.id}
@@ -288,7 +288,7 @@ export default function NovaRotaPage() {
                   }`}
                 >
                   <User size={15} />
-                  <span className="truncate">{mb.name}</span>
+                  <span className="min-w-0 break-words text-left leading-tight">{mb.name}</span>
                 </button>
               ))}
             </div>
