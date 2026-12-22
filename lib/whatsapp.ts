@@ -4,7 +4,8 @@ import type { Delivery, Route, Customer } from '@/types';
 import { resolveStopLocation, buildGoogleMapsRouteUrl, buildGoogleMapsRouteLegs, cleanAddressForMaps } from '@/lib/maps';
 import { routeStartedAt } from '@/lib/operational-time';
 import { firstValidTimestamp } from '@/lib/reports/time';
-import { canonicalizeOperationalAddress, bestOperationalAddress, hasHouseNumber } from "@/lib/operational-address";
+import { canonicalizeOperationalAddress, bestOperationalAddress,
+  customerNeighborhoodForDestination, hasHouseNumber } from "@/lib/operational-address";
 import { deliveryStopKey, stopNumberMap, groupDeliveriesByStop } from '@/lib/route-stops';
 import { routeCashFlow } from '@/lib/route-cash-flow';
 import { buildRouteChangePlan } from '@/lib/route-change-plan';
@@ -286,15 +287,22 @@ function routeAddressParts(
       customerAddress,
     ) || '';
 
+  const fallbackNeighborhood =
+    customerNeighborhoodForDestination(
+      deliveryAddress,
+      customerAddress,
+      customerNeighborhood,
+    );
+
   const canonical =
     canonicalizeOperationalAddress(
       best,
-      customerNeighborhood,
+      fallbackNeighborhood,
     );
 
   const neighborhood =
     canonical.neighborhood ||
-    customerNeighborhood ||
+    fallbackNeighborhood ||
     'Bairro não inf.';
 
   const normalizedNeighborhood =
@@ -435,7 +443,8 @@ export async function generateRouteMessages(
     if (channelCounts.unknown > 0) originSummaryParts.push(`${channelCounts.unknown} ${channelCounts.unknown === 1 ? 'origem não identificada' : 'origens não identificadas'}`);
 
     if (originSummaryParts.length > 0) {
-      msg1.push(`🧾 *Origem:* ${originSummaryParts.join(' · ')}`);
+      // Uma só origem dispensa a contagem ("3 Loja" lia mal).
+      msg1.push(`🧾 *Origem:* ${originSummaryParts.length === 1 ? originSummaryParts[0].replace(/^\d+ /, '') : originSummaryParts.join(' · ')}`);
     }
     msg1.push('');
 
@@ -559,9 +568,8 @@ export async function generateRouteMessages(
     msg1.push(driverConfirmsIfood && ifoodCount > 0 ? `🗺️ *1. ROTEIRO DE ENTREGA:*` : `🗺️ *ROTEIRO DE ENTREGA:*`);
     msg1.push(`*${routeOrganizationLabel(deliveries,route.id)}*`);
     if(deliveries.some(d=>d.is_urgent)) msg1.push('🚨 Respeite as paradas urgentes indicadas na sequência.');
-    if(storeAddress.trim()) msg1.push(`📍 Origem do mapa: ${storeAddress}. Se estiver em outro local, ajuste a partida no Maps.`);
-    msg1.push('Confira o trânsito e os endereços; a sequência é uma orientação, não garantia de trajeto ideal.');
-    msg1.push(`⚠️ *Paradas na ordem abaixo. Abra o link para iniciar a rota:*`);
+    if(storeAddress.trim()) msg1.push(`📍 Saída do mapa: ${storeAddress}`);
+    msg1.push('Confira trânsito e endereços. Abra o link para iniciar a rota:');
     msg1.push('');
 
     if (routeMapAddresses.length > 0) {

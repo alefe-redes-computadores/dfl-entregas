@@ -79,6 +79,7 @@ const tests=[
   'scripts/test-ligeiro-change-fund-20261221.cjs',
   'scripts/test-one-experience-polish-20261221.cjs',
   'scripts/test-settlement-preview-never-settled.cjs',
+  'scripts/test-route-neighborhood-authority.cjs',
   'scripts/test-r237-assistant-global.cjs',
   'scripts/test-r236-premium-assistant.cjs',
   'scripts/test-r235-contextual-assistant.cjs',

@@ -297,6 +297,21 @@ export function bestOperationalAddress(
   return delivery || customer;
 }
 
+/** Bairro do cadastro só completa o pedido quando o destino é o mesmo do cadastro (R52: o pedido manda).
+ * Destino diferente sem bairro fica sem bairro, em vez de herdar o do cliente. */
+export function customerNeighborhoodForDestination(
+  deliveryAddress?: string,
+  customerAddress?: string,
+  neighborhood?: string,
+): string | undefined {
+  const own = canonicalizeOperationalAddress(deliveryAddress);
+  if (own.neighborhood) return undefined;
+  const delivery = compactWhitespace(deliveryAddress);
+  const customer = compactWhitespace(customerAddress);
+  if (delivery && customer && !sameAddressPinAnchor(delivery, customer)) return undefined;
+  return neighborhood;
+}
+
 export function compactAddressForCard(
   deliveryAddress?: string,
   customerAddress?: string,

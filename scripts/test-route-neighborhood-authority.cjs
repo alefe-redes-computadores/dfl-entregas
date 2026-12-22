@@ -1,0 +1,20 @@
+'use strict';
+// O bairro que o motoboy lê vem do pedido; o do cadastro só completa o mesmo destino.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const ts = require('typescript');
+const source = fs.readFileSync('lib/operational-address.ts', 'utf8');
+const out = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+const mod = { exports: {} };
+new Function('require', 'module', 'exports', out)(require, mod, mod.exports);
+const pick = mod.exports.customerNeighborhoodForDestination;
+assert.equal(pick('Alameda das Flores, 10 - Jardim América', 'Rua A, 1', 'Centro'), undefined, 'bairro do pedido manda');
+assert.equal(pick('Rua Nova, 500', 'Rua A, 1', 'Centro'), undefined, 'outro destino não herda o bairro do cadastro');
+assert.equal(pick('Rua A, 1', 'Rua A, 1', 'Centro'), 'Centro', 'mesmo destino usa o cadastro');
+assert.equal(pick('Rua A, 1', '', 'Centro'), 'Centro', 'cadastro sem endereço continua completando');
+assert.equal(pick('', 'Rua A, 1', 'Centro'), 'Centro', 'pedido sem endereço usa o cadastro');
+const whatsapp = fs.readFileSync('lib/whatsapp.ts', 'utf8');
+assert.ok(whatsapp.includes('customerNeighborhoodForDestination('), 'mensagem de rota usa a mesma regra');
+const home = fs.readFileSync('components/home/RouteAccordion.tsx', 'utf8');
+assert.ok(home.includes('buildRouteShareCard(route, namedDeliveries'), 'imagem e texto mostram o mesmo nome');
+console.log('Bairro e nome da parada: pedido como autoridade, imagem e texto alinhados OK');

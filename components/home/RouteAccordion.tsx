@@ -824,7 +824,9 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
           return [delivery.id, point ? `${point.lat},${point.lng}` : null];
         }),
       );
-      const card = await buildRouteShareCard(route, pendingDeliveries, storeAddr, {
+      // Mesmo nome da mensagem de texto: o cadastro atual, com o do pedido como reserva.
+      const namedDeliveries = pendingDeliveries.map(item => ({ ...item, customer_name: getCustomerById(item.customer_id)?.name || item.customer_name }));
+      const card = await buildRouteShareCard(route, namedDeliveries, storeAddr, {
         origin: storePoint ? `${storePoint.lat},${storePoint.lng}` : null,
         stops: stopPoints,
       }, ifoodConfirmationMode, messageDetailMode);

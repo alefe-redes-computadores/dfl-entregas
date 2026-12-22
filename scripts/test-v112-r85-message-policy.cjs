@@ -40,7 +40,7 @@ const deps={
  '@/lib/maps':{resolveStopLocation:d=>d.address_string,buildGoogleMapsRouteUrl:()=> 'https://maps.example/rota',cleanAddressForMaps:x=>x},
  '@/lib/operational-time':{routeStartedAt:r=>r.start_time},
  '@/lib/reports/time':{firstValidTimestamp:v=>{const d=new Date(v||'');return Number.isFinite(d.getTime())?d:null;}},
- '@/lib/operational-address':{canonicalizeOperationalAddress:x=>({address:x||'',neighborhood:'Centro',observations:[]}),bestOperationalAddress:(a,b)=>a||b||'',hasHouseNumber:()=>true},
+ '@/lib/operational-address':{canonicalizeOperationalAddress:x=>({address:x||'',neighborhood:'Centro',observations:[]}),bestOperationalAddress:(a,b)=>a||b||'',customerNeighborhoodForDestination:(_d,_a,n)=>n,hasHouseNumber:()=>true},
  '@/lib/route-stops':{deliveryStopKey:key,stopNumberMap:items=>new Map(items.map((d,i)=>[key(d),i+1])),groupDeliveriesByStop:items=>{const m=new Map();for(const d of items){const k=key(d);if(!m.has(k))m.set(k,[]);m.get(k).push(d)}return [...m].map(([key,rows])=>({key,representative:rows[0],deliveries:rows}));}},
  '@/lib/route-cash-flow':{routeCashFlow:()=>({cashOrders:[],initialCash:0})},
  '@/lib/route-change-plan':{buildRouteChangePlan:()=>({lines:[],flow:{initialCash:0,tenderedCash:0,plannedCashChange:0,plannedPixChange:0,expectedPhysicalReturn:0}})},
