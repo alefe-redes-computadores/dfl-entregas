@@ -562,20 +562,21 @@ function Content(){
       if(changeRule){label(changeRule,80,noteY,'600 22px Arial','#a8b3c2',915);noteY+=36;}
       // Fundo de troco é um bloco próprio: não se soma nem se abate da devolução.
       if(bagFund>0){
-        round(68,noteY-14,944,fundHeight,20,'#1a2e38');
-        label(CASH_TERMS.fund,92,noteY+28,'800 26px Arial','#bae6fd',560);
-        ctx.textAlign='right';ctx.font='900 30px Arial';ctx.fillStyle='#f8fafc';ctx.fillText(`R$ ${money(bagFund)}`,988,noteY+28);ctx.textAlign='left';
+        // Separado por linha, sem caixa dentro de caixa.
+        ctx.fillStyle='#2b4650';ctx.fillRect(81,noteY-14,913,2);
+        label(CASH_TERMS.fund,82,noteY+28,'800 26px Arial','#bae6fd',560);
+        ctx.textAlign='right';ctx.font='900 30px Arial';ctx.fillStyle='#f8fafc';ctx.fillText(`R$ ${money(bagFund)}`,995,noteY+28);ctx.textAlign='left';
         if(cashScenario){
-          const amountRow=(name:string,value:number,y:number)=>{label(name,92,y,'700 22px Arial','#cbd5e1',600);ctx.textAlign='right';ctx.font='800 26px Arial';ctx.fillStyle='#f8fafc';ctx.fillText(`R$ ${money(value)}`,988,y);ctx.textAlign='left';};
+          const amountRow=(name:string,value:number,y:number)=>{label(name,82,y,'700 22px Arial','#cbd5e1',600);ctx.textAlign='right';ctx.font='800 26px Arial';ctx.fillStyle='#f8fafc';ctx.fillText(`R$ ${money(value)}`,995,y);ctx.textAlign='left';};
           amountRow('Saldo estimado do fundo',cashScenario.balance,noteY+70);
-          round(88,noteY+92,904,188,18,'#22333d');
-          label('Se todo o troco saiu do fundo',112,noteY+130,'700 22px Arial','#a8b3c2',856);
-          label(`R$ ${money(cashScenario.total)}`,112,noteY+182,'900 38px Arial','#7dd3fc',856);
-          label('Total estimado em espécie',112,noteY+222,'800 23px Arial','#e2e8f0',856);
-          label('Estimativa: confirme a origem do troco no acerto.',112,noteY+256,'600 20px Arial','#a8b3c2',856);
+          ctx.fillStyle='#2b4650';ctx.fillRect(81,noteY+96,913,2);
+          label('Se todo o troco saiu do fundo',82,noteY+130,'700 22px Arial','#a8b3c2',856);
+          label(`R$ ${money(cashScenario.total)}`,82,noteY+182,'900 38px Arial','#7dd3fc',856);
+          label('Total estimado em espécie',82,noteY+222,'800 23px Arial','#e2e8f0',856);
+          label('Estimativa: confirme a origem do troco no acerto.',82,noteY+256,'600 20px Arial','#a8b3c2',856);
         }else{
         ctx.font='600 22px Arial';
-        receiptWrapTwo(fundNote,value=>ctx.measureText(value).width<=896).forEach((part,index)=>{if(part)label(part,92,noteY+68+index*30,'600 22px Arial','#cbd5e1',896);});
+        receiptWrapTwo(fundNote,value=>ctx.measureText(value).width<=896).forEach((part,index)=>{if(part)label(part,82,noteY+68+index*30,'600 22px Arial','#cbd5e1',896);});
         }
       }
     }
