@@ -95,7 +95,7 @@ export function GlobalAssistantPalette({ onClose,initialState,onNavigateState }:
         </div>
         <form role="search" onSubmit={submit} className="relative z-10 mt-3 flex min-h-12 items-center gap-2 rounded-2xl border border-zinc-700 bg-zinc-900/90 px-3 focus-within:border-amber-400/60">
           <Search size={18} className="shrink-0 text-amber-300" />
-          <input ref={inputRef} type="search" value={query} onChange={event => { setQuery(event.target.value.slice(0, 110)); setKindFilter('all'); setNoResults(false); }} maxLength={110} placeholder="Pedidos, clientes, rotas, produtos..." aria-label="Digite sua busca ou um comando" className="h-12 min-w-0 flex-1 bg-transparent text-sm text-zinc-100 outline-none placeholder:text-zinc-500" />
+          <input ref={inputRef} type="search" value={query} onChange={event => { setQuery(event.target.value.slice(0, 110)); setKindFilter('all'); setNoResults(false); }} maxLength={110} placeholder="Pedidos, clientes, rotas..." aria-label="Digite sua busca ou um comando" className="h-12 min-w-0 flex-1 bg-transparent text-sm text-zinc-100 outline-none placeholder:text-zinc-500" />
           {query && <button type="button" onClick={() => { setQuery(''); setNoResults(false); inputRef.current?.focus(); }} aria-label="Limpar busca" className="grid h-9 w-9 place-items-center text-zinc-500"><X size={16}/></button>}
           <button type="submit" disabled={!query.trim()} aria-label="Executar busca" className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-amber-400 text-zinc-950 disabled:opacity-40"><ArrowRight size={17}/></button>
         </form>
