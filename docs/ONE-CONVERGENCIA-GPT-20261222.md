@@ -40,4 +40,3 @@ Alterações de pedidos do Site são transacionais (proteção contra sobrescrev
 | Pix real | Nenhuma confirmação é simulada | Produtor do evento |
 
 Não há pendência independente do lado Entregas nesses contratos. Comportamento real de ponta a ponta (rastreio, Pix, revisão) continua por homologar com os dois lados.
-

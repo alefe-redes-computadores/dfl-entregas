@@ -82,4 +82,3 @@ Ainda não integrado: formulários, importações, notificações, sincronizaç�
 
 Avaliado sem nova manifestação: sincronização e recuperação (a fila e a reconexão já explicam estado e ação), importação (duplicidade já é detectada pela identidade de importação), diagnósticos (superfície técnica do dono) e histórico de cliente (coberto na ficha).
 Ainda não integrado: demais formulários (edição de pedido, estoque, clientes) e os estados vazios sem próximo passo fora da criação de rota.
-
