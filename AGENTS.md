@@ -45,7 +45,12 @@ Retomar do último estado persistido, consultando o repositório antes de prosse
 - **Identidade comercial:** iFood vermelho, 99Food âmbar, Keeta amarelo (como no Site), DFL verde; a plataforma nunca depende só da cor (nome ou selo sempre visível) e não se confunde com modalidade, estado operacional ou financeiro. Autoridade: `DeliveryOriginBadge` e o token `keeta`; guarda em `test-one-channel-identity`.
 
 ## Ligeiro (inteligência contextual transversal)
-Não é coleção de cartões nem de avisos estáticos. Informar conforme fase da operação, estado real do pedido, situação financeira, estado da rota, próxima ação útil, entregador, qualidade dos dados e riscos ou pendências reais. Sem painel zerado, sem comparação sem dados suficientes, sem repetir o que já está visível. Nunca inventar conclusão, recebimento, presença, pagamento ou estado. Divulgação progressiva, rastreabilidade e ação no contexto. Reaproveitar os módulos existentes (regra 11).
+Ligeiro é a inteligência do DFL Entregas, não uma tela nem um chatbot: um conhecimento, várias manifestações (linha no próprio bloco, comportamento de componente, busca, cartão contextual, conteúdo compartilhado). Descobrir oportunidades em todos os domínios sem esperar pedido; os exemplos são o piso. Cada funcionalidade nova avalia que conhecimento produz, onde ele serve e o que o atualiza.
+
+- Compor sobre os módulos existentes (mapa em `docs/DFL-INTELIGENCIA-OPERACIONAL-MAPA-20261221.md`; regra 11). Sinais novos seguem o contrato `ContextualSignal`; sem motor concorrente nem segunda base de verdade.
+- Informar conforme a fase e o estado real, com fundamento verificável e ação pertinente. Sem evidência, silêncio. Sem painel zerado, comparação sem amostra, repetição do que já está visível ou cartão decorativo.
+- Sugestão não vira ação automática; nada escreve, envia, cobra, nem muda regra comercial, financeira ou permissão. Sem custo ou serviço externo novo.
+- ONE SHARE materializa o mesmo fato em tela, mensagem, imagem e exportação, sem recalcular regra por formato.
 
 ## Mensagens e materiais gerados
 Comunicação com clientes e motoboys, mensagens individuais e unificadas de rota, checklist, conferência, acertos, resumos e comprovantes têm a mesma exigência das telas: linguagem humana, hierarquia clara, só o necessário, sem termo técnico. Valores, estados financeiros e contratos de mensageria mandam. Nenhuma mensagem real em laboratório ou homologação fictícia.

@@ -38,6 +38,17 @@ As demais branches `engineering/*` do Entregas (incl. `operational-intelligence-
 | Memória operacional | `lib/delivery-intelligence/*` (memória, sequência de rotas, cache), `components/intelligence/EntityOperationalMemory.tsx`, `lib/customer-intelligence.ts`, `lib/operation/neighborhood-intelligence.ts` | Histórico por cliente/motoboy/bairro, projeção em memória | Fonte única para aprendizado de endereço e padrão |
 | Painéis | `app/mais/inteligencia`, `app/clientes/inteligencia`, `ReportIntelligencePanel`, `OperationalIntelligencePanel`, `StockPurchaseIntelligencePanel`, `lib/stock-intelligence.ts` | Leitura analítica por área | Conferem com o mesmo vocabulário humano (sem códigos técnicos) |
 
+## Manifestações acrescentadas em 22/12/2026
+| Onde | Sinal | Fundamento |
+|---|---|---|
+| Rota em montagem | pedido pendente no mesmo endereço fora da rota | endereço canônico e dia operacional; só lojas/rotas ainda não iniciadas |
+| Ficha do cliente | concentração no fim de semana | mínimo de 6 pedidos concluídos datados e 60% |
+| Relatórios (geral) | origem que explica a variação | 10+ pedidos em cada período, variação de 5+ e origem responsável por metade ou mais |
+
+Consideradas e não criadas, por repetir o que a tela já mostra: cartão de diferença de troco no acerto (o bloco de caixa já explica e oferece "Conferir diferença"), percentual de crescimento nos relatórios e agrupamento dentro da mesma rota (a parada já é única).
+
+Ainda não integrado: a busca global como manifestação do Ligeiro, o mesmo conhecimento nos conteúdos compartilhados (ONE SHARE), e sinais de formulários, importação, sincronização, histórico, estados vazios e diagnósticos.
+
 ## Lacunas (candidatas da próxima etapa, não implementadas aqui)
 - Retentativas de entrega: **etapa seguinte** por determinação do dono; hoje só existe a fila "Retornos à loja".
 - Aprendizado de endereço/ponto confirmado e normalização de endereço como serviço único (hoje distribuído entre `neighborhood-intelligence`, `delivery-intelligence` e cadastro).

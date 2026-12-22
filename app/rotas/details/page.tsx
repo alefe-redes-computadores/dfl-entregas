@@ -1,5 +1,7 @@
 'use client';
 
+import { sameAddressSignals } from '@/lib/operation/ligeiro-signals';
+import { operationalRouteIndex, orderOperationalDate } from '@/lib/operation/contextual-orders';
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { PremiumButton, PremiumEmptyState } from '@/components/ui/premium';
@@ -193,6 +195,7 @@ export default function RouteDetailsPage() {
     openTotal: openPayments.reduce((sum, item) => sum + Math.round(item.amount * 100), 0) / 100,
     change,
   });
+  const sameAddress = sameAddressSignals({ route, routes: allRoutes, deliveries: allDeliveries, dayKey: order => orderOperationalDate(order, operationalRouteIndex(allRoutes)) || null });
 
   const action = async (kind: 'start' | 'close' | 'reopen') => {
     if (busy) return;
@@ -373,7 +376,8 @@ export default function RouteDetailsPage() {
         </div>
       </section>
 
-      <ContextualAssistantCard scope="rota" signals={stageSignals} onAction={target => {
+      <ContextualAssistantCard scope="rota" signals={[...stageSignals, ...sameAddress.signals]} onAction={target => {
+        if (target === 'mesmo-endereco') { router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(sameAddress.deliveryId || '')}`, true)); return; }
         if (target === 'saida') { setDepartureChecklistOpen(true); return; }
         document.getElementById('paradas-da-rota')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }} />

@@ -1,5 +1,7 @@
 'use client';
 
+import { ContextualAssistantCard } from '@/components/assistant/ContextualAssistantCard';
+import { reportContextSignals } from '@/lib/operation/ligeiro-signals';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -229,6 +231,7 @@ export default function RelatoriosPage() {
           </div>
         )}
 
+        {activeTab === 'geral' && <ContextualAssistantCard scope="relatório" signals={reportContextSignals({periodKey,current:model.deliveries,previous:model.previousDeliveries,labels:{ifood:'iFood',food99:'99Food',keeta:'Keeta',loja:'Loja'}})} onAction={()=>setActiveTab('operacao')} />}
         {activeTab === 'geral' && intelligence && (
           <>
             <ReportIntelligencePanel
