@@ -524,7 +524,7 @@ export default function LojaPage() {
 
         {isScheduleEditorOpen && (
           <p className="rounded-xl border border-emerald-500/25 bg-emerald-500/[.06] px-3 py-2 text-[11px] font-medium text-emerald-300">
-            Toque em um dia, ajuste os horários e confirme. Você também pode aplicar a outros dias. O relógio não encerra o expediente real.
+            Toque em um dia, ajuste os horários e confirme. Você também pode aplicar a outros dias. O relógio não encerra o expediente real. O horário que o cliente vê é definido no Admin do Site.
           </p>
         )}
         {!isScheduleEditorOpen && (
