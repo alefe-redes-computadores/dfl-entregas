@@ -6,6 +6,8 @@ import { Bike, CheckCircle2, ChevronDown, UserRound, Users } from 'lucide-react'
 import type { Delivery, Motoboy, Route } from '@/types';
 import { LazyClosedRouteCard } from '@/components/home/LazyClosedRouteCard';
 import { firstValidTimestamp } from '@/lib/reports/time';
+import { deliveryEconomicValue } from '@/lib/delivery-finance';
+import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { readVisualLimit, writeVisualLimit } from '@/lib/operation/visual-session';
 
 /**
@@ -19,6 +21,7 @@ export function ClosedRoutesSection({
   motoboyFilter,
   hideMotoboyActions=false,
   visualScope='closed-routes',
+  privacy=false,
 }: {
   routes: Route[];
   motoboys: Motoboy[];
@@ -26,6 +29,7 @@ export function ClosedRoutesSection({
   motoboyFilter: string | null;
   hideMotoboyActions?: boolean;
   visualScope?: string;
+  privacy?: boolean;
 }) {
   const [visibleLimit, setVisibleLimit] = useState(2);
   const limitKey=`${visualScope}:closed-limit`;
@@ -55,6 +59,10 @@ export function ClosedRoutesSection({
   const showGroups = !motoboyFilter;
   const counts=useMemo(()=>{const map=new Map<string,number>();for(const d of deliveries||[]){if(d.route_id)map.set(d.route_id,(map.get(d.route_id)||0)+1);}return map;},[deliveries]);
 
+  // DE12: valor comercial dos pedidos; rota finalizada não significa quitada.
+  const values=useMemo(()=>{const map=new Map<string,number>();for(const d of deliveries||[]){if(d.route_id&&!isCancelledSiteDelivery(d))map.set(d.route_id,(map.get(d.route_id)||0)+deliveryEconomicValue(d));}return map;},[deliveries]);
+  const valueFor=(id:string)=>!deliveries||privacy?undefined:values.get(id);
+
   return (
     <section className="mt-2 space-y-2" aria-label="Histórico de rotas finalizadas">
       <header className="flex items-center justify-between gap-2 px-1">
@@ -77,10 +85,10 @@ export function ClosedRoutesSection({
         return (
           <div key={groupKey} className="space-y-1.5">
             <div className="flex items-center gap-1.5 px-1.5 text-zinc-500"><ProfileAvatar value={motoboy?.avatar} fallbackIcon="bike" fallbackTone="sky" size={13} className="grid h-5 w-5 shrink-0 place-items-center rounded-md"/><span className="text-[10px] font-bold">{name}</span><span className="ml-auto text-[10px] tabular-nums">{groupedRoutes.length}{expanded ? '' : groupedRoutes.length===1 ? ' recente' : ' recentes'}</span></div>
-            <div className="divide-y divide-zinc-800/80 overflow-hidden rounded-[18px] bg-zinc-900/40">{groupedRoutes.map(route => <LazyClosedRouteCard key={route.id} route={route} orderCount={deliveries?counts.get(route.id)||0:undefined} hideMotoboyActions={hideMotoboyActions} />)}</div>
+            <div className="divide-y divide-zinc-800/80 overflow-hidden rounded-[18px] bg-zinc-900/40">{groupedRoutes.map(route => <LazyClosedRouteCard grouped key={route.id} route={route} orderCount={deliveries?counts.get(route.id)||0:undefined} orderValue={valueFor(route.id)} hideMotoboyActions={hideMotoboyActions} />)}</div>
           </div>
         );
-      }) : visibleRoutes.map(route => <LazyClosedRouteCard key={route.id} route={route} orderCount={deliveries?counts.get(route.id)||0:undefined} hideMotoboyActions={hideMotoboyActions} />)}
+      }) : visibleRoutes.map(route => <LazyClosedRouteCard key={route.id} route={route} orderCount={deliveries?counts.get(route.id)||0:undefined} orderValue={valueFor(route.id)} hideMotoboyActions={hideMotoboyActions} />)}
       {moreCount > 0 && (
         <button type="button" onClick={() => changeLimit(visibleLimit + 10)} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/50 px-3 text-xs font-bold text-zinc-300 active:bg-zinc-800">
           Ver mais {moreCount} rota{moreCount === 1 ? '' : 's'} · {visibleRoutes.length} de {routes.length}

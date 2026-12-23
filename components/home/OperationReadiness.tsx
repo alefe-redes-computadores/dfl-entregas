@@ -38,17 +38,34 @@ export function OperationReadiness({ routes, deliveries, pendingSettlements, pen
     const onRoute = active.filter((delivery) => delivery.route_id && validRoutes.has(delivery.route_id)).length;
     const metric = (value: number, label: string, tone: string) => <div className="min-w-0"><p className={`font-heading text-2xl font-black leading-none tabular-nums ${tone}`}>{value}</p><p className="mt-1 text-[10px] text-zinc-400">{label}</p></div>;
     const openAll = () => window.dispatchEvent(new Event('dfl:open-operational-alerts'));
+    // DE14: sem nada em ação, o resumo conta o que foi feito em vez de mostrar zeros.
+    const quiet = !active.length && !openRoutes;
+    const orders = deliveries.filter((delivery) => !isCancelledSiteDelivery(delivery));
+    const finished = routes.filter((route) => route.status !== 'aberta').length;
+    const calm = quiet && !highlights.length && !pendingSiteOrders;
+    const counts = quiet ? <>
+      {metric(orders.length, orders.length === 1 ? 'Pedido' : 'Pedidos', 'text-zinc-50')}
+      {metric(orders.filter((delivery) => delivery.completed).length, 'Concluídos', 'text-emerald-300')}
+      {metric(finished, finished === 1 ? 'Rota finalizada' : 'Rotas finalizadas', 'text-zinc-50')}
+    </> : <>
+      {metric(active.length, 'Em ação', 'text-zinc-50')}
+      {metric(openRoutes, openRoutes === 1 ? 'Rota aberta' : 'Rotas abertas', 'text-sky-300')}
+      {metric(onRoute, 'Em rota', 'text-zinc-50')}
+    </>;
+    if (calm) return (
+      <section className="mb-2 rounded-[20px] border border-zinc-800 bg-zinc-900/65 p-3" aria-label="Prontidão da operação">
+        <h2 className="flex items-center gap-2 text-sm font-black text-zinc-100"><ShieldCheck size={18} className="text-emerald-400" aria-hidden="true"/>Operação em dia</h2>
+        <p className="mt-1 text-[11px] text-zinc-400">Nenhuma pendência requer atenção.</p>
+        <div className="mt-3 grid grid-cols-3 gap-2 border-t border-zinc-800/70 pt-3">{counts}</div>
+      </section>
+    );
     return (
       <section className="mb-2 rounded-[20px] border border-zinc-800 bg-zinc-900/65 p-3" aria-label="Prontidão da operação">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-black text-zinc-100">Operação de hoje</h2>
           <span className={`text-[11px] font-bold ${highlights.length ? 'text-amber-300' : 'text-emerald-300'}`}>{highlights.length ? `${highlights.length} ${highlights.length === 1 ? 'ponto de atenção' : 'pontos de atenção'}` : 'Nada pede decisão'}</span>
         </div>
-        <div className="mt-3 grid grid-cols-3 gap-2">
-          {metric(active.length, 'Em ação', 'text-zinc-50')}
-          {metric(openRoutes, openRoutes === 1 ? 'Rota aberta' : 'Rotas abertas', 'text-sky-300')}
-          {metric(onRoute, 'Em rota', 'text-zinc-50')}
-        </div>
+        <div className="mt-3 grid grid-cols-3 gap-2">{counts}</div>
         {highlights.length > 0 && <ul className="mt-3 divide-y divide-zinc-800/70 border-t border-zinc-800/70">
           {highlights.slice(0, 2).map((item) => { const Icon = item.icon; return <li key={item.key}>
             <button type="button" onClick={() => onOpen?.(item.href)} className="flex min-h-14 w-full items-center gap-3 py-2 text-left">

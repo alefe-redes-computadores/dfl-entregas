@@ -12,7 +12,7 @@ import { readAccordionFlag, writeAccordionFlag } from '@/lib/operation/visual-se
  * deliveries ou memória de inteligência. O accordion real só monta por ação
  * explícita e volta a liberar seus recursos quando o usuário recolhe.
  */
-export const LazyClosedRouteCard = memo(function LazyClosedRouteCard({ route, orderCount, hideMotoboyActions=false }: { route: Route; orderCount?:number; hideMotoboyActions?: boolean }) {
+export const LazyClosedRouteCard = memo(function LazyClosedRouteCard({ route, orderCount, orderValue, grouped=false, hideMotoboyActions=false }: { route: Route; orderCount?:number; orderValue?:number; grouped?:boolean; hideMotoboyActions?: boolean }) {
   const [showDetails, setShowDetails] = useState(false);
   const visualKey=`closed-route:${route.id}`;
   useEffect(()=>setShowDetails(readAccordionFlag(visualKey) ?? false),[visualKey]);
@@ -40,8 +40,9 @@ export const LazyClosedRouteCard = memo(function LazyClosedRouteCard({ route, or
       <span className="min-w-0 flex-1">
         <span className="block truncate text-xs font-black text-zinc-200">{route.name}</span>
         {/* Só fatos conhecidos: o título da seção já diz que está concluída. */}
-        <span className="mt-0.5 block truncate text-[11px] text-zinc-400">{[orderCount===undefined?'':`${orderCount} ${orderCount===1?'pedido':'pedidos'}`,minutes===null?'':minutes>=60?`${Math.floor(minutes/60)}h ${minutes%60}min`:`${minutes}min`,route.motoboy_name].filter(Boolean).join(' · ')}</span>
+        <span className="mt-0.5 block truncate text-[11px] text-zinc-400">{[orderCount===undefined?'':`${orderCount} ${orderCount===1?'pedido':'pedidos'}`,end?end.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'',minutes===null?'':minutes>=60?`${Math.floor(minutes/60)}h ${minutes%60}min`:`${minutes}min`,grouped?'':route.motoboy_name].filter(Boolean).join(' · ')}</span>
       </span>
+      {orderValue!==undefined&&<span className="shrink-0 text-right"><span className="block text-xs font-black tabular-nums text-zinc-100">{orderValue.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</span><span className="block text-[10px] text-zinc-500">Valor dos pedidos</span></span>}
       <ChevronDown size={15} className="shrink-0 text-zinc-500" />
     </button>
   );

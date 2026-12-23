@@ -62,3 +62,5 @@ Feito no cartão de pedido da Home e da rota (`DeliveryCard`). A conferir em seq
 ## DE09–DE15 · em curso (23/12/2026)
 
 Regra anti-congelamento em AGENTS.md. Ordem: DE15 (linha única de pedido), DE10 (rota contínua), DE09 (fase), DE11, DE14, DE12/DE13; depois estender a Pedidos, Loja e Relatórios. Cada item só conta como feito com captura conferida.
+
+Estado DE09–DE15 (23/12/2026): aplicados na Home (linha única de pedido, rota contínua com resumo por fase, desempenho sob demanda, operação tranquila, histórico com horário e valor). A estender: Pedidos, Loja, Relatórios, detalhe da rota e demais superfícies equivalentes.

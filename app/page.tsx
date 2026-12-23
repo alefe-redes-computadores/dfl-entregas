@@ -437,8 +437,8 @@ export default function HomePage() {
           <div className="h-1.5 overflow-hidden rounded-full bg-zinc-800"><div className="h-full rounded-full bg-emerald-400" style={{width:`${(completedOrders/(completedOrders+pendingOrders))*100}%`}}/></div>
           <p className="flex justify-between gap-2 text-[11px] font-semibold"><span className="text-emerald-300">{completedOrders} {completedOrders===1?'concluído':'concluídos'}</span><span className={pendingOrders>0?'text-amber-300':'text-zinc-400'}>{pendingOrders > 0 ? `${pendingOrders} ${pendingOrders===1?'pendente':'pendentes'}` : 'Pedidos em dia'}</span></p>
         </div>}
-        <Link href={withCurrentOperationalReturnTo('/rotas?'+new URLSearchParams({date:selectedDateKey,filter:liveContext?'abertas':'finalizadas',...(globalMotoboy?{motoboy:globalMotoboy}:{})}).toString(),true)} className="flex min-h-11 items-center justify-between gap-2 border-t border-zinc-800/70 px-1 text-xs font-semibold text-zinc-300">
-          <span><b className="tabular-nums text-zinc-50">{liveContext?openRoutes.length:closedRoutes.length}</b> {liveContext?'Rotas abertas':'Rotas finalizadas'}</span><span aria-hidden="true">›</span>
+        <Link href={withCurrentOperationalReturnTo('/rotas?'+new URLSearchParams({date:selectedDateKey,filter:liveContext&&openRoutes.length?'abertas':'finalizadas',...(globalMotoboy?{motoboy:globalMotoboy}:{})}).toString(),true)} className="flex min-h-11 items-center justify-between gap-2 border-t border-zinc-800/70 px-1 text-xs font-semibold text-zinc-300">
+          <span><b className="tabular-nums text-zinc-50">{liveContext&&openRoutes.length?openRoutes.length:closedRoutes.length}</b> {liveContext&&openRoutes.length?'Rotas abertas':'Rotas finalizadas'}</span><span aria-hidden="true">›</span>
         </Link>
         <div className="border-t border-zinc-800/70 px-1" aria-label="Distribuição dos pedidos">
           <button type="button" aria-expanded={distributionOpen} onClick={()=>{const next=!distributionOpen;setDistributionOpen(next);writeAccordionFlag(homeVisualScope+':distribution',next);}} className="flex min-h-11 w-full items-center justify-between gap-2 text-left text-xs font-black text-zinc-200">{distribution==='modality'?'Pedidos por modalidade':'Pedidos por origem'}<ChevronDown size={15} className={distributionOpen?'rotate-180':''}/></button>
@@ -620,6 +620,7 @@ export default function HomePage() {
         <ClosedRoutesSection
           key={`${selectedDateKey}:${globalMotoboy || 'all'}`}
           visualScope={homeVisualScope}
+          privacy={isPrivacyMode}
           routes={closedRoutes}
           motoboys={motoboys}
           deliveries={deliveriesDoDia}

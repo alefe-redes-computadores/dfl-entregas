@@ -38,7 +38,7 @@ ok(home.includes('isPrivacyMode')&&home.includes('Valor dos pedidos')&&home.incl
 ok(closed.includes('recentFirst.slice(0, visibleLimit)'),'histórico mantém paginação de rotas');
 ok(closed.includes('changeLimit(visibleLimit + 10)')&&closed.includes('setVisibleLimit(next);writeVisualLimit(limitKey,next)'),'histórico completo pode ser alcançado');
 ok(closed.includes('motoboyById.get(groupKey.slice(3))')&&closed.includes("const groupKey=personId?'id:'+personId:'legacy:'+route.id"),'agrupamento dos motoboys preservado');
-ok(closed.includes('<LazyClosedRouteCard key={route.id} route={route} orderCount={deliveries?counts.get(route.id)||0:undefined} hideMotoboyActions={hideMotoboyActions} />'),'rotas fechadas usam preview de custo reduzido');
+ok((closed.match(/<LazyClosedRouteCard [^>]*key=\{route\.id\} route=\{route\} orderCount=\{deliveries\?counts\.get\(route\.id\)\|\|0:undefined\}/g)||[]).length===2&&!closed.includes('<RouteAccordion'),'rotas fechadas usam preview de custo reduzido');
 ok(!closed.includes('<RouteAccordion'),'histórico recolhido não monta accordion pesado');
 ok(lazy.includes('memo(function LazyClosedRouteCard'),'prévia memoizada por rota');
 ok(lazy.includes('if (showDetails)'),'accordion é montado somente quando usuário solicita');
