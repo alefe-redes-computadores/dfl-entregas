@@ -50,3 +50,20 @@ O GPT ONE já está convergido nesta branch (`ONE-CONVERGENCIA-GPT-20261222.md`)
 1. Como se paga a nova ida: a tentativa conta na diária, a reentrega conta de novo, e quando se aplica a tarifa de retorno.
 2. O cliente é avisado quando a tentativa falha? Em quais motivos?
 3. Há cobrança adicional de nova entrega? Padrão atual, mantido: não há.
+
+## Confronto com o adendo cumulativo de 23/12 (R01–R04)
+Recebidos os documentos 00–09 (o próprio pacote se declara não liberado para execução) e as 81 capturas, iguais por SHA-256 ao índice de 21/12. Leitura estática em `e8443c8b`; nada abaixo foi executado.
+
+| Pedido do pacote | No código hoje |
+|---|---|
+| R03: leitura do link reutilizável, vários aparelhos (contrato 05) | **Contrário.** O link abre uma única sessão (`exchangeToken`, `single_use_v1`, R255); a sessão dura no máximo 30 min. Quem abrir primeiro (inclusive o operador) consome o link. |
+| R03: gerar outro link sem invalidar o anterior | Não existe. Há um grant por pedido; `issueGrant` responde `already_active` até haver revogação. |
+| R03: validade pelo ciclo de vida do pedido | Prazo fixo pedido na emissão (automático 45/90 min, manual 90, limite 1440). Nenhum caminho muda o status ao vencer, então reemitir depois do vencimento também exige revogar antes. |
+| R02: cliente pede retorno (link ou WhatsApp) e operador confirma, ajusta ou rejeita | Não encontrei por busca no Entregas. Capturas #13–#20 e #40–#42 são a referência. |
+| R04: localização e referência enviadas pelo cliente, com seleção quando há vários pedidos | Não encontrei por busca no Entregas (a geolocalização existente é a do aparelho do operador). Capturas #21–#23 e #46–#50. |
+
+R03 é mudança deliberada de um contrato de segurança: o mandato do proprietário pede leitura reutilizável, então o redesenho separa leitura (reutilizável, escopo de um pedido) de ações (pedir retorno, enviar localização) e benefícios, com revogação e limite de abuso mantidos. A janela após a entrega segue sem definição (decisão 4, abaixo).
+
+4. Por quanto tempo o acompanhamento continua abrindo depois da entrega concluída?
+
+Fontes listadas no `SHA256SUMS` e ainda não recebidas: pareceres de auditoria de 23/12 (Entregas e Site), BA01–BA28, Mapa de momentos do Bão, Documento consolidado, R9-RELATORIOS e Prompt de links.
