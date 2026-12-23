@@ -12,7 +12,7 @@
  *   node scripts/hml/muse-hml-tracking.cjs status|restore|reset
  *   node scripts/hml/muse-hml-tracking.cjs advance|issue <recebido|preparando|pronto|saiu>
  */
-const ACTIONS = new Set(['status', 'restore', 'prepare', 'reset', 'advance', 'issue']);
+const ACTIONS = new Set(['status', 'restore', 'prepare', 'reset', 'advance', 'issue', 'seed_operation', 'reset_operation']);
 const SCENARIOS = new Set(['recebido', 'preparando', 'pronto', 'saiu']);
 const HML_HOST = /^https:\/\/[a-z0-9-]+-tracking-hml[a-z0-9-]*\.vercel\.app$/;
 

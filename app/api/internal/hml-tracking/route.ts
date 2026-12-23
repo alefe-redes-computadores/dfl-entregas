@@ -6,6 +6,7 @@ import { capabilities, confirmInternalDelivery, issueGrant, revokeGrant, reconci
 import { canonicalOrderKey } from '@/lib/tracking/gate1/core';
 import { HML_MARK, HML_ROUTE_ID, HML_TENANT, SCENARIOS, adminProjectIdFrom, buildCapabilities, buildDelivery, buildRoute,
   advancePatch, hmlBuildEnabled, hmlLink, hmlSiteHost, hmlTrackingGate, scenarioDeliveryId, validScenario } from '@/lib/tracking/hml/policy';
+import { buildOperationSeed } from '@/lib/tracking/hml/operation-seed';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -93,6 +94,25 @@ export async function POST(req: NextRequest) {
       return json({ ok: true, changed: true, added: r.added });
     }
     if (action === 'reset') return json({ ok: true, removed: await wipeScenarios() });
+    // Operação fictícia do app real. Semear não sobrescreve o que o auditor já alterou; remover só apaga a marca deste tenant.
+    if (action === 'seed_operation') {
+      let created = 0;
+      for (const doc of buildOperationSeed(Date.now())) {
+        const ref = adminDb.collection(doc.collection).doc(doc.id);
+        if ((await ref.get()).exists) continue;
+        await ref.set(doc.data); created++;
+      }
+      return json({ ok: true, created });
+    }
+    if (action === 'reset_operation') {
+      let removed = 0;
+      for (const doc of buildOperationSeed(Date.now())) {
+        const ref = adminDb.collection(doc.collection).doc(doc.id), snap = await ref.get();
+        if (!snap.exists || snap.data()?.[HML_MARK] !== true || snap.data()?.tenant_id !== HML_TENANT) continue;
+        await ref.delete(); removed++;
+      }
+      return json({ ok: true, removed });
+    }
     return json({ ok: false, code: 'BAD_ACTION' }, 400);
   } catch { return json({ ok: false, code: 'UNAVAILABLE' }, 503); }
 }

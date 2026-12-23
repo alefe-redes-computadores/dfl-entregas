@@ -8,7 +8,7 @@ import {compatibleFinancialClaims,financialEpochBuild,LegacyCutoverPendingError}
 import {enrollFinancialSession} from '@/lib/operation/financial-epoch-client';
 import {archiveDraftsAndCarryAttempts} from '@/lib/operation/financial-cutover-recovery';
 import { LogIn, LockKeyhole, LogOut } from 'lucide-react';
-import { isSuperadminUid } from '@/lib/access/roles';
+import { DFL_SUPERADMIN_UID, isSuperadminUid } from '@/lib/access/roles';
 import { StaffPortal } from '@/components/access/StaffPortal';
 import { StaffLinkRequest } from '@/components/access/StaffLinkRequest';
 import { isIsolatedStaffOrigin } from '@/lib/access/staffOrigin';
@@ -23,6 +23,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   const logout = useAppStore((state) => state.logout);
 
   const [enrollmentUser,setEnrollmentUser]=useState<User|null>(null);
+  const [hmlOperator,setHmlOperator]=useState<string|null>(null);
   const hasInitializedRef = useRef(false);
   const initializedUidRef = useRef<string | null>(null);
 
@@ -43,7 +44,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
         setEnrollmentUser(!allowed?currentUser:null);
         useAppStore.setState({user:operationalUser,authLoaded:true});
       };
-      if(financialEpochBuild&&currentUser&&isSuperadminUid(currentUser.uid)){
+      if(financialEpochBuild&&currentUser&&currentUser.uid===DFL_SUPERADMIN_UID){
         // Never leave a previous account operational while checking a new UID.
         const previous=useAppStore.getState().user;
         if(previous&&previous.uid!==currentUser.uid){
@@ -76,7 +77,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
       });
       return () => { window.cancelAnimationFrame(frame); if(timer!==undefined)clearTimeout(timer); };
     }
-  }, [user, authLoaded, hasHydrated]);
+  }, [user, authLoaded, hasHydrated, hmlOperator]);
 
   if (!authLoaded || !hasHydrated) return <StartupScreen authLoaded={authLoaded} hasHydrated={hasHydrated}/>;
 
@@ -119,7 +120,8 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     return <div className="flex min-h-screen flex-col items-center justify-center bg-zinc-950 p-6 text-center text-zinc-100"><h1 className="text-xl font-bold">Area exclusiva da equipe</h1><p className="mt-3 text-sm text-zinc-400">Para gerenciar o aplicativo, acesse o endereco administrativo.</p><button type="button" onClick={() => void logout()} className="mt-6 rounded-xl border border-zinc-700 px-6 py-3">Sair da conta</button></div>;
   }
 
-  if (!isSuperadminUid(user.uid)) {
+  // Comparação literal: a concessão HML nunca pula a consulta ao servidor nem desmonta o gate.
+  if (user.uid !== DFL_SUPERADMIN_UID) {
     // Trava dupla: o Portal so monta com flag EXPLICITA no build.
     // Sem rules homologadas, nenhuma conta le staff_accounts.
     if (process.env.NEXT_PUBLIC_DFL_STAFF_PORTAL_ENABLED === 'true'
@@ -141,7 +143,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
       </div>
     );
     // Conta de teste HML: decisão do servidor (hmlAccess); em produção o build nem consulta (fallback imediato).
-    return hmlClientBuild() ? <HmlTesterGate fallback={denied} logout={logout} /> : denied;
+    return hmlClientBuild() ? <HmlTesterGate key={user.uid} uid={user.uid} fallback={denied} logout={logout} onGranted={setHmlOperator}>{children}</HmlTesterGate> : denied;
   }
 
   return <>{children}</>;

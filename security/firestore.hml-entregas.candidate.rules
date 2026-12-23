@@ -1,21 +1,16 @@
-// DFL ENTREGAS HML - REGRA CANDIDATA, NAO PUBLICAR SEM AUTORIZACAO DO DONO.
-// Projeto Firebase: dfl-finance (homologacao). Regras sao UNICAS por projeto: este texto precisa ser MESCLADO
-// com firestore.hml.rules do Site (baseline DENY ALL), nunca publicado por cima dele. Ver docs/DFL-HML-ANDROID-INFRAESTRUTURA-20261221.md.
-// Principio: deny-by-default; somente UIDs de TESTE listados abaixo leem/escrevem; nada de producao e referenciado.
-// Reversao: republicar o baseline DENY ALL (match /{document=**} { allow read, write: if false; }).
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    // UIDs de contas EXCLUSIVAS de teste (mesma allowlist de DFL_TRACKING_HML_TESTER_UIDS na Vercel HML).
-    // O Muse opera o Centro HML pela API (Admin SDK), que NAO passa por estas regras: sem acesso direto por padrao.
-    // Se o dono quiser leitura direta, ela e SOMENTE LEITURA de documentos marcados hmlSynthetic; nunca escrita.
-    // Revogar: remover o UID daqui, de DFL_TRACKING_HML_TESTER_UIDS (ou listar em DFL_TRACKING_HML_REVOKED_UIDS) e republicar.
-    function hmlTester() {
-      return request.auth != null
-        && request.auth.uid in ['REPLACE_WITH_HML_TESTER_UID'];
+// DFL ENTREGAS HML - BLOCO A MESCLAR nas regras HML do Site (firestore.hml.rules), nunca publicar sozinho.
+// Projeto Firebase: dfl-finance (homologação, somente dados fictícios). Produção não usa este arquivo.
+// Depende de isAdmin() do Site: proprietário (e-mail verificado) ou conta de teste Google liberada em hml_admins
+// (revogação: active=false em hml_admins/{email}). O bloco vai ANTES do "match /{document=**}" final (deny).
+// --- INICIO ENTREGAS ---
+    match /{colecao}/{caminho=**} {
+      allow read, write: if isAdmin() && colecao in [
+        'deliveries', 'routes', 'customers', 'motoboys', 'motoboy_adjustments', 'team_members', 'worker_schedule_v72',
+        'operational_expenses', 'fuelings', 'store', 'store_settings', 'owner_profile', 'device_slots', 'route_sequence_claims',
+        'stock_products', 'stock_supplies', 'stock_suppliers', 'stock_movements', 'stock_catalog',
+        'customer_places', 'customer_place_destinations', 'customer_place_orders', 'customer_identity_decisions',
+        'ifood_pending_confirmations', 'integration_outbox', 'integration_checkpoints',
+        'manual_next_stop_transitions_v2', 'manual_pickup_events_v2', 'r76_kitchen_stage_events_v1',
+        'reverse_terminal_r18', 'reverse_recovery_v3'];
     }
-    match /{document=**} {
-      allow read: if hmlTester() && resource.data.hmlSynthetic == true;
-    }
-  }
-}
+// --- FIM ENTREGAS ---

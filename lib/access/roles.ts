@@ -1,6 +1,15 @@
 /** DFL V111 R21: perfis em preparacao; nao autorizam acesso ao Firebase por si so. */
 export const DFL_SUPERADMIN_UID = 'zIfbMxD1SQNvtlX9y6YUsEz2TXC3' as const;
-export const isSuperadminUid = (uid: string | null | undefined): boolean => uid === DFL_SUPERADMIN_UID;
+/** Homologação isolada (dfl-finance): depois que o servidor aprova a conta de teste, o NAVEGADOR a trata como
+ * operadora do app para auditar os componentes reais. Inerte em produção e no APK (outro projeto Firebase) e
+ * inexistente no servidor, onde a conta de teste nunca ganha privilégio. */
+let hmlOperatorUid: string | null = null;
+export function grantHmlOperator(uid: string): void {
+  if (typeof window !== 'undefined' && process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID === 'dfl-finance') hmlOperatorUid = uid;
+}
+export function revokeHmlOperator(): void { hmlOperatorUid = null; }
+export const isSuperadminUid = (uid: string | null | undefined): boolean =>
+  uid === DFL_SUPERADMIN_UID || (hmlOperatorUid !== null && uid === hmlOperatorUid);
 
 export const ACCESS_AREAS = [
   { id: 'home', label: 'Inicio', description: 'Resumo operacional autorizado', group: 'Geral' },

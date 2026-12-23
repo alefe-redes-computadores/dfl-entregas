@@ -24,4 +24,10 @@ Sem segredos, UIDs ou tokens neste documento.
 ## Gates cobertos (`scripts/test-hml-tracking-gate.cjs`, rodado no CI `hml-tracking-gate`)
 Autorizada · não autorizada · revogada (incl. UID legado) · tenant errado · opt-in off/ausente · projeto/credencial produtiva · navegador produtivo · ambiente de produção · mensageria real ativa · UID inválido · limite de lista · paridade API × AuthGuard · resposta sem vazamento · `initData` só do superadmin · superadmin fora da allowlist · dados não fictícios intactos · regras só-leitura sintética.
 
-Limite declarado: a visualização operacional completa do app (Home, Rotas etc.) continua exclusiva do superadministrador, porque sua camada de dados grava no tenant; o Muse homologa o Centro e as jornadas Site↔Entregas fictícias.
+## App real na HML (23/12/2026)
+A conta aprovada pelo servidor passa a usar o aplicativo real (Início, Pedidos, Loja, Rotas, Relatórios, Acertos, Estoque, formulários e prévias), não uma cópia. Substitui o limite anterior (só o Centro de Acompanhamento).
+- Concessão somente no navegador de um build `dfl-finance` (`grantHmlOperator`); no servidor a conta continua sem privilégio e as APIs administrativas respondem 403.
+- A HML web envia CSP `connect-src` restrita (próprio site e Google/Firebase): nenhuma conexão alcança a produção. WhatsApp/telefone ficam bloqueados; a prévia permanece.
+- Dados: regras em `security/firestore.hml-entregas.candidate.rules`, mescladas nas regras HML do Site. Liberação e revogação pelo `hml_admins` do Site (imediata) e por `DFL_TRACKING_HML_REVOKED_UIDS` (na próxima publicação).
+- Cenários: botão "Opções → Carregar cenários" (ou `muse-hml-tracking.cjs seed_operation`); não sobrescreve alterações do auditor. "Remover cenários" apaga só os documentos sintéticos semeados; o que o auditor criar permanece.
+- Diferenças em relação à APK: Epoch1/FIN01 desligados na HML web; integrações Site↔Entregas que dependem do servidor respondem 403 (usar o Centro de Acompanhamento); recursos nativos Android não existem no navegador.

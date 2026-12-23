@@ -76,3 +76,8 @@ Ainda abaixo do padrão: cadastro de pedido (leitor iFood), cartões aninhados n
 ## Candidata HML intermediária (23/12/2026)
 
 Publicação pedida pelo proprietário para a auditoria do Muse. Código certificado: `5eadd366` (gate local com 416 suítes, CI completo e laboratório de navegador 320–430 px verdes); o commit marcado difere dele só neste registro. Antes de qualquer seed, reset ou restauração hospedados: `status` do Muse aprovando os gates. Sem merge e sem publicação produtiva.
+
+## Cobertura HML e APK 757 (23/12/2026)
+- APK candidata 757 gerada de `14b36f06` (run 51304497426), entregue ao proprietário para homologação física. Não muda com a infraestrutura HML abaixo.
+- HML web passa a abrir o app real para contas de teste autorizadas (ver `DFL-HML-AUTORIDADE-PERMANENTE-20261221.md`). Pendências do proprietário: `DFL_TRACKING_HML_TESTER_UIDS` no projeto HML e publicação das regras mescladas no `dfl-finance`.
+

@@ -17,7 +17,9 @@ const docs = read('docs/DFL-V111-R21-SECURITY.md');
 expect(roles.includes(uid) && roles.includes('isSuperadminUid'), 'UID do superadministrador e predicado centralizado');
 expect(roles.includes("activation: 'not_enabled'"), 'Cadastros sem ativacao real');
 expect(roles.includes('staff_admin') && roles.includes('purchases_write') && roles.includes('deliveries_complete'), 'Permissoes granulares tipadas');
-expect(guard.includes('isSuperadminUid(user.uid)') && guard.includes('!isSuperadminUid(user.uid)'), 'AuthGuard bloqueia outros logins e initData');
+// O bloqueio compara o UID literal: a concessão da conta de teste HML (dfl-finance) nunca pula esta barreira.
+expect(guard.includes('user && isSuperadminUid(user.uid) && hasHydrated') && guard.includes('if (user.uid !== DFL_SUPERADMIN_UID) {') && guard.includes(': denied;'), 'AuthGuard bloqueia outros logins e initData');
+expect(roles.includes("process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID === 'dfl-finance') hmlOperatorUid = uid"), 'Concessão de teste só existe no Firebase de homologação');
 expect(guard.includes('logout') && guard.includes('Acesso nao liberado'), 'Tela de negacao oferece saida');
 const guarded = layout.slice(layout.indexOf('<AuthGuard>'), layout.indexOf('</AuthGuard>'));
 expect(guarded.includes('<StoreAutomation />') && guarded.includes('<RouteOperations />'), 'Automacoes privadas dentro do AuthGuard');

@@ -2,7 +2,7 @@
 /** Prova hermética: gate do Centro de Homologação do Acompanhamento (sem rede/Firestore/WhatsApp). */
 const assert = require('node:assert/strict'), fs = require('node:fs'), ts = require('typescript');
 const load = (file) => { const out = ts.transpileModule(fs.readFileSync(file, 'utf8'), { fileName: file, compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const m = { exports: {} }; new Function('require', 'module', 'exports', out)(require, m, m.exports); return m.exports; };
+  const m = { exports: {} }; new Function('require', 'module', 'exports', out)((id) => id === './policy' ? load('lib/tracking/hml/policy.ts') : require(id), m, m.exports); return m.exports; };
 const p = load('lib/tracking/hml/policy.ts'), core = load('lib/tracking/gate1/core.ts');
 let n = 0; const ok = (c, msg) => { assert.ok(c, msg); n++; };
 const base = { DFL_HML_TRACKING_ENABLED: '1', DFL_TRACKING_TENANT_ID: 'DFL_HML_A', NEXT_PUBLIC_FIREBASE_PROJECT_ID: 'dfl-finance', DFL_TRACKING_HML_OWNER_UID: 'hmlOwnerUid001', DFL_TRACKING_HML_OWNER_OPT_IN: '1' };
@@ -87,6 +87,22 @@ console.log(`ok hml tracking gate (${n} checks)`);
   ok(p.hmlTesterUids(env).length === 3 && !p.hmlTesterUids(env).includes('zIfbMxD1SQNvtlX9y6YUsEz2TXC3'), 'allowlist não contém superadmin produtivo');
   // Dados: o Centro só opera documentos hmlSynthetic do tenant; mensageria real inexistente na rota.
   ok(/\[HML_MARK\] !== true \|\| snap\.data\(\)\?\.tenant_id !== HML_TENANT\) continue/.test(rt), 'wipe só toca sintético do tenant (dados não fictícios intactos)');
-  ok(fs.readFileSync('security/firestore.hml-entregas.candidate.rules', 'utf8').includes('resource.data.hmlSynthetic == true'), 'regras: leitura direta apenas de sintético');
+  // App real na HML: concessão só no navegador dfl-finance, nunca no servidor nem em produção.
+  const rulesTxt = fs.readFileSync('security/firestore.hml-entregas.candidate.rules', 'utf8');
+  const block = rulesTxt.slice(rulesTxt.indexOf('// --- INICIO ENTREGAS ---'), rulesTxt.indexOf('// --- FIM ENTREGAS ---'));
+  ok(/allow read, write: if isAdmin\(\) && colecao in \[/.test(block) && (block.match(/allow /g) || []).length === 1 && !/if true|request\.auth/.test(block), 'regras: só administradores HML do Site, sem caminho aberto');
+  ok(!/tracking_|staff_|integration_messaging|dfl_financial|'Pedidos'|'settings'/.test(block), 'regras: acompanhamento, equipe, finanças e coleções do Site fora do bloco');
+  const roles = fs.readFileSync('lib/access/roles.ts', 'utf8');
+  ok(/typeof window !== 'undefined' && process\.env\.NEXT_PUBLIC_FIREBASE_PROJECT_ID === 'dfl-finance'\) hmlOperatorUid = uid/.test(roles), 'concessão exige navegador e projeto de homologação');
+  const walkFiles = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walkFiles(dir + '/' + e.name) : [dir + '/' + e.name]);
+  ok(['app/api', 'lib/integration/server', 'lib/tracking'].flatMap(walkFiles).every((f) => !/grantHmlOperator/.test(fs.readFileSync(f, 'utf8'))), 'servidor nunca concede operação');
+  ok(/user\.uid !== DFL_SUPERADMIN_UID\)/.test(gd) && /currentUser\.uid===DFL_SUPERADMIN_UID/.test(gd), 'gate e sessão financeira comparam o superadmin literal');
+  const cfg = fs.readFileSync('next.config.js', 'utf8');
+  ok(/const hmlWeb = [^\n]*=== 'dfl-finance' && process\.env\.DFL_STATIC_EXPORT !== '1'/.test(cfg) && /connect-src 'self'/.test(cfg) && !/dfl-entregas\.vercel\.app|dafamilialanches/.test(cfg), 'CSP só na HML web, sem host de produção');
+  ok(/wa\\\.me/.test(gt) && /window\.open = open/.test(gt), 'mensageria externa bloqueada e restaurada ao sair');
+  const seed = load('lib/tracking/hml/operation-seed.ts').buildOperationSeed(now);
+  ok(seed.length > 15 && seed.every((d) => d.id.startsWith('dfl-hml-op-') && d.data.hmlSynthetic === true && d.data.tenant_id === 'DFL_HML_A' && block.includes("'" + d.collection + "'")), 'cenários: marcados, do tenant e cobertos pelas regras');
+  ok(seed.every((d) => !d.data.phone || String(d.data.phone).startsWith('00')) && !/@/.test(JSON.stringify(seed)), 'cenários sem telefone discável nem e-mail');
+  ok(rt.indexOf("action === 'seed_operation'") > rt.indexOf('await authorizedOwner(') && /reset_operation[\s\S]*HML_MARK\] !== true \|\| snap\.data\(\)\?\.tenant_id !== HML_TENANT\) continue/.test(rt), 'cenários exigem autorização e a remoção só toca o sintético do tenant');
 }
 console.log(`test-hml-tracking-gate (autoridade permanente): ${n} verificações acumuladas ok.`);
