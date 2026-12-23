@@ -21,7 +21,7 @@ export async function paintDflBrand(ctx: CanvasRenderingContext2D, x: number, y:
     ctx.save();ctx.beginPath();roundedCanvasPath(ctx, x, y, size, size, Math.round(size * .27));ctx.clip();
     ctx.drawImage(logo, x, y, size, size);ctx.restore();
   } catch {
-    ctx.fillStyle = '#34d399';ctx.font = `900 ${Math.round(size * .37)}px Arial`;
+    ctx.fillStyle = '#34d399';ctx.font = `700 ${Math.round(size * .37)}px Figtree, Arial`;
     ctx.textAlign = 'center';ctx.fillText('DFL', x + size / 2, y + size * .64);ctx.textAlign = 'left';
   }
 }

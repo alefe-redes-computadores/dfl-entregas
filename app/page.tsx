@@ -548,9 +548,9 @@ export default function HomePage() {
             {pendingCounterCount > 0 && <span className="text-zinc-400">{pendingCounterCount} balcão</span>}
             {platformCounts.map(({channel,count})=><span key={channel} className={channelTone[channel].split(' ').pop()}>{count} {platformNames[channel]}</span>)}
           </div>
-          {storePaymentsToCheck.length > 0 && <div className="py-1"><LigeiroInsight domain="financeiro" context="Conferência de recebimento" attention
-            title="Confira o pagamento antes de entregar"
-            detail={storePaymentsToCheck.length === 1 ? `O pedido de ${deliveryCustomerDisplayName(storePaymentsToCheck[0])} ainda não tem recebimento confirmado.` : `${storePaymentsToCheck.length} pedidos ainda não têm recebimento confirmado.`}
+          {storePaymentsToCheck.length > 0 && <div className="py-1"><LigeiroInsight domain="financeiro" context="Recebimento" attention
+            title="Confira antes de entregar"
+            detail={storePaymentsToCheck.length === 1 ? `${deliveryCustomerDisplayName(storePaymentsToCheck[0])} está com o pagamento pendente.` : `${storePaymentsToCheck.length} pedidos estão com o pagamento pendente.`}
             action={storePaymentsToCheck.length === 1 ? 'Conferir pedido' : 'Ver pedidos'}
             onAction={() => { if (storePaymentsToCheck.length === 1) router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(storePaymentsToCheck[0].id)}&date=${encodeURIComponent(selectedDateKey)}`,true)); else { setStoreOrdersOpen(true); writeAccordionFlag(`home:store:${selectedDateKey}`,true); } }}/></div>}
 

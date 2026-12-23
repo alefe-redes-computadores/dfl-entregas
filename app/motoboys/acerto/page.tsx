@@ -450,24 +450,24 @@ function Content(){
       const write=(value:string,x:number,y:number,font:string,color:string,width=940)=>{ctx.font=font;ctx.fillStyle=color;ctx.textAlign='left';ctx.fillText(paintFittedText(ctx,value,width),x,y);};
       const right=(value:string,y:number,font:string,color:string)=>{ctx.textAlign='right';ctx.font=font;ctx.fillStyle=color;ctx.fillText(value,995,y);ctx.textAlign='left';};
       const middle=(value:string,x:number,y:number,font:string,color:string)=>{ctx.textAlign='center';ctx.font=font;ctx.fillStyle=color;ctx.fillText(value,x,y);ctx.textAlign='left';};
-      write('DA FAMÍLIA LANCHES',190,103,'800 28px Arial','#34d399',790);
-      write(exportPolicy.detailed?'Demonstrativo da diária':'Acerto da diária',190,148,'900 41px Arial','#f8fafc',820);
-      write(existing.motoboy_name||motoboy.name,64,238,'900 50px Arial','#f8fafc',900);
-      write(fromKey(date).toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'}),65,283,'600 25px Arial','#94a3b8',860);
+      write('DA FAMÍLIA LANCHES',190,103,'650 28px Figtree, Arial','#34d399',790);
+      write(exportPolicy.detailed?'Demonstrativo da diária':'Acerto da diária',190,148,'700 41px Figtree, Arial','#f8fafc',820);
+      write(existing.motoboy_name||motoboy.name,64,238,'700 50px Figtree, Arial','#f8fafc',900);
+      write(fromKey(date).toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'}),65,283,'600 25px Figtree, Arial','#94a3b8',860);
       round(48,heroTop,984,heroHeight,30,existing.settlement_direction==='store_credit'?'#831843':'#065f46');
-      write(net!==null?'Valor líquido registrado':'Acerto registrado',80,heroTop+52,'800 28px Arial','#d1fae5',910);
-      write(`R$ ${money(net??gross)}`,80,heroTop+128,'900 68px Arial','#ffffff',850);
-      write(existing.settlement_balance_disposition==='settled'?'Quitação registrada':'Acerto registrado',80,heroTop+168,'700 23px Arial','#e2e8f0',910);
-      if(tilesRec.length){const gap=14,w=(984-gap*(tilesRec.length-1))/tilesRec.length;tilesRec.forEach((tile,i)=>{const x=48+i*(w+gap);round(x,tilesTop,w,104,24,'#10282b');middle(tile.value,x+w/2,tilesTop+56,'900 40px Arial','#f8fafc');middle(tile.head,x+w/2,tilesTop+88,'700 21px Arial','#94a3b8');});}
-      const rowOf=(name:string,value:string,y:number,color:string)=>{write(name,82,y,'700 25px Arial','#c1c7ce',570);right(value,y,'900 28px Arial',color);};
+      write(net!==null?'Valor líquido registrado':'Acerto registrado',80,heroTop+52,'650 28px Figtree, Arial','#d1fae5',910);
+      write(`R$ ${money(net??gross)}`,80,heroTop+128,'700 68px Figtree, Arial','#ffffff',850);
+      write(existing.settlement_balance_disposition==='settled'?'Quitação registrada':'Acerto registrado',80,heroTop+168,'600 23px Figtree, Arial','#e2e8f0',910);
+      if(tilesRec.length){const gap=14,w=(984-gap*(tilesRec.length-1))/tilesRec.length;tilesRec.forEach((tile,i)=>{const x=48+i*(w+gap);round(x,tilesTop,w,104,24,'#10282b');middle(tile.value,x+w/2,tilesTop+56,'700 40px Figtree, Arial','#f8fafc');middle(tile.head,x+w/2,tilesTop+88,'600 21px Figtree, Arial','#94a3b8');});}
+      const rowOf=(name:string,value:string,y:number,color:string)=>{write(name,82,y,'600 25px Figtree, Arial','#c1c7ce',570);right(value,y,'700 28px Figtree, Arial',color);};
       round(48,compTop,984,compHeight,27,'#171b20');
-      write('Composição da diária',80,compTop+50,'900 27px Arial','#d4d4d8',900);
+      write('Composição da diária',80,compTop+50,'700 27px Figtree, Arial','#d4d4d8',900);
       comp.forEach((row,i)=>rowOf(row.name,row.value,compTop+104+i*54,row.color));
       if(net!==null){const y=compTop+104+comp.length*54;ctx.fillStyle='#343b42';ctx.fillRect(81,y-30,913,2);rowOf('Total líquido',`R$ ${money(net)}`,y+16,'#6ee7b7');}
-      if(cash.length){round(48,cashTop,984,cashHeight,27,'#102229');write('Conferência de caixa',80,cashTop+50,'900 27px Arial','#7dd3fc',900);cash.forEach((row,i)=>rowOf(row.name,row.value,cashTop+104+i*46,row.color));if(exportPolicy.detailed&&existing.settlement_cash_conference_confirmed===true)write('✓ Conferência confirmada pelo operador',82,cashTop+cashHeight-22,'700 21px Arial','#6ee7b7',900);}
-      if(extra.length){round(48,extraTop,984,extraHeight,27,'#171b20');write('Ajustes do dia',80,extraTop+50,'900 27px Arial','#d4d4d8',900);extra.forEach((row,i)=>{const y=extraTop+104+i*50;write(row.label,82,y,'700 22px Arial','#94a3b8',420);right(paintFittedText(ctx,row.value,470),y,'800 22px Arial','#f8fafc');});}
-      noteLines.forEach((line,i)=>write(line,66,height-112-noteLines.length*34+i*34+6,'600 22px Arial','#94a3b8',950));
-      middle('Obrigado pelo trabalho!',540,height-50,'800 30px Arial','#a7f3d0');
+      if(cash.length){round(48,cashTop,984,cashHeight,27,'#102229');write('Conferência de caixa',80,cashTop+50,'700 27px Figtree, Arial','#7dd3fc',900);cash.forEach((row,i)=>rowOf(row.name,row.value,cashTop+104+i*46,row.color));if(exportPolicy.detailed&&existing.settlement_cash_conference_confirmed===true)write('✓ Conferência confirmada pelo operador',82,cashTop+cashHeight-22,'600 21px Figtree, Arial','#6ee7b7',900);}
+      if(extra.length){round(48,extraTop,984,extraHeight,27,'#171b20');write('Ajustes do dia',80,extraTop+50,'700 27px Figtree, Arial','#d4d4d8',900);extra.forEach((row,i)=>{const y=extraTop+104+i*50;write(row.label,82,y,'600 22px Figtree, Arial','#94a3b8',420);right(paintFittedText(ctx,row.value,470),y,'650 22px Figtree, Arial','#f8fafc');});}
+      noteLines.forEach((line,i)=>write(line,66,height-112-noteLines.length*34+i*34+6,'600 22px Figtree, Arial','#94a3b8',950));
+      middle('Obrigado pelo trabalho!',540,height-50,'650 30px Figtree, Arial','#a7f3d0');
       const dataUrl=validatedReceiptPng(canvas);
       preparedImages.push({dataUrl,filename:'acerto-registrado-'+date+'-'+exportPolicy.suffix+'.png'});
     }else{
@@ -526,26 +526,26 @@ function Content(){
     await paintDflBrand(ctx,64,65,102);
     const label=(value:string,x:number,y:number,font:string,color:string,maxWidth:number)=>{ctx.textAlign='left';ctx.font=font;ctx.fillStyle=color;ctx.fillText(paintFittedText(ctx,value,maxWidth),x,y);};
     // Nomes encolhem antes de cortar: reticências só quando nem o tamanho mínimo comporta.
-    const fitted=(value:string,x:number,y:number,weight:string,size:number,min:number,color:string,maxWidth:number)=>{let px=size;ctx.font=`${weight} ${px}px Arial`;while(px>min&&ctx.measureText(value).width>maxWidth)ctx.font=`${weight} ${--px}px Arial`;label(value,x,y,ctx.font,color,maxWidth);};
+    const fitted=(value:string,x:number,y:number,weight:string,size:number,min:number,color:string,maxWidth:number)=>{let px=size;ctx.font=`${weight} ${px}px Figtree, Arial`;while(px>min&&ctx.measureText(value).width>maxWidth)ctx.font=`${weight} ${--px}px Figtree, Arial`;label(value,x,y,ctx.font,color,maxWidth);};
     const centered=(value:string,x:number,y:number,font:string,color:string)=>{ctx.textAlign='center';ctx.font=font;ctx.fillStyle=color;ctx.fillText(value,x,y);ctx.textAlign='left';};
-    label('DA FAMÍLIA LANCHES',190,103,'800 28px Arial','#34d399',790);
-    label(exportPolicy.detailed?'Demonstrativo da diária':'Acerto da diária',190,148,'900 41px Arial','#f8fafc',820);
-    fitted(motoboy.name,64,238,'900',50,32,'#f8fafc',950);
-    label(fromKey(date).toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'}),65,283,'600 25px Arial','#94a3b8',860);
+    label('DA FAMÍLIA LANCHES',190,103,'650 28px Figtree, Arial','#34d399',790);
+    label(exportPolicy.detailed?'Demonstrativo da diária':'Acerto da diária',190,148,'700 41px Figtree, Arial','#f8fafc',820);
+    fitted(motoboy.name,64,238,'700',50,32,'#f8fafc',950);
+    label(fromKey(date).toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'}),65,283,'600 25px Figtree, Arial','#94a3b8',860);
     // Resultado primeiro; quitação registrada não é comprovante de transferência.
     round(48,heroTop,984,heroHeight,30,data.settlementDirection==='store_credit'?'#831843':data.settlementDirection==='settled'?'#243641':'#065f46');
     const direction=data.settlementDirection==='store_credit'?'Você devolve à loja':data.settlementDirection==='settled'?(existing?'Acerto quitado':'Prévia · sem diferença a acertar'):(existing?'Valor líquido da diária':data.settlementDirection==='motoboy_credit'?'A receber da loja (previsto)':'Valor líquido previsto');
-    label(direction,80,heroTop+52,'800 28px Arial','#d1fae5',910);
-    label(`R$ ${money(data.balance)}`,80,heroTop+128,'900 68px Arial','#ffffff',850);
-    label(existing?'Quitação registrada':'Prévia · aguardando conferência',80,heroTop+168,'700 23px Arial','#e2e8f0',910);
+    label(direction,80,heroTop+52,'650 28px Figtree, Arial','#d1fae5',910);
+    label(`R$ ${money(data.balance)}`,80,heroTop+128,'700 68px Figtree, Arial','#ffffff',850);
+    label(existing?'Quitação registrada':'Prévia · aguardando conferência',80,heroTop+168,'600 23px Figtree, Arial','#e2e8f0',910);
     const tileGap=14,tileWidth=(984-tileGap*(tiles.length-1))/tiles.length;
-    tiles.forEach((tile,index)=>{const x=48+index*(tileWidth+tileGap);round(x,tilesTop,tileWidth,tilesHeight,24,'#10282b');centered(tile.value,x+tileWidth/2,tilesTop+56,'900 40px Arial','#f8fafc');centered(tile.head,x+tileWidth/2,tilesTop+88,'700 21px Arial','#94a3b8');});
+    tiles.forEach((tile,index)=>{const x=48+index*(tileWidth+tileGap);round(x,tilesTop,tileWidth,tilesHeight,24,'#10282b');centered(tile.value,x+tileWidth/2,tilesTop+56,'700 40px Figtree, Arial','#f8fafc');centered(tile.head,x+tileWidth/2,tilesTop+88,'600 21px Figtree, Arial','#94a3b8');});
     // Sem acréscimo nem abatimento, a composição só repetiria o valor do destaque.
     if(showTotal){round(48,compTop,984,compHeight,27,'#171b20');
-    label('Composição da diária',80,compTop+50,'900 27px Arial','#d4d4d8',900);}
+    label('Composição da diária',80,compTop+50,'700 27px Figtree, Arial','#d4d4d8',900);}
     const financeRow=(name:string,value:string,y:number,color='#f8fafc')=>{
-      label(name,82,y,'700 25px Arial','#c1c7ce',570);
-      ctx.textAlign='right';ctx.font='900 28px Arial';ctx.fillStyle=color;ctx.fillText(value,995,y);ctx.textAlign='left';
+      label(name,82,y,'600 25px Figtree, Arial','#c1c7ce',570);
+      ctx.textAlign='right';ctx.font='700 28px Figtree, Arial';ctx.fillStyle=color;ctx.fillText(value,995,y);ctx.textAlign='left';
     };
     if(showTotal)compositionRows.forEach((row,index)=>financeRow(row.name,row.value,compTop+104+index*54,row.color));
     const totalY=compTop+104+compositionRows.length*54;
@@ -553,30 +553,30 @@ function Content(){
     financeRow(data.excessDeductions>0?'Abatimentos excedentes':'Total líquido',`R$ ${money(data.excessDeductions>0?data.excessDeductions:data.liquidFee)}`,totalY+16,data.excessDeductions>0?'#fbbf24':'#6ee7b7');}
     if(cashRows.length){
       round(48,cashTop,984,cashHeight,27,'#102229');
-      label('Conferência de caixa',80,cashTop+50,'900 27px Arial','#7dd3fc',900);
+      label('Conferência de caixa',80,cashTop+50,'700 27px Figtree, Arial','#7dd3fc',900);
       cashPlain.forEach((row,index)=>financeRow(row.label,`R$ ${money(row.value)}`,cashTop+104+index*46,row.color));
       let noteY=cashTop+104+cashPlain.length*46;
       // A devolução é o que o operador confere: separada das parcelas e em destaque.
-      if(cashReturn){ctx.fillStyle='#2b4650';ctx.fillRect(81,noteY-26,913,2);label(cashReturn.label,82,noteY+30,'900 30px Arial','#f8fafc',560);ctx.textAlign='right';ctx.font='900 44px Arial';ctx.fillStyle=cashReturn.color;ctx.fillText(`R$ ${money(cashReturn.value)}`,995,noteY+34);ctx.textAlign='left';noteY+=84;}
+      if(cashReturn){ctx.fillStyle='#2b4650';ctx.fillRect(81,noteY-26,913,2);label(cashReturn.label,82,noteY+30,'700 30px Figtree, Arial','#f8fafc',560);ctx.textAlign='right';ctx.font='700 44px Figtree, Arial';ctx.fillStyle=cashReturn.color;ctx.fillText(`R$ ${money(cashReturn.value)}`,995,noteY+34);ctx.textAlign='left';noteY+=84;}
       if(cashKept){financeRow(cashKept.label,`R$ ${money(cashKept.value)}`,noteY,cashKept.color);noteY+=46;}
-      if(changeRule){label(changeRule,80,noteY,'600 22px Arial','#a8b3c2',915);noteY+=36;}
+      if(changeRule){label(changeRule,80,noteY,'600 22px Figtree, Arial','#a8b3c2',915);noteY+=36;}
       // Fundo de troco é um bloco próprio: não se soma nem se abate da devolução.
       if(bagFund>0){
         // Separado por linha, sem caixa dentro de caixa.
         ctx.fillStyle='#2b4650';ctx.fillRect(81,noteY-14,913,2);
-        label(CASH_TERMS.fund,82,noteY+28,'800 26px Arial','#bae6fd',560);
-        ctx.textAlign='right';ctx.font='900 30px Arial';ctx.fillStyle='#f8fafc';ctx.fillText(`R$ ${money(bagFund)}`,995,noteY+28);ctx.textAlign='left';
+        label(CASH_TERMS.fund,82,noteY+28,'650 26px Figtree, Arial','#bae6fd',560);
+        ctx.textAlign='right';ctx.font='700 30px Figtree, Arial';ctx.fillStyle='#f8fafc';ctx.fillText(`R$ ${money(bagFund)}`,995,noteY+28);ctx.textAlign='left';
         if(cashScenario){
-          const amountRow=(name:string,value:number,y:number)=>{label(name,82,y,'700 22px Arial','#cbd5e1',600);ctx.textAlign='right';ctx.font='800 26px Arial';ctx.fillStyle='#f8fafc';ctx.fillText(`R$ ${money(value)}`,995,y);ctx.textAlign='left';};
+          const amountRow=(name:string,value:number,y:number)=>{label(name,82,y,'600 22px Figtree, Arial','#cbd5e1',600);ctx.textAlign='right';ctx.font='650 26px Figtree, Arial';ctx.fillStyle='#f8fafc';ctx.fillText(`R$ ${money(value)}`,995,y);ctx.textAlign='left';};
           amountRow('Saldo estimado do fundo',cashScenario.balance,noteY+70);
           ctx.fillStyle='#2b4650';ctx.fillRect(81,noteY+96,913,2);
-          label('Se todo o troco saiu do fundo',82,noteY+130,'700 22px Arial','#a8b3c2',856);
-          label(`R$ ${money(cashScenario.total)}`,82,noteY+182,'900 38px Arial','#7dd3fc',856);
-          label('Total estimado em espécie',82,noteY+222,'800 23px Arial','#e2e8f0',856);
-          label('Estimativa: confirme a origem do troco no acerto.',82,noteY+256,'600 20px Arial','#a8b3c2',856);
+          label('Se todo o troco saiu do fundo',82,noteY+130,'600 22px Figtree, Arial','#a8b3c2',856);
+          label(`R$ ${money(cashScenario.total)}`,82,noteY+182,'700 38px Figtree, Arial','#7dd3fc',856);
+          label('Total estimado em espécie',82,noteY+222,'650 23px Figtree, Arial','#e2e8f0',856);
+          label('Estimativa: confirme a origem do troco no acerto.',82,noteY+256,'600 20px Figtree, Arial','#a8b3c2',856);
         }else{
-        ctx.font='600 22px Arial';
-        receiptWrapTwo(fundNote,value=>ctx.measureText(value).width<=896).forEach((part,index)=>{if(part)label(part,82,noteY+68+index*30,'600 22px Arial','#cbd5e1',896);});
+        ctx.font='600 22px Figtree, Arial';
+        receiptWrapTwo(fundNote,value=>ctx.measureText(value).width<=896).forEach((part,index)=>{if(part)label(part,82,noteY+68+index*30,'600 22px Figtree, Arial','#cbd5e1',896);});
         }
       }
     }
@@ -584,30 +584,30 @@ function Content(){
     // R286: a versão detalhada acrescenta ajustes, rotas e paradas; paginação só por limite de memória.
     if(exportPolicy.detailed){
     round(48,detailTopBase,984,settlementDetailHeight,26,'#171b20');
-    label(imagePages.length>1?`Rotas e serviços · parte ${pageIndex+1} de ${imagePages.length}`:'Rotas e serviços',80,detailTopBase+50,'900 25px Arial','#f8fafc',920);
+    label(imagePages.length>1?`Rotas e serviços · parte ${pageIndex+1} de ${imagePages.length}`:'Rotas e serviços',80,detailTopBase+50,'700 25px Figtree, Arial','#f8fafc',920);
     let detailY=detailTopBase+114;
     visibleImageRows.forEach(item=>{
       if(item.type==='header'){
         ctx.fillStyle='#334155';ctx.fillRect(80,detailY-35,916,1);
         round(74,detailY-31,932,46,9,'#202d39');
-        label(item.line,88,detailY,'900 26px Arial',item.color,item.amount?620:906);
-        if(item.amount){ctx.font='900 28px Arial';ctx.fillStyle=item.color;ctx.textAlign='right';ctx.fillText(item.amount,995,detailY);ctx.textAlign='left';}
+        label(item.line,88,detailY,'700 26px Figtree, Arial',item.color,item.amount?620:906);
+        if(item.amount){ctx.font='700 28px Figtree, Arial';ctx.fillStyle=item.color;ctx.textAlign='right';ctx.fillText(item.amount,995,detailY);ctx.textAlign='left';}
         detailY+=52;
         return;
       }
       const wrap=receiptNeedsWrap(item);
       if(item.type==='detail')round(76,detailY-31,928,'meta' in item?(wrap?100:68):42,8,'#20242a');
-      const lineWidth=item.amount?700:900;ctx.font='700 27px Arial';
+      const lineWidth=item.amount?700:900;ctx.font='600 27px Figtree, Arial';
       const [first,rest]=wrap?receiptWrapTwo(item.line,value=>ctx.measureText(value).width<=lineWidth):[item.line,''];
-      fitted(first,88,detailY,'700',27,22,item.color,lineWidth);if(rest)fitted(rest,88,detailY+32,'700',27,22,item.color,900);
-      if(item.amount){ctx.font='800 28px Arial';ctx.fillStyle=item.color;ctx.textAlign='right';ctx.fillText(item.amount,994,detailY);ctx.textAlign='left';}
-      if('meta' in item && typeof item.meta==='string')label(item.meta,88,detailY+(rest?62:30),'600 23px Arial','#a8b3c2',900);
+      fitted(first,88,detailY,'600',27,22,item.color,lineWidth);if(rest)fitted(rest,88,detailY+32,'600',27,22,item.color,900);
+      if(item.amount){ctx.font='650 28px Figtree, Arial';ctx.fillStyle=item.color;ctx.textAlign='right';ctx.fillText(item.amount,994,detailY);ctx.textAlign='left';}
+      if('meta' in item && typeof item.meta==='string')label(item.meta,88,detailY+(rest?62:30),'600 23px Figtree, Arial','#a8b3c2',900);
       detailY+=receiptRowHeight(item);
     });
     if(detailY>detailTopBase+settlementDetailHeight+22)throw Error('Detalhamento excedeu a área de renderização');
     }
 
-    centered('Obrigado pelo trabalho!',540,imageHeight-50,'800 30px Arial','#a7f3d0');
+    centered('Obrigado pelo trabalho!',540,imageHeight-50,'650 30px Figtree, Arial','#a7f3d0');
     const dataUrl=validatedReceiptPng(canvas); // validar pixels e liberar buffer antes da próxima página
     const filePage=imagePages.length>1?`-parte-${String(pageIndex+1).padStart(2,'0')}-de-${String(imagePages.length).padStart(2,'0')}`:'';
     const filename=`acerto-${motoboy.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')}-${date}-${exportPolicy.suffix}${filePage}.png`;

@@ -8,6 +8,10 @@ const config: Config = {
   ],
   theme: {
     extend: {
+      // Calibração única de peso: hierarquia sem negrito indiscriminado.
+      fontWeight: { semibold: '500', bold: '600', extrabold: '600', black: '650' },
+      // Bordas discretas; a profundidade vem da superfície.
+      borderColor: { zinc: { 700: '#2e2e33', 800: '#1f1f23' } },
       fontFamily: {
         heading: ['var(--font-poppins)', 'sans-serif'],
         body: ['var(--font-inter)', 'sans-serif'],

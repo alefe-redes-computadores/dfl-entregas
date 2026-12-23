@@ -1,6 +1,10 @@
+/* Uma família só, hospedada no próprio app (sem rede, inclusive no APK). Sem isto o aparelho caía na fonte do sistema. */
+@font-face { font-family: 'Figtree'; font-style: normal; font-weight: 300 900; font-display: swap; src: url('../node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2') format('woff2-variations'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Figtree'; font-style: normal; font-weight: 300 900; font-display: swap; src: url('../node_modules/@fontsource-variable/figtree/files/figtree-latin-ext-wght-normal.woff2') format('woff2-variations'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+1E00-1E9F, U+20A0-20AB, U+20AD-20C0, U+2113; }
+
 :root {
-  --font-poppins: "Poppins", "Arial Rounded MT Bold", "Segoe UI", Arial, sans-serif;
-  --font-inter: "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-poppins: "Figtree", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-inter: "Figtree", "Segoe UI", Roboto, Arial, sans-serif;
 }
 
 @tailwind base;
@@ -171,7 +175,7 @@ nav[data-dfl-bottom-nav] {
 
 .dfl-toast-title {
   font-family: var(--font-poppins), sans-serif;
-  font-weight: 800 !important;
+  font-weight: 650 !important;
   line-height: 1.25 !important;
 }
 
@@ -414,11 +418,11 @@ html[data-dfl-platform="android"] header.safe-top {
   margin-top: 4px;
   color: #a1a1aa;
   font-size: 10px;
-  font-weight: 750;
+  font-weight: 600;
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
 }
-.dfl-r196-route-metrics strong { color: #e4e4e7; font-weight: 800; }
+.dfl-r196-route-metrics strong { color: #e4e4e7; font-weight: 650; }
 .dfl-r196-route-dot {
   width: 6px;
   height: 6px;
@@ -566,7 +570,7 @@ html[data-dfl-platform="android"] [data-sonner-toaster].dfl-toaster[data-y-posit
 .dfl-toast[data-type=error] [data-icon]{color:#fda4af;background:rgba(244,63,94,.12);}
 .dfl-toast[data-type=warning] [data-icon]{color:#fcd34d;background:rgba(245,158,11,.12);}
 .dfl-toast[data-type=info] [data-icon]{color:#7dd3fc;background:rgba(14,165,233,.12);}
-.dfl-toast [data-title]{font-weight:750!important;letter-spacing:-.015em;}
+.dfl-toast [data-title]{font-weight: 600!important;letter-spacing:-.015em;}
 .dfl-toast [data-description]{color:#b4b4be!important;}
 @keyframes dfl-splash-stage{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 @keyframes dfl-splash-progress{from{transform:translateX(-100%)}to{transform:translateX(300%)}}
@@ -611,7 +615,7 @@ html[data-dfl-platform="android"] [data-sonner-toaster].dfl-toaster[data-y-posit
   box-sizing:border-box!important;min-width:44px!important;max-width:76px;height:46px!important;min-height:46px!important;max-height:46px!important;transform:none!important;
   white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis;
   margin:0!important;padding:0 5px!important;border-radius:10px!important;
-  font-size:11px!important;font-weight:700!important;
+  font-size:11px!important;font-weight:600!important;
   color:#7dd3fc!important;background:transparent!important;border:0!important;
 }
 .dfl-toast[data-sonner-toast] [data-cancel]{order:3;color:#d4d4d8!important;}
@@ -634,11 +638,11 @@ html[data-dfl-platform="android"] header.dfl-root-header.safe-top { padding-top:
 .dfl-focused-inset{flex:none;height:max(var(--dfl-safe-top),var(--dfl-native-statusbar-fallback));}
 .dfl-focused-inset::before{content:"";position:fixed;z-index:39;top:0;left:0;right:0;height:max(var(--dfl-safe-top),var(--dfl-native-statusbar-fallback));background:#09090b;pointer-events:none;}
 .dfl-experience-filterbar{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch;}
-.dfl-experience-filter{display:flex;flex:1 1 auto;min-height:44px;min-width:0;align-items:center;justify-content:center;gap:6px;border:1px solid #27272a;border-radius:12px;padding:5px 8px;background:rgba(24,24,27,.6);color:#a1a1aa;font-size:11px;font-weight:700;line-height:1.25;}
+.dfl-experience-filter{display:flex;flex:1 1 auto;min-height:44px;min-width:0;align-items:center;justify-content:center;gap:6px;border:1px solid #27272a;border-radius:12px;padding:5px 8px;background:rgba(24,24,27,.6);color:#a1a1aa;font-size:11px;font-weight:600;line-height:1.25;}
 .dfl-experience-filter strong{font-variant-numeric:tabular-nums;color:#e4e4e7;}
 .dfl-experience-filter[aria-pressed=true]{border-color:rgba(52,211,153,.35);background:rgba(16,185,129,.10);color:#a7f3d0;}
 .dfl-experience-filter[aria-pressed=true] strong{color:#6ee7b7;}
-.dfl-experience-more{display:flex;min-height:44px;width:100%;align-items:center;justify-content:center;gap:6px;border:1px solid #27272a;border-radius:12px;color:#a1a1aa;font-size:12px;font-weight:700;}
+.dfl-experience-more{display:flex;min-height:44px;width:100%;align-items:center;justify-content:center;gap:6px;border:1px solid #27272a;border-radius:12px;color:#a1a1aa;font-size:12px;font-weight:600;}
 .dfl-experience-filter:focus-visible,.dfl-experience-more:focus-visible{outline:2px solid #7dd3fc;outline-offset:2px;}
 /* Native disclosure retains keyboard, expanded state and existing DOM.
    Only supply a chevron where an authored one is absent. */

@@ -102,19 +102,19 @@ export async function buildRouteShareCard(
   if (!ctx) throw new Error('Canvas indisponível.');
   // Desenho em duas passagens: primeiro se mede, depois se pinta numa tela da altura exata.
   const ops: Array<() => void> = [];
-  const text = (value: string, x: number, y: number, font = '700 26px Arial', color = '#e5e7eb', max = 900, align: CanvasTextAlign = 'left') => {
+  const text = (value: string, x: number, y: number, font = '600 26px Figtree, Arial', color = '#e5e7eb', max = 900, align: CanvasTextAlign = 'left') => {
     ops.push(() => { ctx.font = font;ctx.fillStyle = color;ctx.textAlign = align;ctx.fillText(paintFittedText(ctx, value, max), x, y);ctx.textAlign = 'left'; });
   };
   const box = (x: number, y: number, w: number, h: number, r: number, color: string) => { ops.push(() => roundBox(ctx, x, y, w, h, r, color)); };
 
-  text('DFL ENTREGAS', 165, 87, '900 27px Arial', '#34d399');
-  text('Checklist de saída', 165, 123, '700 23px Arial', '#94a3b8');
-  text(route.name || 'Rota', 54, 219, '900 67px Arial', '#ffffff');
-  text(route.motoboy_name?.trim() || 'Motoboy a definir', 56, 265, '700 29px Arial', '#cbd5e1', 970);
+  text('DFL ENTREGAS', 165, 87, '700 27px Figtree, Arial', '#34d399');
+  text('Checklist de saída', 165, 123, '600 23px Figtree, Arial', '#94a3b8');
+  text(route.name || 'Rota', 54, 219, '700 67px Figtree, Arial', '#ffffff');
+  text(route.motoboy_name?.trim() || 'Motoboy a definir', 56, 265, '600 29px Figtree, Arial', '#cbd5e1', 970);
   const departure = firstValidTimestamp(routeStartedAt(route));
   const zone = 'America/Sao_Paulo';
   const now = new Date();
-  text(`${now.toLocaleDateString('pt-BR', { timeZone: zone, day: 'numeric', month: 'long' })} · ${now.toLocaleTimeString('pt-BR', { timeZone: zone, hour: '2-digit', minute: '2-digit' })}${departure ? ' · saída ' + departure.toLocaleTimeString('pt-BR', { timeZone: zone, hour: '2-digit', minute: '2-digit' }) : ''}`, 56, 302, '600 23px Arial', '#7b929c');
+  text(`${now.toLocaleDateString('pt-BR', { timeZone: zone, day: 'numeric', month: 'long' })} · ${now.toLocaleTimeString('pt-BR', { timeZone: zone, hour: '2-digit', minute: '2-digit' })}${departure ? ' · saída ' + departure.toLocaleTimeString('pt-BR', { timeZone: zone, hour: '2-digit', minute: '2-digit' }) : ''}`, 56, 302, '600 23px Figtree, Arial', '#7b929c');
 
   let y = 330;
   const tiles: Array<[number, string]> = [[deliveries.length, deliveries.length === 1 ? 'Pedido' : 'Pedidos'], [groups.length, groups.length === 1 ? 'Parada' : 'Paradas'], ...(drinkUnits ? [[drinkUnits, drinkUnits === 1 ? 'Bebida' : 'Bebidas'] as [number, string]] : [])];
@@ -122,8 +122,8 @@ export async function buildRouteShareCard(
   tiles.forEach(([value, label], index) => {
     const x = 48 + index * (tileWidth + 16);
     box(x, y, tileWidth, 118, 20, '#13242a');
-    text(String(value), x + tileWidth / 2, y + 58, '900 40px Arial', '#ffffff', tileWidth - 20, 'center');
-    text(label, x + tileWidth / 2, y + 94, '600 22px Arial', '#94a3b8', tileWidth - 20, 'center');
+    text(String(value), x + tileWidth / 2, y + 58, '700 40px Figtree, Arial', '#ffffff', tileWidth - 20, 'center');
+    text(label, x + tileWidth / 2, y + 94, '600 22px Figtree, Arial', '#94a3b8', tileWidth - 20, 'center');
   });
   y += 136;
 
@@ -133,15 +133,15 @@ export async function buildRouteShareCard(
   const valuesHeight = (charges.length ? 148 + methodRows.length * 46 : 90) + (notes ? 48 : 0);
   box(48, y, 984, valuesHeight, 24, '#13292c');
   if (charges.length) {
-    text('A receber nesta rota · previsto', 76, y + 44, '700 23px Arial', '#94a3b8');
-    text(`R$ ${money(receivableTotal)}`, 76, y + 108, '900 52px Arial', '#fbbf24', 930);
+    text('A receber nesta rota · previsto', 76, y + 44, '600 23px Figtree, Arial', '#94a3b8');
+    text(`R$ ${money(receivableTotal)}`, 76, y + 108, '700 52px Figtree, Arial', '#fbbf24', 930);
     methodRows.forEach(([label, parts], index) => {
       const rowY = y + 160 + index * 46;
-      text(label, 76, rowY, '600 25px Arial', '#cbd5e1', 500);
-      text(`R$ ${money(sum(parts))}`, 1004, rowY, '800 27px Arial', '#f8fafc', 380, 'right');
+      text(label, 76, rowY, '600 25px Figtree, Arial', '#cbd5e1', 500);
+      text(`R$ ${money(sum(parts))}`, 1004, rowY, '650 27px Figtree, Arial', '#f8fafc', 380, 'right');
     });
-  } else text('Nada a cobrar na entrega', 76, y + 56, '800 30px Arial', '#f8fafc');
-  if (notes) text(notes, 76, y + valuesHeight - 24, '700 23px Arial', '#6ee7b7', 930);
+  } else text('Nada a cobrar na entrega', 76, y + 56, '650 30px Figtree, Arial', '#f8fafc');
+  if (notes) text(notes, 76, y + valuesHeight - 24, '600 23px Figtree, Arial', '#6ee7b7', 930);
   y += valuesHeight + 54;
 
   if (map) {
@@ -149,10 +149,10 @@ export async function buildRouteShareCard(
     ops.push(() => { ctx.save();ctx.beginPath();roundedCanvasPath(ctx, 48, mapY, 984, 300, 24);ctx.clip();ctx.drawImage(map, 48, mapY, 984, 300);ctx.restore(); });
     y += 320;
   }
-  text('Ordem das entregas', 54, y, '900 30px Arial', '#f8fafc');
-  text(routeOrganizationLabel(deliveries,route.id), 54, y + 36, '700 22px Arial', '#7dd3fc', 970);
+  text('Ordem das entregas', 54, y, '700 30px Figtree, Arial', '#f8fafc');
+  text(routeOrganizationLabel(deliveries,route.id), 54, y + 36, '600 22px Figtree, Arial', '#7dd3fc', 970);
   y += 62;
-  if (deliveries.some(d=>d.is_urgent)) { text('URGÊNCIAS: conferir a sequência indicada', 54, y, '700 22px Arial', '#fbbf24'); y += 34; }
+  if (deliveries.some(d=>d.is_urgent)) { text('URGÊNCIAS: conferir a sequência indicada', 54, y, '600 22px Figtree, Arial', '#fbbf24'); y += 34; }
 
   let skipped = 0;
   groups.forEach((group, index) => {
@@ -170,13 +170,13 @@ export async function buildRouteShareCard(
     const origins=[...new Set(group.deliveries.map(d=>d.source_system==='dfl_site'?'Site':d.origin==='ifood'?'iFood':d.origin==='food99'?'99Food':d.origin==='keeta'?'Keeta':d.origin==='loja'||d.origin==='manual'?'Loja':''))].filter(Boolean).join(' · ');
     const orderCount = group.deliveries.length > 1 ? `${group.deliveries.length} PEDIDOS` : '';
     box(48, y + 6, 64, 62, 16, '#1c3140');
-    text(String(index + 1).padStart(2, '0'), 80, y + 47, '900 28px Arial', '#7dd3fc', 56, 'center');
-    text(`${group.deliveries.some(d=>d.is_urgent)?'URGENTE · ':''}${neighborhood}`, 136, y + 34, '800 31px Arial', '#f8fafc', 890);
+    text(String(index + 1).padStart(2, '0'), 80, y + 47, '700 28px Figtree, Arial', '#7dd3fc', 56, 'center');
+    text(`${group.deliveries.some(d=>d.is_urgent)?'URGENTE · ':''}${neighborhood}`, 136, y + 34, '650 31px Figtree, Arial', '#f8fafc', 890);
     // O nome tem linha própria: nunca disputa espaço com o bairro.
-    text(names.length > 1 ? `${names[0]} +${names.length - 1}` : names[0] || 'Cliente', 136, y + 72, '600 26px Arial', '#cbd5e1', 890);
+    text(names.length > 1 ? `${names[0]} +${names.length - 1}` : names[0] || 'Cliente', 136, y + 72, '600 26px Figtree, Arial', '#cbd5e1', 890);
     let line = y + 112;
-    const add = (value: string, color: string, font = '600 24px Arial') => { if (!value) return; text(value, 136, line, font, color, 890); line += 38; };
-    add([orderCount, origins, status].filter(Boolean).join(' · '), pendingCharges.length ? '#fbbf24' : '#34d399', '700 25px Arial');
+    const add = (value: string, color: string, font = '600 24px Figtree, Arial') => { if (!value) return; text(value, 136, line, font, color, 890); line += 38; };
+    add([orderCount, origins, status].filter(Boolean).join(' · '), pendingCharges.length ? '#fbbf24' : '#34d399', '600 25px Figtree, Arial');
     add(changeLabel, '#cbd5e1');
     add(drink ? `Bebida: ${drink}` : '', '#cbd5e1');
     // R88: cada pedido leva seu próprio ID e código; o que falta aparece uma vez, no próprio pedido.
@@ -185,14 +185,14 @@ export async function buildRouteShareCard(
       const codeLabel = String(orderConfirmationCode(item.confirmation_code) || '');
       const idLabel = id.length === 8 ? id : '';
       add([item.order_id ? `Pedido #${String(item.order_id).trim()}` : 'Pedido iFood', codeLabel ? `Código ${codeLabel}` : ''].filter(Boolean).join(' · '), '#cbd5e1');
-      add([idLabel ? `ID: ${idLabel}` : 'ID do pedido pendente', codeLabel ? '' : 'pedir o código ao cliente'].filter(Boolean).join(' · '), idLabel && codeLabel ? '#94a3b8' : '#fbbf24', '600 22px Arial');
+      add([idLabel ? `ID: ${idLabel}` : 'ID do pedido pendente', codeLabel ? '' : 'pedir o código ao cliente'].filter(Boolean).join(' · '), idLabel && codeLabel ? '#94a3b8' : '#fbbf24', '600 22px Figtree, Arial');
     });
     y = line - 10;
     const dividerY = y;
     ops.push(() => { ctx.fillStyle = '#1f333b'; ctx.fillRect(48, dividerY, 984, 2); });
     y += 26;
   });
-  if (skipped) {text(`+ ${skipped} ${skipped===1?'parada':'paradas'} — detalhes no texto enviado`, 54, y + 18, '600 25px Arial', '#94a3b8');y += 48;}
+  if (skipped) {text(`+ ${skipped} ${skipped===1?'parada':'paradas'} — detalhes no texto enviado`, 54, y + 18, '600 25px Figtree, Arial', '#94a3b8');y += 48;}
 
   // Só pendências reais: nada de "sem pendências" ao lado de um ID que ainda falta.
   const requiredChecks = [pendingCodes > 0 ? `Pedir ${countLabel(pendingCodes,'código iFood','códigos iFood')} ao cliente` : '', pendingPix.length > 0 ? `${pendingPix.length} Pix a confirmar` : ''].filter(Boolean);
@@ -202,22 +202,22 @@ export async function buildRouteShareCard(
     ...(detailedIfoodInstructions ? ['1. Peça o código de 4 dígitos ao cliente', '2. Confirme cada ID e código no portal iFood', 'Código salvo no DFL NÃO confirma no portal'] : [])];
   if (before.length || changeLines.length) {
     y += 34;
-    text('Ligeiro · Antes de sair', 54, y, '900 30px Arial', '#34d399');
+    text('Ligeiro · Antes de sair', 54, y, '700 30px Figtree, Arial', '#34d399');
     y += 48;
-    before.forEach(value => { text(value, 54, y, '700 25px Arial', '#e2e8f0', 970); y += 40; });
+    before.forEach(value => { text(value, 54, y, '600 25px Figtree, Arial', '#e2e8f0', 970); y += 40; });
     const short = changeFlow.plannedPixChange;
     if (short > 0) {
       y += 8;
       box(48, y, 984, 264, 22, '#2b2718');
-      text('Atenção ao troco', 76, y + 48, '900 28px Arial', '#fbbf24');
+      text('Atenção ao troco', 76, y + 48, '700 28px Figtree, Arial', '#fbbf24');
       ([['Fundo de troco', changeFlow.initialCash, '#f8fafc'], ['Troco previsto', changeFlow.requiredChange, '#f8fafc'], ['Faltam', short, '#fbbf24']] as const).forEach(([label, value, color], index) => {
         const rowY = y + 100 + index * 44;
-        text(label, 76, rowY, '700 25px Arial', color, 500);
-        text(`R$ ${money(value)}`, 1004, rowY, '900 28px Arial', color, 380, 'right');
+        text(label, 76, rowY, '600 25px Figtree, Arial', color, 500);
+        text(`R$ ${money(value)}`, 1004, rowY, '700 28px Figtree, Arial', color, 380, 'right');
       });
-      text('Reforce o fundo ou combine o troco via Pix.', 76, y + 238, '600 23px Arial', '#cbd5e1', 930);
+      text('Reforce o fundo ou combine o troco via Pix.', 76, y + 238, '600 23px Figtree, Arial', '#cbd5e1', 930);
       y += 264;
-    } else changeLines.forEach(entry => { text(entry.text, 54, y, '700 25px Arial', '#e2e8f0', 970); y += 40; });
+    } else changeLines.forEach(entry => { text(entry.text, 54, y, '600 25px Figtree, Arial', '#e2e8f0', 970); y += 40; });
   }
 
   canvas.height = Math.min(Math.max(830, y + 110), 8500);
@@ -226,7 +226,7 @@ export async function buildRouteShareCard(
   ctx.fillStyle = bg;ctx.fillRect(0, 0, 1080, canvas.height);
   ctx.fillStyle = '#10b981';ctx.fillRect(0, 0, 1080, 11);
   await paintDflBrand(ctx, 54, 48, 88);
-  text('DFL  •  Confira antes de iniciar a rota', 540, canvas.height - 42, '700 22px Arial', '#748891', 970, 'center');
+  text('DFL  •  Confira antes de iniciar a rota', 540, canvas.height - 42, '600 22px Figtree, Arial', '#748891', 970, 'center');
   ops.forEach(paint => paint());
   return { dataUrl: canvas.toDataURL('image/png'), usedRealMap: Boolean(map) };
 }

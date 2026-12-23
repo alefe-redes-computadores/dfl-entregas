@@ -156,6 +156,16 @@ Selo (ícone de raio) e nome sempre iguais, em três formas de `components/assis
 
 Alerta só onde há o que resolver: contagens, situação e canal são texto neutro, sem etiqueta com moldura.
 
+## 14. Maturidade transversal (23/12/2026, determinação do proprietário)
+
+A correção é feita na origem (tokens, estilos globais, componentes compartilhados), nunca por exceções tela a tela.
+
+- **Fonte:** Figtree, hospedada no app, em telas e imagens geradas. Nomear fonte sem carregá-la é defeito: o aparelho cai na fonte do sistema e o laboratório mente.
+- **Peso:** calibrado em `tailwind.config.ts` (`bold`=600, `black`=650). Título se destaca por tamanho e cor, não por negrito generalizado.
+- **Bordas:** discretas por token; profundidade por superfície suave. Ligeiro contextual não tem contorno.
+- **Refinar não é encolher:** preservar legibilidade, alvo de toque e densidade operacional.
+- Vale para toda superfície, desenhada ou não: páginas, modais, menus, formulários, estados vazio/carregando/erro, navegação, imagens e mensagens. Elementos presentes e CI verde não certificam acabamento.
+
 ## 7. Preservação
 
 Preservar sem regressão: PR #33, correções P0 de cadastro, configuração produtiva (Epoch1, FIN01, origem), assinatura do APK, proteções permanentes, centralidade de notificações, Busca 360, Minha Loja (estrutura), inteligência de clientes e organização do menu Mais.

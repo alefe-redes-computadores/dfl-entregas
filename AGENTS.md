@@ -18,6 +18,8 @@ Aprovação (22/12/2026, "Evolution Authority & Approval Semantics"): elogio, ap
 
 Anti-congelamento (determinação do proprietário, 23/12/2026): aprovação histórica, testes verdes, funcionamento correto, melhorias anteriores, componentes compartilhados ou certificação passada **não dispensam** uma área de evoluir. Não basta somar requisitos novos à estrutura antiga: perguntar se a estrutura ainda é a melhor e, quando não for, substituir a arquitetura de apresentação, preservando capacidades e proteções. Testes visuais e estruturais incompatíveis são atualizados sem enfraquecer contratos funcionais. *Approval is a quality floor, never an evolution ceiling.*
 
+Maturidade transversal (determinação do proprietário, 23/12/2026): tipografia pesada, negrito indiscriminado, bordas evidentes, superfícies rígidas e gerações visuais misturadas são defeito em qualquer área, pedida ou não; corrigir na origem (tokens e componentes compartilhados) sem sacrificar legibilidade. Autorizado trocar fontes. Detalhe em `docs/ONE-PREMIUM-DESIGN-DNA.md` §14.
+
 ## Continuidade
 Retomar do último estado persistido, consultando o repositório antes de prosseguir. Não reiniciar, não reconstruir módulos, não repetir investigações válidas, não abrir engenharia ou branch concorrente. Preservar o patrimônio válido dos executores GPT, Claude e Gemini: integrar e resolver sobreposições semanticamente, sem autoridades concorrentes de dados ou inteligência, na sequência de integração e certificação do Guardian.
 
