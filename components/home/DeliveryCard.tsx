@@ -42,7 +42,7 @@ import { deliveryPaymentStateLabel, deriveDeliveryPaymentState, deliveryCustomer
 import { summarizeStopFinance } from '@/lib/delivery-stop-finance';
 import { orderConfirmationCode } from '@/lib/operation/ifoodOrderCode';
 import { ownerContextLabel } from '@/lib/owner-order-context';
-import { deliveryChannel, deliveryCustomerDisplayName } from '@/lib/delivery-presentation';
+import { deliveryOrderNumber, deliveryChannel, deliveryCustomerDisplayName } from '@/lib/delivery-presentation';
 import { verifiedInternalCustomer } from '@/lib/internal-owner-identity';
 
 interface DeliveryCardProps {
@@ -170,8 +170,8 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
   const isIfood = delivery.origin === 'ifood' || !delivery.origin;
   const isSiteOrder = delivery.source_system === 'dfl_site';
   const visualOrigin = deliveryChannel(delivery);
-  // Número do pedido para origens sem chip próprio (iFood e 99Food já exibem o seu).
-  const hasPlainOrderNumber = !isGroupedStop && visualOrigin !== 'food99' && !isIfood && Boolean(delivery.order_id);
+  // DE08: o número comercial do canal vem sempre abaixo do nome. ID técnico e código ficam à parte.
+  const commercialNumber = isGroupedStop ? '' : isSiteOrder && delivery.external_order_id ? deliveryOrderNumber(delivery) : (delivery.order_id || '').trim();
   const mixedOrigins = isGroupedStop && groupedDeliveries.some(item => deliveryChannel(item) !== visualOrigin);
   const visualChannels = {
     ifood: { label: 'IFOOD', icon: UtensilsCrossed, rail: 'bg-red-500', shell: 'border-red-500/30 bg-red-500/10 text-red-400', badge: 'border-red-500/30 bg-red-500/[.10] text-red-300' },
@@ -885,21 +885,16 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                         : deliveryCustomerDisplayName(delivery,customer?.name)}
                     </button>
                   {/* Linha dos Identificadores com Press & Hold */}
-                  {(isGroupedStop || hasPlainOrderNumber || (visualOrigin === 'food99' && Boolean(delivery.order_id)) || isSiteAwaitingConfirmation || Boolean(operationalContextLabel) || (isIfood && Boolean(delivery.order_id || delivery.ifood_id || orderConfirmationCode(delivery.confirmation_code)))) && (
+                  {(isGroupedStop || Boolean(commercialNumber) || isSiteAwaitingConfirmation || Boolean(operationalContextLabel) || (isIfood && Boolean(delivery.ifood_id || orderConfirmationCode(delivery.confirmation_code)))) && (
                   <div className="flex max-w-full flex-wrap items-center gap-1.5">
-                    {hasPlainOrderNumber && <span aria-label={`Pedido ${delivery.order_id}`} className="rounded-md border border-zinc-700 bg-zinc-950 px-2 py-0.5 text-[10px] font-mono font-bold text-zinc-300">#{delivery.order_id}</span>}
-                    {!isGroupedStop && visualOrigin === 'food99' && delivery.order_id && <span className="rounded-md border border-amber-400/25 bg-amber-400/10 px-2 py-0.5 text-[10px] font-black text-amber-300">#{delivery.order_id}</span>}
+                    {commercialNumber && <span aria-label={`Pedido ${commercialNumber}`} className="shrink-0 break-all text-[11px] font-semibold tabular-nums text-zinc-400">Pedido #{commercialNumber}</span>}
                     {isSiteAwaitingConfirmation && <span className="rounded-md border border-amber-500/25 bg-amber-500/10 px-2 py-0.5 text-[9px] font-black uppercase text-amber-300">Aguardando confirmação</span>}
                     {!isGroupedStop && operationalContextLabel && <span className="rounded-md border border-sky-500/25 bg-sky-500/10 px-2 py-0.5 text-[9px] font-black text-sky-300">{operationalContextLabel}</span>}
-                    {isGroupedStop ? (
+                    {isGroupedStop && (
                       <span className="bg-violet-500/15 border border-violet-500/30 text-violet-300 px-2 py-0.5 rounded-md text-[10px] font-black shrink-0">
                         {groupedPending === 0 ? 'Todos concluídos' : `${groupedPending} pendente${groupedPending === 1 ? '' : 's'}`}
                       </span>
-                    ) : isIfood && delivery.order_id ? (
-                      <span className="bg-red-500/15 border border-red-500/30 text-red-400 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold shrink-0">
-                        #{delivery.order_id}
-                      </span>
-                    ) : null}
+                    )}
                     {!isGroupedStop && isIfood && delivery.ifood_id && (
                       <button
                         onClick={() => triggerCopyAndRedirect(delivery.ifood_id!, { offerIfoodPortal: true })}
@@ -966,7 +961,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                                 {deliveryCustomerDisplayName(item,itemCustomer?.name)}
                               </p>
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="font-mono text-[11px] font-black text-zinc-200">#{item.order_id || '—'}</span>
+                                <span className="font-mono text-[11px] font-black text-zinc-200">#{(item.source_system === 'dfl_site' ? deliveryOrderNumber(item) : item.order_id) || '—'}</span>
                                 {item.ifood_id && <span className="truncate font-mono text-[9px] text-zinc-500">ID {item.ifood_id}</span>}
                                 {itemCode && <span className="font-mono text-[9px] text-amber-400">Cód {itemCode}</span>}
                               </div>

@@ -134,6 +134,10 @@ Referências do Guardian enviadas pelo proprietário. Valores e estados ilustrad
 - **DE07, rota integrada:** o cartão recolhido diz estado, quantidade, total e o que conferir; o Ligeiro vive dentro do componente, sem painel ao lado.
 - Transversal: linhas e espaço no lugar de caixa dentro de caixa; uma ação principal proporcional; detalhe sob demanda.
 
+## 11. DE08 · Identidade comercial dos pedidos (22/12/2026)
+
+Abaixo do nome, o número comercial do canal (Loja, WhatsApp, Site, iFood, Keeta, 99Food), na linha já existente do cartão. ID técnico e código de confirmação são outros dados e nunca ocupam o lugar do número; sem número registrado, nada é inventado. Vale para todo cartão equivalente.
+
 ## 7. Preservação
 
 Preservar sem regressão: PR #33, correções P0 de cadastro, configuração produtiva (Epoch1, FIN01, origem), assinatura do APK, proteções permanentes, centralidade de notificações, Busca 360, Minha Loja (estrutura), inteligência de clientes e organização do menu Mais.

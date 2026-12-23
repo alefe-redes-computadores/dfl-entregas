@@ -407,7 +407,7 @@ export default function HomePage() {
   };
 
   const operationSummary = hasOperationSummary ? (
-      <section className="space-y-3 rounded-[24px] border border-zinc-800 bg-zinc-900/35 p-3">
+      <section className="space-y-3 border-t border-zinc-800/70 px-1 pt-4">
         <div className="flex items-end justify-between gap-3 px-1">
           <div>
             <h2 className="font-heading text-base font-black text-zinc-100">Desempenho</h2>

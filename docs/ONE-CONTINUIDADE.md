@@ -54,3 +54,7 @@ Referência enviada pelo proprietário (proposta visual, piso de qualidade). Apl
 Feito: "Operação de hoje" com indicadores e atenções nomeadas (mesma autoridade da Central); dinheiro nas rotas em superfície única com a própria conta e troco complementar como previsão a conferir; seletor compacto de equipe; rota recolhida diz o que conferir; "Fundo de troco" como nome único.
 Mantido de propósito: os cartões de pedido dentro da rota (padrão que o proprietário mandou preservar).
 Descobertas a tratar em sequência: rota expandida ainda tem caixa de progresso com três filtros mesmo sem nada concluído; "Desempenho" e a distribuição por modalidade empilham caixas; aplicar os princípios a Rotas, Loja e Relatórios.
+
+## DE08 · número comercial nos cards (23/12/2026)
+
+Feito no cartão de pedido da Home e da rota (`DeliveryCard`). A conferir em sequência: cartões de Pedidos, detalhe da rota, caixa de entrada e histórico, para a mesma posição e hierarquia.
