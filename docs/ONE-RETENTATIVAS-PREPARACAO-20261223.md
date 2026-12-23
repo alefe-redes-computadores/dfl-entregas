@@ -15,14 +15,14 @@ Requisito-base: Adendo de nova tentativa e L03 (`ONE-LIGEIRO-DESCOBERTA-MUSE-L01
 | Segunda visita física confirmada | `lib/delivery-return-visits.ts` |
 | Tarifa de retorno com id financeiro determinístico | `motoboy-redelivery-policy`, `motoboy-redelivery-authorization` |
 | Exclusão do retornado nos avisos manuais de primeira/próxima parada | `manualFirstStopPolicy`, `manualNextStopPolicy` |
-| `delivery.failed`: tipo, inbox, projeção, tela e intenção de aviso no Site | contratos dos dois lados, `reversePersistence`, `deliveryTracking` |
+| `delivery.failed`: tipo, inbox, projeção, tela e intenção de aviso no Site | contratos dos dois lados, `reversePersistence`, `deliveryTracking` (entra em falha, mas a retomada não está pronta) |
 
 O GPT ONE já está convergido nesta branch (`ONE-CONVERGENCIA-GPT-20261222.md`); não há motor de retentativa próprio nele a absorver.
 
 ## Resíduos confirmados (o mesmo código está na `main`)
 | # | Resíduo | Evidência |
 |---|---|---|
-| T1 | O Entregas nunca emite `delivery.failed`. O Site está pronto e nunca recebe. | Nenhum produtor em `lib/`, `app/`, `store/`; só listas e tipos |
+| T1 | O Entregas nunca emite `delivery.failed`. O Site consome, mas não sabe retomar (abaixo). | Nenhum produtor em `lib/`, `app/`, `store/`; só listas e tipos |
 | T2 | Pedido devolvido à loja continua contando como parada pendente: o devolvido aparece como próximo e o seguinte vê 1 parada à frente. | Sonda: `nextStop: true` no devolvido, `stopsAhead: 1` no outro. `reverse-events`, `route-stops` e `reverseReconciler` não leem `return_to_store` |
 | T3 | Reenviado em nova rota já iniciada, o acompanhamento público segue em `delivery_issue` até a conclusão. | Sonda; `gate1/core.statusFromSnapshot` testa tentativas antes da saída |
 | T4 | A mesma tentativa entra na contagem de visitas da diária e habilita a prévia de tarifa de retorno. Se a reentrega concluída também for marcada como "retorno físico", a mesma ida pode ser paga duas vezes (risco, depende de como se opera). | Sonda; `motoboy-analytics` (`physicalDeliveryCount`), `acerto` (`redelivery_visits`) |
@@ -33,12 +33,17 @@ O GPT ONE já está convergido nesta branch (`ONE-CONVERGENCIA-GPT-20261222.md`)
 - Redespacho: o novo `delivery.out_for_delivery` precisa de `occurred_at` posterior à falha. Hoje usa o início da rota; ao reinserir numa rota que saiu antes da falha, o Site manteria "atenção".
 - Retornado: fora de `stopsAhead`/`next_stop` até ser reinserido.
 - Pagamento: tentativa não muda estado de pagamento, cobrança nem conclusão.
-- Comunicação: no Site, `delivery.failed` cria intenção de aviso ao cliente. Emitir só com o aviso desligado até haver política (Guardian ONE é dono dos textos e do envio).
+- Comunicação: no Site, `delivery.failed` cria intenção de aviso; o envio só ocorre se o evento estiver em `DFL_MESSAGING_R11_APPROVED_EVENTS` (valor de produção não conferido). Manter fora até haver política (Guardian ONE é dono dos textos e do envio).
 - Recuperação: evento gerado pelo reconciliador a partir do dado persistido, para sobreviver a app fechado; reprocessamento com `recoveryReplay` não avisa.
 
+## Retomada no Site (resposta do executor do Site, 23/12; laboratório dele sobre `8077f4a`, registro em `21948f0`)
+- Sem autoridade de posição, só um evento posterior à falha limpa o estado; a saída da mesma rota perde.
+- Com autoridade de posição (`DFL_TRACKING_POSITION_REVISION_V1=1`), nada limpa até `delivery.completed`, nem rota nova.
+- Logo, **não emitir `delivery.failed` antes de o Site aprender a retomada**, ligada à identidade e ao horário da nova visita.
+
 ## Ordem sugerida
-1. T2 e T3 (correções sem contrato novo, com testes de comportamento).
-2. T1 junto do Site (ordem de eventos e aviso desligado).
+1. T2 e T3, só no Entregas, sem contrato novo, com testes de comportamento.
+2. Retomada no Site e só então T1.
 3. T4 depois da decisão abaixo; L03 (prévia guiada) sobre essa regra.
 
 ## Decisões que dependem do proprietário
