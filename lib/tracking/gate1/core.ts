@@ -126,11 +126,20 @@ export interface ConfirmedSnapshot {
   showCourier?: boolean;
   showPosition?: boolean;
 }
+/** Tentativa superada: o pedido saiu da fila de retorno ou mudou de rota. Sem devolução e na mesma rota, ela continua valendo. */
+export function hasCurrentAttempt(d: Raw): boolean {
+  if (d.completed === true || !Array.isArray(d.delivery_attempts)) return false;
+  const latest = (d.delivery_attempts as Raw[]).slice().sort((a, b) => text(a.at).localeCompare(text(b.at))).pop();
+  if (!latest) return false;
+  if (isReturnedToStore(d)) return true;
+  if (latest.returned_to_store === true) return false;
+  return !text(latest.route_id) || text(latest.route_id) === text(d.route_id);
+}
 function statusFromSnapshot(s: ConfirmedSnapshot, events: TrackingEvent[]): TrackingStatus {
   const d = s.delivery;
   if (isCancelled(d)) return 'cancelled';
   if (d.completed === true && iso(d.completed_at)) return 'delivered';
-  if (Array.isArray(d.delivery_attempts) && d.delivery_attempts.length > 0 && d.completed !== true) return 'delivery_issue';
+  if (hasCurrentAttempt(d)) return 'delivery_issue';
   const commercial = commercialState(d.site_order_status);
   const pickup = d.fulfillment_mode === 'pickup';
   const started = !pickup && Boolean(iso(s.route?.started_at) || iso(s.route?.departure_time));

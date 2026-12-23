@@ -1,4 +1,5 @@
 // READ-GUARD V45B: preservar ativos dfl_site + recuperação limitada; nunca reintroduzir scan histórico completo.
+import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 import 'server-only';
 import { createHash } from 'node:crypto';
 import { FieldPath, type QueryDocumentSnapshot } from 'firebase-admin/firestore';
@@ -38,6 +39,10 @@ function stopKey(id: string, data: Raw) {
 function domainDelivery(item:Item):Delivery {
   return {...item.data,id:item.id} as unknown as Delivery;
 }
+/** Devolvido à loja: continua não concluído, porém fora da fila da rua. */
+const returnedToStore = (data: Raw) => isAwaitingRedelivery(data as Parameters<typeof isAwaitingRedelivery>[0]);
+const queuedStop = (group: Stop) => group.pending.some(member => !returnedToStore(member.data));
+
 function physicalStopKey(item:Item) {return deliveryStopKey(domainDelivery(item));}
 
 /** Reuse the physical identity already used by the route UI. Keep the
@@ -164,6 +169,8 @@ function eventTypes(delivery: Raw, route: Raw | undefined, pendingIndex: number,
   }
   if (str(delivery.fulfillment_mode) === 'pickup') return str(delivery.source_system) === 'dfl_site' && str(delivery.external_order_id) && str(delivery.pickup_ready_at) ? ['delivery.pickup_ready'] as const : [] as const;
   if (routeClosed(route)) return ['route.completed'] as const;
+  // Nem saída, nem posição, nem "você é o próximo" para quem voltou à loja.
+  if (returnedToStore(delivery)) return [] as const;
 
   // Estar apenas alocado em uma rota NÃO significa estar na rua.
   // A saída real exige started_at/departure_time da rota.
@@ -218,10 +225,10 @@ export async function reconcileAuthoritativeRoutePositions(routeId:string|null,d
    const items:Item[]=memberSnap?memberSnap.docs.map(doc=>({id:doc.id,data:doc.data() as Raw})):
       lone?.exists&&!str(lone.data()?.route_id).trim()?[{id:lone.id,data:lone.data() as Raw}]:[];
    const groups=groupReverseRouteStops(items);
-   const pending=groups.filter(group=>group.pending.length>0);
+   const pending=groups.filter(queuedStop);
    const selected=items.filter(item=>deliveryIds.includes(item.id)&&
       item.data.source_system==='dfl_site'&&str(item.data.external_order_id).trim()&&
-      item.data.fulfillment_mode!=='pickup'&&!bool(item.data.completed)&&!isCancelledSiteDelivery(domainDelivery(item)));
+      item.data.fulfillment_mode!=='pickup'&&!bool(item.data.completed)&&!returnedToStore(item.data)&&!isCancelledSiteDelivery(domainDelivery(item)));
    const refs=selected.map(item=>adminDb.collection('integration_tracking_position_v1').doc(stableHash(item.id)));
    const snapshots=await Promise.all(refs.map(ref=>tx.get(ref)));
    const eventIds:string[]=[];let created=0;
@@ -496,7 +503,7 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
     const stopGroups = groupReverseRouteStops(routeItems);
     const key = physicalStopKey(item);
     const stopIndex = stopGroups.findIndex((group) => group.key === key && group.deliveries.some(member=>member.id===item.id));
-    const pendingGroups = stopGroups.filter((group) => group.pending.length > 0);
+    const pendingGroups = stopGroups.filter(queuedStop);
     const pendingIndex = pendingGroups.findIndex((group) => group.key === key && group.pending.some(member=>member.id===item.id));
     const started = routeStarted(route);
     const types = eventTypes(item.data, route, pendingIndex, pendingGroups.length, stopGroups.length)
