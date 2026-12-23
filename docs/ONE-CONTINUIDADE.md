@@ -164,4 +164,4 @@ Fila: `docs/ONE-ORDEM-UNICA-V2-20261223.md`. "Aguardando certificação" = imple
 | Nova tentativa alcançável | aguardando certificação |
 | Movimentar estoque com saldo e quantidade zero | parcial: o caso exato do parecer não foi reproduzido |
 | Inteligência sem data futura | aguardando certificação (datas futuras já são ignoradas no cálculo) |
-| Um único lugar de edição de horários e preferências | a verificar |
+| Um único lugar de edição de horários e preferências | aguardando certificação (horários na Loja, preferências em Preferências; o outro lado é leitura com atalho) |

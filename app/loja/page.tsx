@@ -25,7 +25,7 @@ import { extractLatLngFromMapsUrl, parseCoordinateString } from '@/lib/maps';
 import { SiteAdminHub } from '@/components/store/SiteAdminHub';
 import { OperationalAttentionQueue } from '@/components/store/OperationalAttentionQueue';
 import { loadHolidayCalendar } from '@/lib/store/holidayCache';
-import { configuredMarketplaceMode, mergeMarketplacePreference } from '@/lib/operation/marketplace-modes';
+import { configuredMarketplaceMode } from '@/lib/operation/marketplace-modes';
 import { ShiftBriefing } from '@/components/home/ShiftBriefing';
 import { OperationalAssistant } from '@/components/home/OperationalAssistant';
 import { SiteKnowledgeCard } from '@/components/store/SiteKnowledgeCard';
@@ -76,23 +76,6 @@ export default function LojaPage() {
   const sitePrepLead = ([15,30,60] as const).find(v => v === storeSettings.sitePreparationLeadMinutes) || 30;
   const autoCloseActive = storeSettings.autoCloseCompletedRoutes !== false;
   // R197: preferências remotas têm gravação única e feedback somente após persistência.
-  const quickPreferenceInFlight = useRef(false);
-  const [quickPreferenceBusy, setQuickPreferenceBusy] = useState(false);
-  const saveQuickPreference = async (patch: Parameters<typeof updateStoreSettings>[0]) => {
-    if (quickPreferenceInFlight.current || storeSettingsBusy || storeToggleBusy) return;
-    quickPreferenceInFlight.current = true;
-    setQuickPreferenceBusy(true);
-    try {
-      await updateStoreSettings(patch);
-      toast.success('Preferência operacional salva.');
-      touchFeedback(ImpactStyle.Light);
-    } catch {
-      toast.error('Não foi possível salvar a preferência.', { description: 'A configuração anterior foi preservada.' });
-    } finally {
-      quickPreferenceInFlight.current = false;
-      setQuickPreferenceBusy(false);
-    }
-  };
 
   const [isStoreOpen, setIsStoreOpen] = useState(false);
   const toggleInFlight = useRef(false);
@@ -663,64 +646,23 @@ export default function LojaPage() {
           <ChevronDown size={18} className={`text-zinc-600 transition-transform ${isSettingsOpen ? 'rotate-180' : ''}`} />
         </button>
         <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/preferencias',true))} className="flex min-h-14 w-full items-center gap-2 rounded-2xl border border-emerald-500/20 bg-zinc-900/40 p-3 text-left"><SlidersHorizontal size={18} className="shrink-0 text-emerald-300"/><span className="min-w-0 flex-1"><strong className="block text-xs text-zinc-100">Preferências em vigor</strong><span className="mt-1 block break-words text-[11px] text-zinc-400">Rotas: {routeOrderingMode==='smart'?'Inteligentes':'Manuais'} · Avisos: {routeReminderActive?'Ativos':'Pausados'} · Fechamento: {autoCloseActive?'Automático':'Manual'}</span><span className="mt-1 block text-xs font-bold text-emerald-300">Editar em Preferências</span></span><ChevronRight size={16} className="shrink-0"/></button>
-        {quickPreferenceBusy && <p role="status" className="px-4 pb-2 text-[11px] text-sky-300">Salvando preferência no sistema…</p>}
 
         {isSettingsOpen && (
           <div className="flex flex-col gap-4 rounded-[28px] border border-zinc-800 bg-zinc-900/45 p-4">
             <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/notificacoes',true))} className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/[.05] px-3 text-left text-xs font-bold text-emerald-300">Personalizar notificações, horários e categorias <ChevronRight size={16}/></button>
-             <section aria-label="Lembrete de preparo do Site" className="rounded-[24px] border border-sky-500/20 bg-sky-500/[.045] p-3.5">
-               <h3 className="text-sm font-black text-zinc-100">Agendados · lembrar preparação</h3>
-               <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-400">Aviso VISUAL na Caixa antes do horário do pedido. Não antecipa despacho, não envia WhatsApp ou push e não altera a janela do Site.</p>
-               <div className="mt-3 grid grid-cols-3 gap-2" role="group" aria-label="Antecedência visual de preparo">
-                 {([15,30,60] as const).map(minutes => <button type="button" key={minutes}
-                   disabled={quickPreferenceBusy || storeSettingsBusy || storeToggleBusy || sitePrepLead === minutes}
-                   aria-pressed={sitePrepLead === minutes}
-                   onClick={() => void saveQuickPreference({sitePreparationLeadMinutes:minutes})}
-                   className={`min-h-12 rounded-xl border px-2 text-xs font-black disabled:opacity-60 ${sitePrepLead===minutes?'border-sky-400/40 bg-sky-500/10 text-sky-200':'border-zinc-700 bg-zinc-950/50 text-zinc-400'}`}>{minutes} min</button>)}
-               </div>
-             </section>
-            <section aria-label="Ordenação das entregas" className="rounded-[24px] border border-emerald-500/20 bg-emerald-500/[.045] p-3.5">
-              <div className="flex items-center gap-2"><Bike size={17} className="text-emerald-400" /><h3 className="text-sm font-black text-zinc-100">Ordem das entregas</h3></div>
-              <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-400">Escolha como novas entregas entram nas rotas. Ajustes manuais confirmados nunca serão reorganizados automaticamente.</p>
-              <div className="mt-3 grid grid-cols-2 gap-2" role="group" aria-label="Modo de ordenação das rotas">
-                {(['manual', 'smart'] as const).map(mode => (
-                  <button key={mode} type="button" aria-pressed={routeOrderingMode === mode}
-                    disabled={quickPreferenceBusy || storeSettingsBusy || storeToggleBusy || routeOrderingMode === mode}
-                    onClick={() => void saveQuickPreference({ routeOrderingMode: mode })}
-                    className={`min-h-[72px] rounded-2xl border px-3 py-2.5 text-left transition-colors active:scale-[.99] disabled:opacity-75 ${routeOrderingMode === mode ? 'border-emerald-400/50 bg-emerald-400/10 text-emerald-200' : 'border-zinc-700 bg-zinc-950/50 text-zinc-300'}`}>
-                    <span className="block text-xs font-black">{mode === 'manual' ? 'Manual' : 'Inteligente'}</span>
-                    <span className="mt-1 block text-[10px] leading-snug opacity-75">{mode === 'manual' ? 'Chegada e movimentos definidos por você' : 'Sugestão automática na inserção de novos pedidos'}</span>
-                  </button>
-                ))}
-              </div>
-              <p className="mt-2 text-[10px] leading-relaxed text-zinc-500">A mudança não altera o histórico nem reorganiza rotas prontas. Na opção inteligente, a distância é considerada somente quando houver origem e localizações suficientes. Se uma rota foi movida manualmente, sua sequência tem prioridade.</p>
+            <section aria-label="Preferências de operação" className="rounded-2xl bg-zinc-950/50 p-3">
+              <h3 className="text-sm font-black text-zinc-100">Entrega por plataforma, ordem das entregas e lembretes</h3>
+              <dl className="divide-y divide-zinc-800 text-xs">
+                {([
+                  ['Lembrete de preparo do Site', `${sitePrepLead} min antes`],
+                  ['Ordem das entregas', routeOrderingMode === 'smart' ? 'Inteligente' : 'Manual'],
+                  ['Lembretes de rotas', routeReminderActive ? 'Ligados' : 'Desligados'],
+                  ['Fechamento automático', autoCloseActive ? 'Ligado' : 'Desligado'],
+                  ...(['ifood','food99','keeta'] as const).map(source => [source === 'ifood' ? 'iFood' : source === 'food99' ? '99Food' : 'Keeta', configuredMarketplaceMode(storeSettings.marketplaceDeliveryModes, source) === 'platform' ? 'Parceira entrega' : 'DFL entrega']),
+                ] as string[][]).map(([label, value]) => <div key={label} className="flex justify-between gap-3 py-2.5"><dt className="text-zinc-400">{label}</dt><dd className="font-bold text-zinc-100">{value}</dd></div>)}
+              </dl>
+              <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/preferencias',true))} className="mt-1 flex min-h-11 w-full items-center justify-center rounded-xl bg-sky-500/15 text-xs font-bold text-sky-300">Alterar em Preferências</button>
             </section>
-            <details className="group rounded-[20px] border border-zinc-800/80 bg-zinc-950/35">
-              <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-3.5 py-3 text-sm font-black text-zinc-100">Plataformas parceiras <ChevronDown size={17} className="text-zinc-400 transition-transform group-open:rotate-180" /></summary>
-            <section className="rounded-2xl border border-amber-500/20 bg-zinc-950/50 p-3">
-              <p className="text-xs font-black text-zinc-100">Entrega por plataforma</p>
-              <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">Defina se a plataforma entrega o pedido ou se a DFL precisa de endereço e rota. A alteração vale para novos cadastros; históricos não mudam.</p>
-              {(['ifood','food99','keeta'] as const).map(source => {
-                const mode = configuredMarketplaceMode(storeSettings.marketplaceDeliveryModes, source);
-                const accent = source === 'ifood' ? 'text-red-300' : source === 'food99' ? 'text-amber-300' : 'text-violet-300';
-                return <div key={source} className="mt-3 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className={`text-xs font-black ${accent}`}>{source === 'ifood' ? 'iFood' : source === 'food99' ? '99Food' : 'Keeta'}</p>
-                    <span className="text-[10px] font-semibold text-zinc-500">{mode === 'platform' ? 'Sem rota DFL' : 'Com rota DFL'}</span>
-                  </div>
-                  <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label={`Modo padrão de entrega ${source}`}>
-                    {(['dfl','platform'] as const).map(next => <button key={next} type="button"
-                      disabled={storeSettingsBusy||quickPreferenceBusy||mode===next} aria-pressed={mode===next}
-                      onClick={() => void saveQuickPreference({ marketplaceDeliveryModes: mergeMarketplacePreference(storeSettings.marketplaceDeliveryModes,source,next) })}
-                      className={`min-h-12 rounded-xl border px-2 text-[11px] font-black transition-colors disabled:opacity-60 ${mode===next?'border-amber-400/45 bg-amber-400/10 text-amber-200':'border-zinc-700 bg-zinc-950/40 text-zinc-400'}`}>
-                      {next === 'dfl' ? 'DFL entrega' : 'Parceira entrega'}
-                    </button>)}
-                  </div>
-                </div>;
-              })}
-              <p className="px-1 text-[10px] leading-relaxed text-zinc-500">O padrão é aplicado apenas ao cadastrar. Alterar aqui não reclassifica entregas, pagamentos ou acertos anteriores.</p>
-            </section>
-            </details>
             <details className="group rounded-[20px] border border-zinc-800/80 bg-zinc-950/35">
               <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-3.5 py-3 text-sm font-black text-zinc-100">Origem e navegação <ChevronDown size={17} className="text-zinc-400 transition-transform group-open:rotate-180" /></summary>
               <div className="px-3.5 pb-3.5">
@@ -763,13 +705,6 @@ export default function LojaPage() {
               <button type="button" onClick={() => { if (Capacitor.isNativePlatform()) touchFeedback(ImpactStyle.Light); setAlertsEnabled(!alertsEnabled); }} className={`relative inline-flex h-8 w-14 items-center rounded-full ${alertsEnabled ? 'bg-sky-500' : 'border border-zinc-700 bg-zinc-800'}`}><span className={`inline-block h-6 w-6 transform rounded-full bg-white shadow-md transition-transform ${alertsEnabled ? 'translate-x-7' : 'translate-x-1'}`} /></button>
             </div>
 
-            <div className="flex items-center justify-between rounded-2xl border border-zinc-800 bg-zinc-950/40 p-4">
-              <div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-full bg-violet-500/10 text-violet-400"><BellRing size={18}/></div><div><p className="text-sm font-black text-zinc-200">Rotas e lembretes</p><p className="text-[10px] text-zinc-500">Lembretes e fechamento são salvos individualmente. Desativar o automático exige finalizar rotas manualmente.</p></div></div>
-              <div className="flex min-w-0 flex-col gap-2">
-                <button type="button" role="switch" aria-label="Lembretes de rotas" aria-checked={routeReminderActive} aria-busy={quickPreferenceBusy} disabled={storeSettingsBusy||quickPreferenceBusy} onClick={()=>void saveQuickPreference({routeReminderEnabled:!routeReminderActive})} className={`min-h-10 rounded-xl border px-3 text-[10px] font-bold disabled:opacity-50 ${routeReminderActive?'border-violet-500/40 bg-violet-500/10 text-violet-300':'border-zinc-700 text-zinc-400'}`}>Lembretes {routeReminderActive?'ligados':'desligados'}</button>
-                <button type="button" role="switch" aria-label="Fechamento automático das rotas" aria-checked={autoCloseActive} aria-busy={quickPreferenceBusy} disabled={storeSettingsBusy||quickPreferenceBusy} onClick={()=>void saveQuickPreference({autoCloseCompletedRoutes:!autoCloseActive})} className={`min-h-10 rounded-xl border px-3 text-[10px] font-bold disabled:opacity-50 ${autoCloseActive?'border-emerald-500/40 bg-emerald-500/10 text-emerald-300':'border-zinc-700 text-zinc-400'}`}>Fechamento auto {autoCloseActive?'ligado':'desligado'}</button>
-              </div>
-            </div>
 
               </div>
             </details>

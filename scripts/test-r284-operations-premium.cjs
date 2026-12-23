@@ -41,9 +41,10 @@ eq(rules.configuredMarketplaceMode(undefined,'loja'),null,'Loja não vira market
 const state=read('store/useAppStore.ts');
 ok(state.includes('marketplaceDeliveryModes?:')&&state.includes("keeta?: 'dfl' | 'platform'"),'configurações opcionais em documento existente');
 const loja=read('app/loja/page.tsx');
-ok(loja.includes("(['ifood','food99','keeta'] as const)")&&loja.includes('mergeMarketplacePreference'),'três padrões persistentes sem perda');
-ok(loja.includes('Logística, plataformas e preferências')&&loja.includes('Entrega por plataforma')&&loja.includes('Ordenação das entregas')&&loja.includes('routeOrderingMode'),'hierarquia da Loja preservada');
-ok(require('./lib/design-contracts.cjs').touchTarget(loja)&&loja.includes('aria-pressed={mode===next}'),'controles premium com tamanho tátil');
+const prefs=read('app/mais/preferencias/page.tsx');
+ok(loja.includes("(['ifood','food99','keeta'] as const)")&&prefs.includes('mergeMarketplacePreference'),'três padrões persistentes sem perda');
+ok(loja.includes('Logística, plataformas e preferências')&&loja.includes('Entrega por plataforma')&&loja.includes('Alterar em Preferências')&&prefs.includes('routeOrderingMode'),'hierarquia da Loja preservada e um só lugar de edição');
+ok(require('./lib/design-contracts.cjs').touchTarget(loja)&&/aria-pressed|selected=\{current ===/.test(prefs),'controles premium com tamanho tátil');
 const create=read('app/entregas/nova/page.tsx');
 ok(create.includes("defaultMarketplaceFulfillment(marketplaceModes, draftOrigin)") && create.includes("defaultMarketplaceFulfillment(marketplaceModes,'keeta')"),'rascunho e Keeta respeitam preferência');
 ok(create.includes("marketplaceModes?.food99 === 'dfl'")||create.includes("marketplaceModes?.food99 !== 'dfl'"),'padrão R69 99Food preservado');
