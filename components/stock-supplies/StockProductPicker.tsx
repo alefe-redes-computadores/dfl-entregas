@@ -128,6 +128,11 @@ export function StockProductPicker({
     [preferredRank, products, query],
   );
 
+  // Produto que existe mas não pode ser escolhido aqui: dizer o motivo em vez de "não encontrado".
+  const unavailable = useMemo(() => query.trim()
+    ? rankStockProducts(allProducts, query).filter((product) => !products.some((item) => item.id === product.id)).slice(0, 3)
+    : [], [allProducts, products, query]);
+
   const visibleFiltered = useMemo(() => filtered.slice(0, visibleLimit), [filtered, visibleLimit]);
   const remainingCount = Math.max(0, filtered.length - visibleFiltered.length);
   const displaySections = useMemo(() => {
@@ -416,11 +421,17 @@ export function StockProductPicker({
                 {filtered.length === 0 ? (
                   <div className="mt-4 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5 text-center">
                     <p className="text-sm font-bold text-zinc-400">
-                      Nenhum produto encontrado
+                      {unavailable.length ? 'Produto já cadastrado' : 'Nenhum produto encontrado'}
                     </p>
-                    <p className="mt-1 text-[10px] text-zinc-600">
-                      Ajuste a busca ou cadastre um novo produto.
-                    </p>
+                    {unavailable.length ? unavailable.map((product) => (
+                      <p key={product.id} className="mt-1 text-[11px] text-zinc-400">
+                        {product.name} {product.active ? 'já está nesta compra.' : 'está arquivado. Reative em Estoque para usar.'}
+                      </p>
+                    )) : (
+                      <p className="mt-1 text-[10px] text-zinc-600">
+                        Ajuste a busca ou cadastre um novo produto.
+                      </p>
+                    )}
                   </div>
                 ) : (
                   <div className="mt-3 space-y-5">

@@ -210,11 +210,25 @@ function Content() {
   }, [product?.id]);
 
   if (!product) {
+    // Entrada sem produto (atalho, endereço antigo): escolher aqui em vez de parar num beco sem saída.
     return (
-      <PageHeader
-        title="Produto não encontrado"
-        to="/estoque"
-      />
+      <div>
+        <PageHeader title="Movimentar estoque" subtitle={id ? 'Esse produto não está disponível. Escolha outro.' : 'Escolha o produto'} to="/estoque" />
+        {activeProducts.length === 0 ? (
+          <p role="status" className="rounded-2xl bg-zinc-900/50 p-5 text-sm text-zinc-400">Nenhum produto ativo no estoque.</p>
+        ) : (
+          <ul className="divide-y divide-zinc-800/70 pb-28">
+            {[...activeProducts].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')).map((item) => (
+              <li key={item.id}>
+                <button type="button" onClick={() => router.replace(`/estoque/movimentar?id=${item.id}&from=estoque`)} className="flex min-h-14 w-full items-center justify-between gap-3 px-1 text-left">
+                  <span className="min-w-0 break-words text-sm font-bold text-zinc-100">{item.name}</span>
+                  <span className="shrink-0 text-xs text-zinc-400">{formatStockQuantity(item.current_quantity, item.unit)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     );
   }
 
