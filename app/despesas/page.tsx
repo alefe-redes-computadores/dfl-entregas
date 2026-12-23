@@ -1,4 +1,5 @@
 'use client';
+import { ExpenseDetailSheet } from '@/components/expenses/ExpenseDetailSheet';
 import {OperationEmptyState} from '@/components/operation/OperationEmptyState';
 import {useFilterDraft} from '@/hooks/useFilterDraft';
 import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
@@ -143,6 +144,7 @@ export default function ExpensesPage() {
   const [analyticsOpen,setAnalyticsOpen]=useState(false);
   const [pendingDelete, setPendingDelete] = useState<OperationalExpense | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [detail, setDetail] = useState<OperationalExpense | null>(null);
 
   const monthly = useMemo(() => {
     const selectedMonth = monthKey(month);
@@ -460,7 +462,7 @@ export default function ExpensesPage() {
                       </span>
 
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-start justify-between gap-3">
+                        <div role="button" tabIndex={0} aria-label={`Ver detalhes: ${item.description}`} onClick={() => setDetail(item)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setDetail(item); } }} className="flex min-h-11 items-start justify-between gap-3">
                           <div className="min-w-0">
                             <p className="truncate text-sm font-black text-zinc-200">
                               {item.description}
@@ -550,6 +552,9 @@ export default function ExpensesPage() {
         )}
       </section>
 
+      {detail && <ExpenseDetailSheet expense={detail} typeLabel={(META[detail.type] || META.outro).label} onClose={() => setDetail(null)}
+        onEdit={detail.source_kind !== 'motoboy_settlement' ? () => router.push(`/despesas/editar?id=${encodeURIComponent(detail.id)}`) : undefined}
+        onDelete={() => { setDetail(null); setPendingDelete(detail); }} />}
       {pendingDelete && (
         <div
           className="fixed inset-0 z-[90] flex items-end bg-black/75 p-3 backdrop-blur-sm"
