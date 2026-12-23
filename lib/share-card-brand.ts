@@ -7,6 +7,8 @@ export function roundedCanvasPath(ctx:CanvasRenderingContext2D,x:number,y:number
 }
 /** Identidade compartilhada das imagens. Usa o logotipo real do app, com fallback vetorial. */
 export async function paintDflBrand(ctx: CanvasRenderingContext2D, x: number, y: number, size: number): Promise<void> {
+  // O canvas não espera a fonte: sem isto a imagem pode sair na fonte do sistema.
+  try { await globalThis.document?.fonts?.load('700 32px Figtree'); } catch { /* segue com a fonte reserva */ }
   ctx.fillStyle = '#0f302b';
   ctx.beginPath(); roundedCanvasPath(ctx, x, y, size, size, Math.round(size * .27)); ctx.fill();
   try {

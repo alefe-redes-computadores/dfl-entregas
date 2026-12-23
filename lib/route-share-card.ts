@@ -202,8 +202,17 @@ export async function buildRouteShareCard(
     ...(detailedIfoodInstructions ? ['1. Peça o código de 4 dígitos ao cliente', '2. Confirme cada ID e código no portal iFood', 'Código salvo no DFL NÃO confirma no portal'] : [])];
   if (before.length || changeLines.length) {
     y += 34;
-    text('Ligeiro · Antes de sair', 54, y, '700 30px Figtree, Arial', '#34d399');
-    y += 48;
+    // Mesma identidade do app: selo de raio, nome e contexto.
+    const markY = y;
+    ops.push(() => {
+      ctx.fillStyle = '#12372c';ctx.beginPath();roundedCanvasPath(ctx, 54, markY - 34, 56, 56, 18);ctx.fill();
+      ctx.strokeStyle = '#6ee7b7';ctx.lineWidth = 3.5;ctx.lineJoin = 'round';ctx.beginPath();
+      [[85, -22], [70, -4], [81, -4], [79, 10], [94, -9], [83, -9], [85, -22]].forEach(([px, py], index) => index ? ctx.lineTo(px, markY + py) : ctx.moveTo(px, markY + py));
+      ctx.stroke();
+    });
+    text('Ligeiro', 126, y - 10, '600 28px Figtree, Arial', '#6ee7b7');
+    text('Antes de sair', 126, y + 20, '500 22px Figtree, Arial', '#94a3b8');
+    y += 68;
     before.forEach(value => { text(value, 54, y, '600 25px Figtree, Arial', '#e2e8f0', 970); y += 40; });
     const short = changeFlow.plannedPixChange;
     if (short > 0) {
