@@ -131,6 +131,13 @@ export function AuthGuard({children}:{children:React.ReactNode}){
      ...(window.sessionStorage.getItem('r85:expanded-customer-search')==='1'?Array.from({length:9},(_,i)=>({id:'fixture-expand-'+i,name:'Cliente Expansão '+i,address:'Rua Sintética, '+(i+10)})):[])
    ] as any});
  }
+ if(window.sessionStorage.getItem('r85:returns-fixture')==='1'){
+   const at=new Date().toISOString(),back=(id:string,name:string,extra:object)=>({...delivery(id,'loja','delivery',name),address_string:'Rua das Tentativas, 120',return_to_store:{attempt_id:'t-'+id,route_id:'fixture-route',at,reason:'customer_absent'},...extra});
+   useAppStore.setState(state=>({routes:[...state.routes,{id:'fixture-next',name:'Rota seguinte',status:'aberta',created_at:at} as any],deliveries:[
+     back('fixture-return-request','Maria Aparecida Souza',{redelivery_request:{attempt_id:'t-fixture-return-request',version:1,requested_at:at,note:'Estarei em casa depois das 20h',reference:'Portão azul ao lado da padaria',status:'requested',fee_cents:null,fee_state:'none'}}),
+     back('fixture-return-paid','João Pago no Pix',{is_paid:true}),
+   ] as any}));
+ }
  if(window.sessionStorage.getItem('r85:empty-home-fixture')==='1'){
    useAppStore.setState({routes:[],deliveries:[],stockSupplies:[]});
  }
@@ -1804,6 +1811,22 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     assert.equal(await restored.getByText('5 pedidos',{exact:true}).count(),1,'recovered card preserves five linked orders');
     assert.equal(await loadingPage.locator('[data-dfl-list-state]').count(),0);
   }finally{await loadingPage.close();}
+  // Retornos à loja: pedido do cliente, taxa opcional e encerramento com reembolso, sem transbordar.
+  const returnsPage=await ctx.newPage();
+  try{
+    await returnsPage.addInitScript(()=>sessionStorage.setItem('r85:returns-fixture','1'));
+    await returnsPage.goto(base+'/entregas/retornos',{waitUntil:'domcontentloaded',timeout:120000});
+    await returnsPage.getByText('O cliente pediu nova tentativa').waitFor({timeout:60000});
+    for(const width of [320,430]){
+      await returnsPage.setViewportSize({width,height:780});
+      await returnsPage.screenshot({path:path.join(evidence,`returns-${width}.png`),fullPage:true});
+    }
+    await returnsPage.setViewportSize({width:320,height:780});
+    for(const summary of await returnsPage.getByText('Encerrar sem entregar').all())await summary.click();
+    await returnsPage.getByLabel('Valor reembolsado em reais').waitFor();
+    assert.ok(await returnsPage.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'returns page does not overflow at 320px');
+    await returnsPage.screenshot({path:path.join(evidence,'returns-close-320.png'),fullPage:true});
+  }finally{await returnsPage.close();}
   // Shared dialogs: keyboard focus, native back, nested confirmation and real toast action.
   const modalPage=await ctx.newPage();
   try{
