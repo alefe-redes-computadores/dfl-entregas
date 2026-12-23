@@ -737,7 +737,7 @@ try{
   const clientDraft=page.getByRole('dialog',{name:'Cadastro de cliente não salvo'});await clientDraft.waitFor();
   await clientDraft.getByRole('button',{name:'Continuar editando'}).click();
   await profilePicker.locator('[data-profile-icon="user"][data-profile-tone="emerald"]').waitFor();
-  await page.getByRole('button',{name:'Voltar',exact:true}).click();await clientDraft.getByRole('button',{name:'Descartar e sair'}).click();
+  await page.getByRole('button',{name:'Voltar',exact:true}).click();await clientDraft.getByRole('button',{name:'Descartar alterações'}).click();
   await page.waitForURL(u=>u.pathname==='/clientes/details');
   await page.goto(base+'/motoboys/details?id=fixture-driver',{waitUntil:'domcontentloaded',timeout:120000});
   await page.locator('[data-profile-icon="users"][data-profile-tone="amber"]').waitFor();
@@ -1100,7 +1100,7 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
   await page.screenshot({path:path.join(artifacts,'draft-recovered-'+width+'.png'),fullPage:true});
   await opt.check();
   await page.getByRole('button',{name:'Voltar aos pedidos'}).click();
-  await page.getByRole('button',{name:'Descartar e sair'}).click();
+  await page.getByRole('button',{name:'Descartar alterações'}).click();
   await page.waitForURL(u=>u.pathname!=='/entregas/nova');
   assert.equal(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('dfl:delivery-form:v1:')).length),0,'explicit discard removes only the current draft');
   // Cover the other principal R85 destinations at both portrait widths.
