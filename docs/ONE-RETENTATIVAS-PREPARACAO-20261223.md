@@ -134,3 +134,14 @@ Patch: `docs/ONE-RETENTATIVAS-ENSAIO-PASSO1.patch` (4 arquivos de produto e `scr
 
 Também combinado: `delivery.failed` usa a hora da tentativa; `afterAttemptId` entra na identidade só quando houver tentativa (não reemite os eventos atuais) e **continua sendo enviado com a emissão de falha desligada**, para a volta atrás não prender pedidos; rota apenas atribuída não limpa a falha.
 No Site, o cliente com conta pede e aceita por rota de servidor com o token do dono do pedido; o convidado, com `orderId` + `trackingKey`; o aceite leva valor e versão. O link público segue somente leitura; o canal de pedidos manuais/WhatsApp é do Entregas. O Bão lerá o mesmo registro de Meus pedidos.
+
+## Pacote R1: o que acrescenta ao lado Entregas
+Fonte: registro da sessão do Site (`e7051fb`, "Quarta rodada"), que informa ter recebido e conferido as três partes. A este chat chegou só o ZIP das capturas; não reli as fontes que faltavam aqui.
+- Pedido de retorno também por WhatsApp e registro manual do que veio por ligação; disponibilidade, motivo, referência e localização opcionais.
+- Operador confirma, ajusta ou rejeita. Taxa: sem cobrança, cobrar ou definir depois (indefinida não confirma).
+- Cliente com mais de um pedido ativo escolhe o pedido. Mensagem conforme origem e dados recebidos; "copiada" não é "enviada"; aviso ao motoboy sem automatizar.
+- Prazo do link após entrega ou encerramento segue em aberto para o dono; recomendação do Site: até 48 h, só leitura, com revogação manual (nossa única pergunta aberta, agora com proposta).
+
+Conferido aqui por leitura do código, sem teste novo:
+- Estoque: a baixa de bebidas só vale para pedido concluído e é calculada pela diferença contra o já lançado por pedido e produto (`lib/stock-beverage-auto.ts`); retentativa não baixa de novo.
+- Conclusão acidental: já há "desfazer baixa" (`completed: false`), que remove `completed_at` e reverte o estoque automático. Efeito sobre pagamento e diária na correção ou na realocação **não foi conferido**.
