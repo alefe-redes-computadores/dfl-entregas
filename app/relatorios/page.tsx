@@ -345,6 +345,20 @@ export default function RelatoriosPage() {
                 icon={<Store size={20} />}
                 accentColor="amber"
               />
+              {!!model.metrics.totalRedeliveryFees && <SummaryCard
+                title="Taxas de nova entrega"
+                value={money(model.metrics.totalRedeliveryFees)}
+                subtitle="Recebidas, fora do valor dos pedidos"
+                icon={<Banknote size={20} />}
+                accentColor="blue"
+              />}
+              {!!model.metrics.totalRefunds && <SummaryCard
+                title="Reembolsos registrados"
+                value={money(model.metrics.totalRefunds)}
+                subtitle="De retornos encerrados; confira a devolução"
+                icon={<Banknote size={20} />}
+                accentColor="amber"
+              />}
               <SummaryCard
                 title="Ticket médio"
                 value={money(model.metrics.averageTicket)}

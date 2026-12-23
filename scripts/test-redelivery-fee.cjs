@@ -42,3 +42,11 @@ const cashDone={...cash,completed:true,completed_at:at('17'),change_for:100};
 assert.strictEqual(data({...cashDone,redelivery_fee_receipts:receipts}).cashInHand,107);assert.strictEqual(data({...cashDone,redelivery_fee_receipts:receipts}).cashChange,50);
 assert.strictEqual(data(received).fee.amount,6,'remuneração independe da taxa');
 console.log('taxa de nova tentativa: OK');
+
+// Relatórios: a taxa recebida aparece à parte e nunca soma no valor dos pedidos.
+{
+  const source = fs.readFileSync(path.join(__dirname, '..', 'lib/reports/buildReportModel.ts'), 'utf8');
+  assert.match(source, /totalRedeliveryFees: sales\.reduce/);
+  assert.match(source, /totalRefunds: current\.reduce/);
+  assert.match(source, /const currentRevenue = sales\.reduce\(\s*\(sum, delivery\) => sum \+ deliveryEconomicValue\(delivery\),\s*0,/);
+}

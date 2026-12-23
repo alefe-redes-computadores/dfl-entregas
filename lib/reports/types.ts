@@ -84,6 +84,8 @@ export interface ReportModel {
     totalRevenue: number;
     totalCustomerCharge: number;
     totalIfoodSubsidy: number;
+    totalRedeliveryFees?: number;
+    totalRefunds?: number;
     sales: { current: { count: number; revenue: number }; previous: { count: number; revenue: number } };
     averageTicket: number;
     deliveryVariation: number | null;
