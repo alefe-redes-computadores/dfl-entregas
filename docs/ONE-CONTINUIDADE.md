@@ -80,4 +80,3 @@ Publicação pedida pelo proprietário para a auditoria do Muse. Código certifi
 ## Cobertura HML e APK 757 (23/12/2026)
 - APK candidata 757 gerada de `14b36f06` (run 51304497426), entregue ao proprietário para homologação física. Não muda com a infraestrutura HML abaixo.
 - HML web passa a abrir o app real para contas de teste autorizadas (ver `DFL-HML-AUTORIDADE-PERMANENTE-20261221.md`). Pendências do proprietário: `DFL_TRACKING_HML_TESTER_UIDS` no projeto HML e publicação das regras mescladas no `dfl-finance`.
-
