@@ -6,7 +6,7 @@ import { AlertCircle, ArrowLeft, CheckCircle2, Clock3, LockKeyhole, RefreshCw, S
 import { Capacitor } from '@capacitor/core';
 import { auth } from '@/lib/firebase';
 import { useAppStore } from '@/store/useAppStore';
-import { isSuperadminUid } from '@/lib/access/roles';
+import { isSuperadminUid, isHmlOperator } from '@/lib/access/roles';
 import { MessagingOrderPicker } from '@/components/messaging/MessagingOrderPicker';
 import { MessagingJourneyPanel } from '@/components/messaging/MessagingJourneyPanel';
 import { R75ProviderAuditCard } from '@/components/messaging/R75ProviderAuditCard';
@@ -52,7 +52,8 @@ export default function MensageriaDiagnosticPage() {
   const router = useRouter();
   const embedded=usePathname()==='/mais/comunicacao';
   const uid=useAppStore(s=>s.user?.uid);
-  const isOwner = isSuperadminUid(uid);
+  const hmlTester = Boolean(uid && isHmlOperator(uid));
+  const isOwner = isSuperadminUid(uid) && !hmlTester;
   const deliveries = useAppStore(s => s.deliveries);
   const [deliveryId, setDeliveryId] = useState('');
   const selectedOrder=deliveries.find(d=>d.id===deliveryId);
@@ -119,7 +120,7 @@ export default function MensageriaDiagnosticPage() {
       {error && <p role="alert" className="mt-3 rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-xs text-red-200">{error}</p>}
     </header>
 
-    {!isOwner ? <p role="alert" className="rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-xs text-red-200"><LockKeyhole size={17} className="inline"/> Somente o superadministrador pode consultar a mensageria.</p> : <>
+    {hmlTester ? <p role="status" className="rounded-2xl border border-zinc-800 bg-zinc-900/45 p-4 text-sm text-zinc-300">Consulta desligada na homologação. Nenhuma mensagem real é enviada.</p> : !isOwner ? <p role="alert" className="rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-xs text-red-200"><LockKeyhole size={17} className="inline"/> Somente o superadministrador pode consultar a mensageria.</p> : <>
       {data&&!currentEvidence&&<p role="status" className="rounded-xl border border-zinc-700 bg-zinc-900/65 p-3 text-xs text-zinc-300">Panorama anterior preservado para consulta. Não confirma a condição atual da ponte ou das mensagens.</p>}
       <section aria-label="Indicadores da integração" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <div className="min-w-0 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3.5"><Clock3 size={16} className="mb-2 text-amber-300"/><strong className="block text-2xl font-black tabular-nums">{data?pending:'—'}</strong><p className="mt-1 text-[10px] text-zinc-400">Em andamento</p></div>

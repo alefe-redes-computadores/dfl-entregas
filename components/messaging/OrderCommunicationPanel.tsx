@@ -1,4 +1,5 @@
 'use client';
+import {isHmlOperator} from '@/lib/access/roles';
 import {useRef,useState} from 'react';
 import {OrderContactCorrectionSheet} from '@/components/messaging/OrderContactCorrectionSheet';
 import {maskContact,orderRecipient} from '@/lib/operation/order-contact-scope';
@@ -48,11 +49,13 @@ export function OrderCommunicationPanel({delivery}:{delivery:Delivery}){
  const channelDown=channel?.state==='unavailable'||channel?.state==='recovering';
  return <section aria-label="Comunicação do pedido" className="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-3">
   <div className="flex items-center gap-2"><MessageCircle size={18} className="text-sky-300"/><h2 className="flex-1 text-sm font-black">Comunicação do pedido</h2>
-   {kind!=='unsupported'&&<button type="button" onClick={()=>void inspect()} disabled={busy} aria-label={result?'Atualizar mensagens ao cliente':'Consultar mensagens ao cliente'} className="flex min-h-11 items-center gap-1.5 rounded-xl border border-sky-500/25 bg-sky-500/10 px-3 text-xs font-bold text-sky-200 disabled:opacity-60"><RefreshCw size={14} className={busy?'animate-spin':''}/>{busy?'Consultando…':result?'Atualizar':'Consultar'}</button>}
+   {kind!=='unsupported'&&!(uid&&isHmlOperator(uid))&&<button type="button" onClick={()=>void inspect()} disabled={busy} aria-label={result?'Atualizar mensagens ao cliente':'Consultar mensagens ao cliente'} className="flex min-h-11 items-center gap-1.5 rounded-xl border border-sky-500/25 bg-sky-500/10 px-3 text-xs font-bold text-sky-200 disabled:opacity-60"><RefreshCw size={14} className={busy?'animate-spin':''}/>{busy?'Consultando…':result?'Atualizar':'Consultar'}</button>}
   </div>
   {channelDown&&<button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/saude',true))} className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-amber-500/20 px-3 text-left text-xs text-amber-200"><MessageCircle size={16}/><span className="flex-1">{channel?.state==='unavailable'?'WhatsApp indisponível':'WhatsApp em recuperação'}</span><ChevronRight size={15}/></button>}
 
-  {kind==='unsupported'
+  {uid&&isHmlOperator(uid)
+   ?<p role="status" className="rounded-xl border border-zinc-800 p-3 text-xs text-zinc-400">Consulta de mensagens desligada na homologação. Nenhuma mensagem real é enviada.</p>
+   :kind==='unsupported'
    ?<p className="rounded-xl bg-zinc-950/60 p-3 text-xs text-zinc-400">Esta origem ou identidade ainda não possui auditoria de mensagens vinculada no Entregas.</p>
    :<section aria-label="Mensagens ao cliente" className="space-y-2">
     {error&&<p role="alert" className="rounded-xl border border-amber-500/20 bg-amber-500/[.06] p-3 text-xs text-amber-200">Consulta indisponível. {result?'Exibindo a evidência anterior, não uma confirmação atual. ':''}Não reenviar com base nessa ausência.</p>}

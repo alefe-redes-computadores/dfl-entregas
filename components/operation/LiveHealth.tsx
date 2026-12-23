@@ -1,5 +1,7 @@
 'use client';
 import {useState} from 'react';
+import {useAppStore} from '@/store/useAppStore';
+import {isHmlOperator} from '@/lib/access/roles';
 import {Activity,Server,ShoppingBag,MessageCircle,Smartphone,Workflow,RefreshCw,Database,ShieldCheck,ChevronRight,Clock3,AlertTriangle} from 'lucide-react';
 import {useRouter} from 'next/navigation';
 import {useLiveHealth} from '@/lib/operation/client/live-health-client';
@@ -9,7 +11,13 @@ const icons={server:Server,orders:ShoppingBag,whatsapp:MessageCircle,session:Sma
 const labels:Record<HealthRow['state'],string>={operational:'Operacional',attention:'Atenção',unavailable:'Indisponível',recovering:'Em recuperação',disabled:'Desativado',observed:'Fila consultada',checking:'Verificando',unknown:'Não verificado',stale:'Desatualizado'};
 const colors:Record<HealthRow['state'],string>={operational:'text-emerald-300',attention:'text-amber-300',unavailable:'text-rose-300',recovering:'text-sky-300',disabled:'text-zinc-400',observed:'text-sky-300',checking:'text-sky-300',unknown:'text-zinc-400',stale:'text-zinc-400'};
 const format=(at:number|null)=>at===null?'Não registrada':new Date(at).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'});
+export const HML_DIAGNOSTIC_NOTE='Desligada na homologação. O diagnóstico do servidor é exclusivo da conta do proprietário.';
 export function LiveHealthView(){
+ const uid=useAppStore(s=>s.user?.uid);
+ if(uid&&isHmlOperator(uid))return <p role="status" className="rounded-2xl border border-zinc-800 bg-zinc-900/45 p-4 text-sm text-zinc-300">{HML_DIAGNOSTIC_NOTE}</p>;
+ return <LiveHealthDetails/>;
+}
+function LiveHealthDetails(){
  const {state,rows,summary,history,refresh}=useLiveHealth(),router=useRouter();
  const sharedCurrent=state.sharedStatus==='ok'&&!state.offline&&!!state.shared&&state.now-state.shared.checkedAt<HEALTH_TTL_MS;
  const [episodesFilter,setEpisodesFilter]=useState<'all'|'active'|'closed'>('all');

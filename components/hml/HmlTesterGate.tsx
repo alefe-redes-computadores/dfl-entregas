@@ -127,6 +127,11 @@ export function HmlTesterGate({ uid, fallback, logout, onGranted, children }: { 
         </div>
       </details>
       {children}
+      {/* Marca permanente: acompanha rolagem, detalhes e modais sem receber toque nem ocupar espaço de controle. */}
+      <div data-hml-mark aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 z-[2147483000] flex flex-col items-center" style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}>
+        <span className="h-[2px] w-full bg-amber-400" />
+        <span className="rounded-b-md bg-amber-400 px-2 text-[9px] font-black leading-[12px] text-zinc-950">HOMOLOGAÇÃO</span>
+      </div>
     </>
   );
 }
