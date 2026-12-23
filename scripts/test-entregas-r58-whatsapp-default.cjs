@@ -29,7 +29,7 @@ for(const origin of ['ifood','food99','keeta']){
 ok(manualOrderNoticeEligible(base)&&!manualOrderNoticeEligible({...base,phone:''}),'controle visível somente com telefone válido');
 ok(s.includes('const consentRecipientKey = manualOrderConsentAtSave({phone, customerName, origin, orderId, fulfillmentMode, extraOrders: extraIfoodOrders.length, requested: whatsappNoticeRequested, submitted: true,allowExternalKitchen:true});')&&s.indexOf('const consentRecipientKey =')>s.indexOf('const handleSubmit = async'),'consentimento materializado no envio explícito do formulário');
 ok(s.includes('const notifyWhatsapp = Boolean(consentRecipientKey);')&&s.includes('if (noticeSelected && !notifyWhatsapp)'),'sem identidade não salva autorizado');
-ok(s.includes('Ao salvar marcado, confirmo que o cliente autorizou')&&s.includes('Salvar e autorizar avisos'),'ato explícito no botão de salvar');
+ok(s.includes('Ao salvar marcado, confirmo que o cliente autorizou')&&s.includes('Cadastrar e autorizar avisos'),'ato explícito no botão de salvar');
 ok(!s.includes('Confirmar autorização')&&!s.includes('setConfirmedWhatsappRecipient'),'sem dupla confirmação');
 ok(edit.includes('checked={manualNoticeSelected}')&&edit.includes("setR74ConsentKey(checked?currentR74ConsentKey:'')")&&edit.includes("setRecoverNoticeKey('')"),'edição vincula controle único ao destinatário e limpa seleção obsoleta');
 ok(s.includes('notify_whatsapp:notifyWhatsapp,manual_order_items:origin'), 'campo enviado depende do opt-in efetivo');
