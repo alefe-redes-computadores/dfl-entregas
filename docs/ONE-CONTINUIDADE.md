@@ -181,7 +181,7 @@ Fila: `docs/ONE-ORDEM-UNICA-V2-20261223.md`. "Aguardando certificação" = imple
 | Item (bloco D, Entregas) | Estado |
 | --- | --- |
 | Uma cor para criar em todos os módulos (amarelo) | parcial: botões de criar; interruptores e importadores ainda variam |
-| Ligeiro em Despesas, Fornecedores, Motoboys, Preços e Saúde com fato e ação; central passa a se chamar Ligeiro | parcial: Equipe e a ação junto ao score do cliente |
+| Ligeiro em Despesas, Fornecedores, Motoboys, Preços e Saúde com fato e ação; central passa a se chamar Ligeiro | aguardando certificação (inclui Equipe e a ação junto ao score do cliente) |
 | Rótulo truncado do simulador de preços | aguardando certificação |
 | Seletor de endereço sem folha branca nativa | aguardando certificação (nenhum seletor nativo no código, com guarda automática) |
 | Cadastro unificado (Nova entrega, Nova rota, Despesa) | aguardando certificação |
