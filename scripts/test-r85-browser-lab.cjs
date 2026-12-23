@@ -1284,8 +1284,8 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
   assert.equal(await page.getByRole('button',{name:'Abrir busca do Ligeiro',exact:true}).count(),1,'one root search trigger');
   await page.getByRole('button',{name:/Pedidos do Site/}).first().waitFor();
   assert.equal(await page.getByRole('button',{name:/Planejar reposição e lista de mercado/}).count(),0,'no duplicate purchasing shortcut');
-  await page.getByRole('button',{name:/Coletas Fornecedores e fretes/}).waitFor();
-  await page.getByRole('button',{name:/Estoque Contagem/}).click();
+  await page.getByRole('button',{name:'Coletas',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Estoque',exact:true}).click();
   await page.waitForURL(u=>u.pathname==='/estoque'&&u.searchParams.get('returnTo')==='/loja');
   await page.getByRole('button',{name:'Comprar',exact:true}).click();
   await page.waitForURL(u=>u.pathname==='/estoque/compras');
@@ -2051,14 +2051,14 @@ await screen.locator('textarea[aria-describedby="review-length"]').fill('Educado
 assert(await screen.getByRole('button',{name:'Salvar registro'}).isDisabled());
 assert.match(await screen.locator('#review-length').innerText(),/Faltam 5/);
       await visit('/loja');
-      await screen.getByRole('button',{name:/Editar expediente · programação semanal/}).click();
+      await screen.getByRole('button',{name:'Programação semanal',exact:true}).click();
       await screen.getByRole('button',{name:/^Segunda-feira/}).first().click();
       const nextDay=screen.getByRole('button',{name:'Terça-feira',exact:true}).last();
       await nextDay.click();
       assert.equal(await nextDay.getAttribute('aria-pressed'),'true');
       await capture('ctx07-hours',screen.getByText('Fechamento previsto no dia seguinte.',{exact:true}));
       await visit('/loja');
-      await screen.getByRole('button',{name:/Editar expediente · programação semanal/}).click();
+      await screen.getByRole('button',{name:'Programação semanal',exact:true}).click();
       await screen.getByRole('button',{name:/^Feriados/i}).first().click();
       await screen.getByText(/12.02.2030 · Horário especial/).click();
       await capture('master-exception',screen.getByRole('button',{name:'Salvar exceção'}));
