@@ -14,7 +14,7 @@ import { AlertTriangle, ArrowLeftRight, Archive, BadgeDollarSign, BarChart3, Box
 import {StockCountResume} from '@/components/stock/StockCountResume';
 import { useAppStore } from '@/store/useAppStore';
 import { StockCatalogHealth } from '@/components/stock/StockCatalogHealth';
-import { stockLevel, stockProductValue, stockValue, stockBelowConfiguredMinimum } from '@/lib/stock';
+import { stockLevel, stockProductValue, stockValueLabel, stockBelowConfiguredMinimum } from '@/lib/stock';
 import { buildStockRecommendations, stockIntelligenceSummary, type StockRecommendation } from '@/lib/stock-intelligence';
 import { stockOperationLabel, stockOperationPriority, stockOperationTiming } from '@/lib/stock-operation';
 import { SUPPLY_UNIT_LABELS } from '@/lib/stock-supply';
@@ -39,6 +39,8 @@ import type { StockProduct } from '@/types';
 import { rankStockProducts } from '@/lib/stock-search';
 import { ContextualAssistantCard } from '@/components/assistant/ContextualAssistantCard';
 import { stockContextSignals } from '@/lib/operation/contextual-signals';
+
+const money = (value:number)=>value.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 
 export default function StockPage() {
   const router=useRouter(); const products=useAppStore(s=>s.stockProducts); const movements=useAppStore(s=>s.stockMovements);const supplies=useAppStore(s=>s.stockSupplies);const committedMap=useMemo(()=>committedStockQuantityMap(supplies),[supplies]);
@@ -115,7 +117,7 @@ export default function StockPage() {
   const leaveStock=()=>{removeStockUiStorage('session','dfl-stock-scroll');removeStockUiStorage('session','dfl-stock-anchor');removeStockUiStorage('session','dfl-stock-query');router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/loja')};
   const active=useMemo(()=>products.filter(p=>p.active),[products]);
   const commercialHealth=useMemo(()=>commercialCoverage(active),[active]);
-  const estimatedStockValue=useMemo(()=>stockValue(active),[active]);
+  const estimatedStockValue=useMemo(()=>stockValueLabel(active,money),[active]);
   const stockCounts=useMemo(()=>active.reduce((counts,p)=>{
     const level=stockLevel(p);
     if(level==='zero')counts.zero+=1;
@@ -158,7 +160,6 @@ export default function StockPage() {
   },[visible,deferredQuery]);
   const reviewOrder=useMemo(()=>groups.flatMap(([,items])=>items),[groups]);
   const reviewIds=useMemo(()=>JSON.stringify(reviewOrder.map(item=>item.id)),[reviewOrder]);
-  const money=(value:number)=>value.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
   return <div className="dfl-page">
     <PageHeader title="Estoque" action={<CreateAction compact label="Novo produto" href="/estoque/novo" kind="stock" tone="amber"/>} tone="amber" eyebrow="Controle físico" to="/loja" onBack={leaveStock}/>
     <section className="sticky top-[calc(var(--dfl-safe-top)+8px)] z-30 bg-zinc-950/95 py-1 backdrop-blur-xl"><div className="flex gap-2"><div className="relative min-w-0 flex-1"><Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-600" size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} aria-label="Pesquisar produtos e categorias do estoque" placeholder="Buscar produto ou categoria" className="h-12 w-full rounded-xl border border-zinc-800 bg-zinc-900 pl-10 pr-10 text-sm text-zinc-100 outline-none focus:border-emerald-500/60"/>{query&&<button aria-label="Limpar busca" onClick={()=>setQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500"><X size={16}/></button>}</div><button type="button" aria-label="Filtrar estoque" aria-expanded={filterOpen} aria-pressed={filtering} onClick={()=>filterOpen?filterDraft.cancel():filterDraft.begin()} className={`grid h-12 w-12 place-items-center rounded-xl border ${filtering?'border-emerald-500/35 bg-emerald-500/10 text-emerald-400':'border-zinc-800 bg-zinc-900 text-zinc-500'}`}><SlidersHorizontal size={17}/></button></div>{query&&<p className="px-1 pt-2 text-[11px] font-bold text-zinc-500">{query!==deferredQuery?'Buscando…':`${visible.length} resultado${visible.length===1?'':'s'}`} · painéis ocultos durante a busca</p>}</section>
@@ -180,7 +181,7 @@ export default function StockPage() {
         <CompactMetric compact label="Zerados" value={String(stockCounts.zero)} alert={stockCounts.zero>0} tone="red" onClick={()=>applyStockFilter("zero")} />
       </div>
       <div className="flex items-center justify-between gap-3 border-t border-zinc-800 px-3.5 py-2 text-[11px] font-bold text-zinc-500">
-        <span>Valor estimado <b className="text-zinc-300">{money(estimatedStockValue)}</b></span>
+        <span>Valor estimado <b className="text-zinc-300">{estimatedStockValue}</b></span>
         <span>{openPurchasesCount} {openPurchasesCount===1?'compra aberta':'compras abertas'}</span>
       </div>
     </section>}

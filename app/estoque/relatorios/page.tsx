@@ -4,7 +4,7 @@ import { AlertTriangle, BarChart3, CircleDollarSign, TrendingDown, Wallet, Arrow
 import { PageHeader } from '@/components/layout/PageHeader';
 import Link from 'next/link';
 import { useAppStore } from '@/store/useAppStore';
-import { stockLevel, stockValue } from '@/lib/stock';
+import { stockLevel, stockValueLabel } from '@/lib/stock';
 import { formatStockQuantity } from '@/lib/stock-quantity';
 import { isOperationalStockConsumption } from '@/lib/stock-movement-authority';
 import { PremiumEmptyState } from '@/components/ui/premium';
@@ -49,7 +49,7 @@ export default function StockReports() {
       .sort((a, b) => b.usage - a.usage || b.loss - a.loss || a.product.name.localeCompare(b.product.name, 'pt-BR'));
     return { ranking, lossValue, entryValue, consumptionEvents };
   }, [movements, productMap, products, start]);
-  const stockTotal = useMemo(() => stockValue(products), [products]);
+  const stockTotal = useMemo(() => stockValueLabel(products, money), [products]);
   const displayedRanking = useMemo(() => analytics.ranking.slice(0, visibleCount), [analytics.ranking, visibleCount]);
   const low = useMemo(() => products.filter((product) => stockLevel(product) !== 'ok'), [products]);
   const diagnostics = useMemo(() => products.filter((product) =>
@@ -63,7 +63,7 @@ export default function StockReports() {
 
   return <div className="pb-28"><PageHeader title="Inteligência de estoque" subtitle="Consumo operacional, perdas e qualidade do cadastro" to="/estoque" />
     <div className="mb-4 grid grid-cols-3 gap-2">{([7, 30, 90] as const).map((value) => <button key={value} onClick={() => setDays(value)} className={`h-11 rounded-xl border text-xs font-black ${days === value ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-400' : 'border-zinc-800 bg-zinc-900 text-zinc-500'}`}>{value} dias</button>)}</div>
-    <section className="grid grid-cols-2 gap-3"><Card icon={Wallet} label="Valor em estoque" value={money(stockTotal)}/><Card icon={TrendingDown} label="Perdas estimadas" value={money(analytics.lossValue)} alert={analytics.lossValue > 0}/><Card icon={BarChart3} label="Entradas no período" value={money(analytics.entryValue)}/><Card icon={AlertTriangle} label="Reposição necessária" value={String(low.length)} alert={low.length > 0}/></section>
+    <section className="grid grid-cols-2 gap-3"><Card icon={Wallet} label="Valor em estoque" value={stockTotal}/><Card icon={TrendingDown} label="Perdas estimadas" value={money(analytics.lossValue)} alert={analytics.lossValue > 0}/><Card icon={BarChart3} label="Entradas no período" value={money(analytics.entryValue)}/><Card icon={AlertTriangle} label="Reposição necessária" value={String(low.length)} alert={low.length > 0}/></section>
     <section className="mt-5 rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-4"><p className="text-[10px] font-black uppercase text-emerald-400">Leitura automática · {days} dias</p><h2 className="mt-2 font-heading text-lg font-black text-zinc-100">{low.length ? `${low.length} produto${low.length === 1 ? '' : 's'} precisa${low.length === 1 ? '' : 'm'} de atenção` : 'Estoque dentro dos limites cadastrados'}</h2><p className="mt-2 text-xs leading-relaxed text-zinc-500">{analytics.consumptionEvents >= 3 ? `Confiança ${analytics.consumptionEvents >= 20 ? 'alta' : analytics.consumptionEvents >= 8 ? 'média' : 'inicial'}: ${analytics.consumptionEvents} saídas operacionais válidas. Estornos, contagens e correções não inflam o consumo.` : 'Amostra insuficiente: registre pelo menos 3 saídas operacionais para iniciar comparações. Nenhum dado artificial é usado.'}</p>{diagnostics.length > 0 && <div className="mt-3 flex items-start gap-2 rounded-2xl border border-amber-500/20 bg-amber-500/[.06] p-3"><CircleDollarSign size={16} className="mt-0.5 shrink-0 text-amber-400"/><p className="text-[11px] font-bold leading-relaxed text-amber-100">{diagnostics.length} cadastro{diagnostics.length === 1 ? '' : 's'} merece{diagnostics.length === 1 ? '' : 'm'} revisão de custo, meta ou apresentação.</p></div>}</section>
     {/* R106: decisões concretas; sem leitura adicional nem mutação do ledger. */}
     {(lossRanking.length > 0 || diagnostics.length > 0) && <section aria-label="Prioridades de revisão do estoque" className="mt-4 rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-4">

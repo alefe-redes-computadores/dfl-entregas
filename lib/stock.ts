@@ -23,3 +23,12 @@ export const recentMovements=(items:StockMovement[],productId:string)=>
 
 /** Shared alert and filter predicate; zero balances qualify only when a positive minimum is configured. */
 export const stockBelowConfiguredMinimum=(p:StockProduct)=>p.active&&Number.isFinite(p.minimum_quantity)&&p.minimum_quantity>0&&p.current_quantity<p.minimum_quantity;
+
+/** Valor de estoque sem custo conhecido não é zero: diz o que falta. */
+export function stockValueLabel(products: readonly StockProduct[], money: (value: number) => string): string {
+  const held = products.filter(product => product.active !== false && product.current_quantity > 0);
+  const uncosted = held.filter(product => !((product.average_cost ?? 0) > 0)).length;
+  if (held.length && uncosted === held.length) return 'Sem custo informado';
+  const value = money(stockValue([...products]));
+  return uncosted ? `${value} · ${uncosted} sem custo` : value;
+}

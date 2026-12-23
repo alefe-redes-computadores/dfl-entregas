@@ -1819,13 +1819,13 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     await returnsPage.getByText('O cliente pediu nova tentativa').waitFor({timeout:60000});
     for(const width of [320,430]){
       await returnsPage.setViewportSize({width,height:780});
-      await returnsPage.screenshot({path:path.join(evidence,`returns-${width}.png`),fullPage:true});
+      await returnsPage.screenshot({path:path.join(artifacts,`returns-${width}.png`),fullPage:true});
     }
     await returnsPage.setViewportSize({width:320,height:780});
     for(const summary of await returnsPage.getByText('Encerrar sem entregar').all())await summary.click();
     await returnsPage.getByLabel('Valor reembolsado em reais').waitFor();
     assert.ok(await returnsPage.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'returns page does not overflow at 320px');
-    await returnsPage.screenshot({path:path.join(evidence,'returns-close-320.png'),fullPage:true});
+    await returnsPage.screenshot({path:path.join(artifacts,'returns-close-320.png'),fullPage:true});
   }finally{await returnsPage.close();}
   // Shared dialogs: keyboard focus, native back, nested confirmation and real toast action.
   const modalPage=await ctx.newPage();

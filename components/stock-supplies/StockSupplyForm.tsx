@@ -373,7 +373,7 @@ function AccountStockSupplyForm({
     if(initial)setBaseRevision(value?.baseRevision??null);
     if (!Array.isArray(value?.items)||(!value.items.length&&value.freightKind!=='motoboy')) return;
     setOccurredAt(value.occurredAt);
-    setStatus(value.status);
+    setStatus(value.status === 'conferido' && initial?.status !== 'conferido' ? 'recebido' : value.status);
     setSupplierId(value.supplierId);
     setSupplierText(value.supplierText);
     setPurchaserName(value.purchaserName);
@@ -931,7 +931,8 @@ function AccountStockSupplyForm({
       <div>
         <p className="mb-2 text-xs font-bold text-zinc-400">Situação</p>
         <div className="grid grid-cols-2 gap-2">
-          {Object.entries(SUPPLY_STATUS_LABELS).map(([key, label]) => (
+          {/* "Conferido" só nasce da conferência que lança no estoque; escolhê-lo aqui deixava a compra presa fora do saldo. */}
+          {Object.entries(SUPPLY_STATUS_LABELS).filter(([key]) => key !== 'conferido' || initial?.status === 'conferido').map(([key, label]) => (
             <button
               type="button"
               key={key}

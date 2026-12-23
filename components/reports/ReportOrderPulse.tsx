@@ -30,7 +30,7 @@ export function ReportOrderPulse({statuses, origins, onStatus, onOrigin}: Props)
   return <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-3.5" aria-label="Resumo navegável dos pedidos">
     <div className="flex items-center justify-between gap-3">
       <div><h2 className="flex items-center gap-2 text-sm font-black text-zinc-100"><PackageCheck size={16} className="text-amber-300"/>Situação dos pedidos</h2>
-        <p className="mt-0.5 text-[10px] text-zinc-500">{total} pedido{total===1?'':'s'} reais no período · toque para ver quais são</p></div>
+        <p className="mt-0.5 text-[10px] text-zinc-500">{total} {total===1?'pedido':'pedidos'} no período · toque para ver quais são</p></div>
     </div>
     <div className="mt-3 grid grid-cols-3 gap-1.5">
       {order.map(key => {
