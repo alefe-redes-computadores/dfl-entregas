@@ -11,6 +11,7 @@ Ponto de entrada para quem assume o repositório. Regras ficam em `AGENTS.md`; a
 | Inteligência operacional e convergência GPT | `docs/DFL-INTELIGENCIA-OPERACIONAL-MAPA-20261221.md` |
 | Convergência GPT (matriz por capacidade) | `docs/ONE-CONVERGENCIA-GPT-20261222.md` |
 | Homologação (HML) | `docs/DFL-HML-*.md` |
+| Retentativas de entrega (preparação) | `docs/ONE-RETENTATIVAS-PREPARACAO-20261223.md` |
 | Suíte local antes do APK | `node scripts/pre-apk.cjs` (não roda `tsc`; rodar à parte) |
 | Laboratório de navegador | `scripts/test-r85-browser-lab.cjs` (variáveis no próprio arquivo; CI `chromium`) |
 

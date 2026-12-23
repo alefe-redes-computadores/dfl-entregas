@@ -1,0 +1,47 @@
+# Retentativas de entrega · preparação (23/12/2026)
+
+Somente preparação. A implementação aguarda a reconciliação dos pareceres pelo Guardian. Nenhuma superfície em homologação foi alterada.
+Base lida: Entregas `3cd0cfe3`; Site `claude/lucid-bell-5r2q6o` (`9341de28`). Sonda: `node scripts/lab-one-redelivery-probe.cjs`.
+Requisito-base: Adendo de nova tentativa e L03 (`ONE-LIGEIRO-DESCOBERTA-MUSE-L01-L28.md`).
+
+"Retentativa" aqui é a nova tentativa de ENTREGA. Reenvio de mensagem (`messaging/retryPolicy`) e de criação de pedido (`checkoutAttemptFence`, `delivery-creation-recovery`) são outras coisas e não devem ser misturados.
+
+## Já existe (reaproveitar, não reconstruir)
+| Capacidade | Onde |
+|---|---|
+| Registro da tentativa (motivo, observação, id, rota, motoboy, data), histórico até 50 | `lib/delivery-attempts.ts`, `DeliveryCard.saveAttempt` |
+| Retorno à loja e fila para replanejar | `lib/operation/return-to-store.ts`, `app/entregas/retornos` |
+| Guarda de concorrência contra o servidor | `lib/operation/remoteOperationGuards.ts` |
+| Segunda visita física confirmada | `lib/delivery-return-visits.ts` |
+| Tarifa de retorno com id financeiro determinístico | `motoboy-redelivery-policy`, `motoboy-redelivery-authorization` |
+| Exclusão do retornado nos avisos manuais de primeira/próxima parada | `manualFirstStopPolicy`, `manualNextStopPolicy` |
+| `delivery.failed`: tipo, inbox, projeção, tela e intenção de aviso no Site | contratos dos dois lados, `reversePersistence`, `deliveryTracking` |
+
+O GPT ONE já está convergido nesta branch (`ONE-CONVERGENCIA-GPT-20261222.md`); não há motor de retentativa próprio nele a absorver.
+
+## Resíduos confirmados (o mesmo código está na `main`)
+| # | Resíduo | Evidência |
+|---|---|---|
+| T1 | O Entregas nunca emite `delivery.failed`. O Site está pronto e nunca recebe. | Nenhum produtor em `lib/`, `app/`, `store/`; só listas e tipos |
+| T2 | Pedido devolvido à loja continua contando como parada pendente: o devolvido aparece como próximo e o seguinte vê 1 parada à frente. | Sonda: `nextStop: true` no devolvido, `stopsAhead: 1` no outro. `reverse-events`, `route-stops` e `reverseReconciler` não leem `return_to_store` |
+| T3 | Reenviado em nova rota já iniciada, o acompanhamento público segue em `delivery_issue` até a conclusão. | Sonda; `gate1/core.statusFromSnapshot` testa tentativas antes da saída |
+| T4 | A mesma tentativa entra na contagem de visitas da diária e habilita a prévia de tarifa de retorno. Se a reentrega concluída também for marcada como "retorno físico", a mesma ida pode ser paga duas vezes (risco, depende de como se opera). | Sonda; `motoboy-analytics` (`physicalDeliveryCount`), `acerto` (`redelivery_visits`) |
+
+## Contrato proposto Site × Entregas (a validar com o executor do Site)
+- Identidade: `event_id` de falha derivado de `deliveryId` + `attempt.id`; repetição e duplo toque não geram segundo evento.
+- Falha: `delivery.failed` com `routeId` da tentativa e `failedReason` em código fechado (sem a observação livre, que é interna).
+- Redespacho: o novo `delivery.out_for_delivery` precisa de `occurred_at` posterior à falha. Hoje usa o início da rota; ao reinserir numa rota que saiu antes da falha, o Site manteria "atenção".
+- Retornado: fora de `stopsAhead`/`next_stop` até ser reinserido.
+- Pagamento: tentativa não muda estado de pagamento, cobrança nem conclusão.
+- Comunicação: no Site, `delivery.failed` cria intenção de aviso ao cliente. Emitir só com o aviso desligado até haver política (Guardian ONE é dono dos textos e do envio).
+- Recuperação: evento gerado pelo reconciliador a partir do dado persistido, para sobreviver a app fechado; reprocessamento com `recoveryReplay` não avisa.
+
+## Ordem sugerida
+1. T2 e T3 (correções sem contrato novo, com testes de comportamento).
+2. T1 junto do Site (ordem de eventos e aviso desligado).
+3. T4 depois da decisão abaixo; L03 (prévia guiada) sobre essa regra.
+
+## Decisões que dependem do proprietário
+1. Como se paga a nova ida: a tentativa conta na diária, a reentrega conta de novo, e quando se aplica a tarifa de retorno.
+2. O cliente é avisado quando a tentativa falha? Em quais motivos?
+3. Há cobrança adicional de nova entrega? Padrão atual, mantido: não há.

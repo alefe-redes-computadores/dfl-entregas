@@ -36,7 +36,7 @@ A conta aprovada pelo servidor usa o aplicativo real (mesmos componentes e motor
 ## Regras do Firestore (projeto `dfl-finance`)
 - Autoridade única: `firestore.hml.rules` cumulativo do repositório do Site. Este repositório é dono só do bloco `security/firestore.hml-entregas.candidate.rules`, que o Site incorpora; nunca publicar o bloco nem uma mesclagem local.
 - Mudou o bloco: avisar o Site e conferir o arquivo dele antes de orientar publicação.
-- Alcance da revogação (emulador, 23/12/2026): condição só no bloco do Entregas nega apenas as coleções exclusivas; o revogado segue lendo `integration_outbox`, `Pedidos`, `Entregadores`, `Cupons` e `analytics_daily_v2` pelas permissões do Site. Para revogar de fato, a condição precisa estar também na identidade de teste das regras do Site; aí resta só `Cupons`, que tem leitura própria.
+- Alcance da revogação (emulador, 23/12/2026): condição só no bloco do Entregas nega apenas as coleções exclusivas; o revogado segue lendo `integration_outbox`, `Pedidos`, `Entregadores`, `Cupons` e `analytics_daily_v2` pelas permissões do Site. Para revogar de fato, a condição precisa estar também na identidade de teste das regras do Site; aí restam `Cupons` e `settings`, que têm leitura própria (medido com o arquivo cumulativo do Site).
 
 ## Liberação e revogação
 - Liberar: `DFL_TRACKING_HML_TESTER_UIDS` (Vercel, projeto HML, Production, exige nova publicação) e `hml_admins/{email}.active=true` (Site HML, "Liberar no Admin"; o dono dispensa este passo).
