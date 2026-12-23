@@ -132,3 +132,20 @@ Decisões do dono: confirmação visual de COMMAND e VAULT antes de publicar; ma
 
 - Feito e verificado em laboratório (390/320/430 px e computador; 430 suítes locais): Loja (C09/R4), Mais (R2), ficha do pedido, Preferências em lista, pesos tipográficos mais leves, cartões sem contorno nas telas internas, barra inferior mantida e destacada nas listas internas, leitura do cadastro do Site com sugestão do Ligeiro.
 - Ainda não certificado: tema claro (o app é escuro), aparelho Android físico, teclado aberto e rolagem em cada tela interna, formulários e modais um a um, Estoque/Nova Entrega/Nova Rota/Relatórios contra o caderno R6, auditoria do Ligeiro em todas as áreas.
+
+## Vídeos do Muse (23/12/2026) — estado por achado
+
+| Achado | Estado |
+| --- | --- |
+| Cinco respostas para "rotas abertas" | Corrigido: fonte única `lib/operation/open-routes.ts`; hoje e dias anteriores declarados. Falta conferir no aparelho |
+| Relatório de despesas bloqueado | Corrigido: PDF no aparelho. Envio não exercitado em Android físico |
+| Movimentar estoque com zero dava erro | Corrigido: conferência sem alteração |
+| Último pedido "em data futura (2026)" | Não reproduzido: a lista só traz pedidos há 30 dias ou mais, e 2026 é o ano corrente |
+| Fornecedores duplicados em massa | Pendente |
+| Despesas sem detalhe e edição | Pendente |
+| Cor da ação principal sem semântica | Pendente; aguarda o caderno visual do proprietário |
+| Horários e preferências editáveis em dois lugares | Pendente |
+| Equipe × Motoboys com contadores que divergem | Pendente |
+| Toast cobrindo o título; seletor de endereço nativo; Caixa vazia pesada | Pendente |
+| Saúde e Diagnóstico com IDs técnicos; alertas misturando histórico | Pendente |
+| Ligeiro ausente em Despesas, Fornecedores, Preços, Equipe, Motoboys, Saúde, Diagnóstico | Pendente |
