@@ -20,6 +20,7 @@ import { readAccordionFlag, writeAccordionFlag, readVisualLimit, writeVisualLimi
 import { OperationalFilterBar } from '@/components/ui/OperationalFilterBar';
 import { completedOrderProjection, completedOriginChoices, type CompletedOrigin } from '@/lib/operation/completed-order-projection';
 import { temporalTouch } from '@/components/ui/TemporalSelectionSheet';
+import { PremiumChoicePicker } from '@/components/ui/PremiumChoicePicker';
 import { isFutureScheduledDelivery } from "@/lib/scheduled-delivery";
 import { isSyntheticOperationalRoute, routeOperationalDateKey, operationalDateFromKey } from '@/lib/operational-time';
 import { operationalRouteIndex, orderOperationalDate, ordersForContext, CONTEXT_ORIGINS, CONTEXT_ORIGIN_LABEL, countContextOrigins } from '@/lib/operation/contextual-orders';
@@ -496,14 +497,11 @@ export default function HomePage() {
 
       {/* Seletor compacto: nomes longos não cortam nem rolam para fora da tela. */}
       {activeMotoboysToday.length > 0 && (
-        <label className={`flex min-h-11 items-center gap-2 px-2 ${globalMotoboy ? 'border-b border-emerald-500/50' : ''}`}>
+        <div className={`flex min-h-12 items-center gap-2 px-2 ${globalMotoboy ? 'border-b border-emerald-500/50' : ''}`}>
           <Users size={15} className={globalMotoboy ? 'shrink-0 text-emerald-300' : 'shrink-0 text-zinc-400'}/>
           <span className="shrink-0 text-[11px] font-bold text-zinc-400">Equipe</span>
-          <select aria-label="Filtrar por motoboy" value={globalMotoboy || ''} onChange={(event) => setGlobalMotoboy(event.target.value || null)} className="min-h-11 min-w-0 flex-1 truncate bg-transparent text-right text-xs font-bold text-zinc-100 outline-none">
-            <option value="" className="bg-zinc-900">Toda a equipe</option>
-            {activeMotoboysToday.map((m) => <option key={m.id} value={m.id} className="bg-zinc-900">{m.name}</option>)}
-          </select>
-        </label>
+          <PremiumChoicePicker label="Filtrar por motoboy" value={globalMotoboy || ''} onChange={value => setGlobalMotoboy(value || null)} options={[{ value: '', label: 'Toda a equipe' }, ...activeMotoboysToday.map(m => ({ value: m.id, label: m.name }))]}/>
+        </div>
       )}
 
       {globalMotoboy && isOwner && (() => {

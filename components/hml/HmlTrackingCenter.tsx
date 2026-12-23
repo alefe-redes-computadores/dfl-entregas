@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, type User } from 'firebase/auth';
 import { auth, googleProvider } from '@/lib/firebase';
+import { confirmOperationalAction } from '@/lib/operation/operational-confirmation';
 
 type Status = { ok: boolean; ready?: boolean; reason?: string; version?: { sha: string; adminProject: string | null; clientProject: string | null };
   flags?: { code: boolean; customer: boolean; s2s: boolean }; capabilities?: { mode: string; kill_switch: boolean; public: boolean; issue: boolean } | null;
@@ -30,7 +31,7 @@ export function HmlTrackingCenter() {
   }, [call]);
   useEffect(() => { if (user) void refresh(); }, [user, refresh]);
   const run = async (action: string, scenario?: string) => {
-    if (action === 'reset' && !window.confirm('Apagar somente os pedidos fictícios de acompanhamento?')) return;
+    if (action === 'reset' && !(await confirmOperationalAction({title:'Apagar pedidos fictícios?',description:'Remove somente os pedidos de teste do acompanhamento.',confirmLabel:'Apagar'}))) return;
     const r = await call(action, scenario);
     if (!r) return;
     const d = r.data as { ok?: boolean; link?: string; reason?: string; code?: string; prepared?: number; removed?: number };

@@ -1,5 +1,6 @@
 'use client';
 
+import { PremiumChoicePicker } from '@/components/ui/PremiumChoicePicker';
 import { useMemo, useState } from 'react';
 import { MapPin, Plus, StickyNote } from 'lucide-react';
 import type { Customer, CustomerRelationshipScope } from '@/types';
@@ -100,15 +101,8 @@ export function CustomerRelationshipHistory({ customer, addressId, delivery }: P
           <div className="mt-3 flex items-center gap-2 text-sm font-bold text-zinc-100">
             <MapPin size={16} className="shrink-0 text-emerald-400" />
             {addresses.length > 1 || !activeAddress ? (
-              <select
-                aria-label="Endereço desta informação"
-                value={activeAddress?.id ?? ''}
-                onChange={event => setChosenAddressId(event.target.value || null)}
-                className="min-h-10 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-2 text-sm text-zinc-100"
-              >
-                {!activeAddress && <option value="">Escolha o endereço desta informação</option>}
-                {addresses.map(item => <option key={item.id} value={item.id}>{item.address}</option>)}
-              </select>
+              <PremiumChoicePicker label="Endereço desta informação" value={activeAddress?.id ?? ''} onChange={value => setChosenAddressId(value || null)}
+                options={[...(!activeAddress ? [{ value: '', label: 'Escolha o endereço desta informação' }] : []), ...addresses.map(item => ({ value: item.id, label: item.address }))]} />
             ) : <span className="truncate">{activeAddress.address}</span>}
           </div>
         ) : <p className="mt-3 text-xs text-amber-300">Este cliente não tem endereço cadastrado para vincular a informação.</p>

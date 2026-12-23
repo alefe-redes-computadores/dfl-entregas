@@ -463,7 +463,7 @@ try{
   await page.waitForURL(u=>u.pathname==='/');
   await route.getByRole('button',{name:'Abrir ficha do pedido',exact:true}).waitFor();
   assert.equal(await route.getByRole('button',{name:'Abrir ficha do pedido',exact:true}).count(),1);
-  await page.getByRole('combobox',{name:'Filtrar por motoboy'}).selectOption({label:'Entregador Laboratório'});
+  await page.getByRole('button',{name:'Filtrar por motoboy',exact:true}).click();await page.getByRole('option',{name:'Entregador Laboratório',exact:true}).click();
   const driverActions=page.getByRole('navigation',{name:'Ações do motoboy filtrado'});
   await driverActions.getByRole('button',{name:/Perfil/}).waitFor();
   await driverActions.getByText('Sem recibo carregado',{exact:true}).waitFor();
@@ -476,7 +476,7 @@ try{
   await page.getByRole('button',{name:'Voltar para motoboys'}).click();
   await page.waitForURL(u=>u.pathname==='/');
   await driverActions.getByRole('button',{name:/Perfil/}).waitFor();
-  await page.getByRole('combobox',{name:'Filtrar por motoboy'}).selectOption('');
+  await page.getByRole('button',{name:'Filtrar por motoboy',exact:true}).click();await page.getByRole('option',{name:'Toda a equipe',exact:true}).click();
   await routeHeader.waitFor();
   if(await routeHeader.getAttribute('aria-expanded')!=='true')await routeHeader.click();
   await route.getByRole('button',{name:'Abrir ficha do pedido',exact:true}).click();
