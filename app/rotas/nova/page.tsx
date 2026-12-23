@@ -156,6 +156,8 @@ export default function NovaRotaPage() {
     }
     routeSubmitLockRef.current = true;
     setIsSavingRoute(true);
+    // Criada a rota, o botão segue travado até a tela sair: um segundo toque criava outra.
+    let created = false;
     try {
       const now = new Date().toISOString();
       const novaRota: Route = {
@@ -172,6 +174,7 @@ export default function NovaRotaPage() {
         updated_at: now,
       };
       await addRoute(novaRota,{suggestedSequence:!manualName.current&&Boolean(suggestedName)});
+      created = true;
       try{window.sessionStorage.removeItem(draftKey);}catch{/* noop */}
       toast.success('Rota criada e pronta para receber entregas.');
       const detailsDate = useAppStore.getState().routes.find(r=>r.id===novaRota.id)?.operational_date||todayDateKey;
@@ -192,8 +195,10 @@ export default function NovaRotaPage() {
       }
       toast.error('Não foi possível criar a rota.');
     } finally {
-      routeSubmitLockRef.current = false;
-      setIsSavingRoute(false);
+      if (!created) {
+        routeSubmitLockRef.current = false;
+        setIsSavingRoute(false);
+      }
     }
   };
 
