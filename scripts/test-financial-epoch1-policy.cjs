@@ -94,7 +94,7 @@ async function checkEnrollmentTransport(){
  for(const native of [false,true]){
   const user={uid:'fixture-owner',getIdToken:async()=> 'fixture-bearer',getIdTokenResult:async()=>({claims:{firebase:{sign_in_provider:'custom'},dfl_finance_epoch:1}})};
   const auth={currentUser:user};const calls=[];const module={exports:{}};
-  const imports={'@/lib/firebase':{auth,db:{}},'firebase/auth':{signInWithCustomToken:async(a,token)=>{assert.equal(a,auth);assert.equal(token,'fixture-custom');return {user};}},'firebase/firestore':{},'@capacitor/core':{Capacitor:{isNativePlatform:()=>native}},'./financial-epoch':{...a,financialEpochBuild:true}};
+  const imports={'@/lib/access/roles':{isHmlOperator:()=>false},'@/lib/firebase':{auth,db:{}},'firebase/auth':{signInWithCustomToken:async(a,token)=>{assert.equal(a,auth);assert.equal(token,'fixture-custom');return {user};}},'firebase/firestore':{},'@capacitor/core':{Capacitor:{isNativePlatform:()=>native}},'./financial-epoch':{...a,financialEpochBuild:true}};
   const fakeFetch=async(url,init)=>{calls.push({url,init});return {ok:true,json:async()=>({customToken:'fixture-custom'})};};
   new Function('module','exports','require','window','fetch','process',source)(module,module.exports,name=>{assert(Object.hasOwn(imports,name),name);return imports[name];},{localStorage:storage,sessionStorage:storage},fakeFetch,{env:{NEXT_PUBLIC_DFL_SERVER_ORIGIN:'https://fixture.invalid'}});
   await module.exports.enrollFinancialSession('a'.repeat(64));
@@ -103,6 +103,15 @@ async function checkEnrollmentTransport(){
   assert.equal(calls[0].init.credentials,native?'omit':'same-origin');
   assert.equal(calls[0].init.headers.authorization,'Bearer fixture-bearer');
   assert.deepEqual(JSON.parse(calls[0].init.body),{code:'a'.repeat(64)});
+ }
+ // Admissão do contrato novo: sem concessão HML (produção) exigem-se claims e o documento de controle do servidor.
+ for(const hml of [false,true]){
+  const user={uid:'fixture-tester',getIdToken:async()=>'x'};const module={exports:{}};let controlReads=0;
+  const imports={'@/lib/access/roles':{isHmlOperator:uid=>hml&&uid==='fixture-tester'},'@/lib/firebase':{auth:{currentUser:user},db:{}},'firebase/auth':{getIdTokenResult:async()=>({claims:{firebase:{sign_in_provider:'google.com'}}})},'firebase/firestore':{doc:()=>({}),getDocFromServer:async()=>{controlReads++;return {exists:()=>false};}},'@capacitor/core':{Capacitor:{isNativePlatform:()=>false}},'./financial-epoch':{...a,financialEpochBuild:true}};
+  new Function('module','exports','require','window','fetch','process',source)(module,module.exports,name=>{assert(Object.hasOwn(imports,name),name);return imports[name];},{},async()=>{throw Error('sem rede');},{env:{}});
+  if(hml)await module.exports.assertNewFinancialEncodingAuthorized();
+  else await assert.rejects(module.exports.assertNewFinancialEncodingAuthorized(),/ainda não autorizado/);
+  assert.equal(controlReads,0);
  }
  console.log('FINANCIAL EPOCH1 enrollment transport: Web same-origin hosting cookies and native bearer-only PASS');
 }

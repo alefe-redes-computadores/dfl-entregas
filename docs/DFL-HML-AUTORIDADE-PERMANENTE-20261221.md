@@ -25,9 +25,24 @@ Sem segredos, UIDs ou tokens neste documento.
 Autorizada · não autorizada · revogada (incl. UID legado) · tenant errado · opt-in off/ausente · projeto/credencial produtiva · navegador produtivo · ambiente de produção · mensageria real ativa · UID inválido · limite de lista · paridade API × AuthGuard · resposta sem vazamento · `initData` só do superadmin · superadmin fora da allowlist · dados não fictícios intactos · regras só-leitura sintética.
 
 ## App real na HML (23/12/2026)
-A conta aprovada pelo servidor passa a usar o aplicativo real (Início, Pedidos, Loja, Rotas, Relatórios, Acertos, Estoque, formulários e prévias), não uma cópia. Substitui o limite anterior (só o Centro de Acompanhamento).
-- Concessão somente no navegador de um build `dfl-finance` (`grantHmlOperator`); no servidor a conta continua sem privilégio e as APIs administrativas respondem 403.
-- A HML web envia CSP `connect-src` restrita (próprio site e Google/Firebase): nenhuma conexão alcança a produção. WhatsApp/telefone ficam bloqueados; a prévia permanece.
-- Dados: regras em `security/firestore.hml-entregas.candidate.rules`, mescladas nas regras HML do Site. Liberação e revogação pelo `hml_admins` do Site (imediata) e por `DFL_TRACKING_HML_REVOKED_UIDS` (na próxima publicação).
-- Cenários: botão "Opções → Carregar cenários" (ou `muse-hml-tracking.cjs seed_operation`); não sobrescreve alterações do auditor. "Remover cenários" apaga só os documentos sintéticos semeados; o que o auditor criar permanece.
-- Diferenças em relação à APK: Epoch1/FIN01 desligados na HML web; integrações Site↔Entregas que dependem do servidor respondem 403 (usar o Centro de Acompanhamento); recursos nativos Android não existem no navegador.
+A conta aprovada pelo servidor usa o aplicativo real (mesmos componentes e motores), não uma cópia. Substitui o limite anterior (só o Centro de Acompanhamento).
+- Concessão só no navegador de um build `dfl-finance` (`grantHmlOperator`); no servidor a conta continua sem privilégio de superadministrador.
+- Mesmo perfil da APK candidata: Epoch1 e FIN01 ligados na HML web. A conta de teste admitida dispensa o código de autorização financeira (só ela, só em `dfl-finance`); produção mantém claims e documento de controle.
+- Isolamento: CSP restringe conexões e imagens ao próprio site e Google/Firebase; WhatsApp, telefone, compartilhamento do sistema e links produtivos são bloqueados (arquivos gerados são baixados para conferência).
+- Cenários: "Opções → Carregar cenários" (ou `muse-hml-tracking.cjs seed_operation`); não sobrescreve alterações. "Remover cenários" apaga só os sintéticos semeados.
+- Diferenças em relação à APK: integrações Site↔Entregas que dependem do servidor recusam a conta de teste (usar o Centro de Acompanhamento); recursos nativos Android não existem no navegador.
+
+## Publicação das regras (manual, só no projeto `dfl-finance`)
+1. O arquivo publicado é cumulativo: regras HML atuais do Site (`firestore.hml.rules`) com o bloco de `security/firestore.hml-entregas.candidate.rules` inserido antes do `match /{document=**}` final. Nunca publicar o bloco sozinho nem em outro projeto.
+2. Console Firebase → `dfl-finance` → Firestore Database → Regras: guardar o conteúdo atual, substituir pelo arquivo cumulativo e publicar.
+3. Se o Site republicar só as regras dele, o bloco do Entregas some (falha fechada): republicar o cumulativo.
+
+## Liberação e revogação
+- Liberar: `DFL_TRACKING_HML_TESTER_UIDS` (Vercel, projeto HML, Production, exige nova publicação) e `hml_admins/{email}.active=true` (Site HML, "Liberar no Admin"; o dono dispensa este passo).
+- Revogar por UID, imediato: criar o documento `hml_revoked_uids/{UID}` no Firestore `dfl-finance` (tela, APIs HML e banco negam). Apagar o documento devolve o acesso.
+- Outras formas: `hml_admins/{email}.active=false` (banco) e `DFL_TRACKING_HML_REVOKED_UIDS` (próxima publicação).
+
+## Provas locais (emuladores, 23/12/2026)
+- Regras: laboratório do Site com 50 verificações antes e depois; 840 decisões comparadas em 28 caminhos, nenhuma diferente; UID revogado negado.
+- Servidor: 62 rotas/métodos chamados com a conta de teste; `2xx` apenas em informações públicas, mensageria desligada (`status: off`), admissão HML e o relatório de configuração do Centro de Acompanhamento.
+- Equivalência: 14 telas, build HML x build no perfil da APK, mesmos dados e relógio, faixa HML oculta: textos iguais, no máximo 0,025% de pixels diferentes.

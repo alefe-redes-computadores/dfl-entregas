@@ -1,6 +1,6 @@
 import 'server-only';
 import { NextRequest, NextResponse } from 'next/server';
-import { adminApp, adminAuth } from '@/lib/integration/server/admin';
+import { adminApp, adminAuth, adminDb } from '@/lib/integration/server/admin';
 import { adminProjectIdFrom, hmlAccess, hmlBuildEnabled, HML_TENANT } from '@/lib/tracking/hml/policy';
 
 export const runtime = 'nodejs';
@@ -18,6 +18,7 @@ export async function POST(req: NextRequest) {
     const project = adminProjectIdFrom(env.FIREBASE_SERVICE_ACCOUNT_JSON) || (typeof adminApp.options.projectId === 'string' ? adminApp.options.projectId : null);
     const access = hmlAccess(env, user.uid, project);
     if (!access.allowed) return json({ ok: false, code: 'DENIED', reason: access.reason }, 403);
+    if ((await adminDb.collection('hml_revoked_uids').doc(user.uid).get()).exists) return json({ ok: false, code: 'DENIED', reason: 'REVOKED' }, 403);
     return json({ ok: true, role: access.role, tenant: HML_TENANT, candidate: (env.VERCEL_GIT_COMMIT_SHA || 'local').slice(0, 7), messaging: 'blocked' });
   } catch { return json({ ok: false, code: 'UNAUTHORIZED' }, 401); }
 }

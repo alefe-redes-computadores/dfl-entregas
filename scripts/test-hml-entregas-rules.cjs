@@ -7,8 +7,8 @@ const fs = require('node:fs'), path = require('node:path'), assert = require('no
 const t = fs.readFileSync(path.join(__dirname, '..', 'security', 'firestore.hml-entregas.candidate.rules'), 'utf8');
 const code = t.split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
-ok(!/if\s+true/.test(code) && !/request\.auth/.test(code), 'sem acesso aberto nem regra própria de identidade');
-ok(/allow read, write: if isAdmin\(\) && colecao in \[/.test(code) && (code.match(/allow /g) || []).length === 1, 'única permissão = administrador HML do Site em coleção listada');
+ok(!/if\s+true/.test(code) && !/request\.auth\.token|request\.auth\s*!=/.test(code), 'sem acesso aberto nem regra própria de identidade');
+ok(/allow read, write: if isAdmin\(\)\s*&& !exists\(\/databases\/\$\(database\)\/documents\/hml_revoked_uids\/\$\(request\.auth\.uid\)\)\s*&& colecao in \[/.test(code) && (code.match(/allow /g) || []).length === 1, 'única permissão = administrador HML do Site, UID não revogado, coleção listada');
 ok(!/match \/\{document=\*\*\}|rules_version|service cloud/.test(code), 'é um bloco a mesclar, não um arquivo publicável sozinho');
 ok(!/tracking_|staff_|integration_messaging|dfl_financial|hml_admins|'Pedidos'|'settings'/.test(code), 'acompanhamento, equipe, finanças, liberações e coleções do Site fora do bloco');
 ok(!/zIfbMxD1SQNvtlX9y6YUsEz2TXC3/.test(t), 'UID de produção ausente');

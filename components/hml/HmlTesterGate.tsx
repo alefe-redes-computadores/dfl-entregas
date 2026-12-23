@@ -14,21 +14,38 @@ type Info = { role: string; tenant: string; candidate: string };
 export function hmlClientBuild(projectId: string | undefined = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID) {
   return projectId === HML_FIREBASE_PROJECT_ID;
 }
-const MESSAGING = /^(https?:\/\/(wa\.me|api\.whatsapp\.com|web\.whatsapp\.com)\/|whatsapp:|sms:|tel:)/i;
-/** HML não alcança mensageria real: a prévia continua visível, a abertura do WhatsApp/telefone é bloqueada. */
+const MESSAGING = /^(https?:\/\/(wa\.me|api\.whatsapp\.com|web\.whatsapp\.com)\/|whatsapp:|sms:|tel:|mailto:)/i;
+const PRODUCTION = /^https?:\/\/([a-z0-9-]+\.)*(dafamilialanches\.com\.br|dfl-entregas\.vercel\.app)([\/?#:]|$)/i;
+/** HML não alcança mensageria real nem a produção: a prévia continua visível, WhatsApp, telefone, compartilhamento
+ * do sistema e links produtivos são bloqueados. Imagens geradas são baixadas para conferência em vez de enviadas. */
 function blockExternalMessaging() {
   const open = window.open.bind(window);
+  const share = typeof navigator.share === 'function' ? navigator.share : null;
   const warn = () => toast.info('Homologação: envio real bloqueado. A prévia acima é o conteúdo que seria enviado.');
-  window.open = ((url?: string | URL, target?: string, features?: string) => {
-    if (MESSAGING.test(String(url ?? ''))) { warn(); return null; }
-    return open(url, target, features);
-  }) as typeof window.open;
+  const blocked = (url: string) => {
+    if (MESSAGING.test(url)) { warn(); return true; }
+    if (PRODUCTION.test(url)) { toast.info('Homologação: link da produção bloqueado.'); return true; }
+    return false;
+  };
+  window.open = ((url?: string | URL, target?: string, features?: string) =>
+    blocked(String(url ?? '')) ? null : open(url, target, features)) as typeof window.open;
   const click = (event: MouseEvent) => {
     const link = (event.target as HTMLElement | null)?.closest?.('a[href]');
-    if (link && MESSAGING.test(link.getAttribute('href') || '')) { event.preventDefault(); event.stopPropagation(); warn(); }
+    if (link && blocked(link.getAttribute('href') || '')) { event.preventDefault(); event.stopPropagation(); }
   };
   document.addEventListener('click', click, true);
-  return () => { window.open = open; document.removeEventListener('click', click, true); };
+  if (share) Object.defineProperty(navigator, 'share', { configurable: true, value: async (data?: ShareData) => {
+    for (const file of data?.files ?? []) {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(file); link.download = file.name; link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    }
+    toast.info(data?.files?.length ? 'Homologação: compartilhamento bloqueado. O arquivo foi baixado para conferência.' : 'Homologação: envio real bloqueado. A prévia acima é o conteúdo que seria enviado.');
+  } });
+  return () => {
+    window.open = open; document.removeEventListener('click', click, true);
+    if (share) delete (navigator as { share?: unknown }).share;
+  };
 }
 export function HmlTesterGate({ uid, fallback, logout, onGranted, children }: { uid: string; fallback: ReactNode; logout: () => Promise<void>; onGranted: (uid: string | null) => void; children: ReactNode }) {
   const enabled = hmlClientBuild();

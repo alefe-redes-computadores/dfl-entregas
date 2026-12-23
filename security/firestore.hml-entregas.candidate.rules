@@ -4,7 +4,9 @@
 // (revogação: active=false em hml_admins/{email}). O bloco vai ANTES do "match /{document=**}" final (deny).
 // --- INICIO ENTREGAS ---
     match /{colecao}/{caminho=**} {
-      allow read, write: if isAdmin() && colecao in [
+      allow read, write: if isAdmin()
+        && !exists(/databases/$(database)/documents/hml_revoked_uids/$(request.auth.uid))
+        && colecao in [
         'deliveries', 'routes', 'customers', 'motoboys', 'motoboy_adjustments', 'team_members', 'worker_schedule_v72',
         'operational_expenses', 'fuelings', 'store', 'store_settings', 'owner_profile', 'device_slots', 'route_sequence_claims',
         'stock_products', 'stock_supplies', 'stock_suppliers', 'stock_movements', 'stock_catalog',

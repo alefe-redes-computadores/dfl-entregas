@@ -8,6 +8,8 @@ export function grantHmlOperator(uid: string): void {
   if (typeof window !== 'undefined' && process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID === 'dfl-finance') hmlOperatorUid = uid;
 }
 export function revokeHmlOperator(): void { hmlOperatorUid = null; }
+/** Conta de teste admitida pelo servidor HML neste navegador; sempre falsa em produção e no servidor. */
+export const isHmlOperator = (uid: string): boolean => hmlOperatorUid !== null && uid === hmlOperatorUid;
 export const isSuperadminUid = (uid: string | null | undefined): boolean =>
   uid === DFL_SUPERADMIN_UID || (hmlOperatorUid !== null && uid === hmlOperatorUid);
 

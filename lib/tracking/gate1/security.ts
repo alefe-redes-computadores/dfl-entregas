@@ -32,7 +32,10 @@ export async function authorizedOwner(request: NextRequest): Promise<string | nu
     const user = await adminAuth.verifyIdToken(auth.slice(7), true);
     // Dono de teste do HML: inerte em produção (exige opt-in, tenant HML, UID registrado e credencial dfl-finance).
     const hmlOwner = hmlOwnerAllowed(process.env, user.uid, adminProjectIdFrom(process.env.FIREBASE_SERVICE_ACCOUNT_JSON));
-    return isSuperadminUid(user.uid) || hmlOwner ? user.uid : null;
+    if (!(isSuperadminUid(user.uid) || hmlOwner)) return null;
+    // Só a identidade HML passa pela consulta de revogação; o superadministrador de produção não muda.
+    // Mesmo documento que as regras do Firestore consultam (hml_revoked_uids/{uid}); falha de leitura nega.
+    return !isSuperadminUid(user.uid) && (await adminDb.collection('hml_revoked_uids').doc(user.uid).get()).exists ? null : user.uid;
   } catch { return null; }
 }
 function keys() {
