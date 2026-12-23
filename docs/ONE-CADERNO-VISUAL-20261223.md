@@ -13,12 +13,12 @@ Estado: N = não implementado · P = parcial · I = implementado aguardando cert
 | V31 Nova entrega | Cabeçalho com atalho de seções; origem em 5 quadros (DFL, iFood, 99Food, Keeta, Site com cadeado); canal Loja/WhatsApp; modalidade em pílulas; "Selecionar rota"; cliente; endereço; valor; linha "Bebidas do pedido"; pagamento Pix/Dinheiro/Cartão + dividir; observações | P |
 | V31 plataforma | 3 quadros iFood/99Food/Keeta; "Importar com Ligeiro"; identificação (número, ID complementar, conferida, mais de um pedido); modalidade Entrega DFL/Retirada/pela plataforma; subsídio; faixa "Pago pela plataforma"; urgente | P |
 | V31B Cliente e endereço | Busca; nome; WhatsApp; endereço colável; Colar/Ditado/Localização; rua+número, bairro, cidade fixa, complemento; "Conferir localização" | P |
-| V31C Valores, bebidas, pagamento | Bloco verde do valor; linha azul de bebidas; 4 formas em grade com selecionada marcada | N |
-| V31D Observações e avançadas | Observações; "Entrega urgente"; acordeão "Opções avançadas" (teste, operacional); total + um só botão amarelo "Cadastrar pedido" | P |
-| V31F Pedidos do Site | Cadeado; Ligeiro "Não precisa cadastrar novamente" + "Abrir pedidos do Site" | N |
+| V31C Valores, bebidas, pagamento | Bloco verde do valor; linha azul de bebidas; 4 formas em grade com selecionada marcada | I |
+| V31D Observações e avançadas | Observações; "Entrega urgente"; acordeão "Opções avançadas" (teste, operacional); total + um só botão amarelo "Cadastrar pedido" | I |
+| V31F Pedidos do Site | Cadeado; Ligeiro "Não precisa cadastrar novamente" + "Abrir pedidos do Site" | I |
 | V32 Nova rota | Nome; motoboy disponível × com rota em andamento; Ligeiro; responsável; troco inicial; "Criar rota" amarelo | N |
-| V33 Menu "Ir para seção" (revisado, colorido) | Ícone e cor por seção; só seções do contexto; fecha por seleção, toque fora, voltar ou X | N |
-| V34 Bebidas do pedido (revisado) | Busca; linha com ícone de garrafa/lata por cadastro; − quantidade +; não cadastrada em acordeão; unidades; "Confirmar bebidas" azul | N |
+| V33 Menu "Ir para seção" (revisado, colorido) | Ícone e cor por seção; só seções do contexto; fecha por seleção, toque fora, voltar ou X | I |
+| V34 Bebidas do pedido (revisado) | Busca; linha com ícone de garrafa/lata por cadastro; − quantidade +; não cadastrada em acordeão; unidades; "Confirmar bebidas" azul | I |
 | V39 Ficha do produto | Saldo e equivalência em fardos; custo médio e valor; Movimentar/Comprar/Editar; mínimo e meta; linhas de navegação | N |
 | V40 Editar produto | Campos arredondados; embalagens; códigos e configurações recolhidos; "Salvar produto" verde | N |
 | V41 Nova compra | Ligeiro "Recuperei sua compra"; fornecedor; produtos com último preço; custos e observações; total; "Revisar compra" amarelo | P |
@@ -33,3 +33,57 @@ Estado: N = não implementado · P = parcial · I = implementado aguardando cert
 VF49 seletor de endereço no padrão do app · VF50 coerência temporal da inteligência de clientes (2026 é o ano corrente: conferir a data completa antes de chamar de erro) · VF51 destaques comerciais acionáveis · VF52 movimentação zerada × conferência sem alteração (I) · VF53 avisos não cobrem o cabeçalho · VF54 Caixa de Entrada vazia enxuta · VF55 contadores oscilando entre 8 e 0 · VF56 hierarquia das ações primárias · VF57 equivalências de embalagens · VF58 confiabilidade das previsões de abastecimento.
 
 Lotes das demais áreas (03, 04, 05) ainda não recebidos.
+
+Nova entrega (23/12/2026): aplicados menu de seções, seções sem caixa, origem com atalho do Site, modalidade em pílulas visíveis, bebidas em linha e folha com ícones, pagamento em grade com "Dividido", urgência, avançadas e botão único com total. Faltam em V31/V31B: seletor de rota no padrão DS22 e o bloco de endereço com Colar/Ditado/Localização.
+
+## Lote 2 — componentes transversais (DS)
+
+Cada DS é a base única do app para aquela função; as cópias locais devem migrar para ela. Regras do dono valem aqui também: ícones das plataformas continuam os atuais; opção que existe no app e não foi desenhada entra no mesmo padrão. Estado: N = não iniciado.
+
+| Ref | Componente | Estrutura exigida | Estado |
+|---|---|---|---|
+| DS01 | Selecionar horário | hora e minuto digitáveis com setas; minutos rápidos 00/15/30/45; −30…+30 min; horário selecionado; botão azul "Confirmar horário". Substitui todos os seletores de hora (compras, coletas, expediente, especiais, registros). | N |
+| DS02 | Editar funcionamento | dias S T Q Q S S D marcáveis; Abertura (sol) e Fechamento (lua) que abrem o DS01; intervalos rápidos; aviso de virada da meia-noite; "Salvar horários" verde. | N |
+| DS03 | Selecionar data | Hoje/Ontem/Amanhã; data selecionada em destaque; calendário; "Digitar data manualmente"; "Confirmar data". Data real do aparelho/operação. | N |
+| DS04 | Filtros | período em grade 2 colunas (Hoje, Ontem, 7 dias, Este mês, Mês anterior, Personalizado); Categoria e Ordenação em linhas; Limpar/Aplicar. Filtro pertence à página, não vaza para outra. | N |
+| DS05 | Selecionar endereço | busca; endereços do cliente como cartões (selecionado em laranja); "Cadastrar novo endereço"; "Confirmar endereço". Substitui o seletor branco genérico. | N |
+| DS06 | Seletor pesquisável universal | ícone e cor por entidade, busca, lista com marcação, "Cadastrar …", "Confirmar seleção". Fornecedores, produtos, clientes, responsáveis, categorias, motoboys. | N |
+| DS07 | Confirmações e avisos | diálogo com ícone âmbar, ação segura em azul e destrutiva em vermelho; aviso discreto verde que não cobre cabeçalho, teclado nem ações. | N |
+| DS09 | Informar valor | teclado próprio com 00, atalhos R$ 10/20/50/100 e "Confirmar valor". Para operações de alta frequência, não para todo campo. | N |
+| DS20 | Confirmar entrega (iFood) | selo da plataforma, casas do código, teclado próprio, aceita zero à esquerda, impede confirmação dupla; digitar não significa validado. Quantidade de dígitos segue o contrato real. | N |
+| DS21 | Informar quantidade | fardos + unidades avulsas, equivalente total; mesma base para kg, litros, caixas, pacotes e frações. | N |
+| DS22 | Selecionar rota | busca; "em montagem" (selecionada em verde, "Consultar destinos relacionados") separado de "em andamento"; Ligeiro; "Criar nova rota"; "Utilizar rota selecionada". | N |
+| DS23 | Ações do pedido | editar, alterar rota, mensagem, compartilhar, histórico; "Cancelar pedido" separado, conforme estado e permissão. | N |
+| DS24 | Alterar observação | edição rápida com Ditado e Colar; "Salvar alteração". | N |
+| DS25 | Visualizador de documento | Reduzir, Ampliar, Salvar, Enviar; não move a página atrás. | N |
+| DS26 | Compartilhar rota | prévia com identidade DFL e paradas; "Copiar mensagem" e "WhatsApp". | N |
+| — | Cliente e endereço | busca única; filtros por origem; cliente expansível com endereços e relacionamento; aviso do Ligeiro quando há mais de um endereço; "Utilizar cliente e endereço". | N |
+
+Detalhes adicionais do lote 1 vistos no lote 2: V33 tem subtítulo "Acesso rápido às informações do pedido"; V31D mostra Opções avançadas com "Registro de teste" e "Registro operacional" como linhas com marcação; V34 confirmado.
+
+Lote 3 (12 imagens, V31B, V31C, V31 adaptativa, V32, V39–V46): repetições do lote 1, sem mudança de requisito. Determinação do dono: repetida ou inferior é ignorada; vale a versão mais completa.
+
+## Lote 4 (32 imagens: DS27–DS65, V65–V74) e regras do dono
+
+Regras digitadas pelo dono: **o desenho da tela "Mais" (V74) é inferior ao atual e fica de fora**; **os menus inferiores diferentes que aparecem em alguns prints são desconsiderados** (a barra inferior segue a evolução já em curso); print repetido ou inferior é ignorado.
+
+| Ref | Superfície | Estrutura exigida | Estado |
+|---|---|---|---|
+| DS47 | Pedidos no mesmo destino | cartão por pedido (plataforma, número, ID, "Formato completo", editar/excluir); adicionar outro; Ligeiro preserva dados individuais | N |
+| DS48 | Conferência da rota | contador e barra; itens marcáveis (pedidos, bebidas, troco, destinos); "Concluir conferência" só completo; regras existentes preservadas | N |
+| DS49 | Ações em lote | contagem, selecionados, só ações compatíveis com todos | N |
+| DS60 | Histórico do pedido | linha do tempo por tentativa, sem sobrescrever; atalho de comunicações | N |
+| DS61 | Situações financeiras | pedido original, nova tentativa e remuneração do motoboy separados | N |
+| DS62 | Recuperação de rascunho | Ligeiro; "Continuar compra" / "Iniciar nova" sem apagar em silêncio | N |
+| DS63 | Sem conexão | o que segue local × o que espera internet; "Tentar novamente"; não bloquear o app inteiro | N |
+| DS64 | Divergência Site × Entregas | valores lado a lado; "Revisar configurações"; nada muda sozinho | N |
+| DS65 | Identidade HML | faixa de ambiente, versão, compilação, dados de teste | N |
+| — | Transições | 100–280 ms, sem sombras residuais nem saltos | N |
+| V65 | DFL Intelligence | período; destaque do Ligeiro com números confirmados; análises por tema | N |
+| V66 | Ligeiro | busca; Atenção/Oportunidades/Histórico; só o que a operação real indicar | N |
+| V67 | Relatórios | período; pedidos por origem em barras; Ligeiro; temas; exportação sem pop-up | N |
+| V68/V69 | Avisos e Atividade | abas, busca, filtros; erro antigo recuperado não vira problema atual | N |
+| V70 | Saúde do aplicativo | estados inicial/saudável/atenção; "Verificar agora" | N |
+| V71 | Sincronização | pendente/enviando/confirmada; local × envio × confirmação, conforme a arquitetura real | N |
+| V72 | Diagnóstico | resumo, seções e informações técnicas recolhidas | N |
+| V73 | Serviços | um acordeão por conexão; Ligeiro só com divergência ou falha | N |

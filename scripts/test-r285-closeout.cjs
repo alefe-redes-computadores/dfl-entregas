@@ -35,7 +35,7 @@ for(const path of ['app/entregas/nova/page.tsx','app/entregas/editar/page.tsx'])
  eq(JSON.stringify([...form.matchAll(/<DeliveryOriginChoice channel="([^"]+)"/g)].map(x=>x[1]).sort()),JSON.stringify(['dfl','food99','ifood','keeta']),'quatro escolhas principais '+path);
  ok(form.includes("onDirectChannel=")&&form.includes("manual_commercial_channel:'whatsapp'"),'canal contextual continua persistido '+path);
 }
-ok(selector.includes("(origin==='loja'||siteOwned)&&<section")&&selector.includes("(['store','whatsapp','site'] as const)")&&selector.includes("(['store','whatsapp'] as const)")&&selector.includes('disabled={siteOwned}')&&selector.includes('data-direct-channel={id}'),'dois canais manuais e Site comprovado protegido');
+ok(selector.includes("(origin==='loja'||siteOwned)&&<div role=\"group\" aria-label=\"Canal de venda direta\"")&&selector.includes("(['store','whatsapp','site'] as const)")&&selector.includes("(['store','whatsapp'] as const)")&&selector.includes('disabled={siteOwned}')&&selector.includes('data-direct-channel={id}'),'dois canais manuais e Site comprovado protegido');
 ok(create.includes("directChannelDefault==='whatsapp'?'whatsapp':null")&&create.includes("if(!directChannelTouched.current)")&&create.includes("draft.source==='whatsapp'&&draft.sourceEvidence"),'preferência não reclassifica Caixa nem escolhas anteriores');
 ok(read('app/mais/preferencias/page.tsx').includes("save({directCommercialChannelDefault:'whatsapp'})")&&read('store/useAppStore.ts').includes("directCommercialChannelDefault?: 'store' | 'whatsapp'"),'preferência usa configuração existente');
 ok(create.includes("defaultMarketplaceFulfillment(marketplaceModes, draftOrigin)"),'Caixa usa modo por origem');

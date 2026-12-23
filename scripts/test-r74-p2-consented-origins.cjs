@@ -74,7 +74,7 @@ for(const n of [1,2,3,8]){
 check(form.includes('manualOrderNoticeEligible({phone, origin, fulfillmentMode, extraOrders: extraIfoodOrders.length,allowExternalKitchen:true})'),'R48 multi iFood cannot request WhatsApp');
 const input={phone:'34999990000',customerName:'Cliente',origin:'ifood',orderId:'fixture',fulfillmentMode:'delivery',requested:true,submitted:true,extraOrders:0};
 check(policy.manualOrderConsentAtSave(input)!==null,'R48 exact recipient proof retained');
-check(policy.manualOrderConsentAtSave({...input,submitted:false})===null&&policy.manualOrderConsentAtSave({...input,requested:false})===null&&form.includes('Salvar e autorizar avisos'),'R48 consent requires explicit save of marked choice');
+check(policy.manualOrderConsentAtSave({...input,submitted:false})===null&&policy.manualOrderConsentAtSave({...input,requested:false})===null&&form.includes('Cadastrar e autorizar avisos'),'R48 consent requires explicit save of marked choice');
 check(policy.manualOrderConsentAtSave({...input,extraOrders:1})===null,'R48 batch cannot inherit authorization');
 check(policy.manualOrderConsentAtSave({...input,orderId:'another'})!==policy.manualOrderConsentAtSave(input)&&form.includes('manualOrderConsentAtSave({phone, customerName, origin, orderId, fulfillmentMode'),'new marketplace consent tied to order reference');
 check(form.includes('Pedidos iFood em lote:'),'batch restriction visible');

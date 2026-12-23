@@ -1,7 +1,7 @@
 'use client';
 
-import {useState,type ReactNode} from 'react';
-import {Bike,CheckCircle2,ChevronDown,Circle,CircleHelp,Globe,MessageCircle,ShoppingBag,Store,Truck} from 'lucide-react';
+import {type ReactNode} from 'react';
+import {Bike,CircleHelp,Globe,Lock,MessageCircle,ShoppingBag,Store,Truck} from 'lucide-react';
 import {temporalTouch} from '@/components/ui/TemporalSelectionSheet';
 import type {DeliveryChannel} from '@/lib/delivery-presentation';
 import type {FulfillmentMode,OrderOrigin} from '@/types';
@@ -45,49 +45,41 @@ export function DeliveryOriginChoice({channel,selected,onClick,disabled=false}:{
     <span aria-hidden="true" className="h-[3px] w-[26px] shrink-0 rounded-full transition-colors" style={{backgroundColor:selected?brand[channel].background:'transparent'}}/>
   </button>;
 }
-export function DeliveryOriginChoices({origin,children,manualChannel,onDirectChannel,siteOwned=false}:{origin:OrderOrigin;children:ReactNode;manualChannel?:'whatsapp'|null;onDirectChannel:(channel:'store'|'whatsapp')=>void;siteOwned?:boolean}){
+export function DeliveryOriginChoices({origin,children,manualChannel,onDirectChannel,siteOwned=false,onSite}:{origin:OrderOrigin;children:ReactNode;manualChannel?:'whatsapp'|null;onDirectChannel:(channel:'store'|'whatsapp')=>void;siteOwned?:boolean;onSite?:()=>void}){
   const channel:DeliveryChannel=siteOwned?'site':origin==='loja'?(manualChannel==='whatsapp'?'whatsapp':'store'):origin;
   return <div data-origin-selector="true">
-    <div role="group" aria-label="Origem do pedido" className="grid grid-cols-4 gap-1">{children}</div>
-    <p aria-live="polite" className="mt-1 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-zinc-400"><CheckCircle2 size={13} style={{color:brand[channel].background}} aria-hidden="true"/>{deliveryShortChannel(channel)} selecionado</p>
-    {(origin==='loja'||siteOwned)&&<section className="mt-3 rounded-2xl border border-zinc-800 bg-zinc-950/40 p-3">
-      <p className="text-[10px] font-black text-zinc-400">Venda direta DFL</p>
-      <div role="group" aria-label="Canal de venda direta" className={'mt-2 grid gap-2 '+(siteOwned?'grid-cols-3':'grid-cols-2')}>
-        {(siteOwned?(['store','whatsapp','site'] as const):(['store','whatsapp'] as const)).map(id=>{const Icon=id==='store'?Store:id==='whatsapp'?MessageCircle:Globe;const active=channel===id;const tone=id==='site'?'border-sky-400/60 bg-sky-500/10 text-sky-200':id==='whatsapp'?'border-green-400/60 bg-green-500/10 text-green-200':'border-emerald-400/60 bg-emerald-500/10 text-emerald-200';return <button key={id} type="button" data-direct-channel={id} aria-pressed={active} disabled={siteOwned} onClick={()=>{if(!siteOwned&&!active&&id!=='site'){temporalTouch();onDirectChannel(id);}}} className={'flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl border px-1 py-2 text-xs font-bold '+(active?tone:'border-zinc-700 bg-zinc-900 text-zinc-400')}><Icon size={17} strokeWidth={2.2} className="shrink-0" aria-hidden="true"/>{deliveryShortChannel(id)}{active&&<CheckCircle2 size={13} className="shrink-0" aria-hidden="true"/>}</button>})}
-      </div>
-      <p className="mt-2 text-[10px] text-zinc-500">{siteOwned?'Origem confirmada pelo Site. Identidade comercial protegida.':'O canal é preservado nos pedidos e relatórios.'}</p>
-    </section>}
+    <div role="group" aria-label="Origem do pedido" className={'grid gap-1 '+(onSite?'grid-cols-5':'grid-cols-4')}>{children}
+      {onSite&&<button type="button" data-origin-site="true" aria-label="Pedidos do Site" onClick={()=>{temporalTouch();onSite();}} className="flex min-h-[68px] min-w-0 flex-col items-center justify-center gap-2 rounded-xl px-1 py-1 active:scale-95">
+        <span className="relative"><DeliveryOriginBadge channel="site" size="selection"/><Lock size={14} aria-hidden="true" className="absolute -bottom-1 -right-1 rounded-full bg-zinc-950 p-0.5 text-zinc-300"/></span>
+        <span aria-hidden="true" className="h-[3px] w-[26px]"/>
+      </button>}
+    </div>
+    {(origin==='loja'||siteOwned)&&<div role="group" aria-label="Canal de venda direta" className="mt-2 flex flex-wrap gap-2">
+      {(siteOwned?(['store','whatsapp','site'] as const):(['store','whatsapp'] as const)).map(id=>{const Icon=id==='store'?Store:id==='whatsapp'?MessageCircle:Globe;const active=channel===id;return <button key={id} type="button" data-direct-channel={id} aria-pressed={active} disabled={siteOwned} onClick={()=>{if(id!=='site'&&!active){temporalTouch();onDirectChannel(id);}}} className={'flex min-h-11 items-center gap-2 rounded-full px-4 text-xs font-bold '+(active?'bg-zinc-800 text-zinc-50':'text-zinc-400')}><Icon size={16} aria-hidden="true"/>{deliveryShortChannel(id)}</button>;})}
+    </div>}
+    {siteOwned&&<p className="mt-1 text-[11px] text-zinc-500">Origem confirmada pelo Site. Identidade comercial protegida.</p>}
   </div>;
 }
 
 /** Logistics is independent of sales channel. Equal stroke, dimensions and alignment. */
 const modality={
-  delivery:{label:'Entrega DFL',Icon:Bike,tone:'text-emerald-300',surface:'bg-emerald-500/10',selection:'border-emerald-400/60 bg-emerald-500/[.07] text-emerald-300'},
-  pickup:{label:'Retirada',Icon:ShoppingBag,tone:'text-violet-300',surface:'bg-violet-500/10',selection:'border-violet-400/60 bg-violet-500/[.07] text-violet-300'},
-  counter:{label:'Balcão',Icon:Store,tone:'text-violet-300',surface:'bg-violet-500/10',selection:'border-violet-400/60 bg-violet-500/[.07] text-violet-300'},
-  external_delivery:{label:'Entrega da plataforma',Icon:Truck,tone:'text-sky-300',surface:'bg-sky-500/10',selection:'border-sky-400/60 bg-sky-500/[.07] text-sky-300'},
+  delivery:{label:'Entrega DFL',Icon:Bike,tone:'text-emerald-300'},
+  pickup:{label:'Retirada',Icon:ShoppingBag,tone:'text-violet-300'},
+  counter:{label:'Balcão',Icon:Store,tone:'text-violet-300'},
+  external_delivery:{label:'Entrega da plataforma',Icon:Truck,tone:'text-sky-300'},
 } as const;
 export function DeliveryModalitySelector({origin,mode,onChange}:{origin:OrderOrigin;mode:FulfillmentMode;onChange:(mode:FulfillmentMode)=>void}){
-  const [open,setOpen]=useState(false);
   const own=origin==='loja';
   const options:{id:FulfillmentMode}[]=[{id:'delivery'},{id:'pickup'},own?{id:'counter'}:{id:'external_delivery'}];
-  const active=options.some(o=>o.id===mode)?modality[mode]:undefined;
-  return <section data-modality-selector="true" className="rounded-[24px] border border-zinc-800 bg-zinc-900/40 p-3">
-    <div className="flex items-center gap-3">
-      <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${active?active.surface+' '+active.tone:'bg-zinc-800 text-zinc-400'}`}>
-        {active&&<active.Icon size={20} strokeWidth={2} aria-hidden="true"/>}
-      </span>
-      <div className="min-w-0 flex-1"><p className="text-[10px] font-black text-zinc-500">Modalidade</p><p className="mt-1 text-sm font-black text-zinc-100">{active?.label||'Selecionar modalidade'}</p></div>
-      <button type="button" aria-expanded={open} onClick={()=>{temporalTouch();setOpen(v=>!v);}} className="flex min-h-11 shrink-0 items-center gap-1 rounded-xl border border-zinc-700 px-3 text-xs font-bold text-zinc-300">Alterar <ChevronDown size={14} className={open?'rotate-180':''}/></button>
-    </div>
-    {open&&<div role="group" aria-label="Modalidade do pedido" className="mt-3 grid grid-cols-3 gap-2">
-      {options.map(({id})=>{const {label,Icon,selection}=modality[id];return <button key={id} type="button" aria-label={label} aria-pressed={mode===id} data-modality-choice={id}
-        onClick={()=>{temporalTouch();onChange(id);setOpen(false);}}
-        className={`flex min-h-[88px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-xl border px-1.5 py-2 text-center transition active:scale-[.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-zinc-300 ${mode===id?selection:'border-zinc-800 bg-zinc-950/25 text-zinc-400'}`}>
-        <Icon size={22} strokeWidth={2} aria-hidden="true" data-modality-icon="true"/>
-        <span className="flex h-[28px] items-center justify-center text-[11px] font-bold leading-tight">{label}</span>
-        {mode===id?<CheckCircle2 size={14} strokeWidth={2} aria-hidden="true"/>:<Circle size={14} strokeWidth={2} className="text-zinc-600" aria-hidden="true"/>}
+  return <section data-modality-selector="true">
+    <p className="text-[11px] font-semibold text-zinc-500">Modalidade</p>
+    <div role="group" aria-label="Modalidade do pedido" className="mt-1 grid grid-cols-3 gap-2">
+      {options.map(({id})=>{const {label,Icon,tone}=modality[id];const active=mode===id;return <button key={id} type="button" aria-label={label} aria-pressed={mode===id} data-modality-choice={id}
+        onClick={()=>{if(active)return;temporalTouch();onChange(id);}}
+        className={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 text-center transition active:scale-[.97] ${active?'bg-zinc-800 text-zinc-50':'text-zinc-400'}`}>
+        <Icon size={22} strokeWidth={2} aria-hidden="true" data-modality-icon="true" className={active?tone:''}/>
+        <span className="text-[11px] font-bold leading-tight">{label}</span>
       </button>;})}
-    </div>}
+    </div>
   </section>;
 }

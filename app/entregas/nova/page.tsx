@@ -18,12 +18,8 @@ import { formatBrazilPhone, explicitBrazilPhone } from '@/lib/phone';
 import { manualOrderNoticeEligible, manualOrderConsentAtSave } from '@/lib/integration/manualMessagingPolicy';
 
 import {
-  useEffect, useRef, useState, useMemo, useDeferredValue } from 'react'; import { useRouter, useSearchParams } from 'next/navigation'; import {    ChevronLeft, Store, Smartphone, Banknote, QrCode,
-  CreditCard, ChevronDown, AlertTriangle, Navigation, CheckCircle2, Link2,
-  Info, Sparkles, ClipboardPaste, Bike, ShoppingBag, Plus, Trash2, UsersRound, TicketPercent,
-} from 'lucide-react';
+  useEffect, useRef, useState, useMemo, useDeferredValue } from 'react'; import { useRouter, useSearchParams } from 'next/navigation'; import { ChevronLeft, Store, Smartphone, Banknote, QrCode, CreditCard, ChevronDown, AlertTriangle, Navigation, CheckCircle2, Link2, Info, Sparkles, ClipboardPaste, Bike, ShoppingBag, Plus, Trash2, UsersRound, TicketPercent, Timer, SlidersHorizontal, Split, FlaskConical, ClipboardList } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
-import { DeliveryFormPremiumGuide } from '@/components/deliveries/DeliveryFormPremiumGuide';
 import { food99CommercialSuggestion } from '@/lib/operation/food99-commercial-suggestion';
 import { firstRequiredDeliveryIssue, focusDeliveryIssue, type DeliveryFormIssue, type DeliveryFormField } from '@/lib/operation/delivery-form-feedback';
 import { dateKey, routeOperationalDateKey, routeStartedAt } from '@/lib/operational-time';
@@ -69,6 +65,8 @@ import { defaultMarketplaceFulfillment } from '@/lib/operation/marketplace-modes
 import { hasOwnerIdentity, ownerContextFlags, type OwnerOrderContext } from '@/lib/owner-order-context';
 import { addressNoteDefault } from '@/lib/customer-relationship-notes';
 import { EarlierOpenRoutesNotice } from '@/components/routes/EarlierOpenRoutesNotice';
+import { DeliverySectionHeader } from '@/components/deliveries/DeliverySectionHeader';
+import { DeliverySectionMenu } from '@/components/deliveries/DeliverySectionMenu';
 
 type ExtraIfoodOrderDraft = { selectionReceipt?:SelectionReceipt; neighborhood?:string; id:string; selectedCustomerId?:string; orderId:string; ifoodId:string; confirmationCode:string; customerName:string; customerCharge:string; subsidy:string; paymentMethod:Delivery['payment_method']; isPaid:boolean; changeFor:string; address:string; phone:string; mapsLink:string; drinks:string; beverageLinks?:BeverageCatalogLink[]; observation:string; notifyWhatsapp:boolean; };
 
@@ -138,6 +136,7 @@ function NovaEntregaForm() {
   const isKeeta = origin === 'keeta';
   const [magicText, setMagicText] = useState('');
   const deferredMagicText = useDeferredValue(magicText);
+  const [siteNoteOpen, setSiteNoteOpen] = useState(false);
   const [isParserOpen, setIsParserOpen] = useState(true);  const inboxParsedRef = useRef<ReturnType<typeof parseIfoodOrdersText>[number] | null>(null);
   const liveParsedOrders = useMemo(() => {
     if (deferredMagicText.trim().length < 2) return [];
@@ -940,22 +939,8 @@ const [routeId, setRouteId] = useState(requestedRouteId);
         >
           <ChevronLeft size={21} />
         </button>
-        <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-black text-amber-500">
-            Novo pedido
-          </p>
-          <h1 className="font-heading text-xl font-black text-zinc-50">
-            Cadastrar pedido
-          </h1>
-          <p className="mt-0.5 text-[11px] text-zinc-600">
-            Origem, destino e dados da entrega
-          </p>
-        </div>
-        <DeliveryFormPremiumGuide mode="new" origin={origin} fulfillmentMode={fulfillmentMode} notifyWhatsapp={noticeSelected}>
-          <nav aria-label="Ir para uma etapa do formulário" data-dfl-r79-form-nav="true" className="grid grid-cols-2 gap-1.5">
-            {([['Rota','dfl-delivery-route',fulfillmentMode==='delivery'],['Pedido','dfl-delivery-order',origin!=='loja'],['Endereço','dfl-delivery-address',fulfillmentMode==='delivery'],['Pagamento','dfl-delivery-value',true]] as const).filter(([, , visible])=>visible).map(([label,id])=><button key={id} type="button" data-dfl-section-jump="true" onClick={event=>{event.currentTarget.closest('details')?.removeAttribute('open');document.getElementById(id)?.scrollIntoView({behavior:'smooth',block:'start'});}} className="min-h-10 rounded-lg border border-zinc-800 bg-zinc-950/60 px-2 text-[11px] font-bold text-zinc-300 active:bg-zinc-800">{label}</button>)}
-          </nav>
-        </DeliveryFormPremiumGuide>
+        <h1 className="min-w-0 flex-1 font-heading text-xl font-black text-zinc-50">Nova entrega</h1>
+        <DeliverySectionMenu/>
       </header>
 
 
@@ -993,7 +978,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
 
 
       {/* SELETOR DE ORIGEM COMERCIAL */}
-      <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/40 p-3"><div className="mb-3 px-1"><p className="text-[10px] font-black text-zinc-400">Origem</p><p className="mt-1 text-sm font-black text-zinc-200">De onde veio o pedido?</p></div><DeliveryOriginChoices origin={origin} manualChannel={manualCommercialChannel} onDirectChannel={channel=>{directChannelTouched.current=true;setManualCommercialChannel(channel==='whatsapp'?'whatsapp':null);}}>
+      <section data-delivery-section="origin" className="scroll-mt-24 space-y-3"><DeliverySectionHeader section="origin" title="Origem do pedido"/><DeliveryOriginChoices origin={origin} onSite={()=>setSiteNoteOpen(open=>!open)} manualChannel={manualCommercialChannel} onDirectChannel={channel=>{directChannelTouched.current=true;setManualCommercialChannel(channel==='whatsapp'?'whatsapp':null);}}>
         <DeliveryOriginChoice channel="ifood" selected={origin==='ifood'} onClick={() => { marketplaceModeTouched.current = Boolean(requestedRouteId&&fulfillmentMode==='delivery'); setOrigin('ifood'); setIsParserOpen(true); const mode=marketplaceModeTouched.current?'delivery':defaultMarketplaceFulfillment(marketplaceModes,'ifood'); setFulfillmentMode(mode); if (mode === 'external_delivery') setRouteId(''); setFulfillmentOptionsOpen(false); }}/>
         <DeliveryOriginChoice channel="food99" selected={origin==='food99'} onClick={() => {
             marketplaceModeTouched.current = Boolean(requestedRouteId&&fulfillmentMode==='delivery'); setOrigin('food99'); setIsParserOpen(true);
@@ -1016,7 +1001,9 @@ const [routeId, setRouteId] = useState(requestedRouteId);
             if (fulfillmentMode === 'external_delivery') setFulfillmentMode('delivery');
             setOrderId('');setIfoodId('');setConfirmationCode('');setMagicText('');
           }}/>
-      </DeliveryOriginChoices></section>
+      </DeliveryOriginChoices>
+      {siteNoteOpen&&<div data-site-orders-note="true" className="space-y-2 rounded-2xl bg-sky-500/[.08] p-3"><p className="text-xs font-bold text-sky-200">Ligeiro · Não precisa cadastrar novamente.</p><p className="text-[11px] leading-relaxed text-zinc-300">Os pedidos feitos no Site chegam sozinhos pela Caixa de Entrada, com os dados e a identidade originais.</p><button type="button" onClick={()=>router.push('/loja/caixa-de-entrada')} className="min-h-11 w-full rounded-xl bg-sky-500/20 text-xs font-bold text-sky-200">Abrir pedidos do Site</button></div>}
+      </section>
 
       <DeliveryModalitySelector key={origin} origin={origin} mode={fulfillmentMode} onChange={mode=>{marketplaceModeTouched.current=true;setFormIssue(null);setFulfillmentOptionsOpen(false);setFulfillmentMode(mode);if(mode!=='delivery')setRouteId('');setIsRouteDropdownOpen(false);}}/>
 
@@ -1159,14 +1146,8 @@ const [routeId, setRouteId] = useState(requestedRouteId);
               </button>
             )}
         {/* ROTA */}
-        <section id="dfl-delivery-route" className={`rounded-[24px] border bg-zinc-900/35 p-4 transition-colors ${formIssue?.field === 'route' ? 'border-red-500/70 ring-1 ring-red-500/25' : 'border-zinc-800'}`}>
-          <div className="mb-3">
-            <p className="text-[10px] font-black text-sky-500">Logística</p>
-            <p className="mt-1 text-sm font-black text-zinc-200">Rota responsável</p>
-            <p className="mt-1 text-[11px] text-zinc-600">
-              Priorizamos rotas montando. Rotas na rua exigem seleção explícita.
-            </p>
-          </div>
+        <section id="dfl-delivery-route" data-delivery-section="route" className={`scroll-mt-24 transition-colors ${formIssue?.field === 'route' ? 'rounded-2xl ring-1 ring-red-500/40' : ''}`}>
+          <div className="mb-2"><DeliverySectionHeader section="route" title="Rota de entrega"/></div>
         <div className="relative flex flex-col gap-2">
           <button
             type="button"
@@ -1318,8 +1299,8 @@ const [routeId, setRouteId] = useState(requestedRouteId);
         )}
 
         {/* CLIENTE E WHATSAPP */}
-        <section className="flex flex-col gap-3 rounded-[24px] border border-zinc-800 bg-zinc-900/35 p-4">
-          <div><p className="text-sm font-black text-zinc-100">Contato e identificação</p></div>
+        <section data-delivery-section="customer" className="flex scroll-mt-24 flex-col gap-3">
+          <DeliverySectionHeader section="customer" title="Cliente"/>
           {!identifiedId&&<CustomerAutocomplete key={activeDraftId}
             value={activeCustomerName}
             onChange={(nextName) => {
@@ -1398,11 +1379,8 @@ const [routeId, setRouteId] = useState(requestedRouteId);
         {fulfillmentMode === 'delivery' && (
           <>
         {/* ENDEREÇO E LINK MAPS */}
-        <section id="dfl-delivery-address" className={`flex flex-col gap-3 rounded-[24px] border bg-zinc-900/35 p-4 transition-colors ${formIssue?.field === 'address' ? 'border-red-500/70 ring-1 ring-red-500/25' : 'border-zinc-800'}`}>
-          <div>
-
-            <p className="text-sm font-black text-zinc-100">Endereço da entrega</p>
-          </div>
+        <section id="dfl-delivery-address" data-delivery-section="address" className={`flex scroll-mt-24 flex-col gap-3 transition-colors ${formIssue?.field === 'address' ? 'rounded-2xl ring-1 ring-red-500/40' : ''}`}>
+          <DeliverySectionHeader section="address" title="Endereço de entrega"/>
           <AddressAutocomplete
             value={activeAddress}
             onChange={setActiveAddress}
@@ -1459,13 +1437,10 @@ const [routeId, setRouteId] = useState(requestedRouteId);
           </>
         )}
         {/* FINANCEIRO E PRODUTOS */}
-        <section className="flex flex-col gap-4 rounded-[24px] border border-zinc-800 bg-zinc-900/35 p-4">
-          <div id="dfl-delivery-value">
-
-            <p className="text-sm font-black text-zinc-100">Valor, pagamento e observações</p>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="flex flex-col gap-1.5">
+        <section className="flex flex-col gap-4">
+          <div id="dfl-delivery-value" data-delivery-section="value" className="scroll-mt-24"><DeliverySectionHeader section="value" title="Valores do pedido"/></div>
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1.5 rounded-2xl bg-emerald-500/[.07] p-3">
               <label className="text-xs font-bold text-zinc-300">{isMarketplace&&activeHasSubsidy?'Cliente paga (R$)*':'Valor (R$)*'}</label>
               <input
                 type="text"
@@ -1479,7 +1454,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
               />
             </div>
 
-            <OrderBeverageField value={activeDrinks} key={activeDraftId} onChange={setActiveDrinks} links={activeBeverageLinks} onLinksChange={setActiveBeverageLinks} />
+            <div data-delivery-section="drinks" className="scroll-mt-24"><OrderBeverageField value={activeDrinks} key={activeDraftId} onChange={setActiveDrinks} links={activeBeverageLinks} onLinksChange={setActiveBeverageLinks} /></div>
           </div>
 
           {isMarketplace&&(<div className="rounded-2xl border border-zinc-800 bg-zinc-950/35 p-3"><button type="button" onClick={()=>{activeExtra ? updateActiveExtra({subsidy:activeHasSubsidy?'':'0,00'}) : (setHasIfoodSubsidy(v=>!v), activeHasSubsidy && setIfoodSubsidy(''))}} className="flex w-full items-center justify-between gap-3 text-left"><span className="flex items-center gap-2"><TicketPercent size={15} className={activeHasSubsidy?'text-emerald-400':'text-zinc-600'}/><span><strong className="block text-[11px] text-zinc-300">Cupom / subsídio do {isFood99?'99Food':'iFood'}</strong><span className="text-[9px] text-zinc-600">Registra o valor coberto pela plataforma sem alterar a cobrança do cliente.</span></span></span><span className={`rounded-full px-2 py-1 text-[9px] font-black ${activeHasSubsidy?'bg-emerald-500/10 text-emerald-400':'bg-zinc-800 text-zinc-500'}`}>{activeHasSubsidy?'Ativo':'Adicionar'}</span></button>{activeHasSubsidy&&(
@@ -1513,38 +1488,27 @@ const [routeId, setRouteId] = useState(requestedRouteId);
           )}</div>)}
 
           {platformManaged?<div className="rounded-2xl border border-sky-500/20 bg-sky-500/[.05] p-3"><p className="text-xs font-black text-sky-200">Recebimento pela plataforma</p><p className="mt-1 text-[11px] leading-relaxed text-zinc-400">O pagamento é administrado pela plataforma. Não há cobrança ou troco sob responsabilidade do motoboy DFL.</p></div>:<>
-          <div className={`flex flex-col gap-2 transition-all duration-300 ${(activeIsPaid&&!(isKeeta&&!keetaMethodKnown)) || splitEnabled ? 'opacity-40 grayscale pointer-events-none' : ''}`}>
-            <label className="text-xs font-semibold text-zinc-400">Forma de Pagamento</label>{isKeeta&&!keetaMethodKnown&&<p role="status" className="text-xs text-amber-200">{isPaid?'Pagamento informado como pago; forma não identificada.':'Forma não identificada.'} Escolha a forma real.</p>}
-            <div className="grid grid-cols-3 gap-2">
-              <button type="button" onClick={() => { setActivePaymentMethod('dinheiro'); if(!isKeeta)setActiveIsPaid(false); }} className={`flex flex-col items-center justify-center gap-1.5 h-16 rounded-xl border-2 transition-all ${(!isKeeta||keetaMethodKnown)&&activePaymentMethod === 'dinheiro' ? 'border-amber-500 bg-amber-500/10 text-amber-500' : 'border-zinc-800 bg-zinc-900/50 text-zinc-400'}`}>
+          <div data-delivery-section="payment" className="flex scroll-mt-24 flex-col gap-2">
+            <DeliverySectionHeader section="payment" title="Forma de pagamento"/>{isKeeta&&!keetaMethodKnown&&<p role="status" className="text-xs text-amber-200">{isPaid?'Pagamento informado como pago; forma não identificada.':'Forma não identificada.'} Escolha a forma real.</p>}
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" disabled={activeIsPaid&&!isKeeta||splitEnabled} onClick={() => { setActivePaymentMethod('dinheiro'); if(!isKeeta)setActiveIsPaid(false); }} className={`flex min-h-14 items-center gap-2.5 rounded-2xl border px-4 transition-all disabled:opacity-40 ${(!isKeeta||keetaMethodKnown)&&activePaymentMethod === 'dinheiro' ? 'border-amber-500 bg-amber-500/10 text-amber-500' : 'border-transparent bg-zinc-900 text-zinc-200'}`}>
                 <Banknote size={20} />
                 <span className="text-xs font-bold">Dinheiro</span>
               </button>
-              <button type="button" onClick={() => setActivePaymentMethod('pix')} className={`flex flex-col items-center justify-center gap-1.5 h-16 rounded-xl border-2 transition-all ${(!isKeeta||keetaMethodKnown)&&activePaymentMethod === 'pix' ? 'border-emerald-500 bg-emerald-500/10 text-emerald-500' : 'border-zinc-800 bg-zinc-900/50 text-zinc-400'}`}>
+              <button type="button" disabled={splitEnabled} onClick={() => setActivePaymentMethod('pix')} className={`flex min-h-14 items-center gap-2.5 rounded-2xl border px-4 transition-all disabled:opacity-40 ${(!isKeeta||keetaMethodKnown)&&activePaymentMethod === 'pix' ? 'border-emerald-500 bg-emerald-500/10 text-emerald-500' : 'border-transparent bg-zinc-900 text-zinc-200'}`}>
                 <QrCode size={20} />
                 <span className="text-xs font-bold">Pix</span>
               </button>
-              <button type="button" onClick={() => { setActivePaymentMethod('cartao'); if(!isKeeta)setActiveIsPaid(false); }} className={`flex flex-col items-center justify-center gap-1.5 h-16 rounded-xl border-2 transition-all ${(!isKeeta||keetaMethodKnown)&&(activePaymentMethod as string) === 'cartao' ? 'border-sky-500 bg-sky-500/10 text-sky-500' : 'border-zinc-800 bg-zinc-900/50 text-zinc-400'}`}>
+              <button type="button" disabled={activeIsPaid&&!isKeeta||splitEnabled} onClick={() => { setActivePaymentMethod('cartao'); if(!isKeeta)setActiveIsPaid(false); }} className={`flex min-h-14 items-center gap-2.5 rounded-2xl border px-4 transition-all disabled:opacity-40 ${(!isKeeta||keetaMethodKnown)&&(activePaymentMethod as string) === 'cartao' ? 'border-sky-500 bg-sky-500/10 text-sky-500' : 'border-transparent bg-zinc-900 text-zinc-200'}`}>
                 <CreditCard size={20} />
                 <span className="text-xs font-bold">Cartão</span>
               </button>
+              {!activeExtra && extraIfoodOrders.length === 0 && !activeIsPaid && <button type="button" aria-pressed={splitEnabled} aria-label={splitEnabled ? 'Desativar pagamento dividido' : 'Ativar pagamento dividido'} onClick={() => setSplitEnabled(current => !current)} className={`flex min-h-14 items-center gap-2.5 rounded-2xl border px-4 ${splitEnabled ? 'border-violet-400 bg-violet-500/10 text-violet-300' : 'border-transparent bg-zinc-900 text-zinc-200'}`}><Split size={20}/><span className="text-xs font-bold">Dividido</span></button>}
             </div>
           </div>
 
-          {!activeExtra && extraIfoodOrders.length === 0 && !activeIsPaid && (
-            <section className={`rounded-2xl border p-3.5 transition-colors ${splitEnabled ? 'border-emerald-500/40 bg-emerald-500/[.06]' : 'border-zinc-800 bg-zinc-950/35'}`}>
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-xs font-black text-zinc-100">Pagamento dividido</p>
-                  <p className="mt-1 text-[10px] text-zinc-400">Dinheiro + Pix ou cartão</p>
-                </div>
-                <button type="button" aria-pressed={splitEnabled} aria-label={splitEnabled ? 'Desativar pagamento dividido' : 'Ativar pagamento dividido'} disabled={false}
-                  onClick={() => { setSplitEnabled(current => !current); }}
-                  className={`flex min-h-11 shrink-0 items-center gap-2 rounded-xl border px-3 text-xs font-black transition-colors ${splitEnabled ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300' : 'border-zinc-700 bg-zinc-900 text-zinc-300'} disabled:opacity-50`}>
-                  <span className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${splitEnabled ? 'bg-emerald-500' : 'bg-zinc-700'}`}><span className={`h-3.5 w-3.5 rounded-full bg-white transition-transform ${splitEnabled ? 'translate-x-4' : 'translate-x-1'}`}/></span>
-                  {splitEnabled ? 'Desativar' : 'Ativar'}
-                </button>
-              </div>
+          {!activeExtra && extraIfoodOrders.length === 0 && !activeIsPaid && splitEnabled && (
+            <section aria-label="Pagamento dividido" className="rounded-2xl bg-violet-500/[.06] p-3.5">
               {splitEnabled && (
                 <div className="mt-4 space-y-3 border-t border-zinc-800 pt-3">
                   <label className="block text-[11px] font-bold text-zinc-300">Valor em dinheiro
@@ -1590,44 +1554,39 @@ const [routeId, setRouteId] = useState(requestedRouteId);
 
           </>}
           {origin === 'loja' && <label className="flex flex-col gap-1.5"><span className="text-xs font-semibold text-zinc-400">O que é o pedido? (opcional)</span><input type="text" maxLength={180} value={manualOrderItems} onChange={e=>setManualOrderItems(e.target.value)} placeholder="Ex.: 2 Armaria e 1 Fanta 1 L" className="h-12 rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 text-sm text-zinc-100 outline-none focus:border-emerald-500"/><span className="text-[10px] text-zinc-500">Aparece na conferência e no aviso de recebimento no WhatsApp, se autorizado.</span></label>}
-          <div className="flex flex-col gap-1.5">
+          <div data-delivery-section="notes" className="flex scroll-mt-24 flex-col gap-2">
+            <DeliverySectionHeader section="notes" title="Observações"/>
             <label className="text-xs font-semibold text-zinc-400">Observação / Portão / Complemento</label>
             <input type="text" placeholder="Ex: Ap. 11B, Portão preto..." value={activeObservation} onChange={(e) => setActiveObservation(e.target.value)} className="h-12 rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none" />
           </div>
 
-          <details className="rounded-2xl border border-zinc-800 bg-zinc-950/35 p-3" open={isUrgent||undefined}>
-          <summary className="cursor-pointer py-1 text-xs font-bold text-zinc-300">Opções adicionais{isUrgent ? ' · urgente' : ''}</summary>
-          <div className={`mt-3 flex items-center justify-between p-3.5 rounded-xl transition-all border ${isUrgent ? 'bg-red-500/10 border-red-500/30' : 'bg-zinc-900/50 border-zinc-800'}`}>
-            <div className="flex flex-col">
-              <span className={`text-xs font-bold flex items-center gap-1.5 ${isUrgent ? 'text-red-400' : 'text-zinc-300'}`}>
-                <AlertTriangle size={15} className={isUrgent ? "text-red-500" : "text-zinc-500"} /> Entrega Urgente?
-              </span>
-              <span className="text-[10px] text-zinc-500">Prioridade na rota</span>
-            </div>
-            <button type="button" onClick={() => setIsUrgent(!isUrgent)} className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors duration-300 ${isUrgent ? 'bg-red-500' : 'bg-zinc-700'}`}>
-              <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-md transition-transform duration-300 ${isUrgent ? 'translate-x-6' : 'translate-x-1'}`} />
-            </button>
-          </div>
-          </details>
+          <label data-delivery-section="priority" className="flex min-h-14 scroll-mt-24 cursor-pointer items-center gap-3 rounded-2xl bg-zinc-900 px-3.5 py-2.5">
+            <Timer size={20} aria-hidden="true" className="shrink-0 text-orange-300"/>
+            <span className="min-w-0 flex-1"><b className="block text-sm text-zinc-100">Entrega urgente</b><small className="block text-[11px] text-zinc-500">Prioridade na organização da rota.</small></span>
+            <input type="checkbox" checked={isUrgent} onChange={event=>setIsUrgent(event.target.checked)} className="h-5 w-5 accent-orange-400"/>
+          </label>
         </section>
 
 
-         <details className="rounded-2xl border border-zinc-800 bg-zinc-950/35 p-3" open={excludeFromReports||excludeCustomerMetrics||undefined}>
-           <summary className="cursor-pointer py-1 text-xs font-bold text-zinc-300">Configurações avançadas {(excludeFromReports||excludeCustomerMetrics)?'· ATIVO':''}</summary>
-         <label className={`mt-3 flex items-start gap-3 rounded-2xl border p-3.5 text-xs ${excludeFromReports ? 'border-amber-500/40 bg-amber-500/[.08]' : 'border-zinc-800 bg-zinc-900/45'}`}>
-          <input type="checkbox" checked={excludeFromReports} onChange={event=>setExcludeFromReports(event.target.checked)} className="mt-0.5 accent-amber-400"/>
-          <span><b className="block text-zinc-200">Pedido de teste · fora dos indicadores</b><small className="mt-1 block text-[10px] leading-relaxed text-zinc-500">Não participa de rankings, horários, bairros ou volumes. Mantém o pedido no histórico; não apaga valores nem movimentos de estoque.</small></span>
+         <details data-delivery-section="advanced" className="scroll-mt-24 border-t border-zinc-800 pt-2" open={excludeFromReports||excludeCustomerMetrics||undefined}>
+           <summary className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-bold text-zinc-100"><SlidersHorizontal size={19} aria-hidden="true" className="text-violet-300"/><span>Opções avançadas{(excludeFromReports||excludeCustomerMetrics)?' · ativo':''}<small className="block text-[11px] font-medium text-zinc-500">Registros especiais e de teste</small></span></summary>
+         <label className={`mt-2 flex cursor-pointer items-start gap-3 rounded-2xl p-3.5 ${excludeFromReports ? 'bg-amber-500/[.09]' : 'bg-zinc-900'}`}>
+          <FlaskConical size={20} aria-hidden="true" className="mt-0.5 shrink-0 text-violet-300"/>
+          <span className="min-w-0 flex-1"><b className="block text-sm text-zinc-100">Registro de teste</b><small className="mt-0.5 block text-[11px] leading-relaxed text-zinc-500">Fora dos indicadores, rankings e volumes. Mantém o histórico; não apaga valores nem movimentos de estoque.</small></span>
+          <input type="checkbox" checked={excludeFromReports} onChange={event=>setExcludeFromReports(event.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-amber-400"/>
          </label>
          {ownerIdentityAmongDrafts && <section className="rounded-[24px] border border-sky-500/25 bg-sky-500/[.055] p-4"><p className="text-[10px] font-black text-sky-400">Identidade da loja detectada</p><p className="mt-1 text-sm font-black text-zinc-100">Como este lançamento deve contar?</p><p className="mt-1 text-[10px] leading-relaxed text-zinc-500">Isso separa testes de vendas reais sem apagar faturamento legítimo.</p><div className="mt-3 grid gap-2">{([['owner_test','DEV / teste','Sai dos relatórios, ranking e fidelidade.'],['owner_provisional','Pedido real provisório','Conta na venda e operação; não vira pedido do Álefe.'],['store_pickup','Retirada real na loja','Conta normalmente; vincule ao cliente verdadeiro.']] as const).map(([context,label,description])=><button key={context} type="button" onClick={()=>setOwnerOrderContext(context)} className={`rounded-2xl border p-3 text-left ${ownerOrderContext===context?'border-sky-400/50 bg-sky-500/10':'border-zinc-800 bg-zinc-950/40'}`}><b className="block text-xs text-zinc-100">{label}</b><span className="mt-1 block text-[10px] text-zinc-500">{description}</span></button>)}</div></section>}
 
-         <button type="button" onClick={() => setExcludeCustomerMetrics(v => !v)} className={`mt-3 flex w-full items-start gap-3 rounded-2xl border p-3.5 text-left ${excludeCustomerMetrics ? 'border-violet-500/30 bg-violet-500/[.08]' : 'border-zinc-800 bg-zinc-900/45'}`}>
-          <span className="mt-0.5">{excludeCustomerMetrics ? <CheckCircle2 size={16} className="text-violet-400"/> : <span className="block h-4 w-4 rounded border border-zinc-700"/>}</span>
-          <span><b className="block text-xs text-zinc-200">Pedido operacional / não contar como cliente</b><small className="mt-1 block text-[10px] leading-relaxed text-zinc-500">Use para retirada de balcão ou lançamento interno. A venda continua no financeiro, mas não altera ranking, frequência ou benefícios do cliente.</small></span>
-         </button>
+         <label className={`mt-2 flex cursor-pointer items-start gap-3 rounded-2xl p-3.5 ${excludeCustomerMetrics ? 'bg-violet-500/[.09]' : 'bg-zinc-900'}`}>
+          <ClipboardList size={20} aria-hidden="true" className="mt-0.5 shrink-0 text-sky-300"/>
+          <span className="min-w-0 flex-1"><b className="block text-sm text-zinc-100">Registro operacional</b><small className="mt-0.5 block text-[11px] leading-relaxed text-zinc-500">Retirada de balcão ou lançamento interno. Continua no financeiro, mas não conta em frequência, ranking ou benefícios do cliente.</small></span>
+          <input type="checkbox" checked={excludeCustomerMetrics} onChange={event=>setExcludeCustomerMetrics(event.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-violet-400"/>
+         </label>
          </details>
 
-         <PremiumButton type="submit" size="lg" fullWidth className="mt-2" disabled={isSaving||!recovery.ready||recovery.checking||recovery.completed}>
-          {isSaving ? 'Salvando...' : extraIfoodOrders.length ? `Salvar ${extraIfoodOrders.length + 1} ${(extraIfoodOrders.length + 1)===1?'pedido':'pedidos'}` : noticeSelected ? 'Salvar e autorizar avisos' : 'Salvar entrega'}
+         <div className="flex items-baseline justify-between border-t border-zinc-800 pt-4"><span className="text-xs text-zinc-400">Valor do pedido</span><strong data-delivery-total="true" className="text-2xl font-black tabular-nums text-zinc-50">{(parseMoney(value)+extraIfoodOrders.reduce((sum,draft)=>sum+parseMoney(draft.customerCharge||''),0)).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</strong></div>
+         <PremiumButton type="submit" size="lg" fullWidth disabled={isSaving||!recovery.ready||recovery.checking||recovery.completed}>
+          {isSaving ? 'Salvando...' : extraIfoodOrders.length ? `Salvar ${extraIfoodOrders.length + 1} ${(extraIfoodOrders.length + 1)===1?'pedido':'pedidos'}` : noticeSelected ? 'Cadastrar e autorizar avisos' : 'Cadastrar pedido'}
         </PremiumButton>
       </form>
       {pendingContactCustomer&&<CustomerDestinationSheet customer={customers.find(c=>c.id===pendingContactCustomer.id)||pendingContactCustomer} initialDestination={pendingPlaceDestination} addressRequired={fulfillmentMode==='delivery'} onUseTemporary={origin==='loja'?(chosenPhone,destination)=>{

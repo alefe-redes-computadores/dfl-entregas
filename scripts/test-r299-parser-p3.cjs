@@ -71,8 +71,8 @@ for(const marker of [
  'normalizeBeverageList(parsed.drinks)', 'Configurações avançadas · indicadores',
 ])check('editar preserva '+marker,edita.includes(marker));
 for(const marker of [
- 'normalizeBeverageList(item.drinks)',"isKeeta ? 'border-keeta/25",'Configurações avançadas {(excludeFromReports||excludeCustomerMetrics)',
- 'Pedido operacional / não contar como cliente','ownerIdentityAmongDrafts && <section',
+ 'normalizeBeverageList(item.drinks)',"isKeeta ? 'border-keeta/25",'Opções avançadas{(excludeFromReports||excludeCustomerMetrics)',
+ 'Registro operacional','ownerIdentityAmongDrafts && <section',
  'if (isKeeta&&parsed.paymentMethod&&!parsed.paymentReview) setKeetaMethodKnown(true)',
 ])check('novo preserva '+marker,novo.includes(marker));
 check('Gate P1 e P2 mantidos',read('scripts/pre-apk.cjs').includes('test-r299-core-p1.cjs')&&read('scripts/pre-apk.cjs').includes('test-r299-clientes-p2.cjs'));

@@ -16,7 +16,7 @@ for(const bad of ['multiOrderReviewOpen','setMultiOrderReviewOpen','confirmation
 check(create.includes("confirmationCode:''")&&create.includes("customerCharge:''"),'Novo pedido não herda códigos nem valores');
 check(
   create.includes('manualOrderConsentAtSave({phone, customerName, origin, orderId, fulfillmentMode') &&
-  create.includes('Salvar e autorizar avisos') && create.includes('requested: whatsappNoticeRequested, submitted: true') &&
+  create.includes('Cadastrar e autorizar avisos') && create.includes('requested: whatsappNoticeRequested, submitted: true') &&
   create.includes("notifyWhatsapp:false") &&
   create.includes("notify_whatsapp:notifyWhatsapp") &&
   create.includes("notify_whatsapp:drafts.length===1&&draft.notifyWhatsapp") &&

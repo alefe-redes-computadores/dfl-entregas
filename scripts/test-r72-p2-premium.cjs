@@ -97,7 +97,8 @@ check(read('app/mais/mensageria/page.tsx').includes('<MessagingJourneyPanel'),'c
 check(read('components/messaging/MessagingJourneyPanel.tsx').includes('onTracking'),'link da central de acompanhamento');
 check(read('components/messaging/MessagingJourneyPanel.tsx').includes('onReturns'),'link de retornos');
 check(!/\b(fetch|onSnapshot|sendMessage|kickManualCreated)\s*\(/.test(read('components/messaging/MessagingJourneyPanel.tsx')),'central visual sem escrita/rede');
-for(const p of ['app/entregas/nova/page.tsx','app/entregas/editar/page.tsx'])check(read(p).includes('<DeliveryFormPremiumGuide'),'guia premium '+p);
+check(read('app/entregas/editar/page.tsx').includes('<DeliveryFormPremiumGuide'),'guia premium app/entregas/editar/page.tsx');
+check(read('app/entregas/nova/page.tsx').includes('<DeliverySectionMenu/>'),'atalho de seções no novo pedido');
 check(read('components/deliveries/DeliveryFormPremiumGuide.tsx').includes('não comprova recebimento'),'consentimento sem afirmar entrega');
 check(read('scripts/pre-apk.cjs').includes('scripts/test-r72-p2-premium.cjs'),'gate PRE-APK registrado');
 console.log(`R72_P2_PREMIUM_PASS: ${count} verificacoes; sem Firestore, WhatsApp, venda ou commit`);

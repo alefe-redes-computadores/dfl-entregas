@@ -60,8 +60,8 @@ ok(customerEdit.includes('data-dfl-r79-client-edit') && customerEdit.includes('u
 ok(customerForm.includes('Preferências avançadas do cadastro') && customerForm.includes('open={advancedOpen}') && customerForm.includes('onToggle={event=>setAdvancedOpen(event.currentTarget.open)}') && customerForm.includes('useState(()=>Boolean(initial?') && !customerForm.includes('setAdvancedOpen(Boolean(initial?') && customerForm.includes('useEntityFormSession') && !customerForm.includes('defaultOpen='), 'Cadastros avancados acessiveis, controlados e sem prop React invalida');
 ok(customerForm.includes('customerContactPayload') && customerForm.includes('setPrimaryAddress') && customerForm.includes('setPrimaryPhone'), 'Enderecos multiplos e principais preservados');
 ok(customerForm.includes('onSubmit({name:name.trim()') && customerForm.includes('exclude_from_analytics:excludeAnalytics'), 'Sem alteracao semantica de cadastro');
-ok(newDelivery.includes('data-dfl-r79-form-nav') && editDelivery.includes('data-dfl-r79-form-nav'), 'Formularios novo e editar com indice de navegacao');
-ok(newDelivery.includes('mode="new"') && editDelivery.includes('mode="edit"'), 'Formulario novo e edicao preservam modos proprios');
+ok(newDelivery.includes('<DeliverySectionMenu/>') && editDelivery.includes('data-dfl-r79-form-nav'), 'Formularios novo e editar com indice de navegacao');
+ok(newDelivery.includes('data-dfl-r78-form="new"') && editDelivery.includes('mode="edit"'), 'Formulario novo e edicao preservam modos proprios');
 ok(newDelivery.includes('id="dfl-delivery-address"') && editDelivery.includes('id="dfl-delivery-address"'), 'Navegacao por endereço usa campo original');
 ok(card.includes('data-dfl-r79-next-step') && card.includes('const setStopPinned = useAppStore'), 'Card destaca proxima acao e fixacao transacional');
 ok(card.includes('data-dfl-op-card-pinned=') && card.includes('await setStopPinned(route.id, delivery.id, next)'), 'Pin expandido e compacto permanecem conectados');
