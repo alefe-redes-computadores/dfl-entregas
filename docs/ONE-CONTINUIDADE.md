@@ -99,7 +99,8 @@ Quem assumir lê `AGENTS.md`, inclusive "Especificações aprovadas", e herda to
 | Retentativas: devolvido volta à fila e evento de tentativa | parcial: implementado atrás de DFL_DELIVERY_FAILED_EMIT, desligado (d856e071); posição persistida não leva afterAttemptId |
 | D02/D01: pedido de nova tentativa pelo cliente e aceite de cobrança | parcial: regras e recebimento no servidor (DFL_REDELIVERY_REQUEST_ENABLED, desligada); faltam a decisão da loja na tela, o evento delivery.redelivery_decided, a declaração redelivery_request_v1 e a trava de saída sem aceite |
 | D03 (mensagens) e D04 (encerramento com reembolso) | não implementado |
-| D05: link durante o pedido e por 48 h após o encerramento | implementado, aguardando certificação; atrás da capacidade link_policy='reusable_v1', desligada (3155c6d3) |
+| D05: link durante o pedido e 48 h após o encerramento; cada credencial vale no máximo 30 dias; renovação só pela loja | implementado, aguardando certificação conjunta; capacidade link_policy='reusable_v1' desligada; emissão automática segue de uso único |
+| Ligeiro aponta pedido aberto há mais de 30 dias, sem encerrar | implementado, aguardando certificação |
 | Nova rota com toque duplo; erros crus do Firebase em inglês | implementado, aguardando certificação (0ba375ff, f947005e) |
 | Integridade de estoque e financeiro em retentativas | não implementado |
 | Ligeiro transversal, ME08–ME13, mensagens e imagens | parcial (patrimônio anterior), não reconciliado nesta rodada |

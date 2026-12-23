@@ -24,7 +24,8 @@ const H=3600_000,iso=ms=>new Date(ms).toISOString();
   const c={tenant:'t',eligible_origins:['manual'],link_policy:'reusable_v1'};
   const input={tenant:'t',deliveryId:'delivery1',actorUid:'o',ttlMinutes:90,c};
   const first=await storage.issueGrant({...input,idempotencyKey:'k'.repeat(16),reusable:true});
-  assert.strictEqual(first.state,'issued');assert.strictEqual(first.expires_at,null);
+  assert.strictEqual(first.state,'issued');
+  assert(Math.abs(Date.parse(first.expires_at)-Date.now()-30*24*H)<60_000,'credencial vale no máximo 30 dias');
   const a=await storage.exchangeToken('t',first.token),b=await storage.exchangeToken('t',first.token);
   assert(a.session_token&&b.session_token&&a.session_token!==b.session_token,'o mesmo link abre de novo');
   assert(Date.parse(a.expires_at)-Date.now()<=30*60_000);
@@ -41,6 +42,17 @@ const H=3600_000,iso=ms=>new Date(ms).toISOString();
   set({completed:false,completed_at:null});
   assert((await storage.exchangeToken('t',first.token)).session_token,'desfazer a baixa reabre');
 
+  // Pedido abandonado: a credencial vence em 30 dias, o pedido não muda e só a loja renova.
+  const order={...docs.get('deliveries/delivery1')},clock=Date.now;
+  Date.now=()=>clock()+30*24*H+1000;
+  assert.deepStrictEqual(await storage.exchangeToken('t',first.token),{closed:'expired'});
+  assert.deepStrictEqual(docs.get('deliveries/delivery1'),order,'expirar não altera o pedido');
+  const renewed=await storage.issueGrant({...input,idempotencyKey:'n'.repeat(16),reusable:true});
+  assert((await storage.exchangeToken('t',renewed.token)).session_token,'renovação pela loja');
+  assert.deepStrictEqual(await storage.exchangeToken('t',first.token),{closed:'expired'},'renovar não ressuscita a antiga');
+  Date.now=()=>clock()+30*24*H-60_000;
+  assert(Date.parse((await storage.exchangeToken('t',first.token)).expires_at)<=clock()+30*24*H+1000,'sessão não passa da credencial');
+  Date.now=clock;
   assert.strictEqual((await storage.revokeGrant({tenant:'t',grantId:first.grant_id,actorUid:'o',reason:'admin_action',idempotencyKey:'v'.repeat(16)})).state,'revoked');
   assert.deepStrictEqual(await storage.exchangeToken('t',first.token),{closed:'revoked'});
   assert.deepStrictEqual(await storage.exchangeToken('t',again.token),{closed:'revoked'},'revogar derruba todos');

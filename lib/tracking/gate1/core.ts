@@ -85,6 +85,8 @@ export function mayIssueNewTrackingGrant(d: Raw): boolean {
 /** D05 (dono, 23/12/2026): o link vale por todo o ciclo do pedido e mais 48 h, só consulta, após o encerramento
  * definitivo. Sem teto enquanto o pedido está aberto; desfazer a baixa reabre. Encerrado sem horário confiável: vencido. */
 export const REUSABLE_AFTER_CLOSE_MS = 48 * 60 * 60_000;
+/** Teto de cada credencial (dono, 23/12/2026), mesmo com o pedido aberto. Renovar é emitir outra, sempre por ação da loja. */
+export const REUSABLE_CREDENTIAL_MS = 30 * 24 * 60 * 60_000;
 export function reusableAccessEndsAt(d: Raw): number {
   const cancelled = commercialState(d.site_order_status) === 'cancelled';
   if (d.completed !== true && d.operational_dismissed_at == null && !cancelled) return Infinity;

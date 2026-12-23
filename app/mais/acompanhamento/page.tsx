@@ -69,7 +69,7 @@ function ControlPanel(){
   const [listOpen,setListOpen]=useState(!initialId);
   // Secret is kept only in transient React memory until the owner copies it.
   // NEVER persist in local/session storage, logs, history or render its value.
-  const [issuedLink,setIssuedLink]=useState<{url:string;grantId:string;deliveryId:string;expiresAt:string|null}|null>(null);
+  const [issuedLink,setIssuedLink]=useState<{url:string;grantId:string;deliveryId:string;expiresAt:string}|null>(null);
   const [autoTrackingStatus,setAutoTrackingStatus]=useState('');
   const [autoTrackingBusy,setAutoTrackingBusy]=useState(false);
   const [lastGrant,setLastGrant]=useState<{grantId:string;deliveryId:string}|null>(null);
@@ -132,7 +132,7 @@ function ControlPanel(){
       throw new Error(`Consulta protegida indisponível (HTTP ${response.status}).`);
     }
     return response.json() as Promise<{ok?:boolean;inspection?:TrackingInspection;certificate?:Gate2Certificate;result?:string;
-      opaque_token?:string;grant_id?:string;expires_at?:string|null;status?:string;revoked?:boolean}>;
+      opaque_token?:string;grant_id?:string;expires_at?:string;status?:string;revoked?:boolean}>;
   },[]);
   const inspect=useCallback(async(id:string)=>{
     if(!allowed || !id)return;
@@ -227,7 +227,7 @@ function ControlPanel(){
       if(currentRequest!==lastRequest.current||auth.currentUser?.uid!==currentAccount)throw new Error('A tela ou a conta mudou. Não compartilhe este link; solicite a revogação.');
       if(!('opaque_token' in answer)||!/^[-_A-Za-z0-9]{43}$/.test(answer.opaque_token||'')||
         !('grant_id' in answer)||!/^[a-f0-9]{64}$/.test(answer.grant_id||'')||
-        (answer.expires_at!==null&&(typeof answer.expires_at!=='string'||!Number.isFinite(Date.parse(answer.expires_at)))))
+        typeof answer.expires_at!=='string'||!Number.isFinite(Date.parse(answer.expires_at)))
         throw new Error('Emissão não confirmada. Confira o grant no servidor antes de tentar novamente.');
       const grantId=answer.grant_id as string;
       setLastGrant({grantId,deliveryId:currentSelection});
@@ -248,7 +248,7 @@ function ControlPanel(){
   };
   const sharePrivateLink=async(confirmed=false)=>{
     if(!allowed||!issuedLink||issuedLink.deliveryId!==selectedId||working)return;
-    if(issuedLink.expiresAt!==null&&Date.parse(issuedLink.expiresAt)<=Date.now()){
+    if(Date.parse(issuedLink.expiresAt)<=Date.now()){
       setIssuedLink(null);
       toast.error('Este link expirou. Revogue o acesso anterior antes de emitir outro.');
       return;
@@ -352,7 +352,7 @@ function ControlPanel(){
         className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 text-xs font-bold text-amber-100 disabled:opacity-35"><Link2 size={16}/> {working?'Conferindo servidor...':'Emitir link privado (90 min)'}</button>
       {issuedLink&&issuedLink.deliveryId===selectedId&&<div className="space-y-2 rounded-xl border border-emerald-500/25 bg-emerald-500/[.045] p-3">
         <p className="text-xs font-bold text-emerald-100">Link emitido — token oculto</p>
-        <p className="text-[11px] text-zinc-400">Copie diretamente para o cliente certo. {issuedLink.expiresAt===null?'Vale durante o pedido e por 48 horas após o encerramento.':`Vence em ${new Date(issuedLink.expiresAt).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'})}.`} Se sair da página antes de copiar, revogue o acesso.</p>
+        <p className="text-[11px] text-zinc-400">Copie diretamente para o cliente certo. Vence em {new Date(issuedLink.expiresAt).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'})}. Se sair da página antes de copiar, revogue o acesso.</p>
         <button type="button" onClick={copyPrivateLink} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-500/15 px-3 text-xs font-black text-emerald-100"><Copy size={15}/> Copiar link para o cliente</button>
         <button type="button" onClick={()=>void sharePrivateLink()} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/[.08] px-3 text-xs font-black text-emerald-100"><Share2 size={15}/> Compartilhar link (escolher WhatsApp)</button>
       </div>}

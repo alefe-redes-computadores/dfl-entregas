@@ -5,6 +5,7 @@ import { changeFundExcess, getMotoboyDayData } from '@/lib/motoboy-analytics';
 import { routeContextSignals, stockContextSignals, type ContextualSignal } from '@/lib/operation/contextual-signals';
 import { chooseContextualSignal } from '@/lib/operation/assistant-signal-priority';
 import { stockLevel, stockBelowConfiguredMinimum } from '@/lib/stock';
+import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { departureChangeShortfalls } from '@/lib/operation/departure-change';
 import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 import { unroutedMinutes, waitingLabel } from '@/lib/operation/ligeiro-signals';
@@ -38,9 +39,14 @@ export function ligeiroAttention(input:{deliveries:readonly Delivery[];routes:re
     [routeContextSignals({dateKey:input.dateKey,montando:0,rua:0,prontas:0,retornos}),()=>'/rotas'],
     [stockContextSignals({zero,low,openPurchases:0}),()=>'/estoque'],
   ];
+  // Pedido aberto há mais de 30 dias: o Ligeiro só aponta; quem decide é a loja.
+  const antigos=input.deliveries.filter(d=>d.completed!==true&&d.operational_dismissed_at==null&&!isCancelledSiteDelivery(d)&&
+    d.developer_test!==true&&nowMs-Date.parse(d.created_at||'')>30*86_400_000).sort((a,b)=>(a.created_at||'').localeCompare(b.created_at||''));
+  const esquecidos=antigos.length?[{signal:{id:'aberto-antigo',title:antigos.length===1?'1 pedido aberto há mais de 30 dias':`${antigos.length} pedidos abertos há mais de 30 dias`,
+    message:'Confira se ainda está em andamento. Nada é encerrado sozinho.',action:'Conferir',target:'rotas' as const,tone:'amber' as const},href:`/entregas/details?id=${encodeURIComponent(antigos[0].id)}`}]:[];
   const caixa=ligeiroCashChecks(input);
   return [...semRota,...caixa,...groups.flatMap(([signals,href])=>{
     const signal=chooseContextualSignal(signals,new Set());
     return signal?[{signal,href:href(signal.target)}]:[];
-  }),...antecipar];
+  }),...antecipar,...esquecidos];
 }

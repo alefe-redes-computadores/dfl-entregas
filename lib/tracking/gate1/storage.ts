@@ -3,7 +3,7 @@ import { adminDb } from '@/lib/integration/server/admin';
 import { hexSha256, randomSecret, trackingCustomerEnabled, trackingTenant, trackingCodeEnabled } from './security';
 import {
   canonicalOrderKey, commercialState, iso, mayIssueNewTrackingGrant, r74MarketplaceConsent, projectPublicTracking, sortUniqueEvents,
-  type Raw, type TrackingEvent, type TrackingKind, type PublicProjection, reusableAccessEndsAt } from './core';
+  type Raw, type TrackingEvent, type TrackingKind, type PublicProjection, reusableAccessEndsAt, REUSABLE_CREDENTIAL_MS } from './core';
 
 const txt = (v: unknown) => typeof v === 'string' ? v.trim() : '';
 const validId = (v: unknown) => typeof v === 'string' && /^[a-zA-Z0-9_-]{1,120}$/.test(v);
@@ -55,6 +55,11 @@ function originOf(d: Raw): string {
 }
 function scopeId(tenant: string, key: string) { return hexSha256(`${tenant}|${key}`); }
 function grantDocId(tenant: string, key: string) { return scopeId(tenant, key); }
+/** O índice fica mais 30 dias só para responder "acabou" em vez de "não existe". */
+const credentialWindow = () => {
+  const ends = Date.now() + REUSABLE_CREDENTIAL_MS;
+  return { credential_expires_at: new Date(ends).toISOString(), expire_at: new Date(ends + REUSABLE_CREDENTIAL_MS) };
+};
 const grantRef = (id: string) => adminDb.collection('tracking_grants_v1').doc(id);
 const idxRef = (token: string) => adminDb.collection('tracking_token_index_v1').doc(hexSha256(token));
 const sessionRef = (session: string) => adminDb.collection('tracking_sessions_v1').doc(hexSha256(session));
@@ -288,16 +293,18 @@ export async function issueGrant(input: { tenant: string; deliveryId: string; ac
       // Reenvio: só o hash é guardado, então nasce outro token do mesmo acesso, sem invalidar os anteriores.
       if (old.idempotency_key === input.idempotencyKey) return { state: 'already_processed' as const };
       tx.update(grant, { idempotency_key: input.idempotencyKey });
+      const credential = credentialWindow();
       tx.create(index, { tenant_id: input.tenant, grant_id: id, token_hash: tokenHash,
-        exchange_policy: 'reusable_v1', grant_generation: old.generation });
-      return { state: 'issued' as const, grant_id: id, expires_at: null, generation: Number(old.generation) };
+        exchange_policy: 'reusable_v1', grant_generation: old.generation, ...credential });
+      return { state: 'issued' as const, grant_id: id, expires_at: credential.credential_expires_at, generation: Number(old.generation) };
     }
     if (old.status === 'active') return { state: 'already_active' as const };
     if (old.idempotency_key === input.idempotencyKey) return { state: 'already_processed' as const };
     const generation = Number.isInteger(old.generation) ? Number(old.generation) + 1 : 1;
-    // Acesso reutilizável não tem data fixa: a validade acompanha o pedido e é calculada a cada leitura.
+    // Reutilizável: o acesso acompanha o pedido; o prazo é de cada credencial, gravado só no índice dela.
     const policy = input.reusable ? 'reusable_v1' : 'single_use_v1';
     const expiresAt = input.reusable ? null : new Date(Date.now() + input.ttlMinutes * 60_000).toISOString();
+    const credential = input.reusable ? credentialWindow() : null;
     tx.set(grant, {
       tenant_id: input.tenant, order_key: key, delivery_id: input.deliveryId,
       generation, token_hash: tokenHash, status: 'active', exchange_policy: policy,
@@ -306,8 +313,8 @@ export async function issueGrant(input: { tenant: string; deliveryId: string; ac
     });
     tx.create(index, { tenant_id: input.tenant, grant_id: id, token_hash: tokenHash,
       exchange_policy: policy, grant_generation: generation,
-      ...(input.reusable ? {} : { expire_at: new Date(Date.now() + 24 * 60 * 60_000) }) });
-    return { state: 'issued' as const, grant_id: id, expires_at: expiresAt, generation };
+      ...(credential ?? { expire_at: new Date(Date.now() + 24 * 60 * 60_000) }) });
+    return { state: 'issued' as const, grant_id: id, expires_at: credential?.credential_expires_at ?? expiresAt, generation };
   });
   return result.state === 'issued' ? { ...result, token: plain } : result;
 }
@@ -360,7 +367,8 @@ export async function exchangeToken(tenant: string, token: string) {
         if (data.status !== 'active' || data.generation !== raw.grant_generation) return null;
         const order = await tx.get(adminDb.collection('deliveries').doc(txt(data.delivery_id)));
         if (!order.exists) return null;
-        endsAt = reusableAccessEndsAt(order.data() as Raw);
+        // Sem prazo gravado na credencial, falha fechada.
+        endsAt = Math.min(reusableAccessEndsAt(order.data() as Raw), Date.parse(txt(raw.credential_expires_at)) || 0);
         if (endsAt <= now) return { closed: 'expired' as const };
       } else {
         if (!grant.exists || data.status !== 'active' || data.tenant_id !== tenant ||
