@@ -1031,7 +1031,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
       )}
 
       {isMarketplace && isParserOpen && (
-        <div className={`flex flex-col gap-3 rounded-[24px] border p-3.5 animate-in fade-in ${isKeeta ? 'border-keeta/25 bg-gradient-to-b from-keeta/[.08] to-zinc-900/40' : isFood99 ? 'border-amber-400/25 bg-gradient-to-b from-amber-400/[.08] to-zinc-900/40' : 'border-red-500/20 bg-gradient-to-b from-red-500/10 to-zinc-900/40'}`}>
+        <div className={`flex flex-col gap-3 rounded-[24px] border bg-zinc-900/70 p-3.5 animate-in fade-in ${isKeeta ? 'border-keeta/25' : isFood99 ? 'border-amber-400/25' : 'border-red-500/20'}`}>
           <div className="flex items-center justify-between">
             <span className={`flex items-center gap-1.5 text-xs font-bold ${isKeeta ? 'text-keeta-soft' : isFood99 ? 'text-amber-300' : 'text-red-400'}`}>
               <Sparkles size={14} className="text-amber-400" /> Leitor inteligente do {isKeeta ? 'Keeta' : isFood99 ? '99Food' : 'iFood'}
@@ -1053,7 +1053,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
             value={magicText}
             onChange={(e) => setMagicText(e.target.value)}
             data-dfl-parser-input="true"
-            className={`w-full rounded-xl border border-zinc-800 bg-zinc-950/80 p-3 text-xs text-zinc-100 placeholder:text-zinc-600 outline-none resize-none font-mono ${isKeeta ? 'focus:border-keeta/50' : isFood99 ? 'focus:border-amber-400/50' : 'focus:border-red-500/50'}`}
+            className={`w-full rounded-xl border border-zinc-800 bg-zinc-950/80 p-3 text-xs text-zinc-100 placeholder:text-zinc-600 outline-none resize-none ${isKeeta ? 'focus:border-keeta/50' : isFood99 ? 'focus:border-amber-400/50' : 'focus:border-red-500/50'}`}
           />
 
 
@@ -1109,7 +1109,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
             </div>
           )}
 
-          <div className="rounded-xl border border-zinc-800 bg-zinc-950/55 px-3 py-2 font-mono text-[10px] leading-relaxed text-zinc-500">{isKeeta ? 'Exemplo Keeta: Pedido: K-12345 · Cliente: Maria · Total: R$ 42,00 · Bebidas: Kuat' : isFood99 ? 'Exemplo 99Food: 123456 · Cliente Maria · Pago no app · R$ 42,00' : 'Modelo iFood: #1234 12345678 · Cliente · Rua, número, bairro · Pago/Pix/Dinheiro'}</div>
+          <div className="px-1 text-[11px] leading-relaxed text-zinc-500">{isKeeta ? 'Exemplo Keeta: Pedido: K-12345 · Cliente: Maria · Total: R$ 42,00 · Bebidas: Kuat' : isFood99 ? 'Exemplo 99Food: 123456 · Cliente Maria · Pago no app · R$ 42,00' : 'Modelo iFood: #1234 12345678 · Cliente · Rua, número, bairro · Pago/Pix/Dinheiro'}</div>
 
 
           <button

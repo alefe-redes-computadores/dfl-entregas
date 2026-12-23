@@ -280,12 +280,12 @@ export default function RouteDetailsPage() {
       </header>
 
       <section
-        className={`rounded-[28px] border p-5 ${
+        className={`rounded-[24px] p-4 ${
           state === 'rua'
-            ? 'border-sky-500/25 bg-sky-500/[.05]'
+            ? 'bg-sky-500/[.07]'
             : state === 'finalizada'
-              ? 'border-emerald-500/25 bg-emerald-500/[.045]'
-              : 'border-zinc-800 bg-zinc-900/50'
+              ? 'bg-emerald-500/[.06]'
+              : 'bg-zinc-900/70'
         }`}
       >
         <div className="flex items-start gap-3">
@@ -330,7 +330,7 @@ export default function RouteDetailsPage() {
 
         <div className="mt-3 border-t border-zinc-800 pt-3 text-xs text-zinc-400">Montagem: {assemblyMember?<button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(`/equipe?id=${encodeURIComponent(assemblyMember.id)}`,true))} className="min-h-10 font-bold text-sky-300">{assemblyMember.name} <ChevronRight size={12} className="inline"/></button>:<span>{route.assembly_member_name||'Não informada'}</span>}</div>
         <div className="mt-5 grid grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] gap-3">
-          <div className="rounded-2xl border border-zinc-800/80 bg-zinc-950/55 p-3">
+          <div className="py-1">
             <Package size={15} className="text-sky-400" />
             <p className="mt-2 text-xl font-black text-zinc-100">
               {completed}/{deliveries.length}
@@ -338,7 +338,7 @@ export default function RouteDetailsPage() {
             <p className="text-[10px] text-zinc-600">Entregas concluídas</p>
           </div>
 
-          <div className="rounded-2xl border border-zinc-800/80 bg-zinc-950/55 p-3">
+          <div className="py-1">
             <Wallet size={15} className="text-emerald-400" />
             <p className="mt-2 whitespace-nowrap text-lg font-black tabular-nums text-emerald-400">
               {isPrivacyMode ? 'R$ •••' : `R$ ${total.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`}
@@ -384,7 +384,7 @@ export default function RouteDetailsPage() {
 
       <RouteOperationalMemory routeId={route.id} />
 
-      <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/35 p-4">
+      <section className="border-b border-zinc-800 px-1 py-3">
         <div className="flex items-center gap-2">
           <Clock3 size={15} className="text-zinc-500" />
           <h2 className="font-black text-zinc-200">Linha do tempo</h2>
