@@ -15,7 +15,7 @@ for(const path of files){
  ok(!tree.parseDiagnostics.length,`AST ${path}`);
 }
 const picker=read(files[0]);
-for(const value of ['rootRef','triggerRef','pointerdown','Escape','ArrowDown','role="option"','triggerRef.current?.focus()'])ok(picker.includes(value),'seletor acessivel '+value);
+for(const value of ['rootRef','triggerRef','useOperationalDialog','onClick={() => setOpen(false)}','aria-modal="true"','ArrowDown','role="option"','triggerRef.current?.focus()'])ok(picker.includes(value),'seletor acessivel '+value);
 const returns=read(files[1]);
 for(const value of ['role="dialog"','aria-modal="true"','autoFocus','confirmId!==id','isSyntheticOperationalRoute(x)','Confirmar rota','setConfirmId(null)'])ok(returns.includes(value),'confirmacao segura '+value);
 ok(!returns.includes('window.confirm('),'reentrega sem confirmacao nativa');

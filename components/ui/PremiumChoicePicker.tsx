@@ -1,7 +1,10 @@
 'use client';
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, Search } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { CheckCircle2, ChevronDown, Circle, Search, X } from 'lucide-react';
+import { useOperationalDialog } from '@/hooks/useOperationalDialog';
+import { temporalTouch } from '@/components/ui/TemporalSelectionSheet';
 
 export type PremiumChoice = { value: string; label: string; disabled?: boolean };
 
@@ -22,24 +25,8 @@ export function PremiumChoicePicker({ label, value, onChange, options, disabled 
   const [search, setSearch] = useState('');
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const outside = (event: PointerEvent) => {
-      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) setOpen(false);
-    };
-    const escape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.preventDefault();
-      setOpen(false);
-      triggerRef.current?.focus();
-    };
-    document.addEventListener('pointerdown', outside);
-    document.addEventListener('keydown', escape);
-    return () => {
-      document.removeEventListener('pointerdown', outside);
-      document.removeEventListener('keydown', escape);
-    };
-  }, [open]);
+  const panelRef = useRef<HTMLElement>(null), closeRef = useRef<HTMLButtonElement>(null);
+  useOperationalDialog(panelRef, () => setOpen(false), { enabled: open, priority: 350, initialFocus: closeRef });
   useEffect(() => { if (disabled) setOpen(false); }, [disabled]);
   const active = options.find(option => option.value === value);
   const visible = useMemo(() => {
@@ -48,47 +35,48 @@ export function PremiumChoicePicker({ label, value, onChange, options, disabled 
     return options.filter(option => option.label.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR').includes(query));
   }, [options, search]);
   return (
-    <div ref={rootRef} className="min-w-0 w-full" data-dfl-premium-choice={label}
-      onBlur={event => {
-        if (open && event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
-      }}
-      onKeyDown={event => {
-        if (!open) {
-          if (event.key === 'ArrowDown') { event.preventDefault(); setOpen(true); }
-          return;
-        }
-        if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-        event.preventDefault();
-        const items = Array.from(rootRef.current?.querySelectorAll<HTMLButtonElement>('button[role="option"]:not(:disabled)') || []);
-        if (!items.length) return;
-        const index = items.indexOf(document.activeElement as HTMLButtonElement);
-        const next = event.key === 'ArrowDown' ? (index + 1) % items.length : (index < 0 ? items.length - 1 : (index - 1 + items.length) % items.length);
-        items[next]?.focus();
-      }}>
+    <div ref={rootRef} className="min-w-0 w-full" data-dfl-premium-choice={label}>
       <button ref={triggerRef} id={id} type="button" disabled={disabled} aria-label={label} aria-expanded={open}
         aria-controls={panelId} aria-haspopup="listbox"
-        onClick={() => { setOpen(value => !value); setSearch(''); }}
-        className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-zinc-700/80 bg-zinc-950/70 px-3 text-left text-xs font-bold text-zinc-100 transition-colors active:bg-zinc-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 disabled:opacity-50">
+        onClick={() => { temporalTouch(); setOpen(true); setSearch(''); }}
+        onKeyDown={event => { if (event.key === 'ArrowDown') { event.preventDefault(); setOpen(true); } }}
+        className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl border border-zinc-700/80 bg-transparent px-4 text-left text-sm font-bold text-zinc-100 transition-colors active:bg-zinc-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400 disabled:opacity-50">
         <span className="min-w-0 flex-1 truncate">{active?.label ?? 'Escolher opção'}</span>
-        <ChevronDown size={17} className={`shrink-0 text-amber-400 transition-transform ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown size={17} className="shrink-0 text-sky-300" />
       </button>
-      {open && !disabled && <div id={panelId} role="listbox" aria-label={label}
-        className="mt-2 rounded-xl border border-zinc-700 bg-zinc-950 p-2 shadow-xl">
-        {options.length > 7 && <label className="mb-2 flex min-h-11 items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900 px-3">
-          <Search size={15} className="text-zinc-500" aria-hidden="true" />
-          <input aria-label={`Buscar em ${label}`} value={search} onChange={event => setSearch(event.target.value)}
-            placeholder="Buscar opção..." className="min-w-0 flex-1 bg-transparent text-xs text-zinc-100 outline-none" />
-        </label>}
-        <div className="max-h-56 space-y-1 overflow-y-auto overscroll-contain">
-          {visible.map(option => <button key={option.value} type="button" role="option" aria-selected={option.value === value}
-            disabled={option.disabled} onClick={() => { onChange(option.value); setOpen(false); setSearch(''); triggerRef.current?.focus(); }}
-            className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-3 text-left text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 disabled:opacity-40 ${option.value === value ? 'bg-amber-500/10 text-amber-200' : 'text-zinc-300 active:bg-zinc-800'}`}>
-            <span className="min-w-0 break-words">{option.label}</span>
-            {option.value === value && <Check size={16} className="shrink-0 text-amber-300" aria-hidden="true" />}
-          </button>)}
-          {!visible.length && <p className="p-3 text-xs text-zinc-500">Nenhuma opção encontrada.</p>}
-        </div>
-      </div>}
+      {open && !disabled && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 z-[350] flex items-end justify-center bg-black/75" onClick={() => setOpen(false)}>
+          <section ref={panelRef} role="dialog" aria-modal="true" aria-label={label} onClick={event => event.stopPropagation()}
+            onKeyDown={event => {
+              if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+              event.preventDefault();
+              const items = Array.from(panelRef.current?.querySelectorAll<HTMLButtonElement>('button[role="option"]:not(:disabled)') || []);
+              if (!items.length) return;
+              const index = items.indexOf(document.activeElement as HTMLButtonElement);
+              const next = event.key === 'ArrowDown' ? (index + 1) % items.length : (index < 0 ? items.length - 1 : (index - 1 + items.length) % items.length);
+              items[next]?.focus();
+            }}
+            className="flex max-h-[85dvh] w-full max-w-md flex-col gap-3 rounded-t-[28px] bg-zinc-900 p-4 pb-[max(16px,env(safe-area-inset-bottom))]">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-lg font-bold text-zinc-50">{label}</h2>
+              <button ref={closeRef} type="button" aria-label="Fechar" onClick={() => setOpen(false)} className="grid h-11 w-11 place-items-center rounded-full text-zinc-300"><X size={20} /></button>
+            </div>
+            {options.length > 7 && <label className="flex min-h-12 items-center gap-2 rounded-full border border-zinc-700 px-4">
+              <Search size={15} className="text-zinc-500" aria-hidden="true" />
+              <input aria-label={`Buscar em ${label}`} value={search} onChange={event => setSearch(event.target.value)}
+                placeholder="Buscar..." className="min-w-0 flex-1 bg-transparent text-sm text-zinc-100 outline-none" />
+            </label>}
+            <div id={panelId} role="listbox" aria-label={label} className="min-h-0 space-y-2 overflow-y-auto overscroll-contain">
+              {visible.map(option => { const selected = option.value === value; return <button key={option.value} type="button" role="option" aria-selected={option.value === value}
+                disabled={option.disabled} onClick={() => { temporalTouch(); onChange(option.value); setOpen(false); setSearch(''); triggerRef.current?.focus(); }}
+                className={`flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl px-4 text-left text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400 disabled:opacity-40 ${selected ? 'bg-emerald-500/10 text-emerald-200' : 'bg-zinc-800/70 text-zinc-200'}`}>
+                <span className="min-w-0 break-words">{option.label}</span>
+                {selected ? <CheckCircle2 size={18} className="shrink-0 text-emerald-300" aria-hidden="true" /> : <Circle size={18} className="shrink-0 text-zinc-600" aria-hidden="true" />}
+              </button>; })}
+              {!visible.length && <p className="p-3 text-xs text-zinc-500">Nenhuma opção encontrada.</p>}
+            </div>
+          </section>
+        </div>, document.body)}
     </div>
   );
 }

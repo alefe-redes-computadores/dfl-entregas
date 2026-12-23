@@ -1212,7 +1212,7 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
   await page.getByRole('textbox',{name:/Nome da apresentação/}).fill('Pacote com 500 unidades');
   const editor=page.locator('section').filter({hasText:'Como você compra este produto?'});
   const unitPicker=editor.getByRole('button',{name:'Pacote',exact:true}).last();
-  await unitPicker.click();await editor.getByRole('option',{name:'Unidade',exact:true}).click();
+  await unitPicker.click();await page.getByRole('option',{name:'Unidade',exact:true}).click();
   await page.getByRole('textbox',{name:'Conteúdo da forma de compra 1'}).fill('500');
   await page.getByRole('textbox',{name:'Conteúdo da forma de compra 1'}).blur();
   await editor.getByText('1 pacote = 5 pacotes',{exact:true}).waitFor();
