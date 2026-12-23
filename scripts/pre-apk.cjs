@@ -45,6 +45,7 @@ const tests=[
   'scripts/test-redelivery-step1.cjs',
   'scripts/test-d05-reusable-link.cjs',
   'scripts/test-toast-human-errors.cjs',
+  'scripts/test-redelivery-request.cjs',
   'scripts/test-r299-clientes-p2.cjs',
   'scripts/test-r299-core-p1.cjs',
   'scripts/test-route-cash-projection-20261204.cjs',

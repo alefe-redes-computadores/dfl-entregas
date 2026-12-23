@@ -1,0 +1,53 @@
+/** D02/D01 (dono, 23/12/2026): o cliente PEDE a nova tentativa, a loja decide; cobrança só com aceite antes da saída. */
+export interface RedeliveryRequest {
+  attempt_id: string;
+  version: number;
+  requested_at: string;
+  note?: string;
+  reference?: string;
+  location?: { lat: number; lng: number };
+  status: 'requested' | 'confirmed' | 'declined';
+  fee_cents: number | null;
+  fee_state: 'none' | 'proposed' | 'accepted';
+}
+
+type Holder = {
+  completed?: unknown;
+  return_to_store?: { attempt_id?: string } | null;
+  redelivery_request?: RedeliveryRequest | null;
+};
+
+const clip = (value: unknown, max: number) => typeof value === 'string' ? value.trim().slice(0, max) : '';
+const positiveInteger = (value: unknown) => Number.isInteger(value) && (value as number) >= 1;
+
+/** O pedido vale só para a falha atual; versão repetida ou antiga não altera nada. Endereço original nunca é trocado. */
+export function applyRedeliveryRequest(delivery: Holder, payload: Record<string, unknown>, at: string): RedeliveryRequest | null {
+  const attempt = delivery.return_to_store?.attempt_id;
+  if (delivery.completed === true || !attempt || payload.attemptId !== attempt) throw new Error('REDELIVERY_ATTEMPT_CONFLICT');
+  if (!positiveInteger(payload.version) || !Number.isFinite(Date.parse(at))) throw new Error('REDELIVERY_REQUEST_INVALID');
+  const current = delivery.redelivery_request?.attempt_id === attempt ? delivery.redelivery_request : null;
+  if (current && (payload.version as number) <= current.version) return null;
+  // Cobrança já proposta ou aceita não é apagada por um reenvio do cliente.
+  if (current && current.fee_state !== 'none') throw new Error('REDELIVERY_ALREADY_PRICED');
+  const note = clip(payload.note, 240), reference = clip(payload.reference, 160);
+  const place = payload.location as { lat?: unknown; lng?: unknown } | undefined;
+  const lat = Number(place?.lat), lng = Number(place?.lng);
+  const located = typeof place?.lat === 'number' && typeof place?.lng === 'number' &&
+    Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+  return {
+    attempt_id: attempt, version: payload.version as number, requested_at: at,
+    ...(note ? { note } : {}), ...(reference ? { reference } : {}), ...(located ? { location: { lat, lng } } : {}),
+    status: 'requested', fee_cents: null, fee_state: 'none',
+  };
+}
+
+/** Aceite do cliente: precisa bater com a falha, a versão e o valor propostos pela loja. */
+export function acceptRedeliveryFee(delivery: Holder, payload: Record<string, unknown>): RedeliveryRequest | null {
+  const current = delivery.redelivery_request;
+  if (delivery.completed === true || !current || current.attempt_id !== delivery.return_to_store?.attempt_id ||
+      payload.attemptId !== current.attempt_id || current.status !== 'confirmed' ||
+      payload.version !== current.version || payload.feeCents !== current.fee_cents) throw new Error('REDELIVERY_FEE_CONFLICT');
+  if (current.fee_state === 'accepted') return null;
+  if (current.fee_state !== 'proposed') throw new Error('REDELIVERY_FEE_CONFLICT');
+  return { ...current, fee_state: 'accepted' };
+}

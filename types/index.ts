@@ -524,6 +524,8 @@ export interface Delivery {
   delivery_attempts?: import('@/lib/delivery-attempts').DeliveryAttempt[];
   /** Devolvido fisicamente a loja, sem baixa, venda nova ou cancelamento. */
   return_to_store?: import('@/lib/operation/return-to-store').DeliveryReturnToStore | null;
+  /** Pedido de nova tentativa feito pelo cliente; só o servidor recebe e a loja decide. */
+  redelivery_request?: import('@/lib/operation/redelivery-request').RedeliveryRequest | null;
   /** Reinserção após devolução: a nova saída informa qual tentativa ela retoma. */
   redispatch?: { after_attempt_id: string; at: string } | null;
   drinks?: string;

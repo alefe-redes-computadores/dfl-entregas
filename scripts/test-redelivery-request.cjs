@@ -1,0 +1,44 @@
+// D02/D01: pedido do cliente preso à falha atual; cobrança só com aceite do mesmo valor e versão; recebimento desligado por padrão.
+const fs=require('fs'),path=require('path'),assert=require('assert'),ts=require('typescript');
+const root=path.resolve(__dirname,'..'),cache={},docs=new Map();
+const ref=(c,id)=>({path:`${c}/${id}`});
+const adminDb={collection:c=>({doc:id=>ref(c,id)}),runTransaction:async fn=>fn({
+  get:async r=>({exists:docs.has(r.path),data:()=>docs.get(r.path)}),
+  create:(r,v)=>{assert(!docs.has(r.path));docs.set(r.path,v);},update:(r,v)=>docs.set(r.path,{...docs.get(r.path),...v})})};
+function load(file){if(cache[file])return cache[file].exports;const m={exports:{}};cache[file]=m;
+  const out=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:1,target:9,esModuleInterop:true}}).outputText;
+  new Function('require','module','exports',out)(id=>{if(id==='server-only')return {};if(id==='./admin')return {adminDb};
+    const base=id.startsWith('@/')?path.join(root,id.slice(2)):id.startsWith('.')?path.join(path.dirname(file),id):null;
+    if(!base)return require(id);return load(fs.existsSync(base+'.ts')?base+'.ts':path.join(base,'index.ts'));},m,m.exports);return m.exports;}
+const policy=load(path.join(root,'lib/operation/redelivery-request.ts'));
+const server=load(path.join(root,'lib/integration/server/siteRedelivery.ts'));
+const site=load(path.join(root,'lib/integration/site-order.ts'));
+const identity=load(path.join(root,'lib/integration/identity.ts'));
+const at='2026-12-23T15:00:00.000Z';
+const failed={completed:false,return_to_store:{attempt_id:'a1'}};
+(async()=>{
+  const first=policy.applyRedeliveryRequest(failed,{attemptId:'a1',version:1,note:' portão azul ',location:{lat:-20,lng:-44}},at);
+  assert.strictEqual(first.status,'requested');assert.strictEqual(first.fee_state,'none');assert.strictEqual(first.note,'portão azul');
+  assert.strictEqual(policy.applyRedeliveryRequest({...failed,redelivery_request:first},{attemptId:'a1',version:1},at),null,'versão repetida');
+  assert.throws(()=>policy.applyRedeliveryRequest(failed,{attemptId:'outro',version:1},at),/ATTEMPT_CONFLICT/);
+  assert.throws(()=>policy.applyRedeliveryRequest({...failed,completed:true},{attemptId:'a1',version:1},at),/ATTEMPT_CONFLICT/);
+  const priced={...first,status:'confirmed',fee_cents:700,fee_state:'proposed'},holder={...failed,redelivery_request:priced};
+  assert.throws(()=>policy.applyRedeliveryRequest(holder,{attemptId:'a1',version:2},at),/ALREADY_PRICED/);
+  assert.throws(()=>policy.acceptRedeliveryFee(holder,{attemptId:'a1',version:1,feeCents:600}),/FEE_CONFLICT/);
+  assert.throws(()=>policy.acceptRedeliveryFee({...failed,redelivery_request:first},{attemptId:'a1',version:1,feeCents:null}),/FEE_CONFLICT/);
+  assert.strictEqual(policy.acceptRedeliveryFee(holder,{attemptId:'a1',version:1,feeCents:700}).fee_state,'accepted');
+
+  const id=site.siteDeliveryId('pedido1');
+  docs.set('deliveries/'+id,{source_system:'dfl_site',external_order_id:'pedido1',address_string:'Rua A, 1',...failed});
+  const linkId=identity.externalIdentityLinkId({source_system:'dfl_site',external_entity_type:'order',external_entity_id:'pedido1'});
+  docs.set(identity.INTEGRATION_COLLECTIONS.identities+'/'+linkId,{local_entity_id:id,external_entity_id:'pedido1',source_system:'dfl_site'});
+  const event={event_id:'e1',event_type:'order.redelivery_requested',occurred_at:at,source_system:'dfl_site',entity_type:'order',entity_id:'pedido1',schema_version:1,payload:{attemptId:'a1',version:1}};
+  await assert.rejects(server.consumeSiteRedelivery(event),/DISABLED/);
+  process.env.DFL_REDELIVERY_REQUEST_ENABLED='1';
+  assert.deepStrictEqual(await server.consumeSiteRedelivery(event),{already_processed:false});
+  assert.deepStrictEqual(await server.consumeSiteRedelivery(event),{already_processed:true});
+  const stored=docs.get('deliveries/'+id);
+  assert.strictEqual(stored.redelivery_request.status,'requested');assert.strictEqual(stored.address_string,'Rua A, 1');
+  await assert.rejects(server.consumeSiteRedelivery({...event,payload:{attemptId:'a1',version:2}}),/CONFLICT/,'mesmo evento com outro conteúdo');
+  console.log('D02 pedido de nova tentativa: OK');
+})().catch(e=>{console.error(e);process.exit(1);});

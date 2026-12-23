@@ -97,7 +97,8 @@ Quem assumir lê `AGENTS.md`, inclusive "Especificações aprovadas", e herda to
 | Diagnóstico na homologação e selo permanente (ME05, ME06) | implementado, aguardando certificação (9d9e810b) |
 | Controle de detalhes da parada | implementado; conferido em captura 320 px (c96a78ec) |
 | Retentativas: devolvido volta à fila e evento de tentativa | parcial: implementado atrás de DFL_DELIVERY_FAILED_EMIT, desligado (d856e071); posição persistida não leva afterAttemptId |
-| Retentativas D01–D04 (cobrança opcional com aceite, pedido pelo cliente, mensagens, encerramento com reembolso) | não implementado |
+| D02/D01: pedido de nova tentativa pelo cliente e aceite de cobrança | parcial: regras e recebimento no servidor (DFL_REDELIVERY_REQUEST_ENABLED, desligada); faltam a decisão da loja na tela, o evento delivery.redelivery_decided, a declaração redelivery_request_v1 e a trava de saída sem aceite |
+| D03 (mensagens) e D04 (encerramento com reembolso) | não implementado |
 | D05: link durante o pedido e por 48 h após o encerramento | implementado, aguardando certificação; atrás da capacidade link_policy='reusable_v1', desligada (3155c6d3) |
 | Nova rota com toque duplo; erros crus do Firebase em inglês | implementado, aguardando certificação (0ba375ff, f947005e) |
 | Integridade de estoque e financeiro em retentativas | não implementado |

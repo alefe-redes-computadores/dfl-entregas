@@ -4,6 +4,7 @@ import { consumeDflSiteOrderCreatedPersisted, consumeDflSiteOrderUpdatedPersiste
 import { consumeSitePixCopy } from '@/lib/integration/server/sitePixCopy';
 import { consumeSitePixConfirmation } from '@/lib/integration/server/sitePixConfirmation';
 import { consumeSiteContactCorrection } from '@/lib/integration/server/contactCorrection';
+import { consumeSiteRedelivery } from '@/lib/integration/server/siteRedelivery';
 import { assertSignedIntegrationRequest } from '@/lib/integration/server/signature';
 
 export const runtime = 'nodejs';
@@ -53,6 +54,11 @@ export async function POST(request: NextRequest) {
       const result=await consumeSiteContactCorrection(event);
       return NextResponse.json({ok:true,accepted:true,...result,contact_revision:event.causation_id},{status:result.already_processed?200:201,headers:{'cache-control':'private, no-store','x-dfl-event-id':event.event_id}});
     }
+    if (event.event_type === 'order.redelivery_requested' || event.event_type === 'order.redelivery_fee_accepted') {
+      const result = await consumeSiteRedelivery(event);
+      return NextResponse.json({ ok: true, accepted: true, ...result },
+        { status: result.already_processed ? 200 : 201, headers: { 'cache-control': 'private, no-store', 'x-dfl-event-id': event.event_id } });
+    }
     if (event.event_type === 'order.created') {
       const result = await consumeDflSiteOrderCreatedPersisted(event);
       return NextResponse.json(
@@ -73,6 +79,6 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
     const authFailure = /assinatura|timestamp|SIGNING_SECRET/i.test(message);
-    return errorResponse(error, message==='INTEGRATION_EVENT_CONFLICT'?409:authFailure ? 401 : 400);
+    return errorResponse(error, message==='INTEGRATION_EVENT_CONFLICT'||/^REDELIVERY_(ATTEMPT|FEE)_CONFLICT$|^REDELIVERY_ALREADY_PRICED$/.test(message)?409:authFailure ? 401 : 400);
   }
 }
