@@ -30,6 +30,11 @@ const NAV_ITEMS = [
   { href: '/mais', label: 'Mais', icon: MoreHorizontal },
 ] as const;
 
+const STORE_LISTS = ['/loja/caixa-de-entrada','/entregas','/rotas','/estoque','/clientes','/motoboys','/equipe','/despesas','/confirmacoes'];
+
+// Estas telas já têm o botão de adicionar no topo; o central repetiria a mesma ação.
+const HEADER_HAS_ADD = ['/entregas','/rotas','/clientes','/motoboys','/despesas','/equipe'];
+
 type AddMode =
   | { kind: 'direct'; href: string; label: string }
   | { kind: 'sheet'; label: string; options: Array<{ href: string; label: string; description: string; icon: typeof Plus; tone: 'sky' | 'emerald' | 'violet' | 'amber' }> }
@@ -130,18 +135,21 @@ export function BottomNav() {
     setShowAddSheet(true);
   };
 
-  if (!['/','/loja','/relatorios','/mais'].includes(pathname.replace(/\/$/,'')||'/')) {
-    return null;
-  }
+  // Páginas internas de consulta mantêm a área principal destacada; formulários e fichas ficam focados.
+  const path = pathname.replace(/\/$/,'')||'/';
+  const section = ['/','/loja','/relatorios','/mais'].includes(path) ? path
+    : STORE_LISTS.includes(path) ? '/loja'
+    : path.startsWith('/mais/') ? '/mais' : null;
+  if (!section) return null;
 
   return (
     <>
       <nav data-dfl-bottom-nav="true" aria-label="Navegação principal" className="dfl-fixed-width safe-bottom pointer-events-none fixed bottom-0 left-1/2 z-40 -translate-x-1/2 bg-zinc-950 px-3 pb-1 pt-1">
         <div className="pointer-events-auto mx-auto flex w-full items-center justify-between rounded-[26px] border border-zinc-800 bg-[#12151a] px-2 py-2">
-          {NAV_ITEMS.filter((item) => item.href !== '__fab__' || Boolean(addMode)).map((item) => {
+          {NAV_ITEMS.filter((item) => item.href !== '__fab__' || (Boolean(addMode) && !HEADER_HAS_ADD.includes(path))).map((item) => {
             const Icon = item.icon;
             const isFab = item.href === '__fab__';
-            const isActive = !isFab && pathname === item.href;
+            const isActive = !isFab && section === item.href;
 
             if (isFab) {
               return (

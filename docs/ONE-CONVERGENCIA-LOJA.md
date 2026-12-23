@@ -36,4 +36,8 @@ Regras: leitura em um sentido por campo; sem escrita cruzada; valor ausente nunc
 
 Conversão necessária: o Entregas aceita vários turnos por dia e o Site, um. Não achatar em silêncio.
 
-Leitura disponível no código do Site (commit c5031d1, ainda não publicado em HML nem produção; não exercitada daqui): `GET /api/public/store`, sem autenticação, `no-store`, `{ok, schemaVersion:1, hours|null, profile|null, channels[], payments}`; 503 `STORE_UNAVAILABLE`. `null`, 503 e fato ausente significam "não confirmado"/"não informado", diferente de "recusado"; o Entregas não completa com valor próprio. A leitura no Entregas ainda não foi implementada.
+Leitura disponível no código do Site (commit c5031d1, ainda não publicado em HML nem produção; não exercitada daqui): `GET /api/public/store`, sem autenticação, `no-store`, `{ok, schemaVersion:1, hours|null, profile|null, channels[], payments}`; 503 `STORE_UNAVAILABLE`. `null`, 503 e fato ausente significam "não confirmado"/"não informado", diferente de "recusado"; o Entregas não completa com valor próprio. Leitura implementada no Entregas (23/12/2026): `GET /api/integration/site-store` (ponte somente leitura para o Site do mesmo ambiente), comparação em `lib/operation/store-knowledge.ts` (horários, plataformas, endereço), sugestão do Ligeiro na Loja e "Manter como está" gravado em `store_settings.siteKnowledgeKept`. Nada é alterado automaticamente.
+
+Estado: exercitado em laboratório com resposta simulada do Site; **não** exercitado contra o Site real (a rota ainda não está publicada). Pedido ao executor do Site: campo aditivo `channelStates` para distinguir canal desativado de não publicado.
+
+Fora desta etapa (evolução futura): formas de pagamento e conhecimento aprendido no Entregas, e a convergência inversa Entregas → Site (só com revisão e publicação pelo Admin).

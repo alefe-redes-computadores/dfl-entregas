@@ -127,3 +127,8 @@ Próximos passos, nesta ordem:
 7. Depois: próxima candidata cumulativa (sem APK só visual) e homologação física no S24 Ultra.
 
 Decisões do dono: confirmação visual de COMMAND e VAULT antes de publicar; marca da abertura do Admin do Site (ele disse que mandaria a resposta; até lá, vale Da Família Lanches).
+
+## Refinamento visual e convergência (23/12/2026, fim do dia)
+
+- Feito e verificado em laboratório (390/320/430 px e computador; 430 suítes locais): Loja (C09/R4), Mais (R2), ficha do pedido, Preferências em lista, pesos tipográficos mais leves, cartões sem contorno nas telas internas, barra inferior mantida e destacada nas listas internas, leitura do cadastro do Site com sugestão do Ligeiro.
+- Ainda não certificado: tema claro (o app é escuro), aparelho Android físico, teclado aberto e rolagem em cada tela interna, formulários e modais um a um, Estoque/Nova Entrega/Nova Rota/Relatórios contra o caderno R6, auditoria do Ligeiro em todas as áreas.

@@ -675,3 +675,7 @@ input:is([type=checkbox],[type=radio]):disabled{opacity:.45;}
 @keyframes r06-grow { from { transform: scaleX(0); } }
 @keyframes r06-breathe { 50% { transform: scaleX(.34); } }
 @media (prefers-reduced-motion: reduce) { .r06-mark, .r06-name, .r06-draw, .r06-bar, .r06-opening[data-loading="true"] .r06-bar { animation: none; } }
+
+/* Leveza transversal: a superfície separa o conteúdo; contorno fica para controle, seleção, alerta e vazio. */
+.dfl-page :is(section,article,div,a,details,summary,label,p,button.text-left,button[class*="w-full"]):is([class*="rounded-xl"],[class*="rounded-2xl"],[class*="rounded-3xl"],[class*="rounded-["]):is([class~="border"],[class*=" border "]):not([class*="border-dashed"]):not([role="alert"]):not([aria-pressed]):not([aria-selected]):not([class*="focus"]){border-color:transparent;}
+.dfl-page :is(section,article,details,a,button.text-left,button[class*="w-full"]):is([class*="rounded-2xl"],[class*="rounded-["])[class~="border"]:not([class*="bg-"]):not([class*="border-dashed"]):not([aria-pressed]){background-color:rgba(24,24,27,.55);}
