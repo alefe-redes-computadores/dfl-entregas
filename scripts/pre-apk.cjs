@@ -48,6 +48,7 @@ const tests=[
   'scripts/test-redelivery-request.cjs',
   'scripts/test-ligeiro-old-orders.cjs',
   'scripts/test-price-history-gap.cjs',
+  'scripts/test-redelivery-integrity.cjs',
   'scripts/test-r299-clientes-p2.cjs',
   'scripts/test-r299-core-p1.cjs',
   'scripts/test-route-cash-projection-20261204.cjs',

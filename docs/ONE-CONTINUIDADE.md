@@ -92,6 +92,7 @@ Quem assumir lê `AGENTS.md`, inclusive "Especificações aprovadas", e herda to
 | Requisito | Estado |
 | --- | --- |
 | Importação em lote, número repetido e troco (ME01–ME03) | implementado, aguardando certificação (c9f282be) |
+| Integridade em retentativas (estoque, remuneração, caixa) | parcial: certificado em teste de comportamento (devolver, reenviar, concluir, desfazer, repetir); não exercitado: concorrência entre aparelhos, correção depois de acerto registrado, pagamento confirmado e reembolso |
 | Projeções zeradas (Início, bruto do entregador) e histórico de preços | parcial: bruto passou a mostrar "já acertado" e "dias a acertar"; filtro do entregador alinhado ao acerto; preços vazios explicam o motivo. O "0 paradas" não foi reproduzido |
 | Movimentar estoque e produto indisponível (ME04) | parcial: becos sem saída corrigidos; o caso exato do parecer não foi reproduzido (f9981df9) |
 | Diagnóstico na homologação e selo permanente (ME05, ME06) | implementado, aguardando certificação (9d9e810b) |
