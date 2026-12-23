@@ -111,4 +111,50 @@ console.log(`ok hml tracking gate (${n} checks)`);
   ok(seed.every((d) => !d.data.phone || String(d.data.phone).startsWith('00')) && !/@/.test(JSON.stringify(seed)), 'cenários sem telefone discável nem e-mail');
   ok(rt.indexOf("action === 'seed_operation'") > rt.indexOf('await authorizedOwner(') && /reset_operation[\s\S]*HML_MARK\] !== true \|\| snap\.data\(\)\?\.tenant_id !== HML_TENANT\) continue/.test(rt), 'cenários exigem autorização e a remoção só toca o sintético do tenant');
 }
-console.log(`test-hml-tracking-gate (autoridade permanente): ${n} verificações acumuladas ok.`);
+/** Comportamento da API de acesso com Admin simulado: toda recusa diz o motivo e o diagnóstico só devolve contagens. */
+async function accessRoute() {
+  const source = fs.readFileSync('app/api/internal/hml-access/route.ts', 'utf8');
+  const out = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const UIDS = { 'muse@teste.invalid': 'museTester0001', 'fora@teste.invalid': 'foraDaLista001' };
+  const world = { revoked: new Set(), tokenError: null, dbError: null };
+  const admin = {
+    adminApp: { options: {} },
+    adminAuth: {
+      verifyIdToken: async (token) => { if (world.tokenError) throw Object.assign(new Error('x'), { code: world.tokenError }); return { uid: token }; },
+      getUser: async (uid) => { if (!Object.values(UIDS).includes(uid)) throw Object.assign(new Error('x'), { code: 'auth/user-not-found' }); return { uid }; },
+      getUserByEmail: async (email) => ({ uid: UIDS[email] }),
+    },
+    adminDb: { collection: (name) => ({
+      doc: (id) => ({ get: async () => { if (world.dbError) throw Object.assign(new Error('x'), { code: world.dbError }); return { exists: world.revoked.has(id) }; } }),
+      where: () => ({ limit: () => ({ get: async () => ({ docs: name === 'hml_admins' ? Object.keys(UIDS).map((id) => ({ id })) : [] }) }) }),
+    }) },
+  };
+  const m = { exports: {} };
+  const deps = { 'server-only': {}, 'next/server': { NextResponse: { json: (body, init) => ({ status: init.status, body }) } }, '@/lib/integration/server/admin': admin, '@/lib/tracking/hml/policy': p };
+  new Function('require', 'module', 'exports', out)((id) => deps[id], m, m.exports);
+  const saved = { ...process.env }, warn = console.warn;
+  console.warn = () => {};
+  const ask = (uid) => m.exports.POST({ headers: { get: () => `Bearer ${uid}` } });
+  try {
+    for (const key of Object.keys(process.env)) if (/SUPABASE|WHATSAPP|^DFL_/i.test(key)) delete process.env[key];
+    Object.assign(process.env, base, { DFL_TRACKING_HML_OWNER_UID: '', DFL_TRACKING_HML_TESTER_UIDS: 'museTester0001, muse@teste.invalid', FIREBASE_SERVICE_ACCOUNT_JSON: '{"project_id":"dfl-finance"}' });
+    ok((await ask('museTester0001')).body.ok === true, 'API: conta listada entra');
+    const other = await ask('foraDaLista001');
+    ok(other.status === 403 && other.body.reason === 'NOT_ALLOWLISTED', 'API: fora da lista informa o motivo');
+    const report = (await m.exports.GET()).body;
+    ok(report.lista.entradas === 2 && report.lista.validas === 1 && report.lista.formatoInvalido === 1 && report.contas.existentes === 1, 'diagnóstico: acusa entrada que não é UID');
+    ok(report.liberadasNoSite.ativas === 2 && report.liberadasNoSite.naListaDoEntregas === 1, 'diagnóstico: conta liberada no Site e ausente da lista');
+    ok(!/museTester0001|foraDaLista001|@teste/.test(JSON.stringify([report, other.body])), 'diagnóstico e recusa sem UID nem e-mail');
+    world.tokenError = 'auth/insufficient-permission';
+    const token = await ask('museTester0001');
+    ok(token.status === 401 && token.body.detail === 'auth/insufficient-permission', 'API: falha de sessão não se confunde com lista');
+    world.tokenError = null; world.dbError = 7;
+    const db = await ask('museTester0001');
+    ok(db.status === 503 && db.body.reason === 'SERVER' && db.body.ok === false, 'API: falha de banco fecha o acesso e é identificada');
+    process.env.FIREBASE_SERVICE_ACCOUNT_JSON = '{"project_id":"dfl-painel"}';
+    ok((await m.exports.GET()).body.contas.existentes === 0, 'diagnóstico não consulta identidades com credencial produtiva');
+    delete process.env.DFL_HML_TRACKING_ENABLED;
+    ok((await m.exports.GET()).status === 404 && (await ask('museTester0001')).status === 404, 'produção: GET e POST 404');
+  } finally { console.warn = warn; process.env = saved; }
+}
+accessRoute().then(() => console.log(`test-hml-tracking-gate (autoridade permanente): ${n} verificações acumuladas ok.`)).catch((error) => { console.error(error); process.exit(1); });

@@ -8,6 +8,17 @@ import { HML_FIREBASE_PROJECT_ID } from '@/lib/tracking/hml/policy';
 import { LogOut } from 'lucide-react';
 
 type Info = { role: string; tenant: string; candidate: string };
+type Denial = { reason: string; detail?: string; candidate?: string };
+const DENIAL_TEXT: Record<string, string> = {
+  NOT_ALLOWLISTED: 'O código desta conta não está na lista de contas de teste do servidor.',
+  REVOKED: 'O acesso desta conta foi revogado.',
+  OPT_IN_OFF: 'A homologação está desligada no servidor (opt-in).',
+  UID_INVALID: 'O código desta conta não foi aceito pelo servidor.',
+  GATE: 'O servidor recusou a configuração deste ambiente.',
+  TOKEN: 'O servidor não conseguiu confirmar esta sessão.',
+  SERVER: 'O servidor não conseguiu consultar a homologação.',
+  OFFLINE: 'Sem resposta do servidor de homologação.',
+};
 /** Só existe em build HML (projeto Firebase do navegador = dfl-finance). Em produção não consulta nada e devolve o fallback.
  * A decisão vem do servidor (mesma função hmlAccess da API). Aprovada, a conta de teste usa o app REAL, com os dados
  * fictícios do dfl-finance; quem protege os dados são as regras do Firestore e o servidor, nunca esta tela. */
@@ -52,6 +63,8 @@ export function HmlTesterGate({ uid, fallback, logout, onGranted, children }: { 
   const [state, setState] = useState<'checking' | 'allowed' | 'denied'>(enabled ? 'checking' : 'denied');
   const [info, setInfo] = useState<Info | null>(null);
   const [busy, setBusy] = useState(false);
+  const [denial, setDenial] = useState<Denial | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!enabled) return;
     let active = true;
@@ -63,11 +76,12 @@ export function HmlTesterGate({ uid, fallback, logout, onGranted, children }: { 
         const response = await fetch('/api/internal/hml-access', { method: 'POST', headers: { authorization: `Bearer ${token}` } });
         const body = await response.json().catch(() => ({}));
         if (!active) return;
-        if (response.ok && body?.ok === true) { grantHmlOperator(uid); onGranted(uid); setInfo(body as Info); setState('allowed'); } else setState('denied');
-      } catch { if (active) setState('denied'); }
+        if (response.ok && body?.ok === true) { grantHmlOperator(uid); onGranted(uid); setInfo(body as Info); setState('allowed'); }
+        else { setDenial({ reason: String(body?.reason || body?.code || response.status), detail: body?.detail, candidate: body?.candidate }); setState('denied'); }
+      } catch { if (active) { setDenial({ reason: 'OFFLINE' }); setState('denied'); } }
     })();
     return () => { active = false; unblock(); revokeHmlOperator(); onGranted(null); };
-  }, [enabled, uid, onGranted]);
+  }, [enabled, uid, onGranted, attempt]);
   const scenarios = async (action: 'seed_operation' | 'reset_operation') => {
     if (busy) return;
     setBusy(true);
@@ -79,7 +93,23 @@ export function HmlTesterGate({ uid, fallback, logout, onGranted, children }: { 
       window.location.reload();
     } catch (error) { toast.error(error instanceof Error ? error.message : 'Falha na homologação'); setBusy(false); }
   };
-  if (state === 'denied') return <>{fallback}</>;
+  if (state === 'denied') return (
+    <>
+      {enabled && denial && (
+        <section aria-label="Motivo da recusa" className="border-b border-amber-500/25 bg-zinc-950 px-5 py-4 text-sm text-zinc-300">
+          <p className="font-bold text-amber-200">Homologação · {DENIAL_TEXT[denial.reason] || 'Acesso recusado pelo servidor.'}</p>
+          <p className="mt-1 break-all text-xs text-zinc-500">{denial.reason}{denial.detail ? ` · ${denial.detail}` : ''}{denial.candidate ? ` · versão ${denial.candidate}` : ''}</p>
+          <p className="mt-2 text-xs text-zinc-500">Código desta conta</p>
+          <p className="select-all break-all font-mono text-xs text-zinc-100">{uid}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" onClick={() => { void navigator.clipboard?.writeText(uid).then(() => toast.success('Código copiado.')); }} className="min-h-11 rounded-xl bg-amber-400 px-3 font-semibold text-zinc-950">Copiar código</button>
+            <button type="button" onClick={() => { setState('checking'); void auth.currentUser?.getIdToken(true).finally(() => setAttempt((value) => value + 1)); }} className="min-h-11 rounded-xl border border-zinc-800 px-3">Tentar novamente</button>
+          </div>
+        </section>
+      )}
+      {fallback}
+    </>
+  );
   if (state === 'checking') return <div role="status" className="grid min-h-screen place-items-center bg-zinc-950 text-sm text-zinc-400">Verificando acesso de homologação…</div>;
   return (
     <>
