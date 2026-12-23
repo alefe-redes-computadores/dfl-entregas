@@ -76,7 +76,7 @@ export function DeliveryModalitySelector({origin,mode,onChange}:{origin:OrderOri
     <div role="group" aria-label="Modalidade do pedido" className="mt-1 grid grid-cols-3 gap-2">
       {options.map(({id})=>{const {label,Icon,tone}=modality[id];const active=mode===id;return <button key={id} type="button" aria-label={label} aria-pressed={mode===id} data-modality-choice={id}
         onClick={()=>{if(active)return;temporalTouch();onChange(id);}}
-        className={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 text-center transition active:scale-[.97] ${active?'bg-zinc-800 text-zinc-50':'text-zinc-400'}`}>
+        className={`flex min-h-12 min-w-0 flex-col items-center justify-start gap-1 rounded-2xl px-1 py-2 text-center transition active:scale-[.97] ${active?'bg-zinc-800 text-zinc-50':'text-zinc-400'}`}>
         <Icon size={22} strokeWidth={2} aria-hidden="true" data-modality-icon="true" className={active?tone:''}/>
         <span className="text-[11px] font-bold leading-tight">{label}</span>
       </button>;})}
