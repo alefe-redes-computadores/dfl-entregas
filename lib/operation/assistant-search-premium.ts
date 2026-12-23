@@ -233,9 +233,16 @@ export function searchAssistantSnapshotPremium(
       if (newestFirst) return newestFirst;
     }
     return a.kind.localeCompare(b.kind) || a.title.localeCompare(b.title,'pt-BR') || a.id.localeCompare(b.id);
-  }).slice(0,cap).map(item => {
+  }).slice(0,cap).map((item, _, visible) => {
     const detail = deliveryDetails.get(item);
-    return detail ? {...item, detail:detail()} : item;
+    if (!detail) return item;
+    // Cadastro e pedido do mesmo cliente não podem parecer dois clientes: o pedido se apresenta como pedido.
+    const name = normalizeOperationSearch(item.title);
+    const registered = visible.some(other => other.kind === 'customer' && normalizeOperationSearch(other.title) === name);
+    const text = detail();
+    if (!registered) return {...item, detail:text};
+    const [order, ...rest] = text.split(' · ');
+    return {...item, title:`${order} · ${item.title}`, detail:rest.join(' · ')};
   });
 }
 
