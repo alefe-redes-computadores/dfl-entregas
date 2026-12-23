@@ -29,7 +29,8 @@ for(const path of ['app/entregas/nova/page.tsx','app/entregas/editar/page.tsx','
 for(const path of ['app/entregas/nova/page.tsx','app/entregas/editar/page.tsx']){
  const s=read(path);
  ok(s.includes('firstRequiredDeliveryIssue({')&&s.includes('showFormIssue(requiredIssue.field, requiredIssue.message)'),`erro por campo em ${path}`);
- ok(s.includes('id="dfl-delivery-route"')&&s.includes('aria-invalid={formIssue?.field === \'route\'}'),`rota ancorada e acessível ${path}`);
+ const routeField=s.includes('<RoutePickerSheet')?s.includes('invalid={formIssue?.field === \'route\'}')&&require('node:fs').readFileSync('components/deliveries/RoutePickerSheet.tsx','utf8').includes('aria-invalid={invalid}'):s.includes('aria-invalid={formIssue?.field === \'route\'}');
+ ok(s.includes('id="dfl-delivery-route"')&&routeField,`rota ancorada e acessível ${path}`);
  ok(s.includes('id="dfl-delivery-address"')&&s.includes('id="dfl-delivery-value"'),`destino/valor com foco real ${path}`);
  ok(s.includes('bg-red-500/[.105]')&&s.includes('role="alert"'),`alerta vermelho contextual ${path}`);
  ok(s.includes('Capacitor.isNativePlatform()')&&s.includes('ImpactStyle.Light'),`haptico leve sem regressão ${path}`);

@@ -1,4 +1,5 @@
 'use client';
+import { RoutePickerSheet } from '@/components/deliveries/RoutePickerSheet';
 import { DuplicateOrderDialog } from '@/components/deliveries/DuplicateOrderDialog';
 import { joinObservation, splitAddressReference } from '@/lib/operation/address-reference';
 import { LigeiroNote } from '@/components/assistant/LigeiroNote';
@@ -168,7 +169,6 @@ const [routeId, setRouteId] = useState(requestedRouteId);
     if (preferredMarketplaceMode === 'external_delivery') setRouteId('');
   }, [hasHydrated, preferredMarketplaceMode, sameStopDeliveryId, origin]);
   const routeSelectionTouched = useRef(Boolean(requestedRouteId));
-  const [isRouteDropdownOpen, setIsRouteDropdownOpen] = useState(false);
   const [orderId, setOrderId] = useState('');
   const suggestedFood99 = useMemo(()=>origin==='food99' && hasHydrated ? food99CommercialSuggestion(deliveries,todayDateKey) : null,[origin,hasHydrated,deliveries,todayDateKey]);
   const [ifoodId, setIfoodId] = useState('');
@@ -661,7 +661,6 @@ const [routeId, setRouteId] = useState(requestedRouteId);
   const [duplicateOrder, setDuplicateOrder] = useState<{ existing: Delivery; identifier: string } | null>(null);
   const showFormIssue = (field: DeliveryFormField, message: string) => {
     setFormIssue({ field, message });
-    if (field === 'route') setIsRouteDropdownOpen(true);
     // O toast operacional já faz a vibração de erro no Android: não duplicar.
     toast.error(message, { description: 'Campo destacado. Seus dados não foram apagados.' });
     window.requestAnimationFrame(() => focusDeliveryIssue(field));
@@ -1014,7 +1013,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
       {siteNoteOpen&&<div data-site-orders-note="true" className="space-y-2 rounded-2xl bg-sky-500/[.08] p-3"><p className="text-xs font-bold text-sky-200">Ligeiro · Não precisa cadastrar novamente.</p><p className="text-[11px] leading-relaxed text-zinc-300">Os pedidos feitos no Site chegam sozinhos pela Caixa de Entrada, com os dados e a identidade originais.</p><button type="button" onClick={()=>router.push('/loja/caixa-de-entrada')} className="min-h-11 w-full rounded-xl bg-sky-500/20 text-xs font-bold text-sky-200">Abrir pedidos do Site</button></div>}
       </section>
 
-      <DeliveryModalitySelector key={origin} origin={origin} mode={fulfillmentMode} onChange={mode=>{marketplaceModeTouched.current=true;setFormIssue(null);setFulfillmentOptionsOpen(false);setFulfillmentMode(mode);if(mode!=='delivery')setRouteId('');setIsRouteDropdownOpen(false);}}/>
+      <DeliveryModalitySelector key={origin} origin={origin} mode={fulfillmentMode} onChange={mode=>{marketplaceModeTouched.current=true;setFormIssue(null);setFulfillmentOptionsOpen(false);setFulfillmentMode(mode);if(mode!=='delivery')setRouteId('');}}/>
 
       {/* CAIXA DE TEXTO DO PARSER (APENAS QUANDO FOR IFOOD) */}
       {isMarketplace && !isParserOpen && (
@@ -1158,47 +1157,10 @@ const [routeId, setRouteId] = useState(requestedRouteId);
         <section id="dfl-delivery-route" data-delivery-section="route" className={`scroll-mt-24 transition-colors ${formIssue?.field === 'route' ? 'rounded-2xl ring-1 ring-red-500/40' : ''}`}>
           <div className="mb-2"><DeliverySectionHeader section="route" title="Rota de entrega"/></div>
         <div className="relative flex flex-col gap-2">
-          <button
-            type="button"
-            aria-label="Selecionar rota"
-            aria-invalid={formIssue?.field === 'route'}
-            aria-describedby={formIssue?.field === 'route' ? 'dfl-delivery-route-error' : undefined}
-            onClick={() => setIsRouteDropdownOpen(!isRouteDropdownOpen)}
-            className={`flex h-14 w-full items-center justify-between rounded-2xl border bg-zinc-900/50 px-4 text-left transition-colors ${formIssue?.field === 'route' ? 'border-red-400 text-red-100' : isRouteDropdownOpen ? 'border-emerald-500' : 'border-zinc-800'}`}
-          >
-            <span className={routeId ? 'text-zinc-100' : 'text-zinc-500'}>
-              {routeId ? (
-                <span className="font-semibold">
-                  {openRoutes.find(r => r.id === routeId)?.name} <span className="text-zinc-400 font-normal">({openRoutes.find(r => r.id === routeId)?.motoboy_name})</span>
-                </span>
-              ) : 'Selecione uma rota montando...'}
-            </span>
-            <ChevronDown size={20} className={`text-zinc-500 transition-transform ${isRouteDropdownOpen ? 'rotate-180' : ''}`} />
-          </button>
-
-          {isRouteDropdownOpen && <div className="fixed inset-0 z-20" onClick={() => setIsRouteDropdownOpen(false)} />}
-
-          {isRouteDropdownOpen && (
-            <div className="absolute top-[84px] z-30 flex max-h-56 w-full flex-col overflow-y-auto rounded-2xl border border-zinc-800 bg-zinc-900 shadow-2xl">
-              {rankedOpenRoutes.map(r => (
-                <button
-                  key={r.id}
-                  type="button"
-                  onClick={() => { routeSelectionTouched.current = true; setRouteId(r.id); rememberActiveOperationalRouteId(r.id); setFormIssue(null); setIsRouteDropdownOpen(false); if (Capacitor.isNativePlatform()) void Haptics.impact({ style: ImpactStyle.Light }).catch(() => undefined); }}
-                  className="flex items-center justify-between px-4 py-4 text-left text-sm active:bg-zinc-800 border-b border-zinc-800/50 last:border-0"
-                >
-                  <span className={`min-w-0 font-semibold ${routeId === r.id ? 'text-emerald-500' : 'text-zinc-200'}`}>
-                    {r.name} <span className={routeId === r.id ? 'text-emerald-500/70' : 'text-zinc-500 font-normal'}>({r.motoboy_name})</span><span className={`ml-2 inline-block rounded-md px-1.5 py-0.5 text-[10px] font-bold ${routeStartedAt(r) ? 'bg-amber-500/10 text-amber-300' : 'bg-emerald-500/10 text-emerald-300'}`}>{routeStartedAt(r) ? 'Na rua' : 'Montando'}</span>
-                  </span>
-                  {routeId === r.id ? (
-                    <div className="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]" />
-                  ) : (
-                    <div className="h-2 w-2 rounded-full border border-zinc-600" />
-                  )}
-                </button>
-              ))}
-            </div>
-          )}
+          <RoutePickerSheet selectedId={routeId} invalid={formIssue?.field === 'route'} describedBy={formIssue?.field === 'route' ? 'dfl-delivery-route-error' : undefined}
+            routes={rankedOpenRoutes.map(r => ({ id: r.id, name: r.name, motoboy: r.motoboy_name || 'Sem motoboy', started: Boolean(routeStartedAt(r)), destinations: deliveries.filter(item => item.route_id === r.id).map(item => [item.customer_name, item.address_string].filter(Boolean).join(' · ') || 'Destino sem descrição') }))}
+            onSelect={id => { routeSelectionTouched.current = true; setRouteId(id); rememberActiveOperationalRouteId(id); setFormIssue(null); }}
+            onCreate={() => router.push(`/rotas/nova?date=${encodeURIComponent(historicalContext ? todayDateKey : returnDate || todayDateKey)}`)} />
           {!routeId && openRoutes.length > 0 && !openRoutes.some(r => !routeStartedAt(r)) && <p role="status" className="text-[11px] font-semibold text-amber-300">Todas as rotas abertas já saíram. Se desejar inserir uma entrega em uma delas, escolha manualmente.</p>}
           {Boolean(routeId && routeStartedAt(openRoutes.find(r=>r.id===routeId) || {id:routeId})) && <p role="status" className="text-[11px] font-semibold text-amber-300">Rota na rua: confira se o motoboy pode receber mais uma entrega.</p>}
           {formIssue?.field === 'route' && <p id="dfl-delivery-route-error" className="text-xs font-semibold text-red-300">{formIssue.message}</p>}

@@ -52,7 +52,7 @@ Cada DS é a base única do app para aquela função; as cópias locais devem mi
 | DS09 | Informar valor | teclado próprio com 00, atalhos R$ 10/20/50/100 e "Confirmar valor". Para operações de alta frequência, não para todo campo. | N |
 | DS20 | Confirmar entrega (iFood) | selo da plataforma, casas do código, teclado próprio, aceita zero à esquerda, impede confirmação dupla; digitar não significa validado. Quantidade de dígitos segue o contrato real. | N |
 | DS21 | Informar quantidade | fardos + unidades avulsas, equivalente total; mesma base para kg, litros, caixas, pacotes e frações. | N |
-| DS22 | Selecionar rota | busca; "em montagem" (selecionada em verde, "Consultar destinos relacionados") separado de "em andamento"; Ligeiro; "Criar nova rota"; "Utilizar rota selecionada". | N |
+| DS22 | Selecionar rota | busca; "em montagem" (selecionada em verde, "Consultar destinos relacionados") separado de "em andamento"; Ligeiro; "Criar nova rota"; "Utilizar rota selecionada". | I (Nova entrega; demais trocas de rota pendentes) |
 | DS23 | Ações do pedido | editar, alterar rota, mensagem, compartilhar, histórico; "Cancelar pedido" separado, conforme estado e permissão. | N |
 | DS24 | Alterar observação | edição rápida com Ditado e Colar; "Salvar alteração". | N |
 | DS25 | Visualizador de documento | Reduzir, Ampliar, Salvar, Enviar; não move a página atrás. | N |

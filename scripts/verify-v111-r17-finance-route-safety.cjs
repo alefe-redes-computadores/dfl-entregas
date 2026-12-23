@@ -87,7 +87,7 @@ check('modal mantém opção Dinheiro somente com dinheiro físico',home.include
 check('liberação da rota não remove confirmação externa iFood',home.includes('confirmation_code'));
 const creation=source('app/entregas/nova/page.tsx');
 check('nova entrega recupera rota sem acessar Storage diretamente',creation.includes('readActiveOperationalRouteId()'));
-check('nova entrega preserva escolha manual mesmo sem Storage',creation.includes('rememberActiveOperationalRouteId(r.id)'));
+check('nova entrega preserva escolha manual mesmo sem Storage',creation.includes('setRouteId(id); rememberActiveOperationalRouteId(id)'));
 check('seleção de rota não depende de gravação no navegador',!creation.includes("localStorage.setItem('dfl-active-operational-route-v1'"));
 for(const file of ['app/entregas/nova/page.tsx','components/home/RouteAccordion.tsx','lib/delivery-finance.ts','lib/route-cash-flow.ts','lib/route-ui-storage.ts']){
   const ast=ts.createSourceFile(file,source(file),ts.ScriptTarget.Latest,true,file.endsWith('.tsx')?ts.ScriptKind.TSX:ts.ScriptKind.TS);
