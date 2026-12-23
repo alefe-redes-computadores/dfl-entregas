@@ -413,6 +413,8 @@ interface AppState {
     notificationPreferences?: NotificationPreferences;
     /** Plataforma entrega ou DFL entrega; ausencia preserva o padrao anterior. */
     marketplaceDeliveryModes?: { ifood: 'dfl' | 'platform'; food99: 'dfl' | 'platform'; keeta?: 'dfl' | 'platform' };
+    /** Divergências com o Site que o gestor decidiu manter (chave → fato visto). */
+    siteKnowledgeKept?: Record<string, string>;
     directCommercialChannelDefault?: 'store' | 'whatsapp';
     purchasePlanningTime?: string;
     stockReviewTime?: string;

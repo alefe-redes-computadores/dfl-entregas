@@ -28,6 +28,7 @@ import { loadHolidayCalendar } from '@/lib/store/holidayCache';
 import { configuredMarketplaceMode, mergeMarketplacePreference } from '@/lib/operation/marketplace-modes';
 import { ShiftBriefing } from '@/components/home/ShiftBriefing';
 import { OperationalAssistant } from '@/components/home/OperationalAssistant';
+import { SiteKnowledgeCard } from '@/components/store/SiteKnowledgeCard';
 import { OperationalDemandCard } from '@/components/home/OperationalDemandCard';
 import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import { selectedShiftContext, currentOpenShift } from '@/lib/operation/shift-context';
@@ -411,6 +412,7 @@ export default function LojaPage() {
           <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(`/rotas?date=${encodeURIComponent(dashboardData.selectedDateKey)}`,true))} aria-label={`Abrir rotas: ${dashboardData.selectedDateRoutes.length} no período · Acompanhar sequência e motoboys`} className="flex min-h-[84px] flex-col justify-center gap-2.5 rounded-2xl bg-zinc-900/70 p-2.5 text-left"><Bike size={24} className="text-sky-300"/><b className="text-[11px]">Rotas</b></button>
         </div>
         <SiteAdminHub selectedDateOrders={dashboardData.selectedDateAllOrders} selectedDateLabel={dashboardData.formattedDateLabel} liveContext={liveContext}/>
+        {liveContext&&<SiteKnowledgeCard onReview={domain=>{if(domain==='platform'){router.push(withCurrentOperationalReturnTo('/mais/preferencias',true));return;}setShowStoreSettings(true);if(domain==='hours'){setIsScheduleEditorOpen(true);setActiveTab('horarios');}setTimeout(()=>document.getElementById(domain==='hours'?'dfl-loja-expediente':'dfl-loja-ajustes')?.scrollIntoView({block:'start'}),50);}}/>}
         <nav aria-label="Acesso rápido a confirmações">
           <StoreRow icon={ShieldCheck} tone="text-red-300" label="Confirmar iFood" ariaLabel="Confirmar códigos pendentes do iFood" onClick={()=>router.push(withCurrentOperationalReturnTo('/confirmacoes',true))}/>
         </nav>
