@@ -92,3 +92,14 @@ export function buildStockPriceInsights(
   }
   return insights.sort((a, b) => (b.savingPercent || 0) - (a.savingPercent || 0));
 }
+
+/** Por que o histórico está vazio: compra ainda não recebida, item sem preço comparável ou nada registrado. */
+export function priceHistoryGap(products: readonly StockProduct[], supplies: readonly StockSupply[]): string {
+  const pending = supplies.filter(s => s.status === 'solicitado' || s.status === 'em_compra').length;
+  if (pending) return `${pending === 1 ? '1 compra ainda não foi recebida' : `${pending} compras ainda não foram recebidas`}. O preço entra quando o recebimento é confirmado.`;
+  const units = new Map(products.map(p => [p.id, p.unit]));
+  const unusable = supplies.filter(s => s.status === 'recebido' || s.status === 'conferido').flatMap(s => s.items)
+    .filter(item => !item.stock_product_id || units.get(item.stock_product_id) !== item.unit || !((comparableBaseUnitCost(item) ?? 0) > 0)).length;
+  if (unusable) return `${unusable === 1 ? '1 item recebido está' : `${unusable} itens recebidos estão`} sem preço, sem produto vinculado ou em unidade diferente da do cadastro.`;
+  return 'O preço aparece depois da primeira compra recebida com valor informado.';
+}

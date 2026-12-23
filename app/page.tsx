@@ -24,7 +24,7 @@ import { isFutureScheduledDelivery } from "@/lib/scheduled-delivery";
 import { isSyntheticOperationalRoute, routeOperationalDateKey, operationalDateFromKey } from '@/lib/operational-time';
 import { operationalRouteIndex, orderOperationalDate, ordersForContext, CONTEXT_ORIGINS, CONTEXT_ORIGIN_LABEL, countContextOrigins } from '@/lib/operation/contextual-orders';
 import { selectedShiftContext, currentOpenShift } from '@/lib/operation/shift-context';
-import { getMotoboyDayData } from '@/lib/motoboy-analytics';
+import { getMotoboyDayData, routeBelongsToMotoboy } from '@/lib/motoboy-analytics';
 import {pendingAdjustmentsForSettlement,settlementAdjustmentSnapshot} from '@/lib/motoboy-settlement-authority';
 import { driverSettlementContext } from '@/lib/operation/recorded-settlement';
 import { Package, Eye, EyeOff, Filter, Users, Bike, ShoppingBag, Store, Clock3, CheckCircle2, Search, ChevronDown, UserRound, Wallet, ArrowUpRight, Banknote, QrCode, CreditCard } from 'lucide-react';
@@ -161,7 +161,9 @@ export default function HomePage() {
 
     for(const delivery of deliveries){const key=orderOperationalDate(delivery,routeIndex);if(key)datesWithOperation.add(key);}
     const ordersDoDia=ordersForContext(deliveries,routeIndex,selectedDateKey,globalMotoboy);
-    let routesDoDia = globalMotoboy ? baseRoutesDoDia.filter(route=>route.motoboy_id===globalMotoboy) : [...baseRoutesDoDia];
+    // Rota antiga identificada só pelo nome também é do entregador: mesma regra do acerto, para não zerar o resumo.
+    const filteredDriver=motoboys.find(item=>item.id===globalMotoboy);
+    let routesDoDia = globalMotoboy ? baseRoutesDoDia.filter(route=>filteredDriver?routeBelongsToMotoboy(route,filteredDriver):route.motoboy_id===globalMotoboy) : [...baseRoutesDoDia];
 
     // Já calculamos as datas durante o recorte do dia; não repetir
     // parseTimestamp em cada comparação da ordenação.
@@ -336,7 +338,7 @@ export default function HomePage() {
   useEffect(()=>{
     if(liveContext&&todaySelected&&preferredId)rememberActiveOperationalRouteId(preferredId);
   },[liveContext,todaySelected,preferredId,routeContextKey]);
-  const driverDay=useMemo(()=>selectedMotoboy?getMotoboyDayData(selectedMotoboy,selectedDateKey,routesDoDia.filter(r=>r.motoboy_id===selectedMotoboy.id),deliveries,settlementAdjustmentSnapshot(pendingAdjustmentsForSettlement(motoboyAdjustments,selectedMotoboy.id,selectedDateKey))):null,[selectedMotoboy,selectedDateKey,routesDoDia,deliveries,motoboyAdjustments]);
+  const driverDay=useMemo(()=>selectedMotoboy?getMotoboyDayData(selectedMotoboy,selectedDateKey,routesDoDia.filter(r=>routeBelongsToMotoboy(r,selectedMotoboy)),deliveries,settlementAdjustmentSnapshot(pendingAdjustmentsForSettlement(motoboyAdjustments,selectedMotoboy.id,selectedDateKey))):null,[selectedMotoboy,selectedDateKey,routesDoDia,deliveries,motoboyAdjustments]);
 
   // A classificação é exclusivamente visual: o fechamento físico não comprova pagamento.
   const pendingStoreOrders = useMemo(
