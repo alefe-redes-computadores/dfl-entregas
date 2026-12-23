@@ -48,10 +48,7 @@ O GPT ONE já está convergido nesta branch (`ONE-CONVERGENCIA-GPT-20261222.md`)
 
 Complemento do executor do Site (23/12, registro em `3b5d7ea`), conferido aqui por leitura de `reverseReconciler`: o devolvido segue pendente, então o passo 1 também precisa suprimir `next_stop` e `position_changed` dele, inclusive na autoridade de posição; um `next_stop` mais novo apagaria um `delivery.failed` no Site e hoje pode disparar "você é o próximo". No passo 3, saída nova em rota que já estava na rua tem `occurred_at` anterior à falha e é recusada: a retomada precisa da identidade e do horário da visita nova.
 
-## Decisões que dependem do proprietário
-1. Como se paga a nova ida: a tentativa conta na diária, a reentrega conta de novo, e quando se aplica a tarifa de retorno.
-2. O cliente é avisado quando a tentativa falha? Em quais motivos?
-3. Há cobrança adicional de nova entrega? Padrão atual, mantido: não há.
+Perguntas anteriores ao proprietário: respondidas em D01–D04 (abaixo).
 
 ## Confronto com o adendo cumulativo de 23/12 (R01–R04)
 Recebidos os documentos 00–09 (o próprio pacote se declara não liberado para execução) e as 81 capturas, iguais por SHA-256 ao índice de 21/12. Leitura estática em `e8443c8b`; nada abaixo foi executado.
@@ -64,8 +61,60 @@ Recebidos os documentos 00–09 (o próprio pacote se declara não liberado para
 | R02: cliente pede retorno (link ou WhatsApp) e operador confirma, ajusta ou rejeita | Não encontrei por busca no Entregas. Capturas #13–#20 e #40–#42 são a referência. |
 | R04: localização e referência enviadas pelo cliente, com seleção quando há vários pedidos | Não encontrei por busca no Entregas (a geolocalização existente é a do aparelho do operador). Capturas #21–#23 e #46–#50. |
 
-R03 é mudança deliberada de um contrato de segurança: o mandato do proprietário pede leitura reutilizável, então o redesenho separa leitura (reutilizável, escopo de um pedido) de ações (pedir retorno, enviar localização) e benefícios, com revogação e limite de abuso mantidos. A janela após a entrega segue sem definição (decisão 4, abaixo).
+R03 é mudança deliberada de um contrato de segurança: o mandato do proprietário pede leitura reutilizável, então o redesenho separa leitura (reutilizável, escopo de um pedido) de ações (pedir retorno, enviar localização) e benefícios, com revogação e limite de abuso mantidos. A janela após a entrega segue sem definição (ver o fim desta seção).
 
-4. Por quanto tempo o acompanhamento continua abrindo depois da entrega concluída?
+Em aberto, sem bloquear a preparação: por quanto tempo o acompanhamento continua abrindo após a entrega (até lá, mantém-se o comportamento atual).
 
 Fontes listadas no `SHA256SUMS` e ainda não recebidas: pareceres de auditoria de 23/12 (Entregas e Site), BA01–BA28, Mapa de momentos do Bão, Documento consolidado, R9-RELATORIOS e Prompt de links.
+
+## Decisões do proprietário (23/12, documento "Absolute Commercial & Operational Convergence")
+- **D01 cobrança:** gratuita por padrão; o operador pode cobrar caso a caso, com aceite do cliente antes da nova saída. Nunca automática, nunca altera o valor original, nunca duplica; remuneração do motoboy independente.
+- **D02 solicitação:** o cliente pede pelo acompanhamento; a loja confirma antes de qualquer promessa; observações, referência e localização atualizáveis, com histórico.
+- **D03 comunicação:** automática como objetivo, manual como contingência; habilitação automática só após homologação independente.
+- **D04 encerramento:** decisão humana, com tratamento financeiro registrado; nada automático em pedido pago; reembolso nunca presumido.
+
+A implementação continua aguardando a coordenação do Guardian.
+
+## O que reaproveitar e o que é realmente novo (leitura de código em `642ce0a5` e Site `3b5d7ea`)
+| Decisão | Reaproveitar | Lacuna |
+|---|---|---|
+| D01 | Ids financeiros determinísticos; Central e confirmação manual de Pix como padrão | A revisão comercial do Site **não serve**: só aceita itens em "Em Produção"/"Pronto", recusa após falha e recusa taxa maior (`REVISION_BENEFIT_REVIEW`). A cobrança precisa de registro próprio |
+| D02 | `delivery_attempts`, `return_to_store`, `entregas/retornos`, outbox e recibos dos dois lados, correção de contato | Não há canal do cliente para pedir; pedido manual depende antes do link reutilizável (hoje uma sessão só) |
+| D03 | Intenções, Central, recuperação e reenvio existentes; `DFL_MESSAGING_R11_APPROVED_EVENTS` | Chaves por tentativa e supressão do aviso superado |
+| D04 | Guardas contra pedido pago/concluído; projeção de pendências | "Remover da operação" **não serve**: não confere pagamento e o acompanhamento passa a dizer "cancelado" (sonda) |
+
+## Identidades e estados propostos
+| Registro | Chave | Estados | Regra |
+|---|---|---|---|
+| Ocorrência/tentativa | `attempt.id` | registrada | imutável; histórico não define o estado atual |
+| Solicitação de retorno | `delivery + attempt.id` | pedida → confirmada / ajustada / recusada / retirada / superada | uma aberta por tentativa; repetir o toque devolve a mesma |
+| Nova visita | `attempt.id + rota + saída` | planejada → na rua → concluída / nova tentativa | o relógio da visita é o que tira da falha |
+| Cobrança adicional | `redelivery-fee:{delivery}:{attempt.id}` | proposta → aceita → a receber → recebida / dispensada / cancelada | fora do total original; sem aceite não há valor a receber |
+| Comunicação | `redelivery:{tipo}:{delivery}:{attempt.id}` | pendente → enviada / superada | estado mais novo supera o aviso pendente antigo |
+| Encerramento sem entrega | `delivery` | nada pago / reembolso pendente / reembolsado / valor mantido por acordo | ato humano com motivo; distinto de cancelamento e de dispensa |
+
+Estado público: cancelado > entregue > nova visita na rua > solicitação confirmada > solicitação recebida > ocorrência sem pedido > fluxo normal. O Bão (`describeBaoOrders`) precisa consultar a mesma ordem; hoje responde só pelo estado comercial.
+
+Remuneração: nenhuma regra nova. Cada ida física é paga uma vez pelas regras atuais; a reentrega concluída não pode ser marcada também como "retorno físico" (resíduo T4).
+
+Ligeiro, pendências a apontar: devolvido sem decisão, solicitação sem resposta, cobrança aceita não recebida, pedido pago sem entrega, reembolso pendente.
+
+## Compatibilidade entre versões
+| Situação | Efeito | Proteção |
+|---|---|---|
+| Site novo envia `order.redelivery_requested` a Entregas atual | Recusado na validação (sonda) | Site só mostra o botão com capacidade declarada |
+| APK antigo com cobrança adicional aceita | Cobraria só o valor original (inferência: não conhece o campo) | Publicar o APK que recebe a cobrança antes de permitir propô-la |
+| APK antigo conclui pedido com solicitação aberta | Solicitação ficaria órfã (inferência) | Servidor trata conclusão como "superada" |
+| Emitir `delivery.failed` a Site sem retomada | Fica preso em "precisa de atenção" (laboratório do Site) | Passo 2 antes do 3 |
+
+## Sequência de implantação e volta atrás
+| # | Publica | Voltar atrás |
+|---|---|---|
+| 0 | Link reutilizável, leitura separada de ações (Entregas) | chave; volta à sessão única |
+| 1 | Devolvido fora da fila, sem `next_stop`/posição; acompanhamento sai de `delivery_issue` no reenvio | reverter |
+| 2 | Site sai da falha pela identidade da nova visita; Bão considera a ocorrência | reverter com o passo 3 desligado |
+| 3 | Entregas emite `delivery.failed`, atrás de chave | desligar a chave |
+| 4 | Solicitação do cliente: Entregas recebe, depois o Site mostra | esconder a ação; pedidos já feitos permanecem |
+| 5 | Cobrança opcional: APK e acerto primeiro, aceite depois | desligar a proposta; cobranças aceitas seguem a receber |
+| 6 | Encerramento sem entrega e pendências do Ligeiro | reverter a ação; registros preservados |
+| 7 | Mensagens automáticas, após homologação independente | desligar a chave; envio manual continua |

@@ -20,3 +20,11 @@ const tried=returned.delivery_attempts.map(a=>({...a,motoboy_id:'m1',operational
 const paid=load('lib/operation/return-to-store.ts').confirmedAttemptVisits([{...returned,delivery_attempts:tried}],new Set(['r1']),'2026-12-23',{id:'m1',name:'M'});
 const extra=load('lib/motoboy-redelivery-policy.ts').previewRedeliveryCompensation({redelivery_fee:5},1);
 console.log('mesma tentativa -> visitas na diária:',paid.length,'| prévia de tarifa de retorno:',extra.amount);
+
+// Compatibilidade: um Entregas sem a capacidade recusa o evento novo antes de qualquer efeito.
+const contracts=load('lib/integration/contracts.ts');
+const envelope=type=>({event_id:'lab-1',event_type:type,occurred_at:at,source_system:'dfl_site',entity_type:'order',entity_id:'A1',schema_version:contracts.INTEGRATION_SCHEMA_VERSION,payload:{}});
+for(const t of ['order.updated','order.redelivery_requested'])console.log('entrada aceita pelo Entregas atual?',t,contracts.isIntegrationEventEnvelope(envelope(t)));
+// Devolvido sem tentativa de encerramento: dispensar esconde a ocorrência atrás de "cancelado".
+const dismissed=core.projectPublicTracking({delivery:{...returned,operational_dismissed_at:at},route,routeDeliveries:[returned],ledgerEvents:[],confirmedAt:at,now:Date.parse(at),showCourier:false});
+console.log('encerrado por dispensa operacional -> status público:',dismissed.status);
