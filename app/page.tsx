@@ -445,7 +445,7 @@ export default function HomePage() {
           <p className="flex justify-between gap-2 text-[11px] font-semibold"><span className="text-emerald-300">{completedOrders} {completedOrders===1?'concluído':'concluídos'}</span><span className={pendingOrders>0?'text-amber-300':'text-zinc-400'}>{pendingOrders > 0 ? `${pendingOrders} ${pendingOrders===1?'pendente':'pendentes'}` : 'Pedidos em dia'}</span></p>
         </div>}
         <Link href={withCurrentOperationalReturnTo('/rotas?'+new URLSearchParams({date:selectedDateKey,filter:liveContext&&openRoutes.length?'abertas':'finalizadas',...(globalMotoboy?{motoboy:globalMotoboy}:{})}).toString(),true)} className="flex min-h-11 items-center justify-between gap-2 border-t border-zinc-800/70 px-1 text-xs font-semibold text-zinc-300">
-          <span><b className="tabular-nums text-zinc-50">{liveContext&&openRoutes.length?openRoutes.length:closedRoutes.length}</b> {liveContext&&openRoutes.length?(openRoutes.length===1?'Rota aberta':'Rotas abertas'):closedRoutes.length===1?'Rota finalizada':'Rotas finalizadas'}</span><span aria-hidden="true">›</span>
+          <span><b className="tabular-nums text-zinc-50">{liveContext&&openRoutes.length?openRoutes.length:closedRoutes.length}</b> {liveContext&&openRoutes.length?(openRoutes.length===1?'Rota aberta':'Rotas abertas'):closedRoutes.length===1?'Rota finalizada':'Rotas finalizadas'} neste dia</span><span aria-hidden="true">›</span>
         </Link>
         <div className="border-t border-zinc-800/70 px-1" aria-label="Distribuição dos pedidos">
           <button type="button" aria-expanded={distributionOpen} onClick={()=>{const next=!distributionOpen;setDistributionOpen(next);writeAccordionFlag(homeVisualScope+':distribution',next);}} className="flex min-h-11 w-full items-center justify-between gap-2 text-left text-xs font-black text-zinc-200">{distribution==='modality'?'Pedidos por modalidade':'Pedidos por origem'}<ChevronDown size={15} className={distributionOpen?'rotate-180':''}/></button>
@@ -699,7 +699,7 @@ export default function HomePage() {
       {routesDoDia.length === 0 && storeOrdersDoDia.length === 0 && pickupRows.length===0 && (
         <div className="flex flex-col items-center gap-2 py-8 text-center">
           <p className="text-sm font-black text-zinc-300">
-            Nenhuma rota {globalMotoboy ? 'para este motoboy' : 'neste dia'}.
+            Nenhuma rota {globalMotoboy ? 'para este motoboy neste dia' : 'neste dia'}.
           </p>
           <p className="mt-1 text-[11px] text-zinc-600">
             {globalMotoboy

@@ -1,4 +1,5 @@
 'use client';
+import { MoneyKeypadSheet } from '@/components/ui/MoneyKeypadSheet';
 import { MultiOrderStopCards } from '@/components/deliveries/MultiOrderStopCards';
 import { OrderIdentifierSheet } from '@/components/deliveries/OrderIdentifierSheet';
 import { RoutePickerSheet } from '@/components/deliveries/RoutePickerSheet';
@@ -1141,7 +1142,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
                 aria-label="Criar rota agora. Abre o formulário de nova rota"
                 className="mb-3 flex w-full items-center justify-between gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-left active:scale-[.99]"
               >
-                <span><strong className="block text-sm text-amber-300">Nenhuma rota aberta hoje</strong><span className="mt-1 block text-xs text-zinc-300">Toque aqui para abrir a criação de rota.</span></span>
+                <span><strong className="block text-sm text-amber-300">Nenhuma rota aberta de hoje</strong><span className="mt-1 block text-xs text-zinc-300">Toque aqui para abrir a criação de rota.</span></span>
                 <span className="shrink-0 rounded-xl bg-amber-400 px-3 py-2 text-xs font-black text-zinc-950">+ Criar rota agora</span>
               </button>
             )}
@@ -1406,6 +1407,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
                 onChange={(e) => { setActiveValue(formatCurrencyInput(e.target.value)); if (formIssue?.field === 'value') setFormIssue(null); }}
                 className={`h-14 rounded-xl border bg-zinc-900/50 px-4 text-xl font-bold text-zinc-50 placeholder:text-zinc-600 focus:outline-none ${formIssue?.field === 'value' ? 'border-red-500/70 focus:border-red-400' : 'border-zinc-800 focus:border-emerald-500'}`}
               />
+              <MoneyKeypadSheet label="Valor do pedido" value={activeValue} onConfirm={next => { setActiveValue(formatCurrencyInput(next)); if (formIssue?.field === 'value') setFormIssue(null); }} />
             </div>
 
             <div data-delivery-section="drinks" className="scroll-mt-24"><OrderBeverageField value={activeDrinks} key={activeDraftId} onChange={setActiveDrinks} links={activeBeverageLinks} onLinksChange={setActiveBeverageLinks} /></div>

@@ -18,3 +18,12 @@ export const openRoutesLabel = (today: number, earlier: number) => {
   const parts = [today ? `${today} ${today === 1 ? 'aberta' : 'abertas'} hoje` : '', earlier ? `${earlier} de dias anteriores` : ''];
   return parts.filter(Boolean).join(' · ') || 'Livre agora';
 };
+
+/** Uma só conta para todas as telas: total aberto, o recorte de hoje, o que ficou de outros dias e o que está na rua. */
+export function openRouteSummary(routes: Route[], todayKey: string) {
+  const { all, onDate, earlier } = splitOpenRoutes(routes, todayKey);
+  const onStreet = all.filter(route => Boolean(route.started_at || route.departure_time)).length;
+  const other = all.length - onDate.length;
+  const scope = other ? `${onDate.length} de hoje · ${other} de outros dias` : all.length ? 'todas de hoje' : 'nenhuma em aberto';
+  return { total: all.length, today: onDate.length, earlier: earlier.length, other, onStreet, scope };
+}

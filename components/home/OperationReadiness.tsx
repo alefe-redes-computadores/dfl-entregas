@@ -1,5 +1,6 @@
 'use client';
 
+import { openRouteSummary } from '@/lib/operation/open-routes';
 import { departureChangeShortfalls } from '@/lib/operation/departure-change';
 import { useState } from 'react';
 import { AlertTriangle, ChevronDown, ChevronRight, ClipboardCheck, ShieldCheck } from 'lucide-react';
@@ -24,7 +25,8 @@ export function OperationReadiness({ routes, deliveries, pendingSettlements, pen
   const validRoutes = new Set(routes.map((route) => route.id));
   const withoutRoute = active.filter((delivery) => !delivery.route_id || !validRoutes.has(delivery.route_id));
   const withoutAddress = active.filter((delivery) => !String(delivery.address_string || '').trim());
-  const openRoutes = routes.filter((route) => route.status === 'aberta').length;
+  const routeSummary = openRouteSummary(routes, new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }));
+  const openRoutes = routeSummary.total;
   const changeShort = departureChangeShortfalls(routes, deliveries);
   const issues = [
     { key: 'change', label: 'Rotas sem troco suficiente para sair', count: changeShort.length, href: changeShort.length === 1 ? `/rotas/details?id=${encodeURIComponent(changeShort[0].id)}` : '/rotas' },
@@ -84,6 +86,7 @@ export function OperationReadiness({ routes, deliveries, pendingSettlements, pen
           ? [[orders.length, orders.length === 1 ? 'pedido' : 'pedidos'], [orders.filter((delivery) => delivery.completed).length, 'concluídos'], [finished, finished === 1 ? 'rota finalizada' : 'rotas finalizadas']]
           : [[active.length, 'em ação'], [openRoutes, openRoutes === 1 ? 'rota aberta' : 'rotas abertas'], [onRoute, 'em rota']]
         ).map(([value, label]) => <span key={String(label)}><b className="mr-1 font-heading text-base font-black tabular-nums text-zinc-50">{value}</b>{label}</span>)}</p>
+        {routeSummary.other > 0 && <p className="px-1 pb-1 text-[11px] text-amber-300">Rotas abertas: {routeSummary.scope}.</p>}
         <button type="button" onClick={openAll} aria-label="Ver pendências da operação" className="flex min-h-11 w-full items-center justify-between gap-2 border-t border-zinc-800/70 text-[11px] font-bold text-sky-300">
           <span>{highlights.length > 2 ? `Ver todas as pendências (${highlights.length})` : 'Central de alertas'}{pendingSiteOrders > 0 ? ' · Caixa do Site' : ''}</span><ChevronRight size={14}/>
         </button>
