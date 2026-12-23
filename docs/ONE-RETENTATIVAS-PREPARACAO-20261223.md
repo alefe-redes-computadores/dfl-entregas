@@ -46,6 +46,8 @@ O GPT ONE já está convergido nesta branch (`ONE-CONVERGENCIA-GPT-20261222.md`)
 2. Retomada no Site e só então T1.
 3. T4 depois da decisão abaixo; L03 (prévia guiada) sobre essa regra.
 
+Complemento do executor do Site (23/12, registro em `3b5d7ea`), conferido aqui por leitura de `reverseReconciler`: o devolvido segue pendente, então o passo 1 também precisa suprimir `next_stop` e `position_changed` dele, inclusive na autoridade de posição; um `next_stop` mais novo apagaria um `delivery.failed` no Site e hoje pode disparar "você é o próximo". No passo 3, saída nova em rota que já estava na rua tem `occurred_at` anterior à falha e é recusada: a retomada precisa da identidade e do horário da visita nova.
+
 ## Decisões que dependem do proprietário
 1. Como se paga a nova ida: a tentativa conta na diária, a reentrega conta de novo, e quando se aplica a tarifa de retorno.
 2. O cliente é avisado quando a tentativa falha? Em quais motivos?
