@@ -17,6 +17,7 @@ import {REMINDER_DELAY_MS,reminderSignature,reminderDeferred,reminderStateFromJs
 import {temporalTouch} from '@/components/ui/TemporalSelectionSheet';
 import {toast} from '@/lib/operational-toast';
 import {LiveHealthContext} from '@/components/operation/LiveHealth';
+import {useLiveHealth} from '@/lib/operation/client/live-health-client';
 import {headerInboxSignal} from '@/lib/operation/inboxPresentation';
 import {ligeiroCashChecks} from '@/lib/operation/ligeiro-attention';
 import {LigeiroNote} from '@/components/assistant/LigeiroNote';
@@ -82,9 +83,11 @@ export function useOperationalAlerts(){
  const visibleProjection=useMemo(()=>({...projection,visibleActionRows:projection.visibleActionRows.filter(row=>row.key!=='notice-consent'||!reminders.consent)}),[projection,reminders.consent]);
  const lowStock=lowProducts.length;
  const cashChecks=useCashChecks();
- const actionCount=visibleProjection.visibleActionRows.length+Number(lowStock>0&&!reminders.stock)+cashChecks.length;
+ // Ordem v2: serviço em atenção conta como frente de atenção; nunca "0 frentes" com item pedindo atenção na central.
+ const healthAffected=useLiveHealth().rows.filter(row=>row.state==='attention'||row.state==='unavailable'||row.state==='recovering').length;
+ const actionCount=visibleProjection.visibleActionRows.length+Number(lowStock>0&&!reminders.stock)+cashChecks.length+healthAffected;
  const critical=projection.visibleActionRows.some(row=>row.tone==='red');
- const attention=cashChecks.length>0||(lowStock>0&&!reminders.stock)||visibleProjection.visibleActionRows.some(row=>row.tone==='amber');
+ const attention=healthAffected>0||cashChecks.length>0||(lowStock>0&&!reminders.stock)||visibleProjection.visibleActionRows.some(row=>row.tone==='amber');
  return {scope,projection:visibleProjection,lowStock,reminders,actionCount,critical,attention};
 }
 export function OperationalAlertBell({open,onOpen,onClose}:{open:boolean;onOpen:()=>void;onClose:()=>void}){

@@ -165,3 +165,10 @@ Fila: `docs/ONE-ORDEM-UNICA-V2-20261223.md`. "Aguardando certificação" = imple
 | Movimentar estoque com saldo e quantidade zero | parcial: o caso exato do parecer não foi reproduzido |
 | Inteligência sem data futura | aguardando certificação (datas futuras já são ignoradas no cálculo) |
 | Um único lugar de edição de horários e preferências | aguardando certificação (horários na Loja, preferências em Preferências; o outro lado é leitura com atalho) |
+
+| Item (bloco B, Entregas) | Estado |
+| --- | --- |
+| Saúde dos serviços e Comunicação com estado ou erro acionável; diagnóstico completo | aguardando certificação (VF65); "Não verificado" continua quando o servidor não tem evidência |
+| Sem "servidor real" / "pedidos reais" em HML | aguardando certificação (só restam em comentários de código) |
+| Faixa de homologação fixa | aguardando certificação (correção anterior à ordem) |
+| Alertas sem "0 frentes" com item em atenção | aguardando certificação |
