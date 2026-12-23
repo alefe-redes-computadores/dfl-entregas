@@ -1,4 +1,5 @@
 'use client';
+import { MultiOrderStopCards } from '@/components/deliveries/MultiOrderStopCards';
 import { OrderIdentifierSheet } from '@/components/deliveries/OrderIdentifierSheet';
 import { RoutePickerSheet } from '@/components/deliveries/RoutePickerSheet';
 import { DuplicateOrderDialog } from '@/components/deliveries/DuplicateOrderDialog';
@@ -1161,21 +1162,9 @@ const [routeId, setRouteId] = useState(requestedRouteId);
           </>
         )}
         {origin === 'ifood' && extraIfoodOrders.length > 0 && (
-          <section className="rounded-[24px] border border-violet-500/25 bg-violet-500/[.055] p-3" aria-label="Pedidos na mesma parada">
-            <div className="mb-2 flex items-start justify-between gap-2">
-              <div><p className="text-[10px] font-black text-violet-300">Lote iFood · {extraIfoodOrders.length + 1} {(extraIfoodOrders.length + 1)===1?'pedido':'pedidos'}</p><p className="mt-1 text-[10px] text-zinc-400">Toque no número para editar cada pedido. Salve todos no final.</p></div>
-              <UsersRound size={16} className="shrink-0 text-violet-300" />
-            </div>
-            <div role="tablist" aria-label="Alternar pedido da parada" className="flex gap-2 overflow-x-auto pb-1">
-              {([{id:'primary',orderId}, ...extraIfoodOrders] as Array<{id:string;orderId:string}>).map((draft, index) => (
-                <button type="button" key={draft.id} role="tab" aria-selected={activeDraftId === draft.id}
-                  onClick={() => setActiveDraftId(draft.id)}
-                  className={`min-h-10 shrink-0 rounded-xl border px-3 text-xs font-black transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-400 ${activeDraftId === draft.id ? 'border-violet-400/60 bg-violet-400/15 text-violet-200' : 'border-zinc-800 bg-zinc-950/60 text-zinc-400'}`}>
-                  #{draft.orderId || `Pedido ${index + 1}`}
-                </button>
-              ))}
-            </div>
-          </section>
+          <MultiOrderStopCards activeId={activeDraftId} onEdit={id => { setActiveDraftId(id); window.setTimeout(() => document.getElementById('dfl-delivery-order')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); }}
+            orders={[{ id: 'primary', orderId, ifoodId }, ...extraIfoodOrders.map(draft => ({ id: draft.id, orderId: draft.orderId, ifoodId: draft.ifoodId }))]}
+            onRemove={id => { setExtraIfoodOrders(current => current.filter(draft => draft.id !== id)); if (activeDraftId === id) setActiveDraftId('primary'); }} />
         )}
         {/* IDENTIFICADORES DO IFOOD */}
         {origin === 'ifood' && (

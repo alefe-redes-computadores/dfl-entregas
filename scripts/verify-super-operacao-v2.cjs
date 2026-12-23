@@ -44,7 +44,7 @@ const checks = [
   ],
   [
     'multi pedido melhorado',
-    (f.n.includes('Usar cliente principal nos pedidos') || (f.n.includes('role="tablist"') && f.n.includes('setActiveDraftId(draft.id)') && f.n.includes("Salvar ${extraIfoodOrders.length + 1} ${(extraIfoodOrders.length + 1)===1?'pedido':'pedidos'}"))),
+    (f.n.includes('Usar cliente principal nos pedidos') || (f.n.includes('<MultiOrderStopCards') && require('node:fs').readFileSync('components/deliveries/MultiOrderStopCards.tsx','utf8').includes('role="tablist"') && f.n.includes('setActiveDraftId(id)') && f.n.includes("Salvar ${extraIfoodOrders.length + 1} ${(extraIfoodOrders.length + 1)===1?'pedido':'pedidos'}"))),
   ],
   [
     'ranking exclui operacional',
