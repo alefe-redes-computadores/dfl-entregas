@@ -283,10 +283,17 @@ function Content() {
           <MonthMetric icon={CalendarDays} label="Coletas pendentes" value={String(monthDays.reduce((sum,day)=>sum+day.collections.filter(s=>s.status!=='recebido'&&s.status!=='conferido').length,0))}/>
           <MonthMetric
             icon={CircleDollarSign}
-            label="Bruto registrado"
+            label="Bruto já acertado"
             value={money(monthSettlement)}
             tone="green"
           />
+          {/* Sem acerto registrado o total fica em zero: dizer quantos dias ainda faltam, sem estimar valor. */}
+          {motoboy.settlement_required!==false&&<MonthMetric
+            icon={CalendarDays}
+            label="Dias a acertar"
+            value={String(monthDays.filter(day=>!day.settlement&&day.deliveries.some(delivery=>delivery.completed)).length)}
+            tone="amber"
+          />}
           <MonthMetric
             icon={ReceiptText}
             label="Ajustes registrados"
