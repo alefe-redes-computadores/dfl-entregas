@@ -98,7 +98,7 @@ function MotoboysPageView() {
         <Metric icon={UsersRound} value={motoboys.length} label="Motoboys" />
         <Metric icon={UserCheck} value={activeCount} label="Ativos" />
         <Metric icon={Bike} value={context.dayRoutes.length} label="Rotas do período" />
-        <Small value={roster?String(roster.motoboyIds.length):'Sem registro'} label="Equipe confirmada"/><Small value={String(onRouteIds.size)} label="Em rota"/><Small value={String(pendingIds.size)} label="Acertos a conferir"/>
+        {roster&&<Small value={String(roster.motoboyIds.length)} label="Equipe confirmada"/>}{onRouteIds.size>0&&<Small value={String(onRouteIds.size)} label="Em rota"/>}{pendingIds.size>0&&<Small value={String(pendingIds.size)} label="Acertos a conferir"/>}
       </div>
       <p className="mt-2 border-t border-zinc-800/70 pt-1.5 text-[10px] font-medium text-zinc-500">{dateKey.split('-').reverse().join('/')} · cadastro ativo não significa presença.</p>
     </section>

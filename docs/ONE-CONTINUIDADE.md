@@ -186,4 +186,4 @@ Fila: `docs/ONE-ORDEM-UNICA-V2-20261223.md`. "Aguardando certificação" = imple
 | Seletor de endereço sem folha branca nativa | a verificar |
 | Cadastro unificado (Nova entrega, Nova rota, Despesa) | aguardando certificação |
 | Toasts abaixo do título | aguardando certificação |
-| Minha Loja sem zeros e indicadores repetidos; Motoboys com menos blocos | a fazer |
+| Minha Loja sem zeros e indicadores repetidos; Motoboys com menos blocos | aguardando certificação |
