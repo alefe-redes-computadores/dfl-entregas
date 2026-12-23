@@ -41,6 +41,12 @@ function domainDelivery(item:Item):Delivery {
 }
 /** Devolvido à loja: continua não concluído, porém fora da fila da rua. */
 const returnedToStore = (data: Raw) => isAwaitingRedelivery(data as Parameters<typeof isAwaitingRedelivery>[0]);
+const returnOf = (data: Raw) => data.return_to_store as { attempt_id: string; at: string; reason: string };
+const resumedAttempt = (data: Raw) => {
+  const value = data.redispatch as { after_attempt_id?: unknown; at?: unknown } | null | undefined;
+  return !returnedToStore(data) && typeof value?.after_attempt_id === 'string' && value.after_attempt_id &&
+    Number.isFinite(Date.parse(String(value.at))) ? { id: value.after_attempt_id, at: String(value.at) } : null;
+};
 const queuedStop = (group: Stop) => group.pending.some(member => !returnedToStore(member.data));
 
 function physicalStopKey(item:Item) {return deliveryStopKey(domainDelivery(item));}
@@ -128,6 +134,7 @@ function eventOccurredAt(
     );
   }
 
+  if (type === 'delivery.failed') return returnOf(delivery).at;
   if (type === 'delivery.pickup_ready') return str(delivery.pickup_ready_at) || occurredAt(delivery, route);
   if (type === 'delivery.kitchen_preparing') return str(delivery.preparation_started_at) || occurredAt(delivery, route);
   if (type === 'delivery.kitchen_ready') return str(delivery.preparation_ready_at) || occurredAt(delivery, route);
@@ -159,6 +166,8 @@ function eventOccurredAt(
 
 function eventTypes(delivery: Raw, route: Raw | undefined, pendingIndex: number, pendingStops: number, totalStops: number) {
   if (str(delivery.source_system) === 'dfl_site' && /cancel/i.test(str(delivery.site_order_status))) return [] as const;
+  // Falha só é informada com devolução física à loja e com a emissão ligada (depois que o Site souber retomar).
+  if (!bool(delivery.completed) && returnedToStore(delivery) && process.env.DFL_DELIVERY_FAILED_EMIT === '1') return ['delivery.failed'] as const;
   if (bool(delivery.completed)) {
     // A commercial close echoed by Site is not a physical handoff.
     if(delivery.operational_completion_source==='dfl_site' ||
@@ -540,6 +549,8 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
       preparationReadyAt: str(item.data.preparation_ready_at) || null,
       failedReason: null,
       ...(recoveryReplay ? { recoveryReplay: true } : {}),
+      // Enviado mesmo com a emissão de falha desligada, para não prender pedido já marcado como falho.
+      ...(resumedAttempt(item.data) ? { afterAttemptId: resumedAttempt(item.data)!.id } : {}),
     };
 
     // R82: eventos reais de cozinha independentes da rota e de seus eventos
@@ -575,7 +586,11 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
             deliveryId: item.id,
             routeId: routeId || null,
             startedAt: str(route?.started_at) || str(route?.departure_time),
+            // Só quando houve nova tentativa: a volta à mesma rota não pode repetir o evento anterior.
+            ...(resumedAttempt(item.data) ? { afterAttemptId: resumedAttempt(item.data)!.id } : {}),
           }
+        : type==='delivery.failed'
+        ? {type,deliveryId:item.id,attemptId:returnOf(item.data).attempt_id}
         : type==='delivery.completed'
         ? {type,deliveryId:item.id,externalOrderId:payload.externalOrderId,completedAt:payload.completedAt}
         : { type, payload };
@@ -590,7 +605,8 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
       );
       // New deterministic dispatch identity repairs a previously acknowledged
       // but commercially deferred snapshot. Old dispatches are status-only.
-      const dispatchAt=type==='delivery.out_for_delivery' ? eventOccurredAt(type,item.data,route,routeItems) : '';
+      // A saída retomada nunca pode parecer anterior à reinserção.
+      const dispatchAt=type==='delivery.out_for_delivery' ? latestIso([eventOccurredAt(type,item.data,route,routeItems),resumedAttempt(item.data)?.at||'']) : '';
       const dispatchHistorical=Boolean(dispatchAt) && Date.now()-Date.parse(dispatchAt)>30*60_000;
       const prefix=isStatusRecoveryEvent?'recovery-v17-4-':type==='delivery.completed'
         ? recoveryReplay?'terminal-r18-recovery-':'terminal-r18-' :
@@ -609,7 +625,9 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
           event_id: eventId, event_type: type, occurred_at: dispatchAt || eventOccurredAt(type, item.data, route, routeItems),
           source_system: 'dfl_entregas', entity_type: 'delivery', entity_id: item.id,
           correlation_id: str(item.data.external_order_id),
-          payload:dispatchHistorical ? {...payload,recoveryReplay:true} : payload,
+          payload:type==='delivery.failed'
+            ? {...payload,attemptId:returnOf(item.data).attempt_id,failedReason:returnOf(item.data).reason}
+            : dispatchHistorical ? {...payload,recoveryReplay:true} : payload,
         }),
       });
     }

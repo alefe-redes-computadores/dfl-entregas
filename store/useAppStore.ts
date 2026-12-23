@@ -3018,6 +3018,8 @@ export const useAppStore = create<AppState>()(
           ...(siteCashProof?{site_cash_pix_conversion_v1:siteCashProof}:{}),
           ...(convertingCashToPix?{change_for:undefined}:{}),
           ...(routeChanged && isAwaitingRedelivery(deliveryToUpdate) ? {return_to_store:null} : {}),
+          ...(deliveryToUpdate.return_to_store && (updatedData.return_to_store === null || (routeChanged && isAwaitingRedelivery(deliveryToUpdate)))
+            ? {redispatch:{after_attempt_id:deliveryToUpdate.return_to_store.attempt_id,at:now}} : {}),
           ...(routeChanged && nextRouteId
             ? {
                 order_index: movedOrderIndex,

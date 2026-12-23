@@ -524,6 +524,8 @@ export interface Delivery {
   delivery_attempts?: import('@/lib/delivery-attempts').DeliveryAttempt[];
   /** Devolvido fisicamente a loja, sem baixa, venda nova ou cancelamento. */
   return_to_store?: import('@/lib/operation/return-to-store').DeliveryReturnToStore | null;
+  /** Reinserção após devolução: a nova saída informa qual tentativa ela retoma. */
+  redispatch?: { after_attempt_id: string; at: string } | null;
   drinks?: string;
   /** Explicit local catalog selections; legacy drinks text retains commercial authority. */
   drinks_catalog_links?: import('@/lib/operation/beverage-normalization').BeverageCatalogLink[];

@@ -22,4 +22,13 @@ assert.strictEqual(core.hasCurrentAttempt({completed:false,route_id:'r1',deliver
 assert.strictEqual(core.hasCurrentAttempt({completed:false,route_id:'r2',delivery_attempts:[attempt,{...attempt,id:'t2',at:'2026-12-23T14:00:00.000Z',route_id:'r2'}],return_to_store:{attempt_id:'t2',route_id:'r2',at,reason:'no_response'}}),true,'segunda falha volta a valer');
 const src=fs.readFileSync(path.join(root,'lib/integration/server/reverseReconciler.ts'),'utf8');
 assert(src.includes('stopGroups[stopIndex - 1]?.pending.length === 0'),'parada devolvida não conta como anterior concluída');
-console.log('retentativas passo 1: OK');
+// Passo 2: falha só com a emissão ligada; reinserção registrada e informada na nova saída.
+process.env.DFL_DELIVERY_FAILED_EMIT='1';
+assert.deepStrictEqual(rec.__types(returned,route,-1,1,2),['delivery.failed']);
+assert.deepStrictEqual(rec.__types(returned,{...route,status:'fechada'},-1,1,2),['delivery.failed'],'rota encerrada não apaga a falha');
+assert.deepStrictEqual(rec.__types({...returned,completed:true,completed_at:at},route,-1,1,2),['delivery.completed']);
+delete process.env.DFL_DELIVERY_FAILED_EMIT;
+assert(src.includes('afterAttemptId: resumedAttempt(item.data)!.id'));
+const store=fs.readFileSync(path.join(root,'store/useAppStore.ts'),'utf8');
+assert(store.includes('redispatch:{after_attempt_id:deliveryToUpdate.return_to_store.attempt_id,at:now}'));
+console.log('retentativas passos 1 e 2: OK');
