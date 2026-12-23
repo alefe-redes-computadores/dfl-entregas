@@ -64,3 +64,11 @@ Feito no cartão de pedido da Home e da rota (`DeliveryCard`). A conferir em seq
 Regra anti-congelamento em AGENTS.md. Ordem: DE15 (linha única de pedido), DE10 (rota contínua), DE09 (fase), DE11, DE14, DE12/DE13; depois estender a Pedidos, Loja e Relatórios. Cada item só conta como feito com captura conferida.
 
 Estado DE09–DE15 (23/12/2026): aplicados na Home (linha única de pedido, rota contínua com resumo por fase, desempenho sob demanda, operação tranquila, histórico com horário e valor). A estender: Pedidos, Loja, Relatórios, detalhe da rota e demais superfícies equivalentes.
+
+## Maturidade visual transversal (23/12/2026)
+
+Causa encontrada: Inter e Poppins eram declaradas e não carregadas; o aparelho usava a fonte do sistema e o laboratório, não. Corrigido com Figtree hospedada no app e nas imagens, pesos e bordas calibrados nos tokens, Ligeiro com identidade única (inclusive na imagem de checklist), Pedidos em lista, indicadores de Loja/Relatórios sem caixas coloridas.
+
+`b3a102cb`: gate local, CI e laboratório de navegador (320–430 px) verdes. `c0a1852a`: gate local verde; prévia da mensagem formatada e imagem de checklist.
+
+Ainda abaixo do padrão: cadastro de pedido (leitor iFood), cartões aninhados no detalhe da rota, modais/menus/formulários sem revisão visual tela a tela, imagens de acerto e de ganhos sem conferência renderizada, mensagens.
