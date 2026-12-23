@@ -810,16 +810,13 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
   return (
     <>
       <div data-dfl-op-card="true" data-dfl-op-card-expanded={isExpanded ? "true" : "false"} data-dfl-op-card-pinned={orderLocked ? "true" : "false"} data-dfl-op-card-state={stopCompleted ? "concluida" : isUrgent ? "urgente" : "pendente"} data-dfl-route-id={route.id} data-dfl-stop-id={delivery.id} data-dfl-stop-index={canReorder ? position : undefined} className={clsx(
-          "relative overflow-hidden rounded-[18px] transition-colors duration-150",
-          stopCompleted ? "opacity-80" : "shadow-sm",
+          "relative overflow-hidden transition-colors duration-150",
+          stopCompleted && "opacity-80",
           isUrgent && !stopCompleted && "shadow-[0_0_15px_rgba(239,68,68,0.15)] border border-red-500/40",
           orderLocked && !stopCompleted && "ring-1 ring-amber-400/50",
           isNeighbor && !stopCompleted && "border-amber-500/30",
-          isExpanded
-            ? "bg-zinc-900 border border-amber-500/35 shadow-[0_14px_34px_rgba(0,0,0,0.32)]"
-            : stopCompleted
-              ? "bg-zinc-900/24 border border-emerald-500/12"
-              : "bg-zinc-900/35 border border-zinc-800/70"
+          // DE10: paradas formam uma lista contínua; só a parada aberta ganha moldura.
+          isExpanded ? "rounded-2xl border border-amber-500/35" : "border-b border-zinc-800"
         )}
       >
 
@@ -1083,7 +1080,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                           aria-busy={copyBusy}
                           aria-label={copyBusy ? 'Copiando mensagem' : isGroupedStop ? 'Copiar mensagem da parada' : 'Copiar mensagem do pedido'}
                           title={isGroupedStop ? "Copiar todos os pedidos da parada" : "Copiar mensagem do pedido"}
-                          className="flex h-12 min-w-[40px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl border border-emerald-500/25 bg-emerald-500/[.065] text-emerald-300 disabled:opacity-40 active:bg-emerald-500/15"
+                          className="flex h-12 min-w-[40px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-emerald-300 disabled:opacity-40 active:bg-emerald-500/15"
                         >
                           {copyBusy ? <LoaderCircle size={15} className="shrink-0 animate-spin" /> : <Copy size={15} className="shrink-0" />}
                           <span className="text-[9px] font-bold">{copyBusy ? 'Copiando...' : 'Copiar'}</span>
@@ -1098,20 +1095,20 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                           aria-busy={copyBusy}
                           aria-label={copyBusy ? 'Copiando mensagem' : isGroupedStop ? 'Copiar mensagem da parada' : 'Copiar mensagem do pedido'}
                           title={isGroupedStop ? 'Copiar todos os pedidos desta parada' : 'Copiar mensagem deste pedido'}
-                          className="flex h-12 min-w-[40px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl border border-emerald-500/25 bg-emerald-500/[.065] text-emerald-300 disabled:opacity-40 active:bg-emerald-500/15"
+                          className="flex h-12 min-w-[40px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-emerald-300 disabled:opacity-40 active:bg-emerald-500/15"
                         >
                           {copyBusy ? <LoaderCircle size={15} className="animate-spin" /> : <Copy size={15} />}<span className="text-[9px] font-bold">{copyBusy ? 'Copiando' : 'Copiar'}</span>
                         </button>
                       )}
-                      {!isGroupedStop&&navigationLinks?.maps&&<a href={navigationLinks.maps} target="_blank" rel="noopener noreferrer" data-no-card-swipe="true" aria-label="Abrir destino no mapa" onClick={event=>event.stopPropagation()} className="flex h-12 min-w-[40px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl border border-sky-500/25 bg-sky-500/[.06] text-sky-300"><Navigation size={15}/><span className="text-[9px] font-bold">Mapa</span></a>}
-                      {normalizedWhatsappPhone && <a href={`https://wa.me/${normalizedWhatsappPhone}?text=${encodeURIComponent('Olá! Sou o entregador da Da Família Lanches e já cheguei com seu pedido. Estou no portão.')}`} target="_blank" rel="noreferrer" aria-label="Chamar cliente no WhatsApp" onClick={event=>event.stopPropagation()} className="flex h-12 min-w-[40px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl border border-emerald-500/20 bg-emerald-500/[.05] text-emerald-300"><MessageCircle size={15}/><span className="text-[9px] font-bold">Mensagem</span></a>}
+                      {!isGroupedStop&&navigationLinks?.maps&&<a href={navigationLinks.maps} target="_blank" rel="noopener noreferrer" data-no-card-swipe="true" aria-label="Abrir destino no mapa" onClick={event=>event.stopPropagation()} className="flex h-12 min-w-[40px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-sky-300"><Navigation size={15}/><span className="text-[9px] font-bold">Mapa</span></a>}
+                      {normalizedWhatsappPhone && <a href={`https://wa.me/${normalizedWhatsappPhone}?text=${encodeURIComponent('Olá! Sou o entregador da Da Família Lanches e já cheguei com seu pedido. Estou no portão.')}`} target="_blank" rel="noreferrer" aria-label="Chamar cliente no WhatsApp" onClick={event=>event.stopPropagation()} className="flex h-12 min-w-[40px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-emerald-300"><MessageCircle size={15}/><span className="text-[9px] font-bold">Mensagem</span></a>}
                       <Link
                          href={withCurrentOperationalReturnTo(`/entregas/editar?id=${encodeURIComponent(delivery.id)}${operationalDateQuery}`)}
                          data-no-card-swipe="true"
                          onClick={(event) => { event.stopPropagation();event.preventDefault();impact(ImpactStyle.Light);router.push(withCurrentOperationalReturnTo(`/entregas/editar?id=${encodeURIComponent(delivery.id)}${operationalDateQuery}`,true)); }}
                          aria-label="Editar pedido sem expandir o card"
                          title="Editar pedido"
-                         className="flex h-12 min-w-[40px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl border border-zinc-700 bg-zinc-950/80 text-zinc-300 active:bg-zinc-800"
+                         className="flex h-12 min-w-[40px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-zinc-300 active:bg-zinc-800"
                        ><Pencil size={15} /><span className="text-[9px] font-bold">Editar</span></Link>
 
                     </div>

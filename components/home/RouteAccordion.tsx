@@ -1,4 +1,5 @@
 'use client';
+import { deliveryCustomerDisplayName } from '@/lib/delivery-presentation';
 import { amountBR } from '@/lib/format-money';
 import { resolveProfileAvatar } from '@/components/customers/ProfileAvatar';
 import { PremiumButton } from '@/components/ui/premium';
@@ -237,6 +238,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
     departureChangeShortfalls([route], deliveries).length ? 'troco' : '',
     deliveries.some((d) => d.origin === 'ifood' && !d.completed && !orderConfirmationCode(d.confirmation_code)) ? 'código iFood' : '',
   ].filter(Boolean), [route, deliveries]);
+  const changeShortfall = useMemo(() => departureChangeShortfalls([route], deliveries)[0]?.shortfall || 0, [route, deliveries]);
   const returnedCount = useMemo(() => routeRows.filter(isAwaitingRedelivery).length, [routeRows]);
   const { sortedDeliveries, pendingDeliveries, neighborMeta, stopMeta, allStopGroups, pendingStopGroups } = useOptimizedDeliveries(deliveries, getCustomerById, customers);
   // Derived operational figures share one snapshot instead of regrouping per JSX render.
@@ -248,6 +250,8 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
   }, [deliveries, allStopGroups, pendingStopGroups]);
   const visibleStopGroups=useMemo(()=>allStopGroups.filter(group=>stopFilter==='all'||(stopFilter==='pending'?group.pending.length>0:group.pending.length===0)),[allStopGroups,stopFilter]);
   const attentionCount=useMemo(()=>routeStopBriefing(sortedDeliveries).filter(stop=>stop.pending>0&&(stop.needsAddress||stop.missingIfoodCode>0)).length,[sortedDeliveries]);
+  const nextStop = pendingStopGroups[0]?.pending[0] || pendingStopGroups[0]?.representative;
+  const nextStopName = nextStop ? deliveryCustomerDisplayName(nextStop, getCustomerById(nextStop.customer_id)?.name) : '';
   const operationalRouteDate = routeDate(route);
   const operationalRouteDateKey = operationalRouteDate ? dateKey(operationalRouteDate) : '';
   const routeDetailsHref = operationalRouteDateKey
@@ -1075,7 +1079,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
   };
 
   return (
-    <div data-dfl-op-route="true" data-dfl-op-route-state={isNotStarted ? "montando" : isInProgress ? "na-rua" : "concluida"} data-dfl-op-route-expanded={isOpen ? "true" : "false"} className={clsx("overflow-hidden rounded-[20px] border transition-colors duration-150 relative", isNotStarted ? "bg-zinc-900/60 border-zinc-700/80" : isInProgress ? "bg-zinc-900/70 border-zinc-600/70" : "bg-emerald-500/10 border-emerald-500/30 shadow-[0_0_15px_rgba(16,185,129,0.05)]")}>
+    <div data-dfl-op-route="true" data-dfl-op-route-state={isNotStarted ? "montando" : isInProgress ? "na-rua" : "concluida"} data-dfl-op-route-expanded={isOpen ? "true" : "false"} className={clsx("overflow-hidden rounded-[20px] border transition-colors duration-150 relative", isNotStarted ? "bg-zinc-900 border-zinc-700/80" : isInProgress ? "bg-zinc-900 border-zinc-600/70" : "bg-emerald-500/10 border-emerald-500/30 shadow-[0_0_15px_rgba(16,185,129,0.05)]")}>
       {totalDeliveries > 0 && isInProgress && !isCompleted && (
         <div className="absolute top-0 left-0 h-1 bg-zinc-800 w-full">
           <div role="progressbar" aria-label={`Progresso da rota ${route.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPercent} className="h-full bg-emerald-500 transition-all duration-500" style={{ width: `${progressPercent}%` }} />
@@ -1144,29 +1148,32 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
           <span>{isReview ? 'Revise os dados e conclua a conferência. O encerramento original será preservado.' : storeSettings.autoCloseCompletedRoutes !== false ? 'Todas as paradas foram atendidas. Retornos, se houver, continuam na fila de reentrega.' : 'Todas as paradas foram atendidas. Finalize a rota quando estiver pronto.'}</span>
         </div>
       )}
-      {isOpen && totalStops>0 && <section aria-label="Resumo operacional da rota" className="mx-3 mb-2 space-y-2 rounded-xl border border-zinc-800 bg-zinc-950/30 p-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"><strong className="text-xs font-black tabular-nums text-zinc-100">{totalStops-pendingStopsCount} de {totalStops} {totalStops===1?'parada concluída':'paradas concluídas'}</strong>{!isVirtualRoute&&<span className="text-[11px] font-semibold text-sky-300">{routeOrganizationLabel(pendingDeliveries.length?pendingDeliveries:deliveries,route.id)}</span>}</div>
+      {/* DE09/DE10: o resumo muda com a fase e faz parte da própria rota, sem caixa. */}
+      {isOpen && totalStops>0 && <section aria-label="Resumo operacional da rota" className="mx-3 space-y-2 border-t border-zinc-800/80 py-3">
+        {isNotStarted ? <>
+          {route.change_money > 0 && <p className="flex items-baseline justify-between gap-2"><span className="text-[11px] font-semibold text-zinc-400">Fundo de troco</span><strong className="text-base font-black tabular-nums text-zinc-100">{isPrivacyMode ? 'R$ •••••' : `R$ ${amountBR(route.change_money)}`}</strong></p>}
+          {changeShortfall > 0 && <p className="text-xs font-bold text-amber-300">Faltam {isPrivacyMode ? 'R$ •••' : `R$ ${amountBR(changeShortfall)}`} de troco: reforce o fundo ou combine Pix antes da saída.</p>}
+          {routeChecks.includes('código iFood') && <p className="text-xs font-bold text-amber-300">Conferir código iFood antes da entrega.</p>}
+        </> : <>
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"><strong className="text-xs font-black tabular-nums text-zinc-100">{totalStops-pendingStopsCount} de {totalStops} {totalStops===1?'parada concluída':'paradas concluídas'}</strong>{route.change_money > 0 && <span className="text-[11px] tabular-nums text-zinc-400">Fundo de troco: {isPrivacyMode ? 'R$ •••••' : `R$ ${amountBR(route.change_money)}`}</span>}</div>
+          <div className="flex items-center gap-2"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-800"><div className="h-full rounded-full bg-emerald-400" style={{width:`${progressPercent}%`}}/></div><span className="text-[10px] font-bold tabular-nums text-zinc-400">{Math.round(progressPercent)}%</span></div>
+          {!isCompleted && nextStopName && <p className="text-[11px] text-zinc-400">Próxima parada na sequência: <strong className="text-zinc-100">{nextStopName}</strong></p>}
+        </>}
+        {!isVirtualRoute&&<p className="text-[11px] text-zinc-500">{routeOrganizationLabel(pendingDeliveries.length?pendingDeliveries:deliveries,route.id)}</p>}
         {totalDeliveries!==totalStops&&<p className="text-[11px] tabular-nums text-zinc-400">{totalDeliveries} {totalDeliveries===1?'pedido':'pedidos'} · {pendingDeliveriesCount} {pendingDeliveriesCount===1?'pendente':'pendentes'}</p>}
-        <div className="flex items-center gap-2"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-800"><div className="h-full rounded-full bg-emerald-400" style={{width:`${progressPercent}%`}}/></div><span className="text-[10px] font-bold tabular-nums text-zinc-400">{Math.round(progressPercent)}%</span></div>
         {/* Sem parada concluída os três filtros mostrariam a mesma lista. */}
         {(pendingStopsCount < totalStops || stopFilter !== 'all') && <OperationalFilterBar<StopFilter> label="Filtrar paradas da rota" value={stopFilter} onChange={changeStopFilter} options={[{value:'all',label:'Todas',count:totalStops},{value:'pending',label:'Pendentes',count:pendingStopsCount},{value:'completed',label:'Concluídas',count:totalStops-pendingStopsCount}]}/>}
       </section>}
 
       {isOpen && !emptyAssembly && (
-        <div className="flex flex-col gap-2.5 border-t border-zinc-800/80 p-3.5 pt-3 pb-4">
+        <div className="flex flex-col gap-1 border-t border-zinc-800/80 px-2 pt-2 pb-4">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <span className="text-xs font-black text-zinc-200">Paradas · {totalStops}</span>
             {!isVirtualRoute&&!isCompleted&&attentionCount>0&&<button type="button" onClick={()=>{setRouteToolsOpen(true);}} className="min-h-9 text-[11px] font-bold text-amber-300">{attentionCount} com atenção</button>}
-            {route.change_money > 0 && (
-              <span className="flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-bold text-amber-500">
-                <Wallet size={13} /> Fundo de troco: {isPrivacyMode ? 'R$ •••••' : `R$ ${amountBR(route.change_money)}`}
-              </span>
-            )}
-
             {!isCompleted && !isVirtualRoute && clientsWithPhone.length > 0 && (
               <button
                 onClick={() => setIsDispatchModalOpen(true)}
-                className="flex items-center gap-1 bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 px-3 py-1 rounded-full text-xs font-bold active:scale-95 transition-all shadow-sm"
+                className="flex min-h-11 items-center gap-1.5 px-1 text-xs font-bold text-emerald-300 active:scale-95"
               >
                 <Send size={12} /> Avisar Clientes ({clientsWithPhone.length})
               </button>
@@ -1234,7 +1241,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
             })
           )}
 
-          {!isVirtualRoute && !isCompleted && sortedDeliveries.length>0 && route.status==='aberta'&&<section data-dfl-route-tools-r4="true" className="rounded-2xl border border-zinc-800 bg-zinc-950/35">
+          {!isVirtualRoute && !isCompleted && sortedDeliveries.length>0 && route.status==='aberta'&&<section data-dfl-route-tools-r4="true" className="border-t border-zinc-800">
             <button type="button" aria-label="Ferramentas da rota" aria-expanded={showRouteTools} aria-controls={`route-toolbar-${route.id}`} onClick={()=>{void safeRouteHaptic();setRouteToolsOpen(!showRouteTools);setSequenceExpanded(false);setSequenceShowAll(false);}} className="flex min-h-14 w-full items-center gap-3 p-3 text-left"><Wrench size={19} className="shrink-0 text-zinc-400"/><span className="min-w-0 flex-1"><strong className="block text-xs font-black text-zinc-100">Ferramentas da rota</strong><small className="mt-1 block text-[10px] text-zinc-400">Sequência, compartilhamento e trajeto</small></span><ChevronDown size={16} className={clsx('shrink-0 text-zinc-500',showRouteTools&&'rotate-180')}/></button>
             {showRouteTools&&<div id={`route-toolbar-${route.id}`} className="space-y-2 border-t border-zinc-800 p-2">
       {showRouteTools && !isCompleted && !isVirtualRoute && totalStops>0 && (
