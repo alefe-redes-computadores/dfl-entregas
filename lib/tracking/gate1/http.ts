@@ -60,7 +60,8 @@ export async function issue(req: NextRequest) {
     // Materialize only evidence persisted by the existing operational source.
     await reconcileConfirmedEvents(ctx.c.tenant,deliveryId);
     const issued = await issueGrant({tenant:ctx.c.tenant,deliveryId,actorUid:ctx.uid,
-      idempotencyKey:v.idempotency_key as string,ttlMinutes:Number(v.requested_ttl_minutes),c:ctx.c});
+      idempotencyKey:v.idempotency_key as string,ttlMinutes:Number(v.requested_ttl_minutes),c:ctx.c,
+      reusable:ctx.c.link_policy==='reusable_v1'});
     if (issued.state === 'issued') return json({contract:'dfl.tracking.access',version:1,
       grant_id:issued.grant_id,opaque_token:issued.token,expires_at:issued.expires_at,status:'issued'},201);
     if (issued.state === 'already_active' || issued.state === 'already_processed') return err(409);
@@ -91,6 +92,8 @@ export async function authorize(req: NextRequest) {
     if (ctx.state !== 'ok') return err(ctx.state === 'invalid'?401:ctx.state === 'replay'?409:503);
     if (!(await allowTokenExchangeAttempt(req))) return err(429);
     const session = await exchangeToken(ctx.c.tenant,p.data.opaque_token);
+    if (session && 'closed' in session) return json({error:{code:session.closed==='revoked'?'TRACKING_REVOKED':'TRACKING_EXPIRED',
+      message:session.closed==='revoked'?'Este link foi cancelado pela loja.':'Este link já não está disponível.'}},410);
     return session ? json({contract:'dfl.tracking.access',version:1,authorized:true,
       scope_handle:session.session_token,scope_expires_at:session.expires_at}) : err();
   } catch { return err(503); }

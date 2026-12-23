@@ -46,7 +46,8 @@ ok(http.includes('hasCommercialAcceptance(ctx.c.tenant,snap.data)'),'acceptance 
 ok(store.includes('if (old.status === \'active\') return { state: \'already_active\''),'existing active grant returns 409');
 ok(store.includes('const tokenHash = hexSha256(plain)'),'hash token storage');
 ok(store.includes('const result = await adminDb.runTransaction'),'grant issued transactionally');
-ok(store.includes("exchange_policy: 'single_use_v1'"),'single-use exchange policy');
+// D05 (dono, 23/12): reutilizável só com a capacidade ligada; o padrão segue de uso único (comportamento em test-d05-reusable-link).
+ok(store.includes("const policy = input.reusable ? 'reusable_v1' : 'single_use_v1'"),'single-use exchange policy by default');
 ok(store.includes("Object.prototype.hasOwnProperty.call(raw, 'consumed_at')"),'single-use consumed guard');
 ok(admin.includes('CUSTOMER_TRACKING_ORIGIN = \''+siteURL+'\''),'fixed allowed site host');
 ok(admin.includes("origin:currentInspection.delivery.origin"),'server-checked origin, not arbitrary input');

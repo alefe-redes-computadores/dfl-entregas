@@ -82,6 +82,16 @@ export function mayIssueNewTrackingGrant(d: Raw): boolean {
   if (d.fulfillment_mode != null && !['delivery','pickup'].includes(String(d.fulfillment_mode))) return false;
   return true;
 }
+/** D05 (dono, 23/12/2026): o link vale por todo o ciclo do pedido e mais 48 h, só consulta, após o encerramento
+ * definitivo. Sem teto enquanto o pedido está aberto; desfazer a baixa reabre. Encerrado sem horário confiável: vencido. */
+export const REUSABLE_AFTER_CLOSE_MS = 48 * 60 * 60_000;
+export function reusableAccessEndsAt(d: Raw): number {
+  const cancelled = commercialState(d.site_order_status) === 'cancelled';
+  if (d.completed !== true && d.operational_dismissed_at == null && !cancelled) return Infinity;
+  const closedAt = [d.completed === true ? d.completed_at : null, d.operational_dismissed_at, cancelled ? d.site_order_status_updated_at : null]
+    .map(iso).filter((v): v is string => Boolean(v)).sort()[0];
+  return closedAt ? Date.parse(closedAt) + REUSABLE_AFTER_CLOSE_MS : 0;
+}
 export function commercialState(v: unknown): TrackingStatus | null {
   const s = text(v, 60).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '_');
   if (['pendente', 'recebido'].includes(s)) return 'received';
