@@ -1,0 +1,150 @@
+diff --git a/lib/integration/reverse-events.ts b/lib/integration/reverse-events.ts
+index ba9a2acd..ffaa1038 100644
+--- a/lib/integration/reverse-events.ts
++++ b/lib/integration/reverse-events.ts
+@@ -1,3 +1,4 @@
++import { isAwaitingRedelivery } from "@/lib/operation/return-to-store";
+ import type { Delivery, Route } from "@/types";
+ import { buildIntegrationEvent, type IntegrationEventEnvelope } from "./contracts";
+ import { deliveryStopKey, groupDeliveriesByStop } from "@/lib/route-stops";
+@@ -51,8 +52,9 @@ export function routeTrackingSnapshot(
+   const groups = groupDeliveriesByStop(routeDeliveries);
+   const key = deliveryStopKey(delivery);
+   const stopIndex = groups.findIndex((group) => group.key === key);
+-  const pendingGroups = groups.filter((group) => group.pending.length > 0);
+-  const pendingIndex = pendingGroups.findIndex((group) => group.key === key);
++  // Devolvido à loja segue pendente, mas não ocupa a fila da rua.
++  const pendingGroups = groups.filter((group) => group.pending.some((item) => !isAwaitingRedelivery(item)));
++  const pendingIndex = isAwaitingRedelivery(delivery) ? -1 : pendingGroups.findIndex((group) => group.key === key);
+   const routeStarted = Boolean(route?.started_at || route?.departure_time);
+ 
+   return {
+diff --git a/lib/integration/server/reverseReconciler.ts b/lib/integration/server/reverseReconciler.ts
+index 28c69941..1904d857 100644
+--- a/lib/integration/server/reverseReconciler.ts
++++ b/lib/integration/server/reverseReconciler.ts
+@@ -1,4 +1,5 @@
+ // READ-GUARD V45B: preservar ativos dfl_site + recuperação limitada; nunca reintroduzir scan histórico completo.
++import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
+ import 'server-only';
+ import { createHash } from 'node:crypto';
+ import { FieldPath, type QueryDocumentSnapshot } from 'firebase-admin/firestore';
+@@ -38,6 +39,10 @@ function stopKey(id: string, data: Raw) {
+ function domainDelivery(item:Item):Delivery {
+   return {...item.data,id:item.id} as unknown as Delivery;
+ }
++/** Devolvido à loja: continua não concluído, porém fora da fila da rua. */
++const returnedToStore = (data: Raw) => isAwaitingRedelivery(data as Parameters<typeof isAwaitingRedelivery>[0]);
++const queuedStop = (group: Stop) => group.pending.some(member => !returnedToStore(member.data));
++
+ function physicalStopKey(item:Item) {return deliveryStopKey(domainDelivery(item));}
+ 
+ /** Reuse the physical identity already used by the route UI. Keep the
+@@ -164,6 +169,8 @@ function eventTypes(delivery: Raw, route: Raw | undefined, pendingIndex: number,
+   }
+   if (str(delivery.fulfillment_mode) === 'pickup') return str(delivery.source_system) === 'dfl_site' && str(delivery.external_order_id) && str(delivery.pickup_ready_at) ? ['delivery.pickup_ready'] as const : [] as const;
+   if (routeClosed(route)) return ['route.completed'] as const;
++  // Nem saída, nem posição, nem "você é o próximo" para quem voltou à loja.
++  if (returnedToStore(delivery)) return [] as const;
+ 
+   // Estar apenas alocado em uma rota NÃO significa estar na rua.
+   // A saída real exige started_at/departure_time da rota.
+@@ -218,10 +225,10 @@ export async function reconcileAuthoritativeRoutePositions(routeId:string|null,d
+    const items:Item[]=memberSnap?memberSnap.docs.map(doc=>({id:doc.id,data:doc.data() as Raw})):
+       lone?.exists&&!str(lone.data()?.route_id).trim()?[{id:lone.id,data:lone.data() as Raw}]:[];
+    const groups=groupReverseRouteStops(items);
+-   const pending=groups.filter(group=>group.pending.length>0);
++   const pending=groups.filter(queuedStop);
+    const selected=items.filter(item=>deliveryIds.includes(item.id)&&
+       item.data.source_system==='dfl_site'&&str(item.data.external_order_id).trim()&&
+-      item.data.fulfillment_mode!=='pickup'&&!bool(item.data.completed)&&!isCancelledSiteDelivery(domainDelivery(item)));
++      item.data.fulfillment_mode!=='pickup'&&!bool(item.data.completed)&&!returnedToStore(item.data)&&!isCancelledSiteDelivery(domainDelivery(item)));
+    const refs=selected.map(item=>adminDb.collection('integration_tracking_position_v1').doc(stableHash(item.id)));
+    const snapshots=await Promise.all(refs.map(ref=>tx.get(ref)));
+    const eventIds:string[]=[];let created=0;
+@@ -496,7 +503,7 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
+     const stopGroups = groupReverseRouteStops(routeItems);
+     const key = physicalStopKey(item);
+     const stopIndex = stopGroups.findIndex((group) => group.key === key && group.deliveries.some(member=>member.id===item.id));
+-    const pendingGroups = stopGroups.filter((group) => group.pending.length > 0);
++    const pendingGroups = stopGroups.filter(queuedStop);
+     const pendingIndex = pendingGroups.findIndex((group) => group.key === key && group.pending.some(member=>member.id===item.id));
+     const started = routeStarted(route);
+     const types = eventTypes(item.data, route, pendingIndex, pendingGroups.length, stopGroups.length)
+diff --git a/lib/tracking/gate1/core.ts b/lib/tracking/gate1/core.ts
+index 189c4817..2b375a2f 100644
+--- a/lib/tracking/gate1/core.ts
++++ b/lib/tracking/gate1/core.ts
+@@ -126,11 +126,20 @@ export interface ConfirmedSnapshot {
+   showCourier?: boolean;
+   showPosition?: boolean;
+ }
++/** Tentativa superada: o pedido saiu da fila de retorno ou mudou de rota. Sem devolução e na mesma rota, ela continua valendo. */
++export function hasCurrentAttempt(d: Raw): boolean {
++  if (d.completed === true || !Array.isArray(d.delivery_attempts)) return false;
++  const latest = (d.delivery_attempts as Raw[]).slice().sort((a, b) => text(a.at).localeCompare(text(b.at))).pop();
++  if (!latest) return false;
++  if (isReturnedToStore(d)) return true;
++  if (latest.returned_to_store === true) return false;
++  return !text(latest.route_id) || text(latest.route_id) === text(d.route_id);
++}
+ function statusFromSnapshot(s: ConfirmedSnapshot, events: TrackingEvent[]): TrackingStatus {
+   const d = s.delivery;
+   if (isCancelled(d)) return 'cancelled';
+   if (d.completed === true && iso(d.completed_at)) return 'delivered';
+-  if (Array.isArray(d.delivery_attempts) && d.delivery_attempts.length > 0 && d.completed !== true) return 'delivery_issue';
++  if (hasCurrentAttempt(d)) return 'delivery_issue';
+   const commercial = commercialState(d.site_order_status);
+   const pickup = d.fulfillment_mode === 'pickup';
+   const started = !pickup && Boolean(iso(s.route?.started_at) || iso(s.route?.departure_time));
+diff --git a/lib/tracking/gate1/readiness.ts b/lib/tracking/gate1/readiness.ts
+index 623a2588..edbbf32e 100644
+--- a/lib/tracking/gate1/readiness.ts
++++ b/lib/tracking/gate1/readiness.ts
+@@ -1,5 +1,5 @@
+ /** DFL R250 — evidence-only owner readiness. No side effects or PII. */
+-import { commercialState, iso, r74MarketplaceConsent, type Raw, type TrackingEvent, type PublicProjection, type TrackingStatus } from './core';
++import { commercialState, hasCurrentAttempt, iso, r74MarketplaceConsent, type Raw, type TrackingEvent, type PublicProjection, type TrackingStatus } from './core';
+ 
+ export type ReadinessLevel = 'ready_for_internal_review' | 'needs_attention' | 'blocked';
+ export type ReadinessSignal = { code: string; severity: 'info' | 'warning' | 'blocker'; label: string };
+@@ -25,7 +25,7 @@ export function readinessOrigin(d: Raw): TrackingInspection['delivery']['origin'
+ export function readinessStatus(d: Raw, route: Raw | null, accepted: boolean): TrackingStatus {
+   if (commercialState(d.site_order_status) === 'cancelled' || d.operational_dismissed_at != null) return 'cancelled';
+   if (d.completed === true && iso(d.completed_at)) return 'delivered';
+-  if (Array.isArray(d.delivery_attempts) && d.delivery_attempts.length && d.completed !== true) return 'delivery_issue';
++  if (hasCurrentAttempt(d)) return 'delivery_issue';
+   if (route && d.route_id === route.id && (iso(route.started_at) || iso(route.departure_time))) return 'out_for_delivery';
+   if (route && d.route_id === route.id) return 'assigned';
+   const commercial = commercialState(d.site_order_status);
+diff --git a/scripts/test-redelivery-step1.cjs b/scripts/test-redelivery-step1.cjs
+new file mode 100644
+index 00000000..126a36df
+--- /dev/null
++++ b/scripts/test-redelivery-step1.cjs
+@@ -0,0 +1,25 @@
++// Retentativas, passo 1: devolvido fora da fila, sem saída/próxima parada; tentativa superada não prevalece.
++const fs=require('fs'),path=require('path'),assert=require('assert'),ts=require('typescript');
++const root=path.resolve(__dirname,'..'),cache={};
++function load(file,extra=''){if(cache[file])return cache[file].exports;const m={exports:{}};cache[file]=m;
++ const out=ts.transpileModule(fs.readFileSync(file,'utf8')+extra,{compilerOptions:{module:1,target:9,esModuleInterop:true}}).outputText;
++ new Function('require','module','exports',out)(id=>{if(id==='server-only')return {};if(id==='./admin'||/^firebase-admin/.test(id))return {adminDb:{},FieldValue:{},Timestamp:{},FieldPath:{}};
++  const base=id.startsWith('@/')?path.join(root,id.slice(2)):id.startsWith('.')?path.join(path.dirname(file),id):null;
++  if(!base)return require(id);return load(fs.existsSync(base+'.ts')?base+'.ts':path.join(base,'index.ts'));},m,m.exports);return m.exports;}
++const rec=load(path.join(root,'lib/integration/server/reverseReconciler.ts'),'\nexport const __types=eventTypes;\n');
++const core=load(path.join(root,'lib/tracking/gate1/core.ts'));
++const at='2026-12-23T12:00:00.000Z',route={id:'r1',started_at:at};
++const attempt={id:'t1',reason:'customer_absent',at,route_id:'r1',returned_to_store:true};
++const returned={completed:false,route_id:'r1',delivery_attempts:[attempt],return_to_store:{attempt_id:'t1',route_id:'r1',at,reason:'customer_absent'}};
++assert.deepStrictEqual(rec.__types(returned,route,-1,1,2),[],'devolvido não emite saída nem posição');
++assert.deepStrictEqual(rec.__types(returned,{...route,status:'fechada'},-1,1,2),['route.completed'],'rota encerrada mantém o comportamento');
++assert.deepStrictEqual(rec.__types({...returned,completed:true,completed_at:at},route,-1,1,2),['delivery.completed'],'conclusão prevalece');
++assert.deepStrictEqual(rec.__types({completed:false,route_id:'r1'},route,0,1,2),['delivery.out_for_delivery','delivery.next_stop'],'o seguinte passa a ser o próximo');
++assert.strictEqual(core.hasCurrentAttempt(returned),true);
++assert.strictEqual(core.hasCurrentAttempt({...returned,route_id:'r2',return_to_store:null}),false,'reenviado em outra rota');
++assert.strictEqual(core.hasCurrentAttempt({...returned,return_to_store:null}),false,'reinserido após devolução');
++assert.strictEqual(core.hasCurrentAttempt({completed:false,route_id:'r1',delivery_attempts:[{...attempt,returned_to_store:false}]}),true,'sem devolução, mesma rota');
++assert.strictEqual(core.hasCurrentAttempt({completed:false,route_id:'r2',delivery_attempts:[attempt,{...attempt,id:'t2',at:'2026-12-23T14:00:00.000Z',route_id:'r2'}],return_to_store:{attempt_id:'t2',route_id:'r2',at,reason:'no_response'}}),true,'segunda falha volta a valer');
++const src=fs.readFileSync(path.join(root,'lib/integration/server/reverseReconciler.ts'),'utf8');
++assert(src.includes('stopGroups[stopIndex - 1]?.pending.length === 0'),'parada devolvida não conta como anterior concluída');
++console.log('retentativas passo 1: OK');

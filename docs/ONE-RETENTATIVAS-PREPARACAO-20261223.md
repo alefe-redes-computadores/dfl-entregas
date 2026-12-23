@@ -118,3 +118,16 @@ Ligeiro, pendências a apontar: devolvido sem decisão, solicitação sem respos
 | 5 | Cobrança opcional: APK e acerto primeiro, aceite depois | desligar a proposta; cobranças aceitas seguem a receber |
 | 6 | Encerramento sem entrega e pendências do Ligeiro | reverter a ação; registros preservados |
 | 7 | Mensagens automáticas, após homologação independente | desligar a chave; envio manual continua |
+
+## Ensaio do passo 1 (cópia isolada; NÃO aplicado à aplicação)
+Patch: `docs/ONE-RETENTATIVAS-ENSAIO-PASSO1.patch` (4 arquivos de produto e `scripts/test-redelivery-step1.cjs`). Aplicar com `git apply` quando o Guardian autorizar.
+- Devolvido sai da fila (acompanhamento local, reconciliador e autoridade de posição), sem `out_for_delivery`, `next_stop` nem posição; a lista de pendentes não muda, para a parada seguinte não achar que a anterior foi concluída.
+- Tentativa superada (devolvido reinserido, ou outra rota) deixa de forçar `delivery_issue`. Sem devolução e na mesma rota, continua valendo.
+- Resultado na cópia: tipos sem erro e gate local com 416 suítes sem erro; o teste novo passou à parte (ainda não registrado no gate). Sem emulador com os dois aplicativos e sem aparelho.
+- Limite: o Site mantém o último estado do devolvido até o passo 3; nada novo é emitido sobre ele.
+
+## Contrato de retomada combinado com o Site (23/12)
+`delivery.failed` com `payload.attemptId`; saída ou atribuição retomada com `payload.afterAttemptId` e `occurred_at` ≥ reinserção. Ajustes enviados ao Site, ainda sem resposta:
+1. O Entregas não grava o instante da reinserção: persistir `redispatch {after_attempt_id, at}` nos dois pontos que zeram `return_to_store`. APK antigo não grava, então o passo 3 só liga depois do APK novo.
+2. `afterAttemptId` precisa entrar na identidade do `out_for_delivery` (hoje entrega + rota + início), senão a volta à mesma rota repete o `event_id`.
+3. Emitir `delivery.failed` somente quando houver devolução à loja.
