@@ -520,11 +520,10 @@ export default function LojaPage() {
         <ChevronDown size={17} className={`shrink-0 text-zinc-600 ${showStoreSettings?'rotate-180':''}`} aria-hidden="true"/>
       </button>
       <div id="dfl-loja-ajustes" hidden={!showStoreSettings} className={showStoreSettings?'flex flex-col gap-4':undefined}>
-      <div className="border-t border-zinc-800/80 pt-4"><p className="text-[10px] font-black text-zinc-500">Preferências operacionais</p><h2 className="mt-1 font-heading text-base font-black text-zinc-100">Configuração da loja</h2><p className="mt-1 text-xs text-zinc-400">Horários, pausas, feriados e regras em vigor. Editar programação não altera o expediente registrado.</p></div>
+        <p className="px-1 text-xs text-zinc-500">Mudar a programação não altera o expediente já registrado.</p>
       <section id="dfl-loja-expediente" className="flex flex-col gap-3">
         <div className="flex items-center justify-between px-1">
           <div>
-            <p className="text-[10px] font-black text-zinc-600">Automação</p>
             <h2 className="font-heading text-base font-black text-zinc-100">Horários de funcionamento</h2>
           </div>
           <button
@@ -540,44 +539,29 @@ export default function LojaPage() {
             Toque em um dia, ajuste os horários e confirme. Você também pode aplicar a outros dias. O relógio não encerra o expediente real. O horário que o cliente vê é definido no Admin do Site.
           </p>
         )}
-        {!isScheduleEditorOpen && (
-          <div className="rounded-[20px] border border-zinc-800/80 bg-zinc-900/35 p-3.5">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-[13px] font-black text-zinc-200">{activeScheduleDays.length} dia{activeScheduleDays.length === 1 ? '' : 's'} programado{activeScheduleDays.length === 1 ? '' : 's'} na semana</p>
-                <p className="mt-1 text-[10px] leading-relaxed text-zinc-600">
-                  Visão rápida do expediente. Toque em um dia para editar.
-                </p>
-              </div>
-              <Clock size={18} className="shrink-0 text-indigo-400" />
-            </div>
-
-            <div className="mt-3 grid grid-cols-7 gap-1">
-              {DAYS_OF_WEEK.map((dayName, index) => {
+        {!isScheduleEditorOpen && (() => {
+          const hours = Array.from(new Set(activeScheduleDays.length ? DAYS_OF_WEEK.map((_, index) => schedule[index]).filter(day => day?.active && day.shifts.length).map(day => day.shifts.map(shift => `${shift.start} às ${shift.end}`).join(' e ')) : []));
+          return <div>
+            <div className="grid grid-cols-7 gap-1.5">
+              {[1, 2, 3, 4, 5, 6, 0].map(index => {
                 const dayData = schedule[index] || { active: false, shifts: [] };
                 const active = dayData.active && dayData.shifts.length > 0;
-                const shortNames = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
-
-                return (
-                  <button
-                    key={dayName}
-                    onClick={() => openDayEditor(index)}
-                    className={`rounded-xl border px-0.5 py-1.5 text-center active:scale-95 ${active ? 'border-emerald-500/20 bg-emerald-500/[.07]' : 'border-zinc-800 bg-zinc-950/50'}`}
-                  >
-                    <span className={`block text-[8px] font-black uppercase ${active ? 'text-emerald-400' : 'text-zinc-600'}`}>{shortNames[index]}</span>
-                    <span className="mt-1 block truncate text-[8px] font-bold text-zinc-500">{active ? dayData.shifts[0].start : '—'}</span>
-                  </button>
-                );
+                const short = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'][index];
+                return <button type="button" key={index} onClick={() => openDayEditor(index)} aria-label={`${DAYS_OF_WEEK[index]}: ${active ? dayData.shifts.map(shift => `${shift.start} às ${shift.end}`).join(', ') : 'fechada'}. Editar`}
+                  className={`flex min-h-16 flex-col items-center justify-center gap-1.5 rounded-xl text-xs font-bold active:scale-95 ${active ? 'bg-emerald-500/20 text-emerald-200' : 'bg-zinc-900 text-zinc-500'}`}>
+                  {short}<span aria-hidden="true">{active ? '✓' : '–'}</span>
+                </button>;
               })}
             </div>
-
-            <div className="mt-3 flex items-center gap-2 text-[9px] font-bold text-zinc-600">
-              <span>{pauses.length} pausa{pauses.length === 1 ? '' : 's'}</span>
-              <span>•</span>
-              <span>{Object.keys(holidaysOverrides).length} feriado especial</span>
+            <div className="mt-3 rounded-2xl bg-emerald-500/[.07] px-4 py-3">
+              <p className="text-sm font-bold text-zinc-100">{activeScheduleDays.length} {activeScheduleDays.length === 1 ? 'dia' : 'dias'} de funcionamento por semana</p>
+              <p className="mt-0.5 text-xs text-zinc-400">{hours.length === 0 ? 'Nenhum horário definido' : hours.length === 1 ? `Das ${hours[0]}` : 'Horários diferentes por dia: toque no dia para ver'}</p>
             </div>
-          </div>
-        )}
+            <button type="button" onClick={() => { setActiveTab('feriados'); setIsScheduleEditorOpen(true); }} className="mt-1 flex min-h-[52px] w-full items-center gap-3.5 px-1 text-left">
+              <Calendar size={19} className="shrink-0 text-sky-300" aria-hidden="true"/><span className="min-w-0 flex-1"><span className="block text-sm font-bold text-zinc-100">Horários especiais e feriados</span>{(Object.keys(holidaysOverrides).length > 0 || pauses.length > 0) && <span className="block text-[11px] text-zinc-500">{Object.keys(holidaysOverrides).length} {Object.keys(holidaysOverrides).length === 1 ? 'data especial' : 'datas especiais'} · {pauses.length} {pauses.length === 1 ? 'pausa' : 'pausas'}</span>}</span><ChevronRight size={16} className="shrink-0 text-zinc-600" aria-hidden="true"/>
+            </button>
+          </div>;
+        })()}
 
         {isScheduleEditorOpen && (
           <div className="flex flex-col overflow-hidden rounded-[28px] border border-zinc-800 bg-zinc-900/45">
