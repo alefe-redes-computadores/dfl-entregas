@@ -1080,7 +1080,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
 
   return (
     <div data-dfl-op-route="true" data-dfl-op-route-state={isNotStarted ? "montando" : isInProgress ? "na-rua" : "concluida"} data-dfl-op-route-expanded={isOpen ? "true" : "false"} className={clsx("overflow-hidden rounded-[20px] border transition-colors duration-150 relative", isNotStarted ? "bg-zinc-900 border-zinc-700/80" : isInProgress ? "bg-zinc-900 border-zinc-600/70" : "bg-emerald-500/10 border-emerald-500/30 shadow-[0_0_15px_rgba(16,185,129,0.05)]")}>
-      {totalDeliveries > 0 && isInProgress && !isCompleted && (
+      {!isOpen && totalDeliveries > 0 && isInProgress && !isCompleted && (
         <div className="absolute top-0 left-0 h-1 bg-zinc-800 w-full">
           <div role="progressbar" aria-label={`Progresso da rota ${route.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPercent} className="h-full bg-emerald-500 transition-all duration-500" style={{ width: `${progressPercent}%` }} />
         </div>

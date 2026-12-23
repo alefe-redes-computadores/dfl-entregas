@@ -1065,11 +1065,11 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                             title="Dar baixa nesta parada"
                             className={clsx(
                               'flex h-10 items-center justify-center whitespace-nowrap rounded-xl border border-emerald-500/25 bg-emerald-500/10 text-[11px] font-black text-emerald-300 active:bg-emerald-500/15 disabled:opacity-60',
-                              completionIconOnly ? 'min-w-[40px] flex-1 px-0' : 'min-w-[40px] flex-1 gap-1 px-1.5',
+                              completionIconOnly ? 'min-w-[40px] flex-1 flex-col gap-0.5 px-0 h-12' : 'min-w-[40px] flex-1 gap-1 px-1.5',
                             )}
                           >
                             {completionBusy ? <LoaderCircle size={16} className="shrink-0 animate-spin" /> : <CheckCircle2 size={16} className="shrink-0" />}
-                            {!completionIconOnly && <span>Dar baixa</span>}
+                            {completionIconOnly ? <span className="text-[9px] font-bold">Baixa</span> : <span>Dar baixa</span>}
                           </button>
                       ) : (
                         <button
