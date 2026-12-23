@@ -187,3 +187,5 @@ Fila: `docs/ONE-ORDEM-UNICA-V2-20261223.md`. "Aguardando certificação" = imple
 | Cadastro unificado (Nova entrega, Nova rota, Despesa) | aguardando certificação |
 | Toasts abaixo do título | aguardando certificação |
 | Minha Loja sem zeros e indicadores repetidos; Motoboys com menos blocos | aguardando certificação |
+
+Atualização: Movimentar estoque com zero vale como conferência, sem erro e sem movimentação (aguardando certificação; guarda automática em test-ord-v2-stock-zero). Equipe e Motoboys: um cadastro, duas visões, entrada única em "Novo integrante" e mesmo total de motoboys ativos (aguardando certificação).

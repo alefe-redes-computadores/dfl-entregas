@@ -452,6 +452,7 @@ export default function TeamPage() {
             </div>
 
             <div className="mt-5 space-y-3">
+              {!editing&&<button type="button" disabled={busy} onClick={()=>router.push(withCurrentOperationalReturnTo('/motoboys/novo',true))} className="flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border border-sky-500/25 bg-sky-500/[.07] px-4 text-left text-xs font-bold text-sky-200"><span>É motoboy? Cadastrar com diária e acerto</span><ChevronRight size={16} aria-hidden="true"/></button>}
               <input
                 value={form.name}
                 onChange={(event) => setForm({ ...form, name: event.target.value })}

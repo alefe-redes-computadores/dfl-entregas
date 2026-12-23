@@ -82,7 +82,7 @@ function MotoboysPageView() {
   const draftPreview=useMemo(()=>!filterDraft.open?null:filterDraft.dirty?selectDrivers(filterDraft.value.filter).length:filtered.length,[filterDraft.open,filterDraft.dirty,filterDraft.value.filter,selectDrivers,filtered.length]);
 
   return <div className="dfl-page">
-    <PageHeader globalSearch={false} title={settlementsOnly?"Acertos pendentes":"Equipe de motoboys"} action={isOwner&&!settlementsOnly?<CreateAction label="Novo motoboy" href="/motoboys/novo" kind="bike"/>:undefined} subtitle="Histórico, regras e acertos" to="/loja" />
+    <PageHeader globalSearch={false} title={settlementsOnly?"Acertos pendentes":"Equipe de motoboys"} action={isOwner&&!settlementsOnly?<CreateAction label="Novo motoboy" href="/motoboys/novo" kind="bike"/>:undefined} subtitle={settlementsOnly?'Histórico, regras e acertos':`${motoboys.filter(m=>m.active).length} ${motoboys.filter(m=>m.active).length===1?'ativo':'ativos'} · histórico, regras e acertos`} to="/loja" />
     {!settlementsOnly&&<PeopleViews current="motoboys"/>}
     {settlementsOnly&&<button type="button" onClick={()=>{const url=new URL(window.location.href);url.searchParams.delete("filter");router.replace(url.pathname+url.search,{scroll:false});}} className="min-h-11 rounded-xl border border-zinc-800 text-xs font-bold text-sky-300">Ver todos os motoboys</button>}
     {isOwner&&(settlementsOnly||pendingIds.size>0)&&closingSteps.length>0&&<section aria-label="Antes dos acertos" className="rounded-2xl border border-amber-500/25 bg-amber-500/[.05] px-3 py-2">
