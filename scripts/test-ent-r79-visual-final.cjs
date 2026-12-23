@@ -30,7 +30,8 @@ const r54=read('scripts/check-r54-premium360.cjs');
 const r56=read('scripts/check-r56-visual.cjs');
 const r57=read('scripts/check-r57-lucide.cjs');
 
-ok(!loja.includes('data-dfl-r79-navigation="loja"') && loja.includes('id="dfl-loja-acessos"') && loja.indexOf('Operação do dia')<loja.indexOf('Gestão e abastecimento') && loja.indexOf('Gestão e abastecimento')<loja.indexOf('Pessoas e equipe'), 'Loja tem rotas de acesso e ancoras sem nova tela');
+// Rótulos de seção seguem o desenho C09 do caderno R6 (aprovado); a ordem continua exigida.
+ok(!loja.includes('data-dfl-r79-navigation="loja"') && loja.includes('id="dfl-loja-acessos"') && loja.indexOf('Operação de hoje')<loja.indexOf('Gestão da loja') && loja.indexOf('Gestão da loja')<loja.indexOf('Pessoas e equipe'), 'Loja tem rotas de acesso e ancoras sem nova tela');
 ok(loja.includes('setIsScheduleEditorOpen(true)') && loja.includes('<SiteAdminHub'), 'Abertura, expediente e Admin Site preservados');
 ok(loja.includes("router.push(withCurrentOperationalReturnTo('/clientes',true))") && loja.includes("router.push(withCurrentOperationalReturnTo('/motoboys',true))") && loja.includes("router.push(withCurrentOperationalReturnTo('/equipe',true))"), 'Pessoas acessiveis na Loja');
 ok(mais.includes('Inteligência de clientes') && mais.includes('Comunicação com clientes'), 'Mais diferencia operacao e tecnicos');
