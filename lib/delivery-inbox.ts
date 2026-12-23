@@ -26,6 +26,8 @@ export interface DeliveryInboxDraft {
   missingFields: string[];
   duplicateDeliveryId?: string;
   duplicateReason?: string;
+  duplicateWeak?: boolean;
+  distinctFrom?: string[];
   launchedDeliveryIds?: string[];
 }
 
@@ -108,11 +110,27 @@ export function inboxSeedText(
 }
 
 function missingFieldsFor(source:DeliveryInboxSource,parsed:ParsedIfoodOrder){return orderReviewFields(parsed,source);}
+const spDay = (value: string) => {
+  const at = new Date(value);
+  return value && !Number.isNaN(at.getTime())
+    ? new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(at)
+    : '';
+};
+export type InboxDuplicate = { id: string; reason: string; weak?: boolean };
+/** Operador confirmou que é outro pedido: só o alerta fraco contra aquele pedido é dispensado. */
+export function confirmDistinctInboxDraft(draft: DeliveryInboxDraft): DeliveryInboxDraft {
+  if (!draft.duplicateDeliveryId || !draft.duplicateWeak) return draft;
+  return { ...draft, distinctFrom: [...(draft.distinctFrom || []), draft.duplicateDeliveryId],
+    duplicateDeliveryId: undefined, duplicateReason: undefined, duplicateWeak: undefined,
+    status: draft.missingFields.length ? 'review' : 'ready', updatedAt: new Date().toISOString() };
+}
 export function findInboxDuplicate(
   parsed: ParsedIfoodOrder,
   deliveries: readonly Delivery[],
   source: DeliveryInboxSource = parsed.ifoodId ? 'ifood' : 'texto',
-) {
+  distinctFrom: readonly string[] = [],
+): InboxDuplicate | null {
+  if (distinctFrom.length) deliveries = deliveries.filter((delivery) => !distinctFrom.includes(delivery.id));
   const ifoodId = parsed.ifoodId.replace(/\D/g, '');
   const orderId = source === 'keeta' ? parsed.orderId.trim().toUpperCase() : parsed.orderId.replace(/\D/g, '');
   const name = normalizeInboxText(parsed.customerName);
@@ -148,6 +166,15 @@ export function findInboxDuplicate(
         };
       }
     }
+  }
+
+  // Sem plataforma identificada, o mesmo número no mesmo dia é só um alerta: o operador decide.
+  if (orderId && source !== 'ifood' && source !== 'food99' && source !== 'keeta') {
+    const today = spDay(new Date().toISOString());
+    const match = deliveries.find((delivery) => (delivery.order_id || '').replace(/\D/g, '') === orderId &&
+      !['ifood', 'food99', 'keeta'].includes(String(delivery.origin)) &&
+      spDay(delivery.created_at || delivery.createdAt || delivery.updated_at || '') === today);
+    if (match) return { id: match.id, reason: `Número #${orderId} já usado hoje`, weak: true };
   }
 
   if (name && address) {
@@ -201,6 +228,7 @@ export function findInboxDuplicate(
         id: match.id,
         reason:
           'Mesmo cliente, endereço e valor já foram lançados hoje',
+        weak: true,
       };
     }
   }
@@ -222,7 +250,7 @@ export function reconcileInboxDraftsWithDeliveries(
   const checked = drafts.map((draft) => {
     if (draft.duplicateDeliveryId || draft.status === 'launched' ||
         draft.status === 'discarded' || draft.status === 'launching') return draft;
-    const duplicate = findInboxDuplicate(draft.parsed, deliveries, draft.source);
+    const duplicate = findInboxDuplicate(draft.parsed, deliveries, draft.source, draft.distinctFrom);
     if (!duplicate) return draft;
     changed = true;
     return {
@@ -230,6 +258,7 @@ export function reconcileInboxDraftsWithDeliveries(
       status: 'review' as const,
       duplicateDeliveryId: duplicate.id,
       duplicateReason: duplicate.reason,
+      duplicateWeak: duplicate.weak,
       updatedAt: new Date().toISOString(),
     };
   });
@@ -269,6 +298,7 @@ export function createInboxDraft(
     missingFields,
     duplicateDeliveryId: duplicate?.id,
     duplicateReason: duplicate?.reason,
+    duplicateWeak: duplicate?.weak,
   };
 }
 

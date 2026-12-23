@@ -81,11 +81,76 @@ function compactMarketplace(source:'keeta'|'food99',raw:string):ParsedIfoodOrder
   else order.customerCharge=order.value=[...amounts][0]||'';
   return [order];
 }
+/** Um pedido por linha: canal/número no início e endereço, cliente e cobrança na mesma linha. */
+const INLINE_START=/^(?:(ifood|99\s*food|food\s*99|keeta|whatsapp|loja)\b\s*[:\-–|]?\s*(?:pedido\s*)?#?(\d{3,6})?|(?:pedido\s*)?#(\d{3,6})|pedido\s+(\d{3,6})|(\d{3,6})(?=\s+\p{L}))(?![\d\p{L}])/iu;
+const INLINE_STREET=/(?<![\p{L}])(?:rua|r\.|avenida|av\.?|travessa|alameda|pra[çc]a|rodovia|estrada)\s+/iu;
+const INLINE_TAIL=/(?<![\p{L}])(?:pix|dinheiro|cart[aã]o|cr[eé]dito|d[eé]bito|pago|paga|a pagar|troco|total|valor)(?![\p{L}])|R\$/iu;
+const brl=(v:string)=>Number(v.replace(/\.(?=\d{3}(?:\D|$))/g,'').replace(',','.'));
+const inlineMoney=(n:number)=>n.toFixed(2).replace('.',',');
+function inlineStart(line:string){
+ const m=line.trim().replace(/^[•*]+\s*/,'').match(INLINE_START);
+ if(!m)return null;
+ const name=m[1]?.toLowerCase().replace(/\s/g,'');
+ const source=name?(name==='99food'||name==='food99'?'food99':name) as TextOrderSource:null;
+ const orderId=m[2]||m[3]||m[4]||m[5]||'';
+ if(!orderId&&!source)return null;
+ return {source,orderId,rest:line.trim().replace(/^[•*]+\s*/,'').slice(m[0].length)};
+}
+export function parseInlineOrder(line:string):{source:TextOrderSource|null;parsed:ParsedIfoodOrder;full:boolean}|null{
+ const start=inlineStart(line);
+ if(!start)return null;
+ const order=emptyOrder();order.orderId=start.orderId;order.sourceText=line;
+ const street=start.rest.match(INLINE_STREET);
+ if(!street||street.index===undefined)return {source:start.source,parsed:order,full:false};
+ const before=start.rest.slice(0,street.index),after=start.rest.slice(street.index);
+ const tailAt=after.search(INLINE_TAIL);
+ if(tailAt<0)return {source:start.source,parsed:order,full:false};
+ order.address=after.slice(0,tailAt).replace(/[\s,;|\-–(]+$/,'').trim();
+ const name=before.replace(/^[\s,;|:\-–]+|[\s,;|:\-–]+$/g,'').replace(/^cliente\s*:?\s*/i,'');
+ if(/^[\p{L}][\p{L}'’. -]{1,80}$/u.test(name))order.customerName=name;
+ const tail=after.slice(tailAt);
+ if(/\bpix\b/i.test(tail))order.paymentMethod='pix';
+ else if(/cart[aã]o|cr[eé]dito|d[eé]bito/i.test(tail))order.paymentMethod='cartao';
+ else if(/\bdinheiro\b|\btroco\b/i.test(tail))order.paymentMethod='dinheiro';
+ order.isPaid=/(?<![\p{L}])pag[oa](?![\p{L}])/iu.test(tail)&&!/n[aã]o\s+pag|a pagar/i.test(tail);
+ const changeFor=tail.match(/troco\s*(?:para|pra|p\/|de)\s*(?:R\$\s*)?(\d+(?:[.,]\d{1,2})?)/i);
+ const rest=changeFor?tail.replace(changeFor[0],' '):tail;
+ const amounts=[...new Set([...rest.matchAll(/R\$\s*(\d+(?:\.\d{3})*(?:[.,]\d{1,2})?)/gi)].map(m=>brl(m[1])))];
+ if(amounts.length>1)order.financialReview=true;
+ else if(amounts.length===1&&amounts[0]>0)order.customerCharge=order.value=inlineMoney(amounts[0]);
+ if(changeFor){
+  const tender=brl(changeFor[1]);
+  if(order.customerCharge&&tender<brl(order.customerCharge))order.cashChangeReview=true;
+  else order.changeFor=inlineMoney(tender);
+ }
+ return {source:start.source,parsed:order,full:true};
+}
+/** Lote com um pedido por linha. Linha sem começo de pedido acompanha o anterior; nada é descartado. */
+function inlineBatch(raw:string){
+ const lines=raw.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+ if(!lines.length||!inlineStart(lines[0]))return null;
+ const groups:string[][]=[];
+ for(const line of lines){
+  if(inlineStart(line)&&!explicitHeader(line))groups.push([line]);
+  else if(groups.length)groups[groups.length-1].push(line);
+  else return null;
+ }
+ const heads=groups.map(g=>parseInlineOrder(g[0]));
+ if(!heads.some(h=>h?.full)||(groups.length===1&&lines.length>1))return null;
+ return groups.map((group,i)=>{
+  const head=heads[i]!;
+  for(const extra of group.slice(1))head.parsed.observations.push(extra.replace(/^(?:obs(?:erva[cç][aã]o)?|nota)\s*[:\-]\s*/i,'').slice(0,300));
+  head.parsed.sourceText=group.join('\n');
+  return head;
+ });
+}
 export function parseMarketplaceOrders(origin:OrderOrigin,text:string,context:IfoodParserContext={}):ParsedIfoodOrder[]{
  const input=text.trim();
  if(!input||input.length>16000)return [];
  const evidence=orderTextOrigin(input);
  if(collectOrderOriginEvidence(input).size>1||(evidence!=='texto'&&evidence!==origin))return [];
+ const inline=inlineBatch(input);
+ if(inline)return inline.every(o=>!o.source||o.source===origin)?inline.map(o=>o.parsed):[];
  if(origin==='keeta'||origin==='food99'){
    const compact=compactMarketplace(origin,input);
    if(compact)return compact;
@@ -115,6 +180,11 @@ function emptyOrder():ParsedIfoodOrder{return {orderId:'',ifoodId:'',confirmatio
 /** Preserve every segment, including conflicting or unreadable text. No persistence here. */
 export function parseUniversalOrders(raw:string,selected:'auto'|TextOrderSource='auto',context:IfoodParserContext={}):UniversalOrderDraft[]{
  if(!raw.trim()||raw.length>16000)return [];
+ const inline=inlineBatch(raw.trim());
+ if(inline)return inline.map(({source:detected,parsed})=>{
+  if(selected!=='auto'&&detected&&detected!==selected)return {source:'texto' as const,raw:parsed.sourceText!,parsed:{...emptyOrder(),sourceText:parsed.sourceText}};
+  return {source:selected==='auto'?detected||'texto':selected,raw:parsed.sourceText!,parsed};
+ });
  const segments:string[]=[];let lines:string[]=[];
  for(const line of raw.split(/\r?\n/)){
   if(explicitHeader(line)&&lines.join('\n').trim()){segments.push(lines.join('\n'));lines=[];}

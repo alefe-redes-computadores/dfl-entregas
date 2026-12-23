@@ -1,5 +1,6 @@
 "use client";
 
+import { amountBR } from '@/lib/format-money';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SiteInboxPanel } from "@/components/store/SiteInboxPanel";
@@ -40,6 +41,8 @@ import { dateKey } from "@/lib/operational-time";
 import {
   cleanupDeliveryInbox,
   createInboxDraft,
+  parseInboxMoney,
+  confirmDistinctInboxDraft,
   dedupeInboxImport,
   findInboxDuplicate,
   reconcileInboxDraftsWithDeliveries,
@@ -247,12 +250,13 @@ export default function DeliveryInboxPage() {
     if (draft.source==='texto'||draft.status === 'launching' || draft.status === 'launched' || draft.status === 'discarded') return;
     // Ultima verificacao local: o efeito de reconciliacao pode nao ter
     // renderizado ainda quando a entrega chegou da nuvem.
-    const freshDuplicate = findInboxDuplicate(draft.parsed, useAppStore.getState().deliveries, draft.source);
+    const freshDuplicate = findInboxDuplicate(draft.parsed, useAppStore.getState().deliveries, draft.source, draft.distinctFrom);
     if (freshDuplicate && !draft.duplicateDeliveryId) {
       persist(drafts.map((item) => item.id === draft.id ? {
         ...item, status: 'review' as const,
         duplicateDeliveryId: freshDuplicate.id,
         duplicateReason: freshDuplicate.reason,
+        duplicateWeak: freshDuplicate.weak,
         updatedAt: new Date().toISOString(),
       } : item));
       toast.warning('Pedido ja lancado. Revise antes de continuar.', { description: freshDuplicate.reason });
@@ -485,6 +489,10 @@ export default function DeliveryInboxPage() {
                    catch{toast.error('Não foi possível guardar a revisão. O rascunho anterior foi preservado.');}
                  }}
                 onDiscard={() => discard(draft.id)}
+                onDistinct={() => {
+                  try{persist(drafts.map(item=>item.id===draft.id?confirmDistinctInboxDraft(item):item));}
+                  catch{toast.error('Não foi possível guardar a revisão. O rascunho anterior foi preservado.');}
+                }}
               />
             ))}
             {filteredDrafts.length > renderedDrafts.length && (
@@ -529,12 +537,13 @@ export default function DeliveryInboxPage() {
 function DraftCard({
   draft,
   onLaunch,
-  onDiscard,onSource,
+  onDiscard,onSource,onDistinct,
 }: {
   draft: DeliveryInboxDraft;
   onLaunch: () => void;
   onDiscard: () => void;
   onSource:(source:DeliveryInboxDraft['source'])=>void;
+  onDistinct:()=>void;
 }) {
   const meta = sourceMeta[draft.source];
   const Icon = meta.icon;
@@ -611,6 +620,13 @@ function DraftCard({
               Valor identificado: R$ {draft.parsed.customerCharge || draft.parsed.value}
             </p>
           )}
+          {draft.parsed.changeFor && (
+            <p className="mt-0.5 text-[11px] text-amber-200">
+              Troco para R$ {draft.parsed.changeFor}
+              {parseInboxMoney(draft.parsed.changeFor) > parseInboxMoney(draft.parsed.customerCharge) && parseInboxMoney(draft.parsed.customerCharge) > 0 &&
+                ` · devolver R$ ${amountBR(parseInboxMoney(draft.parsed.changeFor) - parseInboxMoney(draft.parsed.customerCharge))}`}
+            </p>
+          )}
         </div>
 
         <button
@@ -652,6 +668,11 @@ function DraftCard({
       )}
 
       {draft.source==='texto'&&<div className="mt-3 space-y-2"><p className="text-xs text-zinc-400">Confirme a origem comercial antes de lançar.</p><div className="grid grid-cols-2 gap-2">{(['ifood','food99','keeta','whatsapp','loja'] as const).map(source=><button key={source} type="button" onClick={()=>onSource(source)} className="min-h-11 rounded-xl border border-zinc-700 text-xs font-bold">{sourceMeta[source].label}</button>)}</div><details className="rounded-xl border border-zinc-800 p-2"><summary className="min-h-8 text-xs text-zinc-300">Texto original</summary><p className="whitespace-pre-wrap break-words text-xs text-zinc-400">{draft.rawText}</p></details></div>}
+      {duplicate && draft.duplicateWeak && (
+        <button type="button" onClick={onDistinct} className="mt-3 min-h-11 w-full rounded-xl border border-zinc-700 text-xs font-bold text-zinc-200">
+          É outro pedido
+        </button>
+      )}
       <button
         onClick={onLaunch}
         disabled={duplicate || draft.status === 'launching' || draft.source==='texto'}
