@@ -34,6 +34,7 @@ import { toast } from '@/lib/operational-toast';
 import { useAppStore } from '@/store/useAppStore';
 import type { OperationalExpense, OperationalExpenseType } from '@/types';
 import { PremiumChoicePicker } from '@/components/ui/PremiumChoicePicker';
+import { exportTextReportPdf } from '@/lib/reports/text-report-pdf';
 
 const money = (value: number) =>
   value.toLocaleString('pt-BR', {
@@ -121,14 +122,6 @@ const dayLabel = (key: string) => {
     month: 'long',
   });
 };
-
-const escapeHtml = (value: unknown) =>
-  String(value ?? '')
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#039;');
 
 export default function ExpensesPage() {
   const router = useRouter();
@@ -258,99 +251,26 @@ export default function ExpensesPage() {
     }
   };
 
-  const exportPdf = () => {
+  const exportPdf = async () => {
     if (!filtered.length) {
       toast.info('Não há despesas neste filtro para exportar.');
       return;
     }
-
-    const period = month.toLocaleDateString('pt-BR', {
-      month: 'long',
-      year: 'numeric',
-    });
-
-    const rows = filtered
-      .map(
-        (item) => `
-          <tr>
-            <td>${escapeHtml(new Date(item.occurred_at).toLocaleDateString('pt-BR'))}</td>
-            <td>${escapeHtml(META[item.type]?.label || item.type)}</td>
-            <td>${escapeHtml(item.description)}</td>
-            <td>${escapeHtml(item.motoboy_name || '—')}</td>
-            <td class="money">${escapeHtml(money(item.amount))}</td>
-          </tr>
-        `,
-      )
-      .join('');
-
-    const categoryRows = analytics.categories
-      .map(
-        (item) => `
-          <tr>
-            <td>${escapeHtml(META[item.key]?.label || item.key)}</td>
-            <td class="money">${escapeHtml(money(item.value))}</td>
-            <td class="money">${item.percent.toFixed(1)}%</td>
-          </tr>
-        `,
-      )
-      .join('');
-
-    const report = window.open('', '_blank', 'noopener,noreferrer');
-    if (!report) {
-      toast.error('O navegador bloqueou a janela do relatório.');
-      return;
+    const period = month.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+    const total = filtered.reduce((sum, item) => sum + item.amount, 0);
+    try {
+      const result = await exportTextReportPdf(`dfl-despesas-${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}.pdf`, `Despesas operacionais - ${period}`, [
+        { text: 'Filtros atuais aplicados' },
+        { text: `Total (${filtered.length} ${filtered.length === 1 ? 'lançamento' : 'lançamentos'})`, right: money(total), strong: true },
+        { text: 'Por categoria', strong: true },
+        ...analytics.categories.map(item => ({ text: `${META[item.key]?.label || item.key} (${item.percent.toFixed(1)}%)`, right: money(item.value) })),
+        { text: 'Lançamentos', strong: true },
+        ...filtered.map(item => ({ text: [new Date(item.occurred_at).toLocaleDateString('pt-BR'), META[item.type]?.label || item.type, item.description, item.motoboy_name].filter(Boolean).join(' - '), right: money(item.amount) })),
+      ]);
+      toast.success(result === 'shared' ? 'Relatório pronto para enviar.' : 'Relatório em PDF baixado.');
+    } catch {
+      toast.error('Não foi possível gerar o relatório. Nada foi alterado.');
     }
-
-    report.document.write(`
-      <!doctype html>
-      <html lang="pt-BR">
-        <head>
-          <meta charset="utf-8" />
-          <title>DFL Entregas — Despesas ${escapeHtml(period)}</title>
-          <style>
-            * { box-sizing: border-box; }
-            body { font-family: Arial, sans-serif; color: #111; margin: 32px; }
-            h1 { margin: 0; font-size: 22px; }
-            .muted { color: #666; font-size: 12px; margin-top: 4px; }
-            .summary { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin: 22px 0; }
-            .box { border: 1px solid #ddd; border-radius: 10px; padding: 12px; }
-            .box b { display: block; font-size: 18px; margin-top: 4px; }
-            table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 11px; }
-            th, td { border-bottom: 1px solid #ddd; padding: 8px 6px; text-align: left; vertical-align: top; }
-            th { font-size: 10px; text-transform: uppercase; color: #555; }
-            .money { text-align: right; white-space: nowrap; }
-            h2 { font-size: 14px; margin-top: 24px; }
-            footer { margin-top: 24px; color: #777; font-size: 10px; }
-            @media print {
-              body { margin: 14mm; }
-              button { display: none !important; }
-            }
-          </style>
-        </head>
-        <body>
-          <h1>DFL Entregas — Despesas operacionais</h1>
-          <div class="muted">Período: ${escapeHtml(period)} · filtros atuais aplicados</div>
-          <div class="summary">
-            <div class="box">Total<b>${escapeHtml(money(filtered.reduce((s, i) => s + i.amount, 0)))}</b></div>
-            <div class="box">Lançamentos<b>${filtered.length}</b></div>
-            <div class="box">Média<b>${escapeHtml(money(filtered.reduce((s, i) => s + i.amount, 0) / filtered.length))}</b></div>
-          </div>
-          <h2>Resumo por categoria</h2>
-          <table>
-            <thead><tr><th>Categoria</th><th class="money">Valor</th><th class="money">Participação</th></tr></thead>
-            <tbody>${categoryRows}</tbody>
-          </table>
-          <h2>Lançamentos</h2>
-          <table>
-            <thead><tr><th>Data</th><th>Categoria</th><th>Descrição</th><th>Motoboy</th><th class="money">Valor</th></tr></thead>
-            <tbody>${rows}</tbody>
-          </table>
-          <footer>Gerado pelo DFL Entregas em ${escapeHtml(new Date().toLocaleString('pt-BR'))}.</footer>
-          <script>window.onload=()=>setTimeout(()=>window.print(),250);<\/script>
-        </body>
-      </html>
-    `);
-    report.document.close();
   };
 
   return (

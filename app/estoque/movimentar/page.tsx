@@ -389,9 +389,18 @@ function Content() {
       return;
     }
 
-    // Contagem/ajuste com saldo idêntico é conferência, não movimentação.
-    if ((type === 'contagem' || type === 'ajuste') && !quantityInvalid &&
-        Math.abs(resultingBalance - product.current_quantity) <= stockQuantityTolerance(product.unit)) {
+    // Zero em qualquer operação, ou saldo idêntico na contagem/ajuste, é conferência, não movimentação.
+    const nothingMoved = /^0+([.,]0*)?$/.test(quantity.trim()) && type !== 'contagem' && type !== 'ajuste';
+    if (nothingMoved && from === 'estoque' && submitIntent === 'next') {
+      if (savingRef.current) return;
+      savingRef.current = true;
+      setBusy(true);
+      try { await skipUnchangedAndNext(); }
+      finally { savingRef.current = false; setBusy(false); }
+      return;
+    }
+    if (nothingMoved || ((type === 'contagem' || type === 'ajuste') && !quantityInvalid &&
+        Math.abs(resultingBalance - product.current_quantity) <= stockQuantityTolerance(product.unit))) {
       toast.success('Saldo conferido sem alteração. Nenhuma movimentação criada.');
       router.replace(from === 'estoque' ? '/estoque' : `/estoque/detalhes?id=${product.id}`);
       return;
