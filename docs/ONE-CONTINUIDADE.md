@@ -95,7 +95,11 @@ Quem assumir lê `AGENTS.md`, inclusive "Especificações aprovadas", e herda to
 | Projeções zeradas e histórico de preços | não implementado (investigar) |
 | Movimentar estoque e produto indisponível (ME04) | parcial: becos sem saída corrigidos; o caso exato do parecer não foi reproduzido (f9981df9) |
 | Diagnóstico na homologação e selo permanente (ME05, ME06) | implementado, aguardando certificação (9d9e810b) |
-| Retentativas D01–D05 e controle "Expandir" da parada | não implementado |
+| Controle de detalhes da parada | implementado; conferido em captura 320 px (c96a78ec) |
+| Retentativas: devolvido volta à fila e evento de tentativa | parcial: implementado atrás de DFL_DELIVERY_FAILED_EMIT, desligado (d856e071); posição persistida não leva afterAttemptId |
+| Retentativas D01–D04 (cobrança opcional com aceite, pedido pelo cliente, mensagens, encerramento com reembolso) | não implementado |
+| D05: link durante o pedido e por 48 h após o encerramento | implementado, aguardando certificação; atrás da capacidade link_policy='reusable_v1', desligada (3155c6d3) |
+| Nova rota com toque duplo; erros crus do Firebase em inglês | implementado, aguardando certificação (0ba375ff, f947005e) |
 | Integridade de estoque e financeiro em retentativas | não implementado |
 | Ligeiro transversal, ME08–ME13, mensagens e imagens | parcial (patrimônio anterior), não reconciliado nesta rodada |
-| Caderno Ligeiro R6 (142 páginas) | leitura parcial: páginas 1–20; reconciliação não concluída |
+| Caderno Ligeiro R6 (142 páginas) | leitura parcial: páginas 1–31, 36–37 e 49–58; L01–L28 estão todos "homologação pendente"; reconciliação não concluída |
