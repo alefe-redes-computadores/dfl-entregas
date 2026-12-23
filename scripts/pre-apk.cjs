@@ -5,7 +5,7 @@ const tests=[
   'scripts/test-financial-epoch1-policy.cjs',
   'scripts/test-dv35-departure-task-signatures.cjs',
   'scripts/test-financial-cache-archive.cjs',
-  'scripts/test-gold-temporal-viewport-feedback.cjs','scripts/test-no-native-controls.cjs',
+  'scripts/test-gold-temporal-viewport-feedback.cjs','scripts/test-no-native-controls.cjs','scripts/test-vf65-diagnostic-run.cjs',
   'scripts/test-r18-terminal-sync.cjs',
   'scripts/test-r85-stock-freight.cjs',
   'scripts/test-ent-r80-fechamento-funcional.cjs',

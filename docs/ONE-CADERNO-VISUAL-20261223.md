@@ -97,4 +97,10 @@ Mandato em `ONE-MANDATO-TRANSVERSAL-EXPERIENCE-GOLD-20261223.md`. Novos: DS45 e 
 | Ref | Superfície | Estrutura exigida | Estado |
 |---|---|---|---|
 | DS45 | Identificar pedido | plataforma; número em casas (iFood 4 + ID 8; Keeta 4; 99Food 6); colar; teclado próprio; preserva zeros. Conferir prefixos, importadores e histórico antes de restringir; formato completo não é validação | N |
-| DS46 | Pedido duplicado | Ligeiro "Já existe um pedido com essa identificação"; registro encontrado; corrigir número, consultar o existente, voltar | N |
+| DS46 | Pedido duplicado | Ligeiro "Já existe um pedido com essa identificação"; registro encontrado; corrigir número, consultar o existente, voltar | P (ID iFood já carregado; recusa do servidor segue em aviso) |
+
+## VF65 — Diagnóstico que não respondia a todas as verificações (homologação física do dono, 23/12/2026)
+
+Causas encontradas no código: (1) não havia execução completa; a consulta de serviços só tem fonte para parte das nove áreas e as demais ficavam sem explicação individual; (2) "Verificar serviços" ignorava o toque em silêncio quando havia consulta recente ou espera após falha; (3) consultas da fila de recuperação sem limite de espera.
+
+Correção: "Verificar tudo" em Diagnóstico (15 itens), progresso real, estado final por item, limite por item, cancelar, tentar novamente individual, nunca declara saúde com item sem resultado. Só leitura. Áreas sem fonte autorizada aparecem como "Sem verificação possível" com o motivo: isso é limitação real da fonte, não foi contornada. Reconciliação com V70–V73 e homologação do Muse e física: pendentes.

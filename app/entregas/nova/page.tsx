@@ -1,4 +1,5 @@
 'use client';
+import { DuplicateOrderDialog } from '@/components/deliveries/DuplicateOrderDialog';
 import { joinObservation, splitAddressReference } from '@/lib/operation/address-reference';
 import { LigeiroNote } from '@/components/assistant/LigeiroNote';
 import { openOrdersAtAddress } from '@/lib/operation/ligeiro-signals';
@@ -657,6 +658,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
 
   const parseMoney = (input:string) => { const parsed=Number(input.replace(/\./g,'').replace(',','.')); return Number.isFinite(parsed)?parsed:0; };
 
+  const [duplicateOrder, setDuplicateOrder] = useState<{ existing: Delivery; identifier: string } | null>(null);
   const showFormIssue = (field: DeliveryFormField, message: string) => {
     setFormIssue({ field, message });
     if (field === 'route') setIsRouteDropdownOpen(true);
@@ -735,7 +737,10 @@ const [routeId, setRouteId] = useState(requestedRouteId);
       });
       if (existingIfood) {
         setActiveDraftId(existingIfood.id);
-        showFormIssue('order', 'Este ID iFood já foi cadastrado. Confira a lista de pedidos e abra o existente.');
+        const identifier = String(existingIfood.ifoodId || '').replace(/\D/g, '');
+        const existing = deliveries.find(item => item.origin === 'ifood' && String(item.ifood_id || '').replace(/\D/g, '') === identifier);
+        if (existing) setDuplicateOrder({ existing, identifier });
+        else showFormIssue('order', 'Este ID iFood já foi cadastrado. Confira a lista de pedidos e abra o existente.');
         return;
       }
     }
@@ -928,6 +933,10 @@ const [routeId, setRouteId] = useState(requestedRouteId);
   return (
     <div data-dfl-r78-form="new" data-dfl-unsaved-form={draftGuard.dirty?'true':undefined} onChangeCapture={draftGuard.markDirty} onClickCapture={event=>{const target=event.target as HTMLElement;if(target.closest('button')&&!target.closest('[data-dfl-leave],[data-dfl-section-jump],button[type="submit"]'))draftGuard.markDirty();}} className="relative flex flex-col gap-4 animate-in fade-in duration-300">
       {draftGuard.dialog}
+      {duplicateOrder && <DuplicateOrderDialog existing={duplicateOrder.existing} identifier={duplicateOrder.identifier}
+        onClose={() => setDuplicateOrder(null)}
+        onCorrect={() => { setDuplicateOrder(null); window.setTimeout(() => showFormIssue('order', 'Confira o ID iFood informado.'), 80); }}
+        onOpenExisting={() => { setDuplicateOrder(null); router.push('/entregas/details?id=' + encodeURIComponent(duplicateOrder.existing.id)); }} />}
       {localDraft.issue&&<p role="alert" className="rounded-xl border border-amber-500/25 p-3 text-xs text-amber-200">{localDraft.issue}</p>}
       <DeliveryCreationRecovery recovery={recovery} busy={isSaving}/>
       {isSaving && slowDeliveryConfirmation && <p role="status" aria-live="polite" className="rounded-xl border border-sky-500/25 bg-sky-500/5 p-3 text-xs font-semibold text-sky-200">Pedido preparado; aguardando confirmação do servidor. Não toque novamente em salvar. Os tempos de cliente e gravação podem ser vistos em Mais · Diagnóstico.</p>}

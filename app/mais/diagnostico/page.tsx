@@ -26,6 +26,7 @@ import { ACTION_LATENCY_EVENT, actionLatencyDiagnosticText, clearActionLatencies
 import { MessageTraceCard } from '@/components/diagnostics/MessageTraceCard';
 import { RelationalEvidence } from '@/components/diagnostics/RelationalEvidence';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { DiagnosticRunner } from '@/components/diagnostics/DiagnosticRunner';
 import { useLiveHealth } from '@/lib/operation/client/live-health-client';
 import { LegacyImportAuditCard } from '@/components/diagnostics/LegacyImportAuditCard'; // DFL_R202_LEGACY_AUDIT
 
@@ -175,7 +176,7 @@ export default function OperationalDiagnosticsPage() {
       if(auth.currentUser!==currentUser||useAppStore.getState().user?.uid!==currentUser.uid)return;
       const response = await fetch(recoveryUrl, {
         headers: { authorization: `Bearer ${token}` },
-        cache: 'no-store', credentials: 'omit',
+        cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(20000),
       });
       const payload = await response.json();
       if (!response.ok || payload.ok !== true) throw new Error('Consulta remota não confirmada.');
@@ -212,7 +213,7 @@ export default function OperationalDiagnosticsPage() {
       const response = await fetch(recoveryUrl, {
         method: 'POST',
         headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ eventId }), cache: 'no-store', credentials: 'omit',
+        body: JSON.stringify({ eventId }), cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(20000),
       });
       const payload = await response.json();
       if (!sameRecoverySession()) return;
@@ -307,6 +308,8 @@ export default function OperationalDiagnosticsPage() {
         <div className="mt-3 grid grid-cols-2 gap-2"><div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3"><b className="block text-lg tabular-nums text-amber-200">{writeHealth.unverified+writeHealth.pending}</b><p className="text-xs text-zinc-400">Confirmações pendentes</p></div><div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3"><b className="block text-xs text-zinc-100">{serviceHealth.summary.title}</b><p className="mt-1 text-[11px] text-zinc-400">Serviços · evidência compartilhada</p></div></div>
         <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/saude',true))} className="mt-3 flex min-h-11 w-full items-center justify-between rounded-xl border border-sky-500/25 px-3 text-left text-xs font-bold text-sky-200">Consultar disponibilidade e cobertura <ChevronRight size={16}/></button>
       </section>
+      <DiagnosticRunner />
+
       <section aria-label="Aparelho e armazenamento" className="mb-3 rounded-2xl border border-zinc-800 bg-zinc-900/45 p-3.5">
         <div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-sky-500/10 text-sky-300"><Database size={19}/></span><div className="min-w-0 flex-1"><h2 className="text-sm font-black text-zinc-100">Aparelho e armazenamento</h2><p className="mt-1 text-xs text-zinc-400">{storage?'Observação em '+dateTime(new Date(storage.at).toISOString()):'Capacidade ainda não verificada nesta tela.'}</p></div></div>
         {storage&&<div className="mt-3 space-y-1 text-xs text-zinc-300"><p>Uso estimado: {storage.usage===null?'Não informado':(storage.usage/1048576).toFixed(1)+' MiB'}</p><p>Cota estimada: {storage.quota===null?'Não informada':(storage.quota/1048576).toFixed(1)+' MiB'}</p><p>Persistência: {storage.persistent===null?'Não informada':storage.persistent?'Concedida':'Não concedida pela WebView/navegador'}</p></div>}
