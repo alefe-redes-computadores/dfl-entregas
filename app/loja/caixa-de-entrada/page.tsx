@@ -374,7 +374,7 @@ export default function DeliveryInboxPage() {
         )}
         <nav aria-label="Fontes da Caixa de Entrada" className="grid grid-cols-2 gap-2">
           <button type="button" onClick={()=>setChannel('site')} aria-pressed={channel==='site'} className={`min-h-12 rounded-xl border text-xs font-black ${channel==='site'?'border-sky-500/40 bg-sky-500/10 text-sky-200':'border-zinc-800 text-zinc-400'}`}>Site</button>
-          <button type="button" onClick={()=>setChannel('manual')} aria-pressed={channel==='manual'} className={`min-h-12 rounded-xl border text-xs font-black ${channel==='manual'?'border-violet-500/40 bg-violet-500/10 text-violet-200':'border-zinc-800 text-zinc-400'}`}>Importar</button>
+          <button type="button" onClick={()=>setChannel('manual')} aria-pressed={channel==='manual'} className={`min-h-12 rounded-xl border text-xs font-black ${channel==='manual'?'border-sky-500/40 bg-sky-500/10 text-sky-200':'border-zinc-800 text-zinc-400'}`}>Importar</button>
         </nav>
 
         <ContextualAssistantCard scope="caixa de entrada" signals={inboxContextSignals({siteReady:siteBacklog.ready,siteReview:siteBacklog.review,siteCommercial:siteBacklog.commercial,manualReview:channel==='manual'?0:attentionCounts.review,manualDuplicates:channel==='manual'?0:attentionCounts.duplicates,manualReady:channel==='manual'?0:attentionCounts.ready})}
@@ -383,9 +383,9 @@ export default function DeliveryInboxPage() {
         {channel==='site'?<>
           {/* O pedido que pede ação vem primeiro; prévia e reservas são consulta. */}
           <div className="space-y-3"><SiteInboxPanel focusedId={focusedSiteOrder} openHistoryOnLoad={params.get('historico')==='1'}/><SitePlanningPreview /><FutureRoutePlanPanel/><ReservationAuditPanel/></div></>:<div className="space-y-4">
-        <section className="overflow-hidden rounded-[24px] border border-violet-500/20 bg-gradient-to-br from-violet-500/[.10] via-zinc-900/70 to-zinc-950 p-4">
+        <section className="overflow-hidden rounded-[24px] border border-amber-500/20 bg-gradient-to-br from-amber-500/[.10] via-zinc-900/70 to-zinc-950 p-4">
           <div className="flex items-start gap-3">
-            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-500/10 text-violet-300">
+            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-amber-500/10 text-amber-300">
               <Sparkles size={20} aria-hidden="true" />
             </div>
 
@@ -414,9 +414,9 @@ export default function DeliveryInboxPage() {
             placeholder={
               "Cole um ou vários pedidos para analisar..."
             }
-            className="mt-3 min-h-[120px] pb-12 max-h-[38vh] w-full resize-y overflow-y-auto rounded-2xl border border-zinc-700 bg-zinc-950/70 p-3 text-sm leading-relaxed text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-violet-400/70"
+            className="mt-3 min-h-[120px] pb-12 max-h-[38vh] w-full resize-y overflow-y-auto rounded-2xl border border-zinc-700 bg-zinc-950/70 p-3 text-sm leading-relaxed text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-amber-400/70"
           />
-            <button type="button" onClick={paste} className="absolute bottom-3 right-2 flex min-h-11 items-center gap-2 rounded-xl px-3 text-[11px] font-black text-violet-200 active:scale-[.98]">
+            <button type="button" onClick={paste} className="absolute bottom-3 right-2 flex min-h-11 items-center gap-2 rounded-xl px-3 text-[11px] font-black text-amber-200 active:scale-[.98]">
               <ClipboardPaste size={15} />
               Colar
             </button>
@@ -425,7 +425,7 @@ export default function DeliveryInboxPage() {
           <button
             disabled={processing || !text.trim()}
             onClick={processText}
-            className="mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-violet-500 px-4 text-[12px] font-black text-white disabled:opacity-40 active:scale-[.98]"
+            className="mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 text-[12px] font-black text-zinc-950 disabled:opacity-40 active:scale-[.98]"
           >
             <Sparkles size={15} />
             {processing
@@ -466,7 +466,7 @@ export default function DeliveryInboxPage() {
           ] as const).map(([key, label, count]) => (
             <button key={key} type="button" aria-pressed={filterDraft.value.view === key}
               onClick={() => filterDraft.patch({view:key})}
-              className={`min-h-11 rounded-xl border px-1.5 text-[11px] font-black tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400 ${filterDraft.value.view === key ? 'border-violet-500/40 bg-violet-500/10 text-violet-200' : 'border-zinc-800 bg-zinc-900/40 text-zinc-400'}`}>
+              className={`min-h-11 rounded-xl border px-1.5 text-[11px] font-black tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400 ${filterDraft.value.view === key ? 'border-sky-500/40 bg-sky-500/10 text-sky-200' : 'border-zinc-800 bg-zinc-900/40 text-zinc-400'}`}>
               {label} <span className="opacity-70">{count}</span>
             </button>
           ))}
