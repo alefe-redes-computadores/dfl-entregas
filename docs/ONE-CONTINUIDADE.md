@@ -72,3 +72,7 @@ Causa encontrada: Inter e Poppins eram declaradas e não carregadas; o aparelho 
 `b3a102cb`: gate local, CI e laboratório de navegador (320–430 px) verdes. `c0a1852a`: gate local verde; prévia da mensagem formatada e imagem de checklist.
 
 Ainda abaixo do padrão: cadastro de pedido (leitor iFood), cartões aninhados no detalhe da rota, modais/menus/formulários sem revisão visual tela a tela, imagens de acerto e de ganhos sem conferência renderizada, mensagens.
+
+## Candidata HML intermediária (23/12/2026)
+
+Publicação pedida pelo proprietário para a auditoria do Muse. Código certificado: `5eadd366` (gate local com 416 suítes, CI completo e laboratório de navegador 320–430 px verdes); o commit marcado difere dele só neste registro. Antes de qualquer seed, reset ou restauração hospedados: `status` do Muse aprovando os gates. Sem merge e sem publicação produtiva.
