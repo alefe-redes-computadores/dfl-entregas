@@ -50,6 +50,7 @@ const tests=[
   'scripts/test-price-history-gap.cjs',
   'scripts/test-redelivery-integrity.cjs',
   'scripts/test-redelivery-closure.cjs',
+  'scripts/test-redelivery-fee.cjs',
   'scripts/test-zeroed-projections.cjs',
   'scripts/test-import-batch-integrity.cjs',
   'scripts/test-brand-r06.cjs',

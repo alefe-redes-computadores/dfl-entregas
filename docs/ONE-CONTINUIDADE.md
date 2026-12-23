@@ -101,8 +101,8 @@ Quem assumir lê `AGENTS.md`, inclusive "Especificações aprovadas", e herda to
 | Movimentar estoque e produto indisponível (ME04) | parcial: becos sem saída corrigidos; o caso exato do parecer não foi reproduzido (f9981df9) |
 | Diagnóstico na homologação e selo permanente (ME05, ME06) | implementado, aguardando certificação (9d9e810b) |
 | Controle de detalhes da parada | implementado; conferido em captura 320 px (c96a78ec) |
-| Retentativas: devolvido volta à fila e evento de tentativa | parcial: implementado atrás de DFL_DELIVERY_FAILED_EMIT, desligado (d856e071); posição persistida não leva afterAttemptId |
-| D02/D01: pedido do cliente, decisão da loja em Retornos, taxa opcional com aceite, trava de saída e evento de volta ao Site | implementado, aguardando certificação conjunta; DFL_REDELIVERY_REQUEST_ENABLED desligada. Não implementado: a taxa aceita não entra no caixa, no acerto nem na cobrança da parada; pedidos manuais não têm taxa |
+| Retentativas: devolvido volta à fila e evento de tentativa | parcial: implementado atrás de DFL_DELIVERY_FAILED_EMIT, desligado (d856e071); a posição persistida já leva afterAttemptId |
+| D02/D01: pedido do cliente, decisão da loja em Retornos, taxa opcional com aceite, trava de saída e evento de volta ao Site | implementado e exercitado na tela com emuladores e rota de integração assinada (pedido, taxa, aceite, reentrada, recebimento, acerto); DFL_REDELIVERY_REQUEST_ENABLED desligada. Taxa aceita entra na cobrança da parada, na mensagem e imagem ao motoboy e, se recebida em dinheiro, no acerto; o valor do pedido não muda. Não implementado: taxa como receita nos relatórios; taxa em pedidos manuais. Não exercitado na tela: recusa, dois aparelhos |
 | D03 (mensagens automáticas) | não implementado; só após homologação |
 | D05: link durante o pedido e 48 h após o encerramento; cada credencial vale no máximo 30 dias; renovação só pela loja | implementado, aguardando certificação conjunta; capacidade link_policy='reusable_v1' desligada; emissão automática segue de uso único |
 | Ligeiro aponta pedido aberto há mais de 30 dias, sem encerrar | implementado, aguardando certificação |
@@ -119,9 +119,9 @@ Outros repositórios, mesma branch, sem PR/merge/publicação: `dfl-finance` e `
 
 Próximos passos, nesta ordem:
 1. Conferir o CI do último commit.
-2. Ensaio conjunto Site × Entregas das retentativas em laboratório local (roteiro enviado ao executor do Site; ainda não executado).
-3. Finance/VAULT: fechar a comparação antes/depois da bateria de testes; apurar `test-v63-release-gate` (VAULT).
-4. Retentativas: taxa aceita no caixa/acerto/cobrança; `afterAttemptId` na posição persistida; flags seguem desligadas.
+2. Ensaio conjunto Site × Entregas: executado pelo Site, 16/16 em emuladores (contra cc101371); tela do Entregas exercitada à parte em 23/12.
+3. Finance/VAULT: comparação de testes fechada (nenhuma falha nova); as falhas antigas são dos donos dessas engenharias.
+4. Retentativas: taxa nos relatórios; reembolso registrado no caixa; flags seguem desligadas.
 5. Ler `GET /api/public/store` do Site quando publicado (horário público = Site; expediente operacional = Entregas).
 6. Ligeiro transversal (R6 págs. 59–142, L01–L28), ME04/ME08–ME13, HV, C01–C12, desempenho não medido, plurais/idioma, leiaute desktop. D03 só após homologação.
 7. Depois: próxima candidata cumulativa (sem APK só visual) e homologação física no S24 Ultra.

@@ -1,4 +1,5 @@
 
+import { redeliveryFeeDueCents, deriveDeliveryPaymentState, hasDirectPaymentPending, isPlatformManagedPayment } from '@/lib/delivery-finance';
 import { ROUTE_ORDER } from '@/lib/document-language';
 import type { Delivery, Route, Customer } from '@/types';
 import { resolveStopLocation, buildGoogleMapsRouteUrl, buildGoogleMapsRouteLegs, cleanAddressForMaps } from '@/lib/maps';
@@ -9,7 +10,6 @@ import { addressWithComplement, canonicalizeOperationalAddress, bestOperationalA
 import { deliveryStopKey, stopNumberMap, groupDeliveriesByStop } from '@/lib/route-stops';
 import { routeCashFlow } from '@/lib/route-cash-flow';
 import { buildRouteChangePlan } from '@/lib/route-change-plan';
-import { deriveDeliveryPaymentState, hasDirectPaymentPending, isPlatformManagedPayment } from '@/lib/delivery-finance';
 import { orderConfirmationCode } from '@/lib/operation/ifoodOrderCode';
 import { deliverySplitStatus } from '@/lib/delivery-payment-split';
 import { formatOperationalDriverMessage } from '@/lib/operation/driver-message-policy';
@@ -72,8 +72,13 @@ const deliveryPaid = (item: Delivery) => deriveDeliveryPaymentState(item) === 'p
 const firstName = (value: string) => value.trim().split(/\s+/)[0] || 'Cliente';
 const deliveryOrigin = (item: Delivery) => item.source_system === 'dfl_site' ? 'SITE' : item.origin === 'ifood' ? 'IFOOD' : 'LOJA';
 
-/** R288: acao financeira, nunca usar metodo de pagamento como prova de quitacao. */
 function driverCollectionInstruction(item: Delivery): string {
+  const fee = redeliveryFeeDueCents(item);
+  return fee ? `${orderCollectionInstruction(item)} · cobrar taxa de nova entrega R$ ${formatMoney(fee / 100)}` : orderCollectionInstruction(item);
+}
+
+/** R288: acao financeira, nunca usar metodo de pagamento como prova de quitacao. */
+function orderCollectionInstruction(item: Delivery): string {
   if(isPlatformManagedPayment(item))return 'Recebimento pela plataforma';
   if (deliveryPaid(item)) return 'Pago ✅';
   const value = `R$ ${formatMoney(deliveryCharge(item))}`;

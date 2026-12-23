@@ -1,7 +1,7 @@
+import { redeliveryFeeDueCents, deriveDeliveryPaymentState, hasDirectPaymentPending } from '@/lib/delivery-finance';
 import type { Delivery, Route } from '@/types';
 import { routeOrganizationLabel } from '@/lib/whatsapp';
 import { groupDeliveriesByStop } from '@/lib/route-stops';
-import { deriveDeliveryPaymentState, hasDirectPaymentPending } from '@/lib/delivery-finance';
 import { routeStartedAt } from '@/lib/operational-time';
 import { firstValidTimestamp } from '@/lib/reports/time';
 import { canonicalizeOperationalAddress } from '@/lib/operational-address';
@@ -69,11 +69,12 @@ export async function buildRouteShareCard(
   }
   const paid = deliveries.filter(item => deriveDeliveryPaymentState(item) === 'paid').length;
   // Uma única leitura do que falta cobrar (mistos repartidos por forma): nenhum pedido entra duas vezes.
-  const chargesOf = (items: readonly Delivery[]) => items.filter(item => hasDirectPaymentPending(item)).flatMap<{payment_method?:string|null;amount:number}>(item => {
+  const feeOf = (items: readonly Delivery[]) => items.flatMap(item => { const cents = redeliveryFeeDueCents(item); return cents ? [{payment_method:'taxa_nova_entrega',amount:cents/100}] : []; });
+  const chargesOf = (items: readonly Delivery[]) => [...feeOf(items), ...items.filter(item => hasDirectPaymentPending(item)).flatMap<{payment_method?:string|null;amount:number}>(item => {
     const split=deliverySplitStatus(item);
     if(split?.valid)return [{payment_method:'dinheiro',amount:split.cashCents/100},{payment_method:'cartao',amount:split.cardCents/100},{payment_method:'pix',amount:split.pixCents/100}].filter(part=>part.amount>0);
     return [{payment_method:item.payment_method,amount:Math.max(0,Number(item.customer_charge ?? item.value)||0)}];
-  });
+  })];
   const charges = chargesOf(deliveries);
   const methodOf = (method?: string | null) => method === 'pix' ? 'pix' : !method || method === 'dinheiro' ? 'cash' : /cart[aã]o|cartao|cr[eé]dito|d[eé]bito/i.test(method) ? 'card' : 'other';
   const byMethod = (kind: string) => charges.filter(part => methodOf(part.payment_method) === kind);

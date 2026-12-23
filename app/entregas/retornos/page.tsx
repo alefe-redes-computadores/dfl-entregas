@@ -23,6 +23,8 @@ export default function DeliveryReturnsPage(){
   const customers=useAppStore(s=>s.customers);
   const updateDelivery=useAppStore(s=>s.updateDelivery);
   const user=useAppStore(s=>s.user);
+  const initData=useAppStore(state=>state.initData);
+  const [refreshing,setRefreshing]=useState(false);
   const [chosen,setChosen]=useState<Record<string,string>>({});
   const [busy,setBusy]=useState<string|null>(null);
   const [confirmId,setConfirmId]=useState<string|null>(null);
@@ -67,12 +69,16 @@ export default function DeliveryReturnsPage(){
     }catch(e){toast.error(e instanceof Error?e.message:'Não foi possível encerrar.');}
     finally{setBusy(null);}
   };
+  // A resposta do cliente chega ao servidor; a tela só a recebe quando busca de novo.
+  const waitingCustomer=pending.some(item=>currentRedeliveryRequest(item)?.fee_state==='proposed');
+  const refresh=async()=>{setRefreshing(true);try{await initData();}catch{toast.error('Não foi possível buscar agora. Confira a conexão.');}finally{setRefreshing(false);}};
   const confirmDelivery=confirmId ? deliveries.find(x=>x.id===confirmId) : undefined;
   const confirmTarget=confirmId ? openRoutes.find(x=>x.id===chosen[confirmId]) : undefined;
   if (!isSuperadminUid(user?.uid)) return <main className="dfl-page p-5 text-sm text-zinc-400">Esta fila operacional exige autorização do proprietário.</main>;
   return <main className="dfl-page mx-auto max-w-3xl space-y-4 pb-28">
     <PageHeader title="Retornos à loja" subtitle="Gerencie novas tentativas de entrega." to="/entregas" />
     {pending.length>0&&<section aria-live="polite" className="flex items-center gap-3 rounded-2xl border border-amber-500/25 bg-amber-500/5 p-4"><AlertTriangle className="text-amber-300" size={24}/><div><b className="text-xl tabular-nums">{pending.length}</b><p className="text-xs text-zinc-400">pendência{pending.length===1?'':'s'} para replanejar; permanecem visíveis após o expediente</p></div></section>}
+    {waitingCustomer&&<button type="button" disabled={refreshing} onClick={()=>void refresh()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-sky-500/30 px-3 text-xs font-bold text-sky-200 disabled:opacity-50"><RotateCcw size={15} className={refreshing?'animate-spin motion-reduce:animate-none':''} aria-hidden="true"/>{refreshing?'Buscando respostas…':'Ver se o cliente já respondeu'}</button>}
     {pending.map(item=>{const returned=item.return_to_store!;const customer=customers.find(c=>c.id===item.customer_id);const lastRoute=routes.find(r=>r.id===returned.route_id);return <article key={item.id} className="space-y-3 rounded-[24px] border border-zinc-800 bg-zinc-900/50 p-4">
       <div className="flex items-start gap-3"><RotateCcw size={20} className="mt-1 shrink-0 text-amber-300"/><div className="min-w-0"><h2 className="font-black text-zinc-100">{item.customer_name||customer?.name||'Cliente'}</h2><p className="text-xs text-zinc-400">{item.address_string||customer?.address||'Endereço não informado'}</p><p className="mt-1 text-xs text-amber-200">{deliveryAttemptLabel(returned.reason)} · {lastRoute?.name||'Rota de origem'}</p><p className="mt-1 flex items-center gap-1 text-[10px] text-zinc-500"><CalendarClock size={12}/>{new Date(returned.at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})}</p></div></div>
       {currentRedeliveryRequest(item)&&<RedeliveryRequestPanel request={currentRedeliveryRequest(item)!} disabled={busy!==null} onDecide={choice=>void onDecide(item.id,choice)}/>}

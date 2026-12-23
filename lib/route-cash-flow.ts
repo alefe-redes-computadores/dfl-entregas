@@ -176,3 +176,8 @@ export function moneyValueToDraft(value: number) {
   const safe = Number.isFinite(value) ? Math.max(0, value) : 0;
   return normalizeMoneyDraft(String(Math.round(safe * 100)));
 }
+
+/** Dinheiro da taxa de nova tentativa que passou pela mão de quem entregou (também em pedido já pago). */
+export const redeliveryFeeCashCents = (delivery: Delivery): number =>
+  (delivery.redelivery_fee_receipts || []).reduce((sum, item) =>
+    sum + (item.method === 'dinheiro' && Number.isSafeInteger(item.amount_cents) && item.amount_cents > 0 ? item.amount_cents : 0), 0);

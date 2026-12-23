@@ -274,6 +274,7 @@ export async function reconcileAuthoritativeRoutePositions(routeId:string|null,d
         stopsAhead:active?pendingIndex:null,totalStops:active?groups.length:null,
         nextStop:active&&pendingIndex===0,
         trackingPositionState:state,
+        ...(resumedAttempt(item.data)?{afterAttemptId:resumedAttempt(item.data)!.id}:{}),
       };
       const digest=createHash('sha256').update(JSON.stringify(payload)).digest('hex');
       if(prior){

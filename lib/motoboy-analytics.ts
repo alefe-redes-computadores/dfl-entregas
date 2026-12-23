@@ -3,7 +3,7 @@ import { amountBR } from '@/lib/format-money';
 import type { Delivery, Motoboy, MotoboyPaymentRule, MotoboySettlementAdjustment, Route } from '@/types';
 import { groupDeliveriesByStop } from '@/lib/route-stops';
 import { activeRouteDeliveries } from '@/lib/route-closure-eligibility';
-import { routeCashFlow } from '@/lib/route-cash-flow';
+import { routeCashFlow, redeliveryFeeCashCents } from '@/lib/route-cash-flow';
 import { confirmedAttemptVisits } from '@/lib/operation/return-to-store';
 
 export type ValeInput = MotoboySettlementAdjustment;
@@ -98,12 +98,14 @@ export function getMotoboyDayData(
     };
   }).filter(item=>item.orderCount>0 || item.attemptVisitCount>0);
   const cashDeliveries=completedDeliveries.filter(delivery=>!delivery.is_paid && (delivery.payment_splits?.length ? routeCashFlow([delivery]).cashOrders.length > 0 : delivery.payment_method==='dinheiro'));
-  const cashCollected=cashDeliveries.reduce((sum,delivery)=>sum+deliveryCashCollected(delivery),0);
+  // Taxa de nova tentativa recebida em dinheiro também está com o motoboy, mesmo em pedido já pago.
+  const feeCash=completedDeliveries.reduce((sum,delivery)=>sum+(delivery.redelivery_fee_receipts?.length?redeliveryFeeCashCents(delivery):0),0)/100;
+  const cashCollected=cashDeliveries.reduce((sum,delivery)=>sum+deliveryCashCollected(delivery),0)+feeCash;
   const cashTendered=cashDeliveries.reduce((sum,delivery)=>{
     if (delivery.payment_splits?.length) return sum + routeCashFlow([delivery]).tenderedCash;
     const charge=deliveryCashCollected(delivery);
     return sum+Math.max(charge,Number(delivery.change_for)||0);
-  },0);
+  },0)+feeCash;
   const cashChange=Math.max(0,cashTendered-cashCollected);
   // Regra operacional da DFL: o troco é resolvido pela loja. No acerto, a
   // responsabilidade física do motoboy é tudo que ele recebeu dos clientes,

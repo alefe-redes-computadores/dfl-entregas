@@ -85,6 +85,7 @@ import { r76KitchenPlan } from '@/lib/integration/r76KitchenPolicy';
 import { isManualMarketplacePickup } from '@/lib/integration/manualPickupPolicy';
 import { detailActionState } from '@/lib/operation/detail-action-state';
 import { deriveDeliveryPaymentState } from '@/lib/delivery-finance';
+import { RedeliveryFeeNotice } from '@/components/operation/RedeliveryFeeNotice';
 import {OrderCommunicationPanel} from '@/components/messaging/OrderCommunicationPanel';
 import {orderRecipient,maskContact} from '@/lib/operation/order-contact-scope';
 
@@ -707,6 +708,7 @@ function DeliveryDetailsContent() {
             </p>
           </div>
         </div>
+        <RedeliveryFeeNotice delivery={delivery} />
       </section>
 
       <OrderDetailTabBar value={orderTab} onChange={setOrderTab} available={orderTabs} attention={orderTabAttention}/>
