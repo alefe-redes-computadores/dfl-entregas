@@ -918,7 +918,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
       // P0: recusa comprovada antes da gravação (duplicidade/lote inválido) libera a tentativa.
       // A liberação refaz a leitura no servidor e só ocorre se nenhum recibo desta tentativa existir.
       if(pendingAttempt && (businessFeedback?.kind==='duplicate'||businessFeedback?.kind==='invalid_batch'))void recovery.run(pendingAttempt,'release');
-      const details = businessFeedback?.description ?? `${explanation} Etapa: ${registrationStage}${safeCode ? ` · Código: ${safeCode}` : ' · Sem código Firebase'}.`;
+      const details = businessFeedback?.description ?? `${explanation} Etapa: ${registrationStage}${safeCode ? ` · Código: ${safeCode}` : ' · Sem código de erro'}.`;
       toast.error(businessFeedback?.title ?? 'Não foi possível cadastrar a entrega.',{description:details,duration:9000});
     }finally{if(deliveryConfirmationTimer.current)clearTimeout(deliveryConfirmationTimer.current);deliveryConfirmationTimer.current=null;setSlowDeliveryConfirmation(false);submitFlight.current=false;setIsSaving(false)}
   };

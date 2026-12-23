@@ -80,7 +80,7 @@ export function StaffPortal({ uid }: { uid: string }) {
         if (!mounted) return;
         securityEpoch.current += 1;
         setAccount(null); setRows([]); setChecking(false);
-        setReason('Acesso bloqueado: permissão não concedida no Firebase.');
+        setReason('Acesso bloqueado: o responsável ainda não liberou esta conta.');
       });
     } catch {
       setChecking(false); setAccount(null); setRows([]);
@@ -142,7 +142,7 @@ export function StaffPortal({ uid }: { uid: string }) {
     return <div className="flex min-h-screen flex-col items-center justify-center bg-zinc-950 px-7 text-center text-zinc-100">
       <span className="grid h-16 w-16 place-items-center rounded-3xl border border-amber-500/30 bg-amber-500/10 text-amber-400"><LockKeyhole size={29}/></span>
       <h1 className="mt-5 font-heading text-2xl font-black">{checking ? 'Verificando acesso' : 'Acesso restrito'}</h1>
-      <p className="mt-3 max-w-sm text-sm leading-relaxed text-zinc-400">{checking ? 'Validando sua conta diretamente com o Firebase.' : reason}</p>
+      <p className="mt-3 max-w-sm text-sm leading-relaxed text-zinc-400">{checking ? 'Validando sua conta com o servidor.' : reason}</p>
       {!checking && <button type="button" onClick={signOut} className="mt-7 flex h-12 items-center gap-2 rounded-2xl border border-zinc-700 bg-zinc-900 px-6 text-sm font-bold"><LogOut size={16}/> Sair da conta</button>}
     </div>;
   }
