@@ -6,6 +6,7 @@ import { toast } from '@/lib/operational-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { RelatedPurchases } from '@/components/stock-supplies/RelatedPurchases';
 import { useAppStore } from '@/store/useAppStore';
+import { groupSuppliers } from '@/lib/supplier-groups';
 import { STOCK_SUPPLIER_TYPE_LABELS } from '@/lib/stock-suppliers';
 import { StockSupplierIcon,supplierAvatarDefaults } from '@/components/stock-supplies/StockSupplierIcon';
 import { ProfileAvatarPicker } from '@/components/customers/ProfileAvatar';
@@ -38,7 +39,9 @@ function SuppliersContent() {
   const filtered = useMemo(() => suppliers.filter((supplier) =>
     supplierId?supplier.id===supplierId:`${supplier.name} ${STOCK_SUPPLIER_TYPE_LABELS[supplier.type] || ''}`.toLocaleLowerCase('pt-BR').includes(normalizedQuery),
   ), [normalizedQuery, suppliers,supplierId]);
-  const activeCount = useMemo(() => suppliers.reduce((count, supplier) => count + Number(supplier.active), 0), [suppliers]);
+  const supplies = useAppStore((state) => state.stockSupplies);
+  const activeCount = useMemo(() => groupSuppliers(suppliers.filter(supplier => supplier.active), supplies).length, [suppliers, supplies]);
+  const groups = useMemo(() => groupSuppliers(filtered, supplies), [filtered, supplies]);
   const openNew = () => { if (busy || (saveLock.current.current && editing !== undefined)) return; releaseSubmission(saveLock.current); setCategoryOpen(false); setForm({ ...blank }); setEditing(null); };
   const openEdit = (supplier: StockSupplier) => {
     if (busy || (saveLock.current.current && editing !== undefined)) return;
@@ -109,8 +112,8 @@ function SuppliersContent() {
       <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar fornecedor" aria-label="Buscar fornecedor" className="min-h-12 w-full rounded-2xl border border-zinc-800 bg-zinc-900 pl-12 pr-4 text-zinc-100 outline-none focus:border-amber-500" />
     </div>}
     <div className="space-y-2">
-      {filtered.length === 0 && <p className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-5 text-sm text-zinc-400">Nenhum fornecedor encontrado.</p>}
-      {filtered.map((supplier) => {
+      {groups.length === 0 && <p className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-5 text-sm text-zinc-400">Nenhum fornecedor encontrado.</p>}
+      {groups.map(({ primary: supplier, others }) => {
         const archiving = archivingId === supplier.id;
         return <article key={supplier.id} className={`rounded-2xl border p-3 ${supplier.active ? 'border-zinc-800 bg-zinc-900/60' : 'border-zinc-900 bg-zinc-950/60 opacity-70'}`}>
           <div className="flex items-center gap-3">
@@ -124,6 +127,9 @@ function SuppliersContent() {
           {(supplier.address || supplier.phone) && <p className="mt-2 break-words text-xs text-zinc-500">{[supplier.phone, supplier.address].filter(Boolean).join(' · ')}</p>}
           {(supplier.address||supplier.maps_link)&&<details className="mt-3 rounded-xl border border-zinc-800 p-2"><summary className="cursor-pointer text-xs text-sky-300">Localização e navegação</summary><div className="mt-2"><NavigationLinkAssistance address={supplier.address||''} mapsLink={supplier.maps_link}/></div></details>}
           <div className="mt-3"><RelatedPurchases kind="supplier" entityId={supplier.id}/></div>
+          {others.length>0&&<details className="mt-3 rounded-xl bg-amber-500/[.07] p-2"><summary className="cursor-pointer text-xs font-bold text-amber-200">{others.length===1?'1 cadastro repetido':`${others.length} cadastros repetidos`} · cada um com seu histórico</summary>
+            <ul className="mt-2 space-y-3">{others.map(other=><li key={other.id} className="rounded-xl border border-zinc-800 p-2"><div className="flex items-center gap-2"><p className="min-w-0 flex-1 break-words text-xs text-zinc-300">{other.name}{other.address?` · ${other.address}`:''}{other.active?'':' · arquivado'}</p><button type="button" onClick={()=>openEdit(other)} disabled={busy} aria-label={`Editar cadastro repetido de ${other.name}`} className="grid h-10 w-10 place-items-center rounded-xl bg-zinc-800 text-zinc-300"><Edit3 size={15}/></button><button type="button" onClick={()=>void toggleArchived(other)} disabled={archivingId===other.id} className="min-h-10 rounded-xl bg-zinc-800 px-3 text-xs font-bold text-zinc-300">{other.active?'Arquivar':'Reativar'}</button></div><div className="mt-2"><RelatedPurchases kind="supplier" entityId={other.id}/></div></li>)}</ul>
+          </details>}
           <button onClick={() => void toggleArchived(supplier)} disabled={archiving} className={`mt-3 inline-flex min-h-9 items-center gap-2 rounded-xl px-3 text-xs font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 disabled:opacity-50 ${supplier.active ? 'bg-zinc-800 text-zinc-300' : 'bg-emerald-500/10 text-emerald-400'}`}>{supplier.active?<Archive size={15}/>:<ArchiveRestore size={15}/>} {archiving ? 'Salvando...' : supplier.active ? 'Arquivar' : 'Reativar'}</button>
         </article>;
       })}
