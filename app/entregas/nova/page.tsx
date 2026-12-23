@@ -940,7 +940,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
           <ChevronLeft size={21} />
         </button>
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-500">
+          <p className="text-[10px] font-black text-amber-500">
             Novo pedido
           </p>
           <h1 className="font-heading text-xl font-black text-zinc-50">
@@ -962,7 +962,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
         <section aria-label="Segundo pedido na mesma parada" className="rounded-[24px] border border-violet-500/35 bg-violet-500/[.07] p-4 shadow-sm">
           <div className="flex items-start gap-3">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-500/20 text-violet-300"><UsersRound size={20}/></span>
-            <div className="min-w-0"><p className="text-xs font-black uppercase tracking-wide text-violet-300">Mais um pedido · mesma parada</p>
+            <div className="min-w-0"><p className="text-xs font-black text-violet-300">Mais um pedido · mesma parada</p>
               <p className="mt-1 text-[11px] leading-relaxed text-zinc-300">Rota e endereço foram mantidos. O cliente não é copiado automaticamente, para evitar duplicação ou associação incorreta.</p></div>
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2">
@@ -992,7 +992,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
 
 
       {/* SELETOR DE ORIGEM COMERCIAL */}
-      <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/40 p-3"><div className="mb-3 px-1"><p className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-400">Origem</p><p className="mt-1 text-sm font-black text-zinc-200">De onde veio o pedido?</p></div><DeliveryOriginChoices origin={origin} manualChannel={manualCommercialChannel} onDirectChannel={channel=>{directChannelTouched.current=true;setManualCommercialChannel(channel==='whatsapp'?'whatsapp':null);}}>
+      <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/40 p-3"><div className="mb-3 px-1"><p className="text-[10px] font-black text-zinc-400">Origem</p><p className="mt-1 text-sm font-black text-zinc-200">De onde veio o pedido?</p></div><DeliveryOriginChoices origin={origin} manualChannel={manualCommercialChannel} onDirectChannel={channel=>{directChannelTouched.current=true;setManualCommercialChannel(channel==='whatsapp'?'whatsapp':null);}}>
         <DeliveryOriginChoice channel="ifood" selected={origin==='ifood'} onClick={() => { marketplaceModeTouched.current = Boolean(requestedRouteId&&fulfillmentMode==='delivery'); setOrigin('ifood'); setIsParserOpen(true); const mode=marketplaceModeTouched.current?'delivery':defaultMarketplaceFulfillment(marketplaceModes,'ifood'); setFulfillmentMode(mode); if (mode === 'external_delivery') setRouteId(''); setFulfillmentOptionsOpen(false); }}/>
         <DeliveryOriginChoice channel="food99" selected={origin==='food99'} onClick={() => {
             marketplaceModeTouched.current = Boolean(requestedRouteId&&fulfillmentMode==='delivery'); setOrigin('food99'); setIsParserOpen(true);
@@ -1076,7 +1076,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
             )}
             {!isFood99 && !isKeeta && magicText.trim().length > 0 && (
             <div ref={parserGuideRef} aria-busy={parserUpdating} className="dfl-parser-guide sticky top-[calc(var(--dfl-safe-top)+8px)] z-20 rounded-2xl border border-zinc-700/80 bg-zinc-950/95 p-3 shadow-2xl backdrop-blur-xl">
-              <div className="flex items-center justify-between gap-2"><p className="text-[10px] font-black uppercase tracking-[.14em] text-zinc-400">Guia de preenchimento</p><span className="text-[9px] font-bold text-zinc-600">revisão dos dados</span></div>
+              <div className="flex items-center justify-between gap-2"><p className="text-[10px] font-black text-zinc-400">Guia de preenchimento</p><span className="text-[9px] font-bold text-zinc-600">revisão dos dados</span></div>
               <div className="mt-2 flex items-center justify-between gap-2">
                 <span className="text-[10px] font-bold text-zinc-400">Reconhecimento ao vivo</span>
                 <span role="status" className="text-[10px] font-bold text-emerald-300">{parserUpdating ? 'Atualizando leitura…' : `${liveRecognition.items.length} dados identificados`}</span>
@@ -1092,7 +1092,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
               )}
               {liveRecognition.financial.some((item)=>item.subsidy) && (
                 <div className="mt-2 space-y-1.5 rounded-xl border border-amber-500/20 bg-amber-500/[.06] px-3 py-2.5">
-                  <p className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-[.12em] text-amber-300"><TicketPercent size={12}/> Composição do pedido</p>
+                  <p className="flex items-center gap-1.5 text-[9px] font-black text-amber-300"><TicketPercent size={12}/> Composição do pedido</p>
                   {liveRecognition.financial.filter((item)=>item.subsidy).map((item)=><p key={`financial-${item.index}`} className="text-[10px] leading-relaxed text-zinc-300"><b className="text-zinc-100">{item.title}:</b> cliente paga {item.customerCharge?`R$ ${item.customerCharge}`:'valor não identificado'} + cupom iFood R$ {item.subsidy}{item.total?` = total R$ ${item.total}`:''}</p>)}
                 </div>
               )}
@@ -1159,7 +1159,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
         {/* ROTA */}
         <section id="dfl-delivery-route" className={`rounded-[24px] border bg-zinc-900/35 p-4 transition-colors ${formIssue?.field === 'route' ? 'border-red-500/70 ring-1 ring-red-500/25' : 'border-zinc-800'}`}>
           <div className="mb-3">
-            <p className="text-[10px] font-black uppercase tracking-[0.16em] text-sky-500">Logística</p>
+            <p className="text-[10px] font-black text-sky-500">Logística</p>
             <p className="mt-1 text-sm font-black text-zinc-200">Rota responsável</p>
             <p className="mt-1 text-[11px] text-zinc-600">
               Priorizamos rotas montando. Rotas na rua exigem seleção explícita.
@@ -1218,7 +1218,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
         {origin === 'ifood' && extraIfoodOrders.length > 0 && (
           <section className="rounded-[24px] border border-violet-500/25 bg-violet-500/[.055] p-3" aria-label="Pedidos na mesma parada">
             <div className="mb-2 flex items-start justify-between gap-2">
-              <div><p className="text-[10px] font-black uppercase tracking-widest text-violet-300">Lote iFood · {extraIfoodOrders.length + 1} {(extraIfoodOrders.length + 1)===1?'pedido':'pedidos'}</p><p className="mt-1 text-[10px] text-zinc-400">Toque no número para editar cada pedido. Salve todos no final.</p></div>
+              <div><p className="text-[10px] font-black text-violet-300">Lote iFood · {extraIfoodOrders.length + 1} {(extraIfoodOrders.length + 1)===1?'pedido':'pedidos'}</p><p className="mt-1 text-[10px] text-zinc-400">Toque no número para editar cada pedido. Salve todos no final.</p></div>
               <UsersRound size={16} className="shrink-0 text-violet-300" />
             </div>
             <div role="tablist" aria-label="Alternar pedido da parada" className="flex gap-2 overflow-x-auto pb-1">
@@ -1234,7 +1234,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
         )}
         {/* IDENTIFICADORES DO IFOOD */}
         {origin === 'ifood' && (
-          <section id="dfl-delivery-order" className="rounded-[24px] border border-red-500/15 bg-red-500/[.035] p-4 animate-in fade-in"><div className="mb-3"><p className="text-[10px] font-black uppercase tracking-[0.16em] text-red-400">Identificadores iFood</p><p className="mt-1 text-[11px] text-zinc-600">Número do pedido, ID e código de confirmação.</p></div><div className="grid grid-cols-2 gap-3">
+          <section id="dfl-delivery-order" className="rounded-[24px] border border-red-500/15 bg-red-500/[.035] p-4 animate-in fade-in"><div className="mb-3"><p className="text-[10px] font-black text-red-400">Identificadores iFood</p><p className="mt-1 text-[11px] text-zinc-600">Número do pedido, ID e código de confirmação.</p></div><div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-1.5">
               <label className="text-xs font-bold text-emerald-400">Nº Pedido*</label>
               <input
@@ -1294,7 +1294,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
 
         {origin === 'keeta' && (
           <section id="dfl-delivery-order" className="rounded-[24px] border border-violet-400/25 bg-violet-500/[.06] p-4 animate-in fade-in">
-            <p className="text-[10px] font-black uppercase tracking-widest text-keeta-soft">Identificador Keeta</p>
+            <p className="text-[10px] font-black text-keeta-soft">Identificador Keeta</p>
             <p className="mt-1 text-[11px] text-zinc-400">Número comercial da Keeta, sem ID nem código de confirmação iFood.</p>
             <label className="mt-3 flex flex-col gap-1.5 text-[11px] font-bold text-zinc-200">Número do pedido*
               <input type="text" inputMode="text" autoCapitalize="characters" maxLength={40} value={orderId} onChange={event=>setOrderId(event.target.value.replace(/[^a-zA-Z0-9-]/g,'').slice(0,40))} placeholder="Ex.: K-12345" className="h-12 w-full rounded-xl border border-violet-400/40 bg-zinc-950/60 px-3 font-mono text-sm font-black text-zinc-100 outline-none focus:border-violet-400" required />
@@ -1305,7 +1305,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
         )}
         {origin === 'food99' && (
           <section id="dfl-delivery-order" className="rounded-[24px] border border-amber-400/25 bg-amber-400/[.055] p-4 animate-in fade-in">
-            <div className="mb-3"><p className="text-[10px] font-black uppercase tracking-[0.16em] text-amber-300">Identificador 99Food</p><p className="mt-1 text-[11px] text-zinc-500">Somente o número comercial de quatro ou seis dígitos. Não existe código iFood.</p></div>
+            <div className="mb-3"><p className="text-[10px] font-black text-amber-300">Identificador 99Food</p><p className="mt-1 text-[11px] text-zinc-500">Somente o número comercial de quatro ou seis dígitos. Não existe código iFood.</p></div>
             <label className="flex flex-col gap-1.5">
               <span className="text-xs font-bold text-amber-200">Nº do pedido*</span>
               <input type="text" inputMode="numeric" placeholder="Ex: 123456" maxLength={6} value={orderId} onChange={(event)=>setOrderId(event.target.value.replace(/\D/g,'').slice(0,6))} className={`h-12 rounded-xl border-2 bg-zinc-900/80 px-3 text-base font-black tracking-wider text-zinc-50 outline-none ${(orderId.length===4||orderId.length===6)?'border-emerald-500/50':'border-amber-400/45 focus:border-amber-300'}`} required />
@@ -1483,7 +1483,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
           {isMarketplace&&(<div className="rounded-2xl border border-zinc-800 bg-zinc-950/35 p-3"><button type="button" onClick={()=>{activeExtra ? updateActiveExtra({subsidy:activeHasSubsidy?'':'0,00'}) : (setHasIfoodSubsidy(v=>!v), activeHasSubsidy && setIfoodSubsidy(''))}} className="flex w-full items-center justify-between gap-3 text-left"><span className="flex items-center gap-2"><TicketPercent size={15} className={activeHasSubsidy?'text-emerald-400':'text-zinc-600'}/><span><strong className="block text-[11px] text-zinc-300">Cupom / subsídio do {isFood99?'99Food':'iFood'}</strong><span className="text-[9px] text-zinc-600">Registra o valor coberto pela plataforma sem alterar a cobrança do cliente.</span></span></span><span className={`rounded-full px-2 py-1 text-[9px] font-black ${activeHasSubsidy?'bg-emerald-500/10 text-emerald-400':'bg-zinc-800 text-zinc-500'}`}>{activeHasSubsidy?'Ativo':'Adicionar'}</span></button>{activeHasSubsidy&&(
             <div className="mt-3 grid grid-cols-2 items-stretch gap-2">
               <label className="flex min-w-0 flex-col rounded-xl border border-zinc-800 bg-zinc-900/45 p-2.5">
-                <span className="text-[9px] font-black uppercase tracking-wide text-zinc-500">
+                <span className="text-[9px] font-black text-zinc-500">
                   {isFood99?'99Food':'iFood'} cobre
                 </span>
                 <input
@@ -1497,7 +1497,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
               </label>
 
               <div className="flex min-w-0 flex-col justify-center rounded-xl border border-emerald-500/20 bg-emerald-500/[.055] p-2.5">
-                <p className="text-[9px] font-black uppercase tracking-wide text-emerald-500">
+                <p className="text-[9px] font-black text-emerald-500">
                   Total do pedido
                 </p>
                 <p className="mt-1 truncate text-base font-black text-zinc-100">
@@ -1616,7 +1616,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
           <input type="checkbox" checked={excludeFromReports} onChange={event=>setExcludeFromReports(event.target.checked)} className="mt-0.5 accent-amber-400"/>
           <span><b className="block text-zinc-200">Pedido de teste · fora dos indicadores</b><small className="mt-1 block text-[10px] leading-relaxed text-zinc-500">Não participa de rankings, horários, bairros ou volumes. Mantém o pedido no histórico; não apaga valores nem movimentos de estoque.</small></span>
          </label>
-         {ownerIdentityAmongDrafts && <section className="rounded-[24px] border border-sky-500/25 bg-sky-500/[.055] p-4"><p className="text-[10px] font-black uppercase tracking-[.16em] text-sky-400">Identidade da loja detectada</p><p className="mt-1 text-sm font-black text-zinc-100">Como este lançamento deve contar?</p><p className="mt-1 text-[10px] leading-relaxed text-zinc-500">Isso separa testes de vendas reais sem apagar faturamento legítimo.</p><div className="mt-3 grid gap-2">{([['owner_test','DEV / teste','Sai dos relatórios, ranking e fidelidade.'],['owner_provisional','Pedido real provisório','Conta na venda e operação; não vira pedido do Álefe.'],['store_pickup','Retirada real na loja','Conta normalmente; vincule ao cliente verdadeiro.']] as const).map(([context,label,description])=><button key={context} type="button" onClick={()=>setOwnerOrderContext(context)} className={`rounded-2xl border p-3 text-left ${ownerOrderContext===context?'border-sky-400/50 bg-sky-500/10':'border-zinc-800 bg-zinc-950/40'}`}><b className="block text-xs text-zinc-100">{label}</b><span className="mt-1 block text-[10px] text-zinc-500">{description}</span></button>)}</div></section>}
+         {ownerIdentityAmongDrafts && <section className="rounded-[24px] border border-sky-500/25 bg-sky-500/[.055] p-4"><p className="text-[10px] font-black text-sky-400">Identidade da loja detectada</p><p className="mt-1 text-sm font-black text-zinc-100">Como este lançamento deve contar?</p><p className="mt-1 text-[10px] leading-relaxed text-zinc-500">Isso separa testes de vendas reais sem apagar faturamento legítimo.</p><div className="mt-3 grid gap-2">{([['owner_test','DEV / teste','Sai dos relatórios, ranking e fidelidade.'],['owner_provisional','Pedido real provisório','Conta na venda e operação; não vira pedido do Álefe.'],['store_pickup','Retirada real na loja','Conta normalmente; vincule ao cliente verdadeiro.']] as const).map(([context,label,description])=><button key={context} type="button" onClick={()=>setOwnerOrderContext(context)} className={`rounded-2xl border p-3 text-left ${ownerOrderContext===context?'border-sky-400/50 bg-sky-500/10':'border-zinc-800 bg-zinc-950/40'}`}><b className="block text-xs text-zinc-100">{label}</b><span className="mt-1 block text-[10px] text-zinc-500">{description}</span></button>)}</div></section>}
 
          <button type="button" onClick={() => setExcludeCustomerMetrics(v => !v)} className={`mt-3 flex w-full items-start gap-3 rounded-2xl border p-3.5 text-left ${excludeCustomerMetrics ? 'border-violet-500/30 bg-violet-500/[.08]' : 'border-zinc-800 bg-zinc-900/45'}`}>
           <span className="mt-0.5">{excludeCustomerMetrics ? <CheckCircle2 size={16} className="text-violet-400"/> : <span className="block h-4 w-4 rounded border border-zinc-700"/>}</span>

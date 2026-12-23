@@ -142,7 +142,7 @@ export default function EditRoutePage() {
           <ArrowLeft size={20} />
         </button>
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-sky-500">
+          <p className="text-[10px] font-black text-sky-500">
             Ajustes da rota
           </p>
           <h1 className="break-words font-heading text-xl font-black leading-tight text-zinc-50">
@@ -156,7 +156,7 @@ export default function EditRoutePage() {
       <form onChangeCapture={guard.markDirty} onClickCapture={e=>{const t=e.target as HTMLElement;if(t.closest('button[type="button"]'))guard.markDirty();}} onSubmit={save} className="flex flex-col gap-5">
         <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-4">
           <div className="mb-4">
-            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-sky-500">
+            <p className="text-[10px] font-black text-sky-500">
               Identificação
             </p>
             <p className="mt-1 text-sm font-black text-zinc-200">
@@ -173,7 +173,7 @@ export default function EditRoutePage() {
 
         <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-4">
           <div className="mb-4">
-            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-violet-400">
+            <p className="text-[10px] font-black text-violet-400">
               Responsável
             </p>
             <p className="mt-1 text-sm font-black text-zinc-200">
@@ -207,7 +207,7 @@ export default function EditRoutePage() {
               <Wallet size={17} />
             </div>
             <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-400">
+              <p className="text-[10px] font-black text-emerald-400">
                 Caixa da rota
               </p>
               <p className="mt-0.5 text-sm font-black text-zinc-200">

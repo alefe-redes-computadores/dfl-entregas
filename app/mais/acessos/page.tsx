@@ -138,11 +138,11 @@ export default function StaffAccessPage() {
   return <div className="dfl-page space-y-5 pb-8">
     <div className="flex items-center gap-3">
       <button type="button" onClick={() => router.push('/mais')} aria-label="Voltar" className="grid h-11 w-11 place-items-center rounded-2xl border border-zinc-800 bg-zinc-900/70 text-zinc-400"><ArrowLeft size={19}/></button>
-      <div className="min-w-0"><p className="text-[10px] font-black uppercase tracking-[.18em] text-emerald-400">Administração</p><h1 className="font-heading text-xl font-black text-zinc-50">Equipe e permissões</h1></div>
+      <div className="min-w-0"><p className="text-[10px] font-black text-emerald-400">Administração</p><h1 className="font-heading text-xl font-black text-zinc-50">Equipe e permissões</h1></div>
     </div>
 
     <section className="space-y-2" aria-label="Acessos e administracao da equipe">
-      <div className="px-1"><p className="text-[9px] font-black uppercase tracking-[.18em] text-emerald-300">Central de equipe</p><h2 className="mt-1 text-xs font-black uppercase tracking-wide text-zinc-300">Pessoas e acessos</h2><p className="mt-1 text-[11px] text-zinc-500">Cadastros operacionais na Loja; permissões e segurança neste painel.</p></div>
+      <div className="px-1"><p className="text-[9px] font-black text-emerald-300">Central de equipe</p><h2 className="mt-1 text-xs font-black text-zinc-300">Pessoas e acessos</h2><p className="mt-1 text-[11px] text-zinc-500">Cadastros operacionais na Loja; permissões e segurança neste painel.</p></div>
       <StaffNavRow tone="sky" icon={ClipboardList} label="Solicitações da equipe" detail="Revisar pedidos de colaboradores, sem executar silenciosamente" onClick={()=>router.push('/mais/acessos/solicitacoes')}/>
       <StaffNavRow tone="neutral" icon={LockKeyhole} label="Segurança e revogação" detail="Conferir vínculos e suspender contas" onClick={()=>router.push('/mais/acessos/seguranca')}/>
       <details open={advancedOpen} onToggle={event=>{const open=event.currentTarget.open;setAdvancedOpen(open);try{window.sessionStorage.setItem('dfl:r79:acessos:advanced',open?'1':'0');}catch{}}} className="rounded-[18px] border border-zinc-800 bg-zinc-950/40">

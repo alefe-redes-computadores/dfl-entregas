@@ -134,7 +134,7 @@ function Content() {
         </button>
 
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-black uppercase tracking-[.18em] text-sky-400">
+          <p className="text-[10px] font-black text-sky-400">
             Ficha do entregador
           </p>
           <h1 className="break-words font-heading text-lg leading-tight font-black text-zinc-100">
@@ -159,14 +159,14 @@ function Content() {
             <p className="text-base font-black text-zinc-100">
               {motoboy.active ? 'Ativo' : 'Inativo'}
             </p>
-            <p className="mt-0.5 text-[10px] font-black uppercase tracking-wider text-zinc-600">
+            <p className="mt-0.5 text-[10px] font-black text-zinc-600">
               {motoboy.type || 'Tipo não informado'}
             </p>
           </div>
 
           {ledger.lastSettlement && (
             <div className="text-right">
-              <p className="text-[8px] font-black uppercase tracking-wide text-zinc-700">
+              <p className="text-[8px] font-black text-zinc-700">
                 Último acerto
               </p>
               <p className="mt-1 text-xs font-black text-emerald-400">
@@ -200,7 +200,7 @@ function Content() {
         <button type="button" onClick={() => setBalanceOpen((value) => !value)} className={`w-full rounded-[24px] border p-4 text-left ${ledger.carriedBalance.direction === 'store_credit' ? 'border-amber-500/25 bg-amber-500/[.06]' : 'border-sky-500/25 bg-sky-500/[.06]'}`}>
           <div className="flex items-center gap-3">
             <CircleDollarSign size={20} className={ledger.carriedBalance.direction === 'store_credit' ? 'text-amber-400' : 'text-sky-400'} />
-            <div className="min-w-0 flex-1"><p className="text-[9px] font-black uppercase tracking-[.15em] text-zinc-500">Saldo para o próximo acerto</p><p className="mt-1 text-lg font-black text-zinc-100">{money(ledger.carriedBalance.amount)}</p></div>
+            <div className="min-w-0 flex-1"><p className="text-[9px] font-black text-zinc-500">Saldo para o próximo acerto</p><p className="mt-1 text-lg font-black text-zinc-100">{money(ledger.carriedBalance.amount)}</p></div>
             <ChevronDown size={17} className={`text-zinc-500 transition ${balanceOpen ? 'rotate-180' : ''}`} />
           </div>
           <p className="mt-2 text-xs text-zinc-400">{ledger.carriedBalance.direction === 'store_credit' ? `${motoboy.name} está com crédito da loja.` : `A loja deve este valor a ${motoboy.name}.`}</p>
@@ -217,7 +217,7 @@ function Content() {
       </button>
 
       <section className="rounded-[24px] border border-sky-500/15 bg-sky-500/[.035] p-4">
-        <p className="text-[9px] font-black uppercase tracking-[.15em] text-sky-400">
+        <p className="text-[9px] font-black text-sky-400">
           Regra de pagamento
         </p>
         <p className="mt-2 text-sm font-black leading-relaxed text-zinc-200">
@@ -233,7 +233,7 @@ function Content() {
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-[9px] font-black uppercase tracking-[.17em] text-zinc-600">
+            <p className="text-[9px] font-black text-zinc-600">
               Histórico financeiro
             </p>
             <h2 className="mt-0.5 font-heading text-base font-black text-zinc-100">
@@ -486,7 +486,7 @@ function Content() {
       <section className="rounded-[24px] border border-zinc-800/70 bg-zinc-900/30 p-4">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-[9px] font-black uppercase tracking-[.15em] text-zinc-600">Movimentações financeiras</p>
+            <p className="text-[9px] font-black text-zinc-600">Movimentações financeiras</p>
             <p className="mt-1 text-[11px] text-zinc-500">Acertos e demais lançamentos ligados ao entregador</p>
           </div>
           <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/despesas?motoboy=${encodeURIComponent(motoboy.id)}`,true))} className="rounded-xl border border-sky-500/20 bg-sky-500/[.05] px-3 py-2 text-[9px] font-black text-sky-300">Ver movimentações</button>

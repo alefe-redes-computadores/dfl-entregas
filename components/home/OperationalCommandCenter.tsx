@@ -343,7 +343,7 @@ export function OperationalCommandCenterView({routes,deliveries,projection,alert
       {/* No painel do sino o título e a contagem já vêm da Central de alertas. */}
       {!alertsOnly&&<div className="mb-2 flex items-center justify-between gap-3 px-1">
         <div>
-          <p className="text-[10px] font-black uppercase tracking-[0.15em] text-amber-400">
+          <p className="text-[10px] font-black text-amber-400">
             Ações recomendadas
           </p>
           <p className="mt-0.5 text-[10px] text-zinc-600">

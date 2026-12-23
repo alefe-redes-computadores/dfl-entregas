@@ -383,7 +383,7 @@ export default function ExpensesPage() {
         <div className="border-b border-zinc-800/70 p-4">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <p className="text-[11px] font-black uppercase tracking-[.16em] text-zinc-600">
+              <p className="text-[11px] font-black text-zinc-600">
                 Total do período
               </p>
               <p className="mt-1 font-heading text-2xl font-black text-rose-300">
@@ -421,7 +421,7 @@ export default function ExpensesPage() {
         <section className="rounded-[24px] border border-zinc-800/70 bg-zinc-900/30 p-3.5">
           <div className="mb-3 flex items-center gap-2">
             <PieChart size={15} className="text-rose-400" />
-            <p className="text-[10px] font-black uppercase tracking-[.14em] text-zinc-500">
+            <p className="text-[10px] font-black text-zinc-500">
               Distribuição
             </p>
           </div>
@@ -462,7 +462,7 @@ export default function ExpensesPage() {
         <section className="rounded-[24px] border border-sky-500/10 bg-sky-500/[.025] p-3.5">
           <div className="mb-2 flex items-center gap-2">
             <UserRound size={15} className="text-sky-400" />
-            <p className="text-[10px] font-black uppercase tracking-[.14em] text-zinc-500">
+            <p className="text-[10px] font-black text-zinc-500">
               Movimentações por motoboy
             </p>
           </div>
@@ -545,7 +545,7 @@ export default function ExpensesPage() {
                             <p className="truncate text-sm font-black text-zinc-200">
                               {item.description}
                             </p>
-                            <p className="mt-0.5 text-[11px] font-black uppercase tracking-wide text-zinc-600">
+                            <p className="mt-0.5 text-[11px] font-black text-zinc-600">
                               {meta.label}
                               {item.motoboy_name ? ` · ${item.motoboy_name}` : ''}
                             </p>
@@ -639,7 +639,7 @@ export default function ExpensesPage() {
             className="dfl-bottom-sheet mx-auto w-full max-w-md p-5 pb-7"
             onClick={(event) => event.stopPropagation()}
           >
-            <p className="text-[10px] font-black uppercase tracking-[.16em] text-red-400">
+            <p className="text-[10px] font-black text-red-400">
               Excluir despesa
             </p>
             <h2 className="mt-2 font-heading text-lg font-black text-zinc-100">
@@ -710,5 +710,5 @@ function Chip({
 }
 
 function ExpenseFilter({label,value,setValue,options}:{label:string;value:string;setValue:(value:string)=>void;options:[string,string][]}) {
-  return <div className="mt-4"><span className="mb-1.5 block text-[11px] font-black uppercase tracking-[.14em] text-zinc-600">{label}</span><PremiumChoicePicker label={label} value={value} onChange={setValue} options={options.map(([key,name])=>({value:key,label:name}))}/></div>;
+  return <div className="mt-4"><span className="mb-1.5 block text-[11px] font-black text-zinc-600">{label}</span><PremiumChoicePicker label={label} value={value} onChange={setValue} options={options.map(([key,name])=>({value:key,label:name}))}/></div>;
 }

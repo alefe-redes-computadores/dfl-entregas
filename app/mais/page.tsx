@@ -31,7 +31,7 @@ const tones: Record<Tone, { icon: string; frame: string; arrow: string }> = {
 function SectionHeading({ eyebrow, title, count }: { eyebrow: string; title: string; count?: string }) {
   return <div className="flex items-end justify-between gap-3 px-1">
     <div>
-      <p className="text-[9px] font-black uppercase tracking-[0.2em] text-zinc-500">{eyebrow}</p>
+      <p className="text-[9px] font-black text-zinc-500">{eyebrow}</p>
       <h2 className="mt-1 font-heading text-[15px] font-black text-zinc-100">{title}</h2>
     </div>
     {count && <span className="text-[10px] font-bold text-zinc-600">{count}</span>}

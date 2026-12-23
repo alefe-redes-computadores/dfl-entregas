@@ -89,7 +89,7 @@ function InsightCard({
 
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className={`rounded-full border px-2 py-1 text-[8px] font-black uppercase tracking-[0.12em] ${meta.badge}`}>
+              <span className={`rounded-full border px-2 py-1 text-[8px] font-black ${meta.badge}`}>
                 {meta.label}
               </span>
               <span className="text-[9px] font-bold text-zinc-600">
@@ -133,7 +133,7 @@ function InsightCard({
                   key={`${insight.id}-${item.label}`}
                   className="rounded-xl border border-zinc-800/80 bg-zinc-950/45 px-3 py-2.5"
                 >
-                  <p className="text-[8px] font-black uppercase tracking-wide text-zinc-600">
+                  <p className="text-[8px] font-black text-zinc-600">
                     {item.label}
                   </p>
                   <p className="mt-1 text-[10px] font-black leading-snug text-zinc-300">
@@ -163,7 +163,7 @@ export function OperationalIntelligencePanel() {
     <section className="flex flex-col gap-3">
       <div className="flex items-end justify-between gap-3 px-1">
         <div>
-          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-indigo-400">
+          <p className="text-[10px] font-black text-indigo-400">
             Inteligência operacional
           </p>
           <h2 className="font-heading text-base font-black text-zinc-100">

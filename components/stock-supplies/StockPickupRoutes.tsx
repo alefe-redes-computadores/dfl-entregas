@@ -28,7 +28,7 @@ export function StockPickupRoutes({rows,scope='routes',section='all',canCreate=f
  if(!visible.length&&!canCreate)return null;
  return <section aria-label={section==='history'?'Coletas recebidas':'Rotas de coleta'} className="space-y-2">
   <div className="flex items-center justify-between gap-2 px-1">
-   <div><p className="text-[9px] font-black uppercase tracking-[.18em] text-sky-400">{section==='history'?'Histórico do período':'Abastecimento · Rota 0'}</p><h2 className="font-heading text-base font-black text-zinc-100">{section==='history'?'Coletas recebidas':'Coletas'}</h2></div>
+   <div><p className="text-[9px] font-black text-sky-400">{section==='history'?'Histórico do período':'Abastecimento · Rota 0'}</p><h2 className="font-heading text-base font-black text-zinc-100">{section==='history'?'Coletas recebidas':'Coletas'}</h2></div>
    {section==='history'?<span className="text-[10px] text-zinc-400">{completed.length} concluída{completed.length===1?'':'s'}</span>:canCreate?<button type="button" onClick={create} className="flex min-h-11 items-center gap-1.5 rounded-xl border border-sky-500/20 bg-sky-500/10 px-3 text-xs font-bold text-sky-300"><Plus size={16}/> Adicionar</button>:null}
   </div>
   {visible.map(row=>{

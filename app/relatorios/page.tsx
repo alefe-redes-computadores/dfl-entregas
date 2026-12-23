@@ -451,7 +451,7 @@ export default function RelatoriosPage() {
             <section className="mt-2 border-t border-zinc-800/70 pt-5">
               <div className="mb-3 flex items-center justify-between">
                 <div>
-                  <p className="text-[10px] font-black uppercase tracking-[.18em] text-amber-500">
+                  <p className="text-[10px] font-black text-amber-500">
                     Custos operacionais
                   </p>
                   <h2 className="mt-1 font-heading text-base font-black text-zinc-100">
@@ -542,7 +542,7 @@ export default function RelatoriosPage() {
             <section className="rounded-[24px] border border-zinc-800/80 bg-zinc-900/55 p-5">
               <div className="flex items-center justify-between gap-4">
                 <div>
-                  <p className="text-[10px] font-black uppercase tracking-wider text-violet-400">
+                  <p className="text-[10px] font-black text-violet-400">
                     Cobertura das compras
                   </p>
                   <h2 className="mt-1 font-black text-zinc-100">
@@ -639,7 +639,7 @@ export default function RelatoriosPage() {
             <section className="rounded-[24px] border border-zinc-800/80 bg-zinc-900/55 p-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-[10px] font-black uppercase tracking-[.18em] text-violet-400">
+                  <p className="text-[10px] font-black text-violet-400">
                     Histórico de pedidos
                   </p>
                   <h2 className="mt-1 font-black text-zinc-100">
@@ -672,7 +672,7 @@ export default function RelatoriosPage() {
                         </div>
 
                         <div className="shrink-0 text-right">
-                          <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-600">
+                          <p className="text-[11px] font-bold text-zinc-600">
                             Intervalo típico
                           </p>
                           <p className="mt-0.5 text-xs font-black text-violet-300">
@@ -703,7 +703,7 @@ export default function RelatoriosPage() {
             <section className="rounded-[24px] border border-zinc-800/80 bg-zinc-900/55 p-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-[10px] font-black uppercase tracking-[.18em] text-sky-400">
+                  <p className="text-[10px] font-black text-sky-400">
                     Ritmo da operação
                   </p>
                   <h2 className="mt-1 font-black text-zinc-100">
@@ -753,7 +753,7 @@ export default function RelatoriosPage() {
             <section className="rounded-[24px] border border-zinc-800/80 bg-zinc-900/55 p-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-[10px] font-black uppercase tracking-[.18em] text-emerald-400">
+                  <p className="text-[10px] font-black text-emerald-400">
                     Sequências aprendidas
                   </p>
                   <h2 className="mt-1 font-black text-zinc-100">
@@ -785,7 +785,7 @@ export default function RelatoriosPage() {
                         </div>
 
                         <div className="shrink-0 text-right">
-                          <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-600">
+                          <p className="text-[11px] font-bold text-zinc-600">
                             Mediana
                           </p>
                           <p className="mt-0.5 text-xs font-black text-emerald-300">

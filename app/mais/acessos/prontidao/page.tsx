@@ -84,7 +84,7 @@ export default function StaffReadinessPage(){
         {(report.projectionHealth?.unsafe ?? 0)>0&&<p className="mt-2 rounded-xl bg-rose-500/10 px-3 py-2 text-xs font-bold text-rose-200">Bloqueio recomendado: revise as projeções suspeitas antes de liberar qualquer funcionário.</p>}
       </StaffPanel>
       <StaffPanel title="Portões de segurança" icon={LockKeyhole} tone="neutral" subtitle="Flags indicam configuração técnica — não comprovam autorização efetiva.">
-        <div className="mt-4 space-y-2">{flagNames.map(([label,key])=><div key={key} className="flex min-h-10 items-center justify-between gap-3 rounded-xl bg-zinc-950/45 px-3 py-2"><p className="text-xs text-zinc-300">{label}</p><span className={`shrink-0 text-[10px] font-black uppercase tracking-wide ${report.flags[key]?'text-amber-300':'text-zinc-500'}`}>{report.flags[key]?'Configurado':'Desligado'}</span></div>)}</div>
+        <div className="mt-4 space-y-2">{flagNames.map(([label,key])=><div key={key} className="flex min-h-10 items-center justify-between gap-3 rounded-xl bg-zinc-950/45 px-3 py-2"><p className="text-xs text-zinc-300">{label}</p><span className={`shrink-0 text-[10px] font-black ${report.flags[key]?'text-amber-300':'text-zinc-500'}`}>{report.flags[key]?'Configurado':'Desligado'}</span></div>)}</div>
         <p className="mt-3 text-[11px] leading-relaxed text-zinc-500">As Rules de produção não são verificadas por esta API. Confirme-as separadamente no Firebase Console.</p>
       </StaffPanel>
       <section className="space-y-2">

@@ -554,7 +554,7 @@ function Content() {
             <PackageOpen size={20} />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-[9px] font-black uppercase tracking-[.18em] text-emerald-400">
+            <p className="text-[9px] font-black text-emerald-400">
               Movimentando agora
             </p>
             <h1 className="mt-0.5 break-words font-heading text-lg font-black leading-tight text-zinc-50">
@@ -575,7 +575,7 @@ function Content() {
 
         <div className="relative mt-2.5 flex items-end justify-between gap-3 border-t border-white/[.06] pt-2.5">
           <div>
-            <p className="text-[9px] font-black uppercase tracking-wider text-zinc-600">Saldo atual</p>
+            <p className="text-[9px] font-black text-zinc-600">Saldo atual</p>
             <p className="mt-1 font-heading text-2xl font-black text-zinc-100">
               {formatStockQuantity(product.current_quantity, product.unit)}
             </p>
@@ -677,7 +677,7 @@ function Content() {
         )}
 
         <section className="rounded-2xl border border-zinc-800 bg-zinc-900/45 p-3">
-          <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-black uppercase tracking-wider text-zinc-400">Como você vai informar?</p><p className="mt-1 text-[9px] text-zinc-600">Escolha a unidade usada na digitação.</p></div>{(()=>{try{const q=JSON.parse(sessionStorage.getItem('dfl-stock-review-queue')||'[]') as string[];const i=q.indexOf(product.id);return q.length&&i>=0?<span className="text-[10px] font-black text-sky-400">{i+1}/{q.length}</span>:null}catch{return null}})()}</div>
+          <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-black text-zinc-400">Como você vai informar?</p><p className="mt-1 text-[9px] text-zinc-600">Escolha a unidade usada na digitação.</p></div>{(()=>{try{const q=JSON.parse(sessionStorage.getItem('dfl-stock-review-queue')||'[]') as string[];const i=q.indexOf(product.id);return q.length&&i>=0?<span className="text-[10px] font-black text-sky-400">{i+1}/{q.length}</span>:null}catch{return null}})()}</div>
           <div className="mt-2 flex gap-2 overflow-x-auto overscroll-x-contain pb-1" role="group" aria-label="Unidade ou embalagem de movimentação">
             <button type="button" aria-pressed={presentationId==='base'} onClick={()=>{setPresentationId('base');setQuantity('');setAttempted(false)}} className={`min-w-[148px] max-w-[205px] shrink-0 rounded-xl border px-3 py-2 text-left text-[11px] font-black ${presentationId==='base'?'border-sky-500/40 bg-sky-500/10 text-sky-300':'border-zinc-800 text-zinc-500'}`}>Direto em {quantityLabel(product.unit)}<span className="mt-0.5 block text-[9px] font-medium leading-tight">Baixa direta na unidade-base, sem precisar fracionar pacote</span></button>
             {presentations.map((item)=><button type="button" key={item.id} aria-pressed={presentationId===item.id} onClick={()=>{setPresentationId(item.id);setQuantity('');setAttempted(false)}} className={`min-w-[148px] max-w-[205px] shrink-0 rounded-xl border px-3 py-2 text-left text-[11px] font-black ${presentationId===item.id?'border-amber-500/40 bg-amber-500/10 text-amber-300':'border-zinc-800 text-zinc-500'}`}>{humanPresentation(item,product.unit)}<span className="mt-0.5 block text-[9px] font-medium leading-tight">{Math.abs(Number(item.conversion_quantity)-1)<1e-9?`Formato de compra · mesma quantidade`:commercialPresentationEquation(item,product.unit)}</span></button>)}
@@ -784,7 +784,7 @@ function Content() {
         {/* R128_ATALHOS_DE_QUANTIDADE — unidade selecionada sempre governa a conversao. */}
         <section aria-label="Atalhos de quantidade" className="rounded-2xl border border-zinc-800 bg-zinc-900/35 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[10px] font-black uppercase tracking-wider text-zinc-400">Quantidade rápida</p>
+            <p className="text-[10px] font-black text-zinc-400">Quantidade rápida</p>
             <p className="text-[10px] text-zinc-500">{selectedPresentation ? humanPresentation(selectedPresentation, product.unit) : quantityLabel(product.unit)}</p>
           </div>
           <div className={`mt-2 grid gap-1.5 ${({4:'grid-cols-4',5:'grid-cols-5',6:'grid-cols-6'} as Record<number,string>)[(selectedPresentation ? 4 : 5) + (canShortcutAllStock(type, mode, product.current_quantity) ? 1 : 0)]}`}>
@@ -808,11 +808,11 @@ function Content() {
             <div aria-live="polite" className="mt-3 rounded-xl border border-emerald-500/20 bg-emerald-500/[.06] p-3">
               <p className="text-[10px] font-black text-emerald-300">Prévia — nenhuma movimentação registrada ainda</p>
               <div className="mt-2 grid grid-cols-[1fr_auto_1fr_auto_1fr] items-center gap-1.5 text-center" aria-label="Prévia antes, movimento e depois">
-                <div className="min-w-0"><p className="text-[9px] font-bold uppercase tracking-wide text-zinc-500">Antes</p><p className="truncate text-sm font-black text-zinc-200">{formatStockQuantity(product.current_quantity, product.unit)}</p></div>
+                <div className="min-w-0"><p className="text-[9px] font-bold text-zinc-500">Antes</p><p className="truncate text-sm font-black text-zinc-200">{formatStockQuantity(product.current_quantity, product.unit)}</p></div>
                 <span className="text-zinc-600" aria-hidden="true">→</span>
-                <div className="min-w-0"><p className="text-[9px] font-bold uppercase tracking-wide text-zinc-500">Movimento</p><p className={`truncate text-sm font-black ${resultingBalance-product.current_quantity>=0?'text-emerald-300':'text-amber-300'}`}>{resultingBalance-product.current_quantity>=0?'+':'−'}{formatStockQuantity(Math.abs(resultingBalance-product.current_quantity), product.unit)}</p></div>
+                <div className="min-w-0"><p className="text-[9px] font-bold text-zinc-500">Movimento</p><p className={`truncate text-sm font-black ${resultingBalance-product.current_quantity>=0?'text-emerald-300':'text-amber-300'}`}>{resultingBalance-product.current_quantity>=0?'+':'−'}{formatStockQuantity(Math.abs(resultingBalance-product.current_quantity), product.unit)}</p></div>
                 <span className="text-zinc-600" aria-hidden="true">→</span>
-                <div className="min-w-0"><p className="text-[9px] font-bold uppercase tracking-wide text-zinc-500">Depois</p><p className="truncate text-sm font-black text-zinc-100">{formatStockQuantity(resultingBalance, product.unit)}</p></div>
+                <div className="min-w-0"><p className="text-[9px] font-bold text-zinc-500">Depois</p><p className="truncate text-sm font-black text-zinc-100">{formatStockQuantity(resultingBalance, product.unit)}</p></div>
               </div>
                {movementStockSignal(type, resultingBalance, product.minimum_quantity) && <p role="status" className="mt-2 flex items-center gap-1.5 text-[10px] font-bold text-amber-300"><AlertTriangle size={13} className="shrink-0"/>{movementStockSignal(type, resultingBalance, product.minimum_quantity)} · mínimo {formatStockQuantity(product.minimum_quantity, product.unit)}</p>}
              </div>
@@ -821,7 +821,7 @@ function Content() {
 
         {quantity.trim() && insufficientStock && (
           <section className="rounded-2xl border border-red-500/25 bg-red-500/[.055] p-4">
-            <p className="flex items-center gap-2 text-[10px] font-black uppercase tracking-wide text-red-400">
+            <p className="flex items-center gap-2 text-[10px] font-black text-red-400">
               <AlertCircle size={14} /> Saldo insuficiente
             </p>
             <p className="mt-2 text-xs leading-relaxed text-zinc-300">
@@ -842,7 +842,7 @@ function Content() {
         {quantity.trim() &&
           !quantityInvalid && (
             <details aria-label="Calculo completo da movimentacao" className="rounded-2xl border border-sky-500/20 bg-sky-500/[.035] px-3 py-2.5"><summary className="cursor-pointer text-[11px] font-bold text-sky-300">Ver cálculo completo e conversões</summary><div className="mt-2">
-              <p className="flex items-center gap-2 text-[10px] font-black uppercase tracking-wide text-sky-400">
+              <p className="flex items-center gap-2 text-[10px] font-black text-sky-400">
                 <Calculator
                   size={14}
                 />

@@ -51,7 +51,7 @@ export function DeliveryOriginChoices({origin,children,manualChannel,onDirectCha
     <div role="group" aria-label="Origem do pedido" className="grid grid-cols-4 gap-1">{children}</div>
     <p aria-live="polite" className="mt-1 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-zinc-400"><CheckCircle2 size={13} style={{color:brand[channel].background}} aria-hidden="true"/>{deliveryShortChannel(channel)} selecionado</p>
     {(origin==='loja'||siteOwned)&&<section className="mt-3 rounded-2xl border border-zinc-800 bg-zinc-950/40 p-3">
-      <p className="text-[10px] font-black uppercase tracking-wider text-zinc-400">Venda direta DFL</p>
+      <p className="text-[10px] font-black text-zinc-400">Venda direta DFL</p>
       <div role="group" aria-label="Canal de venda direta" className={'mt-2 grid gap-2 '+(siteOwned?'grid-cols-3':'grid-cols-2')}>
         {(siteOwned?(['store','whatsapp','site'] as const):(['store','whatsapp'] as const)).map(id=>{const Icon=id==='store'?Store:id==='whatsapp'?MessageCircle:Globe;const active=channel===id;const tone=id==='site'?'border-sky-400/60 bg-sky-500/10 text-sky-200':id==='whatsapp'?'border-green-400/60 bg-green-500/10 text-green-200':'border-emerald-400/60 bg-emerald-500/10 text-emerald-200';return <button key={id} type="button" data-direct-channel={id} aria-pressed={active} disabled={siteOwned} onClick={()=>{if(!siteOwned&&!active&&id!=='site'){temporalTouch();onDirectChannel(id);}}} className={'flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl border px-1 py-2 text-xs font-bold '+(active?tone:'border-zinc-700 bg-zinc-900 text-zinc-400')}><Icon size={17} strokeWidth={2.2} className="shrink-0" aria-hidden="true"/>{deliveryShortChannel(id)}{active&&<CheckCircle2 size={13} className="shrink-0" aria-hidden="true"/>}</button>})}
       </div>
@@ -77,7 +77,7 @@ export function DeliveryModalitySelector({origin,mode,onChange}:{origin:OrderOri
       <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${active?active.surface+' '+active.tone:'bg-zinc-800 text-zinc-400'}`}>
         {active&&<active.Icon size={20} strokeWidth={2} aria-hidden="true"/>}
       </span>
-      <div className="min-w-0 flex-1"><p className="text-[10px] font-black uppercase tracking-wider text-zinc-500">Modalidade</p><p className="mt-1 text-sm font-black text-zinc-100">{active?.label||'Selecionar modalidade'}</p></div>
+      <div className="min-w-0 flex-1"><p className="text-[10px] font-black text-zinc-500">Modalidade</p><p className="mt-1 text-sm font-black text-zinc-100">{active?.label||'Selecionar modalidade'}</p></div>
       <button type="button" aria-expanded={open} onClick={()=>{temporalTouch();setOpen(v=>!v);}} className="flex min-h-11 shrink-0 items-center gap-1 rounded-xl border border-zinc-700 px-3 text-xs font-bold text-zinc-300">Alterar <ChevronDown size={14} className={open?'rotate-180':''}/></button>
     </div>
     {open&&<div role="group" aria-label="Modalidade do pedido" className="mt-3 grid grid-cols-3 gap-2">

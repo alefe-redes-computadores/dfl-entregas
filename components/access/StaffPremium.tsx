@@ -20,7 +20,7 @@ export function StaffPageHeader({ eyebrow,title,onBack,onRefresh,loading=false,i
   return <header className="flex items-center gap-3">
     <button type="button" aria-label="Voltar para Equipe e permissões" onClick={() => {staffTouch();onBack();}}
       className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-zinc-800 bg-zinc-900/75 text-zinc-300 active:scale-[.97]"><ArrowLeft size={19}/></button>
-    <div className="min-w-0 flex-1"><p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[.14em] text-emerald-400"><Icon size={13}/>{eyebrow}</p>
+    <div className="min-w-0 flex-1"><p className="flex items-center gap-1.5 text-[10px] font-bold text-emerald-400"><Icon size={13}/>{eyebrow}</p>
       <h1 className="mt-1 font-heading text-xl font-black tracking-tight text-zinc-50">{title}</h1></div>
     {onRefresh && <button type="button" aria-label="Atualizar informações" onClick={() => {staffTouch();onRefresh();}} disabled={loading}
       className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-zinc-800 bg-zinc-900/75 text-emerald-300 disabled:opacity-40 active:scale-[.97]">

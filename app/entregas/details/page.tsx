@@ -602,7 +602,7 @@ function DeliveryDetailsContent() {
         </button>
 
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-amber-500">
+          <p className="text-[10px] font-bold text-amber-500">
             Ficha do pedido
           </p>
           <h1 className="truncate font-heading text-xl font-bold text-zinc-50">{name}</h1>
@@ -632,7 +632,7 @@ function DeliveryDetailsContent() {
       )}
       {channel === 'site' && delivery.external_order_id && (
         <button type="button" onClick={() => void openDflAdmin()} disabled={openingAdmin} className="flex w-full items-center justify-between gap-3 rounded-[20px] border border-sky-500/20 bg-sky-500/[0.07] px-4 py-3 text-left active:scale-[0.99] disabled:cursor-wait disabled:opacity-70">
-          <span className="min-w-0"><span className="block text-[9px] font-black uppercase tracking-[0.16em] text-sky-400">Ecossistema DFL</span><strong className="mt-1 block truncate text-sm text-zinc-100">{openingAdmin ? 'Abrindo DFL Admin…' : 'Abrir pedido no DFL Admin'}</strong></span>
+          <span className="min-w-0"><span className="block text-[9px] font-black text-sky-400">Ecossistema DFL</span><strong className="mt-1 block truncate text-sm text-zinc-100">{openingAdmin ? 'Abrindo DFL Admin…' : 'Abrir pedido no DFL Admin'}</strong></span>
           <ExternalLink size={18} className="shrink-0 text-sky-400" />
         </button>
       )}
@@ -674,7 +674,7 @@ function DeliveryDetailsContent() {
             <ModeIcon size={17} />
           </div>
           <div>
-            <p className="text-[10px] font-black uppercase tracking-wider text-zinc-500">
+            <p className="text-[10px] font-black text-zinc-500">
               Modalidade
             </p>
             <p className="mt-0.5 text-sm font-black text-zinc-100">{modeLabel}</p>
@@ -684,7 +684,7 @@ function DeliveryDetailsContent() {
         {channel === 'site' && (
           <div className="mt-3 rounded-2xl border border-cyan-500/20 bg-cyan-500/[0.05] p-3" aria-label="Preparo comercial informado pelo Site">
             <div className="flex items-center justify-between gap-3">
-              <span className="text-[10px] font-black uppercase tracking-wider text-cyan-300">Preparo no Site</span>
+              <span className="text-[10px] font-black text-cyan-300">Preparo no Site</span>
               <strong className="text-right text-sm font-black text-zinc-100">
                 {delivery.site_order_status ? siteStatusLabel(delivery.site_order_status) : 'Aguardando sincronização'}
               </strong>
@@ -771,7 +771,7 @@ function DeliveryDetailsContent() {
       {confirmCardPaymentOpen && (
         <div role="dialog" aria-modal="true" aria-label="Confirmar pagamento da retirada" className="fixed inset-0 z-[180] flex items-end justify-center bg-black/80 p-3 backdrop-blur-sm" onClick={() => { if (!confirmCardPaymentBusy) setConfirmCardPaymentOpen(false); }}>
           <section className="w-full max-w-md rounded-[24px] border border-amber-500/25 bg-zinc-950 p-5 pb-[max(20px,env(safe-area-inset-bottom))]" onClick={(event) => event.stopPropagation()}>
-            <p className="text-[10px] font-black uppercase tracking-widest text-amber-400">Conferência do cartão</p>
+            <p className="text-[10px] font-black text-amber-400">Conferência do cartão</p>
             <h3 className="mt-2 text-base font-black text-zinc-100">O pagamento foi recebido?</h3>
             <p className="mt-2 text-xs leading-relaxed text-zinc-400">Confirme somente depois de verificar a aprovação na maquininha. A retirada já está concluída; esta ação registra apenas a quitação financeira.</p>
             <div className="mt-5 grid grid-cols-2 gap-2">
@@ -831,7 +831,7 @@ function DeliveryDetailsContent() {
         <section className="rounded-[24px] border border-red-500/20 bg-red-500/[.045] p-4">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.16em] text-red-400">
+              <p className="text-[10px] font-black text-red-400">
                 Confirmação iFood
               </p>
               <p className="mt-1 text-sm font-black text-zinc-100">
@@ -865,7 +865,7 @@ function DeliveryDetailsContent() {
               onClick={() => copyIfoodValue(normalizedIfoodId, 'ID do pedido')}
               className="rounded-2xl border border-zinc-800 bg-zinc-950/55 p-3 text-left active:scale-[0.99]"
             >
-              <span className="text-[9px] font-black uppercase tracking-wide text-zinc-600">
+              <span className="text-[9px] font-black text-zinc-600">
                 ID de 8 dígitos
               </span>
               <span className="mt-1 flex items-center justify-between gap-2">
@@ -881,7 +881,7 @@ function DeliveryDetailsContent() {
               onClick={() => copyIfoodValue(normalizedConfirmationCode, 'Código do cliente')}
               className="rounded-2xl border border-zinc-800 bg-zinc-950/55 p-3 text-left active:scale-[0.99]"
             >
-              <span className="text-[9px] font-black uppercase tracking-wide text-zinc-600">
+              <span className="text-[9px] font-black text-zinc-600">
                 Código do cliente
               </span>
               <span className="mt-1 flex items-center justify-between gap-2">
@@ -935,7 +935,7 @@ function DeliveryDetailsContent() {
       <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-4" aria-label="Ação operacional do pedido">
         <div className="mb-4 flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[10px] font-black uppercase tracking-[0.16em] text-zinc-500">{delivery.completed||cancelled?'Encerramento':'Próximo passo'}</p>
+            <p className="text-[10px] font-black text-zinc-500">{delivery.completed||cancelled?'Encerramento':'Próximo passo'}</p>
             <h2 className="mt-1 text-sm font-black text-zinc-100">
               {cancelled ? 'Pedido cancelado' : delivery.completed ? (mode === 'pickup' ? 'Retirada finalizada' : 'Atendimento finalizado') : mode === 'pickup' ? 'Retirada na loja' : 'Entrega operacional'}
             </h2>
@@ -1179,7 +1179,7 @@ function InfoRow({
         <Icon size={17} />
       </div>}
       <div className="min-w-0">
-        <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">{label}</p>
+        <p className="text-[10px] font-bold text-zinc-500">{label}</p>
         <p className="mt-1 break-words text-sm font-semibold leading-relaxed text-zinc-200">
           {value}
         </p>

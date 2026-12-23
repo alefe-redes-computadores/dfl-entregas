@@ -155,7 +155,7 @@ export default function CustomerDuplicatesPage() {
           <ChevronLeft size={20} />
         </button>
         <div>
-          <p className="text-[10px] font-black uppercase tracking-[.18em] text-amber-400">
+          <p className="text-[10px] font-black text-amber-400">
             Higiene de dados
           </p>
           <h1 className="font-heading text-xl font-bold text-zinc-50">
@@ -205,7 +205,7 @@ export default function CustomerDuplicatesPage() {
           const chosen=group.members.find(row=>row.customer.id===primaryByGroup[group.key])||group.members[0];
           return <section key={group.key} className="rounded-[24px] border border-amber-500/20 bg-zinc-900/55 p-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
-              <div><p className="text-[10px] font-black uppercase tracking-widest text-amber-400">Grupo para revisão</p><h2 className="mt-1 text-base font-black text-zinc-100">{group.name}</h2><p className="mt-1 text-[11px] text-zinc-500">{group.members.length} {group.members.length===1?'cadastro':'cadastros'} · {group.totalOrders} {group.totalOrders===1?'pedido vinculado':'pedidos vinculados'}</p></div>
+              <div><p className="text-[10px] font-black text-amber-400">Grupo para revisão</p><h2 className="mt-1 text-base font-black text-zinc-100">{group.name}</h2><p className="mt-1 text-[11px] text-zinc-500">{group.members.length} {group.members.length===1?'cadastro':'cadastros'} · {group.totalOrders} {group.totalOrders===1?'pedido vinculado':'pedidos vinculados'}</p></div>
               <label className="flex items-center gap-2 text-xs text-zinc-400"><input type="checkbox" checked={selectedGroups.includes(reviewKey)} onChange={e=>setSelectedGroups(old=>e.target.checked?[...old,reviewKey]:old.filter(k=>k!==reviewKey))}/> Selecionar</label>
             </div>
             <div className="mt-3 flex gap-2"><button type="button" onClick={()=>setReviewOpen(reviewOpen===group.key?null:group.key)} className="min-h-11 flex-1 rounded-xl bg-amber-500/10 text-xs font-black text-amber-200">{reviewOpen===group.key?'Recolher':'Comparar cadastros'}</button><button type="button" onClick={()=>void dismissGroups([reviewKey])} className="min-h-11 rounded-xl border border-zinc-700 px-3 text-xs text-zinc-300">Não são duplicados</button></div>
@@ -261,7 +261,7 @@ export default function CustomerDuplicatesPage() {
               <div className="mt-3 border-t border-zinc-800/70 pt-3">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-[10px] font-black uppercase tracking-wider text-amber-400">
+                  <p className="text-[10px] font-black text-amber-400">
                     Correspondência cadastral
                   </p>
                   <p className="mt-1 text-[11px] text-zinc-600">
@@ -359,7 +359,7 @@ export default function CustomerDuplicatesPage() {
                 <GitMerge size={20} />
               </div>
               <div className="min-w-0">
-                <p className="text-[10px] font-black uppercase tracking-[.18em] text-amber-400">
+                <p className="text-[10px] font-black text-amber-400">
                   Confirmar consolidação
                 </p>
                 <h2
@@ -377,7 +377,7 @@ export default function CustomerDuplicatesPage() {
             <div className="mt-5 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4">
               <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
                 <div className="min-w-0">
-                  <p className="text-[9px] font-black uppercase tracking-wider text-zinc-600">
+                  <p className="text-[9px] font-black text-zinc-600">
                     Sai
                   </p>
                   <p className="mt-1 truncate text-sm font-bold text-zinc-400">
@@ -386,7 +386,7 @@ export default function CustomerDuplicatesPage() {
                 </div>
                 <ArrowRight size={16} className="text-amber-400" />
                 <div className="min-w-0 text-right">
-                  <p className="text-[9px] font-black uppercase tracking-wider text-emerald-500/70">
+                  <p className="text-[9px] font-black text-emerald-500/70">
                     Fica
                   </p>
                   <p className="mt-1 truncate text-sm font-black text-zinc-100">

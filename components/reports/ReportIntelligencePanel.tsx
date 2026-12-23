@@ -131,7 +131,7 @@ export function ReportIntelligencePanel({
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span
-                        className={`text-[9px] font-black uppercase tracking-[.16em] ${meta.text}`}
+                        className={`text-[9px] font-black ${meta.text}`}
                       >
                         {meta.label}
                       </span>
@@ -173,7 +173,7 @@ export function ReportIntelligencePanel({
                             key={`${insight.id}-${item.label}`}
                             className="rounded-xl bg-zinc-950/55 px-3 py-2.5"
                           >
-                            <p className="text-[8px] font-black uppercase tracking-wider text-zinc-600">
+                            <p className="text-[8px] font-black text-zinc-600">
                               {item.label}
                             </p>
                             <p className="mt-1 text-xs font-black text-zinc-200">
@@ -233,7 +233,7 @@ function CoveragePill({
 }) {
   return (
     <div className="rounded-2xl bg-zinc-950/50 px-3 py-2.5">
-      <p className="text-[8px] font-black uppercase tracking-wider text-zinc-600">
+      <p className="text-[8px] font-black text-zinc-600">
         {label}
       </p>
       <p className="mt-1 text-base font-black text-zinc-100">{value}</p>

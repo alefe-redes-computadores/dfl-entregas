@@ -216,7 +216,7 @@ export function StockCategoryPicker({
           <section className="mx-auto max-h-[calc(100dvh-24px)] w-full max-w-md overflow-hidden rounded-t-[30px] border border-zinc-800 bg-zinc-950 shadow-2xl sm:rounded-[30px]">
             <header className="flex items-center justify-between border-b border-zinc-800 p-4">
               <div>
-                <p className="text-[10px] font-black uppercase tracking-[.18em] text-emerald-400">
+                <p className="text-[10px] font-black text-emerald-400">
                   Setor do estoque
                 </p>
 

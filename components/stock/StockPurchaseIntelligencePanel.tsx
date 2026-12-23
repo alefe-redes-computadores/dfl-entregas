@@ -140,7 +140,7 @@ export function StockPurchaseIntelligencePanel({ rows, checked, invalid }: Props
             <p className="text-[9px] text-zinc-600">Pesquisar e cotar</p>
           </div>
           {buyingInsight.comparable > 0 && <div className="col-span-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[.045] p-3">
-            <p className="text-[9px] font-black uppercase tracking-wider text-emerald-300">Comparacao de precos recentes</p>
+            <p className="text-[9px] font-black text-emerald-300">Comparacao de precos recentes</p>
             <p className="mt-1 text-sm font-black text-zinc-100">Ate {money(buyingInsight.possibleSavings)} de diferenca historica</p>
             <p className="mt-1 text-[9px] leading-relaxed text-zinc-400">{buyingInsight.comparable} {buyingInsight.comparable===1?'item':'itens'} com 2 ou mais fornecedores recentes. Diferenca entre maior e menor historico, nao economia garantida e nao inclui itens sem cotacao.</p>
           </div>}
@@ -182,7 +182,7 @@ export function StockPurchaseIntelligencePanel({ rows, checked, invalid }: Props
           {!selectedLines.length && <PremiumEmptyState compact title="Não há preços registrados para esta loja nos últimos 180 dias."/>}
         </div>
         {!chosenValid && forecast.groups.length > 0 && <div className="mt-3 border-t border-zinc-800 pt-3">
-          <p className="mb-2 text-[10px] font-black uppercase tracking-wider text-zinc-500">Grupos por fornecedor · menor histórico</p>
+          <p className="mb-2 text-[10px] font-black text-zinc-500">Grupos por fornecedor · menor histórico</p>
           {forecast.groups.slice(0, 5).map(group => <p key={group.key} className="flex justify-between gap-3 py-1 text-[10px] text-zinc-400"><span className="min-w-0 truncate">{group.name} · {group.lines.length} {group.lines.length===1?'item':'itens'}</span><span className="shrink-0 font-bold text-zinc-200">{money(group.estimate)}</span></p>)}
           {forecast.groups.length > 5 && <p className="text-[9px] text-zinc-500">+{forecast.groups.length - 5} {(forecast.groups.length - 5)===1?'fornecedor':'fornecedores'} no roteiro exportado.</p>}
         </div>}

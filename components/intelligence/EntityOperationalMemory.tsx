@@ -41,7 +41,7 @@ function MemoryShell({
           {icon}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-[9px] font-black uppercase tracking-[0.16em] text-indigo-400">
+          <p className="text-[9px] font-black text-indigo-400">
             {eyebrow}
           </p>
           <h2 className="mt-1 font-heading text-sm font-black text-zinc-100">
@@ -68,7 +68,7 @@ function Metric({
 }) {
   return (
     <div className="rounded-2xl border border-zinc-800/80 bg-zinc-950/45 p-3">
-      <p className="text-[8px] font-black uppercase tracking-wide text-zinc-600">
+      <p className="text-[8px] font-black text-zinc-600">
         {label}
       </p>
       <p className="mt-1 text-xs font-black text-zinc-200">{value}</p>
@@ -132,7 +132,7 @@ export function CustomerOperationalMemory({
         <div className="mt-3 flex items-start gap-2 rounded-2xl border border-zinc-800/80 bg-zinc-950/35 p-3">
           <MapPin size={14} className="mt-0.5 shrink-0 text-emerald-400" />
           <div className="min-w-0">
-            <p className="text-[8px] font-black uppercase tracking-wide text-zinc-600">
+            <p className="text-[8px] font-black text-zinc-600">
               Endereço mais recorrente
             </p>
             <p className="mt-1 text-[10px] font-bold leading-relaxed text-zinc-300">

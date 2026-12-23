@@ -23,14 +23,6 @@ export function SummaryCard({
   accentColor = 'emerald',
   delay = 0 
 }: SummaryCardProps) {
-  const colorClasses = {
-    emerald: 'from-emerald-500/20 to-emerald-600/10 border-emerald-500/20',
-    amber: 'from-amber-500/20 to-amber-600/10 border-amber-500/20',
-    blue: 'from-blue-500/20 to-blue-600/10 border-blue-500/20',
-    purple: 'from-purple-500/20 to-purple-600/10 border-purple-500/20',
-    pink: 'from-pink-500/20 to-pink-600/10 border-pink-500/20',
-  };
-
   const iconColors = {
     emerald: 'text-emerald-500',
     amber: 'text-amber-500',
@@ -41,15 +33,15 @@ export function SummaryCard({
 
   return (
     <div
-      className={`min-w-0 overflow-hidden rounded-[24px] border bg-gradient-to-br ${colorClasses[accentColor]} p-3.5 sm:p-4 backdrop-blur-sm animate-fadeInUp`}
+      className="min-w-0 overflow-hidden rounded-[22px] bg-zinc-900/70 p-3.5 sm:p-4 animate-fadeInUp"
       style={{ animationDelay: `${delay}ms` }}
     >
       {/* O ícone divide a linha com o título; o valor usa a largura inteira do cartão. */}
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 text-[10px] font-black uppercase tracking-[0.12em] text-zinc-500">
+        <div className="min-w-0 text-xs font-semibold text-zinc-400">
           {title}
         </div>
-        <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zinc-950/35 ${iconColors[accentColor]}`}>
+        <div className={`flex h-9 w-9 shrink-0 items-center justify-center ${iconColors[accentColor]}`}>
           {icon}
         </div>
       </div>

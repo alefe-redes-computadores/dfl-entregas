@@ -256,7 +256,7 @@ export function RouteSequenceAdvisor({
         </span>
 
         <div className="min-w-0 flex-1">
-          <p className="text-[9px] font-black uppercase tracking-[0.15em] text-violet-400">
+          <p className="text-[9px] font-black text-violet-400">
             Sugestão de sequência
           </p>
           <p className="mt-0.5 truncate text-[11px] font-black text-zinc-200">

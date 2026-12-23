@@ -80,7 +80,7 @@ export function PreRouteIntelligence({
         </span>
 
         <div className="min-w-0 flex-1">
-          <p className="text-[8px] font-black uppercase tracking-[.16em] text-sky-400/75">
+          <p className="text-[8px] font-black text-sky-400/75">
             Pré-rota
           </p>
           <p className="mt-0.5 truncate text-xs font-black text-zinc-200">

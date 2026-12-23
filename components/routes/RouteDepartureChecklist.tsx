@@ -285,7 +285,7 @@ export function RouteDepartureChecklist({
         {stopSummary.length > 0 && (
           <section className="mt-3 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-3" aria-label="Conferência por parada física">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[10px] font-black uppercase tracking-widest text-zinc-300">Paradas desta rota</p>
+              <p className="text-[10px] font-black text-zinc-300">Paradas desta rota</p>
               <span className="text-[10px] font-bold text-sky-300">{groupedStops.length} com múltiplos pedidos</span>
             </div>
             <div className="mt-2 space-y-2">
@@ -307,7 +307,7 @@ export function RouteDepartureChecklist({
 </div>}
             {key==='beverages'&&<div hidden={!expanded} className="pb-3">        {drinks.length > 0 && (
           <section className="mt-4 rounded-2xl border border-sky-500/20 bg-sky-500/[.06] p-4">
-            <p className="text-[10px] font-black uppercase tracking-[0.14em] text-sky-400">
+            <p className="text-[10px] font-black text-sky-400">
               Bebidas para pegar
             </p>
             <div data-dfl-beverage-totals="true" className="mt-3 space-y-2">
@@ -341,7 +341,7 @@ export function RouteDepartureChecklist({
 </div>}
             {key==='cash'&&<div hidden={!expanded} className="pb-3">        {(cashFlow.cashOrders.length > 0 || routeCash > 0) && (
           <section className="mt-3 rounded-2xl border border-amber-500/20 bg-amber-500/[.06] p-4">
-            <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-black uppercase tracking-[0.14em] text-amber-400">Caixa da rota</p><p className="mt-1 text-[10px] leading-relaxed text-zinc-500">Necessidade dos pedidos é referência; “na bag” é o dinheiro físico realmente separado.</p></div><Wallet size={17} className="shrink-0 text-amber-400" /></div>
+            <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-black text-amber-400">Caixa da rota</p><p className="mt-1 text-[10px] leading-relaxed text-zinc-500">Necessidade dos pedidos é referência; “na bag” é o dinheiro físico realmente separado.</p></div><Wallet size={17} className="shrink-0 text-amber-400" /></div>
             <div className="mt-3 space-y-1 text-xs text-zinc-300"><div className="flex justify-between"><span>Cobrar em dinheiro</span><b>{isPrivacyMode?'R$ •••••':cashFlow.customerCharges.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</b></div><div className="flex justify-between"><span>Cliente entrega</span><b>{isPrivacyMode?'R$ •••••':cashFlow.tenderedCash.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</b></div></div>
             <div className="mt-3 grid grid-cols-3 gap-2">
               <div className="rounded-xl bg-zinc-950/50 p-3"><p className="text-[9px] font-bold uppercase text-zinc-600">Troco pedido</p><p className="mt-1 text-sm font-black text-zinc-200">{isPrivacyMode ? 'R$ •••••' : `R$ ${amountBR(requiredChange)}`}</p></div>
@@ -355,7 +355,7 @@ export function RouteDepartureChecklist({
               <summary className="flex min-h-10 cursor-pointer items-center justify-between text-xs font-bold text-amber-200">Calculadora de troco<span className="text-[10px] font-normal text-zinc-500">opcional</span></summary>
             <CashChangeCalculator initialCash={routeCash} />
             </details>
-            {change.length > 0 && <p className="mt-4 text-[10px] font-black uppercase tracking-[0.14em] text-zinc-500">Pedidos que pedem troco</p>}
+            {change.length > 0 && <p className="mt-4 text-[10px] font-black text-zinc-500">Pedidos que pedem troco</p>}
             <div className="mt-3 space-y-2">
               {change.map((item) => (
                 <div key={item.id} className="flex items-center justify-between gap-3 text-xs">
@@ -374,7 +374,7 @@ export function RouteDepartureChecklist({
 </div>}
             {key==='instructions'&&hasIfoodOrders&&<div hidden={!expanded} className="pb-3">        {hasIfoodOrders && (
           <section className={`mt-3 rounded-2xl border p-4 ${driverConfirmsIfood ? 'border-red-500/25 bg-red-500/[.06]' : 'border-sky-500/20 bg-sky-500/[.05]'}`} aria-label="Responsável pela confirmação iFood">
-            <p className="text-[10px] font-black uppercase tracking-[.14em] text-zinc-200">{driverConfirmsIfood ? 'Motoboy confirma no iFood' : 'Loja confirma no iFood'}</p>
+            <p className="text-[10px] font-black text-zinc-200">{driverConfirmsIfood ? 'Motoboy confirma no iFood' : 'Loja confirma no iFood'}</p>
             <p className="mt-2 text-xs leading-relaxed text-zinc-400">{driverConfirmsIfood ? 'Solicite o código de 4 dígitos ao cliente, localize o pedido pelo ID iFood e confirme externamente.' : 'Solicite o código de 4 dígitos ao cliente e informe à loja. Não faça confirmação no portal.'}</p>
             {driverConfirmsIfood && <a href="https://confirmacao-entrega-propria.ifood.com.br/" target="_blank" rel="noopener noreferrer" className="mt-3 flex min-h-11 items-center justify-center rounded-xl border border-red-500/30 bg-red-500/15 px-3 text-center text-xs font-black text-red-200">Abrir portal de confirmação iFood ↗</a>}
           </section>
@@ -391,7 +391,7 @@ export function RouteDepartureChecklist({
         </section>}
         {warnings.length > 0 && (
           <section className="mt-3 rounded-2xl border border-red-500/20 bg-red-500/[.05] p-4">
-            <p className="text-[10px] font-black uppercase tracking-[0.14em] text-red-400">
+            <p className="text-[10px] font-black text-red-400">
               Atenção antes da saída
             </p>
             <div className="mt-3 space-y-2">

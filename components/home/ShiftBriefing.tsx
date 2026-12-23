@@ -87,7 +87,7 @@ export function ShiftBriefing({showOpenAction=true}:{showOpenAction?:boolean}={}
       <div className="flex items-center gap-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-500/12 text-emerald-400"><Store size={18} /></span>
         <div className="min-w-0 flex-1">
-          <p className="text-[9px] font-black uppercase tracking-[.16em] text-emerald-400">Operação de hoje</p>
+          <p className="text-[9px] font-black text-emerald-400">Operação de hoje</p>
           <h2 className="font-heading text-base font-black text-zinc-100">Conferência de abertura</h2>
           <p className="mt-0.5 flex items-center gap-1.5 text-[10px] text-zinc-500">
             <Bike size={12} className="text-sky-400" />

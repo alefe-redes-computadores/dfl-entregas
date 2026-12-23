@@ -1252,7 +1252,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
         <div className="pb-1" aria-label="Prévia da sequência da rota">
           <div className={`rounded-2xl border px-3 py-2.5 ${isInProgress?'border-amber-500/25 bg-amber-500/[.04]':'border-zinc-800 bg-zinc-950/40'}`}>
             <button type="button" onClick={() => { setSequenceExpanded(value => !value); setSequenceShowAll(false); }} aria-expanded={sequenceExpanded} aria-controls={`sequence-${route.id}`} aria-label={`${sequenceExpanded ? 'Recolher' : 'Expandir'} sequência da ${route.name}`} className="flex min-h-10 w-full items-center justify-between gap-2 text-left">
-              <span className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[.10em] text-sky-300"><MapPinned size={13}/> Sequência da rota</span>
+              <span className="flex items-center gap-1.5 text-[10px] font-black text-sky-300"><MapPinned size={13}/> Sequência da rota</span>
               <span className="flex items-center gap-1 text-[10px] font-bold text-zinc-400">{routePreviewStops.length} parada{routePreviewStops.length===1?'':'s'}<ChevronDown size={14} className={`transition-transform ${sequenceExpanded?'rotate-180':''}`}/></span>
             </button>
             {sequenceExpanded && (
@@ -1432,7 +1432,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
                   <Sparkles size={20} />
                 </span>
                 <div>
-                  <p className="text-[10px] font-black uppercase tracking-[0.18em] text-violet-400">Prévia inteligente</p>
+                  <p className="text-[10px] font-black text-violet-400">Prévia inteligente</p>
                   <h3 className="mt-1 font-heading text-xl font-black text-zinc-50">Nova sequência</h3>
                   <p className="mt-1 text-[11px] text-zinc-500">Nada muda até você confirmar.</p>
                 </div>
@@ -1445,13 +1445,13 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
               <div className="grid grid-cols-2 gap-2">
                 <div className="rounded-2xl border border-sky-500/20 bg-sky-500/[.07] p-3">
-                  <p className="flex items-center gap-1 text-[9px] font-black uppercase tracking-wider text-sky-400">
+                  <p className="flex items-center gap-1 text-[9px] font-black text-sky-400">
                     <Crosshair size={11} /> Origem
                   </p>
                   <p className="mt-1 text-xs font-bold text-zinc-200">{optimizerOriginLabel}</p>
                 </div>
                 <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[.07] p-3">
-                  <p className="flex items-center gap-1 text-[9px] font-black uppercase tracking-wider text-emerald-400">
+                  <p className="flex items-center gap-1 text-[9px] font-black text-emerald-400">
                     <MapPinned size={11} /> Precisão
                   </p>
                   <p className="mt-1 text-xs font-bold text-zinc-200">

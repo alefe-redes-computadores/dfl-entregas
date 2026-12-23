@@ -378,9 +378,9 @@ export default function LojaPage() {
         <h2 className="px-1 font-heading text-sm font-black text-zinc-100">Operação do dia</h2>
         {liveContext&&<OperationalAttentionQueue orders={dashboardData.selectedDateOrders} selectedDateKey={dashboardData.selectedDateKey} onFinance={()=>setIsRevenueModalOpen(true)}/>}
         <div className="grid grid-cols-3 gap-2" aria-label="Operação da Loja">
-          <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/loja/caixa-de-entrada',true))} className="flex min-h-[76px] flex-col justify-center gap-1.5 rounded-2xl border border-violet-500/20 bg-violet-500/[.055] p-2.5 text-left"><Inbox size={20} className="text-violet-300"/><b className="text-[11px]">Caixa de Entrada</b><small className="text-[10px] text-zinc-400">Triagem e cadastro</small></button>
-          <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(`/entregas?date=${encodeURIComponent(dashboardData.selectedDateKey)}`,true))} aria-label={`Abrir pedidos: ${dashboardData.selectedDateOrderCount} no período · Todos os pedidos`} className="flex min-h-[76px] flex-col justify-center gap-1.5 rounded-2xl border border-amber-500/20 bg-amber-500/[.055] p-2.5 text-left"><Package size={20} className="text-amber-300"/><b className="text-[11px]">Pedidos {dashboardData.selectedDateOrderCount}</b><small className="text-[10px] text-zinc-400">No período</small></button>
-          <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(`/rotas?date=${encodeURIComponent(dashboardData.selectedDateKey)}`,true))} aria-label={`Abrir rotas: ${dashboardData.selectedDateRoutes.length} no período · Acompanhar sequência e motoboys`} className="flex min-h-[76px] flex-col justify-center gap-1.5 rounded-2xl border border-sky-500/20 bg-sky-500/[.055] p-2.5 text-left"><Bike size={20} className="text-sky-300"/><b className="text-[11px]">Rotas</b><small className="text-[10px] text-zinc-400">{dashboardData.selectedDateRoutes.length} no período</small></button>
+          <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/loja/caixa-de-entrada',true))} className="flex min-h-[76px] flex-col justify-center gap-1.5 rounded-2xl bg-zinc-900/70 p-2.5 text-left"><Inbox size={20} className="text-violet-300"/><b className="text-[11px]">Caixa de Entrada</b><small className="text-[10px] text-zinc-400">Triagem e cadastro</small></button>
+          <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(`/entregas?date=${encodeURIComponent(dashboardData.selectedDateKey)}`,true))} aria-label={`Abrir pedidos: ${dashboardData.selectedDateOrderCount} no período · Todos os pedidos`} className="flex min-h-[76px] flex-col justify-center gap-1.5 rounded-2xl bg-zinc-900/70 p-2.5 text-left"><Package size={20} className="text-amber-300"/><b className="text-[11px]">Pedidos {dashboardData.selectedDateOrderCount}</b><small className="text-[10px] text-zinc-400">No período</small></button>
+          <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(`/rotas?date=${encodeURIComponent(dashboardData.selectedDateKey)}`,true))} aria-label={`Abrir rotas: ${dashboardData.selectedDateRoutes.length} no período · Acompanhar sequência e motoboys`} className="flex min-h-[76px] flex-col justify-center gap-1.5 rounded-2xl bg-zinc-900/70 p-2.5 text-left"><Bike size={20} className="text-sky-300"/><b className="text-[11px]">Rotas</b><small className="text-[10px] text-zinc-400">{dashboardData.selectedDateRoutes.length} no período</small></button>
         </div>
         <SiteAdminHub selectedDateOrders={dashboardData.selectedDateAllOrders} selectedDateLabel={dashboardData.formattedDateLabel} liveContext={liveContext}/>
         <section className="rounded-[18px] border border-zinc-800 bg-zinc-900/35 p-2" aria-label="Ferramentas de consulta"><button type="button" aria-expanded={consultationOpen} onClick={()=>setConsultationOpen(v=>!v)} className="flex min-h-11 w-full items-center gap-2 px-2 text-left text-xs font-bold text-zinc-300"><ChartNoAxesCombined size={17} className="text-amber-300"/><span className="min-w-0 flex-1">Inteligência operacional <small className="block font-normal text-zinc-400">{intelligence.summary.total} {intelligence.summary.total===1?'sinal':'sinais'} no período</small></span><ChevronDown size={15} className={consultationOpen?'rotate-180':''}/></button>{consultationOpen&&<div className="space-y-2 pt-2"><OperationalAssistant dayDeliveries={dashboardData.selectedDateOrders} dateKey={dashboardData.selectedDateKey} insightsOnly/><OperationalDemandCard /><button
@@ -445,7 +445,7 @@ export default function LojaPage() {
       <section className="flex flex-col gap-3">
         <div className="flex items-center justify-between px-1">
           <div>
-            <p className="text-[9px] font-black uppercase tracking-[0.2em] text-zinc-600">Período em números</p>
+            <p className="text-[9px] font-black text-zinc-600">Período em números</p>
             <h2 className="mt-0.5 font-heading text-[16px] font-black text-zinc-100">Resumo operacional</h2>
           </div>
 
@@ -479,7 +479,7 @@ export default function LojaPage() {
             className="flex min-w-0 items-center justify-between gap-2 border-r border-zinc-800/80 p-3.5 text-left active:bg-zinc-900"
           >
             <div>
-              <p className="text-[10px] font-black uppercase tracking-wide text-sky-500">Operação</p>
+              <p className="text-[10px] font-black text-sky-500">Operação</p>
               <div className="mt-1 flex items-baseline gap-2">
                 <span className="font-heading text-xl font-black text-zinc-50">{dashboardData.totalEntregas}</span>
                 <span className="text-[11px] font-bold text-zinc-500">entregas</span>
@@ -496,7 +496,7 @@ export default function LojaPage() {
             className="flex min-w-0 items-center justify-between gap-2 p-3.5 text-left active:bg-zinc-900"
           >
             <div>
-              <p className="text-[10px] font-black uppercase tracking-wide text-emerald-500">Valor dos pedidos</p>
+              <p className="text-[10px] font-black text-emerald-500">Valor dos pedidos</p>
               <p className="mt-1 whitespace-nowrap font-heading text-[15px] font-black tabular-nums text-emerald-400 min-[360px]:text-[17px]">
                 {isPrivacyMode ? 'R$ •••••' : `R$ ${formatMoney(dashboardData.faturamentoTotal)}`}
               </p>
@@ -507,11 +507,11 @@ export default function LojaPage() {
         </div>
       </section>
 
-      <div className="border-t border-zinc-800/80 pt-4"><p className="text-[10px] font-black uppercase tracking-[.16em] text-zinc-500">Preferências operacionais</p><h2 className="mt-1 font-heading text-base font-black text-zinc-100">Configuração da loja</h2><p className="mt-1 text-xs text-zinc-400">Horários, pausas, feriados e regras em vigor. Editar programação não altera o expediente registrado.</p></div>
+      <div className="border-t border-zinc-800/80 pt-4"><p className="text-[10px] font-black text-zinc-500">Preferências operacionais</p><h2 className="mt-1 font-heading text-base font-black text-zinc-100">Configuração da loja</h2><p className="mt-1 text-xs text-zinc-400">Horários, pausas, feriados e regras em vigor. Editar programação não altera o expediente registrado.</p></div>
       <section id="dfl-loja-expediente" className="flex flex-col gap-3">
         <div className="flex items-center justify-between px-1">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-600">Automação</p>
+            <p className="text-[10px] font-black text-zinc-600">Automação</p>
             <h2 className="font-heading text-base font-black text-zinc-100">Horários de funcionamento</h2>
           </div>
           <button
@@ -569,9 +569,9 @@ export default function LojaPage() {
         {isScheduleEditorOpen && (
           <div className="flex flex-col overflow-hidden rounded-[28px] border border-zinc-800 bg-zinc-900/45">
             <div className="flex items-center justify-between border-b border-zinc-800 px-4">
-              <button onClick={() => setActiveTab('horarios')} className={`flex-1 py-4 text-[10px] font-black uppercase tracking-wide text-center border-b-2 ${activeTab === 'horarios' ? 'border-emerald-500 text-emerald-300' : 'border-transparent text-zinc-500'}`}>Horários</button>
-              <button onClick={() => setActiveTab('pausas')} className={`flex-1 py-4 text-[10px] font-black uppercase tracking-wide text-center border-b-2 ${activeTab === 'pausas' ? 'border-amber-500 text-amber-400' : 'border-transparent text-zinc-500'}`}>Pausas</button>
-              <button onClick={() => setActiveTab('feriados')} className={`flex-1 py-4 text-[10px] font-black uppercase tracking-wide text-center border-b-2 ${activeTab === 'feriados' ? 'border-emerald-500 text-emerald-400' : 'border-transparent text-zinc-500'}`}>Feriados</button>
+              <button onClick={() => setActiveTab('horarios')} className={`flex-1 py-4 text-[10px] font-black text-center border-b-2 ${activeTab === 'horarios' ? 'border-emerald-500 text-emerald-300' : 'border-transparent text-zinc-500'}`}>Horários</button>
+              <button onClick={() => setActiveTab('pausas')} className={`flex-1 py-4 text-[10px] font-black text-center border-b-2 ${activeTab === 'pausas' ? 'border-amber-500 text-amber-400' : 'border-transparent text-zinc-500'}`}>Pausas</button>
+              <button onClick={() => setActiveTab('feriados')} className={`flex-1 py-4 text-[10px] font-black text-center border-b-2 ${activeTab === 'feriados' ? 'border-emerald-500 text-emerald-400' : 'border-transparent text-zinc-500'}`}>Feriados</button>
             </div>
 
             <div className="flex flex-col gap-4 p-4">
@@ -649,7 +649,7 @@ export default function LojaPage() {
           className="flex items-center justify-between rounded-[20px] border border-zinc-800/70 bg-zinc-900/25 px-4 py-3.5 text-left active:scale-[0.99]"
         >
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-600">Configurações</p>
+            <p className="text-[10px] font-black text-zinc-600">Configurações</p>
             <p className="mt-1 flex items-center gap-2 text-sm font-black text-zinc-200"><SlidersHorizontal size={16} className="shrink-0 text-emerald-300"/>Logística, plataformas e preferências</p>
           </div>
           <ChevronDown size={18} className={`text-zinc-600 transition-transform ${isSettingsOpen ? 'rotate-180' : ''}`} />
@@ -765,7 +765,7 @@ export default function LojaPage() {
 
               </div>
             </details>
-            <button onClick={handleSaveAllSettings} disabled={storeSettingsBusy || storeToggleBusy} aria-busy={storeSettingsBusy} className="flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-4 text-xs font-black uppercase tracking-widest text-zinc-950 active:scale-95"><Check size={16} /> Salvar configurações</button>
+            <button onClick={handleSaveAllSettings} disabled={storeSettingsBusy || storeToggleBusy} aria-busy={storeSettingsBusy} className="flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-4 text-xs font-black text-zinc-950 active:scale-95"><Check size={16} /> Salvar configurações</button>
           </div>
         )}
       </section>
@@ -791,7 +791,7 @@ export default function LojaPage() {
              {tempDaySchedule.active&&tempDaySchedule.shifts.some(s=>s.end<s.start)&&<p className="mx-6 mt-3 rounded-xl bg-sky-500/10 p-3 text-xs text-sky-200">Fechamento previsto no dia seguinte.</p>}
              {!editingHoliday&&<div className="mx-6 mt-6 space-y-2"><p className="text-xs font-bold text-zinc-400">Aplicar a outros dias</p><div className="flex flex-wrap gap-2">{DAYS_OF_WEEK.map((name,index)=><button key={name} type="button" aria-pressed={editingDays.includes(index)} disabled={index===editingDay} onClick={()=>setEditingDays(days=>days.includes(index)?days.filter(d=>d!==index):[...days,index])} className={'min-h-11 rounded-xl border px-3 text-xs '+(editingDays.includes(index)?'border-emerald-500/30 bg-emerald-500/10 text-emerald-200':'border-zinc-800 text-zinc-400')}>{name}</button>)}</div></div>}
              <div className="flex flex-col px-6 mt-10">
-                <span className="text-xs font-bold text-zinc-500 uppercase tracking-widest mb-2">Ajustes Rápidos</span>
+                <span className="text-xs font-bold text-zinc-500 mb-2">Ajustes Rápidos</span>
                 <button onClick={() => applyQuickAdjustment('24h')} className="text-left py-5 border-b border-zinc-800/80 text-zinc-300 text-sm font-semibold active:bg-zinc-900/50 transition-colors">Aberto 24 horas | 00:00 às 23:59h</button>
                 <button onClick={() => applyQuickAdjustment('almoco')} className="text-left py-5 border-b border-zinc-800/80 text-zinc-300 text-sm font-semibold active:bg-zinc-900/50 transition-colors">Almoço | 11:00 às 15:00h</button>
                 <button onClick={() => applyQuickAdjustment('janta')} className="text-left py-5 border-b border-zinc-800/80 text-zinc-300 text-sm font-semibold active:bg-zinc-900/50 transition-colors">Janta | 18:00 às 23:00h</button>

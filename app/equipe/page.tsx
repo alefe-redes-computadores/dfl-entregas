@@ -249,7 +249,7 @@ export default function TeamPage() {
       <section className="space-y-3">
         <div className="flex items-center justify-between px-1">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[.18em] text-violet-400">
+            <p className="text-[10px] font-black text-violet-400">
               Lanchonete
             </p>
             <h2 className="mt-0.5 font-heading text-base font-black text-zinc-100">
@@ -318,7 +318,7 @@ export default function TeamPage() {
       <section className="space-y-3">
         <div className="flex items-center justify-between px-1">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[.18em] text-sky-400">
+            <p className="text-[10px] font-black text-sky-400">
               Entregas
             </p>
             <h2 className="mt-0.5 font-heading text-base font-black text-zinc-100">
@@ -430,7 +430,7 @@ export default function TeamPage() {
           >
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-[10px] font-black uppercase tracking-[.16em] text-violet-400">
+                <p className="text-[10px] font-black text-violet-400">
                   Equipe interna
                 </p>
                 <h2 className="mt-1 text-lg font-black text-zinc-100">

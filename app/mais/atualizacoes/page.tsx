@@ -135,15 +135,15 @@ export default function AtualizacoesPage() {
     <div className="dfl-page mx-auto max-w-3xl space-y-4 pb-[calc(env(safe-area-inset-bottom)+96px)] text-zinc-100">
       <header className="flex items-start gap-3 px-1 pt-1">
         <button type="button" onClick={() => router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/mais')} aria-label="Voltar" className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-zinc-800 bg-zinc-900/70 text-zinc-400"><ArrowLeft size={19}/></button>
-        <div className="min-w-0 flex-1"><p className="text-[10px] font-black uppercase tracking-[.16em] text-emerald-400">Atualizações</p><h1 className="mt-1 font-heading text-xl font-black">Central de Atualizações</h1><p className="mt-1 text-xs leading-relaxed text-zinc-400">Versão instalada, publicação web e segurança antes de atualizar.</p></div>
+        <div className="min-w-0 flex-1"><p className="text-[10px] font-black text-emerald-400">Atualizações</p><h1 className="mt-1 font-heading text-xl font-black">Central de Atualizações</h1><p className="mt-1 text-xs leading-relaxed text-zinc-400">Versão instalada, publicação web e segurança antes de atualizar.</p></div>
       </header>
 
       {native && <NativeApkUpdateCenter />}
       <details open={!native} className="rounded-[24px] border border-zinc-800 bg-zinc-900/30 p-3"><summary className="cursor-pointer text-xs font-bold text-zinc-300">Publicação web e diagnóstico técnico</summary><section className="mt-3 rounded-[18px] border border-zinc-800 bg-zinc-950/40 p-3">
         <div className="flex items-center gap-2 text-emerald-300"><Smartphone size={18}/><h2 className="text-sm font-black">{platformReady ? native ? 'Aplicativo Android / Capacitor' : 'PWA ou navegador' : 'Identificando plataforma…'}</h2></div>
         <div className="mt-4 grid grid-cols-2 gap-2">
-          <div className="rounded-2xl bg-black/25 p-3"><p className="text-[9px] font-black uppercase tracking-wide text-zinc-500">Build local</p><p className="mt-1 font-mono text-sm font-black text-zinc-100">{shortReleaseRevision(INSTALLED_SHA)}</p></div>
-          <div className="rounded-2xl bg-black/25 p-3"><p className="text-[9px] font-black uppercase tracking-wide text-zinc-500">Revisão no servidor</p><p className="mt-1 font-mono text-sm font-black text-zinc-100">{shortReleaseRevision(remoteRevision)}</p></div>
+          <div className="rounded-2xl bg-black/25 p-3"><p className="text-[9px] font-black text-zinc-500">Build local</p><p className="mt-1 font-mono text-sm font-black text-zinc-100">{shortReleaseRevision(INSTALLED_SHA)}</p></div>
+          <div className="rounded-2xl bg-black/25 p-3"><p className="text-[9px] font-black text-zinc-500">Revisão no servidor</p><p className="mt-1 font-mono text-sm font-black text-zinc-100">{shortReleaseRevision(remoteRevision)}</p></div>
         </div>
         {native && <p className="mt-3 text-xs text-zinc-300">Versão Android instalada: <strong>{installed ? `${installed.version} · build ${installed.build}` : 'não disponível pelo sistema'}</strong></p>}
         <p className="mt-3 text-xs leading-relaxed text-zinc-400">{statusText}</p>

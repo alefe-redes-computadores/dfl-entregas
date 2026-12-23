@@ -23,7 +23,7 @@ export function MessagingJourneyPanel({loaded,bridgeReady,manualReady,pending,fa
   return <section aria-label="Jornada das notificações" className="relative overflow-hidden rounded-[24px] border border-amber-400/20 bg-gradient-to-br from-[#202018] via-[#14191d] to-zinc-950 p-4 shadow-[0_12px_36px_rgba(0,0,0,.2)]">
     <div className="absolute -right-12 -top-12 h-40 w-40 rounded-full bg-amber-500/[.08] blur-3xl" aria-hidden="true"/>
     <div className="relative flex items-start justify-between gap-3">
-      <div><p className="text-[10px] font-black uppercase tracking-[.17em] text-amber-300">Visão 360</p><h2 className="mt-1 font-heading text-base font-black text-zinc-100">Caminho da mensagem</h2>
+      <div><p className="text-[10px] font-black text-amber-300">Visão 360</p><h2 className="mt-1 font-heading text-base font-black text-zinc-100">Caminho da mensagem</h2>
         <p className="mt-1 max-w-md text-[11px] leading-relaxed text-zinc-400">Acompanhe cada camada sem confundir evento aceito com mensagem recebida.</p></div>
       <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-amber-500/20 bg-amber-500/10"><MessageSquareText size={21} className="text-amber-300"/></span>
     </div>

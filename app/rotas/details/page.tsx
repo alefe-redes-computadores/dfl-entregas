@@ -260,7 +260,7 @@ export default function RouteDetailsPage() {
         </button>
 
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-sky-500">
+          <p className="text-[10px] font-black text-sky-500">
             Rota operacional
           </p>
           <h1 className="truncate font-heading text-xl font-black text-zinc-50">
@@ -417,7 +417,7 @@ export default function RouteDetailsPage() {
       <section id="paradas-da-rota">
         <div className="mb-3 flex items-end justify-between">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.16em] text-zinc-600">
+            <p className="text-[10px] font-black text-zinc-600">
               Sequência
             </p>
             <h2 className="mt-1 font-heading text-base font-black text-zinc-100">

@@ -336,7 +336,7 @@ export default function DeliveryInboxPage() {
           </button>
 
           <div className="min-w-0 flex-1">
-            <p className="text-[9px] font-black uppercase tracking-[.18em] text-violet-400">
+            <p className="text-[9px] font-black text-violet-400">
               Operação de hoje
             </p>
             <h1 className="font-heading text-lg font-black">

@@ -29,7 +29,7 @@ export function PremiumDateField({value,onChange,disabled,required,label}:Props)
     lastSent.current=iso;onChange(iso);
   };
   return <div className="block min-w-0 space-y-1.5">
-    <span className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400">{label}</span>
+    <span className="block text-[10px] font-bold text-zinc-400">{label}</span>
     <span className={shell}><CalendarDays size={17} className="shrink-0 text-amber-300" aria-hidden="true"/>
       <input aria-label={label} inputMode="numeric" autoComplete="off" placeholder="dd/mm/aaaa" maxLength={10}
         value={draft} onChange={e=>change(e.target.value)} disabled={disabled} required={required}
@@ -53,7 +53,7 @@ export function PremiumDateTimeField({value,onChange,disabled,required,label}:Pr
   const changeTime=(raw:string)=>{const t=maskBrClock(raw);setTime(t);commit(date,t);};
   const invalid=(date.length===10&&!brDateToIso(date))||(time.length===5&&!brClockToHHMM(time));
   return <fieldset className="min-w-0 space-y-1.5" disabled={disabled}>
-    <legend className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-400">{label}</legend>
+    <legend className="mb-1.5 text-[10px] font-bold text-zinc-400">{label}</legend>
     <div className="grid min-w-0 grid-cols-1 gap-2 min-[480px]:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
       <div className={shell}><CalendarDays size={16} className="shrink-0 text-amber-300" aria-hidden="true"/>
         <input aria-label={`${label} · data`} value={date} onChange={e=>changeDate(e.target.value)} inputMode="numeric"

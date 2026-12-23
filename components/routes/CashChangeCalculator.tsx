@@ -18,7 +18,7 @@ export function CashChangeCalculator({ initialCash }: { initialCash: number }) {
   const result = useMemo(() => calculateChange({ initialCash: parse(initial), orderAmount: parse(order), receivedCash: parse(received) }), [initial, order, received]);
   return (
     <section aria-label="Calculadora de troco do caixa" className="mt-3 space-y-3 rounded-2xl border border-zinc-800 bg-zinc-950/35 p-4">
-      <p className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.14em] text-zinc-400"><Calculator size={14} className="shrink-0" /> Calculadora de troco</p>
+      <p className="flex items-center gap-2 text-[10px] font-black text-zinc-400"><Calculator size={14} className="shrink-0" /> Calculadora de troco</p>
       <div className="grid gap-2 sm:grid-cols-3">
         <label className="space-y-1 text-[10px] font-bold text-zinc-500">Troco inicial<MoneyDraftInput value={initial} onChange={setInitial} ariaLabel="Troco inicial da calculadora" /></label>
         <label className="space-y-1 text-[10px] font-bold text-zinc-500">Valor do pedido<MoneyDraftInput value={order} onChange={setOrder} ariaLabel="Valor do pedido na calculadora" /></label>

@@ -1341,10 +1341,10 @@ function AccountStockSupplyForm({
                     if (!cmp || cmp.rows.length < 2) return null;
                     const top = Math.max(...cmp.rows.map((row) => row.unit));
                     return <div className="w-full rounded-xl border border-emerald-500/20 bg-zinc-950/60 p-3">
-                      <p className="text-[10px] font-black uppercase tracking-[0.14em] text-zinc-500">Economia potencial nesta compra</p>
+                      <p className="text-[10px] font-black text-zinc-500">Economia potencial nesta compra</p>
                       <p className="font-heading text-xl font-black tabular-nums text-emerald-300">{cmp.potential > 0 ? brl(cmp.potential) : 'Sem economia pelo histórico'}</p>
                       <p className="mt-0.5 text-[11px] text-zinc-500">Baseado no último preço recebido de cada fornecedor.</p>
-                      <p className="mt-2 text-[10px] font-black uppercase tracking-[0.14em] text-zinc-500">Comparação por fornecedor</p>
+                      <p className="mt-2 text-[10px] font-black text-zinc-500">Comparação por fornecedor</p>
                       <ul className="mt-1 space-y-1.5">
                         {cmp.rows.map((row, index) => <li key={`${row.name}-${index}`} className="text-[11px]">
                           <div className="flex items-center justify-between gap-2"><span className={`min-w-0 truncate ${row.current ? 'font-black text-zinc-100' : 'text-zinc-300'}`}>{row.current ? 'Compra atual' : row.name}{index === 0 && !row.current ? ' · menor' : ''}</span><span className="shrink-0 tabular-nums text-zinc-300">{brl(row.unit)}/un · {brl(row.total)}</span></div>
@@ -1465,7 +1465,7 @@ function AccountStockSupplyForm({
         </div>
       </div>
 
-      <p className="-mb-1 text-[10px] font-black uppercase tracking-[0.14em] text-zinc-500">Resumo da compra</p>
+      <p className="-mb-1 text-[10px] font-black text-zinc-500">Resumo da compra</p>
       <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[.05] p-4">
         <div className="flex items-center justify-between gap-3"><span className="text-xs font-bold text-zinc-300">Total da compra</span><span className="font-heading text-2xl font-black tabular-nums text-emerald-300">{brl(total)}</span></div>
         <div className="mt-3 space-y-1.5 border-t border-emerald-500/15 pt-3 text-xs text-zinc-400"><div className="flex justify-between gap-2"><span>Produtos</span><span className="tabular-nums text-zinc-200">{brl(productsAmount)}</span></div>{freight!==0&&<div className="flex justify-between gap-2"><span>Frete / coleta</span><span className="tabular-nums text-zinc-200">{brl(freight)}</span></div>}{extras!==0&&<div className="flex justify-between gap-2"><span>Outros custos</span><span className="tabular-nums text-zinc-200">{brl(extras)}</span></div>}</div>
@@ -1504,7 +1504,7 @@ function AccountStockSupplyForm({
           }}
         >
           <div className="mx-auto max-h-[calc(100dvh-28px)] w-full max-w-md overflow-y-auto overscroll-contain rounded-[24px] border border-zinc-800 bg-zinc-950 p-4 shadow-2xl">
-            <p className="text-[10px] font-black uppercase tracking-[.18em] text-amber-400">
+            <p className="text-[10px] font-black text-amber-400">
               Compra não salva
             </p>
             <h3 className="mt-2 font-heading text-lg font-black text-zinc-100">

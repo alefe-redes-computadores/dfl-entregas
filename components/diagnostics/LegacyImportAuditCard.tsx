@@ -26,7 +26,7 @@ export function LegacyImportAuditCard() {
       <div className="flex items-start gap-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-amber-500/20 bg-amber-500/10 text-amber-300"><Database size={19}/></span>
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-black uppercase tracking-[.17em] text-amber-400">Integridade dos pedidos</p>
+          <p className="text-[10px] font-black text-amber-400">Integridade dos pedidos</p>
           <h2 className="mt-0.5 text-sm font-black text-zinc-100">Conferência de importações</h2>
           <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">Analisa apenas registros já carregados neste aparelho. Não exclui, funde, altera ou consulta pedidos na nuvem.</p>
         </div>

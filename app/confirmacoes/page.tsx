@@ -691,7 +691,7 @@ export default function ConfirmacoesPage() {
         </button>
 
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-red-400">
+          <p className="text-[10px] font-black text-red-400">
             Operação iFood
           </p>
           <h1 className="break-words font-heading text-lg font-black leading-tight text-zinc-50 sm:text-xl">
@@ -778,7 +778,7 @@ export default function ConfirmacoesPage() {
 
       {requestedRouteId && (
         <div className="rounded-[24px] border border-sky-500/20 bg-sky-500/[.055] p-4">
-          <p className="text-[10px] font-black uppercase tracking-[0.16em] text-sky-400">
+          <p className="text-[10px] font-black text-sky-400">
              Rota selecionada · confirmações
           </p>
           <div className="mt-1 flex items-center justify-between gap-3">
@@ -856,7 +856,7 @@ export default function ConfirmacoesPage() {
           {manualSectionOpen && <div id="r282-external-confirmations" className="space-y-3 border-t border-zinc-800/80 pt-3">
           <div className="flex items-end justify-between gap-3 px-1">
             <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-red-400">
+              <p className="text-[10px] font-black text-red-400">
                 Confirmação externa
               </p>
               <h2 className="mt-1 text-sm font-black text-zinc-100">
@@ -914,7 +914,7 @@ export default function ConfirmacoesPage() {
                 ['Avulsos', pendingOperationalCounts.manual, 'border-zinc-800 bg-zinc-900/50 text-zinc-400'],
               ].map(([label, count, tone]) => (
                 <div key={String(label)} className={`rounded-2xl border px-3 py-2 ${tone}`}>
-                  <p className="text-[9px] font-black uppercase tracking-wide">{label}</p>
+                  <p className="text-[9px] font-black">{label}</p>
                   <p className="mt-1 text-lg font-black">{count}</p>
                 </div>
               ))}
@@ -939,7 +939,7 @@ export default function ConfirmacoesPage() {
               }}
               className="mb-3 flex h-12 w-full items-center justify-between rounded-2xl border border-sky-500/25 bg-sky-500/[.08] px-4 text-left active:scale-[.99]"
             >
-              <span><span className="block text-[10px] font-black uppercase tracking-[.14em] text-sky-400">Modo sequencial</span><span className="mt-0.5 block text-[11px] font-bold text-zinc-300">Confirmar pendências prontas sem voltar à lista</span></span>
+              <span><span className="block text-[10px] font-black text-sky-400">Modo sequencial</span><span className="mt-0.5 block text-[11px] font-bold text-zinc-300">Confirmar pendências prontas sem voltar à lista</span></span>
               <ChevronRight size={17} className="text-sky-400"/>
             </button>
           )}
@@ -1037,7 +1037,7 @@ export default function ConfirmacoesPage() {
                       onClick={() => copyValue(item.ifood_id || '', 'ID do pedido')}
                       className="rounded-2xl border border-zinc-800 bg-zinc-950/55 p-3 text-left active:scale-[0.98]"
                     >
-                      <span className="block text-[9px] font-black uppercase tracking-wide text-zinc-600">
+                      <span className="block text-[9px] font-black text-zinc-600">
                         ID iFood
                       </span>
                       <strong className="mt-1 block truncate font-mono text-xs text-zinc-200">
@@ -1049,7 +1049,7 @@ export default function ConfirmacoesPage() {
                       onClick={() => copyValue(item.confirmation_code || '', 'Código')}
                       className="rounded-2xl border border-zinc-800 bg-zinc-950/55 p-3 text-left active:scale-[0.98]"
                     >
-                      <span className="block text-[9px] font-black uppercase tracking-wide text-zinc-600">
+                      <span className="block text-[9px] font-black text-zinc-600">
                         Código
                       </span>
                       <strong className="mt-1 block font-mono text-xs text-amber-400">
@@ -1203,7 +1203,7 @@ export default function ConfirmacoesPage() {
                   onClick={() => copyValue(confirmation.ifoodId, 'ID do pedido')}
                   className="rounded-2xl border border-zinc-800 bg-zinc-950/55 p-3 text-left active:scale-[0.98]"
                 >
-                  <span className="block text-[9px] font-black uppercase tracking-wide text-zinc-600">
+                  <span className="block text-[9px] font-black text-zinc-600">
                     ID iFood
                   </span>
                   <span className="mt-1 flex items-center justify-between gap-2">
@@ -1218,7 +1218,7 @@ export default function ConfirmacoesPage() {
                   onClick={() => copyValue(confirmation.code, 'Código')}
                   className="rounded-2xl border border-zinc-800 bg-zinc-950/55 p-3 text-left active:scale-[0.98]"
                 >
-                  <span className="block text-[9px] font-black uppercase tracking-wide text-zinc-600">
+                  <span className="block text-[9px] font-black text-zinc-600">
                     Código
                   </span>
                   <span className="mt-1 flex items-center justify-between gap-2">
@@ -1296,7 +1296,7 @@ export default function ConfirmacoesPage() {
             className="w-full max-w-sm rounded-[28px] border border-zinc-800 bg-zinc-950 p-5"
             onClick={(event) => event.stopPropagation()}
           >
-            <p className="text-[10px] font-black uppercase tracking-[0.16em] text-red-400">
+            <p className="text-[10px] font-black text-red-400">
               Excluir histórico
             </p>
             <h2 className="mt-2 text-lg font-black text-zinc-100">
@@ -1339,7 +1339,7 @@ export default function ConfirmacoesPage() {
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-[10px] font-black uppercase tracking-[0.16em] text-red-400">
+                <p className="text-[10px] font-black text-red-400">
                   Cadastro em lote
                 </p>
                 <h2 className="mt-1 font-heading text-lg font-black text-zinc-100">

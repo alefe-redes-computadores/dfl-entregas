@@ -454,7 +454,7 @@ export function StockProductPicker({
                                 className="flex w-full items-center justify-between rounded-xl border border-zinc-800 bg-zinc-900/45 px-3 py-3 text-left"
                               >
                                 <span>
-                                  <b className="block text-[10px] font-black uppercase tracking-wider text-zinc-400">
+                                  <b className="block text-[10px] font-black text-zinc-400">
                                     Outros produtos
                                   </b>
                                   <small className="mt-0.5 block text-[9px] text-zinc-600">
@@ -476,7 +476,7 @@ export function StockProductPicker({
                               </button>
                             ) : (
                               <div className="rounded-xl border border-emerald-500/15 bg-emerald-500/[.04] px-3 py-2.5">
-                                <p className="text-[10px] font-black uppercase tracking-wider text-emerald-300">
+                                <p className="text-[10px] font-black text-emerald-300">
                                   {section.label}
                                 </p>
                                 <p className="mt-0.5 text-[9px] text-zinc-600">
@@ -499,7 +499,7 @@ export function StockProductPicker({
                               {section.groups.map(
                                 ([categoryName, items]) => (
                                   <div key={categoryName}>
-                                    <p className="mb-2 text-[9px] font-black uppercase tracking-wider text-zinc-600">
+                                    <p className="mb-2 text-[9px] font-black text-zinc-600">
                                       {categoryName}
                                     </p>
 

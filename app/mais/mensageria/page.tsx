@@ -108,7 +108,7 @@ export default function MensageriaDiagnosticPage() {
   return <div className="dfl-page mx-auto max-w-3xl gap-3 text-zinc-100">
     <header className="relative overflow-hidden rounded-[24px] border border-amber-400/20 bg-gradient-to-br from-[#252015] via-[#171a1d] to-zinc-950 px-4 py-5 shadow-[0_18px_40px_rgba(0,0,0,.22)]">
       {!embedded && <button type="button" onClick={() => router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/mais/comunicacao?tab=mensagens',{scroll:false})} className="mb-4 flex min-h-10 items-center gap-2 text-xs text-zinc-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"><ArrowLeft size={16}/> Voltar</button>}
-      <div className="mb-2 flex items-center gap-2 text-[10px] font-black uppercase tracking-[.16em] text-amber-300"><MessageSquareText size={16}/> Diagnóstico protegido · operação</div>
+      <div className="mb-2 flex items-center gap-2 text-[10px] font-black text-amber-300"><MessageSquareText size={16}/> Diagnóstico protegido · operação</div>
       {embedded?<h2 className="font-heading text-lg font-black tracking-tight">Central de Mensageria</h2>:<h1 className="font-heading text-[24px] font-black leading-tight tracking-tight">Central de Mensageria</h1>}
       <p className="mt-2 max-w-lg text-xs leading-relaxed text-zinc-400">Acompanhe os avisos do Site e da logística e veja o que falhou, tudo em uma tela.</p>
       {isOwner && <div className="mt-4 flex flex-wrap items-center gap-2">

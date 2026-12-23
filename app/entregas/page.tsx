@@ -272,7 +272,7 @@ export default function DeliveriesPage() {
 
   return (
     <div className="dfl-page">
-      {customerFilterId && <section className="mb-2 flex items-center justify-between gap-3 rounded-2xl border border-indigo-500/25 bg-indigo-500/[.06] px-3 py-2.5"><div className="min-w-0"><p className="text-[10px] font-black uppercase tracking-wider text-indigo-300">Histórico por cliente</p><p className="truncate text-sm font-bold text-zinc-100">{selectedCustomer?.name || 'Cliente não encontrado'} · {allDatesForCustomer ? 'Todo o período' : 'Data selecionada'}</p></div><button type="button" onClick={() => router.replace('/entregas')} className="min-h-10 shrink-0 rounded-xl border border-zinc-700 px-3 text-[10px] font-black text-zinc-300">Limpar filtro</button></section>}
+      {customerFilterId && <section className="mb-2 flex items-center justify-between gap-3 rounded-2xl border border-indigo-500/25 bg-indigo-500/[.06] px-3 py-2.5"><div className="min-w-0"><p className="text-[10px] font-black text-indigo-300">Histórico por cliente</p><p className="truncate text-sm font-bold text-zinc-100">{selectedCustomer?.name || 'Cliente não encontrado'} · {allDatesForCustomer ? 'Todo o período' : 'Data selecionada'}</p></div><button type="button" onClick={() => router.replace('/entregas')} className="min-h-10 shrink-0 rounded-xl border border-zinc-700 px-3 text-[10px] font-black text-zinc-300">Limpar filtro</button></section>}
       <PageHeader globalSearch={false} title="Pedidos" eyebrow="Operação diária" tone="amber" to="/loja" backLabel="Voltar para Minha Loja" action={<CreateAction label="Novo pedido" href="/entregas/nova" tone="amber" kind="order"/>}/>
 
       {driverId&&<section className="flex items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3"><Bike size={16}/><span className="flex-1 text-xs font-bold">{driverName||'Motoboy não localizado'}</span><button type="button" onClick={()=>{const params=new URLSearchParams(searchParams.toString());params.delete('motoboy');router.replace('/entregas?'+params.toString(),{scroll:false});}} className="min-h-10 text-xs text-zinc-400">Remover filtro</button></section>}
@@ -388,7 +388,7 @@ export default function DeliveriesPage() {
               </button>
             </div>
 
-            <p className="mb-2 mt-3 text-[8px] font-black uppercase tracking-wider text-zinc-600">
+            <p className="mb-2 mt-3 text-[8px] font-black text-zinc-600">
               Modalidade
             </p>
             <div className="grid grid-cols-2 gap-2">
@@ -417,7 +417,7 @@ export default function DeliveriesPage() {
               ))}
             </div>
 
-            <p className="mb-2 mt-3 text-[8px] font-black uppercase tracking-wider text-zinc-600">
+            <p className="mb-2 mt-3 text-[8px] font-black text-zinc-600">
               Origem
             </p>
             <div className="grid grid-cols-3 gap-2">
@@ -455,15 +455,7 @@ export default function DeliveriesPage() {
               key={delivery.id}
               href={withOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(delivery.id)}&date=${encodeURIComponent(selectedDate)}`, `/entregas?${searchParams.toString()}`)}
               onClick={()=>rememberOperationalDeparture(`/entregas/details?id=${encodeURIComponent(delivery.id)}&date=${encodeURIComponent(selectedDate)}`,query,contextOwner)}
-              className={`w-full rounded-[18px] border px-3 py-2.5 text-left transition-colors hover:border-zinc-700 active:bg-zinc-800/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 ${
-                isCancelledSiteDelivery(delivery)
-                  ? 'border-zinc-700/50 bg-zinc-900/25 opacity-70'
-                  : incomplete
-                  ? 'border-amber-500/30 bg-amber-500/[.045]'
-                  : delivery.completed
-                    ? 'border-emerald-500/15 bg-emerald-500/[.025]'
-                    : 'border-zinc-800 bg-zinc-900/45'
-              }`}
+              className={`w-full border-b border-zinc-800 px-1 py-3 text-left transition-colors active:bg-zinc-800/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 ${isCancelledSiteDelivery(delivery) ? 'opacity-70' : ''}`}
             >
               {/* Sem etiquetas: texto, ícone e cor. Ordem: cliente/identificação, valor/situação financeira, endereço, rota, situação operacional. */}
               <div className="flex items-start gap-2.5">
@@ -506,7 +498,7 @@ export default function DeliveriesPage() {
                 </div>
               </div>
 
-              <div className="mt-2 flex items-center justify-between gap-2 border-t border-zinc-800/70 pt-1.5 text-[11px] font-bold">
+              <div className="mt-1.5 flex items-center justify-between gap-2 pl-[50px] text-[11px] font-semibold">
                 <p className="min-w-0 break-words">
                   <span className={isCancelledSiteDelivery(delivery) ? 'text-zinc-400' : delivery.completed ? 'text-emerald-400' : 'text-amber-400'}>
                     <span aria-hidden="true">● </span>{isCancelledSiteDelivery(delivery) ? 'Cancelado' : delivery.completed ? 'Concluído' : 'Pendente'}
@@ -591,7 +583,7 @@ export default function DeliveriesPage() {
                 </p>
                 <button
                   onClick={() => selectDate(today)}
-                  className="text-[10px] font-bold uppercase tracking-wider text-amber-400"
+                  className="text-[10px] font-bold text-amber-400"
                 >
                   Ir para hoje
                 </button>

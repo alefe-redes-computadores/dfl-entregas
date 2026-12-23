@@ -68,7 +68,7 @@ export function OperationalDemandCard({actionableOnly=false}:{actionableOnly?:bo
       <div className="flex items-center gap-2.5">
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-zinc-700/70 bg-zinc-950/60 text-amber-300"><Activity size={17} aria-hidden="true" /></span>
         <div className="min-w-0 flex-1">
-          <p className="text-[9px] font-black uppercase tracking-[.12em] text-zinc-500">Agora · leitura interna</p>
+          <p className="text-[9px] font-black text-zinc-500">Agora · leitura interna</p>
           <p className={`text-[12px] font-black ${label[1]}`}>{label[0]}</p>
           <p className="truncate text-[10px] text-zinc-500">{signal.freshness === 'fresh' ? `${signal.queue} na fila · ${signal.preparing} em preparo · ${signal.driversActive} ${signal.driversActive===1?'motoboy ativo':'motoboys ativos'}` : signal.reason}</p>
         </div>

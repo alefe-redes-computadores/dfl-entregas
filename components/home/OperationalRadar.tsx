@@ -169,7 +169,7 @@ function OperationalRadarActive({
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2">
                 <Radar size={12} className="shrink-0 text-indigo-400" />
-                <p className="truncate text-[9px] font-black uppercase tracking-[0.14em] text-zinc-500">
+                <p className="truncate text-[9px] font-black text-zinc-500">
                   Radar operacional · {tone.label}
                 </p>
               </div>

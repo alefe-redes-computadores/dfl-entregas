@@ -916,7 +916,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                   )}
                   </div>
                   <div className="min-w-0 max-w-[43%] shrink-0 flex flex-col items-end">
-                    <span className="block text-right text-[9px] font-bold uppercase tracking-wide text-zinc-500">{isGroupedStop ? 'Valor dos pedidos' : 'Valor do pedido'}</span>
+                    <span className="block text-right text-[9px] font-bold text-zinc-500">{isGroupedStop ? 'Valor dos pedidos' : 'Valor do pedido'}</span>
                     <p className="max-w-full break-words text-right text-[clamp(0.8rem,3.2vw,1rem)] font-black tabular-nums text-zinc-100 tracking-tight">
                       {isPrivacyMode ? 'R$ •••••' : `R$ ${amountBR(isGroupedStop ? groupedTotal : deliveryEconomicValue(delivery))}`}
                     </p>
@@ -978,7 +978,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                         );
                       })}
                     </div>
-                    <Link href={`/entregas/nova?sameStop=${encodeURIComponent(delivery.id)}${operationalDateQuery}`} onClick={(event) => event.stopPropagation()} className="mt-2 flex h-9 w-full items-center justify-center rounded-lg border border-dashed border-violet-500/30 bg-violet-500/[.04] text-[9px] font-black uppercase tracking-wide text-violet-300">
+                    <Link href={`/entregas/nova?sameStop=${encodeURIComponent(delivery.id)}${operationalDateQuery}`} onClick={(event) => event.stopPropagation()} className="mt-2 flex h-9 w-full items-center justify-center rounded-lg border border-dashed border-violet-500/30 bg-violet-500/[.04] text-[9px] font-black text-violet-300">
                       + Adicionar pedido nesta parada
                     </Link>
                   </div>
@@ -1134,7 +1134,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                   <div className="flex items-start gap-2.5">
                     <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-sky-500/10 text-sky-300"><CheckSquare size={16}/></span>
                     <div className="min-w-0 flex-1">
-                      <p className="text-[9px] font-black uppercase tracking-[.14em] text-sky-300">Próximo passo</p>
+                      <p className="text-[9px] font-black text-sky-300">Próximo passo</p>
                       <p className="mt-0.5 text-[12px] font-black leading-snug text-zinc-100">{nextStepLabel}</p>
                       {isGroupedStop && <p className="mt-1 text-[10px] text-zinc-400">{groupedPending} pendente{groupedPending === 1 ? '' : 's'} · {groupedDeliveries.length} {groupedDeliveries.length===1?'pedido':'pedidos'} no mesmo endereço</p>}
                     </div>
@@ -1451,7 +1451,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
         <div className="fixed inset-0 z-[330] flex items-end justify-center overflow-hidden bg-black/80 px-3 pt-3 backdrop-blur-sm sm:items-center" onClick={() => { if (!deleteBusy) setDeleteOpen(false); }} role="presentation">
           <section className="max-h-[calc(100dvh-20px)] w-full max-w-sm overflow-y-auto overscroll-contain rounded-t-[28px] border border-red-500/20 bg-zinc-950 p-5 pb-[max(34px,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-[28px]" onClick={(event) => event.stopPropagation()}>
             <div className="grid h-11 w-11 place-items-center rounded-2xl border border-red-500/20 bg-red-500/10 text-red-400"><Trash2 size={19} /></div>
-            <p className="mt-4 text-[10px] font-black uppercase tracking-[0.16em] text-red-400">Excluir entrega</p>
+            <p className="mt-4 text-[10px] font-black text-red-400">Excluir entrega</p>
             <h3 className="mt-1 font-heading text-lg font-black text-zinc-100">Remover {customer?.name || delivery.customer_name || 'esta entrega'}?</h3>
             <p className="mt-2 text-xs leading-relaxed text-zinc-500">A entrega será removida da operação. O cadastro do cliente não será apagado. Entregas concluídas continuam protegidas e exigem desfazer a baixa primeiro.</p>
             <div className="mt-5 grid grid-cols-2 gap-2">

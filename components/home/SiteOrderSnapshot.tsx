@@ -24,7 +24,7 @@ export function SiteOrderSnapshot({ delivery, privacy = false, showNote = true }
   return (
     <section className="rounded-2xl border border-emerald-500/15 bg-emerald-500/[0.045] p-3">
       <div className="flex items-center justify-between gap-3">
-        <div><p className="text-[9px] font-black uppercase tracking-[0.18em] text-emerald-400/80">Pedido do site</p><p className="mt-0.5 text-xs font-bold text-zinc-200">{itemCount} {itemCount === 1 ? 'item' : 'itens'} · composição original</p></div>
+        <div><p className="text-[9px] font-black text-emerald-400/80">Pedido do site</p><p className="mt-0.5 text-xs font-bold text-zinc-200">{itemCount} {itemCount === 1 ? 'item' : 'itens'} · composição original</p></div>
         <span className="rounded-full border border-zinc-800 bg-zinc-950/60 px-2 py-1 text-[9px] font-black text-zinc-500">somente leitura</span>
       </div>
       <div className="mt-3 space-y-2">

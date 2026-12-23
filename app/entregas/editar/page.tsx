@@ -1035,7 +1035,7 @@ const [routeId, setRouteId] = useState('');
           <ChevronLeft size={21} />
         </button>
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-500">
+          <p className="text-[10px] font-black text-amber-500">
             Ajustes do pedido
           </p>
           <h1 className="font-heading text-xl font-black text-zinc-50">
@@ -1056,7 +1056,7 @@ const [routeId, setRouteId] = useState('');
 
 
       {/* SELETOR DE ORIGEM */}
-      <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/40 p-3"><div className="mb-3 px-1"><p className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-400">Origem</p><p className="mt-1 text-sm font-black text-zinc-200">Canal do pedido</p></div><DeliveryOriginChoices origin={origin} siteOwned={currentDelivery?.source_system==='dfl_site'} manualChannel={manualCommercialChannel} onDirectChannel={channel=>setManualCommercialChannel(channel==='whatsapp'?'whatsapp':null)}>
+      <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/40 p-3"><div className="mb-3 px-1"><p className="text-[10px] font-black text-zinc-400">Origem</p><p className="mt-1 text-sm font-black text-zinc-200">Canal do pedido</p></div><DeliveryOriginChoices origin={origin} siteOwned={currentDelivery?.source_system==='dfl_site'} manualChannel={manualCommercialChannel} onDirectChannel={channel=>setManualCommercialChannel(channel==='whatsapp'?'whatsapp':null)}>
         <DeliveryOriginChoice channel="ifood" disabled={currentDelivery?.source_system==='dfl_site'} selected={currentDelivery?.source_system!=='dfl_site'&&origin==='ifood'} onClick={() => { if(origin==='ifood')return; setOrigin('ifood'); setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'ifood'));setRouteId('');setOrderId('');setIfoodId('');setConfirmationCode(''); }}/>
         <DeliveryOriginChoice channel="food99" disabled={currentDelivery?.source_system==='dfl_site'} selected={currentDelivery?.source_system!=='dfl_site'&&origin==='food99'} onClick={()=>{if(origin==='food99')return;setOrigin('food99');setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'food99'));setRouteId('');setOrderId('');setIfoodId('');setConfirmationCode('');}}/>
         <DeliveryOriginChoice channel="keeta" disabled={currentDelivery?.source_system==='dfl_site'} selected={currentDelivery?.source_system!=='dfl_site'&&origin==='keeta'} onClick={()=>{if(origin==='keeta')return;setOrigin('keeta');setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'keeta'));setRouteId('');setOrderId('');setIfoodId('');setConfirmationCode('');}}/>
@@ -1074,7 +1074,7 @@ const [routeId, setRouteId] = useState('');
         <section className="rounded-[24px] border border-violet-500/20 bg-violet-500/[.045] p-4">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.16em] text-violet-400"><UsersRound size={13}/> Mesma parada</p>
+              <p className="flex items-center gap-1.5 text-[10px] font-black text-violet-400"><UsersRound size={13}/> Mesma parada</p>
               <p className="mt-1 text-sm font-black text-zinc-100">{sameStopDeliveries.length} {sameStopDeliveries.length===1?'pedido':'pedidos'} neste endereço</p>
               <p className="mt-1 text-[10px] leading-relaxed text-zinc-500">Cada pedido continua independente para valor, pagamento, ID e confirmação; a rota trata o conjunto como uma única parada física.</p>
             </div>
@@ -1158,7 +1158,7 @@ const [routeId, setRouteId] = useState('');
 
         <section id="dfl-delivery-route" className={`rounded-[24px] border bg-zinc-900/35 p-4 transition-colors ${formIssue?.field === 'route' ? 'border-red-500/70 ring-1 ring-red-500/25' : 'border-zinc-800'}`}>
           <div className="mb-3">
-            <p className="text-[10px] font-black uppercase tracking-[0.16em] text-sky-500">Logística</p>
+            <p className="text-[10px] font-black text-sky-500">Logística</p>
             <p className="mt-1 text-sm font-black text-zinc-200">Rota responsável</p>
             <p className="mt-1 text-[11px] text-zinc-600">
               Somente rotas abertas do mesmo dia operacional podem receber este pedido.
@@ -1237,7 +1237,7 @@ const [routeId, setRouteId] = useState('');
         </div>
         {routeChanged && sameStopDeliveries.length > 1 && !currentDelivery?.completed && (
           <div className="mt-3 rounded-2xl border border-violet-500/20 bg-violet-500/[.06] p-3">
-            <p className="text-[10px] font-black uppercase tracking-[0.14em] text-violet-300">
+            <p className="text-[10px] font-black text-violet-300">
               Esta parada possui {sameStopDeliveries.length} {sameStopDeliveries.length===1?'pedido':'pedidos'} · transferência única no servidor
             </p>
             <div className="mt-2 grid grid-cols-2 gap-2">
@@ -1257,7 +1257,7 @@ const [routeId, setRouteId] = useState('');
         {/* IDENTIFICADORES DO IFOOD */}
         {origin === 'ifood' && (
           <section id="dfl-delivery-order" className="rounded-[24px] border border-red-500/15 bg-red-500/[.035] p-4 animate-in fade-in">
-            <div className="mb-3"><p className="text-[10px] font-black uppercase tracking-[0.16em] text-red-400">Identificadores iFood</p><p className="mt-1 text-[11px] text-zinc-600">Revise os códigos vinculados ao pedido.</p></div>
+            <div className="mb-3"><p className="text-[10px] font-black text-red-400">Identificadores iFood</p><p className="mt-1 text-[11px] text-zinc-600">Revise os códigos vinculados ao pedido.</p></div>
           <div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-1.5">
               <label className="text-xs font-bold text-emerald-400">Nº Pedido*</label>
@@ -1306,14 +1306,14 @@ const [routeId, setRouteId] = useState('');
         )}
         {origin === 'keeta' && (
           <section id="dfl-delivery-order" className="rounded-[24px] border border-violet-400/25 bg-violet-500/[.06] p-4">
-            <p className="text-[10px] font-black uppercase tracking-wider text-keeta-soft">Pedido Keeta</p>
+            <p className="text-[10px] font-black text-keeta-soft">Pedido Keeta</p>
             <p className="mt-1 mb-3 text-[11px] text-zinc-400">Número original do pedido; a logística segue o modo selecionado acima.</p>
             <input type="text" maxLength={40} value={orderId} onChange={event=>setOrderId(event.target.value.replace(/[^a-zA-Z0-9-]/g,'').slice(0,40))} placeholder="Número comercial Keeta" className="h-12 w-full rounded-xl border border-keeta/40 bg-zinc-950/60 px-3 font-mono font-bold text-zinc-100" />
           </section>
         )}
         {origin === 'food99' && (
           <section id="dfl-delivery-order" className="rounded-[24px] border border-amber-400/25 bg-amber-400/[.055] p-4">
-            <p className="text-[10px] font-black uppercase tracking-[0.16em] text-amber-300">Pedido 99Food</p>
+            <p className="text-[10px] font-black text-amber-300">Pedido 99Food</p>
             <p className="mb-3 mt-1 text-[11px] text-zinc-500">{fulfillmentMode==='delivery'?'Entrega DFL: confira rota e endereço.':'Entrega pela 99Food: fora da rota e do acerto DFL.'}</p>
             <input type="text" inputMode="numeric" maxLength={6} value={orderId} onChange={event=>setOrderId(event.target.value.replace(/\D/g,'').slice(0,6))} placeholder="Número de 4 ou 6 dígitos" className="h-12 w-full rounded-xl border-2 border-amber-400/40 bg-zinc-900/80 px-3 font-black tracking-wider text-zinc-50 outline-none focus:border-amber-300" />
           </section>
@@ -1470,7 +1470,7 @@ const [routeId, setRouteId] = useState('');
               {hasIfoodSubsidy&&(
                 <div className="mt-3 grid grid-cols-2 items-stretch gap-2">
                   <label className="flex min-w-0 flex-col rounded-xl border border-zinc-800 bg-zinc-900/45 p-2.5">
-                    <span className="text-[9px] font-black uppercase tracking-wide text-zinc-500">
+                    <span className="text-[9px] font-black text-zinc-500">
                       iFood cobre
                     </span>
                     <input
@@ -1484,7 +1484,7 @@ const [routeId, setRouteId] = useState('');
                   </label>
 
                   <div className="flex min-w-0 flex-col justify-center rounded-xl border border-emerald-500/20 bg-emerald-500/[.055] p-2.5">
-                    <p className="text-[9px] font-black uppercase tracking-wide text-emerald-500">
+                    <p className="text-[9px] font-black text-emerald-500">
                       Total do pedido
                     </p>
                     <p className="mt-1 truncate text-base font-black text-zinc-100">
@@ -1630,7 +1630,7 @@ const [routeId, setRouteId] = useState('');
       {confirmMoveStopOpen && (
         <div className="fixed inset-0 z-[129] flex items-end bg-black/80 p-3 backdrop-blur-sm sm:items-center sm:justify-center" onClick={()=>{moveStopApproved.current=false;setConfirmMoveStopOpen(false);}}>
           <section role="dialog" aria-modal="true" aria-labelledby="r84-confirm-route-stop" className="w-full max-w-sm rounded-[28px] border border-violet-500/30 bg-zinc-950 p-5 shadow-2xl" onClick={event=>event.stopPropagation()}>
-            <p className="text-[10px] font-black uppercase tracking-widest text-violet-300">Conferência de transferência</p>
+            <p className="text-[10px] font-black text-violet-300">Conferência de transferência</p>
             <h2 id="r84-confirm-route-stop" className="mt-2 text-lg font-black leading-snug text-zinc-50">Mover {sameStopDeliveries.length} {sameStopDeliveries.length===1?'pedido':'pedidos'} da mesma parada?</h2>
             <p className="mt-2 text-xs leading-relaxed text-zinc-400">Todos serão movidos juntos para a rota escolhida. Nenhuma baixa, mensagem ou pagamento é alterado por esta confirmação.</p>
             <div className="mt-4 grid grid-cols-2 gap-2">
@@ -1649,7 +1649,7 @@ const [routeId, setRouteId] = useState('');
             className="w-full max-w-sm rounded-[28px] border border-zinc-800 bg-zinc-950 p-5"
             onClick={(event) => event.stopPropagation()}
           >
-            <p className="text-[10px] font-black uppercase tracking-[.16em] text-red-400">
+            <p className="text-[10px] font-black text-red-400">
               Excluir pedido
             </p>
             <h2 className="mt-2 text-lg font-black text-zinc-100">
