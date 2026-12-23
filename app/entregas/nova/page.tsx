@@ -1,4 +1,5 @@
 'use client';
+import { OrderIdentifierSheet } from '@/components/deliveries/OrderIdentifierSheet';
 import { RoutePickerSheet } from '@/components/deliveries/RoutePickerSheet';
 import { DuplicateOrderDialog } from '@/components/deliveries/DuplicateOrderDialog';
 import { joinObservation, splitAddressReference } from '@/lib/operation/address-reference';
@@ -1223,6 +1224,8 @@ const [routeId, setRouteId] = useState(requestedRouteId);
               />
             </div>
           </div>
+          <OrderIdentifierSheet platform="iFood" fields={[{ key: 'number', label: 'Número do pedido', length: 4, max: 5, value: activeOrderId }, { key: 'id', label: 'ID do pedido iFood', length: 8, max: 8, value: activeIfoodId }]}
+            onConfirm={values => { setActiveOrderId(values.number ?? ''); setActiveIfoodId(values.id ?? ''); }} />
           {activeOrderId.length >= 4 && activeIfoodId.length === 8 && <p role="status" className="mt-2 flex items-center gap-1.5 text-xs text-emerald-300"><CheckCircle2 size={14} aria-hidden="true" />Formato completo · confira no pedido original</p>}
           <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl bg-violet-500/[.07] p-3">
             <div><p className="text-xs font-bold text-zinc-100">Mais pedidos neste endereço?</p><p className="mt-0.5 text-[11px] text-zinc-400">Uma parada física; clientes, IDs e códigos ficam separados.</p></div>
@@ -1254,6 +1257,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
               <span className="text-xs font-bold text-amber-200">Nº do pedido*</span>
               <input type="text" inputMode="numeric" placeholder="Ex: 123456" maxLength={6} value={orderId} onChange={(event)=>setOrderId(event.target.value.replace(/\D/g,'').slice(0,6))} className={`h-14 rounded-full border bg-transparent px-5 text-base font-black tracking-wider text-zinc-50 outline-none ${(orderId.length===4||orderId.length===6)?'border-emerald-500/60':'border-zinc-700 focus:border-sky-400'}`} required />
             </label>
+            <OrderIdentifierSheet platform="99Food" fields={[{ key: 'number', label: 'Número do pedido', length: 6, max: 6, value: orderId }]} onConfirm={values => setOrderId(values.number ?? '')} />
             {suggestedFood99 && !orderId && <section aria-label="Sugestão de sequência 99Food" className="mt-2 space-y-2 rounded-xl border border-sky-500/25 bg-sky-500/[.05] p-3"><p className="text-[10px] font-bold text-zinc-400">Último número observado no expediente <strong data-dfl-food99-anchor="true" className="ml-1 font-mono text-zinc-200">{suggestedFood99.anchor}</strong></p><div className="flex flex-wrap items-center justify-between gap-2"><div className="min-w-0 flex-1"><p className="text-[10px] text-sky-300">Próximo número sugerido</p><strong data-dfl-food99-next="true" className="font-mono text-xl text-sky-200">{suggestedFood99.code}</strong></div><button type="button" onClick={()=>setOrderId(suggestedFood99.code)} className="min-h-11 rounded-lg border border-sky-500/40 px-3 text-[11px] font-bold text-sky-200">Usar sugestão</button></div><p className="text-[10px] text-zinc-400">Confira no pedido original. Não é código de confirmação nem reserva de número.</p><details className="rounded-lg border border-zinc-800 p-2"><summary className="cursor-pointer text-[10px] font-bold text-zinc-400">Últimos pedidos observados</summary><ul className="mt-1 space-y-1">{suggestedFood99.recent.map(item=><li key={item.id} className="flex items-center justify-between text-xs text-zinc-300"><span className="font-mono">{item.code}</span><span className="text-[10px] text-zinc-500">Registrado</span></li>)}</ul></details></section>}
             <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-400/15 bg-zinc-950/40 p-3 text-[10px] leading-relaxed text-zinc-400"><ShoppingBag size={15} className="mt-0.5 shrink-0 text-amber-300"/><span>Venda e cliente entram nos relatórios. {fulfillmentMode==='delivery'?'A logística e a produtividade ficam com a DFL.':'A logística é da 99Food, sem rota ou acerto DFL.'}</span></div>
           </section>
