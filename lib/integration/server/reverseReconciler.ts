@@ -1,4 +1,5 @@
 // READ-GUARD V45B: preservar ativos dfl_site + recuperação limitada; nunca reintroduzir scan histórico completo.
+import { decisionToReport } from '@/lib/operation/redelivery-request';
 import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 import 'server-only';
 import { createHash } from 'node:crypto';
@@ -46,6 +47,13 @@ const resumedAttempt = (data: Raw) => {
   const value = data.redispatch as { after_attempt_id?: unknown; at?: unknown } | null | undefined;
   return !returnedToStore(data) && typeof value?.after_attempt_id === 'string' && value.after_attempt_id &&
     Number.isFinite(Date.parse(String(value.at))) ? { id: value.after_attempt_id, at: String(value.at) } : null;
+};
+/** Aceite posterior não muda o que já foi informado: a proposta e o valor são os mesmos. */
+const redeliveryPayload = (data: Raw) => {
+  const request = decidedRequest(data)!;
+  return { attemptId: request.attempt_id, version: request.version, feeCents: request.fee_cents,
+    feeState: request.fee_cents ? 'proposed' : 'none',
+    decision: request.status === 'declined' ? 'declined' : request.fee_cents ? 'adjusted' : 'confirmed' };
 };
 const queuedStop = (group: Stop) => group.pending.some(member => !returnedToStore(member.data));
 
@@ -135,6 +143,7 @@ function eventOccurredAt(
   }
 
   if (type === 'delivery.failed') return returnOf(delivery).at;
+  if (type === 'delivery.redelivery_decided') return decidedRequest(delivery)!.decided_at!;
   if (type === 'delivery.pickup_ready') return str(delivery.pickup_ready_at) || occurredAt(delivery, route);
   if (type === 'delivery.kitchen_preparing') return str(delivery.preparation_started_at) || occurredAt(delivery, route);
   if (type === 'delivery.kitchen_ready') return str(delivery.preparation_ready_at) || occurredAt(delivery, route);
@@ -164,7 +173,17 @@ function eventOccurredAt(
   return occurredAt(delivery, route);
 }
 
+const redeliveryOn = () => process.env.DFL_REDELIVERY_REQUEST_ENABLED === '1';
+const decidedRequest = (data: Raw) => decisionToReport(data as Parameters<typeof decisionToReport>[0]);
+
 function eventTypes(delivery: Raw, route: Raw | undefined, pendingIndex: number, pendingStops: number, totalStops: number) {
+  const base = logisticTypes(delivery, route, pendingIndex, pendingStops, totalStops);
+  // A decisão da loja sobre o pedido do cliente independe da etapa logística.
+  return redeliveryOn() && str(delivery.source_system) === 'dfl_site' && decidedRequest(delivery) &&
+    !/cancel/i.test(str(delivery.site_order_status)) ? [...base, 'delivery.redelivery_decided' as const] : base;
+}
+
+function logisticTypes(delivery: Raw, route: Raw | undefined, pendingIndex: number, pendingStops: number, totalStops: number) {
   if (str(delivery.source_system) === 'dfl_site' && /cancel/i.test(str(delivery.site_order_status))) return [] as const;
   // Falha só é informada com devolução física à loja e com a emissão ligada (depois que o Site souber retomar).
   if (!bool(delivery.completed) && returnedToStore(delivery) && process.env.DFL_DELIVERY_FAILED_EMIT === '1') return ['delivery.failed'] as const;
@@ -591,6 +610,8 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
           }
         : type==='delivery.failed'
         ? {type,deliveryId:item.id,attemptId:returnOf(item.data).attempt_id}
+        : type==='delivery.redelivery_decided'
+        ? {type,deliveryId:item.id,...redeliveryPayload(item.data)}
         : type==='delivery.completed'
         ? {type,deliveryId:item.id,externalOrderId:payload.externalOrderId,completedAt:payload.completedAt}
         : { type, payload };
@@ -625,8 +646,10 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
           event_id: eventId, event_type: type, occurred_at: dispatchAt || eventOccurredAt(type, item.data, route, routeItems),
           source_system: 'dfl_entregas', entity_type: 'delivery', entity_id: item.id,
           correlation_id: str(item.data.external_order_id),
-          payload:type==='delivery.failed'
-            ? {...payload,attemptId:returnOf(item.data).attempt_id,failedReason:returnOf(item.data).reason}
+          payload:type==='delivery.redelivery_decided'
+            ? {...payload,...redeliveryPayload(item.data)}
+            : type==='delivery.failed'
+            ? {...payload,attemptId:returnOf(item.data).attempt_id,failedReason:returnOf(item.data).reason,...(redeliveryOn()?{redeliveryRequest:'redelivery_request_v1'}:{})}
             : dispatchHistorical ? {...payload,recoveryReplay:true} : payload,
         }),
       });

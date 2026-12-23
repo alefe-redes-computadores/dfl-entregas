@@ -9,11 +9,13 @@ export interface RedeliveryRequest {
   status: 'requested' | 'confirmed' | 'declined';
   fee_cents: number | null;
   fee_state: 'none' | 'proposed' | 'accepted';
+  decided_at?: string;
 }
 
 type Holder = {
   completed?: unknown;
   return_to_store?: { attempt_id?: string } | null;
+  redispatch?: { after_attempt_id?: string } | null;
   redelivery_request?: RedeliveryRequest | null;
 };
 
@@ -50,4 +52,29 @@ export function acceptRedeliveryFee(delivery: Holder, payload: Record<string, un
   if (current.fee_state === 'accepted') return null;
   if (current.fee_state !== 'proposed') throw new Error('REDELIVERY_FEE_CONFLICT');
   return { ...current, fee_state: 'accepted' };
+}
+
+/** Pedido da falha atual; um pedido de tentativa anterior não vale mais. */
+export function currentRedeliveryRequest(delivery: Holder): RedeliveryRequest | null {
+  const request = delivery.redelivery_request;
+  return request && request.attempt_id === delivery.return_to_store?.attempt_id ? request : null;
+}
+
+/** Com cobrança proposta e sem aceite não há nova saída. */
+export const redispatchNeedsAcceptance = (delivery: Holder) => currentRedeliveryRequest(delivery)?.fee_state === 'proposed';
+
+/** Decisão da loja. Grátis por padrão; taxa só quando informada. Uma taxa ainda não aceita pode ser dispensada. */
+export function decideRedelivery(delivery: Holder, choice: { decision: 'confirmed' | 'declined'; feeCents?: number | null }, at: string): RedeliveryRequest {
+  const current = currentRedeliveryRequest(delivery);
+  if (delivery.completed === true || !current || current.fee_state === 'accepted') throw new Error('Este pedido do cliente não pode mais ser alterado.');
+  const fee = choice.decision === 'confirmed' && choice.feeCents ? choice.feeCents : null;
+  if (fee !== null && !positiveInteger(fee)) throw new Error('Informe uma taxa válida.');
+  return { ...current, status: choice.decision, fee_cents: fee, fee_state: fee === null ? 'none' : 'proposed', decided_at: at };
+}
+
+/** Decisão a informar ao Site, inclusive quando a loja já reenviou o pedido logo em seguida. */
+export function decisionToReport(delivery: Holder): RedeliveryRequest | null {
+  const request = delivery.redelivery_request;
+  if (delivery.completed === true || !request || request.status === 'requested' || !request.decided_at) return null;
+  return request.attempt_id === delivery.return_to_store?.attempt_id || request.attempt_id === delivery.redispatch?.after_attempt_id ? request : null;
 }

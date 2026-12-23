@@ -97,7 +97,7 @@ Quem assumir lê `AGENTS.md`, inclusive "Especificações aprovadas", e herda to
 | Diagnóstico na homologação e selo permanente (ME05, ME06) | implementado, aguardando certificação (9d9e810b) |
 | Controle de detalhes da parada | implementado; conferido em captura 320 px (c96a78ec) |
 | Retentativas: devolvido volta à fila e evento de tentativa | parcial: implementado atrás de DFL_DELIVERY_FAILED_EMIT, desligado (d856e071); posição persistida não leva afterAttemptId |
-| D02/D01: pedido de nova tentativa pelo cliente e aceite de cobrança | parcial: regras e recebimento no servidor (DFL_REDELIVERY_REQUEST_ENABLED, desligada); faltam a decisão da loja na tela, o evento delivery.redelivery_decided, a declaração redelivery_request_v1 e a trava de saída sem aceite |
+| D02/D01: pedido do cliente, decisão da loja em Retornos, taxa opcional com aceite, trava de saída e evento de volta ao Site | implementado, aguardando certificação conjunta; DFL_REDELIVERY_REQUEST_ENABLED desligada. Não implementado: a taxa aceita não entra no caixa, no acerto nem na cobrança da parada; pedidos manuais não têm taxa |
 | D03 (mensagens) e D04 (encerramento com reembolso) | não implementado |
 | D05: link durante o pedido e 48 h após o encerramento; cada credencial vale no máximo 30 dias; renovação só pela loja | implementado, aguardando certificação conjunta; capacidade link_policy='reusable_v1' desligada; emissão automática segue de uso único |
 | Ligeiro aponta pedido aberto há mais de 30 dias, sem encerrar | implementado, aguardando certificação |

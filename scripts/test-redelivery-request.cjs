@@ -5,9 +5,9 @@ const ref=(c,id)=>({path:`${c}/${id}`});
 const adminDb={collection:c=>({doc:id=>ref(c,id)}),runTransaction:async fn=>fn({
   get:async r=>({exists:docs.has(r.path),data:()=>docs.get(r.path)}),
   create:(r,v)=>{assert(!docs.has(r.path));docs.set(r.path,v);},update:(r,v)=>docs.set(r.path,{...docs.get(r.path),...v})})};
-function load(file){if(cache[file])return cache[file].exports;const m={exports:{}};cache[file]=m;
-  const out=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:1,target:9,esModuleInterop:true}}).outputText;
-  new Function('require','module','exports',out)(id=>{if(id==='server-only')return {};if(id==='./admin')return {adminDb};
+function load(file,extra=''){if(cache[file])return cache[file].exports;const m={exports:{}};cache[file]=m;
+  const out=ts.transpileModule(fs.readFileSync(file,'utf8')+extra,{compilerOptions:{module:1,target:9,esModuleInterop:true}}).outputText;
+  new Function('require','module','exports',out)(id=>{if(id==='server-only')return {};if(id==='./admin'||/^firebase-admin/.test(id))return {adminDb,FieldValue:{},Timestamp:{},FieldPath:{}};
     const base=id.startsWith('@/')?path.join(root,id.slice(2)):id.startsWith('.')?path.join(path.dirname(file),id):null;
     if(!base)return require(id);return load(fs.existsSync(base+'.ts')?base+'.ts':path.join(base,'index.ts'));},m,m.exports);return m.exports;}
 const policy=load(path.join(root,'lib/operation/redelivery-request.ts'));
@@ -40,5 +40,22 @@ const failed={completed:false,return_to_store:{attempt_id:'a1'}};
   const stored=docs.get('deliveries/'+id);
   assert.strictEqual(stored.redelivery_request.status,'requested');assert.strictEqual(stored.address_string,'Rua A, 1');
   await assert.rejects(server.consumeSiteRedelivery({...event,payload:{attemptId:'a1',version:2}}),/CONFLICT/,'mesmo evento com outro conteúdo');
+  // Decisão da loja: grátis por padrão, taxa só com aceite, e o que volta ao Site.
+  const asked={...failed,redelivery_request:first};
+  const free=policy.decideRedelivery(asked,{decision:'confirmed'},at);
+  assert.strictEqual(free.fee_state,'none');assert.strictEqual(policy.redispatchNeedsAcceptance({...failed,redelivery_request:free}),false);
+  const fee=policy.decideRedelivery(asked,{decision:'confirmed',feeCents:700},at);
+  assert.strictEqual(policy.redispatchNeedsAcceptance({...failed,redelivery_request:fee}),true);
+  assert.strictEqual(policy.decideRedelivery({...failed,redelivery_request:fee},{decision:'confirmed'},at).fee_state,'none','loja pode dispensar');
+  assert.throws(()=>policy.decideRedelivery({...failed,redelivery_request:{...fee,fee_state:'accepted'}},{decision:'declined'},at));
+  assert.throws(()=>policy.decideRedelivery(asked,{decision:'confirmed',feeCents:-5},at),/taxa válida/);
+  assert.strictEqual(policy.decisionToReport(asked),null,'sem decisão nada é informado');
+  assert.strictEqual(policy.decisionToReport({completed:false,return_to_store:null,redispatch:{after_attempt_id:'a1'},redelivery_request:free}).status,'confirmed','reenvio imediato não perde a decisão');
+  assert.strictEqual(policy.decisionToReport({completed:false,return_to_store:{attempt_id:'a2'},redelivery_request:free}),null);
+  const rec=load(path.join(root,'lib/integration/server/reverseReconciler.ts'),'\nexport const __types=eventTypes;\n');
+  const order={completed:false,source_system:'dfl_site',route_id:'r1',return_to_store:{attempt_id:'a1',route_id:'r1',at},redelivery_request:free};
+  assert.deepStrictEqual(rec.__types(order,{id:'r1',started_at:at},-1,1,1),['delivery.redelivery_decided']);
+  delete process.env.DFL_REDELIVERY_REQUEST_ENABLED;
+  assert.deepStrictEqual(rec.__types(order,{id:'r1',started_at:at},-1,1,1),[],'desligado não emite');
   console.log('D02 pedido de nova tentativa: OK');
 })().catch(e=>{console.error(e);process.exit(1);});

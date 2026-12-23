@@ -8,6 +8,8 @@ import { isSyntheticOperationalRoute } from '@/lib/operational-time';
 import { isSuperadminUid } from '@/lib/access/roles';
 import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 import { deliveryAttemptLabel } from '@/lib/delivery-attempts';
+import { currentRedeliveryRequest, decideRedelivery } from '@/lib/operation/redelivery-request';
+import { RedeliveryRequestPanel } from '@/components/operation/RedeliveryRequestPanel';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { PremiumChoicePicker } from '@/components/ui/PremiumChoicePicker';
 
@@ -25,6 +27,8 @@ export default function DeliveryReturnsPage(){
   const pending=useMemo(()=>deliveries.filter(isAwaitingRedelivery)
     .sort((a,b)=>(a.return_to_store?.at||'').localeCompare(b.return_to_store?.at||'')),[deliveries]);
   const openRoutes=routes.filter(r=>r.status==='aberta' && !isSyntheticOperationalRoute(r));
+  // Pedido do cliente sem resposta, ou taxa sem aceite: a nova saída espera.
+  const awaitingDecision=(item:(typeof pending)[number])=>{const request=currentRedeliveryRequest(item);return Boolean(request&&(request.status==='requested'||request.fee_state==='proposed'));};
   const onReinsert=async(id:string)=>{
     if(busy || confirmId!==id)return;
     const delivery=deliveries.find(x=>x.id===id);
@@ -41,6 +45,16 @@ export default function DeliveryReturnsPage(){
     }catch(e){toast.error(e instanceof Error?e.message:'Não foi possível reinserir a entrega.');}
     finally{setBusy(null);}
   };
+  const onDecide=async(id:string,choice:{decision:'confirmed'|'declined';feeCents?:number|null})=>{
+    const delivery=deliveries.find(x=>x.id===id);
+    if(busy||!delivery)return;
+    setBusy(id);
+    try{
+      await updateDelivery(id,{redelivery_request:decideRedelivery(delivery,choice,new Date().toISOString())});
+      toast.success(choice.decision==='declined'?'Pedido do cliente recusado.':choice.feeCents?'Taxa proposta. A saída espera o aceite do cliente.':'Nova tentativa confirmada, sem cobrança.');
+    }catch(e){toast.error(e instanceof Error?e.message:'Não foi possível registrar a decisão.');}
+    finally{setBusy(null);}
+  };
   const confirmDelivery=confirmId ? deliveries.find(x=>x.id===confirmId) : undefined;
   const confirmTarget=confirmId ? openRoutes.find(x=>x.id===chosen[confirmId]) : undefined;
   if (!isSuperadminUid(user?.uid)) return <main className="dfl-page p-5 text-sm text-zinc-400">Esta fila operacional exige autorização do proprietário.</main>;
@@ -49,18 +63,19 @@ export default function DeliveryReturnsPage(){
     {pending.length>0&&<section aria-live="polite" className="flex items-center gap-3 rounded-2xl border border-amber-500/25 bg-amber-500/5 p-4"><AlertTriangle className="text-amber-300" size={24}/><div><b className="text-xl tabular-nums">{pending.length}</b><p className="text-xs text-zinc-400">pendência{pending.length===1?'':'s'} para replanejar; permanecem visíveis após o expediente</p></div></section>}
     {pending.map(item=>{const returned=item.return_to_store!;const customer=customers.find(c=>c.id===item.customer_id);const lastRoute=routes.find(r=>r.id===returned.route_id);return <article key={item.id} className="space-y-3 rounded-[24px] border border-zinc-800 bg-zinc-900/50 p-4">
       <div className="flex items-start gap-3"><RotateCcw size={20} className="mt-1 shrink-0 text-amber-300"/><div className="min-w-0"><h2 className="font-black text-zinc-100">{item.customer_name||customer?.name||'Cliente'}</h2><p className="text-xs text-zinc-400">{item.address_string||customer?.address||'Endereço não informado'}</p><p className="mt-1 text-xs text-amber-200">{deliveryAttemptLabel(returned.reason)} · {lastRoute?.name||'Rota de origem'}</p><p className="mt-1 flex items-center gap-1 text-[10px] text-zinc-500"><CalendarClock size={12}/>{new Date(returned.at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})}</p></div></div>
+      {currentRedeliveryRequest(item)&&<RedeliveryRequestPanel request={currentRedeliveryRequest(item)!} disabled={busy!==null} onDecide={choice=>void onDecide(item.id,choice)}/>}
       <div className="space-y-2">
         <p className="text-xs font-semibold text-zinc-300">Nova rota para tentativa real</p>
         <PremiumChoicePicker label="Nova rota para reentrega" value={chosen[item.id]||''} disabled={busy!==null} onChange={value=>setChosen(old=>({...old,[item.id]:value}))} options={[{value:'',label:'Selecione uma rota aberta'},...openRoutes.filter(r=>r.id!==item.route_id).map(r=>({value:r.id,label:r.name}))]} />
       </div>
-      <button type="button" disabled={Boolean(busy)||!chosen[item.id]} onClick={()=>setConfirmId(item.id)} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-3 text-xs font-black text-zinc-950 disabled:opacity-40"><Truck size={17}/>{busy===item.id?'Reinserindo…':'Reinserir na rota selecionada'}</button>
+      <button type="button" disabled={Boolean(busy)||!chosen[item.id]||awaitingDecision(item)} onClick={()=>setConfirmId(item.id)} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-3 text-xs font-black text-zinc-950 disabled:opacity-40"><Truck size={17}/>{busy===item.id?'Reinserindo…':'Reinserir na rota selecionada'}</button>
     </article>})}
     {confirmId&&<div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/80 p-3 pb-[calc(env(safe-area-inset-bottom)+.75rem)] backdrop-blur-sm sm:items-center"
       onMouseDown={event=>{if(event.target===event.currentTarget&&!busy)setConfirmId(null);}}
       onKeyDown={event=>{if(event.key==='Escape'&&!busy){event.stopPropagation();setConfirmId(null);}}}>
       <section role="dialog" aria-modal="true" aria-labelledby="r73-return-title" className="w-full max-w-md space-y-4 rounded-[24px] border border-amber-400/30 bg-zinc-950 p-5 shadow-2xl">
         <div className="flex items-center gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-amber-500/10 text-amber-300"><RotateCcw size={22}/></span><div><p className="text-[10px] font-black text-amber-300">Conferência da operação</p><h2 id="r73-return-title" className="text-base font-black text-zinc-100">Reinserir na rota?</h2></div></div>
-        <p className="text-xs leading-relaxed text-zinc-300">{confirmDelivery?.customer_name||'Pedido'} será reinserido em <strong className="text-amber-200">{confirmTarget?.name||'rota não disponível'}</strong>. A operação não marca entrega concluída, não cria nova venda e não cobra o cliente.</p>
+        <p className="text-xs leading-relaxed text-zinc-300">{confirmDelivery?.customer_name||'Pedido'} será reinserido em <strong className="text-amber-200">{confirmTarget?.name||'rota não disponível'}</strong>. A operação não marca entrega concluída, não cria nova venda{confirmDelivery&&currentRedeliveryRequest(confirmDelivery)?.fee_state==='accepted'?'. A taxa aceita pelo cliente deve ser cobrada na entrega.':' e não cobra o cliente.'}</p>
         <p className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-3 text-[11px] text-zinc-400">Confira a rota antes de confirmar. Se a seleção mudou, cancele e escolha novamente.</p>
         <div className="grid grid-cols-2 gap-2"><button type="button" autoFocus disabled={Boolean(busy)} onClick={()=>setConfirmId(null)} className="min-h-12 rounded-xl border border-zinc-700 px-3 text-xs font-bold text-zinc-200">Cancelar</button><button type="button" disabled={Boolean(busy)||!confirmTarget||!confirmDelivery||confirmTarget.id===confirmDelivery.route_id} onClick={()=>void onReinsert(confirmId)} className="min-h-12 rounded-xl bg-amber-400 px-3 text-xs font-black text-zinc-950 disabled:opacity-40">Confirmar rota</button></div>
       </section>
