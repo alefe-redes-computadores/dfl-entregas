@@ -63,7 +63,9 @@ Detalhes adicionais do lote 1 vistos no lote 2: V33 tem subtítulo "Acesso rápi
 
 Lote 3 (12 imagens, V31B, V31C, V31 adaptativa, V32, V39–V46): repetições do lote 1, sem mudança de requisito. Determinação do dono: repetida ou inferior é ignorada; vale a versão mais completa.
 
-## Lote 4 (32 imagens: DS27–DS65, V65–V74) e regras do dono
+## Lote 4 (20 imagens: DS47–DS49, DS60–DS65, transições, V65–V73) e regras do dono
+
+Ainda não recebidos como desenho: DS27–DS46 (só o índice parcial DS38–DS44: campos, validação, rascunhos, teclado e safe-area, listas, cronologias, responsividade) e DS50–DS59.
 
 Regras digitadas pelo dono: **o desenho da tela "Mais" (V74) é inferior ao atual e fica de fora**; **os menus inferiores diferentes que aparecem em alguns prints são desconsiderados** (a barra inferior segue a evolução já em curso); print repetido ou inferior é ignorado.
 
@@ -87,3 +89,12 @@ Regras digitadas pelo dono: **o desenho da tela "Mais" (V74) é inferior ao atua
 | V71 | Sincronização | pendente/enviando/confirmada; local × envio × confirmação, conforme a arquitetura real | N |
 | V72 | Diagnóstico | resumo, seções e informações técnicas recolhidas | N |
 | V73 | Serviços | um acordeão por conexão; Ligeiro só com divergência ou falha | N |
+
+## Lote 5 (6 imagens) e mandato "Transversal Experience, Design System & Operational Intelligence Gold"
+
+Mandato em `ONE-MANDATO-TRANSVERSAL-EXPERIENCE-GOLD-20261223.md`. Novos: DS45 e DS46 (DS26 e DS47–DS49 já registrados).
+
+| Ref | Superfície | Estrutura exigida | Estado |
+|---|---|---|---|
+| DS45 | Identificar pedido | plataforma; número em casas (iFood 4 + ID 8; Keeta 4; 99Food 6); colar; teclado próprio; preserva zeros. Conferir prefixos, importadores e histórico antes de restringir; formato completo não é validação | N |
+| DS46 | Pedido duplicado | Ligeiro "Já existe um pedido com essa identificação"; registro encontrado; corrigir número, consultar o existente, voltar | N |
