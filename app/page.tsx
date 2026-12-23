@@ -1,4 +1,5 @@
 'use client';
+import { LigeiroInsight } from '@/components/assistant/LigeiroNote';
 import { OrderSummaryRow } from '@/components/deliveries/OrderSummaryRow';
 import { routeContext } from '@/lib/operation/intelligent-route-choice';
 import { isRouteDepartureReady } from '@/lib/operation/route-departure-readiness';
@@ -32,7 +33,7 @@ import { isSuperadminUid } from '@/lib/access/roles';
 import { RouteAccordion } from '@/components/home/RouteAccordion';
 import { ClosedRoutesSection } from '@/components/home/ClosedRoutesSection';
 import type { Route } from '@/types';
-import { deliveryChannel, externalPlatformDeliveryLabel } from '@/lib/delivery-presentation';
+import { deliveryChannel, deliveryCustomerDisplayName, externalPlatformDeliveryLabel } from '@/lib/delivery-presentation';
 import { getFulfillmentMode, isDeliveryFulfillment } from '@/lib/delivery-mode';
 import { firstValidTimestamp, saoPauloDateKey } from '@/lib/reports/time';
 import { groupCommercialOriginRows } from '@/lib/reports/commercial-origin-chart';
@@ -349,7 +350,7 @@ export default function HomePage() {
   const completedProjection=useMemo(()=>completedOrderProjection(completedStoreOrders,completedOrigin,completedReview==='check'),[completedStoreOrders,completedOrigin,completedReview]);
   const visibleCompletedOrders=completedProjection.visible;
   // Plataforma recebe por fora; aqui só o que a loja precisa conferir na entrega.
-  const storePaymentsToCheck = pendingStoreOrders.filter((order) => !order.completed && getFulfillmentMode(order) !== 'external_delivery' && deriveDeliveryPaymentState(order) !== 'paid').length;
+  const storePaymentsToCheck = pendingStoreOrders.filter((order) => !order.completed && getFulfillmentMode(order) !== 'external_delivery' && deriveDeliveryPaymentState(order) !== 'paid');
   const pendingPickupCount = pendingStoreOrders.filter((order) => getFulfillmentMode(order) === 'pickup').length;
   const pendingCounterCount = pendingStoreOrders.filter((order) => getFulfillmentMode(order) === 'counter').length;
   const platformCounts = (['ifood','food99','keeta','site','store','unknown'] as const).map(channel=>({
@@ -492,7 +493,7 @@ export default function HomePage() {
 
       {/* Seletor compacto: nomes longos não cortam nem rolam para fora da tela. */}
       {activeMotoboysToday.length > 0 && (
-        <label className={`flex min-h-11 items-center gap-2 rounded-2xl border px-3 ${globalMotoboy ? 'border-emerald-500/40 bg-emerald-500/[.07]' : 'border-zinc-800 bg-zinc-900/60'}`}>
+        <label className={`flex min-h-11 items-center gap-2 px-2 ${globalMotoboy ? 'border-b border-emerald-500/50' : ''}`}>
           <Users size={15} className={globalMotoboy ? 'shrink-0 text-emerald-300' : 'shrink-0 text-zinc-400'}/>
           <span className="shrink-0 text-[11px] font-bold text-zinc-400">Equipe</span>
           <select aria-label="Filtrar por motoboy" value={globalMotoboy || ''} onChange={(event) => setGlobalMotoboy(event.target.value || null)} className="min-h-11 min-w-0 flex-1 truncate bg-transparent text-right text-xs font-bold text-zinc-100 outline-none">
@@ -542,12 +543,16 @@ export default function HomePage() {
             <h2 className="font-heading text-base font-black text-zinc-100">Pedidos na loja</h2>
             <button type="button" aria-expanded={storeOrdersOpen} aria-controls="dfl-home-store-orders" aria-label={storeOrdersOpen?'Recolher pedidos na loja':'Ver pedidos na loja'} onClick={() => {const next=!storeOrdersOpen;setStoreOrdersOpen(next);writeAccordionFlag(`home:store:${selectedDateKey}`,next);}} className="inline-flex min-h-11 min-w-11 items-center justify-end gap-1 text-[11px] font-black tabular-nums text-zinc-300">{pendingStoreOrders.length}<ChevronDown size={17} className={storeOrdersOpen ? 'rotate-180' : ''}/></button>
           </div>
-          <div className="flex flex-wrap items-center gap-1 px-1 text-[10px] font-black">
-            {pendingPickupCount > 0 && <span className="rounded-full border border-violet-500/20 bg-violet-500/10 px-2.5 py-1 text-violet-400">{pendingPickupCount} retirada{pendingPickupCount === 1 ? '' : 's'}</span>}
-            {pendingCounterCount > 0 && <span className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2.5 py-1 text-amber-400">{pendingCounterCount} balcão</span>}
-            {platformCounts.map(({channel,count})=><span key={channel} className={`rounded-full border px-2.5 py-1 ${channelTone[channel]}`}>{count} {platformNames[channel]}</span>)}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-[11px] font-bold">
+            {pendingPickupCount > 0 && <span className="text-zinc-400">{pendingPickupCount} retirada{pendingPickupCount === 1 ? '' : 's'}</span>}
+            {pendingCounterCount > 0 && <span className="text-zinc-400">{pendingCounterCount} balcão</span>}
+            {platformCounts.map(({channel,count})=><span key={channel} className={channelTone[channel].split(' ').pop()}>{count} {platformNames[channel]}</span>)}
           </div>
-          {storePaymentsToCheck > 0 && <p className="px-1 text-[11px] font-semibold text-amber-300">Ligeiro · {storePaymentsToCheck} {storePaymentsToCheck === 1 ? 'pedido sem recebimento confirmado: confira antes de entregar.' : 'pedidos sem recebimento confirmado: confira antes de entregar.'}</p>}
+          {storePaymentsToCheck.length > 0 && <div className="py-1"><LigeiroInsight domain="financeiro" context="Conferência de recebimento" attention
+            title="Confira o pagamento antes de entregar"
+            detail={storePaymentsToCheck.length === 1 ? `O pedido de ${deliveryCustomerDisplayName(storePaymentsToCheck[0])} ainda não tem recebimento confirmado.` : `${storePaymentsToCheck.length} pedidos ainda não têm recebimento confirmado.`}
+            action={storePaymentsToCheck.length === 1 ? 'Conferir pedido' : 'Ver pedidos'}
+            onAction={() => { if (storePaymentsToCheck.length === 1) router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(storePaymentsToCheck[0].id)}&date=${encodeURIComponent(selectedDateKey)}`,true)); else { setStoreOrdersOpen(true); writeAccordionFlag(`home:store:${selectedDateKey}`,true); } }}/></div>}
 
           <div id="dfl-home-store-orders" className="divide-y divide-zinc-800/80">
             {storeOrdersOpen && pendingStoreOrders.slice(0, storeOrdersVisibleLimit).map((order) => {
@@ -634,7 +639,7 @@ export default function HomePage() {
       {todaySelected&&!globalMotoboy&&<OperationalDemandCard actionableOnly />}
 
       {completedStoreOrders.length > 0 && !globalMotoboy && (
-        <section aria-label="Pedidos da loja concluídos" className="space-y-2 rounded-[20px] border border-zinc-800/80 bg-zinc-900/30 p-3">
+        <section aria-label="Pedidos da loja concluídos" className="space-y-2 border-y border-zinc-800/70 px-1 py-2">
           <button type="button" aria-expanded={completedStoreOrdersOpen} aria-controls="dfl-home-store-completed"
             onClick={() => {const next=!completedStoreOrdersOpen;setCompletedStoreOrdersOpen(next);writeAccordionFlag(`home:completed:${selectedDateKey}`,next);}}
             className="flex min-h-11 w-full items-center gap-2 rounded-xl px-1 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400">

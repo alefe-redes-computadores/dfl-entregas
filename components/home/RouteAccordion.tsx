@@ -1,5 +1,6 @@
 'use client';
 import { deliveryCustomerDisplayName } from '@/lib/delivery-presentation';
+import { LigeiroNote } from '@/components/assistant/LigeiroNote';
 import { amountBR } from '@/lib/format-money';
 import { resolveProfileAvatar } from '@/components/customers/ProfileAvatar';
 import { PremiumButton } from '@/components/ui/premium';
@@ -1152,7 +1153,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
       {isOpen && totalStops>0 && <section aria-label="Resumo operacional da rota" className="mx-3 space-y-2 border-t border-zinc-800/80 py-3">
         {isNotStarted ? <>
           {route.change_money > 0 && <p className="flex items-baseline justify-between gap-2"><span className="text-[11px] font-semibold text-zinc-400">Fundo de troco</span><strong className="text-base font-black tabular-nums text-zinc-100">{isPrivacyMode ? 'R$ •••••' : `R$ ${amountBR(route.change_money)}`}</strong></p>}
-          {changeShortfall > 0 && <p className="text-xs font-bold text-amber-300">Faltam {isPrivacyMode ? 'R$ •••' : `R$ ${amountBR(changeShortfall)}`} de troco: reforce o fundo ou combine Pix antes da saída.</p>}
+          {changeShortfall > 0 && <LigeiroNote domain="financeiro" text={`Faltam ${isPrivacyMode ? 'R$ •••' : `R$ ${amountBR(changeShortfall)}`} de troco: reforce o fundo ou combine Pix antes da saída.`}/>}
           {routeChecks.includes('código iFood') && <p className="text-xs font-bold text-amber-300">Conferir código iFood antes da entrega.</p>}
         </> : <>
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"><strong className="text-xs font-black tabular-nums text-zinc-100">{totalStops-pendingStopsCount} de {totalStops} {totalStops===1?'parada concluída':'paradas concluídas'}</strong>{route.change_money > 0 && <span className="text-[11px] tabular-nums text-zinc-400">Fundo de troco: {isPrivacyMode ? 'R$ •••••' : `R$ ${amountBR(route.change_money)}`}</span>}</div>

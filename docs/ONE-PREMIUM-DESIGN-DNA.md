@@ -150,6 +150,12 @@ Princípios, não desenhos a copiar. Anti-congelamento: questionar a estrutura, 
 - DE14: operação tranquila encolhe a Home; sem painel vazio nem assistente procurando o que dizer.
 - DE15: origem, modalidade, estado operacional e situação financeira são dimensões independentes. A identidade comercial (`DeliveryOriginBadge`) e o número do pedido não mudam quando o pedido é concluído.
 
+## 13. Ligeiro · identidade única (23/12/2026)
+
+Selo (ícone de raio) e nome sempre iguais, em três formas de `components/assistant/LigeiroNote.tsx`: prioritária (primeira decisão da tela), contextual (acompanha uma seção) e compacta (dentro do componente que já mostra o fato). Cada uma traz diagnóstico e ação. A cor do selo diz a área; a urgência fica na ação. Nunca "Ligeiro ·" seguido de texto colorido; não repetir o que outra superfície já diz; nem toda leitura vira cartão.
+
+Alerta só onde há o que resolver: contagens, situação e canal são texto neutro, sem etiqueta com moldura.
+
 ## 7. Preservação
 
 Preservar sem regressão: PR #33, correções P0 de cadastro, configuração produtiva (Epoch1, FIN01, origem), assinatura do APK, proteções permanentes, centralidade de notificações, Busca 360, Minha Loja (estrutura), inteligência de clientes e organização do menu Mais.

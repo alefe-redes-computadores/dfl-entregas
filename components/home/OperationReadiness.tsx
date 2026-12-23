@@ -8,6 +8,7 @@ import type { Delivery, Route } from '@/types';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { isDeliveryFulfillment } from '@/lib/delivery-mode';
 import { isFutureScheduledDelivery } from '@/lib/scheduled-delivery';
+import { LigeiroInsight } from '@/components/assistant/LigeiroNote';
 
 type Highlight = { key: string; label: string; description: string; href: string; tone: 'red'|'amber'|'sky'; icon: typeof AlertTriangle };
 interface Props { routes: Route[]; deliveries: Delivery[]; pendingSettlements: number; pendingSiteOrders: number; summaryOnly?:boolean; highlights?:Highlight[]; onOpen?:(href:string)=>void; }
@@ -66,19 +67,19 @@ export function OperationReadiness({ routes, deliveries, pendingSettlements, pen
           <span className={`text-[11px] font-bold ${highlights.length ? 'text-amber-300' : 'text-emerald-300'}`}>{highlights.length ? `${highlights.length} ${highlights.length === 1 ? 'ponto de atenção' : 'pontos de atenção'}` : 'Nada pede decisão'}</span>
         </div>
         {/* O Ligeiro põe a primeira decisão na frente; os números viram contexto. */}
-        {highlights.length > 0 && <ul className="mt-2">
-          {highlights.slice(0, 2).map((item, index) => { const Icon = item.icon; const lead = index === 0; return <li key={item.key} className={lead ? '' : 'border-t border-zinc-800/70'}>
-            <button type="button" onClick={() => onOpen?.(item.href)} className={lead ? `flex min-h-16 w-full items-start gap-3 rounded-2xl p-3 text-left ${item.tone === 'red' ? 'bg-red-500/[.09]' : item.tone === 'sky' ? 'bg-sky-500/[.09]' : 'bg-amber-500/[.09]'}` : 'flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left'}>
-              <Icon size={lead ? 20 : 16} className={`shrink-0 ${lead ? 'mt-0.5 ' : ''}${item.tone === 'red' ? 'text-red-400' : item.tone === 'sky' ? 'text-sky-300' : 'text-amber-400'}`}/>
-              <span className="min-w-0 flex-1">
-                {lead && <span className="block text-[10px] font-bold uppercase tracking-wide text-zinc-400">Ligeiro · comece por aqui</span>}
-                <span data-dfl-action-title className={`block break-words font-black text-zinc-100 ${lead ? 'mt-0.5 text-sm' : 'text-xs'}`}>{item.label}</span>
-                <span data-dfl-action-description className={`mt-0.5 block break-words leading-snug text-zinc-400 ${lead ? 'text-[11px]' : 'text-[10px]'}`}>{item.description}</span>
-              </span>
-              <ChevronRight size={15} className="mt-0.5 shrink-0 text-zinc-500"/>
-            </button>
-          </li>; })}
-        </ul>}
+        {highlights.length > 0 && (() => {
+          const [lead, next] = highlights;
+          const money = (key: string) => /change|cash|settle|pix/.test(key);
+          const NextIcon = next?.icon;
+          return <div className="mt-2">
+            <LigeiroInsight variant="priority" domain={money(lead.key) ? 'financeiro' : 'rotas'} context="Comece por aqui" title={lead.label} detail={lead.description} action="Resolver agora" attention={lead.tone !== 'sky'} onAction={() => onOpen?.(lead.href)}/>
+            {next && NextIcon && <button type="button" onClick={() => onOpen?.(next.href)} className="mt-1 flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left">
+              <NextIcon size={16} className={`shrink-0 ${next.tone === 'red' ? 'text-red-400' : next.tone === 'sky' ? 'text-sky-300' : 'text-amber-400'}`}/>
+              <span className="min-w-0 flex-1"><span data-dfl-action-title className="block break-words text-xs font-black text-zinc-100">{next.label}</span><span data-dfl-action-description className="mt-0.5 block break-words text-[11px] leading-snug text-zinc-400">{next.description}</span></span>
+              <ChevronRight size={15} className="shrink-0 text-zinc-500"/>
+            </button>}
+          </div>;
+        })()}
         <p className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 px-1 py-1 text-[11px] text-zinc-400">{(quiet
           ? [[orders.length, orders.length === 1 ? 'pedido' : 'pedidos'], [orders.filter((delivery) => delivery.completed).length, 'concluídos'], [finished, finished === 1 ? 'rota finalizada' : 'rotas finalizadas']]
           : [[active.length, 'em ação'], [openRoutes, openRoutes === 1 ? 'rota aberta' : 'rotas abertas'], [onRoute, 'em rota']]

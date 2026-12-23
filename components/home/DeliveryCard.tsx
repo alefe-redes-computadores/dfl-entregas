@@ -1039,16 +1039,16 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                       {isGroupedStop ? (
                         groupedFinance.collectCount > 0
-                          ? <span className="truncate rounded-md bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-300">{groupedFinance.collectCount} cobrar · {isPrivacyMode ? 'R$ •••' : `R$ ${amountBR(groupedCollectValue)}`}</span>
+                          ? <span className="truncate text-[11px] font-bold text-amber-300">{groupedFinance.collectCount} cobrar · {isPrivacyMode ? 'R$ •••' : `R$ ${amountBR(groupedCollectValue)}`}</span>
                           : groupedFinance.pendingCount > 0
-                            ? <span className="truncate rounded-md bg-violet-500/10 px-2 py-0.5 text-[10px] font-bold text-violet-300">{groupedFinance.pendingCount} Pix pendente</span>
-                            : <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-300">Pago</span>
+                            ? <span className="truncate text-[11px] font-bold text-violet-300">{groupedFinance.pendingCount} Pix pendente</span>
+                            : <span className="text-[11px] font-bold text-emerald-300">Pago</span>
                       ) : paymentState === 'paid' ? (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-300"><CheckCircle2 size={11}/> Pago</span>
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-300"><CheckCircle2 size={11}/> Pago</span>
                       ) : (
-                        <span className={clsx('inline-flex min-w-0 items-center gap-1 truncate rounded-md border px-2 py-0.5 text-[10px] font-bold', payment.className)}><PaymentIcon size={11} className="shrink-0"/>{paymentState === 'pending' ? 'Pix pendente' : payment.label === 'Dinheiro' ? 'Cobrar dinheiro' : delivery.payment_method === 'pix' ? 'Cobrar Pix' : 'Cobrar cartão'}</span>
+                        <span className={clsx('inline-flex min-w-0 items-center gap-1 truncate text-[11px] font-bold', payment.className.split(' ')[0])}><PaymentIcon size={11} className="shrink-0"/>{paymentState === 'pending' ? 'Pix pendente' : payment.label === 'Dinheiro' ? 'Cobrar dinheiro' : delivery.payment_method === 'pix' ? 'Cobrar Pix' : 'Cobrar cartão'}</span>
                       )}
-                      {!isGroupedStop && cashChange > 0 && !isPrivacyMode && <span className="shrink-0 rounded-md border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-black text-amber-200">TROCO R$ {amountBR(cashChange)} · recebe R$ {amountBR(cashTendered)}</span>}
+                      {!isGroupedStop && cashChange > 0 && !isPrivacyMode && <span className="shrink-0 text-[11px] font-semibold tabular-nums text-zinc-300">Troco R$ {amountBR(cashChange)} · recebe R$ {amountBR(cashTendered)}</span>}
                       {!isGroupedStop && delivery.drinks && <span className="truncate text-[10px] text-sky-300"><CupSoda size={11} className="mr-1 inline"/>{delivery.drinks}</span>}
                       {isNeighbor && <span className="ml-auto shrink-0 text-[9px] font-bold text-sky-400">Próxima {neighborPosition || 1}/{neighborTotal || 2}</span>}
                     </div>
@@ -1069,7 +1069,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                             )}
                           >
                             {completionBusy ? <LoaderCircle size={16} className="shrink-0 animate-spin" /> : <CheckCircle2 size={16} className="shrink-0" />}
-                            {completionIconOnly ? <span className="text-[9px] font-bold">Baixa</span> : <span>Dar baixa</span>}
+                            {completionIconOnly ? <span className="text-[11px] font-black">Baixa</span> : <span>Dar baixa</span>}
                           </button>
                       ) : (
                         <button

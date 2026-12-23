@@ -22,8 +22,10 @@ export function OrderSummaryRow({order,value,modality,time,status,statusTone,sta
         <strong className="min-w-0 break-words text-[13px] font-black leading-snug text-zinc-100">{deliveryCustomerDisplayName(order)}</strong>
         <span className="shrink-0 text-[13px] font-black tabular-nums text-zinc-100">{value}</span>
       </span>
-      {number&&<span className="mt-0.5 block break-all text-[11px] font-semibold tabular-nums text-zinc-400">Pedido #{number}</span>}
-      <span className="mt-0.5 flex flex-wrap gap-1 text-[11px] text-zinc-500"><span className="font-semibold text-zinc-400">{modality}</span><span aria-hidden="true">·</span><span>{time}</span></span>
+      <span className="mt-0.5 flex flex-wrap gap-x-1 text-[11px] text-zinc-500">
+        {number&&<><span className="break-all font-semibold tabular-nums text-zinc-400">Pedido #{number}</span><span aria-hidden="true">·</span></>}
+        <span className="font-semibold text-zinc-400">{modality}</span><span aria-hidden="true">·</span><span>{time}</span>
+      </span>
       <span className={'mt-0.5 flex flex-wrap items-center gap-1 text-[11px] font-semibold '+statusTone}>{statusIcon}{status}</span>
       {extra}
     </span>

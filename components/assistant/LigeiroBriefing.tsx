@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronRight, Clock3, MapPin, Sparkles } from 'lucide-react';
+import { ChevronRight, Clock3, MapPin, Zap } from 'lucide-react';
 import { LIGEIRO_DOMAIN, type LigeiroDomain } from './domain-identity';
 
 export type LigeiroBriefingItem = {
@@ -21,7 +21,7 @@ export function LigeiroBriefing({ domain, when, items, more }: { domain: Ligeiro
   return (
     <section data-ligeiro-briefing aria-label={`Ligeiro · ${when}`} className="mt-4">
       <p className="flex items-center gap-2 text-[12px]">
-        <Sparkles size={15} className={`shrink-0 ${mark}`} aria-hidden="true" />
+        <Zap size={15} className={`shrink-0 ${mark}`} aria-hidden="true" />
         <span className={`font-black ${mark}`}>Ligeiro</span>
         <span className="ml-auto text-[11px] text-zinc-500">{when}</span>
       </p>

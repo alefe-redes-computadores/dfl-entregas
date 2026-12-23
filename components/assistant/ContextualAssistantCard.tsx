@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronRight, Sparkles, X } from 'lucide-react';
+import { ChevronRight, Zap, X } from 'lucide-react';
 import { useHiddenInsightsToday } from '@/hooks/useHiddenInsightsToday';
 import type { ContextualSignal } from '@/lib/operation/contextual-signals';
 import { chooseContextualSignal } from '@/lib/operation/assistant-signal-priority';
@@ -26,7 +26,7 @@ export function ContextualAssistantCard({
   return (
     <section aria-label={`Ligeiro — ${scope}`} className={`dfl-assistant-contextual border-b border-zinc-800/80 px-1 pb-2 ${domain.mark}`}>
       <div className="flex items-start gap-2.5">
-        <Sparkles size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+        <Zap size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <p className="text-[9px] font-black uppercase tracking-[.12em] opacity-80">Ligeiro · {about}</p>
           <h2 className={`mt-0.5 text-[13px] font-black ${attention ? 'text-amber-200' : 'text-zinc-100'}`}>{signal.title}</h2>

@@ -41,7 +41,7 @@ assert.ok(route.includes('Inicio de rota confirmado') && route.includes('const s
 assert.ok(card.includes('const completionIconOnly = canManageStop && Boolean(routeStartedAt(route));'), 'baixa na rua usa icone padronizado em todos os clientes');
 assert.ok(require('./lib/design-contracts.cjs').completionRowAdapts(card), 'botao de baixa adapta largura e ocupa espaco disponivel sem quebrar atalhos');
 assert.ok(card.includes('aria-label="Dar baixa nesta parada"') && card.includes('title="Dar baixa nesta parada"'), 'icone de baixa tem identificacao acessivel');
-assert.ok(card.includes('{completionIconOnly ? <span className="text-[9px] font-bold">Baixa</span> : <span>Dar baixa</span>}'), 'texto condicionado ao estado operacional sem variar pelo nome');
+assert.ok(card.includes('{completionIconOnly ? <span className="text-[11px] font-black">Baixa</span> : <span>Dar baixa</span>}'), 'texto condicionado ao estado operacional sem variar pelo nome');
 assert.ok(card.includes("handleTriggerAction('complete')"), 'operacao de baixa continua com o handler seguro');
 const home = read('app/page.tsx');
 const details = read('app/entregas/details/page.tsx');

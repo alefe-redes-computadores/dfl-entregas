@@ -42,7 +42,7 @@ export function RouteCashPulse({ routes, deliveries }: { routes: Route[]; delive
   const row = (label: string, value: string, tone = 'text-zinc-100') => <div className="flex items-baseline justify-between gap-3 text-[11px]"><span className="text-zinc-400">{label}</span><strong className={`shrink-0 tabular-nums ${tone}`}>{value}</strong></div>;
   // Superfície única: linhas e espaço separam, sem caixa dentro de caixa.
   return (
-    <div className="mb-3 rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.04] p-3" aria-label="Previsão de dinheiro das rotas abertas">
+    <div className="mb-2 border-b border-zinc-800/70 px-1 pb-3" aria-label="Previsão de dinheiro das rotas abertas">
       <button type="button" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)} className="flex min-h-11 w-full items-center justify-between gap-2 text-left">
         <span className="flex min-w-0 items-center gap-2"><Wallet size={17} className="shrink-0 text-emerald-400"/><span className="min-w-0"><span className="block text-xs font-black text-zinc-100">Dinheiro nas rotas</span><span className="block text-[10px] text-zinc-400">Previsão · {report.length} rota{report.length !== 1 ? 's' : ''} · {count} pedido{count !== 1 ? 's' : ''} em dinheiro</span></span></span>
         <ChevronDown size={16} className={`shrink-0 text-zinc-400 transition-transform ${expanded ? 'rotate-180' : ''}`}/>
