@@ -20,7 +20,18 @@ function clearTerminalTimer(id:string|number){
  if(timer!==undefined)clearTimeout(timer);
  terminalTimers.delete(id);
 }
+/** Erro cru do Firebase (em inglês) nunca chega à pessoa: vira frase de operação. Texto próprio do app passa intacto. */
+export function humanFeedback<T>(message:T):T|string{
+ if(typeof message!=='string')return message;
+ if(/insufficient permissions|permission-denied|PERMISSION_DENIED/i.test(message))return 'Esta conta não tem permissão para essa ação.';
+ if(/client is offline|unavailable|network-request-failed|Failed to fetch|deadline-exceeded/i.test(message))return 'Sem conexão com o servidor. Confira a internet e tente de novo.';
+ if(/requires-recent-login|user-token-expired|unauthenticated/i.test(message))return 'Entre novamente na conta para continuar.';
+ if(/quota|resource-exhausted/i.test(message))return 'O serviço está ocupado agora. Tente de novo em alguns minutos.';
+ if(/FirebaseError|^Firebase:/.test(message))return 'Não foi possível concluir. Tente de novo.';
+ return message;
+}
 function present(kind:string,method:typeof sonnerToast.success,message:ToastMessage,data?:ToastData){
+ message=humanFeedback(message) as ToastMessage;
  const id=stableId(kind,message,data);
  clearTerminalTimer(id);
  if(kind==='loading')return method(message,{...data,id});
