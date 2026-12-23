@@ -1161,7 +1161,7 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
   await page.getByRole('button',{name:'Voltar para Mais',exact:true}).click();
   await page.waitForURL(u=>u.pathname==='/mais');
   await page.getByRole('button',{name:/Inteligência de clientes/}).click();
-  await page.getByRole('heading',{name:'DFL Intelligence'}).waitFor();
+  await page.getByRole('heading',{name:'Ligeiro',exact:true}).waitFor();
   await page.getByRole('button',{name:'Operação',exact:true}).click();
   const radar=page.getByRole('button',{name:/Radar operacional · análises avançadas/});
   await radar.click();
@@ -1914,7 +1914,7 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     await viPage.waitForURL(u=>u.pathname==='/mais/diagnostico');
     await viPage.getByRole('region',{name:'Integridade relacional'}).getByRole('button',{name:/Pedido → cliente.*Destino não encontrado na amostra/}).waitFor();
     await viPage.goto(base+'/mais/inteligencia',{waitUntil:'domcontentloaded',timeout:120000});
-    await viPage.getByRole('heading',{name:'DFL Intelligence',exact:true}).waitFor();
+    await viPage.getByRole('heading',{name:'Ligeiro',exact:true}).waitFor();
     await viPage.getByRole('button',{name:'Dados',exact:true}).click();
     const intel=viPage.getByRole('region',{name:'Integridade relacional'});
     await intel.getByRole('button',{name:'Inspecionar vínculos carregados',exact:true}).click();
