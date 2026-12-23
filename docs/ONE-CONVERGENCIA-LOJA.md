@@ -24,7 +24,7 @@ Legado: `openingTime/closingTime` 18:00–23:59 é o padrão antigo do Entregas,
 
 Não há hoje sincronização de horários entre os dois: são duas autoridades independentes. Não foi verificado se os ambientes usam o mesmo projeto Firebase.
 
-## Proposta de autoridade (a confirmar com o executor Site)
+## Autoridade por campo (horários confirmados pelo executor Site em 23/12/2026)
 
 | Campo | Autoridade | O outro lado |
 | --- | --- | --- |
@@ -35,3 +35,5 @@ Não há hoje sincronização de horários entre os dois: são duas autoridades 
 Regras: leitura em um sentido por campo; sem escrita cruzada; valor ausente nunca vira padrão apresentado como fato; dado velho é marcado como tal; HML só lê HML. Enquanto não houver leitura integrada, divergência é mostrada ao gestor, não corrigida sozinha.
 
 Conversão necessária: o Entregas aceita vários turnos por dia e o Site, um. Não achatar em silêncio.
+
+Leitura disponível no código do Site (commit c5031d1, ainda não publicado em HML nem produção; não exercitada daqui): `GET /api/public/store`, sem autenticação, `no-store`, `{ok, schemaVersion:1, hours|null, profile|null, channels[], payments}`; 503 `STORE_UNAVAILABLE`. `null`, 503 e fato ausente significam "não confirmado"/"não informado", diferente de "recusado"; o Entregas não completa com valor próprio. A leitura no Entregas ainda não foi implementada.

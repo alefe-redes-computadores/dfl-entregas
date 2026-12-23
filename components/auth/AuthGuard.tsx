@@ -89,7 +89,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
       <div className="flex min-h-screen flex-col items-center justify-center bg-zinc-950 p-6">
         <div className="mb-7">
           <img
-            src="/brand/dfl-entregas.png?v=2"
+            src="/brand/dfl-entregas-dark.png?v=3"
             alt="DFL Entregas"
             width={128}
             height={128}
@@ -155,7 +155,7 @@ function StartupScreen({authLoaded,hasHydrated}:{authLoaded:boolean;hasHydrated:
  const message=authLoaded?'Organizando sua operação':'Verificando acesso';
  const detail=authLoaded?'Aguardando os dados salvos neste dispositivo.':'Aguardando a confirmação da sessão.';
  return <div role="status" aria-live="polite" aria-busy={!authLoaded||!hasHydrated} className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-zinc-950 px-6 text-center text-zinc-100">
-  <img src="/brand/dfl-entregas.png?v=2" alt="DFL Entregas" width={112} height={112} className="h-28 w-28 object-contain"/>
+  <img src="/brand/dfl-entregas-dark.png?v=3" alt="DFL Entregas" width={112} height={112} className="h-28 w-28 object-contain"/>
   <h1 className="font-heading text-2xl font-black tracking-tight">DFL Entregas</h1>
   <div data-startup-stage={stage} className="min-h-[48px]"><p className="text-sm font-black">{message}</p><p className="mt-1 text-xs text-zinc-400">{detail}</p></div>
   <div aria-hidden="true" className="h-1 w-28 overflow-hidden rounded-full bg-zinc-800"><div className="dfl-splash-progress h-full w-1/3 rounded-full bg-emerald-400"/></div>

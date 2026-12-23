@@ -66,13 +66,7 @@ jobs:
 
       - name: Gerar identidade visual do app
         run: |
-          python3 scripts/generate-brand-assets.py dfl-entregas-icon-master.png public
-          test -s public/icon-192.png
-          test -s public/icon-512.png
-          test -s public/icon-maskable-192.png
-          test -s public/icon-maskable-512.png
-          test -s public/apple-touch-icon.png
-          test -s public/favicon.ico
+          node scripts/test-brand-r06.cjs
 
       # O APK Capacitor é um cliente estático. As Route Handlers abaixo
       # pertencem exclusivamente ao deploy servidor e importam firebase-admin.
@@ -189,23 +183,9 @@ jobs:
 
       - name: Gerar ícones e splash Android
         run: |
-          mkdir -p assets
-
-          # icon.png: ícone legado/fallback Android.
-          cp public/icon-512.png assets/icon.png
-
-          # O adaptive icon precisa receber foreground transparente.
-          # NÃO usar icon-maskable aqui: ele já possui fundo #09090b
-          # e safe-zone própria do PWA, o que causaria dupla moldura.
-          cp dfl-entregas-icon-master.png assets/icon-only.png
-
-          cp public/icon-512.png assets/splash.png
-
-          npx @capacitor/assets generate --android \
-            --iconBackgroundColor '#09090b' \
-            --iconBackgroundColorDark '#09090b'
-          test -d android/app/src/main/res/mipmap-mdpi
-          test -d android/app/src/main/res/mipmap-xxxhdpi
+          node scripts/apply-android-brand-r06.cjs
+          test -s android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png
+          test -s android/app/src/main/res/drawable/ic_launcher_monochrome.xml
 
       - name: Restaurar ícone Android de notificações
         shell: bash
@@ -217,7 +197,7 @@ jobs:
           test -s android/app/src/main/res/drawable/ic_stat_dfl.xml
           grep -F 'android:fillColor="#FFFFFFFF"' android/app/src/main/res/drawable/ic_stat_dfl.xml
           grep -F '"smallIcon": "ic_stat_dfl"' capacitor.config.json
-          grep -F '"iconColor": "#F59E0B"' capacitor.config.json
+          grep -F '"iconColor": "#38BDF8"' capacitor.config.json
 
       - name: Restaurar e fixar assinatura Android estável
         shell: bash

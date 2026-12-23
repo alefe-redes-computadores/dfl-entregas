@@ -52,6 +52,7 @@ const tests=[
   'scripts/test-redelivery-closure.cjs',
   'scripts/test-zeroed-projections.cjs',
   'scripts/test-import-batch-integrity.cjs',
+  'scripts/test-brand-r06.cjs',
   'scripts/test-r299-clientes-p2.cjs',
   'scripts/test-r299-core-p1.cjs',
   'scripts/test-route-cash-projection-20261204.cjs',

@@ -99,3 +99,7 @@ A autonomia inclui perceber. Ao navegar, implementar, testar ou revisar, observa
 4. Cada requisito aplicável recebe um estado: implementado e certificado; implementado, aguardando certificação; parcial; não implementado; bloqueado por dependência comprovada; substituído por decisão posterior expressa. Nenhum desaparece em refatoração, sucessão, integração ou troca de contexto.
 5. Muse homologa contra essas especificações (requisito não exercitado = não certificado; ausência de defeito não prova conformidade). O Guardian não certifica com requisito obrigatório ausente ou sem prova.
 6. Especificação vigora até substituição expressa; pareceres e mandatos novos complementam. Limite temporário de ferramenta, franquia ou contexto não reduz o escopo.
+
+## Identidade visual ONE R06 (determinação do proprietário, 23/12/2026)
+
+Masters são autoridade visual obrigatória: não redesenhar nem reinterpretar. Regras de uso, variantes e recursos substituídos em `docs/ONE-IDENTIDADE-R06.md`; masters em `brand/r06/`. Nunca moldura branca; nunca alterar `appId`, assinatura, sessão ou dados por causa de identidade.

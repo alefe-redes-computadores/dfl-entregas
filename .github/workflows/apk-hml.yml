@@ -61,8 +61,7 @@ jobs:
 
       - name: Gerar identidade visual do app
         run: |
-          python3 scripts/generate-brand-assets.py dfl-entregas-icon-master.png public
-          test -s public/icon-512.png
+          node scripts/test-brand-r06.cjs
 
       - name: Isolar APIs server-only e Centro HML do APK
         shell: bash
@@ -105,14 +104,9 @@ jobs:
 
       - name: Gerar ícones e splash Android (selo HML)
         run: |
-          mkdir -p assets
-          cp assets/hml/icon.png assets/icon.png
-          cp assets/hml/icon-only.png assets/icon-only.png
-          cp public/icon-512.png assets/splash.png
-          npx @capacitor/assets generate --android \
-            --iconBackgroundColor '#09090b' \
-            --iconBackgroundColorDark '#09090b'
-          test -d android/app/src/main/res/mipmap-xxxhdpi
+          node scripts/apply-android-brand-r06.cjs --hml
+          test -s android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png
+          test -s android/app/src/main/res/drawable/ic_launcher_monochrome.xml
 
       - name: Restaurar ícone Android de notificações
         shell: bash

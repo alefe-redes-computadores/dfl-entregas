@@ -109,3 +109,4 @@ Quem assumir lê `AGENTS.md`, inclusive "Especificações aprovadas", e herda to
 | Nova rota com toque duplo; erros crus do Firebase em inglês | implementado, aguardando certificação (0ba375ff, f947005e) |
 | Ligeiro transversal, ME08–ME13, mensagens e imagens | parcial (patrimônio anterior), não reconciliado nesta rodada |
 | Caderno Ligeiro R6 (142 páginas) | leitura parcial: páginas 1–31, 36–37 e 49–58; L01–L28 estão todos "homologação pendente"; reconciliação não concluída |
+| Identidade visual ONE R06 (ícones, PWA, favicon, login, carregamento, notificação, imagens compartilhadas, selo HML) | implementado, aguardando certificação física (S24 Ultra); ver docs/ONE-IDENTIDADE-R06.md |
