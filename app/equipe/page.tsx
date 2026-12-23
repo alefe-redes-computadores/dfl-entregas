@@ -1,5 +1,6 @@
 // app/equipe/page.tsx
 'use client';
+import { PeopleViews } from '@/components/team/PeopleViews';
 import {RelatedPurchases} from '@/components/stock-supplies/RelatedPurchases';
 import {CreateAction} from '@/components/layout/CreateAction';
 
@@ -215,6 +216,7 @@ export default function TeamPage() {
         to="/loja"
       />
 
+      {!selectedMemberId&&<PeopleViews current="todas"/>}
       <div className="rounded-2xl border border-violet-500/15 bg-violet-500/[.035] px-3 py-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-bold text-zinc-200">Acessos e permissões</p><button type="button" onClick={()=>router.push('/mais/acessos')} className="min-h-9 rounded-xl border border-violet-500/25 bg-violet-500/10 px-3 text-[11px] font-black text-violet-200">Gerenciar acessos</button></div><p className="mt-1 text-[11px] leading-relaxed text-zinc-500">Cadastro de pessoas não concede acesso ao app. Os convites de acesso ainda estão em preparação.</p></div>
       <div className="grid grid-cols-3 gap-1.5">
         <Metric

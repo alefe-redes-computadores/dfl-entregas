@@ -1,5 +1,6 @@
 // DFL V111 R51 — cards leves; histórico completo e autoridade de vínculo preservados.
 'use client';
+import { PeopleViews } from '@/components/team/PeopleViews';
 import {SearchEverywhere} from '@/components/layout/SearchEverywhere';
 import {OperationEmptyState} from '@/components/operation/OperationEmptyState';
 import {useFilterDraft} from '@/hooks/useFilterDraft';
@@ -81,6 +82,7 @@ function MotoboysPageView() {
 
   return <div className="dfl-page">
     <PageHeader globalSearch={false} title={settlementsOnly?"Acertos pendentes":"Equipe de motoboys"} action={isOwner&&!settlementsOnly?<CreateAction label="Novo motoboy" href="/motoboys/novo" kind="bike"/>:undefined} subtitle="Histórico, regras e acertos" to="/loja" />
+    {!settlementsOnly&&<PeopleViews current="motoboys"/>}
     {settlementsOnly&&<button type="button" onClick={()=>{const url=new URL(window.location.href);url.searchParams.delete("filter");router.replace(url.pathname+url.search,{scroll:false});}} className="min-h-11 rounded-xl border border-zinc-800 text-xs font-bold text-sky-300">Ver todos os motoboys</button>}
     {isOwner&&(settlementsOnly||pendingIds.size>0)&&closingSteps.length>0&&<section aria-label="Antes dos acertos" className="rounded-2xl border border-amber-500/25 bg-amber-500/[.05] px-3 py-2">
       <h2 className="text-xs font-bold text-amber-200">Resolva antes de acertar</h2>
@@ -91,7 +93,7 @@ function MotoboysPageView() {
     {/* Um painel só: os mesmos seis indicadores, sem uma caixa por número. */}
     <section aria-label="Indicadores da equipe" className="rounded-2xl border border-zinc-800 bg-zinc-900/45 px-3 py-2.5">
       <div className="grid grid-cols-3 gap-x-2 gap-y-2.5">
-        <Metric icon={UsersRound} value={motoboys.length} label="Equipe" />
+        <Metric icon={UsersRound} value={motoboys.length} label="Motoboys" />
         <Metric icon={UserCheck} value={activeCount} label="Ativos" />
         <Metric icon={Bike} value={context.dayRoutes.length} label="Rotas do período" />
         <Small value={roster?String(roster.motoboyIds.length):'Sem registro'} label="Equipe confirmada"/><Small value={String(onRouteIds.size)} label="Em rota"/><Small value={String(pendingIds.size)} label="Acertos a conferir"/>

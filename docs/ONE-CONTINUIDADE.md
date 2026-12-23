@@ -149,3 +149,19 @@ Decisões do dono: confirmação visual de COMMAND e VAULT antes de publicar; ma
 | Toast cobrindo o título; seletor de endereço nativo; Caixa vazia pesada | Pendente |
 | Saúde e Diagnóstico com IDs técnicos; alertas misturando histórico | Pendente |
 | Ligeiro ausente em Despesas, Fornecedores, Preços, Equipe, Motoboys, Saúde, Diagnóstico | Pendente |
+
+## Ordem única v2 (Guardian R10) — estado em 23/12/2026
+
+Fila: `docs/ONE-ORDEM-UNICA-V2-20261223.md`. "Aguardando certificação" = implementado e coberto por suíte local; falta evidência em tela da candidata.
+
+| Item (bloco A, Entregas) | Estado |
+| --- | --- |
+| Rotas abertas com uma só conta e recorte declarado | aguardando certificação |
+| Importação (duplicidade, linha, troco) | aguardando certificação (correções anteriores à ordem) |
+| Fornecedores agrupados sem fundir históricos | aguardando certificação |
+| Equipe e Motoboys como uma gestão com duas visões | parcial: visões ligadas; contadores e cadastro seguem separados por tela |
+| Despesas: detalhe, edição, exclusão e PDF no app | aguardando certificação |
+| Nova tentativa alcançável | aguardando certificação |
+| Movimentar estoque com saldo e quantidade zero | parcial: o caso exato do parecer não foi reproduzido |
+| Inteligência sem data futura | aguardando certificação (datas futuras já são ignoradas no cálculo) |
+| Um único lugar de edição de horários e preferências | a verificar |
