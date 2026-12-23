@@ -28,7 +28,8 @@ ok(deliveryCustomerDisplayName({origin:'ifood',customer_name:'p0d130050829'})===
 ok(deliveryCustomerDisplayName({origin:'food99',customer_name:'12345',order_id:'12345'},'Nome válido')==='Nome válido','nome vinculado tem precedência');
 ok(deliveryCustomerDisplayName({origin:'keeta',customer_name:'Maria de Teste'})==='Maria de Teste','nome válido é preservado');
 ok(deliveryCustomerDisplayName({origin:'loja',customer_name:'fixture',customer_id:'fixture'})==='Cliente não informado','ID vinculado não vira nome');
-ok(home.includes('deliveryCustomerDisplayName(order)')&&home.includes('deliveryChannelLabel(order)'),'cards ativos e concluídos usam apresentação comercial');
+const orderRow=read('components/deliveries/OrderSummaryRow.tsx');
+ok((home.match(/<OrderSummaryRow /g)||[]).length===2&&orderRow.includes('deliveryCustomerDisplayName(order)')&&orderRow.includes('<DeliveryOriginBadge channel={deliveryChannel(order)}')&&orderRow.includes('deliveryCommercialNumber(order)'),'cards ativos e concluídos usam a mesma apresentação comercial (DE15)');
 const form=read(files[1]);
 for(const x of ["['ifood','iFood',Smartphone]","['food99','99Food',ShoppingBag]","['keeta','Keeta',ShoppingBag]","['loja','Loja',Store]","value==='keeta'?'bg-keeta text-zinc-950'",'setOrigin(value)','exclude_from_rankings:excludeRankings','exclude_from_analytics:excludeAnalytics'])ok(form.includes(x),'formulario preserva '+x);
 ok(!/(?:getDocs|onSnapshot|runTransaction|setDoc)\s*\(/.test(form),'formulario nao adiciona consultas diretas');

@@ -58,3 +58,7 @@ Descobertas a tratar em sequência: rota expandida ainda tem caixa de progresso 
 ## DE08 · número comercial nos cards (23/12/2026)
 
 Feito no cartão de pedido da Home e da rota (`DeliveryCard`). A conferir em sequência: cartões de Pedidos, detalhe da rota, caixa de entrada e histórico, para a mesma posição e hierarquia.
+
+## DE09–DE15 · em curso (23/12/2026)
+
+Regra anti-congelamento em AGENTS.md. Ordem: DE15 (linha única de pedido), DE10 (rota contínua), DE09 (fase), DE11, DE14, DE12/DE13; depois estender a Pedidos, Loja e Relatórios. Cada item só conta como feito com captura conferida.

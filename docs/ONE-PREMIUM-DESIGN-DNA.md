@@ -138,6 +138,18 @@ Referências do Guardian enviadas pelo proprietário. Valores e estados ilustrad
 
 Abaixo do nome, o número comercial do canal (Loja, WhatsApp, Site, iFood, Keeta, 99Food), na linha já existente do cartão. ID técnico e código de confirmação são outros dados e nunca ocupam o lugar do número; sem número registrado, nada é inventado. Vale para todo cartão equivalente.
 
+## 12. DE09–DE15 · Arquitetura contextual da Home (23/12/2026)
+
+Princípios, não desenhos a copiar. Anti-congelamento: questionar a estrutura, não só decorá-la (ver AGENTS.md).
+
+- DE09: o acordeão da rota diz o que importa na fase (montagem: pendência e saída; entrega: progresso e próxima parada; finalizada: resultado).
+- DE10: rota expandida é uma superfície contínua; pedidos separados por linha, sem cartões pesados dentro de cartão.
+- DE11: desempenho na Home é resumo proporcional; detalhe sob demanda e nos Relatórios.
+- DE12: histórico agrupado por motoboy, detalhe carregado sob demanda; rota finalizada não significa quitada.
+- DE13: concluídos em lista limpa, ações ao abrir o registro.
+- DE14: operação tranquila encolhe a Home; sem painel vazio nem assistente procurando o que dizer.
+- DE15: origem, modalidade, estado operacional e situação financeira são dimensões independentes. A identidade comercial (`DeliveryOriginBadge`) e o número do pedido não mudam quando o pedido é concluído.
+
 ## 7. Preservação
 
 Preservar sem regressão: PR #33, correções P0 de cadastro, configuração produtiva (Epoch1, FIN01, origem), assinatura do APK, proteções permanentes, centralidade de notificações, Busca 360, Minha Loja (estrutura), inteligência de clientes e organização do menu Mais.

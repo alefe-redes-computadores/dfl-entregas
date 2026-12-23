@@ -1,4 +1,5 @@
 'use client';
+import { OrderSummaryRow } from '@/components/deliveries/OrderSummaryRow';
 import { routeContext } from '@/lib/operation/intelligent-route-choice';
 import { isRouteDepartureReady } from '@/lib/operation/route-departure-readiness';
 import { routeStartedAt } from '@/lib/operational-time';
@@ -31,7 +32,7 @@ import { isSuperadminUid } from '@/lib/access/roles';
 import { RouteAccordion } from '@/components/home/RouteAccordion';
 import { ClosedRoutesSection } from '@/components/home/ClosedRoutesSection';
 import type { Route } from '@/types';
-import { deliveryCommercialNumber, deliveryChannel, deliveryChannelLabel, deliveryCustomerDisplayName, externalPlatformDeliveryLabel } from '@/lib/delivery-presentation';
+import { deliveryChannel, externalPlatformDeliveryLabel } from '@/lib/delivery-presentation';
 import { getFulfillmentMode, isDeliveryFulfillment } from '@/lib/delivery-mode';
 import { firstValidTimestamp, saoPauloDateKey } from '@/lib/reports/time';
 import { groupCommercialOriginRows } from '@/lib/reports/commercial-origin-chart';
@@ -578,7 +579,7 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div id="dfl-home-store-orders" className="space-y-2">
+          <div id="dfl-home-store-orders" className="divide-y divide-zinc-800/80">
             {storeOrdersOpen && pendingStoreOrders.slice(0, storeOrdersVisibleLimit).map((order) => {
               const mode = getFulfillmentMode(order);
               const isPickup = mode === 'pickup';
@@ -594,37 +595,13 @@ export default function HomePage() {
                 ? paidConfirmed ? 'Concluído' : cardPayment ? 'Concluído · cartão a conferir' : 'Concluído · recebimento a conferir'
                 : paidConfirmed ? isPickup ? 'Pago · aguardando retirada' : 'Pago'
                 : cardPayment ? 'Cartão a conferir' : 'Pagamento pendente';
-              const ModeIcon = isPickup || isPlatform ? ShoppingBag : Store;
-              return (
-                <button
-                  type="button"
-                  key={order.id}
-                  onClick={() => router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(order.id)}&date=${encodeURIComponent(selectedDateKey)}`,true))}
-                  className="flex w-full items-center gap-3 rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-3.5 text-left transition-all active:scale-[0.99]"
-                >
-                  <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${channelTone[channel]}`}>
-                    <ModeIcon size={19} />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <p className="truncate text-sm font-black text-zinc-100">{deliveryCustomerDisplayName(order)}</p>
-                      <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[8px] font-black uppercase ${channelTone[channel]}`}>
-                        {isPlatform ? platformDeliveryLabel(order) : isPickup ? 'Retirada' : 'Balcão'}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 text-[10px] font-bold text-zinc-400">{deliveryCommercialNumber(order) && <span className="tabular-nums">Pedido #{deliveryCommercialNumber(order)} · </span>}{deliveryChannelLabel(order)}</p>
-                    <p className="mt-1 flex items-center gap-1.5 text-[11px] text-zinc-500">
-                      <Clock3 size={10} className="shrink-0" />{formatOrderTime(order)}<span>•</span><span className="min-w-0 truncate" title={financialCaption}>{financialCaption}</span>
-                    </p>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <p className="text-sm font-black text-emerald-400">
-                      {isPrivacyMode ? 'R$ •••••' : `R$ ${(order.value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
-                    </p>
-                    {order.completed ? <CheckCircle2 size={14} className="ml-auto mt-1 text-emerald-500" /> : <Clock3 size={14} className="ml-auto mt-1 text-amber-400" />}
-                  </div>
-                </button>
-              );
+              return <OrderSummaryRow key={order.id} order={order}
+                value={isPrivacyMode ? 'R$ •••••' : `R$ ${(order.value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                context={`${isPlatform ? platformDeliveryLabel(order) : isPickup ? 'Retirada' : 'Balcão'} · ${formatOrderTime(order)}`}
+                status={financialCaption}
+                statusTone={isPlatform ? 'text-sky-300' : paidConfirmed ? 'text-emerald-300' : 'text-amber-300'}
+                statusIcon={order.completed ? <CheckCircle2 size={12} aria-hidden="true"/> : <Clock3 size={12} aria-hidden="true"/>}
+                onOpen={() => router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(order.id)}&date=${encodeURIComponent(selectedDateKey)}`,true))}/>;
             })}
           </div>
           {storeOrdersOpen && pendingStoreOrders.length > storeOrdersVisibleLimit && (
@@ -706,18 +683,14 @@ export default function HomePage() {
                 const isCard=order.payment_method==='cartao'||order.payment_method==='cartao_credito'||order.payment_method==='cartao_debito';
                 const paymentLabel=order.payment_method==='pix'?'Pix':order.payment_method==='dinheiro'?'Dinheiro':isCard?'Cartão':'Forma não informada';
                 const PaymentIcon=mode==='external_delivery'?ShoppingBag:order.payment_method==='pix'?QrCode:order.payment_method==='dinheiro'?Banknote:isCard?CreditCard:Wallet;
-                return <button type="button" key={order.id}
-                  onClick={() => router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(order.id)}&date=${encodeURIComponent(selectedDateKey)}`,true))}
-                  className="dfl-experience-history-row flex min-h-[60px] w-full items-center gap-2.5 rounded-xl border border-zinc-800 bg-zinc-950/40 px-2.5 py-2 text-left active:bg-zinc-800/60">
-                  <DeliveryOriginBadge channel={deliveryChannel(order)} square/>
-                  <span className="min-w-0 flex-1">
-                    <strong className="block truncate text-xs text-zinc-100">{deliveryCustomerDisplayName(order)}</strong>
-                    <small className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] text-zinc-400"><Clock3 size={11}/>{deliveryCommercialNumber(order) && <span className="tabular-nums">#{deliveryCommercialNumber(order)} ·</span>} {formatOrderTime(order)} · {mode === 'pickup' ? 'Retirada' : mode === 'counter' ? 'Balcão' : mode === 'external_delivery' ? 'Entrega externa' : 'Entrega'}</small><small className={'mt-0.5 flex flex-wrap items-center gap-1 text-[10px] '+(mode==='external_delivery'?'text-sky-300':paymentConfirmed?'text-emerald-300':'text-amber-300')}><PaymentIcon size={12} aria-hidden="true"/>{mode==='external_delivery'?'Recebimento pela plataforma':paymentLabel+' · '+(paymentConfirmed?'Pago':'Recebimento a conferir')}</small>{order.drinks?.trim()&&<small className="mt-1 block truncate text-[10px] text-zinc-400">{order.drinks}</small>}
-                  </span>
-                  <span className="shrink-0 text-right text-xs font-black text-zinc-300">
-                    {isPrivacyMode ? 'R$ •••' : `R$ ${(order.value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
-                  </span>
-                </button>;
+                return <OrderSummaryRow key={order.id} order={order}
+                  value={isPrivacyMode ? 'R$ •••' : `R$ ${(order.value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                  context={`${mode === 'pickup' ? 'Retirada' : mode === 'counter' ? 'Balcão' : mode === 'external_delivery' ? 'Entrega externa' : 'Entrega'} · ${formatOrderTime(order)}`}
+                  status={mode==='external_delivery'?'Recebimento pela plataforma':paymentLabel+' · '+(paymentConfirmed?'Pago':'Recebimento a conferir')}
+                  statusTone={mode==='external_delivery'?'text-sky-300':paymentConfirmed?'text-emerald-300':'text-amber-300'}
+                  statusIcon={<PaymentIcon size={12} aria-hidden="true"/>}
+                  extra={order.drinks?.trim()?<span className="mt-1 block break-words text-[11px] text-zinc-400">{order.drinks}</span>:null}
+                  onOpen={() => router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(order.id)}&date=${encodeURIComponent(selectedDateKey)}`,true))}/>;
               })}
               {visibleCompletedOrders.length > completedStoreOrdersVisibleLimit && (
                 <button type="button" onClick={() => {const next=completedStoreOrdersVisibleLimit+12;setCompletedStoreOrdersVisibleLimit(next);writeVisualLimit(`${homeVisualScope}:completed-limit`,next);}}

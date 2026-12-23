@@ -16,6 +16,8 @@ Expectativa visual legada não impede evolução autorizada. Documentos de rodad
 
 Aprovação (22/12/2026, "Evolution Authority & Approval Semantics"): elogio, aprovação de direção, aprovação funcional e aprovação integral são coisas distintas; não presumir a maior. Nem a integral expressa congela: é piso, nunca teto. Inconsistência pertinente conhecida é corrigida mesmo em área já aprovada, sem novo pedido, preservando capacidades, contratos, dados, testes, segurança e restrições expressas. Evoluir não autoriza publicar. Registro histórico que sugira congelamento está superado por esta regra.
 
+Anti-congelamento (determinação do proprietário, 23/12/2026): aprovação histórica, testes verdes, funcionamento correto, melhorias anteriores, componentes compartilhados ou certificação passada **não dispensam** uma área de evoluir. Não basta somar requisitos novos à estrutura antiga: perguntar se a estrutura ainda é a melhor e, quando não for, substituir a arquitetura de apresentação, preservando capacidades e proteções. Testes visuais e estruturais incompatíveis são atualizados sem enfraquecer contratos funcionais. *Approval is a quality floor, never an evolution ceiling.*
+
 ## Continuidade
 Retomar do último estado persistido, consultando o repositório antes de prosseguir. Não reiniciar, não reconstruir módulos, não repetir investigações válidas, não abrir engenharia ou branch concorrente. Preservar o patrimônio válido dos executores GPT, Claude e Gemini: integrar e resolver sobreposições semanticamente, sem autoridades concorrentes de dados ou inteligência, na sequência de integração e certificação do Guardian.
 
