@@ -65,16 +65,24 @@ export function OperationReadiness({ routes, deliveries, pendingSettlements, pen
           <h2 className="text-sm font-black text-zinc-100">Operação de hoje</h2>
           <span className={`text-[11px] font-bold ${highlights.length ? 'text-amber-300' : 'text-emerald-300'}`}>{highlights.length ? `${highlights.length} ${highlights.length === 1 ? 'ponto de atenção' : 'pontos de atenção'}` : 'Nada pede decisão'}</span>
         </div>
-        <div className="mt-3 grid grid-cols-3 gap-2">{counts}</div>
-        {highlights.length > 0 && <ul className="mt-3 divide-y divide-zinc-800/70 border-t border-zinc-800/70">
-          {highlights.slice(0, 2).map((item) => { const Icon = item.icon; return <li key={item.key}>
-            <button type="button" onClick={() => onOpen?.(item.href)} className="flex min-h-14 w-full items-center gap-3 py-2 text-left">
-              <Icon size={17} className={`shrink-0 ${item.tone === 'red' ? 'text-red-400' : item.tone === 'sky' ? 'text-sky-300' : 'text-amber-400'}`}/>
-              <span className="min-w-0 flex-1"><span data-dfl-action-title className="block break-words text-xs font-black text-zinc-100">{item.label}</span><span data-dfl-action-description className="mt-0.5 block break-words text-[10px] leading-snug text-zinc-400">{item.description}</span></span>
-              <ChevronRight size={15} className="shrink-0 text-zinc-500"/>
+        {/* O Ligeiro põe a primeira decisão na frente; os números viram contexto. */}
+        {highlights.length > 0 && <ul className="mt-2">
+          {highlights.slice(0, 2).map((item, index) => { const Icon = item.icon; const lead = index === 0; return <li key={item.key} className={lead ? '' : 'border-t border-zinc-800/70'}>
+            <button type="button" onClick={() => onOpen?.(item.href)} className={lead ? `flex min-h-16 w-full items-start gap-3 rounded-2xl p-3 text-left ${item.tone === 'red' ? 'bg-red-500/[.09]' : item.tone === 'sky' ? 'bg-sky-500/[.09]' : 'bg-amber-500/[.09]'}` : 'flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left'}>
+              <Icon size={lead ? 20 : 16} className={`shrink-0 ${lead ? 'mt-0.5 ' : ''}${item.tone === 'red' ? 'text-red-400' : item.tone === 'sky' ? 'text-sky-300' : 'text-amber-400'}`}/>
+              <span className="min-w-0 flex-1">
+                {lead && <span className="block text-[10px] font-bold uppercase tracking-wide text-zinc-400">Ligeiro · comece por aqui</span>}
+                <span data-dfl-action-title className={`block break-words font-black text-zinc-100 ${lead ? 'mt-0.5 text-sm' : 'text-xs'}`}>{item.label}</span>
+                <span data-dfl-action-description className={`mt-0.5 block break-words leading-snug text-zinc-400 ${lead ? 'text-[11px]' : 'text-[10px]'}`}>{item.description}</span>
+              </span>
+              <ChevronRight size={15} className="mt-0.5 shrink-0 text-zinc-500"/>
             </button>
           </li>; })}
         </ul>}
+        <p className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 px-1 py-1 text-[11px] text-zinc-400">{(quiet
+          ? [[orders.length, orders.length === 1 ? 'pedido' : 'pedidos'], [orders.filter((delivery) => delivery.completed).length, 'concluídos'], [finished, finished === 1 ? 'rota finalizada' : 'rotas finalizadas']]
+          : [[active.length, 'em ação'], [openRoutes, openRoutes === 1 ? 'rota aberta' : 'rotas abertas'], [onRoute, 'em rota']]
+        ).map(([value, label]) => <span key={String(label)}><b className="mr-1 font-heading text-base font-black tabular-nums text-zinc-50">{value}</b>{label}</span>)}</p>
         <button type="button" onClick={openAll} aria-label="Ver pendências da operação" className="flex min-h-11 w-full items-center justify-between gap-2 border-t border-zinc-800/70 text-[11px] font-bold text-sky-300">
           <span>{highlights.length > 2 ? `Ver todas as pendências (${highlights.length})` : 'Central de alertas'}{pendingSiteOrders > 0 ? ' · Caixa do Site' : ''}</span><ChevronRight size={14}/>
         </button>

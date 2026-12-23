@@ -348,6 +348,8 @@ export default function HomePage() {
   );
   const completedProjection=useMemo(()=>completedOrderProjection(completedStoreOrders,completedOrigin,completedReview==='check'),[completedStoreOrders,completedOrigin,completedReview]);
   const visibleCompletedOrders=completedProjection.visible;
+  // Plataforma recebe por fora; aqui só o que a loja precisa conferir na entrega.
+  const storePaymentsToCheck = pendingStoreOrders.filter((order) => !order.completed && getFulfillmentMode(order) !== 'external_delivery' && deriveDeliveryPaymentState(order) !== 'paid').length;
   const pendingPickupCount = pendingStoreOrders.filter((order) => getFulfillmentMode(order) === 'pickup').length;
   const pendingCounterCount = pendingStoreOrders.filter((order) => getFulfillmentMode(order) === 'counter').length;
   const platformCounts = (['ifood','food99','keeta','site','store','unknown'] as const).map(channel=>({
@@ -535,19 +537,17 @@ export default function HomePage() {
 
       {!liveContext&&!globalMotoboy&&operationSummary}
       {pendingStoreOrders.length > 0 && !globalMotoboy && (
-        <section className="flex flex-col gap-2 rounded-[20px] border border-amber-500/30 bg-amber-500/[.035] p-3">
-          <div className="flex items-center justify-between px-1">
-            <div>
-              <h2 className="font-heading text-sm font-bold uppercase tracking-wide text-amber-200">Pedidos na loja</h2>
-              <p className="mt-1 text-[11px] text-zinc-600">Fora da logística de rotas</p>
-            </div>
-            <div className="flex flex-wrap items-center justify-end gap-1 text-[10px] font-black">
-              {pendingPickupCount > 0 && <span className="rounded-full border border-violet-500/20 bg-violet-500/10 px-2.5 py-1 text-violet-400">{pendingPickupCount} retirada{pendingPickupCount === 1 ? '' : 's'}</span>}
-              {pendingCounterCount > 0 && <span className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2.5 py-1 text-amber-400">{pendingCounterCount} balcão</span>}
-              {platformCounts.map(({channel,count})=><span key={channel} className={`rounded-full border px-2.5 py-1 ${channelTone[channel]}`}>{count} {platformNames[channel]}</span>)}
-              <button type="button" aria-expanded={storeOrdersOpen} aria-controls="dfl-home-store-orders" aria-label={storeOrdersOpen?'Recolher pedidos na loja':'Ver pedidos na loja'} onClick={() => {const next=!storeOrdersOpen;setStoreOrdersOpen(next);writeAccordionFlag(`home:store:${selectedDateKey}`,next);}} className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-zinc-700 bg-zinc-950/65 px-2.5 text-[10px] font-black text-zinc-200"><ChevronDown size={17} className={storeOrdersOpen ? 'rotate-180' : ''}/></button>
-            </div>
+        <section className="flex flex-col gap-1 border-t border-zinc-800/70 px-1 pt-3">
+          <div className="flex items-center justify-between gap-2 px-1">
+            <h2 className="font-heading text-base font-black text-zinc-100">Pedidos na loja</h2>
+            <button type="button" aria-expanded={storeOrdersOpen} aria-controls="dfl-home-store-orders" aria-label={storeOrdersOpen?'Recolher pedidos na loja':'Ver pedidos na loja'} onClick={() => {const next=!storeOrdersOpen;setStoreOrdersOpen(next);writeAccordionFlag(`home:store:${selectedDateKey}`,next);}} className="inline-flex min-h-11 min-w-11 items-center justify-end gap-1 text-[11px] font-black tabular-nums text-zinc-300">{pendingStoreOrders.length}<ChevronDown size={17} className={storeOrdersOpen ? 'rotate-180' : ''}/></button>
           </div>
+          <div className="flex flex-wrap items-center gap-1 px-1 text-[10px] font-black">
+            {pendingPickupCount > 0 && <span className="rounded-full border border-violet-500/20 bg-violet-500/10 px-2.5 py-1 text-violet-400">{pendingPickupCount} retirada{pendingPickupCount === 1 ? '' : 's'}</span>}
+            {pendingCounterCount > 0 && <span className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2.5 py-1 text-amber-400">{pendingCounterCount} balcão</span>}
+            {platformCounts.map(({channel,count})=><span key={channel} className={`rounded-full border px-2.5 py-1 ${channelTone[channel]}`}>{count} {platformNames[channel]}</span>)}
+          </div>
+          {storePaymentsToCheck > 0 && <p className="px-1 text-[11px] font-semibold text-amber-300">Ligeiro · {storePaymentsToCheck} {storePaymentsToCheck === 1 ? 'pedido sem recebimento confirmado: confira antes de entregar.' : 'pedidos sem recebimento confirmado: confira antes de entregar.'}</p>}
 
           <div id="dfl-home-store-orders" className="divide-y divide-zinc-800/80">
             {storeOrdersOpen && pendingStoreOrders.slice(0, storeOrdersVisibleLimit).map((order) => {
