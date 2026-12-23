@@ -3012,6 +3012,9 @@ export const useAppStore = create<AppState>()(
             (deliveryToUpdate.analytics_sync_pending===true||!!deliveryToUpdate.analytics_synced_at||
               !isDeliveryFulfillment(deliveryToUpdate)||state.routes.some(route=>route.id===deliveryToUpdate.route_id&&route.status==='fechada')))
         );
+        if (deliveryToUpdate.redelivery_closure && (routeChanged || updatedData.return_to_store === null || updatedData.completed === true)) {
+          throw new Error('Este retorno foi encerrado. Crie um novo pedido se houver outra entrega.');
+        }
         if (deliveryToUpdate.return_to_store && redispatchNeedsAcceptance(deliveryToUpdate) &&
             (updatedData.return_to_store === null || (routeChanged && isAwaitingRedelivery(deliveryToUpdate)))) {
           throw new Error('O cliente ainda não aceitou a taxa da nova tentativa. Aguarde o aceite ou dispense a taxa.');

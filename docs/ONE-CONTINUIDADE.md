@@ -92,6 +92,7 @@ Quem assumir lê `AGENTS.md`, inclusive "Especificações aprovadas", e herda to
 | Requisito | Estado |
 | --- | --- |
 | Importação em lote, número repetido e troco (ME01–ME03) | implementado, aguardando certificação (c9f282be) |
+| D04: encerramento humano do retorno com reembolso registrado | implementado para pedidos manuais e de plataforma, aguardando certificação; pedido do Site é cancelado pelo Admin do Site. Não implementado: o reembolso registrado não entra no caixa nem nos relatórios. Tela ainda não conferida visualmente |
 | Integridade em retentativas (estoque, remuneração, caixa) | parcial: certificado em teste de comportamento (devolver, reenviar, concluir, desfazer, repetir); não exercitado: concorrência entre aparelhos, correção depois de acerto registrado, pagamento confirmado e reembolso |
 | Projeções zeradas (Início, bruto do entregador) e histórico de preços | parcial: bruto passou a mostrar "já acertado" e "dias a acertar"; filtro do entregador alinhado ao acerto; preços vazios explicam o motivo. O "0 paradas" não foi reproduzido |
 | Movimentar estoque e produto indisponível (ME04) | parcial: becos sem saída corrigidos; o caso exato do parecer não foi reproduzido (f9981df9) |
@@ -99,7 +100,7 @@ Quem assumir lê `AGENTS.md`, inclusive "Especificações aprovadas", e herda to
 | Controle de detalhes da parada | implementado; conferido em captura 320 px (c96a78ec) |
 | Retentativas: devolvido volta à fila e evento de tentativa | parcial: implementado atrás de DFL_DELIVERY_FAILED_EMIT, desligado (d856e071); posição persistida não leva afterAttemptId |
 | D02/D01: pedido do cliente, decisão da loja em Retornos, taxa opcional com aceite, trava de saída e evento de volta ao Site | implementado, aguardando certificação conjunta; DFL_REDELIVERY_REQUEST_ENABLED desligada. Não implementado: a taxa aceita não entra no caixa, no acerto nem na cobrança da parada; pedidos manuais não têm taxa |
-| D03 (mensagens) e D04 (encerramento com reembolso) | não implementado |
+| D03 (mensagens automáticas) | não implementado; só após homologação |
 | D05: link durante o pedido e 48 h após o encerramento; cada credencial vale no máximo 30 dias; renovação só pela loja | implementado, aguardando certificação conjunta; capacidade link_policy='reusable_v1' desligada; emissão automática segue de uso único |
 | Ligeiro aponta pedido aberto há mais de 30 dias, sem encerrar | implementado, aguardando certificação |
 | Nova rota com toque duplo; erros crus do Firebase em inglês | implementado, aguardando certificação (0ba375ff, f947005e) |

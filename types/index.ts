@@ -526,6 +526,8 @@ export interface Delivery {
   return_to_store?: import('@/lib/operation/return-to-store').DeliveryReturnToStore | null;
   /** Pedido de nova tentativa feito pelo cliente; só o servidor recebe e a loja decide. */
   redelivery_request?: import('@/lib/operation/redelivery-request').RedeliveryRequest | null;
+  /** Encerramento humano de um retorno, com o reembolso anotado quando o pedido estava pago. */
+  redelivery_closure?: import('@/lib/operation/redelivery-closure').RedeliveryClosure | null;
   /** Reinserção após devolução: a nova saída informa qual tentativa ela retoma. */
   redispatch?: { after_attempt_id: string; at: string } | null;
   drinks?: string;
