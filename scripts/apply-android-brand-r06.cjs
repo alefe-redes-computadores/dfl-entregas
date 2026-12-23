@@ -18,4 +18,16 @@ if (hml) fs.cpSync(path.join(root, 'assets/hml/r06/res'), res, { recursive: true
 for (const file of ['drawable-v24/ic_launcher_foreground.xml', 'drawable/ic_launcher_background.xml']) fs.rmSync(path.join(res, file), { force: true });
 fs.mkdirSync(path.join(res, 'drawable'), { recursive: true });
 fs.copyFileSync(path.join(root, 'assets/android/ic_stat_dfl.xml'), path.join(res, 'drawable/ic_stat_dfl.xml'));
+// Abertura sem clarão: o splash do sistema e a janela usam o mesmo fundo da primeira tela do app.
+const stylesFile = path.join(res, 'values/styles.xml');
+let styles = fs.readFileSync(stylesFile, 'utf8');
+for (const [name, item] of [
+  ['AppTheme.NoActionBarLaunch', '<item name="windowSplashScreenBackground">@color/r06_app_background</item>'],
+  ['AppTheme.NoActionBar', '<item name="android:windowBackground">@color/r06_app_background</item>'],
+]) {
+  const open = new RegExp('<style name="' + name.replace('.', '\\.') + '"[^>]*>');
+  if (!open.test(styles)) { console.error('Estilo Android ausente: ' + name); process.exit(1); }
+  if (!styles.includes(item)) styles = styles.replace(open, tag => tag + '\n        ' + item);
+}
+fs.writeFileSync(stylesFile, styles);
 console.log('Identidade R06 aplicada' + (hml ? ' (selo HML)' : '') + '.');

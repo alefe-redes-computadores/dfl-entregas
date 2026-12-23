@@ -2,6 +2,7 @@
   "appId": "com.dfl.entregas",
   "appName": "DFL Entregas",
   "webDir": "out",
+  "backgroundColor": "#09090b",
   "bundledWebRuntime": false,
   "plugins": {
     "GoogleAuth": {

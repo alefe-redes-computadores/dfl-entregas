@@ -31,3 +31,10 @@ Masters SVG em `brand/r06/entregas/`. Variantes: `node scripts/generate-brand-r0
 ## Abertura animada
 
 `BrandOpening` usa a geometria do master: entrada curta e, enquanto o app carrega de verdade, a barra da assinatura indica o carregamento. Sem espera artificial; respeita movimento reduzido. Usada na abertura, no carregamento e no login onde houver.
+
+## Continuidade (23/12/2026, mandatos "Integration & Continuity" e "Execution Continuity & Succession")
+
+- Android: splash do sistema, janela e WebView em `#09090B`. Build web aberto localmente: abertura → login sem clarão, movimento reduzido respeitado. Splash nativo não executado (sem SDK/emulador).
+- "ONE VAULT" é o nome de exibição autorizado. DFL COMMAND só nas notificações administrativas do Site; a abertura do Admin do Site, se feita, usa Da Família Lanches.
+- Branches `claude/epic-fermat-is4y8s`: Finance e VAULT sem PR; não há sessão executora deles visível, a passagem está no `docs/ONE-IDENTIDADE-R06.md` de cada um. Site é do outro executor.
+- Pendente: homologação física S24 Ultra (ícones, notificação, abertura nativa, atualização in-place); sem APK só visual.

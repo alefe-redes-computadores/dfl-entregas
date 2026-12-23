@@ -110,3 +110,20 @@ Quem assumir lê `AGENTS.md`, inclusive "Especificações aprovadas", e herda to
 | Ligeiro transversal, ME08–ME13, mensagens e imagens | parcial (patrimônio anterior), não reconciliado nesta rodada |
 | Caderno Ligeiro R6 (142 páginas) | leitura parcial: páginas 1–31, 36–37 e 49–58; L01–L28 estão todos "homologação pendente"; reconciliação não concluída |
 | Identidade visual ONE R06 (ícones, PWA, favicon, login, carregamento, notificação, imagens compartilhadas, selo HML) | implementado, aguardando certificação física (S24 Ultra); ver docs/ONE-IDENTIDADE-R06.md |
+
+## Ponto de retomada (23/12/2026, franquia semanal no fim — interrupção, não conclusão)
+
+Código: PR #33, branch `claude/epic-fermat-is4y8s`. CI de `cc101371` aprovado (5/5). O commit seguinte (cor de abertura Android + este registro) passou só `test-brand-r06` localmente: conferir o CI. Vercel recusa publicação por limite de builds (não contornar).
+
+Outros repositórios, mesma branch, sem PR/merge/publicação: `dfl-finance` e `vault-app` (passagem em `docs/ONE-IDENTIDADE-R06.md` de cada um). Site é de outro executor (session_01SLJ5tktuhXBD7PwPMxU81c).
+
+Próximos passos, nesta ordem:
+1. Conferir o CI do último commit.
+2. Ensaio conjunto Site × Entregas das retentativas em laboratório local (roteiro enviado ao executor do Site; ainda não executado).
+3. Finance/VAULT: fechar a comparação antes/depois da bateria de testes; apurar `test-v63-release-gate` (VAULT).
+4. Retentativas: taxa aceita no caixa/acerto/cobrança; `afterAttemptId` na posição persistida; flags seguem desligadas.
+5. Ler `GET /api/public/store` do Site quando publicado (horário público = Site; expediente operacional = Entregas).
+6. Ligeiro transversal (R6 págs. 59–142, L01–L28), ME04/ME08–ME13, HV, C01–C12, desempenho não medido, plurais/idioma, leiaute desktop. D03 só após homologação.
+7. Depois: próxima candidata cumulativa (sem APK só visual) e homologação física no S24 Ultra.
+
+Decisões do dono: confirmação visual de COMMAND e VAULT antes de publicar; marca da abertura do Admin do Site (ele disse que mandaria a resposta; até lá, vale Da Família Lanches).
