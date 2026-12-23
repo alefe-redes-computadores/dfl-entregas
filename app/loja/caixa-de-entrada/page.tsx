@@ -44,6 +44,7 @@ import {
   parseInboxMoney,
   confirmDistinctInboxDraft,
   dedupeInboxImport,
+  flagRepeatedInboxDrafts,
   findInboxDuplicate,
   reconcileInboxDraftsWithDeliveries,
   loadInboxDay,
@@ -108,7 +109,8 @@ export default function DeliveryInboxPage() {
     setDrafts(recovered.drafts);
   }, [today]);
 
-  const persist = (next: DeliveryInboxDraft[]) => {
+  const persist = (list: DeliveryInboxDraft[]) => {
+    const next = flagRepeatedInboxDrafts(list);
     saveInboxDay({
       version: 1,
       dayKey: today,

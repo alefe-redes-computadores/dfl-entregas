@@ -236,6 +236,31 @@ export function findInboxDuplicate(
   return null;
 }
 
+const BATCH_REPEAT = 'draft:';
+/** Mesmo número e mesmo valor duas vezes na Caixa: alerta o segundo; quem decide é a pessoa. */
+export function flagRepeatedInboxDrafts(drafts: readonly DeliveryInboxDraft[]): DeliveryInboxDraft[] {
+  const first = new Map<string, string>();
+  const result = [...drafts];
+  // A lista é do mais novo para o mais antigo; o original é sempre o que chegou primeiro.
+  drafts.map((draft, position) => ({ draft, position })).sort((a, b) => a.draft.createdAt.localeCompare(b.draft.createdAt) || a.position - b.position)
+    .forEach(({ draft: current, position }) => { result[position] = mark(current); });
+  return result;
+  function mark(current: DeliveryInboxDraft): DeliveryInboxDraft {
+    // Recalcula do zero: apagar o primeiro libera o segundo.
+    const flagged = current.duplicateDeliveryId?.startsWith(BATCH_REPEAT);
+    const draft: DeliveryInboxDraft = flagged ? { ...current, duplicateDeliveryId: undefined, duplicateReason: undefined, duplicateWeak: undefined,
+      status: current.status === 'review' && !current.missingFields.length ? 'ready' : current.status } : current;
+    const order = draft.parsed.orderId.trim().toUpperCase();
+    if (!order || draft.status === 'launched') return draft;
+    const key = `${order}|${parseInboxMoney(draft.parsed.customerCharge).toFixed(2)}`;
+    const original = first.get(key);
+    if (!original) { first.set(key, draft.id); return draft; }
+    if (draft.duplicateDeliveryId || draft.distinctFrom?.includes(BATCH_REPEAT + original)) return draft;
+    return { ...draft, status: draft.status === 'ready' ? 'review' : draft.status, duplicateDeliveryId: BATCH_REPEAT + original,
+      duplicateReason: `Pedido #${order} aparece mais de uma vez na Caixa`, duplicateWeak: true };
+  }
+}
+
 /**
  * R199: se outro aparelho ja gravou a entrega e ela chegou pelo sync,
  * bloquear o rascunho local antes de permitir um segundo lancamento.
@@ -248,7 +273,7 @@ export function reconcileInboxDraftsWithDeliveries(
   if (!drafts.length || !deliveries.length) return drafts;
   let changed = false;
   const checked = drafts.map((draft) => {
-    if (draft.duplicateDeliveryId || draft.status === 'launched' ||
+    if ((draft.duplicateDeliveryId && !draft.duplicateDeliveryId.startsWith(BATCH_REPEAT)) || draft.status === 'launched' ||
         draft.status === 'discarded' || draft.status === 'launching') return draft;
     const duplicate = findInboxDuplicate(draft.parsed, deliveries, draft.source, draft.distinctFrom);
     if (!duplicate) return draft;

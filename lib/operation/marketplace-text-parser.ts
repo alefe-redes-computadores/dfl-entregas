@@ -82,7 +82,7 @@ function compactMarketplace(source:'keeta'|'food99',raw:string):ParsedIfoodOrder
   return [order];
 }
 /** Um pedido por linha: canal/número no início e endereço, cliente e cobrança na mesma linha. */
-const INLINE_START=/^(?:(ifood|99\s*food|food\s*99|keeta|whatsapp|loja)\b\s*[:\-–|]?\s*(?:pedido\s*)?#?(\d{3,6})?|(?:pedido\s*)?#(\d{3,6})|pedido\s+(\d{3,6})|(\d{3,6})(?=\s+\p{L}))(?![\d\p{L}])/iu;
+const INLINE_START=/^(?:(ifood|99\s*food|food\s*99|keeta|whatsapp|loja)\b\s*[:\-–|]?\s*(?:pedido\s*)?#?((?=[a-z0-9]{0,11}\d)[a-z0-9]{3,12})?|(?:pedido\s*)?#(\d{3,6})|pedido\s+(\d{3,6})|(\d{3,6})(?=\s+\p{L}))(?![\d\p{L}])/iu;
 const INLINE_STREET=/(?<![\p{L}])(?:rua|r\.|avenida|av\.?|travessa|alameda|pra[çc]a|rodovia|estrada)\s+/iu;
 const INLINE_TAIL=/(?<![\p{L}])(?:pix|dinheiro|cart[aã]o|cr[eé]dito|d[eé]bito|pago|paga|a pagar|troco|total|valor)(?![\p{L}])|R\$/iu;
 const brl=(v:string)=>Number(v.replace(/\.(?=\d{3}(?:\D|$))/g,'').replace(',','.'));
@@ -155,7 +155,14 @@ export function parseMarketplaceOrders(origin:OrderOrigin,text:string,context:If
    const compact=compactMarketplace(origin,input);
    if(compact)return compact;
  }
- if(origin==='keeta')return parseKeetaOrdersText(input);
+ if(origin==='keeta'){
+   const orders=parseKeetaOrdersText(input);
+   if(orders.length!==1)return orders;
+   // Texto rotulado comum: endereço e troco explícitos não podem se perder na leitura da plataforma.
+   const general=parseIfoodOrdersText(input,context);
+   if(general.length!==1)return orders;
+   return [{...orders[0],address:orders[0].address||general[0].address,changeFor:orders[0].changeFor||general[0].changeFor}];
+ }
  if(origin==='ifood')return parseIfoodOrdersText(input,context);
  if(origin==='food99'){
    // Unlike iFood, this flow does not support a batch of commercial IDs.
@@ -201,7 +208,9 @@ export function parseUniversalOrders(raw:string,selected:'auto'|TextOrderSource=
   // Compact unlabeled data: preserve neutral field evidence without assigning Keeta.
   const compact=parseKeetaOrdersText(segment);
   const general=parseIfoodOrdersText(segment,context);
-  const neutral=compact.length===1&&compact[0].orderId&&compact[0].customerName&&compact[0].customerCharge?compact:general;
+  // A leitura compacta não pode vencer quando perde endereço ou troco que a leitura rotulada encontrou.
+  const loses=(field:'address'|'changeFor')=>Boolean(general[0]?.[field])&&!compact[0]?.[field];
+  const neutral=compact.length===1&&compact[0].orderId&&compact[0].customerName&&compact[0].customerCharge&&!loses('address')&&!loses('changeFor')?compact:general;
   return (neutral.length?neutral:[emptyOrder()]).map(parsed=>({source,raw:parsed.sourceText||segment,parsed:{...parsed,ifoodId:'',confirmationCode:''}}));
  });
 }
