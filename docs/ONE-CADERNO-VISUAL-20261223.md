@@ -42,9 +42,9 @@ Cada DS é a base única do app para aquela função; as cópias locais devem mi
 
 | Ref | Componente | Estrutura exigida | Estado |
 |---|---|---|---|
-| DS01 | Selecionar horário | hora e minuto digitáveis com setas; minutos rápidos 00/15/30/45; −30…+30 min; horário selecionado; botão azul "Confirmar horário". Substitui todos os seletores de hora (compras, coletas, expediente, especiais, registros). | N |
+| DS01 | Selecionar horário | hora e minuto digitáveis com setas; minutos rápidos 00/15/30/45; −30…+30 min; horário selecionado; botão azul "Confirmar horário". Substitui todos os seletores de hora (compras, coletas, expediente, especiais, registros). | I |
 | DS02 | Editar funcionamento | dias S T Q Q S S D marcáveis; Abertura (sol) e Fechamento (lua) que abrem o DS01; intervalos rápidos; aviso de virada da meia-noite; "Salvar horários" verde. | N |
-| DS03 | Selecionar data | Hoje/Ontem/Amanhã; data selecionada em destaque; calendário; "Digitar data manualmente"; "Confirmar data". Data real do aparelho/operação. | N |
+| DS03 | Selecionar data | Hoje/Ontem/Amanhã; data selecionada em destaque; calendário; "Digitar data manualmente"; "Confirmar data". Data real do aparelho/operação. | I |
 | DS04 | Filtros | período em grade 2 colunas (Hoje, Ontem, 7 dias, Este mês, Mês anterior, Personalizado); Categoria e Ordenação em linhas; Limpar/Aplicar. Filtro pertence à página, não vaza para outra. | N |
 | DS05 | Selecionar endereço | busca; endereços do cliente como cartões (selecionado em laranja); "Cadastrar novo endereço"; "Confirmar endereço". Substitui o seletor branco genérico. | N |
 | DS06 | Seletor pesquisável universal | ícone e cor por entidade, busca, lista com marcação, "Cadastrar …", "Confirmar seleção". Fornecedores, produtos, clientes, responsáveis, categorias, motoboys. | N |
