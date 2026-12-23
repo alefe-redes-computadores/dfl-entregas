@@ -1896,6 +1896,13 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     await storage.getByText(/Observação em/).waitFor();
     await storage.getByText(/Uso estimado:/).waitFor();
     await storage.getByText(/não representa todo o aparelho/).waitFor();
+    // VF65: todos os itens chegam a um estado final na execução completa.
+    const full=viPage.getByRole('region',{name:'Verificação completa'});
+    await full.getByRole('button',{name:'Verificar tudo',exact:true}).click();
+    await full.getByRole('button',{name:'Verificar tudo novamente',exact:true}).waitFor({timeout:90000});
+    const states=await full.locator('[data-diagnostic]').evaluateAll(list=>list.map(node=>node.getAttribute('data-diagnostic-state')));
+    assert(states.length===15&&states.every(state=>!['waiting','running'].includes(state)),'VF65 every diagnostic ends: '+states.join(','));
+    await viPage.screenshot({path:path.join(artifacts,'vf65-diagnostic-'+width+'.png'),fullPage:true});
     const relation=viPage.getByRole('region',{name:'Integridade relacional'});
     await relation.getByRole('button',{name:'Inspecionar vínculos carregados',exact:true}).click();
     const missing=relation.getByRole('button',{name:/Pedido → cliente.*Destino não encontrado na amostra/});
