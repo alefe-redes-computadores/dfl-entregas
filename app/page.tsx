@@ -26,7 +26,7 @@ import { selectedShiftContext, currentOpenShift } from '@/lib/operation/shift-co
 import { getMotoboyDayData } from '@/lib/motoboy-analytics';
 import {pendingAdjustmentsForSettlement,settlementAdjustmentSnapshot} from '@/lib/motoboy-settlement-authority';
 import { driverSettlementContext } from '@/lib/operation/recorded-settlement';
-import { TrendingUp, Package, Eye, EyeOff, Filter, Users, Bike, ShoppingBag, Store, Clock3, CheckCircle2, Search, ChevronDown, UserRound, Wallet, ArrowUpRight, Banknote, QrCode, CreditCard } from 'lucide-react';
+import { Package, Eye, EyeOff, Filter, Users, Bike, ShoppingBag, Store, Clock3, CheckCircle2, Search, ChevronDown, UserRound, Wallet, ArrowUpRight, Banknote, QrCode, CreditCard } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { isSuperadminUid } from '@/lib/access/roles';
 import { RouteAccordion } from '@/components/home/RouteAccordion';
@@ -109,6 +109,7 @@ export default function HomePage() {
   const liveContext=shiftContext.state==='open'||(todaySelected&&!otherShift&&shiftContext.state!=='closed');
   const canActCurrent=(todaySelected&&!otherShift)||shiftContext.state==='open';
   const [distribution,setDistribution]=useState<'modality'|'origin'>('modality');
+  const [distributionOpen,setDistributionOpen]=useState(false);
   const orderHref=(extra:Record<string,string>={})=>withCurrentOperationalReturnTo('/entregas?'+new URLSearchParams({date:selectedDateKey,status:'validas',...(globalMotoboy?{motoboy:globalMotoboy}:{}),...extra}).toString(),true);
   const pickupRows=useMemo(()=>stockSupplies.map(pickupRouteProjection).filter((row):row is NonNullable<typeof row>=>Boolean(row&&row.date===selectedDateKey&&(!globalMotoboy||row.motoboyId===globalMotoboy))),[stockSupplies,selectedDateKey,globalMotoboy]);
   const homeVisualScope = `home:${selectedDateKey}:${globalMotoboy || 'all'}`;
@@ -366,7 +367,7 @@ export default function HomePage() {
   useEffect(() => {
     setStoreOrdersVisibleLimit(readVisualLimit(`${homeVisualScope}:store-limit`,8));
     setCompletedStoreOrdersVisibleLimit(readVisualLimit(`${homeVisualScope}:completed-limit`,8));
-    setDirectOriginsOpen(readAccordionFlag(`${homeVisualScope}:direct-origins`) ?? false);
+    setDistributionOpen(readAccordionFlag(homeVisualScope+':distribution')??false);setDirectOriginsOpen(readAccordionFlag(`${homeVisualScope}:direct-origins`) ?? false);
     setStoreOrdersOpen(readAccordionFlag(`home:store:${selectedDateKey}`) ?? true);
     setCompletedStoreOrdersOpen(readAccordionFlag(`home:completed:${selectedDateKey}`) ?? false);
     setCompactOpenRoutes(readAccordionFlag(`${homeVisualScope}:compact`) ?? false);
@@ -412,68 +413,36 @@ export default function HomePage() {
         <div className="flex items-end justify-between gap-3 px-1">
           <div>
             <h2 className="font-heading text-base font-black text-zinc-100">Desempenho</h2>
-            <p className="text-[10px] font-bold text-zinc-500">{pendingOrders > 0 ? `${pendingOrders} ${pendingOrders===1?'pendente':'pendentes'}` : 'Pedidos em dia'}</p>
           </div>
           <Link href="/relatorios" className="inline-flex min-h-11 items-center text-[11px] font-bold text-emerald-300">Ver relatórios</Link>
         </div>
-        <div role="group" aria-label="Período da visão" className="flex gap-1 rounded-2xl bg-white/[.04] p-1">
-          <span aria-current="true" className="grid min-h-11 flex-1 place-items-center rounded-xl bg-white/10 px-1 text-xs font-bold text-zinc-50">Hoje</span>
-          {([['7d','7 dias'],['30d','30 dias']] as const).map(([key,label])=><Link key={key} href={'/relatorios?periodo='+key} className="grid min-h-11 flex-1 place-items-center rounded-xl px-1 text-xs font-bold text-zinc-400 active:bg-white/5">{label}</Link>)}
+        {/* DE11: resumo proporcional; o detalhe fica sob demanda e nos Relatórios. */}
+        <div role="group" aria-label="Período da visão" className="flex gap-1 px-1">
+          <span aria-current="true" className="grid min-h-11 min-w-16 place-items-center rounded-full bg-white/10 px-3 text-xs font-bold text-zinc-50">Hoje</span>
+          {([['7d','7 dias'],['30d','30 dias']] as const).map(([key,label])=><Link key={key} href={'/relatorios?periodo='+key} className="grid min-h-11 min-w-16 place-items-center rounded-full px-3 text-xs font-bold text-zinc-400 active:bg-white/5">{label}</Link>)}
         </div>
-        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)] overflow-hidden border-b border-zinc-800/70">
-          <Link
-            href={orderHref({status:summaryStatus})}
-            className="min-w-0 px-2.5 py-3.5 transition active:bg-zinc-900"
-          >
-            <Package size={14} className="text-sky-400" />
-            <p className="mt-2 font-heading text-xl font-black leading-none text-zinc-50">
-              {liveContext?totalPedidos:completedOrders}
+        <div className="flex items-end justify-between gap-3 px-1">
+          <div className="min-w-0">
+            <p className="flex items-center gap-1 text-[11px] font-semibold text-zinc-400">{globalMotoboy?'Valor transportado':liveContext?'Valor dos pedidos':'Valor dos concluídos'}
+              <button type="button" onClick={togglePrivacyMode} aria-label={isPrivacyMode ? 'Mostrar valor dos pedidos' : 'Ocultar valor dos pedidos'} className="grid h-11 w-11 place-items-center text-zinc-500 active:scale-90">{isPrivacyMode ? <EyeOff size={14} /> : <Eye size={14} />}</button>
             </p>
-            <p className="mt-1 text-[10px] font-bold leading-tight text-zinc-400">
-              {liveContext?'Pedidos válidos':'Concluídos'}
-            </p>
-          </Link>
-
-          <Link
-            href={withCurrentOperationalReturnTo('/rotas?'+new URLSearchParams({date:selectedDateKey,filter:liveContext?'abertas':'finalizadas',...(globalMotoboy?{motoboy:globalMotoboy}:{})}).toString(),true)}
-            className="min-w-0 px-2.5 py-3.5 transition active:bg-zinc-900"
-          >
-            <Bike size={14} className="text-emerald-400" />
-            <p className="mt-2 font-heading text-xl font-black leading-none text-zinc-50">
-              {liveContext?openRoutes.length:closedRoutes.length}
-            </p>
-            <p className="mt-1 text-[9px] font-bold leading-tight text-zinc-600">
-              {liveContext?'Rotas abertas':'Rotas finalizadas'}
-            </p>
-          </Link>
-
-          <div className="min-w-0 px-2.5 py-3.5">
-            <div className="flex items-center justify-between gap-1">
-              <TrendingUp size={14} className="text-emerald-400" />
-              <button
-                type="button"
-                onClick={togglePrivacyMode}
-                aria-label={isPrivacyMode ? 'Mostrar valor dos pedidos' : 'Ocultar valor dos pedidos'}
-                className="text-zinc-600 active:scale-90"
-              >
-                {isPrivacyMode ? <EyeOff size={12} /> : <Eye size={12} />}
-              </button>
-            </div>
-            <p className="mt-2 whitespace-nowrap font-heading text-[13px] font-black leading-none tabular-nums text-zinc-50 min-[360px]:text-sm">
-              {isPrivacyMode
-                ? 'R$ •••'
-                : `R$ ${summaryValue.toLocaleString('pt-BR', {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })}`}
-            </p>
-            <p className="mt-1 text-[9px] font-bold leading-tight text-zinc-600">
-              {globalMotoboy?'Valor transportado':liveContext?'Valor dos pedidos':'Valor dos concluídos'}
-            </p>
+            <p className="whitespace-nowrap font-heading text-2xl font-black leading-none tabular-nums text-emerald-300">{isPrivacyMode ? 'R$ •••' : `R$ ${summaryValue.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}</p>
           </div>
+          <Link href={orderHref({status:summaryStatus})} className="min-h-11 shrink-0 text-right">
+            <p className="font-heading text-2xl font-black leading-none tabular-nums text-zinc-50">{liveContext?totalPedidos:completedOrders}</p>
+            <p className="mt-1 text-[11px] font-semibold text-zinc-400">{liveContext?'Pedidos válidos':'Concluídos'}</p>
+          </Link>
         </div>
-        <div className="px-1" aria-label="Distribuição dos pedidos">
-          <div className="flex items-center justify-between gap-2"><span className="text-xs font-black text-zinc-200">{distribution==='modality'?'Pedidos por modalidade':'Pedidos por origem'}</span><span className="text-[10px] font-bold text-emerald-300">{completedOrders} {completedOrders===1?'concluído':'concluídos'}</span></div><Segmented className="mt-2" label="Distribuir pedidos" value={distribution} onChange={setDistribution} items={[{value:'modality',label:'Por modalidade'},{value:'origin',label:'Por origem'}]}/>
+        {completedOrders+pendingOrders>0&&<div className="space-y-1 px-1">
+          <div className="h-1.5 overflow-hidden rounded-full bg-zinc-800"><div className="h-full rounded-full bg-emerald-400" style={{width:`${(completedOrders/(completedOrders+pendingOrders))*100}%`}}/></div>
+          <p className="flex justify-between gap-2 text-[11px] font-semibold"><span className="text-emerald-300">{completedOrders} {completedOrders===1?'concluído':'concluídos'}</span><span className={pendingOrders>0?'text-amber-300':'text-zinc-400'}>{pendingOrders > 0 ? `${pendingOrders} ${pendingOrders===1?'pendente':'pendentes'}` : 'Pedidos em dia'}</span></p>
+        </div>}
+        <Link href={withCurrentOperationalReturnTo('/rotas?'+new URLSearchParams({date:selectedDateKey,filter:liveContext?'abertas':'finalizadas',...(globalMotoboy?{motoboy:globalMotoboy}:{})}).toString(),true)} className="flex min-h-11 items-center justify-between gap-2 border-t border-zinc-800/70 px-1 text-xs font-semibold text-zinc-300">
+          <span><b className="tabular-nums text-zinc-50">{liveContext?openRoutes.length:closedRoutes.length}</b> {liveContext?'Rotas abertas':'Rotas finalizadas'}</span><span aria-hidden="true">›</span>
+        </Link>
+        <div className="border-t border-zinc-800/70 px-1" aria-label="Distribuição dos pedidos">
+          <button type="button" aria-expanded={distributionOpen} onClick={()=>{const next=!distributionOpen;setDistributionOpen(next);writeAccordionFlag(homeVisualScope+':distribution',next);}} className="flex min-h-11 w-full items-center justify-between gap-2 text-left text-xs font-black text-zinc-200">{distribution==='modality'?'Pedidos por modalidade':'Pedidos por origem'}<ChevronDown size={15} className={distributionOpen?'rotate-180':''}/></button>
+          {distributionOpen&&<><Segmented className="mt-1" label="Distribuir pedidos" value={distribution} onChange={setDistribution} items={[{value:'modality',label:'Por modalidade'},{value:'origin',label:'Por origem'}]}/>
           {distributionOrders.length===0?<p className="px-1 py-3 text-xs text-zinc-400">Nenhum pedido neste recorte.</p>:<div className="mt-2 divide-y divide-zinc-800/70">
             {distribution==='origin'?<>
               {groupedOrigins.others.filter(row=>row.origin!=='unknown'||row.count>0).map(row=>{const origin=row.origin as 'ifood'|'food99'|'keeta'|'unknown';return <Link key={origin} href={orderHref({origin,status:summaryStatus})} className="flex min-h-12 items-center gap-2.5 py-1.5"><DeliveryOriginBadge channel={origin} size="compact"/><span className="min-w-0 flex-1"><span className="block text-xs font-semibold text-zinc-200">{CONTEXT_ORIGIN_LABEL[origin]}</span><span className="mt-1.5 block h-1.5 rounded-full bg-zinc-800"><span className={'block h-full rounded-full '+originBarTone[origin]} style={{width:distributionShare(row.count)+'%'}}/></span></span><b className="w-6 text-right text-sm tabular-nums">{row.count}</b></Link>})}
@@ -481,6 +450,7 @@ export default function HomePage() {
               {directOriginsOpen&&<div className="ml-3 border-l border-zinc-800 pl-2">{groupedOrigins.direct.map(row=>{const origin=row.origin as 'loja'|'whatsapp'|'site';return <Link key={origin} href={orderHref({origin,status:summaryStatus})} className="flex min-h-10 items-center gap-2 px-1"><DeliveryOriginBadge channel={origin==='loja'?'store':origin} size="compact"/><span className="flex-1 text-xs text-zinc-300">{CONTEXT_ORIGIN_LABEL[origin]}</span><b className="text-xs tabular-nums">{row.count}</b></Link>})}</div>}</div>
             </>:([{mode:'delivery',label:'Entrega própria',Icon:Bike,tone:'text-emerald-300',bar:'bg-emerald-400'},{mode:'pickup',label:'Retirada',Icon:ShoppingBag,tone:'text-violet-300',bar:'bg-violet-400'},{mode:'counter',label:'Balcão',Icon:Store,tone:'text-amber-300',bar:'bg-amber-400'},{mode:'external_delivery',label:'Pela plataforma',Icon:Package,tone:'text-sky-300',bar:'bg-sky-400'}] as const).filter(row=>(!globalMotoboy||row.mode==='delivery')&&modeCounts[row.mode]>0).map(({mode,label,Icon,tone,bar})=><Link href={orderHref({fulfillment:mode,status:summaryStatus})} key={label} className="flex min-h-12 items-center gap-2.5 py-1.5"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-zinc-800/70"><Icon size={18} className={tone}/></span><span className="min-w-0 flex-1"><span className="block text-xs font-semibold text-zinc-200">{label}</span><span className="mt-1.5 block h-1.5 rounded-full bg-zinc-800"><span className={'block h-full rounded-full '+bar} style={{width:distributionShare(modeCounts[mode])+'%'}}/></span></span><b className="w-6 text-right text-sm tabular-nums">{modeCounts[mode]}</b></Link>)}
           </div>}
+          </>}
           {globalMotoboy&&<p className="mt-2 text-[10px] text-zinc-400">Recorte do motoboy selecionado. Retiradas e plataformas não integram esse filtro.</p>}
         </div>
       </section>
@@ -597,7 +567,7 @@ export default function HomePage() {
                 : cardPayment ? 'Cartão a conferir' : 'Pagamento pendente';
               return <OrderSummaryRow key={order.id} order={order}
                 value={isPrivacyMode ? 'R$ •••••' : `R$ ${(order.value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
-                context={`${isPlatform ? platformDeliveryLabel(order) : isPickup ? 'Retirada' : 'Balcão'} · ${formatOrderTime(order)}`}
+                modality={isPlatform ? platformDeliveryLabel(order) : isPickup ? 'Retirada' : 'Balcão'} time={formatOrderTime(order)}
                 status={financialCaption}
                 statusTone={isPlatform ? 'text-sky-300' : paidConfirmed ? 'text-emerald-300' : 'text-amber-300'}
                 statusIcon={order.completed ? <CheckCircle2 size={12} aria-hidden="true"/> : <Clock3 size={12} aria-hidden="true"/>}
@@ -685,7 +655,7 @@ export default function HomePage() {
                 const PaymentIcon=mode==='external_delivery'?ShoppingBag:order.payment_method==='pix'?QrCode:order.payment_method==='dinheiro'?Banknote:isCard?CreditCard:Wallet;
                 return <OrderSummaryRow key={order.id} order={order}
                   value={isPrivacyMode ? 'R$ •••' : `R$ ${(order.value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
-                  context={`${mode === 'pickup' ? 'Retirada' : mode === 'counter' ? 'Balcão' : mode === 'external_delivery' ? 'Entrega externa' : 'Entrega'} · ${formatOrderTime(order)}`}
+                  modality={mode === 'pickup' ? 'Retirada' : mode === 'counter' ? 'Balcão' : mode === 'external_delivery' ? 'Entrega externa' : 'Entrega'} time={formatOrderTime(order)}
                   status={mode==='external_delivery'?'Recebimento pela plataforma':paymentLabel+' · '+(paymentConfirmed?'Pago':'Recebimento a conferir')}
                   statusTone={mode==='external_delivery'?'text-sky-300':paymentConfirmed?'text-emerald-300':'text-amber-300'}
                   statusIcon={<PaymentIcon size={12} aria-hidden="true"/>}

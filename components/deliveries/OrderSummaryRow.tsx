@@ -10,8 +10,8 @@ import type {Delivery} from '@/types';
  * operacional e situação financeira são dimensões independentes: a identidade
  * e o número não mudam quando o pedido é concluído.
  */
-export function OrderSummaryRow({order,value,context,status,statusTone,statusIcon,extra,onOpen}:{
-  order:Delivery;value:string;context:string;status:string;statusTone:string;statusIcon?:ReactNode;extra?:ReactNode;onOpen:()=>void;
+export function OrderSummaryRow({order,value,modality,time,status,statusTone,statusIcon,extra,onOpen}:{
+  order:Delivery;value:string;modality:string;time:string;status:string;statusTone:string;statusIcon?:ReactNode;extra?:ReactNode;onOpen:()=>void;
 }){
   const number=deliveryCommercialNumber(order);
   return <button type="button" onClick={onOpen} data-dfl-order-row="true"
@@ -23,7 +23,7 @@ export function OrderSummaryRow({order,value,context,status,statusTone,statusIco
         <span className="shrink-0 text-[13px] font-black tabular-nums text-zinc-100">{value}</span>
       </span>
       {number&&<span className="mt-0.5 block break-all text-[11px] font-semibold tabular-nums text-zinc-400">Pedido #{number}</span>}
-      <span className="mt-0.5 block text-[11px] text-zinc-500">{context}</span>
+      <span className="mt-0.5 flex flex-wrap gap-1 text-[11px] text-zinc-500"><span className="font-semibold text-zinc-400">{modality}</span><span aria-hidden="true">·</span><span>{time}</span></span>
       <span className={'mt-0.5 flex flex-wrap items-center gap-1 text-[11px] font-semibold '+statusTone}>{statusIcon}{status}</span>
       {extra}
     </span>
