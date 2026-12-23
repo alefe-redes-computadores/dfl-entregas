@@ -88,3 +88,14 @@ A autonomia inclui perceber. Ao navegar, implementar, testar ou revisar, observa
 - Intervenção maior: registrar em `docs/ONE-CONTINUIDADE.md` e tratar na sequência, sem abandonar prioridades críticas e sem virar lista sem implementação.
 - Não inventar política comercial, financeira ou operacional; segurança, publicação e autoridade continuam valendo.
 - Referências aprovadas são princípios de qualidade, não teto. O proprietário não descobre problemas e o Guardian não desenha cada solução.
+
+## Especificações aprovadas (determinação do proprietário, 23/12/2026)
+
+"Absolute Approved Specification Governance Gold". Vale para todo executor, auditor e sucessor.
+
+1. Sprints, desenhos, protótipos, cadernos, contratos e critérios de aceite aprovados são requisitos vinculantes: patamar mínimo, nunca teto. Pode superar; não pode reduzir, simplificar tirando capacidade ou descaracterizar.
+2. Fidelidade é de hierarquia, proporção, identidade, comportamento, interação, navegação, inteligência contextual, clareza e acessibilidade. Adaptação responsiva ou técnica é permitida sem perder a intenção; divergência material exige justificativa, evidência e autorização.
+3. Superfície sem desenho herda os princípios das referências; não autoriza qualidade inferior.
+4. Cada requisito aplicável recebe um estado: implementado e certificado; implementado, aguardando certificação; parcial; não implementado; bloqueado por dependência comprovada; substituído por decisão posterior expressa. Nenhum desaparece em refatoração, sucessão, integração ou troca de contexto.
+5. Muse homologa contra essas especificações (requisito não exercitado = não certificado; ausência de defeito não prova conformidade). O Guardian não certifica com requisito obrigatório ausente ou sem prova.
+6. Especificação vigora até substituição expressa; pareceres e mandatos novos complementam. Limite temporário de ferramenta, franquia ou contexto não reduz o escopo.

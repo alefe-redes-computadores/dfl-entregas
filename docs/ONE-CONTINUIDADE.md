@@ -82,3 +82,20 @@ Publicação pedida pelo proprietário para a auditoria do Muse. Código certifi
 - APK candidata 757 gerada de `14b36f06` (run 51304497426), entregue ao proprietário para homologação física. Não muda com a infraestrutura HML abaixo.
 - HML web passa a abrir o app real para contas de teste autorizadas (perfil Epoch1/FIN01, revogação por UID e provas em `DFL-HML-AUTORIDADE-PERMANENTE-20261221.md`). Pendências do proprietário: `DFL_TRACKING_HML_TESTER_UIDS` no projeto HML e publicação das regras mescladas no `dfl-finance`.
 - 23/12/2026: proprietário autorizou o deploy `[hml]` da candidata integral antes da publicação das regras. Sem GO integral até as regras definitivas (arquivo cumulativo do Site) e os testes hospedados. Sem merge e sem produção.
+
+## Protocolo de sucessão e especificações aprovadas (23/12/2026)
+
+Quem assumir lê `AGENTS.md`, inclusive "Especificações aprovadas", e herda todos os requisitos aprovados, com o estado de cada um. Sem prova de exercício, o estado é "aguardando certificação", nunca "certificado".
+
+### Estado em 23/12/2026 (frente corretiva após o parecer Muse)
+
+| Requisito | Estado |
+| --- | --- |
+| Importação em lote, número repetido e troco (ME01–ME03) | implementado, aguardando certificação (c9f282be) |
+| Projeções zeradas e histórico de preços | não implementado (investigar) |
+| Movimentar estoque e produto indisponível (ME04) | parcial: becos sem saída corrigidos; o caso exato do parecer não foi reproduzido (f9981df9) |
+| Diagnóstico na homologação e selo permanente (ME05, ME06) | implementado, aguardando certificação (9d9e810b) |
+| Retentativas D01–D05 e controle "Expandir" da parada | não implementado |
+| Integridade de estoque e financeiro em retentativas | não implementado |
+| Ligeiro transversal, ME08–ME13, mensagens e imagens | parcial (patrimônio anterior), não reconciliado nesta rodada |
+| Caderno Ligeiro R6 (142 páginas) | leitura parcial: páginas 1–20; reconciliação não concluída |
