@@ -8,7 +8,7 @@ ok(/Nada a cobrar na entrega/.test(card)&&!/\$\{cardOrders\.length\} maquininha`
 const d=r('app/despesas/page.tsx');ok(!/capitalize/.test(d)&&(d.match(/first-letter:uppercase/g)||[]).length===2,'despesas: "de" não vira "De"');
 ok(!/Motoboys ativos/.test(d),'despesas: rótulo sem truncamento');
 const ret=r('app/entregas/retornos/page.tsx');ok(!/R72/.test(ret)&&/pending\.length>0&&<section/.test(ret),'retornos: sem código interno e sem alerta com zero');
-const pref=r('app/mais/preferencias/page.tsx');ok(/overflow-x-auto/.test(pref.slice(pref.indexOf('Categorias de preferências'),pref.indexOf('Categorias de preferências')+200)),'preferências: categorias em linha única');
+const pref=r('app/mais/preferencias/page.tsx');ok(pref.includes('aria-label="Categorias de preferências"')&&pref.includes('Todas as preferências')&&!/overflow-x-auto/.test(pref),'preferências: categorias em lista, sem abas cortadas');
 const eq=r('app/equipe/page.tsx');ok(!/continuam em homologação/.test(eq),'equipe: sem jargão de homologação');
 const m=r('app/mais/mensageria/page.tsx');ok(!/ponte logística|Falhas da ponte/.test(m),'mensageria: sem jargão "ponte"');
 ok(/<PageHeader title="Retornos à loja"/.test(ret)&&/Tudo em dia/.test(ret),'retornos: cabeçalho compartilhado e estado vazio único');
