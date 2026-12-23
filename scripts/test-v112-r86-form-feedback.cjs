@@ -33,7 +33,8 @@ for(const path of ['app/entregas/nova/page.tsx','app/entregas/editar/page.tsx'])
  ok(s.includes('id="dfl-delivery-route"')&&routeField,`rota ancorada e acessível ${path}`);
  ok(s.includes('id="dfl-delivery-address"')&&s.includes('id="dfl-delivery-value"'),`destino/valor com foco real ${path}`);
  ok(s.includes('bg-red-500/[.105]')&&s.includes('role="alert"'),`alerta vermelho contextual ${path}`);
- ok(s.includes('Capacitor.isNativePlatform()')&&s.includes('ImpactStyle.Light'),`haptico leve sem regressão ${path}`);
+ const touch=s.includes('<RoutePickerSheet')?require('node:fs').readFileSync('components/ui/TemporalSelectionSheet.tsx','utf8')+require('node:fs').readFileSync('components/deliveries/RoutePickerSheet.tsx','utf8'):s;
+ ok(touch.includes('Capacitor.isNativePlatform()')&&touch.includes('ImpactStyle.Light')&&(touch===s||touch.includes('temporalTouch(); onSelect(chosen.id)')),`haptico leve sem regressão ${path}`);
  ok(!s.includes('Preencha os campos obrigatórios (Rota, Valor e Rua)'),`texto genérico removido ${path}`);
 }
 const card=read('components/home/DeliveryCard.tsx'),route=read('components/home/RouteAccordion.tsx');
