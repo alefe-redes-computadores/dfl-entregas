@@ -27,7 +27,7 @@ ok(
 );
 ok(store.includes('sameExternalDelivery') && store.includes('Este pedido já foi importado'), 'importação possui identidade idempotente');
 ok(newDelivery.includes('Reconhecimento ao vivo') && newDelivery.includes('Falta conferir:'), 'parser iFood revela dados e ausências progressivamente');
-ok(newDelivery.includes('Preencher e revisar o que falta'), 'parser conduz revisão somente quando necessária');
+ok(newDelivery.includes('Identificar informações do pedido') && newDelivery.includes('Revise os dados encontrados antes de cadastrar.'), 'parser conduz a revisão antes de cadastrar');
 ok(/checked=\{preferences\.routeStarted\}[\s\S]{0,180}disabled=\{masterDisabled\}/.test(notifications), 'preferência de rota iniciada obedece ao interruptor geral');
 ok(!store.includes('getDocs(query(collection(db, \'deliveries\')'), 'proteções não criam consulta global de entregas');
 

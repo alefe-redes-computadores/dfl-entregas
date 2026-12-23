@@ -11,7 +11,7 @@ Estado: N = não implementado · P = parcial · I = implementado aguardando cert
 | Desenho | Conteúdo essencial | Estado |
 | --- | --- | --- |
 | V31 Nova entrega | Cabeçalho com atalho de seções; origem em 5 quadros (DFL, iFood, 99Food, Keeta, Site com cadeado); canal Loja/WhatsApp; modalidade em pílulas; "Selecionar rota"; cliente; endereço; valor; linha "Bebidas do pedido"; pagamento Pix/Dinheiro/Cartão + dividir; observações | P |
-| V31 plataforma | 3 quadros iFood/99Food/Keeta; "Importar com Ligeiro"; identificação (número, ID complementar, conferida, mais de um pedido); modalidade Entrega DFL/Retirada/pela plataforma; subsídio; faixa "Pago pela plataforma"; urgente | P |
+| V31 plataforma | 3 quadros iFood/99Food/Keeta; "Importar com Ligeiro"; identificação (número, ID complementar, conferida, mais de um pedido); modalidade Entrega DFL/Retirada/pela plataforma; subsídio; faixa "Pago pela plataforma"; urgente | P (importar, identificação e vários pedidos no desenho; falta o teclado em casas do DS45 e o cartão por pedido do DS47) |
 | V31B Cliente e endereço | Busca; nome; WhatsApp; endereço colável; Colar/Ditado/Localização; rua+número, bairro, cidade fixa, complemento; "Conferir localização" | P |
 | V31C Valores, bebidas, pagamento | Bloco verde do valor; linha azul de bebidas; 4 formas em grade com selecionada marcada | I |
 | V31D Observações e avançadas | Observações; "Entrega urgente"; acordeão "Opções avançadas" (teste, operacional); total + um só botão amarelo "Cadastrar pedido" | I |
