@@ -1196,7 +1196,7 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
   await teamProfile.locator('[data-profile-icon="users"][data-profile-tone="sky"]').waitFor();
   await page.screenshot({path:path.join(artifacts,'team-profile-'+width+'.png'),fullPage:true});
   await page.goto(base+'/rotas/nova',{waitUntil:'domcontentloaded',timeout:120000});
-  await page.getByRole('heading',{name:'Abrir rota operacional'}).waitFor();
+  await page.getByRole('heading',{name:'Nova rota',exact:true}).waitFor();
   const assembler=page.getByRole('button',{name:/Não informado.*Vínculo com a equipe/});
   const selectedAssembler=page.getByRole('button',{name:/Comprador Laboratório.*Vínculo com a equipe/});
   await selectedAssembler.waitFor(); // sole active member is selected automatically
