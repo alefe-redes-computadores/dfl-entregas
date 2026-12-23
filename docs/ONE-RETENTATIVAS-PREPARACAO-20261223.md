@@ -127,7 +127,10 @@ Patch: `docs/ONE-RETENTATIVAS-ENSAIO-PASSO1.patch` (4 arquivos de produto e `scr
 - Limite: o Site mantém o último estado do devolvido até o passo 3; nada novo é emitido sobre ele.
 
 ## Contrato de retomada combinado com o Site (23/12)
-`delivery.failed` com `payload.attemptId`; saída ou atribuição retomada com `payload.afterAttemptId` e `occurred_at` ≥ reinserção. Ajustes enviados ao Site, ainda sem resposta:
+`delivery.failed` com `payload.attemptId`; saída ou atribuição retomada com `payload.afterAttemptId` e `occurred_at` ≥ reinserção. Ajustes aceitos pelo Site (registro dele em `0701b12`; o passo 2 ensaiado lá, não aplicado, exige `afterAttemptId` para sair da falha):
 1. O Entregas não grava o instante da reinserção: persistir `redispatch {after_attempt_id, at}` nos dois pontos que zeram `return_to_store`. APK antigo não grava, então o passo 3 só liga depois do APK novo.
 2. `afterAttemptId` precisa entrar na identidade do `out_for_delivery` (hoje entrega + rota + início), senão a volta à mesma rota repete o `event_id`.
 3. Emitir `delivery.failed` somente quando houver devolução à loja.
+
+Também combinado: `delivery.failed` usa a hora da tentativa; `afterAttemptId` entra na identidade só quando houver tentativa (não reemite os eventos atuais) e **continua sendo enviado com a emissão de falha desligada**, para a volta atrás não prender pedidos; rota apenas atribuída não limpa a falha.
+No Site, o cliente com conta pede e aceita por rota de servidor com o token do dono do pedido; o convidado, com `orderId` + `trackingKey`; o aceite leva valor e versão. O link público segue somente leitura; o canal de pedidos manuais/WhatsApp é do Entregas. O Bão lerá o mesmo registro de Meus pedidos.
