@@ -136,8 +136,8 @@ export function BottomNav() {
 
   return (
     <>
-      <nav data-dfl-bottom-nav="true" aria-label="Navegação principal" className="dfl-fixed-width safe-bottom pointer-events-none fixed bottom-0 left-1/2 z-40 -translate-x-1/2 bg-gradient-to-t from-zinc-950 from-40% to-transparent px-3 pb-1">
-        <div className="pointer-events-auto mx-auto flex w-full items-center justify-between rounded-full border border-zinc-700/70 bg-zinc-950/95 px-2 py-1.5 backdrop-blur-xl">
+      <nav data-dfl-bottom-nav="true" aria-label="Navegação principal" className="dfl-fixed-width safe-bottom pointer-events-none fixed bottom-0 left-1/2 z-40 -translate-x-1/2 bg-zinc-950 px-3 pb-1 pt-1">
+        <div className="pointer-events-auto mx-auto flex w-full items-center justify-between rounded-[26px] border border-zinc-800 bg-[#12151a] px-2 py-2">
           {NAV_ITEMS.filter((item) => item.href !== '__fab__' || Boolean(addMode)).map((item) => {
             const Icon = item.icon;
             const isFab = item.href === '__fab__';
@@ -150,7 +150,7 @@ export function BottomNav() {
                     type="button"
                     onClick={handleAdd}
                     aria-label={addMode?.label || 'Adicionar'}
-                    className="flex h-[48px] w-[58px] shrink-0 items-center justify-center rounded-full border border-amber-300/40 bg-gradient-to-br from-amber-300 to-amber-500 text-zinc-950 shadow-[0_10px_26px_rgba(245,158,11,.28)] transition-transform active:scale-90"
+                    className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full bg-amber-300 text-zinc-950 transition-transform active:scale-90"
                   >
                     <Icon size={26} strokeWidth={2.5} />
                   </button>
@@ -165,14 +165,14 @@ export function BottomNav() {
                 onClick={() => requestOperationalLeave(()=>router.push(item.href))}
                 aria-current={isActive ? 'page' : undefined}
                 className={clsx(
-                  'mx-0.5 flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-full py-1.5 text-[10px] font-black transition',
-                  isActive ? 'bg-emerald-500/10 text-emerald-400' : 'text-zinc-600 active:bg-zinc-900',
+                  'mx-0.5 flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-medium transition active:bg-white/[.04]',
+                  isActive ? 'text-emerald-300' : 'text-zinc-400',
                 )}
               >
-                <span className="relative">
-                  <Icon size={22} strokeWidth={isActive ? 2.5 : 2} />
+                <span className={clsx('relative grid h-9 w-9 place-items-center rounded-full', isActive && 'bg-emerald-400/15')}>
+                  <Icon size={21} strokeWidth={isActive ? 2.3 : 1.9} />
                   {siteUnread > 0 && item.href === '/loja' && (
-                    <b className="absolute -right-3 -top-2 grid min-w-[17px] place-items-center rounded-full border-2 border-zinc-950 bg-amber-400 px-1 text-[7px] leading-[13px] text-zinc-950">
+                    <b className="absolute right-0 -top-1 grid min-w-[17px] place-items-center rounded-full border-2 border-zinc-950 bg-amber-400 px-1 text-[7px] leading-[13px] text-zinc-950">
                       {siteUnread > 9 ? '9+' : siteUnread}
                     </b>
                   )}

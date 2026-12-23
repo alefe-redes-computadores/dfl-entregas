@@ -134,7 +134,7 @@ export function SiteAdminHub({
       className={`dfl-v26-site overflow-hidden rounded-[20px] border transition-colors ${
         hasAttention
           ? 'border-amber-400/25 bg-amber-400/[.045]'
-          : 'border-zinc-800/70 bg-zinc-900/25'
+          : 'border-transparent bg-sky-500/[.08]'
       }`}
     >
       <button
