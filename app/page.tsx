@@ -31,7 +31,7 @@ import { isSuperadminUid } from '@/lib/access/roles';
 import { RouteAccordion } from '@/components/home/RouteAccordion';
 import { ClosedRoutesSection } from '@/components/home/ClosedRoutesSection';
 import type { Route } from '@/types';
-import { deliveryChannel, deliveryChannelLabel, deliveryCustomerDisplayName, externalPlatformDeliveryLabel } from '@/lib/delivery-presentation';
+import { deliveryCommercialNumber, deliveryChannel, deliveryChannelLabel, deliveryCustomerDisplayName, externalPlatformDeliveryLabel } from '@/lib/delivery-presentation';
 import { getFulfillmentMode, isDeliveryFulfillment } from '@/lib/delivery-mode';
 import { firstValidTimestamp, saoPauloDateKey } from '@/lib/reports/time';
 import { groupCommercialOriginRows } from '@/lib/reports/commercial-origin-chart';
@@ -612,7 +612,7 @@ export default function HomePage() {
                         {isPlatform ? platformDeliveryLabel(order) : isPickup ? 'Retirada' : 'Balcão'}
                       </span>
                     </div>
-                    <p className="mt-0.5 text-[10px] font-bold text-zinc-400">{deliveryChannelLabel(order)}</p>
+                    <p className="mt-0.5 text-[10px] font-bold text-zinc-400">{deliveryCommercialNumber(order) && <span className="tabular-nums">Pedido #{deliveryCommercialNumber(order)} · </span>}{deliveryChannelLabel(order)}</p>
                     <p className="mt-1 flex items-center gap-1.5 text-[11px] text-zinc-500">
                       <Clock3 size={10} className="shrink-0" />{formatOrderTime(order)}<span>•</span><span className="min-w-0 truncate" title={financialCaption}>{financialCaption}</span>
                     </p>
@@ -712,7 +712,7 @@ export default function HomePage() {
                   <DeliveryOriginBadge channel={deliveryChannel(order)} square/>
                   <span className="min-w-0 flex-1">
                     <strong className="block truncate text-xs text-zinc-100">{deliveryCustomerDisplayName(order)}</strong>
-                    <small className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] text-zinc-400"><Clock3 size={11}/>{formatOrderTime(order)} · {mode === 'pickup' ? 'Retirada' : mode === 'counter' ? 'Balcão' : mode === 'external_delivery' ? 'Entrega externa' : 'Entrega'}</small><small className={'mt-0.5 flex flex-wrap items-center gap-1 text-[10px] '+(mode==='external_delivery'?'text-sky-300':paymentConfirmed?'text-emerald-300':'text-amber-300')}><PaymentIcon size={12} aria-hidden="true"/>{mode==='external_delivery'?'Recebimento pela plataforma':paymentLabel+' · '+(paymentConfirmed?'Pago':'Recebimento a conferir')}</small>{order.drinks?.trim()&&<small className="mt-1 block truncate text-[10px] text-zinc-400">{order.drinks}</small>}
+                    <small className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] text-zinc-400"><Clock3 size={11}/>{deliveryCommercialNumber(order) && <span className="tabular-nums">#{deliveryCommercialNumber(order)} ·</span>} {formatOrderTime(order)} · {mode === 'pickup' ? 'Retirada' : mode === 'counter' ? 'Balcão' : mode === 'external_delivery' ? 'Entrega externa' : 'Entrega'}</small><small className={'mt-0.5 flex flex-wrap items-center gap-1 text-[10px] '+(mode==='external_delivery'?'text-sky-300':paymentConfirmed?'text-emerald-300':'text-amber-300')}><PaymentIcon size={12} aria-hidden="true"/>{mode==='external_delivery'?'Recebimento pela plataforma':paymentLabel+' · '+(paymentConfirmed?'Pago':'Recebimento a conferir')}</small>{order.drinks?.trim()&&<small className="mt-1 block truncate text-[10px] text-zinc-400">{order.drinks}</small>}
                   </span>
                   <span className="shrink-0 text-right text-xs font-black text-zinc-300">
                     {isPrivacyMode ? 'R$ •••' : `R$ ${(order.value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}

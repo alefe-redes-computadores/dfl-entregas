@@ -8,7 +8,7 @@ import {CreateAction} from '@/components/layout/CreateAction';
 import {PageHeader} from '@/components/layout/PageHeader';
 import {SearchEverywhere} from '@/components/layout/SearchEverywhere';
 import {DeliveryOriginBadge} from '@/components/deliveries/DeliveryOriginBadge';
-import {deliveryChannel} from '@/lib/delivery-presentation';
+import {deliveryChannel,deliveryCommercialNumber} from '@/lib/delivery-presentation';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -480,10 +480,11 @@ export default function DeliveriesPage() {
                         : `R$ ${operationalCharge.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`}
                     </p>
                   </div>
+                  {deliveryCommercialNumber(delivery) && <p className="mt-0.5 break-all text-[11px] font-semibold tabular-nums text-zinc-400">Pedido #{deliveryCommercialNumber(delivery)}</p>}
                   <div className="mt-0.5 flex items-center justify-between gap-2 text-[10px] font-bold">
                     <p className="flex min-w-0 items-center gap-1 text-zinc-500">
                       {incomplete && <AlertTriangle size={12} aria-label="Cadastro incompleto" className="shrink-0 text-amber-400" />}
-                      <span className="min-w-0 break-words">{delivery.order_id && <span className="font-mono">#{delivery.order_id} · </span>}{meta.compact}</span>
+                      <span className="min-w-0 break-words">{meta.compact}</span>
                     </p>
                     {!isCancelledSiteDelivery(delivery) && <p className={`shrink-0 ${paymentState === 'paid' ? 'text-emerald-500/80' : 'text-amber-400/80'}`}>
                       {paymentState==='platform_managed'?'Pela plataforma':paymentState === 'paid' ? 'Recebido' : 'A receber'}

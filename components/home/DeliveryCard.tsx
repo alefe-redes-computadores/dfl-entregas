@@ -42,7 +42,7 @@ import { deliveryPaymentStateLabel, deriveDeliveryPaymentState, deliveryCustomer
 import { summarizeStopFinance } from '@/lib/delivery-stop-finance';
 import { orderConfirmationCode } from '@/lib/operation/ifoodOrderCode';
 import { ownerContextLabel } from '@/lib/owner-order-context';
-import { deliveryOrderNumber, deliveryChannel, deliveryCustomerDisplayName } from '@/lib/delivery-presentation';
+import { deliveryCommercialNumber, deliveryChannel, deliveryCustomerDisplayName } from '@/lib/delivery-presentation';
 import { verifiedInternalCustomer } from '@/lib/internal-owner-identity';
 
 interface DeliveryCardProps {
@@ -171,7 +171,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
   const isSiteOrder = delivery.source_system === 'dfl_site';
   const visualOrigin = deliveryChannel(delivery);
   // DE08: o número comercial do canal vem sempre abaixo do nome. ID técnico e código ficam à parte.
-  const commercialNumber = isGroupedStop ? '' : isSiteOrder && delivery.external_order_id ? deliveryOrderNumber(delivery) : (delivery.order_id || '').trim();
+  const commercialNumber = isGroupedStop ? '' : deliveryCommercialNumber(delivery);
   const mixedOrigins = isGroupedStop && groupedDeliveries.some(item => deliveryChannel(item) !== visualOrigin);
   const visualChannels = {
     ifood: { label: 'IFOOD', icon: UtensilsCrossed, rail: 'bg-red-500', shell: 'border-red-500/30 bg-red-500/10 text-red-400', badge: 'border-red-500/30 bg-red-500/[.10] text-red-300' },
@@ -961,7 +961,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                                 {deliveryCustomerDisplayName(item,itemCustomer?.name)}
                               </p>
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="font-mono text-[11px] font-black text-zinc-200">#{(item.source_system === 'dfl_site' ? deliveryOrderNumber(item) : item.order_id) || '—'}</span>
+                                <span className="font-mono text-[11px] font-black text-zinc-200">#{deliveryCommercialNumber(item) || '—'}</span>
                                 {item.ifood_id && <span className="truncate font-mono text-[9px] text-zinc-500">ID {item.ifood_id}</span>}
                                 {itemCode && <span className="font-mono text-[9px] text-amber-400">Cód {itemCode}</span>}
                               </div>
