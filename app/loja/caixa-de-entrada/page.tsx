@@ -477,6 +477,7 @@ export default function DeliveryInboxPage() {
           <PremiumEmptyState
             icon={<Inbox size={20} />}
             title={active.length === 0 ? 'Tudo em dia' : 'Nada nesta seleção'}
+            action={active.length === 0 ? <button type="button" onClick={() => { const field = document.querySelector<HTMLTextAreaElement>('textarea'); field?.scrollIntoView({ behavior: 'smooth', block: 'center' }); field?.focus(); }} className="min-h-11 rounded-xl bg-violet-500/15 px-4 text-xs font-bold text-violet-200">Colar pedidos</button> : undefined}
             description={active.length === 0
               ? 'Cole os pedidos acima; os rascunhos aparecerão aqui após a análise.'
               : 'Use Pendentes para consultar os demais pedidos.'}

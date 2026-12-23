@@ -253,6 +253,9 @@ export default function StockSuppliesPage() {
           />
         </section>
       )}
+      {metrics.pendingCount + metrics.uncheckedCount > 0 && <p className="px-1 text-[11px] leading-relaxed text-zinc-400">
+        {[metrics.pendingCount ? `${metrics.pendingCount} ${metrics.pendingCount === 1 ? 'compra futura ou em andamento' : 'compras futuras ou em andamento'} (ainda fora do estoque)` : '', metrics.uncheckedCount ? `${metrics.uncheckedCount} ${metrics.uncheckedCount === 1 ? 'recebida por conferir' : 'recebidas por conferir'}` : ''].filter(Boolean).join(' · ')}
+      </p>}
 
       <div className="flex items-center gap-2">
         <div className="relative min-w-0 flex-1">

@@ -172,3 +172,8 @@ Fila: `docs/ONE-ORDEM-UNICA-V2-20261223.md`. "Aguardando certificação" = imple
 | Sem "servidor real" / "pedidos reais" em HML | aguardando certificação (só restam em comentários de código) |
 | Faixa de homologação fixa | aguardando certificação (correção anterior à ordem) |
 | Alertas sem "0 frentes" com item em atenção | aguardando certificação |
+
+| Item (bloco C, Entregas) | Estado |
+| --- | --- |
+| Compra futura explicada, com o que cada contagem soma | aguardando certificação |
+| Caixa de Entrada: histórico recolhido e estado vazio com ação | aguardando certificação |
