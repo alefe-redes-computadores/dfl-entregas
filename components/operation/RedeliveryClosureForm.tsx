@@ -23,7 +23,7 @@ export function RedeliveryClosureForm({ delivery, disabled, onClose }: { deliver
       {paid && <>
         <p className="text-[11px] text-amber-200">Pedido pago. Devolva o valor ao cliente e registre aqui.</p>
         <input inputMode="decimal" aria-label="Valor reembolsado em reais" placeholder="Valor reembolsado" value={amount} onChange={event => setAmount(event.target.value)} className={field}/>
-        <PremiumChoicePicker label="Como foi devolvido" value={method} onChange={value => setMethod(value as RefundMethod | '')} options={[{ value: '', label: 'Selecione' }, { value: 'pix', label: 'Pix' }, { value: 'dinheiro', label: 'Dinheiro' }, { value: 'cartao', label: 'Estorno no cartão' }, { value: 'plataforma', label: 'Pela plataforma' }]}/>
+        <PremiumChoicePicker label="Como foi devolvido" value={method} onChange={value => setMethod(value as RefundMethod | '')} options={[{ value: '', label: 'Como foi devolvido?' }, { value: 'pix', label: 'Pix' }, { value: 'dinheiro', label: 'Dinheiro' }, { value: 'cartao', label: 'Estorno no cartão' }, { value: 'plataforma', label: 'Pela plataforma' }]}/>
       </>}
       <button type="button" disabled={disabled || !ready} onClick={() => onClose({ reason, refund: paid && method ? { amountCents: cents, method } : null })} className="min-h-12 w-full rounded-xl border border-red-500/40 text-xs font-black text-red-300 disabled:opacity-40">Confirmar encerramento</button>
     </div>
