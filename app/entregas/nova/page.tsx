@@ -68,6 +68,7 @@ import type { Delivery, OrderOrigin, Customer, FulfillmentMode } from '@/types';
 import { defaultMarketplaceFulfillment } from '@/lib/operation/marketplace-modes';
 import { hasOwnerIdentity, ownerContextFlags, type OwnerOrderContext } from '@/lib/owner-order-context';
 import { addressNoteDefault } from '@/lib/customer-relationship-notes';
+import { EarlierOpenRoutesNotice } from '@/components/routes/EarlierOpenRoutesNotice';
 
 type ExtraIfoodOrderDraft = { selectionReceipt?:SelectionReceipt; neighborhood?:string; id:string; selectedCustomerId?:string; orderId:string; ifoodId:string; confirmationCode:string; customerName:string; customerCharge:string; subsidy:string; paymentMethod:Delivery['payment_method']; isPaid:boolean; changeFor:string; address:string; phone:string; mapsLink:string; drinks:string; beverageLinks?:BeverageCatalogLink[]; observation:string; notifyWhatsapp:boolean; };
 
@@ -1139,6 +1140,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
 
         {fulfillmentMode === 'delivery' && (
           <>
+            {openRoutes.length === 0 && <div className="mb-3 empty:hidden"><EarlierOpenRoutesNotice/></div>}
             {openRoutes.length === 0 && (
               <button
                 type="button"
@@ -1152,7 +1154,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
                 aria-label="Criar rota agora. Abre o formulário de nova rota"
                 className="mb-3 flex w-full items-center justify-between gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-left active:scale-[.99]"
               >
-                <span><strong className="block text-sm text-amber-300">Nenhuma rota aberta</strong><span className="mt-1 block text-xs text-zinc-300">Toque aqui para abrir a criação de rota.</span></span>
+                <span><strong className="block text-sm text-amber-300">Nenhuma rota aberta hoje</strong><span className="mt-1 block text-xs text-zinc-300">Toque aqui para abrir a criação de rota.</span></span>
                 <span className="shrink-0 rounded-xl bg-amber-400 px-3 py-2 text-xs font-black text-zinc-950">+ Criar rota agora</span>
               </button>
             )}

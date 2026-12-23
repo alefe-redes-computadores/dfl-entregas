@@ -18,6 +18,7 @@ import { TeamMemberPicker } from '@/components/team/TeamMemberPicker';
 import { useOperationalDialog } from '@/hooks/useOperationalDialog';
 import type { Route, Motoboy, TeamMember } from '@/types';
 import { PremiumEmptyState } from '@/components/ui/premium';
+import { openRoutesLabel, splitOpenRoutes } from '@/lib/operation/open-routes';
 
 export default function NovaRotaPage() {
   const router = useRouter();
@@ -296,7 +297,7 @@ export default function NovaRotaPage() {
                   }`}
                 >
                   <User size={15} />
-                  <span className="min-w-0 break-words text-left leading-tight">{mb.name}{(()=>{if(activeMotoboys.length<2)return null;const ids=new Set(allRoutes.filter(r=>r.status==='aberta'&&r.motoboy_id===mb.id).map(r=>r.id));const stops=allDeliveries.filter(d=>ids.has(d.route_id)&&!d.completed&&!d.operational_dismissed_at).length;return <span data-ligeiro-load className="block text-[11px] font-semibold text-zinc-500">{ids.size?`${ids.size} ${ids.size===1?'rota aberta':'rotas abertas'} · ${stops} ${stops===1?'pedido':'pedidos'}`:'Livre agora'}</span>;})()}</span>
+                  <span className="min-w-0 break-words text-left leading-tight">{mb.name}{(()=>{if(activeMotoboys.length<2)return null;const {all,onDate}=splitOpenRoutes(allRoutes.filter(r=>r.motoboy_id===mb.id),todayDateKey);const ids=new Set(all.map(r=>r.id));const stops=allDeliveries.filter(d=>ids.has(d.route_id)&&!d.completed&&!d.operational_dismissed_at).length;return <span data-ligeiro-load className="block text-[11px] font-semibold text-zinc-500">{all.length?`${openRoutesLabel(onDate.length,all.length-onDate.length)} · ${stops} ${stops===1?'pedido':'pedidos'}`:'Livre agora'}</span>;})()}</span>
                 </button>
               ))}
             </div>

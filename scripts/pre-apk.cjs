@@ -52,6 +52,7 @@ const tests=[
   'scripts/test-redelivery-closure.cjs',
   'scripts/test-redelivery-fee.cjs',
   'scripts/test-store-knowledge.cjs',
+  'scripts/test-open-routes.cjs',
   'scripts/test-zeroed-projections.cjs',
   'scripts/test-import-batch-integrity.cjs',
   'scripts/test-brand-r06.cjs',

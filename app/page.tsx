@@ -44,6 +44,7 @@ import { OperationalDatePicker } from '@/components/home/OperationalDatePicker';
 import { deliveryEconomicValue, deriveDeliveryPaymentState } from '@/lib/delivery-finance';
 import { isSiteOrderAwaitingHomeReview } from '@/lib/integration/site-order';
 import { Segmented } from '@/components/ui/premium/Segmented';
+import { EarlierOpenRoutesNotice } from '@/components/routes/EarlierOpenRoutesNotice';
 
 function formatDateLabel(date: Date): string {
   const todayKey = saoPauloDateKey(new Date());
@@ -599,6 +600,7 @@ export default function HomePage() {
 
 
       <StockPickupRoutes rows={pickupRows} scope={homeVisualScope} section="active"/>
+      {liveContext&&<EarlierOpenRoutesNotice/>}
       {openRoutes.length > 0 && (
         <section className="flex flex-col gap-3">
           <div className="flex items-end justify-between gap-3 px-1">
