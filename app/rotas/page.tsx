@@ -94,7 +94,8 @@ export default function RoutesPage() {
     const map = new Map<string, typeof deliveries>();
 
     for (const delivery of deliveries) {
-      if (!delivery.route_id || isCancelledSiteDelivery(delivery)) continue;
+      // Devolvido à loja saiu da rota: não conta como parada, entrega ou dinheiro dela.
+      if (!delivery.route_id || isCancelledSiteDelivery(delivery) || isAwaitingRedelivery(delivery)) continue;
 
       const bucket = map.get(delivery.route_id) || [];
       bucket.push(delivery);

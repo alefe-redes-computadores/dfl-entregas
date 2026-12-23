@@ -55,6 +55,7 @@ interface DeliveryCardProps {
   neighborPosition?: number;
   neighborTotal?: number;
   stopDeliveries?: (Delivery & { is_expanded?: boolean })[];
+  attemptOnly?: { onClose: () => void };
 }
 
 const PAYMENT_CONFIG = {
@@ -65,7 +66,7 @@ const PAYMENT_CONFIG = {
   cartao_debito: { label: 'Cartão', icon: CreditCard, className: 'text-sky-400 bg-sky-400/10 border-sky-400/20' },
 } as const;
 
-export function DeliveryCard({ delivery, customer, route, isNeighbor = false, position, pendingCount = 0, neighborPosition, neighborTotal, stopDeliveries }: DeliveryCardProps) {
+export function DeliveryCard({ delivery, customer, route, isNeighbor = false, position, pendingCount = 0, neighborPosition, neighborTotal, stopDeliveries, attemptOnly }: DeliveryCardProps) {
   const router = useRouter();
   const updateDelivery = useAppStore((state) => state.updateDelivery);
   const deleteDelivery = useAppStore((state) => state.deleteDelivery);
@@ -140,7 +141,8 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
   const [completionBusy, setCompletionBusy] = useState(false);
   const longPressTimer = useRef<NodeJS.Timeout | null>(null);
   const [mapOpen, setMapOpen] = useState(false);
-  const [attemptOpen, setAttemptOpen] = useState(false);
+  const [attemptOpen, setAttemptOpen] = useState(Boolean(attemptOnly));
+  useEffect(() => { if (attemptOnly && !attemptOpen) attemptOnly.onClose(); }, [attemptOnly, attemptOpen]);
   const [attemptReason, setAttemptReason] = useState<DeliveryAttemptReason>('customer_absent');
   const [attemptTargetId, setAttemptTargetId] = useState(delivery.id);
   const [attemptNote, setAttemptNote] = useState('');
@@ -807,6 +809,95 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
   const isDraggingRight = swipeDirection === 'right';
   const isDraggingLeft = swipeDirection === 'left' && !routeNotStarted;
 
+  const attemptSheet = <>
+      {attemptOpen && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 z-[330] flex items-end justify-center overflow-hidden bg-black/80 px-3 pt-6 backdrop-blur-sm sm:items-center" onClick={() => { if (!attemptBusy) setAttemptOpen(false); }} role="presentation">
+          <section role="dialog" aria-modal="true" aria-label="Registrar tentativa de entrega" className="max-h-[calc(100dvh-20px)] w-full max-w-sm overflow-y-auto overscroll-contain rounded-t-[24px] border border-amber-500/25 bg-zinc-950 p-4 pb-[max(34px,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-[24px]" onClick={event => event.stopPropagation()}>
+            <h3 className="text-base font-black text-zinc-100">Registrar tentativa</h3>
+            {(() => {
+              const selected = pendingGroupedDeliveries.find(item => item.id === attemptTargetId);
+              const history = deliveryAttemptSummary(selected?.delivery_attempts);
+              return history.count > 0 ? (
+                <div className="mt-3 rounded-xl border border-sky-500/20 bg-sky-500/[.06] px-3 py-2 text-xs text-sky-200">
+                  <p className="font-bold">{history.count} tentativa{history.count === 1 ? '' : 's'} anterior{history.count === 1 ? '' : 'es'} neste pedido</p>
+                  <p className="mt-1 text-sky-100/80">Última: {deliveryAttemptLabel(history.latest!.reason)}{history.latest?.note ? ` · ${history.latest.note}` : ''}</p>
+                  <p className="mt-1 text-[10px] text-zinc-400">Uma nova tentativa não cria pedido, baixa financeira nem remuneração adicional.</p>
+                </div>
+              ) : null;
+            })()}
+            <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">A entrega permanece pendente. Não registra confirmação, pagamento ou conclusão.</p>
+            {(() => {
+              const target = pendingGroupedDeliveries.find(item => item.id === attemptTargetId);
+              const summary = deliveryAttemptSummary(target?.delivery_attempts);
+              return summary.count > 0 ? (
+                <details className="mt-3 rounded-xl border border-amber-500/20 bg-amber-500/[.055] px-3 py-2.5" open={summary.count <= 2}>
+                  <summary className="cursor-pointer text-[11px] font-bold text-amber-200">
+                    Histórico deste pedido · {summary.count} tentativa{summary.count === 1 ? '' : 's'}
+                  </summary>
+                  <p className="mt-1 text-[10px] text-zinc-400">Última: {summary.latest ? deliveryAttemptLabel(summary.latest.reason) : 'Não informada'}. Próxima visita deve ser combinada; nenhuma tarifa ou nova venda é gerada aqui.</p>
+                  <ol className="mt-2 max-h-36 space-y-2 overflow-y-auto" aria-label="Histórico de tentativas deste pedido">
+                    {summary.history.slice(0, 8).map(item => (
+                      <li key={item.id} className="border-l-2 border-amber-500/30 pl-2 text-[10px] leading-relaxed text-zinc-300">
+                        <span className="font-semibold">{deliveryAttemptLabel(item.reason)}</span>
+                        <span className="ml-1 text-zinc-500">· {new Date(item.at).toLocaleString('pt-BR')}</span>
+                        {item.note && <p className="break-words text-zinc-400">{item.note}</p>}
+                      </li>
+                    ))}
+                  </ol>
+                  {summary.count > 8 && <p className="mt-1 text-[10px] text-zinc-500">Exibindo as 8 tentativas mais recentes.</p>}
+                </details>
+              ) : <p className="mt-3 text-[10px] text-zinc-500">Primeira tentativa deste pedido. O histórico ficará disponível aqui.</p>;
+            })()}
+            {pendingGroupedDeliveries.length > 1 && <div className="mt-4 space-y-2">
+              <p className="text-[11px] font-bold text-zinc-300">Pedido desta parada</p>
+              <PremiumChoicePicker label="Pedido desta parada" value={attemptTargetId} onChange={setAttemptTargetId}
+                options={pendingGroupedDeliveries.map(item => ({value:item.id,label:`${item.customer_name || getCustomerById(item.customer_id)?.name || item.order_id || item.id}${item.order_id ? ` · #${item.order_id}` : ''}`}))} />
+            </div>}
+            {(() => {
+              const target = pendingGroupedDeliveries.find(item => item.id === attemptTargetId);
+              const history = target?.delivery_attempts || [];
+              const last = [...history].sort((a,b)=>b.at.localeCompare(a.at))[0];
+              const confirmed = Boolean(last && target?.redelivery_visits?.some(visit => visit.attempt_id === last.id));
+              return last ? <div className="mt-3 rounded-xl border border-violet-500/25 bg-violet-500/[.05] p-3">
+                <p className="text-xs font-black text-violet-200">Retorno físico · registro separado</p>
+                <p className="mt-1 text-[11px] text-zinc-400">Somente confirme se houve uma nova visita presencial ao destino após a tentativa anterior. Não cria venda, não cobra cliente e não lança pagamento ao motoboy.</p>
+                <button type="button" disabled={attemptBusy || confirmed} onClick={() => void confirmPhysicalReturn()} className="mt-3 min-h-11 w-full rounded-xl border border-violet-500/35 bg-violet-500/10 text-xs font-bold text-violet-200 disabled:opacity-45">{confirmed?'Retorno já confirmado para esta tentativa':'Confirmar visita física de retorno'}</button>
+                {!!target?.redelivery_visits?.length && <p className="mt-2 text-[10px] text-zinc-400">{target.redelivery_visits.length} {target.redelivery_visits.length===1?'retorno físico confirmado':'retornos físicos confirmados'} neste pedido</p>}
+              </div> : null;
+            })()}
+            <div className="mt-4 space-y-2">
+              <p className="text-[11px] font-bold text-zinc-300">Motivo da tentativa</p>
+              <PremiumChoicePicker label="Motivo da tentativa" value={attemptReason}
+                onChange={value => setAttemptReason(value as DeliveryAttemptReason)}
+                options={DELIVERY_ATTEMPT_REASONS.map(item => ({value:item.value,label:item.label}))} />
+            </div>
+            <label className="mt-3 block text-[11px] font-bold text-zinc-300">Observação (opcional)
+              <textarea rows={3} maxLength={240} value={attemptNote} onChange={event => setAttemptNote(event.target.value)} placeholder="Ex.: interfone sem resposta; combinar nova tentativa" className="mt-1 w-full resize-none rounded-xl border border-zinc-700 bg-zinc-900 p-3 text-xs text-zinc-100 outline-none focus:border-amber-500" />
+            </label>
+            <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Sugestões de observação">
+              {DELIVERY_ATTEMPT_NOTE_SUGGESTIONS.map(suggestion => (
+                <button key={suggestion} type="button" disabled={attemptBusy}
+                  onClick={() => setAttemptNote(previous => previous.trim() ? `${previous.trim()} · ${suggestion}`.slice(0, 240) : suggestion)}
+                  className="min-h-9 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-[10px] font-semibold text-zinc-300 active:bg-zinc-800 disabled:opacity-50">
+                  {suggestion}
+                </button>
+              ))}
+            </div>
+            <label className="mt-3 flex min-h-12 items-center gap-3 rounded-xl border border-amber-500/30 bg-amber-500/[.06] px-3 py-2 text-[11px] font-bold text-amber-100"><input type="checkbox" checked={attemptReturnToStore} onChange={e=>setAttemptReturnToStore(e.target.checked)} className="h-5 w-5 accent-amber-400"/>Motoboy retornou à loja · retirar das pendências desta rota e guardar para nova tentativa</label>
+             {canReorder && !orderLocked && !attemptReturnToStore && <label className="mt-3 flex min-h-11 items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/50 px-3 text-[11px] text-zinc-300">
+              <input type="checkbox" checked={attemptMoveLast} onChange={event => setAttemptMoveLast(event.target.checked)} className="h-4 w-4 accent-amber-400" /> Deixar esta parada por último
+            </label>}
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <button type="button" disabled={attemptBusy} onClick={() => setAttemptOpen(false)} className="h-11 rounded-xl border border-zinc-700 bg-zinc-900 text-xs font-bold text-zinc-300 disabled:opacity-50">Cancelar</button>
+              <button type="button" disabled={attemptBusy} aria-busy={attemptBusy} onClick={() => void saveAttempt()} className="h-11 rounded-xl bg-amber-400 text-xs font-black text-zinc-950 disabled:opacity-50">{attemptBusy ? 'Salvando tentativa…' : 'Registrar tentativa'}</button>
+            </div>
+          </section>
+        </div>
+      , document.body)}
+  </>;
+  // Outras telas reutilizam o mesmo registro de tentativa, com as mesmas travas.
+  if (attemptOnly) return attemptSheet;
+
   return (
     <>
       <div data-dfl-op-card="true" data-dfl-op-card-expanded={isExpanded ? "true" : "false"} data-dfl-op-card-pinned={orderLocked ? "true" : "false"} data-dfl-op-card-state={stopCompleted ? "concluida" : isUrgent ? "urgente" : "pendente"} data-dfl-route-id={route.id} data-dfl-stop-id={delivery.id} data-dfl-stop-index={canReorder ? position : undefined} className={clsx(
@@ -1366,90 +1457,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
         </div>
       </div>
 
-      {attemptOpen && typeof document !== 'undefined' && createPortal(
-        <div className="fixed inset-0 z-[330] flex items-end justify-center overflow-hidden bg-black/80 px-3 pt-6 backdrop-blur-sm sm:items-center" onClick={() => { if (!attemptBusy) setAttemptOpen(false); }} role="presentation">
-          <section role="dialog" aria-modal="true" aria-label="Registrar tentativa de entrega" className="max-h-[calc(100dvh-20px)] w-full max-w-sm overflow-y-auto overscroll-contain rounded-t-[24px] border border-amber-500/25 bg-zinc-950 p-4 pb-[max(34px,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-[24px]" onClick={event => event.stopPropagation()}>
-            <h3 className="text-base font-black text-zinc-100">Registrar tentativa</h3>
-            {(() => {
-              const selected = pendingGroupedDeliveries.find(item => item.id === attemptTargetId);
-              const history = deliveryAttemptSummary(selected?.delivery_attempts);
-              return history.count > 0 ? (
-                <div className="mt-3 rounded-xl border border-sky-500/20 bg-sky-500/[.06] px-3 py-2 text-xs text-sky-200">
-                  <p className="font-bold">{history.count} tentativa{history.count === 1 ? '' : 's'} anterior{history.count === 1 ? '' : 'es'} neste pedido</p>
-                  <p className="mt-1 text-sky-100/80">Última: {deliveryAttemptLabel(history.latest!.reason)}{history.latest?.note ? ` · ${history.latest.note}` : ''}</p>
-                  <p className="mt-1 text-[10px] text-zinc-400">Uma nova tentativa não cria pedido, baixa financeira nem remuneração adicional.</p>
-                </div>
-              ) : null;
-            })()}
-            <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">A entrega permanece pendente. Não registra confirmação, pagamento ou conclusão.</p>
-            {(() => {
-              const target = pendingGroupedDeliveries.find(item => item.id === attemptTargetId);
-              const summary = deliveryAttemptSummary(target?.delivery_attempts);
-              return summary.count > 0 ? (
-                <details className="mt-3 rounded-xl border border-amber-500/20 bg-amber-500/[.055] px-3 py-2.5" open={summary.count <= 2}>
-                  <summary className="cursor-pointer text-[11px] font-bold text-amber-200">
-                    Histórico deste pedido · {summary.count} tentativa{summary.count === 1 ? '' : 's'}
-                  </summary>
-                  <p className="mt-1 text-[10px] text-zinc-400">Última: {summary.latest ? deliveryAttemptLabel(summary.latest.reason) : 'Não informada'}. Próxima visita deve ser combinada; nenhuma tarifa ou nova venda é gerada aqui.</p>
-                  <ol className="mt-2 max-h-36 space-y-2 overflow-y-auto" aria-label="Histórico de tentativas deste pedido">
-                    {summary.history.slice(0, 8).map(item => (
-                      <li key={item.id} className="border-l-2 border-amber-500/30 pl-2 text-[10px] leading-relaxed text-zinc-300">
-                        <span className="font-semibold">{deliveryAttemptLabel(item.reason)}</span>
-                        <span className="ml-1 text-zinc-500">· {new Date(item.at).toLocaleString('pt-BR')}</span>
-                        {item.note && <p className="break-words text-zinc-400">{item.note}</p>}
-                      </li>
-                    ))}
-                  </ol>
-                  {summary.count > 8 && <p className="mt-1 text-[10px] text-zinc-500">Exibindo as 8 tentativas mais recentes.</p>}
-                </details>
-              ) : <p className="mt-3 text-[10px] text-zinc-500">Primeira tentativa deste pedido. O histórico ficará disponível aqui.</p>;
-            })()}
-            {pendingGroupedDeliveries.length > 1 && <div className="mt-4 space-y-2">
-              <p className="text-[11px] font-bold text-zinc-300">Pedido desta parada</p>
-              <PremiumChoicePicker label="Pedido desta parada" value={attemptTargetId} onChange={setAttemptTargetId}
-                options={pendingGroupedDeliveries.map(item => ({value:item.id,label:`${item.customer_name || getCustomerById(item.customer_id)?.name || item.order_id || item.id}${item.order_id ? ` · #${item.order_id}` : ''}`}))} />
-            </div>}
-            {(() => {
-              const target = pendingGroupedDeliveries.find(item => item.id === attemptTargetId);
-              const history = target?.delivery_attempts || [];
-              const last = [...history].sort((a,b)=>b.at.localeCompare(a.at))[0];
-              const confirmed = Boolean(last && target?.redelivery_visits?.some(visit => visit.attempt_id === last.id));
-              return last ? <div className="mt-3 rounded-xl border border-violet-500/25 bg-violet-500/[.05] p-3">
-                <p className="text-xs font-black text-violet-200">Retorno físico · registro separado</p>
-                <p className="mt-1 text-[11px] text-zinc-400">Somente confirme se houve uma nova visita presencial ao destino após a tentativa anterior. Não cria venda, não cobra cliente e não lança pagamento ao motoboy.</p>
-                <button type="button" disabled={attemptBusy || confirmed} onClick={() => void confirmPhysicalReturn()} className="mt-3 min-h-11 w-full rounded-xl border border-violet-500/35 bg-violet-500/10 text-xs font-bold text-violet-200 disabled:opacity-45">{confirmed?'Retorno já confirmado para esta tentativa':'Confirmar visita física de retorno'}</button>
-                {!!target?.redelivery_visits?.length && <p className="mt-2 text-[10px] text-zinc-400">{target.redelivery_visits.length} {target.redelivery_visits.length===1?'retorno físico confirmado':'retornos físicos confirmados'} neste pedido</p>}
-              </div> : null;
-            })()}
-            <div className="mt-4 space-y-2">
-              <p className="text-[11px] font-bold text-zinc-300">Motivo da tentativa</p>
-              <PremiumChoicePicker label="Motivo da tentativa" value={attemptReason}
-                onChange={value => setAttemptReason(value as DeliveryAttemptReason)}
-                options={DELIVERY_ATTEMPT_REASONS.map(item => ({value:item.value,label:item.label}))} />
-            </div>
-            <label className="mt-3 block text-[11px] font-bold text-zinc-300">Observação (opcional)
-              <textarea rows={3} maxLength={240} value={attemptNote} onChange={event => setAttemptNote(event.target.value)} placeholder="Ex.: interfone sem resposta; combinar nova tentativa" className="mt-1 w-full resize-none rounded-xl border border-zinc-700 bg-zinc-900 p-3 text-xs text-zinc-100 outline-none focus:border-amber-500" />
-            </label>
-            <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Sugestões de observação">
-              {DELIVERY_ATTEMPT_NOTE_SUGGESTIONS.map(suggestion => (
-                <button key={suggestion} type="button" disabled={attemptBusy}
-                  onClick={() => setAttemptNote(previous => previous.trim() ? `${previous.trim()} · ${suggestion}`.slice(0, 240) : suggestion)}
-                  className="min-h-9 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-[10px] font-semibold text-zinc-300 active:bg-zinc-800 disabled:opacity-50">
-                  {suggestion}
-                </button>
-              ))}
-            </div>
-            <label className="mt-3 flex min-h-12 items-center gap-3 rounded-xl border border-amber-500/30 bg-amber-500/[.06] px-3 py-2 text-[11px] font-bold text-amber-100"><input type="checkbox" checked={attemptReturnToStore} onChange={e=>setAttemptReturnToStore(e.target.checked)} className="h-5 w-5 accent-amber-400"/>Motoboy retornou à loja · retirar das pendências desta rota e guardar para nova tentativa</label>
-             {canReorder && !orderLocked && !attemptReturnToStore && <label className="mt-3 flex min-h-11 items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/50 px-3 text-[11px] text-zinc-300">
-              <input type="checkbox" checked={attemptMoveLast} onChange={event => setAttemptMoveLast(event.target.checked)} className="h-4 w-4 accent-amber-400" /> Deixar esta parada por último
-            </label>}
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              <button type="button" disabled={attemptBusy} onClick={() => setAttemptOpen(false)} className="h-11 rounded-xl border border-zinc-700 bg-zinc-900 text-xs font-bold text-zinc-300 disabled:opacity-50">Cancelar</button>
-              <button type="button" disabled={attemptBusy} aria-busy={attemptBusy} onClick={() => void saveAttempt()} className="h-11 rounded-xl bg-amber-400 text-xs font-black text-zinc-950 disabled:opacity-50">{attemptBusy ? 'Salvando tentativa…' : 'Registrar tentativa'}</button>
-            </div>
-          </section>
-        </div>
-      , document.body)}
+      {attemptSheet}
 
       {deleteOpen && typeof document !== 'undefined' && createPortal(
         <div className="fixed inset-0 z-[330] flex items-end justify-center overflow-hidden bg-black/80 px-3 pt-3 backdrop-blur-sm sm:items-center" onClick={() => { if (!deleteBusy) setDeleteOpen(false); }} role="presentation">

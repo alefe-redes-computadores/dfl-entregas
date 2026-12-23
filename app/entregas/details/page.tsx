@@ -65,6 +65,7 @@ import {
 } from '@/lib/delivery-mode';
 import { firstValidTimestamp, type TimestampLike } from '@/lib/reports/time';
 import { routeStartedAt } from '@/lib/operational-time';
+import { AttemptEntry } from '@/components/operation/AttemptEntry';
 import { openDflAdmin as openDflAdminBridge } from '@/lib/native/admin-bridge';
 import {
   deliveryChannel,
@@ -1011,6 +1012,7 @@ function DeliveryDetailsContent() {
         {sitePickup && !delivery.completed && !cancelled && (
           <p className="mt-3 text-[11px] leading-relaxed text-zinc-500">Pedido do Site · prontidão sincronizada pelo fluxo comercial existente. Não usa o produtor manual.</p>
         )}
+        {logistics && route && !cancelled && !delivery.completed && <div className="mt-2"><AttemptEntry route={route} deliveries={[delivery]} /></div>}
       </section>
 
       </OrderDetailPane>

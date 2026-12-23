@@ -6,6 +6,8 @@ import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { PremiumButton, PremiumEmptyState } from '@/components/ui/premium';
 import Link from 'next/link';
+import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
+import { AttemptEntry } from '@/components/operation/AttemptEntry';
 import { operationalBackTarget, withOperationalReturnTo, withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import {
   ArrowLeft,
@@ -74,9 +76,10 @@ export default function RouteDetailsPage() {
   const deliveries = useMemo(
     () =>
       allDeliveries
-        .filter((item) => item.route_id === id && !isCancelledSiteDelivery(item)),
+        .filter((item) => item.route_id === id && !isCancelledSiteDelivery(item) && !isAwaitingRedelivery(item)),
     [allDeliveries, id],
   );
+  const returnedCount = useMemo(() => allDeliveries.filter((item) => item.route_id === id && isAwaitingRedelivery(item)).length, [allDeliveries, id]);
   const physicalStops = useMemo(() => groupDeliveriesByStop(deliveries), [deliveries]);
   const transferDestinations = useMemo(() => allRoutes.filter(item => item.status === 'aberta' && item.id !== id && route && routeOperationalDateKey(item) === routeOperationalDateKey(route)), [allRoutes, id, route]);
   const startRoute = useAppStore((state) => state.startRoute);
@@ -429,6 +432,10 @@ export default function RouteDetailsPage() {
           </span>
         </div>
 
+        {returnedCount > 0 && <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo('/entregas/retornos', true))} className="mb-2 flex min-h-11 w-full items-center justify-between rounded-xl border border-amber-500/25 bg-amber-500/[.07] px-3 text-xs font-bold text-amber-200">
+          <span>{returnedCount} {returnedCount === 1 ? 'pedido voltou à loja' : 'pedidos voltaram à loja'}</span><span>Replanejar ›</span>
+        </button>}
+
         <div className="space-y-2">
           {visibleStopGroups.map((stop, index) => {
             const allDone = stop.pending.length === 0;
@@ -508,6 +515,7 @@ export default function RouteDetailsPage() {
                     </Link>
                   ))}
                 </div>
+                {stop.pending.length > 0 && <div className="px-3 pb-2 empty:hidden"><AttemptEntry route={route} deliveries={stop.deliveries} /></div>}
                 {route.status === 'aberta' && stop.pending.length > 0 && isSuperadminUid(ownerUid) && (
                   <div className="border-t border-zinc-800/70 px-3 py-2">
                     {stop.completed.length ? (
@@ -558,7 +566,7 @@ export default function RouteDetailsPage() {
             </button>
           )}
 
-          {deliveries.length === 0 && (
+          {deliveries.length === 0 && returnedCount === 0 && (
             <PremiumEmptyState compact icon={<Package size={22}/>} title="Nenhuma entrega vinculada"/>
           )}
         </div>

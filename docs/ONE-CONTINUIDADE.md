@@ -95,6 +95,8 @@ Quem assumir lê `AGENTS.md`, inclusive "Especificações aprovadas", e herda to
 | D04: encerramento humano do retorno com reembolso registrado | implementado para pedidos manuais e de plataforma, aguardando certificação; pedido do Site é cancelado pelo Admin do Site. Não implementado: o reembolso registrado não entra no caixa nem nos relatórios. Tela ainda não conferida visualmente |
 | Integridade em retentativas (estoque, remuneração, caixa) | parcial: certificado em teste de comportamento (devolver, reenviar, concluir, desfazer, repetir); não exercitado: concorrência entre aparelhos, correção depois de acerto registrado, pagamento confirmado e reembolso |
 | Projeções zeradas (compra → estoque → preços → entrega → acerto) | jornada reproduzida no app com emuladores; causas corrigidas: "Conferido" no formulário prendia a compra fora do saldo; recebido sem lançamento sumia da reposição; custo desconhecido aparecia como R$ 0,00; regra de pagamento sem valor era salva e exibida como bruto R$ 0,00. Saldo, preço e valor conferem em sessão nova. O "0 paradas" não se reproduziu (1 parada confirmada). Não exercitado: compra por embalagem/peso, produto com unidade alterada depois de compras, dois aparelhos |
+| Tentativa frustrada alcançável fora do Início (parecer, item 5) | implementado e exercitado com emuladores: "Não consegui entregar" na ficha do pedido e na parada da rota; devolvido sai das paradas, totais e valores a receber da rota e é listado para replanejar |
+| Importação: Keeta com letras, texto rotulado e repetido no mesmo lote | implementado, coberto por teste de comportamento; lote do parecer reconstruído (o original não está disponível) |
 | Movimentar estoque e produto indisponível (ME04) | parcial: becos sem saída corrigidos; o caso exato do parecer não foi reproduzido (f9981df9) |
 | Diagnóstico na homologação e selo permanente (ME05, ME06) | implementado, aguardando certificação (9d9e810b) |
 | Controle de detalhes da parada | implementado; conferido em captura 320 px (c96a78ec) |
@@ -104,6 +106,5 @@ Quem assumir lê `AGENTS.md`, inclusive "Especificações aprovadas", e herda to
 | D05: link durante o pedido e 48 h após o encerramento; cada credencial vale no máximo 30 dias; renovação só pela loja | implementado, aguardando certificação conjunta; capacidade link_policy='reusable_v1' desligada; emissão automática segue de uso único |
 | Ligeiro aponta pedido aberto há mais de 30 dias, sem encerrar | implementado, aguardando certificação |
 | Nova rota com toque duplo; erros crus do Firebase em inglês | implementado, aguardando certificação (0ba375ff, f947005e) |
-| Integridade de estoque e financeiro em retentativas | não implementado |
 | Ligeiro transversal, ME08–ME13, mensagens e imagens | parcial (patrimônio anterior), não reconciliado nesta rodada |
 | Caderno Ligeiro R6 (142 páginas) | leitura parcial: páginas 1–31, 36–37 e 49–58; L01–L28 estão todos "homologação pendente"; reconciliação não concluída |

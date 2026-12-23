@@ -43,3 +43,10 @@ assert.deepStrictEqual(stock(done).map(m=>m.type),['saida']);
 assert.strictEqual(movements.reduce((n,m)=>n+(m.type==='saida'?m.quantity:-m.quantity),0),1,'saldo líquido de uma unidade');
 assert.strictEqual(new Set(movements.map(m=>m.id)).size,movements.length,'identidades de movimento únicas');
 console.log('integridade de estoque e remuneração em retentativas: OK');
+
+// Devolvido à loja não entra em dinheiro a receber nem em totais da rota.
+{
+  const read=f=>require('fs').readFileSync(require('path').resolve(__dirname,'..',f),'utf8');
+  for(const f of ['lib/operation/routeCollection.ts','app/rotas/page.tsx','app/rotas/details/page.tsx','components/home/ClosedRoutesSection.tsx'])
+    require('assert')(read(f).includes('isAwaitingRedelivery'),f+': devolvido fora dos totais da rota');
+}

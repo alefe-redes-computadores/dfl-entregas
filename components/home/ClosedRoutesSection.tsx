@@ -7,6 +7,7 @@ import type { Delivery, Motoboy, Route } from '@/types';
 import { LazyClosedRouteCard } from '@/components/home/LazyClosedRouteCard';
 import { firstValidTimestamp } from '@/lib/reports/time';
 import { deliveryEconomicValue } from '@/lib/delivery-finance';
+import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { readVisualLimit, writeVisualLimit } from '@/lib/operation/visual-session';
 
@@ -57,10 +58,10 @@ export function ClosedRoutesSection({
   }, [visibleRoutes,motoboys]);
   const motoboyById = useMemo(() => new Map(motoboys.map(item => [item.id, item])), [motoboys]);
   const showGroups = !motoboyFilter;
-  const counts=useMemo(()=>{const map=new Map<string,number>();for(const d of deliveries||[]){if(d.route_id)map.set(d.route_id,(map.get(d.route_id)||0)+1);}return map;},[deliveries]);
+  const counts=useMemo(()=>{const map=new Map<string,number>();for(const d of deliveries||[]){if(d.route_id&&!isAwaitingRedelivery(d))map.set(d.route_id,(map.get(d.route_id)||0)+1);}return map;},[deliveries]);
 
   // DE12: valor comercial dos pedidos; rota finalizada não significa quitada.
-  const values=useMemo(()=>{const map=new Map<string,number>();for(const d of deliveries||[]){if(d.route_id&&!isCancelledSiteDelivery(d))map.set(d.route_id,(map.get(d.route_id)||0)+deliveryEconomicValue(d));}return map;},[deliveries]);
+  const values=useMemo(()=>{const map=new Map<string,number>();for(const d of deliveries||[]){if(d.route_id&&!isCancelledSiteDelivery(d)&&!isAwaitingRedelivery(d))map.set(d.route_id,(map.get(d.route_id)||0)+deliveryEconomicValue(d));}return map;},[deliveries]);
   const valueFor=(id:string)=>!deliveries||privacy?undefined:values.get(id);
 
   return (
