@@ -13,14 +13,16 @@ const products=Array.from({length:500},(_,i)=>({id:'p-'+i,name:'Produto Sintéti
 const motoboys=Array.from({length:10},(_,i)=>({id:'m-'+i,name:'Entregador '+i,active:true}));
 const data={deliveries,customers,routes,products,motoboys};
 const queries=['100033','pedido 100033','Cliente Sintético 12','sintetico cliente 12','Rua Sintética 2','Cliente 33','34900000012','Pedidos às 15:00','Pedidos por volta das 15:30','Produto 42','7890000000042','Rota 7','Entregador 2','esto','não existe','delivery-7722'];
-if(baseline)for(const q of queries)assert.deepEqual(candidate.searchAssistantSnapshotPremium(q,data,40),baseline.searchAssistantSnapshotPremium(q,data,40),'rank parity: '+q);
+// Rótulo "Pedido X · Nome" (quando o cadastro também aparece) é só apresentação: desfeito antes de comparar.
+const unlabel=rows=>rows.map(r=>{const found=r.kind==='delivery'&&/^(Pedido [^·]+?) · (.+)$/.exec(r.title);return found?{...r,title:found[2],detail:[found[1],r.detail].filter(Boolean).join(' · ')}:r;});
+if(baseline)for(const q of queries)assert.deepEqual(unlabel(candidate.searchAssistantSnapshotPremium(q,data,40)),baseline.searchAssistantSnapshotPremium(q,data,40),'rank parity: '+q);
 const direct=candidate.searchAssistantSnapshotPremium('100033',data,40);
 const links=candidate.relatedAssistantRecords('100033',direct,data);
 assert(links.some(x=>x.id==='customer:c-33'));assert(links.some(x=>x.id==='route:r-33'));assert(links.some(x=>x.id==='motoboy:m-3'));
 const ambiguous={...data,deliveries:[...deliveries,{...deliveries[33],id:'another-platform'}]};
 assert.deepEqual(candidate.relatedAssistantRecords('100033',candidate.searchAssistantSnapshotPremium('100033',ambiguous,40),ambiguous),[]);
 assert.deepEqual(candidate.relatedAssistantRecords('100033',direct,{...data,customers:[],routes:[],motoboys:[]}),[]);
-const original=deliveries[33].customer_name;deliveries[33].customer_name='Nome alterado sintético';assert(candidate.searchAssistantSnapshotPremium('Nome alterado',data,40).some(x=>x.id==='delivery:delivery-33'));if(baseline)assert.deepEqual(candidate.searchAssistantSnapshotPremium('Nome alterado',data,40),baseline.searchAssistantSnapshotPremium('Nome alterado',data,40));deliveries[33].customer_name=original;
+const original=deliveries[33].customer_name;deliveries[33].customer_name='Nome alterado sintético';assert(candidate.searchAssistantSnapshotPremium('Nome alterado',data,40).some(x=>x.id==='delivery:delivery-33'));if(baseline)assert.deepEqual(unlabel(candidate.searchAssistantSnapshotPremium('Nome alterado',data,40)),baseline.searchAssistantSnapshotPremium('Nome alterado',data,40));deliveries[33].customer_name=original;
 const measure=(api)=>{const times=[];for(let round=0;round<3;round++)for(const query of queries){const t=perf.now();api.searchAssistantSnapshotPremium(query,data,40);times.push(perf.now()-t);}times.sort((a,b)=>a-b);return {samples:times.length,p50:+times[Math.floor(times.length*.5)].toFixed(3),p95:+times[Math.floor(times.length*.95)].toFixed(3)};};
 // Warm both on the same immutable synthetic snapshot; no arbitrary speed threshold.
 if(baseline){const old=measure(baseline),next=measure(candidate);
