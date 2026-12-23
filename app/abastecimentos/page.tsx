@@ -23,6 +23,8 @@ import {
   Wallet,
   Boxes,
 } from 'lucide-react';
+import { ContextualAssistantCard } from '@/components/assistant/ContextualAssistantCard';
+import { receivingContextSignals } from '@/lib/operation/contextual-signals';
 import { useAppStore } from '@/store/useAppStore';
 import { StockSupplierIcon } from '@/components/stock-supplies/StockSupplierIcon';
 import {
@@ -184,6 +186,8 @@ export default function StockSuppliesPage() {
   return (
     <div className="dfl-page">
       <PageHeader title="Compras" eyebrow="Histórico de aquisição" tone="amber" to="/loja" onBack={()=>router.replace('/loja')} globalSearch={false} action={<div className="flex items-center gap-2"><button type="button" aria-label="Estoque" title="Estoque" onClick={()=>router.push('/estoque')} className="grid h-11 w-11 place-items-center rounded-xl border border-emerald-500/25 text-emerald-300"><Boxes size={17}/></button><CreateAction compact label="Nova compra" href="/abastecimentos/novo" tone="amber" kind="purchase"/></div>}/>
+
+      <ContextualAssistantCard scope="compras" signals={receivingContextSignals({awaiting:supplies.filter(s=>s.status==='recebido'&&!s.stock_integrated_at&&!s.stock_reversed_at).length})} onAction={()=>selectMetric(true)}/>
 
       <section className="flex items-center justify-between rounded-[20px] border border-zinc-800 bg-zinc-900/50 px-3 py-2">
         <button

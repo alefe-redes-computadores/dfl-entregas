@@ -21,4 +21,9 @@ assert.strictEqual(stockValueLabel([p(0)],money),'R$ 0.00','zero legítimo conti
 const read=f=>fs.readFileSync(path.join(root,f),'utf8');
 assert(/key !== 'conferido' \|\| initial\?\.status === 'conferido'/.test(read('components/stock-supplies/StockSupplyForm.tsx')),'Conferido só pela conferência');
 assert(/disabled=\{busy\|\|!name\.trim\(\)\|\|ruleWithoutValue\}/.test(read('components/motoboys/MotoboyForm.tsx')),'regra sem valor não é salva');
+const signals=load(path.join(root,'lib/operation/contextual-signals.ts'));
+assert.deepStrictEqual(signals.receivingContextSignals({awaiting:0}),[],'sem fato, sem aviso');
+assert.strictEqual(signals.receivingContextSignals({awaiting:1})[0].title,'1 compra recebida fora do estoque');
+assert.deepStrictEqual(signals.repeatedCustomerContextSignals({customers:[{name:'A',phone:'(34) 99999-0000'},{name:'B',phone:'5534999990000'},{name:'C',phone:''}]}).map(s=>s.target),['34999990000']);
+assert.deepStrictEqual(signals.repeatedCustomerContextSignals({customers:[{name:'A',phone:''},{name:'B',phone:''}]}),[]);
 console.log('projeções zeradas: causas protegidas');

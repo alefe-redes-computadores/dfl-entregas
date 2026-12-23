@@ -134,3 +134,22 @@ export function inboxContextSignals(input: {
   if (manualReady) items.push({ id: 'r235:inbox:manual-ready', title: 'Importações prontas', message: `${plural(manualReady, 'rascunho está pronto', 'rascunhos estão prontos')} para revisão antes de lançar.`, action: 'Conferir prontos', target: 'manual-ready', tone: 'emerald' });
   return items;
 }
+
+/** Compra que chegou e ainda não entrou no saldo. */
+export function receivingContextSignals(input: { awaiting: number }): ContextualSignal[] {
+  const count = safeCount(input.awaiting);
+  return count ? [{ id: 'purchases:awaiting-check', title: `${plural(count, 'compra recebida fora do estoque', 'compras recebidas fora do estoque')}`, message: 'Confira e lance para o saldo e os preços considerarem.', action: 'Ver o que falta conferir', target: 'conferir', tone: 'amber' }] : [];
+}
+
+/** Mesmo telefone em mais de um cadastro: aponta, não funde. */
+export function repeatedCustomerContextSignals(input: { customers: readonly { name: string; phone?: string | null }[] }): ContextualSignal[] {
+  const byPhone = new Map<string, string[]>();
+  for (const customer of input.customers) {
+    const phone = String(customer.phone || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
+    if (phone.length >= 10) byPhone.set(phone, [...(byPhone.get(phone) || []), customer.name]);
+  }
+  const groups = [...byPhone.entries()].filter(([, names]) => names.length > 1);
+  if (!groups.length) return [];
+  const [phone, names] = groups[0];
+  return [{ id: `customers:same-phone:${groups.length}`, title: `${plural(groups.length, 'telefone repetido em cadastros', 'telefones repetidos em cadastros')}`, message: `${names.slice(0, 2).join(' e ')} usam o mesmo número. Confira antes de juntar ou manter.`, action: 'Ver cadastros', target: phone, tone: 'sky' }];
+}
