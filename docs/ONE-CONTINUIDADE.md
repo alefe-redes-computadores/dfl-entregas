@@ -184,5 +184,6 @@ Fila: `docs/ONE-ORDEM-UNICA-V2-20261223.md`. "Aguardando certificação" = imple
 | Ligeiro em Despesas, Fornecedores e Motoboys com fato e ação | parcial: faltam Preços, Equipe, Saúde e a união com a DFL Intelligence |
 | Rótulo truncado do simulador de preços | aguardando certificação |
 | Seletor de endereço sem folha branca nativa | a verificar |
-| Cadastro unificado (Nova entrega, Nova rota, Despesa) | parcial: Nova entrega e Nova rota no desenho; Despesa pendente |
-| Minha Loja sem repetições; toasts sem cobrir o título | a fazer |
+| Cadastro unificado (Nova entrega, Nova rota, Despesa) | aguardando certificação |
+| Toasts abaixo do título | aguardando certificação |
+| Minha Loja sem zeros e indicadores repetidos; Motoboys com menos blocos | a fazer |
