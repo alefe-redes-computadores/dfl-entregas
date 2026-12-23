@@ -1,4 +1,5 @@
 'use client';
+import { LigeiroNote } from '@/components/assistant/LigeiroNote';
 import { Suspense,useMemo, useRef, useState } from 'react';
 import { useRouter,useSearchParams } from 'next/navigation';
 import { Edit3, Plus, Save, Search, X, ChevronDown, Archive, ArchiveRestore } from 'lucide-react';
@@ -111,6 +112,7 @@ function SuppliersContent() {
       <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-600" size={18} />
       <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar fornecedor" aria-label="Buscar fornecedor" className="min-h-12 w-full rounded-2xl border border-zinc-800 bg-zinc-900 pl-12 pr-4 text-zinc-100 outline-none focus:border-amber-500" />
     </div>}
+    {groups.some(group => group.others.length) && <div className="mb-2"><LigeiroNote domain="estoque" text={`${groups.filter(group => group.others.length).length === 1 ? '1 fornecedor tem' : groups.filter(group => group.others.length).length + ' fornecedores têm'} cadastro repetido. Nada foi fundido: confira em cada um antes de arquivar.`} /></div>}
     <div className="space-y-2">
       {groups.length === 0 && <p className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-5 text-sm text-zinc-400">Nenhum fornecedor encontrado.</p>}
       {groups.map(({ primary: supplier, others }) => {

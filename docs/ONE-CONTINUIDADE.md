@@ -177,3 +177,12 @@ Fila: `docs/ONE-ORDEM-UNICA-V2-20261223.md`. "Aguardando certificação" = imple
 | --- | --- |
 | Compra futura explicada, com o que cada contagem soma | aguardando certificação |
 | Caixa de Entrada: histórico recolhido e estado vazio com ação | aguardando certificação |
+
+| Item (bloco D, Entregas) | Estado |
+| --- | --- |
+| Uma cor para criar em todos os módulos (amarelo) | parcial: botões de criar; interruptores e importadores ainda variam |
+| Ligeiro em Despesas, Fornecedores e Motoboys com fato e ação | parcial: faltam Preços, Equipe, Saúde e a união com a DFL Intelligence |
+| Rótulo truncado do simulador de preços | aguardando certificação |
+| Seletor de endereço sem folha branca nativa | a verificar |
+| Cadastro unificado (Nova entrega, Nova rota, Despesa) | parcial: Nova entrega e Nova rota no desenho; Despesa pendente |
+| Minha Loja sem repetições; toasts sem cobrir o título | a fazer |

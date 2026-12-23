@@ -1,5 +1,6 @@
 // DFL V111 R51 — cards leves; histórico completo e autoridade de vínculo preservados.
 'use client';
+import { LigeiroNote } from '@/components/assistant/LigeiroNote';
 import { PeopleViews } from '@/components/team/PeopleViews';
 import {SearchEverywhere} from '@/components/layout/SearchEverywhere';
 import {OperationEmptyState} from '@/components/operation/OperationEmptyState';
@@ -90,6 +91,7 @@ function MotoboysPageView() {
         <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-amber-500/15 text-[11px] font-black tabular-nums text-amber-300">{index+1}</span><span className="min-w-0 flex-1">{step.title}</span><ChevronRight size={17} className="shrink-0 text-zinc-500"/>
       </button>)}
     </section>}
+    {isOwner&&!settlementsOnly&&pendingIds.size>0&&<LigeiroNote domain="financeiro" text={`${pendingIds.size} ${pendingIds.size===1?'entregador tem acerto':'entregadores têm acerto'} a conferir neste dia.`} action="Ver só os pendentes" onAction={()=>router.replace('/motoboys?filter=acertos',{scroll:false})}/>}
     {/* Um painel só: os mesmos seis indicadores, sem uma caixa por número. */}
     <section aria-label="Indicadores da equipe" className="rounded-2xl border border-zinc-800 bg-zinc-900/45 px-3 py-2.5">
       <div className="grid grid-cols-3 gap-x-2 gap-y-2.5">

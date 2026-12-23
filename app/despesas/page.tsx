@@ -1,4 +1,5 @@
 'use client';
+import { LigeiroNote } from '@/components/assistant/LigeiroNote';
 import { ExpenseDetailSheet } from '@/components/expenses/ExpenseDetailSheet';
 import {OperationEmptyState} from '@/components/operation/OperationEmptyState';
 import {useFilterDraft} from '@/hooks/useFilterDraft';
@@ -279,7 +280,7 @@ export default function ExpensesPage() {
     <div className="dfl-page">
       <PageHeader title="Despesas" eyebrow="Custos da operação" tone="rose" to="/loja" backLabel="Voltar para Minha Loja" onBack={()=>router.replace('/loja')} action={<button type="button" onClick={exportPdf} className="dfl-icon-button" aria-label="Exportar despesas em PDF"><FileDown size={18}/></button>}/>
 
-      <button type="button" onClick={()=>router.push('/despesas/novo')} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-rose-500 text-sm font-black text-white active:scale-[.98]"><Plus size={18}/>Nova despesa</button>
+      <button type="button" onClick={()=>router.push('/despesas/novo')} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-amber-400 text-sm font-black text-zinc-950 active:scale-[.98]"><Plus size={18}/>Nova despesa</button>
       <section className="flex items-center justify-between rounded-[20px] border border-zinc-800/80 bg-zinc-900/45 p-2">
         <button onClick={() => moveMonth(-1)} className="dfl-icon-button h-9 w-9">
           <ChevronLeft size={17} />
@@ -336,6 +337,8 @@ export default function ExpensesPage() {
         </div>
       </section>
 
+      {(() => { const totals = new Map<string, number>(); for (const item of monthly) totals.set(item.type, (totals.get(item.type) || 0) + item.amount); const top = [...totals].sort((a, b) => b[1] - a[1])[0]; if (!top || monthly.length < 2) return null; const total = [...totals.values()].reduce((a, b) => a + b, 0); const label = (META[top[0] as OperationalExpenseType] || META.outro).label;
+        return <LigeiroNote domain="financeiro" text={`${label} é o maior gasto do mês: ${money(top[1])} de ${money(total)}.`} action="Ver só essa categoria" onAction={() => { filterDraft.begin(); setType(top[0] as OperationalExpenseType); filterDraft.cancel(); }} />; })()}
       <button type="button" aria-expanded={analyticsOpen} onClick={()=>setAnalyticsOpen(v=>!v)} className="mb-3 flex min-h-11 w-full items-center justify-between rounded-xl border border-zinc-800 bg-zinc-900/40 px-3.5 text-left text-xs font-black text-zinc-200"><span>Detalhamento do mês · categorias e motoboys</span><span className="text-[10px] text-zinc-500">{analyticsOpen?'Recolher':'Analisar'}</span></button>
       </>}
 
