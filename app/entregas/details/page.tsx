@@ -85,7 +85,8 @@ import { r76KitchenPlan } from '@/lib/integration/r76KitchenPolicy';
 import { isManualMarketplacePickup } from '@/lib/integration/manualPickupPolicy';
 import { detailActionState } from '@/lib/operation/detail-action-state';
 import { deriveDeliveryPaymentState } from '@/lib/delivery-finance';
-import { RedeliveryFeeNotice } from '@/components/operation/RedeliveryFeeNotice';
+import { OrderFinanceSummary } from '@/components/operation/OrderFinanceSummary';
+import { redeliveryFeeDueCents } from '@/lib/delivery-finance';
 import {OrderCommunicationPanel} from '@/components/messaging/OrderCommunicationPanel';
 import {orderRecipient,maskContact} from '@/lib/operation/order-contact-scope';
 
@@ -624,91 +625,36 @@ function DeliveryDetailsContent() {
           </p>
         </section>
       )}
-      {isTrackingOwner && (
-        <details className="rounded-xl border border-zinc-800 p-2"><summary className="cursor-pointer px-2 py-1 text-xs text-zinc-500">Acompanhamento e suporte</summary><button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/mais/acompanhamento?id=${encodeURIComponent(delivery.id)}`,true))}
-          className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl border border-cyan-500/20 bg-cyan-500/[.045] px-4 text-left text-xs font-black text-cyan-200"
-        >
-          <span className="flex items-center gap-2"><ShieldCheck size={17}/> Consultar acompanhamento</span>
-          <ChevronRight size={16} className="text-cyan-300" />
-        </button></details>
-      )}
-      {channel === 'site' && delivery.external_order_id && (
-        <button type="button" onClick={() => void openDflAdmin()} disabled={openingAdmin} className="flex w-full items-center justify-between gap-3 rounded-[20px] border border-sky-500/20 bg-sky-500/[0.07] px-4 py-3 text-left active:scale-[0.99] disabled:cursor-wait disabled:opacity-70">
-          <span className="min-w-0"><span className="block text-[9px] font-black text-sky-400">Ecossistema DFL</span><strong className="mt-1 block truncate text-sm text-zinc-100">{openingAdmin ? 'Abrindo DFL Admin…' : 'Abrir pedido no DFL Admin'}</strong></span>
-          <ExternalLink size={18} className="shrink-0 text-sky-400" />
-        </button>
-      )}
-
-      <section
-        className={`rounded-[24px] border p-5 ${
-          delivery.completed
-            ? 'border-emerald-500/25 bg-emerald-500/[0.06]'
-            : 'border-amber-500/25 bg-amber-500/[0.05]'
-        }`}
-      >
-        <div className="flex min-w-0 items-start justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <DeliveryOriginBadge channel={channel} square/>
-
-            <div className="min-w-0">
-              <p className="text-xs font-bold uppercase text-zinc-500">
-                {deliveryShortChannel(channel)}
-              </p>
-              <p className="mt-0.5 break-words text-base font-black leading-snug text-zinc-100 sm:text-lg">
-                {visibleOrderReference}
-              </p>
-            </div>
+      <section aria-label="Situação do pedido" className="space-y-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <DeliveryOriginBadge channel={channel} square/>
+          <div className="min-w-0 flex-1">
+            <p className="break-words text-base font-black leading-snug text-zinc-100">{visibleOrderReference}</p>
+            <p className="mt-0.5 flex items-center gap-1.5 text-xs text-zinc-500"><ModeIcon size={13} aria-hidden="true"/>{deliveryShortChannel(channel)} · {modeLabel}</p>
           </div>
-
-          <span
-            className={`max-w-[148px] rounded-full px-3 py-1 text-center text-[10px] font-black uppercase leading-snug ${
-              delivery.completed
-                ? 'bg-emerald-500/15 text-emerald-400'
-                : 'bg-amber-500/15 text-amber-400'
-            }`}
-          >
-            {cancelled ? 'Cancelado' : delivery.completed ? 'Concluído' : mode === 'pickup' && delivery.pickup_ready_at ? 'Pronto' : logistics && operationalStartedAt ? 'Em rota' : channel === 'site' && logistics ? (route ? 'Aguardando saída' : 'Aguardando rota') : 'Pendente'}
+          <span className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-black ${cancelled ? 'bg-red-500/15 text-red-300' : delivery.completed ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300'}`}>
+            {cancelled ? 'Cancelado' : delivery.completed ? (logistics ? 'Entregue' : 'Concluído') : mode === 'pickup' && delivery.pickup_ready_at ? 'Pronto' : logistics && operationalStartedAt ? 'Em rota' : channel === 'site' && logistics ? (route ? 'Aguardando saída' : 'Aguardando rota') : 'Pendente'}
           </span>
+          {channel === 'site' && delivery.external_order_id && (
+            <button type="button" onClick={() => void openDflAdmin()} disabled={openingAdmin} aria-label="Abrir pedido no DFL Admin" title="Abrir pedido no DFL Admin" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-sky-300 active:bg-zinc-900 disabled:opacity-50">
+              {openingAdmin ? <Loader2 size={18} className="animate-spin"/> : <ExternalLink size={18}/>}
+            </button>
+          )}
         </div>
-
-        <div className="mt-4 flex items-center gap-2 rounded-2xl border border-zinc-800 bg-zinc-950/45 p-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-800 text-zinc-300">
-            <ModeIcon size={17} />
-          </div>
-          <div>
-            <p className="text-[10px] font-black text-zinc-500">
-              Modalidade
-            </p>
-            <p className="mt-0.5 text-sm font-black text-zinc-100">{modeLabel}</p>
-          </div>
-        </div>
-
-        {channel === 'site' && (
-          <div className="mt-3 rounded-2xl border border-cyan-500/20 bg-cyan-500/[0.05] p-3" aria-label="Preparo comercial informado pelo Site">
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-[10px] font-black text-cyan-300">Preparo no Site</span>
-              <strong className="text-right text-sm font-black text-zinc-100">
-                {delivery.site_order_status ? siteStatusLabel(delivery.site_order_status) : 'Aguardando sincronização'}
-              </strong>
-            </div>
-            <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">Etapa comercial recebida do Site. Prontidão não significa saída da rota.</p>
-          </div>
+        {/* Etapa comercial só informa enquanto o pedido está aberto; depois de concluído ela contradiz a operação. */}
+        {channel === 'site' && !cancelled && !delivery.completed && delivery.site_order_status && (
+          <p className="text-xs text-zinc-400" aria-label="Preparo comercial informado pelo Site">No Site: <strong className="text-zinc-100">{siteStatusLabel(delivery.site_order_status)}</strong>{!operationalStartedAt && ' · a saída da rota é registrada aqui'}</p>
         )}
-
-        <div className="mt-5 grid grid-cols-2 gap-3">
-          <div>
-            <p className="text-[10px] uppercase text-zinc-500">Valor</p>
-            <p className="text-xl font-black text-emerald-400">{cancelled ? money(0) : money(customerCharge)}</p>{cancelled && <p className="mt-1 text-xs text-zinc-500">Valor original: {money(customerCharge)}</p>}{!cancelled && subsidy > 0 && <p className="mt-1 text-[10px] text-zinc-500">Total econômico {money(delivery.value)} · iFood {money(subsidy)}</p>}
-          </div>
-          <div>
-            <p className="text-[10px] uppercase text-zinc-500">Pagamento</p>
-            <p className="mt-1 flex items-center gap-1.5 text-sm font-bold first-letter:uppercase text-zinc-200">
+        <OrderFinanceSummary delivery={delivery} confirmed={paymentConfirmed && !cancelled}
+          amount={cancelled ? money(0) : money(customerCharge)}
+          note={cancelled ? <p className="mt-1 text-xs text-zinc-500">Valor original: {money(customerCharge)}</p> : subsidy > 0 ? <p className="mt-1 text-[10px] text-zinc-500">Total econômico {money(delivery.value)} · iFood {money(subsidy)}</p> : null}
+          status={<>
+            <span className="inline-flex items-center justify-end gap-1.5 first-letter:uppercase">
               {mode==='external_delivery'?<ShoppingBag size={15}/>:<PaymentIcon size={15}/>}
-              {mode==='external_delivery'?'Recebimento pela plataforma':paymentConfirmed ? (delivery.payment_method==='pix'?'Pix confirmado · não cobrar':'Pagamento confirmado') : isCardPickup && delivery.completed ? 'Cartão · recebimento a conferir' : delivery.payment_method}
-            </p>
-          </div>
-        </div>
-        <RedeliveryFeeNotice delivery={delivery} />
+              {mode==='external_delivery'?'Recebimento pela plataforma':paymentConfirmed ? (delivery.payment_method==='pix'?'Pix confirmado':'Pagamento confirmado') : isCardPickup && delivery.completed ? 'Cartão · recebimento a conferir' : delivery.payment_method}
+            </span>
+            {paymentConfirmed && !cancelled && mode!=='external_delivery' && <span className="mt-0.5 block text-xs font-normal text-zinc-500">{redeliveryFeeDueCents(delivery) ? 'Não cobrar o pedido de novo' : 'Não cobrar'}</span>}
+          </>} />
       </section>
 
       <OrderDetailTabBar value={orderTab} onChange={setOrderTab} available={orderTabs} attention={orderTabAttention}/>
@@ -797,7 +743,8 @@ function DeliveryDetailsContent() {
 
       <OrderDetailPane tab="pedido" active={orderTab}>
       <section className="overflow-hidden rounded-[24px] border border-zinc-800 bg-zinc-900/40">
-        <InfoRow icon={UserRound} label="Cliente" value={name} avatar={customer ? <ProfileAvatar value={customer.avatar} /> : undefined} onClick={customer ? () => router.push(withCurrentOperationalReturnTo(`/clientes/details?id=${encodeURIComponent(customer.id)}`,true)) : undefined} />
+        {/* Sem cadastro, o nome já está no título da ficha. */}
+        {customer && <InfoRow icon={UserRound} label="Cliente" value={name} avatar={<ProfileAvatar value={customer.avatar} />} onClick={() => router.push(withCurrentOperationalReturnTo(`/clientes/details?id=${encodeURIComponent(customer.id)}`,true))} />}
         <InfoRow icon={Phone} label="Contato do pedido" value={maskContact(delivery.phone)} />
 
         {logistics && (
@@ -936,7 +883,7 @@ function DeliveryDetailsContent() {
         </div>
       </section>}
       <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-4" aria-label="Ação operacional do pedido">
-        <div className="mb-4 flex items-start justify-between gap-3">
+        {(!delivery.completed || cancelled) && <div className="mb-4 flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[10px] font-black text-zinc-500">{delivery.completed||cancelled?'Encerramento':'Próximo passo'}</p>
             <h2 className="mt-1 text-sm font-black text-zinc-100">
@@ -948,7 +895,7 @@ function DeliveryDetailsContent() {
               {routeIsClosed ? 'Rota fechada' : routeNotStarted ? 'Rota não iniciada' : 'Em rota'}
             </span>
           )}
-        </div>
+        </div>}
 
         {actionState === 'pickup_prepare' && !canManageKitchen && (
           <button type="button" onClick={markPickupReady}
@@ -983,18 +930,18 @@ function DeliveryDetailsContent() {
 
         {actionState === 'completed' && (
           <>
-            <div role="status" className="flex items-center gap-3 rounded-2xl border border-zinc-700/70 bg-zinc-950/45 p-3.5">
+            <div role="status" className="flex items-center gap-3">
               <CheckCircle2 size={21} className="shrink-0 text-emerald-400" />
-              <div className="min-w-0">
-                <p className="text-sm font-black text-zinc-100">{mode === 'pickup' ? 'Retirada concluída' : 'Pedido concluído'}</p>
-                {Boolean(delivery.completed_at) && <p className="mt-1 text-xs text-zinc-500">{dateTime(delivery.completed_at)}</p>}
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-black text-zinc-100">{mode === 'pickup' ? 'Retirada concluída' : mode === 'delivery' ? 'Entrega concluída' : 'Atendimento concluído'}</p>
+                {Boolean(delivery.completed_at) && <p className="mt-0.5 text-xs text-zinc-500">{dateTime(delivery.completed_at)}</p>}
               </div>
+              <button type="button" onClick={handleCompletionAction} disabled={isCompleting || routeIsClosed} aria-label="Desfazer conclusão"
+                className="min-h-11 shrink-0 rounded-xl px-3 text-xs font-bold text-zinc-400 active:bg-zinc-800 disabled:opacity-40">
+                {isCompleting ? 'Desfazendo conclusão…' : 'Desfazer'}
+              </button>
             </div>
-            <button type="button" onClick={handleCompletionAction} disabled={isCompleting || routeIsClosed}
-              className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-800 bg-transparent text-xs font-semibold text-zinc-400 active:bg-zinc-800 disabled:opacity-40">
-              {isCompleting ? 'Desfazendo conclusão…' : 'Desfazer conclusão'}
-            </button>
-            {routeIsClosed && <p className="mt-2 text-center text-[11px] text-zinc-500">Reabra a rota para desfazer a baixa.</p>}
+            {routeIsClosed && <p className="mt-2 text-[11px] text-zinc-500">Reabra a rota para desfazer a baixa.</p>}
           </>
         )}
 
@@ -1086,6 +1033,10 @@ function DeliveryDetailsContent() {
           <InfoRow icon={AlertTriangle} label="Código deste pedido" value="Não informado — solicite ao cliente" />
         ) : null}
       </section>
+      {isTrackingOwner && <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(`/mais/acompanhamento?id=${encodeURIComponent(delivery.id)}`,true))}
+        className="flex min-h-12 w-full items-center gap-3 border-t border-zinc-800 text-left text-sm text-zinc-300">
+        <ShieldCheck size={17} className="text-zinc-500" aria-hidden="true"/><span className="flex-1">Histórico e acompanhamento</span><ChevronRight size={16} className="text-zinc-500" aria-hidden="true"/>
+      </button>}
       </OrderDetailPane>
       {/* Reserva o espaço da barra de ações fixa: nenhum conteúdo fica escondido embaixo dela. */}
       <div aria-hidden className="h-20" />
