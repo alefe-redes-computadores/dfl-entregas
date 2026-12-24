@@ -20,10 +20,10 @@ Estado: N = não implementado · P = parcial · I = implementado aguardando cert
 | V33 Menu "Ir para seção" (revisado, colorido) | Ícone e cor por seção; só seções do contexto; fecha por seleção, toque fora, voltar ou X | I |
 | V34 Bebidas do pedido (revisado) | Busca; linha com ícone de garrafa/lata por cadastro; − quantidade +; não cadastrada em acordeão; unidades; "Confirmar bebidas" azul | I |
 | V39 Ficha do produto | Saldo e equivalência em fardos; custo médio e valor; Movimentar/Comprar/Editar; mínimo e meta; linhas de navegação | N |
-| V40 Editar produto | Campos arredondados; embalagens; códigos e configurações recolhidos; "Salvar produto" verde | N |
+| V40 Editar produto | Campos arredondados; embalagens; códigos e configurações recolhidos; "Salvar produto" verde | I (laboratório pendente) |
 | V41 Nova compra | Ligeiro "Recuperei sua compra"; fornecedor; produtos com último preço; custos e observações; total; "Revisar compra" amarelo | P |
 | V42 Seleção | Fornecedor por categoria; produto com + | N |
-| V43 Detalhes da compra | Valor e situação; produtos; coleta vinculada; Ligeiro; "Conferir recebimento" verde | P |
+| V43 Detalhes da compra | Valor e situação; produtos; coleta vinculada; Ligeiro; "Conferir recebimento" verde | P (Ligeiro de saldo incluído) |
 | V44 Fornecedores | Busca; linha por fornecedor com ícone de categoria; duplicados nunca fundidos automaticamente | N |
 | V45 Ficha do fornecedor | Contato/Endereço/Comprar; históricos e coletas | N |
 | V46 Inteligência de preços | Produto selecionado, último preço, histórico; Ligeiro; evolução, comparação, variações; sem "melhor preço" sem base comparável | N |
@@ -83,7 +83,7 @@ Regras digitadas pelo dono: **o desenho da tela "Mais" (V74) é inferior ao atua
 | — | Transições | 100–280 ms, sem sombras residuais nem saltos | N |
 | V65 | DFL Intelligence | período; destaque do Ligeiro com números confirmados; análises por tema | N |
 | V66 | Ligeiro | busca; Atenção/Oportunidades/Histórico; só o que a operação real indicar | N |
-| V67 | Relatórios | período; pedidos por origem em barras; Ligeiro; temas; exportação sem pop-up | N |
+| V67 | Relatórios | período; pedidos por origem em barras; Ligeiro; temas; exportação sem pop-up | P (barras por origem e temas na visão geral; exportação no topo pendente) |
 | V68/V69 | Avisos e Atividade | abas, busca, filtros; erro antigo recuperado não vira problema atual | N |
 | V70 | Saúde do aplicativo | estados inicial/saudável/atenção; "Verificar agora" | N |
 | V71 | Sincronização | pendente/enviando/confirmada; local × envio × confirmação, conforme a arquitetura real | N |

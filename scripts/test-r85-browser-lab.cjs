@@ -1213,7 +1213,7 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
   await page.getByRole('textbox',{name:/Unidades avulsas por embalagem base/}).fill('100');
   await page.getByRole('button',{name:'Adicionar',exact:true}).click();
   await page.getByRole('textbox',{name:/Nome da apresentação/}).fill('Pacote com 500 unidades');
-  const editor=page.locator('section').filter({hasText:'Como você compra este produto?'});
+  const editor=page.locator('section').filter({hasText:'Embalagens de compra'});
   const unitPicker=editor.getByRole('button',{name:'Pacote',exact:true}).last();
   await unitPicker.click();await page.getByRole('option',{name:'Unidade',exact:true}).click();
   await page.getByRole('textbox',{name:'Conteúdo da forma de compra 1'}).fill('500');
@@ -1931,6 +1931,13 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     await viPage.waitForURL(u=>u.pathname==='/estoque/detalhes'&&u.searchParams.get('id')==='fixture-ok');
     await viPage.locator('summary').filter({hasText:'Compras e fornecedores'}).waitFor();
     await viPage.screenshot({path:path.join(artifacts,'vi-stock-record-'+width+'.png'),fullPage:true});
+    const recordUrl=viPage.url();
+    await viPage.goto(base+'/estoque/editar?id=fixture-ok',{waitUntil:'domcontentloaded',timeout:120000});
+    await viPage.getByRole('button',{name:'Salvar produto'}).waitFor();
+    assert(await viPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'product edit no horizontal overflow');
+    await viPage.screenshot({path:path.join(artifacts,'vi-stock-edit-'+width+'.png'),fullPage:true});
+    await viPage.goto(recordUrl,{waitUntil:'domcontentloaded',timeout:120000});
+    await viPage.locator('summary').filter({hasText:'Compras e fornecedores'}).waitFor();
     await viPage.locator('summary').filter({hasText:'Compras e fornecedores'}).click();
     const history=viPage.getByRole('region',{name:'Compras vinculadas'});
     await history.getByRole('button',{name:/Compras vinculadas/}).click();

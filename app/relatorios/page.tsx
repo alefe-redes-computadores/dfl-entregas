@@ -4,6 +4,7 @@ import { LigeiroNote } from '@/components/assistant/LigeiroNote';
 import { reportContextSignals, revenueExplanation } from '@/lib/operation/ligeiro-signals';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import {
   Activity,
   Banknote,
@@ -28,6 +29,8 @@ import { ReportChartCard } from '@/components/reports/ReportChartCard';
 import { OriginChart } from '@/components/reports/Charts/OriginChart';
 import { commercialOriginChartRows } from '@/lib/reports/commercial-origin-chart';
 import { ReportOrderPulse } from '@/components/reports/ReportOrderPulse';
+import { ReportOriginBars } from '@/components/reports/ReportOriginBars';
+import { ReportTopicLinks } from '@/components/reports/ReportTopicLinks';
 import { DataQualityCard } from '@/components/reports/DataQualityCard';
 import { NeighborhoodAuditPanel } from '@/components/reports/NeighborhoodAuditPanel';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -155,10 +158,11 @@ export default function RelatoriosPage() {
     <div className="relative flex flex-col gap-3 pb-28">
       <PageHeader root title="Relatórios" to="/" rootDescription="Desempenho da operação" action={<button type="button" onClick={()=>setPeriodOpen(true)} className="flex min-h-11 items-center gap-1.5 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3 text-xs font-bold text-emerald-300"><CalendarDays size={15}/>{currentPeriodLabel}<ChevronDown size={15}/></button>}/>
 
+      {activeTab !== 'geral' && (
       <section className="rounded-[24px] border border-zinc-800/80 bg-zinc-900/50 p-1.5">
         <div className="grid grid-cols-4 gap-1">
           <TabButton
-            active={activeTab === 'geral'}
+            active={false}
             onClick={() => setActiveTab('geral')}
             icon={<Activity size={13} />}
             label="Geral"
@@ -183,6 +187,7 @@ export default function RelatoriosPage() {
           />
         </div>
       </section>
+      )}
 
       <main className="flex min-w-0 flex-col gap-4">
         <section className="grid grid-cols-2 gap-3">
@@ -223,7 +228,9 @@ export default function RelatoriosPage() {
           />
         </section>
 
-        <ReportOrderPulse statuses={model.statuses} origins={model.origins} onStatus={(key) => setDrilldown({kind:'status',key,title:`Pedidos ${key.toLowerCase()}`,subtitle:'Pedidos reais deste período, com exclusões de teste respeitadas.'})} onOrigin={(key) => setDrilldown({kind:'origin',key,title:`Pedidos ${key}`,subtitle:'Origem comercial do pedido; independente do responsável pela entrega.'})}/>
+        {activeTab === 'geral' && <ReportOriginBars origins={model.origins} onOrigin={(key) => setDrilldown({kind:'origin',key,title:`Pedidos ${key}`,subtitle:'Origem comercial do pedido; independente do responsável pela entrega.'})}/>}
+
+        <ReportOrderPulse statuses={model.statuses} hideOrigins={activeTab === 'geral'} origins={model.origins} onStatus={(key) => setDrilldown({kind:'status',key,title:`Pedidos ${key.toLowerCase()}`,subtitle:'Pedidos reais deste período, com exclusões de teste respeitadas.'})} onOrigin={(key) => setDrilldown({kind:'origin',key,title:`Pedidos ${key}`,subtitle:'Origem comercial do pedido; independente do responsável pela entrega.'})}/>
 
         {model.metrics.ignoredDateCount > 0 && periodKey === 'all' && (
           <div className="rounded-2xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-xs leading-relaxed text-amber-200">
@@ -241,6 +248,9 @@ export default function RelatoriosPage() {
               periodLabel={currentPeriodLabel}
             />
 
+            <details className="group rounded-2xl bg-zinc-900/40 px-1">
+              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between px-3 text-sm font-bold text-zinc-100">Evolução, horários e dias<ChevronDown size={18} className="text-zinc-500 transition group-open:rotate-180" aria-hidden="true"/></summary>
+              <div className="flex flex-col gap-4">
             <ReportChartCard
               title="Evolução diária de entregas"
               description="Cada ponto representa uma data completa. Meses e anos nunca são misturados pelo número do dia."
@@ -325,6 +335,9 @@ export default function RelatoriosPage() {
                 })
               }
             />
+              </div>
+            </details>
+            <ReportTopicLinks onOpen={(topic) => { if (topic === 'despesas') router.push(withCurrentOperationalReturnTo('/despesas', true)); else if (topic === 'estoque') router.push(withCurrentOperationalReturnTo('/estoque/relatorios', true)); else { setActiveTab(topic); window.scrollTo({ top: 0 }); } }}/>
           </>
         )}
 

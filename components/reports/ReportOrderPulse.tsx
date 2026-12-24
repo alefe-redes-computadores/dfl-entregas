@@ -9,6 +9,7 @@ type Props = {
   origins: ReportBucket[];
   onStatus: (label: string) => void;
   onOrigin: (label: string) => void;
+  hideOrigins?: boolean;
 };
 const tint: Record<string, string> = {
   Concluído: 'border-emerald-500/20 bg-emerald-500/[.07] text-emerald-300',
@@ -22,7 +23,7 @@ const tint: Record<string, string> = {
   WhatsApp: 'border-green-500/20 bg-green-500/[.07] text-green-300',
 };
 
-export function ReportOrderPulse({statuses, origins, onStatus, onOrigin}: Props) {
+export function ReportOrderPulse({statuses, origins, onStatus, onOrigin, hideOrigins}: Props) {
   const [showOrigins, setShowOrigins] = useState(false);
   const order = ['Pendente','Concluído','Cancelado'];
   const byStatus = new Map(statuses.map((item): [string, ReportBucket] => [item.key, item]));
@@ -40,10 +41,10 @@ export function ReportOrderPulse({statuses, origins, onStatus, onOrigin}: Props)
         </button>;
       })}
     </div>
-    <button type="button" aria-expanded={showOrigins} onClick={()=>setShowOrigins(value=>!value)} className="mt-3 flex min-h-10 w-full items-center justify-between border-t border-zinc-800/70 pt-2 text-left text-xs font-bold text-zinc-300">
+    {!hideOrigins && <button type="button" aria-expanded={showOrigins} onClick={()=>setShowOrigins(value=>!value)} className="mt-3 flex min-h-10 w-full items-center justify-between border-t border-zinc-800/70 pt-2 text-left text-xs font-bold text-zinc-300">
       <span className="flex items-center gap-2"><Layers3 size={15} className="text-sky-400"/>Filtrar por canal de venda</span><ChevronDown size={15} className={showOrigins?'rotate-180':''}/>
-    </button>
-    {showOrigins && <div className="grid grid-cols-2 gap-1.5 pt-2 sm:grid-cols-3">
+    </button>}
+    {!hideOrigins && showOrigins && <div className="grid grid-cols-2 gap-1.5 pt-2 sm:grid-cols-3">
       {origins.map(item => <button key={item.key} type="button" onClick={()=>onOrigin(item.key)} className={`min-h-11 rounded-xl border px-3 text-left text-[11px] font-black ${tint[item.key] || 'border-zinc-700 bg-zinc-900 text-zinc-300'}`}>
         <span className="block truncate">{item.label}</span><span className="block text-[10px] font-medium opacity-75">{item.count} pedido{item.count===1?'':'s'}</span>
       </button>)}
