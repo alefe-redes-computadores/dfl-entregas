@@ -205,3 +205,10 @@ Atualização: Movimentar estoque com zero vale como conferência, sem erro e se
 
 - Leitura pública do Site: já estava no Entregas (`/api/integration/site-store`); agora envia o segredo de automação só no servidor de homologação, recusa o Site de produção na HML e o aparelho de homologação sem servidor próprio não consulta a produção.
 - Falta, nesta ordem: proprietário cadastrar `DFL_SITE_HML_BYPASS_SECRET` no projeto Vercel do Entregas HML; cadastrar `DFL_SITE_INTEGRATION_URL`; publicar a candidata na HML; conferir ao vivo. **Integração ao vivo não validada.**
+
+## 24/12/2026 — publicação da candidata na HML com a ponte do Site
+
+- A pedido do proprietário, o executor cadastrou o segredo de automação: um segredo novo e dedicado no Site HML e `DFL_SITE_HML_BYPASS_SECRET` (Sensitive) no projeto HML do Entregas. Nenhum valor no repositório.
+- Laboratório de telas 5/5 larguras e CI verdes em `f0b628ed`; a publicação inclui ainda um ajuste de espaçamento na ficha do produto.
+- A leitura hospedada do Site só conta como validada depois da conferência no ar.
+- Pendências visuais vistas nas fotos: V40 usa botões (não lista) para unidade e mantém embalagens e limites em caixas; V67 sem exportação no topo.
