@@ -94,3 +94,13 @@ export function decisionToReport(delivery: Holder): RedeliveryRequest | null {
   if (delivery.completed === true || !request || request.version < 1 || request.status === 'requested' || !request.decided_at) return null;
   return request.attempt_id === delivery.return_to_store?.attempt_id || request.attempt_id === delivery.redispatch?.after_attempt_id ? request : null;
 }
+
+/** Taxa aceita e efetivamente recebida: o que o Site precisa para parar de cobrá-la. */
+export function settledFeeToReport(delivery: { redelivery_request?: RedeliveryRequest | null;
+  redelivery_fee_receipts?: Array<{ attempt_id: string; amount_cents: number; received_at: string }> | null }) {
+  const request = delivery.redelivery_request;
+  if (!request || request.version < 1 || request.fee_state !== 'accepted' || !request.fee_cents) return null;
+  const receipt = (delivery.redelivery_fee_receipts || []).find(item => item.attempt_id === request.attempt_id);
+  if (!receipt || receipt.amount_cents !== request.fee_cents || !Number.isFinite(Date.parse(receipt.received_at))) return null;
+  return { attemptId: request.attempt_id, version: request.version, feeCents: request.fee_cents, receivedAt: receipt.received_at };
+}

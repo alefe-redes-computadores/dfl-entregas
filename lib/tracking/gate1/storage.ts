@@ -1,4 +1,5 @@
 import 'server-only';
+import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 import { adminDb } from '@/lib/integration/server/admin';
 import { hexSha256, randomSecret, trackingCustomerEnabled, trackingTenant, trackingCodeEnabled } from './security';
 import {
@@ -391,7 +392,8 @@ export async function exchangeToken(tenant: string, token: string) {
     return null;
   }
 }
-export async function querySession(tenant: string, session: string, c: CapabilityState) {
+/** Grant de uma sessão ainda válida (não revogada nem vencida). */
+async function sessionGrant(tenant: string, session: string): Promise<Raw | null> {
   if (!/^[a-zA-Z0-9_-]{40,100}$/.test(session)) return null;
   const sessionDoc = await sessionRef(session).get();
   const data = (sessionDoc.data() || {}) as Raw;
@@ -405,7 +407,21 @@ export async function querySession(tenant: string, session: string, c: Capabilit
     const order = await adminDb.collection('deliveries').doc(txt(grant.delivery_id)).get();
     if (!order.exists || reusableAccessEndsAt(order.data() as Raw) <= Date.now()) return null;
   } else if (!iso(grant.expires_at) || Date.parse(txt(grant.expires_at)) <= Date.now()) return null;
-  return publicForAuthorizedGrant(grant, c);
+  return grant;
+}
+export async function querySession(tenant: string, session: string, c: CapabilityState) {
+  const grant = await sessionGrant(tenant, session);
+  return grant ? publicForAuthorizedGrant(grant, c) : null;
+}
+/** Só o id do pedido no Site, e apenas com o pedido em ocorrência de entrega; qualquer outro caso é vazio. */
+export async function redeliveryScopeOrderId(tenant: string, session: string): Promise<string | null> {
+  const grant = await sessionGrant(tenant, session);
+  if (!grant) return null;
+  const order = await adminDb.collection('deliveries').doc(txt(grant.delivery_id)).get();
+  const data = (order.data() || {}) as Raw;
+  if (!order.exists || !belongsToTenant(data, tenant) || data.source_system !== 'dfl_site' || data.redelivery_closure ||
+      !isAwaitingRedelivery(data as Parameters<typeof isAwaitingRedelivery>[0])) return null;
+  return txt(data.external_order_id) || null;
 }
 export async function confirmInternalDelivery(input: {tenant:string; deliveryId:string; actorUid:string; idempotencyKey:string}) {
   const doc = await confirmedDelivery(input.deliveryId);

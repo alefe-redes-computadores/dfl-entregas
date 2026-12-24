@@ -7,7 +7,7 @@ const adminDb={collection:c=>({doc:id=>ref(c,id)}),runTransaction:async fn=>fn({
   create:(r,v)=>{assert(!docs.has(r.path));docs.set(r.path,v);},update:(r,v)=>docs.set(r.path,{...docs.get(r.path),...v})})};
 function load(file,extra=''){if(cache[file])return cache[file].exports;const m={exports:{}};cache[file]=m;
   const out=ts.transpileModule(fs.readFileSync(file,'utf8')+extra,{compilerOptions:{module:1,target:9,esModuleInterop:true}}).outputText;
-  new Function('require','module','exports',out)(id=>{if(id==='server-only')return {};if(id==='./admin'||/^firebase-admin/.test(id))return {adminDb,FieldValue:{},Timestamp:{},FieldPath:{}};
+  new Function('require','module','exports',out)(id=>{if(id==='server-only')return {};if(id==='./admin'||/^firebase-admin/.test(id))return {adminDb,FieldValue:{},Timestamp:{},FieldPath:{},getApps:()=>[{}],getApp:()=>({}),initializeApp:()=>({}),cert:()=>({}),getFirestore:()=>adminDb,getAuth:()=>({})};
     const base=id.startsWith('@/')?path.join(root,id.slice(2)):id.startsWith('.')?path.join(path.dirname(file),id):null;
     if(!base)return require(id);return load(fs.existsSync(base+'.ts')?base+'.ts':path.join(base,'index.ts'));},m,m.exports);return m.exports;}
 const policy=load(path.join(root,'lib/operation/redelivery-request.ts'));
@@ -76,6 +76,28 @@ const failed={completed:false,return_to_store:{attempt_id:'a1'}};
   assert.deepStrictEqual(rec.__types(order,{id:'r1',started_at:at},-1,1,1),['delivery.redelivery_decided']);
   delete process.env.DFL_REDELIVERY_REQUEST_ENABLED;
   assert.deepStrictEqual(rec.__types(order,{id:'r1',started_at:at},-1,1,1),[],'desligado não emite');
+  // Taxa recebida: só com aceite e recebimento do mesmo valor e tentativa.
+  const accepted={attempt_id:'a1',version:2,status:'confirmed',fee_cents:700,fee_state:'accepted'};
+  const paid={attempt_id:'a1',amount_cents:700,method:'pix',received_at:at};
+  assert.deepStrictEqual(policy.settledFeeToReport({redelivery_request:accepted,redelivery_fee_receipts:[paid]}),{attemptId:'a1',version:2,feeCents:700,receivedAt:at});
+  for(const bad of [{redelivery_request:{...accepted,fee_state:'proposed'},redelivery_fee_receipts:[paid]},{redelivery_request:accepted,redelivery_fee_receipts:[]},
+    {redelivery_request:accepted,redelivery_fee_receipts:[{...paid,attempt_id:'a0'}]},{redelivery_request:accepted,redelivery_fee_receipts:[{...paid,amount_cents:500}]},
+    {redelivery_request:{...accepted,version:0},redelivery_fee_receipts:[paid]}])assert.strictEqual(policy.settledFeeToReport(bad),null);
+  // Link público: o id do pedido só sai com sessão válida e pedido em ocorrência.
+  const soon=new Date(Date.now()+3600000).toISOString();
+  const rows={session:{tenant_id:'t1',expires_at:soon,grant_id:'g1',grant_generation:1},
+    grant:{tenant_id:'t1',status:'active',generation:1,expires_at:soon,delivery_id:'d1'},
+    order:{source_system:'dfl_site',external_order_id:'P-9',store_id:'t1',tenant_id:'t1',completed:false,route_id:'r1',return_to_store:{attempt_id:'a1',route_id:'r1',at}}};
+  adminDb.collection=c=>({doc:id=>({path:`${c}/${id}`,get:async()=>{const row=/session/.test(c)?rows.session:/grant/.test(c)?rows.grant:rows.order;return {exists:Boolean(row),data:()=>row};}})});
+  const storage=load(path.join(root,'lib/tracking/gate1/storage.ts'));
+  const handle='s'.repeat(44);
+  assert.strictEqual(await storage.redeliveryScopeOrderId('t1',handle),'P-9');
+  for(const [key,change] of [['order',{completed:true}],['order',{return_to_store:null}],['order',{source_system:'manual'}],['order',{redelivery_closure:{attempt_id:'a1'}}],
+    ['grant',{status:'revoked'}],['session',{expires_at:at.replace('2026','2020')}]]){
+    const before=rows[key];rows[key]={...before,...change};
+    assert.strictEqual(await storage.redeliveryScopeOrderId('t1',handle),null,`${key} ${JSON.stringify(change)}`);rows[key]=before;
+  }
+  assert.strictEqual(await storage.redeliveryScopeOrderId('outra',handle),null);
   console.log('D02 pedido de nova tentativa: OK');
 })().catch(e=>{console.error(e);process.exit(1);});
 

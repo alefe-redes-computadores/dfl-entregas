@@ -26,6 +26,7 @@ export const INTEGRATION_EVENT_TYPES = [
   'delivery.completed',
   'delivery.failed',
   'delivery.redelivery_decided',
+  'delivery.redelivery_fee_settled',
 
   'route.created',
   'route.started',

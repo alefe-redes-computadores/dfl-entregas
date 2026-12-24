@@ -534,6 +534,7 @@ export interface Delivery {
   destination_history?: import('@/lib/operation/redelivery-destination').DestinationSnapshot[];
   /** Recebimentos confirmados da taxa de nova tentativa; o valor original do pedido não muda. */
   redelivery_fee_receipts?: import('@/lib/delivery-finance').RedeliveryFeeReceipt[] | null;
+  redelivery_fee_sync_pending?: boolean;
   /** Encerramento humano de um retorno, com o reembolso anotado quando o pedido estava pago. */
   redelivery_closure?: import('@/lib/operation/redelivery-closure').RedeliveryClosure | null;
   /** Reinserção após devolução: a nova saída informa qual tentativa ela retoma. */

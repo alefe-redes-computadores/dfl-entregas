@@ -1,5 +1,5 @@
 // READ-GUARD V45B: preservar ativos dfl_site + recuperação limitada; nunca reintroduzir scan histórico completo.
-import { decisionToReport } from '@/lib/operation/redelivery-request';
+import { decisionToReport, settledFeeToReport } from '@/lib/operation/redelivery-request';
 import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 import 'server-only';
 import { createHash } from 'node:crypto';
@@ -660,6 +660,25 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
   let created = 0;
   let existing = 0;
 
+  // Taxa de nova tentativa recebida depois da entrega: fila própria, limpa só com o evento já gravado.
+  const feeSnap = redeliveryOn() && globalTracking
+    ? await adminDb.collection('deliveries').where('redelivery_fee_sync_pending', '==', true).limit(20).get() : null;
+  const feeSources: string[] = [];
+  for (const doc of (feeSnap?.docs || []) as QueryDocumentSnapshot[]) {
+    const data = doc.data() as Raw;
+    const fee = settledFeeToReport(data as Parameters<typeof settledFeeToReport>[0]);
+    const externalOrderId = str(data.external_order_id);
+    if (data.source_system !== 'dfl_site' || !externalOrderId || !fee) continue;
+    const { receivedAt, ...payload } = fee;
+    const eventId = `evt-v1__delivery.redelivery_fee_settled__${encodeURIComponent(doc.id)}__${stableHash(payload)}`;
+    candidates.push({ eventId, event: buildIntegrationEvent({
+      event_id: eventId, event_type: 'delivery.redelivery_fee_settled', occurred_at: receivedAt,
+      source_system: 'dfl_entregas', entity_type: 'delivery', entity_id: doc.id,
+      correlation_id: externalOrderId, payload: { externalOrderId, ...payload },
+    }) });
+    feeSources.push(doc.id);
+  }
+
   // O event_id é determinístico e create() já é atômico. Evitamos uma leitura
   // Firestore por candidato antes de cada create: ALREADY_EXISTS é o caminho
   // idempotente normal para snapshots já materializados.
@@ -677,6 +696,8 @@ export async function reconcileReverseTrackingOutbox(options: ReverseReconcileOp
       throw error;
     }
   }
+
+  for (const id of feeSources) await adminDb.collection('deliveries').doc(id).set({ redelivery_fee_sync_pending: false }, { merge: true });
 
   // Advance the legacy cursor only after its candidates have durable outbox
   // records. A failure before this commit leaves the same page recoverable.

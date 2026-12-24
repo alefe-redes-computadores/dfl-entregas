@@ -18,6 +18,7 @@ const REVERSE_EVENT_TYPES = new Set([
   'delivery.completed',
   'delivery.failed',
   'delivery.redelivery_decided',
+  'delivery.redelivery_fee_settled',
   'route.started',
   'route.reordered',
   'route.completed',

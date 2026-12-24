@@ -29,7 +29,7 @@ export function OrderFinanceSummary({ delivery, amount, confirmed, status, note 
       if (!await confirmOperationalAction({ title: 'Confirmar recebimento da taxa', description: `${brl(due)} recebidos em ${label.toLowerCase()} pela nova entrega.`, confirmLabel: 'Confirmar recebimento' })) return;
       const latest = useAppStore.getState().deliveries.find(item => item.id === delivery.id);
       if (!latest) throw new Error('Pedido não encontrado neste aparelho.');
-      await updateDelivery(delivery.id, { redelivery_fee_receipts: receiveRedeliveryFee(latest, method, new Date().toISOString()) });
+      await updateDelivery(delivery.id, { redelivery_fee_receipts: receiveRedeliveryFee(latest, method, new Date().toISOString()), ...(latest.source_system === 'dfl_site' ? { redelivery_fee_sync_pending: true } : {}) });
       toast.success('Recebimento da taxa registrado.');
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Não foi possível registrar. Nada foi confirmado.');
