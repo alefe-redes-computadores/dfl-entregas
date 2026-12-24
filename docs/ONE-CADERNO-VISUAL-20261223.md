@@ -43,20 +43,20 @@ Cada DS é a base única do app para aquela função; as cópias locais devem mi
 | Ref | Componente | Estrutura exigida | Estado |
 |---|---|---|---|
 | DS01 | Selecionar horário | hora e minuto digitáveis com setas; minutos rápidos 00/15/30/45; −30…+30 min; horário selecionado; botão azul "Confirmar horário". Substitui todos os seletores de hora (compras, coletas, expediente, especiais, registros). | I |
-| DS02 | Editar funcionamento | dias S T Q Q S S D marcáveis; Abertura (sol) e Fechamento (lua) que abrem o DS01; intervalos rápidos; aviso de virada da meia-noite; "Salvar horários" verde. | N |
+| DS02 | Editar funcionamento | dias S T Q Q S S D marcáveis; Abertura (sol) e Fechamento (lua) que abrem o DS01; intervalos rápidos; aviso de virada da meia-noite; "Salvar horários" verde. | I (editor por dia já existente, com ícones de abertura/fechamento; falta conferir na tela) |
 | DS03 | Selecionar data | Hoje/Ontem/Amanhã; data selecionada em destaque; calendário; "Digitar data manualmente"; "Confirmar data". Data real do aparelho/operação. | I |
-| DS04 | Filtros | período em grade 2 colunas (Hoje, Ontem, 7 dias, Este mês, Mês anterior, Personalizado); Categoria e Ordenação em linhas; Limpar/Aplicar. Filtro pertence à página, não vaza para outra. | N |
+| DS04 | Filtros | período em grade 2 colunas (Hoje, Ontem, 7 dias, Este mês, Mês anterior, Personalizado); Categoria e Ordenação em linhas; Limpar/Aplicar. Filtro pertence à página, não vaza para outra. | P (folha de filtros comum em 10 telas; a grade de períodos do desenho não está em todas) |
 | DS05 | Selecionar endereço | busca; endereços do cliente como cartões (selecionado em laranja); "Cadastrar novo endereço"; "Confirmar endereço". Substitui o seletor branco genérico. | I no seletor de cliente e destino (Nova e editar entrega): cartões, escolha em âmbar, busca com lista longa, "Cadastrar novo endereço", "Confirmar endereço"; falta conferir na tela e os demais seletores de endereço |
 | DS06 | Seletor pesquisável universal | ícone e cor por entidade, busca, lista com marcação, "Cadastrar …", "Confirmar seleção". Fornecedores, produtos, clientes, responsáveis, categorias, motoboys. | I |
 | DS07 | Confirmações e avisos | diálogo com ícone âmbar, ação segura em azul e destrutiva em vermelho; aviso discreto verde que não cobre cabeçalho, teclado nem ações. | I |
 | DS09 | Informar valor | teclado próprio com 00, atalhos R$ 10/20/50/100 e "Confirmar valor". Para operações de alta frequência, não para todo campo. | I (MoneyKeypadSheet em Nova despesa e Nova entrega; falta conferir outros campos de alta frequência) |
-| DS20 | Confirmar entrega (iFood) | selo da plataforma, casas do código, teclado próprio, aceita zero à esquerda, impede confirmação dupla; digitar não significa validado. Quantidade de dígitos segue o contrato real. | N |
-| DS21 | Informar quantidade | fardos + unidades avulsas, equivalente total; mesma base para kg, litros, caixas, pacotes e frações. | N |
+| DS20 | Confirmar entrega (iFood) | selo da plataforma, casas do código, teclado próprio, aceita zero à esquerda, impede confirmação dupla; digitar não significa validado. Quantidade de dígitos segue o contrato real. | P (o app prepara e copia os dados e abre o portal do iFood; sem teclado próprio, porque o código é digitado no site do iFood) |
+| DS21 | Informar quantidade | fardos + unidades avulsas, equivalente total; mesma base para kg, litros, caixas, pacotes e frações. | P (equivalência de embalagem e unidade avulsa existem na movimentação; falta digitar fardos e avulsas juntos) |
 | DS22 | Selecionar rota | busca; "em montagem" (selecionada em verde, "Consultar destinos relacionados") separado de "em andamento"; Ligeiro; "Criar nova rota"; "Utilizar rota selecionada". | I (Nova entrega; demais trocas de rota pendentes) |
-| DS23 | Ações do pedido | editar, alterar rota, mensagem, compartilhar, histórico; "Cancelar pedido" separado, conforme estado e permissão. | N |
+| DS23 | Ações do pedido | editar, alterar rota, mensagem, compartilhar, histórico; "Cancelar pedido" separado, conforme estado e permissão. | P (contato, destino, editar, mensagens, cliente e excluir protegido; faltam compartilhar e histórico no menu; "Cancelar" manual não existe como operação) |
 | DS24 | Alterar observação | edição rápida com Ditado e Colar; "Salvar alteração". | I (detalhes do pedido; ditado só onde o aparelho oferece; falta conferir na tela) |
-| DS25 | Visualizador de documento | Reduzir, Ampliar, Salvar, Enviar; não move a página atrás. | N |
-| DS26 | Compartilhar rota | prévia com identidade DFL e paradas; "Copiar mensagem" e "WhatsApp". | N |
+| DS25 | Visualizador de documento | Reduzir, Ampliar, Salvar, Enviar; não move a página atrás. | I (prévia da imagem da rota com reduzir, ampliar, salvar, enviar; falta conferir na tela) |
+| DS26 | Compartilhar rota | prévia com identidade DFL e paradas; "Copiar mensagem" e "WhatsApp". | I (prévia com identidade, copiar mensagem e enviar; falta conferir na tela) |
 | — | Cliente e endereço | busca única; filtros por origem; cliente expansível com endereços e relacionamento; aviso do Ligeiro quando há mais de um endereço; "Utilizar cliente e endereço". | N |
 
 Detalhes adicionais do lote 1 vistos no lote 2: V33 tem subtítulo "Acesso rápido às informações do pedido"; V31D mostra Opções avançadas com "Registro de teste" e "Registro operacional" como linhas com marcação; V34 confirmado.
@@ -72,13 +72,13 @@ Regras digitadas pelo dono: **o desenho da tela "Mais" (V74) é inferior ao atua
 | Ref | Superfície | Estrutura exigida | Estado |
 |---|---|---|---|
 | DS47 | Pedidos no mesmo destino | cartão por pedido (plataforma, número, ID, "Formato completo", editar/excluir); adicionar outro; Ligeiro preserva dados individuais | I |
-| DS48 | Conferência da rota | contador e barra; itens marcáveis (pedidos, bebidas, troco, destinos); "Concluir conferência" só completo; regras existentes preservadas | N |
-| DS49 | Ações em lote | contagem, selecionados, só ações compatíveis com todos | N |
+| DS48 | Conferência da rota | contador e barra; itens marcáveis (pedidos, bebidas, troco, destinos); "Concluir conferência" só completo; regras existentes preservadas | I (conferência de saída já existente; falta conferir na tela) |
+| DS49 | Ações em lote | contagem, selecionados, só ações compatíveis com todos | P (seleção em lote em compras e clientes duplicados; sem ações em lote para pedidos) |
 | DS60 | Histórico do pedido | linha do tempo por tentativa, sem sobrescrever; atalho de comunicações | P (linha do tempo por tentativa e atalho de comunicações; 24/12) |
 | DS61 | Situações financeiras | pedido original, nova tentativa e remuneração do motoboy separados | P (quadro separado; a taxa da nova tentativa já é registrada com aceite, 24/12; falta conferir a tela com o desenho) |
 | DS62 | Recuperação de rascunho | Ligeiro; "Continuar compra" / "Iniciar nova" sem apagar em silêncio | P (recuperação de compra existe; sem o visual do desenho) |
 | DS63 | Sem conexão | o que segue local × o que espera internet; "Tentar novamente"; não bloquear o app inteiro | P (recuperação de conexão e estados sem rede existem; sem o quadro local × internet) |
-| DS64 | Divergência Site × Entregas | valores lado a lado; "Revisar configurações"; nada muda sozinho | N |
+| DS64 | Divergência Site × Entregas | valores lado a lado; "Revisar configurações"; nada muda sozinho | I (comparação Site × Entregas já existente; falta conferir na tela) |
 | DS65 | Identidade HML | faixa de ambiente, versão, compilação, dados de teste | P (faixa e versão da homologação existem; conferir com o desenho) |
 | — | Transições | 100–280 ms, sem sombras residuais nem saltos | N |
 | V65 | DFL Intelligence | período; destaque do Ligeiro com números confirmados; análises por tema | P (Inteligência existe em Mais; falta o período e o destaque com números no topo) |

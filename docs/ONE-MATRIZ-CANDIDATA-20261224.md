@@ -11,30 +11,30 @@ Pré-requisito do próximo deploy. Gerada a partir do caderno visual, do parecer
 | ID | Requisito | Estado | Commit | Teste que cita o ID | Pendência / nota |
 |---|---|---|---|---|---|
 | DS01 | Selecionar horário | Implementado | 5da3af58, 461985ec, 76134ef6 | test-pr33-audit-contract.cjs, test-supply-360-contract.cjs | I |
-| DS02 | Editar funcionamento | Não implementado | 461985ec, 99b9e2d6, 6219e8ee | test-pr33-audit-contract.cjs | N |
+| DS02 | Editar funcionamento | Implementado | 461985ec, 99b9e2d6, 6219e8ee | test-pr33-audit-contract.cjs | I (editor por dia já existente, com ícones de abertura/fechamento; falta conferir na tela) |
 | DS03 | Selecionar data | Implementado | 5da3af58, 99b9e2d6, 5ff108db | test-pr33-audit-contract.cjs | I |
-| DS04 | Filtros | Não implementado | 461985ec, d3035cf1 | test-pr33-audit-contract.cjs | N |
+| DS04 | Filtros | Parcial | 461985ec, d3035cf1 | test-pr33-audit-contract.cjs | P (folha de filtros comum em 10 telas; a grade de períodos do desenho não está em todas) |
 | DS05 | Selecionar endereço | Implementado | dfc1326d, bced00da, 8e0953da | test-pr33-audit-contract.cjs | I no seletor de cliente e destino (Nova e editar entrega): cartões, escolha em âmbar, busca com lista longa, "Cadastrar novo endereço", "Confirmar… |
 | DS06 | Seletor pesquisável universal | Implementado | 19776f51, 659a5d42, 8e0953da | test-pr33-audit-contract.cjs | I |
 | DS07 | Confirmações e avisos | Implementado | a0f69c92, 461985ec, d3035cf1 | — | I |
 | DS09 | Informar valor | Implementado | 78d17afe | — | I (MoneyKeypadSheet em Nova despesa e Nova entrega; falta conferir outros campos de alta frequência) |
-| DS20 | Confirmar entrega (iFood) | Não implementado | — | — | N |
-| DS21 | Informar quantidade | Não implementado | — | — | N |
+| DS20 | Confirmar entrega (iFood) | Parcial | — | — | P (o app prepara e copia os dados e abre o portal do iFood; sem teclado próprio, porque o código é digitado no site do iFood) |
+| DS21 | Informar quantidade | Parcial | — | — | P (equivalência de embalagem e unidade avulsa existem na movimentação; falta digitar fardos e avulsas juntos) |
 | DS22 | Selecionar rota | Implementado | 67f97956 | — | I (Nova entrega; demais trocas de rota pendentes) |
-| DS23 | Ações do pedido | Não implementado | — | — | N |
-| DS24 | Alterar observação | Implementado | — | — | I (detalhes do pedido; ditado só onde o aparelho oferece; falta conferir na tela) |
-| DS25 | Visualizador de documento | Não implementado | — | — | N |
-| DS26 | Compartilhar rota | Não implementado | — | — | N |
+| DS23 | Ações do pedido | Parcial | — | — | P (contato, destino, editar, mensagens, cliente e excluir protegido; faltam compartilhar e histórico no menu; "Cancelar" manual não existe como… |
+| DS24 | Alterar observação | Implementado | b9980edb | — | I (detalhes do pedido; ditado só onde o aparelho oferece; falta conferir na tela) |
+| DS25 | Visualizador de documento | Implementado | — | — | I (prévia da imagem da rota com reduzir, ampliar, salvar, enviar; falta conferir na tela) |
+| DS26 | Compartilhar rota | Implementado | — | — | I (prévia com identidade, copiar mensagem e enviar; falta conferir na tela) |
 | DS45 | Identificar pedido | Implementado | 13c13585 | — | I (iFood e 99Food; Keeta segue em texto porque o número comercial aceita letras hoje) |
 | DS46 | Pedido duplicado | Parcial | b1abccc1 | — | P (ID iFood já carregado; recusa do servidor segue em aviso) |
 | DS47 | Pedidos no mesmo destino | Implementado | c7fce324 | — | I |
-| DS48 | Conferência da rota | Não implementado | — | — | N |
-| DS49 | Ações em lote | Não implementado | — | — | N |
+| DS48 | Conferência da rota | Implementado | — | — | I (conferência de saída já existente; falta conferir na tela) |
+| DS49 | Ações em lote | Parcial | — | — | P (seleção em lote em compras e clientes duplicados; sem ações em lote para pedidos) |
 | DS60 | Histórico do pedido | Parcial | dfe496c6 | test-order-attempt-history.cjs | P (linha do tempo por tentativa e atalho de comunicações; 24/12) |
 | DS61 | Situações financeiras | Parcial | dfe496c6 | test-order-attempt-history.cjs | P (quadro separado; a taxa da nova tentativa já é registrada com aceite, 24/12; falta conferir a tela com o desenho) |
 | DS62 | Recuperação de rascunho | Parcial | — | — | P (recuperação de compra existe; sem o visual do desenho) |
 | DS63 | Sem conexão | Parcial | — | — | P (recuperação de conexão e estados sem rede existem; sem o quadro local × internet) |
-| DS64 | Divergência Site × Entregas | Não implementado | — | — | N |
+| DS64 | Divergência Site × Entregas | Implementado | — | — | I (comparação Site × Entregas já existente; falta conferir na tela) |
 | DS65 | Identidade HML | Parcial | — | — | P (faixa e versão da homologação existem; conferir com o desenho) |
 | V31 Nova entrega | Cabeçalho com atalho de seções; origem em 5 quadros (DFL, iFood, 99Food, Keeta, Site com… | Parcial | c7f9fc61 | — | P |
 | V31 plataforma | 3 quadros iFood/99Food/Keeta; "Importar com Ligeiro"; identificação (número, ID… | Implementado | c7f9fc61 | — | I |

@@ -67,6 +67,7 @@ import { deliveryStopKey, groupDeliveriesByStop } from '@/lib/route-stops';
 import { routeDeliveryRevision as indexedRouteDeliveryRevision } from '@/lib/route-card-revision';
 import { routeCardMetrics } from '@/lib/operation/route-card-metrics';
 import { buildRouteShareCard } from '@/lib/route-share-card';
+import { ImagePreviewSheet } from '@/components/ui/ImagePreviewSheet';
 import { calculateMotoboyFee } from '@/lib/motoboy-analytics';
 import { deliveryEconomicValue, deriveDeliveryPaymentState } from '@/lib/delivery-finance';
 import { hasPhysicalCashForRoute } from '@/lib/route-cash-flow';
@@ -129,6 +130,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
   const [optimizerResolvedPoints, setOptimizerResolvedPoints] = useState<Record<string, LatLngPoint>>({});
   const [lastAppliedOrder, setLastAppliedOrder] = useState<string[] | null>(null);
   const [routeCardBusy, setRouteCardBusy] = useState(false);
+  const [routeCardPreview, setRouteCardPreview] = useState<{ dataUrl: string; message: string; mode: 'full' | 'checklist'; usedRealMap: boolean; filename: string } | null>(null);
   const [routeCopyBusy, setRouteCopyBusy] = useState(false);
   const routeCopyLock = useRef(false);
   const routeActionLock = useRef(false);
@@ -782,6 +784,61 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
     }
   };
 
+  const saveRouteCard = () => {
+    if (!routeCardPreview) return;
+    const link = document.createElement('a');
+    link.href = routeCardPreview.dataUrl;
+    link.download = routeCardPreview.filename;
+    link.click();
+    toast.success('Imagem salva.');
+  };
+
+  const copyRouteCardMessage = async () => {
+    if (!routeCardPreview) return;
+    try {
+      await navigator.clipboard.writeText(routeCardPreview.message);
+      toast.success('Mensagem copiada.');
+    } catch {
+      toast.error('Não foi possível copiar a mensagem.');
+    }
+  };
+
+  const sendRouteCard = async () => {
+    const preview = routeCardPreview;
+    if (!preview || routeCardLock.current) return;
+    routeCardLock.current = true;
+    setRouteCardBusy(true);
+    try {
+      const { message, mode, filename, dataUrl } = preview;
+      if (Capacitor.isNativePlatform()) {
+        const saved = await Filesystem.writeFile({ path: `dfl-rotas/${filename}`, data: dataUrl.split(',')[1], directory: Directory.Cache, recursive: true });
+        await Share.share({ title: `${route.name} · ${route.motoboy_name}`, text: message, files: [saved.uri], dialogTitle: mode === 'checklist' ? 'Compartilhar checklist com imagem' : 'Compartilhar rota completa' });
+      } else {
+        const blob = await (await fetch(dataUrl)).blob();
+        const file = new File([blob], filename, { type: 'image/png' });
+        if (navigator.share && navigator.canShare?.({ files: [file] })) await navigator.share({ title: route.name, text: message, files: [file] });
+        else {
+          saveRouteCard();
+          await navigator.clipboard.writeText(message);
+          toast.success('Imagem salva e mensagem copiada.');
+        }
+      }
+      // No Android e no Web Share, concluir o diálogo não prova o envio ao destinatário.
+      toast.success('Compartilhamento preparado.', { description: preview.usedRealMap ? 'Confira o destinatário e envie no aplicativo escolhido.' : 'Confira o destinatário; imagem operacional sem mapa fictício.' });
+      setRouteCardPreview(null);
+    } catch (error) {
+      if (error instanceof Error && /abort|cancel/i.test(error.name + ' ' + error.message)) {
+        toast.info('Compartilhamento cancelado. O DFL não enviou nenhuma mensagem.');
+      } else {
+        console.error('[ROUTE CARD]', error);
+        toast.error('Imagem indisponível. Copie a rota em texto.');
+      }
+    } finally {
+      routeCardLock.current = false;
+      setRouteCardBusy(false);
+    }
+  };
+
   const shareRouteCard = async (mode: 'full' | 'checklist' = 'full') => {
     if (routeCardBusy || routeCardLock.current) return;
     routeCardLock.current = true;
@@ -815,25 +872,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
         origin: storePoint ? `${storePoint.lat},${storePoint.lng}` : null,
         stops: stopPoints,
       }, ifoodConfirmationMode, messageDetailMode);
-      const filename = `rota-${route.id}-${Date.now()}.png`;
-      if (Capacitor.isNativePlatform()) {
-        const saved = await Filesystem.writeFile({ path: `dfl-rotas/${filename}`, data: card.dataUrl.split(',')[1], directory: Directory.Cache, recursive: true });
-        await Share.share({ title: `${route.name} · ${route.motoboy_name}`, text: message, files: [saved.uri], dialogTitle: mode === 'checklist' ? 'Compartilhar checklist com imagem' : 'Compartilhar rota completa' });
-      } else {
-        const blob = await (await fetch(card.dataUrl)).blob();
-        const file = new File([blob], filename, { type: 'image/png' });
-        if (navigator.share && navigator.canShare?.({ files: [file] })) await navigator.share({ title: route.name, text: message, files: [file] });
-        else {
-          const link = document.createElement('a');
-          link.href = card.dataUrl;
-          link.download = filename;
-          link.click();
-          await navigator.clipboard.writeText(message);
-          toast.success('Imagem salva e mensagem copiada.');
-        }
-      }
-      // No Android e no Web Share, concluir o diálogo não prova o envio ao destinatário.
-      toast.success('Compartilhamento preparado.', { description: card.usedRealMap ? 'Confira o destinatário e envie no aplicativo escolhido.' : 'Confira o destinatário; imagem operacional sem mapa fictício.' });
+      setRouteCardPreview({ dataUrl: card.dataUrl, message, mode, usedRealMap: card.usedRealMap, filename: `rota-${route.id}-${Date.now()}.png` });
       setIsCopyMenuOpen(false);
     } catch (error) {
       if (error instanceof Error && /abort|cancel/i.test(error.name + ' ' + error.message)) {
@@ -1589,6 +1628,8 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
       , document.body)}
 
       {/* MODAL BOTTOM SHEET DE CÓPIA DO WHATSAPP */}
+      {routeCardPreview && <ImagePreviewSheet title="Prévia da rota" src={routeCardPreview.dataUrl} alt={`Imagem da rota ${route.name}`} busy={routeCardBusy}
+        onClose={() => setRouteCardPreview(null)} onSend={() => void sendRouteCard()} onSave={Capacitor.isNativePlatform() ? undefined : saveRouteCard} onCopy={() => void copyRouteCardMessage()} sendLabel={Capacitor.isNativePlatform() ? 'Enviar ou salvar' : 'Enviar'} />}
       {isCopyMenuOpen && typeof document !== 'undefined' && createPortal(
         <OneShareSheet title={routeCopyBusy ? 'Copiando mensagem…' : 'Copiar para o motoboy'} label="Copiar para o motoboy" onClose={() => setIsCopyMenuOpen(false)}
           subtitle={ifoodConfirmationMode === 'motoboy' ? 'Motoboy confirma iFood · link do portal incluso.' : 'Loja confirma iFood · coletar o código com o cliente.'}
