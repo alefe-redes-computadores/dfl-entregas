@@ -82,7 +82,7 @@ Regras digitadas pelo dono: **o desenho da tela "Mais" (V74) é inferior ao atua
 | DS65 | Identidade HML | faixa de ambiente, versão, compilação, dados de teste | P (faixa e versão da homologação existem; conferir com o desenho) |
 | — | Transições | 100–280 ms, sem sombras residuais nem saltos | N |
 | V65 | DFL Intelligence | período; destaque do Ligeiro com números confirmados; análises por tema | P (Inteligência existe em Mais; falta o período e o destaque com números no topo) |
-| V66 | Ligeiro | busca; Atenção/Oportunidades/Histórico; só o que a operação real indicar | P (abas Panorama/Clientes/Dados/Operação; falta busca e Atenção/Oportunidades/Histórico) |
+| V66 | Ligeiro | busca; Atenção/Oportunidades/Histórico; só o que a operação real indicar | P (Panorama ganhou "Atenção agora" com os fatos reais do Ligeiro; faltam busca própria e abas Oportunidades/Histórico) |
 | V67 | Relatórios | período; pedidos por origem em barras; Ligeiro; temas; exportação sem pop-up | P (barras por origem e temas na visão geral; exportação no topo pendente) |
 | V68/V69 | Avisos e Atividade | abas, busca, filtros; erro antigo recuperado não vira problema atual | P (Atividade com busca, filtros e agrupamento; Avisos sem busca e sem histórico de resolvidos) |
 | V70 | Saúde do aplicativo | estados inicial/saudável/atenção; "Verificar agora" | P (saúde e diagnóstico existem; sem a tela única com os três estados) |
