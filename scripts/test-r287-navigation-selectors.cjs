@@ -59,7 +59,7 @@ for(const [p,n] of Object.entries(uses)){
  eq(occurrences,n,'número de seletores premium '+p);
  count+=n;
 }
-eq(count,8,'oito áreas substituídas');
+eq(count,9,'oito áreas substituídas e o vínculo de motoboy na equipe');
 const card=read('components/home/DeliveryCard.tsx');
 ok(card.includes('attemptTargetId')&&card.includes('pendingGroupedDeliveries.map(item => ({value:item.id')&&card.includes('setAttemptTargetId'),'pedido agrupado preserva ID individual');
 ok(card.includes('DELIVERY_ATTEMPT_REASONS.map(item => ({value:item.value')&&card.includes('setAttemptReason(value as DeliveryAttemptReason)'),'motivo de tentativa preservado');
