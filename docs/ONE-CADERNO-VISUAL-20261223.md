@@ -38,6 +38,8 @@ Nova entrega (23/12/2026): aplicados menu de seções, seções sem caixa, orige
 
 24/12/2026: confrontado com as pranchas coloridas do caderno (o dono recusou o esboço cinza do pacote AREA01 como referência visual). Aplicados: DFL primeiro na origem, rota em linha verde, endereço em caixa de texto com rua, número e bairro, "Conferir localização" reunindo o link manual, observações em caixa de texto, marca no pagamento escolhido e campos arredondados. Diferença mantida: o desenho separa "Complemento e referência" no endereço; o app guarda esse texto em Observações (um campo só, sem dado novo). Aguarda confirmação do dono.
 
+**HOLD VISUAL — NOVA ENTREGA (24/12/2026, dono):** as quatro variantes de formulário apresentadas estão reprovadas e não são referência definitiva. A referência a recuperar é o "Formulário" do Freeze Design E01 (adendo R2, página 34), reconciliado com ONE-030, ONE-062, ONE-063 e ONE-071 (caderno Muse, páginas 8, 16, 17 e 21 da numeração impressa). Nenhuma nova mudança visual neste formulário até o dono confirmar; o commit 664c4f14 aguarda decisão (manter ou desfazer) e não vai para HML nem APK assim. A engenharia funcional segue preservada.
+
 ## Lote 2 — componentes transversais (DS)
 
 Cada DS é a base única do app para aquela função; as cópias locais devem migrar para ela. Regras do dono valem aqui também: ícones das plataformas continuam os atuais; opção que existe no app e não foi desenhada entra no mesmo padrão. Estado: N = não iniciado.
