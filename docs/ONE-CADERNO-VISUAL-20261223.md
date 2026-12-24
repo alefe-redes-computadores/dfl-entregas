@@ -76,19 +76,19 @@ Regras digitadas pelo dono: **o desenho da tela "Mais" (V74) é inferior ao atua
 | DS49 | Ações em lote | contagem, selecionados, só ações compatíveis com todos | N |
 | DS60 | Histórico do pedido | linha do tempo por tentativa, sem sobrescrever; atalho de comunicações | P (linha do tempo por tentativa e atalho de comunicações; 24/12) |
 | DS61 | Situações financeiras | pedido original, nova tentativa e remuneração do motoboy separados | P (quadro separado; o app ainda não registra cobrança da nova tentativa) |
-| DS62 | Recuperação de rascunho | Ligeiro; "Continuar compra" / "Iniciar nova" sem apagar em silêncio | N |
-| DS63 | Sem conexão | o que segue local × o que espera internet; "Tentar novamente"; não bloquear o app inteiro | N |
+| DS62 | Recuperação de rascunho | Ligeiro; "Continuar compra" / "Iniciar nova" sem apagar em silêncio | P (recuperação de compra existe; sem o visual do desenho) |
+| DS63 | Sem conexão | o que segue local × o que espera internet; "Tentar novamente"; não bloquear o app inteiro | P (recuperação de conexão e estados sem rede existem; sem o quadro local × internet) |
 | DS64 | Divergência Site × Entregas | valores lado a lado; "Revisar configurações"; nada muda sozinho | N |
-| DS65 | Identidade HML | faixa de ambiente, versão, compilação, dados de teste | N |
+| DS65 | Identidade HML | faixa de ambiente, versão, compilação, dados de teste | P (faixa e versão da homologação existem; conferir com o desenho) |
 | — | Transições | 100–280 ms, sem sombras residuais nem saltos | N |
-| V65 | DFL Intelligence | período; destaque do Ligeiro com números confirmados; análises por tema | N |
-| V66 | Ligeiro | busca; Atenção/Oportunidades/Histórico; só o que a operação real indicar | N |
+| V65 | DFL Intelligence | período; destaque do Ligeiro com números confirmados; análises por tema | P (Inteligência existe em Mais; falta o período e o destaque com números no topo) |
+| V66 | Ligeiro | busca; Atenção/Oportunidades/Histórico; só o que a operação real indicar | P (abas Panorama/Clientes/Dados/Operação; falta busca e Atenção/Oportunidades/Histórico) |
 | V67 | Relatórios | período; pedidos por origem em barras; Ligeiro; temas; exportação sem pop-up | P (barras por origem e temas na visão geral; exportação no topo pendente) |
-| V68/V69 | Avisos e Atividade | abas, busca, filtros; erro antigo recuperado não vira problema atual | N |
-| V70 | Saúde do aplicativo | estados inicial/saudável/atenção; "Verificar agora" | N (revisar contra Diagnóstico e Saúde existentes) |
-| V71 | Sincronização | pendente/enviando/confirmada; local × envio × confirmação, conforme a arquitetura real | N |
-| V72 | Diagnóstico | resumo, seções e informações técnicas recolhidas | N |
-| V73 | Serviços | um acordeão por conexão; Ligeiro só com divergência ou falha | N |
+| V68/V69 | Avisos e Atividade | abas, busca, filtros; erro antigo recuperado não vira problema atual | P (Atividade com busca, filtros e agrupamento; Avisos sem busca e sem histórico de resolvidos) |
+| V70 | Saúde do aplicativo | estados inicial/saudável/atenção; "Verificar agora" | P (saúde e diagnóstico existem; sem a tela única com os três estados) |
+| V71 | Sincronização | pendente/enviando/confirmada; local × envio × confirmação, conforme a arquitetura real | P (pendências e confirmações no diagnóstico; sem tela própria de sincronização) |
+| V72 | Diagnóstico | resumo, seções e informações técnicas recolhidas | P (diagnóstico local com seções; informações técnicas a recolher) |
+| V73 | Serviços | um acordeão por conexão; Ligeiro só com divergência ou falha | P (Saúde dos serviços com uma linha que abre por conexão; falta "Verificar todos" conforme o desenho) |
 
 ## Lote 5 (6 imagens) e mandato "Transversal Experience, Design System & Operational Intelligence Gold"
 

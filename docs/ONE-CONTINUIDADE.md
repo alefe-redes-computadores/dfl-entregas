@@ -224,3 +224,15 @@ Atualização: Movimentar estoque com zero vale como conferência, sem erro e se
 Sem merge nem publicação produtiva.
 
 Estado: peso já limitado a 600 pela calibração em `tailwind.config.ts` (`font-black` renderiza 600; sem CSS acima de 700 encontrado); autoridade temporal corrigida em `c0fa9986`; DS60/DS61 parciais em `dfe496c6`. Itens 01, 03, 04 e 05 seguem abertos.
+
+## 24/12/2026 — acelerar sem perder qualidade (determinação do proprietário)
+
+Lotes maiores, um laboratório por lote, escopo que termine.
+
+Proposta de corte, a confirmar com o proprietário:
+- **Candidata agora:** o que está implementado, mais correções que o laboratório apontar; publicar na HML e homologar no aparelho.
+- **Depois da candidata:** acabamento das telas de gestão (V65, V66, V70–V73), Avisos (V68) e itens DS sem uso diário (DS48, DS49, DS64).
+
+Ponte com o Site conferida no ar em 24/12: `GET /api/integration/site-store` na HML respondeu 200 com a loja fictícia do Site. Falta conferir indisponibilidade e recuperação hospedadas.
+
+Ambiente de sessão "DFL Entregas e Site" criado (pessoal), com o endereço da HML liberado. A leitura autenticada pela Vercel criou um link temporário (23 h) na HML do Entregas.
