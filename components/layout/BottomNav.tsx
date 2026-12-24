@@ -11,7 +11,6 @@ import {
   ClipboardList,
   Plus,
   Store,
-  UserPlus,
   MoreHorizontal,
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
@@ -73,27 +72,6 @@ export function BottomNav() {
                   ? { kind: 'direct', href: '/despesas/novo', label: 'Nova despesa' }
                   : pathname === '/confirmacoes'
                     ? { kind: 'direct', href: '/confirmacoes?add=1', label: 'Nova pendência iFood' }
-                    : pathname === '/equipe'
-                      ? {
-                          kind: 'sheet',
-                          label: 'Adicionar pessoa',
-                          options: [
-                            {
-                              href: '/equipe?add=interno',
-                              label: 'Integrante da loja',
-                              description: 'Administração, cozinha, atendimento ou compras',
-                              icon: UserPlus,
-                              tone: 'violet',
-                            },
-                            {
-                              href: '/motoboys/novo',
-                              label: 'Entregador / motoboy',
-                              description: 'Cadastro, regra de pagamento e acerto',
-                              icon: Bike,
-                              tone: 'sky',
-                            },
-                          ],
-                        }
                       : ['/','/relatorios','/mais'].includes(pathname)
                         ? {
                             kind: 'sheet',
