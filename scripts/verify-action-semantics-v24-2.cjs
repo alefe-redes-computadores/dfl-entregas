@@ -5,7 +5,7 @@ const nav = read('components/layout/BottomNav.tsx');
 const route = read('components/home/RouteAccordion.tsx');
 
 ok(nav.includes("tone: 'sky'") && nav.includes("tone: 'emerald'"), 'rota e entrega possuem cores semanticas distintas');
-ok(nav.includes('border-sky-500/20') && nav.includes('border-emerald-500/20'), 'cards carregam a cor da acao');
+ok(nav.includes("sky: 'text-sky-300'") && nav.includes("emerald: 'text-emerald-300'"), 'opcoes carregam a cor da acao');
 ok(route.includes('Rota e contatos') && route.includes('MapPinned'), 'primeira mensagem comunica logistica');
 ok(route.includes('Checklist de saída') && route.includes('ClipboardCheck'), 'segunda mensagem comunica conferencia');
 ok(route.includes('Dinheiro da rota') && route.includes('Wallet'), 'terceira mensagem comunica financeiro');

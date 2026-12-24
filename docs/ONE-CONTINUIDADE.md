@@ -253,3 +253,11 @@ Recebido o adendo Guardian R10 amplo (G01–G03, DV01–DV04, BA01–BA07, LI01�
 - Produção (`dfl-entregas`): `d36a8789` (main, PR #32). Nada deste trabalho chegou lá; o app normal aberto pelo proprietário é o antigo por definição.
 - Ainda não se sabe qual endereço ou instalação o proprietário abriu. O selo de homologação passa a mostrar a revisão.
 - Pendente do gate: publicar a candidata atual e produzir o antes × depois por superfície reprovada.
+
+## Adendo Guardian R10 transversal (24/12/2026)
+
+Texto integral em `docs/ONE-ADENDO-GUARDIAN-R10-TRANSVERSAL-20261224.md`; vale para a PR #33.
+
+Feito neste lote: confirmações de salvar em verde (Nova despesa, edição de entrega, rota de retorno, código iFood, fornecedor); "Criar rota" e "Cadastrar pedido" continuam amarelos porque V32 e V31D os desenham assim; cadastro rápido de motoboy unificado em `QuickDriverSheet`; asterisco de obrigatório em Nova despesa e Nova rota; DS09 reconciliado.
+
+Em aberto: desenho aprovado do menu Adicionar (+) ainda não localizado (procurado nos prints recebidos e pelo nome nos ZIPs; faltam as 82 páginas do caderno em PDF e o conteúdo das imagens dos ZIPs; ENTREGAS-REDESIGN e AREA01 não aparecem pelo nome nos anexos desta sessão); ações do Adicionar por superfície e a folha de Equipe, inalcançável porque o botão central é oculto ali; DS05 e DS06; consumidores de FilterSheet; EN02; L01–L28; Loja; Relatórios.

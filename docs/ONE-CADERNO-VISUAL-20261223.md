@@ -49,7 +49,7 @@ Cada DS é a base única do app para aquela função; as cópias locais devem mi
 | DS05 | Selecionar endereço | busca; endereços do cliente como cartões (selecionado em laranja); "Cadastrar novo endereço"; "Confirmar endereço". Substitui o seletor branco genérico. | N |
 | DS06 | Seletor pesquisável universal | ícone e cor por entidade, busca, lista com marcação, "Cadastrar …", "Confirmar seleção". Fornecedores, produtos, clientes, responsáveis, categorias, motoboys. | I |
 | DS07 | Confirmações e avisos | diálogo com ícone âmbar, ação segura em azul e destrutiva em vermelho; aviso discreto verde que não cobre cabeçalho, teclado nem ações. | I |
-| DS09 | Informar valor | teclado próprio com 00, atalhos R$ 10/20/50/100 e "Confirmar valor". Para operações de alta frequência, não para todo campo. | N |
+| DS09 | Informar valor | teclado próprio com 00, atalhos R$ 10/20/50/100 e "Confirmar valor". Para operações de alta frequência, não para todo campo. | I (MoneyKeypadSheet em Nova despesa e Nova entrega; falta conferir outros campos de alta frequência) |
 | DS20 | Confirmar entrega (iFood) | selo da plataforma, casas do código, teclado próprio, aceita zero à esquerda, impede confirmação dupla; digitar não significa validado. Quantidade de dígitos segue o contrato real. | N |
 | DS21 | Informar quantidade | fardos + unidades avulsas, equivalente total; mesma base para kg, litros, caixas, pacotes e frações. | N |
 | DS22 | Selecionar rota | busca; "em montagem" (selecionada em verde, "Consultar destinos relacionados") separado de "em andamento"; Ligeiro; "Criar nova rota"; "Utilizar rota selecionada". | I (Nova entrega; demais trocas de rota pendentes) |

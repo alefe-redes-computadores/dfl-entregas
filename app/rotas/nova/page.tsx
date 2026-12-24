@@ -1,4 +1,5 @@
 'use client';
+import { QuickDriverSheet } from '@/components/motoboys/QuickDriverSheet';
 import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import { useOperationalDraftGuard } from '@/components/navigation/OperationalDraftGuard';
 import { operationalBackTarget } from '@/lib/native/navigation';
@@ -38,7 +39,6 @@ export default function NovaRotaPage() {
   const allRoutes = useAppStore((state) => state.routes);
   const allDeliveries = useAppStore((state) => state.deliveries);
   const routeOrderingMode = useAppStore((state) => state.storeSettings.routeOrderingMode === 'smart' ? 'smart' : 'manual');
-  const addMotoboy = useAppStore((state) => state.addMotoboy);
 
   const [name, setName] = useState('');
   const [suggestedName,setSuggestedName]=useState('');
@@ -88,10 +88,6 @@ export default function NovaRotaPage() {
 
   // Estados do Modal de Novo Motoboy
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [newMotoboyName, setNewMotoboyName] = useState('');
-  const [isSavingMotoboy, setIsSavingMotoboy] = useState(false);
-  const motoboyPanel = useRef<HTMLDivElement>(null);
-  useOperationalDialog(motoboyPanel, () => { if (!isSavingMotoboy) setIsModalOpen(false); }, { enabled: isModalOpen, priority: 400 });
 
   // Filtra apenas motoboys ativos para exibir na lista
   const activeMotoboys = motoboys.filter(m => m.active);
@@ -105,41 +101,6 @@ export default function NovaRotaPage() {
     if(id===motoboySelection)return;
     setMotoboySelection(id);
     if(!manualName.current)useSequenceSuggestion(id);
-  };
-
-  const handleSaveNewMotoboy = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = newMotoboyName.trim();
-    if (!trimmed) return;
-
-    // Evitar duplicidade
-    const alreadyExists = motoboys.find(m => m.name.toLowerCase() === trimmed.toLowerCase());
-    if (alreadyExists) {
-      toast.error('Esse motoboy já está cadastrado!');
-      return;
-    }
-
-    setIsSavingMotoboy(true);
-    try {
-      const novoMotoboy: Motoboy = {
-        id: Date.now().toString(),
-        name: trimmed,
-        active: true,
-        createdAt: new Date().toISOString()
-      };
-
-      await addMotoboy(novoMotoboy);
-      setMotoboySelection(novoMotoboy.id);
-      if(!manualName.current){const suggestion=suggestNextRouteName(routeNames(novoMotoboy.id));setName(suggestion);setSuggestedName(suggestion);}
-      toast.success(`${trimmed} cadastrado com sucesso!`);
-      toast.warning(`${trimmed} não tem regra de pagamento. Configure em Motoboys antes do primeiro acerto.`);
-      setIsModalOpen(false);
-      setNewMotoboyName('');
-    } catch (error) {
-      toast.error('Erro ao salvar motoboy.');
-    } finally {
-      setIsSavingMotoboy(false);
-    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -235,7 +196,7 @@ export default function NovaRotaPage() {
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-5">
         <div>
-          <label htmlFor="dfl-route-name" className={label}>Nome da rota</label>
+          <label htmlFor="dfl-route-name" className={label}>Nome da rota*</label>
           <input id="dfl-route-name" type="text" placeholder="Nome ou identificação" value={name}
             onChange={(e) => {manualName.current=Boolean(e.target.value.trim());setSuggestedName('');setName(e.target.value);}} className={field} required />
           {suggestedName&&<p className="mt-2 flex items-center gap-1.5 text-xs text-sky-300"><Sparkles size={13}/> Sugestão pelo histórico do motoboy neste expediente. Você pode editar.</p>}
@@ -243,7 +204,7 @@ export default function NovaRotaPage() {
         </div>
 
         <div role="group" aria-label="Motoboy">
-          <p className={label}>Motoboy</p>
+          <p className={label}>Motoboy*</p>
           {riders.length > 0 ? (
             <div className="space-y-2">
               {riders.map(({ mb, all, load }) => { const active = motoboySelection === mb.id; return (
@@ -284,51 +245,11 @@ export default function NovaRotaPage() {
         </button>
       </form>
 
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-end bg-black/80 p-3 backdrop-blur-sm sm:items-center sm:justify-center">
-          <div ref={motoboyPanel} role="dialog" aria-modal="true" aria-label="Cadastrar motoboy" className="w-full max-w-sm rounded-[28px] border border-zinc-800 bg-zinc-950 p-5 shadow-2xl">
-            <div className="mb-5 flex items-center justify-between">
-              <div>
-                <p className="text-[10px] font-black text-violet-400">
-                  Equipe
-                </p>
-                <h2 className="mt-1 font-heading text-lg font-black text-zinc-50">
-                  Cadastrar motoboy
-                </h2>
-              </div>
-              <button
-                onClick={() => setIsModalOpen(false)}
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-zinc-900 text-zinc-500"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveNewMotoboy} className="flex flex-col gap-4">
-              <div>
-                <label className="text-xs font-bold text-zinc-500">Nome</label>
-                <input
-                  type="text"
-                  value={newMotoboyName}
-                  onChange={(e) => setNewMotoboyName(e.target.value)}
-                  placeholder="Ex.: João Vitor"
-                  autoFocus
-                  className="mt-2 h-14 w-full rounded-2xl border border-zinc-800 bg-zinc-900/55 px-4 text-zinc-100 placeholder:text-zinc-700 focus:border-violet-500 focus:outline-none"
-                  required
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={isSavingMotoboy}
-                className="h-13 w-full rounded-xl bg-emerald-500 py-3.5 font-black text-zinc-950 active:scale-95 disabled:opacity-50"
-              >
-                {isSavingMotoboy ? 'Salvando...' : 'Salvar motoboy'}
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
+      {isModalOpen && <QuickDriverSheet onClose={() => setIsModalOpen(false)} onCreated={motoboy => {
+        setMotoboySelection(motoboy.id);
+        if (!manualName.current) { const suggestion = suggestNextRouteName(routeNames(motoboy.id)); setName(suggestion); setSuggestedName(suggestion); }
+        setIsModalOpen(false);
+      }}/>}
     </div>
   );
 }

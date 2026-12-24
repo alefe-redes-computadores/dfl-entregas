@@ -1,5 +1,6 @@
 'use client';
 
+import { QuickDriverSheet } from '@/components/motoboys/QuickDriverSheet';
 import {FieldRequirement} from '@/components/ui/FieldRequirement';
 import { useOperationalDraftGuard } from '@/components/navigation/OperationalDraftGuard';
 import { useEffect, useRef, useState } from 'react';
@@ -30,12 +31,7 @@ export default function EditRoutePage() {
   const allMotoboys = useAppStore((state) => state.motoboys);
   const motoboys = allMotoboys.filter((item) => item.active);
   const routeOrderingMode=useAppStore(state=>state.storeSettings.routeOrderingMode==='smart'?'smart':'manual');
-  const addMotoboy=useAppStore(state=>state.addMotoboy);
   const [newDriverOpen,setNewDriverOpen]=useState(false);
-  const [newDriverName,setNewDriverName]=useState('');
-  const [newDriverBusy,setNewDriverBusy]=useState(false);
-  const driverLock=useRef(false);
-  const createDriver=async()=>{const name=newDriverName.trim();if(!name||driverLock.current)return;if(allMotoboys.some(m=>m.name.trim().toLocaleLowerCase('pt-BR')===name.toLocaleLowerCase('pt-BR'))){toast.error('Esse motoboy já está cadastrado.');return;}driverLock.current=true;setNewDriverBusy(true);try{const item={id:Date.now().toString(),name,active:true,createdAt:new Date().toISOString()};await addMotoboy(item);setMotoboyId(item.id);setNewDriverName('');setNewDriverOpen(false);guard.markDirty();toast.success('Motoboy cadastrado.');toast.warning(`${name} não tem regra de pagamento. Configure em Motoboys antes do primeiro acerto.`);}catch{toast.error('Não foi possível cadastrar o motoboy.');}finally{driverLock.current=false;setNewDriverBusy(false);}};
   const updateRoute = useAppStore((state) => state.updateRoute);
   const deleteRoute = useAppStore(s=>s.deleteRoute);
   const linkedCount = useAppStore(s=>s.deliveries.filter(d=>d.route_id===id).length);
@@ -226,7 +222,7 @@ export default function EditRoutePage() {
         >
           {saving ? 'Salvando...' : 'Salvar alterações'}
         </button>
-      </form>{newDriverOpen&&<div role="dialog" aria-modal="true" aria-label="Cadastrar motoboy" onClick={()=>{if(!newDriverBusy)setNewDriverOpen(false)}} className="fixed inset-0 z-[180] flex items-end justify-center bg-black/80 p-3 backdrop-blur-sm"><section onClick={e=>e.stopPropagation()} className="w-full max-w-md space-y-4 rounded-3xl border border-zinc-800 bg-zinc-950 p-5"><div className="flex items-center justify-between"><h2 className="text-lg font-black text-zinc-100">Cadastrar motoboy</h2><button type="button" aria-label="Fechar" disabled={newDriverBusy} onClick={()=>setNewDriverOpen(false)} className="grid h-10 w-10 place-items-center rounded-xl bg-zinc-900"><X size={18}/></button></div><label className="block text-xs text-zinc-400">Nome<input autoFocus required aria-describedby="driver-required" value={newDriverName} onChange={e=>setNewDriverName(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"/></label><FieldRequirement id="driver-required" length={newDriverName.trim().length} min={1} label="Informe o nome do motoboy para salvar."/><button type="button" disabled={newDriverBusy||!newDriverName.trim()} onClick={()=>void createDriver()} className="min-h-12 w-full rounded-xl bg-emerald-500 text-sm font-black text-zinc-950 disabled:opacity-50">{newDriverBusy?'Salvando…':'Salvar motoboy'}</button></section></div>}
+      </form>{newDriverOpen&&<QuickDriverSheet onClose={()=>setNewDriverOpen(false)} onCreated={motoboy=>{setMotoboyId(motoboy.id);setNewDriverOpen(false);guard.markDirty();}}/>}
     </div>
   );
 }
