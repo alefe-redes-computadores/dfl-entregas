@@ -16,6 +16,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Bike, ChevronRight, Search, UserCheck, UsersRound, Wallet, UserRound } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useAppStore } from '@/store/useAppStore';
+import { buildPeople } from '@/lib/people';
 import { normalizeName } from '@/lib/motoboy-analytics';
 import { isSuperadminUid } from '@/lib/access/roles';
 import { saoPauloDateKey } from '@/lib/reports/time';
@@ -40,6 +41,8 @@ export default function MotoboysPage() {
 function MotoboysPageView() {
   const router = useRouter();
   const motoboys = useAppStore((state) => state.motoboys);
+  const teamMembers = useAppStore((state) => state.teamMembers);
+  const memberByMotoboy = buildPeople(teamMembers, motoboys).memberByMotoboy;
   const routes = useAppStore((state) => state.routes);
   const deliveries = useAppStore((state) => state.deliveries);
   const isOwner = useAppStore((state) => isSuperadminUid(state.user?.uid));
@@ -126,7 +129,7 @@ function MotoboysPageView() {
                 <p className={`max-w-full break-words text-sm font-bold leading-tight ${motoboy.active ? 'text-zinc-100' : 'text-zinc-400'}`}>{motoboy.name}</p>
                 <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-black uppercase ${motoboy.type === 'avulso' ? 'bg-amber-500/10 text-amber-400' : 'bg-zinc-800 text-zinc-400'}`}>{motoboy.type || 'Não definido'}</span>
               </div>
-              <p className="mt-0.5 text-[10px] text-zinc-500">{settlementReminderMode(motoboy)==='shift'?'Acerto no fechamento':settlementReminderMode(motoboy)==='route'?'Conferência por rota':settlementReminderMode(motoboy)==='none'?'Sem acerto obrigatório':'Regra a conferir'}</p>
+              <p className="mt-0.5 text-[10px] text-zinc-500">{memberByMotoboy.has(motoboy.id)?'Também na equipe · ':''}{settlementReminderMode(motoboy)==='shift'?'Acerto no fechamento':settlementReminderMode(motoboy)==='route'?'Conferência por rota':settlementReminderMode(motoboy)==='none'?'Sem acerto obrigatório':'Regra a conferir'}</p>
             </div>
             <ChevronRight size={17} className="shrink-0 text-zinc-500" />
           </div>

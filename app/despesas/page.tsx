@@ -1,6 +1,7 @@
 'use client';
+import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import { LigeiroNote } from '@/components/assistant/LigeiroNote';
-import { ExpenseDetailSheet } from '@/components/expenses/ExpenseDetailSheet';
+import { ExpenseDetailSheet, expenseSource } from '@/components/expenses/ExpenseDetailSheet';
 import {OperationEmptyState} from '@/components/operation/OperationEmptyState';
 import {useFilterDraft} from '@/hooks/useFilterDraft';
 import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
@@ -522,14 +523,14 @@ export default function ExpensesPage() {
                               </button>
                             )}
 
-                            <button
+                            {!expenseSource(item).locked && <button
                               type="button"
                               onClick={() => setPendingDelete(item)}
                               className="grid h-8 w-8 place-items-center rounded-xl text-zinc-700 active:bg-red-500/10 active:text-red-400"
                               aria-label="Excluir despesa"
                             >
                               <Trash2 size={14} />
-                            </button>
+                            </button>}
                           </div>
                         </div>
                       </div>
@@ -557,7 +558,9 @@ export default function ExpensesPage() {
 
       {detail && <ExpenseDetailSheet expense={detail} typeLabel={(META[detail.type] || META.outro).label} onClose={() => setDetail(null)}
         onEdit={detail.source_kind !== 'motoboy_settlement' ? () => router.push(`/despesas/editar?id=${encodeURIComponent(detail.id)}`) : undefined}
-        onDelete={() => { setDetail(null); setPendingDelete(detail); }} />}
+        onDelete={expenseSource(detail).locked ? undefined : () => { setDetail(null); setPendingDelete(detail); }}
+        onOpenSource={(() => { const source = expenseSource(detail); if (!source.id) return undefined;
+          return () => router.push(withCurrentOperationalReturnTo(source.kind === 'purchase' ? `/abastecimentos/detalhes?id=${encodeURIComponent(source.id)}` : `/motoboys/acerto?id=${encodeURIComponent(source.id)}&date=${encodeURIComponent(detail.operational_date || detail.occurred_at.slice(0, 10))}`, true)); })()} />}
       {pendingDelete && (
         <div
           className="fixed inset-0 z-[90] flex items-end bg-black/75 p-3 backdrop-blur-sm"

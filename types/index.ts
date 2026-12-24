@@ -256,6 +256,8 @@ export type TeamMemberRole = 'administracao' | 'compras' | 'cozinha' | 'atendime
 export interface TeamMember {
   id: string;
   name: string;
+  /** Mesma pessoa no cadastro de motoboys; vínculo explícito e reversível. */
+  motoboy_id?: string;
   role: TeamMemberRole;
   phone?: string;
   photo_url?: string;

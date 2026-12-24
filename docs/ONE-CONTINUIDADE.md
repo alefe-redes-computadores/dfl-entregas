@@ -189,3 +189,8 @@ Fila: `docs/ONE-ORDEM-UNICA-V2-20261223.md`. "Aguardando certificação" = imple
 | Minha Loja sem zeros e indicadores repetidos; Motoboys com menos blocos | aguardando certificação |
 
 Atualização: Movimentar estoque com zero vale como conferência, sem erro e sem movimentação (aguardando certificação; guarda automática em test-ord-v2-stock-zero). Equipe e Motoboys: um cadastro, duas visões, entrada única em "Novo integrante" e mesmo total de motoboys ativos (aguardando certificação).
+
+## 24/12 — GR07 a GR12 (critérios do proprietário)
+
+- GR07 Equipe × Motoboys: vínculo explícito `teamMember.motoboy_id`, confirmado por pessoa e reversível; pessoa nas duas funções conta uma vez e aparece num cartão só. Sem fusão nem exclusão de cadastro. Aguardando certificação. Lacuna: a escala do expediente ainda lista as duas funções separadas.
+- GR08 Despesas: detalhe, edição, exclusão e PDF no aparelho; origem real (compra ou acerto) com atalho; despesa protegida não oferece excluir. Aguardando certificação. Lacuna: anexo de comprovante, que Compras tem, não existe em Despesas.

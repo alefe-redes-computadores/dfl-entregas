@@ -44,7 +44,7 @@ for(const term of ['useId()', 'aria-haspopup="listbox"','role="option"','aria-se
 const uses={
  'components/home/DeliveryCard.tsx':2,
  'components/stock/StockPurchaseIntelligencePanel.tsx':1,
- 'app/equipe/page.tsx':1,
+ 'app/equipe/page.tsx':2,
  'app/despesas/page.tsx':1,
  'app/despesas/novo/page.tsx':1,
  'app/despesas/editar/page.tsx':1,

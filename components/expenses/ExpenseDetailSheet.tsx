@@ -1,22 +1,32 @@
 'use client';
 import { useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { Pencil, ReceiptText, Trash2, X } from 'lucide-react';
+import { ArrowUpRight, Pencil, ReceiptText, Trash2, X } from 'lucide-react';
 import { useOperationalDialog } from '@/hooks/useOperationalDialog';
 import type { OperationalExpense } from '@/types';
 
 /** Ordem v2: a despesa tem detalhe completo, correção e exclusão, como a compra. */
-export function ExpenseDetailSheet({ expense, typeLabel, onClose, onEdit, onDelete }: {
-  expense: OperationalExpense; typeLabel: string; onClose: () => void; onEdit?: () => void; onDelete: () => void;
+/** Origem protegida: a compra ou o acerto é a fonte; a despesa não é apagada por aqui. */
+export function expenseSource(expense: OperationalExpense) {
+  const freight = expense.source_id?.startsWith('purchase-freight:') ? expense.source_id.slice('purchase-freight:'.length) : '';
+  if (freight) return { kind: 'purchase' as const, id: freight, label: 'Frete de uma compra', open: 'Abrir a compra de origem', locked: 'Para excluir, ajuste a compra de origem.' };
+  if (expense.source_kind === 'motoboy_settlement') return { kind: 'settlement' as const, id: expense.motoboy_id || '', label: 'Acerto de motoboy', open: 'Abrir o acerto', locked: 'Acerto fechado preserva o histórico e não é excluído.' };
+  return { kind: 'manual' as const, id: '', label: 'Lançamento manual', open: '', locked: '' };
+}
+
+export function ExpenseDetailSheet({ expense, typeLabel, onClose, onEdit, onDelete, onOpenSource }: {
+  expense: OperationalExpense; typeLabel: string; onClose: () => void; onEdit?: () => void; onDelete?: () => void; onOpenSource?: () => void;
 }) {
+  const source = expenseSource(expense);
   const panel = useRef<HTMLElement>(null), close = useRef<HTMLButtonElement>(null);
   useOperationalDialog(panel, onClose, { priority: 200, initialFocus: close });
   if (typeof document === 'undefined') return null;
   const rows: Array<[string, string]> = [
     ['Categoria', typeLabel],
     ['Data e hora', new Date(expense.occurred_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' })],
-    ['Origem', expense.source_kind === 'motoboy_settlement' ? 'Acerto de motoboy' : 'Lançamento manual'],
+    ['Origem', source.label],
     ...(expense.motoboy_name ? [['Motoboy', expense.motoboy_name] as [string, string]] : []),
+    ...(expense.freight_corrections || []).map(fix => ['Correção', `${fix.previous_amount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} → ${fix.next_amount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}\n${fix.reason}`] as [string, string]),
     ...(expense.observation ? [['Observação', expense.observation] as [string, string]] : []),
   ];
   return createPortal(
@@ -32,11 +42,13 @@ export function ExpenseDetailSheet({ expense, typeLabel, onClose, onEdit, onDele
           <p className="mt-1 text-3xl font-black tabular-nums text-rose-300">{expense.amount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
         </div>
         <dl className="divide-y divide-zinc-800">
-          {rows.map(([label, value]) => <div key={label} className="flex justify-between gap-4 py-3 text-sm"><dt className="text-zinc-400">{label}</dt><dd className="min-w-0 whitespace-pre-line break-words text-right text-zinc-100">{value}</dd></div>)}
+          {rows.map(([label, value], index) => <div key={label + index} className="flex justify-between gap-4 py-3 text-sm"><dt className="text-zinc-400">{label}</dt><dd className="min-w-0 whitespace-pre-line break-words text-right text-zinc-100">{value}</dd></div>)}
         </dl>
         <div className="grid gap-2">
-          {onEdit && <button type="button" onClick={onEdit} className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-sky-500/15 text-sm font-bold text-sky-300"><Pencil size={16} aria-hidden="true" />Editar despesa</button>}
-          <button type="button" onClick={onDelete} className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-rose-500/10 text-sm font-bold text-rose-300"><Trash2 size={16} aria-hidden="true" />Excluir</button>
+          {onEdit && <button type="button" onClick={onEdit} className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-sky-500/15 text-sm font-bold text-sky-300"><Pencil size={16} aria-hidden="true" />{source.kind === 'purchase' ? 'Corrigir o frete' : 'Editar despesa'}</button>}
+          {onOpenSource && <button type="button" onClick={onOpenSource} className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-zinc-800 text-sm font-bold text-zinc-100"><ArrowUpRight size={16} aria-hidden="true" />{source.open}</button>}
+          {!onDelete && <p className="text-center text-xs text-zinc-400">{source.locked}</p>}
+          {onDelete && <button type="button" onClick={onDelete} className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-rose-500/10 text-sm font-bold text-rose-300"><Trash2 size={16} aria-hidden="true" />Excluir</button>}
         </div>
       </section>
     </div>, document.body);
