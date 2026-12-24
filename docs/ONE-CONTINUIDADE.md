@@ -92,7 +92,7 @@ Quem assumir lê `AGENTS.md`, inclusive "Especificações aprovadas", e herda to
 | Requisito | Estado |
 | --- | --- |
 | Importação em lote, número repetido e troco (ME01–ME03) | implementado, aguardando certificação (c9f282be) |
-| D04: encerramento humano do retorno com reembolso registrado | implementado para pedidos manuais e de plataforma, aguardando certificação; pedido do Site é cancelado pelo Admin do Site. Não implementado: o reembolso registrado não entra no caixa nem nos relatórios. Tela ainda não conferida visualmente |
+| D04: encerramento humano do retorno com reembolso registrado | implementado para pedidos manuais e de plataforma, aguardando certificação; pedido do Site é cancelado pelo Admin do Site. Os relatórios mostram os reembolsos (conferido no código em 24/12); o caixa da rota não é abatido porque a devolução é feita pela loja, não pelo motoboy. Tela ainda não conferida visualmente |
 | Integridade em retentativas (estoque, remuneração, caixa) | parcial: certificado em teste de comportamento (devolver, reenviar, concluir, desfazer, repetir); não exercitado: concorrência entre aparelhos, correção depois de acerto registrado, pagamento confirmado e reembolso |
 | Projeções zeradas (compra → estoque → preços → entrega → acerto) | jornada reproduzida no app com emuladores; causas corrigidas: "Conferido" no formulário prendia a compra fora do saldo; recebido sem lançamento sumia da reposição; custo desconhecido aparecia como R$ 0,00; regra de pagamento sem valor era salva e exibida como bruto R$ 0,00. Saldo, preço e valor conferem em sessão nova. O "0 paradas" não se reproduziu (1 parada confirmada). Não exercitado: compra por embalagem/peso, produto com unidade alterada depois de compras, dois aparelhos |
 | Tentativa frustrada alcançável fora do Início (parecer, item 5) | implementado e exercitado com emuladores: "Não consegui entregar" na ficha do pedido e na parada da rota; devolvido sai das paradas, totais e valores a receber da rota e é listado para replanejar |
@@ -121,7 +121,7 @@ Próximos passos, nesta ordem:
 1. Conferir o CI do último commit.
 2. Ensaio conjunto Site × Entregas: executado pelo Site, 16/16 em emuladores (contra cc101371); tela do Entregas exercitada à parte em 23/12.
 3. Finance/VAULT: comparação de testes fechada (nenhuma falha nova); as falhas antigas são dos donos dessas engenharias.
-4. Retentativas: abatimento de reembolso em dinheiro no caixa (hoje só informado); flags seguem desligadas.
+4. Retentativas: reembolso já aparece nos relatórios; faltam o ensaio hospedado com o Site e o retorno ao Site da taxa recebida (aguarda o contrato do Site); flags seguem desligadas em produção.
 5. Ler `GET /api/public/store` do Site quando publicado (horário público = Site; expediente operacional = Entregas).
 6. Ligeiro transversal (R6 págs. 59–142, L01–L28), ME04/ME08–ME13, HV, C01–C12, desempenho não medido, plurais/idioma, leiaute desktop. D03 só após homologação.
 7. Depois: próxima candidata cumulativa (sem APK só visual) e homologação física no S24 Ultra.

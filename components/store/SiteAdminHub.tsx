@@ -174,9 +174,9 @@ export function SiteAdminHub({
         </span>
 
         <span className="text-right">
-          <span className="block text-xs font-black text-zinc-200">
+          {stats.total > 0 && <span className="block text-xs font-black text-zinc-200">
             {money(stats.totalValue)}
-          </span>
+          </span>}
           <span className="mt-0.5 block text-[8px] font-bold text-zinc-600">
             {selectedDateLabel}
           </span>

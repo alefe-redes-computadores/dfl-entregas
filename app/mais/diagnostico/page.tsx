@@ -313,7 +313,7 @@ export default function OperationalDiagnosticsPage() {
       <section aria-label="Aparelho e armazenamento" className="mb-3 rounded-2xl border border-zinc-800 bg-zinc-900/45 p-3.5">
         <div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-sky-500/10 text-sky-300"><Database size={19}/></span><div className="min-w-0 flex-1"><h2 className="text-sm font-black text-zinc-100">Aparelho e armazenamento</h2><p className="mt-1 text-xs text-zinc-400">{storage?'Observação em '+dateTime(new Date(storage.at).toISOString()):'Capacidade ainda não verificada nesta tela.'}</p></div></div>
         {storage&&<div className="mt-3 space-y-1 text-xs text-zinc-300"><p>Uso estimado: {storage.usage===null?'Não informado':(storage.usage/1048576).toFixed(1)+' MiB'}</p><p>Cota estimada: {storage.quota===null?'Não informada':(storage.quota/1048576).toFixed(1)+' MiB'}</p><p>Persistência: {storage.persistent===null?'Não informada':storage.persistent?'Concedida':'Não concedida pela WebView/navegador'}</p></div>}
-        <p className="mt-2 text-[11px] leading-relaxed text-zinc-400">Fonte: Storage API da origem atual. A estimativa não representa todo o aparelho, nem comprova backup ou recuperação. É uma observação pontual.</p>
+        <p className="mt-2 text-[11px] leading-relaxed text-zinc-400">Fonte: estimativa do próprio aparelho. A estimativa não representa todo o aparelho, nem comprova backup ou recuperação. É uma observação pontual.</p>
         <button type="button" disabled={storageBusy} onClick={()=>void storageCheck()} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-sky-500/25 text-xs font-bold text-sky-200 disabled:opacity-50"><RefreshCw size={15}/>{storageBusy?'Verificando…':'Verificar armazenamento'}</button>
         <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/atualizacoes',true))} className="mt-2 flex min-h-11 w-full items-center justify-between px-2 text-left text-xs font-bold text-zinc-300">Conferir versão e instalação Android <ChevronRight size={15}/></button>
       </section>
@@ -445,7 +445,7 @@ export default function OperationalDiagnosticsPage() {
             {!orderHref&&!routeHref&&<p className="mt-2 text-[11px] text-zinc-400">Entidade não localizada nos dados carregados. Nenhum vínculo foi inferido.</p>}
             <button type="button" disabled={Boolean(recoveryBusy)||recoveryError} onClick={()=>void retryEvent(issue.eventId)} className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-violet-500/20 bg-violet-500/[.07] text-xs font-bold text-violet-300 disabled:opacity-50"><RotateCcw size={15} className={recoveryBusy===issue.eventId?'animate-spin':''}/>{recoveryBusy===issue.eventId?'Reprocessando…':'Reprocessar este evento'}</button></article>;
           })}</div>
-          {!recovery.issues.length&&<PremiumEmptyState compact title="Nenhuma pendência retornada nesta amostra do relay. WhatsApp não verificado."/>}
+          {!recovery.issues.length&&<PremiumEmptyState compact title="Nenhuma pendência retornada nesta amostra de envios ao Site. WhatsApp não verificado."/>}
         </>}
       </section>
 

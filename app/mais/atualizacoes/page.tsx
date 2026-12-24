@@ -155,7 +155,7 @@ export default function AtualizacoesPage() {
 
       {!native && <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/40 p-4">
         <div className="flex items-center gap-2"><ShieldCheck size={18} className="text-sky-300"/><h2 className="text-sm font-black">Atualização segura do PWA</h2></div>
-        <p className="mt-2 text-xs leading-relaxed text-zinc-400">Não recarrega durante gravação pendente, resultado incerto ou edição ativa. A checagem não apaga cache, não envia pedidos e não sincroniza o Firestore.</p>
+        <p className="mt-2 text-xs leading-relaxed text-zinc-400">Não recarrega durante gravação pendente, resultado incerto ou edição ativa. A checagem não apaga cache, não envia pedidos e não sincroniza a nuvem.</p>
         <button type="button" disabled={result !== 'available'} onClick={() => void applyPwaUpdate()} className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-sky-400/30 bg-sky-500/10 px-3 text-xs font-black text-sky-200 disabled:opacity-40"><Download size={16}/>Aplicar atualização quando seguro</button>
         {workerWaiting && <p className="mt-2 text-[11px] text-sky-300">Uma versão do Service Worker está aguardando ativação.</p>}
       </section>}

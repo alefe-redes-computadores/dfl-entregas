@@ -110,9 +110,9 @@ export function MessageTraceCard() {
         </div>
       </div>
       <div className="mt-4 flex gap-2">
-        <label htmlFor="message-trace-order" className="sr-only">ID completo do pedido do Site ou entrega</label>
-        <input id="message-trace-order" value={id} onChange={event => { setId(event.target.value); setError(''); setResult(null); }} onKeyDown={event => { if (event.key === 'Enter') void inspect(); }} placeholder="ID completo do pedido ou entrega" autoComplete="off" spellCheck={false} className="min-w-0 flex-1 rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-3 text-xs text-zinc-100 outline-none focus:border-violet-500" />
-        <button type="button" disabled={loading} onClick={() => void inspect()} className="flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-violet-500 px-3 text-xs font-black text-zinc-950 disabled:opacity-60">
+        <label htmlFor="message-trace-order" className="sr-only">Código completo do pedido do Site ou da entrega</label>
+        <input id="message-trace-order" value={id} onChange={event => { setId(event.target.value); setError(''); setResult(null); }} onKeyDown={event => { if (event.key === 'Enter') void inspect(); }} placeholder="Código completo do pedido" autoComplete="off" spellCheck={false} className="min-w-0 flex-1 rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-3 text-xs text-zinc-100 outline-none focus:border-violet-500" />
+        <button type="button" disabled={loading} onClick={() => void inspect()} className="flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-sky-400 px-3 text-xs font-black text-zinc-950 disabled:opacity-60">
           {loading ? <Loader2 size={15} className="animate-spin"/> : <Search size={15}/>}
           Verificar
         </button>

@@ -215,7 +215,7 @@ function Content() {
       <div>
         <PageHeader title="Movimentar estoque" subtitle={id ? 'Esse produto não está disponível. Escolha outro.' : 'Escolha o produto'} to="/estoque" />
         {activeProducts.length === 0 ? (
-          <p role="status" className="rounded-2xl bg-zinc-900/50 p-5 text-sm text-zinc-400">Nenhum produto ativo no estoque.</p>
+          <div role="status" className="rounded-2xl bg-zinc-900/50 p-5 text-center text-sm text-zinc-400"><p>Nenhum produto ativo no estoque.</p><button type="button" onClick={()=>router.push('/estoque/novo')} className="mt-2 min-h-11 px-4 text-sm font-bold text-emerald-300">Cadastrar produto</button></div>
         ) : (
           <ul className="divide-y divide-zinc-800/70 pb-28">
             {[...activeProducts].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')).map((item) => (

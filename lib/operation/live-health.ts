@@ -3,7 +3,7 @@ export const HEALTH_TTL_MS=120_000;
 export const HEALTH_RETRY_MS=30_000;
 export const HEALTH_DIMENSIONS=[
  ['server','Servidor'],['orders','Receber pedidos'],['whatsapp','WhatsApp'],['session','Sessão WhatsApp'],
- ['workers','Workers'],['integration','Fila Entregas → Site'],['site_sync','Sincronização · Site'],['data','Dados'],['backup','Backup'],
+ ['workers','Tarefas automáticas'],['integration','Fila Entregas → Site'],['site_sync','Sincronização · Site'],['data','Dados'],['backup','Backup'],
 ] as const;
 export type HealthId=typeof HEALTH_DIMENSIONS[number][0];
 export type EvidenceState='operational'|'attention'|'unavailable'|'recovering'|'disabled'|'observed'|'checking'|'unknown';
@@ -147,7 +147,7 @@ export function parseSiteReceipt(raw:unknown,now:number):SiteReceipt|null{
   const key=x.scope+':'+x.kind+':'+x.at;if(!seen.has(key)){seen.add(key);history.push({scope:x.scope as SiteScope,kind:x.kind,at:x.at});}}
  return {ok:true,contract:'dfl.live-health.read',version:1,source:'dfl-site-materialized',checkedAt:raw.checkedAt,snapshot:{contract:'dfl.live-health',version:1,services},history:history.sort((a,b)=>b.at-a.at)};
 }
-export const SITE_SCOPE_LABELS:Record<SiteScope,string>={server:'Servidor · heartbeat VPS',orders:'Pedidos · Site',whatsapp:'Sessão WhatsApp',database:'Dados · Site',workers:'Workers · execução',sync:'Sincronização · Site',backups:'Backup · execução'};
+export const SITE_SCOPE_LABELS:Record<SiteScope,string>={server:'Servidor · heartbeat VPS',orders:'Pedidos · Site',whatsapp:'Sessão WhatsApp',database:'Dados · Site',workers:'Tarefas automáticas · execução',sync:'Sincronização · Site',backups:'Backup · execução'};
 const scopeMap:Partial<Record<SiteScope,HealthId>>={server:'server',orders:'orders',whatsapp:'session',database:'data',workers:'workers',sync:'site_sync',backups:'backup'};
 const stateMap:Record<SiteState,EvidenceState>={operational:'operational',checking:'checking',degraded:'attention',unavailable:'unavailable',recovering:'recovering',unknown:'unknown',disabled:'disabled'};
 export function siteHealthEvidence(receipt:SiteReceipt|null):HealthEvidence[]{
