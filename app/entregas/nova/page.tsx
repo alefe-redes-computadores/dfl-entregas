@@ -634,7 +634,9 @@ const [routeId, setRouteId] = useState(requestedRouteId);
     if (phone) setActivePhone(formatPhoneInput(phone));
     // EN02: só a informação do DESTINO escolhido pré-preenche o pedido. A observação permanente
     // do cliente e as de outros endereços/pedidos nunca são copiadas para o pedido.
-    const destinationNote=addressNoteDefault(c,fulfillmentMode==='delivery'?(chosenAddress??customerAddresses(c).find(item=>item.address===address))?.id:undefined);
+    const destination=fulfillmentMode==='delivery'?(chosenAddress??customerAddresses(c).find(item=>item.address===address)):undefined;
+    // A referência guardada neste endereço também é do destino: acompanha o pedido quando não há nota própria.
+    const destinationNote=addressNoteDefault(c,destination?.id)||(destination?.reference?.trim()?`Referência do cliente: ${destination.reference.trim()}`:'');
     // Trocar de destino substitui a nota que o sistema pôs para o destino anterior; texto digitado é preservado.
     const previousReceipt=activeExtra?activeExtra.selectionReceipt:selectionReceipt;
     const autoFilledObservation=!!previousReceipt&&previousReceipt.applied.observation!==previousReceipt.before.observation&&activeObservation===previousReceipt.applied.observation;

@@ -160,7 +160,7 @@ export default function RouteDetailsPage() {
         ? '\nUma rota já saiu. A posição de entrega poderá mudar. Confirma a reatribuição?' : '\nConfirma a reatribuição?');
     setTransferBusy(true);
     try {
-      if (!await confirmOperationalAction({title:'Reatribuir parada',description:notice,confirmLabel:'Confirmar reatribuição',danger:true})) return;
+      if (!await confirmOperationalAction({title:'Reatribuir parada',description:notice+'\nSerão atualizados: paradas e mapa das duas rotas. Rota já copiada para o motoboy passa a avisar a mudança. Pagamento e tentativas não mudam.',confirmLabel:'Confirmar reatribuição',danger:true})) return;
       const total = await moveRouteStop(stop.representative.id, targetRouteId, stop.deliveries.map(d=>d.id));
       setTransferStopKey(null);
       setTransferTargetId('');

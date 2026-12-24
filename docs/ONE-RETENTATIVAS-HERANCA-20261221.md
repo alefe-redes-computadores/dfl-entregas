@@ -6,18 +6,18 @@ Fonte: `Screenshots.zip` anexado pelo proprietário. **Regra do proprietário (2
 |---|---|---|
 | Pedido de nova tentativa pelo acompanhamento, com texto e localização | Implementada | Site `redelivery.ts`; Entregas `redelivery-request.ts` |
 | Cartão da loja com decisão sem cobrança / com taxa / recusa | Implementada | `RedeliveryRequestPanel`; falta a opção "definir posteriormente" |
-| Cartão adaptativo (localização, só referência, só contato) | Parcial | agora nomeia o cenário; faltam botões de WhatsApp/ligação no cartão |
+| Cartão adaptativo (localização, só referência, só contato) | Implementada (24/12) | cenário nomeado; WhatsApp e ligação no cartão de retorno, sem texto automático |
 | Atualização manual (WhatsApp, ligação, outro) | Implementada (24/12) | `CustomerReturnSheet`, `registerCustomerReturn` |
 | Propagação do destino atualizado (card, mapas, cópia de rota) | Implementada (24/12) | `destinationPatch`, destino anterior em `destination_history` |
 | Histórico unificado das tentativas | Implementada (ampliada 24/12) | detalhe do pedido: tentativas, pedido, decisão, destino |
 | Acompanhamento público nos três estados | Implementada no Site | conferir renderizado na homologação |
 | Taxa adicional separada do pedido original | Implementada | `redelivery_fee_receipts`, detalhe financeiro |
 | Proteção contra duplicidade (venda, estoque, cobrança) | Implementada | retorno não cria pedido; baixa de bebida idempotente |
-| Realocação entre motoboys | Parcial | `moveRouteStop` existe; falta o resumo "o que será atualizado" |
+| Realocação entre motoboys | Implementada (24/12) | confirmação diz o que será atualizado; o cartão das rotas copiadas avisa a mudança |
 | Mensagens incrementais / "Copiar atualizações" / rota desatualizada | Implementada (24/12) | `route-updates.ts`; cartão da rota; a referência é a última cópia da rota unificada ou das atualizações |
 | Mensagens adaptativas ao cliente (três cenários) | Ausente | texto ao cliente é de autoridade do Guardian ONE |
 | Salvar o destino melhorado no cadastro, com autorização | Implementada (24/12) | `LearnedDestinationCard` no detalhe do pedido concluído |
-| Reaproveitamento no próximo pedido e inteligência do cliente | Parcial | locais confirmados existem; falta o aprendizado vindo da retentativa |
+| Reaproveitamento no próximo pedido e inteligência do cliente | Implementada (24/12) | endereço salvo leva localização e referência ao próximo pedido |
 | Vincular atualização quando há dois pedidos ativos | Implementada no registro manual (24/12) | a folha diz em qual pedido entra e quais outros seguem abertos; vínculo pelo BOT é Futura |
 | Central de notificações "Para resolver / Atividade" | Implementada (24/12) | aba Ações: o alerta de retorno nomeia quem pediu nova tentativa e se chegou localização |
 | Recebimento automático de localização pelo BOT | Futura | prancha: preparar contratos, sem implementar |
