@@ -15,35 +15,13 @@ import { createPortal } from 'react-dom';
 import { flushSync } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
-import {
-  AlertTriangle,
-  ArrowRight,
-  Bike,
-  CheckCircle2,
-  ClipboardCheck,
-  ChevronDown,
-  Copy,
-  Crosshair,
-  MapPinned,
-  MessageCircle,
-  Navigation,
-  RotateCcw,
-  Send,
-  Sparkles,
-  Timer,
-  Trash2,
-  Undo2,
-  User,
-  Plus,
-  Wallet,
-  Wrench,
-  X,
-} from 'lucide-react';
+import { AlertTriangle, ArrowRight, Bike, CheckCircle2, ClipboardCheck, ChevronDown, Copy, Crosshair, MapPinned, MessageCircle, Navigation, RotateCcw, Send, Sparkles, Timer, Trash2, Undo2, User, Plus, Wallet, Wrench, X } from 'lucide-react';
 import { toast, operationalErrorExplanation, feedbackWithDetails } from '@/lib/operational-toast';
 import { confirmOperationalAction, requestOperationalConfirmation } from '@/lib/operation/operational-confirmation';
 import clsx from 'clsx';
 
 import type { Route } from '@/types';
+import type { Delivery } from '@/types';
 import { useAppStore } from '@/store/useAppStore';
 import { recordActionLatency } from '@/lib/operation/action-latency';
 import { DeliveryCard } from '@/components/home/DeliveryCard';
@@ -64,8 +42,10 @@ import {
 import {
   generateClientDispatchUrl,
   generateRouteMessages,
+  driverCollectionInstruction,
   routeOrganizationLabel,
 } from '@/lib/whatsapp';
+import { routeShareSnapshot, routeUpdates, routeUpdatesMessage, routeUpdatesSummary } from '@/lib/operation/route-updates';
 import {
   buildGoogleMapsRouteUrl,
   distanceMeters,
@@ -199,6 +179,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
   }, [route.id, isOpen, routeDeliveryRevision]);
   const selectedDate = useAppStore((state) => state.selectedDate);
   const getCustomerById = useAppStore((state) => state.getCustomerById);
+  const updateRoute = useAppStore((state) => state.updateRoute);
   const closeRoute = useAppStore((state) => state.closeRoute);
   const closingRoute = useAppStore((state) => state.closingRouteIds.includes(route.id));
   const reopenRoute = useAppStore((state) => state.reopenRoute);
@@ -723,6 +704,26 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
     }catch{toast.error('Não foi possível copiar a conferência.');}
     finally{routeCopyLock.current=false;setRouteCopyBusy(false);}
   };
+  // Copiar a rota (completa ou só as mudanças) passa a ser a referência da próxima comparação.
+  const describeStop = (item: Delivery) => ({ name: getCustomerById(item.customer_id)?.name || item.customer_name || 'Cliente', collection: driverCollectionInstruction(item) });
+  const rememberSharedRoute = () => {
+    if (isVirtualRoute || isCompleted) return;
+    void updateRoute(route.id, { shared_snapshot: routeShareSnapshot(route, routeRows, describeStop, new Date().toISOString()) })
+      .catch(() => toast.warning('A cópia foi feita, mas não ficou registrada para comparar mudanças.'));
+  };
+  const pendingUpdates = isCompleted || isVirtualRoute ? [] : routeUpdates(route.shared_snapshot, route, routeRows, describeStop);
+  const copyRouteUpdates = async () => {
+    if (routeCopyLock.current || !pendingUpdates.length) return;
+    routeCopyLock.current = true;
+    setRouteCopyBusy(true);
+    try {
+      await navigator.clipboard.writeText(routeUpdatesMessage(route, pendingUpdates));
+      toast.success('Atualizações copiadas.', { description: 'Envie ao motoboy: copiar não confirma o envio.' });
+      rememberSharedRoute();
+    } catch { toast.error('Não foi possível copiar. Verifique a permissão da área de transferência.'); }
+    finally { routeCopyLock.current = false; setRouteCopyBusy(false); }
+  };
+
   const handleCopyMessage = async (msgType: 1 | 2 | 3) => {
     if (routeCopyLock.current || routeCardBusy) return;
     routeCopyLock.current = true;
@@ -752,6 +753,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
     if (!message?.trim()) throw new Error('Mensagem sem conteúdo');
     if (!navigator.clipboard?.writeText) throw new Error('Área de transferência indisponível');
     await navigator.clipboard.writeText(message);
+    if (msgType === 1) rememberSharedRoute();
     const feedback = {
       1: ['Rota e contatos copiados!', 'Paradas, endereços, contatos e mapa prontos para o WhatsApp.'],
       2: ['Checklist de saída copiado!', ifoodConfirmationMode === 'motoboy' ? 'Bebidas, ID iFood, códigos e link oficial de confirmação.' : 'Bebidas, maquininha e códigos prontos para conferência.'],
@@ -1133,6 +1135,11 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
         {route.motoboy_id&&motoboyObj?.id===route.motoboy_id&&ownerCanOpenSettlement&&!hideMotoboyActions&&!isVirtualRoute?<button type="button" aria-label={`Motoboy ${route.motoboy_name}`} onClick={()=>{void safeRouteHaptic();router.push(withCurrentOperationalReturnTo(`/motoboys/details?id=${encodeURIComponent(route.motoboy_id!)}`,true));}} className="inline-flex min-h-11 min-w-0 items-center gap-1.5 text-left text-xs font-semibold text-sky-300"><MotoIcon size={15} className="shrink-0"/><span className="break-words">{route.motoboy_name}</span><ArrowRight size={12} className="shrink-0"/></button>:<span className="flex min-h-8 items-center gap-1.5 text-xs font-semibold text-zinc-400"><MotoIcon size={13}/>{route.motoboy_name}</span>}
       </div>
       {/* DE07: o cartão recolhido já diz o que conferir, sem painel à parte. */}
+      {pendingUpdates.length > 0 && <div data-route-updates className="mx-3 mb-2 rounded-2xl bg-amber-500/10 p-3">
+        <p className="flex items-center gap-2 text-xs font-bold text-amber-200"><RotateCcw size={14} aria-hidden="true"/>A rota recebeu alterações</p>
+        <p className="mt-1 text-[11px] text-zinc-400">{routeUpdatesSummary(pendingUpdates)}</p>
+        <button type="button" disabled={routeCopyBusy} onClick={() => void copyRouteUpdates()} className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-amber-400/40 text-xs font-bold text-amber-100 disabled:opacity-40"><Copy size={14} aria-hidden="true"/>Copiar atualizações</button>
+      </div>}
       {!isOpen && !isCompleted && routeChecks.length > 0 && <button type="button" onClick={toggleRouteOpen} className="mx-3 mb-1 flex min-h-11 w-[calc(100%-24px)] items-center justify-between gap-2 border-t border-zinc-800/80 text-left text-[11px]">
         <span className="min-w-0 font-bold text-amber-300">Conferir {routeChecks.join(' e ')}</span>
         <span className="inline-flex shrink-0 items-center gap-1 font-bold text-emerald-300">Abrir rota <ArrowRight size={12}/></span>

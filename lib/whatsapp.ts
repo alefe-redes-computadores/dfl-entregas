@@ -72,7 +72,7 @@ const deliveryPaid = (item: Delivery) => deriveDeliveryPaymentState(item) === 'p
 const firstName = (value: string) => value.trim().split(/\s+/)[0] || 'Cliente';
 const deliveryOrigin = (item: Delivery) => item.source_system === 'dfl_site' ? 'SITE' : item.origin === 'ifood' ? 'IFOOD' : 'LOJA';
 
-function driverCollectionInstruction(item: Delivery): string {
+export function driverCollectionInstruction(item: Delivery): string {
   const fee = redeliveryFeeDueCents(item);
   return fee ? `${orderCollectionInstruction(item)} · cobrar taxa de nova entrega R$ ${formatMoney(fee / 100)}` : orderCollectionInstruction(item);
 }

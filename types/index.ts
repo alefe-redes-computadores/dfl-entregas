@@ -354,6 +354,8 @@ export interface Route {
   departure_ready_count?: number;
   /** Confirmed task fingerprints, never a substitute for the full departure CAS. */
   departure_task_receipts?: Partial<Record<"packages"|"beverages"|"card"|"cash"|"instructions",string>> | null;
+  /** O que foi copiado por último para o motoboy (rota completa ou atualizações). */
+  shared_snapshot?: import('@/lib/operation/route-updates').SharedRouteSnapshot | null;
   departure_ready_revision?: number;
   departure_ready_revoked_at?: string | null;
   departure_ready_last_confirmed_at?: string | null;

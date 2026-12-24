@@ -18,8 +18,10 @@ type Props={
   title:string; mode:'date'|'time'|'datetime'; date?:string; time?:string;
   markedDates?:Set<string>; todayKey?:string; instantDate?:boolean; onClose:()=>void;
   onApply:(value:{date:string;time:string})=>void;
+  /** Para fatos já ocorridos: não oferece "Amanhã" nem dia futuro. */
+  pastOnly?:boolean;
 };
-export function TemporalSelectionSheet({title,mode,date,time,markedDates,todayKey,instantDate=false,onClose,onApply}:Props){
+export function TemporalSelectionSheet({title,mode,date,time,markedDates,todayKey,instantDate=false,onClose,onApply,pastOnly=false}:Props){
   const now=new Date(),today=todayKey||dateKey(now);
   const [selected,setSelected]=useState(()=>isoDateToBr(date||'')?date!:today);
   const [clock,setClock]=useState(()=>brClockToHHMM(time||'')?time!:timeKey(now));
@@ -45,14 +47,14 @@ export function TemporalSelectionSheet({title,mode,date,time,markedDates,todayKe
   const year=month.getFullYear(),m=month.getMonth();
   const start=new Date(year,m,1,12).getDay(),length=new Date(year,m+1,0,12).getDate();
   const cells=Array.from({length:Math.ceil((start+length)/7)*7},(_,i)=>i-start+1);
-  const valid=Boolean(isoDateToBr(selected)&&(mode==='date'||brClockToHHMM(exactClock)));
+  const valid=Boolean(isoDateToBr(selected)&&(!pastOnly||selected<=today)&&(mode==='date'||brClockToHHMM(exactClock)));
   const button='grid min-h-10 place-items-center rounded-xl border border-transparent bg-zinc-900 text-xs font-bold text-zinc-300 transition active:scale-95 focus-visible:outline-amber-300';
   const choice=(active:boolean)=>button+(active?' !border-sky-400/60 !bg-sky-400 !text-zinc-950':' hover:bg-zinc-800');
   return createPortal(<div className="dfl-temporal-overlay fixed inset-0 z-[200] flex items-end justify-center bg-black/80 p-3 backdrop-blur-sm sm:items-center" onClick={e=>{if(e.target===e.currentTarget)onClose();}}>
     <section ref={panel} role="dialog" aria-modal="true" aria-label={title} className="dfl-temporal-sheet w-full max-w-md overflow-y-auto overscroll-contain rounded-[24px] border border-zinc-700/80 bg-zinc-950 p-4 shadow-2xl">
       <div className="mb-4 flex items-center gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-sky-500/10 text-sky-300">{mode==='time'?<Clock3 size={22}/>:<CalendarDays size={22}/>}</span><div className="min-w-0 flex-1"><p className="text-[10px] font-bold text-zinc-500">Selecionar {mode==='date'?'data':mode==='time'?'horário':'data e horário'}</p><h2 className="font-heading text-lg font-black text-zinc-100">{title}</h2></div><button ref={closeRef} type="button" aria-label="Fechar" onClick={onClose} className="dfl-icon-button"><X size={18}/></button></div>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        {mode!=='time'&&([['Hoje',0],['Ontem',-1],['Amanhã',1]] as const).map(([label,offset])=><button key={label} type="button" aria-pressed={selected===dayFromToday(offset)} className={'min-h-11 rounded-full px-4 text-xs font-bold '+(selected===dayFromToday(offset)?'bg-zinc-800 text-zinc-50':'text-zinc-400')} onClick={()=>choose(()=>pickDay(dayFromToday(offset)))}>{label}</button>)}
+        {mode!=='time'&&([['Hoje',0],['Ontem',-1],['Amanhã',1]] as const).filter(([,offset])=>!pastOnly||offset<=0).map(([label,offset])=><button key={label} type="button" aria-pressed={selected===dayFromToday(offset)} className={'min-h-11 rounded-full px-4 text-xs font-bold '+(selected===dayFromToday(offset)?'bg-zinc-800 text-zinc-50':'text-zinc-400')} onClick={()=>choose(()=>pickDay(dayFromToday(offset)))}>{label}</button>)}
         {mode!=='date'&&<button type="button" className="ml-auto flex min-h-11 items-center gap-1.5 rounded-full px-3 text-xs font-bold text-sky-300" onClick={()=>choose(()=>setClock(timeKey(new Date())))}><Clock3 size={14}/>Agora</button>}
       </div>
       <div data-temporal-selected="true" className="mb-4 flex items-baseline justify-between gap-3 rounded-2xl bg-sky-500/[.08] p-3.5"><span className="text-xs text-zinc-400">{mode==='date'?'Data selecionada':mode==='time'?'Horário selecionado':'Selecionado'}</span><strong className="font-heading text-xl font-black tabular-nums text-sky-300">{mode!=='time'&&isoDateToBr(selected)}{mode==='datetime'?' · ':''}{mode!=='date'&&clock}</strong></div>
@@ -60,7 +62,7 @@ export function TemporalSelectionSheet({title,mode,date,time,markedDates,todayKe
       {showDate&&<div className="space-y-2">
         <div className="flex items-center justify-between gap-2"><button type="button" aria-label="Mês anterior" disabled={year===2000&&m===0} onClick={()=>choose(()=>setMonth(new Date(year,m-1,1,12)))} className="dfl-icon-button disabled:opacity-30"><ChevronLeft size={19}/></button><h3 className="text-sm font-black first-letter:uppercase text-zinc-200">{month.toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</h3><button type="button" aria-label="Próximo mês" disabled={year===2099&&m===11} onClick={()=>choose(()=>setMonth(new Date(year,m+1,1,12)))} className="dfl-icon-button disabled:opacity-30"><ChevronRight size={19}/></button></div>
         <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-zinc-500">{['D','S','T','Q','Q','S','S'].map((d,i)=><span key={i}>{d}</span>)}</div>
-        <div className="grid grid-cols-7 gap-1">{cells.map((day,i)=>{if(day<1||day>length)return <span key={'blank-'+i}/>;const key=year+'-'+pad(m+1)+'-'+pad(day);const active=key===selected;return <button type="button" key={key} aria-label={isoDateToBr(key)} aria-pressed={active} aria-current={key===today?'date':undefined} className={choice(active)+' relative '+(key===today&&!active?'!border-sky-400/50':'')} onClick={()=>choose(()=>pickDay(key))}>{day}{markedDates?.has(key)&&<span className={'absolute bottom-1 h-1 w-1 rounded-full '+(active?'bg-zinc-950':'bg-sky-400')}/>}</button>;})}</div>
+        <div className="grid grid-cols-7 gap-1">{cells.map((day,i)=>{if(day<1||day>length)return <span key={'blank-'+i}/>;const key=year+'-'+pad(m+1)+'-'+pad(day);const active=key===selected;return <button type="button" key={key} disabled={pastOnly&&key>today} aria-label={isoDateToBr(key)} aria-pressed={active} aria-current={key===today?'date':undefined} className={choice(active)+' relative disabled:opacity-30 '+(key===today&&!active?'!border-sky-400/50':'')} onClick={()=>choose(()=>pickDay(key))}>{day}{markedDates?.has(key)&&<span className={'absolute bottom-1 h-1 w-1 rounded-full '+(active?'bg-zinc-950':'bg-sky-400')}/>}</button>;})}</div>
         {markedDates&&<p className="text-center text-[10px] text-zinc-500">Ponto azul · operação registrada</p>}
         {typed===null?<button type="button" className="flex min-h-11 w-full items-center justify-between text-xs font-bold text-zinc-300" onClick={()=>setTyped(isoDateToBr(selected))}>Digitar data manualmente<ChevronRight size={16}/></button>
           :<input aria-label="Data digitada" autoFocus inputMode="numeric" placeholder="dd/mm/aaaa" maxLength={10} value={typed} onChange={e=>{const next=maskBrDate(e.target.value);setTyped(next);const iso=brDateToIso(next);if(iso){setSelected(iso);showMonth(iso);}}} className="min-h-12 w-full rounded-2xl border border-zinc-700 bg-zinc-900 px-4 text-sm font-bold tabular-nums text-zinc-100 outline-none focus:border-sky-400"/>}
