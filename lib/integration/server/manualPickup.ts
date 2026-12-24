@@ -3,6 +3,7 @@ import { createHash, createHmac } from 'node:crypto';
 import { adminDb } from './admin';
 import { planManualPickup, manualPickupRecipientAccess, isManualMarketplacePickup, type ManualPickupReason } from '../manualPickupPolicy';
 import type { Delivery } from '@/types';
+import { siteFetch } from '@/lib/integration/server/siteFetch';
 
 export type ManualPickupResult = {
   status: 'off' | 'skipped' | 'queued' | 'duplicate' | 'failed';
@@ -108,7 +109,7 @@ export async function notifyManualPickup(deliveryId: string, reason: ManualPicku
     const controller=new AbortController();
     const timeout=setTimeout(()=>controller.abort(),14000);
     try {
-      const response=await fetch(target.url,{method:'POST',headers:{'content-type':'application/json',
+      const response=await siteFetch(target.url,{method:'POST',headers:{'content-type':'application/json',
         'x-dfl-timestamp':timestamp,'x-dfl-signature':signature,'x-dfl-event-id':eventId},
         body,cache:'no-store',signal:controller.signal});
       const parsed=await response.json().catch(()=>null) as {ok?:boolean;queued?:boolean;duplicate?:boolean}|null;

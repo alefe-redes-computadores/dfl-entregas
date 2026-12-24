@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typ
 const event=require('./fixtures/one-order-roundtrip-v1.json').reverse;
 let reply,sent,failed,requests,attempts=0;
 const config={targetUrl:'https://fixture.invalid/api/integration/events',signingSecret:'fixture-only-secret',timeoutMs:1000,batchSize:1,lockMs:30000,maxAttempts:8};
-const mocks={'server-only':{},'node:crypto':crypto,'./reverseConfig':{assertReverseRelayConfigured:()=>config},
+const mocks={'server-only':{},'@/lib/integration/server/siteFetch':{siteFetch:(url,init)=>global.fetch(url,init)},'node:crypto':crypto,'./reverseConfig':{assertReverseRelayConfigured:()=>config},
  './reverseOutboxRepository':{claimReverseOutboxBatch:async({workerId})=>[{event,workerId,refId:'fixture',attempts:++attempts}],markReverseOutboxSent:async()=>{sent++;return true},markReverseOutboxFailed:async()=>{failed++;return true}}};
 const m={exports:{}};
 new Function('require','module','exports',ts.transpileModule(fs.readFileSync('lib/integration/server/reverseRelay.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(name=>{if(name in mocks)return mocks[name];throw Error('Unexpected module '+name)},m,m.exports);

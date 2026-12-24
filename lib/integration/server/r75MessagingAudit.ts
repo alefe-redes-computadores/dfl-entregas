@@ -4,6 +4,7 @@
 import 'server-only';
 import { createHmac } from 'node:crypto';
 import { r75AuditUnavailable, r75ValidAuditEnvelope, type R75AuditView } from '../messagingAuditPolicyR75';
+import { siteFetch } from '@/lib/integration/server/siteFetch';
 const allowHosts = new Set(['dafamilialanches.com.br','www.dafamilialanches.com.br','dafamilialanches.vercel.app']);
 const isDeliveryId = (x: string) => /^dfl-[A-Za-z0-9-]{12,120}$/.test(x);
 export async function readManualProviderAudit(deliveryId: string): Promise<R75AuditView> {
@@ -22,7 +23,7 @@ export async function readManualProviderAudit(deliveryId: string): Promise<R75Au
   const timestamp = String(Date.now());
   const signature = createHmac('sha256', secret).update(`${timestamp}.${body}`, 'utf8').digest('hex');
   try {
-    const res = await fetch(target, { method: 'POST', redirect: 'error', cache: 'no-store', credentials: 'omit',
+    const res = await siteFetch(target, { method: 'POST', redirect: 'error', cache: 'no-store', credentials: 'omit',
       signal: AbortSignal.timeout(8000),
       headers: { 'content-type': 'application/json', 'x-dfl-timestamp': timestamp, 'x-dfl-signature': signature, 'x-dfl-event-id': eventId }, body });
     if (!res.ok || !(res.headers.get('content-type') || '').includes('application/json')) return r75AuditUnavailable('unavailable');

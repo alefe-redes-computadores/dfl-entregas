@@ -1,6 +1,7 @@
 import 'server-only';
 import { randomUUID, createHmac } from 'node:crypto';
 import { assertReverseRelayConfigured } from './reverseConfig';
+import { siteFetch } from '@/lib/integration/server/siteFetch';
 import {
   claimReverseOutboxBatch,
   claimReverseOutboxByEventId,
@@ -26,7 +27,7 @@ async function sendOne(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), config.timeoutMs);
   try {
-    const response = await fetch(target, {
+    const response = await siteFetch(target, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',

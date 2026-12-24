@@ -14,7 +14,7 @@ for(const path of [file,'app/api/integration/manual-tracking/route.ts','app/api/
 }
 ok(src.includes('.create({tenant_id:')&&src.includes("state:'reserved'"),'durable reservation before issue');
 ok(src.indexOf("state:'reserved'")<src.indexOf('const issued=await issueGrant'),'reserve before issue');
-ok(src.indexOf("await settle('issued_pending_provider'")<src.indexOf('outcome=await fetch('),'receipt before sending');
+ok(src.indexOf("await settle('issued_pending_provider'")<src.indexOf('outcome=await siteFetch('),'receipt before sending');
 ok(!/console\.|localStorage|sessionStorage/.test(src),'no logging token/phone');
 ok(manual.includes('sendManualTrackingInitial(data.deliveryId,ownerUid)'),'existing save kick now triggers automatic link');
 ok(manual.includes('tracking_status:tracking.status'),'legacy message response preserved');
@@ -33,6 +33,7 @@ const db={collection:()=>({doc:id=>({
  async get(){const item=docs.get(id);return {exists:!!item,data:()=>item};},
  })})};
 const mocked={
+ '@/lib/integration/server/siteFetch':{siteFetch:(url,init)=>global.fetch(url,init)},
  'server-only':{}, 'node:crypto':crypto,
  './publicTrackingReady':{publicTrackingReady:async()=>{domainProbes++;return domainReady;}},
  '@/lib/integration/server/admin':{adminDb:db},
