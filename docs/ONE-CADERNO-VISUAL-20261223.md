@@ -134,3 +134,12 @@ O refinamento R2 (imagem a19b68f2) vale como piso também para o menu inferior e
 | Folha "Adicionar": opções em linhas, sem caixas coloridas | I, aguardando conferência |
 | Atalhos do Estoque e telas vazias sem caixas | I, aguardando conferência |
 | Loja, Compras, Relatórios e demais componentes compartilhados na linguagem R2 | P |
+
+## 24/12 (noite): compras, fornecedores e preços (V41, V43–V46)
+
+- V41 Nova compra: fornecedor, produtos, "Custos adicionais", "Dados da compra", total e "Revisar compra" com
+  revisão antes de gravar. Cupom, frete, data, situação, comprador e pagamento preservados.
+- V43 Detalhes: valor e situação em palavras, produtos em lista, coleta vinculada, ação principal antes das demais.
+- V44/V45: filtro por tipo; ficha com coletas vinculadas.
+- V46 Preços: produto selecionado, histórico completo, evolução, comparação e variações; sem "melhor preço" sem dados.
+- Pendente de conferência física no aparelho.
