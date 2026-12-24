@@ -951,7 +951,7 @@ function DeliveryDetailsContent() {
 
         {(actionState === 'delivery_complete' || actionState === 'service_complete') && (mode!=='counter'||Boolean(delivery.preparation_ready_at)) && (
           <button type="button" onClick={handleCompletionAction} disabled={isCompleting || cancelled || (mode==='counter'&&hasPendingPreparationReview(delivery))} aria-busy={isCompleting}
-            className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-zinc-100 px-4 text-sm font-black text-zinc-950 active:scale-[0.99] disabled:opacity-55">
+            className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-4 text-sm font-black text-zinc-950 active:scale-[0.99] disabled:opacity-55">
             {isCompleting ? <Loader2 size={19} className="animate-spin" /> : <CheckCheck size={19} />}
             {isCompleting ? 'Registrando conclusão…' : mode === 'external_delivery' ? 'Confirmar entrega parceira' : mode === 'counter' ? 'Concluir atendimento de balcão' : 'Confirmar entrega ao cliente'}
           </button>

@@ -363,7 +363,7 @@ export default function OperationalDiagnosticsPage() {
           <div className="rounded-xl bg-zinc-950/70 p-2"><b className="block text-rose-400">{localHealth.errors}</b><span className="text-zinc-500">Falhas</span></div>
           <div className="rounded-xl bg-zinc-950/70 p-2"><b className="block text-cyan-400">{localHealth.averageReturnedDocuments}</b><span className="text-zinc-500">Docs/média</span></div>
         </div>
-        {localHealth.recentHighVolume && <p className="mt-2 text-[11px] text-amber-300">Retornos altos recorrentes. Conferir intervalo e volume de dados; isto não mede o faturamento do Firestore.</p>}
+        {localHealth.recentHighVolume && <p className="mt-2 text-[11px] text-amber-300">Retornos altos recorrentes. Conferir intervalo e volume de dados; isto não mede a cobrança da nuvem.</p>}
         {localHealth.latestFailed && <p className="mt-2 text-[11px] text-rose-300">Última tentativa falhou. Dados locais podem estar desatualizados.</p>}
         {localHealth.consecutiveFailures > 1 && (
           <p role="status" className="mt-2 text-[11px] text-amber-300">
@@ -385,7 +385,7 @@ export default function OperationalDiagnosticsPage() {
             <span className="shrink-0 text-[10px] font-black tabular-nums text-sky-300">média {item.average} · último {item.latest}</span>
           </div>
         ))}</div>
-        <p className="mt-2 text-[10px] text-zinc-600">Documentos retornados não equivalem a leituras faturadas. Examine picos antes de mudar índices ou regras do Firestore.</p>
+        <p className="mt-2 text-[10px] text-zinc-600">Documentos retornados não equivalem a leituras faturadas. Examine os picos antes de mudar a configuração da nuvem.</p>
       </details>}
 
       <details aria-label="Tempos das confirmações operacionais" className="mt-3 rounded-2xl border border-cyan-500/20 bg-zinc-900/45 p-3" data-dfl-action-latency="true">

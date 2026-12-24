@@ -43,7 +43,7 @@ export default function StaffIntegrityPage(){
       const data=await inspectStaffIntegrity(uid);
       if(current!==seq.current)return;
       setReport(data);
-      if(showToast)toast.success('Auditoria concluída.',{description:'Nenhuma alteração foi feita no Firebase.'});
+      if(showToast)toast.success('Auditoria concluída.',{description:'Nenhuma alteração foi feita.'});
     }catch(e){
       if(current!==seq.current)return;
       const reason=e instanceof Error?e.message:'O servidor não respondeu.';
@@ -81,7 +81,7 @@ export default function StaffIntegrityPage(){
           </article>;
         })}
       </section>
-      <StaffPanel icon={ShieldAlert} tone="amber" title="Não libera funcionários" subtitle="A auditoria é limitada e não verifica as regras efetivamente publicadas no Firebase. Uma amostra sem alertas não é autorização para ativar contas."/>
+      <StaffPanel icon={ShieldAlert} tone="amber" title="Não libera funcionários" subtitle="A auditoria é limitada e não verifica as regras de acesso efetivamente publicadas. Uma amostra sem alertas não é autorização para ativar contas."/>
       <p className="flex items-center gap-2 px-1 text-[11px] text-zinc-500"><Clock3 size={13}/> Conferido em {new Date(report.checkedAt).toLocaleString('pt-BR')} · {report.verification==='sample_only'?'Amostra, não varredura integral':''}</p>
     </>}
   </div>;

@@ -1,5 +1,6 @@
 'use client';
 
+import { SwitchTrack } from '@/components/ui/SwitchTrack';
 import { stockLevel, stockBelowConfiguredMinimum } from '@/lib/stock';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
@@ -691,7 +692,7 @@ export default function LojaPage() {
                   <p className="text-[10px] text-zinc-600">Avisa quando o motoboy volta</p>
                 </div>
               </div>
-              <button type="button" onClick={() => { if (Capacitor.isNativePlatform()) touchFeedback(ImpactStyle.Light); setRouteAlertsEnabled(!routeAlertsEnabled); }} className={`relative inline-flex h-8 w-14 items-center rounded-full ${routeAlertsEnabled ? 'bg-amber-500' : 'border border-zinc-700 bg-zinc-800'}`}><span className={`inline-block h-6 w-6 transform rounded-full bg-white shadow-md transition-transform ${routeAlertsEnabled ? 'translate-x-7' : 'translate-x-1'}`} /></button>
+              <button type="button" role="switch" aria-checked={routeAlertsEnabled} aria-label="Alerta de retorno" onClick={() => { if (Capacitor.isNativePlatform()) touchFeedback(ImpactStyle.Light); setRouteAlertsEnabled(!routeAlertsEnabled); }} className="flex min-h-11 shrink-0 items-center"><SwitchTrack on={routeAlertsEnabled}/></button>
             </div>
 
             <div className="flex items-center justify-between rounded-2xl border border-zinc-800 bg-zinc-950/40 p-4">
@@ -702,7 +703,7 @@ export default function LojaPage() {
                   <p className="text-[10px] text-zinc-600">Abre e fecha pelos horários</p>
                 </div>
               </div>
-              <button type="button" onClick={() => { if (Capacitor.isNativePlatform()) touchFeedback(ImpactStyle.Light); setAlertsEnabled(!alertsEnabled); }} className={`relative inline-flex h-8 w-14 items-center rounded-full ${alertsEnabled ? 'bg-sky-500' : 'border border-zinc-700 bg-zinc-800'}`}><span className={`inline-block h-6 w-6 transform rounded-full bg-white shadow-md transition-transform ${alertsEnabled ? 'translate-x-7' : 'translate-x-1'}`} /></button>
+              <button type="button" role="switch" aria-checked={alertsEnabled} aria-label="Automação da loja" onClick={() => { if (Capacitor.isNativePlatform()) touchFeedback(ImpactStyle.Light); setAlertsEnabled(!alertsEnabled); }} className="flex min-h-11 shrink-0 items-center"><SwitchTrack on={alertsEnabled}/></button>
             </div>
 
 
@@ -718,7 +719,7 @@ export default function LojaPage() {
         <div className="fixed inset-0 z-[80] flex flex-col bg-zinc-950 animate-in slide-in-from-bottom duration-300">
            <div className="flex items-center justify-between p-4 border-b border-zinc-800/80 bg-zinc-950 shrink-0"><button onClick={() => setEditingDay(null)} className="p-2 text-zinc-400 active:scale-90 bg-zinc-900 rounded-full"><ChevronLeft size={24}/></button><span className="font-bold text-zinc-50">Editar horários</span><div className="w-10"></div></div>
            <div className="flex-1 overflow-y-auto pb-32">
-             <div className="p-6 flex items-center justify-between"><span className="text-2xl font-bold text-zinc-100">{editingHoliday?editingHoliday.split('-').reverse().join('/'):DAYS_OF_WEEK[editingDay]}</span><button type="button" onClick={() => { if (Capacitor.isNativePlatform()) touchFeedback(ImpactStyle.Light); setTempDaySchedule(prev => ({ ...prev, active: !prev.active })); }} className={`relative inline-flex h-8 w-14 items-center rounded-full transition-colors duration-300 ${tempDaySchedule.active ? 'bg-indigo-500' : 'bg-zinc-800 border border-zinc-700'}`}><span className={`inline-block h-6 w-6 transform rounded-full bg-white shadow-md transition-transform duration-300 ${tempDaySchedule.active ? 'translate-x-7' : 'translate-x-1'}`} /></button></div>
+             <div className="p-6 flex items-center justify-between"><span className="text-2xl font-bold text-zinc-100">{editingHoliday?editingHoliday.split('-').reverse().join('/'):DAYS_OF_WEEK[editingDay]}</span><button type="button" role="switch" aria-checked={tempDaySchedule.active} aria-label="Aberto neste dia" onClick={() => { if (Capacitor.isNativePlatform()) touchFeedback(ImpactStyle.Light); setTempDaySchedule(prev => ({ ...prev, active: !prev.active })); }} className="flex min-h-11 shrink-0 items-center"><SwitchTrack on={tempDaySchedule.active}/></button></div>
              {tempDaySchedule.active && (
                <div className="px-6 flex flex-col gap-4">
                  {tempDaySchedule.shifts.map((shift, sIdx) => (

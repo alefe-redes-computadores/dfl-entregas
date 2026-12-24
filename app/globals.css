@@ -679,3 +679,6 @@ input:is([type=checkbox],[type=radio]):disabled{opacity:.45;}
 /* Leveza transversal: a superfície separa o conteúdo; contorno fica para controle, seleção, alerta e vazio. */
 .dfl-page :is(section,article,div,a,details,summary,label,p,button.text-left,button[class*="w-full"]):is([class*="rounded-xl"],[class*="rounded-2xl"],[class*="rounded-3xl"],[class*="rounded-["]):is([class~="border"],[class*=" border "]):not([class*="border-dashed"]):not([role="alert"]):not([aria-pressed]):not([aria-selected]):not([class*="focus"]){border-color:transparent;}
 .dfl-page :is(section,article,details,a,button.text-left,button[class*="w-full"]):is([class*="rounded-2xl"],[class*="rounded-["])[class~="border"]:not([class*="bg-"]):not([class*="border-dashed"]):not([aria-pressed]){background-color:rgba(24,24,27,.55);}
+
+/* Autoridade cromática: controle marcado é verde; atenção usa a própria classe accent-amber. */
+input[type="checkbox"], input[type="radio"] { accent-color: #10b981; }

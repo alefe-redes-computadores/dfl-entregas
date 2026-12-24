@@ -43,7 +43,7 @@ export default function StaffReadsPage(){
   {report&&!valid&&<StaffPanel tone="rose" icon={ShieldAlert} title="Telemetria ausente ou inconsistente" subtitle="A resposta está incompleta ou inválida. Não trate números incompletos como consumo real ou prontidão."/>}
   {report&&valid&&budget&&<>
     <div className="grid grid-cols-3 gap-2"><StaffMetric icon={Activity} label="Consultas da API" value={budget.queryAttempts} tone="green"/><StaffMetric icon={Database} label="Docs observados" value={budget.documentsObserved} tone="neutral"/><StaffMetric icon={Zap} label="Sondagens paralelas" value={budget.maxProbeConcurrency} tone="amber"/></div>
-    <StaffPanel icon={BarChart3} title="Distribuição da amostra" subtitle="Contagem do servidor para esta execução. Não representa a cobrança da Firebase.">
+    <StaffPanel icon={BarChart3} title="Distribuição da amostra" subtitle="Contagem do servidor para esta execução. Não representa a cobrança da nuvem.">
       <div className="mt-3 space-y-3">{([
         ['Contas',budget.accountDocuments,budget.maxDocumentsObserved,'bg-emerald-400'],
         ['Solicitações',budget.requestDocuments,101,'bg-amber-400'],

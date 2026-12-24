@@ -140,6 +140,13 @@ export function operationalErrorExplanation(error:unknown):string{
  default:return 'A confirmação não foi obtida. Confira o registro antes de repetir.';
  }
 }
+/** Mensagem própria do app segue como está; erro técnico (com código, em inglês) vira explicação em português. */
+export function readableError(error:unknown,fallback:string):string{
+ if(!(error instanceof Error)||!error.message)return fallback;
+ const code='code' in error&&typeof error.code==='string'?error.code.replace(/^firestore\//,''):'';
+ if(['permission-denied','unauthenticated','not-found','unavailable','deadline-exceeded','aborted'].includes(code))return operationalErrorExplanation(error);
+ return code||/insufficient permissions|failed to fetch|network ?error|firebase|firestore/i.test(error.message)?fallback:error.message;
+}
 export function feedbackWithDetails(kind:'error'|'warning'|'success'|'info',title:string,detail:FeedbackDetail,data?:ToastData){
  const {owner,summary,rows}=detail;
  const snapshot:FeedbackDetail={owner,title:detail.title,summary,rows:rows.map(r=>({label:r.label,detail:r.detail}))};

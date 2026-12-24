@@ -1,5 +1,6 @@
 // app/entregas/editar/page.tsx
 'use client';
+import { SwitchTrack } from '@/components/ui/SwitchTrack';
 import { joinObservation, splitAddressReference } from '@/lib/operation/address-reference';
 import { LigeiroNote } from '@/components/assistant/LigeiroNote';
 import { addressNoteDefault } from '@/lib/customer-relationship-notes';
@@ -1570,9 +1571,7 @@ const [routeId, setRouteId] = useState('');
                 <span className="text-xs font-bold text-zinc-200">Pago antecipado?</span>
                 <span className="text-[10px] text-zinc-500">Marque se já está pago no app/chave</span>
               </div>
-              <button type="button" onClick={() => {setPixExplicit(!isPaid);setIsPaid(!isPaid);setPixConversionNotify(false);}} className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors duration-300 ${isPaid ? 'bg-emerald-500' : 'bg-zinc-700'}`}>
-                <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-md transition-transform duration-300 ${isPaid ? 'translate-x-6' : 'translate-x-1'}`} />
-              </button>
+              <button type="button" role="switch" aria-checked={isPaid} aria-label="Pago antecipado" onClick={() => {setPixExplicit(!isPaid);setIsPaid(!isPaid);setPixConversionNotify(false);}} className="flex min-h-11 shrink-0 items-center"><SwitchTrack on={isPaid}/></button>
             </div>
           )}
 
@@ -1602,9 +1601,7 @@ const [routeId, setRouteId] = useState('');
               </span>
               <span className="text-[10px] text-zinc-500">Prioridade na sequência da rota</span>
             </div>
-            <button type="button" onClick={() => setIsUrgent(!isUrgent)} className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors duration-300 ${isUrgent ? 'bg-red-500' : 'bg-zinc-700'}`}>
-              <span className={`inline-block h-5 w-5 rounded-full bg-white shadow-md transition-transform ${isUrgent ? 'translate-x-6' : 'translate-x-1'}`} />
-            </button>
+            <button type="button" role="switch" aria-checked={isUrgent} aria-label="Entrega urgente" onClick={() => setIsUrgent(!isUrgent)} className="flex min-h-11 shrink-0 items-center"><SwitchTrack on={isUrgent} tone="urgent"/></button>
           </div>
         </section>
 

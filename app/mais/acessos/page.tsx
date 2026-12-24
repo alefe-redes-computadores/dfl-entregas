@@ -7,7 +7,7 @@ import {
   Search, Shield, ShieldCheck, ShieldOff, ShoppingBasket, SlidersHorizontal,
   UsersRound, X,
 } from 'lucide-react';
-import { toast } from '@/lib/operational-toast';
+import { toast, readableError } from '@/lib/operational-toast';
 import { useAppStore } from '@/store/useAppStore';
 import {
   ACCESS_AREAS, STAFF_ROLES, isSuperadminUid, permissionsForRole,
@@ -61,7 +61,7 @@ export default function StaffAccessPage() {
     if (!owner) return;
     setLoading(true);
     try { setItems(await loadStaffDrafts()); }
-    catch (err) { toast.error(err instanceof Error ? err.message : 'Não foi possível consultar os acessos.'); }
+    catch (err) { toast.error(readableError(err,'Não foi possível consultar os acessos.')); }
     finally { setLoading(false); }
   }, [owner]);
 
@@ -120,7 +120,7 @@ export default function StaffAccessPage() {
       setEditing(false); setEditingId(null); setForm(emptyForm());
       toast.success('Permissões preparadas. Acesso ainda não ativado.');
       await refresh();
-    } catch (error) { toast.error(error instanceof Error ? error.message : 'Falha ao salvar as permissões.'); }
+    } catch (error) { toast.error(readableError(error,'Falha ao salvar as permissões.')); }
     finally { setSaving(false); }
   };
   const changeStatus = async (item: StaffAccessDraft) => {
@@ -131,7 +131,7 @@ export default function StaffAccessPage() {
       await saveStaffDraft({ ...item, status: suspend ? 'suspenso' : 'rascunho' }, suspend ? 'suspend' : 'resume');
       toast.success(suspend ? 'Cadastro suspenso.' : 'Cadastro retornou aos rascunhos.');
       await refresh();
-    } catch (error) { toast.error(error instanceof Error ? error.message : 'Não foi possível alterar o cadastro.'); }
+    } catch (error) { toast.error(readableError(error,'Não foi possível alterar o cadastro.')); }
     finally { setSaving(false); }
   };
 

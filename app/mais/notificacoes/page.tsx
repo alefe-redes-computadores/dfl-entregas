@@ -1,4 +1,5 @@
 'use client';
+import { SwitchTrack } from '@/components/ui/SwitchTrack';
 import {NotificationInbox,useNotificationInbox} from '@/components/operation/NotificationInbox';
 import {useOperationalAlerts,OperationalAlertActions} from '@/components/operation/OperationalNotifications';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -80,17 +81,7 @@ function ToggleRow({
           {description}
         </span>
       </span>
-      <span
-        className={`relative h-7 w-12 shrink-0 rounded-full transition ${
-          checked ? 'bg-emerald-500' : 'bg-zinc-700'
-        }`}
-      >
-        <span
-          className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow-sm transition ${
-            checked ? 'left-6' : 'left-1'
-          }`}
-        />
-      </span>
+      <SwitchTrack on={checked} />
     </button>
   );
 }
@@ -371,22 +362,7 @@ export default function NotificationSettingsPage() {
               Pausa os avisos externos sem apagar a central interna.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => void toggleMaster()}
-            className={`relative h-8 w-14 shrink-0 rounded-full transition ${
-              preferences.enabled ? 'bg-emerald-500' : 'bg-zinc-700'
-            }`}
-            aria-label="Ativar ou desativar notificações"
-            role="switch"
-            aria-checked={preferences.enabled}
-          >
-            <span
-              className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition ${
-                preferences.enabled ? 'left-7' : 'left-1'
-              }`}
-            />
-          </button>
+          <button type="button" role="switch" aria-checked={preferences.enabled} aria-label="Ativar ou desativar notificações" onClick={() => void toggleMaster()} className="flex min-h-11 shrink-0 items-center"><SwitchTrack on={preferences.enabled} /></button>
         </div>
 
         <div className="mt-4 flex items-center gap-2 rounded-2xl bg-zinc-950/45 p-3">

@@ -260,7 +260,7 @@ function ManualExpenseEditor({expense}:{expense:OperationalExpense}) {
         type="button"
         disabled={saving}
         onClick={save}
-        className="flex min-h-[52px] items-center justify-center gap-2 rounded-[16px] bg-rose-500 text-sm font-black text-white disabled:opacity-50"
+        className="flex min-h-[52px] items-center justify-center gap-2 rounded-[16px] bg-emerald-500 text-sm font-black text-zinc-950 disabled:opacity-50"
       >
         <Save size={17} />
         {saving ? 'Salvando...' : 'Salvar alterações'}

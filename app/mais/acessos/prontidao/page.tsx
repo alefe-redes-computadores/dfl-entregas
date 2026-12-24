@@ -62,7 +62,7 @@ export default function StaffReadinessPage(){
     <StaffPageHeader eyebrow="Equipe · Segurança" title="Prontidão da equipe" icon={Fingerprint} loading={loading}
       onBack={()=>router.push('/mais/acessos')} onRefresh={()=>void refresh(true)}/>
     <StaffPanel icon={ShieldCheck} tone="green" title="Conferência antes de liberar"
-      subtitle="Auditoria sob demanda. Não ativa funcionários, não grava dados e não substitui a verificação das regras publicadas no Firebase."/>
+      subtitle="Auditoria sob demanda. Não ativa funcionários, não grava dados e não substitui a verificação das regras de acesso publicadas."/>
     {loading&&!report&&<div aria-live="polite" className="space-y-2"><div className="h-20 animate-pulse rounded-2xl bg-zinc-900"/><div className="h-28 animate-pulse rounded-2xl bg-zinc-900"/><p className="text-center text-xs text-zinc-500">Consultando o servidor com sua autorização...</p></div>}
     {error&&<div role="alert" className="rounded-[19px] border border-rose-500/25 bg-rose-500/[.06] p-4"><p className="flex items-center gap-2 text-sm font-bold text-rose-300"><ShieldX size={17}/> Não foi possível consultar</p><p className="mt-2 text-xs leading-relaxed text-zinc-400">{error}</p><button type="button" onClick={()=>void refresh(true)} className="mt-3 min-h-11 rounded-xl bg-rose-500/15 px-4 text-xs font-black text-rose-200">Tentar novamente</button></div>}
     {report&&<>
@@ -75,7 +75,7 @@ export default function StaffReadinessPage(){
         subtitle={report.readBudget?.mode==='manual_sample'
           ?`${report.readBudget.queryAttempts} consultas realizadas e ${report.readBudget.documentsObserved} documentos devolvidos. Até ${report.readBudget.maxProbeConcurrency} sondagens simultâneas.`
           :'Medição indisponível nesta resposta. Não estimar consumo a partir do número de contas.'}>
-        <p className="mt-2 text-[11px] text-zinc-500">Não equivale a cobrança real do Firestore. A nova tela oferece detalhes sem consulta extra até você clicar.</p>
+        <p className="mt-2 text-[11px] text-zinc-500">Não equivale à cobrança real da nuvem. A nova tela oferece detalhes sem consulta extra até você clicar.</p>
         <button type="button" onClick={()=>router.push('/mais/acessos/leituras')} className="mt-2 min-h-11 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-4 text-xs font-black text-emerald-200">Ver orçamento de leituras</button>
       </StaffPanel>
       <StaffPanel title="Inspeção de projeções" icon={Eye} tone={report.projectionHealth?.unsafe?'rose':'sky'}
@@ -85,7 +85,7 @@ export default function StaffReadinessPage(){
       </StaffPanel>
       <StaffPanel title="Portões de segurança" icon={LockKeyhole} tone="neutral" subtitle="Flags indicam configuração técnica — não comprovam autorização efetiva.">
         <div className="mt-4 space-y-2">{flagNames.map(([label,key])=><div key={key} className="flex min-h-10 items-center justify-between gap-3 rounded-xl bg-zinc-950/45 px-3 py-2"><p className="text-xs text-zinc-300">{label}</p><span className={`shrink-0 text-[10px] font-black ${report.flags[key]?'text-amber-300':'text-zinc-500'}`}>{report.flags[key]?'Configurado':'Desligado'}</span></div>)}</div>
-        <p className="mt-3 text-[11px] leading-relaxed text-zinc-500">As Rules de produção não são verificadas por esta API. Confirme-as separadamente no Firebase Console.</p>
+        <p className="mt-3 text-[11px] leading-relaxed text-zinc-500">As Rules de produção não são conferidas aqui. Confirme-as separadamente no painel da nuvem.</p>
       </StaffPanel>
       <section className="space-y-2">
         <div className="flex items-center justify-between gap-2 px-1"><h2 className="flex items-center gap-2 text-sm font-black"><UsersRound size={17} className="text-emerald-400"/> Contas e projeções</h2><span className="text-[11px] text-zinc-500">{report.accounts.length} na amostra</span></div>

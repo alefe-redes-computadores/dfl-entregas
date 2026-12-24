@@ -1396,7 +1396,7 @@ export default function ConfirmacoesPage() {
               <button
                 onClick={savePendingBatch}
                 disabled={isBatchSaving}
-                className="flex h-12 items-center justify-center gap-2 rounded-xl bg-red-500 text-xs font-black text-white active:scale-95 disabled:opacity-50"
+                className="flex h-12 items-center justify-center gap-2 rounded-xl bg-emerald-500 text-xs font-black text-zinc-950 active:scale-95 disabled:opacity-50"
               >
                 <Plus size={15} />
                 {isBatchSaving ? 'Salvando...' : 'Salvar pendências'}

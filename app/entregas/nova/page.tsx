@@ -1,4 +1,5 @@
 'use client';
+import { SwitchTrack } from '@/components/ui/SwitchTrack';
 import { MoneyKeypadSheet } from '@/components/ui/MoneyKeypadSheet';
 import { MultiOrderStopCards } from '@/components/deliveries/MultiOrderStopCards';
 import { OrderIdentifierSheet } from '@/components/deliveries/OrderIdentifierSheet';
@@ -909,9 +910,9 @@ const [routeId, setRouteId] = useState(requestedRouteId);
       const safeCode = /^[a-zA-Z0-9/_-]{1,70}$/.test(code) ? code : '';
       console.error('R305 falha ao cadastrar', { etapa: registrationStage, codigo: safeCode || 'sem-codigo', erro: error });
       const explanation = code === 'permission-denied' || code === 'firestore/permission-denied'
-        ? 'O Firestore recusou a gravação por permissão. Verifique a sessão e as regras de acesso.'
+        ? 'Sua conta não tem permissão para gravar. Entre novamente e confira o acesso.'
         : code === 'unavailable' || code === 'firestore/unavailable'
-        ? 'O Firestore está indisponível. Confira a conexão antes de tentar novamente.'
+        ? 'O sistema está sem resposta. Confira a conexão antes de tentar novamente.'
         : code === 'deadline-exceeded' || code === 'firestore/deadline-exceeded'
         ? 'A confirmação demorou demais. Confira a lista antes de tentar novamente.'
         : code === 'unauthenticated' || code === 'firestore/unauthenticated'
@@ -1498,9 +1499,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
                 <span className="text-xs font-bold text-zinc-200">Pago antecipado?</span>
                 <span className="text-[10px] text-zinc-500">Marque quando o Pix já foi recebido</span>
               </div>
-              <button type="button" onClick={() => setActiveIsPaid(!activeIsPaid)} className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors duration-300 ${activeIsPaid ? 'bg-emerald-500' : 'bg-zinc-700'}`}>
-                <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-md transition-transform duration-300 ${activeIsPaid ? 'translate-x-6' : 'translate-x-1'}`} />
-              </button>
+              <button type="button" role="switch" aria-checked={activeIsPaid} aria-label="Pago antecipado" onClick={() => setActiveIsPaid(!activeIsPaid)} className="flex min-h-11 shrink-0 items-center"><SwitchTrack on={activeIsPaid}/></button>
             </div>
           )}
 
@@ -1539,7 +1538,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
          <label className={`mt-2 flex cursor-pointer items-start gap-3 rounded-2xl p-3.5 ${excludeCustomerMetrics ? 'bg-violet-500/[.09]' : 'bg-zinc-900'}`}>
           <ClipboardList size={20} aria-hidden="true" className="mt-0.5 shrink-0 text-sky-300"/>
           <span className="min-w-0 flex-1"><b className="block text-sm text-zinc-100">Registro operacional</b><small className="mt-0.5 block text-[11px] leading-relaxed text-zinc-500">Retirada de balcão ou lançamento interno. Continua no financeiro, mas não conta em frequência, ranking ou benefícios do cliente.</small></span>
-          <input type="checkbox" checked={excludeCustomerMetrics} onChange={event=>setExcludeCustomerMetrics(event.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-violet-400"/>
+          <input type="checkbox" checked={excludeCustomerMetrics} onChange={event=>setExcludeCustomerMetrics(event.target.checked)} className="mt-0.5 h-5 w-5 shrink-0"/>
          </label>
          </details>
 
