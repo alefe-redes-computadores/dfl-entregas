@@ -20,7 +20,7 @@ Estado: N = não implementado · P = parcial · I = implementado aguardando cert
 | V33 Menu "Ir para seção" (revisado, colorido) | Ícone e cor por seção; só seções do contexto; fecha por seleção, toque fora, voltar ou X | I |
 | V34 Bebidas do pedido (revisado) | Busca; linha com ícone de garrafa/lata por cadastro; − quantidade +; não cadastrada em acordeão; unidades; "Confirmar bebidas" azul | I |
 | V39 Ficha do produto | Saldo e equivalência em fardos; custo médio e valor; Movimentar/Comprar/Editar; mínimo e meta; linhas de navegação | I (foto do laboratório conferida 24/12) |
-| V40 Editar produto | Campos arredondados; embalagens; códigos e configurações recolhidos; "Salvar produto" verde | P (foto conferida 24/12: unidade em botões, não em lista; embalagens e limites em caixas) |
+| V40 Editar produto | Campos arredondados; embalagens; códigos e configurações recolhidos; "Salvar produto" verde | I (unidade em lista; embalagens e limites sem caixas; 24/12) |
 | V41 Nova compra | Ligeiro "Recuperei sua compra"; fornecedor; produtos com último preço; custos e observações; total; "Revisar compra" amarelo | P |
 | V42 Seleção | Fornecedor por categoria; produto com + | N |
 | V43 Detalhes da compra | Valor e situação; produtos; coleta vinculada; Ligeiro; "Conferir recebimento" verde | P (Ligeiro de saldo incluído) |
