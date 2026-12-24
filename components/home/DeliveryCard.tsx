@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { toast, confirmRouteStopFeedback, confirmClipboardFeedback, feedbackWithDetails, operationalErrorExplanation, batchCompletionFeedback } from '@/lib/operational-toast';
 import { confirmOperationalAction, requestOperationalConfirmation } from '@/lib/operation/operational-confirmation';
+import { CodeKeypad } from '@/components/ui/CodeKeypad';
 import clsx from 'clsx';
 import type { Delivery, Customer, Route } from '@/types';
 import { copyDeliveryToClipboard } from '@/lib/whatsapp';
@@ -294,6 +295,8 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
     .sort((left, right) => left.at.localeCompare(right.at)).at(-1);
 
   const [skippedCodeIds, setSkippedCodeIds] = useState<string[]>([]);
+
+  const [activeCodeId, setActiveCodeId] = useState('');
 
   const closeConfirmationModal = () => {
     setIsIfoodModalOpen(false);
@@ -1549,9 +1552,10 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                     </div>
                     <input
                       type="text"
-                      inputMode="numeric"
+                      inputMode="none"
                       maxLength={4}
                       autoFocus={index === 0}
+                      onFocus={() => setActiveCodeId(item.id)}
                       disabled={completionBusy || skippedCodeIds.includes(item.id)}
                       aria-label={`Código de confirmação de ${itemName}`}
                       placeholder="0000"
@@ -1577,10 +1581,21 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                 );
               })}
               <p className="mt-2 text-center text-[9px] leading-relaxed text-zinc-600">
-                Cada código fica salvo na entrega e no cliente correspondente.
+                Digitar o código não confirma a entrega no iFood. Cada código fica salvo na entrega e no cliente correspondente.
                 A confirmação externa do iFood continua separada.
               </p>
             </div>
+
+            {(() => {
+              const target = groupedCodeDeliveries.find(item => item.id === activeCodeId && !skippedCodeIds.includes(item.id))
+                || groupedCodeDeliveries.find(item => !skippedCodeIds.includes(item.id));
+              if (!target) return null;
+              const current = groupedCodeMode ? (groupedCodeDrafts[target.id] || '') : inputCode;
+              return <CodeKeypad value={current} disabled={completionBusy} onChange={next => {
+                if (groupedCodeMode) setGroupedCodeDrafts(drafts => ({ ...drafts, [target.id]: next }));
+                else { setInputCode(next); setGroupedCodeDrafts({ [target.id]: next }); }
+              }}/>;
+            })()}
 
             <button
               type="button"
