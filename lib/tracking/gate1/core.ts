@@ -33,7 +33,7 @@ export interface TrackingEvent {
 export interface PublicProjection {
   contract: typeof TRACKING_PUBLIC_CONTRACT;
   version: typeof TRACKING_PUBLIC_VERSION;
-  order: { label: string; origin_label: string; fulfillment: 'delivery' | 'pickup' };
+  order: { label: string; origin_label: string; fulfillment: 'delivery' | 'pickup'; scheduled_for?: string };
   status: TrackingStatus;
   as_of: string;
   freshness: 'fresh' | 'stale' | 'reconciling' | 'unknown';
@@ -243,9 +243,11 @@ export function projectPublicTracking(s: ConfirmedSnapshot): PublicProjection {
     typeof s.route.motoboy_name === 'string'
     ? s.route.motoboy_name.trim().split(/\s+/)[0].replace(/[^\p{L}\p{M}'-]/gu, '').slice(0, 40)
     : '';
+  // Horário agendado: só em pedido agendado e ainda aberto; o Site mostra "Agendado para …".
+  const scheduledFor = terminal ? null : iso(s.delivery.scheduled_for);
   return {
     contract: TRACKING_PUBLIC_CONTRACT, version: TRACKING_PUBLIC_VERSION,
-    order: { label, origin_label, fulfillment }, status, as_of: asOf, freshness,
+    order: { label, origin_label, fulfillment, ...(scheduledFor ? { scheduled_for: scheduledFor } : {}) }, status, as_of: asOf, freshness,
     timeline, progress: freshness === 'fresh' ? computeProgress(s, status) : null,
     courier: courier ? { first_name: courier } : null,
     terminal,
@@ -280,7 +282,9 @@ export function validateStrictPublicProjection(value: unknown): value is PublicP
     Object.keys(v as Record<string,unknown>).every(k=>names.includes(k)) &&
     names.every(k=>Object.prototype.hasOwnProperty.call(v,k)));
   if (!shape(record,['contract','version','order','status','as_of','freshness','timeline','progress','courier','terminal'])) return false;
-  if (!shape(record.order,['label','origin_label','fulfillment'])) return false;
+  const withSchedule = Boolean(record.order && typeof record.order === 'object' && 'scheduled_for' in record.order);
+  if (!shape(record.order,['label','origin_label','fulfillment',...(withSchedule?['scheduled_for']:[])])) return false;
+  if (withSchedule && !iso((record.order as Record<string,unknown>).scheduled_for)) return false;
   if (typeof record.status!=='string' || !EVENT_KINDS.includes(record.status as TrackingKind) || record.status==='reorganized')return false;
   if (typeof record.terminal!=='boolean' || record.terminal !== (record.status==='delivered'||record.status==='cancelled'))return false;
   const order=record.order as Record<string,unknown>;
