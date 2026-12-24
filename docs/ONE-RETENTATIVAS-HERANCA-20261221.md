@@ -1,0 +1,35 @@
+# Retentativas: patrimônio de 21/12 (81 capturas) reconciliado em 24/12
+
+Fonte: `Screenshots.zip` anexado pelo proprietário. **Regra do proprietário (24/12):** parte das capturas traz desenhos já superados pela interface atual (por exemplo, os cartões de entrega). Delas vale o comportamento, nunca a aparência: não regredir nenhuma tela por causa deste pacote. Estados: **Implementada** (no código), **Parcial**, **Ausente**, **Futura** (automação do BOT, fora do escopo atual pela própria prancha OI "Bot ONE"). "Implementada" não é certificação: falta conferir na tela e homologar.
+
+| Referência | Estado | Evidência / lacuna |
+|---|---|---|
+| Pedido de nova tentativa pelo acompanhamento, com texto e localização | Implementada | Site `redelivery.ts`; Entregas `redelivery-request.ts` |
+| Cartão da loja com decisão sem cobrança / com taxa / recusa | Implementada | `RedeliveryRequestPanel`; falta a opção "definir posteriormente" |
+| Cartão adaptativo (localização, só referência, só contato) | Parcial | agora nomeia o cenário; faltam botões de WhatsApp/ligação no cartão |
+| Atualização manual (WhatsApp, ligação, outro) | Implementada (24/12) | `CustomerReturnSheet`, `registerCustomerReturn` |
+| Propagação do destino atualizado (card, mapas, cópia de rota) | Implementada (24/12) | `destinationPatch`, destino anterior em `destination_history` |
+| Histórico unificado das tentativas | Implementada (ampliada 24/12) | detalhe do pedido: tentativas, pedido, decisão, destino |
+| Acompanhamento público nos três estados | Implementada no Site | conferir renderizado na homologação |
+| Taxa adicional separada do pedido original | Implementada | `redelivery_fee_receipts`, detalhe financeiro |
+| Proteção contra duplicidade (venda, estoque, cobrança) | Implementada | retorno não cria pedido; baixa de bebida idempotente |
+| Realocação entre motoboys | Parcial | `moveRouteStop` existe; falta o resumo "o que será atualizado" |
+| Mensagens incrementais / "Copiar atualizações" / rota desatualizada | Parcial | há aviso de instruções alteradas na saída; falta copiar somente o que mudou |
+| Mensagens adaptativas ao cliente (três cenários) | Ausente | texto ao cliente é de autoridade do Guardian ONE |
+| Salvar o destino melhorado no cadastro, com autorização | Ausente | hoje vale só no pedido |
+| Reaproveitamento no próximo pedido e inteligência do cliente | Parcial | locais confirmados existem; falta o aprendizado vindo da retentativa |
+| Vincular atualização quando há dois pedidos ativos | Ausente | no registro manual o operador parte do retorno correto |
+| Central de notificações "Para resolver / Atividade" | Parcial | central existe; falta o agrupamento do pedido de retorno |
+| Recebimento automático de localização pelo BOT | Futura | prancha: preparar contratos, sem implementar |
+| Envio automático de rotas, entregas e acertos | Futura | idem |
+
+## O que seguir e o que não copiar (orientação do proprietário, 24/12)
+Numeração = ordem por horário das 81 capturas.
+
+| Capturas | Natureza |
+|---|---|
+| 04–05, 12–14, 16–26, 28–81 (protótipos OI01–OI43, acerto, mensagens, linguagem visual, escopo do BOT) | **Desenhos conceituais a seguir**, sempre no nível visual atual ou acima |
+| lado "conceito convencional" da 29; "comportamento inadequado" da 72; "composição inadequada" da 78 | **Contraexemplos**: o que evitar |
+| 06, 08, 11 | Capturas do app daquele dia (estado criticado): não são referência |
+| 07, 09 | Propostas de cartão de entrega já superadas pelo cartão atual: não regredir |
+| 01–03, 10, 15, 27 | Texto de conversa: só contexto |

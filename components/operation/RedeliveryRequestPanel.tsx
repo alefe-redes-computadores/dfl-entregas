@@ -8,7 +8,7 @@ import { parseMoneyDraft } from '@/lib/route-cash-flow';
 type Choice = { decision: 'confirmed' | 'declined'; feeCents?: number | null };
 
 /** Pedido do cliente dentro do próprio retorno: decidir é a ação principal; a taxa fica recolhida. */
-export function RedeliveryRequestPanel({ request, disabled, onDecide }: { request: RedeliveryRequest; disabled: boolean; onDecide: (choice: Choice) => void }) {
+export function RedeliveryRequestPanel({ request, disabled, onDecide, onAccepted }: { request: RedeliveryRequest; disabled: boolean; onDecide: (choice: Choice) => void; onAccepted: () => void }) {
   const [fee, setFee] = useState('');
   const price = request.fee_cents ? `R$ ${amountBR(request.fee_cents / 100)}` : '';
   const state = request.status === 'requested' ? 'O cliente pediu nova tentativa'
@@ -18,6 +18,8 @@ export function RedeliveryRequestPanel({ request, disabled, onDecide }: { reques
     : 'Nova tentativa confirmada, sem cobrança';
   return <section className="space-y-2 border-l-2 border-sky-400/60 pl-3">
     <p className="flex items-center gap-1.5 text-xs font-bold text-sky-200"><MessageCircle size={14} aria-hidden="true"/>{state}</p>
+    {/* O cartão diz o que existe para achar o cliente: ponto, só referência ou só o contato. */}
+    <p className="text-[11px] text-zinc-500">{request.location ? 'Com localização nova' : request.reference ? 'Só referência, sem ponto no mapa' : 'Só contato: use o endereço do pedido'}{request.channel ? ` · informado por ${request.channel === 'ligacao' ? 'ligação' : request.channel === 'whatsapp' ? 'WhatsApp' : 'outro meio'}` : ''}</p>
     {request.note && <p className="text-xs text-zinc-300">“{request.note}”</p>}
     {request.reference && <p className="text-xs text-zinc-400">Referência: {request.reference}</p>}
     {request.location && <a className="inline-flex min-h-10 items-center gap-1.5 text-xs font-bold text-sky-300" target="_blank" rel="noopener noreferrer"
@@ -31,6 +33,7 @@ export function RedeliveryRequestPanel({ request, disabled, onDecide }: { reques
         <button type="button" disabled={disabled} onClick={() => onDecide({ decision: 'declined' })} className="min-h-12 rounded-xl px-3 text-xs font-bold text-zinc-400 disabled:opacity-40">Recusar</button>
       </div>
     </>}
+    {request.fee_state === 'proposed' && request.channel && <button type="button" disabled={disabled} onClick={onAccepted} className="min-h-12 w-full rounded-xl bg-emerald-500 text-xs font-black text-zinc-950 disabled:opacity-40">Cliente aceitou a taxa</button>}
     {request.fee_state === 'proposed' && <button type="button" disabled={disabled} onClick={() => onDecide({ decision: 'confirmed' })} className="min-h-10 text-xs font-bold text-zinc-300 underline underline-offset-4 disabled:opacity-40">Dispensar a taxa</button>}
   </section>;
 }

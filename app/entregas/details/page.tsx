@@ -234,6 +234,11 @@ function DeliveryDetailsContent() {
     :retryReceived?`${money(retryReceived/100)} recebida`
     :'Sem cobrança adicional registrada';
   for(const attempt of attempts){const at=firstValidTimestamp(attempt.at);if(at)historyRows.set(attempt.key,{key:attempt.key,label:attempt.label,at,Icon:RotateCcw,tone:'text-amber-300',detail:attempt.detail});}
+  // Uma jornada só: pedido de nova tentativa, decisão da loja e destino melhorado entram na mesma linha do tempo.
+  const retryAsked=firstValidTimestamp(retryRequest?.requested_at),retryDecided=firstValidTimestamp(retryRequest?.decided_at);
+  if(retryAsked)historyRows.set('retry-asked',{key:'retry-asked',label:'Cliente pediu nova tentativa',at:retryAsked,Icon:RotateCcw,tone:'text-sky-300',detail:retryRequest?.note||retryRequest?.reference||''});
+  if(retryDecided)historyRows.set('retry-decided',{key:'retry-decided',label:retryRequest?.status==='declined'?'Loja recusou a nova tentativa':'Loja confirmou a nova tentativa',at:retryDecided,Icon:CheckCircle2,tone:'text-emerald-300',detail:''});
+  (delivery.destination_history||[]).forEach((item,index)=>{const at=firstValidTimestamp(item.at);if(at)historyRows.set('destination-'+index,{key:'destination-'+index,label:'Localização ou referência atualizada',at,Icon:RotateCcw,tone:'text-sky-300',detail:item.source==='site'?'Enviada pelo cliente no Site':item.source==='ligacao'?'Informada por ligação':item.source==='whatsapp'?'Informada pelo WhatsApp':'Informada ao operador'});});
   const chronologicalHistory=[...historyRows.values()].sort((a,b)=>a.at.getTime()-b.at.getTime()||a.key.localeCompare(b.key));
 
   const canConfirmPix=mode!=='external_delivery'&&isTrackingOwner&&!cancelled&&delivery.payment_method==='pix'&&!paymentConfirmed&&!delivery.payment_splits?.length&&Number.isFinite(customerCharge)&&customerCharge>0&&(delivery.source_system==='dfl_site'||(!delivery.external_order_id&&!delivery.operational_dismissed_at&&!delivery.developer_test&&!delivery.owner_order_context));

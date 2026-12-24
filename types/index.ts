@@ -528,6 +528,8 @@ export interface Delivery {
   return_to_store?: import('@/lib/operation/return-to-store').DeliveryReturnToStore | null;
   /** Pedido de nova tentativa feito pelo cliente; só o servidor recebe e a loja decide. */
   redelivery_request?: import('@/lib/operation/redelivery-request').RedeliveryRequest | null;
+  /** Destinos anteriores quando uma nova tentativa trouxe ponto ou referência melhores. */
+  destination_history?: import('@/lib/operation/redelivery-destination').DestinationSnapshot[];
   /** Recebimentos confirmados da taxa de nova tentativa; o valor original do pedido não muda. */
   redelivery_fee_receipts?: import('@/lib/delivery-finance').RedeliveryFeeReceipt[] | null;
   /** Encerramento humano de um retorno, com o reembolso anotado quando o pedido estava pago. */

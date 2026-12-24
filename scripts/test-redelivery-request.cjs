@@ -75,3 +75,25 @@ const failed={completed:false,return_to_store:{attempt_id:'a1'}};
   assert.deepStrictEqual(rec.__types(order,{id:'r1',started_at:at},-1,1,1),[],'desligado não emite');
   console.log('D02 pedido de nova tentativa: OK');
 })().catch(e=>{console.error(e);process.exit(1);});
+
+// Destino aprendido e registro manual (patrimônio de 21/12: OI07 e OI18).
+{
+  const dest=load(path.join(root,'lib/operation/redelivery-destination.ts'));
+  const base={completed:false,return_to_store:{attempt_id:'a1'},maps_link:'https://maps.google.com/antigo',observation:'Casa 2'};
+  const patch=dest.destinationPatch(base,{mapsLink:dest.pointLink({lat:-18,lng:-46}),reference:'portão azul'},'site',at);
+  assert.match(patch.maps_link,/query=-18,-46$/);assert.strictEqual(patch.observation,'Casa 2 · Referência do cliente: portão azul');
+  assert.strictEqual(patch.destination_history[0].previous_maps_link,base.maps_link,'destino anterior preservado');
+  assert.strictEqual(dest.destinationPatch({...base,...patch},{mapsLink:patch.maps_link,reference:'portão azul'},'site',at),null,'repetição não duplica');
+  assert.strictEqual(dest.destinationPatch({...base,...patch},{reference:'fundos'},'site',at).observation,'Casa 2 · Referência do cliente: fundos','referência nova substitui a anterior');
+  const manual=dest.registerCustomerReturn(base,{channel:'ligacao',reference:'portão azul',asksRetry:true},at);
+  assert.strictEqual(manual.redelivery_request.version,0);assert.strictEqual(manual.redelivery_request.status,'requested');
+  assert.strictEqual(policy.applyRedeliveryRequest({...base,...manual},{attemptId:'a1',version:1},at).version,1,'pedido do Site prevalece sobre o manual');
+  assert.strictEqual(policy.decisionToReport({...base,redelivery_request:{...manual.redelivery_request,status:'confirmed',decided_at:at}}),null,'Site não recebe decisão de pedido manual');
+  assert.strictEqual(dest.registerCustomerReturn(base,{channel:'outro',reference:'x1',asksRetry:false},at).redelivery_request,undefined,'informar não é pedir nova tentativa');
+  assert.throws(()=>dest.registerCustomerReturn(base,{channel:'outro',mapsLink:'rua a',asksRetry:false},at),/link/);
+  assert.throws(()=>dest.registerCustomerReturn({...base,return_to_store:null},{channel:'outro',reference:'x',asksRetry:false},at),/pendente/);
+  const priced={...manual.redelivery_request,status:'confirmed',fee_cents:500,fee_state:'proposed'};
+  assert.strictEqual(dest.acceptManualFee({...base,redelivery_request:priced}).fee_state,'accepted');
+  assert.throws(()=>dest.acceptManualFee({...base,redelivery_request:{...priced,channel:undefined}}),/aceite/,'taxa do Site só o cliente aceita no Site');
+  console.log('OI07/OI18 destino propagado e registro manual: OK');
+}

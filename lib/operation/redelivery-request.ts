@@ -10,6 +10,8 @@ export interface RedeliveryRequest {
   fee_cents: number | null;
   fee_state: 'none' | 'proposed' | 'accepted';
   decided_at?: string;
+  /** Presente quando o operador registrou o retorno recebido fora do Site. */
+  channel?: 'whatsapp' | 'ligacao' | 'outro';
 }
 
 type Holder = {
@@ -88,6 +90,7 @@ export function decideRedelivery(delivery: Holder, choice: { decision: 'confirme
 /** Decisão a informar ao Site, inclusive quando a loja já reenviou o pedido logo em seguida. */
 export function decisionToReport(delivery: Holder): RedeliveryRequest | null {
   const request = delivery.redelivery_request;
-  if (delivery.completed === true || !request || request.status === 'requested' || !request.decided_at) return null;
+  // Versão 0 foi registrada pelo operador: o Site não conhece esse pedido e não recebe decisão sobre ele.
+  if (delivery.completed === true || !request || request.version < 1 || request.status === 'requested' || !request.decided_at) return null;
   return request.attempt_id === delivery.return_to_store?.attempt_id || request.attempt_id === delivery.redispatch?.after_attempt_id ? request : null;
 }
