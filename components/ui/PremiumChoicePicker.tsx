@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CheckCircle2, ChevronDown, Circle, Search, X } from 'lucide-react';
+import { CheckCircle2, ChevronDown, Circle, Plus, Search, X, type LucideIcon } from 'lucide-react';
 import { useOperationalDialog } from '@/hooks/useOperationalDialog';
 import { temporalTouch } from '@/components/ui/TemporalSelectionSheet';
 
@@ -15,10 +15,16 @@ type Props = {
   options: readonly PremiumChoice[];
   disabled?: boolean;
   id?: string;
+  /** DS06, escolha de entidade: ícone e cor próprios, cadastro no próprio seletor e confirmação explícita. */
+  icon?: LucideIcon;
+  iconClass?: string;
+  create?: { label: string; onCreate: () => void };
+  confirm?: boolean;
 };
 
 /** R287: seleção controlada, sem select nativo, com área tátil e filtro em listas extensas. */
-export function PremiumChoicePicker({ label, value, onChange, options, disabled = false, id }: Props) {
+export function PremiumChoicePicker({ label, value, onChange, options, disabled = false, id, icon: Icon, iconClass = 'text-sky-300', create, confirm = false }: Props) {
+  const [pending, setPending] = useState(value);
   const autoId = useId();
   const panelId = id ? `${id}-choices` : `${autoId}-choices`;
   const [open, setOpen] = useState(false);
@@ -38,8 +44,8 @@ export function PremiumChoicePicker({ label, value, onChange, options, disabled 
     <div ref={rootRef} className="min-w-0 w-full" data-dfl-premium-choice={label}>
       <button ref={triggerRef} id={id} type="button" disabled={disabled} aria-label={label} aria-expanded={open}
         aria-controls={panelId} aria-haspopup="listbox"
-        onClick={() => { temporalTouch(); setOpen(true); setSearch(''); }}
-        onKeyDown={event => { if (event.key === 'ArrowDown') { event.preventDefault(); setOpen(true); } }}
+        onClick={() => { temporalTouch(); setOpen(true); setSearch(''); setPending(value); }}
+        onKeyDown={event => { if (event.key === 'ArrowDown') { event.preventDefault(); setPending(value); setOpen(true); } }}
         className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl border border-zinc-700/80 bg-transparent px-4 text-left text-sm font-bold text-zinc-100 transition-colors active:bg-zinc-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400 disabled:opacity-50">
         <span className="min-w-0 flex-1 truncate">{active?.label ?? 'Escolher opção'}</span>
         <ChevronDown size={17} className="shrink-0 text-sky-300" />
@@ -67,14 +73,17 @@ export function PremiumChoicePicker({ label, value, onChange, options, disabled 
                 placeholder="Buscar..." className="min-w-0 flex-1 bg-transparent text-sm text-zinc-100 outline-none" />
             </label>}
             <div id={panelId} role="listbox" aria-label={label} className="min-h-0 space-y-2 overflow-y-auto overscroll-contain">
-              {visible.map(option => { const selected = option.value === value; return <button key={option.value} type="button" role="option" aria-selected={option.value === value}
-                disabled={option.disabled} onClick={() => { temporalTouch(); onChange(option.value); setOpen(false); setSearch(''); triggerRef.current?.focus(); }}
+              {visible.map(option => { const selected = option.value === (confirm ? pending : value); return <button key={option.value} type="button" role="option" aria-selected={selected}
+                disabled={option.disabled} onClick={() => { temporalTouch(); if (confirm) { setPending(option.value); return; } onChange(option.value); setOpen(false); setSearch(''); triggerRef.current?.focus(); }}
                 className={`flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl px-4 text-left text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400 disabled:opacity-40 ${selected ? 'bg-emerald-500/10 text-emerald-200' : 'bg-zinc-800/70 text-zinc-200'}`}>
-                <span className="min-w-0 break-words">{option.label}</span>
+                {Icon && <Icon size={18} strokeWidth={1.75} className={`shrink-0 ${iconClass}`} aria-hidden="true" />}
+                <span className="min-w-0 flex-1 break-words">{option.label}</span>
                 {selected ? <CheckCircle2 size={18} className="shrink-0 text-emerald-300" aria-hidden="true" /> : <Circle size={18} className="shrink-0 text-zinc-600" aria-hidden="true" />}
               </button>; })}
               {!visible.length && <p className="p-3 text-xs text-zinc-500">Nenhuma opção encontrada.</p>}
             </div>
+            {create && <button type="button" onClick={() => { setOpen(false); create.onCreate(); }} className="flex min-h-11 items-center gap-2 px-1 text-sm font-semibold text-sky-300"><Plus size={16} aria-hidden="true" />{create.label}</button>}
+            {confirm && <button type="button" onClick={() => { temporalTouch(); onChange(pending); setOpen(false); setSearch(''); triggerRef.current?.focus(); }} className="min-h-12 w-full rounded-2xl bg-emerald-500 text-sm font-bold text-zinc-950">Confirmar seleção</button>}
           </section>
         </div>, document.body)}
     </div>

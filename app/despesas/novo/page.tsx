@@ -1,5 +1,6 @@
 'use client';
 
+import { QuickDriverSheet } from '@/components/motoboys/QuickDriverSheet';
 import { MoneyKeypadSheet } from '@/components/ui/MoneyKeypadSheet';
 import { useEntityFormSession } from '@/components/navigation/useEntityFormSession';
 import { useMemo, useRef, useState } from 'react';
@@ -35,6 +36,7 @@ export default function NewExpensePage(){
   const [amount,setAmount]=useState('');
   const [occurredAt,setOccurredAt]=useState(localDateTime);
   const [motoboyId,setMotoboyId]=useState('');
+  const [quickDriver,setQuickDriver]=useState(false);
   const [observation,setObservation]=useState('');
   const [saving,setSaving]=useState(false);
   const saveInFlight=useRef(false);
@@ -45,6 +47,7 @@ export default function NewExpensePage(){
   const save=async()=>{if(saveInFlight.current)return;const numeric=Number(amount.replace(/\./g,'').replace(',','.'));if(!description.trim())return void toast.error('Informe a descrição da despesa.');if(!Number.isFinite(numeric)||numeric<=0)return void toast.error('Informe um valor válido.');if(!occurredAt||!Number.isFinite(Date.parse(occurredAt)))return void toast.error('Informe a data da despesa.');const m=motoboys.find(x=>x.id===motoboyId);const now=new Date().toISOString();saveInFlight.current=true;setSaving(true);let committed=false;try{await add({id:`expense-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,occurred_at:new Date(occurredAt).toISOString(),type,description:description.trim(),amount:numeric,motoboy_id:m?.id,motoboy_name:m?.name,source_kind:'manual',observation:observation.trim()||undefined,created_at:now,updated_at:now});committed=true;toast.success('Despesa registrada.');router.replace('/despesas')}catch(error){toast.error('Não foi possível salvar a despesa.',{description:error instanceof Error?error.message:undefined})}finally{if(!committed){saveInFlight.current=false;setSaving(false)}}};
 
   return <div className="dfl-page" data-dfl-unsaved-form={session.guard.dirty?'true':undefined}>{session.guard.dialog}
+    {quickDriver&&<QuickDriverSheet onClose={()=>setQuickDriver(false)} onCreated={created=>{setMotoboyId(created.id);setQuickDriver(false);}}/>}
     <header className="flex items-center gap-3"><button onClick={()=>session.guard.requestLeave()} className="dfl-icon-button"><ChevronLeft size={20}/></button><div><p className="text-[10px] font-black text-rose-400">Novo lançamento</p><h1 className="font-heading text-xl font-black text-zinc-100">Nova despesa</h1></div></header>
 
     <button type="button" disabled={saving} onClick={()=>{setType('frete');setMotoboyId('');setDescription(current=>current.trim()?current:'Uber · ');}} className="flex min-h-14 items-center gap-3 rounded-2xl border border-violet-500/25 bg-violet-500/[.07] p-3 text-left disabled:opacity-50"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet-500/10 text-violet-300"><CarFront size={20}/></span><span><b className="block text-sm text-zinc-100">Uber / corrida avulsa</b><small className="text-[11px] text-zinc-400">Somente se não estiver lançada em uma compra.</small></span></button>
@@ -53,7 +56,7 @@ export default function NewExpensePage(){
     <section className="space-y-4">
       <Field label="Descrição*"><input value={description} onChange={e=>setDescription(e.target.value)} placeholder="Ex.: diária do João, troca de óleo, taxa..." className="h-14 w-full rounded-full border border-zinc-700 bg-transparent px-5 text-sm text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-sky-400"/></Field>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><Field label="Valor*"><input value={amount} onChange={e=>setAmount(e.target.value.replace(/[^\d.,]/g,''))} inputMode="decimal" placeholder="0,00" aria-label="Valor" className="h-14 w-full rounded-full border border-zinc-700 bg-transparent px-5 text-xl font-bold tabular-nums text-zinc-50 outline-none focus:border-sky-400"/><MoneyKeypadSheet label="Valor da despesa" value={amount} onConfirm={setAmount}/></Field><div className="min-w-0"><PremiumDateTimeField label="Quando" value={occurredAt} onChange={setOccurredAt} required /></div></div>
-      {needsMotoboy&&<Field label="Motoboy relacionado · opcional"><PremiumChoicePicker label="Motoboy relacionado" value={motoboyId} onChange={setMotoboyId} options={[{value:'',label:'Sem vínculo'},...activeMotoboys.map(m=>({value:m.id,label:m.name}))]} /></Field>}
+      {needsMotoboy&&<Field label="Motoboy relacionado · opcional"><PremiumChoicePicker icon={Bike} iconClass="text-emerald-300" confirm create={{label:'Cadastrar motoboy',onCreate:()=>setQuickDriver(true)}} label="Motoboy relacionado" value={motoboyId} onChange={setMotoboyId} options={[{value:'',label:'Sem vínculo'},...activeMotoboys.map(m=>({value:m.id,label:m.name}))]} /></Field>}
       <Field label="Observação · opcional"><textarea value={observation} onChange={e=>setObservation(e.target.value)} rows={3} placeholder="Detalhe útil para lembrar depois" className="w-full resize-none rounded-[16px] border border-zinc-800/80 bg-zinc-950/55 px-3.5 py-3 text-sm text-zinc-100 outline-none placeholder:text-zinc-700 focus:border-rose-500/50"/></Field>
     </section>
 

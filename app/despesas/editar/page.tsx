@@ -1,5 +1,6 @@
 'use client';
 
+import { QuickDriverSheet } from '@/components/motoboys/QuickDriverSheet';
 import { useEntityFormSession } from '@/components/navigation/useEntityFormSession';
 import { Suspense, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -75,6 +76,7 @@ function ManualExpenseEditor({expense}:{expense:OperationalExpense}) {
     expense ? toLocalInput(expense.occurred_at) : '',
   );
   const [motoboyId, setMotoboyId] = useState(expense?.motoboy_id || '');
+  const [quickDriver, setQuickDriver] = useState(false);
   const [observation, setObservation] = useState(expense?.observation || '');
   const [saving, setSaving] = useState(false);
   const session=useEntityFormSession({fallback:'/despesas',busy:saving,label:'Despesa não salva',record:expense,values:[type,description,amount,occurredAt,motoboyId,observation]});
@@ -168,6 +170,7 @@ function ManualExpenseEditor({expense}:{expense:OperationalExpense}) {
 
   return (
     <div className="dfl-page" data-dfl-unsaved-form={session.guard.dirty?'true':undefined}>{session.guard.dialog}
+    {quickDriver&&<QuickDriverSheet onClose={()=>setQuickDriver(false)} onCreated={created=>{setMotoboyId(created.id);setQuickDriver(false);}}/>}
       {session.conflict&&<p role="alert" className="rounded-xl border border-amber-500/30 p-3 text-xs text-amber-300">Despesa alterada em outro fluxo. Reabra a ficha antes de salvar.</p>}
       <header className="flex items-center gap-3">
         <button
@@ -238,7 +241,7 @@ function ManualExpenseEditor({expense}:{expense:OperationalExpense}) {
 
         {(type === 'motoboy' || type === 'frete') && (
           <Field label="Motoboy relacionado">
-            <PremiumChoicePicker label="Motoboy relacionado" value={motoboyId} onChange={setMotoboyId}
+            <PremiumChoicePicker icon={Bike} iconClass="text-emerald-300" confirm create={{label:'Cadastrar motoboy',onCreate:()=>setQuickDriver(true)}} label="Motoboy relacionado" value={motoboyId} onChange={setMotoboyId}
               options={[{value:'',label:'Sem vínculo'},...activeMotoboys.map(motoboy=>({value:motoboy.id,label:`${motoboy.name}${!motoboy.active ? ' · inativo (histórico)' : ''}`}))]} />
           </Field>
         )}
