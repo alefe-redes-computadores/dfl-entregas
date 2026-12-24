@@ -33,6 +33,14 @@ export function RedeliveryRequestPanel({ request, disabled, onDecide, onAccepted
         <button type="button" disabled={disabled} onClick={() => onDecide({ decision: 'declined' })} className="min-h-12 rounded-xl px-3 text-xs font-bold text-zinc-400 disabled:opacity-40">Recusar</button>
       </div>
     </>}
+    {/* "Definir posteriormente": confirmar agora e, se precisar, propor a taxa antes da saída. */}
+    {request.status === 'confirmed' && request.fee_state === 'none' && <details>
+      <summary className="flex min-h-10 cursor-pointer items-center text-[11px] font-bold text-zinc-400">Definir uma taxa depois (opcional)</summary>
+      <div className="space-y-2">
+        <input inputMode="decimal" aria-label="Taxa da nova tentativa em reais" placeholder="0,00" value={fee} onChange={event => setFee(event.target.value)} className="h-12 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 text-sm text-zinc-100"/>
+        <button type="button" disabled={disabled || !(parseMoneyDraft(fee) > 0)} onClick={() => onDecide({ decision: 'confirmed', feeCents: Math.round(parseMoneyDraft(fee) * 100) })} className="min-h-12 w-full rounded-xl bg-sky-400 px-3 text-xs font-black text-zinc-950 disabled:opacity-40">Propor taxa ao cliente</button>
+      </div>
+    </details>}
     {request.fee_state === 'proposed' && request.channel && <button type="button" disabled={disabled} onClick={onAccepted} className="min-h-12 w-full rounded-xl bg-emerald-500 text-xs font-black text-zinc-950 disabled:opacity-40">Cliente aceitou a taxa</button>}
     {request.fee_state === 'proposed' && <button type="button" disabled={disabled} onClick={() => onDecide({ decision: 'confirmed' })} className="min-h-10 text-xs font-bold text-zinc-300 underline underline-offset-4 disabled:opacity-40">Dispensar a taxa</button>}
   </section>;

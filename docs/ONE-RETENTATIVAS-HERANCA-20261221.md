@@ -5,7 +5,7 @@ Fonte: `Screenshots.zip` anexado pelo proprietário. **Regra do proprietário (2
 | Referência | Estado | Evidência / lacuna |
 |---|---|---|
 | Pedido de nova tentativa pelo acompanhamento, com texto e localização | Implementada | Site `redelivery.ts`; Entregas `redelivery-request.ts` |
-| Cartão da loja com decisão sem cobrança / com taxa / recusa | Implementada | `RedeliveryRequestPanel`; falta a opção "definir posteriormente" |
+| Cartão da loja com decisão sem cobrança / com taxa / recusa | Implementada | `RedeliveryRequestPanel`; "definir posteriormente" = confirmar agora e propor a taxa antes da saída, com aceite do cliente (24/12) |
 | Cartão adaptativo (localização, só referência, só contato) | Implementada (24/12) | cenário nomeado; WhatsApp e ligação no cartão de retorno, sem texto automático |
 | Atualização manual (WhatsApp, ligação, outro) | Implementada (24/12) | `CustomerReturnSheet`, `registerCustomerReturn` |
 | Propagação do destino atualizado (card, mapas, cópia de rota) | Implementada (24/12) | `destinationPatch`, destino anterior em `destination_history` |
