@@ -236,7 +236,8 @@ export function AddressAutocomplete({
           className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-600"
         />
 
-        <input
+        <textarea
+          rows={2}
           value={value}
           onFocus={() => setIsFocused(true)}
           onBlur={() => {
@@ -245,12 +246,12 @@ export function AddressAutocomplete({
           onChange={(event) => {
             requestId.current += 1;
             selectedValue.current = '';
-            onChange(event.target.value);
+            onChange(event.target.value.replace(/\n+/g, ' '));
           }}
           autoComplete="off"
           spellCheck={false}
           placeholder={placeholder}
-          className="h-13 w-full rounded-xl border border-zinc-800 bg-zinc-900/50 py-3 pl-10 pr-20 text-sm text-zinc-100 outline-none placeholder:text-zinc-700 focus:border-emerald-500"
+          className="min-h-[68px] w-full resize-none rounded-2xl border border-zinc-800 bg-zinc-900/50 py-3 pl-10 pr-20 text-sm text-zinc-100 outline-none placeholder:text-zinc-700 focus:border-emerald-500"
         />
 
         <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1">

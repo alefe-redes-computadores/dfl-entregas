@@ -34,7 +34,9 @@ VF49 seletor de endereço no padrão do app · VF50 coerência temporal da intel
 
 Lotes das demais áreas (03, 04, 05) ainda não recebidos.
 
-Nova entrega (23/12/2026): aplicados menu de seções, seções sem caixa, origem com atalho do Site, modalidade em pílulas visíveis, bebidas em linha e folha com ícones, pagamento em grade com "Dividido", urgência, avançadas e botão único com total. Faltam em V31/V31B: seletor de rota no padrão DS22 e o bloco de endereço com Colar/Ditado/Localização.
+Nova entrega (23/12/2026): aplicados menu de seções, seções sem caixa, origem com atalho do Site, modalidade em pílulas visíveis, bebidas em linha e folha com ícones, pagamento em grade com "Dividido", urgência, avançadas e botão único com total. Faltavam em V31/V31B o seletor de rota e o bloco de endereço.
+
+24/12/2026: confrontado com as pranchas coloridas do caderno (o dono recusou o esboço cinza do pacote AREA01 como referência visual). Aplicados: DFL primeiro na origem, rota em linha verde, endereço em caixa de texto com rua, número e bairro, "Conferir localização" reunindo o link manual, observações em caixa de texto, marca no pagamento escolhido e campos arredondados. Diferença mantida: o desenho separa "Complemento e referência" no endereço; o app guarda esse texto em Observações (um campo só, sem dado novo). Aguarda confirmação do dono.
 
 ## Lote 2 — componentes transversais (DS)
 

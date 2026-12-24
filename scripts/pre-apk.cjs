@@ -77,6 +77,7 @@ const tests=[
   'scripts/test-r284-operations-premium.cjs',
   'scripts/test-r283-keeta.cjs',
   'scripts/test-report-calendar-periods.cjs',
+  'scripts/test-one-address-parts.cjs',
   'scripts/verify-food99-origin-v112-r69.cjs',
   'scripts/test-r282-premium-center.cjs',
   'scripts/test-r280-r281-site-reconciliation.cjs',

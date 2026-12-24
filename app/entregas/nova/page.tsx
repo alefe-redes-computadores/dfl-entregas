@@ -24,7 +24,7 @@ import { formatBrazilPhone, explicitBrazilPhone } from '@/lib/phone';
 import { manualOrderNoticeEligible, manualOrderConsentAtSave } from '@/lib/integration/manualMessagingPolicy';
 
 import {
-  useEffect, useRef, useState, useMemo, useDeferredValue } from 'react'; import { useRouter, useSearchParams } from 'next/navigation'; import { Zap, Hash, ChevronLeft, Store, Smartphone, Banknote, QrCode, CreditCard, ChevronDown, AlertTriangle, Navigation, CheckCircle2, Link2, Info, Sparkles, ClipboardPaste, Bike, ShoppingBag, Plus, Trash2, UsersRound, TicketPercent, Timer, SlidersHorizontal, Split, FlaskConical, ClipboardList } from 'lucide-react';
+  useEffect, useRef, useState, useMemo, useDeferredValue } from 'react'; import { useRouter, useSearchParams } from 'next/navigation'; import { Zap, Hash, ChevronLeft, Store, Smartphone, Banknote, QrCode, CreditCard, ChevronDown, AlertTriangle, Navigation, CheckCircle2, Link2, Info, Sparkles, ClipboardPaste, Bike, ShoppingBag, Plus, Trash2, UsersRound, TicketPercent, Timer, SlidersHorizontal, Split, FlaskConical, ClipboardList, ChevronRight, Check, Map as MapIcon } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { food99CommercialSuggestion } from '@/lib/operation/food99-commercial-suggestion';
 import { firstRequiredDeliveryIssue, focusDeliveryIssue, type DeliveryFormIssue, type DeliveryFormField } from '@/lib/operation/delivery-form-feedback';
@@ -46,6 +46,7 @@ import { CustomerDestinationSheet } from '@/components/customers/CustomerDestina
 import { customerPhones, customerAddresses } from '@/lib/customer-contact-book';
 import type { CustomerPhone, CustomerAddress } from '@/types';
 import { AddressAutocomplete } from '@/components/deliveries/AddressAutocomplete';
+import { AddressParts } from '@/components/deliveries/AddressParts';
 import { LocationEvidencePreview } from '@/components/deliveries/LocationEvidencePreview';
 import { extractCoordinatesFromUrl, normalizeAddressText } from '@/lib/maps';
 import { parseIfoodOrdersText } from '@/lib/ifood-order-parser';
@@ -993,6 +994,12 @@ const [routeId, setRouteId] = useState(requestedRouteId);
 
       {/* SELETOR DE ORIGEM COMERCIAL */}
       <section data-delivery-section="origin" className="scroll-mt-24 space-y-3"><DeliverySectionHeader section="origin" title="Origem do pedido"/><DeliveryOriginChoices origin={origin} onSite={()=>setSiteNoteOpen(open=>!open)} manualChannel={manualCommercialChannel} onDirectChannel={channel=>{directChannelTouched.current=true;setManualCommercialChannel(channel==='whatsapp'?'whatsapp':null);}}>
+        <DeliveryOriginChoice channel="dfl" selected={origin==='loja'} onClick={() => {
+            marketplaceModeTouched.current=true;setOrigin('loja');
+            if(!directChannelTouched.current){setManualCommercialChannel(directChannelDefault==='whatsapp'?'whatsapp':null);directChannelTouched.current=true;}
+            if (fulfillmentMode === 'external_delivery') setFulfillmentMode('delivery');
+            setOrderId('');setIfoodId('');setConfirmationCode('');setMagicText('');
+          }}/>
         <DeliveryOriginChoice channel="ifood" selected={origin==='ifood'} onClick={() => { marketplaceModeTouched.current = Boolean(requestedRouteId&&fulfillmentMode==='delivery'); setOrigin('ifood'); setIsParserOpen(true); const mode=marketplaceModeTouched.current?'delivery':defaultMarketplaceFulfillment(marketplaceModes,'ifood'); setFulfillmentMode(mode); if (mode === 'external_delivery') setRouteId(''); setFulfillmentOptionsOpen(false); }}/>
         <DeliveryOriginChoice channel="food99" selected={origin==='food99'} onClick={() => {
             marketplaceModeTouched.current = Boolean(requestedRouteId&&fulfillmentMode==='delivery'); setOrigin('food99'); setIsParserOpen(true);
@@ -1008,12 +1015,6 @@ const [routeId, setRouteId] = useState(requestedRouteId);
             marketplaceModeTouched.current = Boolean(requestedRouteId&&fulfillmentMode==='delivery'); setOrigin('keeta'); setKeetaMethodKnown(false); setFulfillmentMode(marketplaceModeTouched.current?'delivery':defaultMarketplaceFulfillment(marketplaceModes,'keeta')); setFulfillmentOptionsOpen(false);
             if(!marketplaceModeTouched.current)setRouteId(''); setOrderId(''); setIfoodId(''); setConfirmationCode('');
             setExtraIfoodOrders([]); setMagicText(''); setIsParserOpen(true); setHasIfoodSubsidy(false); setIfoodSubsidy('');
-          }}/>
-        <DeliveryOriginChoice channel="dfl" selected={origin==='loja'} onClick={() => {
-            marketplaceModeTouched.current=true;setOrigin('loja');
-            if(!directChannelTouched.current){setManualCommercialChannel(directChannelDefault==='whatsapp'?'whatsapp':null);directChannelTouched.current=true;}
-            if (fulfillmentMode === 'external_delivery') setFulfillmentMode('delivery');
-            setOrderId('');setIfoodId('');setConfirmationCode('');setMagicText('');
           }}/>
       </DeliveryOriginChoices>
       {siteNoteOpen&&<div data-site-orders-note="true" className="space-y-2 rounded-2xl bg-sky-500/[.08] p-3"><p className="text-xs font-bold text-sky-200">Ligeiro · Não precisa cadastrar novamente.</p><p className="text-[11px] leading-relaxed text-zinc-300">Os pedidos feitos no Site chegam sozinhos pela Caixa de Entrada, com os dados e a identidade originais.</p><button type="button" onClick={()=>router.push('/loja/caixa-de-entrada')} className="min-h-11 w-full rounded-xl bg-sky-500/20 text-xs font-bold text-sky-200">Abrir pedidos do Site</button></div>}
@@ -1117,7 +1118,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
         </div>
       )}
 
-      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
+      <form onSubmit={handleSubmit} noValidate data-pill-form="true" className="flex flex-col gap-5">
         {formIssue && (
           <div role="alert" aria-live="assertive" className="flex items-start gap-3 rounded-2xl border border-red-500/55 bg-red-500/[.105] p-3.5 shadow-[0_8px_26px_rgba(127,29,29,0.14)]">
             <AlertTriangle size={19} className="mt-0.5 shrink-0 text-red-400" />
@@ -1349,6 +1350,8 @@ const [routeId, setRouteId] = useState(requestedRouteId);
             onLocation={()=>{const box=document.querySelector<HTMLDetailsElement>('[data-delivery-location]');if(box){box.open=true;box.scrollIntoView({behavior:'smooth',block:'center'});}}}
             localityHint="Patos de Minas · MG"
           />
+          <AddressParts key={activeExtra?.id || 'primary'} value={activeAddress} onChange={setActiveAddress}
+            onNeighborhood={next=>activeExtra?updateActiveExtra({neighborhood:next}):setSelectedAddressNeighborhood(next)}/>
 
           {openAtAddress&&<LigeiroNote domain="rotas" text={openAtAddress}/>}
           {addressReference&&<LigeiroNote domain="rotas" text={`“${addressReference.reference}” parece referência, não endereço.`} action="Mover para a observação" onAction={()=>{setActiveAddress(addressReference.address);setActiveObservation(joinObservation(activeObservation,addressReference.reference));}}/>}
@@ -1377,6 +1380,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
             </div>
           )}
 
+          <details data-delivery-location className="rounded-2xl bg-sky-500/[.07] p-3"><summary className="flex min-h-11 cursor-pointer list-none items-center gap-3"><MapIcon size={19} className="shrink-0 text-sky-300" aria-hidden="true"/><span className="min-w-0 flex-1"><b className="block text-sm text-zinc-100">Conferir localização</b><small className="block text-[11px] text-zinc-400">Endereço e coordenadas no mapa</small></span><ChevronRight size={17} className="shrink-0 text-sky-300" aria-hidden="true"/></summary><div className="mt-3 space-y-3">
           <div className="flex flex-col gap-1.5 mt-1">
             <label className="text-xs font-semibold text-zinc-400 flex items-center gap-1">
               <Link2 size={13} className="text-sky-400" /> Link Manual / Coordenadas (Opcional)
@@ -1389,7 +1393,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
               className="h-12 rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
             />
           </div>
-          <details data-delivery-location className="rounded-xl border border-zinc-800/70 bg-zinc-950/45 p-3"><summary className="cursor-pointer text-xs font-bold text-sky-300">Conferir ponto no mapa e navegação (opcional)</summary><div className="mt-3 space-y-3"><LocationEvidencePreview address={activeAddress} mapsLink={activeMapsLink} sourceLabel={origin==='ifood'?'iFood':origin==='food99'?'99Food':origin==='keeta'?'Keeta':'Loja'}/>
+<LocationEvidencePreview address={activeAddress} mapsLink={activeMapsLink} sourceLabel={origin==='ifood'?'iFood':origin==='food99'?'99Food':origin==='keeta'?'Keeta':'Loja'}/>
           <NavigationLinkAssistance address={activeAddress} mapsLink={activeMapsLink} /></div></details>
         </section>
 
@@ -1454,14 +1458,17 @@ const [routeId, setRouteId] = useState(requestedRouteId);
               <button type="button" disabled={activeIsPaid&&!isKeeta||splitEnabled} onClick={() => { setActivePaymentMethod('dinheiro'); if(!isKeeta)setActiveIsPaid(false); }} className={`flex min-h-14 items-center gap-2.5 rounded-2xl border px-4 transition-all disabled:opacity-40 ${(!isKeeta||keetaMethodKnown)&&activePaymentMethod === 'dinheiro' ? 'border-amber-500 bg-amber-500/10 text-amber-500' : 'border-transparent bg-zinc-900 text-zinc-200'}`}>
                 <Banknote size={20} />
                 <span className="text-xs font-bold">Dinheiro</span>
+                {(!isKeeta||keetaMethodKnown)&&activePaymentMethod === 'dinheiro' && !splitEnabled && <Check size={17} className="ml-auto" aria-hidden="true"/>}
               </button>
               <button type="button" disabled={splitEnabled} onClick={() => setActivePaymentMethod('pix')} className={`flex min-h-14 items-center gap-2.5 rounded-2xl border px-4 transition-all disabled:opacity-40 ${(!isKeeta||keetaMethodKnown)&&activePaymentMethod === 'pix' ? 'border-emerald-500 bg-emerald-500/10 text-emerald-500' : 'border-transparent bg-zinc-900 text-zinc-200'}`}>
                 <QrCode size={20} />
                 <span className="text-xs font-bold">Pix</span>
+                {(!isKeeta||keetaMethodKnown)&&activePaymentMethod === 'pix' && !splitEnabled && <Check size={17} className="ml-auto" aria-hidden="true"/>}
               </button>
               <button type="button" disabled={activeIsPaid&&!isKeeta||splitEnabled} onClick={() => { setActivePaymentMethod('cartao'); if(!isKeeta)setActiveIsPaid(false); }} className={`flex min-h-14 items-center gap-2.5 rounded-2xl border px-4 transition-all disabled:opacity-40 ${(!isKeeta||keetaMethodKnown)&&(activePaymentMethod as string) === 'cartao' ? 'border-sky-500 bg-sky-500/10 text-sky-500' : 'border-transparent bg-zinc-900 text-zinc-200'}`}>
                 <CreditCard size={20} />
                 <span className="text-xs font-bold">Cartão</span>
+                {(!isKeeta||keetaMethodKnown)&&(activePaymentMethod as string) === 'cartao' && !splitEnabled && <Check size={17} className="ml-auto" aria-hidden="true"/>}
               </button>
               {!activeExtra && extraIfoodOrders.length === 0 && !activeIsPaid && <button type="button" aria-pressed={splitEnabled} aria-label={splitEnabled ? 'Desativar pagamento dividido' : 'Ativar pagamento dividido'} onClick={() => setSplitEnabled(current => !current)} className={`flex min-h-14 items-center gap-2.5 rounded-2xl border px-4 ${splitEnabled ? 'border-violet-400 bg-violet-500/10 text-violet-300' : 'border-transparent bg-zinc-900 text-zinc-200'}`}><Split size={20}/><span className="text-xs font-bold">Dividido</span></button>}
             </div>
@@ -1514,8 +1521,8 @@ const [routeId, setRouteId] = useState(requestedRouteId);
           {origin === 'loja' && <label className="flex flex-col gap-1.5"><span className="text-xs font-semibold text-zinc-400">O que é o pedido? (opcional)</span><input type="text" maxLength={180} value={manualOrderItems} onChange={e=>setManualOrderItems(e.target.value)} placeholder="Ex.: 2 Armaria e 1 Fanta 1 L" className="h-12 rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 text-sm text-zinc-100 outline-none focus:border-emerald-500"/><span className="text-[10px] text-zinc-500">Aparece na conferência e no aviso de recebimento no WhatsApp, se autorizado.</span></label>}
           <div data-delivery-section="notes" className="flex scroll-mt-24 flex-col gap-2">
             <DeliverySectionHeader section="notes" title="Observações"/>
-            <label className="text-xs font-semibold text-zinc-400">Observação / Portão / Complemento</label>
-            <input type="text" placeholder="Ex: Ap. 11B, Portão preto..." value={activeObservation} onChange={(e) => setActiveObservation(e.target.value)} className="h-12 rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none" />
+            <label className="text-xs font-semibold text-zinc-400">Observação, complemento e referência</label>
+            <textarea rows={3} placeholder="Informações importantes: portão, complemento, referência..." value={activeObservation} onChange={(e) => setActiveObservation(e.target.value)} className="min-h-[88px] resize-none py-3 rounded-2xl border border-zinc-800 bg-zinc-900/50 px-4 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none" />
           </div>
 
           <label data-delivery-section="priority" className="flex min-h-14 scroll-mt-24 cursor-pointer items-center gap-3 rounded-2xl bg-zinc-900 px-3.5 py-2.5">

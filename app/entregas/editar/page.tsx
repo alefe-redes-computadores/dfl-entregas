@@ -36,6 +36,7 @@ import { CustomerDestinationSheet } from '@/components/customers/CustomerDestina
 import { customerPhones, customerAddresses, customerContactPayload } from '@/lib/customer-contact-book';
 import type { CustomerPhone, CustomerAddress } from '@/types';
 import { AddressAutocomplete } from '@/components/deliveries/AddressAutocomplete';
+import { AddressParts } from '@/components/deliveries/AddressParts';
 import { LocationEvidencePreview } from '@/components/deliveries/LocationEvidencePreview';
 import { extractCoordinatesFromUrl } from '@/lib/maps';
 import { normalizeAddressText } from '@/lib/maps';
@@ -1128,7 +1129,7 @@ const [routeId, setRouteId] = useState('');
         </div>
       )}
 
-      <form ref={editFormRef} onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
+      <form ref={editFormRef} onSubmit={handleSubmit} noValidate data-pill-form="true" className="flex flex-col gap-5">
         {formIssue && (
           <div role="alert" aria-live="assertive" className="flex items-start gap-3 rounded-2xl border border-red-500/55 bg-red-500/[.105] p-3.5 shadow-[0_8px_26px_rgba(127,29,29,0.14)]">
             <AlertTriangle size={19} className="mt-0.5 shrink-0 text-red-400" />
@@ -1379,6 +1380,8 @@ const [routeId, setRouteId] = useState('');
             placeholder="Ex: Rua Major Gote, 100, Bairro"
             label="Endereço da Entrega*"
           />
+          <AddressParts value={streetAddress} onNeighborhood={setSelectedAddressNeighborhood}
+            onChange={(next) => { setSelectedPlace(null);if (!sameAddressPinAnchor(streetAddress,next)) setMapsLink(''); setStreetAddress(next); if (formIssue?.field === 'address') setFormIssue(null); }}/>
 
           {(()=>{const found=splitAddressReference(streetAddress);return found&&<LigeiroNote domain="rotas" text={`“${found.reference}” parece referência, não endereço.`} action="Mover para a observação" onAction={()=>{setStreetAddress(found.address);setObservation(joinObservation(observation,found.reference));}}/>;})()}
           {formIssue?.field === 'address' && <p role="status" className="rounded-xl bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-300">{formIssue.message}</p>}
