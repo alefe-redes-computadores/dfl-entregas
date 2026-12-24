@@ -1824,7 +1824,12 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     }
     await returnsPage.setViewportSize({width:320,height:780});
     for(const summary of await returnsPage.getByText('Encerrar sem entregar').all())await summary.click();
-    await returnsPage.getByLabel('Valor reembolsado em reais').waitFor();
+    // Pedido pago: as três saídas do dinheiro precisam caber e trocar o campo.
+    await returnsPage.getByLabel('Valor do reembolso em reais').first().waitFor();
+    await returnsPage.getByRole('button',{name:'Fica por acordo'}).first().click();
+    await returnsPage.getByLabel('Acordo com o cliente').first().waitFor();
+    await returnsPage.getByRole('button',{name:'Devolver depois'}).first().click();
+    await returnsPage.getByLabel('Valor do reembolso em reais').first().waitFor();
     assert.ok(await returnsPage.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'returns page does not overflow at 320px');
     await returnsPage.screenshot({path:path.join(artifacts,'returns-close-320.png'),fullPage:true});
   }finally{await returnsPage.close();}
