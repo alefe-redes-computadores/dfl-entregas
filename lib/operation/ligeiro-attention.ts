@@ -44,8 +44,10 @@ export function ligeiroAttention(input:{deliveries:readonly Delivery[];routes:re
     d.developer_test!==true&&nowMs-Date.parse(d.created_at||'')>30*86_400_000).sort((a,b)=>(a.created_at||'').localeCompare(b.created_at||''));
   const esquecidos=antigos.length?[{signal:{id:'aberto-antigo',title:antigos.length===1?'1 pedido aberto há mais de 30 dias':`${antigos.length} pedidos abertos há mais de 30 dias`,
     message:'Confira se ainda está em andamento. Nada é encerrado sozinho.',action:'Conferir',target:'rotas' as const,tone:'amber' as const},href:`/entregas/details?id=${encodeURIComponent(antigos[0].id)}`}]:[];
+  const devendo=input.deliveries.filter(d=>d.redelivery_closure?.settlement==='refund_pending');
+  const reembolsos=devendo.length?[{signal:{id:'reembolso',title:devendo.length===1?'1 reembolso pendente':`${devendo.length} reembolsos pendentes`,message:'Pedido encerrado com valor a devolver ao cliente.',action:'Registrar',target:'rotas' as const,tone:'amber' as const},href:'/entregas/retornos'}]:[];
   const caixa=ligeiroCashChecks(input);
-  return [...semRota,...caixa,...groups.flatMap(([signals,href])=>{
+  return [...semRota,...reembolsos,...caixa,...groups.flatMap(([signals,href])=>{
     const signal=chooseContextualSignal(signals,new Set());
     return signal?[{signal,href:href(signal.target)}]:[];
   }),...antecipar,...esquecidos];

@@ -31,14 +31,21 @@ export function applyRedeliveryRequest(delivery: Holder, payload: Record<string,
   if (current && (payload.version as number) <= current.version) return null;
   // Cobrança já proposta ou aceita não é apagada por um reenvio do cliente.
   if (current && current.fee_state !== 'none') throw new Error('REDELIVERY_ALREADY_PRICED');
-  const note = clip(payload.note, 240), reference = clip(payload.reference, 160);
-  const place = payload.location as { lat?: unknown; lng?: unknown } | undefined;
+  // Complementar não apaga: campo ausente mantém o anterior; vazio ou nulo remove.
+  const text = (key: 'note' | 'reference', max: number) => key in payload && payload[key] !== undefined ? clip(payload[key], max) : current?.[key] || '';
+  const note = text('note', 240), reference = text('reference', 160);
+  const place = payload.location as { lat?: unknown; lng?: unknown } | null | undefined;
   const lat = Number(place?.lat), lng = Number(place?.lng);
-  const located = typeof place?.lat === 'number' && typeof place?.lng === 'number' &&
-    Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+  const sent = typeof place?.lat === 'number' && typeof place?.lng === 'number' && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+  const location = payload.location === undefined ? current?.location : sent ? { lat, lng } : undefined;
+  // Repetição idêntica (falha de transporte, toque duplo) não reabre a decisão já tomada pela loja.
+  if (current && note === (current.note || '') && reference === (current.reference || '') &&
+      location?.lat === current.location?.lat && location?.lng === current.location?.lng) {
+    return { ...current, version: payload.version as number };
+  }
   return {
     attempt_id: attempt, version: payload.version as number, requested_at: at,
-    ...(note ? { note } : {}), ...(reference ? { reference } : {}), ...(located ? { location: { lat, lng } } : {}),
+    ...(note ? { note } : {}), ...(reference ? { reference } : {}), ...(location ? { location } : {}),
     status: 'requested', fee_cents: null, fee_state: 'none',
   };
 }

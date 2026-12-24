@@ -10,7 +10,8 @@ import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 import { deliveryAttemptLabel } from '@/lib/delivery-attempts';
 import { currentRedeliveryRequest, decideRedelivery } from '@/lib/operation/redelivery-request';
 import { RedeliveryRequestPanel } from '@/components/operation/RedeliveryRequestPanel';
-import { closeRedelivery, needsRedeliveryDecision } from '@/lib/operation/redelivery-closure';
+import { closeRedelivery, hasPendingRefund, needsRedeliveryDecision, settlePendingRefund, type RefundMethod } from '@/lib/operation/redelivery-closure';
+import { PendingRefunds } from '@/components/operation/PendingRefunds';
 import { RedeliveryClosureForm } from '@/components/operation/RedeliveryClosureForm';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { PremiumChoicePicker } from '@/components/ui/PremiumChoicePicker';
@@ -69,6 +70,16 @@ export default function DeliveryReturnsPage(){
     }catch(e){toast.error(e instanceof Error?e.message:'Não foi possível encerrar.');}
     finally{setBusy(null);}
   };
+  const onSettle=async(id:string,refund:{amountCents:number;method:RefundMethod})=>{
+    const delivery=deliveries.find(x=>x.id===id);
+    if(busy||!delivery)return;
+    setBusy(id);
+    try{
+      await updateDelivery(id,settlePendingRefund(delivery,refund,new Date().toISOString()));
+      toast.success('Devolução registrada.');
+    }catch(e){toast.error(e instanceof Error?e.message:'Não foi possível registrar a devolução.');}
+    finally{setBusy(null);}
+  };
   // A resposta do cliente chega ao servidor; a tela só a recebe quando busca de novo.
   const waitingCustomer=pending.some(item=>currentRedeliveryRequest(item)?.fee_state==='proposed');
   const refresh=async()=>{setRefreshing(true);try{await initData();}catch{toast.error('Não foi possível buscar agora. Confira a conexão.');}finally{setRefreshing(false);}};
@@ -89,6 +100,7 @@ export default function DeliveryReturnsPage(){
       <button type="button" disabled={Boolean(busy)||!chosen[item.id]||awaitingDecision(item)} onClick={()=>setConfirmId(item.id)} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-3 text-xs font-black text-zinc-950 disabled:opacity-40"><Truck size={17}/>{busy===item.id?'Reinserindo…':'Reinserir na rota selecionada'}</button>
       <RedeliveryClosureForm delivery={item} disabled={busy!==null} onClose={input=>void onClose(item.id,input)}/>
     </article>})}
+    <PendingRefunds items={deliveries.filter(hasPendingRefund)} disabled={busy!==null} onSettle={(id,refund)=>void onSettle(id,refund)}/>
     {confirmId&&<div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/80 p-3 pb-[calc(env(safe-area-inset-bottom)+.75rem)] backdrop-blur-sm sm:items-center"
       onMouseDown={event=>{if(event.target===event.currentTarget&&!busy)setConfirmId(null);}}
       onKeyDown={event=>{if(event.key==='Escape'&&!busy){event.stopPropagation();setConfirmId(null);}}}>
