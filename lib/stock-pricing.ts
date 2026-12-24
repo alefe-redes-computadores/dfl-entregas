@@ -14,6 +14,8 @@ export type StockPriceInsight = {
   /** Mediana por fornecedor, do mais barato ao mais caro, calculada a partir das compras registradas. */
   suppliers: { key:string; name: string; median: number; samples: number }[];
   effectiveSuppliers: {key:string;name:string;median:number;samples:number;latest:string}[];
+  /** Compras comparáveis do produto, da mais recente para a mais antiga. */
+  history: {date:string;price:number;supplier:string}[];
 };
 
 type PriceObservation = { price: number; supplier: string; supplierKey:string; date: number; effective?:number };
@@ -81,6 +83,7 @@ export function buildStockPriceInsights(
         ? Math.max(0, (typicalPrice - bestPrice) / typicalPrice * 100)
         : 0,
       confidence: observations.length >= 8 ? 'alta' : observations.length >= 3 ? 'média' : 'baixa',
+      history: observations.map(row=>({date:new Date(row.date).toISOString(),price:row.price,supplier:row.supplier})),
       suppliers: [...bySupplier]
         .map(([key, values]) => ({ key,name:values[0].supplier, median: median(values.map(v=>v.price)), samples: values.length }))
         .sort((a, b) => a.median - b.median||a.key.localeCompare(b.key)),

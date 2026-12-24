@@ -40,6 +40,7 @@ import { StockProductPicker } from './StockProductPicker';
 import { ReceiptImportSheet } from './ReceiptImportSheet';
 import { receiptUnitFactor,receiptCatalogSuggestion,distinctReceiptLines,receiptDocumentMatches,receiptNeedsReason,reconciledReceipt,type ReceiptItem } from '@/lib/operation/purchase-receipt';
 import { useAppStore } from '@/store/useAppStore';
+import { PurchaseReviewSheet } from '@/components/stock-supplies/PurchaseReviewSheet';
 import { purchaseDraftAccountKey,purchaseRevisionMatches } from '@/lib/operation/purchase-draft-authority';
 import { buildStockRecommendations, buildStockRecommendation } from '@/lib/stock-intelligence';
 import { productPurchaseComparison, supplierPriceKey, supplierPurchaseInsights } from '@/lib/stock-supplier-insights';
@@ -125,6 +126,7 @@ const local = (value?: string) => {
     .slice(0, 16);
 };
 
+const PAYMENT_NAMES: Record<string,string> = { dinheiro: 'Dinheiro', pix: 'Pix', cartao: 'Cartão' };
 const brl = (value: number) =>
   value.toLocaleString('pt-BR', {
     style: 'currency',
@@ -231,6 +233,9 @@ function AccountStockSupplyForm({
   );
   const [observation, setObservation] = useState(initial?.observation || '');
   const [attempted, setAttempted] = useState(false);
+  const [reviewOpen,setReviewOpen]=useState(false);
+  const reviewedRef=useRef(false);
+  const formRef=useRef<HTMLFormElement>(null);
   const [extraCostsExpanded,setExtraCostsExpanded]=useState(Boolean(initial?.observation?.trim()||initial?.other_costs));
   // Seção aberta por conteúdo fica aberta: apagar o texto não pode recolher o campo durante a digitação.
   useEffect(()=>{if(observation.trim()||moneyToNumber(otherCosts)!==0)setExtraCostsExpanded(true);},[observation,otherCosts]);
@@ -783,13 +788,16 @@ function AccountStockSupplyForm({
 
   const scrollToError = (id: string) => {
     requestAnimationFrame(() => {
-      document.getElementById(id)?.scrollIntoView({
+      const target = document.getElementById(id);
+      for (let box = target?.closest('details'); box; box = box.parentElement?.closest('details')) box.open = true;
+      target?.scrollIntoView({
         behavior: 'smooth',
         block: 'center',
       });
     });
   };
 
+  const needsReview=!initial&&!collectionMode;
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (busy || submitInFlight.current) return;
@@ -822,6 +830,8 @@ function AccountStockSupplyForm({
         toast.error('Confira a conciliação do cupom e informe o motivo da diferença ou possível duplicidade.');scrollToError('receipt-reconciliation');return;
       }
     }
+    if(needsReview&&!reviewedRef.current){setReviewOpen(true);return;}
+    reviewedRef.current=false;
     const now = new Date().toISOString();
 
     submitInFlight.current = true;
@@ -890,7 +900,7 @@ function AccountStockSupplyForm({
       </section>
   );
   return (
-    <form data-dfl-unsaved-form={dirty || submitting ? 'true' : undefined} onChangeCapture={() => setDirty(true)} onClickCapture={(event) => { const target = event.target as HTMLElement; if (target.closest('button') && !target.closest('button[type="submit"]')) setDirty(true); }} onSubmit={submit} className="flex flex-col gap-3.5 pb-10" noValidate>
+    <form ref={formRef} data-dfl-unsaved-form={dirty || submitting ? 'true' : undefined} onChangeCapture={() => setDirty(true)} onClickCapture={(event) => { const target = event.target as HTMLElement; if (target.closest('button') && !target.closest('button[type="submit"]')) setDirty(true); }} onSubmit={submit} className="flex flex-col gap-3.5 pb-10" noValidate>
       {revisionConflict&&<p role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">A compra mudou desde a abertura deste rascunho. Os campos foram preservados, mas o salvamento está bloqueado. Revise a ficha atual antes de descartar o rascunho.</p>}
       {draftStorageFailed && <p role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs font-semibold text-amber-200">Rascunho não salvo neste aparelho. Libere espaço antes de sair ou finalize a compra com internet.</p>}
       {!initial&&<button type="button" disabled={busy||submitting||Boolean(receiptDocument)||items.some(item=>Boolean(item.receiptSource))} onClick={()=>{receiptApplyLock.current=false;setReceiptOpen(true);}} className="flex min-h-16 w-full items-center gap-3 rounded-2xl border border-amber-500/20 bg-amber-500/[.07] p-3 text-left text-amber-300 disabled:opacity-50"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-amber-500/10"><ScanLine size={23}/></span><span className="min-w-0 flex-1"><b className="block font-heading text-sm text-zinc-100">{(receiptDocument||items.some(item=>item.receiptSource))?'Cupom adicionado':'Importar cupom fiscal'}</b><small className="block pt-1 text-xs font-normal text-zinc-400">{(receiptDocument||items.some(item=>item.receiptSource))?'Confira os itens no formulário':'Reconhecer produtos pela fotografia'}</small></span><ChevronRight size={19}/></button>}
@@ -898,22 +908,6 @@ function AccountStockSupplyForm({
         {removeReceiptReview?<><p className="text-xs text-amber-200">Remover apenas os itens importados e a conciliação deste cupom? Os itens preenchidos manualmente serão mantidos.</p><div className="mt-2 grid grid-cols-2 gap-2"><button type="button" onClick={()=>setRemoveReceiptReview(false)} className="min-h-11 rounded-xl bg-zinc-800 text-xs font-bold text-zinc-200">Cancelar</button><button type="button" onClick={removeDraftReceipt} disabled={busy||submitting} className="min-h-11 rounded-xl bg-red-500/15 text-xs font-bold text-red-300">Remover cupom</button></div></>:<button type="button" onClick={()=>setRemoveReceiptReview(true)} disabled={busy||submitting} className="min-h-10 text-xs font-bold text-zinc-400">Trocar cupom importado</button>}
       </div>}
       {receiptOpen&&<ReceiptImportSheet products={stockProducts} onClose={()=>setReceiptOpen(false)} onApply={importReceipt}/>}
-      <section className="rounded-[20px] border border-amber-500/20 bg-amber-500/[.05] p-3">
-        <div className="flex items-center gap-3">
-          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-amber-500/10 text-amber-400">
-            <PackagePlus size={20} />
-          </span>
-          <div>
-            <p className="font-heading text-sm font-black text-zinc-100">
-              {collectionMode?'Coleta no fornecedor':'Compra para reposição'}
-            </p>
-            <p className="mt-1 text-[10px] text-zinc-500">
-              Campos com * são obrigatórios. O restante pode ser completado depois.
-            </p>
-          </div>
-        </div>
-      </section>
-
       {draftRestoredAt && <section aria-label="Compra recuperada" className="rounded-2xl bg-sky-500/[.07] p-3.5">
         <p className="flex items-center gap-1.5 text-xs font-bold text-sky-300"><Zap size={15} aria-hidden="true"/>Ligeiro</p>
         <p className="mt-1 text-sm font-semibold text-zinc-100">{initial?'Recuperei suas alterações':'Recuperei sua compra'}</p>
@@ -923,56 +917,6 @@ function AccountStockSupplyForm({
           <button type="button" disabled={busy||submitting} onClick={()=>{if(!restartAsk){setRestartAsk(true);return;}try{removeStockSupplyDraft(draftKey);}catch{toast.error('Não foi possível apagar o rascunho neste aparelho.');return;}remotePurchaseSavedRef.current=true;allowLeaveRef.current=true;window.location.reload();}} className={`min-h-11 rounded-xl border text-xs font-bold ${restartAsk?'border-red-500/40 text-red-300':'border-zinc-700 text-zinc-200'}`}>{restartAsk?'Confirmar: apagar':initial?'Descartar':'Iniciar nova'}</button>
         </div>
       </section>}
-
-      <div id="purchase-date">
-        <div className="space-y-1.5 text-xs font-bold text-zinc-400">
-          <p>Data e hora*</p>
-          <PurchaseDateTimePicker
-            value={occurredAt}
-            onChange={setOccurredAt}
-          />
-        </div>
-        {attempted && !occurredAt && (
-          <ErrorText>Informe a data e a hora da compra.</ErrorText>
-        )}
-      </div>
-
-      <div>
-        <p className="mb-2 text-xs font-bold text-zinc-400">Situação</p>
-        <div className="grid grid-cols-2 gap-2">
-          {/* "Conferido" só nasce da conferência que lança no estoque; escolhê-lo aqui deixava a compra presa fora do saldo. */}
-          {Object.entries(SUPPLY_STATUS_LABELS).filter(([key]) => key !== 'conferido' || initial?.status === 'conferido').map(([key, label]) => (
-            <button
-              type="button"
-              key={key}
-              onClick={() => setStatus(key as StockSupplyStatus)}
-              className={`min-h-11 rounded-xl border px-3 py-2 text-xs font-bold ${
-                status === key
-                  ? 'border-amber-500/50 bg-amber-500/10 text-amber-400'
-                  : 'border-zinc-800 bg-zinc-900 text-zinc-500'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div>
-        <p className="mb-2 text-xs font-bold text-zinc-400">
-          Comprado por <span className="font-normal text-zinc-600">(opcional)</span>
-        </p>
-        <TeamMemberPicker
-          value={purchaserId}
-          explicitOnly
-          historicalName={purchaserName}
-          onClear={()=>{setPurchaserId('');setPurchaserName('');}}
-          onChange={(member) => {
-            setPurchaserId(member.id);
-            setPurchaserName(member.name);
-          }}
-        />
-      </div>
 
       <label className="text-xs font-bold text-zinc-400">
         Fornecedor / local{' '}
@@ -992,7 +936,7 @@ function AccountStockSupplyForm({
         <div className="flex items-center justify-between">
           <div>
             <p className="text-xs font-black text-zinc-200">
-              {collectionMode?'Itens para retirada · opcional':'Itens da compra*'}
+              {collectionMode?'Itens para retirada · opcional':'Produtos da compra*'}
             </p>
             <p className="text-[10px] text-zinc-600">
               {collectionMode?'Adicione produtos somente se precisar registrar a compra e integrar o estoque.':'Produto, quantidade e conversão precisam ser válidos.'}
@@ -1004,7 +948,7 @@ function AccountStockSupplyForm({
             className="flex h-10 items-center gap-1 rounded-xl bg-amber-500/10 px-3 text-xs font-black text-amber-400"
           >
             <Plus size={14} />
-            Item
+            Adicionar
           </button>
         </div>
 
@@ -1439,11 +1383,69 @@ function AccountStockSupplyForm({
         {receiptDocument.fiscal_key_digest&&receiptMatches.length===0&&<p className="text-xs text-zinc-500">Nenhuma coincidência nas compras carregadas. Isso não garante unicidade entre aparelhos.</p>}
         {(reasonRequired||receiptReason)&&<label className="block text-xs font-bold text-zinc-300">Motivo da divergência ou revisão<textarea value={receiptReason} onChange={e=>setReceiptReason(e.target.value)} maxLength={500} rows={2} placeholder="Ex.: outro custo, item não adquirido, desconto corrigido" className="mt-1 w-full rounded-xl border border-zinc-700 bg-zinc-950 p-2 text-sm text-zinc-100"/></label>}
       </section>}
+      <details data-purchase-section="costs" className="group border-t border-zinc-800 pt-3" open={freightKind!=='legacy'||extras!==0||observation.trim()!==''||undefined}>
+        <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3"><span className="min-w-0 flex-1"><span className="block text-sm font-bold text-zinc-100">Custos adicionais</span><span className="block truncate text-xs text-zinc-500">{[freight?'Frete '+brl(freight):'',extras?'Outros '+brl(extras):'',observation.trim()?'com observação':''].filter(Boolean).join(' · ')||'Frete, coleta e observações'}</span></span><ChevronRight size={18} aria-hidden="true" className="shrink-0 text-zinc-400 transition-transform group-open:rotate-90"/></summary>
+        <div className="mt-2 flex flex-col gap-4">
       {!collectionMode&&freightSection}
       <section aria-label="Custos adicionais da compra" className="rounded-2xl border border-zinc-800 bg-zinc-900/20 p-3">
         <button type="button" aria-expanded={extraCostsExpanded||extras!==0||observation.trim()!==''} disabled={extras!==0||observation.trim()!==''} onClick={()=>setExtraCostsExpanded(v=>!v)} className="flex min-h-10 w-full items-center gap-2 text-left text-xs font-bold text-zinc-300"><Plus size={15} className="shrink-0 text-zinc-400"/><span className="flex-1">Observações e custos adicionais <span className="font-normal text-zinc-500">· opcional</span></span>{extras!==0||observation.trim()!==''?<span className="text-right tabular-nums text-zinc-200">{[extras!==0?brl(extras):'',observation.trim()?'obs.':''].filter(Boolean).join(' · ')}</span>:<ChevronRight size={15} className={extraCostsExpanded?'rotate-90':''}/>}</button>
         {(extraCostsExpanded||extras!==0||observation.trim()!=='')&&<div className="mt-2 space-y-2 border-t border-zinc-800 pt-3"><p className="text-xs text-zinc-400">Somente despesas adicionais desta compra. Não repita o frete informado acima.</p><MoneyField label="Valor adicional (sem frete)" value={otherCosts} set={setOtherCosts}/><label className="block text-xs font-bold text-zinc-400">Observação <span className="font-normal text-zinc-600">(opcional)</span><textarea value={observation} onChange={(event) => setObservation(event.target.value)} rows={3} className="mt-2 w-full rounded-2xl border border-zinc-800 bg-zinc-900 p-4 text-sm text-zinc-100 outline-none focus:border-amber-500" /></label></div>}
       </section>
+
+        </div>
+      </details>
+      <details data-purchase-section="data" className="group border-t border-zinc-800 pt-3" open={initial?true:undefined}>
+        <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3"><span className="min-w-0 flex-1"><span className="block text-sm font-bold text-zinc-100">Dados da compra</span><span className="block truncate text-xs text-zinc-500">{[occurredAt?new Date(occurredAt).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'Sem data',SUPPLY_STATUS_LABELS[status],payment?PAYMENT_NAMES[payment]:'Pagamento não informado'].join(' · ')}</span></span><ChevronRight size={18} aria-hidden="true" className="shrink-0 text-zinc-400 transition-transform group-open:rotate-90"/></summary>
+        <div className="mt-2 flex flex-col gap-4">
+      <div id="purchase-date">
+        <div className="space-y-1.5 text-xs font-bold text-zinc-400">
+          <p>Data e hora*</p>
+          <PurchaseDateTimePicker
+            value={occurredAt}
+            onChange={setOccurredAt}
+          />
+        </div>
+        {attempted && !occurredAt && (
+          <ErrorText>Informe a data e a hora da compra.</ErrorText>
+        )}
+      </div>
+
+      <div>
+        <p className="mb-2 text-xs font-bold text-zinc-400">Situação</p>
+        <div className="grid grid-cols-2 gap-2">
+          {/* "Conferido" só nasce da conferência que lança no estoque; escolhê-lo aqui deixava a compra presa fora do saldo. */}
+          {Object.entries(SUPPLY_STATUS_LABELS).filter(([key]) => key !== 'conferido' || initial?.status === 'conferido').map(([key, label]) => (
+            <button
+              type="button"
+              key={key}
+              onClick={() => setStatus(key as StockSupplyStatus)}
+              className={`min-h-11 rounded-xl border px-3 py-2 text-xs font-bold ${
+                status === key
+                  ? 'border-amber-500/50 bg-amber-500/10 text-amber-400'
+                  : 'border-zinc-800 bg-zinc-900 text-zinc-500'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <p className="mb-2 text-xs font-bold text-zinc-400">
+          Comprado por <span className="font-normal text-zinc-600">(opcional)</span>
+        </p>
+        <TeamMemberPicker
+          value={purchaserId}
+          explicitOnly
+          historicalName={purchaserName}
+          onClear={()=>{setPurchaserId('');setPurchaserName('');}}
+          onChange={(member) => {
+            setPurchaserId(member.id);
+            setPurchaserName(member.name);
+          }}
+        />
+      </div>
 
       <div>
         <p className="mb-2 text-xs font-bold text-zinc-400">
@@ -1475,7 +1477,9 @@ function AccountStockSupplyForm({
         </div>
       </div>
 
-      <p className="-mb-1 text-[10px] font-black text-zinc-500">Resumo da compra</p>
+        </div>
+      </details>
+      <p className="sr-only">Resumo da compra</p>
       <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[.05] p-4">
         <div className="flex items-center justify-between gap-3"><span className="text-xs font-bold text-zinc-300">Total da compra</span><span className="font-heading text-2xl font-black tabular-nums text-emerald-300">{brl(total)}</span></div>
         <div className="mt-3 space-y-1.5 border-t border-emerald-500/15 pt-3 text-xs text-zinc-400"><div className="flex justify-between gap-2"><span>Produtos</span><span className="tabular-nums text-zinc-200">{brl(productsAmount)}</span></div>{freight!==0&&<div className="flex justify-between gap-2"><span>Frete / coleta</span><span className="tabular-nums text-zinc-200">{brl(freight)}</span></div>}{extras!==0&&<div className="flex justify-between gap-2"><span>Outros custos</span><span className="tabular-nums text-zinc-200">{brl(extras)}</span></div>}</div>
@@ -1502,10 +1506,14 @@ function AccountStockSupplyForm({
         className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-amber-500 font-bold text-zinc-950 shadow-lg shadow-amber-500/20 transition-all active:scale-[0.98] hover:bg-amber-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60"
       >
         <Save size={18} />
-        {busy || submitting ? 'Aguardando confirmação…' : submitLabel}
+        {busy || submitting ? 'Aguardando confirmação…' : needsReview ? 'Revisar compra' : submitLabel}
       </button>
 
       {submitting && slowPurchaseConfirmation && <p role="status" aria-live="polite" className="rounded-xl border border-sky-500/25 bg-sky-500/5 p-3 text-xs font-semibold text-sky-200">Compra preparada. A confirmação do servidor está demorando; mantenha esta tela aberta. O rascunho permanece protegido e ainda não é uma gravação confirmada.</p>}
+      {reviewOpen&&<PurchaseReviewSheet
+        supplier={supplierText.trim()} total={brl(total)} status={SUPPLY_STATUS_LABELS[status]} payment={payment?PAYMENT_NAMES[payment]:'Não informado'} confirmLabel={submitLabel}
+        lines={[...items.map(item=>({label:(products.find(p=>p.id===item.stock_product_id)?.name||item.name||'Produto')+' · '+(item.purchaseQty||'0'),value:brl(draftAmount(item))})),...(freight?[{label:'Frete',value:brl(freight)}]:[]),...(extras?[{label:'Outros custos',value:brl(extras)}]:[])]}
+        onClose={()=>setReviewOpen(false)} onConfirm={()=>{setReviewOpen(false);reviewedRef.current=true;formRef.current?.requestSubmit();}}/>}
       {leaveOpen && typeof document !== 'undefined' && createPortal(
         <div
           className="fixed inset-0 z-[180] flex max-h-[100dvh] items-end overflow-y-auto overscroll-contain bg-black/80 px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur-sm sm:items-center sm:justify-center"
