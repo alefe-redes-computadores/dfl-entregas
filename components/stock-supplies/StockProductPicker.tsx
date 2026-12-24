@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  Box,
   Boxes,
   Check,
   ChevronDown,
@@ -354,7 +355,7 @@ export function StockProductPicker({
                 <h3 className="font-heading text-lg font-black text-zinc-100">
                   {creating
                     ? 'Cadastrar produto'
-                    : 'Selecionar produto'}
+                    : 'Produto'}
                 </h3>
                 <p className="text-xs text-zinc-600">
                   {creating
@@ -393,8 +394,8 @@ export function StockProductPicker({
                     value={query}
                     onChange={(event) => { setQuery(event.target.value); setVisibleLimit(30); }}
                     aria-label="Buscar produto ativo para compra"
-                    placeholder="Buscar produto ativo"
-                    className="h-12 w-full rounded-xl border border-zinc-800 bg-zinc-900 pl-11 pr-3 text-sm text-zinc-100 outline-none focus:border-amber-500"
+                    placeholder="Buscar produto"
+                    className="h-14 w-full rounded-full border border-zinc-700 bg-zinc-950 pl-11 pr-4 text-base text-zinc-100 outline-none focus:border-zinc-500"
                   />
                 </div>
 
@@ -412,11 +413,6 @@ export function StockProductPicker({
                     Cadastrar “{query.trim()}”
                   </button>
                 )}
-
-                <p className="mt-2 text-[9px] leading-relaxed text-zinc-600">
-                  Produtos arquivados não entram em novas compras. Se não
-                  encontrar um item, você pode cadastrá-lo aqui.
-                </p>
 
                 {filtered.length === 0 ? (
                   <div className="mt-4 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5 text-center">
@@ -510,11 +506,7 @@ export function StockProductPicker({
                               {section.groups.map(
                                 ([categoryName, items]) => (
                                   <div key={categoryName}>
-                                    <p className="mb-2 text-[9px] font-black text-zinc-600">
-                                      {categoryName}
-                                    </p>
-
-                                    <div className="space-y-2">
+                                    <div className="divide-y divide-zinc-800">
                                       {items.map(
                                         (product) => {
                                           const level =
@@ -539,18 +531,12 @@ export function StockProductPicker({
                                                   '',
                                                 );
                                               }}
-                                              className="flex w-full items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-900/55 p-3 text-left"
+                                              className="flex min-h-16 w-full items-center gap-3 py-3 text-left active:bg-zinc-900"
                                             >
-                                              <span
-                                                className={`h-9 w-1 rounded-full ${
-                                                  level ===
-                                                  'zero'
-                                                    ? 'bg-red-500'
-                                                    : level ===
-                                                        'baixo'
-                                                      ? 'bg-amber-500'
-                                                      : 'bg-emerald-500'
-                                                }`}
+                                              <Box
+                                                size={20}
+                                                aria-hidden="true"
+                                                className={`shrink-0 ${level === 'zero' ? 'text-red-400' : level === 'baixo' ? 'text-amber-400' : 'text-emerald-400'}`}
                                               />
 
                                               <span className="min-w-0 flex-1">
@@ -560,45 +546,21 @@ export function StockProductPicker({
                                                   }
                                                 </b>
 
-                                                <small className="block text-[9px] text-zinc-600">
-                                                  {formatStockQuantity(
+                                                <small className="block text-xs text-zinc-400">
+                                                  {canonicalStockCategory(product.category)} · {formatStockQuantity(
                                                     projectedQuantity(
                                                       product,
                                                     ),
                                                     product.unit,
                                                   )}{' '}
-                                                  {draftIncoming[product.id]>0?'projetado nesta compra':'em estoque físico'} · custo{' '}
-                                                  {(
-                                                    product.average_cost ||
-                                                    0
-                                                  ).toLocaleString(
-                                                    'pt-BR',
-                                                    {
-                                                      style:
-                                                        'currency',
-                                                      currency:
-                                                        'BRL',
-                                                    },
-                                                  )}
-                                                  /
-                                                  {SUPPLY_UNIT_LABELS[
-                                                    product
-                                                      .unit
-                                                  ].toLocaleLowerCase(
-                                                    'pt-BR',
-                                                  )}
+                                                  {draftIncoming[product.id]>0?'projetado nesta compra':'em estoque físico'}
+                                                  {(product.average_cost || 0) > 0 && ` · custo ${(product.average_cost || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}/${SUPPLY_UNIT_LABELS[product.unit].toLocaleLowerCase('pt-BR')}`}
                                                 </small>
                                               </span>
 
-                                              {value ===
-                                                product.id && (
-                                                <Check
-                                                  size={
-                                                    16
-                                                  }
-                                                  className="text-emerald-400"
-                                                />
-                                              )}
+                                              {value === product.id
+                                                ? <Check size={18} className="shrink-0 text-emerald-400" />
+                                                : <Plus size={18} aria-hidden="true" className="shrink-0 text-zinc-300" />}
                                             </button>
                                           );
                                         },
@@ -619,6 +581,22 @@ export function StockProductPicker({
                       </button>
                     )}
                   </div>
+                )}
+
+                {!(canCreate && filtered.length === 0) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const typed = canCreate ? query.trim() : '';
+                      setName(typed);
+                      setCategory(typed ? suggestStockCategory(typed) : 'Mercearia');
+                      setCreating(true);
+                    }}
+                    className="mt-3 flex min-h-12 w-full items-center gap-2 border-t border-zinc-800 pt-3 text-sm font-semibold text-sky-300"
+                  >
+                    <Plus size={15} />
+                    Novo produto
+                  </button>
                 )}
               </>
             ) : (

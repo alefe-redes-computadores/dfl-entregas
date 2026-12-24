@@ -641,6 +641,7 @@ try{
     const supplierPicker=page.locator('button').filter({has:page.locator('[data-supplier-icon]')});
     await supplierPicker.click();
     const supplierDialog=page.getByRole('dialog',{name:'Selecionar fornecedor'});
+    await supplierDialog.getByRole('button',{name:/^Padaria \/ panificação/}).click();
     await supplierDialog.getByRole('button',{name:/Padaria Laboratório/}).click();
     await supplierDialog.waitFor({state:'hidden'});
     await supplierPicker.locator('[data-supplier-icon="bread"]').waitFor();

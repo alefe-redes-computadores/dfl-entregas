@@ -48,7 +48,7 @@ Pré-requisito do próximo deploy. Gerada a partir do caderno visual, do parecer
 | V39 Ficha do produto | Saldo e equivalência em fardos; custo médio e valor; Movimentar/Comprar/Editar; mínimo e… | Implementado | 7ec48c3e | — | I (foto do laboratório conferida 24/12) |
 | V40 Editar produto | Campos arredondados; embalagens; códigos e configurações recolhidos; "Salvar produto"… | Implementado | 8d227f95, f0b628ed | — | I (unidade em lista; embalagens e limites sem caixas; 24/12) |
 | V41 Nova compra | Ligeiro "Recuperei sua compra"; fornecedor; produtos com último preço; custos e… | Parcial | — | — | P |
-| V42 Seleção | Fornecedor por categoria; produto com + | Não implementado | — | — | N |
+| V42 Seleção | Fornecedor por categoria; produto com + | Implementado | — | — | I (24/12) |
 | V43 Detalhes da compra | Valor e situação; produtos; coleta vinculada; Ligeiro; "Conferir recebimento" verde | Parcial | f0b628ed | — | P (Ligeiro de saldo incluído) |
 | V44 Fornecedores | Busca; linha por fornecedor com ícone de categoria; duplicados nunca fundidos… | Parcial | 3432c0d0 | — | P (tela refeita 24/12; conferir com o desenho) |
 | V45 Ficha do fornecedor | Contato/Endereço/Comprar; históricos e coletas | Parcial | 3432c0d0 | — | P (tela refeita 24/12; conferir com o desenho) |

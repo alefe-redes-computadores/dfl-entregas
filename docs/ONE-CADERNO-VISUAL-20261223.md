@@ -22,7 +22,7 @@ Estado: N = não implementado · P = parcial · I = implementado aguardando cert
 | V39 Ficha do produto | Saldo e equivalência em fardos; custo médio e valor; Movimentar/Comprar/Editar; mínimo e meta; linhas de navegação | I (foto do laboratório conferida 24/12) |
 | V40 Editar produto | Campos arredondados; embalagens; códigos e configurações recolhidos; "Salvar produto" verde | I (unidade em lista; embalagens e limites sem caixas; 24/12) |
 | V41 Nova compra | Ligeiro "Recuperei sua compra"; fornecedor; produtos com último preço; custos e observações; total; "Revisar compra" amarelo | P |
-| V42 Seleção | Fornecedor por categoria; produto com + | N |
+| V42 Seleção | Fornecedor por categoria; produto com + | I (24/12: categorias com "Ver fornecedores"; produto com ícone e +; custo só quando conhecido) |
 | V43 Detalhes da compra | Valor e situação; produtos; coleta vinculada; Ligeiro; "Conferir recebimento" verde | P (Ligeiro de saldo incluído) |
 | V44 Fornecedores | Busca; linha por fornecedor com ícone de categoria; duplicados nunca fundidos automaticamente | P (tela refeita 24/12; conferir com o desenho) |
 | V45 Ficha do fornecedor | Contato/Endereço/Comprar; históricos e coletas | P (tela refeita 24/12; conferir com o desenho) |
