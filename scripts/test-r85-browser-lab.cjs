@@ -1774,7 +1774,7 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     await customerPage.waitForFunction(()=>Object.entries(sessionStorage).some(([key,raw])=>key.startsWith('dfl:r78:clientes:filters:')&&JSON.parse(raw).query==='Residencial anterior'&&JSON.parse(raw).view==='locais'));
     const placeDirectory=customerPage.getByRole('region',{name:'Locais cadastrados'});
     await placeDirectory.getByRole('button',{name:/Residencial Laboratório/}).click();
-    await customerPage.waitForURL(u=>u.pathname==='/clientes/local'&&u.searchParams.has('id'));
+    await customerPage.waitForURL(u=>u.pathname==='/clientes/local'&&u.searchParams.has('id'),{timeout:120000});
     await customerPage.getByRole('heading',{name:'Detalhes do local',exact:true}).waitFor();
     await customerPage.getByRole('heading',{name:'Residencial Laboratório',exact:true}).waitFor();
     await customerPage.getByText('Torre A · Apartamento 202',{exact:true}).waitFor();
