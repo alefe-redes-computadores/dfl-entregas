@@ -351,6 +351,14 @@ export function buildOperationalIntelligence(
   input: OperationalIntelligenceInput,
 ): OperationalIntelligenceSnapshot {
   const now = input.now ?? new Date();
+  // Autoridade temporal: registro datado depois de agora (relógio errado ou dado corrompido) não entra em nenhuma análise.
+  const notFuture = (at: Date | null) => !at || at.getTime() <= now.getTime();
+  input = {
+    ...input,
+    deliveries: input.deliveries.filter((item) => notFuture(deliveryOperationalTimestamp(item))),
+    routes: input.routes.filter((item) => notFuture(routeOperationalTimestamp(item))),
+    stockSupplies: input.stockSupplies.filter((item) => notFuture(stockSupplyOperationalTimestamp(item))),
+  };
   const defaultLookbackDays = Math.min(
     Math.max(input.lookbackDays ?? 30, 1),
     365,

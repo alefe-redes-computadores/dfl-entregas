@@ -126,10 +126,10 @@ export function departureStopRisks(input:{orders:readonly Delivery[];history:rea
     const key=destinationKey(d);if(!key)continue;
     for(const attempt of d.delivery_attempts||[]){
       const at=Date.parse(attempt.at);
-      if(at>=oldest&&at>(failed.get(key)?.at??0))failed.set(key,{at,reason:attempt.reason});
+      if(at>=oldest&&at<=now&&at>(failed.get(key)?.at??0))failed.set(key,{at,reason:attempt.reason});
     }
     const done=d.completed?Date.parse(d.completed_at||d.updated_at||d.created_at||''):NaN;
-    if(done>(solved.get(key)??0))solved.set(key,done);
+    if(done<=now&&done>(solved.get(key)??0))solved.set(key,done);
   }
   return input.orders.flatMap(d=>{
     if(d.completed||isCancelledSiteDelivery(d)||!isDeliveryFulfillment(d))return [];

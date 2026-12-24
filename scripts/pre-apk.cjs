@@ -186,6 +186,7 @@ const tests=[
   'scripts/test-v112-r82-inbox-mobile.cjs',
   'scripts/test-v112-r81-interaction-attempt.cjs',
   'scripts/test-order-attempt-history.cjs',
+  'scripts/test-intelligence-time-authority.cjs',
   'scripts/test-v112-r80-global-release.cjs',
   'scripts/test-v112-r79-operational.cjs',
   'scripts/test-v112-r78-r2-global.cjs',

@@ -47,7 +47,7 @@ export function buildCustomerIntelligence(customer: Customer, source: readonly D
   const attempts = source.flatMap(d => d.developer_test===true || d.exclude_customer_metrics===true || d.exclude_from_reports===true ? [] : (d.delivery_attempts||[]));
   const attemptCount = attempts.length;
   const returnCount = attempts.filter(a=>a.returned_to_store===true).length;
-  const latestAttempt = attempts.filter(a=>Number.isFinite(Date.parse(a.at))).sort((a,b)=>b.at.localeCompare(a.at))[0] || null;
+  const latestAttempt = attempts.filter(a=>Date.parse(a.at)<=now.getTime()).sort((a,b)=>b.at.localeCompare(a.at))[0] || null;
   const eligible = score.completedOrders > 0;
   return {
     customerId: customer.id, completed: orders.length, score: eligible ? score.score : null,
