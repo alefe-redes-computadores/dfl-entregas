@@ -272,3 +272,8 @@ Em aberto: desenho aprovado do menu Adicionar (+) ainda não localizado (procura
 ## Lote 24/12 certificado em `a57fe962`
 Tipos e suíte locais, laboratório de telas nas 5 larguras e CI do GitHub aprovados. Conferidos na imagem: Retornos, destino do cliente, data e horário em abas, Nova Entrega e Estoque. **Não conferido na imagem:** a folha "Atualizar informações" aberta (incluir no laboratório). Homologação pedida com este registro; não é certificação física.
 Próximo lote: "Amanhã" não faz sentido em "Quando aconteceu a compra?"; salvar destino melhorado no cadastro; copiar só o que mudou na rota; vincular atualização com dois pedidos; "Para resolver" nas notificações.
+
+## Candidata certificada `277e881b` (24/12, tarde)
+CI do GitHub verde (inclui o laboratório de telas). Laboratório local nas 5 larguras em `2dcd3ed9`; a única mudança depois é o número comercial no aviso de outro pedido. Entraram: atualizações de rota, destino aprendido no cadastro, pedido de retorno no alerta, registro manual com o pedido certo, contato no cartão de retorno, compra sem data futura.
+Publicação HML: regra do dono — janela rolante da Vercel; se recusar, repetir o mesmo SHA a cada 20 minutos, sem envios extras.
+Próximo lote: envio de eventos ao Site com `x-vercel-protection-bypass` (só HML, só `*.vercel.app`, `DFL_SITE_HML_BYPASS_SECRET`; o segredo depende do dono).
