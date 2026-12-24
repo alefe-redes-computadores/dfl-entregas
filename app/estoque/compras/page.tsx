@@ -722,10 +722,10 @@ function AccountShoppingList({uid}:{uid:string}) {
           <input aria-label="Buscar produto para comprar" type="search" enterKeyHint="search" autoComplete="off" maxLength={110} value={query} onChange={(event) => setQuery(event.target.value)} onFocus={(event) => event.currentTarget.scrollIntoView({block:'nearest',behavior:'smooth'})} placeholder="Buscar por nome ou categoria" className="h-12 min-w-0 flex-1 scroll-mt-24 bg-transparent text-sm text-zinc-100 outline-none placeholder:text-zinc-600" />
           {query && <button type="button" onClick={() => setQuery('')} aria-label="Limpar busca"><X size={16} className="text-zinc-400" /></button>}
         </div>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        {(selectedProducts.length > 0 || showOnlySelected) && <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <div aria-live="polite" className="flex items-center gap-2 text-xs font-bold text-zinc-300"><ShoppingBasket size={16} className="text-amber-400" />{selectedProducts.length} {selectedProducts.length === 1 ? 'item escolhido' : 'itens escolhidos'}</div>
           <button type="button" aria-pressed={showOnlySelected} onClick={() => {setShowOnlySelected((current) => !current); if(!showOnlySelected) { setShowAll(true); setQuery(''); }}} className={`min-h-10 rounded-xl border px-3 text-[11px] font-bold ${showOnlySelected ? 'border-amber-500/50 bg-amber-500/10 text-amber-300' : 'border-zinc-700 text-zinc-400'}`}>{showOnlySelected ? 'Exibindo escolhidos' : 'Revisar escolhidos'}</button>
-        </div>
+        </div>}
         {reviewNeeded.length > 0 && <div role="status" className="mt-3 rounded-xl border border-amber-500/25 bg-amber-500/[.06] px-3 py-2.5 text-[11px] leading-relaxed text-amber-200">
           <strong>{reviewNeeded.length} {reviewNeeded.length===1?'produto precisa':'produtos precisam'} de conferência</strong> de meta ou embalagem antes de entrar automaticamente na compra. {reviewNeeded.length===1?'Ele segue visível':'Eles seguem visíveis'} para seleção manual; nada foi corrigido no cadastro.
         </div>}

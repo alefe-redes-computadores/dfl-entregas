@@ -965,7 +965,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                 {orderLocked && <span className="mb-1 inline-flex w-fit items-center gap-1 rounded-md border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-200" aria-label="Parada fixada na ordem"><Pin size={12} aria-hidden="true"/> Posição fixada</span>}
                 <div className="flex justify-between items-start">
                   <div className="flex min-w-0 max-w-[54%] flex-col items-start gap-1">
-                    <button type="button" data-no-card-swipe="true" onClick={event=>{event.stopPropagation();impact(ImpactStyle.Light);router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(delivery.id)}${operationalDateQuery}`,true));}} aria-label="Abrir ficha do pedido" className="max-w-full line-clamp-2 break-words text-left font-heading text-[13px] font-black leading-snug tracking-tight text-zinc-50 [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-sky-400">
+                    <button type="button" data-no-card-swipe="true" onClick={event=>{event.stopPropagation();impact(ImpactStyle.Light);router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(delivery.id)}${operationalDateQuery}`,true));}} aria-label="Abrir ficha do pedido" className="min-h-8 max-w-full line-clamp-2 break-words text-left font-heading text-[13px] font-black leading-snug tracking-tight text-zinc-50 [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-sky-400">
                       {isGroupedStop
                         ? groupedDeliveries.every(item => item.customer_id === delivery.customer_id)
                           ? `${deliveryCustomerDisplayName(delivery,customer?.name)} (${groupedDeliveries.length})`
@@ -998,7 +998,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                         onClick={() => triggerCopyAndRedirect(orderConfirmationCode(delivery.confirmation_code))}
                         onTouchStart={() => handleTouchStartLongPress(delivery.confirmation_code || '')}
                         onTouchEnd={handleTouchEndLongPress}
-                        className="bg-amber-500/10 border border-amber-500/30 hover:bg-amber-500/20 active:scale-95 text-amber-400 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold shrink-0 flex items-center gap-1 transition-all"
+                        className="relative after:absolute after:-inset-2.5 after:content-[''] bg-amber-500/10 border border-amber-500/30 hover:bg-amber-500/20 active:scale-95 text-amber-400 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold shrink-0 flex items-center gap-1 transition-all"
                       >
                         Cód: {orderConfirmationCode(delivery.confirmation_code)} <Copy size={9} />
                       </button>
