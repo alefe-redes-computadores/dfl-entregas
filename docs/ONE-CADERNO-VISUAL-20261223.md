@@ -40,7 +40,11 @@ Nova entrega (23/12/2026): aplicados menu de seções, seções sem caixa, orige
 
 **NOVA ENTREGA — referência aprovada (24/12/2026, dono):** o "Formulário" do Freeze Design E01 (adendo R2, página 34) é a referência visual vigente, complementado pelas pranchas AREA01 (conteúdo e comportamento). Substitui a composição por blocos coloridos das linhas V31B–V31D acima; o HOLD do mesmo dia está encerrado. Implementado em Nova entrega e alinhado em Editar pedido: cliente em linha, cartão de destino com os campos recolhidos, Pedido, Pagamento em pílulas, rota, "Opções adicionais" e rodapé com Total e botão verde. Nada foi removido: o que o desenho não mostra fica recolhido ou na posição equivalente. Os commits anteriores não foram revertidos.
 
-**Endereço e localização (24/12/2026, dono):** o endereço textual é o dado; o ponto é preso ao endereço em que foi obtido (`lib/operation/resolved-location.ts`). Completar bairro ou complemento conserva o ponto; mudar rua ou número pede nova resolução, e voltar ao original o recupera. Link montado só pelo texto é refeito quando o texto muda. Coberto por `scripts/test-one-resolved-location.cjs`.
+**Endereço e localização (24/12/2026, dono):** o endereço textual é o dado; o ponto é preso ao endereço em que foi obtido (`lib/operation/resolved-location.ts`). Completar bairro ou complemento conserva o ponto; mudar rua ou número pede nova resolução, e voltar ao original o recupera. Link montado só pelo texto é refeito quando o texto muda. Coberto por `scripts/test-one-resolved-location.cjs`. O vínculo entre ponto e endereço acompanha o rascunho, também na edição.
+
+**Paridade cadastro × edição (24/12/2026, dono):** a edição usa o mesmo seletor de rota do cadastro (mantém o vínculo histórico de rota fechada, o aviso de reassociação e a escolha entre este pedido ou a parada toda), o mesmo "Opções adicionais" e os mesmos campos de contato e valor.
+
+**Verificações externas ainda abertas:** busca de endereço com a API real no celular (resultados sem bairro ou sem número); homologação física do APK; ensaio das retentativas Site ↔ Entregas nas duas HML.
 
 ## Lote 2 — componentes transversais (DS)
 

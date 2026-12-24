@@ -8,9 +8,11 @@ import { temporalTouch } from '@/components/ui/TemporalSelectionSheet';
 export type RouteOption = { id: string; name: string; motoboy: string; started: boolean; destinations: string[] };
 
 /** DS22: rotas em montagem separadas das que já saíram; a escolha só vale ao confirmar. */
-export function RoutePickerSheet({ routes, selectedId, auto, invalid, describedBy, onSelect, onCreate }: {
+export function RoutePickerSheet({ routes, selectedId, auto, invalid, describedBy, linked, emptyText = 'Nenhuma rota aberta hoje.', onSelect, onCreate }: {
   routes: RouteOption[]; selectedId: string; auto?: boolean; invalid?: boolean; describedBy?: string;
-  onSelect: (id: string) => void; onCreate: () => void;
+  /** Vínculo atual que não pode mais ser escolhido (rota fechada): aparece na linha, fora da lista. */
+  linked?: { name: string; motoboy: string }; emptyText?: string;
+  onSelect: (id: string) => void; onCreate?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
@@ -32,8 +34,9 @@ export function RoutePickerSheet({ routes, selectedId, auto, invalid, describedB
       className={`flex min-h-14 w-full items-center gap-3 py-1 text-left ${invalid ? 'rounded-2xl border border-red-400 bg-red-500/5 px-3' : ''}`}>
       <Route size={21} className="shrink-0 text-emerald-300" aria-hidden="true" />
       <span className="min-w-0 flex-1">
-        <span className="block break-words text-base font-bold text-zinc-50">{selected ? selected.name : 'Selecionar rota'}</span>
-        {!selected && <span className="block text-xs text-zinc-400">Priorizar rotas em montagem</span>}
+        <span className="block break-words text-base font-bold text-zinc-50">{selected?.name || linked?.name || 'Selecionar rota'}</span>
+        {!selected && linked && <span className="block text-xs text-zinc-400">{linked.motoboy} · vínculo histórico</span>}
+        {!selected && !linked && <span className="block text-xs text-zinc-400">Priorizar rotas em montagem</span>}
         {selected && <span className="block text-xs text-zinc-400">{auto ? 'Selecionada automaticamente · ' : ''}{selected.motoboy} · {selected.started ? 'Na rua' : 'Montando'}</span>}
       </span>
       <ChevronRight size={18} className="shrink-0 text-zinc-400" aria-hidden="true" />
@@ -63,9 +66,9 @@ export function RoutePickerSheet({ routes, selectedId, auto, invalid, describedB
               </div>}
             </div>; })}
           </div>)}
-          {!visible.length && <p className="text-xs text-zinc-500">{routes.length ? 'Nenhuma rota encontrada.' : 'Nenhuma rota aberta hoje.'}</p>}
+          {!visible.length && <p className="text-xs text-zinc-500">{routes.length ? 'Nenhuma rota encontrada.' : emptyText}</p>}
           {routes.length > 0 && routes.every(route => route.started) && <p className="flex gap-2 rounded-2xl bg-amber-500/[.08] p-3 text-xs text-zinc-300"><Zap size={16} className="shrink-0 text-amber-300" aria-hidden="true" /><span><b className="text-amber-300">Ligeiro</b> · Todas as rotas abertas já saíram. Confira se o motoboy pode receber mais uma entrega.</span></p>}
-          <button type="button" onClick={() => { dismiss(); onCreate(); }} className="flex min-h-11 w-full items-center justify-center gap-2 text-sm font-bold text-sky-300"><Plus size={16} aria-hidden="true" />Criar nova rota</button>
+          {onCreate && <button type="button" onClick={() => { dismiss(); onCreate(); }} className="flex min-h-11 w-full items-center justify-center gap-2 text-sm font-bold text-sky-300"><Plus size={16} aria-hidden="true" />Criar nova rota</button>}
           <button type="button" disabled={!chosen} onClick={() => { if (!chosen) return; temporalTouch(); onSelect(chosen.id); dismiss(); }} className="min-h-12 w-full shrink-0 rounded-2xl bg-sky-400 text-sm font-black text-zinc-950 disabled:opacity-40">Utilizar rota selecionada</button>
         </section>
       </div>, document.body)}

@@ -68,7 +68,7 @@ for(const marker of [
  "if (origin === 'ifood' && parsed.ifoodId)", "if (origin === 'ifood' && parsed.confirmationCode)",
  "origin==='keeta'?'border-keeta/25", "origin==='food99'?'border-amber-400/25",
  'marketplacePreview?.customerName','useDeferredValue(magicText)',
- 'normalizeBeverageList(parsed.drinks)', 'Configurações avançadas · indicadores',
+ 'normalizeBeverageList(parsed.drinks)', 'Opções adicionais','(isUrgent||excludeFromReports)',
 ])check('editar preserva '+marker,edita.includes(marker));
 for(const marker of [
  'normalizeBeverageList(item.drinks)',"isKeeta ? 'border-keeta/25",'Opções adicionais','(isUrgent||excludeFromReports||excludeCustomerMetrics)',

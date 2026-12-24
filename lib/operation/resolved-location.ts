@@ -42,3 +42,12 @@ export function linkForAddress(pin: ResolvedPin | null, next: string): string {
   if (locationOrigin(pin.link) === 'text') return fold(pin.address) === fold(next) ? pin.link : '';
   return keepsResolvedLocation(pin.address, next) ? pin.link : '';
 }
+
+/** Vínculos recuperados de um rascunho: só entram pares completos de texto. Rascunho antigo não tem o campo. */
+export function mergeResolvedPins(current: Record<string, ResolvedPin>, saved: unknown): Record<string, ResolvedPin> {
+  if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return current;
+  const valid = Object.entries(saved as Record<string, Partial<ResolvedPin>>)
+    .filter(([, pin]) => typeof pin?.address === 'string' && typeof pin?.link === 'string' && Boolean(pin.link))
+    .map(([key, pin]) => [key, { address: pin.address as string, link: pin.link as string }]);
+  return valid.length ? { ...current, ...Object.fromEntries(valid) } : current;
+}

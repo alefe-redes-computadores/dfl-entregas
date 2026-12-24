@@ -23,8 +23,7 @@ import {
   Smartphone, Trash2, Banknote, QrCode, CreditCard, ChevronDown,
   AlertTriangle, Navigation, CheckCircle2, Link2, Info,
   Sparkles, ClipboardPaste, Bike, ShoppingBag, Plus, UsersRound,
-  Map as MapIcon,
-} from 'lucide-react';
+  Map as MapIcon, SlidersHorizontal } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import {captureEditDraft,editDraftStillCurrent,canRebaseSiteContact,type EditDraftRevision} from '@/lib/operation/edit-draft-revision';
 import { DeliveryFormPremiumGuide } from '@/components/deliveries/DeliveryFormPremiumGuide';
@@ -38,6 +37,7 @@ import { customerPhones, customerAddresses, customerContactPayload } from '@/lib
 import type { CustomerPhone, CustomerAddress } from '@/types';
 import { AddressAutocomplete } from '@/components/deliveries/AddressAutocomplete';
 import { AddressParts } from '@/components/deliveries/AddressParts';
+import { RoutePickerSheet } from '@/components/deliveries/RoutePickerSheet';
 import { DestinationCard } from '@/components/deliveries/DestinationCard';
 import { LocationEvidencePreview } from '@/components/deliveries/LocationEvidencePreview';
 import { extractCoordinatesFromUrl } from '@/lib/maps';
@@ -51,7 +51,7 @@ import { isKeetaCommercialId } from '@/lib/keeta-order';
 import { geocodeAddress } from '@/lib/store-geocoding';
 import { getFulfillmentMode } from '@/lib/delivery-mode';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
-import { dateKey, deliveryDate, routeDate } from '@/lib/operational-time';
+import { dateKey, deliveryDate, routeDate, routeStartedAt } from '@/lib/operational-time';
 import { paymentStateForInput, platformPaymentRecord, sitePixCommerciallyCompatible, siteCashPixConversionEligible, requestEditedPixNotice } from '@/lib/delivery-finance';
 import { reviewDeliveryPaymentSplit, toPaymentCents, type DeliveryPaymentPart } from '@/lib/delivery-payment-split';
 import { deliveryStopKey } from '@/lib/route-stops';
@@ -99,7 +99,7 @@ function AccountDeliveryDetailsForm() {
     const [fulfillmentMode, setFulfillmentMode] = useState<FulfillmentMode>('delivery');
 const [routeId, setRouteId] = useState('');
   const platformManaged=fulfillmentMode==='external_delivery';
-  const [isRouteDropdownOpen, setIsRouteDropdownOpen] = useState(false);
+  const [extrasOpen, setExtrasOpen] = useState(false);
   const [orderId, setOrderId] = useState('');
   const [ifoodId, setIfoodId] = useState('');
   const [confirmationCode, setConfirmationCode] = useState('');
@@ -223,6 +223,7 @@ const [routeId, setRouteId] = useState('');
   );
 
   const currentRoute = routes.find((route) => route.id === routeId);
+  useEffect(() => { if (isUrgent || excludeFromReports) setExtrasOpen(true); }, [isUrgent, excludeFromReports]);
   const originalFulfillmentMode = currentDelivery
     ? getFulfillmentMode(currentDelivery)
     : 'delivery';
@@ -653,7 +654,7 @@ const [routeId, setRouteId] = useState('');
     }
   }, [deliveryId, deliveries, router, getCustomerById, routes, editOwner]);
 
-  const formSnapshot=useMemo(()=>({selectionReceipt:selectionReceipt?.id===selectedCustomerId?selectionReceipt:null,magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,selectedCustomerId,streetAddress,mapsLink,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,isUrgent,excludeFromReports,drinks,beverageLinks,manualOrderItems,observation,notifyWhatsapp,moveWholeStop}),[selectionReceipt,magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,selectedCustomerId,streetAddress,mapsLink,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,isUrgent,excludeFromReports,drinks,beverageLinks,manualOrderItems,observation,notifyWhatsapp,moveWholeStop]);
+  const formSnapshot=useMemo(()=>({selectionReceipt:selectionReceipt?.id===selectedCustomerId?selectionReceipt:null,magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,selectedCustomerId,streetAddress,mapsLink,locationPins:locationPin.pins,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,isUrgent,excludeFromReports,drinks,beverageLinks,manualOrderItems,observation,notifyWhatsapp,moveWholeStop}),[selectionReceipt,magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,selectedCustomerId,streetAddress,mapsLink,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,isUrgent,excludeFromReports,drinks,beverageLinks,manualOrderItems,observation,notifyWhatsapp,moveWholeStop,locationPin.pins]);
   const localDraft=useDeliveryFormDraft({owner:editOwner,scope:JSON.stringify(['edit',deliveryId]),enabled:Boolean(editOwner&&currentDelivery),value:formSnapshot,revision:()=>editBaseline.current?.revision??null,dirty:draftGuard.dirty,suspended:isSaving||isDeleting,validate:(v):v is typeof formSnapshot=>validateDeliveryFormFields('edit',v),restore:saved=>{
       setMagicText(saved.magicText);
       setOrigin(saved.origin);
@@ -671,6 +672,7 @@ const [routeId, setRouteId] = useState('');
       setSelectedCustomerId(saved.selectedCustomerId||'');
       setStreetAddress(saved.streetAddress);
       setMapsLink(saved.mapsLink);
+      locationPin.restore((saved as {locationPins?:unknown}).locationPins);
       setSelectedAddressNeighborhood(saved.selectedAddressNeighborhood);
       setValue(saved.value);
       setPaymentMethod(saved.paymentMethod);
@@ -698,7 +700,6 @@ const [routeId, setRouteId] = useState('');
 
   const showFormIssue = (field: DeliveryFormField, message: string) => {
     setFormIssue({ field, message });
-    if (field === 'route') setIsRouteDropdownOpen(true);
     // O toast operacional já faz a vibração de erro no Android: não duplicar.
     toast.error(message, { description: 'Campo destacado. Seus dados não foram apagados.' });
     window.requestAnimationFrame(() => focusDeliveryIssue(field));
@@ -1075,7 +1076,7 @@ const [routeId, setRouteId] = useState('');
           }}/>
       </DeliveryOriginChoices></section>
 
-      <DeliveryModalitySelector key={origin} origin={origin} mode={fulfillmentMode} onChange={mode=>{setFulfillmentMode(mode);if(mode!=='delivery')setRouteId('');setIsRouteDropdownOpen(false);}}/>
+      <DeliveryModalitySelector key={origin} origin={origin} mode={fulfillmentMode} onChange={mode=>{setFulfillmentMode(mode);if(mode!=='delivery')setRouteId('');}}/>
 
       {origin === 'ifood' && currentDelivery && (
         <section className="rounded-[24px] border border-violet-500/20 bg-violet-500/[.045] p-4">
@@ -1146,121 +1147,6 @@ const [routeId, setRouteId] = useState('');
           </div>
         )}
 
-        {fulfillmentMode === 'delivery' && (
-          <>
-        {/* SELEÇÃO DE ROTA */}
-        {currentDelivery &&
-          (!currentDelivery.route_id ||
-            !routes.some((route) => route.id === currentDelivery.route_id)) && (
-            <div className="rounded-[24px] border border-amber-500/20 bg-amber-500/[.07] px-4 py-3">
-              <p className="text-xs font-black text-amber-300">
-                Pedido aguardando reassociação
-              </p>
-              <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">
-                O vínculo anterior não aponta para uma rota válida. Escolha abaixo
-                uma rota aberta do mesmo dia para retirar este pedido da recuperação.
-              </p>
-            </div>
-          )}
-
-        <section id="dfl-delivery-route" className={`border-t border-zinc-800 pt-5 ${formIssue?.field === 'route' ? 'rounded-2xl ring-1 ring-red-500/40' : ''}`}>
-          <div className="mb-3">
-            <p className="text-[10px] font-black text-sky-500">Logística</p>
-            <p className="mt-1 text-sm font-black text-zinc-200">Rota responsável</p>
-            <p className="mt-1 text-[11px] text-zinc-600">
-              Somente rotas abertas do mesmo dia operacional podem receber este pedido.
-            </p>
-          </div>
-        <div className="relative flex flex-col gap-2">
-          <label className="text-xs font-bold text-zinc-400">Selecionar rota</label>
-          <button
-            type="button"
-            aria-invalid={formIssue?.field === 'route'}
-            aria-describedby={formIssue?.field === 'route' ? 'dfl-delivery-route-error' : undefined}
-            onClick={() => setIsRouteDropdownOpen(!isRouteDropdownOpen)}
-            className={`flex h-14 w-full items-center justify-between rounded-2xl border bg-zinc-900/50 px-4 text-left transition-colors ${formIssue?.field === 'route' ? 'border-red-400 text-red-100' : isRouteDropdownOpen ? 'border-emerald-500' : 'border-zinc-800'}`}
-          >
-            <span className={routeId ? 'text-zinc-100' : 'text-zinc-500'}>
-              {routeId ? (
-                <span className="font-semibold">
-                  {(routeOptions.find((route) => route.id === routeId) || currentRoute)?.name}{' '}
-                  <span className="text-zinc-400 font-normal">
-                    ({(routeOptions.find((route) => route.id === routeId) || currentRoute)?.motoboy_name})
-                    {currentRoute?.status === 'fechada' ? ' · vínculo histórico' : ''}
-                  </span>
-                </span>
-              ) : 'Selecione a rota...'}
-            </span>
-            <ChevronDown size={20} className={`text-zinc-500 transition-transform ${isRouteDropdownOpen ? 'rotate-180' : ''}`} />
-          </button>
-          {formIssue?.field === 'route' && <p id="dfl-delivery-route-error" className="text-xs font-semibold text-red-300">{formIssue.message}</p>}
-
-          {currentRoute?.status === 'fechada' && !routeChanged && (
-            <p className="rounded-xl border border-zinc-800 bg-zinc-950/40 px-3 py-2 text-[11px] leading-relaxed text-zinc-500">
-              Esta rota está fechada e será preservada como vínculo histórico.
-              Você ainda pode corrigir os demais dados do pedido.
-            </p>
-          )}
-
-          {currentDelivery?.completed && (
-            <p className="rounded-xl border border-amber-500/20 bg-amber-500/[.06] px-3 py-2 text-[11px] leading-relaxed text-amber-300">
-              Para trocar rota ou modalidade, primeiro reabra a rota quando necessário
-              e desfaça a baixa da entrega.
-            </p>
-          )}
-
-          {isRouteDropdownOpen && <div className="fixed inset-0 z-20" onClick={() => setIsRouteDropdownOpen(false)} />}
-
-          {isRouteDropdownOpen && (
-            <div className="absolute top-[84px] z-30 flex max-h-56 w-full flex-col overflow-y-auto rounded-2xl border border-zinc-800 bg-zinc-900 shadow-2xl">
-              {routeOptions.length === 0 && (
-                <div className="px-4 py-4 text-xs leading-relaxed text-zinc-500">
-                  Nenhuma rota aberta deste dia. Crie ou reabra uma rota compatível
-                  antes de reassociar a entrega.
-                </div>
-              )}
-              {routeOptions.map(r => (
-                <button
-                  key={r.id}
-                  type="button"
-                  onClick={() => { setRouteId(r.id); setFormIssue(null); setIsRouteDropdownOpen(false); if (Capacitor.isNativePlatform()) void Haptics.impact({ style: ImpactStyle.Light }).catch(() => undefined); }}
-                  className="flex items-center justify-between px-4 py-4 text-left text-sm active:bg-zinc-800 border-b border-zinc-800/50 last:border-0"
-                >
-                  <span className={`font-semibold ${routeId === r.id ? 'text-emerald-500' : 'text-zinc-200'}`}>
-                    {r.name}{' '}
-                    <span className={routeId === r.id ? 'text-emerald-500/70' : 'text-zinc-500 font-normal'}>
-                      ({r.motoboy_name})
-                    </span>
-                  </span>
-                  {routeId === r.id ? (
-                    <div className="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]" />
-                  ) : (
-                    <div className="h-2 w-2 rounded-full border border-zinc-600" />
-                  )}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-        {routeChanged && sameStopDeliveries.length > 1 && !currentDelivery?.completed && (
-          <div className="mt-3 rounded-2xl border border-violet-500/20 bg-violet-500/[.06] p-3">
-            <p className="text-[10px] font-black text-violet-300">
-              Esta parada possui {sameStopDeliveries.length} {sameStopDeliveries.length===1?'pedido':'pedidos'} · transferência única no servidor
-            </p>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => setMoveWholeStop(false)} className={`min-h-11 rounded-xl border px-2 text-[10px] font-black ${!moveWholeStop ? 'border-sky-500/40 bg-sky-500/10 text-sky-300' : 'border-zinc-800 text-zinc-500'}`}>
-                Só este pedido
-              </button>
-              <button type="button" onClick={() => setMoveWholeStop(true)} className={`min-h-11 rounded-xl border px-2 text-[10px] font-black ${moveWholeStop ? 'border-violet-500/40 bg-violet-500/10 text-violet-300' : 'border-zinc-800 text-zinc-500'}`}>
-                Toda a parada
-              </button>
-            </div>
-          </div>
-        )}
-        </section>
-
-          </>
-        )}
         {/* IDENTIFICADORES DO IFOOD */}
         {origin === 'ifood' && (
           <section id="dfl-delivery-order" className="rounded-[24px] border border-red-500/15 bg-red-500/[.035] p-4 animate-in fade-in">
@@ -1352,15 +1238,15 @@ const [routeId, setRouteId] = useState('');
                   }
                   setPhone(next);
                 }}
-                className="h-12 min-w-0 flex-1 rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 text-sm text-zinc-100 focus:border-emerald-500 focus:outline-none" />
+                aria-label="WhatsApp do cliente" className="h-11 min-w-0 flex-1 border-0 border-b border-zinc-800 bg-transparent px-0 text-sm text-zinc-100 focus:border-emerald-500 focus:outline-none" />
             </div>
             {currentDelivery?.source_system==='dfl_site' && <div className="space-y-2 rounded-xl border border-sky-500/20 bg-sky-500/[.05] p-3">
               <p className="text-[11px] text-sky-300">Contato do Site · vinculado ao pedido existente. A alteração só é confirmada após sincronizar os dois aplicativos.</p>
               {sitePhoneChanged&&<><label className="flex items-center gap-2 text-xs font-bold text-zinc-100"><input type="checkbox" checked={siteContactConsent} disabled={!contactE164(phone)} onChange={event=>setSiteContactConsent(event.target.checked)} className="h-5 w-5 accent-emerald-500"/>Cliente autorizou avisos neste novo número</label><p className="text-[10px] text-zinc-400">Sem autorização, o número é corrigido com avisos desativados. Nenhuma mensagem anterior será reenviada automaticamente.</p></>}
             </div>}
             {currentDelivery?.source_system!=='dfl_site'&&contactChanged(currentDelivery?.phone,phone)&&<p className="rounded-xl border border-sky-500/20 p-3 text-xs text-zinc-300">O telefone será alterado somente neste pedido. Para atualizar também o cadastro do cliente, use Corrigir telefone na ficha do pedido.</p>}
-            {manualNoticeEligible && <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[.05] p-3">
-              <label className="flex min-h-10 items-center gap-2 text-xs font-bold text-zinc-100">
+            {manualNoticeEligible && <div>
+              <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-xs font-bold text-zinc-100">
                 <input type="checkbox" className="h-5 w-5 accent-emerald-500" checked={manualNoticeSelected}
                   onChange={event=>{const checked=event.target.checked;setNotifyWhatsapp(checked);setR74ConsentKey(checked?currentR74ConsentKey:'');setRecoverNoticeKey('');}}/>
                 Avisar pelo WhatsApp
@@ -1438,9 +1324,10 @@ const [routeId, setRouteId] = useState('');
         )}
         {/* FINANCEIRO, CARGA E OBS */}
         <section className="flex flex-col gap-4 border-t border-zinc-800 pt-5">
-          <div id="dfl-delivery-value"><p className="text-sm font-black text-zinc-100">Valor, pagamento e observações</p></div>
+          <div id="dfl-delivery-value" className="sr-only"><h2>Valor do pedido</h2></div>
           <div className="flex flex-col gap-3">
-            <div className="flex flex-col gap-1.5">
+            <OrderBeverageField value={drinks} onChange={setDrinks} links={beverageLinks} onLinksChange={currentDelivery?.source_system==='dfl_site'?undefined:setBeverageLinks} />
+            <div className="flex items-center justify-between gap-3">
               <label className="text-xs font-bold text-zinc-300">{origin==='ifood'&&hasIfoodSubsidy?'Cliente paga (R$)*':'Valor (R$)*'}</label>
               <input
                 type="text"
@@ -1450,11 +1337,10 @@ const [routeId, setRouteId] = useState('');
                 value={value}
                 aria-invalid={formIssue?.field === 'value'}
                 onChange={(e) => { setValue(formatCurrencyInput(e.target.value)); if (formIssue?.field === 'value') setFormIssue(null); }}
-                className={`h-14 rounded-xl border bg-zinc-900/50 px-4 text-xl font-bold text-zinc-50 placeholder:text-zinc-600 focus:outline-none ${formIssue?.field === 'value' ? 'border-red-500/70 focus:border-red-400' : 'border-zinc-800 focus:border-emerald-500'}`}
+                className={`h-12 w-40 min-w-0 border-0 border-b bg-transparent px-0 text-right text-xl font-bold tabular-nums text-zinc-50 placeholder:text-zinc-600 focus:outline-none ${formIssue?.field === 'value' ? 'border-red-500/70 focus:border-red-400' : 'border-zinc-800 focus:border-emerald-500'}`}
               />
             </div>
 
-            <OrderBeverageField value={drinks} onChange={setDrinks} links={beverageLinks} onLinksChange={currentDelivery?.source_system==='dfl_site'?undefined:setBeverageLinks} />
           </div>
 
           {origin === 'ifood' && (
@@ -1592,6 +1478,56 @@ const [routeId, setRouteId] = useState('');
 
           </>}
            {origin === 'loja' && <label className="flex flex-col gap-1.5"><span className="text-xs font-semibold text-zinc-400">O que é o pedido? (opcional)</span><input type="text" maxLength={180} value={manualOrderItems} onChange={e=>setManualOrderItems(e.target.value)} placeholder="Ex.: 2 Armaria e 1 Fanta 1 L" className="h-12 rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 text-sm text-zinc-100 outline-none focus:border-emerald-500"/></label>}
+        </section>
+
+        {fulfillmentMode === 'delivery' && (
+        <section id="dfl-delivery-route" className={`scroll-mt-24 border-t border-zinc-800 pt-4 transition-colors ${formIssue?.field === 'route' ? 'rounded-2xl ring-1 ring-red-500/40' : ''}`}>
+          <h2 className="sr-only">Rota de entrega</h2>
+        {/* SELEÇÃO DE ROTA */}
+        {currentDelivery &&
+          (!currentDelivery.route_id ||
+            !routes.some((route) => route.id === currentDelivery.route_id)) && (
+            <div className="rounded-[24px] border border-amber-500/20 bg-amber-500/[.07] px-4 py-3">
+              <p className="text-xs font-black text-amber-300">
+                Pedido aguardando reassociação
+              </p>
+              <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">
+                O vínculo anterior não aponta para uma rota válida. Escolha abaixo
+                uma rota aberta do mesmo dia para retirar este pedido da recuperação.
+              </p>
+            </div>
+          )}
+
+          <RoutePickerSheet selectedId={routeId} invalid={formIssue?.field === 'route'} describedBy={formIssue?.field === 'route' ? 'dfl-delivery-route-error' : undefined}
+            routes={selectableRoutes.map(r => ({ id: r.id, name: r.name, motoboy: r.motoboy_name || 'Sem motoboy', started: Boolean(routeStartedAt(r)), destinations: deliveries.filter(item => item.route_id === r.id).map(item => [item.customer_name, item.address_string].filter(Boolean).join(' · ') || 'Destino sem descrição') }))}
+            linked={currentRoute ? { name: currentRoute.name, motoboy: currentRoute.motoboy_name || 'Sem motoboy' } : undefined}
+            emptyText="Nenhuma rota aberta deste dia. Crie ou reabra uma rota compatível antes de reassociar a entrega."
+            onSelect={id => { setRouteId(id); setFormIssue(null); }}
+            onCreate={deliveryOperationalDateKey === dateKey(new Date()) ? () => draftGuard.requestLeave(`/rotas/nova?date=${encodeURIComponent(deliveryOperationalDateKey)}`) : undefined} />
+          {formIssue?.field === 'route' && <p id="dfl-delivery-route-error" className="text-xs font-semibold text-red-300">{formIssue.message}</p>}
+          {currentRoute?.status === 'fechada' && !routeChanged && <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">Esta rota está fechada e será preservada como vínculo histórico. Você ainda pode corrigir os demais dados do pedido.</p>}
+          {currentDelivery?.completed && <p className="mt-1 text-[11px] leading-relaxed text-amber-300">Para trocar rota ou modalidade, primeiro reabra a rota quando necessário e desfaça a baixa da entrega.</p>}
+          {routeChanged && currentRoute && currentRoute.status === 'aberta' && Boolean(routeStartedAt(currentRoute)) && <p role="status" className="mt-1 text-[11px] font-semibold text-amber-300">Rota na rua: confira se o motoboy pode receber mais uma entrega.</p>}
+        {routeChanged && sameStopDeliveries.length > 1 && !currentDelivery?.completed && (
+          <div className="mt-3 rounded-2xl border border-violet-500/20 bg-violet-500/[.06] p-3">
+            <p className="text-[10px] font-black text-violet-300">
+              Esta parada possui {sameStopDeliveries.length} {sameStopDeliveries.length===1?'pedido':'pedidos'} · transferência única no servidor
+            </p>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => setMoveWholeStop(false)} className={`min-h-11 rounded-xl border px-2 text-[10px] font-black ${!moveWholeStop ? 'border-sky-500/40 bg-sky-500/10 text-sky-300' : 'border-zinc-800 text-zinc-500'}`}>
+                Só este pedido
+              </button>
+              <button type="button" onClick={() => setMoveWholeStop(true)} className={`min-h-11 rounded-xl border px-2 text-[10px] font-black ${moveWholeStop ? 'border-violet-500/40 bg-violet-500/10 text-violet-300' : 'border-zinc-800 text-zinc-500'}`}>
+                Toda a parada
+              </button>
+            </div>
+          </div>
+        )}
+        </section>
+        )}
+         <details data-delivery-section="advanced" className="scroll-mt-24 border-t border-zinc-800 pt-4" open={extrasOpen} onToggle={event=>setExtrasOpen(event.currentTarget.open)}>
+           <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 text-base font-bold text-zinc-50"><SlidersHorizontal size={21} aria-hidden="true" className="shrink-0 text-zinc-200"/><span data-extras-title="true" className="min-w-0 flex-1">Opções adicionais{(isUrgent||excludeFromReports)?<small className="block text-xs font-medium text-amber-300">{[isUrgent?'Urgente':'',excludeFromReports?'Fora dos indicadores':''].filter(Boolean).join(' · ')}</small>:<small className="block truncate text-xs font-medium text-zinc-500">{observation.trim()||'Observações, urgência e registros especiais'}</small>}</span><ChevronDown size={20} aria-hidden="true" className={'shrink-0 text-zinc-300 '+(extrasOpen?'rotate-180':'')}/></summary>
+          <div className="mt-2 flex flex-col gap-3">
           <div className="flex flex-col gap-1.5">
             <label className="text-xs font-semibold text-zinc-400">Observação / Portão / Complemento</label>
             <input type="text" placeholder="Ex: Ap. 11B, Portão preto..." value={observation} onChange={(e) => setObservation(e.target.value)} className="h-12 rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none" />
@@ -1606,14 +1542,11 @@ const [routeId, setRouteId] = useState('');
             </div>
             <button type="button" role="switch" aria-checked={isUrgent} aria-label="Entrega urgente" onClick={() => setIsUrgent(!isUrgent)} className="flex min-h-11 shrink-0 items-center"><SwitchTrack on={isUrgent} tone="urgent"/></button>
           </div>
-        </section>
-
-         <details className="rounded-2xl border border-zinc-800 bg-zinc-950/35 p-3" open={excludeFromReports||undefined}>
-         <summary className="cursor-pointer py-1 text-xs font-bold text-zinc-300">Configurações avançadas · indicadores {excludeFromReports?'· EXCLUÍDO':''}</summary>
          <label className={`mt-3 flex items-start gap-3 rounded-2xl border p-3.5 text-xs ${excludeFromReports ? 'border-amber-500/35 bg-amber-500/[.08]' : 'border-zinc-800 bg-zinc-900/45'}`}>
           <input type="checkbox" checked={excludeFromReports} onChange={event=>setExcludeFromReports(event.target.checked)} className="mt-0.5 accent-amber-400"/>
           <span><b className="block text-zinc-200">Excluir este pedido dos indicadores</b><small className="mt-1 block text-[11px] text-zinc-500">Marque testes e lançamentos de treinamento. Não apaga o pedido, não desfaz caixa/estoque e não altera a entrega. Pedidos DEV continuam excluídos mesmo sem essa marcação.</small></span>
          </label>
+          </div>
          </details>
          <div className="flex flex-col gap-3 mt-1">
           <button type="submit" disabled={isSaving || isDeleting} className="h-14 w-full rounded-2xl bg-emerald-500 font-bold text-zinc-950 shadow-lg shadow-emerald-500/20 transition-all active:scale-[0.98] hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60">

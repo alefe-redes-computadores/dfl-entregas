@@ -49,4 +49,14 @@ for(const page of ['app/entregas/nova/page.tsx','app/entregas/editar/page.tsx'])
   const s=fs.readFileSync(path.join(root,page),'utf8');
   assert(s.includes('useResolvedPin(')&&s.includes('locationPin.linkFor(next)')&&s.includes('locationPin.forget()'),page);
 }
+// Rascunho recuperado: o número trocado e desfeito depois de reabrir ainda devolve o ponto original.
+const {mergeResolvedPins:merge}=load('lib/operation/resolved-location');
+const salvo=JSON.parse(JSON.stringify({primary:{address:'Rua Zeca Mota, 123',link:POINT}}));
+assert.strictEqual(link(merge({},salvo).primary,'Rua Zeca Mota, 123 - Alvorada'),POINT);
+const atual={primary:{address:'x',link:POINT}};
+for(const lixo of [undefined,null,[],'a',{primary:{address:'x'}},{primary:{address:1,link:POINT}},{primary:{address:'x',link:''}}])assert.strictEqual(merge(atual,lixo),atual);
+for(const page of ['app/entregas/nova/page.tsx','app/entregas/editar/page.tsx']){
+  const s=fs.readFileSync(path.join(root,page),'utf8');
+  assert(s.includes('locationPins:locationPin.pins')&&s.includes('locationPin.restore('),page+' rascunho');
+}
 console.log('Endereço × localização: OK');

@@ -10,7 +10,8 @@ function load(path, env={}, extras='', supplied={}) {
     fileName:path,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}
   }).outputText+'\n'+extras;
   const exports={};
-  const imports={'server-only':{},'node:crypto':crypto,'./admin':{adminDb:{}},...supplied};
+  // Transporte ao Site fica fora deste teste: qualquer chamada real é erro.
+  const imports={'server-only':{},'node:crypto':crypto,'./admin':{adminDb:{}},'@/lib/integration/server/siteFetch':{siteFetch:()=>{throw Error('R52: teste sem rede');}},...supplied};
   const context={exports,require(name){if(Object.hasOwn(imports,name))return imports[name];if(/^\.\.\/manual\w+Policy$/.test(name))return real('lib/integration/'+name.slice(3)+'.ts');throw Error('R52 unexpected import '+name+' at '+path);},process:{env},Date,Number,String,Math,Map,Set,JSON,RegExp,URL,AbortController,setTimeout,clearTimeout,console};
   vm.runInNewContext(code,context,{filename:path});
   return exports;
@@ -69,6 +70,11 @@ assert.equal(a.sameAddressPinAnchor('Rua Plutão, 8 - Jardim Peluzzo','Rua Plut�
 assert.equal(a.sameAddressPinAnchor('Rua Plutão, 8','Rua Marte, 8'),false,'outra rua invalida pin');
 assert.equal(a.sameAddressPinAnchor('Rua 15','Rua 15 - Jardim Quebec'),false,'rua sem número não prova destino');
 assert.match(fs.readFileSync('app/entregas/editar/page.tsx','utf8'),/setMapsLink\(locationPin\.linkFor\(next\)\)/,'editar usa a mesma guarda');
+const resolved=real('lib/operation/resolved-location.ts');
+const pinned={address:'Rua Plutão, 8 - Jardim Peluzzo',link:'https://www.google.com/maps/search/?api=1&query=-18.5,-46.5'};
+assert.equal(resolved.linkForAddress(pinned,'Rua Plutão, 18 - Jardim Peluzzo'),'','outro número descarta o ponto');
+assert.equal(resolved.linkForAddress(pinned,'Rua Marte, 8 - Jardim Peluzzo'),'','outra rua descarta o ponto');
+assert.equal(resolved.linkForAddress(pinned,'Rua Plutão, 8 - Jardim Andrades'),pinned.link,'corrigir bairro conserva o ponto');
 assert.match(form,/sameStopSource && !isCancelledSiteDelivery\(sameStopSource\) && sameCustomerAddress\(sameStopSource\.address_string,cleanStreet\)/,'não reutiliza parada com outro endereço nem de pedido cancelado');
 const kick=fs.readFileSync('lib/integration/client/manualMessagingKick.ts','utf8');
 assert.match(kick,/controller\.abort\(\),16000/,'timeout do cliente acompanha o backend');
