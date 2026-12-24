@@ -36,7 +36,9 @@ assert.match(nova,/motoboys\.some\(item=>item\.id===saved\.motoboy&&item\.active
 const acc=r('components/home/RouteAccordion.tsx');
 assert.doesNotMatch(acc,/dfl:card-density|Densidade dos cartões/,'nova decisão M03: sem modos globais nem expansão automática');
 const card=r('components/home/DeliveryCard.tsx');
-assert.match(card,/aria-expanded="false"[^>]*aria-label="Expandir detalhes da parada"[^\n]*toggleDeliveryExpansion\(delivery\.id,true\)[^\n]*>Detalhes <ChevronDown/,'controle individual visível e acessível (auditoria 23/12: o invisível não era encontrado)');
+assert.match(card,/aria-expanded="false"[^>]*aria-label="Expandir detalhes da parada"[^\n]*toggleDeliveryExpansion\(delivery\.id,true\)[^\n]*sr-only focus-visible:not-sr-only/,'expandir por teclado e leitor de tela, sem controle redundante na tela');
+assert.doesNotMatch(card,/>Detalhes <ChevronDown/,'decisão do dono 24/12: o botão Detalhes saiu; expandir é o gesto');
+assert.match(card,/if \(dx > 0\) void handleTriggerAction\('expand'\);/,'arraste à direita expande e recolhe');
 assert.match(card,/aria-expanded="true"[^>]*aria-label="Minimizar esta parada"[^\n]*toggleDeliveryExpansion\(delivery\.id,false\)[^\n]*sr-only focus-visible:not-sr-only/,'recolher individualmente por teclado sem alterar outras paradas');
 const slot=r('lib/device-slot.ts');
 assert.match(slot,/Math\.max\(counter, highest \+ 1\)/,'contador ausente nunca reaproveita espaço registrado');

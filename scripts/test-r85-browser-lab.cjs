@@ -492,7 +492,17 @@ try{
   if(expandedBefore){
     await surface.scrollIntoViewIfNeeded();
     const box=await surface.boundingBox(),cdp=await page.context().newCDPSession(page);
-    const y=box.y+Math.min(70,box.height/2),touch=(type,x)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:x===undefined?[]:[{x,y}]});
+    let y=box.y+Math.min(70,box.height/2);const touch=(type,x)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:x===undefined?[]:[{x,y}]});
+    // Arraste vertical (rolagem) não expande nem abre a ficha.
+    await touch('touchStart',box.x+24);
+    for(let step=1;step<=6;step++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:box.x+24+step*4,y:y-step*14}]});
+    await touch('touchEnd');
+    await page.waitForTimeout(500);
+    assert.equal(await surface.getByRole('button',{name:'Expandir detalhes da parada'}).count(),expandedBefore,'vertical scroll does not expand');
+    assert.equal(new URL(page.url()).pathname,'/','vertical scroll does not open the order');
+    await surface.scrollIntoViewIfNeeded();
+    Object.assign(box,await surface.boundingBox());
+    y=box.y+Math.min(70,box.height/2);
     await touch('touchStart',box.x+24);
     for(let step=1;step<=8;step++)await touch('touchMove',box.x+24+step*20);
     await touch('touchEnd');
