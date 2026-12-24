@@ -321,7 +321,7 @@ export default function NovaRotaPage() {
               <button
                 type="submit"
                 disabled={isSavingMotoboy}
-                className="h-13 w-full rounded-xl bg-violet-500 py-3.5 font-black text-white active:scale-95 disabled:opacity-50"
+                className="h-13 w-full rounded-xl bg-emerald-500 py-3.5 font-black text-zinc-950 active:scale-95 disabled:opacity-50"
               >
                 {isSavingMotoboy ? 'Salvando...' : 'Salvar motoboy'}
               </button>

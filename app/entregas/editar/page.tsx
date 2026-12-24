@@ -1635,7 +1635,7 @@ const [routeId, setRouteId] = useState('');
             <p className="mt-2 text-xs leading-relaxed text-zinc-400">Todos serão movidos juntos para a rota escolhida. Nenhuma baixa, mensagem ou pagamento é alterado por esta confirmação.</p>
             <div className="mt-4 grid grid-cols-2 gap-2">
               <button type="button" className="min-h-12 rounded-xl border border-zinc-700 text-xs font-bold text-zinc-200" onClick={()=>{moveStopApproved.current=false;setConfirmMoveStopOpen(false);}}>Cancelar</button>
-              <button type="button" className="min-h-12 rounded-xl bg-violet-500 text-xs font-black text-zinc-950" onClick={()=>{moveStopApproved.current=true;setConfirmMoveStopOpen(false);editFormRef.current?.requestSubmit();}}>Confirmar transferência</button>
+              <button type="button" className="min-h-12 rounded-xl bg-emerald-500 text-xs font-black text-zinc-950" onClick={()=>{moveStopApproved.current=true;setConfirmMoveStopOpen(false);editFormRef.current?.requestSubmit();}}>Confirmar transferência</button>
             </div>
           </section>
         </div>

@@ -913,7 +913,7 @@ function DeliveryDetailsContent() {
             </p>
             <button type="button" onClick={handleCompletionAction}
               disabled={hasPendingPreparationReview(delivery)||isCompleting || isMarkingReady} aria-busy={isCompleting}
-              className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-sky-500 px-4 text-sm font-black text-white active:scale-[0.99] disabled:opacity-55">
+              className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-4 text-sm font-black text-zinc-950 active:scale-[0.99] disabled:opacity-55">
               {isCompleting ? <Loader2 size={19} className="animate-spin" /> : <CheckCheck size={19} />}
               {isCompleting ? 'Confirmando retirada…' : 'Confirmar retirada pelo cliente'}
             </button>

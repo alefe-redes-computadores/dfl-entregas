@@ -1568,7 +1568,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
               <button
                 onClick={applyOptimizerOrder}
                 disabled={optimizerBusy || optimizerOrder.length < 2 || !optimizerOrigin||optimizerStale||Boolean(circuitComparison&&circuitComparison.after>circuitComparison.before+0.01&&!acceptWorseCircuit)}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-violet-500 py-3.5 text-sm font-black text-white disabled:opacity-40"
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 py-3.5 text-sm font-black text-zinc-950 disabled:opacity-40"
               >
                 {optimizerBusy ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true" /> : <Navigation size={17} />}
                 {optimizerBusy ? 'Salvando ordem…' : optimizerEdited ? 'Aplicar ordem corrigida' : 'Aplicar ordem sugerida'}

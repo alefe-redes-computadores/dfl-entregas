@@ -496,7 +496,7 @@ export default function TeamPage() {
               type="button"
               disabled={busy}
               onClick={save}
-              className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-violet-500 font-black text-zinc-950 disabled:opacity-50"
+              className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 font-black text-zinc-950 disabled:opacity-50"
             >
               <Save size={16} />
               {busy ? 'Salvando...' : 'Salvar integrante'}
