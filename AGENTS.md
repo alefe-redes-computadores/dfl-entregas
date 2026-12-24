@@ -133,3 +133,12 @@ Toda determinação complementar é cumulativa, salvo indicação expressa do pr
 ## Rastreabilidade das decisões do proprietário (determinação do proprietário, 24/12/2026)
 
 Nenhuma aprovação, recusa ou restrição é atribuída ao proprietário sem evidência rastreável da manifestação dele. Cadernos, documentos e memórias distinguem: decisão expressa do proprietário, interpretação do executor, recomendação do Guardian, parecer do Muse e decisão técnica autônoma. Quem usar uma decisão para preservar, excluir ou limitar algo cita a evidência original e o alcance exato. Recusa de um desenho não cancela a evolução autorizada. Sem evidência conclusiva, vale o escopo vigente.
+
+## Autonomia proativa e autoverificação (determinação permanente do dono, 24/12/2026)
+
+1. Antes de implementar uma superfície, recuperar e identificar as referências aprovadas, decisões e contratos aplicáveis, sem esperar que o dono ou o Guardian apontem.
+2. Antes de declarar conclusão, confrontar o resultado renderizado com essas referências e corrigir as divergências. CI verde não substitui essa verificação.
+3. As referências são piso: evoluir arquitetura, componentes, bibliotecas, tipografia, iconografia e experiência é autorizado, preservados contratos e proteções permanentes.
+4. A fiscalização do Guardian é complementar. Um apontamento dispara a busca do mesmo problema nas demais superfícies; não corrigir só o exemplo.
+5. Não repetir auditorias válidas, não reconstruir o que está correto, manter rastreabilidade.
+6. Pedir intervenção apenas por bloqueio real, decisão reservada ao dono ou risco além da autonomia concedida.

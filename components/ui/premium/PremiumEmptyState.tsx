@@ -18,7 +18,7 @@ export function PremiumEmptyState({
   role?: 'status';
 }) {
   return (
-    <div role={role} className={`flex flex-col items-center gap-2 rounded-2xl border border-dashed border-zinc-800 bg-zinc-950/40 px-4 text-center ${compact ? 'py-4' : 'py-6'}`}>
+    <div role={role} className={`flex flex-col items-center gap-2 px-4 text-center ${compact ? 'py-4' : 'py-6'}`}>
       {icon && <div className="grid h-10 w-10 place-items-center rounded-2xl bg-zinc-900 text-zinc-400">{icon}</div>}
       <p className={compact ? 'text-xs font-semibold leading-relaxed text-zinc-300' : 'text-sm font-semibold text-zinc-200'}>{title}</p>
       {description && <p className="max-w-xs text-xs leading-relaxed text-zinc-500">{description}</p>}

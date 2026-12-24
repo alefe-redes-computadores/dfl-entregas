@@ -113,3 +113,14 @@ Correção: "Verificar tudo" em Diagnóstico (15 itens), progresso real, estado 
 | 2ª: V74 "Mais" | upload d13375ca (só o começo aparece) | recusada como desenho | dono, 24/12: "A segunda, mais substancial, ficou inferior e incompleta" |
 
 A recusa da 2ª não revoga a 1ª nem a reformulação obrigatória (EN02/HV04).
+
+## Navegação e refinamento R2 (ordem do dono de 24/12/2026, "Navigation & Visual Refinement Gold")
+
+O refinamento R2 (imagem a19b68f2) vale como piso também para o menu inferior e para as demais superfícies; a orientação anterior de ignorar menus divergentes não rejeita o R2. Arquitetura e destinos não mudam.
+
+| Item | Estado |
+| --- | --- |
+| Menu inferior: traço fino, rótulos leves, botão central na linha dos ícones, ativo em círculo | I, aguardando conferência nas cinco larguras |
+| Folha "Adicionar": opções em linhas, sem caixas coloridas | I, aguardando conferência |
+| Atalhos do Estoque e telas vazias sem caixas | I, aguardando conferência |
+| Loja, Compras, Relatórios e demais componentes compartilhados na linguagem R2 | P |
