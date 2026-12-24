@@ -2,7 +2,8 @@
 import { LigeiroNote } from '@/components/assistant/LigeiroNote';
 import { Suspense,useMemo, useRef, useState } from 'react';
 import { useRouter,useSearchParams } from 'next/navigation';
-import { Edit3, Plus, Save, Search, X, ChevronDown, Archive, ArchiveRestore } from 'lucide-react';
+import { Edit3, Plus, Save, Search, X, ChevronDown, ChevronRight, Archive, ArchiveRestore, Phone, MapPin, ShoppingCart } from 'lucide-react';
+import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
 import { toast } from '@/lib/operational-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { RelatedPurchases } from '@/components/stock-supplies/RelatedPurchases';
@@ -28,6 +29,8 @@ function SuppliersContent() {
   const suppliers = useAppStore((state) => state.stockSuppliers);
   const add = useAppStore((state) => state.addStockSupplier);
   const update = useAppStore((state) => state.updateStockSupplier);
+  const selected=supplierId?suppliers.find(item=>item.id===supplierId):undefined;
+  const [addressOpen,setAddressOpen]=useState(false);
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<StockSupplier | null | undefined>();
   const [form, setForm] = useState(blank);
@@ -104,37 +107,30 @@ function SuppliersContent() {
   };
 
   return <div className="dfl-page gap-3">
-    <PageHeader title="Fornecedores" subtitle={`${activeCount} locais ativos`} to="/estoque" />
-    <button onClick={openNew} disabled={busy} className="mb-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-amber-500 font-bold text-zinc-950 shadow-lg shadow-amber-500/20 transition-all active:scale-[0.98] hover:bg-amber-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60">
-      <Plus size={18} />Cadastrar fornecedor
-    </button>
-    {supplierId?<div className="flex items-center justify-between gap-2 rounded-xl border border-sky-500/20 p-2 text-xs text-sky-300">Fornecedor vinculado à compra <button type="button" onClick={()=>{const next=new URLSearchParams(params.toString());next.delete('id');router.replace('/estoque/fornecedores?'+next.toString(),{scroll:false});}} className="min-h-10 font-bold underline">Ver todos</button></div>:<div className="relative mb-4">
+    {supplierId&&selected
+      ?<PageHeader title="Fornecedor" to="/estoque/fornecedores" action={<button type="button" onClick={()=>openEdit(selected)} disabled={busy||archivingId===selected.id} aria-label={`Editar ${selected.name}`} className="grid h-11 w-11 place-items-center rounded-xl text-zinc-200"><Edit3 size={19}/></button>}/>
+      :<PageHeader title="Fornecedores" subtitle={`${activeCount} locais ativos`} to="/estoque" action={<button type="button" onClick={openNew} disabled={busy} aria-label="Cadastrar fornecedor" className="grid h-11 w-11 place-items-center rounded-full bg-amber-500 text-zinc-950 active:scale-95 disabled:opacity-50"><Plus size={20}/></button>}/>}
+    {supplierId?null:<div className="relative mb-4">
       <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-600" size={18} />
       <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar fornecedor" aria-label="Buscar fornecedor" className="min-h-12 w-full rounded-2xl border border-zinc-800 bg-zinc-900 pl-12 pr-4 text-zinc-100 outline-none focus:border-amber-500" />
     </div>}
-    {groups.some(group => group.others.length) && <div className="mb-2"><LigeiroNote domain="estoque" text={`${groups.filter(group => group.others.length).length === 1 ? '1 fornecedor tem' : groups.filter(group => group.others.length).length + ' fornecedores têm'} cadastro repetido. Nada foi fundido: confira em cada um antes de arquivar.`} /></div>}
+    {!supplierId && groups.some(group => group.others.length) && <div className="mb-2"><LigeiroNote domain="estoque" text={`${groups.filter(group => group.others.length).length === 1 ? '1 fornecedor tem' : groups.filter(group => group.others.length).length + ' fornecedores têm'} cadastro repetido. Nada foi fundido: confira em cada um antes de arquivar.`} /></div>}
     <div className="space-y-2">
       {groups.length === 0 && <p className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-5 text-sm text-zinc-400">Nenhum fornecedor encontrado.</p>}
-      {groups.map(({ primary: supplier, others }) => {
-        const archiving = archivingId === supplier.id;
-        return <article key={supplier.id} className={`rounded-2xl border p-3 ${supplier.active ? 'border-zinc-800 bg-zinc-900/60' : 'border-zinc-900 bg-zinc-950/60 opacity-70'}`}>
-          <div className="flex items-center gap-3">
-            <StockSupplierIcon supplier={supplier}/>
-            <div className="min-w-0 flex-1">
-              <p className="truncate font-heading text-sm font-black text-zinc-100">{supplier.name}</p>
-              <p className="mt-1 text-[11px] text-zinc-500">{STOCK_SUPPLIER_TYPE_LABELS[supplier.type]}</p>
-            </div>
-            <button onClick={() => openEdit(supplier)} disabled={busy || archiving} aria-label={`Editar ${supplier.name}`} className="grid h-10 w-10 place-items-center rounded-xl bg-zinc-800 text-zinc-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 disabled:opacity-50"><Edit3 size={16} /></button>
-          </div>
-          {(supplier.address || supplier.phone) && <p className="mt-2 break-words text-xs text-zinc-500">{[supplier.phone, supplier.address].filter(Boolean).join(' · ')}</p>}
-          {(supplier.address||supplier.maps_link)&&<details className="mt-3 rounded-xl border border-zinc-800 p-2"><summary className="cursor-pointer text-xs text-sky-300">Localização e navegação</summary><div className="mt-2"><NavigationLinkAssistance address={supplier.address||''} mapsLink={supplier.maps_link}/></div></details>}
-          <div className="mt-3"><RelatedPurchases kind="supplier" entityId={supplier.id}/></div>
-          {others.length>0&&<details className="mt-3 rounded-xl bg-amber-500/[.07] p-2"><summary className="cursor-pointer text-xs font-bold text-amber-200">{others.length===1?'1 cadastro repetido':`${others.length} cadastros repetidos`} · cada um com seu histórico</summary>
-            <ul className="mt-2 space-y-3">{others.map(other=><li key={other.id} className="rounded-xl border border-zinc-800 p-2"><div className="flex items-center gap-2"><p className="min-w-0 flex-1 break-words text-xs text-zinc-300">{other.name}{other.address?` · ${other.address}`:''}{other.active?'':' · arquivado'}</p><button type="button" onClick={()=>openEdit(other)} disabled={busy} aria-label={`Editar cadastro repetido de ${other.name}`} className="grid h-10 w-10 place-items-center rounded-xl bg-zinc-800 text-zinc-300"><Edit3 size={15}/></button><button type="button" onClick={()=>void toggleArchived(other)} disabled={archivingId===other.id} className="min-h-10 rounded-xl bg-zinc-800 px-3 text-xs font-bold text-zinc-300">{other.active?'Arquivar':'Reativar'}</button></div><div className="mt-2"><RelatedPurchases kind="supplier" entityId={other.id}/></div></li>)}</ul>
-          </details>}
-          <button onClick={() => void toggleArchived(supplier)} disabled={archiving} className={`mt-3 inline-flex min-h-9 items-center gap-2 rounded-xl px-3 text-xs font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 disabled:opacity-50 ${supplier.active ? 'bg-zinc-800 text-zinc-300' : 'bg-emerald-500/10 text-emerald-400'}`}>{supplier.active?<Archive size={15}/>:<ArchiveRestore size={15}/>} {archiving ? 'Salvando...' : supplier.active ? 'Arquivar' : 'Reativar'}</button>
-        </article>;
-      })}
+      {!supplierId&&groups.map(({ primary: supplier, others }) => <button key={supplier.id} type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/estoque/fornecedores?id='+encodeURIComponent(supplier.id),true))} className={`flex min-h-[72px] w-full items-center gap-3 rounded-2xl bg-zinc-900/70 p-3 text-left active:scale-[.99] ${supplier.active?'':'opacity-60'}`}><StockSupplierIcon supplier={supplier}/><span className="min-w-0 flex-1"><span className="block truncate text-sm font-black text-zinc-100">{supplier.name}</span><span className="mt-0.5 block text-[11px] text-zinc-400">{STOCK_SUPPLIER_TYPE_LABELS[supplier.type]}{supplier.active?'':' · arquivado'}{others.length?` · ${others.length===1?'1 cadastro repetido':others.length+' cadastros repetidos'}`:''}</span></span><ChevronRight size={17} className="shrink-0 text-zinc-500" aria-hidden="true"/></button>)}
+      {supplierId&&selected&&(()=>{const supplier=selected,archiving=archivingId===supplier.id,others=groupSuppliers(suppliers,supplies).find(group=>[group.primary,...group.others].some(item=>item.id===supplier.id));const repeated=others?[others.primary,...others.others].filter(item=>item.id!==supplier.id):[];const products=[...new Set(supplies.filter(supply=>supply.supplier_id===supplier.id).flatMap(supply=>supply.items.map(item=>item.name)))].sort((a,b)=>a.localeCompare(b,'pt-BR'));const tile='flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-2xl bg-zinc-900/70 text-xs font-bold text-zinc-100 active:scale-[.98] disabled:opacity-40';return <article className="space-y-3">
+        <div className="flex items-center gap-3"><StockSupplierIcon supplier={supplier}/><div className="min-w-0"><h2 className="break-words font-heading text-xl font-black text-zinc-100">{supplier.name}</h2><p className="text-xs text-zinc-400">{STOCK_SUPPLIER_TYPE_LABELS[supplier.type]}{supplier.active?'':' · arquivado'}</p></div></div>
+        <div className="grid grid-cols-3 gap-2">{supplier.phone?<a href={'tel:'+supplier.phone.replace(/\D/g,'')} className={tile}><Phone size={19} className="text-emerald-300" aria-hidden="true"/>Contato</a>:<button type="button" onClick={()=>openEdit(supplier)} className={tile}><Phone size={19} className="text-zinc-500" aria-hidden="true"/>Adicionar contato</button>}<button type="button" onClick={()=>supplier.address||supplier.maps_link?setAddressOpen(value=>!value):openEdit(supplier)} aria-expanded={addressOpen} className={tile}><MapPin size={19} className={supplier.address||supplier.maps_link?'text-emerald-300':'text-zinc-500'} aria-hidden="true"/>{supplier.address||supplier.maps_link?'Endereço':'Adicionar endereço'}</button><button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/estoque/compras',true))} className={tile}><ShoppingCart size={19} className="text-amber-300" aria-hidden="true"/>Comprar</button></div>
+        {addressOpen&&(supplier.address||supplier.maps_link)&&<div className="rounded-2xl bg-zinc-900/70 p-3">{supplier.address&&<p className="mb-2 break-words text-xs text-zinc-300">{supplier.address}</p>}<NavigationLinkAssistance address={supplier.address||''} mapsLink={supplier.maps_link}/></div>}
+        {(supplier.phone||supplier.observation)&&<p className="break-words px-1 text-xs text-zinc-400">{[supplier.phone,supplier.observation].filter(Boolean).join(' · ')}</p>}
+        <RelatedPurchases kind="supplier" entityId={supplier.id}/>
+        <details className="rounded-2xl bg-zinc-900/45 px-3"><summary className="flex min-h-14 cursor-pointer items-center text-sm font-bold text-zinc-100">Produtos fornecidos · {products.length}</summary>{products.length?<ul className="space-y-1.5 pb-3 text-xs text-zinc-300">{products.map(name=><li key={name} className="break-words">{name}</li>)}</ul>:<p className="pb-3 text-xs text-zinc-400">Aparecem aqui os itens das compras registradas com este fornecedor.</p>}</details>
+        <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/estoque/precos',true))} className="flex min-h-14 w-full items-center justify-between rounded-2xl bg-zinc-900/45 px-3 text-left text-sm font-bold text-zinc-100">Histórico de preços<ChevronRight size={16} className="text-zinc-500" aria-hidden="true"/></button>
+        {repeated.length>0&&<details className="rounded-2xl bg-amber-500/[.07] p-3"><summary className="cursor-pointer text-xs font-bold text-amber-200">{repeated.length===1?'1 cadastro repetido':`${repeated.length} cadastros repetidos`} · cada um com seu histórico</summary>
+          <ul className="mt-2 space-y-3">{repeated.map(other=><li key={other.id} className="rounded-xl border border-zinc-800 p-2"><div className="flex items-center gap-2"><p className="min-w-0 flex-1 break-words text-xs text-zinc-300">{other.name}{other.address?` · ${other.address}`:''}{other.active?'':' · arquivado'}</p><button type="button" onClick={()=>openEdit(other)} disabled={busy || archiving} aria-label={`Editar cadastro repetido de ${other.name}`} className="grid h-10 w-10 place-items-center rounded-xl bg-zinc-800 text-zinc-300"><Edit3 size={15}/></button><button type="button" onClick={()=>void toggleArchived(other)} disabled={archivingId===other.id} className="min-h-10 rounded-xl bg-zinc-800 px-3 text-xs font-bold text-zinc-300">{other.active?'Arquivar':'Reativar'}</button></div><div className="mt-2"><RelatedPurchases kind="supplier" entityId={other.id}/></div></li>)}</ul>
+        </details>}
+        <button type="button" onClick={() => void toggleArchived(supplier)} disabled={archiving} className={`inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-xs font-bold disabled:opacity-50 ${supplier.active ? 'bg-zinc-800 text-zinc-300' : 'bg-emerald-500/10 text-emerald-400'}`}>{supplier.active?<Archive size={15}/>:<ArchiveRestore size={15}/>} {archiving ? 'Salvando...' : supplier.active ? 'Arquivar' : 'Reativar'}</button>
+      </article>;})()}
     </div>
     {editing !== undefined && <div onMouseDown={(event) => { if (event.target === event.currentTarget) closeEditor(); }} className="fixed inset-0 z-[90] flex items-end bg-black/80 p-3 backdrop-blur-sm">
       <div role="dialog" aria-modal="true" aria-label={editing ? 'Editar fornecedor' : 'Novo fornecedor'} className="mx-auto max-h-[92vh] w-full max-w-md overflow-y-auto rounded-[24px] border border-zinc-800 bg-zinc-950 p-5">
