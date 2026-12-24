@@ -147,6 +147,6 @@ O refinamento R2 (imagem a19b68f2) vale como piso também para o menu inferior e
 ## 24/12 — interação do cartão e componentes compartilhados
 
 - Toque em qualquer área do pedido abre a ficha dele; expandir/recolher é o arraste da esquerda para a direita (também a partir do nome). Toque não expande. Botões, links e diálogos mantêm as próprias ações. Conferido em 390 px: toque, arraste no selo e no nome, arraste curto.
-- O botão "Detalhes" do cartão recolhido, que já existia e expande, foi preservado.
+- O botão "Detalhes" do cartão recolhido foi removido (decisão do dono): expandir é o gesto; teclado e leitor de tela mantêm a alternativa fora da tela. Arraste vertical não expande nem abre.
 - DS20 teclado do código; DS61 resumo financeiro; DS65 faixa de homologação; V66 Ligeiro; V71 Sincronização.
 - DS23: "Cancelar pedido" não existe como operação e não foi criado. DS49: sem ações em lote para pedidos.

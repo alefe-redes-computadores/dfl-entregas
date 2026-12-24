@@ -1,8 +1,8 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const form=fs.readFileSync('components/stock-supplies/StockSupplyForm.tsx','utf8');
-assert.match(form,/Observações e custos adicionais/,'DS08: seção recolhível combinada');
-assert.match(form,/extraCostsExpanded\|\|extras!==0\|\|observation\.trim\(\)!==''/,'DS08: valor/observação preenchidos nunca ficam ocultos');
+assert.match(form,/data-purchase-section="costs"[\s\S]*Valor adicional \(sem frete\)[\s\S]*<textarea value=\{observation\}[\s\S]*data-purchase-section="data"/,'V41: custos recolhíveis e observação visível logo depois');
+assert.match(form,/const hasCosts=freightKind!=='legacy'\|\|extras!==0;[\s\S]{0,80}setCostsOpen\(true\)/,'valor adicional preenchido nunca fica oculto');
 assert.match(form,/autoPriceRef/,'EI02: preço automático por fornecedor+produto');
 assert.match(form,/untouched/,'EI02: nunca sobrescreve digitação');
 const layout=fs.readFileSync('app/layout.tsx','utf8');

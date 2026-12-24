@@ -1999,8 +1999,8 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     await viPage.waitForURL(u=>u.pathname==='/abastecimentos/detalhes'&&u.searchParams.get('id')==='vi-purchase-fixture');
     await viPage.getByRole('button',{name:'Padaria Laboratório',exact:true}).click();
     await viPage.waitForURL(u=>u.pathname==='/estoque/fornecedores'&&u.searchParams.get('id')==='fixture-bakery');
-    const supplierHistory=viPage.getByRole('region',{name:'Compras vinculadas'});
-    await supplierHistory.getByRole('button',{name:/Compras vinculadas/}).click();
+    const supplierHistory=viPage.getByRole('region',{name:'Histórico de compras'});
+    await supplierHistory.getByRole('button',{name:/Histórico de compras/}).click();
     await supplierHistory.getByRole('button',{name:/Padaria Laboratório/}).waitFor();
     assert(await viPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'VI purchase history no horizontal overflow');
     await viPage.screenshot({path:path.join(artifacts,'vi-supplier-purchases-'+width+'.png'),fullPage:true});

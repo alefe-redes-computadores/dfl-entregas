@@ -237,9 +237,7 @@ function AccountStockSupplyForm({
   const [costsOpen,setCostsOpen]=useState(false);
   const reviewedRef=useRef(false);
   const formRef=useRef<HTMLFormElement>(null);
-  const [extraCostsExpanded,setExtraCostsExpanded]=useState(Boolean(initial?.observation?.trim()||initial?.other_costs));
   // Seção aberta por conteúdo fica aberta: apagar o texto não pode recolher o campo durante a digitação.
-  useEffect(()=>{if(observation.trim()||moneyToNumber(otherCosts)!==0)setExtraCostsExpanded(true);},[observation,otherCosts]);
   const router=useRouter();
   const leaveAction=useRef<(()=>void)|null>(null);
   const [dirty, setDirty] = useState(false);
@@ -798,7 +796,7 @@ function AccountStockSupplyForm({
     });
   };
 
-  const hasCosts=freightKind!=='legacy'||extras!==0||observation.trim()!=='';
+  const hasCosts=freightKind!=='legacy'||extras!==0;
   useEffect(()=>{if(hasCosts)setCostsOpen(true);},[hasCosts]);
   const needsReview=!initial&&!collectionMode;
   const submit = async (event: React.FormEvent) => {
@@ -1387,16 +1385,15 @@ function AccountStockSupplyForm({
         {(reasonRequired||receiptReason)&&<label className="block text-xs font-bold text-zinc-300">Motivo da divergência ou revisão<textarea value={receiptReason} onChange={e=>setReceiptReason(e.target.value)} maxLength={500} rows={2} placeholder="Ex.: outro custo, item não adquirido, desconto corrigido" className="mt-1 w-full rounded-xl border border-zinc-700 bg-zinc-950 p-2 text-sm text-zinc-100"/></label>}
       </section>}
       <details data-purchase-section="costs" className="group border-t border-zinc-800 pt-3" open={costsOpen} onToggle={event=>setCostsOpen(event.currentTarget.open)}>
-        <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3"><span className="min-w-0 flex-1"><span className="block text-sm font-bold text-zinc-100">Custos adicionais</span><span className="block truncate text-xs text-zinc-500">{[freight?'Frete '+brl(freight):'',extras?'Outros '+brl(extras):'',observation.trim()?'com observação':''].filter(Boolean).join(' · ')||'Frete, coleta e observações'}</span></span><ChevronRight size={18} aria-hidden="true" className="shrink-0 text-zinc-400 transition-transform group-open:rotate-90"/></summary>
+        <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3"><span className="min-w-0 flex-1"><span className="block text-sm font-bold text-zinc-100">Custos adicionais</span><span className="block truncate text-xs text-zinc-500">{[freight?'Frete '+brl(freight):'',extras?'Outros '+brl(extras):''].filter(Boolean).join(' · ')||'Frete, coleta e outros valores'}</span></span><ChevronRight size={18} aria-hidden="true" className="shrink-0 text-zinc-400 transition-transform group-open:rotate-90"/></summary>
         <div className="mt-2 flex flex-col gap-4">
       {!collectionMode&&freightSection}
-      <section aria-label="Custos adicionais da compra" className="rounded-2xl border border-zinc-800 bg-zinc-900/20 p-3">
-        <button type="button" aria-expanded={extraCostsExpanded||extras!==0||observation.trim()!==''} disabled={extras!==0||observation.trim()!==''} onClick={()=>setExtraCostsExpanded(v=>!v)} className="flex min-h-10 w-full items-center gap-2 text-left text-xs font-bold text-zinc-300"><Plus size={15} className="shrink-0 text-zinc-400"/><span className="flex-1">Observações e custos adicionais <span className="font-normal text-zinc-500">· opcional</span></span>{extras!==0||observation.trim()!==''?<span className="text-right tabular-nums text-zinc-200">{[extras!==0?brl(extras):'',observation.trim()?'obs.':''].filter(Boolean).join(' · ')}</span>:<ChevronRight size={15} className={extraCostsExpanded?'rotate-90':''}/>}</button>
-        {(extraCostsExpanded||extras!==0||observation.trim()!=='')&&<div className="mt-2 space-y-2 border-t border-zinc-800 pt-3"><p className="text-xs text-zinc-400">Somente despesas adicionais desta compra. Não repita o frete informado acima.</p><MoneyField label="Valor adicional (sem frete)" value={otherCosts} set={setOtherCosts}/><label className="block text-xs font-bold text-zinc-400">Observação <span className="font-normal text-zinc-600">(opcional)</span><textarea value={observation} onChange={(event) => setObservation(event.target.value)} rows={3} className="mt-2 w-full rounded-2xl border border-zinc-800 bg-zinc-900 p-4 text-sm text-zinc-100 outline-none focus:border-amber-500" /></label></div>}
-      </section>
+      <MoneyField label="Valor adicional (sem frete)" value={otherCosts} set={setOtherCosts}/>
+      <p className="text-xs text-zinc-500">Somente despesas adicionais desta compra. Não repita o frete informado acima.</p>
 
         </div>
       </details>
+      <div className="border-t border-zinc-800 pt-3"><label className="block text-xs font-bold text-zinc-400">Observação <span className="font-normal text-zinc-500">(opcional)</span><textarea value={observation} onChange={(event) => setObservation(event.target.value)} rows={3} className="mt-2 w-full rounded-2xl border border-zinc-800 bg-zinc-900 p-4 text-sm text-zinc-100 outline-none focus:border-amber-500" /></label></div>
       <details data-purchase-section="data" className="group border-t border-zinc-800 pt-3" open={initial?true:undefined}>
         <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3"><span className="min-w-0 flex-1"><span className="block text-sm font-bold text-zinc-100">Dados da compra</span><span className="block truncate text-xs text-zinc-500">{[occurredAt?new Date(occurredAt).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'Sem data',SUPPLY_STATUS_LABELS[status],payment?PAYMENT_NAMES[payment]:'Pagamento não informado'].join(' · ')}</span></span><ChevronRight size={18} aria-hidden="true" className="shrink-0 text-zinc-400 transition-transform group-open:rotate-90"/></summary>
         <div className="mt-2 flex flex-col gap-4">

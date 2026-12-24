@@ -48,12 +48,12 @@ Pré-requisito do próximo deploy. Gerada a partir do caderno visual, do parecer
 | V34 Bebidas do pedido (revisado) | Busca; linha com ícone de garrafa/lata por cadastro; − quantidade +; não cadastrada em… | Implementado | — | — | I |
 | V39 Ficha do produto | Saldo e equivalência em fardos; custo médio e valor; Movimentar/Comprar/Editar; mínimo e… | Implementado | 7ec48c3e | — | I (foto do laboratório conferida 24/12) |
 | V40 Editar produto | Campos arredondados; embalagens; códigos e configurações recolhidos; "Salvar produto"… | Implementado | 8d227f95, f0b628ed | — | I (unidade em lista; embalagens e limites sem caixas; 24/12) |
-| V41 Nova compra | Ligeiro "Recuperei sua compra"; fornecedor; produtos com último preço; custos e… | Parcial | — | — | P |
+| V41 Nova compra | Ligeiro "Recuperei sua compra"; fornecedor; produtos com último preço; custos e… | Parcial | — | — | P (conferida com o desenho em 24/12; observação visível; campos próprios do app preservados) |
 | V42 Seleção | Fornecedor por categoria; produto com + | Implementado | — | — | I (24/12) |
-| V43 Detalhes da compra | Valor e situação; produtos; coleta vinculada; Ligeiro; "Conferir recebimento" verde | Parcial | f0b628ed | — | P (Ligeiro de saldo incluído) |
-| V44 Fornecedores | Busca; linha por fornecedor com ícone de categoria; duplicados nunca fundidos… | Parcial | 3432c0d0 | — | P (tela refeita 24/12; conferir com o desenho) |
-| V45 Ficha do fornecedor | Contato/Endereço/Comprar; históricos e coletas | Parcial | 3432c0d0 | — | P (tela refeita 24/12; conferir com o desenho) |
-| V46 Inteligência de preços | Produto selecionado, último preço, histórico; Ligeiro; evolução, comparação, variações;… | Parcial | b1cba16d | — | P (tela refeita 24/12; conferir com o desenho) |
+| V43 Detalhes da compra | Valor e situação; produtos; coleta vinculada; Ligeiro; "Conferir recebimento" verde | Parcial | f0b628ed | — | P (conferida com o desenho em 24/12; compra em andamento abre o Modo mercado acima do detalhe) |
+| V44 Fornecedores | Busca; linha por fornecedor com ícone de categoria; duplicados nunca fundidos… | Parcial | 3432c0d0 | — | P (conferida com o desenho em 24/12; resumo real de compras e produtos por fornecedor) |
+| V45 Ficha do fornecedor | Contato/Endereço/Comprar; históricos e coletas | Parcial | 3432c0d0 | — | P (conferida com o desenho em 24/12; "Histórico de compras") |
+| V46 Inteligência de preços | Produto selecionado, último preço, histórico; Ligeiro; evolução, comparação, variações;… | Parcial | b1cba16d | — | P (conferida com o desenho em 24/12; filtros junto da busca) |
 | V65 | DFL Intelligence | Implementado | 3a6e151a | — | I (período e destaque do Ligeiro com os números dos Relatórios no topo; 24/12, conferido em tela 390 px) |
 | V66 | Ligeiro | Parcial | — | test-r220-urgent-ux.cjs, verify-v66-balcao-haptics.cjs | P (busca própria e Atenção/Oportunidades/Histórico, 24/12; só dados reais) |
 | V67 | Relatórios | Implementado | f0b628ed | verify-stock-supercirurgia-v2.cjs, verify-v67-stock-weekday.cjs | I, aguardando validação (barras por origem, temas e exportação em PDF no topo) |
