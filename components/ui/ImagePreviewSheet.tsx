@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Copy, Download, Send, ZoomIn, ZoomOut } from 'lucide-react';
+import { Copy, Download, Image as ImageIcon, Send, ZoomIn, ZoomOut } from 'lucide-react';
 import { FilterSheet } from '@/components/ui/FilterSheet';
 
 const STEPS = [100, 150, 200, 300];
@@ -14,7 +14,7 @@ export function ImagePreviewSheet({ title, src, alt, onClose, onSend, onSave, on
   const [step, setStep] = useState(0);
   const tool = 'flex min-h-12 items-center justify-center gap-2 rounded-xl bg-zinc-900 px-3 text-xs font-bold text-zinc-200 active:scale-95 disabled:opacity-40';
   return (
-    <FilterSheet title={title} onClose={onClose} closeLabel="Fechar prévia">
+    <FilterSheet title={title} onClose={onClose} closeLabel="Fechar prévia" headerIcon={<ImageIcon size={18} aria-hidden="true" />}>
       <div className="max-h-[52dvh] overflow-auto overscroll-contain rounded-2xl bg-black">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={src} alt={alt} style={{ width: `${STEPS[step]}%`, maxWidth: 'none' }} />

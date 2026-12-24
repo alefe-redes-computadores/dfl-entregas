@@ -11,7 +11,7 @@ Pré-requisito do próximo deploy. Gerada a partir do caderno visual, do parecer
 | ID | Requisito | Estado | Commit | Teste que cita o ID | Pendência / nota |
 |---|---|---|---|---|---|
 | DS01 | Selecionar horário | Implementado | 5da3af58, 461985ec, 76134ef6 | test-pr33-audit-contract.cjs, test-supply-360-contract.cjs | I |
-| DS02 | Editar funcionamento | Implementado | 461985ec, 99b9e2d6, 6219e8ee | test-pr33-audit-contract.cjs | I (editor por dia já existente, com ícones de abertura/fechamento; falta conferir na tela) |
+| DS02 | Editar funcionamento | Implementado | 6174fc07, 461985ec, 99b9e2d6 | test-pr33-audit-contract.cjs | I (editor por dia já existente, com ícones de abertura/fechamento; conferido em tela 390 px no banco de teste local) |
 | DS03 | Selecionar data | Implementado | 5da3af58, 99b9e2d6, 5ff108db | test-pr33-audit-contract.cjs | I |
 | DS04 | Filtros | Parcial | 461985ec, d3035cf1 | test-pr33-audit-contract.cjs | P (folha de filtros comum em 10 telas; a grade de períodos do desenho não está em todas) |
 | DS05 | Selecionar endereço | Implementado | dfc1326d, bced00da, 8e0953da | test-pr33-audit-contract.cjs | I no seletor de cliente e destino (Nova e editar entrega): cartões, escolha em âmbar, busca com lista longa, "Cadastrar novo endereço", "Confirmar… |
@@ -22,9 +22,9 @@ Pré-requisito do próximo deploy. Gerada a partir do caderno visual, do parecer
 | DS21 | Informar quantidade | Parcial | — | — | P (equivalência de embalagem e unidade avulsa existem na movimentação; falta digitar fardos e avulsas juntos) |
 | DS22 | Selecionar rota | Implementado | 67f97956 | — | I (Nova entrega; demais trocas de rota pendentes) |
 | DS23 | Ações do pedido | Parcial | — | — | P (contato, destino, editar, mensagens, cliente e excluir protegido; faltam compartilhar e histórico no menu; "Cancelar" manual não existe como… |
-| DS24 | Alterar observação | Implementado | b9980edb | — | I (detalhes do pedido; ditado só onde o aparelho oferece; falta conferir na tela) |
-| DS25 | Visualizador de documento | Implementado | — | — | I (prévia da imagem da rota com reduzir, ampliar, salvar, enviar; falta conferir na tela) |
-| DS26 | Compartilhar rota | Implementado | — | — | I (prévia com identidade, copiar mensagem e enviar; falta conferir na tela) |
+| DS24 | Alterar observação | Implementado | b9980edb | — | I (detalhes do pedido; ditado só onde o aparelho oferece; conferido em tela 390 px no banco de teste local) |
+| DS25 | Visualizador de documento | Implementado | 6174fc07 | — | I (prévia da imagem da rota com reduzir, ampliar, salvar, enviar; conferido em tela 390 px no banco de teste local) |
+| DS26 | Compartilhar rota | Implementado | 6174fc07 | — | I (prévia com identidade, copiar mensagem e enviar; conferido em tela 390 px no banco de teste local) |
 | DS45 | Identificar pedido | Implementado | 13c13585 | — | I (iFood e 99Food; Keeta segue em texto porque o número comercial aceita letras hoje) |
 | DS46 | Pedido duplicado | Parcial | b1abccc1 | — | P (ID iFood já carregado; recusa do servidor segue em aviso) |
 | DS47 | Pedidos no mesmo destino | Implementado | c7fce324 | — | I |

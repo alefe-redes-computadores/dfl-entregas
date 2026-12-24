@@ -43,7 +43,7 @@ Cada DS é a base única do app para aquela função; as cópias locais devem mi
 | Ref | Componente | Estrutura exigida | Estado |
 |---|---|---|---|
 | DS01 | Selecionar horário | hora e minuto digitáveis com setas; minutos rápidos 00/15/30/45; −30…+30 min; horário selecionado; botão azul "Confirmar horário". Substitui todos os seletores de hora (compras, coletas, expediente, especiais, registros). | I |
-| DS02 | Editar funcionamento | dias S T Q Q S S D marcáveis; Abertura (sol) e Fechamento (lua) que abrem o DS01; intervalos rápidos; aviso de virada da meia-noite; "Salvar horários" verde. | I (editor por dia já existente, com ícones de abertura/fechamento; falta conferir na tela) |
+| DS02 | Editar funcionamento | dias S T Q Q S S D marcáveis; Abertura (sol) e Fechamento (lua) que abrem o DS01; intervalos rápidos; aviso de virada da meia-noite; "Salvar horários" verde. | I (editor por dia já existente, com ícones de abertura/fechamento; conferido em tela 390 px no banco de teste local) |
 | DS03 | Selecionar data | Hoje/Ontem/Amanhã; data selecionada em destaque; calendário; "Digitar data manualmente"; "Confirmar data". Data real do aparelho/operação. | I |
 | DS04 | Filtros | período em grade 2 colunas (Hoje, Ontem, 7 dias, Este mês, Mês anterior, Personalizado); Categoria e Ordenação em linhas; Limpar/Aplicar. Filtro pertence à página, não vaza para outra. | P (folha de filtros comum em 10 telas; a grade de períodos do desenho não está em todas) |
 | DS05 | Selecionar endereço | busca; endereços do cliente como cartões (selecionado em laranja); "Cadastrar novo endereço"; "Confirmar endereço". Substitui o seletor branco genérico. | I no seletor de cliente e destino (Nova e editar entrega): cartões, escolha em âmbar, busca com lista longa, "Cadastrar novo endereço", "Confirmar endereço"; falta conferir na tela e os demais seletores de endereço |
@@ -54,9 +54,9 @@ Cada DS é a base única do app para aquela função; as cópias locais devem mi
 | DS21 | Informar quantidade | fardos + unidades avulsas, equivalente total; mesma base para kg, litros, caixas, pacotes e frações. | P (equivalência de embalagem e unidade avulsa existem na movimentação; falta digitar fardos e avulsas juntos) |
 | DS22 | Selecionar rota | busca; "em montagem" (selecionada em verde, "Consultar destinos relacionados") separado de "em andamento"; Ligeiro; "Criar nova rota"; "Utilizar rota selecionada". | I (Nova entrega; demais trocas de rota pendentes) |
 | DS23 | Ações do pedido | editar, alterar rota, mensagem, compartilhar, histórico; "Cancelar pedido" separado, conforme estado e permissão. | P (contato, destino, editar, mensagens, cliente e excluir protegido; faltam compartilhar e histórico no menu; "Cancelar" manual não existe como operação) |
-| DS24 | Alterar observação | edição rápida com Ditado e Colar; "Salvar alteração". | I (detalhes do pedido; ditado só onde o aparelho oferece; falta conferir na tela) |
-| DS25 | Visualizador de documento | Reduzir, Ampliar, Salvar, Enviar; não move a página atrás. | I (prévia da imagem da rota com reduzir, ampliar, salvar, enviar; falta conferir na tela) |
-| DS26 | Compartilhar rota | prévia com identidade DFL e paradas; "Copiar mensagem" e "WhatsApp". | I (prévia com identidade, copiar mensagem e enviar; falta conferir na tela) |
+| DS24 | Alterar observação | edição rápida com Ditado e Colar; "Salvar alteração". | I (detalhes do pedido; ditado só onde o aparelho oferece; conferido em tela 390 px no banco de teste local) |
+| DS25 | Visualizador de documento | Reduzir, Ampliar, Salvar, Enviar; não move a página atrás. | I (prévia da imagem da rota com reduzir, ampliar, salvar, enviar; conferido em tela 390 px no banco de teste local) |
+| DS26 | Compartilhar rota | prévia com identidade DFL e paradas; "Copiar mensagem" e "WhatsApp". | I (prévia com identidade, copiar mensagem e enviar; conferido em tela 390 px no banco de teste local) |
 | — | Cliente e endereço | busca única; filtros por origem; cliente expansível com endereços e relacionamento; aviso do Ligeiro quando há mais de um endereço; "Utilizar cliente e endereço". | N |
 
 Detalhes adicionais do lote 1 vistos no lote 2: V33 tem subtítulo "Acesso rápido às informações do pedido"; V31D mostra Opções avançadas com "Registro de teste" e "Registro operacional" como linhas com marcação; V34 confirmado.
