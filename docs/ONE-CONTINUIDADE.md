@@ -277,3 +277,9 @@ Próximo lote: "Amanhã" não faz sentido em "Quando aconteceu a compra?"; salva
 CI do GitHub verde (inclui o laboratório de telas). Laboratório local nas 5 larguras em `2dcd3ed9`; a única mudança depois é o número comercial no aviso de outro pedido. Entraram: atualizações de rota, destino aprendido no cadastro, pedido de retorno no alerta, registro manual com o pedido certo, contato no cartão de retorno, compra sem data futura.
 Publicação HML: regra do dono — janela rolante da Vercel; se recusar, repetir o mesmo SHA a cada 20 minutos, sem envios extras.
 Próximo lote: envio de eventos ao Site com `x-vercel-protection-bypass` (só HML, só `*.vercel.app`, `DFL_SITE_HML_BYPASS_SECRET`; o segredo depende do dono).
+
+## 24/12 à noite — candidata para a homologação
+
+- A CI (inclusive o laboratório de navegador) passou em 21c932bc: toque no cartão abre a ficha, arraste à direita expande; Ligeiro com recortes; Sincronização; teclado do código; compras, fornecedores e preços revistos; contrato `locationConfirmedAt` com o Site.
+- Depois dele: resumo financeiro (DS61) e compilação na faixa de homologação.
+- Pendências externas: teste real do Geoapify no aparelho, APK assinado e homologação física, reauditoria do Muse. Merge e produção em HOLD.
