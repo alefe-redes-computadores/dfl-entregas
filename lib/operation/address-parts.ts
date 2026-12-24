@@ -4,7 +4,13 @@ export interface AddressParts { street: string; number: string; neighborhood: st
 // "Rua X, 123 - Bairro": só este formato é separado; qualquer outro texto fica inteiro em "rua".
 const SHAPE = /^([^,]*?),\s*(\d+[A-Za-z]?|[Ss]\/?[Nn])(?:\s*(?:[-—–]|,)\s*([^,—–]+?))?\s*$/;
 
+// Resultado sem número ("Rua X - Bairro"): só com logradouro reconhecível e um único separador.
+const NO_NUMBER = /^((?:r\.|rua|av\.?|avenida|alameda|travessa|pra[cç]a|rodovia|estrada|beco|viela)\s[^,]+?)\s+[-—–]\s+([^,—–-]+)$/i;
+const NOT_A_PLACE = /^(?:\d|casa\b|apto?\b|apartamento\b|bloco\b|fundos\b|port[aã]o\b|pr[oó]xim|em frente\b|ao lado\b|esquina\b)/i;
+
 export function splitAddressParts(address: string): AddressParts {
+  const bare = NO_NUMBER.exec(address || '');
+  if (bare && !NOT_A_PLACE.test(bare[2].trim())) return { street: bare[1].trim(), number: '', neighborhood: bare[2].trim() };
   const match = SHAPE.exec(address || '');
   if (!match || /\s-\s/.test(match[3] || '')) return { street: address || '', number: '', neighborhood: '' };
   return { street: match[1].trim(), number: match[2], neighborhood: (match[3] || '').trim() };

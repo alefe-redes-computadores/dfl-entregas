@@ -682,6 +682,3 @@ input:is([type=checkbox],[type=radio]):disabled{opacity:.45;}
 
 /* Autoridade cromática: controle marcado é verde; atenção usa a própria classe accent-amber. */
 input[type="checkbox"], input[type="radio"] { accent-color: #10b981; }
-
-/* V31: campos arredondados dos formulários de pedido. */
-[data-pill-form] input:not([type="checkbox"]):not([type="radio"]) { border-radius: 9999px; }

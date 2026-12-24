@@ -36,12 +36,13 @@ Pré-requisito do próximo deploy. Gerada a partir do caderno visual, do parecer
 | DS63 | Sem conexão | Implementado | 3a6e151a | — | I (quadro "No aparelho / Espera a internet" e "Tentar novamente" sem bloquear o app; 24/12, conferido em tela 390 px) |
 | DS64 | Divergência Site × Entregas | Implementado | — | — | I (comparação Site × Entregas já existente; falta conferir na tela) |
 | DS65 | Identidade HML | Parcial | — | — | P (faixa e versão da homologação existem; conferir com o desenho) |
-| V31 Nova entrega | Cabeçalho com atalho de seções; origem em 5 quadros (DFL, iFood, 99Food, Keeta, Site com… | Parcial | c7f9fc61 | — | P |
+| V31 Nova entrega | Cabeçalho com atalho de seções; origem em 5 quadros (DFL, iFood, 99Food, Keeta, Site com… | Implementado (E01) | c7f9fc61 | — | I |
 | V31 plataforma | 3 quadros iFood/99Food/Keeta; "Importar com Ligeiro"; identificação (número, ID… | Implementado | c7f9fc61 | — | I |
-| V31B Cliente e endereço | Busca; nome; WhatsApp; endereço colável; Colar/Ditado/Localização; rua+número, bairro,… | Parcial | c7f9fc61 | — | P |
+| V31B Cliente e endereço | Busca; nome; WhatsApp; endereço colável; Colar/Ditado/Localização; rua+número, bairro,… | Implementado (E01) | c7f9fc61 | — | I |
 | V31C Valores, bebidas, pagamento | Bloco verde do valor; linha azul de bebidas; 4 formas em grade com selecionada marcada | Implementado | c7f9fc61 | — | I |
 | V31D Observações e avançadas | Observações; "Entrega urgente"; acordeão "Opções avançadas" (teste, operacional); total +… | Implementado | c7f9fc61 | — | I |
 | V31F Pedidos do Site | Cadeado; Ligeiro "Não precisa cadastrar novamente" + "Abrir pedidos do Site" | Implementado | c7f9fc61 | — | I |
+| Endereço × localização (24/12) | Bairro completado conserva o ponto; rua ou número pedem nova resolução; link por texto é refeito | Implementado | este lote | — | I |
 | V32 Nova rota | Nome; motoboy disponível × com rota em andamento; Ligeiro; responsável; troco inicial;… | Implementado | 73c55c6f | — | I |
 | V33 Menu "Ir para seção" (revisado, colorido) | Ícone e cor por seção; só seções do contexto; fecha por seleção, toque fora, voltar ou X | Implementado | — | — | I |
 | V34 Bebidas do pedido (revisado) | Busca; linha com ícone de garrafa/lata por cadastro; − quantidade +; não cadastrada em… | Implementado | — | — | I |

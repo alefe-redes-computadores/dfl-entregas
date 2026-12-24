@@ -670,7 +670,7 @@ function DeliveryDetailsContent() {
           status={<>
             <span className="inline-flex items-center justify-end gap-1.5 first-letter:uppercase">
               {mode==='external_delivery'?<ShoppingBag size={15}/>:<PaymentIcon size={15}/>}
-              {mode==='external_delivery'?'Recebimento pela plataforma':paymentConfirmed ? (delivery.payment_method==='pix'?'Pix confirmado':'Pagamento confirmado') : isCardPickup && delivery.completed ? 'Cartão · recebimento a conferir' : delivery.payment_method}
+              {mode==='external_delivery'?'Recebimento pela plataforma':paymentConfirmed ? (delivery.payment_method==='pix'?'Pix confirmado':'Pagamento confirmado') : isCardPickup && delivery.completed ? 'Cartão · recebimento a conferir' : ({pix:'Pix',cartao:'Cartão',dinheiro:'Dinheiro'} as Record<string,string>)[delivery.payment_method||'']||delivery.payment_method}
             </span>
             {paymentConfirmed && !cancelled && mode!=='external_delivery' && <span className="mt-0.5 block text-xs font-normal text-zinc-500">{redeliveryFeeDueCents(delivery) ? 'Não cobrar o pedido de novo' : 'Não cobrar'}</span>}
           </>} />

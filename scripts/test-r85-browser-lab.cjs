@@ -858,7 +858,7 @@ try{
         await choose('vii-a');
         assert.equal((await tel.inputValue()).replace(/\D/g,''),'34999991234');
         assert.equal(await note.inputValue(),'Somente A');
-        if(variant==='manual'){await tel.fill('34999991235');await note.fill('Digitado pelo operador');}
+        if(variant==='manual'){await tel.fill('34999991235');await f.locator('[data-extras-title]').click();await note.fill('Digitado pelo operador');}
         await f.locator('[data-identified-customer]').getByRole('button',{name:'Alterar'}).click();
         await choose('vii-b');
         assert.equal((await tel.inputValue()).replace(/\D/g,''),variant==='manual'?'34999991235':'');
@@ -1056,12 +1056,12 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
   assert.equal(await opt.count(),1,'single opt-in for a valid phone');
   assert(await opt.isChecked(),'new order defaults to marked consent choice');
   assert.equal(await page.getByRole('button',{name:'Confirmar autorização',exact:true}).count(),0,'no duplicate confirmation');
-  await page.getByRole('button',{name:'Cadastrar e autorizar avisos',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Salvar e autorizar avisos',exact:true}).waitFor();
   await opt.uncheck();
-  await page.getByRole('button',{name:'Cadastrar pedido',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Salvar entrega',exact:true}).waitFor();
   assert.equal(await opt.isChecked(),false,'operator can turn off all notices');
   await opt.check();
-  await page.getByRole('button',{name:'Cadastrar e autorizar avisos',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Salvar e autorizar avisos',exact:true}).waitFor();
   const mode=page.getByRole('group',{name:/Modalidade do pedido/});
   assert.equal(await mode.locator('[data-origin-id]').count(),0,'no repeated brand in logistics');
   const modalityIcons=await mode.locator('[data-modality-icon]').evaluateAll(nodes=>nodes.map(n=>({w:n.getBoundingClientRect().width,h:n.getBoundingClientRect().height,y:n.getBoundingClientRect().top})));
@@ -1076,7 +1076,7 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
   assert.equal((await input.inputValue()).replace(/\D/g,''),before,'phone survives pickup transition');
   await mode.getByRole('button',{name:'Entrega da plataforma',exact:true}).click();
   await page.getByText('Recebimento pela plataforma',{exact:true}).waitFor();
-  assert.equal(await page.getByRole('heading',{name:'Forma de pagamento',exact:true}).count(),0,'external marketplace has no direct payment controls');
+  assert.equal(await page.getByRole('heading',{name:'Pagamento',exact:true}).count(),0,'external marketplace has no direct payment controls');
   assert.equal(await page.getByText('Troco para (R$)',{exact:true}).count(),0,'external marketplace has no DFL change');
   await opt.waitFor();assert.equal(await opt.count(),1,'external delivery has a single kitchen-only consent');
   await mode.getByRole('button',{name:'Entrega DFL',exact:true}).click();

@@ -71,7 +71,7 @@ for(const marker of [
  'normalizeBeverageList(parsed.drinks)', 'Configurações avançadas · indicadores',
 ])check('editar preserva '+marker,edita.includes(marker));
 for(const marker of [
- 'normalizeBeverageList(item.drinks)',"isKeeta ? 'border-keeta/25",'Opções avançadas{(excludeFromReports||excludeCustomerMetrics)',
+ 'normalizeBeverageList(item.drinks)',"isKeeta ? 'border-keeta/25",'Opções adicionais','(isUrgent||excludeFromReports||excludeCustomerMetrics)',
  'Registro operacional','ownerIdentityAmongDrafts && <section',
  'if (isKeeta&&parsed.paymentMethod&&!parsed.paymentReview) setKeetaMethodKnown(true)',
 ])check('novo preserva '+marker,novo.includes(marker));

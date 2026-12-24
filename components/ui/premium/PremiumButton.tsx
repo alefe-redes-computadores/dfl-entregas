@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 
 /** Botão canônico ONE: uma ação primária por tela, estados desabilitados sólidos. */
-export type PremiumButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
+export type PremiumButtonVariant = 'primary' | 'success' | 'secondary' | 'ghost' | 'danger';
 export type PremiumButtonSize = 'sm' | 'md' | 'lg';
 
 const BASE =
@@ -9,6 +9,7 @@ const BASE =
 
 const VARIANTS: Record<PremiumButtonVariant, string> = {
   primary: 'bg-amber-500 text-zinc-950 shadow-lg shadow-amber-500/20 hover:bg-amber-400 disabled:bg-zinc-800 disabled:text-zinc-500 disabled:shadow-none',
+  success: 'bg-emerald-400 text-zinc-950 hover:bg-emerald-300 disabled:bg-zinc-800 disabled:text-zinc-500',
   secondary: 'border border-zinc-800 bg-zinc-900 text-zinc-100 hover:bg-zinc-800 disabled:bg-zinc-900/60 disabled:text-zinc-600',
   ghost: 'text-zinc-300 hover:bg-zinc-900 disabled:text-zinc-600',
   danger: 'border border-rose-500/30 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25 disabled:bg-zinc-900/60 disabled:text-zinc-600',

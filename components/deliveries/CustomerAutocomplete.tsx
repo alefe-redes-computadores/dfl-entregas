@@ -37,14 +37,15 @@ export function useCustomerHistory(deliveries:readonly Delivery[]){
  },[deliveries]);
 
 }
-export function IdentifiedCustomer({id,name,deliveries,onAlter}:{id:string;name:string;deliveries:readonly Delivery[];onAlter:()=>void}){
+export function IdentifiedCustomer({id,name,deliveries,addressCount=0,onAlter}:{id:string;name:string;deliveries:readonly Delivery[];addressCount?:number;onAlter:()=>void}){
  const row=useCustomerHistory(deliveries).get(id);
- return <div data-identified-customer aria-live="polite" className="flex items-center justify-between gap-2 rounded-xl bg-emerald-500/10 px-3 py-3">
-  <User size={20} className="shrink-0 text-emerald-300"/>
-  <div className="min-w-0 flex-1"><strong className="block break-words text-sm text-emerald-200">{name}</strong>
-   {row&&<div className="flex flex-wrap items-center gap-1 text-xs text-zinc-300">{row.count} {row.count===1?'pedido vinculado':'pedidos vinculados'}{[...row.channels].map(channel=><DeliveryOriginBadge key={channel} channel={channel} size="compact"/>)}</div>}
+ const facts=['Cliente existente',addressCount>0?addressCount+(addressCount===1?' endereço':' endereços'):'',row?row.count+(row.count===1?' pedido vinculado':' pedidos vinculados'):''].filter(Boolean).join(' · ');
+ return <div data-identified-customer aria-live="polite" className="flex items-center gap-3">
+  <User size={22} className="shrink-0 text-emerald-300" aria-hidden="true"/>
+  <div className="min-w-0 flex-1"><strong className="block break-words text-base font-bold text-zinc-50">{name}</strong>
+   <div className="flex flex-wrap items-center gap-1 text-xs text-zinc-400">{facts}{row&&[...row.channels].map(channel=><DeliveryOriginBadge key={channel} channel={channel} size="compact"/>)}</div>
   </div>
-  <button type="button" className="min-h-11 px-2 text-xs font-bold text-emerald-300" onClick={onAlter}>Alterar</button>
+  <button type="button" className="min-h-11 shrink-0 px-1 text-sm font-bold text-emerald-300" onClick={onAlter}>Alterar</button>
  </div>;
 }
 export function CustomerAutocomplete({value,onChange,onSelect,customers,deliveries=EMPTY,addressContext,strictMatch=false,linkedCustomerId,allowNew=true,showAddress=true,enablePlaces=false}:CustomerAutocompleteProps){

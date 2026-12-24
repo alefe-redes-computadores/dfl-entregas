@@ -41,12 +41,16 @@ export function OrderBeverageField({value,onChange,links,onLinksChange}:Props){
   const next=changeBeverageDraftQuantity(previous.draft,name,delta);
   return {...previous,draft:next,links:reconcileBeverageCatalogLinks(next,previous.links)};
  });
- return <div className="flex min-w-0 flex-col gap-1.5">
-   <button type="button" aria-label="Selecionar bebidas" data-beverage-summary={value} aria-haspopup="dialog" aria-expanded={editor!==null} onClick={()=>{setSearch('');setLimit(24);setShowDescription(false);setEditor({base:value,baseLinks:JSON.stringify(links||[]),draft:value,links:reconcileBeverageCatalogLinks(value,links)});}} className="flex min-h-14 w-full items-center gap-3 rounded-2xl bg-sky-500/[.08] px-3.5 py-2.5 text-left">
-     <GlassWater size={21} aria-hidden="true" className="shrink-0 text-sky-300"/>
-     <span className="min-w-0 flex-1"><b className="block text-sm text-zinc-100">Bebidas do pedido</b><small className="block break-words text-[11px] text-zinc-400">{value.trim()||'Identificar bebidas e quantidades'}</small></span>
-     <ChevronRight size={17} aria-hidden="true" className="shrink-0 text-sky-300"/>
-   </button>
+ const summary=reviewBeverageField(value);
+ return <div className="flex min-w-0 flex-col gap-1">
+   <div className="flex items-center justify-between gap-3">
+     <h2 className="text-base font-bold text-zinc-50">Pedido</h2>
+     <button type="button" aria-label="Selecionar bebidas" data-beverage-summary={value} aria-haspopup="dialog" aria-expanded={editor!==null} onClick={()=>{setSearch('');setLimit(24);setShowDescription(false);setEditor({base:value,baseLinks:JSON.stringify(links||[]),draft:value,links:reconcileBeverageCatalogLinks(value,links)});}} className="flex min-h-11 items-center gap-1 text-sm font-bold text-emerald-300"><Plus size={16} aria-hidden="true"/>Adicionar item</button>
+   </div>
+   {(summary.tokens.length>0||summary.unresolved.length>0)&&<ul className="space-y-1 text-sm text-zinc-100">
+     {summary.tokens.map(token=><li key={token.name} className="break-words">{token.qty}× {token.name}</li>)}
+     {summary.unresolved.map((piece,i)=><li key={'u'+i} className="break-words text-amber-200">{piece} · conferir</li>)}
+   </ul>}
    {editor!==null&&typeof document!=='undefined'&&createPortal(
    <div className="fixed inset-0 z-[360] flex items-end justify-center overflow-hidden bg-black/75 backdrop-blur-sm" onClick={dismiss}>
     <section ref={panel} role="dialog" aria-modal="true" aria-labelledby={id+'-title'} onClick={e=>e.stopPropagation()} className="flex max-h-[calc(100dvh-12px)] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] border border-zinc-700 bg-zinc-950 shadow-2xl">

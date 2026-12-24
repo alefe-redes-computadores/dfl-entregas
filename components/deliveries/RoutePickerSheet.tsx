@@ -1,15 +1,15 @@
 'use client';
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Bike, Check, ChevronRight, Plus, Search, X, Zap } from 'lucide-react';
+import { Bike, Check, ChevronRight, Plus, Route, Search, X, Zap } from 'lucide-react';
 import { useOperationalDialog } from '@/hooks/useOperationalDialog';
 import { temporalTouch } from '@/components/ui/TemporalSelectionSheet';
 
 export type RouteOption = { id: string; name: string; motoboy: string; started: boolean; destinations: string[] };
 
 /** DS22: rotas em montagem separadas das que já saíram; a escolha só vale ao confirmar. */
-export function RoutePickerSheet({ routes, selectedId, invalid, describedBy, onSelect, onCreate }: {
-  routes: RouteOption[]; selectedId: string; invalid?: boolean; describedBy?: string;
+export function RoutePickerSheet({ routes, selectedId, auto, invalid, describedBy, onSelect, onCreate }: {
+  routes: RouteOption[]; selectedId: string; auto?: boolean; invalid?: boolean; describedBy?: string;
   onSelect: (id: string) => void; onCreate: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -29,12 +29,12 @@ export function RoutePickerSheet({ routes, selectedId, invalid, describedBy, onS
   return <>
     <button type="button" aria-label="Selecionar rota" aria-haspopup="dialog" aria-expanded={open} aria-invalid={invalid} aria-describedby={describedBy}
       onClick={() => { temporalTouch(); setDraft(selectedId); setSearch(''); setShowDestinations(false); setOpen(true); }}
-      className={`flex min-h-14 w-full items-center gap-3 rounded-2xl px-4 py-2 text-left ${invalid ? 'border border-red-400 bg-red-500/5' : 'bg-emerald-500/[.09]'}`}>
-      <Bike size={19} className="shrink-0 text-emerald-300" aria-hidden="true" />
+      className={`flex min-h-14 w-full items-center gap-3 py-1 text-left ${invalid ? 'rounded-2xl border border-red-400 bg-red-500/5 px-3' : ''}`}>
+      <Route size={21} className="shrink-0 text-emerald-300" aria-hidden="true" />
       <span className="min-w-0 flex-1">
-        <span className={'block break-words text-sm font-semibold ' + 'text-zinc-100'}>{selected ? selected.name : 'Selecionar rota'}</span>
+        <span className="block break-words text-base font-bold text-zinc-50">{selected ? selected.name : 'Selecionar rota'}</span>
         {!selected && <span className="block text-xs text-zinc-400">Priorizar rotas em montagem</span>}
-        {selected && <span className="block text-xs text-zinc-400">{selected.motoboy} · {selected.started ? 'Na rua' : 'Montando'}</span>}
+        {selected && <span className="block text-xs text-zinc-400">{auto ? 'Selecionada automaticamente · ' : ''}{selected.motoboy} · {selected.started ? 'Na rua' : 'Montando'}</span>}
       </span>
       <ChevronRight size={18} className="shrink-0 text-zinc-400" aria-hidden="true" />
     </button>

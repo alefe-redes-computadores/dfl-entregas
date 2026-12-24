@@ -22,7 +22,8 @@ import {
   useState, useEffect, useMemo, useRef, Suspense, useDeferredValue } from 'react'; import { useRouter, useSearchParams } from 'next/navigation'; import {    ChevronLeft, Store,
   Smartphone, Trash2, Banknote, QrCode, CreditCard, ChevronDown,
   AlertTriangle, Navigation, CheckCircle2, Link2, Info,
-  Sparkles, ClipboardPaste, Bike, ShoppingBag, Plus, UsersRound
+  Sparkles, ClipboardPaste, Bike, ShoppingBag, Plus, UsersRound,
+  Map as MapIcon,
 } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import {captureEditDraft,editDraftStillCurrent,canRebaseSiteContact,type EditDraftRevision} from '@/lib/operation/edit-draft-revision';
@@ -37,10 +38,12 @@ import { customerPhones, customerAddresses, customerContactPayload } from '@/lib
 import type { CustomerPhone, CustomerAddress } from '@/types';
 import { AddressAutocomplete } from '@/components/deliveries/AddressAutocomplete';
 import { AddressParts } from '@/components/deliveries/AddressParts';
+import { DestinationCard } from '@/components/deliveries/DestinationCard';
 import { LocationEvidencePreview } from '@/components/deliveries/LocationEvidencePreview';
 import { extractCoordinatesFromUrl } from '@/lib/maps';
 import { normalizeAddressText } from '@/lib/maps';
-import { canonicalizeOperationalAddress, sameAddressPinAnchor } from '@/lib/operational-address';
+import { canonicalizeOperationalAddress } from '@/lib/operational-address';
+import { useResolvedPin } from '@/hooks/useResolvedPin';
 import { parseMarketplaceText } from '@/lib/operation/marketplace-text-parser';
 import { normalizeBeverageList,reconcileBeverageCatalogLinks,type BeverageCatalogLink } from '@/lib/operation/beverage-normalization';
 import { OrderBeverageField } from '@/components/deliveries/OrderBeverageField';
@@ -123,6 +126,7 @@ const [routeId, setRouteId] = useState('');
   // Bloco 3: Endereço e Satélite
   const [streetAddress, setStreetAddress] = useState('');
   const [mapsLink, setMapsLink] = useState('');
+  const locationPin=useResolvedPin(streetAddress,mapsLink);
   const [selectedAddressNeighborhood, setSelectedAddressNeighborhood] = useState('');
 
   // Bloco 4: Financeiro e Carga
@@ -574,6 +578,7 @@ const [routeId, setRouteId] = useState('');
   };
 
   const handleMapsLinkChange = (link: string) => {
+    if (!link) locationPin.forget();
     setMapsLink(link);
     const coords = extractCoordinatesFromUrl(link);
     if (coords) {
@@ -1058,7 +1063,7 @@ const [routeId, setRouteId] = useState('');
 
 
       {/* SELETOR DE ORIGEM */}
-      <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/40 p-3"><div className="mb-3 px-1"><p className="text-[10px] font-black text-zinc-400">Origem</p><p className="mt-1 text-sm font-black text-zinc-200">Canal do pedido</p></div><DeliveryOriginChoices origin={origin} siteOwned={currentDelivery?.source_system==='dfl_site'} manualChannel={manualCommercialChannel} onDirectChannel={channel=>setManualCommercialChannel(channel==='whatsapp'?'whatsapp':null)}>
+      <section><div className="mb-3 px-1"><p className="text-[10px] font-black text-zinc-400">Origem</p><p className="mt-1 text-sm font-black text-zinc-200">Canal do pedido</p></div><DeliveryOriginChoices origin={origin} siteOwned={currentDelivery?.source_system==='dfl_site'} manualChannel={manualCommercialChannel} onDirectChannel={channel=>setManualCommercialChannel(channel==='whatsapp'?'whatsapp':null)}>
         <DeliveryOriginChoice channel="ifood" disabled={currentDelivery?.source_system==='dfl_site'} selected={currentDelivery?.source_system!=='dfl_site'&&origin==='ifood'} onClick={() => { if(origin==='ifood')return; setOrigin('ifood'); setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'ifood'));setRouteId('');setOrderId('');setIfoodId('');setConfirmationCode(''); }}/>
         <DeliveryOriginChoice channel="food99" disabled={currentDelivery?.source_system==='dfl_site'} selected={currentDelivery?.source_system!=='dfl_site'&&origin==='food99'} onClick={()=>{if(origin==='food99')return;setOrigin('food99');setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'food99'));setRouteId('');setOrderId('');setIfoodId('');setConfirmationCode('');}}/>
         <DeliveryOriginChoice channel="keeta" disabled={currentDelivery?.source_system==='dfl_site'} selected={currentDelivery?.source_system!=='dfl_site'&&origin==='keeta'} onClick={()=>{if(origin==='keeta')return;setOrigin('keeta');setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'keeta'));setRouteId('');setOrderId('');setIfoodId('');setConfirmationCode('');}}/>
@@ -1129,7 +1134,7 @@ const [routeId, setRouteId] = useState('');
         </div>
       )}
 
-      <form ref={editFormRef} onSubmit={handleSubmit} noValidate data-pill-form="true" className="flex flex-col gap-5">
+      <form ref={editFormRef} onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
         {formIssue && (
           <div role="alert" aria-live="assertive" className="flex items-start gap-3 rounded-2xl border border-red-500/55 bg-red-500/[.105] p-3.5 shadow-[0_8px_26px_rgba(127,29,29,0.14)]">
             <AlertTriangle size={19} className="mt-0.5 shrink-0 text-red-400" />
@@ -1158,7 +1163,7 @@ const [routeId, setRouteId] = useState('');
             </div>
           )}
 
-        <section id="dfl-delivery-route" className={`rounded-[24px] border bg-zinc-900/35 p-4 transition-colors ${formIssue?.field === 'route' ? 'border-red-500/70 ring-1 ring-red-500/25' : 'border-zinc-800'}`}>
+        <section id="dfl-delivery-route" className={`border-t border-zinc-800 pt-5 ${formIssue?.field === 'route' ? 'rounded-2xl ring-1 ring-red-500/40' : ''}`}>
           <div className="mb-3">
             <p className="text-[10px] font-black text-sky-500">Logística</p>
             <p className="mt-1 text-sm font-black text-zinc-200">Rota responsável</p>
@@ -1322,9 +1327,9 @@ const [routeId, setRouteId] = useState('');
         )}
 
         {/* CLIENTE E WHATSAPP */}
-        <section className="flex flex-col gap-3 rounded-[24px] border border-zinc-800 bg-zinc-900/35 p-4">
+        <section className="flex flex-col gap-3 border-t border-zinc-800 pt-5">
           <div><p className="text-sm font-black text-zinc-100">Contato e identificação</p></div>
-          {selectedCustomerId?<IdentifiedCustomer id={selectedCustomerId} name={customerName} deliveries={deliveries} onAlter={()=>{
+          {selectedCustomerId?<IdentifiedCustomer id={selectedCustomerId} name={customerName} deliveries={deliveries} addressCount={(found=>found?customerAddresses(found).length:0)(customers.find(item=>item.id===selectedCustomerId))} onAlter={()=>{
             const before=restoreContact({name:customerName,phone,address:streetAddress,mapsLink,neighborhood:selectedAddressNeighborhood,observation},selectionReceipt,selectedCustomerId);
             setCustomerName(before.name);setPhone(before.phone);setStreetAddress(before.address);setMapsLink(before.mapsLink);
             setSelectedAddressNeighborhood(before.neighborhood);setObservation(before.observation);
@@ -1370,22 +1375,40 @@ const [routeId, setRouteId] = useState('');
         {fulfillmentMode === 'delivery' && (
           <>
         {/* ENDEREÇO E LINK MAPS */}
-        <section id="dfl-delivery-address" className={`flex flex-col gap-3 rounded-[24px] border bg-zinc-900/35 p-4 transition-colors ${formIssue?.field === 'address' ? 'border-red-500/70 ring-1 ring-red-500/25' : 'border-zinc-800'}`}>
-          <div><p className="text-sm font-black text-zinc-100">Endereço da entrega</p></div>
+        <section id="dfl-delivery-address" className={`flex flex-col gap-3 transition-colors ${formIssue?.field === 'address' ? 'rounded-2xl ring-1 ring-red-500/40' : ''}`}>
+          <h2 className="sr-only">Endereço de entrega</h2>
+          <DestinationCard key={(selectedCustomerId||'')+':'+(selectedPlace?.placeId||'')} address={streetAddress} neighborhood={selectedAddressNeighborhood} invalid={formIssue?.field === 'address'} origin={locationPin.origin} completed={locationPin.completed}
+            location={
+          <details data-delivery-location><summary title="Ver no mapa" className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-bold text-emerald-300"><MapIcon size={18} className="shrink-0" aria-hidden="true"/>Ver localização</summary><div className="mt-3 space-y-3">
+          <div className="flex flex-col gap-1.5 mt-1">
+            <label className="text-xs font-semibold text-zinc-400 flex items-center gap-1">
+              <Link2 size={13} className="text-sky-400" /> Link Manual / Coordenadas (Opcional)
+            </label>
+            <input
+              type="text"
+              placeholder="Link do Maps ou coordenadas"
+              value={mapsLink}
+              onChange={(e) => handleMapsLinkChange(e.target.value)}
+              className="h-12 rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
+            />
+          </div>
+<LocationEvidencePreview address={streetAddress} mapsLink={mapsLink} sourceLabel={origin==='ifood'?'iFood':origin==='food99'?'99Food':origin==='keeta'?'Keeta':'Loja'}/>
+          <NavigationLinkAssistance address={streetAddress} mapsLink={mapsLink} /></div></details>
+            }>
           <AddressAutocomplete
             value={streetAddress}
-            onChange={(next) => { setSelectedPlace(null);if (!sameAddressPinAnchor(streetAddress,next)) setMapsLink(''); setStreetAddress(next); setSelectedAddressNeighborhood(''); if (formIssue?.field === 'address') setFormIssue(null); }}
+            onChange={(next) => { setSelectedPlace(null);setMapsLink(locationPin.linkFor(next)); setStreetAddress(next); setSelectedAddressNeighborhood(''); if (formIssue?.field === 'address') setFormIssue(null); }}
             onNeighborhoodResolved={setSelectedAddressNeighborhood}
             onMapsLinkDetected={setMapsLink}
             placeholder="Ex: Rua Major Gote, 100, Bairro"
             label="Endereço da Entrega*"
           />
           <AddressParts value={streetAddress} onNeighborhood={setSelectedAddressNeighborhood}
-            onChange={(next) => { setSelectedPlace(null);if (!sameAddressPinAnchor(streetAddress,next)) setMapsLink(''); setStreetAddress(next); if (formIssue?.field === 'address') setFormIssue(null); }}/>
-
+            onChange={(next) => { setSelectedPlace(null);setMapsLink(locationPin.linkFor(next)); setStreetAddress(next); if (formIssue?.field === 'address') setFormIssue(null); }}/>
+          </DestinationCard>
           {(()=>{const found=splitAddressReference(streetAddress);return found&&<LigeiroNote domain="rotas" text={`“${found.reference}” parece referência, não endereço.`} action="Mover para a observação" onAction={()=>{setStreetAddress(found.address);setObservation(joinObservation(observation,found.reference));}}/>;})()}
           {formIssue?.field === 'address' && <p role="status" className="rounded-xl bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-300">{formIssue.message}</p>}
-          {addressAudit && (
+          {addressAudit && !['precise','good'].includes(addressAudit.status) && (
             <div className={`p-3 rounded-xl border transition-all flex items-start gap-2.5 ${
               addressAudit.status === 'precise'
                 ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
@@ -1409,28 +1432,14 @@ const [routeId, setRouteId] = useState('');
             </div>
           )}
 
-          <div className="flex flex-col gap-1.5 mt-1">
-            <label className="text-xs font-semibold text-zinc-400 flex items-center gap-1">
-              <Link2 size={13} className="text-sky-400" /> Link Manual / Coordenadas (Opcional)
-            </label>
-            <input
-              type="text"
-              placeholder="Link do Maps ou coordenadas"
-              value={mapsLink}
-              onChange={(e) => handleMapsLinkChange(e.target.value)}
-              className="h-12 rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
-            />
-          </div>
-          <details className="rounded-xl border border-zinc-800/70 bg-zinc-950/45 p-3"><summary className="cursor-pointer text-xs font-bold text-sky-300">Mapa e navegação (opcional)</summary><div className="mt-3 space-y-3"><LocationEvidencePreview address={streetAddress} mapsLink={mapsLink} sourceLabel={origin==='ifood'?'iFood':origin==='food99'?'99Food':origin==='keeta'?'Keeta':'Loja'}/>
-          <NavigationLinkAssistance address={streetAddress} mapsLink={mapsLink} /></div></details>
         </section>
 
           </>
         )}
         {/* FINANCEIRO, CARGA E OBS */}
-        <section className="flex flex-col gap-4 rounded-[24px] border border-zinc-800 bg-zinc-900/35 p-4">
+        <section className="flex flex-col gap-4 border-t border-zinc-800 pt-5">
           <div id="dfl-delivery-value"><p className="text-sm font-black text-zinc-100">Valor, pagamento e observações</p></div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="flex flex-col gap-3">
             <div className="flex flex-col gap-1.5">
               <label className="text-xs font-bold text-zinc-300">{origin==='ifood'&&hasIfoodSubsidy?'Cliente paga (R$)*':'Valor (R$)*'}</label>
               <input
@@ -1510,20 +1519,11 @@ const [routeId, setRouteId] = useState('');
 
           {platformManaged?<div className="rounded-2xl border border-sky-500/20 bg-sky-500/[.05] p-3"><p className="text-xs font-black text-sky-200">Recebimento pela plataforma</p><p className="mt-1 text-[11px] leading-relaxed text-zinc-400">O pagamento é administrado pela plataforma. Não há cobrança ou troco sob responsabilidade do motoboy DFL.</p></div>:<>
           <div className={`flex flex-col gap-2 transition-all duration-300 ${isPaid || splitEnabled ? 'opacity-40 grayscale pointer-events-none' : ''}`}>
-            <label className="text-xs font-semibold text-zinc-400">Forma de Pagamento</label>
-            <div className="grid grid-cols-3 gap-2">
-              <button type="button" onClick={() => { setPaymentMethod('dinheiro'); setIsPaid(false);setPixExplicit(false);setPixConversionNotify(false); }} className={`flex flex-col items-center justify-center gap-1.5 h-16 rounded-xl border-2 transition-all ${paymentMethod === 'dinheiro' ? 'border-amber-500 bg-amber-500/10 text-amber-500' : 'border-zinc-800 bg-zinc-900/50 text-zinc-400'}`}>
-                <Banknote size={20} />
-                <span className="text-xs font-bold">Dinheiro</span>
-              </button>
-              <button type="button" onClick={() => { setPaymentMethod('pix'); setChangeFor(''); }} className={`flex flex-col items-center justify-center gap-1.5 h-16 rounded-xl border-2 transition-all ${paymentMethod === 'pix' ? 'border-emerald-500 bg-emerald-500/10 text-emerald-500' : 'border-zinc-800 bg-zinc-900/50 text-zinc-400'}`}>
-                <QrCode size={20} />
-                <span className="text-xs font-bold">Pix</span>
-              </button>
-              <button type="button" onClick={() => { setPaymentMethod('cartao'); setIsPaid(false);setPixExplicit(false);setPixConversionNotify(false); }} className={`flex flex-col items-center justify-center gap-1.5 h-16 rounded-xl border-2 transition-all ${(paymentMethod as string) === 'cartao' ? 'border-sky-500 bg-sky-500/10 text-sky-500' : 'border-zinc-800 bg-zinc-900/50 text-zinc-400'}`}>
-                <CreditCard size={20} />
-                <span className="text-xs font-bold">Cartão</span>
-              </button>
+            <p className="text-base font-bold text-zinc-50">Pagamento</p>
+            <div role="group" aria-label="Forma de pagamento" className="flex flex-wrap gap-1">
+              <button type="button" aria-pressed={paymentMethod === 'pix'} onClick={() => { setPaymentMethod('pix'); setChangeFor(''); }} className={`min-h-11 rounded-full px-5 text-sm font-semibold ${paymentMethod === 'pix' ? 'bg-zinc-800 text-zinc-50' : 'text-zinc-400'}`}>Pix</button>
+              <button type="button" aria-pressed={(paymentMethod as string) === 'cartao'} onClick={() => { setPaymentMethod('cartao'); setIsPaid(false);setPixExplicit(false);setPixConversionNotify(false); }} className={`min-h-11 rounded-full px-5 text-sm font-semibold ${(paymentMethod as string) === 'cartao' ? 'bg-zinc-800 text-zinc-50' : 'text-zinc-400'}`}>Cartão</button>
+              <button type="button" aria-pressed={paymentMethod === 'dinheiro'} onClick={() => { setPaymentMethod('dinheiro'); setIsPaid(false);setPixExplicit(false);setPixConversionNotify(false); }} className={`min-h-11 rounded-full px-5 text-sm font-semibold ${paymentMethod === 'dinheiro' ? 'bg-zinc-800 text-zinc-50' : 'text-zinc-400'}`}>Dinheiro</button>
             </div>
           </div>
 

@@ -15,7 +15,8 @@ export function DeliverySectionMenu() {
   const go = (key: DeliverySectionKey) => {
     dismiss();
     const node = target(key);
-    if (node instanceof HTMLDetailsElement) node.open = true;
+    // A seção pode estar dentro de um grupo recolhido.
+    for (let box = node?.closest('details'); box; box = box.parentElement?.closest('details')) box.open = true;
     window.setTimeout(() => node?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
   };
   return <>
