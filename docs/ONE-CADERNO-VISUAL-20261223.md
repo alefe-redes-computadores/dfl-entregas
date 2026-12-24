@@ -75,7 +75,7 @@ Regras digitadas pelo dono: **o desenho da tela "Mais" (V74) é inferior ao atua
 | DS48 | Conferência da rota | contador e barra; itens marcáveis (pedidos, bebidas, troco, destinos); "Concluir conferência" só completo; regras existentes preservadas | N |
 | DS49 | Ações em lote | contagem, selecionados, só ações compatíveis com todos | N |
 | DS60 | Histórico do pedido | linha do tempo por tentativa, sem sobrescrever; atalho de comunicações | P (linha do tempo por tentativa e atalho de comunicações; 24/12) |
-| DS61 | Situações financeiras | pedido original, nova tentativa e remuneração do motoboy separados | P (quadro separado; o app ainda não registra cobrança da nova tentativa) |
+| DS61 | Situações financeiras | pedido original, nova tentativa e remuneração do motoboy separados | P (quadro separado; a taxa da nova tentativa já é registrada com aceite, 24/12; falta conferir a tela com o desenho) |
 | DS62 | Recuperação de rascunho | Ligeiro; "Continuar compra" / "Iniciar nova" sem apagar em silêncio | P (recuperação de compra existe; sem o visual do desenho) |
 | DS63 | Sem conexão | o que segue local × o que espera internet; "Tentar novamente"; não bloquear o app inteiro | P (recuperação de conexão e estados sem rede existem; sem o quadro local × internet) |
 | DS64 | Divergência Site × Entregas | valores lado a lado; "Revisar configurações"; nada muda sozinho | N |
