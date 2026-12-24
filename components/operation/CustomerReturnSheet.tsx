@@ -10,7 +10,7 @@ type Channel = 'whatsapp' | 'ligacao' | 'outro';
 export type CustomerReturnInput = { channel: Channel; mapsLink: string; point: { lat: number; lng: number } | null; reference: string; asksRetry: boolean };
 
 /** OI18: o que o cliente informou por fora do Site entra uma vez e vale no pedido, no histórico e na rota. */
-export function CustomerReturnSheet({ name, hasRequest, saving, onClose, onSave }: { name: string; hasRequest: boolean; saving: boolean; onClose: () => void; onSave: (input: CustomerReturnInput) => void }) {
+export function CustomerReturnSheet({ name, orderLabel, otherActive, hasRequest, saving, onClose, onSave }: { name: string; orderLabel: string; otherActive: string[]; hasRequest: boolean; saving: boolean; onClose: () => void; onSave: (input: CustomerReturnInput) => void }) {
   const [channel, setChannel] = useState<Channel>('whatsapp');
   const [link, setLink] = useState('');
   const [reference, setReference] = useState('');
@@ -27,6 +27,8 @@ export function CustomerReturnSheet({ name, hasRequest, saving, onClose, onSave 
           <div className="min-w-0"><h2 className="text-lg font-bold text-zinc-50">Atualizar informações</h2><p className="truncate text-xs text-zinc-400">{name}</p></div>
           <button ref={close} type="button" aria-label="Fechar" onClick={onClose} className="grid h-11 w-11 place-items-center rounded-full text-zinc-300"><X size={20}/></button>
         </div>
+        {/* OI13: com dois pedidos abertos, fica explícito em qual a informação entra. */}
+        {otherActive.length > 0 && <p data-other-orders className="rounded-xl bg-amber-500/10 p-3 text-xs text-amber-100">Vale só para {orderLabel}. Este cliente também tem {otherActive.join(', ')} em aberto.</p>}
         <p className="text-xs font-semibold text-zinc-400">Informação recebida por</p>
         <div className="grid grid-cols-3 gap-2">{([['whatsapp', 'WhatsApp'], ['ligacao', 'Ligação'], ['outro', 'Outro']] as const).map(([key, label]) =>
           <button key={key} type="button" aria-pressed={channel === key} onClick={() => setChannel(key)} className={`min-h-11 rounded-full text-xs font-bold ${channel === key ? 'bg-zinc-700 text-zinc-50' : 'bg-zinc-800/60 text-zinc-400'}`}>{label}</button>)}</div>

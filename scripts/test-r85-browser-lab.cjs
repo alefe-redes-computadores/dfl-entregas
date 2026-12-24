@@ -1823,6 +1823,13 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
       await returnsPage.screenshot({path:path.join(artifacts,`returns-${width}.png`),fullPage:true});
     }
     await returnsPage.setViewportSize({width:320,height:780});
+    await returnsPage.getByRole('button',{name:'Atualizar informações do cliente'}).first().click();
+    const update=returnsPage.getByRole('dialog',{name:'Atualizar informações'});
+    await update.getByLabel('Referências e observações').fill('Portão azul');
+    await returnsPage.screenshot({path:path.join(artifacts,'returns-update-320.png')});
+    assert.ok(await update.getByRole('button',{name:'Salvar atualização'}).isEnabled(),'manual update can be saved');
+    await update.getByRole('button',{name:'Fechar'}).click();
+    await update.waitFor({state:'hidden'});
     for(const summary of await returnsPage.getByText('Encerrar sem entregar').all())await summary.click();
     // Pedido pago: as três saídas do dinheiro precisam caber e trocar o campo.
     await returnsPage.getByLabel('Valor do reembolso em reais').first().waitFor();

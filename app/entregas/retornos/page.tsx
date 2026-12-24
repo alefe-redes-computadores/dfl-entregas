@@ -9,6 +9,7 @@ import { isSuperadminUid } from '@/lib/access/roles';
 import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 import { deliveryAttemptLabel } from '@/lib/delivery-attempts';
 import { currentRedeliveryRequest, decideRedelivery } from '@/lib/operation/redelivery-request';
+import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { CustomerReturnSheet } from '@/components/operation/CustomerReturnSheet';
 import { acceptManualFee, destinationPatch, pointLink, registerCustomerReturn } from '@/lib/operation/redelivery-destination';
 import { RedeliveryRequestPanel } from '@/components/operation/RedeliveryRequestPanel';
@@ -135,6 +136,6 @@ export default function DeliveryReturnsPage(){
       </section>
     </div>}
     {!pending.length&&<div role="status" className="flex flex-col items-center gap-1.5 rounded-2xl border border-zinc-800 bg-zinc-900/40 px-6 py-9 text-center"><span className="grid h-12 w-12 place-items-center rounded-full bg-emerald-500/10 text-emerald-300"><CheckCircle2 size={24}/></span><p className="mt-1 text-sm font-black text-zinc-100">Tudo em dia</p><p className="text-xs text-zinc-500">Nenhum pedido aguardando nova tentativa. As tentativas anteriores ficam no histórico dos pedidos.</p></div>}
-    {updating&&deliveries.find(x=>x.id===updating)&&(()=>{const target=deliveries.find(x=>x.id===updating)!;return <CustomerReturnSheet name={target.customer_name||'Cliente'} hasRequest={Boolean(currentRedeliveryRequest(target))} saving={busy===updating} onClose={()=>setUpdating(null)} onSave={input=>void onReturnInfo(updating,input)}/>;})()}
+    {updating&&deliveries.find(x=>x.id===updating)&&(()=>{const target=deliveries.find(x=>x.id===updating)!;const ref=(d:typeof target)=>{const code=String(d.external_order_id||d.order_id||d.ifood_id||'').trim();return code?'o pedido #'+code.replace(/^#/,''):'o pedido de '+(d.address_string||'endereço não informado');};const others=target.customer_id?deliveries.filter(x=>x.id!==target.id&&x.customer_id===target.customer_id&&!x.completed&&!x.operational_dismissed_at&&!isCancelledSiteDelivery(x)).map(ref):[];return <CustomerReturnSheet orderLabel={ref(target)} otherActive={others} name={target.customer_name||'Cliente'} hasRequest={Boolean(currentRedeliveryRequest(target))} saving={busy===updating} onClose={()=>setUpdating(null)} onSave={input=>void onReturnInfo(updating,input)}/>;})()}
   </main>;
 }

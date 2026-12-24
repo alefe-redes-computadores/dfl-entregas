@@ -14,12 +14,12 @@ Fonte: `Screenshots.zip` anexado pelo proprietário. **Regra do proprietário (2
 | Taxa adicional separada do pedido original | Implementada | `redelivery_fee_receipts`, detalhe financeiro |
 | Proteção contra duplicidade (venda, estoque, cobrança) | Implementada | retorno não cria pedido; baixa de bebida idempotente |
 | Realocação entre motoboys | Parcial | `moveRouteStop` existe; falta o resumo "o que será atualizado" |
-| Mensagens incrementais / "Copiar atualizações" / rota desatualizada | Parcial | há aviso de instruções alteradas na saída; falta copiar somente o que mudou |
+| Mensagens incrementais / "Copiar atualizações" / rota desatualizada | Implementada (24/12) | `route-updates.ts`; cartão da rota; a referência é a última cópia da rota unificada ou das atualizações |
 | Mensagens adaptativas ao cliente (três cenários) | Ausente | texto ao cliente é de autoridade do Guardian ONE |
-| Salvar o destino melhorado no cadastro, com autorização | Ausente | hoje vale só no pedido |
+| Salvar o destino melhorado no cadastro, com autorização | Implementada (24/12) | `LearnedDestinationCard` no detalhe do pedido concluído |
 | Reaproveitamento no próximo pedido e inteligência do cliente | Parcial | locais confirmados existem; falta o aprendizado vindo da retentativa |
-| Vincular atualização quando há dois pedidos ativos | Ausente | no registro manual o operador parte do retorno correto |
-| Central de notificações "Para resolver / Atividade" | Parcial | central existe; falta o agrupamento do pedido de retorno |
+| Vincular atualização quando há dois pedidos ativos | Implementada no registro manual (24/12) | a folha diz em qual pedido entra e quais outros seguem abertos; vínculo pelo BOT é Futura |
+| Central de notificações "Para resolver / Atividade" | Implementada (24/12) | aba Ações: o alerta de retorno nomeia quem pediu nova tentativa e se chegou localização |
 | Recebimento automático de localização pelo BOT | Futura | prancha: preparar contratos, sem implementar |
 | Envio automático de rotas, entregas e acertos | Futura | idem |
 

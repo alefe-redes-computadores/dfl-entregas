@@ -30,6 +30,7 @@ import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { manualOrderNoticeEligible } from '@/lib/integration/manualMessagingPolicy';
 import { isDeliveryFulfillment } from '@/lib/delivery-mode';
 import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
+import { currentRedeliveryRequest } from '@/lib/operation/redelivery-request';
 import { canAutoCloseRoute } from '@/lib/route-closure-eligibility';
 import { operationalAttentionTasks } from '@/lib/operational-attention';
 import { Inbox, Wallet } from 'lucide-react';
@@ -154,6 +155,7 @@ export function useOperationalActionProjection(routes:Route[],deliveries:Deliver
   const activeNoticeShiftDate=currentOpenShift({isOpen:shiftOpen,settlementShift},new Date())?.date;
   const missingNoticeConsent=useMemo(()=>allDeliveries.filter(d=>!d.completed&&!d.operational_dismissed_at&&!isCancelledSiteDelivery(d)&&d.source_system!=='dfl_site'&&!d.external_order_id&&!d.developer_test&&!d.owner_order_context&&!d.exclude_from_reports&&(d.notify_whatsapp!==true||d.manual_messaging_opt_in_v1!==true)&&[todayNoticeDay,activeNoticeShiftDate].includes(deliveryOperationalDateKey(d))&&manualOrderNoticeEligible({phone:d.phone||'',origin:d.origin||'',fulfillmentMode:d.fulfillment_mode||'',allowExternalKitchen:true})),[allDeliveries,todayNoticeDay,activeNoticeShiftDate]);
   const returns=useMemo(()=>allDeliveries.filter(d=>isAwaitingRedelivery(d)&&!isCancelledSiteDelivery(d)&&!d.operational_dismissed_at),[allDeliveries]);
+  const retryRequests=useMemo(()=>returns.filter(d=>currentRedeliveryRequest(d)?.status==='requested'),[returns]);
   const pendingSiteSync=useMemo(()=>allDeliveries.filter(d=>d.completed&&d.source_system==='dfl_site'&&d.site_completion_sync_pending===true&&!isCancelledSiteDelivery(d)),[allDeliveries]);
   const pixQueue=useMemo(()=>{const ids=new Set(operationalAttentionTasks(deliveries).filter(t=>t.kind==='pix_pending').map(t=>t.deliveryId));return orderPixQueue(deliveries.filter(d=>ids.has(d.id)),routes);},[deliveries,routes]);
   const pendingPix=pixQueue.list;
@@ -278,7 +280,8 @@ export function useOperationalActionProjection(routes:Route[],deliveries:Deliver
       priority: 40,
     },
     ...(globalAlerts?[
-      {key:'return-to-store',label:'Retornos aguardando nova tentativa',description:'Replaneje os pedidos que voltaram à loja.',count:returns.length,href:'/entregas/retornos',icon:AlertTriangle,tone:'amber' as const,priority:105},
+      // OI08: quando há pedido do cliente esperando decisão, o alerta diz quem pediu e o que chegou.
+      {key:'return-to-store',label:retryRequests.length===1?`${isPrivacyMode?'Cliente':(retryRequests[0].customer_name||'Cliente').split(' ')[0]} pediu nova tentativa`:retryRequests.length>1?`${retryRequests.length} clientes pediram nova tentativa`:'Retornos aguardando nova tentativa',description:retryRequests.length?(retryRequests.some(d=>d.redelivery_request?.location)?'Localização nova recebida. Analise a solicitação.':'Analise a solicitação para voltar à rota.'):'Replaneje os pedidos que voltaram à loja.',count:returns.length,href:'/entregas/retornos',icon:AlertTriangle,tone:'amber' as const,priority:retryRequests.length?108:105},
       {key:'site-completion-sync',label:'Baixas do Site aguardando sincronização',description:'Entrega salva; confira a integração sem repetir a baixa.',count:pendingSiteSync.length,href:'/mais/comunicacao',icon:ShieldAlert,tone:'amber' as const,priority:92},
       {key:'route-finish',label:'Rotas prontas para finalizar',description:'Todas as entregas ativas estão resolvidas; confirme o fechamento.',count:finishRoutes.length,href:'/rotas',icon:CheckCircle2,tone:'amber' as const,priority:91},
       {key:'pix-review',label:'Pix aguardando conferência',description:(pendingPix.length>1?`Comece pelo de ${pendingPix[0].customer_name||'cliente sem nome'} · ${pixQueue.reason.toLowerCase()}. `:pendingPix.length===1&&pendingPix[0]?`Pedido #${pendingPix[0].order_id||pendingPix[0].id.slice(-6)} · ${isPrivacyMode?'R$ •••':`R$ ${amountBR(Number(pendingPix[0].customer_charge??pendingPix[0].value??0))}`}. `:'')+'Confirme somente após verificar o recebimento.',count:pendingPix.length,href:deliveryActionHref(pendingPix[0]),icon:AlertTriangle,tone:'amber' as const,priority:94},
