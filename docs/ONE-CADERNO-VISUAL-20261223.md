@@ -54,7 +54,7 @@ Cada DS é a base única do app para aquela função; as cópias locais devem mi
 | DS21 | Informar quantidade | fardos + unidades avulsas, equivalente total; mesma base para kg, litros, caixas, pacotes e frações. | N |
 | DS22 | Selecionar rota | busca; "em montagem" (selecionada em verde, "Consultar destinos relacionados") separado de "em andamento"; Ligeiro; "Criar nova rota"; "Utilizar rota selecionada". | I (Nova entrega; demais trocas de rota pendentes) |
 | DS23 | Ações do pedido | editar, alterar rota, mensagem, compartilhar, histórico; "Cancelar pedido" separado, conforme estado e permissão. | N |
-| DS24 | Alterar observação | edição rápida com Ditado e Colar; "Salvar alteração". | N |
+| DS24 | Alterar observação | edição rápida com Ditado e Colar; "Salvar alteração". | I (detalhes do pedido; ditado só onde o aparelho oferece; falta conferir na tela) |
 | DS25 | Visualizador de documento | Reduzir, Ampliar, Salvar, Enviar; não move a página atrás. | N |
 | DS26 | Compartilhar rota | prévia com identidade DFL e paradas; "Copiar mensagem" e "WhatsApp". | N |
 | — | Cliente e endereço | busca única; filtros por origem; cliente expansível com endereços e relacionamento; aviso do Ligeiro quando há mais de um endereço; "Utilizar cliente e endereço". | N |

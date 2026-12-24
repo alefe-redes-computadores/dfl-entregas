@@ -22,7 +22,7 @@ Pré-requisito do próximo deploy. Gerada a partir do caderno visual, do parecer
 | DS21 | Informar quantidade | Não implementado | — | — | N |
 | DS22 | Selecionar rota | Implementado | 67f97956 | — | I (Nova entrega; demais trocas de rota pendentes) |
 | DS23 | Ações do pedido | Não implementado | — | — | N |
-| DS24 | Alterar observação | Não implementado | — | — | N |
+| DS24 | Alterar observação | Implementado | — | — | I (detalhes do pedido; ditado só onde o aparelho oferece; falta conferir na tela) |
 | DS25 | Visualizador de documento | Não implementado | — | — | N |
 | DS26 | Compartilhar rota | Não implementado | — | — | N |
 | DS45 | Identificar pedido | Implementado | 13c13585 | — | I (iFood e 99Food; Keeta segue em texto porque o número comercial aceita letras hoje) |
