@@ -115,7 +115,7 @@ export function HmlTesterGate({ uid, fallback, logout, onGranted, children }: { 
     <>
       <details role="region" aria-label="Homologação" className="group border-b border-amber-500/25 bg-zinc-950 px-4 text-xs text-zinc-300">
         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2">
-          <span className="min-w-0 flex-1 truncate"><span className="font-bold text-amber-200">Homologação</span><span className="text-zinc-500"> · dados fictícios · {info?.candidate}</span></span>
+          <span className="min-w-0 flex-1 truncate"><span className="font-bold text-amber-200">Homologação</span><span className="text-zinc-500"> · dados fictícios{info?.candidate ? ` · compilação ${info.candidate}` : ''}</span></span>
           <span className="shrink-0 font-semibold text-zinc-400 group-open:text-amber-200">Opções</span>
         </summary>
         <p className="pb-2 text-zinc-500">Envio real bloqueado. Os cenários são fictícios e podem ser alterados à vontade.</p>

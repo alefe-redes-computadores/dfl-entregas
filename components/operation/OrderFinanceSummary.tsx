@@ -42,7 +42,7 @@ export function OrderFinanceSummary({ delivery, amount, confirmed, status, note 
         <p className="mt-0.5 text-2xl font-black tabular-nums text-zinc-50">{amount}</p>
         {note}
       </div>
-      <div className={`min-w-0 max-w-[55%] text-right text-sm font-bold ${confirmed ? 'text-emerald-300' : 'text-zinc-200'}`}>{status}</div>
+      <div className={`min-w-0 max-w-[55%] text-right text-sm font-bold ${confirmed ? 'text-emerald-300' : 'text-zinc-200'}`}>{status}{confirmed && due > 0 && <p className="mt-1 text-xs font-normal text-zinc-400">Não cobrar o pedido novamente</p>}</div>
     </div>
     {accepted > 0 && <div className="mt-3 border-t border-zinc-800 pt-3">
       <div className="flex items-start justify-between gap-3">
@@ -53,9 +53,9 @@ export function OrderFinanceSummary({ delivery, amount, confirmed, status, note 
         <p className={`text-xl font-black tabular-nums ${due ? 'text-amber-300' : 'text-zinc-100'}`}>{brl(accepted)}</p>
       </div>
       {due > 0 && !delivery.completed && <p className="mt-2 text-xs text-zinc-400">Aceita pelo cliente: cobre na entrega. O valor do pedido não muda.</p>}
-      {due > 0 && delivery.completed && <div className="mt-3">
-        <p className="flex items-center gap-2 text-xs font-bold text-zinc-200"><Wallet size={15} className="text-amber-300" aria-hidden="true" />Entregue, mas a taxa ainda não foi registrada</p>
-        <p className="mt-1 text-xs text-zinc-500">Só o que for registrado entra no acerto.</p>
+      {due > 0 && delivery.completed && <div className="mt-3 rounded-2xl bg-amber-400/[.07] p-3">
+        <p className="flex items-center gap-2 text-sm font-bold text-zinc-100"><Wallet size={16} className="text-amber-300" aria-hidden="true" />Registrar recebimento</p>
+        <p className="mt-1 text-xs text-zinc-400">Entregue, mas a taxa ainda não foi registrada. Só o registrado entra no acerto.</p>
         <div className="mt-2 grid grid-cols-3 gap-2">{methods.map(([method, label, Icon]) =>
           <button key={method} type="button" disabled={busy} onClick={() => void receive(method, label)} className="flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl bg-amber-400/10 text-xs font-bold text-zinc-100 active:bg-amber-400/20 disabled:opacity-50"><Icon size={17} className="text-amber-300" aria-hidden="true" />{label}</button>)}</div>
       </div>}

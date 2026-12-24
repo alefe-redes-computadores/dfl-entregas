@@ -18,7 +18,7 @@ Pré-requisito do próximo deploy. Gerada a partir do caderno visual, do parecer
 | DS06 | Seletor pesquisável universal | Implementado | 19776f51, 659a5d42, 8e0953da | test-pr33-audit-contract.cjs | I |
 | DS07 | Confirmações e avisos | Implementado | a0f69c92, 461985ec, d3035cf1 | — | I |
 | DS09 | Informar valor | Implementado | 78d17afe | — | I (MoneyKeypadSheet em Nova despesa e Nova entrega; falta conferir outros campos de alta frequência) |
-| DS20 | Confirmar entrega (iFood) | Parcial | — | — | P (o app prepara e copia os dados e abre o portal do iFood; sem teclado próprio, porque o código é digitado no site do iFood) |
+| DS20 | Confirmar entrega (iFood) | Parcial | — | — | P (teclado próprio para o código, 24/12; digitar não confirma a entrega no iFood; conferido em 320 e 390 px) |
 | DS21 | Informar quantidade | Implementado | e04256ec | — | I (fardos e unidades avulsas juntos na movimentação, com total; 24/12) |
 | DS22 | Selecionar rota | Implementado | 67f97956 | — | I (Nova entrega; demais trocas de rota pendentes) |
 | DS23 | Ações do pedido | Parcial | e04256ec | — | P (compartilhar e histórico no menu do pedido, 24/12; "Cancelar" manual não existe como operação; menu conferido em 390 px) |
@@ -31,11 +31,11 @@ Pré-requisito do próximo deploy. Gerada a partir do caderno visual, do parecer
 | DS48 | Conferência da rota | Implementado | — | — | I (conferência de saída já existente; falta conferir na tela) |
 | DS49 | Ações em lote | Parcial | — | — | P (seleção em lote em compras e clientes duplicados; sem ações em lote para pedidos) |
 | DS60 | Histórico do pedido | Parcial | dfe496c6 | test-order-attempt-history.cjs | P (linha do tempo por tentativa e atalho de comunicações; 24/12) |
-| DS61 | Situações financeiras | Parcial | dfe496c6 | test-order-attempt-history.cjs | P (quadro separado; a taxa da nova tentativa já é registrada com aceite, 24/12; falta conferir a tela com o desenho) |
+| DS61 | Situações financeiras | Parcial | dfe496c6 | test-order-attempt-history.cjs | P (ficha conferida com o desenho em 24/12; "Registrar recebimento" e "Não cobrar o pedido novamente") |
 | DS62 | Recuperação de rascunho | Implementado | — | — | I (Ligeiro "Recuperei sua compra" com continuar ou iniciar nova, confirmando antes de apagar; 24/12) |
 | DS63 | Sem conexão | Implementado | 3a6e151a | — | I (quadro "No aparelho / Espera a internet" e "Tentar novamente" sem bloquear o app; 24/12, conferido em tela 390 px) |
 | DS64 | Divergência Site × Entregas | Implementado | — | — | I (comparação Site × Entregas já existente; falta conferir na tela) |
-| DS65 | Identidade HML | Parcial | — | — | P (faixa e versão da homologação existem; conferir com o desenho) |
+| DS65 | Identidade HML | Parcial | — | — | P (faixa, dados fictícios e código da compilação, 24/12) |
 | V31 Nova entrega | Cabeçalho com atalho de seções; origem em 5 quadros (DFL, iFood, 99Food, Keeta, Site com… | Implementado (E01) | c7f9fc61 | — | I |
 | V31 plataforma | 3 quadros iFood/99Food/Keeta; "Importar com Ligeiro"; identificação (número, ID… | Implementado | c7f9fc61 | — | I |
 | V31B Cliente e endereço | Busca; nome; WhatsApp; endereço colável; Colar/Ditado/Localização; rua+número, bairro,… | Implementado (E01) | c7f9fc61 | — | I |
@@ -55,11 +55,11 @@ Pré-requisito do próximo deploy. Gerada a partir do caderno visual, do parecer
 | V45 Ficha do fornecedor | Contato/Endereço/Comprar; históricos e coletas | Parcial | 3432c0d0 | — | P (tela refeita 24/12; conferir com o desenho) |
 | V46 Inteligência de preços | Produto selecionado, último preço, histórico; Ligeiro; evolução, comparação, variações;… | Parcial | b1cba16d | — | P (tela refeita 24/12; conferir com o desenho) |
 | V65 | DFL Intelligence | Implementado | 3a6e151a | — | I (período e destaque do Ligeiro com os números dos Relatórios no topo; 24/12, conferido em tela 390 px) |
-| V66 | Ligeiro | Parcial | — | test-r220-urgent-ux.cjs, verify-v66-balcao-haptics.cjs | P (Panorama ganhou "Atenção agora" com os fatos reais do Ligeiro; faltam busca própria e abas Oportunidades/Histórico) |
+| V66 | Ligeiro | Parcial | — | test-r220-urgent-ux.cjs, verify-v66-balcao-haptics.cjs | P (busca própria e Atenção/Oportunidades/Histórico, 24/12; só dados reais) |
 | V67 | Relatórios | Implementado | f0b628ed | verify-stock-supercirurgia-v2.cjs, verify-v67-stock-weekday.cjs | I, aguardando validação (barras por origem, temas e exportação em PDF no topo) |
 | V68/V69 | Avisos e Atividade | Implementado | — | — | I, aguardando validação (busca em Avisos e em Atividade; itens resolvidos somem sozinhos) |
 | V70 | Saúde do aplicativo | Implementado | 3a6e151a | — | I (dados locais, armazenamento e proteção na mesma tela da saúde dos serviços; 24/12, conferido em tela 390 px) |
-| V71 | Sincronização | Parcial | — | — | P (diagnóstico mostra o caminho das alterações: aguardando, sem confirmação, confirmadas, falhas; sem tela própria de sincronização) |
+| V71 | Sincronização | Parcial | — | — | P (tela própria em Mais > Diagnóstico > Sincronização, 24/12; não reenvia nada) |
 | V72 | Diagnóstico | Implementado | — | verify-v72-settlement-experience.cjs | I, aguardando validação (seções e informações técnicas recolhidas) |
 | V73 | Serviços | Implementado | — | verify-v73-operational-intelligence.cjs | I, aguardando validação (uma linha que abre por conexão e verificação de todos os serviços) |
 
