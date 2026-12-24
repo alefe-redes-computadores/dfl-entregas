@@ -83,12 +83,12 @@ Regras digitadas pelo dono: **o desenho da tela "Mais" (V74) é inferior ao atua
 | — | Transições | 100–280 ms, sem sombras residuais nem saltos | N |
 | V65 | DFL Intelligence | período; destaque do Ligeiro com números confirmados; análises por tema | P (Inteligência existe em Mais; falta o período e o destaque com números no topo) |
 | V66 | Ligeiro | busca; Atenção/Oportunidades/Histórico; só o que a operação real indicar | P (Panorama ganhou "Atenção agora" com os fatos reais do Ligeiro; faltam busca própria e abas Oportunidades/Histórico) |
-| V67 | Relatórios | período; pedidos por origem em barras; Ligeiro; temas; exportação sem pop-up | P (barras por origem e temas na visão geral; exportação no topo pendente) |
+| V67 | Relatórios | período; pedidos por origem em barras; Ligeiro; temas; exportação sem pop-up | I, aguardando validação (barras por origem, temas e exportação em PDF no topo) |
 | V68/V69 | Avisos e Atividade | abas, busca, filtros; erro antigo recuperado não vira problema atual | P (Atividade com busca, filtros e agrupamento; Avisos sem busca e sem histórico de resolvidos) |
-| V70 | Saúde do aplicativo | estados inicial/saudável/atenção; "Verificar agora" | P (saúde e diagnóstico existem; sem a tela única com os três estados) |
-| V71 | Sincronização | pendente/enviando/confirmada; local × envio × confirmação, conforme a arquitetura real | P (pendências e confirmações no diagnóstico; sem tela própria de sincronização) |
-| V72 | Diagnóstico | resumo, seções e informações técnicas recolhidas | P (diagnóstico local com seções; informações técnicas a recolher) |
-| V73 | Serviços | um acordeão por conexão; Ligeiro só com divergência ou falha | P (Saúde dos serviços com uma linha que abre por conexão; falta "Verificar todos" conforme o desenho) |
+| V70 | Saúde do aplicativo | estados inicial/saudável/atenção; "Verificar agora" | P (saúde dos serviços ganhou o destaque central nos três estados; faltam as linhas de dados locais, armazenamento e proteção na mesma tela) |
+| V71 | Sincronização | pendente/enviando/confirmada; local × envio × confirmação, conforme a arquitetura real | P (diagnóstico mostra o caminho das alterações: aguardando, sem confirmação, confirmadas, falhas; sem tela própria de sincronização) |
+| V72 | Diagnóstico | resumo, seções e informações técnicas recolhidas | I, aguardando validação (seções e informações técnicas recolhidas) |
+| V73 | Serviços | um acordeão por conexão; Ligeiro só com divergência ou falha | I, aguardando validação (uma linha que abre por conexão e verificação de todos os serviços) |
 
 ## Lote 5 (6 imagens) e mandato "Transversal Experience, Design System & Operational Intelligence Gold"
 

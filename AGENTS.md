@@ -115,3 +115,13 @@ Autorização para acelerar otimiza a execução e nunca reduz o que já foi aut
 5. Nenhum executor reduz escopo; redução só com autorização expressa do proprietário.
 
 Vale para executores, auditores e sucessores. As demais determinações continuam.
+
+## Gate de evolução perceptível (determinação do proprietário, 24/12/2026)
+
+Obrigatório antes de cada homologação (Muse ou proprietário).
+
+1. Identidade: comprovar que HEAD certificado, artefato construído, deploy HML e versão exibida na tela são o mesmo commit. O selo de homologação mostra a revisão.
+2. Antes × depois: para cada superfície já reprovada, evidência comparando com o desenho GOLD e os pareceres do Muse.
+3. Alteração interna, mais código, troca de componente ou CI verde não comprovam evolução; ela precisa ser funcional, visual, contextual e performática.
+4. Sem reduzir escopo por aceleração e sem perder o que já foi reconhecido como bom.
+5. Não encaminhar como pronta uma candidata com divergência conhecida e solucionável; o homologador não redescobre problema já registrado.

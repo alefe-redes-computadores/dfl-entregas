@@ -3,7 +3,7 @@ import { LigeiroNote } from '@/components/assistant/LigeiroNote';
 import {useState} from 'react';
 import {useAppStore} from '@/store/useAppStore';
 import {isHmlOperator} from '@/lib/access/roles';
-import {Activity,Server,ShoppingBag,MessageCircle,Smartphone,Workflow,RefreshCw,Database,ShieldCheck,ChevronRight,Clock3,AlertTriangle} from 'lucide-react';
+import {Activity,Server,ShoppingBag,MessageCircle,Smartphone,Workflow,RefreshCw,Database,ShieldCheck,ShieldAlert,Shield,ChevronRight,Clock3,AlertTriangle} from 'lucide-react';
 import {useRouter} from 'next/navigation';
 import {toast} from '@/lib/operational-toast';
 import {useLiveHealth} from '@/lib/operation/client/live-health-client';
@@ -26,7 +26,7 @@ function LiveHealthDetails(){
  const episodes=history.filter(e=>episodesFilter==='all'||(episodesFilter==='active'?e.endedAt===null:e.endedAt!==null));
  return <div className="space-y-3">
   <section aria-label="Resumo de saúde" className={'rounded-2xl border p-4 '+(summary.tone==='amber'?'border-amber-500/25 bg-amber-500/[.06]':summary.tone==='green'?'border-emerald-500/25 bg-emerald-500/[.06]':'border-zinc-700 bg-zinc-900/70')}>
-   <div className="flex gap-3"><Activity size={22} className={'shrink-0 '+(summary.tone==='amber'?'text-amber-300':'text-sky-300')}/><div className="min-w-0"><h2 className="text-sm font-black">{summary.title}</h2><p className="mt-1 text-xs leading-relaxed text-zinc-400">{summary.detail}</p></div></div>
+   <div data-health-hero={summary.tone} className="flex flex-col items-center gap-2 py-2 text-center">{summary.tone==='amber'?<ShieldAlert size={34} strokeWidth={1.6} className="text-amber-300" aria-hidden="true"/>:summary.tone==='green'?<ShieldCheck size={34} strokeWidth={1.6} className="text-emerald-300" aria-hidden="true"/>:<Shield size={34} strokeWidth={1.6} className="text-sky-300" aria-hidden="true"/>}<h2 className="text-base font-bold text-zinc-50">{summary.title}</h2><p className="text-xs leading-relaxed text-zinc-400">{summary.detail}</p></div>
    <button type="button" disabled={state.busy||state.offline} onClick={()=>{const before=state.attemptAt;void refresh()?.then(next=>{if(next.attemptAt===before)toast.info('Resultado recente reaproveitado',{description:'Uma nova consulta é liberada em instantes.'});});}} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-sky-500/25 bg-sky-500/10 px-3 text-xs font-bold text-sky-200 disabled:opacity-50"><RefreshCw size={16} className={state.busy?'animate-spin':''}/>{state.busy?'Consultando…':'Verificar serviços'}</button>
   </section>
   {(()=>{const affected=rows.filter(r=>r.state==='attention'||r.state==='unavailable'||r.state==='recovering');return affected.length?<LigeiroNote domain="rotas" text={`${affected.map(r=>r.label).join(', ')}: ${affected.length===1?'pede':'pedem'} atenção.`} action="Abrir o diagnóstico" onAction={()=>router.push(withCurrentOperationalReturnTo('/mais/diagnostico',true))}/>:null;})()}

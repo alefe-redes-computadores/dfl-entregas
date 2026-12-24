@@ -4,7 +4,7 @@ import {withCurrentOperationalReturnTo} from '@/lib/native/navigation';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {useOperationalDialog} from '@/hooks/useOperationalDialog';
-import {Bell,X,CheckCircle2,Inbox,Clock3,ClipboardCheck,Bike} from 'lucide-react';
+import {Bell,X,CheckCircle2,Inbox,Clock3,ClipboardCheck,Bike,Search} from 'lucide-react';
 import {useRouter} from 'next/navigation';
 import {useAppStore} from '@/store/useAppStore';
 import {OperationalCommandCenterView,useOperationalActionProjection,type OperationalActionProjection} from '@/components/home/OperationalCommandCenter';
@@ -116,20 +116,24 @@ export function OperationalNotifications({onClose,scope,projection,reminders}:{o
  <button type="button" onClick={()=>{onClose();router.push(withCurrentOperationalReturnTo('/mais/notificacoes?tab='+(hasActions?'actions':'inbox'),true));}} className="mt-4 min-h-11 w-full rounded-xl border border-zinc-700 text-xs font-bold text-zinc-300"><Inbox size={16} className="mr-2 inline text-sky-300"/> Abrir central completa</button></div></div>,document.body);
 }
 
-export function OperationalAlertActions({scope,projection,reminders,onNavigate}:{scope:{routes:Route[];deliveries:Delivery[]};projection:OperationalActionProjection;reminders:DeferredReminders;onNavigate?:()=>void}){
+export function OperationalAlertActions({scope,projection,reminders,onNavigate,searchable=false}:{scope:{routes:Route[];deliveries:Delivery[]};projection:OperationalActionProjection;reminders:DeferredReminders;onNavigate?:()=>void;searchable?:boolean}){
  const router=useRouter();
- const cashChecks=useCashChecks();
+ const [query,setQuery]=useState('');
+ const plain=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ const matches=(value:string)=>!query.trim()||plain(value).includes(plain(query.trim()));
+ const rows=projection.visibleActionRows.filter(row=>matches(row.label+' '+row.description));
+ const cashChecks=useCashChecks().filter(({signal})=>matches(signal.title+' caixa troco'));
  const lowStock=useAppStore(s=>s.stockProducts.filter(stockBelowConfiguredMinimum).length);
- const visibleStock=lowStock>0&&!reminders.stock;
+ const visibleStock=lowStock>0&&!reminders.stock&&matches('produtos abaixo do mínimo estoque reposição');
  const deferredStock=lowStock>0&&reminders.stock;
  const deferredConsent=Boolean(projection.actionQueues['notice-consent']?.length)&&reminders.consent;
  const deferredCount=Number(deferredStock)+Number(deferredConsent);
- return <div className="space-y-3">{cashChecks.length>0&&<section aria-label="Caixa a conferir" className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[.05] px-3 pb-1 pt-1">{cashChecks.map(({signal,href})=><LigeiroNote key={signal.id} domain="financeiro" text={`${signal.title}: troco acima do fundo.`} action="Conferir" onAction={()=>{onNavigate?.();router.push(withCurrentOperationalReturnTo(href,true));}}/>)}</section>}{visibleStock&&<section aria-label="Conferência de estoque" className="mb-3 space-y-2 rounded-2xl border border-amber-500/25 bg-amber-500/[.05] p-3">
+ return <div className="space-y-3">{searchable&&<label className="flex min-h-11 items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 px-3"><Search size={16} className="text-zinc-500" aria-hidden="true"/><input aria-label="Buscar avisos" placeholder="Buscar avisos" value={query} onChange={e=>setQuery(e.target.value)} className="min-w-0 flex-1 bg-transparent text-xs text-zinc-100 outline-none"/></label>}{cashChecks.length>0&&<section aria-label="Caixa a conferir" className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[.05] px-3 pb-1 pt-1">{cashChecks.map(({signal,href})=><LigeiroNote key={signal.id} domain="financeiro" text={`${signal.title}: troco acima do fundo.`} action="Conferir" onAction={()=>{onNavigate?.();router.push(withCurrentOperationalReturnTo(href,true));}}/>)}</section>}{visibleStock&&<section aria-label="Conferência de estoque" className="mb-3 space-y-2 rounded-2xl border border-amber-500/25 bg-amber-500/[.05] p-3">
  <div className="flex items-center gap-2"><ClipboardCheck size={20} className="shrink-0 text-amber-300"/><div><p className="text-xs font-black text-zinc-100">{lowStock} {lowStock===1?'produto abaixo':'produtos abaixo'} do mínimo</p><p className="mt-1 text-[11px] text-zinc-400">Confira as quantidades ou organize a reposição. O alerta some quando o estoque atingir o mínimo.</p></div></div>
  <div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>{onNavigate?.();router.push(withCurrentOperationalReturnTo('/estoque?filter=baixo&review=1',true));}} className="min-h-11 rounded-xl bg-amber-400 px-2 text-xs font-black text-zinc-950">Conferir estoque</button><button type="button" onClick={()=>reminders.defer('stock-low')} className="min-h-11 rounded-xl border border-zinc-700 px-2 text-xs font-bold text-zinc-300"><Clock3 size={14} className="mr-1 inline"/> Adiar 1h</button></div>
- </section>}{projection.visibleActionRows.length>0&&<OperationalCommandCenterView routes={scope.routes} deliveries={scope.deliveries} projection={projection} alertsOnly onNavigate={onNavigate} onDeferOptional={()=>reminders.defer('notice-consent')}/>}
+ </section>}{rows.length>0&&<OperationalCommandCenterView routes={scope.routes} deliveries={scope.deliveries} projection={{...projection,visibleActionRows:rows}} alertsOnly onNavigate={onNavigate} onDeferOptional={()=>reminders.defer('notice-consent')}/>}
  {deferredCount>0&&<details open={!visibleStock&&!projection.visibleActionRows.length} className="mt-3 rounded-xl border border-zinc-800 p-3"><summary className="cursor-pointer text-xs font-bold text-zinc-300"><Clock3 size={15} className="mr-2 inline text-zinc-400"/>Adiados neste aparelho · {deferredCount}</summary><p className="mt-2 text-[11px] text-zinc-500">Voltam em até 1 hora ou se os dados mudarem. Nenhuma pendência foi concluída.</p>{deferredStock&&<button type="button" onClick={()=>reminders.restore('stock-low')} className="mt-2 min-h-11 w-full rounded-lg border border-zinc-700 px-2 text-left text-xs font-bold text-amber-200">Reativar alerta de estoque</button>}{deferredConsent&&<button type="button" onClick={()=>reminders.restore('notice-consent')} className="mt-2 min-h-11 w-full rounded-lg border border-zinc-700 px-2 text-left text-xs font-bold text-sky-200">Reativar lembrete de avisos</button>}</details>}
- {!cashChecks.length&&!visibleStock&&!projection.visibleActionRows.length&&!deferredCount&&<div className="rounded-2xl border border-emerald-500/20 p-4 text-center text-xs font-bold text-emerald-300">Nenhuma ação pendente.</div>}
+ {!cashChecks.length&&!visibleStock&&!rows.length&&!deferredCount&&<div className="rounded-2xl border border-emerald-500/20 p-4 text-center text-xs font-bold text-emerald-300">{query.trim()?'Nenhum aviso corresponde à busca.':'Nenhuma ação pendente.'}</div>}
  <RecentRouteActivity routes={scope.routes} onOpen={()=>{onNavigate?.();router.push(withCurrentOperationalReturnTo('/rotas',true));}}/>
  </div>;
 }

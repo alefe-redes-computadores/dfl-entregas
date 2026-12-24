@@ -11,6 +11,7 @@ import {
   BarChart3,
   Bike,
   CalendarDays,
+  Share2,
   ChevronDown,
   ChevronLeft,
   Clock3,
@@ -34,6 +35,8 @@ import { ReportTopicLinks } from '@/components/reports/ReportTopicLinks';
 import { DataQualityCard } from '@/components/reports/DataQualityCard';
 import { NeighborhoodAuditPanel } from '@/components/reports/NeighborhoodAuditPanel';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { toast } from '@/lib/operational-toast';
+import { exportTextReportPdf } from '@/lib/reports/text-report-pdf';
 import { FilterSheet } from '@/components/ui/FilterSheet';
 import { ReportDrilldownSheet } from '@/components/reports/ReportDrilldownSheet';
 import { ReportIntelligencePanel } from '@/components/reports/ReportIntelligencePanel';
@@ -154,9 +157,23 @@ export default function RelatoriosPage() {
   const topNeighborhood = model.neighborhoods[0];
   const topMotoboy = model.motoboys[0];
 
+  const exportSummary=async()=>{
+    if(!model.origins.length){toast.info('Não há pedidos neste período para exportar.');return;}
+    try{
+      const result=await exportTextReportPdf(`dfl-relatorio-${periodKey}.pdf`,`Relatorio DFL - ${currentPeriodLabel}`,[
+        {text:'Pedidos no periodo',right:String(model.origins.reduce((sum,item)=>sum+item.count,0)),strong:true},
+        {text:'Receita',right:money(model.metrics.totalRevenue),strong:true},
+        {text:'Entregas em rota',right:String(model.metrics.totalDeliveries)},
+        {text:'Pedidos por origem',strong:true},
+        ...model.origins.map(item=>({text:item.key,right:String(item.count)})),
+      ]);
+      toast.success(result==='shared'?'Relatório pronto para enviar.':'Relatório baixado.');
+    }catch{toast.error('Não foi possível gerar o relatório.');}
+  };
+
   return (
     <div className="relative flex flex-col gap-3 pb-28">
-      <PageHeader root title="Relatórios" to="/" rootDescription="Desempenho da operação" action={<button type="button" onClick={()=>setPeriodOpen(true)} className="flex min-h-11 items-center gap-1.5 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3 text-xs font-bold text-emerald-300"><CalendarDays size={15}/>{currentPeriodLabel}<ChevronDown size={15}/></button>}/>
+      <PageHeader root title="Relatórios" to="/" rootDescription="Desempenho da operação" action={<div className="flex items-center gap-2"><button type="button" aria-label="Exportar resumo em PDF" onClick={()=>void exportSummary()} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-zinc-800 text-zinc-300"><Share2 size={16}/></button><button type="button" onClick={()=>setPeriodOpen(true)} className="flex min-h-11 items-center gap-1.5 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3 text-xs font-bold text-emerald-300"><CalendarDays size={15}/>{currentPeriodLabel}<ChevronDown size={15}/></button></div>}/>
 
       {activeTab !== 'geral' && (
       <section className="rounded-[24px] border border-zinc-800/80 bg-zinc-900/50 p-1.5">

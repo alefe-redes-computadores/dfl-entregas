@@ -246,3 +246,10 @@ Recebido o adendo Guardian R10 amplo (G01–G03, DV01–DV04, BA01–BA07, LI01�
 - RET01 (Entregas): encerramento distingue sem pagamento, devolvido, devolução pendente e valor mantido por acordo; pendência aparece em Retornos e no Ligeiro. Pedido do Site segue cancelado pelo Admin do Site (distinção operacional × comercial para ele depende de contrato).
 - RET03 (Entregas): campo ausente preserva, vazio remove; repetição idêntica não reabre decisão. O lado do Site (RET02/RET03/RET04) é do executor do Site.
 - DV01: `font-black` e `font-extrabold` renderizam 600 por `tailwind.config.ts`; nenhum peso acima de 700 é exibido.
+
+## 24/12/2026 13:2x UTC — gate de evolução perceptível: identidade das publicações
+
+- Homologação (`dfl-entregas-tracking-hml`): última publicação é `31f91eb2` (deploy dpl_Fcf1mrKj55gi7QjFffS8NxaAwsRy, 12:44 UTC). A anterior era `3cd0cfe3`, de 23/12, 98 commits antes.
+- Produção (`dfl-entregas`): `d36a8789` (main, PR #32). Nada deste trabalho chegou lá; o app normal aberto pelo proprietário é o antigo por definição.
+- Ainda não se sabe qual endereço ou instalação o proprietário abriu. O selo de homologação passa a mostrar a revisão.
+- Pendente do gate: publicar a candidata atual e produzir o antes × depois por superfície reprovada.
