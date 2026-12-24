@@ -7,6 +7,7 @@ import { readWriteJournal, WRITE_JOURNAL_EVENT, writeJournalSummary, type WriteK
 import { mayReconcileAfterReconnect, RECONNECT_DELAY_MS } from '@/lib/operation/reconnect-policy';
 import { useServerQueuePending } from '@/hooks/useServerQueuePending';
 import { LOCAL_SNAPSHOT_EVENT, localSnapshotProblem, type LocalSnapshotProblem } from '@/lib/store/operationalPersistStorage';
+import { toast } from '@/lib/operational-toast';
 import { supersededRecovery } from '@/lib/operation/operational-sync-attempt';
 
 const KIND_LABEL:Record<WriteKind,string>={delivery:'Pedido',route_order:'Ordem da rota',purchase:'Compra',stock_movement:'Movimentação de estoque',stock_integration:'Baixa de estoque',route_departure:'Saída de rota',delivery_completion:'Conclusão de entrega'};
@@ -109,6 +110,11 @@ export function ConnectivityRecovery() {
            pending ? `${pending} ${pending===1?'gravação':'gravações'} aguardando resposta. A posição visual não é prova de sincronização.` :
            'O envio segue automaticamente. Não apague os dados do app antes disso.'}
         </p>
+        {!online&&<div className="mt-2 grid grid-cols-2 gap-2 text-[11px] leading-relaxed">
+          <p className="rounded-lg bg-zinc-950/40 p-2"><strong className="block text-emerald-300">No aparelho</strong>Consultar o que já carregou e manter rascunhos.</p>
+          <p className="rounded-lg bg-zinc-950/40 p-2"><strong className="block text-amber-200">Espera a internet</strong>Confirmar gravações, Site e mensagens.</p>
+        </div>}
+        {!online&&<button type="button" onClick={()=>{if(navigator.onLine===false)toast.error('Ainda sem conexão.');else window.dispatchEvent(new Event('online'));}} className="mt-1 min-h-11 text-[11px] font-bold text-amber-100 underline underline-offset-2">Tentar novamente</button>}
         {open.length>0&&<details data-ligeiro-sync className="mt-1"><summary className="flex min-h-11 cursor-pointer items-center text-[11px] font-bold text-amber-100">Ver o que falta confirmar</summary>
           <ul className="space-y-1 pb-1">{open.slice(-6).map(entry=><li key={entry.token} className="flex justify-between gap-3 text-[11px] text-amber-200/90"><span className="min-w-0">{KIND_LABEL[entry.kind]} · {clock(entry.at)}</span><span className="shrink-0 font-semibold">{entry.status==='pending'?'Aguardando':'Conferir'}</span></li>)}</ul>
         </details>}

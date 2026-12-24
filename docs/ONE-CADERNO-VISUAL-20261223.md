@@ -77,15 +77,15 @@ Regras digitadas pelo dono: **o desenho da tela "Mais" (V74) é inferior ao atua
 | DS60 | Histórico do pedido | linha do tempo por tentativa, sem sobrescrever; atalho de comunicações | P (linha do tempo por tentativa e atalho de comunicações; 24/12) |
 | DS61 | Situações financeiras | pedido original, nova tentativa e remuneração do motoboy separados | P (quadro separado; a taxa da nova tentativa já é registrada com aceite, 24/12; falta conferir a tela com o desenho) |
 | DS62 | Recuperação de rascunho | Ligeiro; "Continuar compra" / "Iniciar nova" sem apagar em silêncio | P (recuperação de compra existe; sem o visual do desenho) |
-| DS63 | Sem conexão | o que segue local × o que espera internet; "Tentar novamente"; não bloquear o app inteiro | P (recuperação de conexão e estados sem rede existem; sem o quadro local × internet) |
+| DS63 | Sem conexão | o que segue local × o que espera internet; "Tentar novamente"; não bloquear o app inteiro | I (quadro "No aparelho / Espera a internet" e "Tentar novamente" sem bloquear o app; 24/12, conferido em tela 390 px) |
 | DS64 | Divergência Site × Entregas | valores lado a lado; "Revisar configurações"; nada muda sozinho | I (comparação Site × Entregas já existente; falta conferir na tela) |
 | DS65 | Identidade HML | faixa de ambiente, versão, compilação, dados de teste | P (faixa e versão da homologação existem; conferir com o desenho) |
 | — | Transições | 100–280 ms, sem sombras residuais nem saltos | N |
-| V65 | DFL Intelligence | período; destaque do Ligeiro com números confirmados; análises por tema | P (Inteligência existe em Mais; falta o período e o destaque com números no topo) |
+| V65 | DFL Intelligence | período; destaque do Ligeiro com números confirmados; análises por tema | I (período e destaque do Ligeiro com os números dos Relatórios no topo; 24/12, conferido em tela 390 px) |
 | V66 | Ligeiro | busca; Atenção/Oportunidades/Histórico; só o que a operação real indicar | P (Panorama ganhou "Atenção agora" com os fatos reais do Ligeiro; faltam busca própria e abas Oportunidades/Histórico) |
 | V67 | Relatórios | período; pedidos por origem em barras; Ligeiro; temas; exportação sem pop-up | I, aguardando validação (barras por origem, temas e exportação em PDF no topo) |
 | V68/V69 | Avisos e Atividade | abas, busca, filtros; erro antigo recuperado não vira problema atual | I, aguardando validação (busca em Avisos e em Atividade; itens resolvidos somem sozinhos) |
-| V70 | Saúde do aplicativo | estados inicial/saudável/atenção; "Verificar agora" | P (saúde dos serviços ganhou o destaque central nos três estados; faltam as linhas de dados locais, armazenamento e proteção na mesma tela) |
+| V70 | Saúde do aplicativo | estados inicial/saudável/atenção; "Verificar agora" | I (dados locais, armazenamento e proteção na mesma tela da saúde dos serviços; 24/12, conferido em tela 390 px) |
 | V71 | Sincronização | pendente/enviando/confirmada; local × envio × confirmação, conforme a arquitetura real | P (diagnóstico mostra o caminho das alterações: aguardando, sem confirmação, confirmadas, falhas; sem tela própria de sincronização) |
 | V72 | Diagnóstico | resumo, seções e informações técnicas recolhidas | I, aguardando validação (seções e informações técnicas recolhidas) |
 | V73 | Serviços | um acordeão por conexão; Ligeiro só com divergência ou falha | I, aguardando validação (uma linha que abre por conexão e verificação de todos os serviços) |
@@ -97,7 +97,7 @@ Mandato em `ONE-MANDATO-TRANSVERSAL-EXPERIENCE-GOLD-20261223.md`. Novos: DS45 e 
 | Ref | Superfície | Estrutura exigida | Estado |
 |---|---|---|---|
 | DS45 | Identificar pedido | plataforma; número em casas (iFood 4 + ID 8; Keeta 4; 99Food 6); colar; teclado próprio; preserva zeros. Conferir prefixos, importadores e histórico antes de restringir; formato completo não é validação | I (iFood e 99Food; Keeta segue em texto porque o número comercial aceita letras hoje) |
-| DS46 | Pedido duplicado | Ligeiro "Já existe um pedido com essa identificação"; registro encontrado; corrigir número, consultar o existente, voltar | P (ID iFood já carregado; recusa do servidor segue em aviso) |
+| DS46 | Pedido duplicado | Ligeiro "Já existe um pedido com essa identificação"; registro encontrado; corrigir número, consultar o existente, voltar | I (diálogo de pedido duplicado com consultar e corrigir; recusa vinda do servidor aparece em aviso) |
 
 ## VF65 — Diagnóstico que não respondia a todas as verificações (homologação física do dono, 23/12/2026)
 
