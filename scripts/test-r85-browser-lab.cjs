@@ -609,6 +609,8 @@ try{
     await receipt.getByRole('button',{name:'Fechar importação'}).click();
     await receipt.waitFor({state:'hidden'});
     assert.equal(await page.getByText('Importado do cupom',{exact:true}).count(),0,'cancel did not change purchase items');
+    // V41: data, situação, comprador e pagamento ficam em "Dados da compra"; frete em "Custos adicionais".
+    await page.locator('[data-purchase-section="data"] > summary').click();
     // GOLD temporal: real selector, exact minutes, cancel and re-open without stale state.
     const temporalTrigger=page.getByRole('button',{name:'Selecionar data e hora da compra'});
     await temporalTrigger.waitFor();
@@ -646,6 +648,7 @@ try{
     await supplierDialog.waitFor({state:'hidden'});
     await supplierPicker.locator('[data-supplier-icon="bread"]').waitFor();
     assert.match(await supplierPicker.innerText(),/Padaria Laboratório/);
+    await page.locator('[data-purchase-section="costs"] > summary').click();
     await page.getByRole('button',{name:'Motoboy',exact:true}).click();
     await page.getByRole('button',{name:'Motoboy da Rota 0',exact:true}).waitFor();
     await page.getByText(/A compra cria uma Rota 0 de coleta/).waitFor();
