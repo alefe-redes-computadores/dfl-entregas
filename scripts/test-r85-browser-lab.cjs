@@ -479,6 +479,31 @@ try{
   await page.getByRole('button',{name:'Filtrar por motoboy',exact:true}).click();await page.getByRole('option',{name:'Toda a equipe',exact:true}).click();
   await routeHeader.waitFor();
   if(await routeHeader.getAttribute('aria-expanded')!=='true')await routeHeader.click();
+  // Toque em área livre abre a ficha sem expandir; arraste à direita expande sem navegar.
+  const surface=route.locator('[data-dfl-op-surface="true"]').first();
+  const expandedBefore=await surface.getByRole('button',{name:'Expandir detalhes da parada'}).count();
+  await surface.click({position:{x:24,y:70}});
+  await page.waitForURL(u=>u.pathname==='/entregas/details'&&u.searchParams.get('id')==='fixture-stop');
+  await page.getByRole('button',{name:'Voltar',exact:true}).click();
+  await page.waitForURL(u=>u.pathname==='/');
+  await routeHeader.waitFor();
+  if(await routeHeader.getAttribute('aria-expanded')!=='true')await routeHeader.click();
+  assert.equal(await surface.getByRole('button',{name:'Expandir detalhes da parada'}).count(),expandedBefore,'tap does not expand the stop');
+  if(expandedBefore){
+    await surface.scrollIntoViewIfNeeded();
+    const box=await surface.boundingBox(),cdp=await page.context().newCDPSession(page);
+    const y=box.y+Math.min(70,box.height/2),touch=(type,x)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:x===undefined?[]:[{x,y}]});
+    await touch('touchStart',box.x+24);
+    for(let step=1;step<=8;step++)await touch('touchMove',box.x+24+step*20);
+    await touch('touchEnd');
+    await surface.getByRole('button',{name:'Minimizar esta parada'}).waitFor({state:'attached'});
+    assert.equal(new URL(page.url()).pathname,'/','swipe does not open the order');
+    await page.waitForTimeout(400);
+    await surface.getByRole('button',{name:'Minimizar esta parada'}).focus();
+    await page.keyboard.press('Enter');
+    await surface.getByRole('button',{name:'Expandir detalhes da parada'}).waitFor();
+    await cdp.detach();
+  }
   await route.getByRole('button',{name:'Abrir ficha do pedido',exact:true}).click();
   await page.waitForURL(u=>u.pathname==='/entregas/details'&&u.searchParams.get('id')==='fixture-stop');
   await page.getByRole('heading',{name:'Cliente Laboratório'}).waitFor();

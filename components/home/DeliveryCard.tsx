@@ -743,10 +743,23 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
     swipeAxis.current = null;
   };
 
+  /** Toque em qualquer área do pedido abre a ficha dele; expandir é o arraste para a direita. */
+  const openOrderDetails = (orderId: string) => {
+    if (isSwiping || suppressCardClick.current) return;
+    impact(ImpactStyle.Light);
+    router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(orderId)}${operationalDateQuery}`, true));
+  };
+  const isCardBackground = (event: React.MouseEvent) => {
+    const target = event.target as HTMLElement;
+    // Folhas e diálogos em portal propagam eventos pelo React; só conta o que está dentro do cartão.
+    return event.currentTarget.contains(target) && !target.closest('button, a, input, textarea, select, label, summary, details, [data-no-card-swipe="true"]');
+  };
+
   const handleTouchStart = (e: React.TouchEvent) => {
     if (e.touches.length !== 1 || completionBusy || reorderBusyRef.current) return;
     const target = e.target as HTMLElement;
-    if (target.closest('button, a, input, textarea, select, [data-no-card-swipe="true"]')) return;
+    // O nome do cliente abre a ficha no toque, mas também aceita o arraste como o restante do cartão.
+    if (!target.closest('[data-card-open]') && target.closest('button, a, input, textarea, select, [data-no-card-swipe="true"]')) return;
     const touch = e.touches[0];
     touchStartX.current = touch.clientX;
     touchStartY.current = touch.clientY;
@@ -932,13 +945,9 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
           ref={swipeSurfaceRef}
           data-dfl-op-surface="true"
           onClick={(event) => {
-            const target = event.target as HTMLElement;
-            // Toque no cartão abre/recolhe os detalhes da parada; o gesto lateral faz o mesmo.
-            // A ficha individual do pedido fica em "Ver pedido". Nunca roubar cliques de
-            // botoes, links, checklists e formularios.
-            if (isSwiping || suppressCardClick.current || target.closest('button, a, input, textarea, select, summary, details, [data-no-card-swipe="true"]')) return;
-            impact(ImpactStyle.Light);
-            toggleDeliveryExpansion(delivery.id, !isExpanded);
+            if (!isCardBackground(event)) return;
+            event.stopPropagation();
+            openOrderDetails(delivery.id);
           }}
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
@@ -968,7 +977,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                 {orderLocked && <span className="mb-1 inline-flex w-fit items-center gap-1 rounded-md border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-200" aria-label="Parada fixada na ordem"><Pin size={12} aria-hidden="true"/> Posição fixada</span>}
                 <div className="flex justify-between items-start">
                   <div className="flex min-w-0 max-w-[54%] flex-col items-start gap-1">
-                    <button type="button" data-no-card-swipe="true" onClick={event=>{event.stopPropagation();impact(ImpactStyle.Light);router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(delivery.id)}${operationalDateQuery}`,true));}} aria-label="Abrir ficha do pedido" className="min-h-8 max-w-full line-clamp-2 break-words text-left font-heading text-[13px] font-black leading-snug tracking-tight text-zinc-50 [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-sky-400">
+                    <button type="button" data-card-open="true" onClick={event=>{event.stopPropagation();openOrderDetails(delivery.id);}} aria-label="Abrir ficha do pedido" className="min-h-8 max-w-full line-clamp-2 break-words text-left font-heading text-[13px] font-black leading-snug tracking-tight text-zinc-50 [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-sky-400">
                       {isGroupedStop
                         ? groupedDeliveries.every(item => item.customer_id === delivery.customer_id)
                           ? `${deliveryCustomerDisplayName(delivery,customer?.name)} (${groupedDeliveries.length})`
@@ -1045,7 +1054,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                         const itemPayment = deriveDeliveryPaymentState(item);
                         const paymentLabel = itemPayment === 'paid' ? 'Pago' : itemPayment === 'pending' ? 'Pix pendente' : item.payment_method === 'dinheiro' ? (item.change_for ? `Cobrar dinheiro · troco p/ ${isPrivacyMode ? 'R$ •••' : `R$ ${amountBR(item.change_for)}`}` : 'Cobrar dinheiro') : item.payment_method === 'pix' ? 'Cobrar Pix' : 'Cobrar cartão';
                         return (
-                          <div key={item.id} className="flex flex-wrap items-start gap-2 rounded-xl border border-zinc-800/80 bg-zinc-950/55 p-3">
+                          <div key={item.id} data-card-order-row="true" onClick={event=>{if(!isCardBackground(event))return;event.stopPropagation();openOrderDetails(item.id);}} className="flex flex-wrap items-start gap-2 rounded-xl border border-zinc-800/80 bg-zinc-950/55 p-3">
                             <span className={clsx("flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[9px] font-black", item.completed ? "bg-emerald-500/10 text-emerald-400" : "bg-red-500/10 text-red-300")}>{item.completed ? '✓' : index + 1}</span>
                             <div className="min-w-0 flex-1">
                               <p className="break-words text-xs font-black text-zinc-100">
