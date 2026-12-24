@@ -268,3 +268,7 @@ Em aberto: desenho aprovado do menu Adicionar (+) ainda não localizado (procura
 - Desenho do menu do botão "+": não consta nos pacotes AREA01 e REDESIGN.
 
 - Retentativas (contrato bilateral, 24/12): ausente mantém; texto vazio ou localização nula remove; `clear` continua aceito. Certificado em conjunto com o código do Site (candidata atual e anterior). Sem mudança necessária no Site.
+
+## Lote 24/12 certificado em `a57fe962`
+Tipos e suíte locais, laboratório de telas nas 5 larguras e CI do GitHub aprovados. Conferidos na imagem: Retornos, destino do cliente, data e horário em abas, Nova Entrega e Estoque. **Não conferido na imagem:** a folha "Atualizar informações" aberta (incluir no laboratório). Homologação pedida com este registro; não é certificação física.
+Próximo lote: "Amanhã" não faz sentido em "Quando aconteceu a compra?"; salvar destino melhorado no cadastro; copiar só o que mudou na rota; vincular atualização com dois pedidos; "Para resolver" nas notificações.
