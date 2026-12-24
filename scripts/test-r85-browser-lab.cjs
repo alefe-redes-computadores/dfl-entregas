@@ -1169,6 +1169,9 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
   await page.screenshot({path:path.join(artifacts,'intelligence-radar-'+width+'.png'),fullPage:true});
   await page.goto(base+'/estoque/fornecedores',{waitUntil:'domcontentloaded',timeout:120000});
   await page.getByRole('heading',{name:'Fornecedores'}).waitFor();
+  await page.getByRole('button',{name:/Padaria Laboratório/}).first().click();
+  await page.getByRole('heading',{name:'Fornecedor',exact:true}).waitFor();
+  await page.screenshot({path:path.join(artifacts,'supplier-record-'+width+'.png'),fullPage:true});
   await page.getByRole('button',{name:'Editar Padaria Laboratório'}).click();
   const supplierEditor=page.getByRole('dialog',{name:'Editar fornecedor'});
   const supplierProfile=supplierEditor.locator('details').filter({hasText:'Ícone e cor do perfil'});
@@ -1346,7 +1349,7 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
   await page.screenshot({path:path.join(artifacts,'collection-destination-'+width+'.png'),fullPage:true});
   await page.getByRole('button',{name:'Padaria Laboratório',exact:true}).click();
   await page.waitForURL(u=>u.pathname==='/estoque/fornecedores'&&u.searchParams.get('id')==='fixture-bakery');
-  await page.getByText('Fornecedor vinculado à compra',{exact:false}).waitFor();
+  await page.getByRole('heading',{name:'Fornecedor',exact:true}).waitFor();
   assert.equal(await page.getByRole('button',{name:'Editar Padaria Laboratório'}).count(),1,'exact supplier selected by ID');
   await page.getByRole('button',{name:'Voltar',exact:true}).click();
   await page.waitForURL(u=>u.pathname==='/abastecimentos/detalhes'&&u.searchParams.get('id')==='fixture-collection');
@@ -1926,6 +1929,8 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     await viPage.goto(base+'/abastecimentos/detalhes?id=vi-purchase-fixture',{waitUntil:'domcontentloaded',timeout:120000});
     await viPage.getByRole('button',{name:'Abrir produto vinculado',exact:false}).click();
     await viPage.waitForURL(u=>u.pathname==='/estoque/detalhes'&&u.searchParams.get('id')==='fixture-ok');
+    await viPage.screenshot({path:path.join(artifacts,'vi-stock-record-'+width+'.png'),fullPage:true});
+    await viPage.locator('summary').filter({hasText:'Compras e fornecedores'}).click();
     const history=viPage.getByRole('region',{name:'Compras vinculadas'});
     await history.getByRole('button',{name:/Compras vinculadas/}).click();
     const purchase=history.getByRole('button',{name:/Padaria Laboratório/});
