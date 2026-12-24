@@ -42,6 +42,10 @@ const PERIOD_DAYS: Partial<Record<ReportPeriodKey, number>> = {
 
 const PERIOD_LABELS: Record<ReportPeriodKey, string> = {
   today: 'Hoje',
+  yesterday: 'Ontem',
+  month: 'Este mês',
+  lastMonth: 'Mês anterior',
+  custom: 'Período escolhido',
   '7d': 'Últimos 7 dias',
   '14d': 'Últimos 14 dias',
   '30d': 'Últimos 30 dias',
@@ -95,12 +99,55 @@ function normalizeNeighborhood(customer: Customer | null): string | null {
   return neighborhoodForReport(customer?.neighborhood);
 }
 
+const brDay = (key: string) => key.split('-').reverse().slice(0, 2).join('/');
+
+/** Recortes de calendário (DS04); a janela anterior tem a mesma duração, para a comparação ser justa. */
+function calendarRange(key: ReportPeriodKey, today: string, custom?: { startKey: string; endKey: string }) {
+  const firstOfMonth = (day: string) => `${day.slice(0, 8)}01`;
+  if (key === 'yesterday') {
+    const day = shiftDateKey(today, -1), before = shiftDateKey(today, -2);
+    return { startKey: day, endKey: day, previousStartKey: before, previousEndKey: before };
+  }
+  if (key === 'month') {
+    const startKey = firstOfMonth(today);
+    const lastPrevious = shiftDateKey(startKey, -1), previousStartKey = firstOfMonth(lastPrevious);
+    const sameDay = `${lastPrevious.slice(0, 8)}${today.slice(8)}`;
+    return { startKey, endKey: today, previousStartKey, previousEndKey: sameDay < lastPrevious ? sameDay : lastPrevious };
+  }
+  if (key === 'lastMonth') {
+    const endKey = shiftDateKey(firstOfMonth(today), -1), startKey = firstOfMonth(endKey);
+    const previousEndKey = shiftDateKey(startKey, -1);
+    return { startKey, endKey, previousStartKey: firstOfMonth(previousEndKey), previousEndKey };
+  }
+  if (key === 'custom' && custom?.startKey && custom.endKey) {
+    const [startKey, endKey] = [custom.startKey, custom.endKey].sort();
+    let previousStartKey = shiftDateKey(startKey, -1);
+    const previousEndKey = previousStartKey;
+    for (let day = startKey; day < endKey; day = shiftDateKey(day, 1)) previousStartKey = shiftDateKey(previousStartKey, -1);
+    return { startKey, endKey, previousStartKey, previousEndKey };
+  }
+  return null;
+}
+
 function buildPeriod(
   key: ReportPeriodKey,
   normalized: ReportDelivery[],
+  custom?: { startKey: string; endKey: string },
 ): ReportPeriod {
   const endKey = todayKey();
   const days = PERIOD_DAYS[key];
+
+  const range = calendarRange(key, endKey, custom);
+  if (range) {
+    return {
+      key,
+      label: key === 'custom' ? `${brDay(range.startKey)} a ${brDay(range.endKey)}` : PERIOD_LABELS[key],
+      start: dateFromKey(range.startKey),
+      end: dateFromKey(range.endKey),
+      previousStart: dateFromKey(range.previousStartKey),
+      previousEnd: dateFromKey(range.previousEndKey),
+    };
+  }
 
   if (days) {
     const startKey = shiftDateKey(endKey, -(days - 1));
@@ -540,6 +587,7 @@ export function buildReportModel(input: {
   ownerUid?: string;
   stockSupplies: StockSupply[];
   periodKey: ReportPeriodKey;
+  customRange?: { startKey: string; endKey: string };
 }): ReportModel {
   const routeMap = new Map(input.routes.map((route) => [route.id, route]));
   const customerMap = new Map(
@@ -578,7 +626,7 @@ export function buildReportModel(input: {
         ) // Vendas reais em rotas internas continuam elegiveis
     );
 
-  const period = buildPeriod(input.periodKey, normalized);
+  const period = buildPeriod(input.periodKey, normalized, input.customRange);
   const undatedCount = normalized.filter((delivery) => !delivery.reportDate).length;
 
   // Itens sem data não são incluídos em filtros temporais. Em "Todo período",

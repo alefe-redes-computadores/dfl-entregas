@@ -13,15 +13,15 @@ Pré-requisito do próximo deploy. Gerada a partir do caderno visual, do parecer
 | DS01 | Selecionar horário | Implementado | 5da3af58, 461985ec, 76134ef6 | test-pr33-audit-contract.cjs, test-supply-360-contract.cjs | I |
 | DS02 | Editar funcionamento | Implementado | 6174fc07, 461985ec, 99b9e2d6 | test-pr33-audit-contract.cjs | I (editor por dia já existente, com ícones de abertura/fechamento; conferido em tela 390 px no banco de teste local) |
 | DS03 | Selecionar data | Implementado | 5da3af58, 99b9e2d6, 5ff108db | test-pr33-audit-contract.cjs | I |
-| DS04 | Filtros | Parcial | 461985ec, d3035cf1 | test-pr33-audit-contract.cjs | P (folha de filtros comum em 10 telas; a grade de períodos do desenho não está em todas) |
+| DS04 | Filtros | Implementado | 461985ec, d3035cf1 | test-pr33-audit-contract.cjs, test-report-calendar-periods.cjs | I (grade de duas colunas com Ontem, Este mês, Mês anterior e Personalizado em Relatórios; 24/12, falta conferir em tela) |
 | DS05 | Selecionar endereço | Implementado | dfc1326d, bced00da, 8e0953da | test-pr33-audit-contract.cjs | I no seletor de cliente e destino (Nova e editar entrega): cartões, escolha em âmbar, busca com lista longa, "Cadastrar novo endereço", "Confirmar… |
 | DS06 | Seletor pesquisável universal | Implementado | 19776f51, 659a5d42, 8e0953da | test-pr33-audit-contract.cjs | I |
 | DS07 | Confirmações e avisos | Implementado | a0f69c92, 461985ec, d3035cf1 | — | I |
 | DS09 | Informar valor | Implementado | 78d17afe | — | I (MoneyKeypadSheet em Nova despesa e Nova entrega; falta conferir outros campos de alta frequência) |
 | DS20 | Confirmar entrega (iFood) | Parcial | — | — | P (o app prepara e copia os dados e abre o portal do iFood; sem teclado próprio, porque o código é digitado no site do iFood) |
-| DS21 | Informar quantidade | Parcial | — | — | P (equivalência de embalagem e unidade avulsa existem na movimentação; falta digitar fardos e avulsas juntos) |
+| DS21 | Informar quantidade | Implementado | — | — | I (fardos e unidades avulsas juntos na movimentação, com total; 24/12, falta conferir em tela) |
 | DS22 | Selecionar rota | Implementado | 67f97956 | — | I (Nova entrega; demais trocas de rota pendentes) |
-| DS23 | Ações do pedido | Parcial | — | — | P (contato, destino, editar, mensagens, cliente e excluir protegido; faltam compartilhar e histórico no menu; "Cancelar" manual não existe como… |
+| DS23 | Ações do pedido | Parcial | — | — | P (compartilhar e histórico no menu do pedido, 24/12; "Cancelar" manual não existe como operação) |
 | DS24 | Alterar observação | Implementado | b9980edb | — | I (detalhes do pedido; ditado só onde o aparelho oferece; conferido em tela 390 px no banco de teste local) |
 | DS25 | Visualizador de documento | Implementado | 6174fc07 | — | I (prévia da imagem da rota com reduzir, ampliar, salvar, enviar; conferido em tela 390 px no banco de teste local) |
 | DS26 | Compartilhar rota | Implementado | 6174fc07 | — | I (prévia com identidade, copiar mensagem e enviar; conferido em tela 390 px no banco de teste local) |

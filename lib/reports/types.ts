@@ -1,6 +1,6 @@
 import type { Customer, Delivery, Route, StockSupply } from '@/types';
 
-export type ReportPeriodKey = 'today' | '7d' | '14d' | '30d' | 'all';
+export type ReportPeriodKey = 'today' | 'yesterday' | '7d' | '14d' | '30d' | 'month' | 'lastMonth' | 'custom' | 'all';
 
 export type ReportDelivery = Delivery & {
   reportDate: Date | null;

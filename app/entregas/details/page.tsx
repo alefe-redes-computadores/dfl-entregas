@@ -14,7 +14,7 @@ import { CustomerReviewPanel } from '@/components/customers/CustomerReviewPanel'
 import { isOperationalCustomer } from '@/lib/customer-analytics';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { operationalBackTarget, withCurrentOperationalReturnTo } from '@/lib/native/navigation';
-import {
+import { Share2, History,
   AlertTriangle,
   Banknote,
   Bike,
@@ -762,7 +762,7 @@ function DeliveryDetailsContent() {
           <div className="flex justify-between gap-3"><dt className="text-zinc-400">Motoboy</dt><dd className="text-right font-bold text-zinc-100">Calculado no acerto, à parte</dd></div>
         </dl>
       </section>}
-      {chronologicalHistory.length>0&&<section className="rounded-[24px] border border-zinc-800 bg-zinc-900/40 p-4" aria-label="Linha do tempo do pedido">
+      {chronologicalHistory.length>0&&<section id="historico-do-pedido" className="rounded-[24px] border border-zinc-800 bg-zinc-900/40 p-4" aria-label="Linha do tempo do pedido">
         <div className="flex items-center justify-between gap-3"><h2 className="text-sm font-black text-zinc-100">Histórico do pedido</h2><span className="text-[10px] text-zinc-400">{chronologicalHistory.length} {chronologicalHistory.length===1?"registro":"registros"}</span></div>
         <ol className="mt-4 space-y-3">{chronologicalHistory.map(({key,label,at,Icon,tone,detail})=><li key={key} className="flex items-center gap-3"><span className={'grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-zinc-700 bg-zinc-950/60 '+tone}><Icon size={17}/></span><span className="min-w-0 flex-1"><b className="block text-xs text-zinc-100">{label}</b><small className="block text-[11px] text-zinc-400">{dateTime(at)}</small>{detail&&<small className="block break-words text-[11px] text-zinc-300">{detail}</small>}</span></li>)}</ol>
         {!delivery.completed&&!cancelled&&<p className="mt-3 border-t border-zinc-800 pt-3 text-[11px] text-zinc-400">Conclusão ainda pendente.</p>}
@@ -1012,6 +1012,8 @@ function DeliveryDetailsContent() {
             {moreOpen && <div role="menu" className="absolute bottom-16 right-0 w-52 overflow-hidden rounded-2xl border border-zinc-700 bg-zinc-900 shadow-2xl">
               {orderTabs.includes('mensagens') && <button role="menuitem" type="button" onClick={() => { setOrderTab('mensagens'); setMoreOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="flex min-h-12 w-full items-center gap-2 px-3 text-left text-xs font-bold text-zinc-200 active:bg-zinc-800"><MessageCircle size={16} />Mensagens do pedido</button>}
               {orderTabs.includes('cliente') && <button role="menuitem" type="button" onClick={() => { setOrderTab('cliente'); setMoreOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="flex min-h-12 w-full items-center gap-2 border-t border-zinc-800 px-3 text-left text-xs font-bold text-zinc-200 active:bg-zinc-800"><UserRound size={16} />Cliente e relacionamento</button>}
+              <button role="menuitem" type="button" onClick={() => { setMoreOpen(false); setOrderTab(orderTabs.includes('mensagens') ? 'mensagens' : 'pedido'); setTimeout(() => document.getElementById('historico-do-pedido')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); }} className="flex min-h-12 w-full items-center gap-2 border-t border-zinc-800 px-3 text-left text-xs font-bold text-zinc-200 active:bg-zinc-800"><History size={16} className="text-violet-300" />Histórico</button>
+              <button role="menuitem" type="button" onClick={() => { setMoreOpen(false); const text = deliveryMessageText(delivery, customer?.name, undefined, [delivery], typeof delivery.order_index === 'number' ? delivery.order_index + 1 : undefined, driver?.ifood_confirmation_mode || 'store', driver?.message_detail_mode || 'compact'); const share = typeof navigator.share === 'function'; void (share ? navigator.share({ text }) : navigator.clipboard.writeText(text).then(() => { toast.success('Pedido copiado.'); })).catch(error => { if (!(error instanceof Error && error.name === 'AbortError')) toast.error('Não foi possível compartilhar.'); }); }} className="flex min-h-12 w-full items-center gap-2 border-t border-zinc-800 px-3 text-left text-xs font-bold text-zinc-200 active:bg-zinc-800"><Share2 size={16} className="text-sky-300" />Compartilhar pedido</button>
               {delivery.address_string && <button role="menuitem" type="button" onClick={() => { void navigator.clipboard?.writeText(delivery.address_string).then(() => toast.success('Endereço copiado.')).catch(() => toast.error('Não foi possível copiar.')); setMoreOpen(false); }} className="flex min-h-12 w-full items-center gap-2 border-t border-zinc-800 px-3 text-left text-xs font-bold text-zinc-200 active:bg-zinc-800"><Copy size={16} />Copiar endereço</button>}
             </div>}
           </div>

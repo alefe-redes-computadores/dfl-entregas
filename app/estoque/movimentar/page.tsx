@@ -153,6 +153,8 @@ function Content() {
   const [quantity, setQuantity] = useState('');
 
   const [presentationId, setPresentationId] = useState('base');
+  // DS21: fardos fechados e unidades avulsas na mesma digitação.
+  const [looseUnits, setLooseUnits] = useState('');
   const operationalPresentations = product?.unit === 'kg'
     ? [{ id: '__input-g', label: 'Digitar em gramas', purchase_unit: 'g' as const, conversion_quantity: 0.001, active: true }]
     : product?.unit === 'l'
@@ -202,7 +204,7 @@ function Content() {
     setSubmitIntent('return');
     setType('saida');
     setMode('moved');
-    setQuantity('');
+    setQuantity('');setLooseUnits('');
     setPresentationId('base');
     setCost('R$ 0,00');
     setReason('');
@@ -241,10 +243,15 @@ function Content() {
     type === 'saida' ||
     type === 'perda';
 
-  const baseTyped = stockMovementBaseQuantity(typed, conversion, product.current_quantity, {
+  const acceptsLoose = Boolean(selectedPresentation) && !selectedPresentation!.id.startsWith('__') && conversion > 1 && mode === 'moved';
+  const loose = acceptsLoose && looseUnits.trim() ? parseStockQuantityInput(looseUnits) || 0 : 0;
+
+  const packageTyped = stockMovementBaseQuantity(typed, conversion, product.current_quantity, {
     loose: selectedPresentation?.id === '__loose-unit',
     direction: canUseRemaining && mode === 'moved' ? 'remove' : canUseRemaining ? 'set' : 'add',
   });
+  const baseTyped = loose > 0 ? roundStockQuantity(packageTyped + loose) : packageTyped;
+
   const rawAmount = canUseRemaining && mode === 'remaining'
     ? roundStockQuantity(product.current_quantity - baseTyped)
     : baseTyped;
@@ -390,7 +397,7 @@ function Content() {
     }
 
     // Zero em qualquer operação, ou saldo idêntico na contagem/ajuste, é conferência, não movimentação.
-    const nothingMoved = /^0+([.,]0*)?$/.test(quantity.trim()) && type !== 'contagem' && type !== 'ajuste';
+    const nothingMoved = loose <= 0 && /^0+([.,]0*)?$/.test(quantity.trim()) && type !== 'contagem' && type !== 'ajuste';
     if (nothingMoved && from === 'estoque' && submitIntent === 'next') {
       if (savingRef.current) return;
       savingRef.current = true;
@@ -474,7 +481,7 @@ function Content() {
         // Do not duplicate private thumbnail data across operational records.
         team_member_photo_url: safePhotoURL(memberId ? resolveMemberPhoto(useAppStore.getState().teamMembers.find(m=>m.id===memberId),useAppStore.getState().user,useOwnerProfile.getState().profile) : googlePhoto(useAppStore.getState().user)),
         presentation_id: selectedPresentation?.id?.startsWith('__') ? undefined : selectedPresentation?.id,
-        presentation_label: selectedPresentation?.label,
+        presentation_label: loose > 0 ? `${selectedPresentation?.label} + ${formatStockQuantity(loose, product.unit)} avulso` : selectedPresentation?.label,
         presentation_quantity: typed,
         presentation_unit: selectedPresentation?.purchase_unit || product.unit,
         conversion_quantity: conversion,
@@ -629,7 +636,7 @@ function Content() {
                 onClick={() => {
                   setType(key);
                   setMode('moved');
-                  setQuantity('');
+                  setQuantity('');setLooseUnits('');
                   setAttempted(
                     false,
                   );
@@ -661,7 +668,7 @@ function Content() {
                 type="button"
                 onClick={() => {
                   setMode('moved');
-                  setQuantity('');
+                  setQuantity('');setLooseUnits('');
                   setAttempted(
                     false,
                   );
@@ -681,7 +688,7 @@ function Content() {
                   setMode(
                     'remaining',
                   );
-                  setQuantity('');
+                  setQuantity('');setLooseUnits('');
                   setAttempted(
                     false,
                   );
@@ -702,8 +709,8 @@ function Content() {
         <section className="rounded-2xl border border-zinc-800 bg-zinc-900/45 p-3">
           <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-black text-zinc-400">Como você vai informar?</p><p className="mt-1 text-[9px] text-zinc-600">Escolha a unidade usada na digitação.</p></div>{(()=>{try{const q=JSON.parse(sessionStorage.getItem('dfl-stock-review-queue')||'[]') as string[];const i=q.indexOf(product.id);return q.length&&i>=0?<span className="text-[10px] font-black text-sky-400">{i+1}/{q.length}</span>:null}catch{return null}})()}</div>
           <div className="mt-2 flex gap-2 overflow-x-auto overscroll-x-contain pb-1" role="group" aria-label="Unidade ou embalagem de movimentação">
-            <button type="button" aria-pressed={presentationId==='base'} onClick={()=>{setPresentationId('base');setQuantity('');setAttempted(false)}} className={`min-w-[148px] max-w-[205px] shrink-0 rounded-xl border px-3 py-2 text-left text-[11px] font-black ${presentationId==='base'?'border-sky-500/40 bg-sky-500/10 text-sky-300':'border-zinc-800 text-zinc-500'}`}>Direto em {quantityLabel(product.unit)}<span className="mt-0.5 block text-[9px] font-medium leading-tight">Baixa direta na unidade-base, sem precisar fracionar pacote</span></button>
-            {presentations.map((item)=><button type="button" key={item.id} aria-pressed={presentationId===item.id} onClick={()=>{setPresentationId(item.id);setQuantity('');setAttempted(false)}} className={`min-w-[148px] max-w-[205px] shrink-0 rounded-xl border px-3 py-2 text-left text-[11px] font-black ${presentationId===item.id?'border-amber-500/40 bg-amber-500/10 text-amber-300':'border-zinc-800 text-zinc-500'}`}>{humanPresentation(item,product.unit)}<span className="mt-0.5 block text-[9px] font-medium leading-tight">{Math.abs(Number(item.conversion_quantity)-1)<1e-9?`Formato de compra · mesma quantidade`:commercialPresentationEquation(item,product.unit)}</span></button>)}
+            <button type="button" aria-pressed={presentationId==='base'} onClick={()=>{setPresentationId('base');setQuantity('');setLooseUnits('');setAttempted(false)}} className={`min-w-[148px] max-w-[205px] shrink-0 rounded-xl border px-3 py-2 text-left text-[11px] font-black ${presentationId==='base'?'border-sky-500/40 bg-sky-500/10 text-sky-300':'border-zinc-800 text-zinc-500'}`}>Direto em {quantityLabel(product.unit)}<span className="mt-0.5 block text-[9px] font-medium leading-tight">Baixa direta na unidade-base, sem precisar fracionar pacote</span></button>
+            {presentations.map((item)=><button type="button" key={item.id} aria-pressed={presentationId===item.id} onClick={()=>{setPresentationId(item.id);setQuantity('');setLooseUnits('');setAttempted(false)}} className={`min-w-[148px] max-w-[205px] shrink-0 rounded-xl border px-3 py-2 text-left text-[11px] font-black ${presentationId===item.id?'border-amber-500/40 bg-amber-500/10 text-amber-300':'border-zinc-800 text-zinc-500'}`}>{humanPresentation(item,product.unit)}<span className="mt-0.5 block text-[9px] font-medium leading-tight">{Math.abs(Number(item.conversion_quantity)-1)<1e-9?`Formato de compra · mesma quantidade`:commercialPresentationEquation(item,product.unit)}</span></button>)}
           </div>
         </section>
 
@@ -764,6 +771,12 @@ function Content() {
             />
             <button type="button" aria-label="Aumentar quantidade" title={inputUnit==='kg'||inputUnit==='l'?'Aumentar 0,1 '+inputUnit:'Aumentar 1 '+inputUnit} disabled={busy} onClick={()=>{setQuantity(value=>stepStockQuantity(value,inputUnit,1));setAttempted(false);}} className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-zinc-700 bg-zinc-800/60 text-lg font-black text-zinc-200 active:scale-[.98] disabled:opacity-40">+</button>
           </div>
+
+          {acceptsLoose && <span className="mt-2 flex items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-900 px-3">
+            <span className="text-[11px] font-bold text-zinc-300">Unidades avulsas</span>
+            <input inputMode="decimal" aria-label="Unidades avulsas além das embalagens" value={looseUnits} onChange={event => setLooseUnits(event.target.value.replace(/[^0-9.,]/g, ''))} placeholder="0" className="h-11 w-24 bg-transparent text-right text-base font-black text-zinc-100 outline-none" />
+          </span>}
+          {loose > 0 && Number.isFinite(baseTyped) && <span role="status" className="mt-1.5 block text-[11px] font-semibold text-sky-300">Total: {formatStockQuantity(baseTyped, product.unit)}</span>}
 
           {attempted &&
             quantityInvalid && (

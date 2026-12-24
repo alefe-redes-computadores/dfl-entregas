@@ -1,5 +1,6 @@
 'use client';
 
+import { PremiumDateField } from '@/components/ui/PremiumTemporalFields';
 import { LigeiroNote } from '@/components/assistant/LigeiroNote';
 import { reportContextSignals, revenueExplanation } from '@/lib/operation/ligeiro-signals';
 import { useEffect, useMemo, useState } from 'react';
@@ -53,9 +54,12 @@ type TabType = 'geral' | 'financeiro' | 'operacao' | 'qualidade';
 
 const PERIODS: Array<{ value: ReportPeriodKey; label: string }> = [
   { value: 'today', label: 'Hoje' },
+  { value: 'yesterday', label: 'Ontem' },
   { value: '7d', label: 'Últimos 7 dias' },
   { value: '14d', label: 'Últimos 14 dias' },
   { value: '30d', label: 'Últimos 30 dias' },
+  { value: 'month', label: 'Este mês' },
+  { value: 'lastMonth', label: 'Mês anterior' },
   { value: 'all', label: 'Todo o período' },
 ];
 
@@ -81,6 +85,8 @@ export default function RelatoriosPage() {
   const stockSupplies = useAppStore((state) => state.stockSupplies);
 
   const [periodKey, setPeriodKey] = useState<ReportPeriodKey>('7d');
+  const [customRange, setCustomRange] = useState({ startKey: '', endKey: '' });
+  const [customDraft, setCustomDraft] = useState<{ startKey: string; endKey: string } | null>(null);
   // Atalhos da Visão rápida: /relatorios?periodo=today|7d|30d (valor inválido é ignorado).
   useEffect(()=>{const requested=new URLSearchParams(window.location.search).get('periodo');if(requested==='today'||requested==='7d'||requested==='30d')setPeriodKey(requested);},[]);
   const [periodOpen, setPeriodOpen] = useState(false);
@@ -106,10 +112,11 @@ export default function RelatoriosPage() {
         ownerUid,
         stockSupplies,
         periodKey,
+        customRange,
       }),
     // dayKey: recalcula a janela quando o dia operacional muda.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [customers, deliveries, motoboys, ownerUid, periodKey, routes, stockSupplies, dayKey],
+    [customers, customRange, deliveries, motoboys, ownerUid, periodKey, routes, stockSupplies, dayKey],
   );
 
   const intelligence = useMemo(() => {
@@ -150,7 +157,7 @@ export default function RelatoriosPage() {
   const driver = reportContextSignals({ periodKey, current: model.metrics.deliveryOrigins.current, previous: model.metrics.deliveryOrigins.previous, labels: { ifood: 'iFood', food99: '99Food', keeta: 'Keeta', loja: 'Loja' } })[0];
   const revenueWhy = revenueExplanation({ periodKey, ...model.metrics.sales, money });
   const currentPeriodLabel =
-    PERIODS.find((period) => period.value === periodKey)?.label ?? 'Período';
+    PERIODS.find((period) => period.value === periodKey)?.label ?? model.period.label;
 
   // R99: ranking derivado apenas quando o modelo do relatório muda.
   const topHour = useMemo(() => model.hours.reduce<(typeof model.hours)[number] | undefined>((best, hour) => !best || hour.count > best.count ? hour : best, undefined), [model.hours]);
@@ -976,9 +983,15 @@ export default function RelatoriosPage() {
       </main>
 
       {periodOpen && <FilterSheet title="Selecionar período" closeLabel="Fechar período" headerIcon={<CalendarDays size={20}/>} onClose={()=>setPeriodOpen(false)}>
-        <div role="group" aria-label="Período do relatório" className="space-y-2">
+        <div role="group" aria-label="Período do relatório" className="grid grid-cols-2 gap-2">
           {PERIODS.map(period=><button key={period.value} type="button" aria-pressed={periodKey===period.value} onClick={()=>{setPeriodKey(period.value);setPeriodOpen(false);}} className={`flex min-h-12 w-full items-center justify-between rounded-xl border px-3 py-3 text-sm font-bold ${periodKey===period.value?'border-emerald-500/30 bg-emerald-500/10 text-emerald-300':'border-zinc-800 bg-zinc-900/60 text-zinc-300'}`}>{period.label}{periodKey===period.value&&<Activity size={16}/>}</button>)}
+        <button type="button" aria-pressed={periodKey==='custom'} aria-expanded={Boolean(customDraft)} onClick={()=>setCustomDraft(customDraft?null:{...customRange})} className={`col-span-2 flex min-h-12 w-full items-center justify-center rounded-xl border px-3 text-sm font-bold ${periodKey==='custom'?'border-emerald-500/30 bg-emerald-500/10 text-emerald-300':'border-zinc-800 bg-zinc-900 text-zinc-200'}`}>Personalizado</button>
         </div>
+        {customDraft && <div className="mt-3 space-y-3">
+          <PremiumDateField label="De" value={customDraft.startKey} onChange={startKey=>setCustomDraft(current=>current&&{...current,startKey})}/>
+          <PremiumDateField label="Até" value={customDraft.endKey} onChange={endKey=>setCustomDraft(current=>current&&{...current,endKey})}/>
+          <button type="button" disabled={!customDraft.startKey||!customDraft.endKey} onClick={()=>{setCustomRange(customDraft);setPeriodKey('custom');setCustomDraft(null);setPeriodOpen(false);}} className="min-h-12 w-full rounded-xl bg-emerald-500 text-sm font-black text-zinc-950 disabled:opacity-40">Aplicar datas</button>
+        </div>}
       </FilterSheet>}
 
       <ReportDrilldownSheet
