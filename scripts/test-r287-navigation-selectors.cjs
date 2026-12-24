@@ -40,7 +40,7 @@ ok(mais.includes("router.push('/mais/comunicacao')")&&mais.includes('isDiagnosti
 ok(!mais.includes('Configurar na Minha Loja')&&read('app/mais/inteligencia/page.tsx').includes('<OperationalRadar />'),'atalho redundante removido sem excluir radar');
 ok(mais.includes('/mais/notificacoes')&&mais.includes('/mais/diagnostico'),'ferramentas preservadas');
 const picker=read('components/ui/PremiumChoicePicker.tsx');
-for(const term of ['useId()', 'aria-haspopup="listbox"','role="option"','aria-selected={option.value === value}','max-h-','onChange(option.value)','type="button"'])ok(picker.includes(term),'seletor premium '+term);
+for(const term of ['useId()', 'aria-haspopup="listbox"','role="option"','const selected = option.value === (confirm ? pending : value)','aria-selected={selected}','confirm = false','max-h-','onChange(option.value)','type="button"'])ok(picker.includes(term),'seletor premium '+term);
 const uses={
  'components/home/DeliveryCard.tsx':2,
  'components/stock/StockPurchaseIntelligencePanel.tsx':1,

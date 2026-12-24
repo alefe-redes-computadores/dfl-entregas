@@ -142,3 +142,12 @@ Nenhuma aprovação, recusa ou restrição é atribuída ao proprietário sem ev
 4. A fiscalização do Guardian é complementar. Um apontamento dispara a busca do mesmo problema nas demais superfícies; não corrigir só o exemplo.
 5. Não repetir auditorias válidas, não reconstruir o que está correto, manter rastreabilidade.
 6. Pedir intervenção apenas por bloqueio real, decisão reservada ao dono ou risco além da autonomia concedida.
+
+## Execução consolidada e eficiência de laboratório (determinação do proprietário, 24/12/2026)
+Texto integral: `docs/ONE-ADENDO-EXECUCAO-CONSOLIDADA-20261224.md`.
+- Adendos são cumulativos: entram na execução vigente, sem fase nova, sem reiniciar e sem reduzir escopo.
+- Lotes coerentes e grandes, com commits pequenos e reversíveis. Durante o desenvolvimento: verificações rápidas e dirigidas (tipos, contratos, testes afetados). Laboratório e suítes extensas uma vez por lote consolidado.
+- Com laboratório rodando, avançar em outra frente, sem alterar o objeto em certificação nem interromper execução válida.
+- Várias falhas: investigar, corrigir em conjunto e recertificar uma vez. Risco a segurança, integridade ou dados: tratar na hora.
+- Poucos envios e publicações: não cancelar CI válida, não gastar deploy com candidata intermediária, respeitar os limites do plano.
+- Acelerar nunca autoriza omitir teste, ignorar referência aprovada, aceitar inconsistência conhecida ou declarar conclusão antes da hora.
