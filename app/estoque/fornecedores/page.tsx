@@ -11,6 +11,8 @@ import { RelatedPurchases } from '@/components/stock-supplies/RelatedPurchases';
 import { useAppStore } from '@/store/useAppStore';
 import { groupSuppliers } from '@/lib/supplier-groups';
 import { STOCK_SUPPLIER_TYPE_LABELS } from '@/lib/stock-suppliers';
+import { PremiumChoicePicker } from '@/components/ui/PremiumChoicePicker';
+import { FilterSheet, FilterTrigger } from '@/components/ui/FilterSheet';
 import { StockSupplierIcon,supplierAvatarDefaults } from '@/components/stock-supplies/StockSupplierIcon';
 import { ProfileAvatarPicker } from '@/components/customers/ProfileAvatar';
 import { AddressAutocomplete } from '@/components/deliveries/AddressAutocomplete';
@@ -46,7 +48,8 @@ function SuppliersContent() {
   ), [normalizedQuery, suppliers,supplierId]);
   const supplies = useAppStore((state) => state.stockSupplies);
   const activeCount = useMemo(() => groupSuppliers(suppliers.filter(supplier => supplier.active), supplies).length, [suppliers, supplies]);
-  const groups = useMemo(() => groupSuppliers(filtered, supplies), [filtered, supplies]);
+  const [typeFilter,setTypeFilter]=useState(''),[filterOpen,setFilterOpen]=useState(false);
+  const groups = useMemo(() => groupSuppliers(filtered, supplies).filter(group => !typeFilter || group.primary.type === typeFilter), [filtered, supplies, typeFilter]);
   const openNew = () => { if (busy || (saveLock.current.current && editing !== undefined)) return; releaseSubmission(saveLock.current); setCategoryOpen(false); setForm({ ...blank }); setEditing(null); };
   const openEdit = (supplier: StockSupplier) => {
     if (busy || (saveLock.current.current && editing !== undefined)) return;
@@ -111,10 +114,11 @@ function SuppliersContent() {
     {supplierId&&selected
       ?<PageHeader title="Fornecedor" to="/estoque/fornecedores" action={<button type="button" onClick={()=>openEdit(selected)} disabled={busy||archivingId===selected.id} aria-label={`Editar ${selected.name}`} className="grid h-11 w-11 place-items-center rounded-xl text-zinc-200"><Edit3 size={19}/></button>}/>
       :<PageHeader title="Fornecedores" subtitle={`${activeCount} locais ativos`} to="/estoque" action={<button type="button" onClick={openNew} disabled={busy} aria-label="Cadastrar fornecedor" className="grid h-11 w-11 place-items-center rounded-full bg-amber-500 text-zinc-950 active:scale-95 disabled:opacity-50"><Plus size={20}/></button>}/>}
-    {supplierId?null:<div className="relative mb-4">
+    {supplierId?null:<div className="mb-4 flex items-center gap-2"><div className="relative min-w-0 flex-1">
       <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-600" size={18} />
       <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar fornecedor" aria-label="Buscar fornecedor" className="min-h-12 w-full rounded-2xl border border-zinc-800 bg-zinc-900 pl-12 pr-4 text-zinc-100 outline-none focus:border-amber-500" />
-    </div>}
+    </div><FilterTrigger count={typeFilter?1:0} onClick={()=>setFilterOpen(true)}/></div>}
+    {filterOpen&&<FilterSheet title="Filtrar fornecedores" onClose={()=>setFilterOpen(false)} preview={groups.length+' fornecedores'}><PremiumChoicePicker label="Tipo" value={typeFilter} onChange={setTypeFilter} options={[{value:'',label:'Todos'},...Object.entries(STOCK_SUPPLIER_TYPE_LABELS).map(([value,label])=>({value,label}))]}/></FilterSheet>}
     {!supplierId && groups.some(group => group.others.length) && <div className="mb-2"><LigeiroNote domain="estoque" text={`${groups.filter(group => group.others.length).length === 1 ? '1 fornecedor tem' : groups.filter(group => group.others.length).length + ' fornecedores têm'} cadastro repetido. Nada foi fundido: confira em cada um antes de arquivar.`} /></div>}
     <div className="space-y-2">
       {groups.length === 0 && <p className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-5 text-sm text-zinc-400">Nenhum fornecedor encontrado.</p>}
@@ -126,8 +130,8 @@ function SuppliersContent() {
         {(supplier.phone||supplier.observation)&&<p className="break-words px-1 text-xs text-zinc-400">{[supplier.phone,supplier.observation].filter(Boolean).join(' · ')}</p>}
         <RelatedPurchases kind="supplier" entityId={supplier.id}/>
         <div className="divide-y divide-white/[.07] border-y border-white/[.07]"><details className="px-1"><summary className="flex min-h-14 cursor-pointer items-center text-sm font-bold text-zinc-100">Produtos fornecidos · {products.length}</summary>{products.length?<ul className="space-y-1.5 pb-3 text-xs text-zinc-300">{products.map(name=><li key={name} className="break-words">{name}</li>)}</ul>:<p className="pb-3 text-xs text-zinc-400">Aparecem aqui os itens das compras registradas com este fornecedor.</p>}</details>
-        <details className="px-1"><summary className="flex min-h-14 cursor-pointer items-center text-sm font-bold text-zinc-100">Coletas vinculadas · {pickups.length}</summary>{pickups.length?<ul className="space-y-1 pb-3">{pickups.slice(0,8).map(pickup=><li key={pickup.id}><button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/abastecimentos/detalhes?collection=1&id='+encodeURIComponent(pickup.id),true))} className="flex min-h-11 w-full items-center justify-between gap-2 text-left text-xs text-zinc-300"><span>{new Date(pickup.occurred_at||pickup.created_at).toLocaleDateString('pt-BR')} · {SUPPLY_STATUS_LABELS[pickup.status]}</span><ChevronRight size={14} className="shrink-0 text-zinc-500" aria-hidden="true"/></button></li>)}</ul>:<p className="pb-3 text-xs text-zinc-500">Nenhuma coleta por motoboy com este fornecedor.</p>}</details>
-        <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/estoque/precos',true))} className="flex min-h-14 w-full items-center justify-between px-1 text-left text-sm font-bold text-zinc-100">Histórico de preços<ChevronRight size={16} className="text-zinc-500" aria-hidden="true"/></button></div>
+        <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/estoque/precos',true))} className="flex min-h-14 w-full items-center justify-between px-1 text-left text-sm font-bold text-zinc-100">Histórico de preços<ChevronRight size={16} className="text-zinc-500" aria-hidden="true"/></button>
+        <details className="px-1"><summary className="flex min-h-14 cursor-pointer items-center text-sm font-bold text-zinc-100">Coletas vinculadas · {pickups.length}</summary>{pickups.length?<ul className="space-y-1 pb-3">{pickups.slice(0,8).map(pickup=><li key={pickup.id}><button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/abastecimentos/detalhes?collection=1&id='+encodeURIComponent(pickup.id),true))} className="flex min-h-11 w-full items-center justify-between gap-2 text-left text-xs text-zinc-300"><span>{new Date(pickup.occurred_at||pickup.created_at).toLocaleDateString('pt-BR')} · {SUPPLY_STATUS_LABELS[pickup.status]}</span><ChevronRight size={14} className="shrink-0 text-zinc-500" aria-hidden="true"/></button></li>)}</ul>:<p className="pb-3 text-xs text-zinc-500">Nenhuma coleta por motoboy com este fornecedor.</p>}</details></div>
         {repeated.length>0&&<details className="rounded-2xl bg-amber-500/[.07] p-3"><summary className="cursor-pointer text-xs font-bold text-amber-200">{repeated.length===1?'1 cadastro repetido':`${repeated.length} cadastros repetidos`} · cada um com seu histórico</summary>
           <ul className="mt-2 space-y-3">{repeated.map(other=><li key={other.id} className="rounded-xl border border-zinc-800 p-2"><div className="flex items-center gap-2"><p className="min-w-0 flex-1 break-words text-xs text-zinc-300">{other.name}{other.address?` · ${other.address}`:''}{other.active?'':' · arquivado'}</p><button type="button" onClick={()=>openEdit(other)} disabled={busy || archiving} aria-label={`Editar cadastro repetido de ${other.name}`} className="grid h-10 w-10 place-items-center rounded-xl bg-zinc-800 text-zinc-300"><Edit3 size={15}/></button><button type="button" onClick={()=>void toggleArchived(other)} disabled={archivingId===other.id} className="min-h-10 rounded-xl bg-zinc-800 px-3 text-xs font-bold text-zinc-300">{other.active?'Arquivar':'Reativar'}</button></div><div className="mt-2"><RelatedPurchases kind="supplier" entityId={other.id}/></div></li>)}</ul>
         </details>}
