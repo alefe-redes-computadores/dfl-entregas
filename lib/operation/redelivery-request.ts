@@ -32,14 +32,18 @@ export function applyRedeliveryRequest(delivery: Holder, payload: Record<string,
   if (current && (payload.version as number) <= current.version) return null;
   // Cobrança já proposta ou aceita não é apagada por um reenvio do cliente.
   if (current && current.fee_state !== 'none') throw new Error('REDELIVERY_ALREADY_PRICED');
-  // Complementar não apaga: ausente, vazio ou nulo mantêm o anterior. Remover é só explícito, em `clear`.
+  // Contrato bilateral com o Site: campo ausente mantém; texto vazio ou localização nula remove
+  // (o Site envia o estado completo; versões anteriores apenas omitiam). `clear` também remove.
   const clear = Array.isArray(payload.clear) ? payload.clear : [];
-  const text = (key: 'note' | 'reference', max: number) => clip(payload[key], max) || (clear.includes(key) ? '' : current?.[key] || '');
+  const text = (key: 'note' | 'reference', max: number) => typeof payload[key] === 'string'
+    ? clip(payload[key], max)
+    : clear.includes(key) ? '' : current?.[key] || '';
   const note = text('note', 240), reference = text('reference', 160);
   const place = payload.location as { lat?: unknown; lng?: unknown } | null | undefined;
   const lat = Number(place?.lat), lng = Number(place?.lng);
   const sent = typeof place?.lat === 'number' && typeof place?.lng === 'number' && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
-  const location = sent ? { lat, lng } : clear.includes('location') ? undefined : current?.location;
+  // Posição ilegível não é pedido de remoção: só o nulo explícito (ou `clear`) apaga.
+  const location = sent ? { lat, lng } : place === null || clear.includes('location') ? undefined : current?.location;
   // Repetição idêntica (falha de transporte, toque duplo) não reabre a decisão já tomada pela loja.
   if (current && note === (current.note || '') && reference === (current.reference || '') &&
       location?.lat === current.location?.lat && location?.lng === current.location?.lng) {

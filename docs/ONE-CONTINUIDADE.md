@@ -266,3 +266,5 @@ Em aberto: desenho aprovado do menu Adicionar (+) ainda não localizado (procura
 - Feito no código, falta conferir na tela: DS05 (cliente e endereço), DS06 (motoboy nas despesas, com cadastro e confirmação), seletores de fornecedor/produto/equipe com confirmar em verde, data e horário em abas (Compras), três atalhos de endereço (V31), texto do mínimo no Estoque.
 - Em aberto do adendo de adoção: V31A–V31G campo a campo (rua/número/bairro separados não existem no contrato), DS02, DS04, DS12, DS21–26, DS45–49, DS60–65, Loja, coletas, expediente.
 - Desenho do menu do botão "+": não consta nos pacotes AREA01 e REDESIGN.
+
+- Retentativas (contrato bilateral, 24/12): ausente mantém; texto vazio ou localização nula remove; `clear` continua aceito. Certificado em conjunto com o código do Site (candidata atual e anterior). Sem mudança necessária no Site.
