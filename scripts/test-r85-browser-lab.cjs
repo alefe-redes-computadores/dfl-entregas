@@ -842,7 +842,7 @@ try{
       try{
         await f.addInitScript(()=>sessionStorage.setItem('vii:contact','1'));
         await f.goto(base+(variant==='edit'?'/entregas/editar?id=fixture-stop':'/entregas/nova?route=fixture-route'),{waitUntil:'domcontentloaded',timeout:120000});
-        const search=f.locator('[data-customer-search]'),tel=f.getByPlaceholder(/WhatsApp/).first(),note=f.getByPlaceholder(/Portão preto/);
+        const search=f.locator('[data-customer-search]'),tel=f.getByPlaceholder(/WhatsApp/).first(),note=f.getByPlaceholder(/Portão preto|portão, complemento/);
         await search.waitFor();
         if(variant==='extra'){
           await f.getByPlaceholder(/Rua Zeca Mota/).first().fill('Rua Laboratório, 1');
