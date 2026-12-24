@@ -212,3 +212,15 @@ Atualização: Movimentar estoque com zero vale como conferência, sem erro e se
 - Laboratório de telas 5/5 larguras e CI verdes em `f0b628ed`; a publicação inclui ainda um ajuste de espaçamento na ficha do produto.
 - A leitura hospedada do Site só conta como validada depois da conferência no ar.
 - Pendências visuais vistas nas fotos: V40 usa botões (não lista) para unidade e mantém embalagens e limites em caixas; V67 sem exportação no topo.
+
+## 24/12/2026 — Adendo Guardian R10 "Preventive Engineering & Anti-Rework Gold" (vigente, sobre a PR #33)
+
+1. Ligeiro: reconciliar L01–L28 com o que funciona de fato (presença de função, componente ou teste não conclui requisito); diagnóstico, contexto, ação, navegação e silêncio sem evidência; DFL Intelligence e Ligeiro sob uma identidade, sem motor concorrente; autoridade temporal; levar a maturidade dos Relatórios às demais telas.
+2. Design System: corrigir na fundação, sem variantes locais; nenhum peso acima de 700; desenhos aprovados como piso; identidade das plataformas, cores semânticas e divulgação progressiva.
+3. Reconciliar HV, VF, V, DS e L: comprovado, parcial, não implementado, depende de homologação física, bloqueado. Atualizar o caderno existente, sem documentação paralela.
+4. Retentativas: operação, histórico, acompanhamento, cobrança adicional, remuneração do motoboy e mensageria juntos; preservar pagamentos, estoque, idempotência, Local First e eventos; sem mudança produtiva no BOT, só contratos.
+5. Gate da segunda homologação: confrontar telas com desenhos e reprovações anteriores, com estados alternativos, navegação, carregamento, erros e ações do Ligeiro. Cinco larguras e CI verde não bastam.
+
+Sem merge nem publicação produtiva.
+
+Estado: peso já limitado a 600 pela calibração em `tailwind.config.ts` (`font-black` renderiza 600; sem CSS acima de 700 encontrado); autoridade temporal corrigida em `c0fa9986`; DS60/DS61 parciais em `dfe496c6`. Itens 01, 03, 04 e 05 seguem abertos.
