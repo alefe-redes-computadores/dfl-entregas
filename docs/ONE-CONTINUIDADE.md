@@ -261,3 +261,8 @@ Texto integral em `docs/ONE-ADENDO-GUARDIAN-R10-TRANSVERSAL-20261224.md`; vale p
 Feito neste lote: confirmações de salvar em verde (Nova despesa, edição de entrega, rota de retorno, código iFood, fornecedor); "Criar rota" e "Cadastrar pedido" continuam amarelos porque V32 e V31D os desenham assim; cadastro rápido de motoboy unificado em `QuickDriverSheet`; asterisco de obrigatório em Nova despesa e Nova rota; DS09 reconciliado.
 
 Em aberto: desenho aprovado do menu Adicionar (+) ainda não localizado (procurado nos prints recebidos e pelo nome nos ZIPs; faltam as 82 páginas do caderno em PDF e o conteúdo das imagens dos ZIPs; ENTREGAS-REDESIGN e AREA01 não aparecem pelo nome nos anexos desta sessão); ações do Adicionar por superfície e a folha de Equipe, inalcançável porque o botão central é oculto ali; DS05 e DS06; consumidores de FilterSheet; EN02; L01–L28; Loja; Relatórios.
+
+### Lote 24/12 (tarde), adoção de componentes
+- Feito no código, falta conferir na tela: DS05 (cliente e endereço), DS06 (motoboy nas despesas, com cadastro e confirmação), seletores de fornecedor/produto/equipe com confirmar em verde, data e horário em abas (Compras), três atalhos de endereço (V31), texto do mínimo no Estoque.
+- Em aberto do adendo de adoção: V31A–V31G campo a campo (rua/número/bairro separados não existem no contrato), DS02, DS04, DS12, DS21–26, DS45–49, DS60–65, Loja, coletas, expediente.
+- Desenho do menu do botão "+": não consta nos pacotes AREA01 e REDESIGN.

@@ -1343,6 +1343,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
             onMapsLinkDetected={setActiveMapsLink}
             placeholder="Ex: Rua Zeca Mota, 123 — Alvorada"
             label="Endereço da Entrega*"
+            onLocation={()=>{const box=document.querySelector<HTMLDetailsElement>('[data-delivery-location]');if(box){box.open=true;box.scrollIntoView({behavior:'smooth',block:'center'});}}}
             localityHint="Patos de Minas · MG"
           />
 
@@ -1385,7 +1386,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
               className="h-12 rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
             />
           </div>
-          <details className="rounded-xl border border-zinc-800/70 bg-zinc-950/45 p-3"><summary className="cursor-pointer text-xs font-bold text-sky-300">Conferir ponto no mapa e navegação (opcional)</summary><div className="mt-3 space-y-3"><LocationEvidencePreview address={activeAddress} mapsLink={activeMapsLink} sourceLabel={origin==='ifood'?'iFood':origin==='food99'?'99Food':origin==='keeta'?'Keeta':'Loja'}/>
+          <details data-delivery-location className="rounded-xl border border-zinc-800/70 bg-zinc-950/45 p-3"><summary className="cursor-pointer text-xs font-bold text-sky-300">Conferir ponto no mapa e navegação (opcional)</summary><div className="mt-3 space-y-3"><LocationEvidencePreview address={activeAddress} mapsLink={activeMapsLink} sourceLabel={origin==='ifood'?'iFood':origin==='food99'?'99Food':origin==='keeta'?'Keeta':'Loja'}/>
           <NavigationLinkAssistance address={activeAddress} mapsLink={activeMapsLink} /></div></details>
         </section>
 

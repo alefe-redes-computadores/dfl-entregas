@@ -3,6 +3,7 @@
 
 import {
   ClipboardPaste,
+  Map as MapIcon,
   Loader2,
   MapPin,
   Mic,
@@ -33,6 +34,8 @@ interface AddressAutocompleteProps {
   label?: string;
   onMapsLinkDetected?: (url: string) => void;
   localityHint?: string;
+  /** V31: terceiro atalho, abre a conferência do ponto no mapa quando a tela a oferece. */
+  onLocation?: () => void;
 }
 
 const GOOGLE_MAPS_URL =
@@ -54,6 +57,7 @@ export function AddressAutocomplete({
   label = 'Rua e Número*',
   onMapsLinkDetected,
   localityHint = 'Busca priorizada em Patos de Minas · MG',
+  onLocation,
 }: AddressAutocompleteProps) {
   const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -224,25 +228,6 @@ export function AddressAutocomplete({
           </p>
         </div>
 
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={handlePaste}
-            className="grid h-8 w-8 place-items-center rounded-lg text-zinc-500 active:bg-zinc-800"
-            aria-label="Colar endereço"
-          >
-            <ClipboardPaste size={15} />
-          </button>
-
-          <button
-            type="button"
-            onClick={handleMicClick}
-            className="grid h-8 w-8 place-items-center rounded-lg text-zinc-500 active:bg-zinc-800"
-            aria-label="Ditado"
-          >
-            <Mic size={15} />
-          </button>
-        </div>
       </div>
 
       <div className="relative">
@@ -287,6 +272,15 @@ export function AddressAutocomplete({
             </button>
           )}
         </div>
+      </div>
+
+      <div className={`grid gap-2 ${onLocation ? 'grid-cols-3' : 'grid-cols-2'}`}>
+        {([['Colar endereço', 'Colar', ClipboardPaste, handlePaste], ['Ditado', 'Ditado', Mic, handleMicClick], ...(onLocation ? [['Conferir localização', 'Localização', MapIcon, onLocation] as const] : [])] as const).map(([name, text, Icon, action]) => (
+          <button key={name} type="button" onClick={action} aria-label={name}
+            className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl bg-zinc-900 text-xs font-semibold text-zinc-300 active:bg-zinc-800">
+            <Icon size={17} className="text-amber-300" aria-hidden="true" />{text}
+          </button>
+        ))}
       </div>
 
       {isFocused && suggestions.length > 0 && (
