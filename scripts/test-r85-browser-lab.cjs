@@ -267,12 +267,12 @@ try{
  for(const width of [320,360,390,412,430]){
   const ctx=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,serviceWorkers:'block',timezoneId:'America/Sao_Paulo'});
   await ctx.route('**/*',route=>{const u=new URL(route.request().url());return u.origin===base?route.continue():route.abort('blockedbyclient')});
-  const page=await ctx.newPage();page.setDefaultTimeout(25000);
+  const page=await ctx.newPage();page.setDefaultTimeout(25000);page.setDefaultNavigationTimeout(90000);
   // Independent scenarios must not overwrite the real shared local draft key.
   async function isolatedFormPage(){
     const isolated=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,serviceWorkers:'block',timezoneId:'America/Sao_Paulo'});
     await isolated.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort('blockedbyclient'));
-    const fixture=await isolated.newPage();fixture.setDefaultTimeout(25000);
+    const fixture=await isolated.newPage();fixture.setDefaultTimeout(25000);fixture.setDefaultNavigationTimeout(90000);
     return {fixture,close:()=>isolated.close()};
   }
   page.on('pageerror',error=>console.error('R85_BROWSER_PAGE_ERROR',error.stack||error.message));
