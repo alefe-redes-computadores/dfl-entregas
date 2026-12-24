@@ -226,6 +226,13 @@ function DeliveryDetailsContent() {
   if(logistics&&route)recordHistory('route','Saiu para entrega',Bike,'text-sky-300',routeStartedAt(route));
   if(delivery.completed&&!cancelled)recordHistory('done','Pedido concluído',CheckCircle2,'text-emerald-300',delivery.completed_at);
   const attempts=deliveryAttemptTimeline(delivery.delivery_attempts);
+  // Taxa de nova tentativa: recebida, aceita a receber, proposta sem aceite ou inexistente. Nunca soma ao pedido original.
+  const retryReceived=(delivery.redelivery_fee_receipts||[]).reduce((sum,item)=>sum+item.amount_cents,0);
+  const retryDue=redeliveryFeeDueCents(delivery),retryRequest=delivery.redelivery_request;
+  const retryFeeText=retryDue?`${money(retryDue/100)} aceita, a receber`
+    :retryRequest?.fee_state==='proposed'&&!delivery.redelivery_closure?`${money((retryRequest.fee_cents||0)/100)} aguardando o aceite do cliente`
+    :retryReceived?`${money(retryReceived/100)} recebida`
+    :'Sem cobrança adicional registrada';
   for(const attempt of attempts){const at=firstValidTimestamp(attempt.at);if(at)historyRows.set(attempt.key,{key:attempt.key,label:attempt.label,at,Icon:RotateCcw,tone:'text-amber-300',detail:attempt.detail});}
   const chronologicalHistory=[...historyRows.values()].sort((a,b)=>a.at.getTime()-b.at.getTime()||a.key.localeCompare(b.key));
 
@@ -742,7 +749,7 @@ function DeliveryDetailsContent() {
         <h2 className="text-sm font-black text-zinc-100">Situação financeira</h2>
         <dl className="mt-3 space-y-2 text-xs">
           <div className="flex justify-between gap-3"><dt className="text-zinc-400">Pedido original</dt><dd className="text-right font-bold text-zinc-100">{money(customerCharge)} · {paymentConfirmed?'pagamento confirmado':'sem confirmação de pagamento'}</dd></div>
-          <div className="flex justify-between gap-3"><dt className="text-zinc-400">Nova tentativa</dt><dd className="text-right font-bold text-zinc-100">Sem cobrança adicional registrada</dd></div>
+          <div className="flex justify-between gap-3"><dt className="text-zinc-400">Nova tentativa</dt><dd className="text-right font-bold text-zinc-100">{retryFeeText}</dd></div>
           <div className="flex justify-between gap-3"><dt className="text-zinc-400">Motoboy</dt><dd className="text-right font-bold text-zinc-100">Calculado no acerto, à parte</dd></div>
         </dl>
       </section>}

@@ -67,7 +67,7 @@ Lote 3 (12 imagens, V31B, V31C, V31 adaptativa, V32, V39–V46): repetições do
 
 Ainda não recebidos como desenho: DS27–DS46 (só o índice parcial DS38–DS44: campos, validação, rascunhos, teclado e safe-area, listas, cronologias, responsividade) e DS50–DS59.
 
-Regras digitadas pelo dono: **o desenho da tela "Mais" (V74) é inferior ao atual e fica de fora**; **os menus inferiores diferentes que aparecem em alguns prints são desconsiderados** (a barra inferior segue a evolução já em curso); print repetido ou inferior é ignorado.
+Regras digitadas pelo dono: **o desenho da tela "Mais" (V74) é inferior ao atual e fica de fora** (decisão expressa; frase do dono: "Em alguns desses print, como o da tela mais, ela tá inferior. Então você pode desconsiderar que a gente já tinha melhorado ela". Alcance: só o desenho; a reformulação da página Mais (EN02/HV04) continua obrigatória); **os menus inferiores diferentes que aparecem em alguns prints são desconsiderados** (a barra inferior segue a evolução já em curso); print repetido ou inferior é ignorado.
 
 | Ref | Superfície | Estrutura exigida | Estado |
 |---|---|---|---|
@@ -84,7 +84,7 @@ Regras digitadas pelo dono: **o desenho da tela "Mais" (V74) é inferior ao atua
 | V65 | DFL Intelligence | período; destaque do Ligeiro com números confirmados; análises por tema | P (Inteligência existe em Mais; falta o período e o destaque com números no topo) |
 | V66 | Ligeiro | busca; Atenção/Oportunidades/Histórico; só o que a operação real indicar | P (Panorama ganhou "Atenção agora" com os fatos reais do Ligeiro; faltam busca própria e abas Oportunidades/Histórico) |
 | V67 | Relatórios | período; pedidos por origem em barras; Ligeiro; temas; exportação sem pop-up | I, aguardando validação (barras por origem, temas e exportação em PDF no topo) |
-| V68/V69 | Avisos e Atividade | abas, busca, filtros; erro antigo recuperado não vira problema atual | P (Atividade com busca, filtros e agrupamento; Avisos sem busca e sem histórico de resolvidos) |
+| V68/V69 | Avisos e Atividade | abas, busca, filtros; erro antigo recuperado não vira problema atual | I, aguardando validação (busca em Avisos e em Atividade; itens resolvidos somem sozinhos) |
 | V70 | Saúde do aplicativo | estados inicial/saudável/atenção; "Verificar agora" | P (saúde dos serviços ganhou o destaque central nos três estados; faltam as linhas de dados locais, armazenamento e proteção na mesma tela) |
 | V71 | Sincronização | pendente/enviando/confirmada; local × envio × confirmação, conforme a arquitetura real | P (diagnóstico mostra o caminho das alterações: aguardando, sem confirmação, confirmadas, falhas; sem tela própria de sincronização) |
 | V72 | Diagnóstico | resumo, seções e informações técnicas recolhidas | I, aguardando validação (seções e informações técnicas recolhidas) |
@@ -104,3 +104,12 @@ Mandato em `ONE-MANDATO-TRANSVERSAL-EXPERIENCE-GOLD-20261223.md`. Novos: DS45 e 
 Causas encontradas no código: (1) não havia execução completa; a consulta de serviços só tem fonte para parte das nove áreas e as demais ficavam sem explicação individual; (2) "Verificar serviços" ignorava o toque em silêncio quando havia consulta recente ou espera após falha; (3) consultas da fila de recuperação sem limite de espera.
 
 Correção: "Verificar tudo" em Diagnóstico (15 itens), progresso real, estado final por item, limite por item, cancelar, tentar novamente individual, nunca declara saúde com item sem resultado. Só leitura. Áreas sem fonte autorizada aparecem como "Sem verificação possível" com o motivo: isso é limitação real da fonte, não foi contornada. Reconciliação com V70–V73 e homologação do Muse e física: pendentes.
+
+## Página Mais — as duas propostas (registro de 24/12/2026)
+
+| Proposta | Imagem | Decisão | Evidência |
+| --- | --- | --- | --- |
+| 1ª: "Mais – refinamento visual R2" | upload b4288b06 (e a19b68f2) | aprovada; piso da reformulação | dono, 24/12: "A primeira foi aprovada e deveria orientar a implementação". Confirmado pelo dono em 24/12: a tela R2 e o menu inferior dessas duas imagens "são esses exatamente" o piso; pode superar, não ficar abaixo |
+| 2ª: V74 "Mais" | upload d13375ca (só o começo aparece) | recusada como desenho | dono, 24/12: "A segunda, mais substancial, ficou inferior e incompleta" |
+
+A recusa da 2ª não revoga a 1ª nem a reformulação obrigatória (EN02/HV04).

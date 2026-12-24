@@ -17,6 +17,7 @@ type Holder = {
   return_to_store?: { attempt_id?: string } | null;
   redispatch?: { after_attempt_id?: string } | null;
   redelivery_request?: RedeliveryRequest | null;
+  redelivery_closure?: unknown;
 };
 
 const clip = (value: unknown, max: number) => typeof value === 'string' ? value.trim().slice(0, max) : '';
@@ -25,19 +26,20 @@ const positiveInteger = (value: unknown) => Number.isInteger(value) && (value as
 /** O pedido vale só para a falha atual; versão repetida ou antiga não altera nada. Endereço original nunca é trocado. */
 export function applyRedeliveryRequest(delivery: Holder, payload: Record<string, unknown>, at: string): RedeliveryRequest | null {
   const attempt = delivery.return_to_store?.attempt_id;
-  if (delivery.completed === true || !attempt || payload.attemptId !== attempt) throw new Error('REDELIVERY_ATTEMPT_CONFLICT');
+  if (delivery.completed === true || !attempt || delivery.redelivery_closure || payload.attemptId !== attempt) throw new Error('REDELIVERY_ATTEMPT_CONFLICT');
   if (!positiveInteger(payload.version) || !Number.isFinite(Date.parse(at))) throw new Error('REDELIVERY_REQUEST_INVALID');
   const current = delivery.redelivery_request?.attempt_id === attempt ? delivery.redelivery_request : null;
   if (current && (payload.version as number) <= current.version) return null;
   // Cobrança já proposta ou aceita não é apagada por um reenvio do cliente.
   if (current && current.fee_state !== 'none') throw new Error('REDELIVERY_ALREADY_PRICED');
-  // Complementar não apaga: campo ausente mantém o anterior; vazio ou nulo remove.
-  const text = (key: 'note' | 'reference', max: number) => key in payload && payload[key] !== undefined ? clip(payload[key], max) : current?.[key] || '';
+  // Complementar não apaga: ausente, vazio ou nulo mantêm o anterior. Remover é só explícito, em `clear`.
+  const clear = Array.isArray(payload.clear) ? payload.clear : [];
+  const text = (key: 'note' | 'reference', max: number) => clip(payload[key], max) || (clear.includes(key) ? '' : current?.[key] || '');
   const note = text('note', 240), reference = text('reference', 160);
   const place = payload.location as { lat?: unknown; lng?: unknown } | null | undefined;
   const lat = Number(place?.lat), lng = Number(place?.lng);
   const sent = typeof place?.lat === 'number' && typeof place?.lng === 'number' && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
-  const location = payload.location === undefined ? current?.location : sent ? { lat, lng } : undefined;
+  const location = sent ? { lat, lng } : clear.includes('location') ? undefined : current?.location;
   // Repetição idêntica (falha de transporte, toque duplo) não reabre a decisão já tomada pela loja.
   if (current && note === (current.note || '') && reference === (current.reference || '') &&
       location?.lat === current.location?.lat && location?.lng === current.location?.lng) {

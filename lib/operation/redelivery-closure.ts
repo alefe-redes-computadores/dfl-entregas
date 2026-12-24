@@ -7,7 +7,9 @@ export type RefundMethod = 'pix' | 'dinheiro' | 'cartao' | 'plataforma';
 /** Situação do dinheiro no encerramento. O pagamento original nunca é apagado. */
 export type RefundSettlement = 'unpaid' | 'refunded' | 'refund_pending' | 'kept_by_agreement';
 export type RedeliveryClosure = { attempt_id: string; at: string; reason: string; refund: { amount_cents: number; method: RefundMethod } | null;
-  settlement?: RefundSettlement; pending_cents?: number; agreement?: string; refund_settled_at?: string };
+  settlement?: RefundSettlement; pending_cents?: number; agreement?: string; refund_settled_at?: string;
+  /** Pedido do Site: a operação encerrou, mas a venda segue aberta até o Admin do Site decidir. */
+  commercial?: 'open_on_site' };
 
 /** Fila de retornos: encerrados e cancelados no Site não pedem mais decisão. */
 export const needsRedeliveryDecision = (delivery: Delivery) =>
@@ -30,7 +32,6 @@ type ClosureInput = { reason: string; refund?: { amountCents: number; method: Re
 
 export function closeRedelivery(delivery: Delivery, input: ClosureInput, at: string) {
   if (!needsRedeliveryDecision(delivery)) throw new Error('Este pedido não está aguardando decisão.');
-  if (delivery.source_system === 'dfl_site') throw new Error('Pedido do Site: cancele pelo Admin do Site.');
   const reason = input.reason.trim().slice(0, 200);
   if (reason.length < 3) throw new Error('Informe o motivo do encerramento.');
   const refund = input.refund || null, agreement = input.agreement?.trim().slice(0, 240) || '';
@@ -46,7 +47,8 @@ export function closeRedelivery(delivery: Delivery, input: ClosureInput, at: str
   const closure: RedeliveryClosure = { attempt_id: delivery.return_to_store!.attempt_id, at, reason,
     refund: refund ? { amount_cents: refund.amountCents, method: refund.method } : null, settlement,
     ...(settlement === 'refund_pending' ? { pending_cents: pending as number } : {}),
-    ...(settlement === 'kept_by_agreement' ? { agreement } : {}) };
+    ...(settlement === 'kept_by_agreement' ? { agreement } : {}),
+    ...(delivery.source_system === 'dfl_site' ? { commercial: 'open_on_site' as const } : {}) };
   return { operational_dismissed_at: at, operational_dismissal_reason: reason, operational_dismissal_source: 'manual' as const, redelivery_closure: closure };
 }
 

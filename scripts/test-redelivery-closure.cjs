@@ -19,7 +19,10 @@ assert.throws(()=>closeRedelivery(paid,{reason:'desistiu',refund:{amountCents:40
 assert.strictEqual(closeRedelivery(paid,{reason:'desistiu',refund:{amountCents:4000,method:'pix'}},at).redelivery_closure.refund.amount_cents,4000);
 assert.throws(()=>closeRedelivery(base,{reason:'x'},at),/motivo/);
 assert.throws(()=>closeRedelivery(base,{reason:'desistiu',refund:{amountCents:1,method:'pix'}},at),/não consta como pago/);
-assert.throws(()=>closeRedelivery({...base,source_system:'dfl_site'},{reason:'desistiu'},at),/Admin do Site/);
+const site=closeRedelivery({...base,source_system:'dfl_site'},{reason:'desistiu'},at);
+assert.strictEqual(site.redelivery_closure.commercial,'open_on_site','encerrar a operação não cancela a venda');
+assert.strictEqual(site.site_order_status,undefined);
+assert.strictEqual(free.redelivery_closure.commercial,undefined);
 assert.strictEqual(needsRedeliveryDecision({...base,source_system:'dfl_site',site_order_status:'cancelado'}),false);
 assert.throws(()=>closeRedelivery({...base,...free},{reason:'de novo'},at),/não está aguardando/);
 const {settlePendingRefund,hasPendingRefund}=load(path.join(root,'lib/operation/redelivery-closure.ts'));

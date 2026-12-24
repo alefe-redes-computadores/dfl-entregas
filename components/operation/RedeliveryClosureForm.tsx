@@ -13,7 +13,6 @@ export function RedeliveryClosureForm({ delivery, disabled, onClose }: { deliver
   const [reason, setReason] = useState('');
   const [amount, setAmount] = useState('');
   const [method, setMethod] = useState<RefundMethod | ''>('');
-  if (delivery.source_system === 'dfl_site') return <p className="text-[11px] text-zinc-500">Não vai haver nova entrega? Cancele pelo Admin do Site.</p>;
   const [money, setMoney] = useState<Money>('refunded');
   const [agreement, setAgreement] = useState('');
   const paid = paidBeforeDelivery(delivery);
@@ -22,6 +21,7 @@ export function RedeliveryClosureForm({ delivery, disabled, onClose }: { deliver
   const field = 'h-12 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 text-sm text-zinc-100';
   return <details><summary className="flex min-h-10 cursor-pointer items-center text-[11px] font-bold text-zinc-400">Encerrar sem entregar</summary>
     <div className="space-y-2 pt-1">
+      {delivery.source_system === 'dfl_site' && <p className="text-[11px] leading-relaxed text-amber-200">Isto encerra só a tentativa de entrega. A venda continua aberta: o cancelamento é feito no Admin do Site.</p>}
       <input aria-label="Motivo do encerramento" placeholder="Motivo" maxLength={200} value={reason} onChange={event => setReason(event.target.value)} className={field}/>
       {paid && <>
         <p className="text-[11px] text-amber-200">Pedido pago. O que acontece com o dinheiro?</p>

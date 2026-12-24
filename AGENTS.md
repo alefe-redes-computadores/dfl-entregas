@@ -129,3 +129,7 @@ Obrigatório antes de cada homologação (Muse ou proprietário).
 ## Execução cumulativa e fiscalização preventiva (determinação do proprietário, 24/12/2026)
 
 Toda determinação complementar é cumulativa, salvo indicação expressa do proprietário: adendo não muda a rota, não substitui o mandato principal nem autoriza abandonar ou reduzir o que já foi autorizado. Haverá fiscalização independente durante a engenharia; achados são incorporados à trajetória vigente. Consultar desenhos, imagens aprovadas, pareceres e documentos GOLD deve resultar em implementação conforme, não em mera verificação documental.
+
+## Rastreabilidade das decisões do proprietário (determinação do proprietário, 24/12/2026)
+
+Nenhuma aprovação, recusa ou restrição é atribuída ao proprietário sem evidência rastreável da manifestação dele. Cadernos, documentos e memórias distinguem: decisão expressa do proprietário, interpretação do executor, recomendação do Guardian, parecer do Muse e decisão técnica autônoma. Quem usar uma decisão para preservar, excluir ou limitar algo cita a evidência original e o alcance exato. Recusa de um desenho não cancela a evolução autorizada. Sem evidência conclusiva, vale o escopo vigente.
