@@ -88,6 +88,7 @@ import { isManualMarketplacePickup } from '@/lib/integration/manualPickupPolicy'
 import { detailActionState } from '@/lib/operation/detail-action-state';
 import { deriveDeliveryPaymentState } from '@/lib/delivery-finance';
 import { OrderFinanceSummary } from '@/components/operation/OrderFinanceSummary';
+import { LearnedDestinationCard } from '@/components/customers/LearnedDestinationCard';
 import { redeliveryFeeDueCents } from '@/lib/delivery-finance';
 import {OrderCommunicationPanel} from '@/components/messaging/OrderCommunicationPanel';
 import {orderRecipient,maskContact} from '@/lib/operation/order-contact-scope';
@@ -661,6 +662,7 @@ function DeliveryDetailsContent() {
         {channel === 'site' && !cancelled && !delivery.completed && delivery.site_order_status && (
           <p className="text-xs text-zinc-400" aria-label="Preparo comercial informado pelo Site">No Site: <strong className="text-zinc-100">{siteStatusLabel(delivery.site_order_status)}</strong>{!operationalStartedAt && ' · a saída da rota é registrada aqui'}</p>
         )}
+        <LearnedDestinationCard delivery={delivery} customer={customer}/>
         <OrderFinanceSummary delivery={delivery} confirmed={paymentConfirmed && !cancelled}
           amount={cancelled ? money(0) : money(customerCharge)}
           note={cancelled ? <p className="mt-1 text-xs text-zinc-500">Valor original: {money(customerCharge)}</p> : subsidy > 0 ? <p className="mt-1 text-[10px] text-zinc-500">Total econômico {money(delivery.value)} · iFood {money(subsidy)}</p> : null}

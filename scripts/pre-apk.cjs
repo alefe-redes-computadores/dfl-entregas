@@ -48,6 +48,7 @@ const tests=[
   'scripts/test-toast-human-errors.cjs',
   'scripts/test-redelivery-request.cjs',
   'scripts/test-route-updates.cjs',
+  'scripts/test-learned-destination.cjs',
   'scripts/test-ligeiro-old-orders.cjs',
   'scripts/test-price-history-gap.cjs',
   'scripts/test-redelivery-integrity.cjs',
