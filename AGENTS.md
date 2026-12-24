@@ -125,3 +125,7 @@ Obrigatório antes de cada homologação (Muse ou proprietário).
 3. Alteração interna, mais código, troca de componente ou CI verde não comprovam evolução; ela precisa ser funcional, visual, contextual e performática.
 4. Sem reduzir escopo por aceleração e sem perder o que já foi reconhecido como bom.
 5. Não encaminhar como pronta uma candidata com divergência conhecida e solucionável; o homologador não redescobre problema já registrado.
+
+## Execução cumulativa e fiscalização preventiva (determinação do proprietário, 24/12/2026)
+
+Toda determinação complementar é cumulativa, salvo indicação expressa do proprietário: adendo não muda a rota, não substitui o mandato principal nem autoriza abandonar ou reduzir o que já foi autorizado. Haverá fiscalização independente durante a engenharia; achados são incorporados à trajetória vigente. Consultar desenhos, imagens aprovadas, pareceres e documentos GOLD deve resultar em implementação conforme, não em mera verificação documental.
