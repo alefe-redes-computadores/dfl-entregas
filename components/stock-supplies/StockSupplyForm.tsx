@@ -234,6 +234,7 @@ function AccountStockSupplyForm({
   const [observation, setObservation] = useState(initial?.observation || '');
   const [attempted, setAttempted] = useState(false);
   const [reviewOpen,setReviewOpen]=useState(false);
+  const [costsOpen,setCostsOpen]=useState(false);
   const reviewedRef=useRef(false);
   const formRef=useRef<HTMLFormElement>(null);
   const [extraCostsExpanded,setExtraCostsExpanded]=useState(Boolean(initial?.observation?.trim()||initial?.other_costs));
@@ -797,6 +798,8 @@ function AccountStockSupplyForm({
     });
   };
 
+  const hasCosts=freightKind!=='legacy'||extras!==0||observation.trim()!=='';
+  useEffect(()=>{if(hasCosts)setCostsOpen(true);},[hasCosts]);
   const needsReview=!initial&&!collectionMode;
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -1383,7 +1386,7 @@ function AccountStockSupplyForm({
         {receiptDocument.fiscal_key_digest&&receiptMatches.length===0&&<p className="text-xs text-zinc-500">Nenhuma coincidência nas compras carregadas. Isso não garante unicidade entre aparelhos.</p>}
         {(reasonRequired||receiptReason)&&<label className="block text-xs font-bold text-zinc-300">Motivo da divergência ou revisão<textarea value={receiptReason} onChange={e=>setReceiptReason(e.target.value)} maxLength={500} rows={2} placeholder="Ex.: outro custo, item não adquirido, desconto corrigido" className="mt-1 w-full rounded-xl border border-zinc-700 bg-zinc-950 p-2 text-sm text-zinc-100"/></label>}
       </section>}
-      <details data-purchase-section="costs" className="group border-t border-zinc-800 pt-3" open={freightKind!=='legacy'||extras!==0||observation.trim()!==''||undefined}>
+      <details data-purchase-section="costs" className="group border-t border-zinc-800 pt-3" open={costsOpen} onToggle={event=>setCostsOpen(event.currentTarget.open)}>
         <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3"><span className="min-w-0 flex-1"><span className="block text-sm font-bold text-zinc-100">Custos adicionais</span><span className="block truncate text-xs text-zinc-500">{[freight?'Frete '+brl(freight):'',extras?'Outros '+brl(extras):'',observation.trim()?'com observação':''].filter(Boolean).join(' · ')||'Frete, coleta e observações'}</span></span><ChevronRight size={18} aria-hidden="true" className="shrink-0 text-zinc-400 transition-transform group-open:rotate-90"/></summary>
         <div className="mt-2 flex flex-col gap-4">
       {!collectionMode&&freightSection}

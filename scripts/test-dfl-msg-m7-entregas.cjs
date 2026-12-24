@@ -9,7 +9,7 @@ let calls=[];
 const db={collection:(name)=>{assert.equal(name,'deliveries');return {doc:(id)=>({get:async()=>({exists:true,id,data:()=>record})})}}};
 function load(name,dependencies){const exports={};vm.runInNewContext(input(name),{exports,require:(n)=>{if(n in dependencies)return dependencies[n];if(/^\.\.\/manual\w+Policy$/.test(n))return real('lib/integration/'+n.slice(3)+'.ts');throw Error('Unexpected module '+n)},process:{env},console,Date,URL,AbortController,setTimeout,clearTimeout,fetch:async(url,opts)=>{calls.push({url,opts});return {ok:true,status:200,json:async()=>({ok:true,queued:true})}},Buffer,Math,Number,RegExp,JSON,Set},{timeout:3500});return exports;}
 const policy=load('lib/integration/manualMessagingPolicy.ts',{'../phone':load('lib/phone.ts',{})});
-const bridge=load('lib/integration/server/manualMessaging.ts',{'server-only':{},'node:crypto':crypto,'./admin':{adminDb:db},'../manualMessagingPolicy':policy});
+const bridge=load('lib/integration/server/manualMessaging.ts',{'server-only':{},'node:crypto':crypto,'./admin':{adminDb:db},'../manualMessagingPolicy':policy,'@/lib/integration/server/siteFetch':load('lib/integration/server/siteFetch.ts',{})});
 (async()=>{let n=0,r;
 r=await bridge.notifyNewManualDelivery(record.id);assert.equal(r.status,'queued');assert.equal(calls.length,1);n+=2;
 const h=calls[0].opts.headers,b=calls[0].opts.body;assert.equal(h['x-dfl-signature'],crypto.createHmac('sha256',env.DFL_INTEGRATION_SIGNING_SECRET).update(`${h['x-dfl-timestamp']}.${b}`,'utf8').digest('hex'));n++;

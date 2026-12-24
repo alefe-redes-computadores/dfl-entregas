@@ -50,6 +50,8 @@ const policy=load(path.join(project,'lib/integration/manualMessagingPolicy.ts'),
 const manual=load(path.join(project,'lib/integration/server/manualMessaging.ts'),{
   'server-only':{},'node:crypto':crypto,'./admin':{adminDb:database},
   '../manualMessagingPolicy':policy,
+  // Transporte real do Entregas sobre o fetch capturado deste teste.
+  '@/lib/integration/server/siteFetch':load(path.join(project,'lib/integration/server/siteFetch.ts'),{}),
 });
 const signature=load(path.join(site,'src/lib/integration/server/signature.ts'),{
   'server-only':{},'node:crypto':crypto,
