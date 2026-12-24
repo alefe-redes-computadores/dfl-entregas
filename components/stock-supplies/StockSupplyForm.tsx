@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { nativeBackTarget, OPERATIONAL_LEAVE_REQUEST } from '@/lib/native/navigation';
-import { AlertCircle, Bike, Car, Calculator, Clock3, PackagePlus, Plus, Save, Trash2, ScanLine, ChevronRight } from 'lucide-react';
+import { Zap, AlertCircle, Bike, Car, Calculator, Clock3, PackagePlus, Plus, Save, Trash2, ScanLine, ChevronRight } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import type {
   PaymentMethod,
@@ -244,6 +244,7 @@ function AccountStockSupplyForm({
   const receiptApplyLock=useRef(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [draftRestoredAt, setDraftRestoredAt] = useState('');
+  const [restartAsk, setRestartAsk] = useState(false);
   const [draftStorageFailed, setDraftStorageFailed] = useState(false);
   const allowLeaveRef = useRef(false);
   const submitInFlight = useRef(false);
@@ -913,7 +914,15 @@ function AccountStockSupplyForm({
         </div>
       </section>
 
-      {draftRestoredAt && <div className="flex items-center gap-2 rounded-2xl border border-sky-500/20 bg-sky-500/[.05] px-3.5 py-3 text-[10px] font-bold text-sky-300"><Clock3 size={15}/><span>Rascunho recuperado · salvo automaticamente {new Date(draftRestoredAt).toLocaleString('pt-BR')}</span></div>}
+      {draftRestoredAt && <section aria-label="Compra recuperada" className="rounded-2xl bg-sky-500/[.07] p-3.5">
+        <p className="flex items-center gap-1.5 text-xs font-bold text-sky-300"><Zap size={15} aria-hidden="true"/>Ligeiro</p>
+        <p className="mt-1 text-sm font-semibold text-zinc-100">{initial?'Recuperei suas alterações':'Recuperei sua compra'}</p>
+        <p className="mt-0.5 text-[11px] text-zinc-400">Salva neste aparelho em {new Date(draftRestoredAt).toLocaleString('pt-BR')}.</p>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <button type="button" onClick={()=>{setDraftRestoredAt('');setRestartAsk(false);}} className="min-h-11 rounded-xl bg-sky-400 text-xs font-bold text-zinc-950">{initial?'Continuar edição':'Continuar compra'}</button>
+          <button type="button" disabled={busy||submitting} onClick={()=>{if(!restartAsk){setRestartAsk(true);return;}try{removeStockSupplyDraft(draftKey);}catch{toast.error('Não foi possível apagar o rascunho neste aparelho.');return;}remotePurchaseSavedRef.current=true;allowLeaveRef.current=true;window.location.reload();}} className={`min-h-11 rounded-xl border text-xs font-bold ${restartAsk?'border-red-500/40 text-red-300':'border-zinc-700 text-zinc-200'}`}>{restartAsk?'Confirmar: apagar':initial?'Descartar':'Iniciar nova'}</button>
+        </div>
+      </section>}
 
       <div id="purchase-date">
         <div className="space-y-1.5 text-xs font-bold text-zinc-400">

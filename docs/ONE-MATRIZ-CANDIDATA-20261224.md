@@ -32,8 +32,8 @@ Pré-requisito do próximo deploy. Gerada a partir do caderno visual, do parecer
 | DS49 | Ações em lote | Parcial | — | — | P (seleção em lote em compras e clientes duplicados; sem ações em lote para pedidos) |
 | DS60 | Histórico do pedido | Parcial | dfe496c6 | test-order-attempt-history.cjs | P (linha do tempo por tentativa e atalho de comunicações; 24/12) |
 | DS61 | Situações financeiras | Parcial | dfe496c6 | test-order-attempt-history.cjs | P (quadro separado; a taxa da nova tentativa já é registrada com aceite, 24/12; falta conferir a tela com o desenho) |
-| DS62 | Recuperação de rascunho | Parcial | — | — | P (recuperação de compra existe; sem o visual do desenho) |
-| DS63 | Sem conexão | Implementado | — | — | I (quadro "No aparelho / Espera a internet" e "Tentar novamente" sem bloquear o app; 24/12, conferido em tela 390 px) |
+| DS62 | Recuperação de rascunho | Implementado | — | — | I (Ligeiro "Recuperei sua compra" com continuar ou iniciar nova, confirmando antes de apagar; 24/12) |
+| DS63 | Sem conexão | Implementado | 3a6e151a | — | I (quadro "No aparelho / Espera a internet" e "Tentar novamente" sem bloquear o app; 24/12, conferido em tela 390 px) |
 | DS64 | Divergência Site × Entregas | Implementado | — | — | I (comparação Site × Entregas já existente; falta conferir na tela) |
 | DS65 | Identidade HML | Parcial | — | — | P (faixa e versão da homologação existem; conferir com o desenho) |
 | V31 Nova entrega | Cabeçalho com atalho de seções; origem em 5 quadros (DFL, iFood, 99Food, Keeta, Site com… | Parcial | c7f9fc61 | — | P |
@@ -46,18 +46,18 @@ Pré-requisito do próximo deploy. Gerada a partir do caderno visual, do parecer
 | V33 Menu "Ir para seção" (revisado, colorido) | Ícone e cor por seção; só seções do contexto; fecha por seleção, toque fora, voltar ou X | Implementado | — | — | I |
 | V34 Bebidas do pedido (revisado) | Busca; linha com ícone de garrafa/lata por cadastro; − quantidade +; não cadastrada em… | Implementado | — | — | I |
 | V39 Ficha do produto | Saldo e equivalência em fardos; custo médio e valor; Movimentar/Comprar/Editar; mínimo e… | Implementado | 7ec48c3e | — | I (foto do laboratório conferida 24/12) |
-| V40 Editar produto | Campos arredondados; embalagens; códigos e configurações recolhidos; "Salvar produto"… | Parcial | f0b628ed | — | P (foto conferida 24/12: unidade em botões, não em lista; embalagens e limites em caixas) |
+| V40 Editar produto | Campos arredondados; embalagens; códigos e configurações recolhidos; "Salvar produto"… | Implementado | 8d227f95, f0b628ed | — | I (unidade em lista; embalagens e limites sem caixas; 24/12) |
 | V41 Nova compra | Ligeiro "Recuperei sua compra"; fornecedor; produtos com último preço; custos e… | Parcial | — | — | P |
 | V42 Seleção | Fornecedor por categoria; produto com + | Não implementado | — | — | N |
 | V43 Detalhes da compra | Valor e situação; produtos; coleta vinculada; Ligeiro; "Conferir recebimento" verde | Parcial | f0b628ed | — | P (Ligeiro de saldo incluído) |
 | V44 Fornecedores | Busca; linha por fornecedor com ícone de categoria; duplicados nunca fundidos… | Parcial | 3432c0d0 | — | P (tela refeita 24/12; conferir com o desenho) |
 | V45 Ficha do fornecedor | Contato/Endereço/Comprar; históricos e coletas | Parcial | 3432c0d0 | — | P (tela refeita 24/12; conferir com o desenho) |
 | V46 Inteligência de preços | Produto selecionado, último preço, histórico; Ligeiro; evolução, comparação, variações;… | Parcial | b1cba16d | — | P (tela refeita 24/12; conferir com o desenho) |
-| V65 | DFL Intelligence | Implementado | — | — | I (período e destaque do Ligeiro com os números dos Relatórios no topo; 24/12, conferido em tela 390 px) |
+| V65 | DFL Intelligence | Implementado | 3a6e151a | — | I (período e destaque do Ligeiro com os números dos Relatórios no topo; 24/12, conferido em tela 390 px) |
 | V66 | Ligeiro | Parcial | — | test-r220-urgent-ux.cjs, verify-v66-balcao-haptics.cjs | P (Panorama ganhou "Atenção agora" com os fatos reais do Ligeiro; faltam busca própria e abas Oportunidades/Histórico) |
 | V67 | Relatórios | Implementado | f0b628ed | verify-stock-supercirurgia-v2.cjs, verify-v67-stock-weekday.cjs | I, aguardando validação (barras por origem, temas e exportação em PDF no topo) |
 | V68/V69 | Avisos e Atividade | Implementado | — | — | I, aguardando validação (busca em Avisos e em Atividade; itens resolvidos somem sozinhos) |
-| V70 | Saúde do aplicativo | Implementado | — | — | I (dados locais, armazenamento e proteção na mesma tela da saúde dos serviços; 24/12, conferido em tela 390 px) |
+| V70 | Saúde do aplicativo | Implementado | 3a6e151a | — | I (dados locais, armazenamento e proteção na mesma tela da saúde dos serviços; 24/12, conferido em tela 390 px) |
 | V71 | Sincronização | Parcial | — | — | P (diagnóstico mostra o caminho das alterações: aguardando, sem confirmação, confirmadas, falhas; sem tela própria de sincronização) |
 | V72 | Diagnóstico | Implementado | — | verify-v72-settlement-experience.cjs | I, aguardando validação (seções e informações técnicas recolhidas) |
 | V73 | Serviços | Implementado | — | verify-v73-operational-intelligence.cjs | I, aguardando validação (uma linha que abre por conexão e verificação de todos os serviços) |
