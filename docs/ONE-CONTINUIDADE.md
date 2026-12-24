@@ -236,3 +236,13 @@ Proposta de corte, a confirmar com o proprietário:
 Ponte com o Site conferida no ar em 24/12: `GET /api/integration/site-store` na HML respondeu 200 com a loja fictícia do Site. Falta conferir indisponibilidade e recuperação hospedadas.
 
 Ambiente de sessão "DFL Entregas e Site" criado (pessoal), com o endereço da HML liberado. A leitura autenticada pela Vercel criou um link temporário (23 h) na HML do Entregas.
+
+## 24/12/2026 — adendo "Preventive Engineering, Cross-System Maturity" e aceleração sem redução de escopo
+
+O corte proposto mais acima nesta data foi **recusado** e está sem efeito: todo o escopo autorizado permanece obrigatório.
+
+Recebido o adendo Guardian R10 amplo (G01–G03, DV01–DV04, BA01–BA07, LI01–LI06, EN01–EN06, RET01–RET09, IN01–IN04, PF01–PF04, gate pré-Muse). Os itens BA são do executor do Site.
+
+- RET01 (Entregas): encerramento distingue sem pagamento, devolvido, devolução pendente e valor mantido por acordo; pendência aparece em Retornos e no Ligeiro. Pedido do Site segue cancelado pelo Admin do Site (distinção operacional × comercial para ele depende de contrato).
+- RET03 (Entregas): campo ausente preserva, vazio remove; repetição idêntica não reabre decisão. O lado do Site (RET02/RET03/RET04) é do executor do Site.
+- DV01: `font-black` e `font-extrabold` renderizam 600 por `tailwind.config.ts`; nenhum peso acima de 700 é exibido.

@@ -103,3 +103,15 @@ A autonomia inclui perceber. Ao navegar, implementar, testar ou revisar, observa
 ## Identidade visual ONE R06 (determinação do proprietário, 23/12/2026)
 
 Masters são autoridade visual obrigatória: não redesenhar nem reinterpretar. Regras de uso, variantes e recursos substituídos em `docs/ONE-IDENTIDADE-R06.md`; masters em `brand/r06/`. Nunca moldura branca; nunca alterar `appId`, assinatura, sessão ou dados por causa de identidade.
+
+## Aceleração sem redução de escopo (determinação do proprietário, 24/12/2026)
+
+Autorização para acelerar otimiza a execução e nunca reduz o que já foi autorizado.
+
+1. Requisitos, correções, desenhos, contratos e critérios autorizados continuam obrigatórios. Não postergar por conta própria, não simplificar para menos, não apresentar parte como conclusão, não empurrar pendência para fase futura, não suprimir teste necessário.
+2. Durante a aceleração, não ampliar o escopo sem autorização. Correções, dependências e fundações necessárias para concluir o que está vigente não são ampliação.
+3. Acelerar com paralelização segura, reaproveitamento, menos trabalho repetido, correções relacionadas em lote, laboratórios otimizados, menos paradas, evidência válida reaproveitada e dependências resolvidas antes.
+4. Só se posterga com bloqueio técnico comprovado, dependência externa incontornável, decisão que é só do proprietário ou risco concreto a dados ou produção; o resto é concluído mesmo assim.
+5. Nenhum executor reduz escopo; redução só com autorização expressa do proprietário.
+
+Vale para executores, auditores e sucessores. As demais determinações continuam.
