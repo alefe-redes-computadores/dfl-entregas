@@ -19,14 +19,14 @@ Estado: N = não implementado · P = parcial · I = implementado aguardando cert
 | V32 Nova rota | Nome; motoboy disponível × com rota em andamento; Ligeiro; responsável; troco inicial; "Criar rota" amarelo | I |
 | V33 Menu "Ir para seção" (revisado, colorido) | Ícone e cor por seção; só seções do contexto; fecha por seleção, toque fora, voltar ou X | I |
 | V34 Bebidas do pedido (revisado) | Busca; linha com ícone de garrafa/lata por cadastro; − quantidade +; não cadastrada em acordeão; unidades; "Confirmar bebidas" azul | I |
-| V39 Ficha do produto | Saldo e equivalência em fardos; custo médio e valor; Movimentar/Comprar/Editar; mínimo e meta; linhas de navegação | N |
-| V40 Editar produto | Campos arredondados; embalagens; códigos e configurações recolhidos; "Salvar produto" verde | I (laboratório pendente) |
+| V39 Ficha do produto | Saldo e equivalência em fardos; custo médio e valor; Movimentar/Comprar/Editar; mínimo e meta; linhas de navegação | I (foto do laboratório conferida 24/12) |
+| V40 Editar produto | Campos arredondados; embalagens; códigos e configurações recolhidos; "Salvar produto" verde | P (foto conferida 24/12: unidade em botões, não em lista; embalagens e limites em caixas) |
 | V41 Nova compra | Ligeiro "Recuperei sua compra"; fornecedor; produtos com último preço; custos e observações; total; "Revisar compra" amarelo | P |
 | V42 Seleção | Fornecedor por categoria; produto com + | N |
 | V43 Detalhes da compra | Valor e situação; produtos; coleta vinculada; Ligeiro; "Conferir recebimento" verde | P (Ligeiro de saldo incluído) |
-| V44 Fornecedores | Busca; linha por fornecedor com ícone de categoria; duplicados nunca fundidos automaticamente | N |
-| V45 Ficha do fornecedor | Contato/Endereço/Comprar; históricos e coletas | N |
-| V46 Inteligência de preços | Produto selecionado, último preço, histórico; Ligeiro; evolução, comparação, variações; sem "melhor preço" sem base comparável | N |
+| V44 Fornecedores | Busca; linha por fornecedor com ícone de categoria; duplicados nunca fundidos automaticamente | P (tela refeita 24/12; conferir com o desenho) |
+| V45 Ficha do fornecedor | Contato/Endereço/Comprar; históricos e coletas | P (tela refeita 24/12; conferir com o desenho) |
+| V46 Inteligência de preços | Produto selecionado, último preço, histórico; Ligeiro; evolução, comparação, variações; sem "melhor preço" sem base comparável | P (tela refeita 24/12; conferir com o desenho) |
 
 ## Determinações VF49–VF58
 
@@ -74,8 +74,8 @@ Regras digitadas pelo dono: **o desenho da tela "Mais" (V74) é inferior ao atua
 | DS47 | Pedidos no mesmo destino | cartão por pedido (plataforma, número, ID, "Formato completo", editar/excluir); adicionar outro; Ligeiro preserva dados individuais | I |
 | DS48 | Conferência da rota | contador e barra; itens marcáveis (pedidos, bebidas, troco, destinos); "Concluir conferência" só completo; regras existentes preservadas | N |
 | DS49 | Ações em lote | contagem, selecionados, só ações compatíveis com todos | N |
-| DS60 | Histórico do pedido | linha do tempo por tentativa, sem sobrescrever; atalho de comunicações | N |
-| DS61 | Situações financeiras | pedido original, nova tentativa e remuneração do motoboy separados | N |
+| DS60 | Histórico do pedido | linha do tempo por tentativa, sem sobrescrever; atalho de comunicações | P (linha do tempo por tentativa e atalho de comunicações; 24/12) |
+| DS61 | Situações financeiras | pedido original, nova tentativa e remuneração do motoboy separados | P (quadro separado; o app ainda não registra cobrança da nova tentativa) |
 | DS62 | Recuperação de rascunho | Ligeiro; "Continuar compra" / "Iniciar nova" sem apagar em silêncio | N |
 | DS63 | Sem conexão | o que segue local × o que espera internet; "Tentar novamente"; não bloquear o app inteiro | N |
 | DS64 | Divergência Site × Entregas | valores lado a lado; "Revisar configurações"; nada muda sozinho | N |
@@ -85,7 +85,7 @@ Regras digitadas pelo dono: **o desenho da tela "Mais" (V74) é inferior ao atua
 | V66 | Ligeiro | busca; Atenção/Oportunidades/Histórico; só o que a operação real indicar | N |
 | V67 | Relatórios | período; pedidos por origem em barras; Ligeiro; temas; exportação sem pop-up | P (barras por origem e temas na visão geral; exportação no topo pendente) |
 | V68/V69 | Avisos e Atividade | abas, busca, filtros; erro antigo recuperado não vira problema atual | N |
-| V70 | Saúde do aplicativo | estados inicial/saudável/atenção; "Verificar agora" | N |
+| V70 | Saúde do aplicativo | estados inicial/saudável/atenção; "Verificar agora" | N (revisar contra Diagnóstico e Saúde existentes) |
 | V71 | Sincronização | pendente/enviando/confirmada; local × envio × confirmação, conforme a arquitetura real | N |
 | V72 | Diagnóstico | resumo, seções e informações técnicas recolhidas | N |
 | V73 | Serviços | um acordeão por conexão; Ligeiro só com divergência ou falha | N |

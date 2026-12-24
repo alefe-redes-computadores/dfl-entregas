@@ -44,7 +44,9 @@ import {
   X,
   MoreHorizontal,
   ChefHat,
+  RotateCcw,
 } from 'lucide-react';
+import { deliveryAttemptTimeline } from '@/lib/delivery-attempts';
 import { isSuperadminUid } from '@/lib/access/roles';
 import { deliveryMessageText } from '@/lib/whatsapp';
 import { toast } from '@/lib/operational-toast';
@@ -199,7 +201,7 @@ function DeliveryDetailsContent() {
   const customerCharge = delivery.customer_charge ?? delivery.value;
   const subsidy = delivery.ifood_subsidy || 0;
   // Uma linha por marco semântico, cronologia baseada em datas realmente gravadas.
-  const historyRows = new Map<string,{key:string;label:string;at:Date;Icon:typeof Clock3;tone:string}>();
+  const historyRows = new Map<string,{key:string;label:string;at:Date;Icon:typeof Clock3;tone:string;detail?:string}>();
   const recordHistory=(key:string,label:string,Icon:typeof Clock3,tone:string,...values:TimestampLike[])=>{
     const at=firstValidTimestamp(...values);if(!at)return;
     const old=historyRows.get(key);if(!old||at.getTime()<old.at.getTime())historyRows.set(key,{key,label,at,Icon,tone});
@@ -223,6 +225,8 @@ function DeliveryDetailsContent() {
   recordHistory('paid','Pix confirmado',QrCode,'text-emerald-300',delivery.site_payment_confirmed_at,delivery.manual_pix_confirmed_at);
   if(logistics&&route)recordHistory('route','Saiu para entrega',Bike,'text-sky-300',routeStartedAt(route));
   if(delivery.completed&&!cancelled)recordHistory('done','Pedido concluído',CheckCircle2,'text-emerald-300',delivery.completed_at);
+  const attempts=deliveryAttemptTimeline(delivery.delivery_attempts);
+  for(const attempt of attempts){const at=firstValidTimestamp(attempt.at);if(at)historyRows.set(attempt.key,{key:attempt.key,label:attempt.label,at,Icon:RotateCcw,tone:'text-amber-300',detail:attempt.detail});}
   const chronologicalHistory=[...historyRows.values()].sort((a,b)=>a.at.getTime()-b.at.getTime()||a.key.localeCompare(b.key));
 
   const canConfirmPix=mode!=='external_delivery'&&isTrackingOwner&&!cancelled&&delivery.payment_method==='pix'&&!paymentConfirmed&&!delivery.payment_splits?.length&&Number.isFinite(customerCharge)&&customerCharge>0&&(delivery.source_system==='dfl_site'||(!delivery.external_order_id&&!delivery.operational_dismissed_at&&!delivery.developer_test&&!delivery.owner_order_context));
@@ -734,10 +738,19 @@ function DeliveryDetailsContent() {
       </OrderDetailPane>
       {/* Sem a aba Mensagens (perfil sem acompanhamento), a linha do tempo fica na aba Pedido. */}
       <OrderDetailPane tab={orderTabs.includes('mensagens')?'mensagens':'pedido'} active={orderTab}>
+      {attempts.length>0&&!cancelled&&<section className="mb-3 rounded-[24px] border border-zinc-800 bg-zinc-900/40 p-4" aria-label="Situação financeira da retentativa">
+        <h2 className="text-sm font-black text-zinc-100">Situação financeira</h2>
+        <dl className="mt-3 space-y-2 text-xs">
+          <div className="flex justify-between gap-3"><dt className="text-zinc-400">Pedido original</dt><dd className="text-right font-bold text-zinc-100">{money(customerCharge)} · {paymentConfirmed?'pagamento confirmado':'sem confirmação de pagamento'}</dd></div>
+          <div className="flex justify-between gap-3"><dt className="text-zinc-400">Nova tentativa</dt><dd className="text-right font-bold text-zinc-100">Sem cobrança adicional registrada</dd></div>
+          <div className="flex justify-between gap-3"><dt className="text-zinc-400">Motoboy</dt><dd className="text-right font-bold text-zinc-100">Calculado no acerto, à parte</dd></div>
+        </dl>
+      </section>}
       {chronologicalHistory.length>0&&<section className="rounded-[24px] border border-zinc-800 bg-zinc-900/40 p-4" aria-label="Linha do tempo do pedido">
         <div className="flex items-center justify-between gap-3"><h2 className="text-sm font-black text-zinc-100">Histórico do pedido</h2><span className="text-[10px] text-zinc-400">{chronologicalHistory.length} {chronologicalHistory.length===1?"registro":"registros"}</span></div>
-        <ol className="mt-4 space-y-3">{chronologicalHistory.map(({key,label,at,Icon,tone})=><li key={key} className="flex items-center gap-3"><span className={'grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-zinc-700 bg-zinc-950/60 '+tone}><Icon size={17}/></span><span className="min-w-0 flex-1"><b className="block text-xs text-zinc-100">{label}</b><small className="block text-[11px] text-zinc-400">{dateTime(at)}</small></span></li>)}</ol>
+        <ol className="mt-4 space-y-3">{chronologicalHistory.map(({key,label,at,Icon,tone,detail})=><li key={key} className="flex items-center gap-3"><span className={'grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-zinc-700 bg-zinc-950/60 '+tone}><Icon size={17}/></span><span className="min-w-0 flex-1"><b className="block text-xs text-zinc-100">{label}</b><small className="block text-[11px] text-zinc-400">{dateTime(at)}</small>{detail&&<small className="block break-words text-[11px] text-zinc-300">{detail}</small>}</span></li>)}</ol>
         {!delivery.completed&&!cancelled&&<p className="mt-3 border-t border-zinc-800 pt-3 text-[11px] text-zinc-400">Conclusão ainda pendente.</p>}
+        {orderTabs.includes('mensagens')&&<button type="button" onClick={()=>setOrderTab('mensagens')} className="mt-3 flex min-h-11 w-full items-center gap-2 border-t border-zinc-800 pt-3 text-xs font-bold text-zinc-200"><MessageCircle size={16} className="text-emerald-300"/><span className="flex-1 text-left">Histórico de comunicações</span><ChevronRight size={16} className="text-zinc-500"/></button>}
       </section>}
       </OrderDetailPane>
 
