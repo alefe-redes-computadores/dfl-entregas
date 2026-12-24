@@ -1,5 +1,6 @@
 // READ-GUARD V45B: preservar ativos dfl_site + recuperação limitada; nunca reintroduzir scan histórico completo.
 import { decisionToReport, settledFeeToReport } from '@/lib/operation/redelivery-request';
+import { pointLink } from '@/lib/operation/redelivery-destination';
 import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
 import 'server-only';
 import { createHash } from 'node:crypto';
@@ -53,7 +54,10 @@ const redeliveryPayload = (data: Raw) => {
   const request = decidedRequest(data)!;
   return { attemptId: request.attempt_id, version: request.version, feeCents: request.fee_cents,
     feeState: request.fee_cents ? 'proposed' : 'none',
-    decision: request.status === 'declined' ? 'declined' : request.fee_cents ? 'adjusted' : 'confirmed' };
+    decision: request.status === 'declined' ? 'declined' : request.fee_cents ? 'adjusted' : 'confirmed',
+    // Só quando a loja confirmou e o ponto do cliente é o destino que a entrega usa; ausente = não confirmada.
+    ...(request.status === 'confirmed' && request.location && str(data.maps_link) === pointLink(request.location)
+      ? { locationConfirmedAt: request.decided_at! } : {}) };
 };
 const queuedStop = (group: Stop) => group.pending.some(member => !returnedToStore(member.data));
 

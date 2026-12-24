@@ -71,7 +71,7 @@ const failed={completed:false,return_to_store:{attempt_id:'a1'}};
   assert.strictEqual(policy.decisionToReport(asked),null,'sem decisão nada é informado');
   assert.strictEqual(policy.decisionToReport({completed:false,return_to_store:null,redispatch:{after_attempt_id:'a1'},redelivery_request:free}).status,'confirmed','reenvio imediato não perde a decisão');
   assert.strictEqual(policy.decisionToReport({completed:false,return_to_store:{attempt_id:'a2'},redelivery_request:free}),null);
-  const rec=load(path.join(root,'lib/integration/server/reverseReconciler.ts'),'\nexport const __types=eventTypes;\n');
+  const rec=load(path.join(root,'lib/integration/server/reverseReconciler.ts'),'\nexport const __types=eventTypes;\nexport const __redeliveryPayload=redeliveryPayload;\n');
   const order={completed:false,source_system:'dfl_site',route_id:'r1',return_to_store:{attempt_id:'a1',route_id:'r1',at},redelivery_request:free};
   assert.deepStrictEqual(rec.__types(order,{id:'r1',started_at:at},-1,1,1),['delivery.redelivery_decided']);
   delete process.env.DFL_REDELIVERY_REQUEST_ENABLED;
@@ -98,6 +98,13 @@ const failed={completed:false,return_to_store:{attempt_id:'a1'}};
     assert.strictEqual(await storage.redeliveryScopeOrderId('t1',handle),null,`${key} ${JSON.stringify(change)}`);rows[key]=before;
   }
   assert.strictEqual(await storage.redeliveryScopeOrderId('outra',handle),null);
+  // Contrato com o Site: "localização já confirmada" só com decisão positiva e o ponto do cliente em uso.
+  const payload=load(path.join(root,'lib/integration/server/reverseReconciler.ts')).__redeliveryPayload;
+  const placed={...failed,maps_link:'https://www.google.com/maps/search/?api=1&query=-20,-44',redelivery_request:{...confirmed,fee_cents:null}};
+  assert.strictEqual(payload(placed).locationConfirmedAt,at);
+  assert.strictEqual('locationConfirmedAt' in payload({...placed,maps_link:'https://maps.google.com/outro'}),false,'ponto não aplicado não é confirmado');
+  assert.strictEqual('locationConfirmedAt' in payload({...placed,redelivery_request:{...placed.redelivery_request,status:'declined'}}),false);
+  assert.strictEqual('locationConfirmedAt' in payload({...placed,redelivery_request:{...placed.redelivery_request,location:undefined}}),false);
   console.log('D02 pedido de nova tentativa: OK');
 })().catch(e=>{console.error(e);process.exit(1);});
 
