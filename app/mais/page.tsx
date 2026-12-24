@@ -21,9 +21,12 @@ import {issueFinancialEnrollment} from '@/lib/operation/financial-epoch-client';
 
 type Tone = 'emerald' | 'amber' | 'sky' | 'violet' | 'neutral';
 const tones: Record<Tone, string> = { emerald: 'text-emerald-300', amber: 'text-amber-300', sky: 'text-sky-300', violet: 'text-violet-300', neutral: 'text-zinc-400' };
+const tiles: Record<Tone, string> = { emerald: 'bg-emerald-400/10', amber: 'bg-amber-400/10', sky: 'bg-sky-400/10', violet: 'bg-violet-400/10', neutral: 'bg-zinc-400/10' };
+/** Um grupo, uma superfície: linhas separadas por divisória, sem cartão por item. */
+const group = 'divide-y divide-zinc-800/70 rounded-[20px] bg-zinc-900/60 px-3';
 
 function SectionHeading({ title }: { title: string }) {
-  return <h2 className="px-1 pb-1 pt-1 text-xs font-medium text-zinc-400">{title}</h2>;
+  return <h2 className="px-1 pb-2 text-[13px] font-semibold text-zinc-300">{title}</h2>;
 }
 
 /** Navegação em linhas: ícone semântico, nome e seta. A descrição só aparece quando informa um estado. */
@@ -31,8 +34,8 @@ function Destination({ icon: Icon, title, description, status, tone = 'neutral',
   icon: LucideIcon; title: string; description: string; status?: string; tone?: Tone; onClick: () => void;
 }) {
   return <button type="button" onClick={onClick}
-    className="flex min-h-[52px] w-full items-center gap-3.5 px-1 text-left active:bg-white/[.04] focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400">
-    <Icon size={20} strokeWidth={1.9} className={`shrink-0 ${tones[tone]}`} aria-hidden="true"/>
+    className="flex min-h-[56px] w-full items-center gap-3 text-left active:bg-white/[.04] focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400">
+    <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${tiles[tone]} ${tones[tone]}`} aria-hidden="true"><Icon size={18} strokeWidth={1.9}/></span>
     <span className="min-w-0 flex-1">
       <span className="block text-sm font-medium text-zinc-100">{title}</span>
       {status ? <span className={`block text-[11px] leading-snug ${tones[tone]}`}>{status}</span> : <span className="sr-only">{description}</span>}
@@ -108,26 +111,31 @@ export default function MaisPage() {
     </section>
     <section aria-label="Experiência do aplicativo">
       <SectionHeading title="Experiência"/>
-      <div className="flex min-h-[52px] items-center gap-3.5 px-1 text-sm font-medium"><Palette size={20} strokeWidth={1.9} className="shrink-0 text-violet-300" aria-hidden="true"/><span className="flex-1">Aparência</span><span className="pr-1 text-xs text-zinc-400">Escuro</span></div>
+      <div className={group}><div className="flex min-h-[56px] items-center gap-3 text-sm font-medium"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-400/10 text-violet-300" aria-hidden="true"><Palette size={18} strokeWidth={1.9}/></span><span className="flex-1">Aparência</span><span className="pr-1 text-xs text-zinc-400">Escuro</span></div>
       <Destination tone="sky" icon={BellRing} title="Notificações e ações" description="Central, preferências e permissões" onClick={()=>router.push('/mais/notificacoes')}/>
       {isDiagnosticsAdmin&&<Destination tone="emerald" icon={MessageSquareText} title="Comunicação com clientes" description="Canais, histórico e acompanhamento" onClick={()=>router.push('/mais/comunicacao')}/>}
+      </div>
     </section>
-    {isDiagnosticsAdmin && <section aria-label="Inteligência e integridade" className="border-t border-zinc-800 pt-3">
+    {isDiagnosticsAdmin && <section aria-label="Inteligência e integridade" >
       <SectionHeading title="Inteligência e integridade"/>
+      <div className={group}>
       <Destination tone="violet" icon={Sparkles} title="Inteligência de clientes" description="Relacionamento, dados e operação" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/inteligencia',true))}/>
       <Destination tone={health.summary.tone==='amber'?'amber':health.summary.tone==='green'?'emerald':'neutral'} icon={Activity} title="Saúde dos serviços" description={health.summary.title} status={health.summary.tone==='green'?undefined:health.summary.title} onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/saude',true))}/>
       {/* Diagnóstico, sincronização e recuperação abrem a mesma página: uma entrada só. */}
       <Destination tone={syncError?'amber':'sky'} icon={ShieldCheck} title="Diagnóstico local" description="Sincronização, recuperação de eventos e armazenamento" status={syncing?'Sincronização em andamento':syncError?'Atenção: confira a sincronização':undefined} onClick={()=>router.push('/mais/diagnostico')}/>
       <Destination tone="violet" icon={ShieldCheck} title="Auditoria e integridade" description="Evidências e verificações operacionais" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/acompanhamento/auditoria',true))}/>
+      </div>
     </section>}
-    <section aria-label="Aplicativo e segurança" className="border-t border-zinc-800 pt-3">
+    <section aria-label="Aplicativo e segurança">
       <SectionHeading title="Configurações"/>
+      <div className={group}>
       {isDiagnosticsAdmin&&<Destination tone="violet" icon={UsersRound} title="Segurança e privacidade" description="Acessos, permissões e proteção da equipe" onClick={()=>router.push('/mais/acessos')}/>}
       {isDiagnosticsAdmin&&financialEpochBuild&&user&&<FinancialDeviceAuthorization key={user.uid}/>}
       <Destination tone="amber" icon={SlidersHorizontal} title="Preferências da operação" description="Rotas, Site e configurações existentes" onClick={()=>router.push('/mais/preferencias')}/>
       <Destination tone="emerald" icon={RefreshCw} title="Versão e atualizações" description="APK, instalação e segurança" onClick={()=>router.push('/mais/atualizacoes')}/>
+      </div>
       <button type="button" disabled={leaving} onClick={() => void handleLogout()}
-        className="mt-2 flex min-h-[52px] w-full items-center gap-3.5 px-1 text-sm font-medium text-rose-300 active:bg-rose-500/5 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-400"><LogOut size={20} strokeWidth={1.9} aria-hidden="true"/>{leaving ? 'Encerrando sessão…' : 'Sair da conta'}</button>
+        className="mt-3 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[20px] border border-rose-500/20 text-sm font-medium text-rose-300 active:bg-rose-500/5 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-400"><LogOut size={20} strokeWidth={1.9} aria-hidden="true"/>{leaving ? 'Encerrando sessão…' : 'Sair da conta'}</button>
     </section>
     <p className="flex items-center justify-center gap-1.5 text-[10px] text-zinc-500">Desenvolvido com <Heart size={12} className="text-rose-400"/> por Álefe Jôhsefe</p>
   </main>;
