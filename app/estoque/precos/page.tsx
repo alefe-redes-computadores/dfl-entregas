@@ -1,6 +1,6 @@
 'use client';
 import { LigeiroNote } from '@/components/assistant/LigeiroNote';
-import {useCallback,useMemo,useState} from 'react';
+import {useCallback,useMemo,useState,useEffect} from 'react';
 import {BadgeDollarSign,Search,Store,TrendingDown,ChevronDown} from 'lucide-react';
 import {compareDisplayedReference} from '@/lib/stock-effective-cost';
 const brl=(value:number)=>value.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
@@ -22,6 +22,7 @@ export default function PricesPage(){
  const ready=useAppStore(s=>s.hasHydrated);
  const [query,setQuery]=useState(''),[filter,setFilter]=useState<PriceFilter>(initial),[visibleCount,setVisibleCount]=useState(12),[simQty,setSimQty]=useState('100');
  const draft=useFilterDraft(filter);
+ useEffect(()=>{const name=new URLSearchParams(window.location.search).get('produto');if(name)setQuery(name);},[]);
  const insights=useMemo(()=>buildStockPriceInsights(products,supplies,suppliers),[products,supplies,suppliers]);
  const categories=useMemo(()=>[...new Set(insights.map(i=>stockProductCategory(i.product.name,i.product.category)))].sort((a,b)=>stockCategoryOrder(a)-stockCategoryOrder(b)||a.localeCompare(b,'pt-BR')),[insights]);
  const select=useCallback((f:PriceFilter)=>{const needle=normalize(query.trim());return insights.filter(i=>(!needle||normalize(i.product.name).includes(needle))&&(!f.category||stockProductCategory(i.product.name,i.product.category)===f.category)&&(f.confidence==='all'||i.confidence===f.confidence));},[insights,query]);
