@@ -5,6 +5,7 @@ import { Zap } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { compareStoreKnowledge, parseSiteStoreFacts, pendingDivergence, type SiteStoreFacts, type StoreDivergence } from '@/lib/operation/store-knowledge';
 import { useAppStore } from '@/store/useAppStore';
+import { isHmlVariant } from '@/lib/app-variant';
 
 const CACHE_KEY = 'dfl-site-store-facts';
 const TTL = 10 * 60_000;
@@ -21,7 +22,10 @@ function useSiteStoreFacts(): SiteStoreFacts | null {
     const cached = readCache();
     if (cached) setFacts(parseSiteStoreFacts(cached.raw));
     if (cached && Date.now() - cached.at < TTL) return;
-    const origin = (process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim() || 'https://dfl-entregas.vercel.app').replace(/\/+$/, '');
+    const configured = process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim();
+    // APK de homologação sem servidor próprio não consulta a produção.
+    if (Capacitor.isNativePlatform() && isHmlVariant && !configured) return;
+    const origin = (configured || 'https://dfl-entregas.vercel.app').replace(/\/+$/, '');
     const url = Capacitor.isNativePlatform() ? `${origin}/api/integration/site-store` : '/api/integration/site-store';
     void fetch(url, { cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(10_000) })
       .then(response => response.ok ? response.json() : null)

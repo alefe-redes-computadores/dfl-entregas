@@ -198,3 +198,10 @@ Atualização: Movimentar estoque com zero vale como conferência, sem erro e se
 - GR10 Retentativas: sem evidência nova nesta rodada; contrato preservado, não concluído.
 - GR12 Desempenho do detalhe da compra: o estouro local foi com servidor de desenvolvimento compilando e testes em paralelo. **Velocidade no aparelho não medida: permanece aberta.**
 - Caderno estoque (24/12): V39 ficha do produto, V44 fornecedores, V45 ficha do fornecedor e V46 preços refeitos no padrão dos desenhos. Aguardando certificação (fotos pelo laboratório e aparelho). Fora do desenho por falta de dado confiável: "Coletas vinculadas" na ficha do fornecedor. V40–V43 ainda não conferidos nesta rodada.
+- GR11 cores (24/12): botões de salvar e confirmar que estavam roxos ou azuis passaram ao verde. Filtros, gráficos, avatares e sugestões do Ligeiro não mudaram. Revisão do sistema inteiro: aguardando certificação.
+- Observações de parecer externo (print do dono, 24/12): Arquivar e hierarquia da ficha do fornecedor ajustados. Frequência e duração da tela de carregamento no aparelho: **não medidas, pendente**.
+
+## 24/12 — Integração Site HML (autorizada pelo proprietário)
+
+- Leitura pública do Site: já estava no Entregas (`/api/integration/site-store`); agora envia o segredo de automação só no servidor de homologação, recusa o Site de produção na HML e o aparelho de homologação sem servidor próprio não consulta a produção.
+- Falta, nesta ordem: proprietário cadastrar `DFL_SITE_HML_BYPASS_SECRET` no projeto Vercel do Entregas HML; cadastrar `DFL_SITE_INTEGRATION_URL`; publicar a candidata na HML; conferir ao vivo. **Integração ao vivo não validada.**
