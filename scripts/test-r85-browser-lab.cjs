@@ -1929,6 +1929,7 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     await viPage.goto(base+'/abastecimentos/detalhes?id=vi-purchase-fixture',{waitUntil:'domcontentloaded',timeout:120000});
     await viPage.getByRole('button',{name:'Abrir produto vinculado',exact:false}).click();
     await viPage.waitForURL(u=>u.pathname==='/estoque/detalhes'&&u.searchParams.get('id')==='fixture-ok');
+    await viPage.locator('summary').filter({hasText:'Compras e fornecedores'}).waitFor();
     await viPage.screenshot({path:path.join(artifacts,'vi-stock-record-'+width+'.png'),fullPage:true});
     await viPage.locator('summary').filter({hasText:'Compras e fornecedores'}).click();
     const history=viPage.getByRole('region',{name:'Compras vinculadas'});
