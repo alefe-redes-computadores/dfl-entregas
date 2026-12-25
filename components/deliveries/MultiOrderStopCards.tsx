@@ -4,12 +4,14 @@ import { CheckCircle2, CircleDashed, MapPin, Pencil, Trash2, Zap } from 'lucide-
 export type StopOrder = { id: string; orderId: string; ifoodId: string };
 
 /** DS47: uma parada física, cada pedido com a própria identidade. */
-export function MultiOrderStopCards({ orders, activeId, onEdit, onRemove }: {
+export function MultiOrderStopCards({ orders, activeId, onEdit, onRemove, separateStops = false }: {
+  /** Algum pedido do lançamento tem outro endereço: vira parada própria. */
+  separateStops?: boolean;
   orders: StopOrder[]; activeId: string; onEdit: (id: string) => void; onRemove: (id: string) => void;
 }) {
   return <section aria-label="Pedidos na mesma parada" className="space-y-2">
-    <h2 className="flex items-center gap-2 text-sm font-bold text-zinc-50"><MapPin size={18} className="text-orange-300" aria-hidden="true" />Pedidos no mesmo destino</h2>
-    <p className="text-[11px] text-zinc-400">{orders.length} {orders.length === 1 ? 'pedido' : 'pedidos'} · uma entrega física, identidades distintas. Salve todos no final.</p>
+    <h2 className="flex items-center gap-2 text-sm font-bold text-zinc-50"><MapPin size={18} className="text-orange-300" aria-hidden="true" />{separateStops ? 'Pedidos deste lançamento' : 'Pedidos no mesmo destino'}</h2>
+    <p className="text-[11px] text-zinc-400">{orders.length} {orders.length === 1 ? 'pedido' : 'pedidos'} · {separateStops ? 'endereços diferentes viram paradas separadas' : 'uma entrega física, identidades distintas'}. Salve todos no final.</p>
     <div role="tablist" aria-label="Alternar pedido da parada" className="space-y-2">
       {orders.map((order, index) => {
         const complete = order.orderId.length >= 4 && order.ifoodId.length === 8;

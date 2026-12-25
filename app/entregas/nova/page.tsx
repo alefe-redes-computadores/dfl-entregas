@@ -70,6 +70,7 @@ import {
 } from '@/lib/address-quality';
 import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
+import { platformName } from '@/components/deliveries/form/platform';
 import { DeliveryDestination } from '@/components/deliveries/form/DeliveryDestination';
 import { DeliveryExtras } from '@/components/deliveries/form/DeliveryExtras';
 import { DeliveryTotalBar } from '@/components/deliveries/form/DeliveryTotalBar';
@@ -1116,7 +1117,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
         )}
 
         {origin === 'ifood' && extraIfoodOrders.length > 0 && (
-          <MultiOrderStopCards activeId={activeDraftId} onEdit={id => { setActiveDraftId(id); window.setTimeout(() => document.getElementById('dfl-delivery-order')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); }}
+          <MultiOrderStopCards activeId={activeDraftId} separateStops={fulfillmentMode === 'delivery' && extraIfoodOrders.some(draft => draft.address.trim() && draft.address.trim().toLocaleLowerCase('pt-BR') !== streetAddress.trim().toLocaleLowerCase('pt-BR'))} onEdit={id => { setActiveDraftId(id); window.setTimeout(() => document.getElementById('dfl-delivery-order')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); }}
             orders={[{ id: 'primary', orderId, ifoodId }, ...extraIfoodOrders.map(draft => ({ id: draft.id, orderId: draft.orderId, ifoodId: draft.ifoodId }))]}
             onRemove={id => { setExtraIfoodOrders(current => current.filter(draft => draft.id !== id)); if (activeDraftId === id) setActiveDraftId('primary'); }} />
         )}
@@ -1297,6 +1298,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
         </div>
 
          <DeliveryTotalBar total={parseMoney(value)+extraIfoodOrders.reduce((sum,draft)=>sum+parseMoney(draft.customerCharge||''),0)}
+          coverage={origin === 'loja' ? undefined : { name: platformName(origin), amount: (hasIfoodSubsidy ? parseMoney(ifoodSubsidy) : 0) + (origin === 'ifood' ? extraIfoodOrders.reduce((sum,draft)=>sum+parseMoney(draft.subsidy||''),0) : 0) }}
           disabled={isSaving||!recovery.ready||recovery.checking||recovery.completed}
           label={isSaving ? 'Salvando...' : extraIfoodOrders.length ? `Salvar ${extraIfoodOrders.length + 1} ${(extraIfoodOrders.length + 1)===1?'pedido':'pedidos'}` : noticeSelected ? 'Salvar e autorizar avisos' : 'Salvar entrega'} />
       </form>

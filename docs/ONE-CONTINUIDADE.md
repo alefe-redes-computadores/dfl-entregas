@@ -292,11 +292,12 @@ Próximo lote: envio de eventos ao Site com `x-vercel-protection-bypass` (só HM
 | Despesa manual | Unificada em `components/expenses/ExpenseForm.tsx`; gravação conferida nas duas. |
 | Produto de estoque | Unificado em `components/stock/StockProductForm.tsx`; gravação conferida nas duas. |
 | Rota | Campos unificados em `components/routes/RouteFields.tsx`; gravação conferida nas duas. |
-| Entrega | Uma implementação por bloco em `components/deliveries/form/` (origem/identificação, destino, valor e cupom, pagamento, opções, barra de total, importador). Ciclo criar → conferir o gravado → reabrir → salvar sem mudar → alterar, em Keeta, 99Food, loja e iFood com recebimento pela loja. Fora desse ciclo: recebimento pela plataforma (exige a liberação financeira, ausente no emulador), pagamento dividido e lote iFood. |
+| Entrega | Uma implementação por bloco em `components/deliveries/form/` (origem/identificação, destino, valor e cupom, pagamento, opções, barra de total, importador). Ciclo criar → conferir o gravado → reabrir → salvar sem mudar → alterar, em Keeta, 99Food, loja e iFood com recebimento pela loja. Recebimento pela plataforma (emulador com a liberação financeira simulada), pagamento dividido e lote de três pedidos iFood ensaiados em seguida: criar, reabrir sem mudar e alterar, sem efeito em outro pedido. Pagamento dividido já registrado não pode ser desfeito na edição (regra mantida). |
 | Fornecedor | Criar e editar são o mesmo diálogo (`app/estoque/fornecedores`). |
 
 ### Contratos de gravação (25/12/2026)
 
-- Campo apagado na edição voltava do banco em fornecedor, despesa e pedido (comprovado no navegador antes e depois). Corrigido também em integrante, abastecimento, motoboy, produto e compra (`patchForFirebase`, teste `test-cleared-fields-persist.cjs`; esses cinco sem ensaio no navegador).
+- Campo apagado na edição voltava do banco em fornecedor, despesa e pedido (comprovado no navegador antes e depois). Corrigido também em integrante, abastecimento, motoboy, produto e compra (`patchForFirebase`, teste `test-cleared-fields-persist.cjs`). Integrante, motoboy, produto e compra ensaiados depois no navegador. Abastecimento de combustível não tem tela ligada ao formulário.
 - Retirada paga que saiu com o entregador da plataforma: a modalidade pode ser corrigida sem desfazer a baixa, só com recebimento pela loja (`lib/operation/classification-correction.ts`). Passar o recebimento para a plataforma continua recusado.
 - Encaminhamento de homologação: recusas e revogação testadas executando a rota com Firebase simulado (`test-hml-relay-access.cjs`); falta repetir na HML hospedada.
+- Rodapé com cupom: destaque "Cliente paga" e, abaixo, total do pedido e parte da plataforma. Cartão do lote informa quando há endereços diferentes.

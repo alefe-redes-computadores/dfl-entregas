@@ -38,6 +38,7 @@ import { customerPhones, customerAddresses, customerContactPayload } from '@/lib
 import { assertClassificationPatch, canCorrectClassification, classificationPatch } from '@/lib/operation/classification-correction';
 import { DeliveryDestination } from '@/components/deliveries/form/DeliveryDestination';
 import { DeliveryExtras } from '@/components/deliveries/form/DeliveryExtras';
+import { platformName } from '@/components/deliveries/form/platform';
 import { DeliveryTotalBar } from '@/components/deliveries/form/DeliveryTotalBar';
 import { ChangeForField, ManualItemsField, PaymentChoice, PlatformReceiptNotice, PrepaidSwitch, SplitPaymentFields } from '@/components/deliveries/form/DeliveryPayment';
 import { ImportPreview, PlatformImport } from '@/components/deliveries/form/PlatformImport';
@@ -1289,7 +1290,7 @@ const [routeId, setRouteId] = useState('');
            urgent={isUrgent} onUrgent={setIsUrgent} testRecord={excludeFromReports} onTestRecord={setExcludeFromReports}
            operationalRecord={excludeCustomerMetrics} onOperationalRecord={setExcludeCustomerMetrics} />
          <div className="flex flex-col gap-3 mt-1">
-          <DeliveryTotalBar total={(Number(value.replace(/\./g,'').replace(',','.'))||0)} disabled={isSaving || isDeleting} label={isSaving ? 'Salvando...' : 'Salvar alterações'} />
+          <DeliveryTotalBar coverage={origin !== 'loja' && hasIfoodSubsidy ? { name: platformName(origin), amount: Number(ifoodSubsidy.replace(/\./g,'').replace(',','.'))||0 } : undefined} total={(Number(value.replace(/\./g,'').replace(',','.'))||0)} disabled={isSaving || isDeleting} label={isSaving ? 'Salvando...' : 'Salvar alterações'} />
 
         </div>
       </form>
