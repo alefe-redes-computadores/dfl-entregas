@@ -1245,7 +1245,7 @@ export function DeliveryCard({ delivery, customer, route, isNeighbor = false, po
                     </div>
                   </div>
                 </section>)}
-              {agreementLine(delivery) && <p data-dfl-agreement className="px-1 text-xs text-sky-200"><b className="text-sky-300">Combinado com o cliente: </b>{agreementLine(delivery)}</p>}
+              {agreementLine(delivery) && <p data-dfl-agreement className="px-1 text-xs text-sky-200"><b className="text-sky-300">Pedido pelo cliente: </b>{agreementLine(delivery)}</p>}
               {delivery.observation && (
                 <div className="rounded-xl bg-amber-500/5 border border-amber-500/15 px-3 py-2">
                   <p className="text-xs text-zinc-300">

@@ -668,6 +668,8 @@ export type SiteAgreementFact =
 const PLACES = { portaria: 'na portaria', porta: 'na porta', recepcao: 'na recepção', vizinho: 'no vizinho' } as const;
 const HOUR = /^([01]\d|2[0-3]):[0-5]\d$/;
 const ITEM = /^[\p{L}\p{N} ]{1,30}$/u;
+// Só contém envelope abusivo: informação operacional válida não é descartada.
+const MAX_FACTS = 20;
 
 export function parseSiteAgreement(value: unknown): SiteAgreement | undefined {
   const raw = value as { version?: unknown; expiresAt?: unknown; expires_at?: unknown; facts?: unknown } | null;
@@ -681,13 +683,14 @@ export function parseSiteAgreement(value: unknown): SiteAgreement | undefined {
     if (fact.type === 'dropoff' && typeof fact.place === 'string' && Object.prototype.hasOwnProperty.call(PLACES, fact.place)) return [{ type: 'dropoff', place: fact.place as keyof typeof PLACES }];
     if (fact.type === 'window' && HOUR.test(String(fact.from)) && HOUR.test(String(fact.to))) return [{ type: 'window', from: String(fact.from), to: String(fact.to) }];
     return [];
-  }).slice(0, 3);
+  }).slice(0, MAX_FACTS);
   return facts.length ? { version: 1, expires_at: new Date(expires).toISOString(), facts } : undefined;
 }
 
 const agreementText = (fact: SiteAgreementFact) => fact.type === 'without' ? `sem ${fact.item}`
   : fact.type === 'dropoff' ? `entregar ${PLACES[fact.place]}`
-  : `janela ${fact.from}–${fact.to}`;
+  // Horário pedido é preferência do cliente, nunca compromisso assumido pela loja.
+  : `prefere ${fact.from}–${fact.to} (não confirmado)`;
 
 /** Linha do card: some quando vence, conclui ou uma tentativa falhou (a janela combinada caiu). */
 export function agreementLine(order: { site_agreement?: unknown; completed?: boolean; delivery_attempts?: readonly unknown[] | null }, now = Date.now()): string | null {
