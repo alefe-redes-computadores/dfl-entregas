@@ -31,7 +31,7 @@ assert.match(card, /Última entrega salva\. Fechamento da rota depende de confir
 assert.match(card, /remainingPending===0\?'Última entrega salva/);
 assert.match(card, /feedbackWithDetails\('success',result.title/);
 assert.doesNotMatch(card, /toast\.info\('Última entrega salva/, 'Não duplicar o resultado terminal');
-assert.match(route, /pendingStopGroups\.map\(\(group, index\)/);
+assert.match(route, /const sequenceRows = useMemo\(\(\) => optimizerRows\.map/);
 assert.match(route, /const byId = new Map\(pendingStopGroups\.map/);
 assert.match(route, /Resumo operacional da rota/);
 assert.match(route, /isNotStarted && !isVirtualRoute/);

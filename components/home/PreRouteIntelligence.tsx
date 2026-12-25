@@ -67,28 +67,17 @@ export function PreRouteIntelligence({
           : 'Histórico se formando';
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-sky-500/15 bg-sky-500/[.035]">
+    <section aria-label="Histórico da pré-rota">
       <button
         type="button"
         onClick={() =>
           setOpen((value) => !value)
         }
-        className="flex w-full items-center gap-3 px-3.5 py-3 text-left active:bg-sky-500/[.04]"
+        aria-expanded={open}
+        className="flex min-h-12 w-full items-center gap-2 text-left"
       >
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-sky-500/10 text-sky-300">
-          <BrainCircuit size={15} />
-        </span>
-
-        <div className="min-w-0 flex-1">
-          <p className="text-[8px] font-black text-sky-400/75">
-            Pré-rota
-          </p>
-          <p className="mt-0.5 truncate text-xs font-black text-zinc-200">
-            {title}
-          </p>
-        </div>
-
-        <span className="shrink-0 text-[9px] font-bold text-zinc-500">
+        <span className="min-w-0 flex-1 truncate text-xs font-bold text-zinc-300">{title}</span>
+        <span className="shrink-0 text-[11px] text-zinc-500">
           {context.distinctNeighborhoods}{' '}
           bairro
           {context.distinctNeighborhoods === 1
@@ -97,17 +86,16 @@ export function PreRouteIntelligence({
           {' · '}
           {knownPercent}%
         </span>
-
         <ChevronDown
           size={15}
-          className={`shrink-0 text-zinc-600 transition-transform ${
+          className={`shrink-0 text-zinc-500 transition-transform ${
             open ? 'rotate-180' : ''
           }`}
         />
       </button>
 
       {open && (
-        <div className="border-t border-zinc-800/70 px-3.5 pb-3.5 pt-3">
+        <div className="pb-2 pt-1">
           <div className="grid grid-cols-3 gap-2">
             <Mini
               icon={<RouteIcon size={10} />}

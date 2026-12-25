@@ -94,6 +94,6 @@ export function CustomerForm({initial,submitLabel,busy,onSubmit}:Props){
     </details>
     {invalid&&<p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-200">{invalid}</p>}
     <button disabled={busy||!name.trim()} className="h-14 rounded-2xl bg-amber-400 text-sm font-black text-zinc-950 shadow-lg shadow-amber-500/10 disabled:opacity-50">{busy?'Salvando...':submitLabel}</button>
-    <style jsx>{`.field-input{min-height:3rem;width:100%;min-width:0;border-radius:.8rem;border:1px solid rgb(39 39 42);background:rgb(24 24 27 / .6);padding:.65rem .8rem;color:rgb(244 244 245);font-size:.8rem;outline:none}.field-input:focus{border-color:rgb(16 185 129)}`}</style>
+    <style jsx>{`.field-input{min-height:3rem;width:100%;min-width:0;border-radius:1rem;border:1px solid rgb(39 39 42);background:rgb(24 24 27 / .6);padding:.65rem .8rem;color:rgb(244 244 245);font-size:.875rem;outline:none}.field-input:focus{border-color:rgb(16 185 129)}`}</style>
   </form>;
 }

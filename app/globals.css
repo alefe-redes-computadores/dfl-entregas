@@ -684,3 +684,25 @@ input:is([type=checkbox],[type=radio]):disabled{opacity:.45;}
 
 /* Autoridade cromática: controle marcado é verde; atenção usa a própria classe accent-amber. */
 input[type="checkbox"], input[type="radio"] { accent-color: #10b981; }
+
+/* DS08 — fundação única dos campos (referência do dono: caixa "Importar com Ligeiro").
+   Vale para qualquer campo novo: canto arredondado, respiro interno e foco que acompanha a forma. */
+:root { --dfl-field-focus: rgba(52,211,153,.72); }
+[data-dfl-r78-form="edit"] { --dfl-field-focus: rgba(125,211,252,.8); }
+:is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=hidden]), textarea)::placeholder { color: #85858f; }
+/* Campo com moldura própria. */
+:is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=hidden]), textarea):not([class*="rounded-full"]):not([class*="rounded-[2"]) { border-radius: 16px; }
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=hidden]):is([class~="h-10"], [class~="h-11"], [class~="min-h-11"]):is([class~="border"]) { min-height: 3rem; }
+:is(input, textarea):is([class~="border"]):is([class~="px-1"], [class~="px-2"]) { padding-inline: .75rem; }
+:is(input, textarea):is([class~="border"]):is([class~="text-xs"], [class~="text-[11px]"], [class~="text-[12px]"]) { font-size: .875rem; }
+:is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=hidden]), textarea):focus-visible { outline: 2px solid var(--dfl-field-focus); outline-offset: 2px; }
+:is(input, textarea):disabled { opacity: .55; }
+:is(input, textarea):read-only:not(:disabled) { border-style: dashed; }
+:is(input, textarea)[aria-invalid="true"] { border-color: rgba(248,113,113,.75); }
+/* Campo dentro de uma caixa: quem mostra o foco é a caixa, nunca um segundo retângulo por dentro. */
+[class*="rounded"] > :is(input, textarea):is([class~="bg-transparent"]:not([class~="border"]), [class~="border-0"]):focus-visible:not(#_) { outline: none; box-shadow: none; }
+:is(div, label, span, form)[class*="rounded"]:has(> :is(input, textarea):is([class~="bg-transparent"]:not([class~="border"]), [class~="border-0"]):focus-visible) { outline: 2px solid var(--dfl-field-focus); outline-offset: 2px; }
+/* Componentes que já desenham o próprio foco no contêiner. */
+.dfl-temporal-field input:focus-visible:not(#_) { outline: none; box-shadow: none; }
+.dfl-temporal-field:has(input:focus-visible) { outline: none; }
+.dfl-r237-command-sheet [role="search"] input[type="search"]:focus-visible:not(#_) { outline: none; }

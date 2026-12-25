@@ -162,3 +162,21 @@ Texto integral: `docs/ONE-ADENDO-EXECUCAO-CONSOLIDADA-20261224.md`.
 - Antes de mudar, conferir o código atual e os consumidores dos componentes compartilhados; corrigir só divergências reais.
 - Certificar com comparação lado a lado (criar × editar) e evidência funcional de gravação nas duas.
 - Vale para Entregas e Site, em todas as entidades aplicáveis.
+
+## Fidelidade de campos e formulários — DS08 (determinação do proprietário, 25/12/2026, permanente)
+
+- Referência mínima de acabamento: a caixa "Importar com Ligeiro" (ocioso e em edição) e os campos de identificação do pedido. É piso, não limite.
+- Todo campo tem moldura com canto arredondado e respiro interno; o foco acompanha a forma. Campo "só com linha embaixo", texto encostado na borda, contorno retangular e moldura sobreposta são reprovados.
+- A fundação fica em `app/globals.css` (bloco DS08). Campo novo usa moldura própria ou fica dentro de uma caixa arredondada que mostra o foco; não desenhar foco paralelo por tela.
+- Seletores relacionais e componentes especializados aprovados permanecem; padronizar não é simplificar. Indicador de foco acessível nunca é removido.
+
+## Experiência de rota — GOLD ROTA 01/02 (determinação do proprietário, 25/12/2026, permanente)
+
+- Preservar o alerta contextual do Ligeiro no cartão principal da rota.
+- "Ferramentas da rota": uma superfície só, sem caixas aninhadas: Organizar paradas, bloco do Ligeiro (analisar, histórico recolhido), Enviar rota / Abrir trajeto / Detalhes, Conferência das paradas e a ação principal.
+- "Sequência da rota": identidade do Ligeiro, comparação objetiva, lista vertical, mover manualmente, "da loja" separado de "do ponto anterior", cálculo recolhido, recálculo a cada mudança e confirmação antes de aplicar.
+- Otimização não é só quilometragem: comparar "Menor percurso" e "Entregas mais cedo" (`lib/operation/route-strategies.ts`), mostrar o que se ganha e o que custa, sem inventar tempo, economia ou precisão. Sugestão aplicada não trava posições.
+
+## Comunicação do pedido — GOLD MSG 01/02
+
+A ficha do pedido é a central de comunicação: consulta somente leitura ao abrir a aba, estados distintos (consultando, indisponível, sem registro, resultado desconhecido) e recuperação oferecida pelo Ligeiro, sempre conferida no servidor e autorizada pelo operador. Nada é reenviado às cegas; o envio automático das etapas futuras não muda; a revisão de contato já existente é reaproveitada para o banco de mensagens recusar duplicatas.

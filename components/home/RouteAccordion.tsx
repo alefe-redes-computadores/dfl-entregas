@@ -9,13 +9,15 @@ import { RouteStopBriefing } from '@/components/home/RouteStopBriefing';
 import { routeStopBriefing } from '@/lib/operation/route-stop-briefing';
 import { PreRouteIntelligence } from '@/components/home/PreRouteIntelligence';
 import { RouteSequenceAdvisor } from '@/components/home/RouteSequenceAdvisor';
+import { RouteSequenceSheet } from '@/components/home/RouteSequenceSheet';
+import { geometricMatrix, planRouteStrategies } from '@/lib/operation/route-strategies';
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { flushSync } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
-import { AlertTriangle, ArrowRight, Bike, CheckCircle2, ClipboardCheck, ChevronDown, Copy, Crosshair, MapPinned, MessageCircle, Navigation, RotateCcw, Send, Sparkles, Timer, Trash2, Undo2, User, Plus, Wallet, Wrench, X } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Bike, CheckCircle2, ClipboardCheck, ChevronDown, Copy, Crosshair, MapPinned, MessageCircle, Navigation, RotateCcw, Send, Timer, Trash2, Undo2, User, Plus, Wallet, Wrench, X, ChevronRight, FileText, ListOrdered, Zap } from 'lucide-react';
 import { toast, operationalErrorExplanation, feedbackWithDetails } from '@/lib/operational-toast';
 import { confirmOperationalAction, requestOperationalConfirmation } from '@/lib/operation/operational-confirmation';
 import clsx from 'clsx';
@@ -48,9 +50,7 @@ import {
 import { routeShareSnapshot, routeUpdates, routeUpdatesMessage, routeUpdatesSummary } from '@/lib/operation/route-updates';
 import {
   buildGoogleMapsRouteUrl,
-  distanceMeters,
   extractLatLngFromMapsUrl,
-  formatDistance,
   resolveStopLocation,
   type LatLngPoint,
 } from '@/lib/maps';
@@ -94,8 +94,6 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [stopFilter,setStopFilter]=useState<StopFilter>('all');
-  const [sequenceExpanded, setSequenceExpanded] = useState(false);
-  const [sequenceShowAll, setSequenceShowAll] = useState(false);
   const [showRouteTools, setShowRouteTools] = useState(false);
   const routeToolsOwner=useAppStore(s=>s.user?.uid);
   const routeToolsKey=routeToolsOwner?`route-tools:${routeToolsOwner}:${route.id}`:'';
@@ -276,8 +274,6 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
     if (previousRouteStatus.current !== 'fechada' && route.status === 'fechada') {
       setIsOpen(false);
       writeAccordionFlag(`route:${route.id}`, false);
-      setSequenceExpanded(false);
-      setSequenceShowAll(false);
       setRouteToolsOpen(false);
     }
     previousRouteStatus.current = route.status;
@@ -296,8 +292,6 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
       const next = !previous;
       if (!next) {
         setRouteToolsOpen(false);
-        setSequenceExpanded(false);
-        setSequenceShowAll(false);
         }
       if (next && !isVirtualRoute) rememberOpenRouteId(route.id);
       if (!isVirtualRoute) writeAccordionFlag(`route:${route.id}`, next);
@@ -323,14 +317,6 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
     : null;
 
   const { Icon: MotoIcon } = resolveProfileAvatar(motoboyObj?.avatar,'bike','sky');
-
-  const routePreviewStops = useMemo(() => pendingStopGroups.map((group, index) => {
-    const delivery = group.representative;
-    const customer = getCustomerById(delivery.customer_id);
-    const address = bestOperationalAddress(delivery.address_string, customer?.address) || 'Endereço pendente';
-    const parts = address.split(',').map((part) => part.trim()).filter(Boolean);
-    return { number:stopMeta.get(delivery.id)?.stopNumber ?? index + 1, customer:customer?.name || delivery.customer_name || `Parada ${index + 1}`, place:parts.at(-1) || parts[0] || 'Endereço pendente', grouped:group.deliveries.length };
-  }), [getCustomerById, pendingStopGroups, stopMeta]);
 
   const previewSignature=(groups:typeof pendingStopGroups)=>JSON.stringify(groups.map(g=>[g.key,g.representative.id,g.locked,g.urgent,g.deliveries.map(d=>[d.id,d.address_string,d.maps_link,d.order_locked,d.is_urgent,d.completed])]));
   const currentOptimizerSignature=previewSignature(pendingStopGroups);
@@ -376,6 +362,26 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
     const after=optimizerRoadMatrix?roadCircuitMeters(optimizerRoadMatrix,optimizerRows.map(row=>row.delivery.id)):geometricCircuitMeters(optimizerOrigin,optimizerRows);
     return before===null||after===null?null:{before,after};
   },[optimizerOrigin,optimizerRows,optimizerPreviousOrder,optimizerRoadMatrix,optimizerStale]);
+
+  const sequenceRows = useMemo(() => optimizerRows.map(row => {
+    const group = pendingStopGroups.find(item => item.representative.id === row.delivery.id);
+    return { id: row.delivery.id, title: row.customer?.name || row.delivery.customer_name || `Pedido ${row.delivery.order_id || ''}`,
+      neighborhood: row.customer?.neighborhood || '', address: row.delivery.address_string || row.customer?.address || 'Endereço não informado',
+      orders: group?.pending.length || 1, locked: Boolean(row.delivery.order_locked), urgent: Boolean(row.delivery.is_urgent), point: row.approximate ? null : row.point };
+  }), [optimizerRows, pendingStopGroups]);
+  // Matriz pelas ruas quando existe; senão linha reta entre pontos confirmados. Com ponto faltando, nenhuma.
+  const sequenceMatrix = useMemo(() => {
+    if (optimizerRoadMatrix) return optimizerRoadMatrix;
+    const byId = new Map(optimizerRows.map(row => [row.delivery.id, row] as const));
+    const stops = optimizerPreviousOrder.map(id => byId.get(id)).filter(Boolean) as typeof optimizerRows;
+    return stops.length === optimizerRows.length && stops.every(row => !row.approximate) ? geometricMatrix(optimizerOrigin, stops) : null;
+  }, [optimizerRoadMatrix, optimizerRows, optimizerPreviousOrder, optimizerOrigin]);
+  const routePlan = useMemo(() => {
+    const byId = new Map(sequenceRows.map(row => [row.id, row] as const));
+    const current = optimizerPreviousOrder.map(id => byId.get(id));
+    if (optimizerStale || current.some(row => !row)) return null;
+    return planRouteStrategies(sequenceMatrix, current.map(row => ({ id: row!.id, orders: row!.orders, fixed: row!.locked || row!.urgent })));
+  }, [sequenceMatrix, sequenceRows, optimizerPreviousOrder, optimizerStale]);
 
   // Clientes com telefone para disparo de aviso de saída
   const hasPhysicalCash = useMemo(
@@ -917,7 +923,8 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
     }
   };
 
-  const buildOptimizerPreview = async () => {
+  /** `organize` abre com a ordem atual; a sugestão continua visível para quem quiser. */
+  const buildOptimizerPreview = async (mode: 'suggest' | 'organize' = 'suggest') => {
     if (optimizerLock.current || optimizerBusy || pendingStopGroups.length < 2) return;
     optimizerLock.current=true;
     setOptimizerBusy(true);
@@ -987,7 +994,9 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
       const smartStops = resolvedStops.map(({ delivery, customer, point }) => ({ delivery, customer, point }));
       const matrix=await fetchRoadMatrix(current.point,smartStops);
       setOptimizerRoadMatrix(matrix);
-      const nextIds = (matrix?buildRoadRoutePreview(matrix,smartStops):buildReturnAwareRoutePreview(current.point,smartStops)).map((item) => item.delivery.id);
+      const orders = new Map(pendingStopGroups.map(group => [group.representative.id, group.pending.length] as const));
+      const plan = planRouteStrategies(matrix || geometricMatrix(current.point, smartStops), representatives.map(delivery => ({ id: delivery.id, orders: orders.get(delivery.id) || 1, fixed: Boolean(delivery.order_locked || delivery.is_urgent) })));
+      const nextIds = mode === 'organize' || !plan ? previousIds : plan[plan.recommended];
 
       setOptimizerOrder(nextIds);
       setOptimizerOpen(true);
@@ -1020,7 +1029,7 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
 
   const applyOptimizerOrder = async () => {
     if (optimizerLock.current||optimizerBusy||optimizerOrder.length < 2 || !optimizerOrigin||optimizerStale) return;
-    if(circuitComparison&&circuitComparison.after>circuitComparison.before+0.01&&!acceptWorseCircuit)return;
+    if(circuitComparison&&circuitComparison.after>circuitComparison.before+1&&!acceptWorseCircuit)return;
     const latest=useAppStore.getState().deliveries.filter(d=>d.route_id===route.id&&!isCancelledSiteDelivery(d));
     const latestGroups=groupDeliveriesByStop(latest).flatMap(g=>g.pending.length?[{...g,representative:g.pending[0],deliveries:g.pending,completed:[]}]:[]);
     if(previewSignature(latestGroups)!==optimizerSignature){toast.warning('A rota mudou. Refaça a prévia.');return;}
@@ -1289,36 +1298,10 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
           )}
 
           {!isVirtualRoute && !isCompleted && sortedDeliveries.length>0 && route.status==='aberta'&&<section data-dfl-route-tools-r4="true" className="border-t border-zinc-800">
-            <button type="button" aria-label="Ferramentas da rota" aria-expanded={showRouteTools} aria-controls={`route-toolbar-${route.id}`} onClick={()=>{void safeRouteHaptic();setRouteToolsOpen(!showRouteTools);setSequenceExpanded(false);setSequenceShowAll(false);}} className="flex min-h-14 w-full items-center gap-3 p-3 text-left"><Wrench size={19} className="shrink-0 text-zinc-400"/><span className="min-w-0 flex-1"><strong className="block text-xs font-black text-zinc-100">Ferramentas da rota</strong><small className="mt-1 block text-[10px] text-zinc-400">Sequência, compartilhamento e trajeto</small></span><ChevronDown size={16} className={clsx('shrink-0 text-zinc-500',showRouteTools&&'rotate-180')}/></button>
-            {showRouteTools&&<div id={`route-toolbar-${route.id}`} className="space-y-2 border-t border-zinc-800 p-2">
-      {showRouteTools && !isCompleted && !isVirtualRoute && totalStops>0 && (
-        <section id={`route-planning-${route.id}`} aria-label="Planejamento e sequência" className="space-y-2 rounded-2xl border border-zinc-800 bg-zinc-950/40 p-2.5">
-
-          {isOpen && !isCompleted && !isVirtualRoute && routePreviewStops.length > 0 && (
-        <div className="pb-1" aria-label="Prévia da sequência da rota">
-          <div className={`rounded-2xl border px-3 py-2.5 ${isInProgress?'border-amber-500/25 bg-amber-500/[.04]':'border-zinc-800 bg-zinc-950/40'}`}>
-            <button type="button" onClick={() => { setSequenceExpanded(value => !value); setSequenceShowAll(false); }} aria-expanded={sequenceExpanded} aria-controls={`sequence-${route.id}`} aria-label={`${sequenceExpanded ? 'Recolher' : 'Expandir'} sequência da ${route.name}`} className="flex min-h-10 w-full items-center justify-between gap-2 text-left">
-              <span className="flex items-center gap-1.5 text-[10px] font-black text-sky-300"><MapPinned size={13}/> Sequência da rota</span>
-              <span className="flex items-center gap-1 text-[10px] font-bold text-zinc-400">{routePreviewStops.length} parada{routePreviewStops.length===1?'':'s'}<ChevronDown size={14} className={`transition-transform ${sequenceExpanded?'rotate-180':''}`}/></span>
-            </button>
-            {sequenceExpanded && (
-              <div id={`sequence-${route.id}`}>
-                <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">{routePreviewStops.slice(0, sequenceShowAll ? undefined : 3).map((stop,index)=><div key={`${stop.number}-${stop.customer}`} className={`flex min-w-0 items-center gap-2 rounded-xl border px-2.5 py-2 ${index===0&&isInProgress?'border-amber-500/35 bg-amber-500/[.08]':'border-zinc-800 bg-zinc-950/45'}`}><span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg text-[11px] font-black ${index===0&&isInProgress?'bg-amber-400 text-zinc-950':'bg-zinc-800 text-zinc-200'}`}>{stop.number}</span><div className="min-w-0 flex-1"><p className="truncate text-[11px] font-bold text-zinc-200">{stop.customer}</p><p className="truncate text-[9px] text-zinc-500">{stop.place}{stop.grouped>1?` · ${stop.grouped} ${stop.grouped===1?'pedido':'pedidos'}`:''}</p></div>{index===0&&isInProgress&&<span className="shrink-0 text-[8px] font-black uppercase text-amber-300">Próxima</span>}</div>)}</div>
-                {routePreviewStops.length>3&&<button type="button" onClick={()=>setSequenceShowAll(value=>!value)} aria-expanded={sequenceShowAll} className="mt-2 min-h-10 w-full rounded-lg border border-zinc-800/80 text-[10px] font-black text-sky-300 active:bg-sky-500/5">{sequenceShowAll?'Mostrar apenas 3 paradas':`Ver todas · mais ${routePreviewStops.length-3}`}</button>}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-          {isNotStarted && <div className="space-y-2">
-            <PreRouteIntelligence route={route} deliveries={sortedDeliveries} customers={customers} />
-            <RouteSequenceAdvisor route={route} deliveries={sortedDeliveries} customers={customers} />
-          </div>}
-        </section>
-      )}
-
-      {showRouteTools && sortedDeliveries.length>0 && route.status==='aberta' && !isVirtualRoute && (
-        <div id={`route-tools-${route.id}`} role="region" aria-label="Ferramentas e compartilhamento" className="flex flex-col gap-2 rounded-[18px] border border-zinc-800 bg-zinc-950/55 p-2">
+            <button type="button" aria-label="Ferramentas da rota" aria-expanded={showRouteTools} aria-controls={`route-toolbar-${route.id}`} onClick={()=>{void safeRouteHaptic();setRouteToolsOpen(!showRouteTools);}} className="flex min-h-14 w-full items-center gap-3 p-3 text-left"><Wrench size={19} className="shrink-0 text-zinc-400"/><span className="min-w-0 flex-1"><strong className="block text-xs font-black text-zinc-100">Ferramentas da rota</strong><small className="mt-1 block text-[10px] text-zinc-400">Organização e deslocamento</small></span><ChevronDown size={16} className={clsx('shrink-0 text-zinc-500',showRouteTools&&'rotate-180')}/></button>
+            {showRouteTools&&<div id={`route-toolbar-${route.id}`} className="border-t border-zinc-800">
+      {!isVirtualRoute && (
+        <div id={`route-tools-${route.id}`} className="flex flex-col">
                 {isInProgress && hasSiteDelivery && (
                   <button
                     type="button"
@@ -1338,47 +1321,37 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
                     <ArrowRight size={15} className="text-sky-400" />
                   </button>
                 )}
-                <button
-                  onClick={buildOptimizerPreview}
-                  disabled={optimizerBusy || pendingDeliveries.length < 2}
-                  className="flex w-full items-center justify-between rounded-xl border border-violet-500/20 bg-violet-500/[.07] px-3 py-2.5 text-left active:scale-[0.99] disabled:opacity-40"
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-500/15 text-violet-300">
-                      <Sparkles size={18} />
-                    </span>
-                    <div>
-                      <p className="text-xs font-black text-zinc-100">Otimizar sequência</p>
-                      <p className="mt-0.5 text-[10px] text-zinc-500">Sugere a melhor sequência sem alterar suas travas manuais</p>
-                    </div>
-                  </div>
-                  <ArrowRight size={16} className="text-violet-300" />
-                </button>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <button onClick={() => { setPreviewKind('route'); setShareMode(null); setChecklistOptionsOpen(false); setIsCopyMenuOpen(true); }} className="flex min-h-12 items-center gap-2 rounded-xl border border-emerald-500/15 bg-emerald-500/[.05] p-2.5 text-left active:scale-[.98]">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-emerald-400"><MessageCircle size={16}/></span>
-                    <span><b className="block text-[11px] text-zinc-100">Enviar rota</b><small className="mt-0.5 block text-[9px] text-zinc-500">WhatsApp</small></span>
-                  </button>
-                  <button onClick={handleOpenMaps} className="flex min-h-12 items-center gap-2 rounded-xl border border-sky-500/15 bg-sky-500/[.05] p-2.5 text-left active:scale-[.98]">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-sky-500/15 text-sky-400"><Navigation size={16}/></span>
-                    <span><b className="block text-[11px] text-zinc-100">Abrir trajeto</b><small className="mt-0.5 block text-[9px] text-zinc-500">Google Maps</small></span>
-                  </button>
-                </div>
-
-                <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo(routeDetailsHref,true))} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-800 text-xs font-bold text-zinc-300">Ver detalhes da rota <ArrowRight size={14}/></button>
-                {lastAppliedOrder && (
-                  <button
-                    onClick={undoOptimizerOrder}
-                    className="flex h-10 items-center justify-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/10 text-[11px] font-black text-amber-300 active:scale-95"
-                  >
-                    <Undo2 size={14} />
-                    Desfazer organização
-                  </button>
-                )}
-                </div>
+          {pendingStopGroups.length > 1 && <button type="button" onClick={() => void buildOptimizerPreview('organize')} disabled={optimizerBusy} className="flex min-h-14 w-full items-center gap-3 p-3 text-left active:bg-zinc-800/40 disabled:opacity-50">
+            <ListOrdered size={19} className="shrink-0 text-sky-300" aria-hidden="true"/>
+            <span className="min-w-0 flex-1"><strong className="block text-xs font-black text-zinc-100">Organizar paradas</strong><small className="mt-1 block text-[11px] text-zinc-400">{pendingStopGroups.length} {pendingStopGroups.length===1?'parada':'paradas'} · Alterar sequência</small></span>
+            <ChevronRight size={16} className="shrink-0 text-zinc-500" aria-hidden="true"/>
+          </button>}
+          {(pendingStopGroups.length > 1 || isNotStarted) && <section id={`route-planning-${route.id}`} aria-label="Planejamento e sequência" className="mx-3 rounded-2xl bg-emerald-500/[.07] px-4 py-3">
+            <p className="flex items-center gap-2 text-xs font-black text-emerald-300"><Zap size={15} aria-hidden="true"/>Ligeiro<span className="ml-auto text-[11px] font-medium text-zinc-400">Inteligência da rota</span></p>
+            {pendingStopGroups.length > 1 ? <>
+              <p className="mt-2 text-sm font-black text-zinc-50">Posso ajudar a organizar o percurso.</p>
+              <p className="mt-1 text-[11px] text-zinc-400">{isNotStarted ? 'Analise a sequência das paradas antes de sair.' : 'Analise a ordem das paradas que faltam.'} Posições fixadas não mudam.</p>
+              <button type="button" onClick={() => void buildOptimizerPreview('suggest')} disabled={optimizerBusy} className="flex min-h-11 items-center gap-2 text-xs font-black text-emerald-300 disabled:opacity-50">{optimizerBusy ? 'Analisando…' : 'Analisar sequência'}<ArrowRight size={14} aria-hidden="true"/></button>
+            </> : <p className="mt-2 text-[11px] text-zinc-400">Com uma só parada não há sequência a comparar.</p>}
+            {lastAppliedOrder && <button type="button" onClick={undoOptimizerOrder} className="flex min-h-11 items-center gap-2 text-xs font-black text-amber-300"><Undo2 size={14} aria-hidden="true"/>Desfazer organização</button>}
+            {isNotStarted && <div className="border-t border-emerald-500/15">
+              <PreRouteIntelligence route={route} deliveries={sortedDeliveries} customers={customers} />
+              <RouteSequenceAdvisor route={route} deliveries={sortedDeliveries} customers={customers} />
+            </div>}
+          </section>}
+          <div role="region" aria-label="Ferramentas e compartilhamento" className="grid grid-cols-3 gap-1 border-b border-zinc-800 px-2 py-2">
+            <button type="button" aria-label="Enviar rota pelo WhatsApp" onClick={() => { setPreviewKind('route'); setShareMode(null); setChecklistOptionsOpen(false); setIsCopyMenuOpen(true); }} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl active:bg-zinc-800/50">
+              <MessageCircle size={20} className="text-emerald-300" aria-hidden="true"/><b className="text-[11px] text-zinc-100">Enviar rota</b><small className="text-[11px] text-zinc-500">WhatsApp</small>
+            </button>
+            <button type="button" aria-label="Abrir trajeto no Google Maps" onClick={handleOpenMaps} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl active:bg-zinc-800/50">
+              <Navigation size={20} className="text-sky-300" aria-hidden="true"/><b className="text-[11px] text-zinc-100">Abrir trajeto</b><small className="text-[11px] text-zinc-500">Maps</small>
+            </button>
+            <button type="button" aria-label="Ver detalhes da rota" onClick={() => router.push(withCurrentOperationalReturnTo(routeDetailsHref,true))} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl active:bg-zinc-800/50">
+              <FileText size={20} className="text-zinc-300" aria-hidden="true"/><b className="text-[11px] text-zinc-100">Detalhes</b><small className="text-[11px] text-zinc-500">Da rota</small>
+            </button>
+          </div>
+        </div>
       )}
-
 
               <RouteStopBriefing deliveries={sortedDeliveries} routeName={route.name}/>
             </div>}
@@ -1470,161 +1443,19 @@ export function RouteAccordion({ route, defaultOpen = false, contextual="", hide
       )}
 
       {optimizerOpen && typeof document !== 'undefined' && createPortal(
-        <div className="fixed inset-0 z-[310] flex flex-col justify-end overflow-hidden bg-black/85 backdrop-blur-sm animate-in fade-in">
-          <div className="flex max-h-[calc(100dvh-12px)] min-h-0 flex-col overflow-hidden rounded-t-[28px] border-t border-zinc-700 bg-[#151515]">
-            <div className="flex items-start justify-between gap-3 border-b border-zinc-800 px-5 pb-4 pt-5">
-              <div className="flex items-start gap-3">
-                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-violet-500/15 text-violet-300">
-                  <Sparkles size={20} />
-                </span>
-                <div>
-                  <p className="text-[10px] font-black text-violet-400">Prévia inteligente</p>
-                  <h3 className="mt-1 font-heading text-xl font-black text-zinc-50">Nova sequência</h3>
-                  <p className="mt-1 text-[11px] text-zinc-500">Nada muda até você confirmar.</p>
-                </div>
-              </div>
-              <button onClick={() => setOptimizerOpen(false)} className="flex h-10 w-10 items-center justify-center rounded-full bg-zinc-900 text-zinc-400">
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
-              <div className="grid grid-cols-2 gap-2">
-                <div className="rounded-2xl border border-sky-500/20 bg-sky-500/[.07] p-3">
-                  <p className="flex items-center gap-1 text-[9px] font-black text-sky-400">
-                    <Crosshair size={11} /> Origem
-                  </p>
-                  <p className="mt-1 text-xs font-bold text-zinc-200">{optimizerOriginLabel}</p>
-                </div>
-                <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[.07] p-3">
-                  <p className="flex items-center gap-1 text-[9px] font-black text-emerald-400">
-                    <MapPinned size={11} /> Precisão
-                  </p>
-                  <p className="mt-1 text-xs font-bold text-zinc-200">
-                    {pendingStopGroups.length - optimizerApproximateIds.length}/{pendingStopGroups.length} {pendingStopGroups.length===1?'parada':'paradas'}
-                  </p>
-                </div>
-              </div>
-
-              {optimizerApproximateIds.length > 0 && (
-                <div className="mt-3 rounded-2xl border border-amber-500/20 bg-amber-500/[.06] p-3">
-                  <p className="flex items-center gap-2 text-[10px] font-black text-amber-300">
-                    <AlertTriangle size={13} />
-                    {optimizerApproximateIds.length} parada{optimizerApproximateIds.length !== 1 ? 's' : ''} não localizada{optimizerApproximateIds.length !== 1 ? 's' : ''}
-                  </p>
-                  <p className="mt-1 text-[10px] leading-relaxed text-zinc-500">
-                    A comparação está incompleta. A sugestão automática conserva a sequência atual; ajuste manualmente se necessário.
-                  </p>
-                </div>
-              )}
-
-              {!optimizerOrigin && (
-                <div className="mt-3 rounded-2xl border border-red-500/20 bg-red-500/[.06] p-3">
-                  <p className="text-[10px] font-black text-red-300">GPS indisponível</p>
-                  <p className="mt-1 text-[10px] text-zinc-500">
-                    {optimizerLocationError || 'Não foi possível determinar a origem.'}
-                  </p>
-                  <div className="mt-3"><LocationPermissionGuide code={optimizerLocationFailure} compact /></div>
-                  <button onClick={buildOptimizerPreview} disabled={optimizerBusy} className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-red-500/10 text-[10px] font-black text-red-300 disabled:opacity-40"><Crosshair size={13}/>{optimizerBusy?'Consultando GPS...':'Tentar GPS novamente'}</button>
-                </div>
-              )}
-
-              <p className="mt-3 rounded-xl border border-zinc-800 bg-zinc-950/40 px-3 py-2 text-[9px] leading-relaxed text-zinc-600">
-                {optimizerRoadMatrix?'Distância viária estimada pela Geoapify (modo automóvel), considerando ida e retorno. Não é previsão de trânsito nem garantia de trajeto de moto.':'Estimativa em linha reta: matriz viária indisponível ou fora do limite de consulta (10 paradas). Não é distância pelas ruas.'} A sugestão respeita posições fixadas.
-              </p>
-
-              {circuitComparison && <div className="mt-3 rounded-xl border border-violet-500/20 bg-violet-500/[.05] p-3 text-[11px] text-zinc-300"><p className="font-black text-violet-300">{optimizerRoadMatrix?'Circuito viário estimado':'Circuito aproximado'} · ida e retorno</p><p className="mt-1">Atual: {formatDistance(circuitComparison.before)} · Prévia: {formatDistance(circuitComparison.after)}</p>{circuitComparison.after>circuitComparison.before+0.01&&optimizerRows.some(row=>row.delivery.is_urgent)&&<p role="status" className="mt-2 text-[11px] text-sky-300">Prioridade urgente na rota: a estimativa maior pode ser justificada por ela (+{formatDistance(circuitComparison.after-circuitComparison.before)}). Não é erro.</p>}{circuitComparison.after>circuitComparison.before+0.01&&<label className="mt-2 flex min-h-11 items-center gap-2 font-bold text-amber-300"><input type="checkbox" checked={acceptWorseCircuit} onChange={e=>setAcceptWorseCircuit(e.target.checked)}/> Confirmo que a alteração manual aumenta a estimativa.</label>}</div>}
-              {optimizerStale&&<div role="status" className="mt-3 rounded-xl border border-amber-500/20 p-3 text-xs text-amber-300">A rota mudou desde a consulta. <button type="button" className="ml-2 min-h-10 font-black underline" onClick={buildOptimizerPreview} disabled={optimizerBusy}>Refazer prévia</button></div>}
-              <div className="mt-4 space-y-2">
-                {optimizerRows.map((row, index) => {
-                  const previousIndex = optimizerPreviousOrder.indexOf(row.delivery.id);
-                  const changed = previousIndex !== index;
-
-                  let legDistance: string | null = null;
-                  let storeDistance: string | null = null;
-                  if (optimizerOrigin && row.point && !optimizerStale) {
-                    const previousPrecise = optimizerRows.slice(0, index).reverse().find((item) => item.point);
-                    const from = previousPrecise?.point || optimizerOrigin;
-                    legDistance = optimizerRoadMatrix ? formatDistance(optimizerRoadMatrix.distances[previousPrecise?optimizerRoadMatrix.ids.indexOf(previousPrecise.delivery.id)+1:0][optimizerRoadMatrix.ids.indexOf(row.delivery.id)+1]) : formatDistance(distanceMeters(from, row.point));
-                    storeDistance = formatDistance(distanceMeters(optimizerOrigin, row.point));
-                  }
-
-                  return (
-                    <div
-                      key={row.delivery.id}
-                      style={{ viewTransitionName: `dfl-stop-${row.delivery.id.replace(/[^a-zA-Z0-9_-]/g, '-')}` }}
-                      className={`rounded-[20px] border p-3 transition-colors duration-200 ${
-                        row.approximate
-                          ? 'border-amber-500/15 bg-amber-500/[.04]'
-                          : changed
-                            ? 'border-violet-500/20 bg-violet-500/[.06]'
-                            : 'border-zinc-800 bg-zinc-900/60'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <span className={`flex h-9 w-9 items-center justify-center rounded-xl text-xs font-black ${
-                          row.approximate
-                            ? 'bg-amber-500/10 text-amber-300'
-                            : 'bg-violet-500/10 text-violet-300'
-                        }`}>
-                          {index + 1}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-xs font-black text-zinc-200">
-                            {row.customer?.name || row.delivery.customer_name || `Pedido ${row.delivery.order_id || ''}`}
-                          </p>
-                          {row.customer?.neighborhood && (
-                            <p className="mt-1 text-[10px] font-black text-zinc-400">
-                              {row.customer.neighborhood}
-                            </p>
-                          )}
-                          <p className="mt-0.5 break-words text-[10px] leading-snug text-zinc-500">
-                            {row.delivery.address_string || row.customer?.address || 'Endereço não informado'}
-                          </p>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-2">
-                          <div className="text-right">
-                          {row.approximate ? (
-                            <span className="text-[9px] font-black text-amber-400">Aproximado</span>
-                          ) : (
-                            <>
-                              <span className="block text-[9px] font-black text-emerald-400">{legDistance ? `~${legDistance} ${optimizerRoadMatrix?'por vias':'em linha reta'} do ponto anterior` : 'Ponto localizado'}</span>
-                              {storeDistance && <span className="mt-0.5 block text-[10px] font-bold text-zinc-400">~{storeDistance} em linha reta da loja</span>}
-                            </>
-                          )}
-                          {changed && (
-                            <p className="mt-1 text-[9px] font-bold text-zinc-600">era {previousIndex + 1}º</p>
-                          )}
-                          </div>
-                          <div className="flex flex-col gap-1">
-                            <button type="button" disabled={optimizerStale||index===0||row.delivery.order_locked||row.delivery.is_urgent||optimizerRows[index-1]?.delivery.order_locked||optimizerRows[index-1]?.delivery.is_urgent} onClick={() => moveOptimizerItem(index, -1)}
-                              className="h-7 w-8 rounded-lg border border-zinc-700 bg-zinc-900 text-xs font-black disabled:opacity-20">↑</button>
-                            <button type="button" disabled={optimizerStale||index===optimizerRows.length-1||row.delivery.order_locked||row.delivery.is_urgent||optimizerRows[index+1]?.delivery.order_locked||optimizerRows[index+1]?.delivery.is_urgent} onClick={() => moveOptimizerItem(index, 1)}
-                              className="h-7 w-8 rounded-lg border border-zinc-700 bg-zinc-900 text-xs font-black disabled:opacity-20">↓</button>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="shrink-0 border-t border-zinc-800 bg-zinc-950/80 p-4 pb-[calc(12px+env(safe-area-inset-bottom))]">
-              <button
-                onClick={applyOptimizerOrder}
-                disabled={optimizerBusy || optimizerOrder.length < 2 || !optimizerOrigin||optimizerStale||Boolean(circuitComparison&&circuitComparison.after>circuitComparison.before+0.01&&!acceptWorseCircuit)}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 py-3.5 text-sm font-black text-zinc-950 disabled:opacity-40"
-              >
-                {optimizerBusy ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true" /> : <Navigation size={17} />}
-                {optimizerBusy ? 'Salvando ordem…' : optimizerEdited ? 'Aplicar ordem corrigida' : 'Aplicar ordem sugerida'}
-              </button>
-              <button onClick={() => setOptimizerOpen(false)} className="mt-2 flex h-11 w-full items-center justify-center text-xs font-bold text-zinc-500">
-                Manter ordem atual
-              </button>
-            </div>
-          </div>
-        </div>
+        <RouteSequenceSheet
+          origin={optimizerOrigin} originLabel={optimizerOriginLabel} rows={sequenceRows} previousIds={optimizerPreviousOrder}
+          matrix={sequenceMatrix} isRoad={Boolean(optimizerRoadMatrix)} plan={routePlan} costPerKm={storeSettings?.displacementCostPerKm}
+          stale={optimizerStale} busy={optimizerBusy} edited={optimizerEdited} acceptLonger={acceptWorseCircuit} onAcceptLonger={setAcceptWorseCircuit}
+          onMove={moveOptimizerItem} onStrategy={(ids) => { setAcceptWorseCircuit(false); setOptimizerEdited(false); setOptimizerOrder(ids); }}
+          onApply={applyOptimizerOrder} onRetry={() => void buildOptimizerPreview()} onClose={() => setOptimizerOpen(false)}
+          notice={!optimizerOrigin ? <div className="mt-3 rounded-2xl bg-red-500/10 p-3">
+              <p className="text-xs font-black text-red-200">GPS indisponível</p>
+              <p className="mt-1 text-[11px] text-zinc-400">{optimizerLocationError || 'Não foi possível determinar a origem.'}</p>
+              <div className="mt-3"><LocationPermissionGuide code={optimizerLocationFailure} compact /></div>
+              <button type="button" onClick={() => void buildOptimizerPreview()} disabled={optimizerBusy} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-red-500/10 text-xs font-black text-red-200 disabled:opacity-40"><Crosshair size={14}/>{optimizerBusy?'Consultando GPS...':'Tentar GPS novamente'}</button>
+            </div> : undefined}
+        />
       , document.body)}
 
       {/* MODAL BOTTOM SHEET DE CÓPIA DO WHATSAPP */}

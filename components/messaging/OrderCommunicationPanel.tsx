@@ -1,6 +1,8 @@
 'use client';
 import {isHmlOperator} from '@/lib/access/roles';
-import {useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
+import {MessageRecoveryCard} from '@/components/messaging/MessageRecoveryCard';
+import {isSuperadminUid} from '@/lib/access/roles';
 import {OrderContactCorrectionSheet} from '@/components/messaging/OrderContactCorrectionSheet';
 import {maskContact,orderRecipient} from '@/lib/operation/order-contact-scope';
 import {isCancelledSiteDelivery} from '@/lib/integration/site-order';
@@ -43,6 +45,10 @@ export function OrderCommunicationPanel({delivery}:{delivery:Delivery}){
    setResult(next);
   }catch{setError(true);}finally{lock.current=false;setBusy(false);}
  };
+ // MSG04: a consulta é somente leitura, então abre junto com a aba; o botão continua para atualizar.
+ const auto=Boolean(uid&&isSuperadminUid(uid)&&!isHmlOperator(uid)&&kind!=='unsupported');
+ useEffect(()=>{if(auto)void inspect();// eslint-disable-next-line react-hooks/exhaustive-deps
+ },[auto,delivery.id]);
  const rows=result?.kind==='manual'?projectMessageHistory(result.audit):[];
  const summary=userMessageSummary(rows);
  const historyHref=withCurrentOperationalReturnTo('/mais/comunicacao/pedido?id='+encodeURIComponent(delivery.id),true);
@@ -58,8 +64,14 @@ export function OrderCommunicationPanel({delivery}:{delivery:Delivery}){
    :kind==='unsupported'
    ?<p className="rounded-xl bg-zinc-950/60 p-3 text-xs text-zinc-400">Esta origem ou identidade ainda não possui auditoria de mensagens vinculada no Entregas.</p>
    :<section aria-label="Mensagens ao cliente" className="space-y-2">
-    {error&&<p role="alert" className="rounded-xl border border-amber-500/20 bg-amber-500/[.06] p-3 text-xs text-amber-200">Consulta indisponível. {result?'Exibindo a evidência anterior, não uma confirmação atual. ':''}Não reenviar com base nessa ausência.</p>}
-    {!result&&!error&&<p className="rounded-xl border border-zinc-800 p-3 text-xs text-zinc-400">Consulta somente leitura, vinculada à identidade inteira do pedido. Toque em Consultar para ver as mensagens.</p>}
+    <MessageRecoveryCard delivery={delivery} onFixPhone={()=>setCorrection(true)} onSent={()=>void inspect()}/>
+    {error&&<div role="alert" className="rounded-2xl border border-amber-500/20 bg-amber-500/[.06] p-3">
+     <p className="flex items-center gap-2 text-sm font-black text-amber-200"><AlertTriangle size={17} aria-hidden="true"/>Não foi possível consultar</p>
+     <p className="mt-1 text-xs leading-relaxed text-zinc-300">O servidor de mensagens não respondeu. {result?'Abaixo está a consulta anterior, não uma confirmação atual. ':'Não dá para confirmar quais avisos foram enviados. '}Não reenvie com base nesta ausência.</p>
+     <div className="mt-2 flex items-center justify-between gap-2 border-t border-amber-500/15 pt-1"><button type="button" onClick={()=>void inspect()} disabled={busy} className="flex min-h-11 items-center gap-2 text-xs font-black text-amber-200 disabled:opacity-60"><RefreshCw size={15} className={busy?'animate-spin':''}/>Tentar novamente</button><button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/saude',true))} className="min-h-11 text-xs text-zinc-400">Ver detalhes</button></div>
+     <p className="flex items-center gap-1.5 text-[11px] text-zinc-400"><ShieldCheck size={14} className="text-emerald-300" aria-hidden="true"/>Pedido e autorização preservados.</p>
+    </div>}
+    {!result&&!error&&<p role="status" className="rounded-xl border border-zinc-800 p-3 text-xs text-zinc-400">{busy?'Consultando as mensagens deste pedido…':'Toque em Consultar para ver as mensagens deste pedido.'}</p>}
     {result?.kind==='manual'&&(result.audit.status!=='ok'
      ?<p role="status" className="rounded-xl border border-zinc-700 bg-zinc-900/60 p-3 text-xs text-zinc-300">{result.audit.status==='not_applicable'?'Esta origem não está coberta pela auditoria manual.':result.audit.status==='not_configured'?'Ponte de auditoria não configurada. Não comprova falha de envio.':'Auditoria indisponível. Não reenviar com base nesta ausência.'}</p>
      :<>
@@ -71,7 +83,7 @@ export function OrderCommunicationPanel({delivery}:{delivery:Delivery}){
       <p className="text-[10px] leading-relaxed text-zinc-500">Consulta de {when(result.audit.checkedAt)}. {result.audit.sampleLimited?'Amostra limitada; histórico não integral. ':''}Entrega e leitura só aparecem quando comprovadas pela fonte.</p>
      </>)}
     {result?.kind==='site_relay'&&<div className="space-y-1.5"><p className="text-[11px] font-bold text-sky-200">Eventos Entregas → Site</p>{result.rows.length?<ul className="space-y-1.5">{result.rows.slice(0,6).map(r=><li key={r.key} className="flex min-h-12 items-center gap-2.5 rounded-xl bg-zinc-950/50 px-3 py-2"><span className="min-w-0 flex-1"><strong className="block truncate text-xs text-zinc-100">{r.event}</strong><span className="block text-[10px] text-zinc-500">{when(r.at)}{r.conflict?' · evidências conflitantes':''}</span></span><span className="shrink-0 text-[11px] font-bold text-sky-300">{r.state}</span></li>)}</ul>:<p className="rounded-xl border border-zinc-800 p-3 text-xs text-zinc-400">Nenhum evento retornado nesta consulta.</p>}</div>}
-    <button type="button" onClick={()=>router.push(historyHref)} className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-sky-500/20 bg-sky-500/[.06] px-3 text-left text-xs font-bold text-sky-200"><History size={17}/><span className="flex-1">Histórico de comunicação<small className="mt-0.5 block font-normal text-zinc-400">{kind==='site_relay'?'Avisos e confirmações disponíveis':'Evidências completas por mensagem'}</small></span><ChevronRight size={16}/></button>
+    <button type="button" onClick={()=>router.push(historyHref)} className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-sky-500/20 bg-sky-500/[.06] px-3 text-left text-xs font-bold text-sky-200"><History size={17}/><span className="flex-1">Histórico de comunicação<small className="mt-0.5 block font-normal text-zinc-400">{kind==='site_relay'?'Avisos e confirmações disponíveis':'Envios, tentativas e confirmações'}</small></span><ChevronRight size={16}/></button>
    </section>}
 
   <details className="group rounded-xl border border-zinc-800 bg-zinc-950/30">

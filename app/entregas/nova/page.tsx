@@ -1235,7 +1235,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
                 placeholder="WhatsApp: (34) 99999-9999"
                 aria-label="WhatsApp do cliente" value={activePhone}
                 onChange={(e) => setActivePhone(formatPhoneInput(e.target.value))}
-                className="h-11 w-full border-0 border-b border-zinc-800 bg-transparent px-0 text-sm text-zinc-100 focus:border-emerald-500 focus:outline-none"
+                className="h-12 w-full rounded-2xl border border-zinc-800 bg-zinc-900/55 px-4 text-sm text-zinc-100 focus:border-emerald-500 focus:outline-none"
               />
             </div>
 

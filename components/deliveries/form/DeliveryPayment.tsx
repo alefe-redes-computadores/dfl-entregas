@@ -93,7 +93,7 @@ export function PrepaidSwitch({ checked, onToggle, hint = 'Marque quando o Pix j
 export function ChangeForField({ value, onValue }: { value: string; onValue: (raw: string) => void }) {
   return (
     <label className="flex flex-col gap-1.5 text-xs font-semibold text-zinc-400">Troco para (R$)
-      <input type="text" inputMode="numeric" placeholder="Ex: 50,00" value={value} onChange={event => onValue(event.target.value)} className="h-12 border-0 border-b border-zinc-800 bg-transparent px-0 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none" />
+      <input type="text" inputMode="numeric" placeholder="Ex: 50,00" value={value} onChange={event => onValue(event.target.value)} className="h-12 rounded-2xl border border-zinc-800 bg-zinc-900/55 px-4 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none" />
     </label>
   );
 }
@@ -104,6 +104,6 @@ export function PlatformReceiptNotice() {
 
 export function ManualItemsField({ value, onValue }: { value: string; onValue: (value: string) => void }) {
   return (
-    <label className="flex flex-col gap-1.5"><span className="text-xs font-semibold text-zinc-400">O que é o pedido? (opcional)</span><input type="text" maxLength={180} value={value} onChange={event => onValue(event.target.value)} placeholder="Ex.: 2 Armaria e 1 Fanta 1 L" className="h-11 border-0 border-b border-zinc-800 bg-transparent px-0 text-sm text-zinc-100 outline-none focus:border-emerald-500" /><span className="text-[10px] text-zinc-500">Aparece na conferência e no aviso de recebimento no WhatsApp, se autorizado.</span></label>
+    <label className="flex flex-col gap-1.5"><span className="text-xs font-semibold text-zinc-400">O que é o pedido? (opcional)</span><input type="text" maxLength={180} value={value} onChange={event => onValue(event.target.value)} placeholder="Ex.: 2 Armaria e 1 Fanta 1 L" className="h-12 rounded-2xl border border-zinc-800 bg-zinc-900/55 px-4 text-sm text-zinc-100 outline-none focus:border-emerald-500" /><span className="text-[10px] text-zinc-500">Aparece na conferência e no aviso de recebimento no WhatsApp, se autorizado.</span></label>
   );
 }

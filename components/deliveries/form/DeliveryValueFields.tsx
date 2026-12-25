@@ -26,7 +26,7 @@ export function DeliveryValueFields({ origin, value, invalid, onValue, subsidyAc
       <div className="flex items-center justify-between gap-3">
         <label htmlFor="dfl-delivery-value-input" className="text-sm text-zinc-300">{isPlatformOrigin(origin) && subsidyActive ? 'Cliente paga (R$)*' : 'Valor (R$)*'}</label>
         <input type="text" inputMode="numeric" placeholder="0,00" id="dfl-delivery-value-input" value={value} aria-invalid={invalid} onChange={event => onValue(event.target.value)}
-          className={`h-12 w-40 min-w-0 border-0 border-b bg-transparent px-0 text-right text-xl font-bold tabular-nums text-zinc-50 placeholder:text-zinc-600 focus:outline-none ${invalid ? 'border-red-500/70 focus:border-red-400' : 'border-zinc-800 focus:border-emerald-500'}`} />
+          className={`h-14 w-40 min-w-0 rounded-2xl border bg-zinc-900/55 px-4 text-right text-xl font-bold tabular-nums text-zinc-50 placeholder:text-zinc-600 focus:outline-none ${invalid ? 'border-red-500/70 focus:border-red-400' : 'border-zinc-800 focus:border-emerald-500'}`} />
       </div>
       <div className="mt-1 flex justify-end"><MoneyKeypadSheet label="Valor do pedido" value={value} onConfirm={onValue} /></div>
     </div>

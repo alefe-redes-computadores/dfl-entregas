@@ -23,7 +23,7 @@ export function DeliveryFeeField({ value, orderValue, onChange, mask }: Props) {
       <div className="mt-2 flex items-center justify-between gap-3">
         <label htmlFor="dfl-delivery-fee-input" className="text-xs text-zinc-400">Quanto da cobrança é entrega (R$)</label>
         <input id="dfl-delivery-fee-input" type="text" inputMode="numeric" placeholder="0,00" value={value.slice(2)} onChange={event => onChange(chargedFeeInput(mask(event.target.value)))}
-          className="h-11 w-28 border-0 border-b border-zinc-800 bg-transparent px-0 text-right text-base font-bold tabular-nums text-zinc-50 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none" />
+          className="h-12 w-28 rounded-2xl border border-zinc-800 bg-zinc-900/55 px-3 text-right text-base font-bold tabular-nums text-zinc-50 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none" />
       </div>
       <p className={`mt-1 text-[11px] ${fee !== undefined && orderValue > 0 && fee > orderValue ? 'text-amber-300' : 'text-zinc-500'}`}>
         {fee !== undefined && orderValue > 0 && fee > orderValue ? 'Maior que o valor do pedido. Confira.' : 'Já está no valor do pedido; não soma à cobrança.'}</p>

@@ -27,7 +27,7 @@ assert.ok(read('components/routes/RouteDepartureChecklist.tsx').includes('docume
 assert.ok(read('components/routes/RouteDepartureChecklist.tsx').includes('data-dfl-checklist-scroll'), 'rolagem interna isolada');
 assert.ok(read('components/routes/RouteDepartureChecklist.tsx').includes('data-dfl-checklist-footer'), 'botao de inicio em rodape visivel');
 assert.ok(read('components/routes/RouteDepartureChecklist.tsx').includes('100dvh'), 'altura real do viewport mobile');
-assert.ok(route.includes('max-h-[calc(100dvh-12px)]'), 'otimizador usa viewport dinamico');
+assert.ok(read('components/home/RouteSequenceSheet.tsx').includes('max-h-[calc(100dvh-env(safe-area-inset-top)-12px)]'), 'otimizador usa viewport dinamico');
 assert.ok(read('scripts/pre-apk.cjs').includes("'scripts/test-r220-urgent-ux.cjs'"), 'regressao registrada');
 assert.ok(card.includes("{copyBusy ? 'Copiando...' : 'Copiar'}"), 'texto curto Copiar cabe no card');
 const actions=card.slice(card.indexOf('aria-label="Ações rápidas da parada"'),card.indexOf('VISUALIZAÇÃO EXPANDIDA'));

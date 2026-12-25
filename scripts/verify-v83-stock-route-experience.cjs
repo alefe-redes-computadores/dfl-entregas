@@ -15,8 +15,8 @@ ok(health.includes("'Custo médio ausente'")&&health.includes("'Prazo de reposi�
 ok(health.includes("'Apresentações repetidas'")&&health.includes("commercialProductStatus"), 'diagnóstico revisa embalagem comercial');
 ok(healthUi.includes('Sugestão:')&&healthUi.includes('item.impact')&&healthUi.includes('nada é alterado sozinho'), 'revisão explica impacto sem autocorreção');
 ok(!shopping.includes('<select value={presentationIds[product.id]')&&shopping.includes('role="radiogroup"'), 'forma de compra não usa select nativo');
-ok(route.includes('routePreviewStops')&&route.includes('Sequência da rota'), 'rota possui prévia compacta da sequência');
-ok(route.includes("routePreviewStops.slice(0, sequenceShowAll ? undefined : 3)")&&route.includes("pendingStopGroups.map((group, index)"), 'prévia respeita paradas físicas e densidade compacta do card');
+ok(route.includes('<RouteSequenceSheet')&&route.includes('Organizar paradas')&&require('node:fs').readFileSync('components/home/RouteSequenceSheet.tsx','utf8').includes('Sequência da rota'), 'sequência da rota tem tela própria e entrada nas ferramentas');
+ok(route.includes('pendingStopGroups.map(g=>')&&route.includes('<RouteStopBriefing'), 'sequência trabalha por parada física e a conferência lista as paradas');
 ok(!route.includes('staticMapUrl('), 'prévia não baixa mapa remoto por card');
 ok(!health.includes('firebase')&&!health.includes('firestore')&&!health.includes('onSnapshot'), 'diagnóstico permanece local');
 console.log('\nV83 ESTOQUE + COMPRAS + ROTAS: CONTRATOS OK');

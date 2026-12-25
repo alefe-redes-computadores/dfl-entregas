@@ -20,7 +20,7 @@ export async function POST(req:NextRequest){
  if(!bearer.startsWith('Bearer '))return reply(req,{ok:false},401);
  let actorUid='';
  try{const actor=await adminAuth.verifyIdToken(bearer.slice(7),true);if(!isSuperadminUid(actor.uid))return reply(req,{ok:false},403);actorUid=actor.uid;}catch{return reply(req,{ok:false},401);}
- if(process.env.DFL_BOT_RECOVERY_ENABLED!=='true'||process.env.DFL_MANUAL_MESSAGING_ENABLED!=='true'||process.env.DFL_MANUAL_MESSAGING_KILL_SWITCH!=='false')return reply(req,{ok:true,status:'off'});
+ if(process.env.DFL_BOT_RECOVERY_ENABLED!=='true'||process.env.DFL_MANUAL_MESSAGING_ENABLED!=='true'||process.env.DFL_MANUAL_MESSAGING_KILL_SWITCH!=='false')return reply(req,{ok:true,status:'off',reason:'recovery_off'});
  let input:Record<string,unknown>;
  try{const raw=await req.text();if(raw.length>2048)throw Error();input=JSON.parse(raw);if(!input||typeof input!=='object'||Array.isArray(input))throw Error();}catch{return reply(req,{ok:false},422);}
  const id=String(input.deliveryId||'');
@@ -51,7 +51,7 @@ export async function POST(req:NextRequest){
   const reviewStamp=String(Date.now()),reviewSig=createHmac('sha256',secret).update(reviewStamp+'.'+reviewBody).digest('hex');
   const response=await siteFetch(target.origin+'/api/integration/manual-recovery-review',{method:'POST',headers:{'content-type':'application/json','x-dfl-timestamp':reviewStamp,'x-dfl-signature':reviewSig,'x-dfl-event-id':reviewEvent},body:reviewBody,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(8000)});
   const ack=await response.json().catch(()=>null);
-  if(!response.ok||ack?.ok!==true||!Array.isArray(ack.available))return reply(req,{ok:false,status:'review_required'},503);
+  if(!response.ok||ack?.ok!==true||!Array.isArray(ack.available))return reply(req,{ok:false,status:'review_required',reason:'site_review_unavailable'},503);
   const eligible=current.filter(s=>ack.available.includes(s.eventType));
   const trackingAvailable=!d.completed&&current.length>0&&['delivery','pickup'].includes(String(d.fulfillment_mode))&&
      (await inspectManualTracking(id))?.status==='not_attempted';

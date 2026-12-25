@@ -23,11 +23,11 @@ export function RouteStopBriefing({ deliveries, routeName }: { deliveries: Deliv
     } catch { toast.error('Não foi possível copiar o resumo.'); }
   };
   return (
-    <section className="rounded-2xl border border-sky-500/15 bg-sky-500/[.035] p-3" aria-label="Conferência das paradas">
+    <section className="p-3" aria-label="Conferência das paradas">
       <div className="flex items-center gap-2">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-sky-500/10 text-sky-300"><PackageCheck size={17}/></span>
+        <PackageCheck size={19} className="shrink-0 text-sky-300" aria-hidden="true"/>
         <div className="min-w-0 flex-1"><strong className="block text-xs text-zinc-100">Conferência das paradas</strong><p className="text-[10px] text-zinc-400">{pending.length} {pending.length===1?'parada pendente':'paradas pendentes'} · {pending.reduce((n,s)=>n+s.pending,0)} {(pending.reduce((n,s)=>n+s.pending,0))===1?'pedido':'pedidos'} · {warnings.length} com atenção</p></div>
-        <button type="button" onClick={()=>void copy()} aria-label="Copiar resumo das paradas" className="grid h-10 w-10 place-items-center rounded-xl border border-zinc-700 text-zinc-300"><ClipboardCopy size={16}/></button>
+        <button type="button" onClick={()=>void copy()} aria-label="Copiar resumo das paradas" className="grid h-10 w-10 place-items-center rounded-xl text-zinc-400"><ClipboardCopy size={16}/></button>
         <button type="button" onClick={()=>setExpanded(v=>!v)} aria-expanded={expanded} aria-label={expanded?'Recolher paradas':'Mostrar paradas'} className="grid h-10 w-10 place-items-center rounded-xl border border-zinc-700 text-zinc-300"><ChevronDown size={17} className={expanded?'rotate-180':''}/></button>
       </div>
       {expanded && <div className="mt-3 space-y-2">

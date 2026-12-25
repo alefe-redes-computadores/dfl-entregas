@@ -35,7 +35,7 @@ check(route.includes("import { createPortal } from 'react-dom';"), 'route accord
 for (const name of ['optimizerOpen','isCopyMenuOpen','isDispatchModalOpen','isReopenModalOpen','fuzzyModalOpen']) {
   check(route.includes(`{${name} && typeof document !== 'undefined' && createPortal(`), 'modal de rota acima da navegacao: '+name);
 }
-check(route.includes('max-h-[calc(100dvh-12px)]') && route.includes('overscroll-contain'), 'sheet de rota usa viewport real');
+check(read('components/home/RouteSequenceSheet.tsx').includes('max-h-[calc(100dvh-env(safe-area-inset-top)-12px)]') && read('components/home/RouteSequenceSheet.tsx').includes('overscroll-contain'), 'sheet de rota usa viewport real');
 check(whatsapp.includes("const ifoodPortalLines = (items: readonly Delivery[], alreadyListed = false)"), 'helper permite nao repetir dados do pedido');
 for(const call of ['ifoodPortalLines(groupedOrders, true)','ifoodPortalLines([delivery], true)','ifoodPortalLines(deliveries, true)']) {
   check(whatsapp.includes(call), 'portal unico abaixo das informacoes: '+call);

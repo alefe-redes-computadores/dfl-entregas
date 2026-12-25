@@ -7,7 +7,7 @@ let passed = 0;
 const check = (condition, message) => { assert.ok(condition,'R228-R4: '+message);console.log('OK:',message);passed++; };
 const route=read('components/home/RouteAccordion.tsx');
 check(route.includes("import { createPortal } from 'react-dom';") && route.includes("import { flushSync } from 'react-dom';"), 'portal e flushSync preservados para otimizador, sem fundir imports');
-check(route.includes('startViewTransition') && route.includes('prefers-reduced-motion') && route.includes('viewTransitionName'), 'animações modernas preservam preferência de movimento reduzido');
+check(route.includes('startViewTransition') && route.includes('prefers-reduced-motion') && read('components/home/RouteSequenceSheet.tsx').includes('viewTransitionName'), 'animações modernas preservam preferência de movimento reduzido');
 const r221=read('scripts/test-r221-mobile-route-ux.cjs');
 check(r221.includes('route accordion suporta portal') && r221.includes('modal de rota acima da navegacao'), 'contratos R221 integrais preservados');
 const card=read('components/home/DeliveryCard.tsx');

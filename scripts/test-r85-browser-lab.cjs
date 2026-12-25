@@ -445,10 +445,7 @@ try{
   }
   await toolbar.click();
   await route.getByRole('region',{name:'Planejamento e sequência'}).waitFor();
-  const sequence=route.getByRole('button',{name:/Expandir sequência da/});
-  await sequence.waitFor();
-  await sequence.click();
-  assert.equal(await route.getByRole('button',{name:/Recolher sequência da/}).getAttribute('aria-expanded'),'true','single stop still has accessible sequence');
+  assert.equal(await route.getByRole('button',{name:/Organizar paradas/}).count(),0,'single stop has no sequence to reorder');
   await route.getByRole('region',{name:'Ferramentas e compartilhamento'}).getByRole('button',{name:/Enviar rota/}).waitFor();
   await route.getByRole('region',{name:'Ferramentas e compartilhamento'}).getByRole('button',{name:'Ver detalhes da rota',exact:true}).waitFor();
   assert.equal(await route.getByRole('region',{name:'Planejamento e sequência'}).count(),1,'planning and sharing coexist in same accordion');
@@ -1619,9 +1616,7 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
     const send=cashRoute.getByRole('button',{name:/Enviar rota/});
     if(!await send.isVisible())await tools.click();
     if(width===412 || width===320){
-      const expand=cashRoute.getByRole('button',{name:/Expandir sequência da/});
-      if(await expand.isVisible())await expand.click();
-      await cashRoute.getByRole('button',{name:/Recolher sequência da/}).waitFor();
+      await cashRoute.getByRole('button',{name:/Organizar paradas/}).waitFor();
       await cashRoute.screenshot({path:path.join(artifacts,'master-multi-'+width+'.png')});
     }
     await send.click();

@@ -30,7 +30,7 @@ import {
 import { toast } from '@/lib/operational-toast';
 import {captureEditDraft,editDraftStillCurrent,canRebaseSiteContact,type EditDraftRevision} from '@/lib/operation/edit-draft-revision';
 import { DeliveryFormPremiumGuide } from '@/components/deliveries/DeliveryFormPremiumGuide';
-import { kickBotRecovery, reviewBotRecovery } from '@/lib/integration/client/manualMessagingKick';
+import { kickBotRecovery, recoveryReviewExplanation, reviewBotRecovery } from '@/lib/integration/client/manualMessagingKick';
 import { firstRequiredDeliveryIssue, focusDeliveryIssue, type DeliveryFormIssue, type DeliveryFormField } from '@/lib/operation/delivery-form-feedback';
 import { useAppStore } from '@/store/useAppStore';
 import { CustomerAutocomplete,IdentifiedCustomer,type CustomerDestinationChoice } from '@/components/deliveries/CustomerAutocomplete';
@@ -219,7 +219,7 @@ const [routeId, setRouteId] = useState('');
   async function reviewCurrentRecovery(){
     if(!deliveryId)return;
     setRecoveryReviewBusy(true);setRecoverNoticeKey('');setReviewedStages(null);
-    try{const items=await reviewBotRecovery(deliveryId);if(items===null){toast.warning('Não foi possível conferir as etapas no servidor.');return;}
+    try{const review=await reviewBotRecovery(deliveryId);if(review.state!=='reviewed'){const why=recoveryReviewExplanation(review);toast.warning(why.title,{description:why.detail});return;}const items=review.stages;
       setReviewedStages({key:currentR74ConsentKey,items});if(!items.length)toast.info('Nenhuma etapa disponível para solicitação.');}
     finally{setRecoveryReviewBusy(false);}
   }
@@ -1189,7 +1189,7 @@ const [routeId, setRouteId] = useState('');
                   }
                   setPhone(next);
                 }}
-                aria-label="WhatsApp do cliente" className="h-11 min-w-0 flex-1 border-0 border-b border-zinc-800 bg-transparent px-0 text-sm text-zinc-100 focus:border-emerald-500 focus:outline-none" />
+                aria-label="WhatsApp do cliente" className="h-12 min-w-0 flex-1 rounded-2xl border border-zinc-800 bg-zinc-900/55 px-4 text-sm text-zinc-100 focus:border-emerald-500 focus:outline-none" />
             </div>
             {currentDelivery?.source_system==='dfl_site' && <div className="space-y-2 rounded-xl border border-sky-500/20 bg-sky-500/[.05] p-3">
               <p className="text-[11px] text-sky-300">Contato do Site · vinculado ao pedido existente. A alteração só é confirmada após sincronizar os dois aplicativos.</p>

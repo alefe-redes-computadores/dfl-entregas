@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { joinAddressParts, splitAddressParts, type AddressParts as Parts } from '@/lib/operation/address-parts';
 
-const FIELD = 'h-12 w-full min-w-0 border border-zinc-800 bg-zinc-900/50 px-4 text-sm text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-emerald-500';
+const FIELD = 'h-12 w-full min-w-0 rounded-2xl border border-zinc-800 bg-zinc-900/50 px-4 text-sm text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-emerald-500';
 
 export function AddressParts({ value, onChange, onNeighborhood }: {
   value: string; onChange: (address: string) => void; onNeighborhood: (name: string) => void;
