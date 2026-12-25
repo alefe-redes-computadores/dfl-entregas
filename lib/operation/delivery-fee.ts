@@ -24,6 +24,12 @@ export function feeFromInput(input: FeeInput): number | undefined {
   return Number.isFinite(value) && value > 0 ? Math.round(value * 100) / 100 : undefined;
 }
 
+/** Campo a gravar no pedido: só o que a pessoa informou e apenas em entrega nossa. */
+export function feeField(mode: string, input?: FeeInput): { charged_delivery_fee?: number } {
+  const fee = mode === 'delivery' ? feeFromInput(input || '') : undefined;
+  return fee === undefined ? {} : { charged_delivery_fee: fee };
+}
+
 export function feeInputFrom(value: number | null | undefined): FeeInput {
   const fee = amount(value);
   if (fee === null) return '';

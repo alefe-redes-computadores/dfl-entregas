@@ -15,7 +15,7 @@ import { PremiumButton } from '@/components/ui/premium';
 import { useOperationalDraftGuard } from '@/components/navigation/OperationalDraftGuard';
 import { useDeliveryFormDraft } from '@/hooks/useDeliveryFormDraft';
 import { DeliveryFeeField } from '@/components/deliveries/form/DeliveryFeeField';
-import { feeFromInput, feeInputFrom } from '@/lib/operation/delivery-fee';
+import { feeField, feeInputFrom } from '@/lib/operation/delivery-fee';
 import { restoreContact,type SelectionReceipt,validateDeliveryFormFields,type DeliveryPlaceSelection } from '@/lib/operation/delivery-form-draft';
 import { DeliveryFormDraftPanel } from '@/components/deliveries/DeliveryFormDraftPanel';
 import type {StoredDeliveryAttempt,DeliveryInboxLink} from '@/lib/operation/delivery-creation-recovery';
@@ -93,8 +93,6 @@ import { DeliverySectionMenu } from '@/components/deliveries/DeliverySectionMenu
 type ExtraIfoodOrderDraft = { selectionReceipt?:SelectionReceipt; neighborhood?:string; id:string; selectedCustomerId?:string; orderId:string; ifoodId:string; confirmationCode:string; customerName:string; customerCharge:string; subsidy:string; paymentMethod:Delivery['payment_method']; isPaid:boolean; methodUnknown?:boolean; changeFor:string; deliveryFee?:string; address:string; phone:string; mapsLink:string; drinks:string; beverageLinks?:BeverageCatalogLink[]; observation:string; notifyWhatsapp:boolean; };
 
 const parsedFeeInput=(fee?:string)=>fee?feeInputFrom(Number(fee.replace(/\./g,'').replace(',','.'))):'';
-/** Só grava o que a pessoa informou e apenas em entrega nossa. */
-const feeField=(mode:string,input?:string)=>{const fee=mode==='delivery'?feeFromInput(input||''):undefined;return fee===undefined?{}:{charged_delivery_fee:fee};};
 
 export default function NovaEntregaPage(){
   const owner=useAppStore(s=>s.user?.uid);

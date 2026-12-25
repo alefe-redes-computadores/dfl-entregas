@@ -344,20 +344,17 @@ Contrato em `AGENTS.md`, seção Ligeiro. Nesta rodada: compras (diagnóstico, c
 | L27 saúde do link | Parcial (25/12, depois de a4c70a87): o servidor conta aberturas e a tela Acompanhamento mostra o estado. Falta a linha no detalhe do pedido e a sugestão em anomalia; abertura feita pelo operador no próprio link ainda conta |
 | L28 envelope Bão-Ligeiro | Lado Entregas implementado e inativo: o Site ainda não envia. Ver docs/DFL-ONE-CONTRATO-COMBINADO-BAO-LIGEIRO.md |
 
-## Desempenho medido (25/12/2026): a4c70a87 × main d36a8789
+## Desempenho medido (25/12/2026, refeito)
 
-Método: exportação estática das duas versões, emuladores, mesmos dados fictícios, Chromium 390 px com processador 4× mais lento, mediana de 7 aberturas. A `main` recebeu só a ligação com o emulador, na cópia de medição. Não é medição em aparelho físico nem em produção.
+Exportação estática, emuladores, 390 px, processador 4× mais lento, mediana de 11 aberturas intercaladas entre as versões, até o conteúdo completo (ms).
 
-| Tela (tempo até o conteúdo aparecer, primeira / segunda abertura) | main | candidata |
-|---|---|---|
-| Início | 1682 / 476 ms | 2293 / 686 ms |
-| Entregas | 1374 / 372 ms | 1944 / 465 ms |
-| Mais | 449 / 410 ms | 655 / 556 ms |
-| Estoque | 1487 / 375 ms | 2028 / 561 ms |
+| Tela | main d36a8789 (1ª / 2ª) | a4c70a87 | Lote da taxa de entrega |
+| --- | --- | --- | --- |
+| Início | 2063 / 555 | 2046 / 579 | 2127 / 627 |
+| Entregas | 1648 / 447 | 1800 / 530 | 1733 / 522 |
+| Mais | 542 / 446 | 639 / 507 | 607 / 513 |
 
-Código por tela (comprimido): Início 483 → 552 kB, detalhe do pedido 401 → 500 kB, Mais 355 → 471 kB; parte comum igual (88 kB). Memória: 10 a 14 MB → 14 a 17 MB.
-
-**Conclusão: a candidata está mais lenta na abertura neste laboratório (cerca de 0,1 a 0,6 s).** A causa não está isolada (há mais código para interpretar e o banco local novo abre no início). Pendência aberta.
+A medição anterior (diferença de até 0,6 s) rodava uma versão inteira depois da outra e não se confirmou. O que resta é de 0,05 a 0,1 s neste aparelho simulado: mais JavaScript no carregamento inicial e leitura do banco local (60 a 130 ms simulados, no lugar da leitura síncrona anterior). Nenhuma correção aplicada: reduzir exigiria adiar funções ou rever o banco local. Medir no aparelho físico.
 
 ## Contratos entre Site, Entregas e BOT (25/12/2026)
 
