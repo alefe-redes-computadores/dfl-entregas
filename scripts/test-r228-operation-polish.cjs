@@ -47,8 +47,8 @@ ok(picker.includes('Resultados da busca')&&picker.includes("a.name.localeCompare
 ok(picker.includes('setOpen(false)')&&picker.includes('onChange('),'seleção de item preservada');
 const overview=read('app/estoque/page.tsx');
 ok(overview.includes('radarOpen&&')&&overview.includes('setRadarOpen'),'radar de estoque compacto e expansível');
-const newProduct=read('app/estoque/novo/page.tsx');
-ok(newProduct.includes('Estoque ao cadastrar: {formatStockQuantity(currentNumber,unit)}'),'prévia do saldo após cadastro');
+const newProduct=read('app/estoque/novo/page.tsx')+read('components/stock/StockProductForm.tsx');
+ok(newProduct.includes('Estoque ao cadastrar: {formatStockQuantity(num(current),unit)}'),'prévia do saldo após cadastro');
 const store=read('store/useAppStore.ts');
 ok(store.includes('void (async () => {')&&store.includes('await autoOrganizeLoadedRouteAfterInsert'),'organização secundária não bloqueia salvamento já confirmado');
 ok(store.includes('await queueEntityWrite')&&store.includes('runTransaction(db, async (transaction)'),'autoridade transacional preservada');

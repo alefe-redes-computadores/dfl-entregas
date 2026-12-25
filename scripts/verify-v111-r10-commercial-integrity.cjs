@@ -1,8 +1,8 @@
 const fs=require('fs');const assert=require('assert');
 const file=p=>fs.readFileSync(p,'utf8');
 const editor=file('components/stock/StockPresentationEditor.tsx');
-const fresh=file('app/estoque/novo/page.tsx');
-const edit=file('app/estoque/editar/page.tsx');
+const fresh=file('app/estoque/novo/page.tsx')+file('components/stock/StockProductForm.tsx');
+const edit=file('app/estoque/editar/page.tsx')+file('components/stock/StockProductForm.tsx');
 const integrity=file('lib/stock-presentation-integrity.ts');
 for(const [label,condition] of [
  ['cadastro não descarta embalagem',fresh.includes('cleanCommercialPresentations(presentations)')&&!fresh.includes('presentations.filter(')],

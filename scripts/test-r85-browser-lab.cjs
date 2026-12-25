@@ -1261,8 +1261,8 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
   await assembler.waitFor();
   await page.screenshot({path:path.join(artifacts,'route-assembly-'+width+'.png'),fullPage:true});
   await page.goto(base+'/estoque/novo',{waitUntil:'domcontentloaded',timeout:120000});
-  await page.getByRole('button',{name:'Pacote',exact:true}).click();
-  await page.getByRole('textbox',{name:/Unidades avulsas por embalagem base/}).fill('100');
+  await page.getByRole('button',{name:'Unidade de controle',exact:true}).click();await page.getByRole('option',{name:'Pacote',exact:true}).click();
+  await page.getByRole('textbox',{name:/Quantas unidades avulsas tem cada embalagem/}).fill('100');
   await page.getByRole('button',{name:'Adicionar',exact:true}).click();
   await page.getByRole('textbox',{name:/Nome da apresentação/}).fill('Pacote com 500 unidades');
   const editor=page.locator('section').filter({hasText:'Embalagens de compra'});

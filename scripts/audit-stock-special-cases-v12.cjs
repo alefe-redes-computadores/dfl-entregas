@@ -5,6 +5,7 @@ const files=[
   'app/estoque/detalhes/page.tsx',
   'app/estoque/editar/page.tsx',
   'app/estoque/novo/page.tsx',
+  'components/stock/StockProductForm.tsx',
   'lib/stock-shopping.ts',
   'lib/stock-commercial.ts',
   'components/stock-supplies/StockSupplyForm.tsx'
