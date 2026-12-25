@@ -50,3 +50,12 @@ console.log('integridade de estoque e remuneração em retentativas: OK');
   for(const f of ['lib/operation/routeCollection.ts','app/rotas/page.tsx','app/rotas/details/page.tsx','components/home/ClosedRoutesSection.tsx'])
     require('assert')(read(f).includes('isAwaitingRedelivery'),f+': devolvido fora dos totais da rota');
 }
+
+// Dois aparelhos: toda decisão ou dinheiro do retorno grava só sobre a revisão lida (transação, nunca "último vence").
+const returnsPage=fs.readFileSync(path.join(root,'app/entregas/retornos/page.tsx'),'utf8');
+for(const call of ['redelivery_request:decided','acceptManualFee(delivery)','registerCustomerReturn(delivery','closeRedelivery(delivery','settlePendingRefund(delivery']){
+  const line=returnsPage.split('\n').find(l=>l.includes('await updateDelivery(')&&l.includes(call));
+  assert.ok(line&&line.includes(',undefined,delivery.updated_at??null);'),'sem revisão: '+call);
+}
+assert.match(fs.readFileSync(path.join(root,'store/useAppStore.ts'),'utf8'),/const criticalOperation = .*expectedUpdatedAt!==undefined/);
+console.log('Retorno: revisão exigida nas cinco gravações PASS');

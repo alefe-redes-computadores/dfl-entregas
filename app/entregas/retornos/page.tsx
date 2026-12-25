@@ -58,6 +58,7 @@ export default function DeliveryReturnsPage(){
     }catch(e){toast.error(e instanceof Error?e.message:'Não foi possível reinserir a entrega.');}
     finally{setBusy(null);}
   };
+  // Decisão e dinheiro só gravam sobre a versão que está na tela: outro aparelho não é sobrescrito.
   const onDecide=async(id:string,choice:{decision:'confirmed'|'declined';feeCents?:number|null})=>{
     const delivery=deliveries.find(x=>x.id===id);
     if(busy||!delivery)return;
@@ -66,7 +67,7 @@ export default function DeliveryReturnsPage(){
       const at=new Date().toISOString(),decided=decideRedelivery(delivery,choice,at);
       // Confirmado: o ponto e a referência passam a valer em card, mapas e cópia de rota; o anterior fica guardado.
       const destination=choice.decision==='confirmed'?destinationPatch(delivery,{mapsLink:decided.location?pointLink(decided.location):'',reference:decided.reference},decided.channel||'site',at):null;
-      await updateDelivery(id,{...destination,redelivery_request:decided});
+      await updateDelivery(id,{...destination,redelivery_request:decided},undefined,delivery.updated_at??null);
       toast.success(choice.decision==='declined'?'Pedido do cliente recusado.':choice.feeCents?'Taxa proposta. A saída espera o aceite do cliente.':'Nova tentativa confirmada, sem cobrança.');
     }catch(e){toast.error(e instanceof Error?e.message:'Não foi possível registrar a decisão.');}
     finally{setBusy(null);}
@@ -75,7 +76,7 @@ export default function DeliveryReturnsPage(){
     const delivery=deliveries.find(x=>x.id===id);
     if(busy||!delivery)return;
     setBusy(id);
-    try{await updateDelivery(id,{redelivery_request:acceptManualFee(delivery)});toast.success('Aceite registrado. A taxa será cobrada na entrega.');}
+    try{await updateDelivery(id,{redelivery_request:acceptManualFee(delivery)},undefined,delivery.updated_at??null);toast.success('Aceite registrado. A taxa será cobrada na entrega.');}
     catch(e){toast.error(e instanceof Error?e.message:'Não foi possível registrar o aceite.');}
     finally{setBusy(null);}
   };
@@ -83,7 +84,7 @@ export default function DeliveryReturnsPage(){
     const delivery=deliveries.find(x=>x.id===id);
     if(busy||!delivery)return;
     setBusy(id);
-    try{await updateDelivery(id,registerCustomerReturn(delivery,input,new Date().toISOString()));toast.success('Informações atualizadas no pedido.');setUpdating(null);}
+    try{await updateDelivery(id,registerCustomerReturn(delivery,input,new Date().toISOString()),undefined,delivery.updated_at??null);toast.success('Informações atualizadas no pedido.');setUpdating(null);}
     catch(e){toast.error(e instanceof Error?e.message:'Não foi possível salvar a atualização.');}
     finally{setBusy(null);}
   };
@@ -92,7 +93,7 @@ export default function DeliveryReturnsPage(){
     if(busy||!delivery)return;
     setBusy(id);
     try{
-      await updateDelivery(id,closeRedelivery(delivery,input,new Date().toISOString()));
+      await updateDelivery(id,closeRedelivery(delivery,input,new Date().toISOString()),undefined,delivery.updated_at??null);
       toast.success('Retorno encerrado. O pagamento original continua no histórico.');
     }catch(e){toast.error(e instanceof Error?e.message:'Não foi possível encerrar.');}
     finally{setBusy(null);}
@@ -102,7 +103,7 @@ export default function DeliveryReturnsPage(){
     if(busy||!delivery)return;
     setBusy(id);
     try{
-      await updateDelivery(id,settlePendingRefund(delivery,refund,new Date().toISOString()));
+      await updateDelivery(id,settlePendingRefund(delivery,refund,new Date().toISOString()),undefined,delivery.updated_at??null);
       toast.success('Devolução registrada.');
     }catch(e){toast.error(e instanceof Error?e.message:'Não foi possível registrar a devolução.');}
     finally{setBusy(null);}
