@@ -51,7 +51,9 @@ const optionalText=freight.pickupDispatchMessage(collection,{address:'Rua Teste,
 assert.match(optionalText,/Pão sintético/);assert.match(optionalText,/Retirar no balcão/);assert(!orderText.includes('Retirar no balcão'));
 assert.throws(()=>freight.pickupHistoryMessage(collection,{}),/ainda não/);
 assert(!collectionUI.includes('updateStockSupply')&&!collectionUI.includes('addDelivery'));
-assert(fs.readFileSync('app/page.tsx','utf8').includes(') : pickupRows.length===0 ? ('));
+assert(fs.readFileSync('app/page.tsx','utf8').includes(') : pickupRows.length===0&&!(dayState&&isOwner) ? ('));
+// Dia só com coleta nunca se declara vazio nem em dia.
+assert(fs.readFileSync('app/page.tsx','utf8').includes('!anyOpenRoute&&pickupRows.length===0'));
 const received=planPurchaseFreight({...pending.supply,status:'recebido'},driver,now);
 assert.equal(received.adjustment.amount,25);
 assert.equal(received.adjustment.direction,'addition');

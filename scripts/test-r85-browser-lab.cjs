@@ -1819,7 +1819,9 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
   try{
     await emptyHomePage.addInitScript(()=>sessionStorage.setItem('r85:empty-home-fixture','1'));
     await emptyHomePage.goto(base+'/',{waitUntil:'domcontentloaded',timeout:120000});
-    await emptyHomePage.getByText('Sem movimento neste período',{exact:true}).waitFor();
+    const quiet=emptyHomePage.getByRole('region',{name:'Situação da operação'});
+    await quiet.getByRole('heading',{name:/^(Sem movimento hoje|Aguardando o primeiro pedido)$/}).waitFor();
+    assert.equal(await emptyHomePage.getByText(/Nenhuma rota .*neste dia/).count(),0,'empty day is said once');
     assert.equal(await emptyHomePage.getByText(/produto[s]? abaixo do mínimo/).count(),0,'empty Home does not duplicate stock action');
     const bell=emptyHomePage.getByRole('button',{name:/^Abrir central de alertas(?:$|:)/});
     const emptyBadge=bell.locator('[data-dfl-inbox-badge]');

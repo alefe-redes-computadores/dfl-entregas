@@ -40,6 +40,7 @@ import { firstValidTimestamp, saoPauloDateKey } from '@/lib/reports/time';
 import { groupCommercialOriginRows } from '@/lib/reports/commercial-origin-chart';
 import { OperationalDemandCard } from '@/components/home/OperationalDemandCard';
 import { OperationalCommandCenter } from '@/components/home/OperationalCommandCenter';
+import { HomeDayState, type HomeDayKind } from '@/components/home/HomeDayState';
 import { NativeApkUpdateBanner } from '@/components/updates/NativeApkUpdateBanner';
 import { OperationalDatePicker } from '@/components/home/OperationalDatePicker';
 import { deliveryEconomicValue, deriveDeliveryPaymentState } from '@/lib/delivery-finance';
@@ -398,6 +399,22 @@ export default function HomePage() {
     openRoutes.length > 0 ||
     faturamentoTotal > 0;
 
+  // Só afirma "em dia" com tudo concluído, nada aberto (nem de outros dias) e dados confirmados.
+  const syncError=useAppStore(state=>state.syncError);
+  const isSyncing=useAppStore(state=>state.isSyncing);
+  const anyOpenRoute=useAppStore(state=>state.routes.some(route=>route.status==='aberta'&&!isSyntheticOperationalRoute(route.id)));
+  const quietDay=todaySelected&&liveContext&&!globalMotoboy&&pendingOrders===0&&!anyOpenRoute&&pickupRows.length===0;
+  const dayKind:HomeDayKind|null=!quietDay?null:syncError?'unconfirmed':completedOrders>0?'done':isSyncing?'syncing':shiftContext.state==='open'?'waiting':'empty';
+  const lastCompletedAt=dayKind==='done'?Math.max(0,...ordersDoDia.map(order=>order.completed?Date.parse(order.completed_at||'')||0:0)):0;
+  const dayState=dayKind?<HomeDayState kind={dayKind} note={lastCompletedAt?`Último pedido concluído às ${new Date(lastCompletedAt).toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'})}.`:undefined}/>:null;
+  const teamFilter=activeMotoboysToday.length>0&&(
+        <div className={`flex min-h-12 items-center gap-2 px-2 ${globalMotoboy ? 'border-b border-emerald-500/50' : ''}`}>
+          <Users size={15} className={globalMotoboy ? 'shrink-0 text-emerald-300' : 'shrink-0 text-zinc-400'}/>
+          <span className="shrink-0 text-[11px] font-bold text-zinc-400">Equipe</span>
+          <PremiumChoicePicker compact label="Filtrar por motoboy" sheetTitle="Selecionar equipe" sheetIcon={Users} value={globalMotoboy || ''} onChange={value => setGlobalMotoboy(value || null)} options={[{ value: '', label: 'Toda a equipe', description: 'Visão geral da operação', icon: Users, iconClass: 'text-emerald-300' }, ...activeMotoboysToday.map(m => ({ value: m.id, label: m.name, description: 'Atividade individual', icon: m.internal_owner_verified ? UserRound : Bike, iconClass: m.internal_owner_verified ? 'text-amber-300' : 'text-sky-300' }))]}/>
+        </div>
+      );
+
   const formatOrderTime = (
     order: (typeof ordersDoDia)[number],
   ) => {
@@ -461,7 +478,7 @@ export default function HomePage() {
           {globalMotoboy&&<p className="mt-2 text-[10px] text-zinc-400">Recorte do motoboy selecionado. Retiradas e plataformas não integram esse filtro.</p>}
         </div>
       </section>
-      ) : pickupRows.length===0 ? (
+      ) : pickupRows.length===0&&!(dayState&&isOwner) ? (
         <section className="rounded-[20px] border border-zinc-800/80 bg-zinc-900/30 px-4 py-3">
           <div className="flex items-center gap-3">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-zinc-900 text-zinc-600">
@@ -492,17 +509,12 @@ export default function HomePage() {
 
       {otherShift&&activeShift&&<button type="button" onClick={()=>setSelectedDate(operationalDateFromKey(activeShift.date))} className="flex min-h-12 items-center gap-3 rounded-2xl border border-emerald-500/25 bg-emerald-500/[.07] px-3 text-left text-xs font-bold text-emerald-200"><Clock3 size={18}/><span className="flex-1">Expediente em andamento <small className="block font-normal text-zinc-400">Iniciado em {activeShift.date.split('-').reverse().join('/')}</small></span><span>Consultar</span></button>}
       {!liveContext&&<section className="flex items-center gap-2 rounded-2xl border border-zinc-700 bg-zinc-900/60 p-3"><Clock3 size={17} className="shrink-0 text-amber-300"/><div className="min-w-0 flex-1"><p className="text-xs font-bold text-zinc-100">{todaySelected?'Resumo do expediente':'Consulta histórica'}</p><p className="text-[11px] text-zinc-400">{shiftContext.state==='closed'?'Expediente encerrado':'Sem recibo de encerramento deste período'}</p></div>{!todaySelected&&<button type="button" onClick={()=>setSelectedDate(new Date())} className="min-h-10 rounded-xl bg-zinc-800 px-3 text-xs font-bold">Hoje</button>}</section>}
-      {canActCurrent&&!globalMotoboy&&<OperationalCommandCenter routes={routesDoDia} deliveries={deliveriesDoDia} summaryOnly={isOwner}/>}
+      {dayState&&teamFilter}
+      {canActCurrent&&!globalMotoboy&&<OperationalCommandCenter routes={routesDoDia} deliveries={deliveriesDoDia} summaryOnly={isOwner} quietState={dayState}/>}
       {canActCurrent&&!globalMotoboy&&!isOwner&&deliveriesDoDia.some(isAwaitingRedelivery) && <button type="button" onClick={()=>router.push('/entregas/retornos')} className="mx-1 flex min-h-14 w-[calc(100%-8px)] items-center justify-between gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/[.07] px-4 text-left text-xs font-black text-amber-200"><span>⚠ Retornos aguardando nova tentativa · {deliveriesDoDia.filter(isAwaitingRedelivery).length}</span><span className="underline">Abrir fila</span></button>}
 
       {/* Seletor compacto: nomes longos não cortam nem rolam para fora da tela. */}
-      {activeMotoboysToday.length > 0 && (
-        <div className={`flex min-h-12 items-center gap-2 px-2 ${globalMotoboy ? 'border-b border-emerald-500/50' : ''}`}>
-          <Users size={15} className={globalMotoboy ? 'shrink-0 text-emerald-300' : 'shrink-0 text-zinc-400'}/>
-          <span className="shrink-0 text-[11px] font-bold text-zinc-400">Equipe</span>
-          <PremiumChoicePicker compact label="Filtrar por motoboy" sheetTitle="Selecionar equipe" sheetIcon={Users} value={globalMotoboy || ''} onChange={value => setGlobalMotoboy(value || null)} options={[{ value: '', label: 'Toda a equipe', description: 'Visão geral da operação', icon: Users, iconClass: 'text-emerald-300' }, ...activeMotoboysToday.map(m => ({ value: m.id, label: m.name, description: 'Atividade individual', icon: m.internal_owner_verified ? UserRound : Bike, iconClass: m.internal_owner_verified ? 'text-amber-300' : 'text-sky-300' }))]}/>
-        </div>
-      )}
+      {!dayState&&teamFilter}
 
       {globalMotoboy && isOwner && (() => {
         const selected = motoboys.find((motoboy) => motoboy.id === globalMotoboy);
@@ -696,7 +708,7 @@ export default function HomePage() {
       )}
 
       <StockPickupRoutes rows={pickupRows} scope={homeVisualScope} section="history"/>
-      {routesDoDia.length === 0 && storeOrdersDoDia.length === 0 && pickupRows.length===0 && (
+      {globalMotoboy && routesDoDia.length === 0 && storeOrdersDoDia.length === 0 && pickupRows.length===0 && (
         <div className="flex flex-col items-center gap-2 py-8 text-center">
           <p className="text-sm font-black text-zinc-300">
             Nenhuma rota {globalMotoboy ? 'para este motoboy neste dia' : 'neste dia'}.

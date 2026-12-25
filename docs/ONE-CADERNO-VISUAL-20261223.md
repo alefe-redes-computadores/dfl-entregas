@@ -158,3 +158,4 @@ O refinamento R2 (imagem a19b68f2) vale como piso também para o menu inferior e
 - Filtro de equipe no padrão da referência (título, ícone e descrição por opção, gatilho discreto). Nenhum `<select>` nativo no app; o diálogo cinza pertence a versões anteriores a 23/12.
 - Visão individual sem caixas aninhadas; plurais corrigidos; visitas, coletas e serviços explicados.
 - Falha de sincronização: notifica só quando se repete, e o histórico guarda um único aviso. A causa da falha vista no aparelho não foi reproduzida (Mais > Diagnóstico registra o motivo).
+- Home sem operação: "Operação em dia" (com a hora do último concluído), "Aguardando o primeiro pedido", "Sem movimento hoje", "Atualizando" e "Operação sem confirmação" (falha de atualização nunca vira "em dia"). Consulta histórica e expediente encerrado mantêm o aviso próprio. Caixa repetida de "Nenhuma rota neste dia" só aparece com filtro de motoboy.

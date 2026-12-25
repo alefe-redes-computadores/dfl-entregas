@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 import { routeIfoodCodeProgress } from '@/lib/operational-home-actions';
 import type { Delivery, Route } from '@/types';
 import { extractLatLngFromMapsUrl } from '@/lib/maps';
@@ -307,11 +307,11 @@ export function useOperationalActionProjection(routes:Route[],deliveries:Deliver
   return {visibleActionRows,actionQueues,openRoutes,pending,settlementTasks,settlementPulse,cashPulseRoutes,siteInbox};
 }
 export type OperationalActionProjection=ReturnType<typeof useOperationalActionProjection>;
-export function OperationalCommandCenter({routes,deliveries,alertsOnly=false,summaryOnly=false,onNavigate}:{routes:Route[];deliveries:Delivery[];alertsOnly?:boolean;summaryOnly?:boolean;onNavigate?:()=>void}) {
+export function OperationalCommandCenter({routes,deliveries,alertsOnly=false,summaryOnly=false,onNavigate,quietState}:{routes:Route[];deliveries:Delivery[];alertsOnly?:boolean;summaryOnly?:boolean;onNavigate?:()=>void;quietState?:ReactNode}) {
   const projection=useOperationalActionProjection(routes,deliveries,alertsOnly);
-  return <OperationalCommandCenterView routes={routes} deliveries={deliveries} projection={projection} alertsOnly={alertsOnly} summaryOnly={summaryOnly} onNavigate={onNavigate}/>;
+  return <OperationalCommandCenterView routes={routes} deliveries={deliveries} projection={projection} alertsOnly={alertsOnly} summaryOnly={summaryOnly} onNavigate={onNavigate} quietState={quietState}/>;
 }
-export function OperationalCommandCenterView({routes,deliveries,projection,alertsOnly=false,summaryOnly=false,onNavigate,onDeferOptional}:{routes:Route[];deliveries:Delivery[];projection:OperationalActionProjection;alertsOnly?:boolean;summaryOnly?:boolean;onNavigate?:()=>void;onDeferOptional?:()=>void}) {
+export function OperationalCommandCenterView({routes,deliveries,projection,alertsOnly=false,summaryOnly=false,onNavigate,onDeferOptional,quietState}:{quietState?:ReactNode;routes:Route[];deliveries:Delivery[];projection:OperationalActionProjection;alertsOnly?:boolean;summaryOnly?:boolean;onNavigate?:()=>void;onDeferOptional?:()=>void}) {
   const router=useRouter();
   const [showAllActions,setShowAllActions]=useState(alertsOnly);
   const queueId=useId();
@@ -326,7 +326,8 @@ export function OperationalCommandCenterView({routes,deliveries,projection,alert
   if(summaryOnly&&!alertsOnly){
     const highlights=visibleActionRows.filter(item=>item.key!=='notice-consent');
     const hasOperation=openRoutes.length>0||pending.length>0||settlementTasks.length>0||siteInbox.total>0||highlights.length>0;
-    return <section aria-label="Prontidão e dinheiro nas rotas" className="space-y-2.5">{hasOperation&&<><OperationReadiness routes={routes} deliveries={deliveries} pendingSettlements={settlementTasks.length} pendingSiteOrders={siteInbox.total} summaryOnly highlights={highlights} onOpen={navigate}/><RouteCashPulse routes={cashPulseRoutes} deliveries={deliveries}/></>}</section>;
+    if(!hasOperation&&!quietState)return null;
+    return <section aria-label="Prontidão e dinheiro nas rotas" className="space-y-2.5">{hasOperation&&<><OperationReadiness routes={routes} deliveries={deliveries} pendingSettlements={settlementTasks.length} pendingSiteOrders={siteInbox.total} summaryOnly highlights={highlights} onOpen={navigate}/><RouteCashPulse routes={cashPulseRoutes} deliveries={deliveries}/></>}{!hasOperation&&quietState}</section>;
   }
   if (visibleRows.length === 0) {
     if(alertsOnly)return <p className="rounded-xl border border-emerald-500/20 p-4 text-sm text-emerald-300">Nenhuma pendência operacional identificada neste recorte.</p>;
