@@ -324,8 +324,9 @@ export function OperationalCommandCenterView({routes,deliveries,projection,alert
   const hiddenActions = visibleActionRows.length - visibleRows.length;
 
   if(summaryOnly&&!alertsOnly){
-    const hasOperation=openRoutes.length>0||pending.length>0||settlementTasks.length>0||siteInbox.total>0;
-    return <section aria-label="Prontidão e dinheiro nas rotas" className="space-y-2.5">{hasOperation&&<><OperationReadiness routes={routes} deliveries={deliveries} pendingSettlements={settlementTasks.length} pendingSiteOrders={siteInbox.total} summaryOnly highlights={visibleActionRows.filter(item=>item.key!=='notice-consent')} onOpen={navigate}/><RouteCashPulse routes={cashPulseRoutes} deliveries={deliveries}/></>}{!hasOperation&&visibleActionRows.length>0&&<button type="button" onClick={()=>window.dispatchEvent(new Event('dfl:open-operational-alerts'))} className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-sky-500/15 bg-sky-500/[.035] px-3 text-left text-[11px] font-bold text-sky-200"><ShieldAlert size={16}/><span className="min-w-0 flex-1">Pendências e lembretes na Central de alertas</span><ChevronRight size={14}/></button>}</section>;
+    const highlights=visibleActionRows.filter(item=>item.key!=='notice-consent');
+    const hasOperation=openRoutes.length>0||pending.length>0||settlementTasks.length>0||siteInbox.total>0||highlights.length>0;
+    return <section aria-label="Prontidão e dinheiro nas rotas" className="space-y-2.5">{hasOperation&&<><OperationReadiness routes={routes} deliveries={deliveries} pendingSettlements={settlementTasks.length} pendingSiteOrders={siteInbox.total} summaryOnly highlights={highlights} onOpen={navigate}/><RouteCashPulse routes={cashPulseRoutes} deliveries={deliveries}/></>}</section>;
   }
   if (visibleRows.length === 0) {
     if(alertsOnly)return <p className="rounded-xl border border-emerald-500/20 p-4 text-sm text-emerald-300">Nenhuma pendência operacional identificada neste recorte.</p>;

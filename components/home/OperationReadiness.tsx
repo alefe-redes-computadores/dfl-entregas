@@ -20,7 +20,8 @@ export function OperationReadiness({ routes, deliveries, pendingSettlements, pen
   const active = deliveries.filter((delivery) =>
     !delivery.completed && !delivery.operational_dismissed_at &&
     !isCancelledSiteDelivery(delivery) && isDeliveryFulfillment(delivery) &&
-    delivery.source_system !== 'dfl_site' && !isFutureScheduledDelivery(delivery),
+    // Pedido do Site ainda sem rota pertence à Caixa; já alocado, conta como qualquer entrega.
+    (delivery.source_system !== 'dfl_site' || Boolean(delivery.route_id)) && !isFutureScheduledDelivery(delivery),
   );
   const validRoutes = new Set(routes.map((route) => route.id));
   const withoutRoute = active.filter((delivery) => !delivery.route_id || !validRoutes.has(delivery.route_id));
@@ -38,7 +39,9 @@ export function OperationReadiness({ routes, deliveries, pendingSettlements, pen
   const critical = issues.filter((item) => item.key !== 'settle').length;
   // Início: a operação e o nome de cada problema, na mesma autoridade da Central de alertas.
   if (summaryOnly) {
-    const onRoute = active.filter((delivery) => delivery.route_id && validRoutes.has(delivery.route_id)).length;
+    // "Em rota" é quem já saiu: rota aberta com saída registrada, não apenas vinculada.
+    const departed = new Set(routes.filter((route) => route.status === 'aberta' && (route.started_at || route.departure_time)).map((route) => route.id));
+    const onRoute = active.filter((delivery) => departed.has(delivery.route_id)).length;
     const metric = (value: number, label: string, tone: string) => <div className="min-w-0"><p className={`font-heading text-2xl font-black leading-none tabular-nums ${tone}`}>{value}</p><p className="mt-1 text-[10px] text-zinc-400">{label}</p></div>;
     const openAll = () => window.dispatchEvent(new Event('dfl:open-operational-alerts'));
     // DE14: sem nada em ação, o resumo conta o que foi feito em vez de mostrar zeros.
@@ -87,9 +90,10 @@ export function OperationReadiness({ routes, deliveries, pendingSettlements, pen
           : [[active.length, 'em ação'], [openRoutes, openRoutes === 1 ? 'rota aberta' : 'rotas abertas'], [onRoute, 'em rota']]
         ).map(([value, label]) => <span key={String(label)}><b className="mr-1 font-heading text-base font-black tabular-nums text-zinc-50">{value}</b>{label}</span>)}</p>
         {routeSummary.other > 0 && <p className="px-1 pb-1 text-[11px] text-amber-300">Rotas abertas: {routeSummary.scope}.</p>}
-        <button type="button" onClick={openAll} aria-label="Ver pendências da operação" className="flex min-h-11 w-full items-center justify-between gap-2 border-t border-zinc-800/70 text-[11px] font-bold text-sky-300">
-          <span>{highlights.length > 2 ? `Ver todas as pendências (${highlights.length})` : 'Central de alertas'}{pendingSiteOrders > 0 ? ' · Caixa do Site' : ''}</span><ChevronRight size={14}/>
-        </button>
+        {/* O sino é o acesso à Central; aqui só quando há decisões além das duas à vista. */}
+        {highlights.length > 2 && <button type="button" onClick={openAll} aria-label="Ver pendências da operação" className="flex min-h-11 w-full items-center justify-between gap-2 border-t border-zinc-800/70 text-[11px] font-bold text-sky-300">
+          <span>Ver todas as pendências ({highlights.length})</span><ChevronRight size={14}/>
+        </button>}
       </section>
     );
   }

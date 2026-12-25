@@ -467,7 +467,7 @@ try{
   const driverActions=page.getByRole('navigation',{name:'Ações do motoboy filtrado'});
   await driverActions.getByRole('button',{name:/Perfil/}).waitFor();
   await driverActions.getByText('Sem recibo carregado',{exact:true}).waitFor();
-  await driverActions.getByText('Rotas realizadas',{exact:true}).waitFor();
+  await driverActions.getByText(/^Rotas? realizadas?$/).waitFor();
   await driverActions.getByRole('button',{name:'Conferir acerto',exact:true}).waitFor();
   await page.screenshot({path:path.join(artifacts,'ctx02-driver-'+width+'.png'),fullPage:true});
   assert.equal(await route.getByRole('button',{name:'Consultar acerto'}).count(),0,'no duplicate settlement shortcut when driver filtered');
@@ -1370,9 +1370,10 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Loja has no horizontal overflow');
   await page.screenshot({path:path.join(artifacts,'gold-loja-'+width+'.png'),fullPage:true});
   await page.goto(base+'/',{waitUntil:'domcontentloaded',timeout:120000});
-  await page.getByRole('button',{name:'Ver pendências da operação',exact:true}).waitFor();
+  await page.getByRole('region',{name:'Prontidão da operação'}).waitFor();
+  assert.equal(await page.getByRole('region',{name:'Prontidão da operação'}).getByText('Central de alertas').count(),0,'panel does not repeat the header bell');
   assert.equal(await page.getByText('Ações recomendadas',{exact:true}).count(),0,'today Home does not duplicate central list');
-  await page.getByRole('button',{name:'Ver pendências da operação',exact:true}).click();
+  await page.getByRole('button',{name:/^Abrir central de alertas(?:$|:)/}).click();
   await page.getByRole('dialog',{name:'Central de alertas operacionais'}).waitFor();
   await page.getByRole('button',{name:'Fechar central de alertas'}).click();
   await page.evaluate(()=>sessionStorage.setItem('r85:collection-fixture','1'));

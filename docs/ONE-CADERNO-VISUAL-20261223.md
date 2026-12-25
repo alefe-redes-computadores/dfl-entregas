@@ -150,3 +150,11 @@ O refinamento R2 (imagem a19b68f2) vale como piso também para o menu inferior e
 - O botão "Detalhes" do cartão recolhido foi removido (decisão do dono): expandir é o gesto; teclado e leitor de tela mantêm a alternativa fora da tela. Arraste vertical não expande nem abre.
 - DS20 teclado do código; DS61 resumo financeiro; DS65 faixa de homologação; V66 Ligeiro; V71 Sincronização.
 - DS23: "Cancelar pedido" não existe como operação e não foi criado. DS49: sem ações em lote para pedidos.
+
+### 25/12 — adendos do dono (Home e seletores)
+
+- Atalho "Central de alertas" retirado do painel: o sino é o acesso global. "Ver todas as pendências" aparece só com mais de duas.
+- Contadores: pedido do Site já alocado em rota entra em "em ação"; "em rota" conta só rota com saída registrada.
+- Filtro de equipe no padrão da referência (título, ícone e descrição por opção, gatilho discreto). Nenhum `<select>` nativo no app; o diálogo cinza pertence a versões anteriores a 23/12.
+- Visão individual sem caixas aninhadas; plurais corrigidos; visitas, coletas e serviços explicados.
+- Falha de sincronização: notifica só quando se repete, e o histórico guarda um único aviso. A causa da falha vista no aparelho não foi reproduzida (Mais > Diagnóstico registra o motivo).

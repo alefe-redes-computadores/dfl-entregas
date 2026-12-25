@@ -85,7 +85,7 @@ import { rollbackRouteOrderFields, withRouteOrderWriteLock } from '@/lib/route-o
 import { validOriginPoint } from '@/lib/store-origin';
 import { deliveryCustomerCharge, paymentStateForInput, isManualPixConfirmationTransition, sitePixCommerciallyCompatible, siteCashPixConversionEligible, buildSiteCashPixProof } from '@/lib/delivery-finance';
 import { isSiteOrderAwaitingConfirmation, isSiteOrderAwaitingHomeReview } from '@/lib/integration/site-order';
-import { recordSyncDiagnostic } from '@/lib/sync-diagnostics';
+import { latestSyncDiagnostic, recordSyncDiagnostic } from '@/lib/sync-diagnostics';
 import { noteOperationalSyncAttempt } from '@/lib/operation/operational-sync-attempt';
 import { assertRemoteSyncSnapshots } from '@/lib/operation/snapshot-sync-safety';
 import { keepSameContent, keepUnchanged, mergeCloudFirstById, mergeDeliveriesPreservingExpansion } from '@/lib/operation/snapshotMerge';
@@ -1190,6 +1190,8 @@ export const useAppStore = create<AppState>()(
           // Record the original failure before a second persist attempt can throw.
           const diagnosticMessage = error instanceof Error ? error.name + ': ' + error.message : 'Falha desconhecida';
           console.error('Erro ao sincronizar:', error);
+          // Uma falha isolada aparece no cabeçalho; só a repetida vira notificação.
+          const repeatedFailure = latestSyncDiagnostic(syncOwnerUid ?? null)?.status === 'error';
           recordSyncDiagnostic({
             startedAt: syncStartedAt,
             finishedAt: new Date().toISOString(),
@@ -1201,7 +1203,7 @@ export const useAppStore = create<AppState>()(
           },syncOwnerUid??null);
           try { set({ isSyncing: false, syncError: true }); }
           catch { console.error('Falha ao persistir o estado de sincronização.'); }
-          void notifySyncFailure(
+          if (repeatedFailure) void notifySyncFailure(
             get().storeSettings.notificationPreferences,
           );
         } finally {

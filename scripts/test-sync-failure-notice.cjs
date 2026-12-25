@@ -1,0 +1,12 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const ts=require('typescript');
+const mod={exports:{}};
+new Function('module','exports','require',ts.transpileModule(fs.readFileSync('lib/operation/notification-history.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(mod,mod.exports,require);
+const {appendNotice}=mod.exports;
+const n=(key,at)=>({id:key+':'+at,key,title:'t',body:'b',category:'system',at,read:false});
+let rows=appendNotice([],n('sync-failure',0),900000);
+rows=appendNotice(rows,n('route-finished:r1',1000),0);
+rows=appendNotice(rows,n('sync-failure',2000000),900000);
+assert.deepEqual(rows.map(r=>r.id),['sync-failure:2000000','route-finished:r1:1000'],'falha de sincronização não empilha');
+assert.ok(fs.readFileSync('store/useAppStore.ts','utf8').includes('if (repeatedFailure) void notifySyncFailure('),'falha isolada não notifica');
+console.log('OK aviso de falha de sincronização sem repetição.');
