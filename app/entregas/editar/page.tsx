@@ -1291,10 +1291,6 @@ const [routeId, setRouteId] = useState('');
          <div className="flex flex-col gap-3 mt-1">
           <DeliveryTotalBar total={(Number(value.replace(/\./g,'').replace(',','.'))||0)} disabled={isSaving || isDeleting} label={isSaving ? 'Salvando...' : 'Salvar alterações'} />
 
-          <button type="button" onClick={() => setDeleteConfirmOpen(true)} disabled={isSaving || isDeleting || currentDelivery?.completed || currentDelivery?.source_system==='dfl_site'} className="flex items-center justify-center gap-2 h-14 w-full rounded-2xl border border-red-500/50 text-red-500 font-bold hover:bg-red-500/10 active:scale-[0.98] disabled:opacity-60 transition-colors">
-            <Trash2 size={18} />
-            {isDeleting ? 'Excluindo...' : 'Excluir pedido'}
-          </button>
         </div>
       </form>
 

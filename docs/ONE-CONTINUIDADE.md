@@ -292,5 +292,11 @@ Próximo lote: envio de eventos ao Site com `x-vercel-protection-bypass` (só HM
 | Despesa manual | Unificada em `components/expenses/ExpenseForm.tsx`; gravação conferida nas duas. |
 | Produto de estoque | Unificado em `components/stock/StockProductForm.tsx`; gravação conferida nas duas. |
 | Rota | Campos unificados em `components/routes/RouteFields.tsx`; gravação conferida nas duas. |
-| Entrega | **Parcial.** Alinhados ordem das origens, cabeçalho, teclado de valor e "Dividido". Continuam duas implementações (`app/entregas/nova` e `editar`): endereço (campos na criação, cartão de destino na edição), barra de total e consolidação em componentes compartilhados pendentes. |
-| Fornecedor, demais cadastros em folha/modal | Ainda não auditados. |
+| Entrega | Uma implementação por bloco em `components/deliveries/form/` (origem/identificação, destino, valor e cupom, pagamento, opções, barra de total, importador). Ciclo criar → conferir o gravado → reabrir → salvar sem mudar → alterar, em Keeta, 99Food, loja e iFood com recebimento pela loja. Fora desse ciclo: recebimento pela plataforma (exige a liberação financeira, ausente no emulador), pagamento dividido e lote iFood. |
+| Fornecedor | Criar e editar são o mesmo diálogo (`app/estoque/fornecedores`). |
+
+### Contratos de gravação (25/12/2026)
+
+- Campo apagado na edição voltava do banco em fornecedor, despesa e pedido (comprovado no navegador antes e depois). Corrigido também em integrante, abastecimento, motoboy, produto e compra (`patchForFirebase`, teste `test-cleared-fields-persist.cjs`; esses cinco sem ensaio no navegador).
+- Retirada paga que saiu com o entregador da plataforma: a modalidade pode ser corrigida sem desfazer a baixa, só com recebimento pela loja (`lib/operation/classification-correction.ts`). Passar o recebimento para a plataforma continua recusado.
+- Encaminhamento de homologação: recusas e revogação testadas executando a rota com Firebase simulado (`test-hml-relay-access.cjs`); falta repetir na HML hospedada.
