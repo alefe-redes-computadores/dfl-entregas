@@ -14,7 +14,7 @@ Mandatos: MASTER GOLD, Parallel Homologation, Surface Coverage, Ligeiro (fidelid
 | Perfil | Epoch1 e FIN01 ligados; servidor de produção |
 | Certificado (SHA-256) | `23EC9C8D4D153AB0F5D99DA3E36519A51BD1D3F116357CFCEE2C7F0826130CFB` (o mesmo dos anteriores) |
 | Tamanho | 28 MB (pacote do GitHub: 27.416.475 bytes, `sha256:ecf19ed8ee8d6624da80867f2b8f2d0cdc3a036057c5c50c42f8bc4a63600a6d`) |
-| SHA-256 do arquivo `.apk` | ainda não calculado: o download é recusado pela rede da sessão |
+XX
 | PR #33 | aberta, sem merge; `main` e produção não alteradas |
 
 A primeira tentativa do APK falhou antes de compilar (repositório Maven recusou por excesso de pedidos); a repetição do mesmo SHA passou.
