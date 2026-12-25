@@ -89,7 +89,8 @@ for(const p of ['components/customers/CustomerReviewPanel.tsx','components/store
   check(!/<select\b/i.test(read(p)),'sem seletor nativo '+p);
   check(read(p).includes('PremiumChoicePicker'),'controle premium '+p);
 }
-for(const p of ['app/despesas/novo/page.tsx','app/despesas/editar/page.tsx','components/fuelings/FuelingForm.tsx','app/loja/page.tsx','app/mais/notificacoes/page.tsx']){
+for(const p of ['app/despesas/novo/page.tsx','app/despesas/editar/page.tsx'])check(read(p).includes('<ExpenseForm ')&&!/<input\b[^>]*type=["'](?:date|datetime-local|time)["']/i.test(read(p)),'despesa usa o formulário compartilhado '+p);
+for(const p of ['components/expenses/ExpenseForm.tsx','components/fuelings/FuelingForm.tsx','app/loja/page.tsx','app/mais/notificacoes/page.tsx']){
   check(!/<input\b[^>]*type=["'](?:date|datetime-local|time)["']/i.test(read(p)),'sem calendario/horario nativo '+p);
   check(read(p).includes('PremiumDate')||read(p).includes('PremiumTime'),'editor temporal premium '+p);
 }

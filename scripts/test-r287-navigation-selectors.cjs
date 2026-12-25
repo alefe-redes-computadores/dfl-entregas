@@ -46,8 +46,7 @@ const uses={
  'components/stock/StockPurchaseIntelligencePanel.tsx':1,
  'app/equipe/page.tsx':2,
  'app/despesas/page.tsx':1,
- 'app/despesas/novo/page.tsx':1,
- 'app/despesas/editar/page.tsx':1,
+ 'components/expenses/ExpenseForm.tsx':1,
  'app/abastecimentos/page.tsx':1,
 };
 let count=0;
@@ -59,7 +58,8 @@ for(const [p,n] of Object.entries(uses)){
  eq(occurrences,n,'número de seletores premium '+p);
  count+=n;
 }
-eq(count,9,'oito áreas substituídas e o vínculo de motoboy na equipe');
+eq(count,8,'áreas substituídas (despesa criar/editar em um formulário) e o vínculo de motoboy na equipe');
+for(const p of ['app/despesas/novo/page.tsx','app/despesas/editar/page.tsx'])ok(read(p).includes('<ExpenseForm ')&&!/<select\b/.test(read(p)),'despesa usa o formulário compartilhado '+p);
 const card=read('components/home/DeliveryCard.tsx');
 ok(card.includes('attemptTargetId')&&card.includes('pendingGroupedDeliveries.map(item => ({value:item.id')&&card.includes('setAttemptTargetId'),'pedido agrupado preserva ID individual');
 ok(card.includes('DELIVERY_ATTEMPT_REASONS.map(item => ({value:item.value')&&card.includes('setAttemptReason(value as DeliveryAttemptReason)'),'motivo de tentativa preservado');
