@@ -10,6 +10,8 @@ import { ArrowRight, Bike, Boxes, CheckCircle2, ChevronRight, Clock3, Inbox, Pac
 import { useAppStore } from '@/store/useAppStore';
 import { saoPauloDateKey } from '@/lib/reports/time';
 import { assistantDestinations } from '@/lib/operation/assistant-intent';
+import { ligeiroAnswer } from '@/lib/operation/ligeiro-answers';
+import { LigeiroAnswerCard } from '@/components/assistant/LigeiroAnswerCard';
 import { ASSISTANT_SEARCH_LIMIT, assistantSessionExamples, parseAssistantTimeIntent, resolveAssistantEnter, searchAssistantSnapshotPremium, relatedAssistantRecords, visibleAssistantResults } from '@/lib/operation/assistant-search-premium';
 import { ASSISTANT_SHORTCUTS, assistantShortcutByCommand, assistantShortcutById, type AssistantShortcutId } from '@/lib/operation/assistant-shortcuts';
 import { useAssistantShortcuts } from '@/hooks/useAssistantShortcuts';
@@ -41,6 +43,11 @@ export function GlobalAssistantPalette({ onClose,initialState,onNavigateState }:
   const { shortcuts, toggleFavorite, remember } = useAssistantShortcuts();
   const day = saoPauloDateKey(selectedDate);
   const attention = useMemo(() => privacy ? [] : ligeiroAttention({ deliveries, routes, products, motoboys, movements, dateKey: day }), [privacy, deliveries, routes, products, motoboys, movements, day]);
+  const supplies = useAppStore(state => state.stockSupplies);
+  const suppliers = useAppStore(state => state.stockSuppliers);
+  // Privacidade ativa não expõe nomes nem valores de pessoas nas respostas.
+  const answerFor = (text: string) => privacy ? null : ligeiroAnswer(text, { deliveries, routes, supplies, suppliers, attention, dateKey: day });
+  const answer = useMemo(() => answerFor(deferred), [deferred, privacy, deliveries, routes, supplies, suppliers, attention, day]);
   const timeIntent = useMemo(() => parseAssistantTimeIntent(deferred), [deferred]);
   const suggestions = useMemo(() => timeIntent ? [] : assistantDestinations(deferred, day), [deferred, day, timeIntent]);
   const matches = useMemo(() => privacy ? [] : searchAssistantSnapshotPremium(deferred, { deliveries, customers, routes, products, motoboys }, ASSISTANT_SEARCH_LIMIT), [deferred, deliveries, customers, routes, products, motoboys, privacy]);
@@ -80,6 +87,7 @@ export function GlobalAssistantPalette({ onClose,initialState,onNavigateState }:
     // Cálculo síncrono com o texto atual: nunca navegar para resultado antigo do useDeferredValue.
     const destination = parseAssistantTimeIntent(typed) ? undefined : assistantDestinations(typed, day)[0];
     const ranked = privacy ? [] : searchAssistantSnapshotPremium(typed, { deliveries, customers, routes, products, motoboys }, ASSISTANT_SEARCH_LIMIT, kindFilter === 'all' ? undefined : kindFilter);
+    if (answerFor(typed)) return; // A pergunta é respondida aqui mesmo.
     const decision = resolveAssistantEnter(typed, ranked, destination?.href);
     if (decision.state === 'choose') return; // Empate entre registros: escolher cartão individual.
     if (decision.href) navigate(decision.href);
@@ -117,11 +125,12 @@ export function GlobalAssistantPalette({ onClose,initialState,onNavigateState }:
             {timeIntent && <p className="rounded-lg border border-amber-500/15 bg-amber-500/[.05] px-2.5 py-2 text-[10px] text-amber-200">{timeIntent.around ? 'Por volta de ' : 'Horário exato: '}{String(timeIntent.hour).padStart(2,'0')}:{String(timeIntent.minute).padStart(2,'0')} · somente pedidos com horário registrado em São Paulo</p>}
             <div className="flex gap-1.5 overflow-x-auto pb-1" aria-label="Filtrar resultados locais">{([['all','Todos'],['delivery','Pedidos'],['customer','Clientes'],['route','Rotas'],['stock','Estoque'],['motoboy','Motoboys']] as const).map(([key,label]) => <button type="button" key={key} aria-pressed={kindFilter===key} onClick={() => setKindFilter(key)} className={`min-h-9 shrink-0 rounded-xl border px-2.5 text-[10px] font-bold ${kindFilter===key?'border-amber-500/40 bg-amber-500/10 text-amber-200':'border-zinc-800 bg-zinc-900/60 text-zinc-400'}`}>{label}</button>)}</div>
             {pendingResults && <p role="status" className="px-2 py-3 text-xs text-zinc-400">Atualizando resultados…</p>}
+            {!pendingResults && answer && <LigeiroAnswerCard answer={answer} onOpen={navigate}/>}
             {!pendingResults&&suggestions.length>0&&<h3 className="px-1 pt-1 text-[10px] font-black text-amber-300">Comandos e atalhos</h3>}
             {!pendingResults && suggestions.map(item => <button key={`d:${item.id}`} type="button" onClick={() => navigate(item.href)} className="flex min-h-12 w-full items-center gap-2.5 rounded-xl border border-amber-500/15 bg-amber-500/[.04] p-2.5 text-left active:bg-amber-500/10"><Zap size={16} className="shrink-0 text-amber-300"/><span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold">{item.title}</span><span className="block truncate text-[10px] text-zinc-400">{item.subtitle}</span></span><ChevronRight size={15} className="text-zinc-500"/></button>)}
             {!pendingResults&&found.length>0&&<section aria-label="Resultados diretos" className="space-y-1.5"><header className="flex items-center justify-between gap-2 px-1 pt-2"><h3 className="text-[10px] font-black text-zinc-400">Resultados diretos</h3><span className="text-[10px] text-zinc-400">{found.length} exibidos</span></header>{found.map(item=>{const style=resultStyle[item.kind],Icon=style.icon;return <button key={'r:'+item.id} type="button" onClick={()=>navigate(item.href)} className="flex min-h-14 w-full items-center gap-2.5 rounded-xl border border-zinc-800 bg-zinc-900/65 p-2.5 text-left active:bg-zinc-800"><span className={'grid h-9 w-9 shrink-0 place-items-center rounded-lg '+style.tone}><Icon size={17}/></span><span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold">{item.title}<span className={'ml-2 rounded px-1 py-0.5 text-[9px] font-black '+style.tone}>{style.label}</span></span><span className="block break-words text-[10px] leading-relaxed text-zinc-400">{item.detail}</span></span><ChevronRight size={15} className="shrink-0 text-zinc-500"/></button>;})}</section>}
             {!pendingResults && related.length > 0 && <section aria-label="Registros vinculados" className="space-y-1.5 pt-2"><h3 className="px-1 text-[10px] font-black text-zinc-400">Registros vinculados</h3>{related.map(item => {const style=resultStyle[item.kind],Icon=style.icon;return <button key={item.id} type="button" onClick={() => navigate(item.href)} className="flex min-h-12 w-full items-center gap-2.5 rounded-xl border border-emerald-500/15 bg-emerald-500/[.035] p-2.5 text-left"><span className={'grid h-9 w-9 shrink-0 place-items-center rounded-lg '+style.tone}><Icon size={17}/></span><span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold">{item.title}</span><span className="block break-words text-[10px] text-zinc-400">{item.detail}</span></span><ChevronRight size={15} className="shrink-0 text-zinc-500"/></button>;})}</section>}
-            {!pendingResults && !suggestions.length && !found.length && !related.length && (noResults || deferred.length >= 2) && <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 px-3 py-3 text-xs text-zinc-400">Nenhuma correspondência nos dados disponíveis neste aparelho. Experimente nome, código ou um dos comandos sugeridos.</div>}
+            {!pendingResults && !answer && !suggestions.length && !found.length && !related.length && (noResults || deferred.length >= 2) && <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 px-3 py-3 text-xs text-zinc-400">Nenhuma correspondência nos dados disponíveis neste aparelho. Experimente nome, código ou um dos comandos sugeridos.</div>}
             {privacy && <p className="text-[10px] text-zinc-400">Privacidade ativa: resultados com dados de pessoas estão ocultos.</p>}
           </div>}
         </div>

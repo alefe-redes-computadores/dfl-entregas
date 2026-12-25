@@ -38,3 +38,18 @@ for(const file of ['app/entregas/nova/page.tsx','app/entregas/editar/page.tsx'])
 assert.ok(fs.readFileSync(path.join(root,'app/entregas/details/page.tsx'),'utf8').includes('data-split-part'),'detalhe mostra as parcelas');
 assert.ok(fs.readFileSync(path.join(root,'lib/reports/buildReportModel.ts'),'utf8').includes('reportDateKey: orderOperationalDate(delivery, routeMap)'),'Relatórios e Pedidos usam o mesmo dia operacional');
 console.log('Terminal GOLD: importação sem perda, pagamento sem invenção e dados preservados.');
+
+// §07: o Ligeiro responde às perguntas do mandato com os dados, sem inventar.
+const {ligeiroAnswer}=require(path.join(root,'lib/operation/ligeiro-answers.ts'));
+const route={id:'r1',name:'Rota 1',status:'aberta',motoboy_name:'João',created_at:'2026-12-25T12:00:00.000Z'};
+const order=(id,day,extra={})=>({id,customer_name:'Cliente '+id,origin:'ifood',created_at:day+'T15:00:00.000Z',value:30,payment_method:'dinheiro',is_paid:false,payment_state:'collect_on_delivery',fulfillment_mode:'delivery',route_id:'',...extra});
+const data={dateKey:'2026-12-25',routes:[route],deliveries:[order('a','2026-12-25'),order('b','2026-12-25',{is_paid:true,payment_state:'paid'}),order('c','2026-12-15'),order('d','2026-12-16')],
+  suppliers:[{id:'s',name:'Atacado'}],supplies:[['2026-12-01',10],['2026-12-20',12]].map(([day,price],i)=>({id:'p'+i,status:'conferido',occurred_at:day,supplier_id:'s',items:[{id:'i',name:'Queijo',unit:'kg',unit_price:price,quantity:1}]})),attention:[]};
+assert.match(ligeiroAnswer('Quais rotas estão abertas?',data).headline,/^1 rota aberta: 1 em montagem/);
+assert.equal(ligeiroAnswer('Tem algum retorno pendente?',data).headline,'Nenhum retorno pendente.');
+assert.match(ligeiroAnswer('O que falta receber?',data).headline,/30,00 em 1 pedido\./);
+assert.match(ligeiroAnswer('Quais pedidos precisam de atenção?',data).headline,/Nada pedindo ação/);
+assert.match(ligeiroAnswer('Por que o iFood caiu?',{...data,deliveries:data.deliveries.slice(2).concat(data.deliveries[0])}).headline,/^1 pedido, contra 2/);
+assert.match(ligeiroAnswer('Qual fornecedor apresentou aumento de preço?',data).rows[0].detail,/\(\+20%\)/);
+for(const search of ['Maria Souza','1234','rua das flores','retirada'])assert.equal(ligeiroAnswer(search,data),null,search);
+console.log('Terminal GOLD: Ligeiro responde as perguntas operacionais.');

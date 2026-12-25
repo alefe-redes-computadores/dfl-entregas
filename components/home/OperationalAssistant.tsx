@@ -8,6 +8,9 @@ import { useHiddenInsightsToday } from '@/hooks/useHiddenInsightsToday';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { isDeliveryFulfillment } from '@/lib/delivery-mode';
 import { assistantDestinations } from '@/lib/operation/assistant-intent';
+import { ligeiroAnswer } from '@/lib/operation/ligeiro-answers';
+import { LigeiroAnswerCard } from '@/components/assistant/LigeiroAnswerCard';
+import { ligeiroAttention } from '@/lib/operation/ligeiro-attention';
 import { parseAssistantTimeIntent, resolveAssistantEnter, searchAssistantSnapshotPremium } from '@/lib/operation/assistant-search-premium';
 import type { Delivery } from '@/types';
 import { useAssistantShortcuts } from '@/hooks/useAssistantShortcuts';
@@ -60,6 +63,11 @@ export function OperationalAssistant({ dayDeliveries, dateKey, insightsOnly=fals
     return () => window.clearInterval(timer);
   }, [focused, value, insightsOnly]);
   const deferred = useDeferredValue(value.trim());
+  const supplies = useAppStore(s => s.stockSupplies);
+  const suppliers = useAppStore(s => s.stockSuppliers);
+  // Perguntas do dia são respondidas aqui; "atenção" usa a mesma lista da busca do cabeçalho.
+  const answer = useMemo(() => privacy || insightsOnly || !deferred ? null : ligeiroAnswer(deferred, { deliveries, routes, supplies, suppliers, dateKey,
+    attention: ligeiroAttention({ deliveries, routes, products, motoboys, dateKey }) }), [deferred, privacy, insightsOnly, deliveries, routes, supplies, suppliers, products, motoboys, dateKey]);
   const suggestions = useMemo(() => parseAssistantTimeIntent(deferred) ? [] : assistantDestinations(deferred, dateKey), [deferred, dateKey]);
   const found = useMemo(() => privacy || insightsOnly ? [] : searchAssistantSnapshotPremium(deferred, { deliveries, customers, routes, products, motoboys }, 40), [deferred, deliveries, customers, routes, products, motoboys, privacy,insightsOnly]);
   // Na busca por nome, ficha do cliente é uma opção visível. Os 10 pedidos
@@ -101,6 +109,7 @@ export function OperationalAssistant({ dayDeliveries, dateKey, insightsOnly=fals
     event.preventDefault();
     const typed = value.trim();
     if (!typed) return;
+    if (!privacy && ligeiroAnswer(typed, { deliveries, routes, supplies, suppliers, dateKey })) return;
     const destination = parseAssistantTimeIntent(typed) ? undefined : assistantDestinations(typed, dateKey)[0];
     const ranked = privacy ? [] : searchAssistantSnapshotPremium(typed, { deliveries, customers, routes, products, motoboys }, 24);
     const decision = resolveAssistantEnter(typed, ranked, destination?.href);
@@ -148,13 +157,14 @@ export function OperationalAssistant({ dayDeliveries, dateKey, insightsOnly=fals
           {shortcuts.recent.map(id => { const shortcut = assistantShortcutById(id); return shortcut ? <button key={id} type="button" onClick={() => runShortcut(id)} className="min-h-9 rounded-lg border border-zinc-800 px-2 text-[10px] text-zinc-400">{shortcut.title}</button> : null; })}
         </div>}
       </div> : <div className="mt-3 space-y-1.5" aria-live="polite">
+        {answer && <LigeiroAnswerCard answer={answer} onOpen={goTo}/>}
         {suggestions.map(item => <button type="button" key={item.id} onClick={() => goTo(item.href)} className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/70 px-3 text-left"><Inbox size={16} className="shrink-0 text-amber-300"/><span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold text-zinc-100">{item.title}</span><span className="block truncate text-[10px] text-zinc-500">{item.subtitle}</span></span><ChevronRight size={15} className="text-zinc-500" /></button>)}
         {visibleFound.some(item=>item.kind==='customer') && <p className="px-1 pt-1 text-[10px] font-black text-sky-300">Clientes encontrados · abrir ficha</p>}
         {visibleFound.filter(item=>item.kind==='customer').map(item => <button type="button" key={item.id} onClick={()=>goTo(item.href)} className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-sky-500/20 bg-sky-500/[.04] px-3 text-left"><Search size={16} className="shrink-0 text-sky-300"/><span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold text-zinc-200">{item.title}</span><span className="block truncate text-[10px] text-zinc-400">Abrir ficha, histórico e contatos</span></span><ChevronRight size={15} className="text-zinc-500"/></button>)}
         {visibleFound.some(item=>item.kind==='delivery') && <p className="px-1 pt-2 text-[10px] font-black text-amber-300">Pedidos encontrados · recentes primeiro</p>}
         {visibleFound.filter(item=>item.kind==='delivery').map(item => <button type="button" key={item.id} onClick={()=>goTo(item.href)} className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-zinc-800/80 px-3 text-left"><PackageSearch size={16} className="shrink-0 text-emerald-400"/><span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold text-zinc-200">{item.title}</span><span className="block truncate text-[10px] text-zinc-500">{item.detail}</span></span><ChevronRight size={15} className="text-zinc-500"/></button>)}
         {visibleFound.filter(item=>item.kind!=='customer'&&item.kind!=='delivery').map(item => <button type="button" key={item.id} onClick={()=>goTo(item.href)} className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-zinc-800/80 px-3 text-left"><Search size={16} className="shrink-0 text-amber-400"/><span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold text-zinc-200">{item.title}</span><span className="block truncate text-[10px] text-zinc-500">{item.detail}</span></span><ChevronRight size={15} className="text-zinc-500"/></button>)}
-        {!suggestions.length && !found.length && <p className="px-1 text-[11px] text-zinc-500">Sem correspondência local. Para horários, só mostramos pedidos com registro confiável; nenhuma data é inventada.</p>}
+        {!answer && !suggestions.length && !found.length && <p className="px-1 text-[11px] text-zinc-500">Sem correspondência local. Para horários, só mostramos pedidos com registro confiável; nenhuma data é inventada.</p>}
         {privacy && <p className="text-[10px] text-zinc-500">Modo privacidade: nomes e pedidos ocultos nesta busca.</p>}
       </div>)}
 
