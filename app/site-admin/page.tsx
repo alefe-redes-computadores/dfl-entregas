@@ -41,7 +41,7 @@ export default function SiteAdminPage() {
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-zinc-950">
-      <header className="safe-top border-b border-zinc-800 bg-zinc-950/95 px-4 pb-3 pt-3 backdrop-blur-xl">
+      <header className="border-b border-zinc-800 bg-zinc-950/95 px-4 pb-3 pt-[calc(max(var(--dfl-safe-top),var(--dfl-native-statusbar-fallback))+12px)] backdrop-blur-xl">
         <div className="flex items-center gap-3">
           <button
             type="button"

@@ -1,6 +1,7 @@
 /** O que pede atenção agora, pelos mesmos sinais e autoridades das telas. Usado pela busca. */
 import type { Delivery, Motoboy, Route, StockMovement, StockProduct } from '@/types';
 import { buildStockRecommendations } from '@/lib/stock-intelligence';
+import { buildReplenishmentRadar } from '@/lib/stock-replenishment-radar';
 import { changeFundExcess, getMotoboyDayData } from '@/lib/motoboy-analytics';
 import { routeContextSignals, stockContextSignals, type ContextualSignal } from '@/lib/operation/contextual-signals';
 import { chooseContextualSignal } from '@/lib/operation/assistant-signal-priority';
@@ -51,4 +52,31 @@ export function ligeiroAttention(input:{deliveries:readonly Delivery[];routes:re
     const signal=chooseContextualSignal(signals,new Set());
     return signal?[{signal,href:href(signal.target)}]:[];
   }),...antecipar,...esquecidos];
+}
+
+/** Por onde começar a repor: zerado primeiro, depois quem o consumo registrado alcança antes, depois a maior falta.
+ *  Desconta o que já está em compra aberta; sem histórico, não estima ritmo. */
+export function stockPriorityAdvice(input:{products:readonly StockProduct[];movements?:readonly StockMovement[];committed?:ReadonlyMap<string,number>;nowMs?:number}):string{
+  const low=input.products.filter(p=>p.active&&stockBelowConfiguredMinimum(p));
+  if(!low.length)return '';
+  const committed=input.committed??new Map<string,number>();
+  const radar=new Map(buildReplenishmentRadar(low,committed).rows.map(row=>[row.id,row]));
+  const days=new Map(buildStockRecommendations([...low],[...(input.movements??[])],new Date(input.nowMs??Date.now())).filter(r=>r.usesHistory&&r.coverageDays!==null).map(r=>[r.productId,r.coverageDays!]));
+  const covered=low.filter(p=>radar.get(p.id)?.state==='covered');
+  const gap=(p:StockProduct)=>{const row=radar.get(p.id);return row&&row.target>0?row.netMissing/row.target:0;};
+  const queue=low.filter(p=>radar.get(p.id)?.state!=='covered').sort((a,b)=>
+    Number(stockLevel(b)==='zero')-Number(stockLevel(a)==='zero')||(days.get(a.id)??Infinity)-(days.get(b.id)??Infinity)||gap(b)-gap(a)||a.name.localeCompare(b.name,'pt-BR'));
+  const amount=(p:StockProduct)=>{const row=radar.get(p.id)!;return `${row.netMissing.toLocaleString('pt-BR',{maximumFractionDigits:2})} ${p.unit}`;};
+  const describe=(p:StockProduct)=>{
+    const cover=days.get(p.id);
+    const why=stockLevel(p)==='zero'?'zerado':cover!==undefined?`dura cerca de ${Math.max(1,Math.round(cover))} ${Math.round(cover)<=1?'dia':'dias'}`:'';
+    const missing=radar.get(p.id)&&radar.get(p.id)!.netMissing>0?`faltam ${amount(p)}`:'';
+    const facts=[why,missing].filter(Boolean).join(', ');
+    return facts?`${p.name} (${facts})`:p.name;
+  };
+  const parts:string[]=[];
+  if(queue[0])parts.push(`Comece por ${describe(queue[0])}.`);
+  if(queue[1])parts.push(`Depois ${describe(queue[1])}.`);
+  if(covered.length)parts.push(covered.length===low.length?'As faltas já estão em compra aberta: acompanhe o recebimento.':`${covered.length} já ${covered.length===1?'está':'estão'} em compra aberta.`);
+  return parts.join(' ');
 }

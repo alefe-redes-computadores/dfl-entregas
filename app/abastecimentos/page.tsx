@@ -30,7 +30,7 @@ import { StockSupplierIcon } from '@/components/stock-supplies/StockSupplierIcon
 import {
   buildStockSupplyMetrics,
   money,
-  SUPPLY_STATUS_LABELS,
+  supplyStatusLabel,
   supplyDate,
   supplyTotal,
 } from '@/lib/stock-supply';
@@ -392,7 +392,7 @@ export default function StockSuppliesPage() {
                             {item.supplier || 'Compra de estoque'}
                           </p>
                           <span className="shrink-0 rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-black text-amber-400">
-                            {SUPPLY_STATUS_LABELS[item.status]}
+                            {supplyStatusLabel(item.status)}
                           </span>
                         </div>
 

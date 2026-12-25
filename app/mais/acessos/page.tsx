@@ -156,7 +156,7 @@ export default function StaffAccessPage() {
     </section>
 
     <section className="relative overflow-hidden rounded-[24px] border border-emerald-500/20 bg-gradient-to-br from-emerald-500/[.09] via-zinc-900/85 to-zinc-950 p-4">
-      <div className="flex items-start gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-emerald-500/10 text-emerald-400"><ShieldCheck size={22}/></span><div><p className="text-base font-black text-zinc-50">Seu controle, suas regras.</p><p className="mt-1 text-xs leading-relaxed text-zinc-400">Prepare quem pode acessar logística, estoque e compras. O acesso real só será liberado depois de concluir a proteção das consultas e das regras do Firebase.</p></div></div>
+      <div className="flex items-start gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-emerald-500/10 text-emerald-400"><ShieldCheck size={22}/></span><div><p className="text-base font-black text-zinc-50">Seu controle, suas regras.</p><p className="mt-1 text-xs leading-relaxed text-zinc-400">Prepare quem pode acessar logística, estoque e compras. O acesso real só será liberado depois que a proteção dos dados da equipe for concluída.</p></div></div>
       <div className="mt-4 grid grid-cols-3 gap-2 text-center">
         <div className="rounded-2xl bg-zinc-950/65 px-2 py-3"><div className="text-xl font-black tabular-nums">{items.length}</div><p className="text-[9px] text-zinc-500">Preparados</p></div>
         <div className="rounded-2xl bg-zinc-950/65 px-2 py-3"><div className="text-xl font-black tabular-nums">{items.filter((item) => item.status === 'suspenso').length}</div><p className="text-[9px] text-zinc-500">Suspensos</p></div>

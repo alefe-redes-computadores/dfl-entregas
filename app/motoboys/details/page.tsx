@@ -182,7 +182,7 @@ function Content() {
           )}
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 border-t border-zinc-800 [&>div:nth-child(even)]:border-l [&>div:nth-child(even)]:border-zinc-800 [&>div:nth-child(n+3)]:border-t sm:[&>div:nth-child(n+3)]:border-t-0">
+        <div className="grid grid-cols-2 sm:grid-cols-4 border-t border-zinc-800 [&>div:nth-child(even)]:border-l [&>div:nth-child(even)]:border-zinc-800 [&>div:nth-child(n+3)]:border-t [&>div:nth-child(n+3)]:border-zinc-800 sm:[&>div:nth-child(n+3)]:border-t-0">
           <Stat value={String(ledger.linkedRoutes.length)} label="Rotas" />
           <Stat
             value={String(ledger.completedDeliveries.length)}
@@ -509,7 +509,7 @@ function Stat({ value, label }: { value: string; label: string }) {
   return (
     <div className="px-2 py-3 text-center">
       <p className="text-sm font-black text-zinc-200">{value}</p>
-      <p className="mt-0.5 text-[9px] text-zinc-600">{label}</p>
+      <p className="mt-0.5 text-[11px] text-zinc-400">{label}</p>
     </div>
   );
 }

@@ -111,7 +111,7 @@ export default function StaffOperationRequestsPage(){
       </article>;
     })}</div>
     <StaffPanel title="Acesso ainda bloqueado" tone="neutral" icon={LockKeyhole}
-      subtitle="A aplicação canônica exige DFL_STAFF_OWNER_CANONICAL_APPLY_ENABLED=true no servidor. O portal de funcionários e as regras de produção permanecem protegidos."/>
+      subtitle="Confirmar solicitações da equipe ainda está desligado no servidor. O portal de funcionários e as regras de produção permanecem protegidos."/>
     {pending&&<StaffConfirmDialog title={confirmation[pending.decision].title} description={confirmation[pending.decision].description}
       detail={`${pending.row.kind==='delivery_confirmation'?'Entrega':'Produto'}: ${pending.row.targetId} · Solicitante: ${pending.row.actorName}`}
       confirmLabel={confirmation[pending.decision].confirmLabel}

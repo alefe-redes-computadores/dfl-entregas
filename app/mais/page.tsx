@@ -127,7 +127,7 @@ export default function MaisPage() {
     </section>
     {isDiagnosticsAdmin && <section aria-label="Inteligência e integridade" className="border-t border-zinc-800 pt-3">
       <SectionHeading title="Inteligência e integridade"/>
-      <Destination tone="violet" icon={Sparkles} title="Inteligência de clientes" description="Relacionamento, dados e operação" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/inteligencia',true))}/>
+      <Destination tone="violet" icon={Sparkles} title="Ligeiro e relacionamento" description="Inteligência de clientes, dados e operação" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/inteligencia',true))}/>
       <Destination tone={health.summary.tone==='amber'?'amber':health.summary.tone==='green'?'emerald':'neutral'} icon={Activity} title="Saúde dos serviços" description={health.summary.title} status={health.summary.tone==='green'?undefined:health.summary.title} onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/saude',true))}/>
       {/* Diagnóstico, sincronização e recuperação abrem a mesma página: uma entrada só. */}
       <Destination tone={syncError?'amber':'sky'} icon={ShieldCheck} title="Diagnóstico local" description="Sincronização, recuperação de eventos e armazenamento" status={syncing?'Sincronização em andamento':syncError?'Atenção: confira a sincronização':undefined} onClick={()=>router.push('/mais/diagnostico')}/>

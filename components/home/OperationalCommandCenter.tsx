@@ -7,6 +7,7 @@ import {
   ChevronRight,
   MapPin,
   ShieldAlert,
+  Zap,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
@@ -52,6 +53,9 @@ type ActionRow = {
   tone: 'red' | 'amber' | 'sky';
   priority: number;
 };
+
+/** Linhas cuja descrição é análise calculada (prioridade, espera, falta); as demais são avisos comuns. */
+const LIGEIRO_DIAGNOSES=new Set(['route-change','unassigned-route','preparation','pix-review']);
 
 export function useOperationalActionProjection(routes:Route[],deliveries:Delivery[],globalAlerts=false) {
   const confirmationBacklog = useAppStore(
@@ -235,7 +239,9 @@ export function useOperationalActionProjection(routes:Route[],deliveries:Deliver
         settlementTasks.length === 1
           ? `Fazer acerto de ${firstSettlementTask?.motoboy.name || 'motoboy'}`
           : 'Fazer acertos dos motoboys',
-      description: 'Acertos pendentes conforme o cadastro e as rotas concluídas',
+      description: settlementTasks.length===1&&firstSettlementTask
+        ? `${firstSettlementTask.routes} ${firstSettlementTask.routes===1?'rota':'rotas'} · ${firstSettlementTask.deliveries} ${firstSettlementTask.deliveries===1?'pedido concluído':'pedidos concluídos'} sem acerto`
+        : `${settlementTasks.reduce((sum,task)=>sum+task.deliveries,0)} pedidos concluídos sem acerto`,
       count: settlementTasks.length,
       href:
         settlementTasks.length === 1 && firstSettlementTask
@@ -344,7 +350,7 @@ export function OperationalCommandCenterView({routes,deliveries,projection,alert
   }
 
   return (
-    <section aria-label="Prioridades e pulso operacional" className="rounded-[24px] border border-amber-500/15 bg-amber-500/[0.035] p-3">
+    <section aria-label="Prioridades e pulso operacional" className={alertsOnly?'':'rounded-[24px] border border-amber-500/15 bg-amber-500/[0.035] p-3'}>
       {/* No painel do sino o título e a contagem já vêm da Central de alertas. */}
       {!alertsOnly&&<div className="mb-2 flex items-center justify-between gap-3 px-1">
         <div>
@@ -363,16 +369,16 @@ export function OperationalCommandCenterView({routes,deliveries,projection,alert
       {!alertsOnly&&<><OperationReadiness routes={routes} deliveries={deliveries} pendingSettlements={settlementTasks.length} pendingSiteOrders={siteInbox.total} />
       <RouteCashPulse routes={cashPulseRoutes} deliveries={deliveries} /></>}
 
-      <div className="space-y-1.5">
+      <div className={alertsOnly?'divide-y divide-zinc-800/70':'space-y-1.5'}>
         {visibleRows.map((item) => {
           const queue = homeActionQueue(actionQueues[item.key] || []);
           const Icon = item.icon;
-          const style =
-            item.tone === 'red'
-              ? 'border-red-500/20 bg-red-500/[0.05] text-red-400'
-              : item.tone === 'amber'
-                ? 'border-amber-500/20 bg-amber-500/[0.05] text-amber-400'
-                : 'border-sky-500/20 bg-sky-500/[0.05] text-sky-400';
+          const toneText = item.tone === 'red' ? 'text-red-400' : item.tone === 'amber' ? 'text-amber-400' : 'text-sky-400';
+          // Na Central o item é uma linha de lista (cor só no ícone); fora dela mantém o cartão.
+          const style = alertsOnly ? `${toneText} active:bg-zinc-900` :
+            (item.tone === 'red' ? 'rounded-[16px] border border-red-500/20 bg-red-500/[0.05] px-3 '
+              : item.tone === 'amber' ? 'rounded-[16px] border border-amber-500/20 bg-amber-500/[0.05] px-3 '
+                : 'rounded-[16px] border border-sky-500/20 bg-sky-500/[0.05] px-3 ') + toneText;
 
           return (
             <div key={item.key} className="space-y-1">
@@ -381,7 +387,7 @@ export function OperationalCommandCenterView({routes,deliveries,projection,alert
               type="button"
               onClick={() => item.key==='site-completion-sync'?setExpandedQueue(current=>current===item.key?null:item.key):navigate(item.href)}
               aria-label={`${item.label}: ${item.count} pendência${item.count === 1 ? '' : 's'}. ${item.description}`}
-              className={`flex min-h-14 w-full items-center gap-3 rounded-[16px] border px-3 py-2.5 text-left transition active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 ${style}`}
+              className={`flex min-h-14 w-full items-center gap-3 py-2.5 text-left transition active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 ${style}`}
             >
               <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-black/10">
                 <Icon size={14} />
@@ -392,7 +398,7 @@ export function OperationalCommandCenterView({routes,deliveries,projection,alert
                   {item.label}
                 </p>
                 <p data-dfl-action-description className="mt-0.5 break-words text-[10px] leading-relaxed text-zinc-400">
-                  {item.description}
+                  {LIGEIRO_DIAGNOSES.has(item.key)&&<><Zap size={11} aria-hidden="true" className="mr-0.5 inline text-sky-300"/><span className="font-bold text-sky-300">Ligeiro </span></>}{item.description}
                 </p>
                 {item.key==='pix-review'&&item.count===1&&<span aria-hidden="true" className="mt-1.5 inline-block rounded-lg bg-amber-400 px-2.5 py-1 text-[10px] font-black text-zinc-950">Conferir pagamento</span>}
               </div>
@@ -403,7 +409,7 @@ export function OperationalCommandCenterView({routes,deliveries,projection,alert
             {alertsOnly&&item.key==='notice-consent'&&onDeferOptional&&<button type="button" onClick={onDeferOptional} className="min-h-10 rounded-lg px-3 text-xs font-bold text-sky-300">Adiar lembrete por 1h</button>}
             {item.key==='site-completion-sync'&&expandedQueue===item.key&&<TerminalSyncQueue items={actionQueues[item.key]||[]} navigate={navigate}/>}
             {item.key!=='site-completion-sync'&&queue.total > 1 && (
-              <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/35 p-1.5">
+              <div className={alertsOnly?'pl-11':'rounded-xl border border-zinc-800/80 bg-zinc-950/35 p-1.5'}>
                 <button type="button" aria-expanded={expandedQueue === item.key}
                   aria-controls={`dfl-action-queue-${queueId}-${item.key}`}
                   onClick={() => setExpandedQueue((current) => current === item.key ? null : item.key)}
@@ -438,7 +444,7 @@ export function OperationalCommandCenterView({routes,deliveries,projection,alert
         })}
       </div>
       {settlementTasks.length > 1 && (
-        <div className="mt-2 rounded-2xl border border-amber-500/20 bg-zinc-950/60 p-2">
+        <div className={alertsOnly?'border-t border-zinc-800/70 pt-1':'mt-2 rounded-2xl border border-amber-500/20 bg-zinc-950/60 p-2'}>
           <button type="button" aria-expanded={showSettlementQueue}
             onClick={() => setShowSettlementQueue((value) => !value)}
             className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl px-2 text-left text-xs font-black text-amber-200">

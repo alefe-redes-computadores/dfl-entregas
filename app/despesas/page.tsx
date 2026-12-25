@@ -201,7 +201,8 @@ export default function ExpensesPage() {
   const analytics = useMemo(() => {
     const total = monthly.reduce((sum, item) => sum + item.amount, 0);
     const byType = monthly.reduce<Record<string, number>>((acc, item) => {
-      acc[item.type] = (acc[item.type] || 0) + item.amount;
+      const type = META[item.type] ? item.type : 'outro';
+      acc[type] = (acc[type] || 0) + item.amount;
       return acc;
     }, {});
     const byMotoboy = monthly
