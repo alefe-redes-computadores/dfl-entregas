@@ -301,3 +301,7 @@ Próximo lote: envio de eventos ao Site com `x-vercel-protection-bypass` (só HM
 - Retirada paga que saiu com o entregador da plataforma: a modalidade pode ser corrigida sem desfazer a baixa, só com recebimento pela loja (`lib/operation/classification-correction.ts`). Passar o recebimento para a plataforma continua recusado.
 - Encaminhamento de homologação: recusas e revogação testadas executando a rota com Firebase simulado (`test-hml-relay-access.cjs`); falta repetir na HML hospedada.
 - Rodapé com cupom: destaque "Cliente paga" e, abaixo, total do pedido e parte da plataforma. Cartão do lote informa quando há endereços diferentes.
+
+## 25/12/2026 — publicação na HML
+
+Candidata certificada `35dcb911` (CI completo verde) enviada à HML de acompanhamento. Ensaios hospedados e físicos pendentes; merge e produção em HOLD.
