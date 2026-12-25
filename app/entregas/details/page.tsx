@@ -68,6 +68,7 @@ import {
 } from '@/lib/delivery-mode';
 import { firstValidTimestamp, type TimestampLike } from '@/lib/reports/time';
 import { routeStartedAt } from '@/lib/operational-time';
+import { TrackingLinkLine } from '@/components/tracking/TrackingLinkLine';
 import { AttemptEntry } from '@/components/operation/AttemptEntry';
 import { openDflAdmin as openDflAdminBridge } from '@/lib/native/admin-bridge';
 import {
@@ -682,6 +683,7 @@ function DeliveryDetailsContent() {
 
       <OrderDetailTabBar value={orderTab} onChange={setOrderTab} available={orderTabs} attention={orderTabAttention}/>
       <OrderDetailPane tab="pedido" active={orderTab}>
+      {isTrackingOwner && !privateView && mode==='delivery' && route && routeStartedAt(route) && !cancelled && !delivery.completed && <TrackingLinkLine deliveryId={delivery.id}/>}
       {isTrackingOwner && !privateView && mode==='delivery' && route && !cancelled && !delivery.completed && (() => {
         const message = previewOpen ? deliveryMessageText(delivery,customer?.name,undefined,[delivery],
           typeof delivery.order_index==='number'?delivery.order_index+1:undefined,

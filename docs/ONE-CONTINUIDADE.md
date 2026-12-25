@@ -341,7 +341,7 @@ Contrato em `AGENTS.md`, seção Ligeiro. Nesta rodada: compras (diagnóstico, c
 | L05 custo marginal | Implementado (25/12, depois de a4c70a87): linha na escolha de rota, no lançamento e na edição; distância em linha reta; silêncio sem coordenada, com uma só rota ou diferença abaixo de 300 m. Testado em código e conferido no navegador com dados fictícios |
 | L18 custo por rota | Implementado (25/12, depois de a4c70a87): valor por km opcional em Preferências; diária não é rateada por rota. Testado em código e conferido no navegador com dados fictícios |
 | L23 contato proativo | Não implementado. Dependência (docs/DFL-ONE-DEPENDENCIAS-BOT.md): o Entregas não recebe a resposta do cliente nem o pedido de não receber mensagens, então não consegue cumprir o silêncio exigido; precisa de contrato com o BOT/Guardian |
-| L27 saúde do link | Parcial (25/12, depois de a4c70a87): o servidor conta aberturas e a tela Acompanhamento mostra o estado. Falta a linha no detalhe do pedido e a sugestão em anomalia; abertura feita pelo operador no próprio link ainda conta |
+| L27 saúde do link | Parcial (25/12, depois de a4c70a87): o servidor conta aberturas e a tela Acompanhamento mostra o estado. O detalhe do pedido em rota mostra a mesma linha quando há link (25/12; depende do servidor, não ensaiado ao vivo). Falta a sugestão em anomalia; abertura feita pelo operador no próprio link ainda conta |
 | L28 envelope Bão-Ligeiro | Lado Entregas implementado e inativo: o Site ainda não envia. Ver docs/DFL-ONE-CONTRATO-COMBINADO-BAO-LIGEIRO.md |
 
 ## Desempenho medido (25/12/2026, refeito)
@@ -354,7 +354,11 @@ Exportação estática, emuladores, 390 px, processador 4× mais lento, mediana 
 | Entregas | 1648 / 447 | 1800 / 530 | 1733 / 522 |
 | Mais | 542 / 446 | 639 / 507 | 607 / 513 |
 
-A medição anterior (diferença de até 0,6 s) rodava uma versão inteira depois da outra e não se confirmou. O que resta é de 0,05 a 0,1 s neste aparelho simulado: mais JavaScript no carregamento inicial e leitura do banco local (60 a 130 ms simulados, no lugar da leitura síncrona anterior). Nenhuma correção aplicada: reduzir exigiria adiar funções ou rever o banco local. Medir no aparelho físico.
+A medição anterior (diferença de até 0,6 s) rodava uma versão inteira depois da outra e não se confirmou. O que resta é de 0,05 a 0,1 s neste aparelho simulado: mais JavaScript no carregamento inicial e leitura do banco local (60 a 130 ms simulados, no lugar da leitura síncrona anterior). Investigação de otimização (25/12, depois desta tabela):
+
+- Separar o cálculo das frentes de atenção da tela e baixar o portão HML sob demanda reduziu o JavaScript inicial de Mais de 471 para 433 kB, mas não mudou o tempo (15 aberturas intercaladas: Mais 547 → 548 e 596 → 607; Início 2280 → 2207 e 645 → 652). Desfeito por não ter benefício comprovado.
+- Perfil de processador do Início: na 1ª abertura o tempo se divide entre espera, trabalho do próprio navegador, Firestore e React; o código do app é fração pequena e sem função dominante. Na 2ª, a mesma distribuição.
+- Sobra como caminho de maior porte, ainda sem evidência de ganho: mostrar o conteúdo salvo antes de confirmar a sessão (mexe em segurança de acesso) e adiar o Firestore. Não feito. Medir no aparelho físico antes.
 
 ## Contratos entre Site, Entregas e BOT (25/12/2026)
 

@@ -1,17 +1,12 @@
 'use client';
+import { linkHealthLine } from '@/lib/tracking/link-health-line';
 import { AlertTriangle, CheckCircle2, ClipboardCopy, Clock3, Info, LockKeyhole, Route, ShieldCheck } from 'lucide-react';
 import type { TrackingInspection } from '@/lib/tracking/gate1/readiness';
 import { inspectionPublicCopy } from '@/lib/tracking/gate1/readiness';
 
 const stateLabel: Record<string,string>={received:'Pedido recebido',scheduled:'Agendado',confirmed:'Confirmado',preparing:'Em preparo',ready:'Pronto',assigned:'Organizado em rota',out_for_delivery:'Saiu para entrega',reorganized:'Rota reorganizada',next_stop:'Próxima parada',delivered:'Entregue',delivery_issue:'Intercorrência',cancelled:'Cancelado'};
 const fmt=(iso:string|null)=>{if(!iso)return 'Não confirmado';const date=new Date(iso);return Number.isFinite(date.getTime())?date.toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'}):'Data indisponível';};
-/** L27: uma linha discreta; o operador decide revogar ou gerar outro. */
-export function linkHealthLine(link:NonNullable<TrackingInspection['link']>,state:string,now=Date.now()){
-  if(link.state==='revoked')return 'Link revogado · o cliente não acessa mais';
-  const minutes=link.last_opened_at?Math.max(0,Math.round((now-Date.parse(link.last_opened_at))/60000)):null;
-  const opened=minutes===null?'ainda não aberto pelo cliente':minutes<60?`aberto há ${minutes} min`:minutes<1440?`aberto há ${Math.floor(minutes/60)} h`:`aberto há ${Math.floor(minutes/1440)} d`;
-  return ['Link ativo',opened,state==='delivered'||state==='cancelled'?'só consulta, prazo encerrando':'expira após concluir'].join(' · ');
-}
+export { linkHealthLine };
 export function OwnerTrackingInspection({value,onCopy,onConfirm,onSync,busy}:{value:TrackingInspection;onCopy:(text:string)=>void;onConfirm:()=>void;onSync:()=>void;busy:boolean}){
  const p=value.public_projection,allowed=value.gate.code_enabled && (value.gate.mode==='DRY_RUN'||value.gate.mode==='MANUAL') && !value.gate.kill_switch;
  const manualEligible=value.delivery.origin==='manual'&&!['delivered','cancelled'].includes(value.delivery.state);

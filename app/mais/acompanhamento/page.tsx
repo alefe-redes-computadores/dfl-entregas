@@ -10,6 +10,7 @@ import { auth } from '@/lib/firebase';
 import { useAppStore } from '@/store/useAppStore';
 import { isSuperadminUid } from '@/lib/access/roles';
 import { toast } from '@/lib/operational-toast';
+import { trackingBaseUrl } from '@/lib/tracking/client-origin';
 import { OwnerTrackingCard } from '@/components/tracking/OwnerTrackingCard';
 import { OwnerTrackingInspection } from '@/components/tracking/OwnerTrackingInspection';
 import type { TrackingInspection } from '@/lib/tracking/gate1/readiness';
@@ -20,8 +21,6 @@ import { OperationalDatePicker } from '@/components/home/OperationalDatePicker';
 import { trackingTodayKey, trackingShiftKey, trackingDeliveryDayKey, matchingTrackingDate, type TrackingDateScope } from '@/lib/tracking/gate1/tracking-date-filter';
 import { maskedMessagePhone, siteOrderDisplayReference, shortTechnicalReference } from '@/lib/operation/site-order-presentation';
 
-const ORIGIN = 'https://dfl-entregas.vercel.app';
-const baseUrl=()=>Capacitor.isNativePlatform()?(process.env.NEXT_PUBLIC_DFL_SERVER_ORIGIN?.trim()||ORIGIN).replace(/\/+$/,''):'';
 const BASE = '/api/integration/tracking/v1';
 // Pinned public host; never accept operator-supplied URLs or forwarded host headers.
 const CUSTOMER_TRACKING_ORIGIN = 'https://dafamilialanches.com.br';
@@ -112,7 +111,7 @@ function ControlPanel(){
     const active=auth.currentUser;
     if(!active||!isSuperadminUid(active.uid))throw new Error('Acesso restrito ao proprietário.');
     const token=await active.getIdToken();
-    const url=baseUrl()+BASE+path;
+    const url=trackingBaseUrl()+BASE+path;
     const response=await fetch(url,{
       method:body?'POST':'GET',
       headers:{authorization:`Bearer ${token}`,...(body?{'content-type':'application/json'}:{})},
@@ -157,7 +156,7 @@ function ControlPanel(){
     setAutoTrackingBusy(true);setAutoTrackingStatus('');
     try{
       const token=await active.getIdToken();
-      const response=await fetch(`${baseUrl()}/api/integration/manual-tracking?deliveryId=${encodeURIComponent(id)}`,{
+      const response=await fetch(`${trackingBaseUrl()}/api/integration/manual-tracking?deliveryId=${encodeURIComponent(id)}`,{
         headers:{authorization:`Bearer ${token}`},cache:'no-store',credentials:'omit'});
       const info=await response.json() as {ok?:boolean;status?:string};
       if(!response.ok||info.ok!==true)throw Error('Consulta indisponível.');
