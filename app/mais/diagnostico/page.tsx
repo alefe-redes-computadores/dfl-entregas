@@ -423,7 +423,7 @@ export default function OperationalDiagnosticsPage() {
       </section>
 
       <div className="mt-3"><RelationalEvidence /></div>
-      <details className="mt-3 rounded-2xl border border-zinc-800 p-3"><summary className="min-h-11 cursor-pointer text-sm font-bold text-zinc-200">Ferramentas avançadas<span className="block text-[11px] font-normal text-zinc-400">Envios ao Site, rastreio do bot e pedidos importados</span></summary>
+      <details className="mt-3 rounded-2xl border border-zinc-800 p-3"><summary className="min-h-11 cursor-pointer text-sm font-bold text-zinc-200"><span className="min-w-0">Ferramentas avançadas<span className="block text-[11px] font-normal text-zinc-400">Envios ao Site, rastreio do bot e pedidos importados</span></span></summary>
       <section className="mt-3 rounded-2xl border border-zinc-800 bg-zinc-900/45 p-4">
         <div className="flex items-start justify-between gap-3">
           <div><div className="flex items-center gap-2"><Send size={17} className="text-violet-400"/><b className="text-sm text-zinc-100">Recuperação de eventos do Site</b></div><p className="mt-1 text-[10px] leading-relaxed text-zinc-500">Confirma apenas o relay Entregas → Site. Não prova envio de WhatsApp. Consulta sob demanda; sem polling.</p></div>
