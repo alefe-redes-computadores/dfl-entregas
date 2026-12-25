@@ -501,6 +501,8 @@ try{
     assert.equal(await surface.getByRole('button',{name:'Expandir detalhes da parada'}).count(),expandedBefore,'vertical scroll does not expand');
     assert.equal(new URL(page.url()).pathname,'/','vertical scroll does not open the order');
     await surface.scrollIntoViewIfNeeded();
+    // O arraste vertical deixa inércia: o gesto horizontal só começa com a página parada.
+    for(let previous=-1,current=await page.evaluate(()=>window.scrollY);previous!==current;){previous=current;await page.waitForTimeout(250);current=await page.evaluate(()=>window.scrollY);}
     Object.assign(box,await surface.boundingBox());
     y=box.y+Math.min(70,box.height/2);
     await touch('touchStart',box.x+24);

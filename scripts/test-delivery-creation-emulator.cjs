@@ -149,7 +149,7 @@ async function main(){
     crypto:globalThis.crypto,origin:'ifood',fulfillmentMode:'delivery',routeId:batchRoute.id,now:stamp,
     parseMoney:Number,explicitBrazilPhone:()=>'',resolvedMapsLink:'',cleanObservation:'',selectedCustomerId:'',
     temporaryCustomerId:'',stopSource:null,placeSelection:null,excludeFromReports:false,excludeCustomerMetrics:false,
-    isUrgent:false,platformManaged:true,platformPaymentRecord:()=>({is_paid:true,payment_method:'pix'}),
+    isUrgent:false,platformManaged:true,externalCourier:true,storeReceipt:false,platformPaymentRecord:()=>({is_paid:true,payment_method:'pix'}),
     recordActionLatency:()=>{},deliveryImportDocumentId:identity.deliveryImportDocumentId,
     reconcileBeverageCatalogLinks:()=>[],ownerOrderContext:null,
     findOrCreateCustomer:async(name,fields)=>{contacts.push(fields.address);return ''}};
