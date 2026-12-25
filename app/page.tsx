@@ -28,7 +28,7 @@ import { selectedShiftContext, currentOpenShift } from '@/lib/operation/shift-co
 import { getMotoboyDayData, routeBelongsToMotoboy } from '@/lib/motoboy-analytics';
 import {pendingAdjustmentsForSettlement,settlementAdjustmentSnapshot} from '@/lib/motoboy-settlement-authority';
 import { driverSettlementContext } from '@/lib/operation/recorded-settlement';
-import { Package, Eye, EyeOff, Filter, Users, Bike, ShoppingBag, Store, Clock3, CheckCircle2, Search, ChevronDown, UserRound, Wallet, ArrowUpRight, Banknote, QrCode, CreditCard } from 'lucide-react';
+import { Package, PackageCheck, Eye, EyeOff, Filter, Users, Bike, ShoppingBag, Store, Clock3, CheckCircle2, Search, ChevronDown, UserRound, Wallet, ArrowUpRight, Banknote, QrCode, CreditCard } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { isSuperadminUid } from '@/lib/access/roles';
 import { RouteAccordion } from '@/components/home/RouteAccordion';
@@ -97,7 +97,7 @@ export default function HomePage() {
   const [storeOrdersOpen, setStoreOrdersOpen] = useState(true);
   // Concluídos não disputam a área operacional e não montam cards até abrir.
   const [completedStoreOrdersOpen, setCompletedStoreOrdersOpen] = useState(false);
-  const [completedStoreOrdersVisibleLimit, setCompletedStoreOrdersVisibleLimit] = useState(8);
+  const [completedStoreOrdersVisibleLimit, setCompletedStoreOrdersVisibleLimit] = useState(5);
   const [completedOrigin,setCompletedOrigin]=useState<CompletedOrigin>('all');
   const [completedReview,setCompletedReview]=useState<CompletedReview>('all');
   const completedFilterOwner=useAppStore(s=>s.user?.uid);
@@ -353,7 +353,8 @@ export default function HomePage() {
     [storeOrdersDoDia],
   );
   const completedProjection=useMemo(()=>completedOrderProjection(completedStoreOrders,completedOrigin,completedReview==='check'),[completedStoreOrders,completedOrigin,completedReview]);
-  const visibleCompletedOrders=completedProjection.visible;
+  // Mais recentes primeiro; a projeção continua sendo a autoridade do universo.
+  const visibleCompletedOrders=useMemo(()=>{const at=(order:{completed_at?:string;created_at?:string|number})=>Date.parse(String(order.completed_at||order.created_at||''))||0;return [...completedProjection.visible].sort((a,b)=>at(b)-at(a));},[completedProjection]);
   // Plataforma recebe por fora; aqui só o que a loja precisa conferir na entrega.
   const storePaymentsToCheck = pendingStoreOrders.filter((order) => !order.completed && !isPlatformManagedPayment(order) && deriveDeliveryPaymentState(order) !== 'paid');
   const pendingPickupCount = pendingStoreOrders.filter((order) => getFulfillmentMode(order) === 'pickup').length;
@@ -374,7 +375,7 @@ export default function HomePage() {
 
   useEffect(() => {
     setStoreOrdersVisibleLimit(readVisualLimit(`${homeVisualScope}:store-limit`,8));
-    setCompletedStoreOrdersVisibleLimit(readVisualLimit(`${homeVisualScope}:completed-limit`,8));
+    setCompletedStoreOrdersVisibleLimit(readVisualLimit(`${homeVisualScope}:completed-limit`,5));
     setDistributionOpen(readAccordionFlag(homeVisualScope+':distribution')??false);setDirectOriginsOpen(readAccordionFlag(`${homeVisualScope}:direct-origins`) ?? false);
     setStoreOrdersOpen(readAccordionFlag(`home:store:${selectedDateKey}`) ?? true);
     setCompletedStoreOrdersOpen(readAccordionFlag(`home:completed:${selectedDateKey}`) ?? false);
@@ -658,17 +659,22 @@ export default function HomePage() {
         <section aria-label="Pedidos da loja concluídos" className="space-y-2 border-y border-zinc-800/70 px-1 py-2">
           <button type="button" aria-expanded={completedStoreOrdersOpen} aria-controls="dfl-home-store-completed"
             onClick={() => {const next=!completedStoreOrdersOpen;setCompletedStoreOrdersOpen(next);writeAccordionFlag(`home:completed:${selectedDateKey}`,next);}}
-            className="flex min-h-11 w-full items-center gap-2 rounded-xl px-1 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400">
-            <CheckCircle2 size={17} className="shrink-0 text-emerald-400"/>
-            <span className="min-w-0 flex-1 text-[12px] font-black text-zinc-200">Retiradas e pedidos concluídos</span>
-            <span className="rounded-full bg-zinc-800 px-2 py-1 text-[10px] font-black text-zinc-300">{completedStoreOrders.length}</span>
-            <ChevronDown size={15} className={`text-zinc-400 transition-transform ${completedStoreOrdersOpen ? 'rotate-180' : ''}`}/>
+            className="flex min-h-12 w-full items-center gap-3 rounded-xl px-1 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-300"><PackageCheck size={19} aria-hidden="true"/></span>
+            <span className="min-w-0 flex-1"><span className="block font-heading text-base font-black text-zinc-100">Pedidos concluídos</span><span className="block text-[11px] text-zinc-500">Retiradas e entregas externas · {completedStoreOrders.length}</span></span>
+            <ChevronDown size={17} className={`shrink-0 text-zinc-400 transition-transform ${completedStoreOrdersOpen ? 'rotate-180' : ''}`}/>
           </button>
           {completedStoreOrdersOpen && (
-            <div id="dfl-home-store-completed" className="space-y-2 border-t border-zinc-800/70 pt-2">
-              {completedProjection.showOrigins&&<div className="space-y-1"><p className="px-1 text-[10px] font-semibold text-zinc-400">Origem dos pedidos</p><OperationalFilterBar<CompletedOrigin> label="Filtrar concluídos por origem" value={completedProjection.origin} onChange={changeCompletedOrigin} options={completedProjection.options}/></div>}
+            <div id="dfl-home-store-completed" className="space-y-2">
+              <div data-completed-summary="true" className="rounded-2xl bg-zinc-900/70 px-3 py-2.5">
+                <p className="text-[11px] font-semibold text-zinc-400">Valor dos pedidos selecionados</p>
+                <p className="flex items-baseline justify-between gap-3"><strong className="text-xl font-black tabular-nums text-emerald-300">{isPrivacyMode?'R$ •••••':visibleCompletedOrders.reduce((sum,order)=>sum+deliveryEconomicValue(order),0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</strong><span className="shrink-0 text-[11px] font-semibold tabular-nums text-zinc-400">{visibleCompletedOrders.length} {visibleCompletedOrders.length===1?'pedido':'pedidos'}</span></p>
+                <p className="text-[11px] text-zinc-500">Valor comercial · não é saldo recebido</p>
+              </div>
+              {completedProjection.showOrigins&&<OperationalFilterBar<CompletedOrigin> label="Filtrar concluídos por origem" value={completedProjection.origin} onChange={changeCompletedOrigin} options={completedProjection.options}/>}
               {(completedProjection.globalReviewCount>0||completedReview==='check')&&<div className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-zinc-800/70 bg-zinc-950/25 px-2 py-1"><span className="min-w-0 text-[11px] font-semibold text-zinc-400">Recebimentos{completedProjection.origin!=='all'?' nesta origem':''}</span><button type="button" aria-label="Filtrar recebimentos a conferir" aria-pressed={completedReview==='check'} disabled={completedProjection.reviewCount===0&&completedReview!=='check'} onClick={()=>{temporalTouch();changeCompletedReview(completedReview==='check'?'all':'check');}} className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border px-2 text-[11px] font-bold disabled:opacity-50 ${completedReview==='check'?'border-amber-400/50 bg-amber-500/20 text-amber-100':'border-amber-500/20 bg-amber-500/[.06] text-amber-300'}`}><CreditCard size={14} aria-hidden="true"/><span>A conferir</span><b className="tabular-nums">{completedProjection.reviewCount}</b></button></div>}
               {visibleCompletedOrders.length===0&&<div className="space-y-1 py-2 text-center"><p role="status" className="text-xs text-zinc-400">Nenhum pedido neste filtro.</p>{completedReview==='check'&&<button type="button" onClick={()=>changeCompletedReview('all')} className="min-h-11 px-3 text-xs font-bold text-emerald-300">Ver todos desta origem</button>}</div>}
+              {visibleCompletedOrders.length>1&&<p className="flex items-center justify-between gap-2 px-1 text-[11px] font-semibold text-zinc-500"><span>Histórico {todaySelected?'de hoje':'do dia'}</span><span>Mais recentes primeiro</span></p>}
               {visibleCompletedOrders.slice(0, completedStoreOrdersVisibleLimit).map((order) => {
                 const mode = getFulfillmentMode(order);
                 const paymentConfirmed = deriveDeliveryPaymentState(order) === 'paid';

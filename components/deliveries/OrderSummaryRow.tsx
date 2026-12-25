@@ -1,6 +1,7 @@
 'use client';
 
 import type {ReactNode} from 'react';
+import {ChevronRight} from 'lucide-react';
 import {DeliveryOriginBadge} from '@/components/deliveries/DeliveryOriginBadge';
 import {deliveryChannel,deliveryCommercialNumber,deliveryCustomerDisplayName} from '@/lib/delivery-presentation';
 import type {Delivery} from '@/types';
@@ -29,5 +30,6 @@ export function OrderSummaryRow({order,value,modality,time,status,statusTone,sta
       <span className={'mt-0.5 flex flex-wrap items-center gap-1 text-[11px] font-semibold '+statusTone}>{statusIcon}{status}</span>
       {extra}
     </span>
+    <ChevronRight size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-zinc-600"/>
   </button>;
 }

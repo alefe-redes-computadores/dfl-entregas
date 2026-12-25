@@ -30,7 +30,7 @@ ok(home.includes('completedStoreOrdersOpen && (')&&home.includes('visibleComplet
 ok(home.includes('const next=storeOrdersVisibleLimit+12;setStoreOrdersVisibleLimit(next);writeVisualLimit('),'pedidos restantes são acessíveis progressivamente');
 ok(home.includes('pendingStoreOrders.length > storeOrdersVisibleLimit')&&home.includes('visibleCompletedOrders.length > completedStoreOrdersVisibleLimit'),'botões só aparecem se houver itens ocultos na respectiva seção');
 ok(home.includes('const next=completedStoreOrdersVisibleLimit+12;setCompletedStoreOrdersVisibleLimit(next);writeVisualLimit('),'concluídos restantes também podem ser acessados progressivamente');
-ok(home.includes("const homeVisualScope = `home:${selectedDateKey}:${globalMotoboy || 'all'}`")&&home.includes('readVisualLimit(`${homeVisualScope}:store-limit`,8)')&&home.includes('readVisualLimit(`${homeVisualScope}:completed-limit`,8)')&&home.includes('[selectedDateKey, homeVisualScope]'),'limites isolados por período e motoboy, com padrão oito em contexto novo');
+ok(home.includes("const homeVisualScope = `home:${selectedDateKey}:${globalMotoboy || 'all'}`")&&home.includes('readVisualLimit(`${homeVisualScope}:store-limit`,8)')&&home.includes('readVisualLimit(`${homeVisualScope}:completed-limit`,5)')&&home.includes('[selectedDateKey, homeVisualScope]'),'limites isolados por período e motoboy, com padrão oito (pendentes) e cinco (concluídos) em contexto novo');
 ok(home.includes('const ordersDoDia=ordersForContext(deliveries,routeIndex,selectedDateKey,globalMotoboy)')&&home.includes('const faturamentoTotal = ordersDoDia.reduce(')&&home.includes('summaryValue=liveContext?faturamentoTotal:distributionOrders.reduce('),'faturamento inclui a lista total, não a fatia visual');
 ok(home.includes('const pickupCount =')&&home.includes('const counterCount =')&&home.includes('const platformCount ='),'contagem de todas as modalidades preservada');
 ok(home.includes('isPrivacyMode')&&home.includes('Valor dos pedidos')&&home.includes('Valor dos concluídos'),'privacidade mantida no painel');
@@ -58,7 +58,7 @@ ok(card.includes('if (Math.abs(dx) < 88 || Math.abs(dx) <= Math.abs(dy) * 1.5) r
 ok(card.includes("if (dx < 0 && swipeCanCompleteOrUndo) void handleTriggerAction('complete')")&&card.includes("if (dx > 0) void handleTriggerAction('expand')"),'baixa, desfazer e expansão preservam suas direções');
 ok(card.includes('touchAction: \'pan-y\''),'rolagem vertical do Android preservada');
 ok(card.includes('onTouchCancel={handleTouchCancel}'),'cancelamento de gestos continua seguro');
-ok(home.includes('visibleCompletedOrders=completedProjection.visible')&&home.includes('completedOrderProjection(completedStoreOrders,completedOrigin,completedReview'),'filtro visual preserva universo concluído');
+ok(home.includes('[...completedProjection.visible].sort(')&&home.includes('completedOrderProjection(completedStoreOrders,completedOrigin,completedReview'),'filtro visual preserva universo concluído');
 ok(!lazy.includes('firebase')&&!home.includes('collection(db,')&&!card.includes('collection(db,'),'sem consultas Firestore adicionais');
 const scripts=[...pre.matchAll(/^\s*'(scripts\/[^']+\.cjs)'/gm)].map(m=>m[1]);
 ok(pre.includes("'scripts/test-v112-r90-home-card-performance.cjs'"),'contrato R90 registrado no pré-APK');

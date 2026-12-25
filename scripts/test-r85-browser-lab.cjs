@@ -295,7 +295,7 @@ try{
   assert.equal(await commercial.getByText('p0d130050829',{exact:true}).count(),0);
   await commercial.getByText('Entrega iFood',{exact:true}).waitFor();
   const completed=page.getByRole('region',{name:'Pedidos da loja concluídos'});
-  await completed.getByRole('button',{name:/Retiradas e pedidos concluídos/}).click();
+  await completed.getByRole('button',{name:/Pedidos concluídos/}).click();
   await completed.locator('[data-origin-id="store"]').getByText('LOJA',{exact:true}).waitFor();
   await completed.getByText(/Pix · Pago/).waitFor();
   const completedFilters=completed.getByRole('group',{name:'Filtrar concluídos por origem'});
