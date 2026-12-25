@@ -6,20 +6,18 @@ import { operationalBackTarget } from '@/lib/native/navigation';
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Bike, Check, ChevronLeft, ChevronRight, User, Plus, X, Sparkles, GripVertical, Route as RouteIcon, Zap } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Sparkles, GripVertical, Route as RouteIcon, Zap } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { dateKey, routeOperationalDateKey,isSyntheticOperationalRoute } from '@/lib/operational-time';
 import {suggestNextRouteName,sameRouteSequence,RouteSequenceConflict} from '@/lib/operation/next-route-name';
 import {currentOpenShift} from '@/lib/operation/shift-context';
 import { useAppStore } from '@/store/useAppStore';
 import { parseMoneyDraft } from '@/lib/route-cash-flow';
-import { MoneyDraftInput } from '@/components/routes/MoneyDraftInput';
 import { useOwnerProfile } from '@/store/useOwnerProfile';
-import { TeamMemberPicker } from '@/components/team/TeamMemberPicker';
 import { useOperationalDialog } from '@/hooks/useOperationalDialog';
 import type { Route, Motoboy, TeamMember } from '@/types';
-import { PremiumEmptyState } from '@/components/ui/premium';
-import { openRoutesLabel, splitOpenRoutes } from '@/lib/operation/open-routes';
+import { splitOpenRoutes } from '@/lib/operation/open-routes';
+import { RouteFields, ROUTE_SUBMIT_CLASS } from '@/components/routes/RouteFields';
 
 export default function NovaRotaPage() {
   const router = useRouter();
@@ -37,7 +35,6 @@ export default function NovaRotaPage() {
   const addRoute = useAppStore((state) => state.addRoute);
   const motoboys = useAppStore((state) => state.motoboys);
   const allRoutes = useAppStore((state) => state.routes);
-  const allDeliveries = useAppStore((state) => state.deliveries);
   const routeOrderingMode = useAppStore((state) => state.storeSettings.routeOrderingMode === 'smart' ? 'smart' : 'manual');
 
   const [name, setName] = useState('');
@@ -164,15 +161,8 @@ export default function NovaRotaPage() {
     }
   };
 
-  const riders = activeMotoboys.map(mb => {
-    const { all, onDate } = splitOpenRoutes(allRoutes.filter(r => r.motoboy_id === mb.id), todayDateKey);
-    const ids = new Set(all.map(r => r.id));
-    const stops = allDeliveries.filter(d => ids.has(d.route_id) && !d.completed && !d.operational_dismissed_at).length;
-    return { mb, all, stops, load: all.length ? `${openRoutesLabel(onDate.length, all.length - onDate.length)} · ${stops} ${stops === 1 ? 'pedido' : 'pedidos'}` : 'Sem rota aberta' };
-  });
-  const selectedRider = riders.find(item => item.mb.id === motoboySelection);
-  const field = 'h-14 w-full rounded-full border border-zinc-700 bg-transparent px-5 text-zinc-100 placeholder:text-zinc-500 focus:border-sky-400 focus:outline-none';
-  const label = 'mb-2 block text-xs font-semibold text-zinc-400';
+  const selectedOpen = splitOpenRoutes(allRoutes.filter(r => r.motoboy_id === motoboySelection), todayDateKey).all;
+  const selectedRider = activeMotoboys.find(item => item.id === motoboySelection);
 
   return (
     <div data-dfl-unsaved-form={guard.dirty?'true':undefined} className="relative flex flex-col gap-4 animate-in fade-in duration-300">{guard.dialog}
@@ -195,52 +185,34 @@ export default function NovaRotaPage() {
       )}
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-5">
-        <div>
-          <label htmlFor="dfl-route-name" className={label}>Nome da rota*</label>
-          <input id="dfl-route-name" type="text" placeholder="Nome ou identificação" value={name}
-            onChange={(e) => {manualName.current=Boolean(e.target.value.trim());setSuggestedName('');setName(e.target.value);}} className={field} required />
-          {suggestedName&&<p className="mt-2 flex items-center gap-1.5 text-xs text-sky-300"><Sparkles size={13}/> Sugestão pelo histórico do motoboy neste expediente. Você pode editar.</p>}
-          {motoboySelection&&!suggestedName&&<button type="button" onClick={()=>useSequenceSuggestion(motoboySelection)} className="mt-1 inline-flex min-h-11 items-center gap-1.5 text-xs font-bold text-sky-300"><Sparkles size={14}/> Usar próxima sequência</button>}
-        </div>
-
-        <div role="group" aria-label="Motoboy">
-          <p className={label}>Motoboy*</p>
-          {riders.length > 0 ? (
-            <div className="space-y-2">
-              {riders.map(({ mb, all, load }) => { const active = motoboySelection === mb.id; return (
-                <button key={mb.id} type="button" onClick={() => selectMotoboy(mb.id)} aria-pressed={active}
-                  className={`flex min-h-16 w-full items-center gap-3 rounded-2xl px-4 py-2 text-left active:scale-[.99] ${active ? 'bg-sky-500/10 ring-1 ring-sky-400/50' : 'bg-zinc-900/70'}`}>
-                  <Bike size={22} className={'shrink-0 ' + (all.length ? 'text-amber-300' : 'text-emerald-300')} aria-hidden="true" />
-                  <span className="min-w-0 flex-1 break-words text-sm font-bold text-zinc-100">{mb.name}<span data-ligeiro-load className="block text-xs font-semibold text-zinc-500">{load}</span></span>
-                  {active ? <Check size={20} className="shrink-0 text-sky-300" aria-hidden="true" /> : <ChevronRight size={18} className="shrink-0 text-zinc-500" aria-hidden="true" />}
-                </button>); })}
+        <RouteFields
+          todayKey={todayDateKey}
+          name={name}
+          onName={value=>{manualName.current=Boolean(value.trim());setSuggestedName('');setName(value);}}
+          nameExtra={<>
+            {suggestedName&&<p className="mt-2 flex items-center gap-1.5 text-xs text-sky-300"><Sparkles size={13}/> Sugestão pelo histórico do motoboy neste expediente. Você pode editar.</p>}
+            {motoboySelection&&!suggestedName&&<button type="button" onClick={()=>useSequenceSuggestion(motoboySelection)} className="mt-1 inline-flex min-h-11 items-center gap-1.5 text-xs font-bold text-sky-300"><Sparkles size={14}/> Usar próxima sequência</button>}
+          </>}
+          motoboys={activeMotoboys}
+          motoboyId={motoboySelection}
+          onMotoboy={selectMotoboy}
+          onAddDriver={()=>setIsModalOpen(true)}
+          emptyAction={<button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/motoboys/novo',true))} className="min-h-11 rounded-xl border border-sky-500/30 bg-sky-500/10 px-3 text-xs font-black text-sky-200">Cadastrar motoboy</button>}
+          riderExtra={selectedRider && selectedOpen.length > 0 && (
+            <div role="status" className="rounded-2xl bg-amber-500/[.08] p-4">
+              <p className="flex items-center gap-2 text-sm font-bold text-amber-300"><Zap size={17} aria-hidden="true" />Ligeiro</p>
+              <p className="mt-1 text-xs leading-relaxed text-zinc-300">{selectedRider.name} já tem rota aberta. Confira se ela pode receber novos pedidos antes de criar outra.</p>
+              {selectedOpen.map(route => <button key={route.id} type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/rotas/details?id='+encodeURIComponent(route.id)+'&date='+encodeURIComponent(routeOperationalDateKey(route)||todayDateKey),true))} className="mt-1 flex min-h-11 w-full items-center justify-between gap-2 text-left text-xs font-bold text-sky-300"><span className="break-words">Ver rota {route.name}</span><ChevronRight size={15} className="shrink-0" aria-hidden="true"/></button>)}
             </div>
-          ) : (
-            <PremiumEmptyState compact icon={<User size={21}/>} title="Nenhum motoboy ativo" action={<button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/motoboys/novo',true))} className="min-h-11 rounded-xl border border-sky-500/30 bg-sky-500/10 px-3 text-xs font-black text-sky-200">Cadastrar motoboy</button>}/>
           )}
-          <button type="button" onClick={() => setIsModalOpen(true)} className="mt-1 flex min-h-11 items-center gap-2 text-xs font-bold text-sky-300 active:scale-95"><Plus size={15} />Cadastrar motoboy</button>
-        </div>
+          assemblyId={assemblyMember?.id}
+          onAssembly={setAssemblyMember}
+          onClearAssembly={()=>setAssemblyMember(null)}
+          change={changeMoney}
+          onChange={setChangeMoney}
+        />
 
-        {selectedRider && selectedRider.all.length > 0 && (
-          <div role="status" className="rounded-2xl bg-amber-500/[.08] p-4">
-            <p className="flex items-center gap-2 text-sm font-bold text-amber-300"><Zap size={17} aria-hidden="true" />Ligeiro</p>
-            <p className="mt-1 text-xs leading-relaxed text-zinc-300">{selectedRider.mb.name} já tem rota aberta. Confira se ela pode receber novos pedidos antes de criar outra.</p>
-            {selectedRider.all.map(route => <button key={route.id} type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/rotas/details?id='+encodeURIComponent(route.id)+'&date='+encodeURIComponent(routeOperationalDateKey(route)||todayDateKey),true))} className="mt-1 flex min-h-11 w-full items-center justify-between gap-2 text-left text-xs font-bold text-sky-300"><span className="break-words">Ver rota {route.name}</span><ChevronRight size={15} className="shrink-0" aria-hidden="true"/></button>)}
-          </div>
-        )}
-
-        <div>
-          <p className={label}>Responsável pela montagem (opcional)</p>
-          <TeamMemberPicker title="Quem montou esta rota?" explicitOnly value={assemblyMember?.id} onChange={setAssemblyMember} onClear={()=>setAssemblyMember(null)}/>
-        </div>
-
-        <div>
-          <p className={label}>Troco inicial (opcional)</p>
-          <MoneyDraftInput value={changeMoney} onChange={setChangeMoney} ariaLabel="Dinheiro físico entregue ao motoboy na saída" />
-          <p className="mt-1.5 text-[11px] text-zinc-500">Somente o dinheiro entregue ao motoboy na saída.</p>
-        </div>
-
-        <button type="submit" disabled={isSavingRoute} className="flex h-14 w-full items-center justify-center rounded-2xl bg-amber-400 font-black text-zinc-950 active:scale-[0.98] disabled:opacity-50">
+        <button type="submit" disabled={isSavingRoute} className={ROUTE_SUBMIT_CLASS}>
           {isSavingRoute ? 'Criando rota...' : 'Criar rota'}
         </button>
       </form>
