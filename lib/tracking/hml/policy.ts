@@ -53,7 +53,7 @@ export function hmlAccess(env: Env, uid: string, adminProjectId: string | null):
   return gate.ok ? { allowed: true, role: 'hml_tester' } : { allowed: false, reason: 'GATE', detail: gate.reason };
 }
 /** Única permissão de servidor da conta de teste: encaminhar as atualizações já gravadas
- * ao Site de HOMOLOGAÇÃO. Sem mensagens, sem gravar pedido, e nunca com destino produtivo. */
+ * ao Site de HOMOLOGAÇÃO. Sem mensagens, sem alterar o conteúdo do pedido (só a contabilidade de envio), e nunca com destino produtivo. */
 export function hmlRelayAccess(env: Env, uid: string, adminProjectId: string | null): HmlAccess {
   const access = hmlAccess(env, uid, adminProjectId);
   if (!access.allowed) return access;
