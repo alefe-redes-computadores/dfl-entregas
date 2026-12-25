@@ -3,9 +3,9 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import {
-  Activity, BellRing, ChevronDown, ChevronRight, LogOut, MessageSquareText,
-  RefreshCw, ShieldCheck, SlidersHorizontal, Sparkles, UserRound,
-  UsersRound, Heart, Palette, RotateCcw, type LucideIcon,
+  Activity, BellRing, ChevronDown, ChevronRight, LogOut,
+  RefreshCw, ShieldCheck, SlidersHorizontal, UserRound,
+  Heart, Palette, RotateCcw, Zap, Lock, FileCheck2, HardDrive, MessageCircle, type LucideIcon,
 } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { useAppStore } from '@/store/useAppStore';
@@ -33,7 +33,7 @@ function Destination({ icon: Icon, title, description, status, tone = 'neutral',
   icon: LucideIcon; title: string; description: string; status?: string; tone?: Tone; onClick: () => void;
 }) {
   return <button type="button" onClick={onClick}
-    className="flex min-h-[52px] w-full items-center gap-3.5 px-1 text-left active:bg-white/[.04] focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400">
+    className="flex min-h-14 w-full items-center gap-3.5 px-1 text-left active:bg-white/[.04] focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400">
     <Icon size={20} strokeWidth={1.9} className={`shrink-0 ${tones[tone]}`} aria-hidden="true"/>
     <span className="min-w-0 flex-1">
       <span className="block text-sm font-medium text-zinc-100">{title}</span>
@@ -118,24 +118,27 @@ export default function MaisPage() {
       <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-amber-100">Sincronização pede atenção</span><span className="block text-[11px] text-zinc-400">Conferir no diagnóstico</span></span>
       <ChevronRight size={16} className="shrink-0 text-amber-300" aria-hidden="true"/>
     </button>}
-    <section aria-label="Experiência do aplicativo">
-      <SectionHeading title="Experiência"/>
+    {isDiagnosticsAdmin&&<section aria-label="Operação" className="divide-y divide-white/[.06]">
+      <SectionHeading title="Operação"/>
       {isDiagnosticsAdmin&&<Destination tone="amber" icon={RotateCcw} title="Retornos à loja" description="Pedidos que voltaram e novas tentativas" status={returns?`${returns} ${returns===1?'pedido aguarda':'pedidos aguardam'} decisão`:undefined} onClick={()=>router.push(withCurrentOperationalReturnTo('/entregas/retornos',true))}/>}
+      {isDiagnosticsAdmin&&<Destination tone="emerald" icon={MessageCircle} title="Comunicação com clientes" description="Canais, histórico e acompanhamento" onClick={()=>router.push('/mais/comunicacao')}/>}
+    </section>}
+    <section aria-label="Experiência do aplicativo" className="divide-y divide-white/[.06] border-t border-zinc-800 pt-3">
+      <SectionHeading title="Experiência"/>
       <div className="flex min-h-[52px] items-center gap-3.5 px-1 text-sm font-medium"><Palette size={20} strokeWidth={1.9} className="shrink-0 text-violet-300" aria-hidden="true"/><span className="flex-1">Aparência</span><span className="pr-1 text-xs text-zinc-400">Escuro</span></div>
       <Destination tone="sky" icon={BellRing} title="Notificações e ações" description="Central, preferências e permissões" status={isDiagnosticsAdmin&&actionCount?`${actionCount} ${actionCount===1?'frente de atenção':'frentes de atenção'}`:undefined} onClick={()=>router.push('/mais/notificacoes')}/>
-      {isDiagnosticsAdmin&&<Destination tone="emerald" icon={MessageSquareText} title="Comunicação com clientes" description="Canais, histórico e acompanhamento" onClick={()=>router.push('/mais/comunicacao')}/>}
     </section>
-    {isDiagnosticsAdmin && <section aria-label="Inteligência e integridade" className="border-t border-zinc-800 pt-3">
+    {isDiagnosticsAdmin && <section aria-label="Inteligência e integridade" className="divide-y divide-white/[.06] border-t border-zinc-800 pt-3">
       <SectionHeading title="Inteligência e integridade"/>
-      <Destination tone="violet" icon={Sparkles} title="Ligeiro e relacionamento" description="Inteligência de clientes, dados e operação" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/inteligencia',true))}/>
+      <Destination tone="violet" icon={Zap} title="Ligeiro e relacionamento" description="Inteligência de clientes, dados e operação" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/inteligencia',true))}/>
       <Destination tone={health.summary.tone==='amber'?'amber':health.summary.tone==='green'?'emerald':'neutral'} icon={Activity} title="Saúde dos serviços" description={health.summary.title} status={health.summary.tone==='green'?undefined:health.summary.title} onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/saude',true))}/>
       {/* Diagnóstico, sincronização e recuperação abrem a mesma página: uma entrada só. */}
-      <Destination tone={syncError?'amber':'sky'} icon={ShieldCheck} title="Diagnóstico local" description="Sincronização, recuperação de eventos e armazenamento" status={syncing?'Sincronização em andamento':syncError?'Atenção: confira a sincronização':undefined} onClick={()=>router.push('/mais/diagnostico')}/>
-      <Destination tone="violet" icon={ShieldCheck} title="Auditoria e integridade" description="Evidências e verificações operacionais" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/acompanhamento/auditoria',true))}/>
+      <Destination tone={syncError?'amber':'sky'} icon={HardDrive} title="Diagnóstico local" description="Sincronização, recuperação de eventos e armazenamento" status={syncing?'Sincronização em andamento':syncError?'Atenção: confira a sincronização':undefined} onClick={()=>router.push('/mais/diagnostico')}/>
+      <Destination tone="violet" icon={FileCheck2} title="Auditoria e integridade" description="Evidências e verificações operacionais" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/acompanhamento/auditoria',true))}/>
     </section>}
-    <section aria-label="Aplicativo e segurança" className="border-t border-zinc-800 pt-3">
+    <section aria-label="Aplicativo e segurança" className="divide-y divide-white/[.06] border-t border-zinc-800 pt-3">
       <SectionHeading title="Configurações"/>
-      {isDiagnosticsAdmin&&<Destination tone="violet" icon={UsersRound} title="Segurança e privacidade" description="Acessos, permissões e proteção da equipe" onClick={()=>router.push('/mais/acessos')}/>}
+      {isDiagnosticsAdmin&&<Destination tone="violet" icon={Lock} title="Segurança e privacidade" description="Acessos, permissões e proteção da equipe" onClick={()=>router.push('/mais/acessos')}/>}
       {isDiagnosticsAdmin&&financialEpochBuild&&user&&<FinancialDeviceAuthorization key={user.uid}/>}
       <Destination tone="amber" icon={SlidersHorizontal} title="Preferências da operação" description="Rotas, Site e configurações existentes" onClick={()=>router.push('/mais/preferencias')}/>
       <Destination tone="emerald" icon={RefreshCw} title="Versão e atualizações" description="APK, instalação e segurança" status={revision?`Versão ${revision}`:undefined} onClick={()=>router.push('/mais/atualizacoes')}/>

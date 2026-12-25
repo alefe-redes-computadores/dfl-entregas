@@ -4,7 +4,7 @@ import { SwitchTrack } from '@/components/ui/SwitchTrack';
 import { stockLevel, stockBelowConfiguredMinimum } from '@/lib/stock';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { Power, Users, UsersRound, UserRound, Store, BellRing, Bike, TrendingUp, Package, Wallet, PackagePlus, Boxes, AlertTriangle, Check, ChevronRight, X, Calendar, Clock, Trash2, Plus, Info, ChevronDown, ChevronLeft, Crosshair, ReceiptText, ShieldCheck, Inbox, SlidersHorizontal, Truck, ChartNoAxesCombined, type LucideIcon, CalendarClock, Banknote, Sparkles, Sunrise, Moon } from 'lucide-react';
+import { Power, Users, UsersRound, UserRound, Store, BellRing, Bike, TrendingUp, Package, Wallet, PackagePlus, Boxes, AlertTriangle, Check, ChevronRight, X, Calendar, Clock, Trash2, Plus, Info, ChevronDown, ChevronLeft, Crosshair, ReceiptText, ShieldCheck, Inbox, SlidersHorizontal, Truck, ShoppingCart, PackageCheck, Tags, ChartNoAxesCombined, type LucideIcon, CalendarClock, Banknote, Sparkles, Sunrise, Moon, Zap } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { useAppStore } from '@/store/useAppStore';
 import { Capacitor } from '@capacitor/core';
@@ -360,7 +360,7 @@ export default function LojaPage() {
 
   return (
     <div className="dfl-page dfl-loja-v7 flex flex-col gap-4 animate-in fade-in duration-300 relative">
-      <PageHeader root title="Minha Loja" subtitle="Operação, pessoas e gestão do negócio" to="/" />
+      <PageHeader root title="Minha Loja" subtitle="Visão da operação" to="/" />
       {historical&&<div className="flex min-h-11 items-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/[.05] px-3 py-2"><Calendar size={16} className="shrink-0 text-amber-300"/><span className="min-w-0 flex-1 text-xs font-bold text-amber-200">{dashboardData.formattedDateLabel} <small className="block text-[10px] font-normal text-zinc-400">Consultando histórico</small></span><button type="button" onClick={()=>dashboardData.setSelectedDateKey(activeShift?.date||todayKey)} className="min-h-10 rounded-lg bg-amber-500/10 px-3 text-xs font-bold text-amber-200">{activeShift?'Expediente':'Hoje'}</button></div>}
       <section id="dfl-loja-abertura" className={'rounded-[22px] p-4 '+(shiftContext.state==='open'?'bg-emerald-500/[.09]':'bg-zinc-900/70')}>
         <div className="flex items-center gap-3.5">
@@ -396,6 +396,50 @@ export default function LojaPage() {
           <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(`/entregas?date=${encodeURIComponent(dashboardData.selectedDateKey)}`,true))} aria-label={`Abrir pedidos: ${dashboardData.selectedDateOrderCount} no período · Todos os pedidos`} className="flex min-h-[84px] flex-col justify-center gap-2.5 rounded-2xl bg-zinc-900/70 p-2.5 text-left"><Package size={24} className="text-emerald-300"/><b className="text-[11px]">Pedidos</b></button>
           <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo(`/rotas?date=${encodeURIComponent(dashboardData.selectedDateKey)}`,true))} aria-label={`Abrir rotas: ${dashboardData.selectedDateRoutes.length} no período · Acompanhar sequência e motoboys`} className="flex min-h-[84px] flex-col justify-center gap-2.5 rounded-2xl bg-zinc-900/70 p-2.5 text-left"><Bike size={24} className="text-sky-300"/><b className="text-[11px]">Rotas{dashboardData.selectedDateRoutes.length>0&&<span className="block text-[10px] font-semibold tabular-nums text-zinc-400">{dashboardData.selectedDateRoutes.length} neste dia</span>}</b></button>
         </div>
+        {(intelligence.summary.total > 0 || restock > 0) && <section className="rounded-[20px] bg-zinc-900/70 p-4" aria-label="Ferramentas de consulta">
+          <p className="flex items-center gap-2 text-xs font-bold text-amber-300"><Zap size={16} aria-hidden="true"/>Ligeiro<span className="ml-auto font-medium text-zinc-500">Leitura do dia</span></p>
+          <p className="mt-3 text-[15px] font-black leading-snug text-zinc-50">{liveContext && restock > 0 ? `${restock} ${restock === 1 ? 'produto precisa' : 'produtos precisam'} de reposição` : intelligence.highlights[0]?.title || intelligence.insights[0]?.title || 'Há leituras disponíveis para este período'}</p>
+          <p className="mt-1 text-xs leading-relaxed text-zinc-400">{liveContext && restock > 0 ? 'Zerados ou abaixo do mínimo configurado.' : `${intelligence.summary.total} ${intelligence.summary.total === 1 ? 'sinal' : 'sinais'} no período, com evidências nos Relatórios.`}</p>
+          {liveContext && restock > 0 && <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo('/estoque/compras',true))} className="mt-3 flex min-h-11 w-full items-center justify-between border-t border-white/[.07] text-[13px] font-bold text-amber-300">Revisar abastecimento<ChevronRight size={16} aria-hidden="true"/></button>}
+          {intelligence.summary.total > 0 && <button type="button" aria-expanded={consultationOpen} onClick={() => setConsultationOpen(value => !value)} className={`flex min-h-11 w-full items-center justify-between border-t border-white/[.07] text-[13px] font-bold text-amber-300 ${liveContext && restock > 0 ? '' : 'mt-3'}`}>Entender o desempenho<ChevronDown size={16} className={consultationOpen ? 'rotate-180' : ''} aria-hidden="true"/></button>}
+          {consultationOpen&&<div className="space-y-2 pt-2"><OperationalAssistant dayDeliveries={dashboardData.selectedDateOrders} dateKey={dashboardData.selectedDateKey} insightsOnly/><OperationalDemandCard /><button
+          type="button"
+          onClick={() => router.push(withCurrentOperationalReturnTo('/relatorios',true))}
+          className="w-full rounded-[20px] border border-indigo-500/12 bg-indigo-500/[.025] p-3.5 text-left active:scale-[0.99]"
+        >
+          <div className="flex items-center gap-3">
+            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-indigo-500/[.08] text-indigo-400">
+              <TrendingUp size={17} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap gap-x-2 gap-y-1 text-[9px] font-black">
+                {intelligence.summary.warning > 0 && (
+                  <span className="text-red-400">{intelligence.summary.warning} alerta{intelligence.summary.warning === 1 ? '' : 's'}</span>
+                )}
+                {intelligence.summary.attention > 0 && (
+                  <span className="text-amber-400">{intelligence.summary.attention} atenção</span>
+                )}
+                {intelligence.summary.positive > 0 && (
+                  <span className="text-emerald-400">{intelligence.summary.positive} positivo{intelligence.summary.positive === 1 ? '' : 's'}</span>
+                )}
+                {intelligence.summary.info > 0 && (
+                  <span className="text-sky-400">{intelligence.summary.info} leitura{intelligence.summary.info === 1 ? '' : 's'}</span>
+                )}
+                {intelligence.summary.total === 0 && (
+                  <span className="text-zinc-500">Ainda sem sinais suficientes</span>
+                )}
+              </div>
+              <p className="mt-1 line-clamp-2 text-[11px] font-black leading-snug text-zinc-300">
+                {intelligence.highlights[0]?.title || 'Ainda não há recomendações para este período'}
+              </p>
+              <p className="mt-1 text-[9px] text-zinc-600">
+                Toque para abrir evidências e contexto nos Relatórios.
+              </p>
+            </div>
+            <ChevronRight size={16} className="shrink-0 text-zinc-700" />
+          </div>
+        </button><button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/inteligencia',true))} className="flex min-h-11 w-full items-center gap-2 px-2 text-left text-xs font-bold text-sky-300"><span className="flex-1">Abrir inteligência avançada</span><ChevronRight size={16}/></button></div>}
+        </section>}
         <SiteAdminHub selectedDateOrders={dashboardData.selectedDateAllOrders} selectedDateLabel={dashboardData.formattedDateLabel} liveContext={liveContext}/>
         {liveContext&&<EarlierOpenRoutesNotice/>}
         {liveContext&&<SiteKnowledgeCard onReview={domain=>{if(domain==='platform'){router.push(withCurrentOperationalReturnTo('/mais/preferencias',true));return;}setShowStoreSettings(true);if(domain==='hours'){setIsScheduleEditorOpen(true);setActiveTab('horarios');}setTimeout(()=>document.getElementById(domain==='hours'?'dfl-loja-expediente':'dfl-loja-ajustes')?.scrollIntoView({block:'start'}),50);}}/>}
@@ -404,12 +448,12 @@ export default function LojaPage() {
         </nav>
         <h3 className="px-1 pt-2 text-sm font-black text-zinc-100">Gestão e abastecimento</h3>
         <div id="dfl-loja-gestao" aria-label="Gestão e financeiro">
-          <StoreRow icon={PackagePlus} tone="text-amber-300" label="Compras" onClick={()=>router.push(withCurrentOperationalReturnTo('/abastecimentos',true))}/>
+          <StoreRow icon={ShoppingCart} tone="text-amber-300" label="Compras" onClick={()=>router.push(withCurrentOperationalReturnTo('/abastecimentos',true))}/>
           <StoreRow icon={Boxes} tone="text-emerald-300" label="Estoque" onClick={()=>router.push(withCurrentOperationalReturnTo('/estoque',true))}/>
-          <StoreRow icon={Truck} tone="text-sky-300" label="Coletas" onClick={()=>router.push(withCurrentOperationalReturnTo('/abastecimentos/coletas',true))}/>
+          <StoreRow icon={PackageCheck} tone="text-teal-300" label="Coletas" onClick={()=>router.push(withCurrentOperationalReturnTo('/abastecimentos/coletas',true))}/>
           <StoreRow icon={ReceiptText} tone="text-orange-300" label="Despesas operacionais" onClick={()=>router.push(withCurrentOperationalReturnTo('/despesas',true))}/>
           <StoreRow icon={Truck} tone="text-sky-300" label="Fornecedores" onClick={()=>router.push(withCurrentOperationalReturnTo('/estoque/fornecedores',true))}/>
-          <StoreRow icon={ChartNoAxesCombined} tone="text-violet-300" label="Preços e cotações" onClick={()=>router.push(withCurrentOperationalReturnTo('/estoque/precos',true))}/>
+          <StoreRow icon={Tags} tone="text-violet-300" label="Preços e cotações" onClick={()=>router.push(withCurrentOperationalReturnTo('/estoque/precos',true))}/>
           <StoreRow icon={Wallet} tone="text-emerald-300" label="Acertos" onClick={()=>router.push(withCurrentOperationalReturnTo('/motoboys?filter=acertos',true))}/>
         </div>
         <h3 className="px-1 pt-2 text-sm font-black text-zinc-100">Pessoas e equipe</h3>
@@ -464,50 +508,6 @@ export default function LojaPage() {
             <span className="mt-auto flex items-center justify-between pt-3 text-xs font-bold text-emerald-300">Ver resumo<ChevronRight size={15} aria-hidden="true"/></span>
           </button>
         </div>
-        {(intelligence.summary.total > 0 || restock > 0) && <section className="rounded-[20px] bg-zinc-900/70 p-4" aria-label="Ferramentas de consulta">
-          <p className="flex items-center gap-2 text-xs font-bold text-amber-300"><Sparkles size={16} aria-hidden="true"/>Ligeiro<span className="ml-auto font-medium text-zinc-500">Leitura do dia</span></p>
-          <p className="mt-3 text-[15px] font-black leading-snug text-zinc-50">{liveContext && restock > 0 ? `${restock} ${restock === 1 ? 'produto precisa' : 'produtos precisam'} de reposição` : intelligence.highlights[0]?.title || intelligence.insights[0]?.title || 'Há leituras disponíveis para este período'}</p>
-          <p className="mt-1 text-xs leading-relaxed text-zinc-400">{liveContext && restock > 0 ? 'Zerados ou abaixo do mínimo configurado.' : `${intelligence.summary.total} ${intelligence.summary.total === 1 ? 'sinal' : 'sinais'} no período, com evidências nos Relatórios.`}</p>
-          {liveContext && restock > 0 && <button type="button" onClick={() => router.push(withCurrentOperationalReturnTo('/estoque/compras',true))} className="mt-3 flex min-h-11 w-full items-center justify-between border-t border-white/[.07] text-[13px] font-bold text-amber-300">Revisar abastecimento<ChevronRight size={16} aria-hidden="true"/></button>}
-          {intelligence.summary.total > 0 && <button type="button" aria-expanded={consultationOpen} onClick={() => setConsultationOpen(value => !value)} className={`flex min-h-11 w-full items-center justify-between border-t border-white/[.07] text-[13px] font-bold text-amber-300 ${liveContext && restock > 0 ? '' : 'mt-3'}`}>Entender o desempenho<ChevronDown size={16} className={consultationOpen ? 'rotate-180' : ''} aria-hidden="true"/></button>}
-          {consultationOpen&&<div className="space-y-2 pt-2"><OperationalAssistant dayDeliveries={dashboardData.selectedDateOrders} dateKey={dashboardData.selectedDateKey} insightsOnly/><OperationalDemandCard /><button
-          type="button"
-          onClick={() => router.push(withCurrentOperationalReturnTo('/relatorios',true))}
-          className="w-full rounded-[20px] border border-indigo-500/12 bg-indigo-500/[.025] p-3.5 text-left active:scale-[0.99]"
-        >
-          <div className="flex items-center gap-3">
-            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-indigo-500/[.08] text-indigo-400">
-              <TrendingUp size={17} />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap gap-x-2 gap-y-1 text-[9px] font-black">
-                {intelligence.summary.warning > 0 && (
-                  <span className="text-red-400">{intelligence.summary.warning} alerta{intelligence.summary.warning === 1 ? '' : 's'}</span>
-                )}
-                {intelligence.summary.attention > 0 && (
-                  <span className="text-amber-400">{intelligence.summary.attention} atenção</span>
-                )}
-                {intelligence.summary.positive > 0 && (
-                  <span className="text-emerald-400">{intelligence.summary.positive} positivo{intelligence.summary.positive === 1 ? '' : 's'}</span>
-                )}
-                {intelligence.summary.info > 0 && (
-                  <span className="text-sky-400">{intelligence.summary.info} leitura{intelligence.summary.info === 1 ? '' : 's'}</span>
-                )}
-                {intelligence.summary.total === 0 && (
-                  <span className="text-zinc-500">Ainda sem sinais suficientes</span>
-                )}
-              </div>
-              <p className="mt-1 line-clamp-2 text-[11px] font-black leading-snug text-zinc-300">
-                {intelligence.highlights[0]?.title || 'Ainda não há recomendações para este período'}
-              </p>
-              <p className="mt-1 text-[9px] text-zinc-600">
-                Toque para abrir evidências e contexto nos Relatórios.
-              </p>
-            </div>
-            <ChevronRight size={16} className="shrink-0 text-zinc-700" />
-          </div>
-        </button><button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/inteligencia',true))} className="flex min-h-11 w-full items-center gap-2 px-2 text-left text-xs font-bold text-sky-300"><span className="flex-1">Abrir inteligência avançada</span><ChevronRight size={16}/></button></div>}
-        </section>}
       </section>
 
       <button type="button" aria-expanded={showStoreSettings} aria-controls="dfl-loja-ajustes" onClick={()=>setShowStoreSettings(value=>!value)} className="flex min-h-[56px] w-full items-center gap-3.5 border-t border-zinc-800 px-1 text-left">

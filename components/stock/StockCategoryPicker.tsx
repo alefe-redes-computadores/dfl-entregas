@@ -9,52 +9,21 @@ import {
 import { createPortal } from 'react-dom';
 
 import {
-  Beef,
-  Boxes,
-  Snowflake,
-  Sandwich,
-  Wheat,
   Check,
   ChevronRight,
-  CupSoda,
-  Flame,
-  Leaf,
-  Package,
   Search,
-  Soup,
-  Sparkles,
   X,
-  type LucideIcon,
 } from 'lucide-react';
-import { Beef as CategoryBeef, Sandwich as CategorySandwich, Snowflake as CategorySnowflake, ShoppingBasket as CategoryBasket, Wheat as CategoryWheat, Leaf as CategoryLeaf, CupSoda as CategoryDrink, CookingPot as CategorySauce, Package as CategoryPackage, Sparkles as CategoryClean, Flame as CategoryGas, Shapes as CategoryOther } from 'lucide-react';
+import { stockCategoryGlyph } from '@/components/stock/SemanticIcon';
 
 import { useAppStore } from '@/store/useAppStore';
 
 import {
   DEFAULT_STOCK_CATEGORIES,
   canonicalStockCategory,
-  stockCategoryIconKey,
   stockCategoryOrder,
   stockCategoryVisualClasses,
-  type StockCategoryIconKey,
 } from '@/lib/stock-categories';
-
-const ICONS: Record<
-  StockCategoryIconKey,
-  LucideIcon
-> = {
-  beef: Beef,
-  cup: CupSoda,
-  package: Package,
-  flame: Flame,
-  leaf: Leaf,
-  sparkles: Sparkles,
-  soup: Soup,
-  bread: Wheat,
-  snowflake: Snowflake,
-  cheese: Sandwich,
-  boxes: Boxes,
-};
 
 const norm = (value: string) =>
   value
@@ -68,22 +37,7 @@ export function StockCategoryIcon({
   category?: string;
   size?: number;
 }) {
-  const canonical = canonicalStockCategory(category);
-
-  const Icon =
-    canonical === 'Açougue' ? CategoryBeef
-    : canonical === 'Frios' ? CategorySandwich
-    : canonical === 'Congelados' ? CategorySnowflake
-    : canonical === 'Mercearia' ? CategoryBasket
-    : canonical === 'Padaria / Panificação' ? CategoryWheat
-    : canonical === 'Hortifrúti' ? CategoryLeaf
-    : canonical === 'Bebidas' ? CategoryDrink
-    : canonical === 'Molhos e condimentos' ? CategorySauce
-    : canonical === 'Embalagens' ? CategoryPackage
-    : canonical === 'Limpeza e higiene' ? CategoryClean
-    : canonical === 'Gás' ? CategoryGas
-    : CategoryOther;
-
+  const Icon = stockCategoryGlyph(category);
   return <Icon size={size} />;
 }
 

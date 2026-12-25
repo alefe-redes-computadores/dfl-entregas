@@ -29,6 +29,7 @@ import {
   ShieldCheck,
   WifiOff,
 } from 'lucide-react';
+import { StockProductTile } from '@/components/stock/SemanticIcon';
 import { Share } from '@capacitor/share';
 import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
@@ -810,6 +811,8 @@ function AccountShoppingList({uid}:{uid:string}) {
                     <Plus size={17} />
                   )}
                 </button>
+
+                <StockProductTile name={product.name} category={product.category} size="sm" />
 
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-black text-zinc-200">

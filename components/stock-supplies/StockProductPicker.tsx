@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  Box,
   Boxes,
   Check,
   ChevronDown,
@@ -11,6 +10,7 @@ import {
   Search,
   X,
 } from 'lucide-react';
+import { StockProductTile } from '@/components/stock/SemanticIcon';
 import { toast } from '@/lib/operational-toast';
 
 import { useAppStore } from '@/store/useAppStore';
@@ -301,12 +301,7 @@ export function StockProductPicker({
             : 'border-zinc-800'
         }`}
       >
-        <Boxes
-          size={17}
-          className={
-            invalid ? 'text-red-400' : 'text-amber-400'
-          }
-        />
+        {selected ? <StockProductTile name={selected.name} category={selected.category} size="sm" /> : <Boxes size={17} className={invalid ? 'text-red-400' : 'text-amber-400'} />}
         <span className="min-w-0 flex-1">
           <b
             className={`block truncate text-sm ${
@@ -533,11 +528,7 @@ export function StockProductPicker({
                                               }}
                                               className="flex min-h-16 w-full items-center gap-3 py-3 text-left active:bg-zinc-900"
                                             >
-                                              <Box
-                                                size={20}
-                                                aria-hidden="true"
-                                                className={`shrink-0 ${level === 'zero' ? 'text-red-400' : level === 'baixo' ? 'text-amber-400' : 'text-emerald-400'}`}
-                                              />
+                                              <StockProductTile name={product.name} category={product.category} size="sm" />
 
                                               <span className="min-w-0 flex-1">
                                                 <b className="block truncate text-sm text-zinc-200">
@@ -546,7 +537,7 @@ export function StockProductPicker({
                                                   }
                                                 </b>
 
-                                                <small className="block text-xs text-zinc-400">
+                                                <small className={`block text-xs ${level === 'zero' ? 'text-red-300' : level === 'baixo' ? 'text-amber-300' : 'text-zinc-400'}`}>
                                                   {canonicalStockCategory(product.category)} · {formatStockQuantity(
                                                     projectedQuantity(
                                                       product,
