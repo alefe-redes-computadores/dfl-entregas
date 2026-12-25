@@ -337,7 +337,7 @@ Contrato em `AGENTS.md`, seção Ligeiro. Nesta rodada: compras (diagnóstico, c
 | L09 visita compartilhada | Parcial: aviso de mesmo endereço; agrupamento N:1 não comprovado |
 | L10, L11, L12 conferência, acerto explicado, troco | Parcial: sem denominação de cédulas |
 | L14 caixa por certeza, L16 ruptura, L19 compra por fornecedor, L21 sincronização, L22 memória de endereço, L25 vazio explicado | Parcial: há base em uso; gate não demonstrado |
-| L17 frete e remuneração | Não verificado |
+| L17 frete e remuneração | Não implementado (conferido em 25/12): só pedido do Site e nova tentativa guardam a taxa de entrega; pedido manual e de plataforma não têm o campo, então a comparação cobriria uma fração pequena. Falta decidir se o lançamento passa a registrar a taxa |
 | L05 custo marginal | Implementado (25/12, depois de a4c70a87): linha na escolha de rota, no lançamento e na edição; distância em linha reta; silêncio sem coordenada, com uma só rota ou diferença abaixo de 300 m. Testado em código; tela não exercitada |
 | L18 custo por rota | Implementado (25/12, depois de a4c70a87): valor por km opcional em Preferências; diária não é rateada por rota. Testado em código; tela não exercitada |
 | L23 contato proativo | Não implementado. Dependência: o Entregas não recebe a resposta do cliente nem o pedido de não receber mensagens, então não consegue cumprir o silêncio exigido; precisa de contrato com o BOT/Guardian |
