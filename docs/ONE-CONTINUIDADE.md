@@ -283,3 +283,14 @@ Próximo lote: envio de eventos ao Site com `x-vercel-protection-bypass` (só HM
 - A CI (inclusive o laboratório de navegador) passou em 21c932bc: toque no cartão abre a ficha, arraste à direita expande; Ligeiro com recortes; Sincronização; teclado do código; compras, fornecedores e preços revistos; contrato `locationConfirmedAt` com o Site.
 - Depois dele: resumo financeiro (DS61) e compilação na faixa de homologação.
 - Pendências externas: teste real do Geoapify no aparelho, APK assinado e homologação física, reauditoria do Muse. Merge e produção em HOLD.
+
+## Paridade criar × editar — estado em 25/12/2026
+
+| Entidade | Estado |
+|---|---|
+| Cliente, integrante (entregador), compra | Já compartilhavam formulário; conferidos lado a lado (compra pelo código). |
+| Despesa manual | Unificada em `components/expenses/ExpenseForm.tsx`; gravação conferida nas duas. |
+| Produto de estoque | Unificado em `components/stock/StockProductForm.tsx`; gravação conferida nas duas. |
+| Rota | Campos unificados em `components/routes/RouteFields.tsx`; gravação conferida nas duas. |
+| Entrega | **Parcial.** Alinhados ordem das origens, cabeçalho, teclado de valor e "Dividido". Continuam duas implementações (`app/entregas/nova` e `editar`): endereço (campos na criação, cartão de destino na edição), barra de total e consolidação em componentes compartilhados pendentes. |
+| Fornecedor, demais cadastros em folha/modal | Ainda não auditados. |

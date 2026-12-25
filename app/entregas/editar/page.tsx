@@ -1,5 +1,6 @@
 // app/entregas/editar/page.tsx
 'use client';
+import { MoneyKeypadSheet } from '@/components/ui/MoneyKeypadSheet';
 import { SwitchTrack } from '@/components/ui/SwitchTrack';
 import { joinObservation, splitAddressReference } from '@/lib/operation/address-reference';
 import { LigeiroNote } from '@/components/assistant/LigeiroNote';
@@ -1055,15 +1056,7 @@ const [routeId, setRouteId] = useState('');
           <ChevronLeft size={21} />
         </button>
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-black text-amber-500">
-            Ajustes do pedido
-          </p>
-          <h1 className="font-heading text-xl font-black text-zinc-50">
-            Editar pedido
-          </h1>
-          <p className="mt-0.5 text-[11px] text-zinc-600">
-            Atualize somente o que mudou na operação
-          </p>
+          <h1 className="font-heading text-xl font-black text-zinc-50">Editar pedido</h1>
         </div>
         <DeliveryFormPremiumGuide mode="edit" origin={origin} fulfillmentMode={fulfillmentMode} notifyWhatsapp={manualNoticeSelected || (currentDelivery?.source_system==='dfl_site' && (sitePhoneChanged ? siteContactConsent : currentDelivery.site_contact_consent===true))}>
           <nav aria-label="Ir para uma etapa do formulário" data-dfl-r79-form-nav="true" className="grid grid-cols-2 gap-1.5">
@@ -1076,16 +1069,16 @@ const [routeId, setRouteId] = useState('');
 
 
       {/* SELETOR DE ORIGEM */}
-      <section><div className="mb-3 px-1"><p className="text-[10px] font-black text-zinc-400">Origem</p><p className="mt-1 text-sm font-black text-zinc-200">Canal do pedido</p></div><DeliveryOriginChoices origin={origin} siteOwned={currentDelivery?.source_system==='dfl_site'} manualChannel={manualCommercialChannel} onDirectChannel={channel=>setManualCommercialChannel(channel==='whatsapp'?'whatsapp':null)}>
-        <DeliveryOriginChoice channel="ifood" disabled={currentDelivery?.source_system==='dfl_site'} selected={currentDelivery?.source_system!=='dfl_site'&&origin==='ifood'} onClick={() => { if(origin==='ifood')return; setOrigin('ifood'); setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'ifood'));setRouteId('');setOrderId('');setIfoodId('');setConfirmationCode(''); }}/>
-        <DeliveryOriginChoice channel="food99" disabled={currentDelivery?.source_system==='dfl_site'} selected={currentDelivery?.source_system!=='dfl_site'&&origin==='food99'} onClick={()=>{if(origin==='food99')return;setOrigin('food99');setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'food99'));setRouteId('');setOrderId('');setIfoodId('');setConfirmationCode('');}}/>
-        <DeliveryOriginChoice channel="keeta" disabled={currentDelivery?.source_system==='dfl_site'} selected={currentDelivery?.source_system!=='dfl_site'&&origin==='keeta'} onClick={()=>{if(origin==='keeta')return;setOrigin('keeta');setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'keeta'));setRouteId('');setOrderId('');setIfoodId('');setConfirmationCode('');}}/>
+      <section><h2 className="mb-2 text-[11px] font-semibold text-zinc-500">Origem do pedido</h2><DeliveryOriginChoices origin={origin} siteOwned={currentDelivery?.source_system==='dfl_site'} manualChannel={manualCommercialChannel} onDirectChannel={channel=>setManualCommercialChannel(channel==='whatsapp'?'whatsapp':null)}>
         <DeliveryOriginChoice channel="dfl" disabled={currentDelivery?.source_system==='dfl_site'} selected={origin==='loja'||currentDelivery?.source_system==='dfl_site'} onClick={() => {
             setOrigin('loja');
 
             if (fulfillmentMode === 'external_delivery') setFulfillmentMode('delivery');
             setOrderId('');setIfoodId('');setConfirmationCode('');setMagicText('');
           }}/>
+        <DeliveryOriginChoice channel="ifood" disabled={currentDelivery?.source_system==='dfl_site'} selected={currentDelivery?.source_system!=='dfl_site'&&origin==='ifood'} onClick={() => { if(origin==='ifood')return; setOrigin('ifood'); setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'ifood'));setRouteId('');setOrderId('');setIfoodId('');setConfirmationCode(''); }}/>
+        <DeliveryOriginChoice channel="food99" disabled={currentDelivery?.source_system==='dfl_site'} selected={currentDelivery?.source_system!=='dfl_site'&&origin==='food99'} onClick={()=>{if(origin==='food99')return;setOrigin('food99');setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'food99'));setRouteId('');setOrderId('');setIfoodId('');setConfirmationCode('');}}/>
+        <DeliveryOriginChoice channel="keeta" disabled={currentDelivery?.source_system==='dfl_site'} selected={currentDelivery?.source_system!=='dfl_site'&&origin==='keeta'} onClick={()=>{if(origin==='keeta')return;setOrigin('keeta');setFulfillmentMode(defaultMarketplaceFulfillment(marketplaceModes,'keeta'));setRouteId('');setOrderId('');setIfoodId('');setConfirmationCode('');}}/>
       </DeliveryOriginChoices></section>
 
       <DeliveryModalitySelector key={origin} origin={origin} mode={fulfillmentMode} onChange={mode=>{setFulfillmentMode(mode);if(mode!=='delivery')setRouteId('');}}/>
@@ -1352,6 +1345,7 @@ const [routeId, setRouteId] = useState('');
                 className={`h-12 w-40 min-w-0 border-0 border-b bg-transparent px-0 text-right text-xl font-bold tabular-nums text-zinc-50 placeholder:text-zinc-600 focus:outline-none ${formIssue?.field === 'value' ? 'border-red-500/70 focus:border-red-400' : 'border-zinc-800 focus:border-emerald-500'}`}
               />
             </div>
+            <div className="flex justify-end"><MoneyKeypadSheet label="Valor do pedido" value={value} onConfirm={next => { setValue(formatCurrencyInput(next)); if (formIssue?.field === 'value') setFormIssue(null); }} /></div>
 
           </div>
 
@@ -1427,23 +1421,14 @@ const [routeId, setRouteId] = useState('');
               <button type="button" aria-pressed={paymentMethod === 'pix'} onClick={() => { setPaymentMethod('pix'); setChangeFor(''); }} className={`min-h-11 rounded-full px-5 text-sm font-semibold ${paymentMethod === 'pix' ? 'bg-zinc-800 text-zinc-50' : 'text-zinc-400'}`}>Pix</button>
               <button type="button" aria-pressed={(paymentMethod as string) === 'cartao'} onClick={() => { setPaymentMethod('cartao'); setIsPaid(false);setPixExplicit(false);setPixConversionNotify(false); }} className={`min-h-11 rounded-full px-5 text-sm font-semibold ${(paymentMethod as string) === 'cartao' ? 'bg-zinc-800 text-zinc-50' : 'text-zinc-400'}`}>Cartão</button>
               <button type="button" aria-pressed={paymentMethod === 'dinheiro'} onClick={() => { setPaymentMethod('dinheiro'); setIsPaid(false);setPixExplicit(false);setPixConversionNotify(false); }} className={`min-h-11 rounded-full px-5 text-sm font-semibold ${paymentMethod === 'dinheiro' ? 'bg-zinc-800 text-zinc-50' : 'text-zinc-400'}`}>Dinheiro</button>
+              {!externalCourier && (!currentDelivery?.payment_splits?.length || splitEnabled) && !isPaid && !currentDelivery?.completed && <button type="button" aria-pressed={splitEnabled} aria-label={splitEnabled ? 'Desativar pagamento dividido' : 'Ativar pagamento dividido'} disabled={Boolean(currentDelivery?.payment_splits?.length)} onClick={() => setSplitEnabled(current => !current)} className={`min-h-11 rounded-full px-5 text-sm font-semibold ${splitEnabled ? 'bg-zinc-800 text-zinc-50' : 'text-zinc-400'}`}>Dividido</button>}
             </div>
           </div>
 
-          {(!currentDelivery?.payment_splits?.length || splitEnabled) && !isPaid && !currentDelivery?.completed && (
-            <section className={`rounded-2xl border p-3.5 transition-colors ${splitEnabled ? 'border-emerald-500/40 bg-emerald-500/[.06]' : 'border-zinc-800 bg-zinc-950/35'}`}>
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-xs font-black text-zinc-100">Pagamento dividido</p>
-                  <p className="mt-1 text-[10px] text-zinc-400">Dinheiro + Pix ou cartão</p>
-                </div>
-                {!externalCourier&&<button type="button" aria-pressed={splitEnabled} aria-label={splitEnabled ? 'Desativar pagamento dividido' : 'Ativar pagamento dividido'} disabled={Boolean(currentDelivery?.payment_splits?.length)}
-                  onClick={() => { setSplitEnabled(current => currentDelivery?.payment_splits?.length ? true : !current); }}
-                  className={`flex min-h-11 shrink-0 items-center gap-2 rounded-xl border px-3 text-xs font-black transition-colors ${splitEnabled ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300' : 'border-zinc-700 bg-zinc-900 text-zinc-300'} disabled:opacity-50`}>
-                  <span className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${splitEnabled ? 'bg-emerald-500' : 'bg-zinc-700'}`}><span className={`h-3.5 w-3.5 rounded-full bg-white transition-transform ${splitEnabled ? 'translate-x-4' : 'translate-x-1'}`}/></span>
-                  {splitEnabled ? 'Desativar' : 'Ativar'}
-                </button>}
-              </div>
+          {splitEnabled && !isPaid && !currentDelivery?.completed && (
+            <section aria-label="Pagamento dividido" className="rounded-2xl bg-violet-500/[.06] p-3.5">
+              <p className="text-xs font-black text-zinc-100">Pagamento dividido</p>
+              <p className="mt-1 text-[10px] text-zinc-400">Dinheiro + Pix ou cartão</p>
               {splitEnabled && (
                 <div className="mt-4 space-y-3 border-t border-zinc-800 pt-3">
                   <label className="block text-[11px] font-bold text-zinc-300">Valor em dinheiro
