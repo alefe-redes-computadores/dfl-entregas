@@ -7,6 +7,7 @@ import type {StockProduct} from '@/types';
 import {buildStockPurchaseCoverage} from '@/lib/stock-purchase-coverage';
 import {formatStockQuantity} from '@/lib/stock-quantity';
 export function StockPurchaseCoveragePanel({products,committed}:{products:StockProduct[];committed:ReadonlyMap<string,number>}){
+ const [open,setOpen]=useState(false);
  const [expanded,setExpanded]=useState(false);
  const [search,setSearch]=useState('');
  const [mode,setMode]=useState<'all'|'need'|'covered'>('all');
@@ -16,12 +17,14 @@ export function StockPurchaseCoveragePanel({products,committed}:{products:StockP
  const shown=useMemo(()=>filterStockPurchaseCoverage(rows,search,mode),[rows,search,mode]);
  const copyNeeded=async()=>{try{if(!navigator.clipboard?.writeText)throw new Error('Clipboard indisponivel');await navigator.clipboard.writeText(formatStockPurchaseNeedList(rows));toast.success('Lista de faltas copiada.');}catch{toast.error('Não foi possível copiar a lista.');}};
  if(!need.length&&!covered.length)return null;
- return <section aria-label="Cobertura de compras abertas" className="mb-4 rounded-3xl border border-sky-500/20 bg-sky-500/[.045] p-4">
-  <div className="flex items-start justify-between gap-2">
-   <div><p className="flex items-center gap-2 text-xs font-black text-sky-300"><ShoppingBasket size={16}/> Cobertura das compras</p>
-   <p className="mt-1 text-[10px] leading-relaxed text-zinc-400">Falta física e compras abertas são números diferentes.</p></div>
-   <ShieldCheck size={18} className="shrink-0 text-emerald-400"/>
-  </div>
+ return <section aria-label="Cobertura de compras abertas" className="mb-4 rounded-2xl border border-zinc-800 px-3">
+  <button type="button" aria-expanded={open} onClick={()=>setOpen(v=>!v)} className="flex min-h-14 w-full items-center gap-3 text-left">
+   <ShoppingBasket size={18} className="shrink-0 text-sky-300" aria-hidden="true"/>
+   <span className="min-w-0 flex-1"><span className="block text-xs font-black text-zinc-100">Cobertura das compras</span><span className="block text-[11px] text-zinc-400">{need.length} {need.length===1?'ainda falta':'ainda faltam'} comprar · {covered.length} já em pedido</span></span>
+   {open?<ChevronUp size={16} className="shrink-0 text-zinc-500"/>:<ChevronDown size={16} className="shrink-0 text-zinc-500"/>}
+  </button>
+  {open&&<div className="pb-3">
+  <p className="flex items-center gap-1.5 text-[11px] leading-relaxed text-zinc-400"><ShieldCheck size={14} className="shrink-0 text-emerald-400"/>Falta física e compras abertas são números diferentes.</p>
   <div className="mt-3 grid grid-cols-2 gap-2">
    <div className="rounded-xl bg-zinc-950/50 p-3"><p className="text-[10px] text-zinc-400">Ainda faltam comprar</p><p className="mt-1 text-2xl font-black text-amber-300">{need.length}</p></div>
    <div className="rounded-xl bg-zinc-950/50 p-3"><p className="text-[10px] text-zinc-400">Já cobertos por pedidos</p><p className="mt-1 text-2xl font-black text-emerald-300">{covered.length}</p></div>
@@ -43,5 +46,6 @@ export function StockPurchaseCoveragePanel({products,committed}:{products:StockP
     </div>
   </div>}
   <p className="mt-3 text-[10px] leading-relaxed text-zinc-500">Somente acompanhamento. Pedido aberto não movimenta estoque e não substitui o recebimento.</p>
+  </div>}
  </section>;
 }

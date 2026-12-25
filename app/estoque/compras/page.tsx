@@ -667,22 +667,7 @@ function AccountShoppingList({uid}:{uid:string}) {
       <StockPurchaseCoveragePanel products={products} committed={committedMap}/>
       {leavePrompt && typeof document !== 'undefined' && createPortal(<div ref={leavePanel} role="dialog" aria-modal="true" aria-label="Sair da compra" className="fixed inset-0 z-[170] flex max-h-[100dvh] items-end justify-center overflow-y-auto overscroll-contain bg-black/80 px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur-sm sm:items-center"><section className="w-full max-w-md max-h-[calc(100dvh-28px)] overflow-y-auto overscroll-contain rounded-[24px] border border-amber-500/25 bg-zinc-950 p-4 shadow-2xl"><p className="text-[10px] font-black text-amber-400">Compra em andamento</p><h2 className="mt-2 font-heading text-lg font-black text-zinc-100">Deseja realmente sair?</h2><p className="mt-2 text-xs leading-relaxed text-zinc-400">Sua seleção, quantidades e embalagens serão preservadas no rascunho deste aparelho. Nenhuma compra será registrada sem sua confirmação.</p><div className="mt-5 grid grid-cols-2 gap-2"><button type="button" onClick={() => {leaveAction.current=null;setLeavePrompt(false);}} className="h-12 rounded-xl bg-emerald-500 font-black text-zinc-950">Continuar compra</button><button type="button" onClick={() => { if(!persistPurchaseDraft(true)){toast.error('Não foi possível salvar o rascunho. A compra continua aberta.');return;}setLeavePrompt(false); const proceed=leaveAction.current;leaveAction.current=null;if(proceed)proceed();else router.replace('/estoque'); }} disabled={busy} className="h-12 rounded-xl border border-zinc-700 bg-zinc-900 text-xs font-bold text-zinc-300 disabled:opacity-50">Sair e salvar</button></div></section></div>, document.body)}
 
-      <section className="mb-4 rounded-[24px] border border-amber-500/20 bg-amber-500/[.06] p-4">
-        <div className="flex gap-3">
-          <BrainCircuit
-            size={20}
-            className="text-amber-400"
-          />
-          <div>
-            <p className="text-sm font-black text-zinc-100">
-              Revisão rápida da compra
-            </p>
-            <p className="mt-1 text-[10px] leading-relaxed text-zinc-500">
-              Ajuste quantidades e embalagens antes de registrar a compra. Nenhum produto é comprado automaticamente.
-            </p>
-          </div>
-        </div>
-      </section>
+      <p className="mb-3 px-1 text-[11px] leading-relaxed text-zinc-400"><b className="text-zinc-200">Revisão rápida da compra</b> · ajuste quantidades e embalagens antes de registrar. Nada é comprado sozinho.</p>
 
       <PurchaseAttemptRecovery uid={uid} attemptKey={attemptKey} draftKeys={[STOCK_PURCHASE_DRAFT_KEY,STOCK_MARKET_CHECKLIST_KEY]} conflictId={conflictId} busy={busy} onRecovered={()=>{purchaseCompletedRef.current=true;purchaseCommitted.current=true;setRecovered(true);}}/>
       {draftStorageFailed && (

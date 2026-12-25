@@ -58,6 +58,7 @@ function StoreRow({ icon: Icon, tone, label, ariaLabel, onClick }: { icon: Lucid
 
 export default function LojaPage() {
   const router = useRouter();
+  const [summaryOpen, setSummaryOpen] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
   const [consultationOpen,setConsultationOpen]=useState(false);
   const isOwner=useAppStore(s=>isSuperadminUid(s.user?.uid));
@@ -466,10 +467,10 @@ export default function LojaPage() {
       <section className="flex flex-col gap-3">
         <div className="flex items-center justify-between px-1">
           <div>
-                        <h2 className="font-heading text-[15px] font-black text-zinc-100">Resumo operacional</h2>
+                        <h2 className="font-heading text-[15px] font-black text-zinc-100"><button type="button" aria-expanded={summaryOpen} onClick={()=>setSummaryOpen(value=>!value)} className="flex min-h-11 items-center gap-1.5">Resumo operacional<ChevronDown size={16} aria-hidden="true" className={summaryOpen?'rotate-180 text-zinc-400':'text-zinc-400'}/></button></h2>
           </div>
 
-          <div className="flex items-center gap-1">
+          {summaryOpen&&<div className="flex items-center gap-1">
             <button
               onClick={() => { if (Capacitor.isNativePlatform()) touchFeedback(ImpactStyle.Light); dashboardData.goToPreviousDay(); }}
               className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900 text-zinc-500 active:scale-95"
@@ -490,10 +491,10 @@ export default function LojaPage() {
             >
               <ChevronRight size={14} />
             </button>
-          </div>
+          </div>}
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        {summaryOpen&&<div className="grid grid-cols-2 gap-3">
           <button type="button" onClick={() => setIsLogisticsModalOpen(true)} className="flex min-w-0 flex-col rounded-[20px] bg-sky-500/[.09] p-3.5 text-left active:scale-[.99]">
             <span className="flex items-center gap-2 text-xs font-bold text-sky-300"><Bike size={17} aria-hidden="true"/>Rotas e entregas</span>
             <span className="mt-2 font-heading text-2xl font-black tabular-nums text-zinc-50">{dashboardData.totalEntregas}</span>
@@ -507,7 +508,7 @@ export default function LojaPage() {
             <span className="mt-2 text-[11px] text-zinc-400">Valor dos pedidos no período</span>
             <span className="mt-auto flex items-center justify-between pt-3 text-xs font-bold text-emerald-300">Ver resumo<ChevronRight size={15} aria-hidden="true"/></span>
           </button>
-        </div>
+        </div>}
       </section>
 
       <button type="button" aria-expanded={showStoreSettings} aria-controls="dfl-loja-ajustes" onClick={()=>setShowStoreSettings(value=>!value)} className="flex min-h-[56px] w-full items-center gap-3.5 border-t border-zinc-800 px-1 text-left">

@@ -128,7 +128,7 @@ export function StockPurchaseIntelligencePanel({ rows, checked, invalid }: Props
         </div>
         <p className="mt-2 flex items-start gap-1.5 text-[10px] leading-relaxed text-zinc-500"><Info size={13} className="mt-0.5 shrink-0" />Preços anteriores não garantem oferta atual. Total parcial não é o custo final da compra.</p>
         {forecast.lines.some(line => line.best?.stale) && <p className="mt-2 rounded-xl border border-amber-500/20 bg-amber-500/[.065] px-3 py-2 text-[10px] text-amber-200">Alguns preços têm mais de 45 dias. Confirme antes de comprar.</p>}
-        {!summaryIsEmpty && <div data-r105-buying-insight className="mt-2 grid grid-cols-2 gap-2" aria-label="Qualidade do historico de compras">
+        {expanded && !summaryIsEmpty && <div data-r105-buying-insight className="mt-2 grid grid-cols-2 gap-2" aria-label="Qualidade do historico de compras">
           <div className="rounded-xl border border-zinc-800 bg-zinc-950/40 p-2.5">
             <p className="text-[9px] font-bold text-zinc-500">Precos antigos (45+ dias)</p>
             <p className={`mt-1 text-base font-black ${buyingInsight.aged ? 'text-amber-300' : 'text-emerald-300'}`}>{buyingInsight.aged}</p>
