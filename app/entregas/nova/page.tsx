@@ -596,12 +596,22 @@ const [routeId, setRouteId] = useState(requestedRouteId);
     if(parseQuality.review===0 && !parsedOrders.some(item=>'cashChangeReview' in item && item.cashChangeReview)){setMagicText('');setIsParserOpen(false)}else{setIsParserOpen(true)}
   };
 
+  // Ler ao colar vale só para caixa vazia; o que já foi corrigido à mão é conferido pela própria leitura.
+  const readAfterPaste = useRef(false);
+  useEffect(() => {
+    if (!readAfterPaste.current || !magicText.trim()) return;
+    readAfterPaste.current = false;
+    void handleExecuteMagicParse();
+    // A leitura usa o estado deste mesmo ciclo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [magicText]);
+
   const handlePasteFromClipboard = async () => {
     try {
       const text = await navigator.clipboard.readText();
       if (text) {
+        if (!magicText.trim()) readAfterPaste.current = true;
         setMagicText(text);
-        toast.info('Texto colado. Revise e toque em "Ler pedido e preencher campos".');
       }
     } catch {
       toast.error('Cole o texto manualmente na caixa.');
@@ -1078,7 +1088,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
       )}
 
       {isMarketplace && isParserOpen && (
-        <PlatformImport origin={origin} text={magicText} onText={setMagicText} onPaste={handlePasteFromClipboard} onRead={handleExecuteMagicParse} inputRef={parserInputRef} note="Revise os dados encontrados antes de cadastrar.">
+        <PlatformImport origin={origin} text={magicText} onText={setMagicText} onPaste={handlePasteFromClipboard} onPasteIntoEmpty={()=>{readAfterPaste.current=true;}} onRead={handleExecuteMagicParse} inputRef={parserInputRef} note="Revise os dados encontrados antes de cadastrar.">
           {(isFood99||isKeeta) && magicText.trim() && <ImportPreview origin={origin} updating={parserUpdating} parsed={liveParsedOrders[0]}
             paymentLabel={liveParsedOrders[0]&&!liveParsedOrders[0].paymentReview?(platformManaged?'Pela plataforma':liveParsedOrders[0].paymentMethod||''):''}
             drinks={liveParsedOrders[0]?.drinks.join(', ')||''}

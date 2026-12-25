@@ -8,6 +8,8 @@ type Props = {
   text: string;
   onText: (value: string) => void;
   onPaste: () => void;
+  /** Colagem do teclado em caixa vazia: o cadastro lê sem pedir outro toque. */
+  onPasteIntoEmpty?: () => void;
   onRead: () => void;
   inputRef?: React.Ref<HTMLTextAreaElement>;
   /** Frase sob o campo: o que acontece com o que for lido. */
@@ -23,7 +25,7 @@ const examples: Record<string, string> = {
 };
 
 /** Importação de texto da plataforma: a mesma composição no cadastro e na edição. */
-export function PlatformImport({ origin, text, onText, onPaste, onRead, inputRef, note, children }: Props) {
+export function PlatformImport({ origin, text, onText, onPaste, onPasteIntoEmpty, onRead, inputRef, note, children }: Props) {
   const platform = platformName(origin);
   return (
     <div className={`flex animate-in flex-col gap-3 rounded-[24px] border bg-zinc-900/70 p-4 fade-in ${origin === 'keeta' ? 'border-keeta/25' : origin === 'food99' ? 'border-amber-400/25' : 'border-red-500/20'}`}>
@@ -32,6 +34,7 @@ export function PlatformImport({ origin, text, onText, onPaste, onRead, inputRef
         <button type="button" onClick={onPaste} className="flex min-h-11 items-center gap-1.5 rounded-full px-2 text-xs font-bold text-sky-300 active:scale-95"><ClipboardPaste size={14} aria-hidden="true" />Colar do Celular</button>
       </div>
       <textarea aria-label={`Texto do pedido ${platform}`} ref={inputRef} rows={3} placeholder={`Cole o pedido do ${platform}`} value={text} onChange={event => onText(event.target.value)} data-dfl-parser-input="true"
+        onPaste={() => { if (!text.trim()) onPasteIntoEmpty?.(); }}
         className="w-full resize-none rounded-2xl border border-zinc-700 bg-transparent p-4 text-sm text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-sky-400" />
       {children}
       <div className="px-1 text-[11px] leading-relaxed text-zinc-500">{examples[origin] || examples.ifood}</div>
