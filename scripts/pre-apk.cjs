@@ -6,7 +6,7 @@ const tests=[
   'scripts/test-dv35-departure-task-signatures.cjs',
   'scripts/test-financial-cache-archive.cjs',
   'scripts/test-gold-temporal-viewport-feedback.cjs','scripts/test-no-native-controls.cjs',
-'scripts/test-ord-v2-open-routes.cjs','scripts/test-sync-failure-notice.cjs','scripts/test-r85-search-recent.cjs','scripts/test-r85-customer-history360.cjs','scripts/test-r85-site-kitchen-sync.cjs','scripts/test-r85-contact-correction.cjs','scripts/test-r85-phone-authority.cjs','scripts/test-bot-sync-manual-authority.cjs','scripts/test-entregas-r58-whatsapp-default.cjs','scripts/test-r310-pickup-ux-items.cjs','scripts/test-ent-r70-manual-tracking.cjs','scripts/test-ord-v2-supplier-groups.cjs','scripts/test-ord-v2-stock-zero.cjs','scripts/test-ord-v2-people.cjs','scripts/test-site-store-bridge.cjs','scripts/test-site-fetch.cjs','scripts/test-vf65-diagnostic-run.cjs',
+'scripts/test-ord-v2-open-routes.cjs','scripts/test-sync-failure-notice.cjs','scripts/test-platform-receipt-authority.cjs','scripts/test-r85-search-recent.cjs','scripts/test-r85-customer-history360.cjs','scripts/test-r85-site-kitchen-sync.cjs','scripts/test-r85-contact-correction.cjs','scripts/test-r85-phone-authority.cjs','scripts/test-bot-sync-manual-authority.cjs','scripts/test-entregas-r58-whatsapp-default.cjs','scripts/test-r310-pickup-ux-items.cjs','scripts/test-ent-r70-manual-tracking.cjs','scripts/test-ord-v2-supplier-groups.cjs','scripts/test-ord-v2-stock-zero.cjs','scripts/test-ord-v2-people.cjs','scripts/test-site-store-bridge.cjs','scripts/test-site-fetch.cjs','scripts/test-vf65-diagnostic-run.cjs',
   'scripts/test-r18-terminal-sync.cjs',
   'scripts/test-r85-stock-freight.cjs',
   'scripts/test-ent-r80-fechamento-funcional.cjs',

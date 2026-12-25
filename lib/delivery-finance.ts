@@ -12,13 +12,26 @@ import type { RedeliveryRequest } from '@/lib/operation/redelivery-request';
  * Registros históricos não possuem customer_charge; nesses casos,
  * value continua sendo o fallback compatível.
  */
-export const isPlatformManagedPayment = (input: Pick<Delivery,'fulfillment_mode'>): boolean => input.fulfillment_mode === 'external_delivery';
+/** Quem entrega não decide quem recebe. Entregador da plataforma presume recebimento
+ * pela plataforma (todo o histórico), salvo quando o pedido registra expressamente
+ * que a loja recebeu. */
+export const isPlatformManagedPayment = (input: Pick<Delivery,'fulfillment_mode'|'receipt_authority'>): boolean =>
+  input.fulfillment_mode === 'external_delivery' && input.receipt_authority !== 'store';
 export const platformPaymentRecord = () => ({payment_method:null,payment_state:'platform_managed' as const,is_paid:false});
-export const hasDirectPaymentPending = (input: Pick<Delivery,'fulfillment_mode'|'is_paid'|'payment_method'|'payment_state'>):boolean => {
+/** Passar um recebimento da loja para a plataforma só sem dinheiro registrado, ou com a
+ * correção expressa que guarda exatamente o que estava gravado. Confirmação bancária,
+ * pedido do Site e parcelas nunca são apagados por aqui. */
+export function canMoveReceiptToPlatform(previous:Delivery,correction?:Delivery['receipt_correction']):boolean{
+  if(previous.payment_splits?.length||Number(previous.change_for)>0||previous.site_payment_confirmed_at||previous.manual_pix_confirmed_at||previous.source_system==='dfl_site')return false;
+  if(!previous.is_paid&&previous.payment_state!=='paid')return true;
+  return Boolean(correction&&correction.actor_uid&&correction.previous_payment_method===(previous.payment_method??null)&&
+    correction.previous_payment_state===(previous.payment_state??null)&&correction.previous_is_paid===(previous.is_paid===true));
+}
+export const hasDirectPaymentPending = (input: Pick<Delivery,'fulfillment_mode'|'receipt_authority'|'is_paid'|'payment_method'|'payment_state'>):boolean => {
  const state=deriveDeliveryPaymentState(input);return state==='pending'||state==='collect_on_delivery';
 };
 export const deriveDeliveryPaymentState = (
-  input: Pick<Delivery, 'is_paid' | 'payment_method' | 'payment_state' | 'fulfillment_mode'>,
+  input: Pick<Delivery, 'is_paid' | 'payment_method' | 'payment_state' | 'fulfillment_mode' | 'receipt_authority'>,
 ): DeliveryPaymentState => {
   // O campo booleano também é gravado por fluxos e importadores legados.
   // Uma atualização parcial pode deixar payment_state antigo após a quitação.
@@ -44,9 +57,12 @@ export const deriveDeliveryPaymentState = (
 export const paymentStateForInput = (
   paymentMethod: PaymentMethod | null,
   isPaid: boolean,
+  externalCourier = false,
 ): DeliveryPaymentState => {
   if (!paymentMethod) throw Error('Informe a forma de pagamento sob responsabilidade DFL.');
   if (isPaid) return 'paid';
+  // Entregador de fora não cobra pela loja: o que falta receber é pendência, não cobrança na porta.
+  if (externalCourier) return 'pending';
   if (
     paymentMethod === 'dinheiro' ||
     paymentMethod === 'cartao' ||

@@ -5,7 +5,7 @@ import { isDeliveryFulfillment } from '@/lib/delivery-mode';
 import { isInternalOperationalCustomer, isInternalOperationalRoute } from '@/lib/operational-exclusions';
 import { excludedFromReports } from '@/lib/operation/report-eligibility';
 import { reportOrderStatus } from './report-order-status';
-import { deliveryCustomerCharge, deliveryEconomicValue, deliveryIfoodSubsidy } from '@/lib/delivery-finance';
+import { isPlatformManagedPayment, deliveryCustomerCharge, deliveryEconomicValue, deliveryIfoodSubsidy } from '@/lib/delivery-finance';
 import {
   deliveryOperationalTimestamp,
   trustedRouteDurationMinutes,
@@ -69,7 +69,7 @@ function normalizeOrigin(delivery: Delivery): ReportDelivery['originLabel'] {
 }
 
 function normalizePayment(delivery: Delivery): string {
-  if(delivery.fulfillment_mode==='external_delivery')return 'Recebimento pela plataforma';
+  if(isPlatformManagedPayment(delivery))return 'Recebimento pela plataforma';
   const raw = (delivery as Delivery & { payment_method?: string }).payment_method;
   const map: Record<string, string> = {
     dinheiro: 'Dinheiro',

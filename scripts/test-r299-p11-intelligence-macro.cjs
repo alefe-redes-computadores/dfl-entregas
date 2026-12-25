@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 const ts=require('typescript');
 let count=0;
 function test(label,fn){try{fn();console.log('OK:',label);count++;}catch(e){console.error('FALHOU:',label,e);process.exitCode=1;}}
-function loadTs(file){const src=fs.readFileSync(file,'utf8');const compiled=ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;const m=new Module(file,module);m.filename=file;m.paths=module.paths;m._compile(compiled,file);return m.exports;}
+function loadTs(file){const src=fs.readFileSync(file,'utf8');const compiled=ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;const m=new Module(file);m.filename=file;m.paths=module.paths;const native=m.require.bind(m);m.require=id=>id.startsWith('@/')?loadTs(id.slice(2)+'.ts'):native(id);m._compile(compiled,file);return m.exports;}
 const places=loadTs('lib/operation/neighborhood-intelligence.ts');
 const advice=loadTs('lib/operation/customer-payment-guidance.ts');
 const map=places.neighborhoodForReport;

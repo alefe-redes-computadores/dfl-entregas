@@ -83,7 +83,7 @@ import { stockProductCategory, suggestStockCategory } from '@/lib/stock-categori
 import { deliveryStopKey, expandStopOrder, groupDeliveriesByStop, keepPinnedStopPositions, moveStopToIndex, stopDeliveryIds } from '@/lib/route-stops';
 import { rollbackRouteOrderFields, withRouteOrderWriteLock } from '@/lib/route-order-write-guard';
 import { validOriginPoint } from '@/lib/store-origin';
-import { deliveryCustomerCharge, paymentStateForInput, isManualPixConfirmationTransition, sitePixCommerciallyCompatible, siteCashPixConversionEligible, buildSiteCashPixProof } from '@/lib/delivery-finance';
+import { canMoveReceiptToPlatform, isPlatformManagedPayment, deliveryCustomerCharge, paymentStateForInput, isManualPixConfirmationTransition, sitePixCommerciallyCompatible, siteCashPixConversionEligible, buildSiteCashPixProof } from '@/lib/delivery-finance';
 import { isSiteOrderAwaitingConfirmation, isSiteOrderAwaitingHomeReview } from '@/lib/integration/site-order';
 import { latestSyncDiagnostic, recordSyncDiagnostic } from '@/lib/sync-diagnostics';
 import { noteOperationalSyncAttempt } from '@/lib/operation/operational-sync-attempt';
@@ -2843,20 +2843,22 @@ export const useAppStore = create<AppState>()(
           expectedUpdatedAt===undefined&&!linkedContactPatch&&Object.keys(updatedData).every(k=>k==='completed'||k==='confirmation_code');
         if(simpleSiteCompletion&&deliveryToUpdate.completed===true)throw Error('Pedido já consta concluído. Confira o histórico; nenhuma nova baixa foi enviada.');
         assertEntityRevision(deliveryToUpdate,expectedUpdatedAt);
-        // External logistics do not authorize direct receipts. Preserve historical evidence
-        // when editing an already external order, including old imports.
-        const wasExternal=deliveryToUpdate.fulfillment_mode==='external_delivery';
-        const nextExternal=(updatedData.fulfillment_mode??deliveryToUpdate.fulfillment_mode)==='external_delivery';
+        // Quem entrega não autoriza nem impede recebimento direto: manda a autoridade registrada.
+        // Preserve historical evidence when editing an already platform order, including old imports.
+        const wasPlatform=isPlatformManagedPayment(deliveryToUpdate);
+        const nextPlatform=isPlatformManagedPayment({...deliveryToUpdate,...updatedData});
         if(!newFinancialEncoding(deliveryToUpdate)&&newFinancialEncoding({...deliveryToUpdate,...updatedData}))await assertNewFinancialEncodingAuthorized();
-        if(nextExternal){
-          if(wasExternal){
+        if(nextPlatform){
+          if(wasPlatform){
             for(const field of ['is_paid','payment_method','payment_state','payment_splits','change_for','pix_confirmation_notify_requested'] as const){
               if(updatedData[field]!==undefined&&JSON.stringify(updatedData[field])!==JSON.stringify(deliveryToUpdate[field]))throw Error('O recebimento deste pedido pertence à plataforma.');
             }
           }else if(updatedData.payment_method!==null||updatedData.payment_state!=='platform_managed'||updatedData.is_paid!==false||updatedData.payment_splits?.length||Number(updatedData.change_for)>0||
-            deliveryToUpdate.is_paid||deliveryToUpdate.payment_state==='paid'||deliveryToUpdate.payment_splits?.length||Number(deliveryToUpdate.change_for)>0||deliveryToUpdate.site_payment_confirmed_at||deliveryToUpdate.manual_pix_confirmed_at)throw Error('Concilie os dados financeiros antes de alterar a responsabilidade.');
-        }else if(wasExternal&&(updatedData.payment_method==null||updatedData.payment_state==='platform_managed')){
-          throw Error('Informe uma forma de pagamento real para a operação DFL.');
+            !canMoveReceiptToPlatform(deliveryToUpdate,updatedData.receipt_correction)){
+            throw Error('Concilie os dados financeiros antes de alterar a responsabilidade.');
+          }
+        }else if(wasPlatform&&(updatedData.payment_method==null||updatedData.payment_state==='platform_managed')){
+          throw Error('Informe uma forma de pagamento real para o recebimento pela loja.');
         }
 
         if (isCancelledSiteDelivery(deliveryToUpdate)) {

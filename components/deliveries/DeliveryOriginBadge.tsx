@@ -83,3 +83,19 @@ export function DeliveryModalitySelector({origin,mode,onChange}:{origin:OrderOri
     </div>
   </section>;
 }
+
+export type ReceiptChoice='platform'|'store'|'';
+/** Só aparece quando a plataforma faz a entrega: quem recebe é decisão própria. */
+export function ReceiptAuthorityChoice({platformName,value,onChange}:{platformName:string;value:ReceiptChoice;onChange:(value:'platform'|'store')=>void}){
+  const options=[{id:'platform' as const,label:'A plataforma',hint:platformName+' recebeu do cliente'},{id:'store' as const,label:'A loja',hint:'Pix, dinheiro ou cartão no caixa'}];
+  return <fieldset data-receipt-authority="true" className="space-y-2">
+    <legend className="text-[11px] font-semibold text-zinc-500">Quem recebe o pagamento?</legend>
+    <div role="radiogroup" aria-label="Quem recebe o pagamento" className="grid grid-cols-2 gap-2">
+      {options.map(option=>{const active=value===option.id;return <button key={option.id} type="button" role="radio" aria-checked={active} onClick={()=>{temporalTouch();onChange(option.id);}}
+        className={`min-h-14 min-w-0 rounded-2xl px-3 py-2 text-left active:scale-[.98] ${active?'bg-sky-500/15 ring-1 ring-sky-400/60':'bg-zinc-900/70'}`}>
+        <span className={`block text-xs font-bold ${active?'text-sky-200':'text-zinc-200'}`}>{option.label}</span>
+        <span className="mt-0.5 block text-[11px] leading-snug text-zinc-400">{option.hint}</span>
+      </button>;})}
+    </div>
+  </fieldset>;
+}

@@ -51,7 +51,7 @@ ok(!store.includes('localStorage')&&!store.includes('setDoc('),'nenhuma gravaÃ§Ã
 const score=load('lib/customer-relationship-score.ts');
 const intel=load('lib/customer-intelligence.ts',{
  '@/lib/customer-relationship-score':score,
- '@/lib/delivery-finance':{deliveryCustomerCharge:d=>d.customer_charge??d.value??0},
+ '@/lib/delivery-finance':{deliveryCustomerCharge:d=>d.customer_charge??d.value??0,isPlatformManagedPayment:d=>d.fulfillment_mode==='external_delivery'&&d.receipt_authority!=='store'},
 });
 const customer={id:'c1',name:'Cliente',operational_review:first};
 const now=new Date('2026-11-08T20:00:00Z');

@@ -4,7 +4,7 @@ import { SwitchTrack } from '@/components/ui/SwitchTrack';
 import { joinObservation, splitAddressReference } from '@/lib/operation/address-reference';
 import { LigeiroNote } from '@/components/assistant/LigeiroNote';
 import { addressNoteDefault } from '@/lib/customer-relationship-notes';
-import { DeliveryOriginChoices, DeliveryOriginChoice, DeliveryModalitySelector } from '@/components/deliveries/DeliveryOriginBadge';
+import { DeliveryOriginChoices, DeliveryOriginChoice, DeliveryModalitySelector, ReceiptAuthorityChoice, type ReceiptChoice } from '@/components/deliveries/DeliveryOriginBadge';
 import { useOperationalDraftGuard } from '@/components/navigation/OperationalDraftGuard';
 import { useDeliveryFormDraft } from '@/hooks/useDeliveryFormDraft';
 import { restoreContact,type SelectionReceipt,validateDeliveryFormFields,type DeliveryPlaceSelection } from '@/lib/operation/delivery-form-draft';
@@ -52,7 +52,7 @@ import { geocodeAddress } from '@/lib/store-geocoding';
 import { getFulfillmentMode } from '@/lib/delivery-mode';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { dateKey, deliveryDate, routeDate, routeStartedAt } from '@/lib/operational-time';
-import { paymentStateForInput, platformPaymentRecord, sitePixCommerciallyCompatible, siteCashPixConversionEligible, requestEditedPixNotice } from '@/lib/delivery-finance';
+import { canMoveReceiptToPlatform, isPlatformManagedPayment, paymentStateForInput, platformPaymentRecord, sitePixCommerciallyCompatible, siteCashPixConversionEligible, requestEditedPixNotice } from '@/lib/delivery-finance';
 import { reviewDeliveryPaymentSplit, toPaymentCents, type DeliveryPaymentPart } from '@/lib/delivery-payment-split';
 import { deliveryStopKey } from '@/lib/route-stops';
 import { Capacitor } from '@capacitor/core';
@@ -98,7 +98,12 @@ function AccountDeliveryDetailsForm() {
   const marketplacePreview = useMemo(() => parseMarketplaceText(origin, deferredMarketplaceText), [origin, deferredMarketplaceText]);
     const [fulfillmentMode, setFulfillmentMode] = useState<FulfillmentMode>('delivery');
 const [routeId, setRouteId] = useState('');
-  const platformManaged=fulfillmentMode==='external_delivery';
+  const externalCourier=fulfillmentMode==='external_delivery';
+  const [receiptPick,setReceiptPick]=useState<ReceiptChoice>('');
+  const [receiptMistake,setReceiptMistake]=useState(false);
+  const receiptChoice:ReceiptChoice=receiptPick||(origin==='ifood'?'':'platform');
+  const platformManaged=externalCourier&&receiptChoice!=='store';
+  const storeReceipt=externalCourier&&receiptChoice==='store';
   const [extrasOpen, setExtrasOpen] = useState(false);
   const [orderId, setOrderId] = useState('');
   const [ifoodId, setIfoodId] = useState('');
@@ -137,6 +142,7 @@ const [routeId, setRouteId] = useState('');
   const [pixConversionNotify,setPixConversionNotify]=useState(false);
   const [changeFor, setChangeFor] = useState('');
   const [splitEnabled, setSplitEnabled] = useState(false);
+  useEffect(()=>{if(externalCourier&&splitEnabled)setSplitEnabled(false);},[externalCourier,splitEnabled]);
   const [splitCash, setSplitCash] = useState('');
   const [splitOther, setSplitOther] = useState('');
   const [splitOtherMethod, setSplitOtherMethod] = useState<'pix'|'cartao'|'cartao_credito'|'cartao_debito'>('cartao');
@@ -613,7 +619,9 @@ const [routeId, setRouteId] = useState('');
 
       let method = delivery.payment_method as string;
       if (method && method.includes('cartao')) method = 'cartao';
-      const external=getFulfillmentMode(delivery)==='external_delivery';
+      setReceiptPick(getFulfillmentMode(delivery)==='external_delivery'?(delivery.receipt_authority==='store'?'store':'platform'):'');
+      setReceiptMistake(false);
+      const external=getFulfillmentMode(delivery)==='external_delivery'&&delivery.receipt_authority!=='store';
       setPaymentMethod(external?null:method as Delivery['payment_method']);
 
       setIsPaid(external?false:delivery.is_paid);
@@ -732,8 +740,10 @@ const [routeId, setRouteId] = useState('');
     const requiredIssue = firstRequiredDeliveryIssue({ fulfillmentMode, routeId, address: streetAddress, value });
     if (requiredIssue) { showFormIssue(requiredIssue.field, requiredIssue.message); return; }
     setFormIssue(null);
-    const originalPlatform=currentDelivery?.fulfillment_mode==='external_delivery';
-    if(currentDelivery&&originalPlatform!==platformManaged&&(currentDelivery.is_paid||currentDelivery.payment_state==='paid'||currentDelivery.payment_splits?.length||Number(currentDelivery.change_for)>0||currentDelivery.site_payment_confirmed_at||currentDelivery.manual_pix_confirmed_at)){toast.error('A modalidade possui registro financeiro anterior. Confira a conciliação antes de alterar a responsabilidade.');return;}
+    const originalPlatform=Boolean(currentDelivery&&isPlatformManagedPayment(currentDelivery));
+    if(externalCourier&&!receiptChoice){toast.warning('Informe quem recebe o pagamento deste pedido.');document.querySelector('[data-receipt-authority]')?.scrollIntoView({block:'center'});return;}
+    const receiptCorrection=currentDelivery&&platformManaged&&!originalPlatform&&receiptMistake?{at:new Date().toISOString(),actor_uid:useAppStore.getState().user?.uid||'',previous_payment_method:currentDelivery.payment_method??null,previous_payment_state:currentDelivery.payment_state??null,previous_is_paid:currentDelivery.is_paid===true}:undefined;
+    if(currentDelivery&&platformManaged&&!originalPlatform&&!canMoveReceiptToPlatform(currentDelivery,receiptCorrection)){toast.error('Há recebimento da loja registrado neste pedido.',{description:'Se foi engano, marque a correção abaixo de "Quem recebe". Confirmação bancária, pedido do Site e pagamento dividido precisam de conciliação.'});return;}
     if(!platformManaged&&!paymentMethod&&!splitEnabled){toast.error('Escolha a forma de pagamento sob responsabilidade DFL.');return;}
     if(!platformManaged&&sitePixBlocked){toast.error('A mudança para Pix precisa ser conciliada no Site antes da confirmação.');return;}
     if(!platformManaged&&cashToPix&&!pixExplicit){toast.warning('Confirme o crédito Pix explicitamente antes de salvar.');return;}
@@ -903,13 +913,15 @@ const [routeId, setRouteId] = useState('');
         is_urgent: fulfillmentMode==='delivery'&&isUrgent,
         exclude_from_reports: excludeFromReports,
         // Editing a legacy external order must not rewrite its historical payment evidence.
+        ...(receiptCorrection?{receipt_correction:receiptCorrection}:{}),
+        ...(storeReceipt?{receipt_authority:'store' as const}:currentDelivery?.receipt_authority?{receipt_authority:null}:{}),
         ...(platformManaged?(originalPlatform?{}:platformPaymentRecord()):{
           is_paid:isPaid,
-          ...(currentDelivery&&currentDelivery.is_paid!==true&&paymentMethod==='pix'&&isPaid&&!splitEnabled&&(currentDelivery.payment_method==='pix'||cashToPix)?{pix_confirmation_notify_requested:requestEditedPixNotice({explicit:pixExplicit,siteOwned,manualConsent:manualNoticeSelected,cashConversion:cashToPix,conversionNotice:pixConversionNotify})}:{}),
+          ...(!externalCourier&&currentDelivery&&currentDelivery.is_paid!==true&&paymentMethod==='pix'&&isPaid&&!splitEnabled&&(currentDelivery.payment_method==='pix'||cashToPix)?{pix_confirmation_notify_requested:requestEditedPixNotice({explicit:pixExplicit,siteOwned,manualConsent:manualNoticeSelected,cashConversion:cashToPix,conversionNotice:pixConversionNotify})}:{}),
           payment_method:splitEnabled?'dinheiro' as const:paymentMethod,
-          payment_state:splitEnabled?'collect_on_delivery' as const:paymentStateForInput(paymentMethod,isPaid),
+          payment_state:splitEnabled?'collect_on_delivery' as const:paymentStateForInput(paymentMethod,isPaid,externalCourier),
           ...(splitEnabled?{payment_splits:splitParts()}:{payment_splits:undefined}),
-          change_for:splitEnabled?undefined:paymentMethod==='dinheiro'&&!isPaid?cleanChangeFor:undefined,
+          change_for:splitEnabled||externalCourier?undefined:paymentMethod==='dinheiro'&&!isPaid?cleanChangeFor:undefined,
         }),
         address_string: customerAddress,
         maps_link: fulfillmentMode === 'pickup' ? '' : (mapsLink.trim() || resolvedMapsLink),
@@ -1403,7 +1415,12 @@ const [routeId, setRouteId] = useState('');
             </div>
           )}
 
-          {platformManaged?<div className="rounded-2xl border border-sky-500/20 bg-sky-500/[.05] p-3"><p className="text-xs font-black text-sky-200">Recebimento pela plataforma</p><p className="mt-1 text-[11px] leading-relaxed text-zinc-400">O pagamento é administrado pela plataforma. Não há cobrança ou troco sob responsabilidade do motoboy DFL.</p></div>:<>
+          {externalCourier&&<ReceiptAuthorityChoice platformName={origin==='food99'?'99Food':origin==='keeta'?'Keeta':'iFood'} value={receiptChoice} onChange={value=>{setReceiptPick(value);if(value==='store'){setSplitEnabled(false);setReceiptMistake(false);}}}/>}
+          {platformManaged&&currentDelivery&&!isPlatformManagedPayment(currentDelivery)&&(currentDelivery.is_paid||currentDelivery.payment_state==='paid')&&<label className="flex items-start gap-3 rounded-2xl bg-amber-500/[.08] p-3 text-xs leading-relaxed text-amber-100">
+            <input type="checkbox" checked={receiptMistake} onChange={e=>setReceiptMistake(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0"/>
+            <span>O recebimento pela loja foi registrado por engano: quem recebeu foi a plataforma. O registro anterior fica guardado no pedido.</span>
+          </label>}
+          {externalCourier&&!receiptChoice?null:platformManaged?<div className="rounded-2xl border border-sky-500/20 bg-sky-500/[.05] p-3"><p className="text-xs font-black text-sky-200">Recebimento pela plataforma</p><p className="mt-1 text-[11px] leading-relaxed text-zinc-400">O pagamento é administrado pela plataforma. Não há cobrança ou troco sob responsabilidade do motoboy DFL.</p></div>:<>
           <div className={`flex flex-col gap-2 transition-all duration-300 ${isPaid || splitEnabled ? 'opacity-40 grayscale pointer-events-none' : ''}`}>
             <p className="text-base font-bold text-zinc-50">Pagamento</p>
             <div role="group" aria-label="Forma de pagamento" className="flex flex-wrap gap-1">
@@ -1420,12 +1437,12 @@ const [routeId, setRouteId] = useState('');
                   <p className="text-xs font-black text-zinc-100">Pagamento dividido</p>
                   <p className="mt-1 text-[10px] text-zinc-400">Dinheiro + Pix ou cartão</p>
                 </div>
-                <button type="button" aria-pressed={splitEnabled} aria-label={splitEnabled ? 'Desativar pagamento dividido' : 'Ativar pagamento dividido'} disabled={Boolean(currentDelivery?.payment_splits?.length)}
+                {!externalCourier&&<button type="button" aria-pressed={splitEnabled} aria-label={splitEnabled ? 'Desativar pagamento dividido' : 'Ativar pagamento dividido'} disabled={Boolean(currentDelivery?.payment_splits?.length)}
                   onClick={() => { setSplitEnabled(current => currentDelivery?.payment_splits?.length ? true : !current); }}
                   className={`flex min-h-11 shrink-0 items-center gap-2 rounded-xl border px-3 text-xs font-black transition-colors ${splitEnabled ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300' : 'border-zinc-700 bg-zinc-900 text-zinc-300'} disabled:opacity-50`}>
                   <span className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${splitEnabled ? 'bg-emerald-500' : 'bg-zinc-700'}`}><span className={`h-3.5 w-3.5 rounded-full bg-white transition-transform ${splitEnabled ? 'translate-x-4' : 'translate-x-1'}`}/></span>
                   {splitEnabled ? 'Desativar' : 'Ativar'}
-                </button>
+                </button>}
               </div>
               {splitEnabled && (
                 <div className="mt-4 space-y-3 border-t border-zinc-800 pt-3">
@@ -1469,7 +1486,7 @@ const [routeId, setRouteId] = useState('');
           {cashToPix&&!sitePixBlocked&&currentDelivery?.source_system!=='dfl_site'&&<section className="rounded-xl border border-emerald-500/25 bg-emerald-500/[.06] p-3 space-y-2 text-xs"><p className="font-black text-emerald-200">Dinheiro → Pix recebido</p><p className="text-zinc-300">Confirme o crédito na conta. Ao salvar, a cobrança em dinheiro e o troco deixam de ser aplicáveis.</p>{manualNoticeSelected?<label className="flex items-center gap-2 text-zinc-200"><input type="checkbox" checked={pixConversionNotify} onChange={event=>setPixConversionNotify(event.target.checked)}/> Avisar o cliente pelo WhatsApp</label>:<p className="text-zinc-400">Para avisar, informe um telefone válido e autorize o WhatsApp neste pedido. Sem autorização, somente o pagamento será registrado.</p>}</section>}
           {siteCashPix&&!sitePixBlocked&&<p role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/[.06] p-3 text-xs text-zinc-300">Confirme o crédito recebido. O pagamento em dinheiro e o troco deixam de ser aplicáveis; a confirmação comercial será sincronizada com o Site, sem uma nova cobrança.</p>}
           {sitePixBlocked&&<p role="status" className="rounded-xl border border-amber-500/30 p-3 text-xs text-amber-200">O Site ainda registra outra forma de pagamento. A confirmação integrada exige conciliação na origem; não será enviado um aviso incompatível.</p>}
-          {paymentMethod === 'dinheiro' && !isPaid && !splitEnabled && (
+          {!externalCourier && paymentMethod === 'dinheiro' && !isPaid && !splitEnabled && (
             <div className="flex flex-col gap-1.5">
               <label className="text-xs font-semibold text-zinc-400">Troco para (R$)</label>
               <input type="text" inputMode="numeric" placeholder="Ex: 50,00" value={changeFor} onChange={(e) => setChangeFor(formatCurrencyInput(e.target.value))} className="h-12 rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none" />

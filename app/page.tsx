@@ -43,7 +43,7 @@ import { OperationalCommandCenter } from '@/components/home/OperationalCommandCe
 import { HomeDayState, type HomeDayKind } from '@/components/home/HomeDayState';
 import { NativeApkUpdateBanner } from '@/components/updates/NativeApkUpdateBanner';
 import { OperationalDatePicker } from '@/components/home/OperationalDatePicker';
-import { deliveryEconomicValue, deriveDeliveryPaymentState } from '@/lib/delivery-finance';
+import { isPlatformManagedPayment, deliveryEconomicValue, deriveDeliveryPaymentState } from '@/lib/delivery-finance';
 import { isSiteOrderAwaitingHomeReview } from '@/lib/integration/site-order';
 import { Segmented } from '@/components/ui/premium/Segmented';
 import { EarlierOpenRoutesNotice } from '@/components/routes/EarlierOpenRoutesNotice';
@@ -355,7 +355,7 @@ export default function HomePage() {
   const completedProjection=useMemo(()=>completedOrderProjection(completedStoreOrders,completedOrigin,completedReview==='check'),[completedStoreOrders,completedOrigin,completedReview]);
   const visibleCompletedOrders=completedProjection.visible;
   // Plataforma recebe por fora; aqui só o que a loja precisa conferir na entrega.
-  const storePaymentsToCheck = pendingStoreOrders.filter((order) => !order.completed && getFulfillmentMode(order) !== 'external_delivery' && deriveDeliveryPaymentState(order) !== 'paid');
+  const storePaymentsToCheck = pendingStoreOrders.filter((order) => !order.completed && !isPlatformManagedPayment(order) && deriveDeliveryPaymentState(order) !== 'paid');
   const pendingPickupCount = pendingStoreOrders.filter((order) => getFulfillmentMode(order) === 'pickup').length;
   const pendingCounterCount = pendingStoreOrders.filter((order) => getFulfillmentMode(order) === 'counter').length;
   const platformCounts = (['ifood','food99','keeta','site','store','unknown'] as const).map(channel=>({
@@ -674,12 +674,12 @@ export default function HomePage() {
                 const paymentConfirmed = deriveDeliveryPaymentState(order) === 'paid';
                 const isCard=order.payment_method==='cartao'||order.payment_method==='cartao_credito'||order.payment_method==='cartao_debito';
                 const paymentLabel=order.payment_method==='pix'?'Pix':order.payment_method==='dinheiro'?'Dinheiro':isCard?'Cartão':'Forma não informada';
-                const PaymentIcon=mode==='external_delivery'?ShoppingBag:order.payment_method==='pix'?QrCode:order.payment_method==='dinheiro'?Banknote:isCard?CreditCard:Wallet;
+                const PaymentIcon=isPlatformManagedPayment(order)?ShoppingBag:order.payment_method==='pix'?QrCode:order.payment_method==='dinheiro'?Banknote:isCard?CreditCard:Wallet;
                 return <OrderSummaryRow key={order.id} order={order}
                   value={isPrivacyMode ? 'R$ •••' : `R$ ${(order.value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
                   modality={mode === 'pickup' ? 'Retirada' : mode === 'counter' ? 'Balcão' : mode === 'external_delivery' ? 'Entrega externa' : 'Entrega'} time={formatOrderTime(order)}
-                  status={mode==='external_delivery'?'Recebimento pela plataforma':paymentLabel+' · '+(paymentConfirmed?'Pago':'Recebimento a conferir')}
-                  statusTone={mode==='external_delivery'?'text-sky-300':paymentConfirmed?'text-emerald-300':'text-amber-300'}
+                  status={isPlatformManagedPayment(order)?'Recebimento pela plataforma':paymentLabel+' · '+(paymentConfirmed?'Pago':'Recebimento a conferir')}
+                  statusTone={isPlatformManagedPayment(order)?'text-sky-300':paymentConfirmed?'text-emerald-300':'text-amber-300'}
                   statusIcon={<PaymentIcon size={12} aria-hidden="true"/>}
                   extra={order.drinks?.trim()?<span className="mt-1 block break-words text-[11px] text-zinc-400">{order.drinks}</span>:null}
                   onOpen={() => router.push(withCurrentOperationalReturnTo(`/entregas/details?id=${encodeURIComponent(order.id)}&date=${encodeURIComponent(selectedDateKey)}`,true))}/>;

@@ -86,7 +86,7 @@ import { kickR76KitchenStage, kickSiteKitchenStage, kickSitePickupStage } from '
 import { r76KitchenPlan } from '@/lib/integration/r76KitchenPolicy';
 import { isManualMarketplacePickup } from '@/lib/integration/manualPickupPolicy';
 import { detailActionState } from '@/lib/operation/detail-action-state';
-import { deriveDeliveryPaymentState } from '@/lib/delivery-finance';
+import { isPlatformManagedPayment, deriveDeliveryPaymentState } from '@/lib/delivery-finance';
 import { OrderFinanceSummary } from '@/components/operation/OrderFinanceSummary';
 import { ObservationQuickEdit } from '@/components/deliveries/ObservationQuickEdit';
 import { LearnedDestinationCard } from '@/components/customers/LearnedDestinationCard';
@@ -192,7 +192,7 @@ function DeliveryDetailsContent() {
   const orderTabs: OrderDetailTab[] = ['pedido', ...(customer && isTrackingOwner && !isOperationalCustomer(customer) ? ['cliente' as const] : []), ...(isTrackingOwner ? ['mensagens' as const] : [])];
   const orderTab: OrderDetailTab = orderTabs.includes(orderTabRaw) ? orderTabRaw : 'pedido';
   // Pendência crítica nunca fica escondida: aba Pedido sinaliza Pix aguardando conferência.
-  const orderTabAttention: OrderDetailTab[] = !cancelled && mode !== 'external_delivery' && delivery.payment_method === 'pix' && !paymentConfirmed ? ['pedido'] : [];
+  const orderTabAttention: OrderDetailTab[] = !cancelled && !isPlatformManagedPayment(delivery) && delivery.payment_method === 'pix' && !paymentConfirmed ? ['pedido'] : [];
   const isCardPickup = mode === 'pickup' && ['cartao', 'cartao_credito', 'cartao_debito'].includes(delivery.payment_method||'');
   const logistics = isDeliveryFulfillment(delivery);
   const modeLabel = fulfillmentLabel(delivery);
@@ -243,7 +243,7 @@ function DeliveryDetailsContent() {
   (delivery.destination_history||[]).forEach((item,index)=>{const at=firstValidTimestamp(item.at);if(at)historyRows.set('destination-'+index,{key:'destination-'+index,label:'Localização ou referência atualizada',at,Icon:RotateCcw,tone:'text-sky-300',detail:item.source==='site'?'Enviada pelo cliente no Site':item.source==='ligacao'?'Informada por ligação':item.source==='whatsapp'?'Informada pelo WhatsApp':'Informada ao operador'});});
   const chronologicalHistory=[...historyRows.values()].sort((a,b)=>a.at.getTime()-b.at.getTime()||a.key.localeCompare(b.key));
 
-  const canConfirmPix=mode!=='external_delivery'&&isTrackingOwner&&!cancelled&&delivery.payment_method==='pix'&&!paymentConfirmed&&!delivery.payment_splits?.length&&Number.isFinite(customerCharge)&&customerCharge>0&&(delivery.source_system==='dfl_site'||(!delivery.external_order_id&&!delivery.operational_dismissed_at&&!delivery.developer_test&&!delivery.owner_order_context));
+  const canConfirmPix=mode!=='external_delivery'&&!delivery.receipt_authority&&isTrackingOwner&&!cancelled&&delivery.payment_method==='pix'&&!paymentConfirmed&&!delivery.payment_splits?.length&&Number.isFinite(customerCharge)&&customerCharge>0&&(delivery.source_system==='dfl_site'||(!delivery.external_order_id&&!delivery.operational_dismissed_at&&!delivery.developer_test&&!delivery.owner_order_context));
   const canRequestPixNotice=delivery.source_system==='dfl_site'||(!delivery.completed&&delivery.notify_whatsapp===true&&delivery.manual_messaging_opt_in_v1===true&&['delivery','pickup'].includes(mode));
   const confirmPixReceipt=async()=>{
     if(!canConfirmPix||pixConfirmLock.current)return;
@@ -601,7 +601,7 @@ function DeliveryDetailsContent() {
       }
     }
 
-    const skipsIfoodCode = (mode==='external_delivery'&&delivery.payment_method===null)||delivery.payment_method === 'dinheiro' || delivery.payment_method?.includes('cartao');
+    const skipsIfoodCode = mode==='external_delivery'||delivery.payment_method === 'dinheiro' || delivery.payment_method?.includes('cartao');
     if (isIfood && !skipsIfoodCode && !savedConfirmationCode) {
       setInputCode('');
       setIsIfoodModalOpen(true);
@@ -669,10 +669,10 @@ function DeliveryDetailsContent() {
           note={cancelled ? <p className="mt-1 text-xs text-zinc-500">Valor original: {money(customerCharge)}</p> : subsidy > 0 ? <p className="mt-1 text-[10px] text-zinc-500">Total econômico {money(delivery.value)} · iFood {money(subsidy)}</p> : null}
           status={<>
             <span className="inline-flex items-center justify-end gap-1.5 first-letter:uppercase">
-              {mode==='external_delivery'?<ShoppingBag size={15}/>:<PaymentIcon size={15}/>}
-              {mode==='external_delivery'?'Recebimento pela plataforma':paymentConfirmed ? (delivery.payment_method==='pix'?'Pix confirmado':'Pagamento confirmado') : isCardPickup && delivery.completed ? 'Cartão · recebimento a conferir' : ({pix:'Pix',cartao:'Cartão',dinheiro:'Dinheiro'} as Record<string,string>)[delivery.payment_method||'']||delivery.payment_method}
+              {isPlatformManagedPayment(delivery)?<ShoppingBag size={15}/>:<PaymentIcon size={15}/>}
+              {isPlatformManagedPayment(delivery)?'Recebimento pela plataforma':paymentConfirmed ? (delivery.payment_method==='pix'?'Pix confirmado':'Pagamento confirmado') : isCardPickup && delivery.completed ? 'Cartão · recebimento a conferir' : ({pix:'Pix',cartao:'Cartão',dinheiro:'Dinheiro'} as Record<string,string>)[delivery.payment_method||'']||delivery.payment_method}
             </span>
-            {paymentConfirmed && !cancelled && mode!=='external_delivery' && <span className="mt-0.5 block text-xs font-normal text-zinc-500">{redeliveryFeeDueCents(delivery) ? 'Não cobrar o pedido de novo' : 'Não cobrar'}</span>}
+            {paymentConfirmed && !cancelled && !isPlatformManagedPayment(delivery) && <span className="mt-0.5 block text-xs font-normal text-zinc-500">{redeliveryFeeDueCents(delivery) ? 'Não cobrar o pedido de novo' : 'Não cobrar'}</span>}
           </>} />
       </section>
 

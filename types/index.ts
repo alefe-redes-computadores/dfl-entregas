@@ -436,6 +436,10 @@ export interface Delivery {
   fulfillment_mode?: FulfillmentMode; // legado sem campo = delivery
   /** Responsável físico pela entrega. Ausente em registros legados = DFL. */
   logistics_provider?: LogisticsProvider;
+  /** Entrega feita pela plataforma com pagamento recebido pela loja. Ausente = plataforma. */
+  receipt_authority?: 'store' | null;
+  /** Correção rastreável de um recebimento registrado por engano como sendo da loja. */
+  receipt_correction?: { at: string; actor_uid: string; previous_payment_method: PaymentMethod | null; previous_payment_state: DeliveryPaymentState | null; previous_is_paid: boolean };
   /** Prontidão real da retirada; não equivale à conclusão. */
   pickup_ready_at?: string | null;
   /** Etapas de cozinha confirmadas manualmente, nunca deduzidas pela saída da rota. */
