@@ -59,3 +59,11 @@ for(const call of ['redelivery_request:decided','acceptManualFee(delivery)','reg
 }
 assert.match(fs.readFileSync(path.join(root,'store/useAppStore.ts'),'utf8'),/const criticalOperation = .*expectedUpdatedAt!==undefined/);
 console.log('Retorno: revisão exigida nas cinco gravações PASS');
+
+// Ficha do pedido que voltou: leva ao retorno e não oferece a baixa como próximo passo.
+{
+  const detail = require('node:fs').readFileSync('app/entregas/details/page.tsx', 'utf8');
+  require('node:assert/strict').match(detail, /returnedToStore = !cancelled && isAwaitingRedelivery\(delivery\)/);
+  require('node:assert/strict').match(detail, /\{!returnedToStore && <section[^>]*aria-label="Ação operacional do pedido"/);
+  require('node:assert/strict').match(detail, /Resolver retorno/);
+}

@@ -94,6 +94,8 @@ import { OrderFinanceSummary } from '@/components/operation/OrderFinanceSummary'
 import { ObservationQuickEdit } from '@/components/deliveries/ObservationQuickEdit';
 import { LearnedDestinationCard } from '@/components/customers/LearnedDestinationCard';
 import { redeliveryFeeDueCents } from '@/lib/delivery-finance';
+import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
+import { deliveryAttemptLabel } from '@/lib/delivery-attempts';
 import { knownDeliveryFee } from '@/lib/operation/delivery-fee';
 import {OrderCommunicationPanel} from '@/components/messaging/OrderCommunicationPanel';
 import {orderRecipient,maskContact} from '@/lib/operation/order-contact-scope';
@@ -158,6 +160,7 @@ function DeliveryDetailsContent() {
   const [isMarkingReady, setIsMarkingReady] = useState(false);
   const [isMarkingKitchen, setIsMarkingKitchen] = useState(false);
   const [confirmCardPaymentOpen, setConfirmCardPaymentOpen] = useState(false);
+  const [confirmReturnedDone, setConfirmReturnedDone] = useState(false);
   const [confirmCardPaymentBusy, setConfirmCardPaymentBusy] = useState(false);
   const cardPaymentLock = useRef(false);
   const readyLock = useRef(false);
@@ -290,6 +293,8 @@ function DeliveryDetailsContent() {
   const confirmationReturn =
     `/entregas/details?id=${encodeURIComponent(delivery.id)}${dateSuffix}`;
   const routeIsClosed = logistics && route?.status === 'fechada';
+  // Pedido que voltou está na loja: a ficha leva ao retorno, sem sugerir a baixa como próximo passo.
+  const returnedToStore = !cancelled && isAwaitingRedelivery(delivery);
   const operationalStartedAt = route ? routeStartedAt(route) : '';
   const routeNotStarted =
     logistics && (!route || (route.status === 'aberta' && !operationalStartedAt));
@@ -655,7 +660,7 @@ function DeliveryDetailsContent() {
             <p className="mt-0.5 flex items-center gap-1.5 text-xs text-zinc-500"><ModeIcon size={13} aria-hidden="true"/>{deliveryShortChannel(channel)} · {modeLabel}</p>
           </div>
           <span className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-black ${cancelled ? 'bg-red-500/15 text-red-300' : delivery.completed ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300'}`}>
-            {cancelled ? 'Cancelado' : delivery.completed ? (logistics ? 'Entregue' : 'Concluído') : mode === 'pickup' && delivery.pickup_ready_at ? 'Pronto' : logistics && operationalStartedAt ? 'Em rota' : channel === 'site' && logistics ? (route ? 'Aguardando saída' : 'Aguardando rota') : 'Pendente'}
+            {cancelled ? 'Cancelado' : returnedToStore ? 'Voltou à loja' : delivery.completed ? (logistics ? 'Entregue' : 'Concluído') : mode === 'pickup' && delivery.pickup_ready_at ? 'Pronto' : logistics && operationalStartedAt ? 'Em rota' : channel === 'site' && logistics ? (route ? 'Aguardando saída' : 'Aguardando rota') : 'Pendente'}
           </span>
           {channel === 'site' && delivery.external_order_id && (
             <button type="button" onClick={() => void openDflAdmin()} disabled={openingAdmin} aria-label="Abrir pedido no DFL Admin" title="Abrir pedido no DFL Admin" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-sky-300 active:bg-zinc-900 disabled:opacity-50">
@@ -683,7 +688,7 @@ function DeliveryDetailsContent() {
 
       <OrderDetailTabBar value={orderTab} onChange={setOrderTab} available={orderTabs} attention={orderTabAttention}/>
       <OrderDetailPane tab="pedido" active={orderTab}>
-      {isTrackingOwner && !privateView && mode==='delivery' && route && routeStartedAt(route) && !cancelled && !delivery.completed && <TrackingLinkLine deliveryId={delivery.id}/>}
+      {isTrackingOwner && !privateView && mode==='delivery' && route && routeStartedAt(route) && !cancelled && !delivery.completed && !returnedToStore && <TrackingLinkLine deliveryId={delivery.id}/>}
       {isTrackingOwner && !privateView && mode==='delivery' && route && !cancelled && !delivery.completed && (() => {
         const message = previewOpen ? deliveryMessageText(delivery,customer?.name,undefined,[delivery],
           typeof delivery.order_index==='number'?delivery.order_index+1:undefined,
@@ -918,7 +923,13 @@ function DeliveryDetailsContent() {
           {mode==='pickup'? <button type="button" onClick={()=>void markPickupReady()} disabled={hasPendingPreparationReview(delivery)||!canSetReady||isMarkingReady||isMarkingKitchen||!(delivery.preparation_started_at||siteKitchenPreparing)} className="min-h-12 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-2 text-xs font-black text-emerald-200 disabled:opacity-50">{isMarkingReady?'Registrando…':'Marcar pronto'}</button> : <button type="button" onClick={()=>void markKitchenStage('ready')} disabled={hasPendingPreparationReview(delivery)||isMarkingKitchen||!(delivery.preparation_started_at||siteKitchenPreparing)||Boolean(delivery.preparation_ready_at)||siteKitchenReady} className="min-h-12 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-2 text-xs font-black text-emerald-200 disabled:opacity-50">{delivery.preparation_ready_at||siteKitchenReady?'Pronto confirmado':'Marcar pronto'}</button>}
         </div>
       </section>}
-      <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-4" aria-label="Ação operacional do pedido">
+      {returnedToStore && <section className="rounded-[24px] border border-amber-500/25 bg-amber-500/[.06] p-4" aria-label="Retorno à loja">
+        <p className="flex items-center gap-2 text-sm font-black text-amber-200"><RotateCcw size={18} aria-hidden="true"/>Este pedido voltou para a loja</p>
+        <p className="mt-1 text-xs text-zinc-400">{deliveryAttemptLabel(delivery.return_to_store!.reason)} · {dateTime(delivery.return_to_store!.at)}</p>
+        <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/entregas/retornos',true))} className="mt-3 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-amber-400 px-4 text-sm font-black text-zinc-950 active:scale-[0.99]">Resolver retorno<ChevronRight size={17} aria-hidden="true"/></button>
+        <button type="button" onClick={()=>{if(!confirmReturnedDone){setConfirmReturnedDone(true);return;}setConfirmReturnedDone(false);handleCompletionAction();}} disabled={isCompleting} className="mt-2 min-h-11 w-full rounded-xl px-3 text-xs font-bold text-zinc-400 active:bg-zinc-800 disabled:opacity-40">{confirmReturnedDone ? 'Toque de novo para confirmar a entrega' : 'O cliente já recebeu este pedido'}</button>
+      </section>}
+      {!returnedToStore && <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-4" aria-label="Ação operacional do pedido">
         {(!delivery.completed || cancelled) && <div className="mb-4 flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[10px] font-black text-zinc-500">{delivery.completed||cancelled?'Encerramento':'Próximo passo'}</p>
@@ -998,7 +1009,7 @@ function DeliveryDetailsContent() {
           <p className="mt-3 text-[11px] leading-relaxed text-zinc-500">Pedido do Site · prontidão sincronizada pelo fluxo comercial existente. Não usa o produtor manual.</p>
         )}
         {logistics && route && !cancelled && !delivery.completed && <div className="mt-2"><AttemptEntry route={route} deliveries={[delivery]} /></div>}
-      </section>
+      </section>}
 
       </OrderDetailPane>
       <nav aria-label="Ações do pedido" data-dfl-hide-on-keyboard className="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-800 bg-zinc-950/95 px-3 pb-[max(10px,env(safe-area-inset-bottom))] pt-2 backdrop-blur">
