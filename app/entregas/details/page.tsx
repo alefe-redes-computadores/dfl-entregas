@@ -87,6 +87,7 @@ import { r76KitchenPlan } from '@/lib/integration/r76KitchenPolicy';
 import { isManualMarketplacePickup } from '@/lib/integration/manualPickupPolicy';
 import { detailActionState } from '@/lib/operation/detail-action-state';
 import { isPlatformManagedPayment, deriveDeliveryPaymentState } from '@/lib/delivery-finance';
+import { receiptPaymentLabel } from '@/lib/settlement-receipt-presentation';
 import { OrderFinanceSummary } from '@/components/operation/OrderFinanceSummary';
 import { ObservationQuickEdit } from '@/components/deliveries/ObservationQuickEdit';
 import { LearnedDestinationCard } from '@/components/customers/LearnedDestinationCard';
@@ -670,8 +671,9 @@ function DeliveryDetailsContent() {
           status={<>
             <span className="inline-flex items-center justify-end gap-1.5 first-letter:uppercase">
               {isPlatformManagedPayment(delivery)?<ShoppingBag size={15}/>:<PaymentIcon size={15}/>}
-              {isPlatformManagedPayment(delivery)?'Recebimento pela plataforma':paymentConfirmed ? (delivery.payment_method==='pix'?'Pix confirmado':'Pagamento confirmado') : isCardPickup && delivery.completed ? 'Cartão · recebimento a conferir' : ({pix:'Pix',cartao:'Cartão',dinheiro:'Dinheiro'} as Record<string,string>)[delivery.payment_method||'']||delivery.payment_method}
+              {isPlatformManagedPayment(delivery)?'Recebimento pela plataforma':delivery.payment_splits?.length?'Dividido':paymentConfirmed ? (delivery.payment_method==='pix'?'Pix confirmado':'Pagamento confirmado') : isCardPickup && delivery.completed ? 'Cartão · recebimento a conferir' : ({pix:'Pix',cartao:'Cartão',dinheiro:'Dinheiro'} as Record<string,string>)[delivery.payment_method||'']||delivery.payment_method}
             </span>
+            {!isPlatformManagedPayment(delivery) && delivery.payment_splits?.map(part => <span key={part.method} data-split-part={part.method} className="mt-0.5 block text-xs font-normal tabular-nums text-zinc-300">{receiptPaymentLabel(part.method)} {money(part.amountCents / 100)}</span>)}
             {paymentConfirmed && !cancelled && !isPlatformManagedPayment(delivery) && <span className="mt-0.5 block text-xs font-normal text-zinc-500">{redeliveryFeeDueCents(delivery) ? 'Não cobrar o pedido de novo' : 'Não cobrar'}</span>}
           </>} />
       </section>

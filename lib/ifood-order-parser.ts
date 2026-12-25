@@ -1,6 +1,12 @@
 import type { Delivery } from '@/types';
 import { canonicalizeOperationalAddress } from '@/lib/operational-address';
 
+/** "30 reais" é o mesmo valor que "R$ 30,00"; só a escrita muda, nada é inferido. */
+export function normalizeSpokenMoney(raw: string): string {
+  return raw.replace(/(R\$\s*)?(?<![\d.,])(\d{1,3}(?:\.\d{3})+|\d{1,6})(?:,(\d{2}))?[ \t]*(?:reais|real)(?![\p{L}])/giu,
+    (_all, _symbol, whole: string, cents?: string) => `R$ ${whole},${cents || '00'}`);
+}
+
 export interface IfoodParserContext {
   knownNeighborhoods?: string[];
   knownCustomerNames?: string[];
@@ -124,6 +130,8 @@ const OBS_PREFIX =
 
 const INSTRUCTION =
   /\b(?:ap(?:to|artamento)?\.?|bloco|casa|fundos|andar|sala|lote|quadra|port[aã]o|interfone|ligar|chamar|entrada|esquina|em frente|ao lado|pr[oó]ximo|casa de|deixar|tocar|buzinar|sem cebola|sem salada|retirar|adicionar|caprichar|separar|mandar|enviar)\b/i;
+
+const ITEM_LINE = /^\s*\d{1,2}\s*[x×]\s+\p{L}/iu;
 
 const DRINK_WORD =
   /\b(?:bebida|bebidas|coca(?:-cola)?|guaran[aá]|fanta|sprite|suco|refrigerante|cerveja|heineken|[aá]gua(?:\s+mineral)?|schweppes|del\s+valle|kuat|pepsi)\b/i;
@@ -454,9 +462,16 @@ function parsePayment(
     return;
   }
 
-  if (pix || explicitPaid) {
+  if (pix) {
     result.paymentMethod = 'pix';
     result.isPaid = explicitPaid;
+    result.changeFor = '';
+    return;
+  }
+
+  // "Pago" informa a situação, não a forma: nunca se inventa Pix nem Dinheiro.
+  if (explicitPaid) {
+    result.isPaid = true;
     result.changeFor = '';
   }
 }
@@ -716,6 +731,7 @@ export function parseIfoodOrderText(
   context: IfoodParserContext = {},
 ): ParsedIfoodOrder {
   const result = emptyResult();
+  text = normalizeSpokenMoney(text);
 
   const lines = text
     .split(/\r?\n/)
@@ -861,6 +877,11 @@ export function parseIfoodOrderText(
       addUnique(result.observations,line.replace(OBS_PREFIX,''));
       return;
     }
+    // Linha de item do pedido é observação, jamais endereço ou cliente.
+    if (ITEM_LINE.test(line) && !STREET.test(line) && !DRINK_WORD.test(line)) {
+      addUnique(result.observations, line);
+      return;
+    }
     // Endereço vem antes de bebida para impedir que "123 Lote..."
     // ou textos semelhantes sejam classificados como volume.
     if (looksLikeAddress(line)) {
@@ -870,7 +891,8 @@ export function parseIfoodOrderText(
         neighborhood || longestKnownMatch(original,context.knownNeighborhoods) || undefined,
       );
 
-      if (parsedAddress) {
+      // Uma linha de item ("1x Combo - Casa 2") não substitui um endereço com logradouro.
+      if (parsedAddress && (STREET.test(line) || !result.address || !STREET.test(result.address))) {
         result.address = parsedAddress;
       }
 
