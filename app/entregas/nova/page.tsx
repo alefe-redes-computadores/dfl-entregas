@@ -74,6 +74,7 @@ import { DeliveryDestination } from '@/components/deliveries/form/DeliveryDestin
 import { DeliveryExtras } from '@/components/deliveries/form/DeliveryExtras';
 import { DeliveryTotalBar } from '@/components/deliveries/form/DeliveryTotalBar';
 import { ChangeForField, ManualItemsField, PaymentChoice, PlatformReceiptNotice, PrepaidSwitch, SplitPaymentFields } from '@/components/deliveries/form/DeliveryPayment';
+import { ImportPreview, PlatformImport } from '@/components/deliveries/form/PlatformImport';
 import { DeliveryValueFields } from '@/components/deliveries/form/DeliveryValueFields';
 import { OrderIdentification } from '@/components/deliveries/form/OrderIdentification';
 import type { Delivery, OrderOrigin, Customer, FulfillmentMode } from '@/types';
@@ -1060,42 +1061,12 @@ const [routeId, setRouteId] = useState(requestedRouteId);
       )}
 
       {isMarketplace && isParserOpen && (
-        <div className={`flex flex-col gap-3 rounded-[24px] border bg-zinc-900/70 p-4 animate-in fade-in ${isKeeta ? 'border-keeta/25' : isFood99 ? 'border-amber-400/25' : 'border-red-500/20'}`}>
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-sm font-bold text-zinc-50"><Zap size={18} className="text-amber-300" aria-hidden="true" />Importar com Ligeiro</h2>
-            <button type="button" onClick={handlePasteFromClipboard} className="flex min-h-11 items-center gap-1.5 rounded-full px-2 text-xs font-bold text-sky-300 active:scale-95"><ClipboardPaste size={14} aria-hidden="true" />Colar do Celular</button>
-          </div>
-
-          <textarea
-            aria-label={isKeeta ? 'Texto do pedido Keeta' : isFood99 ? 'Texto do pedido 99Food' : 'Texto do pedido iFood'}
-            ref={parserInputRef}
-            rows={3}
-            placeholder={isKeeta ? 'Cole o pedido do Keeta' : isFood99 ? 'Cole o pedido do 99Food' : 'Cole o pedido do iFood'}
-            value={magicText}
-            onChange={(e) => setMagicText(e.target.value)}
-            data-dfl-parser-input="true"
-            className="w-full resize-none rounded-2xl border border-zinc-700 bg-transparent p-4 text-sm text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-sky-400"
-          />
-
-
-          {(isFood99||isKeeta) && magicText.trim() && (
-              <section data-marketplace-preview aria-label={isKeeta?'Prévia do pedido Keeta':'Prévia do pedido 99Food'} role="status" aria-busy={parserUpdating} className="mt-3 rounded-2xl bg-zinc-900/70 px-3 py-2 text-xs">
-                {parserUpdating?'Atualizando leitura…':!liveParsedOrders.length?'Confira a origem e cole um pedido por vez.':(()=>{
-                  const parsed=liveParsedOrders[0],amount=parsed.customerCharge||parsed.value;
-                  const fields=[
-                    ['Pedido',parsed.orderId],['Cliente',parsed.customerName],
-                    ['Valor',amount&&!parsed.financialReview?'R$ '+amount:''],
-                    ['Pagamento',parsed.paymentReview?'':platformManaged?'Pela plataforma':parsed.paymentMethod||''],
-                  ];
-                  if(parsed.drinks.length)fields.push(['Bebidas',parsed.drinks.join(', ')]);
-                  if(parsed.observations.length)fields.push(['Observações',parsed.observations.join(' · ')]);
-                  return <><p className="py-1 font-bold text-zinc-200">Informações identificadas · {fields.slice(0,3).filter(([,v])=>v).length}/3</p>
-                  <dl className="divide-y divide-zinc-800">{fields.map(([label,v])=><div key={label} className="flex items-center justify-between gap-3 py-2"><dt className="text-zinc-400">{label}</dt><dd className={v?'break-words text-right font-semibold text-zinc-100':'text-amber-300'}>{v||'Revisar'}</dd></div>)}</dl>
-                  {liveParseQuality.issues.some(item=>item.fields.includes('endereço'))&&<p className="text-amber-300">Informe o endereço da entrega.</p>}</>;
-                })()}
-              </section>
-            )}
-            {!isFood99 && !isKeeta && magicText.trim().length > 0 && (
+        <PlatformImport origin={origin} text={magicText} onText={setMagicText} onPaste={handlePasteFromClipboard} onRead={handleExecuteMagicParse} inputRef={parserInputRef} note="Revise os dados encontrados antes de cadastrar.">
+          {(isFood99||isKeeta) && magicText.trim() && <ImportPreview origin={origin} updating={parserUpdating} parsed={liveParsedOrders[0]}
+            paymentLabel={liveParsedOrders[0]&&!liveParsedOrders[0].paymentReview?(platformManaged?'Pela plataforma':liveParsedOrders[0].paymentMethod||''):''}
+            drinks={liveParsedOrders[0]?.drinks.join(', ')||''}
+            warning={liveParseQuality.issues.some(item=>item.fields.includes('endereço'))?'Informe o endereço da entrega.':undefined} />}
+          {!isFood99 && !isKeeta && magicText.trim().length > 0 && (
             <div ref={parserGuideRef} aria-busy={parserUpdating} className="dfl-parser-guide sticky top-[calc(var(--dfl-safe-top)+8px)] z-20 rounded-2xl border border-zinc-700/80 bg-zinc-950/95 p-3 shadow-2xl backdrop-blur-xl">
               <div className="flex items-center justify-between gap-2"><p className="text-[10px] font-black text-zinc-400">Guia de preenchimento</p><span className="text-[9px] font-bold text-zinc-600">revisão dos dados</span></div>
               <div className="mt-2 flex items-center justify-between gap-2">
@@ -1129,19 +1100,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
               {liveParsedOrders.length>1&&<p className="mt-2 text-[9px] font-bold text-violet-300">{liveParsedOrders.length} {liveParsedOrders.length===1?'pedido detectado':'pedidos detectados'} · revisão individual antes de salvar</p>}
             </div>
           )}
-
-          <div className="px-1 text-[11px] leading-relaxed text-zinc-500">{isKeeta ? 'Exemplo Keeta: Pedido: K-12345 · Cliente: Maria · Total: R$ 42,00 · Bebidas: Kuat' : isFood99 ? 'Exemplo 99Food: 123456 · Cliente Maria · Pago no app · R$ 42,00' : 'Modelo iFood: #1234 12345678 · Cliente · Rua, número, bairro · Pago/Pix/Dinheiro'}</div>
-          <p className="px-1 text-xs text-zinc-400">Revise os dados encontrados antes de cadastrar.</p>
-
-
-          <button
-            type="button"
-            onClick={handleExecuteMagicParse}
-            className="min-h-14 w-full rounded-2xl bg-sky-500/15 text-sm font-bold text-sky-200 active:scale-[.98]"
-          >
-            Identificar informações do pedido
-          </button>
-        </div>
+        </PlatformImport>
       )}
 
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">

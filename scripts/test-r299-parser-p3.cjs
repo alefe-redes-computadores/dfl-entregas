@@ -66,17 +66,20 @@ const novo=read('app/entregas/nova/page.tsx'),edita=read('app/entregas/editar/pa
 for(const marker of [
  "origin !== 'loja' && (",'parseMarketplaceText(origin, magicText)',
  "if (origin === 'ifood' && parsed.ifoodId)", "if (origin === 'ifood' && parsed.confirmationCode)",
- "origin==='keeta'?'border-keeta/25", "origin==='food99'?'border-amber-400/25",
- 'marketplacePreview?.customerName','useDeferredValue(magicText)',
+ '<PlatformImport',
+ 'parsed={marketplacePreview}','useDeferredValue(magicText)',
  'normalizeBeverageList(parsed.drinks)', '<DeliveryExtras', 'urgent={isUrgent}', 'testRecord={excludeFromReports}',
 ])check('editar preserva '+marker,edita.includes(marker));
 for(const marker of [
- 'normalizeBeverageList(item.drinks)',"isKeeta ? 'border-keeta/25",'<DeliveryExtras','operationalRecord={excludeCustomerMetrics}',
+ 'normalizeBeverageList(item.drinks)','<PlatformImport','<DeliveryExtras','operationalRecord={excludeCustomerMetrics}',
 'ownerIdentityAmongDrafts && <section',
  'if (isKeeta&&parsed.paymentMethod&&!parsed.paymentReview) setKeetaMethodKnown(true)',
 ])check('novo preserva '+marker,novo.includes(marker));
 const extras=read('components/deliveries/form/DeliveryExtras.tsx');
 for(const marker of ['Opções adicionais','Registro de teste','Registro operacional',"urgent ? 'Urgente' : ''","operationalRecord ? 'Registro operacional' : ''"])check('opções compartilhadas '+marker,extras.includes(marker));
+const importer=read('components/deliveries/form/PlatformImport.tsx');
+for(const marker of ["origin === 'keeta' ? 'border-keeta/25'","origin === 'food99' ? 'border-amber-400/25'"])check('importador compartilhado '+marker,importer.includes(marker));
+check('importador compartilhado mostra o cliente lido',importer.includes("['Cliente', parsed.customerName]"));
 check('Gate P1 e P2 mantidos',read('scripts/pre-apk.cjs').includes('test-r299-core-p1.cjs')&&read('scripts/pre-apk.cjs').includes('test-r299-clientes-p2.cjs'));
 check('Gate P3 registrado',read('scripts/pre-apk.cjs').includes('test-r299-parser-p3.cjs'));
 check('Sem chamadas remotas novas em utilitários',!/\b(fetch|setDoc|getDocs|onSnapshot|runTransaction)\s*\(/.test(read('lib/operation/beverage-normalization.ts')+read('lib/operation/marketplace-text-parser.ts')));

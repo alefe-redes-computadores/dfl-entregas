@@ -7,7 +7,7 @@ ok(nav.includes("pathname === '/loja'"),'loja contextual');
 ok(nav.includes("label: 'Caixa de entrada'") && nav.includes("label: 'Novo pedido'"),'botao da loja');
 const create=read('app/entregas/nova/page.tsx');
 ok(create.includes("setIsParserOpen(false);")&&create.includes('Rascunho carregado da Caixa de Entrada'),'caixa preenche e recolhe leitor');
-ok(create.includes('Prévia do pedido 99Food') && create.includes('data-marketplace-preview') && create.includes('isFood99||isKeeta') && create.includes('Pela plataforma'), '99Food leitor especializado');
+ok(create.includes('<ImportPreview origin={origin}') && create.includes('isFood99||isKeeta') && create.includes('Pela plataforma') && require('node:fs').readFileSync('components/deliveries/form/PlatformImport.tsx','utf8').includes('Prévia do pedido ${platformName(origin)}') && require('node:fs').readFileSync('components/deliveries/form/PlatformImport.tsx','utf8').includes('data-marketplace-preview'), '99Food leitor especializado');
 ok(create.includes("defaultMarketplaceFulfillment(marketplaceModes,'food99')") && create.includes("defaultMarketplaceFulfillment(marketplaceModes, 'ifood')")&&create.includes('marketplaceModeTouched.current'),'modalidades por canal na autoridade comum');
 const store=read('store/useAppStore.ts');
 ok(store.includes('marketplaceDeliveryModes')&&store.includes('motoboyConfirmsIfood'),'configuracoes e fila iFood');
@@ -33,7 +33,7 @@ for (const n of ['34987654321','3498765432']) {let shown='';for(const digit of n
 ok(normalizeBrazilPhone('3498765432')==='34998765432','DDD + oito digitos e normalizado somente ao salvar');
 ok(formatBrazilPhone('+55 (34) 98765-4321')==='(34) 98765-4321','numero colado com DDI nao perde digitos');
 ok(create.includes('isSyncing && !hasHydrated') && create.includes('findOrCreateCustomer'),'sync em segundo plano nao bloqueia formulario hidratado');
-ok(create.includes("fields.push(['Bebidas',parsed.drinks.join")&&create.includes('Prévia do pedido 99Food'),'99Food identifica bebidas junto ao cliente e pagamento');
+ok(create.includes("drinks={liveParsedOrders[0]?.drinks.join(', ')")&&require('node:fs').readFileSync('components/deliveries/form/PlatformImport.tsx','utf8').includes("fields.push(['Bebidas', drinks])")&&require('node:fs').readFileSync('components/deliveries/form/PlatformImport.tsx','utf8').includes("['Cliente', parsed.customerName]"),'99Food identifica bebidas junto ao cliente e pagamento');
 for(const file of ['components/layout/BottomNav.tsx','components/motoboys/MotoboyForm.tsx','components/home/DeliveryCard.tsx','app/entregas/nova/page.tsx','app/loja/page.tsx','app/relatorios/page.tsx','app/confirmacoes/page.tsx','app/loja/caixa-de-entrada/page.tsx']){
  const s=ts.createSourceFile(file,read(file),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
  assert.equal(s.parseDiagnostics.length,0,`TSX syntax: ${file}`);count++;

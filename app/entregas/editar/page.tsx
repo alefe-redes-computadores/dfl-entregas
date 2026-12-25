@@ -39,6 +39,7 @@ import { DeliveryDestination } from '@/components/deliveries/form/DeliveryDestin
 import { DeliveryExtras } from '@/components/deliveries/form/DeliveryExtras';
 import { DeliveryTotalBar } from '@/components/deliveries/form/DeliveryTotalBar';
 import { ChangeForField, ManualItemsField, PaymentChoice, PlatformReceiptNotice, PrepaidSwitch, SplitPaymentFields } from '@/components/deliveries/form/DeliveryPayment';
+import { ImportPreview, PlatformImport } from '@/components/deliveries/form/PlatformImport';
 import { DeliveryValueFields } from '@/components/deliveries/form/DeliveryValueFields';
 import { OrderIdentification } from '@/components/deliveries/form/OrderIdentification';
 import type { CustomerPhone, CustomerAddress } from '@/types';
@@ -1111,45 +1112,11 @@ const [routeId, setRouteId] = useState('');
 
       {/* R299: leitor unico por canal, tambem na edicao */}
       {origin !== 'loja' && (
-        <div className={`flex flex-col gap-3 rounded-[24px] border p-4 animate-in fade-in ${origin==='keeta'?'border-keeta/25 bg-gradient-to-b from-keeta/10 to-zinc-900/40':origin==='food99'?'border-amber-400/25 bg-gradient-to-b from-amber-400/10 to-zinc-900/40':'border-red-500/20 bg-gradient-to-b from-red-500/10 to-zinc-900/40'}`}>
-          <div className="flex items-center justify-between">
-            <span className={`text-xs font-bold flex items-center gap-1.5 ${origin==='keeta'?'text-keeta-soft':origin==='food99'?'text-amber-300':'text-red-400'}`}>
-              <Sparkles size={14} className="text-amber-400" /> Leitor inteligente do {origin==='keeta'?'Keeta':origin==='food99'?'99Food':'iFood'}
-            </span>
-            <button
-              type="button"
-              onClick={handlePasteFromClipboard}
-              className="flex items-center gap-1 text-[11px] font-bold text-zinc-300 bg-zinc-800/90 hover:bg-zinc-700 px-3 py-1 rounded-full active:scale-95 transition-all shadow-sm"
-            >
-              <ClipboardPaste size={12} className={origin==='keeta'?'text-keeta-soft':origin==='food99'?'text-amber-300':'text-red-400'} /> Colar do Celular
-            </button>
-          </div>
-
-          <textarea
-            rows={3}
-            aria-label={origin==='keeta'?'Texto do pedido Keeta':origin==='food99'?'Texto do pedido 99Food':'Texto do pedido iFood'}
-            placeholder={origin==='keeta'?'Cole aqui o pedido Keeta...':origin==='food99'?'Cole aqui o pedido 99Food...':'Cole aqui o texto do iFood...'}
-            data-dfl-parser-input="true"
-            value={magicText}
-            onChange={(e) => setMagicText(e.target.value)}
-            className="w-full rounded-xl border border-zinc-800 bg-zinc-950/80 p-3 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-red-500/50 outline-none resize-none font-mono"
-          />
-
-           {!!magicText.trim() && <div role="status" className="rounded-xl border border-zinc-700/80 bg-zinc-950/80 p-3 text-[11px] text-zinc-300">
-             <p className="font-bold text-zinc-100">Conferência antes de preencher</p>
-             <div className="mt-2 grid grid-cols-2 gap-2">
-               {([['Pedido',marketplacePreview?.orderId||'Revisar'],['Cliente',marketplacePreview?.customerName||'Revisar'],['Valor',marketplacePreview?.customerCharge||marketplacePreview?.value||'Revisar'],['Bebidas',marketplacePreview?.drinks.length?normalizeBeverageList(marketplacePreview.drinks).join(', '):'Não identificadas']] as const).map(([label,v])=><div key={label} className="min-w-0 rounded-lg border border-zinc-800 p-2"><span className="block text-[10px] text-zinc-500">{label}</span><b className="mt-1 block break-words text-zinc-200">{v}</b></div>)}
-             </div>
-             <p className="mt-2 text-[10px] text-zinc-500">Texto incerto permanece para revisão. Nenhum dado é salvo automaticamente.</p>
-           </div>}
-           <button
-             type="button"
-             onClick={handleExecuteSmartParse}
-            className={`min-h-12 w-full rounded-xl font-bold text-xs flex items-center justify-center gap-2 active:scale-95 transition-all shadow-lg ${origin==='keeta'?'bg-keeta text-zinc-950 shadow-keeta/20':origin==='food99'?'bg-amber-400 text-zinc-950 shadow-amber-500/20':'bg-red-500 hover:bg-red-400 text-white shadow-red-500/20'}`}
-          >
-            <Sparkles size={15} /> Ler pedido e atualizar campos
-          </button>
-        </div>
+        <PlatformImport origin={origin} text={magicText} onText={setMagicText} onPaste={handlePasteFromClipboard} onRead={handleExecuteSmartParse} note="Só preenche os campos; nada muda no pedido até você salvar.">
+          {!!magicText.trim() && <ImportPreview origin={origin} updating={false} parsed={marketplacePreview}
+            paymentLabel={marketplacePreview&&!marketplacePreview.paymentReview?(platformManaged?'Pela plataforma':marketplacePreview.paymentMethod||''):''}
+            drinks={marketplacePreview?.drinks.length?normalizeBeverageList(marketplacePreview.drinks).join(', '):''} />}
+        </PlatformImport>
       )}
 
       <form ref={editFormRef} onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
@@ -1233,6 +1200,8 @@ const [routeId, setRouteId] = useState('');
             subsidyActive={hasIfoodSubsidy} subsidy={ifoodSubsidy} onSubsidy={raw => setIfoodSubsidy(formatCurrencyInput(raw))}
             onSubsidyToggle={() => { setHasIfoodSubsidy(current => !current); if (hasIfoodSubsidy) setIfoodSubsidy(''); }} />
 
+          {origin === 'loja' && <ManualItemsField value={manualOrderItems} onValue={setManualOrderItems} />}
+
           {externalCourier&&<ReceiptAuthorityChoice platformName={origin==='food99'?'99Food':origin==='keeta'?'Keeta':'iFood'} value={receiptChoice} onChange={value=>{setReceiptPick(value);if(value==='store'){setSplitEnabled(false);setReceiptMistake(false);}}}/>}
           {platformManaged&&currentDelivery&&!isPlatformManagedPayment(currentDelivery)&&(currentDelivery.is_paid||currentDelivery.payment_state==='paid')&&<label className="flex items-start gap-3 rounded-2xl bg-amber-500/[.08] p-3 text-xs leading-relaxed text-amber-100">
             <input type="checkbox" checked={receiptMistake} onChange={e=>setReceiptMistake(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0"/>
@@ -1258,7 +1227,7 @@ const [routeId, setRouteId] = useState('');
           {!externalCourier && paymentMethod === 'dinheiro' && !isPaid && !splitEnabled && <ChangeForField value={changeFor} onValue={raw => setChangeFor(formatCurrencyInput(raw))} />}
 
           </>}
-           {origin === 'loja' && <ManualItemsField value={manualOrderItems} onValue={setManualOrderItems} />}
+
         </section>
 
         {fulfillmentMode === 'delivery' && (
