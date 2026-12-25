@@ -7,6 +7,7 @@ import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { canonicalizeOperationalAddress } from '@/lib/operational-address';
 import { normalizeCustomerAddress } from '@/lib/customer-identity';
 import { isDeliveryFulfillment } from '@/lib/delivery-mode';
+import { routeCashFlow } from '@/lib/route-cash-flow';
 import { routeStartedAt } from '@/lib/operational-time';
 import { saoPauloDateKey } from '@/lib/reports/time';
 
@@ -201,4 +202,17 @@ export function revenueExplanation(input:{periodKey:string;current:{count:number
   const byTicket=Math.round((change-byCount)*100)/100;
   const signed=(value:number)=>`${value<0?'−':'+'}${money(Math.abs(value))}`;
   return `Valor dos pedidos ${signed(change)}: ${signed(byCount)} pela quantidade e ${signed(byTicket)} pelo valor médio.`;
+}
+
+/** L08 — rotas ainda na loja com cargas muito diferentes. Só compara; quem move pedido é a pessoa. Pix não entra no dinheiro físico. */
+export function routeBalanceFact(routes:readonly Route[],deliveries:readonly Delivery[]):string|null{
+  const loads=routes.filter(r=>r.status==='aberta'&&!routeStartedAt(r)).map(route=>{
+    const orders=deliveries.filter(d=>d.route_id===route.id&&!d.completed&&!isCancelledSiteDelivery(d));
+    const stops=new Set(orders.map(d=>destinationKey(d)||d.id)).size;
+    return {name:route.name||'Rota',stops,cash:routeCashFlow(orders,route.change_money,'initial_fund_only').customerCharges};
+  }).filter(load=>load.stops>0).sort((a,b)=>b.stops-a.stops||b.cash-a.cash);
+  const most=loads[0],least=loads[loads.length-1];
+  if(loads.length<2||most.stops-least.stops<3)return null;
+  const describe=(load:typeof most)=>`${load.name}: ${load.stops} ${load.stops===1?'parada':'paradas'}, ${money(load.cash)} em dinheiro`;
+  return `Saídas desiguais — ${describe(most)}; ${describe(least)}. Vale redistribuir antes de sair?`;
 }

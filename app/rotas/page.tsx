@@ -1,6 +1,8 @@
 // app/rotas/page.tsx
 'use client';
 import {OperationEmptyState} from '@/components/operation/OperationEmptyState';
+import {LigeiroNote} from '@/components/assistant/LigeiroNote';
+import {routeBalanceFact} from '@/lib/operation/ligeiro-signals';
 import {useFilterDraft} from '@/hooks/useFilterDraft';
 import {FilterSheet,FilterTrigger} from '@/components/ui/FilterSheet';
 import {CreateAction} from '@/components/layout/CreateAction';
@@ -145,6 +147,7 @@ export default function RoutesPage() {
     return { route, linked, completed, state, sortedAt };
   }), [searchedDayRoutes, deliveriesByRoute]);
   const selectRows=useCallback((filter:Filter)=>classifiedRows.filter(({state})=>filter==='todas'||(filter==='abertas'&&state!=='finalizadas')||state===filter),[classifiedRows]);
+  const isPrivacyMode = useAppStore((state) => state.isPrivacyMode);
   const rows = useMemo(() => selectRows(filter).sort((a, b) => {
     if (!Number.isFinite(a.sortedAt)) return Number.isFinite(b.sortedAt) ? 1 : 0;
     if (!Number.isFinite(b.sortedAt)) return -1;
@@ -239,6 +242,8 @@ export default function RoutesPage() {
 
     <p aria-live="polite" className={rows.length !== renderedRows.length || query.trim() || filter !== 'todas' ? 'px-1 text-[10px] text-zinc-500' : 'sr-only'}>{rows.length} rota{rows.length === 1 ? '' : 's'} neste filtro · {renderedRows.length} exibida{renderedRows.length === 1 ? '' : 's'}</p>
     <div className="flex flex-col gap-3">
+      {!isPrivacyMode&&(()=>{const fact=routeBalanceFact(routes,deliveries);return fact?<LigeiroNote domain="rotas" text={fact}/>:null;})()}
+
       {renderedRows.map(({ route, linked, completed, stops, amount, customerCharge, pendingCharge, pendingPayments, state }) => {
         const progress = linked.length ? Math.round((completed / linked.length) * 100) : 0;
         const pending = Math.max(0, linked.length - completed);
