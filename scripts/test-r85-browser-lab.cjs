@@ -503,8 +503,11 @@ try{
     await surface.scrollIntoViewIfNeeded();
     // O arraste vertical deixa inércia: o gesto horizontal só começa com a página parada.
     for(let previous=-1,current=await page.evaluate(()=>window.scrollY);previous!==current;){previous=current;await page.waitForTimeout(250);current=await page.evaluate(()=>window.scrollY);}
+    // O cabeçalho é fixo: "visível se preciso" deixava o topo do cartão atrás dele e o toque caía no cabeçalho.
+    await surface.evaluate(node=>node.scrollIntoView({block:'center',behavior:'instant'}));
     Object.assign(box,await surface.boundingBox());
     y=box.y+Math.min(70,box.height/2);
+    assert(await surface.evaluate((node,[x,yy])=>node.contains(document.elementFromPoint(x,yy)),[box.x+24,y]),'the swipe starts on the stop card, not on an overlay');
     await page.evaluate(()=>{window.__touches=[];for(const n of ['touchstart','touchmove','touchend','touchcancel'])document.addEventListener(n,e=>window.__touches.push(n.slice(5)+(e.cancelable?'':'!')),{capture:true,passive:true});});
     await touch('touchStart',box.x+24);
     for(let step=1;step<=8;step++)await touch('touchMove',box.x+24+step*20);
