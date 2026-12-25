@@ -4,7 +4,6 @@
 import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
-  BrainCircuit,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -13,6 +12,7 @@ import {
   Info,
   type LucideIcon,
 } from 'lucide-react';
+import { LigeiroMark } from '@/components/assistant/LigeiroNote';
 import { selectOperationalHighlights } from '@/lib/delivery-intelligence';
 import { useHiddenInsightsToday } from '@/hooks/useHiddenInsightsToday';
 import type {
@@ -95,8 +95,9 @@ export function ReportIntelligencePanel({
     <section className="overflow-hidden rounded-[28px] border border-violet-500/20 bg-gradient-to-b from-violet-500/[0.08] to-zinc-900/55">
       {/* A descoberta vem primeiro; método e cobertura dos dados ficam sob demanda. */}
       <div className="flex items-center gap-2 px-4 pt-4 text-violet-300">
-        <BrainCircuit size={18} className="shrink-0" />
+        <LigeiroMark domain="clientes" size="sm" />
         <h2 className="min-w-0 font-heading text-base font-black text-zinc-100">Destaques · {periodLabel}</h2>
+        <span className="ml-auto shrink-0 text-[11px] font-semibold">Ligeiro</span>
       </div>
 
       <div className="space-y-2 p-3">

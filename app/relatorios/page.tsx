@@ -42,7 +42,7 @@ import { FilterSheet } from '@/components/ui/FilterSheet';
 import { ReportDrilldownSheet } from '@/components/reports/ReportDrilldownSheet';
 import { ReportIntelligencePanel } from '@/components/reports/ReportIntelligencePanel';
 import { buildReportModel } from '@/lib/reports/buildReportModel';
-import { buildOperationalIntelligence } from '@/lib/delivery-intelligence';
+import { buildOperationalIntelligence, selectOperationalHighlights } from '@/lib/delivery-intelligence';
 import { saoPauloDateKey, todayKey } from '@/lib/reports/time';
 import type {
   DrilldownSelection,
@@ -367,6 +367,7 @@ export default function RelatoriosPage() {
 
         {activeTab === 'financeiro' && (
           <>
+            {revenueWhy && <LigeiroNote domain="financeiro" text={revenueWhy} />}
             <section className="grid grid-cols-2 gap-3">
               <SummaryCard
                 title="Cobrado dos clientes"
@@ -627,6 +628,7 @@ export default function RelatoriosPage() {
 
         {activeTab === 'operacao' && intelligence && (
           <>
+            {(()=>{const top=selectOperationalHighlights(intelligence.insights.filter(i=>i.category==='routes'||i.category==='geography'),{limit:1,minimumSample:5})[0];return top?<LigeiroNote domain="rotas" text={`${top.title}. ${top.summary}`}/>:null;})()}
             <ReportChartCard
               title="Bairros com cobertura cadastrada"
               description="Usa o bairro estruturado do cliente. Endereço com hífen não é usado para inventar bairro."
@@ -950,6 +952,7 @@ export default function RelatoriosPage() {
 
         {activeTab === 'qualidade' && (
           <>
+            {(()=>{const top=[...model.quality].sort((a,b)=>b.count-a.count)[0];return top&&top.count>0?<LigeiroNote domain="clientes" text={`Comece por “${top.label}”: ${top.count} ${top.count===1?'registro':'registros'}. ${top.description}`}/>:null;})()}
             <NeighborhoodAuditPanel customers={customers} />
             <DataQualityCard
               issues={model.quality}

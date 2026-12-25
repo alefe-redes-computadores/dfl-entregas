@@ -38,7 +38,7 @@ export function ligeiroAttention(input:{deliveries:readonly Delivery[];routes:re
   const groups:[readonly ContextualSignal[],(target:string)=>string][]=[
     [routeContextSignals({dateKey:input.dateKey,montando:0,rua:0,prontas:0,troco}),()=>troco.length===1?`/rotas/details?id=${encodeURIComponent(troco[0].id)}`:'/rotas'],
     [routeContextSignals({dateKey:input.dateKey,montando:0,rua:0,prontas:0,retornos}),()=>'/rotas'],
-    [stockContextSignals({zero,low,openPurchases:0}),()=>'/estoque'],
+    [stockContextSignals({zero,low,openPurchases:0}).map(signal=>({...signal,message:stockPriorityAdvice({products:active,movements:input.movements,nowMs})||signal.message})),()=>'/estoque'],
   ];
   // Pedido aberto há mais de 30 dias: o Ligeiro só aponta; quem decide é a loja.
   const antigos=input.deliveries.filter(d=>d.completed!==true&&d.operational_dismissed_at==null&&!isCancelledSiteDelivery(d)&&
