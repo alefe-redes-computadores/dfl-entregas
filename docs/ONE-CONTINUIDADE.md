@@ -208,7 +208,7 @@ Atualização: Movimentar estoque com zero vale como conferência, sem erro e se
 ## 24/12 — GR07 a GR12 (critérios do proprietário)
 
 - GR07 Equipe × Motoboys: vínculo explícito `teamMember.motoboy_id`, confirmado por pessoa e reversível; pessoa nas duas funções conta uma vez e aparece num cartão só. Sem fusão nem exclusão de cadastro. Aguardando certificação. Lacuna: a escala do expediente ainda lista as duas funções separadas.
-- GR08 Despesas: detalhe, edição, exclusão e PDF no aparelho; origem real (compra ou acerto) com atalho; despesa protegida não oferece excluir. Aguardando certificação. Lacuna: anexo de comprovante, que Compras tem, não existe em Despesas.
+- GR08 Despesas: detalhe, edição, exclusão e PDF no aparelho; origem real (compra ou acerto) com atalho; despesa protegida não oferece excluir. Aguardando certificação. Correção de 25/12 (conferido no código): Compras não guarda arquivo de comprovante; o que ela tem é a leitura do cupom para preencher itens (`ReceiptImportSheet`), que não se aplica a uma despesa de valor único. Não há lacuna de anexo entre as duas.
 - GR09 Movimentar estoque (parecer: "Nenhum produto encontrado" com produto de saldo 10): no build avaliado (3cd0cfe3) o texto existe só no seletor de produto da compra; desde f9981df9 ele diz o motivo (arquivado ou já na compra) e a movimentação sem produto oferece a escolha. **Não reproduzido em aparelho: defeito permanece registrado como aberto.**
 - GR10 Retentativas: sem evidência nova nesta rodada; contrato preservado, não concluído.
 - GR12 Desempenho do detalhe da compra: o estouro local foi com servidor de desenvolvimento compilando e testes em paralelo. **Velocidade no aparelho não medida: permanece aberta.**

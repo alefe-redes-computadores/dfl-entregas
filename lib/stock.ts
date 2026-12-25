@@ -22,6 +22,8 @@ export const recentMovements=(items:StockMovement[],productId:string)=>
     .sort((a,b)=>new Date(b.occurred_at).getTime()-new Date(a.occurred_at).getTime());
 
 /** Shared alert and filter predicate; zero balances qualify only when a positive minimum is configured. */
+/** Arquivado é só o que foi marcado assim: produto antigo sem a marca continua escolhível (GR09). Não grava nada. */
+export const readStockProduct=(p:StockProduct):StockProduct=>typeof p.active==='boolean'?p:{...p,active:true};
 export const stockBelowConfiguredMinimum=(p:StockProduct)=>p.active&&Number.isFinite(p.minimum_quantity)&&p.minimum_quantity>0&&p.current_quantity<p.minimum_quantity;
 
 /** Valor de estoque sem custo conhecido não é zero: diz o que falta. */

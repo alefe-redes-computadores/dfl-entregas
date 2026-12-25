@@ -1,4 +1,5 @@
 import {transitionShift,normalizeShiftRoster,currentOpenShift,shiftForNewRecord,assertSameOpenShift,type ShiftReceipt,type ShiftRosterChange} from '@/lib/operation/shift-context';
+import { readStockProduct } from '@/lib/stock';
 import {findStrongCustomer,activeCustomer,assertActiveCustomerRecord,assertActiveCustomerLinks} from '@/lib/customer-identity-360';
 import {assertBeverageCatalogLinks} from '@/lib/operation/beverage-normalization';
 import {prepareSelectedPlaceOrder} from '@/lib/customer-places-store';
@@ -922,7 +923,7 @@ export const useAppStore = create<AppState>()(
           const fbStockSupplies = stockSuppliesSnap.docs.map(d => d.data() as StockSupply);
           const fbStockSuppliers = stockSuppliersSnap.docs.map(d => d.data() as StockSupplier);
           const fbTeamMembers = teamMembersSnap.docs.map(d => d.data() as TeamMember);
-          const fbStockProducts = stockProductsSnap.docs.map(d => d.data() as StockProduct);
+          const fbStockProducts = stockProductsSnap.docs.map(d => readStockProduct(d.data() as StockProduct));
           const fbStockMovements = stockMovementsSnap.docs.map(d => d.data() as StockMovement);
           const fbOperationalExpenses = operationalExpensesSnap.docs.map(d => d.data() as OperationalExpense);
           const fbMotoboyAdjustments = motoboyAdjustmentsSnap.docs.map(d => d.data() as MotoboyAdjustment);
@@ -961,7 +962,7 @@ export const useAppStore = create<AppState>()(
           const mergeById = mergeCloudFirstById;
           const mergedTeamMembers = mergeById(fbTeamMembers, get().teamMembers).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
           const mergedStockSuppliers = mergeById(fbStockSuppliers, get().stockSuppliers).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
-          const mergedStockProducts = mergeById(fbStockProducts, get().stockProducts).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+          const mergedStockProducts = mergeById(fbStockProducts, get().stockProducts).map(readStockProduct).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
 
           // Migração conservadora de categorias antigas.
           // Depois que existe uma categoria explícita válida, ela é soberana.
