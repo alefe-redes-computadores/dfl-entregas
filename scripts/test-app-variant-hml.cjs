@@ -26,7 +26,8 @@ ok(/firebaseProjectAllowed\(APP_VARIANT,\s*firebaseConfig\.projectId\)/.test(rea
 ok(/if \(isHmlVariant\) return/.test(read('lib/native/apk-release-service.ts')), 'atualizador desligado na HML');
 ok(read('app/layout.tsx').includes('<HmlVariantBadge />'), 'selo montado no layout');
 ok(/NEXT_PUBLIC_DFL_APP_VARIANT/.test(wf) && !/NEXT_PUBLIC_DFL_APP_VARIANT/.test(read('.github/workflows/main.yml')), 'variante só no workflow HML');
-ok(/on:\s*\n\s*workflow_dispatch:\s*\n/.test(wf) && !/\bpush:/.test(wf) && !/contents: write/.test(wf) && !/release/i.test(wf.replace(/retention/g, '')), 'workflow HML: só manual, sem escrita, sem Release');
+ok(/on:\s*\n\s*workflow_dispatch:\s*\n/.test(wf) && !/contents: write/.test(wf) && !/release/i.test(wf.replace(/retention/g, '')), 'workflow HML: sem escrita e sem Release');
+ok(/push:\s*\n\s*branches: \[claude\/epic-fermat-is4y8s\]/.test(wf) && /if: github\.event_name == 'workflow_dispatch' \|\| contains\(github\.event\.head_commit\.message, '\[apk-hml\]'\)/.test(wf), 'workflow HML: envio só na branch de trabalho e só com pedido explícito');
 ok(!/secrets\.NEXT_PUBLIC_FIREBASE|secrets\.FIREBASE|SERVICE_ACCOUNT|PRIVATE_KEY/.test(wf), 'workflow HML não usa credenciais produtivas nem administrativas');
 ok(/mv app\/hml/.test(wf) && /mv app\/api/.test(wf), 'workflow isola /hml e /api');
 
