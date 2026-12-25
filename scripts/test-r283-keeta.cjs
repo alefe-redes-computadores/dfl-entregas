@@ -54,7 +54,7 @@ const existing={id:'already-keeta',origin:'keeta',order_id:'K-12345',created_at:
 ok(Boolean(inbox.findInboxDuplicate(item,[existing],'keeta')),'reimportação Keeta mesmo dia bloqueada');
 equal(inbox.findInboxDuplicate(item,[{...existing,origin:'food99'}],'keeta'),null,'número igual em 99Food não colide');
 const duplicates=inbox.dedupeInboxImport([draft,{...draft,id:'another'}],[]);
-equal(duplicates.unique.length,1,'mesmo número Keeta no mesmo lote gera um rascunho');
+equal(duplicates.unique.length,2,'mesmo número Keeta no mesmo lote não some; é alertado na Caixa');
 
 const identity=load('lib/operation/delivery-import-identity.ts');
 const stamp='2026-11-06T13:00:00.000Z';

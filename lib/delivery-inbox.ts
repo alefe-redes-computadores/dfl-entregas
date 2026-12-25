@@ -251,13 +251,15 @@ export function flagRepeatedInboxDrafts(drafts: readonly DeliveryInboxDraft[]): 
     const draft: DeliveryInboxDraft = flagged ? { ...current, duplicateDeliveryId: undefined, duplicateReason: undefined, duplicateWeak: undefined,
       status: current.status === 'review' && !current.missingFields.length ? 'ready' : current.status } : current;
     const order = draft.parsed.orderId.trim().toUpperCase();
-    if (!order || draft.status === 'launched') return draft;
-    const key = `${order}|${parseInboxMoney(draft.parsed.customerCharge).toFixed(2)}`;
+    const ifoodId = draft.parsed.ifoodId.replace(/\D/g, '');
+    if ((!order && !ifoodId) || draft.status === 'launched') return draft;
+    // O ID da plataforma identifica o pedido sozinho; sem ele, número e valor.
+    const key = ifoodId ? `id:${ifoodId}` : `${order}|${parseInboxMoney(draft.parsed.customerCharge).toFixed(2)}`;
     const original = first.get(key);
     if (!original) { first.set(key, draft.id); return draft; }
     if (draft.duplicateDeliveryId || draft.distinctFrom?.includes(BATCH_REPEAT + original)) return draft;
     return { ...draft, status: draft.status === 'ready' ? 'review' : draft.status, duplicateDeliveryId: BATCH_REPEAT + original,
-      duplicateReason: `Pedido #${order} aparece mais de uma vez na Caixa`, duplicateWeak: true };
+      duplicateReason: `Pedido ${order ? '#' + order : ifoodId} aparece mais de uma vez na Caixa`, duplicateWeak: true };
   }
 }
 
@@ -532,7 +534,8 @@ export function finishLinkedInboxDraft(storage:Pick<Storage,'getItem'|'setItem'>
   if(storage.getItem(key)!==encoded)throw Error('O vínculo local não foi conferido.');
 }
 
-/** Não descarta dois pedidos de texto livre apenas pelo mesmo cliente/endereço. */
+/** Nada some dentro do mesmo lote: o repetido entra e é alertado por flagRepeatedInboxDrafts.
+ * Só a reimportação do que já está na Caixa é ignorada. */
 export function dedupeInboxImport(
   incoming: DeliveryInboxDraft[], existing: DeliveryInboxDraft[],
 ): { unique: DeliveryInboxDraft[]; skipped: number } {
@@ -552,7 +555,6 @@ export function dedupeInboxImport(
     const key = strongKey(draft);
     if (key) {
       if (seen.has(key)) { skipped += 1; continue; }
-      seen.add(key);
     } else {
       // Só usa texto + identidade fraca para impedir reimportação de outro lote,
       // nunca para colapsar dois pedidos legítimos dentro do MESMO lote.
