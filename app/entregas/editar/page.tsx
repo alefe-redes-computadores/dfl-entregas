@@ -35,6 +35,12 @@ import { CustomerAutocomplete,IdentifiedCustomer,type CustomerDestinationChoice 
 import { normalizeCustomerName, sameCustomerIdentityAddress } from '@/lib/customer-identity';
 import { CustomerDestinationSheet } from '@/components/customers/CustomerDestinationSheet';
 import { customerPhones, customerAddresses, customerContactPayload } from '@/lib/customer-contact-book';
+import { DeliveryDestination } from '@/components/deliveries/form/DeliveryDestination';
+import { DeliveryExtras } from '@/components/deliveries/form/DeliveryExtras';
+import { DeliveryTotalBar } from '@/components/deliveries/form/DeliveryTotalBar';
+import { ChangeForField, ManualItemsField, PaymentChoice, PlatformReceiptNotice, PrepaidSwitch, SplitPaymentFields } from '@/components/deliveries/form/DeliveryPayment';
+import { DeliveryValueFields } from '@/components/deliveries/form/DeliveryValueFields';
+import { OrderIdentification } from '@/components/deliveries/form/OrderIdentification';
 import type { CustomerPhone, CustomerAddress } from '@/types';
 import { AddressAutocomplete } from '@/components/deliveries/AddressAutocomplete';
 import { AddressParts } from '@/components/deliveries/AddressParts';
@@ -155,6 +161,7 @@ const [routeId, setRouteId] = useState('');
   const splitReview = () => reviewDeliveryPaymentSplit(splitMoney(value),splitParts());
   const [ifoodSubsidy, setIfoodSubsidy] = useState('');
   const [hasIfoodSubsidy, setHasIfoodSubsidy] = useState(false);
+  const [excludeCustomerMetrics, setExcludeCustomerMetrics] = useState(false);
   const [isUrgent, setIsUrgent] = useState(false);
   const [excludeFromReports, setExcludeFromReports] = useState(false);
   const [drinks, setDrinks] = useState('');
@@ -494,7 +501,7 @@ const [routeId, setRouteId] = useState('');
       if (parsed.paymentMethod !== 'dinheiro') setChangeFor('');
       identified.push(parsed.isPaid&&parsed.paymentMethod==='pix' ? 'Pago no app' : 'Pagamento');
     }
-    if(parsed.subsidy&&!parsed.financialReview&&(origin==='ifood'||origin==='food99')){setHasIfoodSubsidy(true);setIfoodSubsidy(formatCurrencyInput(parsed.subsidy.replace(/\D/g,'')));identified.push('Cupom');}
+    if(parsed.subsidy&&!parsed.financialReview&&origin!=='loja'){setHasIfoodSubsidy(true);setIfoodSubsidy(formatCurrencyInput(parsed.subsidy.replace(/\D/g,'')));identified.push('Cupom');}
     if (!parsed.financialReview&&(parsed.customerCharge || parsed.value)) { const charge=parsed.customerCharge||parsed.value;setValue(formatCurrencyInput(charge.replace(/\D/g, ''))); identified.push(`Valor R$ ${charge}`); }
     if(parsed.financialReview)toast.warning('Valores contraditórios. A cobrança existente foi preservada para revisão.');
     if (parsed.cashChangeReview) { toast.warning('Confira o troco: valor entregue menor que a cobrança.'); }
@@ -615,6 +622,7 @@ const [routeId, setRouteId] = useState('');
       setValue(charge ? charge.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '');
       setIfoodSubsidy(delivery.ifood_subsidy ? delivery.ifood_subsidy.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '');
       setHasIfoodSubsidy(Boolean(delivery.ifood_subsidy));
+      setExcludeCustomerMetrics(Boolean(delivery.exclude_customer_metrics));
       setStreetAddress(delivery.address_string || '');
       setMapsLink(delivery.maps_link || '');
 
@@ -663,7 +671,7 @@ const [routeId, setRouteId] = useState('');
     }
   }, [deliveryId, deliveries, router, getCustomerById, routes, editOwner]);
 
-  const formSnapshot=useMemo(()=>({selectionReceipt:selectionReceipt?.id===selectedCustomerId?selectionReceipt:null,magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,selectedCustomerId,streetAddress,mapsLink,locationPins:locationPin.pins,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,isUrgent,excludeFromReports,drinks,beverageLinks,manualOrderItems,observation,notifyWhatsapp,moveWholeStop}),[selectionReceipt,magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,selectedCustomerId,streetAddress,mapsLink,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,isUrgent,excludeFromReports,drinks,beverageLinks,manualOrderItems,observation,notifyWhatsapp,moveWholeStop,locationPin.pins]);
+  const formSnapshot=useMemo(()=>({selectionReceipt:selectionReceipt?.id===selectedCustomerId?selectionReceipt:null,magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,selectedCustomerId,streetAddress,mapsLink,locationPins:locationPin.pins,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,isUrgent,excludeFromReports,excludeCustomerMetrics,drinks,beverageLinks,manualOrderItems,observation,notifyWhatsapp,moveWholeStop}),[selectionReceipt,magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,selectedCustomerId,streetAddress,mapsLink,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,isUrgent,excludeFromReports,excludeCustomerMetrics,drinks,beverageLinks,manualOrderItems,observation,notifyWhatsapp,moveWholeStop,locationPin.pins]);
   const localDraft=useDeliveryFormDraft({owner:editOwner,scope:JSON.stringify(['edit',deliveryId]),enabled:Boolean(editOwner&&currentDelivery),value:formSnapshot,revision:()=>editBaseline.current?.revision??null,dirty:draftGuard.dirty,suspended:isSaving||isDeleting,validate:(v):v is typeof formSnapshot=>validateDeliveryFormFields('edit',v),restore:saved=>{
       setMagicText(saved.magicText);
       setOrigin(saved.origin);
@@ -695,6 +703,8 @@ const [routeId, setRouteId] = useState('');
       setHasIfoodSubsidy(saved.hasIfoodSubsidy);
       setIsUrgent(saved.isUrgent);
       setExcludeFromReports(saved.excludeFromReports);
+      // Rascunhos anteriores a este campo não o trazem: mantém o valor da ficha.
+      if(typeof saved.excludeCustomerMetrics==='boolean')setExcludeCustomerMetrics(saved.excludeCustomerMetrics);
       setDrinks(saved.drinks);
       setBeverageLinks(saved.beverageLinks);
       setManualOrderItems(saved.manualOrderItems);
@@ -817,7 +827,7 @@ const [routeId, setRouteId] = useState('');
     setIsSaving(true);
     try {
       const customerCharge = parseFloat(value.replace(/\./g, '').replace(',', '.'));
-      const subsidy = (origin === 'ifood' || origin === 'food99') && hasIfoodSubsidy && ifoodSubsidy ? parseFloat(ifoodSubsidy.replace(/\./g, '').replace(',', '.')) : 0;
+      const subsidy = origin !== 'loja' && hasIfoodSubsidy && ifoodSubsidy ? parseFloat(ifoodSubsidy.replace(/\./g, '').replace(',', '.')) : 0;
       const cleanValue = Math.max(0, customerCharge) + Math.max(0, subsidy);
       const cleanChangeFor = changeFor ? parseFloat(changeFor.replace(/\./g, '').replace(',', '.')) : undefined;
       const cleanStreet = fulfillmentMode === 'delivery' ? normalizeAddressText(streetAddress) : '';
@@ -913,6 +923,8 @@ const [routeId, setRouteId] = useState('');
         ifood_subsidy: subsidy > 0 ? subsidy : undefined,
         is_urgent: fulfillmentMode==='delivery'&&isUrgent,
         exclude_from_reports: excludeFromReports,
+        // Só grava quando a marcação mudou, para não reescrever registros antigos.
+        ...(excludeCustomerMetrics!==Boolean(currentDelivery?.exclude_customer_metrics)?{exclude_customer_metrics:excludeCustomerMetrics}:{}),
         // Editing a legacy external order must not rewrite its historical payment evidence.
         ...(receiptCorrection?{receipt_correction:receiptCorrection}:{}),
         ...(storeReceipt?{receipt_authority:'store' as const}:currentDelivery?.receipt_authority?{receipt_authority:null}:{}),
@@ -1152,74 +1164,12 @@ const [routeId, setRouteId] = useState('');
           </div>
         )}
 
-        {/* IDENTIFICADORES DO IFOOD */}
-        {origin === 'ifood' && (
-          <section id="dfl-delivery-order" className="rounded-[24px] border border-red-500/15 bg-red-500/[.035] p-4 animate-in fade-in">
-            <div className="mb-3"><p className="text-[10px] font-black text-red-400">Identificadores iFood</p><p className="mt-1 text-[11px] text-zinc-600">Revise os códigos vinculados ao pedido.</p></div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-bold text-emerald-400">Nº Pedido*</label>
-              <input
-                type="text"
-                inputMode="numeric"
-                placeholder="Ex: 5463"
-                maxLength={5}
-                value={orderId}
-                onChange={(e) => setOrderId(e.target.value.replace(/\D/g, ''))}
-                className="h-12 rounded-xl border-2 border-emerald-500/50 bg-zinc-900/80 px-3 text-base font-bold text-zinc-50 focus:border-emerald-500 focus:outline-none"
-                required
-              />
-            </div>
-            <div className="flex flex-col gap-1.5 relative">
-              <div className="flex items-center justify-between px-1">
-                <label className="text-[11px] font-semibold text-zinc-400">ID Pedido</label>
-                <button type="button" onClick={() => toast.info('ID do Pedido: 8 dígitos do iFood')} className="text-zinc-500 hover:text-sky-400"><Info size={12} /></button>
-              </div>
-              <input
-                type="text"
-                inputMode="numeric"
-                placeholder="Ex: 60873228"
-                maxLength={8}
-                value={ifoodId}
-                onChange={(e) => setIfoodId(e.target.value.replace(/\D/g, ''))}
-                className={`h-12 rounded-xl border bg-zinc-900/50 px-3 text-sm text-zinc-100 focus:outline-none ${ifoodId.length > 0 && ifoodId.length < 8 ? 'border-amber-500' : 'border-zinc-800 focus:border-emerald-500'}`}
-              />
-            </div>
-            <div className="col-span-2 flex flex-col gap-1.5 relative">
-              <div className="flex items-center justify-between px-1">
-                <label className="text-[11px] font-semibold text-zinc-400">Código de confirmação</label>
-                <button type="button" onClick={() => toast.info('Código: 4 dígitos informados pelo cliente')} className="text-zinc-500 hover:text-sky-400"><Info size={12} /></button>
-              </div>
-              <input
-                type="text"
-                inputMode="numeric"
-                placeholder="Ex: 1234"
-                maxLength={4}
-                value={confirmationCode}
-                onChange={(e) => setConfirmationCode(e.target.value.replace(/\D/g, ''))}
-                className={`h-12 rounded-xl border bg-zinc-900/50 px-3 text-sm text-zinc-100 font-mono font-bold tracking-widest focus:outline-none ${confirmationCode.length > 0 && confirmationCode.length < 4 ? 'border-amber-500' : 'border-zinc-800 focus:border-emerald-500'}`}
-              />
-            </div>
-          </div></section>
-        )}
-        {origin === 'keeta' && (
-          <section id="dfl-delivery-order" className="rounded-[24px] border border-violet-400/25 bg-violet-500/[.06] p-4">
-            <p className="text-[10px] font-black text-keeta-soft">Pedido Keeta</p>
-            <p className="mt-1 mb-3 text-[11px] text-zinc-400">Número original do pedido; a logística segue o modo selecionado acima.</p>
-            <input type="text" maxLength={40} value={orderId} onChange={event=>setOrderId(event.target.value.replace(/[^a-zA-Z0-9-]/g,'').slice(0,40))} placeholder="Número comercial Keeta" className="h-12 w-full rounded-xl border border-keeta/40 bg-zinc-950/60 px-3 font-mono font-bold text-zinc-100" />
-          </section>
-        )}
-        {origin === 'food99' && (
-          <section id="dfl-delivery-order" className="rounded-[24px] border border-amber-400/25 bg-amber-400/[.055] p-4">
-            <p className="text-[10px] font-black text-amber-300">Pedido 99Food</p>
-            <p className="mb-3 mt-1 text-[11px] text-zinc-500">{fulfillmentMode==='delivery'?'Entrega DFL: confira rota e endereço.':'Entrega pela 99Food: fora da rota e do acerto DFL.'}</p>
-            <input type="text" inputMode="numeric" maxLength={6} value={orderId} onChange={event=>setOrderId(event.target.value.replace(/\D/g,'').slice(0,6))} placeholder="Número de 4 ou 6 dígitos" className="h-12 w-full rounded-xl border-2 border-amber-400/40 bg-zinc-900/80 px-3 font-black tracking-wider text-zinc-50 outline-none focus:border-amber-300" />
-          </section>
-        )}
+        {origin !== 'loja' && <OrderIdentification origin={origin} dflLogistics={fulfillmentMode === 'delivery'}
+          orderId={orderId} onOrderId={setOrderId} ifoodId={ifoodId} onIfoodId={setIfoodId} code={confirmationCode} onCode={setConfirmationCode} />}
 
         {/* CLIENTE E WHATSAPP */}
-        <section className="flex flex-col gap-3 border-t border-zinc-800 pt-5">
-          <div><p className="text-sm font-black text-zinc-100">Contato e identificação</p></div>
+        <section data-delivery-section="customer" className="flex scroll-mt-24 flex-col gap-3">
+          <h2 className="sr-only">Cliente</h2>
           {selectedCustomerId?<IdentifiedCustomer id={selectedCustomerId} name={customerName} deliveries={deliveries} addressCount={(found=>found?customerAddresses(found).length:0)(customers.find(item=>item.id===selectedCustomerId))} onAlter={()=>{
             const before=restoreContact({name:customerName,phone,address:streetAddress,mapsLink,neighborhood:selectedAddressNeighborhood,observation},selectionReceipt,selectedCustomerId);
             setCustomerName(before.name);setPhone(before.phone);setStreetAddress(before.address);setMapsLink(before.mapsLink);
@@ -1265,225 +1215,54 @@ const [routeId, setRouteId] = useState('');
 
         {fulfillmentMode === 'delivery' && (
           <>
-        {/* ENDEREÇO E LINK MAPS */}
-        <section id="dfl-delivery-address" className={`flex flex-col gap-3 transition-colors ${formIssue?.field === 'address' ? 'rounded-2xl ring-1 ring-red-500/40' : ''}`}>
-          <h2 className="sr-only">Endereço de entrega</h2>
-          <DestinationCard key={(selectedCustomerId||'')+':'+(selectedPlace?.placeId||'')} address={streetAddress} neighborhood={selectedAddressNeighborhood} invalid={formIssue?.field === 'address'} origin={locationPin.origin} completed={locationPin.completed}
-            location={
-          <details data-delivery-location><summary title="Ver no mapa" className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-bold text-emerald-300"><MapIcon size={18} className="shrink-0" aria-hidden="true"/>Ver localização</summary><div className="mt-3 space-y-3">
-          <div className="flex flex-col gap-1.5 mt-1">
-            <label className="text-xs font-semibold text-zinc-400 flex items-center gap-1">
-              <Link2 size={13} className="text-sky-400" /> Link Manual / Coordenadas (Opcional)
-            </label>
-            <input
-              type="text"
-              placeholder="Link do Maps ou coordenadas"
-              value={mapsLink}
-              onChange={(e) => handleMapsLinkChange(e.target.value)}
-              className="h-12 rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
-            />
-          </div>
-<LocationEvidencePreview address={streetAddress} mapsLink={mapsLink} sourceLabel={origin==='ifood'?'iFood':origin==='food99'?'99Food':origin==='keeta'?'Keeta':'Loja'}/>
-          <NavigationLinkAssistance address={streetAddress} mapsLink={mapsLink} /></div></details>
-            }>
-          <AddressAutocomplete
-            value={streetAddress}
-            onChange={(next) => { setSelectedPlace(null);setMapsLink(locationPin.linkFor(next)); setStreetAddress(next); setSelectedAddressNeighborhood(''); if (formIssue?.field === 'address') setFormIssue(null); }}
-            onNeighborhoodResolved={setSelectedAddressNeighborhood}
-            onMapsLinkDetected={setMapsLink}
-            placeholder="Ex: Rua Major Gote, 100, Bairro"
-            label="Endereço da Entrega*"
-          />
-          <AddressParts value={streetAddress} onNeighborhood={setSelectedAddressNeighborhood}
-            onChange={(next) => { setSelectedPlace(null);setMapsLink(locationPin.linkFor(next)); setStreetAddress(next); if (formIssue?.field === 'address') setFormIssue(null); }}/>
-          </DestinationCard>
-          {(()=>{const found=splitAddressReference(streetAddress);return found&&<LigeiroNote domain="rotas" text={`“${found.reference}” parece referência, não endereço.`} action="Mover para a observação" onAction={()=>{setStreetAddress(found.address);setObservation(joinObservation(observation,found.reference));}}/>;})()}
-          {formIssue?.field === 'address' && <p role="status" className="rounded-xl bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-300">{formIssue.message}</p>}
-          {addressAudit && !['precise','good'].includes(addressAudit.status) && (
-            <div className={`p-3 rounded-xl border transition-all flex items-start gap-2.5 ${
-              addressAudit.status === 'precise'
-                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
-                : addressAudit.status === 'good'
-                ? 'bg-sky-500/10 border-sky-500/30 text-sky-400'
-                : 'bg-amber-500/10 border-amber-500/30 text-amber-400'
-            }`}>
-              <div className="mt-0.5 shrink-0">
-                {addressAudit.status === 'precise' ? (
-                  <Navigation size={16} className="animate-pulse" />
-                ) : addressAudit.status === 'good' ? (
-                  <CheckCircle2 size={16} />
-                ) : (
-                  <AlertTriangle size={16} />
-                )}
-              </div>
-              <div className="flex flex-col flex-1">
-                <span className="text-xs font-bold">{addressAudit.title}</span>
-                <span className="text-[11px] text-zinc-300 mt-0.5 leading-relaxed">{addressAudit.desc}</span>
-              </div>
-            </div>
-          )}
-
-        </section>
+        <DeliveryDestination cardKey={(selectedCustomerId||'')+':'+(selectedPlace?.placeId||'')} address={streetAddress} neighborhood={selectedAddressNeighborhood}
+          mapsLink={mapsLink} origin={origin} pinOrigin={locationPin.origin} completed={locationPin.completed}
+          issue={formIssue?.field === 'address' ? formIssue.message : null} audit={addressAudit}
+          onAddress={(next) => { setSelectedPlace(null);setMapsLink(locationPin.linkFor(next)); setStreetAddress(next); setSelectedAddressNeighborhood(''); if (formIssue?.field === 'address') setFormIssue(null); }}
+          onParts={(next) => { setSelectedPlace(null);setMapsLink(locationPin.linkFor(next)); setStreetAddress(next); if (formIssue?.field === 'address') setFormIssue(null); }}
+          onNeighborhood={setSelectedAddressNeighborhood} onMapsLinkDetected={setMapsLink} onManualLink={handleMapsLinkChange}
+          onMoveReference={(address,reference)=>{setStreetAddress(address);setObservation(joinObservation(observation,reference));}} />
 
           </>
         )}
         {/* FINANCEIRO, CARGA E OBS */}
         <section className="flex flex-col gap-4 border-t border-zinc-800 pt-5">
-          <div id="dfl-delivery-value" className="sr-only"><h2>Valor do pedido</h2></div>
-          <div className="flex flex-col gap-3">
-            <OrderBeverageField value={drinks} onChange={setDrinks} links={beverageLinks} onLinksChange={currentDelivery?.source_system==='dfl_site'?undefined:setBeverageLinks} />
-            <div className="flex items-center justify-between gap-3">
-              <label className="text-xs font-bold text-zinc-300">{origin==='ifood'&&hasIfoodSubsidy?'Cliente paga (R$)*':'Valor (R$)*'}</label>
-              <input
-                type="text"
-                inputMode="numeric"
-                placeholder="0,00"
-                id="dfl-delivery-value-input"
-                value={value}
-                aria-invalid={formIssue?.field === 'value'}
-                onChange={(e) => { setValue(formatCurrencyInput(e.target.value)); if (formIssue?.field === 'value') setFormIssue(null); }}
-                className={`h-12 w-40 min-w-0 border-0 border-b bg-transparent px-0 text-right text-xl font-bold tabular-nums text-zinc-50 placeholder:text-zinc-600 focus:outline-none ${formIssue?.field === 'value' ? 'border-red-500/70 focus:border-red-400' : 'border-zinc-800 focus:border-emerald-500'}`}
-              />
-            </div>
-            <div className="flex justify-end"><MoneyKeypadSheet label="Valor do pedido" value={value} onConfirm={next => { setValue(formatCurrencyInput(next)); if (formIssue?.field === 'value') setFormIssue(null); }} /></div>
-
-          </div>
-
-          {origin === 'ifood' && (
-            <div className="rounded-2xl border border-zinc-800 bg-zinc-950/35 p-3">
-              <button
-                type="button"
-                onClick={()=>{
-                  setHasIfoodSubsidy(v=>!v);
-                  if(hasIfoodSubsidy)setIfoodSubsidy('');
-                }}
-                className="flex w-full items-center justify-between gap-3 text-left"
-              >
-                <span>
-                  <span className="block text-[11px] font-black text-zinc-300">
-                    Cupom / subsídio do iFood
-                  </span>
-                  <span className="mt-0.5 block text-[9px] text-zinc-600">
-                    O motoboy cobra somente o valor do cliente.
-                  </span>
-                </span>
-                <span className={`shrink-0 rounded-full px-2 py-1 text-[9px] font-black ${hasIfoodSubsidy?'bg-emerald-500/10 text-emerald-400':'bg-zinc-800 text-zinc-500'}`}>
-                  {hasIfoodSubsidy?'Ativo':'Adicionar'}
-                </span>
-              </button>
-
-              {hasIfoodSubsidy&&(
-                <div className="mt-3 grid grid-cols-2 items-stretch gap-2">
-                  <label className="flex min-w-0 flex-col rounded-xl border border-zinc-800 bg-zinc-900/45 p-2.5">
-                    <span className="text-[9px] font-black text-zinc-500">
-                      iFood cobre
-                    </span>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      placeholder="R$ 0,00"
-                      value={ifoodSubsidy}
-                      onChange={e=>setIfoodSubsidy(formatCurrencyInput(e.target.value))}
-                      className="mt-1 h-10 w-full min-w-0 rounded-lg border border-zinc-800 bg-zinc-950/55 px-3 text-base font-black text-zinc-100 outline-none focus:border-emerald-500"
-                    />
-                  </label>
-
-                  <div className="flex min-w-0 flex-col justify-center rounded-xl border border-emerald-500/20 bg-emerald-500/[.055] p-2.5">
-                    <p className="text-[9px] font-black text-emerald-500">
-                      Total do pedido
-                    </p>
-                    <p className="mt-1 truncate text-base font-black text-zinc-100">
-                      R$ {(
-                        Number(value.replace(/\./g, '').replace(',', '.')) +
-                        Number(ifoodSubsidy.replace(/\./g, '').replace(',', '.'))
-                      ).toLocaleString('pt-BR',{minimumFractionDigits:2})}
-                    </p>
-                    <p className="mt-0.5 truncate text-[8px] font-bold text-zinc-600">
-                      Cliente {Number(
-                        value.replace(/\./g, '').replace(',', '.')
-                      ).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}
-                    </p>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
+          <OrderBeverageField value={drinks} onChange={setDrinks} links={beverageLinks} onLinksChange={currentDelivery?.source_system==='dfl_site'?undefined:setBeverageLinks} />
+          <DeliveryValueFields origin={origin} value={value} invalid={formIssue?.field === 'value'}
+            onValue={raw => { setValue(formatCurrencyInput(raw)); if (formIssue?.field === 'value') setFormIssue(null); }}
+            subsidyActive={hasIfoodSubsidy} subsidy={ifoodSubsidy} onSubsidy={raw => setIfoodSubsidy(formatCurrencyInput(raw))}
+            onSubsidyToggle={() => { setHasIfoodSubsidy(current => !current); if (hasIfoodSubsidy) setIfoodSubsidy(''); }} />
 
           {externalCourier&&<ReceiptAuthorityChoice platformName={origin==='food99'?'99Food':origin==='keeta'?'Keeta':'iFood'} value={receiptChoice} onChange={value=>{setReceiptPick(value);if(value==='store'){setSplitEnabled(false);setReceiptMistake(false);}}}/>}
           {platformManaged&&currentDelivery&&!isPlatformManagedPayment(currentDelivery)&&(currentDelivery.is_paid||currentDelivery.payment_state==='paid')&&<label className="flex items-start gap-3 rounded-2xl bg-amber-500/[.08] p-3 text-xs leading-relaxed text-amber-100">
             <input type="checkbox" checked={receiptMistake} onChange={e=>setReceiptMistake(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0"/>
             <span>O recebimento pela loja foi registrado por engano: quem recebeu foi a plataforma. O registro anterior fica guardado no pedido.</span>
           </label>}
-          {externalCourier&&!receiptChoice?null:platformManaged?<div className="rounded-2xl border border-sky-500/20 bg-sky-500/[.05] p-3"><p className="text-xs font-black text-sky-200">Recebimento pela plataforma</p><p className="mt-1 text-[11px] leading-relaxed text-zinc-400">O pagamento é administrado pela plataforma. Não há cobrança ou troco sob responsabilidade do motoboy DFL.</p></div>:<>
-          <div className={`flex flex-col gap-2 transition-all duration-300 ${isPaid || splitEnabled ? 'opacity-40 grayscale pointer-events-none' : ''}`}>
-            <p className="text-base font-bold text-zinc-50">Pagamento</p>
-            <div role="group" aria-label="Forma de pagamento" className="flex flex-wrap gap-1">
-              <button type="button" aria-pressed={paymentMethod === 'pix'} onClick={() => { setPaymentMethod('pix'); setChangeFor(''); }} className={`min-h-11 rounded-full px-5 text-sm font-semibold ${paymentMethod === 'pix' ? 'bg-zinc-800 text-zinc-50' : 'text-zinc-400'}`}>Pix</button>
-              <button type="button" aria-pressed={(paymentMethod as string) === 'cartao'} onClick={() => { setPaymentMethod('cartao'); setIsPaid(false);setPixExplicit(false);setPixConversionNotify(false); }} className={`min-h-11 rounded-full px-5 text-sm font-semibold ${(paymentMethod as string) === 'cartao' ? 'bg-zinc-800 text-zinc-50' : 'text-zinc-400'}`}>Cartão</button>
-              <button type="button" aria-pressed={paymentMethod === 'dinheiro'} onClick={() => { setPaymentMethod('dinheiro'); setIsPaid(false);setPixExplicit(false);setPixConversionNotify(false); }} className={`min-h-11 rounded-full px-5 text-sm font-semibold ${paymentMethod === 'dinheiro' ? 'bg-zinc-800 text-zinc-50' : 'text-zinc-400'}`}>Dinheiro</button>
-              {!externalCourier && (!currentDelivery?.payment_splits?.length || splitEnabled) && !isPaid && !currentDelivery?.completed && <button type="button" aria-pressed={splitEnabled} aria-label={splitEnabled ? 'Desativar pagamento dividido' : 'Ativar pagamento dividido'} disabled={Boolean(currentDelivery?.payment_splits?.length)} onClick={() => setSplitEnabled(current => !current)} className={`min-h-11 rounded-full px-5 text-sm font-semibold ${splitEnabled ? 'bg-zinc-800 text-zinc-50' : 'text-zinc-400'}`}>Dividido</button>}
-            </div>
-          </div>
-
-          {splitEnabled && !isPaid && !currentDelivery?.completed && (
-            <section aria-label="Pagamento dividido" className="rounded-2xl bg-violet-500/[.06] p-3.5">
-              <p className="text-xs font-black text-zinc-100">Pagamento dividido</p>
-              <p className="mt-1 text-[10px] text-zinc-400">Dinheiro + Pix ou cartão</p>
-              {splitEnabled && (
-                <div className="mt-4 space-y-3 border-t border-zinc-800 pt-3">
-                  <label className="block text-[11px] font-bold text-zinc-300">Valor em dinheiro
-                    <span className="mt-1 flex h-12 items-center rounded-xl border border-zinc-700/65 bg-zinc-950/60 px-3 transition-colors focus-within:border-amber-400/80 focus-within:ring-1 focus-within:ring-amber-400/20"><Banknote size={17} className="mr-2 shrink-0 text-amber-400"/><span className="mr-1 text-xs text-zinc-500">R$</span><input inputMode="numeric" type="text" value={splitCash} onChange={e => setSplitCash(formatCurrencyInput(e.target.value))} placeholder="0,00" className="w-full min-w-0 border-0 bg-transparent p-0 text-base font-black tabular-nums text-zinc-100 shadow-none outline-none focus:outline-none focus:ring-0"/></span>
-                  </label>
-                  <div>
-                    <p className="mb-2 text-[11px] font-bold text-zinc-300">Segunda forma de pagamento</p>
-                    <div className="grid grid-cols-2 gap-2" role="group" aria-label="Segunda forma de pagamento">
-                      <button type="button" aria-pressed={splitOtherMethod === 'cartao'} onClick={() => setSplitOtherMethod('cartao')} className={`flex min-h-12 items-center justify-center gap-2 rounded-xl border text-xs font-bold ${splitOtherMethod === 'cartao' ? 'border-sky-400/60 bg-sky-500/15 text-sky-300' : 'border-zinc-800 bg-zinc-900 text-zinc-400'}`}><CreditCard size={17}/> Cartão</button>
-                      <button type="button" aria-pressed={splitOtherMethod === 'pix'} onClick={() => setSplitOtherMethod('pix')} className={`flex min-h-12 items-center justify-center gap-2 rounded-xl border text-xs font-bold ${splitOtherMethod === 'pix' ? 'border-emerald-400/60 bg-emerald-500/15 text-emerald-300' : 'border-zinc-800 bg-zinc-900 text-zinc-400'}`}><QrCode size={17}/> Pix</button>
-                    </div>
-                  </div>
-                  <label className="block text-[11px] font-bold text-zinc-300">Valor no {splitOtherMethod === 'pix' ? 'Pix' : 'cartão'}
-                    <span className="mt-1 flex h-12 items-center rounded-xl border border-zinc-700/65 bg-zinc-950/60 px-3 transition-colors focus-within:border-emerald-400/80 focus-within:ring-1 focus-within:ring-emerald-400/20"><span className="mr-1 text-xs text-zinc-500">R$</span><input type="text" inputMode="numeric" value={splitOther} onChange={e => setSplitOther(formatCurrencyInput(e.target.value))} placeholder="0,00" className="w-full min-w-0 border-0 bg-transparent p-0 text-base font-black tabular-nums text-zinc-100 shadow-none outline-none focus:outline-none focus:ring-0"/></span>
-                  </label>
-                  <div role="status" className={`rounded-xl border p-3 text-[11px] font-bold ${splitReview().valid ? 'border-emerald-500/25 bg-emerald-500/[.08] text-emerald-300' : 'border-amber-500/25 bg-amber-500/[.06] text-amber-200'}`}>
-                    <p>{splitReview().valid ? 'Valores conferidos: divisão exata.' : splitReview().errors[0] || 'Informe os valores de cada parte.'}</p>
-                    <p className="mt-1 text-[10px] font-medium text-zinc-400">Total: {splitMoney(value).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</p>
-                  </div>
-                  <p className="text-[10px] leading-relaxed text-zinc-500">O pagamento fica pendente até o recebimento e o acerto da entrega.</p>
-                  {Boolean(currentDelivery?.payment_splits?.length) && <p className="text-[10px] text-amber-300">Divisão já registrada: não pode ser removida nesta edição para evitar perda financeira.</p>}
-                </div>
-              )}
-            </section>
-          )}
+          {externalCourier&&!receiptChoice?null:platformManaged?<PlatformReceiptNotice/>:<>
+          <PaymentChoice method={paymentMethod} isPaid={isPaid} externalCourier={externalCourier} splitEnabled={splitEnabled}
+            canSplit={!externalCourier && (!currentDelivery?.payment_splits?.length || splitEnabled) && !isPaid && !currentDelivery?.completed}
+            splitLocked={Boolean(currentDelivery?.payment_splits?.length)} onToggleSplit={() => setSplitEnabled(current => !current)}
+            onMethod={method => { setPaymentMethod(method); if (method === 'pix') setChangeFor(''); else { setIsPaid(false);setPixExplicit(false);setPixConversionNotify(false); } }} />
+          {splitEnabled && !isPaid && !currentDelivery?.completed && <SplitPaymentFields cash={splitCash} onCash={raw => setSplitCash(formatCurrencyInput(raw))}
+            other={splitOther} onOther={raw => setSplitOther(formatCurrencyInput(raw))} otherMethod={splitOtherMethod} onOtherMethod={setSplitOtherMethod} review={splitReview()} total={splitMoney(value)}
+            note={currentDelivery?.payment_splits?.length ? <p className="text-[10px] text-amber-300">Divisão já registrada: não pode ser removida nesta edição para evitar perda financeira.</p> : null} />}
           {Boolean(currentDelivery?.payment_splits?.length) && !splitEnabled && <p className="rounded-xl border border-amber-500/30 p-3 text-xs text-amber-300">Este pagamento tem parcelas registradas em formato não suportado pelo editor. Nenhuma alteração financeira será permitida.</p>}
 
-          {paymentMethod === 'pix' && !splitEnabled && (
-            <div className="flex items-center justify-between p-3.5 rounded-xl bg-zinc-900/50 border border-zinc-800">
-              <div className="flex flex-col">
-                <span className="text-xs font-bold text-zinc-200">Pago antecipado?</span>
-                <span className="text-[10px] text-zinc-500">Marque se já está pago no app/chave</span>
-              </div>
-              <button type="button" role="switch" aria-checked={isPaid} aria-label="Pago antecipado" onClick={() => {setPixExplicit(!isPaid);setIsPaid(!isPaid);setPixConversionNotify(false);}} className="flex min-h-11 shrink-0 items-center"><SwitchTrack on={isPaid}/></button>
-            </div>
-          )}
+          {paymentMethod === 'pix' && !splitEnabled && <PrepaidSwitch checked={isPaid} onToggle={() => {setPixExplicit(!isPaid);setIsPaid(!isPaid);setPixConversionNotify(false);}} />}
 
           {paymentMethod==='pix'&&!splitEnabled&&currentDelivery?.site_pix_key_copied_at&&<div className="rounded-xl border border-sky-500/20 bg-sky-500/[.06] p-3 text-xs text-sky-200"><span className="font-black">Chave Pix copiada pelo cliente</span><p className="mt-1 text-[11px] text-zinc-400">{new Date(currentDelivery.site_pix_key_copied_at).toLocaleString('pt-BR')} · Não comprova pagamento.</p></div>}
           {paymentMethod==='pix'&&!splitEnabled&&currentDelivery?.payment_method==='pix'&&!currentDelivery.is_paid&&isPaid&&pixExplicit&&<p className="rounded-xl border border-emerald-500/20 bg-emerald-500/[.04] p-3 text-xs text-zinc-300">Confirme o crédito na conta antes de salvar. {currentDelivery.source_system==='dfl_site'?'O Site verificará a autorização de WhatsApp já registrada.':manualNoticeSelected?'O aviso seguirá a autorização deste pedido.':'O pagamento será registrado sem aviso ao cliente.'}</p>}
           {cashToPix&&!sitePixBlocked&&currentDelivery?.source_system!=='dfl_site'&&<section className="rounded-xl border border-emerald-500/25 bg-emerald-500/[.06] p-3 space-y-2 text-xs"><p className="font-black text-emerald-200">Dinheiro → Pix recebido</p><p className="text-zinc-300">Confirme o crédito na conta. Ao salvar, a cobrança em dinheiro e o troco deixam de ser aplicáveis.</p>{manualNoticeSelected?<label className="flex items-center gap-2 text-zinc-200"><input type="checkbox" checked={pixConversionNotify} onChange={event=>setPixConversionNotify(event.target.checked)}/> Avisar o cliente pelo WhatsApp</label>:<p className="text-zinc-400">Para avisar, informe um telefone válido e autorize o WhatsApp neste pedido. Sem autorização, somente o pagamento será registrado.</p>}</section>}
           {siteCashPix&&!sitePixBlocked&&<p role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/[.06] p-3 text-xs text-zinc-300">Confirme o crédito recebido. O pagamento em dinheiro e o troco deixam de ser aplicáveis; a confirmação comercial será sincronizada com o Site, sem uma nova cobrança.</p>}
           {sitePixBlocked&&<p role="status" className="rounded-xl border border-amber-500/30 p-3 text-xs text-amber-200">O Site ainda registra outra forma de pagamento. A confirmação integrada exige conciliação na origem; não será enviado um aviso incompatível.</p>}
-          {!externalCourier && paymentMethod === 'dinheiro' && !isPaid && !splitEnabled && (
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-semibold text-zinc-400">Troco para (R$)</label>
-              <input type="text" inputMode="numeric" placeholder="Ex: 50,00" value={changeFor} onChange={(e) => setChangeFor(formatCurrencyInput(e.target.value))} className="h-12 rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none" />
-            </div>
-          )}
+          {!externalCourier && paymentMethod === 'dinheiro' && !isPaid && !splitEnabled && <ChangeForField value={changeFor} onValue={raw => setChangeFor(formatCurrencyInput(raw))} />}
 
           </>}
-           {origin === 'loja' && <label className="flex flex-col gap-1.5"><span className="text-xs font-semibold text-zinc-400">O que é o pedido? (opcional)</span><input type="text" maxLength={180} value={manualOrderItems} onChange={e=>setManualOrderItems(e.target.value)} placeholder="Ex.: 2 Armaria e 1 Fanta 1 L" className="h-12 rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 text-sm text-zinc-100 outline-none focus:border-emerald-500"/></label>}
+           {origin === 'loja' && <ManualItemsField value={manualOrderItems} onValue={setManualOrderItems} />}
         </section>
 
         {fulfillmentMode === 'delivery' && (
-        <section id="dfl-delivery-route" className={`scroll-mt-24 border-t border-zinc-800 pt-4 transition-colors ${formIssue?.field === 'route' ? 'rounded-2xl ring-1 ring-red-500/40' : ''}`}>
+        <section id="dfl-delivery-route" data-delivery-section="route" className={`scroll-mt-24 border-t border-zinc-800 pt-4 transition-colors ${formIssue?.field === 'route' ? 'rounded-2xl ring-1 ring-red-500/40' : ''}`}>
           <h2 className="sr-only">Rota de entrega</h2>
         {/* SELEÇÃO DE ROTA */}
         {currentDelivery &&
@@ -1527,33 +1306,11 @@ const [routeId, setRouteId] = useState('');
         )}
         </section>
         )}
-         <details data-delivery-section="advanced" className="scroll-mt-24 border-t border-zinc-800 pt-4" open={extrasOpen} onToggle={event=>setExtrasOpen(event.currentTarget.open)}>
-           <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 text-base font-bold text-zinc-50"><SlidersHorizontal size={21} aria-hidden="true" className="shrink-0 text-zinc-200"/><span data-extras-title="true" className="min-w-0 flex-1">Opções adicionais{(isUrgent||excludeFromReports)?<small className="block text-xs font-medium text-amber-300">{[isUrgent?'Urgente':'',excludeFromReports?'Fora dos indicadores':''].filter(Boolean).join(' · ')}</small>:<small className="block truncate text-xs font-medium text-zinc-500">{observation.trim()||'Observações, urgência e registros especiais'}</small>}</span><ChevronDown size={20} aria-hidden="true" className={'shrink-0 text-zinc-300 '+(extrasOpen?'rotate-180':'')}/></summary>
-          <div className="mt-2 flex flex-col gap-3">
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-semibold text-zinc-400">Observação / Portão / Complemento</label>
-            <input type="text" placeholder="Ex: Ap. 11B, Portão preto..." value={observation} onChange={(e) => setObservation(e.target.value)} className="h-12 rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none" />
-          </div>
-
-          <div className={`flex items-center justify-between p-3.5 rounded-xl transition-all border ${isUrgent ? 'bg-red-500/10 border-red-500/30' : 'bg-zinc-900/50 border-zinc-800'}`}>
-            <div className="flex flex-col">
-              <span className={`text-xs font-bold flex items-center gap-1.5 ${isUrgent ? 'text-red-400' : 'text-zinc-300'}`}>
-                <AlertTriangle size={15} className={isUrgent ? "text-red-500" : "text-zinc-500"} /> Entrega Urgente?
-              </span>
-              <span className="text-[10px] text-zinc-500">Prioridade na sequência da rota</span>
-            </div>
-            <button type="button" role="switch" aria-checked={isUrgent} aria-label="Entrega urgente" onClick={() => setIsUrgent(!isUrgent)} className="flex min-h-11 shrink-0 items-center"><SwitchTrack on={isUrgent} tone="urgent"/></button>
-          </div>
-         <label className={`mt-3 flex items-start gap-3 rounded-2xl border p-3.5 text-xs ${excludeFromReports ? 'border-amber-500/35 bg-amber-500/[.08]' : 'border-zinc-800 bg-zinc-900/45'}`}>
-          <input type="checkbox" checked={excludeFromReports} onChange={event=>setExcludeFromReports(event.target.checked)} className="mt-0.5 accent-amber-400"/>
-          <span><b className="block text-zinc-200">Excluir este pedido dos indicadores</b><small className="mt-1 block text-[11px] text-zinc-500">Marque testes e lançamentos de treinamento. Não apaga o pedido, não desfaz caixa/estoque e não altera a entrega. Pedidos DEV continuam excluídos mesmo sem essa marcação.</small></span>
-         </label>
-          </div>
-         </details>
+         <DeliveryExtras open={extrasOpen} onOpen={setExtrasOpen} observation={observation} onObservation={setObservation}
+           urgent={isUrgent} onUrgent={setIsUrgent} testRecord={excludeFromReports} onTestRecord={setExcludeFromReports}
+           operationalRecord={excludeCustomerMetrics} onOperationalRecord={setExcludeCustomerMetrics} />
          <div className="flex flex-col gap-3 mt-1">
-          <button type="submit" disabled={isSaving || isDeleting} className="h-14 w-full rounded-2xl bg-emerald-500 font-bold text-zinc-950 shadow-lg shadow-emerald-500/20 transition-all active:scale-[0.98] hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60">
-            {isSaving ? 'Salvando...' : 'Salvar alterações'}
-          </button>
+          <DeliveryTotalBar total={(Number(value.replace(/\./g,'').replace(',','.'))||0)} disabled={isSaving || isDeleting} label={isSaving ? 'Salvando...' : 'Salvar alterações'} />
 
           <button type="button" onClick={() => setDeleteConfirmOpen(true)} disabled={isSaving || isDeleting || currentDelivery?.completed || currentDelivery?.source_system==='dfl_site'} className="flex items-center justify-center gap-2 h-14 w-full rounded-2xl border border-red-500/50 text-red-500 font-bold hover:bg-red-500/10 active:scale-[0.98] disabled:opacity-60 transition-colors">
             <Trash2 size={18} />

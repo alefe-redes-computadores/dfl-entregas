@@ -70,6 +70,12 @@ import {
 } from '@/lib/address-quality';
 import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
+import { DeliveryDestination } from '@/components/deliveries/form/DeliveryDestination';
+import { DeliveryExtras } from '@/components/deliveries/form/DeliveryExtras';
+import { DeliveryTotalBar } from '@/components/deliveries/form/DeliveryTotalBar';
+import { ChangeForField, ManualItemsField, PaymentChoice, PlatformReceiptNotice, PrepaidSwitch, SplitPaymentFields } from '@/components/deliveries/form/DeliveryPayment';
+import { DeliveryValueFields } from '@/components/deliveries/form/DeliveryValueFields';
+import { OrderIdentification } from '@/components/deliveries/form/OrderIdentification';
 import type { Delivery, OrderOrigin, Customer, FulfillmentMode } from '@/types';
 import { defaultMarketplaceFulfillment } from '@/lib/operation/marketplace-modes';
 import { hasOwnerIdentity, ownerContextFlags, type OwnerOrderContext } from '@/lib/owner-order-context';
@@ -593,7 +599,6 @@ const [routeId, setRouteId] = useState(requestedRouteId);
     }
   };
 
-  const addressReference = splitAddressReference(activeAddress);
   const addressAudit = useMemo(() => {
     const coords = extractCoordinatesFromUrl(activeMapsLink);
     if (coords || (activeMapsLink && activeMapsLink.includes('http'))) {
@@ -877,7 +882,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
       }else{
         const customerAddress=fulfillmentMode==='pickup'?'':fulfillmentMode==='delivery'?cleanStreet:streetAddress.trim();
         let customerId=placeSelection?.customerId||'';if(!placeSelection&&customerName.trim()){registrationStage='cliente';const r228r3CustomerAt=Date.now();try {customerId=await findOrCreateCustomer(customerName,{address:customerAddress||undefined,phone:rawPhone||undefined,mapsLink:fulfillmentMode==='pickup'?undefined:mapsLink.trim()||undefined,observation:cleanObservation||undefined,origin,preferredCustomerId:selectedCustomerId||undefined,temporaryCustomerId:temporaryCustomerId===selectedCustomerId?temporaryCustomerId||undefined:undefined});recordActionLatency('delivery_form_customer',Date.now()-r228r3CustomerAt,'confirmed');}catch(customerError){recordActionLatency('delivery_form_customer',Date.now()-r228r3CustomerAt,'failed');throw customerError;}}
-        const cleanValue=parseMoney(value);const subsidy=origin==='food99'&&hasIfoodSubsidy?Math.max(0,parseMoney(ifoodSubsidy)):0;const r228r3ConfirmAt = Date.now();const manualDeliveryId = deliveryImportDocumentId({origin,order_id:(origin==='food99'||origin==='keeta')?orderId:undefined,created_at:now}) ?? createManualDeliveryId();registrationStage='pedido';try {const deliveryToCreate:Delivery={id:manualDeliveryId,route_id:fulfillmentMode==='delivery'?routeId:'',fulfillment_mode:fulfillmentMode,logistics_provider:fulfillmentMode==='delivery'?'dfl':origin==='keeta'?'keeta':origin==='food99'?'food99':'customer',...(fulfillmentMode==='pickup'?{logistics_provider:'customer' as const}:{}),stop_group_id:stopGroupId,origin,...(origin==='loja'&&manualCommercialChannel==='whatsapp'?{manual_commercial_channel:'whatsapp' as const}:{}),order_id:(origin==='food99'||origin==='keeta')?orderId:undefined,customer_id:customerId,...(placeSelection?{selected_place:placeSelection}:{}),customer_name:customerName.trim()||undefined,exclude_from_reports:excludeFromReports,exclude_customer_metrics:excludeCustomerMetrics||fulfillmentMode==='counter'||(fulfillmentMode==='pickup'&&!customerName.trim()),...(ownerOrderContext?ownerContextFlags(ownerOrderContext):{}),value:cleanValue+subsidy,customer_charge:cleanValue,ifood_subsidy:subsidy||undefined,is_urgent:fulfillmentMode==='delivery'?isUrgent:false,...(storeReceipt?{receipt_authority:'store' as const}:{}),...(platformManaged?platformPaymentRecord():{is_paid:isPaid,payment_method:splitEnabled?'dinheiro' as const:paymentMethod,payment_splits:splitEnabled?splitParts():undefined,payment_state:splitEnabled?'collect_on_delivery' as const:paymentStateForInput(paymentMethod,isPaid,externalCourier),change_for:splitEnabled?undefined:!externalCourier&&paymentMethod==='dinheiro'&&!isPaid&&changeFor?parseMoney(changeFor):undefined}),address_string:customerAddress,maps_link:fulfillmentMode==='pickup'?'':mapsLink.trim()||resolvedMapsLink,phone:rawPhone||undefined,notify_whatsapp:notifyWhatsapp,manual_order_items:origin==='loja'?(manualOrderItems.trim().slice(0,180)||undefined):undefined,manual_contact_revision:'bot-v1-'+crypto.randomUUID(),manual_messaging_opt_in_v1: notifyWhatsapp && origin === 'loja' && fulfillmentMode === 'delivery' || (notifyWhatsapp && origin === 'loja' && fulfillmentMode === 'pickup') || (notifyWhatsapp && origin !== 'loja' && (fulfillmentMode === 'delivery' || fulfillmentMode === 'pickup'||fulfillmentMode==='external_delivery')),observation:cleanObservation||undefined,drinks,drinks_catalog_links:reconcileBeverageCatalogLinks(drinks,beverageLinks),createdAt:now,created_at:now,updated_at:now};pendingAttempt=recovery.reserve([deliveryToCreate],submittedDraftLink,originalInboxLink.current);await addDelivery(deliveryToCreate);if(!recovery.accountCurrent())return;recordActionLatency('delivery_form_confirm',Date.now()-r228r3ConfirmAt,'confirmed');}catch(confirmError){recordActionLatency('delivery_form_confirm',Date.now()-r228r3ConfirmAt,'failed');throw confirmError;}registrationStage='finalizacao';toast.success(origin==='keeta'?`Pedido Keeta cadastrado ${fulfillmentMode==='delivery'?'na rota DFL.':'com entrega parceira.'}`:origin==='food99'?`Pedido 99Food cadastrado ${fulfillmentMode==='delivery'?'na rota DFL.':'com entrega parceira.'}`:stopGroupId?'Entrega adicionada à parada existente.':'Entrega cadastrada com sucesso!');
+        const cleanValue=parseMoney(value);const subsidy=(origin==='food99'||origin==='keeta')&&hasIfoodSubsidy?Math.max(0,parseMoney(ifoodSubsidy)):0;const r228r3ConfirmAt = Date.now();const manualDeliveryId = deliveryImportDocumentId({origin,order_id:(origin==='food99'||origin==='keeta')?orderId:undefined,created_at:now}) ?? createManualDeliveryId();registrationStage='pedido';try {const deliveryToCreate:Delivery={id:manualDeliveryId,route_id:fulfillmentMode==='delivery'?routeId:'',fulfillment_mode:fulfillmentMode,logistics_provider:fulfillmentMode==='delivery'?'dfl':origin==='keeta'?'keeta':origin==='food99'?'food99':'customer',...(fulfillmentMode==='pickup'?{logistics_provider:'customer' as const}:{}),stop_group_id:stopGroupId,origin,...(origin==='loja'&&manualCommercialChannel==='whatsapp'?{manual_commercial_channel:'whatsapp' as const}:{}),order_id:(origin==='food99'||origin==='keeta')?orderId:undefined,customer_id:customerId,...(placeSelection?{selected_place:placeSelection}:{}),customer_name:customerName.trim()||undefined,exclude_from_reports:excludeFromReports,exclude_customer_metrics:excludeCustomerMetrics||fulfillmentMode==='counter'||(fulfillmentMode==='pickup'&&!customerName.trim()),...(ownerOrderContext?ownerContextFlags(ownerOrderContext):{}),value:cleanValue+subsidy,customer_charge:cleanValue,ifood_subsidy:subsidy||undefined,is_urgent:fulfillmentMode==='delivery'?isUrgent:false,...(storeReceipt?{receipt_authority:'store' as const}:{}),...(platformManaged?platformPaymentRecord():{is_paid:isPaid,payment_method:splitEnabled?'dinheiro' as const:paymentMethod,payment_splits:splitEnabled?splitParts():undefined,payment_state:splitEnabled?'collect_on_delivery' as const:paymentStateForInput(paymentMethod,isPaid,externalCourier),change_for:splitEnabled?undefined:!externalCourier&&paymentMethod==='dinheiro'&&!isPaid&&changeFor?parseMoney(changeFor):undefined}),address_string:customerAddress,maps_link:fulfillmentMode==='pickup'?'':mapsLink.trim()||resolvedMapsLink,phone:rawPhone||undefined,notify_whatsapp:notifyWhatsapp,manual_order_items:origin==='loja'?(manualOrderItems.trim().slice(0,180)||undefined):undefined,manual_contact_revision:'bot-v1-'+crypto.randomUUID(),manual_messaging_opt_in_v1: notifyWhatsapp && origin === 'loja' && fulfillmentMode === 'delivery' || (notifyWhatsapp && origin === 'loja' && fulfillmentMode === 'pickup') || (notifyWhatsapp && origin !== 'loja' && (fulfillmentMode === 'delivery' || fulfillmentMode === 'pickup'||fulfillmentMode==='external_delivery')),observation:cleanObservation||undefined,drinks,drinks_catalog_links:reconcileBeverageCatalogLinks(drinks,beverageLinks),createdAt:now,created_at:now,updated_at:now};pendingAttempt=recovery.reserve([deliveryToCreate],submittedDraftLink,originalInboxLink.current);await addDelivery(deliveryToCreate);if(!recovery.accountCurrent())return;recordActionLatency('delivery_form_confirm',Date.now()-r228r3ConfirmAt,'confirmed');}catch(confirmError){recordActionLatency('delivery_form_confirm',Date.now()-r228r3ConfirmAt,'failed');throw confirmError;}registrationStage='finalizacao';toast.success(origin==='keeta'?`Pedido Keeta cadastrado ${fulfillmentMode==='delivery'?'na rota DFL.':'com entrega parceira.'}`:origin==='food99'?`Pedido 99Food cadastrado ${fulfillmentMode==='delivery'?'na rota DFL.':'com entrega parceira.'}`:stopGroupId?'Entrega adicionada à parada existente.':'Entrega cadastrada com sucesso!');
         // MSG-M1: o pedido foi confirmado antes de chamar a ponte. Nunca desfazer a venda por falha de WhatsApp.
         if (notifyWhatsapp && fulfillmentMode === 'pickup') {
           // R301: pedido já salvo. Aviso v2 da retirada possui gate canário independente.
@@ -1156,56 +1161,10 @@ const [routeId, setRouteId] = useState(requestedRouteId);
             orders={[{ id: 'primary', orderId, ifoodId }, ...extraIfoodOrders.map(draft => ({ id: draft.id, orderId: draft.orderId, ifoodId: draft.ifoodId }))]}
             onRemove={id => { setExtraIfoodOrders(current => current.filter(draft => draft.id !== id)); if (activeDraftId === id) setActiveDraftId('primary'); }} />
         )}
-        {/* IDENTIFICADORES DO IFOOD */}
-        {origin === 'ifood' && (
-          <section id="dfl-delivery-order" className="animate-in fade-in"><h2 className="mb-1 flex items-center gap-2 text-sm font-bold text-zinc-50"><Hash size={18} className="text-violet-300" aria-hidden="true" />Identificação do pedido</h2><p className="mb-3 text-[11px] text-zinc-500">iFood · número do pedido, ID e código de confirmação.</p><div className="grid grid-cols-2 gap-3">
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-bold text-emerald-400">Nº Pedido*</label>
-              <input
-                type="text"
-                inputMode="numeric"
-                placeholder="Ex: 5463"
-                maxLength={5}
-                value={activeOrderId}
-                onChange={(e) => setActiveOrderId(e.target.value.replace(/\D/g, '').slice(0, 5))}
-                className="h-14 w-full rounded-full border border-zinc-700 bg-transparent px-5 text-zinc-100 placeholder:text-zinc-500 focus:border-sky-400 focus:outline-none text-base font-bold tabular-nums"
-                required
-              />
-            </div>
-            <div className="flex flex-col gap-1.5 relative">
-              <div className="flex items-center justify-between px-1">
-                <label className="text-[11px] font-semibold text-zinc-400">ID Pedido</label>
-                <button type="button" onClick={() => toast.info('ID do Pedido: 8 dígitos do iFood')} className="text-zinc-500 hover:text-sky-400"><Info size={12} /></button>
-              </div>
-              <input
-                type="text"
-                inputMode="numeric"
-                placeholder="Ex: 60873228"
-                maxLength={8}
-                value={activeIfoodId}
-                onChange={(e) => setActiveIfoodId(e.target.value.replace(/\D/g, '').slice(0, 8))}
-                className={`h-14 w-full rounded-full border bg-transparent px-5 text-sm tabular-nums text-zinc-100 focus:outline-none ${activeIfoodId.length > 0 && activeIfoodId.length < 8 ? 'border-amber-500' : 'border-zinc-700 focus:border-sky-400'}`}
-              />
-            </div>
-            <div className="col-span-2 flex flex-col gap-1.5 relative">
-              <div className="flex items-center justify-between px-1">
-                <label className="text-[11px] font-semibold text-zinc-400">Código de confirmação</label>
-                <button type="button" onClick={() => toast.info('Código: 4 dígitos informados pelo cliente')} className="text-zinc-500 hover:text-sky-400"><Info size={12} /></button>
-              </div>
-              <input
-                type="text"
-                inputMode="numeric"
-                placeholder="Ex: 1234"
-                maxLength={4}
-                value={activeConfirmationCode}
-                onChange={(e) => setActiveConfirmationCode(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                className={`h-14 w-full rounded-full border bg-transparent px-5 font-mono text-sm font-bold tracking-widest text-zinc-100 focus:outline-none ${activeConfirmationCode.length > 0 && activeConfirmationCode.length < 4 ? 'border-amber-500' : 'border-zinc-700 focus:border-sky-400'}`}
-              />
-            </div>
-          </div>
-          <OrderIdentifierSheet platform="iFood" fields={[{ key: 'number', label: 'Número do pedido', length: 4, max: 5, value: activeOrderId }, { key: 'id', label: 'ID do pedido iFood', length: 8, max: 8, value: activeIfoodId }]}
-            onConfirm={values => { setActiveOrderId(values.number ?? ''); setActiveIfoodId(values.id ?? ''); }} />
-          {activeOrderId.length >= 4 && activeIfoodId.length === 8 && <p role="status" className="mt-2 flex items-center gap-1.5 text-xs text-emerald-300"><CheckCircle2 size={14} aria-hidden="true" />Formato completo · confira no pedido original</p>}
+        {origin !== 'loja' && <OrderIdentification origin={origin} dflLogistics={fulfillmentMode === 'delivery'}
+          orderId={origin === 'ifood' ? activeOrderId : orderId} onOrderId={origin === 'ifood' ? setActiveOrderId : setOrderId}
+          ifoodId={activeIfoodId} onIfoodId={setActiveIfoodId} code={activeConfirmationCode} onCode={setActiveConfirmationCode}>
+          {origin === 'ifood' && <>
           <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl bg-violet-500/[.07] p-3">
             <div><p className="text-xs font-bold text-zinc-100">Mais pedidos neste endereço?</p><p className="mt-0.5 text-[11px] text-zinc-400">Uma parada física; clientes, IDs e códigos ficam separados.</p></div>
             <button type="button" onClick={() => {
@@ -1216,33 +1175,10 @@ const [routeId, setRouteId] = useState(requestedRouteId);
             }} className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-violet-500/30 bg-violet-500/10 px-3 text-[10px] font-black text-violet-300"><Plus size={13}/> Adicionar</button>
           </div>
           {activeExtra && <button type="button" onClick={() => {setExtraIfoodOrders(current => current.filter(draft => draft.id !== activeDraftId));setActiveDraftId('primary');}} className="mt-3 flex min-h-10 items-center justify-center gap-2 rounded-xl border border-red-500/20 bg-red-500/[.06] px-3 text-[11px] font-bold text-red-300"><Trash2 size={14}/> Remover somente este pedido</button>}
-          </section>
-        )}
+          </>}
+          {origin === 'food99' && suggestedFood99 && !orderId && <section aria-label="Sugestão de sequência 99Food" className="mt-2 space-y-2 rounded-xl border border-sky-500/25 bg-sky-500/[.05] p-3"><p className="text-[10px] font-bold text-zinc-400">Último número observado no expediente <strong data-dfl-food99-anchor="true" className="ml-1 font-mono text-zinc-200">{suggestedFood99.anchor}</strong></p><div className="flex flex-wrap items-center justify-between gap-2"><div className="min-w-0 flex-1"><p className="text-[10px] text-sky-300">Próximo número sugerido</p><strong data-dfl-food99-next="true" className="font-mono text-xl text-sky-200">{suggestedFood99.code}</strong></div><button type="button" onClick={()=>setOrderId(suggestedFood99.code)} className="min-h-11 rounded-lg border border-sky-500/40 px-3 text-[11px] font-bold text-sky-200">Usar sugestão</button></div><p className="text-[10px] text-zinc-400">Confira no pedido original. Não é código de confirmação nem reserva de número.</p><details className="rounded-lg border border-zinc-800 p-2"><summary className="cursor-pointer text-[10px] font-bold text-zinc-400">Últimos pedidos observados</summary><ul className="mt-1 space-y-1">{suggestedFood99.recent.map(item=><li key={item.id} className="flex items-center justify-between text-xs text-zinc-300"><span className="font-mono">{item.code}</span><span className="text-[10px] text-zinc-500">Registrado</span></li>)}</ul></details></section>}
+        </OrderIdentification>}
 
-        {origin === 'keeta' && (
-          <section id="dfl-delivery-order" className="animate-in fade-in">
-            <h2 className="mb-1 flex items-center gap-2 text-sm font-bold text-zinc-50"><Hash size={18} className="text-violet-300" aria-hidden="true" />Identificação do pedido</h2><p className="mb-3 text-[11px] text-zinc-500">Keeta · número comercial, sem ID nem código de confirmação iFood.</p>
-            <label className="mt-3 flex flex-col gap-1.5 text-[11px] font-bold text-zinc-200">Número do pedido*
-              <input type="text" inputMode="text" autoCapitalize="characters" maxLength={40} value={orderId} onChange={event=>setOrderId(event.target.value.replace(/[^a-zA-Z0-9-]/g,'').slice(0,40))} placeholder="Ex.: K-12345" className="h-14 w-full rounded-full border border-zinc-700 bg-transparent px-5 text-zinc-100 placeholder:text-zinc-500 focus:border-sky-400 focus:outline-none font-mono text-sm font-black" required />
-            </label>
-            <p className="mt-3 text-[10px] leading-relaxed text-violet-200">{fulfillmentMode==='delivery'?'Entrega DFL selecionada: confirme rota, endereço e valor.':'Entrega parceira selecionada: sem rota DFL.'} Confirme as bebidas no pedido original.</p>
-
-          </section>
-        )}
-        {origin === 'food99' && (
-          <section id="dfl-delivery-order" className="animate-in fade-in">
-            <h2 className="mb-1 flex items-center gap-2 text-sm font-bold text-zinc-50"><Hash size={18} className="text-violet-300" aria-hidden="true" />Identificação do pedido</h2><p className="mb-3 text-[11px] text-zinc-500">99Food · número comercial de quatro ou seis dígitos. Não existe código iFood.</p>
-            <label className="flex flex-col gap-1.5">
-              <span className="text-xs font-bold text-amber-200">Nº do pedido*</span>
-              <input type="text" inputMode="numeric" placeholder="Ex: 123456" maxLength={6} value={orderId} onChange={(event)=>setOrderId(event.target.value.replace(/\D/g,'').slice(0,6))} className={`h-14 rounded-full border bg-transparent px-5 text-base font-black tracking-wider text-zinc-50 outline-none ${(orderId.length===4||orderId.length===6)?'border-emerald-500/60':'border-zinc-700 focus:border-sky-400'}`} required />
-            </label>
-            <OrderIdentifierSheet platform="99Food" fields={[{ key: 'number', label: 'Número do pedido', length: 6, max: 6, value: orderId }]} onConfirm={values => setOrderId(values.number ?? '')} />
-            {suggestedFood99 && !orderId && <section aria-label="Sugestão de sequência 99Food" className="mt-2 space-y-2 rounded-xl border border-sky-500/25 bg-sky-500/[.05] p-3"><p className="text-[10px] font-bold text-zinc-400">Último número observado no expediente <strong data-dfl-food99-anchor="true" className="ml-1 font-mono text-zinc-200">{suggestedFood99.anchor}</strong></p><div className="flex flex-wrap items-center justify-between gap-2"><div className="min-w-0 flex-1"><p className="text-[10px] text-sky-300">Próximo número sugerido</p><strong data-dfl-food99-next="true" className="font-mono text-xl text-sky-200">{suggestedFood99.code}</strong></div><button type="button" onClick={()=>setOrderId(suggestedFood99.code)} className="min-h-11 rounded-lg border border-sky-500/40 px-3 text-[11px] font-bold text-sky-200">Usar sugestão</button></div><p className="text-[10px] text-zinc-400">Confira no pedido original. Não é código de confirmação nem reserva de número.</p><details className="rounded-lg border border-zinc-800 p-2"><summary className="cursor-pointer text-[10px] font-bold text-zinc-400">Últimos pedidos observados</summary><ul className="mt-1 space-y-1">{suggestedFood99.recent.map(item=><li key={item.id} className="flex items-center justify-between text-xs text-zinc-300"><span className="font-mono">{item.code}</span><span className="text-[10px] text-zinc-500">Registrado</span></li>)}</ul></details></section>}
-            <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-400/15 bg-zinc-950/40 p-3 text-[10px] leading-relaxed text-zinc-400"><ShoppingBag size={15} className="mt-0.5 shrink-0 text-amber-300"/><span>Venda e cliente entram nos relatórios. {fulfillmentMode==='delivery'?'A logística e a produtividade ficam com a DFL.':'A logística é da 99Food, sem rota ou acerto DFL.'}</span></div>
-          </section>
-        )}
-
-        {/* CLIENTE E WHATSAPP */}
         <section data-delivery-section="customer" className="flex scroll-mt-24 flex-col gap-3">
           <h2 className="sr-only">Cliente</h2>
           {!identifiedId&&<CustomerAutocomplete key={activeDraftId}
@@ -1322,181 +1258,38 @@ const [routeId, setRouteId] = useState(requestedRouteId);
 
         {fulfillmentMode === 'delivery' && (
           <>
-        {/* ENDEREÇO E LINK MAPS */}
-        <section id="dfl-delivery-address" data-delivery-section="address" className={`flex scroll-mt-24 flex-col gap-3 transition-colors ${formIssue?.field === 'address' ? 'rounded-2xl ring-1 ring-red-500/40' : ''}`}>
-          <h2 className="sr-only">Endereço de entrega</h2>
-          <DestinationCard key={activeDraftId+':'+(identifiedId||'')+':'+(selectedPlace?.placeId||'')} address={activeAddress}
-            neighborhood={activeExtra?activeExtra.neighborhood||'':selectedAddressNeighborhood} invalid={formIssue?.field === 'address'} origin={locationPin.origin} completed={locationPin.completed}
-            location={
-          <details data-delivery-location><summary title="Ver no mapa" className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-bold text-emerald-300"><MapIcon size={18} className="shrink-0" aria-hidden="true"/>Ver localização</summary><div className="mt-3 space-y-3">
-          <div className="flex flex-col gap-1.5 mt-1">
-            <label className="text-xs font-semibold text-zinc-400 flex items-center gap-1">
-              <Link2 size={13} className="text-sky-400" /> Link Manual / Coordenadas (Opcional)
-            </label>
-            <input
-              type="text"
-              placeholder="Link do Maps ou coordenadas"
-              value={activeMapsLink}
-              onChange={(e) => setActiveMapsLink(e.target.value)}
-              className="h-12 rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
-            />
-          </div>
-<LocationEvidencePreview address={activeAddress} mapsLink={activeMapsLink} sourceLabel={origin==='ifood'?'iFood':origin==='food99'?'99Food':origin==='keeta'?'Keeta':'Loja'}/>
-          <NavigationLinkAssistance address={activeAddress} mapsLink={activeMapsLink} /></div></details>
-            }>
-          <AddressAutocomplete
-            value={activeAddress}
-            onChange={setActiveAddress}
-            onNeighborhoodResolved={next=>activeExtra?updateActiveExtra({neighborhood:next}):setSelectedAddressNeighborhood(next)}
-            onMapsLinkDetected={setActiveMapsLink}
-            placeholder="Ex: Rua Zeca Mota, 123 — Alvorada"
-            label="Endereço da Entrega*"
-            onLocation={()=>{const box=document.querySelector<HTMLDetailsElement>('[data-delivery-location]');if(box){box.open=true;box.scrollIntoView({behavior:'smooth',block:'center'});}}}
-            localityHint="Patos de Minas · MG"
-          />
-          <AddressParts key={activeExtra?.id || 'primary'} value={activeAddress} onChange={setActiveAddress}
-            onNeighborhood={next=>activeExtra?updateActiveExtra({neighborhood:next}):setSelectedAddressNeighborhood(next)}/>
-
-          </DestinationCard>
+        <DeliveryDestination cardKey={activeDraftId+':'+(identifiedId||'')+':'+(selectedPlace?.placeId||'')} partsKey={activeExtra?.id || 'primary'}
+          address={activeAddress} neighborhood={activeExtra?activeExtra.neighborhood||'':selectedAddressNeighborhood} mapsLink={activeMapsLink} origin={origin}
+          pinOrigin={locationPin.origin} completed={locationPin.completed} issue={formIssue?.field === 'address' ? formIssue.message : null} audit={addressAudit}
+          onAddress={setActiveAddress} onParts={setActiveAddress}
+          onNeighborhood={next=>activeExtra?updateActiveExtra({neighborhood:next}):setSelectedAddressNeighborhood(next)}
+          onMapsLinkDetected={setActiveMapsLink} onManualLink={setActiveMapsLink}
+          onMoveReference={(address,reference)=>{setActiveAddress(address);setActiveObservation(joinObservation(activeObservation,reference));}}>
           {openAtAddress&&<LigeiroNote domain="rotas" text={openAtAddress}/>}
-          {addressReference&&<LigeiroNote domain="rotas" text={`“${addressReference.reference}” parece referência, não endereço.`} action="Mover para a observação" onAction={()=>{setActiveAddress(addressReference.address);setActiveObservation(joinObservation(activeObservation,addressReference.reference));}}/>}
-          {formIssue?.field === 'address' && <p role="status" className="rounded-xl bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-300">{formIssue.message}</p>}
-          {addressAudit && !['precise','good'].includes(addressAudit.status) && (
-            <div className={`p-3 rounded-xl border transition-all flex items-start gap-2.5 ${
-              addressAudit.status === 'precise'
-                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
-                : addressAudit.status === 'good'
-                ? 'bg-sky-500/10 border-sky-500/30 text-sky-400'
-                : 'bg-amber-500/10 border-amber-500/30 text-amber-400'
-            }`}>
-              <div className="mt-0.5 shrink-0">
-                {addressAudit.status === 'precise' ? (
-                  <Navigation size={16} className="animate-pulse" />
-                ) : addressAudit.status === 'good' ? (
-                  <CheckCircle2 size={16} />
-                ) : (
-                  <AlertTriangle size={16} />
-                )}
-              </div>
-              <div className="flex flex-col flex-1">
-                <span className="text-xs font-bold">{addressAudit.title}</span>
-                <span className="text-[11px] text-zinc-300 mt-0.5 leading-relaxed">{addressAudit.desc}</span>
-              </div>
-            </div>
-          )}
-
-        </section>
+        </DeliveryDestination>
 
           </>
         )}
         <section data-delivery-section="drinks" className="flex scroll-mt-24 flex-col gap-3 border-t border-zinc-800 pt-5">
           <OrderBeverageField value={activeDrinks} key={activeDraftId} onChange={setActiveDrinks} links={activeBeverageLinks} onLinksChange={setActiveBeverageLinks} />
-          <div id="dfl-delivery-value" data-delivery-section="value" className="scroll-mt-24">
-            <div className="flex items-center justify-between gap-3">
-              <label htmlFor="dfl-delivery-value-input" className="text-sm text-zinc-300">{isMarketplace&&activeHasSubsidy?'Cliente paga (R$)*':'Valor (R$)*'}</label>
-              <input
-                type="text"
-                inputMode="numeric"
-                placeholder="0,00"
-                id="dfl-delivery-value-input"
-                value={activeValue}
-                aria-invalid={formIssue?.field === 'value'}
-                onChange={(e) => { setActiveValue(formatCurrencyInput(e.target.value)); if (formIssue?.field === 'value') setFormIssue(null); }}
-                className={`h-12 w-40 min-w-0 border-0 border-b bg-transparent px-0 text-right text-xl font-bold tabular-nums text-zinc-50 placeholder:text-zinc-600 focus:outline-none ${formIssue?.field === 'value' ? 'border-red-500/70 focus:border-red-400' : 'border-zinc-800 focus:border-emerald-500'}`}
-              />
-            </div>
-            <div className="mt-1 flex justify-end"><MoneyKeypadSheet label="Valor do pedido" value={activeValue} onConfirm={next => { setActiveValue(formatCurrencyInput(next)); if (formIssue?.field === 'value') setFormIssue(null); }} /></div>
-          </div>
-          {isMarketplace&&(<div className="rounded-2xl border border-zinc-800 bg-zinc-950/35 p-3"><button type="button" onClick={()=>{activeExtra ? updateActiveExtra({subsidy:activeHasSubsidy?'':'0,00'}) : (setHasIfoodSubsidy(v=>!v), activeHasSubsidy && setIfoodSubsidy(''))}} className="flex w-full items-center justify-between gap-3 text-left"><span className="flex items-center gap-2"><TicketPercent size={15} className={activeHasSubsidy?'text-emerald-400':'text-zinc-600'}/><span><strong className="block text-[11px] text-zinc-300">Cupom / subsídio do {isFood99?'99Food':'iFood'}</strong><span className="text-[9px] text-zinc-600">Registra o valor coberto pela plataforma sem alterar a cobrança do cliente.</span></span></span><span className={`rounded-full px-2 py-1 text-[9px] font-black ${activeHasSubsidy?'bg-emerald-500/10 text-emerald-400':'bg-zinc-800 text-zinc-500'}`}>{activeHasSubsidy?'Ativo':'Adicionar'}</span></button>{activeHasSubsidy&&(
-            <div className="mt-3 grid grid-cols-2 items-stretch gap-2">
-              <label className="flex min-w-0 flex-col rounded-xl border border-zinc-800 bg-zinc-900/45 p-2.5">
-                <span className="text-[9px] font-black text-zinc-500">
-                  {isFood99?'99Food':'iFood'} cobre
-                </span>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  placeholder="R$ 0,00"
-                  value={activeSubsidy}
-                  onChange={e=>setActiveSubsidy(formatCurrencyInput(e.target.value))}
-                  className="mt-1 h-10 w-full min-w-0 rounded-lg border border-zinc-800 bg-zinc-950/55 px-3 text-base font-black text-zinc-100 outline-none focus:border-emerald-500"
-                />
-              </label>
+          <DeliveryValueFields origin={origin} value={activeValue} invalid={formIssue?.field === 'value'}
+            onValue={raw => { setActiveValue(formatCurrencyInput(raw)); if (formIssue?.field === 'value') setFormIssue(null); }}
+            subsidyActive={activeHasSubsidy} subsidy={activeSubsidy} onSubsidy={raw => setActiveSubsidy(formatCurrencyInput(raw))}
+            onSubsidyToggle={() => { if (activeExtra) updateActiveExtra({subsidy:activeHasSubsidy?'':'0,00'}); else { setHasIfoodSubsidy(current => !current); if (activeHasSubsidy) setIfoodSubsidy(''); } }} />
 
-              <div className="flex min-w-0 flex-col justify-center rounded-xl border border-emerald-500/20 bg-emerald-500/[.055] p-2.5">
-                <p className="text-[9px] font-black text-emerald-500">
-                  Total do pedido
-                </p>
-                <p className="mt-1 truncate text-base font-black text-zinc-100">
-                  R$ {(parseMoney(activeValue)+parseMoney(activeSubsidy)).toLocaleString('pt-BR',{minimumFractionDigits:2})}
-                </p>
-                <p className="mt-0.5 truncate text-[8px] font-bold text-zinc-600">
-                  Cliente {parseMoney(activeValue).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}
-                </p>
-              </div>
-            </div>
-          )}</div>)}
-
-          {origin === 'loja' && <label className="flex flex-col gap-1.5"><span className="text-xs font-semibold text-zinc-400">O que é o pedido? (opcional)</span><input type="text" maxLength={180} value={manualOrderItems} onChange={e=>setManualOrderItems(e.target.value)} placeholder="Ex.: 2 Armaria e 1 Fanta 1 L" className="h-11 border-0 border-b border-zinc-800 bg-transparent px-0 text-sm text-zinc-100 outline-none focus:border-emerald-500"/><span className="text-[10px] text-zinc-500">Aparece na conferência e no aviso de recebimento no WhatsApp, se autorizado.</span></label>}
+          {origin === 'loja' && <ManualItemsField value={manualOrderItems} onValue={setManualOrderItems} />}
         </section>
 
         <section className="flex flex-col gap-3 border-t border-zinc-800 pt-5">
           {externalCourier&&<ReceiptAuthorityChoice platformName={origin==='food99'?'99Food':origin==='keeta'?'Keeta':'iFood'} value={receiptChoice} onChange={value=>setReceiptPick({origin,value})}/>}
-          {externalCourier&&!receiptChoice?null:platformManaged?<div className="rounded-2xl bg-sky-500/[.05] p-3"><p className="text-xs font-black text-sky-200">Recebimento pela plataforma</p><p className="mt-1 text-[11px] leading-relaxed text-zinc-400">O pagamento é administrado pela plataforma. Não há cobrança ou troco sob responsabilidade do motoboy DFL.</p></div>:<>
-          <div data-delivery-section="payment" className="flex scroll-mt-24 flex-col gap-2">
-            <h2 className="text-base font-bold text-zinc-50">Pagamento</h2>{isKeeta&&!keetaMethodKnown&&<p role="status" className="text-xs text-amber-200">{isPaid?'Pagamento informado como pago; forma não identificada.':'Forma não identificada.'} Escolha a forma real.</p>}
-            <div role="group" aria-label="Forma de pagamento" className="flex flex-wrap gap-1">
-              <button type="button" aria-pressed={(!isKeeta||keetaMethodKnown)&&activePaymentMethod === 'pix' && !splitEnabled} disabled={splitEnabled} onClick={() => setActivePaymentMethod('pix')} className={`min-h-11 rounded-full px-3.5 text-sm font-semibold min-[360px]:px-5 disabled:opacity-40 ${(!isKeeta||keetaMethodKnown)&&activePaymentMethod === 'pix' && !splitEnabled ? 'bg-zinc-800 text-zinc-50' : 'text-zinc-400'}`}>Pix</button>
-              <button type="button" aria-pressed={(!isKeeta||keetaMethodKnown)&&(activePaymentMethod as string) === 'cartao' && !splitEnabled} disabled={activeIsPaid&&!isKeeta||splitEnabled} onClick={() => { setActivePaymentMethod('cartao'); if(!isKeeta)setActiveIsPaid(false); }} className={`min-h-11 rounded-full px-3.5 text-sm font-semibold min-[360px]:px-5 disabled:opacity-40 ${(!isKeeta||keetaMethodKnown)&&(activePaymentMethod as string) === 'cartao' && !splitEnabled ? 'bg-zinc-800 text-zinc-50' : 'text-zinc-400'}`}>Cartão</button>
-              <button type="button" aria-pressed={(!isKeeta||keetaMethodKnown)&&activePaymentMethod === 'dinheiro' && !splitEnabled} disabled={activeIsPaid&&!isKeeta||splitEnabled} onClick={() => { setActivePaymentMethod('dinheiro'); if(!isKeeta)setActiveIsPaid(false); }} className={`min-h-11 rounded-full px-3.5 text-sm font-semibold min-[360px]:px-5 disabled:opacity-40 ${(!isKeeta||keetaMethodKnown)&&activePaymentMethod === 'dinheiro' && !splitEnabled ? 'bg-zinc-800 text-zinc-50' : 'text-zinc-400'}`}>Dinheiro</button>
-              {!externalCourier && !activeExtra && extraIfoodOrders.length === 0 && !activeIsPaid && <button type="button" aria-pressed={splitEnabled} aria-label={splitEnabled ? 'Desativar pagamento dividido' : 'Ativar pagamento dividido'} onClick={() => setSplitEnabled(current => !current)} className={`min-h-11 rounded-full px-3.5 text-sm font-semibold min-[360px]:px-5 ${splitEnabled ? 'bg-zinc-800 text-zinc-50' : 'text-zinc-400'}`}>Dividido</button>}
-            </div>
-            {!splitEnabled&&(!isKeeta||keetaMethodKnown)&&<p className="text-xs text-zinc-400">{activeIsPaid?'Pagamento antecipado · já recebido':externalCourier?'A receber pela loja':activePaymentMethod==='pix'?'Pix na entrega · Antecipação disponível':(activePaymentMethod as string)==='cartao'?'Cartão na entrega':'Dinheiro na entrega'}</p>}
-          </div>
-
-          {!activeExtra && extraIfoodOrders.length === 0 && !activeIsPaid && splitEnabled && (
-            <section aria-label="Pagamento dividido" className="rounded-2xl bg-violet-500/[.06] p-3.5">
-              {splitEnabled && (
-                <div className="mt-4 space-y-3 border-t border-zinc-800 pt-3">
-                  <label className="block text-[11px] font-bold text-zinc-300">Valor em dinheiro
-                    <span className="mt-1 flex h-12 items-center rounded-xl border border-zinc-700/65 bg-zinc-950/60 px-3 transition-colors focus-within:border-amber-400/80 focus-within:ring-1 focus-within:ring-amber-400/20"><Banknote size={17} className="mr-2 shrink-0 text-amber-400"/><span className="mr-1 text-xs text-zinc-500">R$</span><input inputMode="numeric" type="text" value={splitCash} onChange={e => setSplitCash(formatCurrencyInput(e.target.value))} placeholder="0,00" className="w-full min-w-0 border-0 bg-transparent p-0 text-base font-black tabular-nums text-zinc-100 shadow-none outline-none focus:outline-none focus:ring-0"/></span>
-                  </label>
-                  <div>
-                    <p className="mb-2 text-[11px] font-bold text-zinc-300">Segunda forma de pagamento</p>
-                    <div className="grid grid-cols-2 gap-2" role="group" aria-label="Segunda forma de pagamento">
-                      <button type="button" aria-pressed={splitOtherMethod === 'cartao'} onClick={() => setSplitOtherMethod('cartao')} className={`flex min-h-12 items-center justify-center gap-2 rounded-xl border text-xs font-bold ${splitOtherMethod === 'cartao' ? 'border-sky-400/60 bg-sky-500/15 text-sky-300' : 'border-zinc-800 bg-zinc-900 text-zinc-400'}`}><CreditCard size={17}/> Cartão</button>
-                      <button type="button" aria-pressed={splitOtherMethod === 'pix'} onClick={() => setSplitOtherMethod('pix')} className={`flex min-h-12 items-center justify-center gap-2 rounded-xl border text-xs font-bold ${splitOtherMethod === 'pix' ? 'border-emerald-400/60 bg-emerald-500/15 text-emerald-300' : 'border-zinc-800 bg-zinc-900 text-zinc-400'}`}><QrCode size={17}/> Pix</button>
-                    </div>
-                  </div>
-                  <label className="block text-[11px] font-bold text-zinc-300">Valor no {splitOtherMethod === 'pix' ? 'Pix' : 'cartão'}
-                    <span className="mt-1 flex h-12 items-center rounded-xl border border-zinc-700/65 bg-zinc-950/60 px-3 transition-colors focus-within:border-emerald-400/80 focus-within:ring-1 focus-within:ring-emerald-400/20"><span className="mr-1 text-xs text-zinc-500">R$</span><input type="text" inputMode="numeric" value={splitOther} onChange={e => setSplitOther(formatCurrencyInput(e.target.value))} placeholder="0,00" className="w-full min-w-0 border-0 bg-transparent p-0 text-base font-black tabular-nums text-zinc-100 shadow-none outline-none focus:outline-none focus:ring-0"/></span>
-                  </label>
-                  <div role="status" className={`rounded-xl border p-3 text-[11px] font-bold ${splitReview().valid ? 'border-emerald-500/25 bg-emerald-500/[.08] text-emerald-300' : 'border-amber-500/25 bg-amber-500/[.06] text-amber-200'}`}>
-                    <p>{splitReview().valid ? 'Valores conferidos: divisão exata.' : splitReview().errors[0] || 'Informe os valores de cada parte.'}</p>
-                    <p className="mt-1 text-[10px] font-medium text-zinc-400">Total: {parseMoney(value).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</p>
-                  </div>
-                  <p className="text-[10px] leading-relaxed text-zinc-500">O pagamento fica pendente até o recebimento e o acerto da entrega.</p>
-                </div>
-              )}
-            </section>
-          )}
-          {activePaymentMethod === 'pix' && !splitEnabled && (
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex flex-col">
-                <span className="text-xs font-bold text-zinc-200">Pago antecipado?</span>
-                <span className="text-[10px] text-zinc-500">Marque quando o Pix já foi recebido</span>
-              </div>
-              <button type="button" role="switch" aria-checked={activeIsPaid} aria-label="Pago antecipado" onClick={() => setActiveIsPaid(!activeIsPaid)} className="flex min-h-11 shrink-0 items-center"><SwitchTrack on={activeIsPaid}/></button>
-            </div>
-          )}
-
-          {!externalCourier && activePaymentMethod === 'dinheiro' && !activeIsPaid && !splitEnabled && (
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-semibold text-zinc-400">Troco para (R$)</label>
-              <input type="text" inputMode="numeric" placeholder="Ex: 50,00" value={activeChangeFor} onChange={(e) => setActiveChangeFor(formatCurrencyInput(e.target.value))} className="h-12 border-0 border-b border-zinc-800 bg-transparent px-0 text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none" />
-            </div>
-          )}
-
+          {externalCourier&&!receiptChoice?null:platformManaged?<PlatformReceiptNotice/>:<>
+          <PaymentChoice method={activePaymentMethod} methodKnown={!isKeeta||keetaMethodKnown} isPaid={activeIsPaid} keepFormsWhenPaid={isKeeta} externalCourier={externalCourier}
+            splitEnabled={splitEnabled} canSplit={!externalCourier && !activeExtra && extraIfoodOrders.length === 0 && !activeIsPaid} onToggleSplit={() => setSplitEnabled(current => !current)}
+            onMethod={method => { setActivePaymentMethod(method); if (method !== 'pix' && !isKeeta) setActiveIsPaid(false); }} />
+          {!activeExtra && extraIfoodOrders.length === 0 && !activeIsPaid && splitEnabled && <SplitPaymentFields cash={splitCash} onCash={raw => setSplitCash(formatCurrencyInput(raw))}
+            other={splitOther} onOther={raw => setSplitOther(formatCurrencyInput(raw))} otherMethod={splitOtherMethod} onOtherMethod={setSplitOtherMethod} review={splitReview()} total={parseMoney(value)} />}
+          {activePaymentMethod === 'pix' && !splitEnabled && <PrepaidSwitch checked={activeIsPaid} onToggle={() => setActiveIsPaid(!activeIsPaid)} />}
+          {!externalCourier && activePaymentMethod === 'dinheiro' && !activeIsPaid && !splitEnabled && <ChangeForField value={activeChangeFor} onValue={raw => setActiveChangeFor(formatCurrencyInput(raw))} />}
           </>}
         </section>
 
@@ -1537,42 +1330,16 @@ const [routeId, setRouteId] = useState(requestedRouteId);
 
           </>
         )}
-         <details data-delivery-section="advanced" className="scroll-mt-24" open={extrasOpen} onToggle={event=>setExtrasOpen(event.currentTarget.open)}>
-           <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 text-base font-bold text-zinc-50"><SlidersHorizontal size={21} aria-hidden="true" className="shrink-0 text-zinc-200"/><span data-extras-title="true" className="min-w-0 flex-1">Opções adicionais{(isUrgent||excludeFromReports||excludeCustomerMetrics)?<small className="block text-xs font-medium text-amber-300">{[isUrgent?'Urgente':'',excludeFromReports?'Registro de teste':'',excludeCustomerMetrics?'Registro operacional':''].filter(Boolean).join(' · ')}</small>:<small className="block truncate text-xs font-medium text-zinc-500">{activeObservation.trim()||'Observações, urgência e registros especiais'}</small>}</span><ChevronDown size={20} aria-hidden="true" className={'shrink-0 text-zinc-300 '+(extrasOpen?'rotate-180':'')}/></summary>
-          <div className="mt-2 flex flex-col gap-3">
-          <div data-delivery-section="notes" className="flex scroll-mt-24 flex-col gap-2">
-
-            <label className="text-xs font-semibold text-zinc-400">Observação, complemento e referência</label>
-            <textarea rows={3} placeholder="Informações importantes: portão, complemento, referência..." value={activeObservation} onChange={(e) => setActiveObservation(e.target.value)} className="min-h-[88px] resize-none py-3 rounded-2xl border border-zinc-800 bg-zinc-900/50 px-4 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none" />
-          </div>
-
-          <label data-delivery-section="priority" className="flex min-h-14 scroll-mt-24 cursor-pointer items-center gap-3 rounded-2xl bg-zinc-900 px-3.5 py-2.5">
-            <Timer size={20} aria-hidden="true" className="shrink-0 text-orange-300"/>
-            <span className="min-w-0 flex-1"><b className="block text-sm text-zinc-100">Entrega urgente</b><small className="block text-[11px] text-zinc-500">Prioridade na organização da rota.</small></span>
-            <input type="checkbox" checked={isUrgent} onChange={event=>setIsUrgent(event.target.checked)} className="h-5 w-5 accent-orange-400"/>
-          </label>
-          </div>
-         <label className={`mt-2 flex cursor-pointer items-start gap-3 rounded-2xl p-3.5 ${excludeFromReports ? 'bg-amber-500/[.09]' : 'bg-zinc-900'}`}>
-          <FlaskConical size={20} aria-hidden="true" className="mt-0.5 shrink-0 text-violet-300"/>
-          <span className="min-w-0 flex-1"><b className="block text-sm text-zinc-100">Registro de teste</b><small className="mt-0.5 block text-[11px] leading-relaxed text-zinc-500">Fora dos indicadores, rankings e volumes. Mantém o histórico; não apaga valores nem movimentos de estoque.</small></span>
-          <input type="checkbox" checked={excludeFromReports} onChange={event=>setExcludeFromReports(event.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-amber-400"/>
-         </label>
+         <DeliveryExtras open={extrasOpen} onOpen={setExtrasOpen} observation={activeObservation} onObservation={setActiveObservation}
+           urgent={isUrgent} onUrgent={setIsUrgent} testRecord={excludeFromReports} onTestRecord={setExcludeFromReports}
+           operationalRecord={excludeCustomerMetrics} onOperationalRecord={setExcludeCustomerMetrics}>
          {ownerIdentityAmongDrafts && <section className="rounded-[24px] border border-sky-500/25 bg-sky-500/[.055] p-4"><p className="text-[10px] font-black text-sky-400">Identidade da loja detectada</p><p className="mt-1 text-sm font-black text-zinc-100">Como este lançamento deve contar?</p><p className="mt-1 text-[10px] leading-relaxed text-zinc-500">Isso separa testes de vendas reais sem apagar faturamento legítimo.</p><div className="mt-3 grid gap-2">{([['owner_test','DEV / teste','Sai dos relatórios, ranking e fidelidade.'],['owner_provisional','Pedido real provisório','Conta na venda e operação; não vira pedido do Álefe.'],['store_pickup','Retirada real na loja','Conta normalmente; vincule ao cliente verdadeiro.']] as const).map(([context,label,description])=><button key={context} type="button" onClick={()=>setOwnerOrderContext(context)} className={`rounded-2xl border p-3 text-left ${ownerOrderContext===context?'border-sky-400/50 bg-sky-500/10':'border-zinc-800 bg-zinc-950/40'}`}><b className="block text-xs text-zinc-100">{label}</b><span className="mt-1 block text-[10px] text-zinc-500">{description}</span></button>)}</div></section>}
-
-         <label className={`mt-2 flex cursor-pointer items-start gap-3 rounded-2xl p-3.5 ${excludeCustomerMetrics ? 'bg-violet-500/[.09]' : 'bg-zinc-900'}`}>
-          <ClipboardList size={20} aria-hidden="true" className="mt-0.5 shrink-0 text-sky-300"/>
-          <span className="min-w-0 flex-1"><b className="block text-sm text-zinc-100">Registro operacional</b><small className="mt-0.5 block text-[11px] leading-relaxed text-zinc-500">Retirada de balcão ou lançamento interno. Continua no financeiro, mas não conta em frequência, ranking ou benefícios do cliente.</small></span>
-          <input type="checkbox" checked={excludeCustomerMetrics} onChange={event=>setExcludeCustomerMetrics(event.target.checked)} className="mt-0.5 h-5 w-5 shrink-0"/>
-         </label>
-         </details>
+         </DeliveryExtras>
         </div>
 
-         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-800 pt-5">
-          <div className="shrink-0"><span className="block text-xs text-zinc-400">Total</span><strong data-delivery-total="true" className="block text-2xl font-black tabular-nums text-zinc-50">{(parseMoney(value)+extraIfoodOrders.reduce((sum,draft)=>sum+parseMoney(draft.customerCharge||''),0)).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</strong></div>
-          <PremiumButton type="submit" variant="success" size="lg" className="ml-auto grow min-[360px]:grow-0" disabled={isSaving||!recovery.ready||recovery.checking||recovery.completed}>
-          {isSaving ? 'Salvando...' : extraIfoodOrders.length ? `Salvar ${extraIfoodOrders.length + 1} ${(extraIfoodOrders.length + 1)===1?'pedido':'pedidos'}` : noticeSelected ? 'Salvar e autorizar avisos' : 'Salvar entrega'}
-          </PremiumButton>
-         </div>
+         <DeliveryTotalBar total={parseMoney(value)+extraIfoodOrders.reduce((sum,draft)=>sum+parseMoney(draft.customerCharge||''),0)}
+          disabled={isSaving||!recovery.ready||recovery.checking||recovery.completed}
+          label={isSaving ? 'Salvando...' : extraIfoodOrders.length ? `Salvar ${extraIfoodOrders.length + 1} ${(extraIfoodOrders.length + 1)===1?'pedido':'pedidos'}` : noticeSelected ? 'Salvar e autorizar avisos' : 'Salvar entrega'} />
       </form>
       {pendingContactCustomer&&<CustomerDestinationSheet customer={customers.find(c=>c.id===pendingContactCustomer.id)||pendingContactCustomer} initialDestination={pendingPlaceDestination} addressRequired={fulfillmentMode==='delivery'} onUseTemporary={origin==='loja'?(chosenPhone,destination)=>{
         const selected=pendingContactCustomer;

@@ -87,5 +87,5 @@ eq(finance.deriveDeliveryPaymentState({fulfillment_mode:'delivery',payment_metho
 eq(finance.deriveDeliveryPaymentState({fulfillment_mode:'pickup',payment_method:'pix',is_paid:false}),'pending','pickup Pix preserved');
 eq(finance.deriveDeliveryPaymentState({fulfillment_mode:'counter',payment_method:'pix',is_paid:true}),'paid','counter receipt preserved');
 assert.throws(()=>finance.paymentStateForInput(null,false),/forma de pagamento/);
-for(const file of ['app/entregas/nova/page.tsx','app/entregas/editar/page.tsx']){const s=read(file);ok(s.includes('Recebimento pela plataforma')&&s.includes('platformManaged?')&&s.includes('platformPaymentRecord()'),'external form and canonical write '+file);}
+for(const file of ['app/entregas/nova/page.tsx','app/entregas/editar/page.tsx']){const s=read(file);ok(s.includes('<PlatformReceiptNotice')&&read('components/deliveries/form/DeliveryPayment.tsx').includes('Recebimento pela plataforma')&&s.includes('platformManaged?')&&s.includes('platformPaymentRecord()'),'external form and canonical write '+file);}
 ok(read('hooks/useStoreDashboard.ts').includes('faturamentoTotal - receivedTotal - platformTotal'),'three independent financial projections');

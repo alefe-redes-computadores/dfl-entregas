@@ -31,7 +31,7 @@ for(const path of ['app/entregas/nova/page.tsx','app/entregas/editar/page.tsx'])
  ok(s.includes('firstRequiredDeliveryIssue({')&&s.includes('showFormIssue(requiredIssue.field, requiredIssue.message)'),`erro por campo em ${path}`);
  const routeField=s.includes('<RoutePickerSheet')?s.includes('invalid={formIssue?.field === \'route\'}')&&require('node:fs').readFileSync('components/deliveries/RoutePickerSheet.tsx','utf8').includes('aria-invalid={invalid}'):s.includes('aria-invalid={formIssue?.field === \'route\'}');
  ok(s.includes('id="dfl-delivery-route"')&&routeField,`rota ancorada e acessível ${path}`);
- ok(s.includes('id="dfl-delivery-address"')&&s.includes('id="dfl-delivery-value"'),`destino/valor com foco real ${path}`);
+ ok(s.includes('<DeliveryDestination')&&s.includes('<DeliveryValueFields')&&read('components/deliveries/form/DeliveryDestination.tsx').includes('id="dfl-delivery-address"')&&read('components/deliveries/form/DeliveryValueFields.tsx').includes('id="dfl-delivery-value"'),`destino/valor com foco real ${path}`);
  ok(s.includes('bg-red-500/[.105]')&&s.includes('role="alert"'),`alerta vermelho contextual ${path}`);
  const touch=s.includes('<RoutePickerSheet')?require('node:fs').readFileSync('components/ui/TemporalSelectionSheet.tsx','utf8')+require('node:fs').readFileSync('components/deliveries/RoutePickerSheet.tsx','utf8'):s;
  ok(touch.includes('Capacitor.isNativePlatform()')&&touch.includes('ImpactStyle.Light')&&(touch===s||touch.includes('temporalTouch(); onSelect(chosen.id)')),`haptico leve sem regressão ${path}`);

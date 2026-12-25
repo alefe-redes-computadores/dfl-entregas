@@ -14,7 +14,7 @@ const stop=file('components/deliveries/MultiOrderStopCards.tsx');
 check(create.includes('<MultiOrderStopCards activeId={activeDraftId}')&&create.includes('setActiveDraftId(id)'),'Criar alterna o pedido ativo pelo cartão');
 for(const name of ['role="tablist"','aria-selected={active}',"'#' + (order.orderId ||",'Excluir ','Editar '])check(stop.includes(name),'Criar navegação: '+name);
 for(const name of ['activeOrderId','activeIfoodId','activeConfirmationCode','activeCustomerName','activePhone','activeAddress','activeMapsLink','activeValue','activeSubsidy','activePaymentMethod','activeIsPaid','activeChangeFor','activeDrinks','activeObservation'])check(create.includes(name),'Campo individual: '+name);
-for(const name of ['onChange={setActiveAddress}','onMapsLinkDetected={setActiveMapsLink}','setActivePaymentMethod(','setActiveOrderId(','setActiveConfirmationCode(','setActiveValue('])check(create.includes(name),'Edição ativa: '+name);
+for(const name of ['onAddress={setActiveAddress}','onMapsLinkDetected={setActiveMapsLink}','setActivePaymentMethod(','? setActiveOrderId : setOrderId','onCode={setActiveConfirmationCode}','setActiveValue('])check(create.includes(name),'Edição ativa: '+name);
 for(const bad of ['multiOrderReviewOpen','setMultiOrderReviewOpen','confirmationCode:item.confirmationCode||parsed.confirmationCode'])check(!create.includes(bad),'Modal antigo e cópia implícita proibidos: '+bad);
 check(create.includes("confirmationCode:''")&&create.includes("customerCharge:''"),'Novo pedido não herda códigos nem valores');
 check(

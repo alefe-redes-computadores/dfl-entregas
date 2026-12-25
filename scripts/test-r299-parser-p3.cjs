@@ -68,13 +68,15 @@ for(const marker of [
  "if (origin === 'ifood' && parsed.ifoodId)", "if (origin === 'ifood' && parsed.confirmationCode)",
  "origin==='keeta'?'border-keeta/25", "origin==='food99'?'border-amber-400/25",
  'marketplacePreview?.customerName','useDeferredValue(magicText)',
- 'normalizeBeverageList(parsed.drinks)', 'Opções adicionais','(isUrgent||excludeFromReports)',
+ 'normalizeBeverageList(parsed.drinks)', '<DeliveryExtras', 'urgent={isUrgent}', 'testRecord={excludeFromReports}',
 ])check('editar preserva '+marker,edita.includes(marker));
 for(const marker of [
- 'normalizeBeverageList(item.drinks)',"isKeeta ? 'border-keeta/25",'Opções adicionais','(isUrgent||excludeFromReports||excludeCustomerMetrics)',
- 'Registro operacional','ownerIdentityAmongDrafts && <section',
+ 'normalizeBeverageList(item.drinks)',"isKeeta ? 'border-keeta/25",'<DeliveryExtras','operationalRecord={excludeCustomerMetrics}',
+'ownerIdentityAmongDrafts && <section',
  'if (isKeeta&&parsed.paymentMethod&&!parsed.paymentReview) setKeetaMethodKnown(true)',
 ])check('novo preserva '+marker,novo.includes(marker));
+const extras=read('components/deliveries/form/DeliveryExtras.tsx');
+for(const marker of ['Opções adicionais','Registro de teste','Registro operacional',"urgent ? 'Urgente' : ''","operationalRecord ? 'Registro operacional' : ''"])check('opções compartilhadas '+marker,extras.includes(marker));
 check('Gate P1 e P2 mantidos',read('scripts/pre-apk.cjs').includes('test-r299-core-p1.cjs')&&read('scripts/pre-apk.cjs').includes('test-r299-clientes-p2.cjs'));
 check('Gate P3 registrado',read('scripts/pre-apk.cjs').includes('test-r299-parser-p3.cjs'));
 check('Sem chamadas remotas novas em utilitários',!/\b(fetch|setDoc|getDocs|onSnapshot|runTransaction)\s*\(/.test(read('lib/operation/beverage-normalization.ts')+read('lib/operation/marketplace-text-parser.ts')));
