@@ -1,5 +1,7 @@
 'use client';
 
+import { LigeiroMark } from '@/components/assistant/LigeiroNote';
+import { purchaseBudgetFact } from '@/lib/operation/ligeiro-signals';
 import { useMemo, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
@@ -45,6 +47,7 @@ export function StockPurchaseIntelligencePanel({ rows, checked, invalid }: Props
   const unpricedForSelection = chosenValid ? forecast.totalItems - selectedLines.length : forecast.unpriced.length;
   const budgetIncomplete = unpricedForSelection > 0;
   const summaryIsEmpty = forecast.totalItems === 0;
+  const budgetFact = purchaseBudgetFact({ total: forecast.totalItems, priced: forecast.pricedItems, stale: forecast.lines.filter(line => line.best?.stale).length });
   // R105: risco de cotacao e potencial de economia sao SOMENTE indicadores.
   // O orcamento, o fornecedor escolhido e a confirmacao da compra nao mudam.
   const buyingInsight = useMemo(() => {
@@ -105,29 +108,29 @@ export function StockPurchaseIntelligencePanel({ rows, checked, invalid }: Props
 
   return (
     <section aria-label="Inteligência de compras e fornecedores" className="mb-4 overflow-hidden rounded-[24px] border border-amber-500/20 bg-gradient-to-br from-zinc-900 via-zinc-900/95 to-amber-950/15 shadow-[0_15px_38px_rgba(0,0,0,.13)]">
-      <div className="p-3.5">
-        <div className="flex items-start gap-3">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-amber-500/20 bg-amber-500/10 text-amber-300"><TrendingDown size={19} /></span>
+      <div className="p-4">
+        <div className="flex items-center gap-3">
+          <LigeiroMark domain="estoque" />
           <div className="min-w-0 flex-1">
-            <h2 className="text-[13px] font-black text-zinc-100">Inteligência de compras</h2>
-            <p className="mt-1 text-[10px] leading-relaxed text-zinc-400">Orçamento calculado com preços de compras recebidas nos últimos 180 dias.</p>
-          </div>
-
-        </div>
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-950/50 px-3 py-3">
-            <span className="text-[9px] font-bold text-zinc-500">Estimativa {forecast.unpriced.length ? 'parcial' : 'histórica'}</span>
-            <p className="mt-0.5 text-lg font-black tracking-tight text-zinc-100" aria-label="Total estimado de itens precificados">{forecast.pricedItems ? money(forecast.partialTotal) : 'Sem histórico'}</p>
-            <p className="mt-1 text-[9px] text-zinc-500">{forecast.pricedItems} de {forecast.totalItems} {forecast.totalItems===1?'item':'itens'} com preço</p>
-          </div>
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-950/50 px-3 py-3">
-            <span className="text-[9px] font-bold text-zinc-500">Cotações a revisar</span>
-            <p className="mt-0.5 text-lg font-black tracking-tight text-amber-300">{forecast.unpriced.length}</p>
-            <p className="mt-1 text-[9px] text-zinc-500">{forecast.vendorCount} {forecast.vendorCount===1?'fornecedor':'fornecedores'} com histórico</p>
+            <p className="text-[13px] font-semibold text-amber-300">Ligeiro</p>
+            <h2 className="text-xs text-zinc-400">Inteligência de compras</h2>
           </div>
         </div>
-        <p className="mt-2 flex items-start gap-1.5 text-[10px] leading-relaxed text-zinc-500"><Info size={13} className="mt-0.5 shrink-0" />Preços anteriores não garantem oferta atual. Total parcial não é o custo final da compra.</p>
-        {forecast.lines.some(line => line.best?.stale) && <p className="mt-2 rounded-xl border border-amber-500/20 bg-amber-500/[.065] px-3 py-2 text-[10px] text-amber-200">Alguns preços têm mais de 45 dias. Confirme antes de comprar.</p>}
+        {budgetFact && <p data-ligeiro-diagnosis className="mt-3 text-[15px] font-bold leading-snug text-zinc-50">{budgetFact.diagnosis} <span className="font-medium text-zinc-300">{budgetFact.advice}</span></p>}
+        <div className="mt-3 grid grid-cols-2 gap-3">
+          <div>
+            <span className="text-[11px] text-zinc-400">Estimativa {forecast.unpriced.length ? 'parcial' : 'histórica'}</span>
+            <p className="mt-0.5 text-xl font-black tracking-tight text-zinc-50" aria-label="Total estimado de itens precificados">{forecast.pricedItems ? money(forecast.partialTotal) : 'Sem histórico'}</p>
+          </div>
+          <div>
+            <span className="text-[11px] text-zinc-400">Cobertura de preços</span>
+            <p className="mt-0.5 text-xl font-black tabular-nums tracking-tight text-zinc-50">{forecast.pricedItems} de {forecast.totalItems}</p>
+          </div>
+        </div>
+        {forecast.totalItems > 0 && <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-800" role="progressbar" aria-label="Itens com preço de referência" aria-valuemin={0} aria-valuemax={forecast.totalItems} aria-valuenow={forecast.pricedItems}><div className="h-full rounded-full bg-amber-400" style={{ width: `${(forecast.pricedItems / forecast.totalItems) * 100}%` }} /></div>}
+        <p className="mt-2 flex items-center gap-1.5 text-[11px] text-zinc-400"><Store size={13} aria-hidden="true"/>{forecast.vendorCount} {forecast.vendorCount===1?'fornecedor':'fornecedores'} com histórico</p>
+        <p className="mt-2 flex items-start gap-1.5 text-[10px] leading-relaxed text-zinc-500"><Info size={13} className="mt-0.5 shrink-0" />Compras recebidas nos últimos 180 dias. Preço anterior não garante oferta; total parcial não é o custo final.</p>
+        {expanded && forecast.lines.some(line => line.best?.stale) && <p className="mt-2 rounded-xl border border-amber-500/20 bg-amber-500/[.065] px-3 py-2 text-[10px] text-amber-200">Alguns preços têm mais de 45 dias. Confirme antes de comprar.</p>}
         {expanded && !summaryIsEmpty && <div data-r105-buying-insight className="mt-2 grid grid-cols-2 gap-2" aria-label="Qualidade do historico de compras">
           <div className="rounded-xl border border-zinc-800 bg-zinc-950/40 p-2.5">
             <p className="text-[9px] font-bold text-zinc-500">Precos antigos (45+ dias)</p>

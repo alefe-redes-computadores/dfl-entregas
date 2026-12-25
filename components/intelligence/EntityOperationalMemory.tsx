@@ -148,7 +148,7 @@ export function CustomerOperationalMemory({
 
       <div className="mt-3 grid grid-cols-2 gap-2">
         <Metric
-          label="Bairro estruturado"
+          label="Bairro informado"
           value={memory.hasStructuredNeighborhood ? 'Sim' : 'Não'}
         />
         <Metric

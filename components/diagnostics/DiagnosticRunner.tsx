@@ -117,7 +117,7 @@ export function DiagnosticRunner() {
   const started = Object.keys(results).length > 0;
   const summary = summarizeDiagnostics(items.map(item => results[item.id] ?? { state: 'waiting', detail: '' }));
 
-  return <section aria-label="Verificação completa" className="space-y-2">
+  return <section aria-label="Verificação completa" className="mb-3 space-y-2">
     <div className="rounded-2xl bg-sky-500/[.08] p-4">
       <p className="flex items-center gap-2 text-sm font-bold text-zinc-100" role="status"><Activity size={18} className="shrink-0 text-sky-300" aria-hidden="true" />{started ? summary.title : 'Verificação completa'}</p>
       {started ? <>

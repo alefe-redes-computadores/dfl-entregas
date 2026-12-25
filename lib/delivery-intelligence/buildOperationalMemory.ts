@@ -660,7 +660,7 @@ export function buildOperationalMemoryInsights(
       title: `${neighborhoodPattern.neighborhood} concentra pedidos perto de ${String(neighborhoodPattern.hour).padStart(2, '0')}h`,
       summary: `${neighborhoodPattern.deliveries} de ${neighborhoodPattern.neighborhoodSample} ${neighborhoodPattern.neighborhoodSample===1?'entrega':'entregas'} desse bairro ${neighborhoodPattern.deliveries===1?'entrou':'entraram'} nessa hora.`,
       explanation:
-        'O padrão combina bairro estruturado com horário real de criação do pedido. Ele ajuda a antecipar agrupamentos, mas não mede trânsito, distância ou dificuldade do bairro.',
+        'O padrão combina bairro informado com horário real de criação do pedido. Ele ajuda a antecipar agrupamentos, mas não mede trânsito, distância ou dificuldade do bairro.',
       sampleSize: neighborhoodPattern.neighborhoodSample,
       evidence: [
         {
@@ -673,7 +673,7 @@ export function buildOperationalMemoryInsights(
         },
         {
           label: 'Concentração na hora',
-          value: `${round(neighborhoodPattern.shareWithinNeighborhood)}%`,
+          value: `${round(neighborhoodPattern.shareWithinNeighborhood, 0)}%`,
         },
       ],
     });
@@ -700,10 +700,10 @@ export function buildOperationalMemoryInsights(
         ? `${recurring.customerName} já tem padrão recorrente de endereço`
         : `${recurring.customerName} aparece com frequência na operação`,
       summary: stableAddress
-        ? `${round(recurring.addressConsistency)}% das entregas registradas para esse cliente usam o mesmo endereço textual.`
+        ? `${round(recurring.addressConsistency, 0)}% das entregas registradas para esse cliente usam o mesmo endereço textual.`
         : `${recurring.deliveries} ${recurring.deliveries===1?'entrega':'entregas'} formam uma amostra útil, com ${recurring.distinctAddresses} endereço${recurring.distinctAddresses === 1 ? '' : 's'} registrado${recurring.distinctAddresses === 1 ? '' : 's'}.`,
       explanation:
-        'Isto é memória operacional baseada no histórico de pedidos. Endereço textual igual não prova coordenada igual; por isso o Maps e o bairro estruturado continuam sendo dados importantes.',
+        'Isto é memória operacional baseada no histórico de pedidos. Endereço textual igual não prova coordenada igual; por isso o Maps e o bairro informado continuam sendo dados importantes.',
       sampleSize: recurring.deliveries,
       entityIds: [recurring.customerId],
       evidence: [
@@ -734,7 +734,7 @@ export function buildOperationalMemoryInsights(
           ),
         },
         {
-          label: 'Bairro estruturado',
+          label: 'Bairro informado',
           value: recurring.hasStructuredNeighborhood ? 'Sim' : 'Não',
         },
         {

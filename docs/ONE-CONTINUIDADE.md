@@ -320,3 +320,25 @@ Próximo lote: envio de eventos ao Site com `x-vercel-protection-bypass` (só HM
 ## 25/12/2026 — publicação na HML
 
 Candidata certificada `35dcb911` (CI completo verde) enviada à HML de acompanhamento. Ensaios hospedados e físicos pendentes; merge e produção em HOLD.
+
+## Adendo "Ligeiro Unified Intelligence Authority" (25/12/2026, vinculante)
+
+Contrato em `AGENTS.md`, seção Ligeiro. Nesta rodada: compras (diagnóstico, cobertura de preços e próximo passo), integridade dos vínculos, sincronização e confirmações, saúde dos serviços, destaques dos relatórios, inteligência de preços, estoque e clientes passam à identidade única; "bairro estruturado" virou "bairro informado"; limpar o histórico técnico pede confirmação e não toca em lançamentos nem em operações sem confirmação. O botão central aparece em Início, Relatórios e Mais e não nas subtelas de Mais: comportamento por contexto, mantido.
+
+## L01–L28: situação honesta (25/12/2026)
+
+"Implementado" quer dizer que há código em uso na tela; nenhum item está homologado.
+
+| Item | Situação |
+|---|---|
+| L01 pedido parado, L02 triagem de importação, L04 risco antes da saída, L06 janela de saída, L07 fila de preparo, L13 fila Pix, L15 pendências do fechamento, L20 anomalia financeira, L24 divergência com o Site, L26 sinal no formulário | Implementado; gate completo de cada um não ensaiado |
+| L08 equilíbrio de rotas | Implementado em Rotas (25/12); sem teste próprio |
+| L03 nova tentativa | Parcial: cobrança da nova visita separada; replay não ensaiado |
+| L09 visita compartilhada | Parcial: aviso de mesmo endereço; agrupamento N:1 não comprovado |
+| L10, L11, L12 conferência, acerto explicado, troco | Parcial: sem denominação de cédulas |
+| L14 caixa por certeza, L16 ruptura, L19 compra por fornecedor, L21 sincronização, L22 memória de endereço, L25 vazio explicado | Parcial: há base em uso; gate não demonstrado |
+| L17 frete e remuneração | Não verificado |
+| L05 custo marginal, L18 custo por rota | Não implementado: falta parâmetro de custo por distância |
+| L23 contato proativo | Não implementado: depende de consentimento e envio pelo Guardian |
+| L27 saúde do link | Não implementado |
+| L28 envelope Bão-Ligeiro | Não implementado: contrato com o Site pendente |

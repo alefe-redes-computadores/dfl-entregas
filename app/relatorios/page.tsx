@@ -631,7 +631,7 @@ export default function RelatoriosPage() {
             {(()=>{const top=selectOperationalHighlights(intelligence.insights.filter(i=>i.category==='routes'||i.category==='geography'),{limit:1,minimumSample:5})[0];return top?<LigeiroNote domain="rotas" text={`${top.title}. ${top.summary}`}/>:null;})()}
             <ReportChartCard
               title="Bairros com cobertura cadastrada"
-              description="Usa o bairro estruturado do cliente. Endereço com hífen não é usado para inventar bairro."
+              description="Usa o bairro informado do cliente. Endereço com hífen não é usado para inventar bairro."
               icon={<MapPin size={18} />}
               data={model.neighborhoods.slice(0, 12)}
               dataKey="count"
@@ -648,13 +648,13 @@ export default function RelatoriosPage() {
                   key: bucket.key,
                   title: bucket.label,
                   subtitle:
-                    'Entregas com bairro estruturado vinculadas a este recorte.',
+                    'Entregas com bairro informado vinculadas a este recorte.',
                 })
               }
               footer={
                 topNeighborhood
                   ? `Maior volume cadastrado: ${topNeighborhood.label} · ${topNeighborhood.count}`
-                  : 'Sem bairros estruturados suficientes para esta análise'
+                  : 'Faltam entregas com bairro informado para esta análise'
               }
             />
 
@@ -852,7 +852,7 @@ export default function RelatoriosPage() {
                   ))}
 
                 {intelligence.memory.routeSequences.patterns.length === 0 && (
-                  <PremiumEmptyState compact title="Ainda não há sequências com bairro estruturado suficientes para formar memória."/>
+                  <PremiumEmptyState compact title="Ainda não há sequências com bairro informado suficientes para formar memória."/>
                 )}
               </div>
 

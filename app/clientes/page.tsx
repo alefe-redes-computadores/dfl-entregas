@@ -1,5 +1,6 @@
 // app/clientes/page.tsx
 'use client';
+import { LigeiroMark } from '@/components/assistant/LigeiroNote';
 import {SearchEverywhere} from '@/components/layout/SearchEverywhere';
 import {OperationEmptyState} from '@/components/operation/OperationEmptyState';
 import {useFilterDraft} from '@/hooks/useFilterDraft';
@@ -137,7 +138,7 @@ export default function CustomersPage(){
     <SearchEverywhere query={query} />
     <div className="grid grid-cols-3 gap-2"><Metric value={visibleUniverse.length} label="Clientes" onClick={()=>{setView('clientes');setVisibleLimit(OPERATION_FIRST_BATCH);}}/><Metric value={destinationCount} label="Destinos" onClick={()=>{setView('locais');setVisibleLimit(OPERATION_FIRST_BATCH);}}/><Metric value={duplicateCount} label="Revisões" onClick={()=>router.push(withCurrentOperationalReturnTo('/clientes/duplicados',true))}/></div>
     <section aria-label="Inteligência de clientes" className="space-y-2">
-      <div className="flex items-center justify-between gap-2 px-1"><h2 className="text-sm font-black text-zinc-100">Inteligência de clientes</h2><button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/clientes/inteligencia',true))} className="flex min-h-11 items-center gap-1 text-xs font-bold text-sky-300">Ver análise <ChevronRight size={15}/></button></div>
+      <div className="flex items-center justify-between gap-2 px-1"><h2 className="flex items-center gap-1.5 text-sm font-black text-zinc-100"><LigeiroMark domain="clientes" size="sm"/>Inteligência de clientes</h2><button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/clientes/inteligencia',true))} className="flex min-h-11 items-center gap-1 text-xs font-bold text-sky-300">Ver análise <ChevronRight size={15}/></button></div>
       <section className="rounded-[24px] border border-amber-500/20 bg-gradient-to-b from-amber-500/[.07] to-zinc-900/35 p-3">
         <div className="flex items-start gap-2"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-amber-500/10 text-amber-300"><Trophy size={19}/></span><div className="min-w-0 flex-1"><h3 className="text-sm font-black text-amber-200">Quem mais pede</h3><p className="mt-0.5 text-[11px] text-zinc-400">Pedidos válidos de todos os canais</p></div><button type="button" aria-label="Período do ranking" onClick={()=>setRankSheet('period')} className="flex min-h-11 shrink-0 items-center gap-1 rounded-xl border border-zinc-700 px-2 text-[10px] font-bold text-zinc-200">{RANK_PERIODS.find(period=>period.value===rankPeriod)?.label}<ChevronDown size={13}/></button></div>
         <div className="mt-2 divide-y divide-zinc-800/70">{ranked.slice(0,3).map(renderRankRow)}</div>

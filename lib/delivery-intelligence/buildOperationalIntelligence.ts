@@ -87,7 +87,7 @@ function qualityInsights(input: {
   const evidence = [
     { label: 'Entregas na janela', value: String(logistics.length) },
     { label: 'Sem rota', value: String(missingRoute) },
-    { label: 'Sem bairro estruturado', value: String(missingNeighborhood) },
+    { label: 'Sem bairro informado', value: String(missingNeighborhood) },
   ];
 
   if (completeness >= 90 && logistics.length >= input.minimumSample) {
@@ -99,7 +99,7 @@ function qualityInsights(input: {
       title: 'Boa cobertura operacional na janela',
       summary: `${round(completeness, 0)}% dos campos logísticos avaliados estão preenchidos.`,
       explanation:
-        'A cobertura desta janela considera rota e bairro estruturado. A presença de data é tratada separadamente, porque registros sem data não podem ser atribuídos honestamente ao período.',
+        'A cobertura desta janela considera rota e bairro informado. A presença de data é tratada separadamente, porque registros sem data não podem ser atribuídos honestamente ao período.',
       sampleSize: logistics.length,
       evidence,
     });
@@ -165,14 +165,14 @@ function demandInsights(
     severity: 'info',
     confidence: confidenceFromSample(top.count, minimumSample),
     title: `Pico de entrada perto de ${String(top.hour).padStart(2, '0')}h`,
-    summary: `${top.count} ${top.count===1?'pedido':'pedidos'} (${round(share)}% da amostra com data) ${top.count===1?'entrou':'entraram'} nessa hora.`,
+    summary: `${top.count} ${top.count===1?'pedido':'pedidos'} (${round(share, 0)}% da amostra com data) ${top.count===1?'entrou':'entraram'} nessa hora.`,
     explanation:
       'Isto mede horário de criação do pedido, não horário de saída da rota. Serve para antecipar preparação e capacidade, não para julgar desempenho individual.',
     sampleSize: dated.length,
     evidence: [
       { label: 'Pedidos com data', value: String(dated.length) },
       { label: 'Pedidos na hora de pico', value: String(top.count) },
-      { label: 'Participação', value: `${round(share)}%` },
+      { label: 'Participação', value: `${round(share, 0)}%` },
     ],
   }];
 }
@@ -215,14 +215,14 @@ function geographyInsights(input: {
     severity: 'info',
     confidence: confidenceFromSample(top.count, input.minimumSample),
     title: `Concentração de entregas em ${top.label}`,
-    summary: `${round(share)}% das entregas com bairro estruturado foram para esse bairro.`,
+    summary: `${round(share, 0)}% das entregas com bairro informado foram para esse bairro.`,
     explanation:
       'É concentração de volume, não dificuldade de entrega. Pode ajudar no agrupamento de rotas quando combinado com horário e endereço.',
     sampleSize: withNeighborhood.length,
     evidence: [
       { label: 'Entregas com bairro', value: String(withNeighborhood.length) },
       { label: top.label, value: String(top.count) },
-      { label: 'Participação', value: `${round(share)}%` },
+      { label: 'Participação', value: `${round(share, 0)}%` },
     ],
   }];
 }

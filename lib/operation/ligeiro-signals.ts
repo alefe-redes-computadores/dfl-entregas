@@ -216,3 +216,30 @@ export function routeBalanceFact(routes:readonly Route[],deliveries:readonly Del
   const describe=(load:typeof most)=>`${load.name}: ${load.stops} ${load.stops===1?'parada':'paradas'}, ${money(load.cash)} em dinheiro`;
   return `Saídas desiguais — ${describe(most)}; ${describe(least)}. Vale redistribuir antes de sair?`;
 }
+
+/** Orçamento da compra: o que os preços recebidos já respondem e o que falta cotar. */
+export function purchaseBudgetFact({ total, priced, stale }: { total: number; priced: number; stale: number }): { diagnosis: string; advice: string } | null {
+  if (total <= 0) return null;
+  const missing = Math.max(0, total - priced);
+  const items = (count: number) => (count === 1 ? '1 item' : `${count} itens`);
+  const diagnosis = priced === 0
+    ? `Ainda não há preço de referência para ${total === 1 ? 'o item escolhido' : `os ${total} itens escolhidos`}.`
+    : missing ? `Há preço de referência para ${priced} de ${total} itens.` : `${total === 1 ? 'O item escolhido tem' : `Os ${total} itens têm`} preço de referência.`;
+  const advice = missing
+    ? `Cote ${items(missing)} antes de fechar o orçamento.`
+    : stale ? `Confirme ${items(stale)} com preço de mais de 45 dias.` : 'Confirme o preço na compra; referência anterior não garante oferta.';
+  return { diagnosis, advice };
+}
+
+/** Sincronização e confirmações em linguagem de operação, sem afirmar o que não foi verificado. */
+export function syncDiagnosisFact({ unverified, pending, failed, lastSuccessAt }: { unverified: number; pending: number; failed: boolean; lastSuccessAt: string | null }): { title: string; detail: string; action: 'confirm' | 'sync' | 'health' } {
+  const open = unverified + pending;
+  if (open) return {
+    title: open === 1 ? '1 operação ainda sem confirmação' : `${open} operações ainda sem confirmação`,
+    detail: 'Confira se o lançamento aparece no histórico antes de repetir, para não duplicar.',
+    action: 'confirm',
+  };
+  if (failed) return { title: 'A última atualização falhou', detail: 'Os dados deste aparelho podem estar atrasados. Verifique a conexão e atualize.', action: 'sync' };
+  if (!lastSuccessAt) return { title: 'Ainda não há atualização registrada', detail: 'Atualize para saber se os dados deste aparelho estão em dia.', action: 'sync' };
+  return { title: 'Nada pendente neste aparelho', detail: 'Isso não comprova mensagens, cópia de segurança ou os outros aparelhos.', action: 'health' };
+}

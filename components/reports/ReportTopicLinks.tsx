@@ -12,8 +12,8 @@ const TOPICS = [
 ] as const;
 
 export function ReportTopicLinks({ onOpen }: { onOpen: (topic: ReportTopic) => void }) {
-  return <nav aria-label="Temas do relatório" className="space-y-2">
-    {TOPICS.map(({ key, label, icon: Icon, color }) => <button key={key} type="button" onClick={() => onOpen(key)} className="flex min-h-14 w-full items-center gap-3 rounded-2xl bg-zinc-900/60 px-4 text-left text-sm font-bold text-zinc-100 active:scale-[.99]">
+  return <nav aria-label="Temas do relatório" className="divide-y divide-white/[.07] border-y border-white/[.07]">
+    {TOPICS.map(({ key, label, icon: Icon, color }) => <button key={key} type="button" onClick={() => onOpen(key)} className="flex min-h-14 w-full items-center gap-3 px-2 text-left text-sm font-bold text-zinc-100 active:scale-[.99]">
       <Icon size={18} className={color} aria-hidden="true" /><span className="min-w-0 flex-1">{label}</span><ChevronRight size={16} className="text-zinc-500" aria-hidden="true" />
     </button>)}
   </nav>;

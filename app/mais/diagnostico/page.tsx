@@ -1,4 +1,6 @@
 'use client';
+import { LigeiroMark } from '@/components/assistant/LigeiroNote';
+import { syncDiagnosisFact } from '@/lib/operation/ligeiro-signals';
 import { confirmOperationalAction } from '@/lib/operation/operational-confirmation';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -142,6 +144,7 @@ export default function OperationalDiagnosticsPage() {
   }, [entries]);
 
   const localHealth = useMemo(() => summarizeSyncHealth(entries), [entries]);
+  const syncFact = syncDiagnosisFact({unverified:writeHealth.unverified,pending:writeHealth.pending,failed:Boolean(syncError)||localHealth.latestFailed,lastSuccessAt:localHealth.latestSuccessAt});
   const collectionHotspots = useMemo(() => rankSyncCollectionVolumes(entries), [entries]);
   const actionLatencyGroups = useMemo(() => summarizeActionLatencies(latencies), [latencies]);
   useEffect(() => {
@@ -242,7 +245,8 @@ export default function OperationalDiagnosticsPage() {
     }
   };
 
-  const clear = () => {
+  const clear = async () => {
+    if(!(await confirmOperationalAction({title:'Limpar o histórico técnico?',description:'Apaga só os registros de diagnóstico deste aparelho. Lançamentos, operações sem confirmação e dados da loja não são afetados.',confirmLabel:'Limpar histórico',danger:true})))return;
     if(!ownerUid||useAppStore.getState().user?.uid!==ownerUid||!clearSyncDiagnostics(ownerUid)){toast.warning('Não foi possível limpar o histórico desta conta.');return;}
     clearActionLatencies();
     setEntries([]);
@@ -301,12 +305,12 @@ export default function OperationalDiagnosticsPage() {
   return (
     <div className="pb-28">
       <PageHeader title="Diagnóstico local" eyebrow="Confiabilidade operacional" subtitle="Evidências, causas e recuperação" to="/mais" tone="sky" onBack={()=>router.replace(operationalBackTarget(window.location.pathname,window.location.search)||'/mais',{scroll:false})}/>
-      <section aria-label="Panorama do diagnóstico" className="mb-3 rounded-[24px] border border-zinc-700 bg-gradient-to-br from-zinc-900 via-zinc-900 to-sky-950/25 p-4">
-        <p className="text-[10px] font-black text-sky-300">Investigar e resolver</p>
-        <h2 className="mt-1 font-heading text-lg font-black text-zinc-50">{writeHealth.unverified||writeHealth.pending?'Confirmações a conferir':syncError||localHealth.latestFailed?'Atenção à sincronização':'Evidências da operação'}</h2>
-        <p className="mt-1 text-xs leading-relaxed text-zinc-400">Os resultados abaixo têm escopos independentes. Uma sessão conectada não confirma mensagens, backup ou todos os dados.</p>
-        <div className="mt-3 grid grid-cols-2 gap-2"><div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3"><b className="block text-lg tabular-nums text-amber-200">{writeHealth.unverified+writeHealth.pending}</b><p className="text-xs text-zinc-400">Confirmações pendentes</p></div><div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3"><b className="block text-xs text-zinc-100">{serviceHealth.summary.title}</b><p className="mt-1 text-[11px] text-zinc-400">Serviços · evidência compartilhada</p></div></div>
-        <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/mais/saude',true))} className="mt-3 flex min-h-11 w-full items-center justify-between rounded-xl border border-sky-500/25 px-3 text-left text-xs font-bold text-sky-200">Consultar disponibilidade e cobertura <ChevronRight size={16}/></button>
+      <section aria-label="Panorama do diagnóstico" className="mb-3 rounded-[24px] border border-sky-500/20 bg-sky-500/[.06] p-4">
+        <div className="flex items-center gap-3"><LigeiroMark domain="rotas"/><div><p className="text-[13px] font-semibold text-sky-300">Ligeiro</p><p className="text-xs text-zinc-400">Sincronização e confirmações</p></div></div>
+        <h2 data-ligeiro-diagnosis className="mt-3 font-heading text-lg font-black leading-snug text-zinc-50">{syncFact.title}</h2>
+        <p className="mt-1 text-xs leading-relaxed text-zinc-400">{syncFact.detail}</p>
+        <p className="mt-2 text-[11px] text-zinc-500">{localHealth.latestSuccessAt?'Último sucesso: '+dateTime(localHealth.latestSuccessAt)+' · ':''}Serviços: {serviceHealth.summary.title}</p>
+        <button type="button" disabled={syncFact.action==='sync'&&(isSyncing||syncChecking)} onClick={()=>{if(syncFact.action==='sync')void handleSync();else router.push(withCurrentOperationalReturnTo(syncFact.action==='confirm'?'/mais/sincronizacao':'/mais/saude',true));}} className="mt-3 flex min-h-11 w-full items-center justify-between border-t border-white/[.07] pt-2 text-left text-[13px] font-semibold text-sky-300">{syncFact.action==='confirm'?'Conferir operações':syncFact.action==='sync'?'Atualizar agora':'Ver o que foi verificado'}<ChevronRight size={16} aria-hidden="true"/></button>
       </section>
       <DiagnosticRunner />
 
@@ -488,8 +492,8 @@ export default function OperationalDiagnosticsPage() {
       </details>
 
       <div className="mt-4 grid grid-cols-2 gap-2">
-        <button type="button" onClick={copy} className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-cyan-500 font-black text-zinc-950"><Clipboard size={16} />Copiar</button>
-        <button type="button" onClick={clear} className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-red-500/20 bg-red-500/10 font-black text-red-400"><Trash2 size={16} />Limpar local</button>
+        <button type="button" onClick={copy} className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-zinc-700 text-xs font-bold text-zinc-200"><Clipboard size={15} />Copiar diagnóstico</button>
+        <button type="button" onClick={()=>void clear()} className="flex min-h-11 items-center justify-center gap-2 rounded-xl text-xs font-bold text-zinc-400"><Trash2 size={15} />Limpar histórico</button>
       </div>
     </div>
   );

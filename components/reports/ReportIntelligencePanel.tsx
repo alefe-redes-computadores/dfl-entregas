@@ -96,11 +96,10 @@ export function ReportIntelligencePanel({
       {/* A descoberta vem primeiro; método e cobertura dos dados ficam sob demanda. */}
       <div className="flex items-center gap-2 px-4 pt-4 text-violet-300">
         <LigeiroMark domain="clientes" size="sm" />
-        <h2 className="min-w-0 font-heading text-base font-black text-zinc-100">Destaques · {periodLabel}</h2>
-        <span className="ml-auto shrink-0 text-[11px] font-semibold">Ligeiro</span>
+        <h2 className="min-w-0 font-heading text-base font-black text-zinc-100"><span className="block text-[13px] font-semibold text-violet-300">Ligeiro</span>Destaques · {periodLabel}</h2>
       </div>
 
-      <div className="space-y-2 p-3">
+      <div className="divide-y divide-white/[.07] px-1 py-2">
         {highlights.length === 0 ? (
           <p className="rounded-2xl border border-zinc-800 bg-zinc-950/45 px-4 py-3 text-xs leading-relaxed text-zinc-400">
             Sem destaque relevante neste período.
@@ -114,7 +113,6 @@ export function ReportIntelligencePanel({
             return (
               <article
                 key={insight.id}
-                className={`overflow-hidden rounded-2xl border ${meta.border} ${meta.surface}`}
               >
                 <button
                   type="button"
@@ -123,7 +121,7 @@ export function ReportIntelligencePanel({
                       current === insight.id ? null : insight.id,
                     )
                   }
-                  className="flex w-full items-start gap-3 p-4 text-left active:scale-[0.995]"
+                  className="flex w-full items-start gap-3 px-3 py-3 text-left active:scale-[0.995]"
                 >
                   <div className={`mt-0.5 shrink-0 ${meta.text}`}>
                     <Icon size={17} />
