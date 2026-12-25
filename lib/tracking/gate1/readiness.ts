@@ -16,6 +16,7 @@ export type TrackingInspection = {
   readiness: { level: ReadinessLevel; signals: ReadinessSignal[]; source: 'confirmed_server_snapshot'; last_confirmed_at: string | null };
   gate: { code_enabled: boolean; customer_access_certified: boolean; mode: string; kill_switch: boolean; public_tracking: boolean; issue_tracking_link: boolean; origin_eligible: boolean; site_connected: false; real_notifications: false };
   public_projection: PublicProjection | null;
+  link?: { state: 'active' | 'revoked'; opens: number; last_opened_at: string | null } | null;
   events: Array<{id: string; kind: string; at: string; source: string}>;
 };
 const str = (v: unknown, length = 90) => typeof v === 'string' ? v.trim().slice(0,length) : '';

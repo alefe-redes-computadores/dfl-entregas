@@ -423,6 +423,8 @@ export interface SiteOrderTimelineEntry {
 }
 
 export interface Delivery {
+  /** L28: fatos combinados com o cliente no Site; ver parseSiteAgreement em lib/integration/site-order.ts. */
+  site_agreement?: import('@/lib/integration/site-order').SiteAgreement;
   id: string;
   /** Local operational destination at explicit link confirmation; historical, never inferred from an address. */
   selected_place?: import('@/lib/operation/delivery-form-draft').DeliveryPlaceSelection;

@@ -338,7 +338,23 @@ Contrato em `AGENTS.md`, seção Ligeiro. Nesta rodada: compras (diagnóstico, c
 | L10, L11, L12 conferência, acerto explicado, troco | Parcial: sem denominação de cédulas |
 | L14 caixa por certeza, L16 ruptura, L19 compra por fornecedor, L21 sincronização, L22 memória de endereço, L25 vazio explicado | Parcial: há base em uso; gate não demonstrado |
 | L17 frete e remuneração | Não verificado |
-| L05 custo marginal, L18 custo por rota | Não implementado: falta parâmetro de custo por distância |
-| L23 contato proativo | Não implementado: depende de consentimento e envio pelo Guardian |
-| L27 saúde do link | Não implementado |
-| L28 envelope Bão-Ligeiro | Não implementado: contrato com o Site pendente |
+| L05 custo marginal | Implementado (25/12, depois de a4c70a87): linha na escolha de rota, no lançamento e na edição; distância em linha reta; silêncio sem coordenada, com uma só rota ou diferença abaixo de 300 m. Testado em código; tela não exercitada |
+| L18 custo por rota | Implementado (25/12, depois de a4c70a87): valor por km opcional em Preferências; diária não é rateada por rota. Testado em código; tela não exercitada |
+| L23 contato proativo | Não implementado. Dependência: o Entregas não recebe a resposta do cliente nem o pedido de não receber mensagens, então não consegue cumprir o silêncio exigido; precisa de contrato com o BOT/Guardian |
+| L27 saúde do link | Parcial (25/12, depois de a4c70a87): o servidor conta aberturas e a tela Acompanhamento mostra o estado. Falta a linha no detalhe do pedido e a sugestão em anomalia; abertura feita pelo operador no próprio link ainda conta |
+| L28 envelope Bão-Ligeiro | Lado Entregas implementado e inativo: o Site ainda não envia. Ver docs/DFL-ONE-CONTRATO-COMBINADO-BAO-LIGEIRO.md |
+
+## Desempenho medido (25/12/2026): a4c70a87 × main d36a8789
+
+Método: exportação estática das duas versões, emuladores, mesmos dados fictícios, Chromium 390 px com processador 4× mais lento, mediana de 7 aberturas. A `main` recebeu só a ligação com o emulador, na cópia de medição. Não é medição em aparelho físico nem em produção.
+
+| Tela (tempo até o conteúdo aparecer, primeira / segunda abertura) | main | candidata |
+|---|---|---|
+| Início | 1682 / 476 ms | 2293 / 686 ms |
+| Entregas | 1374 / 372 ms | 1944 / 465 ms |
+| Mais | 449 / 410 ms | 655 / 556 ms |
+| Estoque | 1487 / 375 ms | 2028 / 561 ms |
+
+Código por tela (comprimido): Início 483 → 552 kB, detalhe do pedido 401 → 500 kB, Mais 355 → 471 kB; parte comum igual (88 kB). Memória: 10 a 14 MB → 14 a 17 MB.
+
+**Conclusão: a candidata está mais lenta na abertura neste laboratório (cerca de 0,1 a 0,6 s).** A causa não está isolada (há mais código para interpretar e o banco local novo abre no início). Pendência aberta.

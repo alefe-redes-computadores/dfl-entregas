@@ -27,6 +27,7 @@ import {
 import { toast } from '@/lib/operational-toast';
 import { confirmOperationalAction, requestOperationalConfirmation } from '@/lib/operation/operational-confirmation';
 import { useAppStore } from '@/store/useAppStore';
+import { RouteCostLine } from '@/components/operation/RouteCostLine';
 import { firstValidTimestamp, type TimestampLike } from '@/lib/reports/time';
 import { RouteOperationalMemory } from '@/components/intelligence/EntityOperationalMemory';
 import { ContextualAssistantCard } from '@/components/assistant/ContextualAssistantCard';
@@ -354,6 +355,8 @@ export default function RouteDetailsPage() {
             <p className="text-[10px] text-zinc-600">Valor dos pedidos</p>
           </div>
         </div>
+
+        <RouteCostLine deliveries={deliveries} driver={courier} hidden={isPrivacyMode} />
 
         <div className="mt-4">
           <div className="flex items-center justify-between text-[10px] font-bold">

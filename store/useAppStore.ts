@@ -405,6 +405,8 @@ interface AppState {
     storeLongitude?: number;
     storeMapsLink?: string;
     routeOrderingMode?: 'manual' | 'smart';
+    /** L18: valor por km declarado pelo dono; 0 ou ausente = sem estimativa. */
+    displacementCostPerKm?: number;
     routeReminderEnabled?: boolean;
     routeReminderLeadMinutes?: 5|10|15|30|60;
     routeDurationReminderMinutes?: 15|30|60|90|120;

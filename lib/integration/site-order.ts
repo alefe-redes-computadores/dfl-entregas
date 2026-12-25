@@ -38,6 +38,8 @@ export interface DflSiteOrderEventPayloadV1 {
   sourceSystem: 'dfl_site';
   orderSchemaVersion: number;
   userId: string;
+  /** Opcional e retrocompatível: envelope tipado do Bão (L28). */
+  agreement?: unknown;
 
   customerSnapshot: DflSiteCustomerSnapshotV1 | null;
   tipoEntrega: 'delivery' | 'pickup';
@@ -642,10 +644,55 @@ export function deliveryDraftFromSite(
     maps_link: '',
     phone: phone || undefined,
     observation: dflSiteAddressObservation(payload.deliverySnapshot),
+    ...(parseSiteAgreement(payload.agreement) ? { site_agreement: parseSiteAgreement(payload.agreement) } : {}),
 
     completed: false,
     createdAt: now,
     created_at: now,
     updated_at: now,
   };
+}
+
+/**
+ * L28 · "Combinado com o cliente": envelope tipado que o Site/Bão pode enviar
+ * junto do pedido. Só fatos enumerados, com validade; sem texto livre e sem
+ * conversa. Sem envelope válido, silêncio. Contrato em
+ * docs/DFL-ONE-CONTRATO-COMBINADO-BAO-LIGEIRO.md.
+ */
+export type SiteAgreement = { version: 1; expires_at: string; facts: SiteAgreementFact[] };
+export type SiteAgreementFact =
+  | { type: 'without'; item: string }
+  | { type: 'dropoff'; place: keyof typeof PLACES }
+  | { type: 'window'; from: string; to: string };
+
+const PLACES = { portaria: 'na portaria', porta: 'na porta', recepcao: 'na recepção', vizinho: 'no vizinho' } as const;
+const HOUR = /^([01]\d|2[0-3]):[0-5]\d$/;
+const ITEM = /^[\p{L}\p{N} ]{1,30}$/u;
+
+export function parseSiteAgreement(value: unknown): SiteAgreement | undefined {
+  const raw = value as { version?: unknown; expiresAt?: unknown; expires_at?: unknown; facts?: unknown } | null;
+  if (!raw || typeof raw !== 'object' || raw.version !== 1 || !Array.isArray(raw.facts)) return undefined;
+  const expires = String(raw.expiresAt ?? raw.expires_at ?? '');
+  if (!/^\d{4}-\d{2}-\d{2}T/.test(expires) || !Number.isFinite(Date.parse(expires))) return undefined;
+  const facts = raw.facts.flatMap((entry): SiteAgreementFact[] => {
+    const fact = entry as Record<string, unknown> | null;
+    if (!fact || typeof fact !== 'object') return [];
+    if (fact.type === 'without' && typeof fact.item === 'string' && ITEM.test(fact.item.trim())) return [{ type: 'without', item: fact.item.trim() }];
+    if (fact.type === 'dropoff' && typeof fact.place === 'string' && Object.prototype.hasOwnProperty.call(PLACES, fact.place)) return [{ type: 'dropoff', place: fact.place as keyof typeof PLACES }];
+    if (fact.type === 'window' && HOUR.test(String(fact.from)) && HOUR.test(String(fact.to))) return [{ type: 'window', from: String(fact.from), to: String(fact.to) }];
+    return [];
+  }).slice(0, 3);
+  return facts.length ? { version: 1, expires_at: new Date(expires).toISOString(), facts } : undefined;
+}
+
+const agreementText = (fact: SiteAgreementFact) => fact.type === 'without' ? `sem ${fact.item}`
+  : fact.type === 'dropoff' ? `entregar ${PLACES[fact.place]}`
+  : `janela ${fact.from}–${fact.to}`;
+
+/** Linha do card: some quando vence, conclui ou uma tentativa falhou (a janela combinada caiu). */
+export function agreementLine(order: { site_agreement?: unknown; completed?: boolean; delivery_attempts?: readonly unknown[] | null }, now = Date.now()): string | null {
+  const agreement = parseSiteAgreement(order.site_agreement);
+  if (!agreement || order.completed === true || Date.parse(agreement.expires_at) <= now) return null;
+  const facts = order.delivery_attempts?.length ? agreement.facts.filter(fact => fact.type !== 'window') : agreement.facts;
+  return facts.length ? facts.map(agreementText).join(' · ') : null;
 }

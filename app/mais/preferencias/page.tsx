@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { useAppStore } from '@/store/useAppStore';
+import { DisplacementCostField } from '@/components/operation/DisplacementCostField';
 import { configuredMarketplaceMode, mergeMarketplacePreference } from '@/lib/operation/marketplace-modes';
 
 type Tone = 'yellow' | 'emerald' | 'amber' | 'sky' | 'violet' | 'red';
@@ -119,7 +120,7 @@ export default function Preferencias360() {
     </nav>}
     {!q && activeGroup !== null && <button type="button" onClick={() => setActiveGroup(null)} className="-mb-1 flex min-h-11 items-center gap-2 self-start px-1 text-[13px] font-medium text-emerald-300"><ArrowLeft size={16} aria-hidden="true"/>Todas as preferências</button>}
 
-    {show('rotas ordem entregas inteligente manual fechamento lembretes', 'rotas') && <section aria-label="Preferências de rotas" className="space-y-4 px-1">
+    {show('rotas ordem entregas inteligente manual fechamento lembretes custo km deslocamento', 'rotas') && <section aria-label="Preferências de rotas" className="space-y-4 px-1">
       <Heading icon={Bike} title="Rotas e entregas" subtitle="Define novos pedidos; não reorganiza rotas nem decisões manuais existentes." />
       <div className="space-y-2">
         <p className="text-[11px] font-bold text-zinc-200">Ordem de novas entregas</p>
@@ -135,6 +136,7 @@ export default function Preferencias360() {
         <button type="button" role="switch" aria-checked={settings.autoCloseCompletedRoutes !== false} disabled={busy} onClick={() => void save({autoCloseCompletedRoutes: settings.autoCloseCompletedRoutes === false})}
           className="flex min-h-[60px] items-center justify-between gap-2 rounded-[16px] bg-zinc-900/70 px-3.5 text-left disabled:opacity-60"><span className="text-[11px] font-bold text-zinc-200">Fechar rotas concluídas</span><span className={`text-[11px] font-semibold ${settings.autoCloseCompletedRoutes === false ? 'text-zinc-500' : 'text-emerald-300'}`}>{settings.autoCloseCompletedRoutes === false ? 'Manual' : 'Auto'}</span></button>
       </div>
+      <DisplacementCostField value={settings.displacementCostPerKm} disabled={busy} onSave={value => void save({displacementCostPerKm: value})}/>
       {settings.routeReminderEnabled !== false && <details open={q?true:undefined} className="space-y-3 rounded-2xl bg-zinc-900/45 px-3.5 py-2">
         <summary className="min-h-10 cursor-pointer text-xs font-bold text-zinc-200">Personalizar lembretes</summary>
         <p className="text-[11px] text-zinc-400">Antecedência ao fechamento</p>
@@ -190,7 +192,7 @@ export default function Preferencias360() {
       <Destination icon={BellRing} title="Central de Notificações" subtitle="Categorias, prioridade, frequência e privacidade" onClick={() => router.push(withCurrentOperationalReturnTo('/mais/notificacoes',true))}/>
       <Destination icon={Settings2} title="Central de Atualizações" subtitle="APK, versões e instalação segura" onClick={() => router.push(withCurrentOperationalReturnTo('/mais/atualizacoes',true))}/>
     </section>}
-    {!(['rotas ordem entregas inteligente manual fechamento lembretes','site agendados preparo preparação antecedência caixa','vendas diretas dfl loja whatsapp canal padrão origem','ifood 99food keeta marketplaces parceiros plataforma modalidade entrega','expediente horarios abertura manual pausas feriados origem endereço navegação localização','notificações alertas categorias android horário sistema atualizações'] as const).some(label => q && normalize(label).includes(q)) && Boolean(q) && <p className="rounded-2xl border border-zinc-800 p-4 text-center text-[12px] text-zinc-400">Nenhuma configuração encontrada.</p>}
+    {!(['rotas ordem entregas inteligente manual fechamento lembretes custo km deslocamento','site agendados preparo preparação antecedência caixa','vendas diretas dfl loja whatsapp canal padrão origem','ifood 99food keeta marketplaces parceiros plataforma modalidade entrega','expediente horarios abertura manual pausas feriados origem endereço navegação localização','notificações alertas categorias android horário sistema atualizações'] as const).some(label => q && normalize(label).includes(q)) && Boolean(q) && <p className="rounded-2xl border border-zinc-800 p-4 text-center text-[12px] text-zinc-400">Nenhuma configuração encontrada.</p>}
     {busy && <p role="status" className="text-center text-[11px] font-bold text-sky-300">Salvando configuração…</p>}
     <p className="flex items-start gap-2 px-1 text-[11px] leading-relaxed text-zinc-400"><ShieldCheck size={17} className="mt-0.5 shrink-0 text-emerald-300"/>As escolhas rápidas são gravadas individualmente no mesmo registro da operação. Não alteram entregas passadas nem ativam mensagens externas.</p>
   </main>;

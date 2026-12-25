@@ -5,11 +5,19 @@ import { inspectionPublicCopy } from '@/lib/tracking/gate1/readiness';
 
 const stateLabel: Record<string,string>={received:'Pedido recebido',scheduled:'Agendado',confirmed:'Confirmado',preparing:'Em preparo',ready:'Pronto',assigned:'Organizado em rota',out_for_delivery:'Saiu para entrega',reorganized:'Rota reorganizada',next_stop:'Próxima parada',delivered:'Entregue',delivery_issue:'Intercorrência',cancelled:'Cancelado'};
 const fmt=(iso:string|null)=>{if(!iso)return 'Não confirmado';const date=new Date(iso);return Number.isFinite(date.getTime())?date.toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'}):'Data indisponível';};
+/** L27: uma linha discreta; o operador decide revogar ou gerar outro. */
+export function linkHealthLine(link:NonNullable<TrackingInspection['link']>,state:string,now=Date.now()){
+  if(link.state==='revoked')return 'Link revogado · o cliente não acessa mais';
+  const minutes=link.last_opened_at?Math.max(0,Math.round((now-Date.parse(link.last_opened_at))/60000)):null;
+  const opened=minutes===null?'ainda não aberto pelo cliente':minutes<60?`aberto há ${minutes} min`:minutes<1440?`aberto há ${Math.floor(minutes/60)} h`:`aberto há ${Math.floor(minutes/1440)} d`;
+  return ['Link ativo',opened,state==='delivered'||state==='cancelled'?'só consulta, prazo encerrando':'expira após concluir'].join(' · ');
+}
 export function OwnerTrackingInspection({value,onCopy,onConfirm,onSync,busy}:{value:TrackingInspection;onCopy:(text:string)=>void;onConfirm:()=>void;onSync:()=>void;busy:boolean}){
  const p=value.public_projection,allowed=value.gate.code_enabled && (value.gate.mode==='DRY_RUN'||value.gate.mode==='MANUAL') && !value.gate.kill_switch;
  const manualEligible=value.delivery.origin==='manual'&&!['delivered','cancelled'].includes(value.delivery.state);
  return <div className="space-y-3">
    <section className="rounded-2xl border border-cyan-500/20 bg-cyan-500/[.04] p-4"><div className="flex items-center gap-2 text-sm font-black text-zinc-100"><ShieldCheck size={18} className="text-cyan-300"/> Verificação no servidor</div><p className="mt-2 text-[11px] text-zinc-400">{value.delivery.canonical_order_key} · {fmt(value.readiness.last_confirmed_at)}</p><p className="mt-2 text-sm font-semibold text-zinc-100">{stateLabel[value.delivery.state]||value.delivery.state}</p><p className="mt-1 text-xs text-zinc-400">{value.readiness.level==='blocked'?'Bloqueios identificados':value.readiness.level==='needs_attention'?'Revisão necessária':'Pronto para análise interna'}</p></section>
+   {value.link&&<p data-dfl-link-health className="px-1 text-xs text-zinc-300">{linkHealthLine(value.link,value.delivery.state)}</p>}
    <section className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4"><div className="flex items-center gap-2 text-sm font-black text-zinc-100"><LockKeyhole size={17} className="text-amber-400"/> Proteção e ativação</div><div className="mt-3 grid grid-cols-2 gap-2 text-[11px]">{[
      ['Código do acompanhamento',value.gate.code_enabled?'Habilitado':'OFF'],['Link do cliente',value.gate.customer_access_certified?'Acesso certificado':'OFF'],['Emissão de links',value.gate.issue_tracking_link?'Permitida por flag':'OFF'],['Modo',value.gate.mode],['Bloqueio geral',value.gate.kill_switch?'Ativo':'Desativado'],['WhatsApp piloto','Ver Mensageria'],
    ].map(([key,result])=><div key={key} className="rounded-lg bg-zinc-950/70 p-2"><span className="block text-zinc-500">{key}</span><span className="mt-0.5 block font-bold text-zinc-200">{result}</span></div>)}</div></section>

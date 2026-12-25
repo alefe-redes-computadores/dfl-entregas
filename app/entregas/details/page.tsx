@@ -1,5 +1,6 @@
 // app/entregas/details/page.tsx
 'use client';
+import { agreementLine } from '@/lib/integration/site-order';
 import { operationalAttentionTasks } from '@/lib/operational-attention';
 import { pixPriorityReason, siteDivergence } from '@/lib/operation/ligeiro-signals';
 import { LigeiroNote } from '@/components/assistant/LigeiroNote';
@@ -725,6 +726,7 @@ function DeliveryDetailsContent() {
       <OrderDetailPane tab="pedido" active={orderTab}>
       <SiteOrderSnapshot delivery={delivery} privacy showNote={false} />
       {orderNotes && <section aria-label="Observações do pedido" className="rounded-2xl border border-amber-500/35 bg-amber-500/[.07] p-3.5"><h2 className="flex items-center gap-2 text-xs font-black text-amber-200"><AlertTriangle size={17}/> Observações do pedido</h2><p className="mt-2 whitespace-pre-wrap break-words text-sm font-semibold text-zinc-100">{orderNotes}</p></section>}
+      {!cancelled&&agreementLine(delivery)&&<p data-dfl-agreement className="px-1 text-xs text-sky-200"><b className="text-sky-300">Combinado com o cliente: </b>{agreementLine(delivery)}</p>}
       {!delivery.completed&&!cancelled&&<ObservationQuickEdit value={delivery.observation?.trim()||''} onSave={observation=>updateDelivery(delivery.id,{observation})}/>}
 
       {isTrackingOwner&&delivery.source_system!=='dfl_site'&&!delivery.external_order_id&&!delivery.completed&&!cancelled&&delivery.payment_method==='pix'&&paymentConfirmed&&!delivery.payment_splits?.length&&delivery.notify_whatsapp===true&&delivery.manual_messaging_opt_in_v1===true&&['delivery','pickup'].includes(mode)&&<section className="rounded-2xl border border-emerald-500/20 bg-zinc-900/45 p-3">

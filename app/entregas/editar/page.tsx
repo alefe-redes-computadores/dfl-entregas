@@ -54,6 +54,7 @@ import { LocationEvidencePreview } from '@/components/deliveries/LocationEvidenc
 import { extractCoordinatesFromUrl } from '@/lib/maps';
 import { normalizeAddressText } from '@/lib/maps';
 import { canonicalizeOperationalAddress } from '@/lib/operational-address';
+import { useRouteInsertions } from '@/hooks/useRouteInsertions';
 import { useResolvedPin } from '@/hooks/useResolvedPin';
 import { parseMarketplaceText } from '@/lib/operation/marketplace-text-parser';
 import { normalizeBeverageList,reconcileBeverageCatalogLinks,type BeverageCatalogLink } from '@/lib/operation/beverage-normalization';
@@ -248,6 +249,7 @@ const [routeId, setRouteId] = useState('');
   );
 
   const currentRoute = routes.find((route) => route.id === routeId);
+  const routeInsertionLines = useRouteInsertions(selectableRoutes, streetAddress, mapsLink, deliveryId || undefined);
   useEffect(() => { if (isUrgent || excludeFromReports) setExtrasOpen(true); }, [isUrgent, excludeFromReports]);
   const originalFulfillmentMode = currentDelivery
     ? getFulfillmentMode(currentDelivery)
@@ -1267,7 +1269,7 @@ const [routeId, setRouteId] = useState('');
           )}
 
           <RoutePickerSheet selectedId={routeId} invalid={formIssue?.field === 'route'} describedBy={formIssue?.field === 'route' ? 'dfl-delivery-route-error' : undefined}
-            routes={selectableRoutes.map(r => ({ id: r.id, name: r.name, motoboy: r.motoboy_name || 'Sem motoboy', started: Boolean(routeStartedAt(r)), destinations: deliveries.filter(item => item.route_id === r.id).map(item => [item.customer_name, item.address_string].filter(Boolean).join(' · ') || 'Destino sem descrição') }))}
+            routes={selectableRoutes.map(r => ({ insertion: routeInsertionLines.get(r.id), id: r.id, name: r.name, motoboy: r.motoboy_name || 'Sem motoboy', started: Boolean(routeStartedAt(r)), destinations: deliveries.filter(item => item.route_id === r.id).map(item => [item.customer_name, item.address_string].filter(Boolean).join(' · ') || 'Destino sem descrição') }))}
             linked={currentRoute ? { name: currentRoute.name, motoboy: currentRoute.motoboy_name || 'Sem motoboy' } : undefined}
             emptyText="Nenhuma rota aberta deste dia. Crie ou reabra uma rota compatível antes de reassociar a entrega."
             onSelect={id => { setRouteId(id); setFormIssue(null); }}

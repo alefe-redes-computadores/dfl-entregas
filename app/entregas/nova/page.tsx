@@ -61,6 +61,7 @@ import { deliverySearchMapLink } from '@/lib/operation/delivery-create-fastlane'
 import { deliveryRegistrationBusinessFeedback } from '@/lib/operation/delivery-registration-feedback';
 import { canonicalizeOperationalAddress } from '@/lib/operational-address';
 import { keepsResolvedLocation } from '@/lib/operation/resolved-location';
+import { useRouteInsertions } from '@/hooks/useRouteInsertions';
 import { useResolvedPin } from '@/hooks/useResolvedPin';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { customerIdentityEvidence, sameCustomerAddress, sameCustomerIdentityAddress, normalizeCustomerName } from '@/lib/customer-identity';
@@ -269,6 +270,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
   const activeAddress = activeExtra?.address ?? streetAddress;
   const openAtAddress=useMemo(()=>{if(fulfillmentMode!=='delivery'||!activeAddress.trim())return null;const index=operationalRouteIndex(routes);return openOrdersAtAddress({address:activeAddress,dayKey:returnDate||todayDateKey,routes,deliveries,dayOf:order=>orderOperationalDate(order,index)||null});},[fulfillmentMode,activeAddress,returnDate,todayDateKey,routes,deliveries]);
   const activeMapsLink = activeExtra?.mapsLink ?? mapsLink;
+  const routeInsertionLines = useRouteInsertions(rankedOpenRoutes, activeAddress, activeMapsLink);
   const activeValue = activeExtra?.customerCharge ?? value;
   const activeSubsidy = activeExtra?.subsidy ?? ifoodSubsidy;
   const activeHasSubsidy = activeExtra ? Boolean(activeExtra.subsidy) : hasIfoodSubsidy;
@@ -1305,7 +1307,7 @@ const [routeId, setRouteId] = useState(requestedRouteId);
           <h2 className="sr-only">Rota de entrega</h2>
         <div className="relative flex flex-col gap-2">
           <RoutePickerSheet selectedId={routeId} auto={!routeSelectionTouched.current} invalid={formIssue?.field === 'route'} describedBy={formIssue?.field === 'route' ? 'dfl-delivery-route-error' : undefined}
-            routes={rankedOpenRoutes.map(r => ({ id: r.id, name: r.name, motoboy: r.motoboy_name || 'Sem motoboy', started: Boolean(routeStartedAt(r)), destinations: deliveries.filter(item => item.route_id === r.id).map(item => [item.customer_name, item.address_string].filter(Boolean).join(' · ') || 'Destino sem descrição') }))}
+            routes={rankedOpenRoutes.map(r => ({ insertion: routeInsertionLines.get(r.id), id: r.id, name: r.name, motoboy: r.motoboy_name || 'Sem motoboy', started: Boolean(routeStartedAt(r)), destinations: deliveries.filter(item => item.route_id === r.id).map(item => [item.customer_name, item.address_string].filter(Boolean).join(' · ') || 'Destino sem descrição') }))}
             onSelect={id => { routeSelectionTouched.current = true; setRouteId(id); rememberActiveOperationalRouteId(id); setFormIssue(null); }}
             onCreate={() => router.push(`/rotas/nova?date=${encodeURIComponent(historicalContext ? todayDateKey : returnDate || todayDateKey)}`)} />
           {!routeId && openRoutes.length > 0 && !openRoutes.some(r => !routeStartedAt(r)) && <p role="status" className="text-[11px] font-semibold text-amber-300">Todas as rotas abertas já saíram. Se desejar inserir uma entrega em uma delas, escolha manualmente.</p>}

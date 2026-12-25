@@ -5,7 +5,7 @@ import { Bike, Check, ChevronRight, Plus, Route, Search, X, Zap } from 'lucide-r
 import { useOperationalDialog } from '@/hooks/useOperationalDialog';
 import { temporalTouch } from '@/components/ui/TemporalSelectionSheet';
 
-export type RouteOption = { id: string; name: string; motoboy: string; started: boolean; destinations: string[] };
+export type RouteOption = { id: string; name: string; motoboy: string; started: boolean; destinations: string[]; insertion?: { line: string; best: boolean } };
 
 /** DS22: rotas em montagem separadas das que já saíram; a escolha só vale ao confirmar. */
 export function RoutePickerSheet({ routes, selectedId, auto, invalid, describedBy, linked, emptyText = 'Nenhuma rota aberta hoje.', onSelect, onCreate }: {
@@ -56,7 +56,8 @@ export function RoutePickerSheet({ routes, selectedId, auto, invalid, describedB
             {list.map(route => { const active = route.id === draft; return <div key={route.id} className={`rounded-2xl ${active ? 'bg-emerald-500/10 ring-1 ring-emerald-500/40' : 'bg-zinc-800/60'}`}>
               <button type="button" aria-pressed={active} onClick={() => { temporalTouch(); setDraft(route.id); setShowDestinations(false); }} className="flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left">
                 <span className="min-w-0 flex-1"><span className="block break-words text-sm font-semibold text-zinc-100">{route.name}</span>
-                  <span className="block text-xs text-zinc-400">{route.motoboy} · {route.destinations.length} {route.destinations.length === 1 ? 'entrega' : 'entregas'}</span></span>
+                  <span className="block text-xs text-zinc-400">{route.motoboy} · {route.destinations.length} {route.destinations.length === 1 ? 'entrega' : 'entregas'}</span>
+                  {route.insertion && <span className="mt-0.5 block text-xs text-zinc-300">{route.insertion.best && <b className="text-sky-300">Menor desvio · </b>}{route.insertion.line}</span>}</span>
                 <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${route.started ? 'bg-amber-500/10 text-amber-300' : 'bg-emerald-500/10 text-emerald-300'}`}>{route.started ? 'Na rua' : 'Montando'}</span>
                 {active && <Check size={18} className="shrink-0 text-emerald-300" aria-hidden="true" />}
               </button>

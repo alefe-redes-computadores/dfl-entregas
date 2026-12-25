@@ -319,6 +319,14 @@ export async function issueGrant(input: { tenant: string; deliveryId: string; ac
   });
   return result.state === 'issued' ? { ...result, token: plain } : result;
 }
+export type LinkHealth = { state: 'active' | 'revoked'; opens: number; last_opened_at: string | null };
+/** L27: leitura do dono; `null` quando nunca houve link para o pedido. */
+export async function linkHealth(tenant: string, key: string): Promise<LinkHealth | null> {
+  const snap = await grantRef(grantDocId(tenant, key)).get();
+  const data = (snap.data() || {}) as Raw;
+  if (!snap.exists || data.tenant_id !== tenant) return null;
+  return { state: data.status === 'revoked' ? 'revoked' : 'active', opens: Math.max(0, Number(data.opens) || 0), last_opened_at: iso(data.last_opened_at) };
+}
 export async function revokeGrant(input: { tenant: string; grantId: string; actorUid: string; reason: string; idempotencyKey: string }) {
   if (!/^[a-f0-9]{64}$/.test(input.grantId)) return { state: 'invalid' as const };
   const ref = grantRef(input.grantId);
@@ -380,6 +388,8 @@ export async function exchangeToken(tenant: string, token: string) {
       }
       const expiresAt = new Date(Math.min(now + 30 * 60_000, endsAt)).toISOString();
       if (!reusable) tx.update(indexRef, {consumed_at: new Date(now).toISOString()});
+      // L27: só a contagem e o horário da última abertura; nunca IP, local ou credencial.
+      tx.update(grantRef(grantId), { opens: Number(data.opens || 0) + 1, last_opened_at: new Date(now).toISOString() });
       tx.create(sessionDoc, {
         tenant_id: tenant, grant_id: grant.id, grant_generation: data.generation,
         expires_at: expiresAt, created_at: new Date(now).toISOString(),
