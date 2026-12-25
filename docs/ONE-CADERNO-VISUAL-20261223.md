@@ -21,9 +21,9 @@ Estado: N = não implementado · P = parcial · I = implementado aguardando cert
 | V34 Bebidas do pedido (revisado) | Busca; linha com ícone de garrafa/lata por cadastro; − quantidade +; não cadastrada em acordeão; unidades; "Confirmar bebidas" azul | I |
 | V39 Ficha do produto | Saldo e equivalência em fardos; custo médio e valor; Movimentar/Comprar/Editar; mínimo e meta; linhas de navegação | I (foto do laboratório conferida 24/12) |
 | V40 Editar produto | Campos arredondados; embalagens; códigos e configurações recolhidos; "Salvar produto" verde | I (unidade em lista; embalagens e limites sem caixas; 24/12) |
-| V41 Nova compra | Ligeiro "Recuperei sua compra"; fornecedor; produtos com último preço; custos e observações; total; "Revisar compra" amarelo | P |
+| V41 Nova compra | Ligeiro "Recuperei sua compra"; fornecedor; produtos com último preço; custos e observações; total; "Revisar compra" amarelo | I (fornecedor, último preço, custos, total e "Revisar compra"; 25/12, conferido em tela 390 px) |
 | V42 Seleção | Fornecedor por categoria; produto com + | I (24/12: categorias com "Ver fornecedores"; produto com ícone e +; custo só quando conhecido) |
-| V43 Detalhes da compra | Valor e situação; produtos; coleta vinculada; Ligeiro; "Conferir recebimento" verde | P (Ligeiro de saldo incluído) |
+| V43 Detalhes da compra | Valor e situação; produtos; coleta vinculada; Ligeiro; "Conferir recebimento" verde | I (valor, situação, produtos, Ligeiro e conferência; 25/12, conferido em tela 390 px) |
 | V44 Fornecedores | Busca; linha por fornecedor com ícone de categoria; duplicados nunca fundidos automaticamente | I (lista por categoria com ícone, busca e filtros; 25/12, conferido em tela 390 px contra o desenho) |
 | V45 Ficha do fornecedor | Contato/Endereço/Comprar; históricos e coletas | I (atalhos e linhas com ícone como no desenho; 25/12, conferido em tela 390 px) |
 | V46 Inteligência de preços | Produto selecionado, último preço, histórico; Ligeiro; evolução, comparação, variações; sem "melhor preço" sem base comparável | I (produto selecionado, último preço, Ligeiro, evolução, comparação e variações; 25/12, conferido em tela 390 px) |
@@ -82,8 +82,8 @@ Regras digitadas pelo dono: **o desenho da tela "Mais" (V74) é inferior ao atua
 | Ref | Superfície | Estrutura exigida | Estado |
 |---|---|---|---|
 | DS47 | Pedidos no mesmo destino | cartão por pedido (plataforma, número, ID, "Formato completo", editar/excluir); adicionar outro; Ligeiro preserva dados individuais | I |
-| DS48 | Conferência da rota | contador e barra; itens marcáveis (pedidos, bebidas, troco, destinos); "Concluir conferência" só completo; regras existentes preservadas | I (conferência de saída já existente; falta conferir na tela) |
-| DS49 | Ações em lote | contagem, selecionados, só ações compatíveis com todos | P (seleção em lote em compras e clientes duplicados; sem ações em lote para pedidos) |
+| DS48 | Conferência da rota | contador e barra; itens marcáveis (pedidos, bebidas, troco, destinos); "Concluir conferência" só completo; regras existentes preservadas | I (conferência de saída com contador, itens marcáveis e início só completo; 25/12, conferido em tela 390 px) |
+| DS49 | Ações em lote | contagem, selecionados, só ações compatíveis com todos | I (compras, clientes duplicados e, desde 25/12, vários pedidos sem rota para uma rota, conferido em tela 390 px no banco de teste local) |
 | DS60 | Histórico do pedido | linha do tempo por tentativa, sem sobrescrever; atalho de comunicações | P (linha do tempo por tentativa e atalho de comunicações; 24/12) |
 | DS61 | Situações financeiras | pedido original, nova tentativa e remuneração do motoboy separados | P (quadro separado; a taxa da nova tentativa já é registrada com aceite, 24/12; falta conferir a tela com o desenho) |
 | DS62 | Recuperação de rascunho | Ligeiro; "Continuar compra" / "Iniciar nova" sem apagar em silêncio | I (Ligeiro "Recuperei sua compra" com continuar ou iniciar nova, confirmando antes de apagar; 24/12) |

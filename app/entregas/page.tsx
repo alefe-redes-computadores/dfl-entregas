@@ -31,6 +31,8 @@ import {
   X,
 } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
+import { BatchRouteBar } from '@/components/deliveries/BatchRouteBar';
+import { batchRoutable } from '@/lib/operation/batch-route';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 import { deliveryCustomerCharge, deliveryPaymentStateLabel, deriveDeliveryPaymentState, deliveryIfoodSubsidy, hasDirectPaymentPending } from '@/lib/delivery-finance';
 import { fulfillmentLabel, fulfillmentOperationalLabel, getFulfillmentMode, isDeliveryFulfillment } from '@/lib/delivery-mode';
@@ -105,6 +107,7 @@ export default function DeliveriesPage() {
   const initialDateKey = datedOperationKey(initialDate, dateKey(globalSelectedDate));
   const deliveries = useAppStore((state) => state.deliveries);
   const routes = useAppStore((state) => state.routes);
+  const privacyMode = useAppStore((state) => state.isPrivacyMode);
   const customers = useAppStore((state) => state.customers);
   const motoboys=useAppStore(state=>state.motoboys);
   const driverId=searchParams.get('motoboy')||'';
@@ -229,6 +232,9 @@ export default function DeliveriesPage() {
   );
   const rows = useMemo(() => selectRows({status,origin,fulfillment,date:selectedDate}).sort((a,b) => allDatesForCustomer ? b.sortAt - a.sortAt : a.sortAt - b.sortAt), [selectRows,status,origin,fulfillment,allDatesForCustomer,selectedDate]);
   const draftPreview=useMemo(()=>!filterDraft.open?null:filterDraft.dirty?selectRows(filterDraft.value).length:rows.length,[filterDraft.open,filterDraft.dirty,filterDraft.value,selectRows,rows.length]);
+
+  // O lote segue a lista filtrada que o operador está vendo.
+  const batchRows = useMemo(() => allDatesForCustomer ? [] : rows.map(row => row.delivery).filter(d => batchRoutable(d, selectedDate, routeById)), [rows, selectedDate, routeById, allDatesForCustomer]);
 
   const renderedRows = useMemo(() => rows.slice(0, progressiveCount(rows.length, visibleLimit)), [rows, visibleLimit]);
 
@@ -445,6 +451,7 @@ export default function DeliveriesPage() {
       </section>
 
       <div className="flex flex-col gap-3">
+        <BatchRouteBar eligible={batchRows} routes={routes} day={selectedDate} privacy={privacyMode} />
         {renderedRows.map(({ delivery, route, customer, incomplete, mode, logistics }) => {
           const meta = fulfillmentMeta(mode);
           const operationalCharge = isCancelledSiteDelivery(delivery) ? 0 : deliveryCustomerCharge(delivery);

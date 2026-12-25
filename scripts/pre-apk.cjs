@@ -117,6 +117,7 @@ const tests=[
   'scripts/test-one-route-cost.cjs',
   'scripts/test-one-site-agreement.cjs',
   'scripts/test-one-stock-active.cjs',
+  'scripts/test-one-batch-route.cjs',
   'scripts/test-settlement-preview-never-settled.cjs',
   'scripts/test-route-neighborhood-authority.cjs',
   'scripts/test-r237-assistant-global.cjs',
