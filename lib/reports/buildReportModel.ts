@@ -1,3 +1,4 @@
+import { deliveryFeeSummary } from '@/lib/operation/delivery-fee';
 import type { Customer, Delivery, Route, StockSupply, Motoboy } from '@/types';
 import { neighborhoodForReport } from '@/lib/operation/neighborhood-intelligence';
 import { SUPPLY_STATUS_LABELS, supplyTotal } from '@/lib/stock-supply';
@@ -758,6 +759,8 @@ export function buildReportModel(input: {
       totalRevenue: Number(currentRevenue.toFixed(2)),
       totalCustomerCharge: Number(currentCustomerCharge.toFixed(2)),
       totalIfoodSubsidy: Number(currentIfoodSubsidy.toFixed(2)),
+      // Taxa de entrega informada: parte do valor dos pedidos, nunca somada a ele.
+      deliveryFees: deliveryFeeSummary(sales),
       // Taxa de nova tentativa efetivamente recebida: fica fora do valor dos pedidos.
       totalRedeliveryFees: sales.reduce((sum, delivery) =>
         sum + (delivery.redelivery_fee_receipts || []).reduce((cents, receipt) => cents + receipt.amount_cents, 0), 0) / 100,

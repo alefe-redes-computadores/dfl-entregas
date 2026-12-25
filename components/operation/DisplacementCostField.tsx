@@ -15,6 +15,6 @@ export function DisplacementCostField({ value, disabled, onSave }: { value?: num
         <input id="dfl-cost-per-km" inputMode="decimal" value={shown} placeholder="Não informado" onChange={event => setText(event.target.value.replace(/[^\d.,]/g, ''))} className="min-w-0 flex-1 bg-transparent text-sm text-zinc-100 outline-none" /></span>
       <button type="button" disabled={disabled || text === null || !valid} onClick={() => { onSave(Math.round(parsed * 100) / 100); setText(null); }} className="min-h-12 rounded-[13px] bg-sky-500/10 px-4 text-xs font-bold text-sky-300 disabled:opacity-45">Salvar</button>
     </div>
-    <p className="text-[11px] leading-relaxed text-zinc-500">Entra só como estimativa no custo da rota, em linha reta. Não altera acerto, caixa nem cobrança.</p>
+    <p className="text-[11px] leading-relaxed text-zinc-500">Entra só como estimativa no custo da rota, em linha reta. Não altera acerto, caixa nem cobrança. Se o combustível já está na remuneração do motoboy, deixe em branco para não contar duas vezes.</p>
   </div>;
 }

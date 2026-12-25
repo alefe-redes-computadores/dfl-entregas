@@ -3,6 +3,7 @@
 import { PremiumDateField } from '@/components/ui/PremiumTemporalFields';
 import { LigeiroNote } from '@/components/assistant/LigeiroNote';
 import { reportContextSignals, revenueExplanation } from '@/lib/operation/ligeiro-signals';
+import { feeCoverageFact } from '@/lib/operation/route-cost';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { withCurrentOperationalReturnTo } from '@/lib/native/navigation';
@@ -156,6 +157,7 @@ export default function RelatoriosPage() {
 
   const driver = reportContextSignals({ periodKey, current: model.metrics.deliveryOrigins.current, previous: model.metrics.deliveryOrigins.previous, labels: { ifood: 'iFood', food99: '99Food', keeta: 'Keeta', loja: 'Loja' } })[0];
   const revenueWhy = revenueExplanation({ periodKey, ...model.metrics.sales, money });
+  const feeWhy = activeTab === 'financeiro' ? feeCoverageFact({ deliveries: model.deliveries, routes, motoboys }) : null;
   const currentPeriodLabel =
     PERIODS.find((period) => period.value === periodKey)?.label ?? model.period.label;
 
@@ -368,6 +370,7 @@ export default function RelatoriosPage() {
         {activeTab === 'financeiro' && (
           <>
             {revenueWhy && <LigeiroNote domain="financeiro" text={revenueWhy} />}
+            {feeWhy && <LigeiroNote domain="financeiro" text={feeWhy} />}
             <section className="grid grid-cols-2 gap-3">
               <SummaryCard
                 title="Cobrado dos clientes"
@@ -383,6 +386,13 @@ export default function RelatoriosPage() {
                 icon={<Store size={20} />}
                 accentColor="amber"
               />
+              {!!model.metrics.deliveryFees?.known && <SummaryCard
+                title="Taxas de entrega"
+                value={money(model.metrics.deliveryFees.total)}
+                subtitle={`Já dentro do cobrado · informada em ${model.metrics.deliveryFees.known} de ${model.metrics.deliveryFees.orders}${model.metrics.deliveryFees.free ? ` · ${model.metrics.deliveryFees.free} grátis` : ''}`}
+                icon={<Banknote size={20} />}
+                accentColor="blue"
+              />}
               {!!model.metrics.totalRedeliveryFees && <SummaryCard
                 title="Taxas de nova entrega"
                 value={money(model.metrics.totalRedeliveryFees)}

@@ -337,10 +337,10 @@ Contrato em `AGENTS.md`, seção Ligeiro. Nesta rodada: compras (diagnóstico, c
 | L09 visita compartilhada | Parcial: aviso de mesmo endereço; agrupamento N:1 não comprovado |
 | L10, L11, L12 conferência, acerto explicado, troco | Parcial: sem denominação de cédulas |
 | L14 caixa por certeza, L16 ruptura, L19 compra por fornecedor, L21 sincronização, L22 memória de endereço, L25 vazio explicado | Parcial: há base em uso; gate não demonstrado |
-| L17 frete e remuneração | Não implementado (conferido em 25/12): só pedido do Site e nova tentativa guardam a taxa de entrega; pedido manual e de plataforma não têm o campo, então a comparação cobriria uma fração pequena. Falta decidir se o lançamento passa a registrar a taxa |
-| L05 custo marginal | Implementado (25/12, depois de a4c70a87): linha na escolha de rota, no lançamento e na edição; distância em linha reta; silêncio sem coordenada, com uma só rota ou diferença abaixo de 300 m. Testado em código; tela não exercitada |
-| L18 custo por rota | Implementado (25/12, depois de a4c70a87): valor por km opcional em Preferências; diária não é rateada por rota. Testado em código; tela não exercitada |
-| L23 contato proativo | Não implementado. Dependência: o Entregas não recebe a resposta do cliente nem o pedido de não receber mensagens, então não consegue cumprir o silêncio exigido; precisa de contrato com o BOT/Guardian |
+| L17 frete e remuneração | Implementado em parte (25/12, depois de a4c70a87): taxa opcional no lançamento e na edição (não informada, grátis, cobrada), lida do Site e do texto da plataforma; cartão por rota, total nos Relatórios e aviso do Ligeiro quando a taxa não cobre a remuneração por parada. Não implementado: decomposição por motivo (urgência, cancelamento) e navegação até o pedido |
+| L05 custo marginal | Implementado (25/12, depois de a4c70a87): linha na escolha de rota, no lançamento e na edição; distância em linha reta; silêncio sem coordenada, com uma só rota ou diferença abaixo de 300 m. Testado em código e conferido no navegador com dados fictícios |
+| L18 custo por rota | Implementado (25/12, depois de a4c70a87): valor por km opcional em Preferências; diária não é rateada por rota. Testado em código e conferido no navegador com dados fictícios |
+| L23 contato proativo | Não implementado. Dependência (docs/DFL-ONE-DEPENDENCIAS-BOT.md): o Entregas não recebe a resposta do cliente nem o pedido de não receber mensagens, então não consegue cumprir o silêncio exigido; precisa de contrato com o BOT/Guardian |
 | L27 saúde do link | Parcial (25/12, depois de a4c70a87): o servidor conta aberturas e a tela Acompanhamento mostra o estado. Falta a linha no detalhe do pedido e a sugestão em anomalia; abertura feita pelo operador no próprio link ainda conta |
 | L28 envelope Bão-Ligeiro | Lado Entregas implementado e inativo: o Site ainda não envia. Ver docs/DFL-ONE-CONTRATO-COMBINADO-BAO-LIGEIRO.md |
 

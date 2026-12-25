@@ -503,6 +503,8 @@ export interface Delivery {
   site_order_items?: SiteOrderItemSnapshot[];
   site_order_subtotal?: number;
   site_order_delivery_fee?: number;
+  /** Taxa de entrega informada no lançamento: ausente = não informada; 0 = grátis. Parte de `value`. */
+  charged_delivery_fee?: number;
   site_order_discount?: number;
   site_order_coupon?: string | null;
   site_order_reward_id?: string | null;

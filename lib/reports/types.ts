@@ -85,6 +85,7 @@ export interface ReportModel {
     totalCustomerCharge: number;
     totalIfoodSubsidy: number;
     totalRedeliveryFees?: number;
+    deliveryFees?: import('@/lib/operation/delivery-fee').FeeSummary;
     totalRefunds?: number;
     sales: { current: { count: number; revenue: number }; previous: { count: number; revenue: number } };
     averageTicket: number;

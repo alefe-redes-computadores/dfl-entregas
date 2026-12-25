@@ -67,6 +67,7 @@ export function RoutePickerSheet({ routes, selectedId, auto, invalid, describedB
               </div>}
             </div>; })}
           </div>)}
+          {routes.some(route => route.insertion) && <p className="text-[11px] leading-relaxed text-zinc-500">A distância é em linha reta, não o trajeto. Confira carga, horário e urgência; a escolha é sua.</p>}
           {!visible.length && <p className="text-xs text-zinc-500">{routes.length ? 'Nenhuma rota encontrada.' : emptyText}</p>}
           {routes.length > 0 && routes.every(route => route.started) && <p className="flex gap-2 rounded-2xl bg-amber-500/[.08] p-3 text-xs text-zinc-300"><Zap size={16} className="shrink-0 text-amber-300" aria-hidden="true" /><span><b className="text-amber-300">Ligeiro</b> · Todas as rotas abertas já saíram. Confira se o motoboy pode receber mais uma entrega.</span></p>}
           {onCreate && <button type="button" onClick={() => { dismiss(); onCreate(); }} className="flex min-h-11 w-full items-center justify-center gap-2 text-sm font-bold text-sky-300"><Plus size={16} aria-hidden="true" />Criar nova rota</button>}

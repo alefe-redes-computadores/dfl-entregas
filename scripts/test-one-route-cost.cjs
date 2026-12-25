@@ -44,3 +44,13 @@ cost=C.routeCost({origin:null,deliveries:stops,driver,costPerKm:1,pointOf});
 assert.equal(cost.meters,null);assert.equal(cost.total,null);
 assert.doesNotMatch(fs.readFileSync(path.join(root,'lib/operation/route-cost.ts'),'utf8'),/firebase|fetch\(|setDoc|updateDoc/);
 console.log('PASS test-one-route-cost');
+
+// L17: resultado só com taxa de todos os pedidos e custo completo.
+const fee=(extra={})=>({fulfillment_mode:'delivery',logistics_provider:'dfl',...extra});
+assert.deepEqual(C.routeLogisticBalance([fee({charged_delivery_fee:6}),fee({charged_delivery_fee:0})],{total:11.34}).result,-5.34);
+assert.equal(C.routeLogisticBalance([fee({charged_delivery_fee:6}),fee()],{total:11.34}).result,null,'taxa faltando não vira zero');
+assert.equal(C.routeLogisticBalance([fee({charged_delivery_fee:6})],{total:null}).result,null,'custo incompleto');
+// Rota na rua não é recomendada: o pedido ainda está na loja.
+{const street=C.routeInsertions({origin,destination:{point:{lat:-18.55,lng:-46.51},address:'Rua Nova, 9'},routes:[{id:'n',status:'aberta',started_at:'2026-12-25T19:00:00Z'},{id:'s',status:'aberta'}],deliveries,pointOf});
+assert.ok([...street.values()].every(row=>!(row.routeId==='n'&&row.best)));
+assert.match(street.get('n')?.line||'já saiu',/já saiu/);}

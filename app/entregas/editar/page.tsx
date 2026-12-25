@@ -8,6 +8,8 @@ import { addressNoteDefault } from '@/lib/customer-relationship-notes';
 import { DeliveryOriginChoices, DeliveryOriginChoice, DeliveryModalitySelector, ReceiptAuthorityChoice, type ReceiptChoice } from '@/components/deliveries/DeliveryOriginBadge';
 import { useOperationalDraftGuard } from '@/components/navigation/OperationalDraftGuard';
 import { useDeliveryFormDraft } from '@/hooks/useDeliveryFormDraft';
+import { DeliveryFeeField } from '@/components/deliveries/form/DeliveryFeeField';
+import { feeFromInput, feeInputFrom } from '@/lib/operation/delivery-fee';
 import { restoreContact,type SelectionReceipt,validateDeliveryFormFields,type DeliveryPlaceSelection } from '@/lib/operation/delivery-form-draft';
 import { DeliveryFormDraftPanel } from '@/components/deliveries/DeliveryFormDraftPanel';
 import { requestOperationalLeave, operationalBackTarget } from '@/lib/native/navigation';
@@ -172,6 +174,7 @@ const [routeId, setRouteId] = useState('');
     setOrderId(kept.orderId);setIfoodId(kept.ifoodId);setConfirmationCode(kept.confirmationCode);setFulfillmentMode(kept.fulfillmentMode);setRouteId(kept.routeId);
   };
   const [ifoodSubsidy, setIfoodSubsidy] = useState('');
+  const [deliveryFee, setDeliveryFee] = useState('');
   const [hasIfoodSubsidy, setHasIfoodSubsidy] = useState(false);
   const [excludeCustomerMetrics, setExcludeCustomerMetrics] = useState(false);
   const [isUrgent, setIsUrgent] = useState(false);
@@ -514,6 +517,7 @@ const [routeId, setRouteId] = useState('');
       if (parsed.paymentMethod !== 'dinheiro') setChangeFor('');
       identified.push(parsed.isPaid&&parsed.paymentMethod==='pix' ? 'Pago no app' : 'Pagamento');
     }
+    if(parsed.deliveryFee)setDeliveryFee(feeInputFrom(Number(parsed.deliveryFee.replace(/\./g,'').replace(',','.'))));
     if(parsed.subsidy&&!parsed.financialReview&&origin!=='loja'){setHasIfoodSubsidy(true);setIfoodSubsidy(formatCurrencyInput(parsed.subsidy.replace(/\D/g,'')));identified.push('Cupom');}
     if (!parsed.financialReview&&(parsed.customerCharge || parsed.value)) { const charge=parsed.customerCharge||parsed.value;setValue(formatCurrencyInput(charge.replace(/\D/g, ''))); identified.push(`Valor R$ ${charge}`); }
     if(parsed.financialReview)toast.warning('Valores contraditórios. A cobrança existente foi preservada para revisão.');
@@ -635,6 +639,7 @@ const [routeId, setRouteId] = useState('');
       setValue(charge ? charge.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '');
       setIfoodSubsidy(delivery.ifood_subsidy ? delivery.ifood_subsidy.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '');
       setHasIfoodSubsidy(Boolean(delivery.ifood_subsidy));
+      setDeliveryFee(feeInputFrom(delivery.charged_delivery_fee ?? delivery.site_order_delivery_fee));
       setExcludeCustomerMetrics(Boolean(delivery.exclude_customer_metrics));
       setStreetAddress(delivery.address_string || '');
       setMapsLink(delivery.maps_link || '');
@@ -685,7 +690,7 @@ const [routeId, setRouteId] = useState('');
     }
   }, [deliveryId, deliveries, router, getCustomerById, routes, editOwner]);
 
-  const formSnapshot=useMemo(()=>({selectionReceipt:selectionReceipt?.id===selectedCustomerId?selectionReceipt:null,magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,selectedCustomerId,streetAddress,mapsLink,locationPins:locationPin.pins,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,isUrgent,excludeFromReports,excludeCustomerMetrics,drinks,beverageLinks,manualOrderItems,observation,notifyWhatsapp,moveWholeStop}),[selectionReceipt,magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,selectedCustomerId,streetAddress,mapsLink,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,isUrgent,excludeFromReports,excludeCustomerMetrics,drinks,beverageLinks,manualOrderItems,observation,notifyWhatsapp,moveWholeStop,locationPin.pins]);
+  const formSnapshot=useMemo(()=>({selectionReceipt:selectionReceipt?.id===selectedCustomerId?selectionReceipt:null,magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,selectedCustomerId,streetAddress,mapsLink,locationPins:locationPin.pins,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,deliveryFee,isUrgent,excludeFromReports,excludeCustomerMetrics,drinks,beverageLinks,manualOrderItems,observation,notifyWhatsapp,moveWholeStop}),[selectionReceipt,magicText,origin,manualCommercialChannel,fulfillmentMode,routeId,orderId,ifoodId,confirmationCode,customerName,phone,temporaryCustomerId,selectedPlace,selectedCustomerId,streetAddress,mapsLink,selectedAddressNeighborhood,value,paymentMethod,isPaid,changeFor,splitEnabled,splitCash,splitOther,splitOtherMethod,ifoodSubsidy,hasIfoodSubsidy,deliveryFee,isUrgent,excludeFromReports,excludeCustomerMetrics,drinks,beverageLinks,manualOrderItems,observation,notifyWhatsapp,moveWholeStop,locationPin.pins]);
   const localDraft=useDeliveryFormDraft({owner:editOwner,scope:JSON.stringify(['edit',deliveryId]),enabled:Boolean(editOwner&&currentDelivery),value:formSnapshot,revision:()=>editBaseline.current?.revision??null,dirty:draftGuard.dirty,suspended:isSaving||isDeleting,validate:(v):v is typeof formSnapshot=>validateDeliveryFormFields('edit',v),restore:saved=>{
       setMagicText(saved.magicText);
       setOrigin(saved.origin);
@@ -714,6 +719,7 @@ const [routeId, setRouteId] = useState('');
       setSplitOther(saved.splitOther);
       setSplitOtherMethod(saved.splitOtherMethod);
       setIfoodSubsidy(saved.ifoodSubsidy);
+      if(saved.deliveryFee!==undefined)setDeliveryFee(saved.deliveryFee);
       setHasIfoodSubsidy(saved.hasIfoodSubsidy);
       setIsUrgent(saved.isUrgent);
       setExcludeFromReports(saved.excludeFromReports);
@@ -938,6 +944,8 @@ const [routeId, setRouteId] = useState('');
         value: cleanValue,
         customer_charge: Math.max(0, customerCharge),
         ifood_subsidy: subsidy > 0 ? subsidy : undefined,
+        // Só grava quando a taxa mudou; apagar volta a "não informada".
+        ...(fulfillmentMode==='delivery'&&deliveryFee!==feeInputFrom(currentDelivery?.charged_delivery_fee ?? currentDelivery?.site_order_delivery_fee)?{charged_delivery_fee:feeFromInput(deliveryFee)}:{}),
         is_urgent: fulfillmentMode==='delivery'&&isUrgent,
         exclude_from_reports: excludeFromReports,
         // Só grava quando a marcação mudou, para não reescrever registros antigos.
@@ -1219,6 +1227,8 @@ const [routeId, setRouteId] = useState('');
             onValue={raw => { setValue(formatCurrencyInput(raw)); if (formIssue?.field === 'value') setFormIssue(null); }}
             subsidyActive={hasIfoodSubsidy} subsidy={ifoodSubsidy} onSubsidy={raw => setIfoodSubsidy(formatCurrencyInput(raw))}
             onSubsidyToggle={() => { setHasIfoodSubsidy(current => !current); if (hasIfoodSubsidy) setIfoodSubsidy(''); }} />
+
+          {fulfillmentMode === 'delivery' && <DeliveryFeeField value={deliveryFee} orderValue={(Number(value.replace(/\./g,'').replace(',','.'))||0)+(hasIfoodSubsidy?Number(ifoodSubsidy.replace(/\./g,'').replace(',','.'))||0:0)} onChange={setDeliveryFee} mask={formatCurrencyInput} />}
 
           {origin === 'loja' && <ManualItemsField value={manualOrderItems} onValue={setManualOrderItems} />}
 

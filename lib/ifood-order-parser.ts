@@ -13,6 +13,8 @@ export interface IfoodParserContext {
 }
 
 export interface ParsedIfoodOrder {
+  /** '5,99' ou '0,00' (grátis); ausente quando o texto não diz sem ambiguidade. */
+  deliveryFee?: string;
   orderId: string;
   ifoodId: string;
   confirmationCode: string;
@@ -988,6 +990,15 @@ export function parseIfoodOrderText(
   if (result.address) {
     result.address = stripPostalResidue(result.address);
   }
+
+  // Taxa de entrega só com rótulo inequívoco; "Entrega: R$" pode ser outra coisa.
+  const fees=new Set(lines.filter(line=>!OBS_PREFIX.test(line)).flatMap(line=>{
+    const clean=line.replace(/^[-•*\s]+/,'');
+    const paid=clean.match(/^(?:taxa\s+de\s+entrega|frete)\s*[:\-–]?\s*r\$\s*(\d+(?:[.,]\d{1,2})?)\s*$/i);
+    if(paid)return [currency(numberValue(paid[1]))];
+    return /^(?:(?:taxa\s+de\s+entrega|frete)\s*[:\-–]?\s*(?:gr[aá]tis|gratuit[ao])|entrega\s+gr[aá]tis)\s*[.!]?$/i.test(clean)?['0,00']:[];
+  }));
+  if(fees.size===1)result.deliveryFee=Array.from(fees)[0];
 
   // Última reconciliação sobre o texto inteiro. Isso impede que a ordem
   // das linhas ou outro detector apague a semântica explícita do troco.

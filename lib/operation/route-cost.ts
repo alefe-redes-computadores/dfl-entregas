@@ -1,3 +1,5 @@
+import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
+import { deliveryFeeSummary, type FeeSummary } from '@/lib/operation/delivery-fee';
 import type { Delivery, Motoboy, Route } from '@/types';
 import { distanceMeters, type LatLngPoint } from '@/lib/maps';
 import { deliveryStopKey, groupDeliveriesByStop } from '@/lib/route-stops';
@@ -32,29 +34,30 @@ export function routeInsertions(input: {
   const result = new Map<string, RouteInsertion>();
   const { origin, destination } = input;
   if (!origin || !destination.point) return result;
-  const computed: { routeId: string; extra: number; detail: string }[] = [];
+  const computed: { routeId: string; extra: number; detail: string; started: boolean }[] = [];
   for (const route of input.routes) {
     const stops = groupDeliveriesByStop(input.deliveries.filter(d => d.route_id === route.id && d.id !== input.ignoreDeliveryId));
     const pending = stops.filter(stop => stop.pending.length > 0);
     const points = pending.map(stop => input.pointOf(stop.representative));
     if (points.some(point => !point)) continue;
-    const key = deliveryStopKey({ id: '', route_id: route.id, address_string: destination.address } as Delivery);
-    if (pending.some(stop => stop.key === key)) {
-      computed.push({ routeId: route.id, extra: 0, detail: 'mesmo endereço de uma parada · sem parada nova' });
+    // Rota na rua: o pedido ainda está na loja, então ele só entra depois de o motoboy voltar.
+    if (routeStartedAt(route)) {
+      computed.push({ routeId: route.id, started: true, extra: 2 * distanceMeters(origin, destination.point), detail: 'já saiu · o motoboy precisa voltar à loja para levar' });
       continue;
     }
-    // Rota na rua: o que já foi entregue não se refaz; parte-se da última parada concluída.
-    const lastDone = routeStartedAt(route) ? [...stops].reverse().find(stop => !stop.pending.length) : undefined;
-    const start = (lastDone && input.pointOf(lastDone.representative)) || origin;
-    const path = [start, ...(points as LatLngPoint[]), origin];
+    const key = deliveryStopKey({ id: '', route_id: route.id, address_string: destination.address } as Delivery);
+    if (pending.some(stop => stop.key === key)) {
+      computed.push({ routeId: route.id, started: false, extra: 0, detail: 'mesmo endereço de uma parada · sem parada nova' });
+      continue;
+    }
+    const path = [origin, ...(points as LatLngPoint[]), origin];
     let extra = Infinity, after = 0;
     for (let i = 0; i < path.length - 1; i++) {
       const added = distanceMeters(path[i], destination.point) + distanceMeters(destination.point, path[i + 1]) - distanceMeters(path[i], path[i + 1]);
       if (added < extra) { extra = added; after = i; }
     }
-    extra = Math.max(0, extra);
     computed.push({
-      routeId: route.id, extra,
+      routeId: route.id, started: false, extra: Math.max(0, extra),
       detail: `+1 parada · ${after === 0 ? 'entra no começo' : `entra após ${stopLabel(pending[after - 1].representative)}`}`,
     });
   }
@@ -62,11 +65,10 @@ export function routeInsertions(input: {
   if (computed.length < 2) return result;
   computed.sort((a, b) => a.extra - b.extra);
   if (computed[computed.length - 1].extra - computed[0].extra < IRRELEVANT_METERS) return result;
-  const clearBest = computed[1].extra - computed[0].extra >= IRRELEVANT_METERS;
-  computed.forEach((row, index) => result.set(row.routeId, {
-    routeId: row.routeId, best: clearBest && index === 0,
-    line: `+${km(row.extra)} km em linha reta · ${row.detail}`,
-  }));
+  // Só se recomenda rota que ainda está na loja, e quando ela é claramente melhor que as demais.
+  const waiting = computed.filter(row => !row.started);
+  const best = waiting.length && computed.every(row => row === waiting[0] || row.extra - waiting[0].extra >= IRRELEVANT_METERS) ? waiting[0].routeId : null;
+  computed.forEach(row => result.set(row.routeId, { routeId: row.routeId, best: row.routeId === best, line: `+${km(row.extra)} km em linha reta · ${row.detail}` }));
   return result;
 }
 
@@ -107,4 +109,32 @@ export function routeCost(input: {
   const total = pay !== null && displacement !== null ? Math.round((pay + displacement) * 100) / 100 : null;
   if (pay === null && meters === null) return null;
   return { pay, payNote, meters, displacement, total, perStop: total !== null ? Math.round(total * 100 / stops.length) / 100 : null };
+}
+
+/** Receita logística informada × custo estimado. O resultado só aparece com taxa de todos os pedidos e custo completo. */
+export function routeLogisticBalance(deliveries: readonly Delivery[], cost: Pick<RouteCost, 'total'> | null): { fees: FeeSummary; result: number | null } {
+  const fees = deliveryFeeSummary(deliveries.filter(delivery => !isCancelledSiteDelivery(delivery)));
+  const complete = fees.orders > 0 && fees.known === fees.orders && cost?.total != null;
+  return { fees, result: complete ? Math.round((fees.total - cost!.total!) * 100) / 100 : null };
+}
+
+/** L17: nas paradas concluídas com taxa informada, a taxa cobriu a remuneração por entrega? Uma parada é paga uma vez. */
+export function feeCoverageFact(input: { deliveries: readonly Delivery[]; routes: readonly Route[]; motoboys: readonly Motoboy[] }): string | null {
+  const ruleOfRoute = new Map(input.routes.map(route => [route.id, input.motoboys.find(driver => driver.id === route.motoboy_id)?.payment_rule]));
+  const done = input.deliveries.filter(delivery => delivery.completed && !isCancelledSiteDelivery(delivery) && deliveryFeeSummary([delivery]).orders === 1);
+  let compared = 0, short = 0, free = 0, missingCents = 0, unknown = 0;
+  for (const stop of groupDeliveriesByStop([...done])) {
+    const rule = ruleOfRoute.get(stop.representative.route_id);
+    if (rule?.type !== 'per_delivery') continue;
+    const fees = deliveryFeeSummary(stop.deliveries);
+    if (fees.known < fees.orders) { unknown += 1; continue; }
+    compared += 1;
+    const gap = Math.round((calculateMotoboyFee(rule, 1).amount - fees.total) * 100);
+    if (gap <= 0) continue;
+    short += 1; missingCents += gap;
+    if (fees.total === 0) free += 1;
+  }
+  if (compared < 3 || !short) return null;
+  const missing = (missingCents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  return `Em ${short} de ${compared} paradas a taxa não cobriu a remuneração do motoboy: a loja completou ${missing}${free ? `, ${free} com entrega grátis` : ''}.${unknown ? ` ${unknown} ${unknown === 1 ? 'parada ficou' : 'paradas ficaram'} fora por falta da taxa.` : ''}`;
 }

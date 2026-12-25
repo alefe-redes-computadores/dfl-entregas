@@ -93,6 +93,7 @@ import { OrderFinanceSummary } from '@/components/operation/OrderFinanceSummary'
 import { ObservationQuickEdit } from '@/components/deliveries/ObservationQuickEdit';
 import { LearnedDestinationCard } from '@/components/customers/LearnedDestinationCard';
 import { redeliveryFeeDueCents } from '@/lib/delivery-finance';
+import { knownDeliveryFee } from '@/lib/operation/delivery-fee';
 import {OrderCommunicationPanel} from '@/components/messaging/OrderCommunicationPanel';
 import {orderRecipient,maskContact} from '@/lib/operation/order-contact-scope';
 
@@ -668,7 +669,7 @@ function DeliveryDetailsContent() {
         <LearnedDestinationCard delivery={delivery} customer={customer}/>
         <OrderFinanceSummary delivery={delivery} confirmed={paymentConfirmed && !cancelled}
           amount={cancelled ? money(0) : money(customerCharge)}
-          note={cancelled ? <p className="mt-1 text-xs text-zinc-500">Valor original: {money(customerCharge)}</p> : subsidy > 0 ? <p className="mt-1 text-[10px] text-zinc-500">Total econômico {money(delivery.value)} · iFood {money(subsidy)}</p> : null}
+          note={cancelled ? <p className="mt-1 text-xs text-zinc-500">Valor original: {money(customerCharge)}</p> : subsidy > 0 || knownDeliveryFee(delivery) !== null ? <>{subsidy > 0 && <p className="mt-1 text-[10px] text-zinc-500">Total econômico {money(delivery.value)} · iFood {money(subsidy)}</p>}{knownDeliveryFee(delivery) !== null && <p data-dfl-fee-line className="mt-1 text-[11px] text-zinc-500">{knownDeliveryFee(delivery) === 0 ? 'Entrega grátis' : `Inclui ${money(knownDeliveryFee(delivery)!)} de entrega`}</p>}</> : null}
           status={<>
             <span className="inline-flex items-center justify-end gap-1.5 first-letter:uppercase">
               {isPlatformManagedPayment(delivery)?<ShoppingBag size={15}/>:<PaymentIcon size={15}/>}
