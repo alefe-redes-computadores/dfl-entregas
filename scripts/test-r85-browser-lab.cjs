@@ -1113,6 +1113,12 @@ await discovery.screenshot({path:path.join(artifacts,'vii-identified-'+width+'.p
   assert.equal(await page.getByText('Endereço de Entrega*',{exact:true}).count(),0);
   assert.equal((await input.inputValue()).replace(/\D/g,''),before,'phone survives pickup transition');
   await mode.getByRole('button',{name:'Entrega da plataforma',exact:true}).click();
+  const receiver=page.getByRole('radiogroup',{name:'Quem recebe o pagamento'});
+  await receiver.waitFor();
+  if(await receiver.getByRole('radio',{checked:true}).count()===0){
+    assert.equal(await page.getByRole('heading',{name:'Pagamento',exact:true}).count(),0,'iFood com entregador da plataforma não presume o recebimento');
+    await receiver.getByRole('radio',{name:/^A plataforma/}).click();
+  }
   await page.getByText('Recebimento pela plataforma',{exact:true}).waitFor();
   assert.equal(await page.getByRole('heading',{name:'Pagamento',exact:true}).count(),0,'external marketplace has no direct payment controls');
   assert.equal(await page.getByText('Troco para (R$)',{exact:true}).count(),0,'external marketplace has no DFL change');
