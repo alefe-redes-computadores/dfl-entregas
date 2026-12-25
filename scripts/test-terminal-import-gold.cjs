@@ -53,3 +53,12 @@ assert.match(ligeiroAnswer('Por que o iFood caiu?',{...data,deliveries:data.deli
 assert.match(ligeiroAnswer('Qual fornecedor apresentou aumento de preço?',data).rows[0].detail,/\(\+20%\)/);
 for(const search of ['Maria Souza','1234','rua das flores','retirada'])assert.equal(ligeiroAnswer(search,data),null,search);
 console.log('Terminal GOLD: Ligeiro responde as perguntas operacionais.');
+
+// §08: a mensagem de retorno é mostrada antes, sem prometer o que não foi registrado.
+const {redeliveryMessage}=require(path.join(root,'lib/operation/redelivery-message.ts'));
+const back={id:'x',customer_name:'Maria Souza',order_id:'1234',origin:'loja',route_id:'r',return_to_store:{attempt_id:'t1',route_id:'r',at:'2026-12-25T12:00:00.000Z'}};
+assert.ok(redeliveryMessage(back).includes('Podemos combinar uma nova tentativa?')&&!redeliveryMessage(back).includes('taxa'));
+assert.ok(redeliveryMessage({...back,redelivery_request:{attempt_id:'t1',version:1,status:'confirmed',fee_state:'proposed',fee_cents:500,requested_at:'2026-12-25T12:00:00.000Z'}}).includes('Você confirma?'));
+const returnsPage=fs.readFileSync(path.join(root,'app/entregas/retornos/page.tsx'),'utf8');
+assert.ok(returnsPage.includes('RedeliveryContact')&&fs.readFileSync(path.join(root,'app/mais/page.tsx'),'utf8').includes("'/entregas/retornos'"),'Retornos acessíveis em Mais, com prévia');
+console.log('Terminal GOLD: retorno com prévia e acesso.');

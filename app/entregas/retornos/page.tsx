@@ -1,7 +1,7 @@
 'use client';
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { AlertTriangle, CalendarClock, CheckCircle2, RotateCcw, Truck, MessageCircle, Phone } from 'lucide-react';
+import { AlertTriangle, CalendarClock, CheckCircle2, RotateCcw, Truck, MessageCircle } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { useAppStore } from '@/store/useAppStore';
 import { isSyntheticOperationalRoute } from '@/lib/operational-time';
@@ -18,6 +18,8 @@ import { RedeliveryRequestPanel } from '@/components/operation/RedeliveryRequest
 import { closeRedelivery, hasPendingRefund, needsRedeliveryDecision, settlePendingRefund, type RefundMethod } from '@/lib/operation/redelivery-closure';
 import { PendingRefunds } from '@/components/operation/PendingRefunds';
 import { RedeliveryClosureForm } from '@/components/operation/RedeliveryClosureForm';
+import { RedeliveryContact } from '@/components/operation/RedeliveryContact';
+import { redeliveryMessage } from '@/lib/operation/redelivery-message';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { PremiumChoicePicker } from '@/components/ui/PremiumChoicePicker';
 
@@ -118,8 +120,8 @@ export default function DeliveryReturnsPage(){
     {waitingCustomer&&<button type="button" disabled={refreshing} onClick={()=>void refresh()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-sky-500/30 px-3 text-xs font-bold text-sky-200 disabled:opacity-50"><RotateCcw size={15} className={refreshing?'animate-spin motion-reduce:animate-none':''} aria-hidden="true"/>{refreshing?'Buscando respostas…':'Ver se o cliente já respondeu'}</button>}
     {pending.map(item=>{const returned=item.return_to_store!;const customer=customers.find(c=>c.id===item.customer_id);const lastRoute=routes.find(r=>r.id===returned.route_id);return <article key={item.id} className="space-y-3 rounded-[24px] border border-zinc-800 bg-zinc-900/50 p-4">
       <div className="flex items-start gap-3"><RotateCcw size={20} className="mt-1 shrink-0 text-amber-300"/><div className="min-w-0"><h2 className="font-black text-zinc-100">{item.customer_name||customer?.name||'Cliente'}</h2><p className="text-xs text-zinc-400">{item.address_string||customer?.address||'Endereço não informado'}</p><p className="mt-1 text-xs text-amber-200">{deliveryAttemptLabel(returned.reason)} · {lastRoute?.name||'Rota de origem'}</p><p className="mt-1 flex items-center gap-1 text-[10px] text-zinc-500"><CalendarClock size={12}/>{new Date(returned.at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})}</p></div></div>
-      {/* Abre a conversa ou a ligação; nenhuma mensagem é escrita nem enviada pelo app. */}
-      {(()=>{const digits=String(item.phone||customer?.phone||'').replace(/\D/g,'');return digits.length>=10?<div className="grid grid-cols-2 gap-2"><a href={`https://wa.me/55${digits.replace(/^55(?=\d{10,11}$)/,'')}`} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-zinc-800/70 text-xs font-bold text-emerald-300"><MessageCircle size={15} aria-hidden="true"/>WhatsApp</a><a href={`tel:${digits}`} className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-zinc-800/70 text-xs font-bold text-sky-300"><Phone size={15} aria-hidden="true"/>Ligar</a></div>:null;})()}
+      {/* Mostra a mensagem antes; nada é enviado pelo app. */}
+      {(()=>{const digits=String(item.phone||customer?.phone||'').replace(/\D/g,'');return digits.length>=10?<RedeliveryContact digits={digits} message={redeliveryMessage(item,customer?.name)}/>:null;})()}
       {currentRedeliveryRequest(item)&&<RedeliveryRequestPanel request={currentRedeliveryRequest(item)!} disabled={busy!==null} onDecide={choice=>void onDecide(item.id,choice)} onAccepted={()=>void onAccepted(item.id)}/>}
       <button type="button" disabled={busy!==null} onClick={()=>setUpdating(item.id)} className="flex min-h-11 w-full items-center justify-center gap-2 text-xs font-bold text-sky-300 disabled:opacity-40"><MessageCircle size={15} aria-hidden="true"/>Atualizar informações do cliente</button>
       <div className="space-y-2">

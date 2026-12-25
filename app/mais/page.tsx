@@ -5,10 +5,11 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Activity, BellRing, ChevronDown, ChevronRight, LogOut, MessageSquareText,
   RefreshCw, ShieldCheck, SlidersHorizontal, Sparkles, UserRound,
-  UsersRound, Heart, Palette, type LucideIcon,
+  UsersRound, Heart, Palette, RotateCcw, type LucideIcon,
 } from 'lucide-react';
 import { toast } from '@/lib/operational-toast';
 import { useAppStore } from '@/store/useAppStore';
+import { needsRedeliveryDecision } from '@/lib/operation/redelivery-closure';
 import { UserAvatar } from '@/components/UserAvatar';
 import { OwnerProfileEditor } from '@/components/OwnerProfileEditor';
 import { useOwnerProfile } from '@/store/useOwnerProfile';
@@ -83,6 +84,7 @@ export default function MaisPage() {
   const profile=useOwnerProfile(s=>s.profile);
   const logout = useAppStore(state => state.logout);
   const isDiagnosticsAdmin = isSuperadminUid(user?.uid);
+  const returns=useAppStore(state=>state.deliveries.filter(needsRedeliveryDecision).length);
   const health=useLiveHealth();
   // Superior ao piso R2: cada linha diz o estado real quando há o que dizer, sem caixas novas.
   const {actionCount}=useOperationalAlerts();
@@ -118,6 +120,7 @@ export default function MaisPage() {
     </button>}
     <section aria-label="Experiência do aplicativo">
       <SectionHeading title="Experiência"/>
+      {isDiagnosticsAdmin&&<Destination tone="amber" icon={RotateCcw} title="Retornos à loja" description="Pedidos que voltaram e novas tentativas" status={returns?`${returns} ${returns===1?'pedido aguarda':'pedidos aguardam'} decisão`:undefined} onClick={()=>router.push(withCurrentOperationalReturnTo('/entregas/retornos',true))}/>}
       <div className="flex min-h-[52px] items-center gap-3.5 px-1 text-sm font-medium"><Palette size={20} strokeWidth={1.9} className="shrink-0 text-violet-300" aria-hidden="true"/><span className="flex-1">Aparência</span><span className="pr-1 text-xs text-zinc-400">Escuro</span></div>
       <Destination tone="sky" icon={BellRing} title="Notificações e ações" description="Central, preferências e permissões" status={isDiagnosticsAdmin&&actionCount?`${actionCount} ${actionCount===1?'frente de atenção':'frentes de atenção'}`:undefined} onClick={()=>router.push('/mais/notificacoes')}/>
       {isDiagnosticsAdmin&&<Destination tone="emerald" icon={MessageSquareText} title="Comunicação com clientes" description="Canais, histórico e acompanhamento" onClick={()=>router.push('/mais/comunicacao')}/>}
