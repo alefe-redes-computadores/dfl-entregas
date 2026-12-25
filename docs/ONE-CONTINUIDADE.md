@@ -117,7 +117,7 @@ Quem assumir lê `AGENTS.md`, inclusive "Especificações aprovadas", e herda to
 | Diagnóstico na homologação e selo permanente (ME05, ME06) | implementado, aguardando certificação (9d9e810b) |
 | Controle de detalhes da parada | implementado; conferido em captura 320 px (c96a78ec) |
 | Retentativas: devolvido volta à fila e evento de tentativa | parcial: implementado atrás de DFL_DELIVERY_FAILED_EMIT, desligado (d856e071); a posição persistida já leva afterAttemptId |
-| D02/D01: pedido do cliente, decisão da loja em Retornos, taxa opcional com aceite, trava de saída e evento de volta ao Site | implementado e exercitado na tela com emuladores e rota de integração assinada (pedido, taxa, aceite, reentrada, recebimento, acerto); DFL_REDELIVERY_REQUEST_ENABLED desligada. Taxa aceita entra na cobrança da parada, na mensagem e imagem ao motoboy e, se recebida em dinheiro, no acerto; o valor do pedido não muda. Relatórios (Financeiro) mostram à parte a taxa recebida e os reembolsos registrados (a venda não é cancelada nem abatida, D04). Não implementado: taxa em pedidos manuais. Não exercitado na tela: recusa, dois aparelhos |
+| D02/D01: pedido do cliente, decisão da loja em Retornos, taxa opcional com aceite, trava de saída e evento de volta ao Site | implementado e exercitado na tela com emuladores e rota de integração assinada (pedido, taxa, aceite, reentrada, recebimento, acerto); DFL_REDELIVERY_REQUEST_ENABLED desligada. Taxa aceita entra na cobrança da parada, na mensagem e imagem ao motoboy e, se recebida em dinheiro, no acerto; o valor do pedido não muda. Relatórios (Financeiro) mostram à parte a taxa recebida e os reembolsos registrados (a venda não é cancelada nem abatida, D04). Taxa em pedido manual: o operador registra o pedido do cliente em "Atualizar informações do cliente", propõe a taxa e marca o aceite (implementado em 24/12; conferido no código em 25/12). Não exercitado na tela: recusa, dois aparelhos |
 | D03 (mensagens automáticas) | não implementado; só após homologação |
 | D05: link durante o pedido e 48 h após o encerramento; cada credencial vale no máximo 30 dias; renovação só pela loja | implementado, aguardando certificação conjunta; capacidade link_policy='reusable_v1' desligada; emissão automática segue de uso único |
 | Ligeiro aponta pedido aberto há mais de 30 dias, sem encerrar | implementado, aguardando certificação |
@@ -358,3 +358,9 @@ Método: exportação estática das duas versões, emuladores, mesmos dados fict
 Código por tela (comprimido): Início 483 → 552 kB, detalhe do pedido 401 → 500 kB, Mais 355 → 471 kB; parte comum igual (88 kB). Memória: 10 a 14 MB → 14 a 17 MB.
 
 **Conclusão: a candidata está mais lenta na abertura neste laboratório (cerca de 0,1 a 0,6 s).** A causa não está isolada (há mais código para interpretar e o banco local novo abre no início). Pendência aberta.
+
+## Contratos entre Site, Entregas e BOT (25/12/2026)
+
+- **Retentativas:** o envio do Site (`order.redelivery_requested` e `order.redelivery_fee_accepted`) e a recepção do Entregas foram comparados no código: omissão mantém, texto vazio ou localização nula remove, `clear` também, versão repetida não altera. Falta a certificação conjunta em ambiente.
+- **Mensageria 360 e campanhas:** o Entregas não envia `campaign_message` em pedido manual; o contrato do Site prevê que esses avisos saiam sem o texto sazonal. Para incluí-lo seria preciso uma consulta ao Site que ainda não existe. Pendências fora deste repositório: o BOT publicado não grava o campo e não há textos aprovados para as etapas de nova tentativa.
+- **Bão × Ligeiro:** ver docs/DFL-ONE-CONTRATO-COMBINADO-BAO-LIGEIRO.md (Site ainda não envia).
