@@ -143,3 +143,13 @@ assert.equal(L.advanceAboveHabit([adv(20),adv(30),adv(40)],'m',59),null);
 assert.match(L.advanceAboveHabit([adv(20),adv(30),adv(40)],'m',60),/Acima do habitual/);
 assert.equal(L.advanceAboveHabit([adv(20),adv(30),adv(40)],'outro',600),null);
 console.log('ONE Ligeiro signals PASS');
+
+// L08: só rotas na loja com diferença de 3 paradas ou mais; dinheiro físico, sem Pix.
+const balance=(rows,routes)=>L.routeBalanceFact(routes,rows);
+const two=[{id:'r1',name:'Norte',status:'aberta'},{id:'r2',name:'Sul',status:'aberta'}];
+const unpaidStop=(id,route_id,extra)=>order(id,{route_id,address_string:'Rua '+id+', 1',value:20,payment_method:'dinheiro',is_paid:false,...extra});
+const load4=['a','b','c','d'].map(id=>unpaidStop(id,'r1'));
+assert.match(balance([...load4,unpaidStop('e','r2',{payment_method:'pix'})],two),/Norte: 4 paradas, R\$\s80,00 em dinheiro; Sul: 1 parada, R\$\s0,00/);
+assert.equal(balance([...load4.slice(0,3),unpaidStop('e','r2')],two),null,'diferença pequena');
+assert.equal(balance(load4,two),null,'uma só rota com paradas');
+assert.equal(balance([...load4,unpaidStop('e','r2')],[two[0],{...two[1],started_at:'2026-12-22T19:00:00Z'}]),null,'rota na rua fica fora');

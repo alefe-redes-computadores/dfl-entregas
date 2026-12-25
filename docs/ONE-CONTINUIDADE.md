@@ -332,7 +332,7 @@ Contrato em `AGENTS.md`, seção Ligeiro. Nesta rodada: compras (diagnóstico, c
 | Item | Situação |
 |---|---|
 | L01 pedido parado, L02 triagem de importação, L04 risco antes da saída, L06 janela de saída, L07 fila de preparo, L13 fila Pix, L15 pendências do fechamento, L20 anomalia financeira, L24 divergência com o Site, L26 sinal no formulário | Implementado; gate completo de cada um não ensaiado |
-| L08 equilíbrio de rotas | Implementado em Rotas (25/12); sem teste próprio |
+| L08 equilíbrio de rotas | Implementado em Rotas (25/12), com teste próprio |
 | L03 nova tentativa | Parcial: cobrança da nova visita separada; replay não ensaiado |
 | L09 visita compartilhada | Parcial: aviso de mesmo endereço; agrupamento N:1 não comprovado |
 | L10, L11, L12 conferência, acerto explicado, troco | Parcial: sem denominação de cédulas |
