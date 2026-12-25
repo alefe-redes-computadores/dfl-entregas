@@ -5069,6 +5069,8 @@ export const useAppStore = create<AppState>()(
         storeSettings: state.storeSettings
       }),
       onRehydrateStorage: () => (state) => {
+        // O cache local de versões antigas passa pela mesma leitura de ativo × arquivado.
+        if (state?.stockProducts) state.stockProducts = state.stockProducts.map(readStockProduct);
         state?.setHasHydrated(true);
       },
     }

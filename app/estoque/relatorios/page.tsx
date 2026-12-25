@@ -25,7 +25,8 @@ export default function StockReports() {
     return () => document.removeEventListener('visibilitychange', refresh);
   }, []);
   const products = useMemo(() => allProducts.filter((product) => product.active), [allProducts]);
-  const productMap = useMemo(() => new Map(products.map((product) => [product.id, product])), [products]);
+  // O histórico enxerga também o arquivado: perdas antigas não perdem o custo ao arquivar o produto.
+  const productMap = useMemo(() => new Map(allProducts.map((product) => [product.id, product])), [allProducts]);
   const start = useMemo(() => asOf - days * DAY, [asOf, days]);
   const analytics = useMemo(() => {
     const usage = new Map<string, number>();
