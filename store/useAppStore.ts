@@ -562,6 +562,13 @@ const sanitizeForFirebase = (value: any): any => {
   return value;
 };
 
+/** Edição parcial: campo enviado como `undefined` é um campo APAGADO pela pessoa.
+ * Sem isto o Firestore ignora a chave, a tela mostra vazio e o valor antigo volta na próxima leitura. */
+const patchForFirebase = (patch: object): any => ({
+  ...sanitizeForFirebase(patch),
+  ...Object.fromEntries(Object.entries(patch).filter(([, value]) => value === undefined).map(([key]) => [key, deleteField()])),
+});
+
 // Gerador do schedule padrão caso o usuário seja novo
 const defaultSchedule = Object.fromEntries(
   [0, 1, 2, 3, 4, 5, 6].map(day => [
@@ -1603,7 +1610,7 @@ export const useAppStore = create<AppState>()(
           motoboys: state.motoboys.map((m) => m.id === id ? optimisticMotoboy : m)
         }));
         try {
-          const safeData = sanitizeForFirebase(dataWithTimestamp);
+          const safeData = patchForFirebase(dataWithTimestamp);
           await queueEntityWrite('motoboys', id, () => expectedUpdatedAt===undefined ? updateDoc(doc(db, 'motoboys', id), safeData) : guardedEntityUpdate(db,'motoboys',id,safeData,expectedUpdatedAt));
         } catch (error) {
           set((state) => ({ motoboys: rollbackUpdatedEntity(state.motoboys, previousMotoboy, optimisticMotoboy) }));
@@ -1684,7 +1691,7 @@ export const useAppStore = create<AppState>()(
           ),
         }));
         try {
-          await queueEntityWrite('fuelings', id, () => updateDoc(doc(db, 'fuelings', id), sanitizeForFirebase(dataWithTimestamp)));
+          await queueEntityWrite('fuelings', id, () => updateDoc(doc(db, 'fuelings', id), patchForFirebase(dataWithTimestamp)));
         } catch (error) {
           set((state) => ({ fuelings: rollbackUpdatedEntity(state.fuelings, previousFueling, optimisticFueling) }));
           console.error('Erro ao atualizar compra de estoque:', error);
@@ -1818,7 +1825,7 @@ export const useAppStore = create<AppState>()(
           const remote=snapshot.data() as StockSupply;
           if(structuredFreight(remote)||remote.freight_posted_at||remote.stock_integrated_at||remote.updated_at!==current.updated_at)throw Error('Compra alterada em outro aparelho. Atualize a tela.');
           if(!syncOwnerStillCurrent(actorUid,get().user?.uid))throw Error('A conta mudou. Reabra a compra.');
-          transaction.update(ref,sanitizeForFirebase(next));
+          transaction.update(ref,patchForFirebase(next));
         })
           .then(() => {
             if(!syncOwnerStillCurrent(actorUid,get().user?.uid))return;
@@ -1926,7 +1933,7 @@ export const useAppStore = create<AppState>()(
         const next = { ...data, updated_at: new Date().toISOString() };
         const optimistic = { ...current, ...next };
         set((state) => ({ stockSuppliers: state.stockSuppliers.map((item) => item.id === id ? optimistic : item) }));
-        try { await queueEntityWrite('stock_suppliers', id, () => updateDoc(doc(db, 'stock_suppliers', id), sanitizeForFirebase(next))); }
+        try { await queueEntityWrite('stock_suppliers', id, () => updateDoc(doc(db, 'stock_suppliers', id), patchForFirebase(next))); }
         catch (error) {
           set((state) => ({ stockSuppliers: rollbackUpdatedEntity(state.stockSuppliers, current, optimistic) }));
           throw error;
@@ -1965,7 +1972,7 @@ export const useAppStore = create<AppState>()(
         const next = { ...data, updated_at: new Date().toISOString() };
         const optimistic = { ...current, ...next };
         set((state) => ({ teamMembers: state.teamMembers.map((item) => item.id === id ? optimistic : item) }));
-        try { await queueEntityWrite('team_members', id, () => updateDoc(doc(db, 'team_members', id), sanitizeForFirebase(next))); }
+        try { await queueEntityWrite('team_members', id, () => updateDoc(doc(db, 'team_members', id), patchForFirebase(next))); }
         catch (error) {
           set((state) => ({ teamMembers: rollbackUpdatedEntity(state.teamMembers, current, optimistic) }));
           throw error;
@@ -2013,7 +2020,7 @@ export const useAppStore = create<AppState>()(
         const next = { ...data, updated_at: nextEntityRevision(expectedUpdatedAt) };
         const optimistic = { ...current, ...next };
         set((state) => ({ stockProducts: state.stockProducts.map((item) => item.id === id ? optimistic : item) }));
-        try { await queueEntityWrite('stock_products', id, () => expectedUpdatedAt===undefined ? updateDoc(doc(db, 'stock_products', id), sanitizeForFirebase(next)) : guardedEntityUpdate(db,'stock_products',id,sanitizeForFirebase(next),expectedUpdatedAt)); }
+        try { await queueEntityWrite('stock_products', id, () => expectedUpdatedAt===undefined ? updateDoc(doc(db, 'stock_products', id), patchForFirebase(next)) : guardedEntityUpdate(db,'stock_products',id,patchForFirebase(next),expectedUpdatedAt)); }
         catch (error) { set((state) => ({ stockProducts: rollbackUpdatedEntity(state.stockProducts, current, optimistic) })); throw error; }
       },
 
@@ -4316,7 +4323,7 @@ export const useAppStore = create<AppState>()(
           assertEntityRevision(remote,expectedUpdatedAt);
           if(remote.source_id?.startsWith('purchase-freight:'))throw Error('Despesa vinculada a compra. Corrija pela origem.');
           if (isClosedSettlement(remote)) throw new Error('Acerto fechado em outro aparelho não pode ser editado.');
-          transaction.update(ref, sanitizeForFirebase(next));
+          transaction.update(ref, patchForFirebase(next));
         });
         set((state) => ({ operationalExpenses: state.operationalExpenses.map((item) =>
           item.id === id ? { ...item, ...next } : item),

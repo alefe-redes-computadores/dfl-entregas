@@ -909,19 +909,21 @@ const [routeId, setRouteId] = useState('');
       }
 
       if(placeSelection&&placeSelection.customerId!==customerId)throw Error('O cliente do destino diverge do pedido vinculado.');
+      // Apagar na edição precisa gravar vazio; `undefined` deixaria o valor antigo no banco.
+      const cleared=(next:string,previous?:string)=>next||(previous?'':undefined);
       let selectedData: Partial<Delivery> = {
         route_id: fulfillmentMode === 'delivery' ? routeId : '',
         fulfillment_mode: fulfillmentMode,
         logistics_provider: fulfillmentMode === 'delivery' ? 'dfl' : fulfillmentMode === 'external_delivery' ? (origin === 'keeta' ? 'keeta' : origin === 'food99' ? 'food99' : origin === 'ifood' ? 'ifood' : 'dfl') : 'customer',
         origin:siteOwned?(currentDelivery?.origin||origin):origin,
         ...(!siteOwned&&origin==='loja'&&manualCommercialChannel==='whatsapp'?{manual_commercial_channel:'whatsapp' as const}:!siteOwned&&currentDelivery?.manual_commercial_channel?{manual_commercial_channel:null}:{}),
-        order_id: siteOwned ? currentDelivery?.order_id : origin === 'ifood' || origin === 'food99' || origin === 'keeta' ? (orderId || undefined) : origin === 'loja' && currentDelivery?.origin === 'loja' ? currentDelivery?.order_id : undefined,
-        ifood_id: origin === 'ifood' ? (ifoodId || undefined) : undefined,
-        confirmation_code: origin === 'ifood' ? (confirmationCode || undefined) : undefined,
+        order_id: siteOwned ? currentDelivery?.order_id : origin === 'ifood' || origin === 'food99' || origin === 'keeta' ? cleared(orderId, currentDelivery?.order_id) : origin === 'loja' && currentDelivery?.origin === 'loja' ? currentDelivery?.order_id : undefined,
+        ifood_id: cleared(origin === 'ifood' ? ifoodId : '', currentDelivery?.ifood_id),
+        confirmation_code: cleared(origin === 'ifood' ? confirmationCode : '', currentDelivery?.confirmation_code),
         // Nunca apaga um vínculo existente só porque o nome não foi resolvido.
         customer_id: customerId || currentDelivery?.customer_id || '',
         ...(placeSelection?{selected_place:placeSelection}:{}),
-        customer_name: customerName.trim() || undefined,
+        customer_name: cleared(customerName.trim(), currentDelivery?.customer_name),
         value: cleanValue,
         customer_charge: Math.max(0, customerCharge),
         ifood_subsidy: subsidy > 0 ? subsidy : undefined,
@@ -949,7 +951,7 @@ const [routeId, setRouteId] = useState('');
          manual_messaging_opt_in_v1: currentDelivery?.source_system==='dfl_site'
            ? currentDelivery.manual_messaging_opt_in_v1===true
            : manualNoticeSelected,
-         manual_order_items: origin === 'loja' ? (manualOrderItems.trim().slice(0,180) || undefined) : currentDelivery?.manual_order_items,
+         manual_order_items: origin === 'loja' ? cleared(manualOrderItems.trim().slice(0,180), currentDelivery?.manual_order_items) : currentDelivery?.manual_order_items,
          observation,
         drinks: drinks.trim(),
         ...(siteOwned?{}:{drinks_catalog_links:reconcileBeverageCatalogLinks(drinks,beverageLinks)}),
