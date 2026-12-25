@@ -20,7 +20,15 @@ Ponto de entrada para quem assume o repositório. Regras ficam em `AGENTS.md`; a
 - Fechado na branch, com contratos em `scripts/test-terminal-import-gold.cjs`: importação sem perda e sem forma inventada (G01, G02, G04, G07, G08); troca de origem/modalidade sem perda e parcelas visíveis (G03, G05, G09); Relatórios no mesmo dia operacional de Pedidos (G06); Ligeiro responde perguntas do dia (§07); retorno com prévia e acesso em Mais (§08).
 - Filtro de estoque não é mais lembrado numa entrada nova por decisão de 21/12 (M05); volta só no retorno explícito. Não é regressão.
 - APK de homologação: envio à branch com `[apk-hml]` dispara `apk-hml.yml`. A execução de 25/12 parou no gate: faltam no repositório as variáveis e o segredo `DFL_HML_*` (lista em `docs/DFL-HML-ANDROID-INFRAESTRUTURA-20261221.md`). A variante não tem servidor nem Epoch1.
-- `DFL-ENTREGAS-MASTER-GOLD.pdf` não está nos anexos recebidos, no repositório nem no Drive: a conferência visual contra ele continua pendente.
+- O MASTER GOLD chegou depois, em duas partes (261 páginas); o fechamento está na seção seguinte.
+
+## Estado em 25/12/2026 — MASTER GOLD e adendos (cumulativos)
+Adendos: Residual Closure, Parallel Homologation, Absolute Surface Coverage, Ligeiro Intelligence Fidelity, Semantic Iconography Fidelity e Visual Fidelity Mais & Loja. Cobertura rota a rota em `docs/ONE-MATRIZ-COBERTURA-20261225.md`.
+- Central de Alertas: lista sem caixas aninhadas; ler não resolve; lembrete adiado diz por que voltou; "Ligeiro" só em linha com análise; prioridade de reposição pela mesma autoridade da busca e da central do Ligeiro.
+- Relatórios: Destaques identificados como Ligeiro; Financeiro, Entregas/motoboys e Qualidade com diagnóstico quando há dado.
+- Ícones: `components/stock/SemanticIcon.tsx` é a fonte de ícone de categoria e produto; fornecedores usam a mesma paleta. Sem tipo salvo, o símbolo é sugerido pelo nome, só na exibição.
+- Loja (C09) e Mais (C05): reordenação, grupos e ícones.
+- Aberto: conferir L01–L28 um a um contra o app atual; modais não capturados (lista na matriz); medição de desempenho em aparelho; GR07–GR10 e itens do caderno sem certificação própria.
 
 ## Estado em 22/12/2026
 - Engenharia: branch `claude/epic-fermat-is4y8s`, PR #33. Sem merge e sem push em `main`.
