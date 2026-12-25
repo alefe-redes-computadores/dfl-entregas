@@ -16,7 +16,7 @@ Ponto de entrada para quem assume o repositório. Regras ficam em `AGENTS.md`; a
 | Laboratório de navegador | `scripts/test-r85-browser-lab.cjs` (variáveis no próprio arquivo; CI `chromium`) |
 
 ## Estado em 25/12/2026 — mandato "Terminal Engineering & Experience GOLD"
-- Sobre a candidata homologada `4069aed7` (que segue publicada na HML até a candidata completa ser publicada uma única vez).
+- Sobre a candidata homologada `4069aed7`; a candidata completa deste mandato foi enviada à HML em 25/12 (conferir a identidade em `/api/system/release`).
 - Fechado na branch, com contratos em `scripts/test-terminal-import-gold.cjs`: importação sem perda e sem forma inventada (G01, G02, G04, G07, G08); troca de origem/modalidade sem perda e parcelas visíveis (G03, G05, G09); Relatórios no mesmo dia operacional de Pedidos (G06); Ligeiro responde perguntas do dia (§07); retorno com prévia e acesso em Mais (§08).
 - Filtro de estoque não é mais lembrado numa entrada nova por decisão de 21/12 (M05); volta só no retorno explícito. Não é regressão.
 - APK de homologação: envio à branch com `[apk-hml]` dispara `apk-hml.yml`. A execução de 25/12 parou no gate: faltam no repositório as variáveis e o segredo `DFL_HML_*` (lista em `docs/DFL-HML-ANDROID-INFRAESTRUTURA-20261221.md`). A variante não tem servidor nem Epoch1.
