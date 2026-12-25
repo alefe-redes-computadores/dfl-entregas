@@ -36,4 +36,5 @@ for(const file of ['app/entregas/nova/page.tsx','app/entregas/editar/page.tsx'])
   assert.equal((src.match(/returnToOrigin\(kept\);/g)||[]).length,4,file+': as quatro origens guardam e restauram');
 }
 assert.ok(fs.readFileSync(path.join(root,'app/entregas/details/page.tsx'),'utf8').includes('data-split-part'),'detalhe mostra as parcelas');
+assert.ok(fs.readFileSync(path.join(root,'lib/reports/buildReportModel.ts'),'utf8').includes('reportDateKey: orderOperationalDate(delivery, routeMap)'),'Relatórios e Pedidos usam o mesmo dia operacional');
 console.log('Terminal GOLD: importação sem perda, pagamento sem invenção e dados preservados.');

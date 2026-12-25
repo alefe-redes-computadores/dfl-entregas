@@ -3,6 +3,7 @@ import { neighborhoodForReport } from '@/lib/operation/neighborhood-intelligence
 import { SUPPLY_STATUS_LABELS, supplyTotal } from '@/lib/stock-supply';
 import { isDeliveryFulfillment } from '@/lib/delivery-mode';
 import { isInternalOperationalCustomer, isInternalOperationalRoute } from '@/lib/operational-exclusions';
+import { orderOperationalDate } from '@/lib/operation/contextual-orders';
 import { excludedFromReports } from '@/lib/operation/report-eligibility';
 import { reportOrderStatus } from './report-order-status';
 import { isPlatformManagedPayment, deliveryCustomerCharge, deliveryEconomicValue, deliveryIfoodSubsidy } from '@/lib/delivery-finance';
@@ -603,7 +604,9 @@ export function buildReportModel(input: {
       return {
         ...delivery,
         reportDate,
-        reportDateKey: reportDate ? saoPauloDateKey(reportDate) : null,
+        // Mesmo dia operacional da tela Pedidos (a rota manda na data do pedido roteirizado),
+        // para os dois números fecharem no mesmo período.
+        reportDateKey: orderOperationalDate(delivery, routeMap) || null,
         reportHour: reportDate ? saoPauloHour(reportDate) : null,
         route,
         customer,
