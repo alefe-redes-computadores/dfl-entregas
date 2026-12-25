@@ -1,3 +1,4 @@
+import { completionBlockedByReturn, RETURN_BLOCK_MESSAGE } from './returned-handover';
 import type { Delivery, MotoboyAdjustment, Route } from '@/types';
 import { isCancelledSiteDelivery } from '@/lib/integration/site-order';
 
@@ -80,6 +81,10 @@ export function assertRemoteDeliveryTransition(
         !updated.delivery_attempts?.some(item => item.id === current.attempt_id && item.route_id === current.route_id && item.physical_visit_confirmed === true)) {
       throw new Error('Retorno fisico nao comprovado no servidor. Sincronize antes de confirmar.');
     }
+  }
+  // Outro aparelho pode ter registrado o retorno depois que esta tela foi aberta.
+  if (completionBlockedByReturn(remote, updated)) {
+    throw new Error(RETURN_BLOCK_MESSAGE);
   }
   if (updated.completed === true && requiresRoute && route && !route.started_at && !route.departure_time) {
     throw new Error('A rota ainda não foi iniciada no servidor. Aguarde ou sincronize.');

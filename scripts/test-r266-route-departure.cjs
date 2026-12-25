@@ -200,6 +200,7 @@ assert.throws(()=>h.assertAssociationStartState(route,{...route,started_at:'2026
 const guards={exports:{}};
 new Function('require','module','exports',ts.transpileModule(read('lib/operation/remoteOperationGuards.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(id=>{
  if(id==='@/lib/integration/site-order')return {isCancelledSiteDelivery:d=>d.site_order_status==='Cancelado'};
+ if(id==='./returned-handover'){const m={exports:{}};new Function('module','exports',ts.transpileModule(read('lib/operation/returned-handover.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(m,m.exports);return m.exports;}
  throw Error('unexpected import '+id);
 },guards,guards.exports);
 const revisionOnly=guards.exports.isRevisionOnlyAdvance;

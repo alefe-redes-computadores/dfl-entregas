@@ -95,6 +95,7 @@ import { ObservationQuickEdit } from '@/components/deliveries/ObservationQuickEd
 import { LearnedDestinationCard } from '@/components/customers/LearnedDestinationCard';
 import { redeliveryFeeDueCents } from '@/lib/delivery-finance';
 import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
+import { buildReturnHandover, RETURN_HANDOVER_REASONS } from '@/lib/operation/returned-handover';
 import { deliveryAttemptLabel } from '@/lib/delivery-attempts';
 import { knownDeliveryFee } from '@/lib/operation/delivery-fee';
 import {OrderCommunicationPanel} from '@/components/messaging/OrderCommunicationPanel';
@@ -160,7 +161,8 @@ function DeliveryDetailsContent() {
   const [isMarkingReady, setIsMarkingReady] = useState(false);
   const [isMarkingKitchen, setIsMarkingKitchen] = useState(false);
   const [confirmCardPaymentOpen, setConfirmCardPaymentOpen] = useState(false);
-  const [confirmReturnedDone, setConfirmReturnedDone] = useState(false);
+  const [handoverOpen, setHandoverOpen] = useState(false);
+  const [handoverReason, setHandoverReason] = useState('');
   const [confirmCardPaymentBusy, setConfirmCardPaymentBusy] = useState(false);
   const cardPaymentLock = useRef(false);
   const readyLock = useRef(false);
@@ -233,7 +235,7 @@ function DeliveryDetailsContent() {
   recordHistory('copy','Chave Pix copiada',Copy,'text-cyan-300',delivery.site_pix_key_copied_at);
   recordHistory('paid','Pix confirmado',QrCode,'text-emerald-300',delivery.site_payment_confirmed_at,delivery.manual_pix_confirmed_at);
   if(logistics&&route)recordHistory('route','Saiu para entrega',Bike,'text-sky-300',routeStartedAt(route));
-  if(delivery.completed&&!cancelled)recordHistory('done','Pedido concluído',CheckCircle2,'text-emerald-300',delivery.completed_at);
+  if(delivery.completed&&!cancelled)recordHistory('done',delivery.return_handover?'Concluído após retorno · '+delivery.return_handover.reason:'Pedido concluído',CheckCircle2,'text-emerald-300',delivery.completed_at);
   const attempts=deliveryAttemptTimeline(delivery.delivery_attempts);
   // Taxa de nova tentativa: recebida, aceita a receber, proposta sem aceite ou inexistente. Nunca soma ao pedido original.
   const retryReceived=(delivery.redelivery_fee_receipts||[]).reduce((sum,item)=>sum+item.amount_cents,0);
@@ -490,6 +492,7 @@ function DeliveryDetailsContent() {
   };
 
   const executeCompletion = async (codeToSave?: string) => {
+    if (returnedToStore && !handoverReason) { toast.error('Informe o motivo para concluir um pedido que voltou.'); return; }
     if (cancelled || delivery.completed || isCompleting || completionLock.current) return;
     if((mode==='pickup'||mode==='counter')&&hasPendingPreparationReview(delivery)){toast.info('Confira as alterações antes de concluir.');return;}
     if ((mode === 'pickup' && !delivery.pickup_ready_at)||(mode==='counter'&&!delivery.preparation_ready_at)) return;
@@ -501,7 +504,9 @@ function DeliveryDetailsContent() {
     };
 
     try {
-      await updateDelivery(delivery.id, payload);
+      // Exceção de retorno: motivo, autor e horário vão no pedido, sobre a versão que está na tela.
+      if (returnedToStore) await updateDelivery(delivery.id, { ...payload, return_handover: buildReturnHandover(delivery, handoverReason, useAppStore.getState().user?.uid, new Date().toISOString()) }, undefined, delivery.updated_at ?? null);
+      else await updateDelivery(delivery.id, payload);
       // Após persistir, falha do plugin não pode ser tratada como falha da baixa.
       void vibrate(ImpactStyle.Medium);
       setIsIfoodModalOpen(false);
@@ -927,7 +932,13 @@ function DeliveryDetailsContent() {
         <p className="flex items-center gap-2 text-sm font-black text-amber-200"><RotateCcw size={18} aria-hidden="true"/>Este pedido voltou para a loja</p>
         <p className="mt-1 text-xs text-zinc-400">{deliveryAttemptLabel(delivery.return_to_store!.reason)} · {dateTime(delivery.return_to_store!.at)}</p>
         <button type="button" onClick={()=>router.push(withCurrentOperationalReturnTo('/entregas/retornos',true))} className="mt-3 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-amber-400 px-4 text-sm font-black text-zinc-950 active:scale-[0.99]">Resolver retorno<ChevronRight size={17} aria-hidden="true"/></button>
-        <button type="button" onClick={()=>{if(!confirmReturnedDone){setConfirmReturnedDone(true);return;}setConfirmReturnedDone(false);handleCompletionAction();}} disabled={isCompleting} className="mt-2 min-h-11 w-full rounded-xl px-3 text-xs font-bold text-zinc-400 active:bg-zinc-800 disabled:opacity-40">{confirmReturnedDone ? 'Toque de novo para confirmar a entrega' : 'O cliente já recebeu este pedido'}</button>
+        {delivery.site_finalized_while_returned?.attempt_id===delivery.return_to_store!.attempt_id && <p role="status" className="mt-2 text-xs text-sky-200">O Site marcou este pedido como finalizado. Confira antes de concluir.</p>}
+        <button type="button" aria-expanded={handoverOpen} onClick={()=>{setHandoverOpen(value=>!value);setHandoverReason('');}} disabled={isCompleting} className="mt-2 min-h-11 w-full rounded-xl px-3 text-xs font-bold text-zinc-400 active:bg-zinc-800 disabled:opacity-40">O cliente já recebeu este pedido</button>
+        {handoverOpen && <div className="mt-1 space-y-2">
+          <p className="text-xs text-zinc-400">Como o pedido chegou ao cliente?</p>
+          <div role="radiogroup" aria-label="Motivo da conclusão" className="flex flex-wrap gap-2">{RETURN_HANDOVER_REASONS.map(reason=><button key={reason} type="button" role="radio" aria-checked={handoverReason===reason} onClick={()=>setHandoverReason(reason)} className={'min-h-11 rounded-xl border px-3 text-xs font-bold '+(handoverReason===reason?'border-amber-400/40 bg-amber-500/15 text-amber-100':'border-zinc-800 text-zinc-300')}>{reason}</button>)}</div>
+          <button type="button" disabled={!handoverReason||isCompleting} onClick={()=>handleCompletionAction()} className="min-h-12 w-full rounded-xl border border-amber-500/30 text-xs font-black text-amber-200 disabled:opacity-40">Concluir com este motivo</button>
+        </div>}
       </section>}
       {!returnedToStore && <section className="rounded-[24px] border border-zinc-800 bg-zinc-900/45 p-4" aria-label="Ação operacional do pedido">
         {(!delivery.completed || cancelled) && <div className="mb-4 flex items-start justify-between gap-3">

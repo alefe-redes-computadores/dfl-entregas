@@ -47,7 +47,7 @@ function setup(db,{gate=Promise.resolve(),loseAck=false,failCache=false,routes=[
   return saved;
  };
  const globals={...firestore,...api,...identity,...load('lib/operation/shift-context.ts'),...load('lib/operation/optimisticRollback.ts'),...load('lib/operation/snapshot-sync-safety.ts'),...load('lib/operation/route-departure-readiness.ts'),...load('lib/operation/route-sparse-order.ts'),...load('lib/operational-time.ts'),...load('lib/delivery-mode.ts'),...load('lib/customer-identity-360.ts'),...load('lib/operation/beverage-normalization.ts'),...load('lib/store/atomicDeliveryWriteQueue.ts'),...load('lib/store/guardedEntityUpdate.ts'),
-  ...load('lib/operation/next-route-name.ts'),...load('lib/operation/remoteOperationGuards.ts'),...load('lib/scheduled-delivery.ts'),...load('lib/integration/site-order.ts'),...load('lib/manual-order-number.ts'),...load('lib/device-slot.ts'),routeOperationKey:r=>r.id,routeCreateLocks:new Set(),firestoreLimit:firestore.limit,
+  ...load('lib/operation/next-route-name.ts'),...load('lib/operation/remoteOperationGuards.ts'),...load('lib/operation/returned-handover.ts'),...load('lib/scheduled-delivery.ts'),...load('lib/integration/site-order.ts'),...load('lib/manual-order-number.ts'),...load('lib/device-slot.ts'),routeOperationKey:r=>r.id,routeCreateLocks:new Set(),firestoreLimit:firestore.limit,
   db,runTransaction:transaction,queueEntityWrite:queue,deliveryMutationLocks:new Set(),sanitizeForFirebase:sanitize,
   get:()=>state,set:patch=>{const value=typeof patch==='function'?patch(state):patch;state={...state,...value};if(failCache&&value.deliveries?.length)throw Error('synthetic cache quota');},
   beginOperationalWrite:()=>('receipt-'+receipts.length),finishOperationalWrite:(_uid,_token,status)=>receipts.push(status),

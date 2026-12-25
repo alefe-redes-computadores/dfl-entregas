@@ -95,6 +95,7 @@ import { deliveriesForRouteIndexed, findByIdIndexed } from '@/lib/operation/coll
 import { assertPreparationReviewTransition, assertRemoteDeliveryTransition, assertRouteClosureStable, assertRemoteSettlementAdjustment, isRevisionOnlyAdvance, isDeliveryRevisionOnlyAdvance } from '@/lib/operation/remoteOperationGuards';
 import { redispatchNeedsAcceptance } from '@/lib/operation/redelivery-request';
 import { isAwaitingRedelivery } from '@/lib/operation/return-to-store';
+import { completionBlockedByReturn, RETURN_BLOCK_MESSAGE } from '@/lib/operation/returned-handover';
 import { assertRouteStopTransfer, appendRouteTransferAudit, type StopTransferAudit } from '@/lib/operation/route-stop-transfer-policy';
 import { isSuperadminUid } from '@/lib/access/roles';
 import { captureOperationalBaseline, operationalDeliverySignature, operationalRouteSignature, preserveInFlightLocalEdits, trustedIncrementalCheckpoint, syncOwnerStillCurrent } from '@/lib/operation/snapshot-sync-safety';
@@ -3030,6 +3031,9 @@ export const useAppStore = create<AppState>()(
             (deliveryToUpdate.analytics_sync_pending===true||!!deliveryToUpdate.analytics_synced_at||
               !isDeliveryFulfillment(deliveryToUpdate)||state.routes.some(route=>route.id===deliveryToUpdate.route_id&&route.status==='fechada')))
         );
+        if (completionBlockedByReturn(deliveryToUpdate, updatedData)) {
+          throw new Error(RETURN_BLOCK_MESSAGE);
+        }
         if (deliveryToUpdate.redelivery_closure && (routeChanged || updatedData.return_to_store === null || updatedData.completed === true)) {
           throw new Error('Este retorno foi encerrado. Crie um novo pedido se houver outra entrega.');
         }

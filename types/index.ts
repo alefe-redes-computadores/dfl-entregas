@@ -423,6 +423,10 @@ export interface SiteOrderTimelineEntry {
 }
 
 export interface Delivery {
+  /** Exceção justificada: entrega confirmada de um pedido que tinha voltado. */
+  return_handover?: import('@/lib/operation/returned-handover').ReturnHandover;
+  /** O Site informou finalização enquanto o pedido estava na loja; exige conferência. */
+  site_finalized_while_returned?: { attempt_id: string; at: string } | null;
   /** L28: fatos combinados com o cliente no Site; ver parseSiteAgreement em lib/integration/site-order.ts. */
   site_agreement?: import('@/lib/integration/site-order').SiteAgreement;
   id: string;

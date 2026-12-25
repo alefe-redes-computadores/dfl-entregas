@@ -13,6 +13,7 @@ function load(file,mocks={}){
  return out.exports;
 }
 const {assertRemoteDeliveryTransition:transition,assertRouteClosureStable:close,assertRemoteSettlementAdjustment:adjust,isRevisionOnlyAdvance,isDeliveryRevisionOnlyAdvance}=load('lib/operation/remoteOperationGuards.ts',{
+ './returned-handover':load('lib/operation/returned-handover.ts'),
  '@/lib/integration/site-order':{isCancelledSiteDelivery:d=>d.source_system==='dfl_site'&&['cancelado','cancelada','cancelled','canceled'].includes(d.site_order_status)}
 });
 const delivery={id:'d1',route_id:'r1',completed:false,updated_at:'2026-10-24T11:00:00.000Z',source_system:'dfl_entregas'};

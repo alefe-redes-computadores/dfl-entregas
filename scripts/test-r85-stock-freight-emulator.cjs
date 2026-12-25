@@ -20,7 +20,7 @@ const authority=load(fs.readFileSync('lib/motoboy-settlement-authority.ts','utf8
 const purchaseAuthority=load(fs.readFileSync('lib/operation/purchase-draft-authority.ts','utf8'));
 const {syncOwnerStillCurrent}=load(fs.readFileSync('lib/operation/snapshot-sync-safety.ts','utf8'));
 if(!globalThis.crypto)Object.defineProperty(globalThis,'crypto',{value:require('node:crypto').webcrypto});
-const guards=load(fs.readFileSync('lib/operation/remoteOperationGuards.ts','utf8'),{'@/lib/integration/site-order':{isCancelledSiteDelivery:()=>false}});
+const guards=load(fs.readFileSync('lib/operation/remoteOperationGuards.ts','utf8'),{'@/lib/integration/site-order':{isCancelledSiteDelivery:()=>false},'./returned-handover':load(fs.readFileSync('lib/operation/returned-handover.ts','utf8'))});
 const path=require('node:path');
 const identityCache=new Map();
 function loadIdentity(file){

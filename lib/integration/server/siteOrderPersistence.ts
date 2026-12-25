@@ -1,4 +1,5 @@
 import 'server-only';
+import { unresolvedReturn } from '@/lib/operation/returned-handover';
 import { createHash } from 'node:crypto';
 import { siteGuestIdentityEvidence, siteCustomerExistingEvidenceMatch } from '@/lib/integration/site-guest-identity';
 import type {
@@ -834,7 +835,11 @@ export async function consumeDflSiteOrderUpdatedPersisted(
           // route_id continua determinando o fluxo logístico (alocação, saída,
           // posição etc.), mas não bloqueia a baixa de um pedido já finalizado
           // pelo sistema de origem.
-          ...(siteFinalized && !delivery.completed ? {
+          // Pedido parado na loja: a finalização do Site não apaga o retorno; fica registrada para conferência.
+          ...(siteFinalized && unresolvedReturn(delivery) ? {
+            site_finalized_while_returned: { attempt_id: delivery.return_to_store!.attempt_id, at: event.payload.statusUpdatedAt || now },
+          } : {}),
+          ...(siteFinalized && !delivery.completed && !unresolvedReturn(delivery) ? {
             completed: true,
             completed_at: event.payload.statusUpdatedAt || now,
             operational_completion_source: 'dfl_site',
