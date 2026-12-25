@@ -30,6 +30,8 @@ export interface ParsedIfoodOrder {
   changeFor: string;
   cashChangeReview?: boolean;
   paymentReview?: boolean;
+  /** Forma não dita no texto: Pix pago é o padrão operacional do iFood, nunca sobre uma escolha manual. */
+  paymentMethodAssumed?: boolean;
   financialReview?: boolean;
   identityReview?: boolean;
   /** Local import only: exact per-order clipboard segment, never persisted in a Delivery. */
@@ -429,6 +431,24 @@ function explicitNeighborhood(line: string) {
   return value;
 }
 
+/** Frases que dizem que não há nada a receber do cliente. */
+const NO_COLLECT = /\b(?:nao (?:(?:precisa|deve|e necessario|e preciso) )?(?:cobrar|receber)(?: (?:do cliente|na entrega|nada|nenhum valor))+|(?:nao (?:(?:precisa|deve) )?(?:cobrar|receber))(?=\s*(?:[.!)]|$))|nada a (?:cobrar|receber)|sem cobranca (?:na entrega|do cliente)|(?:valor a )?(?:cobrar|receber)(?: do cliente)?(?: na entrega)?\s*[:=-]?\s*r\$\s*0(?:[.,]00)?(?![\d.,]))/g;
+/** Pagamento já feito, escrito sem a palavra "pago". */
+const PAID_ONLINE = /\b(?:pagamento antecipado|pago antecipadamente|pagamento (?:ja )?(?:realizado|efetuado|feito) (?:online|pelo app|pelo ifood|no app|no site|via app|via ifood)|pagamento (?:online|pelo app|pelo ifood|via ifood)|(?:forma de )?pagamento\s*[:=-]\s*online)\b/;
+/** Ainda não pago, pendente ou recusado: vence qualquer palavra de pagamento na mesma linha. */
+const NOT_PAID = /\b(?:nao (?:(?:esta|foi) )?pag[oa]|(?:ainda nao|aguardando|aguarda)\b[^.]{0,30}\bpag\w*|pagamento(?: online| pelo app| no app| antecipado)? (?:pendente|recusado|negado|nao (?:foi )?(?:aprovado|confirmado|autorizado)|em analise|cancelado|necessario|recomendado|obrigatorio)|pix\s+pendente|pix a pagar|pagar (?:online|(?:no )?pix|na entrega|no local)|a pagar|cobrar na entrega)\b/;
+/** "Cliente paga" é o que ainda será pago; "iFood paga" é o cupom. Nenhum dos dois quita o pedido. */
+const WILL_PAY = /\b(?:cliente (?:vai )?pag(?:a|ar)|ifood paga)\b/g;
+const CHARGE_DUE = /\bcobrar\b[^\n]*?r\$\s*(?!0(?:[.,]00)?(?![\d.,]))\d/;
+const plain = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR').trim();
+
+/** Só iFood: pago sem forma dita vira Pix pago; vale, carteiras e afins continuam pedindo a forma. */
+export function applyIfoodPaidDefault(order: ParsedIfoodOrder, raw: string): ParsedIfoodOrder {
+  if (!order.isPaid || order.paymentMethod || order.paymentReview ||
+      /\b(?:vale|google pay|apple pay|nupay|paypal|mercado pago|picpay|carteira)\b/.test(plain(order.sourceText || raw))) return order;
+  return { ...order, paymentMethod: 'pix', paymentMethodAssumed: true };
+}
+
 function parsePayment(
   line: string,
   result: ParsedIfoodOrder,
@@ -438,8 +458,7 @@ function parsePayment(
     .replace(/[\u0300-\u036f]/g, '')
     .toLocaleLowerCase('pt-BR');
 
-  const negative =
-    /\b(?:nao\s+pago|nao\s+esta\s+pago|pagamento\s+pendente|pix\s+pendente|pix\s+a\s+pagar|pagar\s+(?:no\s+)?pix\s+na\s+entrega|pagar\s+na\s+entrega|cobrar\s+na\s+entrega)\b/.test(normalized);
+  const negative = NOT_PAID.test(normalized.replace(NO_COLLECT, ' '));
 
   if(/^\s*(?:cupom|subsidio|desconto|ifood\s+paga|ifood\s+subsidia)\b/.test(normalized))return;
   const cash = /\b(?:dinheiro|troco|voltar)\b/.test(normalized);
@@ -449,7 +468,7 @@ function parsePayment(
 
   const explicitPaid =
     !negative &&
-    /\b(?:pago|paga|quitado|recebido|pagamento\s+(?:online|pago|confirmado|aprovado|ok)|pedido\s+pago|ja\s+pago|pago\s+(?:no\s+app|online)|pix\s+(?:pago|confirmado|aprovado|recebido|ok)|pagou\s+(?:no\s+)?pix)\b/.test(normalized);
+    /\b(?:pago|paga|quitado|recebido|pagamento\s+(?:online|pago|confirmado|aprovado|ok)|pedido\s+pago|ja\s+pago|pago\s+(?:no\s+app|online)|pix\s+(?:pago|confirmado|aprovado|recebido|ok)|pagou\s+(?:no\s+)?pix)\b/.test(normalized.replace(WILL_PAY, ' '));
 
   if (card) {
     result.paymentMethod = 'cartao';
@@ -1006,16 +1025,22 @@ export function parseIfoodOrderText(
   // numbers, IDs or another block into a monetary expression.
   const financialLines=lines.filter(line=>!OBS_PREFIX.test(line)&&!looksLikeAddress(line)&&!explicitIfoodHeader(line)&&!explicitIfoodId(line)&&!explicitOrderNumber(line)&&!explicitConfirmationCode(line)&&(/\b(?:troco|voltar|dinheiro|valor|total|cliente\s+paga|pagamento)\b/i.test(line)||/^r\$\s*\d/i.test(line)));
   reconcileCashChangeFromWholeText(financialLines.join('\n'), result);
-  const paymentLines=lines.filter(line=>!OBS_PREFIX.test(line)&&!looksLikeAddress(line)&&/\b(?:pagamento|pago|paga|quitado|pix|cart[aã]o|dinheiro|troco|cobrar|a receber)\b/i.test(line));
-  const negative=paymentLines.some(line=>/\b(?:n[aã]o\s+(?:est[aá]\s+)?pag[oa]|pagamento\s+(?:pendente|recusado|n[aã]o\s+aprovado)|pix\s+pendente|a\s+pagar|pagar\s+na\s+entrega|cobrar\s+na\s+entrega)\b/i.test(line));
-  if(negative){if(result.isPaid)result.paymentReview=true;result.isPaid=false;}
-
+  // Situação do pagamento pelo texto inteiro: a ordem das linhas não decide.
+  const spoken=lines.filter(line=>!OBS_PREFIX.test(line)&&!looksLikeAddress(line)).map(plain);
+  const collected=spoken.map(line=>line.replace(NO_COLLECT,' '));
+  const settled=result.isPaid||spoken.some((line,i)=>line!==collected[i].trim()||PAID_ONLINE.test(line)||/\b(?:pago|quitado)\b/.test(collected[i]));
+  const unpaid=collected.some(line=>NOT_PAID.test(line));
+  if(settled){
+    // Pago junto de cobrança, pendência ou troco é contradição: a pessoa decide.
+    if(unpaid||collected.some(line=>CHARGE_DUE.test(line))||result.changeFor){result.isPaid=false;result.paymentReview=true;}
+    else result.isPaid=true;
+  } else if(unpaid) result.isPaid=false;
   if(result.paymentMethod==='dinheiro'&&!result.isPaid&&result.changeFor&&!result.customerCharge){result.changeFor='';result.cashChangeReview=true;}
   // Labelled finance has authority independent of line order. A coupon
   // is not a customer charge. Never silently double-add a subsidy.
   const amountPattern='((?:\\d{1,3}(?:\\.\\d{3})+|\\d+)(?:[.,]\\d{1,2})?)';
   const moneyEvidence=(prefix:string)=>{const re=new RegExp('^'+prefix+'\\s*[:\\-]?\\s*(?:R\\$\\s*)?'+amountPattern+'(?:\\s|$)','i');return [...new Set(lines.flatMap(line=>{const m=line.match(re);return m?[currency(numberValue(m[1]))]:[];}))];};
-  const charges=moneyEvidence('(?:cliente\\s+paga|valor\\s+a\\s+(?:cobrar|receber|pagar)|a\\s+cobrar|cobrar|valor\\s+do\\s+cliente)');
+  const charges=moneyEvidence('(?:cliente\\s+paga|valor\\s+a\\s+(?:cobrar|receber|pagar)|a\\s+cobrar|cobrar|valor\\s+do\\s+cliente)').filter(value=>value!=='0,00');
   const subsidies=moneyEvidence('(?:cupom(?:\\s+ifood)?|subs[ií]dio|desconto\\s+ifood|ifood\\s+paga|ifood\\s+subsidia)');
   const totals=moneyEvidence('(?:valor\\s+total|total(?:\\s+do\\s+pedido)?|valor\\s+bruto)');
   if(charges.length>1||subsidies.length>1||totals.length>1){result.financialReview=true;result.customerCharge='';result.value='';result.changeFor='';if(subsidies.length>1)result.subsidy='';}

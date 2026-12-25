@@ -7,13 +7,14 @@ const {parseMarketplaceOrders:pm,parseUniversalOrders:pu}=require(path.join(root
 const one=(origin,text)=>{const list=pm(origin,text);assert.equal(list.length,1,text);return list[0];};
 
 // Modelo de uma linha com "·": número, ID, cliente e endereço sem separador colado.
-for(const [tail,method,paid,charge] of [['Pago',null,true,''],['Pix',"pix",false,''],['Dinheiro R$ 42,00','dinheiro',false,'42,00']]){
+// Adendo do dono (25/12): no iFood, pago sem forma dita é Pix pago; nas demais origens a forma continua perguntada.
+for(const [tail,method,paid,charge] of [['Pago','pix',true,''],['Pix',"pix",false,''],['Dinheiro R$ 42,00','dinheiro',false,'42,00']]){
   const o=one('ifood',`#1234 12345678 · Maria Souza · Rua das Flores, 100, Centro · ${tail}`);
   assert.deepEqual([o.orderId,o.ifoodId,o.customerName,o.address,o.paymentMethod,o.isPaid,o.customerCharge],['1234','12345678','Maria Souza','Rua das Flores, 100, Centro',method,paid,charge]);
 }
-// "30 reais pago": valor e situação lidos; a forma continua desconhecida (nem Pix nem Dinheiro).
+// "30 reais pago": valor e situação lidos; fora do iFood a forma continua desconhecida.
 for(const [origin,text] of [['keeta','Keeta\nPedido: K-12345\nCliente: Maria Souza\nRua das Flores, 100 - Centro\n30 reais pago'],['keeta','#5521 Maria Souza 30 reais pago'],['ifood','#1234 12345678\nMaria Souza\nRua das Flores, 100 - Centro\nR$ 30,00\npago']]){
-  const o=one(origin,text);assert.deepEqual([o.isPaid,o.paymentMethod,o.customerCharge,o.customerName],[true,null,'30,00','Maria Souza'],text);
+  const o=one(origin,text);assert.deepEqual([o.isPaid,o.paymentMethod,o.customerCharge,o.customerName],[true,origin==='ifood'?'pix':null,'30,00','Maria Souza'],text);
 }
 assert.equal(one('ifood','#1234 12345678\nMaria Souza\nRua A, 10 - Centro\nPagamento: pix pendente\nR$ 30,00').isPaid,false);
 // Linha de item não é endereço e não some.

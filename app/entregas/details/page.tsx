@@ -688,6 +688,7 @@ function DeliveryDetailsContent() {
             </span>
             {!isPlatformManagedPayment(delivery) && delivery.payment_splits?.map(part => <span key={part.method} data-split-part={part.method} className="mt-0.5 block text-xs font-normal tabular-nums text-zinc-300">{receiptPaymentLabel(part.method)} {money(part.amountCents / 100)}</span>)}
             {paymentConfirmed && !cancelled && !isPlatformManagedPayment(delivery) && <span className="mt-0.5 block text-xs font-normal text-zinc-500">{redeliveryFeeDueCents(delivery) ? 'Não cobrar o pedido de novo' : 'Não cobrar'}</span>}
+            {paymentConfirmed && !cancelled && delivery.origin==='ifood' && !isPlatformManagedPayment(delivery) && !delivery.manual_pix_confirmed_at && <span className="block text-xs font-normal text-zinc-500">Pedido iFood · repasse da plataforma não é conferido aqui</span>}
           </>} />
       </section>
 

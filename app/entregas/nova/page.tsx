@@ -1289,7 +1289,10 @@ const [routeId, setRouteId] = useState(requestedRouteId);
             onMethod={method => { setActivePaymentMethod(method); if (method !== 'pix' && !isKeeta) setActiveIsPaid(false); }} />
           {!activeExtra && extraIfoodOrders.length === 0 && !activeIsPaid && splitActive && <SplitPaymentFields cash={splitCash} onCash={raw => setSplitCash(formatCurrencyInput(raw))}
             other={splitOther} onOther={raw => setSplitOther(formatCurrencyInput(raw))} otherMethod={splitOtherMethod} onOtherMethod={setSplitOtherMethod} review={splitReview()} total={parseMoney(value)} />}
-          {activePaymentMethod === 'pix' && !splitActive && <PrepaidSwitch checked={activeIsPaid} onToggle={() => setActiveIsPaid(!activeIsPaid)} />}
+          {(activePaymentMethod === 'pix' || origin === 'ifood') && !splitActive && <PrepaidSwitch checked={activeIsPaid} hint={origin === 'ifood' ? 'Marque quando o cliente já pagou pelo iFood' : undefined} onToggle={() => {
+            // Pago antecipado no iFood sem forma escolhida (ou ainda no padrão Dinheiro) é Pix pago, sem troco.
+            if (!activeIsPaid && (activeMethodUnknown || activePaymentMethod === 'dinheiro')) { setActivePaymentMethod('pix'); setActiveChangeFor(''); }
+            setActiveIsPaid(!activeIsPaid); }} />}
           {!externalCourier && activePaymentMethod === 'dinheiro' && !activeIsPaid && !splitActive && <ChangeForField value={activeChangeFor} onValue={raw => setActiveChangeFor(formatCurrencyInput(raw))} />}
           </>}
         </section>

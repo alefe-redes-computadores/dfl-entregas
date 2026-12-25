@@ -81,10 +81,10 @@ export function SplitPaymentFields({ cash, onCash, other, onOther, otherMethod, 
   );
 }
 
-export function PrepaidSwitch({ checked, onToggle }: { checked: boolean; onToggle: () => void }) {
+export function PrepaidSwitch({ checked, onToggle, hint = 'Marque quando o Pix já foi recebido' }: { checked: boolean; onToggle: () => void; hint?: string }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <div className="flex flex-col"><span className="text-xs font-bold text-zinc-200">Pago antecipado?</span><span className="text-[10px] text-zinc-500">Marque quando o Pix já foi recebido</span></div>
+      <div className="flex flex-col"><span className="text-xs font-bold text-zinc-200">Pago antecipado?</span><span className="text-[10px] text-zinc-500">{hint}</span></div>
       <button type="button" role="switch" aria-checked={checked} aria-label="Pago antecipado" onClick={onToggle} className="flex min-h-11 shrink-0 items-center"><SwitchTrack on={checked} /></button>
     </div>
   );

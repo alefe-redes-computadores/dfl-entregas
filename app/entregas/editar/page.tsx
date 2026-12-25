@@ -512,7 +512,8 @@ const [routeId, setRouteId] = useState('');
     if (parsed.address) { setStreetAddress(parsed.address); identified.push('Endereço'); }
     if (parsed.mapsLink) { setMapsLink(parsed.mapsLink); identified.push('Link Maps'); }
     if (parsed.paymentMethod&&!parsed.paymentReview) {
-      setPaymentMethod(parsed.paymentMethod);
+      // Forma presumida não troca a que já estava registrada como paga.
+      if(!(parsed.paymentMethodAssumed&&isPaid))setPaymentMethod(parsed.paymentMethod);
       if(parsed.isPaid)setIsPaid(true);
       if (parsed.paymentMethod !== 'dinheiro') setChangeFor('');
       identified.push(parsed.isPaid&&parsed.paymentMethod==='pix' ? 'Pago no app' : 'Pagamento');
@@ -1247,7 +1248,7 @@ const [routeId, setRouteId] = useState('');
             note={currentDelivery?.payment_splits?.length ? <p className="text-[10px] text-amber-300">Divisão já registrada: não pode ser removida nesta edição para evitar perda financeira.</p> : null} />}
           {Boolean(currentDelivery?.payment_splits?.length) && !splitActive && !externalCourier && <p className="rounded-xl border border-amber-500/30 p-3 text-xs text-amber-300">Este pagamento tem parcelas registradas em formato não suportado pelo editor. Nenhuma alteração financeira será permitida.</p>}
 
-          {paymentMethod === 'pix' && !splitActive && <PrepaidSwitch checked={isPaid} onToggle={() => {setPixExplicit(!isPaid);setIsPaid(!isPaid);setPixConversionNotify(false);}} />}
+          {(paymentMethod === 'pix' || origin === 'ifood') && !splitActive && <PrepaidSwitch checked={isPaid} hint={origin === 'ifood' ? 'Marque quando o cliente já pagou pelo iFood' : undefined} onToggle={() => {if (!isPaid && paymentMethod === 'dinheiro') { setPaymentMethod('pix'); setChangeFor(''); }setPixExplicit(!isPaid);setIsPaid(!isPaid);setPixConversionNotify(false);}} />}
 
           {paymentMethod==='pix'&&!splitActive&&currentDelivery?.site_pix_key_copied_at&&<div className="rounded-xl border border-sky-500/20 bg-sky-500/[.06] p-3 text-xs text-sky-200"><span className="font-black">Chave Pix copiada pelo cliente</span><p className="mt-1 text-[11px] text-zinc-400">{new Date(currentDelivery.site_pix_key_copied_at).toLocaleString('pt-BR')} · Não comprova pagamento.</p></div>}
           {paymentMethod==='pix'&&!splitActive&&currentDelivery?.payment_method==='pix'&&!currentDelivery.is_paid&&isPaid&&pixExplicit&&<p className="rounded-xl border border-emerald-500/20 bg-emerald-500/[.04] p-3 text-xs text-zinc-300">Confirme o crédito na conta antes de salvar. {currentDelivery.source_system==='dfl_site'?'O Site verificará a autorização de WhatsApp já registrada.':manualNoticeSelected?'O aviso seguirá a autorização deste pedido.':'O pagamento será registrado sem aviso ao cliente.'}</p>}
