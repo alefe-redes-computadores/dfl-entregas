@@ -35,6 +35,7 @@ import { CustomerAutocomplete,IdentifiedCustomer,type CustomerDestinationChoice 
 import { normalizeCustomerName, sameCustomerIdentityAddress } from '@/lib/customer-identity';
 import { CustomerDestinationSheet } from '@/components/customers/CustomerDestinationSheet';
 import { customerPhones, customerAddresses, customerContactPayload } from '@/lib/customer-contact-book';
+import { assertClassificationPatch, canCorrectClassification, classificationPatch } from '@/lib/operation/classification-correction';
 import { DeliveryDestination } from '@/components/deliveries/form/DeliveryDestination';
 import { DeliveryExtras } from '@/components/deliveries/form/DeliveryExtras';
 import { DeliveryTotalBar } from '@/components/deliveries/form/DeliveryTotalBar';
@@ -667,8 +668,9 @@ const [routeId, setRouteId] = useState('');
       setR74ConsentKey(Boolean(contactE164(rawP)) && delivery.manual_messaging_opt_in_v1 === true && delivery.notify_whatsapp===true && delivery.source_system!=='dfl_site'
         ? `${deliveryId||''}|${delivery.origin}|${String(delivery.order_id||'').trim()}|${explicitBrazilPhone(rawP)}|${verifiedRecipient.trim().toLocaleLowerCase('pt-BR')}` : '');
     } else {
-      toast.error('Entrega não encontrada');
-      router.replace(detailsReturn);
+      // Ao recarregar a tela os pedidos chegam depois: só desiste se continuar ausente.
+      const giveUp=window.setTimeout(()=>{toast.error('Entrega não encontrada');router.replace(detailsReturn);},8000);
+      return ()=>window.clearTimeout(giveUp);
     }
   }, [deliveryId, deliveries, router, getCustomerById, routes, editOwner]);
 
@@ -770,7 +772,8 @@ const [routeId, setRouteId] = useState('');
       if (!review.valid) { showFormIssue('value',review.errors[0] || 'Revise as parcelas.'); return; }
     }
 
-    if (currentDelivery?.completed && operationalAssignmentChanged) {
+    const reclassify=Boolean(currentDelivery&&fulfillmentChanged&&canCorrectClassification(currentDelivery,{fulfillment_mode:fulfillmentMode,receipt_authority:storeReceipt?'store':undefined,origin,route_id:fulfillmentMode==='delivery'?routeId:''}));
+    if (currentDelivery?.completed && operationalAssignmentChanged && !reclassify) {
       toast.error('Desfaça a baixa antes de alterar a logística deste pedido.', {
         description:
           'Uma entrega concluída preserva a rota e a modalidade usadas no histórico operacional.',
@@ -906,7 +909,7 @@ const [routeId, setRouteId] = useState('');
       }
 
       if(placeSelection&&placeSelection.customerId!==customerId)throw Error('O cliente do destino diverge do pedido vinculado.');
-      const selectedData: Partial<Delivery> = {
+      let selectedData: Partial<Delivery> = {
         route_id: fulfillmentMode === 'delivery' ? routeId : '',
         fulfillment_mode: fulfillmentMode,
         logistics_provider: fulfillmentMode === 'delivery' ? 'dfl' : fulfillmentMode === 'external_delivery' ? (origin === 'keeta' ? 'keeta' : origin === 'food99' ? 'food99' : origin === 'ifood' ? 'ifood' : 'dfl') : 'customer',
@@ -958,6 +961,11 @@ const [routeId, setRouteId] = useState('');
           : {}),
       } as any;
 
+      // Correção de modalidade em pedido concluído: o dinheiro já registrado não é reescrito.
+      if(reclassify&&currentDelivery){
+        selectedData=classificationPatch(currentDelivery,selectedData,useAppStore.getState().user?.uid||'',new Date().toISOString());
+        try{assertClassificationPatch(currentDelivery,selectedData);}catch(refused){toast.error((refused as Error).message);return;}
+      }
       if(!siteOwned&&currentDelivery){
         selectedData.manual_contact_revision=selectedRecoveryStages.length?'bot-v1-'+crypto.randomUUID():revisionForManualContact(currentDelivery,{...currentDelivery,...selectedData},crypto.randomUUID());
       }
@@ -1256,7 +1264,7 @@ const [routeId, setRouteId] = useState('');
             onCreate={deliveryOperationalDateKey === dateKey(new Date()) ? () => draftGuard.requestLeave(`/rotas/nova?date=${encodeURIComponent(deliveryOperationalDateKey)}`) : undefined} />
           {formIssue?.field === 'route' && <p id="dfl-delivery-route-error" className="text-xs font-semibold text-red-300">{formIssue.message}</p>}
           {currentRoute?.status === 'fechada' && !routeChanged && <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">Esta rota está fechada e será preservada como vínculo histórico. Você ainda pode corrigir os demais dados do pedido.</p>}
-          {currentDelivery?.completed && <p className="mt-1 text-[11px] leading-relaxed text-amber-300">Para trocar rota ou modalidade, primeiro reabra a rota quando necessário e desfaça a baixa da entrega.</p>}
+          {currentDelivery?.completed && <p className="mt-1 text-[11px] leading-relaxed text-amber-300">Para trocar rota ou modalidade, primeiro reabra a rota quando necessário e desfaça a baixa da entrega.{['ifood','food99','keeta'].includes(String(currentDelivery.origin))&&!currentDelivery.route_id&&currentDelivery.is_paid===true?' Exceção: retirada paga que saiu com o entregador da plataforma pode ser corrigida aqui, com recebimento pela loja, sem desfazer a baixa.':''}</p>}
           {routeChanged && currentRoute && currentRoute.status === 'aberta' && Boolean(routeStartedAt(currentRoute)) && <p role="status" className="mt-1 text-[11px] font-semibold text-amber-300">Rota na rua: confira se o motoboy pode receber mais uma entrega.</p>}
         {routeChanged && sameStopDeliveries.length > 1 && !currentDelivery?.completed && (
           <div className="mt-3 rounded-2xl border border-violet-500/20 bg-violet-500/[.06] p-3">

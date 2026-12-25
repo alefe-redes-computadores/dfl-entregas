@@ -83,6 +83,7 @@ import { stockProductCategory, suggestStockCategory } from '@/lib/stock-categori
 import { deliveryStopKey, expandStopOrder, groupDeliveriesByStop, keepPinnedStopPositions, moveStopToIndex, stopDeliveryIds } from '@/lib/route-stops';
 import { rollbackRouteOrderFields, withRouteOrderWriteLock } from '@/lib/route-order-write-guard';
 import { validOriginPoint } from '@/lib/store-origin';
+import { assertClassificationPatch } from '@/lib/operation/classification-correction';
 import { canMoveReceiptToPlatform, isPlatformManagedPayment, deliveryCustomerCharge, paymentStateForInput, isManualPixConfirmationTransition, sitePixCommerciallyCompatible, siteCashPixConversionEligible, buildSiteCashPixProof } from '@/lib/delivery-finance';
 import { isSiteOrderAwaitingConfirmation, isSiteOrderAwaitingHomeReview } from '@/lib/integration/site-order';
 import { latestSyncDiagnostic, recordSyncDiagnostic } from '@/lib/sync-diagnostics';
@@ -2843,6 +2844,7 @@ export const useAppStore = create<AppState>()(
           expectedUpdatedAt===undefined&&!linkedContactPatch&&Object.keys(updatedData).every(k=>k==='completed'||k==='confirmation_code');
         if(simpleSiteCompletion&&deliveryToUpdate.completed===true)throw Error('Pedido já consta concluído. Confira o histórico; nenhuma nova baixa foi enviada.');
         assertEntityRevision(deliveryToUpdate,expectedUpdatedAt);
+        if(updatedData.classification_correction!==undefined)assertClassificationPatch(deliveryToUpdate,updatedData);
         // Quem entrega não autoriza nem impede recebimento direto: manda a autoridade registrada.
         // Preserve historical evidence when editing an already platform order, including old imports.
         const wasPlatform=isPlatformManagedPayment(deliveryToUpdate);
