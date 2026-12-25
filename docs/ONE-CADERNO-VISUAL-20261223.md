@@ -24,9 +24,9 @@ Estado: N = não implementado · P = parcial · I = implementado aguardando cert
 | V41 Nova compra | Ligeiro "Recuperei sua compra"; fornecedor; produtos com último preço; custos e observações; total; "Revisar compra" amarelo | P |
 | V42 Seleção | Fornecedor por categoria; produto com + | I (24/12: categorias com "Ver fornecedores"; produto com ícone e +; custo só quando conhecido) |
 | V43 Detalhes da compra | Valor e situação; produtos; coleta vinculada; Ligeiro; "Conferir recebimento" verde | P (Ligeiro de saldo incluído) |
-| V44 Fornecedores | Busca; linha por fornecedor com ícone de categoria; duplicados nunca fundidos automaticamente | P (tela refeita 24/12; conferir com o desenho) |
-| V45 Ficha do fornecedor | Contato/Endereço/Comprar; históricos e coletas | P (tela refeita 24/12; conferir com o desenho) |
-| V46 Inteligência de preços | Produto selecionado, último preço, histórico; Ligeiro; evolução, comparação, variações; sem "melhor preço" sem base comparável | P (tela refeita 24/12; conferir com o desenho) |
+| V44 Fornecedores | Busca; linha por fornecedor com ícone de categoria; duplicados nunca fundidos automaticamente | I (lista por categoria com ícone, busca e filtros; 25/12, conferido em tela 390 px contra o desenho) |
+| V45 Ficha do fornecedor | Contato/Endereço/Comprar; históricos e coletas | I (atalhos e linhas com ícone como no desenho; 25/12, conferido em tela 390 px) |
+| V46 Inteligência de preços | Produto selecionado, último preço, histórico; Ligeiro; evolução, comparação, variações; sem "melhor preço" sem base comparável | I (produto selecionado, último preço, Ligeiro, evolução, comparação e variações; 25/12, conferido em tela 390 px) |
 
 ## Determinações VF49–VF58
 
@@ -92,11 +92,11 @@ Regras digitadas pelo dono: **o desenho da tela "Mais" (V74) é inferior ao atua
 | DS65 | Identidade HML | faixa de ambiente, versão, compilação, dados de teste | P (faixa e versão da homologação existem; conferir com o desenho) |
 | — | Transições | 100–280 ms, sem sombras residuais nem saltos | N |
 | V65 | DFL Intelligence | período; destaque do Ligeiro com números confirmados; análises por tema | I (período e destaque do Ligeiro com os números dos Relatórios no topo; 24/12, conferido em tela 390 px) |
-| V66 | Ligeiro | busca; Atenção/Oportunidades/Histórico; só o que a operação real indicar | P (Panorama ganhou "Atenção agora" com os fatos reais do Ligeiro; faltam busca própria e abas Oportunidades/Histórico) |
+| V66 | Ligeiro | busca; Atenção/Oportunidades/Histórico; só o que a operação real indicar | I (busca e abas Atenção/Oportunidades/Histórico; 25/12, conferido em tela 390 px) |
 | V67 | Relatórios | período; pedidos por origem em barras; Ligeiro; temas; exportação sem pop-up | I, aguardando validação (barras por origem, temas e exportação em PDF no topo) |
 | V68/V69 | Avisos e Atividade | abas, busca, filtros; erro antigo recuperado não vira problema atual | I, aguardando validação (busca em Avisos e em Atividade; itens resolvidos somem sozinhos) |
 | V70 | Saúde do aplicativo | estados inicial/saudável/atenção; "Verificar agora" | I (dados locais, armazenamento e proteção na mesma tela da saúde dos serviços; 24/12, conferido em tela 390 px) |
-| V71 | Sincronização | pendente/enviando/confirmada; local × envio × confirmação, conforme a arquitetura real | P (diagnóstico mostra o caminho das alterações: aguardando, sem confirmação, confirmadas, falhas; sem tela própria de sincronização) |
+| V71 | Sincronização | pendente/enviando/confirmada; local × envio × confirmação, conforme a arquitetura real | I (tela própria de Sincronização, aparelho → confirmação; 25/12, conferido em tela 390 px) |
 | V72 | Diagnóstico | resumo, seções e informações técnicas recolhidas | I, aguardando validação (seções e informações técnicas recolhidas) |
 | V73 | Serviços | um acordeão por conexão; Ligeiro só com divergência ou falha | I, aguardando validação (uma linha que abre por conexão e verificação de todos os serviços) |
 
