@@ -30,6 +30,13 @@ Adendos: Residual Closure, Parallel Homologation, Absolute Surface Coverage, Lig
 - Loja (C09) e Mais (C05): reordenação, grupos e ícones.
 - Aberto: conferir L01–L28 um a um contra o app atual; modais não capturados (lista na matriz); medição de desempenho em aparelho; GR07–GR10 e itens do caderno sem certificação própria.
 
+## Estado em 25/12/2026 (noite) — fechamento de engenharia e adendo iFood
+- Caderno visual: V41, V43, V44, V45, V46, V66, V71, DS48 e DS49 conferidos em tela de 390 px (emuladores). DS49: atribuição de vários pedidos a uma rota ainda não iniciada (`lib/operation/batch-route.ts`).
+- Pedido que voltou à loja: a ficha oferece "Resolver retorno"; concluir exige motivo, verificado no app, na conferência com o servidor e na integração (`lib/operation/returned-handover.ts`). O Site não finaliza um retorno aberto. As regras do servidor em `app/api` ainda não estão publicadas.
+- Estoque: ativo × arquivado × legado é decidido só por `readStockProduct` (sincronização e cache local).
+- Combinado do Site: horário aparece como "prefere … (não confirmado)", sob "Pedido pelo cliente"; o Entregas HML publicado ainda não lê o envelope.
+- iFood pago antecipado (regressão de `e70bcd56`, corrigida): pago explícito sem forma vira Pix pago só no iFood; pendente, contraditório, "cliente paga" e troco não viram pago. Contratos em `scripts/test-one-ifood-prepaid.cjs`. O app não registra nem concilia o repasse da plataforma.
+
 ## Estado em 22/12/2026
 - Engenharia: branch `claude/epic-fermat-is4y8s`, PR #33. Sem merge e sem push em `main`.
 - Persistência local em IndexedDB (Dexie), aviso de envio pendente e prova de durabilidade: `docs/ONE-PERSISTENCIA-LOCAL-20261222.md`. Falta conferir em aparelho físico na homologação.
